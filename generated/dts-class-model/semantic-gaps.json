@@ -55650,7 +55650,7 @@
       "chainBreak": "ArrayEditHandle 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 121,
+      "declarationLine": 109,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "typeAlias"
     },
@@ -55662,7 +55662,7 @@
       "chainBreak": "ArrayEditHandle.getState 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 122,
+      "declarationLine": 110,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55674,7 +55674,7 @@
       "chainBreak": "ArrayEditHandle.headers 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 123,
+      "declarationLine": 111,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55686,7 +55686,7 @@
       "chainBreak": "ArrayEditHandle.beginHeaders 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 124,
+      "declarationLine": 112,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55698,7 +55698,7 @@
       "chainBreak": "ArrayEditHandle.applyHeaders 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 125,
+      "declarationLine": 113,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55710,7 +55710,7 @@
       "chainBreak": "ArrayEditHandle.discard 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 126,
+      "declarationLine": 114,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55722,7 +55722,7 @@
       "chainBreak": "ArrayEditHandle.save 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 127,
+      "declarationLine": 115,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55734,7 +55734,7 @@
       "chainBreak": "ArrayEditHandle.verify 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 128,
+      "declarationLine": 116,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55746,7 +55746,7 @@
       "chainBreak": "ArrayEditHandle.acceptCurrent 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 129,
+      "declarationLine": 117,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -55758,7 +55758,7 @@
       "chainBreak": "ArrayEditHandle.release 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/platform-adapters/data-space/model-source/array/array-session.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
-      "declarationLine": 130,
+      "declarationLine": 118,
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "declarationKind": "interface"
     },
@@ -100969,7 +100969,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.success 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 17,
+      "declarationLine": 11,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100981,7 +100981,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.mainSaved 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 18,
+      "declarationLine": 12,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -100993,7 +100993,7 @@
       "chainBreak": "ApplicationManagerSaveOutcome.message 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 19,
+      "declarationLine": 13,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -101004,7 +101004,7 @@
       "chainBreak": "ApplicationManagerSource 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 28,
+      "declarationLine": 20,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -101016,7 +101016,7 @@
       "chainBreak": "ApplicationManagerSource.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 29,
+      "declarationLine": 21,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -101028,7 +101028,7 @@
       "chainBreak": "ApplicationManagerSource.ownerCandidates 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 30,
+      "declarationLine": 22,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "interface"
     },
@@ -101039,7 +101039,7 @@
       "chainBreak": "ApplicationDefaultReferenceCheck 的模型语义链在首次声明处断开：声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 32,
+      "declarationLine": 24,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "typeAlias"
     },
@@ -101051,7 +101051,7 @@
       "chainBreak": "ApplicationManagerRecord.dataSet 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 39,
+      "declarationLine": 31,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101063,7 +101063,7 @@
       "chainBreak": "ApplicationManagerRecord.appId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 40,
+      "declarationLine": 32,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101075,7 +101075,7 @@
       "chainBreak": "ApplicationManagerRecord.created 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 41,
+      "declarationLine": 33,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101087,7 +101087,7 @@
       "chainBreak": "ApplicationManagerRecord.constructor 的构造语义链断开：构造签名没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 63,
+      "declarationLine": 55,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101099,7 +101099,7 @@
       "chainBreak": "ApplicationManagerRecord.main 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 64,
+      "declarationLine": 56,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101111,7 +101111,7 @@
       "chainBreak": "ApplicationManagerRecord.ownerId 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 65,
+      "declarationLine": 57,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101123,7 +101123,7 @@
       "chainBreak": "ApplicationManagerRecord.relation 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 66,
+      "declarationLine": 58,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101135,7 +101135,7 @@
       "chainBreak": "ApplicationManagerRecord.owner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 67,
+      "declarationLine": 59,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101147,7 +101147,7 @@
       "chainBreak": "ApplicationManagerRecord.root 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 68,
+      "declarationLine": 60,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101159,7 +101159,7 @@
       "chainBreak": "ApplicationManagerRecord.openCreate 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 82,
+      "declarationLine": 74,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101171,7 +101171,7 @@
       "chainBreak": "ApplicationManagerRecord.openEdit 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 83,
+      "declarationLine": 75,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101183,7 +101183,7 @@
       "chainBreak": "ApplicationManagerRecord.ownerSummary 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 85,
+      "declarationLine": 77,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101195,7 +101195,7 @@
       "chainBreak": "ApplicationManagerRecord.canChooseOwner 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 86,
+      "declarationLine": 78,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101207,7 +101207,7 @@
       "chainBreak": "ApplicationManagerRecord.chooseOwner 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 89,
+      "declarationLine": 81,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101219,7 +101219,7 @@
       "chainBreak": "ApplicationManagerRecord.databaseSummary 的成员语义链断开：attribute 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 92,
+      "declarationLine": 84,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },
@@ -101231,7 +101231,7 @@
       "chainBreak": "ApplicationManagerRecord.save 的成员语义链断开：method 声明没有 JSDoc。",
       "fixHint": "在 src/views/features/application/application-manager/model/application-manager-model.ts 的对应声明前补 JSDoc，然后重新运行 generate:class-model-surface。",
       "declarationFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
-      "declarationLine": 110,
+      "declarationLine": 102,
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "declarationKind": "class"
     },

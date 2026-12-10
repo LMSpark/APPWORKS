@@ -1,9 +1,19 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {workflowSourceEditFixture} from '../workflow-source-edit.fixture'
+import {interruptSourceQuery,workflowSourceEditFixture} from '../workflow-source-edit.fixture'
 import {WorkflowExecutionContract} from '@/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract'
 const pages:PageRuntime[]=[]
 afterEach(()=>pages.splice(0).forEach(page=>page.dispose()))
+it('releases the independent execution definition when its page closes during refresh',async()=>{
+ const f=await workflowSourceEditFixture(pages),page=pages.at(-1)!,table=f.nodes.dataTable!
+ const contract=new WorkflowExecutionContract({dataSet:f.ds,workflowId:'W',views:[f.nodes],guard:()=>undefined})
+ const created=interruptSourceQuery(f.nodes,{prefix:'executionContract_',phase:'dispose',dispose:()=>page.dispose()})
+ await expect(contract.refresh()).rejects.toThrow()
+ expect(f.ds.destroyed).toBe(true)
+ expect(created).toHaveLength(1)
+ expect(table.getView(created[0]!.viewId)).toBeUndefined()
+ expect(f.http.saves).toEqual([])
+})
 it('accepts same-value native refreshes without replacing the first definition contract',async()=>{
  const f=await workflowSourceEditFixture(pages),original=f.nodes.rows[0]
  const contract=new WorkflowExecutionContract({dataSet:f.ds,workflowId:'W',guard:()=>undefined})

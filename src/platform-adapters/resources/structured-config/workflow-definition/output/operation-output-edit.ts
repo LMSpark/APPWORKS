@@ -3,7 +3,7 @@
  * 职责：显式生成操作输出到原节点编辑域，保存前重核首轮目标及真实来源。
  * 边界：不保存、不持有可编辑副本；不可变签名只防止刷新或换源后覆盖旧生成意图。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {loadWorkflowOperationOutput} from './operation-output-source'
 import {workflowOperationOutputFields} from './operation-output'
@@ -24,10 +24,11 @@ function scope(input:Target){
  return{nodes,row,operation,modelId} as const
 }
 async function formal(input:Target,expected:string,check:()=>void):Promise<void>{
- const {nodes}=scope(input),view=nodes.createQueryView(`operationOutputNode_${crypto.randomUUID().replaceAll('-','')}`)
- try{view.queryConfig={...view.queryConfig,fields:keys,allPages:true};view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:input.workflowId},{field:'rowid',operator:'eq',value:input.nodeId}]};await view.refresh();check()
+ const {nodes}=scope(input)
+ await withQueryView(nodes,'operationOutputNode',async view=>{
+  view.queryConfig={...view.queryConfig,fields:keys,allPages:true};view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:input.workflowId},{field:'rowid',operator:'eq',value:input.nodeId}]};await view.refresh();check()
   const row=view.rows[0];if(view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==1||view.total!==1||!row||proof(view,row)!==expected)throw Error('操作输出原正式节点已变化，请取消旧生成后重开')
- }finally{if(!view.destroyed)view.dataTable?.destroyView(view.viewId)}
+ })
 }
 /** 点击只改原节点output_mapping；取消、保存和未知核验由宿主原DataSet负责。 */
 export async function generateWorkflowOperationOutput(input:Target):Promise<void>{

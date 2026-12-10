@@ -4,8 +4,9 @@
  * 边界：值与待提交状态只在原 DataView；新增先确认主表再写依附记录，删除先删依附记录再删主表；分阶段非事务，按阶段如实回报。
  * 负责人 RoleIdField/CategoryID 来自视图常驻范围（pagedata），只是数据值，不作任何前端权限判断。
  */
-import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataSet, type DataSetSaveChangesOptions,
-  type DataSetSaveChangesViewResult, type DataSetSaveChangesViewSelector, type DataView} from '@spark-appworks/spark-data'
+import * as SparkData from '@spark-appworks/spark-data'
+import type {DataRow, DataSet, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
+  DataSetSaveChangesViewSelector, DataView} from '@spark-appworks/spark-data'
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
@@ -33,7 +34,7 @@ export function readText(row: Readonly<DataRow> | null | undefined, field: strin
 }
 
 function requireView(dataSet: DataSet, modelName: string, viewId = 'default'): DataView {
-  const found = resolveDataViewKey(buildDataViewKey(modelName, viewId, APPLICATION_MANAGER_SCENARIO), dataSet)
+  const found = SparkData.resolveDataViewKey(SparkData.buildDataViewKey(modelName, viewId, APPLICATION_MANAGER_SCENARIO), dataSet)
   if (!found) throw new Error(`应用管理缺少正式视图 ${modelName}@${viewId}`)
   return found
 }
@@ -89,7 +90,7 @@ function readCreatorSession(): Readonly<{userId: string; entId: string}> {
 }
 
 /** 站点运行地址只接受规范化站点路径：以单个“/”开头，无反斜线、控制字符、查询、片段或点段，各段按 URI 编码规范化。 */
-export function normalizeApplicationWebPath(raw: string): string {
+function normalizeApplicationWebPath(raw: string): string {
   const value = raw.trim()
   if (!value) throw new Error('请输入规范化站点运行路径')
   if (/[\u0000-\u001f\u007f\\?#]/.test(value) || !value.startsWith('/') || value.startsWith('//')) {
@@ -384,27 +385,25 @@ export class ApplicationManagerRecord {
     const confirmation = this.confirmedAddress
     if (confirmation) confirmation.readyForReadback = true
     const expected = confirmation?.value
-    let verification: DataView | undefined
     try {
       const main = this.main
       if (expected === undefined || !main.dataTable) throw new Error('缺少原运行地址提交证明')
-      verification = main.createQueryView(`applicationAddress_${crypto.randomUUID()}`)
-      verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields: ['rowid', 'WebUrl']}
-      await loadFor(verification, this.appId)
-      const row = verification.rows[0]
-      if (verification.total !== 1 || verification.rows.length !== 1 || !row
-        || String(verification.getPkKey(row)) !== this.appId) {
-        throw new Error('原应用地址未返回唯一可读结果')
-      }
-      verification.captureReadRow(row, ['rowid', 'WebUrl'])
-      if (row['WebUrl'] !== expected) throw new Error('当前地址与原提交不一致')
-      this.confirmedAddress = undefined
-      const remaining = this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-      return {success: !remaining, mainSaved: true, message: remaining ? '运行地址已确认，仍有未提交修改' : '保存成功'}
+      return await SparkData.withQueryView(main, 'applicationAddress', async verification => {
+        verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields: ['rowid', 'WebUrl']}
+        await loadFor(verification, this.appId)
+        const row = verification.rows[0]
+        if (verification.total !== 1 || verification.rows.length !== 1 || !row
+          || String(verification.getPkKey(row)) !== this.appId) {
+          throw new Error('原应用地址未返回唯一可读结果')
+        }
+        verification.captureReadRow(row, ['rowid', 'WebUrl'])
+        if (row['WebUrl'] !== expected) throw new Error('当前地址与原提交不一致')
+        this.confirmedAddress = undefined
+        const remaining = this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
+        return {success: !remaining, mainSaved: true, message: remaining ? '运行地址已确认，仍有未提交修改' : '保存成功'}
+      })
     } catch (cause) {
       return {success: false, mainSaved: true, message: `应用已保存，站点运行地址回读未确认：${failure(cause)}`}
-    } finally {
-      if (verification) verification.dataTable?.destroyView(verification.viewId)
     }
   }
 

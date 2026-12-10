@@ -3,7 +3,7 @@
  * 职责：关系分量沿原DataView暂存并通过原定义保存器创建，保留完整身份清单及原捕获恢复。
  * 边界：不保存节点、不自建提交器；只读基线用于原图保留证明，正式草稿仍归原数据视图。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelForkGraph} from './model-fork-graph'
 import type {ModelCreateStatus} from './model-create-session'
@@ -94,12 +94,13 @@ export class LowcodeDataSpaceModelComponentFork{
  private async readback():Promise<void>{
   this.guard();if(this.#capture?.resolution!=='confirmed')throw Error('隔离原批次尚未取得正式确认')
   if(this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)))throw Error('隔离已保存，但目标有后续修改；保留修改后再核验')
-  for(const view of this.#views){const independent=view.createQueryView(`componentVerify_${crypto.randomUUID().replaceAll('-','')}`)
-   try{await independent.refresh();this.guard();const rows=readable(independent),items=this.#items.filter(item=>item.view===view),targetIds=new Set(items.map(item=>item.id))
+  for(const view of this.#views){
+   await withQueryView(view, 'componentVerify', async independent => {
+    await independent.refresh();this.guard();const rows=readable(independent),items=this.#items.filter(item=>item.view===view),targetIds=new Set(items.map(item=>item.id))
     if(JSON.stringify(sorted(rows.filter(row=>!targetIds.has(String(row['rowid'])))))!==JSON.stringify(sorted(this.#before.get(view)??[]))||rows.length!==(this.#before.get(view)?.length??0)+items.length)throw Error('隔离独立回读原图保留范围不一致')
     for(const item of items){const row=rows.find(candidate=>candidate['rowid']===item.id);if(!row||Object.entries(item.values).some(([key,value])=>JSON.stringify(row[key])!==JSON.stringify(value)))throw Error('隔离独立回读新增值不一致')}
     if(this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)))throw Error('隔离回读期间出现后续修改；修改已保留')
-   }finally{independent.dataTable?.destroyView(independent.viewId)}
+   })
   }
   this.#confirmed=true
  }

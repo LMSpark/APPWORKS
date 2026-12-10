@@ -4,7 +4,7 @@
  * 边界：读取不写入，不删除已有边界，不初始化参数、不创建模型、不执行流程。
  * AI用途：正常设计页与烟测共用缺失边界命令，取消和未知保存由原SPARK data承接。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {workflowQueryDraftSignature} from './fields/query-field-context'
 /** 本次设计器的唯一目标及原运行实例。 */
@@ -91,8 +91,7 @@ export class WorkflowBoundaryCompletion{
  private async verify(saved=false):Promise<void>{
   if(saved)this.#currentChecked=false
   this.scope();const view=this.#view,definition=this.input.dataSet.getView('Base_WorkflowDefinition');if(!definition)throw Error('工作流定义视图缺失');const draft=workflowQueryDraftSignature([view,definition])
-  const fresh=view.createQueryView(`workflowBoundaries_${crypto.randomUUID().replaceAll('-','')}`)
-  try{
+  await withQueryView(view,'workflowBoundaries',async fresh=>{
    fresh.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{logic:'or',filters:[{field:'position_type',operator:'eq',value:0},{field:'position_type',operator:'eq',value:2}]}]}
    fresh.queryConfig={...fresh.queryConfig,fields:['rowid','workflow_id','position_type','name','node_type','node_config','dataOperateModId','input_mapping','output_mapping','config'],allPages:true}
    await fresh.refresh();this.scope()
@@ -115,7 +114,7 @@ export class WorkflowBoundaryCompletion{
     if(fresh.addActionState()!=='enabled'||view.addActionState()!=='enabled')throw Error('当前正式查询不允许补齐边界')
     for(const value of this.#planned)for(const key of Object.keys(this.values(value)))if(fresh.newRowFieldAccess(key).write!=='allowed'||view.newRowFieldAccess(key).write!=='allowed')throw Error(`当前查询不允许边界字段: ${key}`)
    }
-  }finally{fresh.dataTable?.destroyView(fresh.viewId)}
+  })
  }
  /** 暂存一次计划内缺失记录；部分失败保留本次ID，取消只撤回这些ID。 */
  async stage():Promise<void>{

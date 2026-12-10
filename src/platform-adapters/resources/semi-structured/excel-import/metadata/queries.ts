@@ -3,7 +3,7 @@
  * 职责：通过原DataSet的独立查询视图读取转换校验所需正式元数据。
  * 边界：不保存、不更改浏览视图，不读取来源业务行；每次完整回读后释放临时视图。
  */
-import {RequestState,type DataSet,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 /** 本次精确元数据查询及原实例守卫。 */
 export type ExcelTransformQuery=Readonly<{
  /** 原宿主已装配的数据空间。 */
@@ -24,8 +24,7 @@ export async function readExcelTransformRows(input:ExcelTransformQuery):Promise<
  input.check()
  const original=input.dataSet.getView(input.table,input.viewId??'default')
  if(!original||original.dataTable?.modelBinding?.modelName!==input.table)throw Error('转换引用缺少正式模型视图')
- const view=original.createQueryView(`excelTransformReference_${crypto.randomUUID().replaceAll('-','')}`)
- try{
+ return withQueryView(original, 'excelTransformReference', async view => {
   view.treeMode='flat';view.sortExpression=[];view.filterExpression=input.filter;view.queryConfig={fields:[...input.fields],allPages:true}
   await view.refresh();input.check()
   if(view.loadingError)throw view.loadingError
@@ -34,5 +33,5 @@ export async function readExcelTransformRows(input:ExcelTransformQuery):Promise<
    if(view.fieldAccess(row,field).read!=='visible'||row[field]===undefined)throw Error(`转换引用字段不可读或缺失: ${input.table}.${field}`)
    return [field,row[field]]
   })))
- }finally{view.dataTable?.destroyView(view.viewId)}
+ })
 }

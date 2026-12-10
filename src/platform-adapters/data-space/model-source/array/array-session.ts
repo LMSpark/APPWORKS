@@ -3,7 +3,7 @@
  * 职责：已有数组的名称、表头、数据成员及正式引用差异共同保存与核验（无独立命令类 FSM）。
  * 边界：原DataView持有正式数据与权限；局部表头只承载未确认输入，不重置已有字段属性。
  */
-import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceArrayConfiguration} from './array-configuration'
 import {LowcodeDataSpaceFieldOutput} from '../field/field-output'
@@ -194,20 +194,20 @@ function arrayClean(host: ArraySessionHost, owned?: boolean, readback?: boolean)
   }
 }
 /** 流程状态；数组名称、值与描述始终在原正式模型视图。 */
-export function arrayGetState(host: ArraySessionHost) {const status=arrayFlowStatus(host),batch=host.flow.capture
+function arrayGetState(host: ArraySessionHost) {const status=arrayFlowStatus(host),batch=host.flow.capture
   const discardLocalChanges=batch?.resolution==='confirmed'&&!batch.targets.some(target=>target.view.hasUnconfirmedSave)
     &&batch.targets.some(target=>target.ids.some(id=>target.view.hasEditingChanges(id)||target.view.dirtyTracking.hasPendingChanges(id)))===true
   return{status,pending:status!=='idle'||arrayFieldPending(host)||host.models.hasEditingChanges(host.modelId),verification:[...host.flow.verification],discardLocalChanges}
 }
 /** 已确认表头包含正式字段身份；已有类型用于标准字段子组件渲染。 */
-export function arrayHeaders(host: ArraySessionHost) {
+function arrayHeaders(host: ArraySessionHost) {
   const rows=arrayRows(host).map(row=>host.fields.getEditingRow(String(row['rowid']))??row)
   const headers=rows.map(row=>({id:String(row['rowid']),name:String(arrayRead(host.fields,row,'Name')),
     label:String(arrayRead(host.fields,row,'description')??''),order:Number(arrayRead(host.fields,row,'Order')??0),primary:Number(arrayRead(host.fields,row,'IsPKey'))===1}))
   return headers.map(h=>{const row=rows.find(r=>r['rowid']===h.id);return{...h,type:String(row?arrayRead(host.fields,row,'FieldType'):'varchar')}}).sort((a,b)=>a.order-b.order)
 }
 /** 为一次表头窗口建立局部输入；取消窗口不触碰正式模型编辑域。 */
-export function arrayBeginHeaders(host: ArraySessionHost) {
+function arrayBeginHeaders(host: ArraySessionHost) {
   arrayEditable(host);const row=host.models.getEditingRow(host.modelId)??arrayModel(host)
   return new LowcodeDataSpaceArrayDraft(host.dataSet,{name:String(row['Name']),description:String(row['description']??''),items:String(row['items']),headers:arrayHeaders(host)})
 }
@@ -217,7 +217,7 @@ function arrayEditable(host: ArraySessionHost): void {
   if(arraySnapshot(host)!==host.flow.baseline)throw new Error('数组正式定义已变化，请重新打开')
 }
 /** 确认表头及已按稳定身份迁移的items；尚不发送写入。 */
-export async function arrayApplyHeaders(host: ArraySessionHost, definition: ArrayDefinition): Promise<void> {
+async function arrayApplyHeaders(host: ArraySessionHost, definition: ArrayDefinition): Promise<void> {
   arrayEditable(host);LowcodeDataSpaceArrayDraft.prepare(definition)
   const model=arrayModel(host)
   if(definition.name!==(host.models.getEditingRow(host.modelId)??model)['Name'])throw new Error('表头窗口所属模型名称已变化，请重新打开')
@@ -319,7 +319,7 @@ function arrayPlan(host: ArraySessionHost, input: ArrayPlanInput = {}) {
   return{original:DataSpaceDesignApi.projectModel(model,rows,''),candidate,changes,removals,additions,patch,references,fieldRenames}
 }
 /** 放弃本次未提交表头与模型数据编辑。 */
-export function arrayDiscard(host: ArraySessionHost): void {arrayEditable(host);host.models.discardEditingRows([host.modelId]);host.fields.discardPendingChanges([...host.flow.fieldIds]);host.flow.fieldIds.clear()}
+function arrayDiscard(host: ArraySessionHost): void {arrayEditable(host);host.models.discardEditingRows([host.modelId]);host.fields.discardPendingChanges([...host.flow.fieldIds]);host.flow.fieldIds.clear()}
 function arrayQueryFilter(host: ArraySessionHost, view: DataView, modelOnly?: boolean) {
   const space={field:'dataSetId',operator:'eq' as const,value:host.targetId},filters=[space]
   if(modelOnly||view.queryContext['modelId']!==undefined)filters.push({field:view===host.models?'rowid':'dataModelId',operator:'eq',value:host.modelId})
@@ -333,8 +333,7 @@ async function arrayFresh(host: ArraySessionHost, plan: ArrayPlan): Promise<void
     if(arrayReferenceSnapshot(host)!==before)throw new Error('数组引用定义已变化，请重新保存前核验')
   }
   for(const source of [host.models,host.fields]) {
-    const query=source.createQueryView(`arrayCheck_${crypto.randomUUID().replaceAll('-','')}`)
-    try {
+    await withQueryView(source, 'arrayCheck', async query => {
       const loaded=await query.loadFromServer({filter:arrayQueryFilter(host, source,true),allPages:true,maxRows:50000})
       arrayClean(host)
       if(!loaded.success||query.total!==query.rows.length)throw new Error('数组定义未完整读取')
@@ -347,7 +346,7 @@ async function arrayFresh(host: ArraySessionHost, plan: ArrayPlan): Promise<void
         if(plan.additions.length&&query.addActionState()!=='enabled'||plan.removals.some(r=>query.deleteActionState(current(String(r['rowid'])))!=='enabled'))throw new Error('数组字段增删权限已变化')
       }
       for(const reference of plan.references.filter(item=>arrayReferenceView(host, item)===source))arrayPermissions(query,current(reference.id),{[reference.property]:reference.after})
-    }finally{source.dataTable?.destroyView(query.viewId)}
+    })
   }
   for(const reference of plan.references) {
     const view=arrayReferenceViews(host).find(candidate=>candidate.tableName===reference.table),row=view?.rows.find(item=>item['rowid']===reference.id)
@@ -368,7 +367,7 @@ async function arrayUpdate(host: ArraySessionHost, input: ArrayUpdateInput): Pro
   }
 }
 /** 所有预检通过后，同一DataSet批次保存模型items、表头增改删及正式引用。 */
-export async function arraySave(host: ArraySessionHost): Promise<void> {
+async function arraySave(host: ArraySessionHost): Promise<void> {
   arrayEditable(host);const local=arrayPlan(host, {withReferences: false}),draft=JSON.stringify(host.models.getEditingPatch(host.modelId)),headers=arrayFieldFingerprint(host)
   host.flow.status='saving'
   let plan:ArrayPlan
@@ -551,7 +550,7 @@ async function arrayCompleteRename(host: ArraySessionHost, reconcile: boolean): 
 }
 function arrayFinish(host: ArraySessionHost): void {host.flow.fieldIds.clear();host.flow.identity=arrayIdentity(host);host.flow.baseline=arraySnapshot(host);host.flow.staged=[];host.flow.capture=undefined;host.flow.status='idle';host.flow.verification=[];host.flow.verified='';host.flow.rename=undefined;host.flow.renamedIdentity=undefined;host.flow.fieldRenames=[];host.flow.referenceSnapshot='';host.lifecycle.completed()}
 /** 只重新查询，不重放未知批次；删除缺失时仍须正式回执才能确认。 */
-export async function arrayVerify(host: ArraySessionHost, options: DataSpaceDefinitionRecoveryOptions = {}): Promise<boolean> {
+async function arrayVerify(host: ArraySessionHost, options: DataSpaceDefinitionRecoveryOptions = {}): Promise<boolean> {
   const recovery = arrayFlowStatus(host)
   if (!['unknown', 'readback', 'different', 'configuration'].includes(recovery)) throw new Error('没有待核验的数组提交')
   const reconcile = recovery === 'configuration'
@@ -600,7 +599,7 @@ export async function arrayVerify(host: ArraySessionHost, options: DataSpaceDefi
   }
 }
 /** 显式接受刚回读的实际定义，不补写、补删或宣称原批次成功。 */
-export function arrayAcceptCurrent(host: ArraySessionHost): void {
+function arrayAcceptCurrent(host: ArraySessionHost): void {
   arrayClean(host, true)
   if(host.flow.status!=='different'||arraySnapshot(host)!==host.flow.verified)throw new Error('请先核验当前正式结果')
   if(host.flow.capture?.targets.some(target=>target.view.hasUnconfirmedSave))throw new Error('原数组提交仍未核验，不能采用当前结果')
@@ -608,7 +607,7 @@ export function arrayAcceptCurrent(host: ArraySessionHost): void {
   arrayFinish(host)
 }
 /** 关闭已完成或已取消的窗口，释放独立依赖查询；未决提交保留原入口。 */
-export function arrayRelease(host: ArraySessionHost): void {
+function arrayRelease(host: ArraySessionHost): void {
   if(arrayGetState(host).pending)throw new Error('数组修改尚未结束，不能释放')
   host.dependencies?.release();host.dependencies=undefined;host.views.splice(2)
 }

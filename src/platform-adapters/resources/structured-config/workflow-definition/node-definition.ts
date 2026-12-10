@@ -4,7 +4,7 @@
  * 边界：只读原DataView和精确正式查询，不创建节点、模型或保存入口。
  * AI用途：页面展示、首次绑定与实际保存共用同一空节点合同，异步检查保持首轮草稿。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {workflowFieldChanges,workflowQueryDraftSignature} from './fields/query-field-context'
 import {empty} from '@/platform-adapters/resources/wire-value-shared'
@@ -60,9 +60,9 @@ function noEdges(view:DataView|undefined,input:Target):boolean{
 }
 async function assertNoFormalEdges(input:OriginalInput):Promise<void>{
  const source=input.dataSet.getView('Base_WorkflowConnectors');if(!source)throw Error('类型切换缺少正式连线视图')
- const fresh=source.createQueryView(`workflowNodeTypeEdges_${crypto.randomUUID().replaceAll('-','')}`)
- try{fresh.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:input.workflowId},{logic:'or',filters:[{field:'sourceID',operator:'eq',value:input.nodeId},{field:'targetID',operator:'eq',value:input.nodeId}]}]};fresh.queryConfig={...fresh.queryConfig,fields:['rowid','workflow_id','sourceID','targetID'],allPages:true};await fresh.refresh();input.assertCurrent();if(!noEdges(fresh,input))throw Error('节点已有正式连线，不能提交旧的类型切换');if(fresh.rows.length)throw Error('正式连线返回范围与目标不符')}
- finally{fresh.dataTable?.destroyView(fresh.viewId)}
+ await withQueryView(source,'workflowNodeTypeEdges',async fresh=>{
+  fresh.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:input.workflowId},{logic:'or',filters:[{field:'sourceID',operator:'eq',value:input.nodeId},{field:'targetID',operator:'eq',value:input.nodeId}]}]};fresh.queryConfig={...fresh.queryConfig,fields:['rowid','workflow_id','sourceID','targetID'],allPages:true};await fresh.refresh();input.assertCurrent();if(!noEdges(fresh,input))throw Error('节点已有正式连线，不能提交旧的类型切换');if(fresh.rows.length)throw Error('正式连线返回范围与目标不符')
+ })
 }
 /** 同一节点的正式记录与编辑覆盖均为空，且不存在已配置连线，才开放类型选择。 */
 export function workflowNodeTypeEditable(input:Target):boolean{
@@ -75,8 +75,7 @@ export function workflowNodeTypeEditable(input:Target):boolean{
 /** 独立读取原节点的存在、类型、空绑定及当次权限；不覆盖宿主草稿。 */
 export async function assertOriginalWorkflowNodeEmpty(input:OriginalInput):Promise<WorkflowNodeOriginal>{
  input.assertCurrent();const source=nodes(input),pending=input.original?.pending??source.dirtyTracking.isPendingCreate(input.nodeId)
- const view=source.createQueryView(`workflowNodeOriginal_${crypto.randomUUID().replaceAll('-','')}`)
- try{
+ return withQueryView(source,'workflowNodeOriginal',async view=>{
   view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:input.workflowId},{field:'rowid',operator:'eq',value:input.nodeId}]};view.queryConfig={...view.queryConfig,fields:columns,allPages:true}
   await view.refresh();input.assertCurrent()
   if(view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==view.total||view.rows.length!==(pending?0:1))throw Error('原空节点已被创建、删除或身份发生变化')
@@ -88,7 +87,7 @@ export async function assertOriginalWorkflowNodeEmpty(input:OriginalInput):Promi
   const fields=input.purpose==='type-change'?['node_type']:['add','edit','delete'].includes(input.desiredKind??kind)?['dataOperateModId','output_mapping']:['node_config','output_mapping']
   for(const field of fields)if(view.fieldAccess(row,field).write!=='allowed')throw Error(`当前正式查询不允许节点绑定字段: ${field}`)
   return{pending:false,kind}
- }finally{view.dataTable?.destroyView(view.viewId)}
+ })
 }
 /** 只为实际类型变更重核空节点及精确正式连线，未知提交交原DataSet核验。 */
 export async function validateWorkflowNodeTypeChanges(input:TypeChanges):Promise<void>{

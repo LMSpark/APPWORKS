@@ -3,7 +3,7 @@
  * 职责：预览普通查询节点删除，检查共享模型和删除后祖先，沿原数据链分别确认数据库与布局。
  * 边界：不自动重连、不执行流程；未知结果保留原捕获，布局失败不重放数据库删除。
  */
-import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {DataViewFilterCodec,RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
@@ -184,13 +184,12 @@ export class WorkflowNodeRemoval{
  private async checkFormalBaseline():Promise<void>{
   for(const source of [...this.#views.values(),this.#layout]){
    this.checkStaged()
-   const current=source.createQueryView(`${this.#prefix}_preflight`)
-   try{
+   await withQueryView(source,`${this.#prefix}_preflight`,async current=>{
     await current.refresh();this.checkStaged()
     if(current.loadingError||current.requestState!==RequestState.Loaded||current.rows.length!==current.total||snapshot(current)!==this.#initial.get(source))throw Error(`正式删除范围已变化，请取消后重新预览: ${source.tableName}`)
     for(const key of this.#selections.find(selection=>selection.view===source)?.ids??[]){const row=current.rows.find(candidate=>id(current,candidate)===key);if(!row||current.deleteActionState(row)!=='enabled')throw Error(`当前查询不允许删除: ${source.tableName}[${key}]`)}
     if(source===this.#layout&&this.#layoutText!==undefined&&(!current.rows[0]||current.fieldAccess(current.rows[0],'content').write!=='allowed'))throw Error('当前查询不允许清理布局')
-   }finally{current.dataTable?.destroyView(current.viewId)}
+   })
   }
  }
  private async readbackDatabase():Promise<void>{
@@ -206,8 +205,11 @@ export class WorkflowNodeRemoval{
    if(this.#layoutCapture)await verifyDataSpaceDefinitionCapture(this.input.dataSet,this.#layoutCapture,acceptCurrent)
    else{this.#layout.updateEditingValue(key,'content',text);await DataSpaceDefinitionSave.run([{dataSet:this.input.dataSet,targetId:this.input.workflowId,modelId:this.summary().modelId,
     prepare:()=>{this.assertCurrent();return Promise.resolve()},apply:async()=>{const result=await this.#layout.applyEditingRows([key]);if(!result.success)throw Error('布局编辑未应用')},check:()=>{this.assertCurrent();if(this.#layout.getEditingRow(key)?.['content']!==text)throw Error('布局清理草稿已变化')},targets:()=>[{tableName:this.#layout.tableName,viewId:this.#layout.viewId,ids:[key]}],dispatched:capture=>{this.#layoutCapture=capture},confirm:async()=>{},failed:()=>{}}])}
-   const verify=this.#layout.createQueryView(`${this.#prefix}_layoutVerify`)
-   try{await verify.refresh();this.assertCurrent();const row=verify.rows[0];if(verify.loadingError||verify.rows.length!==1||!row||verify.getPkKey(row)!==key||read(verify,row,'content')!==text)throw Error('布局独立回读与精确清理意图不同')}finally{verify.dataTable?.destroyView(verify.viewId)}
+   await withQueryView(this.#layout,`${this.#prefix}_layoutVerify`,async verify=>{
+    await verify.refresh();this.assertCurrent()
+    const row=verify.rows[0]
+    if(verify.loadingError||verify.rows.length!==1||!row||verify.getPkKey(row)!==key||read(verify,row,'content')!==text)throw Error('布局独立回读与精确清理意图不同')
+   })
   }
   this.#status='complete';this.release()
  }

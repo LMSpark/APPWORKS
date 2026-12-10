@@ -3515,7 +3515,7 @@
     "packages/spark-data/src/data-view/data-view-query-scope.ts": {
       "sourceFile": "packages/spark-data/src/data-view/data-view-query-scope.ts",
       "shardFile": "files/packages/spark-data/src/data-view/data-view-query-scope.ts.json",
-      "sourceModifiedAt": "2026-12-09T02:08:46.773Z",
+      "sourceModifiedAt": "2026-12-09T18:58:10.593Z",
       "declarationFingerprint": "af9c6a55dba2d744c9e4f47bdcc3ca4ab229d2ffb4952781aa8aaeff57bb4c4c"
     },
     "packages/spark-data/src/data-view/data-view-rows.ts": {
@@ -5165,7 +5165,7 @@
     "src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts": {
       "sourceFile": "src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts",
       "shardFile": "files/src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts.json",
-      "sourceModifiedAt": "2026-11-23T09:26:21.615Z",
+      "sourceModifiedAt": "2026-12-09T18:53:07.574Z",
       "declarationFingerprint": "0bf83f9b3e2c6a29b116714938dc6fed1427db93825a2bf62af14ab527ca6b6c"
     },
     "src/platform-adapters/api/platform/data-space/design/data-space-input-parameters.ts": {
@@ -5405,8 +5405,8 @@
     "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts": {
       "sourceFile": "src/platform-adapters/data-space/input-parameters/input-parameter-session.ts",
       "shardFile": "files/src/platform-adapters/data-space/input-parameters/input-parameter-session.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:45.712Z",
-      "declarationFingerprint": "cfc974ca3cd0ba8b16c769e41d281955c672f378118bded5c7f9a83b5b45ef6e"
+      "sourceModifiedAt": "2026-12-10T00:43:27.026Z",
+      "declarationFingerprint": "8277ce13f912f3e096f41a547e640b2f7886d13b4283e0e8da6baa9cabb4e3fe"
     },
     "src/platform-adapters/data-space/layout.ts": {
       "sourceFile": "src/platform-adapters/data-space/layout.ts",
@@ -5453,8 +5453,8 @@
     "src/platform-adapters/data-space/model-source/array/array-session.ts": {
       "sourceFile": "src/platform-adapters/data-space/model-source/array/array-session.ts",
       "shardFile": "files/src/platform-adapters/data-space/model-source/array/array-session.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:45.729Z",
-      "declarationFingerprint": "be980f91e1caea4c70bf9cdee01fcc8946151bc70d65de4297fb4cc061323f00"
+      "sourceModifiedAt": "2026-12-10T03:34:34.917Z",
+      "declarationFingerprint": "721c4ab36f32936c23ca68d06b6d5a0d86207788e67be046a05b2540149e7b5d"
     },
     "src/platform-adapters/data-space/model-source/data-space-definition-save.ts": {
       "sourceFile": "src/platform-adapters/data-space/model-source/data-space-definition-save.ts",
@@ -5495,7 +5495,7 @@
     "src/platform-adapters/data-space/model-source/field/primary-key.ts": {
       "sourceFile": "src/platform-adapters/data-space/model-source/field/primary-key.ts",
       "shardFile": "files/src/platform-adapters/data-space/model-source/field/primary-key.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:45.769Z",
+      "sourceModifiedAt": "2026-12-10T03:34:26.711Z",
       "declarationFingerprint": "0293157d681a95cb562565f864232c81c23d917cdd14d8d5f2c81a7d48a70790"
     },
     "src/platform-adapters/data-space/model-source/migration/field-migration.ts": {
@@ -5531,7 +5531,7 @@
     "src/platform-adapters/data-space/model-source/model/model-component-fork.ts": {
       "sourceFile": "src/platform-adapters/data-space/model-source/model/model-component-fork.ts",
       "shardFile": "files/src/platform-adapters/data-space/model-source/model/model-component-fork.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:45.794Z",
+      "sourceModifiedAt": "2026-12-10T03:34:26.711Z",
       "declarationFingerprint": "5ddcf88b3c9a59135b8293e17e36f26a2446f4438c033357a6f78d5ba636954e"
     },
     "src/platform-adapters/data-space/model-source/model/model-create-session.ts": {
@@ -6059,7 +6059,7 @@
     "src/platform-adapters/resources/database/catalog/db-view-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/database/catalog/db-view-ops.ts",
       "shardFile": "files/src/platform-adapters/resources/database/catalog/db-view-ops.ts.json",
-      "sourceModifiedAt": "2026-11-29T00:49:59.921Z",
+      "sourceModifiedAt": "2026-12-10T01:29:03.098Z",
       "declarationFingerprint": "1208107f0f2c796dbf40ec38f998175bc1a85df91003e7470bd65d437ec65bcb"
     },
     "src/platform-adapters/resources/database/catalog/list-metadata.ts": {
@@ -6155,7 +6155,7 @@
     "src/platform-adapters/resources/database/catalog/table/view-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/view-ops.ts",
       "shardFile": "files/src/platform-adapters/resources/database/catalog/table/view-ops.ts.json",
-      "sourceModifiedAt": "2026-12-09T04:06:35.494Z",
+      "sourceModifiedAt": "2026-12-10T01:29:03.100Z",
       "declarationFingerprint": "7c3437515a7fcca90077887969c639ae9386144601cd800928132ae0fc58b39c"
     },
     "src/platform-adapters/resources/database/catalog/workflow/metadata.ts": {
@@ -6173,8 +6173,8 @@
     "src/platform-adapters/resources/database/database-shared.ts": {
       "sourceFile": "src/platform-adapters/resources/database/database-shared.ts",
       "shardFile": "files/src/platform-adapters/resources/database/database-shared.ts.json",
-      "sourceModifiedAt": "2026-12-09T04:03:15.795Z",
-      "declarationFingerprint": "e3b3e855039de637e8461c0fea2a549fd0d1c0552ac31cc6d68b2ec2c1eda35a"
+      "sourceModifiedAt": "2026-12-10T01:29:03.096Z",
+      "declarationFingerprint": "3627095dbdbf1eba4c8b613b686995b82659c8fded4363fef987b568bbe5d135"
     },
     "src/platform-adapters/resources/database/dataset-extensions.ts": {
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
@@ -6203,7 +6203,7 @@
     "src/platform-adapters/resources/database/server/view-ops.ts": {
       "sourceFile": "src/platform-adapters/resources/database/server/view-ops.ts",
       "shardFile": "files/src/platform-adapters/resources/database/server/view-ops.ts.json",
-      "sourceModifiedAt": "2026-12-09T04:06:35.495Z",
+      "sourceModifiedAt": "2026-12-10T01:29:03.100Z",
       "declarationFingerprint": "57d785d615e25e344cf8bc10ce19827d7d674554ec15b62ac527f756ae12d854"
     },
     "src/platform-adapters/resources/integration/api-management/model-rules.ts": {
@@ -6215,7 +6215,7 @@
     "src/platform-adapters/resources/integration/api-management/queries.ts": {
       "sourceFile": "src/platform-adapters/resources/integration/api-management/queries.ts",
       "shardFile": "files/src/platform-adapters/resources/integration/api-management/queries.ts.json",
-      "sourceModifiedAt": "2026-12-09T01:40:10.522Z",
+      "sourceModifiedAt": "2026-12-10T03:35:15.577Z",
       "declarationFingerprint": "e6f9143a7a8b67a63dca8cc33a1f8d6e7b631abcb276ef017db77ac19869c108"
     },
     "src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts": {
@@ -6425,7 +6425,7 @@
     "src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts": {
       "sourceFile": "src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts",
       "shardFile": "files/src/platform-adapters/resources/semi-structured/excel-import/metadata/queries.ts.json",
-      "sourceModifiedAt": "2026-12-09T01:40:10.645Z",
+      "sourceModifiedAt": "2026-12-10T03:35:15.578Z",
       "declarationFingerprint": "3c0f985077e823d3784e9ee45e882db5ae6988f6c0d3c362cb3dc1bb4e19c766"
     },
     "src/platform-adapters/resources/semi-structured/excel-import/resource.ts": {
@@ -6749,7 +6749,7 @@
     "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/dimension-source/directory-reference-check.ts.json",
-      "sourceModifiedAt": "2026-12-09T02:08:56.302Z",
+      "sourceModifiedAt": "2026-12-09T18:03:22.506Z",
       "declarationFingerprint": "3f35c593d4f0030c7d2df32fe6659b8db8826a08f497e9315d02548ef7fcdfab"
     },
     "src/platform-adapters/resources/structured-config/dimension-source/event-editor.ts": {
@@ -6839,13 +6839,13 @@
     "src/platform-adapters/resources/structured-config/logic-view/source-views.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/logic-view/source-views.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/logic-view/source-views.ts.json",
-      "sourceModifiedAt": "2026-12-09T01:40:56.744Z",
+      "sourceModifiedAt": "2026-12-10T01:59:02.302Z",
       "declarationFingerprint": "80f2fea4829ff21d735181810c82e0556e459bb7c4988a37768d488bff794e77"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/boundaries.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/boundaries.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/boundaries.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.439Z",
+      "sourceModifiedAt": "2026-12-10T03:33:07.583Z",
       "declarationFingerprint": "178099b0abfaa87ad9314941fc429487ce887aca03096f36060f5cbc9a3f9f81"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/connector-condition.ts": {
@@ -6875,7 +6875,7 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts.json",
-      "sourceModifiedAt": "2026-11-20T20:59:32.742Z",
+      "sourceModifiedAt": "2026-12-10T03:33:07.584Z",
       "declarationFingerprint": "584a826c645ce1ab2bf20bda2869e6e25e8ae3b9fa2526865d8d33bf44e0cef4"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-inputs.ts": {
@@ -6953,13 +6953,13 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/node-definition.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/node-definition.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/node-definition.ts.json",
-      "sourceModifiedAt": "2026-12-09T04:06:35.515Z",
+      "sourceModifiedAt": "2026-12-10T03:33:07.585Z",
       "declarationFingerprint": "99c11acfe3ec1c47983016b57c411caa5f61599bd006927c7e8d15dae79dc46c"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/node-removal.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.156Z",
+      "sourceModifiedAt": "2026-12-10T03:32:52.447Z",
       "declarationFingerprint": "023c4bda2d7119b5776df4e673e78c156269dc6b6e889ae3fd7a56895d48b7da"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/output/node-output-references.ts": {
@@ -6971,7 +6971,7 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output-edit.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output-edit.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output-edit.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.449Z",
+      "sourceModifiedAt": "2026-12-10T03:33:07.586Z",
       "declarationFingerprint": "858faacfee30f7a98c5c08509ed128bc4fb031a8b43df85bc8689c2b63cdd76a"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/output/operation-output-source.ts": {
@@ -7013,7 +7013,7 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/source/copy-target.ts.json",
-      "sourceModifiedAt": "2026-12-09T01:40:56.753Z",
+      "sourceModifiedAt": "2026-12-10T03:33:07.586Z",
       "declarationFingerprint": "c0391c55cbca96791db6d637d226e69474c9c35ca506dc80dfe8ab61a198ac2c"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/source/query-model-create.ts": {
@@ -7031,13 +7031,13 @@
     "src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-edit.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-edit.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-edit.ts.json",
-      "sourceModifiedAt": "2026-12-07T08:42:46.195Z",
+      "sourceModifiedAt": "2026-12-10T03:14:07.058Z",
       "declarationFingerprint": "b889e78070979afdcbdd594dc0fd1157cedea1c9e33b3573d419778759a8fb14"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-node-commit.ts": {
       "sourceFile": "src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-node-commit.ts",
       "shardFile": "files/src/platform-adapters/resources/structured-config/workflow-definition/source/query-source-node-commit.ts.json",
-      "sourceModifiedAt": "2026-11-23T08:02:15.454Z",
+      "sourceModifiedAt": "2026-12-10T03:14:07.063Z",
       "declarationFingerprint": "3a700d41160d9bb6fa44173546c1a2a238173fb9f1826e1b63c9e63383487b7b"
     },
     "src/platform-adapters/resources/structured-config/workflow-definition/trigger/cron-assistance.ts": {
@@ -7913,7 +7913,7 @@
     "src/views/features/application/application-function-management/ui/page-design/use-page-design.ts": {
       "sourceFile": "src/views/features/application/application-function-management/ui/page-design/use-page-design.ts",
       "shardFile": "files/src/views/features/application/application-function-management/ui/page-design/use-page-design.ts.json",
-      "sourceModifiedAt": "2026-12-08T14:01:43.134Z",
+      "sourceModifiedAt": "2026-12-09T19:22:12.846Z",
       "declarationFingerprint": "38ad6f58577b645f2fc8071b612118b696b2f8b76395a97a70b8258ac590376c"
     },
     "src/views/features/application/application-function-management/ui/page-design/use-working-file-notices.ts": {
@@ -7991,8 +7991,8 @@
     "src/views/features/application/application-manager/model/application-manager-model.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-manager-model.ts",
       "shardFile": "files/src/views/features/application/application-manager/model/application-manager-model.ts.json",
-      "sourceModifiedAt": "2026-12-09T03:57:19.245Z",
-      "declarationFingerprint": "43e002a0837db3e50a3508db02aa0003774ffc6ea8c90e3c0c196e5d6b4ce009"
+      "sourceModifiedAt": "2026-12-10T03:41:38.548Z",
+      "declarationFingerprint": "08e67f0ca761525d5674911f5f47dfcbbdc172648cac8d4d80fadc81dc611fdd"
     },
     "src/views/features/application/application-manager/model/application-owner-candidates.ts": {
       "sourceFile": "src/views/features/application/application-manager/model/application-owner-candidates.ts",
@@ -10565,13 +10565,13 @@
     "src/views/features/organization/master-directory/ui/department-parent-check.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/department-parent-check.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/department-parent-check.vue.json",
-      "sourceModifiedAt": "2026-12-05T15:55:54.074Z",
+      "sourceModifiedAt": "2026-12-10T01:04:12.973Z",
       "declarationFingerprint": "df7ec3b2f55a3474621731238e0a4b4551899af83335c63ba5af4ba4f8c183b5"
     },
     "src/views/features/organization/master-directory/ui/department-related-register.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/department-related-register.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/department-related-register.vue.json",
-      "sourceModifiedAt": "2026-12-09T01:38:12.197Z",
+      "sourceModifiedAt": "2026-12-09T18:32:48.961Z",
       "declarationFingerprint": "16f20ff7fb435e0f22f6eb0f92b0282bb3f320beb7201b82b4771c160b7cc024"
     },
     "src/views/features/organization/master-directory/ui/hr-master-directory.vue": {
@@ -10607,7 +10607,7 @@
     "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue": {
       "sourceFile": "src/views/features/organization/master-directory/ui/personnel-appointment-register.vue",
       "shardFile": "files/src/views/features/organization/master-directory/ui/personnel-appointment-register.vue.json",
-      "sourceModifiedAt": "2026-12-09T01:38:12.171Z",
+      "sourceModifiedAt": "2026-12-09T18:32:48.963Z",
       "declarationFingerprint": "df7ec3b2f55a3474621731238e0a4b4551899af83335c63ba5af4ba4f8c183b5"
     },
     "src/views/features/organization/master-directory/ui/personnel-master-page.vue": {

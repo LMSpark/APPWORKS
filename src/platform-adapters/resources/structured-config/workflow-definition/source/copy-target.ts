@@ -4,7 +4,7 @@
  * 边界：不保存、不执行业务迁移、不建立第二份可编辑配置；保留目标之外的原配置。
  * AI用途：迁移节点选择物理目标或执行预检时复用同一配置解析与正式来源核验。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -33,8 +33,7 @@ export function workflowCopyTargetConfig(value:unknown):Record<string,unknown>&{
 export async function readWorkflowCopyTarget(dataSet:DataSet,value:unknown,assertCurrent:()=>void){
  const config=workflowCopyTargetConfig(value),template=dataSet.getView('View_TblList','sourceDetails')
  if(!template||template.dataTable?.modelBinding?.modelName!=='View_TblList')throw Error('迁移目标缺少正式来源视图')
- const view=template.createQueryView(`copyTarget_${crypto.randomUUID().replaceAll('-','')}`)
- try{
+ return withQueryView(template,'copyTarget',async view=>{
   view.queryConfig={...view.queryConfig,allPages:true}
   view.filterExpression={logic:'and',filters:[{field:'DbName',operator:'eq',value:config.targetDbName},{field:'tblname',operator:'eq',value:config.targetTableName}]}
   assertCurrent();await view.refresh();assertCurrent()
@@ -44,7 +43,7 @@ export async function readWorkflowCopyTarget(dataSet:DataSet,value:unknown,asser
   const result=await LowcodeDataSpaceModelSourceReader.readTableTarget(dataSet,source,assertCurrent)
   DataSpaceDesignApi.resolveSourcePrimaryKey(result.fields.map(field=>({name:field.Name,primaryKey:field.IsPKey===1})))
   return result
- }finally{if(!dataSet.destroyed)view.dataTable?.destroyView(view.viewId)}
+ })
 }
 /** 显式选择正式表后只写原节点config编辑域；保存、取消及未知结果仍由原DataView负责。 */
 export async function stageWorkflowCopyTarget(input:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;selection:PageDataSpaceModelSource;assertCurrent():void}>):Promise<void>{

@@ -3,7 +3,7 @@
  * 职责：在原实例上精确读取接口定义引用；不读取接口响应或执行接口。
  * 边界：只创建短生命周期查询视图，返回公开字段，不复制权限凭据或保存状态。
  */
-import {RequestState,type DataSet,type DataRow,type DataTable,type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataRow,type DataTable,type DataViewFilterTree} from '@spark-appworks/spark-data'
 /** 精确业务身份条件；不把空白身份或内部表键转成另一种资源身份。 */
 export const apiEqual=(field:string,value:string):DataViewFilterTree=>({field,operator:'eq',value})
 /** 显式组合本次引用命令的必要身份条件。 */
@@ -33,8 +33,7 @@ export async function readApiDefinitionRows(input:ApiDefinitionQuery):Promise<Da
  check()
  const original=apiDefinitionTable(dataSet,modelName)?.getView('default')
  if(!original||original.dataTable?.modelBinding?.modelName!==modelName)throw Error(`API_REFERENCE_MODEL: 缺少正式模型 ${modelName}`)
- const view=original.createQueryView(`apiDefinitionReference_${crypto.randomUUID().replaceAll('-','')}`)
- try{
+ return withQueryView(original, 'apiDefinitionReference', async view => {
   view.treeMode='flat';view.sortExpression=[];view.filterExpression=filter;view.queryConfig={fields:[...fields],allPages:true}
   await view.refresh();check()
   if(view.loadingError)throw view.loadingError
@@ -43,5 +42,5 @@ export async function readApiDefinitionRows(input:ApiDefinitionQuery):Promise<Da
    if(view.fieldAccess(row,field).read!=='visible'||!Object.hasOwn(row,field)||row[field]===undefined)throw Error(`API_REFERENCE_FIELD: ${modelName}.${field}不可读或缺失`)
    return[field,row[field]]
   })))
- }finally{if(!dataSet.destroyed)view.dataTable?.destroyView(view.viewId)}
+ })
 }

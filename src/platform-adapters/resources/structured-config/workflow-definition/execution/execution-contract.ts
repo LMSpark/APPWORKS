@@ -3,7 +3,7 @@
  * 职责：保持一次工作流命令打开时的正式定义与执行来源合同。
  * 边界：只保留不可编辑的校验签名，所有正式读取仍由原DataView完成；不执行命令或重建输入。
  */
-import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView} from '@spark-appworks/spark-data'
 
 type Input=Readonly<{dataSet:DataSet;workflowId:string;guard:()=>void;views?:readonly DataView[];nodeId?:string}>
 type Snapshot=Readonly<{view:DataView;fields:readonly string[];signature:string;scope:string}>
@@ -66,13 +66,12 @@ export class WorkflowExecutionContract{
  async refresh():Promise<void>{
   this.assertCurrent()
   for(const snapshot of this.#snapshots){
-   const current=snapshot.view.createQueryView(`executionContract_${crypto.randomUUID().replaceAll('-','')}`)
-   try{
+   await withQueryView(snapshot.view,'executionContract',async current=>{
     current.queryConfig={...current.queryConfig,fields:[...snapshot.fields],allPages:true}
     if(this.input.nodeId!==undefined)current.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{field:'rowid',operator:'eq',value:this.input.nodeId}]}
     await current.refresh();this.assertCurrent();this.complete(current)
     if(this.signature(current,snapshot.fields)!==snapshot.signature)throw Error(`正式执行定义已变化，请取消本次输入并重新打开: ${snapshot.view.tableName}`)
-   }finally{if(!this.input.dataSet.destroyed)current.dataTable?.destroyView(current.viewId)}
+   })
   }
  }
  /** 打开阶段仅成功完成后封存；提交阶段只能完整比较原来源键和值。 */

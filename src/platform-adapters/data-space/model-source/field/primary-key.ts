@@ -5,7 +5,7 @@
  * AI用途：模型配置保存时共同提交PrimaryKeyFields、IsPKey和必要IsOutput。
  */
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
-import {RequestState, type DataRow, type DataSet, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {RequestState, withQueryView, type DataRow, type DataSet, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 
 /** 复用正式元数据投影的输出定义，不携带查询授权。 */
 type FormalModel = ReturnType<typeof DataSpaceDesignApi.projectModel>
@@ -146,8 +146,7 @@ export class LowcodeDataSpacePrimaryKey {
     if (!models) throw new Error('缺少正式模型视图')
     const plan = new LowcodeDataSpacePrimaryKey({dataSet, targetId, modelId, name, models, assertLive, ...(workspace ? {workspace} : {})})
     for (const source of [models, plan.fields]) {
-      const fresh = source.createQueryView(`keyCheck_${crypto.randomUUID().replaceAll('-', '')}`)
-      try {
+      await withQueryView(source, 'keyCheck', async fresh => {
         const filters: DataViewFilterTree[] = [
           ...fresh.filterExpression ? [fresh.filterExpression] : [],
           {field: 'dataSetId', operator: 'eq', value: targetId},
@@ -177,7 +176,7 @@ export class LowcodeDataSpacePrimaryKey {
           const properties = source === models ? ['PrimaryKeyFields'] : Object.keys(plan.changes.find(change => change.id === row['rowid'])?.patch ?? {})
           if (properties.length) plan.permissions(fresh, row, properties)
         }
-      } finally {source.dataTable?.destroyView(fresh.viewId)}
+      })
     }
     return plan
   }

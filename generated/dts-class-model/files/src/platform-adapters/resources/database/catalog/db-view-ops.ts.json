@@ -100,7 +100,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-29T00:49:59.921Z",
+  "generatedAt": "2026-12-10T01:29:03.098Z",
   "models": {
     "DatabaseCatalogDbEditState": {
       "name": "DatabaseCatalogDbEditState",

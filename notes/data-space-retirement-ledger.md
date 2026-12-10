@@ -64,10 +64,10 @@
 | 编号 | 范围与退出条件 | 当前排期及依赖 |
 | --- | --- | --- |
 | N1 | 逐处核对完整性语义。将当前正式查询中可等价收敛的判断交给 `DataView.isCompleteResult`，记录保留的分页、诊断、wire 及快照用法。 | 已验维度目录引用、组织登记和上级编号。交接 44 个命中行现为 41 行。逻辑视图五处计数声明分别用于接纳原结果、复用含草稿的元数据视图或保护输出暂存，均已核实保留依据。[逐处研读](../artifacts/appworks-implementation-takeover/n1-completeness-inventory/review-notes.md) |
-| N2 | 逐处核对独立查询的持有范围、名称与控制流。只迁移可由 `withQueryView` 保持业务语义和释放行为的独立回读。 | 已验设计器元数据、输入参数、数据库目录、逻辑视图输出来源与工作流来源编辑。按相同口径，交接 56 行、69 次直接调用，当前 50 行、63 次。剩余会话或捕获 35 次、单次候选 17 次、联合查询或跨助手持有 11 次。[口径复核](../artifacts/appworks-implementation-takeover/n2-logic-view-source-readback/handover-counts.md) · [生命周期盘点](../artifacts/appworks-implementation-takeover/n2-query-lifecycle-inventory/read-notes.md) |
+| N2 | 逐处核对独立查询的持有范围、名称与控制流。只迁移可由 `withQueryView` 保持业务语义和释放行为的独立回读。 | 本地 69 次调用已核定。其中 20 次已迁移，当前 36 行、49 次直接调用，分别为跨次会话或捕获 35 次、联合查询或跨助手持有 11 次及有同名保护的固定视图 3 次。[逐调用盘点](../artifacts/appworks-implementation-takeover/n2-query-lifecycle-inventory/call-lifecycle.tsv) · [定版口径与固定名称](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-inventory.txt) |
 | N3 | 复扫剩余重复簇，逐项记录所属层、业务语义及共享条件。对获准的同层等价候选完成消费方回归。 | 已完成页面工具发布摘要及原第 06 组数据库单选字符串键的本地验收。交接原始 36 组、86 个成员的共用实现、保留依据和后续候选已登记。[原始簇逐项续查](../artifacts/appworks-implementation-takeover/n3-duplicate-body-inventory/rc05-original-cluster-decisions.md) |
-| N4 | 在已获准工作令触及的文件内，核查声明式配置、公共入口及实际引用后移除可证多余的导出。 | 原扫描的 213 个候选均已定位。输入参数续批已收窄其中一个内部函数导出；当前 212 个原声明仍在，随所在工作令核查，保留公共和生成消费。[原始候选](../artifacts/appworks-implementation-takeover/n4-export-candidate-inventory/rc01-original-local-export-candidates.tsv) |
-| N5 | 对照页面对话框和选择器与标准组件合同，明确哪些复用已有能力、哪些需补标准能力、哪些保留领域行为。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。已有复用的入口与待核的等价候选均有记录。[标准能力核对](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/standard-component-notes.md) |
+| N4 | 在已获准工作令触及的文件内，核查声明式配置、公共入口及实际引用后移除可证多余的导出。 | 原扫描的 213 个候选均已定位。输入参数续批已收窄其中一个内部函数导出；本阶段又移除九个数组内部函数及应用地址规范化函数的导出。当前 202 个原声明仍在，随所在工作令核查，保留公共和生成消费。[原始候选](../artifacts/appworks-implementation-takeover/n4-export-candidate-inventory/rc01-original-local-export-candidates.tsv) |
+| N5 | 对照页面对话框和选择器与标准组件合同，明确哪些复用已有能力、哪些需补标准能力、哪些保留领域行为。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。数据库视图的应用选择方案已提交用户决定，保留手动刷新、分页选名、取消草稿和单字段保存。其余入口的领域保留依据已登记。[方案](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/picker-migration-proposal.md) · [标准能力核对](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/standard-component-notes.md) |
 | N6 | 按接口、字典、人员主数据核对现有三类测试夹具，记录合并或保留的行为依据。 | 只读核对完成，保留三类夹具。接口命令失败、字典排序和写后回执、人员多主键分页具有不同测试需求。组织夹具已复用接口提供方的 `ApiBackend`。[保留依据](../artifacts/appworks-implementation-takeover/n6-test-transport-review/contract-notes.md) |
 | N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 2027-01-06 起在对应回填完成后复核，另排文档工作令。[到期前引用盘点](../artifacts/appworks-implementation-takeover/rc08-references/readback-plan.md) |
 | N8 | 核对全仓冗余清理的原提交、后续差异与实际消费者，回填度量台账中的 30 天存活。 | 2027-01-08 到期，已留存八个原提交的完整哈希及改动范围。[Git 基线](../artifacts/appworks-implementation-takeover/rc08-references/survival-baselines.tsv) |
@@ -87,6 +87,14 @@
 | 7. N2，第 09 包逻辑视图输出来源回读 | 已存节点来源的临时查询、原页面生命周期回归。 | 保留四类来源的正式键与名称核验，覆盖首次定位及正式定义准备中途关页、迟到拒绝、释放原登记、独立重开及零写入。跨层、发布消费者、根门禁和一次定版全量。1 批。 |
 | 7a. N1，第 17 包组织主数据入口验收 | 第 7 批全量中，原机构入口在场景加载提示期间提前断言。仅调整该双入口测试等候场景模块的时点。 | 保留两次真实导航、查询请求与行键和权限断言、原测试超时和零写入要求。组织目录整套、合并候选工程门禁与一次全量。1 批。 |
 | 8. N2，第 16 包工作流来源编辑 | 修复来源消费者检查和原节点回读的两处临时视图释放。用户授权本批验收后按矩阵自行排定其余本地工作令。 | 设置过滤失败、查询拒绝、页面释放均清理原登记。保留原草稿，核验原提交不重复写入。定向、跨层、工程门禁和阶段全量。1 批。 |
+| 9. N2，工作流正式定义 | 首绑与类型切换、边界、执行签名、操作输出、复制目标、删除前置和布局回读共八处。 | 比对原正式图，覆盖查询中关页，按原意图核验，数据库与布局各处理原回执。工作流消费者定向。1 批。 |
+| 10. N2、N4，设计器模型 | 数组与主键提交前置核对、隔离模型回执后的正式读取。核查同文件的数组函数导出。 | 比对原模型、字段、引用与字段权限，保留原捕获，定向测试设计器与隔离消费者。1 批。 |
+| 11. N2，引用查询 | 接口定义及 Excel 转换各自的短期正式引用查询。 | 保留各自模型、投影、权限及读全校验，以原引用、删除前检查及失败用例验收。1 批。 |
+| 12. N2、N4，应用运行地址 | 回执后的原应用地址验证及同文件不对外的路径函数。 | 原应用键、地址证明与回执恢复，保留后续编辑，写后失败重试只读。原应用维护入口定向。1 批。 |
+
+第 9 至 12 批在每批定向通过后顺序推进，共用一次阶段出口的工程门禁与定版全量。第 8 批提交 `9762ec13f836e5740d00a32c50d8e00ebb6ecf14` 已由三个远端分支独立回读。
+
+**2026-12-10 N2 短期查询收尾、N4 内部函数。** 第 9 批先复现工作流执行合同在正式回读中关页时残留临时登记。工作流八处迁移后 78 套 869 项通过。第 10 批收敛设计器三处读取，22 套 842 项通过。第 11 批接口定义和 Excel 正式引用保留各自投影与权限，33 套 460 项通过。第 12 批按原回执确认所属应用地址，2 套 103 项通过。本地追加迁移 14 次。工程门禁首轮发现应用模块命名导入超限，改为公共包门面后原入口 103 项、工程门禁与合并全量 849 套 14,602 项通过，耗时 724.89 秒。跨层 16＋7 项通过。正式全量生成后的模型及字段 schema 一致，27 个分片刷新生成信息，清单同时更新一处文档来源，语义缺口 33 个声明行号更新。三份固定名称视图保留重名保护。实服合同、样本及授权沿原包恢复。[执行关页反例](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/workflow-before-disposal.log) · [口径与保留依据](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-inventory.txt) · [生成对比](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-model-comparison.txt) · [门禁](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-verify.log) · [全量](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-full.log)
 
 **2026-12-10 N2 工作流来源编辑本地验收。** 来源检查以原工作流、节点和模型核消费者，提交后只按原节点键与已捕获的字段意图回读。旧实现的两个过滤设置失败用例均残留同表临时视图。改后六个用例覆盖设置失败、查询拒绝和查询中关页。保存前拒绝的可用会话保留原预览，业务写入为零。节点写入后回读失败，重试核实原节点绑定，夹具仅收到一次节点写入。两套来源回归 81 项、跨层 16＋67 项、工程门禁和定版全量 849 套、14,601 项通过。N4 原候选未命中本批两个生产文件。实服写入和部署仍沿 F 的合同、授权及样本恢复。[原实现反例](../artifacts/appworks-implementation-takeover/n2-workflow-source-query-release/baseline-release-regressions.log) · [来源回归](../artifacts/appworks-implementation-takeover/n2-workflow-source-query-release/candidate-source-tests.log) · [跨层](../artifacts/appworks-implementation-takeover/n2-workflow-source-query-release/candidate-cross-layer.log) · [工程门禁](../artifacts/appworks-implementation-takeover/n2-workflow-source-query-release/candidate-verify.log) · [全量](../artifacts/appworks-implementation-takeover/n2-workflow-source-query-release/candidate-full.log)
 

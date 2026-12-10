@@ -67,11 +67,23 @@
 | N2 | 逐处核对独立查询的持有范围、名称与控制流。只迁移可由 `withQueryView` 保持业务语义和释放行为的独立回读。 | 本地 69 次调用已核定。其中 20 次已迁移，当前 36 行、49 次直接调用，分别为跨次会话或捕获 35 次、联合查询或跨助手持有 11 次及有同名保护的固定视图 3 次。[逐调用盘点](../artifacts/appworks-implementation-takeover/n2-query-lifecycle-inventory/call-lifecycle.tsv) · [定版口径与固定名称](../artifacts/appworks-implementation-takeover/n2-formal-query-lifetimes/final-inventory.txt) |
 | N3 | 复扫剩余重复簇，逐项记录所属层、业务语义及共享条件。对获准的同层等价候选完成消费方回归。 | 原 36 组中 17 组合并（含首批第 06 组），2 组已共用，17 组保留领域合同；页面工具发布摘要单独计。[逐组处置](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/cluster-outcomes.tsv) [原始簇逐项续查](../artifacts/appworks-implementation-takeover/n3-duplicate-body-inventory/rc05-original-cluster-decisions.md) |
 | N4 | 在已获准工作令触及的文件内，核查声明式配置、公共入口及实际引用后移除可证多余的导出。 | 原扫描 213 项。随已排工作令收窄 12 个导出（本阶段为 schemaTypeToText），200 个仍为导出声明。另 1 项 resolvedEndpoint 经源码核实是 CrudService 方法体内的局部变量，原扫描误计。[逐项核对](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/exports-final.tsv) [原始候选](../artifacts/appworks-implementation-takeover/n4-export-candidate-inventory/rc01-original-local-export-candidates.tsv) |
-| N5 | 对照页面对话框和选择器与标准组件合同，明确哪些复用已有能力、哪些需补标准能力、哪些保留领域行为。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。数据库视图设计的应用选择方案待用户决定。拟补标准选择器正常状态下显式刷新，确认时复核本页原行键及允许展示的字段；跨页保留已选名称，取消保留 modid 原草稿，只有设计保存提交该字段。验撤权、失效、回执丢失只核原提交与独立重开。其余入口的领域保留依据已登记。[方案](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/picker-migration-proposal.md) · [标准能力核对](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/standard-component-notes.md) |
+| N5 | 核对页面对话框、选择器及标准组件的合同。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。已提交数据库视图设计的应用选择方案，等待用户批准。[方案、源码与验收](#n5-picker-design) |
 | N6 | 按接口、字典、人员主数据核对现有三类测试夹具，记录合并或保留的行为依据。 | 只读核对完成，保留三类夹具。接口命令失败、字典排序和写后回执、人员多主键分页具有不同测试需求。组织夹具已复用接口提供方的 `ApiBackend`。[保留依据](../artifacts/appworks-implementation-takeover/n6-test-transport-review/contract-notes.md) |
 | N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 第 17 批已迁移两个旧计划的证据和入链，核通 11 处链接，旧版可从 Git 读取。流程监控计划等 2027-01-06 回填，维度目录的同期回填继续由度量台账跟踪。[引用核验](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/n7-links.log) [到期前引用盘点](../artifacts/appworks-implementation-takeover/rc08-references/readback-plan.md) |
 | N8 | 核对全仓冗余清理的原提交、后续差异与实际消费者，回填度量台账中的 30 天存活。 | 2027-01-08 到期，已留存八个原提交的完整哈希及改动范围。[Git 基线](../artifacts/appworks-implementation-takeover/rc08-references/survival-baselines.tsv) |
 | N9 | 依据 A–F 恢复表，以正式合同、获准样本、原入口和独立回读完成实服验收。 | 等相应责任方补材料，沿已有工作包恢复。 |
+
+<a id="n5-picker-design"></a>
+
+**N5 待批准方案 · 数据库视图设计的应用选择**
+
+视图设计页当前从应用目录的选中行取应用键，从视图目录取目标视图键，随后只暂存该视图的 `modid`。页面按 `modid` 在应用目录当前页找展示名称，找不到时显示键。标准选择器会独占候选视图，首次打开时重置查询，并按原行键和所消费的字段回读；选择器当前只在显示本地错误消息时提供刷新按钮。[原确认命令](../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-design.ts) · [名称展示](../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection.ts) · [标准选择器](../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue)
+
+拟在同一正式应用目录登记独立的平面、服务端分页候选视图，让选择器在正常状态也能按需手动刷新。确认前复核当前执行域、原设计视图键、应用键和允许展示的字段。选择第二页的应用后应能显示已确认名称。取消沿用打开前的设计草稿；确认只暂存原视图的 `modid`，由设计页现有保存命令提交。[现有对话框](../src/views/features/data-platform/database-management/table-and-view/ui/dialogs/application-option-dialog.vue) · [选择器输入合同](../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props.ts)
+
+获批后的验收分三步。先从第二页选应用，核对刷新后的改名、撤权和迟到响应，以及取消后原草稿、原目录分页与选中行。再确认目标视图未切换，核对选择时业务写入为零。在仅修改应用的用例中，设计保存应只提交原视图的 `modid`。最后模拟写后丢回执，按原提交核验，确认写入次数仍为一次，再在新实例中按原键读取。现有用例覆盖正常选名及设计保存，分页与异常组为拟补验收。[原页面回归](../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts) · [按键回读回归](../packages/spark-component/src/tests/runtime/data-view-entity-picker-readback.test.ts)
+
+其他候选沿各自的数据合同处理。应用管理选库已使用标准选择器。负责人选择仍需在关闭后用独立命名视图复核原人员。报表模型与版本须分别核对原报表头和启用版本，保留二次确认及分项保存。流程触发表、编码目录、Excel 规则及接口参数保留各自的级联、目录维护或草稿恢复，并继续使用现有标准容器和字段。[选库消费者](../tests/runtime/application/application-manager/application-database-picker.test.ts) · [负责人核验](../src/views/features/application/application-manager/model/application-owner-candidates.ts) · [报表模型](../src/views/features/integration/report/ui/report-model-dialog.vue) · [工作流触发表](../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-trigger-table-dialog.vue)
 
 **2026-12-10 后续工作令。** 用户排定 N1 组织登记、N2 设计器正式元数据，按下列顺序实施。后续按已确认的清单范围逐批排定并记录验收。
 

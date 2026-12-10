@@ -3,7 +3,7 @@
  * 职责：来源正式确认后，沿原节点DataView收口改绑与输出身份，保留原批次核验。
  * 边界：不保存模型或字段、不重做fork；新输出只取独立正式字段，未知结果不自动重放。
  */
-import {RequestState,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {buildWorkflowQueryOutput} from '../output/query-output'
 import {assertWorkflowOperationOutputIdentity,workflowOperationOutputText} from '../output/operation-output'
@@ -89,14 +89,18 @@ export class WorkflowModelSourceNodeCommit{
   if([...keys].some(key=>!((this.#operation==='query'||this.#operation==='copy')?['node_config','output_mapping']:['dataOperateModId','output_mapping']).includes(key))||this.#nodes.editActionState(row)!=='enabled'||[...keys].some(key=>this.#nodes.fieldAccess(row,key).write!=='allowed'))throw Error('当前查询不允许原节点切换字段或出现范围外修改')
  }
  private async readback():Promise<void>{
-  this.guard();this.assertNoLaterEdit();if(!this.#expected)throw Error('缺少原节点切换意图');await this.source();this.assertNoLaterEdit()
-  const view=this.#nodes.createQueryView(`sourceNodeRead_${crypto.randomUUID().replaceAll('-','')}`);view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{field:'rowid',operator:'eq',value:this.input.nodeId}]}
-  try{await view.refresh();this.guard();const row=view.rows[0];if(view.loadingError||view.rows.length!==1||view.total!==1||!row)throw Error('原节点独立回读未完成');for(const key of this.#columns)read(view,row,key)
+  this.guard();this.assertNoLaterEdit()
+  const expected=this.#expected
+  if(!expected)throw Error('缺少原节点切换意图')
+  await this.source();this.assertNoLaterEdit()
+  await withQueryView(this.#nodes,'sourceNodeRead',async view=>{
+   view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{field:'rowid',operator:'eq',value:this.input.nodeId}]}
+   await view.refresh();this.guard();const row=view.rows[0];if(view.loadingError||view.rows.length!==1||view.total!==1||!row)throw Error('原节点独立回读未完成');for(const key of this.#columns)read(view,row,key)
    this.assertNoLaterEdit();const current=proof(row,this.#columns)
-   if(current===proof(this.#expected,this.#columns)){this.#done=true;this.release();return}
+   if(current===proof(expected,this.#columns)){this.#done=true;this.release();return}
    if(this.#capture?.resolution==='accepted-current'&&current===proof(this.#before,this.#columns)){this.#notApplied=true;this.#notAppliedDraft=definitionTargetDraftSignature(this.#nodes,[this.input.nodeId]);throw Error('原节点切换已确认未生效，不会自动重放')}
    throw Error('原节点独立回读与精确意图不同，保留原目标')
-  }finally{view.dataTable?.destroyView(view.viewId)}
+  })
  }
  private assertNoLaterEdit():void{
   if(this.#capture?.resolution==='confirmed'&&(this.#nodes.hasEditingChanges(this.input.nodeId)||this.#nodes.dirtyTracking.hasPendingChanges(this.input.nodeId)))this.#lateEdit=true

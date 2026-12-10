@@ -3,7 +3,7 @@
  * 职责：组合原模型fork、来源替换与节点收口owner，逐阶段确认当前查询节点来源。
  * 边界：正式草稿与捕获仍归各原DataView；不伪造来源、权限、事务或失败回滚。
  */
-import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/source-catalog'
 import {createModelCreateHandle,createModelCreateHost,type ModelCreateHandle} from '@/platform-adapters/data-space/model-source/model/model-create-session'
 import {LowcodeDataSpaceModelForkGraph} from '@/platform-adapters/data-space/model-source/model/model-fork-graph'
@@ -90,9 +90,9 @@ export class WorkflowModelSourceEdit{
  }
  private async assertFormalConsumers():Promise<void>{
   this.beforeNode()
-  const target=this.modelId,view=this.#nodes.createQueryView(`sourceConsumers_${crypto.randomUUID().replaceAll('-','')}`)
-  view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{logic:'or',filters:[{field:'rowid',operator:'eq',value:this.input.nodeId},{field:'node_config',operator:'eq',value:target},{field:'dataOperateModId',operator:'eq',value:target}]}]}
-  try{
+  const target=this.modelId
+  await withQueryView(this.#nodes,'sourceConsumers',async view=>{
+   view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{logic:'or',filters:[{field:'rowid',operator:'eq',value:this.input.nodeId},{field:'node_config',operator:'eq',value:target},{field:'dataOperateModId',operator:'eq',value:target}]}]}
    await view.refresh();this.beforeNode();full(view)
    const columns=(this.#nodes.queryConfig.fields??this.#nodes.columns.map(column=>column.name)).filter(key=>key!=='_pk'&&!key.startsWith('lingma_sys_'))
    const own=view.rows.find(row=>read(view,row,'rowid')===this.input.nodeId)
@@ -100,7 +100,7 @@ export class WorkflowModelSourceEdit{
    const consumers=(rows:ReadonlyArray<Readonly<DataRow>>)=>rows.filter(row=>row['rowid']!==this.input.nodeId&&(row['node_config']===target||row['dataOperateModId']===target)).map(row=>String(row['rowid'])).sort()
    for(const row of view.rows)for(const key of ['rowid','workflow_id','node_config','dataOperateModId'])read(view,row,key)
    if(JSON.stringify(consumers(view.readSnapshot().rows))!==JSON.stringify(consumers(this.#nodes.readSnapshot().rows)))throw Error('正式来源消费者已变化，请重新打开并确认隔离范围')
-  }finally{view.dataTable?.destroyView(view.viewId)}
+  })
  }
  private get modelId():string{const fork=this.#fork?.getState().fork;if(!fork?.confirmed)return this.#fromModelId;if(!fork.modelId)throw Error('隔离确认缺少正式模型身份');return fork.modelId}
  private get map(){return this.#fork?.getState().fork?.fieldIds??[]}

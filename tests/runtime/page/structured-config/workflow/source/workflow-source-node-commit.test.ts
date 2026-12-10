@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {openWorkflowQuerySourceNodeCommit} from '@/platform-adapters/resources/structured-config/workflow-definition/source/query-source-node-commit'
-import {workflowSourceEditFixture} from '../workflow-source-edit.fixture'
+import {interruptSourceQuery,workflowSourceEditFixture} from '../workflow-source-edit.fixture'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
 const pages:PageRuntime[]=[]
 afterEach(()=>{pages.splice(0).forEach(page=>page.dispose());vi.restoreAllMocks()})
@@ -16,6 +16,19 @@ async function fixture(){
  return{...f,before,input,open:()=>openWorkflowQuerySourceNodeCommit(input)}
 }
 describe('workflow source confirmed node commit',()=>{
+ it.each(['filter','query','dispose'] as const)('releases the temporary source query on %s after the original node write',async phase=>{
+  const f=await fixture(),owner=f.open(),table=f.nodes.dataTable!,page=pages.at(-1)!
+  const created=interruptSourceQuery(f.nodes,{prefix:'sourceNodeRead_',phase,dispose:()=>page.dispose()})
+  await expect(owner.complete()).rejects.toThrow()
+  expect(created).toHaveLength(1)
+  expect(table.getView(created[0]!.viewId)).toBeUndefined()
+  expect(f.http.saves.map(save=>save.table)).toEqual(['Base_WorkflowNodeDefinition'])
+  if(phase==='dispose'){expect(f.ds.destroyed).toBe(true);return}
+  await owner.verify()
+  expect(owner.getState().complete).toBe(true)
+  expect(f.http.records['Base_WorkflowNodeDefinition']!.find(row=>row['rowid']==='QUERY')?.['node_config']).toBe('FORK')
+  expect(f.http.saves).toHaveLength(1)
+ })
  it('accepts the same confirmed field set returned in a different server order during dispatch and readback',async()=>{
   const f=await fixture()
   f.http.records['Base_DataModel_Field']!.push({...f.http.records['Base_DataModel_Field']![1]!,rowid:'FFX',Name:'spare',IsOutput:0})

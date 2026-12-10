@@ -2,7 +2,7 @@ import {afterEach,describe,expect,it,vi} from 'vitest'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataView} from '@spark-appworks/spark-data'
 import {openWorkflowQuerySourceEdit} from '@/platform-adapters/resources/structured-config/workflow-definition/source/query-source-edit'
-import {workflowSourceEditFixture} from '../workflow-source-edit.fixture'
+import {interruptSourceQuery,workflowSourceEditFixture} from '../workflow-source-edit.fixture'
 import {createModelSourceEditHost,createModelSourceEditHandle} from '@/platform-adapters/data-space/model-source/source/model-source-edit-session'
 import {LowcodeDataSpaceFieldRemoveReferences} from '@/platform-adapters/data-space/model-source/removal/field-remove-references'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
@@ -28,6 +28,19 @@ async function componentFixture(legacyRelationFlagTypes=false){
  return{...f,owner:await openWorkflowQuerySourceEdit({dataSet:f.ds,workflowId:'W',nodeId:'QUERY',sources:f.reader,assertCurrent(){}})}
 }
 describe('workflow query source edit composition',()=>{
+ it.each(['filter','query','dispose'] as const)('releases the temporary source query on %s before any source write',async phase=>{
+  const f=await fixture(false),table=f.nodes.dataTable!,page=pages.at(-1)!
+  await f.owner.source.preview(source)
+  const draft=structuredClone(f.owner.source.getState().preview)
+  expect(draft).toBeDefined()
+  const created=interruptSourceQuery(f.nodes,{prefix:'sourceConsumers_',phase,dispose:()=>page.dispose()})
+  await expect(f.owner.source.save()).rejects.toThrow()
+  expect(created).toHaveLength(1)
+  expect(table.getView(created[0]!.viewId)).toBeUndefined()
+  expect(f.http.saves).toHaveLength(0)
+  if(phase==='dispose')expect(f.ds.destroyed).toBe(true)
+  else expect(f.owner.source.getState().preview).toEqual(draft)
+ })
  it.each([false,true])('keeps an existing empty operation directory unpublished on identical-source confirmation, output readonly=%s',async readonly=>{
   const f=await fixture(false);f.owner.cancel()
   Object.assign(f.http.records['Base_WorkflowNodeDefinition']!.find(row=>row['rowid']==='QUERY')!,{node_type:'edit',node_config:'',dataOperateModId:'MODEL',output_mapping:'[]'})

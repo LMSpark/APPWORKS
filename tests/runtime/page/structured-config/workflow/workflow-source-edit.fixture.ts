@@ -1,8 +1,31 @@
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import { DataSpaceRuntimeApi, type DataView } from '@spark-appworks/spark-data'
+import {vi} from 'vitest'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText} from './workflow-native-design.fixture'
+
+type SourceQueryInterruption = {
+ prefix: string
+ phase: 'filter' | 'query' | 'dispose'
+ dispose: () => void
+}
+
+/** Interrupt one derived view while leaving subsequent verification queries on their original owner. */
+export function interruptSourceQuery(nodes: DataView, options: SourceQueryInterruption) {
+ const created: DataView[] = []
+ const create = nodes.createQueryView.bind(nodes)
+ vi.spyOn(nodes, 'createQueryView').mockImplementation(name => {
+  const view = create(name)
+  if (!name.startsWith(options.prefix) || created.length) return view
+  created.push(view)
+  if (options.phase === 'filter') vi.spyOn(view, 'filterExpression', 'set').mockImplementationOnce(() => { throw Error('filter rejected') })
+  if (options.phase === 'query') vi.spyOn(view, 'refresh').mockRejectedValueOnce(Error('query rejected'))
+  if (options.phase === 'dispose') view.validateQueryResult = options.dispose
+  return view
+ })
+ return created
+}
 export async function workflowSourceEditFixture(pages:PageRuntime[],options:Readonly<{legacyModelFlagTypes?:boolean;legacyRelationFlagTypes?:boolean}>={}){
  const http=new ApiBackend();http.records={Base_WorkflowDefinition:[{rowid:'W',name:'workflow'}],Base_DataSet:[{rowid:'W',Type:'workflow',inputParams:'[]'}],Base_DataModel_Relation:[],Base_WorkflowNodeDefinition:[
   {rowid:'START',workflow_id:'W',position_type:0,node_type:'query',name:'开始',output_mapping:JSON.stringify([{rowid:'P',pid:null,Name:'code',Description:'编码',FieldType:'string',isParent:false}])},

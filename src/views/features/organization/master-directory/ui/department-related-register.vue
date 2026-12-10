@@ -339,7 +339,7 @@ async function read(): Promise<void> {
     assertDepartment(); assertCodeCheck()
     if (!result.success || result.refreshStatus !== 'read') throw register.loadingError ?? Error(`${title}读取未完成`)
     register.captureReadResult()()
-    status.value = register.countReported === true && register.total === 0 && register.nextPageAvailable !== true
+    status.value = register.isCompleteResult(0)
       ? `当前查询没有匹配的可见${title}` : ''
     ready.value = true
   } catch (cause) {

@@ -159,7 +159,7 @@ async function loadAppointments(input: Readonly<{projectId: string; number: stri
   input.assertCurrent()
   if (!result.success || result.refreshStatus !== 'read') throw view.loadingError ?? Error('任职登记读取未完成')
   view.captureReadResult()()
-  message.value = view.countReported === true && view.total === 0 && view.nextPageAvailable !== true
+  message.value = view.isCompleteResult(0)
     ? '当前查询没有匹配的可见任职登记' : '按本次核对的人员编号显示可见任职登记'
   sparkProvide(PAGE_RUNTIME, runtime)
   ready.value = true

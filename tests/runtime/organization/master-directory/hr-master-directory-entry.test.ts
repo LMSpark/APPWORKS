@@ -1229,3 +1229,20 @@ it.each([
     expect(f.http.saves).toHaveLength(0)
   } finally {releaseQuery(); f.wrapper.unmount()}
 })
+
+it('shows an empty appointment register for the verified department', async () => {
+  const f = await open()
+  try {
+    f.http.records[departmentRosterModel] = []
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentRoster()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('当前查询没有匹配的可见任职登记'))
+    expect(departmentDialog()?.textContent).toContain('D-KEY-1')
+    const reads = f.http.reads.filter(read => read.table === departmentRosterModel)
+    expect(reads).toHaveLength(1)
+    expect(JSON.stringify(reads[0]?.data)).toContain('D-101')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})

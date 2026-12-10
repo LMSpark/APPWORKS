@@ -15,10 +15,12 @@ import type { DataView } from './data-view'
  */
 export async function withQueryView<T>(source: DataView, name: string, use: (view: DataView) => Promise<T> | T): Promise<T> {
   if (!name.trim() || name.includes('@')) throw new Error('DATA_VIEW_QUERY_IDENTITY: 视图名称无效')
-  const view = source.createQueryView(`${name}_${crypto.randomUUID()}`)
+  const viewId = `${name}_${crypto.randomUUID()}`
+  const view = source.createQueryView(viewId)
+  const table = view.dataTable
   try {
     return await use(view)
   } finally {
-    if (!view.destroyed) view.dataTable?.destroyView(view.viewId)
+    if (table?.getView(viewId) === view) table.destroyView(viewId)
   }
 }

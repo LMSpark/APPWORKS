@@ -22,7 +22,7 @@ function fixture(){
   return result
  }},{resource:{resourceType:'complete-test',resourceId:'complete-test'}})
  return {
-  view, table: dataSet.tables['Rows']!, remote: (value: Remote) => {remote = value},
+  dataSet, view, table: dataSet.tables['Rows']!, remote: (value: Remote) => {remote = value},
   beforeNextRead: (prepare: () => Promise<void>) => {beforeRead = prepare},
  }
 }
@@ -104,4 +104,27 @@ it('releases the one-off query view after success and failure without touching t
 it.each(['',' ','a@b'])('rejects invalid one-off query view name %j',async name=>{
  const f=fixture()
  await expect(withQueryView(f.view,name,()=>true)).rejects.toThrow('DATA_VIEW_QUERY_IDENTITY')
+})
+
+it('removes the query view registration when its DataSet is disposed first', async () => {
+ const {dataSet, view, table} = fixture()
+ let viewId = ''
+ await expect(withQueryView(view, 'probe', probe => {
+  viewId = probe.viewId
+  dataSet.destroy()
+  expect(probe.destroyed).toBe(true)
+  throw Error('DataSet disposed')
+ })).rejects.toThrow('DataSet disposed')
+ expect(Object.keys(table.views)).not.toContain(viewId)
+ expect(table.getView(view.viewId)).toBe(view)
+})
+
+it('keeps the replacement when a query view is removed and its name reused', async () => {
+ const {view, table} = fixture()
+ const replacement = await withQueryView(view, 'probe', probe => {
+  table.destroyView(probe.viewId)
+  return table.addView(probe.viewId)
+ })
+ expect(table.getView(replacement.viewId)).toBe(replacement)
+ expect(replacement.destroyed).toBe(false)
 })

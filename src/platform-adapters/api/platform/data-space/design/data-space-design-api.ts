@@ -705,8 +705,7 @@ export class DataSpaceDesignApi {
     }
     assertView()
     if (!source || !table) throw new Error(`正式模型元数据查询视图不存在: ${command.metaName}`)
-    const view = source.createQueryView(`formalRead_${crypto.randomUUID()}`)
-    try {
+    return SparkData.withQueryView(source, 'formalRead', async view => {
       // 复用同一模型的查询owner；目录工作区的临时投影/查询偏好不改变正式定义读取范围。
       view.queryConfig = {}
       view.fieldProjection = []
@@ -718,6 +717,6 @@ export class DataSpaceDesignApi {
       assertView()
       if (!result.success || view.destroyed || table.getView(view.viewId) !== view || !projection) throw new Error(`正式模型元数据查询未完成: ${command.metaName}`)
       return projection.value
-    } finally {if (table.getView(view.viewId) === view) table.destroyView(view.viewId)}
+    })
   }
 }

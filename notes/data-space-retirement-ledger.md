@@ -69,7 +69,7 @@
 | N4 | 在已获准工作令触及的文件内，核查声明式配置、公共入口及实际引用后移除可证多余的导出。 | 原扫描 213 项。随已排工作令累计收窄 16 个导出，其中第 18 批收窄目录装配模块内部使用的四个常量；196 个仍为导出声明。另 1 项 resolvedEndpoint 经源码核实是 CrudService 方法体内的局部变量，原扫描误计。[前阶段逐项核对](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/exports-final.tsv) · [本批四项](../artifacts/appworks-implementation-takeover/n5-database-view-application-picker/n4-touched.tsv) · [原始候选](../artifacts/appworks-implementation-takeover/n4-export-candidate-inventory/rc01-original-local-export-candidates.tsv) |
 | N5 | 核对页面对话框、选择器及标准组件的合同。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。第 18 批已完成数据库视图设计的应用选择器迁移与本地验收。其余入口已有标准组件或持有独立领域合同，保留依据见下文。[方案、源码与验收](#n5-picker-design) |
 | N6 | 按接口、字典、人员主数据核对现有三类测试夹具，记录合并或保留的行为依据。 | 只读核对完成，保留三类夹具。接口命令失败、字典排序和写后回执、人员多主键分页具有不同测试需求。组织夹具已复用接口提供方的 `ApiBackend`。[保留依据](../artifacts/appworks-implementation-takeover/n6-test-transport-review/contract-notes.md) |
-| N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 第 17 批已迁移两个旧计划的证据和入链，核通 11 处链接，旧版可从 Git 读取。流程监控计划等 2027-01-06 回填，维度目录的同期回填继续由度量台账跟踪。[引用核验](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/n7-links.log) [到期前引用盘点](../artifacts/appworks-implementation-takeover/rc08-references/readback-plan.md) |
+| N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 第 17 批已迁移两个旧计划的证据和入链，核通 11 处链接，旧版可从 Git 读取。流程监控计划等 2027-01-06 回填，维度目录的同期回填继续由度量台账跟踪。流程模型目录的证据已归并，原计划待 2027-01-05 和 2027-01-07 的复查完成后再审退役。[引用核验](../artifacts/appworks-implementation-takeover/n1-n3-shared-consumers/n7-links.log) [到期前引用盘点](../artifacts/appworks-implementation-takeover/rc08-references/readback-plan.md) [流程模型目录核验](#flow-model-directory-save-recovery) |
 | N8 | 核对全仓冗余清理的原提交、后续差异与实际消费者，回填度量台账中的 30 天存活。 | 2027-01-08 到期，已留存八个原提交的完整哈希及改动范围。[Git 基线](../artifacts/appworks-implementation-takeover/rc08-references/survival-baselines.tsv) |
 | N9 | 依据 A–F 恢复表，以正式合同、获准样本、原入口和独立回读完成实服验收。 | 等相应责任方补材料，沿已有工作包恢复。 |
 
@@ -310,7 +310,11 @@ AppWorks 持续迭代目标已在 Codex 侧栏「SPARK AppWorks · 统一接续�
 
 **远端提交后的全量验收。** 冻结回归的原失败范围在主仓复跑七套 273 项全部通过。调整来源替换和接口删除测试的等待条件，保留正式保存、回读及零派发断言。上一轮主仓回归完成 843 套 14,401 项，最后的组件单例检查在收集时扫描了 Git 已忽略的验收产物。确认剩余范围后结束旧 worker，改为按 Git 清单检查正式源码，原违规导入在源目录下被准确定位到第一行，忽略目录中的相同内容通过。修订后的单例检查在全量回归中用时 3.14 秒。主仓 `pnpm run verify` 及全量回归均退出 0，844 套、14,402 项全部通过，报告与收集清单逐套一致，测试前后文件指纹一致。 [全量验收回执](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/main-v4-full-coverage-acceptance.json) · [前 843 套对照](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/main-v3-partial-module-receipt.json) · [忽略目录反例](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/singleton-scope-ignored-green.log) · [正式源码反例](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-frozen-release-recheck/singleton-scope-source-red.log)
 
-**流程模型目录原保存核验。** 87F0 目录新增可点的原回执核验入口，编辑弹窗沿同一标准 DataSet 原批次。页面测试分别经删除、编辑复现丢回执，核验只读原键、各只派发一次、原批次仍待确认。独立目录读不到已删行时，原实例仍保留待核验结果。三套 22 项、类型及定向 Lint 通过。实服编辑、删除与原请求终态待授权验收。 [阶段计划与证据](plan-flow-model-directory-save-recovery.md)
+<a id="flow-model-directory-save-recovery"></a>
+
+**流程模型目录原保存核验。** 87F0 目录和编辑弹窗通过同一处理函数调用标准 `DataSet.verifySaveJournalAndRead`，核验 `WFM_FLOW_MODLE` 的原保存批次。改前页面夹具中，丢失删除回执后目录缺少核验入口，定向反例失败 1 项。改后删除、编辑各验证一次派发、按原键只读核验及原批次仍未确认。终态未知时保留原捕获，锁住普通增删改及刷新。独立目录读不到已删除行时，原实例仍保留待核验结果。明确未生效时保留编辑上下文，目录回读失败单独反馈。原批三套 22 项、类型检查和三文件 ESLint 通过。[改前反例](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/flow-model-recovery-red.log) · [改后复测](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/flow-model-recovery-green.log)
+
+**2026-12-10 N7 文档归并。** 本批只迁移原计划中的验收证据和一处台账入链。后续工程验收由 WO-06 接续。87F0 的正式服务编辑、删除、原请求终态和独立重开仍待服务合同、测试样本及写入授权。旧计划保留至两次 30 天复查完成，原文可从 `git show 6a6ebd5d113855a3b5405c309380794bd582f923:notes/plan-flow-model-directory-save-recovery.md` 读取。[后续工程验收](plan-spark-data-save-batch-recovery.md#2026-12-06-第-16-包流程模型目录的原提交核验) · [2027-01-05 度量](ai-code-metrics.md#2026-12-06-第-16-包流程模型目录) · [2027-01-07 度量](ai-code-metrics.md#2026-12-08-第-16-包-wo-06-流程模型目录)
 
 **合并回归重新核对。** 应用切换夹具沿当前目录 DataView 的完整读取、正式行投影和原行校验，保留成功只提示一次、切换失败保留来源目录的断言。应用切换及目录两套 16 项通过。覆盖旧全量报错和新增流程页面反例的集中复跑共 11 套 293 项通过，当前类型检查退出 0。原全量进程始于旧工作区版本，阶段 Git 定版仍待其结束和最终范围核对。 [集中复跑](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/current-original-failures-combined.log) · [应用目录](../artifacts/.responsibility-layout-implementation/f-dimension-ledger-post-rebase-release/main-native-plan-node-release/current-app-navigation-retest.log)
 
@@ -438,7 +442,13 @@ AppWorks 持续迭代目标已在 Codex 侧栏「SPARK AppWorks · 统一接续�
 
 **F · 标书领域归入业务应用。** 将原全局 services 中 136 个领域文件连同相应测试归入标书应用，同步已发布页面调用方与架构索引。定向合并保留当前远端的页面目标与发布逻辑。五套烟测 159 项通过，覆盖发布调用、原候选读取、事实哈希、候选工作区和 Page11 配置。ClassModel 正式重生成 1,749 个分片，索引现有 135 个标书应用领域声明，旧领域路径为零。 [实施与验收](../artifacts/.responsibility-layout-implementation/f-smart-bid-domain-placement-release/stage-log.md)
 
-**A／F · 跨层验收接入根门禁。** 根门禁分别按 SPARK Data 和宿主的测试配置执行公开保存日志与真实报表页恢复。默认配对为包侧 2 项、报表 42 项。隔离重放原日志旁路后，包侧两项和应用侧明确未生效后的原批次恢复均失败。缺文件、未收集、同层配对及部分跳过均退出 1。另以 PageRuntime 和页面场景输入配对 45、42 项，验证脚本适用于其他层。当前基线的仓库场景路径测试使用目录 junction，12 项通过。 [实施及复验记录](../artifacts/.responsibility-layout-implementation/a-b-runtime-and-design-layout-release/stage-log.md)
+<a id="cross-layer-refactor-acceptance"></a>
+
+**A／F · 跨层验收接入根门禁。** 根门禁分别按 SPARK Data 和宿主的测试配置执行公开保存日志与真实报表页恢复。`1ad0eb557` 交付基线的报表目录与恢复用例位于同一文件，该次配对通过包侧 2 项和报表侧 42 项。隔离重放原日志旁路后，包侧两项和应用侧明确未生效后的原批次恢复均失败。缺文件、未收集、同层配对及部分跳过均退出 1。另以 PageRuntime 和页面场景输入配对 45、42 项，验证脚本适用于其他层。该候选的 Windows 冻结副本通过目录联接定向复验 12 项及全量 798 套、14,153 项，两项命令均退出 0。[实施及复验记录](../artifacts/.responsibility-layout-implementation/a-b-runtime-and-design-layout-release/stage-log.md)
+
+**2026-12-06 原配对门禁验收。** 保存日志的公开投影用真实 DataSet 准备和取消验证。原批按包内与宿主各自的 Vitest 配置执行，DataSet 与拆分后的报表恢复用例配对通过 2＋15 项，PageRuntime 与页面场景输入配对通过 45＋42 项。重放直接读取内部日志的旁路使投影和宿主恢复用例失败。缺文件、同包配对、未收集及部分跳过的四项对照均退出 1。SPARK Data 包内 69 个测试文件、1,681 项与根工程门禁均通过。根应用总集通过 6,995 项、失败 1 项，退出 1。仓库场景存储的测试夹具在创建目录联接时遇到 Windows `EPERM`，当时尚未调用被测存储。原批使用本地夹具，实服业务操作为零。[原配对日志](../artifacts/cross-layer-refactor-acceptance-1796516830071/pair.log) · [原反例日志](../artifacts/cross-layer-refactor-acceptance-1796516830071/mutation.log) · [原全量中止记录](../artifacts/cross-layer-refactor-acceptance-1796516830071/host-tests.log)
+
+**2026-12-10 RC-08 跨层验收计划退役。** 本批在旧计划、两处入链和本条台账内处理一次文档移交，出口核验两处链接直达本条并能从 Git 读取原文。原计划的阶段结论及后续复验已归入本条，两处入链已迁移。交付提交 `6a6ebd5d1` 对应的定版工作区再次通过根工程门禁和全量 850 套、14,612 项。2027-01-05 的 30 天存活验证在度量台账继续回填。原文通过 `git show 6a6ebd5d113855a3b5405c309380794bd582f923:notes/plan-cross-layer-refactor-acceptance.md` 查阅。[目录联接复验](../artifacts/.responsibility-layout-implementation/a-b-runtime-and-design-layout-release/repository-scenario-store.log) · [度量回填](ai-code-metrics.md#2026-12-06-公共包重构的跨层验收)
 
 **C／第 17 包 · 主档详情先核原键再接纳行。** 机构、人员、岗位、CRM 和我的申请复用共享详情读取。正式结果在进入详情 DataView 前核对原列表调用、唯一正式键、范围条件和本次字段许可。回包不符时原视图不接纳该行。CRM 列表和详情共用客户设置类型校验，结束本次详情时只释放该次校验器。 [实施记录](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/stage-log.md) · [远端核验](../artifacts/.responsibility-layout-implementation/c-formal-master-detail-admission-release/remote-delivery.json)
 

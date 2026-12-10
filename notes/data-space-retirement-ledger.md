@@ -64,13 +64,13 @@
 | 编号 | 范围与退出条件 | 当前排期及依赖 |
 | --- | --- | --- |
 | N1 | 逐处核对完整性语义。将当前正式查询中可等价收敛的判断交给 `DataView.isCompleteResult`，记录保留的分页、诊断、wire 及快照用法。 | 第 07 包维度目录引用回读、第 17 包组织登记各完成 1 批本地验收。其余按业务链排令。[剩余命中研读](../artifacts/appworks-implementation-takeover/n1-completeness-inventory/review-notes.md) |
-| N2 | 逐处核对独立查询的持有范围、名称与控制流。只迁移可由 `withQueryView` 保持业务语义和释放行为的独立回读。 | 第 04 包设计器元数据查询与临时登记释放的联合验证已通过。其余按正式查询入口排令。 |
-| N3 | 复扫剩余重复簇，逐项记录所属层、业务语义及共享条件。对获准的同层等价候选完成消费方回归。 | 已完成页面工具发布摘要的本地验收。具名函数体扫描继续供各领域核对。[静态扫描](../artifacts/appworks-implementation-takeover/n3-duplicate-body-inventory/named-function-bodies.json) |
+| N2 | 逐处核对独立查询的持有范围、名称与控制流。只迁移可由 `withQueryView` 保持业务语义和释放行为的独立回读。 | 第 04 包设计器元数据查询与临时登记释放的联合验证已通过。输入参数保存回读候选后，其余 67 处分为会话或捕获 35 处、单次候选 21 处、联合查询或跨助手持有 11 处。[生命周期盘点](../artifacts/appworks-implementation-takeover/n2-query-lifecycle-inventory/read-notes.md) |
+| N3 | 复扫剩余重复簇，逐项记录所属层、业务语义及共享条件。对获准的同层等价候选完成消费方回归。 | 已完成页面工具发布摘要的本地验收。数据库领域的单选字符串键已确认语义一致，作为后续候选。[同体重复复核](../artifacts/appworks-implementation-takeover/n3-duplicate-body-inventory/candidate-notes.md) |
 | N4 | 在已获准工作令触及的文件内，核查声明式配置、公共入口及实际引用后移除可证多余的导出。 | 随相关工作令记录证据与改动。 |
-| N5 | 对照页面对话框和选择器与标准组件合同，明确哪些复用已有能力、哪些需补标准能力、哪些保留领域行为。 | 文件名初扫定位 41 个候选，部分由标准容器或宿主插槽呈现。后续按交互及原查询合同推进。[初步盘点](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/overlay-candidates.tsv) |
+| N5 | 对照页面对话框和选择器与标准组件合同，明确哪些复用已有能力、哪些需补标准能力、哪些保留领域行为。 | 41 个候选中，37 个使用标准对话框，4 个 Excel 控制器由宿主渲染。已有复用的入口与待核的等价候选均有记录。[标准能力核对](../artifacts/appworks-implementation-takeover/n5-overlay-inventory/standard-component-notes.md) |
 | N6 | 按接口、字典、人员主数据核对现有三类测试夹具，记录合并或保留的行为依据。 | 只读核对完成，保留三类夹具。接口命令失败、字典排序和写后回执、人员多主键分页具有不同测试需求。组织夹具已复用接口提供方的 `ApiBackend`。[保留依据](../artifacts/appworks-implementation-takeover/n6-test-transport-review/contract-notes.md) |
-| N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 2027-01-06 起在对应回填完成后复核，另排文档工作令。 |
-| N8 | 核对全仓冗余清理的原提交、后续差异与实际消费者，回填度量台账中的 30 天存活。 | 2027-01-08 到期。[度量台账](ai-code-metrics.md) |
+| N7 | RC-08 候选计划先核 30 天存活和现有引用，证据迁入台账后验证原链接及锚点，再清理获准移除的计划。 | 2027-01-06 起在对应回填完成后复核，另排文档工作令。[到期前引用盘点](../artifacts/appworks-implementation-takeover/rc08-references/readback-plan.md) |
+| N8 | 核对全仓冗余清理的原提交、后续差异与实际消费者，回填度量台账中的 30 天存活。 | 2027-01-08 到期，已留存八个原提交的完整哈希及改动范围。[Git 基线](../artifacts/appworks-implementation-takeover/rc08-references/survival-baselines.tsv) |
 | N9 | 依据 A–F 恢复表，以正式合同、获准样本、原入口和独立回读完成实服验收。 | 等相应责任方补材料，沿已有工作包恢复。 |
 
 **2026-12-10 后续工作令。** 用户排定 N1 组织登记、N2 设计器正式元数据，按下列顺序实施。后续按已确认的清单范围逐批排定并记录验收。
@@ -81,6 +81,9 @@
 | 2. N2，第 04 包设计器正式元数据 | `DataSpaceDesignApi.readFormalQuery` 中已装配元数据的临时查询生命周期及对应回归。 | 保持原字段投影、查询范围、权限拒绝和过期处理；成功、拒绝及失效都释放临时视图。定向、跨层、根门禁及定版全量。1 批。 |
 | 2a. N2，临时查询释放前置与原消费者 | 首次迁移在设计会话释放后遗留临时视图登记。接续批仅涵盖 `withQueryView` 原视图登记清理、对应包回归及已排元数据入口。 | DataSet 先销毁时仍移除原登记。原登记已移除时保留同名替换视图。包类型与测试、设计器跨层和相邻消费者、根门禁及一次定版全量。1 批。 |
 | 3. N3，第 20 包页面工具发布摘要 | `use-page-design.ts` 中计算发布调用、内容与导航摘要的重复实现，复用现有 `sha256`。 | 摘要输入、实际字节、调用证明、待办恢复和发布指针条件保持原合同。原发布调用、证明消费、工程门禁及一次定版全量。1 批。 |
+| 4. N2、N4，第 04 包输入参数保存回读 | `input-parameter-session.ts` 的正式回执后临时查询、同文件无外部消费者的函数导出及原设计器页面回归。 | 同一 `Base_DataSet` 行键和字段权限，保留确认/失败状态与后续草稿；成功、拒绝、失效后释放登记。跨层、原入口、根门禁及每个定版候选一次全量。1 批。 |
+
+**2026-12-10 N2、N4 输入参数保存回读本地验收。** `Base_DataSet.default` 仍先确认唯一目标的保存回执，再按原 `rowid` 和字段权限读回提交值。共用 `withQueryView` 保留失败核验状态、后续草稿和独立重开行为，释放已销毁会话的临时登记。新增回归在旧、新实现各通过。只收窄同文件内的 `createInputParameterEditHost` 导出，保留 ClassModel 已登记类型。首候选的全量与相邻测试、门禁重叠时，模型换源测试一次达到原 10 秒超时，14,590/14,591，退出 1。原设置独立复验 1/1 通过，测试用时 2.23 秒。定版改用串行调度，门禁、跨层 16＋64 项及全量 849 套、14,591 项均通过，全量耗时 815.87 秒。首候选相邻消费者 91 项通过。实服写入仍待 F 的正式样本及授权。[首轮全量](../artifacts/appworks-implementation-takeover/n2-input-parameter-readback/candidate-full.log) · [单项复验](../artifacts/appworks-implementation-takeover/n2-input-parameter-readback/candidate-source-binding-timeout-recheck.log) · [定版跨层](../artifacts/appworks-implementation-takeover/n2-input-parameter-readback/n4-scoped-candidate-cross-layer.log) · [定版全量](../artifacts/appworks-implementation-takeover/n2-input-parameter-readback/n4-scoped-candidate-full.log)
 
 **2026-12-10 N3 页面发布摘要本地验收。** 发布调用、工作稿和导航证明统一复用现有 UTF-8 SHA-256 实现。原输入与等待时点沿原发布链。依 N4 核实该文件的预览类型和调用解析仍由页面消费者引用。改前、改后发布三套各通过 222 项，工程门禁退出 0。一次定版全量 849 套、14,590 项通过，耗时 723.58 秒。实服按阶段 F 恢复。[原发布入口回归](../artifacts/appworks-implementation-takeover/n3-page-publication-shared-digest/candidate-publication.log) · [工程门禁](../artifacts/appworks-implementation-takeover/n3-page-publication-shared-digest/candidate-verify.log) · [定版全量](../artifacts/appworks-implementation-takeover/n3-page-publication-shared-digest/candidate-full.log)
 
@@ -93,6 +96,8 @@
 **2026-12-10 N1 首批本地验收。** 基线为 `main@403859cd1`。维度定义和业务分类确认删除后，按原目录行键复核编码和删除许可，通过四个已登记命名视图验证正式引用。引用回读现调用 `DataView.isCompleteResult(0)` 确认当次结果为空。夹具验证了完整空引用进入原删除与按键回读链，有引用或未读全时零删除，以及未知回执按原批次核验。改前、改后跨层均为包级 14 项与页面 34 项，根工程门禁退出 0，一次定版全量 849 套、14,587 项通过，耗时 718.14 秒。源码与验证均在主仓，本批未暂存、提交或推送。F 阶段实服验收仍待服务方提供并发条件合同和获准样本。[改前跨层](../artifacts/appworks-implementation-takeover/n1-dimension-directory-complete-read/baseline-cross-layer.log) · [改后跨层](../artifacts/appworks-implementation-takeover/n1-dimension-directory-complete-read/candidate-cross-layer.log) · [工程门禁](../artifacts/appworks-implementation-takeover/n1-dimension-directory-complete-read/candidate-verify.log) · [定版全量](../artifacts/appworks-implementation-takeover/n1-dimension-directory-complete-read/candidate-full.log)
 
 **2026-12-10 网关只读烟测。** 主仓候选的生产构建退出 0。通过独立回环端口和已配置网关选取正式租户并登录，应用目录已读取，机构列表和人员管理列表均装载，数据治理入口打开脱敏规则列表。业务写入与发布提交为零。两个组织登记原入口、正式维度引用、设计器和发布的实服用例沿对应阶段的样本、权限与回读条件继续。[烟测记录](../artifacts/appworks-implementation-takeover/live-scope-smoke/smoke-result.md)
+
+**2026-12-10 本地工作令首轮交付。** 前四批已验代码随台账及度量提交 `51fb5129a7f20a02da18df86e81e1eaf3bfb422a` 交付。`origin/main`、`gitlab/1031`、`github/master` 推送及完整引用独立回读均退出 0，三处哈希一致。原在制文件保全，主仓只有一条工作树记录。临时生产预览已结束，2,251 个构建文件已清理。[三远端回读](../artifacts/appworks-implementation-takeover/delivery-2026-12-10/verified-refs.md)
 
 ## 当前推进看板
 

@@ -78,9 +78,35 @@
         }
       },
       "additionalProperties": false
+    },
+    "OverlayVisibilityProps": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "OverlayVisibilityProps",
+      "properties": {
+        "modelValue": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "value": {
+          "enum": [
+            false,
+            true
+          ]
+        },
+        "closeDisabled": {
+          "enum": [
+            false,
+            true
+          ]
+        }
+      },
+      "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-27T15:10:59.991Z",
+  "generatedAt": "2026-12-10T04:10:42.924Z",
   "models": {
     "UnifiedValueBridgeOptions": {
       "name": "UnifiedValueBridgeOptions",
@@ -201,6 +227,45 @@
             {
               "name": "emit",
               "jsdoc": "emit 字段。",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    },
+    "OverlayVisibilityProps": {
+      "name": "OverlayVisibilityProps",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "component": {
+        "level": "container",
+        "layer": "layout-container",
+        "directory": "containers/layout"
+      },
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    modelValue?: boolean | undefined;\n    value?: boolean | undefined;\n    closeDisabled?: boolean | undefined;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    modelValue?: boolean | undefined;\n    value?: boolean | undefined;\n    closeDisabled?: boolean | undefined;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "modelValue",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "value",
+              "readable": true,
+              "writable": false
+            },
+            {
+              "name": "closeDisabled",
               "readable": true,
               "writable": false
             }

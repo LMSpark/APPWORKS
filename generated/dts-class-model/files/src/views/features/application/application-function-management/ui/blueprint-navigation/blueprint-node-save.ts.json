@@ -97,9 +97,62 @@
           "title": "Promise<'confirmed' | 'not-submitted'>"
         }
       }
+    },
+    "BlueprintNodeScopeInput": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "BlueprintNodeScopeInput",
+      "properties": {
+        "selectedNodeId": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "$defs": {
+        "method.context.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.context.return": {
+          "$ref": "../use-application-function-page.ts.json#/$defs/BlueprintTreeContext"
+        },
+        "method.active.params": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "method.active.return": {
+          "type": "boolean"
+        },
+        "method.isLive.params": {
+          "type": "object",
+          "properties": {
+            "context": {
+              "$ref": "../use-application-function-page.ts.json#/$defs/BlueprintTreeContext"
+            },
+            "nodeId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "method.isLive.return": {
+          "type": "boolean"
+        }
+      }
     }
   },
-  "generatedAt": "2026-12-09T01:18:52.885Z",
+  "generatedAt": "2026-12-10T04:03:03.760Z",
   "models": {
     "RecordKey": {
       "name": "RecordKey",
@@ -237,6 +290,76 @@
                     ]
                   }
                 ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "BlueprintNodeScopeInput": {
+      "name": "BlueprintNodeScopeInput",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    context: () => BlueprintTreeContext | undefined;\n    active: () => boolean;\n    selectedNodeId: Readonly<Ref<string>>;\n    isLive: (context: BlueprintTreeContext, nodeId: string) => boolean;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    context: () => BlueprintTreeContext | undefined;\n    active: () => boolean;\n    selectedNodeId: Readonly<Ref<string>>;\n    isLive: (context: BlueprintTreeContext, nodeId: string) => boolean;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "selectedNodeId",
+              "readable": true,
+              "writable": false
+            }
+          ],
+          "methods": [
+            {
+              "name": "context",
+              "parameters": [],
+              "type": {
+                "type": "optional",
+                "elementType": {
+                  "type": "reference",
+                  "name": "BlueprintTreeContext",
+                  "sourcePath": "src/views/features/application/application-function-management/ui/use-application-function-page.ts"
+                }
+              }
+            },
+            {
+              "name": "active",
+              "parameters": [],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
+              }
+            },
+            {
+              "name": "isLive",
+              "parameters": [
+                {
+                  "name": "context",
+                  "type": {
+                    "type": "reference",
+                    "name": "BlueprintTreeContext",
+                    "sourcePath": "src/views/features/application/application-function-management/ui/use-application-function-page.ts"
+                  }
+                },
+                {
+                  "name": "nodeId",
+                  "type": {
+                    "type": "intrinsic",
+                    "name": "string"
+                  }
+                }
+              ],
+              "type": {
+                "type": "intrinsic",
+                "name": "boolean"
               }
             }
           ]

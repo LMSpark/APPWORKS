@@ -8,14 +8,13 @@ import {DataViewFilterCodec, type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {ExcelTarget} from './target-selection'
-import {validateExcelLayoutTarget} from './layout-target-references'
+import {readExcelReferenceArray,validateExcelLayoutTarget} from './layout-target-references'
 import {visitExcelTransformExpression} from './transform/expression'
 function json(value: unknown, path: string): unknown {
   if (value === undefined || value === null || value === '') return undefined
   if (typeof value !== 'string') throw new Error(`${path}必须是正式JSON文本`)
   try {return parseJsonDocument(value)} catch {throw new Error(`${path}不是有效JSON，原文已保留`)}
 }
-function list(value: unknown, path: string): unknown[] {if (!Array.isArray(value)) throw new Error(`${path}必须是数组`); return value}
 /**
  * @param input 原配置可读投影、原映射名称、直接子节点及该节点规则；不得混入其他方案。
  * @returns 无失效引用时返回；不支持的作用域明确拒绝，原文不变。
@@ -32,7 +31,7 @@ export function validateExcelTargetReferences(input: Readonly<{node: Readonly<Da
     if (firstIssue !== undefined) throw new Error(`filters${firstIssue.path}: ${firstIssue.message}`)
   }
   const sorted = json(node['sorted'], 'sorted')
-  if (sorted !== undefined && sorted !== null) list(sorted, 'sorted').forEach((item, index) => {
+  if (sorted !== undefined && sorted !== null) readExcelReferenceArray(sorted, 'sorted').forEach((item, index) => {
     if (!isRecord(item) || typeof item['Field'] !== 'string' || !item['Field'] || !['ascending', 'descending'].includes(String(item['Type']))) throw new Error(`sorted[${index}]排序合同无效`)
     exists(item['Field'], `sorted[${index}].Field`)
   })
@@ -55,8 +54,8 @@ export function validateExcelTargetReferences(input: Readonly<{node: Readonly<Da
     if (config === undefined || config === null) return
     if (!isRecord(config)) throw new Error(`${path}.config_json必须是对象`)
     if (['COMPUTE', 'OVERRIDE', 'VALIDATE', 'FILTER'].includes(String(kind))) expression(config['expression'], `${path}.config_json.expression`)
-    if (kind === 'VALIDATE') list(config['requiredFields'] ?? [], `${path}.requiredFields`).forEach(field => reference(field, `${path}.requiredFields`))
-    if (kind === 'DEDUPLICATE') list(config['fields'] ?? [], `${path}.fields`).forEach(field => reference(field, `${path}.fields`))
+    if (kind === 'VALIDATE') readExcelReferenceArray(config['requiredFields'] ?? [], `${path}.requiredFields`).forEach(field => reference(field, `${path}.requiredFields`))
+    if (kind === 'DEDUPLICATE') readExcelReferenceArray(config['fields'] ?? [], `${path}.fields`).forEach(field => reference(field, `${path}.fields`))
     if (['PIVOT', 'UNPIVOT'].includes(String(kind)) && removed.size) throw new Error(`${path}涉及行结构转换，须先核定新目标的生成依赖`)
   })
 }

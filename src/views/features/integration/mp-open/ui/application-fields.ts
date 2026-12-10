@@ -1,4 +1,3 @@
-import type {SparkNode} from '@spark-appworks/spark-data'
 
 export const applicationPageScope = {
   scenarioId: 'B9EB9A416B3AFC711E3787399368D247',
@@ -24,7 +23,3 @@ export const detailFields = {
   reviewed_at: '审批时间',
   reviewed_by: '审批人',
 } as const
-
-export function textFields(fields: Readonly<Record<string, string>>): SparkNode[] {
-  return Object.entries(fields).map(([field, label]) => ({type: 'r-text', props: {field, label, readonly: true}}))
-}

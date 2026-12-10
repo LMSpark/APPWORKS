@@ -109,6 +109,7 @@ AI用途：为数据空间层次页面提供级联增改删、取消与重开闭
 </template>
 
 <script setup lang="ts">
+import {useRemoteViewPreview} from '../use-remote-view-preview'
 import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {FieldJson, FieldSelect, FieldCheckbox, FieldText, RendererButton, RendererForm} from '@spark-appworks/spark-component'
 import {buildDataViewKey, type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
@@ -122,8 +123,8 @@ const busy = ref(false), error = ref(''), message = ref(''), tick = ref(0), edit
 const pendingBindings = ref(new Set<string>())
 const incomplete = computed(() => pendingBindings.value.size > 0)
 function bindingPending(id: string, value: boolean): void {if (value) pendingBindings.value.add(id); else pendingBindings.value.delete(id)}
-const remote = ref<{text: string | null; revision: number} | null>(null)
 let active = true
+const {remote, previewRemote} = useRemoteViewPreview(() => props.session, () => active, run)
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 const describe = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const record = (value: unknown): Record<string, unknown> => isRecord(value) ? value : {}
@@ -269,11 +270,6 @@ async function verify(): Promise<void> {
     const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [target], readbackViews: []})
     if (result.settlement !== 'confirmed') throw result.journal.originalError ?? new Error('原保存未完整确认')
     if (active) {emit('select', undefined); message.value = localDirty.value ? '本轮保存已确认，仍有修改待保存' : '已核验并确认保存结果'}
-  })
-}
-async function previewRemote(): Promise<void> {
-  return run(async () => {const revision = props.session.viewState?.revision, value = await props.session.previewRemoteViews()
-    if (active && revision !== undefined) remote.value = {text: value, revision}
   })
 }
 async function adoptRemote(): Promise<void> {

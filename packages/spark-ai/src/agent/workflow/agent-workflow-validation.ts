@@ -5,6 +5,7 @@
  * AI用途：需要判断 definition 是否可发布或可进入 dryRun 链路时，用本模块确认校验规则。
  */
 
+import { isRecord } from '@spark-appworks/spark-utils'
 import {
   AGENT_WORKFLOW_DEFINITION_KIND,
   AGENT_WORKFLOW_DEFINITION_SCHEMA,
@@ -21,7 +22,6 @@ import {
   expectNumber,
   expectObject,
   expectString,
-  isJsonRecord,
 } from './agent-workflow-validation-helpers'
 import { validateRuntimeBinding } from './agent-workflow-validation-runtime-binding'
 import type { ValidateAgentWorkflowDefinitionOptions } from './agent-workflow-validation-types'
@@ -45,7 +45,7 @@ export function validateAgentWorkflowDefinition(
   options: ValidateAgentWorkflowDefinitionOptions = {},
 ): AgentWorkflowDefinitionValidation {
   const issues: AgentWorkflowDefinitionValidationIssue[] = []
-  if (!isJsonRecord(candidate)) {
+  if (!isRecord(candidate)) {
     return createAgentWorkflowDefinitionValidation([errorIssue(
       {
         code: 'AGENT_WORKFLOW_DEFINITION_NOT_OBJECT',

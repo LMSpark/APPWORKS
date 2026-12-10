@@ -43,7 +43,7 @@ AI用途：需要理解 renderer list 的实际渲染结构、slot/toolbar/状�
             <div
               :class="['renderer-list-item-shell', `renderer-list-item-shell--${itemActionsPositionValue}`, {'renderer-list-item-shell--current': isCurrent(row)}]"
               :aria-current="isCurrent(row) ? 'true' : undefined"
-              @click="handleItemClick(row, index, $event)"
+              @click="dispatch('item-click', row, index, $event)"
             >
               <div
                 v-if="showItemActionsLeft"
@@ -124,7 +124,7 @@ import type { RendererListApi } from './types'
 import { useContainerToolbar, useContainerModuleContext } from '../../runtime/container-ui'
 import { useContainerDataSource } from '../view-data-source'
 import { useContainerGrid } from '../../runtime/container-layout'
-import { createRowScope, createToolbarScope } from '../../support/scope/scopeFactories'
+import { createListScopes, createToolbarScope } from '../../support/scope/scopeFactories'
 import { createRendererListZeroCode } from './zero-code'
 import RendererHostScope from '../../support/scope/RendererHostScope.vue'
 import DataViewMetaBar from '../DataViewMetaBar.vue'
@@ -274,28 +274,13 @@ function getItemKey(row: DataRow, index: number): string | number {
   return `${props.rowKey}-${index}`
 }
 
-function scopeBase() {
-  return {
-    dataSource: dataState.resolvedView.value,
-    moduleContext: moduleContext.value,
-  }
-}
+const {scopeBase, getRowScope} = createListScopes(dataState.resolvedView, moduleContext)
 
-function getRowScope(row: DataRow, index: number) {
-  return createRowScope({
-    ...scopeBase(),
-    row,
-    index,
-  })
-}
 
 function isCurrent(row: DataRow): boolean {
   return props.highlightCurrent === true && dataState.currentRow.value === row
 }
 
-async function handleItemClick(row: DataRow, index: number, event: Event) {
-  await dispatch('item-click', row, index, event)
-}
 
 function handlePageChange(page: number) {
   dataState.resolvedView.value?.setPage(page)

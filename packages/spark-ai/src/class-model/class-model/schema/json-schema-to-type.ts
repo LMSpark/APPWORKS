@@ -4,6 +4,7 @@
  * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
  * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/json-schema-to-type 这一段如何生成、加载或投影时，用本模块定位职责。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import type { JsonSchema } from '@spark-appworks/spark-json-document'
 
 type JsonRecord = Readonly<Record<string, unknown>>
@@ -60,7 +61,7 @@ export function jsonSchemaToTypeText(schema: JsonSchema | undefined): string {
   return 'unknown'
 }
 
-export function schemaTypeToText(type: string): string {
+function schemaTypeToText(type: string): string {
   if (type === 'integer') return 'number'
   if (type === 'null') return 'null'
   return type
@@ -103,9 +104,6 @@ function unique(values: readonly string[]): readonly string[] {
   return [...new Set(values)]
 }
 
-function isRecord(value: unknown): value is JsonRecord {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function readJsonSchema(value: unknown): JsonSchema {
   if (value === true || value === false) return value

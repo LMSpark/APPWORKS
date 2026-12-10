@@ -89,6 +89,7 @@ AI用途：节点对话框承接同一节点身份，来源和字段操作不因
 </template>
 <script setup lang="ts">
 
+import {workflowPanelSaveState} from '../workflow-panel-save-state'
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {buildDataViewKey,RequestState,type DataSet,type DataRow,type SparkNode} from '@spark-appworks/spark-data'
@@ -164,8 +165,7 @@ const locked=computed(()=>props.disabled||acting.value||!selectedNode.value||vie
 const isStartNode=computed(()=>{revision.value;const row=selectedNode.value;return !!row&&view(nodesTable)?.fieldAccess(row,'position_type').read==='visible'&&String(row['position_type'])==='0'})
 const isEndNode=computed(()=>{revision.value;const row=selectedNode.value;return !!row&&view(nodesTable)?.fieldAccess(row,'position_type').read==='visible'&&String(row['position_type'])==='2'})
 function pending(key:string,value:boolean):void{emit('pendingChange',key,value)}
-function pendingPart(prefix:string):boolean{return [...props.pendingKeys].some(key=>key.startsWith(prefix+'.'))}
-function isUnconfirmed(table:string):boolean{return view(table)?.hasUnconfirmedSave===true}
+const {pendingPart,isUnconfirmed}=workflowPanelSaveState(props,view)
 function assertScope():void{if(!active||props.dataSet!==scopeDataSet||props.workflowId!==scopeWorkflow||scopeDataSet.destroyed||!selectedNode.value||view(nodesTable)?.getPkKey(selectedNode.value)!==props.nodeId)throw Error('原节点配置目标已变化')}
 watch(acting,value=>emit('pendingChange','object.running',value),{flush:'sync'})
 

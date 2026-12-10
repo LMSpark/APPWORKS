@@ -5,7 +5,7 @@
  * AI用途：排查生成产物为什么没有成员级 paramsSchema/returnSchema，或读盘后 schema 如何恢复时，用本模块定位。
  */
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
-import { standardizeJsonSchema } from '@spark-appworks/spark-json-document'
+import { isJsonLiteralValue, standardizeJsonSchema } from '@spark-appworks/spark-json-document'
 import type { AttributeMeta, DtsTypeDeclarationModel, ConstructorMeta, MethodMeta } from '../types'
 import {
   CLASS_MODEL_CONSTRUCTOR_PARAMS_DEF_KEY,
@@ -134,12 +134,6 @@ function hydrateEnumModel(
   }
 }
 
-function isJsonLiteralValue(value: unknown): value is string | number | boolean | null {
-  return typeof value === 'string'
-    || typeof value === 'number'
-    || typeof value === 'boolean'
-    || value === null
-}
 
 function hydrateTypeAliasModel(model: DtsTypeDeclarationModel, jsonSchema: JsonSchemaObject): DtsTypeDeclarationModel {
   return hydrateObjectModel(model, jsonSchema)

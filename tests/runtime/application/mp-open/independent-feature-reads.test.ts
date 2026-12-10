@@ -38,7 +38,7 @@ type Feature = keyof typeof cases
 
 registerAllRenderers()
 
-async function openFeature(feature: Feature, withCatalog = false) {
+async function openFeature(feature: Feature, withCatalog = false, fastCount: 'reported' | 'unknown' = 'reported') {
   const {scenarioId, page, members, rows} = cases[feature]
   const tables = Object.fromEntries(members.map(([tableName, viewId]) => [tableName, {
     tableName, resourceType: 'service-query',
@@ -65,7 +65,8 @@ async function openFeature(feature: Feature, withCatalog = false) {
     bindDataSetReadonlyCommandQuery(view, {
       resource: {resourceType: 'service-query', resourceId: tableName},
       guard: () => {},
-      ...(index === 0 ? {loadPage: readFast} : {loadRows: index === 1 ? readSlow : async () => []}),
+      ...(index === 0 && fastCount === 'reported' ? {loadPage: readFast} :
+        {loadRows: index === 0 ? async () => (await readFast()).rows : index === 1 ? readSlow : async () => []}),
     })
     return view
   })
@@ -121,6 +122,28 @@ async function openFeature(feature: Feature, withCatalog = false) {
 }
 
 describe('independent mp-open initial reads', () => {
+  it.each(['reported','unknown'] as const)('shows the operator empty state only for a complete current result, total %s', async count => {
+    const f = await openFeature('channels', false, count)
+    const empty = () => f.wrapper.get('[aria-label="运营号"]').text().includes('没有符合条件的运营号')
+    try {
+      await vi.waitFor(() => expect(f.fast.requestState).toBe(RequestState.Loaded))
+      await flushPromises()
+      expect(empty()).toBe(count === 'reported')
+      f.fast.queryContext = {...f.fast.queryContext, search: 'another-query'}
+      await vi.waitFor(() => expect(empty()).toBe(false))
+      f.readFast.mockResolvedValueOnce({rows: [], total: 1})
+      await f.fast.refresh()
+      await flushPromises()
+      expect(empty()).toBe(false)
+      await f.fast.refresh()
+      await vi.waitFor(() => expect(empty()).toBe(count === 'reported'))
+      expect(f.readSlow).toHaveBeenCalledOnce()
+    } finally {
+      f.wrapper.unmount()
+      f.settle([])
+      await flushPromises()
+    }
+  })
   it.each(['channels','relations'] as const)('surfaces the completed view while a peer read is pending on %s', async feature => {
     const f = await openFeature(feature)
     const {fastSection, slowSection} = cases[feature]

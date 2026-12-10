@@ -20,7 +20,7 @@ import { lowcodeApi } from '../lowcode-http'
 import { sha256 } from '../sha256-shared'
 import { createPageToolFilesIo, toolFilePath } from '../page-delivery/file-transport'
 import { BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows, readSavedBlueprintNodeView } from '../project/blueprint-node-read'
-import { isRootBlueprintParent, sortBlueprintRecords } from '../project/blueprint-record-tree'
+import { sortBlueprintRecords } from '../project/blueprint-record-tree'
 import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-delivery/runtime-read'
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
@@ -525,7 +525,7 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
       // 新应用只有无目标的容器根和未发布节点时，尚无业务菜单可授权。
       // 缺少正式根、根本身有目标或有已发布子项仍走原授权查询，不将读取错误解释为空应用。
       const rootTarget = root?.source['NavigationUrl']
-      const designOnly = root?.kind === 'module' && isRootBlueprintParent(root.parentNodeId)
+      const designOnly = root?.kind === 'module' && ProjectModel.isRootBlueprintParent(root.parentNodeId)
         && typeof rootTarget === 'string' && rootTarget.trim() === '' && records.every(record => {
           if (record.nodeId === navigationRootId) return true
           // source 已由原查询权限过滤；只接受正式未发布值，缺字段或未知值不推断为空菜单。

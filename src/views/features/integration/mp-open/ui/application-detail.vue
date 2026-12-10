@@ -11,10 +11,11 @@ import {ref, watch} from 'vue'
 import {DataViewFilter, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererForm} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {applicationPageScope, detailFields, textFields} from './application-fields'
+import {applicationPageScope, detailFields} from './application-fields'
+import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
 const props = defineProps<{applicationKey: number}>()
-const fields = textFields(detailFields)
+const fields = readonlyTextFields(detailFields)
 const proofError = ref('')
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   ...applicationPageScope,

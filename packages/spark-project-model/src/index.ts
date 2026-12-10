@@ -56,7 +56,7 @@ export type {
 
 // ── 项目蓝图节点与 DTO ──────────────────────────────────────
 
-export { createProjectBlueprintRecord, validateProjectBlueprintRecords } from './blueprint/project-blueprint-record'
+export { createProjectBlueprintRecord, isRootBlueprintParent, validateProjectBlueprintRecords } from './blueprint/project-blueprint-record'
 export type { ProjectBlueprintRecord } from './blueprint/project-blueprint-record'
 export type {
   ProjectBlueprintDocumentKind,

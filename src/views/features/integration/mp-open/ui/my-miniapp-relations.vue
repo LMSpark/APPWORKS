@@ -20,7 +20,7 @@ AI用途：查看或独立重开一个账号的关联结果，账套和渠道命
 import {RendererButton, RendererTable} from '@spark-appworks/spark-component'
 import {buildDataViewKey, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {textFields} from './application-fields'
+import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
 const props=defineProps<{accountKey:string|number}>()
 const scenarioId='547CB8AD9613D81428C2280A8FC22819'
@@ -31,9 +31,9 @@ const applicationKey=buildDataViewKey(applications,'applications',scenarioId)
 const deploymentKey=buildDataViewKey(deployments,'deployments',scenarioId)
 const bindingKey=buildDataViewKey(bindings,'bindings',scenarioId)
 const relations=[
-  {label:'安装申请',key:applicationKey,columns:textFields({id:'申请编号',status:'申请状态',user_version:'版本号',deployment_id:'部署编号'})},
-  {label:'渠道部署',key:deploymentKey,columns:textFields({id:'部署编号',status:'部署状态',user_version:'版本号',provider:'渠道'})},
-  {label:'生效运行绑定',key:bindingKey,columns:textFields({id:'绑定编号',usage_code:'用途',status:'状态'})},
+  {label:'安装申请',key:applicationKey,columns:readonlyTextFields({id:'申请编号',status:'申请状态',user_version:'版本号',deployment_id:'部署编号'})},
+  {label:'渠道部署',key:deploymentKey,columns:readonlyTextFields({id:'部署编号',status:'部署状态',user_version:'版本号',provider:'渠道'})},
+  {label:'生效运行绑定',key:bindingKey,columns:readonlyTextFields({id:'绑定编号',usage_code:'用途',status:'状态'})},
 ]
 const {ready,loading,error,loadCurrentRoute}=useFeaturePageRuntime({
   scenarioId,navigationId:scenarioId,modelName:applications,viewId:'applications',

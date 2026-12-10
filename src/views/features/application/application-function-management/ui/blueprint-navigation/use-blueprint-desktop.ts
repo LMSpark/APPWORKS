@@ -10,7 +10,7 @@ import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave} from './blueprint-node-save'
+import {BlueprintNodeSave, createBlueprintNodeScope} from './blueprint-node-save'
 
 const DESKTOP_TABLE = 'Base_Desktop_System'
 const DESKTOP_VIEW = 'byNode'
@@ -39,15 +39,7 @@ export function useBlueprintDesktop(input: BlueprintDesktopInput) {
   let generation = 0
   const recordSave = new BlueprintNodeSave()
   const readbackPending = computed(() => {void revision.value; return recordSave.awaitingReadback})
-  const isCurrent = (target: DataView, key: string, epoch: number): boolean => {
-    const context = input.context()
-    return !!context && input.active() && epoch === generation && view.value === target
-      && target.dataSet === context.owner.dataSet && key === input.selectedNodeId.value
-      && target.queryContext['nodeId'] === key && input.isLive(context, key)
-  }
-  function assertScope(target: DataView, key: string, epoch: number): void {
-    if (!isCurrent(target, key, epoch)) throw Error('原蓝图节点保存目标已变化')
-  }
+  const {isCurrent, assertScope} = createBlueprintNodeScope(input, view, () => generation)
 
   const viewKey = computed(() => {
     const scenarioId = view.value?.dataSet?.scenarioId

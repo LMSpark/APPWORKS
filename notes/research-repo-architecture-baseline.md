@@ -90,7 +90,7 @@
 |---|---|---|
 | plan-application-manager-url-edit | 部分 | AW03 依附原批次、URL 唯一性与并发、实服终态 |
 | plan-application-navigation-scope-recovery | 部分 | 第一阶段验收未勾选、部署导航与直链实服 |
-| plan-data-space-save-follow-up-receipt | 是 | 设计链去重靠消费侧测试间接覆盖 |
+| [原保存与后续恢复](data-space-retirement-ledger.md#n7-plan-follow-up-receipt) | 是 | 设计链去重靠消费侧测试间接覆盖 |
 | plan-enterprise-app-auth-save-receipt | 部分 | C06D 范围对照、跨企业请求键与终态 |
 | plan-flow-monitor-creator-query | 是 | 实服回读未核 |
 | plan-page-publication-scenario-proof | 部分 | 2B 存储合同、2C 指针并发、2D 实服、第 3 阶段 |

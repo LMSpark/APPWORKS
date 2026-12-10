@@ -1,3 +1,4 @@
+import { isRecord } from '@spark-appworks/spark-utils'
 import type { AgentWorkflowDefinitionValidationIssue } from './agent-workflow-definition'
 import {
   canReachOutput,
@@ -5,7 +6,6 @@ import {
   expectNonBlankString,
   expectObject,
   isAllowedNodeType,
-  isJsonRecord,
   validateOptionalIssueArray,
   validateOptionalText,
 } from './agent-workflow-validation-helpers'
@@ -48,7 +48,7 @@ export function validateGraph(
   const outputIds = new Set<string>()
   nodesValue.forEach((node, index) => {
     const path = `definition.workflow.graph.nodes[${index}]`
-    if (!isJsonRecord(node)) {
+    if (!isRecord(node)) {
       issues.push(errorIssue({ code: 'AGENT_WORKFLOW_NODE_NOT_OBJECT', message: `${path} must be an object.` }, path))
       return
     }
@@ -109,7 +109,7 @@ export function validateGraph(
   const adjacency = new Map<string, string[]>()
   linesValue.forEach((line, index) => {
     const path = `definition.workflow.graph.lines[${index}]`
-    if (!isJsonRecord(line)) {
+    if (!isRecord(line)) {
       issues.push(errorIssue({ code: 'AGENT_WORKFLOW_LINE_NOT_OBJECT', message: `${path} must be an object.` }, path))
       return
     }
@@ -139,7 +139,7 @@ function validateLineEndpoint(
   command: AgentWorkflowLineEndpointValidationCommand,
 ): Readonly<{ nodeId: string }> | undefined {
   const { value, path, nodeIds, issues } = command
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_LINE_ENDPOINT_INVALID', message: `${path} must be an object.` },
       path,
@@ -173,7 +173,7 @@ function validateLineData(
   issues: AgentWorkflowDefinitionValidationIssue[],
 ): void {
   if (value === undefined) return
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       {
         code: 'AGENT_WORKFLOW_LINE_DATA_INVALID',
@@ -185,7 +185,7 @@ function validateLineData(
   }
   const branch = value['branch']
   if (branch !== undefined) {
-    if (!isJsonRecord(branch)) {
+    if (!isRecord(branch)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_LINE_BRANCH_INVALID',
@@ -220,7 +220,7 @@ function validateLineData(
   }
   const validation = value['validation']
   if (validation !== undefined) {
-    if (!isJsonRecord(validation)) {
+    if (!isRecord(validation)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_LINE_VALIDATION_INVALID',

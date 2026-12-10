@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { config, mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick, markRaw } from 'vue'
 import ElementPlus from 'element-plus'
-import { RendererToolbar, RendererList, RendererTable, RendererSection, RendererButton, FieldText, PAGE_RUNTIME, Spark, useSparkComponent } from '@spark-appworks/spark-component'
+import { RendererToolbar, RendererList, RendererVirtualCard, RendererTable, RendererSection, RendererButton, FieldText, PAGE_RUNTIME, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 import { defineCapability } from '@spark-appworks/spark-utils'
 import { SparkData, getSparkNodeChildren, nodeInputProps, isSparkNode } from '@spark-appworks/spark-data'
 import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
@@ -61,6 +61,34 @@ const ElCardStub = defineComponent({
 })
 
 describe('RendererList and RendererSection container integration', () => {
+  it('passes the same row and absolute index to the virtual card slot and click on page two', async () => {
+    const ds = SparkData.createDataSet({
+      dataSetName: 'Cards',
+      tables: {Cards: {
+        tableName: 'Cards', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {pageSize: 1, rows: [{id: 'A'}, {id: 'B'}]}},
+      }},
+    })
+    const view = ds.getView('Cards', 'default')!
+    const click = vi.fn()
+    const wrapper = mountWithPageDataSet(RendererVirtualCard, {
+      dataSet: ds,
+      props: {dataViewKey: 'Cards@default', overscanPages: 1, onItemClick: click},
+      slots: {default: ({row, rowIndex, dataSource}: Record<string, unknown>) => h('span', {
+        'data-card-key': requireRecord(row, 'virtual card row')['id'],
+        'data-index': rowIndex,
+        'data-view': dataSource === view ? view.viewId : '',
+      })},
+    })
+    await nextTick()
+    const second = wrapper.get('[data-card-key="B"]')
+    expect(second.attributes('data-index')).toBe('1')
+    expect(second.attributes('data-view')).toBe('default')
+    await second.trigger('click')
+    expect(click).toHaveBeenCalledTimes(1)
+    expect(click.mock.calls[0]?.slice(0, 3)).toEqual([view.rows[1], 1, expect.any(Event)])
+  })
+
   it('separates outer list spacing from item content spacing and updates inherited defaults', async () => {
     const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'ListItemGridGap', tables: {Users: {
       tableName: 'Users',

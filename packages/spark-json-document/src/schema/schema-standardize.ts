@@ -10,6 +10,7 @@
  * Every schema node — primitives, pooled $defs, arrays, objects — must pass this pass.
  */
 
+import { isRecord } from '@spark-appworks/spark-utils'
 import type { JsonSchemaType } from './schema-types'
 import { isJsonLiteralValue } from './schema-helpers'
 
@@ -435,7 +436,7 @@ function sortSchemaKeys(schema: StandardJsonSchemaObject): StandardJsonSchemaObj
 }
 
 function isPlainObject(value: unknown): value is StandardJsonSchemaObject {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
+  return isRecord(value)
 }
 
 function hasLegacyFunctionSchemaType(value: StandardJsonSchemaObject): boolean {

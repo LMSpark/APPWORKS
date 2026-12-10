@@ -5,6 +5,8 @@
  * AI用途：导航宿主和桌面配置共用本模块校验原记录及真实回读。
  */
 import type {DataRow,DataView} from '@spark-appworks/spark-data'
+import type {Ref} from 'vue'
+import type {BlueprintTreeContext} from '../use-application-function-page'
 
 /** 当前正式模型的标量记录主键。 */
 type RecordKey=string|number
@@ -140,4 +142,25 @@ function verifyReadback(original:OriginalSave,savedId:RecordKey):void{
   }
  }
  readResult()
+}
+
+type BlueprintNodeScopeInput = Readonly<{
+  context: () => BlueprintTreeContext | undefined
+  active: () => boolean
+  selectedNodeId: Readonly<Ref<string>>
+  isLive: (context: BlueprintTreeContext, nodeId: string) => boolean
+}>
+
+/** 保存与错误呈现分别核当前页签的视图、节点、代次及蓝图执行域。 */
+export function createBlueprintNodeScope(input: BlueprintNodeScopeInput, view: Readonly<Ref<DataView | undefined>>, generation: () => number) {
+  function isCurrent(target: DataView, key: string, epoch: number): boolean {
+    const context = input.context()
+    return !!context && input.active() && epoch === generation() && view.value === target
+      && target.dataSet === context.owner.dataSet && key === input.selectedNodeId.value
+      && target.queryContext['nodeId'] === key && input.isLive(context, key)
+  }
+  function assertScope(target: DataView, key: string, epoch: number): void {
+    if (!isCurrent(target, key, epoch)) throw Error('原蓝图节点保存目标已变化')
+  }
+  return {isCurrent, assertScope}
 }

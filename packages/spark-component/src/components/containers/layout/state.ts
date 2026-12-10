@@ -4,7 +4,7 @@
  * 边界：只覆盖当前组件目录 containers/layout 的局部能力，不定义全局页面模型，也不越级操作业务数据源。
  * AI用途：需要判断 state 的组件分层、辅助类型或内部接线时，用本模块作为局部语义入口。
  */
-import { onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue'
 import type { ValueRef } from '../../shared-types.js'
 
 export function useMirroredValue<T>(source: ValueRef<T>): ShallowRef<T> {
@@ -148,4 +148,31 @@ export function useUnifiedValueBridge<TValue>(options: UnifiedValueBridgeOptions
     commitValue,
     flushPendingEmit,
   }
+}
+
+type OverlayVisibilityProps = Readonly<{
+  modelValue?: boolean | undefined
+  value?: boolean | undefined
+  closeDisabled?: boolean | undefined
+}>
+
+/** Dialog 与 Drawer 从本次组件输入读取显隐值，统一保护插槽、容器 API 与原生关闭入口。 */
+export function useOverlayVisibility(props: OverlayVisibilityProps, emitValue: (value: boolean) => void) {
+  const instance = getCurrentInstance()
+  const source = computed(() => {
+    const raw = instance?.vnode.props
+    const controlled = raw && (Object.hasOwn(raw, 'modelValue') || Object.hasOwn(raw, 'model-value'))
+    return controlled ? props.modelValue : props.value
+  })
+  const {state: visibleValue, commitValue} = useUnifiedValueBridge<boolean>({
+    value: source, fallbackValue: false, normalize: value => value ?? false, emitValue,
+  })
+  const scopedVisibleValue = computed(() => source.value ?? visibleValue.value)
+  function commitAllowedVisibility(value: boolean): void {
+    if (value || props.closeDisabled !== true) commitValue(value)
+  }
+  function beforeClose(done: () => void): void {
+    if (props.closeDisabled !== true) done()
+  }
+  return {visibleValue, scopedVisibleValue, commitAllowedVisibility, beforeClose}
 }

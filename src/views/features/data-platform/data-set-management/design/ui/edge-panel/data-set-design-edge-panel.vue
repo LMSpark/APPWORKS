@@ -77,6 +77,7 @@ AI用途：为层次设计页提供关系增改删、取消和未知提交核验
 </template>
 
 <script setup lang="ts">
+import {useRemoteViewPreview} from '../use-remote-view-preview'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {FieldText, FieldJson, FieldSelect, FieldCheckbox, RendererButton, RendererForm, RendererFilterExpression, FilterExpressionEditorDraft} from '@spark-appworks/spark-component'
 import {buildDataViewKey, DataViewFilter, type DataViewFilterTree} from '@spark-appworks/spark-data'
@@ -87,10 +88,10 @@ const props = defineProps<DataSpaceRelationEditorProps>()
 const emit = defineEmits<{changed: []; pending: [value: boolean]; select: [key: string | number | undefined]}>()
 const busy = ref(false), error = ref(''), message = ref(''), tick = ref(0), filterPending = ref(false), repairEditing = ref(false)
 const editingFilter = computed(() => filterPending.value || repairEditing.value)
-const remote = ref<{text: string | null; revision: number} | null>(null)
 const endpoints = [{key: 'parentTable', label: '父模型绑定'}, {key: 'childTable', label: '子模型绑定'}]
 const flags = [{key: 'cascadeUpdate', label: '级联更新声明'}, {key: 'cascadeDelete', label: '级联删除声明'}]
 let active = true
+const {remote, previewRemote} = useRemoteViewPreview(() => props.session, () => active, run)
 const describe = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const text = (value: unknown) => typeof value === 'string' ? value : ''
 const view = computed(() => props.session.metadataDataSet.getView('DataResourceRelationDefinition', 'default'))
@@ -297,12 +298,6 @@ async function verify(): Promise<void> {
     if (!await readGraphAfterConfirmation('已核验并确认保存结果') || !active) return
     emit('select', undefined)
     message.value = localDirty.value ? '本轮保存已确认，仍有修改待保存' : '已核验并确认保存结果'
-  })
-}
-async function previewRemote(): Promise<void> {
-  return run(async () => {
-    const revision = props.session.viewState?.revision, value = await props.session.previewRemoteViews()
-    if (active && revision !== undefined) remote.value = {text: value, revision}
   })
 }
 async function adoptRemote(): Promise<void> {

@@ -4,6 +4,7 @@
  * 边界：由设计稿派生 AgentWorkflowDefinition 在 `workflow-design-definition.ts`；设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。
  * AI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线；definition 派生问题转到 `workflow-design-definition.ts`。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {createAgentWorkflowFileDataViewOwner} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner'
@@ -283,7 +284,7 @@ export function collectDefinitionPublishIssues(document: WorkflowDesignDocument)
         })
       }
     }
-    if (isJsonRecord(data.x_spark) && Object.prototype.hasOwnProperty.call(data.x_spark, 'classModel')) {
+    if (isRecord(data.x_spark) && Object.prototype.hasOwnProperty.call(data.x_spark, 'classModel')) {
       issues.push({
         severity: 'error',
         code: 'AGENT_WORKFLOW_LEGACY_CLASS_MODEL_META',
@@ -313,7 +314,7 @@ function validateWorkflowRuntimeBindingPublishReadiness(
   issues: SparkAgent.AgentWorkflowDefinitionValidationIssue[],
 ): void {
   const binding = document.workflow.runtimeBinding
-  if (!isJsonRecord(binding)) {
+  if (!isRecord(binding)) {
     issues.push({
       severity: 'error',
       code: 'AGENT_WORKFLOW_RUNTIME_BINDING_MISSING',
@@ -322,8 +323,8 @@ function validateWorkflowRuntimeBindingPublishReadiness(
     })
     return
   }
-  const registration = isJsonRecord(binding['registration']) ? binding['registration'] : undefined
-  const projectionRef = isJsonRecord(binding['modelProjectionRef']) ? binding['modelProjectionRef'] : undefined
+  const registration = isRecord(binding['registration']) ? binding['registration'] : undefined
+  const projectionRef = isRecord(binding['modelProjectionRef']) ? binding['modelProjectionRef'] : undefined
   const alias = readNonBlankText(registration?.['alias'])
   const moduleId = readNonBlankText(registration?.['moduleId'])
   const rootClassName = readNonBlankText(projectionRef?.['rootClassName'])
@@ -365,11 +366,11 @@ function validateBusinessNodePublishReadiness(
   data: WorkflowDesignNodeData,
   issues: SparkAgent.AgentWorkflowDefinitionValidationIssue[],
 ): void {
-  const models = Array.isArray(data.models) ? data.models.filter(isJsonRecord) : []
+  const models = Array.isArray(data.models) ? data.models.filter(isRecord) : []
   const primaryModel = models[0]
   const rootClassName = readNonBlankText(primaryModel?.['rootClassName'])
   const className = readNonBlankText(primaryModel?.['className'])
-  const completion = isJsonRecord(primaryModel?.['completion']) ? primaryModel['completion'] : undefined
+  const completion = isRecord(primaryModel?.['completion']) ? primaryModel['completion'] : undefined
   const completionMemberName = readNonBlankText(completion?.['memberName'])
   if (Object.prototype.hasOwnProperty.call(data, 'model')) {
     issues.push({
@@ -577,12 +578,12 @@ export function readNonBlankText(value: unknown): string | undefined {
 }
 
 function assertWorkflowDesignDocument(value: unknown): asserts value is WorkflowDesignDocument {
-  if (!isJsonRecord(value)
+  if (!isRecord(value)
     || value['kind'] !== 'agent.workflow.design'
     || typeof value['version'] !== 'number'
     || readNonBlankText(value['id']) === undefined
-    || !isJsonRecord(value['workflow'])
-    || !isJsonRecord(value['x_spark'])) {
+    || !isRecord(value['workflow'])
+    || !isRecord(value['x_spark'])) {
     throw new Error('Invalid workflow design document')
   }
 
@@ -590,7 +591,7 @@ function assertWorkflowDesignDocument(value: unknown): asserts value is Workflow
   const graph = workflow['graph']
   if (readNonBlankText(workflow['id']) === undefined
     || typeof workflow['version'] !== 'number'
-    || !isJsonRecord(graph)
+    || !isRecord(graph)
     || !Array.isArray(graph['nodes'])
     || !Array.isArray(graph['lines'])) {
     throw new Error('Invalid workflow design document')
@@ -601,8 +602,4 @@ export function isDefinitionNodeType(value: unknown): value is SparkAgent.AgentW
   return value === 'start'
     || value === 'node'
     || value === 'output'
-}
-
-export function isJsonRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

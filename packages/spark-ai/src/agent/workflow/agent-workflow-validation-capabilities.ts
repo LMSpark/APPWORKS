@@ -1,7 +1,7 @@
+import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,
   expectNonBlankString,
-  isJsonRecord,
   validateOptionalObject,
   validateOptionalStringArray,
 } from './agent-workflow-validation-helpers'
@@ -30,7 +30,7 @@ export function validateCapabilities(command: AgentWorkflowCapabilitiesValidatio
 
   value.forEach((capability, index) => {
     const capabilityPath = `${path}[${index}]`
-    if (!isJsonRecord(capability)) {
+    if (!isRecord(capability)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_CAPABILITY_NOT_OBJECT',

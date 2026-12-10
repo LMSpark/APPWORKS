@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1821,
+  "scannedFileCount": 1824,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -1685,7 +1685,7 @@
         "packageName": "@spark-appworks/spark-ai",
         "modulePath": "class-model/class-model/schema/json-schema-to-type",
         "jsdoc": "@module @spark-appworks/spark-ai:class-model/class-model/schema/json-schema-to-type\n职责：维护 DTS DtsTypeDeclarationModel 知识链路中的 json-schema-to-type 能力，围绕 模块入口、副作用注册或内部组合逻辑 提供声明投影、协议读取、知识查询或运行时适配。\n边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。\nAI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/json-schema-to-type 这一段如何生成、加载或投影时，用本模块定位职责。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": []
       }
     },
@@ -17568,7 +17568,7 @@
         "packageName": "app",
         "modulePath": "platform-adapters/resources/repository/scenarios/protocol",
         "jsdoc": "@module app:lowcode/resources/repository/scenarios/protocol\n仓内场景开发宿主与浏览器资源适配器之间唯一的传输合同。\n本模块只包含路径、DTO 和运行时结构校验，不依赖 Node 或宿主实现。\nAI用途：浏览器客户端、Vite插件和Node存储共享同一端点及请求/响应形状。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "RepositoryScenarioSuccess",
           "RepositoryScenarioHistoryList",
@@ -20276,8 +20276,8 @@
         "sourceFile": "src/registries/vue-page-registry.ts",
         "packageName": "app",
         "modulePath": "registries/vue-page-registry",
-        "jsdoc": "@module app:registries/vue-page-registry\n职责：登记原生 Vue 系统页及其所属层级（公共、平台、企业、应用），派生路由组件与三层菜单元数据。\n边界：只服务应用入口和组合层，不修改基础包协议，也不承担服务端职责。\nAI用途：排查系统页归属、菜单分组或页面身份时，用本模块确认登记合同。\n\nVue system-page registry.\nJSON config only declares pages. This registry binds those declarations to\nVite component loaders and exposes the derived route/navigation helpers.",
-        "jsdocSource": "leading-jsdoc",
+        "jsdoc": "@module app:registries/vue-page-registry\n职责：登记原生 Vue 系统页及其所属层级（公共、平台、企业、应用），派生路由组件与三层菜单元数据。\n边界：只服务应用入口和组合层，不修改基础包协议，也不承担服务端职责。\nAI用途：排查系统页归属、菜单分组或页面身份时，用本模块确认登记合同。",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "PageScope",
           "VuePageOption"
@@ -26050,6 +26050,19 @@
         ]
       }
     },
+    "src/views/features/data-platform/data-set-management/design/ui/use-remote-view-preview.ts": {
+      "file": "files/src/views/features/data-platform/data-set-management/design/ui/use-remote-view-preview.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/data-set-management/design/ui/use-remote-view-preview",
+        "sourcePath": "src/views/features/data-platform/data-set-management/design/ui/use-remote-view-preview.ts",
+        "sourceFile": "src/views/features/data-platform/data-set-management/design/ui/use-remote-view-preview.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/data-set-management/design/ui/use-remote-view-preview",
+        "jsdoc": "app 的 views/features/data-platform/data-set-management/design/ui/use-remote-view-preview 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
     "src/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.props.ts": {
       "file": "files/src/views/features/data-platform/data-set-management/design/views/DataSpaceViewEditor.props.ts.json",
       "module": {
@@ -27080,6 +27093,19 @@
         "symbols": []
       }
     },
+    "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts": {
+      "file": "files/src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts.json",
+      "module": {
+        "name": "app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state",
+        "sourcePath": "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts",
+        "sourceFile": "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts",
+        "packageName": "app",
+        "modulePath": "views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state",
+        "jsdoc": "app 的 views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
     "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-configuration.vue": {
       "file": "files/src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-configuration.vue.json",
       "module": {
@@ -27846,6 +27872,19 @@
         "packageName": "app",
         "modulePath": "views/features/shared/record/feature-record-fields",
         "jsdoc": "app 的 views/features/shared/record/feature-record-fields 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+        "jsdocSource": "inferred",
+        "symbols": []
+      }
+    },
+    "src/views/features/shared/record/readonly-text-fields.ts": {
+      "file": "files/src/views/features/shared/record/readonly-text-fields.ts.json",
+      "module": {
+        "name": "app:views/features/shared/record/readonly-text-fields",
+        "sourcePath": "src/views/features/shared/record/readonly-text-fields.ts",
+        "sourceFile": "src/views/features/shared/record/readonly-text-fields.ts",
+        "packageName": "app",
+        "modulePath": "views/features/shared/record/readonly-text-fields",
+        "jsdoc": "app 的 views/features/shared/record/readonly-text-fields 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
         "jsdocSource": "inferred",
         "symbols": []
       }

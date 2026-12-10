@@ -4,6 +4,7 @@
  * 本模块只包含路径、DTO 和运行时结构校验，不依赖 Node 或宿主实现。
  * AI用途：浏览器客户端、Vite插件和Node存储共享同一端点及请求/响应形状。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 export const REPOSITORY_SCENARIO_ENDPOINT = '/__spark/repository-scenarios'
 
 /** 成功读取或写入时返回的仓内资源身份、精确原文及其 SHA-256 修订值。 */
@@ -64,8 +65,4 @@ export function isRepositoryScenarioSuccess(value: unknown): value is Repository
   const record = value
   return typeof record['resourceId'] === 'string' && typeof record['scenarioId'] === 'string'
     && typeof record['text'] === 'string' && typeof record['sourceRevision'] === 'string'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }

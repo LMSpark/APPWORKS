@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state",
+    "sourcePath": "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts",
+    "sourceFile": "src/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state.ts",
+    "packageName": "app",
+    "modulePath": "views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state",
+    "jsdoc": "app 的 views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-panel-save-state 模块。\n该 DTS shard 当前不导出 DtsTypeDeclarationModel symbol。",
+    "jsdocSource": "inferred",
+    "symbols": []
+  },
+  "$defs": {
+    "PanelPendingState": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "type": "object",
+      "title": "PanelPendingState",
+      "properties": {
+        "pendingKeys": {
+          "type": "object",
+          "title": "ReadonlySet<string>"
+        }
+      },
+      "required": [
+        "pendingKeys"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "generatedAt": "2026-12-10T04:10:42.924Z",
+  "models": {
+    "PanelPendingState": {
+      "name": "PanelPendingState",
+      "jsdoc": "",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "Readonly<{\n    pendingKeys: ReadonlySet<string>;\n}>",
+        "declarationRelations": [
+          {
+            "kind": "alias",
+            "typeText": "Readonly<{\n    pendingKeys: ReadonlySet<string>;\n}>",
+            "targetName": "Readonly"
+          }
+        ],
+        "members": {
+          "attributes": [
+            {
+              "name": "pendingKeys",
+              "readable": true,
+              "writable": false
+            }
+          ]
+        }
+      }
+    }
+  }
+}

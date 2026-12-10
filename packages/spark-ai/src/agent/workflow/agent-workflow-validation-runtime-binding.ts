@@ -1,3 +1,4 @@
+import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,
   expectArray,
@@ -5,7 +6,6 @@ import {
   expectObject,
   expectOptionalArray,
   expectString,
-  isJsonRecord,
   validateOptionalStringArray,
   validateOptionalText,
 } from './agent-workflow-validation-helpers'
@@ -208,7 +208,7 @@ function validateOptionalConditionalHints(
   const { path, nodeId, issues } = context
   hints.forEach((hint, index) => {
     const hintPath = `${path}[${index}]`
-    if (!isJsonRecord(hint)) {
+    if (!isRecord(hint)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_RUNTIME_HINT_INVALID',
@@ -230,7 +230,7 @@ function validateOptionalToolLoopNudge(
 ): void {
   if (value === undefined) return
   const { path, nodeId, issues } = context
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_RUNTIME_NUDGE_INVALID', message: `${path} must be an object when provided.` },
       path,
@@ -265,7 +265,7 @@ function validateOptionalBeforeFunctionCall(
 ): void {
   if (value === undefined) return
   const { path, nodeId, issues } = context
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_RUNTIME_GATE_INVALID', message: `${path} must be an object when provided.` },
       path,
@@ -283,7 +283,7 @@ function validateOptionalBeforeFunctionCall(
   if (rules === undefined) return
   rules.forEach((rule, index) => {
     const rulePath = `${path}.gateRules[${index}]`
-    if (!isJsonRecord(rule)) {
+    if (!isRecord(rule)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_RUNTIME_GATE_RULE_INVALID',

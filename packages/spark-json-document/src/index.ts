@@ -73,6 +73,7 @@ export type {
 export {
   anySchema,
   arraySchema,
+  isJsonLiteralValue,
   noParamsSchema,
   numberSchema,
   objectSchema,

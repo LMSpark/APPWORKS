@@ -72,6 +72,8 @@ export type DataViewRecordEditing=Readonly<{
  row:ComputedRef<Readonly<DataRow>|undefined>
  /** 首次单ID保存或只核本窗原捕获。 */
  save():Promise<void>
+ /** 依原提交恢复状态保留草稿或执行当前模式的取消动作。 */
+ close():void
  /** 未apply时恢复本范围；已apply/失效/foreign时关闭保留，不伪造回滚。 */
  cancel():void
  /** 用户明确放弃原pending；不取消未知提交或已确认新增。 */
@@ -196,6 +198,10 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
   }catch(cause){if(sameInput())message(cause)}
   finally{if(isActive()){busy.value=false;changed()}}
  }
+ function close():void{
+  if(ownUnconfirmed.value||recoverableAction.value!=='none')retainDraft()
+  else cancel()
+ }
  function retainDraft():void{
   if(!active||closed.value||busy.value)return
   try{
@@ -247,5 +253,5 @@ export function useDataViewRecordEditing(input:DataViewRecordEditingInput):DataV
   finally{if(isActive()){busy.value=false;changed()}}
  }
  onBeforeUnmount(()=>{active=false;stop();checkpoint?.release()})
- return{view,dataSet,dataViewKey:key,recordId:id,originalRow:original,current,locked,busy:computed(()=>busy.value),error:computed(()=>error.value),saveJournal,recoverableAction,ownUnconfirmed,foreignRecovery,recoveryEnded,permissionsPending,confirmedCreation:computed(()=>confirmedCreation.value),hasStaged,row,save,cancel,discard,verifyOriginalReceipt,continuePhase,retainDraft,discardNotApplied}
+ return{view,dataSet,dataViewKey:key,recordId:id,originalRow:original,current,locked,busy:computed(()=>busy.value),error:computed(()=>error.value),saveJournal,recoverableAction,ownUnconfirmed,foreignRecovery,recoveryEnded,permissionsPending,confirmedCreation:computed(()=>confirmedCreation.value),hasStaged,row,save,close,cancel,discard,verifyOriginalReceipt,continuePhase,retainDraft,discardNotApplied}
 }

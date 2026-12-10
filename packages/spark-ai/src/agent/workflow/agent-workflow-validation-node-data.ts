@@ -1,10 +1,10 @@
+import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,
   expectArray,
   expectNonBlankString,
   expectObject,
   expectOptionalArray,
-  isJsonRecord,
   validateOptionalIssueArray,
   validateOptionalObject,
   validateOptionalText,
@@ -96,7 +96,7 @@ function validateBusinessNodeData(command: AgentWorkflowNodeFieldValidationComma
   }
 
   if (validation !== undefined) {
-    if (!isJsonRecord(validation)) {
+    if (!isRecord(validation)) {
       issues.push(errorIssue(
         { code: 'AGENT_WORKFLOW_NODE_VALIDATION_INVALID', message: `${path}.validation must be an object when provided.` },
         `${path}.validation`,
@@ -108,7 +108,7 @@ function validateBusinessNodeData(command: AgentWorkflowNodeFieldValidationComma
     validateOptionalText({ record: validation, field: 'status', path: `${path}.validation.status`, nodeId, issues })
     validateOptionalIssueArray({ value: validation['issues'], context: { path: `${path}.validation.issues`, nodeId, issues } })
     if (action !== undefined) {
-      if (!isJsonRecord(action)) {
+      if (!isRecord(action)) {
         issues.push(errorIssue(
           {
             code: 'AGENT_WORKFLOW_NODE_VALIDATION_ACTION_INVALID',
@@ -149,7 +149,7 @@ function validateBusinessNodeData(command: AgentWorkflowNodeFieldValidationComma
 
 function validateBusinessNodeModel(command: AgentWorkflowModelValidationCommand): void {
   const { value, path, nodeId, issues } = command
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_MODEL_INVALID', message: `${path} must be an object.` },
       path,
@@ -176,7 +176,7 @@ function validateOptionalModelVia(
   const { path, nodeId, issues } = context
   items.forEach((item, index) => {
     const itemPath = `${path}[${index}]`
-    if (!isJsonRecord(item)) {
+    if (!isRecord(item)) {
       issues.push(errorIssue(
         { code: 'AGENT_WORKFLOW_MODEL_VIA_INVALID', message: `${itemPath} must be an object.` },
         itemPath,
@@ -206,7 +206,7 @@ function validateOptionalModelCompletion(
 ): void {
   if (value === undefined) return
   const { path, nodeId, issues } = context
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_MODEL_COMPLETION_INVALID', message: `${path} must be an object when provided.` },
       path,
@@ -264,7 +264,7 @@ function validateForbiddenNodeDataFields(command: AgentWorkflowNodeFieldValidati
     }
   }
   const spark = data['x_spark']
-  if (isJsonRecord(spark) && Object.prototype.hasOwnProperty.call(spark, 'classModel')) {
+  if (isRecord(spark) && Object.prototype.hasOwnProperty.call(spark, 'classModel')) {
     issues.push(errorIssue(
       {
         code: 'AGENT_WORKFLOW_LEGACY_CLASS_MODEL_META',

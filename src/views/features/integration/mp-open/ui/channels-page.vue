@@ -45,8 +45,7 @@ const accountView = computed(() => ready.value ? session.runtime?.resolveView(ac
 const operatorView = computed(() => ready.value ? session.runtime?.resolveView(viewKey.value) ?? null : null)
 const accountState = useDataViewState(accountView)
 const operatorState = useDataViewState(operatorView)
-const operatorEmpty = computed(() => operatorState.requestState.value === RequestState.Loaded
-  && operatorState.countReported.value === true && operatorState.total.value === 0)
+const operatorEmpty = computed(() => operatorState.completeResult.value && operatorState.total.value === 0)
 async function reloadAccounts(): Promise<void> {await accountView.value?.requestRefresh()}
 const accountColumns: SparkNode[] = [
   {type:'r-text',props:{field:'nickName',label:'视频号',readonly:true}},

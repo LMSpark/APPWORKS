@@ -84,7 +84,7 @@ AI用途：需要理解 renderer virtual card 的实际渲染结构、slot/toolb
                     :key="getItemKey(row, index, page)"
                     :class="['renderer-virtual-card-item', props.itemClass]"
                     :style="props.itemStyle"
-                    @click="handleItemClick(row, absoluteIndex(page, index), $event)"
+                    @click="dispatch('item-click', row, absoluteIndex(page, index), $event)"
                   >
                     <RendererHostScope row-item :row="row">
                       <div v-if="itemContentChildren.length > 0" class="renderer-virtual-card-item-body" :style="itemContentGridStyle">
@@ -150,7 +150,7 @@ import type { RVirtualCardProps } from './RendererVirtualCard.props'
 import { useContainerDataSource } from '../view-data-source'
 import { useContainerToolbar, useContainerModuleContext } from '../../runtime/container-ui'
 import { useContainerGrid } from '../../runtime/container-layout'
-import { createRowScope, createToolbarScope } from '../../support/scope/scopeFactories'
+import { createListScopes, createToolbarScope } from '../../support/scope/scopeFactories'
 import RendererHostScope from '../../support/scope/RendererHostScope.vue'
 import DataViewMetaBar from '../DataViewMetaBar.vue'
 import { createRendererVirtualCardZeroCode } from './zero-code'
@@ -323,20 +323,8 @@ function absoluteIndex(page: number, index: number): number {
   return (page - 1) * dataState.pageSize.value + index
 }
 
-function scopeBase() {
-  return {
-    dataSource: dataState.resolvedView.value,
-    moduleContext: moduleContext.value,
-  }
-}
+const {scopeBase, getRowScope} = createListScopes(dataState.resolvedView, moduleContext)
 
-function getRowScope(row: DataRow, index: number) {
-  return createRowScope({
-    ...scopeBase(),
-    row,
-    index,
-  })
-}
 
 function fallbackTitle(row: DataRow): string {
   const title = row['title'] ?? row['name'] ?? row[props.rowKey]
@@ -349,9 +337,6 @@ function fallbackNote(row: DataRow): string {
   return keys.slice(0, 3).map(key => `${key}: ${String(row[key])}`).join(' / ')
 }
 
-async function handleItemClick(row: DataRow, index: number, event: Event) {
-  await dispatch('item-click', row, index, event)
-}
 
 function onScroll(): void {
   paging.handleViewportScroll(viewportExpose.viewportScrollTop())

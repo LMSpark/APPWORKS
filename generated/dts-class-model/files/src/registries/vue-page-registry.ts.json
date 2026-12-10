@@ -7,8 +7,8 @@
     "sourceFile": "src/registries/vue-page-registry.ts",
     "packageName": "app",
     "modulePath": "registries/vue-page-registry",
-    "jsdoc": "@module app:registries/vue-page-registry\n职责：登记原生 Vue 系统页及其所属层级（公共、平台、企业、应用），派生路由组件与三层菜单元数据。\n边界：只服务应用入口和组合层，不修改基础包协议，也不承担服务端职责。\nAI用途：排查系统页归属、菜单分组或页面身份时，用本模块确认登记合同。\n\nVue system-page registry.\nJSON config only declares pages. This registry binds those declarations to\nVite component loaders and exposes the derived route/navigation helpers.",
-    "jsdocSource": "leading-jsdoc",
+    "jsdoc": "@module app:registries/vue-page-registry\n职责：登记原生 Vue 系统页及其所属层级（公共、平台、企业、应用），派生路由组件与三层菜单元数据。\n边界：只服务应用入口和组合层，不修改基础包协议，也不承担服务端职责。\nAI用途：排查系统页归属、菜单分组或页面身份时，用本模块确认登记合同。",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "PageScope",
       "VuePageOption"
@@ -176,7 +176,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-12-07T09:22:13.904Z",
+  "generatedAt": "2026-12-10T04:00:02.704Z",
   "models": {
     "PageScope": {
       "name": "PageScope",

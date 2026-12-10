@@ -10,6 +10,7 @@
  * JSON config only declares pages. This registry binds those declarations to
  * Vite component loaders and exposes the derived route/navigation helpers.
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
 import { normalizeNavRuntimePath, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import vuePagesDocument from '../../config/navigation/vue-pages.json'
@@ -311,13 +312,10 @@ function assertNavigationIdentities(pages: readonly VuePageConfigEntry[]): void 
 }
 
 function requireRecord(value: unknown, path: string): Readonly<Record<string, unknown>> {
-  if (isPlainRecord(value)) return value
+  if (isRecord(value)) return value
   throw new Error(`${path}: expected an object.`)
 }
 
-function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
 
 function readPageScope(value: string, path: string): PageScope {
   if (value === 'public' || value === 'platform' || value === 'enterprise' || value === 'app') return value

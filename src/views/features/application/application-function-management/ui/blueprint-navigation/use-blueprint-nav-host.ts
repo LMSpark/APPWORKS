@@ -10,7 +10,7 @@ import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spa
 import {toErrorMessage} from '@spark-appworks/spark-utils'
 import type {BlueprintTreeContext} from '../use-application-function-page'
 import {readBlueprintCurrentText} from '../application-function-page-contract'
-import {BlueprintNodeSave} from './blueprint-node-save'
+import {BlueprintNodeSave, createBlueprintNodeScope} from './blueprint-node-save'
 
 const HOST_TABLE = 'Base_Navigation_DataRelation'
 const HOST_VIEW = 'byNode'
@@ -40,15 +40,7 @@ export function useBlueprintNavHost(input: BlueprintNavHostInput) {
   let generation = 0
   const recordSave = new BlueprintNodeSave()
   const readbackPending = computed(() => {void revision.value; return recordSave.awaitingReadback})
-  const isCurrent = (target: DataView, key: string, epoch: number): boolean => {
-    const context = input.context()
-    return !!context && input.active() && epoch === generation && view.value === target
-      && target.dataSet === context.owner.dataSet && key === input.selectedNodeId.value
-      && target.queryContext['nodeId'] === key && input.isLive(context, key)
-  }
-  function assertScope(target: DataView, key: string, epoch: number): void {
-    if (!isCurrent(target, key, epoch)) throw Error('原蓝图节点保存目标已变化')
-  }
+  const {isCurrent, assertScope} = createBlueprintNodeScope(input, view, () => generation)
 
   const scenarioId = computed(() => view.value?.dataSet?.scenarioId ?? '')
   const viewKey = (tableName: string, viewId: string): string => scenarioId.value ? buildDataViewKey(tableName, viewId, scenarioId.value) : ''

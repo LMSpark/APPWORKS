@@ -18,7 +18,8 @@ import {computed, ref, watch} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererSection, RendererTable, type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {applicationPageScope, listFields, textFields} from './application-fields'
+import {applicationPageScope, listFields} from './application-fields'
+import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 import ApplicationDetail from './application-detail.vue'
 
 /** 模板安装申请的状态目录。部署状态走自己的正式模型。 */
@@ -59,7 +60,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
 })
 const detailKey = ref<number | null>(null)
 const selectionError = ref('')
-const columns = textFields(listFields)
+const columns = readonlyTextFields(listFields)
 const actions = computed<RToolbarProps>(() => ({children: [{
   type: 'r-button',
   props: {dataViewKey: viewKey.value, label: '详情', link: true, onClick: openDetail},

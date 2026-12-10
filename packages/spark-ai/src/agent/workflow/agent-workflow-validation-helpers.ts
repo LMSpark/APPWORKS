@@ -1,3 +1,4 @@
+import { isRecord } from '@spark-appworks/spark-utils'
 import { AGENT_WORKFLOW_GRAPH_NODE_TYPES } from './agent-workflow-definition'
 import type { AgentWorkflowDefinitionValidationIssue } from './agent-workflow-definition'
 import type {
@@ -10,9 +11,6 @@ import type {
   AgentWorkflowValidationPathContext,
 } from './agent-workflow-validation-types'
 
-export function isJsonRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
 
 export function isAllowedNodeType(value: string): boolean {
   return AGENT_WORKFLOW_GRAPH_NODE_TYPES.some(type => type === value)
@@ -35,7 +33,7 @@ export function errorIssue(
 export function expectObject(command: AgentWorkflowRequiredFieldCommand): Readonly<Record<string, unknown>> | undefined {
   const { record, field, path, issues } = command
   const value = record[field]
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue({ code: 'AGENT_WORKFLOW_REQUIRED_OBJECT_MISSING', message: `${path} must be an object.` }, path))
     return undefined
   }
@@ -129,7 +127,7 @@ export function validateOptionalObject(command: AgentWorkflowOptionalObjectValid
   const { path, nodeId, issues } = context
   const value = record[field]
   if (value === undefined) return
-  if (!isJsonRecord(value)) {
+  if (!isRecord(value)) {
     issues.push(errorIssue(
       { code: 'AGENT_WORKFLOW_OPTIONAL_OBJECT_INVALID', message: `${path} must be an object when provided.` },
       path,
@@ -166,7 +164,7 @@ export function validateOptionalIssueArray(command: AgentWorkflowCapabilitiesVal
     return
   }
   value.forEach((item, index) => {
-    if (!isJsonRecord(item)) {
+    if (!isRecord(item)) {
       issues.push(errorIssue(
         {
           code: 'AGENT_WORKFLOW_ISSUE_INVALID',

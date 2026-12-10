@@ -176,6 +176,7 @@
   - 现在删除或移动会断开证据链。
 - 不拆分的原因：`plan-responsibility-based-directory-layout.md`（494 KB）约 61% 是分批执行记录，但台账按章节锚点引用其中的批次。`notes/archive` 的 12 份历史台账也都有引用。
 - 后续：2027-01-06 存活回填完成后，删除流程监控计划，并把台账和归档中的链接改指向台账条目；疑似已被取代的两份，待台账引用改指向后再删除。计划状态行由各计划的负责方更新，本轮不代改。
+- 2026-12-10：上述两份的现行证据已迁入唯一台账。原文所列文件名及行号记录的是 12 月 9 日盘点。[维度目录](data-space-retirement-ledger.md#n7-dimension-directory-readback) · [保存回执](data-space-retirement-ledger.md#n7-plan-follow-up-receipt)
 
 ### RC-07 源码文本测试收敛（2026-12-09）
 - 27 个测试文件读取生产源码并断言代码文本。其中约 20 个用例重复同一条规则：宿主页面经 `NativePageRuntimeSession` 创建运行实例，不直接 `new PageRuntime`。

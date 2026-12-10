@@ -4,6 +4,7 @@
  * 边界：设计稿类型、占位常量与发布就绪问题检查归 `workflow-designs.ts`；本模块不读写文件、不执行 Agent workflow 运行时，定义的保存走 AgentWorkflowFiles 投影 DataView。
  * AI用途：排查 definition.json 的节点/连线/runtimeBinding 与设计稿不一致，或 ClassModel model context 规范化问题时，用本模块定位。
  */
+import { isRecord } from '@spark-appworks/spark-utils'
 import {createAgentWorkflowDefinitionValidation} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {
@@ -15,7 +16,6 @@ import {
   collectDefinitionPublishIssues,
   createPlaceholderBusinessNodeModel,
   isDefinitionNodeType,
-  isJsonRecord,
   readNonBlankText,
 } from './workflow-designs'
 import type {
@@ -103,7 +103,7 @@ function normalizeDefinitionVariables(value: WorkflowDesignVariable[] | undefine
         ? { title: variable.title.trim() }
         : {}),
       ...(typeof variable.required === 'boolean' ? { required: variable.required } : {}),
-      ...(isJsonRecord(variable.schema) ? { schema: variable.schema } : {}),
+      ...(isRecord(variable.schema) ? { schema: variable.schema } : {}),
       ...(Object.prototype.hasOwnProperty.call(variable, 'defaultValue') ? { defaultValue: variable.defaultValue } : {}),
     }))
 }
@@ -253,10 +253,10 @@ function normalizeNodeDataForDefinition(
     return {
       type,
       title,
-      ...(isJsonRecord(data['inputs']) ? { inputs: data['inputs'] } : {}),
-      ...(isJsonRecord(data['projection']) ? { projection: data['projection'] } : {}),
-      ...(isJsonRecord(data['validation']) ? { validation: data['validation'] } : {}),
-      ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
+      ...(isRecord(data['inputs']) ? { inputs: data['inputs'] } : {}),
+      ...(isRecord(data['projection']) ? { projection: data['projection'] } : {}),
+      ...(isRecord(data['validation']) ? { validation: data['validation'] } : {}),
+      ...(isRecord(data['state']) ? { state: data['state'] } : {}),
       ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
     }
   }
@@ -267,23 +267,23 @@ function normalizeNodeDataForDefinition(
       type,
       title,
       models,
-      inputs: isJsonRecord(data['inputs']) ? data['inputs'] : {},
-      outputs: isJsonRecord(data['outputs']) ? data['outputs'] : {},
+      inputs: isRecord(data['inputs']) ? data['inputs'] : {},
+      outputs: isRecord(data['outputs']) ? data['outputs'] : {},
       llm: normalizeBusinessNodeLlm(data['llm'], primaryModel),
       validation: normalizeBusinessNodeValidation(data['validation'], primaryModel.className),
-      ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
-      ...(isJsonRecord(data['result']) ? { result: data['result'] } : {}),
+      ...(isRecord(data['state']) ? { state: data['state'] } : {}),
+      ...(isRecord(data['result']) ? { result: data['result'] } : {}),
       ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
     }
   }
   return {
     type,
     title,
-    outputs: isJsonRecord(data['outputs']) ? data['outputs'] : {},
-    ...(isJsonRecord(data['upstreamValidation']) ? { upstreamValidation: data['upstreamValidation'] } : {}),
-    ...(isJsonRecord(data['validation']) ? { validation: data['validation'] } : {}),
-    ...(isJsonRecord(data['state']) ? { state: data['state'] } : {}),
-    ...(isJsonRecord(data['result']) ? { result: data['result'] } : {}),
+    outputs: isRecord(data['outputs']) ? data['outputs'] : {},
+    ...(isRecord(data['upstreamValidation']) ? { upstreamValidation: data['upstreamValidation'] } : {}),
+    ...(isRecord(data['validation']) ? { validation: data['validation'] } : {}),
+    ...(isRecord(data['state']) ? { state: data['state'] } : {}),
+    ...(isRecord(data['result']) ? { result: data['result'] } : {}),
     ...(optionalCapabilities === undefined ? {} : { capabilities: optionalCapabilities }),
   }
 }
@@ -291,7 +291,7 @@ function normalizeNodeDataForDefinition(
 function normalizeBusinessNodeModels(value: unknown): readonly SparkAgent.AgentWorkflowModelContext[] {
   if (!Array.isArray(value)) return [createPlaceholderBusinessNodeModel()]
   const models = value
-    .filter(isJsonRecord)
+    .filter(isRecord)
     .map(normalizeBusinessNodeModel)
   return models.length === 0 ? [createPlaceholderBusinessNodeModel()] : models
 }
@@ -300,7 +300,7 @@ function normalizeBusinessNodeModel(model: JsonRecord): SparkAgent.AgentWorkflow
   const id = readNonBlankText(model['id']) ?? PLACEHOLDER_MODEL_ID
   const sourceRef = readNonBlankText(model['sourceRef'])
   const role = readNonBlankText(model['role'])
-  const completion = isJsonRecord(model['completion']) ? model['completion'] : undefined
+  const completion = isRecord(model['completion']) ? model['completion'] : undefined
   const completionMemberName = readNonBlankText(completion?.['memberName'])
   return {
     id,
@@ -308,7 +308,7 @@ function normalizeBusinessNodeModel(model: JsonRecord): SparkAgent.AgentWorkflow
     className: readNonBlankText(model['className']) ?? PLACEHOLDER_MODEL_CLASS_NAME,
     ...(sourceRef === undefined ? {} : { sourceRef }),
     ...(Array.isArray(model['via'])
-      ? { via: model['via'].filter(isJsonRecord).map(normalizeBusinessNodeModelVia) }
+      ? { via: model['via'].filter(isRecord).map(normalizeBusinessNodeModelVia) }
       : {}),
     ...(role === undefined ? {} : { role }),
     ...(completionMemberName === undefined
@@ -337,24 +337,24 @@ function normalizeBusinessNodeLlm(
   value: unknown,
   model: SparkAgent.AgentWorkflowModelContext,
 ): SparkAgent.AgentWorkflowLlmWork {
-  const llm = isJsonRecord(value) ? value : {}
+  const llm = isRecord(value) ? value : {}
   return {
-    task: isJsonRecord(llm['task']) ? llm['task'] : {
+    task: isRecord(llm['task']) ? llm['task'] : {
       goal: '',
       requirements: {},
       contextInputs: {},
     },
-    knowledge: isJsonRecord(llm['knowledge']) ? llm['knowledge'] : {
+    knowledge: isRecord(llm['knowledge']) ? llm['knowledge'] : {
       rootClassName: model.rootClassName,
       className: model.className,
       allowedActions: [],
       readableAttributes: [],
     },
-    functionCalling: isJsonRecord(llm['functionCalling']) ? llm['functionCalling'] : {
+    functionCalling: isRecord(llm['functionCalling']) ? llm['functionCalling'] : {
       mode: 'freeWithinModelContext',
       constraints: [],
     },
-    output: isJsonRecord(llm['output']) ? llm['output'] : {
+    output: isRecord(llm['output']) ? llm['output'] : {
       structuredResult: {},
       handoffToValidation: true,
     },
@@ -365,19 +365,19 @@ function normalizeBusinessNodeValidation(
   value: unknown,
   fallbackClassName: string,
 ): SparkAgent.AgentWorkflowNodeValidation {
-  const validation = isJsonRecord(value) ? value : {}
-  const action = isJsonRecord(validation['action']) ? validation['action'] : {}
+  const validation = isRecord(value) ? value : {}
+  const action = isRecord(validation['action']) ? validation['action'] : {}
   const status = readNonBlankText(validation['status'])
   return {
     action: {
       className: readNonBlankText(action['className']) ?? fallbackClassName,
       actionName: readNonBlankText(action['actionName']) ?? PLACEHOLDER_VALIDATION_ACTION_NAME,
-      inputProjection: isJsonRecord(action['inputProjection']) ? action['inputProjection'] : {},
-      expectedResult: isJsonRecord(action['expectedResult']) ? action['expectedResult'] : {},
+      inputProjection: isRecord(action['inputProjection']) ? action['inputProjection'] : {},
+      expectedResult: isRecord(action['expectedResult']) ? action['expectedResult'] : {},
     },
     ...(status === undefined ? {} : { status }),
     ...(Array.isArray(validation['issues'])
-      ? { issues: validation['issues'].filter(isJsonRecord) }
+      ? { issues: validation['issues'].filter(isRecord) }
       : {}),
   }
 }
@@ -413,7 +413,7 @@ function normalizeOptionalCapabilities(value: unknown, fallbackScope: string): r
 function normalizeCapabilities(value: unknown, fallbackScope: string): readonly SparkAgent.AgentWorkflowCapability[] {
   if (!Array.isArray(value)) return []
   return value
-    .filter(isJsonRecord)
+    .filter(isRecord)
     .map((capability): SparkAgent.AgentWorkflowCapability | null => {
       const id = readNonBlankText(capability['id'])
       const title = readNonBlankText(capability['title'])
@@ -425,8 +425,8 @@ function normalizeCapabilities(value: unknown, fallbackScope: string): readonly 
         title,
         scope,
         description,
-        ...(isJsonRecord(capability['inputs']) ? { inputs: capability['inputs'] } : {}),
-        ...(isJsonRecord(capability['outputs']) ? { outputs: capability['outputs'] } : {}),
+        ...(isRecord(capability['inputs']) ? { inputs: capability['inputs'] } : {}),
+        ...(isRecord(capability['outputs']) ? { outputs: capability['outputs'] } : {}),
         ...(Array.isArray(capability['constraints'])
           ? { constraints: capability['constraints'].filter((item): item is string => typeof item === 'string' && item.trim().length > 0) }
           : {}),

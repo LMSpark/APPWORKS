@@ -25,7 +25,8 @@ function nonEmptyText(value: string, name: string): string {
   return normalized
 }
 
-function isRootParent(parentId: string): boolean {
+/** 正式蓝图记录接受的根父节点标记。 */
+export function isRootBlueprintParent(parentId: string): boolean {
   return parentId === '' || parentId === '0' || parentId === '000000'
 }
 
@@ -69,7 +70,7 @@ export function validateProjectBlueprintRecords(
     if (visiting.has(record.nodeId)) throw new Error(`项目蓝图存在循环：${record.nodeId}`)
     if (visited.has(record.nodeId)) return
     visiting.add(record.nodeId)
-    if (!isRootParent(record.parentNodeId)) {
+    if (!isRootBlueprintParent(record.parentNodeId)) {
       const parent = byId.get(record.parentNodeId)
       if (parent !== undefined) visit(parent)
     }

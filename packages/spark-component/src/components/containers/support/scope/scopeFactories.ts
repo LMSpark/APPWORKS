@@ -6,6 +6,7 @@
  */
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { ContextSnapshot } from '@spark-appworks/spark-utils'
+import type { ValueRef } from '../../../shared-types'
 
 // ── 通用作用域结构 ───────────────────────────────────────────────────────────
 
@@ -62,4 +63,11 @@ export function createCurrentRowScope<TSource>(params: {
     row: params.row,
     model: params.model ?? params.row,
   })
+}
+
+/** 列表与虚拟卡片在每次渲染时使用当前视图、模块与该行的实际索引。 */
+export function createListScopes<TSource>(view: ValueRef<TSource | null>, context: ValueRef<ContextSnapshot | null | undefined>) {
+  const scopeBase = () => ({dataSource: view.value, moduleContext: context.value})
+  const getRowScope = (row: DataRow, index: number) => createRowScope({...scopeBase(), row, index})
+  return {scopeBase, getRowScope}
 }

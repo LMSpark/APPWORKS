@@ -24,7 +24,8 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import {useRoute} from 'vue-router'
-import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey} from '@spark-appworks/spark-data'
+import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, RendererTable,
   type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -65,11 +66,8 @@ const labels = {
   customer_name_snapshot: '签到时客户名称', contact_name: '联系人', visitor_user_name: '签到时外勤姓名',
   sign_type: '签到类型', visit_address: '签到地址', remark: '备注', status: '状态',
 }
-function readFields(fields: Readonly<Record<string, string>>): SparkNode[] {
-  return Object.entries(fields).map(([field, label]) => ({type: 'r-text', props: {field, label, readonly: true}}))
-}
-const listFields = readFields(labels)
-const detailFields = readFields({...labels, customer_code: '客户编号', visitor_user_id: '外勤人员引用',
+const listFields = readonlyTextFields(labels)
+const detailFields = readonlyTextFields({...labels, customer_code: '客户编号', visitor_user_id: '外勤人员引用',
   visit_no: '来源拜访单号', longitude: '经度', latitude: '纬度'})
 const filter: RFilterProps = {autoQuery: false, firstPageOnSearch: true, queryOnReset: true, initialValues: {attendance_date: [startDate, endDate]},
   showExpressionEditor: false, showDataViewMeta: false, children: [

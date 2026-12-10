@@ -2,12 +2,9 @@
  * @module app:lowcode/project/blueprint-record-tree
  * 职责：从正式蓝图记录投影工作区树，并复用根与排序规则。
  */
-import type * as ProjectModel from '@spark-appworks/spark-project-model'
+import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'
 
-export function isRootBlueprintParent(parentId: string): boolean {
-  return parentId === '' || parentId === '0' || parentId === '000000'
-}
 
 export function sortBlueprintRecords(records: readonly ProjectModel.ProjectBlueprintRecord[]): ProjectModel.ProjectBlueprintRecord[] {
   return [...records].sort((left, right) => (left.navigation?.order ?? 0) - (right.navigation?.order ?? 0) || left.nodeId.localeCompare(right.nodeId))
@@ -43,7 +40,7 @@ export async function readLowcodeProjectBlueprintEditorTree(projectId: string): 
     childrenByParent.set(record.parentNodeId, siblings)
   }
   const roots = sortBlueprintRecords(records.filter(record => (
-    isRootBlueprintParent(record.parentNodeId) || !recordIds.has(record.parentNodeId)
+    ProjectModel.isRootBlueprintParent(record.parentNodeId) || !recordIds.has(record.parentNodeId)
   ))).map(record => projectBlueprintRecordNode(record, childrenByParent))
   const root = roots[0]
   if (root === undefined) throw new Error(`项目蓝图缺少顶层节点：${projectId}`)

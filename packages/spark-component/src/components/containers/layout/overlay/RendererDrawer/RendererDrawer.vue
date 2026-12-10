@@ -56,7 +56,7 @@ AI用途：需要理解 renderer drawer 的实际渲染结构、slot/toolbar/状
  * @category container
  * @notes 头部动作区与底部区域通过结构化 `header` / `footer` 声明
  */
-import { computed, getCurrentInstance, useSlots } from 'vue'
+import { computed, useSlots } from 'vue'
 import { SparkComponentRenderer } from '../../../../internal'
 import RendererHeader from '../../../zones/RendererHeader.vue'
 import RendererFooter from '../../../zones/RendererFooter.vue'
@@ -66,7 +66,7 @@ import type { RDrawerProps } from './RendererDrawer.props'
 import { useContainerGrid } from '../../../runtime/container-layout'
 import type { VisibilityContainerApi } from '../../../support/crud/base-container-api'
 import { createVisibilityContainerZeroCode } from '../../../support/visibility-container-zero-code'
-import { useUnifiedValueBridge } from '../../state'
+import { useOverlayVisibility } from '../../state'
 import { getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
 
 const props = withDefaults(defineProps<RDrawerProps>(), {
@@ -83,7 +83,6 @@ const emit = defineEmits<{
   'update:modelValue': [value: boolean]
 }>()
 
-const instance = getCurrentInstance()
 const slots = useSlots()
 const { registerApi, scopeKey, aggregateError } = useLayoutDataContext(props)
 
@@ -104,16 +103,8 @@ const { gridChildren, gridStyle, getChildGridStyle } = useContainerGrid({
   autoRows: computed(() => props.gridAutoRows),
 })
 
-const {
-  state: visibleValue,
-  commitValue: commitVisibleValue,
-} = useUnifiedValueBridge<boolean>({
-  value: computed(() => hasExplicitModelValue() ? props.modelValue : props.value),
-  fallbackValue: false,
-  normalize: value => value ?? false,
-  emitValue: value => emit('update:modelValue', value),
-})
-const scopedVisibleValue = computed(() => (hasExplicitModelValue() ? props.modelValue : props.value) ?? visibleValue.value)
+const {visibleValue, scopedVisibleValue, commitAllowedVisibility, beforeClose} =
+  useOverlayVisibility(props, value => emit('update:modelValue', value))
 /** 插槽不是响应式来源，条件插槽须在每次渲染时判断。 */
 const hasHeaderActions = () => headerActionConfigs.value.length > 0 || slots['header-actions'] !== undefined
 const hasHeader = () => resolvedTitle.value.length > 0 || hasHeaderActions()
@@ -121,25 +112,6 @@ const showFooter = () => footerActionConfigs.value.length > 0 || slots['footer']
 
 function closeDrawer(): void {
   commitAllowedVisibility(false)
-}
-
-function commitAllowedVisibility(value: boolean): void {
-  if (!value && props.closeDisabled === true) return
-  commitVisibleValue(value)
-}
-
-function beforeClose(done: () => void): void {
-  if (props.closeDisabled !== true) done()
-}
-
-function hasExplicitModelValue(): boolean {
-  const rawProps = instance?.vnode.props
-  return rawProps !== null &&
-    rawProps !== undefined &&
-    (
-      Object.prototype.hasOwnProperty.call(rawProps, 'modelValue') ||
-      Object.prototype.hasOwnProperty.call(rawProps, 'model-value')
-    )
 }
 
 // ── r-drawer 包装 API ────────────────────────────────────────────────────

@@ -6,13 +6,9 @@ import {PAGE_RUNTIME, useSparkComponent, useDataViewRecordEditing} from '@spark-
 const props = defineProps<{dataViewKey: string; recordId: string | number}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'desensitization-rule-delete'})
-const {busy, error, ownUnconfirmed, foreignRecovery, recoveryEnded, recoverableAction, save, cancel, retainDraft, verifyOriginalReceipt} =
+const {busy, error, ownUnconfirmed, foreignRecovery, recoveryEnded, recoverableAction, save, close, verifyOriginalReceipt} =
   useDataViewRecordEditing({mode: 'delete', runtime: () => sparkConsume(PAGE_RUNTIME), dataViewKey: () => props.dataViewKey,
     recordId: () => props.recordId, onFinish: () => emit('close')})
-function close(): void {
-  if (ownUnconfirmed.value || recoverableAction.value !== 'none') retainDraft()
-  else cancel()
-}
 async function submit(): Promise<void> {
   if (recoverableAction.value === 'verify-original-receipt') await verifyOriginalReceipt()
   else await save()

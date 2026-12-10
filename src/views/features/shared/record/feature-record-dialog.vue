@@ -43,7 +43,7 @@ const fieldSpecs = computed<readonly FeatureFieldSpec[]>(() => {
   })
 })
 const {row, busy, current, locked, error, ownUnconfirmed, foreignRecovery, recoveryEnded, hasStaged, permissionsPending,
-  confirmedCreation, saveJournal, recoverableAction, save, cancel, verifyOriginalReceipt, continuePhase,
+  confirmedCreation, saveJournal, recoverableAction, save, cancel, close, verifyOriginalReceipt, continuePhase,
   retainDraft, discardNotApplied} = useDataViewRecordEditing({mode: 'edit', runtime: () => sparkConsume(PAGE_RUNTIME),
   dataViewKey: () => props.dataViewKey, recordId: () => props.recordId, created: () => props.created,
   editableFields: fieldSpecs.value.map(spec => spec.field), onFinish: () => emit('close')})
@@ -59,10 +59,6 @@ const saveActionLabel = computed(() => permissionsPending.value ? '回读已保�
   : recoverableAction.value === 'verify-original-receipt' ? '核验原保存结果'
     : recoverableAction.value === 'discard-not-applied' ? '丢弃确认未应用草稿'
       : recoverableAction.value === 'continue-phase' ? '继续下一保存阶段' : '确定')
-function close():void{
-  if (ownUnconfirmed.value || recoverableAction.value !== 'none') retainDraft()
-  else cancel()
-}
 async function submit(): Promise<void> {
   hint.value = ''
   if (recoverableAction.value === 'verify-original-receipt') {await verifyOriginalReceipt();return}

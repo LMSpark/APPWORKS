@@ -1,10 +1,12 @@
 # 架构文档
 
-本目录说明当前源码中的产品合同。领域细节以 [模型层级](../../packages/spark-project-model/src/MODEL-HIERARCHY.md) 为主入口。
+AppWorks 新项目从[现行计划树](appworks-project-planning/project-governance-plan-tree.md)进入，目标、功能与数据链见[新策划资料包](appworks-project-planning/README.md)。
 
-## 阅读导航
+## 既有产品合同与实施依据
 
-- 功能需求评审稿覆盖 20 个业务包、跨层规则、验收用例与服务前置。 [AppWorks 架构与功能需求说明书](appworks-functional-requirements.md)
+本节组织当前源码中的产品合同，领域细节从[模型层级](../../packages/spark-project-model/src/MODEL-HIERARCHY.md)进入。
+
+- 既有功能需求与取证评审稿覆盖原 20 个业务包、跨层规则、验收用例及服务前置。 [AppWorks 架构与功能需求说明书](appworks-functional-requirements.md)
 - [technical-architecture-guide.md](technical-architecture-guide.md)：五个代码层、治理关系、开发阶段和六个运行检查点。说法以本文为准。
 - [源码落点](code-map/README.md)：按上述名称核对的类、函数和调用点。
 - [code-placement.md](code-placement.md)：代码归属地图：新文件放哪、谁能依赖谁，以及对应的 `verify:placement` 门禁。

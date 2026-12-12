@@ -1,6 +1,10 @@
 # SPARK AppWorks 文档入口
 
-投标业务新 APP 的正式依据见[智能投标平台建设依据](smart-bid/README.md)。
+## AppWorks 现行项目策划
+
+[新项目计划树](architecture/appworks-project-planning/project-governance-plan-tree.md)是规划主入口，统一组织工作包、数据交接与验收。[完整策划资料](architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。既有工作令和取证从[唯一实施台账](../notes/data-space-retirement-ledger.md)接续。
+
+## 现有产品合同与工程指南
 
 SPARK AppWorks 用项目蓝图表达需求与节点关系，用页面工具表达可复用界面，用场景视图文件表达业务数据视图，用运行实例表达一次页面调用。
 
@@ -30,6 +34,7 @@ PageRuntime -> PageTool + 多个独立场景 DataSet -> SparkPageRenderer
 | 位置 | 角色 | 能否作为合同依据 |
 |---|---|---|
 | [AGENTS.md](../AGENTS.md) | 全仓代理规约、授权边界、修改工作流 | 是（规约） |
+| [AppWorks 新策划](architecture/appworks-project-planning/README.md) | 项目目标、业务层级、计划树及验收要求 | 项目策划依据 |
 | [architecture/](architecture/README.md) | 跨包产品合同：五个代码层、数据链、权限、导航、页面配置 | 是（合同） |
 | [architecture/code-map/](architecture/code-map/README.md) | 按当前源码核对的类、函数、调用点索引 | 辅助定位，与源码冲突以源码为准 |
 | [guides/](guides/README.md) | 可执行的操作指南 | 是（操作） |

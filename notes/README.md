@@ -1,5 +1,13 @@
 # notes 收录规则
 
+## 项目主入口与执行记录
+
+- **AppWorks 现行主计划**从[新项目计划树](../docs/architecture/appworks-project-planning/project-governance-plan-tree.md)进入。
+- **实施和专项取证**从[唯一实施台账](data-space-retirement-ledger.md)接续，按[逐项承接索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md)直达对应的原章节。
+- **历史归档**查[计划留存与归档清单](../docs/architecture/appworks-project-planning/plan-retention-review.md)，其中逐份登记实体位置和留存理由。
+
+## 文件收录与用途
+
 `notes/` 保存过程证据，不是产品真源。合同、规约和架构事实见 [docs/README.md](../docs/README.md)。
 
 | 类别 | 命名 | 生命周期 |

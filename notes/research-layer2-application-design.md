@@ -2,7 +2,7 @@
 
 # 第 2 层应用设计：已核事实
 
-来源：[五层梳理](research-data-pipeline-layered-review.md) 第 2 层。用户已选定：三个大对象写成一份计划；租约代次、scope 指纹和 owner bundle 收进 `BlueprintWorkspaceDataView`，`useDevState` 只调用；临时索引候选提交，不动本地 `main`、不推送；重叠文件只改本计划的行。
+来源：[五层梳理](https://github.com/LMSpark/spark-view-vue/blob/3cc34b8a2c058721bacf5105e42e52b7a18d743d/notes/research-data-pipeline-layered-review.md#第-2-层-应用设计) 第 2 层。用户已选定：三个大对象写成一份计划；租约代次、scope 指纹和 owner bundle 收进 `BlueprintWorkspaceDataView`，`useDevState` 只调用；临时索引候选提交，不动本地 `main`、不推送；重叠文件只改本计划的行。
 
 ## 已证事实
 

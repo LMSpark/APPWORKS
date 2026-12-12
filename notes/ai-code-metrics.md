@@ -1168,7 +1168,7 @@
 ### 2026-12-03 架构收尾：剩余大文件与度量
 
 - **复杂度为中等。** 把 `spark-data` 的 DataView 委托、蓝图工作区协作类和 Vue 页面脚本 composable 按职责继续拆开，补度量与台账。分四个提交：`b5c19f788`（spark-data 委托）、`5aa790a72`（蓝图工作区协作类）、`6fe883e5b`（Vue composables）、`9cda6a945`（notes）。已推送到 `origin/main`。耗时与返工未单独统计。
-- **30 天存活待回填。** 2026-12-31 复核委托与协作类仍持有各自状态，公共成员未回退。
+- **30 天存活待回填。** 2026-12-31 复核委托与协作类仍持有各自状态，公共成员未回退。 [原研读与测试矩阵](https://github.com/LMSpark/spark-view-vue/blob/3cc34b8a2c058721bacf5105e42e52b7a18d743d/notes/research-dataview-delegate-split.md)
 ### 2026-12-03 架构收尾：DataView、DataSet、CrudTool、蓝图工作区与两个大页面
 
 - **复杂度为复杂。** 把 `data-view.ts`（4980 到 2993 行）、`dataset.ts`（2650 到 1024）、`dataset-crud-tool.ts`（1555 到 990）、`blueprint-workspace-dataview.ts`（1645 到 709）按职责拆成委托或协作类，把两个超限 `.vue` 页面的脚本抽成同目录 composable（1732 到 598、1788 到 373）。文件大小基线只剩 `data-view.ts` 一项。公共成员、保存合同与路由不变。耗时未单独统计。
@@ -6362,7 +6362,7 @@
 - **返工次数**：0 次生产回滚。验证期分别修正依赖序构建命令、测试位置以保持生成 ledger 行号；第二轮一次补丁路径笔误未落生产代码。
 - **审查轮次**：2 轮计划、每轮均获明确批准；第二轮按用户选择仅实施 guard 收敛，三个纯别名保留。
 - **验证**：两轮根 `pnpm run verify` 均退出 0；依赖序构建通过；SPARK Data 62 套 1,537 项、直接消费者 21 项、第二轮过滤 222 项与正式 owner 818 项通过。首轮 `test:all` 完整通过 782 套 13,406 项；第二轮全仓 13,408/13,409，唯一超时文件隔离 58/58 通过。
-- **30 天存活**：（待 2026-12-30 回填）复核 metadata、validator 过滤与六处共享 `isRecord` 未回生同形实现。
+- **30 天存活**：（待 2026-12-30 回填）复核 metadata、validator 过滤与六处共享 `isRecord` 未回生同形实现。 [原研读与复验记录](https://github.com/LMSpark/spark-view-vue/blob/3cc34b8a2c058721bacf5105e42e52b7a18d743d/notes/research-spark-data-redundancy-cleanup.md)
 - **知识沉淀**：否；任务发现均为局部实现证据，未新增可复用知识库条目。
 - **人工干预**：用户要求“迭代分析到零回归”，逐项确认严格可观察边界、main 现场、兼容保留、完整验证和隔离失败策略；第二轮明确只批准 guard 收敛。
 

@@ -1180,7 +1180,7 @@
 ### 2026-12-02 第 2 层 SmartBid 与 AI 对照
 
 - **复杂度为简单。** 只对照 `data-entry` 是否继续直接依赖 `spark-data`，以及两层运行 trace 是否收成一种 snapshot。结论是依赖留下、两层 snapshot 不合并。SmartBid 不抽包，业务 binding 不搬。零生产改动、零生产回滚、零实服请求。
-- **工程验证。** 无代码改动，未跑 typecheck 与 `verify:ai-business-boundaries`。对照写在 `notes/research-smartbid-ai-comparison.md`。无候选提交。 [唯一台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-12.md#layer2-smartbid-ai-comparison-20261202)
+- **工程验证。** 无代码改动，未跑 typecheck 与 `verify:ai-business-boundaries`。对照见[原研读](https://github.com/LMSpark/spark-view-vue/blob/f4f19c1c281692e90a36864c221f820eb4cb6b9d/notes/research-smartbid-ai-comparison.md)。无候选提交。 [唯一台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-12.md#layer2-smartbid-ai-comparison-20261202)
 - **30 天存活待回填。** 2026-12-31 复核 `data-entry` 仍直接绑定当前 DataSet，应用 snapshot 仍内嵌 headless snapshot 并单独携带 AG-UI 时间线，SmartBid 仍在宿主目录。
 
 ### 2026-12-02 第 2 层设计会话六块收回

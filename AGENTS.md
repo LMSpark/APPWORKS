@@ -117,7 +117,7 @@ AppWorks 是**纯前端**。浏览器通过同源 `/api` 访问外部 SPARK；�
 - 按领域、生命周期和消费者组织代码与测试，不按文件数搬目录。class 用“领域路径＋职责”命名，继承只表达 is-a；配对的 `.props.ts`／`.vue` 归同一组件子目录。Vue 使用 Composition API。禁止非 allowlist 的 `interface`、机械 `Ixxx/XxxInterface/XxxImpl`、TS `namespace`、非 `as const` 的类型断言及尖括号断言。
 - 函数／方法最多三个位置参数，更多改具名 options／command；参数属性构造器最多四个。对象参数和深层泛型提取具名类型，不在参数列表嵌 JSDoc。首次声明说明真实合同、约束和风险；无效配置或缺失能力显式失败。
 - 跨包只从声明的公共包入口导入；禁跨包相对路径、深导入、`export *`、无消费者的薄别名／转发。`spark-ai` 只公开 `.`、`./agent`、`./class-model`。改公共面同步包 `exports`、TS paths、Vite/Vitest alias 和 import smoke test；声明 workspace 依赖，共享第三方版本用 `pnpm-workspace.yaml` 的 catalog。不得放宽门禁基线掩盖新增违规。
-- ClassModel 以源码声明及 JSDoc 为真源。公共模型、组件成员或文档声明变更后正式生成，直接核对 manifest、相关 shard/schema 与消费者；仅 typecheck 或校验旧 bundle 不算刷新。**不手改 `generated/`，不手写第二份目录或服务台账。**
+- ClassModel 以源码声明及 JSDoc 为真源。`generated/dts-class-model/` 下的 JSON 是可重新生成的模型元数据，禁止手改或提交。浏览器按清单 URL 获取数据，按该清单解析相对分片。公共模型、组件成员或文档声明变更后正式生成，直接核对 manifest、相关 shard/schema 与消费者。仅 typecheck 或校验旧 bundle 不算刷新。**不手改 `generated/`，不手写第二份目录或服务台账。**
 
 在主仓使用根 `package.json` 指定的 Node 与 pnpm。实施前先跑 `pnpm run typecheck`；阶段验收的标准命令如下（`verify` 包含 typecheck、lint、`verify:rules`，**不含全量测试**）：
 

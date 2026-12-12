@@ -78,8 +78,8 @@ artifacts/
 # TypeScript incremental build cache
 *.tsbuildinfo
 
-# ClassModel 实验 runtime ref 树（默认不生成；勿入库）
-generated/dts-class-model/runtime/
+# ClassModel 清单、分片与 Schema 均由源码生成
+/generated/dts-class-model/
 
 # Local test result dumps at repo root
 /*-test-results.json

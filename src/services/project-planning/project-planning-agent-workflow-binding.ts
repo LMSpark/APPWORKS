@@ -634,7 +634,7 @@ export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInp
     '不要在 model_script 中直接调用 completeProjectPlanning；完成只通过 agent_complete FC 触发。',
     ...projectPlanningScriptSopLines(input.projectId),
     '输出要求: children 节点使用稳定英文 nodeId；parentNodeId/projectId 明确归属，kind 表达业务种类，capability.name/description 承载需求；navigation/dataSpace/prototype 按真实事实填写，source 保留后端源字段。场景 ID 仅放 dataSpace.scenarioId，不推导工具或物理模型身份。',
-    '模型来源: generated/dts-class-model。',
+    '模型依据为本次宿主提供的 ClassModel 清单及其同版本分片。',
   ].join('\n')
 }
 

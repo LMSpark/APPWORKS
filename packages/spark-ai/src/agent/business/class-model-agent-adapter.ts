@@ -627,7 +627,7 @@ function toRuntimeContext(host: AiAgentRuntimeHostContext): AiAgentRuntimeContex
 function createDtsNativePromptSnapshot(rootClassName: string): string {
   return [
     'ClassModel 工具闭集：model_query, model_class_guide, model_attribute_guide, model_action_guide, model_script, human_question, agent_complete。',
-    `根模型 className="${rootClassName}"；知识来源为 generated/dts-class-model。`,
+    `根模型 className="${rootClassName}"。通过模型工具查询宿主按清单 URL 加载的 ClassModel 元数据。`,
     '工具参数必须按当前 schema：model_query 只接受 kind / keyword / componentName / componentType / componentLevel / componentLayer / componentDirectory / includeMembers；model_attribute_guide 只接受 kind / attributeName；model_action_guide 只接受 kind / actionName。',
     '执行前先用 model_query({ keyword, includeMembers: true })、model_query({ componentLevel: "field-level" }) 或 model_query({ kind, includeMembers: true }) 定位真实 kind 和成员名；不要使用旧参数 member / select / query / code。',
     '读写或调用前用 model_attribute_guide/model_action_guide 查看 schema。',

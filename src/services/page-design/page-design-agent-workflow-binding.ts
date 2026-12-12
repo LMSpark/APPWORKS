@@ -129,7 +129,7 @@ export function formatPageDesignSystemPrompt(input: PageDesignRunInput): string 
     '知识索引: DTS ClassModel（ProjectWorkspace → project.openPageDesign → PageTool；loadScenarioDefinitions → DataSet → DataView）。用 model_query / model_action_guide 读取正式契约后执行。',
     '工具参数: model_query 只用 kind / keyword / includeMembers；model_action_guide 只用 kind / actionName；禁止 member / select / query 旧参数。',
     ...pageDesignScriptSopLines(input),
-    '模型来源: generated/dts-class-model。',
+    '模型依据为本次宿主提供的 ClassModel 清单及其同版本分片。',
   ].join('\n')
 }
 

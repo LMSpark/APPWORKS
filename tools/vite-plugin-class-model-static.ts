@@ -1,6 +1,7 @@
+import { execFileSync } from 'node:child_process'
 import { cpSync, existsSync, readFile, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, normalize, resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 const requireModule = createRequire(import.meta.url)
@@ -10,7 +11,7 @@ const { buildDebugBreak } = requireModule('../scripts/lib/build-debug.mjs')
 /** ClassModel 静态文件在部署站点的 HTTP 前缀，与宿主资源 URL 对齐。 */
 export const CLASS_MODEL_HTTP_PREFIX = '/dts-class-model'
 
-/** 编译 SSOT（入库，开发可直接评审）；运行时由本插件映射到 CLASS_MODEL_HTTP_PREFIX。 */
+/** 本地生成的模型元数据目录，仅由静态发布模式使用。 */
 export const CLASS_MODEL_GENERATED_DIR = 'generated/dts-class-model'
 
 export type ClassModelStaticPluginOptions = Readonly<{
@@ -35,24 +36,31 @@ export function classModelStaticPlugin(options: ClassModelStaticPluginOptions = 
   const httpPrefix = options.httpPrefix ?? CLASS_MODEL_HTTP_PREFIX
   let repoRoot = process.cwd()
   let distDir = resolve(repoRoot, 'dist')
+  let publish = false
 
   return {
     name: 'vite-plugin-class-model-static',
     configResolved(config) {
       repoRoot = config.root
       distDir = resolve(config.root, config.build.outDir)
+      publish = config.command === 'build'
+      if (options.generatedDir === undefined) {
+        execFileSync(process.execPath, ['scripts/ensure-class-model-bundle.mjs'], { cwd: repoRoot, stdio: 'inherit' })
+      }
     },
     configureServer(server) {
       const sourceDir = resolve(repoRoot, options.generatedDir ?? CLASS_MODEL_GENERATED_DIR)
       server.middlewares.use(createClassModelStaticMiddleware(sourceDir, httpPrefix))
     },
     closeBundle() {
+      if (!publish) return
       const sourceDir = resolve(repoRoot, options.generatedDir ?? CLASS_MODEL_GENERATED_DIR)
       buildDebugBreak('vite-plugin-class-model:closeBundle-before-assert', { sourceDir, distDir })
       assertClassModelBundleComplete(sourceDir)
       const targetDir = join(distDir, httpPrefix.slice(1))
       buildDebugBreak('vite-plugin-class-model:closeBundle-before-cpSync', { sourceDir, targetDir })
-      cpSync(sourceDir, targetDir, { recursive: true })
+      cpSync(join(sourceDir, 'files'), join(targetDir, 'files'), { recursive: true })
+      cpSync(join(sourceDir, 'manifest.json'), join(targetDir, 'manifest.json'))
       buildDebugBreak('vite-plugin-class-model:closeBundle-complete', { targetDir })
     },
   }
@@ -64,19 +72,18 @@ export function createClassModelStaticMiddleware(sourceDir: string, httpPrefix: 
 
   return (req: ClassModelStaticRequest, res: ClassModelStaticResponse, next: (err?: unknown) => void) => {
     const requestUrl = req.url?.split('?')[0] ?? ''
-    if (!requestUrl.startsWith(normalizedPrefix)) {
+    if (requestUrl !== normalizedPrefix && !requestUrl.startsWith(`${normalizedPrefix}/`)) {
       next()
       return
     }
 
     const relativePath = requestUrl.slice(normalizedPrefix.length).replace(/^\//, '') || 'manifest.json'
-    const safeRelative = normalize(relativePath).replace(/^(\.\.(\/|\\|$))+/, '')
-    const filePath = resolve(resolvedSourceDir, safeRelative)
-    if (!filePath.startsWith(resolvedSourceDir)) {
-      res.statusCode = 403
-      res.end('Forbidden')
+    if (!isPublishedClassModelFile(relativePath)) {
+      res.statusCode = 404
+      res.end('Not Found')
       return
     }
+    const filePath = join(resolvedSourceDir, relativePath)
     if (!existsSync(filePath)) {
       next()
       return
@@ -87,7 +94,7 @@ export function createClassModelStaticMiddleware(sourceDir: string, httpPrefix: 
       return
     }
 
-    res.setHeader('Content-Type', contentTypeForPath(filePath))
+    res.setHeader('Content-Type', 'application/json; charset=utf-8')
     if (!canWriteResponse(res)) {
       next(new Error('ClassModel static middleware response is not writable or already ended.'))
       return
@@ -106,8 +113,9 @@ function canWriteResponse(res: ClassModelStaticResponse): boolean {
   return !res.writableEnded && !res.destroyed && typeof res.end === 'function'
 }
 
-function contentTypeForPath(filePath: string): string {
-  if (filePath.endsWith('.json')) return 'application/json; charset=utf-8'
-  if (filePath.endsWith('.log')) return 'text/plain; charset=utf-8'
-  return 'application/octet-stream'
+/** 生成缓存与语义诊断仅供构建使用，浏览器只读取清单和 JSON 分片。 */
+function isPublishedClassModelFile(relativePath: string): boolean {
+  if (relativePath === 'manifest.json') return true
+  return relativePath.startsWith('files/') && relativePath.endsWith('.json')
+    && relativePath.split('/').every(part => part !== '' && part !== '.' && part !== '..' && !/[\\:]/u.test(part))
 }

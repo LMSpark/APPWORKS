@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
@@ -188,9 +188,8 @@ describe('class-model-bundle-assert', () => {
     }
   })
 
-  it('passes jsonSchema-only gate on checked-in guide bundle when present', () => {
+  it('requires the generated guide bundle to pass the JSON Schema gate', () => {
     const bundleRoot = resolve(repoRoot, 'generated/dts-class-model')
-    if (!existsSync(join(bundleRoot, 'manifest.json'))) return
     expect(() => assertClassModelGuideExecutableSchemas(bundleRoot)).not.toThrow()
   })
 

@@ -85,7 +85,7 @@ packages/
 ```
 
 - 运行时主线：`spark-app` + `spark-component` + `spark-data` + `spark-project-model`；平台/会话/wire 适配由 `src/platform-adapters` 与 `backend-api-contracts` 承接
-- AI 主线：`spark-ai` + `generated/dts-class-model`；Agent 在前端运行并通过治理后的平台 adapter 消费能力
+- AI 主线由 `spark-ai` 在浏览器执行，通过清单 URL 获取 ClassModel 元数据，并通过治理后的平台 adapter 消费能力。
 - 公共基础：`spark-utils`
 - 目录索引： [packages/README.md](packages/README.md) 、 [scripts/README.md](scripts/README.md) 、 [tools/README.md](tools/README.md)
 
@@ -104,7 +104,7 @@ SPARK_AppWorks/
 │   ├── agent-workflows/
 │   └── history/                      # 正式场景历史能力，不是过程备份
 ├── backend-api-contracts/            # 后端端点、消费与行为合同
-├── generated/dts-class-model/        # 入库的 ClassModel 运行时真源
+├── generated/dts-class-model/        # 本地生成的模型元数据，Git 忽略
 ├── tools/                            # Vite 插件和治理验证器
 ├── scripts/                          # 构建、生成、验证与发布流程
 ├── docs/
@@ -119,7 +119,9 @@ SPARK_AppWorks/
 └── .cursor/skills/ / .codex/         # 随项目保留的 AI/环境配置
 ```
 
-`dist/`、`artifacts/`、`cache/`、日志和 TypeScript 增量缓存只属于本地可重建产物；`generated/dts-class-model/` 与 `backend-api-contracts/` 是正式入库输入，不能按缓存删除。
+ClassModel 的 JSON 由源码声明和 JSDoc 生成。默认使用同源 `/dts-class-model/manifest.json`。独立发布时，在开发或构建前配置 `VITE_CLASS_MODEL_MANIFEST_URL`，浏览器按该 URL 加载。生成与验证见[构建管线](docs/build-pipeline-audit.md#classmodel-生成与发布)。
+
+`backend-api-contracts/` 是正式入库输入。清理 `dist/`、`artifacts/`、缓存及日志前，先区分可再生产物和独有取证原件。
 
 ## 快速开始
 

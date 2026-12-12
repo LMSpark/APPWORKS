@@ -2252,6 +2252,38 @@ function historicalEvidenceTarget(link) {
   assert(!fragment || targetAnchors.has(decodeURIComponent(fragment)), 'Git 取证章节不存在：' + link);
   return fragment ? path + '#' + decodeURIComponent(fragment) : path;
 }
+
+// 只固定本批退役的历史文件。新的工作令仍按仓规进入当前工作包。
+const taskRevision = 'eee6bd5de4faf17bbc122b2790de3fa8b65a520b';
+const taskPrefix = 'https://github.com/LMSpark/spark-view-vue/blob/' + taskRevision + '/';
+const retiredTasks = execFileSync('git', ['ls-tree', '-rz', '--name-only', taskRevision, '--', 'notes'], {encoding: 'utf8'})
+  .split('\0').filter(path => /^notes\/(?:plan|research)-[^/]+\.md$/u.test(path));
+const taskIndex = 'docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md';
+const indexRows = prose(read(taskIndex)).split('\n').filter(line => line.startsWith('|'));
+for (const path of retiredTasks) {
+  assert(!existsSync(path), '退役专题仍在工作区 ' + path);
+  const rows = indexRows.filter(line => links(line).includes(taskPrefix + path));
+  assert.equal(rows.length, 1, '退役专题须有唯一承接行 ' + path);
+  assert(links(rows[0]).some(link => /^plan-tree\/\d\d-[^/]+\/\d\d-\d\d-.*#w-\d\d$/u.test(link)),
+    '退役专题缺现行工作包 ' + path);
+}
+let taskReferences = 0;
+for (const file of [taskIndex, specPath, ledgerPath, 'docs/architecture/code-placement.md',
+  'notes/ai-code-metrics.md', 'notes/formal-acceptance-recovery.md']) {
+  for (const link of links(prose(read(file)))) {
+    const [target, fragment] = link.split('#', 2);
+    if (!target.startsWith(taskPrefix)) continue;
+    const path = decodeURIComponent(target.slice(taskPrefix.length));
+    assert(retiredTasks.includes(path), '原专题路径与固定提交不符 ' + link);
+    if (fragment) {
+      const headings = anchors(taskRevision + ':' + path, () => readGit(taskRevision, path));
+      assert(headings.has(decodeURIComponent(fragment)), '原专题章节不存在 ' + link);
+    }
+    taskReferences++;
+  }
+}
+console.log('专题移交通过，核对 ' + retiredTasks.length + ' 份原文和 ' + taskReferences + ' 处引用');
+
 let checkedLinks = 0;
 let checkedGitEvidenceLinks = 0;
 const testPath = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;

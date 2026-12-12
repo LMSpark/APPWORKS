@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { sparkComponentsPlugin } from './tools/vite-plugin-spark-components'
 import { APPWORKS_ASYNC_COMPONENT_PATHS } from './tools/appworks-component-loading'
 import { classModelStaticPlugin } from './tools/vite-plugin-class-model-static'
+import { readClassModelManifestReference } from './src/services/class-model-artifacts/manifest-reference'
 import {readFileSync} from 'node:fs'
 import {assertUniqueRepositoryScenarioKeys, repositoryScenarioPlugin} from './tools/vite-plugin-repository-scenarios'
 import {listRepositoryScenarioResources} from './src/registries/system-scenario-registry'
@@ -71,9 +72,10 @@ function utf8TextResponsePlugin(): Plugin {
   }
 }
 
-export default defineConfig(({ command, mode }) => {
+export default defineConfig(({ command, mode, isPreview }) => {
   assertUniqueRepositoryScenarioKeys(readFileSync(path.resolve(root, 'config/pages/system-scenarios.json'), 'utf8'))
   const env = loadEnv(mode, root, '')
+  const manifestReference = readClassModelManifestReference(env['VITE_CLASS_MODEL_MANIFEST_URL'])
   const lowcodeGatewayUrl = env['LOWCODE_GATEWAY_URL']?.trim()
   if (command === 'serve' && !lowcodeGatewayUrl) {
     throw new Error('LOWCODE_GATEWAY_URL 未配置，拒绝启动：开发态 /api 必须明确代理到 lowcode gateway')
@@ -101,13 +103,15 @@ export default defineConfig(({ command, mode }) => {
     }
   },
   optimizeDeps: {
+    // 只从应用入口发现依赖，避免扫描取证目录中的历史站点。
+    entries: ['index.html'],
     include: ['vxe-table']
   },
   server: {
     port: 5273,
     strictPort: true,
     watch: {
-      ignored: ['**/notes/**'],
+      ignored: ['**/notes/**', '**/artifacts/**'],
     },
     proxy: {
       // 开发态所有 /api 请求只代理到显式配置的 lowcode gateway。
@@ -150,8 +154,8 @@ export default defineConfig(({ command, mode }) => {
       verbose: false
     } satisfies Parameters<typeof sparkComponentsPlugin>[0]),
 
-    // ClassModel JSON：dev/build 均直接读 generated/dts-class-model（入库 SSOT，便于评审）
-    classModelStaticPlugin(),
+    // 使用独立清单时，开发服务器和生产构建都不再附带本地 JSON。
+    !isPreview && !manifestReference && classModelStaticPlugin(),
     repositoryScenarioPlugin({root, resources: listRepositoryScenarioResources()}),
   ],
   build: {

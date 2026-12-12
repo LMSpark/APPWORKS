@@ -1,19 +1,28 @@
 /**
  * @module app:services/class-model-artifacts/artifact-urls
- * 职责：提供主应用 ClassModel 运行所需的 Worker 与静态 manifest URL。
- * 边界：只解析发布路径；bundle 真源在 generated/dts-class-model/（入库，可人工评审）。
+ * 职责：提供主应用 ClassModel 运行所需的 Worker 与元数据清单 URL。
+ * 边界：只解析部署地址，浏览器通过清单定位同一版本的分片。
  * AI用途：Worker 按需 fetch shard 时，用本模块定位 manifest 入口 URL。
  */
+
+import { readClassModelManifestReference } from './manifest-reference'
 
 /** 由 Vite 编译的 Worker 脚本地址，交给 ClassModel 客户端创建模块 Worker。 */
 export { default as classModelKnowledgeWorkerUrl } from './class-model-knowledge.worker.ts?worker&url'
 
-/** HTTP 路径；Vite 插件将 generated/dts-class-model 映射到此前缀。 */
+/** 未配置独立发布地址时，使用前端站点提供的清单。 */
 export const DTS_CLASS_MODEL_MANIFEST_PATH = '/dts-class-model/manifest.json' as const
 
 /** 运行时解析 manifest 绝对 URL；必须在调用时执行，勿在模块顶层缓存。 */
 export function getDtsClassModelManifestUrl(origin?: string | URL): string {
-  return new URL(DTS_CLASS_MODEL_MANIFEST_PATH, resolveManifestBaseOrigin(origin)).href
+  const reference = readClassModelManifestReference(readOptionalText(import.meta.env['VITE_CLASS_MODEL_MANIFEST_URL']))
+    ?? DTS_CLASS_MODEL_MANIFEST_PATH
+  if (!reference.startsWith('/')) return reference
+  const url = new URL(reference, resolveManifestBaseOrigin(origin))
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw new Error('ClassModel 清单需要 HTTP(S) 站点地址')
+  }
+  return url.href
 }
 
 function resolveManifestBaseOrigin(explicit?: string | URL): string | URL {

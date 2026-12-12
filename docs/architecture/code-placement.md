@@ -108,4 +108,4 @@ views  ->  services  ->  platform-adapters/resources  ->  platform-adapters/api 
 
 测试文件另有一条行数棘轮：单个 `*.test.*` 不超过 1500 行（基线 `tools/file-size-baseline.json` 的 `testFiles`，只减不增，扫描 `tests/` 与各 `src`）。拆测试按主题放在同目录，文件名 `<原名>.<主题>.test.ts`，共享夹具放 `<原名>.fixtures.ts`；`vi.mock` 与 `vi.hoisted` 在每个测试文件里各写一份。基线内尚有的存量见该文件。
 
-当前批次及验收证据见 [全仓架构与目录重规划](../../notes/plan-responsibility-based-directory-layout.md)。
+当前批次及验收证据见 [全仓架构与目录重规划](https://github.com/LMSpark/spark-view-vue/blob/eee6bd5de4faf17bbc122b2790de3fa8b65a520b/notes/plan-responsibility-based-directory-layout.md)。

@@ -301,7 +301,7 @@ Plan 包及正式数据 owner 两组 97 项通过，5.89 秒。v1、v2 均复现
 
 具名投影对照 4/4，24.54 秒。原型拒绝字段全部缺失、加入额外字段以及用同一正式模型的另一字段替换，保留匹配候选。原型只对照本组实际输出名，正式改动还须核字段身份、别名、顺序、聚合以及适用请求。首轮内存注入的匹配位置受文件行尾换行影响，校正后重跑通过。相邻的原生工作 Plan 读取、工具编号归档以及 Agent Definition 首发、更新、原回执恢复共 7 项通过，18.90 秒。
 
-Plan 包 67 项通过，3.95 秒，其中含 16 项空值策略对照。把正式标量等值的可省略键映射到既有空值表达后，两种 Plan 文件格式均保留了另一父条件和常驻范围。空串、null、非空字符串、0 和 false 的实际条件与原生同源对账一致。空多选、数组字段及省略操作符三类反例分别拒绝混入该窄范围。独立读端继续核原字节。旧 Plan 用于新发布时，仍需比对编译后的实际空值策略和触发策略。本轮原型只在 Vitest 进程内生效。产品修订范围仍待工作令，现行正式服务和发布条件依台账验收。 [空间与页面待排范围](05-plan-appworks-functional-requirements-optimization-page-publication.md#待排定的本地修订范围) · [可选标量复验](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md#可选标量在现有-plan-格式中的等价对照)
+Plan 包 67 项通过，3.95 秒，其中含 16 项空值策略对照。把正式标量等值的可省略键映射到既有空值表达后，两种 Plan 文件格式均保留了另一父条件和常驻范围。空串、null、非空字符串、0 和 false 的实际条件与原生同源对账一致。空多选、数组字段及省略操作符三类反例分别拒绝混入该窄范围。独立读端继续核原字节。旧 Plan 用于新发布时，仍需比对编译后的实际空值策略和触发策略。本轮原型只在 Vitest 进程内生效。产品修订范围仍待工作令，现行正式服务和发布条件依台账验收。 [空间与页面待排范围](05-02-plan-appworks-functional-requirements-optimization-runtime-and-publication.md#待排定的本地修订范围) · [可选标量复验](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md#可选标量在现有-plan-格式中的等价对照)
 
 ## 十四、原派发与定义采用复验
 

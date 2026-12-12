@@ -2,7 +2,7 @@
 
 # DataView 委托拆分研读
 
-计划：`notes/plan-dataview-delegate-split.md`。前置研读：`notes/research-spark-data-large-file-split.md`。
+已完成的[拆分计划](https://github.com/LMSpark/spark-view-vue/blob/362b9e850e25b2a6d81ae5d502801041096d758d/notes/plan-dataview-delegate-split.md)与[前置研读](https://github.com/LMSpark/spark-view-vue/blob/15f412a8448472ab978b1fb0a28357d980235e8e/notes/research-spark-data-large-file-split.md)可从固定 Git 提交查阅。
 
 ## 已证事实（2026-12-03 源码）
 

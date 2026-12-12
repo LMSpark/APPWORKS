@@ -4,7 +4,7 @@
 
 既有专项执行和取证资料。现行承接工作包为 [W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-19](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-03-operations-recovery.md#w-19)。
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](01-plan-appworks-functional-requirements-optimization-runtime-contract.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+对应工作包、验收用例和供证入口见[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 二、原批次状态的验收表
 
@@ -87,6 +87,8 @@ AT-07 的 FR-C05、FR-C06 按原批次核派发、分项结算和本次 DataView
 现有原批次继续接口保留整组语义，限定单记录入口及其传入的原批次范围。单行所在视图的权限仍须由各自正式查询和服务裁决。 [记录回执回归](../tests/runtime/component/data-view-record-editing.test.ts) · [公共分阶段正控](../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts) · [应用创建](../tests/runtime/application/application-manager/application-manager-page.test.ts) · [维度整组删除](../tests/runtime/application/dimension/dimension-rule-deletion.test.ts) · [工作流设计](../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts) · [续办与迟到反馈验证](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md#十七单记录续办迟到反馈及维度分阶段删除复验)
 
 ### 完成回调与后续阶段
+
+原回执和独立读取分开验证。运行 `pnpm run verify:cross-layer` 时依次传入包内回执用例和宿主恢复用例的完整路径，记录两层各自的实际执行结果。 [包内原回执](../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts) · [宿主恢复](../tests/runtime/page/save-dataset-recovery.test.ts)
 
 **本地对照。** 用数据库和文件 owner 组织两个已声明阶段。数据库保存成功，完成回调在本阶段抛出回读错误。首阶段仍返回 `success: true` 并附 `followUpError`，执行器完成两个阶段，数据库与文件各派发一次。`requireCompletePhase` 在此检查保存分项齐全。实际业务是否还需要回读或其他回调完成，由领域入口按自己的输入合同判断。 [阶段执行](../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L458) · [数据库与文件夹具](../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts)
 

@@ -2,7 +2,7 @@
 
 # 既有取证 07-03 · 计划树复验
 
-本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。旧根、07 父和原系列文档仅从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。31 份实际取证资料保留当前路径和取证章节，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
+本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。原计划层级与退役的中层摘要从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。25 份实际取证资料保留当前路径和取证章节，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
 
 在主仓根目录运行本页命令。默认静态门禁核现行根、阶段和工作包的数字前缀、归属、直达和唯一归口。旧结构、原主责和 FR／DX／AT／G 保留 Git 历史复核，当前证据索引逐项对照历史原章节。活文档和台账 A–F 恢复段的相对链接、锚点及未跟踪交付文档纳入当前校验。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
@@ -104,6 +104,9 @@ const expectedName = new RegExp('^(\\d{2})(?:-(\\d{2}))?-' + stem + '-[a-z0-9]+(
 const frozenSeries = execFileSync('git', ['ls-tree', '-r', '-z', '--name-only', treeSnapshot, '--', 'notes'], {encoding: 'utf8'})
   .split('\0').filter(path => /^notes\/[^/]+\.md$/u.test(path) && path.includes(stem));
 assert.equal(frozenSeries.length, 31, '历史系列资料数量');
+const currentEvidencePaths = frozenSeries.filter(path => expectedName.exec(path.split('/').at(-1))?.[2]);
+assert.equal(currentEvidencePaths.length, 25, '现行分项取证资料数量');
+const retiredSummaries = frozenSeries.filter(path => !currentEvidencePaths.includes(path));
 for (const path of [...frozenSeries, snapshotPath(archivedBranch)]) {
   const file = path.split('/').at(-1);
   const match = expectedName.exec(file);
@@ -2236,7 +2239,7 @@ const anchors = path => {
 };
 let checkedLinks = 0;
 const testPath = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
-const retiredPaths = archiveNames.flatMap(name => [historicalPath(name), snapshotPath(name)]);
+const retiredPaths = [...archiveNames.flatMap(name => [historicalPath(name), snapshotPath(name)]), ...retiredSummaries];
 for (const path of retiredPaths) assert(!existsSync(path), '旧计划仅从 Git 读取，工作区仍有退役入口：' + path);
 
 const newPlanningDirectory = 'docs/architecture/appworks-project-planning';
@@ -2357,7 +2360,7 @@ function verifyCurrentEvidenceRoutes() {
 const workTargets = verifyCurrentTree();
 verifyCurrentEvidenceRoutes();
 const currentSeries = readdirSync('notes').filter(name => expectedName.test(name)).map(historicalPath);
-equalSet(currentSeries, frozenSeries, '当前取证资料与历史给定的 31 个路径不一致');
+equalSet(currentSeries, currentEvidencePaths, '当前分项取证资料与历史路径不一致');
 const activeEvidence = new Map(currentSeries.map(path => [path, read(path)]));
 for (const [path, content] of activeEvidence) {
   const [, branch, task] = expectedName.exec(path.split('/').at(-1));

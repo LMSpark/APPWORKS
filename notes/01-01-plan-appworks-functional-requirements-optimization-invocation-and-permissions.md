@@ -4,7 +4,7 @@
 
 既有专项执行和取证资料。现行承接工作包为 [W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-03](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-02-data-definition.md#w-03)。
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](01-plan-appworks-functional-requirements-optimization-runtime-contract.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+对应工作包、验收用例和供证入口见[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 一、同一次调用的边界
 
@@ -14,7 +14,7 @@
 | FR-C03、G-01、AT-07 | 将列级校验、原行权限及服务裁决写成独立条件。有权限载荷的原行以 E 取行写许可，以 E 且 R 取权限必填。DataView 最终能力还须核当前投影、模型与查询时效。隐藏、脱敏和写入分别判定。普通新行 owner 不继承已查询行的 R，`DataView` 与标准字段先取显式 `DataColumn.required`，未声明才用 `allowDBNull:false` 判列必填。行及 owner 的授权和适用必填约束仍单独校验。树新增子项还核原父行和适用动作。 | 同租户不同人分别验显隐、脱敏、独立写权、必填和批量目标。列必填的新草稿缺值在适用本地校验点零派发。若显式 `required:false` 且 `allowDBNull:false`，在列可写、owner 无额外必填时，空值可过列规则校验，由原 owner 和服务分别裁决。另对照原行仅有 R、无 E 时仍不可写。 [列校验](../packages/spark-data/src/validation/column-validation.ts#L51) · [新增字段能力](../packages/spark-data/src/strategies/query/field-access-delegate.ts#L150) |
 | FR-C04、G-02、NFR-02、AT-06、AT-07 | 区分 `resourceRelations`、查询级联、字段值级联。保留原生值、选中主键数组、当前行取值指针及 `DataView.value` 序列化合同。普通视图两个首项开关分别默认开启，查询级联刷新沿目标配置，字段候选不自动代填。根规约对查询级联的目标要求由产品与架构明确。 | 逐项核两个开关的四种组合、父输入快切、取消选择、异步结果废止。聚合从当前权限及筛选的服务结果取值，分页空集需完整查询证据。自动派发和旧证据失效分别核验，空选中键保持原授权且无无关候选。无可用实体键的投影保持只读。 |
 | FR-C05、FR-C06、NFR-04、AT-07 | 把捕获、分项派发、实际应用、回读和下游消费分开。正式场景配置只允许 `perView`，各 owner 只提交已捕获的目标和字段。普通保存只检查当前 DataTable 契约要求的引用，命令约束留在所属命令。 | 验部分成功、未知批次、取消、迟到草稿、换域和回读失败。已确认对象的回执继续有效。未派发对象仍能按原合同取消或继续，已派发未知项只核原请求。经正式 `ScenarioViewFile`／`ScenarioViewConfig` 验 `perView` 保真；`transaction`、附加交易对象及未知配置键均须在替换场景文本及历史之前拒绝。包内 `src/tests/scenario/scenario-view-file.test.ts` 已声明这组对照，按适用包单列执行证据。 [正式场景保存配置](../packages/spark-project-model/src/scenario/scenario-view-config.ts#L123) |
-| NFR-03、AT-17 | 兼容声明要点名实际消费者、格式版本、公开入口及正式 wire；把新增绑定、现行读取及留存版本验证分开。 | 比对当前和留存版本的真实入口、模型及组件声明。ClassModel 声明实际变更时才使用正式生成流程，核 manifest、相应分片与消费者。 [页面交付计划](05-plan-appworks-functional-requirements-optimization-page-publication.md) · [01-03 正式 wire 与兼容复验](01-03-plan-appworks-functional-requirements-optimization-quality-evidence.md#nfr-03-正式-wire-与兼容复验) |
+| NFR-03、AT-17 | 兼容声明要点名实际消费者、格式版本、公开入口及正式 wire；把新增绑定、现行读取及留存版本验证分开。 | 比对当前和留存版本的真实入口、模型及组件声明。ClassModel 声明实际变更时才使用正式生成流程，核 manifest、相应分片与消费者。 [留存发布与原生伴随页](05-02-plan-appworks-functional-requirements-optimization-runtime-and-publication.md#留存发布与原生伴随页的来源证据) · [01-03 正式 wire 与兼容复验](01-03-plan-appworks-functional-requirements-optimization-quality-evidence.md#nfr-03-正式-wire-与兼容复验) |
 
 G-01 需补适用范围。普通正式实体投影在有效唯一原行缺载荷且无入口覆盖时，现行默认 `allow` 仍受字段、查询时效和执行域约束。连接、导航、层级投影有自己的默认只读策略。缺原键、查询失效、无可用键的聚合投影和已确认新增待权限回读分别说明。平台数据及权限服务责任方按端点和模型提供适用策略、获准样本及正式写入裁决。按 [§8 待决事项](../docs/architecture/appworks-functional-requirements.md#8-需评审确认的事项)，验收方在 AT-07 正式签收前对照正常载荷、缺载荷、明确只读和已确认新增待权限回读四态，分别核可见、掩码、写入及树动作。缺载荷的目标默认值待评审；明确只读及待回读各按现行合同记录。 [行权限](../packages/spark-data/src/query/formal-owner/model/row-permission.ts) · [字段授权与新增校验](../packages/spark-data/src/strategies/query/field-access-delegate.ts) · [查询上下文](../packages/spark-data/src/query/formal-owner/query/query-context.ts)
 
@@ -25,6 +25,8 @@ G-01 需补适用范围。普通正式实体投影在有效唯一原行缺载荷
 **新增后精确回读。** 当前回读沿原模型、查询域和原键取完整结果，先保持原已确认行可见只读。恢复时未要求响应必须有 `lingma_sys_params`。原键完整且可见时，缺少属性或返回 `null` 走普通实体当前默认策略，空权限对象与明确许可分别按各自载荷解释。已确认同一正式键的四组隔离回读均结束待回读。省略载荷及 `null` 恢复字段写入、行编辑和删除，增子仍关闭。空对象保持读权且关闭行变更，有明确许可时按载荷开放。四组各只有首次新增一次派发。把原键回读完成、待回读保护结束、服务显式授予字段及动作许可分开记录。验收复查字段读写、行编辑、删除和原父新增子项，恢复期间只读原键。命令回执和文件分别按自身 owner、正式资源身份及许可消费。 [原行恢复](../packages/spark-data/src/query/formal-owner/query/query-context.ts#L241) · [精确读取入口](../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L823) · [运行时夹具](../tests/runtime/data-space/formal-owner/runtime-api.test.ts)
 
 ## 二、查询代次与字段候选复验
+
+AT-06 分开核字段候选、普通查询首项策略与查询级联。只对无正式行键的普通查询核两个首项开关的四种组合，并与查询级联的等待、首次触发及迟到响应分项取证。 [普通查询的两个首项开关](../packages/spark-data/src/tests/data-view/data-view-primary-key.test.ts)
 
 | 情形 | 本轮隔离观察 | 验收须对照 |
 | --- | --- | --- |

@@ -4,9 +4,11 @@
 
 既有专项执行和取证资料。现行承接工作包为 [W-09](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-02-page-release.md#w-09)、[W-07](../docs/architecture/appworks-project-planning/plan-tree/03-application-design/03-03-ai-adoption.md#w-07)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](05-plan-appworks-functional-requirements-optimization-page-publication.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+对应工作包、验收用例和供证入口见[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 二、从工作内容到正式运行
+
+分别核本次独立运行实例、发布清单、正式指针与原调用恢复。 [本次运行实例](../packages/spark-project-model/src/tests/page-runtime.test.ts) · [清单与发布指针原调用恢复](../tests/app/services/project/page-tool-publication.test.ts)
 
 | 追踪 | 交付链的修订点 | 正反验收 |
 | --- | --- | --- |
@@ -40,13 +42,22 @@ Dataset Plan 自身格式版本独立记录。清单 v1 使用固定 `pagedata`�
 
 页面工具和共享场景的普通保存仍进入各自原 owner。可选 AI 保存端口只保存工作文件及原场景定义，当前界面留草稿供人工确认。Agent Definition 首发、更新及单文件编号归档各保留自己的写入和回读，实际生成工作 Plan 或提交配置页新发布时，才走对应的保真校验。 [AI 工作文件夹具](../tests/app/services/page-design-inline-delivery.test.ts) · [工具编号归档夹具](../tests/app/dev/file-versions/dev-file-editor-versions.test.ts) · [Agent 原入口夹具](../tests/ui/views/workflow-designs.test.ts) [发布工作台夹具](../tests/app/dev/use-dev-state-page-data-history.publication.test.ts) · [派发边界](../tests/runtime/page-delivery/publication/publication-snapshot-dispatch.test.ts) · [工作 Plan 保真复验](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md#四工作-plan-保真的修订及验收)
 
+### 待排定的本地修订范围
+
+| 原工作包与条件 | 可改范围及可检验出口 | 预算 |
+| --- | --- | --- |
+| 第 04、20 包，DX-06、AT-06、AT-17，待排工作令 | 共用 Plan 生成预检和页面新发布的正式工作来源对账。阻断丢值函数、查询图、父结果、来源入参及具名字段的候选。主附原文任一缺失时在首写前停止。合法原生定义、兼容 Plan、已确认原回执及旧发布仍按各自入口验证。回归记录原元数据回执、工作文件、编号快照、manifest 和正式指针各自产生的次数及结果。 | 建议一批，跨空间生成和正式发布成组验收。 |
+| 第 04、20 包，空值级联的等价表达，待排工作令 | 使用现有 Plan v1、v2 的空值表达核可省略等值标量，严格确认正式字段及操作符。新候选同时核已有 Plan 的同源等价，保留另一个父条件、常驻范围和选中键。需要改格式的查询触发或其他行为另按实际读端、使用者和获准范围确认。 | 建议在公共保真检查稳定后排一批。 |
+
+这里登记拟排范围，实施状态及任何服务授权沿唯一实施台账。说明书要求的正式部署、写入条件、当前权限和原指针消费仍按 F-1 取证。
+
 ## 三、外部前置和交付边界
 
 | 依赖 | 责任方应交付 | 复验和停止点 |
 | --- | --- | --- |
 | A、G-20、AT-01、AT-05、AT-12、AT-17 的适用入口 | 发布方明确生效站点与在服构建的对应关系，提供该版入口产物、ClassModel 清单、获准测试者和原应用直链。构建与台账交付基线不同时先取对应版本依据。 | 若发布方确认在服构建对应 `607523774`，先按[台账 A 阶段](data-space-retirement-ledger.md#appworks-formal-acceptance-resume)核入口 HTML、入口 JS 和 ClassModel manifest 三项指纹。确认相对地址解析，核对在服入口及被验路径实际加载的预加载和动态文件。有完整包时复算整包。按已保存蓝图对账本人业务首页、菜单和原直链的项目、节点、完整目标与主场景。纯导航页的首笔业务查询在获准下游核验。 [产物复核](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md#二先运行本地产物对照) 版本和入口不能对应时停在部署基线。AT-12 再按[渠道计划](04-04-plan-appworks-functional-requirements-optimization-service-channels.md)核原节点与各正式场景。 |
 | F、DX-06、AT-06、AT-17 | 发布与数据空间责任方提供获准非标书直链、原四段指针、留存格式、在服清单及 Plan 读取端、正式模型和条件提交合同。 | 优先从 AI 工单或其他合格非标书直链冷开，核原指针、版本、主场景和权限。升级覆盖清单和 Plan 两个读端门槛。仍生效的 v2 工作引用按下节处置。条件提交和新实例消费另外核验。 |
-| DX-17、DX-18、AT-05、AT-17 | 蓝图与服务责任方分别提供正式附件绑定、原任务键及产物映射，Agent 责任方提供正式 Definition 和适用命令合同 | 缺产物映射时只记受理或合同缺口。缺命令 owner 时停止相应正式动作；页面工具/场景保存分别保留已得回执。 [治理与身份计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) |
+| DX-17、DX-18、AT-05、AT-17 | 蓝图与服务责任方分别提供正式附件绑定、原任务键及产物映射，Agent 责任方提供正式 Definition 和适用命令合同 | 缺产物映射时只记受理或合同缺口。缺命令 owner 时停止相应正式动作；页面工具/场景保存分别保留已得回执。 [附件替换、导出派发与断线续查](02-03-plan-appworks-functional-requirements-optimization-blueprint-and-documents.md#7-附件替换导出派发与断线续查) |
 
 ## 四、旧发布与工作 Plan 的升级接续
 

@@ -4,7 +4,7 @@
 
 既有专项执行和取证资料。现行承接工作包为 [W-09](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-02-page-release.md#w-09)、[W-12](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-03-use-bindings.md#w-12)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)。
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](06-plan-appworks-functional-requirements-optimization-smartbid.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+对应工作包、验收用例和供证入口见[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 二、按正式入口复核交接
 
@@ -19,7 +19,7 @@
 
 - [Page08 调用准备](../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts) · [发布页分发](../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts) · [Page13 原递交读取](../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts)
 - [本地 Agent 注册](../src/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch.ts) · [受控命令服务阻断及恢复材料](plan-smartbid-frontend-agent-connectivity.md#实服阻断)
-- [唯一实施台账 · 独立验收](data-space-retirement-ledger.md#独立验收与外部依赖) · [治理与身份计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [页面交付计划](05-plan-appworks-functional-requirements-optimization-page-publication.md)
+- [唯一实施台账 · 独立验收](data-space-retirement-ledger.md#独立验收与外部依赖) · [原申请与授权裁决](02-02-plan-appworks-functional-requirements-optimization-delegation-and-sharing.md#2-委派申请与授权裁决) · [应用主记录与文档](02-03-plan-appworks-functional-requirements-optimization-blueprint-and-documents.md#3-应用主记录蓝图与文档) · [Agent 定义、交付与消费](05-02-plan-appworks-functional-requirements-optimization-runtime-and-publication.md#五agent-定义交付与消费)
 
 ## 三、Page13 至 Page15 的原办理恢复
 

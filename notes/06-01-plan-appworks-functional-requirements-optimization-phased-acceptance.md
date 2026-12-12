@@ -4,7 +4,7 @@
 
 既有专项执行和取证资料。现行承接工作包为 [W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)。
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](06-plan-appworks-functional-requirements-optimization-smartbid.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+对应工作包、验收用例和供证入口见[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 一、阶段、用例及证据
 
@@ -21,4 +21,4 @@
 
 按原截止与当次获知时点核有效组合。未办理、已有原请求结果未知、渠道拒收、撤回生效及另有有效件分别核事实。拒收时先查是否仍有另一合格原件，撤回生效后仍需独立核新件。迟获回执可以支持新的获知时点，历史待核结论保留。某一义务有效且其内容比对相符时，仍独立核整包成员和可能的夹带文件；原包有效递交后的开启或准入也各有独立证据。 [截止原合同](../docs/smart-bid/contracts/actions/delivery-lifecycle.md#bid-action-54) · [包内容与开启反例](../tests/app/features/application/smart-bid/domain/content/review/package/content-package-review.test.ts)
 
-修订说明书第 7.1、7.2、7.3 节时保留 AT-18、AT-19 编号。AT-18 内注明人工、受控 AI、渠道各自签收和整例的全部适用条件。AT-19 只记录共享/撤销及其下游，不替代第二阶段的其他正式门槛。A–F 是 AppWorks 的外部前置索引。从实际已覆盖子项标 E1–E4 证据，未覆盖的子项留责任和续查输入。 [证据口径](01-plan-appworks-functional-requirements-optimization-runtime-contract.md) · [四阶段正式放行](../docs/smart-bid/delivery/delivery-acceptance.md)
+修订说明书第 7.1、7.2、7.3 节时保留 AT-18、AT-19 编号。AT-18 内注明人工、受控 AI、渠道各自签收和整例的全部适用条件。AT-19 只记录共享/撤销及其下游，不替代第二阶段的其他正式门槛。A–F 是 AppWorks 的外部前置索引。从实际已覆盖子项标 E1–E4 证据，未覆盖的子项留责任和续查输入。 [原请求与日志证据](01-03-plan-appworks-functional-requirements-optimization-quality-evidence.md#nfr-05-原请求与日志证据) · [四阶段正式放行](../docs/smart-bid/delivery/delivery-acceptance.md)

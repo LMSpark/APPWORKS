@@ -86,13 +86,15 @@ pnpm run publish:dry
 
 ## 可清理与不可清理
 
-可再生成：根 `dist/`、各包 `dist/`、`.eslintcache`、`node_modules/`。
+根目录和各包的 `dist/` 构建产物、ESLint 缓存及 pnpm 安装的依赖通常可以重建。清理前按[工作区与 Git 安全](../AGENTS.md#3-工作区与-git-安全)核对使用方、恢复点和取证用途。
 
-不可当作缓存删除：
+历史验证可能把原始回执、失败记录和独有草稿保存在 `node_modules/.cache/`、`node_modules/.vite/` 或构建目录中。重装依赖无法恢复这些文件。混合目录只移除已核实的副本，遇到指向主仓的目录联接时不得沿联接删除目标。
+
+清理构建产物时须保留以下项目文件。
 
 - `generated/dts-class-model/`
 - `backend-api-contracts/`
 - `config/agent-workflows/`
 - 源码、测试和公共包 manifest
 
-删除 `node_modules/` 后必须重新执行 `pnpm install --frozen-lockfile` 才能开发或验证。
+主仓依赖缺失时，先核实本地取证原件已保全，再执行 `pnpm install --frozen-lockfile` 恢复依赖。

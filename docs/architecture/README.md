@@ -1,6 +1,6 @@
 # 架构文档
 
-AppWorks 新项目从[现行计划树](appworks-project-planning/project-governance-plan-tree.md)进入，目标、功能与数据链见[新策划资料包](appworks-project-planning/README.md)。
+AppWorks 新项目从[现行计划树](appworks-project-planning/plan-tree/00-appworks-plan.md)进入，目标、功能与数据链见[新策划资料包](appworks-project-planning/README.md)。
 
 ## 既有产品合同与实施依据
 

@@ -1,13 +1,10 @@
 状态：draft
 
-# 计划 06 · SmartBid 接入与分阶段验收
+# 既有取证 06 · SmartBid 接入与分阶段验收
 
-本计划细化 FR-BID-01、FR-BID-02、FR-BID-03、FR-BID-04 及 AT-18、AT-19。投标应用、共享数据场景、业务项目和签收记录各自拥有正式身份。当前说明书记录宿主和 SPARK Data 的接入规则，业务阶段、目标数量及放行定义以 SmartBid 正式规格为准。 [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [首期任务书](../docs/smart-bid/phase-one-taskbook.md) · [正式分阶段验收](../docs/smart-bid/delivery/delivery-acceptance.md)
+既有专项执行和取证资料。现行承接工作包为 [W-09](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-02-page-release.md#w-09)、[W-12](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-03-use-bindings.md#w-12)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)。
 
-## 任务计划
-
-- [06-01 四阶段放行与证据](06-01-plan-appworks-functional-requirements-optimization-phased-acceptance.md)
-- [06-02 页面与命令交接](06-02-plan-appworks-functional-requirements-optimization-page-and-command-handoffs.md)
+本计划细化 FR-BID-01、FR-BID-02、FR-BID-03、FR-BID-04 及 AT-18、AT-19。投标应用、共享数据场景、业务项目和签收记录各自拥有正式身份。当前说明书记录宿主和 SPARK Data 的接入规则，业务阶段、目标数量及放行定义以 SmartBid 正式规格为准。 [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [首期任务书](../docs/smart-bid/phase-one-taskbook.md) · [正式分阶段验收](../docs/smart-bid/delivery/delivery-acceptance.md)
 
 ## 三、验收责任与计划出口
 

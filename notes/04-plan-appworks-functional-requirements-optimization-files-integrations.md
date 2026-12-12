@@ -1,16 +1,10 @@
 状态：draft
 
-# 计划 04 · 文件、导入与外部集成
+# 既有取证 04 · 文件、导入与外部集成
 
-本计划细化 v0.7.0 第 11–15 包，供产品、架构、服务和验收负责人评审。文档出口为一份可逐项审阅的 §4.2、§5.1、§7 和附录 A 修订建议。源码对照取主仓 `main@73a02ffe3`，实服范围及排期以唯一实施台账为准。各专题的恢复验收预算是建议上限，须在取得合同、获准样本和排定工作令后逐项确认。 [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md) · [唯一实施台账](data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)
+既有专项执行和取证资料。现行承接工作包为 [W-17](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-01-foundation-capabilities.md#w-17)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-19](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-03-operations-recovery.md#w-19)。
 
-## 任务计划
-
-- [04-01 JSON 文件与数据](04-01-plan-appworks-functional-requirements-optimization-json-files.md)
-- [04-02 Excel 模板与导入](04-02-plan-appworks-functional-requirements-optimization-excel-import.md)
-- [04-03 PDF 原件与历史结果](04-03-plan-appworks-functional-requirements-optimization-pdf-inspection.md)
-- [04-04 接口执行与渠道](04-04-plan-appworks-functional-requirements-optimization-service-channels.md)
-- [04-05 报表绑定与运行](04-05-plan-appworks-functional-requirements-optimization-report-runtime.md)
+本计划细化 v0.7.0 第 11–15 包，供产品、架构、服务和验收负责人评审。文档出口为一份可逐项审阅的 §4.2、§5.1、§7 和附录 A 修订建议。源码对照取主仓 `main@73a02ffe3`，实服范围及排期以唯一实施台账为准。各专题的恢复验收预算是建议上限，须在取得合同、获准样本和排定工作令后逐项确认。 [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md) · [唯一实施台账](data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)
 
 ## 1. 追踪及共用判据
 

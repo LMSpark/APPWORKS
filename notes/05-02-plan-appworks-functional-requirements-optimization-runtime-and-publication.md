@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 05-02 · 从工作内容到正式运行
+# 既有取证 05-02 · 从工作内容到正式运行
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](05-plan-appworks-functional-requirements-optimization-page-publication.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-09](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-02-page-release.md#w-09)、[W-07](../docs/architecture/appworks-project-planning/plan-tree/03-application-design/03-03-ai-adoption.md#w-07)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](05-plan-appworks-functional-requirements-optimization-page-publication.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 二、从工作内容到正式运行
 
@@ -48,10 +50,10 @@ Dataset Plan 自身格式版本独立记录。清单 v1 使用固定 `pagedata`�
 
 ## 四、旧发布与工作 Plan 的升级接续
 
-1. **先核在服读取能力。** 发布方按实际部署标识核发布清单 v3 的固定原文读取，以及独立 Plan 格式 v2 的解析和布局资源装配。留存 `607523774` 的源码提交包含 `bdaf4dd8b` 与 `c8cafc2ee`，对应两个读取门槛。旧读端用真实留存样本复验其原有支持范围，新读端分别冷开旧格式和适用新格式。读取端升级及新写入启用按正式部署记录对账。 [留存升级核对](archive/ledger/ledger-history-part-02.md#aw05-plan-view-control-roundtrip-20261128)
+1. **先核在服读取能力。** 发布方按实际部署标识核发布清单 v3 的固定原文读取，以及独立 Plan 格式 v2 的解析和布局资源装配。留存 `607523774` 的源码提交包含 `bdaf4dd8b` 与 `c8cafc2ee`，对应两个读取门槛。旧读端用真实留存样本复验其原有支持范围，新读端分别冷开旧格式和适用新格式。读取端升级及新写入启用按正式部署记录对账。 [留存升级核对](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#aw05-plan-view-control-roundtrip-20261128)
 2. **先保护仍生效的工作引用，再改变工作文件。** 在获准迁移范围内，由发布方按正式节点和生效指针给出仍消费同一工作 Plan 的 v2 入口集合。先按各自原指针、文件名、摘要及正式模型核仍可读取的原字节。经批准的过渡可用各入口仍匹配的旧字节生成 v3 候选，依原指针条件发布并独立冷开。正式服务提供可核验的不可变来源时，也可按相应合同逐项验收。处理完成前保留该工作 Plan 的有效来源。旧字节已无法核实的实例保持待核。对照同一工作 Plan 的两个已发布节点，原指针未变时单独改写该文件，旧 v2 新实例应因摘要冲突停止装配，固定 v3 则仍用发布原文并再核正式模型许可。 [运行读取](../src/platform-adapters/data-space/runtime.ts) · [工作文件变更及固定原件冷开](../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts)
 3. **按有效指针复验每次装配。** 旧与新分别在各自有效指针下使用获准入口。正式运行从当前已保存蓝图读取该节点指针。切换后，旧编号文件可按原发布证明审计，普通直链随当前指针。旧多场景清单没有 `call` 时，还须满足原蓝图主场景与场景次序匹配、旧规则确实要求主场景。在三个版本用例中加入主附场景反转、附场景工作 Plan 缺失、原指针在装配过程中改变。分别核缺清单指针时零清单读取、清单缺件时零工具读取、证明失效时零业务查询。 [正式导航回执](../src/platform-adapters/application-access/lowcode-navigation.ts) · [运行代次复验](../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts)
-4. **区分发布发生时间和当前生效状态。** 原指针提交明确冲突时保留已归档字节并核当前指针。A 与 B 分别持同一基线交错提交时，按原回执确认 A 是否发生；第三实例按当次生效指针冷开 B 的话，单独登记 A 被替代。服务仍须以正式旧指针及所读各工作来源版本作条件裁决。原提交未知时只核原请求。 [并发与原回执](archive/ledger/ledger-history-part-02.md#publication-pointer-concurrency-20261125) · [原工作台发布对照](../tests/app/dev/use-dev-state-page-data-history.publication.test.ts)
+4. **区分发布发生时间和当前生效状态。** 原指针提交明确冲突时保留已归档字节并核当前指针。A 与 B 分别持同一基线交错提交时，按原回执确认 A 是否发生；第三实例按当次生效指针冷开 B 的话，单独登记 A 被替代。服务仍须以正式旧指针及所读各工作来源版本作条件裁决。原提交未知时只核原请求。 [并发与原回执](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#publication-pointer-concurrency-20261125) · [原工作台发布对照](../tests/app/dev/use-dev-state-page-data-history.publication.test.ts)
 
 独立 Plan v2 当前只在 `workflowEditor` 场景登记 `WorkflowLayout` 和 `WorkflowExecution`。固定 Plan 证明这两项资源声明及适用命名视图，布局内容按原 `workflowId` 由 `WorkflowLayout@default` 另读 `SysForm/<workflowId>.json`。布局原键、可读内容及适用文件权限单列。冷开和只读布局验收记录 `WorkflowExecution` 零派发。正式执行另验已获准的命令、原入参和下游。 [布局 owner](../src/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource.ts) · [布局资源回归](../tests/runtime/page/structured-config/workflow/graph-layout/workflow-layout-resource.test.ts) · [原执行命令](../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-runtime.test.ts)
 
@@ -71,11 +73,11 @@ Dataset Plan 自身格式版本独立记录。清单 v1 使用固定 `pagedata`�
 
 ## 五、Agent 定义、交付与消费
 
-对应 [AT-17 Agent 定义与交付分项](../docs/architecture/appworks-functional-requirements.md#at-17-agent-定义与交付分项)。应用的正式文件目录键、设计稿内部 ID 与版本、Definition 内部工作流 ID 各自留证。原第 20 包覆盖首稿、配置、首次发布或更新、运行和整目录删除保护。同目录的 `definition.json` 读取核当前字节及修订。首发或更新以原请求、权威回执及独立按原文件键回读结算。四文件的 `VersionId` 在页面工具发布链核验。实际宿主在新请求中另读 Definition 并激活。 [发布入口](../src/views/app/WorkflowDesigns.vue#L909) · [Definition 读取](../src/services/workflow-designs.ts#L178) · [宿主激活](../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L157) · [原工作包验收](archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance)
+对应 [AT-17 Agent 定义与交付分项](../docs/architecture/appworks-functional-requirements.md#at-17-agent-定义与交付分项)。应用的正式文件目录键、设计稿内部 ID 与版本、Definition 内部工作流 ID 各自留证。原第 20 包覆盖首稿、配置、首次发布或更新、运行和整目录删除保护。同目录的 `definition.json` 读取核当前字节及修订。首发或更新以原请求、权威回执及独立按原文件键回读结算。四文件的 `VersionId` 在页面工具发布链核验。实际宿主在新请求中另读 Definition 并激活。 [发布入口](../src/views/app/WorkflowDesigns.vue#L909) · [Definition 读取](../src/services/workflow-designs.ts#L178) · [宿主激活](../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L157) · [原工作包验收](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance)
 
 | 复验项 | 当前证据 | 接续条件与正反对照 |
 | --- | --- | --- |
-| E2 内置入口冷读 | 页面设计、项目策划以两个固定带点标识发起 Definition 读取，当前正式文件路径规则拒绝这些目录参数。2026-11-25 留存的两个应用四次查询均停在目录 `1003`，Definition 正文和 Agent 实际执行均无请求。 | 由发布、平台文件和工作流责任方提供在服构建、获准执行域、正式目录键与内置流程的映射、预期发布版本及授权入口。先独立冷开页面设计和项目策划，记录各自文件读回和实际绑定。禁止猜测目录别名。 [固定引用](../src/services/ai/agent-workflow-bindings.ts#L45) · [正式路径规则](../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L67) · [留存实服](archive/ledger/ledger-history-part-01.md#2026-11-25-第-20-包发布实例与-agent-工作流正式读取) |
+| E2 内置入口冷读 | 页面设计、项目策划以两个固定带点标识发起 Definition 读取，当前正式文件路径规则拒绝这些目录参数。2026-11-25 留存的两个应用四次查询均停在目录 `1003`，Definition 正文和 Agent 实际执行均无请求。 | 由发布、平台文件和工作流责任方提供在服构建、获准执行域、正式目录键与内置流程的映射、预期发布版本及授权入口。先独立冷开页面设计和项目策划，记录各自文件读回和实际绑定。禁止猜测目录别名。 [固定引用](../src/services/ai/agent-workflow-bindings.ts#L45) · [正式路径规则](../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L67) · [留存实服](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#2026-11-25-第-20-包发布实例与-agent-工作流正式读取) |
 | E3 首稿创建及重开 | 原创建命令在目标 `design.json` 和 `definition.json` 各自精确 404 后只写设计稿，精确读取返回业务 1003、拒绝或异常均不写。在内存对照中原上传未创建文件，另一次形成同字节后，本地核验标为已创建，原上传只派发一次。 | 用独立获准样本核原目录身份、双文件精确读取、服务条件创建和原请求结果。已存在任一文件、并发创建、同字节外部形成以及目录读取失败分别验。按原键独立重开实际首稿，后续 Definition 发布另取原请求与消费证据。 [首稿命令](../src/platform-adapters/resources/repository/agent-workflow/creation.ts#L53) · [创建夹具](../tests/runtime/agent-workflow/agent-workflow-creation.test.ts) |
 | E3 整目录删除保护 | 原删除命令预读后依次删除 Definition 与设计稿，再核父目录。内存对照中两文件均缺但目录仍列出，原命令仍待核；原删除未生效后由另一请求移除两文件与目录，本地核验却标为已删除；预读后替换同名 Definition，当前无版本条件的删除取走了新修订。均无原次重发。 | 按获准原工作流核完整目录、适用引用、原文件修订和服务条件。分别核实际删除分项、原次终态、目录清单及独立宿主的后续读取。现态缺失只证明这次读取，复验目录残留、部分完成、同名改版和无关目录保留。已开宿主、历史版本与新请求按各自合同验。 [原删除命令](../src/platform-adapters/resources/repository/agent-workflow/deletion.ts#L80) · [删除夹具](../tests/runtime/agent-workflow/agent-workflow-deletion.test.ts) |
 | E3 原设计、首发与更新 | 首发先确认原设计与目标文件，按 404 分流。当前首发路径的未知核验依赖本次实例和目标字节；隔离对照中，另一写入者写入相同字节也可使本地核验通过。 | 先只读取得设计、Definition 和正式文件版本。首发与更新各用获准样本，取得服务的条件创建、条件更新及原请求核验。分别复核并发创建、提交后替换、同字节独立写入和新实例仅能确认当前状态。原提交结论以原回执为据，未知只核原提交。 [首发命令](../src/platform-adapters/resources/repository/agent-workflow/publication.ts) · [首发回归](../tests/runtime/agent-workflow/agent-workflow-publication.test.ts) · [更新回归](../tests/ui/views/workflow-designs.test.ts) |

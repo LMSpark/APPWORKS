@@ -1,30 +1,20 @@
 # AppWorks 项目治理与既有计划衔接
 
-新项目从[项目治理总案](project-governance-plan.md)进入，以新策划的对象、数据交接、项目阶段及验收卡分工。本页把[深度整合 Codex 进程](codex://threads/01a25ec6-04cb-7fc2-89cc-de5a7a0ae8ed)会话中已形成的专题、交接和取证路径接入适用工作包。已经排定的实施范围、签收和受阻状态以[唯一实施台账](../../../notes/data-space-retirement-ledger.md)为准。
+AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进入，按阶段定位负责交付与取证的 W 叶项。本页承接[深度整合 Codex 进程](codex://threads/01a25ec6-04cb-7fc2-89cc-de5a7a0ae8ed)中的执行记录、数据交接与验收证据。获准的实施范围、签收和受阻状态由[唯一实施台账](../../../notes/data-space-retirement-ledger.md)维护。
 
 ## 1. 两套编号的衔接
 
 | 资料 | 维护范围 | 衔接方式 |
 | --- | --- | --- |
-| [全新项目策划与计划树](project-governance-plan-tree.md) | 8 个项目阶段 I、22 个治理工作包 W、33 项业务需求 T、17 张验收卡 A、19 个能力包 P 及组合宿主、11 项正式合同条件 C | 由 W 定位交付责任和消费方，由 T、A 和 C 定位新方案要求、退出条件与证据。 |
-| [既有功能需求优化计划树归档](../../../notes/archive/plans/plan-appworks-functional-requirements-optimization.md) | 7 个专题和 25 份子计划。既有追踪基线为 20 个实施包、66 项 FR/NFR、22 项 DX、19 项 AT、22 项 G | 当前从逐项承接索引直达原取证章节。原树供历史对照，实施范围由获批工作令和唯一实施台账确定。 |
-| [实施与在服验收状态](../../../notes/data-space-retirement-ledger.md) | 工作令、实际实施、签收、正式服务证据、受阻及恢复条件 | 获准工作沿原工作包登记实际状态，新方案复核沿 W-21 登记，W-22 只核获准范围的实际交付。 |
+| [现行计划树](plan-tree/00-appworks-plan.md) | 阶段、工作包、交付责任与验收依据 | 由 W 定位交付责任和消费方，由 T、A 和 C 定位业务要求、退出条件与证据。 |
+| [既有任务及取证索引](legacy-acceptance-crosswalk.md) | 原实施包、DX、AT、G 与适用 W | 由原编号直达取证章节，按该分项的原对象、执行域、版本和验收条件使用。 |
+| [唯一实施台账](../../../notes/data-space-retirement-ledger.md) | 工作令、实际实施、签收、正式服务证据、受阻及恢复条件 | 当前工作令沿台账接续。W-21 核方案，W-22 按获准范围核实际交付。 |
 
-工作先按新策划确定交付对象、W 主责及适用验收卡，再按下表查既有专题和可用材料。一个既有专题可能为多个 W 提供材料。引用已有证据时逐项核对对象、适用范围、执行域、版本、验收动作和取证要求。编号按各自计划保留，例如既有 AT-07 关注查询与原批次，新 A-07 关注应用版本生命周期。下文的 A–F 指既有正式验收分段，新 A-01～A-17 为新策划验收卡。
+原编号按各自来源保留。既有 AT-07 关注查询与原批次，现行 A-07 关注应用版本生命周期。下文的 A–F 指既有正式验收分段，A-01～A-17 为现行验收卡。
 
-需要落到单项工作及取证的，从[既有任务、前置条件与验收承接索引](legacy-acceptance-crosswalk.md)查 20 个原实施包、22 条 DX、19 个 AT 和 22 项 G 的对应 W 及原始依据。
+## 2. 既有执行与取证资料的使用
 
-## 2. 七个专题如何进入新计划
-
-| 既有专题 | 新计划的适用工作包 | 沿原专题保留的交付与验收 |
-| --- | --- | --- |
-| [01 公共运行合同](../../../notes/01-plan-appworks-functional-requirements-optimization-runtime-contract.md) | W-03、W-04、W-14、W-15、W-19 | 六个运行检查点。AT-07 分别核本次正式查询权限、查询代次、同一数据库 owner 的原批次结果及失败恢复。 |
-| [02 治理与正式身份](../../../notes/02-plan-appworks-functional-requirements-optimization-governance-identity.md) | W-04、W-05、W-08、W-10～W-13，文件交付按 W-17、W-18 适用项 | 正式身份、目录与入口对账，初始委派逐应用回读，开通后本人冷登录，配置项两种交错次序，申请两侧原键与原决定，负责人正式键，原附件或导出版本。 |
-| [03 结构化资源、审批与运维](../../../notes/03-plan-appworks-functional-requirements-optimization-structured-resources.md) | W-03、W-04、W-14、W-15、W-17～W-19 | 物理来源和实际投影，维度归属、版本与原引用，正式编号，数据工作流与业务审批各自执行。涉及删除时按原对象独立重读。日志的收录和读取归运维证据。 |
-| [04 文件、导入与外部集成](../../../notes/04-plan-appworks-functional-requirements-optimization-files-integrations.md) | W-04、W-15、W-17～W-19 | 文件正式引用，Excel 采用的模板版本和执行结果，PDF 原件与实际派发，接口正式身份和渠道范围，报表实际采用的模板与独立打开的产物。 |
-| [05 数据空间与页面交付](../../../notes/05-plan-appworks-functional-requirements-optimization-page-publication.md) | W-03、W-05～W-07、W-09、W-12、W-14～W-16 | AT-06 的正式设计保存与新调用消费。AT-17 分别核页面发布凭据、实际读取版本、正式 Agent 定义及实际采用。未修改内容按原版本读取核对。 |
-| [06 SmartBid 接入与分阶段验收](../../../notes/06-plan-appworks-functional-requirements-optimization-smartbid.md) | 合同交 W-04，各交接对应工作包见第 4 节。选作第二应用时适用 W-20 | 保留 AT-18、AT-19 和 DX-BID-01～DX-BID-04 的专项证据。W-16 仍按两个企业使用同一工单应用取证。 |
-| [07 跨专题验收与持续迭代归档](../../../notes/archive/plans/07-plan-appworks-functional-requirements-optimization-integration-acceptance.md) | W-21、W-22，待补合同与运维问题交 W-04、W-19 | 具体取证直达 07-01～07-04 的原入口。与新候选关联时逐项核适用条件。 |
+先在 W 叶项确认当前交付、消费方和验收范围，再从[既有执行与取证资料](legacy-acceptance-crosswalk.md#5-既有执行与取证资料)查所需专题及专项原件。一个原件可以支持多个 W 的不同分项。引用时核对原候选、原操作、执行域、证据等级及适用范围，再按原工作令和台账接续。需要补合同的事项交 W-04，运行异常及恢复交 W-19。
 
 ## 3. 既有 A–F 验收及受阻接续
 
@@ -57,14 +47,8 @@ SmartBid 使用平台的应用交付、正式引用、数据视图与动作合�
 
 既有会话的工程记录显示，其 E1 原执行覆盖 187 份测试文件和 4,963 项通过用例。后续凭据复核对照执行输入及当前收集身份，测试本体以原次结果为依据。使用该记录须核同一候选、输入、用例集合、范围和运行策略。本轮使用这些记录核证据归属与复用条件。A–F 和 SmartBid 的正式结论沿各自的正式取证入口办理。 [原回归记录](../../../notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) · [原执行凭据复核](../../../notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md#复核原执行凭据)
 
-新项目后续按新治理总案接续。旧会话材料按当时范围和证据引用。合并同一文件时先确认共同基线和改动范围，再核主责编号、上下游及验收索引。原专题的实施条件、进度及签收沿唯一实施台账维护。承接关系变化时同步实际受影响的源文档和[治理回归验证](project-governance-regression.md)。
+合并同一文件时先确认共同基线和改动范围，再核主责编号、上下游及验收索引。承接关系变化时同步受影响的证据链接，并按[治理回归验证](project-governance-regression.md)复查。
 
-## 6. 已替代的规划入口
+## 6. 历史基线
 
-| 旧入口 | 本轮处理 | 保留用途 |
-| --- | --- | --- |
-| [既有需求优化总计划](../../../notes/archive/plans/plan-appworks-functional-requirements-optimization.md) | 实体已归档，取证章节已迁入逐项承接索引，新项目进入治理总案。 | 历史父子关系与原分母对照。 |
-| [既有跨专题验收总入口](../../../notes/archive/plans/07-plan-appworks-functional-requirements-optimization-integration-acceptance.md) | 实体已归档，新项目回归与签收归 W-21／W-22。 | 既有 07 分支的原父子关系。 |
-| [既有 07-03 检查](../../../notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md) | 将新资料包纳入文档交叉链接检查。旧用例收集范围仍由既有交付文档确定。 | 原 FR、DX、AT、G 追踪和 E1 凭据验证。 |
-
-逐份判断及仍在使用的原入口见[计划留存与归档清单](plan-retention-review.md)。
+原总计划、原跨专题验收总入口与十二卷历史台账均按保底提交 `492238393258a6ed01c0599d993687de73f97a89` 查阅。引用历史分项时保留完整提交号、文件路径与原锚点。 [原总计划及跨专题验收入口](https://github.com/LMSpark/spark-view-vue/tree/492238393258a6ed01c0599d993687de73f97a89/notes/archive/plans) · [历史台账](https://github.com/LMSpark/spark-view-vue/tree/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger)

@@ -2,7 +2,7 @@
 
 ## AppWorks 现行项目策划
 
-[新项目计划树](architecture/appworks-project-planning/project-governance-plan-tree.md)是规划主入口，统一组织工作包、数据交接与验收。[完整策划资料](architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。既有工作令和取证从[唯一实施台账](../notes/data-space-retirement-ledger.md)接续。
+[新项目计划树](architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)是规划主入口，统一组织工作包、数据交接与验收。[完整策划资料](architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。既有工作令和取证从[唯一实施台账](../notes/data-space-retirement-ledger.md)接续。
 
 ## 现有产品合同与工程指南
 

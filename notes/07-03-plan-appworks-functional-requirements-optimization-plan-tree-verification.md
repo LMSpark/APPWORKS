@@ -1,10 +1,10 @@
-状态：draft
+状态：既有取证与现行静态门禁
 
-# 计划 07-03 · 计划树复验
+# 既有取证 07-03 · 计划树复验
 
-本页适用于既有专题、原编号和原凭据复核。新项目的主责、交接及回归以[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)为入口。旧总计划和 07 父计划从归档路径核对历史父子关系及原引用，实际取证子计划保留原入口。新资料包直属 Markdown 参加静态链接核验和文档候选计算，关联工程用例仍按既有交付文档的引用确定。
+本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。旧根、07 父和原系列文档仅从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。31 份实际取证资料保留当前路径和取证章节，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
 
-在主仓根目录运行本页命令。它从本页取代码，用仓库已有的 Node.js 读取当前说明书、计划树和唯一实施台账。检查总计划层级图、数字归属、各分支登记的子计划数及双向索引，核对定案编号、主责分工及子计划落点、交接图方向、FR/DX/AT 追踪、用例证据栏及正文差距回指，以及交付文件和实施台账 A–F 恢复表中的行内相对链接和锚点。仓内链接应随当前交付文件或正式 Git 索引提供，避免已忽略过程文件在本机可读却无法随仓交接。直接检查这一批包含未跟踪文件的交付正文，拒绝残留的合并冲突标记，保留围栏内的示例。不会生成临时脚本或快照。 [归档父计划](archive/plans/07-plan-appworks-functional-requirements-optimization-integration-acceptance.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+在主仓根目录运行本页命令。默认静态门禁核现行根、阶段和工作包的数字前缀、归属、直达和唯一归口。旧结构、原主责和 FR／DX／AT／G 保留 Git 历史复核，当前证据索引逐项对照历史原章节。活文档和台账 A–F 恢复段的相对链接、锚点及未跟踪交付文档纳入当前校验。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 编号与功能数据链对照点为 `73a02ffe3` 的 v0.7.0 说明书。保留原功能链的 DX 关系，并登记已复核变动，并逐条保留 v0.7.0 的交接方向。DX-06 补交付至运行，DX-10 保留文件至报表模板以及通用运行两段，Excel 与 PDF 专题文件各按 DX-11、DX-12 承接。原计划 A/B 的 22 项措辞及 8 条交接在 07-02 逐条反查。门禁核判定非空、逐项链接及 A15 的 PDF、报表和审批三条独立承接。注册后的本次认证会话向目录交接（FR-01-01→DX-01）。审批原次恢复交接到原步骤与对象回读（FR-16-03→DX-15）。逻辑视图原次保存核验向获准消费者交接（FR-09-02→DX-09）。维度定义和报表绑定各接到实际消费（FR-07-01→DX-08、FR-15-02→DX-14）。流程监控明确创建人的只读反查（FR-18-02→DX-05）。Excel 模板改由专属交接 DX-11 承接（FR-12-01），通用文件 DX-10 保留外部定位和文件职责。第 5.1 节正式表和联合验收表校验全部 22 条交接各出现一次。交接图的显示名称须与正式工作包一致，授权运行链含 DataTable。AT-08、AT-09 和 AT-15 各保留对 FR-19-03 适用分项的追踪。若用户批准调整分母，随批准决定同步更新对照点。静态结果覆盖文档结构和追踪。业务语义、服务回执和独立回读分别验收。本版 19 个 AT 均包含正式查询、获准写入和下游消费，门禁保留 E2、E3、E4 的分项说明。验收时按各子项的适用等级取证。实际结果进入 [07-02 迭代记录](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md)，A–F 的证据状态留在唯一实施台账。
 
@@ -16,7 +16,7 @@ AT-04 从原验收行直达单次申请、竞争决定、直授和模块撤销�
 
 ## 重跑命令
 
-此处复验编号、数据链、文档与 Git 差异。文档候选指纹按 35 份验收文档与实施台账的路径和规范换行后的正文计算。输出前复读确认候选未变化。需要沿用 07-02 的 E1 原执行时，分别记录本命令和[原凭据复核](#复核原执行凭据)的退出结果。
+候选指纹取当前取证及架构文档、现行规划资料和实施台账的路径与规范换行正文。输出前复读确认候选未变化。历史关联路径和原 E1 执行输入指纹单列。需要沿用 07-02 的原 E1 执行时，另按[原凭据复核](#复核原执行凭据)确认当前输入及用例身份。
 
 ```powershell
 $planFile = 'notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md'
@@ -49,12 +49,17 @@ const archiveDirectory = 'notes/archive/plans';
 const archiveNames = [root, archivedBranch];
 const rootPath = archiveDirectory + '/' + root;
 const historicalPath = name => 'notes/' + name;
-const currentPath = name => archiveNames.includes(name) ? archiveDirectory + '/' + name : historicalPath(name);
+const snapshotPath = name => archiveNames.includes(name) ? archiveDirectory + '/' + name : historicalPath(name);
 const specPath = 'docs/architecture/appworks-functional-requirements.md';
+const architecturePath = 'docs/architecture/system-architecture.md';
+const ledgerPath = 'notes/data-space-retirement-ledger.md';
+const treeSnapshot = '492238393258a6ed01c0599d993687de73f97a89';
 const baseline = '73a02ffe3b46e481f284b0e23ea26613387f9832';
 const repo = resolve('.');
 const normalize = text => text.replace(/\r\n/g, '\n');
 const read = path => normalize(readFileSync(path, 'utf8'));
+const readGit = (revision, path) => normalize(execFileSync('git', ['show', revision + ':' + path], {encoding: 'utf8'}));
+const readSnapshot = path => readGit(treeSnapshot, path);
 const section = (text, begin, end) => {
   const start = text.indexOf(begin), finish = text.indexOf(end, start + 1);
   assert(start >= 0 && finish > start, '缺少文档分节：' + begin + ' → ' + end);
@@ -73,7 +78,7 @@ const seriesText = (file, text) => text.replace(/\]\((<[^>\n]+>|[^)\s]+)\)/gu, (
   const [path, fragment] = link.split('#', 2);
   if (!path || /^[\w-]+:/u.test(path)) return match;
   const target = relative(repo, resolve(dirname(file), decodeURIComponent(path))).replaceAll('\\', '/');
-  const historicalName = archiveNames.find(name => currentPath(name) === target);
+  const historicalName = archiveNames.find(name => snapshotPath(name) === target);
   if (dirname(file) === 'notes' && !historicalName) return match;
   const virtualTarget = historicalName ? historicalPath(historicalName) : target;
   const fromNotes = relative(resolve('notes'), resolve(virtualTarget)).replaceAll('\\', '/');
@@ -96,19 +101,20 @@ const leafSection = (body, anchor) => {
 const equalSet = (actual, expected, label) => assert.deepEqual([...actual].sort(), [...expected].sort(), label);
 const map = new Map();
 const expectedName = new RegExp('^(\\d{2})(?:-(\\d{2}))?-' + stem + '-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$');
-const livePlans = readdirSync('notes').filter(name => name.endsWith('.md') && name.includes(stem));
-assert(archiveNames.every(name => !livePlans.includes(name)), '归档计划不能在原目录重复作为入口');
-for (const file of [...livePlans, archivedBranch]) {
+const frozenSeries = execFileSync('git', ['ls-tree', '-r', '-z', '--name-only', treeSnapshot, '--', 'notes'], {encoding: 'utf8'})
+  .split('\0').filter(path => /^notes\/[^/]+\.md$/u.test(path) && path.includes(stem));
+assert.equal(frozenSeries.length, 31, '历史系列资料数量');
+for (const path of [...frozenSeries, snapshotPath(archivedBranch)]) {
+  const file = path.split('/').at(-1);
   const match = expectedName.exec(file);
   assert(match, '无法解析计划文件数字前缀：' + file);
   const [, branch, task] = match;
   const id = task ? branch + '-' + task : branch;
   assert(!map.has(id), '计划编号重复：' + id);
-  const path = currentPath(file);
-  const source = read(path);
+  const source = readSnapshot(path);
   map.set(id, {file, path, branch, task, source, text: seriesText(path, source)});
 }
-const archivedRootSource = read(rootPath);
+const archivedRootSource = readSnapshot(rootPath);
 const plan = seriesText(rootPath, archivedRootSource);
 const roots = [...map].filter(([, entry]) => !entry.task).sort(([a], [b]) => Number(a) - Number(b));
 equalSet(roots.map(([id]) => id), ['01', '02', '03', '04', '05', '06', '07'], '计划分支集合');
@@ -166,10 +172,10 @@ for (const [branch, entry] of roots) {
   assert.deepEqual(namedLinks(index).filter(item => expectedName.test(item.link)), children,
     entry.file + ' 的任务索引标签与标题不一致，或任务索引漏项、重复、顺序错误');
 }
-console.log('计划层级通过：' + roots.length + ' 个分支，' + (map.size - roots.length) + ' 个子计划');
+console.log('Git 历史计划层级通过：' + treeSnapshot + '，' + roots.length + ' 个分支，' + (map.size - roots.length) + ' 个子计划');
 
-const spec = read(specPath);
-const prior = normalize(execFileSync('git', ['show', baseline + ':' + specPath], {encoding: 'utf8'}));
+const spec = readSnapshot(specPath);
+const prior = readGit(baseline, specPath);
 const req = '(?:FR-(?:C\\d{2}|\\d{2}-\\d{2}|BID-\\d{2})|NFR-\\d{2})';
 const dx = 'DX-(?:BID-)?\\d{2}';
 const identifiers = (text, expression) => text.match(new RegExp(expression, 'g')) || [];
@@ -188,7 +194,7 @@ for (const [index, fn] of extract.entries()) {
 for (const row of rows(spec.slice(spec.indexOf('## 附录 A'))).filter(row => /^G-\d{2}$/u.test(row[0]))) {
   assert(row.length === 6 && row.every(hasText), row[0] + ' 缺差距说明或责任方');
 }
-const originalPlan = normalize(execFileSync('git', ['show', baseline + ':notes/' + root], {encoding: 'utf8'}));
+const originalPlan = readGit(baseline, historicalPath(root));
 const originalA = [...section(originalPlan, '### 2.1 A 类', '### 2.2 B 类').matchAll(/^(\d+)\. /gm)].map(match => 'A' + match[1]);
 const originalB = rows(section(originalPlan, '### 2.2 B 类', '### 2.3 C 类')).filter(row => row[0] !== '断点').map((_, index) => 'B' + (index + 1));
 const inherited = rows(section(prose(map.get('07-02').text), '## 五、从原优化计划承接的项目', '### Claude 审核承接'))
@@ -295,8 +301,7 @@ console.log('原计划承接通过：' + originalA.length + ' 项 A 与 ' + orig
 const body = section(spec, '## 2. 架构与职责', '## 附录 A');
 const referencedGaps = new Set(identifiers(body, 'G-\\d{2}'));
 for (const id of gapIds(spec)) assert(referencedGaps.has(id), '正文没有回指 ' + id);
-const ledgerPath = 'notes/data-space-retirement-ledger.md';
-const ledger = read(ledgerPath);
+const ledger = readSnapshot(ledgerPath);
 equalSet(packages(spec), rows(section(prose(ledger), '## 工作包矩阵', '### G2 本地工作令队列'))
   .map(row => row[0]).filter(cell => /^\d{2} /.test(cell)), '工作包命名与唯一实施台账不一致');
 
@@ -1538,7 +1543,7 @@ const personnelModelPaths = personnelModelRows.flatMap(row => links(row[1]));
 assert.deepEqual(personnelModelPaths, ['../config/pages/organization/hr-personnel-master/pagedata.json',
   '../config/pages/integration/report-management/pagedata.json', '../config/pages/system/flow-monitor/pagedata.json'],
   '02-04 的人员模型来源缺失或交叉');
-const personnelModelBindings = personnelModelPaths.map(path => JSON.parse(read(path.slice(3))).tables.Base_UserInfo?.modelBinding);
+const personnelModelBindings = personnelModelPaths.map(path => JSON.parse(readSnapshot(path.slice(3))).tables.Base_UserInfo?.modelBinding);
 assert(personnelModelBindings.every(binding => binding?.modelName === 'Base_UserInfo' && binding.modelId) &&
   new Set(personnelModelBindings.map(binding => binding.modelId)).size === personnelModelPaths.length,
   '三个登记的人员来源已变化，须复核 C 的跨模型证据边界');
@@ -1882,7 +1887,7 @@ const humanGuide = sharingUseEvidence.find(row => row[0] === '获准业务指南
 assert(humanGuide?.[1].includes('Page16 知识维护人') && humanGuide[3].includes('人工取材') && humanGuide[3].includes('范围外人员'), 'AT-19 缺业务指南正式责任及适用范围');
 const publicDistribution = sharingUseEvidence.find(row => row[0] === '公共配置原发布与实际采用');
 assert(publicDistribution?.[2].includes('Page02 平台发布人') && publicDistribution[2].includes('Page19 配置发布人') && publicDistribution[3].includes('目标企业管理员'), 'AT-19 缺公共分发、启停或独立消费责任');
-const sharingRecovery = read('notes/07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md')
+const sharingRecovery = map.get('07-04').source
   .split(/\r?\n/u).find(line => line.startsWith('E 的 AT-19 '));
 assert(sharingRecovery && ['Page06 来源企业有权人', 'Page07 企业主管', 'Page16 知识维护人', 'Page02 平台发布人', 'Page19 配置发布人', '原回执和独立读取'].every(text => sharingRecovery.includes(text)), 'E 缺 AT-19 正式证据出具入口或回读');
 const sharedOriginalDecision = sharingUseEvidence.find(row => row[0] === '原决定及权威授权链');
@@ -2231,19 +2236,165 @@ const anchors = path => {
 };
 let checkedLinks = 0;
 const testPath = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
-const referencedTests = new Set();
+const retiredPaths = archiveNames.flatMap(name => [historicalPath(name), snapshotPath(name)]);
+for (const path of retiredPaths) assert(!existsSync(path), '旧计划仅从 Git 读取，工作区仍有退役入口：' + path);
+
+const newPlanningDirectory = 'docs/architecture/appworks-project-planning';
+assert(!existsSync(newPlanningDirectory + '/project-governance-plan-tree.md'), '现行计划树仅保留 00 总索引');
+const treePath = newPlanningDirectory + '/plan-tree';
+const rootFile = '00-appworks-plan.md';
+const padded = number => String(number).padStart(2, '0');
+const ids = (prefix, count) => Array.from({length: count}, (_, index) => prefix + padded(index + 1));
+const treeDocuments = new Map();
+const readTree = path => {
+  const source = read(path);
+  treeDocuments.set(path, source);
+  return prose(source);
+};
+
+function verifyCurrentTree() {
+  const expectedSizes = [1, 3, 3, 2, 4, 3, 4, 2];
+  const stageIds = ids('I-', expectedSizes.length);
+  const workIds = ids('W-', 22);
+  const entries = readdirSync(treePath, {withFileTypes: true});
+  const folders = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  assert.deepEqual(entries.filter(entry => !entry.isDirectory()).map(entry => entry.name), [rootFile], '新树只能有一个 00 根文件');
+  assert.equal(folders.length, stageIds.length, '新树阶段目录数量');
+  const tree = readTree(treePath + '/' + rootFile);
+  const stageRows = rows(section(tree, '## 1. 阶段索引', '## 2. 分步交接')).slice(2);
+  assert.deepEqual(stageRows.map(row => row[0]), stageIds, '根索引的阶段编号及顺序');
+  const packageTargets = [];
+  for (const [stageIndex, folder] of folders.entries()) {
+    const stageNumber = padded(stageIndex + 1);
+    const stageId = stageIds[stageIndex];
+    assert(new RegExp('^' + stageNumber + '-[a-z0-9]+(?:-[a-z0-9]+)*$').test(folder), '阶段目录编号或名称错误：' + folder);
+    const stageFile = folder + '.md';
+    const stageDirectory = treePath + '/' + folder;
+    const files = readdirSync(stageDirectory, {withFileTypes: true});
+    assert(files.every(entry => entry.isFile()), stageId + ' 目录只容纳阶段和工作包文档');
+    const packages = files.map(entry => entry.name).filter(name => name !== stageFile).sort();
+    assert.equal(packages.length, expectedSizes[stageIndex], stageId + ' 工作包数量');
+    const stage = readTree(stageDirectory + '/' + stageFile);
+    assert.deepEqual([...stage.matchAll(/^# (\d{2}) · (I-\d{2}) .+$/gm)].map(match => match.slice(1)), [[stageNumber, stageId]], stageId + ' 阶段标题与目录不一致');
+    assert(links(stage).includes('../' + rootFile) && links(stage).includes('../../delivery-plan.md#' + stageId.toLowerCase()), stageId + ' 缺 00 或阶段验收直达入口');
+    const navigation = stage.split(/^## 工作包\s*$/m);
+    assert.equal(navigation.length, 2, stageId + ' 工作包导航分节');
+    const stageLinks = namedLinks(navigation[1].split(/^## /m)[0]);
+    const expectedLinks = [];
+    const rootLinks = [];
+    for (const [localIndex, file] of packages.entries()) {
+      const prefix = stageNumber + '-' + padded(localIndex + 1);
+      const id = workIds[packageTargets.length];
+      const anchor = id.toLowerCase();
+      assert(new RegExp('^' + prefix + '-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$').test(file), stageId + ' 工作包缺号、错号或误归属：' + file);
+      const work = readTree(stageDirectory + '/' + file);
+      const title = /^# (\d{2}-\d{2}) · (W-\d{2}) (.+) <a id="(w-\d{2})"><\/a>$/m.exec(work);
+      assert.deepEqual(title && [title[1], title[2], title[4]], [prefix, id, anchor], file + ' 标题编号、归属或直达锚点错误');
+      for (const heading of ['主责', '前置', '交付物和接收方', '退出与受阻处理']) {
+        assert(work.split('\n## ' + heading + '\n').length === 2, id + ' 缺工作包分节或重复：' + heading);
+      }
+      assert(links(work).includes(stageFile) && links(work).includes('../' + rootFile + '#owner-' + anchor), id + ' 缺所属阶段或归口直达入口');
+      expectedLinks.push({label: prefix + ' · ' + id + ' ' + title[3], link: file + '#' + anchor});
+      rootLinks.push({label: id, link: folder + '/' + file + '#' + anchor});
+      packageTargets.push(rootLinks.at(-1));
+    }
+    const [, phaseLink, workLinks] = stageRows[stageIndex];
+    assert.deepEqual(links(phaseLink), [folder + '/' + stageFile], stageId + ' 00 阶段文件链接错误');
+    assert.deepEqual(namedLinks(workLinks), rootLinks, stageId + ' 00 工作包索引缺项、错序或错指');
+    assert.deepEqual(stageLinks, expectedLinks, stageId + ' 阶段工作包索引缺项、错序或错指');
+  }
+  assert.equal(treeDocuments.size, 31, '新计划树须为 1 份根索引、8 份阶段文件和 22 份工作包文件');
+  const owners = rows(section(tree, '## 3. 唯一归口与协作引用', '## 4. 工作令与状态交接')).slice(2);
+  assert.deepEqual(owners.map(row => namedLinks(row[0])[0]), packageTargets, '唯一归口表的工作包缺项、错序或错指');
+  assert.deepEqual(owners.map(row => /<a id="owner-(w-\d{2})"><\/a>/.exec(row[0])?.[1]), workIds.map(id => id.toLowerCase()), '归口表锚点缺失、错指或重复');
+  equalSet(owners.flatMap(row => identifiers(row[1], 'T-\\d{2}')), ids('T-', 33), '需求唯一归口');
+  equalSet(owners.flatMap(row => identifiers(row[2], 'A-\\d{2}')), ids('A-', 17), '验收唯一归口');
+  equalSet(owners.flatMap(row => identifiers(row[3], 'P\\d{2}|platform-host')), [...ids('P', 19), 'platform-host'], '建设包唯一归口');
+  console.log('现行计划树通过：1 份总索引，8 份阶段文件，22 份工作包文件，33 项需求、17 张验收卡、19 个包及宿主逐项唯一归口');
+  return new Map(packageTargets.map(({label, link}) => [label, treePath + '/' + link]));
+}
+
+function verifyCurrentEvidenceRoutes() {
+  const crosswalkPath = newPlanningDirectory + '/legacy-acceptance-crosswalk.md';
+  const crosswalk = prose(read(crosswalkPath));
+  const columns = [
+    {pattern: /^(\d{2})(?: |$)/u, groups: 20, routes: 21},
+    {pattern: /^(DX-(?:BID-)?\d{2})(?: |$)/u, groups: 22, routes: 22},
+    {pattern: /^(AT-\d{2})(?: |$)/u, groups: 19, routes: 31},
+    {pattern: /^(G-\d{2})(?: |$)/u, groups: 22, routes: 30},
+  ];
+  const sections = crosswalk.split(/^## \d+\. .+$/m).slice(1, 5);
+  assert.equal(sections.length, columns.length, '现行旧证据索引分节不全');
+  const routeIdentity = (source, link) => {
+    const [path, anchor] = link.split('#', 2);
+    assert(path && anchor, '取证入口必须指向原材料的具体章节：' + link);
+    return relative(repo, resolve(dirname(source), decodeURIComponent(path))).replaceAll('\\', '/') + '#' + decodeURIComponent(anchor);
+  };
+  for (const [index, {pattern, groups, routes}] of columns.entries()) {
+    const historic = new Map();
+    for (const row of planRows) {
+      for (const {label, link} of namedLinks(row[index + 1])) {
+        const id = pattern.exec(label)?.[1];
+        if (!id) continue;
+        const found = historic.get(id) ?? [];
+        found.push(routeIdentity(historicalPath(root), link));
+        historic.set(id, found);
+      }
+    }
+    const current = rows(sections[index]).slice(2);
+    assert.equal(current.length, groups, '现行旧证据索引第 ' + (index + 1) + ' 节条数不符');
+    equalSet(current.map(row => pattern.exec(namedLinks(row[0])[0]?.label ?? row[0])?.[1]), historic.keys(), '现行旧证据索引编号');
+    assert.equal([...historic.values()].flat().length, routes, '历史直达章节链接数量');
+    for (const row of current) {
+      const id = pattern.exec(namedLinks(row[0])[0]?.label ?? row[0])[1];
+      const targetLinks = links(index === 1 ? row[0] : row.at(-1)).map(link => routeIdentity(crosswalkPath, link));
+      equalSet(targetLinks, historic.get(id), id + ' 现行直达取证入口与冻结原索引不一致');
+    }
+  }
+  console.log('现行旧证据索引通过：61 项的 82 条取证章节链接及 22 条 DX 原章节链接与 Git 历史一致');
+}
+
+const workTargets = verifyCurrentTree();
+verifyCurrentEvidenceRoutes();
+const currentSeries = readdirSync('notes').filter(name => expectedName.test(name)).map(historicalPath);
+equalSet(currentSeries, frozenSeries, '当前取证资料与历史给定的 31 个路径不一致');
+const activeEvidence = new Map(currentSeries.map(path => [path, read(path)]));
+for (const [path, content] of activeEvidence) {
+  const [, branch, task] = expectedName.exec(path.split('/').at(-1));
+  const id = task ? branch + '-' + task : branch;
+  const body = prose(content);
+  const headings = [...body.matchAll(/^# (.+)$/gm)];
+  assert(headings.length === 1 && headings[0][1].startsWith('既有取证 ' + id + ' · '), path + ' 取证标题或编号错误');
+  assert(!/^## 任务计划$/m.test(body) && !namedLinks(body).some(({label}) => /^(?:父计划|总计划|系列总计划|系列总索引|系列索引|归档父计划|归档总计划)$/u.test(label)), path + ' 仍有退役的父子计划入口');
+}
+const liveLedger = read(ledgerPath);
+const liveLedgerRecovery = section(liveLedger, '### G2 退出时的 A–F 恢复条件', '**等待正式验收材料。**');
 const checkedDocuments = new Map([
+  [specPath, read(specPath)],
+  [architecturePath, read(architecturePath)],
+  ...activeEvidence,
+]);
+const historicalDocuments = new Map([
   [specPath, spec],
-  ['docs/architecture/system-architecture.md', read('docs/architecture/system-architecture.md')],
+  [architecturePath, readSnapshot(architecturePath)],
   [rootPath, archivedRootSource],
   ...[...map.values()].map(entry => [entry.path, entry.source]),
 ]);
+const testReferences = documents => new Set([...documents].flatMap(([file, content]) => links(prose(content))
+  .filter(link => !/^[\w-]+:/u.test(link))
+  .map(link => relative(repo, resolve(dirname(file), decodeURIComponent(link.split('#')[0]))).replaceAll('\\', '/'))
+  .filter(path => testPath.test(path))));
+const referencedTests = testReferences(historicalDocuments);
+equalSet(testReferences(checkedDocuments), referencedTests, '当前取证资料引用的工程路径与 Git 历史清单不一致');
+const historicalTestDigest = createHash('sha256').update([...referencedTests].sort().join('\n')).digest('hex');
+assert.equal(executionByLabel.get('测试路径 SHA-256'), '\x60' + historicalTestDigest + '\x60', '旧 E1 原测试路径指纹与 Git 历史清单不一致');
+const historicalInputsDigest = /^\x60([a-f0-9]{64})\x60$/u.exec(executionByLabel.get('执行输入 SHA-256'))?.[1];
+assert(historicalInputsDigest, '历史 E1 原执行输入指纹缺失');
 const trackedFiles = new Set(execFileSync('git', ['ls-files', '-z'], {encoding: 'utf8'}).split('\0').filter(Boolean));
-const newPlanningDirectory = 'docs/architecture/appworks-project-planning';
 const newPlanningFiles = execFileSync('git',
   ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', newPlanningDirectory],
-  {encoding: 'utf8'}).split('\0').filter(path => /^docs\/architecture\/appworks-project-planning\/[^/]+\.md$/u.test(path));
-const newPlanningDocuments = new Map(newPlanningFiles.map(path => [path, read(path)]));
+  {encoding: 'utf8'}).split('\0').filter(path => /^docs\/architecture\/appworks-project-planning\/[^/]+\.md$/u.test(path) && existsSync(path));
+const newPlanningDocuments = new Map([...newPlanningFiles.map(path => [path, read(path)]), ...treeDocuments]);
 const delivered = new Set([...checkedDocuments.keys(), ...newPlanningDocuments.keys()]);
 const trackedDirectories = new Set();
 for (const path of trackedFiles) {
@@ -2252,13 +2403,13 @@ for (const path of trackedFiles) {
     trackedDirectories.add(segments.slice(0, length).join('/'));
   }
 }
-const linkScopes = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, ledgerRecovery]];
+const linkScopes = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, liveLedgerRecovery]];
 for (const [file, content] of linkScopes) {
   assert(content.endsWith('\n'), file + ' 缺少文件末尾换行');
   assert(!/[^\S\n]+$/m.test(content), file + ' 含行尾空白');
   const body = prose(content);
   assert(!/^(?:<{7}|>{7}|\|{7})(?:[ \t]|$)/mu.test(body), file + ' 含未解决的合并冲突标记');
-  for (const link of links(body)) {
+  for (const {label, link} of namedLinks(body)) {
     if (/^[\w-]+:/u.test(link)) continue;
     const [path, fragment] = link.split('#', 2);
     const target = path ? resolve(dirname(file), decodeURIComponent(path)) : resolve(file);
@@ -2269,6 +2420,7 @@ for (const [file, content] of linkScopes) {
     assert(delivered.has(workspacePath) || trackedFiles.has(workspacePath) || trackedDirectories.has(workspacePath),
       file + ' 的链接目标未纳入 Git 索引或本轮文档交付：' + link);
     if (fragment && target.endsWith('.md')) assert(anchors(target).has(decodeURIComponent(fragment)), file + ' 缺锚点 ' + link);
+    if (workTargets.has(label)) assert.equal(workspacePath + '#' + decodeURIComponent(fragment ?? ''), workTargets.get(label), file + ' 的工作包标签与直达目标不一致：' + label);
     if (fragment && !target.endsWith('.md')) {
       const sourceLines = /^L(\d+)(?:-L(\d+))?$/u.exec(decodeURIComponent(fragment));
       if (sourceLines) {
@@ -2277,15 +2429,14 @@ for (const [file, content] of linkScopes) {
         assert(first > 0 && last >= first && last <= count.length - (count.at(-1) === '' ? 1 : 0), file + ' 的源码行号越界 ' + link);
       }
     }
-    if (checkedDocuments.has(file) && testPath.test(workspacePath)) referencedTests.add(workspacePath);
     checkedLinks++;
   }
 }
-console.log('链接通过：' + checkedDocuments.size + ' 份既有文档、' + newPlanningDocuments.size +
+console.log('当前链接通过：' + checkedDocuments.size + ' 份取证及架构文档、' + newPlanningDocuments.size +
   ' 份新策划文档及实施台账恢复表，' + checkedLinks + ' 处相对链接及锚点');
-console.log('关联测试文档路径（静态） ' + referencedTests.size + ' 项，SHA-256 ' +
-  createHash('sha256').update([...referencedTests].sort().join('\n')).digest('hex'));
-const candidateDocuments = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, ledger]]
+console.log('Git 历史关联测试路径（仅静态，当前取证引用一致） ' + referencedTests.size + ' 项，SHA-256 ' + historicalTestDigest);
+console.log('历史 E1 原执行输入 SHA-256（仅读取历史记录） ' + historicalInputsDigest);
+const candidateDocuments = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, liveLedger]]
   .sort(([first], [second]) => first.localeCompare(second, 'en'));
 assert(candidateDocuments.every(([path, content]) => read(path) === content), '复验期间文档候选发生变化，本次静态结果不能签收');
 console.log('计划树文档候选 SHA-256 ' + createHash('sha256').update(JSON.stringify(candidateDocuments)).digest('hex'));
@@ -2453,7 +2604,7 @@ function readVitestReport(result, stage) {
 
 function executionInputs(paths) {
   const version = JSON.parse(read('node_modules/vitest/package.json')).version;
-  const excluded = new Set([...checkedDocuments.keys(), ...archiveNames.map(historicalPath), ledgerPath]);
+  const excluded = new Set([...checkedDocuments.keys(), ...retiredPaths, ledgerPath]);
   const independentReviewDrafts = new Set([
     'docs/architecture/appworks-platform-functional-requirements.md',
     'docs/architecture/appworks-business-dataflow-design.md',
@@ -2524,8 +2675,8 @@ if (testMode) {
   const expected = [...referencedTests].sort();
   assert(expected.length, '交付文档未引用可用的测试文件');
   const identity = executionInputs(expected);
-  console.log('测试路径 SHA-256 ' + identity.linkedPaths);
-  console.log('执行输入 SHA-256 ' + identity.executionInputs);
+  console.log('本次核对的测试路径 SHA-256 ' + identity.linkedPaths);
+  console.log('本次候选的执行输入 SHA-256 ' + identity.executionInputs);
   const verifyCaseList = testMode === '--verify-linked-cases';
   const verifyEvidence = verifyCaseList || testMode === '--verify-linked-evidence';
   const recorded = verifyEvidence ? verifyRecordedInputs(identity, expected.length) : undefined;

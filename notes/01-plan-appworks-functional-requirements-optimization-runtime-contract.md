@@ -1,16 +1,10 @@
 状态：draft
 
-# 计划 01 · 公共运行合同
+# 既有取证 01 · 公共运行合同
 
-本计划把说明书第 2、3、6 节和第 7.3 节拆成跨专题共用的验收口径。输入为 v0.7.0、根规约、正式 API 和当前生产源码。交付物是下一版说明书的公共规则、保存状态表和证据记录要求。包级功能及实际验收状态由相应专题和唯一实施台账维护。 [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [说明书](../docs/architecture/appworks-functional-requirements.md) · [根规约](../AGENTS.md)
+既有专项执行和取证资料。现行承接工作包为 [W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-19](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-03-operations-recovery.md#w-19)。
 
-## 任务计划
-
-- [01-01 调用身份、查询与权限](01-01-plan-appworks-functional-requirements-optimization-invocation-and-permissions.md)
-- [01-02 批次保存与恢复](01-02-plan-appworks-functional-requirements-optimization-save-and-recovery.md)
-- [01-03 质量要求与证据](01-03-plan-appworks-functional-requirements-optimization-quality-evidence.md)
-
-[01-02 原批次核验](01-02-plan-appworks-functional-requirements-optimization-save-and-recovery.md#三同一数据库-owner-的原批次核验) 与 [定义采用预览与确认](01-02-plan-appworks-functional-requirements-optimization-save-and-recovery.md#四定义数据的采用预览与确认) 分别列出待排定本地范围。正式取证沿 F-1 接续。
+本计划把说明书第 2、3、6 节和第 7.3 节拆成跨专题共用的验收口径。输入为 v0.7.0、根规约、正式 API 和当前生产源码。交付物是下一版说明书的公共规则、保存状态表和证据记录要求。包级功能及实际验收状态由相应专题和唯一实施台账维护。 [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [说明书](../docs/architecture/appworks-functional-requirements.md) · [根规约](../AGENTS.md)
 
 ## 四、任务顺序、预算与退出
 

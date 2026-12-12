@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 02-01 · 注册、会话与企业配置
+# 既有取证 02-01 · 注册、会话与企业配置
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-10](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-01-enterprise-entry.md#w-10)、[W-13](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-04-enterprise-configuration.md#w-13)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 1. 注册、会话、目录与企业配置
 
@@ -33,7 +35,7 @@ AT-03 分别接 FR-03-01 的开通原任务及 FR-03-02 的默认应用与本人
 | 默认应用资格 | 入驻配置用目标企业及 `availableDefaultApplication` 核 `EntId`、原项目 `rowid` 和项目状态条件，以服务筛选结果确认资格。本企业默认设置和冷登经本人目录 `catalogAppById` 精确读项目键，校验可见范围及可读状态。 [入驻候选视图](../config/pages/application/enterprise-regist-manager/pagedata.json) · [本人目录查询](../src/platform-adapters/application-access/lowcode-application-catalog.ts) | 平台经办账号能读的自有项目和普通成员获准的个人目录分别取证。优先用已有非空配置的普通成员，从新会话读正式 `tenantEnterprise` 的企业行。完整零行、项目状态不可读、已停用、配置无值及请求不完整分别核结果。 |
 | 自动登录首页 | 提交选中应用前再次按原企业读 `ent_config.defaultApplicationId`。从同一应用的已保存蓝图与个人正式入口选业务首页。配置页还取原发布证明并装配 PageRuntime。明确未发布指针或授权撤下可继续检查下一候选；发布读取或场景装配错误恢复本人企业目录。 [自动首页守卫](../src/services/project/navigation/project-navigation-guard.ts) | 记录本次企业配置值、目录唯一项目、导航根、获准节点、主页场景及首次业务 DataView。另验配置在提交前已变、无获准业务页、明确不可用候选之后仍有有效节点、读取错误及较晚人工导航提交。冷登录只用现成配置，零业务写入。 |
 
-**D 的历史实服对照。** 2026-11-13 的获准样本中，设置默认应用后重载仍显示标记，随后恢复为无。同轮已有默认应用的账号冷登录曾停在 `/login` 并报页面身份错误，从目录重放可以进入。后续修正的烟测从应用列表进应用。另有 2026-12-07 的正式冷登录，以认证企业原键读到空配置并进入目录。分别保留历史配置重载、非空冷登异常、应用列表手工进入、空配置冷登，各沿当时的范围。现版非空普通成员仍须新会话按原企业键核配置、默认应用、实际首页及首笔正式查询。正式写回、配置并发和原初始化任务另取适用证据。 [历史设置与登录](archive/ledger/ledger-history-part-10.md#入驻管理平台级唯一页与企业默认应用) · [留存空配置冷登入口](data-space-retirement-ledger.md#工程队列)
+**D 的历史实服对照。** 2026-11-13 的获准样本中，设置默认应用后重载仍显示标记，随后恢复为无。同轮已有默认应用的账号冷登录曾停在 `/login` 并报页面身份错误，从目录重放可以进入。后续修正的烟测从应用列表进应用。另有 2026-12-07 的正式冷登录，以认证企业原键读到空配置并进入目录。分别保留历史配置重载、非空冷登异常、应用列表手工进入、空配置冷登，各沿当时的范围。现版非空普通成员仍须新会话按原企业键核配置、默认应用、实际首页及首笔正式查询。正式写回、配置并发和原初始化任务另取适用证据。 [历史设置与登录](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#入驻管理平台级唯一页与企业默认应用) · [留存空配置冷登入口](data-space-retirement-ledger.md#工程队列)
 
 ## 3. A 的菜单、首页、直链对账
 
@@ -49,7 +51,7 @@ G-20 由发布方提供同一在服部署的最终路由与原应用正式键映
 
 ### 空 URL 节点与实际宿主
 
-历史第 01 包同时留下 31 个空 URL 节点和 37 个缺 Vue 路径的处置范围。31 个节点曾按 20 个嵌入或隐藏消费者、4 个授权暂缓、1 个报表设计缺口、6 个未核关系分类。逐节点清单未保留，旧数量供历史追踪。发布方须交同一在服候选的获准原蓝图、本人正式授权和宿主或动作映射，以 `projectId/nodeId` 重建实际适用清单，已获准隐藏页保留原蓝图身份。 [历史范围及分类](archive/ledger/ledger-history-part-10.md#d-必须单列的断链与依赖任务)
+历史第 01 包同时留下 31 个空 URL 节点和 37 个缺 Vue 路径的处置范围。31 个节点曾按 20 个嵌入或隐藏消费者、4 个授权暂缓、1 个报表设计缺口、6 个未核关系分类。逐节点清单未保留，旧数量供历史追踪。发布方须交同一在服候选的获准原蓝图、本人正式授权和宿主或动作映射，以 `projectId/nodeId` 重建实际适用清单，已获准隐藏页保留原蓝图身份。 [历史范围及分类](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#d-必须单列的断链与依赖任务)
 
 当前投影中空目标有子节点可成容器，空目标叶可成动作候选。由真实子入口、已登记原命令、实际嵌入或隐藏宿主各自执行，核原节点、主场景与适用伴随场景、输入、当前许可、首笔适用查询和实例释放。没有注册命令的空目标叶不触发路由，不用同名命令替代。原宿主或授权未证时保持对应分项待验。 [导航节点投影](../src/platform-adapters/application-access/lowcode-navigation.ts#L319) · [动作命令解析](../packages/spark-app/src/navigation/runtime-target.ts#L76) · [实际导航动作夹具](../packages/spark-app/src/tests/use-navigation-actions.test.ts)
 

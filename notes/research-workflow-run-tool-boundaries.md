@@ -12,4 +12,4 @@
 
 待办的四个表格已声明独立命名视图，Vue 仍持标签标题、顺序和主动标签过滤。现行选签会释放旧运行实例并按当前用户装配新视图，已有真实动态路由夹具核释放、伴随场景和跳转。迁移时先核运行层保留方式，明确加载期间可选签、迟到响应和原行失效。该既有测试文件包含正在进行的导航差异，保留现场，按明确归属纳入回归。 [待办宿主](../src/views/features/workflow/flow-workbench/ui/flow-workbench-todo-panel.vue) [实际入口验收](../tests/runtime/page/structured-config/workflow/flow-workbench-page.test.ts)
 
-两入口仍受 `WFOBJ_FLOW_FORM` 正式来源键影响。隔离推进期间保留该服务问题和实际办理／待办端到端验收。 [既有服务证据](archive/ledger/ledger-history-part-01.md#d99-approval-workbench-source-key-20261125)
+两入口仍受 `WFOBJ_FLOW_FORM` 正式来源键影响。隔离推进期间保留该服务问题和实际办理／待办端到端验收。 [既有服务证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#d99-approval-workbench-source-key-20261125)

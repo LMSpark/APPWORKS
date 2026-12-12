@@ -1,13 +1,10 @@
 状态：draft
 
-# 计划 05 · 数据空间与页面交付
+# 既有取证 05 · 数据空间与页面交付
 
-本计划细化第 04、20 包。依次核一次设计调用、工作定义和 Plan、发布候选、当前节点指针和新实例消费。公共权限及恢复规则由系列计划一提供，物理资源按第 05 包交接，蓝图文档作为第 02 包交给工作台和 Agent 的独立数据链。 [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [页面配置合同](../docs/architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md) · [数据链合同](../docs/architecture/DATAFLOW_ARCHITECTURE.md)
+既有专项执行和取证资料。现行承接工作包为 [W-03](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-02-data-definition.md#w-03)、[W-09](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-02-page-release.md#w-09)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
 
-## 任务计划
-
-- [05-01 数据空间设计与工作定义](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md)
-- [05-02 从工作内容到正式运行](05-02-plan-appworks-functional-requirements-optimization-runtime-and-publication.md)
+本计划细化第 04、20 包。依次核一次设计调用、工作定义和 Plan、发布候选、当前节点指针和新实例消费。公共权限及恢复规则由系列计划一提供，物理资源按第 05 包交接，蓝图文档作为第 02 包交给工作台和 Agent 的独立数据链。 [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [页面配置合同](../docs/architecture/SPARK_PAGE_CONFIG_ARCHITECTURE.md) · [数据链合同](../docs/architecture/DATAFLOW_ARCHITECTURE.md)
 
 ## 四、任务顺序、预算与退出
 

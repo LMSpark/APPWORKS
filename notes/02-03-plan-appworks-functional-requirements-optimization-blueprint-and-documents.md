@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 02-03 · 应用主记录、蓝图与文档
+# 既有取证 02-03 · 应用主记录、蓝图与文档
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-08](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-01-application-release.md#w-08)、[W-05](../docs/architecture/appworks-project-planning/plan-tree/03-application-design/03-01-blueprint-nodes.md#w-05)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-17](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-01-foundation-capabilities.md#w-17)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 3. 应用主记录、蓝图与文档
 
@@ -10,7 +12,7 @@
 | --- | --- | --- |
 | FR-02-01 · DX-04/01/02/05 · AT-05 · G-05/06/07 | 原企业应用管理经 `Base_AppSystemList@form` 保存。新增 ID 由 `newApplicationId()` 分配，回执核唯一 `createdIdentities` 的 `submittedId` 与 `savedId` 同为原应用键。默认库、负责人、根导航各自有后续阶段，恢复状态仅在原弹窗中。 [应用登记](../config/pages/application/application-manager/pagedata.json) · [主记录回执](../src/views/features/application/application-manager/model/application-create-main.ts) · [从属动作](../src/views/features/application/application-manager/model/application-create-companion.ts) | 主记录确认后分项保存与读回默认库、负责人关系及根导航，后续失败保留已确认项。编辑应用单列本企业默认应用配置与回读。停用前核默认引用、状态和许可，删除另核蓝图子节点及相关删除阶段。单独录入创建许可与受托管理许可的验收输入。 |
 | FR-02-02 · DX-04/06 · AT-05 · G-06（主记录上游） | 应用功能管理有原 Vue 入口；`ProjectBlueprint` 组合设计和会话，`BlueprintWorkspaceDataView` 围绕 `Base_NavigationInfo` 暂存保存。记录范围按 `projectId/SysId` 核实，节点原键为该次查询确认的 `rowid`，父子与排序随原约定。 [应用设计落点](../docs/architecture/code-map/02-application-design.md) · [蓝图 DataView](../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts) · [蓝图节点读取](../src/platform-adapters/project/blueprint-node-read.ts) | 写明稳定候选键、回执正式 `nodeId`、`pageId`、`scenarioId` 和 `dataSpaceId` 的角色，保持隐藏节点、关联的原 URL 和宿主登记。改动后的应用设计重开和正式页面运行分别验；正式运行另核授权节点、发布指针、主场景和本次查询许可。 |
-| FR-02-03 · DX-18 · AT-05 · G-17 | 需求短文归节点，项目 DOCX 上传当前明确拒绝，持久绑定和正式 Agent turn 仍缺附件承接。现行应用管理/蓝图工作台的旧导出适配只给 `submitted`，产物下载事件缺同一原任务定位。 [附件入口](../src/services/project-planning/project-planning-attachments.ts) · [旧导出适配](../src/platform-adapters/resources/application/project-blueprint-document.ts) · [合同与缺口](archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) | G-17 同行分列「上传→项目附件归属→持久绑定→本次 Agent 消费」及「原项目/文档类型→受理→原任务终态→原文件」两个中断点。正文分别要求附件键及其所属项目、持久的项目附件绑定、Agent 独立读取许可，以及导出任务键、终态与适用下载权限。节点解绑与工具/文件的物理删除分开。 |
+| FR-02-03 · DX-18 · AT-05 · G-17 | 需求短文归节点，项目 DOCX 上传当前明确拒绝，持久绑定和正式 Agent turn 仍缺附件承接。现行应用管理/蓝图工作台的旧导出适配只给 `submitted`，产物下载事件缺同一原任务定位。 [附件入口](../src/services/project-planning/project-planning-attachments.ts) · [旧导出适配](../src/platform-adapters/resources/application/project-blueprint-document.ts) · [合同与缺口](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) | G-17 同行分列「上传→项目附件归属→持久绑定→本次 Agent 消费」及「原项目/文档类型→受理→原任务终态→原文件」两个中断点。正文分别要求附件键及其所属项目、持久的项目附件绑定、Agent 独立读取许可，以及导出任务键、终态与适用下载权限。节点解绑与工具/文件的物理删除分开。 |
 
 **验收步骤**
 
@@ -27,12 +29,12 @@
 | 创建回读中的业务字段 | 现有主记录按原键及名称、简称、说明、地址、租户确认。应用状态等不在该回读投影。导航根按原键、应用归属、父节点及标题等字段回读，类型、地址及可见性未纳入。四项隔离对照在正式读回前改变原行。应用状态、导航根地址及可见性被改时仍显示新增成功，应用简称或导航根名称不符时则停止确认。回执与现态按原次分开记录，再用正式导航和应用入口确认实际读取及可用性。 [主记录回读](../src/views/features/application/application-manager/model/application-create-main.ts#L36) · [导航根及默认库回读](../src/views/features/application/application-manager/model/application-create-companion.ts#L8) · [应用管理夹具](../tests/runtime/application/application-manager/application-manager-page.test.ts) |
 | 普通重开与原创建续办 | 现有普通编辑查询主记录、默认库及负责人，许可满足时可暂存新的负责人关系。该入口未读取导航根或原创建请求。先取同一应用的普通重开证据，再按正式原操作及分项键核原终态、恢复范围和首位维护人。还须复验保存当次负责人正式身份与旧关系原人员的映射。 [普通编辑入口](../src/views/features/application/application-manager/model/application-manager-model.ts#L229) |
 | 默认落点与手工冷开 | 个人入口明确不可用时允许自动落点按获准候选继续。四段指针在而清单读取、场景装配或运行绑定失败时保留原错误，按默认登录路径回到目录。手工原直链单列。正式撤下时核旧实例新读写和本地未保存编辑，成功装配须看实际 DataView。 [默认落点证据](../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts) · [发布续验](05-02-plan-appworks-functional-requirements-optimization-runtime-and-publication.md#四旧发布与工作-plan-的升级接续) |
-| 项目附件、系统提示与正式 turn | 导入组件没有正式页面挂载。文件名后缀检查后，上传和绑定分别显式拒绝。现有本地非空引用可进入系统提示，正式 turn 的请求只发送 Agent、会话和用户消息，未带项目附件关联。用旧引用、同名异项目、切换后迟到结果及同 turn 接纳作为对照。正式绑定从独立实例按原项目及附件键重开。 [旧导入证据](archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) · [正式桥接](../src/services/ai/ai-turn-bridge.ts#L84) |
+| 项目附件、系统提示与正式 turn | 导入组件没有正式页面挂载。文件名后缀检查后，上传和绑定分别显式拒绝。现有本地非空引用可进入系统提示，正式 turn 的请求只发送 Agent、会话和用户消息，未带项目附件关联。用旧引用、同名异项目、切换后迟到结果及同 turn 接纳作为对照。正式绑定从独立实例按原项目及附件键重开。 [旧导入证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#appworks-docx-contract-checkpoint) · [正式桥接](../src/services/ai/ai-turn-bridge.ts#L84) |
 | 原导出任务与下载 | 应用目录「功能设计说明书」用 SDD 请求，独立功能设计端点另带层级、文本和 HTML 选项。按实际请求类型及参数归证，旧适配只投影提交状态。内存对照分别返回两个任务及文件标识，页面可见投影仍相同。现行下载事件缺原任务身份。留存隔离对照中两宿主丢回执后复点会再次派发，服务是否重复创建仍待正式原次裁决。 [旧适配](../src/platform-adapters/resources/application/project-blueprint-document.ts#L31) · [导出回执用例](../tests/runtime/application/project-blueprint/project-blueprint-document-wire.test.ts) · [下载事件解码](../packages/spark-ai/src/agent/conversation/transport/lowcode-realtime-api.ts#L252) |
 
 [AT-05 分项验收](../docs/architecture/appworks-functional-requirements.md#at-05-应用创建蓝图运行与文档分项)
 
-**业务恢复**依赖 A 的在服应用入口、B 的受托裁决、C 的负责人引用、D 的默认配置并发、F-1 的应用创建恢复和文档服务合同。应用维护服务方提供原新增及受影响的从属请求定位、终态和获准续办样本；文档责任方另交项目附件绑定、Agent 消费及原导出任务合同。 [应用原回执约束](archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts) 正式页面消费接续 DX-06 和 AT-17，导出或上传在无授权样本或正式键时停在对应环节。
+**业务恢复**依赖 A 的在服应用入口、B 的受托裁决、C 的负责人引用、D 的默认配置并发、F-1 的应用创建恢复和文档服务合同。应用维护服务方提供原新增及受影响的从属请求定位、终态和获准续办样本；文档责任方另交项目附件绑定、Agent 消费及原导出任务合同。 [应用原回执约束](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#aw03-application-phased-original-receipts) 正式页面消费接续 DX-06 和 AT-17，导出或上传在无授权样本或正式键时停在对应环节。
 
 ## 5. 原创建裁决、从属续办与当前开通
 

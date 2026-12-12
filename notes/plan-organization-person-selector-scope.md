@@ -2,7 +2,7 @@
 
 # 第 17 包组织筛选与标准选人
 
-恢复机构树、含下级和未分配三种选择范围。入口仍使用原导航节点、企业执行域和 PageRuntime。正式组织查询由原场景 `4138A7C47ECB96EA85CA61A8A8B7191F` 承担。应用负责人和审批选人的最终可选范围由各自本次正式候选查询决定。 [实施台账](archive/ledger/ledger-history-part-02.md#d99-organization-selector-delivery)
+恢复机构树、含下级和未分配三种选择范围。入口仍使用原导航节点、企业执行域和 PageRuntime。正式组织查询由原场景 `4138A7C47ECB96EA85CA61A8A8B7191F` 承担。应用负责人和审批选人的最终可选范围由各自本次正式候选查询决定。 [实施台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-organization-selector-delivery)
 
 ## 范围与实现次序
 

@@ -1,16 +1,10 @@
 状态：draft
 
-# 计划 03 · 结构化资源、审批与运维
+# 既有取证 03 · 结构化资源、审批与运维
 
-范围为现有工作包 05、06、07、08、09、10、16、18。以[说明书](../docs/architecture/appworks-functional-requirements.md)、[归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md)和[实施矩阵](data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)为准。源码核对基线为主仓 `main` 的 `73a02ffe3`。本稿供说明书修订评审，产品实施、实服核验及写入分别沿台账工作令和原授权恢复。
+既有专项执行和取证资料。现行承接工作包为 [W-03](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-02-data-definition.md#w-03)、[W-17](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-01-foundation-capabilities.md#w-17)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)、[W-19](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-03-operations-recovery.md#w-19)。
 
-## 任务计划
-
-- [03-01 数据库、表和视图](03-01-plan-appworks-functional-requirements-optimization-database-objects.md)
-- [03-02 字典、维度与编码](03-02-plan-appworks-functional-requirements-optimization-reference-data.md)
-- [03-03 逻辑视图与数据工作流](03-03-plan-appworks-functional-requirements-optimization-logical-view-workflow.md)
-- [03-04 业务审批流程](03-04-plan-appworks-functional-requirements-optimization-approval.md)
-- [03-05 系统运维](03-05-plan-appworks-functional-requirements-optimization-operations.md)
+范围为现有工作包 05、06、07、08、09、10、16、18。以[说明书](../docs/architecture/appworks-functional-requirements.md)、[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md)和[实施矩阵](data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)为准。源码核对基线为主仓 `main` 的 `73a02ffe3`。本稿供说明书修订评审，产品实施、实服核验及写入分别沿台账工作令和原授权恢复。
 
 ## 修订与验收口径
 

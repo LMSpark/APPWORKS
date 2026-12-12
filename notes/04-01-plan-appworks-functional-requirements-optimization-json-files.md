@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 04-01 · JSON 文件与数据
+# 既有取证 04-01 · JSON 文件与数据
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](04-plan-appworks-functional-requirements-optimization-files-integrations.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-17](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-01-foundation-capabilities.md#w-17)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](04-plan-appworks-functional-requirements-optimization-files-integrations.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 2. 第 11 包 · JSON 定义、数据与通用文件
 
@@ -12,7 +14,7 @@
 
 **文件资源。** `FileDataCatalog@default` 的 `fileName` 是同执行域 `filedata` 根目录资源键，`path` 由名字派生，目录时间仅供显示。`download` 依据原行和原定位下载。现有 owner 每次只接纳一个上传或删除，上传按不覆盖 ACK 确认实际定位及原字节，已有文件名可以由服务另行分配。当前无替换能力。删除按文件名调用，回列只确认目录同名是否仍存在，尚无原对象版本条件。 [通用文件 owner](../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts) · [删除协议](../src/platform-adapters/api/design/lowcode-design-api.ts#L250)
 
-**存量证据。** D99 两次独立打开同一 JSON 正文，另两次从应用域按正式名下载同一原文件并核摘要。已有自有测试文件与登记的受控写入和回读样本。历史授权会话可读 JSON 正文，但正式消费模型的 `SelfRefData` 请求由服务拒绝，DataView 保持失败、错误及零结果。该次只证明该人和该执行域的裁决。企业无应用域文件列表曾在派发前被挡。`Base_FileManager` 元数据登记存在，当时正式主键读取失败。应用内按文件名读取、企业读取与原数字登记分别取证。 [D99 正文与应用文件](archive/ledger/ledger-history-part-02.md#d99-json-and-file-readback-20261125) · [正文可读与业务模型拒绝](archive/ledger/ledger-history-part-06.md#2026-11-02-json-下游模型只读烟测与公共错误呈现修复) · [受控写入及原业务边界](../config/pages/semi-structured/json-data/README.md)
+**存量证据。** D99 两次独立打开同一 JSON 正文，另两次从应用域按正式名下载同一原文件并核摘要。已有自有测试文件与登记的受控写入和回读样本。历史授权会话可读 JSON 正文，但正式消费模型的 `SelfRefData` 请求由服务拒绝，DataView 保持失败、错误及零结果。该次只证明该人和该执行域的裁决。企业无应用域文件列表曾在派发前被挡。`Base_FileManager` 元数据登记存在，当时正式主键读取失败。应用内按文件名读取、企业读取与原数字登记分别取证。 [D99 正文与应用文件](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-json-and-file-readback-20261125) · [正文可读与业务模型拒绝](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-06.md#2026-11-02-json-下游模型只读烟测与公共错误呈现修复) · [受控写入及原业务边界](../config/pages/semi-structured/json-data/README.md)
 
 | 验收分支 | 原入口、owner、回执、按键读回及下游 | 失败与恢复 |
 | --- | --- | --- |

@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 02-02 · 委派、申请与共享
+# 既有取证 02-02 · 委派、申请与共享
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-11](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-02-management-app.md#w-11)、[W-12](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-03-use-bindings.md#w-12)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 2. 委派、申请与授权裁决
 
@@ -47,7 +49,7 @@
 | 当前身份获准的投影为脱敏或隐藏，或服务明确无权 | 按实际裁决分别登记。服务未披露时保留受限，原因存在性也不作推断 |
 | 原决定无法定位、结果不完整或查询失败 | 按实际结果保留未证，关系空值、原说明及上一轮初始化错误均不能补填 |
 
-用同一原决定从申请方和审核方的独立会话核各自的实际投影。若一方无权显示正文，保持其本次裁决。用首轮拒绝原因和重申后一轮原因不同、相同或空作反向对照；从后一轮现态仍须能按首轮正式键读取获准原决定。当前历史夹具共用关系表，正式映射及独立回读仍待服务方给出。 [原历史样本](archive/ledger/ledger-history-part-02.md#aw07-app-auth-rejection-reason-readback-20261130)
+用同一原决定从申请方和审核方的独立会话核各自的实际投影。若一方无权显示正文，保持其本次裁决。用首轮拒绝原因和重申后一轮原因不同、相同或空作反向对照；从后一轮现态仍须能按首轮正式键读取获准原决定。当前历史夹具共用关系表，正式映射及独立回读仍待服务方给出。 [原历史样本](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#aw07-app-auth-rejection-reason-readback-20261130)
 
 ## 4. AT-02 初始委派、入口与撤销复验
 
@@ -74,7 +76,7 @@
 
 ## 5. AT-07 脱敏规则和实际生效复验
 
-沿 [AT-07 分项验收](../docs/architecture/appworks-functional-requirements.md#at-07-脱敏规则与生效分项) 保留三种正式模型装配。治理维护通过 `Base_Desensitization_Rule@default` 按 `rowid` 保存，数据空间设计和 Excel 编辑各用自己的场景及 `modelId` 读取规则候选。历史同一位登录人在企业入口及 D99 独立读到 18 条规则、3 个分类、2 个全局选项。按该次可读范围，`Base_DataModel_Field.Expression` 查到 747 个引用，`Base_TblField.DesenID` 查到 26 个，`Base_ImportData_Field.DesenID` 查到 2 个。Excel 从原方案、节点和字段重开时确认了选项消费。布局、其他执行域及发布版本的完整引用仍待正式合同。 [留存实服读取和限定范围](archive/ledger/ledger-history-part-01.md#d99-desensitization-consumer-references-20261125) · [数据空间字段](../src/platform-adapters/data-space/model-source/field/field-edit-session.ts) · [物理字段选项](../src/platform-adapters/resources/database/catalog/table/field-metadata.ts) · [Excel 字段登记](../config/pages/semi-structured/excel-import-editor/pagedata.json)
+沿 [AT-07 分项验收](../docs/architecture/appworks-functional-requirements.md#at-07-脱敏规则与生效分项) 保留三种正式模型装配。治理维护通过 `Base_Desensitization_Rule@default` 按 `rowid` 保存，数据空间设计和 Excel 编辑各用自己的场景及 `modelId` 读取规则候选。历史同一位登录人在企业入口及 D99 独立读到 18 条规则、3 个分类、2 个全局选项。按该次可读范围，`Base_DataModel_Field.Expression` 查到 747 个引用，`Base_TblField.DesenID` 查到 26 个，`Base_ImportData_Field.DesenID` 查到 2 个。Excel 从原方案、节点和字段重开时确认了选项消费。布局、其他执行域及发布版本的完整引用仍待正式合同。 [留存实服读取和限定范围](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#d99-desensitization-consumer-references-20261125) · [数据空间字段](../src/platform-adapters/data-space/model-source/field/field-edit-session.ts) · [物理字段选项](../src/platform-adapters/resources/database/catalog/table/field-metadata.ts) · [Excel 字段登记](../config/pages/semi-structured/excel-import-editor/pagedata.json)
 
 | 证据 | 可执行核对与结束条件 |
 | --- | --- |
@@ -101,7 +103,7 @@
 
 **业务恢复**依赖 B 的部署负责人逐应用证明和平台服务个人入口合同，E 的申请映射、独立可读、条件决定、共享范围和撤销合同。规则维护及生效依 F-1 的正式入口、条件、原规则回执和实际产物，E 对涉及跨应用共享与撤销的适用分项取证。前置缺失时分别停在对应交接。 [独立恢复](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md)
 
-**E 的已有直授只读证据。** 留存无应用域样本从独立实例按原企业和原关系 `id` 唯一重开 D99 同一应用关系。兼容字段 `authorized` 仅覆盖该次可读投影，原模块视图报告总数 0 仅覆盖该次查询范围。后续正式元数据对照确认直授模型没有 `auth_status`、`request_type`、`source_ent`，前端增列无法取得，三路申请模型的原身份和权限另核。将历史 E2 原关系读取留作独立证据，正式生效状态、模块撤销原回执、该轮单次申请和下游分别补证。 [原关系独立重开](archive/ledger/ledger-history-part-02.md#d99-application-module-authority-readback) · [正式模型投影](archive/ledger/ledger-history-part-02.md#d99-application-authority-model-projection)
+**E 的已有直授只读证据。** 留存无应用域样本从独立实例按原企业和原关系 `id` 唯一重开 D99 同一应用关系。兼容字段 `authorized` 仅覆盖该次可读投影，原模块视图报告总数 0 仅覆盖该次查询范围。后续正式元数据对照确认直授模型没有 `auth_status`、`request_type`、`source_ent`，前端增列无法取得，三路申请模型的原身份和权限另核。将历史 E2 原关系读取留作独立证据，正式生效状态、模块撤销原回执、该轮单次申请和下游分别补证。 [原关系独立重开](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-application-module-authority-readback) · [正式模型投影](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-application-authority-model-projection)
 
 ## 7. 同域授权变化的请求与实例复验
 

@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 04-03 · PDF 原件与历史结果
+# 既有取证 04-03 · PDF 原件与历史结果
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](04-plan-appworks-functional-requirements-optimization-files-integrations.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)、[W-17](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-01-foundation-capabilities.md#w-17)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](04-plan-appworks-functional-requirements-optimization-files-integrations.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 4. 第 13 包 · PDF 原件、执行与历史
 
@@ -13,11 +15,11 @@
 | FR-13-01 规则与原件 | 从设计 DataView 按原键保存和重开规则。执行准备核本次原规则及限制查询，在当前人和执行域内捕获可读字段、原文件、上传 ACK 和同定位字节。 | 选档空、超限、规则或限制原读被替换、缺 ACK 或字节失败时不开放该分支或不派发该批初始化。损坏和不可读若在服务执行后才判定，沿原文件及原任务记录裁决。 |
 | FR-13-02 接纳、恢复与独立结果 | 原请求及输入 → `PdfInspectionInit` 回执 → 历史行原 `requestId + inspectJobId` → 本次结果查询或按原请求冷恢复 → 按正式成员键追溯原输入 ZIP、实际规则版本及逐项字段、页码／位置、错误。 | 模拟丢回执，初次 `init` 一次，恢复零次。错任务、当前人或执行域不符、本次读取被替换和未命中各停在原分支。原件映射缺失时保留已有任务状态和可核明细，完整来源继续待核。整规则删除另验持久引用和条件依据。 |
 
-**查询归属。** 规则、服务限制、历史打开结果和冷恢复均在 `refresh()` 后读取视图当前行。旧挂载对照让首笔挂起、同键后继先成功、首笔迟到返回 404，说明双键和当前行不能证明该次读取。历史夹具中规则和限制提前开放准备，历史结果和冷恢复显示后继明细。本轮用实际场景装配、DataView、冷恢复入口和内存传输重现原读 404 后误清原定位。用 DataView 的本次查询回执对照，原读标记为失效，显式同键重读后才结算。获准实施时复用 DataView 的本次查询结果，要求 `requestRefresh({defer:false})` 返回本次成功读取（`success === true` 且 `refreshStatus === "read"`），再捕获原查询及正式行证明，并在接纳明细或结算定位前复核。用错键、同键后继先返回以及进入时已有原查询在途分别验收。原读取失效时，执行准备不开放，历史及恢复不显示替代明细，冷恢复的原定位保留；显式按同键重读，自动追加查询和重发初始化均为零。 [历史隔离复现及候选](archive/ledger/ledger-history-part-03.md#aw08-pdf-original-read-generation-20261130) · [共享查询合同的实际消费者](../src/views/features/shared/runtime/use-feature-page-runtime.ts) · [历史和准备入口](../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue)
+**查询归属。** 规则、服务限制、历史打开结果和冷恢复均在 `refresh()` 后读取视图当前行。旧挂载对照让首笔挂起、同键后继先成功、首笔迟到返回 404，说明双键和当前行不能证明该次读取。历史夹具中规则和限制提前开放准备，历史结果和冷恢复显示后继明细。本轮用实际场景装配、DataView、冷恢复入口和内存传输重现原读 404 后误清原定位。用 DataView 的本次查询回执对照，原读标记为失效，显式同键重读后才结算。获准实施时复用 DataView 的本次查询结果，要求 `requestRefresh({defer:false})` 返回本次成功读取（`success === true` 且 `refreshStatus === "read"`），再捕获原查询及正式行证明，并在接纳明细或结算定位前复核。用错键、同键后继先返回以及进入时已有原查询在途分别验收。原读取失效时，执行准备不开放，历史及恢复不显示替代明细，冷恢复的原定位保留；显式按同键重读，自动追加查询和重发初始化均为零。 [历史隔离复现及候选](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#aw08-pdf-original-read-generation-20261130) · [共享查询合同的实际消费者](../src/views/features/shared/runtime/use-feature-page-runtime.ts) · [历史和准备入口](../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue)
 
 **数量、规则与来源。** 结果适配验证原键、`finished <= total`、`files.length === finished`、完成态 `finished === total` 和 `fileId` 唯一。初始化的 `fileCount` 只验非负整数，原批次恢复以 `progress.total` 填该字段，两个统计口径仍待合同。历史列包含 `configId`，结果适配尚未验证实际规则身份和版本；明细字段按服务 JSON 透传，`sourceFileId` 只保留服务返回值。结果适配校验任务双键、进度计数及 `fileId` 唯一性，原件成员归属须另有正式映射。验收用直接 PDF 和两个含同名成员的 ZIP，使原件数与展开数不同。双键、计数及 `fileId` 仍匹配时分别对调、缺省 `sourceFileId`，以及替换同键规则版本，逐项按原件和成员映射对账。双键及计数仍成立时按正式原件／成员键裁决来源，分别记录未展开、损坏、未处理及已完成的分项。非空原输入与完成态零明细须根据协议查明原因。 [任务协议适配](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts) · [协议夹具](../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.test.ts) · [恢复数量转换](../src/platform-adapters/resources/semi-structured/pdf-inspect/init-resource.ts#L54)
 
-**历史证据与实服恢复。** D99 留存实服记录证明既有规则按键重开、限制读取及空历史。此前原请求的一次独立恢复为 HTTP 200／业务 404，无任务键；这不能区分未接纳与当事人不可读。优先由服务责任方对原提交人、租户、应用与原请求核权威接纳和任务映射，取得获准历史原 PDF／ZIP、实际规则版本及正式成员关联后再独立读取。对应历史的 404 情况仍只核原请求。当前在服写入和消费另以获准样本验 E3／E4。 [原 D99 只读及 404](archive/ledger/ledger-history-part-03.md#d99-pdf-inspection-20261125) · [同人原定位](../src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts)
+**历史证据与实服恢复。** D99 留存实服记录证明既有规则按键重开、限制读取及空历史。此前原请求的一次独立恢复为 HTTP 200／业务 404，无任务键；这不能区分未接纳与当事人不可读。优先由服务责任方对原提交人、租户、应用与原请求核权威接纳和任务映射，取得获准历史原 PDF／ZIP、实际规则版本及正式成员关联后再独立读取。对应历史的 404 情况仍只核原请求。当前在服写入和消费另以获准样本验 E3／E4。 [原 D99 只读及 404](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#d99-pdf-inspection-20261125) · [同人原定位](../src/platform-adapters/resources/semi-structured/pdf-inspect/recovery-journal.ts)
 
 ## 上传证明、实际派发与历史裁决
 

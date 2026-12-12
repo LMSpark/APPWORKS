@@ -4,7 +4,7 @@
 
 依据本轮持续实施授权，照此范围完成主仓隔离验证。
 
-本批承接第 18 包监控页的人员展示及第 16 包运行入口。输入为本次实际接纳的流程页和当前人可读的 `CrtUserID`。输出为同一 PageRuntime 内可读的创建人姓名，以及经原流程身份进入的办理与详情。参考实现按本页键查询，现行全量查询已在真实页面挂载的隔离夹具中复现。 [唯一台账中的研读和对照](archive/ledger/ledger-history-part-10.md#reference-test-mapping-20261126)
+本批承接第 18 包监控页的人员展示及第 16 包运行入口。输入为本次实际接纳的流程页和当前人可读的 `CrtUserID`。输出为同一 PageRuntime 内可读的创建人姓名，以及经原流程身份进入的办理与详情。参考实现按本页键查询，现行全量查询已在真实页面挂载的隔离夹具中复现。 [唯一台账中的研读和对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#reference-test-mapping-20261126)
 
 ## 责任和文件范围
 

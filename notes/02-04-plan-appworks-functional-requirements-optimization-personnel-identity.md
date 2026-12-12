@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 02-04 · 人员主数据与引用
+# 既有取证 02-04 · 人员主数据与引用
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-13](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-04-enterprise-configuration.md#w-13)、[W-08](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-01-application-release.md#w-08)、[W-18](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-02-extended-capabilities.md#w-18)、[W-19](../docs/architecture/appworks-project-planning/plan-tree/07-capabilities/07-03-operations-recovery.md#w-19)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](02-plan-appworks-functional-requirements-optimization-governance-identity.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 4. 人员主数据、写入引用与只读反查
 
@@ -50,7 +52,7 @@ G-07 先区分获准当前人员读取和可验证的持久引用。涉及正式
 
 ### 标准选人在原业务入口的组织范围
 
-企业目录的本级、含下级和未分配查询已有原入口与留存读取。标准选人仍须从实际负责人或原审批步骤核本次业务候选，组织范围只能取其授权范围内的交集。负责人使用独立分页候选及原键回读；当前审批标准弹窗把已给出的候选快照交给应用壳，姓名搜索只在快照内筛选。既有本页搜索或企业目录读取不能替代实际选人的服务分页。 [组织查询留存](archive/ledger/ledger-history-part-02.md#d99-organization-selector-delivery) · [应用壳实际搜索](../packages/spark-app/src/shell/page-ui/AppPageUiHost.vue#L122) · [原范围方案](plan-organization-person-selector-scope.md)
+企业目录的本级、含下级和未分配查询已有原入口与留存读取。标准选人仍须从实际负责人或原审批步骤核本次业务候选，组织范围只能取其授权范围内的交集。负责人使用独立分页候选及原键回读；当前审批标准弹窗把已给出的候选快照交给应用壳，姓名搜索只在快照内筛选。既有本页搜索或企业目录读取不能替代实际选人的服务分页。 [组织查询留存](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-organization-selector-delivery) · [应用壳实际搜索](../packages/spark-app/src/shell/page-ui/AppPageUiHost.vue#L122) · [原范围方案](plan-organization-person-selector-scope.md)
 
 从获准业务入口复验本级、含下级、未分配、同名异键、服务端姓名查询与下一页，分别核取消、显式清空、单选、多选和移动调用。分支未读全、跨模型映射不明或候选迟到时保留原范围及草稿。确认仅更新本次获准原字段，原业务写入另按负责人关系或审批命令结算。 [实际选人夹具](../tests/runtime/page/structured-config/workflow/flow-run-page/query/candidates-picker.test.ts)
 

@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 07-01 · 跨专题交接与实服恢复
+# 既有取证 07-01 · 跨专题交接与实服恢复
 
-先从[总计划工作包索引](archive/plans/plan-appworks-functional-requirements-optimization.md#二专题分工与编号覆盖)进入具体子计划，再按本页交接核上游、下游和适用验收。 [归档父计划](archive/plans/07-plan-appworks-functional-requirements-optimization-integration-acceptance.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-04](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-03-service-contracts.md#w-04)、[W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-15](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-02-original-operation.md#w-15)、[W-22](../docs/architecture/appworks-project-planning/plan-tree/08-regression/08-02-delivery-evidence.md#w-22)。
+
+先从[总计划工作包索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#1-既有-20-个实施包)进入具体子计划，再按本页交接核上游、下游和适用验收。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 三、改稿顺序与必须合并的交接
 
@@ -42,7 +44,7 @@
 | --- | --- | --- | --- |
 | 公共合同 | 说明书第 2、3、6 节，第 7.3 节及第 8 节对应条目。输入为系列计划一与实际 API、权限及查询实现 | 保存分项、批次结算、完成回调和后置读取分别与实际 API 对应。依赖回读或回调的后继动作由领域入口确认前置，已确认阶段零重发。 查询级联首项策略、权限载荷和性能各有已证分支、责任方和确认时点。 [完成回调与后续阶段](01-02-plan-appworks-functional-requirements-optimization-save-and-recovery.md#完成回调与后续阶段) | 1 批文档修订 |
 | 专题数据链 | 说明书第 4、5 节对应专题及相关 G 行。输入为各专题的正式身份、已确认范围和基线证据 | 每个 FR 有输入、原入口和 owner、适用回执、独立读回与下游；只读链有完整查询结果、消费和停止点。历史方案/测试状态归原证据 | 按专题计划的有界批次 |
-| 联合验收 | 说明书第 5、7、8 节、修订历史和正文到附录的回链 | 从[总计划主责用例列](archive/plans/plan-appworks-functional-requirements-optimization.md#二专题分工与编号覆盖)直达子计划，按正式用例的输入、实际链路及正反场景核对。同一用例的多入口分别取得证据再合并。A–F 缺项保留责任与恢复入口；说明书与台账分项不一致时按[同候选开验对账](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md#待决事项的独立取证与确认)处理。SmartBid 各阶段分别给签收结论 | 每批 1 次合并核验，发现差异按 [07-02 回归判定](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) 迭代 |
+| 联合验收 | 说明书第 5、7、8 节、修订历史和正文到附录的回链 | 从[总计划主责用例列](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#1-既有-20-个实施包)直达子计划，按正式用例的输入、实际链路及正反场景核对。同一用例的多入口分别取得证据再合并。A–F 缺项保留责任与恢复入口；说明书与台账分项不一致时按[同候选开验对账](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md#待决事项的独立取证与确认)处理。SmartBid 各阶段分别给签收结论 | 每批 1 次合并核验，发现差异按 [07-02 回归判定](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) 迭代 |
 | 文档出口 | 定版说明书及配套文档的实际差异，必要时回查原交接 | 运行 [07-03 计划树复验](07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md)，保留编号、路径、锚点、文档门禁和 Git 差异检查结果。逐条复核 [07-02 完成清单](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md#七系列计划完成核对) | 同一定版候选 1 次 |
 
 服务恢复仍依 [A–F 条件](data-space-retirement-ledger.md#appworks-formal-acceptance-resume)，重点材料是 A 的在服站点、构建与获准直链，B 的逐应用委派与个人入口，C 的人员归属和引用映射，D 的开通终态及配置并发合同，E 的单次申请键、条件决定及共享撤销，F 的发布指针条件、专题命令和原请求回读。说明书的 F-1、F-2 是不同责任专题。根据 [07-04 受阻验收取证与独立接续](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md) 先准备产物对照或恢复已有正式材料的子项。当前台账没有待实施的已排本地工作令。恢复后按新增材料覆盖的首个交接开始，按原资格和授权逐项放行。 [当前推进看板](data-space-retirement-ledger.md#当前推进看板)

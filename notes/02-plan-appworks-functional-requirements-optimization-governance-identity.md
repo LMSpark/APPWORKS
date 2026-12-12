@@ -1,15 +1,10 @@
 状态：draft
 
-# 计划 02 · 治理与正式身份
+# 既有取证 02 · 治理与正式身份
 
-2026-12-11。覆盖 v0.7.0 的 01、02、03、17、19 包。以 [需求说明书](../docs/architecture/appworks-functional-requirements.md)、[归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md)、[根规约](../AGENTS.md) 和 [唯一实施台账](data-space-retirement-ledger.md#appworks-formal-acceptance-resume) 为依据。说明书核对基线为 `194c282f`，本子计划在主仓 `main` 的 `73a02ffe` 对照当前登记与源码。本文供评审文档改句、验收步骤和恢复输入，实施排期、服务签收和正式证据仍由台账管理。
+既有专项执行和取证资料。现行承接工作包为 [W-10](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-01-enterprise-entry.md#w-10)、[W-11](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-02-management-app.md#w-11)、[W-12](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-03-use-bindings.md#w-12)、[W-13](../docs/architecture/appworks-project-planning/plan-tree/05-use-scope/05-04-enterprise-configuration.md#w-13)、[W-08](../docs/architecture/appworks-project-planning/plan-tree/04-definition-delivery/04-01-application-release.md#w-08)。
 
-## 任务计划
-
-- [02-01 注册、会话与企业配置](02-01-plan-appworks-functional-requirements-optimization-enterprise-entry.md)
-- [02-02 委派、申请与共享](02-02-plan-appworks-functional-requirements-optimization-delegation-and-sharing.md)
-- [02-03 应用主记录、蓝图与文档](02-03-plan-appworks-functional-requirements-optimization-blueprint-and-documents.md)
-- [02-04 人员主数据与引用](02-04-plan-appworks-functional-requirements-optimization-personnel-identity.md)
+2026-12-11。覆盖 v0.7.0 的 01、02、03、17、19 包。以 [需求说明书](../docs/architecture/appworks-functional-requirements.md)、[既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md)、[根规约](../AGENTS.md) 和 [唯一实施台账](data-space-retirement-ledger.md#appworks-formal-acceptance-resume) 为依据。说明书核对基线为 `194c282f`，本子计划在主仓 `main` 的 `73a02ffe` 对照当前登记与源码。本文供评审文档改句、验收步骤和恢复输入，实施排期、服务签收和正式证据仍由台账管理。
 
 ## 顺序、范围与文档出口
 

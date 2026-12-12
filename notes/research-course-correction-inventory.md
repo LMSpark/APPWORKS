@@ -12,7 +12,7 @@
 - **单一真源与重复实现（S2）：** 项目管理页导航身份硬编码（与登记值相同，暂无可见缺陷），授权与维护判定各有重复实现，2 个模块和 9 个导出函数成了孤立代码。另有应用负责人借用报表管理场景的人员视图并自建选择弹窗。
 - **原判“意外丢失”的 20 条中，15 条是 Codex 的页面级竞态加固**，例如同一人重新登录、通知替换查询、并发核验；连同原待决的 U1-06、12，共 17 条。按目标原文“优先打通业务功能，可后置的安全加固写入日志”，只登记，不排工作令。
 - **33 条“仅测试丢失”不整体补回。** 它们多在断言 Codex 的实现细节；每个工作令只补覆盖本次业务要求的测试。
-- **工作包矩阵来自台账自评。** 已核对原验收表与第三节的 01–20 编号和业务范围。各包仍有待验条件。历史证据包含 SmartBid 建表后冷启动按键回读等实服元数据操作，需逐项区分配置、业务行和正式业务验收。[历史实施记录](archive/ledger/ledger-history-part-10.md)
+- **工作包矩阵来自台账自评。** 已核对原验收表与第三节的 01–20 编号和业务范围。各包仍有待验条件。历史证据包含 SmartBid 建表后冷启动按键回读等实服元数据操作，需逐项区分配置、业务行和正式业务验收。[历史实施记录](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md)
 - **重复主题**：137 个批次目录中，按目录名约 87 个集中在五个主题，后续批次没有新外部输入，应冻结。
 
 ## 二、语义判定标准
@@ -26,7 +26,7 @@
 
 ## 三、A 工作包矩阵（Codex 台账自评，待用户确认）
 
-分母为[完整 20 包验收表](archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance)。“主状态”来自 Codex 写的台账，本次未独立验证；“剩余本地项”已按第二节标准筛掉可后置加固。
+分母为[完整 20 包验收表](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md#appworks-20-package-acceptance)。“主状态”来自 Codex 写的台账，本次未独立验证；“剩余本地项”已按第二节标准筛掉可后置加固。
 
 | 包 | 范围 | 主状态（台账自评） | 剩余本地项与规模 | 外部依赖 |
 | --- | --- | --- | --- | --- |
@@ -186,5 +186,5 @@ U1-01、02、09、10、14；U2-01、04、06、07、09、11、12、13、14、16�
 ### 独立复核（`a64fd59d0`）
 
 - **U3-22 属于硬性合同。** `cba611c41` 的入驻授权弹窗在回执确认后调用 `readRevokedModuleAuthorization`，`eceade2fc` 起只留下函数定义。原入口的两个隔离反例均重现误报：读取失败，或原关系删除后同企业同节点还有另一条生效关系。两种情况下保存只派发一次，页面均提前显示「已取消模块授权」。验收要求沿原企业、关系键与节点查询，读取不完整或仍生效时保留「核验原授权结果」。[授权弹窗](../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue) · [模块回读](../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts) · [原页面用例](../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts)
-- **WO-02 移除 FB29 的前置合同缺失。** 0C70 正式登记的 14 个模型中没有 `Base_UserInfo`。独立人力资源场景 4119 的 `byId` 按 `ID` 读取，企业负责人关系使用人员 `rowid`。既有企业域脱敏样本只证明从 FB29 按该值读取人员。迁移需提供企业域正式候选模型或人力资源共享引用，以及可读字段、引用键和撤销后结果，服务责任方交付后在消费域复验。[0C70 模型清单](archive/ledger/ledger-history-part-10.md) · [企业原键核对](archive/ledger/ledger-history-part-02.md#d99-application-owner-person-key-readback) · [人员主档视图](../config/pages/organization/hr-personnel-master/pagedata.json)
+- **WO-02 移除 FB29 的前置合同缺失。** 0C70 正式登记的 14 个模型中没有 `Base_UserInfo`。独立人力资源场景 4119 的 `byId` 按 `ID` 读取，企业负责人关系使用人员 `rowid`。既有企业域脱敏样本只证明从 FB29 按该值读取人员。迁移需提供企业域正式候选模型或人力资源共享引用，以及可读字段、引用键和撤销后结果，服务责任方交付后在消费域复验。[0C70 模型清单](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-10.md) · [企业原键核对](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d99-application-owner-person-key-readback) · [人员主档视图](../config/pages/organization/hr-personnel-master/pagedata.json)
 - **包级验证发现一项旧调用合同断链。** `fafd3026a` 的 `PageRuntimeOptions.verifyLoadedSource` 在整组装配之后、向页面交付之前执行。`f6430ff29` 起新宿主使用 `verifyLoad`，旧选项仍公开，但构造器只接入新名。旧私有成员还导致组件包检查报 `TS6133`。兼容方案保留两个公开名，以新名优先选择一个回调，并保留等待后的代次检查。验证需覆盖旧回调拒绝时零交付，以及双名同时传入时只调用一次。[页面运行时](../packages/spark-project-model/src/page/runtime-page.ts) · [宿主代次用例](../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts)

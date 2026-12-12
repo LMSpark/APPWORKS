@@ -2,7 +2,7 @@
 
 # SmartBid 标准动作核对原业务回执
 
-现行第 12、13、15 页的标准按钮执行 `smart-bid.dispatch`。本次配置页能成功运行，工具轮结束或中断时仍可能没有原业务回执。实际三组配置、宿主及渲染器在零命令派发时均显示了提交成功。 [现行回执对照](archive/ledger/ledger-history-part-03.md#smartbid-production-request-and-registration-20261125)
+现行第 12、13、15 页的标准按钮执行 `smart-bid.dispatch`。本次配置页能成功运行，工具轮结束或中断时仍可能没有原业务回执。实际三组配置、宿主及渲染器在零命令派发时均显示了提交成功。 [现行回执对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#smartbid-production-request-and-registration-20261125)
 
 按本轮持续实施与隔离验证授权处理。主仓已接入并完成固定版隔离回归。
 
@@ -18,7 +18,7 @@ Page19 当前发布通道以及原报价、保证金、资料授权和协作登�
 
 Page19 动作 60、61 在 `smart-bid-page-call.ts` 将宿主提供的同一 `AbortSignal` 传给现有动作提交器。`smart-bid-page-call.test.ts` 固定正式工具身份，核对动作、原记录和信号三者随调用交接。共用派发器回归覆盖派发前取消为零写、派发后保留原回执。动作记录与业务摘要服务合同按唯一台账单列，当前修订复用既有提交接口。
 
-标准动作和配置启停复用同一个发布动作提交器确认原业务回执。启停原按钮同时验证没有回执、回传中断、回执原键不符及确认的正对照。轮次完成不足以提示提交成功。命令回执与启停终态分别验收，正式启停终态仍须原发布记录、指针版本和下游配置选择证明。 [挂载反例](archive/ledger/ledger-history-part-01.md#aw03-smartbid-published-action-receipt)
+标准动作和配置启停复用同一个发布动作提交器确认原业务回执。启停原按钮同时验证没有回执、回传中断、回执原键不符及确认的正对照。轮次完成不足以提示提交成功。命令回执与启停终态分别验收，正式启停终态仍须原发布记录、指针版本和下游配置选择证明。 [挂载反例](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#aw03-smartbid-published-action-receipt)
 
 源改动包含共享读取器和 `configuration-release-decision.test.ts` 的实际 Page19 宿主。用同键 P1 挂起、P2 先完成的反例核旧响应拒绝，再核在途时同键业务调用零追加读取、完成后显式再次读取可得 P2、零保存。隔离验收后回归共享登记消费者及全仓门禁。正式配置模型授权、启停命令、原回执和独立重开按唯一台账继续核验。
 

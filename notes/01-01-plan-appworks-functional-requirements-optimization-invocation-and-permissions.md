@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 01-01 · 调用身份、查询与权限
+# 既有取证 01-01 · 调用身份、查询与权限
 
-依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [父计划](01-plan-appworks-functional-requirements-optimization-runtime-contract.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-14](../docs/architecture/appworks-project-planning/plan-tree/06-runtime/06-01-page-runtime.md#w-14)、[W-03](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-02-data-definition.md#w-03)。
+
+依据原工作包职责、当前源码与正式证据推进，对应工作包、用例和前置以父计划为索引。 [专题取证说明](01-plan-appworks-functional-requirements-optimization-runtime-contract.md) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 一、同一次调用的边界
 
@@ -68,11 +70,11 @@ G-02 由产品与架构负责人在 AT-06 定版前按说明书 §8 确认规则
 
 | 复验对象 | 现状与验收边界 |
 | --- | --- |
-| 正式 Join 和层级输出 | 2026-11-04 的受控实服记录证实扁平 Join 一对多及分页。有纯 LEFT ON 未匹配时返回零行的反例，须与业务子过滤排除分开。仅外键的历史对照，独立查询读到 2 父、7 子，层级响应却缺子集合。仅补正式 JoinFilter 后两种层级输出取到预期 3＋4 子行，根总数仍未报告。上述证据限原样本和部署版本。 [扁平 Join 留存](archive/ledger/ledger-history-part-07.md#2026-11-04-公开join实服与标准组件验收匹配路径已核整卡继续) · [Foreign 留存](archive/ledger/ledger-history-part-07.md#2026-11-04-foreign层级运行协议工位implementing) |
+| 正式 Join 和层级输出 | 2026-11-04 的受控实服记录证实扁平 Join 一对多及分页。有纯 LEFT ON 未匹配时返回零行的反例，须与业务子过滤排除分开。仅外键的历史对照，独立查询读到 2 父、7 子，层级响应却缺子集合。仅补正式 JoinFilter 后两种层级输出取到预期 3＋4 子行，根总数仍未报告。上述证据限原样本和部署版本。 [扁平 Join 留存](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-07.md#2026-11-04-公开join实服与标准组件验收匹配路径已核整卡继续) · [Foreign 留存](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-07.md#2026-11-04-foreign层级运行协议工位implementing) |
 | 父行切换和空子项 | 同次父查询用精确原行引用选择直属子项，避免用重复父业务键猜匹配。隔离对照在两种层级输出中都把缺子成员和显式空数组接为零行且子总数未报告；根结果可同时为完整。非法空值、单对象及非对象数组成员会使当前父读取失败，旧子读证明失效。各层服务授权、未选父行、缺子成员及完整空集分别取证。 [父结果读取](../packages/spark-data/src/strategies/query/read-result-delegate.ts) · [关联和原父行回归](../tests/runtime/data-space/formal-owner/results/data-space-join-query.test.ts) |
 | 定义校验到实际调用 | 现行定义校验可接受独立 `scopeFilter` 的派生子视图，而实际子查询把常驻过滤纳入本次参数后会拒绝，业务请求为零。验同一个命名定义经设计保存前校验、独立重开和实际读取；消费需要另设过滤时回到声明该路径的正式父查询。父配置、当前行和子投影代次变化时另验拒绝旧结果。 [派生子来源](../packages/spark-data/src/query/data-view-parent-result.ts) · [实际读取封包](../packages/spark-data/src/strategies/request/query-load-delegate.ts) |
 | 页面调用输入与预览 | 预览将参数交给声明查询的视图。实际 PageRuntime 的首装与按需装配都向派生子视图合并同一场景入参，导致子读取在派发前被拒。隔离移除子视图收到的输入后，子链以一次根 HTTP 正常消费。验普通视图原输入、父视图正式参数和子结果回读各自生效。 [实际页面调用](../packages/spark-project-model/src/page/runtime-page.ts) · [预览参数](../src/platform-adapters/data-space/view-design/preview/query-preview.ts) |
-| 已保存原生定义和获准发布 | 留存原生设计器曾保存、独立读回并消费双子及孙级 Navigation、单直属模型的 HierarchyData，切换和刷新子视图不增加派发，最终恢复原文件并清理独占样本。当前仓内登记文件未发现明示的该类业务绑定，动态发布待核。工作 Plan v1、v2 的隔离重开会同时丢失 `children` 和 `parentResult`，造成子视图独立查询。按原生文件、工作 Plan 和现行发布各自取证。 [原生实服切片](archive/ledger/ledger-history-part-07.md#2026-11-04-原生层级查询实服完整crudd工位实施中) · [05-01 工作 Plan 复验](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md#三本轮隔离复验与独立接续) |
+| 已保存原生定义和获准发布 | 留存原生设计器曾保存、独立读回并消费双子及孙级 Navigation、单直属模型的 HierarchyData，切换和刷新子视图不增加派发，最终恢复原文件并清理独占样本。当前仓内登记文件未发现明示的该类业务绑定，动态发布待核。工作 Plan v1、v2 的隔离重开会同时丢失 `children` 和 `parentResult`，造成子视图独立查询。按原生文件、工作 Plan 和现行发布各自取证。 [原生实服切片](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-07.md#2026-11-04-原生层级查询实服完整crudd工位实施中) · [05-01 工作 Plan 复验](05-01-plan-appworks-functional-requirements-optimization-data-space-design.md#三本轮隔离复验与独立接续) |
 
 ### 子字段、整树上限与标准表恢复
 

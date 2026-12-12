@@ -2,20 +2,19 @@
 
 ## 项目主入口与执行记录
 
-- **AppWorks 现行主计划**从[新项目计划树](../docs/architecture/appworks-project-planning/project-governance-plan-tree.md)进入。
-- **实施和专项取证**从[唯一实施台账](data-space-retirement-ledger.md)接续，按[逐项承接索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md)直达对应的原章节。
-- **历史归档**查[计划留存与归档清单](../docs/architecture/appworks-project-planning/plan-retention-review.md)，其中逐份登记实体位置和留存理由。
+- **新方案**从唯一的[编号计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)进入，按阶段和工作包组织。
+- **既有执行与取证**从[唯一实施台账](data-space-retirement-ledger.md)接续。按[工作包承接索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#5-既有执行与取证资料)定位仍在使用的原章节。
+- **退役计划与历史台账**从[已推送的 Git 保底提交](https://github.com/LMSpark/spark-view-vue/commit/492238393258a6ed01c0599d993687de73f97a89)回查。可用 `git show <提交>:<原路径>` 在主仓读取原文。
 
 ## 文件收录与用途
 
-`notes/` 保存过程证据，不是产品真源。合同、规约和架构事实见 [docs/README.md](../docs/README.md)。
+`notes/` 保存现行执行与过程证据。合同、规约和架构事实见 [docs/README.md](../docs/README.md)。方案、计划和代码各保留当前使用的一份，历史以 Git 提交保底。历史文档中的本机产物路径用于定位已留存的原件。
 
 | 类别 | 命名 | 生命周期 |
 |---|---|---|
-| 实施台账 | `data-space-retirement-ledger.md` | 长期。只保留长期目标、推进看板和归档索引；新批次与交接写在看板里，已收口的历史证据在 [archive/ledger/](archive/ledger/ledger-history-part-01.md)（共 12 块，原文切出） |
+| 实施台账 | `data-space-retirement-ledger.md` | 继续维护长期目标、推进看板和正式取证。已收口的 12 卷历史原文从[固定 Git 提交](https://github.com/LMSpark/spark-view-vue/tree/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger)查阅。 |
 | 计划 | `plan-<主题>.md`，首行 `状态：draft / approved / implementing / blocked / superseded / 完成` | 完成并记入度量后按 [AGENTS.md](../AGENTS.md) 第 8 节清理 |
-| 研读 | `research-<主题>.md`，首行 `状态：research`（或 `完成` / `superseded`） | 结论迁入合同或知识库后归档 |
+| 研读 | `research-<主题>.md`，首行 `状态：research`（或 `完成` / `superseded`） | 结论已有正式承接且原文完成 Git 保底后，按需要清理当前文件。 |
 | 度量 | `ai-code-metrics.md` | 长期。条目目前不按时间顺序排列，按季度滚动前须先整理顺序 |
-| 归档 | `archive/**` | 不再更新的原文切片，仍可作历史证据引用，是否现行以当前源码与实服回读为准 |
 
 文件名不带日期；日期写入正文。新增研读和计划必须写状态行。

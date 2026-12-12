@@ -2,14 +2,14 @@
 
 # 应用导航失败后的执行域恢复
 
-目标是在跨应用或应用目录切换失败时，使当前地址、已装配的导航、页面实例与正式请求作用域重新一致，并保持旧查询结果失效。运行中从实际页面入口到最终路由提交只保留一个切换流程。启动直链也须验收，按其独立的前置条件处理。 [唯一实施台账](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+目标是在跨应用或应用目录切换失败时，使当前地址、已装配的导航、页面实例与正式请求作用域重新一致，并保持旧查询结果失效。运行中从实际页面入口到最终路由提交只保留一个切换流程。启动直链也须验收，按其独立的前置条件处理。 [唯一实施台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
 ## 当前实现与反例
 
 1. `ApplicationNavigationGuard` 在进入前校验待办编辑，通过平台正式目录和导航根读取提交目标应用。平台签发的 receipt 约束会话、应用与选择意图的当前性。
-2. 守卫在目标应用已经持久化后，释放原系统页实例和配置页运行时，再异步刷新导航。已有探针在目标导航读取环节注入异常，证明原地址和旧导航仍属来源应用而请求头已切到目标。生产 `main.ts` 同时传入 `preAuthNavTree`。按当前 `DynamicRouter` 分支，最新刷新失败会提交公开树并清理原应用路由，之后才抛出原错误。两种路由注册条件都要覆盖。 [失败探针](archive/ledger/ledger-history-part-02.md#dimension-source-scope-20261125)
+2. 守卫在目标应用已经持久化后，释放原系统页实例和配置页运行时，再异步刷新导航。已有探针在目标导航读取环节注入异常，证明原地址和旧导航仍属来源应用而请求头已切到目标。生产 `main.ts` 同时传入 `preAuthNavTree`。按当前 `DynamicRouter` 分支，最新刷新失败会提交公开树并清理原应用路由，之后才抛出原错误。两种路由注册条件都要覆盖。 [失败探针](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#dimension-source-scope-20261125)
 3. 应用选择的 store 已有执行域代次。重新选择来源应用即便回到同一应用 ID，也应重新查询并装配 PageRuntime，不能恢复旧数据、旧权限或旧写入凭据。
-4. 目录按钮、顶栏、跨应用页签和企业默认应用先走 `App.vue` 注入的 `switchAndReload()`，再执行真正的路由导航。该流程在刷新失败时判断壳自己的 `projectSwitchIntent`，随后可重新选择来源。直接路由守卫使用另一个控制器。隔离环境用实际壳、守卫、导航同步与带公开树的动态路由复现两例。经壳选择 B 并等待刷新时，直接路由已稳定提交 C，B 的迟到失败仍把选择序列变为 B、C、A、C。直接进入 B 且刷新失败时，A 的地址仍在，匹配记录由一条变为零，装配导航清空，正式请求作用域仍指向 B。 [运行证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+4. 目录按钮、顶栏、跨应用页签和企业默认应用先走 `App.vue` 注入的 `switchAndReload()`，再执行真正的路由导航。该流程在刷新失败时判断壳自己的 `projectSwitchIntent`，随后可重新选择来源。直接路由守卫使用另一个控制器。隔离环境用实际壳、守卫、导航同步与带公开树的动态路由复现两例。经壳选择 B 并等待刷新时，直接路由已稳定提交 C，B 的迟到失败仍把选择序列变为 B、C、A、C。直接进入 B 且刷新失败时，A 的地址仍在，匹配记录由一条变为零，装配导航清空，正式请求作用域仍指向 B。 [运行证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 5. `DynamicRouter` 在注册后可能主动对当前地址执行 `router.replace()`。它经过同一入口守卫。系统页释放期间还会清除旧 `nodeId`，同 URL 本身不能证明系统页 owner 恢复。当前安装的 Vue Router 5.1.0 在普通 push 的守卫重定向中沿用原请求的 `force`，守卫返回值里的 `force: true` 无法保证同址重匹配。恢复验收须看到实际的新路由记录、身份决议和新实例。
 
 ## 第一阶段 统一运行中的应用切换
@@ -42,13 +42,13 @@
 - [ ] 实施前记录主仓和 `pnpm run typecheck`。先构造真实 `DynamicRouter` 且带 `preAuthNavTree` 的失败例，断言原 URL、已提交导航、请求域和系统页状态。再复现壳切换 B 期间直接路由切 C，B 迟到时不得重新选择 A。对照纯守卫夹具和壳内连续调用，明确覆盖缺口。
 - [ ] 对应用 A→B、目录→应用、应用→企业目录、应用→平台工作台分别验证成功与失败。成功经同一意图提交目标地址、正式节点和请求域。失败复核原错误、是否发起恢复、最终已提交路由、当次 DataView 查询和回退后的正式主键。源应用恢复失败时，目录请求无 `X-AppId`。同址入口单独验证挂载和权限，不能用 `currentRoute` 字符串相同代替。
 - [ ] 覆盖脏页拒绝、切换时新增编辑、旧执行域查询晚到、恢复读目录晚到、当前及旧会话交错。保持旧实例失效及当前 401 处理条件。迟到 401 自身的宿主清理缺口沿[认证代际补充方案](plan-platform-session-generation.md)处理，这一阶段不改传输。
-- [ ] 运行守卫、壳、默认应用、页签、正式维度和 DataView 专项，补 `spark-app` 包类型检查和适用测试，再跑根 `pnpm run verify` 和 `pnpm run test:run`。正式目录到目标蓝图再回原行的实服路径作为独立后续证据。同步记录[唯一实施台账](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)。
+- [ ] 运行守卫、壳、默认应用、页签、正式维度和 DataView 专项，补 `spark-app` 包类型检查和适用测试，再跑根 `pnpm run verify` 和 `pnpm run test:run`。正式目录到目标蓝图再回原行的实服路径作为独立后续证据。同步记录[唯一实施台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)。
 
 <a id="catalog-runtime-scope"></a>
 
 ### 无应用场景的代次边界（隔离实施）
 
-隔离探针已复现，选中应用会阻止普通目录场景重新装配，先前装配的 DataView 仍可查询及接收迟到结果。选中再退出应用后，旧装配也可能完成。主仓 `main` 保留已有改动，改前根类型检查退出 0。 [唯一台账证据](archive/ledger/ledger-history-part-02.md#catalog-runtime-application-generation-20261125)
+隔离探针已复现，选中应用会阻止普通目录场景重新装配，先前装配的 DataView 仍可查询及接收迟到结果。选中再退出应用后，旧装配也可能完成。主仓 `main` 保留已有改动，改前根类型检查退出 0。 [唯一台账证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#catalog-runtime-application-generation-20261125)
 
 - 评审 `src/platform-adapters/data-space/lowcode-data-space-runtime.ts` 及其运行时装配。为实际进入无应用页面的场景捕获认证身份和应用代次，将同一失效判断用于场景装配、DataView owner 派发和响应接纳。先核对数据库目录现有做法，保持已选应用中按合同允许的目录发现调用和其他消费者的作用域。无应用请求继续省略 `X-AppId`，当前人权限继续由服务决定。
 - 对常规模型验证选择应用、选后返回、切换时挂起装配或查询、更换登录人、同人续期以及新实例独立重开。派发前失效应为零请求，派发后失效不得采纳旧结果或引起重发。按原捕获边界保留已派发保存的核验责任。在实际壳的系统页跳转中核对 PageRuntime 释放和新实例查询。受托入口授权与跨企业实服回读另按正式合同验收。
@@ -61,11 +61,11 @@
 
 按本轮隔离授权进入主仓。父节点与系统页主场景按同一授权导航到页面装配链验收。跨应用失败恢复与启动直链保留各自的实施和验收阶段。
 
-配置页和原生页进入同一蓝图分支后，父页如有自身页面目标、已发布且通过当前人授权，保持原页面类型、`nodeId`、完整路径及场景。子关系只负责组织菜单，子项各自通过同一授权交集。无自身页面目标的分组仍按现有容器规则选择可用子页。 [唯一台账证据](archive/ledger/ledger-history-part-01.md#authorized-parent-route-with-child-20261125)
+配置页和原生页进入同一蓝图分支后，父页如有自身页面目标、已发布且通过当前人授权，保持原页面类型、`nodeId`、完整路径及场景。子关系只负责组织菜单，子项各自通过同一授权交集。无自身页面目标的分组仍按现有容器规则选择可用子页。 [唯一台账证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#authorized-parent-route-with-child-20261125)
 
 应用的根级入口由顶栏呈现，进入有子项的父页后，默认将该层子树投影到侧栏。同一区域由最靠根的已选层提供子树，较深层靠组件递归呈现。顶栏按现有 `flat` 和继承 placement 规则递归暴露确实显示的子项，按同一集合识别选择。原生页菜单始终使用正式节点 ID，父页失去末个可见子项后，与同路径兄弟页仍分别渲染、选择和高亮。沿用标准菜单已有的标题选择能力。 [区域投影](../packages/spark-app/src/navigation/useNavigation.ts#L245) [侧栏递归](../src/layout/AppSidebar.vue#L69)
 
-隔离候选用 `cfg:` 和 `vue:` 保留父页路由类型，侧栏递归展示可路由父项，顶栏按原 placement 提供标题选择及子菜单。3 文件、74 项通过。扩展的 4 项对照核实父子配置工具和场景、原生父实例、撤销子授权后保持父页、关闭后的独立重开。后续在主仓落实并回归真实 SmartBid 入口。 [定向证据](archive/ledger/ledger-history-part-01.md#authorized-parent-route-with-child-20261125)
+隔离候选用 `cfg:` 和 `vue:` 保留父页路由类型，侧栏递归展示可路由父项，顶栏按原 placement 提供标题选择及子菜单。3 文件、74 项通过。扩展的 4 项对照核实父子配置工具和场景、原生父实例、撤销子授权后保持父页、关闭后的独立重开。后续在主仓落实并回归真实 SmartBid 入口。 [定向证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#authorized-parent-route-with-child-20261125)
 
 | 文件 | 职责及拟改内容 |
 | --- | --- |
@@ -86,9 +86,9 @@
 
 `main.ts` 在 `SparkApp.start()` 前从浏览器地址选择应用，初始 `DynamicRouter.registerRoutes()` 在 `beforeMount` 安装守卫前运行。这一阶段先确认失败后需保留的原始链接、错误信息与目录落点，再验证应用目录、启动路由及挂载要改变的文件范围。没有已提交页面的启动不能照搬运行中来源回退。覆盖未登录、跨应用直链、已有会话刷新、目标导航失败和可恢复的深链重试。第一阶段的运行时证据不核销该阶段。
 
-启动隔离反例已验证目标选择失败和首次导航失败。两例仍显示目标地址，仅能打开启动错误页。选择失败时实际执行域仍为来源应用。首次导航失败时实际执行域已切到目标。两例均未读取目录。接续候选以公开树初次注册路由，安装正常守卫后用浏览器原地址发起首次导航。仅初始状态没有已提交应用导航时，目标选择失败也允许装配正式无应用目录。目录有已登记页面才提交；失败到目录时保留初始 `redirectedFrom` 与原错误。合法直链按原 `path/query/hash` 装配；登录后按现有入口处理恢复。 [启动反例](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+启动隔离反例已验证目标选择失败和首次导航失败。两例仍显示目标地址，仅能打开启动错误页。选择失败时实际执行域仍为来源应用。首次导航失败时实际执行域已切到目标。两例均未读取目录。接续候选以公开树初次注册路由，安装正常守卫后用浏览器原地址发起首次导航。仅初始状态没有已提交应用导航时，目标选择失败也允许装配正式无应用目录。目录有已登记页面才提交；失败到目录时保留初始 `redirectedFrom` 与原错误。合法直链按原 `path/query/hash` 装配；登录后按现有入口处理恢复。 [启动反例](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
-`main.ts` 删除守卫前的应用预选择和手动改历史路径，保留真实应用和公开页的运行装配。`DynamicRouter` 对尚未导航的合成 `START_LOCATION` 跳过当前页重匹配，对已正常提交的页面保留迟注册重匹配。`ProjectNavigationGuard` 仅在首次启动且没有已装配应用时处理前置选择失败，目录读取失败则保留错误。启动接线已随 `0a02ae27a` 进入远端，后续浏览器历史修订随 `736f6dcce` 进入远端。原轮次的真实启动器隔离五项及联合根门禁已通过。本轮复验应用选择、原路由及动态登记的三套共 77 项通过。部署版仍须按唯一台账验证正式导航、执行域和独立重开。失败后的原地址保留在本次路由重定向中。未登录先走公开入口，登录沿企业落地合同。 [回归证据](archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
+`main.ts` 删除守卫前的应用预选择和手动改历史路径，保留真实应用和公开页的运行装配。`DynamicRouter` 对尚未导航的合成 `START_LOCATION` 跳过当前页重匹配，对已正常提交的页面保留迟注册重匹配。`ProjectNavigationGuard` 仅在首次启动且没有已装配应用时处理前置选择失败，目录读取失败则保留错误。启动接线已随 `0a02ae27a` 进入远端，后续浏览器历史修订随 `736f6dcce` 进入远端。原轮次的真实启动器隔离五项及联合根门禁已通过。本轮复验应用选择、原路由及动态登记的三套共 77 项通过。部署版仍须按唯一台账验证正式导航、执行域和独立重开。失败后的原地址保留在本次路由重定向中。未登录先走公开入口，登录沿企业落地合同。 [回归证据](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-01.md#application-navigation-entry-ownership-20261125)
 
 ### 2026-12-06 应用切换的实际浏览器复验
 

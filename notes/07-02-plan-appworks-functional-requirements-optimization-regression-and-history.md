@@ -1,8 +1,10 @@
 状态：draft
 
-# 计划 07-02 · 回归判定与迭代记录
+# 既有取证 07-02 · 回归判定与迭代记录
 
-本任务与第 01–06 分支的具体用例配套。 [归档父计划](archive/plans/07-plan-appworks-functional-requirements-optimization-integration-acceptance.md) · [归档总计划](archive/plans/plan-appworks-functional-requirements-optimization.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+既有专项执行和取证资料。现行承接工作包为 [W-21](../docs/architecture/appworks-project-planning/plan-tree/08-regression/08-01-plan-verification.md#w-21)、[W-22](../docs/architecture/appworks-project-planning/plan-tree/08-regression/08-02-delivery-evidence.md#w-22)。
+
+本任务与第 01–06 分支的具体用例配套。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 ## 复验入口及证据范围
 
@@ -866,7 +868,7 @@ PC 与移动的挂载对照在模拟前置独立业务回执后取消审批。�
 
 历史整组通过记录与当前候选的待复验状态分别标示。旧门禁对同用例不同失败栈只给相同分类。新门禁取可对账到原报告测试文件的仓内栈帧。六组内存回包覆盖绝对路径、文件 URL、仓内相对路径、畸形 URL 后的有效栈帧、外部栈帧及无栈。前四组取得对应路径和行列，后两组显示未定位。未输出错误正文或外部路径。两项登记延迟反例的实际 Vitest JSON 也取得各自测试文件内的栈帧。另核无函数名的异步绝对路径与文件 URL，两者均可定位，异步外部路径仍拒绝。该对照只记录内存挂载现场，历史整组失败的位置仍未定位。 [失败诊断和测试收集](07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md#复核测试文件收集)
 
-AT-12 的 D99 样本在新实例按原账号、绑定键读到唯一 ACTIVE/RUNTIME 关系，模型未登记可用目标字段，专用目标请求为业务 403。恢复计划按实际可读字段留局部 E2，整个运行绑定与业务应用分项仍待验。目标由服务确认正式键和本人权限，实际导航及首笔查询按原目标独立核验，绑、改、撤另按原操作取回执。复验以同键关系读回但目标 403 为负例，门禁拒绝旧措辞及四项内存删弱。 [D99 原关系和目标拒绝](archive/ledger/ledger-history-part-03.md#d99-miniapp-runtime-binding-target) · [AT-12 正式分项](../docs/architecture/appworks-functional-requirements.md#at-12-原调用与渠道关系分项)
+AT-12 的 D99 样本在新实例按原账号、绑定键读到唯一 ACTIVE/RUNTIME 关系，模型未登记可用目标字段，专用目标请求为业务 403。恢复计划按实际可读字段留局部 E2，整个运行绑定与业务应用分项仍待验。目标由服务确认正式键和本人权限，实际导航及首笔查询按原目标独立核验，绑、改、撤另按原操作取回执。复验以同键关系读回但目标 403 为负例，门禁拒绝旧措辞及四项内存删弱。 [D99 原关系和目标拒绝](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#d99-miniapp-runtime-binding-target) · [AT-12 正式分项](../docs/architecture/appworks-functional-requirements.md#at-12-原调用与渠道关系分项)
 
 第三次整组收集并执行 182 份，逐文件用例及 Vitest 退出码校验通过，执行结束时输入摘要由 `f93e289a726bfca80a7f7e16f1605771a72abf158d55f514649fb2e5194b9e05` 变为 `533737491bca2102148daf504b164490af552e379690244c659476ac0f640419`。外层门禁退出 1，未签用例身份与整组执行摘要。按运行时段的文件改动时间核对，唯一更新的是未跟踪的平台业务评审稿。当前源码、配置和测试没有该稿的执行消费者。07-03 将该未跟踪评审稿随文档核验；一旦进入 Git 跟踪，其内容重新纳入执行输入。其他执行输入与 182 份测试路径保持原范围，历史拒签结果留存。
 
@@ -910,7 +912,7 @@ A 的留存同版副本重新核过三项入口原字节、2,251 个文件、36 
 
 ## 八十二、工作包入口与 B 阶段恢复
 
-总计划中 20 个工作包直达各自的执行章节，第 03 包分两处承接。复验按每个入口所指章节核本包主责需求，校验 07-04 的 B 阶段已接回 AT-05 独立新增许可及仅受托时的零业务派发。实施台账第 02 包阶段列留待按说明书 7.2 对账。 [工作包入口](archive/plans/plan-appworks-functional-requirements-optimization.md#二专题分工与编号覆盖) · [B 阶段取证](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md#一有材料的分项先验)
+总计划中 20 个工作包直达各自的执行章节，第 03 包分两处承接。复验按每个入口所指章节核本包主责需求，校验 07-04 的 B 阶段已接回 AT-05 独立新增许可及仅受托时的零业务派发。实施台账第 02 包阶段列留待按说明书 7.2 对账。 [工作包入口](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#1-既有-20-个实施包) · [B 阶段取证](07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md#一有材料的分项先验)
 
 六项内存反例均被拒绝，覆盖分派遗漏、同文件错章、越分支、PDF 用例误链、B 验收漏链和台账隐藏行。187 份关联测试的收集范围和执行输入指纹保持一致，沿用现有 4,963 项 E1 执行凭据。
 
@@ -934,7 +936,7 @@ G-20 由 02-01 核阶段 A 原应用与入口，05 按其交接结果核配置�
 
 ## 八十六、逐用例执行导航及历史凭据对账
 
-总计划的主责用例列从 19 个 AT 直达 31 处子计划章节。按原分工核对本专题所承担的关联需求；开通与并行配置、原批次、整项删除、页面及 Agent 交付、投标分期与实际办理和受控命令各自保留执行入口。 [总计划用例列](archive/plans/plan-appworks-functional-requirements-optimization.md#二专题分工与编号覆盖)
+总计划的主责用例列从 19 个 AT 直达 31 处子计划章节。按原分工核对本专题所承担的关联需求；开通与并行配置、原批次、整项删除、页面及 Agent 交付、投标分期与实际办理和受控命令各自保留执行入口。 [总计划用例列](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#1-既有-20-个实施包)
 
 两个早期候选合并索引，原收集、定向和整组实际范围分别留证。四处旧记录改按原时点取证，原执行摘要与当前凭据各自回查。七项内存反例均被拒绝。187 份测试路径和执行输入与原执行范围一致。 [复核原执行凭据](07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md#复核原执行凭据)
 
@@ -944,7 +946,7 @@ G-20 由 02-01 核阶段 A 原应用与入口，05 按其交接结果核配置�
 
 ## 八十八、已知差距的逐项恢复入口
 
-总计划的 22 项差距直达 30 处补证章节。字典、维度、编码分别接回自己的正式对象，G-12 渠道主责与日志承接独立取证。补 G-13 缺失规则、G-15 监控图徽标和 G-19 受控 AI 及适用平台写入的待验边界。八项内存反例分别核恢复错链、漏分项与证据越界，均拒绝。 [总计划差距列](archive/plans/plan-appworks-functional-requirements-optimization.md#二专题分工与编号覆盖)
+总计划的 22 项差距直达 30 处补证章节。字典、维度、编码分别接回自己的正式对象，G-12 渠道主责与日志承接独立取证。补 G-13 缺失规则、G-15 监控图徽标和 G-19 受控 AI 及适用平台写入的待验边界。八项内存反例分别核恢复错链、漏分项与证据越界，均拒绝。 [总计划差距列](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md#1-既有-20-个实施包)
 
 ## 八十九、计划树交付复核
 

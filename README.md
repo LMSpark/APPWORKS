@@ -2,7 +2,7 @@
 
 > SPARK 融合平台的应用工场，面向 Vue 3 和 Element Plus，内置数据视图、权限策略和受约束的 AI 配置生成能力
 
-**AppWorks 现行项目策划**从[新项目计划树](docs/architecture/appworks-project-planning/project-governance-plan-tree.md)进入。[完整策划资料](docs/architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。
+**AppWorks 现行项目策划**从[新项目计划树](docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)进入。[完整策划资料](docs/architecture/appworks-project-planning/README.md)覆盖多租户应用建设、发布、运行与运维。
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-6.0-blue.svg)](https://www.typescriptlang.org/)
 [![Vue 3](https://img.shields.io/badge/Vue-3.5-brightgreen.svg)](https://vuejs.org/)

@@ -344,13 +344,13 @@ I1核验期间，可并行建设不依赖正式采用的编辑、解析和制件
 | 域负责人、业务复核人／协作与复验 | 能从退回项查到责任人、修订版本、复验依据及结论。接收任务、销项、批准各有出处 | 缺复验证据时问题保持未决，由原责任域接手，相关阻断项继续约束放行 |
 | 项目交付负责人、运维负责人／办理与运行记录 | 接收方原凭据配实际批次，从同批文件位置或同次平台栏反查原文，依规则核截止。中断项交有查询权的经办人。 | 移去全部接收凭据，送达待核。仅移去同批成员或字段关联，保留接收事实、相应内容归属待核。原操作无法定位时停重发，向渠道查证。 |
 
-**Page11 原保存与当前已保存草稿。** 主仓宿主依本次原查询核正式版本及规范化正文。同版同内容、不同版及同版内容差异分别呈现。当前版本缺失或不可读时，只返回已取得的原回执，本地编辑单独标记。实际发布宿主的隔离对照已覆盖八种组合和零业务重发。正式验收仍须从独立会话按原请求取得回执，并按原版本回读正文及下游产物。 [唯一台账对照](../../../notes/archive/ledger/ledger-history-part-02.md#d849-page11-draft-version-readback-20261125)
+**Page11 原保存与当前已保存草稿。** 主仓宿主依本次原查询核正式版本及规范化正文。同版同内容、不同版及同版内容差异分别呈现。当前版本缺失或不可读时，只返回已取得的原回执，本地编辑单独标记。实际发布宿主的隔离对照已覆盖八种组合和零业务重发。正式验收仍须从独立会话按原请求取得回执，并按原版本回读正文及下游产物。 [唯一台账对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#d849-page11-draft-version-readback-20261125)
 
 <a id="production-request-and-registration-proof"></a>
 
-**Page12 制件与登记的现行证据。** 主仓候选制件准备已在首个异步读取前固定原修订、内容根证明和嵌套输出选项。第 12、13、15 页的共用动作只有收到原业务回执才显示提交成功，原轮次中断时显示待核验。Page12 工作规则的原制作结果回查、签后件与纸件前置仍需正式生产宿主和服务承接。 [唯一台账对照](../../../notes/archive/ledger/ledger-history-part-03.md#smartbid-production-request-and-registration-20261125) [共用动作入口](../../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts)
+**Page12 制件与登记的现行证据。** 主仓候选制件准备已在首个异步读取前固定原修订、内容根证明和嵌套输出选项。第 12、13、15 页的共用动作只有收到原业务回执才显示提交成功，原轮次中断时显示待核验。Page12 工作规则的原制作结果回查、签后件与纸件前置仍需正式生产宿主和服务承接。 [唯一台账对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#smartbid-production-request-and-registration-20261125) [共用动作入口](../../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts)
 
-**D849 资料及递交的发布前置。** 先对正式空间的模型、当前人可读权限和命名视图，再发布并独立开启原工具。实服证据由唯一台账维护。 [发布依赖核对](../../../notes/archive/ledger/ledger-history-part-03.md#d849-published-scenario-dependencies-20261125)
+**D849 资料及递交的发布前置。** 先对正式空间的模型、当前人可读权限和命名视图，再发布并独立开启原工具。实服证据由唯一台账维护。 [发布依赖核对](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#d849-published-scenario-dependencies-20261125)
 
 | 入口 | 模型及视图 | 通过条件 |
 |---|---|---|
@@ -382,7 +382,7 @@ I1核验期间，可并行建设不依赖正式采用的编辑、解析和制件
 
 三个原支撑节点按[取用与恢复](scope-blueprint.md#support-records)验收，新增21按[配置启停](../contracts/configuration-process.md#bid-config-release)验收。使用下列样本检查各次消费的先后关系。
 
-**Page19 启停的交付顺序。** 按正式数据空间、发布实例、决定来源、条件提交、下游消费逐段交付。当前 D849 的正式工作模型目录和两个独立发布实例均已核对，三张启停查询视图仍待模型登记和发布。 [唯一台账](../../../notes/archive/ledger/ledger-history-part-02.md#smartbid-original-registration-query-generation-20261127)
+**Page19 启停的交付顺序。** 按正式数据空间、发布实例、决定来源、条件提交、下游消费逐段交付。当前 D849 的正式工作模型目录和两个独立发布实例均已核对，三张启停查询视图仍待模型登记和发布。 [唯一台账](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-02.md#smartbid-original-registration-query-generation-20261127)
 
 | 责任方 | 交付及验收 |
 |---|---|
@@ -416,11 +416,11 @@ SPARK AI 在当前会话根实例及可达类型内按目录发现 ClassModel。
 
 <a id="page18-owner-evidence"></a>
 
-**当前 Page18 隔离证据。** 实际 ClassModel 方法已核对原请求及完整实参。同一运行实例已有原请求进入命令 owner 时，再次触发会在开轮前拒绝。工具回传失败时保留已确认的原回执。原宿主可核对本次派发结果并访问原实参与回执。独立重开通过路由取得的交接记录标为待正式来源复核，返工保留试次线索并等待原证据。实服执行端实参、正式回执和独立重开仍按以下条件验收。 [唯一台账对照](../../../notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125)
+**当前 Page18 隔离证据。** 实际 ClassModel 方法已核对原请求及完整实参。同一运行实例已有原请求进入命令 owner 时，再次触发会在开轮前拒绝。工具回传失败时保留已确认的原回执。原宿主可核对本次派发结果并访问原实参与回执。独立重开通过路由取得的交接记录标为待正式来源复核，返工保留试次线索并等待原证据。实服执行端实参、正式回执和独立重开仍按以下条件验收。 [唯一台账对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125)
 
 - 派发前按原试次核同版方法及实参映射。未声明的替换在进入业务 owner 前停止。零值、空值、数组顺序、授权输入和允许的类型转换按方法合同校验。
 - 回读须能独立定位原请求及执行端实参，区分待发、实发和未知。按同一轮次比对执行端参数、原返回、工具回传及其摘要。只持待发摘要时，交待核范围。
-- 同一原试次在摘要、工具调用及回传各阶段保持一次受理。对同键重触发、同轮重复工具、等价参数与同键输入冲突，核轮次和业务派发次数、原命令行与正式请求键关系。服务责任方提供原请求唯一受理、状态及精确回读合同，独立重开验证同键动作无重发。 [重复及并发对照](../../../notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125)
+- 同一原试次在摘要、工具调用及回传各阶段保持一次受理。对同键重触发、同轮重复工具、等价参数与同键输入冲突，核轮次和业务派发次数、原命令行与正式请求键关系。服务责任方提供原请求唯一受理、状态及精确回读合同，独立重开验证同键动作无重发。 [重复及并发对照](https://github.com/LMSpark/spark-view-vue/blob/492238393258a6ed01c0599d993687de73f97a89/notes/archive/ledger/ledger-history-part-03.md#smartbid-page18-original-request-continuity-20261125)
 - 分别核对命令已确认但工具回传中断、命令未派发和命令结果未知。已确认保留原回执，未决只查原请求。独立重开与下游采用前再核当前人读取权和原动作回执，验零业务重发。
 
 **第三阶段退回验收**使用业务动作编号。混编稿只沿实际采用的 AI 句段或字段反查实例、实发与原返回，商务批准数据沿原批准链核实。

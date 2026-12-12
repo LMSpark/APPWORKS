@@ -7,7 +7,7 @@
 | 基线 | 核验依据 | 核验对象 |
 | --- | --- | --- |
 | 业务功能与数据 | [功能需求](appworks-platform-functional-requirements.md)、[业务数据链路](appworks-business-dataflow-design.md)、[宿主合同](host-contract-and-data-transfer.md) | 五级宿主，创建宿主、运行企业与数据宿主，蓝图节点及其导航配置，Vue 与配置页面，本次调用、资源来源和正式结果。 |
-| 包职责与复用 | [功能包边界](capability-packages.md)、[包项目规划](platform-capability-projects.md)、[公共能力方案](shared-platform-capabilities.md) | P01～P19 与组合宿主的职责、直接依赖、公共能力及各应用独立业务数据。 |
+| 包职责与复用 | [包项目职责与依赖](platform-capability-projects.md#3-各包项目的职责输入输出和依赖)、[公共能力方案](shared-platform-capabilities.md) | P01～P19 与组合宿主的职责、直接依赖、公共能力及各应用独立业务数据。 |
 | 需求、计划与验收 | [需求追踪矩阵](requirements-traceability.md)、[阶段与验收计划](delivery-plan.md)、[项目治理计划树](plan-tree/00-appworks-plan.md) | T-01～T-33、I-01～I-08、A-01～A-17。计划树按正式编号引用，业务语义和验收要求从源文档读取。 |
 | 授权与实施范围 | 仓库根规约、正式实施台账、获批工作令及[项目治理正式合同条件](project-governance-contracts.md) | 计划审查依据、允许实施的明确范围、实际服务业务前置、缺口与复验方式。 |
 | 既有执行和证据 | [既有计划与验收衔接](project-governance-integration.md)、[逐项承接索引](legacy-acceptance-crosswalk.md) | 仍在使用的执行和取证资料对应的 W、A–F 和 SmartBid 的原验收分项、历史凭据的适用条件。 |

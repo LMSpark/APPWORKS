@@ -3,13 +3,13 @@
  * 职责：计算字段定义的删除预览、原批次提交及精确回读（无独立命令类 FSM）。
  * 边界：不删除物理字段或自动改写引用；数据权限、暂存及写入归原DataView/DataSet。
  */
-import {buildDataViewKey, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataSetCommandStatus, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceFieldOutput} from '../field/field-output'
 import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelDependencies} from '../model/model-dependencies'
 import {LowcodeDataSpaceFieldRemoveReferences} from './field-remove-references'
 
-export type FieldRemoveStatus = 'idle' | 'previewing' | 'ready' | 'staged' | 'saving' | 'unknown' | 'readback' | 'different'
+export type FieldRemoveStatus = DataSetCommandStatus | 'staged'
 
 export type FieldRemoveFlow = {
   status: FieldRemoveStatus
@@ -100,12 +100,7 @@ function assertPermission(host: FieldRemoveHost): void {
 }
 
 function flowStatus(host: FieldRemoveHost): FieldRemoveStatus {
-  const {flow, source} = host
-  if (flow.status === 'saving' || flow.status === 'previewing') return flow.status
-  if (flow.status === 'readback' || flow.status === 'different') return flow.status
-  if (flow.status !== 'idle' && source.hasUnconfirmedSave) return 'unknown'
-  if (flow.status === 'unknown') return 'unknown'
-  return flow.status
+  return resolveDataSetCommandStatus(host.flow.status, [host.source])
 }
 
 export function fieldRemoveGetState(host: FieldRemoveHost) {

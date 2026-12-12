@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 功能目标和语义 | [业务功能需求](appworks-platform-functional-requirements.md)、[业务数据链](appworks-business-dataflow-design.md) | 以目标、数据归属和交接为范围基线。 |
 | 调用与数据交接 | [宿主合同](host-contract-and-data-transfer.md) | 核同一应用的节点、两种页面、标准组件、正式资源及下游结果。 |
-| 项目边界 | [包职责](capability-packages.md)、[包项目规划](platform-capability-projects.md) | 查唯一责任、适用依赖和真实消费者。按需能力按场景纳入。 |
+| 项目边界 | [包项目职责和依赖](platform-capability-projects.md#3-各包项目的职责输入输出和依赖) | 查唯一责任、适用依赖和真实消费者。按需能力按场景纳入。 |
 | 阶段和验收 | [需求追踪](requirements-traceability.md)、[迭代及验收卡](delivery-plan.md) | 需求选出应交内容，按适用版本、范围和证据验收。 |
 | 工程规则与已有工作令 | [仓库规约](../../../AGENTS.md)、[唯一实施台账](../../../notes/data-space-retirement-ledger.md) | 组包、实施、写入、合并、发布及签收分别按已批准范围执行。 |
 

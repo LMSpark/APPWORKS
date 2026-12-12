@@ -21,14 +21,7 @@
   "src/platform-adapters/data-space/model-source/model/model-edit-session.ts": {
     "command-status": 2
   },
-  "src/platform-adapters/data-space/model-source/removal/field-remove-session.ts": {
-    "command-status": 5
-  },
-  "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts": {
-    "command-status": 5
-  },
   "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts": {
-    "command-status": 5,
     "static-copy": 1
   },
   "src/platform-adapters/data-space/model-source/source/model-source-edit-session-types.ts": {

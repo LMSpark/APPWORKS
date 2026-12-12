@@ -1,9 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {getPublicScenarioResource, resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
+import {listRepositoryScenarioResources, resolveSystemScenarioResource} from '@/registries/system-scenario-registry'
 import {readRepositoryScenarioText} from '@/platform-adapters/resources/repository/scenarios/resource'
 import registeredScenarios from '../../../../config/pages/system-scenarios.json'
+import {assertUniqueRepositoryScenarioKeys} from '../../../../tools/vite-plugin-repository-scenarios'
 
 const scenarioIds = [
   '8D1AB14DD8277F3E7017CD38F77B09FD',
@@ -17,13 +18,24 @@ const scenarioIds = [
   '868E62F90DB8118C74CDC9F6BCA61157',
 ]
 
+const registeredRows = [
+  ...Object.entries(registeredScenarios.scenarios.system).map(([name, resource]) => ({name, ...resource, scope: 'system'})),
+  ...Object.entries(registeredScenarios.scenarios.public).map(([name, resource]) => ({name, ...resource, scope: 'public'})),
+]
+
 describe('repository-backed system scenario resources', () => {
-  it.each(registeredScenarios.scenarios)('bundles registered $name under its formal scenario identity', async entry => {
+  it('rejects repeated source keys before JSON import can overwrite a registration', () => {
+    const source = '{"scenarios":{"system":{"scene":{},"scene":{}}}}'
+    expect(() => assertUniqueRepositoryScenarioKeys(source)).toThrow('登记键重复 scene')
+    expect(() => assertUniqueRepositoryScenarioKeys(JSON.stringify(registeredScenarios))).not.toThrow()
+  })
+
+  it.each(registeredRows)('bundles registered $name under its formal scenario identity', async entry => {
     vi.stubEnv('DEV', false)
     const host = vi.fn(() => {throw Error('bundled repository scenarios must not query the development host')})
     vi.stubGlobal('fetch', host)
     const resource = entry.scope === 'public'
-      ? getPublicScenarioResource('platformLogin')
+      ? listRepositoryScenarioResources().find(resource => resource.name === entry.name)
       : resolveSystemScenarioResource(entry.scenarioId)
     expect(resource).toMatchObject({name: entry.name, scenarioId: entry.scenarioId, resourceId: entry.resourceId, path: entry.path})
     if (!resource) throw Error(`Missing repository scenario ${entry.name}`)

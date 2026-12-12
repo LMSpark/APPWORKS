@@ -95,7 +95,8 @@ function createFilePicker(options?: PageBrowseFilesOptions): Promise<PageSelecte
   })
 }
 
-function normalizeSelectorKeys(value: PageSelectEntitiesOptions['currentValue'] | undefined): string[] {
+/** 按页面选项值合同统一整理初始键和提示框输入。 */
+export function normalizePageSelectorKeys(value: PageSelectEntitiesOptions['currentValue'] | undefined): string[] {
   if (Array.isArray(value)) return value.map(item => String(item))
   if (typeof value === 'string') {
     if (!value.trim()) return []
@@ -111,7 +112,7 @@ function selectFallbackEntities(options: PageSelectEntitiesOptions): PageSelecto
   if (typeof window === 'undefined' || typeof window.prompt !== 'function') return null
 
   const title = options.title ?? `选择${options.entityName ?? '项目'}`
-  const defaultValue = normalizeSelectorKeys(options.currentValue).join(', ')
+  const defaultValue = normalizePageSelectorKeys(options.currentValue).join(', ')
   const message = [
     title,
     candidates.map(option => `${option.label} (${String(option.value)})`).join('\n'),
@@ -121,7 +122,7 @@ function selectFallbackEntities(options: PageSelectEntitiesOptions): PageSelecto
   const input = window.prompt(message, defaultValue)
   if (input === null) return null
 
-  const selectedKeys = normalizeSelectorKeys(input)
+  const selectedKeys = normalizePageSelectorKeys(input)
   const matched = candidates.filter(option => selectedKeys.includes(String(option.value)))
   if (options.multiple === true) return matched
   const firstMatch = matched[0]

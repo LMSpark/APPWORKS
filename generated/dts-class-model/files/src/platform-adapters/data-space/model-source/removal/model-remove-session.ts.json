@@ -11,7 +11,6 @@
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "LowcodeDataSpaceModelRemovalFilePlan",
-      "ModelRemoveStatus",
       "ModelRemoveFlow",
       "ModelRemoveLifecycle",
       "ModelRemoveHost",
@@ -146,27 +145,13 @@
         }
       }
     },
-    "ModelRemoveStatus": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "ModelRemoveStatus",
-      "enum": [
-        "idle",
-        "previewing",
-        "ready",
-        "saving",
-        "unknown",
-        "readback",
-        "different",
-        "configuration"
-      ]
-    },
     "ModelRemoveFlow": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "ModelRemoveFlow",
       "properties": {
         "status": {
-          "$ref": "#/$defs/ModelRemoveStatus"
+          "$ref": "../model-source-shared.ts.json#/$defs/ModelChangeStatus"
         },
         "entries": {
           "type": "array",
@@ -414,7 +399,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T08:42:45.826Z",
+  "generatedAt": "2026-12-12T01:58:32.087Z",
   "models": {
     "Removal": {
       "name": "Removal",
@@ -554,55 +539,12 @@
         }
       }
     },
-    "ModelRemoveStatus": {
-      "name": "ModelRemoveStatus",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'different' | 'configuration'",
-        "declarationRelations": [
-          {
-            "kind": "union",
-            "typeText": "'idle'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'previewing'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'ready'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'saving'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'unknown'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'readback'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'different'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'configuration'"
-          }
-        ],
-        "members": {}
-      }
-    },
     "ModelRemoveFlow": {
       "name": "ModelRemoveFlow",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    status: ModelRemoveStatus;\n    entries: Removal[];\n    staged: Set<Removal>;\n    baseline: string;\n    name: string;\n    confirmed: boolean;\n    databaseComplete: boolean;\n    filePlan: LowcodeDataSpaceModelRemovalFilePlan | null;\n    verification: Array<{\n        table: string;\n        id: string;\n        result: string;\n    }>;\n    recoveryCapture?: DataSpaceDefinitionCaptureBatch;\n    verifiedSnapshot: string;\n    recoverySignatures?: ModelRemoveRecoverySignatures;\n}",
+        "declarationTypeText": "{\n    status: ModelChangeStatus;\n    entries: Removal[];\n    staged: Set<Removal>;\n    baseline: string;\n    name: string;\n    confirmed: boolean;\n    databaseComplete: boolean;\n    filePlan: LowcodeDataSpaceModelRemovalFilePlan | null;\n    verification: Array<{\n        table: string;\n        id: string;\n        result: string;\n    }>;\n    recoveryCapture?: DataSpaceDefinitionCaptureBatch;\n    verifiedSnapshot: string;\n    recoverySignatures?: ModelRemoveRecoverySignatures;\n}",
         "members": {
           "attributes": [
             {

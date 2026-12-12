@@ -26,11 +26,11 @@
         "idle",
         "previewing",
         "ready",
-        "staged",
         "saving",
         "unknown",
         "readback",
-        "different"
+        "different",
+        "staged"
       ]
     },
     "FieldRemoveFlow": {
@@ -336,46 +336,23 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T08:42:45.820Z",
+  "generatedAt": "2026-12-12T01:59:20.622Z",
   "models": {
     "FieldRemoveStatus": {
       "name": "FieldRemoveStatus",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "'idle' | 'previewing' | 'ready' | 'staged' | 'saving' | 'unknown' | 'readback' | 'different'",
+        "declarationTypeText": "DataSetCommandStatus | 'staged'",
         "declarationRelations": [
           {
             "kind": "union",
-            "typeText": "'idle'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'previewing'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'ready'"
+            "typeText": "DataSetCommandStatus",
+            "targetName": "DataSetCommandStatus"
           },
           {
             "kind": "union",
             "typeText": "'staged'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'saving'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'unknown'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'readback'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'different'"
           }
         ],
         "members": {}

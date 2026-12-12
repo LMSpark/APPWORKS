@@ -13,7 +13,7 @@
 ## 当前配置
 
 - `navigation/vue-pages.json`：Vue 系统页注册（路径、组件、`scope` 平台/企业/应用层级、分组与顺序），作为路由组件、平台与企业菜单（`src/platform-adapters/application-access/system-navigation.ts` 投影）和设计器页面选项的配置源。
-- `pages/system-scenarios.json`：仓内系统场景登记，按 scenario 身份指向 `config/pages/**/pagedata.json`，不含应用身份。登记场景正文经 SPARK data file DataView executor 读取，开发态可经 SPARK data 保存，构建态只读；未登记场景继续使用各自正式 lowcode 来源，读取失败不互相回退。
+- `pages/system-scenarios.json` 按系统和公开两组登记名称、场景身份和 `pagedata.json` 路径。名称类型、开发宿主与运行时解析都读取这份登记。登记正文由 SPARK Data 的文件 DataView 读取，开发态可保存，构建态只读。未登记场景按自身正式来源读取。
 - `schemas/*.schema.json`：配置协议的 JSON Schema。
 
 用户应用的目录记录、导航与业务页面由其正式 lowcode 来源提供；应用末尾的“应用设计”分组与平台、企业菜单由系统页注册投影，页面数据权限仍由各页正式查询结果决定。页面配置样本只作为迁移与差分证据保存在 `backend-api-contracts/characterization-fixtures/pages-config/`，样本清单见同目录 `manifest.json`，并由 `pnpm run verify:pages-config` 校验。

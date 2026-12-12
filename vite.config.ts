@@ -5,8 +5,9 @@ import { fileURLToPath } from 'node:url'
 import { sparkComponentsPlugin } from './tools/vite-plugin-spark-components'
 import { APPWORKS_ASYNC_COMPONENT_PATHS } from './tools/appworks-component-loading'
 import { classModelStaticPlugin } from './tools/vite-plugin-class-model-static'
-import {repositoryScenarioPlugin} from './tools/vite-plugin-repository-scenarios'
-import systemScenarios from './config/pages/system-scenarios.json'
+import {readFileSync} from 'node:fs'
+import {assertUniqueRepositoryScenarioKeys, repositoryScenarioPlugin} from './tools/vite-plugin-repository-scenarios'
+import {listRepositoryScenarioResources} from './src/registries/system-scenario-registry'
 import {
   COMPONENT_SCAN_PATTERNS,
   COMPONENT_EXCLUDE_PATTERNS,
@@ -71,6 +72,7 @@ function utf8TextResponsePlugin(): Plugin {
 }
 
 export default defineConfig(({ command, mode }) => {
+  assertUniqueRepositoryScenarioKeys(readFileSync(path.resolve(root, 'config/pages/system-scenarios.json'), 'utf8'))
   const env = loadEnv(mode, root, '')
   const lowcodeGatewayUrl = env['LOWCODE_GATEWAY_URL']?.trim()
   if (command === 'serve' && !lowcodeGatewayUrl) {
@@ -150,7 +152,7 @@ export default defineConfig(({ command, mode }) => {
 
     // ClassModel JSON：dev/build 均直接读 generated/dts-class-model（入库 SSOT，便于评审）
     classModelStaticPlugin(),
-    repositoryScenarioPlugin({root, resources: systemScenarios.scenarios}),
+    repositoryScenarioPlugin({root, resources: listRepositoryScenarioResources()}),
   ],
   build: {
     rollupOptions: {

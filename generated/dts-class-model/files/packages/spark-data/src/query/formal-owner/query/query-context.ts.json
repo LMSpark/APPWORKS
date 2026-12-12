@@ -8,7 +8,7 @@
     "packageName": "@spark-appworks/spark-data",
     "modulePath": "query/formal-owner/query/query-context",
     "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-context\n职责：持有原查询快照、行身份与保存基线。\n边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。\nAI用途：从实际查询行消费权限并构造可验证的保存请求。",
-    "jsdocSource": "leading-jsdoc",
+    "jsdocSource": "source-file-jsdoc",
     "symbols": [
       "DataSpaceQueryContext"
     ]
@@ -873,7 +873,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T09:00:16.213Z",
+  "generatedAt": "2026-12-12T01:38:53.734Z",
   "models": {
     "DataSpaceActionState": {
       "name": "DataSpaceActionState",

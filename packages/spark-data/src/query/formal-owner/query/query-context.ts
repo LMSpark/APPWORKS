@@ -4,6 +4,7 @@
  * 边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。
  * AI用途：从实际查询行消费权限并构造可验证的保存请求。
  */
+import {sameQuerySaveValue} from '../../query-save-value'
 import type { DataViewNewRowIdentity } from '../../../data-view/data-view'
 import { canonicalSaveRecoveryValue, saveRecoveryDigest } from '../../../core/save-recovery-evidence'
 import type { DataColumn } from '../../../types'
@@ -459,7 +460,7 @@ export class DataSpaceQueryContext {
       const patch: DataSpaceSaveRow = { [keyField]: original[keyField] }
       for (const [field, value] of Object.entries(row)) {
         if (field === keyField || field === '_pk' || field.startsWith('lingma_sys_') || value === undefined) continue
-        if (!this.sameSaveValue(original[field], value)) patch[field] = value
+        if (!sameQuerySaveValue(original[field], value)) patch[field] = value
       }
       return Object.keys(patch).length > 1 ? [patch] : []
     })
@@ -483,11 +484,6 @@ export class DataSpaceQueryContext {
     if (originals.length > 1) throw new Error(`SPARK 保存行主键在原查询基线中不唯一: ${key}`)
     if (original === undefined) throw new Error(`SPARK 保存未找到唯一原查询基线: ${key}`)
     return original
-  }
-
-  private sameSaveValue(left: unknown, right: unknown): boolean {
-    if (Object.is(left, right)) return true
-    try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
   }
 
   public resolveSaveReceipt(command: DataSpaceSaveReceiptCommand): DataSpaceSaveReceipt {

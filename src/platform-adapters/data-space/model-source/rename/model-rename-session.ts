@@ -3,7 +3,8 @@
  * 职责：预览并提交模型注册名及本空间结构化引用，接续原场景配置保存（无独立命令类 FSM）。
  * 边界：原DataView承担权限与批量保存；未知回执只回读，不重放数据库写入。
  */
-import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import type {ModelChangeStatus} from '../model-source-shared'
+import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -25,10 +26,8 @@ export type ModelRenameFilePlan = Readonly<{
   complete(reconcile: boolean): Promise<void>
 }>
 
-export type ModelRenameStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'different' | 'configuration'
-
 export type ModelRenameFlow = {
-  status: ModelRenameStatus
+  status: ModelChangeStatus
   changes: ModelNameChange[]
   baseline: string
   name: string
@@ -121,17 +120,8 @@ function inputName(host: ModelRenameHost): string {
   return typeof value === 'string' ? value : ''
 }
 
-function flowStatus(host: ModelRenameHost): ModelRenameStatus {
-  const {flow, views} = host
-  if (flow.status === 'saving' || flow.status === 'previewing') return flow.status
-  if (flow.status === 'readback' || flow.status === 'different' || flow.status === 'configuration') return flow.status
-  if (flow.status !== 'idle' && views.some(view => view.hasUnconfirmedSave)) return 'unknown'
-  if (flow.status === 'unknown') return 'unknown'
-  return flow.status
-}
-
 export function modelRenameGetState(host: ModelRenameHost) {
-  const status = flowStatus(host)
+  const status = resolveDataSetCommandStatus(host.flow.status, host.views)
   const {flow, input} = host
   const hasTargetChanges = !!flow.capture?.targets.some(target => target.ids.some(id => target.view.hasEditingChanges(id) || target.view.dirtyTracking.hasPendingChanges(id)))
   return {status, pending: status !== 'idle' || inputName(host) !== input.rows[0]?.['name'], canAbandonNotApplied: flow.capture?.resolution === 'not-applied',
@@ -140,7 +130,7 @@ export function modelRenameGetState(host: ModelRenameHost) {
 }
 
 export async function modelRenamePreview(host: ModelRenameHost): Promise<void> {
-  if (!['idle', 'ready'].includes(flowStatus(host))) throw new Error('请先核验上次改名')
+  if (!['idle', 'ready'].includes(resolveDataSetCommandStatus(host.flow.status, host.views))) throw new Error('请先核验上次改名')
   assertClean(host, false, true); host.flow.status = 'previewing'; host.flow.changes = []; host.flow.file = null; host.changesView.replaceRows([])
   try {
     await host.dependencies.load()
@@ -192,7 +182,7 @@ function modelRenameDiscardOwned(host: ModelRenameHost): void {
 }
 
 export async function modelRenameSave(host: ModelRenameHost): Promise<void> {
-  if (flowStatus(host) !== 'ready' || !host.flow.file) throw new Error('请先预览改名')
+  if (resolveDataSetCommandStatus(host.flow.status, host.views) !== 'ready' || !host.flow.file) throw new Error('请先预览改名')
   const file = host.flow.file
   assertClean(host); host.flow.status = 'saving'
   try {
@@ -287,7 +277,7 @@ async function modelRenameReadback(host: ModelRenameHost): Promise<boolean> {
 }
 
 export async function modelRenameVerify(host: ModelRenameHost, options: Readonly<{discardLocalChanges?: boolean}> = {}): Promise<boolean> {
-  const recovery = flowStatus(host)
+  const recovery = resolveDataSetCommandStatus(host.flow.status, host.views)
   if (!['unknown', 'readback', 'different', 'configuration'].includes(recovery) || !host.flow.file) throw new Error('没有待核验的改名')
   const reconcile = recovery === 'configuration'
   const batch = host.flow.capture
@@ -367,7 +357,7 @@ function modelRenameFinish(host: ModelRenameHost, notifyCompleted = true): void 
 
 export function modelRenameCancel(host: ModelRenameHost): void {
   assertOwner(host)
-  if (!['idle', 'ready'].includes(flowStatus(host))) throw new Error('已派发改名须先核验')
+  if (!['idle', 'ready'].includes(resolveDataSetCommandStatus(host.flow.status, host.views))) throw new Error('已派发改名须先核验')
   modelRenameFinish(host)
 }
 

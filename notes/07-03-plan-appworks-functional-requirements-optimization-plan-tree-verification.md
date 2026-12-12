@@ -2244,6 +2244,9 @@ for (const path of retiredPaths) assert(!existsSync(path), '旧计划仅从 Git 
 
 const newPlanningDirectory = 'docs/architecture/appworks-project-planning';
 assert(!existsSync(newPlanningDirectory + '/project-governance-plan-tree.md'), '现行计划树仅保留 00 总索引');
+assert(!existsSync(newPlanningDirectory + '/capability-packages.md'), '包职责与直接依赖只由包项目主表维护');
+const traceabilityPath = newPlanningDirectory + '/requirements-traceability.md';
+const implementationIndexPath = 'docs/architecture/code-map/README.md';
 const treePath = newPlanningDirectory + '/plan-tree';
 const rootFile = '00-appworks-plan.md';
 const padded = number => String(number).padStart(2, '0');
@@ -2312,8 +2315,33 @@ function verifyCurrentTree() {
   assert.deepEqual(owners.map(row => /<a id="owner-(w-\d{2})"><\/a>/.exec(row[0])?.[1]), workIds.map(id => id.toLowerCase()), '归口表锚点缺失、错指或重复');
   equalSet(owners.flatMap(row => identifiers(row[1], 'T-\\d{2}')), ids('T-', 33), '需求唯一归口');
   equalSet(owners.flatMap(row => identifiers(row[2], 'A-\\d{2}')), ids('A-', 17), '验收唯一归口');
-  equalSet(owners.flatMap(row => identifiers(row[3], 'P\\d{2}|platform-host')), [...ids('P', 19), 'platform-host'], '建设包唯一归口');
+  const projects = [...ids('P', 19), 'platform-host'];
+  equalSet(owners.flatMap(row => identifiers(row[3], 'P\\d{2}|platform-host')), projects, '建设包唯一归口');
+  const ownerByRequirement = new Map(owners.flatMap(row =>
+    identifiers(row[1], 'T-\\d{2}').map(id => [id, namedLinks(row[0])[0].label])));
+  const traceRows = rows(prose(read(traceabilityPath))).filter(row => /^T-\d{2}$/u.test(row[0]));
+  equalSet(traceRows.map(row => row[0]), ownerByRequirement.keys(), '需求追踪矩阵须完整指向唯一归口');
+  for (const row of traceRows) {
+    const owner = ownerByRequirement.get(row[0]);
+    const first = namedLinks(row[7])[0];
+    assert.deepEqual(first, {label: owner, link: 'plan-tree/' + rootFile + '#owner-' + owner.toLowerCase()},
+      row[0] + ' 须直达计划树的唯一归口');
+    const participants = namedLinks(row[2]);
+    assert(participants.length && participants.every(({label, link}) => label === '按需 P12～P19'
+      ? link === 'platform-capability-projects.md#33-适配与按需平台能力'
+      : projects.includes(label) && link === 'platform-capability-projects.md#' + label.toLowerCase()),
+    row[0] + ' 参与项目须引用包项目主表');
+  }
+  const codeRows = rows(section(prose(read(implementationIndexPath)), '## 策划包项目的实施落点', '## 身份')).slice(2);
+  equalSet(codeRows.map(row => namedLinks(row[0])[0]?.label), projects, '包项目实施落点须逐项对账');
+  for (const row of codeRows) {
+    const entry = namedLinks(row[0])[0];
+    assert.equal(entry.link, '../appworks-project-planning/platform-capability-projects.md#' + entry.label.toLowerCase(),
+      entry.label + ' 实施落点须回到包项目主表');
+    assert(namedLinks(row[1]).length && hasText(row[2]), entry.label + ' 缺实现入口或当前边界');
+  }
   console.log('现行计划树通过：1 份总索引，8 份阶段文件，22 份工作包文件，33 项需求、17 张验收卡、19 个包及宿主逐项唯一归口');
+  console.log('策划到实现通过：33 项需求直达唯一工作包归口，20 个包项目和宿主定位当前实现入口');
   return new Map(packageTargets.map(({label, link}) => [label, treePath + '/' + link]));
 }
 
@@ -2397,7 +2425,11 @@ const trackedFiles = new Set(execFileSync('git', ['ls-files', '-z'], {encoding: 
 const newPlanningFiles = execFileSync('git',
   ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', newPlanningDirectory],
   {encoding: 'utf8'}).split('\0').filter(path => /^docs\/architecture\/appworks-project-planning\/[^/]+\.md$/u.test(path) && existsSync(path));
-const newPlanningDocuments = new Map([...newPlanningFiles.map(path => [path, read(path)]), ...treeDocuments]);
+const newPlanningDocuments = new Map([
+  ...newPlanningFiles.map(path => [path, read(path)]),
+  ...treeDocuments,
+  [implementationIndexPath, read(implementationIndexPath)],
+]);
 const delivered = new Set([...checkedDocuments.keys(), ...newPlanningDocuments.keys()]);
 const trackedDirectories = new Set();
 for (const path of trackedFiles) {
@@ -2423,7 +2455,12 @@ for (const [file, content] of linkScopes) {
     assert(delivered.has(workspacePath) || trackedFiles.has(workspacePath) || trackedDirectories.has(workspacePath),
       file + ' 的链接目标未纳入 Git 索引或本轮文档交付：' + link);
     if (fragment && target.endsWith('.md')) assert(anchors(target).has(decodeURIComponent(fragment)), file + ' 缺锚点 ' + link);
-    if (workTargets.has(label)) assert.equal(workspacePath + '#' + decodeURIComponent(fragment ?? ''), workTargets.get(label), file + ' 的工作包标签与直达目标不一致：' + label);
+    if (workTargets.has(label)) {
+      const actual = workspacePath + '#' + decodeURIComponent(fragment ?? '');
+      const owner = treePath + '/' + rootFile + '#owner-' + label.toLowerCase();
+      assert(actual === workTargets.get(label) || (file === traceabilityPath && actual === owner),
+        file + ' 的工作包标签与直达目标不一致：' + label);
+    }
     if (fragment && !target.endsWith('.md')) {
       const sourceLines = /^L(\d+)(?:-L(\d+))?$/u.exec(decodeURIComponent(fragment));
       if (sourceLines) {

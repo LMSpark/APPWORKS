@@ -3,7 +3,8 @@
  * 职责：预览并删除一个正式模型及其字段、直接关系，逐项确认回执与回读（无独立命令类 FSM）。
  * 边界：数据和权限仍归原DataView；不跨入独立功能标签体系改删配置。
  */
-import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import type {ModelChangeStatus} from '../model-source-shared'
+import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -51,12 +52,7 @@ function targetDraftSignaturesMatch(signatures: ModelRemoveRecoverySignatures['t
 function removalDraftState(view: DataView, ignored: ReadonlySet<string>): string {
   const ids = new Set<string>([...view.dirtyTracking.pendingCreateIds, ...view.dirtyTracking.dirtyRowIds, ...view.dirtyTracking.pendingDeleteIds].map(String))
   for (const row of view.rows) {const id = view.getPkKey(row); if (id !== undefined && view.hasEditingChanges(id)) ids.add(String(id))}
-  return JSON.stringify([...ids].filter(id => !ignored.has(id)).sort().map(id => {
-    const row = view.dirtyTracking.getPendingDeleteSnapshot(id) ?? view.getEditingRow(id)
-      ?? view.rows.find(item => String(view.getPkKey(item)) === id)
-    return [id, view.getEditingPatch(id), row ? view.dirtyTracking.getDiff(id, row) : undefined,
-      view.dirtyTracking.isPendingCreate(id), view.dirtyTracking.isPendingDelete(id)]
-  }))
+  return definitionTargetDraftSignature(view, [...ids].filter(id => !ignored.has(id)).sort())
 }
 
 function watchRemovalEdits(host: ModelRemoveHost): {assertUnchanged(): void; dispose(): void} {
@@ -75,10 +71,8 @@ export type LowcodeDataSpaceModelRemovalFilePlan = Readonly<{
   complete(reconcile: boolean): Promise<void>
 }>
 
-export type ModelRemoveStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'different' | 'configuration'
-
 export type ModelRemoveFlow = {
-  status: ModelRemoveStatus
+  status: ModelChangeStatus
   entries: Removal[]
   staged: Set<Removal>
   baseline: string
@@ -175,17 +169,8 @@ function assertPermissions(host: ModelRemoveHost): void {
   }
 }
 
-function flowStatus(host: ModelRemoveHost): ModelRemoveStatus {
-  const {flow, views} = host
-  if (flow.status === 'saving' || flow.status === 'previewing') return flow.status
-  if (flow.status === 'readback' || flow.status === 'different' || flow.status === 'configuration') return flow.status
-  if (flow.status !== 'idle' && views.some(view => view.hasUnconfirmedSave)) return 'unknown'
-  if (flow.status === 'unknown') return 'unknown'
-  return flow.status
-}
-
 export function modelRemoveGetState(host: ModelRemoveHost) {
-  const status = flowStatus(host)
+  const status = resolveDataSetCommandStatus(host.flow.status, host.views)
   const {flow} = host
   return {status, pending: status !== 'idle', preview: flow.entries.length ? {name: flow.name, layout: flow.filePlan?.layout === true,
     records: host.views.map(view => ({table: view.tableName, ids: flow.entries.filter(item => item.view === view).map(item => item.id)})).filter(item => item.ids.length)} : null,
@@ -195,7 +180,7 @@ export function modelRemoveGetState(host: ModelRemoveHost) {
 }
 
 export async function modelRemovePreview(host: ModelRemoveHost): Promise<void> {
-  if (flowStatus(host) !== 'idle') throw new Error('请先处理当前删除操作')
+  if (resolveDataSetCommandStatus(host.flow.status, host.views) !== 'idle') throw new Error('请先处理当前删除操作')
   host.flow.status = 'previewing'
   try {
     assertClean(host, true); await host.dependencies.load()
@@ -216,12 +201,12 @@ function modelRemoveFinish(host: ModelRemoveHost): void {
 
 export function modelRemoveCancel(host: ModelRemoveHost): void {
   assertOwner(host)
-  if (flowStatus(host) !== 'ready') throw new Error('只能取消尚未提交的删除预览')
+  if (resolveDataSetCommandStatus(host.flow.status, host.views) !== 'ready') throw new Error('只能取消尚未提交的删除预览')
   modelRemoveFinish(host)
 }
 
 export async function modelRemoveSave(host: ModelRemoveHost): Promise<boolean> {
-  if (flowStatus(host) !== 'ready') throw new Error('请先预览；未决删除不能重复提交')
+  if (resolveDataSetCommandStatus(host.flow.status, host.views) !== 'ready') throw new Error('请先预览；未决删除不能重复提交')
   host.flow.status = 'saving'
   let filePlan: LowcodeDataSpaceModelRemovalFilePlan | undefined
   let editGuard: ReturnType<typeof watchRemovalEdits> | undefined
@@ -324,7 +309,7 @@ async function modelRemoveCompleteConfiguration(host: ModelRemoveHost, reconcile
 }
 
 export async function modelRemoveVerify(host: ModelRemoveHost): Promise<boolean> {
-  const recovery = flowStatus(host)
+  const recovery = resolveDataSetCommandStatus(host.flow.status, host.views)
   if (!['unknown', 'readback', 'different', 'configuration'].includes(recovery)) throw new Error('没有可核验的删除')
   const reconcile = recovery === 'configuration'
   const capture = host.flow.recoveryCapture

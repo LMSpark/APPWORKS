@@ -1,6 +1,6 @@
 # 公共能力平台化方案
 
-本文提出全新项目中公共能力的业务组织和数据交接方案，配套[功能包与项目边界](capability-packages.md)、[平台能力包项目化规划](platform-capability-projects.md)、[业务功能需求](appworks-platform-functional-requirements.md)和[业务数据链路设计](appworks-business-dataflow-design.md)。它是目标设计，不依据现有代码，不表示已有能力已实现；本轮不制定治理制度。
+本文提出全新项目中公共能力的业务组织和数据交接方案，配套[包项目职责与依赖](platform-capability-projects.md#3-各包项目的职责输入输出和依赖)、[业务功能需求](appworks-platform-functional-requirements.md)和[业务数据链路设计](appworks-business-dataflow-design.md)。它是目标设计，不依据现有代码，不表示已有能力已实现；本轮不制定治理制度。
 
 ## 1. 目标：平台提供能力，应用组合业务
 

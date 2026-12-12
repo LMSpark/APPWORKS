@@ -7,10 +7,11 @@
     "sourceFile": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
     "packageName": "app",
     "modulePath": "platform-adapters/data-space/model-source/model-source-shared",
-    "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：模型来源目录与精确读取共用的字段取值原语：按本次查询字段权限读取来源字段并归一化为标量文本。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
+    "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：统一模型来源字段取值，声明模型配置接续状态。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
     "jsdocSource": "leading-jsdoc",
     "symbols": [
-      "VisibleField"
+      "VisibleField",
+      "ModelChangeStatus"
     ]
   },
   "$defs": {
@@ -41,9 +42,23 @@
         "fieldName"
       ],
       "additionalProperties": false
+    },
+    "ModelChangeStatus": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "ModelChangeStatus",
+      "enum": [
+        "idle",
+        "previewing",
+        "ready",
+        "saving",
+        "unknown",
+        "readback",
+        "different",
+        "configuration"
+      ]
     }
   },
-  "generatedAt": "2026-12-09T04:03:15.790Z",
+  "generatedAt": "2026-12-12T01:58:16.644Z",
   "models": {
     "VisibleField": {
       "name": "VisibleField",
@@ -86,6 +101,26 @@
             }
           ]
         }
+      }
+    },
+    "ModelChangeStatus": {
+      "name": "ModelChangeStatus",
+      "jsdoc": "模型命令完成数据保存后仍可按原候选继续办理配置。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "DataSetCommandStatus | 'configuration'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "DataSetCommandStatus",
+            "targetName": "DataSetCommandStatus"
+          },
+          {
+            "kind": "union",
+            "typeText": "'configuration'"
+          }
+        ],
+        "members": {}
       }
     }
   }

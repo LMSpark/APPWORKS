@@ -8,8 +8,27 @@ import {resolve} from 'node:path'
 import {isIP} from 'node:net'
 import {TLSSocket} from 'node:tls'
 import {normalizePath, type Plugin, type ViteDevServer} from 'vite'
+import ts from 'typescript'
 import {RepositoryScenarioStore, RepositoryScenarioStoreError, type RepositoryScenarioDescriptor} from './repository-scenario-store'
 import {isNonnegativeSafeInteger, REPOSITORY_SCENARIO_ENDPOINT} from '../src/platform-adapters/resources/repository/scenarios/protocol'
+
+/** JSON 导入会覆盖重复字段，开发和构建入口先核登记原文。 */
+export function assertUniqueRepositoryScenarioKeys(source: string): void {
+  const document = ts.parseJsonText('system-scenarios.json', source)
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const keys = new Set<string>()
+      for (const property of node.properties) {
+        if (!ts.isPropertyAssignment(property) || !ts.isStringLiteral(property.name)) continue
+        const key = property.name.text
+        if (keys.has(key)) throw new Error('SYSTEM_SCENARIO_CONFIG_INVALID: 登记键重复 ' + key)
+        keys.add(key)
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(document)
+}
 
 const maximumBodyBytes = 1024 * 1024
 

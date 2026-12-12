@@ -11,7 +11,6 @@
     "jsdocSource": "leading-jsdoc",
     "symbols": [
       "ModelRenameFilePlan",
-      "ModelRenameStatus",
       "ModelRenameFlow",
       "ModelRenameLifecycle",
       "ModelRenameHost",
@@ -70,27 +69,13 @@
         }
       }
     },
-    "ModelRenameStatus": {
-      "$schema": "https://json-schema.org/draft/2020-12/schema",
-      "title": "ModelRenameStatus",
-      "enum": [
-        "idle",
-        "previewing",
-        "ready",
-        "saving",
-        "unknown",
-        "readback",
-        "different",
-        "configuration"
-      ]
-    },
     "ModelRenameFlow": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "type": "object",
       "title": "ModelRenameFlow",
       "properties": {
         "status": {
-          "$ref": "#/$defs/ModelRenameStatus"
+          "$ref": "../model-source-shared.ts.json#/$defs/ModelChangeStatus"
         },
         "changes": {
           "type": "array",
@@ -397,7 +382,7 @@
       }
     }
   },
-  "generatedAt": "2026-12-07T08:42:45.842Z",
+  "generatedAt": "2026-12-12T01:58:32.088Z",
   "models": {
     "ModelRenameFilePlan": {
       "name": "ModelRenameFilePlan",
@@ -471,55 +456,12 @@
         }
       }
     },
-    "ModelRenameStatus": {
-      "name": "ModelRenameStatus",
-      "jsdoc": "",
-      "declarationKind": "typeAlias",
-      "typeAlias": {
-        "declarationTypeText": "'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'different' | 'configuration'",
-        "declarationRelations": [
-          {
-            "kind": "union",
-            "typeText": "'idle'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'previewing'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'ready'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'saving'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'unknown'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'readback'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'different'"
-          },
-          {
-            "kind": "union",
-            "typeText": "'configuration'"
-          }
-        ],
-        "members": {}
-      }
-    },
     "ModelRenameFlow": {
       "name": "ModelRenameFlow",
       "jsdoc": "",
       "declarationKind": "typeAlias",
       "typeAlias": {
-        "declarationTypeText": "{\n    status: ModelRenameStatus;\n    changes: ModelNameChange[];\n    baseline: string;\n    name: string;\n    file: ModelRenameFilePlan | null;\n    capture: DataSpaceDefinitionCaptureBatch | null;\n    captureSignatures: Array<{\n        view: DataView;\n        ids: string[];\n        signature: string;\n    }> | null;\n    verification: Array<{\n        table: string;\n        id: string;\n        property: string;\n        result: string;\n    }>;\n    verified: string;\n}",
+        "declarationTypeText": "{\n    status: ModelChangeStatus;\n    changes: ModelNameChange[];\n    baseline: string;\n    name: string;\n    file: ModelRenameFilePlan | null;\n    capture: DataSpaceDefinitionCaptureBatch | null;\n    captureSignatures: Array<{\n        view: DataView;\n        ids: string[];\n        signature: string;\n    }> | null;\n    verification: Array<{\n        table: string;\n        id: string;\n        property: string;\n        result: string;\n    }>;\n    verified: string;\n}",
         "members": {
           "attributes": [
             {

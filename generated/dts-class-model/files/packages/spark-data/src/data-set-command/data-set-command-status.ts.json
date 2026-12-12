@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:data-set-command/data-set-command-status",
+    "sourcePath": "packages/spark-data/src/data-set-command/data-set-command-status.ts",
+    "sourceFile": "packages/spark-data/src/data-set-command/data-set-command-status.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "data-set-command/data-set-command-status",
+    "jsdoc": "@spark-appworks/spark-data 的 data-set-command/data-set-command-status 模块。\n导出 DtsTypeDeclarationModel symbol: DataSetCommandStatus（共 1 个 symbol）。",
+    "jsdocSource": "inferred",
+    "symbols": [
+      "DataSetCommandStatus"
+    ]
+  },
+  "$defs": {
+    "DataSetCommandStatus": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "DataSetCommandStatus",
+      "enum": [
+        "idle",
+        "previewing",
+        "ready",
+        "saving",
+        "unknown",
+        "readback",
+        "different"
+      ]
+    }
+  },
+  "generatedAt": "2026-12-12T02:04:48.779Z",
+  "models": {
+    "DataSetCommandStatus": {
+      "name": "DataSetCommandStatus",
+      "jsdoc": "当前定义命令的前置、提交与回读状态。调用方可附加自身的交付阶段。",
+      "declarationKind": "typeAlias",
+      "typeAlias": {
+        "declarationTypeText": "'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'different'",
+        "declarationRelations": [
+          {
+            "kind": "union",
+            "typeText": "'idle'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'previewing'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'ready'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'saving'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'unknown'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'readback'"
+          },
+          {
+            "kind": "union",
+            "typeText": "'different'"
+          }
+        ],
+        "members": {}
+      }
+    }
+  }
+}

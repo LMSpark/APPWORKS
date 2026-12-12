@@ -5,6 +5,7 @@
  * 边界：不派发保存、不校验规则、不接纳回执；写入仅限 rebase 对脏追踪的重置。
  */
 
+import {sameQuerySaveValue} from '../../query/query-save-value'
 import { saveRecoveryDigest } from '../../core/save-recovery-evidence'
 import { dataRowFromPartial } from '../../data-view/data-view-rows'
 import type { DataRow } from '../../types'
@@ -274,8 +275,7 @@ export class QuerySaveCaptureDelegate {
   }
 
   sameQuerySaveValue(left: unknown, right: unknown): boolean {
-    if (Object.is(left, right)) return true
-    try { return JSON.stringify(left) === JSON.stringify(right) } catch { return false }
+    return sameQuerySaveValue(left, right)
   }
 
   rebaseQuerySaveDirty(id: string | number, baseline: DataViewQueryRow): void {

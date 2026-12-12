@@ -17,17 +17,16 @@
 | 1 | [平台业务功能需求](appworks-platform-functional-requirements.md) | 平台、企业、应用、页面和标准组件分别服务谁、完成什么功能、交付什么结果？ |
 | 2 | [业务数据链路设计](appworks-business-dataflow-design.md) | 数据从哪里来，由谁维护，如何跨对象交接、保存、回读和实际消费？ |
 | 3 | [宿主合同与数据传递方案](host-contract-and-data-transfer.md) | 节点与页面分别配置什么，页面如何绑定本次视图、组件和动作，两家企业如何复核同一应用？ |
-| 4 | [功能包与项目边界](capability-packages.md) | 如何从零组织能力包、划分责任、约束依赖并支撑 Vue 与配置页面？ |
-| 5 | [平台能力包项目化规划](platform-capability-projects.md) | 按什么项目单元组织公共能力，各项目负责什么、如何依赖和独立交付？ |
-| 6 | [公共能力平台化方案](shared-platform-capabilities.md) | 哪些公共能力由平台统一提供，应用如何引用、配置并验证复用？ |
-| 7 | [业务功能与数据链追踪矩阵](requirements-traceability.md) | 每项功能由哪个包负责，经过哪条数据链，如何验证及追溯下游？ |
-| 8 | [项目阶段与验收计划](delivery-plan.md) | 如何按完整业务阶段推进，明确输入、交付、前置、异常、验收与恢复条件？ |
-| 9 | [项目治理计划](project-governance-plan.md) | 如何分工、排工作令、管理变更、判定阶段出口和移交？ |
-| 10 | [项目治理计划树](plan-tree/00-appworks-plan.md) | 每个需求、验收卡与包项目由哪个工作包归口，如何按前置关系推进？ |
-| 11 | [正式合同与恢复条件](project-governance-contracts.md) | 启用、正式执行及产品治理分别缺什么证据，补足后如何恢复和验收？ |
-| 12 | [治理回归验证](project-governance-regression.md) | 如何核对策划基线、逐轮修订及区分方案与正式交付证据？ |
-| 13 | [既有计划与验收衔接](project-governance-integration.md) | 如何接入另一会话的计划树、历史证据、受阻恢复和 SmartBid 专项验收？ |
-| 14 | [既有任务和取证逐项索引](legacy-acceptance-crosswalk.md) | 每个旧实施包、数据交接、验收用例和差距具体进入哪个工作包？ |
+| 4 | [平台能力包项目化规划](platform-capability-projects.md) | 各包项目及平台宿主负责什么、如何依赖和交付？现有接点从这里进入源码索引。 |
+| 5 | [公共能力平台化方案](shared-platform-capabilities.md) | 哪些公共能力由平台统一提供，应用如何引用、配置并验证复用？ |
+| 6 | [业务功能与数据链追踪矩阵](requirements-traceability.md) | 每项功能由哪个包负责，经过哪条数据链，如何验证及追溯下游？ |
+| 7 | [项目阶段与验收计划](delivery-plan.md) | 如何按完整业务阶段推进，明确输入、交付、前置、异常、验收与恢复条件？ |
+| 8 | [项目治理计划](project-governance-plan.md) | 如何分工、排工作令、管理变更、判定阶段出口和移交？ |
+| 9 | [项目治理计划树](plan-tree/00-appworks-plan.md) | 每个需求、验收卡与包项目由哪个工作包归口，如何按前置关系推进？ |
+| 10 | [正式合同与恢复条件](project-governance-contracts.md) | 启用、正式执行及产品治理分别缺什么证据，补足后如何恢复和验收？ |
+| 11 | [治理回归验证](project-governance-regression.md) | 如何核对策划基线、逐轮修订及区分方案与正式交付证据？ |
+| 12 | [既有计划与验收衔接](project-governance-integration.md) | 如何接续原工作令、历史证据、受阻恢复和 SmartBid 专项验收？ |
+| 13 | [既有任务和取证逐项索引](legacy-acceptance-crosswalk.md) | 每个旧实施包、数据交接、验收用例和差距具体进入哪个工作包？ |
 
 新方案集中在本目录，阶段和工作包按编号进入 `plan-tree/`。业务功能与数据链各有正文，宿主合同说明各层交接。功能包和交付文档引用这些规则，追踪矩阵定位适用工作包和验收卡。既有专项从承接索引进入，退役计划按固定 Git 提交回查。
 

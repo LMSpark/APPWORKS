@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "protocol": "spark-appworks.dts-class-model.bundle",
-  "scannedFileCount": 1824,
+  "scannedFileCount": 1826,
   "files": {
     "backend-api-contracts/common.ts": {
       "file": "files/backend-api-contracts/common.ts.json",
@@ -10010,6 +10010,21 @@
         ]
       }
     },
+    "packages/spark-data/src/data-set-command/data-set-command-status.ts": {
+      "file": "files/packages/spark-data/src/data-set-command/data-set-command-status.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:data-set-command/data-set-command-status",
+        "sourcePath": "packages/spark-data/src/data-set-command/data-set-command-status.ts",
+        "sourceFile": "packages/spark-data/src/data-set-command/data-set-command-status.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "data-set-command/data-set-command-status",
+        "jsdoc": "@spark-appworks/spark-data 的 data-set-command/data-set-command-status 模块。\n导出 DtsTypeDeclarationModel symbol: DataSetCommandStatus（共 1 个 symbol）。",
+        "jsdocSource": "inferred",
+        "symbols": [
+          "DataSetCommandStatus"
+        ]
+      }
+    },
     "packages/spark-data/src/data-set-command/data-set-command-view.ts": {
       "file": "files/packages/spark-data/src/data-set-command/data-set-command-view.ts.json",
       "module": {
@@ -11071,7 +11086,7 @@
         "packageName": "@spark-appworks/spark-data",
         "modulePath": "query/formal-owner/query/query-context",
         "jsdoc": "@module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-context\n职责：持有原查询快照、行身份与保存基线。\n边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。\nAI用途：从实际查询行消费权限并构造可验证的保存请求。",
-        "jsdocSource": "leading-jsdoc",
+        "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "DataSpaceQueryContext"
         ]
@@ -11319,6 +11334,19 @@
           "DataSpaceWireQueryOptions",
           "DataSpaceWireQueryRequest"
         ]
+      }
+    },
+    "packages/spark-data/src/query/query-save-value.ts": {
+      "file": "files/packages/spark-data/src/query/query-save-value.ts.json",
+      "module": {
+        "name": "@spark-appworks/spark-data:query/query-save-value",
+        "sourcePath": "packages/spark-data/src/query/query-save-value.ts",
+        "sourceFile": "packages/spark-data/src/query/query-save-value.ts",
+        "packageName": "@spark-appworks/spark-data",
+        "modulePath": "query/query-save-value",
+        "jsdoc": "按保存值的序列化顺序对账，保留正式对象的原字段顺序。",
+        "jsdocSource": "source-file-jsdoc",
+        "symbols": []
       }
     },
     "packages/spark-data/src/query/resource-relation-definition.ts": {
@@ -15505,10 +15533,11 @@
         "sourceFile": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
         "packageName": "app",
         "modulePath": "platform-adapters/data-space/model-source/model-source-shared",
-        "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：模型来源目录与精确读取共用的字段取值原语：按本次查询字段权限读取来源字段并归一化为标量文本。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
+        "jsdoc": "@module app:lowcode/data-space/model-source/model-source-shared\n职责：统一模型来源字段取值，声明模型配置接续状态。\n边界：只消费调用方传入的正式 DataView 与原始行，不查询、不缓存候选，也不放宽字段读取权限。\nAI用途：排查来源字段为何报“不可读”或“不是标量值”时，用本模块确认唯一读取规则。",
         "jsdocSource": "leading-jsdoc",
         "symbols": [
-          "VisibleField"
+          "VisibleField",
+          "ModelChangeStatus"
         ]
       }
     },
@@ -15706,7 +15735,6 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "LowcodeDataSpaceModelRemovalFilePlan",
-          "ModelRemoveStatus",
           "ModelRemoveFlow",
           "ModelRemoveLifecycle",
           "ModelRemoveHost",
@@ -15759,7 +15787,6 @@
         "jsdocSource": "leading-jsdoc",
         "symbols": [
           "ModelRenameFilePlan",
-          "ModelRenameStatus",
           "ModelRenameFlow",
           "ModelRenameLifecycle",
           "ModelRenameHost",
@@ -20259,7 +20286,7 @@
         "sourceFile": "src/registries/system-scenario-registry.ts",
         "packageName": "app",
         "modulePath": "registries/system-scenario-registry",
-        "jsdoc": "@module app:registries/system-scenario-registry\n职责：登记 AppWorks 系统页使用的仓内场景资源（pagedata），供任一应用及目录作用域按场景身份解析；另登记登录前公开场景。\n边界：只登记资源身份与路径，不携带应用身份、不复制场景正文；场景正文经 SPARK data 仓内文件 DataView 读取。\n公开场景（scope: public）不参与应用/目录作用域解析，只经公开装配入口取用。",
+        "jsdoc": "@module app:registries/system-scenario-registry\n职责：登记 AppWorks 系统页使用的仓内场景资源（pagedata），供任一应用及目录作用域按场景身份解析；另登记登录前公开场景。\n边界：只登记资源身份与路径，不携带应用身份、不复制场景正文；场景正文经 SPARK data 仓内文件 DataView 读取。\n公开分组不参与应用/目录作用域解析，只经公开装配入口取用。",
         "jsdocSource": "source-file-jsdoc",
         "symbols": [
           "SystemScenarioName",
@@ -31190,6 +31217,10 @@
       "sourcePath": "packages/spark-data/src/data-set-command/data-set-command-view.ts",
       "file": "files/packages/spark-data/src/data-set-command/data-set-command-view.ts.json"
     },
+    "DataSetCommandStatus": {
+      "sourcePath": "packages/spark-data/src/data-set-command/data-set-command-status.ts",
+      "file": "files/packages/spark-data/src/data-set-command/data-set-command-status.ts.json"
+    },
     "DataSetCommitSnapshotOptions": {
       "sourcePath": "packages/spark-data/src/dataset/dataset-history.ts",
       "file": "files/packages/spark-data/src/dataset/dataset-history.ts.json"
@@ -34746,6 +34777,10 @@
       "sourcePath": "packages/spark-data/src/strategies/request/mixed-structural-drafts.ts",
       "file": "files/packages/spark-data/src/strategies/request/mixed-structural-drafts.ts.json"
     },
+    "ModelChangeStatus": {
+      "sourcePath": "src/platform-adapters/data-space/model-source/model-source-shared.ts",
+      "file": "files/src/platform-adapters/data-space/model-source/model-source-shared.ts.json"
+    },
     "ModelCreateFlow": {
       "sourcePath": "src/platform-adapters/data-space/model-source/model/model-create-session.ts",
       "file": "files/src/platform-adapters/data-space/model-source/model/model-create-session.ts.json"
@@ -34822,10 +34857,6 @@
       "sourcePath": "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts",
       "file": "files/src/platform-adapters/data-space/model-source/removal/model-remove-session.ts.json"
     },
-    "ModelRemoveStatus": {
-      "sourcePath": "src/platform-adapters/data-space/model-source/removal/model-remove-session.ts",
-      "file": "files/src/platform-adapters/data-space/model-source/removal/model-remove-session.ts.json"
-    },
     "ModelRenameFilePlan": {
       "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts",
       "file": "files/src/platform-adapters/data-space/model-source/rename/model-rename-session.ts.json"
@@ -34853,10 +34884,6 @@
     "ModelRenameReferencesPrepareInput": {
       "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-references.ts",
       "file": "files/src/platform-adapters/data-space/model-source/rename/model-rename-references.ts.json"
-    },
-    "ModelRenameStatus": {
-      "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-session.ts",
-      "file": "files/src/platform-adapters/data-space/model-source/rename/model-rename-session.ts.json"
     },
     "ModelRenameToolsPrepareInput": {
       "sourcePath": "src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts",

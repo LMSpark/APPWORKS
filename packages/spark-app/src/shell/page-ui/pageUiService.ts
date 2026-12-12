@@ -5,15 +5,13 @@
  * AI用途：需要理解应用层如何把路由、服务和组件系统组装起来时，用本模块定位 page-ui/pageUiService。
  */
 import { reactive } from 'vue'
-import type { PageServiceCapability } from '@spark-appworks/spark-component'
+import {normalizePageSelectorKeys, type PageServiceCapability} from '@spark-appworks/spark-component'
 
 type PageDialogOptions = Parameters<PageServiceCapability['showDialog']>[0]
 type PageDialogResult = Awaited<ReturnType<PageServiceCapability['showDialog']>>
 type PageSelectEntitiesOptions = Parameters<PageServiceCapability['selectEntities']>[0]
 type PageSelectorResult = Awaited<ReturnType<PageServiceCapability['selectEntities']>>
 type PageSelectorOption = NonNullable<PageSelectorResult>[number]
-type PageSelectorValue = PageSelectorOption['value']
-type PageSelectorCurrentValue = PageSelectorValue | PageSelectorValue[]
 
 type DialogState = {
   visible: boolean
@@ -70,16 +68,6 @@ const selectorState = reactive<SelectorState>({
 let dialogResolver: ((result: PageDialogResult) => void) | null = null
 let selectorResolver: ((result: PageSelectorResult) => void) | null = null
 
-function normalizeSelectorKeys(value: PageSelectorCurrentValue | undefined): string[] {
-  if (Array.isArray(value)) return value.map(item => String(item))
-  if (typeof value === 'string') {
-    if (!value.trim()) return []
-    return value.split(',').map(item => item.trim()).filter(Boolean)
-  }
-  if (typeof value === 'number' || typeof value === 'boolean') return [String(value)]
-  return []
-}
-
 async function selectEntities(options: PageSelectEntitiesOptions): Promise<PageSelectorResult> {
   const signal = options.signal
   if (signal?.aborted) return null
@@ -96,7 +84,7 @@ async function selectEntities(options: PageSelectEntitiesOptions): Promise<PageS
   selectorState.searchKeyword = ''
   selectorState.selectionStatus = ''
   selectorState.options = options.options?.slice() ?? []
-  selectorState.selectedValues = normalizeSelectorKeys(options.currentValue)
+  selectorState.selectedValues = normalizePageSelectorKeys(options.currentValue)
   return await new Promise<PageSelectorResult>((resolve) => {
     const abort = () => closeAppSelector(requestId)
     selectorResolver = (result) => {

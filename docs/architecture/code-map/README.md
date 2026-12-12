@@ -29,6 +29,36 @@ spark-ai 单独公开 . 、./agent 、./class-model
 
 `spark-utils`、`spark-json-document`、`spark-data`、`spark-project-model` 不导入 Vue。`spark-project-model` 的公共入口导出蓝图、工作区、页面工具和场景资源，不导入 `spark-ai`。`generated/dts-class-model/` 由生成脚本产出，不手改。
 
+## 策划包项目的实施落点
+
+下表记录主仓现行接点。项目目标、职责及依赖由[包项目主表](../appworks-project-planning/platform-capability-projects.md#3-各包项目的职责输入输出和依赖)维护。
+对应实施由[计划树](../appworks-project-planning/plan-tree/00-appworks-plan.md)进入工作包，实际签收和服务证据在[唯一实施台账](../../../notes/data-space-retirement-ledger.md)核验。
+
+| 目标项目 | 当前实现入口 | 当前边界 |
+| --- | --- | --- |
+| [P01](../appworks-project-planning/platform-capability-projects.md#p01) | [spark-utils](../../../packages/spark-utils/package.json) | 公共身份、值和结果原语。 |
+| [P02](../appworks-project-planning/platform-capability-projects.md#p02) | [spark-json-document](../../../packages/spark-json-document/package.json) | 结构化值和 Schema 基础。 |
+| [P03](../appworks-project-planning/platform-capability-projects.md#p03) | [spark-data](../../../packages/spark-data/package.json) · [数据空间装配](04-data-space.md#装配) | 包持有 DataSet、DataTable、DataView，宿主组装正式来源及执行能力。 |
+| [P04](../appworks-project-planning/platform-capability-projects.md#p04) | [spark-project-model](../../../packages/spark-project-model/package.json) · [蓝图工作区](02-application-design.md#蓝图工作区) | 包提供设计与调用模型。正式项目记录写入经宿主装配。 |
+| [P05](../appworks-project-planning/platform-capability-projects.md#p05) | [spark-component](../../../packages/spark-component/package.json) · [组件绑定](03-page-delivery.md#组件绑定) | 标准组件归该包，目录工具的构建产物供运行消费。 |
+| [P06](../appworks-project-planning/platform-capability-projects.md#p06) | [配置页](03-page-delivery.md#配置页) · [原生系统页](03-page-delivery.md#原生系统页) | 调用模型、宿主文件装配、应用壳的运行池和组件渲染器共同交付。当前为跨包组合。 |
+| [P07](../appworks-project-planning/platform-capability-projects.md#p07) | [spark-app](../../../packages/spark-app/package.json) · [应用入口](01-platform-entry.md#一次进入应用) | 应用壳消费宿主装配的导航投影和适用入口。 |
+| [P08](../appworks-project-planning/platform-capability-projects.md#p08) | [spark-ai](../../../packages/spark-ai/package.json) · [领域 AI](02-application-design.md#领域-ai) | AI 内核的实际 manifest 还直接依赖 spark-data。适用范围以代码和调用者为准。 |
+| [P09](../appworks-project-planning/platform-capability-projects.md#p09) | [服务合同台账](../../../backend-api-contracts/README.md) | 维护 wire 合同和消费者索引。正式能力由服务取证。 |
+| [P10](../appworks-project-planning/platform-capability-projects.md#p10) | [资源模块执行适配](05-execution.md#资源模块里的请求) · [应用入口](01-platform-entry.md#代码落点) | 宿主适配保留正式范围。适配是否由 DataView 实际消费按具体调用核对。 |
+| [P11](../appworks-project-planning/platform-capability-projects.md#p11) | [蓝图工作区](02-application-design.md#蓝图工作区) · [数据空间设计会话](02-application-design.md#数据空间设计会话) · [领域 AI](02-application-design.md#领域-ai) | 工作台由宿主页面、工程服务和公共包组合。AI 输出和正式采纳由对应验收卡核对。 |
+| [P12](../appworks-project-planning/platform-capability-projects.md#p12) | [字典资源](../../../src/platform-adapters/resources/structured-config/dictionary/resource.ts) · [维度规则](../../../src/platform-adapters/resources/structured-config/dimension-source/model-rules.ts) | 当前有专题接点。基础数据绑定仍归 P03。 |
+| [P13](../appworks-project-planning/platform-capability-projects.md#p13) | [正式编号分配](../../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts) | 专题维护和正式分配的结果分开取证。 |
+| [P14](../appworks-project-planning/platform-capability-projects.md#p14) | [文件回执](05-execution.md#文件回执) · [仓内文件登记](../../../src/platform-adapters/resources/repository/file-resource-registry.ts) | 场景文件、业务文件及其各自 owner 依正式来源确定。 |
+| [P15](../appworks-project-planning/platform-capability-projects.md#p15) | [Excel 导入](../../../config/pages/semi-structured/excel-import-editor/pagedata.json) | 已有 Excel 专题。通用批量结果仍按正式批次和实际消费者取证。 |
+| [P16](../appworks-project-planning/platform-capability-projects.md#p16) | [数据工作流编辑器](../../../config/pages/structured-config/workflow-editor/pagedata.json) · [流程设计](../../../config/pages/workflow/flow-design/pagedata.json) | 数据流程与人员办理的服务执行状态按正式合同核验。 |
+| [P17](../appworks-project-planning/platform-capability-projects.md#p17) | [办理运行入口](../../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts) | 办理页按原实例和原步骤取证，流程权威状态归正式执行方。 |
+| [P18](../appworks-project-planning/platform-capability-projects.md#p18) | [报表管理场景](../../../config/pages/integration/report-management/pagedata.json) | 已有目录及配置接点。正式模板和 ReportHost 依 [G-11](../appworks-functional-requirements.md#8-需评审确认的事项) 待核。 |
+| [P19](../appworks-project-planning/platform-capability-projects.md#p19) | [外部接口场景](../../../config/pages/integration/api-interface/pagedata.json) · [资源模块执行适配](05-execution.md#资源模块里的请求) | 已有接口和渠道专题，正式外部结果按实际传输与下游消费核验。 |
+| [platform-host](../appworks-project-planning/platform-capability-projects.md#platform-host) | [根应用装配](../../../src/main.ts) | 现有运行宿主组装会话、入口、页面、数据和 AI，目标中的特殊管理应用另按正式启用条件取证。 |
+
+现行 workspace 中只有仓内清单登记的物理包。P12～P19 的对应接点在宿主领域实现内维护。后续实施工作令沿现行接点和已核消费者推进。
+
 ## 身份
 
 这些名字不能互相代替：

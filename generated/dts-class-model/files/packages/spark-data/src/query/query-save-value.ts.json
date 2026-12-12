@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": 3,
+  "module": {
+    "name": "@spark-appworks/spark-data:query/query-save-value",
+    "sourcePath": "packages/spark-data/src/query/query-save-value.ts",
+    "sourceFile": "packages/spark-data/src/query/query-save-value.ts",
+    "packageName": "@spark-appworks/spark-data",
+    "modulePath": "query/query-save-value",
+    "jsdoc": "按保存值的序列化顺序对账，保留正式对象的原字段顺序。",
+    "jsdocSource": "source-file-jsdoc",
+    "symbols": []
+  },
+  "$defs": {},
+  "generatedAt": "2026-12-12T01:38:53.735Z",
+  "models": {}
+}

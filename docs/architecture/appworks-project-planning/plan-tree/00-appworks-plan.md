@@ -2,7 +2,7 @@
 
 **00 总索引。** 这是现行计划的唯一根入口。文件名前缀 `01` 至 `08` 对应阶段，`01-01` 这类前缀表示所属阶段下的工作包。I／W 是稳定的业务追踪编号，先后依赖以工作包实际交接为准。
 
-新方案的目标、范围与变更见[项目治理总案](../project-governance-plan.md)，验收按[阶段及验收卡](../delivery-plan.md)办理。既有工作令和证据按[承接索引](../legacy-acceptance-crosswalk.md)进入对应工作包。
+目标、范围与变更见[项目治理总案](../project-governance-plan.md)，验收按[阶段及验收卡](../delivery-plan.md)办理。包项目的现行源码入口见[实施落点](../../code-map/README.md#策划包项目的实施落点)。既有工作令和证据按[承接索引](../legacy-acceptance-crosswalk.md)进入对应工作包。
 
 ## 1. 阶段索引
 

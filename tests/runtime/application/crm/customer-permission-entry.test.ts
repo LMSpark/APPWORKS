@@ -85,7 +85,7 @@ async function open(hideKey = false, initial = path, http = new ApiBackend()) {
   vi.mocked(loadLowcodeRuntimeScenario).mockImplementation(async command => {
     expect(command.projectId).toBe(projectId)
     expect([scenarioId, transferScenario]).toContain(command.scenarioId)
-    const entry = scenarios.scenarios.find(item => item.scenarioId === transferScenario)
+    const entry = Object.values(scenarios.scenarios.system).find(item => item.scenarioId === transferScenario)
     const source = entry && command.scenarioId === transferScenario ? await scenarioFiles[`../../../../${entry.path}`]?.() : undefined
     const transferIds: Record<string, string> = {pmp_crm_setting: '2CA45D06089F4C448CE9802C6E39C337',
       pmp_customer: 'C9CC66499FC34B7D91A982F04E283455', Base_User_DJ: '0F78011C89104477A3361075B14ACCEB',

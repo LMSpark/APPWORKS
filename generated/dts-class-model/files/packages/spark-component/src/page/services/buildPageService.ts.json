@@ -123,7 +123,7 @@
       "additionalProperties": false
     }
   },
-  "generatedAt": "2026-11-26T15:32:59.781Z",
+  "generatedAt": "2026-12-12T01:38:53.729Z",
   "models": {
     "PageServiceOverrides": {
       "name": "PageServiceOverrides",

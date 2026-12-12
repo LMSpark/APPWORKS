@@ -53,7 +53,7 @@
 
 ## 发布回执
 
-生产注入的是 `resolveLowcodePageNavigationReceipt`，不是 `resolveLowcodePagePublication`。池里只要有回执解析器，就不走 publication 解析。缺 `nodeId` 抛 `PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT`，不返回空。
+生产宿主向页面运行池注入 `resolveLowcodePageNavigationReceipt`，由它装配获准的配置页发布证明。运行池按 `nodeId` 核回执调用身份，缺少该身份时抛 `PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT`。`spark-app` 的通用发布扩展点服务于单独提供发布解析器的宿主。
 
 回执按这个顺序核：会话存在且当前应用等于 `projectId`；蓝图记录存在、已发布到菜单、节点已授权；`cfg:` 目标与授权目标和 `pageId` 一致；蓝图场景等于调用的主场景；`VersionId` 能解析；按版本读 manifest；三份工具文件的 SHA-256 与 manifest 一致。状态是 `AUTH_MISSING`、`IDENTITY_CONFLICT`、`BLUEPRINT_ONLY`、`SCENARIO_MISSING`、`MANIFEST_MISSING` 或 `READY`。
 

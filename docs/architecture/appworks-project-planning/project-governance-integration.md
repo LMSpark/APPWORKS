@@ -18,7 +18,7 @@ AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进�
 
 ## 3. 既有 A–F 验收及受阻接续
 
-先沿[既有分项取证与恢复入口](../../../notes/07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md)确认已有材料、原验收分项及其下一步。新 C 编号指向[正式合同条件](project-governance-contracts.md)。分项首验保留原证据等级及观察范围，整体签收依当次正式候选和各分项原验收条件。
+先沿[既有分项取证与恢复入口](../../../notes/formal-acceptance-recovery.md)确认已有材料、原验收分项及其下一步。新 C 编号指向[正式合同条件](project-governance-contracts.md)。分项首验保留原证据等级及观察范围，整体签收依当次正式候选和各分项原验收条件。
 
 | 既有段 | 适用工作包 | 新合同条件 | 恢复后的证据检查 |
 | --- | --- | --- | --- |
@@ -34,7 +34,7 @@ AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进�
 
 ## 4. SmartBid 专项接入
 
-SmartBid 使用平台的应用交付、正式引用、数据视图与动作合同。它的对象、截止效力、共享和外部递交各自沿[既有业务交接](../../../notes/06-02-plan-appworks-functional-requirements-optimization-page-and-command-handoffs.md)验收。选它参加 W-20 时，仍需与另一个不同应用按相同公共能力合同分别取证。
+SmartBid 使用平台的应用交付、正式引用、数据视图与动作合同。它的对象、截止效力、共享和外部递交各自沿[既有业务交接](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/06-02-plan-appworks-functional-requirements-optimization-page-and-command-handoffs.md)验收。选它参加 W-20 时，仍需与另一个不同应用按相同公共能力合同分别取证。
 
 | 既有交接 | 适用工作包 | 新合同条件 | 保留的专项证据 |
 | --- | --- | --- | --- |
@@ -45,7 +45,7 @@ SmartBid 使用平台的应用交付、正式引用、数据视图与动作合�
 
 ## 5. 证据复用与协作写入
 
-既有会话的工程记录显示，其 E1 原执行覆盖 187 份测试文件和 4,963 项通过用例。后续凭据复核对照执行输入及当前收集身份，测试本体以原次结果为依据。使用该记录须核同一候选、输入、用例集合、范围和运行策略。本轮使用这些记录核证据归属与复用条件。A–F 和 SmartBid 的正式结论沿各自的正式取证入口办理。 [原回归记录](../../../notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) · [原执行凭据复核](../../../notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md#复核原执行凭据)
+既有会话的工程记录显示，其 E1 原执行覆盖 187 份测试文件和 4,963 项通过用例。后续凭据复核对照执行输入及当前收集身份，测试本体以原次结果为依据。使用该记录须核同一候选、输入、用例集合、范围和运行策略。本轮使用这些记录核证据归属与复用条件。A–F 和 SmartBid 的正式结论沿各自的正式取证入口办理。 [原回归记录](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) · [原执行凭据复核](../../../notes/verify-appworks-plan-tree.md#复核原执行凭据)
 
 合并同一文件时先确认共同基线和改动范围，再核主责编号、上下游及验收索引。承接关系变化时同步受影响的证据链接，并按[治理回归验证](project-governance-regression.md)复查。
 

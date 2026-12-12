@@ -1,12 +1,12 @@
 状态：既有取证与现行静态门禁
 
-# 既有取证 07-03 · 计划树复验
+# AppWorks 计划树核验
 
-本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。原计划层级与退役的中层摘要从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。25 份实际取证资料保留当前路径和取证章节，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
+本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。原计划层级与退役的中层摘要从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。旧编号取证章节从已发布 Git 版本回查，实际验收接续见[A–F 取证规程](formal-acceptance-recovery.md)，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
 
 在主仓根目录运行本页命令。默认静态门禁核现行根、阶段和工作包的数字前缀、归属、直达和唯一归口。旧结构、原主责和 FR／DX／AT／G 保留 Git 历史复核，当前证据索引逐项对照历史原章节。活文档和台账 A–F 恢复段的相对链接、锚点及未跟踪交付文档纳入当前校验。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
-编号与功能数据链对照点为 `73a02ffe3` 的 v0.7.0 说明书。保留原功能链的 DX 关系，并登记已复核变动，并逐条保留 v0.7.0 的交接方向。DX-06 补交付至运行，DX-10 保留文件至报表模板以及通用运行两段，Excel 与 PDF 专题文件各按 DX-11、DX-12 承接。原计划 A/B 的 22 项措辞及 8 条交接在 07-02 逐条反查。门禁核判定非空、逐项链接及 A15 的 PDF、报表和审批三条独立承接。注册后的本次认证会话向目录交接（FR-01-01→DX-01）。审批原次恢复交接到原步骤与对象回读（FR-16-03→DX-15）。逻辑视图原次保存核验向获准消费者交接（FR-09-02→DX-09）。维度定义和报表绑定各接到实际消费（FR-07-01→DX-08、FR-15-02→DX-14）。流程监控明确创建人的只读反查（FR-18-02→DX-05）。Excel 模板改由专属交接 DX-11 承接（FR-12-01），通用文件 DX-10 保留外部定位和文件职责。第 5.1 节正式表和联合验收表校验全部 22 条交接各出现一次。交接图的显示名称须与正式工作包一致，授权运行链含 DataTable。AT-08、AT-09 和 AT-15 各保留对 FR-19-03 适用分项的追踪。若用户批准调整分母，随批准决定同步更新对照点。静态结果覆盖文档结构和追踪。业务语义、服务回执和独立回读分别验收。本版 19 个 AT 均包含正式查询、获准写入和下游消费，门禁保留 E2、E3、E4 的分项说明。验收时按各子项的适用等级取证。实际结果进入 [07-02 迭代记录](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md)，A–F 的证据状态留在唯一实施台账。
+编号与功能数据链对照点为 `73a02ffe3` 的 v0.7.0 说明书。保留原功能链的 DX 关系，并登记已复核变动，并逐条保留 v0.7.0 的交接方向。DX-06 补交付至运行，DX-10 保留文件至报表模板以及通用运行两段，Excel 与 PDF 专题文件各按 DX-11、DX-12 承接。原计划 A/B 的 22 项措辞及 8 条交接在 07-02 逐条反查。门禁核判定非空、逐项链接及 A15 的 PDF、报表和审批三条独立承接。注册后的本次认证会话向目录交接（FR-01-01→DX-01）。审批原次恢复交接到原步骤与对象回读（FR-16-03→DX-15）。逻辑视图原次保存核验向获准消费者交接（FR-09-02→DX-09）。维度定义和报表绑定各接到实际消费（FR-07-01→DX-08、FR-15-02→DX-14）。流程监控明确创建人的只读反查（FR-18-02→DX-05）。Excel 模板改由专属交接 DX-11 承接（FR-12-01），通用文件 DX-10 保留外部定位和文件职责。第 5.1 节正式表和联合验收表校验全部 22 条交接各出现一次。交接图的显示名称须与正式工作包一致，授权运行链含 DataTable。AT-08、AT-09 和 AT-15 各保留对 FR-19-03 适用分项的追踪。若用户批准调整分母，随批准决定同步更新对照点。静态结果覆盖文档结构和追踪。业务语义、服务回执和独立回读分别验收。本版 19 个 AT 均包含正式查询、获准写入和下游消费，门禁保留 E2、E3、E4 的分项说明。验收时按各子项的适用等级取证。实际结果进入 [07-02 迭代记录](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md)，A–F 的证据状态留在唯一实施台账。
 
 逐用例保留已复核的验收范围。FR/NFR 追踪以 v0.7.0 为起点，增补 AT-05 的负责人、AT-13 的报表反查、AT-16 的监控反查，以及 AT-08、AT-09、AT-15 各自的共享分项。DX 追踪保留 AT-05 的会话、受托与正式页面消费链，增补 AT-08、AT-09、AT-15 的 DX-03 和 AT-18 受控 AI 阶段的 DX-17。AT-07 的本例范围为 DX-03，委派及使用关系由其他用例核验。按用例比对关系，可发现正反表同时写错或其他用例仍覆盖时的单例断链。另按正式工作包直接比对主责登记，并保留 v0.7.0 的需求行差距回指及跨分支承接。
 
@@ -19,7 +19,7 @@ AT-04 从原验收行直达单次申请、竞争决定、直授和模块撤销�
 候选指纹取当前取证及架构文档、现行规划资料和实施台账的路径与规范换行正文。输出前复读确认候选未变化。历史关联路径和原 E1 执行输入指纹单列。需要沿用 07-02 的原 E1 执行时，另按[原凭据复核](#复核原执行凭据)确认当前输入及用例身份。
 
 ```powershell
-$planFile = 'notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md'
+$planFile = 'notes/verify-appworks-plan-tree.md'
 $candidate = Get-Content -LiteralPath $planFile -Raw -Encoding UTF8
 $code = [regex]::Match($candidate, '(?ms)^```js\r?\n(?<source>.*?)\r?\n^```[ \t]*\r?$')
 if (-not $code.Success) { throw '未找到计划树核验代码' }
@@ -60,6 +60,12 @@ const normalize = text => text.replace(/\r\n/g, '\n');
 const read = path => normalize(readFileSync(path, 'utf8'));
 const readGit = (revision, path) => normalize(execFileSync('git', ['show', revision + ':' + path], {encoding: 'utf8'}));
 const readSnapshot = path => readGit(treeSnapshot, path);
+const evidenceRevision = '8a21ca4c7540e838ef8d77d273131dfc6eb304cb';
+const evidenceLinkPrefix = 'https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/';
+const activeRunbooks = new Map([
+  ['notes/verify-appworks-plan-tree.md', 'notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md'],
+  ['notes/formal-acceptance-recovery.md', 'notes/07-04-plan-appworks-functional-requirements-optimization-blocked-evidence-recovery.md'],
+]);
 const section = (text, begin, end) => {
   const start = text.indexOf(begin), finish = text.indexOf(end, start + 1);
   assert(start >= 0 && finish > start, '缺少文档分节：' + begin + ' → ' + end);
@@ -104,9 +110,9 @@ const expectedName = new RegExp('^(\\d{2})(?:-(\\d{2}))?-' + stem + '-[a-z0-9]+(
 const frozenSeries = execFileSync('git', ['ls-tree', '-r', '-z', '--name-only', treeSnapshot, '--', 'notes'], {encoding: 'utf8'})
   .split('\0').filter(path => /^notes\/[^/]+\.md$/u.test(path) && path.includes(stem));
 assert.equal(frozenSeries.length, 31, '历史系列资料数量');
-const currentEvidencePaths = frozenSeries.filter(path => expectedName.exec(path.split('/').at(-1))?.[2]);
-assert.equal(currentEvidencePaths.length, 25, '现行分项取证资料数量');
-const retiredSummaries = frozenSeries.filter(path => !currentEvidencePaths.includes(path));
+const historicalEvidencePaths = frozenSeries.filter(path => expectedName.exec(path.split('/').at(-1))?.[2]);
+assert.equal(historicalEvidencePaths.length, 25, '历史分项取证资料数量');
+const retiredSummaries = frozenSeries.filter(path => !historicalEvidencePaths.includes(path));
 for (const path of [...frozenSeries, snapshotPath(archivedBranch)]) {
   const file = path.split('/').at(-1);
   const match = expectedName.exec(file);
@@ -2223,9 +2229,9 @@ const directionCount = diagramEdges.reduce((sum, edge) => sum + edge.ids.length,
 console.log('追踪通过：20 个工作包主责、' + caseRows.length + ' 个用例逐项 FR/DX、差距回指及 ' + directionCount + ' 条有向交接');
 
 const headings = new Map();
-const anchors = path => {
+const anchors = (path, load = read) => {
   if (headings.has(path)) return headings.get(path);
-  const text = prose(read(path));
+  const text = prose(load(path));
   const found = new Set();
   for (const match of text.matchAll(/^#{1,6} (.+)$/gm)) {
     const slug = headingSlug(match[1]);
@@ -2237,10 +2243,21 @@ const anchors = path => {
   headings.set(path, found);
   return found;
 };
+function historicalEvidenceTarget(link) {
+  const [target, fragment] = link.split('#', 2);
+  if (!target?.startsWith(evidenceLinkPrefix)) return undefined;
+  const path = decodeURIComponent(target.slice(evidenceLinkPrefix.length));
+  assert(historicalEvidencePaths.includes(path), 'Git 取证路径不属于原编号资料：' + link);
+  const targetAnchors = anchors(evidenceRevision + ':' + path, () => readGit(evidenceRevision, path));
+  assert(!fragment || targetAnchors.has(decodeURIComponent(fragment)), 'Git 取证章节不存在：' + link);
+  return fragment ? path + '#' + decodeURIComponent(fragment) : path;
+}
 let checkedLinks = 0;
+let checkedGitEvidenceLinks = 0;
 const testPath = /\.(?:test|spec)\.[cm]?[jt]sx?$/u;
-const retiredPaths = [...archiveNames.flatMap(name => [historicalPath(name), snapshotPath(name)]), ...retiredSummaries];
+const retiredPaths = [...archiveNames.flatMap(name => [historicalPath(name), snapshotPath(name)]), ...retiredSummaries, ...historicalEvidencePaths];
 for (const path of retiredPaths) assert(!existsSync(path), '旧计划仅从 Git 读取，工作区仍有退役入口：' + path);
+assert(!existsSync('notes/archive'), '历史资料从 Git 查阅，工作区仍有 notes/archive');
 
 const newPlanningDirectory = 'docs/architecture/appworks-project-planning';
 assert(!existsSync(newPlanningDirectory + '/project-governance-plan-tree.md'), '现行计划树仅保留 00 总索引');
@@ -2359,7 +2376,10 @@ function verifyCurrentEvidenceRoutes() {
   const routeIdentity = (source, link) => {
     const [path, anchor] = link.split('#', 2);
     assert(path && anchor, '取证入口必须指向原材料的具体章节：' + link);
-    return relative(repo, resolve(dirname(source), decodeURIComponent(path))).replaceAll('\\', '/') + '#' + decodeURIComponent(anchor);
+    const historicTarget = historicalEvidenceTarget(link);
+    if (historicTarget) return historicTarget;
+    const localPath = relative(repo, resolve(dirname(source), decodeURIComponent(path))).replaceAll('\\', '/');
+    return (activeRunbooks.get(localPath) ?? localPath) + '#' + decodeURIComponent(anchor);
   };
   for (const [index, {pattern, groups, routes}] of columns.entries()) {
     const historic = new Map();
@@ -2387,17 +2407,10 @@ function verifyCurrentEvidenceRoutes() {
 
 const workTargets = verifyCurrentTree();
 verifyCurrentEvidenceRoutes();
-const currentSeries = readdirSync('notes').filter(name => expectedName.test(name)).map(historicalPath);
-equalSet(currentSeries, currentEvidencePaths, '当前分项取证资料与历史路径不一致');
-const activeEvidence = new Map(currentSeries.map(path => [path, read(path)]));
-for (const [path, content] of activeEvidence) {
-  const [, branch, task] = expectedName.exec(path.split('/').at(-1));
-  const id = task ? branch + '-' + task : branch;
-  const body = prose(content);
-  const headings = [...body.matchAll(/^# (.+)$/gm)];
-  assert(headings.length === 1 && headings[0][1].startsWith('既有取证 ' + id + ' · '), path + ' 取证标题或编号错误');
-  assert(!/^## 任务计划$/m.test(body) && !namedLinks(body).some(({label}) => /^(?:父计划|总计划|系列总计划|系列总索引|系列索引|归档父计划|归档总计划)$/u.test(label)), path + ' 仍有退役的父子计划入口');
-}
+const currentSeries = readdirSync('notes').filter(name => expectedName.test(name));
+assert.deepEqual(currentSeries, [], '工作区保留了旧编号计划资料');
+const activeEvidence = new Map([...activeRunbooks.keys()].map(path => [path, read(path)]));
+const retainedEvidence = new Map(historicalEvidencePaths.map(path => [path, readGit(evidenceRevision, path)]));
 const liveLedger = read(ledgerPath);
 const liveLedgerRecovery = section(liveLedger, '### G2 退出时的 A–F 恢复条件', '**等待正式验收材料。**');
 const checkedDocuments = new Map([
@@ -2416,7 +2429,8 @@ const testReferences = documents => new Set([...documents].flatMap(([file, conte
   .map(link => relative(repo, resolve(dirname(file), decodeURIComponent(link.split('#')[0]))).replaceAll('\\', '/'))
   .filter(path => testPath.test(path))));
 const referencedTests = testReferences(historicalDocuments);
-equalSet(testReferences(checkedDocuments), referencedTests, '当前取证资料引用的工程路径与 Git 历史清单不一致');
+const currentReferenceDocuments = new Map([...retainedEvidence, [specPath, read(specPath)], [architecturePath, read(architecturePath)]]);
+equalSet(testReferences(currentReferenceDocuments), referencedTests, '已发布取证引用的工程路径与 Git 历史清单不一致');
 const historicalTestDigest = createHash('sha256').update([...referencedTests].sort().join('\n')).digest('hex');
 assert.equal(executionByLabel.get('测试路径 SHA-256'), '\x60' + historicalTestDigest + '\x60', '旧 E1 原测试路径指纹与 Git 历史清单不一致');
 const historicalInputsDigest = /^\x60([a-f0-9]{64})\x60$/u.exec(executionByLabel.get('执行输入 SHA-256'))?.[1];
@@ -2445,6 +2459,10 @@ for (const [file, content] of linkScopes) {
   const body = prose(content);
   assert(!/^(?:<{7}|>{7}|\|{7})(?:[ \t]|$)/mu.test(body), file + ' 含未解决的合并冲突标记');
   for (const {label, link} of namedLinks(body)) {
+    if (historicalEvidenceTarget(link)) {
+      checkedGitEvidenceLinks++;
+      continue;
+    }
     if (/^[\w-]+:/u.test(link)) continue;
     const [path, fragment] = link.split('#', 2);
     const target = path ? resolve(dirname(file), decodeURIComponent(path)) : resolve(file);
@@ -2473,7 +2491,7 @@ for (const [file, content] of linkScopes) {
   }
 }
 console.log('当前链接通过：' + checkedDocuments.size + ' 份取证及架构文档、' + newPlanningDocuments.size +
-  ' 份新策划文档及实施台账恢复表，' + checkedLinks + ' 处相对链接及锚点');
+  ' 份新策划文档及实施台账恢复表，' + checkedLinks + ' 处相对链接及锚点、' + checkedGitEvidenceLinks + ' 处固定版本取证链接');
 console.log('Git 历史关联测试路径（仅静态，当前取证引用一致） ' + referencedTests.size + ' 项，SHA-256 ' + historicalTestDigest);
 console.log('历史 E1 原执行输入 SHA-256（仅读取历史记录） ' + historicalInputsDigest);
 const candidateDocuments = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, liveLedger]]
@@ -2750,18 +2768,18 @@ if (testMode) {
 
 ## 复核测试文件收集
 
-核验代码将 35 份交付文档的本地测试链接解析为主仓相对路径，逐项比对根 Vitest 的实际收集和执行结果。收集或执行缺文件、多文件或重复文件即失败。执行时每份文件至少有一个通过的用例，所有用例均须通过。文件级结果、用例数、套件汇总和退出码须一致。套件统计含内嵌套件。未通过时输出用例名、状态及报告可辨识的耗时和失败类型。失败用例保留报告中匹配本测试文件的首个栈帧的仓内相对路径、行和列。缺该帧时标为未定位，用例声明位置不能补成失败现场。诊断不输出错误正文、其它栈帧或绝对路径，失败保留非零退出。JSON 报告从标准输出读取，不落过程文件。含包内独立配置的用例按所属包单列命令和运行结果。只收集时，从同一代码入口传 `--list-linked-tests`，命令不执行用例。实施台账恢复表核相对链接，计划关联测试仍由交付需求及计划文件确定。
+核验代码以固定 Git 版本保留的取证原文核对测试源码引用，并将测试链接解析为主仓相对路径，逐项比对根 Vitest 的实际收集和执行结果。收集或执行缺文件、多文件或重复文件即失败。执行时每份文件至少有一个通过的用例，所有用例均须通过。文件级结果、用例数、套件汇总和退出码须一致。套件统计含内嵌套件。未通过时输出用例名、状态及报告可辨识的耗时和失败类型。失败用例保留报告中匹配本测试文件的首个栈帧的仓内相对路径、行和列。缺该帧时标为未定位，用例声明位置不能补成失败现场。诊断不输出错误正文、其它栈帧或绝对路径，失败保留非零退出。JSON 报告从标准输出读取，不落过程文件。含包内独立配置的用例按所属包单列命令和运行结果。只收集时，从同一代码入口传 `--list-linked-tests`，命令不执行用例。实施台账恢复表核相对链接，计划关联测试仍由交付需求及计划文件确定。
 
 执行结果同时登记测试路径和执行输入两个 SHA-256。执行、文件收集和用例收集使用同一 test 模式及 NODE_ENV。默认 4 个 Vitest worker，显式覆盖时按本次并发参数重新计算指纹。执行输入按主仓跟踪与未忽略的文件实际字节、运行平台、Node、Vitest、运行参数和地区日期设置计算，另纳入会影响本次运行的进程变量及 Vite test 模式实际读取的四个环境文件。两份独立评审正文及已核为独立策划资料包的 `docs/architecture/appworks-project-planning/` 目录直属 Markdown，仅在未跟踪时走文档核验。进入 Git 跟踪后纳入执行输入。策划资料包的嵌套文件、非 Markdown 及其他目录的新文件仍按实际字节核对。未知未跟踪文件、源文件、测试、配置、可被运行或测试读取的 Markdown 及其余输入继续按实际字节核对。核独立性时查直接引用和动态读取的实际根目录与文件范围。运行、测试、setup 或构建新增直接或动态读取时，先移除对应排除，再核新输入及实际执行。原计划交付、台账及两份评审稿均继续核文档门禁。Git 忽略的本机环境文件也纳入摘要。文件可能引用进程变量时，另由 Vite 解析 test 模式的实际投影并摘要。日志只保留合并指纹。说明书、系列计划及实施台账由文档门禁核验。实际运行参数、环境覆盖策略或用例身份规则变化时，重新执行取得新凭据。独立评审稿归属复核后，须逐项核现行路径、执行输入、运行策略和用例指纹与原实际执行一致才复用。实际执行的 JSON 报告验证通过后，从标准输出取得结构化执行摘要，记录逐文件用例名称及套件层级的指纹、用例数、通过数、失败数、跳过数、待办数、退出码及运行策略指纹。用例指纹保留同名用例出现次数。来源输入夹具中固定的非 JSON Date 对照在收集时生成时刻，核验只归一该用例名称的时间戳后缀，其余用例保持原名。执行及用例级收集前后核对输入，三者一致后才输出可登记的实际执行摘要。`--verify-linked-evidence` 对照 07-02 的执行摘要、两项输入指纹、运行策略和当前文件收集。`--verify-linked-cases` 另加载测试声明及适用的 setup，检查实际发现的用例数量、身份和静态跳过。用例收集不运行用例主体。复用证明的是当前输入与已登记结果的一致性。历史报告保留原执行范围。旧策略未覆盖当前环境输入时须重跑。未覆盖的工程范围和实服另验。 [来源输入 Date 对照](../tests/runtime/data-space/formal-owner/data-space-source-input.test.ts#L280)
 
-以下命令先做类型检查和 lint，再按完全匹配的链接集合执行隔离测试。结果记录到 07-02 或对应工作令。计划关联测试与工程阶段的根 `test:run`、跨包 `test:all` 各记录实际范围。内存反例按专题中的重建步骤单独执行。 [工程命令](../package.json#L30) · [当前复验](07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md#复验入口及证据范围)
+以下命令先做类型检查和 lint，再按完全匹配的链接集合执行隔离测试。结果记录到 07-02 或对应工作令。计划关联测试与工程阶段的根 `test:run`、跨包 `test:all` 各记录实际范围。内存反例按专题中的重建步骤单独执行。 [工程命令](../package.json#L30) · [当前复验](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md#复验入口及证据范围)
 
 ```powershell
 pnpm run typecheck
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 pnpm run lint
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-$planFile = 'notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md'
+$planFile = 'notes/verify-appworks-plan-tree.md'
 $code = [regex]::Match((Get-Content -LiteralPath $planFile -Raw -Encoding UTF8), '(?ms)^```js\r?\n(?<source>.*?)\r?\n^```[ \t]*\r?$')
 if (-not $code.Success) { throw '未找到计划树核验代码' }
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -2774,7 +2792,7 @@ exit $LASTEXITCODE
 在主仓根目录运行以下命令。它先查路径、执行输入和运行策略，再重新收集用例身份。收集包含用例声明与适用 setup，用例主体零执行。退出 0 时才可沿用 07-02 的原执行。任一指纹失配时保留原凭据供历史追溯；新候选的工程证据按有权工作令另取。
 
 ```powershell
-$planFile = 'notes/07-03-plan-appworks-functional-requirements-optimization-plan-tree-verification.md'
+$planFile = 'notes/verify-appworks-plan-tree.md'
 $code = [regex]::Match((Get-Content -LiteralPath $planFile -Raw -Encoding UTF8), '(?ms)^```js\r?\n(?<source>.*?)\r?\n^```[ \t]*\r?$')
 if (-not $code.Success) { throw '未找到计划树核验代码' }
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)

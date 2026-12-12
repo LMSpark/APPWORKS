@@ -22,4 +22,4 @@
 
 ## 退出与受阻处理
 
-33 项需求、17 张验收卡、19 个包项目及宿主均能唯一归口。反例能定位责任、操作和恢复。文档核对记录见[回归验证](../../project-governance-regression.md)。
+33 项需求、17 张验收卡、19 个包项目及宿主均能唯一归口。反例能定位责任、操作和恢复。文档核对记录见[回归验证](../../project-governance-regression.md)。 执行[现行计划树核验](../../../../../notes/verify-appworks-plan-tree.md)，复查固定 Git 版本的原取证章节。

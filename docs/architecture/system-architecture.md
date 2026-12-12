@@ -99,7 +99,7 @@ flowchart BT
 
 1. `src/main.ts` 做前置准备：清理损坏的本地存储键、注册内置插件（Element Plus、VXE Table）、构建 `config/navigation/vue-pages.json` 的页面注册表、与 lowcode 会话对账。
 2. 调用 `SparkApp.start(...)`，宿主注入 `loadNavigation`（`readLowcodeRuntimeNavigation`）、`readPageFile`、`loadScenario` 和应用路径前缀 `/apps/:projectId`。
-3. `SparkApp.start` 依次：创建 Vue 应用与主题 → 安装 Spark 插件 → 注册内置 renderer → 动态导入 `virtual:spark-components` 注册业务扩展组件 → 创建 `DynamicRouter` → `bootstrap`。页面文件读取由 `src/main.ts` 注入 `readLowcodePageFiles`；PageRuntimePool 只在 publication manifest 的 rule/script/style/pagedata proof 全部一致后物化运行实例。
+3. `SparkApp.start` 依次：创建 Vue 应用与主题 → 安装 Spark 插件 → 注册内置 renderer → 动态导入 `virtual:spark-components` 注册业务扩展组件 → 创建 `DynamicRouter` → `bootstrap`。页面文件读取由 `src/main.ts` 注入 `readLowcodePageFiles`。`PageRuntimePool` 为获准发布节点构造运行实例。`SparkPageRenderer.loadConfig` 装载实例，经工具三文件和当前清单格式要求的场景证明核验后才物化。v1 核随清单固定的 pagedata，v2 核正式工作 Plan，v3 核固定 Plan 原文和模型绑定及调用证明。 [页面配置架构](SPARK_PAGE_CONFIG_ARCHITECTURE.md)
 4. 路由守卫在 `beforeMount` 中安装：
    - 未登录：访问 `/apps/*` 或平台工作区路径一律回平台首页，非公开页也回平台首页。
    - 已登录：应用与会话不一致时切换到 URL 中的应用；非 `/apps/` 路径导向当前应用首页（`about` 这类公开工具页除外）。

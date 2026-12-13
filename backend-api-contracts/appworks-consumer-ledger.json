@@ -1201,7 +1201,7 @@
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts",
-      "sourceLine": 38,
+      "sourceLine": 46,
       "scope": "app-composition"
     },
     {

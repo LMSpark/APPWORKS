@@ -151,6 +151,7 @@ function createRuntime(): PageRuntime {
   Object.defineProperty(monitor.WFOBJ_FLOW, 'rows', {get: () => {instanceReads += 1; return instanceRows}})
   return {
     instanceId: 'flow-run-page-mount',
+    source: {mode:'design', sourceRevision:'working', publicationRef:null, scenarioIds:[FLOW_WORKBENCH_SCENARIO_ID]} satisfies PageRuntime['source'],
     getDataSet: (id: string) => {
       if (id === FLOW_DESIGN_SCENARIO_ID) return designDataSet
       if (id === FLOW_MONITOR_SCENARIO_ID) return {getView: (name: string) => monitor[name as keyof typeof monitor]}

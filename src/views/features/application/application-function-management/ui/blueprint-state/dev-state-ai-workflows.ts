@@ -408,20 +408,23 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const isPlanningCurrent = (): boolean => dialog === planningDialogRevision.value &&
       options.projectPlanningDocumentImportDialogVisible.value && options.currentEditor.value === workspace &&
       workspace.project === project && options.ownerSession.generation === ownerGeneration &&
-      options.currentScopeKey() === scope && options.projectPlanningAttachmentRef.value.trim() === (attachmentRef ?? '') &&
-      workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim() === attachmentRef
+      options.currentScopeKey() === scope
+    const matchesRequest = (): boolean => {
+      if (!isPlanningCurrent()) return false
+      const current = project.readProjectPlanningInput()
+      return options.projectPlanningAttachmentRef.value.trim() === (attachmentRef ?? '') &&
+        current.planningAttachmentRef?.trim() === attachmentRef && current.requirement === material.requirement
+    }
 
     // 运行器同步正式树后接管版本核对，准备阶段不能把后改的需求交给原请求。
     const canPrepare = (): boolean => {
       if (!isPlanningCurrent()) return false
-      if (project.revision === revision && project.readProjectPlanningInput().requirement === material.requirement) return true
-      reportPlanning('需求或蓝图已变化，请重新确认后再生成', 'warning')
+      if (project.revision === revision && matchesRequest()) return true
+      reportPlanning('需求、附件或蓝图已变化，请重新打开策划窗口并重新确认', 'warning')
       return false
     }
 
     options.projectPlanningAiRunning.value = true
-    const matchesRequest = (): boolean => isPlanningCurrent() &&
-      project.readProjectPlanningInput().requirement === material.requirement
     const approvals = bindApprovals(matchesRequest)
     options.projectPlanningAiRunRevision.value += 1
     try {
@@ -461,9 +464,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (!isPlanningCurrent()) return
       // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
       if (!matchesRequest()) {
+        const change = project.readProjectPlanningInput().requirement !== material.requirement
+          ? '当前需求已变化' : '当前附件已变化'
         reportPlanning(result.savedBlueprint
-          ? '原需求的蓝图已确认保存，当前需求已变化。请核对已保存内容和新需求的差异，勿重复提交。'
-          : '原需求的蓝图未确认保存，当前需求已变化。请先核对原提交状态，再确认新需求。', 'warning')
+          ? `原需求的蓝图已确认保存，${change}。请核对已保存内容和当前材料，勿重复提交。`
+          : `原需求的蓝图未确认保存，${change}。请先核对原提交状态，再确认新材料。`, 'warning')
         return
       }
       if (!result.savedBlueprint) {

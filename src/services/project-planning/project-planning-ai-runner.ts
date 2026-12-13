@@ -99,7 +99,15 @@ export async function runProjectPlanningAiSession(
   // 每次运行独立 Host：全局 Host 的 ensure 幂等会保留首次 editor 闭包，切换项目后失配。
   const aiAgentHost = command.host ?? createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 })
 
-  if (dataViewOwner) synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
+  // 关闭的窗口不能再同步工作区。正式树也可能带回不同的根需求或附件。
+  const checkReview = () => {
+    if (command.isPlanningCurrent?.() === false) throw new Error('策划材料或会话已变化，请重新确认需求和附件')
+  }
+  checkReview()
+  if (dataViewOwner) {
+    synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
+    checkReview()
+  }
   const input = buildProjectPlanningAgentInput(editor.project, command)
   const project = editor.project
   const projectRevision = project.revision

@@ -613,6 +613,29 @@ describe('runProjectPlanningAiSession', () => {
     expect(confirmed.children.find(node=>node.nodeId==='branch')?.children?.map(node=>node.nodeId)).toEqual(['branch-page','branch-new'])
   })
 
+  it.each(['closed', 'requirement', 'attachment'])('checks the reviewed material before activation (%s)', async change => {
+    const editor = createEditor('demo')
+    editor.project.markBlueprintClean('root')
+    const tree = editor.project.blueprintTree
+    const original = editor.project.readProjectPlanningInput()
+    const changed = change === 'attachment'
+      ? { ...tree, source: { ...tree.source, planningAttachmentRef: 'new.docx' } }
+      : { ...tree, capability: { ...tree.capability, description: '正式树新需求' } }
+    const owner = { projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => changed }
+    const isPlanningCurrent = () => {
+      const current = editor.project.readProjectPlanningInput()
+      return change !== 'closed' && current.requirement === original.requirement &&
+        current.planningAttachmentRef === original.planningAttachmentRef
+    }
+    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner as never, isPlanningCurrent }))
+      .rejects.toThrow('重新确认')
+    expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
+    expect(mocks.projectPlanningRun).not.toHaveBeenCalled()
+    expect(editor.project.readProjectPlanningInput()).toEqual(change === 'closed' ? original : expect.objectContaining(
+      change === 'attachment' ? { planningAttachmentRef: 'new.docx' } : { requirement: '正式树新需求' },
+    ))
+  })
+
   it('builds planning inputs from the complete DataView tree rather than stale workspace rows', async () => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')

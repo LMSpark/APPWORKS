@@ -108,7 +108,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
@@ -146,12 +146,15 @@ describe('DevState 页面文件闭环', () => {
         approvalStatus = (await pending).status
       }
       const input = buildProjectPlanningAgentInput(command.editor.project, command)
+      if (mode === 'attachmentSaved' || mode === 'attachmentPending') {
+        command.editor.project.replaceProjectInfo({ planningAttachmentRef: 'replacement.docx' })
+      }
       if (mode === 'savedAfterChange' || mode === 'unsavedAfterChange') {
         command.editor.project.replaceProjectInfo({description: '保留最新分派规则'})
       }
       return {
         input,
-        savedBlueprint: mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
+        savedBlueprint: mode === 'attachmentSaved' || mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
       }
     })
     try {
@@ -162,6 +165,7 @@ describe('DevState 页面文件闭环', () => {
       if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
       if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
       const run = state.runProjectPlanningDocumentImportAi()
+      if (mode === 'attachmentBefore') project.replaceProjectInfo({ planningAttachmentRef: 'replacement.docx' })
       if (mode === 'requirementChanged') project.replaceProjectInfo({description: '改为派单后复核'})
       if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
       await run
@@ -173,6 +177,13 @@ describe('DevState 页面文件闭环', () => {
         expect(state.planningFeedback.value?.text).toContain('未确认保存')
       }
       if (mode === 'saved') expect(state.planningFeedback.value?.type).toBe('success')
+      if (mode.startsWith('attachment')) {
+        expect(state.planningFeedback.value?.type).toBe('warning')
+        expect(state.planningFeedback.value?.text).toContain('附件')
+        if (mode !== 'attachmentBefore') expect(state.planningFeedback.value?.text).toContain(
+          mode === 'attachmentSaved' ? '已确认保存' : '未确认保存',
+        )
+      }
       if (mode === 'treeChanged') expect(state.planningFeedback.value?.type).toBe('error')
       if (mode === 'reopen') expect(state.planningFeedback.value).toBeUndefined()
       if (mode === 'acceptPlan' || mode === 'rejectPlan') {
@@ -181,7 +192,7 @@ describe('DevState 页面文件闭环', () => {
         expect(approvalStatus).toBe(String(mode === 'acceptPlan'))
         expect(state.aiToolApprovalPending.value).toHaveLength(0)
       }
-      expect(runner).toHaveBeenCalledTimes(mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
+      expect(runner).toHaveBeenCalledTimes(mode === 'attachmentBefore' || mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
       if (mode === 'requirementChanged') {
         expect(project.readProjectPlanningInput().requirement).toBe('改为派单后复核')
         expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)

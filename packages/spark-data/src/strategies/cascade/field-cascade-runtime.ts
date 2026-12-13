@@ -15,6 +15,7 @@ type Entry = {
   address: DataViewFieldCascadeAddress
   binding: DataViewFieldCascadeBinding
   state: DataViewFieldCascadeState
+  assertOptionsCurrent?: () => void
   generation: number
   parents?: readonly unknown[]
   targetRevision: number
@@ -151,6 +152,7 @@ export class DataViewFieldCascadeRuntime {
   }
 
   private publish(entry: Entry, state: DataViewFieldCascadeState): DataViewFieldCascadeState {
+    if (state.status !== 'ready') delete entry.assertOptionsCurrent
     entry.state = copyState(state)
     for (const listener of this.#listeners) {
       try { listener(Object.freeze({ ...entry.address }), copyState(entry.state)) } catch (error) {
@@ -174,6 +176,7 @@ export class DataViewFieldCascadeRuntime {
   private recompute(entry: Entry): void {
     if (entry.state.status !== 'ready') return
     try {
+      entry.assertOptionsCurrent?.()
       const value = entry.binding.captureTarget().value
       const evaluation = entry.binding.options().evaluate(value, entry.state.options)
       if (evaluation.status !== entry.state.valueStatus) this.publish(entry, { ...entry.state, valueStatus: evaluation.status })
@@ -198,9 +201,17 @@ export class DataViewFieldCascadeRuntime {
       entry.waiting = false
       const context = Object.fromEntries(definition.parents.map((parent, index) => [parent.parameter, parents[index]]))
       this.publish(entry, { status: 'loading', options: [], valueStatus: 'unverified' })
+      // 候选可能来自同次调用的另一个空间。保留原视图身份，不能用重绑后的同名来源验证旧选项。
+      const assertOptionsCurrent = () => {
+        this.dataSet.formalQueryGuard?.()
+        if (!options.isCurrent()) throw new Error('FIELD_CASCADE_VIEW: 选项来源已改变')
+        if (options.view.dataSet !== this.dataSet) options.view.dataSet?.formalQueryGuard?.()
+      }
+      assertOptionsCurrent()
       const rows = await options.view.queryOptionRows({ fields: options.fields, context })
       if (this.#disposed || this.dataSet.destroyed || entry.generation !== generation || !options.isCurrent()
         || !DataViewCascadeValueBinding.equal(parents, entry.binding.parents())) return copyState(idle)
+      assertOptionsCurrent()
       const current = entry.binding.captureTarget().value
       let evaluation = options.evaluate(current, rows)
       if (automatic && entry.targetRevision === revision && target.isCurrent()
@@ -214,6 +225,8 @@ export class DataViewFieldCascadeRuntime {
         }
       }
       if (entry.generation !== generation) return copyState(idle)
+      assertOptionsCurrent()
+      entry.assertOptionsCurrent = assertOptionsCurrent
       return this.publish(entry, { status: 'ready', options: rows, valueStatus: evaluation.status })
     } catch (error) {
       if (entry.generation !== generation || this.#disposed) return copyState(idle)

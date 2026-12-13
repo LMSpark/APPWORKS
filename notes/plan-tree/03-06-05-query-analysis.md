@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-14 第 234 批（03-06-05-01，本地验证）。[选项回填](../../packages/spark-data/src/strategies/cascade/option-fill-runtime.ts#L68)逐字段复核目标及原候选来源。第一项通知触发切域时保留已写字段，停止后续回填。[字段级联](../../packages/spark-data/src/strategies/cascade/field-cascade-runtime.ts#L205)在取候选、处理返回、发布及缓存重读时核对原绑定。[跨空间反例](../../packages/spark-data/src/tests/crud/save-rules/save-rule-validation.test.ts#L343)分别使来源或目标失效，保留用户草稿。[表单消费](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L889)验证正常保存、回读、失效后拒绝旧候选及再次刷新零派发。
+
 对同一逻辑查询改变筛选并乱序返回。跨页汇总按服务授权口径独立核对。
 
 ## 异常与恢复

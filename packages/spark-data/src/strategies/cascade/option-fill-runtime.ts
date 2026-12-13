@@ -65,12 +65,17 @@ export class DataViewOptionFillRuntime {
     const before = Object.fromEntries(Object.keys(fill).map(target => [target, row[target]]))
     let match: DataRow | undefined
     let optionScopeIsCurrent = () => true
+    this.dataSet.formalQueryGuard?.()
     if (!empty(value)) {
       const viewId = source.viewId ?? 'default'
       const options = this.dataSet.resolveOptionView(source)
       if (!options) throw new Error(`选项来源视图不存在 ${source.scope === undefined ? '' : `${source.scope}@`}${source.tableName}@${viewId}`)
       const sameOptionScope = options[captureDataViewReadbackScope]()
-      optionScopeIsCurrent = () => sameOptionScope() && this.dataSet.resolveOptionView(source) === options
+      optionScopeIsCurrent = () => {
+        if (!sameOptionScope() || this.dataSet.resolveOptionView(source) !== options) return false
+        if (options.dataSet !== this.dataSet) options.dataSet?.formalQueryGuard?.()
+        return true
+      }
       const context = source.context === undefined ? undefined
         : Object.fromEntries(Object.entries(source.context).map(([parameter, field]) => [parameter, row[field]]))
       const rows = await options.queryOptionRows({ fields: [...new Set([source.valueField, ...Object.values(fill)])],
@@ -89,6 +94,8 @@ export class DataViewOptionFillRuntime {
         : view.columns.find(item => item.name === target)?.type === 'string' ? '' : null
       if (current[target] === next || (empty(current[target]) && empty(next))) continue
       if (view.fieldAccess(current, target).write !== 'allowed') continue
+      // 上一字段的编辑通知可能已切换应用，逐字段复核。
+      this.dataSet.formalQueryGuard?.()
       recordSaveWriteback(view, {id: rowId, field: target, value: next})
       view.updateEditingValue(rowId, target, next)
     }

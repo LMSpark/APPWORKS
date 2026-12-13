@@ -192,6 +192,22 @@ describe('declared save rules', () => {
     })
     const apis = {rows: [{id: 'A1', title: 'One', kind: 'table'}, {id: 'A2', title: 'Two', kind: 'view'}]}
 
+    it('stops a multi-field fill when the first write retires the target page', async () => {
+      const {dataSet} = await open(fillTables(), {Params: {rows: [{id: '1', source: '', title: '', kind: ''}]}, Apis: apis})
+      try {
+        const view = dataSet.getView('Params')!
+        await view.refresh()
+        let current = true
+        dataSet.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+        view.events.on('editingFieldChanged', event => {if (event.field === 'title') current = false})
+        view.updateEditingValue('1', 'source', 'A2')
+        await vi.waitFor(() => expect(current).toBe(false))
+        expect(view.getEditingRow('1')).toMatchObject({title: 'Two', kind: ''})
+        view.updateEditingValue('1', 'source', '')
+        expect(view.getEditingRow('1')).toMatchObject({title: 'Two', kind: ''})
+      } finally {dataSet.destroy()}
+    })
+
     it('fills matched option fields on edit and clears them when the source is cleared', async () => {
       const {dataSet} = await open(fillTables(), {Params: {rows: [{id: '1', source: '', title: '', kind: ''}]}, Apis: apis})
       try {
@@ -315,12 +331,38 @@ describe('declared save rules', () => {
       columns: [id, {name: 'modelId', type: 'string'}, {name: 'name', type: 'string'}], views: {default: {valueField: 'id', labelField: 'name'}}}},
     {Fields: fields}, {scenarioId: 'PEER'})
 
-    it('fills and validates a scoped column option source through the bound peer and fails while the peer is absent', async () => {
+    async function peerFill() {
       const {dataSet: peer} = await openPeer()
       const {dataSet, save} = await open({Params: {tableName: 'Params', modelBinding: model('Params'), columns: [id,
         {name: 'fieldId', type: 'string', optionsView: {scope: 'PEER', tableName: 'Fields', valueField: 'id', fill: {fieldName: 'name'}}},
         {name: 'fieldName', type: 'string'}], views: {default: {commitMode: 'staged'}}}},
       {Params: {rows: [{id: '1', fieldId: '', fieldName: ''}]}})
+      return {peer, dataSet, save}
+    }
+
+    it.each(['source', 'target'])('ignores a peer fill after the %s retires', async mode => {
+      const {peer, dataSet} = await peerFill()
+      try {
+        dataSet.bindPeerDataSets(id => id === 'PEER' ? peer : undefined)
+        const view = dataSet.getView('Params')!, options = peer.getView('Fields')!
+        await view.refresh()
+        let current = true
+        const guarded = mode === 'target' ? dataSet : peer
+        guarded.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+        const query = options.queryOptionRows.bind(options)
+        vi.spyOn(options, 'queryOptionRows').mockImplementation(async input => {
+          const rows = await query(input)
+          current = false
+          return rows
+        })
+        view.updateEditingValue('1', 'fieldId', 'F2')
+        await vi.waitFor(() => expect(current).toBe(false))
+        expect(view.getEditingRow('1')).toMatchObject({fieldId: 'F2', fieldName: ''})
+      } finally {dataSet.destroy(); peer.destroy()}
+    })
+
+    it('fills and validates a scoped column option source through the bound peer and fails while the peer is absent', async () => {
+      const {peer, dataSet, save} = await peerFill()
       try {
         const view = dataSet.getView('Params')!
         await view.refresh()
@@ -337,13 +379,46 @@ describe('declared save rules', () => {
       } finally { dataSet.destroy(); peer.destroy() }
     })
 
-    it('runs a field cascade whose options view belongs to the peer DataSet', async () => {
+    async function peerCascade() {
       const {dataSet: peer} = await openPeer()
       const {dataSet} = await open({Params: {tableName: 'Params', modelBinding: model('Params'),
         columns: [id, {name: 'modelId', type: 'string'}, {name: 'fieldId', type: 'string'}], views: {default: {commitMode: 'staged'}}}},
       {Params: {rows: [{id: '1', modelId: 'M1', fieldId: 'F1'}]}}, {viewCascades: [{kind: 'field', cascadeId: 'model-field', tableName: 'Params', viewId: 'default',
         valueFormat: 'native', targetField: 'fieldId', parents: [{tableName: 'Params', viewId: 'default', field: 'modelId', parameter: 'modelId'}],
         optionsView: {scope: 'PEER', tableName: 'Fields', viewId: 'default'}, valuePolicy: {mode: 'retain-valid', clearValue: ''}}]})
+      return {peer, dataSet}
+    }
+
+    it.each(['source', 'target', 'cached'])('rejects a retired %s during peer field cascade', async mode => {
+      const {peer, dataSet} = await peerCascade()
+      try {
+        dataSet.bindPeerDataSets(id => id === 'PEER' ? peer : undefined)
+        const view = dataSet.getView('Params')!, options = peer.getView('Fields')!
+        await view.refresh()
+        const address = {tableName: 'Params', viewId: 'default', field: 'fieldId'}
+        let current = true
+        const guarded = mode === 'target' ? dataSet : peer
+        guarded.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+        if (mode === 'cached') {
+          expect((await dataSet.refreshFieldCascade(address)).status).toBe('ready')
+          current = false
+        } else {
+          const query = options.queryOptionRows.bind(options)
+          vi.spyOn(options, 'queryOptionRows').mockImplementation(async input => {
+            const rows = await query(input)
+            current = false
+            return rows
+          })
+          view.updateEditingValue('1', 'modelId', 'M2')
+          await vi.waitFor(() => expect(current).toBe(false))
+        }
+        expect(view.getEditingRow('1')?.['fieldId'] ?? view.rows[0]?.['fieldId']).toBe('F1')
+        expect(dataSet.getFieldCascadeState(address)).toMatchObject({status: 'error', options: [], error: 'retired'})
+      } finally {dataSet.destroy(); peer.destroy()}
+    })
+
+    it('runs a field cascade whose options view belongs to the peer DataSet', async () => {
+      const {peer, dataSet} = await peerCascade()
       try {
         dataSet.bindPeerDataSets(scenarioId => scenarioId === 'PEER' ? peer : undefined)
         const view = dataSet.getView('Params')!

@@ -886,7 +886,9 @@ describe('one data space from metadata definitions through persistence to runtim
     const first = await dataSet.refreshFieldCascade(address)
     expect(first).toMatchObject({status: 'ready', valueStatus: 'invalid'})
     expect(first.options.map(row => row['code'])).toEqual(['EAST'])
-    const pageRuntime = new PageRuntime({pageId: 'chain-consumer', scenarioIds: [f.target], loadScenario: async () => dataSet})
+    let active = true
+    const pageRuntime = new PageRuntime({pageId: 'chain-consumer', scenarioIds: [f.target], loadScenario: async () => dataSet,
+      bindScenarioGuard: scene => scene.bindFormalQueryGuard(() => {if (!active) throw Error('retired page')})})
     await pageRuntime.load()
     pageRuntimes.push(pageRuntime)
     const Host = defineComponent({setup() {
@@ -913,6 +915,14 @@ describe('one data space from metadata definitions through persistence to runtim
     f.denyWrite()
     expect((await editing.loadFromServer()).success).toBe(true)
     expect(editing.fieldAccess(editing.rows[0]!, 'choice').write).toBe('denied')
+    editing.setCurrentRow(editing.rows[0]!)
+    expect((await dataSet.refreshFieldCascade(address)).options.map(row => row['code'])).toEqual(['WEST'])
+    const requests = f.requests.length
+    active = false
+    expect(dataSet.getFieldCascadeState(address)).toMatchObject({status: 'error', options: [], error: 'retired page'})
+    await expect(dataSet.refreshFieldCascade(address)).resolves.toMatchObject({status: 'error', options: []})
+    expect(f.requests).toHaveLength(requests)
+    expect(editing.rows[0]).toMatchObject({region: 'west', choice: ''})
     expect(f.records.get('Base_DataSet')?.find(row => row['rowid'] === 'OTHER')?.['inputParams']).toBe('[]')
   })
 })

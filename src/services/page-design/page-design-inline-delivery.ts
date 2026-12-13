@@ -75,14 +75,17 @@ function createPageDesignDeliveryPort(
   return {
     mode: options.mode,
     async save(context) {
-      if (context.editor.project.getActivePage()?.pageId !== context.pageId) throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面已改变')
-      const dirtyFileNames = readDirtyPageFileNames(context.editor)
+      const {editor, pageId, requestId, scenarioId, assertCurrent} = context
+      const sameTarget = () => context.editor === editor && context.pageId === pageId
+        && context.requestId === requestId && context.scenarioId === scenarioId
+      const page = editor.project.getActivePage()
+      if (page?.pageId !== pageId) throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面已改变')
+      const dirtyFileNames = readDirtyPageFileNames(editor)
       const selectedNames = resolveDeliveryTargetFileNames(dirtyFileNames, options.saveFileNames)
       const targetNames = isPageDesignDataSetOnlyMode(options.allowedOperations) ? [] : selectedNames.filter(name =>
         canDeliverPageFile(name, options.allowedOperations) && context.changedFileNames?.includes(name) !== false)
       const artifactNames = options.saveFileNames ?? dirtyFileNames
-      const scenarioId = context.scenarioId
-      const scene = scenarioId === undefined ? null : context.editor.getScenarioDefinitions(scenarioId)
+      const scene = scenarioId === undefined ? null : editor.getScenarioDefinitions(scenarioId)
       if (scenarioId !== undefined && scene === null) throw new Error('PAGE_DESIGN_SCENARIO_MISSING: 场景尚未加载')
       const sceneViews = scene === null || scenarioId === undefined ? [] : definitionViews(scene, scenarioId)
       const sceneDirty = sceneViews.some(hasDefinitionDraft)
@@ -96,25 +99,24 @@ function createPageDesignDeliveryPort(
           artifacts: [...createFilteredPageFileArtifacts({ artifactNames, dirtyFileNames, shouldSave: options.shouldSave }), ...sceneArtifact],
         }
       }
-      if (targetNames.includes('rule.json')) context.assertRuleReady?.()
       const savePageFile=context.savePageFile??options.savePageFile
       if(targetNames.length>0&&savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave 缺少当前活跃 DataView owner')
-      const page=context.editor.project.getActivePage()
-      if(targetNames.length>0&&(page?.pageId!==context.pageId||page.isLoaded!==true))throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: AI交付页面未就绪')
+      if(targetNames.length>0&&!page.isLoaded)throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: AI交付页面未就绪')
       const fileSaves: Array<() => Promise<void>> = []
       if(targetNames.length>0){
-        if(savePageFile===undefined||page===null)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave owner或页面缺失')
+        if(savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave owner缺失')
         for (const name of targetNames) {
           const text = page.getFileText(name)
           fileSaves.push(async () => {
-            if (context.editor.project.getActivePage() !== page || page.getFileText(name) !== text) {
+            assertCurrent?.()
+            if (!sameTarget() || editor.project.getActivePage() !== page || !page.isLoaded || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }
-            context.assertCurrent?.()
-            await savePageFile(context.pageId, name, text)
+            await savePageFile(pageId, name, text)
           })
         }
       }
+      if (targetNames.includes('rule.json')) context.assertRuleReady?.()
       let scenarioBatchId: string | undefined
       let submitScene: ReturnType<typeof prepareScenarioDefinitionSave> | undefined
       if (scene && shouldSaveScene && scenarioId !== undefined) {
@@ -125,8 +127,8 @@ function createPageDesignDeliveryPort(
           submitScene = prepareScenarioDefinitionSave({dataSet: scene, scenarioId,
             views: selection ?? sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
             assertCurrent: () => {
-              context.assertCurrent?.()
-              if (context.editor.project.getActivePage() !== page || context.editor.getScenarioDefinitions(scenarioId) !== scene) {
+              assertCurrent?.()
+              if (!sameTarget() || editor.project.getActivePage() !== page || editor.getScenarioDefinitions(scenarioId) !== scene) {
                 throw Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面或场景已变化')
               }
             }})
@@ -156,7 +158,7 @@ function createPageDesignDeliveryPort(
       if (sceneOutcome?.state === 'confirmed' && sceneOutcome.followUpError) {
         errors.push(`场景定义保存已确认，后续处理失败：${sceneOutcome.followUpError.message}`)
       }
-      const remainingFiles = new Set(context.editor.project.findPageTool(context.pageId)?.getDirtyFileNames() ?? [])
+      const remainingFiles = new Set(page.getDirtyFileNames())
       const scenePending = selection ? selection.some(({ tableName, viewId, ids }) => {
         const view = scene?.getView(tableName, viewId)
         return !view || view.hasUnconfirmedSave || ids.some(id => view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id))

@@ -284,7 +284,23 @@ describe('pageDesign inline delivery',()=>{
     }finally{owner.dispose()}
   })
 
-  it('keeps a changed second file out of the original delivery while the first upload finishes', async () => {
+  it('keeps a replacement made during rule preflight out of the captured delivery', async () => {
+    const owner = createFileOwner()
+    try {
+      await owner.bind('rule.json')
+      owner.page.setFileText('rule.json', '[{"id":"original","type":"r-text"}]')
+      const replacement = '[{"id":"later","type":"r-text"}]'
+      const result = await createPageDesignInlineDeliveryPort({autoSave:true}).save({
+        editor:owner.workspace, pageId:'PAGE', savePageFile:owner.savePageFile,
+        assertRuleReady: () => owner.page.setFileText('rule.json', replacement),
+      })
+      expect(result).toMatchObject({status:'failed',message:expect.stringContaining('PAGE_DESIGN_FILE_CHANGED')})
+      expect(owner.uploads).not.toHaveBeenCalled()
+      expect(owner.page.getFileText('rule.json')).toBe(replacement)
+    } finally { owner.dispose() }
+  })
+
+  it.each(['draft', 'target', 'guard'])('keeps a changed second file out of the original delivery after %s changes', async mode => {
     const owner = createFileOwner()
     let release = () => {}
     try {
@@ -300,17 +316,22 @@ describe('pageDesign inline delivery',()=>{
         await gate
         owner.files.set(`${input.appId}/${input.pageId}/${input.fileName}`, input.text)
       })
-      const saving = createPageDesignInlineDeliveryPort({autoSave: true})
-        .save({editor: owner.workspace, pageId: 'PAGE', savePageFile: owner.savePageFile})
+      const changeDraft = () => owner.page.setFileText('style.css', 'later style draft')
+      const context = {
+        editor: owner.workspace, pageId: 'PAGE', savePageFile: owner.savePageFile,
+        assertCurrent: () => { if (mode === 'guard' && owner.uploads.mock.calls.length === 1) changeDraft() },
+      }
+      const saving = createPageDesignInlineDeliveryPort({autoSave: true}).save(context)
       await entered
-      owner.page.setFileText('style.css', 'later style draft')
+      if (mode === 'draft') changeDraft()
+      if (mode === 'target') context.pageId = 'OTHER'
       release()
       expect(await saving).toMatchObject({status: 'failed', message: expect.stringContaining('PAGE_DESIGN_FILE_CHANGED'),
         artifacts: [{kind: 'page-file', name: 'script.js', status: 'saved'}, {kind: 'page-file', name: 'style.css', status: 'dirty'}]})
       expect(owner.uploads.mock.calls.map(([call]) => call.fileName)).toEqual(['script.js'])
       expect(owner.files.get('APP/PAGE/style.css')).toBe('base')
       const id = style.getPkKey(style.currentRow!)!
-      expect(style.getEditingRow(id)?.['text']).toBe('later style draft')
+      expect(style.getEditingRow(id)?.['text']).toBe(mode === 'target' ? 'submitted style' : 'later style draft')
     } finally {
       release()
       owner.dispose()

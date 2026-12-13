@@ -21,9 +21,10 @@ import { type SparkNodeChildren, getSparkNodeChildren, nodeId } from '@spark-app
 import { isSparkNodeChild } from '../spark-node-shared.js'
 
 /** 透传组件配置 */
-type PassthroughOptions = {
+type PassthroughOptions<Props> = {
   /** 属性默认值，key 为透传给目标渲染节点的 prop 名。 */
-  propDefaults?: Record<string, unknown>}
+  propDefaults?: Partial<Omit<Props, 'type' | 'children'>>
+}
 
 function readSparkNodeChildren(value: unknown, context: string): SparkNodeChildren | undefined {
   if (value === undefined) return undefined
@@ -38,18 +39,19 @@ function readSparkNodeChildren(value: unknown, context: string): SparkNodeChildr
  * @param type   - SPARK 注册类型名，如 `'r-row'`
  * @param options - 可选配置（默认属性注入）
  */
-export function createPassthrough(
+export function createPassthrough<Props extends { type?: string }>(
   elTag: string,
-  type: string,
-  options?: PassthroughOptions,
+  type: NonNullable<Props['type']>,
+  options?: PassthroughOptions<Props>,
 ): Component {
+  const registrationType: string = type
   const defaults = options?.propDefaults
 
   return defineComponent({
     name: `Passthrough_${type}`,
     inheritAttrs: false,
     props: {
-      type: { type: String, default: type },
+      type: { type: String, default: registrationType },
       children: { type: Array, default: undefined },
     },
     setup(props, { attrs, slots }) {

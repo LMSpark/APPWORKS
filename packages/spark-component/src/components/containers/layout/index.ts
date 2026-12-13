@@ -57,19 +57,33 @@ export type { RAnchorLinkProps } from './navigation/RendererAnchor/RendererAncho
 export type { RMenuProps, MenuItem } from './navigation/RendererMenu/RendererMenu.props'
 
 // ── Passthrough（工厂生成，替代独立 .vue 文件）──
+import type { RButtonGroupProps } from './passthrough/RendererButtonGroup.props'
+import type { RContainerProps } from './passthrough/RendererContainer.props'
+import type { RMainProps } from './passthrough/RendererMain.props'
+import type { RAsideProps } from './passthrough/RendererAside.props'
+import type { RLayoutHeaderProps } from './passthrough/RendererLayoutHeader.props'
+import type { RLayoutFooterProps } from './passthrough/RendererLayoutFooter.props'
+import type { RRowProps } from './passthrough/RendererRow.props'
+import type { RColProps } from './passthrough/RendererCol.props'
+import type { RAffixProps } from './passthrough/RendererAffix.props'
+import type { RBacktopProps } from './passthrough/RendererBacktop.props'
+import type { RScrollbarProps } from './passthrough/RendererScrollbar.props'
+import type { RCarouselProps } from './passthrough/RendererCarousel.props'
+import type { RCarouselItemProps } from './passthrough/RendererCarouselItem.props'
+import type { RWatermarkProps } from './passthrough/RendererWatermark.props'
 import { createPassthrough } from '../../create-passthrough.js'
 
-export const RendererButtonGroup = createPassthrough('el-button-group', 'r-button-group')
-export const RendererContainer = createPassthrough('el-container', 'r-container')
-export const RendererMain = createPassthrough('el-main', 'r-main')
-export const RendererAside = createPassthrough('el-aside', 'r-aside', { propDefaults: { width: '300px' } })
-export const RendererLayoutHeader = createPassthrough('el-header', 'r-layout-header', { propDefaults: { height: '60px' } })
-export const RendererLayoutFooter = createPassthrough('el-footer', 'r-layout-footer', { propDefaults: { height: '60px' } })
-export const RendererRow = createPassthrough('el-row', 'r-row')
-export const RendererCol = createPassthrough('el-col', 'r-col')
-export const RendererAffix = createPassthrough('el-affix', 'r-affix')
-export const RendererBacktop = createPassthrough('el-backtop', 'r-backtop')
-export const RendererScrollbar = createPassthrough('el-scrollbar', 'r-scrollbar')
-export const RendererCarousel = createPassthrough('el-carousel', 'r-carousel')
-export const RendererCarouselItem = createPassthrough('el-carousel-item', 'r-carousel-item')
-export const RendererWatermark = createPassthrough('el-watermark', 'r-watermark')
+export const RendererButtonGroup = createPassthrough<RButtonGroupProps>('el-button-group', 'r-button-group')
+export const RendererContainer = createPassthrough<RContainerProps>('el-container', 'r-container')
+export const RendererMain = createPassthrough<RMainProps>('el-main', 'r-main')
+export const RendererAside = createPassthrough<RAsideProps>('el-aside', 'r-aside', { propDefaults: { width: '300px' } })
+export const RendererLayoutHeader = createPassthrough<RLayoutHeaderProps>('el-header', 'r-layout-header', { propDefaults: { height: '60px' } })
+export const RendererLayoutFooter = createPassthrough<RLayoutFooterProps>('el-footer', 'r-layout-footer', { propDefaults: { height: '60px' } })
+export const RendererRow = createPassthrough<RRowProps>('el-row', 'r-row')
+export const RendererCol = createPassthrough<RColProps>('el-col', 'r-col')
+export const RendererAffix = createPassthrough<RAffixProps>('el-affix', 'r-affix')
+export const RendererBacktop = createPassthrough<RBacktopProps>('el-backtop', 'r-backtop')
+export const RendererScrollbar = createPassthrough<RScrollbarProps>('el-scrollbar', 'r-scrollbar')
+export const RendererCarousel = createPassthrough<RCarouselProps>('el-carousel', 'r-carousel')
+export const RendererCarouselItem = createPassthrough<RCarouselItemProps>('el-carousel-item', 'r-carousel-item')
+export const RendererWatermark = createPassthrough<RWatermarkProps>('el-watermark', 'r-watermark')

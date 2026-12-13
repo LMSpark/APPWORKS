@@ -10,11 +10,17 @@ import type { SparkNode } from '@spark-appworks/spark-data'
  * - RendererRow (r-row) — from Batch 1
  * - RendererCol (r-col) — from Batch 1
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import type { Component } from 'vue'
 import {
+  RendererAffix,
+  RendererBacktop,
+  RendererCarousel,
+  RendererCarouselItem,
+  RendererScrollbar,
+  RendererWatermark,
   RendererContainer,
   RendererAside,
   RendererMain,
@@ -289,5 +295,44 @@ describe('RendererCol (r-col)', () => {
 
     expect(wrapper.find('.el-col-stub').exists()).toBe(true)
     expect(wrapper.find('.el-col-stub').attributes('data-span')).toBe('8')
+  })
+})
+
+describe('布局组件透传', () => {
+  it.each([
+    { component: RendererAffix, tag: 'el-affix', config: { offset: 0 } },
+    { component: RendererBacktop, tag: 'el-backtop', config: { visibilityHeight: 0 } },
+    { component: RendererScrollbar, tag: 'el-scrollbar', config: { maxHeight: '10rem' } },
+    { component: RendererCarousel, tag: 'el-carousel', config: { autoplay: false } },
+    { component: RendererCarouselItem, tag: 'el-carousel-item', config: { label: 0 } },
+    { component: RendererWatermark, tag: 'el-watermark', config: { content: ['甲', '乙'] } },
+  ])('$tag 保留显式属性和子节点，消费注册类型', ({ component, tag, config }) => {
+    const target = defineComponent({
+      setup(_, { attrs, slots }) {
+        return () => h('section', { 'data-input': JSON.stringify(attrs) }, slots['default']?.())
+      },
+    })
+    const wrapper = mountWithSpark(component, {
+      ...config,
+      type: tag.replace('el-', 'r-'),
+      children: [{ type: 'div' }],
+    }, { [tag]: target })
+    expect(wrapper.get('section').attributes('data-input')).toBe(JSON.stringify(config))
+    expect(wrapper.findAll('.renderer-stub')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('轮播切换保留新旧下标且只通知一次', async () => {
+    const onChange = vi.fn()
+    const carousel = defineComponent({
+      emits: ['change'],
+      setup(_, { emit }) {
+        return () => h('button', { onClick: () => emit('change', 0, 2) })
+      },
+    })
+    const wrapper = mountWithSpark(RendererCarousel, { onChange }, { 'el-carousel': carousel })
+    await wrapper.get('button').trigger('click')
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(0, 2)
+    wrapper.unmount()
   })
 })

@@ -45,10 +45,10 @@ export function designPageHost(page: Component): Component {
 }
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
-function formal(name: string, fields: string[]): FormalModel {
-  return {id: name, name, metaName: name, sourceName: name, sourceId: 'DB', sourceType: 'table',
+function formal(name: string, fields: string[], id = name): FormalModel {
+  return {id, name, metaName: name, sourceName: name, sourceId: 'DB', sourceType: 'table',
     primaryKey: 'rowid', businessMain: false, raw: {}, fields: fields.map((field, order) => ({
-      id: `${name}-${field}`, modelId: name, name: field, canonicalName: field, type: ['IsBusiness', 'IsBusinessMain', 'IsPKey', 'IsOutput', 'allowAIAdd', 'Order', 'Group'].includes(field) ? 'number' : 'string',
+      id: `${name}-${field}`, modelId: id, name: field, canonicalName: field, type: ['IsBusiness', 'IsBusinessMain', 'IsPKey', 'IsOutput', 'allowAIAdd', 'Order', 'Group'].includes(field) ? 'number' : 'string',
       primaryKey: field === 'rowid', description: field, output: true, computed: false, order, orderType: '', raw: {},
     }))}
 }
@@ -440,7 +440,7 @@ export function dataSpacePageFixture(options: {missing?: boolean; readOnly?: boo
   const sourceModel = (targetId: string, modelId: string): FormalModel => {
     const row = modelRow(modelId, targetId)
     if (deleted.has(`${targetId}:Base_DataModel:${modelId}`)) throw new Error('model was deleted')
-    const model = {...formal(String(row.Name), ['rowid', 'parentId']), id: modelId, sourceName: String(row.MetaName), businessMain: row.IsBusinessMain === 1}
+    const model = {...formal(String(row.Name), ['rowid', 'parentId'], modelId), sourceName: String(row.MetaName), businessMain: row.IsBusinessMain === 1}
     if (!options.sourceFields || modelId !== 'M1' && !options.formalAllModels) return model
     const rows = wireRows('Base_DataModel_Field', targetId).filter(field => field['dataModelId'] === modelId && field['type'] === 'dataModel')
     if (options.formalProjection) return DataSpaceDesignApi.projectModel(row, rows, options.formalPrimaryKey ?? '')
@@ -452,8 +452,8 @@ export function dataSpacePageFixture(options: {missing?: boolean; readOnly?: boo
   const createdModels = (targetId: string): FormalModel[] => (created.get('Base_DataModel') ?? []).filter(row => row['dataSetId'] === targetId).map(row => {
     const fields = (created.get('Base_DataModel_Field') ?? []).filter(field => field['dataSetId'] === targetId && field['dataModelId'] === row['rowid'] && field['IsOutput'] === 1)
     if (options.formalProjection || row['Type'] === '数组') return DataSpaceDesignApi.projectModel(row, fields, '')
-    const model = formal(String(row['Name']), fields.map(field => String(field['Name'])))
-    return {...model, id: String(row['rowid']), sourceName: String(row['MetaName']), primaryKey: String(fields.find(field => field['IsPKey'] === 1)?.['Name'] ?? 'rowid'),
+    const model = formal(String(row['Name']), fields.map(field => String(field['Name'])), String(row['rowid']))
+    return {...model, sourceName: String(row['MetaName']), primaryKey: String(fields.find(field => field['IsPKey'] === 1)?.['Name'] ?? 'rowid'),
       fields: model.fields.map(field => ({...field, primaryKey: fields.find(item => item['Name'] === field.name)?.['IsPKey'] === 1}))}
   })
   const open = async (targetId: string, loading: Parameters<LowcodeDataSpaceViewDesign['openDesignSession']>[1] = {}) => {

@@ -20,6 +20,26 @@ import {registerBlueprintNavigationModelRules} from '../resources/system/project
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 装配正式场景所需的空间标识与名称，名称仅用于展示。 */
 type FormalSpace = Readonly<{dataSpaceId: string; name: string}>
+/** 两种装配入口共用正式目录。只核对本次引用的模型，重复身份不能由行序决定。 */
+function indexFormalModels(models: readonly FormalModel[], scenarioId: string) {
+ const byId = new Map<string, FormalModel | null>()
+ const byName = new Map<string, FormalModel | null>()
+ for (const model of models) {
+  byId.set(model.id, byId.has(model.id) ? null : model)
+  byName.set(model.metaName, byName.has(model.metaName) ? null : model)
+ }
+ return (id: unknown, name: unknown): FormalModel | undefined => {
+  if (typeof id !== 'string' || typeof name !== 'string') return undefined
+  const model = byId.get(id)
+  if (!model || byName.get(name) !== model) return undefined
+  for (const field of ['dataSetId', 'DataSetId', 'datasetid']) {
+   if (Object.hasOwn(model.raw, field) && model.raw[field] !== scenarioId) return undefined
+  }
+  if (model.fields.some(field => field.modelId !== id)) return undefined
+  return model
+ }
+}
+
 type FormalModelBindingInput = Readonly<{
  dataSet: DataSet
  tableName: string
@@ -164,6 +184,7 @@ export class LowcodeDataSpaceAssembler {
   const config = input.config.toJSON()
   const tables: Record<string, unknown> = {}
   const bindings = new Map<string, FormalModel>()
+  const resolveModel = indexFormalModels(input.models, input.space.dataSpaceId)
   for (const [tableName, value] of Object.entries(record(config['tables'], 'tables'))) {
    const table = record(value, tableName)
    if (table['resourceType'] === 'logical-view' && table['modelBinding'] === undefined) {
@@ -182,9 +203,8 @@ export class LowcodeDataSpaceAssembler {
     continue
    }
    const binding = record(table['modelBinding'], `${tableName}.modelBinding`)
-   const matches = input.models.filter(model => model.id === binding['modelId'] && model.metaName === binding['modelName'])
-   const model = matches[0]
-   if (!model || matches.length !== 1) throw new Error(`场景表 ${tableName} 未解析到唯一正式模型`)
+   const model = resolveModel(binding['modelId'], binding['modelName'])
+   if (!model) throw new Error(`场景表 ${tableName} 未解析到唯一正式模型`)
    const resource = DataSpaceDesignApi.resolveTableResource(model)
    bindings.set(tableName, model)
    const tableColumns = LowcodeDataSpaceViewFields.columns(model, table['columns'], tableName)
@@ -289,10 +309,10 @@ export class LowcodeDataSpaceAssembler {
      throw new Error('RUNTIME_DATA_SET_PLAN_SPACE: 正式数据空间身份不匹配')
    }
    const modelsById = new Map(input.models.map(model => [model.id, model]))
-   const modelsByName = new Map(input.models.map(model => [model.metaName, model]))
+   const resolveModel = indexFormalModels(input.models, plan.scenarioId)
    for (const planned of plan.models) {
-     const model = modelsById.get(planned.id)
-     if (model?.metaName !== planned.metaName || modelsByName.get(planned.metaName) !== model) {
+     const model = resolveModel(planned.id, planned.metaName)
+     if (!model) {
        throw new Error(`RUNTIME_DATA_SET_PLAN_MODEL: ${planned.metaName} 正式模型身份不匹配`)
      }
      const formalFields = DataSpaceDesignApi.resolveFields(model)

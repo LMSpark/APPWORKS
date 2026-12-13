@@ -36,9 +36,7 @@ function catalogFixture() {
   http.records = {WFM_FLOW_MODLE: [{rowid: 'FM-1', TITLE: 'Catalog Flow 1', MEMO: '', sysid: 'APP'}], Base_UserInfo: []}
   const modelFields = {WFM_FLOW_MODLE: ['rowid', 'TITLE', 'MEMO', 'CRTUSER', 'CRTDATE', 'STATE', 'BusinessTable', 'sysid', 'createuser'],
     Base_UserInfo: ['ID', 'rowid', 'UserName']}
-  const models = buildFormalModels(modelFields).map(model => ({
-    ...model, id: catalogId + (model.name === 'WFM_FLOW_MODLE' ? 'p000' : 'p001'),
-  }))
+  const models = buildFormalModels(modelFields, name => catalogId + (name === 'WFM_FLOW_MODLE' ? 'p000' : 'p001'))
   const text = readFileSync('config/pages/workflow/flow-model-list/pagedata.json', 'utf8').replace('__SCENARIO__', catalogId)
   const runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
   const ds = new LowcodeDataSpaceAssembler(runtime, http).assemble({config: new ScenarioViewConfig(catalogId, text),

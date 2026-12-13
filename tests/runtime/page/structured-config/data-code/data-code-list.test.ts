@@ -24,7 +24,7 @@ const models = buildFormalModels({
   Base_AppSystemList: ['rowid', 'AppName'],
   Base_UserInfo: ['ID', 'rowid', 'UserName'],
   Base_StructureType: ['rowid', 'Mrowid', 'Name'],
-}).map(model => ({...model, id: `${LowcodeDataCode.navigationScenarioId}p${({Base_CodeDesign: '000', Base_AppSystemList: '002', Base_UserInfo: '003'} as Record<string, string>)[model.metaName] ?? '001'}`}))
+}, name => `${LowcodeDataCode.navigationScenarioId}p${({Base_CodeDesign: '000', Base_AppSystemList: '002', Base_UserInfo: '003'} as Record<string, string>)[name] ?? '001'}`)
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeDesignFileUpload: async () => {throw new Error('unexpected file upload')},

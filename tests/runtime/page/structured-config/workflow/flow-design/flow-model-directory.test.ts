@@ -31,8 +31,7 @@ async function directory(existing?: ApiBackend) {
   const text = readFileSync('config/pages/workflow/flow-model-list/pagedata.json', 'utf8').replace('__SCENARIO__', scenarioId)
   // Independent formal fields captured from the directory contract; STATE is a real input but not an output.
   const models = buildFormalModels({WFM_FLOW_MODLE: ['rowid', 'TITLE', 'MEMO', 'CRTUSER', 'CRTDATE', 'STATE', 'BusinessTable', 'sysid', 'createuser'],
-    Base_UserInfo: ['ID', 'rowid', 'UserName']}).map(model => ({...model,
-      id: `${scenarioId}${model.name === 'WFM_FLOW_MODLE' ? 'p000' : 'p001'}`,
+    Base_UserInfo: ['ID', 'rowid', 'UserName']}, name => `${scenarioId}${name === 'WFM_FLOW_MODLE' ? 'p000' : 'p001'}`).map(model => ({...model,
       fields: model.fields.map(field => ({...field, output: field.name !== 'STATE'})),
     }))
   const http = existing ?? new ApiBackend()

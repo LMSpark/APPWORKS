@@ -154,7 +154,7 @@ function fixture() {
         const models: FormalModel[] = metaTables.map(name => ({id: name === 'Base_DataSet' ? baseBinding.modelId : `META-${name}`, name, metaName: name,
           sourceName: name, sourceId: 'DB', sourceType: 'table', primaryKey: 'rowid', businessMain: false, raw: {},
           fields: Object.keys(http.rows.get(name)?.[0] ?? {rowid: '', dataSetId: ''}).map(field => ({
-            id: `${name}-${field}`, modelId: `META-${name}`, name: field, canonicalName: field, type: 'string',
+            id: `${name}-${field}`, modelId: name === 'Base_DataSet' ? baseBinding.modelId : `META-${name}`, name: field, canonicalName: field, type: 'string',
             primaryKey: field === 'rowid', description: '', output: true, computed: false, order: 0, orderType: '', raw: {},
           }))}))
         const config = new ScenarioViewConfig(metadataId, JSON.stringify({scenarioId: metadataId,

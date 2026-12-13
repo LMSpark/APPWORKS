@@ -33,7 +33,11 @@ beforeEach(() => {
       Base_DataViewList: ['rowid', 'sysid', 'name', 'description', 'createuser', 'createtime'],
       Base_AppSystemList: ['rowid', 'AppDesc', 'AppName'],
       Base_UserInfo: ['ID', 'rowid', 'UserName'],
-    }).map(model=>{const table=Object.entries(logicCatalog.tables).find(([name])=>name===model.metaName)?.[1];return {...model,id:table&&'modelBinding' in table?table.modelBinding.modelId:model.id}}).find(m => m.metaName === metaName),
+    }, name => {
+      const table = Object.entries(logicCatalog.tables).find(([key]) => key === name)?.[1]
+      if (!table || !('modelBinding' in table)) throw Error(`逻辑视图目录缺少模型绑定 ${name}`)
+      return table.modelBinding.modelId
+    }).find(m => m.metaName === metaName),
   ))
   runtime = new DataSpaceRuntimeApi({http, readScope: service.readRequestScope})
 })
@@ -49,7 +53,7 @@ describe('structured-config catalog loaders', () => {
         Base_AppSystemList: ['rowid', 'AppName'],
         Base_UserInfo: ['ID', 'rowid', 'UserName'],
         Base_StructureType: ['rowid', 'Mrowid', 'Name'],
-      }).map(model => ({...model, id: `${LowcodeDataCode.navigationScenarioId}p${({Base_CodeDesign: '000', Base_AppSystemList: '002', Base_UserInfo: '003'} as Record<string, string>)[model.metaName] ?? '001'}`})).find(m => m.metaName === metaName),
+      }, name => `${LowcodeDataCode.navigationScenarioId}p${({Base_CodeDesign: '000', Base_AppSystemList: '002', Base_UserInfo: '003'} as Record<string, string>)[name] ?? '001'}`).find(m => m.metaName === metaName),
     ))
     const ds = await LowcodeDataCode.loadCatalog(LowcodeDataCode.navigationScenarioId)
     ds.triggerAutoLoad()

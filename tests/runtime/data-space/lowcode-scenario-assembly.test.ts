@@ -22,6 +22,16 @@ describe('complete formal model schema and view output', () => {
   const http = new NoRequest(), runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {}})})
   return new LowcodeDataSpaceAssembler(runtime, http).assemble({config: definition, space, models: [candidate], relations: []})
  }
+ const conflicts = [
+  {reason: 'duplicate name', models: [{...model, id: 'OTHER'}, model]},
+  {reason: 'duplicate id', models: [{...model, metaName: 'Other'}, model]},
+  {reason: 'foreign scene', models: [{...model, raw: {dataSetId: 'OTHER'}}]},
+  {reason: 'foreign field', models: [{...model, fields: model.fields.map(field => ({...field, modelId: 'OTHER'}))}]},
+ ]
+ it.each(conflicts)('rejects a conflicting model during scene validation ($reason)', ({models}) => {
+  const http = new NoRequest(), runtime = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {}})})
+  expect(() => new LowcodeDataSpaceAssembler(runtime, http).assemble({config, space, models, relations: []})).toThrow(/正式模型/)
+ })
  it('assembles an independent Dataset Plan only after formal model identity matches', () => {
   const text=JSON.stringify({
    schemaVersion:1,kind:'spark.runtimeDataSetPlan',scenarioId:'SCENE',name:'订单正式空间',description:'',type:'数据源',
@@ -43,6 +53,10 @@ describe('complete formal model schema and view output', () => {
   })
   const plan=parseRuntimeDataSetPlanFile(text,'SCENE'),http=new NoRequest(),
    runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
+  for (const {reason, models} of conflicts) {
+   expect(() => new LowcodeDataSpaceAssembler(runtime, http).assembleRuntimePlan({plan, space, models}), reason)
+    .toThrow('RUNTIME_DATA_SET_PLAN_MODEL')
+  }
   const {dataSet}=new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({plan,space,models:[model]})
   try{
    expect(dataSet.getView('QueryOrders','VIEW')?.primaryKey).toBe('orderId')

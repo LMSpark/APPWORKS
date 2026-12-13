@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 277 批（03-02-03-02-04，本地验证）。[配置校验](../../src/platform-adapters/data-space/assembler.ts#L187)与[运行计划](../../src/platform-adapters/data-space/assembler.ts#L312)共用正式目录索引，引用的 ID 和模型名须唯一指向同一模型。拒绝已知跨场景和字段归属不符的定义。[装配反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L31)覆盖同名、同 ID、跨场景、字段错属。未返回归属的模型仍依赖上游正式范围查询。
+
 2026-12-14 第 276 批（03-02-03-02-04，本地验证）。[场景视图草稿](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L101)仅由当前场景完整、无待办修改的正式模型目录生成，逐行核对场景归属、可读字段、唯一身份和名称。创建后复核原目标，仍需人工检查和显式保存。[八项反例](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L404)均未写入文档或发出保存。
 
 2026-12-14 第 275 批（03-02-03-02-04，本地验证）。[设计器入口](../../src/views/features/application/application-function-management/ui/blueprint-data-space/DataPlanningPane.vue#L12)要求本次可读、已回读绑定和所选节点场景一致。[重载](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L57)在预览、采用、逐视图刷新和安装时核对原请求与执行域。[权限变化](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L259)和[交错预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L452)覆盖撤回读取、只读绑定与旧结果丢弃。

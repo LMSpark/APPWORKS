@@ -3,11 +3,11 @@ import {DataViewFilterCodec} from '@spark-appworks/spark-data'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 
-export function buildFormalModels(entries: Record<string, readonly string[]>) {
+export function buildFormalModels(entries: Record<string, readonly string[]>, resolveId = (name: string) => `${name}-model`) {
   return Object.entries(entries).map(([name, fields]) => ({
-    id: `${name}-model`, name, metaName: name, sourceType: 'table', sourceId: 'DB', sourceName: name,
+    id: resolveId(name), name, metaName: name, sourceType: 'table', sourceId: 'DB', sourceName: name,
     primaryKey: name === 'Base_UserInfo' ? 'ID' : 'rowid', businessMain: false, raw: {},
-    fields: fields.map((field, order) => ({id: field, modelId: `${name}-model`, name: field, canonicalName: field,
+    fields: fields.map((field, order) => ({id: field, modelId: resolveId(name), name: field, canonicalName: field,
       primaryKey: field === (name === 'Base_UserInfo' ? 'ID' : 'rowid'), description: field, type: 'string',
       output: true, computed: false, order, orderType: '', raw: {}})),
   })) satisfies Array<Awaited<ReturnType<DataSpaceDesignApi['readModel']>>>

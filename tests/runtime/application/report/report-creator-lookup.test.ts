@@ -47,13 +47,15 @@ async function openReport(http: ApiBackend, projectId = 'REPORT-APP') {
     ...Object.values(table.views).flatMap(view => view.queryConfig.fields),
   ])]]))
   const modelIds = new Map(tables.map(([name, table]) => [name, table.modelBinding.modelId]))
-  const models = buildFormalModels(entries).map(model => {
-    const id = modelIds.get(model.metaName)
-    if (!id) throw Error(`缺少报表模型 ${model.metaName}`)
+  const models = buildFormalModels(entries, name => {
+    const id = modelIds.get(name)
+    if (!id) throw Error(`缺少报表模型 ${name}`)
+    return id
+  }).map(model => {
     if (model.metaName === 'Base_UserInfo' && http.primaryKeys['Base_UserInfo'] === 'rowid') {
-      return {...model, id, primaryKey: 'rowid', fields: model.fields.map(field => ({...field, primaryKey: field.name === 'rowid'}))}
+      return {...model, primaryKey: 'rowid', fields: model.fields.map(field => ({...field, primaryKey: field.name === 'rowid'}))}
     }
-    return {...model, id}
+    return model
   })
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'report-test', headers: {'X-AppId': projectId}})})
   const {dataSet} = new LowcodeDataSpaceAssembler(api, http).assemble({models, relations: [],

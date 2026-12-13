@@ -17,10 +17,10 @@ function ledgerWith(rows: Array<Record<string, unknown>>, hidden: string[] = [])
   const http = new ApiBackend()
   http.records['Bil_Dimension_Set'] = rows
   http.hiddenFields['Bil_Dimension_Set'] = hidden
-  const [model] = buildFormalModels({Bil_Dimension_Set: ['rowid', 'source_binding_id', 'lingma_sys_is_delete']})
+  const [model] = buildFormalModels({Bil_Dimension_Set: ['rowid', 'source_binding_id', 'lingma_sys_is_delete']}, () => `${LEDGER_SCENARIO}p000`)
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
   const dataSet = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(LEDGER_SCENARIO, pagedata),
-    space: {dataSpaceId: LEDGER_SCENARIO, name: '租户维度结果'}, models: [{...model!, id: `${LEDGER_SCENARIO}p000`}], relations: []}).dataSet
+    space: {dataSpaceId: LEDGER_SCENARIO, name: '租户维度结果'}, models: [model!], relations: []}).dataSet
   dataSets.push(dataSet)
   return {dataSet, http}
 }

@@ -16,8 +16,8 @@ export function codeModels() {
     ['Base_TblField', 7, ['rowid', 'tblid', 'enname', 'cnname']],
     ['Base_CodeSerialPerform', 8, ['rowid', 'CodeDesignID', 'NodeDesignId', 'NodeCode', 'Code', 'LoopCodeSplitStr']],
   ] as const
-  return specs.flatMap(([name, index, fields]) => buildFormalModels({[name]: fields}).map(model => ({
-    ...model, id: `${DESIGN}p${String(index).padStart(3, '0')}`,
+  return specs.flatMap(([name, index, fields]) => buildFormalModels({[name]: fields}, () => `${DESIGN}p${String(index).padStart(3, '0')}`).map(model => ({
+    ...model,
     fields: model.fields.map(field => ({...field,
       type: name === 'Base_CodeNodeDesign' && ['NodeNo', 'NodeType'].includes(field.name) ? 'int' : field.type,
       output: !(name === 'Base_CodeNodeDesign' && field.name === 'description')})),

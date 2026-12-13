@@ -57,6 +57,7 @@ export type DtsClassModelComponentQuery = Readonly<{
 
 /** Dts Class Model Bundle Loader 的语义模型。 */
 export class DtsClassModelBundleLoader {
+  private generation = 0
   private manifestPromise: Promise<DtsClassModelBundleManifest> | undefined
   private readonly filePromises = new Map<string, Promise<DtsFileProjectionDocument>>()
   private readonly loadedModels = new Map<string, DtsTypeDeclarationModel>()
@@ -75,6 +76,7 @@ public async init(): Promise<DtsClassModelBundleManifest> {
 
     /** 清空已加载 manifest/shard/model 缓存，下次查询重新读取 bundle。 */
 public clearCache(): void {
+    this.generation++
     this.manifestPromise = undefined
     this.filePromises.clear()
     this.loadedModels.clear()
@@ -89,15 +91,18 @@ public async reload(): Promise<DtsClassModelBundleManifest> {
 
     /** ensure Class Name 名称。 */
 public async ensureClassName(className: string): Promise<DtsTypeDeclarationModel> {
+    const generation = this.generation
     const cached = this.loadedModels.get(className)
     if (cached !== undefined) return cached
 
     const manifest = await this.loadManifest()
+    this.assertCurrent(generation)
     const entry = manifest.classIndex[className]
     if (entry === undefined) {
       throw new Error(`DTS class-model bundle has no className "${className}".`)
     }
     await this.ensureSourcePath(entry.sourcePath)
+    this.assertCurrent(generation)
     const model = this.loadedModels.get(className)
     if (model === undefined) throw new Error(`DTS file did not provide className "${className}".`)
     return model
@@ -108,14 +113,31 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     const existing = this.filePromises.get(sourcePath)
     if (existing !== undefined) return await existing
 
+    // 在等待清单之前登记整次装配，所有并发读取共用同一份已核验结果。
+    const pending = this.loadSourcePath(sourcePath, this.generation)
+    this.filePromises.set(sourcePath, pending)
+    try {
+      return await pending
+    } catch (error) {
+      if (this.filePromises.get(sourcePath) === pending) this.filePromises.delete(sourcePath)
+      throw error
+    }
+  }
+
+  private assertCurrent(generation: number): void {
+    if (generation !== this.generation) throw new Error('Stale DTS bundle request after refresh')
+  }
+
+  private async loadSourcePath(sourcePath: string, generation: number): Promise<DtsFileProjectionDocument> {
     const manifest = await this.loadManifest()
+    this.assertCurrent(generation)
     const entry = manifest.files[sourcePath]
     if (entry === undefined) {
       throw new Error(`DTS class-model bundle has no sourcePath "${sourcePath}".`)
     }
-    const promise = this.loadFile(resolveDtsBundleRelativeUrl(this.options.manifestUrl, entry.file))
-    this.filePromises.set(sourcePath, promise)
-    const projection = await promise
+    const projection = await this.loadFile(resolveDtsBundleRelativeUrl(this.options.manifestUrl, entry.file))
+    this.assertCurrent(generation)
+    if (projection.sourcePath !== sourcePath) throw new Error(`DTS shard sourcePath mismatch for ${sourcePath}`)
     this.loadedFilePaths.add(sourcePath)
     for (const [className, model] of Object.entries(projection.models)) {
       if (!this.loadedModels.has(className)) this.loadedModels.set(className, model)
@@ -125,7 +147,9 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
 
     /** 执行 ensure Reachable Closure 操作。 */
   public async ensureReachableClosure(rootClassName: string): Promise<readonly string[]> {
+    const generation = this.generation
     await this.ensureClassName(rootClassName)
+    this.assertCurrent(generation)
     const manifest = await this.loadManifest()
     const visited = new Set<string>()
     const reachable: string[] = []
@@ -136,6 +160,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
       visited.add(className)
       reachable.push(className)
       const model = await this.ensureClassName(className)
+      this.assertCurrent(generation)
       for (const linked of listLinkedClassNames(manifest, model)) {
         if (!visited.has(linked)) queue.push(linked)
       }
@@ -155,9 +180,14 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
   public async ensureComponentQuery(
     query: DtsClassModelComponentQuery,
   ): Promise<readonly string[]> {
+    const generation = this.generation
     const entries = await this.listComponentIndexEntries(query)
+    this.assertCurrent(generation)
     const sourcePaths = new Set(entries.map(entry => entry.sourcePath))
-    for (const sourcePath of sourcePaths) await this.ensureSourcePath(sourcePath)
+    for (const sourcePath of sourcePaths) {
+      await this.ensureSourcePath(sourcePath)
+      this.assertCurrent(generation)
+    }
     return entries.map(entry => entry.className)
   }
 
@@ -187,7 +217,15 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
 
   private async loadManifest(): Promise<DtsClassModelBundleManifest> {
     this.manifestPromise ??= this.fetchJson(this.options.manifestUrl).then(readDtsClassModelBundleManifest)
-    return await this.manifestPromise
+    const pending = this.manifestPromise
+    try {
+      const manifest = await pending
+      if (this.manifestPromise !== pending) throw new Error('Stale DTS manifest after refresh')
+      return manifest
+    } catch (error) {
+      if (this.manifestPromise === pending) this.manifestPromise = undefined
+      throw error
+    }
   }
 
   private async loadFile(url: string): Promise<DtsFileProjectionDocument> {

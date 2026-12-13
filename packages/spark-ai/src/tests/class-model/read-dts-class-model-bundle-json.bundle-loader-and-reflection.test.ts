@@ -370,6 +370,67 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
+  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry'])('isolates refreshed component consumers across %s', async mode => {
+    const tempRoot = resolve(tmpdir(), `spark-component-refresh-${String(process.pid)}-${mode}`)
+    const path = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts')
+    const build = (version: string) => {
+      mkdirSync(dirname(path), { recursive: true })
+      writeFileSync(path, `/** ${version} */ export type RTextProps = { ${version}: string }`, 'utf8')
+      const result = buildDtsClassModelBundle({ repoRoot: tempRoot, rootFiles: [path], outputDir: resolve(tempRoot, version) })
+      const entry = result.manifest.classIndex['RTextProps']
+      if (!entry) throw Error('missing field')
+      const shard: unknown = JSON.parse(readFileSync(resolve(tempRoot, version, entry.file), 'utf8'))
+      const projection = readDtsFileProjectionDocument(shard)
+      if (!shard || typeof shard !== 'object') throw Error('invalid shard')
+      const wrong = { ...shard, module: { ...projection.module, sourcePath: 'another.ts' } }
+      return { manifest: result.manifest, shard, wrong }
+    }
+    try {
+      const old = build('previous')
+      const current = build('current')
+      let release = () => {}
+      let started = () => {}
+      const pending = new Promise<void>(resolve => { release = resolve })
+      const requested = new Promise<void>(resolve => { started = resolve })
+      let first = true
+      let reads = 0
+      const loader = new DtsClassModelBundleLoader({
+        manifestUrl: 'https://example.test/catalog/manifest.json',
+        fetchJson: async url => {
+          const manifest = url.endsWith('/manifest.json')
+          if (!manifest) reads++
+          if (first && manifest === mode.startsWith('manifest')) {
+            first = false
+            if (mode === 'wrong-source') return old.wrong
+            if (mode.endsWith('retry')) throw Error('offline')
+            started()
+            await pending
+            return manifest ? old.manifest : old.shard
+          }
+          return manifest ? current.manifest : current.shard
+        },
+      })
+      const load = () => loader.ensureClassName('RTextProps')
+      const original = load()
+      if (mode === 'manifest' || mode === 'shard' || mode === 'late') {
+        await requested
+        await loader.reload()
+        if (mode === 'late') expect((await load()).jsdoc).toContain('current')
+        release()
+        await expect(original).rejects.toThrow(/stale/i)
+      } else {
+        await expect(original).rejects.toThrow(mode.endsWith('retry') ? /offline/ : /sourcePath/)
+      }
+      if (mode !== 'late') expect(loader.buildLoadedSurface().models).toEqual({})
+      const [one, two] = await Promise.all([load(), load()])
+      expect(one).toBe(two)
+      expect(one.jsdoc).toContain('current')
+      expect(reads).toBe(mode.startsWith('manifest') ? 1 : 2)
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
+  })
+
   it('reloads DTS bundle knowledge after host refresh rebuilds the bundle', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-class-model-refresh-${String(process.pid)}-${String(Date.now())}`)
     const sourcePath = 'class-model-emit/packages/spark-ai/src/refresh/refresh-model.d.ts'

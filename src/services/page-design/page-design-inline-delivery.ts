@@ -7,7 +7,8 @@
 import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
-import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {pageFileResourceViewId} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import type {DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 import {
   toError,
   type AiDeliveryArtifact,
@@ -24,6 +25,9 @@ import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definit
 
 // --- delivery ---
 
+/** 返回原 DataSet 的本次分项结果，未提交时不能用编辑状态推断成功。 */
+export type SavePageDesignFile = (pageId:string,name:PageToolFileName,text:string)=>Promise<DataSetSaveChangesResult | undefined>
+
 /** pageDesign Agent Run 落盘时携带的 editor 与 pageId 上下文。 */
 export type PageDesignDeliveryContext = Readonly<{
   /** 页面设计工作区编辑器。 */
@@ -38,7 +42,7 @@ export type PageDesignDeliveryContext = Readonly<{
   assertCurrent?: () => void
   requestId?: string
   scenarioId?: string
-  savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void>
+  savePageFile?: SavePageDesignFile
 }>
 
 /** Create Page Design Delivery Port Options 的调用配置。 */
@@ -50,13 +54,13 @@ export type CreatePageDesignDeliveryPortOptions = Readonly<{
   /** 限定保存的文件名列表（省略则保存全部 dirty 文件）。 */
   saveFileNames?: readonly PageToolFileName[]
   allowedOperations?: PageDesignAllowedOperations
-  savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void>
+  savePageFile?: SavePageDesignFile
 }>
 
 /** 本次交付的明确文件范围及允许操作；省略范围与非法空范围语义不同。 */
 type PageDesignDeliverySelection = Pick<CreatePageDesignDeliveryPortOptions, 'saveFileNames' | 'allowedOperations'>
 /** 内联交付设置；沿用已确定的目标范围并显式决定是否实际保存。 */
-type PageDesignInlineDeliveryOptions = PageDesignDeliverySelection & Readonly<{ autoSave: boolean; savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void> }>
+type PageDesignInlineDeliveryOptions = PageDesignDeliverySelection & Readonly<{ autoSave: boolean; savePageFile?: SavePageDesignFile }>
 
 export function createPageDesignInlineDeliveryPort(options: PageDesignInlineDeliveryOptions): AiDeliveryPort<PageDesignDeliveryContext> {
   const mode: AiDeliveryMode = options.autoSave ? 'auto' : 'manual'
@@ -116,7 +120,15 @@ function createPageDesignDeliveryPort(
             if (!sameTarget() || editor.project.getActivePage() !== page || !page.isLoaded || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }
-            await savePageFile(pageId, name, text)
+            const receipt = await savePageFile(pageId, name, text)
+            const item = receipt?.viewResults[0]
+            if (receipt?.viewCount !== 1 || receipt.viewResults.length !== 1 || item?.tableName !== 'ProjectToolFile'
+              || item.viewId !== pageFileResourceViewId(pageId, name) || item.failedCount !== 0 || item.failedEditingRows !== 0 || item.deletedCount !== 0
+              || item.createdCount + item.savedCount !== 1 || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
+              || receipt.deletedCount !== 0 || receipt.createdCount + receipt.savedCount !== 1
+              || (!page.isFileDirty(name) && page.getFileText(name) !== text)) {
+              throw new Error(`PAGE_DESIGN_FILE_RECEIPT: ${name} 缺少本次文件保存分项`)
+            }
           })
         }
       }
@@ -170,7 +182,7 @@ function createPageDesignDeliveryPort(
       const sceneStatus = scenePending ? 'dirty' : sceneOutcome?.state === 'confirmed' ? 'saved'
         : sceneOutcome?.state === 'not-submitted' ? 'skipped' : 'dirty'
       const artifacts: AiDeliveryArtifact[] = [...targetNames.map((name, index): AiDeliveryArtifact => ({kind: 'page-file', name,
-        status: files[index]?.status === 'fulfilled' && !remainingFiles.has(name) ? 'saved' : 'dirty'})),
+        status: remainingFiles.has(name) ? 'dirty' : files[index]?.status === 'fulfilled' ? 'saved' : 'skipped'})),
       ...sceneArtifact.map(artifact => ({...artifact, status: shouldSaveScene ? sceneStatus : artifact.status}))]
       const remaining: string[] = targetNames.filter((name, index) => files[index]?.status === 'fulfilled' && remainingFiles.has(name))
       if (sceneOutcome?.state === 'confirmed' && scenePending && scenarioId) remaining.push(scenarioId)

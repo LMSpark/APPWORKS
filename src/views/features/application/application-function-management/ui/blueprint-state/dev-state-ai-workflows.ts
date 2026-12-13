@@ -8,6 +8,7 @@ import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, w
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
+import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
@@ -52,7 +53,7 @@ export type DevStateAiWorkflowOptions = Readonly<{
   currentScopeKey: () => string
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
   loadPageToolFileDataView: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName }) => Promise<DataView>
-  savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<unknown>
+  savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<PageToolSaveOutcome | undefined>
 }>
 
 type PageFileReview = Readonly<{
@@ -220,7 +221,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         savePageFile: async (targetPageId, name, text) => {
           assertAiTarget()
           if (targetPageId !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑不能改写其他页面')
-          await options.savePageToolFile({ pageId: targetPageId, fileName: name, submittedText: text })
+          const outcome = await options.savePageToolFile({ pageId: targetPageId, fileName: name, submittedText: text })
+          if (outcome?.state !== 'confirmed' || !('receipt' in outcome) || outcome.text !== text) {
+            throw new Error(`PAGE_DESIGN_FILE_RECEIPT: ${name} 未取得本次正文回执`)
+          }
+          return outcome.receipt
         },
         adapter: options.pageDesignAiAdapter,
         beforeFunctionCall: approvals.beforeFunctionCall,

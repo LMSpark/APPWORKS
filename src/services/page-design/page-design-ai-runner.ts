@@ -40,7 +40,7 @@ import { activatePageDesignAgentWorkflow } from '@/services/ai/agent-workflow-bi
 import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
 import { createAiDeliveryFailureError, type AiDeliveryResult } from '@/services/ai/ai-delivery-port'
 import { createDefinitionDrafts } from './page-design-definition-drafts'
-import { createPageDesignInlineDeliveryPort } from '@/services/page-design/page-design-inline-delivery'
+import { createPageDesignInlineDeliveryPort, type SavePageDesignFile } from '@/services/page-design/page-design-inline-delivery'
 import {
   bindPageDesignRunContext,
   capturePageDesignOperations,
@@ -100,7 +100,7 @@ userMessage?: string
   /** 仅提交本次变更且允许交付的页面文件，可进一步指定文件范围。 */
   deliverySaveFileNames?: readonly PageToolFileName[]
   /** 蓝图当前 PageTool 文件 DataView 保存入口；autoSave时必需。 */
-  savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void>
+  savePageFile?: SavePageDesignFile
 }
 
 /** Page Design Ai Run Result 的返回结果。 */

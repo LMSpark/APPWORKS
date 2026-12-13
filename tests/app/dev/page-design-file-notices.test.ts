@@ -166,7 +166,9 @@ describe('page designer working file notices', () => {
       if (mode === 'withdrawn') view.discardEditingRows()
       if (mode === 'rebound') tool.bindFileDataView('script.js', view)
       if (mode === 'confirmed') {
-        await expect(saving).resolves.toBeUndefined()
+        await expect(saving).resolves.toMatchObject({state:'confirmed', text:draft, receipt:{
+          viewCount:1, viewResults:[{tableName:view.tableName, viewId:view.viewId, savedCount:1}],
+        }})
         expect(httpPut).toHaveBeenCalledOnce()
         expect(view.currentRow?.['text']).toBe(draft)
       } else {

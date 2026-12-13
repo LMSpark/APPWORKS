@@ -36,6 +36,7 @@ function createFileOwner(options:{rejectFile?:string;scenarioViews?:ProjectWorks
     if(!view||!row||id===null||id===undefined)throw new Error(`missing bound DataView for ${name}`)
     const result=await dataSet.saveChanges({views:[{tableName:'ProjectToolFile',viewId:view.viewId,ids:[id]}]})
     if(!result.success)throw result.error??new Error(result.message??`save failed: ${name}`)
+    return result.data
   },dispose(){dataSet.destroy();workspace.dispose()}}
 }
 
@@ -104,7 +105,7 @@ describe('pageDesign inline delivery',()=>{
                 if (mode === 'replacement') definitions.updateEditingValue(later, 'pageSize', 90)
               }
             }
-            await owner.savePageFile(pageId, name)
+            return owner.savePageFile(pageId, name)
           }})
         const first = await deliver()
         expect(owner.uploads).toHaveBeenCalledTimes(1)
@@ -259,6 +260,48 @@ describe('pageDesign inline delivery',()=>{
       expect(script.hasUnconfirmedSave||script.hasEditingChanges()||script.dirtyTracking.hasPendingChanges()).toBe(false)
       expect(style.hasEditingChanges()||style.dirtyTracking.hasPendingChanges()).toBe(true)
     }finally{owner.dispose()}
+  })
+
+  it('rejects an older receipt for the same file after the current edit was withdrawn', async () => {
+    const owner = createFileOwner()
+    try {
+      const view = await owner.bind('script.js')
+      owner.page.setFileText('script.js', 'previous')
+      const old = await owner.savePageFile('PAGE', 'script.js')
+      owner.page.setFileText('script.js', 'candidate')
+      const result = await createPageDesignInlineDeliveryPort({autoSave:true}).save({
+        editor:owner.workspace, pageId:'PAGE', savePageFile:async () => {
+          view.discardEditingRows()
+          return old
+        },
+      })
+      expect(result.status).toBe('failed')
+      expect(result.message).toContain('PAGE_DESIGN_FILE_RECEIPT')
+      expect(owner.uploads).toHaveBeenCalledOnce()
+      expect(owner.files.get('APP/PAGE/script.js')).toBe('previous')
+    } finally {owner.dispose()}
+  })
+
+  it.each(['withdrawn', 'other', 'empty'])('requires the original file receipt after %s', async mode => {
+    const owner = createFileOwner()
+    try {
+      const script = await owner.bind('script.js')
+      const style = await owner.bind('style.css')
+      owner.page.setFileText('script.js', 'candidate')
+      const delivery = createPageDesignInlineDeliveryPort({autoSave:true, saveFileNames:['script.js']})
+      const result = await delivery.save({editor:owner.workspace, pageId:'PAGE', savePageFile:async () => {
+        script.discardEditingRows()
+        if (mode === 'withdrawn') return undefined
+        if (mode === 'other') owner.page.setFileText('style.css', 'independent')
+        const target = mode === 'other' ? style : script
+        return (await owner.dataSet.saveChanges({views:[{tableName:target.tableName, viewId:target.viewId}]})).data
+      }})
+      expect(result.status).toBe('failed')
+      expect(result.message).toContain('PAGE_DESIGN_FILE_RECEIPT')
+      expect(result.artifacts).toEqual([{kind:'page-file', name:'script.js', status:'skipped'}])
+      expect(owner.files.get('APP/PAGE/script.js')).toBe('base')
+      expect(owner.uploads).toHaveBeenCalledTimes(mode === 'other' ? 1 : 0)
+    } finally {owner.dispose()}
   })
 
   it('retains an edit made during a DataView upload for the next explicit delivery',async()=>{

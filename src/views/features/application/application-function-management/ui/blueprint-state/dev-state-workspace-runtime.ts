@@ -4,7 +4,7 @@
 import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { DataView, DataSet, DataViewSourceWriteAttemptStatus } from '@spark-appworks/spark-data'
+import type { DataView, DataSet, DataSetSaveChangesResult, DataViewSourceWriteAttemptStatus } from '@spark-appworks/spark-data'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
 import { lowcodeApi } from '@/platform-adapters/lowcode-http'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
@@ -78,6 +78,7 @@ export type DevStateWorkspaceRuntime = Readonly<{
 }>
 
 export type PageToolSaveOutcome = DataViewSourceWriteAttemptStatus
+  | Readonly<{state:'confirmed'; receipt:DataSetSaveChangesResult; text:string; message:null}>
   | Readonly<{ state: 'not-submitted' }>
   | Readonly<{ state: 'follow-up-failed'; message: string }>
 
@@ -421,6 +422,7 @@ async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDo
       if (reportUnconfirmed) return {state: 'follow-up-failed', message: receipt.followUpError.message}
       throw new Error(`文件已确认保存，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
     }
+    if(assertDelivery)return {state:'confirmed',receipt,text,message:null}
     return
   }
   const receipt=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[currentId]}]})

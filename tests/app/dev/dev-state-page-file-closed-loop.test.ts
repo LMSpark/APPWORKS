@@ -1104,11 +1104,16 @@ describe('DevState 页面文件闭环', () => {
       review.decide(mode === 'accept' ? 'accept' : 'reject')
       if (mode === 'modified') {
         expect(state.pageAiReview.value).toHaveLength(1)
-        state.pageAiReview.value[0]!.decide('modified')
+        tool.setFileText('script.js','new draft')
+        review.decide('modified', 'human')
+        expect(state.pageAiReview.value).toEqual([review])
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        expect(review.readDraft()).toBe('new draft')
+        review.decide('modified', 'new draft')
       }
       expect(state.pageAiReview.value).toHaveLength(0)
       review.decide('reject')
-      const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'human' : 'original draft'
+      const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'new draft' : 'original draft'
       expect(tool.getFileText('script.js')).toBe(expected)
       expect(pageFiles.upload).not.toHaveBeenCalled()
       if (mode !== 'stale') {
@@ -1219,12 +1224,12 @@ describe('DevState 页面文件闭环', () => {
         }}))
         const read=vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}),'getScenarioViews').mockReturnValue(config)
         tool.setFileText('rule.json',foreign.replace('@default','@missing'))
-        review.decide('modified')
+        review.decide('modified', tool.getFileText('rule.json'))
         expect(state.pageAiReview.value[0]).toBe(review)
         expect(state.statusMessages.value.map(message=>message.text).join(' ')).toContain('模型或命名视图')
         expect(pageFiles.upload).not.toHaveBeenCalled()
         tool.setFileText('rule.json',foreign)
-        review.decide('modified')
+        review.decide('modified', tool.getFileText('rule.json'))
         expect(state.pageAiReview.value).toHaveLength(0)
         read.mockRestore()
         return
@@ -1234,7 +1239,7 @@ describe('DevState 页面文件闭环', () => {
       await switching
       expect(state.project.readBlueprintProjection().selectedNodeId).toBe('demo-node')
       expect(state.pageAiReview.value[0]).toBe(review)
-      review.decide('modified')
+      review.decide('modified', tool.getFileText('rule.json'))
       expect(state.pageAiReview.value).toHaveLength(1)
       expect(tool.getFileText('rule.json')).toBe(foreign)
       await expect(state.savePageToolFile({pageId:'demo',fileName:'rule.json'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
@@ -1242,7 +1247,7 @@ describe('DevState 页面文件闭环', () => {
       expect(pageFiles.upload).not.toHaveBeenCalled()
       const corrected = JSON.stringify([{type:'r-text',id:'label',props:{label:'人工修改'}}])
       tool.setFileText('rule.json',corrected)
-      review.decide('modified')
+      review.decide('modified', tool.getFileText('rule.json'))
       expect(state.pageAiReview.value).toHaveLength(0)
       await state.saveAll()
       expect(pageFiles.upload).toHaveBeenCalledOnce()

@@ -1191,7 +1191,7 @@ describe('tool and shared scenario editing owners',()=>{
     beforePublicationVersionRead.mockImplementation(async name => {
       if (name !== 'publication-manifest.json') return
       review.mockReturnValue([{description:'工单',name:'script.js', nodeId:'orders-page-node', requestId:'review',
-        before:'', proposed:'return 1', available:()=>true, decide:vi.fn()}])
+        before:'', proposed:'return 1', available:()=>true, readDraft:()=>'', decide:vi.fn()}])
       if (outcome === 'unknown') throw Error('lost manifest readback during review')
     })
     try {

@@ -62,7 +62,8 @@ type PageFileReview = Readonly<{
   before: string
   proposed: string
   available: () => boolean
-  decide: (decision: 'accept' | 'modified' | 'reject') => void
+  readDraft: () => string | undefined
+  decide: (decision: 'accept' | 'modified' | 'reject', reviewedText?: string) => void
 }>
 
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
@@ -252,7 +253,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 view.fieldAccess(row, 'text').read === 'visible'
             } catch { return false }
           }
-          const item: PageFileReview = { ...candidate, description, nodeId, requestId: result.requestId, available, decide(decision) {
+          const item: PageFileReview = { ...candidate, description, nodeId, requestId: result.requestId, available,
+            readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
+            decide(decision, reviewedText) {
             if (!reviews.value.includes(item) || !available()) return
             try {
               if (decision === 'accept' && isRequestCurrent && !isRequestCurrent()) {
@@ -261,6 +264,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               }
               if (decision === 'accept') result.assertReviewTarget(name)
               const current = page.getFileText(name)
+              if (decision === 'modified' && reviewedText !== current) {
+                options.addStatus('当前工作稿已变化，请重新核对正文后再确认', 'warning')
+                return
+              }
               if ((decision === 'modified') !== (current !== before)) {
                 options.addStatus('请核对当前稿与 AI 候选的差异后再决定', 'warning')
                 return

@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-13 第 187 批（03-02-04-02-05，[审查正文](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L39)、[确认条件](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L267)及[迟到操作](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1107)本地已核）。工作台同时展示需求、原稿、AI 候选和当前工作稿。保留人工修改时逐文件比较面板展示的正文与当前正文，发生变化则继续待审，重新确认后才可保存。此处只证明本地决定，正式采用关联仍见[需求记录](03-02-requirements.md#验收标准)。
+
 2026-12-13 第 182 批（03-02-04-02-05，[按字段恢复](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L538)及[中断反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L399)本地已核）。AI 表单回填期间复核原查询、原节点和选用字段。中途失败只撤本次仍在的编辑，保留原草稿和后来修改，不跨查询恢复。
 
 2026-12-13 第 181 批（03-02-04-02-05，[字段审查](../../src/views/features/application/application-function-management/ui/application-function-page.vue#L277)、[回填范围](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L618)及[保留原值反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L366)本地已核）。表单回填可逐字段保留生成前内容，恢复选用时保留人工修订。仅对选用字段核写权限并回填，全部保留时不产生编辑，原查询变化仍拒绝。

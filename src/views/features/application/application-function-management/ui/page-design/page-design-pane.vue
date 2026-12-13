@@ -30,15 +30,16 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
     <DisplayAlert v-for="(message, index) in recentMessages" :key="`${message.time}:${index}`"
       :description="`${message.time} ${message.text}`" :alert-type="message.type" />
 
-    <section v-for="item in state.pageAiReview.value" :key="`${item.requestId}:${item.name}`" class="page-design-pane__review">
+    <section v-for="{ item, draft } in reviewRows" :key="`${item.requestId}:${item.name}`" class="page-design-pane__review">
       <h3>审查 {{ item.name }}</h3>
       <p>节点 {{ item.nodeId }} · 请求 {{ item.requestId }} · 仅调整本地草稿</p>
       <details><summary>本次需求原文</summary><pre>{{ item.description }}</pre></details>
       <details><summary>运行前原稿</summary><pre>{{ item.before }}</pre></details>
       <details><summary>AI 候选</summary><pre>{{ item.proposed }}</pre></details>
+      <details open><summary>当前工作稿</summary><pre>{{ draft }}</pre></details>
       <div class="page-design-pane__actions">
         <RendererButton v-bind="binding" label="采纳候选" @click="item.decide('accept')" />
-        <RendererButton v-bind="binding" label="保留人工修改" @click="item.decide('modified')" />
+        <RendererButton v-bind="binding" label="保留人工修改" @click="item.decide('modified', draft)" />
         <RendererButton v-bind="binding" label="拒绝候选" @click="item.decide('reject')" />
       </div>
     </section>
@@ -89,6 +90,14 @@ const props = defineProps<{
 const pageDesign = usePageDesign(props.state)
 onScopeDispose(props.registerLeaveGuard(() => pageDesign.delivering.value || pageDesign.hasPendingWork()))
 const targets = useNodeTargetResources(props.state)
+// 将点击对应的正文与渲染绑定，防止旧按钮确认随后到达的编辑。
+const reviewRows = computed(() => {
+  void props.state.projectRevision.value
+  return props.state.pageAiReview.value.flatMap(item => {
+    const draft = item.readDraft()
+    return draft === undefined ? [] : [{item, draft}]
+  })
+})
 const recentMessages = computed(() => props.state.statusMessages.value.slice(0, 3))
 const resources = targets.resources
 const commandInputViewKey = computed(() => resources.value?.commandInputViewKey ?? '')

@@ -1061,3 +1061,54 @@ describe('host command node inputs', () => {
     expect(select).not.toHaveBeenCalled()
   })
 })
+
+describe('confirmed set-field targets', () => {
+  it.each(['current', 'replace', 'view', 'key', 'field', 'cancel', 'then', 'nested', 'stable', 'unrelated'])(
+    'keeps the original assignment target across %s', async change => {
+      const rows = [{id:0,name:'A'}, {id:1,name:'B'}]
+      const first = createInlineDataSet('Ticket', rows)
+      const second = createInlineDataSet('Ticket', rows)
+      try {
+        const original = first.getView('Ticket', 'default')!
+        const other = second.getView('Ticket', 'default')!
+        const edit = vi.fn(async () => true)
+        for (const view of [original, other]) {
+          view.setCurrentRow(view.rows[0]!)
+          vi.spyOn(view, 'editRowById').mockImplementation(edit)
+          const access = view.fieldAccess.bind(view)
+          vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => ({...access(row, field), write:'allowed' as const}))
+        }
+        let active = original
+        const explicit = ['replace','view','nested','unrelated'].includes(change)
+        const assign = {action:'set-field' as const, field:'name', value:'changed',
+          ...(explicit ? {dataViewKey:'S@Ticket@default'} : {}),
+          then:{action:'show-message' as const, message:'done'}}
+        const service = createPageService({showConfirm:vi.fn(async () => {
+          if (change === 'view') active = other
+          if (change === 'replace') {
+            original.replaceRows([{id:0,name:'new'}])
+            original.setCurrentRow(original.rows[0]!)
+          }
+          if (change === 'key') original.rows[0]!['id'] = 9
+          if (change === 'field') assign.field = 'other'
+          if (change === 'unrelated') other.setCurrentRow(other.rows[1]!)
+          if (['current','cancel','then','nested'].includes(change)) original.setCurrentRow(original.rows[1]!)
+          return change !== 'cancel'
+        })})
+        const ctx = createActionContext({getPageService:()=>service, getDataSource:()=>explicit ? other : active,
+          resolveView:()=>active})
+        const branch = change === 'cancel' ? {onCancel:assign} : change === 'then' ? {then:assign}
+          : change === 'nested' ? {onConfirm:{action:'confirm' as const,message:'再次确认',onConfirm:assign}}
+            : {onConfirm:assign}
+        await executeActionDescriptor({action:'confirm',message:'确认',...branch},ctx)
+        if (change === 'stable' || change === 'unrelated') {
+          expect(edit).toHaveBeenCalledExactlyOnceWith(0,{name:'changed'})
+          expect(service.showMessage).toHaveBeenCalledWith('done', expect.anything())
+        } else {
+          expect(edit).not.toHaveBeenCalled()
+          expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('赋值目标已失效'), 'error')
+          expect(service.showMessage).not.toHaveBeenCalledWith('done', expect.anything())
+        }
+      } finally {first.destroy();second.destroy()}
+    })
+})

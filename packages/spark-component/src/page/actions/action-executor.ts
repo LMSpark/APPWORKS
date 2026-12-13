@@ -239,6 +239,7 @@ export type ActionExecutionOptions = {
 
 // 同一次确认链沿用最初的路由值，宿主命令只复核实际引用的键。
 type ChainOptions = ActionExecutionOptions & {
+  confirmedAssignments?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
   confirmedRow?: () => void
   confirmedQuery?: Readonly<Record<string, unknown>>
 }
@@ -294,6 +295,9 @@ async function runActionDescriptor(
     if (descriptor.cancelDefault && control) control.cancel = true
 
     if (control) next.control = control
+    if (descriptor.action === 'confirm' && !next.confirmedAssignments) {
+      next.confirmedAssignments = captureAssignments(descriptor, ctx)
+    }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
     }
@@ -468,8 +472,13 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'open':
       executeOpen(descriptor)
       return true
-    case 'set-field':
-      return executeSetField(descriptor, ctx)
+    case 'set-field': {
+      const {dataSource} = resolveActionDataCapabilities(descriptor.dataViewKey, ctx)
+      if (options.confirmedAssignments && !options.confirmedAssignments.get(descriptor)?.(dataSource)) {
+        throw Error('set-field 确认时的赋值目标已失效')
+      }
+      return executeSetField(descriptor, dataSource)
+    }
     case 'append-row':
       return executeAppendRow(descriptor, ctx, scope)
     case 'delete':
@@ -623,4 +632,43 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
     if (!membership.present || fields.length !== current.length
       || fields.some((field, index) => field !== current[index] || row[field] !== values[index])) throw Error('host-command 原行已失效')
   }
+}
+
+/** 首次确认前保存各分支的赋值目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
+function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext) {
+  const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
+  const visited = new Set<ActionDescriptor>()
+  function capture(action: ActionDescriptor | undefined): void {
+    if (!action || visited.has(action)) return
+    visited.add(action)
+    if (action.action === 'confirm') {
+      capture(action.onConfirm)
+      capture(action.onCancel)
+    }
+    if (action.action === 'set-field') {
+      const {dataViewKey, field, idField} = action
+      try {
+        const view = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
+        const row = view?.currentRow
+        if (view && row && !view.destroyed) {
+          const primaryKey = view.primaryKey
+          const id = row[primaryKey]
+          const fields = [...view.effectivePkFields]
+          const values = fields.map(name => row[name])
+          const key = view.getPkKey(row)
+          targets.set(action, current => current === view && !view.destroyed && current.currentRow === row
+            && key !== undefined && view.primaryKey === primaryKey && view.getPkKey(row) === key
+            && row[primaryKey] === id && view.effectivePkFields.length === fields.length
+            && fields.every((name, index) => view.effectivePkFields[index] === name && row[name] === values[index])
+            && action.dataViewKey === dataViewKey && action.field === field && action.idField === idField)
+        }
+      } catch {
+        // 未选分支可能尚不可用。没有原目标的动作即使稍后能解析，也不得提交。
+        targets.set(action, () => false)
+      }
+    }
+    capture(action.then)
+  }
+  capture(root)
+  return targets
 }

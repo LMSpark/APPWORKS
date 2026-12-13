@@ -659,8 +659,7 @@ export async function executeClearRows(
  * 适用于表单字段变化时自动更新其他字段的零代码交互。
  * 操作失败（无 currentRow 或无 idField）时静默返回，不上报错误。
  */
-export async function executeSetField(desc: SetFieldAction, ctx: ActionExecutionContext): Promise<boolean> {
-  const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
+export async function executeSetField(desc: SetFieldAction, dataSource: DataView | null): Promise<boolean> {
   const id = resolveSetFieldRowId(desc, dataSource)
   if (!dataSource || id === null) return false
   return isCrudSuccess(await dataSource.editRowById(id, { [desc.field]: desc.value }))

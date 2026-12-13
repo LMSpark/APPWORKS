@@ -52,30 +52,39 @@ export function createDevStateScenarioDocumentApi(options: DevStateScenarioDocum
     }
     if (!scenarioId || options.sceneBindingPending.value) { installScenarioDocument(null); return }
     const workspace = options.currentEditor.value
+    const nodeId = options.selectedNode.value?.nodeId
+    const token = lowcodeApi.readRequestScope().token
+    const current = () => generation === options.scenarioLoad.value && options.currentEditor.value === workspace &&
+      options.selectedNode.value?.nodeId === nodeId && selectedScenarioMatches(scenarioId) &&
+      lowcodeApi.readRequestScope().token === token
     if (!forceReload && previous?.scenarioId === scenarioId && workspace.getScenarioDefinitions(scenarioId) === previous.dataSet) return
     if (forceReload && previous?.isDirty) throw new Error('SCENARIO_VIEW_UNSAVED: 请先保存或撤销当前定义修改')
     installScenarioDocument(null)
     try {
       const dataSet = await workspace.loadScenarioDefinitions({ scenarioId })
-      if (generation !== options.scenarioLoad.value || options.currentEditor.value !== workspace || !selectedScenarioMatches(scenarioId)) return
+      if (!current()) return
       if (forceReload) {
         const source = dataSet.getView('DataViewDefinition')
         if (!source) throw new Error('SCENARIO_DOCUMENT_IDENTITY: 正式元数据缺少定义视图')
         const snapshot = await source.previewSource()
-        if (snapshot.version !== null) await source.adoptSource(snapshot)
+        if (!current()) return
+        if (snapshot.version !== null) {
+          await source.adoptSource(snapshot)
+          if (!current()) return
+        }
         for (const name of Object.keys(ProjectBlueprintDomain.ScenarioDefinitionRecords.resources)) {
           const view = dataSet.getView(name)
           if (!view) throw new Error('SCENARIO_DOCUMENT_IDENTITY: 正式元数据缺少定义视图')
           await view.refresh()
+          if (!current()) return
         }
       }
       const document = await ProjectBlueprintDomain.ScenarioDefinitionDocument.open(dataSet, scenarioId)
-      if (generation !== options.scenarioLoad.value || options.currentEditor.value !== workspace || !selectedScenarioMatches(scenarioId)) { document.dispose(); return }
+      if (!current()) { document.dispose(); return }
       installScenarioDocument(document)
     } catch (error) {
-      if (generation === options.scenarioLoad.value && options.currentEditor.value === workspace && selectedScenarioMatches(scenarioId)) {
-        options.pageDataError.value = `场景 ${scenarioId} 视图配置加载失败: ${String(error)}`
-      }
+      if (!current()) return
+      options.pageDataError.value = `场景 ${scenarioId} 视图配置加载失败: ${String(error)}`
       throw error
     }
   }

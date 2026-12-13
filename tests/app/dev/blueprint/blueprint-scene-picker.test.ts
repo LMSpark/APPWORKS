@@ -276,5 +276,14 @@ describe('blueprint scene designer target', () => {
     await nextTick()
     expect(wrapper!.text()).toContain('SCENE-DRAFT')
     expect(wrapper!.findComponent(DesignerStub).exists()).toBe(true)
+    await wrapper!.setProps({fieldAccess: {read: false, write: false}})
+    expect(wrapper!.findComponent(DesignerStub).exists()).toBe(false)
+    expect(wrapper!.text()).not.toContain('SCENE-DRAFT')
+    persistedDataSpaceId.value = 'SCENE-OTHER'
+    await wrapper!.setProps({fieldAccess: {read: true, write: false}})
+    expect(wrapper!.findComponent(DesignerStub).exists()).toBe(false)
+    persistedDataSpaceId.value = 'SCENE-DRAFT'
+    await nextTick()
+    expect(wrapper!.findComponent(DesignerStub).exists()).toBe(true)
   })
 })

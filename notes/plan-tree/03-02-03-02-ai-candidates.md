@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 275 批（03-02-03-02-04，本地验证）。[设计器入口](../../src/views/features/application/application-function-management/ui/blueprint-data-space/DataPlanningPane.vue#L12)要求本次可读、已回读绑定和所选节点场景一致。[重载](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L57)在预览、采用、逐视图刷新和安装时核对原请求与执行域。[权限变化](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L259)和[交错预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L428)覆盖撤回读取、只读绑定与旧结果丢弃。
+
 2026-12-14 第 274 批（03-02-03-02-06，本地验证）。[运行器](../../src/services/project-planning/project-planning-ai-runner.ts#L103)同步前核对会话，正式树同步后复核原材料，不一致时不激活工作流。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L412)分开核对会话与需求、附件，换附件时提示原提交的确认状态。[用例](../../tests/app/services/project-planning-ai-runner.test.ts#L616)覆盖关闭和根节点输入变化。
 
 2026-12-14 第 273 批（03-02-03-02-06，本地验证）。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L341)按当前项目的短需求或既有附件启动，重新核对两项原输入，均为空时禁止启动。[对话框](../../src/views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog.vue#L18)展示原需求及本次反馈，成功后由蓝图页继续展示。重开或换域清除旧反馈。[页面测试](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L99)覆盖无附件启动。未证明实服附件可读。

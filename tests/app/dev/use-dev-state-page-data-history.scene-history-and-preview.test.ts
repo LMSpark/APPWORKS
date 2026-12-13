@@ -425,6 +425,33 @@ describe('tool and shared scenario editing owners',()=>{
   expect(state.scenarioDefinitionDocument.value?.isPersisted).toBe(false);expect(httpPut).not.toHaveBeenCalled()
  })
 
+ it('discards a superseded scenario preview before adopting it', async () => {
+  httpGet.mockImplementation(async (url: string) => ({content: url.startsWith('scenario:') ? fixtureText(20) : ''}))
+  const state = createDevStateWithConfigPages([], '')
+  state.project.replaceBlueprintChildren([sceneNode()])
+  await state.selectNode(sceneNode())
+  await state.loadSelectedScenarioViews()
+  const source = state.scenarioDefinitionDocument.value!.dataSet.getView('DataViewDefinition')!
+  const snapshot = await source.previewSource()
+  expect(snapshot.version).not.toBeNull()
+  let release = () => {}
+  const wait = new Promise<void>(resolve => { release = resolve })
+  const preview = vi.spyOn(source, 'previewSource').mockImplementationOnce(async () => { await wait; return snapshot })
+  const adopt = vi.spyOn(source, 'adoptSource')
+  const first = state.loadSelectedScenarioViews(true)
+  await flushPromises()
+  expect(preview).toHaveBeenCalledOnce()
+  await state.loadSelectedScenarioViews(true)
+  const current = state.scenarioDefinitionDocument.value
+  expect(current).toBeTruthy()
+  expect(adopt).toHaveBeenCalledOnce()
+  release()
+  await first
+  expect(adopt).toHaveBeenCalledOnce()
+  expect(state.scenarioDefinitionDocument.value).toBe(current)
+  expect(httpPut).not.toHaveBeenCalled()
+ })
+
  it('mounts the shared designer for the persisted scene and blocks it while conid is pending',async()=>{
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20):''}))
   const state=createDevStateWithConfigPages([], '')

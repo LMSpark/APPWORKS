@@ -10,7 +10,7 @@ AI用途：只从当前企业获准读取的有效申请进入，导航提交前
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref} from 'vue'
+import {computed, onActivated, onBeforeUnmount, onDeactivated, ref} from 'vue'
 import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
 import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
@@ -22,9 +22,10 @@ import {APP_AUTH_SCENARIOS, readAppAuthRelation, readAppAuthSession} from '../mo
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const router = useRouter()
 const opening = ref(false), error = ref('')
-let active = true
+let active = true, activation = 0
 
 function captureEntry(view: DataView) {
+  const originalActivation = activation
   const login = props.authenticationIsCurrent
   if (!login()) throw Error('原申请的会话范围已失效')
   const row = view.currentRow
@@ -42,7 +43,7 @@ function captureEntry(view: DataView) {
   }
   return {appId, query, assertCurrent() {
     if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
-    if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
+    if (!active || activation !== originalActivation || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
     const session = readAppAuthSession()
     if (session.enterpriseId !== current.enterpriseId || session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
     assertRow()
@@ -54,7 +55,8 @@ const canEnter = computed(() => {
 })
 
 async function enter(): Promise<void> {
-  if (opening.value) return
+  if (!active || opening.value) return
+  const originalActivation = activation
   opening.value = true
   error.value = ''
   try {
@@ -63,14 +65,23 @@ async function enter(): Promise<void> {
     entry.assertCurrent()
     if (status !== 'ACTIVE') throw Error('原申请关系当前未生效，请重新查看申请结果')
     const failure = await pushApplicationBusinessHome(router, entry.appId, entry.assertCurrent)
-    if (!active || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
+    if (!active || activation !== originalActivation || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
     if (failure || !isCommittedApplicationPage(router.currentRoute.value, entry.appId)) {
       throw Error('未打开当前用户获准的应用业务首页')
     }
   } catch (cause) {
-    if (active) error.value = cause instanceof Error ? cause.message : String(cause)
-  } finally {opening.value = false}
+    if (active && activation === originalActivation) error.value = cause instanceof Error ? cause.message : String(cause)
+  } finally {if (activation === originalActivation) opening.value = false}
 }
 
-onBeforeUnmount(() => {active = false})
+// 缓存重返仍是同一行，但此前点击发起的核验和导航已失效。
+function leaveEntry(): void {
+  active = false
+  activation++
+  opening.value = false
+  error.value = ''
+}
+onDeactivated(leaveEntry)
+onBeforeUnmount(leaveEntry)
+onActivated(() => {active = true})
 </script>

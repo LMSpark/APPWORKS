@@ -1,4 +1,6 @@
-import {expect, it} from 'vitest'
+import {expect, it, vi} from 'vitest'
+import {defineComponent, h, KeepAlive, nextTick, ref} from 'vue'
+import {flushPromises} from '@vue/test-utils'
 import {open, http, MyPage, ApplyPage, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
 import {MY, click, buttons} from './enterprise-app-auth.fixture'
 
@@ -63,4 +65,43 @@ it('原关系读取失败后重试仍按原键复核，交由个人业务入口�
   expect(openBusinessHome).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'APP-X', expect.any(Function))
   expect(document.body.textContent).toContain('个人业务入口未获准')
   expect(http.saves).toHaveLength(1)
+})
+
+it.each(['关系复核', '路由提交'])('申请详情缓存切走再返回，旧%s不能续办', async phase => {
+  const visible = ref(true)
+  const host = defineComponent({setup: () => () => h(KeepAlive, null, () => visible.value ? h(MyPage) : null)})
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  row['auth_status'] = 'ACTIVE'
+  await open(host, MY)
+  await click('查看当前结果')
+  let release = () => {}
+  const hold = new Promise<void>(resolve => {release = resolve})
+  const waiting = vi.fn(() => hold)
+  const committed = vi.fn()
+  if (phase === '关系复核') http.beforeDefinitionRead = async table => {
+    if (table === 'enterprise_app_auth') await waiting()
+  }
+  openBusinessHome.mockImplementationOnce(async (_router, _appId, assertCurrent: () => void) => {
+    if (phase === '路由提交') await waiting()
+    assertCurrent()
+    committed()
+    throw Error('旧页面的业务入口错误')
+  })
+  buttons('进入应用')[0]!.click()
+  try {
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalledOnce())
+    visible.value = false
+    await nextTick()
+    visible.value = true
+    await nextTick()
+  } finally { release() }
+  await flushPromises()
+  expect(committed).not.toHaveBeenCalled()
+  expect(openBusinessHome).toHaveBeenCalledTimes(phase === '关系复核' ? 0 : 1)
+  expect(document.body.textContent).not.toContain('旧页面的业务入口错误')
+  row['auth_status'] = 'INITIALIZING'
+  await click('进入应用')
+  expect(document.body.textContent).toContain('原申请关系当前未生效')
+  expect(openBusinessHome).toHaveBeenCalledTimes(phase === '关系复核' ? 0 : 1)
+  expect(http.saves).toHaveLength(0)
 })

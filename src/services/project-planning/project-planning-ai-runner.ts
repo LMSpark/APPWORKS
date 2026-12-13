@@ -270,10 +270,10 @@ function matchesPlanningNodes(
   original: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number]>,
   readback?: PlanningReadback,
 ): boolean {
-  // 只豁免本次已按正式记录核对的更新字段，同一节点的其他输入仍须一致。
-  const updates = new Map<string, Set<string>>()
+  // 正式记录已核验，工作区投影也必须反映本次更新，其余输入仍按原值核对。
+  const updates = new Map<string, Readonly<Record<string, unknown>>>()
   for (const command of readback?.commands ?? []) {
-    if (command.kind === 'update') updates.set(command.nodeId, new Set(Object.keys(command.fields)))
+    if (command.kind === 'update') updates.set(command.nodeId, command.fields)
   }
   const pending = new Map(original)
   const nodes: ProjectBlueprintTreeNodeData[] = [tree]
@@ -283,9 +283,14 @@ function matchesPlanningNodes(
       if (!pending.delete(node.nodeId) || input.scenarioId !== node.dataSpace?.scenarioId) return false
       const fields = updates.get(node.nodeId)
       const attachment = node.source['planningAttachmentRef']
-      if (input.kind !== node.kind ||
-        (!fields?.has('name') && input.title !== (node.navigation?.title ?? node.capability.name)) ||
-        (!fields?.has('memo') && input.requirement !== (node.capability.description?.trim() ?? '')) ||
+      const expectedName = fields?.['name']
+      const expectedMemo = fields?.['memo']
+      const titleChanged = expectedName === undefined
+        ? input.title !== (node.navigation?.title ?? node.capability.name)
+        : expectedName !== node.capability.name
+      const requirement = typeof expectedMemo === 'string' ? expectedMemo.trim() : input.requirement
+      if (input.kind !== node.kind || titleChanged ||
+        requirement !== (node.capability.description?.trim() ?? '') ||
         input.planningAttachmentRef !== (typeof attachment === 'string' ? attachment.trim() || undefined : undefined)) return false
     }
     for (const child of node.children ?? []) nodes.push(child)

@@ -309,6 +309,48 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
+  it.each(['name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+    const editor = createEditor('demo')
+    editor.project.markBlueprintClean('root')
+    const tree = editor.project.blueprintTree
+    const node = tree.children[0]!
+    const source = { rowid: 'orders', SysId: 'demo', prowid: tree.nodeId, name: '订单', memo: '订单页', conType: 'Navitem' }
+    const original = { ...node, source }
+    let current = { ...tree, children: [original] }
+    const rename = ['name', 'staleName', 'otherMemo'].includes(change)
+    const name = rename ? '工单' : source.name
+    const description = rename ? source.memo : '工单页'
+    const owner = {
+      projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => current,
+      load: vi.fn(), updateNodeData: vi.fn(), view: { queryColumns: [] }, hasOutput: () => true,
+      saveSelectedNode: vi.fn(async () => {
+        const capability = {
+          name: change === 'staleName' ? source.name : change === 'otherName' ? '并发改名' : name,
+          description: change === 'staleMemo' ? source.memo : change === 'otherMemo' ? '并发修改' : description,
+        }
+        current = { ...tree, children: [{ ...original, capability, source: { ...source, name, memo: description } }] }
+      }),
+    }
+    mocks.projectPlanningRun.mockImplementationOnce(async () => {
+      const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if (!activation) throw new Error('缺少策划宿主')
+      const facade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] }))
+      return createRunResult()
+    })
+    const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    if (change === 'name' || change === 'memo') {
+      await run
+      expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
+    } else {
+      await expect(run).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
+      })
+      expect(editor.project.blueprintTree.children[0]?.capability).toEqual(node.capability)
+    }
+    expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
+  })
+
   it.each(['requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')

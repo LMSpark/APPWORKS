@@ -49,15 +49,17 @@
 
 ## 验收标准
 
-2026-12-14 第 267 批（03-02-02，本地验证）。新增、混合、更新、移动均传递[同次回读](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L59)，[原输入核对](../../src/services/project-planning/project-planning-ai-runner.ts#L268)只放行该节点已核验的更新字段。其他需求、标题、类型或附件变化时保留原保存结果，停止覆盖工作区。[并发用例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)核对一次派发和原结果。
+2026-12-14 第 268 批（03-02-02，本地验证）。[工作区投影](../../src/services/project-planning/project-planning-ai-runner.ts#L286)按本次命令核对改名和需求，未改字段仍以原输入为准。正式记录已保存但投影过期时保留原回执，拒绝覆盖工作区。[单叶六例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)覆盖两项合法变更、两项过期投影和两项并发改动。
 
-2026-12-14 第 266 批（03-02-02，本地验证）。[派发前比对](../../src/services/project-planning/project-planning-ai-runner.ts#L268)原入选节点与当前完整树，需求、标题、附件或类型变化即拒绝旧候选，要求重新生成。已发命令允许本次合法改名和需求更新，仍核原场景。[运行用例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)验证四种变化均零派发。未验实服。
+2026-12-14 第 267 批（03-02-02，本地验证）。新增、混合、更新、移动均传递[同次回读](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L59)，[原输入核对](../../src/services/project-planning/project-planning-ai-runner.ts#L268)只放行该节点已核验的更新字段。其他需求、标题、类型或附件变化时保留原保存结果，停止覆盖工作区。[并发用例](../../tests/app/services/project-planning-ai-runner.test.ts#L354)核对一次派发和原结果。
+
+2026-12-14 第 266 批（03-02-02，本地验证）。[派发前比对](../../src/services/project-planning/project-planning-ai-runner.ts#L268)原入选节点与当前完整树，需求、标题、附件或类型变化即拒绝旧候选，要求重新生成。已发命令允许本次合法改名和需求更新，仍核原场景。[运行用例](../../tests/app/services/project-planning-ai-runner.test.ts#L354)验证四种变化均零派发。未验实服。
 
 2026-12-14 第 265 批（03-02-01、02，本地验证）。[文档策划返回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L437)重核原需求，变化后停止旧工具进度提示，保留新需求与窗口。已保存时提示核差异，未确认时先查原提交。[两种迟到回执](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L111)均不计当前需求完成。未证明跨会话原修订存证。
 
 2026-12-13 第 183 批（03-02-01，[派发前核对](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L485)及[中断反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L780)本地已核）。原型版本应用前重核原版本正文、目标查询、图片和提交字段，只允许原次正文。正式 AI 采纳追溯 blocked。原型版本、蓝图节点和页面版本各有独立用途，[项目场景](../../config/pages/application/project-blueprint/pagedata.json#L112)及[候选命令](../../src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts#L9)未证实需求修订、原候选、人工决定与生效目标的正式关联。待服务责任方提供关联键、读写权限、版本并发条件及原次决定回读合同，再用同名手工替换、拒绝和跨企业独立重开复核。
 
-2026-12-13 第 178 批（03-02-02，[原场景核对](../../src/services/project-planning/project-planning-ai-runner.ts#L115)及[改绑反例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)本地已核）。按本轮入选节点的原场景核对蓝图命令。派发前改绑须拒绝，已保存回读时发现改绑则报告原次结果，保留工作区并提示勿重发。
+2026-12-13 第 178 批（03-02-02，[原场景核对](../../src/services/project-planning/project-planning-ai-runner.ts#L115)及[改绑反例](../../tests/app/services/project-planning-ai-runner.test.ts#L354)本地已核）。按本轮入选节点的原场景核对蓝图命令。派发前改绑须拒绝，已保存回读时发现改绑则报告原次结果，保留工作区并提示勿重发。
 
 2026-12-13 第 177 批（03-02-02，[节点引用](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L266)、[局部范围](../../tests/app/services/project-planning-ai-runner.test.ts#L139)和[工作流提示](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L390)本地已核）。选定蓝图节点交给策划工作流时附带原逻辑场景引用，提示词明确引用用途。不得传递物理模型、业务行或由此授予权限。核对局部范围、工作流设计与定义、运行提示。
 

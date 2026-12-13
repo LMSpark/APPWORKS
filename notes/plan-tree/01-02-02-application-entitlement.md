@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-14 第 261 批（01-02-02-02，本地验证）。[双笔交接](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L8)从同企业同应用两笔既有待审申请开始。审核人按 R1 通过、R4 拒绝，分别核决定原键。切换模拟登录后申请人逆序独立打开 R4、R1，分别读到拒绝备注和初始化中，合计两次保存。共享夹具不证明跨场景服务键映射、创建或并发裁决。
+
 2026-12-14 第 260 批（01-02-02-01，本地验证）。[企业列表](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L101)核对可读企业原键，直授另核[原英文简称](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L142)，禁止裁剪后写入 ent_shortname。[两项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1470)验证异常键在入口报错，授权关系零查询、零保存。未签委派或个人入口。
 
 2026-12-13 第 173 批（01-02-02-04，[删除检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L496)和[恢复反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1403)本地已核）。模块取消必须派发确认时的删除操作。按原关系、企业、节点、父节点及生效状态复核待删除记录。删除已撤回、变更为编辑或待删对象变化时，不派发、不签收。后续结果仍由原批次处理。

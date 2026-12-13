@@ -1,0 +1,55 @@
+import {expect, it} from 'vitest'
+import {open, http, MyPage, ReviewPage, replaceLogin} from './enterprise-app-auth-pages.fixture'
+import {api, click, MY, typeInput, REVIEW, session} from './enterprise-app-auth.fixture'
+
+const decisionReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth')
+  .map(read => JSON.stringify(read.data)).filter(query => query.includes('"Name":"decisionRecordId"'))
+
+it('同企同应用两笔申请分别通过和拒绝，申请人逆序按原键独立重开', async () => {
+  const first = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
+  if (!first) throw Error('缺少待审申请')
+  http.records['enterprise_app_auth']?.push({...first, id: 'R4', review_comment: '第二笔申请'})
+  api.service.readRequestScope.mockImplementation(() => ({
+    token: session.identity.userId === 'U1' ? 'reviewer-fixture-scope' : 'applicant-fixture-scope',
+    headers: {'X-AppId': 'APP'},
+  }))
+  const reviewer = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await click('通过')
+  expect(reviewer.wrapper.get('.app-auth-submission-result').text()).toContain('初始化中')
+  expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R1"')
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '第二笔暂不开放')
+  await click('不通过')
+  expect(reviewer.wrapper.get('.app-auth-submission-result').text()).toContain('已拒绝')
+  expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R4"')
+  expect(http.saves.map(save => save.changed)).toEqual([
+    [expect.objectContaining({id: 'R1', auth_status: 'INITIALIZING'})],
+    [expect.objectContaining({id: 'R4', auth_status: 'REJECTED', review_comment: '第二笔暂不开放'})],
+  ])
+  reviewer.wrapper.unmount()
+  replaceLogin()
+  session.enterprise.id = session.identity.enterpriseId = 'E-OTHER'
+  session.enterprise.shortName = 'OTHER'
+  session.identity.userId = 'U-APPLICANT'
+  for (const [key, expected, excluded] of [
+    ['R4', ['已拒绝', '第二笔暂不开放'], ['初始化中', '请批准']],
+    ['R1', ['初始化中'], ['已拒绝', '第二笔暂不开放']],
+  ] as const) {
+    const applicant = await open(MyPage, MY)
+    await typeInput('输入申请关系键', key)
+    await click('查询')
+    expect(applicant.rows(`${MY}@enterprise_app_auth@default`)).toEqual([key])
+    await click('查看当前结果')
+    const filters = Object.entries({id: key, enterprise_id: 'E-OTHER', ent_shortname: 'OTHER', request_type: 'REQUEST'})
+      .map(([Field, Value]) => expect.objectContaining({Field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value}}))
+    const query = http.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)?.data
+    expect(query).toMatchObject({Table: [{Filter: {Type: 'and', Filters: expect.arrayContaining(filters)}}], PageParam: {index: 1, size: 2}})
+    expect(JSON.stringify(query)).not.toContain('"Value":"PENDING"')
+    const detail = document.querySelector('[role="dialog"]')?.textContent ?? ''
+    for (const text of [key, ...expected]) expect(detail).toContain(text)
+    for (const text of excluded) expect(detail).not.toContain(text)
+    applicant.wrapper.unmount()
+  }
+  expect(http.saves).toHaveLength(2)
+})

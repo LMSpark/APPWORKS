@@ -378,6 +378,26 @@ describe('projectPlanning formal node input', () => {
     expect(editor.project.blueprintDirty).toBe(false)
   })
 
+  it.each(['', ' orders ', 12, null])('rejects invalid planning scenario %s', scenarioId => {
+    expect(() => createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
+      editorSource: 'projectPlanning', template: '', hints: [], input: {
+        projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '工单',
+        blueprintNodes: [{nodeId: 'dispatch', title: '分派', kind: 'page', requirement: '分派工单', scenarioId}],
+      },
+    })).toThrow('场景引用无效')
+  })
+
+  it('preserves the selected scenario in the workflow prompt without inferring a data host', () => {
+    const prompt = createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
+      editorSource: 'projectPlanning', template: '', hints: [], input: {
+        projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '工单',
+        blueprintNodes: [{nodeId: 'dispatch', title: '分派', kind: 'page', requirement: '分派工单', scenarioId: 'orders'}],
+      },
+    })
+    expect(prompt).toContain('dataSpace.scenarioId: orders')
+    expect(prompt).toContain('不得据此推断数据宿主')
+  })
+
   it('interpolates the formal kind and teaches the bounded single-batch sibling write contract', () => {
     const prompt = createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
       editorSource: 'projectPlanning', template: '', hints: [], input: {
@@ -427,6 +447,8 @@ describe('projectPlanning formal node input', () => {
     const definition = JSON.parse(readFileSync(`${base}definition.json`, 'utf8'))
     const projection = createAgentWorkflowDefinitionFromDesign(design, { publishedAt: definition.x_spark.publishedAt })
     expect(projection).toEqual(definition)
+    expect(definition.workflow.runtimeBinding.inputContract.paramsSchema.properties.blueprintNodes.items.properties.scenarioId)
+      .toEqual({type: 'string'})
     expect(definition.workflow.runtimeBinding.inputContract.paramsSchema.properties.blueprintNodes.items.required)
       .toEqual(['nodeId', 'title', 'kind', 'requirement'])
   })

@@ -136,6 +136,20 @@ describe('runProjectPlanningAiSession', () => {
     expect(mocks.projectPlanningRun).not.toHaveBeenCalled()
   })
 
+  it.each([{ids: []}, {ids: ['orders']}])('passes only selected logical scenario references for $ids', async ({ids}) => {
+    const editor = createEditor()
+    const tree = editor.project.blueprintTree
+    editor.project.replaceBlueprintTree({...tree, children: tree.children.map(node => ({
+      ...node, dataSpace: {scenarioId: 'order-space', models: [{metaName: 'private-table'}]},
+      source: {memo: 'private-row'},
+    }))})
+    const {input} = await runProjectPlanningAiSession({editor, scopeNodeIds: ids})
+    const prompt = createProjectPlanningSystemPrompt(input, true)
+    expect(input.blueprintNodes.map(node => node.scenarioId)).toEqual(ids.map(() => 'order-space'))
+    expect(prompt.includes('dataSpace.scenarioId: order-space')).toBe(ids.length > 0)
+    expect(JSON.stringify(input)).not.toMatch(/private-table|private-row/)
+  })
+
   it.each([{ids: []}, {ids: ['orders']}])('keeps explicit planning input and script scope aligned for $ids', async ({ids}) => {
     const editor = createEditor()
     const scopeNodeIds = [...ids]

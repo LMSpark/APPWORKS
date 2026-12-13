@@ -51,6 +51,9 @@
               "requirement": {
                 "type": "string"
               },
+              "scenarioId": {
+                "type": "string"
+              },
               "planningAttachmentRef": {
                 "type": "string"
               }
@@ -124,6 +127,9 @@
                     "type": "string"
                   },
                   "requirement": {
+                    "type": "string"
+                  },
+                  "scenarioId": {
                     "type": "string"
                   },
                   "planningAttachmentRef": {

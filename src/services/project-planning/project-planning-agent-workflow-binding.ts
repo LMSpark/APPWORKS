@@ -38,7 +38,7 @@ export type ProjectPlanningRunInput = Readonly<{
   /** 项目级策划详细说明附件引用。 */
   planningAttachmentRef?: string
   /** 当前项目蓝图节点的策划输入。 */
-  blueprintNodes: readonly BlueprintPlanningRunInput[]
+  blueprintNodes: readonly BlueprintPlanningAgentInput[]
 }>
 
 /** Host inputContract 用可变数组，满足 JsonParams。 */
@@ -65,20 +65,8 @@ export type BlueprintPlanningAgentInput = Readonly<{
   kind: string
   /** 节点短需求。 */
   requirement: string
-  /** 节点策划详细说明附件引用。 */
-  planningAttachmentRef?: string
-}>
-
-/** Blueprint Planning Run Input 的输入数据。 */
-export type BlueprintPlanningRunInput = Readonly<{
-  /** 蓝图节点 id。 */
-  nodeId: string
-  /** 节点显示标题。 */
-  title: string
-  /** 蓝图业务类型。 */
-  kind: string
-  /** 节点短需求。 */
-  requirement: string
+  /** 节点已有的逻辑场景引用，不包含模型或企业资源。 */
+  scenarioId?: string
   /** 节点策划详细说明附件引用。 */
   planningAttachmentRef?: string
 }>
@@ -197,6 +185,9 @@ export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInpu
     lines.push('', 'blueprintNodes:')
     for (const node of input.blueprintNodes) {
       lines.push(`- ${node.nodeId} (${node.kind}) ${node.title}`)
+      if (node.scenarioId !== undefined) {
+        lines.push(`  dataSpace.scenarioId: ${node.scenarioId}（仅为逻辑引用，不得据此推断数据宿主、物理模型或访问权限）`)
+      }
       if (node.requirement.length > 0) lines.push(`  requirement: ${node.requirement}`)
       if (node.planningAttachmentRef !== undefined) {
         lines.push(`  planningAttachmentRef: ${node.planningAttachmentRef}`)
@@ -208,9 +199,9 @@ export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInpu
 }
 
 export function filterBlueprintPlanningRunNodes(
-  nodes: readonly BlueprintPlanningRunInput[],
+  nodes: readonly BlueprintPlanningAgentInput[],
   options: FilterBlueprintPlanningNodesOptions = {},
-): readonly BlueprintPlanningRunInput[] {
+): readonly BlueprintPlanningAgentInput[] {
   const scopeNodeIds = options.scopeNodeIds
   if (scopeNodeIds !== undefined) {
     if (!Array.isArray(scopeNodeIds)) throw new Error('策划范围必须为节点列表')
@@ -248,6 +239,13 @@ export function resolveScopedProjectPlanningRunInput(
   }
 }
 
+/** 选定节点和工作流输入必须保留同一原始场景键。 */
+export function readPlanningScenarioId(value: unknown): string | undefined {
+  if (value === undefined) return undefined
+  if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) throw new Error('策划节点的场景引用无效')
+  return value
+}
+
 export function buildProjectPlanningAgentInput(
   project: ProjectBlueprint,
   options: ResolveScopedProjectPlanningRunInputOptions = {},
@@ -258,13 +256,10 @@ export function buildProjectPlanningAgentInput(
     projectId: scoped.projectId,
     requirement: scoped.requirement,
     ...(scoped.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: scoped.planningAttachmentRef }),
-    blueprintNodes: scoped.blueprintNodes.map((node) => ({
-      nodeId: node.nodeId,
-      title: node.title,
-      kind: node.kind,
-      requirement: node.requirement,
-      ...(node.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: node.planningAttachmentRef }),
-    })),
+    blueprintNodes: scoped.blueprintNodes.map(node => {
+      const scenarioId = readPlanningScenarioId(project.findNodeById(node.nodeId)?.toNodeData().dataSpace?.scenarioId)
+      return scenarioId === undefined ? node : {...node, scenarioId}
+    }),
   }
 }
 

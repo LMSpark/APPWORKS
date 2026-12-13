@@ -34,6 +34,7 @@ import { guardPageDesignEditor } from '@/services/page-design/page-design-operat
 import { readPageDesignRunContext } from '@/services/page-design/page-design-gates'
 import {
   createProjectPlanningSystemPrompt,
+  readPlanningScenarioId,
   evaluateProjectPlanningBeforeFunctionCall,
   PROJECT_PLANNING_MODULE_ID,
   resolveProjectPlanningDomainRoot,
@@ -194,10 +195,12 @@ function readBlueprintPlanningAgentInput(value: JsonValue, index: number): Proje
     throw new Error(`projectPlanning prompt input blueprintNodes[${index}] must be an object.`)
   }
   const planningAttachmentRef = readOptionalStringInput(value, 'planningAttachmentRef')
+  const scenarioId = readPlanningScenarioId(value['scenarioId'])
   const requirement = value['requirement']
   if (typeof requirement !== 'string') throw new Error(`projectPlanning prompt input blueprintNodes[${index}] requires string requirement.`)
   return {
     nodeId: readRequiredStringInput(value, 'nodeId'),
+    ...(scenarioId === undefined ? {} : {scenarioId}),
     title: readRequiredStringInput(value, 'title'),
     kind: readRequiredStringInput(value, 'kind'),
     requirement,

@@ -615,7 +615,7 @@ describe('action descriptor — then 链式执行', () => {
       if (!view || !row) throw new Error('Expected original view and row')
       view.selection.setCurrentRow(row)
       vi.spyOn(view, 'deleteActionState').mockReturnValue('enabled')
-      const remove = vi.spyOn(view, 'removeRow').mockResolvedValue(true)
+      const remove = vi.spyOn(view, 'removeRow')
       const service = createPageService({ showConfirm: vi.fn(async () => confirmed) })
       const ctx = createActionContext({ getDataSource: () => view, getPageService: () => service })
 
@@ -627,6 +627,7 @@ describe('action descriptor — then 链式执行', () => {
 
       expect(service.showConfirm).toHaveBeenCalledOnce()
       expect(remove).toHaveBeenCalledTimes(confirmed ? 1 : 0)
+      expect(view.rows.map(item => item['id'])).toEqual(confirmed ? [] : [1])
       const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
       expect(messages.includes('confirmed-only')).toBe(confirmed)
     } finally {

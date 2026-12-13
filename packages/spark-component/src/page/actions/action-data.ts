@@ -20,6 +20,7 @@
  */
 
 import { toRaw } from 'vue'
+import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
 import type { DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
 import type {
@@ -275,6 +276,33 @@ export async function executeDelete(
   const matches = captureMutationTarget(desc, view, scope)
   const current = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   if ((confirmed && !confirmed(view)) || !matches(view)) throw Error('delete 原目标已失效')
+  const {dataViewKey,target,idField:configuredId} = desc
+  const state = view.requestState
+  const assertQuery = state === RequestState.Loaded ? view.captureReadResult() : undefined
+  const live = () => {
+    if (view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey || desc.target !== target
+      || view.primaryKey !== idField || desc.idField !== configuredId || (target === 'scope' && scope?.row !== primary)) return false
+    try {
+      assertQuery?.()
+      return current() === view
+    } catch { return false }
+  }
+  // 回执仍归原次删除。目标已替换、切域或释放时，旧页面不再提示、续发或执行 then。
+  const remove = async (id: string | number, row: DataRow) => {
+    if (!live()) return
+    try {
+      const result = await view.removeRow(id)
+      if (!live()) return
+      const success = isCrudSuccess(result)
+      const remaining = view.rows.find(item => view.getPkKey(item) === id)
+      if (remaining !== (success ? undefined : row)) return
+      if (target === 'current' && view.currentRow !== (success ? null : row)) return
+      return result
+    } catch (error) {
+      if (live() && view.rows.includes(row) && (target !== 'current' || view.currentRow === row)) throw error
+      return undefined
+    }
+  }
   const count = rows.length
 
   if (desc.target === 'selected') {
@@ -288,8 +316,10 @@ export async function executeDelete(
     })
     if (!allowed) return false
 
+    if (!live()) return false
     if (!matches(current()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('delete 确认目标已失效')
     let removed = 0
+    const pending = [...rows]
     for (const [index, row] of rows.entries()) {
       // 已删除的行退出选择，失败的行仍占原位置。始终核对原批次的下一项。
       if (!matches(current(), index, removed) || view.deleteActionState(row) !== 'enabled') {
@@ -298,8 +328,17 @@ export async function executeDelete(
       }
       const id = resolveRowId(row, idField)
       if (id === null) return false
-      const r = await view.removeRow(id)
-      if (isCrudSuccess(r)) removed += 1
+      const r = await remove(id,row)
+      if (r === undefined || !live()) return false
+      if (isCrudSuccess(r)) {
+        pending.splice(index - removed,1)
+        removed += 1
+      }
+      const selected = view.selectedRows
+      if (selected.length !== pending.length || selected.some((item,i) => item !== pending[i])) {
+        if (index + 1 < count) notifier.notify('warning', `已删除 ${removed}/${count} 条记录，选择变化，已停止后续提交`)
+        return false
+      }
     }
     if (removed > 0) {
       notifier.notify(
@@ -323,6 +362,7 @@ export async function executeDelete(
     fallbackTitle: desc.confirmTitle ?? '删除确认',
   })
   if (!allowed) return false
+  if (!live()) return false
   if (!matches(current()) || view.deleteActionState(row) !== 'enabled') throw Error('delete 确认目标已失效')
 
   const id = resolveRowId(row, idField)
@@ -330,7 +370,8 @@ export async function executeDelete(
     notifier.notifyError(`当前行缺少主键字段: ${idField}`)
     return false
   }
-  const result = await view.removeRow(id)
+  const result = await remove(id,row)
+  if (result === undefined || !live()) return false
   if (isCrudSuccess(result)) {
     notifier.notify('success', desc.successMessage ?? `已删除 ${label}`)
     return true

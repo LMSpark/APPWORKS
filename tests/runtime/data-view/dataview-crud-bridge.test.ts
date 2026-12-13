@@ -791,6 +791,46 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
     } finally {dataSet.destroy()}
   })
 
+it.each(['stable','domain','failure','throw','query','current','scope','same-key','batch','batch-first','batch-last','batch-selection'])(
+  'checks the delete receipt before continuing across %s', async mode => {
+    const {dataSet,view} = await createDataView({},true)
+    try {
+      const service = createPageService()
+      let active = true
+      const ctx = {...createActionContext(dataSet,service),getDataSource:()=>active ? view : null}
+      const scope = {row:view.rows[0]!}
+      const batch = mode.startsWith('batch')
+      if (batch) view.setSelectedRows(mode === 'batch-selection' ? [scope.row] : [...view.rows])
+      const remove = view.removeRow.bind(view)
+      const calls = vi.spyOn(view,'removeRow').mockImplementation(async id => {
+        if (mode === 'failure' || mode === 'throw') {
+          active = false
+          if (mode === 'throw') throw Error('old request')
+          return false
+        }
+        if (mode === 'same-key') {
+          view.updateRowById(id,{name:'replacement'})
+          return {success:true,data:true}
+        }
+        const result = await remove(id)
+        if (mode === 'domain' || mode === 'batch-first' || (mode === 'batch-last' && id === 2)) active = false
+        if (mode === 'current') view.setCurrentRowById(2)
+        if (mode === 'scope') scope.row = view.rows[0]!
+        if (mode === 'query') view.queryContext = {other:true}
+        if (mode === 'batch-selection') view.setSelectedRows([...view.rows])
+        return result
+      })
+      await executeActionDescriptor({action:'delete',target:batch ? 'selected' : mode === 'scope' ? 'scope' : 'current',
+        confirmMessage:'',then:{action:'show-message',message:'done'}},ctx,{scope})
+      expect(calls.mock.calls.map(([id])=>id)).toEqual(batch && !['batch-first','batch-selection'].includes(mode) ? [1,2] : [1])
+      if (mode === 'stable' || mode === 'batch') expect(service.showMessage).toHaveBeenCalledWith('done','info')
+      else expect(service.showMessage).not.toHaveBeenCalled()
+      if (mode === 'same-key') expect(view.rows[0]?.['name']).toBe('replacement')
+      if (mode === 'batch-first') expect(view.rows.map(row=>row['id'])).toEqual([2])
+      if (mode === 'batch-selection') expect(view.selectedRows.map(row=>row['id'])).toEqual([2])
+    } finally {dataSet.destroy()}
+  })
+
 it.each(['stable','failed','next-input','switched','replaced','released','domain','failed-after-release'])(
   'keeps form continuations on the applied row across %s', async mode => {
     const {dataSet,view} = await createDataView({},true)

@@ -32,7 +32,7 @@
 | --- | --- | --- | --- | --- |
 | [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 节点种类校验无法表达企业、应用和来源的复合身份 | 先核已有键类型，再补跨域引用约束，由模型和数据包拒绝异源同键 |
 | [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 302](../../packages/spark-project-model/src/page/runtime-page.ts#L302) | 验证复用 | 缺值与显式空是否跨包保真尚需同组样本 | 让页面把缺失、空、零和 false 逐项传给视图，回读核原值 |
-| [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 241](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L241)、[action-data.ts 874](../../packages/spark-component/src/page/actions/action-data.ts#L874) | 验证复用 | 现有分项信息归数据包，通用层只需约定跨包语义 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
+| [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 241](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L241)、[action-data.ts 885](../../packages/spark-component/src/page/actions/action-data.ts#L885) | 验证复用 | 现有分项信息归数据包，通用层只需约定跨包语义 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
 ## 验收标准
 

@@ -54,7 +54,7 @@ import {
 import {
   executeAppendRow,
   executeDelete,
-  capturePatchTarget,
+  captureMutationTarget,
   executePatch,
   executeMove,
   executeMessageRow,
@@ -240,7 +240,7 @@ export type ActionExecutionOptions = {
 
 // 同一次确认链沿用最初的路由值，宿主命令只复核实际引用的键。
 type ChainOptions = ActionExecutionOptions & {
-  confirmedAssignments?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
+  confirmedTargets?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
   confirmedRow?: () => void
   confirmedQuery?: Readonly<Record<string, unknown>>
 }
@@ -296,8 +296,8 @@ async function runActionDescriptor(
     if (descriptor.cancelDefault && control) control.cancel = true
 
     if (control) next.control = control
-    if (descriptor.action === 'confirm' && !next.confirmedAssignments) {
-      next.confirmedAssignments = captureAssignments(descriptor, ctx, scope)
+    if (descriptor.action === 'confirm' && !next.confirmedTargets) {
+      next.confirmedTargets = captureMutationTargets(descriptor, ctx, scope)
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -475,7 +475,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return true
     case 'set-field': {
       const {dataSource} = resolveActionDataCapabilities(descriptor.dataViewKey, ctx)
-      if (options.confirmedAssignments && !options.confirmedAssignments.get(descriptor)?.(dataSource)) {
+      if (options.confirmedTargets && !options.confirmedTargets.get(descriptor)?.(dataSource)) {
         throw Error('set-field 确认时的赋值目标已失效')
       }
       return executeSetField(descriptor, dataSource)
@@ -483,10 +483,13 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'append-row':
       return executeAppendRow(descriptor, ctx, scope)
     case 'delete':
-      return executeDelete(descriptor, ctx, scope)
-    case 'patch':
-      return executePatch(descriptor, ctx, {scope, ...(options.confirmedAssignments
-        ? {confirmed: options.confirmedAssignments.get(descriptor) ?? (() => false)} : {})})
+    case 'patch': {
+      const execution = {scope, ...(options.confirmedTargets
+        ? {confirmed: options.confirmedTargets.get(descriptor) ?? (() => false)} : {})}
+      return descriptor.action === 'delete'
+        ? executeDelete(descriptor, ctx, execution)
+        : executePatch(descriptor, ctx, execution)
+    }
     case 'move':
       return executeMove(descriptor, ctx, scope)
     case 'message-row':
@@ -636,8 +639,8 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
   }
 }
 
-/** 首次确认前保存各分支的赋值目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
-function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+/** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
+function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
   const visited = new Set<ActionDescriptor>()
   function capture(action: ActionDescriptor | undefined): void {
@@ -647,13 +650,14 @@ function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext
       capture(action.onConfirm)
       capture(action.onCancel)
     }
-    if (action.action === 'set-field' || action.action === 'patch') {
-      const {dataViewKey, field, idField} = action
+    if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete') {
+      const {dataViewKey, idField} = action
       try {
         const view = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
-        if (action.action === 'patch' && view) targets.set(action, capturePatchTarget(action, view, scope))
+        if (action.action !== 'set-field' && view) targets.set(action, captureMutationTarget(action, view, scope))
         const row = action.action === 'set-field' ? view?.currentRow : undefined
-        if (view && row && !view.destroyed) {
+        if (action.action === 'set-field' && view && row && !view.destroyed) {
+          const field = action.field
           const primaryKey = view.primaryKey
           const id = row[primaryKey]
           const fields = [...view.effectivePkFields]

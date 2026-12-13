@@ -1168,3 +1168,57 @@ describe('patch delivery targets', () => {
       } finally {ds.destroy()}
     })
 })
+
+describe('delete delivery targets', () => {
+  it.each(['current','replace','scope','view','key','wrong-id','outer','denied','stable','batch','batch-change','batch-denied','batch-partial'])(
+    'preserves original delete targets across %s', async change => {
+      const ds = createInlineDataSet('Ticket', [{id:0,name:'private-A',other:1},{id:1,name:'private-B',other:0}])
+      try {
+        const view = ds.getView('Ticket', 'default')!
+        const scope = {row:view.rows[0]!}
+        view.setCurrentRow(scope.row)
+        const batch = change.startsWith('batch')
+        if (batch) view.setSelectedRows([...view.rows])
+        let active = true
+        let permitted = true
+        vi.spyOn(view,'deleteActionState').mockImplementation(() => permitted ? 'enabled' : 'disabled')
+        const access = view.fieldAccess.bind(view)
+        vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => ({...access(row,field), read:'masked' as const}))
+        const remove = view.removeRow.bind(view)
+        const spy = vi.spyOn(view,'removeRow').mockImplementation(async id => {
+          if (change === 'batch-partial' && id === 0) return false
+          const result = await remove(id)
+          if (change === 'batch-change') view.setSelectedRows([])
+          if (change === 'batch-denied') permitted = false
+          return result
+        })
+        const service = createPageService({showConfirm:vi.fn(async () => {
+          if (['current','stable','outer'].includes(change)) view.setCurrentRow(view.rows[1]!)
+          if (change === 'scope') scope.row = view.rows[1]!
+          if (change === 'replace') {
+            view.replaceRows([{id:0,name:'new'}])
+            view.setCurrentRow(view.rows[0]!)
+          }
+          if (change === 'key') scope.row['id'] = 1
+          if (change === 'denied') permitted = false
+          if (change === 'view') active = false
+          return true
+        })})
+        const ctx = createActionContext({getPageService:()=>service,getDataSource:()=>view,
+          resolveView:key=>active && key === 'S@Ticket@default' ? view : null})
+        const target = batch ? 'selected' as const : ['scope','stable'].includes(change) ? 'scope' as const : 'current' as const
+        const action = {action:'delete' as const,target,...(change === 'wrong-id' ? {idField:'other'} : {}),
+          ...(change === 'view' || batch ? {dataViewKey:'S@Ticket@default'} : {}),
+          then:{action:'show-message' as const,message:'done'}}
+        await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:action} : action,ctx,{scope})
+        expect(spy.mock.calls.map(([id]) => id)).toEqual(['batch','batch-partial'].includes(change) ? [0,1] : batch || change === 'stable' ? [0] : [])
+        expect(view.rows.map(row=>row['id'])).toEqual(change === 'batch' ? [] : change === 'batch-partial' ? [0] : batch || change === 'stable' ? [1]
+          : change === 'replace' ? [0] : change === 'key' ? [1,1] : [0,1])
+        if (change === 'stable' || change === 'batch') expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+        else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+        if (batch && change !== 'batch') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('1/2'), 'warning')
+        expect(JSON.stringify(vi.mocked(service.showConfirm).mock.calls)).not.toContain('private-')
+        expect(JSON.stringify(vi.mocked(service.showMessage).mock.calls)).not.toContain('private-')
+      } finally {ds.destroy()}
+    })
+})

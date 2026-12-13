@@ -257,7 +257,7 @@ async function doAppend(operation: AppendOperation): Promise<boolean> {
 export async function executeDelete(
   desc: DeleteAction,
   ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
+  {scope, confirmed}: RowMutationExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
@@ -269,7 +269,10 @@ export async function executeDelete(
     return false
   }
 
-  const idField = desc.idField ?? view.primaryKey
+  const idField = view.primaryKey
+  const matches = captureMutationTarget(desc, view, scope)
+  const current = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
+  if ((confirmed && !confirmed(view)) || !matches(view)) throw Error('delete 原目标已失效')
   const count = rows.length
 
   if (desc.target === 'selected') {
@@ -283,10 +286,16 @@ export async function executeDelete(
     })
     if (!allowed) return false
 
+    if (!matches(current()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('delete 确认目标已失效')
     let removed = 0
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
+      // 已删除的行退出选择，失败的行仍占原位置。始终核对原批次的下一项。
+      if (!matches(current(), index, removed) || view.deleteActionState(row) !== 'enabled') {
+        notifier.notify('warning', `已删除 ${removed}/${count} 条记录，目标或权限变化，已停止后续提交`)
+        return false
+      }
       const id = resolveRowId(row, idField)
-      if (id === null) continue
+      if (id === null) return false
       const r = await view.removeRow(id)
       if (isCrudSuccess(r)) removed += 1
     }
@@ -306,12 +315,13 @@ export async function executeDelete(
   // single row (scope / current)
   const row = primary
   if (!row) return false
-  const label = resolveRowLabel(row, idField)
+  const label = resolveRowLabel(permissionSafeMessageRow(view, row), idField)
   const allowed = await confirmIfNeeded(ctx, desc, {
     fallbackMessage: `确认删除 ${label} 吗？`,
     fallbackTitle: desc.confirmTitle ?? '删除确认',
   })
   if (!allowed) return false
+  if (!matches(current()) || view.deleteActionState(row) !== 'enabled') throw Error('delete 确认目标已失效')
 
   const id = resolveRowId(row, idField)
   if (id === null) {
@@ -341,8 +351,8 @@ function resolveStaticPatch(desc: PatchAction): Partial<DataRow> {
   return out
 }
 
-/** 单次更新动作的调用上下文，贯穿独立确认、输入与实际派发。 */
-type PatchExecution = Readonly<{
+/** 单次更新或删除的调用上下文，贯穿独立确认、输入与实际派发。 */
+type RowMutationExecution = Readonly<{
   /** 原事件携带的行作用域。仅 scope 目标消费触发行。 */
   scope: ActionExecutionScope | undefined
   /** 存在独立确认时，校验当前视图和目标是否仍与首次确认前一致。 */
@@ -350,30 +360,31 @@ type PatchExecution = Readonly<{
 }>
 
 /** 独立确认、输入和逐行提交共用原目标。已完成的行可能因回执替换，只核待发项。 */
-export function capturePatchTarget(desc: PatchAction, view: DataView, scope: ActionExecutionScope | undefined) {
+export function captureMutationTarget(desc: PatchAction | DeleteAction, view: DataView, scope: ActionExecutionScope | undefined) {
   const {target, dataViewKey, idField} = desc
   const primary = view.primaryKey
   const fields = [...view.effectivePkFields]
-  const prompt = desc.prompt?.field
-  const names = prompt === undefined ? Object.keys(resolveStaticPatch(desc)) : [prompt]
+  const prompt = desc.action === 'patch' ? desc.prompt?.field : undefined
+  const names = desc.action === 'patch' ? Object.keys(resolveStaticPatch(desc)) : []
   const original = resolveActionTargetRows(view, target, scope).rows.map(row => ({
     row, id: resolveRowId(row, primary), key: view.getPkKey(row), values: fields.map(field => row[field]),
   }))
-  return (current: DataView | null, index?: number): boolean => {
+  return (current: DataView | null, index?: number, removed = 0): boolean => {
     if (view !== current || view.destroyed || view.primaryKey !== primary || desc.target !== target
       || desc.dataViewKey !== dataViewKey || desc.idField !== idField || (idField !== undefined && idField !== primary)
-      || desc.prompt?.field !== prompt || !original.length || !names.length) return false
+      || !original.length) return false
+    if (desc.action === 'patch' && desc.prompt?.field !== prompt) return false
     const keys = view.effectivePkFields
     if (fields.length !== keys.length || fields.some((field, i) => field !== keys[i])) return false
-    if (prompt === undefined) {
+    if (desc.action === 'patch' && prompt === undefined) {
       const patch = resolveStaticPatch(desc)
       if (Object.keys(patch).length !== names.length || names.some(name => !Object.hasOwn(patch, name))) return false
     }
     const rows = target === 'selected' ? view.selectedRows : resolveActionTargetRows(view, target, scope).rows
-    if (rows.length !== original.length) return false
+    if (rows.length !== original.length - removed) return false
     const matches = (i: number) => {
       const item = original[i]
-      return item?.key !== undefined && item.id !== null && rows[i] === item.row
+      return item?.key !== undefined && item.id !== null && rows[i - removed] === item.row
         && view.getPkKey(item.row) === item.key && item.row[primary] === item.id
         && fields.every((field, j) => item.row[field] === item.values[j])
     }
@@ -398,7 +409,7 @@ export function capturePatchTarget(desc: PatchAction, view: DataView, scope: Act
 export async function executePatch(
   desc: PatchAction,
   ctx: ActionExecutionContext,
-  {scope, confirmed}: PatchExecution,
+  {scope, confirmed}: RowMutationExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
@@ -411,7 +422,7 @@ export async function executePatch(
   }
 
   const idField = view.primaryKey
-  const matches = capturePatchTarget(desc, view, scope)
+  const matches = captureMutationTarget(desc, view, scope)
   const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   const check = () => {
     if (!matches(currentView()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('patch 原目标或字段已失效')

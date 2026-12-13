@@ -8,6 +8,7 @@ import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
@@ -83,11 +84,10 @@ export async function readAppAuthRelation<Result extends string | void>(
 /** 企业主键与简称共同限定申请方查询，审核方仍从原关系读取申请企业。 */
 export function readAppAuthSession(): Readonly<{enterpriseId: string; entShortName: string; userId: string}> {
   const session = lowcodeApi.session.get()
-  const entShortName = session?.enterprise.shortName.trim() ?? '', userId = session?.identity.userId.trim() ?? ''
+  const enterpriseId = requireCurrentEnterpriseId(session)
+  const entShortName = session?.enterprise.shortName, userId = session?.identity.userId
   if (!entShortName || !userId) throw new Error('当前会话缺少企业英文简称或用户身份')
-  const enterpriseId = session?.enterprise.id?.trim()
-  const identityId = session?.identity.enterpriseId?.trim()
-  if (!enterpriseId || (identityId && identityId !== enterpriseId)) throw Error('企业主键缺失或与登录身份不一致')
+  if (entShortName.trim() !== entShortName || userId.trim() !== userId) throw Error('企业英文简称或用户身份格式无效')
   return {enterpriseId, entShortName, userId}
 }
 
@@ -96,11 +96,11 @@ export function captureAppAuthSession() {
   const actor = readAppAuthSession()
   const isCurrent = lowcodeApi.platform.captureAuthenticationScope()
   return {...actor, authenticationIsCurrent() {
-    const session = lowcodeApi.session.get()
-    const identityId = session?.identity.enterpriseId?.trim()
-    return isCurrent() && session?.enterprise.id?.trim() === actor.enterpriseId
-      && (!identityId || identityId === actor.enterpriseId) && session.identity.userId.trim() === actor.userId
-      && session.enterprise.shortName.trim() === actor.entShortName
+    if (!isCurrent()) return false
+    try {
+      const current = readAppAuthSession()
+      return current.enterpriseId === actor.enterpriseId && current.userId === actor.userId && current.entShortName === actor.entShortName
+    } catch {return false}
   }}
 }
 

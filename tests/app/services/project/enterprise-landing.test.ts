@@ -400,6 +400,9 @@ describe('EnterpriseDefaultApplication', () => {
 
   it.each([
     {enterpriseId: null, identityEnterpriseId: 'ENT-1', message: '当前会话缺少企业主键'},
+    {enterpriseId: ' ENT-1 ', identityEnterpriseId: 'ENT-1', message: '企业主键'},
+    {enterpriseId: 'ENT-1', identityEnterpriseId: ' ENT-1', message: '登录人与当前企业身份不一致'},
+    {enterpriseId: 'ENT-1', identityEnterpriseId: ' ', message: '登录人与当前企业身份不一致'},
     {enterpriseId: 'ENT-1', identityEnterpriseId: 'ENT-2', message: '登录人与当前企业身份不一致'},
   ])('rejects a missing or inconsistent enterprise identity before querying', async ({enterpriseId, identityEnterpriseId, message}) => {
     state.enterpriseId = enterpriseId

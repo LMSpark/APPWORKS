@@ -220,11 +220,25 @@ describe('我的申请', () => {
     expect(tags).toEqual(['warning', 'danger', 'danger'])
   })
 
-  it.each(['', 'E-OTHER'])('企业键缺失或冲突时不查我的申请 %s', async id => {
+  it.each(['', 'E-OTHER', ' E-ME '])('企业键缺失或冲突时不查我的申请 %s', async id => {
     session.enterprise.id = id
     await open(MyPage, MY)
     expect(authReads()).toHaveLength(0)
     expect(document.body.textContent).toContain('企业主键')
+  })
+
+  it.each(['企业主键', '人员企业键', '企业简称', '人员键'])('确认取消时%s出现空白差异，保留原申请', async field => {
+    await open(MyPage, MY)
+    confirmBox.mockImplementationOnce(async () => {
+      if (field === '企业主键') session.enterprise.id += ' '
+      if (field === '人员企业键') session.identity.enterpriseId += ' '
+      if (field === '企业简称') session.enterprise.shortName += ' '
+      if (field === '人员键') session.identity.userId += ' '
+      return 'confirm'
+    })
+    await click('取消申请')
+    expect(confirmBox).toHaveBeenCalledOnce()
+    expect(http.saves).toHaveLength(0)
   })
 
   it('同简称异企业不能混入我的申请', async () => {

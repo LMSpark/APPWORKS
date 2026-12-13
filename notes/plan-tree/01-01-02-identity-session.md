@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-13 第 167 批（01-01-02-01，[企业原键](../../src/platform-adapters/tenant/enterprise-identity.ts#L9)与[配置入口](../../tests/app/services/project/enterprise-landing.test.ts#L402)本地已核）。企业配置与[跨企业申请](01-02-02-application-entitlement.md#验收标准)共用当前企业原键检查。人员企业键缺省时仍需正式企业主键；有值时逐字相符。异常键不读取配置和申请，原办理对象变化后停止后续派发。
+
 2026-12-13 第八十三批（1 批）公开企业目录按正式记录键与英文简称双向核对。相同记录可合并，冲突不得按返回顺序选首家，缺标识不借简称造键。异常时保留手工输入，目录不授予登录权限。[目录反例](../../src/platform-adapters/api/platform/lowcode-enterprise.test.ts)核乱序冲突、同显示名及空目录，[登录与注册](../../tests/app/views/platform/login-view.test.ts#L369)核未匹配的旧偏好不预填。
 
 2026-12-13 第八十二批（1 批）企业偏好读取不可用时仍可打开登录和注册；登录确认后偏好写入失败不阻断企业入口，不重复登录。[公开入口测试](../../tests/app/views/platform/login-view.test.ts#L140)独立模拟简称和抽屉提示读取失败及简称写入失败。

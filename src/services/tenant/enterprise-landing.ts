@@ -9,6 +9,7 @@ import {isNavigationFailure, NavigationFailureType, type Router} from 'vue-route
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataRow, DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
 import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
@@ -43,11 +44,7 @@ export class EnterpriseDefaultApplication {
       assertCurrent()
     }
     assertActive()
-    const session = lowcodeApi.session.get()
-    const enterpriseId = session?.enterprise.id?.trim()
-    if (!enterpriseId) throw new Error('当前会话缺少企业主键')
-    const identityEnterpriseId = session?.identity.enterpriseId?.trim()
-    if (identityEnterpriseId && identityEnterpriseId !== enterpriseId) throw new Error('登录人与当前企业身份不一致')
+    const enterpriseId = requireCurrentEnterpriseId(lowcodeApi.session.get())
     const dataSet = await loadLowcodeEnterpriseCatalog(assertActive)
     try {
       assertActive()

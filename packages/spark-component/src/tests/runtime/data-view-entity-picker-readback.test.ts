@@ -182,6 +182,79 @@ describe('server candidate exact readback', () => {
     expect(fixture.view.rows[0]).toBe(fixture.row)
   })
 
+  it.each(['browse', 'search', 'page', 'confirm', 'retired search', 'retired page', 'retired confirm'])('retires an open picker on target change during %s', async mode => {
+    const f = await candidateFixture()
+    const source = f.view.dataSet!
+    const target = DataSet.fromJson({scenarioId: 'EDIT', tables: {Orders: {resourceType: 'static-data',
+      columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'user', type: 'int'}],
+      views: {default: {commitMode: 'staged', rows: [{id: 'A', user: 41}, {id: 'B', user: 43}]}}},
+    }})
+    const runtime = new PageRuntime({pageId: 'test', scenarioIds: ['EDIT', 'SPACE'],
+      loadScenario: async id => id === 'EDIT' ? target : source})
+    await runtime.load()
+    let active = true
+    target.bindFormalQueryGuard(() => {if (!active) throw Error('retired target')})
+    const orders = target.getView('Orders')!
+    orders.setCurrentRowById('A')
+    const onUpdate = vi.fn()
+    const Root = defineComponent({setup() {
+      useSparkComponent({type: 'r-form'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(FieldUserPicker, {dataViewKey: 'EDIT@Orders@default', dataField: 'user', dataMember: 'currentRow',
+        optionValueField: 'id', serverCandidate: {dataViewKey: 'SPACE@Items@candidate', fields: []},
+        'onUpdate:modelValue': onUpdate})
+    }})
+    const wrapper = mount(Root, {global: {plugins: [ElementPlus, Spark.createPlugin()], stubs: {
+      FieldContextRenderer: {template: '<div><slot name="form" /></div>'},
+      RendererDialog: {template: '<div><slot /><slot name="footer" /></div>'},
+      RendererTable: defineComponent({inheritAttrs: false, props: ['actions'], setup: () => ({firstRow: () => f.view.rows[0]}),
+        template: '<button class="choose" @click="actions.children[0].props.onClick(firstRow())" />'}),
+      RendererButton: defineComponent({inheritAttrs: false, render: () => null}),
+    }}})
+    let release!: () => void
+    const held = new Promise<DataViewQueryResult>(resolve => {release = () => resolve(ownerResult(f.values))})
+    try {
+      if (mode === 'browse') f.executeQuery.mockReturnValueOnce(held)
+      await wrapper.get('.primary-action-button').trigger('click')
+      await flushPromises()
+      const dialog = wrapper.getComponent(DataViewEntityPickerDialog)
+      expect(dialog.props('readonly')).toBe(false)
+      if (mode.startsWith('retired')) {
+        active = false
+        if (mode === 'retired confirm') await wrapper.get('.choose').trigger('click')
+        else {
+          if (mode === 'retired page') f.view.page = 3
+          else f.view.filterExpression = {field: 'label', operator: 'contains', value: 'new'}
+          await f.view.refresh()
+        }
+        await flushPromises()
+        expect(f.executeQuery).toHaveBeenCalledTimes(2)
+        expect(onUpdate).not.toHaveBeenCalled()
+        expect(orders.hasEditingChanges()).toBe(false)
+        return
+      }
+      if (mode !== 'browse') {
+        f.executeQuery.mockReturnValueOnce(held)
+        if (mode === 'search') f.view.filterExpression = {field: 'label', operator: 'contains', value: 'new'}
+        if (mode === 'page') f.view.page = 3
+        if (mode === 'confirm') {
+          await wrapper.get('.choose').trigger('click')
+        } else void f.view.refresh()
+        await flushPromises()
+      }
+      expect(f.executeQuery).toHaveBeenCalledTimes(mode === 'browse' ? 2 : 3)
+      orders.setCurrentRowById('B')
+      orders.setCurrentRowById('A')
+      await flushPromises()
+      expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(false)
+      release()
+      await flushPromises()
+      expect(onUpdate).not.toHaveBeenCalled()
+      expect(orders.hasEditingChanges()).toBe(false)
+      if (mode === 'confirm') expect(f.executeQuery.mock.calls[2]?.[0].destroyed).toBe(true)
+      else expect(f.view.rows).toHaveLength(0)
+    } finally {release(); wrapper.unmount(); runtime.dispose()}
+  })
+
   it.each(['refresh', 'retire', 'before confirmation'])('checks verified labels and the current user preset on %s', async mode => {
     const fixture = await candidateFixture()
     const dataSet = fixture.view.dataSet

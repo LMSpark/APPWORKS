@@ -56,7 +56,12 @@ const actions = computed<RToolbarProps | undefined>(() => props.readonly ? undef
   type: 'r-button', props: {label: props.chooseLabel, buttonType: 'primary', link: true, disabled: busy.value, onClick: choose},
 }]}))
 
+function assertTargetCurrent(): void {
+  if (props.isTargetCurrent?.() === false) throw new Error('原字段已失效，请重开选择')
+}
+
 function resolveCandidate(): DataView {
+  assertTargetCurrent()
   const runtime = sparkConsume(PAGE_RUNTIME)
   const descriptor = parseDataViewKey(props.dataViewKey)
   const candidate = descriptor?.scope && runtime && !runtime.destroyed ? runtime.resolveView(props.dataViewKey) : undefined
@@ -73,6 +78,7 @@ function showError(cause: unknown): void {
 }
 
 async function reload(): Promise<void> {
+  if (!open) return
   const version = ++queryVersion
   const isCurrent = () => open && version === queryVersion
   reading.value = true
@@ -89,7 +95,23 @@ async function reload(): Promise<void> {
         candidate.page = 1
         candidate.autoCurrentFirst = false
         candidate.autoSelectFirst = false
-        releaseCandidate = lease.release
+        // 筛选与翻页由表格直接触发，在 DataView 派发前终止失效目标的读取。
+        const checkRequest = (state: RequestState) => {
+          if (state !== RequestState.Preparing && state !== RequestState.Loading) return
+          if (props.isTargetCurrent?.() !== false) return
+          message.value = '原字段已失效，请重开选择'
+          candidate.resetState()
+        }
+        candidate.events.on('requestStateChanged', checkRequest)
+        releaseCandidate = () => {
+          candidate.events.off('requestStateChanged', checkRequest)
+          try {
+            // 仅取消本窗口仍在读取的专用视图，已完成结果保留给原选择凭据。
+            if (!candidate.destroyed && (candidate.requestState === RequestState.Preparing || candidate.requestState === RequestState.Loading)) {
+              candidate.resetState()
+            }
+          } finally {lease.release()}
+        }
         view.value = candidate
       } catch (cause) {
         lease.release()

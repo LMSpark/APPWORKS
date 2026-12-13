@@ -33,6 +33,8 @@ export type DataViewEntityPickerDialogProps = Omit<DataViewEntityPickerSource, '
   requiredFields: readonly string[]
   /** Optional query context that the dialog installs while it holds the candidate view. */
   queryContext?: DataView['queryContext']
+  /** 由打开方复核原目标行及调用，失效时停止候选查询与确认。 */
+  isTargetCurrent?: () => boolean
   /** A caller operation is in progress. */
   pending?: boolean
   /** Browse the candidates without selecting a value. */

@@ -20,10 +20,10 @@ AI用途：需要理解 field entity picker 的实际渲染结构、slot/toolbar
       <p v-else-if="!serverIntent && serverIssue" role="alert">{{ serverIssue }}</p>
     </template>
   </FieldContextRenderer>
-  <DataViewEntityPickerDialog v-if="serverIntent && serverCandidate" :data-view-key="serverCandidate.dataViewKey"
+  <DataViewEntityPickerDialog v-if="serverIntent && serverCandidate && serverTarget" :data-view-key="serverCandidate.dataViewKey"
     :fields="serverCandidate.fields" :filter-fields="searchable ? serverCandidate.filterFields ?? [] : []"
     :title="`${primaryActionText}${entityName}`" :required-fields="serverFields" :readonly="!isCurrentFieldEditable"
-    :pending="serverPending" :issue="serverIssue" @close="closeServerPicker" @choose="chooseServerRow" />
+    :is-target-current="serverTarget" :pending="serverPending" :issue="serverIssue" @close="closeServerPicker" @choose="chooseServerRow" />
 </template>
 
 <script setup lang="ts">
@@ -105,6 +105,7 @@ const { hasSelectorCapability, primaryAction, selectEntities } = useSelectorFiel
 })
 
 const serverIntent = shallowRef<() => boolean>()
+const serverTarget = shallowRef<() => boolean>()
 const serverPending = ref(false)
 const serverIssue = ref('')
 const {sparkConsume} = useSparkConsume()
@@ -136,13 +137,27 @@ function openPicker(): void {
   const canWrite = optionResult.captureWriteGuard()
   const wasEditable = isCurrentFieldEditable.value
   serverIssue.value = ''
+  const sameBinding = optionResult.captureBindingGuard()
   serverIntent.value = () => wasEditable && canWrite()
+  serverTarget.value = () => {
+    if (!sameBinding()) return false
+    try {optionResult.dataSource.value?.dataSet?.formalQueryGuard?.()} catch {return false}
+    return !wasEditable || canWrite()
+  }
 }
 
 function closeServerPicker(): void {
+  serverTarget.value = undefined
   serverIntent.value = undefined
   serverPending.value = false
 }
+
+// 同一轮更新内切走又切回也会产生新的目标代次。只读浏览同样归原行。
+watch(() => serverTarget.value?.(), current => {
+  if (current !== false) return
+  closeServerPicker()
+  serverIssue.value = '原字段已失效，请重开选择'
+}, {flush: 'sync'})
 
 async function chooseServerRow(row: DataRow, proof: DataViewEntityPickerProof): Promise<void> {
   const intent = serverIntent.value

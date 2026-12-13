@@ -26,6 +26,7 @@ import {
   createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
+  type PlanningReadback,
   type ProjectPlanningAgentInput,
   type ResolveScopedProjectPlanningRunInputOptions,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -104,14 +105,14 @@ export async function runProjectPlanningAiSession(
   const originalNodes = new Map(input.blueprintNodes.map(node => [node.nodeId, {...node}]))
   const session = { aborted: false }
   let deliveryConflict: Error | undefined
-  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed'): void => {
+  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback): void => {
     if (deliveryConflict) throw deliveryConflict
     if (session.aborted && phase !== 'confirmed') throw new Error('项目策划已取消，禁止发起新的蓝图变更')
     const material = project.readProjectPlanningInput()
     if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
       (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision) ||
-      (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(dataViewOwner.treeProjection(), originalNodes, phase))) {
+      (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(readback?.tree ?? dataViewOwner.treeProjection(), originalNodes, readback))) {
       if (phase === 'confirmed') {
         const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'
         deliveryConflict = createAiDeliveryFailureError(message, {
@@ -267,21 +268,25 @@ function createProjectPlanningTraceSink(
 function matchesPlanningNodes(
   tree: ProjectBlueprint['blueprintTree'],
   original: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number]>,
-  phase: 'start' | 'confirmed',
+  readback?: PlanningReadback,
 ): boolean {
+  // 只豁免本次已按正式记录核对的更新字段，同一节点的其他输入仍须一致。
+  const updates = new Map<string, Set<string>>()
+  for (const command of readback?.commands ?? []) {
+    if (command.kind === 'update') updates.set(command.nodeId, new Set(Object.keys(command.fields)))
+  }
   const pending = new Map(original)
   const nodes: ProjectBlueprintTreeNodeData[] = [tree]
   for (const node of nodes) {
     const input = original.get(node.nodeId)
     if (input) {
       if (!pending.delete(node.nodeId) || input.scenarioId !== node.dataSpace?.scenarioId) return false
-      // 本次命令可以修改名称和需求，派发后由命令按目标值回读。
-      if (phase === 'start') {
-        const attachment = node.source['planningAttachmentRef']
-        if (input.kind !== node.kind || input.title !== (node.navigation?.title ?? node.capability.name) ||
-          input.requirement !== (node.capability.description?.trim() ?? '') ||
-          input.planningAttachmentRef !== (typeof attachment === 'string' ? attachment.trim() || undefined : undefined)) return false
-      }
+      const fields = updates.get(node.nodeId)
+      const attachment = node.source['planningAttachmentRef']
+      if (input.kind !== node.kind ||
+        (!fields?.has('name') && input.title !== (node.navigation?.title ?? node.capability.name)) ||
+        (!fields?.has('memo') && input.requirement !== (node.capability.description?.trim() ?? '')) ||
+        input.planningAttachmentRef !== (typeof attachment === 'string' ? attachment.trim() || undefined : undefined)) return false
     }
     for (const child of node.children ?? []) nodes.push(child)
   }

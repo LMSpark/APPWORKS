@@ -55,6 +55,12 @@ export type ProjectPlanningAgentInput = Readonly<{
   blueprintNodes: BlueprintPlanningAgentInput[]
 }>
 
+/** 已逐目标核验的同次正式回读，供策划宿主检查其余输入。 */
+export type PlanningReadback = Readonly<{
+  tree: ProjectBlueprint['blueprintTree']
+  commands: readonly ProjectBlueprintReplacementCommand[]
+}>
+
 /** Blueprint Planning Agent Input 的输入数据。 */
 export type BlueprintPlanningAgentInput = Readonly<{
   /** 蓝图节点 id。 */
@@ -104,7 +110,7 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
-  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed') => void
+  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback) => void
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
   tryBeginDataViewBlueprintWrite?: (projectId: string) => boolean
   /** 后续写入尝试被拒绝时通知当前 run，使 delivery 返回失败/部分完成。 */
@@ -382,7 +388,7 @@ function guardProjectPlanningBlueprint(
         if(Object.hasOwn(command.fields,'prowid')&&actual.parentNodeId!==String(command.fields['prowid']))throw new Error(`项目策划移动批次正式回读父身份不一致 ${command.nodeId}`)
         if(mismatches.length)throw new Error(`项目策划移动批次正式回读与命令字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed')
+      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -436,7 +442,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(expectedFields).filter(([field,value])=>String(wire[field])!==String(value))
         if(mismatches.length)throw new Error(`项目策划混合命令正式回读字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed')
+      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -492,7 +498,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(update.fields).filter(([field,value])=>String(confirmedWire[field])!==String(value))
         if(mismatches.length>0)throw new Error(`项目策划 DataView 正式回读与更新字段不一致 ${update.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
-      options.assertPlanningInput?.('confirmed')
+      options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion = project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
@@ -571,7 +577,7 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划 DataView 正式回读与提交字段不一致 ${submitted.nodeId}：${wireMismatches.map(([field]) => field).join(', ')}`)
       }
     }
-    options.assertPlanningInput?.('confirmed')
+    options.assertPlanningInput?.('confirmed', { tree: confirmed, commands: plan.commands })
     project.replaceBlueprintChildren(confirmed.children)
     confirmedDataViewCompletion = project.completeProjectPlanning()
     options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)

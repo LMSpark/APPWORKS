@@ -153,6 +153,17 @@ beforeEach(() => {
 })
 
 describe('enterprise landing', () => {
+  it('拒绝将平台管理目标视图用作内部企业配置', async () => {
+    view.viewId = 'currentEnterprise'
+    view.queryContext = {enterpriseId: 'ENT-2'}
+    try {
+      await expect(EnterpriseDefaultApplication.load(() => undefined)).rejects.toThrow('本企业配置视图')
+      expect(view.queryContext).toEqual({enterpriseId: 'ENT-2'})
+      expect(view.requestRefresh).not.toHaveBeenCalled()
+      expect(state.destroyed).toBe(1)
+    } finally { view.viewId = 'tenantEnterprise' }
+  })
+
   it.each(['stopped','hidden','removed'])('does not save a target changed during enterprise reread (%s)',async mode=>{
     const config=await EnterpriseDefaultApplication.load(()=>undefined)
     try{
@@ -565,7 +576,7 @@ it('does not submit a default application when a newer navigation is still on th
   expect(state.messages).toEqual([])
 })
 
-it.each(['stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
+it.each(['changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
@@ -595,6 +606,18 @@ it.each(['stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','mis
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
+    if (mode === 'changed-landing-target' || mode === 'changed-reference-target') {
+      const before = backend.reads.length
+      formal.queryContext = {enterpriseId: 'ENT-2'}
+      const check = mode === 'changed-landing-target' ? config.confirmLandingTarget('APP-A') : config.assertNotReferenced('APP-A')
+      await expect(check).rejects.toThrow()
+      expect(backend.reads).toHaveLength(before)
+      expect(backend.saves).toHaveLength(0)
+      formal.queryContext = {enterpriseId: id}
+      await config.assertNotReferenced('APP-A')
+      expect(backend.reads).toHaveLength(before + 1)
+      return
+    }
     if (mode === 'stale-dispatch-query' || mode === 'stale-dispatch-set' || mode === 'stale-dispatch-clear') {
       const original = ds.saveRecord.bind(ds)
       const before = structuredClone(backend.records[model])

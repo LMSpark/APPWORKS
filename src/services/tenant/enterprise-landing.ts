@@ -49,6 +49,7 @@ export class EnterpriseDefaultApplication {
     try {
       assertActive()
       const view = getFormalModelView(dataSet, 'Base_Enterprise_Info', 'tenantEnterprise')
+      if (view.viewId !== 'tenantEnterprise') throw Error('本企业配置视图绑定错误')
       view.queryContext = {...view.queryContext, enterpriseId}
       const result = await view.requestRefresh({defer: false})
       assertActive()
@@ -98,6 +99,8 @@ export class EnterpriseDefaultApplication {
 
   private async refreshApplicationId(): Promise<string> {
     this.assertCurrent()
+    // 查询前固定内部事务的原企业，不能先读取另一个管理目标再丢弃结果。
+    if (this.view.queryContext['enterpriseId'] !== this.recordId) throw Error('本企业配置查询目标已变化')
     const result = await this.view.requestRefresh({defer: false})
     this.assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '企业配置读取未完成')

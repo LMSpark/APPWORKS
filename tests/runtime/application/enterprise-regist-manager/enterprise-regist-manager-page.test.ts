@@ -1466,3 +1466,22 @@ it('blocks a contradictory rejection after observed admission on a lagging list'
   expect(backend.initializationRequests).toEqual([{entShortName:'SECOND'}])
   expect(backend.saves).toEqual([])
 })
+
+it.each(['ShortName', 'rowid'])('rejects padded enterprise %s before opening application authorization', async field => {
+  const {runtime, backend} = await mountEnterpriseWorkspace()
+  const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  const target = backend.records['Base_Enterprise_Info']?.find(item => item['rowid'] === 'E-SECOND')
+  if (!target || !enterprises) throw Error('Missing enterprise')
+  target[field] = field === 'ShortName' ? ' SECOND ' : ' E-SECOND '
+  expect((await enterprises.requestRefresh({defer:false})).refreshStatus).toBe('read')
+  await flushPromises()
+  const row = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('乙企业'))
+  const action = row?.findAll('button').find(button => button.text() === '应用授权')
+  if (!action) throw Error('Missing enterprise authorization action')
+  const before = backend.reads.length
+  await action.trigger('click')
+  await flushPromises()
+  expect(wrapper?.text()).toContain('应用授权无法打开')
+  expect(backend.reads.slice(before).filter(read => read.table === 'enterprise_app_auth')).toEqual([])
+  expect(backend.saves).toEqual([])
+})

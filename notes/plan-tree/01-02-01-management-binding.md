@@ -29,7 +29,7 @@
 
 ### 现有入口与受托验收的边界
 
-2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L150-L161)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L512)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
+2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L151-L162)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L512)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
 
 恢复 01-02-01-01、04 时，服务方需提供同一管理应用及正式版本的绑定回读、本人入口和两项目标各自的正式资源引用。先固定创建归属与运行租户，再按 A → B 切换并逐次核对引用及回执。若只拿到企业列表、候选应用或菜单，受托入口继续待验。01-02-01-02 另向部署方核逐应用初始委派。
 

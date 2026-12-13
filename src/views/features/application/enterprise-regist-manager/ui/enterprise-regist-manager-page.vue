@@ -35,6 +35,7 @@ import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkCo
 
 const {sparkConsume} = useSparkComponent({type: 'enterprise-regist-manager-page'})
 consumeRequiredPageService(sparkConsume, 'enterprise-regist-manager-page')
+import {isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {assertEnterpriseCandidates} from '../model/enterprise-default-candidate'
@@ -97,7 +98,7 @@ const actions = {wrap: true, gap: 4, children: [
 
 function readIdentity(row: DataRow, view: DataView): string {
   const id = row['rowid']
-  if (view.fieldAccess(row, 'rowid').read !== 'visible' || typeof id !== 'string' || !id.trim() || view.getPkKey(row) !== id) {
+  if (view.fieldAccess(row, 'rowid').read !== 'visible' || !isAppAuthTextKey(id) || view.getPkKey(row) !== id) {
     throw new Error('企业记录身份不可读')
   }
   return id
@@ -138,8 +139,8 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
 }
 function readShortName(row: DataRow): string {
   const shortName = row['ShortName']
-  if (listView.value?.fieldAccess(row, 'ShortName').read !== 'visible' || typeof shortName !== 'string' || !shortName.trim()) throw new Error('企业英文简称不可读')
-  return shortName.trim()
+  if (listView.value?.fieldAccess(row, 'ShortName').read !== 'visible' || !isAppAuthTextKey(shortName)) throw new Error('企业英文简称不可读或格式无效')
+  return shortName
 }
 /** 正式配置原行和自有应用候选使用所选企业同一个原键。 */
 async function prepareConfig(recordId: string): Promise<void> {

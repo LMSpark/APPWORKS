@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-14 第 260 批（01-02-02-01，本地验证）。[企业列表](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L101)核对可读企业原键，直授另核[原英文简称](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L142)，禁止裁剪后写入 ent_shortname。[两项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1470)验证异常键在入口报错，授权关系零查询、零保存。未签委派或个人入口。
+
 2026-12-13 第 173 批（01-02-02-04，[删除检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L496)和[恢复反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1403)本地已核）。模块取消必须派发确认时的删除操作。按原关系、企业、节点、父节点及生效状态复核待删除记录。删除已撤回、变更为编辑或待删对象变化时，不派发、不签收。后续结果仍由原批次处理。
 
 2026-12-13 第 172 批（[授权字段校验](../../src/platform-adapters/resources/system/application-authorization/authorization-relation-save.ts#L26)、[派发前改写](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1362)及[原说明提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1389)本地已核）。直授新增核原企业、简称、应用及授权值；已有关系重新授权只改授权值，撤销只额外允许本次确认的说明。首次派发前若出现替代目标、不同操作或额外编辑，不得发送。原回执未知时仍只核原次。

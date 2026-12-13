@@ -8,9 +8,10 @@ import { parseDataViewKey } from '../core/data-view-key.js'
 import { isSparkNode, type SparkNode } from './spark-node.js'
 import { isRecord } from '@spark-appworks/spark-utils'
 
+/** 只为组件自身显式绑定的行视图传递字段路径。替换键不会改变字段和业务数据。 */
 export function visitSparkNodeDataViewBindings(
   nodes: readonly SparkNode[],
-  visit: (key: string, replace: (next: string) => void) => void,
+  visit: (key: string, replace: (next: string) => void, rowField?: string) => void,
 ): void {
   const bindingProperties = ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey'] as const
   const structuredProperties = ['toolbar', 'actions', 'filter', 'header', 'footer', 'tail'] as const
@@ -21,9 +22,9 @@ export function visitSparkNodeDataViewBindings(
   const dataViewActions = new Set(['set-field', 'append-row', 'delete', 'patch', 'move', 'message-row',
     'refresh', 'clear-rows', 'submit-current-form', 'discard-changes'])
 
-  const visitProperty = (record: Record<string, unknown>, property: string): void => {
+  const visitProperty = (record: Record<string, unknown>, property: string, rowField?: string): void => {
     const key = record[property]
-    if (typeof key === 'string' && key.length > 0) visit(key, next => { record[property] = next })
+    if (typeof key === 'string' && key.length > 0) visit(key, next => { record[property] = next }, rowField)
   }
 
   const visitActionChildren = (action: Record<string, unknown>): void => {
@@ -101,17 +102,21 @@ export function visitSparkNodeDataViewBindings(
           visitHandler(handler)
         }
       }
-      visitConfig(props)
+      // 只有组件自身的行绑定消费字段。选项、动作和聚合结果有各自的字段语义。
+      const member = props['dataMember']
+      const field = props['dataField']
+      const row = member === undefined || member === 'currentRow' || member === 'value'
+      visitConfig(props, row && typeof field === 'string' ? field.trim() : undefined)
     }
     if (Array.isArray(node.children)) {
       for (const child of node.children) if (isSparkNode(child)) visitNode(child)
     }
   }
 
-  const visitConfig = (config: Record<string, unknown>): void => {
+  const visitConfig = (config: Record<string, unknown>, rowField?: string): void => {
     if (visitedConfigs.has(config)) return
     visitedConfigs.add(config)
-    for (const property of bindingProperties) visitProperty(config, property)
+    for (const property of bindingProperties) visitProperty(config, property, property === 'dataViewKey' ? rowField : undefined)
     const additionalNodeSources = config['additionalNodeSources']
     if (Array.isArray(additionalNodeSources)) {
       for (const source of additionalNodeSources) {

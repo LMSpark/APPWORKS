@@ -315,6 +315,48 @@ describe('runPageDesignAiSession DataView editing',()=>{
   })
 })
 
+it.each([
+  ['orderTitle', 'currentRow', true], ['orderTitle.detail', 'currentRow', true],
+  ['title', 'currentRow', false], ['internal', 'currentRow', false],
+  ['missing', 'value', false], ['total', 'aggregateResult', true], ['caption', 'currentRow', true],
+])('checks each AI field against the same named view before saving %s/%s', async (field, member, valid) => {
+  storage.files.clear()
+  const editor = createEditor()
+  const root = editor.project.blueprintTree
+  const entry = root.children[0]!
+  editor.project.replaceBlueprintTree({...root, children:[
+    {...entry, navigation:{...entry.navigation!,target:'cfg:orders?additionalScenarioIds=EXTRA'}},
+  ]}, {selectedNodeId:entry.nodeId})
+  editor.project.setActivePage('orders')
+  editor.project.markPageLoadedChanged('orders', true)
+  const {dataSet, savePageFile} = await bindScriptFile(editor, 'rule.json')
+  const save = vi.fn(savePageFile)
+  const projection = {fieldId:'1',source:'resource',resourceFieldId:'1',resourceField:'title',viewField:'orderTitle',
+    type:'string',label:'',output:true,sortOrder:0,sortDirection:null,group:0,distinct:false,primaryKey:false,
+    value:'',valueFunction:'',expression:''}
+  const config = new ScenarioViewConfig('EXTRA',JSON.stringify({scenarioId:'EXTRA',tables:{
+    Internal:{modelBinding:{modelId:'1',modelName:'Orders'},columns:[{name:'caption',type:'string',computeExpression:'orderTitle'}],views:{default:{},list:{fieldProjection:[
+      projection,{...projection,fieldId:'2',resourceFieldId:'2',resourceField:'internal',viewField:'internal',output:false},
+    ]}}},
+  }}))
+  const readScenarioConfig = vi.fn(()=>config)
+  const dataViewKey = 'EXTRA@Orders@list'
+  const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey},children:[
+    {type:'r-text',id:'label',props:{dataViewKey,dataMember:member,dataField:field}},
+  ]}])
+  try {
+    const run = runPageDesignAiSession({editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'工单标题',
+      adapter:createAdapter(async()=>{
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }),saveDirtyFilesAfterRun:true,savePageFile:save})
+    if (valid) expect((await run).delivery.status).toBe('saved')
+    else await expect(run).rejects.toThrow('视图输出字段')
+    expect(save).toHaveBeenCalledTimes(valid ? 1 : 0)
+    expect(readScenarioConfig).toHaveBeenCalledOnce()
+  } finally {dataSet.destroy();editor.dispose()}
+})
+
 it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default',
   'EXTRA@Internal@default', 'EXTRA@Orders@missing', 'EXTRA@Duplicate@default', 'EXTRA@Orders@list'])(
   'checks AI rule bindings against the original node before delivery (%s)', async binding => {

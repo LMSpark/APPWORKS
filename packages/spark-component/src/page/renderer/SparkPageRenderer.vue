@@ -73,7 +73,19 @@ const { router, sparkProvide, sparkConsume, loading, error, componentRegistry, p
 const instance = getCurrentInstance()
 const capabilityContext = instance ? sparkResolveContextOwner(instance) : null
 const moduleContext = sparkConsume(MODULE_CONTEXT)
-const pageService = buildPageService(router, {messageService:props.messageService,confirmService:props.confirmService,pageService:pageRuntimeServices.pageService})
+const hostService = buildPageService(router, {messageService:props.messageService,confirmService:props.confirmService,pageService:pageRuntimeServices.pageService})
+// 文件上传先于字段提交。脚本和字段组件必须在调用宿主或默认传输前核对本次来源。
+const pageService: typeof hostService = {
+ ...hostService,
+ async uploadFiles(options) {
+  const runtime = activeRuntime
+  if (!runtime || runtime.destroyed || controller?.signal.aborted || runtime !== toRaw(props.pageRuntime)) {
+   throw new Error('PAGE_UPLOAD_STALE: 原页面调用已结束')
+  }
+  if (runtime.source.mode === 'preview') throw new Error('PAGE_PREVIEW_UPLOAD: 预览不能上传文件')
+  return hostService.uploadFiles(options)
+ },
+}
 sparkProvide(PAGE_SERVICE,pageService)
 sparkProvide(PAGE_PERMISSION_MODE,'masked')
 const currentInstanceId = ref('')

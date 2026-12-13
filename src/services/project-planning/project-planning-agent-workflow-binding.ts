@@ -213,8 +213,19 @@ export function filterBlueprintPlanningRunNodes(
 ): readonly BlueprintPlanningRunInput[] {
   const scopeNodeIds = options.scopeNodeIds
   if (scopeNodeIds !== undefined) {
-    const allowed = new Set(scopeNodeIds)
-    return nodes.filter(node => allowed.has(node.nodeId))
+    if (!Array.isArray(scopeNodeIds)) throw new Error('策划范围必须为节点列表')
+    const allowed = new Set<string>()
+    for (const id of scopeNodeIds) {
+      if (typeof id !== 'string' || id.length === 0 || id.trim() !== id || allowed.has(id)) {
+        throw new Error('策划范围包含无效或重复节点，请重新选择')
+      }
+      allowed.add(id)
+    }
+    const selected = nodes.filter(node => allowed.has(node.nodeId))
+    if (selected.length !== allowed.size || new Set(selected.map(node => node.nodeId)).size !== allowed.size) {
+      throw new Error('策划范围与当前蓝图不一致，请重新核对所选节点')
+    }
+    return selected
   }
   if (options.includeEmptyRequirement === true) {
     return nodes

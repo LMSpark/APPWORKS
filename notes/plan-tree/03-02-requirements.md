@@ -45,9 +45,11 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [03-02-01](#03-02-01) 需求收集与澄清 | [FR-02-03](../../docs/architecture/appworks-functional-requirements.md#fr-02-03) 需求文档与工具关联 <a id="fr-02-03"></a> | 阻断 | [project-planning-attachments.ts 23](../../src/services/project-planning/project-planning-attachments.ts#L23-L31)、[application-manager-page.vue 409](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L409-L416) | DOCX 上传路径明确拒绝。生成请求仅接受 submitted 和旧菜单覆盖范围，界面明示生成状态未知 | 交正式附件版本、绑定、原任务结果及产物回读合同。切项目不得带入旧引用，生成与独立下载分别验 | [G-17](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
-| [03-02-02](#03-02-02) AI 辅助蓝图生成 | 策划补充 | 部分 | [project-planning-ai-runner.ts 85](../../src/services/project-planning/project-planning-ai-runner.ts#L85)、[project-planning-blueprint-diff.ts 56](../../src/services/project-planning/project-planning-blueprint-diff.ts#L56)、[project-planning-agent-workflow-binding.ts 362](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L362) | 规划运行、蓝图差异和叶节点移动批次已有实现 | 按需求版本关联原候选、人工改动及单独采纳项，拒绝迟回和同名替换后冒签。新启用企业重开验证 | — |
+| [03-02-02](#03-02-02) AI 辅助蓝图生成 | 策划补充 | 部分 | [project-planning-ai-runner.ts 85](../../src/services/project-planning/project-planning-ai-runner.ts#L85)、[project-planning-blueprint-diff.ts 56](../../src/services/project-planning/project-planning-blueprint-diff.ts#L56)、[project-planning-agent-workflow-binding.ts 373](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L373) | 规划运行、蓝图差异和叶节点移动批次已有实现 | 按需求版本关联原候选、人工改动及单独采纳项，拒绝迟回和同名替换后冒签。新启用企业重开验证 | — |
 
 ## 验收标准
+
+2026-12-13 第 176 批（03-02-02，[范围核对](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L216)和[启动反例](../../tests/app/services/project-planning-ai-runner.test.ts#L127)本地已核）。局部策划启动前按原选节点逐一核对当次蓝图。缺项、重复或无效选择不得缩为部分材料继续生成。显式空选保持仅项目材料，未指定范围仍按需求和附件筛选。
 
 2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L373)及[需求变化反例](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L110)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
 

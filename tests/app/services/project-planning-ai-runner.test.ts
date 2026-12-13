@@ -124,6 +124,18 @@ describe('runProjectPlanningAiSession', () => {
     mocks.projectPlanningRun.mockResolvedValue(createRunResult())
   })
 
+  it.each([
+    {ids: ['orders', 'removed']}, {ids: ['removed']}, {ids: ['orders', 'orders']},
+    {ids: [' orders ']}, {ids: ['']},
+  ])('rejects an incomplete or ambiguous planning selection before activation ($ids)', async ({ids}) => {
+    const editor = createEditor()
+    await expect(runProjectPlanningAiSession({
+      editor, scopeNodeIds: ids, requirementOverride: '核对登记和分派的数据需求',
+    })).rejects.toThrow('策划范围')
+    expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
+    expect(mocks.projectPlanningRun).not.toHaveBeenCalled()
+  })
+
   it.each([{ids: []}, {ids: ['orders']}])('keeps explicit planning input and script scope aligned for $ids', async ({ids}) => {
     const editor = createEditor()
     const scopeNodeIds = [...ids]

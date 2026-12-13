@@ -309,16 +309,36 @@ export class ApplicationManagerRecord {
     return name && remark ? `${name} / ${remark}` : name
   }
 
+  /** 选择期间固定原新增草稿或已确认的主记录。依附记录补办时主表可以已结束暂存。 */
+  captureDatabaseTarget(): () => boolean {
+    const main = this.main, relation = this.relation, id = this.appId
+    const draft = main.dirtyTracking.getPendingCreateSnapshot(id), confirmed = this.confirmedCreateMain
+    const relationId = this.relationId, selection = this.databaseSelection
+    const previous = relationId === undefined ? undefined : relation.dirtyTracking.getPendingCreateSnapshot(relationId)
+    return () => {
+      if (main.destroyed || relation.destroyed || this.main !== main || this.relation !== relation
+        || !this.canChooseCreationDatabase || main.queryContext['appId'] !== id || relation.queryContext['appId'] !== id
+        || this.confirmedCreateMain !== confirmed || this.relationId !== relationId || this.databaseSelection !== selection) return false
+      if (!confirmed && (!draft || main.dirtyTracking.getPendingCreateSnapshot(id) !== draft)) return false
+      return relationId === undefined || Boolean(previous && relation.dirtyTracking.getPendingCreateSnapshot(relationId) === previous
+        && selection && matchesDatabaseDraft(relation.getEditingRow(relationId), selection.values))
+    }
+  }
+
   /** 新增时把所选数据库写入同一待新增关联行（isRef=0、type、sysid 由常驻范围给出）。 */
-  async chooseDatabase(database: Readonly<DataRow>, proof: DataViewEntityPickerProof): Promise<void> {
+  async chooseDatabase(database: Readonly<DataRow>, proof: DataViewEntityPickerProof, isCurrent: () => boolean): Promise<void> {
     if (!this.canChooseCreationDatabase) throw new Error('编辑时默认数据库不可修改')
-    proof.assertCurrent()
+    const assertSelection = () => {
+      if (!isCurrent()) throw Error('原应用或数据库关联已变化，请重开选择')
+      proof.assertCurrent()
+    }
+    assertSelection()
     const values = databaseRelationValues(database)
     const relation = this.relation
     if (this.relationId === undefined) {
       if (relation.addActionState() !== 'enabled') throw new Error('当前无新增数据库关联的权限')
       const id = rowId(relation, await relation.addRow(values))
-      try { proof.assertCurrent() } catch (cause) {
+      try { assertSelection() } catch (cause) {
         if (!relation.destroyed && relation.dirtyTracking.isPendingCreate(id)
           && matchesDatabaseDraft(relation.getEditingRow(id), values)) relation.discardPendingChanges([id])
         throw cause

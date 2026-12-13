@@ -17,14 +17,14 @@
   </RendererDialog>
   <ApplicationReferenceDialog v-if="choosing === 'owner'" :pending="selecting" :issue="selectionIssue"
     @close="choosing = null" @choose="chooseOwner" />
-  <DataViewEntityPickerDialog v-if="choosing === 'database'" :data-view-key="databasePickerKey" title="选择数据库"
+  <DataViewEntityPickerDialog v-if="choosing === 'database' && databaseTarget" :is-target-current="databaseTarget" :data-view-key="databasePickerKey" title="选择数据库"
     :fields="databaseFields" :filter-fields="databaseFilterFields" :required-fields="databaseRequiredFields"
     :pending="selecting" :issue="selectionIssue" choose-label="确定" confirm-label="确定" missing-selection-message="请选择数据库"
     @close="choosing = null" @choose="chooseDatabase" />
 </template>
 
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, onBeforeUnmount, ref} from 'vue'
 import {buildDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
 import {DataViewEntityPickerDialog, RendererButton, RendererDialog, RendererForm, useSparkComponent, consumeRequiredPageService, type DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import type {EnterpriseDefaultApplication} from '@/services/tenant/enterprise-landing'
@@ -114,8 +114,15 @@ const children = computed<SparkNode[]>(() => {
 
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 
+const databaseTarget = ref<() => boolean>()
+onBeforeUnmount(() => {databaseTarget.value = undefined})
 function openReference(kind: 'database' | 'owner'): void {
   selectionIssue.value = ''
+  if (kind === 'database') {
+    const record = props.record, current = record.captureDatabaseTarget()
+    const check = (): boolean => choosing.value === 'database' && databaseTarget.value === check && props.record === record && current()
+    databaseTarget.value = check
+  }
   choosing.value = kind
 }
 
@@ -124,7 +131,9 @@ function chooseOwner(row: Readonly<DataRow>): Promise<void> {
 }
 
 function chooseDatabase(row: Readonly<DataRow>, proof: DataViewEntityPickerProof): Promise<void> {
-  return chooseReference('database', () => props.record.chooseDatabase(row, proof))
+  const current = databaseTarget.value
+  if (!current) return Promise.resolve()
+  return chooseReference('database', () => props.record.chooseDatabase(row, proof, current))
 }
 
 async function chooseReference(kind: 'database' | 'owner', apply: () => Promise<void>): Promise<void> {

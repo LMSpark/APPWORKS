@@ -107,6 +107,52 @@ describe('application database pickers through original routes', () => {
     },
   )
 
+  it.each(['search', 'page', 'confirm', 'replace', 'stage'])('retires default database selection on lost application draft during %s', async action => {
+    seedDatabaseCandidates('_base_dbInfo')
+    const {view} = await open()
+    await click('新增')
+    const main = view('Base_AppSystemList', 'form'), relation = view('Base_AppAndSource_Relation')
+    const appId = main.getPkKey(main.rows[0]!)!
+    await click('选择')
+    const reads = () => http.reads.filter(read => read.table === '_base_dbInfo').length
+    const before = reads()
+    const add = relation.addRow.bind(relation)
+    const stage = vi.spyOn(relation, 'addRow')
+    if (action === 'stage') {
+      stage.mockImplementationOnce(async (...args) => {
+        const draft = await add(...args)
+        main.discardPendingChanges([appId])
+        return draft
+      })
+    } else {
+      main.discardPendingChanges([appId])
+      if (action === 'replace') {
+        await main.addRowWithIdentity({field: 'rowid', value: appId}, {AppName: 'replacement'})
+        expect(main.dirtyTracking.isPendingCreate(appId)).toBe(true)
+      }
+    }
+    if (action === 'search') await searchDatabases('候选库10')
+    else if (action === 'page') await nextDatabasePage()
+    else await pickDatabase('server 2')
+    expect(reads()).toBe(before + (action === 'stage' ? 1 : 0))
+    expect(stage).toHaveBeenCalledTimes(action === 'stage' ? 1 : 0)
+    expect(relation.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(http.saves).toEqual([])
+    expect(databasePicker().textContent).toContain('请重开选择')
+  })
+
+  it('replaces a default database on the same live application draft', async () => {
+    const {view} = await open()
+    await fillCreate(view)
+    const relation = view('Base_AppAndSource_Relation')
+    const id = relation.getPkKey(relation.rows[0]!)!
+    await click('选择')
+    await pickDatabase('server 2')
+    expect(relation.getEditingRow(id)?.['conid']).toBe('DATABASE-2')
+    expect(relation.rows).toHaveLength(1)
+    expect(http.saves).toEqual([])
+  })
+
   it('does not dispatch application creation when the chosen default database is revoked before saving', async () => {
     const {view} = await open()
     await fillCreate(view)

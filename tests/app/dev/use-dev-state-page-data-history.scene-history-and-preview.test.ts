@@ -705,6 +705,9 @@ describe('tool and shared scenario editing owners',()=>{
    const view=business.getView('Orders')!
    view.updateEditingValue('order','title','unsaved')
    expect(runtime.isDirty).toBe(true)
+   await expect(business.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+   await expect(view.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+   expect(view.getEditingPatch('order')).toEqual({title:'unsaved'})
    expect(state.hasAnyDirty.value).toBe(true)
    await vi.advanceTimersByTimeAsync(600);await flushPromises()
    expect(runtime.configPending).toBe(false)

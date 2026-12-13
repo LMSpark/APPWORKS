@@ -4,6 +4,7 @@
  * 边界：场景身份只读，场景保存使用既有查询 owner 且不保证事务，多空间由 PageRuntime 持有。
  * AI用途：解析视图、组织级联或保存场景内多个模型时确认数据集的不变量。
  */
+import { assertSourceWriteAllowed } from './preview'
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 
 import type {
@@ -756,7 +757,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
   }
 
   /** Resume only unfinished targets resolved by the original batch. */
-  continueSaveJournal(): Promise<DataSetPhasedSaveResult> {
+  async continueSaveJournal(): Promise<DataSetPhasedSaveResult> {
+    assertSourceWriteAllowed(this)
     return this.saveDelegate.execution.continueSaveJournal()
   }
 
@@ -771,12 +773,14 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
   }
 
   /** 保存当前实例的一条记录。可显式选择在明确未应用时只清理该次捕获的草稿。原批次未结算时拒绝新的独立保存。 */
-  saveRecord(view: DataView, id: string | number, options?: DataSetSaveRecordOptions): Promise<DataSetSaveChangesResult> {
+  async saveRecord(view: DataView, id: string | number, options?: DataSetSaveRecordOptions): Promise<DataSetSaveChangesResult> {
+    assertSourceWriteAllowed(this)
     return this.saveDelegate.execution.saveRecord(view, id, options)
   }
 
   /** 提交本实例单视图的变更，按实际回执结算。未确认提交只经原批次核验。 */
-  saveView(view: DataView): Promise<DataSetViewSaveOutcome> {
+  async saveView(view: DataView): Promise<DataSetViewSaveOutcome> {
+    assertSourceWriteAllowed(this)
     return this.saveDelegate.execution.saveView(view)
   }
 
@@ -788,7 +792,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 中途抛错时已确认视图保留接纳结果，未确认视图保留变更，不返回汇总成功结果；本地 CRUD 视图按资源关系顺序提交。
    * 来源明确持有未知提交时，本轮仅核验所选视图的原捕获，不应用新编辑或派发其他视图；剩余修改须随后显式保存。
    */
-  saveChanges(options: DataSetSaveChangesOptions = {}): Promise<CrudResult<DataSetSaveChangesResult>> {
+  async saveChanges(options: DataSetSaveChangesOptions = {}): Promise<CrudResult<DataSetSaveChangesResult>> {
+    assertSourceWriteAllowed(this)
     return this.saveDelegate.execution.saveChanges(options)
   }
 
@@ -809,7 +814,8 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
    * 失败或结果未确认时停止并返回已执行阶段的回执；再次调用从首个仍有未确认或待提交变更的阶段继续，
    * 未确认提交交原执行器核验，不重放已完成阶段。
    */
-  saveChangesInPhases(phases: readonly DataSetSaveChangesOptions[]): Promise<DataSetPhasedSaveResult> {
+  async saveChangesInPhases(phases: readonly DataSetSaveChangesOptions[]): Promise<DataSetPhasedSaveResult> {
+    assertSourceWriteAllowed(this)
     return this.saveDelegate.execution.saveChangesInPhases(phases)
   }
 

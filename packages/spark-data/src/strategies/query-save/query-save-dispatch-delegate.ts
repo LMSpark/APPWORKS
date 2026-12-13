@@ -6,6 +6,7 @@
  */
 
 import { queryContextIdentity } from '../../data-view/data-view-query-replacement'
+import { assertSourceWriteAllowed } from '../../dataset/preview'
 import { hasConfirmedFileDeletion } from '../../core/save-recovery-evidence'
 import { toError, toErrorMessage } from '@spark-appworks/spark-utils'
 import type { DataView } from '../../data-view/data-view'
@@ -173,6 +174,7 @@ export class QuerySaveDispatchDelegate {
 
   private async savePreparedQueryViews(targets: readonly DataViewQuerySaveTarget[], checkDomain?: DataViewDomainDispatchCheck,
     resolution?: QuerySaveResolutionInput): Promise<Array<CrudResult<SaveChangesData>>> {
+    for (const {view} of targets) assertSourceWriteAllowed(view.getDataSet())
     if (resolution && targets.some(({view}) => !this.host.resolve(view).hasUnconfirmedSave() || this.host.resolve(view).state.unconfirmed !== resolution.expected.get(view))) {
       throw new Error('DATA_VIEW_SAVE_RECOVERY: 入口原提交捕获已接纳或替换，不能派发新提交')
     }

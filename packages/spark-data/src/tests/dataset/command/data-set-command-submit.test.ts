@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet} from '../../../dataset/dataset'
+import {restrictPreviewDataSet} from '../../../dataset/preview'
 import type {DataRow} from '../../../types'
 import {bindFileResourceAdapter} from '../../../query/file-resource-adapter'
 import {bindDataSetCommandSubmit, ensureDataSetResourceView, submitDataSetCommand, type BindCommandSubmitOptions} from '../../../data-set-command/data-set-command-view'
@@ -51,6 +52,16 @@ async function addInput(view: ReturnType<typeof setup>['view'], values: Record<s
 }
 
 describe('DataSet command submit helper', () => {
+  it('keeps preview commands local while an independent formal command dispatches once', async () => {
+    const preview = setup(), formal = setup()
+    try {
+      restrictPreviewDataSet(preview.dataSet)
+      await expect(submitDataSetCommand(preview.view, {ServerName:'preview'})).rejects.toThrow('DATASET_PREVIEW')
+      expect(preview.submit).not.toHaveBeenCalled()
+      await expect(submitDataSetCommand(formal.view, {ServerName:'formal'})).resolves.toMatchObject({rowid:'K1'})
+      expect(formal.submit).toHaveBeenCalledOnce()
+    } finally {preview.dataSet.destroy(); formal.dataSet.destroy()}
+  })
   it('does not send a command after the original page call changed during proof preparation', async () => {
     const f = setup()
     let current = true

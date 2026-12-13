@@ -48,7 +48,7 @@ AI用途：需要理解页面设计如何预览工具时，用本模块定位。
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch, onMounted, onBeforeUnmount } from 'vue'
-import { buildDataViewKey, ensureDataSetStaticInputTable } from '@spark-appworks/spark-data'
+import { buildDataViewKey, ensureDataSetStaticInputTable, restrictPreviewDataSet } from '@spark-appworks/spark-data'
 import type { DataSet, DataTable, DataView } from '@spark-appworks/spark-data'
 import { DisplayAlert,DisplayEmpty,FieldSwitch,RendererButton,RendererForm,SparkPageRenderer,PAGE_RUNTIME,useSparkComponent } from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
@@ -336,7 +336,7 @@ async function refresh():Promise<void> {
       const document=await ScenarioDefinitionDocument.open(definitions,scenarioId)
       let config:ScenarioViewConfig
       try {assertScope();config=new ScenarioViewConfig(scenarioId,document.getText())} finally {document.dispose()}
-      return assembleLowcodeRuntimeScenario({projectId,scenarioId,config,assertCurrent:assertScope,getPage:()=>runtime})
+      return restrictPreviewDataSet(await assembleLowcodeRuntimeScenario({projectId,scenarioId,config,assertCurrent:assertScope,getPage:()=>runtime}))
     }})
     await runtime.load()
     assertScope()

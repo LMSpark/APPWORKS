@@ -1,5 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet} from '../../dataset/dataset'
+import {restrictPreviewDataSet} from '../../dataset/preview'
 import {DataView} from '../../data-view/data-view'
 import {RequestState} from '../../types'
 import type {DataViewSourceHistoryStatus} from '../../query/data-view-source'
@@ -481,6 +482,34 @@ describe('requested refresh lifecycle', () => {
 })
 
 describe('DataView source lifecycle', () => {
+  it('isolates preview edits and source writes from an independent same-name instance', async () => {
+    const preview = fixture(), formal = fixture()
+    const {ds, view} = preview
+    const save = vi.fn(async () => { throw Error('unexpected save') })
+    Object.assign(preview.executor, {save})
+    try {
+      restrictPreviewDataSet(ds)
+      await view.refresh()
+      const snapshot = await view.previewSource()
+      expect(snapshot.content).toBe('remote')
+      await expect(view.adoptSource(snapshot)).rejects.toThrow('DATASET_PREVIEW')
+      await expect(view.createSourceVersion()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(view.retrySourceWriteAttempt()).rejects.toThrow('DATASET_PREVIEW')
+      view.updateEditingValue('1','text','draft')
+      await expect(ds.saveRecord(view,'1')).rejects.toThrow('DATASET_PREVIEW')
+      await expect(ds.saveView(view)).rejects.toThrow('DATASET_PREVIEW')
+      await expect(ds.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(ds.saveChangesInPhases([{}])).rejects.toThrow('DATASET_PREVIEW')
+      await expect(view.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(DataView.saveQueryViews([{view}])).rejects.toThrow('DATASET_PREVIEW')
+      expect(view.getEditingPatch('1')).toEqual({text:'draft'})
+      expect(save).not.toHaveBeenCalled()
+      expect(preview.applied).not.toHaveBeenCalled()
+      await formal.view.refresh()
+      await formal.view.adoptSource(await formal.view.previewSource())
+      expect(formal.applied).toHaveBeenCalledOnce()
+    } finally {ds.destroy(); formal.ds.destroy()}
+  })
   it('reads source history without changing edits and rejects snapshots while any same-source view is dirty', async () => {
     const f = fixture()
     let status: DataViewSourceHistoryStatus = {state: 'idle', version: null as number | null, fileName: null as string | null, message: null as string | null}

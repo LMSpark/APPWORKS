@@ -9,8 +9,8 @@
  * 引用链：DataView → DataTable → DataSet。
  * 级联加载：子订阅父，父不知子。
  * 请求编排：requestData(上行) / refresh(下行) / requestState(唯一状态源)。
- * 委托分工：CrudDelegate / CascadeDelegate / SelectionDelegate / etc.
  */
+import { assertSourceWriteAllowed } from '../dataset/preview'
 
 import { sameQueryReplacementValue } from './data-view-query-replacement'
 import { parseViewMetadataInput } from '../metadata'
@@ -355,21 +355,19 @@ rows: DataRow[] = []
   async verifySourceHistoryAttempt(): Promise<DataViewSourceHistoryStatus> {
     return this.sourceLifecycleDelegate.verifyHistoryAttempt()
   }
-
   /** 历史回执已被页面业务接收后清除适配器待交付标记；不影响来源版本本身。 */
   acknowledgeSourceHistoryAttempt(): void { this.sourceLifecycleDelegate.acknowledgeHistoryAttempt() }
-
   /** 核验由同一DataSet文件来源适配器持有的正文保存attempt；不会重放原上传。 */
   async verifySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> { return this.sourceLifecycleDelegate.verifyWriteAttempt() }
-
   /** 用户显式执行来源声明支持的同目标同正文补偿；未核实 attempt 或非working replacement会拒绝。 */
-  async retrySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> { return this.sourceLifecycleDelegate.retryWriteAttempt() }
+  async retrySourceWriteAttempt(): Promise<DataViewSourceWriteAttemptStatus> { assertSourceWriteAllowed(this.getDataSet()); return this.sourceLifecycleDelegate.retryWriteAttempt() }
 
   /** 领域结果交付完成后消费已核验的正文保存适配器attempt。 */
   acknowledgeSourceWriteAttempt(): void { this.sourceLifecycleDelegate.acknowledgeWriteAttempt() }
 
   /** 为干净来源创建快照。可选派发校验只检查新写入，原回执回读仍由原来源验证。 */
   async createSourceVersion(onAttempt?: (attempt: DataViewSourceHistoryStatus) => void, assertDispatchCurrent?: () => void): Promise<DataViewSourceHistoryStatus> {
+    assertSourceWriteAllowed(this.getDataSet())
     return this.sourceLifecycleDelegate.createVersion(onAttempt, assertDispatchCurrent)
   }
 
@@ -381,6 +379,7 @@ rows: DataRow[] = []
    * @throws 远端变化、读取失败、其他草稿、身份或异步状态改变时保留本地修改并拒绝。
    */
   async adoptSource(snapshot: DataViewSourceSnapshot, options: DataViewSourceAdoptOptions = {}): Promise<void> {
+    assertSourceWriteAllowed(this.getDataSet())
     await this.sourceLifecycleDelegate.adopt(snapshot, options)
   }
 
@@ -2279,6 +2278,7 @@ protected logger = Logger('DataView')
    * @param ids 可选行主键值列表；省略时保存全部脏行。
    */
   async saveChanges(ids?: Array<string | number>): Promise<CrudResult<SaveChangesData>> {
+    assertSourceWriteAllowed(this.getDataSet())
     this.assertResultWritable()
     if (this.#queryExecutor !== undefined) {
       const preparation = this.prepareQuerySave({ ...(ids === undefined ? {} : { ids }), includeEditingRows: false })

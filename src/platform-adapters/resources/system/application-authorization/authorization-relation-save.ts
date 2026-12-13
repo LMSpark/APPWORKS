@@ -19,6 +19,25 @@ function captureDispatchCheck(view: DataView): () => void {
   return assertCurrent
 }
 
+/** 本次授权关系允许写入的字段和值，新增和更新分别核对。 */
+type RelationChange = Readonly<{added: boolean; values: Readonly<Record<string, unknown>>}>
+
+/** 只校验当前行，不把同视图其他关系的编辑纳入本次办理。 */
+export function matchesAuthorizationChange(view: DataView, id: string | number, change: RelationChange): boolean {
+  const row = view.getEditingRow(id)
+  if (!row || view.getPkKey(row) !== id || view.dirtyTracking.isPendingCreate(id) !== change.added
+    || view.dirtyTracking.isPendingDelete(id)) return false
+  const fields = [...Object.keys(view.getDirtyChanges(id)), ...Object.keys(view.getEditingPatch(id) ?? {})]
+  // 新增行直接持有输入，未必产生编辑补丁。只核正式非计算列，主键由视图分配。
+  if (change.added) {
+    for (const {name} of view.columns) {
+      if (name !== view.primaryKey && !view.computedColumnNames.has(name) && row[name] !== undefined) fields.push(name)
+    }
+  }
+  return fields.every(field => Object.hasOwn(change.values, field))
+    && Object.entries(change.values).every(([field, value]) => Object.is(row[field], value))
+}
+
 /** 绑定一次原关系提交。原未知结果由原视图的批次核验。 */
 export async function saveAuthorizationRelation(
   view: DataView, id: string | number, assertCurrent: () => void,

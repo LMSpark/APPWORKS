@@ -10,7 +10,7 @@ import {withQueryView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
+import {matchesAuthorizationChange, saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
   myRequests: '47DA54EA853C8780976D43CF2369B096',
@@ -141,11 +141,7 @@ type AppAuthUpdate = Readonly<{auth_status: string; operator: string; review_com
 
 /** 在正式保存守卫中核对原关系与本次变更，避免同一行的后来编辑随本次决定发出。 */
 export function assertAppAuthUpdate(view: DataView, id: string | number, expected: AppAuthUpdate): void {
-  const row = view.getEditingRow(id)
-  const fields = [...Object.keys(view.getDirtyChanges(id)), ...Object.keys(view.getEditingPatch(id) ?? {})]
-  if (row?.['id'] !== id || view.dirtyTracking.isPendingCreate(id) || view.dirtyTracking.isPendingDelete(id)
-    || fields.some(field => !Object.hasOwn(expected, field))
-    || Object.entries(expected).some(([field, value]) => row[field] !== value)) {
+  if (view.getEditingRow(id)?.['id'] !== id || !matchesAuthorizationChange(view, id, {added: false, values: expected})) {
     throw Error('原申请的办理内容已变化，未提交。请保留所需意见，取消后重新打开办理')
   }
 }

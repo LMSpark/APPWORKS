@@ -1348,3 +1348,54 @@ it('应用撤销按数字零关系键提交，回读同值文本键不得签收'
   await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
   expect(backend.saves).toHaveLength(1)
 })
+
+it.each([
+  ['新增', 'enterprise_id', 'E-FIRST'],
+  ['新增', 'app_id', 'APP-SECOND'],
+  ['新增', 'ent_shortname', 'FIRST'],
+  ['新增', 'description', '额外说明'],
+  ['重新授权', 'app_id', 'APP-SECOND'],
+  ['重新授权', 'operator', 'OTHER'],
+  ['撤销', 'enterprise_id', 'E-FIRST'],
+  ['撤销', 'description', '后来修改的说明'],
+  ['撤销', 'operator', 'OTHER'],
+])('%s应用授权保存前改写 %s 不派发', async (action, field, value) => {
+  const revoke = action === '撤销'
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(revoke ? 'module' : undefined)
+  if (action === '新增') backend.records['enterprise_app_auth'] = []
+  const view = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
+  const dataSet = view?.dataSet
+  if (!view || !dataSet) throw Error('缺少原授权关系视图')
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await clickDialogAction(revoke ? '撤销' : '授权')
+  if (revoke) {
+    view.updateEditingValue('AUTH-SECOND', 'description', '原撤销说明')
+    await flushPromises()
+  }
+  const save = dataSet.saveRecord.bind(dataSet)
+  const dispatch = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+    view.updateEditingValue(args[1], field, value)
+    return save(...args)
+  })
+  await clickDialogAction(revoke ? '确定撤销' : '确定')
+  await flushPromises()
+  expect(dispatch).toHaveBeenCalledOnce()
+  expect(backend.saves).toHaveLength(0)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).not.toContain('已撤销应用授权')
+  expect(document.body.textContent).not.toContain('应用授权成功')
+})
+
+it('撤销应用授权只提交原关系、撤销值和已确认说明', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await clickDialogAction('撤销')
+  const field = document.querySelector<HTMLTextAreaElement>('textarea[placeholder="请输入撤销说明"]')
+  if (!field) throw Error('缺少原撤销说明输入框')
+  await new DOMWrapper(field).setValue('本次撤销')
+  await flushPromises()
+  await clickDialogAction('确定撤销')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.saves[0]?.changed).toEqual([{id: 'AUTH-SECOND', authorized: 0, description: '本次撤销'}])
+})

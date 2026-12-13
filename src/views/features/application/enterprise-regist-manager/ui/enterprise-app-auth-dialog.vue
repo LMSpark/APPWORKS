@@ -23,7 +23,7 @@
     <RendererDialog v-if="revoke" :model-value="true" title="撤销应用授权" :width="480" :append-to-body="true" :close-disabled="busy"
       @update:model-value="cancelRevoke">
       <RendererForm :data-view-key="authKey" :context-row-id="revokeId" :auto-columns="false" :show-data-view-meta="false" :grid-columns="1">
-        <FieldTextarea field="description" label="撤销说明" :autosize="{minRows: 3, maxRows: 6}" placeholder="请输入撤销说明" />
+        <FieldTextarea field="description" label="撤销说明" :rows="3" placeholder="请输入撤销说明" />
       </RendererForm>
       <template #footer>
         <RendererButton label="取消" :disabled="busy" @click="cancelRevoke" />
@@ -43,7 +43,7 @@ import {buildDataViewKey, type DataRow, type DataSetSaveChangesViewResult, type 
 import * as Components from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
+import {matchesAuthorizationChange, saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 import {readOriginalAppAuthorization, type EnterpriseAppAuthorizationTarget} from '../model/enterprise-app-authorization-readback'
 import {readRevokedModuleAuthorization, type EnterpriseModuleRevocationTarget} from '../model/enterprise-module-authorization-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererTable, RendererForm, RendererButton, FieldTextarea, useSparkComponent, consumeRequiredPageService} = Components
@@ -404,14 +404,20 @@ function authorize(app: DataRow): Promise<void> {
     readRelation?.()
     assertAuthorizationOwner(auths, application.enterpriseId)
     if (authOf(original) !== record || !canAuthorize({row: original})) throw new Error('原应用授权关系已变化或不可写入')
+    const authorized = flag(record?.['authorized'], 1)
+    const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: props.shortName, app_id: appId, authorized}
     let id: string | number
     if (record) {
       id = pk(auths, record)
-      auths.updateEditingValue(id, 'authorized', flag(record['authorized'], 1))
+      auths.updateEditingValue(id, 'authorized', authorized)
     } else {
-      id = pk(auths, await auths.addRow({enterprise_id: application.enterpriseId, ent_shortname: props.shortName, app_id: appId, authorized: 1}))
+      id = pk(auths, await auths.addRow({...values}))
     }
-    await commit(auths, {id, success: '应用授权成功', application}, () => {readApp(); readRelations()})
+    await commit(auths, {id, success: '应用授权成功', application}, () => {
+      readApp()
+      readRelations()
+      if (!matchesAuthorizationChange(auths, id, {added: application.added, values})) throw Error('原应用授权草稿已变化，请重新办理')
+    })
   })
 }
 function beginRevoke(app: DataRow): Promise<void> {
@@ -443,8 +449,15 @@ function confirmRevoke(): Promise<void> {
     if (!pending) return
     const {id, target, assertOriginal} = pending
     assertOriginal()
-    if (String(auths.getEditingRow(id)?.['authorized']) !== target.authorized) throw Error('原撤销草稿已变化，请重新办理')
-    if (await commit(auths, {id, success: '已撤销应用授权', application: target}, pending.assertQuery) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
+    const draft = auths.getEditingRow(id)
+    const authorized = draft?.['authorized']
+    if (authorized !== 0 && authorized !== target.authorized) throw Error('原撤销草稿已变化，请重新办理')
+    const values = {authorized, description: draft?.['description']}
+    const assertRevoke = () => {
+      pending.assertQuery()
+      if (!matchesAuthorizationChange(auths, id, {added: false, values})) throw Error('原撤销草稿已变化，请重新办理')
+    }
+    if (await commit(auths, {id, success: '已撤销应用授权', application: target}, assertRevoke) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
   })
 }
 function cancelModule(node: DataRow): Promise<void> {

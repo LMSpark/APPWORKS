@@ -36,6 +36,7 @@ import type {
   ActionExecutionScope,
   ActionRowTarget,
   ActionUiDecorator,
+  SetFieldAction,
 } from './action-types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { copyOwnEnumerableProperties } from '@spark-appworks/spark-utils/internal'
@@ -553,6 +554,14 @@ export function isDataViewSavePermitted(input: DataViewSavePermissionInput): boo
   return true
 }
 
+/** editRowById 只按视图主键定位。声明的字段不能把当前行的写操作转向关联行。 */
+export function resolveSetFieldRowId(action: SetFieldAction, view: DataView | null | undefined): string | number | null {
+  if (!view || (action.idField !== undefined && action.idField !== view.primaryKey)) return null
+  const row = view.currentRow
+  if (!row || view.fieldAccess(row, action.field).write !== 'allowed') return null
+  return resolveRowId(row, view.primaryKey)
+}
+
 /**
  * 判断一个声明式动作在当前视图和行作用域中是否获得后端最终权限。
  * UI 动作与只读刷新不制造数据 mutation；所有数据 mutation 均失败关闭。
@@ -572,10 +581,8 @@ export function isActionDescriptorPermitted(
     case 'refresh':
     case 'host-command':
       return true
-    case 'set-field': {
-      const row = view?.currentRow
-      return row !== null && row !== undefined && view?.fieldAccess(row, descriptor.field).write === 'allowed'
-    }
+    case 'set-field':
+      return resolveSetFieldRowId(descriptor, view) !== null
     case 'append-row':
       return view?.addActionState() === 'enabled'
     case 'delete': {

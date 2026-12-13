@@ -41,20 +41,23 @@ export function visitSparkNodeDataViewBindings(
     if (typeof key === 'string' && key.length > 0) visit(key, next => { record[property] = next }, rowField)
   }
 
-  const visitActionChildren = (action: Record<string, unknown>): void => {
-    visitAction(action['then'])
+  const visitActionChildren = (action: Record<string, unknown>, buttonKey?: string): void => {
+    visitAction(action['then'], buttonKey)
     if (action['action'] === 'confirm') {
-      visitAction(action['onConfirm'])
-      visitAction(action['onCancel'])
+      visitAction(action['onConfirm'], buttonKey)
+      visitAction(action['onCancel'], buttonKey)
     }
   }
 
-  const visitAction = (action: unknown): void => {
+  const visitAction = (action: unknown, buttonKey?: string): void => {
     if (!isRecord(action) || typeof action['action'] !== 'string' || visitedActions.has(action)) return
     visitedActions.add(action)
-    if (dataViewActions.has(action['action'])) visitProperty(action, 'dataViewKey')
+    const field = action['action'] === 'set-field' && typeof action['field'] === 'string' ? action['field'] : undefined
+    if (dataViewActions.has(action['action'])) visitProperty(action, 'dataViewKey', field)
+    // 子动作沿用按钮上下文，显式改绑只影响当前动作。
+    if (field && action['dataViewKey'] === undefined && buttonKey) visitInherited?.(buttonKey, field)
     if (action['action'] === 'host-command') visitProperty(action, 'resultDataViewKey')
-    visitActionChildren(action)
+    visitActionChildren(action, buttonKey)
   }
 
   const visitHandler = (value: unknown): void => {
@@ -110,7 +113,7 @@ export function visitSparkNodeDataViewBindings(
       if (node.type === 'r-filter-expression' || node.type === 'r-value-function') visitProperty(props, 'inputParameterDataViewKey')
       if (node.type === 'r-button') {
         if (props['action'] === 'host-command') visitProperty(props, 'resultDataViewKey')
-        if (typeof props['action'] === 'string') visitActionChildren(props)
+        if (typeof props['action'] === 'string') visitActionChildren(props, rowScope(props, inherited).key)
       }
       for (const [event, handler] of Object.entries(props)) {
         if (event === 'on') {

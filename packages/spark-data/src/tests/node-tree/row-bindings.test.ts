@@ -59,3 +59,18 @@ it('follows structured zones without treating filter models as output rows', () 
   expect(fields).toEqual(['S@History@list.event', 'S@History@list.time', 'S@Orders@list.orderId',
     'S@Orders@list.title', 'S@History@list.author', 'S@History@list.current'])
 })
+
+it('checks assignment fields on their own view or the button scope throughout confirmation', () => {
+  const fields: string[] = []
+  const capture = (key: string, field?: string) => {
+    if (field) fields.push(`${key}.${field}`)
+  }
+  visitSparkNodeDataViewBindings([{id:'list',type:'r-table',props:{dataViewKey:'S@Orders@list'},children:[
+    {id:'confirm', type:'r-button', props:{action:'confirm',
+      onConfirm:{action:'set-field',dataViewKey:'S@Other@list',field:'result',value:0,
+        then:{action:'set-field',field:'sent',value:true}},
+      onCancel:{action:'set-field',field:'cancelled',value:false},
+    }},
+  ]}], (key, _replace, field) => capture(key, field), capture)
+  expect(fields).toEqual(['S@Other@list.result','S@Orders@list.sent','S@Orders@list.cancelled'])
+})

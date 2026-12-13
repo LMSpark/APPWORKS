@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
 import {
   DataSet,
 } from '@spark-appworks/spark-data'
@@ -14,7 +15,8 @@ async function actionViewFixture(allowAdd = false, allowChild = false) {
   let fail = false
   const dataSet = DataSet.fromJson({ dataSetName: 'scene', scenarioId: 'SCENE', tables: { Orders: {
     tableName: 'Orders', modelBinding: { modelId: 'MODEL', modelName: 'Orders' },
-    columns: [{ name: 'id', type: 'number', isPrimaryKey: true }, { name: 'name', type: 'string' }],
+    columns: [{ name: 'id', type: 'number', isPrimaryKey: true }, { name: 'name', type: 'string' },
+      { name: 'relatedId', type: 'number' }],
     views: { default: { page: 1, pageSize: 20 } },
   } } })
   const view = dataSet.getView('Orders', 'default')
@@ -22,7 +24,7 @@ async function actionViewFixture(allowAdd = false, allowChild = false) {
   const table = new DataSpaceQueryTable({ scenarioId: 'SCENE', metaName: 'Orders' })
   const result = new DataSpaceQueryContext({ identity: table.identity, scope, readScope: () => scope,
     snapshot: table.applyResult({ Result: { primaryKeyField: 'id', allowAdd, data: {
-      Items: [{ id: 0, name: null, lingma_sys_params: { e: ['name'], r: ['name'], h: ['name'], d: true, c: allowChild } },
+      Items: [{ id: 0, relatedId: 1, name: null, lingma_sys_params: { e: ['name'], r: ['name'], h: ['name'], d: true, c: allowChild } },
         { id: 1, name: 'locked', lingma_sys_params: { e: [], r: [], d: false } }], Count: 2,
     } } }) })
   view.bindQueryExecutor({ executeQuery: async () => {
@@ -127,4 +129,26 @@ describe('declarative actions consume DataView query permissions', () => {
     expect(() => isActionDescriptorPermitted({ action: 'delete', target: 'current' }, view)).toThrow('STALE')
     dataSet.destroy()
   })
+})
+
+it.each(['scoped', 'explicit'])('uses only the original primary key for %s set-field', async mode => {
+  const {dataSet, view} = await actionViewFixture()
+  try {
+    const binding = 'SCENE@Orders@default'
+    const edit = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
+    const ctx = {
+      getDataSet: () => dataSet, getRouter: () => null, getPageService: () => null,
+      getDataSource: () => mode === 'scoped' ? view : null,
+      resolveView: (key: string) => mode === 'explicit' && key === binding ? view : null,
+    }
+    const action = {action:'set-field' as const, field:'name', value:'new',
+      ...(mode === 'explicit' ? {dataViewKey: binding} : {})}
+    expect(view.currentRow?.['relatedId']).toBe(1)
+    await executeActionDescriptor({...action, idField:'relatedId'}, ctx)
+    expect(edit).not.toHaveBeenCalled()
+    await executeActionDescriptor({...action, field:'relatedId'}, ctx)
+    expect(edit).not.toHaveBeenCalled()
+    await executeActionDescriptor({...action, idField:'id'}, ctx)
+    expect(edit).toHaveBeenCalledExactlyOnceWith(0, {name:'new'})
+  } finally {dataSet.destroy()}
 })

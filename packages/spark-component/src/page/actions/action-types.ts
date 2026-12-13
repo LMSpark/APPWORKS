@@ -225,7 +225,7 @@ action: 'set-field'
     field: string
     /** 新值 */
     value: unknown
-    /** 主键字段名，默认 `'id'` */
+    /** 省略时使用目标视图主键。显式指定时必须与该主键字段名一致。 */
     idField?: string}
 
 // ── 数据变更类动作（均继承 ActionUiDecorator） ───────────────────────────

@@ -318,6 +318,7 @@ describe('runPageDesignAiSession DataView editing',()=>{
 it.each([
   ['orderTitle', 'currentRow', true], ['orderTitle.detail', 'currentRow', true],
   ['title', 'currentRow', false], ['internal', 'currentRow', false],
+  ['orderTitle', 'set-field', true], ['internal', 'set-field', false],
   ['missing', 'value', false], ['total', 'aggregateResult', true], ['caption', 'currentRow', true],
 ])('checks each AI field against the same named view before saving %s/%s', async (field, member, valid) => {
   storage.files.clear()
@@ -342,7 +343,9 @@ it.each([
   const readScenarioConfig = vi.fn(()=>config)
   const dataViewKey = 'EXTRA@Orders@list'
   const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey},children:[
-    {type:'r-text',id:'label',props:{dataViewKey,dataMember:member,dataField:field}},
+    member === 'set-field'
+      ? {type:'r-button',id:'assign',props:{on:{click:{action:'set-field',dataViewKey,field,value:false}}}}
+      : {type:'r-text',id:'label',props:{dataViewKey,dataMember:member,dataField:field}},
   ]}])
   try {
     const run = runPageDesignAiSession({editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'工单标题',

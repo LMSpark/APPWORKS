@@ -40,6 +40,7 @@ import type {
 import {
   inferNextRowId,
   resolveRowId,
+  resolveSetFieldRowId,
   resolveRowLabel,
   interpolate,
   asRecord,
@@ -659,11 +660,9 @@ export async function executeClearRows(
  * 操作失败（无 currentRow 或无 idField）时静默返回，不上报错误。
  */
 export async function executeSetField(desc: SetFieldAction, ctx: ActionExecutionContext): Promise<boolean> {
-  const { dataSource, currentRow } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
-  if (!dataSource || !currentRow) return false
-  const idField = desc.idField ?? dataSource.primaryKey
-  const id = resolveRowId(currentRow, idField)
-  if (id === null) return false
+  const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
+  const id = resolveSetFieldRowId(desc, dataSource)
+  if (!dataSource || id === null) return false
   return isCrudSuccess(await dataSource.editRowById(id, { [desc.field]: desc.value }))
 }
 

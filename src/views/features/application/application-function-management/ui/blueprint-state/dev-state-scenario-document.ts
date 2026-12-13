@@ -98,16 +98,28 @@ export function createDevStateScenarioDocumentApi(options: DevStateScenarioDocum
     if (document?.scenarioId !== scenarioId || document.isPersisted || document.isDirty) throw new Error('请先加载尚无配置的正式场景')
     const modelView = document.dataSet.getView('Base_DataModel')
     if (!modelView) throw new Error('正式模型目录尚未加载')
+    if (modelView.queryContext['dataSpaceId'] !== scenarioId) throw new Error('正式模型查询目标与场景不一致')
+    if (!modelView.isCompleteResult() || modelView.hasUnconfirmedSave || modelView.hasEditingChanges() ||
+      modelView.dirtyTracking.hasPendingChanges()) throw new Error('正式模型目录未完整读取或仍有待确认修改')
+    const target = captureScenarioVersionTarget()
+    const ids = new Set<string>()
     const models = modelView.rows
     if (models.length === 0) throw new Error('当前场景没有正式模型，不能创建视图草稿')
     const tables: Record<string, unknown> = {}
     for (const model of models) {
+      if (['rowid', 'Name', 'dataSetId'].some(field => modelView.fieldAccess(model, field).read !== 'visible')) {
+        throw new Error('正式模型标识、名称或场景归属不可读')
+      }
       const id = model['rowid'], name = model['Name']
-      if (model['dataSetId'] !== scenarioId || modelView.fieldAccess(model, 'rowid').read !== 'visible' || modelView.fieldAccess(model, 'Name').read !== 'visible'
-        || typeof id !== 'string' || !id.trim() || typeof name !== 'string' || !name.trim() || Object.hasOwn(tables, name)) throw new Error('正式模型标识或 Name 不可读、无效或重复')
+      if (model['dataSetId'] !== scenarioId || typeof id !== 'string' || id.length === 0 || id !== id.trim() || ids.has(id) ||
+        typeof name !== 'string' || name.length === 0 || name !== name.trim() || Object.hasOwn(tables, name)) {
+        throw new Error('正式模型归属不符、标识或名称无效或重复')
+      }
+      ids.add(id)
       Object.defineProperty(tables, name, { enumerable: true, value: { modelBinding: { modelId: id, modelName: name }, views: { default: {} } } })
     }
     await document.setText(JSON.stringify({ ...JSON.parse(document.getText()), tables }))
+    target.assertCurrent()
     options.scenarioDefinitionRevision.value++
     options.pageDataError.value = null
     options.addStatus('已按正式模型新建场景视图草稿，请检查并保存', 'info')

@@ -138,9 +138,24 @@ export const createRuntimeMock = async (importOriginal: ImportOriginal) => ({
     const models = await readModels() ?? [{id: 'orders-model', metaName: 'Orders'}]
     const definitions = Object.fromEntries(Object.entries(metadataConfig.tables).filter(([, table]) => 'resourceId' in table && table.resourceId.startsWith('pagedata:')))
     const dataSet = DataSet.fromJson({scenarioId: metadataConfig.scenarioId, tables: {...definitions, Base_DataModel: {
-      resourceType: 'static-data', columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'Name', type: 'string'}, {name: 'dataSetId', type: 'string'}],
-      views: {default: {autoLoad: false, rows: models.map((model: {id: string; metaName: string}) => ({rowid: model.id, Name: model.metaName, dataSetId: scenarioId}))}},
+      modelBinding: {modelId: 'models', modelName: 'Base_DataModel'},
+      columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'Name', type: 'string'}, {name: 'dataSetId', type: 'string'}],
+      views: {default: {autoLoad: false}},
     }}})
+    const catalog = dataSet.getView('Base_DataModel')!
+    catalog.queryContext = {dataSpaceId: scenarioId}
+    catalog.bindQueryExecutor({
+      queryColumns: view => view.columns,
+      executeQuery: async () => ({
+        rows: models.map((model: {id: string; metaName: string}) => ({rowid: model.id, Name: model.metaName, dataSetId: scenarioId})),
+        total: models.length, countReported: true, resultPrimaryKey: 'rowid',
+        assertIdentity: () => undefined, rowKey: row => row['rowid'], readFieldAccess: () => 'visible',
+        fieldAccess: () => ({read: 'visible', write: 'denied', required: false, component: 'readonly', writeMode: 'readonly'}),
+        addActionState: () => 'disabled', editActionState: () => 'disabled', deleteActionState: () => 'disabled',
+        createChildActionState: () => 'disabled', viewActionState: () => 'enabled',
+      }),
+    })
+    await catalog.refresh()
     const resource = new ScenarioDefinitionResource({workspace, metadataScenarioId: metadataConfig.scenarioId,
       targetScenarioId: scenarioId, assertCurrent, validate: async () => {}})
     for (const name of Object.keys(definitions)) {

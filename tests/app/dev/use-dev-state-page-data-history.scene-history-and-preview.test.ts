@@ -401,6 +401,30 @@ describe('tool and shared scenario editing owners',()=>{
    expect(state.statusMessages.value[0]?.text).toBe('全部保存已确认')
   } finally {wrapper.unmount()}
  })
+ it.each(['partial', 'scope', 'dataSetId', 'rowid', 'Name', 'identity', 'foreign', 'spacing'])('rejects an unusable model catalog before drafting (%s)', async mode => {
+  httpGet.mockResolvedValue({content: null})
+  readModels.mockResolvedValue([{id: 'ONE', metaName: 'Orders'}, {id: 'TWO', metaName: 'Lines'}])
+  const state = createDevStateWithConfigPages([], '')
+  state.project.replaceBlueprintChildren([sceneNode()])
+  await state.selectNode(sceneNode())
+  await state.loadSelectedScenarioViews()
+  const document = state.scenarioDefinitionDocument.value!
+  const view = document.dataSet.getView('Base_DataModel')!
+  const apply = vi.spyOn(document, 'setText')
+  if (mode === 'partial') view.total++
+  if (mode === 'scope') view.queryContext = {dataSpaceId: 'other'}
+  if (mode === 'identity') view.rows[1]!['rowid'] = 'ONE'
+  if (mode === 'foreign') view.rows[1]!['dataSetId'] = 'other'
+  if (mode === 'spacing') view.rows[1]!['Name'] = ' Lines '
+  const access = view.fieldAccess.bind(view)
+  vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => field === mode
+    ? {...access(row, field), read: 'invisible'} : access(row, field))
+  await expect(state.createSelectedScenarioViews()).rejects.toThrow('正式模型')
+  expect(apply).not.toHaveBeenCalled()
+  expect(document.isDirty).toBe(false)
+  expect(httpPut).not.toHaveBeenCalled()
+ })
+
  it('opens vue scene planning without loading a tool and explicitly creates from formal models',async()=>{
   let remote:string|null=null
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?remote:''}))

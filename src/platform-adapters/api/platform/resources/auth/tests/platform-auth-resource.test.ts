@@ -14,8 +14,8 @@ function fixture(assertCurrent: () => void = () => undefined){
  const platform={
   login:vi.fn(async()=>({})),
   listEnterprises:vi.fn(async()=>[{id:'E1',name:'领码科技',shortName:'lingma',shortCode:'LM'}]),
-  registerUser:vi.fn(async()=>({id:'U1',raw:{}})),
-  registerEnterprise:vi.fn(async()=>({id:'T1',raw:{}})),
+  registerUser:vi.fn(async()=>({raw:{id:'U1'}})),
+  registerEnterprise:vi.fn(async()=>({raw:{id:'T1'}})),
   sendVerificationCode:vi.fn(async()=>undefined),
  }
  const ds=DataSet.fromJson({scenarioId:'platform-login',tables:{
@@ -95,7 +95,7 @@ it.each(registrationCases)('does not start automatic login after $table loses it
  const register=table==='UserRegistrationRequest'?f.platform.registerUser:f.platform.registerEnterprise
  register.mockImplementationOnce(async()=>{
   current=false
-  return {id:'original',raw:{}}
+  return {raw:{id:'original'}}
  })
  const {save}=await f.add(table,input)
  await expect(save()).rejects.toThrow('PUBLIC_SCENARIO_RELEASED')

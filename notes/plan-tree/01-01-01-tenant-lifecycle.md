@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-13 第 164 批（01-01-01-01，本地已核，申请查询 blocked）。[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L200)只保留原始结果。账号、企业及申请身份分开。用同一响应中不同键值验证不派生通用编号。申请人查原决定仍需服务方明确受理键、查询范围和可读原因，取得两笔正式样本后按各自原键独立重开验证。
+
 2026-12-13 第 158 批核[拒绝回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L191)与[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1209)。01-01-01-02 审核拒绝与初始化共用原企业审核状态回读，要求正式模型、查询目标、完整唯一记录和可读决定一致。列表换读或结果不完整时保留已保存事实，只允许重新核验。
 
 2026-12-13 第 157 批核[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L127)与[提交和核验迟到反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1169)。01-01-01-03 初始化提交和原次核验返回时按原企业、原查询和审核实例决定界面更新。列表已重新查询时保留原命令结果，不以迟到响应刷新新列表或显示新审核结论。

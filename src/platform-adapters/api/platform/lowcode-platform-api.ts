@@ -76,9 +76,9 @@ export type LowcodeEnterpriseRegistration = Readonly<{
   email: string
 }>
 
-/** 注册操作结果；id 从 rowid/ROWID/userId 等 wire 别名中择优提取。 */
+/** 注册回执仅保留服务原值，账号与企业的返回字段各自解释。 */
 export type LowcodeRegistrationResult = Readonly<{
-  id: string | null
+  /** 尚无正式受理键合同，不能用返回对象中的行键查询申请。 */
   raw: unknown
 }>
 
@@ -198,8 +198,8 @@ function firstString(record: Record<string, unknown>, keys: readonly string[]): 
 }
 
 function registrationResult(value: unknown): LowcodeRegistrationResult {
-  const id = isRecord(value) ? firstString(value, ['rowid', 'ROWID', 'userId', 'id']) : null
-  return { id, raw: value }
+  // 不把账号、企业或其他对象的标识合并成通用注册编号。
+  return { raw: value }
 }
 
 function stripBearer(token: string): string {

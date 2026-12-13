@@ -1401,12 +1401,12 @@ describe('LowcodePlatformApi', () => {
       },
       meta: { lowcodeSkipAuth: true },
     })
-    expect(result.id).toBe('U2')
+    expect(result).toStrictEqual({ raw: { userId: 'U2' } })
     expect(api.session.get()).toBeNull()
   })
 
   it('maps enterprise registration to AddEntRequest and BaseEnterpriseInfo', async () => {
-    const http = new FixtureHttpClient({ Code: 200, Result: { rowid: 'E2' } })
+    const http = new FixtureHttpClient({ Code: 200, Result: { rowid: 'E2', ROWID: 'R2', userId: 'U2', id: 'I2' } })
     const api = new LowcodeApi({ http })
 
     const result = await api.platform.registerEnterprise({
@@ -1442,6 +1442,6 @@ describe('LowcodePlatformApi', () => {
       },
       meta: { lowcodeSkipAuth: true },
     })
-    expect(result.id).toBe('E2')
+    expect(result).toStrictEqual({ raw: { rowid: 'E2', ROWID: 'R2', userId: 'U2', id: 'I2' } })
   })
 })

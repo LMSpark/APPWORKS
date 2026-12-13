@@ -315,7 +315,7 @@ async function refresh():Promise<void> {
       tool.hydrateFileText(fileName,edited['text'])
     }
     tool.markLoaded()
-    const call = resolvePageToolCall(tool, navigationTarget, mainScenarioId)
+    const call = resolvePageToolCall(tool, navigationTarget, {mainScenarioId})
     const temporaryRevision = `preview:${JSON.stringify([
       projectId, pageId, target.externalRevision, props.state.scenarioDefinitionRevision.value,
       props.state.scenarioDefinitionDocument.value?.getText() ?? null,

@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-13 第 184 批（03-04-01-02，[配置核对](../../src/services/page-design/page-tool-call.ts#L16)、[交付反例](../../tests/app/services/page-design-ai-runner.test.ts#L318)和[人工修正](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1189)本地已核）。AI 规则交付与人工采纳时，若工作区已有对应场景配置，按正式模型名或本地表名核对唯一模型及命名视图。无绑定不取配置，未加载场景仍由预览与发布正式装配验证。
+
 从空空间建模并加入两个独立视图。保存后在新实例查被引用字段，再模拟改名或解除。
 
 ## 异常与恢复

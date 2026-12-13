@@ -473,7 +473,7 @@ export function usePageDesign(state: DevState) {
       const tool = new ProjectModel.PageTool({pageId})
       for (const [fileName, text] of texts) tool.hydrateFileText(fileName, text)
       tool.markLoaded()
-      const callDefinition = resolvePageToolCall(tool, originalNavigationUrl, mainScenarioId)
+      const callDefinition = resolvePageToolCall(tool, originalNavigationUrl, {mainScenarioId})
       const knownWorkingSources = new Map(callDefinition.scenarioIds.flatMap(scenarioId => {
         const file = state.editor.getScenarioViews(scenarioId)
         return file ? [[scenarioId, file.savedText] as const] : []

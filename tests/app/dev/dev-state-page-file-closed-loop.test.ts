@@ -1,4 +1,5 @@
-import {PageTool} from '@spark-appworks/spark-project-model'
+import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
+import {PageTool,ScenarioViewFile} from '@spark-appworks/spark-project-model'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope, ref, defineComponent, h} from 'vue'
 import {mount} from '@vue/test-utils'
@@ -1118,8 +1119,8 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
-    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
+    const pageNode=node('demo-node','Demo',mode==='missingView'?'cfg:demo?additionalScenarioIds=OTHER':'cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
     const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
     blueprintRuntimeTrees.set('APP-A',root)
@@ -1184,6 +1185,22 @@ describe('DevState 页面文件闭环', () => {
         expect(tool.getFileText('rule.json')).toBe('[]')
         expect(state.pageAiReview.value[0]).toBe(review)
         expect(state.statusMessages.value.some(message => message.text.includes('未声明的数据空间'))).toBe(true)
+      }
+      if(mode==='missingView'){
+        const config=new ScenarioViewFile('OTHER',JSON.stringify({scenarioId:'OTHER',tables:{
+          Internal:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{}}},
+        }}))
+        const read=vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}),'getScenarioViews').mockReturnValue(config)
+        tool.setFileText('rule.json',foreign.replace('@default','@missing'))
+        review.decide('modified')
+        expect(state.pageAiReview.value[0]).toBe(review)
+        expect(state.statusMessages.value.map(message=>message.text).join(' ')).toContain('模型或命名视图')
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        tool.setFileText('rule.json',foreign)
+        review.decide('modified')
+        expect(state.pageAiReview.value).toHaveLength(0)
+        read.mockRestore()
+        return
       }
       const switching = mode === 'duringSelection' ? state.selectNode(state.treeData.value[1]!) : undefined
       tool.setFileText('rule.json',foreign)

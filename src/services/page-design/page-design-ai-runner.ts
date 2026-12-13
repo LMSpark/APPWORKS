@@ -18,7 +18,7 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
-import { resolvePageToolCall } from './page-tool-call'
+import { resolvePageToolCall, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
@@ -72,6 +72,8 @@ onToolCall?: (record: AiAgentToolCallRecord) => void
 
 /** Page Design Ai Run Command 的命令参数。 */
 export type PageDesignAiRunCommand = PageDesignAiRunOptions & {
+  /** 宿主用于交付前核对已装载的工作配置。 */
+  readScenarioConfig?: ScenarioConfigReader
     /** page Id 标识。 */
 pageId: string
     /** editor 字段。 */
@@ -269,7 +271,9 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     const rule = written.get('rule.json')
     if (rule !== undefined && rule !== before.get('rule.json') && page.getFileText('rule.json') === rule) {
       const node = originalNode?.toNodeData()
-      resolvePageToolCall(page, node?.navigation?.target ?? '', node?.dataSpace?.scenarioId)
+      resolvePageToolCall(page, node?.navigation?.target ?? '', {
+        mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig: command.readScenarioConfig,
+      })
     }
   } catch (error) {
     session.editing = false

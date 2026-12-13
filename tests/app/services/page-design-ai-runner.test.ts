@@ -1,6 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
-import {ProjectWorkspace,type PageToolFileName} from '@spark-appworks/spark-project-model'
+import {ProjectWorkspace,ScenarioViewConfig,type PageToolFileName} from '@spark-appworks/spark-project-model'
 import type {AiRunAdapterState,AiRunSnapshot} from '@spark-appworks/spark-app'
 import type {AiAgentHost} from '@spark-appworks/spark-ai/agent'
 import {readPageDesignRunContext} from '@/services/page-design/page-design-gates'
@@ -315,7 +315,8 @@ describe('runPageDesignAiSession DataView editing',()=>{
   })
 })
 
-it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default'])(
+it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default',
+  'EXTRA@Internal@default', 'EXTRA@Orders@missing', 'EXTRA@Duplicate@default', 'EXTRA@Orders@list'])(
   'checks AI rule bindings against the original node before delivery (%s)', async binding => {
     storage.files.clear()
     const editor = createEditor()
@@ -330,21 +331,28 @@ it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default'])(
     const {dataSet, savePageFile} = await bindScriptFile(editor, 'rule.json')
     const save = vi.fn(savePageFile)
     const text = JSON.stringify([{id: 'list', type: 'r-table', props: {dataViewKey: binding}}])
+    const readScenarioConfig = vi.fn((scenarioId:string)=>new ScenarioViewConfig(scenarioId,JSON.stringify({
+      scenarioId,tables:{
+        Internal:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{},list:{}}},
+        A:{modelBinding:{modelId:'2',modelName:'Duplicate'},views:{default:{}}},
+        B:{modelBinding:{modelId:'3',modelName:'Duplicate'},views:{default:{}}},
+      },
+    })))
     const interrupted = vi.fn()
     try {
       const run = runPageDesignAiSession({
-        editor, requestId: 'source-test', pageId: 'orders', description: '办理工单',
+        editor, readScenarioConfig, requestId: 'source-test', pageId: 'orders', description: '办理工单',
         adapter: createAdapter(async () => {
           scriptEditor(editor).project.writePageFile({fileName: 'rule.json', text})
           return 'completed'
         }),
         events: {onInterruptedFiles: interrupted}, saveDirtyFilesAfterRun: true, savePageFile: save,
       })
-      if (binding.startsWith('EXTRA@')) {
+      if (binding==='EXTRA@Orders@default'||binding==='EXTRA@Orders@list') {
         expect((await run).delivery.status).toBe('saved')
         expect(save).toHaveBeenCalledOnce()
       } else {
-        await expect(run).rejects.toThrow('引用了未声明的数据空间')
+        await expect(run).rejects.toThrow(binding.startsWith('EXTRA@')?'模型或命名视图':'引用了未声明的数据空间')
         expect(save).not.toHaveBeenCalled()
         expect(interrupted).toHaveBeenCalledWith([expect.objectContaining({name: 'rule.json', proposed: text})])
         expect(storage.files.get('demo/orders/rule.json')).toBe('[]')

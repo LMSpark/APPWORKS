@@ -197,12 +197,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           }
         }
       }
+      const readScenarioConfig = (id: string) => workspace.getScenarioViews(id)?.value
       const result = await runPageDesignAiSession({
         ...runOptions,
         description,
         pageId,
         editor: workspace,
         assertCurrent: assertAiTarget,
+        readScenarioConfig,
         savePageFile: async (targetPageId, name, text) => {
           assertAiTarget()
           if (targetPageId !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑不能改写其他页面')
@@ -259,7 +261,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 // 生成结束时人工可能已还原工作稿，采纳前独立校验本次决定的文本。
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
                 projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
-                resolvePageToolCall(projection, node?.navigation?.target ?? '', node?.dataSpace?.scenarioId)
+                resolvePageToolCall(projection, node?.navigation?.target ?? '', {
+                  mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig,
+                })
               }
               if (decision === 'accept') page.setFileText(name, proposed)
               reviews.value = reviews.value.filter(entry => entry !== item)

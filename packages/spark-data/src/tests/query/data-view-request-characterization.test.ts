@@ -237,11 +237,14 @@ describe('read-back scope capture', () => {
   it('invalidates on any configuration notification, even when the value is restored, but not on a plain restored field', async () => {
     const f = await start()
     await f.view.refresh()
+    const target = f.view.captureRefreshTarget()
     const beforeContext = f.view[captureDataViewReadbackScope]()
     expect(beforeContext()).toBe(true)
     f.view.queryContext = {target: 'a'}
     f.view.queryContext = {}
     expect(beforeContext()).toBe(false)
+    expect(target()).toBe(false)
+    expect(f.view.captureRefreshTarget()()).toBe(true)
 
     const beforePage = f.view[captureDataViewReadbackScope]()
     f.view.page = 2

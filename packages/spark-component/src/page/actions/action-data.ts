@@ -654,18 +654,33 @@ export async function executeMove(
 // ── refresh 执行器 ───────────────────────────────────────────
 
 /**
- * 执行刷新数据视图动作：调用 `view.refresh()`，由视图决定正式查询或本地数据来源。
+ * 执行刷新数据视图动作：调用 `view.requestRefresh()`，由视图决定正式查询或本地数据来源。
  * 适用于用户手动刷新或条件变化后需要重新加载的场景。
  */
 export async function executeRefresh(
   desc: RefreshAction,
   ctx: ActionExecutionContext,
+  confirmed?: (view: DataView | null) => boolean,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
+  const {dataViewKey} = desc
   const view = ensureView(desc, ctx, notifier)
-  if (!view) return false
+  if (!view || view.destroyed || ctx.isCurrent?.() === false || (confirmed && !confirmed(view))) return false
 
-  const result = await view.requestRefresh({ defer: false })
+  const matches = view.captureRefreshTarget()
+  const current = () => {
+    try {
+      return ctx.isCurrent?.() !== false && !view.destroyed && desc.dataViewKey === dataViewKey
+        && resolveActionDataCapabilities(dataViewKey,ctx).dataSource === view && matches()
+    } catch {return false}
+  }
+  let result
+  try {result = await view.requestRefresh({ defer: false })}
+  catch (error) {
+    if (!current()) return false
+    throw error
+  }
+  if (!current()) return false
   if (result.refreshStatus !== 'read' || !result.success) {
     throw result.error ?? new Error(result.message ?? '刷新未完成')
   }

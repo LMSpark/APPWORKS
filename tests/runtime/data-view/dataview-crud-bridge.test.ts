@@ -1100,3 +1100,40 @@ describe('message-row confirmation and origin', () => {
     } finally {dataSet.destroy()}
   })
 })
+
+describe('confirmed refresh targets', () => {
+  it.each(['stable','cursor','switch','missing','key','query','late','released','late-error','error'])('%s', async mode => {
+    const first = await createDataView({},true), other = await createDataView({},true)
+    try {
+      let active: typeof first.view | null = mode === 'missing' ? null : first.view
+      let live = true
+      const action = {action:'refresh' as const,dataViewKey:'Users@default',successMessage:'updated',
+        then:{action:'show-message' as const,message:'done'}}
+      const service = createPageService({showConfirm:vi.fn(async () => {
+        if (mode === 'switch' || mode === 'missing') active = other.view
+        if (mode === 'key') action.dataViewKey = 'Other@default'
+        if (mode === 'query') first.view.queryContext = {other:true}
+        if (mode === 'cursor') first.view.setCurrentRow(first.view.rows[1]!)
+        return true
+      })})
+      const refresh = first.view.requestRefresh.bind(first.view)
+      const sent = vi.spyOn(first.view,'requestRefresh').mockImplementation(async options => {
+        const result = await refresh(options)
+        if (mode.startsWith('late')) active = other.view
+        if (mode === 'released') live = false
+        if (mode.endsWith('error')) throw Error('refresh failed')
+        return result
+      })
+      const replacement = vi.spyOn(other.view,'requestRefresh')
+      await executeActionDescriptor({action:'confirm',message:'refresh?',onConfirm:action},
+        {...createActionContext(first.dataSet,service),resolveView:()=>active,isCurrent:()=>live})
+      expect(replacement).not.toHaveBeenCalled()
+      expect(sent).toHaveBeenCalledTimes(['switch','missing','key','query'].includes(mode) ? 0 : 1)
+      if (mode === 'stable' || mode === 'cursor') {
+        expect(service.showMessage).toHaveBeenCalledWith('updated','success')
+        expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+      } else if (mode === 'error') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('refresh failed'),'error')
+      else expect(service.showMessage).not.toHaveBeenCalled()
+    } finally {first.dataSet.destroy();other.dataSet.destroy()}
+  })
+})

@@ -512,7 +512,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         : executePatch(descriptor, ctx, execution)
     }
     case 'refresh':
-      return executeRefresh(descriptor, ctx)
+      return executeRefresh(descriptor, ctx, options.confirmedTargets
+        ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
     case 'clear-rows':
       return executeClearRows(descriptor, ctx, options.confirmedTargets
         ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
@@ -702,6 +703,16 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
           }
         }
       } catch { /* 未选分支无需草稿，选中后不能接管新的修改。 */ }
+    }
+    if (action.action === 'refresh') {
+      const {dataViewKey} = action
+      try {
+        const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
+        if (view) {
+          const matches = view.captureRefreshTarget()
+          targets.set(action,current => current === view && !view.destroyed && action.dataViewKey === dataViewKey && matches())
+        }
+      } catch { /* 未选分支允许缺失，确认后不可改用新的查询。 */ }
     }
     if (action.action === 'clear-rows') {
       try {

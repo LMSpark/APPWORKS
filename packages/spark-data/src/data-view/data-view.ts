@@ -1918,15 +1918,15 @@ protected logger = Logger('DataView')
   [captureDataViewReadbackScope](): () => boolean {
     const revision = this.readbackScopeRevision
     try {
-      const isScopeCurrent = this.captureQueryScope()
+      const isScopeCurrent = this.requestDelegate.scope.captureQueryScope()
       return () => revision === this.readbackScopeRevision && isScopeCurrent()
     }
     catch {return () => false}
   }
 
-  private captureQueryScope(identity?: string): () => boolean {
-    return this.requestDelegate.scope.captureQueryScope(identity)
-  }
+  /** 固定刷新前的查询输入及配置代次，供确认和异步返回时复核，不授予数据权限。 */
+  captureRefreshTarget(): () => boolean {
+    return this[captureDataViewReadbackScope]()}
 
   private refreshIdentity(): string {
     return this.requestDelegate.scope.refreshIdentity()

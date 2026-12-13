@@ -64,7 +64,7 @@ type DesignOpening = Readonly<{
   refreshDirectory: () => Promise<void>
 }>
 const design = shallowRef<DesignOpening>(), designDirty = ref(false), designReadback = ref(false)
-const awaitingReadback = ref(false)
+const busy = ref(false), awaitingReadback = ref(false)
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'flow-model-list-page', title: '流程模型列表',
   tool: pageId => {
@@ -75,14 +75,15 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     tool.markLoaded()
     return tool
   },
-  preserveRuntime: () => designDirty.value || designReadback.value || awaitingReadback.value,
+  // 回执确认后视图已解除提交锁，目录仍需等原键回读结束或交接待核验状态。
+  preserveRuntime: () => busy.value || awaitingReadback.value || designDirty.value || designReadback.value,
   optionViews: [buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)],
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID],
 })
 const appKey = buildDataViewKey('Base_AppSystemList', 'default', FLOW_DESIGN_SCENARIO_ID)
 const userKey = buildDataViewKey('Base_UserInfo', 'default', scenarioId)
 const manager = shallowRef<WorkflowFlowModelManager>()
-const busy = ref(false), listError = ref(''), createUserWarning = ref('')
+const listError = ref(''), createUserWarning = ref('')
 const editing = ref<'add' | 'edit' | null>(null)
 const directoryLocked = computed(() => busy.value || !!editing.value || !!design.value || awaitingReadback.value || hasUnconfirmedSave())
 let generation = 0

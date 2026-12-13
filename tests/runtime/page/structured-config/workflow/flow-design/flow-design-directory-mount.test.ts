@@ -135,6 +135,75 @@ it('lets the original flow save complete while creator names are unavailable and
   } finally {wrapper.unmount();load.mockReset()}
 })
 
+it('retains the directory through exact readback and reopens the same key without replay', async () => {
+  const catalog = catalogFixture(), design = buildFlowDesignScenario()
+  const records = catalog.http.records['WFM_FLOW_MODLE']!
+  records.push({rowid:'FM-2',TITLE:'Shared title',MEMO:'',sysid:'APP'})
+  const load = vi.mocked(loadLowcodeRuntimeScenario)
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:FlowModelList,
+    meta:{nodeId:catalogId,blueprintScenarioId:catalogId,systemPageIdentityState:'resolved'}}]})
+  await router.push(path)
+  const pool = new SystemPageIdentityPool()
+  const open = (source: ReturnType<typeof catalogFixture>, peer: ReturnType<typeof buildFlowDesignScenario>) => {
+    load.mockImplementation(async args => args.scenarioId === catalogId ? source.ds : peer.ds)
+    const page = pool.get(router.currentRoute.value,{scope:'application',projectId:'APP',
+      nodeId:catalogId,pageId:catalogId,path,title:'流程模型',explicitQuery:{},component:FlowModelList})
+    const wrapper = mount(withTestPageService(page.view,router),{attachTo:document.body,
+      global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+    return {page,wrapper}
+  }
+  const body = new DOMWrapper(document.body)
+  const button = (label:string) => body.findAll('button').find(item=>item.text().trim()===label)
+  const {page,wrapper} = open(catalog,design)
+  let release!:()=>void
+  const gate = new Promise<void>(resolve=>{release=resolve})
+  let reading = false
+  try {
+    await vi.waitFor(()=>expect(button('编辑')).toBeDefined())
+    await button('编辑')!.trigger('click')
+    await vi.waitFor(()=>expect(button('保存')).toBeDefined())
+    const view = catalog.ds.getView('WFM_FLOW_MODLE')!
+    view.updateEditingValue('FM-1','TITLE','Shared title')
+    view.updateEditingValue('FM-1','MEMO','Original key only')
+    catalog.http.beforeDefinitionRead = async table=>{
+      if (table !== 'WFM_FLOW_MODLE' || !catalog.http.saves.length) return
+      reading = true
+      await gate
+      records[0]!['TITLE'] = 'Older title'
+    }
+    await button('保存')!.trigger('click')
+    await vi.waitFor(()=>expect(reading).toBe(true))
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(page.isDirty).toBe(true)
+    expect(()=>pool.close(page.instanceId)).toThrow('待核验')
+    release()
+    await vi.waitFor(()=>expect(button('重读原流程模型')).toBeDefined())
+    expect(()=>pool.assertClean()).toThrow('待核验')
+    delete catalog.http.beforeDefinitionRead
+    records[0]!['TITLE'] = 'Shared title'
+    const before = catalog.http.reads.length
+    await button('重读原流程模型')!.trigger('click')
+    await vi.waitFor(()=>expect(page.isDirty).toBe(false))
+    expect(catalog.http.reads[before]).toMatchObject({table:'WFM_FLOW_MODLE',data:{Table:[{
+      Filter:{Type:'cond',Field:'rowid',Operator:'equal',ValueFun:{Type:'GetConstValue',Value:'FM-1'}},
+    }]}})
+    expect(catalog.http.saves).toHaveLength(1)
+    expect(pool.close(page.instanceId)).toBe(true)
+  } finally {release();wrapper.unmount();load.mockReset()}
+  const fresh = catalogFixture()
+  fresh.http.records['WFM_FLOW_MODLE'] = structuredClone(records).reverse()
+  await router.push(path)
+  const reopened = open(fresh,buildFlowDesignScenario())
+  try {
+    await vi.waitFor(()=>expect(button('编辑')).toBeDefined())
+    expect(reopened.page.instanceId).not.toBe(page.instanceId)
+    const rows = fresh.ds.getView('WFM_FLOW_MODLE')!.rows
+    expect(rows.find(row=>row['rowid']==='FM-1')?.['MEMO']).toBe('Original key only')
+    expect(rows.find(row=>row['rowid']==='FM-2')?.['MEMO']).toBe('')
+    expect(fresh.http.saves).toHaveLength(0)
+  } finally {reopened.wrapper.unmount();pool.reset();load.mockReset()}
+})
+
 it('cancels only the opened record and retries its confirmed readback without saving again', async () => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   catalog.http.records['WFM_FLOW_MODLE']!.push({rowid:'FM-2', TITLE:'Peer title', MEMO:'', sysid:'APP'})

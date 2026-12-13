@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-14 第 249 批（05-02-03、05-02-04，本地验证）。[订阅实例](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L334)在来源改变至清理前即拒绝旧事件，解绑后重接同一视图也不转发上次异步错误。[双实例测试](../../tests/runtime/data-view/data-view-event-bridge-guard.test.ts#L84)逐一比对 10 类事件的注册和注销，复核保留实例、选择来源、重复释放和当前错误。改前 3 个反例失败，改后桥接 5 例通过。
+
 使用可读不可写、必填不可读、脱敏和正常可写四种字段。核可见内容、提交改项、事件目标和分项反馈各自准确。
 
 首个接收方复验见[标准组件包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p05)。按实际采用范围逐项留证，未选用的能力不计通过。

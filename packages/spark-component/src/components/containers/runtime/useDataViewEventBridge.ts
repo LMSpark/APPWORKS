@@ -272,28 +272,6 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
     throw error
   }
 
-  /**
-   * 统一执行包装：
-   * - 同步异常：try/catch 捕获
-   * - 异步异常：Promise.catch 捕获
-   */
-  const runWithErrorBoundary = (
-    eventName: DataViewBridgeEventName,
-    view: DataView,
-    runner: () => void | Promise<void>,
-  ) => {
-    try {
-      const result = runner()
-      if (result && typeof result.catch === 'function') {
-        void result.catch((error) => {
-          handleError(error, { view, eventName })
-        })
-      }
-    } catch (error) {
-      handleError(error, { view, eventName })
-    }
-  }
-
   const shouldDispatchByOriginator = (
     originatorId: string | undefined,
     view: DataView,
@@ -351,7 +329,33 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
       return
     }
 
+    // 切换来源后到 Vue 清理前，旧事件已失效。重新绑定同一视图也不能接收上次错误。
+    let active = true
+    const isCurrent = () => active && !view.destroyed && options.enabled !== false && options.resolvedView.value === view
+    onCleanup(() => {active = false})
     options.onAttached?.(view)
+
+    /**
+     * 统一执行包装：
+     * - 同步异常：try/catch 捕获
+     * - 异步异常：Promise.catch 捕获
+     */
+    const runWithErrorBoundary = (
+      eventName: DataViewBridgeEventName,
+      runner: () => void | Promise<void>,
+    ) => {
+      if (!isCurrent()) return
+      try {
+        const result = runner()
+        if (result && typeof result.catch === 'function') {
+          void result.catch((error) => {
+            if (isCurrent()) handleError(error, { view, eventName })
+          })
+        }
+      } catch (error) {
+        if (isCurrent()) handleError(error, { view, eventName })
+      }
+    }
 
     const createNoArgBridgeHandler = <T extends NoArgBridgeEventName>(
       eventName: T,
@@ -359,7 +363,7 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
     ): (() => void) =>
       () => {
         // 无参事件统一走同一包装。
-        runWithErrorBoundary(eventName, view, () => callback?.({ view, eventName }))
+        runWithErrorBoundary(eventName, () => callback?.({ view, eventName }))
       }
 
     const runOriginatorEvent = (
@@ -367,8 +371,8 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
       originatorId: string | undefined,
       runner: () => void | Promise<void>,
     ) => {
-      if (!shouldDispatchByOriginator(originatorId, view, eventName)) return
-      runWithErrorBoundary(eventName, view, runner)
+      if (!isCurrent() || !shouldDispatchByOriginator(originatorId, view, eventName)) return
+      runWithErrorBoundary(eventName, runner)
     }
 
     const handleCurrentRowChanged = (row: DataRow | null, originatorId?: string) => {
@@ -398,7 +402,7 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
     const handleCleared = createNoArgBridgeHandler('cleared', options.onCleared)
 
     const handleRequestStateChanged = (state: DataViewRequestState) => {
-      runWithErrorBoundary('requestStateChanged', view, () =>
+      runWithErrorBoundary('requestStateChanged', () =>
         options.onRequestStateChanged?.({ state, view, eventName: 'requestStateChanged' })
       )
     }
@@ -411,7 +415,7 @@ export function useDataViewEventBridge(options: DataViewEventBridgeOptions) {
     )
 
     const handleMutatingChanged = (mutating: boolean) => {
-      runWithErrorBoundary('mutatingChanged', view, () =>
+      runWithErrorBoundary('mutatingChanged', () =>
         options.onMutatingChanged?.({ mutating, view, eventName: 'mutatingChanged' })
       )
     }

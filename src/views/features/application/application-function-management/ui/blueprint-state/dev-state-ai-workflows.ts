@@ -427,13 +427,20 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         saveBlueprintAfterRun: true,
         events: {
           onToolCall: (record) => {
-            if (!isPlanningCurrent()) return
+            if (!matchesRequest()) return
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
             options.addStatus(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },
         },
       })
       if (!isPlanningCurrent()) return
+      // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
+      if (!matchesRequest()) {
+        options.addStatus(result.savedBlueprint
+          ? '原需求的蓝图已确认保存，当前需求已变化。请核对已保存内容和新需求的差异，勿重复提交。'
+          : '原需求的蓝图未确认保存，当前需求已变化。请先核对原提交状态，再确认新需求。', 'warning')
+        return
+      }
       if (!result.savedBlueprint) {
         options.addStatus('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
         return

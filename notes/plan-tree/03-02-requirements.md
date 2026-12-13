@@ -49,6 +49,8 @@
 
 ## 验收标准
 
+2026-12-14 第 265 批（03-02-01、02，本地验证）。[文档策划返回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L437)重核原需求，变化后停止旧工具进度提示，保留新需求与窗口。已保存时提示核差异，未确认时先查原提交。[两种迟到回执](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L111)均不计当前需求完成。未证明跨会话原修订存证。
+
 2026-12-13 第 183 批（03-02-01，[派发前核对](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L485)及[中断反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L780)本地已核）。原型版本应用前重核原版本正文、目标查询、图片和提交字段，只允许原次正文。正式 AI 采纳追溯 blocked。原型版本、蓝图节点和页面版本各有独立用途，[项目场景](../../config/pages/application/project-blueprint/pagedata.json#L112)及[候选命令](../../src/platform-adapters/project/blueprint-workspace/blueprint-module-candidate.ts#L9)未证实需求修订、原候选、人工决定与生效目标的正式关联。待服务责任方提供关联键、读写权限、版本并发条件及原次决定回读合同，再用同名手工替换、拒绝和跨企业独立重开复核。
 
 2026-12-13 第 178 批（03-02-02，[原场景核对](../../src/services/project-planning/project-planning-ai-runner.ts#L114)及[改绑反例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)本地已核）。按本轮入选节点的原场景核对蓝图命令。派发前改绑须拒绝，已保存回读时发现改绑则报告原次结果，保留工作区并提示勿重发。

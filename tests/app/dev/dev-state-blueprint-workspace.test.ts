@@ -108,7 +108,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['requirementChanged', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
@@ -131,9 +131,13 @@ describe('DevState 页面文件闭环', () => {
         for (const request of state.aiToolApprovalPending.value) state.approveAiTool(request.id)
         approvalStatus = (await pending).status
       }
+      const input = buildProjectPlanningAgentInput(command.editor.project, command)
+      if (mode === 'savedAfterChange' || mode === 'unsavedAfterChange') {
+        command.editor.project.replaceProjectInfo({description: '保留最新分派规则'})
+      }
       return {
-        input: buildProjectPlanningAgentInput(command.editor.project, command),
-        savedBlueprint: mode === 'saved' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
+        input,
+        savedBlueprint: mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
       }
     })
     try {
@@ -154,6 +158,13 @@ describe('DevState 页面文件闭环', () => {
         expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
       }
       if (mode === 'treeChanged') expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
+      if (mode === 'savedAfterChange' || mode === 'unsavedAfterChange') {
+        expect(project.readProjectPlanningInput().requirement).toBe('保留最新分派规则')
+        const messages = state.statusMessages.value.map(message => message.text).join(' ')
+        expect(messages).toContain('当前需求已变化')
+        expect(messages.includes('原需求的蓝图已确认保存')).toBe(mode === 'savedAfterChange')
+        expect(messages.includes('未确认保存')).toBe(mode === 'unsavedAfterChange')
+      }
       expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(mode !== 'saved')
       expect(state.projectPlanningAiRunning.value).toBe(false)
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划完成'))).toBe(mode === 'saved')

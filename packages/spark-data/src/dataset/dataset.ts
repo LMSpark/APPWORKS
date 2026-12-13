@@ -942,6 +942,15 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return () => pending() && matches()
   }
 
+  /**
+   * 确认前固定本空间的保存范围及原草稿，不创建保存日志或派发请求。
+   * @param options 待确认的视图、行和提交策略。
+   * @returns 派发前以实际保存参数核对原范围的函数，不替代权限与回执检查。
+   */
+  captureSaveTarget(options: DataSetSaveChangesOptions): (current: DataSetSaveChangesOptions) => boolean {
+    return this.saveDelegate.journal.captureSaveTarget(options)
+  }
+
   /** Parse the backend-owned independent Dataset Plan and materialize a native DataSet. */
   static fromRuntimeDataSetPlan(raw: string, options: CompileRuntimeDataSetPlanOptions & Readonly<{expectedScenarioId?: string}> = {}): DataSet {
     const plan = parseRuntimeDataSetPlanFile(raw, options.expectedScenarioId)

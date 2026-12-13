@@ -374,3 +374,53 @@ describe('save-dataset target completion after real source receipts', () => {
     } finally {f.dispose()}
   })
 })
+
+describe('confirmed save-dataset scope', () => {
+  it.each(['stable','sibling','other','value','rewrite','more','whole','ids','mode','request','apply','binding','cancel','nested','then'])(
+    'dispatches only original drafts after %s', async change => {
+      const f = await fixture(), replacement = await fixture()
+      try {
+        const action = f.desc, one = f.key('one'), two = f.key('two')
+        f.view.updateEditingValue(one,'pageSize',43)
+        if (change === 'whole') delete action.views
+        if (change === 'more') action.views = [{tableName:'DataViewDefinition'}]
+        const sibling = f.dataSet.getView('DataViewDefinition','other')!
+        if (change === 'sibling') {
+          await sibling.refresh()
+          sibling.updateEditingValue(one,'pageSize',64)
+          vi.spyOn(sibling,'editActionState').mockReturnValue('disabled')
+          vi.spyOn(sibling,'fieldAccess').mockImplementation(() => {throw Error('未选视图不应参与保存')})
+        }
+        let active = f.dataSet
+        const save = vi.spyOn(f.dataSet,'saveChanges'), otherSave = vi.spyOn(replacement.dataSet,'saveChanges')
+        f.pageService.showConfirm.mockImplementation(async () => {
+          if (change === 'binding') {
+            replacement.view.updateEditingValue(replacement.key('one'),'pageSize',63)
+            active = replacement.dataSet
+          }
+          if (change === 'rewrite') {
+            f.view.discardPendingChanges([one])
+            f.view.updateEditingValue(one,'pageSize',43)
+          }
+          if (['cancel','nested','then','value'].includes(change)) f.view.updateEditingValue(one,'pageSize',54)
+          if (['other','whole','more','ids'].includes(change)) f.view.updateEditingValue(two,'pageSize',55)
+          if (change === 'ids') action.views![0]!.ids!.push(two)
+          if (change === 'request') action.requestId = 'different'
+          if (change === 'apply') action.applyEditingRows = false
+          if (change === 'mode') action.mode = 'transaction'
+          return change !== 'cancel'
+        })
+        const branch = change === 'cancel' ? {onCancel:action} : change === 'then' ? {then:action}
+          : change === 'nested' ? {onConfirm:{action:'confirm' as const,message:'again',onConfirm:action}} : {onConfirm:action}
+        await executeActionDescriptor({action:'confirm',message:'save?',...branch},{...f.ctx,getDataSet:()=>active})
+        const allowed = ['stable','sibling','other'].includes(change)
+        expect(f.pageService.showConfirm).toHaveBeenCalled()
+        expect(otherSave).not.toHaveBeenCalled()
+        expect(save).toHaveBeenCalledTimes(allowed ? 1 : 0)
+        expect(f.writes).toHaveLength(allowed ? 1 : 0)
+        expect(f.read().tables.Parents.views.two.pageSize).toBe(20)
+        expect(f.read().tables.Parents.views.one.pageSize).toBe(allowed ? 43 : 10)
+        if (!allowed) expect(f.view.hasEditingChanges(one)).toBe(true)
+      } finally {f.dispose();replacement.dispose()}
+    })
+})

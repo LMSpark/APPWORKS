@@ -281,6 +281,8 @@ export type DataSetContract = {
   getView(tableName: string, viewId?: string): DataView | undefined
   /** 保存 DataSet 范围内的编辑态和 staged 变更；默认按数据资源关系父资源先于子资源提交所有有变更视图 */
   saveChanges(options?: DataSetSaveChangesOptions): Promise<CrudResult<DataSetSaveChangesResult>>
+  /** 确认前捕获保存范围，提交前核对本次策略、原视图与本地草稿。 */
+  captureSaveTarget(options: DataSetSaveChangesOptions): (current: DataSetSaveChangesOptions) => boolean
   /** 注入页面运行时服务（用于 URL 模板 tenant/project 作用域解析） */
   setAppServices(appServices: DataSetAppServices): void
   /** 注入页面路由快照（页面运行时服务缺失时用于 URL 模板 tenant/project 作用域解析） */

@@ -61,7 +61,7 @@ import {
   executeRefresh,
   executeDiscardChanges,
   executeSetField,
-  executeSaveDataSet,
+  executeSaveDataSet, captureSaveAction,
   captureFormSubmission,
   executeSubmitCurrentForm,
 } from './action-data'
@@ -253,6 +253,7 @@ export type ActionExecutionOptions = {
 // 同一次确认链沿用最初的路由值，宿主命令只复核实际引用的键。
 type ChainOptions = ActionExecutionOptions & {
   confirmedTargets?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
+  confirmedSaves?: ReadonlyMap<ActionDescriptor, ReturnType<typeof captureSaveAction>>
   confirmedNavigation?: ReadonlyMap<NavigateAction, () => DataRow | null>
   confirmedRow?: () => void
   confirmedQuery?: Readonly<Record<string, unknown>>
@@ -314,6 +315,7 @@ async function runActionDescriptor(
       const captured = captureConfirmedTargets(descriptor, ctx, next)
       next.confirmedTargets = captured.targets
       next.confirmedNavigation = captured.navigation
+      next.confirmedSaves = captured.saves
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -400,13 +402,10 @@ function isDataSetSavePermitted(
     const table = dataSet.tables[selector.tableName]
     if (!table) return false
     if (selector.viewId !== undefined && !selector.viewId.trim()) throw new Error('save-dataset viewId 必须非空')
-    const views = selector.viewId !== undefined ? [table.views[selector.viewId]] : Object.values(table.views)
-    if (views.length === 0) return false
-    for (const view of views) {
-      if (!view || !isDataViewSavePermitted(
-        createDataViewSavePermissionInput(view, selector.ids, descriptor.applyEditingRows),
-      )) return false
-    }
+    const view = table.views[selector.viewId ?? 'default']
+    if (!view || !isDataViewSavePermitted(
+      createDataViewSavePermissionInput(view, selector.ids, descriptor.applyEditingRows),
+    )) return false
   }
   return true
 }
@@ -518,7 +517,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return executeClearRows(descriptor, ctx, options.confirmedTargets
         ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
     case 'save-dataset':
-      return executeSaveDataSet(descriptor, ctx)
+      return executeSaveDataSet(descriptor, ctx, options.confirmedSaves
+        ? options.confirmedSaves.get(descriptor) ?? (() => false) : undefined)
     case 'discard-changes':
       return executeDiscardChanges(descriptor, ctx, options.confirmedTargets
         ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
@@ -659,6 +659,7 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
 
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
 function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
+  const saves = new Map<ActionDescriptor, ReturnType<typeof captureSaveAction>>()
   const navigation = new Map<NavigateAction, () => DataRow | null>()
   const {scope} = options
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
@@ -673,6 +674,10 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
       catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
+    }
+    if (action.action === 'save-dataset') {
+      try { saves.set(action,captureSaveAction(action,ctx)) }
+      catch { /* 未选分支可无目标，执行时禁止补取新草稿。 */ }
     }
     if (action.action === 'discard-changes') {
       try {
@@ -727,5 +732,5 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     capture(action.then)
   }
   capture(root)
-  return {targets,navigation}
+  return {targets,navigation,saves}
 }

@@ -22,7 +22,7 @@
 import { toRaw } from 'vue'
 import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
-import type { DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
+import type { DataSetContract, DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
 import type {
   ActionExecutionContext,
   ActionExecutionScope,
@@ -857,6 +857,7 @@ function createAutoRequestId(): string {
 export async function executeSaveDataSet(
   desc: SaveDataSetAction,
   ctx: ActionExecutionContext,
+  matchesSave?: (owner: DataSetContract, options: DataSetSaveChangesOptions) => boolean,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const scenarioId = desc.scenarioId
@@ -867,14 +868,9 @@ export async function executeSaveDataSet(
     return false
   }
 
-  const options: DataSetSaveChangesOptions = {}
-  if (desc.mode !== undefined) options.mode = desc.mode
-  if (desc.applyEditingRows !== undefined) options.applyEditingRows = desc.applyEditingRows
-  if (desc.views !== undefined) options.views = desc.views.map(selector => ({...selector,
-    ...(selector.ids === undefined ? {} : {ids: [...selector.ids]}),
-  }))
-  const requestId = desc.requestId ?? (desc.requestIdStrategy === 'auto' ? createAutoRequestId() : undefined)
-  if (requestId !== undefined) options.transaction = { requestId }
+  const options = saveOptions(desc)
+  if (matchesSave && !matchesSave(dataSet,options)) throw Error('原保存范围或草稿已变化，请重新确认')
+  if (desc.requestId === undefined && desc.requestIdStrategy === 'auto') options.transaction = {requestId:createAutoRequestId()}
 
   // Capture the same target instances and row range before awaiting the receipt.
   // An omitted viewId selects default, as in DataSet.saveChanges; other drafts do not affect this action.
@@ -967,4 +963,25 @@ export function executeDiscardChanges(
     : dataSource.discardPendingChanges([currentKey])
   notifier.notify('success', desc.successMessage ?? (discarded > 0 ? '已取消本次修改' : '当前没有待取消修改'))
   return discarded > 0
+}
+
+function saveOptions(desc: SaveDataSetAction): DataSetSaveChangesOptions {
+  const options: DataSetSaveChangesOptions = {}
+  if (desc.mode !== undefined) options.mode = desc.mode
+  if (desc.applyEditingRows !== undefined) options.applyEditingRows = desc.applyEditingRows
+  if (desc.views !== undefined) options.views = desc.views.map(selector => ({...selector,
+    ...(selector.ids === undefined ? {} : {ids: [...selector.ids]}),
+  }))
+  if (desc.requestId !== undefined) options.transaction = {requestId:desc.requestId}
+  return options
+}
+
+/** 只在实际派发时生成自动请求键，确认期间固定策略、空间和草稿。 */
+export function captureSaveAction(desc: SaveDataSetAction, ctx: ActionExecutionContext) {
+  const {scenarioId,requestIdStrategy} = desc
+  const original = ctx.getDataSet(scenarioId)
+  if (!original) throw Error('保存空间未就绪')
+  const matches = original.captureSaveTarget(saveOptions(desc))
+  return (owner: DataSetContract, options: DataSetSaveChangesOptions) => owner === original && desc.scenarioId === scenarioId
+    && desc.requestIdStrategy === requestIdStrategy && matches(options)
 }

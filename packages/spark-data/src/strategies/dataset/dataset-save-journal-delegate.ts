@@ -68,6 +68,31 @@ export class DataSetSaveJournalDelegate {
     })
   }
 
+  /** 确认不占用批次。只校验本轮会提交的行，未选的编辑不阻断。 */
+  captureSaveTarget(options: DataSetSaveChangesOptions) {
+    const signature = this.saveJournalOptionSignature(options)
+    const editing = options.applyEditingRows !== false
+    const pending = (view: DataView, ids?: Array<string | number>) => this.saveJournalIds(view,ids)
+      .filter(id => view.dirtyTracking.hasPendingChanges(id) || (editing && view.hasEditingChanges(id)))
+    const targets = this.scope.resolveSaveChangesTargets(options).map(({view,ids}) => {
+      const keys = pending(view,ids)
+      const draft = this.captureSaveJournalDraft(view,keys,editing)
+      const unconfirmed = view.hasUnconfirmedSave
+      const journal = unconfirmed ? this.state.journal : undefined
+      return {view, matches: (selected?: Array<string | number>) =>
+        this.scope.ownsSaveRecoveryView(view) && view.hasUnconfirmedSave === unconfirmed
+        && (!unconfirmed || this.state.journal === journal) && pending(view,selected).length === keys.length && draft()}
+    })
+    return (current: DataSetSaveChangesOptions) => {
+      if (this.host.isDestroyed() || signature !== this.saveJournalOptionSignature(current)) return false
+      const actual = this.scope.resolveSaveChangesTargets(current)
+      return actual.length === targets.length && actual.every(({view,ids},i) => {
+        const original = targets[i]
+        return original?.view === view && original.matches(ids)
+      })
+    }
+  }
+
   createSaveJournal(phases: readonly DataSetSaveChangesOptions[]): DataSetSaveJournalRecord {
     if (this.host.getScenarioId() === undefined && phases.some(options => options.requireCompletePhase)) {
       throw Error('DATA_SET_SAVE_JOURNAL_SCOPE: 整组预检需要正式场景保存')

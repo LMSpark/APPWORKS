@@ -62,6 +62,7 @@ type AppendOperation = {
   payload: Record<string, unknown>
   idField: string
   desc: AppendRowAction
+  live: () => boolean
   notifier: ActionNotifier}
 
 type UpdateOperation = {
@@ -101,40 +102,37 @@ export function ensureView(
   return dataSource
 }
 
-// ── append-row 辅助 ──────────────────────────────────────────────────────
-
-/**
- * 将父行（scope.row）的指定字段值合并到 payload 中，实现父行字段继承。
- *
- * - `inheritFields`：直接复制同名字段（如将父行 deptId 继承给子行）
- * - `inheritFieldMap`：重命名复制（如 `{ childParentId: 'id' }` 将父行 id 赋给子行 childParentId）
- *
- * 若 scope.row 不存在（非行内动作触发）则直接返回原 payload，不修改。
- */
-type InheritFieldInput = Readonly<{
-  payload: Record<string, unknown>,
-  scope: ActionExecutionScope | undefined,
-  inheritFields: string[] | undefined,
-  inheritFieldMap: Record<string, string> | undefined
-}>
-
-function applyInheritFields(input: InheritFieldInput): Record<string, unknown> {
-  const { payload, scope, inheritFields, inheritFieldMap } = input
-  const scopeRow = scope?.row
-  if (!scopeRow) return payload
-  if (inheritFields) {
-    for (const field of inheritFields) {
-      if (scopeRow[field] !== undefined) payload[field] = scopeRow[field]
-    }
+/** 捕获本次新增的目标视图、配置和继承来源。继承只能使用触发行的可读字段。 */
+export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+  const {dataViewKey,idField} = desc
+  const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
+  if (!view || view.destroyed) throw Error('新增视图未就绪')
+  const primary = view.primaryKey, state = view.requestState
+  const query = state === RequestState.Loaded ? view.captureReadResult() : undefined
+  const config = () => [desc.appendPayload,desc.inheritFields,desc.inheritFieldMap,desc.prompt,desc.setCurrentRowOnSuccess]
+  const original = config().map(value => deepClone(toRaw(value)))
+  const assignments = [...(desc.inheritFields ?? []).map(field => [field,field] as const),
+    ...Object.entries(desc.inheritFieldMap ?? {})]
+  const source = () => ctx.getDataSource ? ctx.getDataSource() : view
+  const parent = assignments.length ? source() : null
+  const row = scope?.row
+  const fields = [...new Set(assignments.map(([,field]) => field))]
+  if (assignments.length && (!parent || !row || assignments.some(([target,field]) =>
+    !target.trim() || !field.trim() || !Object.hasOwn(row,field) || row[field] === undefined))) {
+    throw Error('新增缺少原父行或继承字段')
   }
-  if (inheritFieldMap) {
-    for (const [target, source] of Object.entries(inheritFieldMap)) {
-      if (typeof source !== 'string' || source.trim().length === 0) continue
-      const v = scopeRow[source]
-      if (v !== undefined) payload[target] = v
-    }
+  const proof = parent && row ? parent.captureReadRow(row,[...new Set([...parent.effectivePkFields,...fields])]) : undefined
+  return (current: DataView | null) => {
+    if (current !== view || view.destroyed || view.primaryKey !== primary || view.requestState !== state
+      || desc.dataViewKey !== dataViewKey || desc.idField !== idField || !sameFormValue(original,config())
+      || view.addActionState() !== 'enabled' || ctx.isCurrent?.() === false) return false
+    query?.()
+    view.dataSet?.formalQueryGuard?.()
+    if (parent && (source() !== parent || scope?.row !== row)) return false
+    parent?.dataSet?.formalQueryGuard?.()
+    proof?.()
+    return true
   }
-  return payload
 }
 
 /**
@@ -149,59 +147,57 @@ function resolveCreatedRow(result: DataRow | CrudResult<DataRow>): DataRow | nul
 
 // ── append-row 执行器 ────────────────────────────────────────────────────
 
-/**
- * 执行新增行动作。
- *
- * 执行流程：
- * 1. 确保 DataView 就绪
- * 2. 若配置了 prompt，先弹输入框由用户填写指定字段
- * 3. 合并 appendPayload + inheritFields/inheritFieldMap
- * 4. 自动补充 idField（若未提供则用 inferNextRowId 生成）
- * 5. 调用 view.addRow()，根据结果展示成功/失败消息
- * 6. 若 setCurrentRowOnSuccess=true，将新行设为当前行
- */
+/** 输入与外层确认共用原目标，派发前再次校验再组装新增值。 */
 export async function executeAppendRow(
   desc: AppendRowAction,
   ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
+  {scope,confirmed}: RowMutationExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
   if (!view) return false
-
-  const idField = desc.idField ?? view.primaryKey
-
-  // prompt 模式：弹窗输入字段值后再追加
-  if (desc.prompt) {
+  const matches = confirmed ?? captureAppendTarget(desc,ctx,scope)
+  if (!matches(view)) throw Error('新增目标已变化')
+  const prompt = desc.prompt
+  let input: string | null = null
+  if (prompt) {
     const ps = ctx.getPageService()
     if (!ps) return false
-    const promptOpts: { defaultValue?: string; placeholder?: string } = {}
-    if (desc.prompt.defaultValue !== undefined) promptOpts.defaultValue = desc.prompt.defaultValue
-    if (desc.prompt.placeholder !== undefined) promptOpts.placeholder = desc.prompt.placeholder
-    const result = await ps.showPrompt(
-      desc.prompt.message ?? `请输入${desc.prompt.field}`,
-      desc.prompt.title ?? '新增',
-      promptOpts,
-    )
-    if (result === null) return false
-
-    const payload = applyInheritFields({
-      payload: { ...(desc.appendPayload ?? {}) },
-      scope,
-      inheritFields: desc.inheritFields,
-      inheritFieldMap: desc.inheritFieldMap,
-    })
-    payload[desc.prompt.field] = result
-    return doAppend({ view, payload, idField, desc, notifier })
+    const opts: {defaultValue?: string; placeholder?: string} = {}
+    if (prompt.defaultValue !== undefined) opts.defaultValue = prompt.defaultValue
+    if (prompt.placeholder !== undefined) opts.placeholder = prompt.placeholder
+    input = await ps.showPrompt(prompt.message ?? `请输入${prompt.field}`,prompt.title ?? '新增',opts)
+    if (input === null) return false
+    if (!matches(resolveActionDataCapabilities(desc.dataViewKey,ctx).dataSource)) throw Error('新增目标已变化')
   }
-
-  const payload = applyInheritFields({
-    payload: { ...(desc.appendPayload ?? {}) },
-    scope,
-    inheritFields: desc.inheritFields,
-    inheritFieldMap: desc.inheritFieldMap,
-  })
-  return doAppend({ view, payload, idField, desc, notifier })
+  const payload = deepClone(toRaw(desc.appendPayload ?? {}))
+  const row = scope?.row
+  if (row) {
+    for (const field of desc.inheritFields ?? []) payload[field] = deepClone(toRaw(row[field]))
+    for (const [field,source] of Object.entries(desc.inheritFieldMap ?? {})) payload[field] = deepClone(toRaw(row[source]))
+  }
+  if (prompt) payload[prompt.field] = input
+  // 已发新增仍由原视图结算。后续定位、提示与动作只交回原调用。
+  const {dataViewKey} = desc
+  const inherited = (desc.inheritFields?.length ?? 0) > 0 || Object.keys(desc.inheritFieldMap ?? {}).length > 0
+  const parent = inherited && ctx.getDataSource ? ctx.getDataSource() : view
+  const live = () => {
+    try {
+      if (ctx.isCurrent?.() === false || view.destroyed || desc.dataViewKey !== dataViewKey
+        || resolveActionDataCapabilities(dataViewKey,ctx).dataSource !== view) return false
+      view.dataSet?.formalQueryGuard?.()
+      if (!inherited) return true
+      if (!parent || parent.destroyed || scope?.row !== row || (ctx.getDataSource && ctx.getDataSource() !== parent)) return false
+      parent.dataSet?.formalQueryGuard?.()
+      return !!row && parent.rows.includes(row)
+    } catch {return false}
+  }
+  try {
+    return await doAppend({view,payload,idField:desc.idField ?? view.primaryKey,desc,notifier,live})
+  } catch (cause) {
+    if (!live()) return false
+    throw cause
+  }
 }
 
 /**
@@ -230,6 +226,7 @@ async function doAppend(operation: AppendOperation): Promise<boolean> {
       Object.fromEntries(Object.entries(payload).filter(([field]) => field !== view.primaryKey)),
     )
   } else result = await view.addRow(payload)
+  if (!operation.live()) return false
   if (isCrudResult(result) && !result.success) {
     notifier.notify('warning', desc.failureMessage
       ? interpolate(desc.failureMessage, {}, null)

@@ -52,7 +52,7 @@ import {
 } from './executor-helpers'
 
 import {
-  executeAppendRow,
+  executeAppendRow, captureAppendTarget,
   executeDelete,
   captureMutationTarget,
   executePatch,
@@ -496,13 +496,13 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return executeSetField(descriptor, dataSource)
     }
     case 'append-row':
-      return executeAppendRow(descriptor, ctx, scope)
     case 'delete':
     case 'move':
     case 'submit-current-form':
     case 'patch': {
       const execution = {scope, ...(options.confirmedTargets
         ? {confirmed: options.confirmedTargets.get(descriptor) ?? (() => false)} : {})}
+      if (descriptor.action === 'append-row') return executeAppendRow(descriptor, ctx, execution)
       if (descriptor.action === 'submit-current-form') return executeSubmitCurrentForm(descriptor, ctx, execution)
       if (descriptor.action === 'move') return executeMove(descriptor, ctx, execution)
       return descriptor.action === 'delete'
@@ -674,6 +674,10 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
       catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
+    }
+    if (action.action === 'append-row') {
+      try { targets.set(action,captureAppendTarget(action,ctx,scope)) }
+      catch { /* 未选分支可以缺少来源，选中时不得重新认领。 */ }
     }
     if (action.action === 'save-dataset') {
       try { saves.set(action,captureSaveAction(action,ctx)) }

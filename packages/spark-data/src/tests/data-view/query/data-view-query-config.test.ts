@@ -133,6 +133,40 @@ describe('DataView owns query configuration', () => {
     expect(DataViewQuery.capture(parsed)).toEqual({})
     expect(() => DataViewQuery.validateFields(parsed, new Set(['other']))).toThrow('filterLookups')
   })
+  it('rejects stale static option and cascade reads without narrowing displayed rows', async () => {
+    const ds = DataSet.fromJson({dataSetName: 'Queries', scenarioId: 'Queries', tables: {
+      Items: {resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {rows: [{id: 'A'}, {id: 'B'}]}}},
+    }})
+    sets.push(ds)
+    const view = ds.getView('Items')!, completed = vi.fn()
+    await view.refresh()
+    ds.bindFormalQueryGuard(() => {throw Error('retired')})
+    view.events.on('requestCompleted', completed)
+    await expect(view.queryOptionRows({fields: ['id']})).rejects.toThrow('retired')
+    expect(() => view.applyInMemoryCascade({field: 'id', operator: 'eq', value: 'A'})).toThrow('retired')
+    await view.refresh()
+    expect(view.loadingError?.message).toBe('retired')
+    expect(view.rows.map(row => row['id'])).toEqual(['A', 'B'])
+    expect(completed).not.toHaveBeenCalled()
+  })
+
+  it('stops a static completion if the original publication retires on Loaded', async () => {
+    const ds = DataSet.fromJson({dataSetName: 'Queries', tables: {
+      Items: {resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+        views: {default: {rows: [{id: 'A'}]}}},
+    }})
+    sets.push(ds)
+    const view = ds.getView('Items')!, completed = vi.fn()
+    let current = true
+    ds.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+    view.events.on('requestStateChanged', state => {if (state === RequestState.Loaded) current = false})
+    view.events.on('requestCompleted', completed)
+    await view.refresh()
+    expect(current).toBe(false)
+    expect(completed).not.toHaveBeenCalled()
+  })
+
   it('applies lookup filters to static configuration rows and restores all rows on reset', async () => {
     const ds = DataSet.fromJson({dataSetName: 'Queries', scenarioId: 'Queries', tables: {
       Items: {resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],

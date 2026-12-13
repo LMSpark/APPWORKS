@@ -34,6 +34,21 @@ const cascade: DataViewQueryCascade = {parentTable: 'Inputs', parentViewId: 'def
   ]}
 
 describe('query cascade configuration inputs', () => {
+  it('does not apply parent inputs after the page is retired while waiting for a source', async () => {
+    const {ds, child, list} = fixture()
+    child.queryConfig = {...child.queryConfig, autoQuery: false}
+    ds.addCascade({...cascade, inputBindings: [{sourceField: 'key', target: 'queryContext.parentKey'}]})
+    let current = true
+    ds.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+    const original = structuredClone(child.queryContext)
+    const pending = child.requestRefresh({defer: false})
+    current = false
+    await pending
+    expect(child.queryContext).toEqual(original)
+    expect(list).not.toHaveBeenCalled()
+    expect(child.loadingError?.message).toBe('retired')
+  })
+
 
   it('does not take over the successor started during cascade input assignment', async () => {
     const {ds,child,list}=fixture()

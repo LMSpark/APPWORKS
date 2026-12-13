@@ -59,6 +59,7 @@ export class OptionQueryDelegate {
     if (!table || !dataSet || dataSet.destroyed || (!executor && !this.host.isLocalConfiguration())) {
       throw new Error('DATA_VIEW_OPTIONS_UNBOUND: 选项查询需要存活的正式模型查询绑定')
     }
+    dataSet.formalQueryGuard?.()
     const identity = executor ? this.host.queryIdentity() : undefined
     const fields = [...options.fields]
     if (fields.length === 0 || fields.some(field => typeof field !== 'string' || !field
@@ -110,6 +111,7 @@ export class OptionQueryDelegate {
         this.host.replaceLocalFilterRowsOn(temporary, this.host.filteredLocalRowsOn(temporary, parsed?.value, mergedContext))
       }
       if (!isCurrent()) throw new Error('DATA_VIEW_OPTIONS_STALE: 选项来源已改变')
+      dataSet.formalQueryGuard?.()
       return temporary.rows.map(row => {
         const option: DataRow = {}
         for (const field of fields) {

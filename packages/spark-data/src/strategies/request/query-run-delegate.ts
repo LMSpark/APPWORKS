@@ -57,6 +57,10 @@ export class QueryRunDelegate {
     if (this.host.shouldApplyStaticLocalFilter() && !view.queryConfig.parentResult && !view.queryConfig.filterLookups?.length
       && !view.dataSet?.getParentCascades(view.tableName, view.viewId).length) {
       const isScopeCurrent = this.scope.captureQueryScope()
+      try {view.dataSet?.formalQueryGuard?.()} catch (error) {
+        view.rejectCascade(error)
+        return requestId
+      }
       this.host.syncStaticLocalFilterRows()
       this.scope.completeLoadRequest(requestId, isScopeCurrent)
       return requestId
@@ -78,9 +82,11 @@ export class QueryRunDelegate {
       const cascadeFilters: DataViewFilterTree[] = []
       try {
         for (const rel of parents) {
+          ds?.formalQueryGuard?.()
           await this.requestCascadeSource(rel)
           if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
         }
+        ds?.formalQueryGuard?.()
         for (const rel of parents) {
           const cascadeFilter = ds?.resolveCascadeFilter(rel)
           if (cascadeFilter === null) {
@@ -101,6 +107,7 @@ export class QueryRunDelegate {
         isScopeCurrent = trackScope()
         this.host.setRequestState(RequestState.Preparing)
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
+        ds?.formalQueryGuard?.()
       } catch (error) {
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return requestId
         view.rejectCascade(error)

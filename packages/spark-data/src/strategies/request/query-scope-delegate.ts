@@ -47,14 +47,18 @@ export class QueryScopeDelegate {
 
   /** 自动定位与状态通知可同步切换查询。完成事件只属于经过这些通知后仍有效的原查询。 */
   completeLoadRequest(requestId: number, isScopeCurrent: () => boolean, beforeCompleted?: () => void): boolean {
-    if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
+    const canComplete = () => {
+      if (!isScopeCurrent()) return false
+      try {this.host.getView().dataSet?.formalQueryGuard?.(); return true} catch {return false}
+    }
+    if (!this.ownsLoadRequest(requestId, canComplete)) return false
     this.host.applyAutoFirst()
-    if (!this.ownsLoadRequest(requestId, isScopeCurrent)) return false
+    if (!this.ownsLoadRequest(requestId, canComplete)) return false
     this.host.setRequestState(RequestState.Loaded)
-    if (!this.ownsLoadRequest(requestId, isScopeCurrent) || this.host.getView().requestState !== RequestState.Loaded) return false
+    if (!this.ownsLoadRequest(requestId, canComplete) || this.host.getView().requestState !== RequestState.Loaded) return false
     if (beforeCompleted) {
       beforeCompleted()
-      if (!this.ownsLoadRequest(requestId, isScopeCurrent) || this.host.getView().requestState !== RequestState.Loaded) return false
+      if (!this.ownsLoadRequest(requestId, canComplete) || this.host.getView().requestState !== RequestState.Loaded) return false
     }
     this.host.emitRequestCompleted()
     return true

@@ -47,6 +47,38 @@ async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublic
   return {pool, route, runtime}
 }
 
+it('discards a static lookup after the published node retires during option resolution', async () => {
+  const publication = await proof('release-1', () => {})
+  const data = SparkData.createDataSet({dataSetName: 'SCENE', scenarioId: 'SCENE', tables: {
+    Items: {tableName: 'Items', resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      views: {default: {rows: [{id: 'A'}, {id: 'B'}], queryConfig: {filterLookups: [
+        {field: 'id', sourceViewKey: 'SCENE@Users@default', matchField: 'name', valueField: 'code'},
+      ]}}}},
+    Users: {tableName: 'Users', resourceType: 'static-data', columns: [{name: 'code', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [{code: 'A', name: 'Alice'}]}}},
+  }})
+  const {pool, runtime} = await openTool({
+    resolvePageNavigationReceipt: async () => ({state: 'READY', publication, files, assertCurrent() {}}),
+    loadScenario: async () => data,
+  })
+  try {
+    await runtime.load()
+    const view = data.getView('Items')!, source = data.getView('Users')!
+    await view.refresh()
+    const lookup = source.queryOptionRows.bind(source)
+    const read = vi.spyOn(source, 'queryOptionRows').mockImplementation(async input => {
+      const rows = await lookup(input)
+      pool.acceptApplicationNavigation({projectId: 'APP', title: 'App', childPlacement: 'header', items: []})
+      return rows
+    })
+    await view.executeFilter({field: 'id', operator: 'contains', value: 'Alice'})
+    expect(view.loadingError?.message).toContain('蓝图工具绑定已改变')
+    expect(view.rows.map(row => row['id'])).toEqual(['A', 'B'])
+    await view.refresh()
+    expect(read).toHaveBeenCalledOnce()
+  } finally {runtime.dispose()}
+})
+
 it('keeps the displayed list when a published tool loses its binding during a read', async () => {
   const publication = await proof('release-1', () => {})
   const data = SparkData.createDataSet({dataSetName: 'SCENE', scenarioId: 'SCENE', tables: {

@@ -40,6 +40,10 @@
 
 ## 验收标准
 
+2026-12-14 第 259 批（01-01-05-02-01，生产构建本地预览）。主仓 `dcecd1d27579318707baedaa61d5c3688118d872` 运行 `pnpm run build`，扫描 302 个组件，119 个同步、183 个异步。Edge 通过[清单 URL](../../src/services/class-model-artifacts/artifact-urls.ts#L14)读取清单及全部 1,859 个相对 JSON 分片，核对媒体类型、解析及逐文件 SHA-256，与生成数据一致。使用构建后的[知识 Worker](../../src/services/class-model-artifacts/class-model-knowledge.worker.ts)分别初始化 ProjectBlueprint、PageTool、DataSet、DataTable 和 DataView，五次 modelGuide 均返回含原类型名的指南。单企业接配置服务冷登录、应用列表刷新、退出后公共首页刷新通过。未验证线上版本、双企业启用或 AI 全程生成。
+
+本地入口 HTML SHA-256 为 `f135fd6dd6e3d474760f9af05554854528568113405dc153dd78403bcb2b9834`，清单 SHA-256 为 `34cf1eadbd33a4f8446a59e9b5988f6f1e6425db7d64af2c61c3bbd5db0d22ca`。部署方提供实际站点和构建标识后，独立比较在服入口、脚本及模型清单。
+
 装配 A、B 的 X 与 A 的 Y。逐次记录实际生效配置、来源和执行范围。移除可选目录后原正式绑定可运行，缺必要绑定的目标停止。
 
 ## 异常与恢复

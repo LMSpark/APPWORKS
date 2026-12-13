@@ -54,6 +54,7 @@ import {
 import {
   executeAppendRow,
   executeDelete,
+  capturePatchTarget,
   executePatch,
   executeMove,
   executeMessageRow,
@@ -296,7 +297,7 @@ async function runActionDescriptor(
 
     if (control) next.control = control
     if (descriptor.action === 'confirm' && !next.confirmedAssignments) {
-      next.confirmedAssignments = captureAssignments(descriptor, ctx)
+      next.confirmedAssignments = captureAssignments(descriptor, ctx, scope)
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -484,7 +485,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'delete':
       return executeDelete(descriptor, ctx, scope)
     case 'patch':
-      return executePatch(descriptor, ctx, scope)
+      return executePatch(descriptor, ctx, {scope, ...(options.confirmedAssignments
+        ? {confirmed: options.confirmedAssignments.get(descriptor) ?? (() => false)} : {})})
     case 'move':
       return executeMove(descriptor, ctx, scope)
     case 'message-row':
@@ -635,7 +637,7 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
 }
 
 /** 首次确认前保存各分支的赋值目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
-function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext) {
+function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
   const visited = new Set<ActionDescriptor>()
   function capture(action: ActionDescriptor | undefined): void {
@@ -645,11 +647,12 @@ function captureAssignments(root: ShowConfirmAction, ctx: ActionExecutionContext
       capture(action.onConfirm)
       capture(action.onCancel)
     }
-    if (action.action === 'set-field') {
+    if (action.action === 'set-field' || action.action === 'patch') {
       const {dataViewKey, field, idField} = action
       try {
         const view = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
-        const row = view?.currentRow
+        if (action.action === 'patch' && view) targets.set(action, capturePatchTarget(action, view, scope))
+        const row = action.action === 'set-field' ? view?.currentRow : undefined
         if (view && row && !view.destroyed) {
           const primaryKey = view.primaryKey
           const id = row[primaryKey]

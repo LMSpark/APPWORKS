@@ -1112,3 +1112,59 @@ describe('confirmed set-field targets', () => {
       } finally {first.destroy();second.destroy()}
     })
 })
+
+describe('patch delivery targets', () => {
+  it.each(['current','replace','scope','field','key','denied','wrong-id','outer','cancel','confirmed','stable','batch','batch-change'])(
+    'rechecks the original patch after %s', async change => {
+      const ds = createInlineDataSet('Ticket', [{id:0,name:'A',other:1},{id:1,name:'B',other:0}])
+      try {
+        const view = ds.getView('Ticket', 'default')!
+        const scope = {row:view.rows[0]!}
+        view.setCurrentRow(scope.row)
+        const batch = change.startsWith('batch')
+        if (batch) view.setSelectedRows([...view.rows])
+        const edit = vi.spyOn(view,'editRowById').mockImplementation(async () => {
+          if (change === 'batch-change') view.setSelectedRows([])
+          return true
+        })
+        let writable = true
+        vi.spyOn(view,'editActionState').mockReturnValue('enabled')
+        const access = view.fieldAccess.bind(view)
+        vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => ({...access(row,field),
+          read:'masked' as const, write:writable ? 'allowed' as const : 'denied' as const}))
+        const prompt = {field:'name'}
+        const target = batch ? 'selected' as const : ['scope','stable'].includes(change) ? 'scope' as const : 'current' as const
+        const decorated = ['cancel','confirmed'].includes(change)
+        const patch = {action:'patch' as const,target,
+          ...(change === 'wrong-id' ? {idField:'other'} : {}),
+          ...(decorated ? {confirmMessage:'确认修改'} : {}),
+          ...(batch || decorated || change === 'outer' ? {patch:{name:'new'}} : {prompt}),
+          then:{action:'show-message' as const,message:'done'}}
+        const service = createPageService({
+          showPrompt:vi.fn(async () => {
+            if (change === 'stable' || change === 'current') view.setCurrentRow(view.rows[1]!)
+            if (change === 'scope') scope.row = view.rows[1]!
+            if (change === 'replace') view.replaceRows([{id:0,name:'replacement'}])
+            if (change === 'field') prompt.field = 'other'
+            if (change === 'key') scope.row['id'] = 1
+            if (change === 'denied') writable = false
+            return 'new'
+          }),
+          showConfirm:vi.fn(async () => {
+            if (change === 'outer' || change === 'confirmed') view.setCurrentRow(view.rows[1]!)
+            return change !== 'cancel'
+          }),
+        })
+        const ctx = createActionContext({getPageService:()=>service,getDataSource:()=>view})
+        await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:patch} : patch,ctx,{scope})
+        if (decorated) expect(service.showConfirm).toHaveBeenCalledOnce()
+        if (change === 'stable') expect(service.showPrompt).toHaveBeenCalledWith(expect.anything(), expect.anything(), {defaultValue:''})
+        if (change === 'batch-change') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('1/2'), 'warning')
+        if (batch || change === 'stable') expect(edit).toHaveBeenNthCalledWith(1,0,{name:'new'})
+        if (change === 'batch') expect(edit).toHaveBeenNthCalledWith(2,1,{name:'new'})
+        expect(edit).toHaveBeenCalledTimes(change === 'batch' ? 2 : batch || change === 'stable' ? 1 : 0)
+        if (['batch','stable'].includes(change)) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+        else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+      } finally {ds.destroy()}
+    })
+})

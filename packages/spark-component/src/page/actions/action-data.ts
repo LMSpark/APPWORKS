@@ -39,6 +39,7 @@ import type {
 } from './action-types'
 import {
   inferNextRowId,
+  isActionDescriptorPermitted,
   resolveRowId,
   resolveSetFieldRowId,
   resolveRowLabel,
@@ -340,6 +341,52 @@ function resolveStaticPatch(desc: PatchAction): Partial<DataRow> {
   return out
 }
 
+/** 单次更新动作的调用上下文，贯穿独立确认、输入与实际派发。 */
+type PatchExecution = Readonly<{
+  /** 原事件携带的行作用域。仅 scope 目标消费触发行。 */
+  scope: ActionExecutionScope | undefined
+  /** 存在独立确认时，校验当前视图和目标是否仍与首次确认前一致。 */
+  confirmed?: (view: DataView | null) => boolean
+}>
+
+/** 独立确认、输入和逐行提交共用原目标。已完成的行可能因回执替换，只核待发项。 */
+export function capturePatchTarget(desc: PatchAction, view: DataView, scope: ActionExecutionScope | undefined) {
+  const {target, dataViewKey, idField} = desc
+  const primary = view.primaryKey
+  const fields = [...view.effectivePkFields]
+  const prompt = desc.prompt?.field
+  const names = prompt === undefined ? Object.keys(resolveStaticPatch(desc)) : [prompt]
+  const original = resolveActionTargetRows(view, target, scope).rows.map(row => ({
+    row, id: resolveRowId(row, primary), key: view.getPkKey(row), values: fields.map(field => row[field]),
+  }))
+  return (current: DataView | null, index?: number): boolean => {
+    if (view !== current || view.destroyed || view.primaryKey !== primary || desc.target !== target
+      || desc.dataViewKey !== dataViewKey || desc.idField !== idField || (idField !== undefined && idField !== primary)
+      || desc.prompt?.field !== prompt || !original.length || !names.length) return false
+    const keys = view.effectivePkFields
+    if (fields.length !== keys.length || fields.some((field, i) => field !== keys[i])) return false
+    if (prompt === undefined) {
+      const patch = resolveStaticPatch(desc)
+      if (Object.keys(patch).length !== names.length || names.some(name => !Object.hasOwn(patch, name))) return false
+    }
+    const rows = target === 'selected' ? view.selectedRows : resolveActionTargetRows(view, target, scope).rows
+    if (rows.length !== original.length) return false
+    const matches = (i: number) => {
+      const item = original[i]
+      return item?.key !== undefined && item.id !== null && rows[i] === item.row
+        && view.getPkKey(item.row) === item.key && item.row[primary] === item.id
+        && fields.every((field, j) => item.row[field] === item.values[j])
+    }
+    if (index !== undefined) return matches(index)
+    if (target === 'scope') {
+      const membership = {present:false}
+      view.visitRowsDeep(row => { if (row === rows[0]) membership.present = true })
+      if (!membership.present) return false
+    }
+    return rows.every((_, i) => matches(i))
+  }
+}
+
 /**
  * 执行更新行字段动作。
  *
@@ -351,7 +398,7 @@ function resolveStaticPatch(desc: PatchAction): Partial<DataRow> {
 export async function executePatch(
   desc: PatchAction,
   ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
+  {scope, confirmed}: PatchExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
@@ -363,7 +410,20 @@ export async function executePatch(
     return false
   }
 
-  const idField = desc.idField ?? view.primaryKey
+  const idField = view.primaryKey
+  const matches = capturePatchTarget(desc, view, scope)
+  const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
+  const check = () => {
+    if (!matches(currentView()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('patch 原目标或字段已失效')
+  }
+  if (confirmed && !confirmed(view)) throw Error('patch 确认时的目标已失效')
+  check()
+  if (desc.confirmMessage?.trim()) {
+    const confirmMessage = interpolate(desc.confirmMessage, {count:rows.length}, null)
+    if (!await confirmIfNeeded(ctx, {...desc, confirmMessage}, {fallbackMessage:'', fallbackTitle:'确认更新'})) return false
+    check()
+  }
+
 
   // prompt 模式：弹窗输入字段值
   if (desc.prompt) {
@@ -380,7 +440,7 @@ export async function executePatch(
       notifier.notifyError(`当前行缺少主键字段: ${idField}`)
       return false
     }
-    const currentVal = row[desc.prompt.field]
+    const currentVal = view.fieldAccess(row, desc.prompt.field).read === 'visible' ? row[desc.prompt.field] : undefined
     const defaultVal = typeof currentVal === 'string'
       ? currentVal
       : (typeof currentVal === 'number' ? String(currentVal) : '')
@@ -392,6 +452,7 @@ export async function executePatch(
       promptOpts,
     )
     if (result === null) return false
+    check()
     return doUpdate({
       view,
       id,
@@ -411,9 +472,14 @@ export async function executePatch(
 
   if (desc.target === 'selected') {
     let updated = 0
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
+      if (!matches(currentView(), index) || view.editActionState(row) !== 'enabled'
+        || Object.keys(patch).some(field => view.fieldAccess(row, field).write !== 'allowed')) {
+        notifier.notify('warning', `已更新 ${updated}/${rows.length} 条记录，目标或权限变化，已停止后续提交`)
+        return false
+      }
       const id = resolveRowId(row, idField)
-      if (id === null) continue
+      if (id === null) return false
       const r = await view.editRowById(id, patch)
       if (isCrudSuccess(r)) updated += 1
     }

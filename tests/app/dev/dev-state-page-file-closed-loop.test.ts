@@ -1057,6 +1057,7 @@ describe('DevState 页面文件闭环', () => {
         item.decide('accept')
         expect(tool.getFileText('script.js')).toBe('original draft')
         expect(item.description).toBe('派工')
+        expect(item.validation).toContain('未执行')
         expect(state.pageAiReview.value).toEqual([item])
         expect(state.statusMessages.value.some(message=>message.text.includes('需求已变化'))).toBe(true)
         item.decide('reject')
@@ -1124,7 +1125,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView', 'sceneReload', 'sceneUndo', 'sceneStable', 'sceneRevertedReload', 'sceneRevertedStable'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
+  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView', 'sceneReload', 'sceneUndo', 'sceneStable', 'sceneRevertedReload', 'sceneRevertedStable', 'sceneMissing'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
     const pageNode=node('demo-node','Demo',(mode==='missingView'||mode.startsWith('scene'))?'cfg:demo?additionalScenarioIds=OTHER':'cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
     const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -1164,15 +1165,24 @@ describe('DevState 页面文件闭环', () => {
         const file = new ScenarioViewFile('OTHER',source)
         const read = vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}),'getScenarioViews').mockReturnValue(file)
         try {
+          if (mode === 'sceneMissing') read.mockReturnValue(null)
           await startReview()
           const review = state.pageAiReview.value[0]!
+          if (mode === 'sceneMissing') {
+            expect(review.validation).toContain('待核场景：OTHER')
+            review.decide('accept')
+            expect(state.pageAiReview.value[0]).toBe(review)
+            expect(tool.getFileText('rule.json')).toBe('[]')
+            read.mockReturnValue(file)
+            expect(review.validation).toContain('待核场景：OTHER')
+          } else expect(review.validation).toContain('规则引用检查通过')
           if (mode === 'sceneReload' || mode === 'sceneRevertedReload') read.mockReturnValue(new ScenarioViewFile('OTHER',source))
           if (mode === 'sceneUndo') {
             file.setText(source.replace('"1"','"2"'))
             expect(file.undo()).toBe(true)
           }
           review.decide('accept')
-          if (mode.endsWith('Stable')) expect(tool.getFileText('rule.json')).toBe(proposal)
+          if (mode.endsWith('Stable') || mode === 'sceneMissing') expect(tool.getFileText('rule.json')).toBe(proposal)
           else {
             expect(state.pageAiReview.value[0]).toBe(review)
             expect(tool.getFileText('rule.json')).toBe('[]')
@@ -1213,6 +1223,8 @@ describe('DevState 页面文件闭环', () => {
         return
       }
       if (mode === 'revertedCandidate') {
+        expect(review.validation).toContain('规则引用检查失败')
+        expect(review.validation).toContain('OTHER')
         review.decide('accept')
         expect(tool.getFileText('rule.json')).toBe('[]')
         expect(state.pageAiReview.value[0]).toBe(review)

@@ -62,6 +62,7 @@ type PageFileReview = Readonly<{
   name: ProjectBlueprintDomain.PageToolFileName
   before: string
   proposed: string
+  validation: string
   available: () => boolean
   readDraft: () => string | undefined
   decide: (decision: 'accept' | 'modified' | 'reject', reviewedText?: string) => void
@@ -255,6 +256,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
             } catch { return false }
           }
           const item: PageFileReview = { ...candidate, description, nodeId, requestId: result.requestId, available,
+            validation: name === 'rule.json' ? `${result.ruleValidation}。运行验证未执行` : '本轮未执行脚本或样式运行验证',
             readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
             decide(decision, reviewedText) {
             if (!reviews.value.includes(item) || !available()) return
@@ -284,7 +286,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                     if (decision === 'accept' && sceneChecks.get(id)?.() === false) {
                       throw new Error('场景配置已变化，请拒绝旧候选后重新生成')
                     }
-                    return workspace.getScenarioViews(id)?.value
+                    const config = workspace.getScenarioViews(id)?.value
+                    if (!config) throw new Error(`待核场景：${id}，请加载场景后重新审查`)
+                    return config
                   },
                 })
               }

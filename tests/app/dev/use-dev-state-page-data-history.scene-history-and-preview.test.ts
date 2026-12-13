@@ -845,7 +845,7 @@ describe('tool and shared scenario editing owners',()=>{
      state.notifyExternalDataViewChanged()
      if(mode==='review'){
       pending.mockImplementation(()=>reviewing.value?[{description:'工单',name:'script.js',nodeId:'orders-page-node',requestId:'review',
-       before:'',proposed:'return 1',available:()=>true,readDraft:()=>'',decide:vi.fn()}]:[])
+       before:'',proposed:'return 1',validation:'未执行',available:()=>true,readDraft:()=>'',decide:vi.fn()}]:[])
       state.pageDesignAiRunning.value=false
      }
      await wrapper.setProps({refreshToken:1})

@@ -33,6 +33,7 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
     <section v-for="{ item, draft } in reviewRows" :key="`${item.requestId}:${item.name}`" class="page-design-pane__review">
       <h3>审查 {{ item.name }}</h3>
       <p>节点 {{ item.nodeId }} · 请求 {{ item.requestId }} · 仅调整本地草稿</p>
+      <p>候选生成时：{{ item.validation }}</p>
       <details><summary>本次需求原文</summary><pre>{{ item.description }}</pre></details>
       <details><summary>运行前原稿</summary><pre>{{ item.before }}</pre></details>
       <details><summary>AI 候选</summary><pre>{{ item.proposed }}</pre></details>

@@ -106,6 +106,8 @@ userMessage?: string
 export type PageDesignAiRunResult = {
   /** 人工采纳前复核原蓝图与场景，不恢复已结束的 AI 编辑会话。 */
   assertReviewTarget: (name: PageToolFileName) => void
+  /** 原请求候选的静态引用检查记录，不代表预览或发布结果。 */
+  ruleValidation: string
   requestId: string
   scenarioId?: string
   delivery: AiDeliveryResult
@@ -237,6 +239,8 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
   })
 
   let ruleFailure: Error | undefined
+  let ruleValidation = '规则引用检查未执行'
+  const missingScenes = new Set<string>()
   const captureCandidates = () => Object.freeze(Array.from(before).flatMap(([name, original]) => {
       const proposed = written.get(name)
       return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
@@ -279,12 +283,19 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
         const candidate = inEditor ? page : new PageTool({pageId})
         if (!inEditor) candidate.hydrateFileText('rule.json', rule)
         resolvePageToolCall(candidate, node?.navigation?.target ?? '', {
-          mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig: command.readScenarioConfig,
+          mainScenarioId: node?.dataSpace?.scenarioId,
+          readScenarioConfig: id => {
+            const config = command.readScenarioConfig?.(id)
+            if (!config) missingScenes.add(id)
+            return config
+          },
         })
+        ruleValidation = missingScenes.size ? `规则引用检查未完成，待核场景：${[...missingScenes].join('、')}` : '规则引用检查通过'
       } catch (error) {
         if (inEditor) throw error
         // 脱离工作稿的候选不会自动保存。保留拒绝和人工修正，不放行原规则。
         ruleFailure = error instanceof Error ? error : new Error(String(error))
+        ruleValidation = `规则引用检查失败：${ruleFailure.message}`
       }
     }
   } catch (error) {
@@ -326,6 +337,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
       .filter(isPageToolFileName)
 
     return {
+      ruleValidation,
       assertReviewTarget(name) {
         assertReviewTarget()
         if (name === 'rule.json' && ruleFailure) throw ruleFailure

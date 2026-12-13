@@ -19,7 +19,7 @@ AI用途：需要理解 field text 的实际渲染结构、slot/toolbar/状态�
       <el-input
         :model-value="typeof fieldValue === 'string' ? fieldValue : (fieldValue == null ? '' : String(fieldValue))"
         :disabled="!isCurrentFieldEditable"
-        :placeholder="placeholder"
+        :placeholder="isCurrentFieldMasked && !isCurrentFieldEditable ? currentDisplayValue : placeholder"
         :clearable="clearable"
         :maxlength="maxlength"
         :type="showPassword ? 'password' : 'text'"
@@ -65,7 +65,7 @@ const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<stri
   emitUpdate: value => emitFieldValueUpdate(emit, value),
 })
 
-const { fieldValue, isCurrentFieldEditable } = permission
+const { fieldValue, isCurrentFieldEditable, isCurrentFieldMasked, currentDisplayValue } = permission
 
 const resolvedPrefixIcon = computed((): Component | null => {
   const name = props.prefixIcon

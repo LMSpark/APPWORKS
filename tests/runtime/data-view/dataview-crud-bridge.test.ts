@@ -11,7 +11,7 @@ import { isActionDescriptorDisabled } from '../../../packages/spark-component/sr
 import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
 import { nodeToActionDescriptor } from '../../../packages/spark-component/src/page/actions/node-to-descriptor'
 import { createBaseCrudMethods } from '../../../packages/spark-component/src/components/containers/support/crud/base-crud-methods'
-import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
+import { DataSpaceQueryTable, DataSpaceRequest } from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
 import type {
   ActionExecutionContext,
@@ -674,7 +674,7 @@ describe('query-backed pending change discard', () => {
   })
 })
 
-async function createMessageDataView() {
+async function createMessageDataView(editable = false) {
   const dataSet = SparkData.createDataSet({ dataSetName: 'MessageDS', scenarioId: 'SCENE', tables: {
     Users: { tableName: 'Users', modelBinding: { modelId: 'MODEL', modelName: 'Users' },
       columns: [
@@ -691,13 +691,22 @@ async function createMessageDataView() {
   const result = new DataSpaceQueryContext({ identity: table.identity, scope, readScope: () => scope,
     snapshot: table.applyResult({ Result: { primaryKeyField: 'id', allowAdd: false, data: { Items: [
       { id: 1, name: 'Alice', secret: 'hidden-secret', mobile: '13800000000', count: 0, active: false,
-        lingma_sys_key: 'private-token', lingma_sys_params: { e: [], r: [], h: ['secret'], m: ['mobile'], d: false } },
+        lingma_sys_key: 'private-token', lingma_sys_params: { e: editable ? ['name','secret'] : [], r: editable ? ['secret'] : [], h: ['secret'], m: ['mobile'], d: false } },
     ], Count: 1 } } }),
   })
-  view.bindQueryExecutor({ executeQuery: async () => result })
+  const http = createRequest()
+  const requests = vi.spyOn(http,'request').mockImplementation(async config=>{
+    config.onTransportAttempt?.(false)
+    throw Error('fixture transport stopped')
+  })
+  const request = new DataSpaceRequest({http,readScope:()=>({token:scope,headers:{}})})
+  view.bindQueryExecutor({executeQuery: async () => result, ...(editable ? {save: async command => {
+    await request.save({...command,changes:command.changes.map(change=>({...change,context:result}))})
+    throw Error('unexpected transport completion')
+  }} : {})})
   await view.loadFromServer()
   view.setCurrentRowById(1)
-  return { dataSet, view, invalidate: () => { scope = 'another identity' } }
+  return { dataSet, view, requests, invalidate: () => { scope = 'another identity' } }
 }
 
 describe('message-row original query permissions', () => {
@@ -1172,4 +1181,45 @@ it.each(['refresh','show-message'])('isolates pending refresh feedback when only
     expect(service.showMessage).toHaveBeenCalledWith('live','success')
     expect(service.showMessage).toHaveBeenCalledWith('live done',follow === 'refresh' ? 'success' : 'warning')
   } finally {resume();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+})
+
+it.each([
+  {field:'name',value:'updated'}, {field:'name',value:''}, {field:'secret',value:'new-entry'},
+])('submits only the edited field in a mixed-permission form ($field=$value)',async ({field,value})=>{
+  const {dataSet,view,requests} = await createMessageDataView(true)
+  const edit = vi.spyOn(view,'editRowById')
+  const service = createPageService()
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+    pageService:service,global:{plugins:[ElementPlus]},slots:{default:()=>[
+      ...['count','secret','mobile','name'].map(dataField=>h(FieldText,{dataViewKey:'Users@default',dataField})),
+      h(RendererButton,{type:'r-button',action:'submit-current-form'}),
+    ]}})
+  try {
+    await flushPromises()
+    const row = view.currentRow!
+    expect(view.fieldAccess(row,'secret')).toMatchObject({required:true,read:'invisible'})
+    expect(view.fieldAccess(row,'mobile').read).toBe('masked')
+    expect(view.fieldAccess(row,'count')).toMatchObject({read:'visible',write:'denied'})
+    const inputs = wrapper.findAll('input')
+    const displayed = [wrapper.text(),...inputs.map(input=>input.element.value)].join('|')
+    const masked = inputs.find(input=>input.element.placeholder === '••••')
+    expect(masked?.element.disabled).toBe(true)
+    expect(masked?.element.value).toBe('')
+    expect(displayed).toContain('0')
+    expect(displayed).toContain('Alice')
+    expect(displayed+wrapper.html()).not.toMatch(/hidden-secret|13800000000|private-token/)
+    const writable = inputs.filter(input=>!input.element.disabled && !input.element.readOnly)
+    expect(writable.map(input=>input.element.value)).toEqual(['','Alice'])
+    await writable[field === 'secret' ? 0 : 1]!.setValue(value)
+    expect(view.getEditingPatch(1)).toEqual({[field]:value})
+    await wrapper.get('button').trigger('click')
+    await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{[field]:value}))
+    expect(service.showMessage).toHaveBeenCalledWith('已应用表单改动','success')
+    expect(requests).not.toHaveBeenCalled()
+    await expect(dataSet.saveChanges()).rejects.toThrow('fixture transport stopped')
+    expect(requests).toHaveBeenCalledTimes(1)
+    expect(requests.mock.calls[0]?.[0].data).toEqual([{TableName:'Users',CrudModel:{Added:[],Deleted:[],Changed:[
+      {id:1,[field]:value,lingma_sys_key:'private-token'},
+    ]}}])
+  } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })

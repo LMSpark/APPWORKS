@@ -26,7 +26,7 @@ type AiViewResource = Readonly<{
   candidateViewKey:string
   resultViewKey:string
 }>
-type ResultStatus='待写入'|'写入中'|'已写入'|'失败'|'结果未知'|'待回读'
+type ResultStatus='已拒绝'|'待写入'|'写入中'|'已写入'|'失败'|'结果未知'|'待回读'
 
 const textColumn = (field:string,label:string,minWidth:number):SparkNode =>
   ({type:'r-text',props:{field,label,readonly:true,minWidth,sortable:false,showOverflowTooltip:true}})
@@ -95,14 +95,27 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
 
   const treeAiCandidateRows=computed(()=>{void viewRevision.value;return treeAiPreview.value?resources?.candidate.rows??[]:[]})
   const formAiPreviewItems=computed(()=>{void viewRevision.value;return formAiPreview.value?resources?.candidate.rows??[]:[]})
-  // 批次按固定顺序逐项提交，只有 owner 返回原候选键才推进续办位置。
+  // 按原顺序跳过拒绝项，只有 owner 返回原候选键才计入已确认。
   // 按候选顺序保留本批实际发出的值，已写入项不再从可变编辑行重建。
   const submitted:BlueprintAiDraft[]=[]
-  const confirmedCount=ref(0)
+  const confirmedIds=ref(new Set<string>())
+  const rejectedIds=ref(new Set<string>())
   const pendingCandidateId=ref<string>()
   let suspended:TreeAiPreviewMeta|undefined
   const receiptOnly=ref(false)
-  const treeAiCreated=computed(()=>confirmedCount.value)
+  const treeAiCreated=computed(()=>confirmedIds.value.size)
+  const nextCandidate=computed(()=>treeAiPreview.value?.candidateIds.find(id=>!confirmedIds.value.has(id)&&!rejectedIds.value.has(id)))
+
+  function toggleCandidate(id:string):void{
+    const preview=treeAiPreview.value
+    if(!preview||!preview.candidateIds.includes(id)||treeAiConfirming.value||pendingCandidateId.value
+      ||receiptOnly.value||confirmedIds.value.has(id))return
+    if(rejectedIds.value.delete(id))setResult(id,'待写入')
+    else{
+      rejectedIds.value.add(id)
+      setResult(id,'已拒绝','本次不写入')
+    }
+  }
 
   const refreshReview=()=>{viewRevision.value++}
   // 候选原行保留 AI 建议。编辑按候选键读取，原次核验和已写入项只比较当时提交的值。
@@ -113,7 +126,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     return treeAiPreview.value.candidateIds.map((id,index)=>{
       const row=view.rows[index]
       if(row?.['candidateId']!==id)return []
-      const locked=index<confirmedCount.value||pendingCandidateId.value===id
+      const locked=confirmedIds.value.has(id)||pendingCandidateId.value===id
       const draft=locked?submitted[index]:view.getEditingRow(id)
       if(!draft)return []
       return BLUEPRINT_AI_FORM_LABELS.flatMap(([field,label])=>{
@@ -133,7 +146,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     suspended=undefined
     receiptOnly.value=false
     submitted.length=0
-    confirmedCount.value=0
+    confirmedIds.value.clear()
+    rejectedIds.value.clear()
     pendingCandidateId.value=undefined
     const current=resources
     if(!current)return
@@ -353,12 +367,19 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
         input.error.value='蓝图候选与结果行不完整或顺序已变化，请重新核对'
         return
       }
+      const acceptedCount=ids.length-rejectedIds.value.size
       // 确认前允许编辑。异步保存期间的修改须由用户再次确认。
       const readRow=(row:DataRow)=>current.candidate.getEditingRow(String(row['candidateId']))??row
       const confirmed=current.candidate.rows.map(row=>({...readRow(row)}))
       const validateBatch=()=>{
         try{
-          parseBlueprintAiRows(JSON.stringify({rows:confirmed.map((row,index)=>index<confirmedCount.value?submitted[index]:readCandidateDraft(row))}))
+          const rows=confirmed.flatMap((row,index)=>{
+            const id=ids[index]
+            if(!id||row['candidateId']!==id)throw new Error('候选身份已变化，请重新核对')
+            if(rejectedIds.value.has(id))return []
+            return [confirmedIds.value.has(id)?submitted[index]:readCandidateDraft(row)]
+          })
+          parseBlueprintAiRows(JSON.stringify({rows}))
           return true
         }catch(cause){
           input.error.value=toErrorMessage(cause)
@@ -373,7 +394,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
           input.error.value='蓝图候选或结果行已变化，请重新核对'
           return
         }
-        if(index<confirmedCount.value){
+        if(rejectedIds.value.has(candidateId))continue
+        if(confirmedIds.value.has(candidateId)){
           if(progress['status']!=='已写入')setResult(candidateId,'已写入',`正式节点 ${candidateId}`)
           continue
         }
@@ -404,7 +426,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
           if(request!==revision)return
           if(nodeId!==candidateId)throw new Error('正式节点与原候选身份不一致')
           pendingCandidateId.value=undefined
-          confirmedCount.value=index+1
+          confirmedIds.value.add(candidateId)
           setResult(candidateId,'已写入',`正式节点 ${nodeId}`)
         }catch(cause){
           if(request!==revision)return
@@ -423,8 +445,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
           }
           setResult(candidateId,unknown?'结果未知':'失败',toErrorMessage(cause))
           input.error.value=unknown
-            ?`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，第 ${candidate['candidateOrder']} 项结果未知：${toErrorMessage(cause)}；请再次确认核验原候选`
-            :`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，其余未写入：${toErrorMessage(cause)}；可再次确认继续`
+            ?`AI 草案已写入 ${treeAiCreated.value}/${acceptedCount} 个节点，第 ${candidate['candidateOrder']} 项结果未知：${toErrorMessage(cause)}；请再次确认核验原候选`
+            :`AI 草案已写入 ${treeAiCreated.value}/${acceptedCount} 个节点，其余未写入：${toErrorMessage(cause)}；可再次确认继续`
           return
         }
         if(suspended===preview){
@@ -434,20 +456,21 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
           return
         }
         if(!input.isLive(context,preview.parentNodeId??'')){
-          input.error.value=`蓝图上下文已变化，AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点后停止`
+          input.error.value=`蓝图上下文已变化，AI 草案已写入 ${treeAiCreated.value}/${acceptedCount} 个节点后停止`
           return
         }
         // 创建成功后 owner 会重读蓝图。只更新查询凭据，保留原需求和父节点依据。
-        if(treeAiCreated.value<current.candidate.rows.length){
+        if(treeAiCreated.value<acceptedCount){
           try{preview.renewQuery()}catch{input.error.value='蓝图查询已失效，请重新生成剩余草案';return}
         }
       }
-      if(!matchesBatch()||treeAiCreated.value!==ids.length){
+      if(!matchesBatch()||treeAiCreated.value!==acceptedCount){
         input.error.value='蓝图候选写入结果不完整，请核对原提交'
         return
       }
-      if(preview.parentNodeId!==null)input.expand(preview.parentNodeId)
-      input.notice.value=`已写入 ${current.candidate.rows.length} 个下一级蓝图节点`
+      if(acceptedCount && preview.parentNodeId!==null)input.expand(preview.parentNodeId)
+      const rejected=rejectedIds.value.size?`，已拒绝 ${rejectedIds.value.size} 项`:''
+      input.notice.value=`已写入 ${acceptedCount} 个下一级蓝图节点${rejected}`
       input.error.value=''
       clearViews()
       treeAiPreview.value=undefined
@@ -559,7 +582,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   onScopeDispose(()=>{resetAi();releaseResources()})
 
   return {
-    receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiChanges,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
+    confirmedIds,rejectedIds,nextCandidate,toggleCandidate,receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiChanges,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
     aiCandidateViewKey,aiResultViewKey,pendingCandidateId,formFields:BLUEPRINT_AI_FORM_LABELS,
     resultColumns:BLUEPRINT_AI_RESULT_COLUMNS,openTreeAi,generateTreeAi,confirmTreeAi,generateFormAi,confirmFormAi,cancelAi,
   }

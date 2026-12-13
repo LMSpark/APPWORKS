@@ -174,6 +174,49 @@ describe('application function page AI and prototype', () => {
     await flushPromises()
   })
 
+  it.each(['middle','all','restore','retry'])('reviews individual blueprint candidates by original key (%s)',async mode=>{
+    fixtureState.createChild='enabled'
+    const ctx=await setup({nodeId:'NODE-1'})
+    const {page,state,wrapper,save}=ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx,'requirement','three modules')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:['First','Middle','Last'].map(name=>aiDraft(name))}))
+    await page.ai.generateTreeAi()
+    await flushPromises()
+    const ids=page.ai.treeAiPreview.value!.candidateIds
+    const toggle=async (order:number,label='拒绝此项')=>{
+      const panel=wrapper.get(`[data-candidate-order="${order}"]`)
+      const button=panel.findAll('button').find(item=>item.text()===label)
+      expect(button).toBeDefined()
+      await button!.trigger('click')
+      await flushPromises()
+    }
+    const view=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    if(mode!=='restore')view.updateEditingValue(ids[1]!,'capabilityName','First')
+    await toggle(2)
+    if(mode==='restore')await toggle(2,'恢复此项')
+    if(mode==='all'){await toggle(1);await toggle(3)}
+    const submit=state.saveBlueprintModuleCandidate
+    if(mode==='retry'){
+      const original=submit.getMockImplementation()!
+      submit.mockImplementationOnce(original).mockRejectedValueOnce(new Error('未提交'))
+    }
+    await page.ai.confirmTreeAi()
+    if(mode==='retry'){
+      expect(page.ai.treeAiCreated.value).toBe(1)
+      expect(page.error.value).toContain('1/2')
+      page.ai.toggleCandidate(ids[0]!)
+      expect(page.ai.rejectedIds.value.has(ids[0]!)).toBe(false)
+      await page.ai.confirmTreeAi()
+    }
+    expect(submit.mock.calls.map(([item])=>item.candidateId)).toEqual(
+      mode==='all'?[]:mode==='restore'?ids:mode==='retry'?[ids[0],ids[2],ids[2]]:[ids[0],ids[2]])
+    if(mode==='all')expect(save).not.toHaveBeenCalled()
+    if(mode!=='restore')expect(page.notice.value).toContain(mode==='all'?'已拒绝 3 项':'已拒绝 1 项')
+    expect(page.ai.treeAiPreview.value).toBeUndefined()
+  })
+
   it('writes confirmed tree drafts under the selected parent and resumes after a partial failure', async () => {
     fixtureState.createChild = 'enabled'
     const ctx = await setup({nodeId: 'NODE-1'})
@@ -279,6 +322,8 @@ describe('application function page AI and prototype', () => {
     await flushPromises()
     expect(ctx.wrapper.get('[data-candidate-order="1"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(0)
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
+    page.ai.toggleCandidate(candidateId)
+    expect(page.ai.rejectedIds.value.size).toBe(0)
 
     const candidates=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
     expect(candidates.updateRowById(candidateId,{capabilityName:'Tampered'})).toBe(true)

@@ -232,15 +232,17 @@
     <RendererDialog v-if="treeAiPreview" :model-value="true" :title="receiptOnly ? '核验原 AI 候选' : '确认写入 AI 蓝图节点'" width="760px" @update:model-value="cancelAi">
       <DisplayAlert :description="`生成时的需求：${treeAiPreview.requirement}`" alert-type="info" />
       <DisplayAlert v-if="receiptOnly" alert-type="info"
-        :description="`原候选：${treeAiPreview.candidateIds[treeAiCreated]} · 父节点：${treeAiPreview.parentNodeId ?? '应用根层'}。仅核验原提交，剩余节点已取消。`" />
-      <DisplayAlert v-else :description="`“${treeAiPreview.parentLabel}”下共 ${treeAiCandidateRows.length} 个候选节点，已回读确认 ${treeAiCreated} 个。取消不会写入剩余节点。`" alert-type="info" />
+        :description="`原候选：${pendingCandidateId} · 父节点：${treeAiPreview.parentNodeId ?? '应用根层'}。仅核验原提交，剩余节点已取消。`" />
+      <DisplayAlert v-else :description="`“${treeAiPreview.parentLabel}”下共 ${treeAiCandidateRows.length} 个候选节点，已回读确认 ${treeAiCreated} 个，已拒绝 ${rejectedIds.size} 项。取消不会写入剩余节点。`" alert-type="info" />
       <DisplayAlert v-if="error" :description="error" alert-type="error" />
       <template v-if="!receiptOnly && aiCandidateViewKey">
-        <details v-for="(id,index) in treeAiPreview.candidateIds" :key="id" :data-candidate-order="index+1" :open="index===treeAiCreated">
-          <summary>第 {{ index+1 }} 项 · AI 建议 {{ treeAiCandidateRows[index]?.['candidateLabel'] }}</summary>
+        <details v-for="(id,index) in treeAiPreview.candidateIds" :key="id" :data-candidate-order="index+1" :open="id===nextCandidate">
+          <summary>第 {{ index+1 }} 项 · AI 建议 {{ treeAiCandidateRows[index]?.['candidateLabel'] }}{{ rejectedIds.has(id) ? '（已拒绝）' : '' }}</summary>
+          <RendererButton v-if="!confirmedIds.has(id) && !pendingCandidateId" :disabled="treeAiConfirming"
+            :label="rejectedIds.has(id) ? '恢复此项' : '拒绝此项'" @click="toggleCandidate(id)" />
           <p>父节点 {{ treeAiPreview.parentNodeId ?? '应用根层' }} · 候选 {{ id }}</p>
           <div v-if="treeAiChanges[index]?.length">
-            <strong>{{ index < treeAiCreated || id === pendingCandidateId ? '原提交与 AI 建议的差异' : '人工修改' }}</strong>
+            <strong>{{ confirmedIds.has(id) || id === pendingCandidateId ? '原提交与 AI 建议的差异' : '人工修改' }}</strong>
             <p v-for="change in treeAiChanges[index]" :key="change.field" :data-change-field="change.field">
               {{ change.label }}：{{ change.before || '（空）' }} → {{ change.after || '（空）' }}
             </p>
@@ -249,7 +251,7 @@
             <summary>查看 AI 原始建议</summary>
             <p v-for="[field,label] in formFields" :key="field">{{ label }}：{{ treeAiCandidateRows[index]?.[field] }}</p>
           </details>
-          <RendererForm v-if="index >= treeAiCreated && id !== pendingCandidateId"
+          <RendererForm v-if="!confirmedIds.has(id) && !rejectedIds.has(id) && id !== pendingCandidateId"
             :data-view-key="aiCandidateViewKey" :context-row-id="id" :auto-columns="false"
             :show-data-view-meta="false" :grid-columns="2">
             <FieldTextarea v-for="[field,label] in formFields" :key="field"
@@ -263,7 +265,7 @@
         :auto-columns="false" :show-data-view-meta="false" :show-pagination="false" max-height="220px" />
       <template #footer>
         <RendererButton label="取消" :disabled="treeAiConfirming" @click="cancelAi" />
-        <RendererButton :label="receiptOnly ? '核验原提交' : '确认写入'" button-type="primary" :loading="treeAiConfirming" @click="confirmTreeAi" />
+        <RendererButton :label="receiptOnly ? '核验原提交' : nextCandidate ? '确认写入' : '完成审查'" button-type="primary" :loading="treeAiConfirming" @click="confirmTreeAi" />
       </template>
     </RendererDialog>
 
@@ -419,6 +421,7 @@ const {
 const {canOpen: canOpenDimensionSource, disabledReason: dimensionSourceReason, open: dimensionSourceOpen, openEditor: openDimensionSource} = dimensionSource
 
 const {
+  confirmedIds, rejectedIds, nextCandidate, toggleCandidate,
   receiptOnly, treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiChanges, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
   aiCandidateViewKey, aiResultViewKey, pendingCandidateId, formFields, resultColumns,
   openTreeAi, generateTreeAi, confirmTreeAi, generateFormAi, confirmFormAi, cancelAi,

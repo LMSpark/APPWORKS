@@ -30,6 +30,31 @@ describe('pageDesign save scope input', () => {
     expect(readPageDesignRunContext('orders')).toBeUndefined()
   })
 
+  it.each([null, 'false', [], {style:'false'}, {script:0}].map(value => ({value})))(
+    'rejects invalid limits without replacing the bound request $value', ({value}) => {
+      bindPageDesignRunContext('orders', {pageId:'orders', allowedOperations:{style:false}})
+      try {
+        const incoming = {pageId:'orders'}
+        Reflect.set(incoming, 'allowedOperations', value)
+        expect(() => bindPageDesignRunContext('orders', incoming))
+          .toThrow('PAGE_DESIGN_OPERATION_INVALID')
+        expect(readPageDesignRunContext('orders')?.allowedOperations?.style).toBe(false)
+      } finally { clearPageDesignRunContext('orders') }
+    },
+  )
+
+  it('keeps the original operation limits in the bound request', () => {
+    const allowedOperations = {style:false}
+    bindPageDesignRunContext('orders', {pageId:'orders', allowedOperations})
+    try {
+      allowedOperations.style = true
+      const current = readPageDesignRunContext('orders')
+      expect(current?.allowedOperations?.style).toBe(false)
+      expect(Object.isFrozen(current)).toBe(true)
+      expect(Object.isFrozen(current?.allowedOperations)).toBe(true)
+    } finally { clearPageDesignRunContext('orders') }
+  })
+
   it('copies and freezes the run-scoped delivery selection', () => {
     const names:PageToolFileName[] = ['script.js']
     bindPageDesignRunContext('orders', { pageId:'orders', deliverySaveFileNames:names })

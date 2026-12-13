@@ -15,6 +15,7 @@ import {
   type AiDeliveryPort,
 } from '@/services/ai/ai-delivery-port'
 import {
+  capturePageDesignOperations,
   isPageDesignDataSetOnlyMode,
   type PageDesignAllowedOperations,
 } from '@/services/page-design/page-design-gates'
@@ -62,8 +63,8 @@ export function createPageDesignInlineDeliveryPort(options: PageDesignInlineDeli
   return createPageDesignDeliveryPort({
     mode,
     shouldSave: options.autoSave,
-    ...(options.saveFileNames === undefined ? {} : { saveFileNames: options.saveFileNames }),
-    ...(options.allowedOperations === undefined ? {} : { allowedOperations: options.allowedOperations }),
+    ...(options.saveFileNames === undefined ? {} : { saveFileNames: Object.freeze([...options.saveFileNames]) }),
+    ...(options.allowedOperations === undefined ? {} : { allowedOperations: capturePageDesignOperations(options.allowedOperations) }),
     ...(options.savePageFile === undefined ? {} : {savePageFile:options.savePageFile}),
   })
 }

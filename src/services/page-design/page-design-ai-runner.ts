@@ -43,6 +43,7 @@ import { createDefinitionDrafts } from './page-design-definition-drafts'
 import { createPageDesignInlineDeliveryPort } from '@/services/page-design/page-design-inline-delivery'
 import {
   bindPageDesignRunContext,
+  capturePageDesignOperations,
   clearPageDesignRunContext,
   readPageDesignRunContext,
 } from '@/services/page-design/page-design-gates'
@@ -141,11 +142,12 @@ export async function runPageDesignAiSession(input: PageDesignAiRunCommand): Pro
 }
 
 async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
-  const { scenarioId, ...request } = input
+  const { scenarioId, allowedOperations, ...request } = input
+  const limits = allowedOperations === undefined ? undefined : capturePageDesignOperations(allowedOperations)
   const command = {
     ...request,
-    ...(scenarioId === undefined || input.allowedOperations?.dataSet === false ? {} : { scenarioId }),
-    ...(input.allowedOperations === undefined ? {} : { allowedOperations: Object.freeze({ ...input.allowedOperations }) }),
+    ...(scenarioId === undefined || limits?.dataSet === false ? {} : { scenarioId }),
+    ...(limits === undefined ? {} : { allowedOperations: limits }),
     ...(input.deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames: Object.freeze([...input.deliverySaveFileNames]) }),
   }
   const requestId = command.requestId?.trim() ?? crypto.randomUUID()

@@ -11,6 +11,7 @@
 import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 import { PAGE_TOOL_FILE_NAMES } from '@spark-appworks/spark-project-model'
+import { isRecord } from '@spark-appworks/spark-utils'
 import { normalizeToolName } from '../tool-name-shared'
 import type {
   PageToolFileName,
@@ -35,6 +36,20 @@ export type PageDesignAllowedOperations = Readonly<{
 const PAGE_DESIGN_OPERATION_KEYS:ReadonlyArray<keyof PageDesignAllowedOperations>=[
   'nodeTree','dataSet','script','style','blueprint',
 ]
+
+/** 逐域固定原请求的限制，保留未指定域的既有语义，也读取宿主访问器声明的限制。 */
+export function capturePageDesignOperations(input: unknown): PageDesignAllowedOperations {
+  if (!isRecord(input)) throw new Error('PAGE_DESIGN_OPERATION_INVALID: 操作范围必须是对象')
+
+  const limits: Partial<Record<keyof PageDesignAllowedOperations, boolean>> = {}
+  for (const key of PAGE_DESIGN_OPERATION_KEYS) {
+    const value = input[key]
+    if (value === undefined) continue
+    if (typeof value !== 'boolean') throw new Error(`PAGE_DESIGN_OPERATION_INVALID: ${key} 必须是布尔值`)
+    limits[key] = value
+  }
+  return Object.freeze(limits)
+}
 
 /** 页面设计运行上下文：绑定到 requestId，控制本次 run 的操作域与输出约束 */
 export type PageDesignRunContext = Readonly<{
@@ -73,8 +88,9 @@ export function bindPageDesignRunContext(requestId: string, context: PageDesignR
   }
   if (!context.pageId.trim()) throw new Error('pageDesign run context requires pageId')
   const deliverySaveFileNames = normalizeDeliverySaveFileNames(context.deliverySaveFileNames)
-  pageDesignRunContexts.set(normalized, { ...context,
-    ...(deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames }) })
+  pageDesignRunContexts.set(normalized, Object.freeze({ ...context,
+    ...(context.allowedOperations === undefined ? {} : {allowedOperations: capturePageDesignOperations(context.allowedOperations)}),
+    ...(deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames }) }))
 }
 
 export function clearPageDesignRunContext(requestId: string): void {

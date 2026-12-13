@@ -223,6 +223,28 @@ describe('pageDesign inline delivery',()=>{
     } finally {owner.dispose()}
   })
 
+  it.each(['files', 'permission'])('keeps initial delivery scope after changing %s', async mode => {
+    const owner = createFileOwner()
+    try {
+      await owner.bind('script.js')
+      await owner.bind('style.css')
+      owner.page.setFileText('script.js', 'new script')
+      owner.page.setFileText('style.css', 'new style')
+      const names: PageToolFileName[] = ['script.js']
+      const operations = {style: mode === 'files'}
+      if (mode === 'permission') names.push('style.css')
+      const port = createPageDesignInlineDeliveryPort({autoSave:true, saveFileNames:names, allowedOperations:operations})
+      if (mode === 'files') names.push('style.css')
+      else operations.style = true
+      const context = {editor:owner.workspace, pageId:'PAGE', savePageFile:owner.savePageFile}
+      const report = await port.rollback?.(context, new Error('review'))
+      expect((await port.save(context)).status).toBe('saved')
+      expect(owner.uploads.mock.calls.map(([call]) => call.fileName)).toEqual(['script.js'])
+      expect(owner.files.get('APP/PAGE/style.css')).toBe('base')
+      if (mode === 'files') expect(report?.artifacts).toEqual([{kind:'page-file',name:'script.js',status:'dirty'}])
+    } finally { owner.dispose() }
+  })
+
   it('commits only the explicitly scoped dirty ProjectToolFile DataView and leaves other files pending',async()=>{
     const owner=createFileOwner()
     try{

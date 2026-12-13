@@ -88,6 +88,10 @@ describe('native system page dirty sources', () => {
     wrappers.push(sourceHost)
     await router.push('/clean')
     await flushPromises()
+    expect(() => dynamic.assertSystemPageClean(first.instanceId)).toThrow('待核验')
+    await tabs!.closeTab(second.instanceId)
+    expect(dynamic.getSystemPageInstanceById(second.instanceId)).toBeUndefined()
+    expect(dynamic.getSystemPageInstanceById(first.instanceId)?.isDirty).toBe(true)
     expect(() => tabs!.setMode('single')).toThrow('未保存')
     await expect(tabs!.closeOthers(tabs!.activeTab.value)).rejects.toThrow('未保存')
     dirty.value = false

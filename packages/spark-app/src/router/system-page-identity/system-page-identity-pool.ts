@@ -35,6 +35,8 @@ export type SystemPageInstance = Readonly<{
 type SystemPageDirtySource = Readonly<{
   /** true表示主动关闭或切换作用域前仍需处理；不表示数据权限。 */
   isDirty: boolean
+  /** 原调用可进一步说明提交、权限回读或编辑的阻断原因；不得在检查时写入。 */
+  assertCanLeave?: () => void
 }>
 const dirtySourcesKey: InjectionKey<Set<SystemPageDirtySource>> = Symbol('system-page-dirty-sources')
 
@@ -57,6 +59,7 @@ type SystemPagePoolEntry = Readonly<{
   key: string
   fingerprint: string
   isDirty: boolean
+  assertCanLeave(): void
 }>
 
 function stableValue(value: unknown): unknown {
@@ -157,7 +160,11 @@ export class SystemPageIdentityPool {
       },
     }))
     const instance: SystemPagePoolEntry = { instanceId, componentName, view, owner, key, fingerprint,
-      get isDirty() { return [...sources].some(source => source.isDirty) } }
+      get isDirty() { return [...sources].some(source => source.isDirty) },
+      assertCanLeave() {
+        for (const source of sources) source.assertCanLeave?.()
+        if (this.isDirty) throw new Error('系统页面有未保存修改或待核验提交，请先检查原操作，勿重复提交')
+      } }
     this.#instances.set(key, instance)
     return instanceView(instance)
   }
@@ -168,14 +175,16 @@ export class SystemPageIdentityPool {
   }
 
   /** 应用切换等主动释放前检查；身份撤销与强制退出仍直接清除实例。 */
-  assertClean(): void {
-    if ([...this.#instances.values()].some(instance => instance.isDirty)) throw new Error('系统页面有未保存修改或待核验提交，必须先保存或明确处理')
+  assertClean(instanceId?: string): void {
+    for (const instance of this.#instances.values()) {
+      if (instanceId === undefined || instance.instanceId === instanceId) instance.assertCanLeave()
+    }
   }
 
   close(instanceId: string): boolean {
     for (const [key, instance] of this.#instances) {
       if (instance.instanceId !== instanceId) continue
-      if (instance.isDirty) throw new Error('系统页面有未保存修改或待核验提交，必须先保存或明确处理')
+      instance.assertCanLeave()
       this.#instances.delete(key)
       return true
     }

@@ -20,9 +20,11 @@ it.each([
   const {ds,view}=connectedView(http)
   nativeLoader.mockReset()
   nativeLoader.mockResolvedValue(ds)
+  let awaitingReadback = false
   let feature!:ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup(){
-    feature=useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',componentType:'native-receipt',title:'Payroll'})
+    feature=useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',componentType:'native-receipt',title:'Payroll',
+      preserveRuntime:()=>awaitingReadback})
     return()=>h('main')
   }})
   const path='/apps/APP-A/native-receipt'
@@ -40,6 +42,17 @@ it.each([
     await vi.waitFor(()=>expect(feature.ready.value, feature.error.value).toBe(true))
     const runtime=feature.session.runtime
     if (!runtime) throw new Error('Original native runtime missing')
+    awaitingReadback = true
+    expect(runtime.isDirty).toBe(false)
+    await feature.loadCurrentRoute()
+    expect(feature.reloadBlocked.value).toBe(true)
+    expect(native.isDirty).toBe(true)
+    expect(()=>pool.close(native.instanceId)).toThrow('待核验')
+    expect(()=>pool.assertClean()).toThrow('待核验')
+    expect(pool.getById(native.instanceId)?.isDirty).toBe(true)
+    awaitingReadback = false
+    expect(native.isDirty).toBe(false)
+    expect(()=>pool.assertClean()).not.toThrow()
     const original=view.queryContext
     const draft=await view.addRow({salary:200})
     if ('success' in draft) throw new Error('Fixture create failed')
@@ -54,6 +67,8 @@ it.each([
         if (result?.status === 'rejected') throw result.reason
         throw Error('Expected the original write to reach its owner')
       })])
+      expect(()=>pool.close(native.instanceId)).toThrow('正在提交')
+      expect(()=>pool.assertClean()).toThrow('正在提交')
       if (operation==='edit') await view.editRowById(id,{salary:250})
       else await view.removeRow(id)
       view.queryContext={...original,successor:true}

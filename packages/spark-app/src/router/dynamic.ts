@@ -289,6 +289,11 @@ constructor(options: DynamicRouterOptions) {
     return this.systemPages.getInstanceById(instanceId)
   }
 
+  /** 标签操作仅复核候选系统页，其他实例的未结操作仍由各自的页面持有。 */
+  assertSystemPageClean(instanceId: string): void {
+    this.systemPages.assertClean(instanceId)
+  }
+
   closeSystemPageInstance(instanceId: string): void {
     this.systemPages.closeInstance(instanceId)
   }

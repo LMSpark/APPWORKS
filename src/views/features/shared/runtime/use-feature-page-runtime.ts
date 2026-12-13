@@ -106,7 +106,11 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     provide: () => undefined,
     remove: () => sparkRemove(PAGE_RUNTIME),
   })
-  useSystemPageDirtySource({get isDirty() {return session.runtime?.isDirty === true}}, false)
+  const mustRetain = () => session.runtime !== undefined && (session.runtime.isDirty || options.preserveRuntime?.() === true)
+  useSystemPageDirtySource({
+    get isDirty() {return mustRetain()},
+    assertCanLeave: () => session.runtime?.assertCanLeave(),
+  }, false)
   const ready = ref(false), loading = ref(false), error = ref('')
   const reloadBlocked = ref(false)
   const readTarget = () => ({
@@ -134,7 +138,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   async function loadCurrentRoute(): Promise<void> {
     const binding = target.value
     const {projectId, nodeId: nodeIdRaw, state, scenario, companionScenario} = binding
-    if (session.runtime && (session.runtime.isDirty || options.preserveRuntime?.() === true)) {
+    if (mustRetain()) {
       const sameBinding = currentBinding !== undefined && sameNavigation(currentBinding, binding)
       if (!sameBinding) {
         generation++

@@ -246,7 +246,7 @@ export class SystemPageIdentityResolver {
   }
 
   /** 主动切换应用前检查所有系统页的原owner状态；不影响强制失效。 */
-  assertClean(): void { this.#pool.assertClean() }
+  assertClean(instanceId?: string): void { this.#pool.assertClean(instanceId) }
 
   resetInstances(): void {
     this.#locked = true

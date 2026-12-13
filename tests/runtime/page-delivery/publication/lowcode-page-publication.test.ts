@@ -717,6 +717,38 @@ describe('lowcode page publication resolver', () => {
       expect(outcome.files?.length).toBe(expected === 'READY' ? 3 : undefined)
     })
 
+    it.each(['node', 'page', 'main', 'scene', 'input', 'after'])('rejects changes to the original published call during %s', async change => {
+      const projectId = 'APP-SHARED-CALL'
+      saveExecutionScope(projectId)
+      const first = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
+      vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([first, {...first, nodeId:'SECOND'}])
+      vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({
+        items:[authorizedNode, {...authorizedNode, id:'SECOND'}], contexts:[],
+      })
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authorizedNode.target))
+      const manifest = await createPageToolPublicationManifest({pageId:'TOOL', files:[
+        {fileName:'rule.json',version:1,text:'[]'}, {fileName:'script.js',version:1,text:''}, {fileName:'style.css',version:1,text:''},
+      ], pagedata:[{scenarioId:'SCENE',version:1,sourceRevision:'proof',text:'{"scenarioId":"SCENE","tables":{}}'}],
+      call:{version:1,projectId,nodeId:'NODE',mainScenarioId:'SCENE',
+        navigationSha256:Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('')}})
+      vi.spyOn(lowcodeApi.design,'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const command = {projectId, nodeId:'NODE', pageId:'TOOL', mainScenarioId:'SCENE', scenarioIds:['SCENE']}
+      const run = resolveLowcodePageNavigationReceipt(command, async () => {
+        if (change === 'node') command.nodeId = 'SECOND'
+        if (change === 'page') command.pageId = 'OTHER'
+        if (change === 'main') command.mainScenarioId = 'OTHER'
+        if (change === 'scene') command.scenarioIds[0] = 'OTHER'
+        if (change === 'input') Object.assign(command, {scenarioInputText:'{}'})
+        return ['[]','','']
+      })
+      if (change === 'after') {
+        const original = await run
+        expect(original.state).toBe('READY')
+        command.nodeId = 'SECOND'
+        await expect(original.recheck?.()).rejects.toThrow('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE')
+      } else await expect(run).rejects.toThrow('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE')
+    })
+
     it('assembles no scenario for a replaced publication and opens the new version on reload', async () => {
       const projectId = 'APP-PUBLISHED-RUNTIME'
       saveExecutionScope(projectId)

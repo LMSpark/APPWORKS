@@ -74,7 +74,7 @@ function legacyRuleRequiresMainScenario(pageId: string, rule: string): boolean {
  * into one receipt. Navigation keeps only blueprint identity; VersionId remains a server-side pointer.
  */
 export async function resolveLowcodePageNavigationReceipt(
-  command: LowcodePageNavigationReceiptCommand,
+  input: LowcodePageNavigationReceiptCommand,
   readFiles: LowcodeReceiptFileReader = readLowcodePageFiles,
 ): Promise<RuntimePageNavigationReceipt> {
   if (!lowcodeApi.session.isAuthenticated()) {
@@ -84,6 +84,8 @@ export async function resolveLowcodePageNavigationReceipt(
       }
     }, reason: '当前会话未通过认证'})
   }
+  // 清单、三文件与装配后复核只使用原调用。调用方复用对象切换同页节点时，原证明立即失效。
+  const command = {...input, scenarioIds: [...input.scenarioIds]}
   const active = lowcodeApi.application.get()
   if (active?.application.id !== command.projectId) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent: () => {
@@ -99,6 +101,11 @@ export async function resolveLowcodePageNavigationReceipt(
   const navigationRootId = active.navigationRootId
   const assertCurrent = () => {
     execution.assertCurrent()
+    if (input.projectId !== command.projectId || input.nodeId !== command.nodeId || input.pageId !== command.pageId
+      || input.mainScenarioId !== command.mainScenarioId || input.scenarioInputText !== command.scenarioInputText
+      || input.scenarioIds.length !== command.scenarioIds.length || command.scenarioIds.some((id, index) => input.scenarioIds[index] !== id)) {
+      throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原蓝图调用或场景参数已变化')
+    }
     if (lowcodeApi.application.get()?.navigationRootId !== navigationRootId) {
       throw Error('PAGE_NAVIGATION_RECEIPT_SCOPE_STALE: 原导航根已失效')
     }

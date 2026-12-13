@@ -12,6 +12,7 @@
 
 // ── 1. System 层（命名空间 / 插件 / 注册表） ──
 export { Spark } from './core/system/index.js'
+export { captureComponentVersionCheck } from './components/component-version.js'
 export type { RFilterExpressionProps } from './components/containers/filter/expression/RendererFilterExpression/RendererFilterExpression.props'
 export { FilterExpressionEditorDraft } from './components/containers/filter/expression/FilterExpressionEditor/FilterExpressionEditor.props'
 export type {

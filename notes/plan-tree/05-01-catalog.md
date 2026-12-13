@@ -46,7 +46,9 @@
 
 ## 验收标准
 
-2026-12-13 第 228 批（05-01-01，本地验证）。[内置登记](../../packages/spark-component/src/components/register-renderers.ts#L245)使用构建时组件包版本，扩展可用 meta.componentVersion。配置页通过 [requiredComponentVersion](../../packages/spark-component/src/components/shared-types.ts#L48) 明确要求精确版本。[通用渲染器](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L558)在钩子和子树前核验，未指定时保留原行为。[重开反例](../../tests/ui/component/spark-component-renderer.test.ts#L44)核替换、停用和已开实例。交叉类型仅从唯一同名声明取说明。此合同只覆盖经通用渲染器的配置节点，不能推断受控子节点、Vue 直用或线上已启用版本。
+2026-12-14 第 229 批（05-01-01、04-01，本地验证）。[组件版本检查](../../packages/spark-component/src/components/component-version.ts#L20)捕获原规则静态组件要求，[设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L538)在新增快照和切换指针前重新核对登记。[发布反例](../../tests/app/dev/page-publication-component-contracts.ts#L31)覆盖两种场景来源、嵌套组件及发布中途替换。初始不匹配零写入，中途不匹配保留已确认快照并阻止切换。原回执核验独立，未验实服。
+
+2026-12-13 第 228 批（05-01-01，本地验证）。[内置登记](../../packages/spark-component/src/components/register-renderers.ts#L245)使用构建时组件包版本，扩展可用 meta.componentVersion。配置页通过 [requiredComponentVersion](../../packages/spark-component/src/components/shared-types.ts#L48) 明确要求精确版本。[通用渲染器](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L559)在钩子和子树前核验，未指定时保留原行为。[重开反例](../../tests/ui/component/spark-component-renderer.test.ts#L44)核替换、停用和已开实例。交叉类型仅从唯一同名声明取说明。此合同只覆盖经通用渲染器的配置节点，不能推断受控子节点、Vue 直用或线上已启用版本。
 
 2026-12-13 第 227 批（05-01-01，本地验证）。[源码引用检查](../../scripts/lib/component-source-references.ts#L23)按模板、脚本节点、渲染调用、条件分支定位。[反例](../../tests/scripts/component-consumers.test.ts#L53)核别名、命名空间、动态输入及注释。r-table 扫描 1064 份 Vue、JS 和 TS 源文件，63 份有 101 处候选，另列 19 份含动态选择的文件，不累加为表格引用。复核[工作流设计](../../src/views/app/WorkflowDesigns.vue#L14)和[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)。仍需核间接转发、实际分支和发布版本。
 

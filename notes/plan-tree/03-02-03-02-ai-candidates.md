@@ -88,15 +88,15 @@
 
 2026-12-13 第一百四十批核[发布前中止](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L214)。提交前回调失败时，仅在原目标且 VersionId 暂存差异仍与本次一致时还原该字段。保留人工编辑覆盖，已发请求仍按原回执核验。[同一行追加备注](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L485)验证中止时零请求、指针无待存差异，随后普通保存保留原版本与新备注。
 
-2026-12-13 第一百三十九批核[共享 pagedata 文件状态](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L499)。本地草稿或提交待核先保留。无持久化基线且远端无文件时提示缺失，已加载后远端消失时提示来源冲突并保留本地基线。合法空表定义仍按正常装配校验。[三类用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L274)核前两类零快照、零指针提交及空定义正常发布。
+2026-12-13 第一百三十九批核[共享 pagedata 文件状态](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L499)。本地草稿或提交待核先保留。无持久化基线且远端无文件时提示缺失，已加载后远端消失时提示来源冲突并保留本地基线。合法空表定义仍按正常装配校验。[三类用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L275)核前两类零快照、零指针提交及空定义正常发布。
 
-2026-12-13 第一百三十八批核[发布前来源比对](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L521)。原次回执先核验。新发布将本地已加载场景的保存基线与正式来源对照，主场景或附加场景存在未审阅的远端变更，停止创建快照并保留本地内容。[四项组合](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L299)覆盖 pagedata 与 Dataset Plan，均核对工具快照、场景快照和版本指针零写入。
+2026-12-13 第一百三十八批核[发布前来源比对](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L521)。原次回执先核验。新发布将本地已加载场景的保存基线与正式来源对照，主场景或附加场景存在未审阅的远端变更，停止创建快照并保留本地内容。[四项组合](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L300)覆盖 pagedata 与 Dataset Plan，均核对工具快照、场景快照和版本指针零写入。
 
-2026-12-13 第一百三十七批核[共享场景编辑](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L494)。已加载来源保留原查询，仍独立回读工作来源。两种发布方式均在[装配及指针提交前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L543)检查声明场景的待保存和待核状态。[八项组合](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L671)覆盖主场景、附加场景初始编辑及主场景装配和提交期间编辑，保留草稿且不切换版本。[原次核验](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1280)保留后改的脚本与场景编辑，不重复创建快照。
+2026-12-13 第一百三十七批核[共享场景编辑](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L494)。已加载来源保留原查询，仍独立回读工作来源。两种发布方式均在[装配及指针提交前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L545)检查声明场景的待保存和待核状态。[八项组合](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L672)覆盖主场景、附加场景初始编辑及主场景装配和提交期间编辑，保留草稿且不切换版本。[原次核验](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1267)保留后改的脚本与场景编辑，不重复创建快照。
 
-2026-12-13 第一百三十六批核[清单快照回读后的工作来源](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L814)。切换版本前经原 DataView 重读工具三文件，并按交付模式重核共享 pagedata 内容与版本或 Dataset Plan 和工作定义。任一冲突保留已写快照，不提交新指针。[三项用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L322)覆盖共享场景变化和两种模式下的外部脚本更新。最后回读与服务提交之间仍需服务端并发合同保障。
+2026-12-13 第一百三十六批核[清单快照回读后的工作来源](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L816)。切换版本前经原 DataView 重读工具三文件，并按交付模式重核共享 pagedata 内容与版本或 Dataset Plan 和工作定义。任一冲突保留已写快照，不提交新指针。[三项用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L323)覆盖共享场景变化和两种模式下的外部脚本更新。最后回读与服务提交之间仍需服务端并发合同保障。
 
-2026-12-13 第一百三十五批核[正式发布的文件读取](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L358)。人工稿和 AI 采纳稿共用发布路径，每次读取文件正文均须当前行可见，视图已销毁或查询失败同样停止。场景与文件快照已写也不能替代切换指针前的权限核验。[发布用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L347)覆盖初始不可读及清单快照回读时失去脚本读取权，均不得提交版本指针。
+2026-12-13 第一百三十五批核[正式发布的文件读取](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L358)。人工稿和 AI 采纳稿共用发布路径，每次读取文件正文均须当前行可见，视图已销毁或查询失败同样停止。场景与文件快照已写也不能替代切换指针前的权限核验。[发布用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L348)覆盖初始不可读及清单快照回读时失去脚本读取权，均不得提交版本指针。
 
 2026-12-13 第一百三十四批核[人工采纳](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L265)。复用[生成时的原入口检查](../../src/services/page-design/page-design-ai-runner.ts#L167)，不重启已结束的 AI 编辑。审查期间若同节点改绑场景、版本或策划附件，采纳须保留原稿和待审项，可拒绝旧候选。[三项反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1037)核对本地脚本、提示及零上传。
 
@@ -134,11 +134,11 @@
 
 2026-12-13 第一百一十八批修正[采纳规则](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L275)。生成结束前工作稿可能已被人工还原。按决定取候选或人工文本，在只读 PageTool 投影上按原节点核对数据空间，失败不改工作稿、不清待审。[反例与对照](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1127)覆盖未声明绑定被拦截、修正后仅保存人工稿、有效候选采纳后显式保存一次。
 
-2026-12-13 第一百一十七批扩展[发布恢复矩阵](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1194)。清单回读已确认或中断，分别配合工作稿不变或已保存修改。按原节点读回指针，读取指向的脚本与清单，核对版本、正文、SHA-256 及原快照未变。工作稿变化后指向新版，未变时无重复上传。模拟工作文件更新，未证明模型采纳与真实服务落库。
+2026-12-13 第一百一十七批扩展[发布恢复矩阵](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1181)。清单回读已确认或中断，分别配合工作稿不变或已保存修改。按原节点读回指针，读取指向的脚本与清单，核对版本、正文、SHA-256 及原快照未变。工作稿变化后指向新版，未变时无重复上传。模拟工作文件更新，未证明模型采纳与真实服务落库。
 
-2026-12-13 第一百一十五批在[页面发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L538)复核 AI 编辑和待审文件。新增工具、场景及清单快照前重查，更新版本和实际提交前再查。已发快照保留原次核验。[两个反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L369)分别在预检和回读期间启动 AI，前者零快照，后者保留已写版本，均不提交发布指针。
+2026-12-13 第一百一十五批在[页面发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L538)复核 AI 编辑和待审文件。新增工具、场景及清单快照前重查，更新版本和实际提交前再查。已发快照保留原次核验。[两个反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L370)分别在预检和回读期间启动 AI，前者零快照，后者保留已写版本，均不提交发布指针。
 
-2026-12-13 第一百一十六批[待审与原次恢复](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1194)在清单回读期间模拟待审状态，分别覆盖已确认、回读中断。待审期间允许只核验原快照，阻止指针提交。解除待审且工作稿未变时显式续办，未重复上传，指针只提交一次并读回。夹具替换待审读取结果，未覆盖实际模型生成或企业启用。
+2026-12-13 第一百一十六批[待审与原次恢复](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1181)在清单回读期间模拟待审状态，分别覆盖已确认、回读中断。待审期间允许只核验原快照，阻止指针提交。解除待审且工作稿未变时显式续办，未重复上传，指针只提交一次并读回。夹具替换待审读取结果，未覆盖实际模型生成或企业启用。
 
 2026-12-13 第一百一十四批把[原审查失效时点](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L776)推到工作区准备完成且再次确认没有新草稿之后。[历史恢复](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L316)按原页面和文件名复用保存检查，读取历史正文后、提交前均复核，已提交的结果继续按原次处理。[切换及恢复交错测试](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1127)验证切换期间新编辑阻止切换且原审查可继续，待审时或读取历史正文期间出现候选均不上传历史稿，人工纠正后只提交一次。
 

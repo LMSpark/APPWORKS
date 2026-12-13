@@ -4,6 +4,7 @@ import DevPreviewTab from '@/views/features/application/application-function-man
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRuntimeDataSetPlanFile, type DataView} from '@spark-appworks/spark-data'
+import { registerPublicationComponentCases } from './page-publication-component-contracts'
 import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-model'
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
@@ -873,26 +874,12 @@ describe('tool and shared scenario editing owners',()=>{
    } finally {wrapper.unmount()}
   })
 
-  it.each(['pagedata', 'Dataset Plan'].flatMap(kind => ['Orders@default', '', null].map(key => ({kind,key}))))
-   ('checks the published JSON option requires a complete key $key with $kind', async ({kind,key}) => {
-   configurePublicationSources(kind)
-   const rule = JSON.stringify([{type:'r-json',props:{field:'id',mode:'form',schema:{
-    properties:{choice:{type:'string','x-optionDataViewKey':key}},
-   }}}])
-   const {page,state,save,wrapper} = await openPublication(rule)
-   try {
-    page.actions.value.saveDelivery()
-    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-    await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
-    expect(status()).toContain('JSON_OPTION_VIEW: 选项必须使用完整数据视图键')
-    expect([designVersions.size,scenarioVersions.size,designWorking.size,save.mock.calls.length]).toEqual([0,0,0,0])
-   } finally {wrapper.unmount()}
-  })
+  registerPublicationComponentCases(openPublication)
 
   it.each(['pagedata', 'Dataset Plan'])('publishes declared view bindings and preserves ordinary business data with %s', async kind => {
    configurePublicationSources(kind)
    const trigger = {prefix:'@', split:' ', options:{dataViewKey:'extra@Orders@default'}}
-   const business = {'x-optionDataViewKey':'business-value'}
+   const business = {'x-optionDataViewKey':'business-value', example:{type:'r-button', props:{requiredComponentVersion:'business-value'}}}
    const excluded = {properties:{choice:{type:'string',...business}}}
    const rule = JSON.stringify([{type:'r-form', props:{dataViewKey:'Orders@default'}, children:[
     {type:'r-mention', props:{field:'id', mentionTriggers:[trigger]}},

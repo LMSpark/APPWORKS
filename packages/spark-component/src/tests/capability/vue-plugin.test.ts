@@ -1,10 +1,25 @@
 ﻿ 
 import { describe, it, expect } from 'vitest'
 import { version } from '../../../package.json'
-import { Spark, SPARK_REGISTRY_KEY, registerAllRenderers } from '@spark-appworks/spark-component'
+import { Spark, SPARK_REGISTRY_KEY, captureComponentVersionCheck, registerAllRenderers } from '@spark-appworks/spark-component'
 import { createApp } from 'vue'
 
 describe('Vue plugin integration', () => {
+  it('checks captured nested versions against the same registry without walking business values', () => {
+    const registry = Spark.createRegistry()
+    registry.register('r-step', {}, {componentVersion:'one'})
+    const props = {requiredComponentVersion:'one'}
+    const node = {type:'r-step',props}
+    const data = {type:'r-text',props:{requiredComponentVersion:'unavailable'}}
+    const check = captureComponentVersionCheck([
+      {type:'r-steps',children:[node],props:{model:data,options:[data]}},
+    ], registry)
+    props.requiredComponentVersion = 'two'
+    expect(check).not.toThrow()
+    registry.unregister('r-step')
+    expect(check).toThrow('r-step')
+  })
+
   it('registers core and extended renderers with the component package version', () => {
     registerAllRenderers()
     const registry = Spark.getRegistry()

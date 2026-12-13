@@ -10,7 +10,7 @@ import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigation
 import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
  type DataSet, type DataTable, type DataView } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import { validatePageScriptSyntax } from '@spark-appworks/spark-component'
+import { captureComponentVersionCheck, validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
 import { resolvePageToolCall, validateAssembledPageBindings } from '@/services/page-design/page-tool-call'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
@@ -535,13 +535,15 @@ export function usePageDesign(state: DevState) {
       const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
         && !originalModelBindings && Object.keys(intent.snapshots).length === 0
       const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
-      const assertAiSettled = () => {
+      const assertComponentVersions = captureComponentVersionCheck(tool.rule.children)
+      const assertNewPublicationReady = () => {
+        assertComponentVersions()
         if (state.pageDesignAiRunning.value || state.pageAiReview.value.length) {
           throw new Error('请先完成页面 AI 编辑和文件审查')
         }
       }
       const assertPublicationDraftsSettled = () => {
-        assertAiSettled()
+        assertNewPublicationReady()
         for (const scenarioId of callDefinition.scenarioIds) {
           const dataSet = state.editor.getScenarioDefinitions(scenarioId)
           const baseline = knownWorkingSources.get(scenarioId)
@@ -709,7 +711,7 @@ export function usePageDesign(state: DevState) {
         if (!intent.snapshots[fileName]) await validateNewPublication()
         const version = await journal.snapshot({intent, fileView, fileName, text, assertTarget: () => {
           assertTarget()
-          if (!intent.snapshots[fileName]) assertAiSettled()
+          if (!intent.snapshots[fileName]) assertNewPublicationReady()
           if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改`)
         },
           onAttempt: name => attemptedSnapshots.push(name)})
@@ -728,7 +730,7 @@ export function usePageDesign(state: DevState) {
             intent, scenarioId: source.scenarioId, fileView: source.fileView, text: source.text,
             sourceRevision: source.sourceRevision, assertTarget: () => {
               assertTarget()
-              if (!intent.scenarioSnapshots[source.scenarioId]) assertAiSettled()
+              if (!intent.scenarioSnapshots[source.scenarioId]) assertNewPublicationReady()
             },
             onAttempt: name => attemptedSnapshots.push(`${source.scenarioId}/${name}`),
           })
@@ -795,7 +797,7 @@ export function usePageDesign(state: DevState) {
       const manifestVersion = await journal.snapshot({
         intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget: () => {
           assertTarget()
-          if (!intent.snapshots['publication-manifest.json']) assertAiSettled()
+          if (!intent.snapshots['publication-manifest.json']) assertNewPublicationReady()
         },
         onAttempt: name => attemptedSnapshots.push(name),
       })

@@ -90,6 +90,7 @@ import {
 } from 'vue'
 import { DataView, isDataRow, type DataRow, type SparkNode, type SparkNodeChildren, normalizeSparkNode, isSparkNode, nodeId } from '@spark-appworks/spark-data'
 import UnregisteredNodeFallback from './support/UnregisteredNodeFallback.vue'
+import { componentVersionMatches } from './component-version.js'
 import { resolveHostTypeFromContext } from '../core/useSparkComponent.js'
 
 import type { CapabilityContext } from '@spark-appworks/spark-utils'
@@ -555,13 +556,9 @@ const registryDefinition = computed(() => {
   return type !== null ? (registry?.get(type) ?? null) : null
 })
 
-const versionMismatch = computed(() => {
-  const props = normalizedNode.value.props
-  if (!props || !Object.hasOwn(props, 'requiredComponentVersion')) return false
-  const required = props['requiredComponentVersion']
-  const registered = registryDefinition.value?.meta?.['componentVersion']
-  return typeof required !== 'string' || !required.trim() || required.trim() !== required || registered !== required
-})
+const versionMismatch = computed(() =>
+  !componentVersionMatches(normalizedNode.value, registryDefinition.value?.meta?.['componentVersion'])
+)
 
 // 通过运行时实例锚点表解析父能力上下文，不走 Vue provide/inject。
 const parentCapabilityContext = computed(() =>

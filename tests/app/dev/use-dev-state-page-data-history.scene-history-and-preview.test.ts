@@ -582,6 +582,24 @@ describe('tool and shared scenario editing owners',()=>{
    expect(runtime.source.sourceRevision).toMatch(/^preview:/u)
   } finally {wrapper.unmount()}
  })
+ it('stops preview before rendering a missing field from the assembled form view',async()=>{
+   const rule=JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'extra@Orders@default'},
+    children:[{id:'name',type:'r-input',props:{dataField:'missing'}}]}])
+   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20).replaceAll('"scene"','"extra"'):url.endsWith('/rule.json')?rule:''}))
+   previewLoad.mockImplementation(async({scenarioId}:{scenarioId:string})=>({dataSet:DataSet.fromJson({scenarioId,tables:{Internal:{modelBinding:{modelId:'orders-model',modelName:'Orders'},columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{}}}}})}))
+   const state=createDevStateWithConfigPages()
+   await selectPreviewNode(state,'cfg:orders-page?additionalScenarioIds=extra')
+   await ensureDevStateActivePageLoaded(state)
+   const Renderer=defineComponent({name:'SparkPageRenderer',props:['pageRuntime','routeSnapshot'],template:'<div />'})
+   const wrapper=mount(DevPreviewTab,{props:{state},global:{stubs:{DisplayAlert:true,DisplayEmpty:true,FieldSwitch:true,RendererButton:true,SparkPageRenderer:Renderer}}})
+   try {
+    await flushPromises()
+    expect(previewLoad.mock.calls.map(([input])=>input.scenarioId)).toEqual(['extra'])
+    expect(wrapper.findComponent(Renderer).exists()).toBe(false)
+    expect(wrapper.findAllComponents({name:'DisplayAlert'}).some(alert=>String(alert.props('description')).includes('找不到视图输出字段 missing'))).toBe(true)
+    expect(httpPut).not.toHaveBeenCalled()
+   } finally {wrapper.unmount()}
+ })
  it.each(['dataViewKey','optionDataViewKey','edgeDataViewKey','additionalEdgeDataViewKey'])(
   'loads an additional scenario referenced by a structured zone %s',async property=>{
    const rule=JSON.stringify([{id:'dialog',type:'r-dialog',props:{footer:{children:[{id:'field',type:'r-select',props:{[property]:'extra@Orders@default'}}]}}}])

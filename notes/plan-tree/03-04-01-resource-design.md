@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-13 第 195 批（03-04-01-02，[继承和改绑](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L17)、[装配校验](../../src/services/page-design/page-tool-call.ts#L87)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L585)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L947)）。表格、列表、表单、详情和支持数据上下文的布局按最近的视图核行字段。子组件显式改绑优先，聚合成员单独处理。装配后有输出列才核字段路径首段，缺失即阻止渲染或发布写入。动态无列视图待查询验证，列存在不证明个人权限。
+
 2026-12-13 第 194 批（03-04-01-02，[输出核对](../../src/services/page-design/page-tool-call.ts#L37)、[同视图字段](../../tests/app/services/page-design-ai-runner.test.ts#L322)及[选项与动作](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L4)本地已核）。交付和采纳时逐项核已载入配置的显式行绑定。视图声明字段投影时只用输出别名和本地计算列，嵌套路径先核首段，聚合结果另查。无投影的正式模型需装配后核实际列，字段存在不授予读写权。
 
 2026-12-13 第 186 批（03-04-01-02，[原候选交付](../../src/services/page-design/page-design-ai-runner.ts#L276)及[人工还原反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1153)本地已核）。生成期间人工还原或改写规则，仍用独立页面工具解析 AI 原稿并捕获绑定场景。原候选核验失败只阻止其采纳，人工稿按当前配置复核，拒绝可继续。场景同文重载后旧候选不得采纳，场景未变可采纳。

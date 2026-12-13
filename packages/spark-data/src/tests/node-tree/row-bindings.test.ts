@@ -13,3 +13,23 @@ it('keeps row fields on their own view when options and actions share the compon
   expect(seen).toContainEqual(['S@States@list',undefined])
   expect(seen).toContainEqual(['S@History@list',undefined])
 })
+
+it('keeps inherited fields on the nearest row provider without rewriting child bindings', () => {
+  const fields: string[] = []
+  const child = {id:'id', type:'r-input', props:{dataField:'id'}}
+  visitSparkNodeDataViewBindings([{id:'orders', type:'r-table', props:{dataViewKey:'S@Orders@list'}, children:[
+    {id:'summary', type:'r-detail', props:{dataViewKey:'S@Lines@list', contextDataMember:'aggregateResult', children:[
+      {id:'total', type:'r-text', props:{dataField:'total'}},
+      {id:'line', type:'r-input', props:{dataMember:'currentRow', dataField:'lineId'}},
+    ]}},
+    {id:'other', type:'r-select', props:{dataViewKey:'S@Other@list', dataField:'name'}},
+    {id:'card', type:'r-card', props:{dataViewKey:'S@Card@list'}, children:[
+      {id:'code', type:'r-input', props:{dataField:'code'}},
+    ]},
+    child,
+  ]}, {id:'outside', type:'r-input', props:{dataField:'outside'}}], (key, _replace, field) => {
+    if (field) fields.push(`${key}.${field}`)
+  }, (key, field) => fields.push(`${key}.${field}`))
+  expect(fields).toEqual(['S@Lines@list.lineId', 'S@Other@list.name', 'S@Card@list.code', 'S@Orders@list.id'])
+  expect(child.props).toEqual({dataField:'id'})
+})

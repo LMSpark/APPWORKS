@@ -931,21 +931,32 @@ describe('tool and shared scenario editing owners',()=>{
    {type:'r-button', property:'resultDataViewKey'},
   ]
   const sourceKinds = ['pagedata', 'Dataset Plan']
-  it.each(sourceKinds.flatMap(kind => uncoveredLocations.map(location => ({kind, ...location}))))
-   ('rejects a missing $type $property before writing with $kind', async ({kind, type, property}) => {
-    configurePublicationSources(kind)
-    const props = {[property]:'extra@Orders@missing', ...(type === 'r-button' ? {action:'host-command', command:'fixture.read'} : {})}
-    const {page, state, save, wrapper} = await openPublication(JSON.stringify([{id:'binding', type, props}]))
+  async function rejectBinding(rule: string, error: string) {
+    const {page, state, save, wrapper} = await openPublication(rule)
     try {
      page.actions.value.saveDelivery()
      const status = () => state.statusMessages.value.map(message => message.text).join('\n')
      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
-     expect(status()).toContain('页面绑定的视图不存在: extra@Orders@missing')
+     expect(status()).toContain(error)
      expect(designVersions.size).toBe(0)
      expect(scenarioVersions.size).toBe(0)
      expect(designWorking.size).toBe(0)
      expect(save).not.toHaveBeenCalled()
     } finally {wrapper.unmount()}
+  }
+  it.each(sourceKinds)('rejects a missing inherited row field before writing with %s', async kind => {
+    configurePublicationSources(kind)
+    await rejectBinding(JSON.stringify([
+     {id:'table',type:'r-table',props:{dataViewKey:'extra@Orders@default'},
+      children:[{id:'name',type:'r-input',props:{dataField:'missing'}}]},
+    ]), '找不到视图输出字段 missing')
+   })
+
+  it.each(sourceKinds.flatMap(kind => uncoveredLocations.map(location => ({kind, ...location}))))
+   ('rejects a missing $type $property before writing with $kind', async ({kind, type, property}) => {
+    configurePublicationSources(kind)
+    const props = {[property]:'extra@Orders@missing', ...(type === 'r-button' ? {action:'host-command', command:'fixture.read'} : {})}
+    await rejectBinding(JSON.stringify([{id:'binding', type, props}]), '页面绑定的视图不存在: extra@Orders@missing')
    })
 
   it.each([

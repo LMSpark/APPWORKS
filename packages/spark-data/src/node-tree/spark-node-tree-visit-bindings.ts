@@ -8,10 +8,17 @@ import { parseDataViewKey } from '../core/data-view-key.js'
 import { isSparkNode, type SparkNode } from './spark-node.js'
 import { isRecord } from '@spark-appworks/spark-utils'
 
-/** 只为组件自身显式绑定的行视图传递字段路径。替换键不会改变字段和业务数据。 */
+// 使用 useLayoutDataContext 的布局节点可以切换子树的视图及成员。
+const layoutProviders = new Set(['r-card', 'r-section', 'r-page-header', 'r-toolbar', 'r-dialog', 'r-drawer',
+  'r-collapse', 'r-collapse-item', 'r-tabs', 'r-tab-pane', 'r-steps', 'r-step-item'])
+
+type RowScope = Readonly<{key: string | undefined; member: unknown}>
+
+/** 显式键允许原位规范化。继承字段只读父视图，不能在子组件补写绑定。 */
 export function visitSparkNodeDataViewBindings(
   nodes: readonly SparkNode[],
   visit: (key: string, replace: (next: string) => void, rowField?: string) => void,
+  visitInherited?: (key: string, field: string) => void,
 ): void {
   const bindingProperties = ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey'] as const
   const structuredProperties = ['toolbar', 'actions', 'filter', 'header', 'footer', 'tail'] as const
@@ -69,9 +76,10 @@ export function visitSparkNodeDataViewBindings(
     }
   }
 
-  const visitNode = (node: SparkNode): void => {
+  const visitNode = (node: SparkNode, inherited?: RowScope): void => {
     if (visitedNodes.has(node)) return
     visitedNodes.add(node)
+    let scope = inherited
     if (node.props) {
       const props = node.props
       // Drawer, dialog and section pass a flat zone to RendererHeader. A field header is a SparkNode.
@@ -102,18 +110,26 @@ export function visitSparkNodeDataViewBindings(
           visitHandler(handler)
         }
       }
-      // 只有组件自身的行绑定消费字段。选项、动作和聚合结果有各自的字段语义。
-      const member = props['dataMember']
-      const field = props['dataField']
+      const key = props['dataViewKey']
+      const member = props['dataMember'] ?? inherited?.member
+      const field = props['dataField'] ?? props['field']
+      const form = node.type === 'r-form' || node.type === 'r-detail'
+      if (form || node.type === 'r-table' || node.type === 'r-list' || layoutProviders.has(node.type)) {
+        const source = props['dataSource'] === undefined ? key ?? inherited?.key : undefined
+        scope = {key: typeof source === 'string' ? source : undefined,
+          member: form ? props['contextDataMember'] ?? 'currentRow' : member}
+      }
       const row = member === undefined || member === 'currentRow' || member === 'value'
-      visitConfig(props, row && typeof field === 'string' ? field.trim() : undefined)
+      const path = row && typeof field === 'string' ? field.trim() : undefined
+      if (path && key === undefined && inherited?.key) visitInherited?.(inherited.key, path)
+      visitConfig(props, path, scope)
     }
     if (Array.isArray(node.children)) {
-      for (const child of node.children) if (isSparkNode(child)) visitNode(child)
+      for (const child of node.children) if (isSparkNode(child)) visitNode(child, scope)
     }
   }
 
-  const visitConfig = (config: Record<string, unknown>, rowField?: string): void => {
+  const visitConfig = (config: Record<string, unknown>, rowField?: string, scope?: RowScope): void => {
     if (visitedConfigs.has(config)) return
     visitedConfigs.add(config)
     for (const property of bindingProperties) visitProperty(config, property, property === 'dataViewKey' ? rowField : undefined)
@@ -125,7 +141,7 @@ export function visitSparkNodeDataViewBindings(
     }
     const children = config['children']
     if (Array.isArray(children)) {
-      for (const child of children) if (isSparkNode(child)) visitNode(child)
+      for (const child of children) if (isSparkNode(child)) visitNode(child, scope)
     }
     for (const property of structuredProperties) {
       const nested = config[property]

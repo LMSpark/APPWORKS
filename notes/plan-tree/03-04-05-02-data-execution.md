@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-14 第 232 批（03-04-05-02、04-01-03-02，本地验证）。[列表](../../packages/spark-data/src/strategies/request/query-load-delegate.ts#L97)与[独立树](../../packages/spark-data/src/strategies/request/query-load-delegate.ts#L228)按原调用检查派发与写回。[完成前失效](../../packages/spark-data/src/tests/data-view/data-view-events.test.ts#L54)时停止后续完成通知。[发布路由反例](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L50)在读取中移除节点，原行保留、迟回拒收、再次查询零派发。已提交业务的回执归属另验。
+
 第 39、41 批原查询与派发回归已归入保存归属测试 `tests/runtime/data-space/formal-owner/runtime-save-ownership.test.ts`，原有夹具与断言保留。拆分后正式查询 24 个文件 903 例通过。
 
 2026-12-13 第四十一批（数据执行，1 批）按权限合同复核原行删除。已有权限载荷只认布尔 true，保留缺载荷策略。直触保存不能用调用者补造的许可派发。正式查询夹具 903 例通过，拒绝时零派发且不进入待核验状态，未验实服。

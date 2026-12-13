@@ -50,6 +50,32 @@ describe('query completion lifecycle', () => {
     return {ds, view, list}
   }
 
+  describe.each(['list', 'tree'])('published %s request', mode => {
+    it.each(['dispatch', 'response', 'completion'])('honors the original guard at %s', async phase => {
+      const {ds, view, list} = fixture(), completed = vi.fn()
+      let current = phase !== 'dispatch'
+      const respond = () => {if (phase === 'response') current = false}
+      const fetchNested = vi.fn(async () => {respond(); return [{id: 2}]})
+      setMember(view, 'treeManager', {fetchNested})
+      list.mockImplementation(async () => {respond(); return {success: true, data: {rows: [{id: 2}], total: 1}}})
+      ds.bindFormalQueryGuard(() => {if (!current) throw Error('publication changed')})
+      view.events.on('requestCompleted', completed)
+      view.events.on('requestStateChanged', state => {
+        if (phase === 'completion' && state === RequestState.Loaded) current = false
+      })
+      try {
+        const read = mode === 'list' ? view.loadFromServer() : view.loadTreeNested()
+        if (phase === 'completion') await expect(read).resolves.toMatchObject({success: false})
+        else {
+          await expect(read).rejects.toThrow('publication changed')
+          expect(view.rows).toHaveLength(0)
+        }
+        expect(mode === 'list' ? list : fetchNested).toHaveBeenCalledTimes(phase === 'dispatch' ? 0 : 1)
+        expect(completed).not.toHaveBeenCalled()
+      } finally {ds.destroy()}
+    })
+  })
+
   it('round trips the explicit function name, supports clearing and rejects script text', () => {
     const {ds, view} = fixture()
     try {

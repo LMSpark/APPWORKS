@@ -93,10 +93,10 @@ export class QueryLoadDelegate {
       let restoreDrafts: (() => void) | undefined
       let suppliedInput: QueryParams | undefined
       let cascade: QueryCascadeProof | undefined
+      // 原查询 owner 与普通列表都受本次页面发布绑定约束。
+      view.dataSet?.formalQueryGuard?.()
+      if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
       if (executor !== undefined) {
-        view.dataSet?.formalQueryGuard?.()
-        // 查询 owner 一次运行只绑定一次，释放只在 destroy；此处核对后若已释放则 ownsLoadRequest 返回 false，不会读取到释放后的 owner。
-        if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
         const dispatchParams = recovery?.confirmDispatch(loadParams) ?? loadParams
         // An input that cannot be snapshotted remains readable, but cannot prove a later mixed-draft transfer.
         try {suppliedInput = structuredClone(dispatchParams)} catch { /* Ordinary reads have no mixed-draft proof requirement. */ }
@@ -113,6 +113,7 @@ export class QueryLoadDelegate {
       } else {
         result = await this.host.crudList(loadParams)
         if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
+        view.dataSet?.formalQueryGuard?.()
       }
 
       if (result.success && result.data !== undefined) {
@@ -156,7 +157,7 @@ export class QueryLoadDelegate {
         // 确保树形数据的所有子节点计算列已求值，再触发 autoFirst（会级联到子视图）
         this.host.applyComputedColumns(view.rows)
         const canComplete = () => {
-          if (!isScopeCurrent()) return false
+          if (!this.canCompleteRead(isScopeCurrent)) return false
           try {assertPublishedParent?.(); return true} catch {return false}
         }
         if (!this.scope.completeLoadRequest(requestId, canComplete, recovery ? restoreDrafts : undefined)) return this.host.createRequestSupersededResult()
@@ -203,6 +204,12 @@ export class QueryLoadDelegate {
     }
   }
 
+  /** 定位、选中和 Loaded 观察者可能切换应用，失效时由原请求停止后续通知。 */
+  private canCompleteRead(isScopeCurrent: () => boolean): boolean {
+    if (!isScopeCurrent()) return false
+    try {this.view.dataSet?.formalQueryGuard?.(); return true} catch {return false}
+  }
+
   /** 独立树接口沿本视图的加载代次和原展示行接纳结果。 */
   async loadTreeNested(input: FetchNestedInput): Promise<CrudResult<NestedTreeNode[]>> {
     const view = this.view
@@ -218,16 +225,18 @@ export class QueryLoadDelegate {
     try {
       this.host.setRequestState(RequestState.Loading)
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult()
+      view.dataSet?.formalQueryGuard?.()
       const {rows, assertCurrent} = await this.host.fetchNestedTree({...input, treeMode: 'nested'})
       assertCurrent()
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) {
         this.host.logDebug(`loadTreeNested 请求 ${requestId} 被更新的请求 ${this.host.getLoadRequestId()} 替代，忽略响应`)
         return this.host.createRequestSupersededResult()
       }
+      view.dataSet?.formalQueryGuard?.()
       assertOriginalResult()
       view.updateFromServer(rows.map(dataViewRowFromRecord))
       this.host.applyComputedColumns(view.rows)
-      if (!this.scope.completeLoadRequest(requestId, isScopeCurrent)) return this.host.createRequestSupersededResult<NestedTreeNode[]>()
+      if (!this.scope.completeLoadRequest(requestId, () => this.canCompleteRead(isScopeCurrent))) return this.host.createRequestSupersededResult<NestedTreeNode[]>()
       return {success: true, data: rows}
     } catch (error) {
       if (!this.scope.ownsLoadRequest(requestId, isScopeCurrent)) {

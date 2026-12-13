@@ -47,6 +47,30 @@ async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublic
   return {pool, route, runtime}
 }
 
+it('keeps the displayed list when a published tool loses its binding during a read', async () => {
+  const publication = await proof('release-1', () => {})
+  const data = SparkData.createDataSet({dataSetName: 'SCENE', scenarioId: 'SCENE', tables: {
+    Orders: {tableName: 'Orders', columns: [{name: 'id', type: 'string', isPrimaryKey: true}],
+      api: {list: {url: '/orders', method: 'GET'}}, views: {default: {rows: [{id: 'original'}]}}},
+  }})
+  const {pool, runtime} = await openTool({
+    resolvePageNavigationReceipt: async () => ({state: 'READY', publication, files, assertCurrent() {}}),
+    loadScenario: async () => data,
+  })
+  try {
+    await runtime.load()
+    const view = data.getView('Orders')!
+    const list = vi.spyOn(view.crud, 'list').mockImplementation(async () => {
+      pool.acceptApplicationNavigation({projectId: 'APP', title: 'App', childPlacement: 'header', items: []})
+      return {success: true, data: {rows: [{id: 'late'}], total: 1}}
+    })
+    await expect(view.loadFromServer()).rejects.toThrow('蓝图工具绑定已改变')
+    expect(view.rows.map(row => row['id'])).toEqual(['original'])
+    await expect(view.loadFromServer()).rejects.toThrow('蓝图工具绑定已改变')
+    expect(list).toHaveBeenCalledOnce()
+  } finally {runtime.dispose()}
+})
+
 it.each(['companion', 'static input'] as const)('retires the mounted publication when the registered %s changes', async mode => {
   const staticQuery = (id: string) => `?scenarioInputs=${encodeURIComponent(JSON.stringify({SCENE: {id}}))}`
   const priorQuery = mode === 'companion' ? '?additionalScenarioIds=EXTRA' : staticQuery('old')

@@ -671,7 +671,7 @@ export class PageRuntimePool {
       setup: (_props, { expose }) => {
         const renderer = ref<ComponentPublicInstance>()
         expose({ reload: async () => {
-          if (runtime.isDirty) throw new Error('页面有未保存修改，必须先保存或明确放弃')
+          runtime.assertCanLeave()
           if (conflictGeneration === runtime.generation && await checkLatestPublication() !== 'updated') {
             throw new PagePublicationSnapshotConflictError()
           }
@@ -724,14 +724,14 @@ export class PageRuntimePool {
   closePageRuntime(instanceId: string): void {
     const entry = [...this.pageInstances.values()].find(item => item.runtime.instanceId === instanceId)
     if (!entry) return
-    if (entry.runtime.isDirty) throw new Error('页面有未保存修改，必须先保存或明确放弃')
+    entry.runtime.assertCanLeave()
     entry.runtime.dispose()
     this.pageInstances.delete(entry.key)
   }
 
   /** 任一实例有未保存修改时抛错。 */
   assertPageRuntimesClean(): void {
-    if ([...this.pageInstances.values()].some(entry => entry.runtime.isDirty)) throw new Error('打开的页面有未保存修改，必须先保存或明确放弃')
+    for (const entry of this.pageInstances.values()) entry.runtime.assertCanLeave()
   }
 
   /** 确认全部干净后释放所有实例。 */

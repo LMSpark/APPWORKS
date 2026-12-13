@@ -218,8 +218,7 @@ function release():void {
 }
 async function loadConfig():Promise<void> {
  const runtime=toRaw(props.pageRuntime)
- if(activeRuntime && activeRuntime!==runtime && activeRuntime.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 页面存在未保存编辑')
- if(activeRuntime===runtime && runtime.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 页面存在未保存编辑')
+ activeRuntime?.assertCanLeave()
  const expiredInteraction=new Error('PAGE_RUNTIME_STALE: 原页面交互已结束')
  const token=++revision
  if(activeRuntime!==runtime)release()

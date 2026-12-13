@@ -185,7 +185,7 @@ export class PageRuntime {
   async reload():Promise<void> {
     this.#assertAlive()
     if(!this.#tool)throw new Error('原生系统页须由宿主重新打开完整会话')
-    if(this.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 运行实例有未保存编辑，不能刷新配置')
+    this.assertCanLeave()
     this.#clearExternalDirtySources()
     this.#generation++;this.#loaded=false;this.#loading=undefined
     if(this.#resolveSource)this.#source=undefined
@@ -198,18 +198,31 @@ export class PageRuntime {
   }
   get destroyed():boolean { return this.#destroyed }
   get isLoaded():boolean { return this.#loaded && !this.#destroyed }
-  get isDirty(): boolean {
-    if ([...this.#externalDirtySources.values()].some(entry => entry.source.isDirty)) return true
-    if ([...this.#content.values()].some(content => content.isDirty)) return true
+  get isDirty(): boolean { return this.#exitBlock() !== undefined }
+
+  /** 关闭、切域和刷新前检查原调用，禁止把已派发的提交当作可丢弃的草稿。 */
+  assertCanLeave(): void {
+    const reason = this.#exitBlock()
+    if (reason) throw new Error(`PAGE_RUNTIME_DIRTY: ${reason}`)
+  }
+
+  #exitBlock(): string | undefined {
+    let draft = [...this.#externalDirtySources.values()].some(entry => entry.source.isDirty)
+      || [...this.#content.values()].some(content => content.isDirty)
+    let submitting = false, readback = false
     for (const dataSet of this.#dataSets.values()) {
       for (const table of Object.values(dataSet.tables)) {
         for (const view of Object.values(table.views)) {
-          if (view.mutating || view.hasUnconfirmedSave || view.hasPendingSavedRowPermissions
-            || view.dirtyTracking.hasPendingChanges() || view.editingRows.length > 0 || hasDetachedCreateDrafts(view)) return true
+          if (view.hasUnconfirmedSave) return '保存结果待确认，请先核验原提交，勿重复提交'
+          submitting ||= view.mutating
+          readback ||= view.hasPendingSavedRowPermissions
+          draft ||= view.dirtyTracking.hasPendingChanges() || view.editingRows.length > 0 || hasDetachedCreateDrafts(view)
         }
       }
     }
-    return false
+    if (submitting) return '页面正在提交，请等待原操作完成'
+    if (readback) return '新增行已保存，请先回读原行权限，勿重复提交'
+    return draft ? '页面有未保存修改，请保存或明确放弃草稿' : undefined
   }
   setExternalDirtySource(key:string,source:ExternalDirtySource|null):void {
     this.#assertAlive();if(!key.trim())throw new Error('PAGE_RUNTIME_EXTERNAL_DIRTY_KEY: 配置 owner 身份不能为空')

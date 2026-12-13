@@ -341,6 +341,85 @@ describe('page call tabs and retained renderer instances', () => {
     } finally {runtime.dispose()}
   })
 
+  it('retains a lost receipt until the original save is verified without another write', async () => {
+    const router = createRouter({history:createMemoryHistory(), routes:[]})
+    const dataSet = SparkData.createDataSet({dataSetName:'Orders',scenarioId:'SPACE',tables:{
+      Orders:{tableName:'Orders',modelBinding:{modelId:'O',modelName:'Orders'},
+        columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'title',type:'string'}],
+        views:{default:{commitMode:'staged'}}},
+    }})
+    const view = dataSet.getView('Orders')
+    if (!view) throw Error('missing Orders')
+    const query = (title:string) => ({
+      rows:[{id:'K',title}],total:1,assertIdentity:()=>{},rowKey:()=> 'K',prepareNewRow:()=>({}),
+      fieldAccess:()=>({read:'visible' as const,write:'allowed' as const,component:'editable' as const,
+        required:false,writeMode:'editable' as const}),readFieldAccess:()=> 'visible' as const,
+      addActionState:()=> 'enabled' as const,editActionState:()=> 'enabled' as const,
+      deleteActionState:()=> 'enabled' as const,createChildActionState:()=> 'enabled' as const,
+      viewActionState:()=> 'enabled' as const,
+    })
+    const original = query('Before')
+    const awaitingPermissions = {...query('After'),hasPendingSavedRowPermissions:true,pendingSavedRowIds:['K']}
+    const readPermissions = vi.fn(async (context: unknown) => {
+      expect(context).toBe(awaitingPermissions)
+      return query('After')
+    })
+    let newRead = false
+    const writes: unknown[] = []
+    let pending = false
+    view.bindQueryExecutor({
+      executeQuery:async()=>newRead ? awaitingPermissions : original,hasUnconfirmedSave:()=>pending,
+      refreshSavedRowPermissions:readPermissions,
+      save:async command=>{
+        const capture = command.changes[0]
+        if (!capture) throw Error('missing capture')
+        if (!pending) {
+          writes.push(capture.changes)
+          pending = true
+          throw Error('receipt lost')
+        }
+        expect(capture.changes).toEqual(writes[0])
+        pending = false
+        return [{metaName:'Orders',added:[],deleted:[],changed:[{id:'K',title:'After'}],
+          changedFields:[['title']],context:query('After')}]
+      },
+    })
+    const owner = createDynamicRouter({router,pageComponent:defineComponent({render:()=>null}),
+      loadScenario:async()=>dataSet,
+      readPageFiles:async commands=>commands.map(({fileName})=>fileName === 'rule.json' ? '[]' : ''),
+      loadNavigation:async()=>({title:'App',childPlacement:'header',items:[
+        {id:'orders',title:'Orders',itemKind:'page',path:'/__page/orders',tool:{pageId:'orders',projectId:'APP'}},
+      ]}),
+    })
+    await owner.registerRoutes()
+    setDynamicRouter(owner)
+    await router.push('/__page/orders?scenarioId=SPACE')
+    const runtime = owner.getPageRuntime(router.currentRoute.value)
+    if (!runtime) throw Error('missing runtime')
+    await runtime.load()
+    await view.refresh()
+    view.updateEditingValue('K','title','After')
+    await expect(dataSet.saveChanges()).rejects.toThrow('receipt lost')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(()=>owner.closePageRuntime(runtime.instanceId)).toThrow('核验原提交')
+    expect(()=>owner.assertPageRuntimesClean()).toThrow('核验原提交')
+    await expect(runtime.reload()).rejects.toThrow('核验原提交')
+    expect(runtime.destroyed).toBe(false)
+    await dataSet.resolveUnconfirmedSaves()
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(view.rows[0]?.['title']).toBe('After')
+    expect(runtime.isDirty).toBe(false)
+    newRead = true
+    await view.refresh()
+    expect(view.hasPendingSavedRowPermissions).toBe(true)
+    expect(()=>owner.closePageRuntime(runtime.instanceId)).toThrow('回读原行权限')
+    await view.refreshSavedRowPermissions()
+    expect(readPermissions).toHaveBeenCalledOnce()
+    expect(writes).toHaveLength(1)
+    owner.closePageRuntime(runtime.instanceId)
+    expect(runtime.destroyed).toBe(true)
+  })
+
   it('keeps distinct calls across native pages and twelve tabs, rejects dirty closes, and preserves aborted navigation', async () => {
     const mounted = vi.fn()
     const invoke = vi.fn()
@@ -475,7 +554,7 @@ describe('page call tabs and retained renderer instances', () => {
         else secondView.mutating = true
       })
       try {
-        await expect(controls.closeOthers('/native')).rejects.toThrow('未保存')
+        await expect(controls.closeOthers('/native')).rejects.toThrow(state === 'draft' ? '未保存' : '正在提交')
         await flushPromises()
         expect(owner.getPageRuntimeNames()).toHaveLength(12)
         expect(first.destroyed).toBe(false)

@@ -49,6 +49,8 @@
 
 ## 验收标准
 
+2026-12-13 第 178 批（03-02-02，[原场景核对](../../src/services/project-planning/project-planning-ai-runner.ts#L114)及[改绑反例](../../tests/app/services/project-planning-ai-runner.test.ts#L312)本地已核）。按本轮入选节点的原场景核对蓝图命令。派发前改绑须拒绝，已保存回读时发现改绑则报告原次结果，保留工作区并提示勿重发。
+
 2026-12-13 第 177 批（03-02-02，[节点引用](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L260)、[局部范围](../../tests/app/services/project-planning-ai-runner.test.ts#L139)和[工作流提示](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L390)本地已核）。选定蓝图节点交给策划工作流时附带原逻辑场景引用，提示词明确引用用途。不得传递物理模型、业务行或由此授予权限。核对局部范围、工作流设计与定义、运行提示。
 
 2026-12-13 第 176 批（03-02-02，[范围核对](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L208)和[启动反例](../../tests/app/services/project-planning-ai-runner.test.ts#L127)本地已核）。局部策划启动前按原选节点逐一核对当次蓝图。缺项、重复或无效选择不得缩为部分材料继续生成。显式空选保持仅项目材料，未指定范围仍按需求和附件筛选。

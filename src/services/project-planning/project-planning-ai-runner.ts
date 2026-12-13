@@ -19,7 +19,7 @@ import type {
 } from '@spark-appworks/spark-app'
 import type { AiAgentHost, AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
-import type { ProjectBlueprint, ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   buildProjectPlanningAgentInput,
@@ -101,6 +101,7 @@ export async function runProjectPlanningAiSession(
   const projectRevision = project.revision
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
+  const originalScenes = new Map(input.blueprintNodes.map(node => [node.nodeId, node.scenarioId]))
   const session = { aborted: false }
   let deliveryConflict: Error | undefined
   const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed'): void => {
@@ -109,7 +110,8 @@ export async function runProjectPlanningAiSession(
     const material = project.readProjectPlanningInput()
     if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
-      (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision)) {
+      (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision) ||
+      (phase !== 'stage' && dataViewOwner && !matchesPlanningScenes(dataViewOwner.treeProjection(), originalScenes))) {
       if (phase === 'confirmed') {
         const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'
         deliveryConflict = createAiDeliveryFailureError(message, {
@@ -259,4 +261,20 @@ function createProjectPlanningTraceSink(
     finish: () => trace.finish(),
     reset: () => trace.reset(),
   }
+}
+
+/** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
+function matchesPlanningScenes(
+  tree: ProjectBlueprint['blueprintTree'],
+  original: ReadonlyMap<string, string | undefined>,
+): boolean {
+  const pending = new Map(original)
+  const nodes: ProjectBlueprintTreeNodeData[] = [tree]
+  for (const node of nodes) {
+    if (original.has(node.nodeId)) {
+      if (!pending.delete(node.nodeId) || original.get(node.nodeId) !== node.dataSpace?.scenarioId) return false
+    }
+    for (const child of node.children ?? []) nodes.push(child)
+  }
+  return pending.size === 0
 }

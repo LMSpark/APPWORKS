@@ -309,13 +309,20 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
     const adapter = createAiRunAdapter()
     let dialogOpen = true
     let current = editor.project.blueprintTree
+    if (change === 'sceneReplaced' || change === 'sceneRemoved') {
+      current = {...current, children: current.children.map(node => ({...node, dataSpace: {scenarioId: 'original', models: []}}))}
+    }
+    const rebind = () => {
+      current = {...current, children: current.children.map(node => node.nodeId === 'orders'
+        ? {...node, dataSpace: {scenarioId: 'changed', models: []}} : node)}
+    }
     const owner = {
       queryRevision: 1, projectId: 'demo', hasTreeProjection: true, dirty: false,
       treeProjection: () => current,
@@ -323,6 +330,7 @@ describe('runProjectPlanningAiSession', () => {
       hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
+        if (change === 'sceneAfter') rebind()
         if (change === 'afterDispatch' || change === 'caughtConflict') {
           editor.project.replaceBlueprintTree({ ...current, children: [], capability: { name: 'Demo', description: '人工草稿' } }, { dirty: true })
         }
@@ -342,6 +350,12 @@ describe('runProjectPlanningAiSession', () => {
         editor.project.markBlueprintClean('root')
       }
       if (change === 'requery' || change === 'caughtStale') owner.queryRevision++
+      if (change === 'sceneBefore' || change === 'sceneReplaced') rebind()
+      if (change === 'sceneRemoved') current = {...current, children: current.children.map(node => {
+        const copy = {...node}
+        delete copy.dataSpace
+        return copy
+      })}
       if (change === 'cancelBefore') adapter.abort()
       if (change === 'closedDialog') dialogOpen = false
       if (change === 'changedAttachment') editor.project.replaceProjectInfo({ planningAttachmentRef: 'changed.docx' })
@@ -371,6 +385,17 @@ describe('runProjectPlanningAiSession', () => {
     })
 
     const run = runProjectPlanningAiSession({ adapter, editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
+    if (change === 'sceneAfter') {
+      await expect(run).rejects.toThrow('已确认保存')
+      await expect(run).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
+      })
+      expect(owner.addChildNode).toHaveBeenCalledOnce()
+      expect(current.children.at(-1)?.nodeId).toBe('planned')
+      expect(editor.project.blueprintTree.children).toHaveLength(1)
+      expect(editor.project.blueprintTree.children[0]?.dataSpace).toBeUndefined()
+      return
+    }
     if (change === 'afterDispatch' || change === 'caughtConflict') {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({

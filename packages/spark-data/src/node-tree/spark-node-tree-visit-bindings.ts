@@ -14,6 +14,13 @@ const layoutProviders = new Set(['r-card', 'r-section', 'r-page-header', 'r-tool
 
 type RowScope = Readonly<{key: string | undefined; member: unknown}>
 
+/** 结构化区域与布局容器都按最近的视图和成员建立子树上下文。 */
+function rowScope(props: Record<string, unknown>, inherited?: RowScope, form = false): RowScope {
+  const source = props['dataSource'] === undefined ? props['dataViewKey'] ?? inherited?.key : undefined
+  return {key: typeof source === 'string' ? source : undefined,
+    member: form ? props['contextDataMember'] ?? 'currentRow' : props['dataMember'] ?? inherited?.member}
+}
+
 /** 显式键允许原位规范化。继承字段只读父视图，不能在子组件补写绑定。 */
 export function visitSparkNodeDataViewBindings(
   nodes: readonly SparkNode[],
@@ -79,7 +86,9 @@ export function visitSparkNodeDataViewBindings(
   const visitNode = (node: SparkNode, inherited?: RowScope): void => {
     if (visitedNodes.has(node)) return
     visitedNodes.add(node)
-    let scope = inherited
+    // 筛选表单和显式传入的局部模型有自己的字段，不能拿父视图的输出列判断。
+    const local = node.type === 'r-filter' || (node.type === 'r-field-scope' && node.props?.['model'] !== undefined)
+    let scope = local ? undefined : inherited
     if (node.props) {
       const props = node.props
       // Drawer, dialog and section pass a flat zone to RendererHeader. A field header is a SparkNode.
@@ -115,24 +124,23 @@ export function visitSparkNodeDataViewBindings(
       const field = props['dataField'] ?? props['field']
       const form = node.type === 'r-form' || node.type === 'r-detail'
       if (form || node.type === 'r-table' || node.type === 'r-list' || layoutProviders.has(node.type)) {
-        const source = props['dataSource'] === undefined ? key ?? inherited?.key : undefined
-        scope = {key: typeof source === 'string' ? source : undefined,
-          member: form ? props['contextDataMember'] ?? 'currentRow' : member}
+        scope = rowScope(props, inherited, form)
       }
       const row = member === undefined || member === 'currentRow' || member === 'value'
       const path = row && typeof field === 'string' ? field.trim() : undefined
       if (path && key === undefined && inherited?.key) visitInherited?.(inherited.key, path)
-      visitConfig(props, path, scope)
+      visitConfig(props, scope, {rowField:path, type:node.type})
     }
     if (Array.isArray(node.children)) {
       for (const child of node.children) if (isSparkNode(child)) visitNode(child, scope)
     }
   }
 
-  const visitConfig = (config: Record<string, unknown>, rowField?: string, scope?: RowScope): void => {
+  type BindingOwner = Readonly<{rowField: string | undefined; type: string}>
+  const visitConfig = (config: Record<string, unknown>, scope?: RowScope, owner?: BindingOwner): void => {
     if (visitedConfigs.has(config)) return
     visitedConfigs.add(config)
-    for (const property of bindingProperties) visitProperty(config, property, property === 'dataViewKey' ? rowField : undefined)
+    for (const property of bindingProperties) visitProperty(config, property, property === 'dataViewKey' ? owner?.rowField : undefined)
     const additionalNodeSources = config['additionalNodeSources']
     if (Array.isArray(additionalNodeSources)) {
       for (const source of additionalNodeSources) {
@@ -145,7 +153,11 @@ export function visitSparkNodeDataViewBindings(
     }
     for (const property of structuredProperties) {
       const nested = config[property]
-      if (isRecord(nested)) visitConfig(nested)
+      if (!isRecord(nested)) continue
+      // RendererTable 给工具栏单独指定当前行，行操作区仍沿用自身配置。
+      const tableToolbar = owner?.type === 'r-table' && property === 'toolbar'
+      const parent = tableToolbar ? {key: scope?.key, member: 'currentRow'} : scope
+      visitConfig(nested, property === 'filter' ? undefined : rowScope(nested, parent))
     }
   }
 

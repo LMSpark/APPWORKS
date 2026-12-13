@@ -33,3 +33,29 @@ it('keeps inherited fields on the nearest row provider without rewriting child b
   expect(fields).toEqual(['S@Lines@list.lineId', 'S@Other@list.name', 'S@Card@list.code', 'S@Orders@list.id'])
   expect(child.props).toEqual({dataField:'id'})
 })
+
+it('follows structured zones without treating filter models as output rows', () => {
+  const fields: string[] = []
+  const child = (field: string) => ({id:field, type:'r-input', props:{field}})
+  const table = 'S@Orders@list'
+  const toolbar = 'S@History@list'
+  visitSparkNodeDataViewBindings([
+    {id:'orders', type:'r-table', props:{dataViewKey:table,
+      toolbar:{dataViewKey:toolbar, children:[child('event')], tail:{children:[child('time')]}},
+      actions:{children:[child('orderId')]}, filter:{children:[child('queryOnly')]},
+    }},
+    {id:'dialog', type:'r-dialog', props:{dataViewKey:table,
+      header:{children:[child('title')]}, footer:{dataViewKey:toolbar, children:[child('author')]},
+    }},
+    {id:'card', type:'r-card', props:{dataViewKey:table}, children:[
+      {id:'aggregate', type:'r-section', props:{dataMember:'aggregateResult'}, children:[
+        {id:'nested', type:'r-table', props:{dataViewKey:toolbar, toolbar:{children:[child('current')]}}},
+      ]},
+      {id:'filter', type:'r-filter', children:[child('search')]},
+      {id:'scope', type:'r-field-scope', props:{model:{local:''}}, children:[child('local')]},
+      {id:'summary', type:'r-section', props:{header:{dataMember:'aggregateResult', children:[child('total')]}}},
+    ]},
+  ], () => {}, (key, field) => fields.push(`${key}.${field}`))
+  expect(fields).toEqual(['S@History@list.event', 'S@History@list.time', 'S@Orders@list.orderId',
+    'S@Orders@list.title', 'S@History@list.author', 'S@History@list.current'])
+})

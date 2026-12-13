@@ -944,12 +944,13 @@ describe('tool and shared scenario editing owners',()=>{
      expect(save).not.toHaveBeenCalled()
     } finally {wrapper.unmount()}
   }
-  it.each(sourceKinds)('rejects a missing inherited row field before writing with %s', async kind => {
+  it.each(sourceKinds.flatMap(kind => ['body','actions'].map(zone => ({kind, zone}))))
+   ('rejects a missing inherited $zone row field before writing with $kind', async ({kind,zone}) => {
     configurePublicationSources(kind)
-    await rejectBinding(JSON.stringify([
-     {id:'table',type:'r-table',props:{dataViewKey:'extra@Orders@default'},
-      children:[{id:'name',type:'r-input',props:{dataField:'missing'}}]},
-    ]), '找不到视图输出字段 missing')
+    const children = [{id:'name',type:'r-input',props:{dataField:'missing'}}]
+    const props = {dataViewKey:'extra@Orders@default'}
+    const binding = zone === 'body' ? {props,children} : {props:{...props,actions:{children}}}
+    await rejectBinding(JSON.stringify([{id:'table',type:'r-table',...binding}]), '找不到视图输出字段 missing')
    })
 
   it.each(sourceKinds.flatMap(kind => uncoveredLocations.map(location => ({kind, ...location}))))

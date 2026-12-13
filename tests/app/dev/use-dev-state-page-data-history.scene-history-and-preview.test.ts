@@ -582,9 +582,13 @@ describe('tool and shared scenario editing owners',()=>{
    expect(runtime.source.sourceRevision).toMatch(/^preview:/u)
   } finally {wrapper.unmount()}
  })
- it('stops preview before rendering a missing field from the assembled form view',async()=>{
-   const rule=JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'extra@Orders@default'},
-    children:[{id:'name',type:'r-input',props:{dataField:'missing'}}]}])
+ const missingChildren=[{id:'name',type:'r-input',props:{dataField:'missing'}}]
+ it.each([
+   {type:'r-form',props:{dataViewKey:'extra@Orders@default'},children:missingChildren},
+   {type:'r-table',props:{dataViewKey:'extra@Orders@default',toolbar:{tail:{children:missingChildren}}}},
+   {type:'r-dialog',props:{footer:{dataViewKey:'extra@Orders@default',children:missingChildren}}},
+ ])('stops preview before rendering a missing field from the assembled $type view',async node=>{
+   const rule=JSON.stringify([{id:'container',...node}])
    httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20).replaceAll('"scene"','"extra"'):url.endsWith('/rule.json')?rule:''}))
    previewLoad.mockImplementation(async({scenarioId}:{scenarioId:string})=>({dataSet:DataSet.fromJson({scenarioId,tables:{Internal:{modelBinding:{modelId:'orders-model',modelName:'Orders'},columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{}}}}})}))
    const state=createDevStateWithConfigPages()

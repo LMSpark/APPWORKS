@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 257 批（01-01-03-02-04，本地与单企业浏览器验证）。[应用目录](../../src/views/app/AppList.vue#L198)停用时释放旧查询及订阅，重返时重新读取目录与当前应用。[缓存切换反例](../../tests/app/views/app/app-list-dataview.test.ts#L156)验证原选择失效、旧错误不再显示、当前应用不再提供进入按钮。浏览器另验登录与刷新后均有实际列表内容，退出回公共首页。多标签换应用由本地夹具覆盖。
+
 2026-12-13 第八十批（1 批）顶部选择器只显示已生效的模块选择。导航守卫拒绝后原值和 URL 不变，同一选项可重试并在确认后生效。[组件与路由联测](../../tests/ui/component/host-layout-local-state.test.ts#L121)核实际显示文本、守卫调用及地址参数。
 
 2026-12-13 第七十九批（1 批）模块选择须唯一匹配本次候选。加载中、失败、过期默认项、缺失或歧义标识均不得作为有效选择交给页面。[宿主验证](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L171)核地址与手选，[选择器验证](../../tests/ui/component/host-layout-local-state.test.ts#L102)核文本键冲突后其余选项可用。

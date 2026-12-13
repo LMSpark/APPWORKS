@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
-import {defineComponent, h} from 'vue'
+import {defineComponent, h, KeepAlive, ref} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, type Router} from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -58,7 +58,7 @@ vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
-  lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}, platform: {
+  lowcodeApi: {application: {get: () => ({application: {id: state.projectId}})}, platform: {
     captureAuthenticationScope: () => {
       const revision = state.sessionRevision
       return () => revision === state.sessionRevision
@@ -141,17 +141,46 @@ async function mountAt(path: string) {
     showAlert: async () => {}, showDialog: async () => 'cancel', selectEntities: async () => [], browseFiles: async () => [],
     uploadFiles: async () => { throw new Error('app list fixture must not upload') }, showLoading: () => {}, navigate: () => {},
   }
+  const visible = ref(true)
   const Host = defineComponent({setup() {
     useSparkComponent({type: 'app-list-test-host'}).sparkProvide(PAGE_SERVICE, pageService)
-    return () => h(AppList)
+    return () => h(KeepAlive, null, () => visible.value ? h(AppList) : h(EmptyPage))
   }})
   const wrapper = mount(Host, {global: {plugins: [router, ElementPlus], stubs: {RendererList: RendererListStub, RendererPageHeader: RendererPageHeaderStub}}})
   mounted.push(wrapper)
   await flushPromises()
-  return {wrapper, router, pageService}
+  return {wrapper, router, pageService, visible}
 }
 
 describe('AppList DataView routing', () => {
+  it('expires a cached selection and rereads the current application on return', async () => {
+    const {wrapper, visible, pageService} = await mountAt('/app-list')
+    const actions = () => wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')
+    expect(actions()).toContain('app-switch')
+    let finish = () => {}
+    const pending = new Promise<void>(resolve => {finish = resolve})
+    state.openApplication.mockImplementationOnce(async () => {
+      await pending
+      throw Error('旧目录选择失败')
+    })
+    await wrapper.get('[data-testid="enter-application"]').trigger('click')
+    const check = state.openApplication.mock.calls[0]?.[2]
+    if (!check) throw Error('未捕获应用目录原选择')
+    visible.value = false
+    await flushPromises()
+    expect.soft(() => check()).toThrow()
+    state.projectId = 'APP-1'
+    visible.value = true
+    await flushPromises()
+    finish()
+    await flushPromises()
+    expect.soft(state.dataViewLoad).toHaveBeenCalledTimes(2)
+    expect.soft(actions()).toContain('app-current-tag')
+    expect.soft(actions()).not.toContain('app-switch')
+    expect.soft(() => check()).toThrow()
+    expect(pageService.showMessage).not.toHaveBeenCalled()
+  })
+
   it.each(['session', 'selection'])('ignores a late switch failure after a newer %s', async mode => {
     const {wrapper, pageService} = await mountAt('/app-list')
     let finish = () => {}

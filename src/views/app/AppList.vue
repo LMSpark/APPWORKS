@@ -39,7 +39,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 /**
  * @description 应用列表页面，以卡片网格展示已创建的项目/应用及入口；不作为 SparkNode 组件配置生成。
  */
-import { ref, shallowRef, onMounted, computed, onBeforeUnmount, toRaw } from 'vue'
+import { ref, shallowRef, onMounted, onActivated, onDeactivated, computed, onBeforeUnmount, toRaw } from 'vue'
 import { isNavigationFailure, NavigationFailureType, useRouter } from 'vue-router'
 import { lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-access/application-scope'
@@ -106,10 +106,10 @@ const scenarioRowChildren = computed<SparkNode[]>(() => {
   ]
 })
 
-const currentProjectId = computed(() => lowcodeApi.application.get()?.application.id ?? APPLICATION_CATALOG_PROJECT_ID)
+const currentProjectId = ref(APPLICATION_CATALOG_PROJECT_ID)
 
 async function loadProjects(): Promise<void> {
-  if (loading.value) return
+  if (!active || loading.value) return
   const own = ++generation
   loading.value = true
   runtimeError.value = ''
@@ -147,6 +147,7 @@ async function loadProjects(): Promise<void> {
       view.events.off('requestStateChanged', invalidate)
       view.events.off('rowsChanged', invalidate)
     }
+    currentProjectId.value = lowcodeApi.application.get()?.application.id ?? APPLICATION_CATALOG_PROJECT_ID
     catalog.value = read
   } catch (cause) {
     if (active && own === generation) {
@@ -188,12 +189,31 @@ async function handleSwitch(row: DataRow) {
     if (!isCommittedApplicationPage(router.currentRoute.value, project.id)) return
     pageService.showMessage(`已切换到「${project.name}」`, 'success')
   } catch (error: unknown) {
-    if (currentSelection()) pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
+    if (active && currentSelection()) pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
   }
 }
 
 onMounted(loadProjects)
-onBeforeUnmount(() => { active = false; generation++; unsubscribe?.(); session.dispose() })
+// 缓存页离开后原目录行不再可选。已提交的切换仍按目标路由确认，返回时再废止旧提示。
+function releaseCatalog(): void {
+  if (!active) return
+  active = false
+  generation++
+  unsubscribe?.()
+  unsubscribe = undefined
+  catalog.value = undefined
+  loading.value = false
+  session.dispose()
+}
+
+onDeactivated(releaseCatalog)
+onBeforeUnmount(releaseCatalog)
+onActivated(() => {
+  if (active) return
+  active = true
+  switchAttempt++
+  void loadProjects()
+})
 </script>
 
 <style scoped>

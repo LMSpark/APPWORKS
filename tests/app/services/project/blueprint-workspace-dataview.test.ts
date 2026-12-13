@@ -223,6 +223,44 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.saveRequests).toHaveLength(0)
   })
 
+  it.each(['valid', 'refresh', 'human', 'copy', 'other', 'repeat', 'mixed'])('binds batch staging to one original query (%s)', async mode => {
+    const options = { allowChild: true, editableByRow: {
+      'NAV-ROOT': ['SysId', 'prowid', 'name', 'NavigationUrl', 'FunOrderValue'],
+      'NAV-BOUND': ['name'], 'NAV-BOUND-2': ['name'],
+    } }
+    const fixture = createFixture(options)
+    const { owner, view } = fixture
+    await owner.loadProjectTree()
+    const updates = []
+    for (const id of ['NAV-BOUND', 'NAV-BOUND-2']) {
+      await owner.load(id)
+      const node = owner.nodeData()
+      updates.push({ ...node, capability: { ...node.capability, name: `${id}-planned` } })
+    }
+    if (mode === 'mixed') {
+      const child = { nodeId: 'NEW-1', parentNodeId: 'NAV-ROOT', fields: { name: '工单', NavigationUrl: 'cfg:orders', FunOrderValue: 3 } }
+      await owner.addAndUpdateChildNodes([child], updates)
+      expect(fixture.saveRequests).toHaveLength(1)
+      expect(fixture.saveRequests[0]?.ids).toEqual(expect.arrayContaining(['NEW-1', 'NAV-BOUND', 'NAV-BOUND-2']))
+      return
+    }
+    const prepared = await owner.preflightNodeDataBatch(updates)
+    if (mode === 'refresh') await owner.loadProjectTree()
+    if (mode === 'human') view.updateEditingValue('NAV-BOUND-2', 'name', 'later edit')
+    if (mode === 'valid' || mode === 'repeat') {
+      owner.updateNodeDataBatch(prepared)
+      expect(view.getEditingPatch('NAV-BOUND')).toMatchObject({ name: 'NAV-BOUND-planned' })
+      if (mode === 'repeat') expect(() => owner.updateNodeDataBatch(prepared)).toThrow('预检')
+    } else {
+      const target = mode === 'other' ? createFixture(options) : fixture
+      if (target !== fixture) await target.owner.loadProjectTree()
+      expect(() => target.owner.updateNodeDataBatch(mode === 'copy' ? [...prepared] : prepared)).toThrow()
+      expect(target.view.hasEditingChanges('NAV-BOUND')).toBe(false)
+      if (mode === 'human') expect(view.getEditingPatch('NAV-BOUND-2')).toMatchObject({ name: 'later edit' })
+    }
+    expect(fixture.saveRequests).toHaveLength(0)
+  })
+
   it.each(['valid', 'changed', 'extra', 'missing', 'wrong'])('checks planned fields before staging (%s)', async change => {
     const fixture = createFixture({ editableByRow: { 'NAV-BOUND': ['name', 'funCode'] } })
     await fixture.owner.load('NAV-BOUND')

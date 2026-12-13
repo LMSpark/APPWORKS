@@ -90,6 +90,8 @@ export class BlueprintWorkspaceDataView {
   #dataSpaceCatalog: (() => DataView | undefined) | undefined
   /** 一次原提交的未确认行身份、字段快照与批量暂存阻断；由本类持有，只交给下列协作者。 */
   readonly #ledger = new BlueprintUnconfirmedLedger()
+  /** 只接受本工作区原查询产生的完整预检结果，暂存尝试后即失效。 */
+  readonly #batchReads = new WeakMap<readonly BlueprintNodeDataBatchItem[], () => void>()
   readonly #tree: BlueprintWorkspaceTreeLoader
   readonly #leaf: BlueprintWorkspaceLeafCommands
   readonly #modules: BlueprintWorkspaceModuleCreation
@@ -446,21 +448,30 @@ export class BlueprintWorkspaceDataView {
   public async preflightNodeDataBatch(nodes:readonly BlueprintNodeFormData[]):Promise<readonly BlueprintNodeDataBatchItem[]>{
     if(nodes.length<2)throw new Error('蓝图 DataView 多节点更新至少需要两个目标')
     const seen=new Set<string>()
+    const verifyRead = this.view.captureReadResult()
     const prepared:BlueprintNodeDataBatchItem[]=[]
     for(const node of nodes){
       if(seen.has(node.nodeId))throw new Error(`蓝图 DataView 重复更新目标 ${node.nodeId}`)
       seen.add(node.nodeId)
       await this.load(node.nodeId)
+      verifyRead()
       const patch=this.preflightNodeData(node),row=this.currentRow(),key=this.requireRowKey(row)
-      prepared.push({nodeId:node.nodeId,key,patch,node})
+      prepared.push(Object.freeze({nodeId:node.nodeId,key,patch:Object.freeze(patch),node}))
     }
+    this.#batchReads.set(Object.freeze(prepared), verifyRead)
     return prepared
   }
 
   /** Stage preflighted existing-node updates on their formal DataView row identities. */
   public updateNodeDataBatch(prepared:readonly BlueprintNodeDataBatchItem[]):void{
     this.assertWritable()
-    if(prepared.length<2||new Set(prepared.map(item=>item.nodeId)).size!==prepared.length)throw new Error('蓝图 DataView 多节点暂存身份无效')
+    const verifyRead = this.#batchReads.get(prepared)
+    if (!verifyRead) throw new Error('蓝图 DataView 多节点预检结果无效或已使用')
+    this.#batchReads.delete(prepared)
+    verifyRead()
+    if (prepared.some(({key}) => this.view.hasEditingChanges(key) || this.view.dirtyTracking.hasPendingChanges(key))) {
+      throw new Error('蓝图 DataView 多节点预检后目标已有其他修改')
+    }
     for(const item of prepared){const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===item.key);if(row?.['rowid']!==item.nodeId||row['SysId']!==this.#projectId)throw new Error(`蓝图 DataView 多节点暂存身份已变化 ${item.nodeId}`)}
     try{for(const {key,patch} of prepared)for(const [field,value] of Object.entries(patch))this.view.updateEditingValue(key,field,value)}
     catch(error){

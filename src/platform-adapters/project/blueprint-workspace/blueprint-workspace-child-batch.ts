@@ -165,7 +165,7 @@ export class BlueprintWorkspaceChildBatch {
       if(!this.host.hasOutput('rowid'))throw new Error('蓝图 DataView 未正式输出可读的稳定 rowid')
       createIds.add(id);createExpected.set(id,{...fields,rowid:id})
     }
-    const prepared=updates.length>1?[...await this.host.preflightNodeDataBatch(updates)]:await (async()=>{
+    const prepared=updates.length>1?await this.host.preflightNodeDataBatch(updates):await (async()=>{
       const node=updates.at(0)
       if(node===undefined)throw new Error('蓝图 DataView 混合命令更新目标缺失')
       await this.host.load(node.nodeId)

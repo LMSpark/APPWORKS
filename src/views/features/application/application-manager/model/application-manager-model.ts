@@ -286,14 +286,37 @@ export class ApplicationManagerRecord {
     return id
   }
 
-  async chooseOwner(row: Readonly<DataRow>): Promise<void> {
-    const id = this.requireEditableOwnerId(), owner = this.owner
-    const assertOriginal = owner.captureReadResult(), originalPerson = this.ownerPerson
-    const candidate = await this.ownerCandidates.choose(row)
-    assertOriginal()
-    if (this.requireEditableOwnerId() !== id || !Object.is(this.ownerPerson, originalPerson)) {
-      throw Error('本次负责人选择已变化，请核对后再保存')
+  /** 新增时绑定同一份草稿，补办时绑定已确认主记录，编辑时绑定原查询。 */
+  private captureApplicationTarget(): () => boolean {
+    const main = this.main, id = this.appId, confirmed = this.confirmedCreateMain
+    const draft = main.dirtyTracking.getPendingCreateSnapshot(id)
+    const check = this.created ? undefined : main.captureReadResult()
+    return () => {
+      if (main.destroyed || this.main !== main || main.queryContext['appId'] !== id || this.confirmedCreateMain !== confirmed) return false
+      if (this.created) return confirmed !== undefined || (draft !== undefined && main.dirtyTracking.getPendingCreateSnapshot(id) === draft)
+      check?.()
+      return true
     }
+  }
+
+  /** 固定打开时的负责人关系和原值，不能在确认时重新认领已变化的目标。 */
+  captureOwnerTarget(): () => boolean {
+    const application = this.captureApplicationTarget(), owner = this.owner, id = this.requireEditableOwnerId()
+    const original = owner.captureReadResult(), person = this.ownerPerson
+    const draft = owner.dirtyTracking.getPendingCreateSnapshot(id)
+    return () => {
+      original()
+      return application() && this.owner === owner && this.ownerId === id && this.canChooseOwner
+        && owner.queryContext['appId'] === this.appId && owner.dirtyTracking.getPendingCreateSnapshot(id) === draft
+        && Object.is(this.ownerPerson, person)
+    }
+  }
+
+  async chooseOwner(row: Readonly<DataRow>, isCurrent: () => boolean): Promise<void> {
+    if (!isCurrent()) throw Error('原负责人办理目标已变化，请重开选择')
+    const id = this.requireEditableOwnerId(), owner = this.owner
+    const candidate = await this.ownerCandidates.choose(row)
+    if (!isCurrent()) throw Error('原负责人办理目标已变化，请重开选择')
     owner.updateEditingValue(id, 'UserIdField', candidate.id)
     this.ownerDisplay = candidate
   }
@@ -311,15 +334,12 @@ export class ApplicationManagerRecord {
 
   /** 选择期间固定原新增草稿或已确认的主记录。依附记录补办时主表可以已结束暂存。 */
   captureDatabaseTarget(): () => boolean {
-    const main = this.main, relation = this.relation, id = this.appId
-    const draft = main.dirtyTracking.getPendingCreateSnapshot(id), confirmed = this.confirmedCreateMain
+    const application = this.captureApplicationTarget(), relation = this.relation
     const relationId = this.relationId, selection = this.databaseSelection
     const previous = relationId === undefined ? undefined : relation.dirtyTracking.getPendingCreateSnapshot(relationId)
     return () => {
-      if (main.destroyed || relation.destroyed || this.main !== main || this.relation !== relation
-        || !this.canChooseCreationDatabase || main.queryContext['appId'] !== id || relation.queryContext['appId'] !== id
-        || this.confirmedCreateMain !== confirmed || this.relationId !== relationId || this.databaseSelection !== selection) return false
-      if (!confirmed && (!draft || main.dirtyTracking.getPendingCreateSnapshot(id) !== draft)) return false
+      if (!application() || relation.destroyed || this.relation !== relation || !this.canChooseCreationDatabase
+        || relation.queryContext['appId'] !== this.appId || this.relationId !== relationId || this.databaseSelection !== selection) return false
       return relationId === undefined || Boolean(previous && relation.dirtyTracking.getPendingCreateSnapshot(relationId) === previous
         && selection && matchesDatabaseDraft(relation.getEditingRow(relationId), selection.values))
     }

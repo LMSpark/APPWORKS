@@ -17,12 +17,12 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
-import type {DataRow, SparkNode} from '@spark-appworks/spark-data'
+import {RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent, type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
 import {applicationOwnerPickerKey} from '../model/application-owner-candidates'
 
 const emit = defineEmits<{close: []; choose: [row: Readonly<DataRow>]}>()
-const props = defineProps<{pending: boolean; issue: string}>()
+const props = defineProps<{pending: boolean; issue: string; isTargetCurrent: () => boolean}>()
 const title = '选择负责人'
 const pickerKey = applicationOwnerPickerKey
 const {sparkConsume} = useSparkComponent({type: 'application-reference-dialog'})
@@ -40,13 +40,23 @@ const picker = () => {
   return view
 }
 
+let source: DataView | undefined
+function current(): boolean {
+  if (source && !source.destroyed && props.isTargetCurrent()) return true
+  message.value = '原负责人办理目标已变化，请重开选择'
+  return false
+}
+function checkRequest(state: RequestState): void {
+  if ((state === RequestState.Preparing || state === RequestState.Loading) && !current()) source?.resetState()
+}
 function confirm(): void {
-  const row = picker().currentRow
+  if (!current()) return
+  const row = source?.currentRow
   if (!row) { message.value = '请选择负责人'; return }
   choose(row)
 }
 function choose(row: DataRow): void {
-  if (props.pending) return
+  if (props.pending || !current()) return
   message.value = ''
   emit('choose', row)
 }
@@ -54,6 +64,9 @@ function close(): void {if (!props.pending) emit('close')}
 onMounted(async () => {
   try {
     const view = picker()
+    source = view
+    if (!current()) return
+    view.events.on('requestStateChanged', checkRequest)
     view.filterExpression = undefined
     view.page = 1
     view.pageSize = 20
@@ -62,7 +75,9 @@ onMounted(async () => {
   } catch (cause) { message.value = cause instanceof Error ? cause.message : String(cause) }
 })
 onBeforeUnmount(() => {
-  const view = sparkConsume(PAGE_RUNTIME)?.resolveView(pickerKey)
+  const view = source
+  source = undefined
+  view?.events.off('requestStateChanged', checkRequest)
   if (view && !view.destroyed) view.resetState()
 })
 </script>

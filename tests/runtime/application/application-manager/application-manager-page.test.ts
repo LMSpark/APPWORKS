@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs'
 import {DOMWrapper} from '@vue/test-utils'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {RendererButton, RendererTable} from '@spark-appworks/spark-component'
+import {PERSON_SCENARIO} from '@/views/features/application/application-manager/model/application-owner-candidates'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
 import * as Fixture from './application-manager.fixture'
 import {menuScenarioId, settle} from './application-manager-page-harness'
@@ -114,6 +115,46 @@ describe('application manager restored with standard components and formal DataV
         changed: [{rowid: 'OWNER-1', UserIdField: 'USER-2'}]})])
       expect(bodyText()).not.toContain('编辑应用系统')
     }
+  })
+
+  it.each(['search', 'page', 'confirm', 'late', 'edit'])('keeps owner selection on its original application during %s', async mode => {
+    http.records['Base_UserInfo']?.push(...Array.from({length: 21}, (_, i) =>
+      ({ID: `PERSON-${i}`, rowid: `USER-PAGE-${i}`, UserName: `候选${i}`})))
+    const {wrapper, view, observed} = await open()
+    if (mode === 'edit') {
+      rowButtonFor(wrapper, 'needle description', '编辑').click()
+      await settle()
+    } else await click('新增')
+    const main = view('Base_AppSystemList', 'form'), owner = view('Base_MainBody_RoleUser')
+    const id = owner.getPkKey(owner.currentRow!)!, appId = main.getPkKey(main.rows[0]!)!
+    await click('选择负责人')
+    const reads = () => http.reads.filter(read => read.table === 'Base_UserInfo').length
+    const before = reads()
+    if (mode === 'late') {
+      const lookup = [...observed].find(runtime => runtime.getDataSet(PERSON_SCENARIO))?.getDataSet(PERSON_SCENARIO)
+        ?.getView('Base_UserInfo', 'applicationOwnerByKey')
+      if (!lookup) throw Error('缺少负责人核验视图')
+      const refresh = lookup.requestRefresh.bind(lookup)
+      vi.spyOn(lookup, 'requestRefresh').mockImplementationOnce(async options => {
+        const result = await refresh(options)
+        main.discardPendingChanges([appId])
+        return result
+      })
+    } else if (mode === 'edit') owner.updateEditingValue(id, 'UserIdField', 'USER-3')
+    else main.discardPendingChanges([appId])
+    const original = owner.getEditingRow(id)?.['UserIdField']
+    if (mode === 'search' || mode === 'page') {
+      const dialog = [...document.body.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('姓名') && item.querySelector('.btn-next'))
+      const action = mode === 'page' ? dialog?.querySelector<HTMLButtonElement>('.btn-next')
+        : [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '查询')
+      if (!action || action.disabled) throw Error('缺少负责人查询或翻页入口')
+      action.click()
+      await settle()
+    } else await pickReference('李四')
+    expect(reads()).toBe(before + (mode === 'late' ? 1 : 0))
+    expect(owner.getEditingRow(id)?.['UserIdField']).toBe(original)
+    expect(http.saves).toEqual([])
+    expect(bodyText()).toContain('请重开选择')
   })
 
   it('pages and searches owner candidates, then writes and reopens the original owner relation', async () => {

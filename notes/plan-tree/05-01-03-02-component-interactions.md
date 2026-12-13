@@ -38,7 +38,9 @@
 
 ## 验收标准
 
-2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L117)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L313)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。
+2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L303)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L49)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L120)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
+
+2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L117)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L336)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。
 
 2026-12-14 第 239 批（05-01-03-02，本地验证）。[视图设计](../../src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts#L93)将原查询、设计行、选择代次及 modid 读写与草稿检查用于候选派发，暂存时复核原键。[原路由测试](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1303)确认修改草稿已有关闭保护。单独模拟字段转为只读时，刷新、选择原先各多发一次请求，现均零请求且未暂存。
 

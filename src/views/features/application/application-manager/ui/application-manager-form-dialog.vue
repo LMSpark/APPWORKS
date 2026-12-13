@@ -15,9 +15,9 @@
       <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy || Boolean(choosing)" @click="submit" />
     </template>
   </RendererDialog>
-  <ApplicationReferenceDialog v-if="choosing === 'owner'" :pending="selecting" :issue="selectionIssue"
+  <ApplicationReferenceDialog v-if="choosing === 'owner' && referenceTarget" :is-target-current="referenceTarget" :pending="selecting" :issue="selectionIssue"
     @close="choosing = null" @choose="chooseOwner" />
-  <DataViewEntityPickerDialog v-if="choosing === 'database' && databaseTarget" :is-target-current="databaseTarget" :data-view-key="databasePickerKey" title="选择数据库"
+  <DataViewEntityPickerDialog v-if="choosing === 'database' && referenceTarget" :is-target-current="referenceTarget" :data-view-key="databasePickerKey" title="选择数据库"
     :fields="databaseFields" :filter-fields="databaseFilterFields" :required-fields="databaseRequiredFields"
     :pending="selecting" :issue="selectionIssue" choose-label="确定" confirm-label="确定" missing-selection-message="请选择数据库"
     @close="choosing = null" @choose="chooseDatabase" />
@@ -114,24 +114,31 @@ const children = computed<SparkNode[]>(() => {
 
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 
-const databaseTarget = ref<() => boolean>()
-onBeforeUnmount(() => {databaseTarget.value = undefined})
+const referenceTarget = ref<() => boolean>()
+onBeforeUnmount(() => {referenceTarget.value = undefined})
 function openReference(kind: 'database' | 'owner'): void {
   selectionIssue.value = ''
-  if (kind === 'database') {
-    const record = props.record, current = record.captureDatabaseTarget()
-    const check = (): boolean => choosing.value === 'database' && databaseTarget.value === check && props.record === record && current()
-    databaseTarget.value = check
-  }
-  choosing.value = kind
+  if (choosing.value || busy.value) return
+  try {
+    const record = props.record
+    const current = kind === 'database' ? record.captureDatabaseTarget() : record.captureOwnerTarget()
+    const check = (): boolean => {
+      if (choosing.value !== kind || referenceTarget.value !== check || props.record !== record) return false
+      try {return current()} catch {return false}
+    }
+    referenceTarget.value = check
+    choosing.value = kind
+  } catch (cause) {message.value = failure(cause)}
 }
 
 function chooseOwner(row: Readonly<DataRow>): Promise<void> {
-  return chooseReference('owner', () => props.record.chooseOwner(row))
+  const current = referenceTarget.value
+  if (!current) return Promise.resolve()
+  return chooseReference('owner', () => props.record.chooseOwner(row, current))
 }
 
 function chooseDatabase(row: Readonly<DataRow>, proof: DataViewEntityPickerProof): Promise<void> {
-  const current = databaseTarget.value
+  const current = referenceTarget.value
   if (!current) return Promise.resolve()
   return chooseReference('database', () => props.record.chooseDatabase(row, proof, current))
 }

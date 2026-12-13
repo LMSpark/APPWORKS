@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 242 批（05-01-03-02，本地验证）。[清空列表](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)作用于原视图整组行，单独移动当前行不改变列表。直接确认和[外层确认](../../packages/spark-component/src/page/actions/action-executor.ts#L679)均固定原绑定、查询、行对象和主键字段，执行前重核逐行许可。[十项用例](../../tests/ui/component/zero-code-events.test.ts#L1300)覆盖正常清空、移动当前行、同键替换、换视图、外层及取消分支、嵌套确认、页面释放、换键、许可收回。失效时保留列表，不执行成功续接。
+
 2026-12-14 第 241 批（05-01-03-02，本地验证）。[负责人办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L303)在打开时核对原应用、关系、原人员和字段许可。[候选查询](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L49)在派发前复核，按人员引用读回后再次复核才允许暂存。[五项反例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L120)覆盖撤销后的搜索、翻页、确认，人员核验迟回及编辑时原负责人已变。保留人员主键 ID 与关系引用 rowid 的独立核验。
 
 2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L117)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L336)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。

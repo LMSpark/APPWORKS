@@ -1296,3 +1296,37 @@ describe('tree move targets', () => {
     } finally {ds.destroy()}
   })
 })
+
+describe('confirmed local clear', () => {
+  it.each(['stable','cursor','replace','rebind','outer','cancel','nested','released','key','denied'])('checks list identity after %s', async change => {
+    const first = createInlineDataSet('Ticket', [{id:0,name:'A'},{id:1,name:'B'}])
+    const second = createInlineDataSet('Ticket', [{id:0,name:'other'}])
+    try {
+      const original = first.getView('Ticket', 'default')!, other = second.getView('Ticket', 'default')!
+      let active = original, live = true, permitted = true
+      for (const view of [original,other]) vi.spyOn(view,'deleteActionState').mockImplementation(() => permitted ? 'enabled' : 'disabled')
+      const outer = ['outer','cancel','nested'].includes(change)
+      const clear = {action:'clear-rows' as const, dataViewKey:'S@Ticket@default', ...(outer ? {confirmMessage:''} : {}),
+        then:{action:'show-message' as const, message:'done'}}
+      const service = createPageService({showConfirm:vi.fn(async () => {
+        if (change === 'cursor') original.setCurrentRow(original.rows[1]!)
+        if (change === 'released') live = false
+        if (change === 'denied') permitted = false
+        if (change === 'rebind' || outer) active = other
+        if (change === 'replace') original.replaceRows([{id:0,name:'new'},{id:1,name:'B'}])
+        if (change === 'key') original.rows[0]!['id'] = 9
+        return change !== 'cancel'
+      })})
+      const ctx = createActionContext({getPageService:()=>service, resolveView:()=>active, isCurrent:()=>live})
+      const branch = change === 'cancel' ? {onCancel:clear}
+        : change === 'nested' ? {onConfirm:{action:'confirm' as const,message:'again',onConfirm:clear}} : {onConfirm:clear}
+      await executeActionDescriptor(outer ? {action:'confirm',message:'clear?',...branch} : clear,ctx)
+      expect(service.showConfirm).toHaveBeenCalled()
+      const valid = change === 'stable' || change === 'cursor'
+      expect(original.rows).toHaveLength(valid ? 0 : 2)
+      expect(other.rows).toHaveLength(1)
+      if (valid) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+      else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+    } finally {first.destroy();second.destroy()}
+  })
+})

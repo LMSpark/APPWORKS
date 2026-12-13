@@ -8,7 +8,7 @@
  * 数据变更动作执行器
  *
  * 负责执行所有涉及 DataView CRUD 操作的动作描述符：
- * append-row / delete / patch / move / message-row / refresh / clear-rows / set-field / submit-current-form
+ * append-row / delete / patch / move / message-row / refresh / set-field / submit-current-form
  *
  * 单一真源：BuiltinAction（内置按钮）与 bind-normalize（on 事件）均通过此模块执行。
  *
@@ -29,7 +29,6 @@ import type {
   ActionRowTarget,
   ActionUiDecorator,
   AppendRowAction,
-  ClearRowsAction,
   DeleteAction,
   DiscardChangesAction,
   MessageRowAction,
@@ -88,7 +87,7 @@ function targetEmptyFallback(target: ActionRowTarget): string {
  * 若无 dataSource 则通过 resolveActionDataCapabilities 按 dataViewKey 解析。
  * 未就绪时发出 `emptyMessage`（默认"数据视图未就绪"）警告并返回 null。
  */
-function ensureView(
+export function ensureView(
   desc: { dataViewKey?: string } & ActionUiDecorator,
   ctx: ActionExecutionContext,
   notifier: ActionNotifier,
@@ -721,7 +720,7 @@ function permissionSafeMessageRow(view: DataView, row: DataRow): DataRow {
   return permitted
 }
 
-// ── refresh / clear-rows 执行器 ───────────────────────────────────────────
+// ── refresh 执行器 ───────────────────────────────────────────
 
 /**
  * 执行刷新数据视图动作：调用 `view.refresh()`，由视图决定正式查询或本地数据来源。
@@ -740,31 +739,6 @@ export async function executeRefresh(
     throw result.error ?? new Error(result.message ?? '刷新未完成')
   }
   notifier.notify('success', desc.successMessage ?? '刷新完成')
-  return true
-}
-
-/**
- * 执行清空行列表动作：替换为空数组，同步清除 currentRow 和 selectedRows。
- * 为本地操作，不发送远程删除请求；常用于"重新选择"等交互场景。
- */
-export async function executeClearRows(
-  desc: ClearRowsAction,
-  ctx: ActionExecutionContext,
-): Promise<boolean> {
-  const notifier = createActionNotifier(ctx, desc)
-  const view = ensureView(desc, ctx, notifier)
-  if (!view) return false
-
-  const allowed = await confirmIfNeeded(ctx, desc, {
-    fallbackMessage: '确认清空当前列表吗？',
-    fallbackTitle: desc.confirmTitle ?? '清空确认',
-  })
-  if (!allowed) return false
-
-  view.replaceRows([])
-  view.selection.setCurrentRow(null)
-  view.selection.clearSelectedRows()
-  notifier.notify('success', desc.successMessage ?? '已清空当前列表')
   return true
 }
 

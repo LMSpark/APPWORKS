@@ -59,13 +59,13 @@ import {
   executeMove,
   executeMessageRow,
   executeRefresh,
-  executeClearRows,
   executeDiscardChanges,
   executeSetField,
   executeSaveDataSet,
   captureFormSubmission,
   executeSubmitCurrentForm,
 } from './action-data'
+import { executeClearRows, captureClearTarget } from './action-clear-rows'
 
 // ── UI 类动作执行器（不涉及数据变更） ─────────────────────────────────────
 
@@ -515,7 +515,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'refresh':
       return executeRefresh(descriptor, ctx)
     case 'clear-rows':
-      return executeClearRows(descriptor, ctx)
+      return executeClearRows(descriptor, ctx, options.confirmedTargets
+        ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
     case 'save-dataset':
       return executeSaveDataSet(descriptor, ctx)
     case 'discard-changes':
@@ -671,6 +672,12 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
       catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
+    }
+    if (action.action === 'clear-rows') {
+      try {
+        const view = resolveActionDataCapabilities(action.dataViewKey,ctx).dataSource
+        if (view) targets.set(action,captureClearTarget(action,view))
+      } catch { /* 未选分支允许缺失，实际执行时拒绝改取新列表。 */ }
     }
     if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete' || action.action === 'move'
       || action.action === 'submit-current-form') {

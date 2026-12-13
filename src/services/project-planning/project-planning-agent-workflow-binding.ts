@@ -20,8 +20,11 @@ import type {
 } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
-import { planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand } from './project-planning-blueprint-diff'
+import { planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan } from './project-planning-blueprint-diff'
 import { normalizeToolName } from '../tool-name-shared'
+
+/** 仅展示本次不可变的节点差异，不把整棵树交给审批端。 */
+export type ReviewBlueprintChanges = (change: Pick<ProjectBlueprintReplacementPlan, 'projectId' | 'rootNodeId' | 'commands'>) => Promise<boolean>
 
 export const PROJECT_PLANNING_MODULE_ID = 'projectPlanning'
 
@@ -119,6 +122,8 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
   assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback) => void
+  /** AI 运行器提供逐批人工采纳入口。 */
+  reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
   tryBeginDataViewBlueprintWrite?: (projectId: string) => boolean
   /** 后续写入尝试被拒绝时通知当前 run，使 delivery 返回失败/部分完成。 */
@@ -144,7 +149,7 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
   'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed'
-  | 'assertPlanningInput' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
+  | 'assertPlanningInput' | 'reviewBlueprintChanges' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
 
 export function resolveProjectPlanningRunInput(
   project: ProjectBlueprint,
@@ -297,6 +302,7 @@ export function resolveProjectPlanningDomainRoot(
   }
   return guardProjectPlanningBlueprint(editor.project, {
     ...(options.assertPlanningInput === undefined ? {} : { assertPlanningInput: options.assertPlanningInput }),
+    ...(options.reviewBlueprintChanges === undefined ? {} : { reviewBlueprintChanges: options.reviewBlueprintChanges }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
     ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
     ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
@@ -352,7 +358,8 @@ function guardProjectPlanningBlueprint(
       options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
       throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
     }
-    if (project.blueprintDirty || owner.dirty || owner.hasPendingChildCreate || owner.hasUnconfirmedSave || owner.hasPendingBlueprintCommand || !owner.hasTreeProjection) {
+    const unavailable = () => project.blueprintDirty || owner.dirty || owner.hasPendingChildCreate || owner.hasUnconfirmedSave || owner.hasPendingBlueprintCommand || !owner.hasTreeProjection
+    if (unavailable()) {
       throw new Error('项目策划 DataView 命令要求干净且已完整加载的当前蓝图行集')
     }
     options.assertPlanningInput?.('start')
@@ -365,6 +372,13 @@ function guardProjectPlanningBlueprint(
       if (missingFields.length > 0) {
         throw new Error(`项目策划完整 DataView 计划字段未正式输出：${missingFields.map(([field]) => field).join(', ')}`)
       }
+    }
+    if (plan.commands.length && options.reviewBlueprintChanges) {
+      const { projectId, rootNodeId, commands } = plan
+      const accepted = await options.reviewBlueprintChanges({ projectId, rootNodeId, commands })
+      if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
+      options.assertPlanningInput?.('start')
+      if (unavailable()) throw new Error('审批期间蓝图状态已变化，请重新策划')
     }
     if(isPureLeafMoveBatch(plan.commands)){
       const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)

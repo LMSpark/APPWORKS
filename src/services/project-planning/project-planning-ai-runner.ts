@@ -27,6 +27,7 @@ import {
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
   type PlanningReadback,
+  type ReviewBlueprintChanges,
   type ProjectPlanningAgentInput,
   type ResolveScopedProjectPlanningRunInputOptions,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -57,6 +58,8 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   host?: AiAgentHost
   /** 确认原工作区与附件会话仍可接收本轮策划结果。 */
   isPlanningCurrent?: () => boolean
+  /** 人工核对实际差异，未提供时不能写入蓝图。 */
+  reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 运行期事件回调集合。 */
   events?: ProjectPlanningAiRunEvents
   /** trace 输出 sink。 */
@@ -135,6 +138,7 @@ export async function runProjectPlanningAiSession(
   const projectPlanningHost = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
     assertPlanningInput,
+    reviewBlueprintChanges: command.reviewBlueprintChanges ?? (() => Promise.resolve(false)),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {

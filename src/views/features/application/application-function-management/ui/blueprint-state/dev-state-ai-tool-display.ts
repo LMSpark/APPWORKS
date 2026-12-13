@@ -1,6 +1,9 @@
 import type { AiToolApprovalRequest } from '@spark-appworks/spark-app'
 import type { ToolApprovalDisplayItem } from '@spark-appworks/spark-component'
 
+/** 正式提交前须展示全部目标和字段。 */
+export const BLUEPRINT_REVIEW = '采纳并保存蓝图差异'
+
 export function previewApprovalArgs(args: AiToolApprovalRequest['args']): string {
   try {
     const text = JSON.stringify(args, null, 2)
@@ -15,6 +18,6 @@ export function toToolApprovalDisplayItem(request: AiToolApprovalRequest): ToolA
     id: request.id,
     toolName: request.toolName,
     moduleId: request.moduleId,
-    argsPreview: previewApprovalArgs(request.args),
+    argsPreview: request.toolName === BLUEPRINT_REVIEW ? JSON.stringify(request.args, null, 2) : previewApprovalArgs(request.args),
   }
 }

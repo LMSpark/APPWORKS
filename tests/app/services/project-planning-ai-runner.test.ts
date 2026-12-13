@@ -309,7 +309,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -321,7 +321,7 @@ describe('runProjectPlanningAiSession', () => {
     const name = rename ? '工单' : source.name
     const description = rename ? source.memo : '工单页'
     const owner = {
-      projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => current,
+      queryRevision: 1, projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => current,
       load: vi.fn(), updateNodeData: vi.fn(), view: { queryColumns: [] }, hasOutput: () => true,
       saveSelectedNode: vi.fn(async () => {
         const capability = {
@@ -338,7 +338,23 @@ describe('runProjectPlanningAiSession', () => {
       await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] }))
       return createRunResult()
     })
-    const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    const review = vi.fn(async () => {
+      expect(owner.load).not.toHaveBeenCalled()
+      if (change === 'requeryDuringReview') owner.queryRevision++
+      return change !== 'declined'
+    })
+    const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
+      ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
+      blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    if (['missingReview', 'declined', 'requeryDuringReview'].includes(change)) {
+      await expect(run).rejects.toThrow(change === 'requeryDuringReview' ? '策划输入已过期' : '未采纳')
+      if (change !== 'missingReview') expect(review).toHaveBeenCalledWith(expect.objectContaining({
+        projectId: 'demo', commands: [expect.objectContaining({ nodeId: 'orders', kind: 'update', fields: { memo: '工单页' } })],
+      }))
+      expect(owner.load).not.toHaveBeenCalled()
+      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      return
+    }
     if (change === 'name' || change === 'memo') {
       await run
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
@@ -444,7 +460,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    const run = runProjectPlanningAiSession({ adapter, editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
+    const run = runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
     if (['sceneAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({
@@ -516,7 +532,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true })).resolves.toBeDefined()
+    await expect(runProjectPlanningAiSession({ editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true })).resolves.toBeDefined()
 
     expect(owner.addChildNodes).toHaveBeenCalledOnce()
     expect(owner.addChildNodes).toHaveBeenCalledWith(current.nodeId, expect.arrayContaining([
@@ -587,7 +603,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({editor,blueprintDataView:owner as never,saveBlueprintAfterRun:true})).resolves.toBeDefined()
+    await expect(runProjectPlanningAiSession({editor,reviewBlueprintChanges: async () => true, blueprintDataView:owner as never,saveBlueprintAfterRun:true})).resolves.toBeDefined()
 
     expect(owner.addChildNodesAcrossParents).toHaveBeenCalledOnce()
     expect(additions.map(command=>[command.nodeId,command.parentNodeId])).toEqual([
@@ -635,7 +651,7 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true }))
+    await expect(runProjectPlanningAiSession({ editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true }))
       .rejects.toThrow(/DataView 命令仍待核验/iu)
 
     expect(owner.addChildNode).toHaveBeenCalledOnce()

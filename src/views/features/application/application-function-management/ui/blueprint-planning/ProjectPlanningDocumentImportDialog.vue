@@ -56,6 +56,13 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
       </div>
 
+      <section v-if="state.aiToolApprovalPending.value.length">
+        <h3>策划审批</h3>
+        <p>工具执行和蓝图保存分别审批。允许保存将提交下方列出的全部节点变更。</p>
+        <AiToolApprovalPanel :pending="state.aiToolApprovalPending.value"
+          @allow="state.approveAiTool" @reject="state.rejectAiTool" @abort="state.abortAiTool" />
+      </section>
+
       <div v-if="state.projectPlanningAiTimeline.value.length > 0" class="project-planning-import__timeline">
         <div class="project-planning-import__timeline-header">
           <span>AI 进度</span>
@@ -88,7 +95,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
 
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import {DisplayAlert,DisplayIcon,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
+import {AiToolApprovalPanel,DisplayAlert,DisplayIcon,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'

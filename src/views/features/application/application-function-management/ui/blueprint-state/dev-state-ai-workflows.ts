@@ -6,6 +6,7 @@
  */
 import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
+import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
@@ -421,6 +422,15 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
+        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands }) => {
+          const decision = await approvals.beforeFunctionCall({
+            moduleId: 'projectPlanning', moduleInstanceId: projectId,
+            instanceId: String(options.projectPlanningAiRunRevision.value), toolName: BLUEPRINT_REVIEW,
+            args: { projectId, rootNodeId, requirement: material.requirement, attachmentRef,
+              commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
+          })
+          return decision.status === 'allow'
+        },
         adapter: options.projectPlanningAdapter,
         beforeFunctionCall: approvals.beforeFunctionCall,
         onAbort: approvals.cancel,

@@ -108,16 +108,30 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
     let approvalStatus = ''
+    let reviewPreview = ''
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
       if (mode === 'treeChanged') {
         command.editor.project.replaceProjectInfo({description: '同步后需求'})
         if (command.isPlanningCurrent?.() !== false) throw new Error('未阻止过期请求')
         throw new Error('需求已变化，请重新确认')
+      }
+      if (mode === 'acceptPlan' || mode === 'rejectPlan') {
+        const review = command.reviewBlueprintChanges?.({
+          projectId: 'APP-A', rootNodeId: 'root',
+          commands: [{ kind: 'update', nodeId: 'orders', parentNodeId: 'root', depth: 1, siblingIndex: 0,
+            fields: { memo: `${'工单'.repeat(400)}最后一项要求` } }],
+        })
+        const request = state.aiToolApprovalPending.value[0]
+        if (!request) throw new Error('未生成蓝图差异审批')
+        reviewPreview = request.argsPreview
+        if (mode === 'acceptPlan') state.approveAiTool(request.id)
+        else state.rejectAiTool(request.id, '需求需要修改')
+        approvalStatus = String(await review)
       }
       const pending = mode === 'reopen' || mode === 'disposed' ? command.beforeFunctionCall?.({
         moduleId:'projectPlanning', moduleInstanceId:'original', instanceId:'original', toolName:'model_script', args:{},
@@ -152,6 +166,12 @@ describe('DevState 页面文件闭环', () => {
       if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
       await run
       if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
+      if (mode === 'acceptPlan' || mode === 'rejectPlan') {
+        expect(reviewPreview).toContain('最后一项要求')
+        expect(reviewPreview).toContain('original.docx')
+        expect(approvalStatus).toBe(String(mode === 'acceptPlan'))
+        expect(state.aiToolApprovalPending.value).toHaveLength(0)
+      }
       expect(runner).toHaveBeenCalledTimes(mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
       if (mode === 'requirementChanged') {
         expect(project.readProjectPlanningInput().requirement).toBe('改为派单后复核')

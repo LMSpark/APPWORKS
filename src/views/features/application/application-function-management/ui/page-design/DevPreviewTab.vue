@@ -19,11 +19,12 @@ AI用途：需要理解页面设计如何预览工具时，用本模块定位。
         </RendererForm>
       </div>
       <div class="preview-toolbar__right">
-        <RendererButton label="刷新预览" button-type="default" :loading="loading" :disabled="contextSuspended" @click="refresh" />
+        <RendererButton label="刷新预览" button-type="default" :loading="loading" :disabled="contextSuspended || awaitingReview" @click="refresh" />
       </div>
     </div>
 
     <!-- 预览区域 -->
+    <DisplayAlert v-if="awaitingReview" title="预览暂停刷新" :description="reviewMessage" alert-type="info" />
     <div class="preview-container">
       <template v-if="loading">
         <DisplayAlert title="正在加载预览…" alert-type="info" />
@@ -39,7 +40,7 @@ AI用途：需要理解页面设计如何预览工具时，用本模块定位。
           :page-runtime="previewRuntime"
           :route-snapshot="routeSnapshot"
         />
-        <DisplayEmpty v-else-if="!loading && !parseError" description="暂无可预览的内容，请先编辑页面配置" />
+        <DisplayEmpty v-else-if="!awaitingReview && !loading && !parseError" description="暂无可预览的内容，请先编辑页面配置" />
       </template>
     </div>
   </div>
@@ -283,7 +284,10 @@ const unregisterExternalSession=props.state.registerExternalDataViewSession({
     }
   },
 })
+const awaitingReview = computed(() => props.state.pageDesignAiRunning.value || props.state.pageAiReview.value.length > 0)
+const reviewMessage = '请先完成页面 AI 编辑和文件审查，再刷新预览'
 async function refresh():Promise<void> {
+  if(awaitingReview.value)return
   if(contextSuspended.value){parseError.value='工作区目标正在切换，暂不能刷新预览';return}
   if(hasPendingPreview()){previewRuntime.value?.markConfigPending();parseError.value='预览仍有未保存业务数据或待核验写入，请处理后刷新';return}
   if(_liveTimer!==null){clearTimeout(_liveTimer);_liveTimer=null}
@@ -366,7 +370,7 @@ watch(() => props.refreshToken, () => {
 
 let _liveTimer: ReturnType<typeof setTimeout> | null = null
 function scheduleLiveRefresh() {
-  if (!livePreview.value || contextSuspended.value || disposed) return
+  if (!livePreview.value || awaitingReview.value || contextSuspended.value || disposed) return
   if (_liveTimer !== null) clearTimeout(_liveTimer)
   _liveTimer = setTimeout(() => {
     _liveTimer = null
@@ -382,6 +386,16 @@ function invalidatePendingPreview():void {
   if(_liveTimer!==null){clearTimeout(_liveTimer);_liveTimer=null}
   loading.value=false
 }
+
+// 中止尚未显示的装载，保留已打开实例中的业务编辑和待核验结果。
+watch(awaitingReview, pending => {
+  if (pending) {
+    invalidatePendingPreview()
+    if (!previewRuntime.value) releasePreviewRuntime()
+  } else {
+    scheduleLiveRefresh()
+  }
+}, {flush:'sync'})
 
 watch(previewIdentitySources,()=>{
   invalidatePendingPreview()

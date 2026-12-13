@@ -709,6 +709,11 @@ describe('tool and shared scenario editing owners',()=>{
    await vi.advanceTimersByTimeAsync(600);await flushPromises()
    expect(runtime.configPending).toBe(false)
    expect(previewLoad).toHaveBeenCalledTimes(1)
+   state.pageDesignAiRunning.value=true
+   await wrapper.setProps({refreshToken:99});await flushPromises()
+   expect(wrapper.findComponent(Renderer).props('pageRuntime')).toBe(runtime)
+   expect(view.getEditingPatch('order')).toEqual({title:'unsaved'})
+   state.pageDesignAiRunning.value=false
    await wrapper.setProps({refreshToken:1});await flushPromises()
    expect(runtime.destroyed).toBe(false)
    expect(view.getEditingPatch('order')).toEqual({title:'unsaved'})
@@ -740,7 +745,7 @@ describe('tool and shared scenario editing owners',()=>{
    expect(runtime.destroyed).toBe(true)
   } finally {wrapper.unmount()}
  })
- it('previews the latest file draft when it changes during scenario loading',async()=>{
+ it.each(['draft','generating','review'])('previews the latest file draft when it changes during scenario loading %s',async mode=>{
   vi.useFakeTimers()
   httpGet.mockImplementation(async(url:string)=>({content:url.startsWith('scenario:')?fixtureText(20):url.endsWith('/rule.json')?'[]':url.endsWith('/script.js')?'console.log("old")':''}))
   const state=createDevStateWithConfigPages([], '')
@@ -755,6 +760,24 @@ describe('tool and shared scenario editing owners',()=>{
   try {
    await flushPromises();expect(previewLoad).toHaveBeenCalledTimes(1)
    const view=await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
+   if(mode!=='draft'){
+    state.pageDesignAiRunning.value=true
+    const reviewing=ref(true)
+    const pending=vi.spyOn(state.pageAiReview,'value','get')
+    try{
+     view.updateEditingValue(view.getPkKey(view.currentRow!)!,'text','console.log("unreviewed")')
+     state.notifyExternalDataViewChanged()
+     if(mode==='review'){
+      pending.mockImplementation(()=>reviewing.value?[{description:'工单',name:'script.js',nodeId:'orders-page-node',requestId:'review',
+       before:'',proposed:'return 1',available:()=>true,readDraft:()=>'',decide:vi.fn()}]:[])
+      state.pageDesignAiRunning.value=false
+     }
+     await wrapper.setProps({refreshToken:1})
+     await vi.advanceTimersByTimeAsync(600);await flushPromises()
+     expect(previewLoad).toHaveBeenCalledTimes(1)
+     expect(wrapper.findComponent(Renderer).exists()).toBe(false)
+    } finally {reviewing.value=false;pending.mockRestore();state.pageDesignAiRunning.value=false}
+   }
    view.updateEditingValue(view.getPkKey(view.currentRow!)!,'text','console.log("latest")')
    state.notifyExternalDataViewChanged()
    await vi.advanceTimersByTimeAsync(600);await flushPromises()

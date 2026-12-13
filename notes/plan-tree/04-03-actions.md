@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-13 第 213 批（04-03-03，本地验证）。[批量关闭](../../packages/spark-app/src/navigation/useTabPages.ts#L147)导航后先复核整组再释放首个实例。[十二标签联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L470)在导航等待期间给第二页新增编辑或置为提交中，关闭受阻后仍保留全部十二个实例、第二页状态和第一页交互状态。导航已完成时保留落点，用户仍可切回。提交中使用本地状态模拟。
+
 2026-12-13 第 212 批（04-03-03，本地验证）。[初始化结果](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L365)识别本次交互过期，提示核对已发操作、保留编辑再重开。保留真实故障诊断。切回不自动重放初始化，不启动默认查询。[中断与重开](../../tests/runtime/page/page-dialog-navigation.test.ts#L13)分别在后台、已返回及关闭后交回旧确认，原调用零查询，新实例独立确认后仅查询一次。
 
 2026-12-13 第 211 批（04-03-02，本地验证）。[脚本上下文](../../packages/spark-component/src/page/context/buildPageContext.ts#L89)在弹窗、实体选择和文件浏览前后复核标签激活期及原页面代次。[事件调用](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L287)只消化本次装载专有的交互过期错误。[联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L80)覆盖确认后提示与跳转、切走、切回取消、重载及关闭。[上下文测试](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L39)核正常错误原样返回、信号中止及失效后零新增调用。已发上传、业务命令仍按原调用处理。

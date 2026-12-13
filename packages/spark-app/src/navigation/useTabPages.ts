@@ -144,6 +144,8 @@ export function useTabPages(options?: UseTabPagesOptions) {
       if (!target) throw new Error('请先打开另一个页面再关闭当前唯一页面')
       await navigate(target.fullPath)
       if (removing.has(activeTab.value)) throw new Error('页面导航未完成，原实例保留')
+      // 导航等待中任一页都可能产生编辑或开始提交，先复核整组再释放第一个实例。
+      assertClean(candidates)
     }
     release(candidates)
   }

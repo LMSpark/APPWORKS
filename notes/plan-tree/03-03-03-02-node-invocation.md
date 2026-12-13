@@ -46,7 +46,7 @@
 
 2026-12-13 第一百零一批核[宿主传入](../../packages/spark-app/src/router/page-runtime-pool.ts#L515)和[命名视图装配](../../packages/spark-project-model/src/page/runtime-page.ts#L305)。场景共用参数对子视图生效，列表专用条件按完整视图键定向合并。重名冲突、非法键和缺失目标见[模型用例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L458)。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L282)验证列表与详情的实际查询、重载、显式空、零值及 false。未新增 URL 参数，业务节点来源和允许实参声明仍待接入。
 
-2026-12-13 第一百批核[节点主场景](../../packages/spark-app/src/router/page-runtime-pool.ts#L227)。节点固定主场景后，调用可省略或传同值。不同值须在宿主准备、工具读取和数据空间装配之前拒绝。未固定时继续接受显式主场景。[动态注册](../../packages/spark-app/src/tests/router/dynamic-untargeted-config-page.test.ts#L59)和[页面运行池](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L476)分别核冲突及兼容。普通参数的来源、默认值和按视图分发仍需单独验收。
+2026-12-13 第一百批核[节点主场景](../../packages/spark-app/src/router/page-runtime-pool.ts#L227)。节点固定主场景后，调用可省略或传同值。不同值须在宿主准备、工具读取和数据空间装配之前拒绝。未固定时继续接受显式主场景。[动态注册](../../packages/spark-app/src/tests/router/dynamic-untargeted-config-page.test.ts#L59)和[页面运行池](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L504)分别核冲突及兼容。普通参数的来源、默认值和按视图分发仍需单独验收。
 
 2026-12-13 第六十八批（1 批）原生工作 Plan 读取和装配期间保持原应用导航根，交给页面前复核原蓝图及个人授权。换根停止后续读取，撤权释放已装配实例，不回退其他来源。[换根](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1190)后未取模型元数据，[交付前撤权](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1200)确认对应场景已销毁且工作文件仅读一次。
 

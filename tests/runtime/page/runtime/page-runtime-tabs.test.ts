@@ -406,6 +406,9 @@ describe('page call tabs and retained renderer instances', () => {
     sessionCurrent = true
     await router.push('/__page/tool-node?value=1&scenarioId=SCENE')
     await flushPromises()
+    const second = owner.getPageRuntime(router.currentRoute.value)
+    const secondView = second?.getDataSet(scenarioId)?.tables['Users']?.getView('default')
+    if (!second || !secondView) throw new Error('missing second runtime DataView')
     await controls.switchTo(first.instanceId)
     await flushPromises()
     const cancel = router.beforeEach(() => false)
@@ -463,6 +466,31 @@ describe('page call tabs and retained renderer instances', () => {
     } finally {
       window.removeEventListener('beforeunload', protectPageChanges)
       first.setExternalDirtySource('working-draft', null)
+    }
+    // 导航等待期间，后面的候选页产生草稿或开始提交，前面的干净页也必须保留。
+    for (const state of ['draft', 'submitting']) {
+      const change = router.beforeResolve(to => {
+        if (to.path !== '/native') return
+        if (state === 'draft') secondView.updateEditingValue('u-1', 'name', 'later draft')
+        else secondView.mutating = true
+      })
+      try {
+        await expect(controls.closeOthers('/native')).rejects.toThrow('未保存')
+        await flushPromises()
+        expect(owner.getPageRuntimeNames()).toHaveLength(12)
+        expect(first.destroyed).toBe(false)
+        expect(second.destroyed).toBe(false)
+        expect(second.isDirty).toBe(true)
+        if (state === 'draft') expect(secondView.getEditingPatch('u-1')).toEqual({name:'later draft'})
+        else expect(secondView.mutating).toBe(true)
+      } finally {
+        change()
+        secondView.mutating = false
+        secondView.discardEditingRows()
+      }
+      await controls.switchTo(first.instanceId)
+      await flushPromises()
+      expect(wrapper.get('button').text()).toBe('count:1')
     }
     await controls.closeTab(first.instanceId)
     await flushPromises()

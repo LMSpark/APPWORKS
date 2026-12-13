@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 278 批（03-02-03-02-04，本地验证）。[批量](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L475)及[单模型](../../src/platform-adapters/api/platform/data-space/design/data-space-design-api.ts#L519)读取要求正式字段明确属于 dataModel。缺类型、空串、布尔值或来源入参均在读取入参前拒绝。[回归](../../tests/runtime/data-space/formal-owner/data-space-source-input.test.ts#L103)覆盖两条路径。未验证真实服务返回。
+
 2026-12-14 第 277 批（03-02-03-02-04，本地验证）。[配置校验](../../src/platform-adapters/data-space/assembler.ts#L187)与[运行计划](../../src/platform-adapters/data-space/assembler.ts#L312)共用正式目录索引，引用的 ID 和模型名须唯一指向同一模型。拒绝已知跨场景和字段归属不符的定义。[装配反例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L31)覆盖同名、同 ID、跨场景、字段错属。未返回归属的模型仍依赖上游正式范围查询。
 
 2026-12-14 第 276 批（03-02-03-02-04，本地验证）。[场景视图草稿](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L101)仅由当前场景完整、无待办修改的正式模型目录生成，逐行核对场景归属、可读字段、唯一身份和名称。创建后复核原目标，仍需人工检查和显式保存。[八项反例](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L404)均未写入文档或发出保存。

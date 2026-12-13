@@ -471,7 +471,7 @@ export class DataSpaceDesignApi {
       ]})}, true).then(fieldRows => {
       if (fieldRows.some(row => formalText(row, ['dataSetId', 'DataSetId', 'datasetid']) !== dataSpaceId
         || !modelIds.has(formalText(row, ['dataModelId', 'DataModelId', 'datamodelid']))
-        || (formalText(row, ['type', 'Type']) || 'dataModel') !== 'dataModel')) {
+        || formalText(row, ['type', 'Type']) !== 'dataModel')) {
         throw new LowcodeApiError(0, '正式模型字段集合归属或类型不一致')
       }
       return fieldRows
@@ -515,7 +515,7 @@ export class DataSpaceDesignApi {
     const sourceOutputKey = sourceResult.value
     if (fields.some(field => formalText(field, ['dataSetId', 'DataSetId', 'datasetid']) !== dataSpaceId
       || formalText(field, ['dataModelId', 'DataModelId', 'datamodelid']) !== modelId
-      || (formalText(field, ['type', 'Type']) || 'dataModel') !== 'dataModel')) {
+      || formalText(field, ['type', 'Type']) !== 'dataModel')) {
       throw new LowcodeApiError(0, `正式数据空间模型字段归属或类型不一致: ${metaName}`)
     }
     const formal = projectFormalModel(model, fields, sourceOutputKey)

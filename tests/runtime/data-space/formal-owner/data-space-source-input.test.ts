@@ -22,6 +22,8 @@ function matches(row: Record<string, unknown>, filter: unknown): boolean {
     if (!Array.isArray(filter['Filters'])) throw new Error('missing filter children')
     return filter['Filters'].every(child => matches(row, child))
   }
+  if (filter['Operator'] === 'in' && typeof filter['Field'] === 'string' && isRecord(filter['ValueFun'])
+    && Array.isArray(filter['ValueFun']['Value'])) return filter['ValueFun']['Value'].includes(row[filter['Field']])
   if (filter['Operator'] !== 'equal' || typeof filter['Field'] !== 'string' || !isRecord(filter['ValueFun'])) {
     throw new Error('unexpected filter')
   }
@@ -38,6 +40,7 @@ class SourceHttp extends HttpClientBase {
   model: Record<string, unknown> = {...sourceModel}
   inputResponse: Record<string, unknown>[] | undefined
   inputPermissions: Record<string, unknown> = {r: [], e: []}
+  outputResponse: Record<string, unknown> | undefined
   inputTotal: number | undefined
   onInput: (() => void) | undefined
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -62,6 +65,7 @@ class SourceHttp extends HttpClientBase {
       : name === 'Base_DataModel_Field' ? (isInput && this.inputResponse !== undefined ? this.inputResponse
         : [output, ...this.mappings].filter(row => matches(row, table['Filter'])))
         : name === 'CustomerApi' ? [{id: 'RESULT'}] : []
+    if (name === 'Base_DataModel_Field' && !isInput && this.outputResponse) rows.splice(0, rows.length, this.outputResponse)
     if (isInput) this.onInput?.()
     const body = request.data
     const page = isRecord(body) && isRecord(body['PageParam']) ? body['PageParam'] : undefined
@@ -96,6 +100,21 @@ async function fixture(http = new SourceHttp(), readScope = () => ({token: 'SCOP
 }
 
 describe('formal model source input mappings', () => {
+  it.each([undefined, '', false, 'inputParams'])('rejects unconfirmed output field type %s before reading inputs', async type => {
+    const http = new SourceHttp()
+    http.outputResponse = {...output, type}
+    await expect(fixture(http)).rejects.toThrow('字段归属或类型不一致')
+    expect(http.requests).toHaveLength(2)
+    const batch = new SourceHttp()
+    batch.outputResponse = http.outputResponse
+    const readScope = () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})
+    const runtime = new DataSpaceRuntimeApi({http: batch, readScope})
+    const design = new DataSpaceDesignApi({http: batch, runtime, readScope})
+    await expect(design.readModelBatch({designScenarioId: 'META', dataSpaceId: 'TARGET', metaNames: ['CustomerApi']}))
+      .rejects.toThrow('字段集合归属或类型不一致')
+    expect(batch.requests).toHaveLength(2)
+  })
+
   it('requires a confirmed interface or logical-view model for direct input interpretation', async () => {
     const {dataset, model, http} = await fixture()
     for (const formal of [true, false]) {

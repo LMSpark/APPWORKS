@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, reactive, toRaw } from 'vue'
+import { flushPromises } from '@vue/test-utils'
 import type { PageServiceCapability } from '@spark-appworks/spark-component'
 import {
   FieldText,
@@ -566,6 +567,35 @@ describe('advanced renderer fields', async () => {
     await wrapper.find('.primary-action-button').trigger('click')
 
     expect(model['content']).toBe('user-1')
+  })
+
+  it('rejects entity confirmation after the original page retires', async () => {
+    const ds = SparkData.fromJson({scenarioId: 'S', dataSetName: 'Picker', tables: {
+      Fields: {resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'content', type: 'string'}],
+        views: {default: {commitMode: 'staged', rows: [{id: 'row', content: 'old'}]}}},
+    }})
+    const view = ds.getView('Fields')!
+    view.setCurrentRowById('row')
+    let current = true
+    ds.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+    const selectEntities = vi.fn(async () => {
+      current = false
+      return [{label: '新值', value: 'new'}]
+    })
+    const wrapper = mountFieldInContext({component: FieldEntityPicker, type: 'r-entity-picker',
+      model: view.currentRow!, fieldName: 'content', dataSource: view, pageDataSet: ds,
+      pageService: createPageService({selectEntities}),
+      global: {stubs: {'el-input': true, 'el-form-item': defineComponent({setup: (_, {slots}) => () => slots['default']?.()})}},
+      componentProps: {options: [{label: '新值', value: 'new'}], entityName: '部门'},
+    })
+    try {
+      await wrapper.get('.primary-action-button').trigger('click')
+      await flushPromises()
+      expect(selectEntities).toHaveBeenCalledOnce()
+      expect(view.hasEditingChanges()).toBe(false)
+      await wrapper.get('.primary-action-button').trigger('click')
+      expect(selectEntities).toHaveBeenCalledOnce()
+    } finally {wrapper.unmount(); ds.destroy()}
   })
 
   it('entity picker should still open selector in readonly mode without mutating value', async () => {

@@ -228,6 +228,19 @@ describe('field components consume native value cascades', () => {
     } finally {f.ds.destroy()}
   })
 
+  it('does not write a visible cascade choice after its page retires', async () => {
+    const f = await fixture()
+    const wrapper = mountMulti(f)
+    try {
+      await flushPromises()
+      expect(wrapper.findAll('.option')).toHaveLength(2)
+      f.ds.bindFormalQueryGuard(() => {throw Error('retired')})
+      wrapper.getComponent(Select).vm.$emit('update:modelValue', ['01'])
+      await flushPromises()
+      expect(f.orders.getEditingPatch(1)).toBeUndefined()
+    } finally {wrapper.unmount(); f.ds.destroy()}
+  })
+
   it('isolates identical binding addresses in separate runtime spaces', async () => {
     const a = await fixture()
     const b = await fixture()

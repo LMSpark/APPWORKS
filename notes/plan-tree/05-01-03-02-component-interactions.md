@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 235 批（05-01-03-02，本地验证）。[候选复核](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L348)按原来源、目标及级联状态判断本次操作。已失效时停止触发变更，等待回调后失效时不写入字段或移动[记录指针](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L120)。[双空间](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L59)、[级联多选](../../tests/ui/field/choice/field-cascade-options.test.ts#L231)和[实体确认](../../tests/ui/renderer/renderer-field-advanced.test.ts#L572)覆盖已展示候选及异步返回。弹窗使用本地选择服务，正式服务端候选另验。
+
 同一表格在 X 和 Y 分别绑定不同视图，触发行与当前行不同时核真实目标，关闭一个实例不改变另一个。
 
 ## 异常与恢复

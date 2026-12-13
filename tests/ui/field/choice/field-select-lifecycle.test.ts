@@ -24,7 +24,13 @@ async function fixture(value: string | number = 'first', selection = false, inhe
         alternate: {valueField: 'id', labelField: 'title', rows: [{id: 'first', title: '另一项'}, {id: 'second', title: '另一第二项'}]},
       }},
   }})
-  const runtime = new PageRuntime({pageId: 'select-lifecycle', scenarioIds: ['S'], loadScenario: async () => dataSet})
+  const peer = SparkData.fromJson({scenarioId: 'PEER', dataSetName: 'Peer', tables: {
+    Choices: {resourceType: 'static-data', columns: [{name: 'id', type: 'string', isPrimaryKey: true},
+      {name: 'title', type: 'string'}, {name: 'disabled', type: 'boolean'}],
+      views: {default: {valueField: 'id', labelField: 'title', rows: [{id: 'second', title: '跨空间候选'}]}}},
+  }})
+  const runtime = new PageRuntime({pageId: 'select-lifecycle', scenarioIds: ['S', 'PEER'], mainScenarioId: 'S',
+    loadScenario: async id => id === 'PEER' ? peer : dataSet})
   await runtime.load(); runtimes.push(runtime)
   const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false)
   const selectionKey = ref('S@Choices@default'), optionKey = ref('S@Choices@default')
@@ -46,10 +52,58 @@ async function fixture(value: string | number = 'first', selection = false, inhe
     }}]})
   }}), {global: {stubs: {transition: false}, plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper); await flushPromises()
-  return {wrapper, view, choices, readonly, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim}
+  return {wrapper, view, choices, peer, readonly, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim}
 }
 
 describe('FieldSelect native option lifecycle', () => {
+  it.each(['source', 'target'])('checks the original %s when confirming a cross-space choice', async mode => {
+    const f = await fixture()
+    f.optionKey.value = 'PEER@Choices@default'
+    let current = true
+    const guarded = mode === 'source' ? f.peer : f.dataSet
+    guarded.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+    f.onChange.value = async () => {await Promise.resolve(); current = false}
+    await flushPromises()
+    const select = f.wrapper.getComponent(ElSelect)
+    expect(select.props('disabled')).toBe(false)
+    select.vm.$emit('update:modelValue', 'second')
+    await flushPromises()
+    expect(current).toBe(false)
+    expect(f.view.hasEditingChanges()).toBe(false)
+    expect(f.peer.getView('Choices')!.hasEditingChanges()).toBe(false)
+  })
+
+  it.each([false, true])('rejects a displayed option after publication retirement, record mode %s', async selection => {
+    const f = await fixture('first', selection)
+    const onChange = vi.fn()
+    f.onChange.value = onChange
+    await flushPromises()
+    const control = f.wrapper.getComponent(ElSelect)
+    const original = f.choices.currentRow
+    f.dataSet.bindFormalQueryGuard(() => {throw Error('retired')})
+    control.vm.$emit('update:modelValue', 'second')
+    await flushPromises()
+    expect(onChange).not.toHaveBeenCalled()
+    expect(f.view.hasEditingChanges()).toBe(false)
+    expect(f.choices.currentRow).toBe(original)
+    expect(f.choices.getSelectedValues()).toEqual([])
+  })
+
+  it.each([false, true])('rechecks a pending option before applying it, record mode %s', async selection => {
+    const f = await fixture('first', selection)
+    let current = true
+    f.dataSet.bindFormalQueryGuard(() => {if (!current) throw Error('retired')})
+    const original = f.choices.currentRow
+    f.onChange.value = async () => {await Promise.resolve(); current = false}
+    await flushPromises()
+    f.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'second')
+    await flushPromises()
+    expect(current).toBe(false)
+    expect(f.view.hasEditingChanges()).toBe(false)
+    expect(f.choices.currentRow).toBe(original)
+    expect(f.choices.getSelectedValues()).toEqual([])
+  })
+
   it('keeps trimmed options inside the original query proof after its source expires', async () => {
     const f = await fixture(), table = f.choices.dataTable!
     let scope = 'original'

@@ -348,9 +348,17 @@ export function useFieldOptions(props: FieldOptionProps, binding = useActiveFiel
   function captureOptionsGuard():()=>boolean {
     const isAvailable=()=>optionsAvailable.value
     const available=isAvailable(),view=optionDataView.value,spec=cascade.definition.value,epoch=optionIntentRevision.value
+    const target = binding.dataSource.value, source = view?.dataSet
     return()=>{try{
       // Query metadata rechecks the original result identity, including projection-source guards.
       // A source may expire without emitting an event on this bound option view.
+      // 已展示的选项与弹窗结果都可能晚于调用失效。来源、目标分别复核，不能借用新绑定。
+      if (target !== binding.dataSource.value || target?.destroyed || view?.destroyed || source !== view?.dataSet) return false
+      target?.dataSet?.formalQueryGuard?.()
+      if (source !== target?.dataSet) source?.formalQueryGuard?.()
+      if (spec && target?.dataSet?.getFieldCascadeState({
+        tableName: spec.tableName, viewId: spec.viewId, field: spec.targetField,
+      }).status !== 'ready') return false
       if (view) view.countReported
       return available&&isAvailable()&&cascade.definition.value===spec&&optionDataView.value===view
       &&(spec!==undefined||epoch===optionIntentRevision.value)}catch{return false}}

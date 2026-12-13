@@ -68,6 +68,7 @@ export function useOptionFieldState<TValue>(options: UseOptionFieldStateOptions<
   }
 
   async function handleOptionFieldChange(value: TValue, isCurrentIntent: () => boolean = () => true, verifiedLabel?: string): Promise<boolean> {
+    if (!optionResult.captureOptionsGuard()()) return false
     const valid = optionResult.captureWriteGuard()
     const applied = await handleControlledChange(value, isCurrentIntent)
     if (applied && valid() && isCurrentIntent()) syncTextStorage(value, verifiedLabel)

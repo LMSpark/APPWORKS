@@ -118,8 +118,8 @@ const {handleControlledChange: changeSelection} = useControlledFieldChange<strin
   emitUpdate: value => emitFieldValueUpdate(emit, value),
   handlerSource: props,
   captureWriteGuard: () => {
-    const valid = permission.captureBindingGuard()
-    return () => valid() && selectionMember.value && isCurrentFieldEditable.value
+    const valid = permission.captureBindingGuard(), optionsCurrent = permission.captureOptionsGuard()
+    return () => valid() && optionsCurrent() && selectionMember.value && isCurrentFieldEditable.value
   },
   syncValue: value => {
     const view = permission.dataSource.value
@@ -158,7 +158,9 @@ async function handleChange(value: string | number, isCurrentControl: () => bool
     }
     if (!isCurrentIntent()) return
   }
-  if (selectionMember.value) await changeSelection(value)
+  if (selectionMember.value) {
+    if (permission.captureOptionsGuard()()) await changeSelection(value)
+  }
   else await handleControlledChange(value, () => isCurrentControl() && isCurrentIntent())
 }
 async function handleTabChange(value: string | number): Promise<void> {

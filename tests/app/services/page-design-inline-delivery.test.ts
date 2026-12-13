@@ -300,7 +300,7 @@ describe('pageDesign inline delivery',()=>{
     } finally { owner.dispose() }
   })
 
-  it.each(['draft', 'target', 'guard'])('keeps a changed second file out of the original delivery after %s changes', async mode => {
+  it.each(['draft', 'target', 'guard', 'refresh', 'rebind'])('keeps a changed second file out of the original delivery after %s changes', async mode => {
     const owner = createFileOwner()
     let release = () => {}
     try {
@@ -325,13 +325,19 @@ describe('pageDesign inline delivery',()=>{
       await entered
       if (mode === 'draft') changeDraft()
       if (mode === 'target') context.pageId = 'OTHER'
+      if (mode === 'refresh') {
+        style.discardEditingRows()
+        await style.refresh()
+        owner.page.setFileText('style.css', 'submitted style')
+      }
+      if (mode === 'rebind') owner.page.bindFileDataView('style.css', style)
       release()
       expect(await saving).toMatchObject({status: 'failed', message: expect.stringContaining('PAGE_DESIGN_FILE_CHANGED'),
         artifacts: [{kind: 'page-file', name: 'script.js', status: 'saved'}, {kind: 'page-file', name: 'style.css', status: 'dirty'}]})
       expect(owner.uploads.mock.calls.map(([call]) => call.fileName)).toEqual(['script.js'])
       expect(owner.files.get('APP/PAGE/style.css')).toBe('base')
       const id = style.getPkKey(style.currentRow!)!
-      expect(style.getEditingRow(id)?.['text']).toBe(mode === 'target' ? 'submitted style' : 'later style draft')
+      expect(style.getEditingRow(id)?.['text']).toBe(mode === 'draft' || mode === 'guard' ? 'later style draft' : 'submitted style')
     } finally {
       release()
       owner.dispose()

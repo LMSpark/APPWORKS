@@ -107,8 +107,12 @@ function createPageDesignDeliveryPort(
         if(savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave owner缺失')
         for (const name of targetNames) {
           const text = page.getFileText(name)
+          const assertFile = page.captureFileDelivery(name)
           fileSaves.push(async () => {
             assertCurrent?.()
+            try { assertFile() } catch (cause) {
+              throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的原查询或绑定已失效`, {cause})
+            }
             if (!sameTarget() || editor.project.getActivePage() !== page || !page.isLoaded || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }

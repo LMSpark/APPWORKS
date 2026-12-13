@@ -142,6 +142,20 @@ export class PageTool{
     binding.onChanged()
   }
 
+  /** 捕获待交付工作文件的原绑定和查询行。返回的复核函数不授予写权，同文重查也须重新交付。 */
+  captureFileDelivery(name:PageToolFileName):()=>void{
+    const binding=this.#requireBinding(name)
+    const {row,id}=this.locate(binding,name)
+    const assertQuery=binding.view.captureReadResult()
+    return ()=>{
+      binding.assertCurrent()
+      assertQuery()
+      const current=this.locate(binding,name)
+      if(this.#bindings.get(name)!==binding||current.row!==row||current.id!==id)
+        throw new Error('PAGE_TOOL_FILE_VIEW_IDENTITY: 交付文件绑定或原查询行已变化')
+    }
+  }
+
   getDirtyFileNames():PageToolFileName[]{return PAGE_TOOL_FILE_NAMES.filter(name=>this.isFileDirty(name))}
   isFileDirty(name:PageToolFileName):boolean{
     const binding=this.#bindings.get(name)

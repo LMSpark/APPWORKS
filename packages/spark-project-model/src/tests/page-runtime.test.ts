@@ -8,6 +8,12 @@ function tool():PageTool { const result=new PageTool({pageId:'shared'});result.m
 function data(scenarioId:string):DataSet { return DataSet.fromJson({dataSetName:scenarioId,scenarioId,tables:{}}) }
 
 describe('PageRuntime exclusive scenario ownership', () => {
+  it('does not let a read-only page projection stand in for a queried delivery file', () => {
+    const page = tool()
+    page.hydrateFileText('script.js', 'draft')
+    expect(() => page.captureFileDelivery('script.js')).toThrow('PAGE_TOOL_FILE_VIEW_REQUIRED')
+  })
+
   it.each(['initial', 'deferred', 'late'])('preserves the owner when another call returns its dataset during %s loading', async mode => {
     const shared = data('a')
     const x = new PageRuntime({pageId: 'orders', scenarioIds: ['a'], loadScenario: async () => shared})

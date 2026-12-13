@@ -197,3 +197,33 @@ it.each(['E1', 'E2'])('keeps the command unsent when a draft for %s is edited du
     removeInterceptor()
   }
 })
+
+it('does not normalize an ambiguous enterprise name into another dispatch target', async () => {
+ const f = await fixture(http => {http.enterprises[0]!.ShortName = ' acme '})
+ await expect(f.command.addRow({enterpriseId:'E1'})).rejects.toThrow('英文简称')
+ expect(f.http.posts).toEqual([])
+})
+
+it('requires the exact original short name on admission readback without resending', async () => {
+ const f = await fixture(http => {http.completeOnPost=false})
+ await f.command.addRow({enterpriseId:'E1'})
+ await expect(f.save()).rejects.toThrow('尚未变为已入驻')
+ f.http.enterprises[0]={rowid:'E1',ShortName:'acme ',CheckState:'1'}
+ await expect(f.save()).rejects.toThrow('原企业英文简称')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ f.http.enterprises[0].ShortName='acme'
+ await f.save()
+ expect(f.http.posts).toHaveLength(1)
+})
+
+it('prevents a second initialization from the stale list while allowing another enterprise', async () => {
+ const f = await fixture(http => {http.enterprises[1]!.CheckState='0'})
+ await f.command.addRow({enterpriseId:'E1'})
+ await f.save()
+ await f.command.refresh()
+ expect(f.list.rows[0]?.['CheckState']).toBe('0')
+ await expect(f.command.addRow({enterpriseId:'E1'})).rejects.toThrow('已入驻')
+ await f.command.addRow({enterpriseId:'E2'})
+ await f.save()
+ expect(f.http.posts).toEqual([{entShortName:'acme'},{entShortName:'beta'}])
+})

@@ -35,6 +35,8 @@ export class EnterpriseInitializationResource{
  /** 绑定pagedata已装配的命令视图；未知结果不提供放弃能力，避免二次初始化。 */
  binding(command:DataView):BindCommandSubmitOptions{
   const {list,readback,readScope,assertCurrent}=this.input,intents=new Map<string,Intent>()
+  // 原列表可能尚未刷新，命令行也可能已被清理。仅在本次绑定内防止重复初始化。
+  const observedAdmissions = new Set<string>()
   let submitting = false
   const guard=()=>{
    assertCurrent()
@@ -46,6 +48,7 @@ export class EnterpriseInitializationResource{
     ||list.primaryKey!=='rowid'||readback.primaryKey!=='rowid')throw Error('ENTERPRISE_INIT_SCOPE: 企业初始化命令资源已失效')
   }
   const source=(enterpriseId:string)=>{
+   if(observedAdmissions.has(enterpriseId))throw Error('ENTERPRISE_INIT_STATE: 原企业已入驻，请刷新列表核对开通状态')
    const row=list.rows.find(candidate=>list.getPkKey(candidate)===enterpriseId)
    if(!row||list.hasEditingChanges()||list.dirtyTracking.hasPendingChanges()||list.hasUnconfirmedSave)throw Error('ENTERPRISE_INIT_SOURCE: 企业不在当前列表或列表有待提交修改')
    const state=list.fieldAccess(row,'CheckState')
@@ -54,13 +57,13 @@ export class EnterpriseInitializationResource{
    const shortName=row['ShortName']
    if(typeof shortName!=='string'||!shortName.trim())throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称为空')
    // 接口只接收简称。可见冲突足以拒绝，当前页无冲突不能证明全局唯一。
-   const name=shortName.trim()
+   if(shortName!==shortName.trim())throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称含首尾空白，无法确定初始化目标')
    for(const candidate of list.rows){
     if(candidate===row||list.fieldAccess(candidate,'ShortName').read!=='visible')continue
     const other=candidate['ShortName']
-    if(typeof other==='string'&&other.trim()===name)throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称冲突，无法唯一定位初始化目标')
+    if(typeof other==='string'&&other.trim()===shortName)throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称冲突，无法唯一定位初始化目标')
    }
-   return {row,shortName:name}
+   return {row,shortName}
   }
   const assertSource=(intent:Intent)=>{
    intent.assertRead()
@@ -81,13 +84,14 @@ export class EnterpriseInitializationResource{
     if(!observed||readback.getPkKey(observed)!==intent.enterpriseId)throw Error('原企业回读目标已变化')
     readback.captureReadRow(observed,['rowid','ShortName','CheckState'])()
     const name=observed['ShortName']
-    if(typeof name!=='string'||name.trim()!==intent.shortName)throw Error('原企业英文简称与初始化目标不一致')
+    if(name!==intent.shortName)throw Error('原企业英文简称与初始化目标不一致')
    } catch (cause) {
     throw new EnterpriseInitializationUnknown(`原结果待核：${cause instanceof Error?cause.message:String(cause)}`,{cause})
    }
    if(state!=='1')throw new EnterpriseInitializationUnknown('原企业审核状态尚未变为已入驻；结果未知，请核验原提交')
    if(!intent.accepted)throw new EnterpriseInitializationUnknown('原企业审核状态为已入驻，本次任务受理结果仍未知；禁止重发')
    intent.attempt.confirm()
+   observedAdmissions.add(intent.enterpriseId)
   }
   guard()
   return{resource:{resourceType:'command',resourceId:EnterpriseInitializationResource.resourceId},inputFields:['enterpriseId'],guard,

@@ -14,7 +14,7 @@ function bindRemove() { return {disabled: bindGraphAction().disabled || !state()
 function bindCancel() { return {disabled: state()?.cancelDisabled !== false} }
 function bindSave() {
   const input = state()
-  const label = input?.readbackPending ? '重试设计回读' : '保存设计'
+  const label = input?.directoryPending ? '重试目录刷新' : input?.readbackPending ? '重试设计回读' : '保存设计'
   return {disabled: input?.saveDisabled !== false, label: input?.unconfirmed ? '核验原提交' : label}
 }
 function bindGraph() {

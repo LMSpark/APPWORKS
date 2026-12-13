@@ -253,13 +253,15 @@ function openDesign(row: DataRow): void {
       assertCurrent: () => { if (!isCurrent()) throw Error('原流程设计入口已失效') },
       setDirty: value => { if (isCurrent()) designDirty.value = value },
       async refreshDirectory() {
-        if (!isCurrent() || designReadback.value || hasUnconfirmedSave()) return
+        if (!isCurrent() || designReadback.value || hasUnconfirmedSave()) throw Error('原流程目录暂不可刷新')
         designReadback.value = true
         try {
           await owner.refresh()
           if (isCurrent()) listError.value = ''
         } catch (cause) {
-          if (isCurrent()) listError.value = `流程设计已确认保存，目录重新读取失败：${cause instanceof Error ? cause.message : String(cause)}`
+          if (!isCurrent()) throw cause
+          listError.value = `流程设计已确认保存，目录重新读取失败：${cause instanceof Error ? cause.message : String(cause)}`
+          throw Error(listError.value)
         } finally { if (isCurrent()) designReadback.value = false }
       },
     }

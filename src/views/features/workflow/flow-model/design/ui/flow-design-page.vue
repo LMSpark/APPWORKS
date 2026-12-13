@@ -40,7 +40,8 @@ const {sparkConsume} = useSparkComponent({type: 'flow-design-page'})
 const ready = ref(false), loading = ref(false), saving = ref(false), acting=ref(false),error = ref(''),revision=ref(0)
 let off:(()=>void)|undefined
 const prepared = shallowRef<FlowDesignPreparedViews>(),loadedTarget=ref('')
-const readbackPending = ref(false)
+const pendingRead = ref<'workspace' | 'directory'>()
+const readbackPending = computed(() => pendingRead.value !== undefined)
 const acceptedNodeAuthKey = ref('')
 const nodeAuthViewKey = computed(() => {
   revision.value
@@ -69,7 +70,7 @@ const currentCommand=()=>{const runtime=sparkConsume(PAGE_RUNTIME),own=generatio
   if(own!==generation||flowModelId.value!==targetId||sparkConsume(PAGE_RUNTIME)!==runtime)throw Error('原流程设计目标已变化')}}}
 const graphLayout=computed(()=>{revision.value;if(!ready.value||loadedTarget.value!==flowModelId.value)return {nodePositions:{},edgePaths:{}};return flowDesignGraphLayout(currentCommand())})
 const unconfirmed=computed(()=>{revision.value;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||flowDesignWorkspaceViews({runtime,flowModelId:loadedTarget.value}).some(view=>view.hasUnconfirmedSave)}catch{return true}})
-const closeBlocked=computed(()=>{revision.value;if(saving.value||acting.value)return true;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})}catch{return true}})
+const closeBlocked=computed(()=>{revision.value;if(saving.value||acting.value||readbackPending.value)return true;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})}catch{return true}})
 watch(closeBlocked,value=>emit('closeBlocked',value),{immediate:true,flush:'sync'})
 useSystemPageDirtySource({get isDirty(){return closeBlocked.value}})
 const draggableNodeKeys = computed(() => {
@@ -120,7 +121,7 @@ const host = computed(() => {
             workFormViewKey: data.workFormViewKey, nodeAuthViewKey: nodeAuthViewKey.value, selectedNodeId: selectedNodeId.value,
             flowModelId: loadedTarget.value, graphSelection: graphSelection.value, graphLayout: graphLayout.value,
             draggableNodeKeys: draggableNodeKeys.value, nodeHighlightId: nodeHighlightId.value, edgeHighlightId: edgeHighlightId.value,
-            graphDisabled: graphDisabled.value, loading: loading.value, error: error.value, unconfirmed: unconfirmed.value, readbackPending: readbackPending.value,
+            graphDisabled: graphDisabled.value, loading: loading.value, error: error.value, unconfirmed: unconfirmed.value, readbackPending: readbackPending.value, directoryPending: pendingRead.value === 'directory',
             cancelDisabled: loading.value || saving.value || acting.value || unconfirmed.value || readbackPending.value,
             saveDisabled: saving.value || acting.value || loadedTarget.value !== flowModelId.value}
         },
@@ -294,7 +295,7 @@ async function load(preserveTool = false): Promise<void> {
   error.value = ''
   applyGraphSelection(null)
   try {
-    if (await refreshPrepared(true)) readbackPending.value = false
+    if (await refreshPrepared(true)) pendingRead.value = undefined
   } finally {
     if (own === generation) loading.value = false
   }
@@ -308,6 +309,21 @@ async function saveDesign(): Promise<void> {
   try {
     const runtime = sparkConsume(PAGE_RUNTIME)
     if (!runtime) throw new Error('流程设计缺少父页运行实例')
+    const refreshDirectory = async () => {
+      if (!props.afterSave) return
+      props.assertOpen?.()
+      try {
+        await props.afterSave()
+        if (own === generation) pendingRead.value = undefined
+      } catch (cause) {
+        if (own === generation) pendingRead.value = 'directory'
+        throw cause
+      }
+    }
+    if (pendingRead.value === 'directory') {
+      await refreshDirectory()
+      return
+    }
     const changed = hasFlowDesignChanges({runtime, flowModelId: targetId})
     const result = readbackPending.value ? {complete: true} : await saveFlowDesignInfo({
       runtime,
@@ -322,9 +338,9 @@ async function saveDesign(): Promise<void> {
       const confirmed = changed || readbackPending.value
       const read = await refreshPrepared(true)
       if (own !== generation) return
-      readbackPending.value = confirmed && !read
-      if (read && confirmed) await props.afterSave?.()
-      if (readbackPending.value) error.value = `流程设计已确认，工作区回读失败：${error.value}`
+      pendingRead.value = confirmed && !read ? 'workspace' : undefined
+      if (read && confirmed) await refreshDirectory()
+      if (pendingRead.value === 'workspace') error.value = `流程设计已确认，工作区回读失败：${error.value}`
     }
     else error.value='原提交核验完成，仍有未保存修改，请再次明确保存'
   } catch (cause) {

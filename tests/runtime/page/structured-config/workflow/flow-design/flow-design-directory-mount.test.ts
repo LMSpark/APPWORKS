@@ -358,10 +358,31 @@ it('keeps the saved workroom open and skips directory refresh when the design re
     expect(body.text()).toContain('流程设计已确认，工作区回读失败')
     expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
     await vi.waitFor(() => expect(button('重试设计回读')).toBeDefined())
+    const dialog = wrapper.getComponent(RendererDialog)
+    expect(dialog.props('closeDisabled')).toBe(true)
+    expect(page.isDirty).toBe(true)
     delete design.http.beforeDefinitionRead
+    catalog.http.beforeDefinitionRead = async () => {throw Error('目录暂不可用')}
     await button('重试设计回读')!.trigger('click')
-    await vi.waitFor(() => expect(catalog.http.reads).toHaveLength(directoryReads + 1))
+    await vi.waitFor(() => expect(button('重试目录刷新')).toBeDefined())
     expect(body.text()).not.toContain('流程设计已确认，工作区回读失败')
+    expect(wrapper.getComponent(SparkPageRenderer).text()).toContain('目录暂不可用')
+    expect(page.isDirty).toBe(true)
+    expect(dialog.props('closeDisabled')).toBe(true)
+    dialog.vm.$emit('update:modelValue',false)
+    await flushPromises()
+    expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
+    const designReads = design.http.reads.length
+    delete catalog.http.beforeDefinitionRead
+    const failedReads = catalog.http.reads.length
+    expect(failedReads).toBeGreaterThan(directoryReads)
+    await button('重试目录刷新')!.trigger('click')
+    await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(false))
+    expect(catalog.http.reads).toHaveLength(failedReads + 1)
+    expect(design.http.reads).toHaveLength(designReads)
+    expect(page.isDirty).toBe(false)
+    expect(button('保存设计')).toBeDefined()
+    expect(body.text()).not.toContain('目录暂不可用')
     expect(storage.writes).toBe(1)
     expect(design.http.saves).toHaveLength(1)
   } finally {wrapper.unmount(); load.mockReset()}

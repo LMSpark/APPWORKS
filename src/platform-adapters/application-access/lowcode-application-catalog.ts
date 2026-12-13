@@ -113,9 +113,9 @@ export function projectLowcodeApplication(view: DataView, row: DataRow): Lowcode
   const code = readableText(view, row, 'AppName')
   const applicationName = readableText(view, row, 'AppDesc')
   const description = readableText(view, row, 'Memo')
-  const enterpriseKey = readableText(view, row, 'EntId')
-  const enterpriseId = enterpriseKey === '' ? undefined : enterpriseKey
-  if (enterpriseId !== undefined && enterpriseId !== row['EntId']) {
+  const enterpriseKey = Object.hasOwn(row, 'EntId') && view.fieldAccess(row, 'EntId').read === 'visible' ? row['EntId'] : undefined
+  const enterpriseId = enterpriseKey === '' || enterpriseKey === null ? undefined : enterpriseKey
+  if (enterpriseId !== undefined && (typeof enterpriseId !== 'string' || enterpriseId !== enterpriseId.trim())) {
     throw new Error('正式应用目录 DataView 返回了无效企业身份')
   }
   const enterpriseShortName = readableText(view, row, 'EntShortName')

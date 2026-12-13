@@ -183,20 +183,20 @@ describe('authenticated application catalog DataView', () => {
     expect(destroy).toHaveBeenCalledTimes(2)
   })
 
-  it.each(['empty', 'hidden', 'masked'])('keeps %s enterprise identity unknown during selection', async access => {
+  it.each(['empty', 'null', 'hidden', 'masked'])('keeps %s enterprise identity unknown during selection', async access => {
     saveNavigationRootSession()
     mockNavigationMetadata(formalModel)
-    queryRows = [{rowid: 'APP-1', EntId: access === 'empty' ? '' : 'ENT-2'}]
+    queryRows = [{rowid: 'APP-1', EntId: access === 'empty' ? '' : access === 'null' ? null : 'ENT-2'}]
     if (access === 'hidden') hiddenFields = ['EntId']
     if (access === 'masked') maskedFields = ['EntId']
     const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
     await expect(findLowcodeApplicationById('APP-1', () => undefined)).resolves.toEqual({id: 'APP-1', name: 'APP-1'})
   })
 
-  it('rejects a padded enterprise key in both catalog and selection results', async () => {
+  it.each([' ENT-2 ', '   ', 42, false])('rejects malformed enterprise key %j in catalog and selection results', async key => {
     saveNavigationRootSession()
     mockNavigationMetadata(formalModel)
-    queryRows = [{rowid: 'APP-1', EntId: ' ENT-2 '}]
+    queryRows = [{rowid: 'APP-1', EntId: key}]
     const catalog = await import('@/platform-adapters/application-access/lowcode-application-catalog')
     await expect(catalog.readLowcodeApplications(() => undefined)).rejects.toThrow('企业身份')
     await expect(catalog.findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('企业身份')

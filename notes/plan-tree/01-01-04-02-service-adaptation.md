@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 258 批（01-01-04-02-02，本地验证）。[应用目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)按可见企业键原值检查，纯空格、带边空白、数字及布尔值均拒绝。空字符串、null、隐藏与脱敏仍为未知。[目录与单项对照](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L186)同时复核有效企业键。未从目录推定数据归属或个人授权。
+
 无应用目录、应用 X、受托管理目标分别查询，切换后旧返回不更新当前界面，原操作仍可追溯。
 
 ## 异常与恢复

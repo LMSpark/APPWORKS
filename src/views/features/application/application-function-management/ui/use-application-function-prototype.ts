@@ -475,11 +475,37 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     }
     versionBusy.value = true
     try {
-      context.owner.update('htmlDesc', sanitizeRichTextHtml(body))
-      input.notifyChanged()
-      assertHistory(history)
-      selected.assertRow()
-      if (!isCurrentTarget(context, nodeId)) throw new Error('接收原型版本的节点已变化')
+      const {owner} = context
+      const {view} = owner
+      const row = view.currentRow
+      const key = row && view.getPkKey(row)
+      if (key === undefined || key === null || String(key) !== nodeId) throw new Error('接收原型版本的节点已变化')
+      const assertRead = view.captureReadResult()
+      const html = sanitizeRichTextHtml(body)
+      const checkpoint = view.createEditingCheckpoint(key, ['htmlDesc'])
+      try {
+        owner.update('htmlDesc', html)
+        input.notifyChanged()
+        assertRead()
+        assertHistory(history)
+        selected.assertRow()
+        if (currentSelection() !== selected || versionBody(selected) !== body || view.currentRow !== row) {
+          throw new Error('原版本或接收节点已变化')
+        }
+        if (uploadBlocked.value) throw new Error('请先处理原型图片上传')
+        const edits = blueprintEditingFields(owner)
+        if (!edits || edits.some(field => field !== 'htmlDesc') || view.getEditingRow(key)?.['htmlDesc'] !== html
+          || !owner.canWrite('htmlDesc')) throw new Error('原型正文、其他编辑或写入权限已变化')
+      } catch (cause) {
+        if (view.getEditingRow(key)?.['htmlDesc'] === html) {
+          checkpoint.restore()
+          input.notifyChanged()
+        }
+        throw cause
+      } finally {
+        // 只撤回未交给保存入口的本次编辑。派发后的结果由原 owner 核验。
+        checkpoint.release()
+      }
       if (await input.saveOwner() && isCurrentTarget(context, nodeId)) input.notice.value = '设置当前版本成功'
     } catch (cause) {
       if (isCurrentTarget(context, nodeId)) input.error.value = `设置当前版本失败：${toErrorMessage(cause)}`

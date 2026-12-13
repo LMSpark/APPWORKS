@@ -777,6 +777,27 @@ describe('application function page AI and prototype', () => {
     expect(versionSave).not.toHaveBeenCalled()
   })
 
+  it.each(['otherField','body','upload','source'])('stops version adoption before dispatch on %s change',async mode=>{
+    const {page,state,owner,view,save}=await setup({nodeId:'NODE-1',blueprintTab:'prototype'})
+    await flushPromises()
+    const versions=state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)!
+    const original=originalVersion(versions,'VER-1')
+    page.prototype.selectVersion(original)
+    const update=owner.update.bind(owner)
+    vi.spyOn(owner,'update').mockImplementationOnce((field,value)=>{
+      update(field,value)
+      if(mode==='otherField')update('name','Manual')
+      if(mode==='body')update('htmlDesc','<p>later</p>')
+      if(mode==='upload')page.prototype.onImageUploadState({pending:1,error:''})
+      if(mode==='source')versions.updateRowById('VER-1',{desc:'<p>revised</p>'})
+    })
+    await page.prototype.applySelectedVersion()
+    expect(save).not.toHaveBeenCalled()
+    expect(page.error.value).not.toBe('')
+    expect(view.getEditingPatch('NODE-1')??{}).toEqual(
+      mode==='otherField'?{name:'Manual'}:mode==='body'?{htmlDesc:'<p>later</p>'}:{})
+  })
+
   it('lists, previews, applies, creates and deletes versions of the selected node only', async () => {
     const ctx = await setup({nodeId: 'NODE-1', blueprintTab: 'prototype'})
     const {page, state, rows, versionRows} = ctx

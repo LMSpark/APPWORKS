@@ -108,7 +108,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
@@ -157,7 +157,7 @@ describe('DevState 页面文件闭环', () => {
     try {
       await state.openEditingProject({ projectId: 'APP-A' })
       const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
-      project.replaceProjectInfo({ planningAttachmentRef: 'original.docx' })
+      project.replaceProjectInfo(mode === 'textOnly' ? { description: '仅按工单需求策划' } : { planningAttachmentRef: 'original.docx' })
       state.openProjectPlanningDocumentImportDialog()
       if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
       if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
@@ -166,6 +166,15 @@ describe('DevState 页面文件闭环', () => {
       if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
       await run
       if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
+      if (mode === 'textOnly') {
+        expect(runner).toHaveBeenCalledOnce()
+        expect(runner.mock.calls[0]?.[0].planningAttachmentRef).toBeUndefined()
+        expect(state.planningRequirement.value).toBe('仅按工单需求策划')
+        expect(state.planningFeedback.value?.text).toContain('未确认保存')
+      }
+      if (mode === 'saved') expect(state.planningFeedback.value?.type).toBe('success')
+      if (mode === 'treeChanged') expect(state.planningFeedback.value?.type).toBe('error')
+      if (mode === 'reopen') expect(state.planningFeedback.value).toBeUndefined()
       if (mode === 'acceptPlan' || mode === 'rejectPlan') {
         expect(reviewPreview).toContain('最后一项要求')
         expect(reviewPreview).toContain('original.docx')

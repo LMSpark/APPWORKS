@@ -324,17 +324,31 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   // 同一项目、同一附件重开后仍是不同的会话。
   const planningDialogRevision = ref(0)
+  const planningRequirement = ref('')
+  const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'>>()
+  function reportPlanning(text: string, type: StatusMessage['type']): void {
+    planningFeedback.value = { text, type }
+    options.addStatus(text, type)
+  }
+  watch([options.currentEditor, options.currentScopeKey, options.nodeSelectionRevision], () => {
+    planningFeedback.value = undefined
+    planningRequirement.value = ''
+  }, { flush: 'sync' })
   if (getCurrentScope()) onScopeDispose(() => { disposed = true; clearReviews(); cancelActive?.(); planningDialogRevision.value++ })
 
   function openProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
-    options.projectPlanningAttachmentRef.value = options.project.readProjectPlanningInput().planningAttachmentRef ?? ''
+    const material = options.currentEditor.value.project.readProjectPlanningInput()
+    planningFeedback.value = undefined
+    planningRequirement.value = material.requirement
+    options.projectPlanningAttachmentRef.value = material.planningAttachmentRef ?? ''
     options.projectPlanningDocumentImportDialogVisible.value = true
   }
 
   function closeProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
     options.projectPlanningDocumentImportDialogVisible.value = false
+    if (planningFeedback.value?.type !== 'success') planningFeedback.value = undefined
     options.projectPlanningDocumentFileName.value = ''
   }
 
@@ -386,21 +400,22 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const material = project.readProjectPlanningInput()
     const attachmentRef = material.planningAttachmentRef?.trim()
     const ownerGeneration = options.ownerSession.generation
-    if (!attachmentRef || attachmentRef !== options.projectPlanningAttachmentRef.value.trim()) {
-      options.addStatus('请先核对当前项目已绑定的策划文档', 'warning')
+    if ((!attachmentRef && !material.requirement.trim()) || (attachmentRef ?? '') !== options.projectPlanningAttachmentRef.value.trim() ||
+      planningRequirement.value !== material.requirement) {
+      reportPlanning('请重新打开策划窗口，核对当前项目需求和附件', 'warning')
       return
     }
     const isPlanningCurrent = (): boolean => dialog === planningDialogRevision.value &&
       options.projectPlanningDocumentImportDialogVisible.value && options.currentEditor.value === workspace &&
       workspace.project === project && options.ownerSession.generation === ownerGeneration &&
-      options.currentScopeKey() === scope && options.projectPlanningAttachmentRef.value.trim() === attachmentRef &&
+      options.currentScopeKey() === scope && options.projectPlanningAttachmentRef.value.trim() === (attachmentRef ?? '') &&
       workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim() === attachmentRef
 
     // 运行器同步正式树后接管版本核对，准备阶段不能把后改的需求交给原请求。
     const canPrepare = (): boolean => {
       if (!isPlanningCurrent()) return false
       if (project.revision === revision && project.readProjectPlanningInput().requirement === material.requirement) return true
-      options.addStatus('需求或蓝图已变化，请重新确认后再生成', 'warning')
+      reportPlanning('需求或蓝图已变化，请重新确认后再生成', 'warning')
       return false
     }
 
@@ -412,13 +427,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     try {
       await nextTick()
       if (!canPrepare()) return
-      options.addStatus('AI 开始读取项目策划附件并生成项目蓝图...', 'info')
+      reportPlanning('正在准备项目需求和蓝图…', 'info')
       const planningDataView = await options.loadBlueprintWorkspaceDataView()
       if (!canPrepare()) return
       await planningDataView.loadProjectTree()
       if (!canPrepare()) return
       const result = await runProjectPlanningAiSession({
-        planningAttachmentRef: attachmentRef,
+        ...(attachmentRef ? { planningAttachmentRef: attachmentRef } : {}),
         editor: workspace,
         isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
@@ -426,7 +441,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           const decision = await approvals.beforeFunctionCall({
             moduleId: 'projectPlanning', moduleInstanceId: projectId,
             instanceId: String(options.projectPlanningAiRunRevision.value), toolName: BLUEPRINT_REVIEW,
-            args: { projectId, rootNodeId, requirement: material.requirement, attachmentRef,
+            args: { projectId, rootNodeId, requirement: material.requirement, ...(attachmentRef ? { attachmentRef } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
           })
           return decision.status === 'allow'
@@ -439,26 +454,26 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           onToolCall: (record) => {
             if (!matchesRequest()) return
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
-            options.addStatus(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
+            reportPlanning(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },
         },
       })
       if (!isPlanningCurrent()) return
       // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
       if (!matchesRequest()) {
-        options.addStatus(result.savedBlueprint
+        reportPlanning(result.savedBlueprint
           ? '原需求的蓝图已确认保存，当前需求已变化。请核对已保存内容和新需求的差异，勿重复提交。'
           : '原需求的蓝图未确认保存，当前需求已变化。请先核对原提交状态，再确认新需求。', 'warning')
         return
       }
       if (!result.savedBlueprint) {
-        options.addStatus('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
+        reportPlanning('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
         return
       }
-      options.addStatus('项目策划完成，项目蓝图已保存', 'success')
+      reportPlanning('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
-      if (isPlanningCurrent()) options.addStatus(`项目策划失败: ${String(error)}`, 'error')
+      if (isPlanningCurrent()) reportPlanning(`项目策划失败: ${String(error)}`, 'error')
     } finally {
       approvals.release()
       options.projectPlanningAiRunning.value = false
@@ -469,6 +484,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   return {
     runPageDesignAi,
     pageAiReview,
+    planningRequirement,
+    planningFeedback,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
     handleProjectPlanningDocumentFileSelected,

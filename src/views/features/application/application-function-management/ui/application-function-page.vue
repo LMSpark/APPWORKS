@@ -32,6 +32,8 @@
     />
 
     <DisplayAlert v-if="error && (activeTab !== 'prototype' || error !== historyMessage)" :description="error" alert-type="error" />
+    <DisplayAlert v-if="!state.projectPlanningDocumentImportDialogVisible.value && state.planningFeedback.value"
+      :description="state.planningFeedback.value.text" :alert-type="state.planningFeedback.value.type" />
     <DisplayAlert v-if="notice" :description="notice" alert-type="success" />
     <DisplayAlert v-if="loading" description="正在读取当前应用蓝图…" alert-type="info" />
     <DisplayAlert v-if="aiGenerating" description="AI 正在生成，完成后先预览，确认后才写入" alert-type="info" />

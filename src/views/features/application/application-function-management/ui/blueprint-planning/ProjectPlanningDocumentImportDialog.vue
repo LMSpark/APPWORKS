@@ -15,8 +15,14 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
     @close="dialogActions.close"
   >
     <div class="project-planning-import">
-      <DisplayAlert v-if="!state.projectPlanningAttachmentRef.value" alert-type="warning"
-        title="未绑定策划附件。当前仅支持已绑定的项目文档，暂不能上传新附件。" />
+      <DisplayAlert v-if="state.planningFeedback.value" :alert-type="state.planningFeedback.value.type"
+        :description="state.planningFeedback.value.text" />
+      <section v-if="state.planningRequirement.value">
+        <h3>项目需求</h3>
+        <pre class="project-planning-import__changes">{{ state.planningRequirement.value }}</pre>
+      </section>
+      <DisplayAlert v-if="!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()" alert-type="warning"
+        title="未绑定策划附件，且项目需求为空。请先维护项目需求，暂不能上传新附件。" />
       <div v-if="state.projectPlanningAttachmentRef.value" class="project-planning-import__ref">
         <span class="project-planning-import__ref-label">策划附件</span>
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
@@ -30,7 +36,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
           @allow="state.approveAiTool" @reject="state.rejectAiTool" @abort="state.abortAiTool" />
       </section>
 
-      <div v-if="state.projectPlanningAiTimeline.value.length > 0" class="project-planning-import__timeline">
+      <div v-if="state.projectPlanningAiRunning.value && state.projectPlanningAiTimeline.value.length > 0" class="project-planning-import__timeline">
         <div class="project-planning-import__timeline-header">
           <span>AI 进度</span>
           <DisplayTag :content="String(state.projectPlanningAiTimeline.value.length)" tag-type="info" size="small" />
@@ -53,7 +59,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : '开始项目策划'"
         button-type="primary"
         :loading="state.projectPlanningAiRunning.value"
-        :disabled="!state.projectPlanningAttachmentRef.value || state.projectPlanningDocumentUploading.value"
+        :disabled="(!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
         @click="dialogActions.runImport"
       />
     </template>

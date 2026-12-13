@@ -96,9 +96,10 @@ function originalVersion(view: DataView | undefined, id: string): DataRow {
 }
 
 describe('application function page AI and prototype', () => {
-  it.each(['missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
+  it.each(['textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper} = await setup({nodeId: 'NODE-1'})
-    if (mode === 'missing') state.projectPlanningAttachmentRef.value = ''
+    if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
+    if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
     const button = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
     expect(button).toBeDefined()
     await button!.trigger('click')
@@ -112,6 +113,13 @@ describe('application function page AI and prototype', () => {
     start?.click()
     await flushPromises()
     expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' ? 0 : 1)
+    if (mode === 'textOnly') {
+      expect(dialog?.textContent).toContain('仅按工单需求策划')
+      state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning' }
+      await flushPromises()
+      expect(dialog?.textContent).toContain('请先核对原提交状态')
+      return
+    }
     if (mode === 'missing') {
       expect(dialog?.textContent).toContain('未绑定策划附件')
       expect(dialog?.querySelector('input[type=file]')).toBeNull()

@@ -624,6 +624,8 @@ export function useDevState() {
   const {
     runPageDesignAi,
     pageAiReview,
+    planningRequirement,
+    planningFeedback,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
     handleProjectPlanningDocumentFileSelected,
@@ -924,6 +926,8 @@ export function useDevState() {
     saveAll,
     runPageDesignAi,
     pageAiReview,
+    planningRequirement,
+    planningFeedback,
     approveAiTool,
     rejectAiTool,
     abortAiTool,

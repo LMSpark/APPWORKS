@@ -309,7 +309,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -351,6 +351,15 @@ describe('runProjectPlanningAiSession', () => {
       }
       if (change === 'requery' || change === 'caughtStale') owner.queryRevision++
       if (change === 'sceneBefore' || change === 'sceneReplaced') rebind()
+      if (change.startsWith('node')) {
+        current = {...current, children: current.children.map(node => {
+          if (node.nodeId !== 'orders') return node
+          if (change === 'nodeAttachment') return {...node, source: {...node.source, planningAttachmentRef: 'new.docx'}}
+          if (change === 'nodeTitle') return {...node, capability: {...node.capability, name: '新标题'}}
+          if (change === 'nodeKind') return {...node, kind: 'module'}
+          return {...node, capability: {...node.capability, description: '新需求'}}
+        })}
+      }
       if (change === 'sceneRemoved') current = {...current, children: current.children.map(node => {
         const copy = {...node}
         delete copy.dataSpace

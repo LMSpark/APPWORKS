@@ -101,7 +101,7 @@ export async function runProjectPlanningAiSession(
   const projectRevision = project.revision
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
-  const originalScenes = new Map(input.blueprintNodes.map(node => [node.nodeId, node.scenarioId]))
+  const originalNodes = new Map(input.blueprintNodes.map(node => [node.nodeId, {...node}]))
   const session = { aborted: false }
   let deliveryConflict: Error | undefined
   const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed'): void => {
@@ -111,7 +111,7 @@ export async function runProjectPlanningAiSession(
     if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
       (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision) ||
-      (phase !== 'stage' && dataViewOwner && !matchesPlanningScenes(dataViewOwner.treeProjection(), originalScenes))) {
+      (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(dataViewOwner.treeProjection(), originalNodes, phase))) {
       if (phase === 'confirmed') {
         const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'
         deliveryConflict = createAiDeliveryFailureError(message, {
@@ -264,15 +264,24 @@ function createProjectPlanningTraceSink(
 }
 
 /** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
-function matchesPlanningScenes(
+function matchesPlanningNodes(
   tree: ProjectBlueprint['blueprintTree'],
-  original: ReadonlyMap<string, string | undefined>,
+  original: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number]>,
+  phase: 'start' | 'confirmed',
 ): boolean {
   const pending = new Map(original)
   const nodes: ProjectBlueprintTreeNodeData[] = [tree]
   for (const node of nodes) {
-    if (original.has(node.nodeId)) {
-      if (!pending.delete(node.nodeId) || original.get(node.nodeId) !== node.dataSpace?.scenarioId) return false
+    const input = original.get(node.nodeId)
+    if (input) {
+      if (!pending.delete(node.nodeId) || input.scenarioId !== node.dataSpace?.scenarioId) return false
+      // 本次命令可以修改名称和需求，派发后由命令按目标值回读。
+      if (phase === 'start') {
+        const attachment = node.source['planningAttachmentRef']
+        if (input.kind !== node.kind || input.title !== (node.navigation?.title ?? node.capability.name) ||
+          input.requirement !== (node.capability.description?.trim() ?? '') ||
+          input.planningAttachmentRef !== (typeof attachment === 'string' ? attachment.trim() || undefined : undefined)) return false
+      }
     }
     for (const child of node.children ?? []) nodes.push(child)
   }

@@ -32,6 +32,8 @@ export type PageDesignDeliveryContext = Readonly<{
   /** 运行器只移交本次发生变化的文件，直接人工交付沿用显式保存范围。 */
   changedFileNames?: readonly PageToolFileName[]
   definitionDrafts?: DefinitionDrafts
+  /** 仅当本次确实要提交规则时，在启动任何文件或场景写入前检查候选。 */
+  assertRuleReady?: () => void
   assertCurrent?: () => void
   requestId?: string
   scenarioId?: string
@@ -93,6 +95,7 @@ function createPageDesignDeliveryPort(
           artifacts: [...createFilteredPageFileArtifacts({ artifactNames, dirtyFileNames, shouldSave: options.shouldSave }), ...sceneArtifact],
         }
       }
+      if (targetNames.includes('rule.json')) context.assertRuleReady?.()
       const savePageFile=context.savePageFile??options.savePageFile
       if(targetNames.length>0&&savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave 缺少当前活跃 DataView owner')
       const page=context.editor.project.getActivePage()

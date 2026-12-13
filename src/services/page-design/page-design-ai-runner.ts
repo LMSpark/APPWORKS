@@ -18,7 +18,7 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
-import { resolvePageToolCall, type ScenarioConfigReader } from './page-tool-call'
+import { PAGE_TOOL_REFERENCE_CHECK_VERSION, resolvePageToolCall, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
@@ -307,6 +307,12 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     clearPageDesignRunContext(requestId)
   }
 
+  ruleValidation = `${PAGE_TOOL_REFERENCE_CHECK_VERSION} · ${ruleValidation}`
+  const assertRuleReady = () => {
+    if (!missingScenes.size) return
+    command.events?.onInterruptedFiles?.(captureCandidates())
+    throw new Error(`PAGE_DESIGN_RULE_INCOMPLETE: ${ruleValidation}`)
+  }
   const changedFileNames = PAGE_TOOL_FILE_NAMES.filter(name => page.getFileText(name) !== before.get(name))
   const submittedCandidates = changedFileNames.filter(name => written.get(name) === page.getFileText(name))
   const delivery = createPageDesignInlineDeliveryPort({
@@ -318,7 +324,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}),
   })
   try {
-    const deliveryResult = { ...await delivery.save({ ...drafts, editor: command.editor, pageId, requestId, changedFileNames: submittedCandidates, assertCurrent: assertTarget, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, nodeId: summary.nodeId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
+    const deliveryResult = { ...await delivery.save({ ...drafts, assertRuleReady, editor: command.editor, pageId, requestId, changedFileNames: submittedCandidates, assertCurrent: assertTarget, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, nodeId: summary.nodeId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
     await delivery.trace({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }, deliveryResult)
     if (deliveryResult.status === 'failed') {
       throw createAiDeliveryFailureError(

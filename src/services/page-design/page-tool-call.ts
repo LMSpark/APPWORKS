@@ -54,6 +54,9 @@ function checkRowFields(table: Record<string, unknown>, view: unknown, binding: 
   }
 }
 
+/** 本地静态引用规则的修订号。目标、绑定或视图判定语义变化时同步升级，独立于业务发布版本。 */
+export const PAGE_TOOL_REFERENCE_CHECK_VERSION = 'page-tool-reference/v1'
+
 /** 校验原节点的工具和场景声明，供 AI 候选交付、预览和正式发布共用。 */
 export function resolvePageToolCall(tool: PageTool, target: string, options: PageCallOptions) {
   const {mainScenarioId, readScenarioConfig} = options

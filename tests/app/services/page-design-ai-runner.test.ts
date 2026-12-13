@@ -360,6 +360,46 @@ it.each([
   } finally {dataSet.destroy();editor.dispose()}
 })
 
+it.each(['absent', 'unloaded', 'excluded'])('checks unresolved scene before automatic rule delivery %s', async mode => {
+  storage.files.clear()
+  const editor = createEditor()
+  const root = editor.project.blueprintTree
+  const entry = root.children[0]!
+  editor.project.replaceBlueprintTree({...root, children: [
+    {...entry, navigation: {...entry.navigation!, target: 'cfg:orders?additionalScenarioIds=EXTRA'}},
+  ]}, {selectedNodeId: entry.nodeId})
+  editor.project.setActivePage('orders')
+  editor.project.markPageLoadedChanged('orders', true)
+  const {dataSet, savePageFile} = await bindScriptFile(editor, 'rule.json')
+  const save = vi.fn(savePageFile)
+  const interrupted = vi.fn()
+  const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey:'EXTRA@Orders@default'}}])
+  try {
+    const run = runPageDesignAiSession({
+      editor, requestId:'source-test', pageId:'orders', description:'工单列表',
+      ...(mode === 'absent' ? {} : {readScenarioConfig: () => undefined}),
+      ...(mode === 'excluded' ? {deliverySaveFileNames:['script.js' as const]} : {}),
+      adapter:createAdapter(async () => {
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }),
+      events:{onInterruptedFiles:interrupted}, saveDirtyFilesAfterRun:true, savePageFile:save,
+    })
+    if (mode === 'excluded') {
+      const result = await run
+      expect(result.delivery.status).toBe('skipped')
+      expect(result.ruleValidation).toContain('page-tool-reference/v1')
+      expect(result.ruleValidation).toContain('待核场景：EXTRA')
+      expect(interrupted).not.toHaveBeenCalled()
+    } else {
+      await expect(run).rejects.toThrow('待核场景：EXTRA')
+      expect(interrupted).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({name:'rule.json',proposed:text})])
+    }
+    expect(save).not.toHaveBeenCalled()
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
+  } finally {dataSet.destroy(); editor.dispose()}
+})
+
 it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default',
   'EXTRA@Internal@default', 'EXTRA@Orders@missing', 'EXTRA@Duplicate@default', 'EXTRA@Orders@list'])(
   'checks AI rule bindings against the original node before delivery (%s)', async binding => {

@@ -117,7 +117,7 @@ class EnterpriseBackend extends ApiBackend {
   }
 }
 
-async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: EnterpriseBackend) {
+async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: EnterpriseBackend, relationKeyType?: 'int') {
   const {Base_Enterprise_Info: enterpriseRows, Base_AppSystemList: applicationRows, ...other} = scenario.tables
   pagedata[scenarioId] = JSON.stringify({
     ...scenario, tables: {enterpriseRows, applicationRows, ...other},
@@ -150,7 +150,7 @@ async function mountEnterpriseWorkspace(mode?: 'module', existingBackend?: Enter
     models(dataSpaceId).filter(model => metaNames.includes(model.metaName)).map(model => ({...model,
       primaryKey: backend.primaryKeys[model.metaName] ?? model.primaryKey, fields: model.fields.filter(field => !computedColumns.get(model.metaName)?.has(field.name)).map(field => ({...field,
         primaryKey:field.name===(backend.primaryKeys[model.metaName]??model.primaryKey),
-        type:model.metaName==='enterprise_app_auth' && field.name==='authorized' ? 'int' : field.type}))})))
+        type:model.metaName==='enterprise_app_auth' && (field.name==='authorized' || (field.name==='id' && relationKeyType==='int')) ? 'int' : field.type}))})))
   api.state.runtime = new DataSpaceRuntimeApi({http: api.state.http, readScope: catalogScope})
   const path = '/platform/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page'
   const router = createRouter({history: createMemoryHistory(), routes: [
@@ -1296,5 +1296,55 @@ it.each(['choices','qualification','context','sent'])('checks the default candid
     await clickDialogAction('保存配置')
   }
   await vi.waitFor(()=>expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toHaveLength(1)
+})
+
+it.each(['nav_id', 'parent_nav_id', 'id'])('模块授权 %s 带空白时不匹配原节点', async field => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const relation = fixture.backend.records['enterprise_module_auth']![0]!
+  relation[field] = ` ${String(relation[field])} `
+  await openModuleAuthorization(fixture)
+  const row = authorizationTableRow('夹具子模块')
+  expect(row?.textContent).toContain('待确认')
+  expect(row?.textContent).not.toContain('取消授权')
+  expect(fixture.backend.saves).toHaveLength(0)
+})
+
+it.each(['app_id', 'id'])('应用授权 %s 带空白时不匹配原应用', async field => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  const relation = backend.records['enterprise_app_auth']![0]!
+  relation[field] = ` ${String(relation[field])} `
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await vi.waitFor(() => expect(authorizationTableRow('甲企业应用')).toBeDefined())
+  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
+  expect(authorizationTableRow('甲企业应用')?.textContent).not.toContain('撤销')
+  expect(backend.saves).toHaveLength(0)
+})
+
+it('文本关系模型返回数字键时不沿用转换后的授权身份', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  backend.records['enterprise_app_auth']![0]!['id'] = 0
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await vi.waitFor(() => expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认'))
+  expect(authorizationTableRow('甲企业应用')?.textContent).not.toContain('撤销')
+  expect(backend.saves).toHaveLength(0)
+})
+
+it('应用撤销按数字零关系键提交，回读同值文本键不得签收', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace('module', undefined, 'int')
+  const relation = backend.records['enterprise_app_auth']![0]!
+  relation['id'] = 0
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await clickDialogAction('撤销')
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'enterprise_app_auth' && backend.saves.length) backend.records[table] = [{...relation, id:'0', authorized:0}]
+  }
+  await clickDialogAction('确定撤销')
+  expect(backend.saves).toMatchObject([{changed:[{id:0, authorized:0}]}])
+  await vi.waitFor(() => expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成'))
+  delete backend.beforeDefinitionRead
+  backend.records['enterprise_app_auth'] = [{...relation, id:0, authorized:0}]
+  await clickDialogAction('核验原授权结果')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
   expect(backend.saves).toHaveLength(1)
 })

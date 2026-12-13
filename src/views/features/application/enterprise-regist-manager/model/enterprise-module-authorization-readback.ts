@@ -12,7 +12,7 @@ export type EnterpriseModuleRevocationTarget = Readonly<{enterpriseId: string; n
 
 /** 原关系或同节点另有生效关系时，当前可见授权仍不能确认已取消。 */
 export async function readRevokedModuleAuthorization(
-  source: DataView, target: EnterpriseModuleRevocationTarget & Readonly<{relationId: string}>, assertCurrent: () => void,
+  source: DataView, target: EnterpriseModuleRevocationTarget & Readonly<{relationId: string | number}>, assertCurrent: () => void,
 ): Promise<void> {
   assertCurrent()
   const [key] = source.effectivePkFields

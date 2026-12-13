@@ -39,12 +39,12 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [02-02-01](#02-02-01) 企业应用管理 | [FR-01-02](../../docs/architecture/appworks-functional-requirements.md#fr-01-02) 应用目录与运行导航 <a id="fr-01-02"></a> | 可追 | [AppList.vue 111](../../src/views/app/AppList.vue#L111)、[AppList.vue 164](../../src/views/app/AppList.vue#L164)、[lowcode-navigation.ts 432](../../src/platform-adapters/application-access/lowcode-navigation.ts#L432-L436) | 目录加载、进入应用、节点授权匹配分别执行 | 目标人独立核可用目录、导航与业务查询，尝试未启用应用及过期直链 | — |
-| [02-02-02](#02-02-02) 申请、开通与撤销 | [FR-03-04](../../docs/architecture/appworks-functional-requirements.md#fr-03-04) 申请、我的申请与审核 <a id="fr-03-04"></a> | 部分 | [enterprise-app-auth-application-model.ts 14](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L14-L18)、[app-auth-review.ts 178](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L178-L200)、[my-app-auth-request-page.vue 52](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L52-L57) | 申请、审核与本人查询使用不同场景，审核复读关系和状态 | 双方独立会话对同一正式申请键查决定、拒因与撤销。服务方补键映射、并发条件和原次结果 | [G-04](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [02-02-02](#02-02-02) 申请、开通与撤销 | [FR-03-04](../../docs/architecture/appworks-functional-requirements.md#fr-03-04) 申请、我的申请与审核 <a id="fr-03-04"></a> | 部分 | [enterprise-app-auth-application-model.ts 15](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L15-L19)、[app-auth-review.ts 179](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L179-L201)、[my-app-auth-request-page.vue 53](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L53-L58) | 申请、审核与本人查询使用不同场景，审核复读关系和状态 | 双方独立会话对同一正式申请键查决定、拒因与撤销。服务方补键映射、并发条件和原次结果 | [G-04](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [02-02-03](#02-02-03) 企业资源管理与共享 | [FR-19-03](../../docs/architecture/appworks-functional-requirements.md#fr-19-03) 跨应用共享和撤销 <a id="fr-19-03"></a> | 待接 | [application-database-relations-content.vue 313](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L313-L353)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 能定位数据库关联与受限主数据读取，未证通用共享决定、授权范围和运行强制 | 资源方提供带版本的正式引用。按消费应用复测撤销后已开下一次访问和新开访问，禁止借源应用身份 | — |
 
 ## 验收标准
 
-2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L60)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L22)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
+2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L62)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L22)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
 
 2026-12-13 第八十七批（1 批）复核第八十六批未取得的刷新回执。以设计工作区可见且蓝图读取提示消失为就绪条件。首次进入及连续两次刷新均收到同一应用、同一导航根的正式菜单响应，业务码成功，路由及节点参数一致。该项仅证明本企业设计页重开和菜单重读，不代表业务页或其他企业获得权限。
 
@@ -52,7 +52,7 @@
 
 2026-12-13 第八十五批（1 批）企业应用目录切换须以本次登录与最新选择为准。换人或后发操作完成后不显示前次迟到消息，当前选择的原行失效仍须提示。[目录点击联测](../../tests/app/views/app/app-list-dataview.test.ts#L155)核对原选择校验回调和提示次数。
 
-2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 118](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L118) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1365](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1365) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
+2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 109](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L109) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1365](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1365) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
 
 2026-12-13 第五十六批（申请方企业身份，1 批）核对企业主键、简称和原登录。我的申请列表、详情、撤销与结果回读须拒绝同简称异企业及原键改指，不改变审核方目标企业。申请方 default、byId 与 bySubmittedId 同查 enterprise_id 和 ent_shortname，主键缺失、与登录人企业键冲突时拒绝，办理中同简称换企业或原键改指时零写入。审核仍核原目标。4 文件 229 项本地通过。待服务方核 47DA 模型字段可读与过滤、双方同键及并发决定。
 

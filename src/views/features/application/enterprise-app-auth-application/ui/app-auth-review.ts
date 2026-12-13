@@ -6,7 +6,8 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {type captureAppAuthSession, isAppAuthRelationId, isAppAuthTextKey, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
+import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
+import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */

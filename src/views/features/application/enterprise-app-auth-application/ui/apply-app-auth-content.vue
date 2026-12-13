@@ -23,7 +23,8 @@ import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewRe
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, createAppAuthListScope, commitAppAuthRecord, verifyAppAuthRecordReceipt,
+import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
+import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'

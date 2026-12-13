@@ -9,6 +9,7 @@ import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} f
 import {withQueryView} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-identity'
+import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 
 export const APP_AUTH_SCENARIOS = {
@@ -42,16 +43,6 @@ export type ConfirmedAppAuthRequestUpdate = ConfirmedAppAuthSubmission & Readonl
   sourceEnt: string
   requestUpdate: 'CANCELLED' | 'PENDING'
 }>
-
-/** 应用与企业标识按正式字符串原值匹配，不沿用显示文本的格式化规则。 */
-export function isAppAuthTextKey(value: unknown): value is string {
-  return typeof value === 'string' && value !== '' && value.trim() === value
-}
-
-/** 申请关系主键也允许原生数字，禁止在两种类型之间转换。 */
-export function isAppAuthRelationId(value: unknown): value is string | number {
-  return isAppAuthTextKey(value) || (typeof value === 'number' && Number.isFinite(value))
-}
 
 /** 原关系键及本次必须与原申请一致的可读字段。 */
 type AppAuthRelationReadTarget = Readonly<{

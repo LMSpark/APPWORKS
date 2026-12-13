@@ -15,7 +15,7 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
 }>
 
 /** 原授权回执确定的正式关系键和预期目标。 */
-type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string}>
+type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number}>
 
 /** 按三种原键精确回读。响应须完整、唯一且同次授权可读。 */
 export async function readOriginalAppAuthorization(
@@ -45,7 +45,7 @@ export async function readOriginalAppAuthorization(
     }
     probe.captureReadResult()()
     probe.captureReadRow(row, fields)()
-    if (String(probe.getPkKey(row)) !== target.relationId || row['enterprise_id'] !== target.enterpriseId
+    if (probe.getPkKey(row) !== target.relationId || row[key] !== target.relationId || row['enterprise_id'] !== target.enterpriseId
       || row['app_id'] !== target.appId) throw Error('回读关系与本次原目标不一致')
     if (String(row['authorized']) !== target.authorized) throw Error('原授权状态尚未达到本次办理的预期')
   })

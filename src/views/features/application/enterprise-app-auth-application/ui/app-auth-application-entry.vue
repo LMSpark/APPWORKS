@@ -16,7 +16,8 @@ import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
-import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, readAppAuthRelation, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
+import {APP_AUTH_SCENARIOS, readAppAuthRelation, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const router = useRouter()

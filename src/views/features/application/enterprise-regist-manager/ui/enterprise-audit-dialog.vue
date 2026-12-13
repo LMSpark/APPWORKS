@@ -9,6 +9,7 @@
     <p v-if="error || hint" role="alert">{{ error || hint }}</p>
     <p v-if="checkingRejection" role="status">正在核验原企业审核状态。</p>
     <p v-else-if="!current && !rejectionSaved" role="status">原企业记录已变化，请关闭后刷新列表。</p>
+    <p v-if="admissionObserved && actionable" role="status">原企业已入驻，列表仍显示待审核。请刷新列表核对开通状态。</p>
     <p v-if="pendingCommandId" role="status">原初始化请求待核验。可重新读取原企业审核状态，请勿重复提交。</p>
     <RendererSection title="账号信息" :bordered="true" :grid-columns="1">
       <RendererForm :data-view-key="listKey" :context-row-id="recordId" :auto-columns="false" :show-data-view-meta="false" :grid-columns="4">
@@ -55,6 +56,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
+import {hasObservedAdmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
 import {readEnterpriseAuditState} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
 import {submitDataSetCommand} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
@@ -85,7 +87,7 @@ const {view, originalRow, busy, current, error, ownUnconfirmed, foreignRecovery,
   },
 })
 const command = runtime()?.resolveView(props.commandKey)
-const approving = ref(false), admissionObserved = ref(false), hint = ref(''), revision = ref(0)
+const approving = ref(false), admissionObserved = ref(command && hasObservedAdmission(command, reviewedEnterpriseId)), hint = ref(''), revision = ref(0)
 const pendingCommandId = computed(() => {
   revision.value
   const row = command?.rows.find(item => item['enterpriseId'] === props.recordId && command.hasUnconfirmedSaveFor([String(item['commandId'])]))
@@ -111,6 +113,10 @@ async function confirmed(message: string, title: string): Promise<boolean> {
 async function confirmAudit(message: string, title: string): Promise<(() => void) | undefined> {
   const read = view.captureReadRow(toRaw(originalRow), [view.primaryKey, 'CheckState'])
   const assertCurrent = () => {
+    if (command && hasObservedAdmission(command, reviewedEnterpriseId)) {
+      admissionObserved.value = true
+      throw Error('原企业已入驻，不能重复审核')
+    }
     if (!current.value || !actionable.value) throw new Error('原企业审核入口已失效')
     read()
   }

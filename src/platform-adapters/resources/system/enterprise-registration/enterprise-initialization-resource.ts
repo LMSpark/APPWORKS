@@ -21,6 +21,13 @@ type EnterpriseInitializationOptions=Readonly<{
 type Intent={enterpriseId:string;shortName:string;assertRead:()=>void;attempt:DataSetCommandAttempt;accepted:boolean}
 class EnterpriseInitializationUnknown extends Error{}
 
+const admissionsByCommand = new WeakMap<DataView, ReadonlySet<string>>()
+
+/** 仅用于阻止本次办理中滞后列表的矛盾决定，不能证明企业已开通或授予审核权。 */
+export function hasObservedAdmission(command: DataView, enterpriseId: string): boolean {
+  return admissionsByCommand.get(command)?.has(enterpriseId) === true
+}
+
 /** 命令行ID只标识本次本地捕获，不作为后端幂等键或初始化任务ID。 */
 export class EnterpriseInitializationResource{
  static readonly resourceId='enterprise:initialization'
@@ -94,6 +101,7 @@ export class EnterpriseInitializationResource{
    observedAdmissions.add(intent.enterpriseId)
   }
   guard()
+  admissionsByCommand.set(command, observedAdmissions)
   return{resource:{resourceType:'command',resourceId:EnterpriseInitializationResource.resourceId},inputFields:['enterpriseId'],guard,
    createKey:()=>crypto.randomUUID(),allowAbandonUnconfirmed:false,
    onPrepareInput:row=>{

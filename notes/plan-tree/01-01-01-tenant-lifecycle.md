@@ -25,15 +25,17 @@
 
 ## 验收标准
 
+2026-12-14 第 255 批（01-01-01-02、03，本地验证）。[原命令视图](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L27)按企业键保留已受理且已入驻的观察结果。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L116)重开与确认时核对该结果，阻止滞后列表再通过或拒绝。[反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1439)确认初始化只发一次、拒绝零写入。跨实例并发和实际开通仍须服务方证明。
+
 2026-12-13 第 166 批（01-01-01-04，blocked）。入驻管理的 CheckState 表示审核状态，应用 AppType 表示应用状态。企业主数据与会话服务方需给出企业停复用的正式字段、条件提交、原次回读与会话失效规则。依[企业接入与会话合同](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01) 核同一企业停用前已开页面的下次访问和新登录，恢复后重新查询本人入口与数据权限，复核在途事项与另一企业不受影响。
 
 2026-12-13 第 165 批（01-01-01-03，[本地反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L201)已核，正式开通待验）。[初始化命令](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts)只按原企业可读的正式简称原值派发。首尾空白导致目标不确定时拒绝，回读原键同名才确认。已收到受理回执并观察到入驻后，同一办理实例不得因列表滞后再次初始化该企业，其他企业仍独立办理。
 
 2026-12-13 第 164 批（01-01-01-01，本地已核，申请查询 blocked）。[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L200)只保留原始结果。账号、企业及申请身份分开。用同一响应中不同键值验证不派生通用编号。申请人查原决定仍需服务方明确受理键、查询范围和可读原因，取得两笔正式样本后按各自原键独立重开验证。
 
-2026-12-13 第 158 批核[拒绝回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L191)与[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1209)。01-01-01-02 审核拒绝与初始化共用原企业审核状态回读，要求正式模型、查询目标、完整唯一记录和可读决定一致。列表换读或结果不完整时保留已保存事实，只允许重新核验。
+2026-12-13 第 158 批核[拒绝回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L197)与[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1209)。01-01-01-02 审核拒绝与初始化共用原企业审核状态回读，要求正式模型、查询目标、完整唯一记录和可读决定一致。列表换读或结果不完整时保留已保存事实，只允许重新核验。
 
-2026-12-13 第 157 批核[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L127)与[提交和核验迟到反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1169)。01-01-01-03 初始化提交和原次核验返回时按原企业、原查询和审核实例决定界面更新。列表已重新查询时保留原命令结果，不以迟到响应刷新新列表或显示新审核结论。
+2026-12-13 第 157 批核[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L133)与[提交和核验迟到反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1169)。01-01-01-03 初始化提交和原次核验返回时按原企业、原查询和审核实例决定界面更新。列表已重新查询时保留原命令结果，不以迟到响应刷新新列表或显示新审核结论。
 
 2026-12-13 第 156 批核[注册命令创建](../../src/views/platform/LoginView.vue#L218)、[并发打开与账号拒绝](../../tests/app/views/platform/login-view.test.ts#L337)及[租户拒绝](../../tests/app/views/platform/login-view.test.ts#L282)。01-01-01-01 在同一公开页面内按账号、租户分别合并并发打开请求。明确拒绝后新命令只保留非凭据资料，清除验证码和密码。结果未知仍保留原命令，不以本地防重代替正式受理去重。
 

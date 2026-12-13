@@ -70,7 +70,9 @@ const currentCommand=()=>{const runtime=sparkConsume(PAGE_RUNTIME),own=generatio
   if(own!==generation||flowModelId.value!==targetId||sparkConsume(PAGE_RUNTIME)!==runtime)throw Error('原流程设计目标已变化')}}}
 const graphLayout=computed(()=>{revision.value;if(!ready.value||loadedTarget.value!==flowModelId.value)return {nodePositions:{},edgePaths:{}};return flowDesignGraphLayout(currentCommand())})
 const unconfirmed=computed(()=>{revision.value;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||flowDesignWorkspaceViews({runtime,flowModelId:loadedTarget.value}).some(view=>view.hasUnconfirmedSave)}catch{return true}})
-const closeBlocked=computed(()=>{revision.value;if(saving.value||acting.value||readbackPending.value)return true;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})}catch{return true}})
+// 结果未知时必须保留原批次，切回原目标只允许核验，不能作为普通草稿重新装载。
+const retainSubmission = computed(() => saving.value || unconfirmed.value || readbackPending.value)
+const closeBlocked=computed(()=>{revision.value;if(retainSubmission.value||acting.value)return true;if(!ready.value)return false;try{const runtime=sparkConsume(PAGE_RUNTIME);return !runtime||hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})}catch{return true}})
 watch(closeBlocked,value=>emit('closeBlocked',value),{immediate:true,flush:'sync'})
 useSystemPageDirtySource({get isDirty(){return closeBlocked.value}})
 const draggableNodeKeys = computed(() => {
@@ -121,7 +123,7 @@ const host = computed(() => {
             workFormViewKey: data.workFormViewKey, nodeAuthViewKey: nodeAuthViewKey.value, selectedNodeId: selectedNodeId.value,
             flowModelId: loadedTarget.value, graphSelection: graphSelection.value, graphLayout: graphLayout.value,
             draggableNodeKeys: draggableNodeKeys.value, nodeHighlightId: nodeHighlightId.value, edgeHighlightId: edgeHighlightId.value,
-            graphDisabled: graphDisabled.value, loading: loading.value, error: loadedTarget.value !== flowModelId.value && (saving.value || readbackPending.value)
+            graphDisabled: graphDisabled.value, loading: loading.value, error: loadedTarget.value !== flowModelId.value && retainSubmission.value
               ? `请返回流程 ${loadedTarget.value} 完成原保存核验` : error.value,
             unconfirmed: unconfirmed.value, readbackPending: readbackPending.value, directoryPending: pendingRead.value === 'directory',
             cancelDisabled: loading.value || saving.value || acting.value || unconfirmed.value || readbackPending.value,
@@ -285,7 +287,7 @@ async function refreshPrepared(clearSelection = false): Promise<boolean> {
 
 async function load(preserveTool = false): Promise<void> {
   // 已发保存及其回读属于原工作区。父页改变目标时保留原代次，返回后继续原次核验。
-  if (saving.value || readbackPending.value) return
+  if (retainSubmission.value) return
   const own = ++generation
   if(ready.value&&loadedTarget.value){try{const runtime=sparkConsume(PAGE_RUNTIME)
     if(runtime&&hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})){error.value=`流程${loadedTarget.value}仍有未保存修改，请先处理原工作区`;return}}

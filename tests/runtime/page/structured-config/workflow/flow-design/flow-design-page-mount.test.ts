@@ -96,8 +96,7 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-async function mountDesign(flowModelId: string | Ref<string> = 'FM-1'): Promise<VueWrapper> {
-  const state = buildFlowDesignScenario(true)
+async function mountDesign(flowModelId: string | Ref<string> = 'FM-1', state = buildFlowDesignScenario(true)): Promise<VueWrapper> {
   const tool = new PageTool({pageId: 'design'})
   tool.hydrateFileText('rule.json', rule)
   tool.hydrateFileText('script.js', script)
@@ -260,6 +259,52 @@ describe('flow design page mount', () => {
     expect(nodes.rows.map(row=>row['rowid'])).toEqual(['N1']);expect(currentPage.isDirty).toBe(false)
     expect(graph.props('draggableKeys')).toEqual(['N1'])
     expect(graph.props('connectableKeys')).toEqual(['N1'])
+  })
+
+  it.each(['database','file'])('keeps a lost %s receipt with the original flow across target changes', async phase=>{
+    const actual = await vi.importActual<typeof import('@/platform-adapters/resources/system/workflow/manage')>('@/platform-adapters/resources/system/workflow/manage')
+    vi.mocked(saveFlowDesignInfo).mockImplementation(actual.saveFlowDesignInfo)
+    const state = buildFlowDesignScenario(true)
+    const target = ref('FM-1'), wrapper = await mountDesign(target,state)
+    const nodes = state.ds.getView('WFM_FLOW_NODE')!
+    const button = (label:string) => wrapper.findAll('button').find(item=>item.text().trim()===label)
+    nodes.updateEditingValue('N1','TITLE','Original edit')
+    state.http.failAfterWrite = phase === 'database'
+    storage.loseReceipt = phase === 'file'
+    await button('保存设计')!.trigger('click')
+    await vi.waitFor(()=>expect(button('核验原提交')).toBeDefined())
+    const batchId = state.ds.saveJournal.batchId
+    expect(batchId).toBeTruthy()
+    const reads = state.http.reads.length
+    target.value = 'FM-2'
+    await flushPromises()
+    expect(wrapper.text()).toContain('请返回流程 FM-1')
+    expect(button('核验原提交')?.attributes('disabled')).toBeDefined()
+    expect(button('取消修改')?.attributes('disabled')).toBeDefined()
+    expect(currentPage.isDirty).toBe(true)
+    target.value = 'FM-1'
+    await flushPromises()
+    expect(state.ds.saveJournal.batchId).toBe(batchId)
+    expect(state.http.reads).toHaveLength(reads)
+    expect(nodes.queryContext['FLOWID']).toBe('FM-1')
+    expect(wrapper.text()).not.toContain('仍有未保存修改')
+    await button('核验原提交')!.trigger('click')
+    if (phase === 'database') {
+      await vi.waitFor(()=>expect(wrapper.text()).toContain('仍缺少原请求终态'))
+      expect(state.ds.saveJournal).toMatchObject({batchId,currentRecoverableAction:'verify-original-receipt'})
+      expect(state.http.reads.slice(reads)).toMatchObject([{table:'WFM_FLOW_NODE',data:{Table:[{
+        Filter:{Field:'rowid',Operator:'in',ValueFun:{Type:'GetConstValue',Value:['N1']}},
+      }]}}])
+      expect(currentPage.isDirty).toBe(true)
+      expect(storage.writes).toBe(0)
+      expect(refreshDirectory).not.toHaveBeenCalled()
+    } else {
+      await vi.waitFor(()=>expect(currentPage.isDirty).toBe(false))
+      expect(storage.writes).toBe(1)
+      expect(refreshDirectory).toHaveBeenCalledOnce()
+      expect(nodes.rows.find(row=>row['rowid']==='N1')?.['TITLE']).toBe('Original edit')
+    }
+    expect(state.http.saves).toHaveLength(1)
   })
 
   it('resumes the original workspace read when the target changes before the confirmed result arrives',async()=>{

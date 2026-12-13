@@ -261,8 +261,10 @@ export class PageRuntimePool {
     const query = Object.fromEntries(Object.keys(route.query).sort().map(key => [key, key === 'additionalScenarioIds' ? call.ids.filter(id => id !== call.main).sort() : route.query[key]]))
     const published = !programmatic
       && (this.options.resolvePagePublication !== undefined || this.options.resolvePageNavigationReceipt !== undefined)
+    // 同节点同工具可按路径参数打开不同对象。保留参数名称和数组顺序，避免复用首次装配的视图输入。
+    const params = Object.keys(route.params).sort().map(name => [name, route.params[name]])
     const key = JSON.stringify([published ? 'published' : 'design', projectId, route.meta['nodeId'],
-      tool.pageId, route.meta['blueprintScenarioId'], query, route.hash])
+      tool.pageId, route.meta['blueprintScenarioId'], route.path, params, query, route.hash])
     return {key, projectId, pageId: tool.pageId, call, published, programmatic}
   }
 

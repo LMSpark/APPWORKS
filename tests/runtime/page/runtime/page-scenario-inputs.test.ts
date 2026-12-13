@@ -7,6 +7,7 @@ import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
+import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
 import {buildPageService} from '../../../../packages/spark-component/src/page/services/buildPageService'
 import {buildPageRuntimeServices} from '../../../../packages/spark-component/src/page/services/providePageRuntimeServices'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
@@ -332,4 +333,61 @@ it('binds two node input declarations to separate invocations of one tool', asyn
   }
   expect(calls[0]?.call.instanceId).not.toBe(calls[1]?.call.instanceId)
   expect(calls[0]?.resolveView('META@Records@default')?.rows[0]?.['id']).toBe('pending')
+})
+
+it.each([true,false])('isolates route object keys and re-queries the named target view (live route %s)', async live => {
+  const {load,http} = fixture()
+  const page = defineComponent({render:()=>h('div')})
+  const router = createRouter({history:createMemoryHistory(),routes:[{
+    path:'/apps/:projectId/detail/:formid',component:page,
+    meta:{type:'config-page',nodeId:'detail',blueprintScenarioId:'TARGET',tool:{projectId:'APP',pageId:'shared'}},
+  }]})
+  const pool = new PageRuntimePool({
+    pageComponent:page,readNavTree:()=>null,refreshRoutes:async()=>undefined,
+    ...(live ? {readCurrentRoute:()=>router.currentRoute.value} : {}),
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'',loadScenario:({scenarioId})=>load(scenarioId),
+    preparePageCall:route=>({scenarioInputs:{},nodeInputs:{
+      declarations:{formid:{type:'string',required:true,viewKey:'TARGET@Records@detail'}},
+      args:{formid:route.params['formid']},
+    },assertCurrent:()=>{}}),
+  })
+  async function visit(key:string) {
+    const origin = programmatic(load,{META:{formid:key}})
+    await origin.load()
+    const source = origin.resolveView('META@Records@default')!
+    await source.loadFromServer()
+    await executeActionDescriptor({action:'navigate',path:'/apps/APP/detail/{id}',dataViewKey:'META@Records@default'},{
+      getRouter:()=>router,getPageService:()=>null,getDataSet:id=>origin.getDataSet(id) ?? null,
+      resolveView:binding=>origin.resolveView(binding) ?? null,
+    },{eventArgs:[source.rows[0]]})
+    const route = router.currentRoute.value
+    expect(route.params).toEqual({projectId:'APP',formid:key})
+    expect(route.query).toEqual({})
+    const target = pool.getPageRuntime(route)!
+    calls.push(target)
+    expect(pool.getPageRuntime(route)).toBe(target)
+    await target.load()
+    const detail = target.resolveView('TARGET@Records@detail')!
+    expect(target.resolveView('TARGET@Records@default')?.queryContext).toEqual({fixed:'default'})
+    await detail.loadFromServer()
+    const request = http.requests.at(-1)
+    expect(request?.headers?.['x-FormKey']).toBe('TARGET')
+    expect(wire(request)).toMatchObject({Name:'Records',Filter:{ValueFun:{Type:'GetConstValue',Value:key}},
+      inputParams:[{Name:'fixed',Value:'detail'},{Name:'formid',Value:key}]})
+    expect(detail.rows[0]?.['id']).toBe(key)
+    expect(detail.rows[0]).not.toBe(source.rows[0])
+    expect(detail.fieldAccess(detail.rows[0]!,'id').write).toBe('denied')
+    return target
+  }
+  const first = await visit('A/B?#')
+  const second = await visit('0')
+  expect(first.instanceId).not.toBe(second.instanceId)
+  expect(pool.getPageRuntimeNames()).toHaveLength(2)
+  expect(first.resolveView('TARGET@Records@detail')?.rows[0]?.['id']).toBe('A/B?#')
+  pool.closePageRuntime(first.instanceId)
+  expect(first.destroyed).toBe(true)
+  expect(second.destroyed).toBe(false)
+  const reopened = await visit('A/B?#')
+  expect(reopened.instanceId).not.toBe(first.instanceId)
+  expect(http.requests).toHaveLength(6)
 })

@@ -39,10 +39,12 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [04-03-01](#04-03-01) 事件与动作配置 | [FR-C05](../../docs/architecture/appworks-functional-requirements.md#fr-c05) 原批次保存 <a id="fr-c05"></a> | 可追 | [action-executor.ts 516](../../packages/spark-component/src/page/actions/action-executor.ts#L516-L517)、[action-data.ts 934](../../packages/spark-component/src/page/actions/action-data.ts#L934-L945)、[data-view.ts 2280](../../packages/spark-data/src/data-view/data-view.ts#L2280) | 保存动作核总成功和视图分项 | 原触发行与当前行不同、确认后换目标、局部失败时只提交已捕获改项，原对象按键回读 | — |
-| [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 485](../../packages/spark-component/src/page/actions/action-executor.ts#L485)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 290](../../packages/spark-app/src/router/page-runtime-pool.ts#L290) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
+| [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 485](../../packages/spark-component/src/page/actions/action-executor.ts#L485)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 292](../../packages/spark-app/src/router/page-runtime-pool.ts#L292) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
 | [04-03-03](#04-03-03) 退出、取消与恢复 | [FR-C06](../../docs/architecture/appworks-functional-requirements.md#fr-c06) 恢复与错误反馈 <a id="fr-c06"></a> | 可追 | [runtime-page.ts 341](../../packages/spark-project-model/src/page/runtime-page.ts#L341)、[native-page-runtime-session.ts 96](../../packages/spark-app/src/router/native-page-runtime-session.ts#L96-L98)、[action-data.ts 992](../../packages/spark-component/src/page/actions/action-data.ts#L992) | 运行时释放和本地取消有独立路径 | 已派发事项仍归原绑定，释放不撤销真实结果。回读失败与未知分别恢复，不重发 | — |
 
 ## 验收标准
+
+2026-12-13 第 209 批（04-03-02，本地验证）。[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L265)按路径及具名参数区分同一节点、同一工具的不同对象。[来源到详情联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L338)通过声明式导航仅传原可读键，宿主按节点声明注入 TARGET@Records@detail，核实际查询过滤、输入、返回行和写入限制。A/B?# 与 0 分别独立装配，关闭前者保留后者，重开重新查询。覆盖提供或省略当前路由读取器两种模式。宿主映射与 HTTP 为夹具，[节点参数正式来源](03-03-03-02-node-invocation.md#验收标准)与实服回读仍待核实。
 
 2026-12-13 第 208 批（04-03-02，本地验证）。[动态路径来源](../../packages/spark-component/src/page/actions/action-executor.ts#L186)由 dataViewKey 或已绑定容器指定，使用原查询的可读标量字段。触发行优先，无事件行和作用域行时才取当前行。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L656)预先捕获各自目标，执行时只复核所选分支。[行与字段用例](../../tests/ui/component/zero-code-events.test.ts#L496)覆盖同键副本、隐藏与脱敏、换行、重查、改值和事件包装。静态路径无需视图。尚未验证目标页正式查询。
 

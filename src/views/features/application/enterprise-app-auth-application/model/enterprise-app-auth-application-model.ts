@@ -145,6 +145,20 @@ export async function confirmAppAuth(
   return ui.showConfirm(message, title, {type: 'warning'})
 }
 
+/** 审核或申请状态变更允许提交的原次值。仅明确填写的拒绝意见可以覆盖备注。 */
+type AppAuthUpdate = Readonly<{auth_status: string; operator: string; review_comment?: string}>
+
+/** 在正式保存守卫中核对原关系与本次变更，避免同一行的后来编辑随本次决定发出。 */
+export function assertAppAuthUpdate(view: DataView, id: string | number, expected: AppAuthUpdate): void {
+  const row = view.getEditingRow(id)
+  const fields = [...Object.keys(view.getDirtyChanges(id)), ...Object.keys(view.getEditingPatch(id) ?? {})]
+  if (row?.['id'] !== id || view.dirtyTracking.isPendingCreate(id) || view.dirtyTracking.isPendingDelete(id)
+    || fields.some(field => !Object.hasOwn(expected, field))
+    || Object.entries(expected).some(([field, value]) => row[field] !== value)) {
+    throw Error('原申请的办理内容已变化，未提交。请保留所需意见，取消后重新打开办理')
+  }
+}
+
 /**
  * 只提交本条记录。明确未应用时由原批次核对草稿再清理；未知结果留待核验。
  */

@@ -38,7 +38,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
+import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, assertAppAuthUpdate, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
   verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
@@ -232,6 +232,7 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     const receipt = await commitAppAuthRecord(view, id, () => {
       if (!authenticationIsCurrent() || !session.isCurrent(runtime) || listView.value !== view) throw Error('原申请会话已失效')
       assertQuery()
+      assertAppAuthUpdate(view, id, {auth_status: operation.to, operator: userId})
     }).catch((cause: unknown) => {
       if (view.hasUnconfirmedSaveFor([id])) unconfirmedUpdate = submission
       throw cause

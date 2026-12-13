@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-13 第 169 批（[派发检查](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L152)和[中止后重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L5)本地已核）。审核与申请状态变更在首次派发前复核原关系、本次决定、办理人及实际变更字段。拒绝意见发生变化不得提交替代内容，留空不将申请说明改称拒绝原因。已发结果仍沿原批次核验。
+
 2026-12-13 第 168 批（[撤销与重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L38)、[回执与申请](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L613)、[审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L962)本地已核）。申请目标取已发布行的正式字符串主键，显示名只作展示。申请、撤销、重开和审核共用原值判定，关系键保留原生数字或字符串。异常目标不建草稿、不写关系、不进入应用。回执键不可核对时保留保存事实，不查询替代申请。
 
 2026-12-13 第 167 批（[确认期间身份变化](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L150)本地已核）。[原登录企业](01-01-02-identity-session.md#验收标准)的主键、申请简称和本人标识直接参与范围选择。进入时拒绝带首尾空白的原值，确认期间变化时不得沿用原申请。

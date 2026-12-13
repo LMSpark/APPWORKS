@@ -6,7 +6,7 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {type captureAppAuthSession, isAppAuthRelationId, isAppAuthTextKey, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
+import {type captureAppAuthSession, isAppAuthRelationId, isAppAuthTextKey, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
@@ -200,6 +200,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
         if (!owns(record) || !authenticationIsCurrent()) throw Error('原审核会话已失效')
         record.assertList()
         assertQuery()
+        assertAppAuthUpdate(audit, record.id, {auth_status: status, operator: userId, ...(writesComment ? {review_comment: comment} : {})})
         if (!audit.currentRow || audit.getPkKey(audit.currentRow) !== record.id) throw Error('原审核行已变化')
       }).catch((cause: unknown) => {
         if (audit.hasUnconfirmedSaveFor([record.id])) unconfirmedDecision = confirmed

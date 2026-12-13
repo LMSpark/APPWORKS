@@ -418,11 +418,11 @@ async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDo
   if(!recovering){
     const receipt = await dataSet.saveRecord(view, currentId)
     assertCurrent()
+    if(assertDelivery)return {state:'confirmed',receipt,text,message:null}
     if (receipt.followUpError) {
       if (reportUnconfirmed) return {state: 'follow-up-failed', message: receipt.followUpError.message}
       throw new Error(`文件已确认保存，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
     }
-    if(assertDelivery)return {state:'confirmed',receipt,text,message:null}
     return
   }
   const receipt=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[currentId]}]})

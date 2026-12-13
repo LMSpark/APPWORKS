@@ -1,5 +1,6 @@
 import {beforeEach,describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
+import type {PageDesignFileCall} from '@/services/page-design/page-design-inline-delivery'
 import {ProjectWorkspace,ScenarioViewConfig,type PageToolFileName} from '@spark-appworks/spark-project-model'
 import type {AiRunAdapterState,AiRunSnapshot} from '@spark-appworks/spark-app'
 import type {AiAgentHost} from '@spark-appworks/spark-ai/agent'
@@ -51,14 +52,15 @@ async function bindScriptFile(editor:ProjectWorkspace, fileName: PageToolFileNam
   editor.project.findPageTool('orders')!.bindFileDataView(fileName,view)
   const row=view.currentRow,id=row&&view.getPkKey(row)
   if(!row||id===null||id===undefined)throw new Error('formal ProjectToolFile DataView returned no script row')
-  const savePageFile=async(pageId:string,name:PageToolFileName,text:string)=>{
+  const savePageFile=async(call:PageDesignFileCall)=>{
+    const {pageId,name,text}=call
     const target=view.rows.find(candidate=>candidate['pageId']===pageId&&candidate['fileName']===name)
     const targetId=target&&view.getPkKey(target)
     if(!target||targetId===null||targetId===undefined)throw new Error('FileResource save target is missing')
     if(view.getEditingRow(targetId)?.['text']!==text)throw new Error('submitted file text differs from DataView edit overlay')
     const receipt=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[targetId]}]})
     if(!receipt.success)throw receipt.error??new Error(receipt.message)
-    return receipt.data
+    return receipt.data && {call, receipt:receipt.data}
   }
   return {dataSet,view,id,savePageFile}
 }
@@ -293,8 +295,8 @@ describe('runPageDesignAiSession DataView editing',()=>{
       await expect(runPageDesignAiSession({requestId:'source-test',
         pageId: 'orders', description: '生成脚本', editor, adapter, saveDirtyFilesAfterRun: true,
         assertCurrent: () => { if (!current) throw Error('已切换') },
-        savePageFile: async (pageId, name, text) => {
-          const receipt = await savePageFile(pageId, name, text)
+        savePageFile: async call => {
+          const receipt = await savePageFile(call)
           current = false
           return receipt
         },

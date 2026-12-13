@@ -179,6 +179,18 @@ describe('page designer working file notices', () => {
     } finally {wrapper.unmount()}
   })
 
+  it('returns the confirmed candidate receipt with its follow-up failure', async () => {
+    const {state, tool, view, wrapper, setScript} = await openDesign()
+    try {
+      tool.setFileText('script.js', draft)
+      httpPut.mockImplementationOnce(async () => { setScript(draft) })
+      view.dataSet?.setSaveCompletionHandler(() => {throw Error('follow-up unavailable')})
+      const result = await state.savePageToolFile({pageId:toolId, fileName:'script.js', submittedText:draft})
+      expect(result).toMatchObject({state:'confirmed', text:draft, receipt:{followUpError:expect.any(Error)}})
+      expect(httpPut).toHaveBeenCalledOnce()
+    } finally {wrapper.unmount()}
+  })
+
   it('leaves an ambiguous original write and its draft for explicit verification', async () => {
     const {state, status, tool, view, wrapper, setScript} = await openDesign()
     try {

@@ -25,8 +25,20 @@ import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definit
 
 // --- delivery ---
 
-/** 返回原 DataSet 的本次分项结果，未提交时不能用编辑状态推断成功。 */
-export type SavePageDesignFile = (pageId:string,name:PageToolFileName,text:string)=>Promise<DataSetSaveChangesResult | undefined>
+/** 每次派发独立创建，引用只在本地交付期间有效，不作为服务端批次键。 */
+export type PageDesignFileCall = Readonly<{
+  /** 原蓝图节点调用的页面工具 ID，提交前复核活动实例。 */
+  pageId:string
+  /** 本次选中的工作文件名，对应唯一 ProjectToolFile 命名视图。 */
+  name:PageToolFileName
+  /** 预检前捕获的候选正文，仅比对原编辑行，不覆盖后续人工稿。 */
+  text:string
+}>
+/** 返回原调用与 DataSet 分项，不以同名同文或编辑状态推断本次成功。 */
+export type SavePageDesignFile = (call:PageDesignFileCall)=>Promise<Readonly<{
+  call:PageDesignFileCall
+  receipt:DataSetSaveChangesResult
+}> | undefined>
 
 /** pageDesign Agent Run 落盘时携带的 editor 与 pageId 上下文。 */
 export type PageDesignDeliveryContext = Readonly<{
@@ -107,6 +119,7 @@ function createPageDesignDeliveryPort(
       if(targetNames.length>0&&savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave 缺少当前活跃 DataView owner')
       if(targetNames.length>0&&!page.isLoaded)throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: AI交付页面未就绪')
       const fileSaves: Array<() => Promise<void>> = []
+      const fileFollowUpErrors: string[] = []
       if(targetNames.length>0){
         if(savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave owner缺失')
         for (const name of targetNames) {
@@ -120,7 +133,9 @@ function createPageDesignDeliveryPort(
             if (!sameTarget() || editor.project.getActivePage() !== page || !page.isLoaded || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }
-            const receipt = await savePageFile(pageId, name, text)
+            const call = Object.freeze({pageId, name, text})
+            const outcome = await savePageFile(call)
+            const receipt = outcome?.call === call ? outcome.receipt : undefined
             const item = receipt?.viewResults[0]
             if (receipt?.viewCount !== 1 || receipt.viewResults.length !== 1 || item?.tableName !== 'ProjectToolFile'
               || item.viewId !== pageFileResourceViewId(pageId, name) || item.failedCount !== 0 || item.failedEditingRows !== 0 || item.deletedCount !== 0
@@ -129,6 +144,7 @@ function createPageDesignDeliveryPort(
               || (!page.isFileDirty(name) && page.getFileText(name) !== text)) {
               throw new Error(`PAGE_DESIGN_FILE_RECEIPT: ${name} 缺少本次文件保存分项`)
             }
+            if (receipt.followUpError) fileFollowUpErrors.push(`${name} 已确认保存，后续处理失败：${receipt.followUpError.message}`)
           })
         }
       }
@@ -170,6 +186,7 @@ function createPageDesignDeliveryPort(
       const sceneResult = scenarios[0]
       const sceneOutcome = sceneResult?.status === 'fulfilled' ? sceneResult.value : undefined
       const errors = [...files, ...scenarios].flatMap(result => result.status === 'rejected' ? [toError(result.reason).message] : [])
+      errors.push(...fileFollowUpErrors)
       if (sceneOutcome?.state === 'not-submitted') errors.push('场景定义未提交，缺少实际保存分项')
       if (sceneOutcome?.state === 'confirmed' && sceneOutcome.followUpError) {
         errors.push(`场景定义保存已确认，后续处理失败：${sceneOutcome.followUpError.message}`)

@@ -2,7 +2,7 @@ import {describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {ProjectWorkspace,ScenarioDefinitionResource,type PageToolFileName,type ProjectWorkspaceOptions} from '@spark-appworks/spark-project-model'
 import {createDefinitionDrafts} from '@/services/page-design/page-design-definition-drafts'
-import {createPageDesignInlineDeliveryPort} from '@/services/page-design/page-design-inline-delivery'
+import {createPageDesignInlineDeliveryPort, type PageDesignFileCall} from '@/services/page-design/page-design-inline-delivery'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import type {createPageToolFilesIo} from '@/platform-adapters/page-delivery/file-transport'
@@ -31,12 +31,13 @@ function createFileOwner(options:{rejectFile?:string;scenarioViews?:ProjectWorks
   return {files,uploads,workspace,page,dataSet,views,async bind(name:PageToolFileName){
     const view=createPageFileResourceView({dataSet,appId:'APP',pageId:'PAGE',fileName:name,workspace,assertCurrent:()=>{}})
     await view.refresh();page.bindFileDataView(name,view);views.set(name,view);return view
-  },async savePageFile(_pageId:string,name:PageToolFileName){
+  },async savePageFile(call:PageDesignFileCall){
+    const {name}=call
     const view=views.get(name),row=view?.currentRow,id=row&&view?.getPkKey(row)
     if(!view||!row||id===null||id===undefined)throw new Error(`missing bound DataView for ${name}`)
     const result=await dataSet.saveChanges({views:[{tableName:'ProjectToolFile',viewId:view.viewId,ids:[id]}]})
     if(!result.success)throw result.error??new Error(result.message??`save failed: ${name}`)
-    return result.data
+    return result.data && {call, receipt:result.data}
   },dispose(){dataSet.destroy();workspace.dispose()}}
 }
 
@@ -96,7 +97,7 @@ describe('pageDesign inline delivery',()=>{
         const port = createPageDesignInlineDeliveryPort({autoSave: true})
         let initialFile = true
         const deliver = () => port.save({editor: owner.workspace, pageId: 'PAGE', scenarioId: 'SCENE-A',
-          savePageFile: async (pageId, name) => {
+          savePageFile: async call => {
             if (initialFile && mode !== 'all-original') {
               initialFile = false
               if (mode === 'same-key-late-draft') definitions.updateEditingValue(retained, 'pageSize', 56)
@@ -105,7 +106,7 @@ describe('pageDesign inline delivery',()=>{
                 if (mode === 'replacement') definitions.updateEditingValue(later, 'pageSize', 90)
               }
             }
-            return owner.savePageFile(pageId, name)
+            return owner.savePageFile(call)
           }})
         const first = await deliver()
         expect(owner.uploads).toHaveBeenCalledTimes(1)
@@ -262,17 +263,59 @@ describe('pageDesign inline delivery',()=>{
     }finally{owner.dispose()}
   })
 
+  it('rejects a same-text receipt from a previous file call after an independent reload', async () => {
+    const owner = createFileOwner()
+    try {
+      const view = await owner.bind('script.js')
+      owner.page.setFileText('script.js', 'same')
+      const old = await owner.savePageFile({pageId:'PAGE',name:'script.js',text:owner.page.getFileText('script.js')})
+      expect(old?.receipt.viewCount).toBe(1)
+      owner.files.set('APP/PAGE/script.js', 'other')
+      await view.refresh()
+      owner.page.setFileText('script.js', 'same')
+      const result = await createPageDesignInlineDeliveryPort({autoSave:true}).save({
+        editor:owner.workspace, pageId:'PAGE', savePageFile:async () => {
+          view.discardEditingRows()
+          owner.files.set('APP/PAGE/script.js', 'same')
+          await view.refresh()
+          return old
+        },
+      })
+      expect(owner.page.getFileText('script.js')).toBe('same')
+      expect(result.status).toBe('failed')
+      expect(result.message).toContain('PAGE_DESIGN_FILE_RECEIPT')
+      expect(owner.uploads).toHaveBeenCalledOnce()
+    } finally {owner.dispose()}
+  })
+
+  it('retains the confirmed file when its follow-up fails without repeating the upload', async () => {
+    const owner = createFileOwner()
+    try {
+      await owner.bind('script.js')
+      owner.page.setFileText('script.js', 'submitted')
+      owner.dataSet.setSaveCompletionHandler(() => {throw Error('follow-up unavailable')})
+      const port = createPageDesignInlineDeliveryPort({autoSave:true})
+      const context = {editor:owner.workspace, pageId:'PAGE', savePageFile:owner.savePageFile}
+      expect(await port.save(context)).toMatchObject({status:'failed', message:expect.stringContaining('follow-up unavailable'),
+        artifacts:[{kind:'page-file', name:'script.js', status:'saved'}]})
+      expect((await port.save(context)).status).toBe('skipped')
+      expect(owner.uploads).toHaveBeenCalledOnce()
+      expect(owner.files.get('APP/PAGE/script.js')).toBe('submitted')
+    } finally {owner.dispose()}
+  })
+
   it('rejects an older receipt for the same file after the current edit was withdrawn', async () => {
     const owner = createFileOwner()
     try {
       const view = await owner.bind('script.js')
       owner.page.setFileText('script.js', 'previous')
-      const old = await owner.savePageFile('PAGE', 'script.js')
+      const old = await owner.savePageFile({pageId:'PAGE',name:'script.js',text:owner.page.getFileText('script.js')})
+      expect(old?.receipt.viewCount).toBe(1)
       owner.page.setFileText('script.js', 'candidate')
       const result = await createPageDesignInlineDeliveryPort({autoSave:true}).save({
-        editor:owner.workspace, pageId:'PAGE', savePageFile:async () => {
+        editor:owner.workspace, pageId:'PAGE', savePageFile:async call => {
           view.discardEditingRows()
-          return old
+          return old && {call,receipt:old.receipt}
         },
       })
       expect(result.status).toBe('failed')
@@ -289,12 +332,13 @@ describe('pageDesign inline delivery',()=>{
       const style = await owner.bind('style.css')
       owner.page.setFileText('script.js', 'candidate')
       const delivery = createPageDesignInlineDeliveryPort({autoSave:true, saveFileNames:['script.js']})
-      const result = await delivery.save({editor:owner.workspace, pageId:'PAGE', savePageFile:async () => {
+      const result = await delivery.save({editor:owner.workspace, pageId:'PAGE', savePageFile:async call => {
         script.discardEditingRows()
         if (mode === 'withdrawn') return undefined
         if (mode === 'other') owner.page.setFileText('style.css', 'independent')
         const target = mode === 'other' ? style : script
-        return (await owner.dataSet.saveChanges({views:[{tableName:target.tableName, viewId:target.viewId}]})).data
+        const receipt = (await owner.dataSet.saveChanges({views:[{tableName:target.tableName, viewId:target.viewId}]})).data
+        return receipt && {call, receipt}
       }})
       expect(result.status).toBe('failed')
       expect(result.message).toContain('PAGE_DESIGN_FILE_RECEIPT')

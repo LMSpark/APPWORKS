@@ -218,14 +218,15 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         assertCurrent: assertAiTarget,
         readScenarioConfig,
-        savePageFile: async (targetPageId, name, text) => {
+        savePageFile: async call => {
+          const {pageId:targetPageId, name, text} = call
           assertAiTarget()
           if (targetPageId !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑不能改写其他页面')
           const outcome = await options.savePageToolFile({ pageId: targetPageId, fileName: name, submittedText: text })
           if (outcome?.state !== 'confirmed' || !('receipt' in outcome) || outcome.text !== text) {
             throw new Error(`PAGE_DESIGN_FILE_RECEIPT: ${name} 未取得本次正文回执`)
           }
-          return outcome.receipt
+          return {call, receipt:outcome.receipt}
         },
         adapter: options.pageDesignAiAdapter,
         beforeFunctionCall: approvals.beforeFunctionCall,

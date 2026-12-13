@@ -345,7 +345,7 @@ describe('tool and shared scenario editing owners',()=>{
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
 
-  it.each(['initial', 'snapshot'])('stops publication when script text becomes invisible at %s', async stage => {
+  it.each(['initial', 'snapshot', 'refresh'])('stops publication when script read proof changes at %s', async stage => {
     configurePublicationSources('Dataset Plan')
     const {page,state,save,wrapper} = await openPublication('[]')
     try {
@@ -355,15 +355,26 @@ describe('tool and shared scenario editing owners',()=>{
       vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => hidden && field === 'text'
         ? {...access(row,field),read:'invisible'} : access(row,field))
       beforePublicationVersionRead.mockImplementation(async name => {
-        if (name === 'publication-manifest.json') hidden = true
+        if (name !== 'publication-manifest.json') return
+        if (stage === 'refresh') await view.refresh()
+        else hidden = true
       })
       page.actions.value.saveDelivery()
       await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
-        .toContain('不可读'))
+        .toContain(stage === 'refresh' ? 'script.js 原查询已变化' : '不可读'))
       if (stage === 'initial') expect(designVersions.size).toBe(0)
       else expect(designVersions.size).toBeGreaterThan(0)
       expect(save).not.toHaveBeenCalled()
       expect(savedVersions.has('orders-page-node')).toBe(false)
+      if (stage === 'refresh') {
+        beforePublicationVersionRead.mockReset()
+        const snapshots = [...designVersions]
+        page.actions.value.saveDelivery()
+        await vi.waitFor(() => expect(save).toHaveBeenCalledOnce())
+        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+        expect([...designVersions]).toEqual(snapshots)
+        expect(savedVersions.has('orders-page-node')).toBe(true)
+      }
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
 

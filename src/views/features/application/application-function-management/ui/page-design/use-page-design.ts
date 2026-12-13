@@ -345,16 +345,22 @@ export function usePageDesign(state: DevState) {
     const mainScenarioId = String(current.value('conid') ?? '').trim()
     const originalVersionId = String(current.value('VersionId') ?? '')
     let expectedVersionId = originalVersionId
-    let fileViews=new Map<ProjectModel.PageToolPublicationFileName,DataView>()
+    const fileViews=new Map<ProjectModel.PageToolFileName, {view:DataView; assertQuery:()=>void}>()
     const written: string[] = []
     const confirmed: string[] = []
     const attemptedSnapshots: string[] = []
     const attemptedReferences: string[] = []
-    const readFileText=(fileName:ProjectModel.PageToolPublicationFileName):string=>{
-      const view=fileViews.get(fileName)
-      const row=view?.currentRow
-      const id=view&&row?view.getPkKey(row):undefined
-      if(!view||!row||id===undefined)throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
+    const readFileText=(fileName:ProjectModel.PageToolFileName):string=>{
+      const file=fileViews.get(fileName)
+      if(!file)throw new Error(`${fileName} 缺少本次交付的文件视图`)
+      const {view}=file
+      try {
+        file.assertQuery()
+        if(state.pageToolFileDataViewState(pageId,fileName).view!==view)throw new Error('文件视图已更换')
+      } catch(cause) {throw new Error(`${fileName} 原查询已变化，请重新核对发布文件`,{cause})}
+      const row=view.currentRow
+      const id=row?view.getPkKey(row):undefined
+      if(!row||id===undefined)throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
       if(view.destroyed || view.loadingError || view.fieldAccess(row,'text').read!=='visible'){
         throw new Error(`PAGE_TOOL_FILE_FIELD_HIDDEN: ${fileName} 文件正文不可读，不能发布`)
       }
@@ -467,7 +473,10 @@ export function usePageDesign(state: DevState) {
         await finishPublication()
         return
       }
-      fileViews=new Map(await Promise.all(DELIVERY_FILES.map(async fileName=>[fileName,await state.loadPageToolFileDataView({pageId,fileName})] as const)))
+      await Promise.all(DELIVERY_FILES.map(async fileName=>{
+        const view=await state.loadPageToolFileDataView({pageId,fileName})
+        fileViews.set(fileName,{view,assertQuery:view.captureReadResult()})
+      }))
       assertTarget()
       const texts = new Map(DELIVERY_FILES.map(name=>[name,readFileText(name)]))
       const tool = new ProjectModel.PageTool({pageId})
@@ -598,7 +607,7 @@ export function usePageDesign(state: DevState) {
       const verifyWorkingSources = async (): Promise<void> => {
         await Promise.all([
           ...DELIVERY_FILES.map(async fileName => {
-            const view = fileViews.get(fileName)
+            const view = fileViews.get(fileName)?.view
             if (!view) throw new Error(`${fileName} 缺少本次交付的文件视图`)
             const source = await view.previewSource()
             assertTarget()
@@ -705,8 +714,8 @@ export function usePageDesign(state: DevState) {
         assertTarget()
         const text = texts.get(fileName)
         if (text === undefined) throw new Error('交付文本缺失')
-        const fileView=await state.loadPageToolFileDataView({pageId,fileName})
-        assertTarget()
+        const fileView=fileViews.get(fileName)?.view
+        if(!fileView)throw new Error(`${fileName} 缺少本次交付的文件视图`)
         if(readFileText(fileName)!==text)throw new Error(`${fileName} 交付期间 DataView 已修改`)
         if (!intent.snapshots[fileName]) await validateNewPublication()
         const version = await journal.snapshot({intent, fileView, fileName, text, assertTarget: () => {

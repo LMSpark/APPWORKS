@@ -142,6 +142,13 @@ function readNestedActionDescriptor(value: unknown): ActionDescriptor | undefine
   const record = asRecord(value)
   if (!record) return undefined
   const rawAction = readString(record['action'])
+  // then 接受执行器的静态消息，不能将任意配置直接当作可执行描述符。
+  if (rawAction === 'show-message') {
+    const message = record['message']
+    if (typeof message !== 'string') throw new Error('show-message 需要消息文本')
+    const messageType = readOptionalMessageType(record['messageType'])
+    return withThen({action: 'show-message', message, ...(messageType ? {messageType} : {})}, record)
+  }
   if (!rawAction || !isBuiltinActionName(rawAction)) return undefined
   return mapBuiltinAction(rawAction, record) ?? undefined
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
@@ -1136,4 +1136,40 @@ describe('confirmed refresh targets', () => {
       else expect(service.showMessage).not.toHaveBeenCalled()
     } finally {first.dataSet.destroy();other.dataSet.destroy()}
   })
+})
+
+it.each(['refresh','show-message'])('isolates pending refresh feedback when only one button is removed (%s)', async follow => {
+  const {dataSet,view} = await createDataView({},true)
+  const service = createPageService()
+  const visible = ref(true)
+  const button = (key:string) => h(RendererButton,{key,type:'r-button',action:'refresh',
+    dataViewKey:'Users@default',successMessage:key,then:follow === 'refresh'
+      ? {action:'refresh',dataViewKey:'Users@default',successMessage:`${key} done`}
+      : {action:'show-message',message:`${key} done`,messageType:'warning'}})
+  const host = defineComponent({setup:()=>()=>h('div',[visible.value ? button('old') : null,button('live')])})
+  let resume = () => { /* 初始化后由测试释放 */ }
+  const pending = new Promise<void>(resolve => {resume = resolve})
+  const refresh = view.requestRefresh.bind(view)
+  const sent = vi.spyOn(view,'requestRefresh').mockImplementationOnce(async options => {
+    const result = await refresh(options)
+    await pending
+    return result
+  })
+  const wrapper = mountWithPageDataSet(host,{dataSet,pageService:service,global:{plugins:[ElementPlus]}})
+  try {
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    expect(sent).toHaveBeenCalledTimes(1)
+    visible.value = false
+    await nextTick()
+    expect(wrapper.findAll('button')).toHaveLength(1)
+    resume()
+    await flushPromises()
+    expect(service.showMessage).not.toHaveBeenCalled()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(sent).toHaveBeenCalledTimes(follow === 'refresh' ? 3 : 2)
+    expect(service.showMessage).toHaveBeenCalledWith('live','success')
+    expect(service.showMessage).toHaveBeenCalledWith('live done',follow === 'refresh' ? 'success' : 'warning')
+  } finally {resume();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })

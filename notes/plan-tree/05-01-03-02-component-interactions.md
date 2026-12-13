@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 248 批（05-01-03-02-04，本地验证）。[按钮作用域](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L84)释放后停止旧动作反馈与续接，保留页面有效性检查和原视图已发请求。[配置转换](../../packages/spark-component/src/page/actions/node-to-descriptor.ts#L145)接收 then 的静态消息及类型。[同页双按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1141)复现旧按钮仍提示与存活按钮丢失消息，修复后分别验证刷新、消息两条链。[事件注销](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L448)已核源码，未逐监听器计数。
+
 2026-12-14 第 247 批（05-01-03-02-04，本地验证）。[确认](../../packages/spark-component/src/page/actions/action-executor.ts#L712)固定原视图、绑定键与[查询范围](../../packages/spark-data/src/data-view/data-view.ts#L1928)。[刷新](../../packages/spark-component/src/page/actions/action-data.ts#L670)返回时重核实例与绑定，旧结果不提示、不续接，当前目标失败仍反馈。[桥接反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1104)改前 7 例失败，改后 10 例通过，允许仅移动游标。
 
 2026-12-14 第 246 批（05-01-03-02-04，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L21)由原视图按完整主键定位，渲染副本不提供展示值或许可。确认分支复核原行、查询、模板和获准展示内容，变化时不展示原消息、不执行成功续接。[十四项场景](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1052)区分触发行和当前行，覆盖同键重查、换视图、字段变化、空来源及副本改值。

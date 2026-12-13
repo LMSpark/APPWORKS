@@ -23,7 +23,7 @@
 
 ## 验收标准
 
-2026-12-13 第八十三批（1 批）公开企业目录按正式记录键与英文简称双向核对。相同记录可合并，冲突不得按返回顺序选首家，缺标识不借简称造键。异常时保留手工输入，目录不授予登录权限。[目录反例](../../src/platform-adapters/api/platform/lowcode-enterprise.test.ts)核乱序冲突、同显示名及空目录，[登录与注册](../../tests/app/views/platform/login-view.test.ts#L337)核未匹配的旧偏好不预填。
+2026-12-13 第八十三批（1 批）公开企业目录按正式记录键与英文简称双向核对。相同记录可合并，冲突不得按返回顺序选首家，缺标识不借简称造键。异常时保留手工输入，目录不授予登录权限。[目录反例](../../src/platform-adapters/api/platform/lowcode-enterprise.test.ts)核乱序冲突、同显示名及空目录，[登录与注册](../../tests/app/views/platform/login-view.test.ts#L369)核未匹配的旧偏好不预填。
 
 2026-12-13 第八十二批（1 批）企业偏好读取不可用时仍可打开登录和注册；登录确认后偏好写入失败不阻断企业入口，不重复登录。[公开入口测试](../../tests/app/views/platform/login-view.test.ts#L140)独立模拟简称和抽屉提示读取失败及简称写入失败。
 

@@ -149,7 +149,7 @@ async function rejectUserRegistration(reason: string): Promise<void> {
   const id = userId.value
   if (!active || id === undefined) return
   try {
-    userId.value = await reopenCommand(tables.user, id, ['enterpriseName', 'account', 'displayName', 'sex', 'channel', 'contact', 'verificationCode'])
+    userId.value = await reopenCommand(tables.user, id, ['enterpriseName', 'account', 'displayName', 'sex', 'channel', 'contact'])
     userRejection.value = reason
   } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
@@ -159,7 +159,7 @@ async function rejectTenantRegistration(reason: string): Promise<void> {
   if (!active || id === undefined) return
   try {
     tenantId.value = await reopenCommand(tables.tenant, id,
-      ['domainKey', 'englishName', 'chineseName', 'chineseShortName', 'administratorAccount', 'channel', 'verificationAccount', 'verificationCode'])
+      ['domainKey', 'englishName', 'chineseName', 'chineseShortName', 'administratorAccount', 'channel', 'verificationAccount'])
     tenantRejection.value = reason
   } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
@@ -214,24 +214,33 @@ async function finishLogin(result: DataViewRecordEditingFinish): Promise<void> {
   await enter(identity)
 }
 
+// 抽屉渲染前也可能再次触发打开。同一页面中两种登记分别占用自己的命令视图。
+const openingRegistration = new Set<string>()
+
 async function openUserRegistration(): Promise<void> {
   if (entering.value) return
   if (userId.value !== undefined) {userHidden.value = false; return}
+  if (openingRegistration.has(tables.user)) return
+  openingRegistration.add(tables.user)
   try {
     userRejection.value = ''
     userId.value = await addCommand(tables.user, {enterpriseName: rememberedEnterprise(), account: '', displayName: '',
       sex: 'F', channel: 'EMAIL', contact: '', verificationCode: '', password: '', confirmPassword: ''})
   } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
+  finally {openingRegistration.delete(tables.user)}
 }
 
 async function openTenantRegistration(): Promise<void> {
   if (entering.value) return
   if (tenantId.value !== undefined) {tenantHidden.value = false; return}
+  if (openingRegistration.has(tables.tenant)) return
+  openingRegistration.add(tables.tenant)
   try {
     tenantRejection.value = ''
     tenantId.value = await addCommand(tables.tenant, {domainKey: '', englishName: '', chineseName: '', chineseShortName: '',
       administratorAccount: 'admin', administratorPassword: '', channel: 'MOBILE', verificationAccount: '', verificationCode: ''})
   } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
+  finally {openingRegistration.delete(tables.tenant)}
 }
 
 async function finishRegistration(kind: 'user' | 'tenant', result: DataViewRecordEditingFinish): Promise<void> {

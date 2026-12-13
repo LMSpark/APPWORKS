@@ -35,7 +35,9 @@ import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkCo
 
 const {sparkConsume} = useSparkComponent({type: 'enterprise-regist-manager-page'})
 consumeRequiredPageService(sparkConsume, 'enterprise-regist-manager-page')
+import {readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {assertEnterpriseCandidates} from '../model/enterprise-default-candidate'
 import EnterpriseAppAuthDialog from './enterprise-app-auth-dialog.vue'
 import EnterpriseAuditDialog from './enterprise-audit-dialog.vue'
 import EnterpriseConfigDialog from './enterprise-config-dialog.vue'
@@ -152,10 +154,10 @@ async function prepareConfig(recordId: string): Promise<void> {
     || applications.queryContext['enterpriseId'] !== recordId) throw new Error('企业配置读取目标已变化')
   const failed = [config, applications].find(view => view.loadingError)
   if (failed?.loadingError) throw failed.loadingError
-  const row = config.rows[0]
-  if (config.rows.length !== 1 || !row || config.getPkKey(row) !== recordId) throw new Error('未读取到唯一的企业配置记录')
-  config.captureReadRow(row, ['rowid'])
-  applications.captureReadResult()
+  const row = readEnterpriseConfigRow(config, recordId)
+  if (!row) throw new Error('未读取到唯一的企业配置记录')
+  config.captureReadRow(row, ['rowid'])()
+  assertEnterpriseCandidates(applications, recordId)
 }
 function closeDialog(): void {
   dialogIntent++

@@ -25,6 +25,12 @@
 
 ## 验收标准
 
+2026-12-13 第 158 批核[拒绝回读](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L191)与[三项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1209)。01-01-01-02 审核拒绝与初始化共用原企业审核状态回读，要求正式模型、查询目标、完整唯一记录和可读决定一致。列表换读或结果不完整时保留已保存事实，只允许重新核验。
+
+2026-12-13 第 157 批核[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L127)与[提交和核验迟到反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1169)。01-01-01-03 初始化提交和原次核验返回时按原企业、原查询和审核实例决定界面更新。列表已重新查询时保留原命令结果，不以迟到响应刷新新列表或显示新审核结论。
+
+2026-12-13 第 156 批核[注册命令创建](../../src/views/platform/LoginView.vue#L218)、[并发打开与账号拒绝](../../tests/app/views/platform/login-view.test.ts#L337)及[租户拒绝](../../tests/app/views/platform/login-view.test.ts#L282)。01-01-01-01 在同一公开页面内按账号、租户分别合并并发打开请求。明确拒绝后新命令只保留非凭据资料，清除验证码和密码。结果未知仍保留原命令，不以本地防重代替正式受理去重。
+
 2026-12-13 第八十一批（1 批）注册已发出后，原公开页面释放或命令视图失效时，迟到结果不得发起管理员或账号自动登录，不重发原注册。租户注册已返回而自动登录未完成时，单列注册回执与待核开通状态。[原页面释放](../../src/platform-adapters/api/platform/resources/auth/tests/platform-auth-resource.test.ts#L93)与[企业待审核](../../tests/app/views/platform/login-view.test.ts#L273)使用本地替身。
 
 A 审核通过但初始化失败，B 被拒绝。分别由申请人查原决定，再由 A 成员在修复后重新登录，确认只生成一家企业。

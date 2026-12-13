@@ -45,7 +45,7 @@ import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
-import {verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
+import {captureDefaultCandidate, verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
 import {assertDefaultApplicationTarget, assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, ENTERPRISE_DEFAULT_APPLICATION,
   verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
@@ -156,18 +156,30 @@ async function submit(): Promise<void> {
   try {
     const enterpriseId = props.recordId
     // 原列表只约束首次派发。已发出的提交仍按原配置视图和会话核验。
+    let checkCandidate: (() => void) | undefined
     const assertDispatch = () => {
       props.assertEntry()
       assertOriginalScope(enterpriseId)
+      checkCandidate?.()
     }
     assertDispatch()
     const submission = captureEnterpriseConfigSubmission(view, enterpriseId, {opening: originalRow, edited})
     const applicationId = changedDefaultApplication()
     checking.value = true
     if (applicationId !== null) {
-      const qualification = sparkConsume(PAGE_RUNTIME)?.resolveView(props.applicationCheckKey)
-      if (!qualification) throw Error('入驻管理缺少原项目资格核验视图')
-      await verifyEnterpriseDefaultCandidate(qualification, {enterpriseId, applicationId})
+      const choices = runtime?.resolveView(props.applicationKey)
+      const qualification = runtime?.resolveView(props.applicationCheckKey)
+      if (!choices || !qualification) throw Error('入驻管理缺少原项目资格核验视图')
+      const target = {enterpriseId, applicationId}
+      const checkSelection = captureDefaultCandidate(choices, target)
+      const checkQualification = await verifyEnterpriseDefaultCandidate(qualification, target)
+      checkCandidate = () => {
+        if (runtime?.resolveView(props.applicationKey) !== choices || runtime.resolveView(props.applicationCheckKey) !== qualification) {
+          throw Error('默认应用候选视图已变化')
+        }
+        checkSelection()
+        checkQualification()
+      }
     }
     if (submission) {
       const assertCurrent = () => {

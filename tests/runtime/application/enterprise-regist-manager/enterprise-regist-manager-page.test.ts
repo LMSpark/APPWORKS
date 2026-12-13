@@ -52,11 +52,14 @@ function isAuditReadback(data: unknown): boolean {
 
 class EnterpriseBackend extends ApiBackend {
   readonly initializationRequests: unknown[] = []
+  candidateOwnerFailure: 'foreign' | 'missing' | null = null
 
+  omitAuditCount = false
   replaceAuditReadbackKey = false
   loseInitializationReceipt = false
   assignNewRelationId = ''
-  configReadbackFailure: 'missing' | 'wrong-key' | 'different-value' | 'failed' | 'hidden-field' | null = null
+  configCount: 'absent' | 'multiple' | null = null
+  configReadbackFailure: 'no-count' | 'multiple' | 'missing' | 'wrong-key' | 'different-value' | 'failed' | 'hidden-field' | null = null
   protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
     if (request.url !== '/api/Enterprise/initEnt') {
       if (request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD' && this.assignNewRelationId && Array.isArray(request.data)) {
@@ -69,10 +72,27 @@ class EnterpriseBackend extends ApiBackend {
         request = {...request, data}
       }
       const response = await super.executeRequest(request)
-      if (this.replaceAuditReadbackKey && request.url === '/api/DataOperation/GetData' && isAuditReadback(request.data)
+      if (this.candidateOwnerFailure && request.url === '/api/DataOperation/GetData'
         && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
         const rows = response.data['Result']['data']['Items']
-        if (Array.isArray(rows) && isRecord(rows[0])) rows[0]['rowid'] = 'E-FIRST'
+        if (Array.isArray(rows) && isRecord(rows[0]) && rows[0]['rowid'] === 'APP-SECOND') {
+          if (this.candidateOwnerFailure === 'foreign') rows[0]['EntId'] = 'E-FIRST'
+          else delete rows[0]['EntId']
+        }
+      }
+      if ((this.replaceAuditReadbackKey || this.omitAuditCount) && request.url === '/api/DataOperation/GetData' && isAuditReadback(request.data)
+        && isRecord(response.data) && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+        const rows = response.data['Result']['data']['Items']
+        if (this.omitAuditCount) delete response.data['Result']['data']['Count']
+        if (this.replaceAuditReadbackKey && Array.isArray(rows) && isRecord(rows[0])) rows[0]['rowid'] = 'E-FIRST'
+      }
+      if (this.configCount && request.url === '/api/DataOperation/GetData' && isRecord(response.data)
+        && isRecord(response.data['Result']) && isRecord(response.data['Result']['data'])) {
+        const data = response.data['Result']['data']
+        if (Array.isArray(data['Items']) && data['Items'][0]?.['rowid'] === 'E-SECOND') {
+          if (this.configCount === 'absent') delete data['Count']
+          else data['Count'] = 2
+        }
       }
       if (this.configReadbackFailure && request.url === '/api/DataOperation/GetData'
         && this.reads.at(-1)?.table === 'Base_Enterprise_Info' && this.saves.some(item => item.table === 'Base_Enterprise_Info')
@@ -80,6 +100,8 @@ class EnterpriseBackend extends ApiBackend {
         const result = response.data['Result']['data']
         const rows = result['Items']
         if (this.configReadbackFailure === 'failed') return {...response, data: {Code: 500, Message: '配置读取暂不可用', Result: null}}
+        if (this.configReadbackFailure === 'no-count') delete result['Count']
+        if (this.configReadbackFailure === 'multiple') result['Count'] = 2
         if (this.configReadbackFailure === 'missing') {result['Items'] = []; result['Count'] = 0}
         if (Array.isArray(rows) && isRecord(rows[0])) {
           if (this.configReadbackFailure === 'wrong-key') rows[0]['rowid'] = 'E-FIRST'
@@ -262,7 +284,7 @@ it.each([{}, {extensions: {keep: true}, pwd_max_length: 40}])(
   expect(backend.saves).toHaveLength(1)
 })
 
-it.each(['missing', 'wrong-key', 'different-value', 'failed', 'hidden-field'] as const)(
+it.each(['no-count', 'multiple', 'missing', 'wrong-key', 'different-value', 'failed', 'hidden-field'] as const)(
   'retries only the original enterprise configuration read after a confirmed write (%s)', async failure => {
   const {row, backend} = await mountEnterpriseWorkspace()
   const configure = row.findAll('button').find(button => button.text() === '配置')
@@ -1142,4 +1164,137 @@ it.each(['success', 'error'])('preserves the latest same-enterprise candidate qu
     expect(document.body.textContent).toContain('企业配置 - 乙企业')
     expect(backend.saves).toHaveLength(0)
   } finally {release()}
+})
+
+it.each(['submit','verify'])('does not refresh a replacement enterprise list on late admission after %s', async phase=>{
+  const {row,runtime,backend}=await mountEnterpriseWorkspace()
+  const list=runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  const dataSet=runtime.resolveView(`${scenarioId}@EnterpriseInitializationRequest@default`)?.dataSet
+  const target=backend.records['Base_Enterprise_Info']?.find(item=>item['rowid']==='E-SECOND')
+  const audit=row.findAll('button').find(button=>button.text()==='审核')
+  if(!list||!dataSet||!target||!audit)throw Error('Missing enterprise review')
+  await audit.trigger('click')
+  await clickDialogAction('通过')
+  const refresh=vi.spyOn(list,'requestRefresh')
+  const replaceList=async()=>{
+    expect((await list.requestRefresh({defer:false})).refreshStatus).toBe('read')
+  }
+  if(phase==='verify'){
+    await clickDialogAction('确定')
+    await vi.waitFor(()=>expect(document.body.textContent).toContain('核验初始化结果'))
+    const verify=dataSet.verifySaveJournalAndRead.bind(dataSet)
+    vi.spyOn(dataSet,'verifySaveJournalAndRead').mockImplementationOnce(async options=>{
+      const result=await verify(options)
+      await replaceList()
+      return result
+    })
+  }else{
+    const save=dataSet.saveChanges.bind(dataSet)
+    vi.spyOn(dataSet,'saveChanges').mockImplementationOnce(async options=>{
+      const result=await save(options)
+      await replaceList()
+      return result
+    })
+  }
+  target['CheckState']='1'
+  await clickDialogAction(phase==='verify'?'核验初始化结果':'确定')
+  await vi.waitFor(()=>expect(refresh).toHaveBeenCalled())
+  await flushPromises()
+  expect(backend.initializationRequests).toEqual([{entShortName:'SECOND'}])
+  expect(dataSet.saveJournal.completed).toBe(true)
+  expect(refresh).toHaveBeenCalledOnce()
+  expect(document.body.textContent).not.toContain('企业开通仍待核验')
+})
+
+it.each(['count','context','list'])('rechecks the original rejection without writing twice after %s drift',async mode=>{
+  const {row,runtime,backend}=await mountEnterpriseWorkspace()
+  const list=runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  const readback=runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@rejectionReadback`)
+  const audit=row.findAll('button').find(button=>button.text()==='审核')
+  if(!list||!readback||!audit)throw Error('Missing enterprise review')
+  const read=readback.requestRefresh.bind(readback)
+  vi.spyOn(readback,'requestRefresh').mockImplementationOnce(async options=>{
+    const result=await read(options)
+    if(mode==='list')await list.requestRefresh({defer:false})
+    if(mode==='context')readback.queryContext={...readback.queryContext,enterpriseId:'E-FIRST'}
+    return result
+  })
+  backend.omitAuditCount=mode==='count'
+  await audit.trigger('click')
+  await clickDialogAction('不通过')
+  await clickDialogAction('确定')
+  await vi.waitFor(()=>expect(backend.saves).toHaveLength(1))
+  await flushPromises()
+  expect(document.body.textContent).not.toContain('已核实该企业审核状态为未通过')
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('重新核验审核状态'))
+  backend.omitAuditCount=false
+  await clickDialogAction('重新核验审核状态')
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('已核实该企业审核状态为未通过'))
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.initializationRequests).toEqual([])
+})
+
+it.each(['absent','multiple'] as const)('blocks incomplete configuration on open with %s count',async count=>{
+  const {row,backend}=await mountEnterpriseWorkspace()
+  const configure=row.findAll('button').find(button=>button.text()==='配置')
+  if(!configure)throw Error('缺少原企业配置入口')
+  backend.configCount=count
+  await configure.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain(count==='absent'?'数据资源分页缺少后端总数':'未读取到唯一的企业配置记录')
+  expect(document.body.textContent).not.toContain('企业配置 - 乙企业')
+  backend.configCount=null
+  await configure.trigger('click')
+  await vi.waitFor(()=>expect(document.body.textContent).toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toHaveLength(0)
+})
+
+it.each(['foreign','missing'] as const)('requires returned enterprise ownership before showing candidates (%s)',async failure=>{
+  const {row,backend}=await mountEnterpriseWorkspace()
+  backend.candidateOwnerFailure=failure
+  await row.findAll('button').find(button=>button.text()==='配置')!.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain('企业配置无法打开')
+  expect(document.body.textContent).not.toContain('企业配置 - 乙企业')
+  expect(backend.saves).toHaveLength(0)
+})
+
+it.each(['foreign','missing'] as const)('requires returned enterprise ownership at qualification (%s)',async failure=>{
+  const {row,backend}=await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button=>button.text()==='配置')!.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  backend.candidateOwnerFailure=failure
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  backend.candidateOwnerFailure=null
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toHaveLength(1)
+})
+
+it.each(['choices','qualification','context','sent'])('checks the default candidate query until dispatch (%s)',async phase=>{
+  const {row,runtime,backend}=await mountEnterpriseWorkspace()
+  await row.findAll('button').find(button=>button.text()==='配置')!.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  const name=phase==='choices'?'enterpriseApplications':'availableDefaultApplication'
+  const target=runtime.resolveView(`${scenarioId}@Base_AppSystemList@${name}`)
+  if(!target)throw Error('缺少候选查询视图')
+  let changed=false
+  backend.beforeDefinitionRead=async table=>{
+    if(changed||table!=='Base_Enterprise_Info'||(phase==='sent')!==(backend.saves.length>0))return
+    changed=true
+    if(phase==='context')target.queryContext={...target.queryContext,enterpriseId:'E-FIRST'}
+    else await target.requestRefresh({defer:false})
+  }
+  await clickDialogAction('保存配置')
+  expect(changed).toBe(true)
+  if(phase!=='sent'){
+    expect(backend.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('企业配置 - 乙企业')
+    await clickDialogAction('保存配置')
+  }
+  await vi.waitFor(()=>expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toHaveLength(1)
 })

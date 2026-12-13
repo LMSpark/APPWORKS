@@ -80,7 +80,7 @@ export class EnterpriseDefaultApplication {
     const value = this.view.readFieldMember(row, ENTERPRISE_DEFAULT_APPLICATION)
     if (value === undefined || value === null || value === '') return ''
     if (typeof value !== 'string') throw new Error('企业默认应用配置格式无效')
-    return value.trim()
+    return value
   }
 
   get writable(): boolean {
@@ -137,6 +137,9 @@ export class EnterpriseDefaultApplication {
     this.assertWritableConfig()
     this.saving = true
     try {
+      const currentApplicationId = await this.refreshApplicationId()
+      if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
+      const assertConfig = this.view.captureReadResult()
       if (applicationId !== null) {
         assertDefaultApplicationTarget(applicationId)
         const candidate = await findLowcodeApplicationById(applicationId, this.assertCurrent)
@@ -145,8 +148,8 @@ export class EnterpriseDefaultApplication {
         const issue = getDefaultApplicationStatusIssue(candidate)
         if (issue) throw Error(issue.setting)
       }
-      const currentApplicationId = await this.refreshApplicationId()
-      if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
+      assertConfig()
+      if (this.applicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
@@ -222,6 +225,7 @@ type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefa
 async function resolveEnterpriseLanding(config: EnterpriseDefaultApplication, assertCurrent: () => void): Promise<EnterpriseLanding> {
   const applicationId = config.applicationId
   if (!applicationId) return {level: 'info', message: '企业未设置默认应用'}
+  if (applicationId.trim() !== applicationId) throw Error('企业默认应用配置格式无效')
   assertDefaultApplicationTarget(applicationId)
   const application = await findLowcodeApplicationById(applicationId, assertCurrent)
   if (!application) return {level: 'warning', message: '企业默认应用不在当前可见应用中'}

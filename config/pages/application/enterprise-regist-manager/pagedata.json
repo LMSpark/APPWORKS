@@ -79,7 +79,7 @@
         "enterpriseApplications": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 500, "valueField": "rowid", "labelField": "AppName",
           "filterExpression": {"field": "EntId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
-          "queryConfig": {"allPages": true, "maxRows": 500, "cacheType": "none", "fields": ["rowid", "AppName", "AppDesc"]}
+          "queryConfig": {"allPages": true, "maxRows": 500, "cacheType": "none", "fields": ["rowid", "EntId", "AppName", "AppDesc"]}
         },
         "availableDefaultApplication": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 2,
@@ -89,7 +89,7 @@
             {"field": "AppType", "operator": "is-not-empty"},
             {"field": "AppType", "operator": "ne", "value": {"Type": "GetInputParam", "ParamName": "stoppedStatus"}}
           ]},
-          "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid"]}
+          "queryConfig": {"maxRows": 2, "cacheType": "none", "fields": ["rowid", "EntId"]}
         }
       }
     },

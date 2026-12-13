@@ -37,13 +37,15 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [02-01-01](#02-01-01) 企业资料和配置 | [FR-03-02](../../docs/architecture/appworks-functional-requirements.md#fr-03-02) 企业配置与默认应用 <a id="fr-03-02"></a> | 可追 | [enterprise-config-dialog.vue 121](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L121-L146)、[enterprise-config-readback.ts 105](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L105)、[enterprise-landing.ts 258](../../src/services/tenant/enterprise-landing.ts#L258-L278) | 配置提交后按原企业回读，默认入口在登录后另行处理 | 配置人复验清空、改绑、默认应用失权及新会话，不自动改变另一企业 | — |
+| [02-01-01](#02-01-01) 企业资料和配置 | [FR-03-02](../../docs/architecture/appworks-functional-requirements.md#fr-03-02) 企业配置与默认应用 <a id="fr-03-02"></a> | 可追 | [enterprise-config-dialog.vue 121](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L121-L146)、[enterprise-config-readback.ts 106](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L106)、[enterprise-landing.ts 262](../../src/services/tenant/enterprise-landing.ts#L262-L282) | 配置提交后按原企业回读，默认入口在登录后另行处理 | 配置人复验清空、改绑、默认应用失权及新会话，不自动改变另一企业 | — |
 | [02-01-02-01](02-01-02-organization.md#02-01-02-01) 主数据和任职 | [FR-17-01](../../docs/architecture/appworks-functional-requirements.md#fr-17-01) 企业主数据 <a id="fr-17-01"></a> | 可追 | [hr-master-directory.vue 11](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L11)、[organization-record-save.ts 22](../../src/platform-adapters/resources/system/organization/organization-record-save.ts#L22-L34)、[appointment-record-detail.vue 26](../../src/views/features/organization/master-directory/ui/appointment-record-detail.vue#L26) | 主数据目录按场景和应用建上下文，任职编辑与保存由记录工具承接 | 组织维护人核机构、岗位、人员与任职原键，异企同名和撤权后重开须隔离 | — |
 | [02-01-02-02](02-01-02-organization.md#02-01-02-02) 人员引用与跨应用选择 | [FR-17-02](../../docs/architecture/appworks-functional-requirements.md#fr-17-02) 候选与跨应用消费 <a id="fr-17-02"></a> | 部分 | [application-owner-candidates.ts 37](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L37-L58)、[application-owner-relation.ts 47](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L47)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 负责人候选复查、关联刷新和范围字段读取有路径 | 使用应用以正式人员引用复验停用、调岗、跨应用来源和原任职历史，不能借目录权限 | [G-07](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 
 ## 验收标准
 
-2026-12-13 第八十四批（1 批）企业默认应用不可用或未配置时，核实实际提交的目录页面、导航和无应用执行域后才提示进入成功。取消、跳离或换人不冒报成功。[五项导航反例](../../tests/app/services/project/enterprise-landing.test.ts#L249)均在本地验证。单企业实服从登录进入未设置默认应用的目录，提示与当前路由一致。
+2026-12-13 第 162 批核[默认应用写前检查](../../src/services/tenant/enterprise-landing.ts#L142)及[状态变化、异常键清除和配置变化](../../tests/app/services/project/enterprise-landing.test.ts#L156-L196)。企业默认应用设置先重读企业配置，再核本人可见的目标项目及状态，写前复查原配置查询和默认值。配置重读期间应用停用、不可读或退出目录均不派发。登录时不将带空白的原键归并到另一应用。
+
+2026-12-13 第八十四批（1 批）企业默认应用不可用或未配置时，核实实际提交的目录页面、导航和无应用执行域后才提示进入成功。取消、跳离或换人不冒报成功。[五项导航反例](../../tests/app/services/project/enterprise-landing.test.ts#L292)均在本地验证。单企业实服从登录进入未设置默认应用的目录，提示与当前路由一致。
 
 2026-12-13 第五十五批（默认应用设置，1 批）复核设置、清除默认应用的首次派发，原登录或原查询失效必须零写入，未知回执仍沿原批核验。设置及清除在登录切换时原先各发出一次写入，接入 saveEnterpriseConfiguration 后两例及更换企业查询例均为零。6 文件 257 项本地通过，双企业实服复核待办。
 

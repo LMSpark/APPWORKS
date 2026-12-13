@@ -97,10 +97,14 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
     },
   })
   let confirmation: Promise<unknown> | undefined
+  let revoke: Promise<unknown> | undefined
+  let verification: Promise<unknown> | undefined
   let releaseUnknownReceipt: (() => void) | undefined
   const host = {runtime, assertCurrent() {}, invoke(name: string, input: unknown) {
     if (!name.startsWith('append.')) return
     const pending = append.value?.invoke(name.slice('append.'.length), input)
+    if (name === 'append.revoke') revoke = Promise.resolve(pending)
+    if (name === 'append.verifyAppendList') verification = Promise.resolve(pending)
     if (name === 'append.confirmAppendInput') confirmation = Promise.resolve(pending)
     return pending
   }}
@@ -194,10 +198,20 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
       return
     }
     if (outcome !== 'list') {
-      if (outcome === 'unknown') http.unknown = true
+      if (outcome === 'unknown') {
+        http.unknown = true
+        http.beforeUnknownReceipt = new Promise(resolve => {releaseUnknownReceipt = resolve})
+      }
       if (outcome === 'expired-refresh') vi.spyOn(command, 'refresh').mockImplementationOnce(async () => {await command.loadFromServer(); await list.refresh()})
       if (outcome === 'expired-save') save.mockImplementationOnce(async options => {await list.refresh(); return DataSet.prototype.saveChanges.call(ds, options)})
-      await buttons[0]!.trigger('click'); await flushPromises()
+      await buttons[0]!.trigger('click')
+      if (outcome === 'unknown') {
+        await vi.waitFor(() => expect(http.calls).toHaveLength(1))
+        expect(revoke).toBeDefined()
+        releaseUnknownReceipt?.()
+      }
+      await revoke
+      await flushPromises()
       if (outcome === 'revoke-withdrawn') {
         expect(http.calls).toHaveLength(0)
         expect(readList).toHaveBeenCalledTimes(1)
@@ -220,7 +234,10 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
         expect(wrapper.text()).toContain('未知')
         const batchId = ds.saveJournal.batchId
         save.mockClear()
-        await wrapper.findAll('button').find(button => button.text() === '核验原命令结果')!.trigger('click'); await flushPromises()
+        await wrapper.findAll('button').find(button => button.text() === '核验原命令结果')!.trigger('click')
+        expect(verification).toBeDefined()
+        await verification
+        await flushPromises()
         expect(save).not.toHaveBeenCalled()
         expect(verify).toHaveBeenCalledExactlyOnceWith({batchId, receiptViews: [command], readbackViews: []})
         expect(command.hasUnconfirmedSave).toBe(true)
@@ -237,7 +254,7 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
     expect(source.rows).toHaveLength(3)
   } finally {
     releaseUnknownReceipt?.()
-    await Promise.allSettled([confirmation])
+    await Promise.allSettled([confirmation, revoke, verification])
     await flushPromises()
     wrapper.unmount()
     runtime.dispose()

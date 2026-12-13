@@ -288,6 +288,7 @@ describe('LoginView on the public login scenario', () => {
     const scope = document.body.querySelector(drawer) ?? document.body
     expect(f.input('如 NewApp', scope).value).toBe('NewApp')
     expect(f.input('管理员手机号', scope).value).toBe('13800000000')
+    expect(f.input('验证码', scope).value).toBe('')
     expect(f.input('至少 6 位', scope).value).toBe('')
     const [dataSet] = state.dataSets
     expect(dataSet?.getView('EnterpriseRegistrationRequest')?.rows).toHaveLength(1)
@@ -330,6 +331,37 @@ describe('LoginView on the public login scenario', () => {
     await vi.waitFor(() => expect(f.wrapper.findComponent(RendererDrawer).props('modelValue')).toBe(true))
     await vi.waitFor(pending)
     expect(state.registerEnterprise).toHaveBeenCalledOnce()
+    expect(state.login).not.toHaveBeenCalled()
+  })
+  it.each([['注册账号','UserRegistrationRequest'],['注册租户','EnterpriseRegistrationRequest']] as const)(
+    'merges simultaneous opens of %s into one command', async (label,table) => {
+      const f=await open()
+      await Promise.all([f.click(label),f.click(label)])
+      await flushPromises()
+      expect([...state.dataSets][0]?.getView(table)?.rows).toHaveLength(1)
+      expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1)
+    })
+
+  it('clears the verification code on a rejected user registration',async()=>{
+    state.registerUser.mockRejectedValueOnce(new LowcodeApiError(400,'验证码错误'))
+    const f=await open()
+    await f.click('注册账号')
+    const drawer='.el-drawer'
+    await vi.waitFor(()=>expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+    await f.type('企业英文简称','lingma',drawer)
+    await f.type('登录账号','bob',drawer)
+    await f.type('显示名称','Bob',drawer)
+    await f.type('验证邮箱','b@example.com',drawer)
+    await f.type('验证码','123456',drawer)
+    await f.type('至少 6 位','secret1',drawer)
+    await f.type('再次输入密码','secret1',drawer)
+    await f.click('注册')
+    await vi.waitFor(()=>expect(document.body.querySelector('.el-drawer [role="alert"]')?.textContent).toContain('验证码错误'))
+    const scope=document.body.querySelector(drawer)??document.body
+    expect(f.input('验证邮箱',scope).value).toBe('b@example.com')
+    expect(f.input('验证码',scope).value).toBe('')
+    expect(f.input('至少 6 位',scope).value).toBe('')
+    expect(state.registerUser).toHaveBeenCalledOnce()
     expect(state.login).not.toHaveBeenCalled()
   })
 })

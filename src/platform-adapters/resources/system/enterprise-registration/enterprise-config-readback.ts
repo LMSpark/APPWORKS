@@ -37,7 +37,8 @@ type ConfigReadCheck = Readonly<{against: ConfigComparison; assertCurrent: () =>
 /** 只接纳本次原企业查询返回的唯一正式行。 */
 export function readEnterpriseConfigRow(view: DataView, enterpriseId: string): DataRow | undefined {
   const row = view.rows[0]
-  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
+  if (view.primaryKey !== 'rowid' || view.dataTable?.modelBinding?.modelName !== 'Base_Enterprise_Info'
+    || !row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
     || view.fieldAccess(row, 'rowid').read !== 'visible' || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
     return undefined
   }

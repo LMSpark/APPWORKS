@@ -33,7 +33,7 @@ const state = vi.hoisted((): LandingState => ({
 }))
 
 const view = vi.hoisted(() => ({
-  tableName: 'Base_Enterprise_Info',
+  tableName: 'Base_Enterprise_Info', primaryKey: 'rowid',
   viewId: 'tenantEnterprise',
   dataTable: {modelBinding: {modelName: 'Base_Enterprise_Info'}, bindFormalSaveGuard: vi.fn()},
   captureReadResult: () => () => undefined,
@@ -153,6 +153,48 @@ beforeEach(() => {
 })
 
 describe('enterprise landing', () => {
+  it.each(['stopped','hidden','removed'])('does not save a target changed during enterprise reread (%s)',async mode=>{
+    const config=await EnterpriseDefaultApplication.load(()=>undefined)
+    try{
+      view.requestRefresh.mockImplementationOnce(async()=>{
+        state.applications=mode==='removed'?[]:[{id:'APP-A',...(mode==='stopped'?{appType:'6'}:{})}]
+        return state.refresh
+      })
+      await expect(config.save('APP-A')).rejects.toThrow(mode==='removed'?'当前可见应用目录':mode==='stopped'?'停用':'无法确认')
+      expect(view.updateEditingMember).not.toHaveBeenCalled()
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    }finally{config.destroy()}
+  })
+
+  it('does not automatically enter a noncanonical default application',async()=>{
+    state.config['defaultApplicationId']=' APP-A '
+    const {router}=await land()
+    expect(router.currentRoute.value.path).toBe(catalogPath)
+    expect(state.messages[0]).toContain('企业默认应用配置格式无效')
+    expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    const config=await EnterpriseDefaultApplication.load(()=>undefined)
+    try{
+      expect(config.applicationId).toBe(' APP-A ')
+      await config.save(null)
+      expect(config.applicationId).toBe('')
+      expect(dataSet.saveRecord).toHaveBeenCalledOnce()
+    }finally{config.destroy()}
+  })
+
+  it('retains a changed enterprise default while checking candidate availability',async()=>{
+    const catalog=await import('@/platform-adapters/application-access/lowcode-application-catalog')
+    const config=await EnterpriseDefaultApplication.load(()=>undefined)
+    try{
+      vi.mocked(catalog.findLowcodeApplicationById).mockImplementationOnce(async()=>{
+        state.config['defaultApplicationId']='APP-B'
+        return {id:'APP-A',name:'A',appType:'4'}
+      })
+      await expect(config.save('APP-A')).rejects.toThrow('默认项目已变化')
+      expect(view.updateEditingMember).not.toHaveBeenCalled()
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    }finally{config.destroy()}
+  })
+
   it('rejects the catalog scope as a default even when a business row has the same id', async () => {
     state.applications = [{id: APPLICATION_CATALOG_PROJECT_ID, appType: '4'}]
     const config = await EnterpriseDefaultApplication.load(() => undefined)
@@ -289,6 +331,17 @@ describe('enterprise landing', () => {
 
     expect(router.replace).toHaveBeenCalledWith(catalogPath)
     expect(state.messages).toEqual(['warning:企业默认应用不在当前可见应用中，已进入应用列表'])
+  })
+
+  it('rejects a matching enterprise value from a different primary key', async () => {
+    const original = view.primaryKey
+    try {
+      view.primaryKey = 'otherKey'
+      state.config['defaultApplicationId'] = 'APP-A'
+      const {router} = await land()
+      expect(router.replace).toHaveBeenCalledWith(catalogPath)
+      expect(state.messages).toEqual(['warning:企业默认应用读取失败：未读取到唯一的本企业配置记录，已进入应用列表'])
+    } finally {view.primaryKey = original}
   })
 
   it('reports a read failure instead of silently landing on an empty default', async () => {

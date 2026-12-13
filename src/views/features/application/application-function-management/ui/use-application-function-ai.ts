@@ -534,6 +534,46 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     }
   }
 
+  /** 字段通知可同步触发其他编辑。只恢复仍为本次写入值的字段，不撤整行。 */
+  function applyFormFields(context:BlueprintTreeContext,preview:FormAiPreviewMeta,fields:Array<[string,string]>):void{
+    const {owner}=context
+    const view=owner.view,row=view.currentRow
+    const key=row&&view.getPkKey(row)
+    if(key===null||key===undefined||String(key)!==preview.nodeId||!preview.sourceCurrent())throw new Error('原表单已变化')
+    const assertRead=view.captureReadResult()
+    const original=view.getEditingRow(key)
+    if(!original)throw new Error('原表单行不可用')
+    const expected=new Map(fields.map(([field])=>[field,original[field]]))
+    const verify=()=>{
+      assertRead()
+      const live=view.getEditingRow(key)
+      if(!input.isLive(context,preview.nodeId)||view.currentRow!==row||!live
+        ||fields.some(([field])=>!Object.is(live[field],expected.get(field))))throw new Error('回填期间表单已变化')
+    }
+    const edits:Array<{field:string;value:string;checkpoint:ReturnType<DataView['createEditingCheckpoint']>}>=[]
+    try{
+      verify()
+      for(const [field,value] of fields){
+        const checkpoint=view.createEditingCheckpoint(key,[field])
+        edits.push({field,value,checkpoint})
+        expected.set(field,value)
+        owner.update(field,value)
+        verify()
+      }
+    }catch(cause){
+      const failures:string[]=[]
+      for(const {field,value,checkpoint} of edits.reverse()){
+        try{
+          if(Object.is(view.getEditingRow(key)?.[field],value))checkpoint.restore()
+        }catch(error){failures.push(toErrorMessage(error))}
+      }
+      if(failures.length)throw new Error(`${toErrorMessage(cause)}，未能完整恢复原编辑，请核对：${failures.join('、')}`)
+      throw cause
+    }finally{
+      for(const {checkpoint} of edits)checkpoint.release()
+    }
+  }
+
   /** 回填仅写入预览对应原节点的 DataView 编辑覆盖；不保存。 */
   function confirmFormAi():void{
     const preview=formAiPreview.value
@@ -585,7 +625,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     const denied=fields.find(([field])=>!owner.canWrite(field))
     if(denied){clearViews();input.error.value=`当前 DataView 不允许写入字段 ${denied[0]}，AI 回填未写入`;return}
     try{
-      for(const [field,value] of fields)owner.update(field,value)
+      applyFormFields(context,preview,fields)
       input.error.value=''
       input.notice.value='AI内容已回填到表单'
     }catch(cause){input.error.value=`AI 回填失败：${toErrorMessage(cause)}`}

@@ -396,6 +396,30 @@ describe('application function page AI and prototype', () => {
     expect(save).not.toHaveBeenCalled()
   })
 
+  it.each(['throw','earlier','later'])('protects edits when form backfill is interrupted (%s)',async mode=>{
+    const {page,owner,view,save}=await setup({nodeId:'NODE-1'})
+    owner.update('FunName','ManualTitle')
+    owner.update('name','ManualName')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested')))
+    await page.ai.generateFormAi()
+    const update=owner.update.bind(owner)
+    const write=vi.spyOn(owner,'update').mockImplementation((field,value)=>{
+      update(field,value)
+      if(field==='FunName'&&mode==='later')update('name','LaterName')
+      if(field==='name'){
+        if(mode==='earlier')update('FunName','LaterTitle')
+        if(mode==='throw')throw new Error('第二项更新中断')
+      }
+    })
+    page.ai.confirmFormAi()
+    expect(page.error.value).toContain('AI 回填失败')
+    expect(view.getEditingPatch('NODE-1')).toEqual({
+      FunName:mode==='earlier'?'LaterTitle':'ManualTitle',name:mode==='later'?'LaterName':'ManualName',
+    })
+    expect(write).toHaveBeenCalledTimes(mode==='later'?1:2)
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('backfills a confirmed form draft into the editing overlay without saving', async () => {
     const {page, state, view, save} = await setup({nodeId: 'NODE-1'})
     aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Filled', 'module')))

@@ -240,6 +240,26 @@ describe('application database pickers through original routes', () => {
     },
   )
 
+  it.each(['search', 'page', 'choose'])('stops %s after the original relation query is replaced', async action => {
+    seedDatabaseCandidates('db_relation_sel')
+    const {observed} = await open(true, 'relations')
+    await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+    const scenario = DATABASE_RELATIONS_SCENARIO
+    const target = [...observed].find(runtime => runtime.getDataSet(scenario))?.getDataSet(scenario)?.getView('Base_AppAndSource_Relation')
+    if (!target) throw Error('缺少原应用关联视图')
+    await click('添加')
+    const reads = () => http.reads.filter(read => read.table === 'db_relation_sel')
+    expect(reads()).toHaveLength(1)
+    await target.refresh()
+    await settle()
+    if (action === 'search') await searchDatabases('候选库10')
+    else if (action === 'page') await nextDatabasePage()
+    else await pickDatabase('database 2', '选择')
+    expect(reads()).toHaveLength(1)
+    expect(http.saves).toEqual([])
+    expect(databasePicker().textContent).toContain('请重开选择')
+  })
+
   it('does not save or retain an association draft when its database is revoked while staging the row', async () => {
     const {observed} = await open(true, 'relations')
     await vi.waitFor(() => expect(bodyText()).toContain('server 1'))

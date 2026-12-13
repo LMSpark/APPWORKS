@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 238 批（05-01-03-02，本地验证）。[应用关联数据库](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L168)将打开时的应用、关联视图、原查询和各行检查传给弹窗。原关联列表刷新后即使应用未切换，也不能沿用旧排除清单。[三项反例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L243)通过原路由的搜索、翻页、选择按钮触发，夹具只收到首次候选请求，零保存。
+
 2026-12-14 第 237 批（05-01-03-02，本地验证）。[字段候选](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/FieldEntityPicker.vue#L142)保留打开时的绑定、页面有效性及原可写条件，换行后即使同轮切回也关闭。[弹窗](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue#L99)在查询派发前检查目标，释放时解除监听。[七项反例](../../packages/spark-component/src/tests/runtime/data-view-entity-picker-readback.test.ts#L185)用真实弹窗与视图、表格外观替身验证浏览、搜索、翻页和确认中切换目标，以及候选源有效但原目标失效后不再派发。独立页面仍需逐入口核对。
 
 2026-12-14 第 236 批（05-01-03-02，本地验证）。[候选浏览](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.vue#L67)在重置查询前核对页面调用，[原键回读](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback.ts#L39)的校验函数持续核对原调用。失效后禁止选择或重开，已核标签于[下次更新或重新打开](../../packages/spark-component/src/components/fields/data-components/picker/FieldEntityPicker/FieldEntityPicker.vue#L82)清理，原字段按读取权限显示。[反例](../../packages/spark-component/src/tests/runtime/data-view-entity-picker-readback.test.ts#L258)覆盖回读后确认前失效和标签展示后失效。无更新事件时未验证即时撤屏。应用管理的[数据库候选](../../tests/runtime/application/application-manager/application-database-picker.test.ts)另核保存和重开，均为本地验证。

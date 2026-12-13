@@ -12,7 +12,7 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
       :highlight-current-row="true" :show-data-view-meta="false" />
     <DataViewEntityPickerDialog v-if="choosing" :key="choosing.context.sysid" :data-view-key="candidateKey" title="选择数据库"
       :fields="candidateFields" :filter-fields="candidateFilterFields" :required-fields="candidateRequiredFields"
-      :query-context="choosing.context" :pending="writeBlocked" :issue="message" @close="choosing = null" @choose="choose" />
+      :is-target-current="choosing.isCurrent" :query-context="choosing.context" :pending="writeBlocked" :issue="message" @close="choosing = null" @choose="choose" />
   </div>
 </template>
 
@@ -33,6 +33,7 @@ const pageService = consumeRequiredPageService(sparkConsume, 'application-databa
 type RelationPicker = Readonly<{
   context: Readonly<{sysid: string; database: 'database'; conidsArray: readonly (string | number)[]}>
   assertRelations: () => void
+  isCurrent: () => boolean
 }>
 const busy = ref(false), choosing = shallowRef<RelationPicker | null>(null), message = ref(''), revision = ref(0)
 const view = (dataViewKey: string): DataView => {
@@ -157,11 +158,18 @@ function openChoose(): void {
       if (row['sysid'] !== sysid || row['type'] !== 'database') throw new Error('数据库关联与原应用查询范围不一致')
       return {id: databaseReferenceId(row['conid']), assertRow}
     })
-    choosing.value = {context: {conidsArray: original.map(item => item.id), database: 'database', sysid}, assertRelations: () => {
-      if (!isCurrentTarget(relations, sysid)) throw new Error('原应用关联办理对象已变化')
+    const assertRelations = () => {
+      if (!isCurrentTarget(relations, sysid) || view(relationKey) !== relations) throw new Error('原应用关联办理对象已变化')
       assertResult()
       for (const item of original) item.assertRow()
-    }}
+    }
+    choosing.value = {
+      context: {conidsArray: original.map(item => item.id), database: 'database', sysid}, assertRelations,
+      isCurrent() {
+        if (choosing.value?.assertRelations !== assertRelations) return false
+        try {assertRelations(); return true} catch {return false}
+      },
+    }
   } catch (cause) { message.value = failure(cause) }
 }
 

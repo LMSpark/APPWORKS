@@ -11,7 +11,8 @@
  * RendererButton.vue 直接消费此 composable，不再持有任何 action 层内部逻辑。
  */
 
-import { computed, type ComputedRef } from 'vue'
+import { computed, inject, type ComputedRef } from 'vue'
+import { FORM_ACTION_API } from '../../../data-views/RendererForm/types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { mergeNodeBeforeRenderProps, resolveNodeBeforeRender } from '../../../../support/beforeRender.js'
 import {
@@ -77,14 +78,22 @@ hasBuiltinAction: ComputedRef<boolean>
 
 export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): ActionButtonRuntime {
   const { currentNode, resolveView, resolveScopedRow, resolveContext, warn } = options
+  const form = inject(FORM_ACTION_API, null)
+  function actionScope(): ActionExecutionScope {
+    const row = resolveScopedRow()
+    const scope: ActionExecutionScope = {}
+    if (row) { scope.row = row; scope.index = 0 }
+    const view = resolveView()
+    if (view && form?.getDataSource() === view) scope.formApi = form
+    return scope
+  }
 
   const hasBuiltinAction = computed(() => isBuiltinAction(currentNode.value))
 
   const actionDescriptor = computed<ActionDescriptor | null>(() => {
     if (!hasBuiltinAction.value) return null
     const view = resolveView()
-    const row = resolveScopedRow()
-    const scope: ActionExecutionScope | undefined = row ? { row, index: 0 } : undefined
+    const scope = actionScope()
     const resolved = resolveActionNode(currentNode.value, view, scope)
     return nodeToActionDescriptor(resolved)
   })
@@ -94,8 +103,7 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
     const view = resolveView()
     if (!view) return false
 
-    const row = resolveScopedRow()
-    const scope: ActionExecutionScope | undefined = row ? { row, index: 0 } : undefined
+    const scope = actionScope()
     const resolved = resolveActionNode(currentNode.value, view, scope)
 
     // 静态 disabled prop（优先）
@@ -114,9 +122,7 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
       warn(`r-button 内置动作未识别: ${String(getActionProps(currentNode.value)['action'])}`)
       return
     }
-    const row = resolveScopedRow()
-    const scope: ActionExecutionScope = {}
-    if (row !== undefined) scope.row = row
+    const scope = actionScope()
     await executeActionDescriptor(descriptor, resolveContext(), { scope })
   }
 

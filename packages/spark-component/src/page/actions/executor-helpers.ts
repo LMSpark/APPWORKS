@@ -554,6 +554,28 @@ export function isDataViewSavePermitted(input: DataViewSavePermissionInput): boo
   return true
 }
 
+/** 按表单镜像对应的原行核对差异。主键只定位，未绑定的表单不能借用视图当前行。 */
+export function resolveFormChanges(
+  descriptor: Extract<ActionDescriptor, {action:'submit-current-form'}>,
+  view: DataView,
+  scope: ActionExecutionScope | undefined,
+) {
+  const form = scope?.formApi
+  const row = form?.getCurrentRow()
+  if (!form || !row || view.destroyed || (descriptor.idField !== undefined && descriptor.idField !== view.primaryKey)) return null
+  const membership = {present:false}
+  view.visitRowsDeep(item => { if (item === row) membership.present = true })
+  const id = resolveRowId(row, view.primaryKey)
+  if (!membership.present || id === null) return null
+  const draft = form.getFormData()
+  const keys = new Set([view.primaryKey, ...view.effectivePkFields])
+  for (const key of keys) if (Object.hasOwn(draft,key) && !Object.is(draft[key],row[key])) return null
+  const changes = Object.fromEntries(Object.entries(draft).filter(([field,value]) =>
+    !keys.has(field) && field !== '_pk' && !field.startsWith('lingma_sys_') && !Object.is(row[field],value)))
+  const fields = Object.keys(changes)
+  return fields.length && _canEditFields(view,row,fields) ? {form,row,id,changes} : null
+}
+
 /** editRowById 只按视图主键定位。声明的字段不能把当前行的写操作转向关联行。 */
 export function resolveSetFieldRowId(action: SetFieldAction, view: DataView | null | undefined): string | number | null {
   if (!view || (action.idField !== undefined && action.idField !== view.primaryKey)) return null
@@ -605,24 +627,8 @@ export function isActionDescriptorPermitted(
       return view !== null && view !== undefined
         && view.rows.length > 0
         && view.rows.every(row => view.deleteActionState(row) === 'enabled')
-    case 'submit-current-form': {
-      if (!view) return false
-      const row = scope?.formApi?.getCurrentRow() ?? view.currentRow
-      if (!row) return false
-      const draft = scope?.formApi?.getFormData()
-      const idField = descriptor.idField ?? view.primaryKey
-      const fields = draft
-        ? Object.entries(draft)
-          .filter(([field, value]) => (
-            field !== idField
-            && field !== '_pk'
-            && !field.startsWith('lingma_sys_')
-            && !Object.is(row[field], value)
-          ))
-          .map(([field]) => field)
-        : []
-      return fields.length > 0 && _canEditFields(view, row, fields)
-    }
+    case 'submit-current-form':
+      return !!view && resolveFormChanges(descriptor, view, scope) !== null
     case 'save-dataset':
       return view !== null && view !== undefined && isDataViewSavePermitted(
         createDataViewSavePermissionInput(view, undefined, descriptor.applyEditingRows),
@@ -685,7 +691,7 @@ export function isActionDescriptorDisabled(
       return view.rows.length === 0
 
     case 'submit-current-form':
-      return view.currentRow === null
+      return !scope?.formApi?.getCurrentRow()
 
     case 'delete':
     case 'patch':

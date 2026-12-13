@@ -19,6 +19,8 @@
  * - `confirmIfNeeded` 实现统一确认弹窗，`confirmMessage=''` 表示有意跳过确认
  */
 
+import { toRaw } from 'vue'
+import { deepClone, isRecord } from '@spark-appworks/spark-utils'
 import type { DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
 import type {
   ActionExecutionContext,
@@ -44,7 +46,7 @@ import {
   resolveSetFieldRowId,
   resolveRowLabel,
   interpolate,
-  asRecord,
+  resolveFormChanges,
   resolveActionDataCapabilities,
   confirmIfNeeded,
   createActionNotifier,
@@ -742,63 +744,61 @@ export async function executeSetField(desc: SetFieldAction, dataSource: DataView
 
 // ── submit-current-form 执行器 ───────────────────────────────────────────
 
-/**
- * 执行提交当前表单动作。
- *
- * 执行流程：
- * 1. 从 scope.formApi 获取表单 API（未注入则报警告）
- * 2. 确保 DataView 就绪
- * 3. 获取目标行（优先 formApi.getCurrentRow()，降级为 dataSource.currentRow）
- * 4. 若 formApi.validate 存在，触发校验；校验失败则中止并提示 validateMessage
- * 5. 调用 formApi.getFormData() 获取草稿数据
- * 6. 调用 view.editRowById() 持久化，处理 CrudResult
- */
+function sameFormValue(original: unknown, current: unknown): boolean {
+  if (Object.is(original,current)) return true
+  if (original instanceof Date) return current instanceof Date && original.getTime() === current.getTime()
+  if (Array.isArray(original)) return Array.isArray(current) && original.length === current.length
+    && original.every((value,index) => sameFormValue(value,current[index]))
+  if (!isRecord(original) || !isRecord(current) || Object.getPrototypeOf(original) !== Object.prototype
+    || Object.getPrototypeOf(current) !== Object.prototype) return false
+  return Object.keys(original).length === Object.keys(current).length
+    && Object.entries(original).every(([key,value]) => Object.hasOwn(current,key) && sameFormValue(value,current[key]))
+}
+
+/** 确认、验证与提交共用第一次捕获的改项，原表单、视图、行或改项变化即失效。 */
+export function captureFormSubmission(desc: SubmitCurrentFormAction, view: DataView, scope: ActionExecutionScope | undefined) {
+  const original = resolveFormChanges(desc,view,scope)
+  if (!original) return null
+  const {dataViewKey,idField} = desc
+  const primary = view.primaryKey
+  const keys = view.effectivePkFields.map(field => ({field,value:original.row[field]}))
+  const changes = Object.fromEntries(Object.entries(original.changes).map(([key,value]) => [key,deepClone(toRaw(value))]))
+  const matches = (current: DataView | null) => {
+    if (current !== view || view.destroyed || desc.dataViewKey !== dataViewKey || desc.idField !== idField
+      || view.primaryKey !== primary || view.effectivePkFields.length !== keys.length) return false
+    const next = resolveFormChanges(desc,view,scope)
+    return next !== null && next.form === original.form && next.row === original.row && next.id === original.id
+      && keys.every(({field,value},i) => view.effectivePkFields[i] === field && next.row[field] === value)
+      && sameFormValue(changes,next.changes)
+  }
+  return {matches, changes, id:original.id, form:original.form}
+}
+
+/** 确认和异步校验通过后，仅按原键提交通过复核的改项。 */
 export async function executeSubmitCurrentForm(
   desc: SubmitCurrentFormAction,
   ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
+  {scope,confirmed}: RowMutationExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
-  const formApi = scope?.formApi
-  if (!formApi) {
-    notifier.notify('warning', desc.emptyMessage ?? '表单 API 未就绪')
+  const dataSource = ensureView(desc,ctx,notifier)
+  if (!dataSource) return false
+  const submission = captureFormSubmission(desc,dataSource,scope)
+  if (!submission || (confirmed && !confirmed(dataSource))) throw Error('表单确认目标已失效')
+  const check = () => {
+    const current = desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
+    if (!submission.matches(current)) throw Error('表单原行、改项或权限已变化，请重新校验')
+  }
+  if (desc.confirmMessage?.trim()) {
+    if (!await confirmIfNeeded(ctx,desc,{fallbackMessage:'',fallbackTitle:'确认提交'})) return false
+    check()
+  }
+  if (submission.form.validate && !await submission.form.validate()) {
+    notifier.notify('warning', desc.validateMessage ?? '请先修正表单校验错误')
     return false
   }
-
-  const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
-  if (!dataSource) {
-    notifier.notify('warning', desc.emptyMessage ?? '数据视图未就绪')
-    return false
-  }
-
-  const idField = desc.idField ?? dataSource.primaryKey
-  const formRow = formApi.getCurrentRow()
-  const targetRow = formRow ?? dataSource.currentRow
-  if (!targetRow) {
-    notifier.notify('warning', '请先选择当前行')
-    return false
-  }
-  const id = resolveRowId(targetRow, idField)
-  if (id === null) {
-    notifier.notifyError(`当前行缺少主键字段: ${idField}`)
-    return false
-  }
-
-  if (typeof formApi.validate === 'function') {
-    const valid = await formApi.validate()
-    if (!valid) {
-      notifier.notify('warning', desc.validateMessage ?? '请先修正表单校验错误')
-      return false
-    }
-  }
-
-  const draft = asRecord(formApi.getFormData())
-  if (!draft) {
-    notifier.notify('warning', '当前表单数据不可用')
-    return false
-  }
-
-  const result = await dataSource.editRowById(id, draft)
+  check()
+  const result = await dataSource.editRowById(submission.id, submission.changes)
   if (isCrudSuccess(result)) {
     notifier.notify('success', desc.successMessage ?? '保存成功')
     return true

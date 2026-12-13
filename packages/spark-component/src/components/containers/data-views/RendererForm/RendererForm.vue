@@ -63,7 +63,9 @@ AI用途：需要理解 renderer form 的实际渲染结构、slot/toolbar/状�
 /**
  * RendererForm - 表单容器组件
  */
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, provide, ref } from 'vue'
+import { FORM_ACTION_API } from './types'
+import { resolveDataViewRow } from '../../support/scope/row-mirror-sync'
 import { nodeId } from '@spark-appworks/spark-data'
 import {
   SparkComponentRenderer,
@@ -126,6 +128,17 @@ const {
   logger,
 })
 
+let active = true
+onBeforeUnmount(() => { active = false })
+provide(FORM_ACTION_API, {
+  ...formApi,
+  getCurrentRow: () => active ? resolveDataViewRow(resolvedView.value, formModel) : null,
+  validate: async () => {
+    const native = formApi.getNativeForm()
+    if (!active || !native || !await formApi.validate()) return false
+    return active && native === formApi.getNativeForm()
+  },
+})
 registerApi(formApi)
 
 </script>

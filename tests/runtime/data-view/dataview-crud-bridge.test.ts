@@ -1,4 +1,9 @@
 import { describe, it, expect, vi } from 'vitest'
+import { defineComponent, h, nextTick } from 'vue'
+import { flushPromises } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { RendererButton, RendererForm } from '@spark-appworks/spark-component'
+import { getMountedComponentApi, mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 import { RequestState, SparkData } from '@spark-appworks/spark-data'
 import type { DataRow, DataView } from '@spark-appworks/spark-data'
 import { createRequest } from '@spark-appworks/spark-utils'
@@ -389,7 +394,7 @@ describe('DataView CRUD bridge', () => {
     await flushAsync()
 
     expect(validateSpy).toHaveBeenCalledOnce()
-    expect(editRowSpy).toHaveBeenCalledWith(1, { id: 1, name: 'Alice-2' })
+    expect(editRowSpy).toHaveBeenCalledWith(1, { name: 'Alice-2' })
   })
 
   it('builtin prompt-append should build child row from scope row without script handlers', async () => {
@@ -744,4 +749,86 @@ describe('message-row original query permissions', () => {
 
 it.each([{newParentId:false},{targetParentSource:'unknown'},{index:0.5}])('rejects invalid move source %j', props => {
   expect(() => nodeToActionDescriptor({type:'r-button',props:{action:'move-row',...props}})).toThrow('移动')
+})
+
+it.each(['view','row','draft','nested','key','permission','form','outer','cancel','invalid','foreign','stable'])(
+  'submits only validated form changes across %s', async change => {
+    const {dataSet,view} = await createDataView()
+    try {
+      const edit = vi.spyOn(view,'editRowById').mockResolvedValue(true)
+      const row = view.currentRow!
+      const nested = {text:'new'}
+      const draft: DataRow = {id:1,name:change === 'nested' ? nested : 'new',_pk:'local',lingma_sys_note:'omit'}
+      let current = change === 'foreign' ? {...row} : row
+      let active = true
+      const scope: ActionExecutionScope = {}
+      const service = createPageService({showConfirm:vi.fn(async () => {
+        if (change === 'outer') draft['name'] = 'other'
+        return change !== 'cancel'
+      })})
+      const ctx = {...createActionContext(dataSet,service),getDataSource:()=>active ? view : null}
+      scope.formApi = {getCurrentRow:()=>current, getFormData:()=>draft, validate:async () => {
+        if (change === 'row') current = {...row}
+        if (change === 'draft') draft['name'] = 'other'
+        if (change === 'nested') nested.text = 'other'
+        if (change === 'key') row['id'] = 2
+        if (change === 'permission') vi.spyOn(view,'editActionState').mockReturnValue('disabled')
+        if (change === 'view') active = false
+        if (change === 'form') delete scope.formApi
+        return change !== 'invalid'
+      }}
+      const action = {action:'submit-current-form' as const,then:{action:'show-message' as const,message:'done'},
+        ...(change === 'cancel' ? {confirmMessage:'确认'} : {})}
+      await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:action} : action,ctx,{scope})
+      if (change === 'stable') expect(edit).toHaveBeenCalledExactlyOnceWith(1,{name:'new'})
+      else {
+        expect(edit).not.toHaveBeenCalled()
+        expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+      }
+    } finally {dataSet.destroy()}
+  })
+
+it.each(['current','pinned'])('passes the nearest mounted %s form to its submit button', async mode => {
+  const {dataSet,view} = await createDataView()
+  const edit = vi.spyOn(view,'editRowById').mockResolvedValue(true)
+  if (mode === 'pinned') view.setCurrentRow(null)
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default',
+    ...(mode === 'pinned' ? {contextRowId:1} : {})},
+    global:{plugins:[ElementPlus]},slots:{default:()=>h(RendererButton,{type:'r-button', action:'submit-current-form'})}})
+  try {
+    await nextTick()
+    const api = getMountedComponentApi<ActionFormApi>(wrapper,'r-form')
+    api.getFormData()['name'] = 'updated'
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{name:'updated'}))
+  } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+})
+
+it('does not submit a disposed form after native validation returns', async () => {
+  const {dataSet,view} = await createDataView()
+  const edit = vi.spyOn(view,'editRowById').mockResolvedValue(true)
+  let finish = () => {}
+  const validate = vi.fn(() => new Promise<boolean>(resolve => {finish = () => resolve(true)}))
+  const NativeForm = defineComponent({setup(_, {slots,expose}) {
+    expose({validate})
+    return () => h('form', slots['default']?.())
+  }})
+  const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+    global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}},
+    slots:{default:()=>h(RendererButton,{type:'r-button',action:'submit-current-form'})}})
+  try {
+    await nextTick()
+    const api = getMountedComponentApi<ActionFormApi>(wrapper,'r-form')
+    api.getFormData()['name'] = 'late'
+    await nextTick()
+    await wrapper.get('button').trigger('click')
+    await vi.waitFor(()=>expect(validate).toHaveBeenCalledOnce())
+  } finally {
+    wrapper.vm.$.appContext.app.unmount()
+    finish()
+    await flushPromises()
+    dataSet.destroy()
+  }
+  expect(edit).not.toHaveBeenCalled()
 })

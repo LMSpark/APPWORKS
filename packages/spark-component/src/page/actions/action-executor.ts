@@ -63,6 +63,7 @@ import {
   executeDiscardChanges,
   executeSetField,
   executeSaveDataSet,
+  captureFormSubmission,
   executeSubmitCurrentForm,
 } from './action-data'
 
@@ -484,9 +485,11 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return executeAppendRow(descriptor, ctx, scope)
     case 'delete':
     case 'move':
+    case 'submit-current-form':
     case 'patch': {
       const execution = {scope, ...(options.confirmedTargets
         ? {confirmed: options.confirmedTargets.get(descriptor) ?? (() => false)} : {})}
+      if (descriptor.action === 'submit-current-form') return executeSubmitCurrentForm(descriptor, ctx, execution)
       if (descriptor.action === 'move') return executeMove(descriptor, ctx, execution)
       return descriptor.action === 'delete'
         ? executeDelete(descriptor, ctx, execution)
@@ -498,8 +501,6 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return executeRefresh(descriptor, ctx)
     case 'clear-rows':
       return executeClearRows(descriptor, ctx)
-    case 'submit-current-form':
-      return executeSubmitCurrentForm(descriptor, ctx, scope)
     case 'save-dataset':
       return executeSaveDataSet(descriptor, ctx)
     case 'discard-changes':
@@ -650,11 +651,15 @@ function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionCon
       capture(action.onConfirm)
       capture(action.onCancel)
     }
-    if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete' || action.action === 'move') {
+    if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete' || action.action === 'move'
+      || action.action === 'submit-current-form') {
       const {dataViewKey, idField} = action
       try {
         const view = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
-        if (action.action !== 'set-field' && view) targets.set(action, captureMutationTarget(action, view, scope))
+        if (action.action === 'submit-current-form') {
+          const submission = view && captureFormSubmission(action,view,scope)
+          if (submission) targets.set(action,submission.matches)
+        } else if (action.action !== 'set-field' && view) targets.set(action, captureMutationTarget(action, view, scope))
         const row = action.action === 'set-field' ? view?.currentRow : undefined
         if (action.action === 'set-field' && view && row && !view.destroyed) {
           const field = action.field

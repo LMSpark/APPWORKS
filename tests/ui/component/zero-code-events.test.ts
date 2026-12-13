@@ -1222,3 +1222,54 @@ describe('delete delivery targets', () => {
       } finally {ds.destroy()}
     })
 })
+
+describe('tree move targets', () => {
+  it.each(['root','zero','missing','masked','null-field','no-scope','no-current','wrong-id','self','current',
+    'parent','position','scope','denied','cancel','stable','outer','unrelated','same-key'])('preserves move identity for %s', async change => {
+    const ds = createInlineDataSet('Nodes', [{id:0,name:'parent'},{id:1,name:'child',destination:0},{id:2,name:'other'}])
+    try {
+      const view = ds.getView('Nodes','default')!
+      const child = view.rows[1]!
+      const scope = {row:child}
+      view.setCurrentRow(view.rows[0]!)
+      const move = vi.spyOn(view,'moveTreeNode').mockResolvedValue(child)
+      let permitted = true
+      vi.spyOn(view,'editActionState').mockImplementation(() => permitted ? 'enabled' : 'disabled')
+      const access = view.fieldAccess.bind(view)
+      vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => ({...access(row,field),
+        read:change === 'masked' ? 'masked' as const : 'visible' as const}))
+      const fromField = ['missing','masked','null-field','parent','outer','stable'].includes(change)
+      const action = {action:'move' as const, target:change === 'no-scope' ? 'current' as const : 'scope' as const,
+        index:0,confirmMessage:'移动节点',then:{action:'show-message' as const,message:'done'},
+        ...(fromField ? {targetParentSource:'field' as const,targetParentField:'destination'} : {}),
+        ...(change === 'root' ? {newParentId:null} : {}),
+        ...(change === 'zero' || change === 'unrelated' ? {newParentId:0} : {}),
+        ...(change === 'no-scope' ? {targetParentSource:'scope' as const} : {}),
+        ...(change === 'wrong-id' ? {idField:'destination'} : {}),
+        ...(change === 'self' ? {newParentId:1} : {})}
+      if (change === 'missing') delete child['destination']
+      if (change === 'null-field') child['destination'] = null
+      if (change === 'no-current') view.setCurrentRow(null)
+      const service = createPageService({showConfirm:vi.fn(async () => {
+        if (change === 'scope') scope.row = view.rows[2]!
+        if (change === 'position') action.index = 1
+        if (change === 'same-key') view.updateRowById(0,{name:'replaced'})
+        if (change === 'current' || change === 'unrelated') view.setCurrentRow(view.rows[2]!)
+        if (change === 'parent' || change === 'outer') child['destination'] = 2
+        if (change === 'denied') permitted = false
+        return change !== 'cancel'
+      })})
+      const ctx = createActionContext({getDataSource:()=>view,getPageService:()=>service})
+      await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:action} : action,
+        ctx,change === 'no-scope' ? {} : {scope})
+      if (['root','zero','stable','unrelated'].includes(change)) {
+        expect(service.showConfirm).toHaveBeenCalledOnce()
+        expect(move).toHaveBeenCalledExactlyOnceWith(1,change === 'root' ? null : 0,0)
+        expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+      } else {
+        expect(move).not.toHaveBeenCalled()
+        expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+      }
+    } finally {ds.destroy()}
+  })
+})

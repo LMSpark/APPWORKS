@@ -483,15 +483,15 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'append-row':
       return executeAppendRow(descriptor, ctx, scope)
     case 'delete':
+    case 'move':
     case 'patch': {
       const execution = {scope, ...(options.confirmedTargets
         ? {confirmed: options.confirmedTargets.get(descriptor) ?? (() => false)} : {})}
+      if (descriptor.action === 'move') return executeMove(descriptor, ctx, execution)
       return descriptor.action === 'delete'
         ? executeDelete(descriptor, ctx, execution)
         : executePatch(descriptor, ctx, execution)
     }
-    case 'move':
-      return executeMove(descriptor, ctx, scope)
     case 'message-row':
       return executeMessageRow(descriptor, ctx, scope)
     case 'refresh':
@@ -650,7 +650,7 @@ function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionCon
       capture(action.onConfirm)
       capture(action.onCancel)
     }
-    if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete') {
+    if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete' || action.action === 'move') {
       const {dataViewKey, idField} = action
       try {
         const view = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)

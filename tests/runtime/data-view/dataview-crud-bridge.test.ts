@@ -741,3 +741,7 @@ describe('message-row original query permissions', () => {
     expect(pageService.showMessage).not.toHaveBeenCalledWith(expect.stringContaining('Alice'), 'info')
   })
 })
+
+it.each([{newParentId:false},{targetParentSource:'unknown'},{index:0.5}])('rejects invalid move source %j', props => {
+  expect(() => nodeToActionDescriptor({type:'r-button',props:{action:'move-row',...props}})).toThrow('移动')
+})

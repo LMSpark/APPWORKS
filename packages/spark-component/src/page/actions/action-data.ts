@@ -351,7 +351,7 @@ function resolveStaticPatch(desc: PatchAction): Partial<DataRow> {
   return out
 }
 
-/** 单次更新或删除的调用上下文，贯穿独立确认、输入与实际派发。 */
+/** 单次更新、移动或删除的调用上下文，贯穿独立确认、输入与实际派发。 */
 type RowMutationExecution = Readonly<{
   /** 原事件携带的行作用域。仅 scope 目标消费触发行。 */
   scope: ActionExecutionScope | undefined
@@ -360,10 +360,11 @@ type RowMutationExecution = Readonly<{
 }>
 
 /** 独立确认、输入和逐行提交共用原目标。已完成的行可能因回执替换，只核待发项。 */
-export function captureMutationTarget(desc: PatchAction | DeleteAction, view: DataView, scope: ActionExecutionScope | undefined) {
+export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAction, view: DataView, scope: ActionExecutionScope | undefined) {
   const {target, dataViewKey, idField} = desc
   const primary = view.primaryKey
   const fields = [...view.effectivePkFields]
+  const move = desc.action === 'move' ? resolveMoveParent(desc, view, scope) : undefined
   const prompt = desc.action === 'patch' ? desc.prompt?.field : undefined
   const names = desc.action === 'patch' ? Object.keys(resolveStaticPatch(desc)) : []
   const original = resolveActionTargetRows(view, target, scope).rows.map(row => ({
@@ -374,6 +375,11 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction, view: Da
       || desc.dataViewKey !== dataViewKey || desc.idField !== idField || (idField !== undefined && idField !== primary)
       || !original.length) return false
     if (desc.action === 'patch' && desc.prompt?.field !== prompt) return false
+    if (desc.action === 'move') {
+      const next = resolveMoveParent(desc, view, scope)
+      if (next.id !== move?.id || next.source !== move.source || next.parent !== move.parent
+        || next.index !== move.index || next.field !== move.field || next.mode !== move.mode) return false
+    }
     const keys = view.effectivePkFields
     if (fields.length !== keys.length || fields.some((field, i) => field !== keys[i])) return false
     if (desc.action === 'patch' && prompt === undefined) {
@@ -544,72 +550,64 @@ async function doUpdate(operation: UpdateOperation): Promise<boolean> {
 
 // ── move 执行器（树节点移动） ─────────────────────────────────────────────
 
-/**
- * 解析移动目标的新父节点 ID。
- *
- * 优先级：
- * 1. `newParentId` 静态值（含 null，表示移到根节点）
- * 2. `targetParentSource='field'`：从 scope.row 或 currentRow 的指定字段读取
- * 3. `targetParentSource='scope'`：使用 scope.row 的主键作为目标父 ID
- * 4. 默认：使用 view.currentRow 的主键
- */
-type MoveTargetParentInput = Readonly<{
-  view: DataView,
-  desc: MoveAction,
-  scope: ActionExecutionScope | undefined,
-  idField: string
-}>
-
-function resolveMoveTargetParentId(input: MoveTargetParentInput): string | number | null {
-  const { view, desc, scope, idField } = input
-  if (Object.prototype.hasOwnProperty.call(desc, 'newParentId')) {
-    const literal = desc.newParentId
-    return typeof literal === 'string' || typeof literal === 'number' ? literal : null
-  }
-  if (desc.targetParentSource === 'field') {
-    const field = desc.targetParentField
-    const row = scope?.row ?? view.currentRow
-    if (!field || !row) return null
-    const v = row[field]
-    return typeof v === 'string' || typeof v === 'number' ? v : null
-  }
-  if (desc.targetParentSource === 'scope') {
-    return scope?.row ? resolveRowId(scope.row, idField) : null
-  }
-  return view.currentRow ? resolveRowId(view.currentRow, idField) : null
+function moveKey(value: unknown): string | number {
+  if (typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value)) return value
+  throw Error('移动目标父键缺失或无效')
 }
 
-/**
- * 执行树节点移动动作。
- *
- * 要求 DataView 实现了 `moveTreeNode(nodeId, newParentId, index?)` 方法，
- * 否则发出警告并返回（不抛异常）。
- * 目标父节点 ID 由 resolveMoveTargetParentId 根据配置解析。
- */
+/** 只有显式 null 表示移到根。动态来源必须是本视图原行，字段取值还需可读。 */
+function resolveMoveParent(desc: MoveAction, view: DataView, scope: ActionExecutionScope | undefined) {
+  if (desc.targetParentSource !== undefined && !['field','scope'].includes(desc.targetParentSource)) {
+    throw Error('移动父节点来源无效')
+  }
+  if (desc.index !== undefined && !Number.isInteger(desc.index)) throw Error('移动位置无效')
+  const literal = Object.hasOwn(desc, 'newParentId')
+  const source = literal ? null : desc.targetParentSource === 'scope' ? scope?.row
+    : desc.targetParentSource === 'field' ? scope?.row ?? view.currentRow : view.currentRow
+  if (!literal && !source) throw Error('移动目标父节点来源缺失')
+  const field = desc.targetParentSource === 'field' ? desc.targetParentField : view.primaryKey
+  if (source && (!field || !Object.hasOwn(source, field)
+    || (desc.targetParentSource === 'field' && view.fieldAccess(source, field).read !== 'visible'))) {
+    throw Error('移动目标父字段不可用')
+  }
+  const id = literal && desc.newParentId === null ? null
+    : moveKey(literal ? desc.newParentId : source?.[field ?? ''])
+  const found: {source: boolean; parent?: DataRow} = {source: !source}
+  view.visitRowsDeep(row => {
+    if (row === source) found.source = true
+    if (id !== null && row[view.primaryKey] === id) {
+      if (found.parent && found.parent !== row) throw Error('移动目标父键不唯一')
+      found.parent = row
+    }
+  })
+  if (!found.source) throw Error('移动目标父节点来源已失效')
+  return {id, source, parent:found.parent, index:desc.index, field, mode:desc.targetParentSource}
+}
+
+/** 确认后仍按原视图的原节点、父节点及位置移动。 */
 export async function executeMove(
   desc: MoveAction,
   ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
+  {scope, confirmed}: RowMutationExecution,
 ): Promise<boolean> {
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
   if (!view) return false
-
   const row = desc.target === 'scope' ? scope?.row : view.currentRow
-  if (!row) {
-    notifier.notify('warning', targetEmptyFallback(desc.target))
-    return false
+  if (!row) return false
+  const matches = captureMutationTarget(desc, view, scope)
+  const id = resolveRowId(row, view.primaryKey)
+  const parent = resolveMoveParent(desc, view, scope)
+  if (id === null || id === parent.id || (confirmed && !confirmed(view))) {
+    throw Error('移动原节点或目标父节点无效')
   }
-
-  const idField = desc.idField ?? view.primaryKey
-  const id = resolveRowId(row, idField)
-  if (id === null) {
-    notifier.notifyError(`当前行缺少主键字段: ${idField}`)
-    return false
+  if (desc.confirmMessage?.trim()) {
+    if (!matches(view)) throw Error('移动原节点无效')
+    if (!await confirmIfNeeded(ctx, desc, {fallbackMessage:'',fallbackTitle:'确认移动'})) return false
   }
-
-  const newParentId = resolveMoveTargetParentId({ view, desc, scope, idField })
-  if (!await view.moveTreeNode(id, newParentId, desc.index)) return false
+  const current = desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
+  if (!matches(current) || view.editActionState(row) !== 'enabled') throw Error('移动目标或许可已失效')
+  if (!await view.moveTreeNode(id, parent.id, parent.index)) return false
   notifier.notify('success', desc.successMessage ?? '移动成功')
   return true
 }

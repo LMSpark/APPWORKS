@@ -310,14 +310,19 @@ function mapBuiltinAction(name: BuiltinActionName, props: Record<string, unknown
       if (idField) desc.idField = idField
       if (Object.prototype.hasOwnProperty.call(props, 'newParentId')) {
         const v = props['newParentId']
-        if (typeof v === 'string' || typeof v === 'number' || v === null) desc.newParentId = v
+        if (typeof v !== 'string' && typeof v !== 'number' && v !== null) throw Error('移动父键无效')
+        desc.newParentId = v
       }
       const tps = readString(props['targetParentSource'])
       if (tps === 'field' || tps === 'scope') desc.targetParentSource = tps
+      else if (props['targetParentSource'] !== undefined) throw Error('移动父节点来源无效')
       const tpf = readString(props['targetParentField'])
       if (tpf) desc.targetParentField = tpf
       const idx = props['index']
-      if (typeof idx === 'number' && Number.isFinite(idx)) desc.index = idx
+      if (idx !== undefined) {
+        if (typeof idx !== 'number' || !Number.isInteger(idx)) throw Error('移动位置无效')
+        desc.index = idx
+      }
       return withThen(desc, props)
     }
 

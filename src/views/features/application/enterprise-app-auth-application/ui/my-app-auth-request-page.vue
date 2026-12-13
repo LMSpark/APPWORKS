@@ -38,7 +38,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
+import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
   verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
@@ -88,7 +88,7 @@ const {opening, selectionError, detailError, detailLoading, detailReady, openDet
     if (list.queryContext['enterpriseId'] !== enterpriseId || list.queryContext['entShortName'] !== entShortName) throw Error('申请列表的企业范围已失效')
     // 审批状态和意见可更新，原申请的应用与来源企业须保持一致。
     const appId = original['app_id'], source = original['source_ent']
-    if (typeof appId !== 'string' || !appId.trim() || typeof source !== 'string' || !source.trim()) {
+    if (!isAppAuthRelationId(original['id']) || !isAppAuthTextKey(appId) || !isAppAuthTextKey(source)) {
       throw Error('原申请的应用或来源企业无法确认')
     }
     return {queryContext: {enterpriseId, entShortName}, rowConditions: {
@@ -133,7 +133,7 @@ watch(ready, value => {
 
 function status(view: DataView, row: DataRow): string {
   const value = row['auth_status']
-  return view.fieldAccess(row, 'auth_status').read === 'visible' && typeof value === 'string' ? value.trim() : ''
+  return view.fieldAccess(row, 'auth_status').read === 'visible' && typeof value === 'string' ? value : ''
 }
 const writable = (view: DataView, row: DataRow) => !view.hasUnconfirmedSave
   && view.fieldAccess(row, 'auth_status').write === 'allowed' && view.fieldAccess(row, 'operator').write === 'allowed'
@@ -200,11 +200,11 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
   try {
     const id = view.getPkKey(original), appId = original['app_id'], sourceEnt = original['source_ent']
     const {enterpriseId, entShortName, userId, authenticationIsCurrent} = listScope.current()
-    if (view.primaryKey !== 'id' || id === undefined || id === '' || original['id'] !== id
+    if (view.primaryKey !== 'id' || !isAppAuthRelationId(id) || original['id'] !== id
       || original['enterprise_id'] !== enterpriseId || view.queryContext['enterpriseId'] !== enterpriseId
       || original['ent_shortname'] !== entShortName || view.queryContext['entShortName'] !== entShortName
-      || typeof sourceEnt !== 'string' || !sourceEnt.trim()
-      || original['request_type'] !== 'REQUEST' || typeof appId !== 'string' || !appId.trim()) {
+      || !isAppAuthTextKey(sourceEnt)
+      || original['request_type'] !== 'REQUEST' || !isAppAuthTextKey(appId)) {
       throw Error('无法确认当前企业和应用的原申请关系')
     }
     const assertOriginal = view.captureReadRow(original, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'app_id', 'source_ent', 'auth_status'])

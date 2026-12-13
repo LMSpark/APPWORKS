@@ -25,7 +25,9 @@
 
 ## 验收标准
 
-2026-12-13 第 167 批（[确认期间身份变化](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L230)本地已核）。[原登录企业](01-01-02-identity-session.md#验收标准)的主键、申请简称和本人标识直接参与范围选择。进入时拒绝带首尾空白的原值，确认期间变化时不得沿用原申请。
+2026-12-13 第 168 批（[撤销与重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L38)、[回执与申请](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L613)、[审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L962)本地已核）。申请目标取已发布行的正式字符串主键，显示名只作展示。申请、撤销、重开和审核共用原值判定，关系键保留原生数字或字符串。异常目标不建草稿、不写关系、不进入应用。回执键不可核对时保留保存事实，不查询替代申请。
+
+2026-12-13 第 167 批（[确认期间身份变化](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L150)本地已核）。[原登录企业](01-01-02-identity-session.md#验收标准)的主键、申请简称和本人标识直接参与范围选择。进入时拒绝带首尾空白的原值，确认期间变化时不得沿用原申请。
 
 2026-12-13 第五十八批（直授与撤销，1 批）原企业、原应用同时存在另一生效关系时保持待确认。冲突解除后仅核验原次结果，其他企业或应用不干扰。
 

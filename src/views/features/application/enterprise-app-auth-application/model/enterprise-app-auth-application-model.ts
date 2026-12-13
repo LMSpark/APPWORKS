@@ -43,6 +43,16 @@ export type ConfirmedAppAuthRequestUpdate = ConfirmedAppAuthSubmission & Readonl
   requestUpdate: 'CANCELLED' | 'PENDING'
 }>
 
+/** 应用与企业标识按正式字符串原值匹配，不沿用显示文本的格式化规则。 */
+export function isAppAuthTextKey(value: unknown): value is string {
+  return typeof value === 'string' && value !== '' && value.trim() === value
+}
+
+/** 申请关系主键也允许原生数字，禁止在两种类型之间转换。 */
+export function isAppAuthRelationId(value: unknown): value is string | number {
+  return isAppAuthTextKey(value) || (typeof value === 'number' && Number.isFinite(value))
+}
+
 /** 原关系键及本次必须与原申请一致的可读字段。 */
 type AppAuthRelationReadTarget = Readonly<{
   id: string | number
@@ -52,7 +62,7 @@ type AppAuthRelationReadTarget = Readonly<{
 /** 验证原关系的完整唯一读取，返回仍绑定同次查询的可读状态。 */
 export function verifyAppAuthRelationRead(view: DataView, target: AppAuthRelationReadTarget) {
   const row = view.rows[0]
-  if (view.primaryKey !== 'id' || !row || !view.isCompleteResult(1)
+  if (!isAppAuthRelationId(target.id) || view.primaryKey !== 'id' || !row || !view.isCompleteResult(1)
     || row['id'] !== target.id || view.getPkKey(row) !== target.id) {
     throw Error('未读到唯一可核对的原申请关系')
   }
@@ -87,7 +97,7 @@ export function readAppAuthSession(): Readonly<{enterpriseId: string; entShortNa
   const enterpriseId = requireCurrentEnterpriseId(session)
   const entShortName = session?.enterprise.shortName, userId = session?.identity.userId
   if (!entShortName || !userId) throw new Error('当前会话缺少企业英文简称或用户身份')
-  if (entShortName.trim() !== entShortName || userId.trim() !== userId) throw Error('企业英文简称或用户身份格式无效')
+  if (!isAppAuthTextKey(entShortName) || !isAppAuthTextKey(userId)) throw Error('企业英文简称或用户身份格式无效')
   return {enterpriseId, entShortName, userId}
 }
 

@@ -1,112 +1,14 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {config, mount, type VueWrapper} from '@vue/test-utils'
-import {defineComponent, h, type Component} from 'vue'
-import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
-import ElementPlus, {ElDialog} from 'element-plus'
+import {describe, expect, it, vi} from 'vitest'
+import {open, http, MyPage, ApplyPage, ReviewPage, useFeaturePageRuntime, confirmBox, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
+import type {VueWrapper} from '@vue/test-utils'
+import {defineComponent, h} from 'vue'
+import {ElDialog} from 'element-plus'
 import {SparkNodeTree, type DataView} from '@spark-appworks/spark-data'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {RendererButton, RendererDetail, RendererDialog, RendererForm, RendererTable, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
-import {api, APPLY, BASE, buttons, click, MY, pagedataText, settle, typeInput, resetEnterpriseAppAuthFixture, REVIEW, session} from './enterprise-app-auth.fixture'
-import {provideTestPageService} from '../../../support/helpers/page-service-host'
+import {RendererButton, RendererDetail, RendererDialog, RendererForm, RendererTable, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {api, APPLY, buttons, click, MY, pagedataText, settle, typeInput, REVIEW, session} from './enterprise-app-auth.fixture'
 import myRequests from '../../../../config/pages/application/enterprise-app-auth/my-requests/pagedata.json'
 import reviewRequests from '../../../../config/pages/application/enterprise-app-auth/review/pagedata.json'
 
-const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string) => Promise<string>>())
-const openBusinessHome = vi.hoisted(() => vi.fn())
-let authenticationGeneration = 0
-vi.mock('@/services/project/navigation/project-navigation-guard', () => ({
-  pushApplicationBusinessHome: openBusinessHome,
-}))
-vi.mock('element-plus', async importOriginal => {
-  const original = await importOriginal<typeof import('element-plus')>()
-  return {...original, ElMessageBox: {...original.ElMessageBox, confirm: confirmBox}}
-})
-vi.mock('@/views/features/application/enterprise-app-auth-application/ui/request-tool/style.css?raw', async () => {
-  const {readFileSync} = await import('node:fs')
-  return {default: readFileSync('src/views/features/application/enterprise-app-auth-application/ui/request-tool/style.css', 'utf8')}
-})
-vi.mock('@/platform-adapters/lowcode-http', () => ({
-  get lowcodeHttp() {return api.state.http},
-  lowcodeApi: {
-    readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
-    session: {get: () => session},
-    platform: {captureAuthenticationScope() {
-      const original = authenticationGeneration
-      return () => original === authenticationGeneration
-    }},
-    dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
-  },
-  lowcodeDesignFileUpload: {
-    uploadWorkingText: async () => {throw new Error('企业应用授权页不写场景文件')},
-    uploadTextVersion: async () => {throw new Error('企业应用授权页不写场景版本')},
-  },
-  readLowcodePrincipal: () => ({applicationId: 'APP'}),
-}))
-vi.mock('@/platform-adapters/project/project-gateways', () => ({
-  createLowcodeProjectGateways: () => ({scenarioViews: {
-    readScope: () => 'scope',
-    readText: async (id: string) => pagedataText[id] ?? null,
-    writeText: async () => {throw new Error('企业应用授权页不写场景文件')},
-  }}),
-}))
-
-const {default: MyPage} = await import('@/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue')
-const {default: ApplyPage} = await import('@/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-page.vue')
-const {default: ReviewPage} = await import('@/views/features/application/enterprise-app-auth-application/ui/enterprise-app-auth-application-page.vue')
-const {useFeaturePageRuntime} = await import('@/views/features/shared/runtime/use-feature-page-runtime')
-
-const wrappers: VueWrapper[] = []
-const originalStubs = {...config.global.stubs}
-let http: ReturnType<typeof resetEnterpriseAppAuthFixture>
-beforeEach(() => {
-  authenticationGeneration = 0
-  http = resetEnterpriseAppAuthFixture()
-  session.enterprise.id = session.identity.enterpriseId = 'E-ME'
-  session.enterprise.shortName = 'ME'
-  session.identity.userId = 'U1'
-  confirmBox.mockReset().mockResolvedValue('confirm')
-  openBusinessHome.mockReset()
-  registerAllRenderers()
-  const stubs = {...originalStubs}
-  for (const key of ['el-button', 'el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[key]
-  config.global.stubs = stubs
-  vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
-})
-afterEach(() => {
-  wrappers.splice(0).forEach(wrapper => wrapper.unmount())
-  document.body.innerHTML = ''
-  vi.restoreAllMocks(); vi.unstubAllGlobals()
-  config.global.stubs = originalStubs
-})
-
-const loadPageRuntime = PageRuntime.prototype.load
-async function open(component: Component, scenario: string) {
-  const observed = new Set<PageRuntime>()
-  vi.spyOn(PageRuntime.prototype, 'load').mockImplementation(function(this: PageRuntime) {
-    observed.add(this)
-    return loadPageRuntime.call(this)
-  })
-  const router = createRouter({history: createMemoryHistory(), routes: [
-    {path: `/apps/:projectId${BASE}/page`, component, meta: {blueprintScenarioId: scenario, nodeId: scenario, systemPageIdentityState: 'resolved'}},
-  ]})
-  await router.push(`/apps/APP${BASE}/page`)
-  await router.isReady()
-  const wrapper = mount(defineComponent({setup: () => {
-    provideTestPageService(router)
-    return () => h(RouterView)
-  }}), {
-    attachTo: document.body, global: {stubs: {transition: false}, plugins: [router, ElementPlus, Spark.createPlugin()]},
-  })
-  wrappers.push(wrapper)
-  await settle()
-  const runtime = (): PageRuntime => {
-    const [current] = observed
-    if (!current) throw new Error('缺少页面运行实例')
-    return current
-  }
-  const rows = (key: string) => (runtime().resolveView(key)?.rows ?? []).map(row => row['id'] ?? row['rowid'])
-  return {wrapper, observed, runtime, rows}
-}
 const authReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth').map(read => JSON.stringify(read.data))
 
 function expectOriginalRelationQuery(enterprise: string, id: string): void {
@@ -133,6 +35,24 @@ async function declineAfterAnotherDraft(view: DataView, id: string | number, lab
 }
 
 describe('我的申请', () => {
+  it.each(['app_id', 'source_ent', 'id'])('原申请 %s 含边界空白时不提交取消', async field => {
+    const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+    row[field] = `${String(row[field])} `
+    await open(MyPage, MY)
+    await click('取消申请')
+    expect(http.saves).toHaveLength(0)
+    expect(confirmBox).not.toHaveBeenCalled()
+  })
+
+  it('异常应用键不能从原申请打开业务入口', async () => {
+    const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+    Object.assign(row, {app_id: ' APP-X ', auth_status: 'ACTIVE'})
+    await open(MyPage, MY)
+    await click('查看当前结果')
+    expect(buttons('进入应用')).toHaveLength(0)
+    expect(openBusinessHome).not.toHaveBeenCalled()
+  })
+
   it.each([['app_id', 'APP-Y'], ['source_ent', 'THIRD']])('原申请同键改指 %s 时不开放替代结果', async (field, replacement) => {
     await open(MyPage, MY)
     const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
@@ -690,6 +610,37 @@ describe('申请应用授权', () => {
 
   const submissionCard = (wrapper: VueWrapper) => wrapper.get('.app-auth-submission-result')
 
+  it('保存回执的关系键含首尾空白时保留回执且不查替代关系', async () => {
+    const {wrapper} = await open(ApplyPage, MY)
+    await click('申请')
+    http.confirmRequest = () => ({id: ' A1 ', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
+      source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
+    await click('提交申请')
+    expect(http.saves).toHaveLength(1)
+    expect(submissionCard(wrapper).text()).toContain('已收到保存回执，未取得可核对的关系键')
+    expect(authReads().filter(query => query.includes('"Name":"recordId"'))).toHaveLength(0)
+    expect(buttons('进入应用')).toHaveLength(0)
+  })
+
+
+  it.each([' APP-X ', 42])('已发布应用键 %s 不得转成另一个申请目标', async key => {
+    const app = http.records['Base_AppSystemList']!.find(item => item['rowid'] === 'APP-X')!
+    app['rowid'] = key
+    const {runtime} = await open(ApplyPage, MY)
+    const source = runtime().resolveView(publishedKey)
+    const form = runtime().resolveView(applyKey)
+    if (!source || !form) throw Error('缺少申请视图')
+    expect(source.rows[0]?.['rowid']).toBe(key)
+    const add = vi.spyOn(form, 'addRow')
+    const button = [...document.querySelectorAll('tr')].find(tr => tr.textContent?.includes('客户管理'))?.querySelector('button')
+    button?.click()
+    await settle()
+    expect(add).not.toHaveBeenCalled()
+    expect(buttons('提交申请')).toHaveLength(0)
+    expect(http.saves).toHaveLength(0)
+  })
+
+
   it.each([false, true])('跟随保存回执的正式关系键显示已有生效关系 (embedded=%s)', async embedded => {
     const {wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
     if (embedded) await click('申请应用授权')
@@ -1008,6 +959,17 @@ describe('申请应用授权', () => {
 })
 
 describe('申请列表', () => {
+  it.each(['enterprise_id', 'ent_shortname', 'app_id'])('申请目标 %s 含首尾空白时不读取审核详情', async field => {
+    const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'R1')!
+    row[field] = ` ${String(row[field])}`
+    await open(ReviewPage, REVIEW)
+    const before = authReads().length
+    await click('审核')
+    expect(authReads()).toHaveLength(before)
+    expect(buttons('通过')).toHaveLength(0)
+    expect(http.saves).toHaveLength(0)
+  })
+
   const decisionCard = (wrapper: VueWrapper) => wrapper.get('.app-auth-submission-result')
   const decisionReads = () => authReads().filter(query => query.includes('"Name":"decisionRecordId"'))
 
@@ -1403,7 +1365,7 @@ describe('授权操作的原登录', () => {
   it.each(['审核', '取消申请', '申请'] as const)('原列表加载后重新登录不得从旧行发起%s', async action => {
     await open(action === '审核' ? ReviewPage : action === '申请' ? ApplyPage : MyPage, action === '审核' ? REVIEW : MY)
     const before = authReads().length
-    authenticationGeneration++
+    replaceLogin()
     await click(action)
     expect(authReads()).toHaveLength(before)
     expect(http.saves).toHaveLength(0)
@@ -1434,7 +1396,7 @@ describe('授权操作的原登录', () => {
   it('重新登录后不提交此前打开的申请草稿', async () => {
     await open(ApplyPage, MY)
     await click('申请')
-    authenticationGeneration++
+    replaceLogin()
     await click('提交申请')
     expect(http.saves).toHaveLength(0)
   })
@@ -1442,7 +1404,7 @@ describe('授权操作的原登录', () => {
   it('确认期间重新登录时不再读取或提交原取消申请', async () => {
     await open(MyPage, MY)
     const reads = authReads().length
-    confirmBox.mockImplementationOnce(async () => {authenticationGeneration++; return 'confirm'})
+    confirmBox.mockImplementationOnce(async () => {replaceLogin(); return 'confirm'})
     await click('取消申请')
     expect(authReads()).toHaveLength(reads)
     expect(http.saves).toHaveLength(0)
@@ -1454,7 +1416,7 @@ describe('授权操作的原登录', () => {
     const result = wrapper.get('.app-auth-submission-result')
     expect(result.text()).toContain('已取消')
     const reads = authReads().length
-    authenticationGeneration++
+    replaceLogin()
     await click('重新核对关系')
     expect(authReads()).toHaveLength(reads)
     expect(result.text()).not.toContain('已取消')
@@ -1467,7 +1429,7 @@ describe('授权操作的原登录', () => {
     http.confirmRequest = () => ({id: 'R-SAVED', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
       source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
     await click('提交申请')
-    authenticationGeneration++
+    replaceLogin()
     await click('进入应用')
     expect(openBusinessHome).not.toHaveBeenCalled()
     expect(http.saves).toHaveLength(1)
@@ -1480,7 +1442,7 @@ describe('授权操作的原登录', () => {
     const result = wrapper.get('.app-auth-submission-result')
     expect(result.text()).toContain('已拒绝')
     http.beforeDefinitionRead = async table => {
-      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"decisionRecordId"')) authenticationGeneration++
+      if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"decisionRecordId"')) replaceLogin()
     }
     await click('重新核对关系')
     expect(result.text()).not.toContain('已拒绝')

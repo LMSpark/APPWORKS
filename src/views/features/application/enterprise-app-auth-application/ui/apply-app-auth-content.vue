@@ -23,7 +23,7 @@ import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewRe
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, verifyAppAuthRecordReceipt,
+import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, createAppAuthListScope, commitAppAuthRecord, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
@@ -104,14 +104,14 @@ function unconfirmed(): boolean {
   revision.value
   return auths.value?.hasUnconfirmedSave === true
 }
-function readText(view: DataView, row: DataRow, field: string): string {
-  const value = row[field]
-  if (view.fieldAccess(row, field).read !== 'visible' || (typeof value !== 'string' && typeof value !== 'number')) return ''
-  return String(value).trim()
+function publishedApplicationId(view: DataView, row: DataRow): string | undefined {
+  const id = row['rowid']
+  return view.primaryKey === 'rowid' && view.fieldAccess(row, 'rowid').read === 'visible'
+    && isAppAuthTextKey(id) && view.getPkKey(row) === id ? id : undefined
 }
 function canApply(row: unknown): boolean {
   const view = published.value
-  return Boolean(view && isDataRow(row) && readText(view, toRaw(row), 'rowid') && !unconfirmed()
+  return Boolean(view && isDataRow(row) && publishedApplicationId(view, toRaw(row)) && !unconfirmed()
     && auths.value?.addActionState() === 'enabled')
 }
 async function open(row: unknown): Promise<void> {
@@ -124,10 +124,11 @@ async function open(row: unknown): Promise<void> {
     const original = toRaw(row)
     const assertPublished = source.captureReadRow(original, ['rowid'])
     const assertForm = view.captureReadResult()
-    if (!canApply(original)) throw new Error('当前应用不可申请')
-    const appId = readText(source, original, 'rowid')
+    const appId = publishedApplicationId(source, original)
+    if (!appId || !canApply(original)) throw new Error('当前应用不可申请')
     const actor = listScope.current()
-    const label = readText(source, original, 'displayName') || appId
+    const name = original['displayName']
+    const label = source.fieldAccess(original, 'displayName').read === 'visible' && typeof name === 'string' && name.trim() ? name.trim() : appId
     const added = await view.addRow({app_id: appId, operator: actor.userId})
     if (!session.isCurrent(runtime)) return
     const id = view.getPkKey(added)
@@ -201,8 +202,7 @@ async function confirmSubmission({view, target, id, receipt}: ConfirmedApply): P
   const identities = receipt?.createdIdentities
   const identity = identities?.length === 1 ? identities[0] : undefined
   const savedId = receipt?.createdCount === 1 && identity?.submittedId === id ? identity.savedId : undefined
-  const hasRelationId = typeof savedId === 'string' ? Boolean(savedId.trim()) : typeof savedId === 'number' && Number.isFinite(savedId)
-  const relationId = hasRelationId ? savedId : undefined
+  const relationId = isAppAuthRelationId(savedId) ? savedId : undefined
   const submission = relationId === undefined ? target : {...target, relationId}
   if (props.embedded) emit('applied', submission)
   else confirmedSubmission.value = submission

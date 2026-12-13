@@ -16,7 +16,7 @@ import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
-import {APP_AUTH_SCENARIOS, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, isAppAuthRelationId, isAppAuthTextKey, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const router = useRouter()
@@ -33,7 +33,7 @@ function captureEntry(view: DataView) {
   const assertRow = view.captureReadRow(row, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'auth_status', 'app_id'])
   const current = readAppAuthSession(), appId = row['app_id']
   if (row['enterprise_id'] !== current.enterpriseId || row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
-    || typeof appId !== 'string' || !appId.trim()) throw Error('当前申请关系无法定位可进入的应用')
+    || !isAppAuthRelationId(row['id']) || !isAppAuthTextKey(appId)) throw Error('当前申请关系无法定位可进入的应用')
   return {appId, assertCurrent() {
     if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
     if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')

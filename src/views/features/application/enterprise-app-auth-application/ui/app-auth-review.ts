@@ -6,7 +6,7 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {type captureAppAuthSession, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
+import {type captureAppAuthSession, isAppAuthRelationId, isAppAuthTextKey, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
@@ -76,14 +76,13 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
     const id = list.getPkKey(original)
     let record: ReviewRecord | undefined
     try {
-      if (id === undefined || id === '') throw new Error('缺少申请记录')
+      if (!isAppAuthRelationId(id) || original['id'] !== id) throw new Error('缺少申请记录')
       const publisher = list.queryContext['entShortName']
       if (!isPendingRequest(list, original, publisher) || list.fieldAccess(original, 'auth_status').write !== 'allowed') {
         throw new Error('无权审核该申请')
       }
       const targetEnterpriseId = original['enterprise_id'], targetEntShortName = original['ent_shortname'], appId = original['app_id']
-      if (typeof targetEnterpriseId !== 'string' || !targetEnterpriseId.trim()
-        || typeof targetEntShortName !== 'string' || !targetEntShortName.trim() || typeof appId !== 'string' || !appId.trim()) {
+      if (!isAppAuthTextKey(targetEnterpriseId) || !isAppAuthTextKey(targetEntShortName) || !isAppAuthTextKey(appId)) {
         throw new Error('无法确认原申请企业和应用')
       }
       const listDetails = readableDetails(list, original)

@@ -10,10 +10,12 @@ AI用途：需要理解 field product picker 的实际渲染结构、slot/toolba
  */
 import { createPickerPreset } from '../../../createPickerPreset'
 
+import type { RProductPickerProps } from './FieldProductPicker.props'
+
 export default createPickerPreset({
   entityName: '商品',
   placeholder: '请选择商品',
   buttonText: '选商品',
   readonlyButtonText: '查看商品',
-})
+} satisfies Pick<RProductPickerProps, 'entityName' | 'placeholder' | 'buttonText' | 'readonlyButtonText'>)
 </script>

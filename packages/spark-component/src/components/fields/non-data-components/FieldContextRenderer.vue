@@ -125,14 +125,15 @@ import { computed, inject, nextTick, ref, toRaw, watch } from 'vue'
 import { SparkComponentRenderer } from '../../internal'
 
 import { type DataRow, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
-import type { SparkNodeProps } from '../../shared-types.js'
 import type { FormItemRule } from '../columnFormRules'
 import { useResolvedFieldContext } from '../context/useResolvedFieldContext'
 import { TABLE_COLUMN_RESIZABLE_KEY, TABLE_COLUMN_SORTING_KEY } from '../context/tableColumnContext'
 import type { SparkNode } from '@spark-appworks/spark-data'
 
+import type { RColumnGroupProps } from './FieldContextRenderer.props'
+
 /** 字段上下文渲染器属性，统一描述字段在表格、表单、详情中的展示状态。 */
-type Props = SparkNodeProps & {
+type Props = RColumnGroupProps & {
   /** 原数据绑定的配置诊断；独立呈现，不放宽字段权限或生成字段值。 */
   bindingError?: string | undefined
   /** 表格双击编辑使用字段本身的form槽，不建立第二份值。 */
@@ -145,31 +146,8 @@ type Props = SparkNodeProps & {
   editingContextRow?: DataRow | null | undefined
   /** 字段消费正式权限与宿主锁定后的可写性。 */
   isCurrentFieldEditable?: boolean | undefined
+  /** 当前字段校验失败时显示的说明。 */
   error?: string | undefined
-  /** 显示标签 */
-  displayLabel?: string | undefined
-  /** 字段绑定名 */
-  fieldName?: string | undefined
-  /** 列宽 */
-  width?: string | number | undefined
-  /** 表格列是否允许拖动列宽 */
-  resizable?: boolean | undefined
-  /** 表格列排序能力 */
-  sortable?: boolean | 'custom' | undefined
-  /** 表格字段是否可参与过滤区生成；由上层容器消费，此处仅声明避免 fallthrough warning */
-  filterable?: boolean | undefined
-  /** 最小列宽 */
-  minWidth?: string | number | undefined
-  /** 省略溢出文本并提示已渲染的权限过滤内容。 */
-  showOverflowTooltip?: boolean | undefined
-  /** 表头标准组件区域，复用组件绑定与权限。 */
-  header?: SparkNode | undefined
-  /** 固定列方向 */
-  fixed?: boolean | 'left' | 'right' | undefined
-  /** 列对齐 */
-  align?: 'left' | 'center' | 'right' | undefined
-  /** 表头对齐 */
-  headerAlign?: 'left' | 'center' | 'right' | undefined
   /** 子组件配置 */
   mergedChildren?: SparkNode[] | undefined
   /** 当前字段是否隐藏 */

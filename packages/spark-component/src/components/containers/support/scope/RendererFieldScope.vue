@@ -45,41 +45,14 @@ AI用途：需要定位 components/containers/support/RendererFieldScope 的声�
 import { computed, provide, shallowReactive, toRaw, watch } from 'vue'
 import { DATA_ROW, DATA_SOURCE, SparkComponentRenderer, useSparkComponent, useSparkConsume } from '../../../internal'
 
-import { isDataRow, nodeId, type DataRow, type SparkNode } from '@spark-appworks/spark-data'
+import { isDataRow, nodeId, type DataRow } from '@spark-appworks/spark-data'
 import { useContainerGrid } from '../../runtime/container-layout'
 import { resolveDataViewRow, syncReactiveRow } from './row-mirror-sync'
 import {FIELD_ROW_CONTEXT} from '../../../fields/context/row/fieldRowContext'
 
+import type { RendererFieldScopeProps } from './RendererFieldScope.props'
+
 /** r-field-scope 字段宿主容器属性，负责提供行上下文和表单布局。 */
-type RendererFieldScopeProps = {
-  /** 固定组件类型，用于注册表识别字段宿主容器。 */
-  type?: 'r-field-scope'
-  /** 字段宿主容器节点 ID。 */
-  id?: string
-  /** 表单数据模型 */
-  model?: DataRow
-  /** 字段组件配置列表 */
-  children?: SparkNode[]
-  /** CSS Grid 列数 */
-  gridColumns?: number
-  /** 栅格间距 */
-  gridGap?: number | string
-  /** 栅格行高 */
-  gridAutoRows?: string
-  /** 自适应最小宽度 */
-  autoFitMinWidth?: string
-  /** 默认跨列数 */
-  defaultColSpan?: number
-  /** 最后一行不满时自动拉宽 */
-  autoFillLastRow?: boolean
-  /** 标签位置 */
-  labelPosition?: 'top' | 'left' | 'right'
-  /** 标签宽度 */
-  labelWidth?: string
-  /** 内联模式 */
-  inline?: boolean
-  /** 紧凑模式 */
-  compact?: boolean}
 
 const props = withDefaults(defineProps<RendererFieldScopeProps>(), {
   type: 'r-field-scope',

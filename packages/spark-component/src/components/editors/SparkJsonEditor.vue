@@ -37,9 +37,10 @@ import type {
   JSONSchema,
   JSONSchemaDefinitions,
 } from 'vanilla-jsoneditor'
+import type { SparkJsonEditorProps } from './SparkJsonEditor.props'
 
 /** JSON 编辑器支持的展示模式。 */
-type SparkJsonEditorMode = 'text' | 'tree' | 'table'
+type SparkJsonEditorMode = NonNullable<SparkJsonEditorProps['mode']>
 type SparkJsonEditorModeValue = NonNullable<JSONEditorPropsOptional['mode']>
 type SparkJsonEditorValidator = NonNullable<JSONEditorPropsOptional['validator']>
 type SparkJsonEditorRenderValue = NonNullable<JSONEditorPropsOptional['onRenderValue']>
@@ -66,38 +67,8 @@ type SparkJsonEditorModule = {
   renderValue?: SparkJsonEditorRenderValue}
 
 /** SparkJsonEditor 组件属性，描述 JSON 内容、Schema 校验和编辑模式。 */
-type Props = {
-  /** JSON 字符串内容 */
-  modelValue?: string
-  /** 是否只读 */
-  readOnly?: boolean
-  /** 编辑器高度 */
-  height?: number | string
-  /** 编辑模式 */
-  mode?: SparkJsonEditorMode
-  /** 缩进空格数 */
-  indentation?: number | string
-  /** Tab 缩进空格数 */
-  tabSize?: number
-  /** 是否显示主菜单栏 */
-  mainMenuBar?: boolean
-  /** 是否显示导航栏 */
-  navigationBar?: boolean
-  /** 是否显示状态栏 */
-  statusBar?: boolean
-  /** 是否提示格式化 */
-  askToFormat?: boolean
-  /** JSON Schema 校验规则 */
-  schema?: JSONSchema | null
-  /** JSON Schema 定义引用 */
-  schemaDefinitions?: JSONSchemaDefinitions | null
-  /** 是否启用 Schema 校验 */
-  enableSchemaValidation?: boolean
-  /** 是否启用 Schema 枚举渲染 */
-  enableSchemaEnumRenderer?: boolean}
-
-const props = withDefaults(defineProps<Props>(), {
-  value: '',
+const props = withDefaults(defineProps<SparkJsonEditorProps>(), {
+  modelValue: '',
   readOnly: false,
   height: 360,
   mode: 'text',

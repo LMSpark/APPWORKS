@@ -20,10 +20,10 @@ AI用途：需要理解 display timeline 的实际渲染结构、slot/toolbar/�
  */
 import { computed } from 'vue'
 import { SparkComponentRenderer, useSparkPageComponent } from '../../../../internal'
-import type { SparkNodeProps } from '../../../../shared-types'
+import type { RTimelineProps } from './DisplayTimeline.props'
 import { getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
 
-const props = withDefaults(defineProps<SparkNodeProps>(), {
+const props = withDefaults(defineProps<RTimelineProps>(), {
   type: 'r-timeline',
 })
 

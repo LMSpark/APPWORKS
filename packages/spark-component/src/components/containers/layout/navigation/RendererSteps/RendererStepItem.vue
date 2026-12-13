@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:components/containers/layout/navigation/RendererSteps/RendererStepItem
-职责：实现 RendererStepItem（r-step-item）的 Vue 渲染入口，把配置 props、数据上下文和事件桥接成用户可见的组件界面。
-边界：负责 container/layout-container 的视图组合与事件转发，不定义跨组件数据模型，也不替代 zero-code 行为 API。
-AI用途：需要理解 renderer step item 的实际渲染结构、slot/toolbar/状态呈现或事件触发点时，优先查看本模块。
+职责：按父步骤条给出的下标和模式分别渲染步骤头与内容，激活时上报该下标。
+边界：步骤内容可以覆盖视图绑定，步骤顺序和当前步骤由父容器管理。
+AI用途：配置步骤标题和内容栅格时，保留父容器注入的模式与位置。
 -->
 <template>
   <el-step
@@ -37,27 +37,13 @@ import { computed } from 'vue'
 import { SparkComponentRenderer } from '../../../../internal'
 
 import { useCompositeItemGrid } from '../../../runtime/container-layout'
-import { useLayoutDataContext, type LayoutDataContextProps } from '../../../runtime/layout-data-context'
+import { useLayoutDataContext } from '../../../runtime/layout-data-context'
 import { nodeId } from '@spark-appworks/spark-data'
 
+import type { RStepProps } from './RendererStepItem.props'
+
 /** r-steps 内部步骤项属性；dataViewKey 等只替换本步骤内容，省略时继承父级。 */
-type Props = LayoutDataContextProps & {
-  /** 步骤标题 */
-    title?: string
-    /** 步骤描述文本 */
-    description?: string
-    /** 步骤状态 */
-    status?: string
-    /** 是否禁用 */
-    disabled?: boolean
-    /** 步骤体自定义 class */
-    bodyClass?: string
-    /** CSS Grid 列数 */
-    gridColumns?: number | string
-    /** 栅格行高 */
-    gridAutoRows?: string
-    /** 栅格间距 */
-    gridGap?: number | string
+type Props = RStepProps & {
     /** 在父容器中的位置序号 */
     index: number
     /** 渲染模式：步骤头部或内容区 */

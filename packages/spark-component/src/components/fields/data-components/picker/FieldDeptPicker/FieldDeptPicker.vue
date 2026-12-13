@@ -10,10 +10,12 @@ AI用途：需要理解 field dept picker 的实际渲染结构、slot/toolbar/�
  */
 import { createPickerPreset } from '../../../createPickerPreset'
 
+import type { RDeptPickerProps } from './FieldDeptPicker.props'
+
 export default createPickerPreset({
   entityName: '部门',
   placeholder: '请选择部门',
   buttonText: '选部门',
   readonlyButtonText: '查看部门',
-})
+} satisfies Pick<RDeptPickerProps, 'entityName' | 'placeholder' | 'buttonText' | 'readonlyButtonText'>)
 </script>

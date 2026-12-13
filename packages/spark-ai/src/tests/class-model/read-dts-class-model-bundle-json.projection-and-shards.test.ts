@@ -498,6 +498,18 @@ describe('readDtsClassModelBundleJson', () => {
           componentDirectory: 'containers/support',
         },
       },
+      {
+        sourcePath: 'class-model-emit/packages/spark-component/src/components/containers/support/scope/RendererFieldScope.props.d.ts',
+        declaration: 'export type RendererFieldScopeProps = { row?: unknown }',
+        className: 'RendererFieldScopeProps',
+        expected: {
+          componentName: 'RendererFieldScope',
+          componentType: 'r-field-scope',
+          componentLevel: 'row-level',
+          componentLayer: 'row-scope',
+          componentDirectory: 'containers/support',
+        },
+      },
     ]
     const tempRoot = resolve(tmpdir(), `spark-dts-class-model-${String(process.pid)}-${String(Date.now())}`)
     try {

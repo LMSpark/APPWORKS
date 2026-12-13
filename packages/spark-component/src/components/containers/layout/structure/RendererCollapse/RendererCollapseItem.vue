@@ -1,8 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:components/containers/layout/structure/RendererCollapse/RendererCollapseItem
-职责：实现 RendererCollapseItem（r-collapse-item）的 Vue 渲染入口，把配置 props、数据上下文和事件桥接成用户可见的组件界面。
-边界：负责 container/layout-container 的视图组合与事件转发，不定义跨组件数据模型，也不替代 zero-code 行为 API。
-AI用途：需要理解 renderer collapse item 的实际渲染结构、slot/toolbar/状态呈现或事件触发点时，优先查看本模块。
+职责：按面板名称组织折叠内容，为子组件提供本面板的数据上下文和栅格布局。
+边界：面板位置由折叠容器传入，展开状态由父级管理。
+AI用途：配置多个面板时使用稳定的面板名称，按需覆盖面板体的数据绑定。
 -->
 <template>
   <el-collapse-item
@@ -34,25 +34,13 @@ import { computed } from 'vue'
 import { SparkComponentRenderer } from '../../../../internal'
 
 import { useCompositeItemGrid } from '../../../runtime/container-layout'
-import { useLayoutDataContext, type LayoutDataContextProps } from '../../../runtime/layout-data-context'
+import { useLayoutDataContext } from '../../../runtime/layout-data-context'
 import { nodeId } from '@spark-appworks/spark-data'
 
+import type { RCollapseItemProps } from './RendererCollapseItem.props'
+
 /** r-collapse-item 内部面板项属性；dataViewKey/dataMember/dataField 为面板体子组件提供标准数据上下文，省略时继承父级。 */
-type Props = LayoutDataContextProps & {
-  /** 面板唯一标识 */
-    name?: string | number
-    /** 面板标题 */
-    title?: string
-    /** 是否禁用 */
-    disabled?: boolean
-    /** 面板体自定义 class */
-    bodyClass?: string
-    /** CSS Grid 列数 */
-    gridColumns?: number | string
-    /** 栅格行高 */
-    gridAutoRows?: string
-    /** 栅格间距 */
-    gridGap?: number | string
+type Props = RCollapseItemProps & {
     /** 在父容器中的位置序号 */
     index: number}
 

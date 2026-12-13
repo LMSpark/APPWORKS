@@ -138,7 +138,7 @@ function classifySparkComponentPath(componentPath: string): ComponentDirectoryCl
 }
 
 function isRowScopeComponentPath(componentPath: string): boolean {
-  return componentPath === 'containers/support/scope/RendererFieldScope.vue'
+  return /^containers\/support\/scope\/RendererFieldScope\.(?:vue|props(?:\.d)?\.ts)$/u.test(componentPath)
     || componentPath === 'containers/support/scope/RendererHostScope.vue'
 }
 

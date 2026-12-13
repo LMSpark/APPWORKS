@@ -10,10 +10,12 @@ AI用途：需要理解 field user picker 的实际渲染结构、slot/toolbar/�
  */
 import { createPickerPreset } from '../../../createPickerPreset'
 
+import type { RUserPickerProps } from './FieldUserPicker.props'
+
 export default createPickerPreset({
   entityName: '人员',
   placeholder: '请选择人员',
   buttonText: '选人',
   readonlyButtonText: '查看人员',
-})
+} satisfies Pick<RUserPickerProps, 'entityName' | 'placeholder' | 'buttonText' | 'readonlyButtonText'>)
 </script>

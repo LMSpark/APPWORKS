@@ -17,6 +17,7 @@ AI用途：需要理解 field entity picker 的实际渲染结构、slot/toolbar
         <el-button v-if="showClearButton" class="clear-action-button" @click="clearValue">清空</el-button>
       </div>
       <p v-if="serverConfigurationError" role="alert">{{ serverConfigurationError }}</p>
+      <p v-else-if="!serverIntent && serverIssue" role="alert">{{ serverIssue }}</p>
     </template>
   </FieldContextRenderer>
   <DataViewEntityPickerDialog v-if="serverIntent && serverCandidate" :data-view-key="serverCandidate.dataViewKey"
@@ -29,7 +30,7 @@ AI用途：需要理解 field entity picker 的实际渲染结构、slot/toolbar
 /**
  * @description 通用实体选择器字段，绑定实体对象或 ID 值，弹窗选择单个或多个实体记录。
  */
-import { computed, onScopeDispose, reactive, ref, shallowRef, toRefs, watch } from 'vue'
+import { computed, onBeforeUpdate, onScopeDispose, reactive, ref, shallowRef, toRefs, watch } from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkConsume} from '../../../../internal'
 import {useDataViewEventBridge} from '../../../../containers/runtime/useDataViewEventBridge'
@@ -77,6 +78,11 @@ const { optionResult, fieldCtx, handleControlledChange } = useOptionFieldState<N
 })
 
 function invalidateDisplay(): void {verifiedDisplay.value = undefined}
+// 调用失效不一定引起视图事件。下一次渲染时丢弃旧标签，仍由字段权限决定原值展示。
+function recheckDisplay(): void {
+  if (verifiedDisplay.value && !verifiedDisplay.value.isCurrent()) invalidateDisplay()
+}
+onBeforeUpdate(recheckDisplay)
 useDataViewEventBridge({
   resolvedView: computed(() => verifiedDisplay.value?.view ?? null),
   onRequestStateChanged: invalidateDisplay, onRowsChanged: invalidateDisplay, onConfigChanged: invalidateDisplay, onCleared: invalidateDisplay,
@@ -117,6 +123,16 @@ const canOpenSelector = computed(() => props.serverCandidate ? !serverConfigurat
 function openPicker(): void {
   if (!props.serverCandidate) {void openSelector(); return}
   if (serverConfigurationError.value) return
+  recheckDisplay()
+  try {
+    const candidate = sparkConsume(PAGE_RUNTIME)?.resolveView(props.serverCandidate.dataViewKey)
+    if (!candidate || candidate.destroyed) throw new Error('原候选视图已失效，请重开选择')
+    candidate.dataSet?.formalQueryGuard?.()
+    optionResult.dataSource.value?.dataSet?.formalQueryGuard?.()
+  } catch (cause) {
+    serverIssue.value = cause instanceof Error ? cause.message : String(cause)
+    return
+  }
   const canWrite = optionResult.captureWriteGuard()
   const wasEditable = isCurrentFieldEditable.value
   serverIssue.value = ''
@@ -164,7 +180,11 @@ async function chooseServerRow(row: DataRow, proof: DataViewEntityPickerProof): 
         const sameBinding = optionResult.captureBindingGuard()
         verifiedDisplay.value = {value, label, view, isCurrent: () => {
           if (!sameBinding() || runtime?.destroyed) return false
-          try {proof.assertCurrent(); return true} catch {return false}
+          try {
+            optionResult.dataSource.value?.dataSet?.formalQueryGuard?.()
+            proof.assertCurrent()
+            return true
+          } catch {return false}
         }}
       }
       closeServerPicker()

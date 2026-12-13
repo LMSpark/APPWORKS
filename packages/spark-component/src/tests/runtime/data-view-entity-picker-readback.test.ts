@@ -47,6 +47,20 @@ async function candidateFixture(detail?: unknown) {
 }
 
 describe('server candidate exact readback', () => {
+  it('retires the original proof and refuses another browse or readback after the page changes', async () => {
+    const f = await candidateFixture()
+    let active = true
+    f.view.dataSet!.bindFormalQueryGuard(() => {if (!active) throw Error('retired page')})
+    const proof = await f.verify()
+    const calls = f.executeQuery.mock.calls.length
+    active = false
+    expect(proof).toThrow('retired page')
+    expect(() => leaseEntityPickerView(f.view)).toThrow('retired page')
+    await expect(f.verify()).rejects.toThrow('retired page')
+    expect(f.executeQuery).toHaveBeenCalledTimes(calls)
+    expect(f.view.rows[0]).toBe(f.row)
+  })
+
   it('keeps equivalent context order and invalidates nested input changes on the original proof', async () => {
     const {view} = await candidateFixture()
     view.queryContext = {branch: {amount: 0, enabled: false}}
@@ -168,7 +182,7 @@ describe('server candidate exact readback', () => {
     expect(fixture.view.rows[0]).toBe(fixture.row)
   })
 
-  it('keeps the existing value readable and uses verified multi-field labels through the user preset', async () => {
+  it.each(['refresh', 'retire', 'before confirmation'])('checks verified labels and the current user preset on %s', async mode => {
     const fixture = await candidateFixture()
     const dataSet = fixture.view.dataSet
     if (!dataSet) throw new Error('Missing fixture DataSet')
@@ -176,11 +190,13 @@ describe('server candidate exact readback', () => {
     tool.markLoaded()
     const runtime = new PageRuntime({tool, scenarioIds: ['SPACE'], loadScenario: async () => dataSet})
     await runtime.load()
-    const value = ref(41)
+    let active = true
+    dataSet.bindFormalQueryGuard(() => {if (!active) throw Error('retired page')})
+    const value = ref(41), placeholder = ref('initial')
     const onUpdate = vi.fn((next: number) => {value.value = next})
     const Root = defineComponent({setup() {
       useSparkComponent({type: 'r-form'}).sparkProvide(PAGE_RUNTIME, runtime)
-      return () => h(FieldUserPicker, {modelValue: value.value, dataMember: 'currentRow', optionValueField: 'id',
+      return () => h(FieldUserPicker, {placeholder: placeholder.value, modelValue: value.value, dataMember: 'currentRow', optionValueField: 'id',
         optionLabelFields: ['label', 'active'], optionLabelJoiner: ' / ',
         serverCandidate: {dataViewKey: 'SPACE@Items@candidate', fields: []}, 'onUpdate:modelValue': onUpdate})
     }})
@@ -193,13 +209,29 @@ describe('server candidate exact readback', () => {
       expect(dialog.props('requiredFields')).toEqual(['id', 'label', 'active'])
       expect(dialog.props('readonly')).toBe(false)
       const assertCurrent = await fixture.verify()
+      if (mode === 'before confirmation') active = false
       dialog.vm.$emit('choose', fixture.row, {assertCurrent, verify: async () => {await fixture.verify()}})
       await flushPromises()
+      if (mode === 'before confirmation') {
+        expect(onUpdate).not.toHaveBeenCalled()
+        expect(wrapper.get('input').element.value).toBe('41')
+        expect(dialog.props('issue')).toContain('retired page')
+        return
+      }
       expect(onUpdate).toHaveBeenCalledExactlyOnceWith(42)
       expect(wrapper.get('input').element.value).toBe('candidate / true')
-      await fixture.view.refresh()
+      if (mode === 'refresh') await fixture.view.refresh()
+      else {
+        active = false
+        placeholder.value = 'updated'
+      }
       await flushPromises()
       expect(wrapper.get('input').element.value).toBe('42')
+      if (mode === 'retire') {
+        await wrapper.get('.primary-action-button').trigger('click')
+        expect(wrapper.findComponent(DataViewEntityPickerDialog).exists()).toBe(false)
+        expect(wrapper.get('[role="alert"]').text()).toContain('retired page')
+      }
     } finally {
       wrapper.unmount()
       runtime.dispose()

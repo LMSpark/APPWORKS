@@ -12,6 +12,7 @@ const candidateFilters = new WeakMap<DataView, DataViewFilterTree | undefined>()
 
 /** A dedicated named candidate view can have one active browser at a time. */
 export function leaseEntityPickerView(view: DataView) {
+  view.dataSet?.formalQueryGuard?.()
   if (candidateLeases.has(view)) throw new Error('此候选视图已在另一选择窗口中打开')
   if (!candidateFilters.has(view)) candidateFilters.set(view, view.filterExpression)
   candidateLeases.add(view)
@@ -19,6 +20,7 @@ export function leaseEntityPickerView(view: DataView) {
   return {
     applyContext(context?: DataView['queryContext']) {
       if (!active) throw new Error('候选视图租约已失效')
+      view.dataSet?.formalQueryGuard?.()
       if (context === undefined || sameQueryReplacementValue(context, view.queryContext)) return
       view.filterExpression = candidateFilters.get(view)
       view.queryContext = structuredClone(context)
@@ -34,6 +36,7 @@ export function leaseEntityPickerView(view: DataView) {
 function readCandidateScope(view: DataView) {
   const dataSet = view.dataSet
   if (!dataSet || dataSet.destroyed) throw new Error('候选视图已失效')
+  dataSet.formalQueryGuard?.()
   const filter = view.filterExpression
   const filters: DataViewFilterTree[] = filter === undefined ? [] : [filter]
   const inputs = dataSet.getParentCascades(view.tableName, view.viewId).map(cascade => {

@@ -61,6 +61,7 @@ function resolveCandidate(): DataView {
   const descriptor = parseDataViewKey(props.dataViewKey)
   const candidate = descriptor?.scope && runtime && !runtime.destroyed ? runtime.resolveView(props.dataViewKey) : undefined
   if (!candidate || candidate.destroyed || !candidate.hasQueryExecutorBinding()) throw new Error('缺少正式候选视图')
+  candidate.dataSet?.formalQueryGuard?.()
   if (candidate.queryConfig.pagination !== 'paged' || candidate.queryConfig.allPages === true || candidate.treeMode !== 'flat') {
     throw new Error('候选视图必须配置为服务端平面分页')
   }

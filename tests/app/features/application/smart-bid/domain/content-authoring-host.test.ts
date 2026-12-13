@@ -196,6 +196,16 @@ it('connects the published script to the original runtime only once per load',as
   await expect(first.readOriginalSave(originalSave)).rejects.toThrow('CONTENT_PAGE_RENDER_STALE')
  }finally{runtime.dispose()}
 })
+async function acknowledgeOriginalReceipt(){
+ await vi.waitFor(()=>{
+  const box=Array.from(document.querySelectorAll<HTMLElement>('.el-message-box')).find(item=>item.textContent?.includes('原保存结果'))
+  const confirm=box?.querySelector<HTMLButtonElement>('.el-message-box__btns button')
+  if(!confirm)throw Error('未显示原保存结果')
+  confirm.click()
+ })
+ await flushPromises()
+}
+
 it.each([false,true])('loads the actual authoring page and original receipt (pending save: %s)',async(savePending)=>{
  registerAllRenderers()
  const stubs={...originalStubs}
@@ -250,6 +260,7 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
    if(!refresh)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
    await refresh.trigger('click')
    await vi.waitFor(()=>expect(queries.mock.calls.length).toBeGreaterThan(2))
+   await acknowledgeOriginalReceipt()
   }finally{saveState.mockRestore()}
   if(savePending){
    expect(queries).toHaveBeenCalledTimes(3)
@@ -268,10 +279,13 @@ it.each([false,true])('loads the actual authoring page and original receipt (pen
   const button=(label:string)=>wrapper?.findAll('button').find(item=>item.text()===label)
   const refreshReceipt=button('重查原保存结果')
   if(!refreshReceipt)throw Error('TEST_REFRESH_RECEIPT_BUTTON_REQUIRED')
+  // 发出查询时上次动作尚未消费回执，等同一入口恢复后再独立重查。
+  await vi.waitFor(()=>expect(refreshReceipt.attributes('disabled')).toBeUndefined())
   await refreshReceipt.trigger('click')
   await vi.waitFor(()=>{
    expect(queries).toHaveBeenCalledTimes(4)
   })
+  await acknowledgeOriginalReceipt()
   expect(queries.mock.calls.at(-1)?.[1].context).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest})
   expect(save).not.toHaveBeenCalled()
   expect(button('取消本次草稿编辑')).toBeDefined()

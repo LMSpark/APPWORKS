@@ -1,5 +1,6 @@
 import {resolve} from 'node:path'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount, config, type VueWrapper} from '@vue/test-utils'
@@ -484,13 +485,19 @@ it('declares the execution command in its formal scenario before panels mount',(
 })
 it('reuses the same command view when another panel mounts on the same DataSet',async()=>{
  const backend=new ExecutionBackend();backend.records=state.http.records;state.http=backend;state.runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
- const f=await open();await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererGraph).exists()).toBe(true))
+ const acquire=vi.spyOn(NativePageRuntimeSession.prototype,'acquire')
+ const opened=await open().then(f=>({f,pages:[...acquire.mock.results]})).finally(()=>acquire.mockRestore())
+ const {f}=opened
+ await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererGraph).exists()).toBe(true))
  const first=f.wrapper.getComponent(WorkflowExecutionPanel),ds=first.props('dataSet'),view=ds.getView('WorkflowExecution')
- const runtime=new PageRuntime({pageId:'same-workflow-execution',scenarioIds:[WORKFLOW_DESIGN],loadScenario:async()=>ds});await runtime.load()
+ const runtime=opened.pages.find(result=>result.type==='return' && !result.value.destroyed && result.value.getDataSet(WORKFLOW_DESIGN)===ds)?.value
+ if(!(runtime instanceof PageRuntime))throw Error('未取得原工作流页面调用')
  const host=defineComponent({setup(){useSparkComponent({type:'same-execution-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>h(WorkflowExecutionPanel,{...first.props()})}})
  let second:VueWrapper|undefined
  try{expect(()=>{second=mount(host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}})}).not.toThrow();expect(ds.getView('WorkflowExecution')).toBe(view);expect(backend.executions).toHaveLength(0)}
- finally{second?.unmount();runtime.dispose()}
+ finally{second?.unmount()}
+ expect(runtime.getDataSet(WORKFLOW_DESIGN)).toBe(ds)
+ expect(view?.destroyed).toBe(false)
 })
 it.each(['pending','receipt','unknown','changed-declaration','inflight'] as const)('preserves the original %s execution across panel remounts',async kind=>{
  const pages:PageRuntime[]=[],f=await workflowExecutionFixture(pages)

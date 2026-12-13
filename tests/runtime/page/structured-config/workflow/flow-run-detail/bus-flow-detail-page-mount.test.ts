@@ -12,7 +12,7 @@ import FlowRunPage from '@/views/features/workflow/flow-runtime/run-page/ui/flow
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import FlowRunDetailPage from '@/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page.vue'
 import FlowRunDetailStepTable from '@/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-step-table.vue'
-import {fixture as designFixture} from '../flow-design/flow-design-data.fixture'
+import {buildFlowDesignScenario} from '../flow-design/flow-design-data.fixture'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
 
 const {loadScenario} = vi.hoisted(() => ({loadScenario: vi.fn()}))
@@ -51,7 +51,7 @@ it.each([
 ])('renders $name through the owned runtime and peer scenarios', async ({name, component, nodeId, suffix, denyDictionary, formMode}) => {
   const runtimeDetail = component === FlowRunDetailPage
   const monitor = DataSet.fromJson({scenarioId: FLOW_MONITOR_SCENARIO_ID, tables: {}})
-  const designSource = runtimeDetail ? await designFixture(false, false) : undefined
+  const designSource = runtimeDetail ? buildFlowDesignScenario() : undefined
   if (designSource) {
     designSource.http.records['WFM_FLOW_NODE']?.push({rowid: 'N2', FLOWID: 'FM-1', TITLE: 'Target', TYPEID: 11})
     designSource.http.records['WFM_NODE_REALATION'] = [{rowid: 'E1', FLOWID: 'FM-1', UpNodeID: 'N1', NextNodeID: 'N2', submitType: 'oneToMany'}]

@@ -1,8 +1,7 @@
 import {describe,it,expect,vi} from 'vitest'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 import {createSingleExportLayout,readSingleExportLayout} from '@/platform-adapters/resources/semi-structured/excel-import/layout/definition'
-import {excelDesignRuntime,EXCEL_DESIGN} from '../excel-import-design.fixture'
+import {excelDesignRuntime} from '../excel-import-design.fixture'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {createSourceDataSet,sourceRecords,SOURCE_SCENE} from '../../../structured-config/data-code/source-picker/fixture'
 function layout(){const p=readSingleExportLayout(JSON.stringify(createSingleExportLayout('数据库一@table_one','数据库一@table_three')))!
@@ -10,10 +9,10 @@ function layout(){const p=readSingleExportLayout(JSON.stringify(createSingleExpo
  p.list['bounds']={sheet:0,from:'A4',to:'A6'};p.list['scan']={headerRow:4,dataStartOffset:1};p.list['fields']=[{name:'code',locate:{mode:'listColumn',column:'A'}}];p.list['link']={fromTableId:p.rootTable['id']!,fromRegionId:p.form['id']!,parentField:'id',foreignKeyField:'code'}
  p.block['bounds']={sheet:0,from:'B6',to:'B7'};p.block['fields']=[{name:'id',locate:{mode:'afterList',rowOffset:1,column:'B'}}];return p.document}
 async function fixture(persisted=false){
- const text=JSON.stringify(layout()),f=await excelDesignRuntime({Base_ImportData_Config:[{rowid:'C1',schemeid:'E1',pid:'E1',sheetName:'主表',relatedappid:'A1',table:'数据库一@table_one',exportType:'default',sorted:'',sheet_layout_json:persisted?text:''},{rowid:'C2',schemeid:'E1',pid:'C1',sheetName:'明细',relatedappid:'A1',table:'数据库一@table_three',exportType:'default',sorted:'',sheet_layout_json:''}],Base_ImportData_Field:[],Base_Import_Transform_Rule:[]})
  const http=new ApiBackend();http.records=sourceRecords();const source=await createSourceDataSet(http)
- const page=new PageRuntime({pageId:'layout-save',scenarioIds:[EXCEL_DESIGN,SOURCE_SCENE],deferredScenarioIds:[SOURCE_SCENE],scenarioInputs:{[EXCEL_DESIGN]:{importConfigId:'E1'}},loadScenario:async id=>id===EXCEL_DESIGN?f.ds:source});await page.load();LowcodeExcelImport.bindEditorModelRules(f.ds,()=>page)
- return {...f,httpSource:http,text,save:(id='C1')=>f.ds.saveChanges({views:[{tableName:'Base_ImportData_Config',viewId:'default',ids:[id]}]}),dispose:()=>{page.dispose();f.runtime.dispose()}}
+ const text=JSON.stringify(layout()),f=await excelDesignRuntime({Base_ImportData_Config:[{rowid:'C1',schemeid:'E1',pid:'E1',sheetName:'主表',relatedappid:'A1',table:'数据库一@table_one',exportType:'default',sorted:'',sheet_layout_json:persisted?text:''},{rowid:'C2',schemeid:'E1',pid:'C1',sheetName:'明细',relatedappid:'A1',table:'数据库一@table_three',exportType:'default',sorted:'',sheet_layout_json:''}],Base_ImportData_Field:[],Base_Import_Transform_Rule:[]},{pageId:'layout-save',peer:{scenarioId:SOURCE_SCENE,dataSet:source}})
+ const page=f.runtime;LowcodeExcelImport.bindEditorModelRules(f.ds,()=>page)
+ return {...f,httpSource:http,text,save:(id='C1')=>f.ds.saveChanges({views:[{tableName:'Base_ImportData_Config',viewId:'default',ids:[id]}]}),dispose:()=>{page.dispose()}}
 }
 describe('layout validation along the original model save capture',()=>{
  it('allows an internal layout reference only when its original ancestor is deleted in the same captured batch',async()=>{const f=await fixture(true);try{

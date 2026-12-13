@@ -1,19 +1,18 @@
 import {describe,it,expect} from 'vitest'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataViewFilterCodec} from '@spark-appworks/spark-data'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {createSourceDataSet,sourceRecords,SOURCE_SCENE} from '../../../structured-config/data-code/source-picker/fixture'
-import {excelDesignRuntime,EXCEL_DESIGN} from '../excel-import-design.fixture'
+import {excelDesignRuntime} from '../excel-import-design.fixture'
 import {LowcodeExcelImport} from '@/platform-adapters/resources/semi-structured/excel-import/resource'
 async function fixture(mapped=true){
  const cfg={executionScope:'EXPORT',columns:[{sourceField:'name',key:0}],keyTargetField:'key',valueTargetField:'value',sourceFieldPolicy:'REMOVE'}
- const f=await excelDesignRuntime({Base_ImportData_Config:[{rowid:'C1',schemeid:'E1',pid:'E1',sheetName:'导出',exportType:'default',sheet_layout_json:'',relatedappid:'A1',table:'数据库一@table_one',parentField:'',foreignKeyField:''}],Base_ImportData_Field:mapped?['key','value'].map((name,i)=>({rowid:`F${i}`,configid:'C1',name,index:i?'B':'A',isReadOnly:0})):[],Base_Import_Transform_Rule:[{id:'R1',scheme_id:'E1',config_id:'C1',rule_name:'导出',rule_type:'UNPIVOT',source_field:'',target_field:'',sort_order:10,enabled:1,on_error:'FAIL_ROW',condition_json:'',config_json:JSON.stringify(cfg)}]})
  const http=new ApiBackend();http.records=sourceRecords();http.records['Base_TblField']!.push({rowid:'GATE',tblid:'T1',enname:'gate'})
  const source=await createSourceDataSet(http)
- const page=new PageRuntime({pageId:'export-reference',scenarioIds:[EXCEL_DESIGN,SOURCE_SCENE],deferredScenarioIds:[SOURCE_SCENE],scenarioInputs:{[EXCEL_DESIGN]:{importConfigId:'E1'}},loadScenario:async id=>id===EXCEL_DESIGN?f.ds:source})
- await page.load();LowcodeExcelImport.bindEditorModelRules(f.ds,()=>page)
+ const f=await excelDesignRuntime({Base_ImportData_Config:[{rowid:'C1',schemeid:'E1',pid:'E1',sheetName:'导出',exportType:'default',sheet_layout_json:'',relatedappid:'A1',table:'数据库一@table_one',parentField:'',foreignKeyField:''}],Base_ImportData_Field:mapped?['key','value'].map((name,i)=>({rowid:`F${i}`,configid:'C1',name,index:i?'B':'A',isReadOnly:0})):[],Base_Import_Transform_Rule:[{id:'R1',scheme_id:'E1',config_id:'C1',rule_name:'导出',rule_type:'UNPIVOT',source_field:'',target_field:'',sort_order:10,enabled:1,on_error:'FAIL_ROW',condition_json:'',config_json:JSON.stringify(cfg)}]},{pageId:'export-reference',peer:{scenarioId:SOURCE_SCENE,dataSet:source}})
+ const page=f.runtime
+ LowcodeExcelImport.bindEditorModelRules(f.ds,()=>page)
  const save=()=>f.ds.saveChanges({views:[{tableName:f.rules.tableName,viewId:f.rules.viewId,ids:['R1']}]})
- const dispose=()=>{page.dispose();f.runtime.dispose()}
+ const dispose=()=>{page.dispose()}
  f.rules.updateEditingValue('R1','config_json',JSON.stringify({...cfg,nullPolicy:'KEEP_NULL'}))
  return {...f,source,sourceHttp:http,save,dispose}
 }

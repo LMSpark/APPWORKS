@@ -40,7 +40,7 @@ AI用途：需要理解 renderer button 的实际渲染结构、slot/toolbar/状
  * @binding action
  * @notes 常用 action: append-row, refresh, patch-row, delete-row, delete-selected, message-row
  */
-import { computed, inject, markRaw, toRaw, toRef, type Component } from 'vue'
+import { computed, inject, markRaw, ref, toRaw, toRef, type Component } from 'vue'
 import * as ElIcons from '@element-plus/icons-vue'
 import {
   DATA_ROW,
@@ -167,7 +167,9 @@ const effectiveVisible = computed(() => {
 })
 
 // 最终禁用态：权限拒绝且策略为 disable 时强制禁用；否则叠加自身与宿主禁用态。
+const executing = ref(false)
 const effectiveDisabled = computed(() => {
+  if (executing.value || props.loading) return true
   if (!permissionAllowed.value && permissionDeniedMode.value === 'disable') {
     return true
   }
@@ -219,6 +221,14 @@ const resolvedOnClick = computed<((...args: unknown[]) => unknown) | null>(() =>
 
 // ── 七、点击执行流 ─────────────────────────────────────────────────────
 async function handleClick(event: MouseEvent): Promise<void> {
+  // 同一渲染周期内也可能连续派发；只锁定发起按钮，直到本次动作链结束。
+  if (!effectiveVisible.value || effectiveDisabled.value) return
+  executing.value = true
+  try { await dispatchClick(event) }
+  finally { executing.value = false }
+}
+
+async function dispatchClick(event: MouseEvent): Promise<void> {
   if (hasBuiltinAction.value) {
     if (props.action !== 'host-command' && !resolveActionView()) return
     await executeAction()

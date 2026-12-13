@@ -1,7 +1,7 @@
 import designText from '../../../../../config/pages/semi-structured/excel-import-editor/pagedata.json?raw'
 import {buildFormalModels} from '../../structured-config/catalog/structured-config-catalog.fixture'
 import {vi} from 'vitest'
-import {isSparkNode, nodeId, RequestState, type SparkNode} from '@spark-appworks/spark-data'
+import {isSparkNode, nodeId, RequestState, type SparkNode, type DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {PageRuntime, ScenarioViewConfig, type PageTool} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
@@ -49,13 +49,31 @@ export function excelDesignModels() {
   })
 }
 
-export async function excelDesignRuntime(records: Record<string, Record<string, unknown>[]>, importConfigId = 'E1', nodeId = 'C1', tool?:PageTool) {
+type ExcelDesignOptions = {
+  importConfigId?: string
+  nodeId?: string
+  tool?: PageTool
+  pageId?: string
+  peer?: {scenarioId:string; dataSet:DataSet}
+}
+
+export async function excelDesignRuntime(records: Record<string, Record<string, unknown>[]>, options:ExcelDesignOptions={}) {
+  const {importConfigId='E1',nodeId='C1',tool,pageId='excel-design-domain',peer}=options
   const http = new ApiBackend(); http.primaryKeys['Base_Import_Transform_Rule'] = 'id'; http.records = records
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: new ScenarioViewConfig(EXCEL_DESIGN, designText),
     space: {dataSpaceId: EXCEL_DESIGN, name: 'Excel'}, models: excelDesignModels(), relations: []}).dataSet
   LowcodeExcelImport.bindEditorModelRules(ds)
-  const runtime = new PageRuntime({...(tool?{tool}:{pageId:'excel-design-domain'}), scenarioIds: [EXCEL_DESIGN], scenarioInputs: {[EXCEL_DESIGN]: {importConfigId}}, loadScenario: async () => ds})
+  // 设计场景和延迟来源归同一次页面调用，禁止把已装载的数据集交给第二个运行实例。
+  const runtime = new PageRuntime({...(tool?{tool}:{pageId}),
+    scenarioIds: peer ? [EXCEL_DESIGN,peer.scenarioId] : [EXCEL_DESIGN],
+    deferredScenarioIds: peer ? [peer.scenarioId] : [],
+    scenarioInputs: {[EXCEL_DESIGN]: {importConfigId}},
+    loadScenario: async id => {
+      if (id === EXCEL_DESIGN) return ds
+      if (peer && id === peer.scenarioId) return peer.dataSet
+      throw Error('未声明的设计场景')
+    }})
   await runtime.load(); ds.triggerAutoLoad()
   const nodes = ds.getView('Base_ImportData_Config')!, fields = ds.getView('Base_ImportData_Field')!, rules = ds.getView('Base_Import_Transform_Rule')!
   await vi.waitFor(() => expectLoaded(nodes.requestState))

@@ -4,7 +4,7 @@ import {ExcelAssociationFields} from '@/platform-adapters/resources/semi-structu
 const disposers: Array<() => void> = []
 afterEach(() => disposers.splice(0).forEach(dispose => dispose()))
 async function fixture() {
-  const f = await excelDesignRuntime({Base_ImportData_Config: [{rowid:'ROOT',schemeid:'E1',pid:'E1',sheetName:'父'}, {rowid:'CHILD',schemeid:'E1',pid:'ROOT',sheetName:'子'}],Base_ImportData_Field:[{rowid:'P',configid:'ROOT',name:'code',title:'父编码'},{rowid:'C',configid:'CHILD',name:'code',title:'子编码'}],Base_Import_Transform_Rule:[],ImportExportMethods:[]},'E1','CHILD')
+  const f = await excelDesignRuntime({Base_ImportData_Config: [{rowid:'ROOT',schemeid:'E1',pid:'E1',sheetName:'父'}, {rowid:'CHILD',schemeid:'E1',pid:'ROOT',sheetName:'子'}],Base_ImportData_Field:[{rowid:'P',configid:'ROOT',name:'code',title:'父编码'},{rowid:'C',configid:'CHILD',name:'code',title:'子编码'}],Base_Import_Transform_Rule:[],ImportExportMethods:[]},{nodeId:'CHILD'})
   const options = new ExcelAssociationFields(f.ds)
   disposers.push(() => {f.runtime.dispose()})
   await vi.waitFor(() => expect(f.ds.getView('Base_ImportData_Field','parentFields')!.rows).toHaveLength(1))

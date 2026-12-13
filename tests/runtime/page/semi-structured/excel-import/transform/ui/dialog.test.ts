@@ -18,7 +18,7 @@ async function fixture(patch:Record<string,unknown>={},creating=false){
  tool.hydrateFileText('script.js',script)
  tool.markLoaded()
  const f=await excelDesignRuntime({Base_ImportData_Config:[{rowid:'C1',schemeid:'E1',pid:'E1',sheetName:'订单',exportType:'default',sheet_layout_json:'',relatedappid:'APP',table:'db@orders',parentField:'',foreignKeyField:''}],Base_ImportData_Field:[{rowid:'F1',configid:'C1',name:'code',index:'A',isReadOnly:0}],
-  Base_Import_Transform_Rule:['R1','R2'].map((id,index)=>({id,scheme_id:'E1',config_id:'C1',rule_name:id,rule_type:'TRIM',source_field:'code',target_field:'code',sort_order:10+index*10,enabled:1,on_error:'FAIL_ROW',phase:'OLD',description:'保留',condition_json:'',config_json:'{"executionScope":"IMPORT","extension":false}',...(index===0?patch:{})}))},'E1','C1',tool)
+  Base_Import_Transform_Rule:['R1','R2'].map((id,index)=>({id,scheme_id:'E1',config_id:'C1',rule_name:id,rule_type:'TRIM',source_field:'code',target_field:'code',sort_order:10+index*10,enabled:1,on_error:'FAIL_ROW',phase:'OLD',description:'保留',condition_json:'',config_json:'{"executionScope":"IMPORT","extension":false}',...(index===0?patch:{})}))},{tool})
  for(const table of Object.values(f.ds.tables))for(const view of Object.values(table.views))view.autoLoad=false
  const routeSnapshot={path:'/',fullPath:'/',name:null,params:{},query:{},hash:''}
  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:{template:'<div />'}}]})

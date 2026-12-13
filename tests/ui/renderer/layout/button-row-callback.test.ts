@@ -10,7 +10,7 @@ import RendererHostScope from '../../../../packages/spark-component/src/componen
 
 const originalStubs=config.global.stubs,cleanups:(()=>void)[]=[]
 afterEach(()=>{cleanups.splice(0).reverse().forEach(fn=>fn());config.global.stubs=originalStubs})
-async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolean;empty?:boolean;nested?:boolean}={}){
+async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolean;empty?:boolean;nested?:boolean;state?:'disabled'|'loading'}={}){
  const stubs={...config.global.stubs};delete stubs['el-button'];config.global.stubs=stubs
  const ds=DataSet.fromJson({scenarioId:'SCENE',tables:{Rows:{modelBinding:{modelId:'MODEL',modelName:'Rows'},columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'}],views:{default:{autoLoad:false,rows:[{id:'A',name:'first'}]},other:{autoLoad:false,rows:[{id:'B',name:'other'}]}}}}})
  const view=ds.getView('Rows')!,other=ds.getView('Rows','other')!
@@ -26,7 +26,7 @@ async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolea
   const {sparkProvide}=useSparkComponent({type:'callback-host'})
   sparkProvide(PAGE_RUNTIME,runtime);if(!options.local)sparkProvide(DATA_SOURCE,view);sparkProvide(DATA_ROW,mirror)
   sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
-  const button=()=>h(RendererButton,{label:'Run',onClick:click,...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
+  const button=()=>h(RendererButton,{label:'Run',onClick:click,...(options.state?{[options.state]:true}:{}),...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
   return()=>options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
@@ -58,4 +58,34 @@ it('resolves an original nested row without treating another same-key object as 
  expect(f.click).toHaveBeenCalledTimes(1);expect(f.click.mock.calls[0]?.[0]).toBe(f.nativeRow)
  f.view.replaceRows([{id:'PARENT',name:'parent',children:[{...f.nativeRow}]}]);await flushPromises()
  await f.wrapper.get('button').trigger('click');expect(f.click).toHaveBeenCalledTimes(1)
+})
+
+it('rejects repeat dispatch before the next render, releases after settlement and isolates siblings',async()=>{
+ const first=await fixture(),second=await fixture()
+ let resume:()=>void=vi.fn()
+ const pending=new Promise<void>(resolve=>{resume=resolve})
+ first.click.mockReturnValueOnce(pending)
+ const button=first.wrapper.getComponent({name:'ElButton'})
+ const dispatch=()=>button.vm.$emit('click',new MouseEvent('click'))
+ try {
+  dispatch()
+  dispatch()
+  expect(first.click).toHaveBeenCalledTimes(1)
+  await flushPromises()
+  expect(first.wrapper.get('button').attributes('disabled')).toBeDefined()
+  dispatch()
+  await second.wrapper.get('button').trigger('click')
+  expect(second.click).toHaveBeenCalledTimes(1)
+  expect(first.click).toHaveBeenCalledTimes(1)
+ } finally {resume();await flushPromises()}
+ expect(first.wrapper.get('button').attributes('disabled')).toBeUndefined()
+ dispatch()
+ expect(first.click).toHaveBeenCalledTimes(2)
+})
+
+it.each(['disabled','loading'] as const)('checks %s even on direct component dispatch',async state=>{
+ const f=await fixture({state})
+ f.wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
+ await flushPromises()
+ expect(f.click).not.toHaveBeenCalled()
 })

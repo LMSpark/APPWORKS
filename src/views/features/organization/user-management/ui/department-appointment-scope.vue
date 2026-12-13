@@ -15,7 +15,7 @@
       </RendererForm>
       <RendererButton :label="treeOpen ? '关闭机构树' : '从机构树选择'" @click="treeOpen = !treeOpen" />
       <EnterpriseDepartmentTree v-if="treeOpen" :scenario-id="scenarioId" @select="chooseTreeDepartment" />
-      <RendererButton label="查看人员" :disabled="!departmentCode" :loading="loading" @click="readScope" />
+      <RendererButton label="查看人员" :disabled="!departmentCode" :loading="loading" @click="void readScope()" />
       <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="columns" :filter="filter"
         :auto-columns="false" :show-data-view-meta="false" :stripe="true"
         :pagination="{pageSizes: [10, 20, 50, 100], showJumper: false}" />

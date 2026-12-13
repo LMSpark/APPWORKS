@@ -4,7 +4,7 @@ import {defineComponent,h,shallowRef} from 'vue'
 import ElementPlus from 'element-plus'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import type {SparkNode} from '@spark-appworks/spark-data'
-import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
+import {PageTool} from '@spark-appworks/spark-project-model'
 import {Spark,SparkPageRenderer,SparkComponentRenderer,registerAllRenderers,RendererTable,RendererButton,FieldJson} from '@spark-appworks/spark-component'
 import Pane from '@/views/features/data-platform/semi-structured/excel-import/ui/excel-import-sheet-layout-pane.vue'
 import {createSingleExportLayout,readSingleExportLayout} from '@/platform-adapters/resources/semi-structured/excel-import/layout/definition'
@@ -24,10 +24,9 @@ async function fixture(existing=false,duplicate=false){
  tool.hydrateFileText('script.js',script)
  tool.hydrateFileText('style.css',style)
  tool.markLoaded()
- const f=await excelDesignRuntime({Base_ImportData_Config:nodes,Base_ImportData_Field:[],Base_Import_Transform_Rule:[]},'E1','C1',tool)
  const http=new ApiBackend();http.records=sourceRecords();const source=await createSourceDataSet(http)
- const page=new PageRuntime({tool,scenarioIds:[EXCEL_DESIGN,SOURCE_SCENE],deferredScenarioIds:[SOURCE_SCENE],scenarioInputs:{[EXCEL_DESIGN]:{importConfigId:'E1'}},loadScenario:async id=>id===EXCEL_DESIGN?f.ds:source})
- await page.load()
+ const f=await excelDesignRuntime({Base_ImportData_Config:nodes,Base_ImportData_Field:[],Base_Import_Transform_Rule:[]},{tool,peer:{scenarioId:SOURCE_SCENE,dataSet:source}})
+ const page=f.runtime
  for(const table of Object.values(f.ds.tables))for(const view of Object.values(table.views))view.autoLoad=false
  const pane=shallowRef<InstanceType<typeof Pane>>()
  const host={runtime:page,assertCurrent:()=>{},async invoke(command:string):Promise<unknown>{
@@ -54,7 +53,7 @@ async function fixture(existing=false,duplicate=false){
   await flushPromises()
   return wrapper
  }
- cleanups.push(()=>{wrapper?.unmount();page.dispose();f.runtime.dispose()})
+ cleanups.push(()=>{wrapper?.unmount();page.dispose()})
  const choose=async()=>{const table=wrapper!.findComponent(RendererTable);await vi.waitFor(()=>expect(table.findAll('tbody tr').length).toBeGreaterThan(0));await table.get('tbody tr').trigger('click');await flushPromises();await vi.waitFor(()=>expect(wrapper!.findAllComponents(RendererButton).find(button=>button.props('label')==='创建单组导出版式')?.props('disabled')).toBe(false));await wrapper!.findAllComponents(RendererButton).find(button=>button.props('label')==='创建单组导出版式')!.get('button').trigger('click');await flushPromises()}
  return {...f,source,start,choose,get wrapper(){return wrapper!}}
 }

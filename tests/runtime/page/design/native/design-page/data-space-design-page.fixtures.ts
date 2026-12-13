@@ -66,9 +66,15 @@ export async function modelEditor(session: Awaited<ReturnType<ReturnType<typeof 
   return mount(Host, {global: {plugins: [ElementPlus]}})
 }
 export async function sourceEditor(session: Awaited<ReturnType<ReturnType<typeof dataSpacePageFixture>['open']>>, realTable = false) {
-  const scenarioId = session.metadataDataSet.scenarioId!
-  const runtime = new PageRuntime({pageId: '/data-space-design', scenarioIds: [scenarioId], loadScenario: async () => session.metadataDataSet})
-  await runtime.load(); sourceRuntimes.push(runtime)
+  const scenarioId = session.metadataDataSet.scenarioId
+  if (!scenarioId) throw Error('元数据空间缺少正式身份')
+  // 同一页面的两个编辑器共享页面场景，各自释放控件视图。
+  const existing = sourceRuntimes.find(page => !page.destroyed && page.getDataSet(scenarioId) === session.metadataDataSet)
+  const runtime = existing ?? new PageRuntime({pageId: '/data-space-design', scenarioIds: [scenarioId], loadScenario: async () => session.metadataDataSet})
+  if (!existing) {
+    sourceRuntimes.push(runtime)
+    await runtime.load()
+  }
   const Host = defineComponent({props: {revision: {type: Number, default: 0}, disabled: Boolean}, setup(props) {
     const {sparkProvide} = useSparkComponent({type: 'source-test-host'})
     sparkProvide(PAGE_RUNTIME, runtime)

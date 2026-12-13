@@ -1175,8 +1175,12 @@ it.each(['refresh','show-message'])('isolates pending refresh feedback when only
   const wrapper = mountWithPageDataSet(host,{dataSet,pageService:service,global:{plugins:[ElementPlus]}})
   try {
     await nextTick()
-    await wrapper.get('button').trigger('click')
+    const first = wrapper.get('button')
+    first.element.dispatchEvent(new MouseEvent('click'))
+    first.element.dispatchEvent(new MouseEvent('click'))
+    await nextTick()
     expect(sent).toHaveBeenCalledTimes(1)
+    expect(first.attributes('disabled')).toBeDefined()
     visible.value = false
     await nextTick()
     expect(wrapper.findAll('button')).toHaveLength(1)

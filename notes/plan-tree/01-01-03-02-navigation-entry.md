@@ -48,7 +48,7 @@
 
 2026-12-13 第七十六批（1 批）维护组内子项不进入工具栏、用户菜单及活动路径，已取得的子项不能继续触发动作或跳转。恢复后复核同组入口。[动作和外链](../../packages/spark-app/src/tests/use-navigation-actions.test.ts)与[同路径活动项](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts)分别验证。
 
-2026-12-13 第七十五批（1 批）应用壳保留维护提示，禁用节点及禁用组内子项不得注册直链，独立启用的同级页面保持可达。[直链验证](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1207)及[在途文件验证](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L504)覆盖维护页与维护父组，恢复后显式重载。
+2026-12-13 第七十五批（1 批）应用壳保留维护提示，禁用节点及禁用组内子项不得注册直链，独立启用的同级页面保持可达。[直链验证](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1207)及[在途文件验证](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506)覆盖维护页与维护父组，恢复后显式重载。
 
 2026-12-13 第七十四批（1 批）同节点的普通路由、外链须匹配正式授权目标，路由同时核对主场景。授权不符时不进入菜单和业务首页。[目标匹配测试](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1144)覆盖参数、主场景、外链和空目标，使用匹配授权作正对照。
 

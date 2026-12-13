@@ -479,11 +479,13 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(dynamic.getPageRuntimeNames()).toHaveLength(12)
     const current = dynamic.getPageRuntime(router.currentRoute.value)
     if (!current) throw new Error('missing runtime')
-    const dirty = vi.spyOn(current, 'isDirty', 'get').mockReturnValue(true)
+    const draft = {isDirty:true,subscribe:()=>()=>undefined}
+    current.setExternalDirtySource('orders-editor',draft)
     expect(() => dynamic.closePageRuntime(current.instanceId)).toThrow('未保存')
     expect(current.destroyed).toBe(false)
     expect(dynamic.getPageRuntimeNames()).toHaveLength(12)
-    dirty.mockRestore()
+    draft.isDirty=false
+    current.setExternalDirtySource('orders-editor',null)
     dynamic.closePageRuntime(current.instanceId)
     expect(current.destroyed).toBe(true)
     expect(dynamic.getPageRuntimeNames()).toHaveLength(11)

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { defineComponent, h, nextTick } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { RendererButton, RendererForm } from '@spark-appworks/spark-component'
+import { FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
 import { getMountedComponentApi, mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 import { RequestState, SparkData } from '@spark-appworks/spark-data'
 import type { DataRow, DataView } from '@spark-appworks/spark-data'
@@ -39,7 +39,7 @@ async function grantDataViewPermission(view: DataView, options: GrantDataViewPer
   await view.loadFromServer()
 }
 
-async function createDataView(options: GrantDataViewPermissionOptions = {}) {
+async function createDataView(options: GrantDataViewPermissionOptions = {}, secondRow = false) {
   const dataSet = SparkData.createDataSet({
     dataSetName: 'CrudBridgeDS', scenarioId: 'SCENE',
     tables: {
@@ -51,7 +51,7 @@ async function createDataView(options: GrantDataViewPermissionOptions = {}) {
         ],
         views: {
           default: {
-            rows: [{ id: 1, name: 'Alice' }],
+            rows: [{ id: 1, name: 'Alice' }, ...(secondRow ? [{id: 2, name: 'Bob'}] : [])],
           },
         },
       },
@@ -751,7 +751,7 @@ it.each([{newParentId:false},{targetParentSource:'unknown'},{index:0.5}])('rejec
   expect(() => nodeToActionDescriptor({type:'r-button',props:{action:'move-row',...props}})).toThrow('移动')
 })
 
-it.each(['view','row','draft','nested','key','permission','form','outer','cancel','invalid','foreign','stable'])(
+it.each(['view','row','draft','nested','key','permission','form','outer','cancel','invalid','foreign','conflict','late-edit','stable'])(
   'submits only validated form changes across %s', async change => {
     const {dataSet,view} = await createDataView()
     try {
@@ -759,6 +759,7 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
       const row = view.currentRow!
       const nested = {text:'new'}
       const draft: DataRow = {id:1,name:change === 'nested' ? nested : 'new',_pk:'local',lingma_sys_note:'omit'}
+      if (change === 'conflict') view.updateEditingValue(1,'name','different')
       let current = change === 'foreign' ? {...row} : row
       let active = true
       const scope: ActionExecutionScope = {}
@@ -769,6 +770,7 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
       const ctx = {...createActionContext(dataSet,service),getDataSource:()=>active ? view : null}
       scope.formApi = {getCurrentRow:()=>current, getFormData:()=>draft, validate:async () => {
         if (change === 'row') current = {...row}
+        if (change === 'late-edit') view.updateEditingValue(1,'name','other')
         if (change === 'draft') draft['name'] = 'other'
         if (change === 'nested') nested.text = 'other'
         if (change === 'key') row['id'] = 2
@@ -789,19 +791,36 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
   })
 
 it.each(['current','pinned'])('passes the nearest mounted %s form to its submit button', async mode => {
-  const {dataSet,view} = await createDataView()
-  const edit = vi.spyOn(view,'editRowById').mockResolvedValue(true)
+  const {dataSet,view} = await createDataView({}, true)
+  view.updateEditingValue(2,'name','pending')
+  const edit = vi.spyOn(view,'editRowById')
   if (mode === 'pinned') view.setCurrentRow(null)
   const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default',
     ...(mode === 'pinned' ? {contextRowId:1} : {})},
-    global:{plugins:[ElementPlus]},slots:{default:()=>h(RendererButton,{type:'r-button', action:'submit-current-form'})}})
+    global:{plugins:[ElementPlus]},slots:{default:()=>[
+      h(FieldText,{dataViewKey:'Users@default',dataField:'name'}),
+      h(RendererButton,{type:'r-button', action:'submit-current-form'}),
+    ]}})
   try {
     await nextTick()
-    const api = getMountedComponentApi<ActionFormApi>(wrapper,'r-form')
-    api.getFormData()['name'] = 'updated'
+    await wrapper.get('input').setValue('updated')
     await nextTick()
+    expect(view.getEditingRow(1)?.['name']).toBe('updated')
+    if (mode === 'current') {
+      view.setCurrentRow(null)
+      await nextTick()
+      expect(wrapper.get('button').attributes('disabled')).toBeDefined()
+      view.setCurrentRowById(1)
+      await nextTick()
+      expect(wrapper.get('input').element.value).toBe('updated')
+    }
     await wrapper.get('button').trigger('click')
     await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{name:'updated'}))
+    expect(view.rows[0]?.['name']).toBe('updated')
+    expect(view.hasEditingChanges(1)).toBe(false)
+    expect(view.rows[1]?.['name']).toBe('Bob')
+    expect(view.getEditingPatch(2)).toEqual({name:'pending'})
+    expect(wrapper.get('button').attributes('disabled')).toBeDefined()
   } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })
 

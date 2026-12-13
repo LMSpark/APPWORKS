@@ -763,15 +763,21 @@ export function captureFormSubmission(desc: SubmitCurrentFormAction, view: DataV
   const primary = view.primaryKey
   const keys = view.effectivePkFields.map(field => ({field,value:original.row[field]}))
   const changes = Object.fromEntries(Object.entries(original.changes).map(([key,value]) => [key,deepClone(toRaw(value))]))
+  // 标准字段由 DataView 持有编辑态。表单独立草稿不得覆盖或夹带同键的其他编辑。
+  const editing = view.hasEditingChanges(original.id)
+  const matchesEditing = () => editing
+    ? sameFormValue(changes,view.getEditingPatch(original.id))
+    : !view.hasEditingChanges(original.id)
+  if (!matchesEditing()) return null
   const matches = (current: DataView | null) => {
-    if (current !== view || view.destroyed || desc.dataViewKey !== dataViewKey || desc.idField !== idField
+    if (current !== view || view.destroyed || !matchesEditing() || desc.dataViewKey !== dataViewKey || desc.idField !== idField
       || view.primaryKey !== primary || view.effectivePkFields.length !== keys.length) return false
     const next = resolveFormChanges(desc,view,scope)
     return next !== null && next.form === original.form && next.row === original.row && next.id === original.id
       && keys.every(({field,value},i) => view.effectivePkFields[i] === field && next.row[field] === value)
       && sameFormValue(changes,next.changes)
   }
-  return {matches, changes, id:original.id, form:original.form}
+  return {matches, changes, editing, id:original.id, form:original.form}
 }
 
 /** 确认和异步校验通过后，仅按原键提交通过复核的改项。 */
@@ -798,18 +804,22 @@ export async function executeSubmitCurrentForm(
     return false
   }
   check()
-  const result = await dataSource.editRowById(submission.id, submission.changes)
-  if (isCrudSuccess(result)) {
-    notifier.notify('success', desc.successMessage ?? '保存成功')
-    return true
+  const failure = desc.failureMessage ?? '保存失败'
+  if (submission.editing) {
+    const result = await dataSource.applyEditingRows([submission.id])
+    if (!result.success || result.data?.appliedCount !== 1 || result.data.failedCount !== 0) {
+      notifier.notify('warning', result.data?.failedErrors[String(submission.id)] ?? failure)
+      return false
+    }
+  } else {
+    const result = await dataSource.editRowById(submission.id, submission.changes)
+    if (!isCrudSuccess(result)) {
+      notifier.notify('warning', isCrudResult(result) ? getCrudErrorMessage(result, failure) : failure)
+      return false
+    }
   }
-  notifier.notify(
-    'warning',
-    isCrudResult(result)
-      ? getCrudErrorMessage(result, desc.failureMessage ?? '保存失败')
-      : (desc.failureMessage ?? '保存失败'),
-  )
-  return false
+  notifier.notify('success', desc.successMessage ?? '已应用表单改动')
+  return true
 }
 
 function createAutoRequestId(): string {

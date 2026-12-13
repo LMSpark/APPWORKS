@@ -96,7 +96,7 @@
         :busy="busy" :error="fieldListError" @close="closeViewDesign" @open-preview="refreshViewPreview"
         @pick-application="openPicker" />
       <DataViewEntityPickerDialog v-if="pickerTarget" title="选择应用" :data-view-key="candidateKey"
-        :required-fields="applicationLabelFields" show-refresh
+        :required-fields="applicationLabelFields" :is-target-current="pickerTarget.isCurrent" show-refresh
         :pending="busy" :issue="actionError" confirm-label="确定" missing-selection-message="请选择应用"
         @close="closePicker" @choose="chooseApplication" />
       <RendererDialog v-if="deleteTarget" :model-value="true" title="删除确认" :width="420" :close-disabled="busy" @update:model-value="deleteTarget = undefined">

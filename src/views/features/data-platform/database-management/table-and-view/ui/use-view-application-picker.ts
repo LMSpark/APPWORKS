@@ -58,7 +58,7 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
     return typeof desc === 'string' && desc && typeof name === 'string' && name ? `${desc}[${name}]` : id
   })
 
-  const target = shallowRef<() => string>()
+  const target = shallowRef<{readId: () => string; isCurrent: () => boolean}>()
   function closePicker(): void { target.value = undefined }
   watch([viewDesignOpen, viewView, designRow], closePicker, {flush: 'sync'})
   function openPicker(): void {
@@ -83,10 +83,17 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
       assertTarget()
       const original = row['modid']
       state.actionError.value = ''
-      target.value = () => {
+      const readId = () => {
         assertTarget()
         if (row['modid'] !== original) throw new Error('原视图的应用草稿已变化')
         return id
+      }
+      target.value = {
+        readId,
+        isCurrent() {
+          if (target.value?.readId !== readId) return false
+          try {readId(); return true} catch {return false}
+        },
       }
     } catch (cause) { state.actionError.value = cause instanceof Error ? cause.message : String(cause) }
   }
@@ -96,7 +103,7 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
       const captured = target.value
       if (!captured || !view) throw new Error('原视图设计目标已关闭')
       proof.assertCurrent()
-      const id = captured()
+      const id = captured.readId()
       const appId = candidate.value?.getPkKey(row)
       if (typeof appId !== 'string' || !appId) throw new Error('所选应用缺少正式主键')
       if (designRow.value?.['modid'] !== appId && await view.editRowById(id, {modid: appId}) !== true) throw new Error('应用字段未暂存')

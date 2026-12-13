@@ -1300,6 +1300,35 @@ describe('table-and-view-page', () => {
     expect(writes()).toHaveLength(1)
   })
 
+  it.each(['修改草稿', '刷新候选', '选择'])('retires the application picker when the target changes during %s', async label => {
+    const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    const picker = await openApplicationPicker(dialog)
+    await vi.waitFor(() => expect(picker.text()).toContain('MainApp'))
+    const ds = await load.mock.results[0]!.value
+    const catalog = ds.getView(DATABASE_CATALOG_VIEW_MODEL, 'default')!
+    if (label === '修改草稿') {
+      expect(await catalog.editRowById('V1', {modid: 'APP2'})).toBe(true)
+      await flushPromises()
+      expect(picker.element.isConnected).toBe(false)
+      expect(catalog.getDirtyChanges('V1')).toEqual({modid: {from: '', to: 'APP2'}})
+      return
+    }
+    const access = catalog.fieldAccess.bind(catalog)
+    vi.spyOn(catalog, 'fieldAccess').mockImplementation((row, field) => {
+      const current = access(row, field)
+      return field === 'modid' ? {...current, write: 'denied', component: 'readonly'} : current
+    })
+    expect(picker.element.isConnected).toBe(true)
+    const start = http.requests.length
+    await picker.findAll('button').find(button => button.text() === label)!.trigger('click')
+    await flushPromises()
+    expect(http.requests.slice(start)).toHaveLength(0)
+    expect(picker.text()).toContain('请重开选择')
+    expect(catalog.getDirtyChanges('V1')).toEqual({})
+  })
+
   it('ignores a late verified application after the original design selection changes', async () => {
     const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
     const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)

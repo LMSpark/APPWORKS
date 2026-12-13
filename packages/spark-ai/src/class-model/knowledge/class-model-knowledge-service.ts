@@ -126,7 +126,7 @@ public query(input: ClassModelKnowledgeQueryInput): JsonValue {
     const keyword = input.keyword?.toLowerCase()
     if (this.backend.mode === 'surface') {
       const { surface, rootClassName } = this.backend
-      const candidateClassNames = hasComponentQuery(input)
+      const candidateClassNames = hasComponentQuery(input) || (input.kind !== undefined && surface.models[input.kind]?.component !== undefined)
         ? Object.keys(surface.models)
         : listReachableSurfaceClassNames(surface, rootClassName)
       const models = candidateClassNames
@@ -561,7 +561,8 @@ function modelMatchesKeyword(model: ProjectedModel, keyword: string): boolean {
   return haystacks.some(value => value.toLowerCase().includes(keyword))
 }
 
-function knowledgeDeclarationRelations(model: DtsTypeDeclarationModel): readonly ClassModelDeclarationRelation[] {
+/** 读取声明的直接类型关系，供成员指南与分片装配共用。 */
+export function knowledgeDeclarationRelations(model: DtsTypeDeclarationModel): readonly ClassModelDeclarationRelation[] {
   if (model.declarationKind === 'class') return model.classDecl.declarationRelations ?? []
   if (model.declarationKind === 'interface') return model.interfaceDecl.declarationRelations ?? []
   if (model.declarationKind === 'typeAlias') return model.typeAlias.declarationRelations ?? []

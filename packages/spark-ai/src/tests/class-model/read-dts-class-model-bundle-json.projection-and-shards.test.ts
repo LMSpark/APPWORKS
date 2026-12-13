@@ -527,6 +527,46 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
+  it('resolves named component members across shards without leaking union branches or unrelated kinds', async () => {
+    const tempRoot = resolve(tmpdir(), `spark-component-members-${String(process.pid)}-${String(Date.now())}`)
+    const dir = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components')
+    const sources = [
+      ['root', 'export type PageRoot = { title: string }'],
+      ['shared', 'export type SharedOptions<T> = { optionDataViewKey: string; choose(key: string): void;\n/** @internal runtime */\n dataSource?: T }'],
+      ['branches', 'export type OnlyLeft = { left: number }; export type Either = OnlyLeft | { right: string }'],
+      ['fields/data-components/FieldUserPicker.props', 'export type RUserPickerProps = SharedOptions<string> & Either & { name: string }'],
+    ] as const
+    try {
+      const rootFiles = sources.map(([file, declaration]) => {
+        const path = resolve(dir, `${file}.d.ts`)
+        mkdirSync(dirname(path), { recursive: true })
+        writeFileSync(path, declaration, 'utf8')
+        return path
+      })
+      const result = buildDtsClassModelBundle({ repoRoot: tempRoot, rootFiles, outputDir: resolve(tempRoot, 'bundle') })
+      const provider = createDtsBundleClassModelKnowledgeProvider({
+        dtsClassModelManifestUrl: pathToFileURL(result.manifestPath).href,
+        rootClassName: 'PageRoot',
+        fetchJson: async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+      })
+      const kind = 'RUserPickerProps'
+      await expect(provider.query({ kind, includeMembers: true })).resolves.toMatchObject({
+        models: [{ kind, attributes: expect.arrayContaining([expect.objectContaining({ name: 'optionDataViewKey' })]) }],
+      })
+      await expect(provider.query({ componentType: 'r-user-picker', keyword: 'choose', includeMembers: true }))
+        .resolves.toMatchObject({ models: [{ kind, methods: [{ name: 'choose' }] }] })
+      await expect(provider.modelGuide({ kind })).resolves.toContain('optionDataViewKey')
+      await expect(provider.query({ kind, componentType: 'r-other', includeMembers: true })).resolves.toMatchObject({ models: [] })
+      await expect(provider.attributeGuide({ kind, attributeName: 'optionDataViewKey' })).resolves.toContain('optionDataViewKey')
+      await expect(provider.methodGuide({ kind, methodName: 'choose' })).resolves.toContain('choose')
+      await expect(provider.attributeGuide({ kind, attributeName: 'left' })).rejects.toThrow('attribute not found')
+      await expect(provider.attributeGuide({ kind, attributeName: 'dataSource' })).rejects.toThrow('attribute not found')
+      await expect(provider.query({ includeMembers: false })).resolves.toMatchObject({ models: [{ kind: 'PageRoot' }] })
+    } finally {
+      rmSync(tempRoot, { recursive: true, force: true })
+    }
+  })
+
   it('persists component profile without provenance while keeping query consumption', async () => {
     const tempRoot = resolve(tmpdir(), `spark-dts-class-model-component-profile-${String(process.pid)}-${String(Date.now())}`)
     const sourcePath = 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts'

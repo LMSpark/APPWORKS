@@ -4,10 +4,13 @@
  * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
  * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/knowledge/dts-bundle-class-model-knowledge-service 这一段如何生成、加载或投影时，用本模块定位职责。
  */
+import type { DtsTypeDeclarationModel } from '../class-model/types'
+import { declarationAttributes, declarationMethods } from '../declaration-model-shared'
 import type { JsonValue } from '@spark-appworks/spark-json-document'
 import { DtsClassModelBundleLoader, type DtsClassModelComponentQuery } from '../class-model/bundle/dts-class-model-bundle-loader'
 import {
   ClassModelKnowledgeService,
+  knowledgeDeclarationRelations,
   type ClassModelAttributeGuideInput,
   type ClassModelKnowledgeProvider,
   type ClassModelKnowledgeQueryInput,
@@ -109,26 +112,29 @@ public async refresh(requestedClassName?: string): Promise<void> {
 public async query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
     await this.loadForInput(input.kind)
     const componentQuery = componentQueryFromKnowledgeInput(input)
-    if (componentQuery !== undefined) await this.options.loader.ensureComponentQuery(componentQuery)
-    return this.delegate().query(input)
+    const matches = componentQuery === undefined ? [] : await this.options.loader.ensureComponentQuery(componentQuery)
+    const kinds = input.kind === undefined
+      ? input.includeMembers || input.keyword !== undefined ? matches : []
+      : [input.kind]
+    return (await this.delegate(kinds)).query(input)
   }
 
     /** 执行 model Guide 操作。 */
 public async modelGuide(input: ClassModelModelGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
-    return this.delegate().modelGuide(input)
+    return (await this.delegate([input.kind])).modelGuide(input)
   }
 
     /** 执行 attribute Guide 操作。 */
 public async attributeGuide(input: ClassModelAttributeGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
-    return this.delegate().attributeGuide(input)
+    return (await this.delegate([input.kind])).attributeGuide(input)
   }
 
     /** 执行 method Guide 操作。 */
 public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     await this.loadForInput(input.kind)
-    return this.delegate().methodGuide(input)
+    return (await this.delegate([input.kind])).methodGuide(input)
   }
 
   private async loadForInput(className: string | undefined): Promise<void> {
@@ -148,9 +154,37 @@ public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
     await this.refresh(className)
   }
 
-  private delegate(): ClassModelKnowledgeService {
+  /** 仅为本次选中的组件合成指南，避免把组合结果写回原始声明或脚本 API。 */
+  private async delegate(kinds: readonly string[]): Promise<ClassModelKnowledgeService> {
+    const { loader } = this.options
+    const manifest = await loader.init()
+    const duplicates = new Set(manifest.duplicates?.map(item => item.className))
+    const projected: Record<string, DtsTypeDeclarationModel> = {}
+    for (const kind of kinds) {
+      if (manifest.componentIndex?.entries[kind] === undefined) continue
+      const model = await loader.ensureClassName(kind)
+      if (model.declarationKind !== 'typeAlias') continue
+      const sources: DtsTypeDeclarationModel[] = [model]
+      const visited = new Set([kind])
+      for (const source of sources) {
+        for (const edge of knowledgeDeclarationRelations(source)) {
+          const name = edge.targetName
+          if (name === undefined || visited.has(name)) continue
+          // 仅展开直接命名的声明，泛型实参保留在原声明中，不解析映射或索引表达式。
+          if (edge.typeText !== name && !(edge.typeText.startsWith(`${name}<`) && edge.typeText.endsWith('>'))) continue
+          if (edge.kind !== 'intersection' && edge.kind !== 'alias' && edge.kind !== 'extends') continue
+          if (duplicates.has(name) || !Object.hasOwn(manifest.classIndex, name)) continue
+          visited.add(name)
+          sources.push(await loader.ensureClassName(name))
+        }
+      }
+      const attributes = componentMembers(sources, declarationAttributes)
+      const methods = componentMembers(sources, declarationMethods)
+      projected[kind] = { ...model, typeAlias: { ...model.typeAlias, members: { attributes, methods } } }
+    }
+    const surface = loader.buildLoadedSurface()
     return new ClassModelKnowledgeService({
-      surface: this.options.loader.buildLoadedSurface(),
+      surface: { ...surface, models: { ...surface.models, ...projected } },
       rootClassName: this.options.rootClassName,
     })
   }
@@ -165,6 +199,24 @@ function normalizeRequiredText(value: unknown, field: string): string {
     throw new Error(`DTS DtsTypeDeclarationModel knowledge requires ${field}.`)
   }
   return trimmed
+}
+
+/** 当前声明优先，多个基类同名且未显式覆盖时不推断可用成员。 */
+function componentMembers<T extends { name: string; jsdoc: string }>(
+  sources: readonly DtsTypeDeclarationModel[],
+  read: (source: DtsTypeDeclarationModel) => readonly T[],
+): readonly T[] {
+  const direct = sources[0]
+  if (direct === undefined) return []
+  const own = read(direct).filter(member => !member.jsdoc.includes('@internal'))
+  const names = new Set(own.map(member => member.name))
+  const inherited = new Map<string, T | undefined>()
+  for (const source of sources.slice(1)) {
+    for (const member of read(source)) {
+      if (!names.has(member.name) && !member.jsdoc.includes('@internal')) inherited.set(member.name, inherited.has(member.name) ? undefined : member)
+    }
+  }
+  return [...own, ...Array.from(inherited.values()).filter((member): member is T => member !== undefined)]
 }
 
 function componentQueryFromKnowledgeInput(

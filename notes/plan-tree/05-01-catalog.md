@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-13 第 223 批（05-01-01，本地验证）。[按组件 kind 查询](../../packages/spark-ai/src/class-model/knowledge/class-model-knowledge-service.ts#L129)支持根模型以外已明确指定的组件。[分片知识服务](../../packages/spark-ai/src/class-model/knowledge/dts-bundle-class-model-knowledge-service.ts#L158)按直接命名的交叉、别名和继承关系读取成员，排除联合分支、内部成员和歧义来源，保留原始声明，不推断泛型实参的具体运行类型。[跨分片反例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L530)验证属性和方法，普通根查询不列出无关组件。流程办理页[第一处](../../src/views/features/workflow/flow-runtime/run-page/ui/tool/rule.json#L239)及[第二处](../../src/views/features/workflow/flow-runtime/run-page/ui/tool/rule.json#L506)人员选择器分别按配置查询 10 和 6 个属性指南，均可取得。这里验证同页两处声明，双应用复用仍待验。
+
 2026-12-13 第 222 批（05-01-01，本地验证）。补齐字段作用域、折叠项、步骤项、列分组、JSON 编辑器、三种预设选择器及时间线。[步骤项配置](../../packages/spark-component/src/components/containers/layout/navigation/RendererSteps/RendererStepItem.props.ts#L10)不含父级注入的下标和模式。列分组排除内部行保存回调。[树节点导出](../../packages/spark-component/src/components/fields/non-data-components/index.ts#L8)确认 FieldTreeNodeSummary 是 TreeNodeSummary 的别名。113 个运行类型与清单双向匹配，逐一核对 175 个索引条目的名称、类型和分片。
 
 2026-12-13 第 221 批（05-01-01，本地验证）。[布局透传](../../packages/spark-component/src/components/containers/layout/index.ts#L76)的 14 个工厂调用分别引用属性声明，注册类型和默认属性受类型检查。清单和分片按名称、类型及布局层逐项匹配，运行类型覆盖从 90/113 增至 104/113。[布局测试](../../tests/ui/renderer/layout/renderer-layout-containers.test.ts#L301)覆盖显式零值、false、子节点和轮播切换回调。注册 type 由工厂消费，不能用它配置底层轮播样式。

@@ -554,7 +554,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       const promptValue=descriptor.prompt
         ? await pageService?.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入')
         : undefined
-      if (descriptor.prompt && !promptValue) return false
+      if (ctx.isCurrent?.() === false || (descriptor.prompt && !promptValue)) return false
       const inputContext:HostCommandInputContext={
        pageInputs,query:querySnapshotSource,scope,
        dataSource:ctx.getDataSource?.()??null,
@@ -566,6 +566,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         ? (descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext)) : []
       assertResultView()
       let result=await ctx.invokeHostCommand(descriptor.command,commandInput)
+      if (ctx.isCurrent?.() === false) return false
       assertInputsCurrent()
       assertResultView()
       const assertCurrent = result !== null && typeof result === 'object' && 'assertCurrent' in result
@@ -573,6 +574,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if(typeof assertCurrent==='function')Reflect.apply(assertCurrent,result,[])
       if(descriptor.resultMethod) {
        result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
+       if (ctx.isCurrent?.() === false) return false
        assertInputsCurrent()
        const methodAssert=result !== null && typeof result === 'object' && 'assertCurrent' in result
         ? result['assertCurrent'] : undefined
@@ -586,11 +588,17 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        const rows:DataRow[]=[]
        for(const value of values)if(isRecord(value))rows.push({...value})
        resultView.replaceRows(rows)
+       if (ctx.isCurrent?.() === false) return false
+       assertInputsCurrent()
+       assertResultView()
       }
       if(descriptor.resultAlertTitle){
        const selected=descriptor.resultAlertPath?readHostCommandResultPath(result,descriptor.resultAlertPath):result
        const text=typeof selected==='string'?selected:serializeHostCommandResult(selected)
        await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{})
+       if (ctx.isCurrent?.() === false) return false
+       assertInputsCurrent()
+       assertResultView()
       }
       if(descriptor.successMessage)ctx.getPageService()?.showMessage(descriptor.successMessage,'success')
       return true

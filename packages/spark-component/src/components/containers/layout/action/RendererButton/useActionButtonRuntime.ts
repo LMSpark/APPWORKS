@@ -11,7 +11,7 @@
  * RendererButton.vue 直接消费此 composable，不再持有任何 action 层内部逻辑。
  */
 
-import { computed, inject, onScopeDispose, type ComputedRef } from 'vue'
+import { computed, inject, onActivated, onDeactivated, onScopeDispose, type ComputedRef } from 'vue'
 import { FORM_ACTION_API } from '../../../data-views/RendererForm/types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { mergeNodeBeforeRenderProps, resolveNodeBeforeRender } from '../../../../support/beforeRender.js'
@@ -80,8 +80,10 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   const { currentNode, resolveView, resolveScopedRow, resolveContext, warn } = options
   const form = inject(FORM_ACTION_API, null)
   // 同页按钮独立释放。已发请求仍由原视图处理，旧按钮不再反馈或续接动作。
-  let disposed = false
-  onScopeDispose(() => {disposed = true})
+  let activation: symbol | undefined = Symbol()
+  onDeactivated(() => {activation = undefined})
+  onActivated(() => {activation ??= Symbol()})
+  onScopeDispose(() => {activation = undefined})
   function actionScope(): ActionExecutionScope {
     const row = resolveScopedRow()
     const scope: ActionExecutionScope = {}
@@ -120,7 +122,8 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   })
 
   async function executeAction(): Promise<void> {
-    if (disposed) return
+    const original = activation
+    if (!original) return
     const descriptor = actionDescriptor.value
     if (!descriptor) {
       warn(`r-button 内置动作未识别: ${String(getActionProps(currentNode.value)['action'])}`)
@@ -130,7 +133,7 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
     const context = resolveContext()
     await executeActionDescriptor(descriptor, {
       ...context,
-      isCurrent: () => !disposed && context.isCurrent?.() !== false,
+      isCurrent: () => original === activation && context.isCurrent?.() !== false,
     }, { scope })
   }
 

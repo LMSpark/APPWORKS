@@ -1330,3 +1330,48 @@ describe('confirmed local clear', () => {
     } finally {first.destroy();second.destroy()}
   })
 })
+
+describe('host command return lifetime',()=>{
+  it.each(['stable','prompt','command','method','alert','route','binding'])('checks the original call after %s',async phase=>{
+    const data = createInlineDataSet('Result',[])
+    const view = data.getView('Result','default')!
+    let active = true, route = 'A', bound = true
+    const select = vi.fn(async()=>{
+      if (phase === 'method') active = false
+      return {id:1,name:'original'}
+    })
+    const invokeHostCommand = vi.fn(async()=>{
+      if (phase === 'command') active = false
+      return {select}
+    })
+    const service = createPageService({
+      showPrompt:vi.fn(async()=>{if (phase === 'prompt') active=false;return 'ok'}),
+      showAlert:vi.fn(async()=>{
+        if (phase === 'alert') active=false
+        if (phase === 'route') route='B'
+        if (phase === 'binding') bound=false
+      }),
+    })
+    try {
+      await executeActionDescriptor({
+        action:'host-command',command:'ticket.open',input:{key:{$route:'id'}},prompt:{message:'open?'},
+        resultMethod:'select',resultDataViewKey:'Result@default',resultAlertTitle:'result',
+        successMessage:'success',then:{action:'show-message',message:'next'},
+      },createActionContext({isCurrent:()=>active,resolveView:()=>bound?view:null,invokeHostCommand,
+        getPageService:()=>service,getRouteQuery:()=>({id:route})}))
+      expect(invokeHostCommand).toHaveBeenCalledTimes(phase==='prompt'?0:1)
+      expect(select).toHaveBeenCalledTimes(['prompt','command'].includes(phase)?0:1)
+      const received = !['prompt','command','method'].includes(phase)
+      expect(view.rows).toHaveLength(received?1:0)
+      expect(service.showAlert).toHaveBeenCalledTimes(received?1:0)
+      if (phase==='stable') {
+        expect(service.showMessage).toHaveBeenCalledWith('success','success')
+        expect(service.showMessage).toHaveBeenCalledWith('next',expect.anything())
+      } else {
+        expect(service.showMessage).not.toHaveBeenCalledWith('success','success')
+        expect(service.showMessage).not.toHaveBeenCalledWith('next',expect.anything())
+        if(!active) expect(service.showMessage).not.toHaveBeenCalled()
+      }
+    } finally {data.destroy()}
+  })
+})

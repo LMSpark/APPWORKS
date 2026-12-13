@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { FieldCheckbox, FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
@@ -1329,4 +1329,39 @@ describe('formal field input policy',()=>{
       ]}}])
     } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
   })
+})
+
+it('does not resume an old button interaction after KeepAlive reactivation',async()=>{
+  const {dataSet,view} = await createDataView()
+  const service = createPageService()
+  const visible = ref(true)
+  const host = defineComponent({setup:()=>()=>h(KeepAlive,null,{default:()=>visible.value
+    ? h(RendererButton,{type:'r-button',action:'refresh',dataViewKey:'Users@default',successMessage:'updated'})
+    : null})})
+  const refresh = view.requestRefresh.bind(view)
+  let resume:()=>void=vi.fn()
+  const pending = new Promise<void>(resolve=>{resume=resolve})
+  const sent = vi.spyOn(view,'requestRefresh').mockImplementationOnce(async options=>{
+    const result=await refresh(options)
+    await pending
+    return result
+  })
+  const wrapper = mountWithPageDataSet(host,{dataSet,pageService:service,global:{plugins:[ElementPlus]}})
+  try {
+    await nextTick()
+    const original=wrapper.get('button').element
+    await wrapper.get('button').trigger('click')
+    expect(sent).toHaveBeenCalledTimes(1)
+    visible.value=false
+    await nextTick()
+    visible.value=true
+    await nextTick()
+    expect(wrapper.get('button').element).toBe(original)
+    resume()
+    await flushPromises()
+    expect(service.showMessage).not.toHaveBeenCalled()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('updated','success')
+  } finally {resume();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })

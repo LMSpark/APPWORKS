@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { componentSourceReferences } from '../../scripts/lib/component-source-references'
 import { inspectComponentConsumers } from '../../scripts/component-consumers'
 
 it('locates both workflow picker references and checks their generated component declaration', async () => {
@@ -47,4 +48,33 @@ it('retains references to removed types without leaking values or masking a brok
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+it('locates aliases, namespace tags, render calls and conditional targets without counting comments', () => {
+  const text = [
+    '<template>',
+    '  <Grid :rows="rows" @change="onChange" />',
+    '  <Spark.RendererTable />',
+    '  <component :is="flag ? Table : other" />',
+    '  <component :is="selected" />',
+    '  <!-- <RendererTable /> -->',
+    '</template>',
+    '<script setup lang="ts">',
+    "import { RendererTable as Grid } from '@spark-appworks/spark-component'",
+    "import * as Spark from '@spark-appworks/spark-component'",
+    'const { RendererTable: Table } = Spark',
+    'const view = h(Table)',
+    "const label = 'r-table'",
+    "const node = {type: flag ? 'r-table' : 'r-form', props: {onEdit: secret}}",
+    'const unknown = {type: userChoice, children: []}',
+    '</script>',
+  ].join('\n')
+  const result = componentSourceReferences('Page.vue', text, { type: 'r-table', names: ['RendererTable'] })
+  expect(result.map(item => [item.line, item.kind])).toEqual([
+    [2, 'template'], [3, 'template'], [4, 'conditional'], [5, 'dynamic'],
+    [12, 'render'], [14, 'conditional'], [15, 'dynamic'],
+  ])
+  expect(result[0]?.members).toEqual(['rows', 'change'])
+  expect(result[5]?.members).toEqual(['onEdit'])
+  expect(JSON.stringify(result)).not.toContain('secret')
 })

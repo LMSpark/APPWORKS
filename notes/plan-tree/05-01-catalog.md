@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-13 第 227 批（05-01-01，本地验证）。[源码引用检查](../../scripts/lib/component-source-references.ts#L23)按模板、脚本节点、渲染调用、条件分支定位。[反例](../../tests/scripts/component-consumers.test.ts#L53)核别名、命名空间、动态输入及注释。r-table 扫描 1064 份 Vue、JS 和 TS 源文件，63 份有 101 处候选，另列 19 份含动态选择的文件，不累加为表格引用。复核[工作流设计](../../src/views/app/WorkflowDesigns.vue#L14)和[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)。仍需核间接转发、实际分支和发布版本。
+
 2026-12-13 第 226 批（05-01-01，本地验证）。[变更前查引用](../../scripts/component-consumers.ts#L52)执行 pnpm run inspect:component-consumers r-table。先刷新 ClassModel，按本地包版本、清单和分片定位类型，以原文件摘要及 JSON Pointer 回查候选引用。0.4.5 包对应源码树扫描 46 份页面配置，表格 28 份共 56 处，人员选择器 1 份共 2 处。[反例](../../tests/scripts/component-consumers.test.ts#L19)覆盖目录移除后保留引用、两处同名页面、配置损坏。需逐处排除同名业务对象，另核动态构造、Vue 和已发布页面，不能据静态零命中批准停用。
 
 2026-12-13 第 225 批（05-01-01，本地验证）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L117)在等待清单前共享分片读取。清空或刷新后拒绝旧请求写入，核分片来源再装配，失败只移除本次请求供下次读取重试。[六种反例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L373)覆盖旧清单及分片迟到、新版先到、来源不匹配、清单和分片失败重试。缓存代次只标识本次加载，不能充当组件发布版本。

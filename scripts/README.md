@@ -37,7 +37,9 @@ ClassModel 编译 + 运行时 (generate:class-model-surface)
   pnpm run inspect:component-consumers r-table
   按类型精确匹配 src/**/rule.json，包括自定义面板嵌套对象。用文件 SHA-256 和 JSON Pointer 回到原位置，
   排除同名业务对象，逐一复核 props、事件和变更前后的页面行为。命令只输出成员名，目录缺项仍列引用并退出 1。
-  packageVersion 取本地组件包，不能证明线上发布版本。Vue 手写调用、脚本动态构造和远端页面需另查。
+  sourceReferences 列出 src 下 Vue 模板、脚本节点及 h/createVNode 的候选位置，conditional 需核实际分支。
+  unresolved 只列未解析的动态选择，不能计入指定类型命中。目录缺项时无法据此还原原组件导出名。
+  packageVersion 取本地组件包。远端页面、间接转发和运行时拼接需另核，不能据此确认线上版本或批准停用。
 
 ClassModel 全量门禁 (verify:class-model:full)
   generate:class-model-surface → verify-class-model-guide-json-schema.mjs → verify:class-model → typecheck

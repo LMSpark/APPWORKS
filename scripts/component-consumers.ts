@@ -1,9 +1,10 @@
 /**
  * @module scripts/component-consumers
  * 职责：按组件类型定位源码配置页中的候选引用，供组件变更和停用前复核。
- * 边界：只读工作区与生成清单，动态生成、Vue 调用和线上发布需另验。
+ * 边界：只读工作区与生成清单，动态生成和线上发布需另验。
  * AI用途：用文件摘要和 JSON Pointer 回到原配置核对成员，不输出业务参数值。
  */
+import { componentSourceReferences } from './lib/component-source-references'
 import { createHash } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -84,8 +85,25 @@ export async function inspectComponentConsumers(root: string, type: string) {
       matches,
     })
   }
+  const names = [...new Set(entries.map(entry => entry.component.name).filter(name => name !== undefined))]
+  const sources = globSync('src/**/*.{vue,js,ts}', { cwd: root }).filter(file => !file.endsWith('.d.ts')).sort()
+  const sourceReferences = []
+  const unresolved = []
+  for (const file of sources) {
+    const bytes = readFileSync(resolve(root, file))
+    const locations = componentSourceReferences(file, bytes.toString('utf8'), { type, names })
+    if (!locations.length) continue
+    const info = { file: file.replaceAll('\\', '/'), sha256: createHash('sha256').update(bytes).digest('hex') }
+    const hits = locations.filter(item => item.kind !== 'dynamic')
+    const review = locations.filter(item => item.kind === 'dynamic')
+    if (hits.length) sourceReferences.push({ ...info, hits })
+    if (review.length) unresolved.push({ ...info, review })
+  }
   return {
-    scope: 'src/**/rule.json',
+    scope: 'src/**/rule.json + Vue/JS/TS',
+    scannedSources: sources.length,
+    sourceReferences,
+    unresolved,
     type,
     packageVersion: pkg['version'],
     catalogued: entries.length > 0,

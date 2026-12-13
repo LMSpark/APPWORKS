@@ -108,12 +108,17 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['requirementChanged', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
     let approvalStatus = ''
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
+      if (mode === 'treeChanged') {
+        command.editor.project.replaceProjectInfo({description: '同步后需求'})
+        if (command.isPlanningCurrent?.() !== false) throw new Error('未阻止过期请求')
+        throw new Error('需求已变化，请重新确认')
+      }
       const pending = mode === 'reopen' || mode === 'disposed' ? command.beforeFunctionCall?.({
         moduleId:'projectPlanning', moduleInstanceId:'original', instanceId:'original', toolName:'model_script', args:{},
       }) : undefined
@@ -139,10 +144,16 @@ describe('DevState 页面文件闭环', () => {
       if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
       if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
       const run = state.runProjectPlanningDocumentImportAi()
+      if (mode === 'requirementChanged') project.replaceProjectInfo({description: '改为派单后复核'})
       if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
       await run
       if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
-      expect(runner).toHaveBeenCalledTimes(mode === 'unbound' || mode === 'pageBusy' ? 0 : 1)
+      expect(runner).toHaveBeenCalledTimes(mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
+      if (mode === 'requirementChanged') {
+        expect(project.readProjectPlanningInput().requirement).toBe('改为派单后复核')
+        expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
+      }
+      if (mode === 'treeChanged') expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
       expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(mode !== 'saved')
       expect(state.projectPlanningAiRunning.value).toBe(false)
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划完成'))).toBe(mode === 'saved')

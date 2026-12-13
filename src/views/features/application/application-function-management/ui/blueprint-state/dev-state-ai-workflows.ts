@@ -354,31 +354,46 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const workspace = options.currentEditor.value
     const scope = options.currentScopeKey()
     const dialog = planningDialogRevision.value
-    const attachmentRef = workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim()
+    const project = workspace.project
+    const revision = project.revision
+    const material = project.readProjectPlanningInput()
+    const attachmentRef = material.planningAttachmentRef?.trim()
+    const ownerGeneration = options.ownerSession.generation
     if (!attachmentRef || attachmentRef !== options.projectPlanningAttachmentRef.value.trim()) {
       options.addStatus('请先核对当前项目已绑定的策划文档', 'warning')
       return
     }
     const isPlanningCurrent = (): boolean => dialog === planningDialogRevision.value &&
       options.projectPlanningDocumentImportDialogVisible.value && options.currentEditor.value === workspace &&
+      workspace.project === project && options.ownerSession.generation === ownerGeneration &&
       options.currentScopeKey() === scope && options.projectPlanningAttachmentRef.value.trim() === attachmentRef &&
       workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim() === attachmentRef
 
+    // 运行器同步正式树后接管版本核对，准备阶段不能把后改的需求交给原请求。
+    const canPrepare = (): boolean => {
+      if (!isPlanningCurrent()) return false
+      if (project.revision === revision && project.readProjectPlanningInput().requirement === material.requirement) return true
+      options.addStatus('需求或蓝图已变化，请重新确认后再生成', 'warning')
+      return false
+    }
+
     options.projectPlanningAiRunning.value = true
-    const approvals = bindApprovals(isPlanningCurrent)
+    const matchesRequest = (): boolean => isPlanningCurrent() &&
+      project.readProjectPlanningInput().requirement === material.requirement
+    const approvals = bindApprovals(matchesRequest)
     options.projectPlanningAiRunRevision.value += 1
     try {
       await nextTick()
-      if (!isPlanningCurrent()) return
+      if (!canPrepare()) return
       options.addStatus('AI 开始读取项目策划附件并生成项目蓝图...', 'info')
       const planningDataView = await options.loadBlueprintWorkspaceDataView()
-      if (!isPlanningCurrent()) return
+      if (!canPrepare()) return
       await planningDataView.loadProjectTree()
-      if (!isPlanningCurrent()) return
+      if (!canPrepare()) return
       const result = await runProjectPlanningAiSession({
         planningAttachmentRef: attachmentRef,
         editor: workspace,
-        isPlanningCurrent,
+        isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
         adapter: options.projectPlanningAdapter,
         beforeFunctionCall: approvals.beforeFunctionCall,

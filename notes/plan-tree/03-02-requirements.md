@@ -49,6 +49,8 @@
 
 ## 验收标准
 
+2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L373)及[需求变化反例](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L110)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
+
 2026-12-13 第九十二批核[删除派发前的执行域变化](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L328)。原查询仍有效时撤销本次未发出的删除，恢复原版本行。若已重新查询，则旧操作不能清除新查询下同键行的待删除标记。[两项页面反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L780)均要求零派发。
 
 2026-12-13 第九十一批核新增历史版本。[正文保存后和版本派发前](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L389)核对原节点、清洗后正文、上传状态和创建意图。取消、出现新编辑或图片待处理时停止派发，撤回本次未提交的版本行，保留已保存正文及后续编辑。[五项反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L725)含处理图片后重新确认，正文只保存一次。

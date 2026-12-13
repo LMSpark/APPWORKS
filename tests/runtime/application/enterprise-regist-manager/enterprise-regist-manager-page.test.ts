@@ -1399,3 +1399,39 @@ it('撤销应用授权只提交原关系、撤销值和已确认说明', async (
   expect(backend.saves).toHaveLength(1)
   expect(backend.saves[0]?.changed).toEqual([{id: 'AUTH-SECOND', authorized: 0, description: '本次撤销'}])
 })
+
+it.each(['编辑', 'enterprise_id', 'nav_id', 'parent_nav_id', 'authorized'])('模块取消保存前待删除记录改为 %s 时零派发', async change => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const {runtime, backend} = fixture
+  await openModuleAuthorization(fixture)
+  const view = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)
+  const dataSet = view?.dataSet
+  if (!view || !dataSet) throw Error('缺少原模块关系视图')
+  const save = dataSet.saveRecord.bind(dataSet)
+  const dispatch = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+    const id = args[1]
+    const snapshot = view.dirtyTracking.getPendingDeleteSnapshot(id)
+    if (!snapshot) throw Error('未取得待删除的模块关系')
+    if (change === '编辑') {
+      view.discardPendingChanges([id])
+      view.updateEditingValue(id, 'description', '后来的编辑')
+    } else snapshot[change] = change === 'authorized' ? 0 : 'OTHER'
+    return save(...args)
+  })
+  await clickDialogAction('取消授权')
+  await clickDialogAction('确定')
+  expect(dispatch).toHaveBeenCalledOnce()
+  expect(backend.saves).toHaveLength(0)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).not.toContain('已取消模块授权')
+  expect(document.body.textContent).toContain('原模块授权删除目标已变化')
+  if (change === '编辑') {
+    expect(view.getEditingRow('MODULE-SECOND')?.['description']).toBe('后来的编辑')
+    return
+  }
+  expect(view.dirtyTracking.isPendingDelete('MODULE-SECOND')).toBe(false)
+  const original = view.rows.find(row => row['id'] === 'MODULE-SECOND')
+  expect(original).toMatchObject({enterprise_id:'E-SECOND', nav_id:'CHILD', parent_nav_id:'PARENT', authorized:1})
+  if (!original) throw Error('缺少重新读取的授权关系')
+  expect(() => view.captureReadRow(original, ['id', 'nav_id'])()).not.toThrow()
+})

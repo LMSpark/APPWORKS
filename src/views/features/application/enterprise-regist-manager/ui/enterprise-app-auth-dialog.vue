@@ -294,7 +294,7 @@ async function commit(view: DataView, operation: AuthorizationSave, assertTarget
   const {id} = operation
   const dataSet = view.dataSet
   if (!dataSet) throw new Error('授权视图未接入数据空间')
-  const deleting = view.dirtyTracking.isPendingDelete(id)
+  const deletion = operation.module && view.dirtyTracking.getPendingDeleteSnapshot(id)
   let receipt: DataSetSaveChangesViewResult | undefined
   try {
     const result = await saveAuthorizationRelation(view, id, () => {
@@ -313,7 +313,9 @@ async function commit(view: DataView, operation: AuthorizationSave, assertTarget
       error.value = '保存结果未知，请核验原授权结果'
     } else {
       error.value = '保存失败：' + (cause instanceof Error ? cause.message : String(cause))
-      if (deleting) {
+      // 首派检查可早于保存日志建立。只撤回本次删除，保留后来替换的草稿。
+      if (deletion && view.dirtyTracking.getPendingDeleteSnapshot(id) === deletion) view.discardPendingChanges([id])
+      if (deletion && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()) {
         // 本地还原的删除快照不提供新的原行证明，下一次人工提交前先按原视图读取。
         try {
           assertAuthorizationOwner(view, (operation.application ?? operation.module).enterpriseId)
@@ -488,9 +490,21 @@ function cancelModule(node: DataRow): Promise<void> {
       throw new Error('原模块授权关系已变化或不可删除')
     }
     const id = pk(modules, relation)
+    const parentId = relation['parent_nav_id'], authorized = relation['authorized']
     await modules.removeRow(id)
-    try {assertParent()} catch (cause) {modules.discardPendingChanges([id]); throw cause}
-    await commit(modules, {id, success: '已取消模块授权', module}, () => {assertParent(); readModules()})
+    const deletion = modules.dirtyTracking.getPendingDeleteSnapshot(id)
+    const assertDeletion = () => {
+      assertParent()
+      readModules()
+      if (!deletion || !modules.dirtyTracking.isPendingDelete(id) || modules.dirtyTracking.getPendingDeleteSnapshot(id) !== deletion
+        || deletion[modules.primaryKey] !== id || deletion['enterprise_id'] !== module.enterpriseId || deletion['nav_id'] !== module.navId
+        || deletion['parent_nav_id'] !== parentId || deletion['authorized'] !== authorized) throw Error('原模块授权删除目标已变化，请重新办理')
+    }
+    try {assertDeletion()} catch (cause) {
+      if (deletion && modules.dirtyTracking.getPendingDeleteSnapshot(id) === deletion) modules.discardPendingChanges([id])
+      throw cause
+    }
+    await commit(modules, {id, success: '已取消模块授权', module}, assertDeletion)
   })
 }
 function close(): void {

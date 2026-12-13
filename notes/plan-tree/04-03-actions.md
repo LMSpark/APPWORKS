@@ -44,13 +44,15 @@
 
 ## 验收标准
 
-2026-12-13 第 210 批（04-03-02，本地验证）。[缓存标签](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L338)按事件固定本次激活期，[数组处理](../../packages/spark-component/src/page/binding/bind-normalize.ts#L90)逐项复核。切走或返回后，失效的确认和取消均不得跳转或再弹窗。保留原实例，重新点击可以正常进入。[静态页联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L12)覆盖后台、返回、取消、连续动作和零场景请求。脚本内部异步续办另核。
+2026-12-13 第 211 批（04-03-02，本地验证）。[脚本上下文](../../packages/spark-component/src/page/context/buildPageContext.ts#L89)在弹窗、实体选择和文件浏览前后复核标签激活期及原页面代次。[事件调用](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L286)只消化本次装载专有的交互过期错误。[联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L12)覆盖确认后提示与跳转、切走、切回取消、重载及关闭。[上下文测试](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L39)核正常错误原样返回、信号中止及失效后零新增调用。已发上传、业务命令仍按原调用处理。
+
+2026-12-13 第 210 批（04-03-02，本地验证）。[缓存标签](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L347)按事件固定本次激活期，[数组处理](../../packages/spark-component/src/page/binding/bind-normalize.ts#L90)逐项复核。切走或返回后，失效的确认和取消均不得跳转或再弹窗。保留原实例，重新点击可以正常进入。[静态页联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L12)覆盖后台、返回、取消、连续动作和零场景请求。脚本内部异步续办另核。
 
 2026-12-13 第 209 批（04-03-02，本地验证）。[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L265)按路径及具名参数区分同一节点、同一工具的不同对象。[来源到详情联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L338)通过声明式导航仅传原可读键，宿主按节点声明注入 TARGET@Records@detail，核实际查询过滤、输入、返回行和写入限制。A/B?# 与 0 分别独立装配，关闭前者保留后者，重开重新查询。覆盖提供或省略当前路由读取器两种模式。宿主映射与 HTTP 为夹具，[节点参数正式来源](03-03-03-02-node-invocation.md#验收标准)与实服回读仍待核实。
 
 2026-12-13 第 208 批（04-03-02，本地验证）。[动态路径来源](../../packages/spark-component/src/page/actions/action-executor.ts#L186)由 dataViewKey 或已绑定容器指定，使用原查询的可读标量字段。触发行优先，无事件行和作用域行时才取当前行。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L656)预先捕获各自目标，执行时只复核所选分支。[行与字段用例](../../tests/ui/component/zero-code-events.test.ts#L496)覆盖同键副本、隐藏与脱敏、换行、重查、改值和事件包装。静态路径无需视图。尚未验证目标页正式查询。
 
-2026-12-13 第 207 批（04-03-02，本地验证）。[页面事件](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L343)持有原调用检查，[宿主确认](../../packages/spark-component/src/page/services/buildPageService.ts#L255)区分确认、取消与关闭。重载、替换或卸载后旧分支不再跳转。[路径参数](../../packages/spark-component/src/page/actions/action-executor.ts#L208)按标量编码，保留零与 false，缺项、对象、内部字段及无效参数不跳转，路由失败不续办。[静态页面实挂](../../tests/runtime/page/page-dialog-navigation.test.ts#L12)核对目标和零场景加载，[导航对照](../../tests/ui/component/zero-code-events.test.ts#L466)核对参数与结果。尚需核对动态来源的字段可读性、弹窗对象引用与目标重查。
+2026-12-13 第 207 批（04-03-02，本地验证）。[页面事件](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L352)持有原调用检查，[宿主确认](../../packages/spark-component/src/page/services/buildPageService.ts#L255)区分确认、取消与关闭。重载、替换或卸载后旧分支不再跳转。[路径参数](../../packages/spark-component/src/page/actions/action-executor.ts#L208)按标量编码，保留零与 false，缺项、对象、内部字段及无效参数不跳转，路由失败不续办。[静态页面实挂](../../tests/runtime/page/page-dialog-navigation.test.ts#L12)核对目标和零场景加载，[导航对照](../../tests/ui/component/zero-code-events.test.ts#L466)核对参数与结果。尚需核对动态来源的字段可读性、弹窗对象引用与目标重查。
 
 2026-12-13 第 206 批（04-03-01，本地验证）。[删除动作](../../packages/spark-component/src/page/actions/action-data.ts#L282)复核原查询、绑定和触发行，逐笔比对剩余选择。切域、换行、同键替换或批末选择变化不再显示原结果或执行后继动作。[十二项回执场景](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L795)与[确认和取消](../../tests/ui/component/zero-code-events.test.ts#L583)验证本地删除和页面反馈，未验实服。
 

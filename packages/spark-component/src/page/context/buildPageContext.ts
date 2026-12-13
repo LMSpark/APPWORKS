@@ -41,6 +41,8 @@ type PageContextDeps = {
     invoke(name: string, input: unknown, signal: AbortSignal): unknown
   }>
   signal: AbortSignal
+  /** 固定发起弹窗的标签激活期，停用或重载后丢弃原结果。 */
+  captureInteraction?: () => () => void
     /** page Route 字段。 */
 pageRoute: PageRoute
     /** page Container 字段。 */
@@ -84,6 +86,16 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
     for (const id of intervals) window.clearInterval(id)
     timeouts.clear(); intervals.clear()
   }, { once: true })
+  async function interact<T>(open: () => Promise<T>): Promise<T> {
+    const checkActivation = deps.captureInteraction?.()
+    const check = () => { checkActivation?.(); assertCurrent() }
+    check()
+    try {
+      return await open()
+    } finally {
+      check()
+    }
+  }
   const inputs = pageRuntime.call.pageInputs ?? Object.freeze({})
   const scriptConsole = createScriptConsole()
   const componentAccess = createComponentAccess(deps.getComponentRegistry)
@@ -104,18 +116,15 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       get inputs() { assertCurrent(); return inputs },
       async copyText(text) { assertCurrent(); await pageService.copyText(text); assertCurrent() },
       showMessage(...args) { assertCurrent(); pageService.showMessage(...args) },
-      async showConfirm(...args) { assertCurrent(); const value = await pageService.showConfirm(...args); assertCurrent(); return value },
-      async showPrompt(...args) { assertCurrent(); const value = await pageService.showPrompt(...args); assertCurrent(); return value },
-      async showAlert(...args) { assertCurrent(); await pageService.showAlert(...args); assertCurrent() },
-      async showDialog(...args) { assertCurrent(); const value = await pageService.showDialog(...args); assertCurrent(); return value },
-      async selectEntities(options) {
-        assertCurrent()
+      showConfirm(...args) { return interact(() => pageService.showConfirm(...args)) },
+      showPrompt(...args) { return interact(() => pageService.showPrompt(...args)) },
+      showAlert(...args) { return interact(() => pageService.showAlert(...args)) },
+      showDialog(...args) { return interact(() => pageService.showDialog(...args)) },
+      selectEntities(options) {
         const signal = options.signal ? AbortSignal.any([deps.signal, options.signal]) : deps.signal
-        const value = await pageService.selectEntities({...options, signal})
-        assertCurrent()
-        return value
+        return interact(() => pageService.selectEntities({...options, signal}))
       },
-      async browseFiles(...args) { assertCurrent(); const value = await pageService.browseFiles(...args); assertCurrent(); return value },
+      browseFiles(...args) { return interact(() => pageService.browseFiles(...args)) },
       async uploadFiles(...args) { assertCurrent(); const value = await pageService.uploadFiles(...args); assertCurrent(); return value },
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
       navigate(...args) { assertCurrent(); pageService.navigate(...args) },

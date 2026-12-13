@@ -247,7 +247,12 @@ async function loadConfig():Promise<void> {
   }
   sparkProvide(PAGE_RUNTIME,runtime)
   const host = props.host ? toRaw(props.host) : undefined
+  const expiredInteraction=new Error('PAGE_RUNTIME_STALE: 原页面交互已结束')
   pageContext=buildPageContext({pageRuntime:runtime,signal,pageRoute:route,pageContainer,pageService,
+   captureInteraction(){
+    const initial=activation
+    return ()=>{if(initial===undefined || initial!==activation || !current())throw expiredInteraction}
+   },
    ...(host ? {host:{
     runtime: toRaw(host.runtime),
     assertCurrent() {
@@ -277,7 +282,11 @@ async function loadConfig():Promise<void> {
    const fn=currentFunctions[name];if(!fn)return undefined
    try {
     const result=fn(...args)
-    if(isPromiseLike(result))return Promise.resolve(result).then(value=>{if(current())invalidate();return value},errorLike=>{if(current())report('script-function',runtime,errorLike);throw errorLike})
+    if(isPromiseLike(result))return Promise.resolve(result).then(value=>{if(current())invalidate();return value},errorLike=>{
+     if(errorLike===expiredInteraction)return undefined
+     if(current())report('script-function',runtime,errorLike)
+     throw errorLike
+    })
     invalidate();return result
    }catch(errorLike){if(current())report('script-function',runtime,errorLike);throw errorLike}
   }

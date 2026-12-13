@@ -9,7 +9,7 @@ import { isRecord } from '@spark-appworks/spark-utils'
 const routeSnapshot = {path:'/pages/test',fullPath:'/pages/test',name:'test',params:{},query:{},hash:''}
 
 describe('static page dialog navigation', () => {
-  it.each(['confirm','cancel','close','reload','replace','unmount','background','return','return-cancel','sequence'])('routes a dialog result only to its original page across %s', async mode => {
+  it.each(['confirm','cancel','close','reload','replace','unmount','background','return','return-cancel','sequence','script-background','script-return-cancel','script-reload','script-unmount'])('routes a dialog result only to its original page across %s', async mode => {
     const router = createRouter({history:createMemoryHistory(), routes:['/pages/test','/accepted','/cancelled'].map(path=>({
       path, component:defineComponent({render:()=>h('div')}),
     }))})
@@ -18,24 +18,33 @@ describe('static page dialog navigation', () => {
     const loadScenario = vi.fn()
     let finish!: (choice: boolean | string) => void
     const confirm = vi.fn(() => new Promise<boolean | string>(resolve => {finish = resolve}))
-    const cached = ['background','return','return-cancel','sequence'].includes(mode)
+    const script = mode.startsWith('script-')
+    const lifecycle = mode.replace('script-', '')
+    const alert = vi.fn(async()=>undefined)
+    const cached = ['background','return','return-cancel','sequence'].includes(lifecycle)
     const visible = ref(true)
     const makePage = () => {
       const tool = markRaw(new PageTool({pageId:'dialog'}))
       const dialog = {action:'confirm',message:'继续？',
         onConfirm:{action:'navigate',path:'/accepted'},onCancel:{action:'navigate',path:'/cancelled'}}
-      const onClick = mode === 'sequence' ? [{action:'confirm',message:'继续？'},dialog] : dialog
+      const onClick = script ? 'askUser' : mode === 'sequence' ? [{action:'confirm',message:'继续？'},dialog] : dialog
       tool.hydrateFileText('rule.json', JSON.stringify([
         {type:'button',props:{class:'open-confirm',onClick},children:['继续']},
       ]))
-      tool.hydrateFileText('script.js','')
+      tool.hydrateFileText('script.js',script ? `
+        async function askUser() {
+          const ok = await $page.showConfirm('继续？')
+          await $page.showAlert('决定已返回')
+          $page.navigate(ok ? '/accepted' : '/cancelled')
+        }
+      ` : '')
       tool.hydrateFileText('style.css','')
       tool.markLoaded()
       const runtime = markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario}))
       runtimes.push(runtime)
       return runtime
     }
-    const props = {pageRuntime:makePage(),routeSnapshot,confirmService:{confirm,alert:async()=>undefined}}
+    const props = {pageRuntime:makePage(),routeSnapshot,confirmService:{confirm,alert}}
     const tabs = defineComponent({inheritAttrs:false,setup:()=>()=>h(KeepAlive,null,{
       default:()=>visible.value ? h(SparkPageRenderer,props) : null,
     })})
@@ -44,9 +53,9 @@ describe('static page dialog navigation', () => {
       await flushPromises()
       await wrapper.get('.open-confirm').trigger('click')
       expect(confirm).toHaveBeenCalledOnce()
-      if (mode === 'unmount') wrapper.unmount()
+      if (lifecycle === 'unmount') wrapper.unmount()
       if (mode === 'replace') await wrapper.setProps({pageRuntime:makePage()})
-      if (mode === 'reload') {
+      if (lifecycle === 'reload') {
         const exposed = wrapper.vm.$.exposed
         if (!isRecord(exposed)) throw Error('missing page methods')
         if (typeof exposed['reload'] !== 'function') throw Error('missing reload')
@@ -55,14 +64,15 @@ describe('static page dialog navigation', () => {
       if (cached) {
         visible.value = false
         await flushPromises()
-        if (mode !== 'background') {
+        if (lifecycle !== 'background') {
           visible.value = true
           await flushPromises()
         }
       }
       const push = vi.spyOn(router,'push')
-      finish(mode === 'close' ? 'close' : !['cancel','return-cancel'].includes(mode))
+      finish(mode === 'close' ? 'close' : !['cancel','return-cancel'].includes(lifecycle))
       await flushPromises()
+      expect(alert).not.toHaveBeenCalled()
       if (['confirm','cancel','close'].includes(mode)) {
         const expected = mode === 'confirm' ? '/accepted' : '/cancelled'
         expect(push).toHaveBeenCalledExactlyOnceWith(expected)
@@ -82,11 +92,12 @@ describe('static page dialog navigation', () => {
           finish(true)
           await flushPromises()
         }
+        if (script) expect(alert).toHaveBeenCalledOnce()
         expect(push).toHaveBeenCalledExactlyOnceWith('/accepted')
       }
       expect(loadScenario).not.toHaveBeenCalled()
     } finally {
-      if (mode !== 'unmount') wrapper.unmount()
+      if (lifecycle !== 'unmount') wrapper.unmount()
       for (const runtime of runtimes) if (!runtime.destroyed) runtime.dispose()
     }
   })

@@ -36,3 +36,22 @@ it('does not dispatch a host command from a preview even when a host is supplied
     expect(invoke).not.toHaveBeenCalled()
   } finally {runtime.dispose()}
 })
+
+it('preserves current dialog errors and checks page expiry even with a tab guard', async () => {
+  const runtime = new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:vi.fn()})
+  const controller = new AbortController()
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const failure = new Error('dialog unavailable')
+  const showAlert = vi.fn(async () => { throw failure })
+  const context = buildPageContext({pageRuntime:runtime,signal:controller.signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},
+    pageService:{...buildPageService(router),showAlert},captureInteraction:()=>()=>undefined})
+  try {
+    await expect(context.$page.showAlert('first')).rejects.toBe(failure)
+    const pending = context.$page.showAlert('second')
+    controller.abort()
+    await expect(pending).rejects.toThrow('PAGE_RUNTIME_STALE')
+    await expect(context.$page.showAlert('third')).rejects.toThrow('PAGE_RUNTIME_STALE')
+    expect(showAlert).toHaveBeenCalledTimes(2)
+  } finally {runtime.dispose()}
+})

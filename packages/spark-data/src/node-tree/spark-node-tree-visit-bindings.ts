@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-visit-bindings
- * 递归收集 SparkNode 树中的 DataView 绑定键。
+ * 职责：递归访问组件树中声明的数据视图绑定键。
+ * 边界：只收集引用，不创建视图或推导用户权限。
+ * AI用途：检查页面所需视图是否在调用场景中逐项装配。
  */
 import { parseDataViewKey } from '../core/data-view-key.js'
 import { isSparkNode, type SparkNode } from './spark-node.js'

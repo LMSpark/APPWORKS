@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:core/save-recovery-evidence
+ * 职责：按派发对象登记文件删除确认并计算保存恢复摘要。
+ * 边界：相同目标的新请求不能继承旧派发的证明，摘要本身不确认写入。
+ * AI用途：核查未知结果恢复时比对的原始值及删除证明。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 
 // The dispatched change object is the identity. Reusing a target or query never reuses its proof.

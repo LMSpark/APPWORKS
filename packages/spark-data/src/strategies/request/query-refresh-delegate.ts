@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-refresh-delegate
  * 职责：沿原查询链刷新视图，并在有未保存修改、未确认提交或在途操作时合并延期、处理结束后自动执行一次；独占延期刷新登记。
  * 边界：不持有请求代次与结果；读取与窄写入均经 QueryRequestHost。刷新与读取沿 DataView 的公开成员，监视它们的调用方仍然生效。
+ * AI用途：检查编辑或待核验提交期间的延期刷新何时恢复或失效。
  */
 
 import { toError } from '@spark-appworks/spark-utils'
@@ -25,6 +26,7 @@ export class QueryRefreshDelegate {
   #refreshRequest: DataViewRefreshRequest | undefined
   #refreshScheduled = false
 
+  /** 连接视图请求状态与范围检查，供合并延期刷新时核对来源。 */
   constructor(
     private readonly host: QueryRequestHost,
     private readonly scope: QueryScopeDelegate,

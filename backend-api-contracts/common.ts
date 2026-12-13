@@ -1,4 +1,10 @@
 /**
+ * @module backend-api-contracts/common
+ * 职责：声明多个控制器共用的原始 JSON 请求和响应类型。
+ * 边界：保留服务端字段名，类型声明不证明当前部署已经实现对应操作。
+ * AI用途：核对登录、消息和数据接口的公共参数及响应外壳。
+ */
+/**
  * lowcode-jdk17 后端原始 JSON 契约 —— 公共类型定义。
  *
  * 本文件汇总后端各控制器共用的请求体、响应外壳、枚举与流程相关 DTO，
@@ -178,6 +184,7 @@ export interface Login {
   token?: string;
 }
 
+/** 登录请求沿用服务端字段名称的只读输入，不能当作已认证会话。 */
 export type LowcodeLoginWireInput = Readonly<Login>
 
 /** lowcode 登录成功 wire 结果；userinfo/entinfo 仍是后端原始对象。 */

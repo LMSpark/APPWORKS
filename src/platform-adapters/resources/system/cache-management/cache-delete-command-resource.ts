@@ -2,15 +2,19 @@
  * @module app:lowcode/resources/system/cache-management/cache-delete-command-resource
  * 职责：捕获原缓存行的单键删除意图，沿原命令DataView提交和保留未知结果。
  * 边界：不改列表权限、不构造缓存主键、不重放未知命令；校验快照不是可编辑数据真源。
+ * AI用途：定位原缓存行的删除权限、单次派发与未知回执核验。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {DataSpaceModelCommandNotDispatchedError} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '@/platform-adapters/api'
+/** 同实例列表、命令定义及当次执行域检查。 */
 type Options=Readonly<{list:DataView;definition:DataView;runtime:Pick<DataSpaceRuntimeApi,'executeModelCommand'>;resourceId:string;assertCurrent:()=>void}>
 type Intent={key:string;row:DataRow;assertRead:()=>void;attempt:DataSetCommandAttempt}
 class CacheDeleteUnknown extends Error{}
+/** 逐命令保留原行与派发状态，未知结果只允许核验。 */
 export class CacheDeleteCommandResource{
+ /** 接收本次装配的缓存资源，绑定时再校验视图归属。 */
  constructor(private readonly input:Options){}
  /** 绑定已经由pagedata装配的命令视图，不创建表、查询或第二保存入口。 */
  binding(command:DataView):BindCommandSubmitOptions{
@@ -57,7 +61,8 @@ export class CacheDeleteCommandResource{
      const result=await runtime.executeModelCommand(definition,{key:intent.key});guard()
      const item=result.rows[0]
      if(result.rows.length!==1||!item||result.readFieldAccess(item,'Code')!=='visible'||result.readFieldAccess(item,'Type')!=='visible'
-      ||String(item['Code'])!=='200'||String(item['Type']).toLowerCase()!=='success')throw Error('缓存服务未返回可确认的单键删除回执')
+      ||(item['Code']!==200&&item['Code']!=='200')
+      ||typeof item['Type']!=='string'||item['Type'].toLowerCase()!=='success')throw Error('缓存服务未返回可确认的单键删除回执')
      intent.attempt.confirm();return receipt(row)
     }catch(cause){
      if(cause instanceof DataSpaceModelCommandNotDispatchedError||cause instanceof LowcodeApiError&&[401,403,404].includes(cause.code)){intent.attempt.reset();throw cause}

@@ -1,6 +1,8 @@
 /**
- * 组织原档案的正式单行保存共用实际派发校验。
- * 业务入口负责原行键、查询范围及允许改动的字段。
+ * @module app:platform-adapters/resources/system/organization/organization-record-save
+ * 职责：组织原档案的正式单行保存共用实际派发校验。
+ * AI用途：追踪组织档案原查询到实际派发的范围复核，避免复用失效的保存上下文。
+ * 边界：业务入口负责原行键、查询范围及允许改动的字段。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 

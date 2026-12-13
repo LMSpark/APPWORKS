@@ -99,6 +99,9 @@ async function readBack(): Promise<void> {
     if (!saved || !submitted || !view.isCompleteResult(1)
       || view.getPkKey(saved) !== props.recordId) throw Error('未读取到唯一的原记录')
     view.captureReadRow(saved, [view.primaryKey, ...Array.from(submitted.keys(), field => field.name)])()
+    if ([...submitted.keys()].some(field => !Object.hasOwn(saved, field.name) || saved[field.name] === undefined)) {
+      throw Error('原记录未返回全部提交字段')
+    }
     if ([...submitted].some(([field, value]) => normalizeValue(field, saved[field.name]) !== value)) {
       throw Error(`${spec.recordName}与本次提交不一致`)
     }

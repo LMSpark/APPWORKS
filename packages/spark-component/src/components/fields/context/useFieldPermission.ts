@@ -60,6 +60,7 @@ formatDisplay?: (value: unknown) => string
 /** 源字段内 JSON 成员的定位。 */
 export type FieldMemberRef = Readonly<{path: DataFieldMemberPath; format: DataFieldMemberFormat}>
 
+/** 标准字段绑定属性的可选输入。读取时解析当前成员，字段访问结果仍取自原查询。 */
 type FieldMemberPropsSource = Readonly<{[K in keyof SparkFieldMemberProps]?: SparkFieldMemberProps[K] | undefined}>
 
 /** 由声明 SparkFieldMemberProps 的组件属性得到成员定位；未配置 valuePath 时返回 undefined。 */

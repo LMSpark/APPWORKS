@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:data-view/data-view-query-scope
  * 职责：为独立回读、存在性和引用核对提供一次性命名查询视图的创建与释放。
  * 边界：只复用源视图所属DataTable的查询owner和配置，不复制行、选择、草稿或权限；视图不得在使用结束后继续持有。
+ * AI用途：检查独立回读如何定位命名视图，确认临时查询何时释放。
  */
 import type { DataView } from './data-view'
 

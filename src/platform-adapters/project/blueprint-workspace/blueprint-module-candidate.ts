@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-module-candidate
  * 职责：核对模块候选身份和允许覆盖的内容字段，并准备根模块新增字段。
  * 边界：不写 DataView，不分配与现有行冲突的身份。
+ * AI用途：生成根模块候选时先区分稳定身份字段和可覆盖的内容字段。
  */
 
 /** Stable module identity and wire payload read from one exact candidate DataView row at dispatch. */
@@ -9,6 +10,13 @@ export type BlueprintModuleCreateCandidate = Readonly<{
   candidateId: string
   parentNodeId: string | null
   fields: Readonly<Record<string, string>>
+}>
+
+/** 蓝图模块首次创建传入完整候选。仅核验时传原键和父节点，字段从原工作区已派发记录取得，禁止补发新增。 */
+export type BlueprintModuleCommand = BlueprintModuleCreateCandidate | Readonly<{
+  verifyOnly:true
+  candidateId:string
+  parentNodeId:string|null
 }>
 
 /** addModuleNode 可由调用方覆盖的内容字段。 */

@@ -1,10 +1,19 @@
+/**
+ * @module @spark-appworks/spark-data:query/formal-owner/query/pagination
+ * 职责：按请求分页收集行集，核对总量、行键和读取上限。
+ * 边界：超过上限或读取中断不能把已取得的部分页作为完整结果。
+ * AI用途：排查跨页重复键、计数不一致及查询失效。
+ */
 import type { DataSpaceQueryPage } from '../../formal-table-contract'
 import { DEFAULT_DATA_VIEW_MAX_ROWS } from '../../data-view-query'
 
 export const DATA_SPACE_MAX_PAGE_SIZE = 1000
 
+/** 单页的原始行与待校验总量，缺少行集不表示查无数据。 */
 type DataSpacePageResponse<T> = Readonly<{rows?: readonly T[]; total?: unknown}>
+/** 完成分页一致性检查后返回的行集和总数。 */
 type DataSpacePageCollection<T> = Readonly<{rows: readonly T[]; total: number}>
+/** 分页大小、最大行数、取消信号、当前性检查及行键提取方式。 */
 type DataSpacePageCollectionOptions<T> = Readonly<{
   pageSize?: number
   maxRows?: number
@@ -12,6 +21,7 @@ type DataSpacePageCollectionOptions<T> = Readonly<{
   assertCurrent?: () => void
   key?: (row: T) => unknown
 }>
+/** 依据本次页码与页容量异步读取一页原始结果的函数。 */
 type DataSpacePageFetcher<T> = (page: DataSpaceQueryPage) => Promise<DataSpacePageResponse<T>>
 
 function isPageRows<T>(value: readonly T[] | undefined): value is readonly T[] {

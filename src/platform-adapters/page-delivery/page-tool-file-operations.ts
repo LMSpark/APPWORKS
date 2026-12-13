@@ -1,3 +1,9 @@
+/**
+ * @module app:lowcode/page-delivery/page-tool-file-operations
+ * 职责：沿页面文件视图执行创建、删除及原批恢复。
+ * 边界：已发请求保留原视图与行键，切换工作区不能把旧结果记到新目标。
+ * AI用途：追踪三文件分别确认和失败后续核的范围。
+ */
 import {listDetachedFileResourceDeletionTargets, listPendingFileResourceHistoryTargets, verifyDetachedFileResourceDeletion, type DataSet, type DataSetSaveChangesResult, type DataView} from '@spark-appworks/spark-data'
 import {PageTool, PAGE_TOOL_FILE_NAMES, ProjectToolResource, type PageToolFileName} from '@spark-appworks/spark-project-model'
 import {createPageFileDirectoryEntryView, createPageFileDirectoryView, createPageFileResourceTarget, createPageFileResourceView, isSafePageToolFileBasename,
@@ -137,6 +143,7 @@ async function loadFileForDeletion(input:PageFileOperationScope,fileName:string)
   return view
 }
 
+/** 结果待核验的单文件新增，保留原视图、行键和提交批次。 */
 type PendingPageToolFileCreate=Readonly<{fileName:PageToolFileName;viewId:string;id:string|number;batchId:string}>
 /** 本次工具命令确认的文件身份，以及仍需按原 DataSet 保存批次核验的单次新增。 */
 export type PageToolFileCreation={

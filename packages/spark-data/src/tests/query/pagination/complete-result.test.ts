@@ -1,9 +1,27 @@
 import {afterEach,expect,it} from 'vitest'
+import {DataSpaceQueryTable} from '../../../query/formal-owner/query/query-table'
 import {DataSet} from '../../../dataset/dataset'
 import {withQueryView} from '../../../data-view/data-view-query-scope'
 const dataSets:DataSet[]=[]
 afterEach(()=>dataSets.splice(0).forEach(dataSet=>dataSet.destroy()))
 type Remote={rows:number;total:number;countReported:boolean;next?:boolean}
+it.each([
+  {value: false}, {value: true}, {value: ''}, {value: '  '}, {value: []}, {value: [1]},
+  {value: '0x1'}, {value: '1e0'}, {value: -1}, {value: 0.5}, {value: '9007199254740992'},
+])('does not accept $value as a reported count', ({value}) => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+  const result = table.applyResult({Result: {data: {Count: value, Items: []}}})
+  expect(result.countReported).toBe(false)
+  expect(result.total).toBe(0)
+})
+
+it.each([0, 1, '0', ' 12 '])('preserves reported decimal count %j', value => {
+  const table = new DataSpaceQueryTable({scenarioId: 'SPACE', metaName: 'Rows'})
+  const result = table.applyResult({Result: {data: {Items: [], PageInfo: {Total: value}}}})
+  expect(result.countReported).toBe(true)
+  expect(result.total).toBe(Number(value))
+})
+
 function fixture(){
  const dataSet=DataSet.fromJson({scenarioId:'SPACE',tables:{Rows:{resourceType:'complete-test',resourceId:'complete-test',columns:[{name:'name',type:'string'}],views:{default:{pageSize:5}}}}});dataSets.push(dataSet)
  const view=dataSet.getView('Rows')!

@@ -8,8 +8,11 @@ import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {requireRecord,requestDesignResult} from '../../shared/http-record-guards.js'
 
+/** 按编码定义、节点和日期定位初始化候选值的输入。 */
 export type CodeInitializationInput=Readonly<{codeId:string;nodeId:string;date:string}>
+/** 查询服务生成的前段组合与候选值，供初始化设计使用。 */
 export class CodeInitializationClient {
+  /** 接入初始化候选读取所需的传输与作用域检查。 */
   constructor(private readonly http:HttpClientBase,
     private readonly options:Readonly<{scenarioId:string;readScope:()=>DataSpaceRequestScope}>) {}
   /** @param input 当前已保存设计、顺序段和日期。 @returns 原服务组合，权限须另外消费正式模型查询。 */

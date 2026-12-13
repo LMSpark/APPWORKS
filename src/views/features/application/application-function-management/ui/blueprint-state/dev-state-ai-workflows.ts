@@ -1,20 +1,30 @@
-import { nextTick } from 'vue'
+/**
+ * @module app:views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows
+ * 职责：在蓝图工作区调度项目策划和配置页面 AI，管理本次工具审批与逐文件候选审查。
+ * 边界：只在原工作区和文件视图有效时处理草稿。采纳不发布，取消不撤销已经提交的业务结果。
+ * AI用途：排查页面候选、并发人工改写和中断恢复时，先核对原节点、租约与文件行。
+ */
+import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
-import type { createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
-import type { PageDesignAiRunOptions } from '@/services/page-design/page-design-ai-runner'
+import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
+import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
+import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
 import {
   isProjectPlanningDocumentFile,
   uploadProjectPlanningAttachment,
 } from '@/services/project-planning/project-planning-attachments'
-import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { DataView } from '@spark-appworks/spark-data'
-import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
+import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { StatusMessage } from './dev-state-shared'
 
+/**
+ * 蓝图宿主为策划与页面编辑注入的工作区、运行状态、审批桥和正式文件操作。
+ * 当前编辑器和节点代次共同限定一次调用，异步结果不能借用后续会话的租约。
+ */
 export type DevStateAiWorkflowOptions = Readonly<{
   projectId: ComputedRef<string>
   activePageId: ComputedRef<string>
@@ -25,7 +35,10 @@ export type DevStateAiWorkflowOptions = Readonly<{
   ownerSession: BlueprintOwnerSession
   nodeSelectionRevision: { value: number }
   pageDesignAiAdapter: ReturnType<typeof createAiRunAdapter>
-  pageDesignAiRunRevision: Ref<number>
+  pageDesignAiRunning: Ref<boolean>
+  isBlueprintSaving: () => boolean
+  /** 文件 DataView 编辑或权限刷新时，重新核验原候选是否仍可审查。 */
+  externalDataViewRevision: Ref<number>
   projectPlanningAdapter: ReturnType<typeof createAiRunAdapter>
   projectPlanningAiRunning: Ref<boolean>
   projectPlanningAiRunRevision: Ref<number>
@@ -41,22 +54,77 @@ export type DevStateAiWorkflowOptions = Readonly<{
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<unknown>
 }>
 
+type PageFileReview = Readonly<{
+  description: string
+  requestId: string
+  nodeId: string
+  name: ProjectBlueprintDomain.PageToolFileName
+  before: string
+  proposed: string
+  available: () => boolean
+  decide: (decision: 'accept' | 'modified' | 'reject') => void
+}>
+
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
-  async function hydrateActivePageToolFromDataViews(pageId: string): Promise<void> {
+  let disposed = false
+  const reviews = shallowRef<readonly PageFileReview[]>([])
+  const pageAiReview = computed(() => {
+    void options.externalDataViewRevision.value
+    return reviews.value.filter(item => item.available())
+  })
+  let releaseReview: (() => void) | undefined
+  function clearReviews() {
+    releaseReview?.()
+    releaseReview = undefined
+    reviews.value = []
+  }
+  let cancelActive: (() => void) | undefined
+
+  // 决定返回前后均核对原调用。旧回调不能取消下一轮共用审批桥上的请求。
+  function bindApprovals(isCurrent: () => boolean) {
+    const reason = '原 AI 会话已失效'
+    const cancel = () => {
+      if (cancelActive !== cancel) return
+      cancelActive = undefined
+      options.aiToolApprovals.cancelPending(reason)
+    }
+    cancelActive = cancel
+    const stop = watch(isCurrent, current => { if (!current) cancel() }, { flush: 'sync' })
+    const valid = () => cancelActive === cancel && isCurrent()
+    const beforeFunctionCall: AiRunBeforeFunctionCall = async input => {
+      if (!valid()) return { status: 'abort', reason }
+      const decision = await options.aiToolApprovals.beforeFunctionCall(input)
+      return valid() ? decision : { status: 'abort', reason }
+    }
+    return { beforeFunctionCall, cancel, release: () => { stop(); cancel() } }
+  }
+
+  // 两类运行共用工具审批窗口，准备和交付期间也须保留本次占用。
+  function hasActiveWorkflow(): boolean {
+    return disposed || options.pageDesignAiRunning.value || options.projectPlanningAiRunning.value
+      || options.pageDesignAiAdapter.isRunning() || options.projectPlanningAdapter.isRunning()
+  }
+
+  async function hydrateActivePageToolFromDataViews(pageId: string, assertCurrent: () => void) {
     const workspace = options.currentEditor.value, scope = options.currentScopeKey(), page = workspace.project.getActivePage()
     if (page?.pageId !== pageId || options.activePageId.value !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑页面已切换')
+    const files = new Map<ProjectBlueprintDomain.PageToolFileName, DataView>()
     for (const fileName of options.pageFileNames) {
+      assertCurrent()
       const view = await options.loadPageToolFileDataView({ pageId, fileName })
+      assertCurrent()
       if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || options.activePageId.value !== pageId || workspace.project.getActivePage() !== page)
         throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑期间页面或项目已切换')
+      files.set(fileName, view)
       const row = view.currentRow
       if (row?.['pageId'] !== pageId || row['fileName'] !== fileName)
         throw new Error(`PAGE_TOOL_FILE_VIEW_ROW: ${fileName} 的 DataView 身份或文本无效`)
     }
     page.markLoaded()
+    return files
   }
 
-  async function runPageDesignAi(runOptions: PageDesignAiRunOptions): Promise<void> {
+  async function runPageDesignAi(runOptions: PageDesignAiRunOptions, isRequestCurrent?: () => boolean): Promise<void> {
     const pageId = options.activePageId.value.trim()
     const description = runOptions.description.trim()
     if (!pageId) {
@@ -67,32 +135,71 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       options.addStatus('请先输入 AI 编辑需求', 'warning')
       return
     }
-    if (options.pageDesignAiAdapter.isRunning()) return
+    if (hasActiveWorkflow()) return
+    if (options.isBlueprintSaving()) {
+      options.addStatus('请等待蓝图保存完成后再启动页面 AI 编辑', 'warning')
+      return
+    }
 
     const workspace = options.currentEditor.value, scope = options.currentScopeKey(), page = workspace.project.findPageTool(pageId), selectionRevision = options.nodeSelectionRevision.value
     if (!page || workspace.project.getActivePage() !== page) { options.addStatus('AI 编辑页面身份不可用', 'warning'); return }
-    let runOwner: BlueprintOwnerLease | undefined
-    let runLeaseGeneration: number | undefined
+    const runOwner = options.ownerSession.lease
+    const runLeaseGeneration = options.ownerSession.generation
     let runEnded = false
-    const assertAiTarget = () => {
+    const assertWorkspace = () => {
       if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || options.activePageId.value !== pageId
         || options.nodeSelectionRevision.value !== selectionRevision || workspace.project.findPageTool(pageId) !== page || workspace.project.getActivePage() !== page
-        || runEnded || runOwner !== undefined && (options.ownerSession.lease !== runOwner || options.ownerSession.generation !== runLeaseGeneration)) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
-      if (runOwner) options.ownerSession.assertCurrent(runOwner)
+        || disposed || options.ownerSession.lease !== runOwner || options.ownerSession.generation !== runLeaseGeneration) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
+      if (!runOwner) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑缺少正式 DataView owner租约')
+      options.ownerSession.assertCurrent(runOwner)
     }
 
-    options.pageDesignAiRunRevision.value += 1
-    await nextTick()
-
+    const assertAiTarget = () => {
+      if (runEnded) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: 本轮编辑已结束')
+      assertWorkspace()
+      if (isRequestCurrent && !isRequestCurrent()) throw new Error('需求已变化，请按当前需求重新生成')
+    }
+    if (pageAiReview.value.length) {
+      options.addStatus('请先审查上一轮页面候选', 'warning')
+      return
+    }
+    clearReviews()
+    options.pageDesignAiRunning.value = true
+    const approvals = bindApprovals(() => {
+      try { assertAiTarget(); return true } catch { return false }
+    })
+    const unsubscribe = workspace.project.subscribe(event => {
+      if (event.type === 'selection.changed' || event.type === 'blueprint.changed') approvals.cancel()
+    })
     try {
-      options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
-      await hydrateActivePageToolFromDataViews(pageId)
-      runOwner = options.ownerSession.lease
-      if (!runOwner) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑缺少正式 DataView owner租约')
-      runLeaseGeneration = options.ownerSession.generation
+      await nextTick()
       assertAiTarget()
+      options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
+      const files = await hydrateActivePageToolFromDataViews(pageId, assertAiTarget)
+      assertAiTarget()
+      const originalRows = new Map(Array.from(files, ([name, view]) => [name, view.currentRow] as const))
+      const restoreCandidate = (candidate: PageDesignAiRunResult['fileCandidates'][number]) => {
+        // 旧需求不得继续写入，但仍要按原工作区和原行撤回未采纳的候选。
+        assertWorkspace()
+        const { name, before, proposed } = candidate
+        const view = files.get(name)
+        if (!view || view.destroyed || view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== originalRows.get(name)) {
+          throw new Error(`PAGE_AI_REVIEW_STALE: ${name} 原文件已失效或提交待核`)
+        }
+        if (page.getFileText(name) === proposed) page.setFileText(name, before)
+      }
+      const restoreInterrupted = (candidates: PageDesignAiRunResult['fileCandidates']) => {
+        for (const candidate of candidates) {
+          try { restoreCandidate(candidate) } catch (error) {
+            if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
+              options.addStatus(`未恢复 ${candidate.name}，请核对原稿：${String(error)}`, 'warning')
+            }
+          }
+        }
+      }
       const result = await runPageDesignAiSession({
         ...runOptions,
+        description,
         pageId,
         editor: workspace,
         assertCurrent: assertAiTarget,
@@ -102,37 +209,104 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           await options.savePageToolFile({ pageId: targetPageId, fileName: name, submittedText: text })
         },
         adapter: options.pageDesignAiAdapter,
-        beforeFunctionCall: options.aiToolApprovals.beforeFunctionCall,
-        onAbort: options.aiToolApprovals.cancelPending,
+        beforeFunctionCall: approvals.beforeFunctionCall,
+        onAbort: approvals.cancel,
         events: {
+          onInterruptedFiles: restoreInterrupted,
           onToolCall: (record) => {
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
             options.addStatus(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },
         },
       })
-      assertAiTarget()
-      options.addStatus(
-        result.sawToolCall
-          ? `AI 已修改页面 ${pageId}，请保存`
-          : `AI 已完成页面 ${pageId} 的编辑会话`,
-        result.sawToolCall ? 'success' : 'info',
-      )
+      assertWorkspace()
+      if (isRequestCurrent && !isRequestCurrent()) {
+        restoreInterrupted(result.fileCandidates.filter(candidate => !result.savedDirtyFileNames.includes(candidate.name)))
+        throw new Error('需求已变化，请按当前需求重新生成')
+      }
+      const nodeId = result.delivery.nodeId
+      if (nodeId && result.fileCandidates.length) {
+        const items: PageFileReview[] = []
+        for (const candidate of result.fileCandidates) {
+          const { name, before, proposed } = candidate
+          const view = files.get(name)
+          const row = view?.currentRow
+          if (!view || !row || result.savedDirtyFileNames.includes(name)) continue
+          // 未采纳内容留在候选快照中，切换入口后普通保存也只能读到原稿或人工稿。
+          restoreCandidate(candidate)
+          const available = () => {
+            try {
+              assertWorkspace()
+              return !view.destroyed && !view.hasUnconfirmedSave && view.currentRow === row &&
+                view.fieldAccess(row, 'text').read === 'visible'
+            } catch { return false }
+          }
+          const item: PageFileReview = { ...candidate, description, nodeId, requestId: result.requestId, available, decide(decision) {
+            if (!reviews.value.includes(item) || !available()) return
+            try {
+              if (decision === 'accept' && isRequestCurrent && !isRequestCurrent()) {
+                options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')
+                return
+              }
+              if (decision === 'accept') result.assertReviewTarget()
+              const current = page.getFileText(name)
+              if ((decision === 'modified') !== (current !== before)) {
+                options.addStatus('请核对当前稿与 AI 候选的差异后再决定', 'warning')
+                return
+              }
+              if (decision !== 'reject' && name === 'rule.json') {
+                const node = workspace.project.findNodeById(nodeId)?.toNodeData()
+                // 生成结束时人工可能已还原工作稿，采纳前独立校验本次决定的文本。
+                const projection = new ProjectBlueprintDomain.PageTool({pageId})
+                projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
+                resolvePageToolCall(projection, node?.navigation?.target ?? '', node?.dataSpace?.scenarioId)
+              }
+              if (decision === 'accept') page.setFileText(name, proposed)
+              reviews.value = reviews.value.filter(entry => entry !== item)
+              if (!reviews.value.length) clearReviews()
+              const label = {accept:'采纳候选', modified:'保留人工修改', reject:'拒绝候选，保留原稿'}[decision]
+              options.addStatus(`${nodeId} / ${name} 本地${label}（请求 ${result.requestId}），未发布`, 'info')
+            } catch (error) { options.addStatus(String(error), 'error') }
+          } }
+          items.push(item)
+        }
+        if (items.length) {
+          releaseReview = workspace.project.subscribe(event => {
+            if (event.type === 'selection.changed' || event.type === 'blueprint.changed') clearReviews()
+          })
+          reviews.value = items
+        }
+      }
+      const pending = result.candidateFileNames.filter(name => result.dirtyFileNames.includes(name))
+      const otherDrafts = result.changedFileNames.filter(name =>
+        !result.candidateFileNames.includes(name) && result.dirtyFileNames.includes(name))
+      const saved = result.savedDirtyFileNames
+      if (saved.length) options.addStatus(`页面 ${pageId} 已保存：${saved.join('、')}`, 'success')
+      if (pending.length) options.addStatus(`页面 ${pageId} 本轮候选待审查：${pending.join('、')}`, 'warning')
+      if (otherDrafts.length) options.addStatus(`页面 ${pageId} 存在本轮脚本以外的修改，请单独核对：${otherDrafts.join('、')}`, 'warning')
+      if (!saved.length && !pending.length && !otherDrafts.length) options.addStatus(`页面 ${pageId} 本轮没有新增待保存文件`, 'info')
     } catch (error) {
-      if (options.currentEditor.value === workspace && options.currentScopeKey() === scope) options.addStatus(`AI 编辑失败: ${String(error)}`, 'error')
+      if (!disposed && options.nodeSelectionRevision.value === selectionRevision && options.currentEditor.value === workspace && options.currentScopeKey() === scope) options.addStatus(`AI 编辑失败: ${String(error)}`, 'error')
     } finally {
       runEnded = true
-      options.aiToolApprovals.cancelPending('AI 编辑会话已结束。')
-      options.pageDesignAiRunRevision.value += 1
+      unsubscribe()
+      approvals.release()
+      options.pageDesignAiRunning.value = false
     }
   }
 
+  // 同一项目、同一附件重开后仍是不同的会话。
+  const planningDialogRevision = ref(0)
+  if (getCurrentScope()) onScopeDispose(() => { disposed = true; clearReviews(); cancelActive?.(); planningDialogRevision.value++ })
+
   function openProjectPlanningDocumentImportDialog(): void {
-    options.projectPlanningAttachmentRef.value = options.project.projectInfo.planningAttachmentRef ?? ''
+    planningDialogRevision.value++
+    options.projectPlanningAttachmentRef.value = options.project.readProjectPlanningInput().planningAttachmentRef ?? ''
     options.projectPlanningDocumentImportDialogVisible.value = true
   }
 
   function closeProjectPlanningDocumentImportDialog(): void {
+    planningDialogRevision.value++
     options.projectPlanningDocumentImportDialogVisible.value = false
     options.projectPlanningDocumentFileName.value = ''
   }
@@ -147,6 +321,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       options.addStatus('请选择 .docx 格式的项目策划文档', 'warning')
       return
     }
+    if (options.projectPlanningDocumentUploading.value || options.projectPlanningAiRunning.value ||
+      !options.projectPlanningDocumentImportDialogVisible.value) return
+    const dialog = planningDialogRevision.value
+    const workspace = options.currentEditor.value
+    const current = (): boolean => dialog === planningDialogRevision.value && workspace === options.currentEditor.value
     options.projectPlanningDocumentUploading.value = true
     options.projectPlanningDocumentFileName.value = file.name
     try {
@@ -154,11 +333,15 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         projectId: options.projectId.value,
         file,
       })
-      options.projectPlanningAttachmentRef.value = result.planningAttachmentRef
+      if (!current()) return
       await bindProjectPlanningAttachmentRef(result.planningAttachmentRef)
+      if (!current()) return
+      options.projectPlanningAttachmentRef.value = result.planningAttachmentRef
       options.addStatus(`项目策划文档已上传并绑定: ${result.originalFilename}`, 'success')
     } catch (error) {
-      options.projectPlanningAttachmentRef.value = options.project.projectInfo.planningAttachmentRef ?? ''
+      if (!current()) return
+      options.projectPlanningDocumentFileName.value = ''
+      options.projectPlanningAttachmentRef.value = workspace.project.readProjectPlanningInput().planningAttachmentRef ?? ''
       options.addStatus(`项目策划文档上传失败: ${String(error)}`, 'error')
     } finally {
       options.projectPlanningDocumentUploading.value = false
@@ -166,49 +349,60 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   }
 
   async function runProjectPlanningDocumentImportAi(): Promise<void> {
-    const localAttachmentRef = options.projectPlanningAttachmentRef.value.trim()
-    const modelAttachmentRef = options.project.projectInfo.planningAttachmentRef?.trim() ?? ''
-    const attachmentRef = localAttachmentRef.length > 0 ? localAttachmentRef : modelAttachmentRef
-    if (!attachmentRef) {
-      options.addStatus('请先上传并绑定项目策划文档', 'warning')
+    if (hasActiveWorkflow() ||
+      options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
+    const workspace = options.currentEditor.value
+    const scope = options.currentScopeKey()
+    const dialog = planningDialogRevision.value
+    const attachmentRef = workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim()
+    if (!attachmentRef || attachmentRef !== options.projectPlanningAttachmentRef.value.trim()) {
+      options.addStatus('请先核对当前项目已绑定的策划文档', 'warning')
       return
     }
-    if (options.projectPlanningAdapter.isRunning()) return
+    const isPlanningCurrent = (): boolean => dialog === planningDialogRevision.value &&
+      options.projectPlanningDocumentImportDialogVisible.value && options.currentEditor.value === workspace &&
+      options.currentScopeKey() === scope && options.projectPlanningAttachmentRef.value.trim() === attachmentRef &&
+      workspace.project.readProjectPlanningInput().planningAttachmentRef?.trim() === attachmentRef
 
     options.projectPlanningAiRunning.value = true
+    const approvals = bindApprovals(isPlanningCurrent)
     options.projectPlanningAiRunRevision.value += 1
-    await nextTick()
-
     try {
+      await nextTick()
+      if (!isPlanningCurrent()) return
       options.addStatus('AI 开始读取项目策划附件并生成项目蓝图...', 'info')
       const planningDataView = await options.loadBlueprintWorkspaceDataView()
+      if (!isPlanningCurrent()) return
       await planningDataView.loadProjectTree()
+      if (!isPlanningCurrent()) return
       const result = await runProjectPlanningAiSession({
         planningAttachmentRef: attachmentRef,
-        editor: options.editor,
+        editor: workspace,
+        isPlanningCurrent,
         blueprintDataView: planningDataView,
         adapter: options.projectPlanningAdapter,
-        beforeFunctionCall: options.aiToolApprovals.beforeFunctionCall,
-        onAbort: options.aiToolApprovals.cancelPending,
+        beforeFunctionCall: approvals.beforeFunctionCall,
+        onAbort: approvals.cancel,
         saveBlueprintAfterRun: true,
         events: {
           onToolCall: (record) => {
+            if (!isPlanningCurrent()) return
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
             options.addStatus(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },
         },
       })
-      options.addStatus(
-        result.savedBlueprint
-          ? '项目策划完成，项目蓝图已保存'
-          : '项目策划完成，请手动保存项目蓝图',
-        result.savedBlueprint ? 'success' : 'warning',
-      )
+      if (!isPlanningCurrent()) return
+      if (!result.savedBlueprint) {
+        options.addStatus('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
+        return
+      }
+      options.addStatus('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
-      options.addStatus(`项目策划失败: ${String(error)}`, 'error')
+      if (isPlanningCurrent()) options.addStatus(`项目策划失败: ${String(error)}`, 'error')
     } finally {
-      options.aiToolApprovals.cancelPending('项目策划会话已结束。')
+      approvals.release()
       options.projectPlanningAiRunning.value = false
       options.projectPlanningAiRunRevision.value += 1
     }
@@ -216,6 +410,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
+    pageAiReview,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
     handleProjectPlanningDocumentFileSelected,

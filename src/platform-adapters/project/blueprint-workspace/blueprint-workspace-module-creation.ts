@@ -2,11 +2,14 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-module-creation
  * 职责：未挂载根模块的新增与未知回执恢复，以及 AI 候选行的稳定身份分配、提交与已确认候选登记；独占根模块待核验身份与候选登记。
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintModuleCreationHost 与未确认账本读写；未知回执只核验原提交，不重复新增。
+ * AI用途：生成模块时保留候选身份和已确认登记，核验原提交后再决定能否新增。
  */
+import {assertUnpublishedChild} from './blueprint-child-node'
+import {discardRejectedBlueprintSave,type BlueprintSaveResult} from './blueprint-workspace-receipt'
 import type {DataView} from '@spark-appworks/spark-data'
 import {
   assertExplicitCandidateId, captureModuleCandidate as freezeModuleCandidate, rootModuleFields, sameModuleCandidate, unsupportedModuleOverride,
-  type BlueprintModuleCreateCandidate,
+  type BlueprintModuleCreateCandidate, type BlueprintModuleCommand,
 } from './blueprint-module-candidate'
 import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from './blueprint-workspace-ledger'
@@ -15,7 +18,7 @@ import {isBlueprintRootParent, sameWireValue} from './blueprint-workspace-shared
 /** 模块新增协作者的宿主：保存、刷新与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintModuleCreationHost = BlueprintWorkspaceHost & Readonly<{
   lazyIdle: () => Promise<void>
-  refreshView: () => Promise<void>
+  acceptRootReceipt: (result:BlueprintSaveResult) => void
   saveIds: (targetIds?:Array<string|number>) => Promise<void>
   orderValue: (order:number,field?:string) => number|string
   /** 对应公开 `hasPendingBlueprintCommand`。 */
@@ -32,6 +35,7 @@ export class BlueprintWorkspaceModuleCreation {
   #dispatchedModuleCandidate:BlueprintModuleCreateCandidate|undefined
   #confirmedModuleCandidates = new Map<string,BlueprintModuleCreateCandidate>()
 
+  /** 注入模块宿主和共享账本，保留候选在本工作区的提交身份。 */
   constructor(private readonly host: BlueprintModuleCreationHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
 
   private get view(): DataView {return this.host.view}
@@ -55,25 +59,13 @@ export class BlueprintWorkspaceModuleCreation {
     if (unsupported) throw new Error(`蓝图新增模块不允许覆盖字段 ${unsupported}`)
     await this.host.lazyIdle()
     if (this.host.isBusy()) throw new Error('蓝图 DataView 正在查询或保存')
-    if (this.host.hasUnconfirmedSave()) {
-      if (this.#unconfirmedRootId === undefined) throw new Error('蓝图 DataView 存在其他未确认保存')
+    if (this.host.hasUnconfirmedSave() || this.#unconfirmedRootId !== undefined) {
       const id=this.#unconfirmedRootId
+      if (id === undefined) throw new Error('蓝图 DataView 存在其他未确认保存')
       if(explicitNodeId!==undefined&&String(id)!==explicitNodeId)throw new Error('蓝图根模块原始候选身份与本次请求不一致')
+      const expected=this.ledger.patches.get(id)
+      if(!expected||overrides.some(([field,value])=>!sameWireValue(expected[field],value)))throw new Error('蓝图根模块原始候选字段与本次请求不一致')
       await this.host.saveIds([id])
-      await this.host.refreshView()
-      this.host.synchronizeCurrentRow()
-      this.host.treeProjection()
-      return id
-    }
-    if (this.#unconfirmedRootId !== undefined) {
-      const id=this.#unconfirmedRootId
-      if(explicitNodeId!==undefined&&String(id)!==explicitNodeId)throw new Error('蓝图根模块原始候选身份与本次请求不一致')
-      const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id)
-      if (!row || !this.view.dirtyTracking.hasPendingChanges(id)) throw new Error('蓝图根模块已核验但当前没有可安全重试的原新增草稿')
-      for (const field of Object.keys(this.ledger.patches.get(id)??{})) if (this.view.fieldAccess(row,field).write !== 'allowed') {
-        throw new Error(`蓝图 DataView 当前查询不允许重试新增字段 ${field}`)
-      }
-      await this.commitRootModule(id,this.ledger.patches.get(id)??{})
       this.host.treeProjection()
       return id
     }
@@ -90,22 +82,54 @@ export class BlueprintWorkspaceModuleCreation {
       const access = this.view.newRowFieldAccess(field)
       if (access.read !== 'visible' || access.write !== 'allowed') throw new Error(`蓝图 DataView 当前查询不允许新增字段 ${field}`)
     }
-    const created = explicitNodeId===undefined
-      ? await this.view.addRow(input)
-      : await this.view.addRowWithIdentity({field:'rowid',value:explicitNodeId},input)
-    if ('success' in created) throw new Error('蓝图 DataView 未准备出正式新增行')
-    const row = created
-    const id = this.view.getPkKey(row)
-    if ((typeof id !== 'string' && typeof id !== 'number') || !String(id).trim() || row['rowid'] !== id
-      || row['SysId'] !== this.projectId || row['prowid'] !== '000000') throw new Error('蓝图 DataView owner 未准备有效根模块身份')
-    if (this.view.rows.some(candidate => candidate !== row && this.view.getPkKey(candidate) === id)) throw new Error('蓝图 DataView owner 准备的根模块身份已存在')
-    for (const field of Object.keys(input)) {
-      const access = this.view.fieldAccess(row, field)
-      if (access.read !== 'visible' || access.write !== 'allowed') throw new Error(`蓝图 DataView 新增行字段权限拒绝 ${field}`)
+    const verifyRead = this.view.captureReadResult()
+    const tracking = this.view.dirtyTracking
+    const before = new Set(tracking.pendingCreateIds)
+    if (explicitNodeId !== undefined && this.view.rows.some(row => this.view.getPkKey(row) === explicitNodeId)) {
+      throw new Error('蓝图 DataView owner 准备的根模块身份已存在')
     }
-    const validation = this.view.validator?.validateColumns(row, new Set(Object.keys(input)))
-    if (validation && !validation.valid) throw new Error(validation.errors[0]?.message ?? '蓝图根模块字段校验失败')
-
+    // 暂存同步登记，手工新增仍由查询 owner 分配正式键。
+    const pending = explicitNodeId === undefined
+      ? this.view.addRow(input)
+      : this.view.addRowWithIdentity({field:'rowid',value:explicitNodeId},input)
+    const added = [...tracking.pendingCreateIds].filter(key => !before.has(key))
+    const id = added.length === 1 ? added[0] : undefined
+    const original = id === undefined ? undefined : tracking.getPendingCreateSnapshot(id)
+    try {
+      const row = await pending
+      verifyRead()
+      this.host.assertWritable()
+      if ('success' in row) throw new Error('蓝图 DataView 未准备出正式新增行')
+      if (id === undefined || !original || tracking.getPendingCreateSnapshot(id) !== original
+        || !String(id).trim() || (explicitNodeId !== undefined && id !== explicitNodeId)
+        || this.view.getPkKey(row) !== id || row['rowid'] !== id || row['SysId'] !== this.projectId || row['prowid'] !== '000000'
+        || !this.view.rows.includes(row) || this.view.rows.some(other => other !== row && this.view.getPkKey(other) === id)) {
+        throw new Error('蓝图 DataView owner 未准备有效根模块身份')
+      }
+      assertUnpublishedChild(row)
+      if (this.view.addActionState() !== 'enabled') throw new Error('蓝图 DataView 当前查询不允许新增根模块')
+      if (this.view.hasEditingChanges(id) || Object.entries(input).some(([field,value]) => !sameWireValue(row[field],value))) {
+        throw new Error('蓝图根模块暂存字段与原命令不一致')
+      }
+      for (const field of Object.keys(input)) {
+        const access = this.view.fieldAccess(row, field)
+        if (access.read !== 'visible' || access.write !== 'allowed') throw new Error(`蓝图 DataView 新增行字段权限拒绝 ${field}`)
+      }
+      const validation = this.view.validator?.validateColumns(row, new Set(Object.keys(input)))
+      if (validation && !validation.valid) throw new Error(validation.errors[0]?.message ?? '蓝图根模块字段校验失败')
+    } catch (error) {
+      verifyRead()
+      if (id !== undefined && original && tracking.getPendingCreateSnapshot(id) === original) {
+        try {
+          await this.view.removeRow(id)
+          if (tracking.getPendingCreateSnapshot(id) === original) throw new Error('原新增登记仍在')
+        } catch (cause) {
+          this.ledger.blockStage()
+          throw new Error('蓝图根模块暂存回滚未确认，保存已阻断',{cause})
+        }
+      }
+      throw error
+    }
     await this.commitRootModule(id,input)
     return id
   }
@@ -117,23 +141,33 @@ export class BlueprintWorkspaceModuleCreation {
   }
 
   /** Submit the exact candidate row proof, retaining only its dispatched identity and wire payload for unknown recovery. */
-  async saveModuleCandidate(proof:BlueprintModuleCreateCandidate):Promise<string>{
-    const candidate=freezeModuleCandidate(proof,isBlueprintRootParent)
+  async saveModuleCandidate(proof:BlueprintModuleCommand):Promise<string>{
+    const verifying='verifyOnly' in proof
+    const candidate=verifying
+      ?this.#confirmedModuleCandidates.get(proof.candidateId)??this.#dispatchedModuleCandidate
+      :freezeModuleCandidate(proof,isBlueprintRootParent)
+    if(candidate?.candidateId!==proof.candidateId||candidate.parentNodeId!==proof.parentNodeId){
+      throw new Error('未找到原蓝图候选提交，不能重新新增')
+    }
     const confirmed=this.#confirmedModuleCandidates.get(candidate.candidateId)
-    if(confirmed&&sameModuleCandidate(confirmed,candidate)
-      &&this.view.rows.some(row=>String(row['rowid']??'')===candidate.candidateId&&row['SysId']===this.projectId)){
+    if(confirmed){
+      if(!sameModuleCandidate(confirmed,candidate))throw new Error('蓝图 AI 原候选字段已变化')
+      this.assertCandidateReadback(confirmed)
       this.#confirmedModuleCandidates.delete(candidate.candidateId)
       return candidate.candidateId
     }
     const dispatched=this.#dispatchedModuleCandidate
-    if(dispatched&&sameModuleCandidate(dispatched,candidate)
-      &&!this.host.hasPendingBlueprintCommand()
-      &&this.view.rows.some(row=>String(row['rowid']??'')===candidate.candidateId&&row['SysId']===this.projectId)){
+    if(dispatched&&sameModuleCandidate(dispatched,candidate)&&!this.host.hasPendingBlueprintCommand()){
+      this.assertCandidateReadback(dispatched)
       this.#dispatchedModuleCandidate=undefined
       return candidate.candidateId
     }
     if(dispatched&&!sameModuleCandidate(dispatched,candidate))throw new Error('蓝图 AI 候选 DataView 行与原提交身份或字段不一致')
     if(!dispatched&&this.host.hasPendingBlueprintCommand())throw new Error('蓝图 DataView 仍有其他待核验操作，不能暂存 AI 候选')
+    if(verifying&&(!dispatched||!this.host.hasPendingBlueprintCommand()
+      ||(candidate.parentNodeId===null&&!this.hasPendingRoot))){
+      throw new Error('原候选已无可核验的提交，不能重新新增')
+    }
     this.#dispatchedModuleCandidate??=candidate
     try{
       const id=candidate.parentNodeId===null
@@ -157,19 +191,34 @@ export class BlueprintWorkspaceModuleCreation {
     this.#dispatchedModuleCandidate=undefined
   }
 
+  /** 独立保存已核验的候选须与本次正式查询逐字段相符，失败保留原确认记录。 */
+  private assertCandidateReadback(candidate:BlueprintModuleCreateCandidate):void{
+    const parentId=candidate.parentNodeId??'000000'
+    const matches=this.view.rows.filter(row=>this.view.getPkKey(row)===candidate.candidateId)
+    const row=matches[0]
+    if(matches.length!==1||!row)throw new Error('蓝图原候选缺少唯一回读记录')
+    this.view.captureReadRow(row,['rowid','SysId','prowid',...Object.keys(candidate.fields)])()
+    if(row['rowid']!==candidate.candidateId||row['SysId']!==this.projectId||row['prowid']!==parentId
+      ||Object.entries(candidate.fields).some(([field,value])=>!sameWireValue(row[field],value))){
+      throw new Error('蓝图原候选父级或字段与当前回读不一致')
+    }
+  }
+
   private async commitRootModule(id:string|number,expected:Record<string,unknown>):Promise<void>{
     this.ledger.stage([id],new Map([[id,{...expected}]]))
     this.#unconfirmedRootId = id
-    const saved = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: [id]}]})
-    if (!saved.success) throw saved.error ?? new Error(saved.message ?? '蓝图根模块保存失败')
-    await this.host.refreshView()
-    const confirmed = this.view.rows.find(candidate => this.view.getPkKey(candidate) === id && candidate['SysId'] === this.projectId)
-    if (!confirmed || Object.entries(expected).some(([field, value]) => !sameWireValue(confirmed[field], value))) {
-      throw new Error('蓝图根模块保存后未通过 DataView 正式回读')
+    try {
+      const saved = await this.dataSet.saveChanges({views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: [id]}]})
+      if (!saved.success) throw saved.error ?? new Error(saved.message ?? '蓝图根模块保存失败')
+      this.host.acceptRootReceipt(saved)
+    } catch (error) {
+      if (!this.host.hasUnconfirmedSave() && discardRejectedBlueprintSave({dataSet:this.dataSet,view:this.view,ids:[id]})) {
+        this.ledger.clear()
+        this.clearPendingRoot()
+      }
+      throw error
     }
-    this.host.synchronizeCurrentRow()
-    this.ledger.clear()
-    this.#unconfirmedRootId = undefined
+    await this.host.saveIds([id])
   }
 
   private nextModuleCandidateId():string{

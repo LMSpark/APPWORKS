@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-cache
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-cache
  * 职责：复用当前请求域的执行器及在途查询，按DataView显式配置消费spark-data结果缓存。
  * 边界：默认不缓存完成结果；身份变化销毁旧资源，缓存不落Web Storage。
  * AI用途：页面和浏览器会话复用同一正式查询上下文，保存和刷新清除缓存。
@@ -26,6 +26,7 @@ type ResultCacheRequest = Readonly<{
 /** 查询资源的 HTTP 与 scope 配置，所有资源共享同一请求身份读取器。 */
 type DataSpaceQueryCacheOptions = ConstructorParameters<typeof DataSpaceQueryResource>[0]
 
+/** 本次查询的投影及调用有效性检查，缓存命中仍需核对原实例。 */
 type DataSpaceQueryCacheQueryInput = Readonly<{
   /** 按原 DataSet 检查本次读取，缓存命中或加入在途查询也必须核对。 */
   assertQueryCurrent?: () => void

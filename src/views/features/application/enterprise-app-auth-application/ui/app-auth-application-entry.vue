@@ -2,6 +2,7 @@
 @module app:views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry
 职责：从申请方本次获准读取的应用关系进入正式业务首页。
 边界：以原可读主键发起导航，目录、个人导航及发布装配均由项目守卫核对。
+AI用途：只从当前企业获准读取的有效申请进入，导航提交前复核原会话。
 -->
 <template>
   <RendererButton v-if="canEnter" label="进入应用" :disabled="opening" @click="enter" />
@@ -29,15 +30,15 @@ function captureEntry(view: DataView) {
   if (!row || view.primaryKey !== 'id' || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth'
     || view.getDataSet()?.scenarioId !== APP_AUTH_SCENARIOS.myRequests
     || (view.viewId !== 'byId' && view.viewId !== 'bySubmittedId')) throw Error('缺少正式申请关系')
-  const assertRow = view.captureReadRow(row, ['id', 'ent_shortname', 'request_type', 'auth_status', 'app_id'])
+  const assertRow = view.captureReadRow(row, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'auth_status', 'app_id'])
   const current = readAppAuthSession(), appId = row['app_id']
-  if (row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
+  if (row['enterprise_id'] !== current.enterpriseId || row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
     || typeof appId !== 'string' || !appId.trim()) throw Error('当前申请关系无法定位可进入的应用')
   return {appId, assertCurrent() {
     if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
     if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
     const session = readAppAuthSession()
-    if (session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
+    if (session.enterpriseId !== current.enterpriseId || session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
     assertRow()
   }}
 }

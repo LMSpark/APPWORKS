@@ -1,3 +1,9 @@
+<!--
+@module @spark-appworks/spark-app:router/system-page-identity/system-page-route-host
+职责：根据当前路由和解析器修订显示已匹配的系统页组件。
+边界：页面归属和实例复用交由路由器对应的解析器处理。
+AI用途：切换范围或页面未匹配时检查解析状态，避免把旧页面当作当前入口。
+-->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

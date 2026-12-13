@@ -61,16 +61,19 @@ const PROJECT_PLANNING_GATE_RULE_KINDS = new Set([
   'forbiddenScriptMarkers',
 ])
 
+/** 激活页面设计工作流所需的宿主输入和页面设计绑定。 */
 export type ActivatePageDesignAgentWorkflowOptions =
   PageDesignAgentWorkflowBindingOptions & Readonly<{
     host: AiAgentHost
   }>
 
+/** 激活项目策划工作流时使用的宿主输入与策划绑定。 */
 export type ActivateProjectPlanningAgentWorkflowOptions =
   ProjectPlanningAgentWorkflowBindingOptions & Readonly<{
     host: AiAgentHost
   }>
 
+/** 为页面设计与项目策划分别提供实例和能力来源的组合参数。 */
 export type CreateAppAgentWorkflowRuntimeBindingsOptions = Readonly<{
   pageDesign?: PageDesignAgentWorkflowBindingOptions
   projectPlanning?: ProjectPlanningAgentWorkflowBindingOptions
@@ -120,7 +123,7 @@ export function createAppAgentWorkflowRuntimeBindings(
       [PAGE_DESIGN_EDITOR_SOURCE]: context => guardPageDesignEditor(
         resolvePageDesignProject(requirePageDesignOptions(options), context),
         readPageDesignRunContext(context.moduleInstanceId.trim())?.allowedOperations,
-        readPageDesignRunContext(context.moduleInstanceId.trim())?.assertCurrent,
+        readPageDesignRunContext(context.moduleInstanceId.trim()),
       ),
       [PROJECT_PLANNING_EDITOR_SOURCE]: context => resolveProjectPlanningDomainRoot(
         requireProjectPlanningOptions(options),
@@ -137,7 +140,7 @@ export function createAppAgentWorkflowRuntimeBindings(
         case PAGE_DESIGN_EDITOR_SOURCE:
           return formatPageDesignSystemPrompt(createPageDesignPromptInput(command.input))
         case PROJECT_PLANNING_EDITOR_SOURCE:
-          return createProjectPlanningSystemPrompt(createProjectPlanningPromptInput(command.input))
+          return createProjectPlanningSystemPrompt(createProjectPlanningPromptInput(command.input), options.projectPlanning?.scopedPlanning !== undefined)
         default:
           throw new Error(`Agent workflow system prompt editorSource is not supported: ${command.editorSource}`)
       }

@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-types
- * SparkNodeTree 参数、结果与 JSON 合同类型。
+ * 职责：声明组件树的节点、操作参数、结果和序列化形状。
+ * 边界：树的结构声明不包含运行实例的业务行或访问许可。
+ * AI用途：按操作选择节点定位与返回值类型。
  */
 import type { SparkNode } from './spark-node.js'
 

@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/system/data-recovery/ui/data-recovery-session
+ * 职责：核对恢复登记和撤销的原对象、授权及回执。
+ * 边界：只经原视图提交和核验，登记确认不证明业务对象已恢复。
+ * AI用途：追踪确认前后的来源键、登记键和应用库表选择，识别未知结果的核验入口。
+ */
 import {ref, shallowRef} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
@@ -6,16 +12,35 @@ const RECOVERY_TABLE = 'Base_TableData_Recovery'
 const SCOPE_FIELDS = ['table_id', 'db_id', 'sys_id'] as const
 const RESTORE_FIELDS = ['data_id', ...SCOPE_FIELDS] as const
 
+const dispatchChecks = new WeakMap<DataView, () => void>()
+
+/** 首次派发沿用本次确认的来源。原批次核验由 DataSet 独立处理。 */
+function captureRecoveryDispatch(view: DataView): () => void {
+  const check = dispatchChecks.get(view)
+  const assertCurrent = () => {
+    if (!check || dispatchChecks.get(view) !== check) throw Error('恢复登记提交已失效')
+    check()
+  }
+  assertCurrent()
+  return assertCurrent
+}
+
+/** 当前应用、库和表选择的原视图。 */
 type DataRecoveryOwners = Readonly<{table: DataView; database: DataView; application: DataView}>
+/** 恢复登记对应的三个正式范围键。 */
 type RecoveryScope = Readonly<{tableId: string; dbId: string; appId: string}>
+/** 确认前固定的范围及其原查询行。 */
 type RecoverySelection = Readonly<{scope: RecoveryScope; tableRow: DataRow; databaseRow: DataRow; applicationRow: DataRow}>
+/** 本次登记或撤销的行键、范围及未生效时的清理动作。 */
 type RecoveryCommit = Readonly<{
   id: string | number
   scope: RecoveryScope
   discard: () => void
   done: string
 }>
+/** 仅按原保存批次核验的未确认操作。 */
 type PendingRecoveryReceipt = Readonly<{batchId: string; operation: RecoveryCommit}>
+/** 恢复会话的视图来源、确认入口和运行范围检查。 */
 export type DataRecoverySessionInput = Readonly<{
   target: DataView
   source: DataView
@@ -42,6 +67,7 @@ export class DataRecoverySession {
   private readonly messageState = ref('')
   private readonly noticeState = ref('')
 
+  /** 校验恢复登记目标，阻止向其他表写入。 */
   public constructor(private readonly input: DataRecoverySessionInput) {
     if (input.target.tableName !== RECOVERY_TABLE) throw new Error(`DATA_RECOVERY_VIEW: 恢复会话必须绑定 ${RECOVERY_TABLE}`)
   }
@@ -74,6 +100,7 @@ export class DataRecoverySession {
     if (!row || !target.rows.includes(row) || target.getPkKey(row) === undefined) return '恢复记录身份已失效'
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
+    if (!visibleKey(target, row, 'data_id')) return '无法确认恢复记录对应的原数据'
     const scope = this.readSelection()?.scope
     if (scope?.tableId !== visibleKey(target, row, 'table_id')
       || visibleKey(target, row, 'db_id') !== scope.dbId || visibleKey(target, row, 'sys_id') !== scope.appId) {
@@ -123,6 +150,12 @@ export class DataRecoverySession {
       if (id === undefined) throw new Error('恢复记录新增缺少正式行身份')
       await this.commit({
         id, scope, discard: () => this.input.target.discardPendingChanges([id]), done: '恢复登记已确认',
+      }, () => {
+        assertSource()
+        assertSelection()
+        const draft = this.input.target.getEditingRow(id)
+        if (draft?.['data_id'] !== String(sourceIdentity.id) || draft['table_id'] !== scope.tableId
+          || draft['db_id'] !== scope.dbId || draft['sys_id'] !== scope.appId) throw Error('待提交的恢复对象已变化')
       })
     } catch (cause) {
       this.messageState.value = `恢复失败：${toErrorMessage(cause)}`
@@ -142,7 +175,7 @@ export class DataRecoverySession {
       const selection = this.readSelection()
       const blocker = this.undoBlocker(row)
       if (id === undefined || !selection || blocker) throw new Error(`无法撤销恢复：${blocker || '恢复记录身份已失效'}`)
-      const assertOriginal = target.captureReadRow(row, [...new Set([...target.effectivePkFields, ...SCOPE_FIELDS, 'status'])])
+      const assertOriginal = target.captureReadRow(row, [...new Set([...target.effectivePkFields, ...RESTORE_FIELDS, 'status'])])
       const assertSelection = this.captureSelection(selection)
       if (!await this.input.confirm('撤销恢复后，原数据将重新进入回收站。确认继续吗？')) return
       this.input.assertOperationCurrent()
@@ -150,10 +183,22 @@ export class DataRecoverySession {
       assertSelection()
       const currentBlocker = this.undoBlocker(row)
       if (currentBlocker) throw new Error(currentBlocker)
+      // 本次撤销会修改 status，派发时只复核未修改的原登记身份与业务目标。
+      const assertQuery = target.captureReadResult()
+      const identity = RESTORE_FIELDS.map(field => [field, row[field]] as const)
+      const assertRegistration = () => {
+        assertQuery()
+        const current = target.getEditingRow(id)
+        if (current?.['status'] !== 1) throw Error('待提交的撤销状态已变化')
+        if (target.getPkKey(row) !== id || identity.some(([field, value]) =>
+          row[field] !== value || current[field] !== value || target.fieldAccess(current, field).read !== 'visible')) {
+          throw Error('恢复登记对应的原数据已变化')
+        }
+      }
       target.updateEditingValue(id, 'status', 1)
       await this.commit({
         id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), done: '撤销恢复登记已确认',
-      })
+      }, () => {assertRegistration(); assertSelection()})
     } catch (cause) {
       this.messageState.value = `撤销恢复失败：${toErrorMessage(cause)}`
     } finally {
@@ -244,7 +289,7 @@ export class DataRecoverySession {
     return ''
   }
 
-  private async commit(operation: RecoveryCommit): Promise<void> {
+  private async commit(operation: RecoveryCommit, assertOrigin: () => void): Promise<void> {
     const {target} = this.input
     const dataSet = target.dataSet
     const previousBatch = dataSet?.saveJournal.batchId
@@ -253,7 +298,19 @@ export class DataRecoverySession {
       this.input.assertOperationCurrent()
       if (!this.isCurrentScope(operation.scope)) throw new Error('恢复对象已变化，请重新选择')
       if (!dataSet) throw new Error('恢复记录视图缺少DataSet')
-      followUpError = (await dataSet.saveRecord(target, operation.id)).followUpError
+      const table = target.dataTable
+      if (!table || dispatchChecks.has(target)) throw Error('无法接管本次恢复登记提交')
+      table.bindFormalSaveGuard(captureRecoveryDispatch)
+      dispatchChecks.set(target, () => {
+        this.input.assertOperationCurrent()
+        assertOrigin()
+        if (!this.isCurrentScope(operation.scope)) throw Error('恢复对象已变化，请重新选择')
+      })
+      try {
+        followUpError = (await dataSet.saveRecord(target, operation.id)).followUpError
+      } finally {
+        dispatchChecks.delete(target)
+      }
     } catch (cause) {
       const journal = dataSet?.saveJournal
       const original = journal?.views[0]

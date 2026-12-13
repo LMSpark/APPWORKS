@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/application-access/lowcode-application-catalog
- * 职责：读取正式应用目录及项目导航的唯一根节点。
+ * 职责：沿正式应用目录查找应用及其唯一项目导航根。
+ * 边界：目录发现不授予页面或行权限，根节点不唯一时不能任选一项。
+ * AI用途：排查应用选择与导航根标识不一致的原因。
  */
 import type {LowcodeApplication} from '@/platform-adapters/api'
 import {DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'

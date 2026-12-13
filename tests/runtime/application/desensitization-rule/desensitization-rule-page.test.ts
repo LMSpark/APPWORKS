@@ -131,6 +131,36 @@ describe('脱敏规则页面', () => {
     expect(f.http.saves).toHaveLength(1)
   })
 
+  it.each(['original_sample', 'regex', 'template', 'type', 'is_gabale', 'desensitized_sample'])(
+    '不从不可读字段推算脱敏样例 %s', async field => {
+      const f = await open()
+      const model = 'Base_Desensitization_Rule'
+      if (field === 'original_sample' || field === 'is_gabale') f.http.maskedFields[model] = [field]
+      else f.http.hiddenFields[model] = [field]
+      await f.rules.refresh()
+      f.action('编辑')(f.rules.rows[0]!)
+      await flushPromises()
+      f.rules.updateEditingValue('R1', 'description', '仅修改描述')
+      await f.click('确定')
+      expect(f.http.saves).toHaveLength(0)
+      expect(document.body.textContent).toContain('当前查询无法核对脱敏样例')
+      expect(f.rules.getEditingRow('R1')?.['description']).toBe('仅修改描述')
+    },
+  )
+
+  it('样例只读时不暂存计算结果，保留原编辑', async () => {
+    const f = await open()
+    f.http.readonlyFields['Base_Desensitization_Rule'] = ['desensitized_sample']
+    await f.rules.refresh()
+    f.action('编辑')(f.rules.rows[0]!)
+    await flushPromises()
+    f.rules.updateEditingValue('R1', 'template', '#')
+    await f.click('确定')
+    expect(document.body.textContent).toContain('当前查询不允许更新脱敏样例')
+    expect(f.rules.getEditingRow('R1')).toMatchObject({template: '#', desensitized_sample: '*ba'})
+    expect(f.http.saves).toHaveLength(0)
+  })
+
   it('编辑字典值0时仅替换首次匹配，字典值1时替换全部并保存', async () => {
     const f = await open()
     const row = f.rules.rows[0]!
@@ -146,6 +176,26 @@ describe('脱敏规则页面', () => {
     await f.click('确定')
     await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#b#'))
     expect(f.http.saves).toHaveLength(2)
+  })
+
+  it('新增只按可见输入生成首次匹配样例，独立重开读取原规则', async () => {
+    const f = await open()
+    await f.click('新增')
+    const [id] = f.rules.dirtyTracking.pendingCreateIds
+    if (id === undefined) throw Error('缺少新增规则原键')
+    for (const [field, value] of Object.entries({type: '1', name: '规则二', regex: 'a', template: '#', original_sample: 'aba'})) {
+      f.rules.updateEditingValue(id, field, value)
+    }
+    await f.click('确定')
+    await vi.waitFor(() => expect(f.http.saves).toHaveLength(1))
+    const added = f.http.saves[0]?.added[0]
+    expect(added).toMatchObject({name: '规则二', desensitized_sample: '#ba'})
+    expect(added).not.toHaveProperty('is_gabale')
+    const reopened = await open({}, f.http)
+    expect(reopened.rules.rows.find(row => row['rowid'] === added?.['rowid'])).toMatchObject({
+      name: '规则二', original_sample: 'aba', desensitized_sample: '#ba',
+    })
+    expect(f.http.saves).toHaveLength(1)
   })
 
   it('新增可取消；无效正则不派发保存', async () => {

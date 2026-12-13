@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:core/tree-field
  * 职责：复用字段成员读取，将原行投影为树种子并按同父数值顺序排列。
  * 边界：不查询、不维护行副本真源；调用方须核源字段权限，树ID不代表正式记录主键。
+ * AI用途：追踪树节点地址与父链接的取值，检查同父顺序使用的字段。
  */
 import {DataFieldMember} from './data-field-member'
 import {isRecord} from '@spark-appworks/spark-utils'

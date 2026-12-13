@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { computed } from 'vue'
+import { computed, defineComponent, h } from 'vue'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
 import { Spark } from '@spark-appworks/spark-component'
-import { NAV_KEY, type NavigationContext, type RuntimeNavigationContextState } from '@spark-appworks/spark-app'
+import { NAV_KEY, useNavigation, type NavigationContext, type RuntimeNavigationContextState } from '@spark-appworks/spark-app'
 import { HostLocalRuntime } from '@/layout/host-local-runtime'
 import ThemeConfigurator from '@/layout/ThemeConfigurator.vue'
 import NavContextSelector from '@/layout/NavContextSelector.vue'
@@ -98,6 +99,60 @@ describe('ThemeConfigurator local settings DataView', () => {
 })
 
 describe('NavContextSelector local context DataView', () => {
+  it('omits ambiguous text identifiers while retaining independent choices', async () => {
+    const {nav, setContextValue} = navigationContext()
+    const state = contextState(null)
+    state.items.push({id: '1', title: '项目丙'})
+    const wrapper = mount(NavContextSelector, {
+      attachTo: document.body, props: {state},
+      global: {plugins: [ElementPlus, Spark.createPlugin()], provide: {[NAV_KEY]: nav}},
+    })
+    wrappers.push(wrapper)
+    await settle()
+    await wrapper.find('.el-select__wrapper').trigger('click')
+    await settle()
+    const options = [...document.body.querySelectorAll<HTMLElement>('.el-select-dropdown__item')]
+    expect(options.map(node => node.textContent?.trim())).toEqual(['项目乙'])
+    options[0]?.click()
+    await settle()
+    expect(setContextValue).toHaveBeenCalledWith(2)
+  })
+
+  it('keeps the confirmed project after route cancellation and allows retry', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/orders', component: {template: '<div />'}}]})
+    await router.push('/orders?project=1')
+    const guard = vi.fn(() => false)
+    const removeGuard = router.beforeEach(guard)
+    const host = defineComponent({setup() {
+      const nav = useNavigation({title: 'Orders', childPlacement: 'header', items: [
+        {id: 'orders', title: 'Orders', path: '/orders', context: {source: contextState(null).items, paramName: 'project'}},
+      ]})
+      return () => nav.moduleContext.value ? h(NavContextSelector, {state: nav.moduleContext.value}) : null
+    }})
+    const wrapper = mount(host, {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+    wrappers.push(wrapper)
+    await settle()
+    const selected = () => wrapper.find('.el-select__selected-item:not(.is-hidden)').text()
+    const chooseSecond = async () => {
+      await wrapper.find('.el-select__wrapper').trigger('click')
+      await settle()
+      const option = [...document.body.querySelectorAll<HTMLElement>('.el-select-dropdown__item')]
+        .find(item => item.textContent?.includes('项目乙'))
+      if (!option) throw new Error('缺少项目乙')
+      option.click()
+      await settle()
+    }
+    expect(selected()).toBe('项目甲')
+    await chooseSecond()
+    expect(guard).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.query['project']).toBe('1')
+    expect(selected()).toBe('项目甲')
+    removeGuard()
+    await chooseSecond()
+    expect(router.currentRoute.value.query['project']).toBe('2')
+    expect(selected()).toBe('项目乙')
+  })
+
   it('writes the selected option back with its original id type and ignores host updates', async () => {
     const { nav, setContextValue } = navigationContext()
     const wrapper = mount(NavContextSelector, {

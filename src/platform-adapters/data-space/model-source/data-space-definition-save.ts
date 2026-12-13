@@ -27,6 +27,7 @@ import type {PublishRuntimeDataSetPlanInput} from '../runtime-data-set-plan-file
 import type {LowcodeDataSpaceQueryPreview} from '../view-design/preview/query-preview'
 import type {SessionLoadOptions} from '../view-design/view-design'
 
+/** 按表名和视图定位一次保存捕获的原定义变更。 */
 export type DataSpaceDefinitionCapture = Readonly<{
   tableName: string
   viewId: string
@@ -38,6 +39,7 @@ export type DataSpaceDefinitionCapture = Readonly<{
   deletedCount: number
 }>
 
+/** 将同次捕获的定义目标与核验进度保存在一起。 */
 export type DataSpaceDefinitionCaptureBatch = {
   readonly targets: readonly DataSpaceDefinitionCapture[]
   verified: boolean
@@ -48,6 +50,7 @@ export type DataSpaceDefinitionCaptureBatch = {
   discarded?: boolean
 }
 
+/** 明确决定异常回执时是否接纳现状、是否放弃本地修改。 */
 export type DataSpaceDefinitionRecoveryOptions = Readonly<{
   acceptCurrentOnInvalidReceipt?: boolean
   discardLocalChanges?: boolean
@@ -276,9 +279,13 @@ export async function verifyAndDiscardDataSpaceDefinitionCapture(dataSet: DataSe
   return outcome
 }
 
+/** 正式模型读取返回的设计描述，供视图装配核对。 */
 export type DesignFormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+/** 按场景、模型键及注册名定位需要读取的模型。 */
 type DesignModelInput = Readonly<{scenarioId: string; modelId: string; modelName: string}>
+/** 保留原表、命名视图与模型身份，供设计选择恢复。 */
 type DesignNativeSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+/** 指定是否允许缺少定义以及需要预览的模型。 */
 type DesignReadOptions = Readonly<{
   allowMissingDefinition?: boolean
   previewModelId?: string
@@ -287,6 +294,7 @@ type DesignReadOptions = Readonly<{
   previewIdentity?: DesignNativeSelection
   metadataNames?: readonly string[]
 }>
+/** 依据预期修订号和预览文本决定能否接纳设计结果。 */
 type DesignAdopt = Readonly<{
   expectedRevision: number
   previewText: string | null

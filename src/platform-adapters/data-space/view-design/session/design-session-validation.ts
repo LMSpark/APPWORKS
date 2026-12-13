@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-validation
+ * 职责：组合设计会话的定义与操作前提校验。
+ * 边界：校验通过不代表已提交或已发布。
+ * AI用途：按操作检查元数据读取范围及草稿冲突。
+ */
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import type { DesignSessionCommandGate } from '../../model-source/data-space-definition-save'
@@ -11,6 +17,7 @@ import { validateDesignModelRemoval } from '../../model-source/removal/model-rem
 import { validateDesignSourceConfiguration, validateDesignSourceRemovals, validateDesignSourceTransition, type SourceContractChange } from '../../model-source/source/model-source-edit-session'
 import type { DesignSessionFormalModel, PrepareModelConfigurationChangeInput } from '../view-design-types'
 
+/** 由原会话提供存活、元数据及命令前提检查。 */
 export type DesignSessionValidationHost = Readonly<{
   assertOwner(): void
   assertLive(): void
@@ -68,4 +75,5 @@ export function createDesignSessionValidation(host: DesignSessionValidationHost)
     refreshFieldDirectory: async (viewId: string): Promise<void> => refreshDesignFieldDirectory(host.commandGate(), viewId),
   }
 }
+/** 绑定到当前会话的设计校验函数集合。 */
 export type DesignSessionValidation = ReturnType<typeof createDesignSessionValidation>

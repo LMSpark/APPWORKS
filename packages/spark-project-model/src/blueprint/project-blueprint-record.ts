@@ -6,8 +6,11 @@
  */
 import type { ProjectBlueprintTreeNodeData } from './project-blueprint-node'
 
+/** 蓝图记录的项目、节点、父节点和种类。父引用用于重建树，页面工具 ID 不能替代节点 ID。 */
 type BlueprintIdentity = Pick<ProjectBlueprintTreeNodeData, 'nodeId' | 'parentNodeId' | 'projectId' | 'kind'>
+/** 节点显式引用的数据空间及其模型清单。缺少此分组时不推断默认空间。 */
 type BlueprintDataSpace = NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>
+/** 空间内单个模型引用，按所属场景解析 metaName，不携带数据行或授权。 */
 type BlueprintModel = BlueprintDataSpace['models'][number]
 
 /** 无 children 的四组消费记录；source 只保留可读投影，不包含原查询签名或权限。 */

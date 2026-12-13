@@ -1,3 +1,9 @@
+/**
+ * @module app:lowcode/data-space/catalog
+ * 职责：维护数据空间目录的查询、编辑及提交回执。
+ * 边界：目录条目与应用目录分开读取，目录可见性不决定业务行权限。
+ * AI用途：按原记录键确认目录维护结果，待核验时保留原操作。
+ */
 import {buildDataViewKey, resolveDataViewKey, RequestState, type DataSet, type DataView, type DataRow} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'

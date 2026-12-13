@@ -2,9 +2,9 @@
 
 # AppWorks 计划树核验
 
-本页核对[现行计划树](../docs/architecture/appworks-project-planning/plan-tree/00-appworks-plan.md)、既有取证入口和原编号。原计划层级与退役的中层摘要从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。旧编号取证章节从已发布 Git 版本回查，实际验收接续见[A–F 取证规程](formal-acceptance-recovery.md)，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
+本页核对[现行计划树](plan-tree/00-appworks-plan.md)、既有取证入口和原编号。原计划层级与退役的中层摘要从已保全的 Git 提交 `492238393258a6ed01c0599d993687de73f97a89` 读取历史关系。旧编号取证章节从已发布 Git 版本回查，实际验收接续见[A–F 取证规程](formal-acceptance-recovery.md)，现行工作与验收按[新项目治理回归验证](../docs/architecture/appworks-project-planning/project-governance-regression.md)办理。
 
-在主仓根目录运行本页命令。默认静态门禁核现行根、阶段和工作包的数字前缀、归属、直达和唯一归口。旧结构、原主责和 FR／DX／AT／G 保留 Git 历史复核，当前证据索引逐项对照历史原章节。活文档和台账 A–F 恢复段的相对链接、锚点及未跟踪交付文档纳入当前校验。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
+在主仓根目录运行本页命令。默认静态门禁核唯一根、计划文件平铺、五级业务职责及任意层数的数字父子关系，核任务、应用项目、组合宿主与各包的双向交接，核工作包归口、迭代和验收卡的双向引用。旧结构、原主责和 FR／DX／AT／G 保留 Git 历史复核，当前证据索引逐项对照历史原章节。核对 WBS 与说明书条文及差距的唯一归口、源码链接和接收条件。代码行仅提供审查位置，行为和完成度需按原场景复验。活文档和台账 A–F 恢复段的相对链接、锚点及未跟踪交付文档纳入当前校验。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [需求说明书](../docs/architecture/appworks-functional-requirements.md)
 
 编号与功能数据链对照点为 `73a02ffe3` 的 v0.7.0 说明书。保留原功能链的 DX 关系，并登记已复核变动，并逐条保留 v0.7.0 的交接方向。DX-06 补交付至运行，DX-10 保留文件至报表模板以及通用运行两段，Excel 与 PDF 专题文件各按 DX-11、DX-12 承接。原计划 A/B 的 22 项措辞及 8 条交接在 07-02 逐条反查。门禁核判定非空、逐项链接及 A15 的 PDF、报表和审批三条独立承接。注册后的本次认证会话向目录交接（FR-01-01→DX-01）。审批原次恢复交接到原步骤与对象回读（FR-16-03→DX-15）。逻辑视图原次保存核验向获准消费者交接（FR-09-02→DX-09）。维度定义和报表绑定各接到实际消费（FR-07-01→DX-08、FR-15-02→DX-14）。流程监控明确创建人的只读反查（FR-18-02→DX-05）。Excel 模板改由专属交接 DX-11 承接（FR-12-01），通用文件 DX-10 保留外部定位和文件职责。第 5.1 节正式表和联合验收表校验全部 22 条交接各出现一次。交接图的显示名称须与正式工作包一致，授权运行链含 DataTable。AT-08、AT-09 和 AT-15 各保留对 FR-19-03 适用分项的追踪。若用户批准调整分母，随批准决定同步更新对照点。静态结果覆盖文档结构和追踪。业务语义、服务回执和独立回读分别验收。本版 19 个 AT 均包含正式查询、获准写入和下游消费，门禁保留 E2、E3、E4 的分项说明。验收时按各子项的适用等级取证。实际结果进入 [07-02 迭代记录](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md)，A–F 的证据状态留在唯一实施台账。
 
@@ -16,7 +16,9 @@ AT-04 从原验收行直达单次申请、竞争决定、直授和模块撤销�
 
 ## 重跑命令
 
-候选指纹取当前取证及架构文档、现行规划资料和实施台账的路径与规范换行正文。输出前复读确认候选未变化。历史关联路径和原 E1 执行输入指纹单列。需要沿用 07-02 的原 E1 执行时，另按[原凭据复核](#复核原执行凭据)确认当前输入及用例身份。
+现行计划先比对五级功能清单、应用可组合能力和原业务场景，按层核对原名及顺序，再核对应需求、主责、协作范围与验收卡。还逐包核对[供给与首验](../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)，检查每条数据交接在包项目中的反向索引、两端功能与验收卡的关系及首个接收任务。复核节点参数、双企业同键、双应用复用和原次核验时，关键条件缺失即报错。结构通过后，仍须按原场景审查业务语义及实际下游。
+
+候选指纹取当前取证及架构文档、现行规划资料和实施台账的路径与规范换行正文。输出前复读确认候选未变化。另列实际引用的源码、配置和包清单的合并指纹。指纹变化时沿变更文件重查现状与消费者，指纹相同也不能证明实服行为。历史关联路径和原 E1 执行输入指纹单列。需要沿用 07-02 的原 E1 执行时，另按[原凭据复核](#复核原执行凭据)确认当前输入及用例身份。
 
 ```powershell
 $planFile = 'notes/verify-appworks-plan-tree.md'
@@ -2264,7 +2266,7 @@ for (const path of retiredTasks) {
   assert(!existsSync(path), '退役专题仍在工作区 ' + path);
   const rows = indexRows.filter(line => links(line).includes(taskPrefix + path));
   assert.equal(rows.length, 1, '退役专题须有唯一承接行 ' + path);
-  assert(links(rows[0]).some(link => /^plan-tree\/\d\d-[^/]+\/\d\d-\d\d-.*#w-\d\d$/u.test(link)),
+  assert(links(rows[0]).some(link => /^(?:\.\.\/){3}notes\/plan-tree\/(?:\d\d(?:-\d{2,})+-[a-z0-9-]+\.md#w-\d\d|00-appworks-plan\.md#w-(?:01|21|22))$/u.test(link)),
     '退役专题缺现行工作包 ' + path);
 }
 let taskReferences = 0;
@@ -2296,91 +2298,479 @@ assert(!existsSync(newPlanningDirectory + '/project-governance-plan-tree.md'), '
 assert(!existsSync(newPlanningDirectory + '/capability-packages.md'), '包职责与直接依赖只由包项目主表维护');
 const traceabilityPath = newPlanningDirectory + '/requirements-traceability.md';
 const implementationIndexPath = 'docs/architecture/code-map/README.md';
-const treePath = newPlanningDirectory + '/plan-tree';
+const treePath = 'notes/plan-tree';
+const fromPlan = '../../' + newPlanningDirectory + '/';
+const fromPlanning = '../../../' + treePath + '/';
+const planTarget = url => {
+  assert(url.startsWith(fromPlanning), '策划引用未进入唯一计划目录 '+url);
+  return treePath+'/'+url.slice(fromPlanning.length);
+};
+assert(!existsSync(newPlanningDirectory+'/plan-tree'),'策划目录仍有另一份计划树');
+const livePlans=execFileSync('git',['ls-files','-z','--cached','--others','--exclude-standard','--','*.md'],{encoding:'utf8'})
+  .split('\0').filter(p=>p && existsSync(p) && !p.startsWith(treePath+'/'));
+const nodeSections=['目标与边界','责任与前置','工作内容','交付与接收','验收标准','异常与恢复'];
+function checkOutsidePlan(path, source) {
+  const text=prose(source);
+  const sameTemplate=nodeSections
+    .every(title=>text.includes('\n## '+title+'\n'));
+  assert(!sameTemplate || !/^# \d{2,}(?:-\d{2,})* /mu.test(text),'目录外发现编号计划节点 '+path);
+  assert(!/(?:^|\/)(?:plan-tree\/|00-appworks-plan\.md$|plan-[^/]+\.md$|(?:[^/]+-)?(?:delivery-plan|taskbook|roadmap)\.md$)/iu.test(path),'现行计划须并入 '+treePath+' '+path);
+}
+for (const path of livePlans) checkOutsidePlan(path,read(path));
 const rootFile = '00-appworks-plan.md';
 const padded = number => String(number).padStart(2, '0');
 const ids = (prefix, count) => Array.from({length: count}, (_, index) => prefix + padded(index + 1));
 const treeDocuments = new Map();
+const reviewInputs = new Map();
+function reviewInput(path) {
+  if (!reviewInputs.has(path)) reviewInputs.set(path,read(path));
+  return reviewInputs.get(path);
+}
 const readTree = path => {
   const source = read(path);
   treeDocuments.set(path, source);
   return prose(source);
 };
 
-function verifyCurrentTree() {
-  const expectedSizes = [1, 3, 3, 2, 4, 3, 4, 2];
-  const stageIds = ids('I-', expectedSizes.length);
-  const workIds = ids('W-', 22);
-  const entries = readdirSync(treePath, {withFileTypes: true});
-  const folders = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
-  assert.deepEqual(entries.filter(entry => !entry.isDirectory()).map(entry => entry.name), [rootFile], '新树只能有一个 00 根文件');
-  assert.equal(folders.length, stageIds.length, '新树阶段目录数量');
-  const tree = readTree(treePath + '/' + rootFile);
-  const stageRows = rows(section(tree, '## 1. 阶段索引', '## 2. 分步交接')).slice(2);
-  assert.deepEqual(stageRows.map(row => row[0]), stageIds, '根索引的阶段编号及顺序');
-  const packageTargets = [];
-  for (const [stageIndex, folder] of folders.entries()) {
-    const stageNumber = padded(stageIndex + 1);
-    const stageId = stageIds[stageIndex];
-    assert(new RegExp('^' + stageNumber + '-[a-z0-9]+(?:-[a-z0-9]+)*$').test(folder), '阶段目录编号或名称错误：' + folder);
-    const stageFile = folder + '.md';
-    const stageDirectory = treePath + '/' + folder;
-    const files = readdirSync(stageDirectory, {withFileTypes: true});
-    assert(files.every(entry => entry.isFile()), stageId + ' 目录只容纳阶段和工作包文档');
-    const packages = files.map(entry => entry.name).filter(name => name !== stageFile).sort();
-    assert.equal(packages.length, expectedSizes[stageIndex], stageId + ' 工作包数量');
-    const stage = readTree(stageDirectory + '/' + stageFile);
-    assert.deepEqual([...stage.matchAll(/^# (\d{2}) · (I-\d{2}) .+$/gm)].map(match => match.slice(1)), [[stageNumber, stageId]], stageId + ' 阶段标题与目录不一致');
-    assert(links(stage).includes('../' + rootFile) && links(stage).includes('../../delivery-plan.md#' + stageId.toLowerCase()), stageId + ' 缺 00 或阶段验收直达入口');
-    const navigation = stage.split(/^## 工作包\s*$/m);
-    assert.equal(navigation.length, 2, stageId + ' 工作包导航分节');
-    const stageLinks = namedLinks(navigation[1].split(/^## /m)[0]);
-    const expectedLinks = [];
-    const rootLinks = [];
-    for (const [localIndex, file] of packages.entries()) {
-      const prefix = stageNumber + '-' + padded(localIndex + 1);
-      const id = workIds[packageTargets.length];
-      const anchor = id.toLowerCase();
-      assert(new RegExp('^' + prefix + '-[a-z0-9]+(?:-[a-z0-9]+)*\\.md$').test(file), stageId + ' 工作包缺号、错号或误归属：' + file);
-      const work = readTree(stageDirectory + '/' + file);
-      const title = /^# (\d{2}-\d{2}) · (W-\d{2}) (.+) <a id="(w-\d{2})"><\/a>$/m.exec(work);
-      assert.deepEqual(title && [title[1], title[2], title[4]], [prefix, id, anchor], file + ' 标题编号、归属或直达锚点错误');
-      for (const heading of ['主责', '前置', '交付物和接收方', '退出与受阻处理']) {
-        assert(work.split('\n## ' + heading + '\n').length === 2, id + ' 缺工作包分节或重复：' + heading);
-      }
-      assert(links(work).includes(stageFile) && links(work).includes('../' + rootFile + '#owner-' + anchor), id + ' 缺所属阶段或归口直达入口');
-      expectedLinks.push({label: prefix + ' · ' + id + ' ' + title[3], link: file + '#' + anchor});
-      rootLinks.push({label: id, link: folder + '/' + file + '#' + anchor});
-      packageTargets.push(rootLinks.at(-1));
+// 编号只在计划文件及父项的直接子表中定义。交接、引用与执行顺序均不改变父项。
+function inspectPlanNodes(files) {
+  const expected = nodeSections;
+  const nodes = new Map(), children = new Map(), leaves = new Map(), functions = new Map();
+  const toPath = (file, url) => relative(repo, resolve(dirname(file), url.split('#')[0])).replaceAll('\\','/');
+  const parent = id => id.includes('-') ? id.slice(0,id.lastIndexOf('-')) : '00';
+  const names = ['平台','企业（租户）','应用','页面','标准组件'];
+  for (const [file, raw] of files) {
+    const text = prose(raw), path = file.slice(treePath.length+1);
+    const title = /^# ((?:\d{2,})(?:-\d{2,})*) (.+)$/mu.exec(text);
+    assert(title && text.startsWith(title[0]+'\n') && text.match(/^# /gm).length === 1, path+' 标题');
+    const [,id,name] = title;
+    assert(!nodes.has(id),id+' 重复编号');
+    assert(file===treePath+'/'+path && !/[\\/]/u.test(path),path+' 节点文件须平铺在计划目录');
+    if (id === '00') assert.equal(path,rootFile,'计划根文件');
+    else {
+      assert(new RegExp('^'+id+'-[a-z][a-z0-9-]*\\.md$').test(path),path+' 数字前缀错位');
+      if (id.length===2) assert(name===names[Number(id)-1],id+' 层级错位');
     }
-    const [, phaseLink, workLinks] = stageRows[stageIndex];
-    assert.deepEqual(links(phaseLink), [folder + '/' + stageFile], stageId + ' 00 阶段文件链接错误');
-    assert.deepEqual(namedLinks(workLinks), rootLinks, stageId + ' 00 工作包索引缺项、错序或错指');
-    assert.deepEqual(stageLinks, expectedLinks, stageId + ' 阶段工作包索引缺项、错序或错指');
+    let columns;
+    for (const line of text.split('\n')) {
+      if (!line.startsWith('|')) { columns=undefined; continue; }
+      const width=line.match(/(?<!\\)\|/gu)?.length;
+      columns??=width;
+      assert(line.endsWith('|') && width===columns,id+' 表格列数不一致 '+line.slice(0,36));
+    }
+    const blocks = text.split(/^## (.+)\n/gm);
+    const headers = blocks.filter((_,i) => i%2);
+    assert.deepEqual(headers,expected,id+' 六节模板');
+    const sections = headers.map((_,i) => blocks[i*2+2].trim());
+    assert(sections.every(hasText) && /\*\*.+?\*\* 牵头。/u.test(sections[1]), id+' 缺栏目或牵头人');
+    assert(sections[3].includes('实现分工见') && links(sections[3]).length, id+' 缺实现交接');
+    assert(!/\b(?:[WTAICR]-\d\d|P\d\d)\b/u.test(text), id+' 正文出现平行计划号');
+    nodes.set(id,{id,name,file,text,sections,header:blocks[0],title:id+' '+name});
   }
-  assert.equal(treeDocuments.size, 31, '新计划树须为 1 份根索引、8 份阶段文件和 22 份工作包文件');
-  const owners = rows(section(tree, '## 3. 唯一归口与协作引用', '## 4. 工作令与状态交接')).slice(2);
-  assert.deepEqual(owners.map(row => namedLinks(row[0])[0]), packageTargets, '唯一归口表的工作包缺项、错序或错指');
-  assert.deepEqual(owners.map(row => /<a id="owner-(w-\d{2})"><\/a>/.exec(row[0])?.[1]), workIds.map(id => id.toLowerCase()), '归口表锚点缺失、错指或重复');
-  equalSet(owners.flatMap(row => identifiers(row[1], 'T-\\d{2}')), ids('T-', 33), '需求唯一归口');
-  equalSet(owners.flatMap(row => identifiers(row[2], 'A-\\d{2}')), ids('A-', 17), '验收唯一归口');
-  const projects = [...ids('P', 19), 'platform-host'];
-  equalSet(owners.flatMap(row => identifiers(row[3], 'P\\d{2}|platform-host')), projects, '建设包唯一归口');
-  const ownerByRequirement = new Map(owners.flatMap(row =>
-    identifiers(row[1], 'T-\\d{2}').map(id => [id, namedLinks(row[0])[0].label])));
-  const traceRows = rows(prose(read(traceabilityPath))).filter(row => /^T-\d{2}$/u.test(row[0]));
-  equalSet(traceRows.map(row => row[0]), ownerByRequirement.keys(), '需求追踪矩阵须完整指向唯一归口');
-  for (const row of traceRows) {
-    const owner = ownerByRequirement.get(row[0]);
-    const first = namedLinks(row[7])[0];
-    assert.deepEqual(first, {label: owner, link: 'plan-tree/' + rootFile + '#owner-' + owner.toLowerCase()},
-      row[0] + ' 须直达计划树的唯一归口');
-    const participants = namedLinks(row[2]);
-    assert(participants.length && participants.every(({label, link}) => label === '按需 P12～P19'
-      ? link === 'platform-capability-projects.md#33-适配与按需平台能力'
-      : projects.includes(label) && link === 'platform-capability-projects.md#' + label.toLowerCase()),
-    row[0] + ' 参与项目须引用包项目主表');
+  assert(nodes.has('00'),'缺 00');
+  for (const node of nodes.values()) {
+    const {id,sections,file} = node;
+    let rank = 0;
+    const parsed = rows(sections[2]);
+    let kind='';
+    for (const row of parsed) {
+      if (row[0]==='直属节点' || row[0]==='编号') {
+        kind=row[0];
+        assert.deepEqual(row,kind==='编号'?['编号','功能','输入','办理','输出与接收方','失败判定']:['直属节点','交付结果'],id+' 子项格式');
+        continue;
+      }
+      if (row[0].startsWith('---')) continue;
+      const child = (id==='00'?'':id+'-')+padded(++rank);
+      assert(kind && !children.has(child),child+' 父子编号重复');
+      children.set(child,id);
+      const target = nodes.get(child);
+      let title, ref;
+      if (kind==='直属节点') {
+        assert(row.length===2 && hasText(row[1]),child+' 缺交付');
+        const [link] = namedLinks(row[0]);
+        assert(link?.label.startsWith(child+' '),child+' 直属节点前缀');
+        title=link.label.slice(child.length+1);
+        ref=link.link;
+        if (target) assert(target.sections[0].startsWith(row[1]) || target.sections[3].includes(row[1]), child+' 父子结果不一致');
+      } else {
+        assert(row.length===6 && row.slice(1).every(hasText),child+' 缺输入、办理、输出或失败判定');
+        assert(row[0].includes('<a id="'+child+'"></a>'),child+' 缺号或错挂');
+        const [toIndex] = namedLinks(row[0]);
+        if (toIndex) {
+          assert.deepEqual(toIndex,{label:child,link:fromPlan+'requirements-traceability.md#f-'+child},child+' 功能对照回链');
+          functions.set(child,{name:namedLinks(row[1])[0]?.label??row[1],node});
+        } else assert(row[0].startsWith(child+' '),child+' 行编号');
+        const [next] = namedLinks(row[1]);
+        title=next?.label??row[1];
+        ref=next?.link;
+      }
+      if (target || ref) {
+        assert(target && ref && toPath(file,ref)===target.file && title===target.name,child+' 父子文件或标题错配');
+        assert(parent(child)===id,child+' 唯一上级');
+        const up = namedLinks(target.header).find(x => x.label.startsWith(id+' '));
+        assert(up && up.label===node.title && toPath(target.file,up.link)===file,child+' 父项回链');
+      } else leaves.set(child,title);
+    }
+    assert(rank>0 && (id!=='00'||rank===names.length),id+' 直属子项缺失');
+    for (const {label,link} of namedLinks(node.text)) {
+      const target = /^(\d{2,}(?:-\d{2,})*) /u.exec(label);
+      if (!target) continue;
+      const x = nodes.get(target[1]);
+      assert(x && label===x.title && toPath(file,link)===x.file, id+' 节点引用错配 '+label);
+    }
   }
+  for (const id of nodes.keys()) if (id!=='00') assert(children.get(id)===parent(id),id+' 孤立文件');
+  return {nodes,functions,leaves};
+}
+
+
+// 需求条文、工作分解及源码核对用同一主责，源码定位不代表已通过业务验收。
+function checkWbsCoverage(nodes, functions) {
+  const clauses=new Map(), gaps=new Map(), assigned=new Set(), covered=new Set(), supplement=new Set();
+  const coverageDocs=[], codeFiles=new Set(), seenGaps=new Set(), deliveryIds=new Set();
+  const totals=new Map(['可追','部分','待接','阻断'].map(k=>[k,0]));
+  const specLines=prose(read(specPath)).split('\n');
+  let width;
+  for (const [i,l] of specLines.entries()) {
+    const clause=l.match(/^\| (N?FR-[\w-]+) ([^|]+) \|/u);
+    if(clause) {
+      const [,key,title]=clause;
+      assert(!clauses.has(key),key+' 需求重号');
+      if(specLines[i-1]?.startsWith('| ---')){
+        assert(specLines[i-2].endsWith(' | WBS 交付项 |'),key+' 需求表缺 WBS 列');
+        width=rows(specLines[i-2])[0].length;
+      }
+      const row=rows(l)[0];
+      assert.equal(row.length,width,key+' 需求表错列');
+      clauses.set(key,{title:title.trim(),back:row.at(-1)});
+    }
+    const gap=l.match(/^\| (G-\d+) \| ([^|]+) \|/u);
+    if(gap)gaps.set(gap[1],gap[2].match(/FR-[\w-]+/gu)??[]);
+  }
+  assert(clauses.size===66 && gaps.size===22,'正式需求或差距原表变动，复核覆盖');
+  gaps.get('G-18').push('FR-BID-01');
+  gaps.get('G-20').push('FR-01-03');
+  const root=nodes.get('00');
+  for(const n of nodes.values()) {
+    const body=n.sections[3].split('### 需求与源码覆盖');
+    if(body.length===1)continue;
+    assert.equal(body.length,2,n.id+' 重复覆盖表');
+    const table=rows(body[1].split('\n### ')[0]);
+    assert.deepEqual(table[0],['WBS 交付项','需求依据','源码判断','源码定位','已见行为','待交付与验收','原差距'],n.id+' WBS 列错位');
+    coverageDocs.push(n.file.slice(treePath.length+1)+'#需求与源码覆盖');
+    const duties=new Map();
+    for(const r of rows(n.sections[2])) {
+      const id=r[0].match(/id="([\d-]+)"/u)?.[1];
+      if(id)duties.set(id,namedLinks(r[1])[0]?.label??r[1]);
+    }
+    for(const r of table.slice(2)) {
+      const [item,requirement,state,source,fact,next,missing]=r;
+      const wid=namedLinks(item)[0]?.label;
+      let owner=wid;
+      while(owner && !duties.has(owner))owner=owner.includes('-') ? owner.slice(0,owner.lastIndexOf('-')) : undefined;
+      const task=wid?.includes('-') ? nodes.get(wid.slice(0,wid.lastIndexOf('-'))) : undefined;
+      const entry=task && rows(task.sections[2]).find(row=>row[0].includes('id="'+wid+'"'));
+      const target=task===n ? '' : task?.file.slice(treePath.length+1);
+      const title=entry && (namedLinks(entry[1])[0]?.label??entry[1]);
+      assert(r.length===7 && owner && entry && item==='['+wid+']('+target+'#'+wid+') '+title,n.id+' WBS 责任错位 '+item);
+      assert(!deliveryIds.has(wid),wid+' WBS 交付项混用');
+      deliveryIds.add(wid);
+      covered.add(owner);
+      const key=namedLinks(requirement)[0]?.label;
+      const obligation=clauses.get(key);
+      if(obligation) {
+        assert(!assigned.has(key),key+' WBS 重复归口');
+        const anchor=key.toLowerCase(), id=' <a id="'+anchor+'"></a>';
+        assert.equal(requirement,'['+key+'](../../'+specPath+'#'+anchor+') '+obligation.title+id,key+' 条文错链');
+        assert.equal(obligation.back,'['+wid+'](../../'+n.file+'#'+anchor+')'+id,key+' 需求回链与主责交付项不符');
+        assigned.add(key);
+      } else {
+        assert(requirement==='策划补充' && functions.has(owner) && !supplement.has(wid),wid+' 无效补充');
+        supplement.add(wid);
+      }
+      const requiredGaps=[...gaps].filter(([,req])=>req.includes(key)).map(([k])=>k);
+      const keys=namedLinks(missing);
+      equalSet(keys.map(x=>x.label),requiredGaps,wid+' 原差距遗漏或错挂');
+      for(const {label,link} of keys){
+        assert.equal(link,'../../'+specPath+'#附录-a-现状与已知差距登记',label+' 原差距入口');
+        seenGaps.add(label);
+      }
+      assert(totals.has(state)&&fact.length>6&&next.length>6,wid+' 缺源码结论或接收条件');
+      totals.set(state,totals.get(state)+1);
+      const evidence=namedLinks(source);
+      assert(evidence.length>=2,wid+' 缺源码证据');
+      for (const {link,label} of evidence) {
+        const ref=link.match(/^\.\.\/\.\.\/((?:src|packages|config|backend-api-contracts)\/[\w./-]+\.(?:ts|vue|js|json))#L(\d+)(?:-L(\d+))?$/u);
+        assert(ref&&!ref[1].includes('..')&&!/(?:\/(?:tests?|fixtures|__tests__|generated)\/|\.test\.)/u.test(ref[1]),wid+' 非生产证据 '+link);
+        const [,path,start,end=start]=ref;
+        assert(label.endsWith(path.split('/').at(-1)+' '+start),wid+' 源码标签错位');
+        const sourceLines=reviewInput(path).split('\n').slice(Number(start)-1,Number(end));
+        assert(Number(start)>0 && sourceLines.length===Number(end)-Number(start)+1 && sourceLines.some(l=>l.trim()&&!/^\s*(?:\/\/|\*|\/\*)/u.test(l)),wid+' 源码位置无效');
+        codeFiles.add(path);
+      }
+    }
+  }
+  equalSet(assigned,clauses.keys(),'正式需求缺少主责节点');
+  equalSet(seenGaps,gaps.keys(),'差距未承接');
+  for (const id of functions.keys())assert(covered.has(id),id+' 功能没有源码核对');
+  for(const [id,n] of nodes) {
+    if(!functions.has(id))continue;
+    if(deliveryIds.has(id))continue;
+    for(const r of rows(n.sections[2]).slice(2)) {
+      const sub=r[0].match(/id="([\d-]+)"/u)?.[1];
+      assert(deliveryIds.has(sub),id+' 子项缺需求映射 '+sub);
+    }
+  }
+  const listed=links(root.sections[4]).filter(url=>url.endsWith('#需求与源码覆盖'));
+  equalSet(new Set(listed),coverageDocs,'总入口缺 WBS 覆盖回链');
+  for (const [k,count] of totals)assert(root.sections[4].includes('| '+k+' | '+count+' |'),k+' 源码统计未同步');
+  const expected=new Map([['03-05-05-02',4],['03-05-05-02-01',15],['03-05-05-02-01-13',6],['03-05-05-03',9],['03-02-03-02',10],['03-02-04-02',5]]);
+  for(const [id,min] of expected)assert(nodes.has(id) && rows(nodes.get(id).sections[2]).length>=min+2,id+' 专项任务缺承接');
+  console.log('WBS 对账通过，'+functions.size+' 项策划、'+clauses.size+' 条需求、'+gaps.size+' 项原差距，定位 '+codeFiles.size+' 份源码。仅核静态证据');
+}
+
+function verifyCurrentTree() {
+  reviewInputs.clear();
+  const directory = newPlanningDirectory;
+  const source = prose(read(directory+'/appworks-platform-functional-requirements.md'));
+  const trace = prose(read(traceabilityPath)), checks = prose(read(directory+'/project-governance-regression.md'));
+  const contract = prose(read(directory+'/project-governance-contracts.md'));
+  const packagesDoc = prose(read(directory+'/platform-capability-projects.md'));
+  const guide = prose(read(directory+'/README.md'));
+  const projects = [...ids('P',19),'platform-host'];
+  for (const name of ['delivery-plan','project-governance-plan']) assert(!existsSync(directory+'/'+name+'.md'),'多余计划 '+name);
+  const fields = rows(section(guide,'### 十二项内容如何填写','只有五个业务宿主固定')).slice(2);
+  assert.deepEqual(fields.map(r=>r[0]),['节点身份','目标与边界','功能需求','前置条件','输入','处理过程','输出','宿主合同','实现方案','子节点','验收标准','异常恢复'],'节点标准不全');
+  treeDocuments.clear();
+  assert(guide.includes('所有节点文件平铺在同一个') && guide.includes('不创建子目录'),'缺计划文件平铺规则');
+  const entries = readdirSync(treePath,{withFileTypes:true});
+  for (const f of entries) {
+    assert(f.isFile() && f.name.endsWith('.md'),'计划目录仅允许平铺节点文件 '+f.name);
+    readTree(treePath+'/'+f.name);
+  }
+  const {nodes,functions,leaves} = inspectPlanNodes(treeDocuments);
+  const root = nodes.get('00');
+  const taskIds = new Set([...functions.values()].map(f=>f.node.id));
+  const srcRows = no => {
+    const header=(no.includes('.')?'### '+no:'## '+no+'.')+' ';
+    const parts=source.split('\n'+header);
+    assert.equal(parts.length,2,'策划原表 '+no);
+    return rows(parts[1].split(/\n##+ /u)[0]).slice(2).map(r=>r[0]);
+  };
+  const labels = s => namedLinks(s).map(ref=>ref.label);
+  const textIds = (s,k) => identifiers(s,k+'-\\d{2}');
+  const byId = (list,k,size) => {
+    const map = new Map();
+    for (const r of list) {
+      const code = r[0].match(new RegExp('^(?:\\*\\*)?('+k+'-\\d{2})\\b'))?.[1];
+      if (!code) continue;
+      assert(!map.has(code) && r.every(hasText),code+' 重复或缺项');
+      if(k!=='R')assert(r.join(' ').includes('id="'+code.toLowerCase()+'"'),code+' 锚点');
+      map.set(code,r);
+    }
+    equalSet(map.keys(),ids(k+'-',size),k+' 条目不完整');
+    return map;
+  };
+  const traces=byId(rows(trace),'T',33), loops=byId(rows(trace),'I',8);
+  const cards=byId(rows(checks),'A',17), regression=byId(rows(checks),'R',15);
+  const rules=byId(rows(contract),'C',11);
+  const sourceMap=new Map();
+  for(const [no,count] of [['3.2',7],['4.2',7],['5.2',11],['5.3',10],['6.2',8],['7.2',6]]) {
+    const list=srcRows(no);
+    assert.equal(list.length,count,no+' 原表数量变化');
+    for(const name of list) sourceMap.set(name,no);
+  }
+  equalSet([...functions.values()].map(f=>f.name),sourceMap.keys(),'策划功能缺失或重复');
+  for(const [key,{name,node}] of functions) {
+    const no=sourceMap.get(name);
+    const title=no==='5.3'?'应用可组合的数据与业务能力':'功能清单';
+    const link=fromPlan+'appworks-platform-functional-requirements.md#'+headingSlug(no+' '+title);
+    assert(key.startsWith(padded(Number(no[0])-2)+'-') && links(node.header).includes(link)
+      && links(nodes.get(key.slice(0,2)).header).includes(link),key+' 功能错层或策划错指');
+  }
+  const owners=rows(section(trace,'## 工作包归口','## 交付点对照')).slice(2);
+  const workTargets=new Map(), tOwner=new Map(), aOwner=new Map();
+  for (const r of owners) {
+    const [{label,link}]=namedLinks(r[0]);
+    const anchor = label.toLowerCase();
+    assert(r[0].includes('id="owner-'+anchor+'"') && link.endsWith('#'+anchor),label+' 归口锚点');
+    const file=planTarget(link.split('#')[0]);
+    const target=nodes.get(labels(r[5])[0].split(' ')[0]);
+    assert(target?.file===file && target.title===labels(r[5])[0] && links(r[5])[0]===link.split('#')[0],label+' 归属节点');
+    assert.equal([...nodes.values()].filter(n=>n.text.includes('id="'+anchor+'"')).length,1,label+' 责任入口唯一');
+    assert(target.text.includes('id="'+anchor+'"') && hasText(r[4]),label+' 责任缺项');
+    workTargets.set(label,planTarget(link));
+    for(const t of textIds(r[1],'T'))tOwner.set(t,label);
+    for(const a of textIds(r[2],'A'))aOwner.set(a,label);
+  }
+  assert.deepEqual(owners.map(r=>labels(r[0])[0]),ids('W-',22),'工作包归口');
+  equalSet(owners.flatMap(r=>textIds(r[1],'T')),traces.keys(),'需求唯一归口');
+  equalSet(owners.flatMap(r=>textIds(r[2],'A')),cards.keys(),'验收唯一归口');
+  equalSet(owners.flatMap(r=>identifiers(r[3],'P\\d{2}|platform-host')),projects,'建设包唯一归口');
+  for(const [key,w] of [['A-11','W-20'],['A-16','W-16'],['A-17','W-16']])assert.equal(aOwner.get(key),w,key+' 联验归口');
+
+  const edges = rows(section(trace,'## 数字功能对照','## 工作包归口')).slice(2);
+  equalSet(edges.map(r=>labels(r[0])[0]),functions.keys(),'数字功能对照');
+  const taskCards=new Map(), taskLoops=new Map(), selections=new Set(), seen=new Set();
+  const softEdges=new Map();
+  const cycleCheck=(graph,description)=>{
+    const remaining=new Map([...graph].map(([id,prior])=>[id,new Set(prior)]));
+    for(const [id,prior] of remaining) for(const p of prior) assert(graph.has(p),id+' 未知前置 '+p);
+    while(remaining.size) {
+      const ready=[...remaining].filter(([,prior])=>!prior.size).map(([id])=>id);
+      assert(ready.length,description+'成环 '+[...remaining.keys()].join(','));
+      for(const id of ready) {
+        remaining.delete(id);
+        for(const prior of remaining.values()) prior.delete(id);
+      }
+    }
+  };
+  const selectedRefs=(s,path)=>{
+    const hits=namedLinks(s).filter(x=>x.link.startsWith(fromPlan+path+'.md#'));
+    return hits.map(({label,link})=>{
+      const ref=link.split('#')[1].toUpperCase();
+      const title=path==='requirements-traceability' ? loops.get(ref)?.[1]
+        : path==='project-governance-contracts' ? rules.get(ref)?.[0].slice(5).split('。')[0]
+        : cards.get(ref)?.[0].split('**')[1]?.slice(5);
+      assert(title && label===title,ref+' 引用名称和目标不一致 '+label);
+      return ref;
+    });
+  };
+  const applicable=new Map();
+  for(const id of taskIds) {
+    const {sections}=nodes.get(id);
+    const cardRefs=selectedRefs(sections[4].split('验收依据见').at(-1),'project-governance-regression');
+    const conditions=selectedRefs(sections[1],'project-governance-contracts');
+    const phases=selectedRefs(sections[1],'requirements-traceability');
+    assert(cardRefs.length && conditions.length && phases.length,id+' 交接未定位');
+    applicable.set(id,conditions);
+    for(const c of conditions) selections.add(c);
+    taskLoops.set(id,phases);
+    taskCards.set(id,cardRefs);
+    const upstream=sections[1].match(/上游依据取自(.+?)。/u)?.[1];
+    assert(id==='01-01'||upstream,id+' 缺上游');
+    softEdges.set(id,labels(upstream??'').map(s=>s.split(' ')[0]));
+  }
+  cycleCheck(softEdges,'业务前置');
+  equalSet(selections,rules.keys(),'合同覆盖');
+  for (const [t,r] of traces) {
+    assert(r.length===8&&r[1].includes('id="'+t.toLowerCase()+'"'),t+' 追踪行');
+    assert.deepEqual(namedLinks(r[7])[0],{label:tOwner.get(t),link:'#owner-'+tOwner.get(t).toLowerCase()},t+' 需求主责错位');
+    const participants=namedLinks(r[2]);
+    assert(participants.length && participants.every(({label,link})=> label==='按需 P12～P19'
+      ? link==='platform-capability-projects.md#33-适配与按需平台能力'
+      : projects.includes(label)&&link==='platform-capability-projects.md#'+label.toLowerCase()),t+' 参与项目');
+    assert(links(r[6]).some(l=>l.startsWith('appworks-platform-functional-requirements.md#')) &&
+      links(r[6]).some(l=>l.startsWith('appworks-business-dataflow-design.md#')),t+' 缺业务或数据依据');
+    for(const {label,link} of namedLinks(r[5])) assert(cards.has(label)&&link==='project-governance-regression.md#'+label.toLowerCase(),t+' 验收卡错链');
+  }
+  for (const [cell,name,ts,ws,as] of edges) {
+    const id=labels(cell)[0], {node,name:original}=functions.get(id);
+    assert(cell.includes('id="f-'+id+'"') && links(cell)[0]===fromPlanning+node.file.slice(treePath.length+1)+'#'+id && original===name,id+' 功能名称或回链错误');
+    assert(labels(ts).length && namedLinks(ts).every(({label,link})=>traces.has(label)&&link==='#'+label.toLowerCase()),id+' 需求错链');
+    assert(namedLinks(as).every(({label,link})=>cards.has(label)&&link==='project-governance-regression.md#'+label.toLowerCase()),id+' 验收卡错指');
+    for(const s of [ts,ws,as]) assert(labels(s).length && labels(s).length===new Set(labels(s)).size,id+' 重复或缺交接');
+    const setOf=col=>new Set(labels(ts).flatMap(t=>labels(traces.get(t)[col])));
+    assert(labels(ws).every(w=>setOf(7).has(w)),id+' 工作包未列入交接');
+    assert(labels(as).every(a=>setOf(5).has(a)),id+' 验收卡与需求不符');
+    for(const t of labels(ts)) {
+      assert(labels(ws).includes(tOwner.get(t)),id+' 漏需求主责 '+t);
+      const accepts=labels(as).filter(a=>labels(traces.get(t)[5]).includes(a));
+      assert(accepts.length,id+' 缺验收依据 '+t);
+      for(const a of accepts) {
+        assert(applicable.get(node.id).some(c=>{
+          const title=rules.get(c)[0];
+          return title.includes(t)&&title.includes(a);
+        }),id+' 缺合同 '+t+' '+a);
+        seen.add(t+a);
+      }
+      for(const w of labels(ws)) if(labels(traces.get(t)[7]).includes(w)) seen.add(t+w);
+    }
+    if(name==='页面设计与形式选择') assert(['W-06','W-09','W-14'].every(w=>labels(ws).includes(w)),id+' 两类页面缺设计或装载交接');
+    if(name==='运行输入与视图接收') assert(labels(as).includes('A-17')&&labels(ws).includes('W-16'),id+' 双企业页面交接');
+    if(name==='公共能力平台化') assert(labels(as).includes('A-11')&&labels(ws).includes('W-20'),id+' 跨应用联验');
+  }
+  for(const [t,r] of traces) for(const participant of [...labels(r[5]),...labels(r[7])])
+    assert(seen.has(t+participant),t+' 中断交接 '+participant);
+  for(const id of taskIds) {
+    const required=new Set(edges.filter(r=>functions.get(labels(r[0])[0]).node.id===id).flatMap(r=>labels(r[4])));
+    equalSet(taskCards.get(id),required,id+' 功能与任务卡片');
+    const expected=[...loops].filter(([,r])=>labels(r[2]).includes(id)).map(([i])=>i);
+    equalSet(taskLoops.get(id),expected,id+' 迭代双向交接');
+    for(const a of required) assert(expected.some(i=>labels(loops.get(i)[3]).includes(a)),id+' 验收卡未排入任务迭代 '+a);
+  }
+  const order=rows(root.sections[3].split('### 项目交付')[0]).slice(2);
+  assert.equal(order.length,loops.size,'总项目交付点');
+  for(const [i,r] of loops) {
+    const entry=order[Number(i.slice(2))-1];
+    assert.deepEqual(namedLinks(entry[0]),[{label:r[1],link:fromPlan+'requirements-traceability.md#'+i.toLowerCase()}],i+' 交付点名称及回链');
+    for(const {label,link} of namedLinks(r[2])) {
+      assert(taskIds.has(label)&&nodes.get(label).file===planTarget(link),i+' 非本轮任务 '+label);
+      assert(labels(r[3]).some(a=>taskCards.get(label).includes(a)),i+' 本轮缺任务验收 '+label);
+    }
+    for(const {label,link} of namedLinks(r[3])) {
+      assert(cards.has(label)&&link==='project-governance-regression.md#'+label.toLowerCase(),i+' 错卡');
+      assert(labels(r[2]).some(t=>taskCards.get(t).includes(label)),i+' 本轮缺验收任务 '+label);
+    }
+    equalSet(labels(r[3]),[...cards].filter(([,c])=>labels(c[5]).includes(i)).map(([key])=>key),i+' 卡片双向交接');
+  }
+  for(const [a,row] of cards) {
+    assert(row.length===6&&labels(row[4]).length===1&&labels(row[4])[0]===aOwner.get(a),a+' 验收主责');
+    assert(namedLinks(row[5]).every(({label,link})=>loops.has(label)&&link==='requirements-traceability.md#'+label.toLowerCase()),a+' 交付点错链');
+    equalSet(labels(row[5]),[...loops].filter(([,r])=>labels(r[3]).includes(a)).map(([key])=>key),a+' 迭代双向交接');
+  }
+  const decisions=rows(section(contract,'## 决策与阻断','## 责任与工作令')).slice(2);
+  assert.equal(decisions.length,8,'待决事项');
+  assert(decisions.every(r=>r.length===4&&r.every(hasText)),'决策无阻断或接收人');
+  assert.deepEqual(decisions.map(r=>r[0]),srcRows('12'),'策划待决条件变更');
+  for(const [c,r] of rules) {
+    assert(r.length===5&&textIds(r[0],'T').every(t=>traces.has(t))&&textIds(r[0],'A').every(a=>cards.has(a)),c+' 合同错指');
+  }
+  const cases=rows(section(checks,'### 业务场景与验收卡','### 由功能清单')).slice(2);
+  const extra=rows(section(checks,'### 由功能清单','## 1. 核验基线')).slice(2);
+  assert.deepEqual(cases.map(r=>r[0]),srcRows('10'),'业务场景与策划原表不符');
+  const caseMap='01,03,05,10 07,08 01 05 07,10,16 08,16 08 03 09,10 10,16 10 10 17 09,10,12,17 07,10,17 08,10,16 09,12 10,12,15 06,15 02 07,10 07 02 12,15 12,16 04 11 13 14'.split(' ');
+  assert(cases.length===25&&extra.length===4,'原场景与补充用例须分开');
+  for(const [i,[name,cell,proof]] of [...cases,...extra].entries()) {
+    equalSet(labels(cell),caseMap[i].split(',').map(x=>'A-'+x),name+' 场景验收范围错配');
+    assert(hasText(proof)&&namedLinks(cell).every(({label,link})=>link==='#'+label.toLowerCase()),name+' 场景验收指向');
+  }
+  equalSet(new Set([...cases,...extra].flatMap(r=>labels(r[1]))),cards.keys(),'验收场景未全覆盖');
+  const rr=[...regression.values()].map(r=>r.join(' '));
+  equalSet(new Set(rr.flatMap(s=>textIds(s,'T'))),traces.keys(),'回归缺需求');
+  equalSet(new Set(rr.flatMap(s=>textIds(s,'A'))),cards.keys(),'回归缺验收卡');
+  const requireText=(scope,s,terms)=>{for(const item of terms)assert(s.includes(item),scope+' 缺关键条件 '+item);};
+  requireText('启用条件',order[4][2],['正式启用须先取得适用发布版本']);
+  requireText('能力先后',order[6].join(' '),['固定依赖先于发布','执行依赖先于相应调用','供给不等待工单联验']);
+  requireText('签收边界',root.sections[5],['缺证据不得正式签收']);
+  requireText('公开目录',rules.get('C-01')[4],['目录不带应用身份']);
+  requireText('部署委派',rules.get('C-03').join(' '),['领码科技','逐应用','重跑不得重复、覆盖或复活']);
+  requireText('原申请',rules.get('C-04')[4],['同一原申请键','竞争决定只生效一次']);
+  requireText('数据宿主合同',rules.get('C-07')[0],['T-33','A-17']);
+  requireText('文件',rules.get('C-11')[4],['只读已有文件零新增引用']);
+  requireText('跨应用复用',cards.get('A-11').join(' '),['两个不同应用','同一正式能力','变更前后']);
+  requireText('原次核验',cards.get('A-12').join(' '),['未知不重发','回读失败']);
+  requireText('A-16',cards.get('A-16').join(' '),['原需求版本','AI 蓝图','配置登记页和查询页','人工接受或修改','同名人工替换','合格登记人','独立 Vue 页','按原键回读','接单人实际采用']);
+  requireText('A-17',cards.get('A-17').join(' '),['同一节点','同一查询页','同一逻辑场景','同一组件定义','同键 K','零派发','不回落到 B 同键','仅提交一次实际分派字段','原来源按键回读','接单人独立重查','A 独立重开仍未变']);
+  requireText('双企业联验',nodes.get('03-05').sections[4],['A 独立重开，K 仍为待处理','B 的 K 回读为已分派']);
+  const packageRows = rows(packagesDoc).filter(r => /^\*\*P\d\d /u.test(r[0]));
+  const dependencies = new Map();
+  for (const row of packageRows) {
+    const id = row[0].slice(2, 5);
+    assert(row.length === 5 && row[0].includes('id="' + id.toLowerCase() + '"'), id + ' 包项目主表');
+    dependencies.set(id, identifiers(row[3], 'P\\d{2}'));
+  }
+  equalSet(packageRows.map(r => r[0].slice(2, 5)), ids('P',19), '项目主表缺项或重复');
+  equalSet(dependencies.get('P03'), ['P01','P02'], 'P03 基础装配依赖');
+  const visited = new Set();
+  function visitProject(id, path) {
+    assert(dependencies.has(id), '不存在的依赖 ' + id);
+    assert(!path.includes(id), '包依赖成环 ' + [...path, id].join(' → '));
+    if (visited.has(id)) return;
+    for (const next of dependencies.get(id)) visitProject(next, [...path, id]);
+    visited.add(id);
+  }
+  for (const id of dependencies.keys()) visitProject(id, []);
   const codeRows = rows(section(prose(read(implementationIndexPath)), '## 策划包项目的实施落点', '## 身份')).slice(2);
   equalSet(codeRows.map(row => namedLinks(row[0])[0]?.label), projects, '包项目实施落点须逐项对账');
   for (const row of codeRows) {
@@ -2389,9 +2779,288 @@ function verifyCurrentTree() {
       entry.label + ' 实施落点须回到包项目主表');
     assert(namedLinks(row[1]).length && hasText(row[2]), entry.label + ' 缺实现入口或当前边界');
   }
-  console.log('现行计划树通过：1 份总索引，8 份阶段文件，22 份工作包文件，33 项需求、17 张验收卡、19 个包及宿主逐项唯一归口');
-  console.log('策划到实现通过：33 项需求直达唯一工作包归口，20 个包项目和宿主定位当前实现入口');
-  return new Map(packageTargets.map(({label, link}) => [label, treePath + '/' + link]));
+
+  // 数据交接记录直参与者。静态依赖、条件选用和接收方不能彼此替代。
+  const handoffs=new Map(projects.map(k=>[k,[]]));
+  const firstReceipts=new Map([...taskIds].map(k=>[k,[]]));
+  for (const [t,row] of traces) {
+    const refs=labels(row[2]).flatMap(k=>k==='按需 P12～P19' ? projects.slice(11,19) : [k]);
+    assert(new Set(refs).size===refs.length && (t==='T-18')===labels(row[2]).includes('按需 P12～P19'),t+' 参与项目重复或选配范围错误');
+    for (const k of refs) handoffs.get(k).push(t);
+  }
+  const featureEdges=new Map(edges.map(r=>[labels(r[0])[0],r]));
+  function verifyExample(key,cell,receiver) {
+    const refs=labels(cell), feature=refs[0], data=refs.slice(1,-2), card=refs.at(-2), stage=refs.at(-1);
+    const vertex=functions.get(feature), edge=featureEdges.get(feature), loop=loops.get(stage);
+    const mode=receiver?'首验':'供给';
+    assert(vertex && data.length && data.length===new Set(data).size && loop &&
+      labels(edge[4]).includes(card) && labels(loop[2]).includes(vertex.node.id) &&
+      labels(loop[3]).includes(card) && (!receiver || receiver===vertex.node.id),key+' '+mode+'功能、任务、验收或交付点错位');
+    for(const t of data) {
+      assert(labels(edge[2]).includes(t) && labels(traces.get(t)[5]).includes(card) &&
+        (receiver || handoffs.get(key).includes(t)),key+' '+mode+'数据交接错位 '+t);
+    }
+    assert.deepEqual(links(cell),['requirements-traceability.md#f-'+feature,
+      ...data.map(t=>'requirements-traceability.md#'+t.toLowerCase()),
+      'project-governance-regression.md#'+card.toLowerCase(),'requirements-traceability.md#'+stage.toLowerCase()],key+' '+mode+'错链');
+    if(!receiver) {
+      const applicable=labels(edge[2]).filter(t=>handoffs.get(key).includes(t) && labels(traces.get(t)[5]).includes(card));
+      equalSet(data,applicable,key+' 供给缺关联交接');
+    }
+    return [{label:vertex.name,link:vertex.node.file.split('/').at(-1)+'#'+feature},
+      {label:loop[1],link:fromPlan+'requirements-traceability.md#'+stage.toLowerCase()},
+      {label:cards.get(card)[0].split('**')[1].slice(5),link:fromPlan+'project-governance-regression.md#'+card.toLowerCase()}];
+  }
+  const byProject=new Map();
+  const bindings=rows(section(packagesDoc,'### 对应计划节点','## 4. 推荐依赖与协作')).slice(2);
+  equalSet(bindings.map(r=>labels(r[0])[0]),projects,'平台工程与包项目');
+  for(const [c,d,k,supply,receive,proof] of bindings) {
+    const key=labels(c)[0], id=labels(d)[0].split(' ')[0], node=nodes.get(id);
+    const entry=fromPlan+'platform-capability-projects.md#'+key.toLowerCase();
+    assert(node && links(node.header).includes(entry) && node.title===labels(d)[0] && node.file===planTarget(links(d)[0]),key+' 项目未入树');
+    assert.equal(links(c)[0],'#'+key.toLowerCase(),key+' 技术合同入口');
+    assert.equal([...nodes.values()].filter(n=>links(n.header).includes(entry)).length,1,key+' 重复归属');
+    const first=nodes.get(labels(k)[0].split(' ')[0]);
+    assert(first && first.title===labels(k)[0] && first.file===planTarget(links(k)[0]) && labels(node.sections[3].match(/由(\[[^\n]+?\]\([^)]+?\))复验。/u)?.[1]??'').includes(first.title),key+' 首个消费者错位');
+    const reverse=node.sections[3].match(/^参与的数据交接见(.+?)。/mu);
+    const expected=handoffs.get(key).map(t=>({
+      label:traces.get(t)[1].split(' <a')[0],link:fromPlan+'requirements-traceability.md#'+t.toLowerCase()
+    }));
+    assert(expected.length && reverse,key+' 缺数据交接');
+    const actual=namedLinks(reverse[1]);
+    const diff=[...new Set([...links(reverse[1]),...expected.map(r=>r.link)])]
+      .filter(l=>actual.some(r=>r.link===l)!==expected.some(r=>r.link===l));
+    assert.deepEqual(actual,expected,key+' 数据交接双向不符 '+diff.map(l=>l.split('#').at(-1).toUpperCase()).join(' '));
+    const anchor='handoff-'+key.toLowerCase(), link=fromPlan+'platform-capability-projects.md#'+anchor;
+    assert(c.includes('id="'+anchor+'"') && supply && receive && proof?.trim().length>=18,key+' 缺首验条件');
+    const pair=node.sections[4].match(/^供给核对见(.+?)分别留证。/mu);
+    assert(!/已通过|已签收|已验收|已正式生效/u.test(pair?.[1]??''),key+' 计划不能无证据签收');
+    if(projects.slice(11,19).includes(key)) {
+      assert(/选用[^，。]*时/u.test(proof) && !/强制依赖|必装/u.test(proof),key+' 缺选用条件');
+    }
+    if(key==='P17') requireText('审批边界',proof,['应用授权另验','不能由流程结束推定']);
+    assert.deepEqual(namedLinks(pair?.[1]??''),[...verifyExample(key,supply),...verifyExample(key,receive,first.id),
+      {label:'供给与首验依据',link}],key+' 供给与接收回链不符，请核对交付点与实际消费');
+    firstReceipts.get(first.id).push({label:node.name,link});
+    byProject.set(key,node);
+  }
+  for(const [id,receipts] of firstReceipts) {
+    const row=nodes.get(id).sections[4].match(/^首个接收方复验见(.+?)。/mu);
+    assert.deepEqual(namedLinks(row?.[1]??''),receipts,id+' 首个接收方复验漏项或错位');
+  }
+  const appProjects=[...nodes.values()].filter(n=>n.header.includes('· 应用项目 ·'));
+  equalSet(appProjects.map(n=>n.name),['平台管理应用项目','工单应用项目','SmartBid 标书应用项目'],'应用项目归属');
+  const projectNodes=[...byProject.values(),...appProjects];
+  for (const node of projectNodes) {
+    const parts=rows(node.sections[2]).filter(r=>r[0].includes('<a id=') || namedLinks(r[0]).length);
+    assert(parts.length>=3 && parts[0][1].includes('合同') &&
+      parts.slice(1,-1).some(r=>r[1] && !r[1].includes('验证实际使用')) &&
+      parts.at(-1)[1].includes('验证实际使用'),node.id+' 项目缺合同、建设任务或下游验证');
+  }
+  const duties=new Map([...byProject.values()].map(n=>[n.title,[]]));
+  for (const id of taskIds) {
+    const n=nodes.get(id), line=n.sections[3].match(/^实现分工见(.+?)。/mu);
+    assert(line && labels(line[1]).length,id+' 未列实施项目');
+    for(const title of labels(line[1])) {
+      assert(duties.has(title),id+' 实现分工未指向包项目或组合宿主');
+      duties.get(title).push(n.title);
+    }
+  }
+  for (const n of byProject.values()) {
+    const refs=n.sections[3].match(/^参与的业务任务为(.+?)。/mu);
+    equalSet(labels(refs?.[1]??''),duties.get(n.title),n.id+' 项目与业务任务未双向对应');
+  }
+  const packageTable=rows(section(root.sections[3],'### 包项目功能与计划','### 应用项目')).slice(2);
+  const applications=rows(root.sections[3].split('### 应用项目')[1]??'').slice(2);
+  const summary=[...packageTable,...applications];
+  equalSet(summary.flatMap(r=>labels(r[1])),projectNodes.map(n=>n.title),'总项目导航');
+  const leafFile=n=>n.file.slice(treePath.length+1);
+  const assignments=rows(section(nodes.get('01').sections[3],'### 平台功能与计划','### 平台联合交付')).slice(2);
+  const platformIds=[...functions.keys()].filter(id=>id.startsWith('01-')).sort();
+  assert.equal(platformIds.length,7,'平台功能数量变化须核策划');
+  assert.deepEqual(assignments.map(r=>labels(r[0])[0]),platformIds.map(id=>nodes.get(id)?.title),'平台功能计划缺项或顺序不符');
+  const projectByTitle=new Map(projectNodes.map(n=>[n.title,n]));
+  const contributions=new Map([...byProject.values()].map(n=>[n.title,[]]));
+  const platformRoles=new Map();
+  for(const [i,row] of assignments.entries()) {
+    const n=nodes.get(platformIds[i]);
+    assert(n && links(row[0])[0]===leafFile(n) && row.length===4 && row.slice(1).every(hasText),platformIds[i]+' 平台功能计划错位');
+    assert(rows(n.sections[2]).length>=4 && labels(row[3]).length===1 && taskIds.has(labels(row[3])[0].split(' ')[0]),n.id+' 平台功能缺接收节点');
+    assert(labels(row[2]).length && labels(row[2]).every(t=>projectByTitle.has(t)),n.id+' 平台功能缺协作项目');
+    const roles=n.sections[3].match(/^实现分工见(.+?)。/mu);
+    equalSet(labels(roles?.[1]??''),labels(row[2]),n.id+' 平台协作不对称');
+    assert(labels(n.sections[3]).includes(labels(row[3])[0]),n.id+' 平台接收任务不符');
+    const parentId=n.id.slice(0,n.id.lastIndexOf('-'));
+    if(!platformRoles.has(parentId))platformRoles.set(parentId,new Set());
+    for(const t of labels(row[2])) {
+      contributions.get(t)?.push(n.title);
+      if(contributions.has(t))platformRoles.get(parentId).add(t);
+    }
+  }
+  for(const [id,projects] of platformRoles) {
+    const text=nodes.get(id).sections[3].match(/^实现分工见(.+?)。/mu);
+    equalSet(labels(text?.[1]??''),projects,id+' 父任务未汇齐平台功能的项目分工');
+  }
+  const packageFiles=new Set(), currentPackages=execFileSync('git',['ls-files','--cached','--others','--exclude-standard','-z','--','packages/*/package.json'],{encoding:'utf8'})
+    .split('\0').filter(p=>/^packages\/[^/]+\/package\.json$/u.test(p) && existsSync(p));
+  for(const [key,node] of byProject) {
+    const row=packageTable.find(r=>labels(r[1])[0]===node.title);
+    const detail=nodes.get(node.id+'-02');
+    assert(row?.length===5 && detail && rows(detail.sections[2]).length>=5,key+' 包功能分解不完整');
+    const consumer=bindings.find(r=>labels(r[0])[0]===key)[2];
+    assert(links(row[1])[0]===leafFile(node) && links(row[2])[0]===leafFile(detail)+'#现状与建设计划',key+' 包功能计划入口错位');
+    assert(labels(row[3])[0]===labels(consumer)[0] && labels(detail.sections[3]).includes(labels(consumer)[0]),key+' 包功能首验错位');
+    const anchor='project-'+key.toLowerCase();
+    const site=codeRows.find(r=>labels(r[0])[0]===key);
+    assert(links(row[4])[0]==='../../'+implementationIndexPath+'#'+anchor && site[0].includes('id="'+anchor+'"'),key+' 当前接点错位');
+    assert(site.length===5 && labels(site[3])[0]===detail.title && links(site[3])[0]==='../../../'+detail.file+'#现状与建设计划',key+' 代码落点缺计划回链');
+    for(const url of links(site[1])) if(url.startsWith('../../../packages/') && url.endsWith('/package.json'))packageFiles.add(url.slice(9));
+    const refs=labels(node.sections[3].match(/^直接协作的平台功能为(.+?)。/mu)?.[1]??'');
+    equalSet(refs,contributions.get(node.title),key+' 平台协作不对称');
+  }
+  equalSet(packageFiles,currentPackages,'工作区实际包未逐项定位');
+  const currentTable=rows(section(root.sections[3],'### 从现有包查建设计划','### 包项目功能与计划')).slice(2);
+  const mapping=new Map([...byProject.keys()].map(k=>[k,[]]));
+  const codeRefs=new Set(), totalsByAction=new Map(['验证复用','补齐功能','核定合同','解除限制'].map(s=>[s,0]));
+  const majorProjects=new Set();
+  function checkEvidence(cell,id) {
+    const proof=namedLinks(cell);
+    assert(proof.length>=2 && new Set(links(cell)).size===proof.length,id+' 缺实现或接收证据');
+    for(const {label,link} of proof) {
+      const ref=link.match(/^\.\.\/\.\.\/((?:(?:src|packages|tools|backend-api-contracts)\/[\w./-]+|vite\.config)\.(?:ts|vue|js|mjs))#L([1-9]\d*)$/u);
+      assert(ref && !ref[1].includes('..') && !/(?:\/(?:tests?|fixtures|__tests__|generated)\/|\.(?:test|spec)\.)/u.test(ref[1]),id+' 非正式源码 '+link);
+      const [,path,line]=ref;
+      const actual=reviewInput(path).split('\n')[Number(line)-1]?.trim();
+      assert(actual && !/^(?:\/\/|\/\*|\*)/u.test(actual) && label.endsWith(path.split('/').at(-1)+' '+line),id+' 实现证据位置错误 '+link);
+      codeRefs.add(path);
+    }
+  }
+  equalSet(currentTable.map(r=>links(r[0])[0]),currentPackages.map(p=>'../../'+p),'现有包反查漏项');
+  for(const r of currentTable) {
+    const pkg=labels(r[0])[0], dir='packages/'+pkg+'/';
+    const manifest=JSON.parse(reviewInput(dir+'package.json'));
+    assert(r.length===5 && r.every(hasText) && manifest.name==='@spark-appworks/'+pkg && r[0].includes('id="package-'+pkg+'"'),pkg+' 包反查名称错位');
+    assert.deepEqual(namedLinks(r[0]).slice(1),Object.keys(manifest.exports).map(label=>({label:label==='.'?'主入口':label,link:'../../'+dir+'src/'+(label==='.'?'':label.slice(2)+'/')+'index.ts'})),pkg+' 导出入口不符');
+    const declared=Object.keys(manifest.dependencies??{}).filter(key=>key.startsWith('@spark-appworks/')).map(key=>key.split('/')[1]);
+    assert(r[1].endsWith('<br>仓内直接依赖为'+(declared.join('、')||'无')+'。'),pkg+' 当前直接依赖未同步');
+    checkEvidence(r[1],pkg);
+    const primary=namedLinks(r[2]);
+    assert(primary.length===(pkg==='vite-plugin-spark-catalog'?0:1) && links(r[3]).length,pkg+' 主责与协作边界');
+    for (const [column,cell] of [[2,r[2]],[3,r[3]]]) for(const {label,link} of namedLinks(cell)) {
+      const pair=[...byProject].find(([,n])=>n.id+'-02'===label);
+      assert(pair && link===leafFile(nodes.get(label))+'#现状与建设计划',pkg+' 项目映射错位 '+label);
+      const key=pair[0];
+      assert(!mapping.get(key).includes(pkg),pkg+' 项目重复 '+key);
+      mapping.get(key).push(pkg);
+      if(column===2) {
+        const site=codeRows.find(r=>labels(r[0])[0]===key);
+        assert(!majorProjects.has(key) && links(site[1])[0]==='../../../'+dir+'package.json',pkg+' 核心承载错位');
+        majorProjects.add(key);
+      }
+    }
+  }
+  let work=0, hostWork=0;
+  for(const [key,node] of byProject) {
+    const site=codeRows.find(r=>labels(r[0])[0]===key);
+    const detail=nodes.get(node.id+'-02');
+    const [context,details]=detail.sections[3].split('### 现状与建设计划');
+    assert(context && details && links(node.header).includes(leafFile(detail)+'#现状与建设计划'),key+' 缺现状与建设计划');
+    const actors=mapping.get(key);
+    if(key==='P09'||key==='platform-host') {
+      assert(!actors.length && links(site[4])[0]===(key==='P09'?'../../../backend-api-contracts/README.md':'../../../notes/plan-tree/00-appworks-plan.md#包项目功能与计划'),key+' 特殊承载错位');
+    } else {
+      assert(actors.length,key+' 没有实际承载或协作方');
+      equalSet(labels(site[4]),actors,key+' 当前包与规划包反向关联不符');
+      equalSet(links(site[4]),actors.map(s=>'../../../notes/plan-tree/00-appworks-plan.md#package-'+s),key+' 当前包反查错链');
+      equalSet(links(details).filter(s=>s.includes('#package-')),actors.map(s=>'00-appworks-plan.md#package-'+s),key+' 分项缺当前包');
+    }
+    const list=rows(details), planned=rows(detail.sections[2]).slice(2);
+    assert.deepEqual(list[0],['交付项','已有功能与源码','优先动作','缺口或未证条件','建设与接收'],key+' 建设计划列错位');
+    assert.equal(list.length,planned.length+2,key+' 未逐项核实现状');
+    for(const [i,r] of list.slice(2).entries()) {
+      const id=planned[i][0].split(' ')[0];
+      assert(r.length===5 && r[0]==='['+id+'](#'+id+') '+planned[i][1],id+' 子项回链错配');
+      assert(totalsByAction.has(r[2]) && r[1].split('[')[0].trim().length>=6 && r[3].length>=6 && r[4].length>=6,id+' 缺现状判断或建设动作');
+      checkEvidence(r[1],id);
+      if (key==='platform-host') hostWork++;
+      else {work++;totalsByAction.set(r[2],totalsByAction.get(r[2])+1)}
+    }
+  }
+  assert(root.sections[3].includes(byProject.size-1+' 个包项目共 '+work+' 项建设内容，组合宿主另有 '+hostWork+' 项'),'包项目数量与建设项不符');
+  for(const [action,count] of totalsByAction)assert(root.sections[3].includes(action+' '+count+' 项'),action+' 包项目优先动作统计未同步');
+  console.log('现有包与规划项目对账通过，核心承载 '+majorProjects.size+'、包建设 '+work+' 项、宿主 '+hostWork+' 项，'+codeRefs.size+' 份源码与合同。'+JSON.stringify(Object.fromEntries(totalsByAction)));
+  console.log('平台及包项目核验通过，'+platformIds.length+' 项平台功能、'+byProject.size+' 个含宿主的工程节点、'+packageFiles.size+' 个仓内包均可双向定位');
+  for (const [key,node] of byProject) {
+    const prior=key==='platform-host'?ids('P',19):dependencies.get(key);
+    equalSet(labels(node.sections[1]),prior.map(p=>byProject.get(p).title),key+' 包合同与项目依赖不符');
+    for(const p of prior) assert(labels(byProject.get(p).sections[3]).includes(node.title),p+' 变更漏消费者 '+key);
+  }
+  for(const node of appProjects) {
+    assert(labels(node.sections[1]).includes(byProject.get('platform-host').title),node.name+' 缺组合宿主');
+    for(const p of byProject.values()) if(labels(node.sections[1]).includes(p.title))
+      assert(labels(p.sections[3]).includes(node.title),p.name+' 漏应用消费者 '+node.name);
+  }
+  const hostPlan=byProject.get('platform-host').sections[1];
+  const groups=hostPlan.match(/基础组合包括(.+?)。按需选用(.+?)。/u);
+  assert(groups,'组合宿主未区分基础与选用能力');
+  const packageNames=ids('P',19).map(key=>byProject.get(key).title);
+  equalSet(labels(groups[1]),packageNames.slice(0,11),'组合宿主基础范围');
+  equalSet(labels(groups[2]),packageNames.slice(11),'组合宿主按需范围');
+  for (const project of byProject.values()) {
+    const downstream=projectNodes.filter(n=>labels(n.sections[1]).includes(project.title)).map(n=>n.title);
+    const stated=project.sections[3].match(/^受影响的项目为(.+?)。/mu);
+    equalSet(labels(stated?.[1]??''),downstream,project.id+' 项目消费者错误');
+  }
+  const sample=nodes.get('01-03').sections[4];
+  const consumers=appProjects.filter(n=>labels(sample).includes(n.title) && labels(n.sections[1]).includes(byProject.get('P05').title));
+  assert(consumers.length>=2 && labels(sample).includes(byProject.get('P05').title) &&
+    consumers.every(n=>labels(n.sections[3]).includes(nodes.get('01-03').title)),'公共组件缺两个应用独立验证');
+  requireText('ClassModel',byProject.get('P11').text,['URL','ClassModel','JSON','生成产物不提交到 Git','版本冲突']);
+  requireText('工作台注入',byProject.get('P11').text,['AI 候选能力由宿主注入']);
+  requireText('数据装配',byProject.get('P03').text,['基础装配不依赖来源目录','由组合宿主注入']);
+  requireText('选用条件',trace.split('## 平台与企业')[0],['仅在使用来源目录时选用 P12','仅在输出报表时选用 P18','仅在涉及文件时选用 P14']);
+  const hostDoc=prose(read(directory+'/host-contract-and-data-transfer.md'));
+  const flowDoc=prose(read(directory+'/appworks-business-dataflow-design.md'));
+  const sharedDoc=prose(read(directory+'/shared-platform-capabilities.md'));
+  const ownership=rows(section(hostDoc,'## 1. ', '## 2. '));
+  for(const name of ['应用创建宿主','应用数据宿主','组合宿主 platform-host','使用关系','调用关系'])
+    assert(ownership.some(r=>r[0]==='**'+name+'**' && r[2]?.length>10),'宿主职责遗漏 '+name);
+  const invocation=section(hostDoc,'### 4.4 ', '### 4.5 ');
+  requireText('节点输入',invocation,['节点固定的值','冲突反馈','显式空','false','0','场景输入','列表视图','正式引用']);
+  requireText('目标重核',section(hostDoc,'### 4.5 ','## 5. '),['确认后、实际派发前','禁止自动改投新行','未知仅核原次']);
+  const enterprisePair=section(hostDoc,'### 5.3 ', '## 6. ');
+  const step=n=>rows(enterprisePair).find(r=>r[0].startsWith(n+'. '))??[];
+  requireText('企业 A 保存边界',step(3)[2]??'',['零派发']);
+  requireText('企业 B 提交',step(3)[3]??'',['仅提交一次实际修改的分派字段']);
+  requireText('企业 A 复查',step(4)[2]??'',['独立重开','仍为“待处理”']);
+  requireText('企业 B 实收',step(4)[3]??'',['按 B 原资源与 K','接单人','独立重查']);
+  requireText('同键反例',enterprisePair,['不回落到 B 同键','触发 K','仅缺可选设备视图','迟到结果不能进入 A']);
+  requireText('两个应用',section(sharedDoc,'## 6. ','## 7. '),['两个不同应用','变更前后','分别独立重开','只验 X 在两家企业使用不能替代']);
+  const recovery=section(flowDoc,'### 7.2 ','### 7.3 ');
+  requireText('原范围',recovery,['原请求仍关联原版本及资源','已派发但没有权威查验能力']);
+  const recoveryCell=(name,col)=>rows(recovery).find(row=>row[0]===name)?.[col]??'';
+  requireText('未决操作',recoveryCell('恢复或续办',2),['只重试读取','未知只核原次、不自动重发']);
+  requireText('未决操作',recoveryCell('已确认但回读失败',1),['按原目标只重试读取']);
+  requireText('未决操作',recoveryCell('已确认但回读失败',2),['不能重复提交']);
+  const delivery=section(flowDoc,'## 8. ','## 9. ');
+  assert(/AI 蓝图.*人工采纳.*企业启用.*登记原次结果.*独立查询人.*独立 Vue 分派页.*分派原次结果.*接单人独立重查/u.test(delivery),'建设至接单缺交付次序或实收');
+  const examples=section(flowDoc,'### 7.4 ','### 7.5 ');
+  for(const [key,name,fact,expectation] of [
+    ['P13','编号分配','原次核验分支明确拒绝','已领未用'],
+    ['P17','审批决定','原次核验分支明确返回待核','唯一生效决定'],
+    ['P19','外部调用','只复用已确认的本次回执','外部终态']
+  ]) {
+    const detail=nodes.get(byProject.get(key).id+'-02');
+    const line=rows(examples).find(r=>labels(r[0])[0]===name);
+    assert(line?.[2].includes(expectation) && links(line[0])[0]==='../../../'+detail.file+'#验收标准' &&
+      detail.sections[3].includes(fact),key+' 原次查证与项目事实断链');
+  }
+  console.log('供给与接收核对通过，'+bindings.length+' 组首验、'+[...firstReceipts.values()].filter(list=>list.length).length+' 个接收任务、'+[...handoffs.values()].flat().length+' 条直接或按需交接。');
+  checkWbsCoverage(nodes, functions);
+  console.log('计划树通过，'+nodes.size+' 份节点文档、'+leaves.size+' 个末级交付，含平台宿主、19 个包项目及 3 个应用项目');
+  console.log('全链对账通过，39 项功能、10 项按需能力、33 项需求、22 个工作包、8 个交付点、17 张卡、11 项合同、15 项回归和 8 项待决规则');
+  console.log('25 个策划场景与 4 项补充验证、包项目直接依赖及实际消费者均有对应');
+  return workTargets;
 }
 
 function verifyCurrentEvidenceRoutes() {
@@ -2507,7 +3176,7 @@ for (const [file, content] of linkScopes) {
     if (fragment && target.endsWith('.md')) assert(anchors(target).has(decodeURIComponent(fragment)), file + ' 缺锚点 ' + link);
     if (workTargets.has(label)) {
       const actual = workspacePath + '#' + decodeURIComponent(fragment ?? '');
-      const owner = treePath + '/' + rootFile + '#owner-' + label.toLowerCase();
+      const owner = traceabilityPath + '#owner-' + label.toLowerCase();
       assert(actual === workTargets.get(label) || (file === traceabilityPath && actual === owner),
         file + ' 的工作包标签与直达目标不一致：' + label);
     }
@@ -2526,6 +3195,9 @@ console.log('当前链接通过：' + checkedDocuments.size + ' 份取证及架�
   ' 份新策划文档及实施台账恢复表，' + checkedLinks + ' 处相对链接及锚点、' + checkedGitEvidenceLinks + ' 处固定版本取证链接');
 console.log('Git 历史关联测试路径（仅静态，当前取证引用一致） ' + referencedTests.size + ' 项，SHA-256 ' + historicalTestDigest);
 console.log('历史 E1 原执行输入 SHA-256（仅读取历史记录） ' + historicalInputsDigest);
+const inputs=[...reviewInputs].sort(([a],[b])=>a.localeCompare(b,'en'));
+for (const [path,content] of inputs) assert(read(path)===content,'复验期间实现依据变化 '+path);
+console.log('现行实现依据 '+inputs.length+' 份，SHA-256 '+createHash('sha256').update(JSON.stringify(inputs)).digest('hex'));
 const candidateDocuments = [...checkedDocuments, ...newPlanningDocuments, [ledgerPath, liveLedger]]
   .sort(([first], [second]) => first.localeCompare(second, 'en'));
 assert(candidateDocuments.every(([path, content]) => read(path) === content), '复验期间文档候选发生变化，本次静态结果不能签收');

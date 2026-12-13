@@ -8,7 +8,7 @@ import ElementPlus from 'element-plus'
 import {DataSet, DataViewFilter, isDataRow, type DataRow, type DataView, type DataViewFilterTree, type DataViewNewRowIdentity} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
-import {BlueprintWorkspaceDataView, type BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import {BlueprintWorkspaceDataView, type BlueprintModuleCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {BLUEPRINT_DATA_SPACE_CATALOG_KEY} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
@@ -25,7 +25,7 @@ const NAVIGATION = 'BLUEPRINT-PAGE'
 const HOST_FIELDS = ['rowid', 'prowid', 'dataSetId', 'DataName', 'ValParamName', 'TextParamName', 'selectValParam', 'selectTextParam', 'selectPid']
 const NODE_FIELDS = ['rowid', 'SysId', 'prowid', 'FunOrderValue', 'name', 'FunName', 'funCode', 'conType', 'NavigationUrl', 'memo', 'status',
   'personCharge', 'NavigationImageWxz', 'MobileUrl', 'NavigationType', 'ChildItemLocation', 'NavigationShowType', 'HorizontalAlignment',
-  'IsShowAtNav', 'IsShowChildItem', 'BeginGroup', 'conid', 'htmlDesc']
+  'IsShowAtNav', 'IsShowChildItem', 'BeginGroup', 'conid', 'htmlDesc', 'VersionId']
 const VERSION_FIELDS = ['rowid', 'prowid', 'VersionName', 'desc']
 const datasets: DataSet[] = []
 let createdRows = 0
@@ -36,7 +36,7 @@ export function installFunctionPageLifecycle() {
     disposals.splice(0).forEach(dispose => dispose())
     datasets.splice(0).forEach(dataSet => {if (!dataSet.destroyed) dataSet.destroy()})
   })
-  beforeEach(() => {fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.beforeReadVersions=undefined;fixtureState.versionHidden=[];fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
+  beforeEach(() => {fixtureState.allowRootCreate=false;fixtureState.failVersionRead=false;fixtureState.loseVersionReply=false;fixtureState.remapVersionKey=false;fixtureState.beforeReadVersions=undefined;fixtureState.versionHidden=[];fixtureState.desktopReceipt=undefined;fixtureState.execution = 'EXECUTION'; fixtureState.createChild = 'disabled'; fixtureState.patchRows = undefined; fixtureState.dimension = undefined; fixtureState.catalogModels = []; fixtureState.catalogFields = []; fixtureState.ledgerRows = []; fixtureState.applications = undefined; vi.mocked(loadLowcodeRuntimeScenario).mockReset(); aiRunner.run.mockReset()})
 }
 
 function readPageInstance(): ReturnType<typeof useApplicationFunctionPage> {
@@ -205,7 +205,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   ]
   fixtureState.patchRows?.(rows)
   const view = ownerDataSet.getView('Base_NavigationInfo')!
-  const save = bindRows(view, rows)
+  const save = bindRows(view, rows,{crud:fixtureState.allowRootCreate})
   bindRows(ownerDataSet.getView('Base_NavigationInfo', 'savedProjectNodes')!, rows)
   bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel', fixtureState.catalogModels)
   bindAllViews(ownerDataSet, blueprintPagedata.tables, 'Base_DataModel_Field', fixtureState.catalogFields)
@@ -295,7 +295,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
-    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]),
+    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]), pageAiReview: ref([]), pageDesignAiRunning: ref(false),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
     persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),
@@ -308,7 +308,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     loadBlueprintChildrenFromDataView: vi.fn(async (nodeId: string) => {await owner.loadChildren(nodeId); revision.value++}),
     locateBlueprintNodeFromDataView: vi.fn(async (nodeId: string) => owner.locateNode(nodeId)),
     addBlueprintModuleNode: vi.fn(async (_parent: string | null, _fields?: Readonly<Record<string, string>>) => 'NODE-2'),
-    saveBlueprintModuleCandidate: vi.fn(async (candidate: BlueprintModuleCreateCandidate) => String(await owner.saveModuleCandidate(candidate))),
+    saveBlueprintModuleCandidate: vi.fn(async (candidate: BlueprintModuleCommand) => String(await owner.saveModuleCandidate(candidate))),
     removeNodeByIdAndWait: vi.fn(async () => true),
     statusMessages: ref<Array<{text: string}>>([]),
     selectNodeById: vi.fn(async (nodeId: string) => {await owner.load(nodeId); selectedNode.value = {nodeId}}),

@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/mixed-query-draft-recovery
+ * 职责：在同源显式回读时恢复仍可安全应用的编辑。
+ * 边界：仅允许同源且原值与权限仍可核对的草稿恢复，不自动提交。
+ * AI用途：核对旧值、正式权限和当前草稿，定位无法无损恢复的字段。
+ */
 import {captureDataViewReadbackScope, type DataView} from '../../data-view/data-view'
 import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
 import type {DataViewQueryResult, DataViewQueryRow} from '../../data-view/data-view-query-save-types'
@@ -27,6 +33,7 @@ type PublishedDraft = Readonly<{
   staged: Partial<DataRow>
   editing: Partial<DataRow>
 }>
+/** 编辑草稿恢复的候选行集及其应用和还原入口。 */
 type DraftPublication = Readonly<{rows: DataRow[]; apply(): void; restore(): void}>
 function stagedValues(view: DataView, {id, row}: Pick<Draft, 'id' | 'row'>): Partial<DataRow> {
   return Object.fromEntries(Object.entries(view.dirtyTracking.getDiff(id, row)).map(([name, value]) => [name, value.to]))
@@ -36,6 +43,7 @@ function stagedValues(view: DataView, {id, row}: Pick<Draft, 'id' | 'row'>): Par
 export class MixedQueryDraftRecovery {
   private sourceInvalidated = false
 
+  /** 保留原查询与捕获的编辑状态，供正式回读后核验和恢复。 */
   private constructor(
     private readonly host: QueryRequestHost,
     private readonly origin: Readonly<{

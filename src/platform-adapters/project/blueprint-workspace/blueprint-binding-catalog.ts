@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-binding-catalog
  * 职责：按拟绑定场景键核对当前人本次可读的正式目录候选。
  * 边界：复用蓝图运行实例的目录查询 owner，只证明候选可见。引用资格和业务数据权限由正式服务分别核定。
+ * AI用途：选择新数据空间前按场景键检查目录可见性，另行核对业务数据访问能力。
  */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'

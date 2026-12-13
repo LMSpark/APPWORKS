@@ -1,8 +1,15 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/query-result-input
+ * 职责：将实际查询参数及级联来源关联到原查询结果。
+ * 边界：仅保存结果对应的输入证据，不能作为下一次请求的授权来源。
+ * AI用途：核对一次性覆盖参数是否允许沿用命名查询的回读路径。
+ */
 import type {DataView} from '../../data-view/data-view'
 import type {DataViewQueryResult} from '../../data-view/data-view-query-save-types'
 import type {QueryParams} from '../../types'
 import type {QueryCascadeIdentity} from './query-cascade-proof'
 
+/** 将实际派发参数和可选级联来源关联到原结果的读取证明。 */
 export type QueryInputProof = Readonly<{result: DataViewQueryResult; input: QueryParams; cascade?: QueryCascadeIdentity}>
 const acceptedInputs = new WeakMap<DataViewQueryResult, WeakMap<DataView, QueryInputProof>>()
 

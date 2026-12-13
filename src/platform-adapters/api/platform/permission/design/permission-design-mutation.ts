@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/permission/design/permission-design-mutation
+ * 职责：构建权限设计变更所需的原始快照和幂等标识。
+ * 边界：派发及回读由调用方沿原命令办理，不凭本地修改确认成功。
+ * AI用途：核对授权配置保存时的写前状态与操作归属。
+ */
+/**
  * 权限设计态 mutation 命令 prepare：只 prepare 命令，不自动执行线上写入。
  * 调用方须持 preimage、journal 与 readback 后再由 provision 层执行；remove 能力须 preimage 存在目标。
  */
@@ -11,6 +17,7 @@ import type {
   PermissionObjectGrant,
 } from './permission-design-api.js'
 
+/** 保存规则变更所依赖的场景键、幂等键与写前状态。 */
 type PermissionDesignMutationBase = Readonly<{
   formKey: string
   idempotencyKey: string

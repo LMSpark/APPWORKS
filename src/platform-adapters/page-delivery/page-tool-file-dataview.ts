@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/page-delivery/page-tool-file-dataview
- * 职责：将正式 ProjectToolFile DataTable 绑定到工作文件存储适配器。
- * 边界：只提供 SPARK data 的 FileResource 适配，不提供页面级读写或保存入口。
+ * 职责：把工作文件和目录查询绑定到正式文件资源视图。
+ * 边界：仅提供数据包文件适配，业务读写仍由原视图执行。
+ * AI用途：检查同一页面的工作文件、历史文件与目录各自的绑定身份。
  */
 import {bindFileDirectoryQueryAdapter, createFileResourceAdapterExecutor, getOrCreateFileResourceView, type DataSet, type DataView, type FileResourceTarget, type FileResourceTransport} from '@spark-appworks/spark-data'
 import {PageTool, ProjectToolResource, pageToolPublicationVersionKey, parsePageToolPublicationVersions,
@@ -20,6 +21,7 @@ export type PageToolFileBindingScope=Readonly<{
   assertCurrent:()=>void
   captureOperationScope?:()=>()=>void
 }>
+/** 允许进入发布流程的工具文件名或独立发布清单名。 */
 export type PagePublicationFileName=PageToolFileName|'publication-manifest.json'
 
 /** 由应用、工具、basename 和版本标识同一个 FileResource 目标；空版本表示工作文件。 */
@@ -139,6 +141,7 @@ const FILE_OWNER_NOT_READY = 'PAGE_TOOL_FILE_VIEW_SCOPE: 当前 DataSet 未就�
 const FILE_OWNER_FORMAL_NOT_READY = 'PAGE_TOOL_FILE_VIEW_SCOPE: 当前正式 DataSet 未就绪'
 const FILE_VIEW_ROW_MISSING = 'PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView 尚未按目标身份加载'
 
+/** 原页面中待处理的工具文件名称和待核对内容。 */
 export type PendingPageToolFileTarget = Readonly<{
   pageId: string
   fileName: PageToolFileName

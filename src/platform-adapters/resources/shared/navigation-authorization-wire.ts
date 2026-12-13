@@ -1,7 +1,8 @@
 /**
- * @module app:lowcode/resources/shared/navigation-authorization-wire
+ * @module app:platform-adapters/resources/shared/navigation-authorization-wire
  * 职责：读取正式导航授权，保持 wire 与运行菜单投影分离。
- * 运行态导航授权归一化：TopMenus/LeftMenus 树与 Relations 上下文。
+ * 边界：校验菜单集合和节点身份，保留关系上下文，不推导个人业务权限。
+ * AI用途：区分入口拒绝、响应损坏、空菜单与可供蓝图匹配的正式节点。
  * wire 键大小写敏感：NavigationUrl、conId/conid、prowid、childrowid；cfg:/vue: 协议须小写。
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
@@ -13,31 +14,49 @@ export type LowcodeNavigationTargetKind = 'cfg' | 'empty' | 'external' | 'route'
 
 /** Relations 上下文；wire 字段 TextParamName、ValParamName、selectValParam 等 PascalCase。 */
 export type LowcodeNavigationAuthorizationContext = Readonly<{
+  /** 关系记录标识。 */
   id: string
+  /** 所属导航节点标识。 */
   navigationId: string
+  /** 关系标题。 */
   title: string
+  /** 关联子记录标识。 */
   childRowId: string
+  /** 显示文本参数名。 */
   textParameterName: string
+  /** 选中值参数名。 */
   valueParameterName: string
+  /** 关联工作流标识。 */
   workflowId: string
+  /** 流程状态，无有效数值时为空。 */
   flowState: number | null
+  /** 选中值来源字段。 */
   valueField: string
+  /** 显示文本来源字段。 */
   textField: string
+  /** 标题位置，归一为小写。 */
   titlePlacement: string
 }>
 
 /** 导航授权树节点；cfg/route/vue 目标携带 formKey（conId/conid）。 */
 export type LowcodeNavigationAuthorizationItem = Readonly<{
+  /** 授权树内全局唯一的节点标识。 */
   id: string
+  /** 服务返回的导航目标。 */
   target: string
+  /** 按目标协议判定的资源种类。 */
   targetKind: LowcodeNavigationTargetKind
+  /** 内部目标关联的表单键。 */
   formKey: string | null
+  /** 当前节点下的授权子项。 */
   children: readonly LowcodeNavigationAuthorizationItem[]
 }>
 
 /** 导航授权完整证据：菜单树 + Relations 上下文列表。 */
 export type LowcodeNavigationAuthorizationEvidence = Readonly<{
+  /** 顶部和左侧菜单合并后的授权树。 */
   items: readonly LowcodeNavigationAuthorizationItem[]
+  /** 带有导航节点和子记录标识的关联上下文。 */
   contexts: readonly LowcodeNavigationAuthorizationContext[]
 }>
 
@@ -104,7 +123,8 @@ function authorizationContext(value: unknown): LowcodeNavigationAuthorizationCon
   const childRowId = text(raw['childrowid'])
   if (!navigationId || !childRowId) return null
   const rawFlowState = raw['flowstate']
-  const flowState = rawFlowState === undefined || rawFlowState === null ? null : Number(rawFlowState)
+  const flowState = typeof rawFlowState === 'number' || (typeof rawFlowState === 'string' && rawFlowState.trim() !== '')
+    ? Number(rawFlowState) : null
   return {
     id: text(raw['rowid']),
     navigationId,
@@ -134,6 +154,9 @@ function collectIds(items: readonly LowcodeNavigationAuthorizationItem[], ids: S
  */
 function normalizeLowcodeNavigationAuthorization(value: unknown): LowcodeNavigationAuthorizationEvidence {
   const payload = record(value, '运行导航授权 Result')
+  if (!Array.isArray(payload['TopMenus']) && !Array.isArray(payload['LeftMenus'])) {
+    throw new LowcodeApiError(0, '运行导航授权缺少 TopMenus 或 LeftMenus 菜单集合')
+  }
   const items = [
     ...rows(payload['TopMenus'], '运行导航授权 TopMenus').map(authorizationItem),
     ...rows(payload['LeftMenus'], '运行导航授权 LeftMenus').map(authorizationItem),

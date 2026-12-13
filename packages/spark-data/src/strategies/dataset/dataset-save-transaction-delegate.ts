@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-transaction-delegate
  * 职责：DataSet 事务保存——收集各视图变更为事务操作、经事务端点一次提交，并在成功后同步本地脏追踪与新增行身份。
  * 边界：场景保存不提供事务（由 DataSetSaveScopeDelegate 拒绝）；本委托不持有保存状态，只经 DataSetSaveHost 读取共享 HTTP 客户端与保存配置。
+ * AI用途：核查事务端点提交的操作集合与成功后同步的新行身份。
  */
 
 import type {

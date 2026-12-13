@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/page-delivery/page-tool-publication
- * 职责：在原浏览器保存三文件发布的恢复定位，跨工作区重开时按原节点和版本核对。
- * 边界：仅记录摘要、编号和已接纳回执的进度。文件内容、正式指针和数据权限均由原 DataView 读取。
+ * 职责：在原浏览器跟踪工具文件、场景快照和发布指针的确认进度。
+ * 边界：恢复记录含场景原文和摘要，不能替代正式文件回读、发布指针或本次数据授权。
+ * AI用途：核对跨工作区重开时的原调用、场景修订、模型绑定证明与发布回执。
  */
 import {parseRuntimeDataSetPlanFile as parseRuntimeDataSetPlan, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -15,9 +16,13 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 import {sha256} from '@/platform-adapters/sha256-shared'
 
+/** 一项发布步骤处于等待核验或已经确认的状态。 */
 type Progress = 'pending' | 'confirmed'
+/** 工具文件快照的原版本号、处理状态及可选内容摘要。 */
 type Snapshot = Readonly<{version: number; state: Progress; sha256?: string}>
+/** 按场景保留的原始文本、来源修订和内容摘要，用于恢复同一次发布。 */
 type ScenarioSnapshot = Snapshot & Readonly<{sha256: string; sourceRevision: string; text: string}>
+/** 恢复待确认快照时定位原调用、工具文件和场景视图并检查目标的输入。 */
 type PublicationSnapshotRecovery = Readonly<{
   call: string
   draft?: Readonly<{digest: string; baseline: string}>
@@ -25,6 +30,7 @@ type PublicationSnapshotRecovery = Readonly<{
   resolveScenarioView(scenarioId: string): Promise<DataView>
   assertTarget(): void
 }>
+/** 一次发布的基线、内容摘要、场景和文件进度，以及待核验的指针回执。 */
 export type PageToolPublicationIntent = {
   call: string
   digest: string
@@ -42,13 +48,16 @@ export type PageToolPublicationIntent = {
   /** 原保存回执经过蓝图 owner 接纳后才登记来源；旧记录可能缺失此成员。 */
   pointer: {value: string; state: Progress; receiptSource?: 'original-save'} | null
 }
+/** 工具三文件中一项的文件名、正式版本和原始文本。 */
 export type PageToolPublicationFileSource = Readonly<{fileName: 'rule.json'|'script.js'|'style.css'; version: number; text: string}>
+/** 发布时按场景取得的原文及其版本来源。 */
 export type PageToolPublicationScenarioSource = Readonly<{
   scenarioId: string
   version: number
   sourceRevision: string
   text: string
 }>
+/** 第一版发布清单保存的场景文件定位、摘要与原文。 */
 export type PageToolPublicationPagedataSnapshot = Readonly<{
   scenarioId: string
   version: number
@@ -57,10 +66,12 @@ export type PageToolPublicationPagedataSnapshot = Readonly<{
   sourceRevision: string
   text: string
 }>
+/** 核对数据集模型绑定的摘要与证明格式版本。 */
 type DatasetModelBindingProof = Readonly<{
   modelBindingSha256?: string
   modelBindingVersion?: 2
 }>
+/** 数据集计划的来源修订、内容摘要及模型绑定证明，第三版同时固化原文。 */
 export type PageToolPublicationDatasetSnapshot = DatasetModelBindingProof & Readonly<{
   scenarioId: string
   fileName: string
@@ -77,6 +88,7 @@ export type PageToolPublicationCall = Readonly<{
   mainScenarioId: string | null
   navigationSha256: string
 }>
+/** 各清单版本共享的页面、场景、调用证明、来源修订和工具文件版本摘要。 */
 type PageToolPublicationManifestCommon = Readonly<{
   format: 'spark-page-tool-publication'
   pageId: string
@@ -85,6 +97,7 @@ type PageToolPublicationManifestCommon = Readonly<{
   sourceRevision: string
   files: ReadonlyArray<Readonly<{fileName: PageToolPublicationFileSource['fileName']; version: number; sha256: string}>>
 }>
+/** 按格式版本区分早期场景文件与后续数据集计划的发布清单。 */
 export type PageToolPublicationManifest = PageToolPublicationManifestCommon & Readonly<
   {schemaVersion: 1; pagedata: readonly PageToolPublicationPagedataSnapshot[]; dataset?: never}
   | {schemaVersion: 2 | 3; dataset: readonly PageToolPublicationDatasetSnapshot[]; pagedata?: never}
@@ -411,9 +424,11 @@ function decode(raw: string): PageToolPublicationIntent {
     ...(datasetPlanSnapshot === undefined ? {} : {datasetPlanSnapshot})}
 }
 
+/** 按原浏览器存储键跟踪发布步骤，重开后对照原调用和正式回读恢复。 */
 export class PageToolPublication {
   private raw: string | null
 
+  /** 读取此存储键对应的原始发布记录，供后续并发变化检查。 */
   constructor(private readonly storage: Storage, private readonly key: string) {
     this.raw = storage.getItem(key)
   }

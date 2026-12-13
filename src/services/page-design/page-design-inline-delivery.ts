@@ -4,6 +4,7 @@
  * 边界：只读取当前 ProjectWorkspace 投影并提交正式 DataView 回执，不创建 AI run owner。
  * AI用途：理解 pageDesign inline runner 的提交结果与待保存状态。
  */
+import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { PageToolFileName, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import { PAGE_TOOL_FILE_NAMES, ScenarioDefinitionRecords } from '@spark-appworks/spark-project-model'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
@@ -17,6 +18,7 @@ import {
   isPageDesignDataSetOnlyMode,
   type PageDesignAllowedOperations,
 } from '@/services/page-design/page-design-gates'
+import { canDeliverPageFile } from './page-design-operation-guard'
 import {prepareScenarioDefinitionSave} from '@/services/project/scenario-definition-save-receipt'
 
 // --- delivery ---
@@ -27,6 +29,10 @@ export type PageDesignDeliveryContext = Readonly<{
   editor: ProjectWorkspace
   /** 当前页面节点 id。 */
   pageId: string
+  /** 运行器只移交本次发生变化的文件，直接人工交付沿用显式保存范围。 */
+  changedFileNames?: readonly PageToolFileName[]
+  definitionDrafts?: DefinitionDrafts
+  assertCurrent?: () => void
   requestId?: string
   scenarioId?: string
   savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void>
@@ -69,14 +75,16 @@ function createPageDesignDeliveryPort(
       if (context.editor.project.getActivePage()?.pageId !== context.pageId) throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面已改变')
       const dirtyFileNames = readDirtyPageFileNames(context.editor)
       const selectedNames = resolveDeliveryTargetFileNames(dirtyFileNames, options.saveFileNames)
-      const targetNames = isPageDesignDataSetOnlyMode(options.allowedOperations) ? [] : selectedNames
+      const targetNames = isPageDesignDataSetOnlyMode(options.allowedOperations) ? [] : selectedNames.filter(name =>
+        canDeliverPageFile(name, options.allowedOperations) && context.changedFileNames?.includes(name) !== false)
       const artifactNames = options.saveFileNames ?? dirtyFileNames
       const scenarioId = context.scenarioId
       const scene = scenarioId === undefined ? null : context.editor.getScenarioDefinitions(scenarioId)
       if (scenarioId !== undefined && scene === null) throw new Error('PAGE_DESIGN_SCENARIO_MISSING: 场景尚未加载')
       const sceneViews = scene === null || scenarioId === undefined ? [] : definitionViews(scene, scenarioId)
       const sceneDirty = sceneViews.some(hasDefinitionDraft)
-      const shouldSaveScene = options.allowedOperations?.dataSet !== false && sceneDirty
+      const selection = context.definitionDrafts?.select(sceneViews)
+      const shouldSaveScene = options.allowedOperations?.dataSet !== false && sceneDirty && selection?.length !== 0
       const sceneArtifact: AiDeliveryArtifact[] = scene === null || scenarioId === undefined ? [] : [{ kind: 'scenario-view', name: scenarioId, status: sceneDirty ? 'dirty' : 'skipped' }]
       if (!options.shouldSave || (targetNames.length === 0 && !shouldSaveScene)) {
         return {
@@ -98,20 +106,27 @@ function createPageDesignDeliveryPort(
             if (context.editor.project.getActivePage() !== page || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }
+            context.assertCurrent?.()
             await savePageFile(context.pageId, name, text)
           })
         }
       }
+      let scenarioBatchId: string | undefined
       let submitScene: ReturnType<typeof prepareScenarioDefinitionSave> | undefined
       if (scene && shouldSaveScene && scenarioId !== undefined) {
         try {
+          if (selection && scene.saveJournal.views.some(view => view.state === 'unknown')) {
+            throw Error('场景定义存在其他批次待核回执，请先独立核验原次')
+          }
           submitScene = prepareScenarioDefinitionSave({dataSet: scene, scenarioId,
-            views: sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
+            views: selection ?? sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
             assertCurrent: () => {
+              context.assertCurrent?.()
               if (context.editor.project.getActivePage() !== page || context.editor.getScenarioDefinitions(scenarioId) !== scene) {
                 throw Error('PAGE_DESIGN_REQUEST_MISMATCH: 交付页面或场景已变化')
               }
             }})
+          scenarioBatchId = scene.saveJournal.batchId ?? undefined
         } catch (cause) {submitScene = () => Promise.reject(toError(cause))}
       }
       // 具名文件共享同一个 DataSet，各自提交和结算。场景定义由独立 DataSet 持有。
@@ -138,7 +153,10 @@ function createPageDesignDeliveryPort(
         errors.push(`场景定义保存已确认，后续处理失败：${sceneOutcome.followUpError.message}`)
       }
       const remainingFiles = new Set(context.editor.project.findPageTool(context.pageId)?.getDirtyFileNames() ?? [])
-      const scenePending = scene !== null && scenarioId !== undefined && definitionViews(scene, scenarioId).some(hasDefinitionDraft)
+      const scenePending = selection ? selection.some(({ tableName, viewId, ids }) => {
+        const view = scene?.getView(tableName, viewId)
+        return !view || view.hasUnconfirmedSave || ids.some(id => view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id))
+      }) : scene !== null && scenarioId !== undefined && definitionViews(scene, scenarioId).some(hasDefinitionDraft)
       const sceneStatus = scenePending ? 'dirty' : sceneOutcome?.state === 'confirmed' ? 'saved'
         : sceneOutcome?.state === 'not-submitted' ? 'skipped' : 'dirty'
       const artifacts: AiDeliveryArtifact[] = [...targetNames.map((name, index): AiDeliveryArtifact => ({kind: 'page-file', name,
@@ -150,6 +168,7 @@ function createPageDesignDeliveryPort(
       return {
         mode: options.mode,
         status: errors.length === 0 ? 'saved' : 'failed',
+        ...(scenarioBatchId === undefined ? {} : { scenarioBatchId }),
         artifacts,
         ...(errors.length === 0 ? {} : { message: errors.join('\n') }),
       }

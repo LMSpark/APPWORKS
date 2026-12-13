@@ -1,12 +1,15 @@
 /**
  * @module app:lowcode/data-space/lowcode-model-relation-adapter
  * 职责：将正式模型关系映射为稳定表名间的结构关系。模型关系不定义前端视图输入级联；后者仅由场景配置表达。
+ * 边界：关系映射不产生视图级联或授权。
+ * AI用途：生成表间关系时保留端点和过滤表达式，查询级联另在场景中声明。
  */
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import { DataViewFilterCodec, RequestState, type DataSet, type DataResourceRelation, type DataViewFilter, type DataViewFilterTree } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { text } from '@/platform-adapters/wire-text-shared'
 
+/** 正式模型读取结果，用于解析关系端点对应的稳定表名。 */
 type Model = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
 /** 正式关系查询返回的一条定义；保留源身份、端点、完整过滤表达式和删除配置，不代表已转换为本仓关系。 */
 type Relation = Omit<Awaited<ReturnType<DataSpaceDesignApi['readRelations']>>[number], 'filterExpression'> & Readonly<{

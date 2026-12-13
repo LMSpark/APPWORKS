@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/field-cascade-runtime
+ * 职责：按输入代次协调选项查询和子字段写入。
+ * 边界：子值写入必须仍属于原输入代次，失效结果不能直接回填。
+ * AI用途：排查父值变化后迟到的选项结果能否覆盖新输入。
+ */
 import type { DataSet } from '../../dataset/dataset'
 import type { DataViewFieldCascade, DataViewFieldCascadeAddress, DataViewFieldCascadeState } from '../../types'
 import { Logger } from '@spark-appworks/spark-utils'
@@ -28,6 +34,7 @@ export class DataViewFieldCascadeRuntime {
   readonly #unsubscribe: () => void
   #disposed = false
 
+  /** 按所属数据集和字段级联定义建立绑定，供监听与刷新共用。 */
   constructor(private readonly dataSet: DataSet, definitions: readonly DataViewFieldCascade[]) {
     for (const definition of definitions) {
       const address = { tableName: definition.tableName, viewId: definition.viewId, field: definition.targetField }

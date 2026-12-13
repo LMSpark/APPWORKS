@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   catalogTotal: undefined as number | undefined,
   projectId: 'APP',
   loadedScenarioIds: [] as string[],
+  sessionRevision: 0,
   catalogCurrent: true,
   rowCurrent: true,
   openApplication: vi.fn<(router: Pick<Router,'push'>, projectId: string, assertCurrent: () => void) => Promise<unknown>>(),
@@ -57,7 +58,12 @@ vi.mock('@/platform-adapters/data-space/catalog-dataview', () => ({
   captureAuthenticatedScope: (assertCurrent: () => void) => assertCurrent,
 }))
 vi.mock('@/platform-adapters/lowcode-http', () => ({
-  lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}},
+  lowcodeApi: {application: {get: () => ({application: {id: 'APP'}})}, platform: {
+    captureAuthenticationScope: () => {
+      const revision = state.sessionRevision
+      return () => revision === state.sessionRevision
+    },
+  }},
   readLowcodePrincipal: () => ({enterpriseName: 'acme'}),
 }))
 vi.mock('@/platform-adapters/project/project-gateways', () => ({
@@ -146,6 +152,32 @@ async function mountAt(path: string) {
 }
 
 describe('AppList DataView routing', () => {
+  it.each(['session', 'selection'])('ignores a late switch failure after a newer %s', async mode => {
+    const {wrapper, pageService} = await mountAt('/app-list')
+    let finish = () => {}
+    const pending = new Promise<void>(resolve => {finish = resolve})
+    state.openApplication.mockImplementationOnce(async () => {
+      await pending
+      throw new Error('前次选择失败')
+    })
+    const button = wrapper.get('[data-testid="enter-application"]')
+    await button.trigger('click')
+    expect(state.openApplication).toHaveBeenCalledOnce()
+    if (mode === 'session') state.sessionRevision++
+    else {
+      state.openApplication.mockRejectedValueOnce(new Error('当前选择失败'))
+      await button.trigger('click')
+      await flushPromises()
+      expect(pageService.showMessage).toHaveBeenCalledWith('当前选择失败', 'error')
+    }
+    const firstCheck = state.openApplication.mock.calls[0]?.[2]
+    expect(firstCheck).toBeDefined()
+    expect(() => firstCheck?.()).toThrow('原应用选择已失效')
+    finish()
+    await flushPromises()
+    expect(pageService.showMessage).toHaveBeenCalledTimes(mode === 'session' ? 0 : 1)
+  })
+
   it.each(['current', 'expired catalog', 'expired row'] as const)(
     'uses the formal catalog and row proof at application activation for a %s selection', async selection => {
       state.openApplication.mockImplementationOnce(async (router, _projectId, assertCurrent) => {

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/enterprise-registration/runtime-bindings
  * 职责：为入驻管理正式场景的首次装配绑定企业初始化命令，列表与回读视图取自同一DataSet。
  * 边界：只核本次配置与正式模型身份，不创建表、查询、草稿或页面owner。
+ * AI用途：装配入驻场景时核对正式企业模型，按原实例绑定审核列表与回读视图。
  */
 import { EnterpriseInitializationResource } from './enterprise-initialization-resource'
 import {buildDataViewKey,resolveDataViewKey} from '@spark-appworks/spark-data'
@@ -11,6 +12,7 @@ import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler
 
 const scenarioId='5914FF981A7DF228ED88BBDB71353470',commandTable='EnterpriseInitializationRequest'
 const enterprise={modelId:'fd8f5854-4169-4597-9d8e-80f3bbe54e73',modelName:'Base_Enterprise_Info'} as const
+/** 入驻场景配置、传输能力与本次执行域的读取和核验入口。 */
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase
  readScope:ConstructorParameters<typeof EnterpriseInitializationResource>[0]['readScope'];assertCurrent:()=>void}>
 /** 非入驻场景返回空绑定；命令factory执行时才从原DataSet解析列表与回读视图。 */

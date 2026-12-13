@@ -1,10 +1,13 @@
 /**
  * @module @/platform-adapters/api:platform/resources/integration/registered-interface-call-api
- * 已登记外部接口的 Body 和 FormData 传输。命令资源负责解释回执。
+ * 职责：封装登记接口的普通请求体与表单传输。
+ * 边界：只发送已准备的请求，回执由命令资源按原次解释。
+ * AI用途：核对提供方、接口名称、输入值与调用前检查。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeClient} from '../../../core/lowcode-client'
 
+/** 指定登记的服务提供方、接口、表单、输入值及结果筛选的调用描述。 */
 export type RegisteredInterfaceCallRequest = Readonly<{
   provider: string
   name: string
@@ -13,6 +16,7 @@ export type RegisteredInterfaceCallRequest = Readonly<{
   resultFilter: string
 }>
 
+/** 本次登记接口请求、传输头和进入派发前的检查函数。 */
 type CallOptions = Readonly<{
   request: RegisteredInterfaceCallRequest
   headers: Readonly<Record<string, string>>
@@ -23,6 +27,7 @@ type CallOptions = Readonly<{
 export class RegisteredInterfaceCallApi {
   readonly #client: LowcodeClient
 
+  /** 接入正式接口传输，提交前仍由调用方核对执行域。 */
   constructor(http: HttpClientBase) {
     this.#client = new LowcodeClient(http)
   }

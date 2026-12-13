@@ -7,15 +7,17 @@ import {DictionaryHttp} from '../../../../src/platform-adapters/api/platform/res
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 
-const { runtimeQuery, readRequestScope, loadDictionaryDefinition } = vi.hoisted(() => ({
+const { runtimeQuery, readRequestScope, loadDictionaryDefinition, design, platform } = vi.hoisted(() => ({
   runtimeQuery: vi.fn(),
+  design: {readSpaceDefinition: vi.fn(), readModel: vi.fn()},
+  platform: new Map<string, unknown>(),
   loadDictionaryDefinition: vi.fn(),
   readRequestScope: vi.fn(() => ({token: 'scope-a', headers: {'X-AppId': 'app-a'}})),
 }))
 
-vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi: {
+vi.mock('@/platform-adapters/lowcode-http', () => ({get lowcodeHttp() {return platform.get('http')}, lowcodeApi: {
   readRequestScope,
-  dataSpace:{runtime:{query:runtimeQuery}},
+  dataSpace:{design, get runtime() {return platform.get('runtime')}},
 }}))
 vi.mock('@/platform-adapters/resources/structured-config/dictionary/resource', () => ({LowcodeDictionary: {loadDefinition: loadDictionaryDefinition}}))
 
@@ -36,6 +38,15 @@ function context(metaName: string, rows: Record<string, unknown>[], total = rows
     scope: 'scope-a', readScope: () => 'scope-a'})
 }
 
+// 构造上游同时报告完整总数与后页的矛盾回包，不使用仅适用于无键查询的续页接口。
+function partialContext(metaName: string, rows: Record<string, unknown>[], scenarioId: string): DataSpaceQueryContext {
+  const table = new DataSpaceQueryTable({scenarioId, metaName})
+  const snapshot = table.applyResult({Result: {data: {Items: rows, Count: rows.length},
+    primaryKeyField: metaName === '_Base_ParamList' ? 'parid' : 'rowid'}})
+  return new DataSpaceQueryContext({identity: table.identity, snapshot, scope: 'scope-a',
+    readScope: () => 'scope-a', nextPageAvailable: true})
+}
+
 const sourceRows = {
   table: {metaName: 'View_TblList', row: {rowid: 'T1', tblname: 'Orders', tbldesc: '订单', dbid: 'DB1', DbName: 'main'}},
   dict: {metaName: '_Base_DictType', row: {rowid: 'D1', TypeName: 'Priority', functiondesc: '优先级'}},
@@ -51,7 +62,7 @@ let metadata: DataSet
 const dictionaryDefinition = {rowid: 'D1', TypeName: 'Priority', dictionaryType: '0', val: '优先代码', txt: '优先名称',
   secondValue: '颜色', thirdValue: '分组', fourthvalue: '适用范围', fiveValue: '说明'}
 const dictionaryDataSets: DataSet[] = []
-async function dictionaryFixture(row: Record<string, unknown> = dictionaryDefinition): Promise<DataSet> {
+async function dictionaryFixture(row: Record<string, unknown> = dictionaryDefinition, more = false): Promise<DataSet> {
   const scenarioId = '69B79AB779DF4C12A5595DACDF3283F1'
   const dataSet = DataSet.fromJson({scenarioId, tables: {_Base_DictType: {
     modelBinding: {modelId: `${scenarioId}p000`, modelName: '_Base_DictType'},
@@ -60,7 +71,8 @@ async function dictionaryFixture(row: Record<string, unknown> = dictionaryDefini
   }}})
   dictionaryDataSets.push(dataSet)
   const view = dataSet.getView('_Base_DictType', 'default')!
-  view.bindQueryExecutor({executeQuery: async () => context('_Base_DictType', [row], 1, false, scenarioId)})
+  view.bindQueryExecutor({executeQuery: async () => more
+    ? partialContext('_Base_DictType', [row], scenarioId) : context('_Base_DictType', [row], 1, false, scenarioId)})
   await view.loadFromServer()
   return dataSet
 }
@@ -86,6 +98,70 @@ function metadataFixture(scenarioId='8D1AB14DD8277F3E7017CD38F77B09FD'): DataSet
 }
 
 describe('LowcodeDataSpaceModelSourceReader', () => {
+  it.each(['replacement', 'released', 'late release', 'switch app', 'wrong model', 'invalid page', 'hidden path', 'masked path', 'disabled', 'ambiguous', 'incomplete'] as const)(
+    'rejects platform source %s', async mode => {
+      const reader = new LowcodeDataSpaceModelSourceReader(metadata)
+      const row = {id: 'R1', display_name: '查询', module_code: 'M', description: '', enabled: mode === 'disabled' ? 0 : 1,
+        output_path: '$.items', route_spec: {outputs: [{path: '$.items', fields: [{name: 'key', type: 'string'}]}]},
+        lingma_sys_params: {h: mode === 'hidden path' ? ['output_path'] : [], m: mode === 'masked path' ? ['output_path'] : []}}
+      const query = {type: 'platformApi' as const, page: mode === 'invalid page' ? 0 : 1}
+      if (mode === 'replacement' || mode === 'released' || mode === 'invalid page') {
+        const target = mode === 'replacement' ? metadataFixture() : metadata
+        if (mode === 'released') target.destroy()
+        try {
+          await expect(reader.query(query, target)).rejects.toThrow(/元数据空间|页码/)
+          expect(runtimeQuery).not.toHaveBeenCalled()
+        } finally { if (target !== metadata) target.destroy() }
+        return
+      }
+      const model = 'base_platform_api_resource'
+      runtimeQuery.mockResolvedValue(context(mode === 'wrong model' ? 'Other' : model, [row]))
+      const pending = reader.query(query, metadata)
+      if (mode === 'late release') metadata.destroy()
+      if (mode === 'switch app') readRequestScope.mockReturnValue({token: 'scope-a', headers: {'X-AppId': 'app-b'}})
+      if (mode === 'ambiguous' || mode === 'incomplete') {
+        const source = (await pending).rows[0]!
+        runtimeQuery.mockResolvedValue(context(model, mode === 'ambiguous' ? [row, {...row, id: 'R2'}] : [row], 2))
+        await expect(reader.prepare(source, metadata)).rejects.toThrow(/来源已变化/)
+      } else {
+        await expect(pending).rejects.toThrow(/元数据空间|output_path|未启用|SPARK_EXECUTION_SCOPE_STALE|身份不匹配|IDENTITY/)
+      }
+    })
+
+  it('binds platform candidates to the design model through workflow metadata and releases only the query space', async () => {
+    const scene = '0DD8D28D462F51C5790AA6FBFAE39366'
+    const workflow = metadataFixture(scene)
+    try {
+      const reader = new LowcodeDataSpaceModelSourceReader(workflow)
+      runtimeQuery.mockResolvedValue(context('base_platform_api_resource', []))
+      await expect(reader.query({type: 'platformApi', page: 2, pageSize: 5}, workflow)).resolves.toEqual({rows: [], total: 0})
+      expect(design.readModel).toHaveBeenCalledWith(expect.objectContaining({
+        designScenarioId: scene, dataSpaceId: metadata.scenarioId, metaName: 'base_platform_api_resource',
+      }), workflow)
+      expect(runtimeQuery).toHaveBeenCalledWith(expect.objectContaining({viewId: 'sourceCandidates'}),
+        expect.objectContaining({page: 2, pageSize: 5}))
+      expect(runtimeQuery.mock.calls[0]?.[0].destroyed).toBe(true)
+      expect(workflow.destroyed).toBe(false)
+    } finally {workflow.destroy()}
+  })
+
+  it('rejects a mismatched formal platform model before issuing the resource query', async () => {
+    design.readModel.mockResolvedValueOnce({id: 'different', metaName: 'Other'})
+    const reader = new LowcodeDataSpaceModelSourceReader(metadata)
+    await expect(reader.query({type: 'platformApi'}, metadata)).rejects.toThrow(/唯一正式模型/)
+    expect(runtimeQuery).not.toHaveBeenCalled()
+  })
+
+  it('discards platform results when the host closes after dispatch', async () => {
+    const reader = new LowcodeDataSpaceModelSourceReader(metadata)
+    runtimeQuery.mockImplementationOnce(async () => {
+      metadata.destroy()
+      return context('base_platform_api_resource', [])
+    })
+    await expect(reader.query({type: 'platformApi'}, metadata)).rejects.toThrow(/元数据空间/)
+    expect(runtimeQuery.mock.calls[0]?.[0].destroyed).toBe(true)
+  })
+
   it('reads and prepares a platform interface from its semantic route contract',async()=>{
     const row={id:'platform:operation',display_name:'操作查询',description:'按原试次读取操作证据',module_code:'smartbid-operation',
       enabled:1,output_path:'$.items',lingma_sys_params:{r:[],e:[],h:[],m:[],d:false},route_spec:JSON.stringify({
@@ -98,6 +174,12 @@ describe('LowcodeDataSpaceModelSourceReader', () => {
     const sources=await reader.query({type:'platformApi',keyword:'操作'},metadata)
     expect(sources.rows[0]).toMatchObject({id:'platform:operation',type:'platformApi',databaseName:'smartbid-operation'})
     const prepared=await reader.prepare(sources.rows[0]!,metadata)
+    expect(design.readModel).toHaveBeenCalledWith(expect.objectContaining({metaName:'base_platform_api_resource'}),metadata)
+    expect(runtimeQuery).toHaveBeenCalledTimes(2)
+    const [candidate, detail] = runtimeQuery.mock.calls.map(call => call[0])
+    expect(candidate).toMatchObject({destroyed:true,viewId:'sourceCandidates'})
+    expect(detail).toMatchObject({destroyed:true,viewId:'sourceDetails'})
+    expect(metadata.destroyed).toBe(false)
     expect(prepared.model).toMatchObject({Type:'平台接口',MetaName:'platform:operation',DbName:'smartbid-operation'})
     expect(prepared.fields).toEqual(expect.arrayContaining([
       expect.objectContaining({type:'dataModel',Name:'requestKey',IsOutput:1}),
@@ -139,6 +221,20 @@ describe('LowcodeDataSpaceModelSourceReader', () => {
   })
   beforeEach(() => {
     runtimeQuery.mockReset()
+    const http = new DictionaryHttp()
+    const runtime = new DataSpaceRuntimeApi({http, readScope: readRequestScope})
+    platform.set('http', http)
+    platform.set('runtime', runtime)
+    vi.spyOn(runtime, 'executeQuery').mockImplementation((view, params) => runtimeQuery(view, params))
+    const metaName = 'base_platform_api_resource'
+    const id = 'fixture-platform-resource'
+    design.readSpaceDefinition.mockReset().mockResolvedValue({dataSpaceId: '8D1AB14DD8277F3E7017CD38F77B09FD', name: '设计'})
+    design.readModel.mockReset().mockResolvedValue({id, name: metaName, metaName, sourceType: '数据库表',
+      sourceName: metaName, sourceId: 'fixture-db', primaryKey: 'id', businessMain: false, raw: {},
+      fields: ['id','display_name','description','module_code','route_spec','output_path','enabled'].map(name => ({
+        id: name, modelId: id, name, canonicalName: name, description: name, type: name === 'enabled' ? 'int' : 'string',
+        primaryKey: name === 'id', output: true, computed: false, order: 0, orderType: '', raw: {},
+      }))})
     loadDictionaryDefinition.mockReset().mockImplementation(() => dictionaryFixture())
     readRequestScope.mockReturnValue({token: 'scope-a', headers: {'X-AppId': 'app-a'}})
     metadata = metadataFixture()
@@ -376,6 +472,32 @@ describe('LowcodeDataSpaceModelSourceReader', () => {
     expect(runtimeQuery).not.toHaveBeenCalled()
   })
 
+  it.each(['missing count', 'more records'] as const)('rejects incomplete source proofs with %s', async mode => {
+    const fixture = sourceRows.table
+    const reader = new LowcodeDataSpaceModelSourceReader()
+    runtimeQuery.mockResolvedValueOnce(context(fixture.metaName, [fixture.row]))
+    const source = (await reader.query({type: 'table'}, metadata)).rows[0]!
+    const table = new DataSpaceQueryTable({scenarioId: metadata.scenarioId!, metaName: fixture.metaName})
+    const snapshot = table.applyResult({Result: {data: {Items: [fixture.row],
+      ...(mode === 'missing count' ? {} : {Count: 1})}, primaryKeyField: 'rowid'}})
+    runtimeQuery.mockResolvedValueOnce(new DataSpaceQueryContext({identity: table.identity, snapshot,
+      scope: 'scope-a', readScope: () => 'scope-a', nextPageAvailable: mode === 'more records'}))
+    runtimeQuery.mockResolvedValue(context('Base_TblField', []))
+    await expect(reader.prepare(source, metadata)).rejects.toThrow(/未返回完整/)
+    expect(runtimeQuery).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['Base_TblField', '_Base_ParamList'])('rejects a partial empty %s result', async target => {
+    const fixture = sourceRows.interface
+    const reader = new LowcodeDataSpaceModelSourceReader()
+    runtimeQuery.mockImplementation(async ({metaName}: QueryIdentity) => {
+      const result = context(metaName, metaName === fixture.metaName ? [fixture.row] : [])
+      return metaName === target ? partialContext(metaName, [], metadata.scenarioId!) : result
+    })
+    const source = (await reader.query({type: 'interface'}, metadata)).rows[0]!
+    await expect(reader.prepare(source, metadata)).rejects.toThrow(/未返回完整/)
+  })
+
   it.each(sourceCases)('queries %s by its formal source and rechecks selection identity', async (type, fixture) => {
     runtimeQuery.mockResolvedValue(context(fixture.metaName, [fixture.row]))
     const reader = new LowcodeDataSpaceModelSourceReader()
@@ -389,6 +511,15 @@ describe('LowcodeDataSpaceModelSourceReader', () => {
     const prepared = await reader.prepare(listed.rows[0]!, metadata)
     expect(prepared.model.MetaName).toBe(listed.rows[0]?.name)
     expect(runtimeQuery.mock.calls[1]?.[1].filter.toJSON()).toEqual({field: 'rowid', operator: 'eq', value: fixture.row.rowid})
+  })
+
+  it('releases a dictionary definition that still reports another page', async () => {
+    runtimeQuery.mockResolvedValue(context('_Base_DictType', [sourceRows.dict.row]))
+    const reader = new LowcodeDataSpaceModelSourceReader()
+    const source = (await reader.query({type: 'dict'}, metadata)).rows[0]!
+    loadDictionaryDefinition.mockImplementationOnce(() => dictionaryFixture(dictionaryDefinition, true))
+    await expect(reader.prepare(source, metadata)).rejects.toThrow(/字典来源身份/)
+    expect(dictionaryDataSets.at(-1)?.destroyed).toBe(true)
   })
 
   it('plans all six dictionary business fields with titles from the formal definition and releases its space', async () => {

@@ -2,12 +2,15 @@
  * @module lowcode/data-space/model-source/model/model-fork-definition
  * 职责：正式模型fork的只读定义投影，复用注册名改名的结构化引用规则。
  * 边界：调用方负责原查询完整性和可读权限；不创建记录，不复制身份、归属、凭据或系统维护值。
+ * AI用途：复制单个模型时重建目标定义，按原注册名核查结构化引用。
  */
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceFilterMigration} from '../migration/filter-migration'
 import {LowcodeDataSpaceModelNameProjection} from '../rename/model-name-projection'
+/** 生成单模型副本时只读的原始定义行。 */
 type Row=Readonly<Record<string,unknown>>
+/** 提供原模型、所属字段及新名称，生成单模型复制定义。 */
 type Input=Readonly<{dataSpaceId:string;modelId:string;name:string;models:readonly Row[];model:Row;fields:readonly Row[]}>
 const maintained=new Set(['rowid','datasetid','datamodelid','createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','_pk'])
 /** 正式定义复制边界，不包含原身份、查询凭据及自动维护成员。 */

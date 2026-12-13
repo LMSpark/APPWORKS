@@ -1,7 +1,7 @@
 // @vitest-environment node
 import type { HttpResponse, RequestConfig } from '@spark-appworks/spark-utils'
 import { HttpClientBase } from '@spark-appworks/spark-utils'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { LowcodeApi } from './lowcode-api.js'
 
 class ScopeHttpClient extends HttpClientBase {
@@ -75,6 +75,97 @@ describe('LowcodeApi request scopes', () => {
     expect(() => api.readAuthenticatedRequestScope()).toThrow('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求需要有效登录身份')
     api.session.save(session({identity: 'user-3'}))
     expect(api.readAuthenticatedRequestScope().token).not.toBe(changedIdentity.token)
+  })
+
+  it('invalidates only the application scope when its navigation root changes and returns', () => {
+    const api = createApi()
+    api.session.save(session())
+    const application = {id: 'APP-1', name: 'App'}
+    api.application.save({application, navigationRootId: 'ROOT-A'})
+    const original = api.readRequestScope()
+    const login = api.readAuthenticatedRequestScope()
+    const invalidate = vi.spyOn(api.dataSpace.runtime, 'invalidateQueryCache')
+    api.application.save({application: {...application, name: 'Renamed'}, navigationRootId: 'ROOT-A'})
+    expect(api.readRequestScope()).toEqual(original)
+    expect(invalidate).not.toHaveBeenCalled()
+    api.application.save({application, navigationRootId: 'ROOT-B'})
+    const changed = api.readRequestScope()
+    expect(changed.token).not.toBe(original.token)
+    api.application.save({application, navigationRootId: 'ROOT-A'})
+    const reopened = api.readRequestScope()
+    expect(reopened.headers).toEqual(original.headers)
+    expect(reopened.token).not.toBe(original.token)
+    expect(reopened.token).not.toBe(changed.token)
+    expect(api.readAuthenticatedRequestScope()).toEqual(login)
+    expect(invalidate).toHaveBeenCalledTimes(2)
+  })
+
+  it.each(['switch', 'round-trip', 'reselect'])('invalidates a shared application selection after %s', change => {
+    const storage = new ScopeStorage()
+    const first = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    const second = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    const isolated = createApi()
+    first.session.save(session())
+    isolated.session.save(session())
+    const application = {id: 'APP', name: 'First'}
+    const original = {application, navigationRootId: 'ROOT'}
+    first.application.save(original)
+    isolated.application.save(original)
+    const scope = first.readRequestScope()
+    const independent = isolated.readRequestScope()
+    const revision = first.application.revision
+    const invalidate = vi.spyOn(first.dataSpace.runtime, 'invalidateQueryCache')
+    second.application.save({...original, application: {...application, name: 'Renamed'}})
+    expect(first.readRequestScope()).toEqual(scope)
+    if (change === 'reselect') second.application.clear()
+    else second.application.save({application, navigationRootId: 'OTHER'})
+    if (change !== 'switch') second.application.save(original)
+    expect(first.application.revision).toBeGreaterThan(revision)
+    expect(first.readRequestScope().token).not.toBe(scope.token)
+    expect(first.application.get()?.navigationRootId).toBe(change === 'switch' ? 'OTHER' : 'ROOT')
+    expect(invalidate).toHaveBeenCalledOnce()
+    expect(isolated.readRequestScope()).toEqual(independent)
+  })
+
+  it.each([
+    'logout', 'replace', 'reopen', 'refresh', 'external', 'refresh-user', 'refresh-tenant',
+    'refresh-twice', 'refresh-membership', 'refresh-invalid',
+  ] as const)('observes shared session %s before accepting old work', change => {
+    const storage = new ScopeStorage()
+    const first = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    const second = new LowcodeApi({http: new ScopeHttpClient(), sessionStorage: storage})
+    const original = session()
+    first.session.save(original)
+    const current = first.platform.captureAuthenticationScope()
+    const invalidate = vi.spyOn(first.dataSpace.runtime, 'invalidateQueryCache')
+    const loaded = second.session.get()!
+    if (change === 'logout' || change === 'reopen') second.session.clear()
+    if (change === 'reopen') second.session.save(original)
+    if (change === 'replace') second.session.save(session({identity: 'another-user'}))
+    if (change === 'external') storage.setItem('spark_lowcode_session', JSON.stringify(session({identity: 'other'})))
+    if (change.startsWith('refresh')) second.session.save({...loaded, accessExpiresAt: loaded.accessExpiresAt + 1000})
+    if (change === 'refresh-user') storage.setItem('spark_lowcode_session', JSON.stringify(session({identity: 'other'})))
+    if (change === 'refresh-tenant') storage.setItem('spark_lowcode_session', JSON.stringify({
+      ...loaded, enterprise: {...loaded.enterprise, id: 'other'},
+    }))
+    if (change === 'refresh-membership') storage.setItem('spark_lowcode_session', JSON.stringify({
+      ...loaded, identity: {...loaded.identity, enterpriseId: 'other'},
+    }))
+    if (change === 'refresh-twice') second.session.save({...loaded, accessExpiresAt: loaded.accessExpiresAt + 2000})
+    const sameLogin = change === 'refresh' || change === 'refresh-twice'
+    if (change === 'refresh-invalid') storage.setItem('spark_lowcode_session', '{')
+    expect(current()).toBe(sameLogin)
+    expect(current()).toBe(sameLogin)
+    if (change === 'refresh-invalid') {
+      expect(first.session.get.bind(first.session)).toThrow(/JSON/)
+      expect(invalidate).toHaveBeenCalledOnce()
+      return
+    }
+    expect(first.session.get()?.enterprise.id).toBe(second.session.get()?.enterprise.id)
+    expect(first.session.get()?.identity.enterpriseId).toBe(second.session.get()?.identity.enterpriseId)
+    expect(first.session.get()?.identity.userId).toBe(second.session.get()?.identity.userId)
+    expect(first.session.get()?.accessExpiresAt).toBe(second.session.get()?.accessExpiresAt)
+    expect(invalidate).toHaveBeenCalledTimes(sameLogin ? 0 : 1)
   })
 
   it('preserves the existing selected-application scope contract', () => {

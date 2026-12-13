@@ -65,6 +65,8 @@ spark-utils
 
 独立发布时，在启动或构建前把 `VITE_CLASS_MODEL_MANIFEST_URL` 设为同源根路径或完整 HTTP(S) URL，例如 `/models/releases/v1/manifest.json`。此时 Vite 不挂载或复制本地 JSON。部署方应保证清单和分片属于同一发布版本，跨站读取需允许浏览器访问。版本应体现在路径中，清单查询参数不会自动传给分片。禁止在公开配置中写凭据。读取失败时保留错误，不能改读另一版本。
 
+后续由后端托管 ClassModel 元数据的版本、发布与读取，浏览器继续通过清单 URL 加载并执行模型查询。迁移前需确认源码与元数据版本的对应关系、访问范围和撤回规则，分别验证已开实例与新实例。独立静态发布只能验证 URL 加载方式，后端托管仍待服务合同和实际回读确认。
+
 ## 发布
 
 `scripts/publish-packages.mjs` 先执行包构建，再按依赖顺序运行 `pnpm publish`，确保 `workspace:*` 被正确替换。

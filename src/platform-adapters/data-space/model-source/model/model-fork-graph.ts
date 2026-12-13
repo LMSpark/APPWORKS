@@ -2,6 +2,7 @@
  * @module app:lowcode/data-space/model-source/model/model-fork-graph
  * 职责：核定关系连通分量及完整隔离身份映射，复用原fork和改名投影生成创建值。
  * 边界：只读正式定义投影；新ID须由原DataView分配，不创建记录或持有可编辑草稿。
+ * AI用途：复制关系分量前核定所有端点，再逐项对照原键、目标键和新注册名。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
@@ -9,10 +10,15 @@ import {LowcodeDataSpaceModelForkDefinition,copy} from './model-fork-definition'
 import {LowcodeDataSpaceModelNameProjection} from '../rename/model-name-projection'
 import {LowcodeDataSpaceFilterMigration} from '../migration/filter-migration'
 
+/** 复制关系分量时按原键核查的只读元数据行。 */
 type Row=Readonly<Record<string,unknown>>
+/** 用起始模型、空间及关系集合界定待复制的连通分量。 */
 type ScopeInput=Readonly<{dataSpaceId:string;modelId:string;models:readonly Row[];relations:readonly Row[];nodeIds:readonly string[]}>
+/** 将原模型键映射到已分配的目标模型键与新注册名。 */
 type Binding=Readonly<{from:string;to:string;name:string}>
+/** 将连通范围、字段集合和完整身份映射组合成复制输入。 */
 type Input=ScopeInput&Readonly<{fields:readonly Row[];bindings:readonly Binding[]}>
+/** 保留原记录键以及按目标身份重建的定义值。 */
 type Projection=Readonly<{from:string;value:Row}>
 function identity(row:Row,key:string):string{const value=row[key];if(typeof value!=='string'||!value.trim())throw Error(`隔离定义身份缺失：${key}`);return value}
 

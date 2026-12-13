@@ -1,4 +1,10 @@
-import {DataViewQueryCascadeInputs, type DataRow, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
+/**
+ * @module @spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/entity-picker-readback
+ * 职责：在原候选查询范围内按正式主键独立回读所选记录。
+ * 边界：保留原浏览视图，临时视图在回读结束或取消时释放。
+ * AI用途：排查跨行回填时核对所需字段、级联输入、唯一结果与读取权限。
+ */
+import {DataViewQueryCascadeInputs, sameQueryReplacementValue, type DataRow, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 
 let readbackSequence = 0
 const candidateLeases = new WeakSet<DataView>()
@@ -13,7 +19,7 @@ export function leaseEntityPickerView(view: DataView) {
   return {
     applyContext(context?: DataView['queryContext']) {
       if (!active) throw new Error('候选视图租约已失效')
-      if (context === undefined || JSON.stringify(context) === JSON.stringify(view.queryContext)) return
+      if (context === undefined || sameQueryReplacementValue(context, view.queryContext)) return
       view.filterExpression = candidateFilters.get(view)
       view.queryContext = structuredClone(context)
     },
@@ -23,13 +29,6 @@ export function leaseEntityPickerView(view: DataView) {
       candidateLeases.delete(view)
     },
   }
-}
-
-function sameCandidateValue(original: unknown, current: unknown): boolean {
-  return Object.is(original, current) || (original !== null && current !== null
-    && typeof original === 'object' && typeof current === 'object'
-    && Object.getPrototypeOf(original) === Object.getPrototypeOf(current)
-    && JSON.stringify(original) === JSON.stringify(current))
 }
 
 function readCandidateScope(view: DataView) {
@@ -47,6 +46,7 @@ function readCandidateScope(view: DataView) {
   return {filters, inputs}
 }
 
+/** 待复核的原候选视图、原行、实际消费字段及本次取消信号。独立回读不得替换浏览结果。 */
 type VerifyEntityPickerRowOptions = {
   view: DataView
   row: DataRow
@@ -72,11 +72,11 @@ export async function verifyEntityPickerRow({view, row, requiredFields, signal}:
     throw new Error('候选记录缺少有效主键')
   }
   const scope = readCandidateScope(view)
-  const originalScope = JSON.stringify(scope)
+  const originalScope = structuredClone(scope)
   const assertOriginal = () => {
     assertResult()
     assertRow()
-    if (JSON.stringify(readCandidateScope(view)) !== originalScope) throw new Error('候选视图的查询范围已变化')
+    if (!sameQueryReplacementValue(readCandidateScope(view), originalScope)) throw new Error('候选视图的查询范围已变化')
   }
   const exactKey: DataViewFilterTree = {field: primaryKey, operator: 'eq', value: key}
   const filter: DataViewFilterTree = scope.filters.length === 0 ? exactKey : {logic: 'and', filters: [...scope.filters, exactKey]}
@@ -100,7 +100,7 @@ export async function verifyEntityPickerRow({view, row, requiredFields, signal}:
       throw new Error('无法确认所选记录仍在候选范围内且唯一')
     }
     readback.captureReadRow(current, fields)()
-    if (fields.some(field => !Object.hasOwn(current, field) || !sameCandidateValue(row[field], current[field]))) {
+    if (fields.some(field => !Object.hasOwn(current, field) || !sameQueryReplacementValue(row[field], current[field]))) {
       throw new Error('所选记录已变化，请刷新候选后重选')
     }
     return assertOriginal

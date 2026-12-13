@@ -8,6 +8,7 @@ const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 const envelope=['Code','Type','Message','Result']
 class RecoveryHttp extends HttpClientBase{
+ beforeReturn?:()=>void
  readonly requests:RequestConfig[]=[]
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   this.requests.push(request)
@@ -16,6 +17,7 @@ class RecoveryHttp extends HttpClientBase{
   const values=Object.fromEntries(inputs.filter(isRecord).map(item=>[String(item['Name']),item['Value']])),paging=values['pageParam']
   if(!isRecord(paging))throw Error('missing pageParam')
   const index=Number(paging['index']),size=Number(paging['size']),records=['A','B','C'].map(id=>({id,title:`deleted ${id}`}))
+  this.beforeReturn?.()
   return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{data:{Code:200,Message:'操作成功',Type:'success',Result:{Count:3,hasNextPage:index*size<3,Items:records.slice((index-1)*size,index*size)}}}}}
  }
 }
@@ -39,4 +41,22 @@ it('maps native pages to the pageParam source input and keeps dynamic table fiel
 it('rejects a query before the table and database inputs are complete',async()=>{
  const f=fixture({table:'pmp_work_item',dbname:'',dbid:'DB'})
  await expect(f.view.loadFromServer()).rejects.toThrow('DATA_RECOVERY_PAGE_INPUT');expect(f.http.requests).toHaveLength(0)
+})
+
+it.each(['dbid','dbname','table'])('does not install a late page after %s changes in place',async field=>{
+ const f=fixture()
+ f.http.beforeReturn=()=>{Object.assign(f.view.queryContext,{[field]:'other'})}
+ await f.view.loadFromServer()
+ expect(f.http.requests).toHaveLength(1)
+ expect(f.view.rows).toHaveLength(0)
+ delete f.http.beforeReturn
+ await f.view.refresh()
+ expect(f.http.requests).toHaveLength(2)
+ expect(f.http.requests[1]?.data).toMatchObject({Table:[{inputParams:expect.arrayContaining([expect.objectContaining({Name:field,Value:'other'})])}]})
+ expect(f.view.rows).toHaveLength(2)
+})
+it.each([NaN,Infinity,-Infinity])('rejects non-finite database identity %s before dispatch',async dbid=>{
+ const f=fixture({table:'pmp_work_item',dbname:'pmp',dbid})
+ await expect(f.view.loadFromServer()).rejects.toThrow('SPARK_SOURCE_INPUT')
+ expect(f.http.requests).toHaveLength(0)
 })

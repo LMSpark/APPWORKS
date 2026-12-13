@@ -1,6 +1,12 @@
 /**
+ * @module app:platform-adapters/api/platform/lowcode-enterprise
+ * 职责：描述企业目录记录与服务字段的对应关系。
+ * 边界：企业名称和简称只供展示或合同指定的寻址，不代表当前人管理许可。
+ * AI用途：核对企业目录的可见字段和来源标识。
+ */
+/**
  * 企业目录归一化：GetBaseData 的 wire 字段映射。
- * 企业 wire 键多为 PascalCase（ShortName、ShortCName 等）；目录按 ShortName 去重。
+ * 企业 wire 键多为 PascalCase（ShortName、ShortCName 等）；目录按记录键与登录简称核对唯一性。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 
@@ -14,12 +20,17 @@ export type LowcodeEnterpriseCatalogItem = Readonly<{
   shortCode: string
 }>
 
-function firstText(row: Record<string, unknown>, keys: readonly string[]): string {
-  for (const key of keys) {
-    const value = row[key]
-    if (value !== undefined && value !== null && String(value).trim()) return String(value).trim()
-  }
-  return ''
+function catalogText(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') throw new Error('企业目录字段格式无效')
+  return value.trim()
+}
+
+function enterpriseRowId(row: Record<string, unknown>): string {
+  const ids = new Set(['rowid', 'ROWID', 'row_id'].map(key => catalogText(row[key])).filter(Boolean))
+  const [id] = ids
+  if (ids.size !== 1 || !id) throw new Error('企业目录记录标识缺失或冲突')
+  return id
 }
 
 function queryItems(value: unknown): readonly unknown[] {
@@ -42,21 +53,21 @@ export function enterpriseCatalogQuery(): Readonly<Record<string, unknown>> {
   }
 }
 
-/** 归一化企业目录；按 ShortName 去重，id 优先 rowid 否则回退 shortName。 */
+/** 只合并重复的同一记录。登录简称无法唯一定位企业时交由公开页提示手动输入。 */
 export function normalizeEnterpriseCatalog(value: unknown): readonly LowcodeEnterpriseCatalogItem[] {
-  const seen = new Set<string>()
-  return queryItems(value).flatMap((item) => {
-    if (!isRecord(item)) return []
-    const shortName = firstText(item, ['ShortName'])
-    if (!shortName || seen.has(shortName)) return []
-    seen.add(shortName)
-    const id = firstText(item, ['rowid', 'ROWID', 'row_id']) || shortName
-    const shortCode = firstText(item, ['ShortCName'])
-    return [{
-      id,
-      name: shortCode || shortName,
-      shortName,
-      shortCode,
-    }]
-  })
+  const byId = new Map<string, LowcodeEnterpriseCatalogItem>()
+  const names = new Set<string>()
+  for (const item of queryItems(value)) {
+    if (!isRecord(item)) throw new Error('企业目录记录格式无效')
+    const id = enterpriseRowId(item)
+    const shortName = catalogText(item['ShortName'])
+    const shortCode = catalogText(item['ShortCName'])
+    if (!shortName) throw new Error('企业目录缺少企业英文简称')
+    const previous = byId.get(id)
+    if (previous?.shortName === shortName && previous.shortCode === shortCode) continue
+    if (previous || names.has(shortName)) throw new Error('企业目录记录与英文简称对应关系冲突')
+    names.add(shortName)
+    byId.set(id, {id, name: shortCode || shortName, shortName, shortCode})
+  }
+  return [...byId.values()]
 }

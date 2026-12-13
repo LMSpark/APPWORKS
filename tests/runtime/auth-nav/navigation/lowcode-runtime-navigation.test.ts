@@ -1141,6 +1141,25 @@ describe('lowcode project navigation projection', () => {
     ])
   })
 
+  it.each([
+    ['route', '/reports?team=A', '/reports?team=B', 'FORM'],
+    ['route', '/reports?team=A', '/reports?team=A', 'OTHER'],
+    ['external', 'https://example.org/a', 'https://example.org/b', null],
+  ] as const)('checks the complete %s destination %s against %s and %s', (targetKind, target, other, formKey) => {
+    const nodeId = 'REPORT'
+    const scenario = targetKind === 'route' ? 'FORM' : null
+    const node = record({nodeId, name: 'Report', title: 'Report', target, ...(scenario ? {scenarioId: scenario} : {})})
+    const project = {applicationName: 'App', projectId: 'PROJECT-1', navigationRootId: 'ROOT', records: [node]}
+    const grant = {id: nodeId, targetKind, target, formKey: scenario, children: []}
+    const allowed = assembleLowcodeRuntimeNavigation({...project, authorization: {items: [grant], contexts: []}})
+    expect(allowed.items.some(item => item.id === nodeId)).toBe(true)
+    for (const stale of [{...grant, target: other, formKey}, {...grant, targetKind: 'empty' as const, target: '', formKey: null}]) {
+      const denied = assembleLowcodeRuntimeNavigation({...project, authorization: {items: [stale], contexts: []}})
+      expect(denied.items.some(item => item.id === nodeId)).toBe(false)
+      expect(Array.from(readLowcodeBusinessHomeCandidates(denied))).toEqual([])
+    }
+  })
+
   it('lands apps without business pages on the current application blueprint with its navigation identity', () => {
     const projection = assembleLowcodeRuntimeNavigation({
       applicationName: '空应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
@@ -1185,7 +1204,7 @@ describe('lowcode project navigation projection', () => {
     expect(query.get('scenarioInputs')).toBe(inputs)
   })
 
-  it('skips maintenance pages and maintenance groups when selecting the landing page', () => {
+  it('skips maintenance pages and maintenance groups for landing and direct routes', async () => {
     const maintenance = (node: ProjectBlueprintRecord): ProjectBlueprintRecord => ({
       ...node, capability: {...node.capability, deliveryStatus: 'maintenance'},
     })
@@ -1198,8 +1217,14 @@ describe('lowcode project navigation projection', () => {
     const items = [route('paused'), {id: 'group', target: '', targetKind: 'empty' as const, formKey: null, children: [route('nested')]}]
     const fallback = assembleLowcodeRuntimeNavigation({...initial, records: [], authorization: {items: [], contexts: []}})
     expect(assembleLowcodeRuntimeNavigation({...initial, records, authorization: {items, contexts: []}}).homePath).toBe(fallback.homePath)
-    expect(assembleLowcodeRuntimeNavigation({...initial, records: [...records, page('ready', 2)],
-      authorization: {items: [...items, route('ready')], contexts: []}}).homePath).toBe('/__page/ready?scenarioId=SCENE-ready')
+    const menu = assembleLowcodeRuntimeNavigation({...initial, records: [...records, page('ready', 2)],
+      authorization: {items: [...items, route('ready')], contexts: []}})
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    await createDynamicRouter({router, pageComponent: defineComponent({}), applicationPathPrefix: '/apps/:projectId',
+      loadNavigation: async () => menu}).registerRoutes()
+    const direct = (id: string) => router.resolve(`/apps/PROJECT-1/__page/${id}?scenarioId=SCENE-${id}`).matched.length
+    expect(['ready', 'paused', 'nested'].map(direct)).toEqual([1, 0, 0])
+    expect(menu.homePath).toBe('/__page/ready?scenarioId=SCENE-ready')
   })
 
   it('rejects cfg navigation targets that cannot name one tool file directory', () => {
@@ -1395,13 +1420,14 @@ describe('D99 working Plan navigation admission uses formal node and current aut
     await expect(verifyLowcodeNativeApplicationPlan(command)).rejects.toThrow('当前人缺少本入口和主场景的正式授权')
   })
 
-  it('rejects a matching authorization delivered after application navigation root changed', async () => {
+  it.each(['switch', 'round trip'])('rejects a matching authorization delivered after a navigation root %s', async mode => {
     const authorization = deferred<Awaited<ReturnType<typeof lowcodeNavigationAuthorization.readNavigationAuthorization>>>()
     vi.mocked(lowcodeNavigationAuthorization.readNavigationAuthorization).mockReturnValueOnce(authorization.promise)
     const outcome = verifyLowcodeNativeApplicationPlan(command)
     const rejected = expect(outcome).rejects.toThrow(/SCOPE_STALE|NAVIGATION_UNAUTHORIZED/)
     await vi.waitFor(() => expect(lowcodeNavigationAuthorization.readNavigationAuthorization).toHaveBeenCalledOnce())
     lowcodeApi.application.save({application: application(projectId), navigationRootId: 'other-root'})
+    if (mode === 'round trip') lowcodeApi.application.save({application: application(projectId), navigationRootId: `ROOT-${projectId}`})
     authorization.resolve({items: [item], contexts: []})
     await rejected
   })

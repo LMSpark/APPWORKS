@@ -2,8 +2,10 @@
  * @module @spark-appworks/spark-data:strategies/request/query-scope-delegate
  * 职责：计算查询刷新身份、捕获查询输入代次，并核对本次加载是否仍持有请求代次、结果能否被替换。
  * 边界：无状态；不持有请求代次与结果过期标志，只经 QueryRequestHost 读取，写入各走一个窄宿主方法。
+ * AI用途：核对查询输入、筛选和分页变化是否使原请求或原结果失效。
  */
 
+import { queryContextIdentity } from '../../data-view/data-view-query-replacement'
 import { DataViewUnsavedChangesError } from '../../data-view/data-view-unsaved-changes-error'
 import type { DataViewServerRowsPayload } from '../../data-view/data-view-public-types'
 import { RequestState } from '../../types'
@@ -11,6 +13,7 @@ import type { QueryRequestHost } from './query-request-host'
 
 /** 查询范围与结果替换守卫委托；不含状态。 */
 export class QueryScopeDelegate {
+  /** 绑定当前视图的请求宿主，调用时读取实时查询配置。 */
   constructor(private readonly host: QueryRequestHost) {}
 
   /** 视图查询输入与配置的稳定身份；autoQuery 只影响是否自动查询，不属于输入身份。 */
@@ -18,7 +21,7 @@ export class QueryScopeDelegate {
     const view = this.host.getView()
     const {autoQuery: _autoQuery, ...queryConfig} = view.queryConfig
     return JSON.stringify([this.host.getQueryExecutor() ? this.host.queryIdentity() : [view.dataSet?.scenarioId, view.tableName],
-      view.viewId, view.queryContext, queryConfig, view.newRowFields, view.scopeFilter, view.filterExpression, view.sortExpression, view.treeConfig,
+      view.viewId, queryContextIdentity(view.queryContext), queryConfig, view.newRowFields, view.scopeFilter, view.filterExpression, view.sortExpression, view.treeConfig,
       responsePagination?.page ?? view.page, responsePagination?.pageSize ?? view.pageSize])
   }
 

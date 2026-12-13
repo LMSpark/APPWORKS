@@ -16,6 +16,7 @@ import type {
   ValueRef,
 } from '../../../../shared-types.js'
 
+/** 打开文件浏览器时传入当前值、文件类型和多选约束，选中文件不代表已上传。 */
 type BrowseFilesCommand = {
   /** 文件选择窗口标题。 */
   title: string
@@ -27,6 +28,7 @@ type BrowseFilesCommand = {
   currentValue: string
 }
 
+/** 交给宿主上传能力的本次文件与动作配置，上传结果和业务记录保存分别确认。 */
 type UploadFilesCommand = {
   /** 上传动作地址或上传能力标识。 */
   action: NonNullable<SparkFileUploadActionProps['action']>

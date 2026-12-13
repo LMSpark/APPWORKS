@@ -1,0 +1,166 @@
+# 00 多企业在线应用开发与运维
+
+[五级功能策划](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md) · [编号与模板](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[平台功能与计划](01-platform.md#平台功能与计划) · [从现有包查建设计划](#从现有包查建设计划) · [包项目功能与计划](#包项目功能与计划) · [应用项目](#应用项目) · [需求与源码覆盖](#wbs-与需求覆盖)
+
+## 目标与边界
+
+让多个企业在线建设、交付、使用和运维应用。AI 根据获准需求生成蓝图及页面配置候选，人员采纳后正式发布。运行时分别读取企业配置、应用配置和每种数据来源。工单用于验证业务全程，SmartBid 是独立应用。
+
+**持续实施目标**　按下表八个交付点从企业接入开始，依次推进到运维移交。每批从最早未完成的交付项开始，沿数字节点核对源码、补齐功能、定向烟测、复验受影响消费者，再做阶段合并验收。已排定的后续工作令连续执行。按实际依赖提前准备选用能力，不提前签收后续阶段。
+
+**遇阻处理**　记录失败输入和预期结果，使用可用的高阶模型深入研究正式合同、源码、调用方与已有测试，比较可行方案，用最小反例验证后继续实施。若只缺外部合同、样本或授权，保留原节点和恢复条件，继续已获准且不依赖该条件的工作。条件满足后优先回到原节点，复验上下游。
+
+**完成条件**　逐项核对五级功能、包项目、组合宿主和应用项目的实际交付。分开验证同一工单应用的双企业隔离及两个应用对公共能力的复用。全部适用项有验收证据、受阻项清零且无已知回归后，才可关闭总目标。
+
+## 责任与前置
+
+**项目负责人** 牵头。业务方确认本次场景和使用范围，数据与服务方确认来源和办理条件，接收方负责独立复验。方案未决项见[业务决定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)。正式实施须另有对应的工作令与授权。
+
+## 工作内容
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [01 平台](01-platform.md) | 平台为多家企业提供接入、应用授权、建设工具和运行支持。企业从平台取得确定的身份与服务范围。 |
+| [02 企业（租户）](02-tenant.md) | 一家企业可创建多个应用，也可获准使用其他创建宿主的应用。按当前企业分别交付配置、任职、使用关系和资源引用。 |
+| [03 应用](03-application.md) | 每个应用只有一个正式创建宿主，可组织多张页面和多个任务节点。不同使用企业按正式版本、独立配置及各自绑定运行同一定义。 |
+| [04 页面](04-page.md) | 一个页面定义可被多次打开，每次调用组织多个标准组件实例。页面拥有布局、绑定、事件、动作与返回约定。 |
+| [05 标准组件](05-component.md) | 平台维护可复用的组件定义及版本。页面每次调用创建的实例分别承担展示、输入、选择与交互反馈。 |
+
+平台承载多个企业，企业可创建多个应用，应用组织多个页面，每次开页可有多个组件实例。创建归属、运行租户与各资源的数据宿主分别确认。业务层表示宿主职责，下面可以按交付对象继续拆分。点击子节点进入任务，点击功能编号查需求与证据。父子关系不传递数据权限。
+
+## 交付与接收
+
+<a id="w-22"></a>
+
+<a id="w-21"></a>
+
+<a id="w-01"></a>
+
+沿下表组织同一棵树的交付。能力选配按实际依赖提前，问题恢复从实际运行取证。点击交付点核对参与任务与验收依据。
+
+| 交付点 | 本轮工作 | 转交条件与阻断 |
+| --- | --- | --- |
+| [企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) | 平台核申请、开通与本人，企业确认资料和任职。 | 获准人员能进入正确企业。开通未知只追原申请。 |
+| [需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02) | 明确需求版本、拟建或正式应用和逻辑对象，开始准备绑定。 | 设计人可区分创建、使用和数据宿主。未绑定意图不作正式保存。 |
+| [应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) | 按需求及逻辑数据审查 AI 的节点、登记和查询配置，另建 Vue 分派页。 | 人工采用项、拒绝项、输入输出和能力依赖都能追到原修订。 |
+| [定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) | 核正式目标、采纳差异、隔离预览和固定依赖。 | 交正式应用、节点、两类页面和兼容版本。混版不放行。 |
+| [企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05) | 逐范围核正式发布版本、授权、配置、模块、人员入口及绑定。 | 绑定准备可与建设并行，正式启用须先取得适用发布版本。缺项只停相应范围。 |
+| [工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) | 按已启用范围实际登记、独立查询、分派与接单。 | 办理全链与双企同键隔离各交一份记录。未知事项留原范围核实。 |
+| [能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) | 需求明确后即可供给。固定依赖先于发布，执行依赖先于相应调用。 | 能力供给不等待工单联验。两个不同应用实际使用后，分别复验变更。 |
+| [运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08) | 按实际使用处理范围变化、撤销、故障、退役和未结事项。 | 核原操作、影响、历史与独立恢复。未证事项交责任方，不能签收。 |
+
+实现分工见[包项目与直接依赖](../../docs/architecture/appworks-project-planning/platform-capability-projects.md)，装配和访问边界见[宿主合同](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md)。
+
+### 项目交付
+
+从[平台功能与计划](01-platform.md#平台功能与计划)查平台向企业提供的服务。下表按项目查谁建设、交付哪些功能、交给谁检查。一个项目只挂一个父节点，按完整前缀查归属。组合宿主负责装配，绑定到指定租户的管理应用承接受限管理。
+
+### 从现有包查建设计划
+
+8 个现有包按仓库中的实际公共入口列出。点击包名看清单，点击其下方的导出路径看源码，点击编号看对应项目逐项要交付的功能。主要承接按当前核心职责判断，共同建设只列参与该功能交付的直接接点。仓内直接依赖按各包清单的 dependencies 栏列出，开发工具依赖不计入。清单声明与功能协作分开核对，间接调用、单纯类型引用和普通页面选用组件不逐层展开。
+
+| 现有包及导出入口 | 已有功能与调用证据 | 主要承接 | 共同建设 | 缺口和先行工作 |
+| --- | --- | --- | --- | --- |
+| [spark-utils](../../packages/spark-utils/package.json) <a id="package-spark-utils"></a><br>[主入口](../../packages/spark-utils/src/index.ts)、[./internal](../../packages/spark-utils/src/internal/index.ts) | 提供类型守卫、蓝图种类、能力上下文、日志与传输。应用模型校验节点，平台适配创建请求。 [project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[lowcode-http.ts 22](../../src/platform-adapters/lowcode-http.ts#L22)<br>仓内直接依赖为无。 | [03-04-03-02](03-04-03-02-identity-results.md#现状与建设计划) 公共原语 | [01-01-04-02](01-01-04-02-service-adaptation.md#现状与建设计划) 宿主适配 | 先在两个实际调用方核公用键和错误语义。保存日志、权限与业务对象留在原责任包。 |
+| [spark-json-document](../../packages/spark-json-document/package.json) <a id="package-spark-json-document"></a><br>[主入口](../../packages/spark-json-document/src/index.ts)、[./schema](../../packages/spark-json-document/src/schema/index.ts)、[./tree](../../packages/spark-json-document/src/tree/index.ts) | 可解析 JSON、处理路径、Schema 与树。AI 任务校验参数，页面设计校验处仅引用参数类型。 [business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183)、[page-design-gates.ts 11](../../src/services/page-design/page-design-gates.ts#L11)<br>仓内直接依赖为spark-utils。 | [03-04-04-02](03-04-04-02-schema-validation.md#现状与建设计划) 结构化数据 | [03-02-03-02](03-02-03-02-ai-candidates.md#现状与建设计划) 通用 AI | 先核历史配置往返、嵌套错误与复合类型。确认数据包是否实际需要直接引入，避免重复定义。 |
+| [spark-data](../../packages/spark-data/package.json) <a id="package-spark-data"></a><br>[主入口](../../packages/spark-data/src/index.ts) | 提供数据集、表、视图、级联、命令、文件适配及保存日志。宿主装配，页面动作使用结果，AI 会话绑定数据命令。 [assembler.ts 333](../../src/platform-adapters/data-space/assembler.ts#L333)、[action-data.ts 800](../../packages/spark-component/src/page/actions/action-data.ts#L800)、[ai-turn-resource.ts 179](../../packages/spark-ai/src/agent/conversation/turn/ai-turn-resource.ts#L179)<br>仓内直接依赖为spark-utils。 | [03-04-05-02](03-04-05-02-data-execution.md#现状与建设计划) 数据执行 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[03-02-03-02](03-02-03-02-ai-candidates.md#现状与建设计划) 通用 AI、[01-01-04-02](01-01-04-02-service-adaptation.md#现状与建设计划) 宿主适配、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台、[03-06-07-02](03-06-07-02-resource-references.md#现状与建设计划) 来源与参考数据、[03-06-08-02](03-06-08-02-number-allocation.md#现状与建设计划) 编号分配、[03-06-09-02](03-06-09-02-file-reference.md#现状与建设计划) 文件引用、[03-07-05-02](03-07-05-02-batch-results.md#现状与建设计划) 批量交接、[03-07-06-02](03-07-06-02-process-instance.md#现状与建设计划) 流程执行、[03-07-07-02](03-07-07-02-decision-tracking.md#现状与建设计划) 人员办理、[03-07-08-02](03-07-08-02-report-output.md#现状与建设计划) 报表输出、[03-07-09-02](03-07-09-02-external-outcomes.md#现状与建设计划) 外部接入 | 先核资源绑定和当前人权限，再按专题补执行和原次回读。字典、领号、审批等领域规则仍归各专题。 |
+| [spark-project-model](../../packages/spark-project-model/package.json) <a id="package-spark-project-model"></a><br>[主入口](../../packages/spark-project-model/src/index.ts) | 维护蓝图、工作区、页面工具、场景和调用身份。应用壳创建实例，工作台交付设计。 [page-runtime-pool.ts 510](../../packages/spark-app/src/router/page-runtime-pool.ts#L510)、[page-design-inline-delivery.ts 58](../../src/services/page-design/page-design-inline-delivery.ts#L58)<br>仓内直接依赖为spark-data、spark-utils。 | [03-03-03-02](03-03-03-02-node-invocation.md#现状与建设计划) 蓝图与调用 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[01-01-03-02](01-01-03-02-navigation-entry.md#现状与建设计划) 入口与导航、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台 | 先核节点到页面的版本、固定参数和依赖，再验同页多节点及调用释放。实际资源由数据空间解析。 |
+| [spark-component](../../packages/spark-component/package.json) <a id="package-spark-component"></a><br>[主入口](../../packages/spark-component/src/index.ts)、[./runtime](../../packages/spark-component/src/runtime/index.ts) | 提供渲染器、字段与动作绑定、权限消费和页面运行服务。根应用及设计器使用。 [main.ts 338](../../src/main.ts#L338)、[DevFileEditor.vue 107](../../src/views/features/application/application-function-management/ui/page-design/DevFileEditor.vue#L107)<br>仓内直接依赖为spark-data、spark-json-document、spark-project-model、spark-utils。 | [05-01-03-02](05-01-03-02-component-interactions.md#现状与建设计划) 组件运行与构建 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台 | 先核组件说明与运行绑定，再验两种页面的事件目标、撤权和回传。跨包拆分前保留实际消费路径。 |
+| [spark-app](../../packages/spark-app/package.json) <a id="package-spark-app"></a><br>[主入口](../../packages/spark-app/src/index.ts) | 有启动、导航、动态路由、运行池、原生会话、插件与 AI 运行适配。宿主和设计器使用。 [main.ts 311](../../src/main.ts#L311)、[page-design-ai-runner.ts 13](../../src/services/page-design/page-design-ai-runner.ts#L13)、[ai-run-adapter.ts 262](../../packages/spark-app/src/ai/ai-run-adapter.ts#L262)<br>仓内直接依赖为spark-ai、spark-component、spark-data、spark-json-document、spark-project-model、spark-utils。 | [01-01-03-02](01-01-03-02-navigation-entry.md#现状与建设计划) 入口与导航 | [04-01-03-02](04-01-03-02-page-runtime.md#现状与建设计划) 跨包交付、[03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台 | 先核目录正式入口与撤权，再核运行池和工作台适配。分清导航职责与页面装载，按消费者决定迁移。 |
+| [spark-ai](../../packages/spark-ai/package.json) <a id="package-spark-ai"></a><br>[主入口](../../packages/spark-ai/src/index.ts)、[./agent](../../packages/spark-ai/src/agent/index.ts)、[./class-model](../../packages/spark-ai/src/class-model/index.ts) | 提供 Agent 会话、工具、工作流及 ClassModel。蓝图和页面建设各接入独立会话，字典候选按视图核可录字段。 [project-planning-ai-runner.ts 96](../../src/services/project-planning/project-planning-ai-runner.ts#L96)、[page-design-ai-runner.ts 200](../../src/services/page-design/page-design-ai-runner.ts#L200)、[workspace.ts 381](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L381)<br>仓内直接依赖为spark-data、spark-json-document、spark-utils。 | [03-02-03-02](03-02-03-02-ai-candidates.md#现状与建设计划) 通用 AI | [03-02-04-02](03-02-04-02-design-adoption.md#现状与建设计划) 建设工作台、[03-06-07-02](03-06-07-02-resource-references.md#现状与建设计划) 来源与参考数据 | 先核工具权限与候选来源，工作台再管人工采纳。复验调度对数据命令的实际依赖，保留按 URL 读取生成数据的路径。 |
+| [vite-plugin-spark-catalog](../../packages/vite-plugin-spark-catalog/package.json) <a id="package-vite-plugin-spark-catalog"></a><br>[主入口](../../packages/vite-plugin-spark-catalog/src/index.ts) | 提供扫描范围、排除项、加载策略常量及命名工具。Vite 配置和构建脚本消费。 [vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 305](../../tools/vite-plugin-spark-components.ts#L305)<br>仓内直接依赖为无。 | 仅参与构建 | [05-01-03-02](05-01-03-02-component-interactions.md#现状与建设计划) 组件运行与构建 | 由标准组件包接收，联验扫描、命名、注册与重名处理。构建工具不承担组件运行、权限或 ClassModel 服务。 |
+
+**从职责看现有承载。** 七个规划项目有承担核心职责的现有包。页面交付、平台服务适配和设计工作台依赖宿主与现有包协作。另有八个按需项目分布在业务专题、适配器和数据空间。剩下的[正式服务合同包](03-04-06-02-service-evidence.md#现状与建设计划)由仓内服务合同库承接。根应用负责组合，另见[平台组合宿主](01-01-05-02-platform-assembly.md#现状与建设计划)。没有独立目录时，先查实际能力与消费者，再决定是否需要拆包。
+
+**怎样读计划。** 下表按业务职责查项目。[技术合同与现有包对应表](../../docs/architecture/code-map/README.md#策划包项目的实施落点)保留策划代号。2026-12-13 对照主仓源码 `9ebd807acf21`，19 个包项目共 87 项建设内容，组合宿主另有 5 项。每项只标当前优先动作。“验证复用”表示有可追踪实现，待接收方复验。“补齐功能”表示需要补交付或串联现有环节。“核定合同”表示缺正式条件或回执证据。“解除限制”标明当前路径中的具体限制。同一处限制可能影响多个项目。各项沿用原 WBS 编号。87 项中，验证复用 38 项、补齐功能 17 项、核定合同 24 项、解除限制 8 项。计数只描述下一步工作，实际签收看实施台账。
+
+### 包项目功能与计划
+
+当前规划有 19 个包项目、1 个组合宿主。仓内现有 8 个包，包含构建插件。一项能力可以由多个包和宿主共同提供。点击项目看合同、直接依赖与所有消费者，点击功能看逐项源码、差距和建设动作，按行内编号回到输入、办理、输出及失败条件。从[供给与首个接收方对照](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#对应计划节点)可查每个项目交给谁、在哪个交付点核什么。首个接收节点负责业务复验，版本变化还须核其他受影响消费者。
+
+1. **基础交付**　先统一身份、结果与结构。数据空间和服务合同可分别准备。数据空间先验证已有正式绑定，不等待可选来源目录。
+2. **应用建设**　模型与组件的合同就绪后交页面装载。同步准备导航、适配、工作台与 AI。工作台取得候选，只有应用责任方可提交正式采用的设计。
+3. **装配启用**　组合宿主接入正式入口和执行能力，按实际范围装载所选包。固定版本依赖先于发布，执行依赖先于调用。选配项由业务需求触发。
+4. **逐项验收**　包内核正常、缺输入、失败及释放，再核实际调用链。记录合同版本、运行注入、兼容范围和所有消费者。涉及业务写入还须核正式回执、原键读回及独立使用。
+
+| 范围 | 项目节点 | 功能与计划 | 首个接收节点 | 仓内接点 |
+| --- | --- | --- | --- | --- |
+| 组合宿主 | [01-01-05 平台组合宿主项目](01-01-05-platform-host.md) | [装配、启用、隔离与运维移交](01-01-05-02-platform-assembly.md#现状与建设计划) | [03-05 应用交付与工单联验](03-05-release.md) | [根应用装配](../../docs/architecture/code-map/README.md#project-platform-host) |
+| 基础与数据 | [03-04-03 基础类型与结果约定包](03-04-03-foundation.md) | [对象身份与原次结果](03-04-03-02-identity-results.md#现状与建设计划) | [04-03 页面动作、回传与退出](04-03-actions.md) | [spark-utils](../../docs/architecture/code-map/README.md#project-p01) |
+| 基础与数据 | [03-04-04 结构化数据包](03-04-04-structured-data.md) | [结构声明、校验和版本兼容](03-04-04-02-schema-validation.md#现状与建设计划) | [04-02 页面输入与视图绑定](04-02-bindings.md) | [spark-json-document](../../docs/architecture/code-map/README.md#project-p02) |
+| 基础与数据 | [03-04-05 数据空间包](03-04-05-data-space.md) | [来源绑定、查询、编辑和回读](03-04-05-02-data-execution.md#现状与建设计划) | [04-02 页面输入与视图绑定](04-02-bindings.md) | [spark-data](../../docs/architecture/code-map/README.md#project-p03) |
+| 应用与页面 | [03-03-03 应用模型与调用包](03-03-03-application-model.md) | [蓝图任务、参数映射及调用生命周期](03-03-03-02-node-invocation.md#现状与建设计划) | [04-02 页面输入与视图绑定](04-02-bindings.md) | [spark-project-model](../../docs/architecture/code-map/README.md#project-p04) |
+| 应用与页面 | [05-01-03 标准组件包](05-01-03-standard-components.md) | [组件目录、字段绑定与交互](05-01-03-02-component-interactions.md#现状与建设计划) | [05-02 展示、输入、选择与反馈](05-02-interaction.md) | [spark-component 与目录插件](../../docs/architecture/code-map/README.md#project-p05) |
+| 应用与页面 | [04-01-03 页面交付包](04-01-03-page-delivery.md) | [双形式页面、动作和返回](04-01-03-02-page-runtime.md#现状与建设计划) | [04-03 页面动作、回传与退出](04-03-actions.md) | [页面与运行时](../../docs/architecture/code-map/README.md#project-p06) |
+| 应用与页面 | [01-01-03 应用壳与导航包](01-01-03-application-shell.md) | [目录、导航投影与直接进入](01-01-03-02-navigation-entry.md#现状与建设计划) | [03-03 蓝图节点与导航](03-03-blueprint.md) | [spark-app](../../docs/architecture/code-map/README.md#project-p07) |
+| 建设与适配 | [03-02-03 AI 建设内核包](03-02-03-ai-kernel.md) | [智能会话、工具调度与应用候选](03-02-03-02-ai-candidates.md#现状与建设计划) | [04-01 页面设计、预览与发布](04-01-design.md) | [spark-ai](../../docs/architecture/code-map/README.md#project-p08) |
+| 基础与数据 | [03-04-06 正式服务合同包](03-04-06-service-contracts.md) | [入口、提交和回读合同](03-04-06-02-service-evidence.md#现状与建设计划) | [02-02 应用使用与资源共享](02-02-app-use.md) | [服务合同台账](../../docs/architecture/code-map/README.md#project-p09) |
+| 建设与适配 | [01-01-04 平台服务适配包](01-01-04-platform-adapters.md) | [会话、入口读取和执行能力注入](01-01-04-02-service-adaptation.md#现状与建设计划) | [03-04 数据空间与来源绑定](03-04-resources.md) | [宿主适配](../../docs/architecture/code-map/README.md#project-p10) |
+| 建设与适配 | [03-02-04 应用设计工作台包](03-02-04-design-workbench.md) | [需求、数据策划、版本采纳和发布移交](03-02-04-02-design-adoption.md#现状与建设计划) | [03-05 应用交付与工单联验](03-05-release.md) | [设计工作区](../../docs/architecture/code-map/README.md#project-p11) |
+| 按需选用 | [03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md) | [来源发现、字典和维度选用](03-06-07-02-resource-references.md#现状与建设计划) | [02-02 应用使用与资源共享](02-02-app-use.md) | [字典与维度](../../docs/architecture/code-map/README.md#project-p12) |
+| 按需选用 | [03-06-08 业务编号包](03-06-08-capability-identifiers.md) | [规则预览、正式领号和对象引用](03-06-08-02-number-allocation.md#现状与建设计划) | [03-05 应用交付与工单联验](03-05-release.md) | [编号分配](../../docs/architecture/code-map/README.md#project-p13) |
+| 按需选用 | [03-06-09 文件与引用包](03-06-09-capability-files.md) | [上传、引用维护和只读打开](03-06-09-02-file-reference.md#现状与建设计划) | [04-03 页面动作、回传与退出](04-03-actions.md) | [文件执行](../../docs/architecture/code-map/README.md#project-p14) |
+| 按需选用 | [03-07-05 导入与批量处理包](03-07-05-capability-batch.md) | [Excel 导入、PDF 校验及分项恢复](03-07-05-02-batch-results.md#现状与建设计划) | [04-03 页面动作、回传与退出](04-03-actions.md) | [导入专题](../../docs/architecture/code-map/README.md#project-p15) |
+| 按需选用 | [03-07-06 业务流程包](03-07-06-capability-process.md) | [流程定义、触发、实例与后继](03-07-06-02-process-instance.md#现状与建设计划) | [03-07 批量、流程与外部能力选配](03-07-business-options.md) | [工作流与流程](../../docs/architecture/code-map/README.md#project-p16) |
+| 按需选用 | [03-07-07 审批办理包](03-07-07-capability-approval.md) | [人员任务、表单和审批决定](03-07-07-02-decision-tracking.md#现状与建设计划) | [02-02 应用使用与资源共享](02-02-app-use.md) | [审批入口](../../docs/architecture/code-map/README.md#project-p17) |
+| 按需选用 | [03-07-08 报表与导出包](03-07-08-capability-reporting.md) | [模板、正式生成与产物核验](03-07-08-02-report-output.md#现状与建设计划) | [03-06 数据、查询与文件选配](03-06-data-options.md) | [报表场景](../../docs/architecture/code-map/README.md#project-p18) |
+| 按需选用 | [03-07-09 外部服务接入包](03-07-09-capability-integration.md) | [接口与渠道配置、外部执行和结果交接](03-07-09-02-external-outcomes.md#现状与建设计划) | [01-04 运行保障与故障恢复](01-04-operations.md) | [接口及渠道](../../docs/architecture/code-map/README.md#project-p19) |
+
+### 应用项目
+
+| 范围 | 项目节点 | 交付和验收 |
+| --- | --- | --- |
+| 应用项目 | [01-02-03 平台管理应用项目](01-02-03-management.md) | 在指定租户办理平台治理，分别验证绑定、委派、本人入口与目标来源。 |
+| 应用项目 | [03-05-04 工单应用项目](03-05-04-work-order.md) | 用同一工单应用验证建设全程、两家企业的独立绑定和同键隔离。 |
+| 应用项目 | [03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md) | 分别交付人工投标、资源共享、受控 AI 和外部办理，按各项条件验收。 |
+
+## 验收标准
+
+企业 A 建设工单应用 X，B 提需求。两家使用同一正式定义，各按本企业配置及资源办理。由[03-05 应用交付与工单联验](03-05-release.md)分别核完整接单、双企业同键隔离。由[01-03 公共开发能力与复用](01-03-shared-services.md)另核两个不同应用采用同一能力。所有适用子项都需有下游证据。[验收与回归核对](../../docs/architecture/appworks-project-planning/project-governance-regression.md)
+
+### WBS 与需求覆盖
+
+总项目按交付物分解。下表从主责节点进入功能、源码和验收差距。先沿需求核主责，再从实际交付反查上游和接收方。平台、租户、应用、页面和标准组件是业务范围，节点可以继续细分。工作包、迭代和验收卡仅用于协作与核证。
+
+| 业务范围 | 主责节点中的逐项核对 |
+| --- | --- |
+| 平台 | [01-01 企业开通与登录](01-01-access.md#需求与源码覆盖)、[01-02 平台管理与应用授权](01-02-governance.md#需求与源码覆盖)、[01-03 公共开发能力与复用](01-03-shared-services.md#需求与源码覆盖)、[01-04 运行保障与故障恢复](01-04-operations.md#需求与源码覆盖) |
+| 企业 | [02-01 企业配置与组织人员](02-01-organization.md#需求与源码覆盖)、[02-02 应用使用与资源共享](02-02-app-use.md#需求与源码覆盖)、[02-03 内部事务与受托管理](02-03-administration.md#需求与源码覆盖) |
+| 应用 | [03-01 应用登记、配置与生命周期](03-01-identity.md#需求与源码覆盖)、[03-02 需求澄清与 AI 设计](03-02-requirements.md#需求与源码覆盖)、[03-03 蓝图节点与导航](03-03-blueprint.md#需求与源码覆盖)、[03-04 数据空间与来源绑定](03-04-resources.md#需求与源码覆盖)、[03-05 应用交付与工单联验](03-05-release.md#需求与源码覆盖)、[03-05-05-02 配置专项业务交接](03-05-05-02-bid-delivery.md#需求与源码覆盖)、[03-06 数据、查询与文件选配](03-06-data-options.md#需求与源码覆盖)、[03-07 批量、流程与外部能力选配](03-07-business-options.md#需求与源码覆盖) |
+| 页面 | [04-01 页面设计、预览与发布](04-01-design.md#需求与源码覆盖)、[04-02 页面输入与视图绑定](04-02-bindings.md#需求与源码覆盖)、[04-03 页面动作、回传与退出](04-03-actions.md#需求与源码覆盖) |
+| 标准组件 | [05-01 组件能力与实例隔离](05-01-catalog.md#需求与源码覆盖)、[05-02 展示、输入、选择与反馈](05-02-interaction.md#需求与源码覆盖) |
+
+**范围**　按[五级功能策划](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md)核 39 项功能及 10 项按需能力，按[需求说明书](../../docs/architecture/appworks-functional-requirements.md)另核 61 条功能及 5 条非功能要求。两套范围有重叠。每条说明书要求只登记一个主责交付项。点击说明书末列编号直达此项核对行，点击行内的需求编号回到原条文。另列 12 行策划补充。22 项既有差距按原编号追溯，状态与签收由[实施台账](../data-space-retirement-ledger.md)记录。
+
+**证据**　2026-12-12 至 12-13 对照主仓 `9ebd807acf21` 的源码及当前规划。下表统计 78 行需求与源码对照。每行对应一个不同的 WBS 交付项，其中还可继续拆分。其余工作包括项目合同、建设分工、下游复验和专项交接。源码定位只证明所列局部行为。已列工作、源代码、隔离测试、部署合同和正式使用分别判断。
+
+| 源码判断 | 对照行 | 判定条件 |
+| --- | --- | --- |
+| 可追 | 30 | 可定位本项主要代码，仍须按各节点的“待交付与验收”核实业务结果 |
+| 部分 | 42 | 只能证明部分环节，仍有明确的交接或证据缺口 |
+| 待接 | 5 | 发现相邻功能，尚未定位可证明整项要求的执行路径 |
+| 阻断 | 1 | 现行路径明确拒绝关键操作 |
+
+### 需要共同交付的缺口
+
+- **需求材料。** [文件与引用包](03-06-09-02-file-reference.md#现状与建设计划)先核文件版本、原次登记与补偿。[应用设计工作台包](03-02-04-02-design-adoption.md#现状与建设计划)负责项目关联、人工差异和正式采用。[AI 建设内核包](03-02-03-02-ai-candidates.md#现状与建设计划)消费已确认的版本。用同一原稿核三方交接，切换项目后不得复用旧引用。
+- **领号和流程新建。** [业务编号包](03-06-08-02-number-allocation.md#现状与建设计划)先与服务方明确建行、领号、回写及丢回执后的查询条件。[业务流程包](03-07-06-02-process-instance.md#现状与建设计划)按确认顺序恢复新建，再验正式触发。两者都不得靠重发消除未知。
+- **页面与办理。** [页面交付包](04-01-03-02-page-runtime.md#现状与建设计划)把真实触发对象交给[数据空间包](03-04-05-02-data-execution.md#现状与建设计划)按原绑定执行。[审批办理包](03-07-07-02-decision-tracking.md#现状与建设计划)确认必需表单已保存后才派发决定，后继人重开原任务核结果。
+
+### 当前优先核对的交付风险
+
+| 影响范围 | 直接证据与接手条件 |
+| --- | --- |
+| 人员数据权限 | [05-02 展示、输入、选择与反馈](05-02-interaction.md#需求与源码覆盖)核普通实体缺权限载荷时的允许策略。接口方给出正式含义，验缺失与显式空对象，不能从菜单推断许可。 |
+| 企业开通与受托入口 | [01-01 企业开通与登录](01-01-access.md#需求与源码覆盖)核初始化非空回包和自动登录。[01-02 平台管理与应用授权](01-02-governance.md#需求与源码覆盖)核逐应用委派，[02-03 内部事务与受托管理](02-03-administration.md#需求与源码覆盖)核本人正式入口。 |
+| AI 需求材料 | [03-02 需求澄清与 AI 设计](03-02-requirements.md#需求与源码覆盖)核 DOCX 上传的明确拒绝、项目关联和原生成任务的终态。 |
+| 多租户交付 | [03-05-04 工单应用项目](03-05-04-work-order.md#业务样本的实施边界)补齐正式应用、两企业获准样本及真实下游。[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)独立验人工、共享、AI 和渠道。 |
+| 审批与恢复 | [03-07 批量、流程与外部能力选配](03-07-business-options.md#需求与源码覆盖)按表单是否要求前置保存核对可选回调与实际派发。未知只核原操作，另验下游办理。 |
+
+未确认的规则和服务合同由[责任方与恢复条件](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#决策与阻断)承接。每次变更须复查直接依赖、运行注入、正式版本与所有实际消费者。未获准的待交付项不自动开工。
+
+## 异常与恢复
+
+原操作结果未知时只查原次，已确认但读取失败只补读。缺合同或样本时明确责任人、受阻范围和恢复用例。变更后重验旧调用、新调用、原引用和受影响消费者。缺证据不得正式签收。实际状态由[唯一实施台账](../data-space-retirement-ledger.md)维护。

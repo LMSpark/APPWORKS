@@ -20,6 +20,7 @@ vi.mock('../../../../packages/spark-app/src/navigation/nav-access', () => ({
 }))
 
 type MountedNavigationProbe = {
+  moduleContext: ReturnType<typeof useNavigation>['moduleContext']
   router: Router
   navigateToPath: NavigateToPath
   setContextValue: ReturnType<typeof useNavigation>['setContextValue']
@@ -52,6 +53,7 @@ async function mountNavigationProbe(
   let navigateToPath: NavigateToPath | null = null
   let navigateTo: ReturnType<typeof useNavigation>['navigateTo'] | null = null
   let isNodeActive: ReturnType<typeof useNavigation>['isNodeActive'] | null = null
+  let moduleContext: ReturnType<typeof useNavigation>['moduleContext'] | undefined
   let setContextValue: ReturnType<typeof useNavigation>['setContextValue'] | null = null
 
   const ProbeRoot = defineComponent({
@@ -61,6 +63,7 @@ async function mountNavigationProbe(
       navigateToPath = navigation.navigateToPath
       navigateTo = navigation.navigateTo
       isNodeActive = navigation.isNodeActive
+      moduleContext = navigation.moduleContext
       setContextValue = navigation.setContextValue
       return () => h('div')
     },
@@ -150,10 +153,74 @@ async function mountNavigationProbe(
   const resolvedIsNodeActive: ReturnType<typeof useNavigation>['isNodeActive'] = isNodeActive
 
   if (setContextValue === null) throw new Error('navigation probe did not expose setContextValue')
-  return { router, navigateToPath: resolvedNavigateToPath, navigateTo: resolvedNavigateTo, isNodeActive: resolvedIsNodeActive, setContextValue }
+  if (!moduleContext) throw new Error('missing module context')
+  return { moduleContext, router, navigateToPath: resolvedNavigateToPath, navigateTo: resolvedNavigateTo, isNodeActive: resolvedIsNodeActive, setContextValue }
 }
 
 describe('useNavigation platform paths', () => {
+  it('does not restore another navigation instance selection for the same module', async () => {
+    const root = {...NAV_ROOT, items: [{id: 'shared', title: 'Home', path: '/home',
+      context: {source: [{id: 'D1', title: 'Department'}]}}]}
+    const first = await mountNavigationProbe('/apps/homepage/home', root)
+    first.setContextValue('D1')
+    expect(first.moduleContext.value?.selected).toBe('D1')
+    const second = await mountNavigationProbe('/apps/homepage/home', root)
+    expect(second.moduleContext.value?.selected).toBeNull()
+  })
+
+  it.each(['', '?dept=removed', '?dept=0'])('exposes only a unique current module option for %s', async query => {
+    const {moduleContext, setContextValue, router} = await mountNavigationProbe(`/apps/homepage/home${query}`, {
+      ...NAV_ROOT, items: [{id: 'orders', title: 'Orders', path: '/home', context: {
+        source: [{id: 0, title: 'Number'}, {id: '0', title: 'Text'}, {id: 'B', title: 'Current'}],
+        paramName: 'dept', defaultValue: 'removed',
+      }}],
+    })
+    expect(moduleContext.value?.selected).toBeNull()
+    const replace = vi.spyOn(router, 'replace')
+    setContextValue('removed')
+    setContextValue(0)
+    expect(replace).not.toHaveBeenCalled()
+    setContextValue('B')
+    await flushPromises()
+    expect(moduleContext.value?.selected).toBe('B')
+  })
+
+  it('tracks confirmed query changes and history without losing the page fragment', async () => {
+    const path = '/apps/homepage/home'
+    const {router, moduleContext, setContextValue} = await mountNavigationProbe(`${path}?dept=A#details`, {
+      ...NAV_ROOT, items: [{id: 'orders', title: 'Orders', path: '/home',
+        context: {source: [{id: 'A', title: 'A'}, {id: 'B', title: 'B'}, {id: 0, title: 'Zero'}], paramName: 'dept', defaultValue: 'A'}}],
+    })
+    const selected = () => moduleContext.value?.selected
+    await router.push(`${path}?dept=B#details`)
+    expect(selected()).toBe('B')
+    router.back()
+    await flushPromises()
+    expect(selected()).toBe('A')
+    setContextValue(0)
+    await flushPromises()
+    expect(selected()).toBe(0)
+    expect(router.currentRoute.value.fullPath).toBe(`${path}?dept=0#details`)
+    setContextValue(null)
+    await flushPromises()
+    expect(selected()).toBeNull()
+    expect(router.currentRoute.value.query['dept']).toBe('')
+    await router.push(path)
+    expect(selected()).toBe('A')
+    router.beforeEach(() => false)
+    setContextValue('B')
+    await flushPromises()
+    expect(selected()).toBe('A')
+  })
+
+  it.each(['?dept=', '?dept', '?dept=A&dept=B'])('keeps a non-scalar or empty selection unset for %s', async query => {
+    const {moduleContext} = await mountNavigationProbe(`/apps/homepage/home${query}`, {
+      ...NAV_ROOT, items: [{id: 'orders', title: 'Orders', path: '/home',
+        context: {source: [], paramName: 'dept', defaultValue: 'A'}}],
+    })
+    expect(moduleContext.value?.selected).toBeNull()
+  })
+
   it('keeps repeated scenario arguments when a module context changes', async () => {
     const { router, setContextValue } = await mountNavigationProbe('/apps/homepage/home?additionalScenarioIds=S2&additionalScenarioIds=S3&bare&blank=', {
       ...NAV_ROOT, items: [{ id: 'module', title: 'Module', path: '/home', itemKind: 'system-page',
@@ -162,6 +229,9 @@ describe('useNavigation platform paths', () => {
     setContextValue('D1')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ additionalScenarioIds: ['S2', 'S3'], bare: null, blank: '', dept: 'D1' })
+    setContextValue(null)
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({additionalScenarioIds: ['S2', 'S3'], bare: null, blank: ''})
   })
   beforeEach(() => {
     refreshRoutesMock.mockReset()
@@ -200,6 +270,20 @@ describe('useNavigation platform paths', () => {
     expect(router.currentRoute.value.path).toBe('/apps/homepage/__page/orders-node')
     expect(router.currentRoute.value.query).toEqual({scenarioId:'SPACE & 2'})
     expect(router.currentRoute.value.meta['tool']).toEqual(node.tool)
+  })
+
+  it('excludes disabled branches from active paths and direct navigation by child', async () => {
+    const child = {id: 'paused', title: 'Paused', itemKind: 'page' as const, path: '/dashboard'}
+    const ready = {...child, id: 'ready'}
+    const {router, navigateTo, isNodeActive} = await mountNavigationProbe('/apps/homepage/dashboard', {
+      ...NAV_ROOT, items: [{id: 'parent', title: 'Parent', itemKind: 'module', disabled: true, children: [child]}, ready],
+    })
+    expect(isNodeActive(child)).toBe(false)
+    expect(isNodeActive(ready)).toBe(true)
+    const push = vi.spyOn(router, 'push')
+    navigateTo(child)
+    await flushPromises()
+    expect(push).not.toHaveBeenCalled()
   })
 
   it('navigates same-path mapped page nodes with their identity and derives active state from route meta', async () => {

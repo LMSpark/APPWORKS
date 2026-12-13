@@ -1,0 +1,47 @@
+# 03-07-07 审批办理包
+
+[03-07 批量、流程与外部能力选配](03-07-business-options.md) · 包项目 · [项目合同 · capability-approval](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p17)
+
+[逐项查看已有功能、缺口和建设计划](03-07-07-02-decision-tracking.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+提交本次决定并核并发裁决与接收环节。待办消失不能证明本人的决定成功。
+
+## 责任与前置
+
+**审批业务负责人** 牵头。准备当前任务、流程实例、本人范围和决定条件。仅在应用选用时纳入。发布前确认固定依赖，调用前核正式执行能力。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[03-07-06 业务流程包](03-07-06-capability-process.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-07-07-01 <a id="03-07-07-01"></a> | 明确审批办理合同 | 当前任务、流程实例、本人范围和决定条件 | 提交本次决定并核并发裁决与接收环节 | 申请方和后续办理人取得对应的正式决定 | 待办消失不能证明本人的决定成功 |
+| 03-07-07-02 <a id="03-07-07-02"></a> | [提交本人决定并追踪](03-07-07-02-decision-tracking.md) | 任务键、预期状态和本人许可 | 按条件提交决定并核对原操作、任务终态及后继环节 | 下一办理人取得本次决定及原对象引用 | 竞争失败保留真实影响和最终裁决 |
+| 03-07-07-03 <a id="03-07-07-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 在适用审批流程时用两人竞争办理同一任务 | 只认权威终态及相应原次，下游实际接到正确决定 | 把其他人的决定记为本人成功 |
+
+## 交付与接收
+
+实现分工见[项目合同 · capability-approval](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p17)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+申请方和后续办理人取得对应的正式决定。由[02-02 应用使用与资源共享](02-02-app-use.md)复验。
+
+受影响的项目为[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[03-07 批量、流程与外部能力选配](03-07-business-options.md)。按任务核对本项目交付的版本及使用范围。
+
+本包由应用任务按需采用，复用与版本治理见[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p17)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[流程和审批](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-28)。
+
+## 验收标准
+
+供给核对见[流程与审批](03-07-business-options.md#03-07-02)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [办理能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-14)），接收复验见[申请、开通与撤销](02-02-app-use.md#02-02-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [使用授权](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-05)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p17)分别留证。
+
+只认权威终态及相应原次，下游实际接到正确决定。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+按原任务查竞争结果，禁止重复审批。审批业务负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

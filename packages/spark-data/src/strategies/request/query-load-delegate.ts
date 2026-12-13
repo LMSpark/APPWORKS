@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-load-delegate
  * 职责：从原查询 owner 或 CRUD 列表接口拉取一页结果，带防重入、请求代次竞态保护与原展示行保护，并组装树模式查询参数。
  * 边界：无状态；请求代次、结果与父结果守卫归 DataView，经 QueryRequestHost 读取，写入各走一个窄宿主方法。
+ * AI用途：跟踪分页请求的执行代次及父结果失效时的返回路径。
  */
 
 import { toError } from '@spark-appworks/spark-utils'
@@ -27,6 +28,7 @@ import type { QueryScopeDelegate } from './query-scope-delegate'
 
 /** 查询加载委托；不含状态。 */
 export class QueryLoadDelegate {
+  /** 装配请求宿主、范围检查与结果接纳能力，供单次加载使用。 */
   constructor(
     private readonly host: QueryRequestHost,
     private readonly scope: QueryScopeDelegate,

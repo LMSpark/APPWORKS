@@ -193,6 +193,7 @@ export function getSelectedRows(view: DataView): DataRow[] {
   return view.selectedRows.slice()
 }
 
+/** 一次动作解析出的目标行集合和主目标，行触发时不得用其他当前行替换原对象。 */
 export type ActionTargetRows = Readonly<{
   rows: DataRow[]
   primary: DataRow | null
@@ -496,6 +497,7 @@ function _canEditFields(view: DataView, row: DataRow, fields: readonly string[])
     && fields.every(field => view.fieldAccess(row, field).write === 'allowed')
 }
 
+/** 保存前核验的原视图、限定行键及是否应用编辑覆盖，按实际提交范围检查许可。 */
 export type DataViewSavePermissionInput = Readonly<{
   view: DataView
   ids?: ReadonlyArray<string | number>

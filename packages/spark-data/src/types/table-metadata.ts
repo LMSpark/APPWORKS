@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/table-metadata
+ * 职责：声明表级资源绑定、列、视图和执行配置。
+ * 边界：表描述不包含特定登录人的实时许可或本次编辑结果。
+ * AI用途：检查正式模型身份与接口、保存配置的归属。
+ */
 import type { DataColumn, CrudApi, CrudOperationConfig, TableSemanticMetadata } from './column-and-table'
 import type { ViewMetadata } from './view-and-query'
 

@@ -2,12 +2,14 @@
  * @module app:services/project/blueprint-owner-session
  * 职责：记住当前工作区持有的蓝图 owner 租约、代次和 scope 令牌。
  * 边界：不导入 Vue，不签发租约，不查询或保存业务数据。认证上下文由调用方读入。
+ * AI用途：追踪工作区切换后原租约、代次和应用执行域何时失效。
  */
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 
 const NOT_HELD = '蓝图 DataView owner 当前未被同项目工作区持有'
 const AUTH_SCOPE_MOVED = '蓝图 owner 认证请求作用域已变化'
 
+/** 检查蓝图工作区租约时读取的会话标识及应用执行域。 */
 export type BlueprintOwnerRequestScope = Readonly<{
   token: string
   appId: string | undefined
@@ -20,6 +22,7 @@ export class BlueprintOwnerSession {
   #scopeToken: string | undefined
   readonly #readRequestScope: () => BlueprintOwnerRequestScope
 
+  /** 每次校验从调用方读取最新请求域，避免沿用旧认证上下文。 */
   constructor(readRequestScope: () => BlueprintOwnerRequestScope) {
     this.#readRequestScope = readRequestScope
   }

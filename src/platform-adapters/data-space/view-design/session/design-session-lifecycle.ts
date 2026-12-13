@@ -1,8 +1,15 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-lifecycle
+ * 职责：管理定义挂接、派生状态失效和会话释放。
+ * 边界：失效处理与销毁整个元数据集分开。
+ * AI用途：更换文件时检查旧缓存和订阅，结束会话时释放所属资源。
+ */
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { DesignSessionState } from './design-session-state'
 
+/** 清理派生设计状态所需的原空间与元数据引用。 */
 export type DesignSessionInvalidateHost = Readonly<{
   state: DesignSessionState
   targetId: string
@@ -31,11 +38,13 @@ export function designSessionInvalidate(host: DesignSessionInvalidateHost, optio
   state.projectionConfig = null
 }
 
+/** 挂接新定义时管理会话状态及旧内容失效。 */
 export type DesignSessionAttachHost = Readonly<{
   state: DesignSessionState
   invalidate(options?: {preserveModelInputs?: boolean}): void
 }>
 
+/** 结束会话时使状态失效并销毁所属元数据实例。 */
 export type DesignSessionDisposeHost = Readonly<{
   state: DesignSessionState
   invalidate(): void

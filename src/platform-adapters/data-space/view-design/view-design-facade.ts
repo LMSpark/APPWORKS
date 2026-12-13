@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/view-design-facade
+ * 职责：通过宿主打开数据空间设计会话和独立查询预览。
+ * 边界：预览实例与编辑会话分开释放。
+ * AI用途：根据目标选择命名视图预览或已保存模型预览。
+ */
 import {ScenarioDefinitionResource, ScenarioDefinitionRecords, DataSpaceReferenceLayoutResource, ProjectToolResource, type ScenarioViewConfig, ScenarioViewFile} from '@spark-appworks/spark-project-model'
 import type * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -15,7 +21,9 @@ import { LowcodeDataSpaceDesignSession } from './design-session'
 import { assertFormalTarget, readOnlyFileExecutor, record, viewName } from './view-design-helpers'
 import { LowcodeDataSpaceQueryPreview } from './preview/query-preview'
 
+/** 通过项目工作区和执行域检查打开设计会话、视图预览与模型预览。 */
 export class LowcodeDataSpaceViewDesign {
+  /** 接收项目工作区提供的设计选项，供打开会话与预览时使用。 */
   constructor(private readonly options: ViewDesignOptions) {}
 
   private referenceLayoutResource(metadataScenarioId: string): DataSpaceReferenceLayoutResource {

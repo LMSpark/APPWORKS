@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-capabilities
+ * 职责：校验工作流或节点所声明的能力条目。
+ * 边界：仅检查能力说明的结构，实际执行依赖宿主登记。
+ * AI用途：定位能力范围、输入输出和约束字段的配置问题。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,

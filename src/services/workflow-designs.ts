@@ -9,8 +9,10 @@ import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {createAgentWorkflowFileDataViewOwner} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner'
 
+/** 设计文档中由所属节点或步骤线解释的具名字段集合。 */
 export type JsonRecord = Record<string, unknown>
 
+/** 包含工作流标识、文件名、时间标记和定义内容的读取结果，区分未变化响应。 */
 export type WorkflowDefinitionReadResult = {
   workflowId: string
   filename: string
@@ -19,6 +21,7 @@ export type WorkflowDefinitionReadResult = {
   notModified?: boolean
 }
 
+/** 带设计身份、版本、流程内容与扩展信息的可编辑文档。 */
 export type WorkflowDesignDocument = {
   kind: 'agent.workflow.design'
   version: number
@@ -43,6 +46,7 @@ export type WorkflowDesignDocument = {
   [key: string]: unknown
 }
 
+/** 设计阶段声明的流程变量、值约束与默认值。 */
 export type WorkflowDesignVariable = {
   name: string
   title?: string
@@ -52,6 +56,7 @@ export type WorkflowDesignVariable = {
   [key: string]: unknown
 }
 
+/** 描述能力适用范围、输入输出和限制的设计信息，不授予执行权。 */
 export type WorkflowDesignCapability = {
   id: string
   title: string
@@ -63,6 +68,7 @@ export type WorkflowDesignCapability = {
   [key: string]: unknown
 }
 
+/** 设计画布中的节点、步骤线与视口信息。 */
 export type WorkflowDesignGraph = {
   id?: string
   nodes: WorkflowDesignGraphNode[]
@@ -76,6 +82,7 @@ export type WorkflowDesignGraph = {
   [key: string]: unknown
 }
 
+/** 以节点标识关联类别、画布位置和业务配置的图元素。 */
 export type WorkflowDesignGraphNode = {
   id: string
   type: string
@@ -88,6 +95,7 @@ export type WorkflowDesignGraphNode = {
   [key: string]: unknown
 }
 
+/** 用节点、模型和成员定位的步骤线连接端点。 */
 export type WorkflowDesignLineEndpoint = {
   nodeId: string
   modelId: string
@@ -96,24 +104,29 @@ export type WorkflowDesignLineEndpoint = {
   [key: string]: unknown
 }
 
+/** 画布步骤线的折线、直线或贝塞尔曲线显示形式。 */
 export type WorkflowDesignLineType = 'orthogonal' | 'straight' | 'bezier'
 
+/** 调整步骤线绘制路径的二维控制点。 */
 export type WorkflowDesignLineControlPoint = Readonly<{
   x: number
   y: number
 }>
 
+/** 步骤线的显示形式和控制点，不影响业务分支判断。 */
 export type WorkflowDesignLineVisual = {
   lineType?: WorkflowDesignLineType
   controlPoints?: WorkflowDesignLineControlPoint[]
   [key: string]: unknown
 }
 
+/** 步骤线附加的设计信息及可选视觉配置。 */
 export type WorkflowDesignLineData = {
   visual?: WorkflowDesignLineVisual
   [key: string]: unknown
 }
 
+/** 将两个成员端点关联起来的有向步骤线及其设计属性。 */
 export type WorkflowDesignGraphLine = {
   id?: string
   from: WorkflowDesignLineEndpoint
@@ -123,6 +136,7 @@ export type WorkflowDesignGraphLine = {
   [key: string]: unknown
 }
 
+/** 节点角色、输入输出、模型和任务配置构成的设计数据。 */
 export type WorkflowDesignNodeData = {
   type?: string
   title?: string
@@ -141,6 +155,7 @@ export type WorkflowDesignNodeData = {
   [key: string]: unknown
 }
 
+/** 携带子图、运行模式、循环次数上限和退出节点的设计配置。 */
 export type WorkflowDesignNestedGraphCarrier = {
   mode?: string
   maxLoopCount?: number
@@ -149,13 +164,16 @@ export type WorkflowDesignNestedGraphCarrier = {
   [key: string]: unknown
 }
 
+/** 节点在工作流设计中承担的角色标记。 */
 export type WorkflowDesignSparkNodeMeta = {
   nodeRole?: string
   [key: string]: unknown
 }
 
+/** 设计器新增节点时可选择的起始、业务或输出类别。 */
 export type WorkflowDesignNodeCreateKind = 'node' | 'start' | 'output'
 
+/** 新节点的类别、身份、标题、说明与画布位置。 */
 export type WorkflowDesignNodeCreateInput = {
   nodeKind: WorkflowDesignNodeCreateKind
   id?: string

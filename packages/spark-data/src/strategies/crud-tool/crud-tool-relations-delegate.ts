@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-relations-delegate
  * 职责：DataSetCrudTool 表关系与视图级联 CRUD。
+ * 边界：维护显式关系和级联定义，不根据表间引用自动授予数据访问权限。
+ * AI用途：区分资源关系和视图级联各自的增删改入口。
  */
 
 import { ResourceRelationDefinition } from '../../query/resource-relation-definition'
@@ -28,6 +30,7 @@ type CrudToolRelationsHost = Readonly<{
 
 /** DataSetCrudTool 关系与级联委托。 */
 export class CrudToolRelationsDelegate {
+  /** 接入当前数据集的关系和级联维护入口。 */
   constructor(private readonly host: CrudToolRelationsHost) {}
 
   listResourceRelations(filter?: Partial<Pick<DataResourceRelation, 'parentTable' | 'childTable'>>): DataResourceRelation[] {

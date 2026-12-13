@@ -22,7 +22,7 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { RuntimeNavigationContextState } from '@spark-appworks/spark-app'
 import { useNav } from '@spark-appworks/spark-app'
@@ -43,12 +43,22 @@ const local = shallowRef<HostLocalRuntime>()
 let unsubscribe: (() => void) | undefined
 let active = true
 
+// FieldSelect 的文本键必须唯一，避免同名数字和字符串被映射到第一条记录。
+const choices = computed(() => {
+  const counts = new Map<string, number>()
+  for (const item of props.state.items) {
+    const key = String(item.id)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return props.state.items.filter(item => String(item.id) !== '' && counts.get(String(item.id)) === 1)
+})
+
 function selectedValue(): string {
-  return props.state.selected !== null ? String(props.state.selected) : ''
+  return choices.value.some(item => item.id === props.state.selected) ? String(props.state.selected) : ''
 }
 
 function optionRows(): DataRow[] {
-  return props.state.items.map(item => ({ id: String(item.id), title: item.title }))
+  return choices.value.map(item => ({ id: String(item.id), title: item.title }))
 }
 
 void HostLocalRuntime.create({ scenarioId: 'host-nav-context', tables: {
@@ -60,12 +70,15 @@ void HostLocalRuntime.create({ scenarioId: 'host-nav-context', tables: {
   created.write(VALUE_TABLE, VALUE_ROW, { selected: selectedValue() })
   sparkProvide(PAGE_RUNTIME, created.runtime)
   unsubscribe = created.onFieldEdit(VALUE_TABLE, (field, value) => {
-    if (field === 'selected') onSelect(typeof value === 'string' ? value : '')
+    if (field !== 'selected') return
+    onSelect(typeof value === 'string' ? value : '')
+    // 编辑行会先显示用户的提议，路由确认前仍以宿主当前选择为准。
+    created.write(VALUE_TABLE, VALUE_ROW, { selected: selectedValue() })
   })
   local.value = created
 })
 
-watch(() => props.state.items, () => local.value?.replaceRows(OPTION_TABLE, optionRows()))
+watch(choices, () => local.value?.replaceRows(OPTION_TABLE, optionRows()))
 watch(selectedValue, value => local.value?.write(VALUE_TABLE, VALUE_ROW, { selected: value }))
 
 function onSelect(val: string) {
@@ -74,8 +87,8 @@ function onSelect(val: string) {
     return
   }
   // 回查原始 opt.id 类型，避免 number → string 隐式转换
-  const item = props.state.items.find(o => String(o.id) === val)
-  nav?.setContextValue(item?.id ?? val)
+  const item = choices.value.find(o => String(o.id) === val)
+  if (item) nav?.setContextValue(item.id)
 }
 
 onBeforeUnmount(() => {

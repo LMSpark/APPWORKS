@@ -6,13 +6,15 @@
  */
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
-import {captureAppAuthSession, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
+import {type captureAppAuthSession, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
 type ReviewOptions = {
   /** Original list view for finding the selected request and retaining its read proof. */
   list: DataView
+  /** 审核必须沿列表装配时的原登录办理。 */
+  originalActor: typeof captureAppAuthSession
   /** Record-scoped view for reading the formal request and saving authorized decision fields. */
   audit: DataView
   /** Confirm that this review tool still belongs to the authorized page invocation. */
@@ -46,7 +48,7 @@ function isPendingRequest(view: DataView, row: DataRow, publisher: unknown): pub
 }
 
 /** Preserve the original list and audit query proofs through the user's review decision. */
-export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: ReviewOptions) {
+export function createAppAuthReview({list, audit, isCurrent, originalActor, onConfirmed}: ReviewOptions) {
   const active = shallowRef<ReviewRecord>()
   const loading = ref(false), ready = ref(false), busy = ref(false), error = ref('')
   /** 回执未知的原审核决定，只用于核验确认后沿原成功路径呈现。 */
@@ -85,7 +87,7 @@ export function createAppAuthReview({list, audit, isCurrent, onConfirmed}: Revie
         throw new Error('无法确认原申请企业和应用')
       }
       const listDetails = readableDetails(list, original)
-      const actor = captureAppAuthSession()
+      const actor = originalActor()
       if (actor.entShortName !== publisher) throw Error('原审核来源范围已失效')
       record = {id, publisher, actor, target: {targetEnterpriseId, targetEntShortName, appId}, listRow: original,
         assertList: list.captureReadRow(original, [list.primaryKey, ...reviewFields, ...listDetails])}

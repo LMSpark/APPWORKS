@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-link-host
  * 职责：声明级联与资源关系委托从单个 DataSet 取得所需入口的窄宿主合同。
  * 边界：只暴露具名读取入口与两个定义字段的写入入口；不暴露 DataSet 私有字段，也不提供通用 setter。
+ * AI用途：核对级联所需的表和视图查找范围，避免借用其他实例的目标。
  */
 
 import type { DataSet } from '../../dataset/dataset'

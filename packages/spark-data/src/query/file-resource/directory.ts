@@ -5,13 +5,14 @@
  * AI用途：目录和派生/选项视图沿同一DataView读取，失败不以过滤后的空集合冒完整目录。
  */
 import type {DataView} from '../../data-view/data-view'
+import {queryContextIdentity, sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
 import type {DataColumn, DataViewFieldProjection, QueryParams} from '../../types'
 import {prepareDataSetReadonlyCommandQuery} from '../../data-set-command/data-set-command-view'
 import type {BindFileDirectoryQueryAdapterOptions, FileResourceTarget} from '../file-resource-adapter'
 
 const bindings = new WeakMap<DataView, (options: BindFileDirectoryQueryAdapterOptions) => void>()
 
-function targetIdentity(target: FileResourceTarget): string {return JSON.stringify([target.key, target.fields])}
+function targetIdentity(target: FileResourceTarget): string {return queryContextIdentity([target.key, target.fields])}
 
 function directoryNames(value: unknown): readonly string[] {
   if (!Array.isArray(value)) throw new Error('FILE_DIRECTORY_NAMES: 目录结果不是完整名称数组')
@@ -72,7 +73,7 @@ export function bindFileDirectoryQueryAdapter(view: DataView, options: BindFileD
   const fixedContext = structuredClone(view.queryContext)
   const assertContext = (context: Readonly<Record<string, unknown>>, complete = false) => {
     for (const [key, value] of Object.entries(fixedContext)) {
-      if (complete && !Object.hasOwn(context, key) || Object.hasOwn(context, key) && JSON.stringify(context[key]) !== JSON.stringify(value)) {
+      if (complete && !Object.hasOwn(context, key) || Object.hasOwn(context, key) && !sameQueryReplacementValue(context[key], value)) {
         throw new Error('FILE_DIRECTORY_VIEW_IDENTITY: 本次目录固定上下文不可改写')
       }
     }

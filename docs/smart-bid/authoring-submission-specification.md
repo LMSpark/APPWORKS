@@ -6,7 +6,7 @@
 
 | 当前工作 | 从何处开工 | 下一份应取得的记录 |
 |---|---|---|
-| 人工编段、绑定两册报价 | 按任务书的[人工编制六步](./phase-one-taskbook.md#manual-edit-loop)办理，存储与合并查[修订规则](contracts/content-contract.md#bid-revisions)。 | 已采用修订、分册制作记录、实件与批准数据的对应。 |
+| 人工编段、绑定两册报价 | 按[人工编制六步](../../notes/plan-tree/03-05-05-02-01-13-bid-authoring.md)办理，存储与合并查[修订规则](contracts/content-contract.md#bid-revisions)。 | 已采用修订、分册制作记录、实件与批准数据的对应。 |
 | 接入 AI 按句改写 | 查[ClassModel](contracts/actions/knowledge-ai.md#bid-classmodel)、[逐次调用](contracts/generation-ai.md#bid-ai-io)，再按动作 38、39 预演与采用。 | 实发输入、原返回、字段验证及所选片段的采用记录。 |
 | 封装、递交及回执反查 | 从[九项递交核验](contracts/action-index.md#bid-amendment-acceptance)找本次问题，按动作定位上下游。 | 各义务的实件、原操作、接收及截止效力凭据。 |
 | 实现入口与验收 | 从[蓝图交接](delivery/scope-blueprint.md#blueprint-delivery)到[动作实现标准](contracts/implementation-interfaces.md#bid-action-implementation)，再核[已有代码](contracts/implementation-interfaces.md#bid-implementation-handoff)及[操作接口](contracts/delivery-interfaces.md#bid-interfaces)。 | 返回结果、实际持久化状态及异常接手记录。 |

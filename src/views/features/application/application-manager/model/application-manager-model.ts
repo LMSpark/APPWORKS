@@ -430,7 +430,7 @@ export class ApplicationManagerRecord {
     if ((!added && current?.id !== id) || (added && current)) {
       throw Error('本次负责人选择已变化，请核对后再保存')
     }
-    const candidate = await this.ownerCandidates.read(person)
+    const candidate = await this.ownerCandidates.read(person, this.ownerDisplay)
     assertCurrent()
     this.ownerDisplay = candidate
     return {change: {relation: {id, person}, added}, assertCurrent, assertCandidate: candidate.assertCurrent}

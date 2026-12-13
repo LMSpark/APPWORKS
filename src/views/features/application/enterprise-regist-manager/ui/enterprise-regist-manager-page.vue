@@ -18,12 +18,12 @@
         :auto-columns="false" :stripe="true" :border="true" :show-row-index="true" :highlight-current-row="true"
         :show-data-view-meta="false" :pagination="{pageSizes: [20], showJumper: true}" />
     </template>
-    <EnterpriseAppAuthDialog v-if="dialog?.kind === 'auth'" :scenario-id="scenarioId" :record-id="dialog.recordId"
+    <EnterpriseAppAuthDialog v-if="dialog?.kind === 'auth'" :assert-entry="dialog.assertEntry" :scenario-id="scenarioId" :record-id="dialog.recordId"
       :short-name="dialog.shortName" :title="dialog.title" @close="closeDialog" />
     <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :list-key="viewKey" :command-key="commandKey"
       :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
-    <EnterpriseConfigDialog v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
+    <EnterpriseConfigDialog :assert-entry="dialog.assertEntry" v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
       :application-key="applicationKey" :application-check-key="applicationCheckKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
   </RendererSection>
 </template>
@@ -53,7 +53,7 @@ const configKey = buildDataViewKey(modelName, 'currentEnterprise', scenarioId)
 const applicationKey = buildDataViewKey('Base_AppSystemList', 'enterpriseApplications', scenarioId)
 const applicationCheckKey = buildDataViewKey('Base_AppSystemList', 'availableDefaultApplication', scenarioId)
 type DialogKind = 'auth' | 'audit' | 'config'
-const dialog = shallowRef<Readonly<{kind: DialogKind; recordId: string; shortName: string; title: string}> | null>(null)
+const dialog = shallowRef<Readonly<{kind: DialogKind; recordId: string; shortName: string; title: string; assertEntry: () => void}> | null>(null)
 const openError = ref('')
 const titles: Readonly<Record<DialogKind, string>> = {auth: '应用授权', audit: '企业审核', config: '企业配置'}
 let dialogIntent = 0
@@ -119,15 +119,17 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
     const shortName = kind === 'auth' ? readShortName(row) : ''
     const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])
+    const assertEntry = () => {
+      if (listView.value !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+      try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
+    }
     if (kind === 'config') {
       await prepareConfig(recordId).finally(() => {
-        if (intent !== dialogIntent) return
-        if (listView.value !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
-        try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
+        if (intent === dialogIntent) assertEntry()
       })
     }
     if (intent !== dialogIntent) return
-    dialog.value = {kind, recordId, shortName, title}
+    dialog.value = {kind, recordId, shortName, title, assertEntry}
   } catch (cause) {
     if (intent === dialogIntent) openError.value = `${titles[kind]}无法打开：${cause instanceof Error ? cause.message : String(cause)}`
   }

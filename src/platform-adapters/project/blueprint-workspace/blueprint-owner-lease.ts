@@ -3,6 +3,7 @@
  * 职责：按工作区与 scope key 签发蓝图 DataView owner 租约，代次只在这里递增。
  * 边界：不持有 Vue 状态，不查询或保存业务数据。调用方传入认证作用域与项目身份核验。
  * 另一认证上下文不能续接；已被其他工作区接管则失败。
+ * AI用途：续接停放工作区时核对指纹、项目与原代次，文件操作须捕获本次租约。
  */
 import type { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import type { PageRuntime, ProjectWorkspace } from '@spark-appworks/spark-project-model'
@@ -30,6 +31,7 @@ export class BlueprintOwnerLease {
   readonly blueprint: BlueprintWorkspaceDataView
   readonly attachment: object
 
+  /** 由签发器传入工作区、执行域和代次，关联原运行会话及附件。 */
   constructor(input: Readonly<{
     key: string
     workspace: ProjectWorkspace
@@ -53,6 +55,7 @@ export class BlueprintOwnerLease {
   }
 }
 
+/** 首次登记工作区所需的执行域、运行实例、视图及附属状态。 */
 export type AcquireBlueprintOwnerLeaseInput = Readonly<{
   key: string
   workspace: ProjectWorkspace
@@ -64,6 +67,7 @@ export type AcquireBlueprintOwnerLeaseInput = Readonly<{
   attachment: object
 }>
 
+/** 续接时提供原停放代次、身份复核和新持有者的检查回调。 */
 export type ResumeBlueprintOwnerLeaseInput = Readonly<{
   lease: BlueprintOwnerLease
   parkedGeneration: number
@@ -103,28 +107,38 @@ export class BlueprintOwnerLeaseIssuer {
     if (lease.scopeFingerprint !== input.fingerprint || lease.executionProjectId !== input.executionProjectId) {
       throw new Error(AUTH_SCOPE_REJECTED)
     }
-    if (this.#bundles.get(lease.workspace)?.get(lease.key) !== lease || !input.scopeUnchanged()) {
-      throw new Error(AUTH_SCOPE_CHANGED)
+    const assertParked = () => {
+      if (!input.scopeUnchanged() || this.find(lease.workspace, lease.key) !== lease) throw new Error(AUTH_SCOPE_CHANGED)
+      if (lease.leaseGeneration !== input.parkedGeneration || lease.holderCheck || lease.assertCurrent) {
+        throw new Error(LEASE_TAKEN_OVER)
+      }
     }
-    if (lease.leaseGeneration !== input.parkedGeneration) throw new Error(LEASE_TAKEN_OVER)
+    assertParked()
     input.confirmIdentity()
+    assertParked()
     lease.leaseGeneration = ++this.#generation
     lease.assertCurrent = input.assertCurrent
     lease.holderCheck = input.holderCheck
     return lease.leaseGeneration
   }
 
-  /** 按 scope key 解除登记。停放中的待处理操作不调用本方法。 */
+  /** 只解除仍指向原租约的登记，迟到释放不得移除同键新持有者。 */
   release(lease: BlueprintOwnerLease): void {
     const byScope = this.#bundles.get(lease.workspace)
-    byScope?.delete(lease.key)
-    if (byScope?.size === 0) this.#bundles.delete(lease.workspace)
+    if (byScope?.get(lease.key) !== lease) return
+    byScope.delete(lease.key)
+    lease.assertCurrent = undefined
+    lease.holderCheck = undefined
+    if (byScope.size === 0) this.#bundles.delete(lease.workspace)
   }
 
   assertHeld(lease: BlueprintOwnerLease): void {
     const check = lease.holderCheck
-    if (!check) throw new Error(HELD_BY_OTHER_WORKSPACE)
+    if (!check || this.find(lease.workspace, lease.key) !== lease) throw new Error(HELD_BY_OTHER_WORKSPACE)
+    const generation = lease.leaseGeneration
     check()
+    if (lease.leaseGeneration !== generation || lease.holderCheck !== check
+      || this.find(lease.workspace, lease.key) !== lease) throw new Error(STALE_OPERATION)
   }
 
   captureOperation(lease: BlueprintOwnerLease): () => void {

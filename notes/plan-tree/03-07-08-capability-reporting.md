@@ -1,0 +1,47 @@
+# 03-07-08 报表与导出包
+
+[03-07 批量、流程与外部能力选配](03-07-business-options.md) · 包项目 · [项目合同 · capability-reporting](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p18)
+
+[逐项查看已有功能、缺口和建设计划](03-07-08-02-report-output.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+分别处理可选预览、正式生成和结果引用。不得以浏览器当前分页替代全部获准数据。
+
+## 责任与前置
+
+**报表交付负责人** 牵头。准备模板版本、获准查询范围和输出要求。仅在应用选用时纳入。发布前确认固定依赖，调用前核正式执行能力。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-05 数据空间包](03-04-05-data-space.md)。按需引用 [03-06-09 文件与引用包](03-06-09-capability-files.md) 的文件能力。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-07-08-01 <a id="03-07-08-01"></a> | 明确报表与导出合同 | 模板版本、获准查询范围和输出要求 | 分别处理可选预览、正式生成和结果引用 | 接收人可独立打开与原请求对应的产物 | 不得以浏览器当前分页替代全部获准数据 |
+| 03-07-08-02 <a id="03-07-08-02"></a> | [生成并交付产物](03-07-08-02-report-output.md) | 适用模板和获准的完整过滤范围 | 按原请求执行生成，独立登记任务终态及原产物版本 | 接收人取得正式产物及适用口径 | 预览或源记录缺页不得当作完整导出 |
+| 03-07-08-03 <a id="03-07-08-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 按相同过滤复核报表内容、源总量及原产物 | 区分零值与未知总数，样本与授权范围相符 | 只有任务完成提示，未核内容和独立打开 |
+
+## 交付与接收
+
+实现分工见[项目合同 · capability-reporting](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p18)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+接收人可独立打开与原请求对应的产物。由[03-06 数据、查询与文件选配](03-06-data-options.md)复验。
+
+受影响的项目为[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[03-07 批量、流程与外部能力选配](03-07-business-options.md)。按任务核对本项目交付的版本及使用范围。
+
+本包由应用任务按需采用，复用与版本治理见[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p18)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[查询与统计](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-26)、[报表、文档和导出](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-29)。
+
+## 验收标准
+
+供给核对见[报表、文档与导出](03-07-business-options.md#03-07-03)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [办理能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-14)），接收复验见[查询、关联与统计](03-06-data-options.md#03-06-05)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [数据能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-13)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p18)分别留证。
+
+区分零值与未知总数，样本与授权范围相符。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+生成已确认时只恢复读取，缺产物另查原任务。报表交付负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

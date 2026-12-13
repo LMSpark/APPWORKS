@@ -77,14 +77,21 @@ export type ResolvePageDesignPlanningContextOptions = {
   fallbackDescription?: string
 }
 
+function resolvePageEntry(project: ProjectBlueprint, pageId: string) {
+  const { selectedNodeId, pageDeliveries } = project.readBlueprintProjection()
+  const entries = pageDeliveries.filter(item => item.pageId === pageId && item.designSurface === 'config-files'
+    && (selectedNodeId === null || item.nodeId === selectedNodeId))
+  return entries.length === 1 ? entries[0] : undefined
+}
+
 export function resolvePageDesignPlanningContext(
   project: ProjectBlueprint,
   pageId: string,
   options: ResolvePageDesignPlanningContextOptions = {},
-): Pick<PageDesignRunInput, 'effectiveDescription' | 'planningTitle' | 'planningPath'> {
-  const summary = project.readPlanningProjection().find(item => item.pageId === pageId)
+) {
+  const summary = resolvePageEntry(project, pageId)
   if (summary === undefined) {
-    throw new Error(`pageDesign: no planning projection for pageId "${pageId}".`)
+    throw new Error(`PAGE_DESIGN_NODE_MISMATCH: no planning projection for pageId "${pageId}".`)
   }
   let effectiveDescription = summary.effectiveDescription.trim()
   if (effectiveDescription.length === 0) {
@@ -99,7 +106,7 @@ export function resolvePageDesignPlanningContext(
   const planningTitle = summary.title.trim()
   const planningPath = summary.path.trim()
   return {
-    effectiveDescription,
+    summary, effectiveDescription,
     planningTitle: planningTitle.length > 0 ? planningTitle : pageId,
     planningPath: planningPath.length > 0 ? planningPath : `/${pageId}`,
   }
@@ -114,7 +121,9 @@ export function formatPageDesignSystemPrompt(input: PageDesignRunInput): string 
   const planningTitle = input.planningTitle?.trim() ?? input.pageId
   const planningPath = input.planningPath?.trim() ?? `/${input.pageId}`
   const projectId = input.projectId?.trim() ?? APPLICATION_CATALOG_PROJECT_ID
+  const run = input.requestId ? readPageDesignRunContext(input.requestId) : undefined
   const sharedHeader = [
+    ...(run?.pageId === input.pageId && run.nodeId ? [`nodeId=${run.nodeId}`] : []),
     `projectId=${projectId}；pageId=${input.pageId}。`,
     '策划约束（readPlanningProjection.effectiveDescription）:',
     effectiveDescription,
@@ -139,9 +148,9 @@ function pageDesignScriptSopLines(input: PageDesignRunInput): readonly string[] 
     `页面三文件: const page = this.project.openPageDesign("${input.pageId}"); page.setFileText("rule.json", ruleText); page.setFileText("script.js", scriptText); page.setFileText("style.css", cssText)。仅修改 allowedOperations 放行的操作域。`,
     ...(input.scenarioId === undefined ? ['本轮未提供 scenarioId，禁止推断场景身份或读写场景配置。'] : [
       `场景定义: const definitions = await this.loadScenarioDefinitions({ scenarioId: "${input.scenarioId}" }); 返回正式元数据空间C，scenarioId参数是目标T，不能互换。通过DataTableBindingDefinition、DataViewDefinition、DataResourceRelationDefinition、DataViewCascadeDefinition、DataSpaceLayoutDefinition的DataView按需loadFromServer，读取成功后以DataView API编辑或取消；不得伪造模型身份、replaceRows或直接调用文件owner。`,
-      '交付阶段只提交本目标已修改的定义视图，沿DataSet.saveChanges由原查询资源处理冲突及真实回执；未加载记录不视为删除。场景配置不能写入工具三文件，不自动保存其他元数据草稿。',
+      '脚本只编辑本轮声明场景的正式定义视图，不调用保存或回执核验。交付阶段由宿主沿DataSet.saveChanges提交，由原查询资源处理冲突及真实回执；未加载记录不视为删除。场景配置不能写入工具三文件，不自动保存其他元数据草稿。',
     ]),
-    '绑定按场景 ID、模型名称和视图 ID 构造为 #scenarioId@modelName@viewId；正式模型名称取 modelBinding.modelName，原生本地模型取自身 tableName。只有页面调用明确声明 mainScenarioId 才允许局部 modelName@viewId。禁止用正式模型的配置表别名或物理来源名替代模型名称，禁止推断主场景、旧点号路径及不存在的 DataSetCrudTool。',
+    '绑定按场景 ID、模型名称和视图 ID 构造为 scenarioId@modelName@viewId；正式模型名称取 modelBinding.modelName，原生本地模型取自身 tableName。只有页面调用明确声明 mainScenarioId 才允许局部 modelName@viewId。禁止用正式模型的配置表别名或物理来源名替代模型名称，禁止推断主场景、旧点号路径及不存在的 DataSetCrudTool。',
     ...leaveRequestPageDesignHintLines(input),
   ]
 }
@@ -191,8 +200,11 @@ export function evaluatePageDesignBeforeFunctionCall(
   if (pageId.length === 0) {
     return { status: 'allow' }
   }
-  const summary = editor.project.readPlanningProjection().find(item => item.pageId === pageId)
-  if (summary === undefined) {
+  try { runContext.assertCurrent?.() } catch (error) {
+    return { status: 'reject', reason: String(error) }
+  }
+  const summary = resolvePageEntry(editor.project, pageId)
+  if (!summary || (runContext.nodeId !== undefined && runContext.nodeId !== summary.nodeId)) {
     return {
       status: 'reject',
       reason: `pageDesign: no planning projection for pageId "${pageId}".`,

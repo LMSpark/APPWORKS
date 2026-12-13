@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-link-state
  * 职责：持有单个 DataSet 的级联与资源关系索引、字段级联运行时、选项回填运行时及字段级联监听登记；由 DataSetLinkDelegate 独占。
  * 边界：只维护状态与运行时生命周期，不校验定义、不改写 `viewCascades`/`resourceRelations`；字段为真私有，仅经下列窄方法读写。
+ * AI用途：识别字段监听、关系索引及选项回填运行时归属的数据集实例。
  */
 
 import type { DataResourceRelation, DataViewCascade, DataViewFieldCascadeAddress, DataViewFieldCascadeState, DataViewQueryCascade } from '../../types'

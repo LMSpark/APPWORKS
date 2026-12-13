@@ -353,7 +353,7 @@ flowchart LR
 页面必须能通过配置回答五个问题：绑定什么 DataView、由什么动作触发、输入从哪里取、结果到哪里显示、未知/失败怎样保持。任一答案需要页面脚本保存状态时，先判断是公共框架缺口还是数据合同缺口，不先补脚本。
 owner 与 receipt 不进入这五个页面问题；它们由 DataView 的内部查询/保存责任承接。
 
-### 10.1 先做基础合同，不先改页面
+### 10.1 基础合同的缺口
 
 1. **原请求终态合同**
    - 为数据库与命令 owner 增加统一 requestKey/terminal API。
@@ -370,7 +370,7 @@ owner 与 receipt 不进入这五个页面问题；它们由 DataView 的内部�
    - 每阶段保留视图集合、执行顺序、原回执、后续变更。
    - UI 只暴露当前可做动作：重核、放弃草稿、继续下一阶段。
 
-### 10.2 再做页面样板
+### 10.2 页面样板的验证范围
 
 选择一个完整页面验证：
 
@@ -395,7 +395,7 @@ owner 与 receipt 不进入这五个页面问题；它们由 DataView 的内部�
 - 冷重开
 - 下游读取
 
-### 10.3 最后收敛旧面
+### 10.3 旧入口保留条件
 
 1. `PageContentLoader` 已确认无生产/包外消费者并移除；后续只允许 PageRuntimePool 消费 PageFileReader。
 2. 若无，先标 deprecate、下个主版本删除。
@@ -403,16 +403,9 @@ owner 与 receipt 不进入这五个页面问题；它们由 DataView 的内部�
 4. 统一所有标准组件的 `dataViewKey/dataMember/dataField` ClassModel 与运行消费。
 5. 删除不再成立的旧文档断点，避免历史台账反向证明当前状态。
 
-## 11. 推荐实施顺序
+## 11. 断点与交付责任
 
-```text
-Phase A  服务终态与四文件读取合同
-   -> Phase B  原捕获恢复与分阶段回执统一
-   -> Phase C  一个正式页面端到端样板
-   -> Phase D  标准组件/页面旁路清理
-   -> Phase E  19 页逐页完成正式场景 owner 与四文件发布
-   -> Phase F  正式浏览器实服与下游回读
-```
+按[04-03 页面动作、回传与退出](../../notes/plan-tree/04-03-actions.md)核原操作终态与恢复，按[04-01 页面设计、预览与发布](../../notes/plan-tree/04-01-design.md)核配置页发布和独立重开，按[05-01 组件能力与实例隔离](../../notes/plan-tree/05-01-catalog.md)核组件消费。[标书应用项目](../../notes/plan-tree/03-05-05-smartbid.md)接收各页面的实际交付与下游证据。以下矩阵按业务条件查断点。
 
 ## 12. 验收矩阵
 
@@ -469,7 +462,7 @@ Phase A  服务终态与四文件读取合同
 | runtime navigation 与 editor tree | 授权导航和编辑器记录的 owner、权限过滤与投影用途不同 |
 | FileSource verify 与 equivalent-write retry | 前者只读核验；后者是用户显式补偿写，同 target/baseline/text 后才允许 |
 
-### 13.4 收敛顺序
+### 13.4 重复逻辑的审查方法
 
 1. 先从控制路径确认 identity、owner、permission 与 proof 相同。
 2. 再定位 shared state、receipt 与 unknown recovery 的唯一 owner。

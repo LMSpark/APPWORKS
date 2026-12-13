@@ -1,0 +1,71 @@
+# 03-05 应用交付与工单联验
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [03 应用](03-application.md) · [策划 §5.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#52-功能清单)
+
+## 目标与边界
+
+完成从登记到接单的实际办理，并验证两个企业同键工单互不影响。定义发布、企业启用和实际采用分别判断。正向办理与权限隔离使用不同的资格条件。
+
+## 责任与前置
+
+**应用发布负责人** 牵头。收齐采纳记录、页面来源、版本依赖和使用范围。正向办理与双企业对照分别准备人员及工单。
+
+上游依据取自[03-01 应用登记、配置与生命周期](03-01-identity.md)、[03-03 蓝图节点与导航](03-03-blueprint.md)、[04-01 页面设计、预览与发布](04-01-design.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)、[运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08)。
+
+适用条件见[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)、[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)、[原次结果、独立回读与恢复](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-10)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [03-05-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-05-01) <a id="03-05-01"></a> | [页面组织与建设](03-05-01-page-production.md) | 节点任务、页面候选和正式来源 | 将登记、查询、分派分给节点，AI 生成配置页及组件候选，Vue 页独立建设 | 页面负责人按任务交实收输入、输出、依赖、候选采纳及来源清单 | 同名人工替换不能证明 AI 采用，生成缺项交回设计者补齐 |
+| [03-05-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-05-02) <a id="03-05-02"></a> | 交付、使用与版本 | 发布清单、适用范围及版本组合 | 按定义、页面和数据语义核发布与迁移。逐企业启用，分别验合格人员办理与同键隔离 | 按原键交接接单人。A、B 对照各自实际来源及状态，已发业务沿原版本查证 | 回退定义不能回滚已发生的业务。缺绑定只停受影响任务，旧记录依据原语义读取 |
+| [03-05-03](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-05-03) <a id="03-05-03"></a> | 应用运行与运维 | 问题反馈、实际版本、原对象及原操作 | 按反馈定位应用实际版本、企业、调用、原对象和操作，确认影响及责任 | 业务负责人接收处理记录，由有权人员复验原任务及相关下游 | 仅页面恢复不关闭未决业务，回退定义后也须核原提交和历史读取 |
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [03-05-04 工单应用项目](03-05-04-work-order.md) | A、B 按各自配置和数据宿主启用同一正式定义 |
+| [03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md) | 获准接收人独立查到同一版本及对应渠道事实 |
+
+## 交付与接收
+
+<a id="w-16"></a>
+
+发布方提供各对象的版本与生效依据。运行宿主核应用使用关系、本人入口、配置和绑定后，才发起该范围的独立调用。
+
+交企业可启用的定义版本，交下游按正式引用接收工单，交运维实际版本与未结事项。
+
+实现分工见[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)。
+
+接收与协作节点为[02-02 应用使用与资源共享](02-02-app-use.md)、[04-03 页面动作、回传与退出](04-03-actions.md)、[01-04 运行保障与故障恢复](01-04-operations.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [03-05-01-01](03-05-01-page-production.md#03-05-01-01) 页面组织与隔离预览 | [FR-20-01](../../docs/architecture/appworks-functional-requirements.md#fr-20-01) 页面构成与预览 <a id="fr-20-01"></a> | 可追 | [page-design-inline-delivery.ts 58](../../src/services/page-design/page-design-inline-delivery.ts#L58)、[page-design-gates.ts 305](../../src/services/page-design/page-design-gates.ts#L305)、[SparkPageRenderer.vue 352](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L352) | 设计交付、检验失败提示与页面加载可追踪 | 分别核配置规则、样式、事件、脚本、共享场景与隔离预览，原生 Vue 取独立正式来源 | — |
+| [03-05-01-02](03-05-01-page-production.md#03-05-01-02) Agent 定义与页面生成 | [FR-20-04](../../docs/architecture/appworks-functional-requirements.md#fr-20-04) Agent 与页面设计 <a id="fr-20-04"></a> | 部分 | [WorkflowDesigns.vue 927](../../src/views/app/WorkflowDesigns.vue#L927-L936)、[publication.ts 117](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L117-L119)、[page-design-agent-workflow-binding.ts 138](../../src/services/page-design/page-design-agent-workflow-binding.ts#L138) | 定义发布前重读设计与目标，页面设计另有工作流绑定 | 分别从新会话消费正式 Definition 和已采纳页面，退役、缺版本和迟回分验，Agent 证明不代验 AI 业务采用 | — |
+| [03-05-02](#03-05-02) 交付、使用与版本 | [FR-20-02](../../docs/architecture/appworks-functional-requirements.md#fr-20-02) 工作快照与发布 <a id="fr-20-02"></a> | 部分 | [page-tool-file-operations.ts 257](../../src/platform-adapters/page-delivery/page-tool-file-operations.ts#L257-L271)、[page-tool-publication.ts 186](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L186)、[page-runtime-pool.ts 465](../../packages/spark-app/src/router/page-runtime-pool.ts#L465) | 工具文件与发布清单分开，运行装载可检查最新发布 | 交付人区分工作快照、正式版本和企业启用。缺一件、旧指针、错站点与回退均按企业重验 | — |
+| [03-05-03](#03-05-03) 应用运行与运维 | [NFR-05](../../docs/architecture/appworks-functional-requirements.md#nfr-05) 证据追溯 <a id="nfr-05"></a> | 部分 | [project-tool-version-resource.ts 54](../../src/platform-adapters/resources/repository/project-tool-version-resource.ts#L54)、[page-runtime-pool.ts 515](../../packages/spark-app/src/router/page-runtime-pool.ts#L515-L528)、[dataset-save-journal-delegate.ts 348](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L348) | 有版本读取、装载复核与保存日志，尚需关联实际执行范围 | 运维按当前人、企业、应用版本、节点、实例、原次、回读和接收人贯通取证，重开后仍能追到原绑定 | — |
+
+## 验收标准
+
+建设人、登记人、查询人、分派人和接单人按同一工单交接。另一组用例分别证明 A 只读和 B 可分派，不能借用第一组资格。
+
+### 两份工单记录分开签
+
+| 检查时点 | 建设到接单 | 同键隔离 |
+| --- | --- | --- |
+| 准备 | 用同一需求及原候选确定配置登记、查询和独立 Vue 分派页。安排具备各环节资格的人员 | A、B 以不同会话打开 X 的同一节点、页面、组件定义和逻辑场景。各自正式资源已有键 K，分别记原状态与可读摘要 |
+| 操作 | 正式登记后以原键独立查询，再用该引用打开分派页并交接单人 | A 只读且直触分派零派发。B 先持 A 的引用验证拒绝，随后用 B 的有效引用仅提交本次分派改项一次 |
+| 结果 | 逐项核登记、分派的原次依据和原对象回读，再看接单人是否实际使用 | B 的 K 回读为已分派，刷新待处理列表不再命中。接单人从独立入口按原来源重查 B 的 K 并确认接收。A 独立重开，K 仍为待处理。列表变化不能单独证明成功 |
+
+工单键仅在其正式来源和模型范围内定位。另选 C 的设备数据时，单独确认引用、权限及版本。[双企业验收卡](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)中的只读人员不承担登记与分派的正向用例。
+
+首个接收方复验见[应用设计工作台包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p11)、[业务编号包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p13)、[平台组合宿主项目](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-platform-host)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[应用生命周期](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-07)、[需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)、[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)、[运维及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-15)、[工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)、[双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)。
+
+## 异常与恢复
+
+将一个使用范围的页面切至不兼容版本，单独阻断。核原范围、原单及已发动作的去向，恢复后重开再验。发布方核恢复版本和在途操作，业务方重开原对象并复查两家企业的独立结果。

@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-resource
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-resource
  * 职责：拥有查询分页与结果上下文生命周期。
  * 边界：全部原始页核对通过才发布上下文，旧代次或 scope 不得继续使用。
  * AI用途：执行模型查询并保留原查询强引用基线。

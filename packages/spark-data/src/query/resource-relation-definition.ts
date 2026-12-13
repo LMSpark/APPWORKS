@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:query/resource-relation-definition
  * 职责：归一化稳定模型关系表达式，并集中维护结构化条件引用。
  * 边界：本地只执行 DataViewFilterLocal 已支持的常量和当前行字段函数。
+ * AI用途：核对表或字段改名时哪些关系条件可安全重写，哪些不透明表达式必须拒绝。
  */
 import type { DataResourceRelation } from '../types'
 import type { DataViewFilterTree } from './filter/data-view-filter-contract'
@@ -9,15 +10,24 @@ import { isRecord } from '@spark-appworks/spark-utils'
 import { DataViewFilter } from './filter/data-view-filter'
 import { DataViewFilterLocal } from './filter/data-view-filter-local'
 
+/** 在父子记录之间求值的稳定关系表达式和行输入。 */
 type RelationMatcherOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; parent: Readonly<Record<string, unknown>>; parentFields: ReadonlySet<string>; childFields: ReadonlySet<string>}>
+/** 检查指定表字段是否被结构化关系表达式引用的输入。 */
 type RelationFieldReferenceOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; tableName: string; fieldName: string}>
+/** 定位原字段引用并指定替换名称的关系更新参数。 */
 type RelationFieldRenameOptions = RelationFieldReferenceOptions & Readonly<{newFieldName: string}>
+/** 表改名时重写父子表引用所需的旧名称、新名称与关系表达式。 */
 type RelationTableRenameOptions = Readonly<{expression: DataViewFilterTree; parentTable: string; childTable: string; tableName: string; newTableName: string}>
+/** 关系定义校验所需的表列元数据。 */
 type RelationTableMetadata = Readonly<{columns: ReadonlyArray<Readonly<{name: string; isPrimaryKey?: boolean}>>}>
 
 const knownFunctions = new Set(['GetConstValue', 'GetTableField', 'GetRefData', 'GetGroupData', 'GetExpData'])
 
+/** 集中解析和重写资源关系条件，拒绝无法可靠定位引用的变更。 */
 export class ResourceRelationDefinition {
+  /** 关系操作只依赖每次传入的表达式与表定义，不创建有状态的关系对象。 */
+  private constructor() {}
+
   public static renameTable(options: RelationTableRenameOptions): DataViewFilterTree {
     const {expression, parentTable, childTable, tableName, newTableName} = options
     if (ResourceRelationDefinition.hasUnsafeFunction(expression)

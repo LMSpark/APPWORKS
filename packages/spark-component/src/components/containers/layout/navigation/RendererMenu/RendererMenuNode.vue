@@ -2,6 +2,7 @@
 @module @spark-appworks/spark-component:components/containers/layout/navigation/RendererMenu/RendererMenuNode
 职责：递归渲染 RendererMenu 的单个菜单项、子菜单或分组。
 边界：只负责呈现与把选择回传给 RendererMenu；不判定激活或导航。
+AI用途：排查分组与子项选择时跟踪原菜单项回传，再到上级核验导航。
 -->
 <template>
   <el-sub-menu v-if="hasChildren && !item.group" :index="item.index" :disabled="item.disabled" :class="itemClass">

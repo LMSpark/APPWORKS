@@ -1,0 +1,45 @@
+# 03-07-05-02 执行分项校验和批量交接
+
+[03-07-05 导入与批量处理包](03-07-05-capability-batch.md) · [合同与依赖](03-07-05-capability-batch.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+按原批次校验和执行，分开记录成功、失败、未处理和未知。业务方取得逐目标结果与下游正式键。Excel 与 PDF 各有正式条件，只有批次、凭据和分项结果可以共用处理约定。
+
+## 责任与前置
+
+**批量业务负责人** 牵头。原输入、规则版本与目标集。先按上级合同核对依赖和适用版本。只交付应用明确选用的部分。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-07-05-02-01 <a id="03-07-05-02-01"></a> | 固定批次 | 输入文件或记录、模板和版本 | 按业务范围核映射、目标及完整输入，使用文件时核引用 | 办理人能追到原批与分项 | 以当前页代表全批 |
+| 03-07-05-02-02 <a id="03-07-05-02-02"></a> | Excel 导入 | 行数据、字段映射及写入条件 | 区分预检、实际执行和落库，保留原行关联 | 接收人按正式目标键复查 | 预检通过即记成功 |
+| 03-07-05-02-03 <a id="03-07-05-02-03"></a> | PDF 校验 | 原文件、规则和校验范围 | 核本次任务、问题位置及报告版本 | 复核方可从问题返回原文件 | 沿用旧版报告 |
+| 03-07-05-02-04 <a id="03-07-05-02-04"></a> | 汇总与恢复 | 批次和逐项结果 | 对账已确认、失败、未知及未处理，逐项接续 | 运维人按原批查看剩余事项 | 整批重放已成功记录 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p15)。先由本项目验证分批处理和独立接收，再由[04-03 页面动作、回传与退出](04-03-actions.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。Excel 导入与 PDF 校验分别验原输入、规则、任务和输出。分项状态可共用，执行合同分开核。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [03-07-05-02-01](#03-07-05-02-01) 固定批次 | 模板上传和版式字段编辑均有入口。[template-upload-resource.ts 79](../../src/platform-adapters/api/platform/resources/semi-structured/excel-import/template-upload-resource.ts#L79)、[excel-import-editor-page.vue 356](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page.vue#L356) | 补齐功能 | 首次验字节不能证明执行时仍是原模板和规则 | 按批次固定输入、模板与映射版本，换版或不可读时停止执行 |
+| [03-07-05-02-02](#03-07-05-02-02) Excel 导入 | 目录可保留模板并处理方案命令。[excel-import-list-page.vue 161](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L161)、[excel-import-list-page.vue 209](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L209) | 核定合同 | 未定位正式导入到每条目标行的完整回执 | 取得正式批次、行键和失败明细后，按原输入逐条重开核落库 |
+| [03-07-05-02-03](#03-07-05-02-03) PDF 校验 | 有规则保存、上传视图和 PDF 任务初始化。[pdf-inspect-editor-page.vue 103](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page.vue#L103)、[pdf-inspect-list-page.vue 85](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L85)、[task-api.ts 52](../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L52) | 补齐功能 | 原文件与任务结果可能被后续当前行替代 | 固定请求键与任务键，乱序返回后仍按原文件核问题位置和报告 |
+| [03-07-05-02-04](#03-07-05-02-04) 汇总与恢复 | PDF 有任务恢复判断，Excel 目录有模板操作。[pdf-inspect-list-page.vue 243](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L243)、[excel-import-list-page.vue 209](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L209) | 补齐功能 | 两专题的失败、未知和未处理分项缺统一交接证据 | 各取一个部分成功批次，核逐项恢复和下游消费，已成功项不得重复导入 |
+
+## 验收标准
+
+混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。
+
+## 异常与恢复
+
+更换输入时重新核规则和版本。只续办明确未执行的分项，未知按原批次核对。

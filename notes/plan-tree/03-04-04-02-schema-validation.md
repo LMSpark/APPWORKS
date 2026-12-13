@@ -1,0 +1,45 @@
+# 03-04-04-02 校验声明和业务值
+
+[03-04-04 结构化数据包](03-04-04-structured-data.md) · [合同与依赖](03-04-04-structured-data.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+实现结构校验、错误路径定位及显式空值保留。蓝图、页面和数据项目按字段定位冲突。
+
+## 责任与前置
+
+**数据格式负责人** 牵头。兼容版本、声明结构、入参样本。先按上级合同核对依赖和适用版本。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-04-04-02-01 <a id="03-04-04-02-01"></a> | 读取声明 | 正式 Schema、引用及版本 | 按来源解析根类型、成员及组合约束 | 设计和运行读取同一结构 | 引用缺失仍推测字段类型 |
+| 03-04-04-02-02 <a id="03-04-04-02-02"></a> | 校验业务值 | 结构、原值及存在性 | 检查字段、数组项、空值和约束，保留错误路径 | 调用方定位到原对象和具体字段 | 校验自动改写合法值 |
+| 03-04-04-02-03 <a id="03-04-04-02-03"></a> | 兼容与往返 | 历史版本、候选结构 | 按明确兼容范围核旧值读取与重新表达 | 发布人取得可读版本及不兼容清单 | 用新默认值覆盖历史记录 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p02)。先由本项目验证结构化配置与业务值，再由[04-02 页面输入与视图绑定](04-02-bindings.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+直接参与的包有[spark-json-document](00-appworks-plan.md#package-spark-json-document)。先核结构声明与错误定位，再用历史配置作无损往返。只在查明实际消费者后决定依赖调整。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [03-04-04-02-01](#03-04-04-02-01) 读取声明 | 有 Schema 规范化和路径解析入口。[schema-standardize.ts 94](../../packages/spark-json-document/src/schema/schema-standardize.ts#L94)、[spark-json-document/index.ts 101](../../packages/spark-json-document/src/index.ts#L101) | 验证复用 | 不同版本的外部引用能否复用尚需核准 | 固定定义来源和版本，在缺引用与冲突引用时向设计人返回路径 |
+| [03-04-04-02-02](#03-04-04-02-02) 校验业务值 | 校验器编译约束，AI 业务任务实际校验输入。[schema-validator.ts 132](../../packages/spark-json-document/src/schema/schema-validator.ts#L132)、[business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183) | 验证复用 | 该消费者不能代表所有页面和模型入口 | 让同一输入分别走建设工具和配置装载，核嵌套错误定位 |
+| [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 26](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L26) | 补齐功能 | 结构读取未覆盖异版保存时的保留规则 | 由文档维护方约定未知字段处理，保存旧样本后独立读取原值和结构 |
+
+## 验收标准
+
+同一规则分别检查蓝图入参和业务行，核缺必需项、空数组、嵌套成员及异版数据的错误路径。
+
+让建设工具和运行装载方使用同一版输入声明。用一组嵌套对象分别传缺项、显式空、false、0 和错型值，比较接受结果及错误路径。页面默认值由调用合同决定，校验器不替换实际输入。
+
+## 异常与恢复
+
+原文保留，按原版本修正冲突后重新校验，禁止隐式丢弃未知字段。

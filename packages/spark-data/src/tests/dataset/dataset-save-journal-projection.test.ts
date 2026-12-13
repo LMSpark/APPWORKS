@@ -13,6 +13,30 @@ class ObservedDataSet extends DataSet {
 }
 
 describe('original save batch as observed through the DataSet facade', () => {
+  it('checks one original draft without opening a journal or accepting same-value replacement', () => {
+    const dataSet = new DataSet({ dataSetName: 'Orders', tables: {} })
+    const view = dataSet.addTableFromJson({
+      tableName: 'Orders', resourceType: 'static-data',
+      columns: [{ name: 'id', type: 'string', isPrimaryKey: true }, { name: 'title', type: 'string' }],
+      views: { default: { autoLoad: false, commitMode: 'staged', rows: [{ id: 'A' }, { id: 'B' }] } },
+    }).getView('default')!
+    try {
+      const batch = dataSet.saveJournal.batchId
+      expect(() => dataSet.capturePendingRowDraft(view, 'A')).toThrow('DATA_SET_DRAFT_MISSING')
+      view.updateEditingValue('A', 'title', 'draft')
+      const matches = dataSet.capturePendingRowDraft(view, 'A')
+      view.updateEditingValue('B', 'title', 'other')
+      expect(matches()).toBe(true)
+      view.discardEditingRows(['A'])
+      view.updateEditingValue('A', 'title', 'draft')
+      expect(matches()).toBe(false)
+      expect(dataSet.saveJournal.batchId).toBe(batch)
+      const current = dataSet.capturePendingRowDraft(view, 'A')
+      dataSet.destroy()
+      expect(current()).toBe(false)
+    } finally { dataSet.destroy() }
+  })
+
   it.each(['single', 'phased'] as const)('returns the public projection when a %s batch is prepared and cancelled', mode => {
     const dataSet = new ObservedDataSet({ dataSetName: 'Reports', scenarioId: 'report-space', tables: {} })
     try {

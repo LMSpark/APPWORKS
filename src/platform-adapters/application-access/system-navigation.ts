@@ -2,6 +2,7 @@
  * @module app:lowcode/application-access/system-navigation
  * 职责：由 Vue 系统页登记生成平台级、企业级菜单及每个应用末尾的“应用设计”分组。
  * 边界：只投影登记的页面身份与分组，不读取后端菜单授权；页面数据权限仍由各页查询结果决定。
+ * AI用途：核查系统页面登记怎样投影到平台、企业和应用设计菜单，避免由可见性推断许可。
  */
 import type {RuntimeNavigation, RuntimeNavigationItem} from '@spark-appworks/spark-app'
 import {getVuePageOptions, type PageScope, type VuePageOption} from '@/registries/vue-page-registry'

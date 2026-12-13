@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-component:components/containers/support/crud/useDataViewRecordEditing
  * 职责：为标准组件交互编排固定记录的编辑检查点、单ID保存和原捕获核验。
  * 边界：值与待提交状态始终归原DataView；不查询、不复制草稿、不创建保存owner。
+ * AI用途：核对原行、编辑检查点和保存回执，结果未知时只核验原提交。
  */
 import {computed,onBeforeUnmount,ref,shallowRef,toRaw,type ComputedRef} from 'vue'
 import type {DataSet,DataView,DataRow,DataSetSaveJournal,DataSetSaveJournalView,DataSetSaveRecoverableAction} from '@spark-appworks/spark-data'

@@ -6,13 +6,15 @@
  */
 import { deepClone, isRecord, Logger } from '@spark-appworks/spark-utils'
 import { buildDataViewKey, hasDetachedCreateDrafts, parseDataViewKey, resolveDataViewKey, visitSparkNodeDataViewBindings, type DataSet, type DataView, type DataViewQueryContext } from '@spark-appworks/spark-data'
+import {inputScenario, resolveNodeInputs, type NodeInputs} from './node-inputs'
 import type { PageTool, PageToolDefinition } from './page-tool'
-import { PageContentRuntime } from './content/runtime-content'
+import { PageContentRuntime, notifyContentObservers } from './content/runtime-content'
 
 const logger=Logger('PageRuntime')
 
 /** 按本次声明空间 ID 分组的业务查询输入；空间参数名称保留原样。 */
 type PageScenarioInputs = Readonly<Record<string, DataViewQueryContext>>
+/** 本次页面装载来源的模式。设计使用工作稿，预览标明临时修订，发布运行须核对发布引用。 */
 export type PageRuntimeMode = 'design' | 'preview' | 'published'
 /** Immutable source identity for one complete runtime configuration. */
 export type PageRuntimeSource = Readonly<{
@@ -33,6 +35,10 @@ export type PageRuntimeOptions = {
   mainScenarioId?: string
   /** 按已声明空间 ID 提供 JSON 业务输入，覆盖该空间各视图的同名 queryContext。 */
   scenarioInputs?: PageScenarioInputs
+  /** 宿主按 scenarioId@modelName@viewId 定向传入的查询条件，禁止覆盖场景共用参数。 */
+  viewInputs?: PageScenarioInputs
+  /** 当前节点的输入声明及宿主传递的调用实参。 */
+  nodeInputs?: NodeInputs
   instanceId?: string
   /** Static design/preview source. Published routes resolve the source before loading any file. */
   source?: PageRuntimeSource
@@ -50,7 +56,12 @@ export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; sce
   /** 本次调用固定的按需空间身份，必须属于scenarioIds。 */
   deferredScenarioIds?: readonly string[];
   /** 深冻结的调用输入快照；不包含数据权限，reload 保持原值。 */
-  scenarioInputs?: PageScenarioInputs }>
+  scenarioInputs?: PageScenarioInputs
+  /** 本次调用的不可变命名视图条件，按需装配及重载沿用同一快照。 */
+  viewInputs?: PageScenarioInputs
+  /** 按节点声明核对后的页面参数，不自动广播给数据视图。 */
+  pageInputs?: DataViewQueryContext }>
+/** 页面外部编辑源提供的未保存标记和订阅解除函数，供实例汇总离开前的待处理状态。 */
 type ExternalDirtySource = Readonly<{ isDirty: boolean; subscribe(listener: () => void): () => void }>
 /** 一次页面调用拥有自身数据空间、代次和销毁边界；工具定义不持业务数据。 */
 export class PageRuntime {
@@ -111,7 +122,17 @@ export class PageRuntime {
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
-    this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs})})
+    const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs)
+    const inputs=options.nodeInputs
+    const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set()),ids,direct)
+    const viewInputs=resolved?.views??direct
+    for(const [key,values] of Object.entries(viewInputs??{})){
+      const scope=inputScenario(key,ids)
+      const shared=scenarioInputs?.[scope]
+      if(shared && Object.keys(values).some(field=>Object.hasOwn(shared,field)))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
+    }
+    this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs}),
+      ...(viewInputs===undefined ? {} : {viewInputs}),...(resolved ? {pageInputs:resolved.page} : {})})
   }
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */
   static parseScenarioInputs(text:string):PageScenarioInputs {
@@ -196,11 +217,11 @@ export class PageRuntime {
     if(previous?.source===source)return
     if(previous?.source.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 不能替换有未保存修改的配置 owner')
     previous?.unsubscribe();this.#externalDirtySources.delete(key)
-    if(source){const unsubscribe=source.subscribe(()=>{for(const listener of this.#contentListeners)listener()});this.#externalDirtySources.set(key,{source,unsubscribe})}
-    for(const listener of this.#contentListeners)listener()
+    if(source){const unsubscribe=source.subscribe(()=>{notifyContentObservers(this.#contentListeners)});this.#externalDirtySources.set(key,{source,unsubscribe})}
+    notifyContentObservers(this.#contentListeners)
   }
   #clearExternalDirtySources():void { for(const entry of this.#externalDirtySources.values())entry.unsubscribe();this.#externalDirtySources.clear() }
-  getContent(key:string):PageContentRuntime { this.#assertAlive();if(!key)throw new Error('页面内容身份不能为空');let content=this.#content.get(key);if(!content){content=new PageContentRuntime();content.subscribe(()=>{for(const listener of this.#contentListeners)listener()});this.#content.set(key,content)}return content }
+  getContent(key:string):PageContentRuntime { this.#assertAlive();if(!key)throw new Error('页面内容身份不能为空');let content=this.#content.get(key);if(!content){content=new PageContentRuntime();content.subscribe(()=>{notifyContentObservers(this.#contentListeners)});this.#content.set(key,content)}return content }
   onContentChange(listener:()=>void):()=>void { this.#assertAlive();this.#contentListeners.add(listener);return ()=>this.#contentListeners.delete(listener) }
   /** 装载工具与非延后声明场景；迟到或身份错误的数据集销毁并显式失败。 */
   async load():Promise<void> {
@@ -280,6 +301,12 @@ export class PageRuntime {
     const inputs=this.call.scenarioInputs
     if(inputs && Object.hasOwn(inputs,id))for(const table of Object.values(ds.tables))for(const view of Object.values(table.views)){
       view.queryContext=deepClone({...view.queryContext,...inputs[id]})
+    }
+    for(const [key,values] of Object.entries(this.call.viewInputs??{})){
+      if(parseDataViewKey(key)?.scope!==id)continue
+      const view=resolveDataViewKey(key,ds)
+      if(!view)throw new Error(`viewInputs 引用的视图不存在: ${key}`)
+      view.queryContext=deepClone({...view.queryContext,...values})
     }
   }
   getDataSet(scenarioId:string):DataSet|undefined { this.#assertAlive();return this.#dataSets.get(scenarioId) }

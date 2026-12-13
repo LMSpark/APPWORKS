@@ -13,7 +13,9 @@ import {ScenarioDefinitionRecords} from './scenario-definition-records'
 
 /** 原生DataView查询与保存适配协议，不另定义业务提交接口。 */
 type Executor = Parameters<DataView['bindQueryExecutor']>[0]
+/** 定义视图查询执行器上的来源能力，提供与查询目标一致的文件和历史上下文。 */
 type Source = NonNullable<Executor['source']>
+/** 原来源的版本列表、预览、状态和提交核验操作，按当前视图的目标空间解析。 */
 type History = NonNullable<Source['history']>
 /** 由原生DataView接纳的查询结果与受保护身份。 */
 type Result = Awaited<ReturnType<Executor['executeQuery']>>

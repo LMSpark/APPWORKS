@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/tree/tree-delegate
  * 职责：TreeManager 懒初始化、行同步与远端树 API 编排。
  * 边界：不替代 DataView 查询权限；结果过期时抛出 TREE_RESULT_STALE。
+ * AI用途：追踪树管理器初始化、视图行同步和远端树操作。
  */
 
 import { DataTreeField } from '../../core/tree-field'
@@ -32,6 +33,7 @@ type TreeDelegateHost = Readonly<{
 
 /** 视图树操作委托。 */
 export class TreeDelegate {
+  /** 接入当前视图的树配置和行集，供树管理器按需初始化。 */
   constructor(private readonly host: TreeDelegateHost) {}
 
   collectTreeSeedRowsFromRows(): FlatTreeNode[] {

@@ -2,6 +2,7 @@
  * @module app:lowcode/application-access/lowcode-navigation
  * 职责：把正式蓝图记录与授权菜单装配为运行导航，并核对发布 proof。
  * 边界：授权结果只经 DataView；导航不直接读取 wire。
+ * AI用途：核对授权节点、页面文件发布证明和首页候选各自的来源与有效期。
  */
 import type * as LowcodePlatform from '@/platform-adapters/api'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
@@ -12,8 +13,7 @@ import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
-import { getSystemScenarioResource } from '@/registries/system-scenario-registry'
-import { getVuePageEntry, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
+import { isBlueprintVueResource, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'
 import { lowcodeApi } from '../lowcode-http'
@@ -27,6 +27,7 @@ import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthoriza
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
 import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
+/** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
   projectId: string
   pageId: string
@@ -36,6 +37,7 @@ type LowcodePageNavigationReceiptCommand = Readonly<{
   scenarioInputText?: string
 }>
 
+/** 按页面文件读取命令顺序返回正文的函数。 */
 type LowcodeReceiptFileReader = (
   commands: readonly ProjectModel.PageFileReadCommand[],
 ) => Promise<string[]>
@@ -123,13 +125,18 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '授权菜单工具身份与页面调用不一致'})
   }
   const blueprintScenarioId = record.dataSpace?.scenarioId
-  if (!blueprintScenarioId || !command.mainScenarioId) {
+  const withoutMain = record.dataSpace === undefined && command.mainScenarioId === undefined
+  if (!withoutMain && (!blueprintScenarioId || !command.mainScenarioId)) {
     return receipt('SCENARIO_MISSING', {assertCurrent, reason: '主场景身份缺失'})
   }
   if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
   }
   const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
+  if (withoutMain && !declaration.scenarioIds.length
+    && (command.scenarioIds.length || command.scenarioInputText !== undefined || declaration.inputText !== undefined)) {
+    return receipt('SCENARIO_MISSING', {assertCurrent, reason: '静态页面未声明业务场景'})
+  }
   if (blueprintScenarioId !== command.mainScenarioId || declaration.scenarioIds.length !== command.scenarioIds.length
     || declaration.scenarioIds.some(id => !command.scenarioIds.includes(id)) || declaration.inputText !== command.scenarioInputText) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
@@ -180,7 +187,7 @@ export async function resolveLowcodePageNavigationReceipt(
   }
   const publishedCall = manifest.call
   const publishedMain = publishedCall ? publishedCall.mainScenarioId : manifest.scenarioIds[0]
-  if (publishedMain !== blueprintScenarioId) {
+  if (withoutMain ? publishedCall?.mainScenarioId !== null : publishedMain !== blueprintScenarioId) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})
   }
   if (publishedCall) {
@@ -377,6 +384,7 @@ function systemPageLandingPath(item: RuntimeNavigationItem): string {
   return `${routeTarget}${separator}${encodeURIComponent(SYSTEM_PAGE_NAVIGATION_ID_QUERY)}=${encodeURIComponent(item.id)}${hash}`
 }
 
+/** 以授权节点标识和可寻址路径表示的业务首页候选。 */
 export type BusinessHomeCandidate = Readonly<{nodeId: string; path: string}>
 const businessHomeNodes = new WeakMap<RuntimeNavigation, readonly RuntimeNavigationItem[]>()
 
@@ -395,18 +403,23 @@ function matchesBlueprintEntryAuthorization(
   const target = record.navigation?.target
   const scenarioId = record.dataSpace?.scenarioId
   if (target?.startsWith('cfg:') || granted.targetKind === 'cfg') {
-    return target?.startsWith('cfg:') === true && scenarioId !== undefined
-      && matchesConfigPageGrant(granted, target, scenarioId)
+    if (!target?.startsWith('cfg:') || !matchesConfigPageGrant(granted, target, scenarioId)) return false
+    if (record.dataSpace !== undefined) return Boolean(scenarioId)
+    const call = readConfigPageScenarioCall(target)
+    return call.scenarioIds.length > 0 || call.inputText === undefined
   }
   const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
   if (pageScope !== undefined && pageScope !== 'app') {
     // 机构和人员的原目录也由已保存的项目蓝图调用，应用入口仍须匹配当前人的正式授权。
     if (pageScope !== 'enterprise' || !target?.startsWith('vue:')) return false
     const [path] = runtimeTargetProjection(record).path?.split(/[?#]/, 1) ?? []
-    if (!path || getVuePageEntry(path)?.dataSpaceId !== getSystemScenarioResource('organizationStructure').scenarioId) return false
+    if (!path || !isBlueprintVueResource(path)) return false
   }
   if (matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId}) === false) return false
-  return !target?.startsWith('vue:') || matchesVuePageGrant(granted, target, scenarioId)
+  if (target?.startsWith('vue:')) return matchesVuePageGrant(granted, target, scenarioId)
+  const {targetKind} = runtimeTargetProjection(record)
+  return granted.targetKind === targetKind && granted.target === (target ?? '')
+    && (targetKind !== 'route' || granted.formKey === (scenarioId ?? null))
 }
 
 /** 将 lowcode 记录和后端授权证据直接装配为应用壳唯一运行导航合同。 */

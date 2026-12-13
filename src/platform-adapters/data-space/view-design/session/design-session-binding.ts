@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-binding
+ * 职责：解除场景中的指定模型或文件资源绑定。
+ * 边界：解除引用不删除来源数据。
+ * AI用途：以确认时的文件原文和表身份核对解绑请求。
+ */
 import {ScenarioDefinitionRecords} from '@spark-appworks/spark-project-model'
 import type * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -8,6 +14,7 @@ import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceCascadeMetadata } from '../cascade-metadata'
 import type { LowcodeDataSpaceAssembly } from '../../assembler'
 
+/** 核对原场景及绑定目标，提供解除引用后的重新装配能力。 */
 export type DesignSessionBindingRemovalHost = Readonly<{
   assertOwner(): void
   targetId: string

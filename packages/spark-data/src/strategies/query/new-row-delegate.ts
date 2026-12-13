@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query/new-row-delegate
  * 职责：把新行（含显式正式身份与树子行）经原查询 owner 准备、预检并纳入新增脏追踪，也负责移除行；独占显式身份与子行父身份两份登记。
  * 边界：不替代 crud/crud-delegate 的直提路径与 crud/local-mutation-delegate 的行变更，只经 NewRowHost 调用；不查询、不保存，回执接纳后的释放由查询保存委托经宿主窄方法触发。
+ * AI用途：检查普通新增与树子行新增各自如何取得正式身份及许可。
  */
 
 import type {
@@ -55,6 +56,7 @@ type NewRowHost = Readonly<{
   readonly discardEditingRows: (ids: Array<string | number>) => number
 }>
 
+/** 原查询中的新增行身份、行值、待写补丁与可选子行证明。 */
 type QueryCreateDraftInput = Readonly<{
   context: DataViewQueryResult
   id: string | number
@@ -63,6 +65,7 @@ type QueryCreateDraftInput = Readonly<{
   child: DataViewChildCreateProof | undefined
 }>
 
+/** 重核子行证明所需的前后两次结果与目标行。 */
 type ChildProofRebaseInput = Readonly<{
   previous: DataViewQueryResult
   next: DataViewQueryResult
@@ -98,6 +101,7 @@ export class NewRowDelegate {
   readonly #explicitNewRowIds = new Set<string | number>()
   readonly #childCreateParents = new Map<string | number, DataViewChildCreateProof>()
 
+  /** 使用本视图的原查询和脏追踪入口准备新增行。 */
   constructor(private readonly host: NewRowHost) {}
 
   /** 该新增行是否带显式正式身份登记。 */

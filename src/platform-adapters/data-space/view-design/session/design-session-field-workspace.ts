@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-field-workspace
+ * 职责：建立字段编辑工作区并协调字段定义读取。
+ * 边界：工作区随原设计会话失效。
+ * AI用途：编辑计算字段前核对目标模型和正式函数定义。
+ */
 import * as SparkData from '@spark-appworks/spark-data'
 import type { DesignSessionCommandGate } from '../../model-source/data-space-definition-save'
 import { loadDesignModelFields } from '../../model-source/field/field-edit-session'
@@ -12,6 +18,7 @@ import type { ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import type { DesignSessionState } from './design-session-state'
 import type { DesignSessionValidation } from './design-session-validation'
 
+/** 为正式字段编辑提供原视图、模型读取、函数定义与会话校验。 */
 export type DesignSessionFieldWorkspaceHost = Readonly<{
   targetId: string
   metadataDataSet: SparkData.DataSet

@@ -4,6 +4,9 @@ import DevPreviewTab from '@/views/features/application/application-function-man
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRuntimeDataSetPlanFile, type DataView} from '@spark-appworks/spark-data'
+import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-model'
+import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {sha256} from '@/platform-adapters/sha256-shared'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
@@ -18,7 +21,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', async () => ({
 }))
 
 import {createDevStateWithConfigPages, ensureDevStateActivePageLoaded, isolateAppProjectWorkspaceForTest} from './dev-state-test-fixture'
-import {httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, planModelBindings, beforePublicationSnapshot, beforePublicationVersionRead, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
+import {scenario, configurePagedataAssembly, configurePublicationSources, httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, planModelBindings, beforePublicationSnapshot, beforePublicationVersionRead, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
 describe('tool and shared scenario editing owners',()=>{
  beforeEach(()=>{isolateAppProjectWorkspaceForTest();localStorage.clear();sessionStorage.clear();httpGet.mockReset();httpPut.mockReset();httpGet.mockResolvedValue({content:''});readModels.mockReset();previewLoad.mockReset();vi.spyOn(LowcodeDictionary,'loadEditor').mockImplementation(async()=>({dataSet:DataSet.fromJson({scenarioId:LowcodeDictionary.editorScenarioId,tables:{_Base_DictType:{modelBinding:{modelId:`${LowcodeDictionary.editorScenarioId}dictionary`,modelName:'_Base_DictType'},columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'Name',type:'string'}],views:{default:{}}}}})}))})
  afterEach(()=>{vi.useRealTimers();previewCalls.clear();savedVersions.clear();scenarioVersions.clear();scenarioCreateCalls.length=0;loseScenarioReceipt.clear();designVersions.clear();designWorking.clear()})
@@ -31,23 +34,6 @@ describe('tool and shared scenario editing owners',()=>{
    assemblePlan.mockReset()
    planModelBindings.clear()
   })
-
-  function scenario(scenarioId: string) {
-   return DataSet.fromJson({scenarioId, tables:{Internal:{
-    modelBinding:{modelId:'orders-model', modelName:'Orders'},
-    columns:[{name:'id', type:'string', isPrimaryKey:true}], views:{default:{}},
-   }}})
-  }
-
-  function configurePagedataAssembly() {
-   const assembled: DataSet[] = []
-   previewLoad.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
-    const dataSet = scenario(scenarioId)
-    assembled.push(dataSet)
-    return {dataSet}
-   })
-   return assembled
-  }
 
   async function openPublication(rule: string, script = '') {
    httpGet.mockImplementation(async (url: string) => ({content: url.startsWith('scenario:')
@@ -199,26 +185,6 @@ describe('tool and shared scenario editing owners',()=>{
    }
   })
 
-  function configurePublicationSources(kind: string) {
-   const createPlan = (scenarioId: string) => buildRuntimeDataSetPlanText({
-    scenarioId, space:{rowid:scenarioId, Name:scenarioId, Type:'数据源'},
-    models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表', OutputType:'Table', IsBusiness:1, IsBusinessMain:1}],
-    fields:[{rowid:'orders-id', dataModelId:'orders-model', type:'dataModel', Name:'id', FieldType:'varchar', IsOutput:1, IsPKey:1}],
-    relations:[], scenarioConfig:{scenarioId, tables:{Orders:{
-     modelBinding:{modelId:'orders-model', modelName:'Orders'}, views:{default:{}},
-    }}},
-   })
-   const sources = new Map([['scene', createPlan('scene')], ['extra', createPlan('extra')]])
-   if (kind === 'Dataset Plan') readPlan.mockImplementation(async (fileName: string) => sources.get(fileName.replace('.dataset.json', '')))
-   const assembled = configurePagedataAssembly()
-   assemblePlan.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
-    const dataSet = scenario(scenarioId)
-    assembled.push(dataSet)
-    return dataSet
-   })
-   return {assembled, sources}
-  }
-
   it('keeps the original versions when formal model binding changes before switching the pointer', async () => {
    const {sources} = configurePublicationSources('Dataset Plan')
    const {page, state, save, wrapper} = await openPublication('[]')
@@ -303,6 +269,123 @@ describe('tool and shared scenario editing owners',()=>{
       expect(scenarioCreateCalls).toEqual([])
       expect(save).not.toHaveBeenCalled()
     } finally {wrapper.unmount()}
+  })
+
+  it.each(['missing', 'deleted', 'empty'])('distinguishes %s pagedata before publication', async mode => {
+    configurePublicationSources('pagedata')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      if (mode === 'deleted') await state.loadSelectedScenarioViews()
+      const original = httpGet.getMockImplementation()
+      if (!original) throw Error('缺少工作来源读取')
+      const content = mode === 'empty' ? JSON.stringify({scenarioId:'scene',tables:{}}) : null
+      httpGet.mockImplementation(async (url: string) => url === 'scenario:scene' ? {content} : original(url))
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      if (mode === 'empty') {
+        expect(status()).toContain('发布指针已一次切换并读回')
+        expect(state.editor.getScenarioViews('scene')?.savedText).toBe(content)
+        return
+      }
+      expect(status()).toContain(mode === 'deleted' ? 'SCENARIO_VIEW_CONFLICT' : 'SCENARIO_VIEW_FILE_MISSING')
+      expect(state.editor.getScenarioViews('scene')?.savedText).toBe(mode === 'deleted' ? fixtureText(20) : undefined)
+      expect(designVersions.size).toBe(0)
+      expect(scenarioCreateCalls).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+  })
+
+  it.each(['pagedata', 'Dataset Plan'].flatMap(kind => ['scene', 'extra'].map(id => ({kind,id}))))(
+   'rejects an unseen remote update before $kind publication for $id', async ({kind,id}) => {
+    configurePublicationSources(kind)
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const workspace = state.editor
+      const owner = (await workspace.loadScenarioDefinitions({scenarioId:id})).getView('DataViewDefinition')!
+      await owner.refresh()
+      const baseline = workspace.getScenarioViews(id)!.savedText
+      const original = httpGet.getMockImplementation()
+      if (!original) throw Error('缺少工作来源读取')
+      httpGet.mockImplementation(async (url: string) => url === `scenario:${id}`
+        ? {content:fixtureText(66).replaceAll('"scene"', JSON.stringify(id))} : original(url))
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain(`场景 ${id} 的工作来源在发布期间已保存变更`))
+      expect(workspace.getScenarioViews(id)?.savedText).toBe(baseline)
+      expect(designVersions.size).toBe(0)
+      expect(scenarioCreateCalls).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+    } finally {wrapper.unmount()}
+   })
+
+  it.each(['pagedata', 'script.js', 'plan-script'])('rechecks remote %s after manifest readback', async kind => {
+    configurePublicationSources(kind === 'plan-script' ? 'Dataset Plan' : 'pagedata')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    const original = httpGet.getMockImplementation()
+    if (!original) throw Error('缺少工作来源读取')
+    let changed = false
+    beforePublicationVersionRead.mockImplementation(async name => {
+      if (name === 'publication-manifest.json') changed = true
+    })
+    httpGet.mockImplementation(async (url: string) => {
+      if (changed && kind === 'pagedata' && url === 'scenario:scene') return {content:fixtureText(66)}
+      if (changed && kind !== 'pagedata' && url.endsWith('/script.js')) return {content:'// changed'}
+      return original(url)
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain(kind === 'pagedata' ? 'SCENARIO_VIEW_CONFLICT' : 'FILE_RESOURCE_SOURCE_CONFLICT'))
+      expect(changed).toBe(true)
+      expect(designVersions.size).toBeGreaterThan(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
+  it.each(['initial', 'snapshot'])('stops publication when script text becomes invisible at %s', async stage => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const view = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
+      const access = view.fieldAccess.bind(view)
+      let hidden = stage === 'initial'
+      vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => hidden && field === 'text'
+        ? {...access(row,field),read:'invisible'} : access(row,field))
+      beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'publication-manifest.json') hidden = true
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain('不可读'))
+      if (stage === 'initial') expect(designVersions.size).toBe(0)
+      else expect(designVersions.size).toBeGreaterThan(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
+  it.each(['before-snapshot','before-pointer'] as const)('stops publication when AI starts %s', async stage => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    if (stage === 'before-snapshot') {
+      assemblePlan.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
+        state.pageDesignAiRunning.value = true
+        return scenario(scenarioId)
+      })
+    } else beforePublicationVersionRead.mockImplementation(async name => {
+      if (name === 'rule.json') state.pageDesignAiRunning.value = true
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+        .toContain('请先完成页面 AI 编辑和文件审查'))
+      if (stage === 'before-snapshot') expect(designVersions.size).toBe(0)
+      else expect(designVersions.size).toBeGreaterThan(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
 
   it.each(['before-snapshot','before-pointer'] as const)('checks the independent Plan generation %s', async stage => {
@@ -585,13 +668,13 @@ describe('tool and shared scenario editing owners',()=>{
    } finally {stage.wrapper.unmount()}
   })
 
-  it.each([
+  it.each(['Dataset Plan', 'pagedata'].flatMap(kind => [
    {scenarioId:'scene', phase:'initial'},
    {scenarioId:'extra', phase:'initial'},
    {scenarioId:'scene', phase:'assembly'},
    {scenarioId:'scene', phase:'pointer'},
-  ])('does not publish a stored Plan over a draft in $scenarioId at $phase', async ({scenarioId, phase}) => {
-   const {assembled} = configurePublicationSources('Dataset Plan')
+  ].map(entry => ({kind,...entry}))))('does not publish $kind over a draft in $scenarioId at $phase', async ({kind, scenarioId, phase}) => {
+   const {assembled} = configurePublicationSources(kind)
    const {page, state, save, wrapper} = await openPublication('[]')
    try {
     await state.loadSelectedScenarioViews()
@@ -606,11 +689,12 @@ describe('tool and shared scenario editing owners',()=>{
       return result
      })
     } else if (phase === 'assembly') {
-     assemblePlan.mockImplementationOnce(async ({scenarioId: assemblyId}: {scenarioId: string}) => {
+     const assemble = kind === 'pagedata' ? previewLoad : assemblePlan
+     assemble.mockImplementationOnce(async ({scenarioId: assemblyId}: {scenarioId: string}) => {
       await state.writeScenarioViewText(fixtureText(66))
       const dataSet = scenario(assemblyId)
       assembled.push(dataSet)
-      return dataSet
+      return kind === 'pagedata' ? {dataSet} : dataSet
      })
     } else if (scenarioId === 'scene') {
      await state.writeScenarioViewText(fixtureText(66))
@@ -636,7 +720,8 @@ describe('tool and shared scenario editing owners',()=>{
      expect(save).not.toHaveBeenCalled()
      expect(designVersions.size).toBe(0)
     }
-    expect(scenarioCreateCalls).toEqual([])
+    if (kind === 'pagedata' && phase === 'pointer') expect(scenarioCreateCalls.length).toBeGreaterThan(0)
+    else expect(scenarioCreateCalls).toEqual([])
    } finally {wrapper.unmount()}
   })
 
@@ -1094,6 +1179,69 @@ describe('tool and shared scenario editing owners',()=>{
    }
   })
 
+  it.each([
+    {outcome:'confirmed', changed:false}, {outcome:'unknown', changed:false},
+    {outcome:'confirmed', changed:true}, {outcome:'unknown', changed:true},
+  ])('keeps $outcome snapshots while AI review holds publication, changed=$changed', async ({outcome,changed}) => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+    const upload = vi.spyOn(designVersions, 'set')
+    const review = vi.spyOn(state.pageAiReview, 'value', 'get')
+    beforePublicationVersionRead.mockImplementation(async name => {
+      if (name !== 'publication-manifest.json') return
+      review.mockReturnValue([{description:'工单',name:'script.js', nodeId:'orders-page-node', requestId:'review',
+        before:'', proposed:'return 1', available:()=>true, decide:vi.fn()}])
+      if (outcome === 'unknown') throw Error('lost manifest readback during review')
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(status()).toContain(outcome === 'unknown'
+        ? 'lost manifest readback during review' : '请先完成页面 AI 编辑和文件审查'))
+      beforePublicationVersionRead.mockReset()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      const original = [...designVersions]
+      expect(original.some(([key]) => key.includes('/versions/publication-manifest.json/'))).toBe(true)
+      upload.mockClear()
+      if (outcome === 'unknown') {
+        page.verifyPendingWrites()
+        await vi.waitFor(() => expect(status()).toContain('原工具快照已核验'))
+        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      }
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(status()).toContain('请先完成页面 AI 编辑和文件审查'))
+      expect(save).not.toHaveBeenCalled()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(state.pageAiReview.value).toHaveLength(1)
+      expect(upload).not.toHaveBeenCalled()
+      review.mockReturnValue([])
+      const script = changed ? 'function reviewed() {}' : ''
+      if (changed) {
+        const read = httpGet.getMockImplementation()
+        if (!read) throw Error('缺少工作文件读取')
+        httpGet.mockImplementation(async (url:string) => url === 'designfile:homepage/orders-page/script.js'
+          ? {content:script} : read(url))
+        const view = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
+        await view.refresh()
+        expect(view.currentRow?.['text']).toBe(script)
+      }
+      state.notifyExternalDataViewChanged()
+      expect(page.canSaveDelivery.value).toBe(true)
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
+      expect(save).toHaveBeenCalledOnce()
+      const pointer = parsePageToolPublicationVersions(savedVersions.get('orders-page-node') ?? '')
+      const version = changed ? 2 : 1
+      expect(pointer).toMatchObject({script:version, manifest:version})
+      const root = 'homepage/homepage/orders-page/versions/'
+      expect(designVersions.get(`${root}script.js/${pointer.script}`)).toBe(script)
+      const manifest = await parsePageToolPublicationManifest(designVersions.get(`${root}publication-manifest.json/${pointer.manifest}`) ?? '')
+      expect(manifest.files.find(file => file.fileName === 'script.js')).toMatchObject({version, sha256:await sha256(script)})
+      for (const [key,text] of original) expect(designVersions.get(key)).toBe(text)
+      if (!changed) expect(upload).not.toHaveBeenCalled()
+    } finally {upload.mockRestore();review.mockRestore();beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
   it('resumes with the original manifest snapshot and preserves a newer working manifest', async () => {
    configurePublicationSources('Dataset Plan')
    const {page, state, save, wrapper} = await openPublication('[]')
@@ -1123,6 +1271,7 @@ describe('tool and shared scenario editing owners',()=>{
    const {page, state, save, wrapper} = await openPublication('[]')
    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
    try {
+    await state.loadSelectedScenarioViews()
     page.actions.value.saveDelivery()
     await vi.waitFor(() => expect(status()).toContain('scenario snapshot receipt lost'))
     const script = await state.loadPageToolFileDataView({pageId:'orders-page', fileName:'script.js'})
@@ -1130,6 +1279,9 @@ describe('tool and shared scenario editing owners',()=>{
     const key = row && script.getPkKey(row)
     if (key === undefined || key === null) throw Error('fixture missing the script row')
     await script.editRowById(key, {text:'function laterDraft() {}'})
+    await state.writeScenarioViewText(fixtureText(66))
+    const draft = state.editor.getScenarioDefinitions('scene')?.getView('DataViewDefinition')
+    expect(draft?.hasEditingChanges()).toBe(true)
     const original = [...designVersions]
     readPlan.mockRejectedValue(Error('working Plan unavailable'))
     readPlan.mockClear()
@@ -1138,6 +1290,7 @@ describe('tool and shared scenario editing owners',()=>{
     await vi.waitFor(() => expect(status()).toContain('原场景快照已核验'))
     expect(readPlan).not.toHaveBeenCalled()
     expect(script.getEditingRow(key)?.['text']).toBe('function laterDraft() {}')
+    expect(draft?.hasEditingChanges()).toBe(true)
     expect([...designVersions]).toEqual(original)
     expect(scenarioCreateCalls).toHaveLength(1)
     expect(designWorking.size).toBe(0)

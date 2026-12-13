@@ -1,0 +1,56 @@
+# 05-02 展示、输入、选择与反馈
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [05 标准组件](05-component.md) · [策划 §7.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#72-功能清单)
+
+## 目标与边界
+
+组件按本次授权展示和校验，准确传递操作意图并反馈办理结果。组件只处理分配的字段和交互状态。动作资格由当前查询提供，实际业务由页面编排。
+
+## 责任与前置
+
+**组件交互负责人** 牵头。准备字段读取、隐藏、脱敏、必填、写入和动作条件，明确行按钮与工具栏选择范围。
+
+上游依据取自[04-02 页面输入与视图绑定](04-02-bindings.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)、[原次结果、独立回读与恢复](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-10)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [05-02-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-02-01) <a id="05-02-01"></a> | 信息展示 | 字段值及可读状态 | 按本次视图和字段可读状态显示值、空值和提示 | 用户在列表与详情看到各自获准信息，脱敏值只按许可展示 | 隐藏或脱敏原值不可经提示或事件泄漏，公开展示不虚构登录人，零值和读取失败不同 |
+| [05-02-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-02-02) <a id="05-02-02"></a> | [输入与校验](05-02-02-field-input.md) | 字段类型、写入许可与校验规则 | 按字段类型、写入许可、必填及业务规则采集本次修改 | 表单将有效编辑交所属视图，显示具体失败字段和可修正原因 | 必填不推导可读，禁止写入及未修改字段均不提交，保留合法空值 |
+| [05-02-03](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-02-03) <a id="05-02-03"></a> | 选择与定位 | 事件来源、过滤和选择范围 | 分别明确触发行、当前行、选中集合和全部匹配项，按正式引用定位 | 页面收到符合约定的目标或空选，级联消费显式值或选中键 | 筛选变化先核选择有效性，不自动选首行，不把当前页当全部 |
+| [05-02-04](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-02-04) <a id="05-02-04"></a> | 动作与反馈 | 动作意图与页面处理结果 | 发出带目标的点击、确认或取消意图，等待页面回送办理状态 | 本人可区分未提交、等待、失败、部分完成、待核和已确认 | 重复点击不多发，回读失败单列，组件不能自行写业务数据 |
+
+## 交付与接收
+
+实例从本次视图读取字段和动作状态，发出带目标的事件，按页面返回结果更新反馈。
+
+交页面带实际目标的事件和校验结果，按页面回送的分项状态向本人展示下一步。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)。
+
+接收与协作节点为[04-03 页面动作、回传与退出](04-03-actions.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [05-02-01](#05-02-01) 信息展示 | 策划补充 | 可追 | [DisplayText.vue 38](../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue#L38-L51)、[RendererTable.vue 15](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L15) | 文本格式化与表格展示有独立消费 | 空、零、脱敏、长值和不可读字段分验，展示格式不改变业务值 | — |
+| [05-02-02-01](05-02-02-field-input.md#05-02-02-01) 字段能力消费 | [FR-C03](../../docs/architecture/appworks-functional-requirements.md#fr-c03) 权限与字段能力 <a id="fr-c03"></a> | 部分 | [query-context.ts 152](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L152-L159)、[row-permission.ts 45](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L45-L73)、[useFieldPermission.ts 93](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L93) | 正式实体在未指定缺权限策略时可能沿用 allow，字段写入与必填由查询结果驱动 | 补明确缺载荷策略并验隐藏、脱敏、必填与可写各自边界。不得将缺证当授权 | [G-01](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [05-02-02-02](05-02-02-field-input.md#05-02-02-02) 输入与校验反馈 | 策划补充 | 可追 | [FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56-L78)、[query-save-validation-delegate.ts 150](../../packages/spark-data/src/strategies/query-save/query-save-validation-delegate.ts#L150)、[useDataViewRecordEditing.ts 239](../../packages/spark-component/src/components/containers/support/crud/useDataViewRecordEditing.ts#L239) | 输入组件、字段校验和记录保存分开 | 核显式清空、必填、只读及无改动，错误定位原字段，失权阻止写入 | — |
+| [05-02-03](#05-02-03) 选择与定位 | 策划补充 | 可追 | [RendererTable.vue 554](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L554)、[FieldSelect.vue 113](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L113)、[RendererTree.vue 25](../../packages/spark-component/src/components/containers/data-views/RendererTree/RendererTree.vue#L25) | 表格选择、选项变更和树选择绑定可查 | 选中键、当前行和触发行分验。过滤、翻页与撤权后复核原目标 | — |
+| [05-02-04](#05-02-04) 动作与反馈 | 策划补充 | 可追 | [RendererButton.vue 18](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L18-L24)、[RendererButton.vue 237](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L237)、[action-data.ts 810](../../packages/spark-component/src/page/actions/action-data.ts#L810) | 按钮消费禁用与忙碌状态，保存另核分项 | 直接触发与连击均重核。未知、失败、部分完成和回读失败反馈不同，不能借提示替代接收 | — |
+
+## 验收标准
+
+使用可读不可写、必填不可读、脱敏和正常可写四种字段。核可见内容、提交改项、事件目标和分项反馈各自准确。
+
+首个接收方复验见[标准组件包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p05)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)。
+
+## 异常与恢复
+
+用户选择两行却在第三行触发动作。核目标按事件约定确定，漏选、失权或确认后变更均不越权提交。页面重新取本次权限并核目标，组件按新状态恢复交互。已发请求继续按原次核实。

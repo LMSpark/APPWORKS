@@ -1,7 +1,8 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-aggregation
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-aggregation
  * 职责：校验既有ValueFun在GetData请求字段中的聚合适用范围。
  * 边界：复用单值函数解析；仅规范安全请求覆盖，不执行值函数、不改模型定义。
+ * AI用途：检查聚合字段覆盖是否符合正式来源的值函数声明。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataViewFilterFunctionContext, DataViewFilterValueFunction } from '../../filter/data-view-filter-contract'

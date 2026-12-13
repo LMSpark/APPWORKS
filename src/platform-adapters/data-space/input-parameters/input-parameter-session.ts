@@ -2,11 +2,13 @@
  * @module lowcode/data-space/input-parameters/input-parameter-session
  * 职责：输入参数声明的暂存、提交与回读编排（无独立命令类 FSM）。
  * 边界：草稿归 DataView；流程状态由会话持有的 flow 记录。
+ * AI用途：编辑参数声明时保留最近确认的原文，明确传入的比较值优先于默认基线。
  */
 import {RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 
+/** 区分空闲、处理中、尚未提交、结果未知和待回读阶段。 */
 export type ParameterEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 /** baseline 是最近一次由正式读取或回读确认的 inputParams 原文；省略 expectedValue 的命令以它为乐观并发基线。 */
 export type InputParameterEditFlow = {
@@ -16,8 +18,10 @@ export type InputParameterEditFlow = {
   baseline: unknown
 }
 
+/** 仅省略 expectedValue 时采用最近确认的输入参数原文。 */
 export type InputParameterCommand = Readonly<{expectedValue?: unknown}>
 
+/** 在同一目标空间上协调编辑视图、所属数据集、作用域检查与提交状态。 */
 export type InputParameterEditHost = {
   readonly view: DataView
   readonly targetId: string
@@ -26,6 +30,7 @@ export type InputParameterEditHost = {
   flow: InputParameterEditFlow
 }
 
+/** 用本次查询视图、目标键和正式参数原文初始化编辑会话。 */
 export type InputParameterEditHostConstruction = Readonly<{
   view: DataView
   targetId: string

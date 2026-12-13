@@ -1,8 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:data-table
- * 职责：提供 spark-data 数据管线中的 data table 能力，支撑 DataSet、DataTable、DataView、树或 CRUD 状态协作。
- * 边界：保持框架无关，只维护数据模型和操作协议，不导入 Vue、Element Plus 或应用路由。
- * AI用途：处理页面数据绑定、DataViewKey、行状态、树结构或 CRUD 行为时，用本模块确认数据层语义。
+ * 职责：装配模型字段、资源身份、接口和保存策略，并为同一表的命名视图提供执行器。
+ * 边界：各视图独立维护查询与编辑状态，表级绑定不能授予当前用户数据权限。
+ * AI用途：从模型追踪查询与保存的执行入口，检查多个视图怎样复用同一表级合同。
  */
 
 import { DataView } from './data-view/data-view'
@@ -22,12 +22,17 @@ import { type CrudService, createCrudService } from './strategies/crud/crud-serv
 import { parseTableMetadataInput } from './metadata'
 import { assertNoSeparator, resolveApi } from './core/utils'
 
+/** 可直接装配到命名视图的表级查询执行器。 */
 type DataTableQueryExecutor = Parameters<DataView['bindQueryExecutor']>[0]
+/** 按目标视图实例装配其独立查询执行器的工厂。 */
 type DataTableQueryExecutorFactory = (view: DataView) => DataTableQueryExecutor
+/** 为目标视图捕获正式保存条件并返回派发前复核函数。 */
 type DataTableFormalSaveGuard = (view: DataView) => () => void
+/** 将表级执行器绑定到视图时需要保持一致的资源身份。 */
 type DataTableQueryBindingOptions = Readonly<{
   resource: NonNullable<Parameters<DataView['bindQueryExecutor']>[1]>['resource']
 }>
+/** 模型表对查询和保存统一提供的接口及操作策略。 */
 type DataTableExecutionConfig = Readonly<Pick<TableMetadata, 'api' | 'crudConfig'>>
 
 /** DataTable.addColumns 的执行结果摘要。 */

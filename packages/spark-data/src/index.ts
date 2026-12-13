@@ -114,6 +114,7 @@ export type {
   DataSetReadonlyCommandBinding,
   EnsureDataSetResourceViewInput,
 } from './data-set-command/data-set-command-view'
+export { sameQueryReplacementValue } from './data-view/data-view-query-replacement'
 export { DataViewQueryCascadeInputs } from './strategies/cascade/query-cascade-inputs'
 export { FormalTableRequestConfig } from './core/formal-table-request-config'
 export type { DataViewFilterTree, DataViewFilterOperator, DataViewFilterJsonValue } from './query/filter/data-view-filter-contract'

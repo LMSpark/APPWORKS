@@ -35,6 +35,7 @@ export function runtimePlanResourceTableNames(scenarioId: string): readonly stri
     ? [WORKFLOW_LAYOUT_TABLE, 'WorkflowExecution'] : []
 }
 
+/** 以目标场景的元数据集与场景配置发布结构文件，写入前复核来源。 */
 export type PublishRuntimeDataSetPlanInput = Readonly<{
   scenarioId: string
   metadataDataSet: DataSet
@@ -43,6 +44,7 @@ export type PublishRuntimeDataSetPlanInput = Readonly<{
   /** 仅阻止失效来源的新写入，原文件回读和已派发回执仍由执行域校验。 */
   assertSourceCurrent: () => void
 }>
+/** 将运行计划文件操作限定到指定场景、数据集和当前执行域。 */
 type RuntimeDataSetPlanFileInput=Readonly<{
   scenarioId:string
   dataSet:DataSet

@@ -1,7 +1,8 @@
 /**
  * @module @/platform-adapters/api:platform/resources/auth/platform-auth-resource
  * 职责：登录前的企业目录只读投影，以及登录、注册账号、注册租户、发送验证码四个服务命令；供公开场景同一DataSet的命令视图提交。
- * 边界：会话仍由平台门面保存；回执不含密码与令牌；注册结果未知时只经同账号登录核验，不重发注册，也不提供放弃重提。
+ * 边界：会话仍由平台门面保存；回执不含密码与令牌；注册结果未知时保留原命令待核，不重发注册，也不提供放弃重提。
+ * AI用途：核对登录前可见企业目录与登录、注册及验证码命令各自的提交范围。
  */
 import type {BindCommandSubmitOptions, BindReadonlyCommandQueryOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {LowcodeApiError} from '../../../core/lowcode-api-error'
@@ -24,11 +25,11 @@ type PlatformAuthResourceInput = Readonly<{platform: PlatformAuthApi; assertCurr
 type PlatformAuthCommand = Readonly<{
   resourceId: string
   inputFields: readonly string[]
-  submit: (row: DataRow) => Promise<DataRow>
+  submit: (row: DataRow, assertCurrent: () => void) => Promise<DataRow>
   verify?: (row: DataRow) => Promise<DataRow>
 }>
 
-/** 注册请求已发出但结果无法判定；保留原捕获，下一次保存只做登录核验。 */
+/** 注册请求已发出但结果无法判定；保留原捕获，登录不能确认原注册。 */
 class PlatformAuthUnknown extends Error {}
 
 const channels = ['EMAIL', 'MOBILE'] as const
@@ -64,9 +65,10 @@ function password(row: DataRow, field: string): string {
 function classifyRegistration(error: unknown, label: string): Error {
   if (error instanceof LowcodeApiError && error.code !== 0) return error
   const reason = error instanceof Error ? error.message : String(error)
-  return new PlatformAuthUnknown(`${label}结果未知（${reason}）；不会重复提交，可核验结果`)
+  return new PlatformAuthUnknown(`${label}结果未知（${reason}）；不会重复提交，请联系平台核对原注册`)
 }
 
+/** 将公开企业目录与认证类命令装配到登录前的资源视图。 */
 export class PlatformAuthResource {
   static readonly resources = Object.freeze({
     enterpriseCatalog: 'platform:enterprise-catalog',
@@ -76,6 +78,7 @@ export class PlatformAuthResource {
     verificationCode: 'platform:verification-code',
   } as const)
 
+  /** 限定公开场景与认证命令所用的宿主依赖。 */
   constructor(private readonly input: PlatformAuthResourceInput) {}
 
   /** 公开企业目录；行只含身份、名称与英文简称。 */
@@ -107,7 +110,7 @@ export class PlatformAuthResource {
     const identity = (login: LowcodeLoginCredentials): DataRow => ({enterpriseName: login.enterpriseName, account: login.account})
     return this.#command(view, {resourceId: PlatformAuthResource.resources.userRegistration,
       inputFields: ['enterpriseName', 'account', 'displayName', 'sex', 'channel', 'contact', 'verificationCode', 'password', 'confirmPassword'],
-      submit: async row => {
+      submit: async (row, assertCurrent) => {
         const login = credentials(row), channel = oneOf(row, 'channel', channels), contact = required(row, 'contact', '验证账号')
         if (text(row, 'confirmPassword') !== login.password) throw new Error('两次密码不一致')
         const registration = {enterpriseName: login.enterpriseName, account: login.account, password: login.password,
@@ -115,9 +118,9 @@ export class PlatformAuthResource {
           phone: channel === 'MOBILE' ? contact : '', email: channel === 'EMAIL' ? contact : '',
           verificationCode: required(row, 'verificationCode', '验证码')}
         try {await this.input.platform.registerUser(registration)} catch (error) {throw classifyRegistration(error, '注册')}
-        return this.#signInAfterRegistration(row, login, identity(login))
+        return this.#signInAfterRegistration({row, credentials: login, identity: identity(login), assertCurrent})
       },
-      verify: row => {const login = credentials(row); return this.#verifyRegistration(row, login, identity(login))}})
+      verify: this.#verifyRegistration})
   }
 
   /** 注册租户后以管理员登录；新企业待审核时登录失败，回执为已注册并说明原因。 */
@@ -127,7 +130,7 @@ export class PlatformAuthResource {
     const identity = (login: LowcodeLoginCredentials): DataRow => ({domainKey: login.enterpriseName, administratorAccount: login.account})
     return this.#command(view, {resourceId: PlatformAuthResource.resources.enterpriseRegistration,
       inputFields: ['domainKey', 'englishName', 'chineseName', 'chineseShortName', 'administratorAccount', 'administratorPassword', 'channel', 'verificationAccount', 'verificationCode'],
-      submit: async row => {
+      submit: async (row, assertCurrent) => {
         const login = credentials(row), channel = oneOf(row, 'channel', channels), account = required(row, 'verificationAccount', '验证账号')
         const registration = {domainKey: login.enterpriseName, administratorAccount: login.account, administratorPassword: login.password,
           englishName: required(row, 'englishName', '企业英文名称'), chineseName: required(row, 'chineseName', '企业中文名称'),
@@ -135,9 +138,9 @@ export class PlatformAuthResource {
           verificationCode: required(row, 'verificationCode', '验证码'),
           phone: channel === 'MOBILE' ? account : '', email: channel === 'EMAIL' ? account : ''}
         try {await this.input.platform.registerEnterprise(registration)} catch (error) {throw classifyRegistration(error, '注册租户')}
-        return this.#signInAfterRegistration(row, login, identity(login))
+        return this.#signInAfterRegistration({row, credentials: login, identity: identity(login), assertCurrent})
       },
-      verify: row => {const login = credentials(row); return this.#verifyRegistration(row, login, identity(login))}})
+      verify: this.#verifyRegistration})
   }
 
   /** 发送验证码；可重复发送，失败一律视为明确失败。 */
@@ -166,30 +169,32 @@ export class PlatformAuthResource {
     }
     const verify = command.verify
     guard()
-    return {resource, guard, inputFields: command.inputFields, createKey: () => crypto.randomUUID(), submit: command.submit,
+    return {resource, guard, inputFields: command.inputFields, createKey: () => crypto.randomUUID(), submit: row => command.submit(row, guard),
       ...(verify === undefined
         ? {verify: () => Promise.resolve(undefined)}
         : {verify, isUnconfirmed: (error: unknown) => error instanceof PlatformAuthUnknown, allowAbandonUnconfirmed: false})}
   }
 
   /** identity 为本命令表自己的企业与账号列；回执只回这些列与结果，不含密码。 */
-  async #signInAfterRegistration(row: DataRow, credentials: LowcodeLoginCredentials, identity: DataRow): Promise<DataRow> {
-    const receipt = {commandId: row['commandId'], ...identity}
+  async #signInAfterRegistration(input: Readonly<{
+    row: DataRow
+    credentials: LowcodeLoginCredentials
+    identity: DataRow
+    assertCurrent: () => void
+  }>): Promise<DataRow> {
+    const receipt = {commandId: input.row['commandId'], ...input.identity}
     try {
-      await this.input.platform.login(credentials)
+      // 注册已获回执，自动登录是独立的后续操作，须重新核对原公开实例和命令视图。
+      input.assertCurrent()
+      await this.input.platform.login(input.credentials)
       return {...receipt, outcome: 'signed-in', message: ''}
     } catch (error) {
       return {...receipt, outcome: 'registered', message: error instanceof Error ? error.message : String(error)}
     }
   }
 
-  async #verifyRegistration(row: DataRow, credentials: LowcodeLoginCredentials, identity: DataRow): Promise<DataRow> {
-    try {
-      await this.input.platform.login(credentials)
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error)
-      throw new PlatformAuthUnknown(`注册结果仍未确认：同账号登录未成功（${reason}）；不会重复提交，可稍后直接登录`)
-    }
-    return {commandId: row['commandId'], ...identity, outcome: 'signed-in', message: ''}
+  /** 原注册尚无权威查证入口。返回空会被命令视图解释为未生效并允许重发。 */
+  #verifyRegistration(): Promise<never> {
+    return Promise.reject(new PlatformAuthUnknown('注册结果仍未确认，请联系平台核对原注册，不会重复提交'))
   }
 }

@@ -18,7 +18,7 @@ const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/runti
 const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/runtime')
 const model = 'Base_NavigationInfo', scenarioId = blueprint.scenarioId
 const {modelBinding, columns} = blueprint.tables.Base_NavigationInfo
-const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'VersionId']
+const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'MobileUrl', 'VersionId']
 const defaultView = {autoLoad: false, commitMode: 'staged' as const, queryConfig: {fields}}
 const scenarioConfig = {scenarioId, tables: {[model]: {modelBinding, columns, views: {default: defaultView}}}}
 const scopeError = '蓝图导航地址不属于应用作用域'
@@ -34,7 +34,7 @@ const dataSets: DataSet[] = []
 beforeEach(() => {
   pagedata[scenarioId] = JSON.stringify(scenarioConfig)
   api.reset({[model]: [
-    {rowid: first, SysId: 'APP', prowid: 'ROOT', FunName: '原节点', NavigationUrl: '', VersionId: ''},
+    {rowid: first, SysId: 'APP', prowid: 'ROOT', FunName: '原节点', NavigationUrl: '', MobileUrl: '', VersionId: ''},
     {rowid: second, SysId: 'APP', prowid: 'ROOT', FunName: '另一节点', NavigationUrl: appPage, VersionId: ''},
   ]})
 })
@@ -100,6 +100,24 @@ describe('formal blueprint navigation address save rule', () => {
     await expect(save(view, [id])).rejects.toThrow(scopeError)
     expect(api.state.http.saves).toHaveLength(0)
     expect(view.dirtyTracking.isPendingCreate(id)).toBe(true)
+  })
+
+  it.each([{plan: true}, {named: true}])('rejects a foreign mobile target before dispatch (%j)', async options => {
+    const view = await openBlueprint(options)
+    view.updateEditingValue(first, 'MobileUrl', foreignTargets[2])
+    await expect(save(view, [first])).rejects.toThrow(scopeError)
+    expect(view.getEditingRow(first)?.['MobileUrl']).toBe(foreignTargets[2])
+    expect(api.state.http.saves).toHaveLength(0)
+  })
+
+  it('saves a mobile target without resubmitting a historical desktop address', async () => {
+    api.state.http.records[model]![0]!['NavigationUrl'] = foreignTargets[0]
+    const view = await openBlueprint()
+    view.updateEditingValue(first, 'MobileUrl', appPage)
+    await expect(save(view, [first])).resolves.toMatchObject({success: true})
+    expect(api.state.http.saves[0]?.changed).toEqual([{rowid: first, MobileUrl: appPage}])
+    const reopened = await openBlueprint()
+    expect(reopened.rows.find(row => row['rowid'] === first)).toMatchObject({NavigationUrl: foreignTargets[0], MobileUrl: appPage})
   })
 
   it('binds the same rule when assembling a DataSet Plan', async () => {

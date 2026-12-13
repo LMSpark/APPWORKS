@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/saved-rows-delegate
  * 职责：恢复已确认新增行的正式行权限，并沿原查询 owner 按显式选择器增量装载行。
  * 边界：无状态；查询结果、原行登记与“正在回读新增行权限”标志归 DataView，只经 SavedRowsHost 读取，写入各走一个窄宿主方法。
+ * AI用途：核对已确认新增行如何按原查询取得正式行权限。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -72,6 +73,7 @@ type SavedRowsHost = Readonly<{
 
 /** 已保存行权限恢复与增量装载委托；不含状态。 */
 export class SavedRowsDelegate {
+  /** 使用所属视图的原查询执行器与行登记入口恢复已保存行。 */
   constructor(private readonly host: SavedRowsHost) {}
 
   private get view(): DataView { return this.host.getView() }

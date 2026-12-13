@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-tree-loader
  * 职责：蓝图项目树的完整/懒加载读取、按父节点增量装载、节点定位、数据空间影响范围与刷新；独占懒加载父节点登记与排队状态。
  * 边界：只经同一蓝图 DataView 读取；共享状态（代次、树已加载标记、选中节点）只经 BlueprintWorkspaceTreeHost 读写。
+ * AI用途：需要全树影响范围时核对装载完整性，按父节点展开时复用懒加载队列。
  */
 import {DataViewFilter, type DataRow, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintRecord, ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model'
@@ -23,6 +24,7 @@ export class BlueprintWorkspaceTreeLoader {
   #lazyParents: Set<string> | undefined
   #lazyFlight: Promise<unknown> = Promise.resolve()
 
+  /** 从树宿主读取当前项目与视图，按本实例管理增量装载。 */
   constructor(private readonly host: BlueprintWorkspaceTreeHost) {}
 
   private get view() {return this.host.view}

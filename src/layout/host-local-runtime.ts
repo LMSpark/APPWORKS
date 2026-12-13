@@ -2,6 +2,7 @@
  * @module app:layout/host-local-runtime
  * 职责：为宿主界面状态（主题开关、项目上下文选择、系统设置与本机缓存列表）装配本地 static-data DataSet 与 PageRuntime，供标准组件按 dataViewKey 绑定。
  * 边界：不持久化、不访问后端、不授予任何业务数据权限；字段编辑经 onFieldEdit 回传宿主状态，宿主状态变化经 write 写回当前行。
+ * AI用途：核对宿主本地字段如何绑定标准组件，以及关闭工作区时应释放的资源。
  */
 import {SparkData, buildDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -18,9 +19,11 @@ export type HostLocalFieldEdit = (field: string, value: unknown) => void
 const VIEW_ID = 'default'
 const LOCAL_PAGE_SIZE = 1000
 
+/** 将宿主界面状态装配为本地场景与页面实例，统一处理字段回传和释放。 */
 export class HostLocalRuntime {
   private writing = false
 
+  /** 将宿主本地数据集、场景标识和页面实例绑定到同一生命周期。 */
   private constructor(
     readonly runtime: PageRuntime,
     private readonly dataSet: DataSet,

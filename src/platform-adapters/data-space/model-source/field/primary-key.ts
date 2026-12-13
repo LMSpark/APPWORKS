@@ -17,6 +17,7 @@ type KeyChange = {
   patch: Record<string, number>
 }
 
+/** 限定主键调整可检查的空间、模型和字段视图。 */
 export type PrimaryKeyScopeInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -27,6 +28,7 @@ export type PrimaryKeyScopeInput = Readonly<{
   workspace?: DataView | undefined
 }>
 
+/** 用目标模型与拟选名称准备主键标记差异，检查工作区是否有效。 */
 export type PrimaryKeyPrepareInput = Readonly<{
   dataSet: DataSet
   targetId: string

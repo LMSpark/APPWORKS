@@ -1,3 +1,9 @@
+<!--
+@module @spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog
+职责：在专用候选视图中分页浏览、筛选并核验选择。
+边界：窗口只返回核验后的原行，业务回填和提交由调用方处理。
+AI用途：检查候选视图租约、只读模式与确认期间的目标变化。
+-->
 <template>
   <RendererDialog :model-value="true" :title="title" width="min(1200px, 94vw)" append-to-body
     :close-disabled="pending" @update:model-value="close">

@@ -108,6 +108,19 @@ describe('validatePageDesignRunGate', () => {
 })
 
 describe('assertPageDesignRunGateAllowed', () => {
+  it.each([
+    {nodeId:'orders-a', implGate:'closed', code:'IMPL_GATE_CLOSED'},
+    {nodeId:'orders-b', implGate:'open', code:'UPSTREAM_CONTRACTS_UNSATISFIED'},
+  ] as const)('identifies the original node without suggesting a local override $nodeId', ({nodeId,implGate,code}) => {
+    const summary = createSummary({nodeId, implGate, meta:{implGate:'open',upstreamContractsSatisfied:true}})
+    const result = evaluatePageDesignMutationToolGate({toolName:'writePageFile',summary})
+    expect(result.code).toBe(code)
+    expect(result.reason).toContain(nodeId)
+    expect(result.fix).toContain('重新读取')
+    expect(result.fix).not.toMatch(/meta|设为/u)
+    expect(() => assertPageDesignRunGateAllowed(summary)).toThrow(nodeId)
+  })
+
   it('throws when impl gate is closed', () => {
     expect(() => assertPageDesignRunGateAllowed(createSummary({ implGate: 'closed' }))).toThrow(/implGate=closed/u)
   })

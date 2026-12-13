@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-app:router/system-page-identity/system-page-identity-resolver
+ * 职责：匹配原生系统页的导航归属、执行范围和路由参数，解析本次调用组件。
+ * 边界：入口来自宿主登记，切域期间不沿用旧身份，路由参数不授予业务权限。
+ * AI用途：排查同路径多节点或伴随页时，核对显式查询条件、宿主节点和场景来源。
+ */
 import type { Component } from 'vue'
 import { shallowRef, type Ref } from 'vue'
 import {
@@ -10,8 +16,10 @@ import {
 import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigationItem } from '../../navigation/runtime-navigation'
 import { SystemPageIdentityPool, type SystemPageInstance } from './system-page-identity-pool'
 
+/** 路由解析器用于区分公开、应用和平台入口的匹配范围。 */
 export type SystemPageIdentityScope = 'public' | 'application' | 'platform'
 
+/** 系统页匹配完成后的导航归属、页面组件和显式参数，保留蓝图与伴随页各自的场景身份。 */
 export type SystemPageIdentityOwner = Readonly<{
   scope: SystemPageIdentityScope
   path: string
@@ -29,6 +37,7 @@ export type SystemPageIdentityOwner = Readonly<{
   component: Component
 }>
 
+/** 宿主登记的实际导航节点与原生组件，附带路径、执行范围和可选伴随页主场景。 */
 export type SystemPageIdentityOwnerInput = Readonly<{
   scope: SystemPageIdentityScope
   path: string
@@ -128,6 +137,7 @@ function applyResolvedOwner(route: RouteLocationNormalizedLoaded, result: Resolv
   route.meta['companionScenarioId'] = result.owner.companionScenarioId
 }
 
+/** 每个 Router 独立维护系统页归属、切换锁和调用实例池，按当前路由选择唯一组件。 */
 export class SystemPageIdentityResolver {
   static readonly #instances = new WeakMap<Router, SystemPageIdentityResolver>()
 
@@ -138,6 +148,7 @@ export class SystemPageIdentityResolver {
   #isProtectedNavigationCurrent: () => boolean = () => true
   #router: Router
 
+  /** 绑定路由器并注册导航确认前的身份解析，在执行范围切换期间阻止旧归属继续生效。 */
   private constructor(router: Router) {
     this.#router = router
     router.beforeResolve((to) => {

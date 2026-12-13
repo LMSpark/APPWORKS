@@ -277,3 +277,59 @@ describe('scenario call inputs reach the formal query owner', () => {
       expect(pool.getPageRuntimeNames()).toEqual([])
     })
 })
+
+it('routes named view inputs only to the selected list and preserves the original values on reload', async () => {
+  const {load, router, http} = fixture()
+  const list = {formid:'LIST', active:false, offset:0, note:'', optional:null}
+  const pool = new PageRuntimePool({
+    pageComponent:defineComponent({render:()=>h('div')}), readNavTree:()=>null, refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'', loadScenario:({scenarioId})=>load(scenarioId),
+    preparePageCall:()=>({scenarioInputs:{META:{shared:'common'}},viewInputs:{'META@Records@default':list},assertCurrent:()=>{}}),
+  })
+  await router.push('/apps/APP/__tool/shared?scenarioId=META')
+  const runtime=pool.getPageRuntime(router.currentRoute.value)!
+  calls.push(runtime)
+  list.formid='changed'
+  await runtime.load()
+  for (const pass of [1,2]) {
+    if (pass===2) await runtime.reload()
+    const target=runtime.resolveView('META@Records@default')!
+    const detail=runtime.resolveView('META@Records@detail')!
+    expect(target.queryContext).toEqual({fixed:'default',shared:'common',formid:'LIST',active:false,offset:0,note:'',optional:null})
+    expect(detail.queryContext).toEqual({fixed:'detail',formid:'configured',shared:'common'})
+    await target.loadFromServer()
+    await detail.loadFromServer()
+    expect(target.rows[0]?.['id']).toBe('LIST')
+    expect(detail.rows[0]?.['id']).toBe('configured')
+  }
+  expect(http.requests).toHaveLength(4)
+})
+
+it('binds two node input declarations to separate invocations of one tool', async () => {
+  const {load} = fixture()
+  const page = defineComponent({render:()=>h('div')})
+  const router = createRouter({history:createMemoryHistory(), routes:['pending','all'].map(nodeId=>({
+    path:`/${nodeId}`, component:page, meta:{type:'config-page',nodeId,blueprintScenarioId:'META',tool:{projectId:'APP',pageId:'shared'}},
+  }))})
+  const pool = new PageRuntimePool({
+    pageComponent:page, readNavTree:()=>null, refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'', loadScenario:({scenarioId})=>load(scenarioId),
+    preparePageCall:route=>({scenarioInputs:{},nodeInputs:{declarations:{
+      formid:{type:'string',fixed:route.meta['nodeId'],viewKey:'META@Records@default'},
+      expanded:{type:'boolean',defaultValue:false},
+    },args:{}},assertCurrent:()=>{}}),
+  })
+  for (const mode of ['pending','all']) {
+    await router.push(`/${mode}`)
+    const runtime=pool.getPageRuntime(router.currentRoute.value)!
+    calls.push(runtime)
+    await runtime.load()
+    expect(runtime.call.pageInputs).toEqual({expanded:false})
+    const list=runtime.resolveView('META@Records@default')!
+    await list.loadFromServer()
+    expect(list.rows[0]?.['id']).toBe(mode)
+    expect(runtime.resolveView('META@Records@detail')?.queryContext['formid']).toBe('configured')
+  }
+  expect(calls[0]?.call.instanceId).not.toBe(calls[1]?.call.instanceId)
+  expect(calls[0]?.resolveView('META@Records@default')?.rows[0]?.['id']).toBe('pending')
+})

@@ -1,0 +1,61 @@
+# 02-03 内部事务与受托管理
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [02 企业（租户）](02-tenant.md) · [策划 §4.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#42-功能清单)
+
+## 目标与边界
+
+按本人权限分别办理内部事务和平台事务，结果各归原目标。共用工作区时，两类事项仍各用自己的执行域、名单、视图和结果。
+
+## 责任与前置
+
+**租户管理负责人** 牵头。同租户准备仅内部、仅受托、两者都有和两者皆无四种入口结果，确认具体管理对象。
+
+上游依据取自[01-01 企业开通与登录](01-01-access.md)、[01-02 平台管理与应用授权](01-02-governance.md)。交付时点见[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[企业接入、会话、目录与配置](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01)、[特殊管理应用运行绑定与本人入口](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-02)、[平台应用逐应用初始委派](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-03)、[企业使用申请、直授、开通与撤销](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [02-03-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-01) <a id="02-03-01"></a> | 企业内部事务 | 企业内部入口、人员与目标事项 | 按本人内部入口分别办理组织、资料、配置和应用使用事项 | 本企业按原对象查办理结果，内部列表只反映内部事务 | 只有受托入口时不得办理内部事项，无管理权的成员也不得办理 |
+| [02-03-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-02) <a id="02-03-02"></a> | 进入平台管理应用 | 绑定租户、管理目标、委派和本人入口 | 核指定租户、特殊应用、本人入口与当前管理目标，受托时再核委派 | 经办人按目标的正式来源办理并在原范围重读结果 | 同租户换人重核。绑定过期停管理入口，内部业务独立判断 |
+
+## 交付与接收
+
+工作区分开装配内部与受托名单、视图、写入和回读。切目标时重核本人及执行范围。
+
+交内部经办人核本企业原对象，交受托经办人核管理目标的原对象。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。
+
+接收与协作节点为[01-02 平台管理与应用授权](01-02-governance.md)、[01-04 运行保障与故障恢复](01-04-operations.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [02-03-01](#02-03-01) 企业内部事务 | [FR-19-04](../../docs/architecture/appworks-functional-requirements.md#fr-19-04) 授权配置和脱敏 <a id="fr-19-04"></a> | 部分 | [permission-design-mutation.ts 89](../../src/platform-adapters/api/platform/permission/design/permission-design-mutation.ts#L89-L99)、[desensitization-rule-page.vue 132](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L132-L154)、[desensitization-rule-page.vue 189](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L189-L215) | 权限设计目标校验和脱敏规则保存回读可定位 | 内部管理人分别核样例、规则持久化、引用绑定和当前查询实际脱敏，管理许可不得转成业务读权 | [G-13](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [02-03-02](#02-03-02) 进入平台管理应用 | [FR-19-02](../../docs/architecture/appworks-functional-requirements.md#fr-19-02) 内部管理和受托管理 <a id="fr-19-02"></a> | 待接 | [system-navigation.ts 67](../../src/platform-adapters/application-access/system-navigation.ts#L67-L71)、[enterprise-regist-manager-page.vue 122](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L122-L132) | 有平台菜单与企业管理对话框。未定位受托关系与本人正式入口共同限制的完整路径 | 核仅内部、仅受托、两者都有和皆无。换管理目标保持运行租户，按目标独立取数据并回读 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+
+## 验收标准
+
+2026-12-13 第十四批（FR-19-02、FR-03-03，1 批）将原企业入口核验延续到应用授权、撤销和模块取消的首次派发，列表重查后旧窗口零写入。原提交的只读核验与新授权分别验证。[应用确认](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L941)及[模块派发](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L751)改前三项均发出写入。改后零写入，列表重查后原应用和模块回执仍可核验。
+
+2026-12-13 第十三批（FR-19-02、FR-03-02，1 批）核平台企业配置的原列表入口。打开后、资格读取中原企业列表重查均不得沿用旧入口派发。已经派发的配置仍归原提交核验。仅覆盖现有管理页面，正式委派和本人入口交集仍待上文运行绑定与初始委派合同核验。[列表刷新反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L316)两处旧入口均由一次写入改为零写入。[配置派发](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L159-L182)限定首次提交，已发原次仍可回读。
+
+2026-12-13 第十二批（FR-19-04，G-13，1 批）核内部脱敏规则样例。原文、正则、模板、分类、匹配方式或样例结果不可读时不使用隐藏或掩码值推算，不提交派生结果。当前查询可读且修改获准时验证保存和新实例消费。[样例维护反例](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L134)原六项不可读场景均发出保存。改后保留编辑、零提交，新增规则按首次匹配保存并在独立实例读取。样例通过不证明业务查询已应用该规则。
+
+同一人分别打开两个入口，在各自目标下查一次办理结果。无任一入口的成员直接访问时两边均拒绝。
+
+### 指定运行租户不随管理目标变化
+
+分别核特殊应用的创建宿主、绑定的运行租户、当前人和目标，再按目标解析数据宿主、正式来源与执行范围。用同一人先办目标 A 后办 B，切换时清除旧选择与旧权限，已派发结果沿原目标核验。核本人有权办理的企业内部申请时，按原申请键和独立审批会话追踪决定，禁止沿用受托管理的名单或许可。
+
+运行绑定仅确定特殊应用的运行位置。涉及受托事务时，另取部署方对领码科技逐平台应用的初始委派回读，并核该应用当前有效委派及本人正式入口。曾转移或解除时不按首次部署关系恢复权限。
+
+验收依据见[特殊管理应用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-02)、[配置生效](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-03)、[组织及人员](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-04)、[使用授权](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-05)。
+
+## 异常与恢复
+
+在指定租户更换人员或管理目标，旧名单、视图和在途回显不能进入新事项。委派欠证只停相应受托启用。平台与企业各补各自依据，恢复前先查当前有效关系和本人入口。

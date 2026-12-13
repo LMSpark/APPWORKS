@@ -16,6 +16,7 @@ export type ScenarioViewSubmission = Readonly<{ text: string; baseline: string |
  * 只用于替换尚未开始且目标资源匹配的拒绝；读回错误、响应丢失或超时不得构造此错误。
  */
 export class ScenarioViewWriteNotAppliedError extends Error {
+  /** 携带资源 ID、明确拒绝代码和说明，供提交方核对本次写入确实未应用。 */
   constructor(readonly resourceId: string, readonly code: string, message: string) {
     super(message)
     this.name = 'ScenarioViewWriteNotAppliedError'

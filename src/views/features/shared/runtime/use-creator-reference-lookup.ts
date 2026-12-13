@@ -54,6 +54,7 @@ export function useCreatorReferenceLookup(options: CreatorLookup) {
         assertSource = original
         const references = visibleReferences(source, options.referenceField)
         if (references.size === 0) return
+        if (users.primaryKey !== 'ID') throw Error('创建人视图缺少正式人员主键 ID')
         const assertCurrent = () => {
           if (!isCurrent()) throw Error('创建人查询已失效')
           original()

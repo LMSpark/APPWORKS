@@ -3,6 +3,7 @@
  * 职责：把单个 DataView 的待提交状态捕获为只读预览/提交捕获，并给出恢复证据、行身份、规则行与领域变化签名；
  * 同时持有与原查询基线对账所需的行键、值比较、脏基线重置。
  * 边界：不派发保存、不校验规则、不接纳回执；写入仅限 rebase 对脏追踪的重置。
+ * AI用途：比较派发前后的行键、变化签名与原查询基线，定位后续输入被误纳入提交的原因。
  */
 
 import {sameQuerySaveValue} from '../../query/query-save-value'
@@ -24,6 +25,7 @@ export type QuerySaveRuleRow = { id: string | number; row: DataRow; created: boo
 
 /** 查询保存的捕获、恢复证据与基线对账委托。 */
 export class QuerySaveCaptureDelegate {
+  /** 从同一视图取得编辑状态和原查询行，供预览与正式捕获共同使用。 */
   constructor(private readonly host: QuerySaveHost) {}
 
   captureQuerySave(ids?: Array<string | number>): DataViewQuerySaveCapture {

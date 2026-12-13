@@ -137,6 +137,37 @@ describe('LoginView on the public login scenario', () => {
   })
 
 
+  it.each(['spark_login_enterprise', 'spark_login_tab'])('keeps login and registration available without %s', async blocked => {
+    const original = Storage.prototype.getItem
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+      if (key === blocked) throw new Error('preference unavailable')
+      return original.call(this, key)
+    })
+    try {
+      const f = await open()
+      await f.click('注册账号')
+      await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+      expect(state.login).not.toHaveBeenCalled()
+    } finally { read.mockRestore() }
+  })
+
+  it('enters the enterprise exactly once even when saving the preference fails', async () => {
+    localStorage.setItem('spark_login_enterprise', 'lingma')
+    const f = await open()
+    await f.type('登录账号', 'alice')
+    await f.type('密码', 'secret1')
+    const original = Storage.prototype.setItem
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'spark_login_enterprise') throw new Error('preference unavailable')
+      original.call(this, key, value)
+    })
+    try {
+      await f.click('登 录')
+      await vi.waitFor(() => expect(state.landing).toHaveBeenCalledOnce())
+      expect(state.login).toHaveBeenCalledOnce()
+    } finally { write.mockRestore() }
+  })
+
   it('hands a confirmed login directly to the enterprise landing before any navigation refresh can close the login page', async () => {
     localStorage.setItem('spark_login_enterprise', 'lingma')
     const f = await open()
@@ -223,8 +254,7 @@ describe('LoginView on the public login scenario', () => {
     await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(0))
   })
 
-  it('keeps the tenant drawer open after an explicit rejection with the non-secret inputs and an empty password', async () => {
-    state.registerEnterprise.mockRejectedValueOnce(new LowcodeApiError(400, '验证码错误'))
+  async function submitTenant() {
     const f = await open()
     await f.click('注册租户')
     const drawer = '.el-drawer'
@@ -237,6 +267,21 @@ describe('LoginView on the public login scenario', () => {
     await f.type('管理员手机号', '13800000000', drawer)
     await f.type('验证码', '000000', drawer)
     await f.click('注册租户', '注册租户')
+    return {f, drawer}
+  }
+
+  it('separates a tenant registration receipt from activation when automatic login fails', async () => {
+    state.login.mockRejectedValueOnce(new LowcodeApiError(500, '企业待审核'))
+    const {f} = await submitTenant()
+    await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith(
+      expect.stringContaining('企业开通状态请向平台核实'), 'warning'))
+    expect(state.registerEnterprise).toHaveBeenCalledOnce()
+    expect(state.login).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the tenant drawer open after an explicit rejection with the non-secret inputs and an empty password', async () => {
+    state.registerEnterprise.mockRejectedValueOnce(new LowcodeApiError(400, '验证码错误'))
+    const {f, drawer} = await submitTenant()
     await vi.waitFor(() => expect(document.body.querySelector(`${drawer} [role="alert"]`)?.textContent).toContain('验证码错误'))
     expect(state.registerEnterprise).toHaveBeenCalledOnce()
     expect(state.login).not.toHaveBeenCalled()
@@ -246,5 +291,59 @@ describe('LoginView on the public login scenario', () => {
     expect(f.input('至少 6 位', scope).value).toBe('')
     const [dataSet] = state.dataSets
     expect(dataSet?.getView('EnterpriseRegistrationRequest')?.rows).toHaveLength(1)
+  })
+  it('preserves a pending registerUser command when reopening the drawer', async () => {
+    state.registerUser.mockRejectedValueOnce(new Error('timeout'))
+    const f = await open()
+    await f.click('注册账号')
+    const drawer = '.el-drawer'
+    await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+    await f.type('企业英文简称', 'lingma', drawer)
+    await f.type('登录账号', 'bob', drawer)
+    await f.type('显示名称', 'Bob', drawer)
+    await f.type('验证邮箱', 'b@example.com', drawer)
+    await f.click('发送验证码')
+    await vi.waitFor(() => expect(f.pageService.showMessage).toHaveBeenCalledWith('验证码已发送','success'))
+    expect(state.sendVerificationCode).toHaveBeenCalledWith({enterpriseName: 'lingma', channel: 'EMAIL', account: 'b@example.com', scene: 'REGISTER'})
+    await f.type('验证码', '123456', drawer)
+    await f.type('至少 6 位', 'secret1', drawer)
+    await f.type('再次输入密码', 'secret1', drawer)
+    await f.click('注册')
+    const pending = () => expect(document.body.querySelector(drawer)?.textContent).toContain('返回登录')
+    await vi.waitFor(pending)
+    await f.click('返回登录', '注册账号')
+    await vi.waitFor(() => expect(f.wrapper.findComponent(RendererDrawer).props('modelValue')).toBe(false))
+    await f.click('注册账号')
+    await vi.waitFor(() => expect(f.wrapper.findComponent(RendererDrawer).props('modelValue')).toBe(true))
+    await vi.waitFor(pending)
+    expect(state.registerUser).toHaveBeenCalledOnce()
+    expect(state.login).not.toHaveBeenCalled()
+  })
+  it('preserves a pending registerEnterprise command when reopening the drawer', async () => {
+    state.registerEnterprise.mockRejectedValueOnce(new Error('timeout'))
+    const {f, drawer} = await submitTenant()
+    const pending = () => expect(document.body.querySelector(drawer)?.textContent).toContain('返回登录')
+    await vi.waitFor(pending)
+    await f.click('返回登录', '注册租户')
+    await vi.waitFor(() => expect(f.wrapper.findComponent(RendererDrawer).props('modelValue')).toBe(false))
+    await f.click('注册租户')
+    await vi.waitFor(() => expect(f.wrapper.findComponent(RendererDrawer).props('modelValue')).toBe(true))
+    await vi.waitFor(pending)
+    expect(state.registerEnterprise).toHaveBeenCalledOnce()
+    expect(state.login).not.toHaveBeenCalled()
+  })
+})
+
+describe('enterprise preference and current directory', () => {
+  it.each(['absent', 'unavailable'])('does not prefill an unverified enterprise when %s', async mode => {
+    localStorage.setItem('spark_login_enterprise', 'old-enterprise')
+    if (mode === 'unavailable') state.listEnterprises.mockRejectedValueOnce(new Error('目录不可达'))
+    const f = await open()
+    const [ds] = state.dataSets
+    expect(ds?.getView('LoginRequest')?.rows[0]?.['enterpriseName']).toBe('')
+    await f.click('注册账号')
+    await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+    expect(ds?.getView('UserRegistrationRequest')?.rows[0]?.['enterpriseName']).toBe('')
+    expect(state.login).not.toHaveBeenCalled()
   })
 })

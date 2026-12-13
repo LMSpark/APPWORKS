@@ -6,6 +6,7 @@
  */
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 
+/** 用版本号和文件名共同定位的历史文件身份。 */
 export type FileSnapshotIdentity = Readonly<{version: number; fileName: string; snapshotFileName: string}>
 
 export function formatFileSnapshotName(version: number, fileName: string): string {

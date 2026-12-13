@@ -234,12 +234,17 @@ describe('SPARK sparse row permission parity', () => {
     expect(permission.allowDelete()).toBe(write === 'allowed')
   })
 
-  it('matches reference Boolean deletion and string-only channel members', () => {
+  it('rejects string deletion flags and keeps string-only channel members', () => {
     const permission = new DataSpaceRowPermission({ row: { lingma_sys_params: {
       r: [12, null], e: ['name', false], h: 'name', m: null, d: 'false',
     } } })
     expect(permission.fieldAccess('name')).toMatchObject({ read: 'visible', write: 'allowed', required: false })
-    expect(permission.allowDelete()).toBe(true)
+    expect(permission.allowDelete()).toBe(false)
+  })
+
+  it.each([true, false, undefined, null, 'true', 'false', 1, 0])('requires explicit deletion permission %s', d => {
+    const context = queryContext([{id: 1, lingma_sys_params: {d, e: ['name'], c: true}}])
+    expect(context.deleteActionState(1)).toBe(d === true ? 'enabled' : 'hidden')
   })
 
   it('captures permission sets so later row edits cannot change the baseline', () => {

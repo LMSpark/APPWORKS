@@ -48,6 +48,7 @@ export class NativePageRuntimeSession {
   #key: string | undefined = undefined
   readonly #binder: NativePageRuntimeBinder | undefined
 
+  /** 接收宿主可选的运行实例绑定函数，创建会话时尚未打开页面。 */
   constructor(binder?: NativePageRuntimeBinder) {
     this.#binder = binder
   }

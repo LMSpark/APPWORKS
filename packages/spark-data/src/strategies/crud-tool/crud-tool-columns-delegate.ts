@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-columns-delegate
  * 职责：DataSetCrudTool 列结构读写与重命名/删除引用校验。
+ * 边界：维护表列定义，不负责修改服务模型或替代行数据保存。
+ * AI用途：检查列改名或移除前需要核对的引用。
  */
 
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
@@ -42,6 +44,7 @@ type CrudToolColumnsHost = Readonly<{
 
 /** DataSetCrudTool 列 CRUD 委托。 */
 export class CrudToolColumnsDelegate {
+  /** 绑定可定位目标表和列引用的工具宿主。 */
   constructor(private readonly host: CrudToolColumnsHost) {}
 
   listColumns(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataColumn[] {

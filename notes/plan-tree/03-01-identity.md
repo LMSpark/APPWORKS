@@ -1,0 +1,63 @@
+# 03-01 应用登记、配置与生命周期
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [03 应用](03-application.md) · [策划 §5.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#52-功能清单)
+
+## 目标与边界
+
+创建归属可查，每个使用范围能核实当前版本、配置和历史处置。应用定义只有一个创建宿主。运行企业、业务数据的宿主和共享范围另外确定。
+
+## 责任与前置
+
+**应用产品负责人** 牵头。核建设意图、登记资格及创建归属，逐项说明配置适用范围和生效时点。
+
+上游依据取自[01-01 企业开通与登录](01-01-access.md)。交付时点见[需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02)、[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08)。
+
+适用条件见[维度、字典及历史引用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-06)、[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)、[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [03-01-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-01-01) <a id="03-01-01"></a> | 应用创建与维护 | 创建意图、目标宿主、状态变更决定 | 核创建宿主后登记正式身份，按决定办理变更、启停、恢复与退役 | 各使用企业查应用状态、在办处置、共享引用和历史安排 | 未绑定意图不可作为正式应用，退役决定不能自动清空业务数据 |
+| [03-01-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-01-02) <a id="03-01-02"></a> | 应用配置 | 应用、配置项、版本和适用企业 | 逐项标明所属应用、适用范围、修改内容、版本和生效条件 | 原应用查本次回执与重读结果，各适用企业从实际调用核值 | 并发冲突不静默覆盖。检查企业配置及另一应用未被连带修改 |
+
+## 交付与接收
+
+<a id="w-08"></a>
+
+应用登记保存定义归属，配置按项核来源和适用企业，运行时对照启用版本。回退定义前另核业务数据处置。
+
+交建设人员正式应用身份，交使用企业发布状态和适用配置，交运维各企业、在办与历史的影响清单。
+
+实现分工见[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)。
+
+接收与协作节点为[03-03 蓝图节点与导航](03-03-blueprint.md)、[02-02 应用使用与资源共享](02-02-app-use.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 173](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L173-L183)、[application-create-main.ts 29](../../src/views/features/application/application-manager/model/application-create-main.ts#L29-L35)、[application-owner-relation.ts 26](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L26) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-01-02](#03-01-02) 应用配置 | 策划补充 | 部分 | [project-settings.ts 62](../../src/services/project/project-settings.ts#L62-L67)、[enterprise-config-readback.ts 105](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L105) | 能定位本地界面偏好和企业配置，尚不能证明应用共用配置与企业差异项的正式合成 | 按业务决定补作用范围、优先级及生效版本，验证未设、显式空、零和 false，禁止本地偏好冒充正式应用配置 | — |
+
+## 验收标准
+
+建设人按原登记取得正式应用。两家企业分别核版本、配置与可用性，按实际改变的定义说明旧记录、共享引用和在办事项怎样接续。
+
+### 配置变更由谁复验
+
+以 A、B 各自使用 X，A 另用 Y 为对照。核[配置来源](../../docs/architecture/appworks-project-planning/appworks-business-dataflow-design.md#41-各自维护逐项判定)及版本、适用人群与开始生效的时点，再按下表验证。每笔同时记录原次依据、独立重读和页面实收值。
+
+| 实际改项 | 应当核对 | 不应发生 |
+| --- | --- | --- |
+| A 的企业配置 | A 的 X、Y 中确实消费该项的入口或页面 | B 的企业配置被改，默认应用替代本人许可 |
+| X 的共同配置 | A、B 对 X 的适用范围分别重开，允许两边按同一正式来源生效 | 把共同配置认成跨企串用，或让 Y 采用 X 的规则 |
+| 仅对 B 生效的 X 配置 | 只有已确认存在这种配置项时才验 B 的 X、旧调用和新调用 | 默认让 B 覆盖共同配置，或连带改变 A 的 X 和 Y |
+
+同项多源有效却无裁决规则时报告冲突。分别试缺项、读取失败、有效空值、并发同值写入与切企迟到。只暂停依赖未决配置的功能。
+
+验收依据见[配置生效](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-03)、[应用生命周期](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-07)。
+
+## 异常与恢复
+
+分别模拟启停、恢复、切版本和退役。无历史处置决定时保留原记录与引用，不擅自迁移或删除。发布方确认新旧语义、迁移决定与实际结果。恢复后按企业重验已开和新开页面。

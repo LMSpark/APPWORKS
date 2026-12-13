@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/array/array-session
  * 职责：已有数组的名称、表头、数据成员及正式引用差异共同保存与核验（无独立命令类 FSM）。
  * 边界：原DataView持有正式数据与权限；局部表头只承载未确认输入，不重置已有字段属性。
+ * AI用途：调整数组表头时核对成员与正式引用差异，结果未知时按原批核验。
  */
 import {RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
@@ -39,9 +40,11 @@ export type ArrayDefinitionChange = {
   references:readonly ModelNameChange[]
 }
 
+/** 数组编辑的保存、未知、回读与差异状态。 */
 export type ArrayEditStatus = 'idle' | 'saving' | 'unknown' | 'readback' | 'different' | 'configuration'
 
 
+/** 分派前检查数组编辑域，通知宿主本次写入已经发出。 */
 export type ArraySessionLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void
@@ -50,6 +53,7 @@ export type ArraySessionLifecycle = Readonly<{
   prepareRename(change: ArrayDefinitionChange): Promise<ModelRenameFilePlan>
 }>
 
+/** 跟踪原数组身份、待核对的成员和保存进度。 */
 export type ArraySessionFlow = {
   status: ArrayEditStatus
   identity: string
@@ -66,6 +70,7 @@ export type ArraySessionFlow = {
   referenceSnapshot: string
 }
 
+/** 关联数组模型、列定义与成员编辑所用的原元数据视图。 */
 export type ArraySessionHost = {
   readonly dataSet: DataSet
   readonly targetId: string
@@ -82,6 +87,7 @@ export type ArraySessionHost = {
 
 type ArrayPlan = ReturnType<typeof arrayPlan>
 
+/** 以目标空间和元数据集建立数组编辑上下文。 */
 export type ArraySessionHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -611,6 +617,7 @@ function arrayRelease(host: ArraySessionHost): void {
   if(arrayGetState(host).pending)throw new Error('数组修改尚未结束，不能释放')
   host.dependencies?.release();host.dependencies=undefined;host.views.splice(2)
 }
+/** 查询表头、编辑成员和核验原数组提交的调用入口。 */
 export type ArrayEditHandle = {
   getState(): ReturnType<typeof arrayGetState>
   headers(): ReturnType<typeof arrayHeaders>

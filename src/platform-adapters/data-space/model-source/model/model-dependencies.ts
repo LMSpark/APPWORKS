@@ -8,6 +8,7 @@ import {RequestState, type DataRow, type DataSet, type DataView, type DataViewFi
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 按模型与具体结构操作确定需要核查的依赖范围。 */
 export type ModelDependenciesInput = Readonly<{
   dataSet: DataSet
   targetId: string

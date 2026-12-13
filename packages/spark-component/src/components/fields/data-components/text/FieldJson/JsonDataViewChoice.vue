@@ -1,6 +1,8 @@
 <!--
 @module @spark-appworks/spark-component:components/fields/data-components/text/FieldJson/JsonDataViewChoice
-FieldJson内部的标量及原生标量数组选项控件，复用同一DataView选项解析，不查询、编辑选项记录或保存数据。
+职责：在 JSON 字段内展示标量及原生标量数组候选。
+边界：复用绑定视图的选项，不查询或保存候选记录。
+AI用途：核对原生类型、选项是否禁用及候选变化后的选择有效性。
 -->
 <template>
   <p v-if="state.error" role="alert">{{ state.error }}</p>

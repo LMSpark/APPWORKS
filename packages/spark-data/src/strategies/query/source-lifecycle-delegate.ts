@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query/source-lifecycle-delegate
  * 职责：封装查询资源来源生命周期入口，委托 DataViewSource 执行预览、历史与采用。
  * 边界：不持有视图草稿，不替代查询结果；身份校验由宿主提供。
+ * AI用途：追踪来源预览、历史查询与采用操作如何由视图转交资源来源。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -24,6 +25,7 @@ type SourceLifecycleHost = Readonly<{
 
 /** 查询资源来源生命周期委托。 */
 export class SourceLifecycleDelegate {
+  /** 使用宿主提供的来源身份与生命周期入口，避免在委托内另存来源版本。 */
   constructor(private readonly host: SourceLifecycleHost) {}
 
   private sourceLifecycle(): DataViewSource {

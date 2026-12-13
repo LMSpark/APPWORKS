@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-source-input
+ * @module @spark-appworks/spark-data:query/formal-owner/request/source-input
  * 职责：将正式来源入参映射应用到一次已捕获的业务输入。
  * 边界：只执行明确的输入引用和JSON常量，不模拟服务端系统值或身份。
  * AI用途：保留输入类型、映射优先级和同次取值快照，拒绝无执行合同的函数。

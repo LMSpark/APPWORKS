@@ -1,3 +1,9 @@
+/**
+ * @module app:lowcode/data-space/layout
+ * 职责：读取设计场景的历史布局并检查请求作用域。
+ * 边界：仅按单段空间标识读取 SysForm 文件，不保存布局或模型。
+ * AI用途：兼容读取旧画布时使用绑定应用的读取器，仅将原作用域文件不存在解释为空。
+ */
 import * as LowcodePlatform from '@/platform-adapters/api'
 import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
 const designScenarioId = LowcodePlatform.DATA_SPACE_DESIGN_FORM_KEY

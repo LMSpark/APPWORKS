@@ -8,6 +8,7 @@ import type {DataView} from '../data-view/data-view'
 import type {DataColumn, DataRow, QueryParams} from '../types'
 import {DataViewLocalQuery} from './data-view-local-query'
 
+/** 静态数组查询须返回的视图结果，沿用绑定执行器的读取合同。 */
 type QueryResult=Awaited<ReturnType<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>
 
 /** 数组定义的只读查询快照；每个命名视图独立分页、过滤和选择。 */

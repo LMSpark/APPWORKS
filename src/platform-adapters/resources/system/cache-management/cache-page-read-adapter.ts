@@ -2,14 +2,17 @@
  * @module app:lowcode/resources/system/cache-management/cache-page-read-adapter
  * 职责：将缓存来源分页映射到原正式读取，并实际探测下一页。
  * 边界：不读取角色、不保存缓存值、不持有页面行数组或权限副本；只返回原查询结果。
+ * AI用途：按原分类和页大小读取缓存并探测下一页，识别过期查询。
  */
 import type {DataSpaceModelReadAdapter} from '@spark-appworks/spark-data'
 
 /** 正式场景、模型ID与查询名称共同定位一个缓存列表来源。 */
 type CachePageIdentity=Readonly<{scenarioId:string;modelId:string;modelName:string}>
+/** 将缓存分页与下一页探测限制在原模型和同一次查询输入内。 */
 export class CachePageReadAdapter implements DataSpaceModelReadAdapter{
  readonly kind='paged-read'
  readonly #identity:CachePageIdentity
+ /** 固定场景和模型身份，避免后续配置变动改指查询。 */
  constructor(identity:CachePageIdentity){this.#identity=Object.freeze({...identity})}
  async execute(input:Parameters<DataSpaceModelReadAdapter['execute']>[0]):ReturnType<DataSpaceModelReadAdapter['execute']>{
   const {view,params,read}=input,identity=this.#identity,model=view.dataTable?.modelBinding

@@ -1,8 +1,8 @@
 /**
  * @module app:services/project-planning-attachments
- * 职责：提供项目策划文档附件上传能力，只返回附件引用和元数据，不把正文带回前端。
- * 边界：附件正文由后端在 LLM turn 内临时解析注入，前端只持有 planningAttachmentRef。
- * AI用途：排查 Word 需求文档到 projectPlanning 的数据链路时，从本模块确认上传契约。
+ * 职责：识别 DOCX 策划附件并声明预期的上传输入和引用结果。
+ * 边界：当前上传入口直接拒绝，尚缺写前镜像、原次日志、回读和补偿合同。
+ * AI用途：核对附件引用所需字段，不能据文件识别成功认定模型已收到附件。
  */
 
 export type ProjectPlanningAttachmentUploadResult = Readonly<{
@@ -14,6 +14,7 @@ export type ProjectPlanningAttachmentUploadResult = Readonly<{
   updatedAt?: string
 }>
 
+/** 指定目标项目和本地文件的上传意图，当前入口拒绝派发。 */
 export type UploadProjectPlanningAttachmentCommand = Readonly<{
   projectId: string
   file: File

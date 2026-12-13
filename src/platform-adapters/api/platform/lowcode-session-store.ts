@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/lowcode-session-store
+ * 职责：读取、校验和保存当前会话的持久化数据。
+ * 边界：检测到损坏记录时报告格式异常，不能用旧应用信息重建认证状态。
+ * AI用途：核对登录恢复、令牌更新及退出时的会话生命周期。
+ */
+/**
  * 低代码会话持久化：内存缓存 + 可选 storage 后端。
  * 持久化 JSON 结构须与 {@link LowcodeSession} 一致；解析失败 fail-fast，不静默降级。
  */
@@ -11,8 +17,11 @@ const DEFAULT_SESSION_KEY = 'spark_lowcode_session'
 
 /** 会话 storage 契约；与 Web Storage 键值语义一致。 */
 export type LowcodeSessionStorage = Readonly<{
+  /** 读取指定键的持久化内容。 */
   getItem(key: string): string | null
+  /** 替换指定键的整份会话。 */
   setItem(key: string, value: string): void
+  /** 移除指定键的会话。 */
   removeItem(key: string): void
 }>
 
@@ -20,12 +29,15 @@ export type LowcodeSessionStorage = Readonly<{
 export type LowcodeSessionStoreOptions = Readonly<{
   /** 执行身份变化时清理其运行资源；刷新同身份令牌不触发。 */
   onScopeChange?: () => void
+  /** 各实例通过同一存储对象观察写入。 */
   storage?: LowcodeSessionStorage
+  /** 不同登录域使用独立存储键。 */
   sessionKey?: string
 }>
 
 /** 仅指已读取的持久化会话无法通过 JSON 或身份字段校验。 */
 export class LowcodePersistedSessionError extends LowcodeApiError {
+  /** 保留本地会话记录无法解析或校验失败的原因。 */
   constructor(message: string) {
     super(0, message)
     this.name = 'LowcodePersistedSessionError'
@@ -86,9 +98,14 @@ function parseSession(value: unknown): LowcodeSession {
   }
 }
 
-/**
- * 低代码会话读写；get 首次命中 storage 后写入内存，后续读内存副本。
- */
+/** 仅在共享同一存储对象的实例间标记登录代次，不保存会话或凭据。 */
+type SessionStamp = Readonly<{
+  /** 同一次登录的续期沿用原代次，存量会话初次恢复时允许为空。 */
+  epoch: symbol | undefined
+}>
+const sessionEpochs = new WeakMap<LowcodeSessionStorage, Map<string, SessionStamp>>()
+
+/** 会话内容按存储变化重新读取，登录代次与同身份续期分开处理。 */
 export class LowcodeSessionStore {
   private readonly storage: LowcodeSessionStorage | undefined
   private readonly sessionKey: string
@@ -96,8 +113,63 @@ export class LowcodeSessionStore {
   private executionRevision = 0
   private readonly onScopeChange: (() => void) | undefined
 
-  public get revision(): number { return this.executionRevision }
+  /** 已读取的原始内容用于识别其他实例写入的续期结果。 */
+  private observedRaw: string | null | undefined
+  /** 区分内容相同的两次登录。 */
+  private observedStamp: SessionStamp | undefined
 
+  /** 当前请求检查前同步同一存储键上的登录变化。 */
+  public get revision(): number {
+    this.syncStorage()
+    return this.executionRevision
+  }
+
+  /** 多次写入可能合并为一次观察，须用最终持久化的主体核对原登录范围。 */
+  private matchesLogin(raw: string): boolean {
+    if (!this.observedRaw) return false
+    try {
+      const previous = this.memorySession ?? parseSession(JSON.parse(this.observedRaw))
+      const current = parseSession(JSON.parse(raw))
+      return previous.identity.userId === current.identity.userId
+        && previous.identity.enterpriseId === current.identity.enterpriseId
+        && previous.enterprise.id === current.enterprise.id
+    } catch {
+      // 非法内容先废止旧请求，get() 仍按原合同报告具体格式错误。
+      return false
+    }
+  }
+
+  /** 放弃旧的内存对象，正在执行的刷新也必须重新核对原对象。 */
+  private syncStorage(): void {
+    if (!this.storage) return
+    const raw = this.storage.getItem(this.sessionKey)
+    const stamp = sessionEpochs.get(this.storage)?.get(this.sessionKey)
+    const changed = this.observedRaw !== undefined && (this.observedStamp?.epoch !== stamp?.epoch
+      || (raw !== this.observedRaw && (stamp === this.observedStamp || raw === null || !this.matchesLogin(raw))))
+    if (changed || this.observedRaw !== raw) this.memorySession = null
+    this.observedRaw = raw
+    this.observedStamp = stamp
+    if (changed) this.invalidate()
+  }
+
+  /** 每次写入都更新标记，仅登录边界变化时更新代次。 */
+  private publishEpoch(changed: boolean): void {
+    if (this.storage) {
+      const epochs = sessionEpochs.get(this.storage) ?? new Map<string, SessionStamp>()
+      this.observedStamp = {epoch: changed ? Symbol() : this.observedStamp?.epoch}
+      epochs.set(this.sessionKey, this.observedStamp)
+      sessionEpochs.set(this.storage, epochs)
+    }
+    if (changed) this.invalidate()
+  }
+
+  /** 令原请求失效，并通知宿主释放原执行域缓存。 */
+  private invalidate(): void {
+    this.executionRevision += 1
+    this.onScopeChange?.()
+  }
+
+  /** 按存储配置隔离本次会话的读取、更新和清除。 */
   public constructor(options: LowcodeSessionStoreOptions = {}) {
     this.onScopeChange = options.onScopeChange
     this.storage = options.storage
@@ -106,8 +178,9 @@ export class LowcodeSessionStore {
 
   /** 读取当前会话；无数据返回 null，JSON 或字段非法时抛 LowcodePersistedSessionError。 */
   public get(): LowcodeSession | null {
+    this.syncStorage()
     if (this.memorySession !== null) return this.memorySession
-    const raw = this.storage?.getItem(this.sessionKey)
+    const raw = this.observedRaw
     if (raw === undefined || raw === null) return null
     let parsed: unknown
     try {
@@ -122,20 +195,22 @@ export class LowcodeSessionStore {
   /** 保存会话到内存与 storage（若已配置）。 */
   public save(session: LowcodeSession): void {
     const previous = this.memorySession
-    if (previous?.identity !== session.identity || previous.enterprise !== session.enterprise) {
-      this.executionRevision += 1
-      this.onScopeChange?.()
+    const changed = previous?.identity !== session.identity || previous.enterprise !== session.enterprise
+    if (this.storage) {
+      const raw = JSON.stringify(session)
+      this.storage.setItem(this.sessionKey, raw)
+      this.observedRaw = raw
     }
     this.memorySession = session
-    this.storage?.setItem(this.sessionKey, JSON.stringify(session))
+    this.publishEpoch(changed)
   }
 
   /** 清空内存与 storage 中的会话。 */
   public clear(): void {
-    this.executionRevision += 1
-    this.onScopeChange?.()
-    this.memorySession = null
     this.storage?.removeItem(this.sessionKey)
+    this.observedRaw = null
+    this.memorySession = null
+    this.publishEpoch(true)
   }
 
   /** 是否仍视为已认证；以 refreshExpiresAt 为准，access token 过期不单独判定。 */

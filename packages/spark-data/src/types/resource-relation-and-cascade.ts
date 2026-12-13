@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/resource-relation-and-cascade
+ * 职责：定义稳定资源关系、查询输入级联和字段联动状态。
+ * 边界：资源关系不自动触发级联，值传递不授予目标权限。
+ * AI用途：核对联动两端地址、输入字段及运行状态。
+ */
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 import type { DataRow } from './foundation'
 
@@ -23,6 +29,7 @@ export type DataResourceRelationFieldMapping = Readonly<{
   childResourceField: string
 }>
 
+/** 两个资源间稳定的关系定义，独立于运行时级联触发。 */
 export type DataResourceRelation = {
   /** AppWorks 关系身份；外部适配关系应提供稳定值。 */
   relationId?: string
@@ -126,6 +133,7 @@ export type DataViewQueryCascade = {
   autoLoad?: boolean
 }
 
+/** 由父输入和子字段目标组成的显式字段联动规则。 */
 export type DataViewFieldCascade = Readonly<{
   kind: 'field'
   cascadeId: string
@@ -145,12 +153,14 @@ export type DataViewFieldCascade = Readonly<{
 /** 同一持久关系域中的两种独立运行语义。 */
 export type DataViewCascade = DataViewQueryCascade | DataViewFieldCascade
 
+/** 数据集中定位字段级联端点的视图与字段地址。 */
 export type DataViewFieldCascadeAddress = Readonly<{
   tableName: string
   viewId: string
   field: string
 }>
 
+/** 一次字段级联的运行状态，供消费者判断输入和选项是否可用。 */
 export type DataViewFieldCascadeState = Readonly<{
   status: 'idle' | 'loading' | 'ready' | 'error'
   options: readonly DataRow[]

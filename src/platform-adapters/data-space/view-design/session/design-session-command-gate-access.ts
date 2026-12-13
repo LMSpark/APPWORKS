@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-command-gate-access
+ * 职责：从当前会话取得命令需要的状态与引用。
+ * 边界：读取实时状态，不复制编辑会话。
+ * AI用途：判断命令是否可继续时取当前文件与编辑句柄。
+ */
 import type { InputParameterEditHost } from '../../input-parameters/input-parameter-session'
 import type { SourceInputHandle } from '../../model-source/source/source-input-session'
 import type { ModelEditSession } from '../../model-source/model/model-edit-session'
@@ -15,6 +21,7 @@ import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceCascadeMetadata } from '../cascade-metadata'
 import type { DataColumn, DataSet } from '@spark-appworks/spark-data'
+/** 命令执行时读取的会话存活状态、定义文件和当前编辑数据。 */
 export type DesignSessionCommandGateState = {
   get disposed(): boolean
   get file(): ScenarioViewFile | null
@@ -42,6 +49,7 @@ export type DesignSessionCommandGateState = {
   set metadataSave(value: Readonly<{intent: symbol; batchId: string}> | undefined)
 }
 
+/** 供命令复用的元数据、视图元数据与会话服务引用。 */
 export type DesignSessionCommandGateRefs = Readonly<{
   metadata: LowcodeDataSpaceMetadata
   viewMetadata: LowcodeDataSpaceViewMetadata
@@ -112,4 +120,5 @@ export function createDesignSessionCommandGateAccess(state: DesignSessionCommand
   }
 }
 
+/** 在命令执行时读取当前状态和编辑引用的访问入口。 */
 export type DesignSessionCommandGateAccess = ReturnType<typeof createDesignSessionCommandGateAccess>

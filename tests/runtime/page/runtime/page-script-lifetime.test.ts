@@ -67,7 +67,8 @@ describe('page script call lifetime', () => {
    pageRoute: {path: '/', fullPath: '/', name: null, params: {}, query: {}, hash: ''}, pageContainer: ref(null), pageService: service})
   try {
    expect(context.$page.getDataSet('DESIGN')).toBe(dataSet)
-   expect(Object.keys(context.$page).sort()).toEqual([...Object.keys(service), 'getDataSet', 'resolveView', 'invokeHostCommand'].sort())
+   expect(context.$page.inputs).toEqual({})
+   expect(Object.keys(context.$page).sort()).toEqual([...Object.keys(service), 'inputs', 'getDataSet', 'resolveView', 'invokeHostCommand'].sort())
    await expect(context.$page.invokeHostCommand('edit')).rejects.toThrow('PAGE_HOST_COMMAND_UNAVAILABLE')
    controller.abort()
    expect(() => context.$page.getDataSet('DESIGN')).toThrow('PAGE_RUNTIME_STALE')
@@ -121,4 +122,31 @@ describe('page script call lifetime', () => {
   expect(notify).not.toHaveBeenCalled()
   runtime.dispose()
  })
+})
+
+it('isolates declared inputs for scripts sharing one page across two nodes', async () => {
+  const loadScenario=vi.fn()
+  async function open(mode:string) {
+    const tool=new PageTool({pageId:'orders'})
+    tool.markLoaded()
+    const runtime=new PageRuntime({tool,scenarioIds:[],loadScenario,nodeInputs:{
+      declarations:{mode:{type:'string',fixed:mode},filters:{type:'array'}},args:{filters:[0,false,null]},
+    }})
+    await runtime.load()
+    const context=buildPageContext({pageRuntime:runtime,signal:new AbortController().signal,pageContainer:ref(null),
+      pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{mode:'untrusted'},hash:''},pageService:service})
+    const functions=compileFunctions('var read = function() { return $page.inputs.mode }; var filters = function() { return $page.inputs.filters }',context)
+    return {runtime,read:functions['read']!,filters:functions['filters']!}
+  }
+  const pending=await open('pending'), all=await open('all')
+  try {
+    expect(pending.read()).toBe('pending')
+    expect(all.read()).toBe('all')
+    expect(pending.filters()).toEqual([0,false,null])
+    expect(Object.isFrozen(pending.filters())).toBe(true)
+    pending.runtime.dispose()
+    expect(()=>pending.read()).toThrow('PAGE_RUNTIME_STALE')
+    expect(all.read()).toBe('all')
+    expect(loadScenario).not.toHaveBeenCalled()
+  } finally { pending.runtime.dispose(); all.runtime.dispose() }
 })

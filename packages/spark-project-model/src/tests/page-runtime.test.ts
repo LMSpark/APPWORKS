@@ -205,6 +205,34 @@ describe('PageRuntime lifecycle',()=>{
     expect(runtime.isDirty).toBe(false)
     runtime.dispose()
   })
+  it.each(['pending', 'idle', 'unknown', 'dispose'])('isolates content observers during %s', async phase => {
+    const runtime=new PageRuntime({tool:tool(),scenarioIds:['design'],loadScenario:async id=>data(id)})
+    await runtime.load()
+    const content=runtime.getContent('design@DS-1')
+    content.acceptRead('old')
+    const seen:string[]=[]
+    runtime.onContentChange(()=>{
+      if(phase==='dispose') runtime.dispose()
+      if(content.status===phase) throw new Error('renderer failed')
+    })
+    runtime.onContentChange(()=>seen.push(content.status))
+    content.subscribe(()=>{if(content.status===phase) throw new Error('editor failed')})
+    const run=vi.fn(async()=>{if(phase==='unknown')throw new Error('original failure')})
+    const result=content.startWrite({kind:'save',submitted:'new',expectedContent:'old',run})
+    if(phase==='dispose'){
+      await expect(result).rejects.toThrow('PAGE_CONTENT_DISPOSED')
+      expect(run).not.toHaveBeenCalled()
+      return
+    }
+    if(phase==='unknown') await expect(result).rejects.toThrow('original failure')
+    else await result
+    expect(run).toHaveBeenCalledOnce()
+    expect(seen).toEqual(['pending',phase==='unknown'?'unknown':'idle'])
+    expect(content.baseline).toBe(phase==='unknown'?'old':'new')
+    expect(content.isDirty).toBe(phase==='unknown')
+    runtime.dispose()
+  })
+
   it('settles a host write after a renderer leaves and preserves an unknown result', async()=>{
     const runtime=new PageRuntime({tool:tool(),scenarioIds:['design'],loadScenario:async id=>data(id)})
     await runtime.load()
@@ -424,5 +452,58 @@ describe('capturePageRuntimeCall', () => {
     await runtime.reload(); expect(unsignalled()).toBe(false)
     const reloaded = capturePageRuntimeCall(runtime); expect(reloaded()).toBe(true)
     runtime.dispose(); expect(reloaded()).toBe(false)
+  })
+})
+
+describe('named view inputs', () => {
+  it.each(['Orders@list', '#A@Orders@list', 'B@Orders@list', 'A@Orders@ list'])('rejects invalid or undeclared %s', key => {
+    expect(() => new PageRuntime({pageId:'orders', scenarioIds:['A'], viewInputs:{[key]:{active:false}},
+      loadScenario:async id => data(id)})).toThrow(/viewInputs/)
+  })
+
+  it('rejects a view input overriding a shared scenario value', () => {
+    expect(() => new PageRuntime({pageId:'orders', scenarioIds:['A'], scenarioInputs:{A:{tenant:'A'}},
+      viewInputs:{'A@Orders@list':{tenant:'B'}}, loadScenario:async id => data(id)})).toThrow(/viewInputs/)
+  })
+
+  it('disposes a deferred dataset missing its required view without disturbing the main dataset', async () => {
+    const main=data('A'), other=data('B')
+    const runtime=new PageRuntime({pageId:'orders', scenarioIds:['A','B'], deferredScenarioIds:['B'],
+      viewInputs:{'B@Orders@list':{active:false}}, loadScenario:async id => id==='A'?main:other})
+    await runtime.load()
+    await expect(runtime.ensureScenarioLoaded('B')).rejects.toThrow(/B@Orders@list/)
+    expect(other.destroyed).toBe(true)
+    expect(runtime.getDataSet('A')).toBe(main)
+    runtime.dispose()
+  })
+})
+
+describe('node input declarations', () => {
+  const declarations = {
+    mode:{type:'string', fixed:'pending'}, limit:{type:'number', defaultValue:10},
+    enabled:{type:'boolean', required:true}, note:{type:'string', nullable:true, defaultValue:'default'},
+    tags:{type:'array'}, optional:{type:'string'},
+  } as const
+  const open = (args:Record<string,unknown>) => new PageRuntime({pageId:'orders', scenarioIds:[],
+    nodeInputs:{declarations, args}, loadScenario:async id => data(id)})
+  it.each([{mode:'all',enabled:true},{mode:'pending',enabled:true},{enabled:true, extra:1},{},
+    {enabled:0},{enabled:true,limit:null},{enabled:true,limit:'0'}])('rejects conflicting node inputs %o', args => {
+    expect(() => open(args)).toThrow(/nodeInputs/)
+  })
+  it('checks the target of an omitted optional input before loading', () => {
+    expect(() => new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:async id=>data(id),
+      nodeInputs:{declarations:{limit:{type:'number',viewKey:'A@Orders@list'}},args:{}}})).toThrow(/viewInputs/)
+  })
+  it('distinguishes missing values from false, zero, empty string, empty collection and null', async () => {
+    const tags:string[]=[]
+    const runtime=open({enabled:false,limit:0,note:'',tags})
+    tags.push('later')
+    await runtime.load()
+    expect(runtime.call.pageInputs).toEqual({mode:'pending',enabled:false,limit:0,note:'',tags:[]})
+    expect(Object.isFrozen(runtime.call.pageInputs?.['tags'])).toBe(true)
+    runtime.dispose()
+    const defaults=open({enabled:true,note:null})
+    expect(defaults.call.pageInputs).toEqual({mode:'pending',enabled:true,limit:10,note:null})
+    defaults.dispose()
   })
 })

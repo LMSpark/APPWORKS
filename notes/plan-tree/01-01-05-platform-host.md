@@ -1,0 +1,47 @@
+# 01-01-05 平台组合宿主项目
+
+[01-01 企业开通与登录](01-01-access.md) · 组合宿主 · [项目合同 · platform-host](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#platform-host)
+
+[逐项查看已有功能、缺口和建设计划](01-01-05-02-platform-assembly.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+装配会话、入口、应用、页面、数据与建设能力。组合宿主不接管企业数据或替代创建宿主。
+
+## 责任与前置
+
+**平台集成负责人** 牵头。准备基础包、正式配置、能力清单、企业与应用启用范围。先装配基础能力，再按实际使用范围装配所选能力。
+
+基础组合包括[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-04 结构化数据包](03-04-04-structured-data.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。按需选用[03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md)、[03-06-08 业务编号包](03-06-08-capability-identifiers.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)、[03-07-05 导入与批量处理包](03-07-05-capability-batch.md)、[03-07-06 业务流程包](03-07-06-capability-process.md)、[03-07-07 审批办理包](03-07-07-capability-approval.md)、[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[03-07-09 外部服务接入包](03-07-09-capability-integration.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 01-01-05-01 <a id="01-01-05-01"></a> | 明确平台组合宿主合同 | 基础包、正式配置、能力清单、企业与应用启用范围 | 装配会话、入口、应用、页面、数据与建设能力 | 每次运行取得正确配置、正式来源、执行能力与版本 | 组合宿主不接管企业数据或替代创建宿主 |
+| 01-01-05-02 <a id="01-01-05-02"></a> | [组合运行环境](01-01-05-02-platform-assembly.md) | 正式发布清单、企业配置、应用公共配置与适用范围内的差异配置 | 装配认证、应用壳、页面、数据及 AI 能力，按使用范围核版本和绑定 | 企业获得可独立启动的同一应用版本与获准能力 | 缺必需绑定只停对应任务 |
+| 01-01-05-03 <a id="01-01-05-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 同一宿主加载 A、B 的 X 和 A 的 Y，逐个核实生效组合 | 各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程 | 未启用范围借另一企业的实际版本或业务数据运行 |
+
+## 交付与接收
+
+实现分工见[项目合同 · platform-host](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#platform-host)。按各应用及当前企业装配会话、入口和执行能力。平台适配提供执行能力，数据空间承接业务读写。
+
+每次运行取得正确配置、正式来源、执行能力与版本。由[03-05 应用交付与工单联验](03-05-release.md)复验。
+
+受影响的项目为[01-02-03 平台管理应用项目](01-02-03-management.md)、[03-05-04 工单应用项目](03-05-04-work-order.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-01 企业开通与登录](01-01-access.md)、[01-02 平台管理与应用授权](01-02-governance.md)、[01-03 公共开发能力与复用](01-03-shared-services.md)、[01-04 运行保障与故障恢复](01-04-operations.md)、[02-01 企业配置与组织人员](02-01-organization.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-01-02 人员认证与会话](01-01-02-identity-session.md)、[01-02-01 平台管理应用与租户绑定](01-02-01-management-binding.md)、[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)、[01-04-01 公共运行与运维](01-04-01-operations.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-platform-host)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[企业接入、审核与开通](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-01)、[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业资料和配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-04)、[企业组织、岗位、人员和任职](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-05)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[企业资源引用和使用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-07)、[应用配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-09)、[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)、[外部业务能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-30)、[运行、问题定位和恢复](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-31)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
+
+## 验收标准
+
+供给核对见[交付、使用与版本](03-05-release.md#03-05-02)（[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05) · [双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)），接收复验见[交付、使用与版本](03-05-release.md#03-05-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-platform-host)分别留证。
+
+各次入口、绑定、实际页面及结果独立，无需为每个企业复制工程。保留本次输入、实际版本、作用范围和接收人核验记录。
+
+## 异常与恢复
+
+组合不兼容仅停受影响范围，修复后按版本独立复验。平台集成负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

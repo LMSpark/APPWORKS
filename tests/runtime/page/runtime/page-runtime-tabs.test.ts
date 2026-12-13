@@ -472,3 +472,29 @@ describe('page call tabs and retained renderer instances', () => {
     owner.disposePageRuntimes()
   })
 })
+
+it('keeps the blueprint main scenario fixed before host preparation and file reads', async () => {
+  const page = defineComponent({render: () => h('div')})
+  const router = createRouter({history:createMemoryHistory(), routes:[{
+    path:'/orders', component:page,
+    meta:{type:'config-page', nodeId:'orders', blueprintScenarioId:'SCENE', tool:{projectId:'APP', pageId:'TOOL'}},
+  }]})
+  const preparePageCall = vi.fn()
+  const readPageFiles = vi.fn()
+  const loadScenario = vi.fn()
+  const pool = new PageRuntimePool({
+    pageComponent:page, readPageFile:undefined, readPageFiles, loadScenario, preparePageCall,
+    readNavTree:()=>null, refreshRoutes:async()=>undefined,
+  })
+  await router.push('/orders?scenarioId=OTHER')
+  expect(() => pool.getPageRuntime(router.currentRoute.value)).toThrow(/scenarioId/)
+  expect(preparePageCall).not.toHaveBeenCalled()
+  expect(readPageFiles).not.toHaveBeenCalled()
+  expect(loadScenario).not.toHaveBeenCalled()
+  for (const path of ['/orders', '/orders?scenarioId=SCENE']) {
+    await router.push(path)
+    const runtime = pool.getPageRuntime(router.currentRoute.value)
+    expect(runtime?.call.mainScenarioId).toBe('SCENE')
+    runtime?.dispose()
+  }
+})

@@ -3,6 +3,7 @@
  * 职责：单个 DataView 的查询请求协调者：装配范围守卫、加载编排、结果加载、结果摄取、单条记录与刷新调度六个子委托，
  * 并持有其中的运行状态（进行中的 requestData、延期刷新登记）。
  * 边界：请求代次、查询结果、查询 owner 等共享私有状态仍归 DataView，只经 QueryRequestHost 读写。
+ * AI用途：从视图请求入口定位加载、结果接纳与延期刷新的协作关系。
  */
 
 import { QueryIngestDelegate } from './query-ingest-delegate'

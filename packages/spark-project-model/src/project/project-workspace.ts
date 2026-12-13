@@ -50,6 +50,7 @@ export type ScenarioViewVersionAttemptStatus = Readonly<{
 
 /** 资源适配只在可证明本次固定N未应用时抛出。 */
 export class ScenarioViewVersionNotAppliedError extends Error {
+  /** 记录已明确未应用的资源、执行范围和固定快照编号，无法核实结果时不得据此重试。 */
   constructor(readonly resourceId: string, readonly scope: string, readonly version: number,
     message = '该编号的场景快照未应用') {
     super(message)
@@ -57,6 +58,7 @@ export class ScenarioViewVersionNotAppliedError extends Error {
   }
 }
 
+/** 宿主提供的场景文件读写、版本和提交记录能力。缺少写入能力时不能用读取结果推定已保存。 */
 type ScenarioViewGateway = Readonly<{
   /** 派发前同步保存原捕获；重开仅核验，不恢复权限凭据或自动写入。 */
   submissionJournal?: ScenarioSubmissionJournal

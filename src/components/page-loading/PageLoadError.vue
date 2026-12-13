@@ -1,3 +1,9 @@
+<!--
+@module app:components/page-loading/PageLoadError
+职责：展示当前页面装载失败并提供浏览器重新加载入口。
+边界：重新加载不确认此前业务提交的结果。
+AI用途：定位页面加载异常的显示和用户恢复方式。
+-->
 <template>
   <section class="page-load-error" role="alert">
     <h2>页面加载失败</h2>

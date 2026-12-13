@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/application/application-function-management/ui/use-application-function-page
+ * 职责：按当前应用和节点协调蓝图工作区及已保存子树的交付核验。
+ * 边界：资源登记只证明页面存在，个人授权和工具发布仍取运行导航结果。
+ * AI用途：追踪设计节点切换、交付资源过滤和原应用工具调用的核对入口。
+ */
 import { computed, onBeforeUnmount, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute } from 'vue-router'
 import { getNavTree, NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
@@ -35,10 +41,11 @@ import { useBlueprintNavigation } from './blueprint-navigation/use-blueprint-nav
 import { useBlueprintDesktop } from './blueprint-navigation/use-blueprint-desktop'
 import { useBlueprintNavHost } from './blueprint-navigation/use-blueprint-nav-host'
 import { BLUEPRINT_VERIFY_FIELDS, verifyBlueprintNodeTree, type BlueprintNodeVerifyResult } from './blueprint-navigation/blueprint-node-verify'
-import { getVuePageOptions, matchesLegacyVueTarget } from '@/registries/vue-page-registry'
+import { getVuePageOptions, isBlueprintVueResource, matchesLegacyVueTarget } from '@/registries/vue-page-registry'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 
+/** 当前蓝图节点可切换的设计工作区。 */
 type BlueprintTab = 'basic' | 'navAttr' | 'dataSpace' | 'prototype' | 'pageDesign'
 type CreatePosition = 'root' | 'sibling' | 'child'
 /** 当前有效的蓝图树上下文：同一 PageRuntime、目标应用与 owner 的组合身份。 */
@@ -336,26 +343,28 @@ export function useApplicationFunctionPage() {
       if (!pattern) throw new Error('导航地址列未声明规范')
       const nodes = await context.owner.readSavedProjectNodes(BLUEPRINT_VERIFY_FIELDS, assertCurrent)
       assertCurrent()
-      const menu = new Map<string, RuntimeNavigationItem>()
+      const menu = new Map<string, RuntimeNavigationItem | null>()
       function index(items: readonly RuntimeNavigationItem[]) {
         for (const item of items) {
           if (item.disabled || item.hidden) continue
-          menu.set(item.id, item)
+          // 同一可用节点出现多次时保留冲突，后续条目不能覆盖。
+          menu.set(item.id, menu.has(item.id) ? null : item)
           index(item.children ?? [])
         }
       }
-      index(getNavTree()?.items ?? [])
+      const runtimeMenu = getNavTree()
+      if (runtimeMenu?.projectId === context.projectId) index(runtimeMenu.items)
       verifyResult.value = verifyBlueprintNodeTree({rootNodeId: nodeId, nodes, targetPattern: new RegExp(pattern),
-        deliveryResources: getVuePageOptions().map(page => `vue:${page.path}`),
+        deliveryResources: getVuePageOptions().filter(page => isBlueprintVueResource(page.path)).map(page => `vue:${page.path}`),
         matchesLegacyTarget: ({row, hidden}) => matchesLegacyVueTarget({target: row['NavigationUrl'], nodeId: row['rowid'],
           projectId: !hidden.includes('SysId') && row['SysId'] === context.projectId ? context.projectId : undefined, scenarioId: row['conid']}),
-        deliveredTool: (id, pageId, path) => {
+        deliveredTool: ({nodeId: id, pageId, path, saved}) => {
           const item = menu.get(id)
           if (item?.itemKind !== 'page' || item.path !== path || item.tool?.projectId !== context.projectId
             || item.tool.pageId !== pageId) return false
-          const saved=nodes.find(node=>node.row['rowid']===id)
-          const publishedVersion=saved?.row['VersionId']
-          if(saved?.hidden.includes('VersionId') || typeof publishedVersion !== 'string' || !publishedVersion.trim()) return false
+          if (!item.blueprintScenarioId || item.blueprintScenarioId !== saved.row['conid']) return false
+          const publishedVersion=saved.row['VersionId']
+          if(saved.hidden.includes('VersionId') || typeof publishedVersion !== 'string' || !publishedVersion.trim()) return false
           const versions = parsePageToolPublicationVersions(publishedVersion.trim())
           return versions.rule !== null && versions.script !== null && versions.style !== null
         }})

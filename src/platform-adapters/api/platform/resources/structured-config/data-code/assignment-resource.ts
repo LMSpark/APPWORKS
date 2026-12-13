@@ -17,6 +17,7 @@ export type PreparedBusinessCodeAssignment=Readonly<{
  /** 核原新增事实、业务行身份、绑定及编码写权限；不得用新目标替换原捕获。 */
  assertCurrent():void
 }>
+/** 已保存业务行申请正式编码所需的执行依赖与目标输入。 */
 export type BusinessCodeAssignmentResourceInput=Readonly<{
  http:HttpClientBase
  readScope:()=>DataSpaceRequestScope
@@ -36,6 +37,7 @@ export class BusinessCodeAssignmentResource{
  readonly #intents=new Map<string,Intent>()
  readonly #targets=new Map<string,Intent>()
  #dataSet:DataSet|undefined
+ /** 绑定本次正式领码所需的命令资源和业务行来源。 */
  constructor(private readonly input:BusinessCodeAssignmentResourceInput){const scope=input.readScope();if(!scope.token.trim()||!scope.headers['X-AppId']?.trim())throw Error('领码缺少执行身份');this.#scope=fingerprint(scope)}
  private guardScope():void{if(fingerprint(this.input.readScope())!==this.#scope)throw Error('领码执行域已变化')}
  /** 仅绑定首次装配声明的本地命令视图；确认回执跨refresh保留，未知不允许放弃或重领。 */

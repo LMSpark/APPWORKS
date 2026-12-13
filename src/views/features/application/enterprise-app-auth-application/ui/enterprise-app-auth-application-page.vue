@@ -21,7 +21,7 @@ import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, readAppAuthSession, type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
+import {APP_AUTH_SCENARIOS, createAppAuthListScope, type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 import {createAppAuthReview} from './app-auth-review'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './review-tool/rule.json?raw'
@@ -37,6 +37,7 @@ const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
+const listScope = createAppAuthListScope()
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'enterprise-app-auth-application-page', title: '申请列表',
   tool: pageId => {
@@ -48,7 +49,7 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     return tool
   },
   optionModels: ['Base_Enterprise_Info', 'Base_AppSystemList', 'app_auth_status'], optionViews: [byShortNameKey],
-  queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
+  queryContext: () => ({entShortName: listScope.load().entShortName}),
 })
 const confirmedDecision = shallowRef<ConfirmedAppAuthDecision>()
 watch(ready, value => {if (!value) confirmedDecision.value = undefined})
@@ -63,7 +64,7 @@ const rendererHost = computed(() => {
   const assertCurrent = () => {
     if (!isCurrent()) throw new Error('申请审核运行实例已失效')
   }
-  const review = createAppAuthReview({list, audit, isCurrent, onConfirmed: decision => {confirmedDecision.value = decision}})
+  const review = createAppAuthReview({list, audit, isCurrent, originalActor: listScope.current, onConfirmed: decision => {confirmedDecision.value = decision}})
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
     return command === 'review.connect' ? review : undefined

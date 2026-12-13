@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/request-state-and-dataset-meta
+ * 职责：描述数据集的布局和场景元数据。
+ * 边界：持久化配置不代表已经装配的运行实例或当前查询结果。
+ * AI用途：检查场景定义如何声明模型、视图和保存配置。
+ */
 import type { TableMetadata } from './table-metadata'
 import type { DataResourceRelation, DataViewCascade } from './resource-relation-and-cascade'
 import type { DataSetSaveChangesConfig } from './dataset-save-and-journal'

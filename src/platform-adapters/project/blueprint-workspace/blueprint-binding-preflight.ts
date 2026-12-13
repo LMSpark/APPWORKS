@@ -2,13 +2,18 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-binding-preflight
  * 职责：现有蓝图节点改绑前确认正式原数据空间。
  * 边界：复用原蓝图 DataView 的只读查询能力，不改主视图或草稿。服务端条件写入仍由正式保存合同负责。
+ * AI用途：改绑或解绑前对照原正式绑定与目标值，重试时保留首次捕获的来源。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
+/** 原蓝图视图用于定位变更行的字符串或数字键。 */
 type NodeKey = string | number
+/** 节点绑定的场景标识，空绑定用 null 表示。 */
 type DataSpaceBinding = string | null
+/** 同一节点改绑前的正式来源与本次目标绑定。 */
 type BindingChange = Readonly<{previous: DataSpaceBinding; desired: DataSpaceBinding}>
+/** 按原节点键索引改绑差异，供提交前逐行复核。 */
 type BindingChanges = ReadonlyMap<NodeKey, BindingChange>
 const BINDING_FIELDS = ['rowid', 'SysId', 'conid'] as const
 

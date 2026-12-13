@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/data-space/data-space-resource-type-wire
+ * 职责：在服务资源类型表示与正式领域名称之间转换。
+ * 边界：类型映射不改变资源身份，不能按显示名称重挂来源。
+ * AI用途：核对场景资源读写时采用的传输值。
+ */
+/**
  * DataSpace 资源类型与 wire 中文标签的双向映射（设计读回 / 运行写出共用）。
  * 领域正式名仍为 {@link DataSpaceResourceType}；禁止在 design/runtime 各维护一份表。
  */

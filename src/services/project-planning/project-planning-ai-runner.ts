@@ -23,6 +23,7 @@ import type { ProjectBlueprint, ProjectWorkspace } from '@spark-appworks/spark-p
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   buildProjectPlanningAgentInput,
+  createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
   type ProjectPlanningAgentInput,
@@ -53,6 +54,8 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   editor: ProjectWorkspace
   /** 测试或编排层可注入 Host；省略时每次运行新建独立 Host。 */
   host?: AiAgentHost
+  /** 确认原工作区与附件会话仍可接收本轮策划结果。 */
+  isPlanningCurrent?: () => boolean
   /** 运行期事件回调集合。 */
   events?: ProjectPlanningAiRunEvents
   /** trace 输出 sink。 */
@@ -94,15 +97,42 @@ export async function runProjectPlanningAiSession(
 
   if (dataViewOwner) synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
   const input = buildProjectPlanningAgentInput(editor.project, command)
+  const project = editor.project
+  const projectRevision = project.revision
+  const originalMaterial = project.readProjectPlanningInput()
+  const queryRevision = dataViewOwner?.queryRevision
+  const session = { aborted: false }
+  let deliveryConflict: Error | undefined
+  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed'): void => {
+    if (deliveryConflict) throw deliveryConflict
+    if (session.aborted && phase !== 'confirmed') throw new Error('项目策划已取消，禁止发起新的蓝图变更')
+    const material = project.readProjectPlanningInput()
+    if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
+      originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
+      (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision)) {
+      if (phase === 'confirmed') {
+        const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'
+        deliveryConflict = createAiDeliveryFailureError(message, {
+          mode: 'manual', status: 'failed', message,
+          artifacts: [{ kind: 'project-blueprint', name: 'project-blueprint', status: 'saved' }],
+        })
+        throw deliveryConflict
+      }
+      deliveryConflict = new Error('策划输入已过期，请按当前项目需求和蓝图重新生成候选')
+      throw deliveryConflict
+    }
+  }
   let dataViewBlueprintSaved: boolean | undefined
   let dataViewCompletionSnapshot: Readonly<{
     projectId: string
     result: ReturnType<ProjectBlueprint['completeProjectPlanning']>
   }> | undefined
-  let dataViewCommandStarted = false
+  const commandState = { started: false }
   let dataViewRepeatedWriteRejected = false
   const projectPlanningHost = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
+    assertPlanningInput,
+    ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {
         throw new Error(
@@ -122,8 +152,9 @@ export async function runProjectPlanningAiSession(
     },
     tryBeginDataViewBlueprintWrite: (writeProjectId) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
-      if (dataViewCommandStarted) return false
-      dataViewCommandStarted = true
+      if (commandState.started) return false
+      assertPlanningInput('stage')
+      commandState.started = true
       return true
     },
     onRepeatedDataViewBlueprintWrite: (writeProjectId) => {
@@ -144,14 +175,18 @@ export async function runProjectPlanningAiSession(
     },
   })
 
+  assertPlanningInput('start')
   let sawToolCall = false
   const adapter = command.adapter ?? createAiRunAdapter()
-  await adapter.run({
+  const outcome = await adapter.run({
     host: projectPlanningHost,
     alias: PROJECT_PLANNING_MODULE_ID,
     input,
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
-    ...(command.onAbort === undefined ? {} : { onAbort: command.onAbort }),
+    onAbort: reason => {
+      session.aborted = true
+      command.onAbort?.(reason)
+    },
     trace: createProjectPlanningTraceSink({
       trace: command.trace,
       events: command.events,
@@ -163,6 +198,9 @@ export async function runProjectPlanningAiSession(
     userMessage: command.userMessage ?? input.requirement,
   })
 
+  // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。
+  if (deliveryConflict) throw deliveryConflict
+  if (!commandState.started && outcome !== 'aborted') assertPlanningInput('start')
   const blueprintDirty = editor.project.blueprintDirty
   const delivery = createProjectPlanningInlineDeliveryPort()
   const deliveryContext = {
@@ -176,6 +214,12 @@ export async function runProjectPlanningAiSession(
   }
   const deliveryResult = await delivery.save(deliveryContext)
   await delivery.trace(deliveryContext, deliveryResult)
+  if ((outcome === 'aborted' || session.aborted) && deliveryResult.status !== 'failed') {
+    const message = deliveryResult.status === 'saved'
+      ? '项目策划已取消，原蓝图命令已确认保存，请勿重复提交。'
+      : '项目策划已取消，本次没有已确认的蓝图保存结果。'
+    throw createAiDeliveryFailureError(message, { ...deliveryResult, status: 'failed', message })
+  }
   if (deliveryResult.status === 'failed') {
     throw createAiDeliveryFailureError(
       deliveryResult.message ?? 'projectPlanning delivery failed.',

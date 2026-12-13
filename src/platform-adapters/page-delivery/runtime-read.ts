@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/page-delivery/runtime-read
- * 职责：在正式页面实例范围内读取工具文件与已发布证明。
+ * 职责：在正式页面实例内读取工具文件及发布证明。
+ * 边界：只使用本次调用的正式来源，读取发布证明不能代替数据访问许可。
+ * AI用途：排查页面版本、场景引用和工具文件不一致的原因。
  */
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import type { RuntimePagePublicationResolution } from '@spark-appworks/spark-app'

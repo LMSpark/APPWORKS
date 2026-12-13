@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-app:router/cross-project-ref-route
  * 职责：定义跨项目引用的固定路由名称，并解析正式导航声明中的跨项目目标。
  * 边界：只解析地址。导航授权和执行项目切换由应用壳处理。
+ * AI用途：核对显式项目、引用路径和原参数，解析成功后仍须核对目标导航授权。
  */
 import type { RuntimeNavigationItem } from '../navigation/runtime-navigation'
 import { normalizeNavRuntimePath } from '../navigation/runtime-target'

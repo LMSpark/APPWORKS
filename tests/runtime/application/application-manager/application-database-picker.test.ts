@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 import {
-  bodyText, click, databasePicker, fillCreate, http, inputValues, open, pageUi, pickDatabase, rowButtonFor,
+  bodyText, click, confirmBox, databasePicker, fillCreate, http, inputValues, open, pageUi, pickDatabase, rowButtonFor,
 } from './application-manager-page-test-setup'
 import {DOMWrapper} from '@vue/test-utils'
 import {settle} from './application-manager-page-harness'
@@ -186,6 +186,57 @@ describe('application database pickers through original routes', () => {
       expect(http.reads.filter(read => read.table === 'db_relation_sel')).toEqual([])
       expect(bodyText()).not.toContain('选择数据库')
       expect(http.saves).toEqual([])
+    },
+  )
+
+  it.each(['changed-database', 'became-default', 'revoked-delete', 'expired-proof', 'lost-receipt', 'changed-row', 'unchanged'])(
+    'rechecks the original database reference before removal (%s)', async mode => {
+      const table = 'Base_AppAndSource_Relation'
+      const reference = {rowid: 'REF-X', sysid: 'APP-1', type: 'database', conid: 'DATABASE-2', conName: '同名库', isRef: 1}
+      http.records[table]?.push(reference)
+      const {observed} = await open(true, 'relations')
+      await vi.waitFor(() => expect(bodyText()).toContain('同名库'))
+      const target = [...observed].find(runtime => runtime.getDataSet(DATABASE_RELATIONS_SCENARIO))
+        ?.getDataSet(DATABASE_RELATIONS_SCENARIO)?.getView(table)
+      const row = target?.rows.find(item => item['rowid'] === 'REF-X')
+      const other = target?.rows.find(item => item['rowid'] !== 'REF-X')
+      if (!target || !row || !other) throw Error('缺少应用原关联或默认库')
+      if (mode === 'expired-proof') {
+        const remove = target.removeRow.bind(target)
+        vi.spyOn(target, 'removeRow').mockImplementationOnce(async id => {
+          const result = await remove(id)
+          target.dataSet?.getView(table, 'readback')?.resetState()
+          return result
+        })
+      }
+      target.setCurrentRow(row)
+      await settle()
+      confirmBox.mockImplementationOnce(async () => {
+        if (mode === 'changed-database') reference.conid = 'DATABASE-3'
+        if (mode === 'became-default') reference.isRef = 0
+        if (mode === 'revoked-delete') http.denyDelete.add(table)
+        if (mode === 'lost-receipt') http.failAfterWrite = true
+        if (mode === 'changed-row') target.setCurrentRow(other)
+        return 'confirm'
+      })
+      await click('删除')
+      expect(confirmBox).toHaveBeenCalledOnce()
+      if (mode === 'lost-receipt') {
+        expect(bodyText()).toContain('删除结果未知')
+        expect(target.hasUnconfirmedSave).toBe(true)
+        expect(target.dirtyTracking.isPendingDelete('REF-X')).toBe(true)
+        await click('核验原提交')
+        expect(http.saves).toHaveLength(1)
+        return
+      }
+      if (mode === 'unchanged') {
+        expect(http.saves).toEqual([{table, added: [], changed: [], deleted: [expect.objectContaining({rowid: 'REF-X'})]}])
+        expect(bodyText()).toContain('删除成功')
+        return
+      }
+      expect(http.saves).toHaveLength(0)
+      expect(bodyText()).toContain('删除数据库关联失败')
+      expect(target.dirtyTracking.hasPendingChanges()).toBe(false)
     },
   )
 

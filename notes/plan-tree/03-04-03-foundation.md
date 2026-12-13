@@ -1,0 +1,47 @@
+# 03-04-03 基础类型与结果约定包
+
+[03-04 数据空间与来源绑定](03-04-resources.md) · 包项目 · [项目合同 · foundation](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p01)
+
+[逐项查看已有功能、缺口和建设计划](03-04-03-02-identity-results.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+定义对象引用、缺值与办理状态。同名资源或相同键不得折叠为同一来源。
+
+## 责任与前置
+
+**平台基础能力负责人** 牵头。准备需求、调用与资源的正式身份类型。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。无平台业务包依赖。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-04-03-01 <a id="03-04-03-01"></a> | 明确基础类型与结果约定合同 | 需求、调用与资源的正式身份类型 | 定义对象引用、缺值与办理状态 | 数据空间可区分未提交、失败、待核和已确认 | 同名资源或相同键不得折叠为同一来源 |
+| 03-04-03-02 <a id="03-04-03-02"></a> | [统一身份和结果表达](03-04-03-02-identity-results.md) | 原范围、对象键、分项终态 | 实现可区分原来源和原操作的身份及结果类型 | 数据与服务项目按同一语义解析结果 | 空值或未知不得自动解释为成功 |
+| 03-04-03-03 <a id="03-04-03-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 把失败和部分完成分别交给页面 | 页面可定位每个目标的结果及原操作 | 两套资源同键被并成一个对象 |
+
+## 交付与接收
+
+实现分工见[项目合同 · foundation](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p01)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+数据空间可区分未提交、失败、待核和已确认。由[04-03 页面动作、回传与退出](04-03-actions.md)复验。
+
+受影响的项目为[03-04-04 结构化数据包](03-04-04-structured-data.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md)、[03-06-08 业务编号包](03-06-08-capability-identifiers.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)、[03-07-05 导入与批量处理包](03-07-05-capability-batch.md)、[03-07-06 业务流程包](03-07-06-capability-process.md)、[03-07-07 审批办理包](03-07-07-capability-approval.md)、[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[03-07-09 外部服务接入包](03-07-09-capability-integration.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p01)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[页面调用及场景装配](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-19)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)。
+
+## 验收标准
+
+供给核对见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)），接收复验见[事件与动作配置](04-03-actions.md#04-03-01)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p01)分别留证。
+
+页面可定位每个目标的结果及原操作。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+遇到不识别的结果保持待核，补齐来源合同再重读。平台基础能力负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

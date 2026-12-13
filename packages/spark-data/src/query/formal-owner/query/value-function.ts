@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:query/formal-owner/query/value-function
+ * 职责：解析来源字段的序列化值函数并按过滤合同校验。
+ * 边界：不执行函数，解析失败不能静默改为普通字面值。
+ * AI用途：定位非法 JSON、函数形状与字段过滤校验错误。
+ */
 import { DataViewFilter } from '../../filter/data-view-filter'
 import type { DataViewFilterValueFunction } from '../../filter/data-view-filter-contract'
 

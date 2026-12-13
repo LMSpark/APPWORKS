@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-host
  * 职责：声明查询保存委托从单个 DataView 取得所需入口的窄宿主合同。
  * 边界：只暴露具名读取入口与逐项写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。
+ * AI用途：确认保存流程能读取哪些原查询证据、能通过哪些入口更新视图。
  */
 
 import type { DataView } from '../../data-view/data-view'

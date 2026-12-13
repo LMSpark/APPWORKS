@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-leaf-move
  * 职责：从正式树行和显式命令准备叶子移动、相对落点和纯 move/reorder 批次的写入字段。
  * 边界：不写 DataView。权限、暂存和回执由调用方执行。
+ * AI用途：根据落点选择追加或重排，按原行键生成变更并核对涉及行的编辑许可。
  */
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
@@ -36,8 +37,10 @@ export type BlueprintLeafMoveBatchOptions = Readonly<{
   beforeStage?: () => boolean
 }>
 
+/** 一条重排写入所指向的正式行及其变更字段。 */
 export type PlannedMoveWrite = Readonly<{ rowid: string; fields: Readonly<Record<string, unknown>> }>
 
+/** 追加时指定父节点和顺序，重排时列出各受影响行。 */
 export type PlannedMove =
   | Readonly<{ mode: 'append'; rowid: string; parent: string; order: number }>
   | Readonly<{ mode: 'reorder'; writes: readonly PlannedMoveWrite[] }>
@@ -149,6 +152,7 @@ function nodeFields(node: ProjectBlueprintTreeNodeData): Record<string, unknown>
   }
 }
 
+/** 已核对的叶子移动补丁，同时携带节点身份和视图行键。 */
 export type PreparedLeafMove = Readonly<{ id: string; key: string | number; patch: Record<string, unknown> }>
 
 /** 核对原树、目标树和命令，返回可暂存的正式补丁。权限由 canEdit 拒绝。 */

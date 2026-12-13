@@ -19,6 +19,22 @@ const APP_NAV: RuntimeNavigation = {
 }
 
 describe('DynamicRouter untargeted config page', () => {
+  it('keeps disabled entries visible without registering their routes or descendants', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const menu: RuntimeNavigation = {...APP_NAV, items: [
+      {id: 'paused', title: 'Paused', itemKind: 'page', path: '/paused', disabled: true},
+      {id: 'folder', title: 'Folder', itemKind: 'module', disabled: true, children: APP_NAV.items},
+      {id: 'ready', title: 'Ready', itemKind: 'page', path: '/ready', tool: {projectId: 'P1', pageId: 'ready'}},
+    ]}
+    const dynamic = createDynamicRouter({router, pageComponent: DummyPage, loadNavigation: async () => menu})
+    await dynamic.registerRoutes()
+    expect(dynamic.getApplicationNavTree()?.items).toEqual(menu.items)
+    expect(router.hasRoute('nav-ready')).toBe(true)
+    expect(router.hasRoute('nav-paused')).toBe(false)
+    expect(router.hasRoute('nav-targeted')).toBe(false)
+    expect(router.hasRoute('nav-untargeted')).toBe(false)
+  })
+
   it('registers an explicit error route for the untargeted node without failing the navigation', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [] })
     const dynamicRouter = createDynamicRouter({
@@ -38,5 +54,17 @@ describe('DynamicRouter untargeted config page', () => {
     expect(targeted?.meta).toMatchObject({
       type: 'config-page', pageId: 'orders-tool', nodeId: 'targeted', blueprintScenarioId: 'orders-space',
     })
+  })
+
+  it('rejects a conflicting main scenario before opening the registered node', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const dynamic = createDynamicRouter({
+      router, pageComponent: DummyPage, loadNavigation: async () => APP_NAV,
+      preAuthNavTree: {id:'pre', title:'pre', childPlacement:'header', items:[]},
+      isAuthenticated: () => true,
+    })
+    await dynamic.registerRoutes()
+    await router.push({name:'nav-targeted', query:{scenarioId:'other-space'}})
+    expect(() => dynamic.getPageRuntime(router.currentRoute.value)).toThrow(/scenarioId/)
   })
 })

@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/lowcode-application-store
+ * 职责：持有当前选中应用的元数据和项目导航根标识。
+ * 边界：持久化上下文不授予访问权，损坏条目不能作为已激活应用使用。
+ * AI用途：核对切换应用或返回目录时需要清除的旧状态。
+ */
+/**
  * 当前选中应用上下文持久化：应用元数据 + 导航根 rowid。
  * 默认使用浏览器 localStorage；损坏数据会被清除而非返回半成品上下文。
  */
@@ -78,45 +84,90 @@ export class LowcodeApplicationStore {
   private readonly storage: LowcodeSessionStorage | undefined
   private readonly applicationKey: string
   private executionRevision = 0
+  /** 最近观察的持久化内容，仅用于跳过未变化的执行代次检查。 */
+  private observedRaw: string | null | undefined
+  /** 同应用换根再切回时，依靠存储中的本次选择标识区分两个执行期。 */
+  private selectionId: string | undefined
+  /** 仅比较影响应用执行的字段，应用名称等展示值不参与。 */
+  private observedScope: string | null | undefined
   private readonly onScopeChange: (() => void) | undefined
 
-  public get revision(): number { return this.executionRevision }
+  /** 应用、所属企业或导航根切换时递增，切回原值也不复用旧查询。 */
+  public get revision(): number {
+    const raw = this.storage?.getItem(this.applicationKey) ?? null
+    if (this.observedRaw !== raw) this.readStored(raw)
+    return this.executionRevision
+  }
 
+  /** 按存储选项管理应用选择与导航根的持久化范围。 */
   public constructor(options: LowcodeApplicationStoreOptions = {}) {
     this.onScopeChange = options.onScopeChange
     this.storage = options.storage ?? browserStorage()
     this.applicationKey = options.applicationKey ?? DEFAULT_APPLICATION_KEY
   }
 
-  /** 读取应用上下文；解析失败时清除 storage 并返回 null。 */
-  public get(): LowcodeApplicationContext | null {
-    const raw = this.storage?.getItem(this.applicationKey)
-    if (!raw) return null
+  /** 读取其他实例的选择变更，旧快照没有选择标识时仍按正式身份比较。 */
+  private observe(raw: string | null, context: LowcodeApplicationContext | null, selectionId?: string): void {
+    const scope = context && JSON.stringify([context.application.id, context.application.enterpriseId,
+      context.application.enterpriseShortName, context.navigationRootId, selectionId])
+    const changed = this.observedScope !== undefined && this.observedScope !== scope
+    this.observedRaw = raw
+    this.observedScope = scope
+    this.selectionId = selectionId
+    if (changed) this.invalidate()
+  }
+
+  /** 先变更代次，再清理本实例的查询缓存。 */
+  private invalidate(): void {
+    this.executionRevision += 1
+    this.onScopeChange?.()
+  }
+
+  /** 解析已选应用，损坏快照沿原清理流程退出执行域。 */
+  private readStored(raw: string | null): LowcodeApplicationContext | null {
+    if (raw === null) {
+      this.observe(null, null)
+      return null
+    }
+    let context: LowcodeApplicationContext
+    let selectionId: string | undefined
     try {
-      return parseContext(JSON.parse(raw))
+      const stored: unknown = JSON.parse(raw)
+      context = parseContext(stored)
+      if (isRecord(stored)) selectionId = optionalString(stored, 'selectionId')
     } catch {
       this.clear()
       return null
     }
+    this.observe(raw, context, selectionId)
+    return context
   }
 
-  /** 持久化应用上下文；字段格式非法时抛 LowcodeApiError。 */
+  /** 只向业务调用方返回应用上下文，不暴露存储内部的选择标识。 */
+  public get(): LowcodeApplicationContext | null {
+    return this.readStored(this.storage?.getItem(this.applicationKey) ?? null)
+  }
+
+  /** 应用和导航根与选择标识同次写入，修改展示信息不创建新执行期。 */
   public save(context: LowcodeApplicationContext): void {
     const normalized = parseContext(context)
     const previous = this.get()
-    if (previous?.application.id !== normalized.application.id
+    const changed = previous?.application.id !== normalized.application.id
+      || previous.navigationRootId !== normalized.navigationRootId
       || previous.application.enterpriseId !== normalized.application.enterpriseId
-      || previous.application.enterpriseShortName !== normalized.application.enterpriseShortName) {
-      this.executionRevision += 1
-      this.onScopeChange?.()
-    }
-    this.storage?.setItem(this.applicationKey, JSON.stringify(normalized))
+      || previous.application.enterpriseShortName !== normalized.application.enterpriseShortName
+    if (!this.storage) { this.invalidate(); return }
+    const selectionId = changed ? crypto.randomUUID() : this.selectionId
+    const raw = JSON.stringify({...normalized, selectionId})
+    this.storage.setItem(this.applicationKey, raw)
+    this.observe(raw, normalized, selectionId)
   }
 
   /** 清除已选应用上下文。 */
   public clear(): void {
-    this.executionRevision += 1
-    this.onScopeChange?.()
     this.storage?.removeItem(this.applicationKey)
+    this.observedScope = undefined
+    this.observe(null, null)
+    this.invalidate()
   }
 }

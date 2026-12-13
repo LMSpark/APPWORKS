@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-validation-delegate
  * 职责：保存前的列、领域约束、引用与新增/子行输入校验，保存前按列声明写回，以及视图范围的所有权默认值。
  * 边界：不派发保存、不捕获提交行、不接纳回执；写回只经宿主的编辑态或 editRowById 管线并核当次字段写权限。
+ * AI用途：排查列约束、引用校验和新增默认值，确认写回前已检查目标字段权限。
  */
 
 import { SaveRuleValidator } from '../../validation/save-rule-validator'
@@ -31,6 +32,7 @@ export class QuerySaveValidationDelegate {
   private readonly capture: QuerySaveCaptureDelegate
   private readonly hasUnconfirmedSave: () => boolean
 
+  /** 组合本视图的捕获、写回入口及未确认提交判定，供保存前校验使用。 */
   constructor(options: QuerySaveValidationOptions) {
     this.host = options.host
     this.capture = options.capture

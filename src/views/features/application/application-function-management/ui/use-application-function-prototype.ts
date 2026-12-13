@@ -133,17 +133,17 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     const selected = currentSelection()
     return selected !== undefined && versionBody(selected) !== undefined
   })
+  const uploadBlocked = computed(() => uploadState.value.pending > 0 || uploadState.value.error !== '')
+
   const canApplyVersion = computed(() => {
     const selected = currentSelection()
-    if (!selected || versionBody(selected) === undefined) return false
+    if (uploadBlocked.value || !selected || versionBody(selected) === undefined) return false
     try {return selected.history.context.owner.canWrite('htmlDesc')} catch {return false}
   })
   const canDeleteVersion = computed(() => {
     const selected = currentSelection()
     return selected !== undefined && versionBody(selected) !== undefined && selected.history.view.deleteActionState(selected.row) === 'enabled'
   })
-
-  const uploadBlocked = computed(() => uploadState.value.pending > 0 || uploadState.value.error !== '')
 
   function assertVersionSource(history: HistoryResult): void {
     assertHistory(history)
@@ -326,10 +326,17 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   /** 只接受原记录实际回执。结果未知时只保留本次批次身份供显式核验。 */
   async function commitVersion(history: HistoryResult, original: VersionCommit) {
-    assertHistory(history)
     const {id} = original
     const {context, nodeId, view} = history
-    if (!isCurrentTarget(context, nodeId)) throw new Error('原型版本的当前节点已变化')
+    // 原查询仍有效时才可撤销暂存，不能按同键触碰重读后的记录。
+    history.assertRead()
+    try {
+      assertHistory(history)
+      if (!isCurrentTarget(context, nodeId)) throw new Error('原型版本的当前节点已变化')
+    } catch (cause) {
+      if (!view.destroyed && !view.hasUnconfirmedSave) view.discardPendingChanges([id])
+      throw cause
+    }
     const dataSet = context.owner.dataSet
     const priorBatch = dataSet.saveJournal.batchId
     const submission = dataSet.saveRecord(view, id)
@@ -379,6 +386,17 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
     } finally { versionBusy.value = false }
   }
 
+  function canContinueCreation(history: HistoryResult, body: string): boolean {
+    if (!versionDialogOpen.value) return false
+    assertVersionSource(history)
+    if (!assertUploadsSettled()) return false
+    const owner = history.context.owner
+    if (blueprintEditingFields(owner)?.length !== 0 || sanitizeRichTextHtml(readBlueprintCurrentText(owner, 'htmlDesc')) !== body) {
+      throw new Error('原型内容已变化，请核对后重新保存版本')
+    }
+    return true
+  }
+
   function beginCreateVersion(): void {
     if (!canCreateVersion.value) return
     input.resetInput('versionDescription')
@@ -405,16 +423,21 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
       assertVersionSource(history)
       const fields = blueprintEditingFields(context.owner)
       if (fields === undefined || fields.some(field => field !== 'htmlDesc')) throw new Error('请先保存或取消基本信息的其他修改')
-      if (fields.length > 0) {
-        normalizeCurrentHtml(context)
-        if (!await input.saveOwner()) return
-        assertVersionSource(history)
-      }
+      const desc = fields.length > 0 ? normalizeCurrentHtml(context) : sanitizeRichTextHtml(readBlueprintCurrentText(context.owner, 'htmlDesc'))
+      if (fields.length > 0 && !await input.saveOwner()) return
+      if (!canContinueCreation(history, desc)) return
       const expected = {prowid: nodeId, VersionName: buildPrototypeVersionName({userName: input.userName(), description, now: new Date()}),
-        desc: sanitizeRichTextHtml(readBlueprintCurrentText(context.owner, 'htmlDesc'))}
+        desc}
       const created = await view.addRow(expected)
       const id = view.getPkKey(created)
       if (id === undefined) throw new Error('需求原型版本未生成行身份')
+      let ready = false
+      try {
+        ready = canContinueCreation(history, desc)
+      } finally {
+        if (!ready && !view.destroyed && !view.hasUnconfirmedSave && view.rows.includes(created)) view.discardPendingChanges([id])
+      }
+      if (!ready) return
       const receipt = await commitVersion(history, {id, expected})
       if (!isCurrentTarget(context, nodeId)) return
       const savedId = receipt.viewResults[0]?.createdIdentities?.find(item => item.submittedId === id)?.savedId
@@ -438,6 +461,7 @@ export function useApplicationFunctionPrototype(input: ApplicationFunctionProtot
 
   /** 应用选中版本：清洗后写入当前节点 htmlDesc 并保存；当前有其他未保存修改时拒绝。 */
   async function applySelectedVersion(): Promise<void> {
+    if (!assertUploadsSettled()) return
     const selected = currentSelection()
     if (!selected || versionBusy.value || versionCommitPending.value) return
     const {history} = selected

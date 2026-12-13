@@ -79,6 +79,11 @@ export function normalizeMultiValue(value: unknown, separator = ','): Array<stri
   return isPrimitiveOptionValue(value) ? [value] : []
 }
 
+/** 未拆分的原值引用按类型和值查找。序列化选项沿用文本匹配。 */
+export function resolveOptionLabel(options: readonly FieldOption[], value: unknown, match: 'native' | 'text'): string | undefined {
+  return options.find(option => match === 'native' ? option.value === value : String(option.value) === String(value))?.label
+}
+
 export function flattenOptions(source: FieldOption[]): FieldOption[] {
   const result: FieldOption[] = []
   for (const option of source) {

@@ -2,12 +2,14 @@
  * @module app:lowcode/data-space/model-source/model/model-component-fork
  * 职责：关系分量沿原DataView暂存并通过原定义保存器创建，保留完整身份清单及原捕获恢复。
  * 边界：不保存节点、不自建提交器；只读基线用于原图保留证明，正式草稿仍归原数据视图。
+ * AI用途：复制相连模型前核对完整身份映射，恢复时使用原批已分配的模型和字段键。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
 import {LowcodeDataSpaceModelForkGraph} from './model-fork-graph'
 import type {ModelCreateStatus} from './model-create-session'
 
+/** 限定本次复制的元数据视图、节点范围和执行域核验。 */
 type Input=Readonly<{dataSet:DataSet;targetId:string;models:DataView;fields:DataView;relations:DataView;nodeIds:readonly string[];assertCurrent():void}>
 type Row=Readonly<Record<string,unknown>>
 type Item={view:DataView;id:string;from:string;values:Row}
@@ -33,6 +35,7 @@ export class LowcodeDataSpaceModelComponentFork{
  #unresolved=false
  readonly #sources=new Map<DataView,Readonly<{context:string;rows:string|undefined}>>()
  #bindings:Array<{from:string;to:string;name:string}>=[]
+ /** 绑定原空间的模型、字段、关系视图及待复制节点。 */
  constructor(private readonly input:Input){}
  private guard():void{this.input.assertCurrent();if(this.#closed||this.input.dataSet.destroyed)throw Error('隔离分量实例已失效');for(const view of this.#views)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig])!==this.#contexts.get(view))throw Error('隔离分量原查询已变化')}
  private clone(source:DataView,suffix:string):DataView{

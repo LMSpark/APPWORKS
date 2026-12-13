@@ -19,6 +19,33 @@ function projection(name: string, output: boolean): DataViewFieldProjection {
 }
 
 describe('file directory readonly query contract', () => {
+  it('keeps the fixed directory target distinct from a same-key target with extra fields', () => {
+    const f = fixture()
+    try {
+      const bind = (fields: Record<string, unknown>) => bindFileDirectoryQueryAdapter(f.view, {
+        ...f.options, target: () => ({key: 'A', fields}),
+      })
+      bind({revision: 0, archived: false})
+      expect(() => bind({revision: 0, archived: false, branch: undefined})).toThrow('FILE_DIRECTORY_VIEW_IDENTITY')
+      expect(() => bind({archived: false, revision: 0})).not.toThrow()
+      expect(f.list).not.toHaveBeenCalled()
+    } finally { f.ds.destroy() }
+  })
+
+  it('rejects extra nested inputs before listing and accepts reordered fixed fields', async () => {
+    const f = fixture()
+    try {
+      const scope = {enabled: false, offset: 0}
+      f.view.queryContext = {...f.view.queryContext, scope}
+      bindFileDirectoryQueryAdapter(f.view, f.options)
+      await expect(f.view.queryOptionRows({fields: ['fileName'], context: {scope: {...scope, branch: undefined}}}))
+        .rejects.toThrow('FILE_DIRECTORY_VIEW_IDENTITY')
+      expect(f.list).not.toHaveBeenCalled()
+      await f.view.queryOptionRows({fields: ['fileName'], context: {scope: {offset: 0, enabled: false}}})
+      expect(f.list).toHaveBeenCalledTimes(1)
+    } finally { f.ds.destroy() }
+  })
+
   it.each([
     [{name: 'fileKey', type: 'string', isPrimaryKey: true}],
     [{name: 'fileKey', type: 'string', isPrimaryKey: true}, {name: 'fileName', type: 'number'}],

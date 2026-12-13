@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-view/data-view-public-types
+ * 职责：定义视图重算、服务行集接纳及新增行输入。
+ * 边界：显式新增身份仅用于定位，不代替模型或父行的新增许可。
+ * AI用途：核对调用视图时应提供的分页、字段和行身份参数。
+ */
 import type { DataRow } from '../types'
 
 /** 手动重算计算列时的通知选项。 */

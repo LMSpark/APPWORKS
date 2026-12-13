@@ -1,11 +1,14 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-node-copy
- * 不可变 SparkNode 浅拷贝与 KEEP 哨兵。
+ * 职责：复制组件节点并区分显式替换与保留原值。
+ * 边界：浅拷贝不会隔离嵌套引用，保留标记只供复制过程使用。
+ * AI用途：分析节点更新时哪些属性应沿用原值。
  */
 import { nodeId, type SparkNode, type SparkNodeChildren } from './spark-node.js'
 
 export const SPARK_NODE_TREE_KEEP_COPY = Symbol('spark-node-tree:keep')
 
+/** 节点浅拷贝时明确保留原属性的标记类型。 */
 export type SparkNodeTreeKeepCopyValue = typeof SPARK_NODE_TREE_KEEP_COPY
 
 export const readSparkNodeTreeNodeId = nodeId

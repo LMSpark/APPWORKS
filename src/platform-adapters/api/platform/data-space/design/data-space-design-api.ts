@@ -44,6 +44,7 @@ type DataSpaceFormalBatchReadInput = DataSpaceFormalScenarioReadInput & Readonly
   /** 已绑定模型的注册Name集合，去重后查询，不按来源名或表别名匹配。 */
   metaNames: readonly string[]
 }>
+/** 正式场景标识与名称等定义字段，供元数据投影使用。 */
 type DataSpaceFormalSpaceDefinition = Readonly<{ dataSpaceId: string; name: string }>
 /** 正式关系消费合同；过滤由唯一 codec 解码，视图和字段引用由场景装配验证。 */
 type DataSpaceFormalRelation = Omit<LowcodeModelRelationRecord, 'filterExpression'> & Readonly<{

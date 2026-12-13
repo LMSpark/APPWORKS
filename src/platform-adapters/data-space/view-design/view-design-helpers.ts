@@ -1,8 +1,15 @@
+/**
+ * @module lowcode/data-space/view-design/view-design-helpers
+ * 职责：提供只读文件执行器、投影配置与目标校验。
+ * 边界：只读适配不提供文件写入路径。
+ * AI用途：装配预览资源时检查正式目标和视图名称。
+ */
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import type { PageDataSpaceViewState } from './view-design-types'
 
+/** 绑定到数据视图的查询执行器，供只读文件预览复用。 */
 type DataViewExecutor=Parameters<SparkData.DataView['bindQueryExecutor']>[0]
 export function readOnlyFileExecutor(executor:DataViewExecutor):DataViewExecutor{
   const source=executor.source

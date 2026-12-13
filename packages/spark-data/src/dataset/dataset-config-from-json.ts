@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:dataset-config-from-json
- * 职责：从 JSON / 运行时计划归一化 DataSet 构造配置。
+ * 职责：从配置文档和运行计划生成数据集构造输入。
+ * 边界：归一化只处理声明，不创建查询权限或服务回执。
+ * AI用途：核对场景表与命名视图如何进入数据集。
  */
 import type {
   DataColumn,

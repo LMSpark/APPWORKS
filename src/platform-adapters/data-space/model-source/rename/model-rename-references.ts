@@ -24,6 +24,7 @@ export type ModelNameChange = Readonly<{
   after: string
 }>
 
+/** 用原注册名和目标名称准备本空间的结构化引用差异。 */
 export type ModelRenameReferencesPrepareInput = Readonly<{
   views: readonly DataView[]
   modelId: string

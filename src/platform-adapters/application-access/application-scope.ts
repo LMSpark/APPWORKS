@@ -1,3 +1,9 @@
+/**
+ * @module app:platform-adapters/application-access/application-scope
+ * 职责：解析应用路径和无应用目录的寻址范围。
+ * 边界：租户来自认证会话，目录标识不能作为业务应用请求身份。
+ * AI用途：核对直链、应用首页及返回平台目录时的项目定位。
+ */
 import { PageRuntime } from '@spark-appworks/spark-project-model'
 
 /** Application Path Scope 的语义模型。 */

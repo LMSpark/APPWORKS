@@ -1,0 +1,45 @@
+# 03-06-07-02 提供选项和层级引用
+
+[03-06-07 来源与参考数据包](03-06-07-capability-reference-data.md) · [合同与依赖](03-06-07-capability-reference-data.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+实现正式值引用、层级选择和停用后的历史解释。页面读业务值与展示名，应用保存原引用。
+
+## 责任与前置
+
+**资源目录负责人** 牵头。来源目录及适用版本、有效状态。先按上级合同核对依赖和适用版本。只交付应用明确选用的部分。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-06-07-02-01 <a id="03-06-07-02-01"></a> | 发现来源 | 获准目录、应用和目标对象 | 核资源身份、归属、可见范围及版本 | 建设人获得可选正式引用 | 目录可见即取得数据权 |
+| 03-06-07-02-02 <a id="03-06-07-02-02"></a> | 维护字典值 | 字典、值键、可用范围 | 核重复、停用和历史解释，显示名与业务值分离 | 消费页按原值显示和筛选 | 同名显示值误作正式键 |
+| 03-06-07-02-03 <a id="03-06-07-02-03"></a> | 提供分类维度 | 企业公共或应用私有维度及规则 | 分开维护归属、层级、版本和有效期 | 业务对象保留选中节点与原版 | 按名称自动迁移 |
+| 03-06-07-02-04 <a id="03-06-07-02-04"></a> | 核引用变更 | 已有绑定、撤销和未结记录 | 新开和已开实例下次选用分别验证 | 接收人可解释历史和当前限制 | 撤销后仍可新增选用 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p12)。先由本项目验证同名对象、跨应用引用和停用，再由[02-02 应用使用与资源共享](02-02-app-use.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础，[spark-ai](00-appworks-plan.md#package-spark-ai)仅参与字典候选的字段筛选。先核来源、归属与版本，再验变更和撤销。不启用目录时已有正式绑定仍能工作。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 已有物理来源预览和登记命令。[preview-view-ops.ts 166](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L166)、[register-view-ops.ts 44](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L44) | 补齐功能 | 单页预览无法确证跨页唯一性和同名目标 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
+| [03-06-07-02-02](#03-06-07-02-02) 维护字典值 | 字典维护可定位，候选追加按视图筛选 AI 可录字段。[workspace.ts 381](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L381)、[dictionary-setting.vue 52](../../src/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue#L52)、[workspace.ts 204](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L204) | 验证复用 | 编辑、候选追加和整组删除的依赖范围要分别复验 | 按原字典键查重复、并发引用和未加载条目，消费页核原值与显示名 |
+| [03-06-07-02-03](#03-06-07-02-03) 提供分类维度 | 维度有保存日志复核和草案维护。[dimension-design-page.vue 424](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L424)、[use-application-function-dimension-source.ts 538](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L538) | 核定合同 | 企业公共与应用私有的正式归属、生效版本待确认 | 双方用同名不同键试选，保存后查各自原引用与版本 |
+| [03-06-07-02-04](#03-06-07-02-04) 核引用变更 | 有删除后重查、选用编辑和资源关系入口。[dimension-design-page.vue 490](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L490)、[use-application-function-dimension-source.ts 393](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L393)、[application-database-relations-content.vue 313](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L313) | 核定合同 | 跨应用撤销的强制时点与历史解释范围待定 | 生产方解除原引用，消费方分别从已开页和新页重查 |
+
+## 验收标准
+
+在 A、B 分别提供同名不同源的选项，核两个应用取得原引用、实际保存值及停用后历史显示。另验不启用此包时正式绑定仍可读。
+
+## 异常与恢复
+
+来源不确定时停止新增选用，按原正式引用核历史。缺此包不阻断基本数据装配。

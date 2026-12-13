@@ -1,0 +1,70 @@
+# 04-03 页面动作、回传与退出
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [04 页面](04-page.md) · [策划 §6.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#62-功能清单)
+
+## 目标与边界
+
+动作作用于正确对象，页面退出后原提交仍可核验。组件表达意图，页面按声明编排动作，正式操作只经本次数据视图执行。
+
+## 责任与前置
+
+**页面动作负责人** 牵头。确定组件事件、目标视图、原查询对象、确认条件和允许返回的内容。
+
+上游依据取自[04-02 页面输入与视图绑定](04-02-bindings.md)、[05-02 展示、输入、选择与反馈](05-02-interaction.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)、[运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08)。
+
+适用条件见[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)、[原次结果、独立回读与恢复](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-10)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [04-03-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-03-01) <a id="04-03-01"></a> | 事件与动作配置 | 组件事件、原对象和待提交改项 | 把触发事件映射到目标视图、对象、动作与参数，确认前后核实际修改字段 | 经本次视图只提交已核改项，按原操作分项回送状态及可用结果 | 触发行与当前行不同时按声明取目标。确认期间目标变化先停办 |
+| [04-03-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-03-02) <a id="04-03-02"></a> | 页面入口与交接 | 发起入口、正式页面与对象引用 | 菜单核节点，弹窗、嵌入页核发起入口和正式页面引用，映射最小输入 | 后继页按来源、范围、模型和正式键重新查询，原调用按声明接收选择、取消、提交或确认结果 | 跨页不带业务行、凭据或可写结论，发起页失效不再刷新旧实例 |
+| [04-03-03](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-03-03) <a id="04-03-03"></a> | 退出、取消与恢复 | 草稿、已发请求和调用状态 | 取消未提交编辑，退出释放本次交互和旧响应，登记已发未结操作 | 获准人员在原范围查原次、按键重读、恢复下游或继续待核 | 不因关页撤销已发操作，不在新会话重投，回读失败保留原回执 |
+
+## 交付与接收
+
+<a id="w-15"></a>
+
+页面从事件解析目标，经原查询对应的视图执行，逐项处理回执。跨页只交必要业务输入、状态和正式引用。
+
+交原调用明确的状态或正式对象引用。接收方重查后办理下一步，未结事项交原范围的获准人员。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。
+
+接收与协作节点为[03-05 应用交付与工单联验](03-05-release.md)、[01-04 运行保障与故障恢复](01-04-operations.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [04-03-01](#04-03-01) 事件与动作配置 | [FR-C05](../../docs/architecture/appworks-functional-requirements.md#fr-c05) 原批次保存 <a id="fr-c05"></a> | 可追 | [action-executor.ts 489](../../packages/spark-component/src/page/actions/action-executor.ts#L489-L490)、[action-data.ts 800](../../packages/spark-component/src/page/actions/action-data.ts#L800-L810)、[data-view.ts 2281](../../packages/spark-data/src/data-view/data-view.ts#L2281) | 保存动作核总成功和视图分项 | 原触发行与当前行不同、确认后换目标、局部失败时只提交已捕获改项，原对象按键回读 | — |
+| [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 467](../../packages/spark-component/src/page/actions/action-executor.ts#L467)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 290](../../packages/spark-app/src/router/page-runtime-pool.ts#L290) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
+| [04-03-03](#04-03-03) 退出、取消与恢复 | [FR-C06](../../docs/architecture/appworks-functional-requirements.md#fr-c06) 恢复与错误反馈 <a id="fr-c06"></a> | 可追 | [runtime-page.ts 341](../../packages/spark-project-model/src/page/runtime-page.ts#L341)、[native-page-runtime-session.ts 96](../../packages/spark-app/src/router/native-page-runtime-session.ts#L96-L98)、[action-data.ts 858](../../packages/spark-component/src/page/actions/action-data.ts#L858) | 运行时释放和本地取消有独立路径 | 已派发事项仍归原绑定，释放不撤销真实结果。回读失败与未知分别恢复，不重发 | — |
+
+## 验收标准
+
+2026-12-13 第一百零七批接通配置页标准按钮的节点参数。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L100)在派发前解析 input 和 methodArgs 的 $pageInput，独立于 $route。[渲染测试](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L353)点击真实标准按钮，验证相同名称分别取节点固定值和路由值。[动作测试](../../tests/ui/component/zero-code-events.test.ts#L1026)覆盖缺失、继承属性、空键、显式 null、false、0 及调用释放。节点持久化来源与双企业实服仍需单独验收。
+
+2026-12-13 第一百零六批补齐宿主命令原行复核。[执行器](../../packages/spark-component/src/page/actions/action-executor.ts#L611)对引用行的 input 或 methodArgs 核触发时的视图、行对象、键和主键字段。[动作反例](../../tests/ui/component/zero-code-events.test.ts#L837)覆盖同键替换、原键变化、换视图、作用域换行、只移当前行及回执前换行。SmartBid [读取原版](../../src/views/features/application/smart-bid/authority/page05/rule.json#L38)通过[宿主](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L36)复核已加载的完整历史结果，保留原查询与逐行证明，再读取原版本并核对版本身份。[消费者测试](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L44)覆盖保留行身份及不完整结果拒绝。没有实服签收。
+
+2026-12-13 第一百零五批补齐独立确认的路由目标复核。[首次确认](../../packages/spark-component/src/page/actions/action-executor.ts#L297)记录路由值，确认、取消、嵌套与成功续接沿用原快照。宿主命令按 input 和 methodArgs 实际引用的键复核。[分支及数组用例](../../tests/ui/component/zero-code-events.test.ts#L884)覆盖切换目标、数组原地修改、等值数组替换及无关页签改变。行对象和蓝图输入另验。
+
+2026-12-13 第一百零四批覆盖 04-03-01 的宿主命令输入框。[执行器](../../packages/spark-component/src/page/actions/action-executor.ts#L504) 在打开 prompt 前捕获 input 和 methodArgs 引用的路由键值，提交前复核，保留返回后的检查。[换目标反例](../../tests/ui/component/zero-code-events.test.ts#L939) 在输入期间将同一查询对象的目标从 A 改为 B，要求提示失效且宿主零派发。独立 confirm、行对象变化、节点参数与路由同名的动作消费仍需分别验证。
+
+核触发行、选择集合、提交字段以及原次结果。接收页用正式引用重查，经办人独立回读后再向下游交付。
+
+### 复验一次分派
+
+1. 当前行是 L，点击 K 的行按钮，接收页只按 K 的正式引用重新查询。工具栏批量操作另取明确选择集合并逐目标复核。
+2. 在 K 上编辑后切换到 L，或在确认期间修改选择。保留 K 的原编辑目标，重新核准后才可继续，禁止把 K 的草稿写给 L。
+3. 仅保存许可失效就停保存，仍有权的查询继续。入口失效则终止该调用。明确未派发时可修改，已发未知时只核原次。
+4. 已确认但读取失败只重试读取。原列表仍有效时按声明接收引用与状态，先处理未保存草稿再重查。切企后旧结果不进入新页面。
+
+首个接收方复验见[基础类型与结果约定包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p01)、[页面交付包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p06)、[文件与引用包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p14)、[导入与批量处理包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p15)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)、[原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)、[运维及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-15)。
+
+## 异常与恢复
+
+确认期间换行、离开、权限失效均重核。发送后关页则原次继续核验，禁止自动重发，旧提示不得污染新窗口。原范围有权人员核原次结果。已确认而回读失败只重试读取，未知不重发。

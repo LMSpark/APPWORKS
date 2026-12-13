@@ -1,7 +1,14 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-reference-layout
+ * 职责：按空间读取引用布局。
+ * 边界：布局描述位置，不定义模型关系。
+ * AI用途：恢复画布时按目标空间查询布局并复核执行域。
+ */
 import { DataSpaceReferenceLayoutResource } from '@spark-appworks/spark-project-model'
 import * as SparkData from '@spark-appworks/spark-data'
 import type { DesignSessionState } from './design-session-state'
 
+/** 提供目标空间、元数据视图和布局读取的有效性检查。 */
 export type DesignSessionReferenceLayoutHost = Readonly<{
   assertOwner(): void
   targetId: string

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/cache-management/runtime-bindings
  * 职责：为正式缓存场景的首次装配选择来源分页适配与原生命令绑定。
  * 边界：只解析本次配置和同一DataSet视图，不创建表、查询、草稿或页面owner。
+ * AI用途：核对缓存列表及删除命令是否绑定同一场景实例的正式模型。
  */
 import type { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {CacheDeleteCommandResource} from './cache-delete-command-resource'
@@ -17,6 +18,7 @@ const formal={
  CacheDeleteDefinition:{modelId:'2f47b3e2-f619-4330-b355-4f217fc5cfd5',modelName:'根据键删除缓存中的值'},
 } as const
 const resourceId='system:cache-delete'
+/** 缓存场景配置、模型执行器及本次运行身份校验。 */
 type Input=Readonly<{config:ScenarioViewConfig;runtime:DataSpaceRuntimeApi;assertCurrent:()=>void}>
 /** 首次绑定前选择本次资源实例；命令factory执行时才从原DataSet解析兄弟视图。 */
 export function createCacheScenarioBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'|'modelAdapters'>{

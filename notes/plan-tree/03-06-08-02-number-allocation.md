@@ -1,0 +1,45 @@
+# 03-06-08-02 办理编号分配
+
+[03-06-08 业务编号包](03-06-08-capability-identifiers.md) · [合同与依赖](03-06-08-capability-identifiers.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+区分模拟预览、权威分配和对象保存结果。登记页取得可独立查询的原分配事项。
+
+## 责任与前置
+
+**编号规则负责人** 牵头。预览要求、正式分配请求及目的对象。先按上级合同核对依赖和适用版本。只交付应用明确选用的部分。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-06-08-02-01 <a id="03-06-08-02-01"></a> | 定义适用规则 | 业务对象、规则版本和作用范围 | 核唯一性范围、组成与启停条件 | 建设人取得适用规则 | 不同租户规则混用 |
+| 03-06-08-02-02 <a id="03-06-08-02-02"></a> | 模拟与正式分配 | 预览意图或正式申请 | 模拟只展示，正式请求由权威方裁决并回读 | 登记人取得本次正式编号或明确状态 | 预览消耗正式号码 |
+| 03-06-08-02-03 <a id="03-06-08-02-03"></a> | 关联与退役 | 分配凭据、对象结果和历史引用 | 按原对象核保存，移除规则前查未结引用 | 使用者可追到原分配 | 对象失败自动释放号码 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p13)。先由本项目验证并发分配和未知结果，再由[03-05 应用交付与工单联验](03-05-release.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先明确原领号查证和对象建行顺序，未具备前停在只读核对。具备后逐笔核分配、业务保存及退役。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [03-06-08-02-01](#03-06-08-02-01) 定义适用规则 | 已有编码设计保存与引用选择。[design-ops.ts 209](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L209)、[reference-ops.ts 115](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L115) | 验证复用 | 适用范围、分段、初始化及规则版本要同验 | 按应用和对象查使用规则，历史编号仍指向原版 |
+| [03-06-08-02-02](#03-06-08-02-02) 模拟与正式分配 | 正式请求能派发并阻止重领，原次核验分支明确拒绝。[assignment-resource.ts 62](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L62)、[assignment-resource.ts 65](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L65)、[assignment-resource.ts 71](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L71) | 解除限制 | 缺按原分配请求查结果的已确认服务合同 | 先明确分配凭据和查询职责，模拟丢回执只查原次，预览不得占号 |
+| [03-06-08-02-03](#03-06-08-02-03) 关联与退役 | 有未结日志与存储引用，流程创建仍被建行次序阻断。[design-ops.ts 218](../../src/platform-adapters/resources/structured-config/data-code/design-ops.ts#L218)、[reference-ops.ts 115](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L115)、[workflow-definition-page.vue 119](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L119) | 核定合同 | 对象先建还是先领号及失败补偿需正式裁决 | 编号方和工作流方先定建行、取号、回写及退役条件，再核并发引用和已领未用 |
+
+## 验收标准
+
+两次并发领号，其中一次丢回执，再让一笔业务保存失败，按原请求分别查分配状态及登记结果。
+
+先验本地边界。预览零分配，已发后丢响应时保留原意图且重复操作零新增分配。再由编号服务方提供本次分配的查证依据，分开核未分配、已领未用、已关联。拿到编号后登记失败，不自动重领或作废。
+
+## 异常与恢复
+
+未知只查原分配，已领未保存由业务方按约定处理，不擅自退号、重取或假定共同回滚。

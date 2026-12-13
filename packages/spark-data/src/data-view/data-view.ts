@@ -12,6 +12,7 @@
  * 委托分工：CrudDelegate / CascadeDelegate / SelectionDelegate / etc.
  */
 
+import { sameQueryReplacementValue } from './data-view-query-replacement'
 import { parseViewMetadataInput } from '../metadata'
 import {DataTreeField} from '../core/tree-field'
 import type {
@@ -183,8 +184,7 @@ viewId: string
   get queryContext(): DataViewQueryContext {return this._queryContext}
   set queryContext(value: DataViewQueryContext) {
     if (value === this._queryContext) return
-    let changed = true
-    try {changed = JSON.stringify(value) !== JSON.stringify(this._queryContext)} catch { /* 非JSON输入仍保留原赋值语义，由查询入口校验。 */ }
+    const changed = !sameQueryReplacementValue(value, this._queryContext)
     this._queryContext = value
     if (!changed) return
     if (this.currentLoadRequestId > 0 || this.requestState === RequestState.Preparing) {

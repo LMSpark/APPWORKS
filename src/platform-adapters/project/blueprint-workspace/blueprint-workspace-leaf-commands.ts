@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-leaf-commands
  * 职责：蓝图普通叶子的删除（保存并回读确认）与节点移动/重排（暂存与 AI 纯移动批次）；独占删除待核验目标的登记。
  * 边界：只经同一蓝图 DataView 与 DataSet 保存；共享状态经 BlueprintLeafCommandsHost 与未确认账本读写；已有删除待核验时只核验原目标，不创建第二次删除。
+ * AI用途：删除叶子后按原目标确认结果，移动或重排时区分暂存和整批提交。
  */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model'
@@ -44,6 +45,7 @@ export class BlueprintWorkspaceLeafCommands {
   #unconfirmedDeleteId: string | number | undefined
   #unconfirmedDeleteParentId: string | undefined
 
+  /** 注入叶子操作宿主与原提交账本，用于移动和删除核验。 */
   constructor(private readonly host: BlueprintLeafCommandsHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
 
   private get view(): DataView {return this.host.view}

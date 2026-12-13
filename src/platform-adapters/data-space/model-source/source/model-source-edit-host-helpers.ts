@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/model-source/source/model-source-edit-host-helpers
+ * 职责：检查来源编辑宿主、选择工作视图并管理核验快照。
+ * 边界：不为同名来源创建额外编辑副本。
+ * AI用途：保存前核对宿主与原快照，接纳变更后使受影响的兄弟视图失效。
+ */
 import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {ModelSourceEditFlow, ModelSourceEditHost} from './model-source-edit-session-types'
 

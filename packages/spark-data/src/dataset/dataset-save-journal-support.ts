@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:dataset-save-journal-support
- * 职责：DataSet 保存结果合并、行转换与历史范围等模块级纯辅助。
+ * 职责：合并视图保存结果并整理记录与历史范围。
+ * 边界：汇总结果保留来源差异，不补造原次提交证明。
+ * AI用途：检查分项保存结果与历史范围之间的对应关系。
  */
 import type {
   DataSetSaveChangesResult,
@@ -10,6 +12,7 @@ import type {
 import type { DataSetHistoryListOptions, DataSetHistoryScope } from './dataset-history'
 import type { DataView } from '../data-view/data-view'
 
+/** 用于确定历史记录归属范围的数据来源信息。 */
 export type DataSetHistoryScopeSource = {
   dataSetName: string
   pageId?: string | undefined

@@ -1,0 +1,71 @@
+# 02-02 应用使用与资源共享
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [02 企业（租户）](02-tenant.md) · [策划 §4.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#42-功能清单)
+
+## 目标与边界
+
+每家企业分别取得应用使用关系和所需资源引用，撤销能实际生效。应用开通和数据共享分别审批或按正式关系确认，均须落实到本人本次操作。
+
+## 责任与前置
+
+**企业应用负责人** 牵头。识别创建方、使用方、申请和决定双方，列适用模块、初始化条件及所需资源。
+
+上游依据取自[01-02 平台管理与应用授权](01-02-governance.md)、[03-01 应用登记、配置与生命周期](03-01-identity.md)、[03-04 数据空间与来源绑定](03-04-resources.md)。交付时点见[需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)、[运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08)。
+
+适用条件见[企业使用申请、直授、开通与撤销](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-04)、[企业资源共享与撤销](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-05)、[维度、字典及历史引用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-06)、[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)、[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [02-02-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-02-01) <a id="02-02-01"></a> | 企业应用管理 | 企业、应用、创建及使用关系 | 在同一企业逐应用区分创建、发现、申请、获准和实际可用 | 建设人进入获准维护范围，使用人只见本人适用入口 | B 可使用 A 创建的 X 时不能改创建归属，检查 Y 不受影响 |
+| [02-02-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-02-02) <a id="02-02-02"></a> | 申请、开通与撤销 | 申请键、主体、模块、初始化条件 | 申请方和审核方用独立会话按原申请键核状态、决定与允许读取的原因 | 使用人验证初始化、模块、个人导航和实际查询，再核撤销 | 另建同类申请干扰排序，必须读回本笔。撤销后旧页下次访问及新页均复核 |
+| [02-02-03](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-02-03) <a id="02-02-03"></a> | 企业资源管理与共享 | 资源归属、版本、用途和授权范围 | 资源方核归属、用途、版本、行字段动作范围，签发正式引用 | 消费应用在自身执行域使用获准视图，记录实际来源 | 同名私有维度不能顶替公共维度，无权不借提供方身份查询 |
+
+## 交付与接收
+
+<a id="w-12"></a>
+
+申请与审核按同一正式键交接。消费应用使用自身身份读取获准的资源引用，不借用提供方会话。
+
+交运行方按企业核应用版本和每项资源的来源、用途及兼容范围。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。
+
+接收与协作节点为[03-04 数据空间与来源绑定](03-04-resources.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [02-02-01](#02-02-01) 企业应用管理 | [FR-01-02](../../docs/architecture/appworks-functional-requirements.md#fr-01-02) 应用目录与运行导航 <a id="fr-01-02"></a> | 可追 | [AppList.vue 111](../../src/views/app/AppList.vue#L111)、[AppList.vue 164](../../src/views/app/AppList.vue#L164)、[lowcode-navigation.ts 432](../../src/platform-adapters/application-access/lowcode-navigation.ts#L432-L436) | 目录加载、进入应用、节点授权匹配分别执行 | 目标人独立核可用目录、导航与业务查询，尝试未启用应用及过期直链 | — |
+| [02-02-02](#02-02-02) 申请、开通与撤销 | [FR-03-04](../../docs/architecture/appworks-functional-requirements.md#fr-03-04) 申请、我的申请与审核 <a id="fr-03-04"></a> | 部分 | [enterprise-app-auth-application-model.ts 11](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L11-L16)、[app-auth-review.ts 179](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L179-L200)、[my-app-auth-request-page.vue 52](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L52-L57) | 申请、审核与本人查询使用不同场景，审核复读关系和状态 | 双方独立会话对同一正式申请键查决定、拒因与撤销。服务方补键映射、并发条件和原次结果 | [G-04](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [02-02-03](#02-02-03) 企业资源管理与共享 | [FR-19-03](../../docs/architecture/appworks-functional-requirements.md#fr-19-03) 跨应用共享和撤销 <a id="fr-19-03"></a> | 待接 | [application-database-relations-content.vue 313](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L313-L353)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 能定位数据库关联与受限主数据读取，未证通用共享决定、授权范围和运行强制 | 资源方提供带版本的正式引用。按消费应用复测撤销后已开下一次访问和新开访问，禁止借源应用身份 | — |
+
+## 验收标准
+
+2026-12-13 第八十七批（1 批）复核第八十六批未取得的刷新回执。以设计工作区可见且蓝图读取提示消失为就绪条件。首次进入及连续两次刷新均收到同一应用、同一导航根的正式菜单响应，业务码成功，路由及节点参数一致。该项仅证明本企业设计页重开和菜单重读，不代表业务页或其他企业获得权限。
+
+2026-12-13 第八十六批（1 批）实服只读核应用目录进入、刷新和返回。两次独立浏览器会话均从目录进入含“工单”的卡片后返回。正式导航请求的应用标识与首次落点一致，实际为应用设计页。刷新保留路径和节点参数，重新取得正式授权仍待复验。此项只覆盖应用选择，不签收工单办理。
+
+2026-12-13 第八十五批（1 批）企业应用目录切换须以本次登录与最新选择为准。换人或后发操作完成后不显示前次迟到消息，当前选择的原行失效仍须提示。[目录点击联测](../../tests/app/views/app/app-list-dataview.test.ts#L155)核对原选择校验回调和提示次数。
+
+2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 108](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L108) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1389](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1389) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
+
+2026-12-13 第五十六批（申请方企业身份，1 批）核对企业主键、简称和原登录。我的申请列表、详情、撤销与结果回读须拒绝同简称异企业及原键改指，不改变审核方目标企业。申请方 default、byId 与 bySubmittedId 同查 enterprise_id 和 ent_shortname，主键缺失、与登录人企业键冲突时拒绝，办理中同简称换企业或原键改指时零写入。审核仍核原目标。4 文件 229 项本地通过。待服务方核 47DA 模型字段可读与过滤、双方同键及并发决定。
+
+2026-12-13 第十一批（02-02-03 资源引用，1 批）核应用关联数据库解除。确认期间换行、原键改指或改为默认库均不得删除。未变时只删原关联并回读。此项仅验已登记的数据库引用入口，FR-19-03 通用共享决定和撤销仍待服务合同。[解除关联测试](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L193)覆盖改指、默认库、换行、撤权、暂存后失效、回执丢失和正常删除。前五项零写入，回执丢失时仅核验原提交。
+
+2026-12-13 第九批（FR-03-04，G-04，1 批）核我的申请从列表到详情的原应用及来源企业。原键改指时不呈现替代结果、不开放进入应用、零写入。身份未变时允许独立读取新状态。改前两项改指均显示替代结果，改后申请与导航 162 项通过。
+
+2026-12-13 第十批（FR-03-04，G-04，1 批）沿用原申请来源核取消与重新申请。复查发现改指时零提交，回执后改指时仅补读原关系。[申请办理反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L403)改前 3 项失败，改后连同第九批共 165 项通过。首次申请的发布者与来源关系需服务方确认。
+
+先办两笔同类申请，再对其中一笔并发决定。双方按原键读同一终态，核竞争决定仅一笔生效。实际用户核目录、导航和正式查询。
+
+首个接收方复验见[正式服务合同包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p09)、[来源与参考数据包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p12)、[审批办理包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p17)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[使用授权](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-05)、[共享及撤销](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-06)、[应用生命周期](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-07)。
+
+## 异常与恢复
+
+企业仅获应用使用权时，受限共享仍不可用。撤销一项后查已开下次访问与新开，查其余有效引用及历史。授权方核原申请、竞争结果和有效范围。补齐绑定后，按原范围和新会话复验。

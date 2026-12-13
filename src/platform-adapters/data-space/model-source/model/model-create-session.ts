@@ -1,6 +1,8 @@
 /**
  * @module lowcode/data-space/model-source/model/model-create-session
  * 职责：从正式来源创建模型及所属字段，经原元数据 DataSet 按范围提交和核验（无独立命令类 FSM）。
+ * 边界：只提交本次创建范围，来源定义与业务数据分离。
+ * AI用途：选定来源后先核验输出和入参，再给候选分配注册名，未知回执按原提交恢复。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader as SourceReader} from '../source-catalog'
@@ -9,13 +11,20 @@ import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember} from './m
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyAndDiscardDataSpaceDefinitionCapture,
   verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
 
+/** 模型创建可用的正式来源读取器，未提供时不能依赖来源查询。 */
 export type ModelCreateSources = SourceReader | undefined
+/** 来源候选的原始选择，供创建前按键复核。 */
 type Source = Parameters<NonNullable<SourceReader>['prepare']>[0]
+/** 已核验的正式来源及其模型、字段配置。 */
 type Prepared = Awaited<ReturnType<NonNullable<SourceReader>['prepare']>>
+/** 将拟用注册名与已核验来源匹配的创建候选。 */
 type Candidate = {name: string; prepared: Prepared}
+/** 原视图中的暂存目标键和本次准备写入的值。 */
 type Staged = {view: DataView; id: string; values: Readonly<Record<string, unknown>>; snapshot: string}
+/** 跟踪候选预览、可提交、保存和未确认状态。 */
 export type ModelCreateStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'unsubmitted' | 'unknown' | 'readback' | 'different'
 
+/** 保留创建进度和复制时原模型到目标模型的身份映射。 */
 export type ModelCreateFlow = {
   /** 已捕获的正式fork身份对应，确认与未知恢复共用，不承载第二份编辑定义。 */
   fork: {sourceModelId:string;modelId:string|null;fieldIds:Array<{from:string;to:string}>;confirmed:boolean}|null
@@ -30,8 +39,10 @@ export type ModelCreateFlow = {
   verification: Array<{table: string; id: string; result: string}>
 }
 
+/** 创建前核对当前会话并通知原次提交已派发。 */
 export type ModelCreateLifecycle = Readonly<{assertCurrent(): void; onDispatch(): void}>
 
+/** 持有来源读取能力、目标元数据视图和创建状态。 */
 export type ModelCreateHost = {
   readonly models: DataView
   readonly fieldSource: DataView
@@ -45,6 +56,7 @@ export type ModelCreateHost = {
   lifecycle: ModelCreateLifecycle
 }
 
+/** 以目标空间及原数据集装配模型创建依赖。 */
 export type ModelCreateHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -535,6 +547,7 @@ export async function modelCreateDiscardLocalChanges(host: ModelCreateHost): Pro
   return modelId
 }
 
+/** 提供预览、创建、复制和按原身份核验的会话入口。 */
 export type ModelCreateHandle = {
   /** fork身份与字段对应可从getState读取；失败后沿同一verify恢复，不重复创建。 */
   fork(input:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>

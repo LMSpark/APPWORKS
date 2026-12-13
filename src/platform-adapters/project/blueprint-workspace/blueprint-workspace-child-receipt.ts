@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-receipt
  * 职责：声明子节点新增的未确认回执状态与批量新增/更新原命令的冻结快照形状。
  * 边界：只有类型，不持有状态；状态本身分别由单节点与批量协作者独占。
+ * AI用途：区分单项回执阶段与批量命令快照，恢复时沿用原目标与字段。
  */
 import type {BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
 

@@ -5,6 +5,7 @@
  *
  * 共享私有状态的写入各只有一个窄方法：advanceRevision、setTreeQueryLoaded、clearNodeId。
  * 原先经 `this.` 调用公开成员的路径（load、save、hasUnconfirmedSave 等）仍经宿主闭包调用该公开成员，覆盖与间谍保持有效。
+ * AI用途：增加协作逻辑时按职责选择所需的宿主合同，保持工作区状态由原持有者维护。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintTreeData} from '@spark-appworks/spark-project-model'

@@ -50,6 +50,9 @@ async function openReport(http: ApiBackend, projectId = 'REPORT-APP') {
   const models = buildFormalModels(entries).map(model => {
     const id = modelIds.get(model.metaName)
     if (!id) throw Error(`缺少报表模型 ${model.metaName}`)
+    if (model.metaName === 'Base_UserInfo' && http.primaryKeys['Base_UserInfo'] === 'rowid') {
+      return {...model, id, primaryKey: 'rowid', fields: model.fields.map(field => ({...field, primaryKey: field.name === 'rowid'}))}
+    }
     return {...model, id}
   })
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'report-test', headers: {'X-AppId': projectId}})})
@@ -83,6 +86,34 @@ async function openReport(http: ApiBackend, projectId = 'REPORT-APP') {
 function peopleReads(http: ApiBackend): string[] {
   return http.reads.filter(read => read.table === 'Base_UserInfo').map(read => JSON.stringify(read.data))
 }
+
+it('refuses a creator model using the reference as its physical key', async () => {
+  const http = backend()
+  http.primaryKeys['Base_UserInfo'] = 'rowid'
+  const {mounted} = await openReport(http)
+  await vi.waitFor(() => expect(mounted.text()).toContain('原业务报表'))
+  await vi.waitFor(() => expect(mounted.text()).toContain('创建人视图缺少正式人员主键 ID'))
+  expect(mounted.text()).not.toContain('报表创建人甲')
+  expect(peopleReads(http)).toHaveLength(0)
+  expect(http.saves).toHaveLength(0)
+})
+
+it('matches numeric and textual creator references separately in the rendered list', async () => {
+  const http = backend()
+  http.records['Base_ReportInfo'] = [
+    {rowid: 'ONE', RptName: '数字引用报表', createuser: 17},
+    {rowid: 'TWO', RptName: '文本引用报表', createuser: '17'},
+  ]
+  http.records['Base_UserInfo'] = [
+    {ID: 'P1', rowid: 17, UserName: '数字创建人'},
+    {ID: 'P2', rowid: '17', UserName: '文本创建人'},
+  ]
+  const {mounted} = await openReport(http)
+  const row = (name: string) => mounted.findAll('tr').find(item => item.text().includes(name))?.text()
+  await vi.waitFor(() => expect(row('数字引用报表')).toContain('数字创建人'))
+  expect(row('文本引用报表')).toContain('文本创建人')
+  expect(http.saves).toHaveLength(0)
+})
 
 it('keeps the admitted report visible and retries only its creator lookup when people reading fails', async () => {
   const http = backend()

@@ -10,8 +10,11 @@ import {DataViewFilter} from './filter/data-view-filter'
 import {DataViewFilterLocal} from './filter/data-view-filter-local'
 import {DataViewQuery, DEFAULT_DATA_VIEW_MAX_ROWS} from './data-view-query'
 
+/** 本地只读查询交给视图执行器的结果形状。 */
 type DataViewQueryResult=Awaited<ReturnType<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>
+/** 只读结果所属的场景和模型名称，用于核对当前来源。 */
 type DataViewLocalReadonlyIdentity=Readonly<{scenarioId:string;metaName:string}>
+/** 已获准读取的行集投影为本次只读视图结果所需的输入。 */
 export type DataViewLocalReadonlyResultOptions=Readonly<{
  view:DataView
  rows:readonly DataRow[]

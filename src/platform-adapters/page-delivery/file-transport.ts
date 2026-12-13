@@ -1,12 +1,15 @@
 /**
  * @module app:lowcode/page-delivery/file-transport
- * 职责：在已选项目的正式文件范围内提供工具文件的基础传输。
+ * 职责：为已选项目提供工具文件的读取、写入和版本传输。
+ * 边界：传输受项目和路径范围限制，快照版本号不能代替发布指针。
+ * AI用途：核对目标应用、文件名、版本及传输前检查。
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
 import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
 import { lowcodeApi, lowcodeDesignFileUpload } from '../lowcode-http'
 import { readScopedRuntimeFile } from '../project/scoped-file-read'
 
+/** 指定应用、文件路径、版本与原文的快照请求，可在传输前复核来源。 */
 type PageToolVersionUpload = Readonly<{
   appId: string; customPath: string; fileName: string; version: number; text: string
   assertReady?: () => void

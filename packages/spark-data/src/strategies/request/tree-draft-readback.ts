@@ -1,9 +1,16 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/tree-draft-readback
+ * 职责：按原节点和方向核验树查询回读。
+ * 边界：节点定位不能代替正式行键，筛选与投影仍须匹配原查询。
+ * AI用途：检查树地址、父链接和正式主键各自的变化对草稿恢复的影响。
+ */
 import {DataTreeField} from '../../core/tree-field'
 import type {DataView} from '../../data-view/data-view'
 import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
 import type {DataViewQueryResult, DataViewQueryRow} from '../../data-view/data-view-query-save-types'
 import type {DataRow, QueryParams, TreeFieldSelector} from '../../types'
 
+/** 树节点所在的正式查询结果及该次查询中的原行。 */
 type NodeSnapshot = Readonly<{context: DataViewQueryResult; row: DataViewQueryRow}>
 
 export function isTreeReadback(view: DataView, input?: QueryParams): boolean {
@@ -30,6 +37,7 @@ export class TreeDraftReadback {
   private readonly keys: readonly string[]
   private readonly links: readonly TreeFieldSelector[]
 
+  /** 从视图和本次查询参数捕获树节点的原始定位信息。 */
   constructor(view: DataView, input: QueryParams | undefined) {
     const configured = view.treeConfig
     const keys = new Set<string>(), links: TreeFieldSelector[] = []

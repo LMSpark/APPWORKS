@@ -7,6 +7,7 @@ import { createNavigationAuthorizationReader } from '@/platform-adapters/resourc
 class AuthorizationFixtureHttpClient extends HttpClientBase {
   public requestConfig: RequestConfig | null = null
   public businessCode = 200
+  public result?: Record<string, unknown>
   public httpStatus = 200
 
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -15,7 +16,7 @@ class AuthorizationFixtureHttpClient extends HttpClientBase {
     return {
       data: {
         Code: this.businessCode,
-        Result: {
+        Result: this.result ?? {
           TopMenus: [{
             id: 'MODULE',
             items: [{ id: 'PAGE', NavigationUrl: 'vue:payroll/audit', conId: 'FORM-1', items: [] }],
@@ -32,6 +33,28 @@ class AuthorizationFixtureHttpClient extends HttpClientBase {
 }
 
 describe('navigation authorization wire', () => {
+  it.each([{}, {Relations: []}, {TopMenus: null, LeftMenus: null}])('rejects incomplete menus %j', async result => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = result
+    await expect(createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT'))
+      .rejects.toThrow(/TopMenus.*LeftMenus/)
+  })
+
+  it.each([{TopMenus: []}, {LeftMenus: []}])('keeps explicit empty menus %j', async result => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = result
+    await expect(createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT'))
+      .resolves.toEqual({items: [], contexts: []})
+  })
+
+  it('preserves zero without coercing unrelated relation values into workflow states', async () => {
+    const http = new AuthorizationFixtureHttpClient()
+    http.result = {LeftMenus: [{id: 'PAGE'}], Relations: [0, '0', ' 2 ', '', ' ', false, true, [], null, 'bad']
+      .map((flowstate, index) => ({prowid: 'PAGE', childrowid: String(index), flowstate}))}
+    const evidence = await createNavigationAuthorizationReader(http).readNavigationAuthorization('PROJECT', 'ROOT')
+    expect(evidence.contexts.map(item => item.flowState)).toEqual([0, 0, 2, null, null, null, null, null, null, null])
+  })
+
   it.each(['http', 'business'])('attributes %s denial to the project of the formal menu request', async mode => {
     const http = new AuthorizationFixtureHttpClient()
     if (mode === 'http') http.httpStatus = 403

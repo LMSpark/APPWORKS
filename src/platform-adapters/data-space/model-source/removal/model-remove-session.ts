@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/removal/model-remove-session
  * 职责：预览并删除一个正式模型及其字段、直接关系，逐项确认回执与回读（无独立命令类 FSM）。
  * 边界：数据和权限仍归原DataView；不跨入独立功能标签体系改删配置。
+ * AI用途：删除模型前逐项核对所属字段和直接关系，分别跟踪提交结果与配置接续。
  */
 import type {ModelChangeStatus} from '../model-source-shared'
 import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
@@ -12,8 +13,11 @@ import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpace
 import {LowcodeDataSpaceModelRemoveReferences} from './model-remove-references'
 import {LowcodeDataSpaceModelDependencies} from '../model/model-dependencies'
 
+/** 原删除目标的视图、行键、记录与变更前快照。 */
 type Removal = {view: DataView; id: string; row: DataRow; snapshot: string}
+/** 按视图和行键集合保留删除前的本地修改签名。 */
 type RemovalDraftSignatures = ReadonlyArray<readonly [DataView, readonly string[], string]>
+/** 在恢复模型删除时识别原批与后续草稿之间的变化。 */
 type ModelRemoveRecoverySignatures = Readonly<{
   targets: ReadonlyArray<readonly [DataView, readonly string[], string]>
   scope: RemovalDraftSignatures
@@ -71,6 +75,7 @@ export type LowcodeDataSpaceModelRemovalFilePlan = Readonly<{
   complete(reconcile: boolean): Promise<void>
 }>
 
+/** 跟踪本次模型、字段和关系删除条目及配置续办进度。 */
 export type ModelRemoveFlow = {
   status: ModelChangeStatus
   entries: Removal[]
@@ -86,12 +91,14 @@ export type ModelRemoveFlow = {
   recoverySignatures?: ModelRemoveRecoverySignatures
 }
 
+/** 删除前核对原域和受影响视图的文件配置。 */
 export type ModelRemoveLifecycle = Readonly<{
   assertCurrent(): void
   validateFile(views: readonly DataView[]): Promise<LowcodeDataSpaceModelRemovalFilePlan>
   onDispatch(): void
 }>
 
+/** 汇集模型、字段和关系的删除视图与原批状态。 */
 export type ModelRemoveHost = {
   readonly dataSet: DataSet
   readonly targetId: string
@@ -102,6 +109,7 @@ export type ModelRemoveHost = {
   flow: ModelRemoveFlow
 }
 
+/** 通过目标空间与元数据集初始化模型删除预览。 */
 export type ModelRemoveHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -425,6 +433,7 @@ export async function modelRemoveDiscardNotApplied(host: ModelRemoveHost): Promi
   finally {refreshGuard.dispose()}
 }
 
+/** 提供删除预览、办理和原批状态查询入口。 */
 export type ModelRemoveHandle = {
   getState(): ReturnType<typeof modelRemoveGetState>
   preview(): Promise<void>

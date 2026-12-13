@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-set-command/data-set-command-attempt
+ * 职责：记录一次命令从准备到结束的执行状态。
+ * 边界：同一业务目标可有多次调用，不能把前一次回执算给后一次。
+ * AI用途：核对迟到响应和重复提交对应的调用次序。
+ */
 type DataSetCommandAttemptState = 'prepared' | 'dispatched' | 'failed' | 'unknown' | 'confirmed'
 
 /** One command identity's execution lifecycle; no transport, result, or page state is owned here. */

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/view-config-delegate
  * 职责：把视图配置应用到 DataView 实例，为远端查询补全视图默认参数与常驻范围，生成远端视图配置，并在 DataTable 执行配置变化时失效执行缓存。
  * 边界：无状态；查询 owner 与常驻范围过滤快照归 DataView，只经 ViewConfigHost 读取，写入常驻范围仅此一个窄方法。
+ * AI用途：检查视图默认条件与常驻范围怎样进入远端查询。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -38,6 +39,7 @@ type ViewConfigHost = Readonly<{
 
 /** 视图配置委托；不含状态。 */
 export class ViewConfigDelegate {
+  /** 绑定接收配置并提供当前查询范围的视图宿主。 */
   constructor(private readonly host: ViewConfigHost) {}
 
   private get view(): DataView { return this.host.getView() }

@@ -13,6 +13,7 @@
 import { isRecord } from '@spark-appworks/spark-utils'
 import { defineAsyncComponent, defineComponent, h, type Component } from 'vue'
 import { normalizeNavRuntimePath, type RuntimeNavigation } from '@spark-appworks/spark-app'
+import {getSystemScenarioResource} from './system-scenario-registry'
 import vuePagesDocument from '../../config/navigation/vue-pages.json'
 import PageLoadError from '../components/page-loading/PageLoadError.vue'
 
@@ -52,6 +53,7 @@ type VuePageConfigEntry = Readonly<{
   identityHost?: string
 }>
 
+/** 原生页面登记的协议、格式版本和页面集合，不含个人授权结果。 */
 type VuePagesConfig = Readonly<{
   $schema?: string
   protocol: typeof VUE_PAGES_PROTOCOL
@@ -83,6 +85,13 @@ const VUE_PAGE_REGISTRY: Readonly<Record<string, VuePageEntry>> = Object.fromEnt
 
 export function getVuePageEntry(path: string): VuePageEntry | undefined {
   return VUE_PAGE_REGISTRY[path]
+}
+
+/** 已保存应用蓝图可使用应用页及原机构人员目录。此处只核资源，个人入口另验。 */
+export function isBlueprintVueResource(path: string): boolean {
+  const page = getVuePageEntry(path)
+  return page?.scope === 'app' || (page?.scope === 'enterprise'
+    && page.dataSpaceId === getSystemScenarioResource('organizationStructure').scenarioId)
 }
 
 export function hasVuePage(path: string): boolean {

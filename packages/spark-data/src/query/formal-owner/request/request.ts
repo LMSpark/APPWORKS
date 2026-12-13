@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-request
+ * @module @spark-appworks/spark-data:query/formal-owner/request/request
  * 职责：执行原始 SPARK 查询与同场景批量保存。
  * 边界：请求前后检查 scope 与代次，保存依据实际动作回执确认。
  * AI用途：使用原封包和上下文组装统一 CRUD 请求。
@@ -20,6 +20,7 @@ export {DataSpaceApiError} from './request-error'
  * 服务端明确拒绝不属于此类；调用方不得重放写入，只能按主键回读核验。
  */
 export class DataSpaceSaveUnconfirmedError extends Error {
+  /** 保存原派发异常，供调用方识别待核验结果，避免直接重发。 */
   public constructor(message: string, cause: unknown) {
     super(`SPARK_SAVE_UNCONFIRMED: ${message}: ${cause instanceof Error ? cause.message : String(cause)}`, {cause})
     this.name = 'DataSpaceSaveUnconfirmedError'

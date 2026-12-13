@@ -160,7 +160,11 @@ async function loadProjects(): Promise<void> {
   }
 }
 
+let switchAttempt = 0
 async function handleSwitch(row: DataRow) {
+  const attempt = ++switchAttempt
+  const currentLogin = lowcodeApi.platform.captureAuthenticationScope()
+  const currentSelection = () => attempt === switchAttempt && currentLogin()
   try {
     const principal = readLowcodePrincipal()
     if (!principal) throw new Error('未登录，无法切换应用')
@@ -172,8 +176,11 @@ async function handleSwitch(row: DataRow) {
     const project = projectLowcodeApplication(read.view, original)
     const failure = await pushApplicationHome(router, project.id, () => {
       read.assertCurrent()
+      if (!currentSelection()) throw new Error('原应用选择已失效')
       assertRow()
     })
+    // 成功切换会卸载目录，按原登录和选择确认消息，不能仅检查页面是否仍在。
+    if (!currentSelection()) return
     if (failure) {
       if (isNavigationFailure(failure, NavigationFailureType.cancelled)) return
       throw new Error('应用页面导航未完成')
@@ -181,7 +188,7 @@ async function handleSwitch(row: DataRow) {
     if (!isCommittedApplicationPage(router.currentRoute.value, project.id)) return
     pageService.showMessage(`已切换到「${project.name}」`, 'success')
   } catch (error: unknown) {
-    pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
+    if (currentSelection()) pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
   }
 }
 

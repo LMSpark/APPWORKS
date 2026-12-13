@@ -2,6 +2,16 @@ import { describe, expect, it, vi } from 'vitest'
 import type { DataRow, DataView } from '@spark-appworks/spark-data'
 import { resolveReadableDisplayFallback } from '../../components/fields/context/field-display-fallback'
 
+import { resolveOptionLabel } from '../../components/fields/options/option-normalization'
+
+it('keeps native references distinct and only coerces serialized option values', () => {
+  const options = [{value: 17, label: '数字'}, {value: '17', label: '文本'}]
+  expect(resolveOptionLabel(options, '17', 'native')).toBe('文本')
+  expect(resolveOptionLabel(options, 17, 'native')).toBe('数字')
+  expect(resolveOptionLabel(options.slice(0, 1), '17', 'native')).toBeUndefined()
+  expect(resolveOptionLabel(options.slice(0, 1), '17', 'text')).toBe('数字')
+})
+
 describe('resolveReadableDisplayFallback', () => {
   it('returns the first non-empty visible field and skips hidden or masked values', () => {
     const row = { AppDesc: 'secret', AppName: 'catalog-key', rowid: 'app-7' } as DataRow

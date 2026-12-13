@@ -262,7 +262,7 @@ it('drops a pending applicable position detail when the original department chan
 
 function seedPositionAppointments(http: ApiBackend): void {
   http.records[departmentRosterModel] = [
-    {rowid: 'RA-1', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '岗位甲人员',
+    {rowid: 'RA-1', UserID: 'U-101', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '岗位甲人员',
       JobRespon: '原样本职责', Memo: '原样本备注', lingma_sys_is_delete: 0},
     {rowid: 'RA-2', DepID: 'D-101', DepName: '经营中心', JobID: 'P-REF-A', JobName: '登记专属岗', UserName: '同人另一笔任职',
       lingma_sys_is_delete: null},
@@ -330,7 +330,7 @@ async function appointmentButton(label: string): Promise<HTMLButtonElement> {
   })
 }
 
-it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'rejected'] as const)(
+it.each(['confirmed', 'lost', 'readback-mismatch', 'person-replaced', 'changed-before-open', 'readonly', 'wrong-scope', 'rejected'] as const)(
   'maintains the exact position appointment (%s)', async outcome => {
     const f = await open()
     try {
@@ -339,6 +339,16 @@ it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'r
       await openPositionForAppointments(f, '机构专属岗', '专属岗位职责样本')
       positionButton('查看岗位任职').click()
       await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位甲人员'))
+      if (outcome === 'changed-before-open') {
+        const appointment = f.http.records[departmentRosterModel]?.find(row => row['rowid'] === 'RA-1')
+        if (!appointment) throw Error('缺少原岗位任职')
+        appointment['UserID'] = 'U-102'
+        await selectAppointment()
+        await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职与原查询范围不一致'))
+        expect(appointmentDialog()?.textContent).not.toContain('保存任职')
+        expect(f.http.saves).toEqual([])
+        return
+      }
       if (outcome === 'wrong-scope') f.http.hiddenFieldsById[departmentRosterModel] = {'RA-1': ['JobID']}
       await selectAppointment()
       const exact = [
@@ -375,6 +385,9 @@ it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'r
       if (outcome === 'readback-mismatch') f.http.beforeDefinitionRead = async model => {
         if (model === departmentRosterModel && f.http.saves.length === 1) original['JobRespon'] = '回读暂不一致'
       }
+      if (outcome === 'person-replaced') f.http.beforeDefinitionRead = async model => {
+        if (model === departmentRosterModel && f.http.saves.length === 1) original['UserID'] = 'U-102'
+      }
       const save = await appointmentButton('保存任职')
       save.click()
       if (outcome === 'rejected') {
@@ -409,10 +422,11 @@ it.each(['confirmed', 'lost', 'readback-mismatch', 'readonly', 'wrong-scope', 'r
         })
         return
       }
-      if (outcome === 'readback-mismatch') {
+      if (outcome === 'readback-mismatch' || outcome === 'person-replaced') {
         await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职已保存，原记录回读未完成'))
         delete f.http.beforeDefinitionRead
-        original['JobRespon'] = '复验任职职责'
+        if (outcome === 'person-replaced') original['UserID'] = 'U-101'
+        else original['JobRespon'] = '复验任职职责'
         const readOnly = await appointmentButton('核对原任职')
         readOnly.click()
       }

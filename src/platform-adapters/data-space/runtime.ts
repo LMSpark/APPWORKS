@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/data-space/runtime
- * 职责：读取场景绑定的正式模型与关系后装配独立运行空间。边界：应用身份由既有请求 scope 提供，异步返回检查调用代次；AI 可用此入口实现 PageRuntime 的 loadScenario。
+ * 职责：读取场景绑定的正式模型与关系后装配独立运行空间。
+ * 边界：应用身份由既有请求 scope 提供，异步返回检查调用代次。
+ * AI用途：按绑定加载正式模型和关系，发布证明与当前模型不符时要求重新发布。
  */
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
 import {
@@ -336,11 +338,13 @@ type NativeWorkingPlanSource = Readonly<{nodeId: string; routePath: string; asse
 
 /** 正式 Dataset 模型与发布捕获的绑定证明不再一致。 */
 export class RuntimeDataSetPlanModelBindingChangedError extends Error {
+ /** 记录绑定已变化的场景标识，提示重新发布受影响的定义。 */
  constructor(scenarioId: string) {
   super(`PAGE_PUBLICATION_MODEL_BINDING_CHANGED: 场景 ${scenarioId} 的正式模型来源、主键或执行规则已变化，请重新发布`)
  }
 }
 
+/** 发布时捕获模型绑定摘要，运行时按版本与预期摘要核对。 */
 type RuntimeDataSetPlanModelBinding = Readonly<{
  version?: 2
  expectedSha256?: string
@@ -464,12 +468,18 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   }
   const execution = readLowcodeExecutionProject()
   if (execution.projectId !== projectId) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 工作 Plan 所属应用已失效')
+  const rootId = lowcodeApi.application.get()?.navigationRootId
   const assertCurrent = () => {
    workingSource.assertCurrent()
    execution.assertCurrent()
+   const current = lowcodeApi.application.get()
+   if (!rootId || current?.application.id !== projectId || current.navigationRootId !== rootId) {
+    throw new Error('SPARK_EXECUTION_SCOPE_STALE: 工作 Plan 原导航根已失效')
+   }
   }
+  const verifyEntry = () => verifyLowcodeNativeApplicationPlan({...expected, assertCurrent, readBlueprintNode: readLowcodeSavedBlueprintNode})
   assertCurrent()
-  await verifyLowcodeNativeApplicationPlan({...expected, assertCurrent, readBlueprintNode: readLowcodeSavedBlueprintNode})
+  await verifyEntry()
   assertCurrent()
   const text = await readWorkingDataSetPlan(scenarioId, assertCurrent)
   assertCurrent()
@@ -484,6 +494,9 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   const dataSet = await assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
    ...(configureViews ? {configureViews} : {}), ...(command.getPage ? {getPage: command.getPage} : {})})
   try {
+   assertCurrent()
+   // 文件与正式模型读取期间可能撤权或撤下节点，交付前沿原身份重新核验。
+   await verifyEntry()
    assertCurrent()
    if (expected === MP_CHANNELS_WORKING_PLAN) bindWechatChannelsAccounts({dataSet,http:lowcodeHttp,
     readScope:()=>lowcodeApi.readRequestScope(),assertCurrent})

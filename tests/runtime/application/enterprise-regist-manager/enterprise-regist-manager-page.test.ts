@@ -313,6 +313,36 @@ it('keeps an unknown configuration receipt pending until an original terminal re
   })
 })
 
+it.each(['before', 'qualifying', 'sent'])('binds enterprise edits to the original list until dispatch (%s)', async phase => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  if (!list) throw Error('缺少原企业列表')
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  let refreshed = false
+  const refresh = async () => {
+    refreshed = true
+    expect((await list.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  }
+  if (phase === 'before') await refresh()
+  backend.beforeDefinitionRead = async table => {
+    if (refreshed) return
+    if (phase === 'qualifying' && table === 'Base_AppSystemList') await refresh()
+    if (phase === 'sent' && backend.saves.length) await refresh()
+  }
+  await clickDialogAction('保存配置')
+  expect(refreshed).toBe(true)
+  if (phase === 'sent') {
+    expect(backend.saves).toHaveLength(1)
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+    return
+  }
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('企业列表查询已更新')
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+})
+
 it('does not acknowledge a readback or query again after the original login identity changes', async () => {
   const {row, backend} = await mountEnterpriseWorkspace()
   await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
@@ -350,6 +380,20 @@ it('reads back only the login policy when ent_config is unreadable and was not e
   expect(backend.reads.filter(read => read.table === 'Base_Enterprise_Info').at(-1)?.data).toMatchObject({
     Table: [{Fields: [{Name: 'rowid'}, {Name: 'loginPolicy'}]}],
   })
+})
+
+it('rejects the catalog scope in the enterprise configuration drawer', async () => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(button => button.text() === '配置')
+  const candidate = backend.records['Base_AppSystemList']?.find(item => item['rowid'] === 'APP-SECOND')
+  if (!configure || !candidate) throw Error('缺少原企业配置入口或候选项目')
+  candidate['rowid'] = 'homepage'
+  await configure.trigger('click')
+  await flushPromises()
+  await selectDefaultProject('乙企业应用')
+  await clickDialogAction('保存配置')
+  expect(document.body.textContent).toContain('应用目录不能设为企业默认项目')
+  expect(backend.saves).toHaveLength(0)
 })
 
 it.each([
@@ -704,7 +748,7 @@ it.each(['app_id', 'authorized'] as const)('keeps an application authorization p
   expect(backend.saves).toEqual([])
 })
 
-it.each(['login', 'parent-query'] as const)('模块撤销在首次派发前失去原范围 %s 时零写入', async change => {
+it.each(['login', 'parent-query', 'enterprise-list'] as const)('模块撤销在首次派发前失去原范围 %s 时零写入', async change => {
   const fixture = await mountEnterpriseWorkspace('module')
   await openModuleAuthorization(fixture)
   const {runtime, backend} = fixture
@@ -715,6 +759,7 @@ it.each(['login', 'parent-query'] as const)('模块撤销在首次派发前失�
   const save = dataSet.saveRecord.bind(dataSet)
   const dispatch = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
     if (change === 'login') authentication.revision++
+    else if (change === 'enterprise-list') await runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)?.requestRefresh({defer: false})
     else await auths.requestRefresh({defer: false})
     return save(...args)
   })
@@ -779,6 +824,7 @@ it.each(['received', 'lost'] as const)('keeps task acceptance and enterprise sta
   const save = vi.spyOn(dataSet, 'saveChanges')
   await audit.trigger('click')
   await clickDialogAction('通过')
+  const beforeApproval = backend.reads.length
   await clickDialogAction('确定')
   await vi.waitFor(() => expect(document.body.textContent).toContain('核验初始化结果'))
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction: 'verify-original-receipt'})
@@ -795,6 +841,11 @@ it.each(['received', 'lost'] as const)('keeps task acceptance and enterprise sta
     expect(document.body.textContent).toContain('核验初始化结果')
     expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction: 'verify-original-receipt', views: [{state: 'unknown'}]})
   }
+  expect(backend.reads.slice(beforeApproval).map(read => read.data)).toContainEqual(expect.objectContaining({
+    Table: [expect.objectContaining({Name: 'Base_Enterprise_Info', Fields: expect.arrayContaining([
+      expect.objectContaining({Name: 'ShortName'}), expect.objectContaining({Name: 'rowid'}), expect.objectContaining({Name: 'CheckState'}),
+    ])})],
+  }))
   expect(document.body.textContent).not.toContain('企业初始化已完成')
   expect(save).toHaveBeenCalledTimes(1)
   expect(backend.initializationRequests).toEqual([{entShortName: 'SECOND'}])
@@ -841,6 +892,8 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   }
   expect(backend.saves, document.body.querySelector('[role="alert"]')?.textContent ?? "").toHaveLength(1)
   expect(dataSet.saveJournal.currentRecoverableAction).toBe('verify-original-receipt')
+  const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
   await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
@@ -851,7 +904,7 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   expect(dataSet.saveJournal).toMatchObject({completed:true,views:[{ids:['AUTH-SECOND'],state:'applied'}]})
 })
 
-it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'] as const)(
+it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status', 'duplicate-active'] as const)(
   'keeps a confirmed application grant pending when exact readback finds %s', async variant => {
     const {row, backend} = await mountEnterpriseWorkspace()
     const entry = row.findAll('button').find(button => button.text() === '应用授权')
@@ -865,7 +918,7 @@ it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'
       if (variant === 'other-relation') row.id = 'NEW-RELATION'
       if (variant === 'still-inactive') row.authorized = 0
       if (variant === 'hidden-status') backend.hiddenFieldsById['enterprise_app_auth'] = {'AUTH-SECOND':['authorized']}
-      backend.records['enterprise_app_auth'] = [row]
+      backend.records['enterprise_app_auth'] = variant === 'duplicate-active' ? [row, {...row, id: 'CONCURRENT'}] : [row]
     }
     await clickDialogAction('授权')
     await clickDialogAction('确定')
@@ -878,12 +931,27 @@ it.each(['wrong-enterprise', 'other-relation', 'still-inactive', 'hidden-status'
     expect(JSON.stringify(exactRead?.data)).toContain('APP-FIRST')
     delete backend.beforeDefinitionRead
     delete backend.hiddenFieldsById['enterprise_app_auth']
-    backend.records['enterprise_app_auth'] = [official]
+    backend.records['enterprise_app_auth'] = [official, {...official, id: 'FOREIGN', enterprise_id: 'E-FIRST'},
+      {...official, id: 'OTHER-APP', app_id: 'APP-SECOND'}]
     await clickDialogAction('核验原授权结果')
     await vi.waitFor(() => expect(document.body.textContent).toContain('应用授权成功'))
     expect(backend.saves).toHaveLength(1)
   },
 )
+
+it.each(['授权', '撤销'] as const)('企业列表重查后不沿用原窗口确认%s', async action => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '撤销' ? 'module' : undefined)
+  if (action === '授权') backend.records['enterprise_app_auth'] = []
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  const entry = row.findAll('button').find(button => button.text() === '应用授权')
+  if (!list || !entry) throw Error('缺少原企业授权入口')
+  await entry.trigger('click')
+  await clickDialogAction(action)
+  expect((await list.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  await clickDialogAction(action === '授权' ? '确定' : '确定撤销')
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('企业列表查询已更新')
+})
 
 it('reads a new grant by the server-assigned relation key', async () => {
   const {row, backend} = await mountEnterpriseWorkspace()
@@ -900,20 +968,29 @@ it('reads a new grant by the server-assigned relation key', async () => {
     && JSON.stringify(read.data).includes('APP-FIRST'))).toBe(true)
 })
 
-it('keeps a revoked application pending while its original relation remains active', async () => {
+it.each(['original', 'replacement'] as const)('keeps a revoked application pending while an active relation remains (%s)', async mode => {
   const {row, backend} = await mountEnterpriseWorkspace('module')
   const entry = row.findAll('button').find(button => button.text() === '应用授权')
   if (!entry) throw Error('Missing application authorization entry')
   await entry.trigger('click')
   const relation = {id: 'AUTH-SECOND', enterprise_id: 'E-SECOND', app_id: 'APP-FIRST', authorized: 1}
+  const replacement = {...relation, id:'AUTH-OTHER'}
+  if (mode === 'replacement') relation.authorized = 0
   backend.beforeDefinitionRead = async table => {
-    if (table === 'enterprise_app_auth' && backend.saves.length > 0) backend.records['enterprise_app_auth'] = [relation]
+    if (table === 'enterprise_app_auth' && backend.saves.length > 0) {
+      backend.records['enterprise_app_auth'] = mode === 'replacement' && replacement.authorized === 1 ? [relation, replacement] : [relation]
+    }
   }
   await clickDialogAction('撤销')
   await clickDialogAction('确定撤销')
   await vi.waitFor(() => expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成'))
   expect(document.body.textContent).not.toContain('已撤销应用授权')
+  const query = backend.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)
+  const wire = JSON.stringify(query?.data)
+  expect(wire).toContain('AUTH-SECOND')
+  expect(wire).toMatch(/"or"/i)
   relation.authorized = 0
+  replacement.authorized = 0
   await clickDialogAction('核验原授权结果')
   await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
   expect(backend.saves).toHaveLength(1)
@@ -973,6 +1050,8 @@ it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses onl
     return
   }
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
+  const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
+  expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length
   await clickDialogAction('核验原授权结果')
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
@@ -1030,4 +1109,37 @@ it('retries an explicitly refused module removal after the original batch is set
   retryConfirmation.click()
   await vi.waitFor(() => expect(document.body.textContent).toContain('已取消模块授权'))
   expect(backend.saves).toMatchObject([{table:'enterprise_module_auth',added:[],changed:[],deleted:[{id:'MODULE-SECOND'}]}])
+})
+
+it.each(['success', 'error'])('preserves the latest same-enterprise candidate query after a late %s', async outcome => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const configure = row.findAll('button').find(button => button.text() === '配置')
+  if (!configure) throw Error('缺少企业配置入口')
+  let release = (): void => undefined
+  const pending = new Promise<void>(resolve => {release = resolve})
+  let reads = 0
+  backend.beforeDefinitionRead = async table => {
+    if (table !== 'Base_AppSystemList' || ++reads !== 1) return
+    await pending
+    if (outcome === 'error') throw Error('首次候选读取失败')
+  }
+  try {
+    await configure.trigger('click')
+    await vi.waitFor(() => expect(reads).toBe(1))
+    await configure.trigger('click')
+    await vi.waitFor(() => expect(document.body.textContent).toContain('企业配置 - 乙企业'))
+    expect(reads).toBe(2)
+    const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
+    if (!candidates) throw Error('缺少应用候选视图')
+    const assertLatest = candidates.captureReadResult()
+    backend.records['Base_AppSystemList'] = []
+    release()
+    await flushPromises()
+    expect(assertLatest).not.toThrow()
+    expect(candidates.loadingError).toBeFalsy()
+    expect(candidates.rows.map(item => item['rowid'])).toEqual(['APP-SECOND'])
+    expect(document.body.textContent).not.toContain('首次候选读取失败')
+    expect(document.body.textContent).toContain('企业配置 - 乙企业')
+    expect(backend.saves).toHaveLength(0)
+  } finally {release()}
 })

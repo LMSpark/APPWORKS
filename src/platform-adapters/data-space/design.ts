@@ -1,3 +1,9 @@
+/**
+ * @module app:lowcode/data-space/design
+ * 职责：为当前应用装配数据空间设计会话、模型来源与文件执行器。
+ * 边界：设计场景身份与目标空间分离，应用或会话变化后停止使用原会话。
+ * AI用途：打开设计器时传入目标空间键，按需加载关系图和完整定义。
+ */
 import * as LowcodePlatform from '@/platform-adapters/api'
 import { lowcodeApi, lowcodeDesignFileUpload } from '@/platform-adapters/lowcode-http'
 import { LowcodeDataSpaceModelSourceReader } from './model-source/model-source-reader'

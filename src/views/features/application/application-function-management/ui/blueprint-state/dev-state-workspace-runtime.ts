@@ -60,6 +60,8 @@ export type DevStateWorkspaceRuntime = Readonly<{
   externalDataViewRevision: Ref<number>
   selectedNode: ComputedRef<ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null>
   activePageId: ComputedRef<string>
+  /** 工作区批量保存逐次核对 AI 编辑与待审查文件，原回执核验不产生新提交。 */
+  assertPageFileSaveAllowed: (target?: PageFileSaveTarget) => void
   project: ProjectBlueprintDomain.ProjectBlueprint
   addStatus: (text: string, type?: StatusMessage['type']) => void
   currentScopeKey: () => string
@@ -67,7 +69,7 @@ export type DevStateWorkspaceRuntime = Readonly<{
   bumpPageCache: (pageId: string, filename: ProjectBlueprintDomain.PageToolFileName | '__created' | '__deleted' | '__bulk') => void
   setActivePageContext: (pageId: string, forceReset?: boolean) => boolean
   clearActivePageContext: () => void
-  syncRuntimeNavigationIfDefaultProject: () => Promise<void>
+  syncRuntimeNavigationIfDefaultProject: (outcome?: string) => Promise<void>
   isDefaultUserProjectScope: () => boolean
   refreshBlueprintTreeProjection: (session?: ExternalDataViewSession) => void
   registerExternalDataViewSession: (session: ExternalDataViewSession) => () => void
@@ -125,6 +127,7 @@ async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false):Promise
   try {
     for (const view of table.viewList) {
       if (view.viewId === 'default' || !view.dirtyTracking.hasPendingChanges() && !view.hasEditingChanges() && !view.hasUnconfirmedSave) continue
+      ctx.assertPageFileSaveAllowed()
       const result = await dataSet.saveChanges({views: [{tableName: PAGE_FILE_TABLE, viewId: view.viewId}]})
       assertLease()
       if (!result.success) throw result.error ?? new Error(result.message ?? 'ProjectToolFile DataView 保存失败')
@@ -310,6 +313,7 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
     }
   }
   assertCurrent()
+  ctx.assertPageFileSaveAllowed(input)
   const sourceView=await loadPageToolFileDataView({pageId:input.pageId,fileName:input.fileName})
   assertCurrent()
   const sourceRow=sourceView.currentRow
@@ -339,11 +343,13 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
   assertOriginalFile()
   assertRead()
   if(sourceText===baselineText)return undefined
+  ctx.assertPageFileSaveAllowed(input)
   await sourceView.editRowById(sourceId,{text:sourceText})
   assertCurrent()
   if(sourceView.getEditingRow(sourceId)?.['text']!==sourceText) {
     throw new Error('PAGE_TOOL_RESTORE_LOCAL_PENDING: 历史正文暂存后已有其他修改')
   }
+  ctx.assertPageFileSaveAllowed(input)
   const saved=await dataSet.saveRecord(sourceView,sourceId)
   assertCurrent()
   if(saved.followUpError)throw new Error(`远端恢复已确认，后续处理失败：${saved.followUpError.message}`,{cause:saved.followUpError})
@@ -485,7 +491,7 @@ async function completePendingMountedPageDelete():Promise<void>{
     }
     if(ctx.selectedNode.value?.nodeId===pending.nodeId){ctx.project.selectNode(null);ctx.clearActivePageContext()}
     ctx.pendingState.pendingMountedPageDelete=undefined
-    void ctx.syncRuntimeNavigationIfDefaultProject()
+    void ctx.syncRuntimeNavigationIfDefaultProject('蓝图节点已删除')
     ctx.addStatus(shared?`已解除挂载 ${pending.title}，其他节点仍引用该工具，剩余文件已保留`:`已删除 ${pending.title}`,'info')
   }catch(error){
     if(blueprintDeleted)throw new Error(`MOUNTED_PAGE_FILE_DELETE_PARTIAL: 蓝图节点已删除，文件清理待确认：${String(error)}`)
@@ -619,3 +625,6 @@ async function resumePendingPageBindingCreate():Promise<void>{
     resumePendingPageBindingCreate,
   }
 }
+
+/** 用原页面与文件名核对历史恢复目标的待审状态。 */
+type PageFileSaveTarget = Readonly<{pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName}>

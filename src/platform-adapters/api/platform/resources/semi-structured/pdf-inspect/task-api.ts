@@ -2,6 +2,7 @@
  * @module @/platform-adapters/api:platform/resources/semi-structured/pdf-inspect/task-api
  * 职责：PDF核验v2正式任务请求及回执身份校验。
  * 边界：存储适配使用；不上传、不自动重试、不生成requestId、不把恢复未命中解释为未提交。
+ * AI用途：核验 PDF 检查任务的请求身份和回执是否对应同一次任务。
  */
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeClient} from '../../../../core/lowcode-client'
@@ -38,6 +39,7 @@ function job(value:unknown,expected:Readonly<{requestId?:string;inspectJobId?:st
 export class PdfInspectionApi{
  private readonly client:LowcodeClient
  private readonly scope:DataSpaceRequestScope
+ /** 装配任务传输和当前请求的检查能力。 */
  constructor(private readonly input:Readonly<{http:HttpClientBase;readScope:()=>DataSpaceRequestScope}>){
   this.client=new LowcodeClient(input.http);this.scope=structuredClone(input.readScope())
   if(!this.scope.token.trim()||!Object.entries(this.scope.headers).some(([k,v])=>k.toLowerCase()==='x-appid'&&typeof v==='string'&&v.trim().length>0))throw Error('PDF_INSPECTION_SCOPE: 缺少执行应用')

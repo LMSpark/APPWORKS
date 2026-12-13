@@ -105,6 +105,8 @@ export type ResolveScopedProjectPlanningRunInputOptions =
 
 /** Project Planning Agent Workflow Binding Options 的调用配置。 */
 export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
+  /** 显式范围只开放本轮入选的材料快照。 */
+  scopedPlanning?: ProjectPlanningBlueprintFacade
   /** 按 moduleInstanceId 获取 ProjectWorkspace 编辑器。 */
   getProjectPlanningEditor: (context: { moduleInstanceId: string }) => ProjectWorkspace
   /** 当前 inline 蓝图 PageRuntime owner。 */
@@ -113,6 +115,8 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   getDataViewCompletionResult?: (projectId: string) => ProjectPlanningCompletionResult | undefined
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
+  /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
+  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed') => void
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
   tryBeginDataViewBlueprintWrite?: (projectId: string) => boolean
   /** 后续写入尝试被拒绝时通知当前 run，使 delivery 返回失败/部分完成。 */
@@ -138,7 +142,7 @@ export type ProjectPlanningBlueprintFacade = Readonly<{
 
 type ProjectPlanningBlueprintGuardOptions = Pick<ProjectPlanningAgentWorkflowBindingOptions,
   'blueprintDataView' | 'getDataViewCompletionResult' | 'onDataViewCompletionConfirmed'
-  | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
+  | 'assertPlanningInput' | 'tryBeginDataViewBlueprintWrite' | 'onRepeatedDataViewBlueprintWrite'>
 
 export function resolveProjectPlanningRunInput(
   project: ProjectBlueprint,
@@ -178,10 +182,10 @@ export function resolveProjectPlanningRunInput(
   }
 }
 
-export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInput): string {
+export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInput, scoped = false): string {
   const lines = [
     '项目策划输入（短需求 + 附件详细说明）：',
-    '策划阶段不涉及页面四文件，只产出完整项目蓝图。',
+    scoped ? '本次仅分析入选节点材料，输出建议和未决项。' : '策划阶段不涉及页面四文件，只产出完整项目蓝图。',
     `projectId: ${input.projectId}`,
     'projectRequirement:',
     input.requirement,
@@ -208,7 +212,7 @@ export function filterBlueprintPlanningRunNodes(
   options: FilterBlueprintPlanningNodesOptions = {},
 ): readonly BlueprintPlanningRunInput[] {
   const scopeNodeIds = options.scopeNodeIds
-  if (scopeNodeIds !== undefined && scopeNodeIds.length > 0) {
+  if (scopeNodeIds !== undefined) {
     const allowed = new Set(scopeNodeIds)
     return nodes.filter(node => allowed.has(node.nodeId))
   }
@@ -255,7 +259,7 @@ export function buildProjectPlanningAgentInput(
 
 export function resolveProjectPlanningDomainRoot(
   options: ProjectPlanningAgentWorkflowBindingOptions,
-  ctx: AiAgentRuntimeContext,
+  ctx: Pick<AiAgentRuntimeContext, 'moduleInstanceId'>,
 ): ProjectPlanningBlueprintFacade {
   const moduleInstanceId = ctx.moduleInstanceId.trim()
   if (moduleInstanceId.length === 0) {
@@ -267,7 +271,12 @@ export function resolveProjectPlanningDomainRoot(
       `projectPlanning editor mismatch: expected "${moduleInstanceId}", got "${editor.project.projectId}".`,
     )
   }
+  if (options.scopedPlanning !== undefined) {
+    if (options.scopedPlanning.projectId !== moduleInstanceId) throw new Error('策划范围与当前项目不一致')
+    return options.scopedPlanning
+  }
   return guardProjectPlanningBlueprint(editor.project, {
+    ...(options.assertPlanningInput === undefined ? {} : { assertPlanningInput: options.assertPlanningInput }),
     ...(options.blueprintDataView === undefined ? {} : { blueprintDataView: options.blueprintDataView }),
     ...(options.getDataViewCompletionResult === undefined ? {} : { getDataViewCompletionResult: options.getDataViewCompletionResult }),
     ...(options.onDataViewCompletionConfirmed === undefined ? {} : { onDataViewCompletionConfirmed: options.onDataViewCompletionConfirmed }),
@@ -278,14 +287,19 @@ export function resolveProjectPlanningDomainRoot(
 
 /** Make the already-authorized DataView row set the planning input source for this run. */
 export function synchronizeProjectPlanningTreeFromDataView(project: ProjectBlueprint, owner: BlueprintWorkspaceDataView): void {
+  const authoritativeTree = readPlanningTree(project, owner)
+  project.replaceBlueprintTree(authoritativeTree)
+  project.markBlueprintClean('root')
+}
+
+function readPlanningTree(project: ProjectBlueprint, owner: BlueprintWorkspaceDataView): ProjectBlueprint['blueprintTree'] {
   if (owner.projectId !== project.projectId || !owner.hasTreeProjection || owner.dirty || owner.hasPendingChildCreate
     || owner.hasUnconfirmedSave || project.blueprintDirty) {
     throw new Error('项目策划 DataView 绑定要求同项目、完整已加载且无待保存修改的当前蓝图')
   }
   const authoritativeTree = owner.treeProjection()
   if (authoritativeTree.nodeId.startsWith('project-blueprint:')) throw new Error('项目策划 DataView 当前项目存在多个根节点，拒绝推断单一蓝图根')
-  project.replaceBlueprintTree(authoritativeTree)
-  project.markBlueprintClean('root')
+  return authoritativeTree
 }
 
 const PROJECT_PLANNING_BLUEPRINT_WRITE_BLOCKER =
@@ -300,7 +314,12 @@ function guardProjectPlanningBlueprint(
   options: ProjectPlanningBlueprintGuardOptions,
 ): ProjectPlanningBlueprintFacade {
   const owner = options.blueprintDataView
-  if (owner) synchronizeProjectPlanningTreeFromDataView(project, owner)
+  // 会话已在生成输入前装载原树，重新装载会覆盖会话期间的人工修改。
+  if (owner && !options.assertPlanningInput) synchronizeProjectPlanningTreeFromDataView(project, owner)
+  else if (owner) readPlanningTree(project, owner)
+  if (owner && options.getDataViewCompletionResult?.(project.projectId) === undefined) {
+    options.assertPlanningInput?.('start')
+  }
   const snapshot = <T>(value: T): T => cloneFrozenPlanningValue(value)
   let confirmedDataViewCompletion: ReturnType<ProjectBlueprint['completeProjectPlanning']> | undefined
   let dataViewCommandStarted = false
@@ -316,6 +335,7 @@ function guardProjectPlanningBlueprint(
     if (project.blueprintDirty || owner.dirty || owner.hasPendingChildCreate || owner.hasUnconfirmedSave || owner.hasPendingBlueprintCommand || !owner.hasTreeProjection) {
       throw new Error('项目策划 DataView 命令要求干净且已完整加载的当前蓝图行集')
     }
+    options.assertPlanningInput?.('start')
     const requestedChildren = Array.isArray(input) ? input : input.children
     const before = owner.treeProjection()
     const plan = planProjectBlueprintReplacement(before, requestedChildren, { projectId: owner.projectId })
@@ -356,6 +376,7 @@ function guardProjectPlanningBlueprint(
         if(Object.hasOwn(command.fields,'prowid')&&actual.parentNodeId!==String(command.fields['prowid']))throw new Error(`项目策划移动批次正式回读父身份不一致 ${command.nodeId}`)
         if(mismatches.length)throw new Error(`项目策划移动批次正式回读与命令字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
+      options.assertPlanningInput?.('confirmed')
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -409,6 +430,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(expectedFields).filter(([field,value])=>String(wire[field])!==String(value))
         if(mismatches.length)throw new Error(`项目策划混合命令正式回读字段不一致 ${command.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
+      options.assertPlanningInput?.('confirmed')
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion=project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId,confirmedDataViewCompletion)
@@ -438,7 +460,7 @@ function guardProjectPlanningBlueprint(
         throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
       }
       dataViewCommandStarted = true
-      if(updates.length===1){const update=updates[0];if(!update)throw new Error('项目策划更新计划缺少目标');await owner.load(update.nodeId);owner.updateNodeData(update)}
+      if(updates.length===1){const update=updates[0];if(!update)throw new Error('项目策划更新计划缺少目标');await owner.load(update.nodeId);options.assertPlanningInput?.('stage');owner.updateNodeData(update)}
       else if(prepared)owner.updateNodeDataBatch(prepared)
       else throw new Error('项目策划多节点更新缺少完整 DataView 预检结果')
       try {
@@ -464,6 +486,7 @@ function guardProjectPlanningBlueprint(
         const mismatches=Object.entries(update.fields).filter(([field,value])=>String(confirmedWire[field])!==String(value))
         if(mismatches.length>0)throw new Error(`项目策划 DataView 正式回读与更新字段不一致 ${update.nodeId}：${mismatches.map(([field])=>field).join(', ')}`)
       }
+      options.assertPlanningInput?.('confirmed')
       project.replaceBlueprintChildren(confirmed.children)
       confirmedDataViewCompletion = project.completeProjectPlanning()
       options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
@@ -542,6 +565,7 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划 DataView 正式回读与提交字段不一致 ${submitted.nodeId}：${wireMismatches.map(([field]) => field).join(', ')}`)
       }
     }
+    options.assertPlanningInput?.('confirmed')
     project.replaceBlueprintChildren(confirmed.children)
     confirmedDataViewCompletion = project.completeProjectPlanning()
     options.onDataViewCompletionConfirmed?.(project.projectId, confirmedDataViewCompletion)
@@ -614,11 +638,12 @@ function freezePlanningValue<T>(value: T, seen = new WeakSet<object>()): T {
   return value
 }
 
-export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInput): string {
+export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInput, scoped = false): string {
   const context = formatProjectPlanningPromptContext({
     ...input,
     blueprintNodes: input.blueprintNodes,
-  })
+  }, scoped)
+  if (scoped) return [context, '仅可读取项目需求与所列节点材料，禁止读取或替换整树、提交变更或确认整项完成。'].join('\n')
   return [
     `当前 projectPlanning 项目: ${input.projectId}`,
     context,
@@ -782,4 +807,30 @@ function isProjectActionName(value: string): value is typeof PROJECT_ACTION_NAME
 
 function isProjectParamTypeName(value: string): value is typeof PROJECT_PARAM_TYPE_NAMES[number] {
   return PROJECT_PARAM_TYPE_NAMES.some(typeName => typeName === value)
+}
+
+/** 局部策划仅提供冻结的材料，避免借父节点、子树或整树操作越过选区。 */
+export function createScopedPlanningFacade(project: ProjectBlueprint, input: ProjectPlanningAgentInput): ProjectPlanningBlueprintFacade {
+  const ids = new Set(input.blueprintNodes.map(node => node.nodeId))
+  const nodes = cloneFrozenPlanningValue(project.readBlueprintPlanningInputs().filter(node => ids.has(node.nodeId)))
+  const projectInput = cloneFrozenPlanningValue({
+    requirement: input.requirement,
+    ...(input.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: input.planningAttachmentRef }),
+  })
+  const unavailable = (): never => { throw new Error('操作超出本次策划材料范围') }
+  const facade: ProjectPlanningBlueprintFacade = {
+    __proto__: null,
+    projectId: input.projectId,
+    get blueprintTree(): never { return unavailable() },
+    flatRows: nodes,
+    readProjectPlanningInput: () => projectInput,
+    readBlueprintPlanningInputs: () => nodes,
+    readBlueprintNodePlanningInput: (nodeId: string) => nodes.find(node => node.nodeId === nodeId) ?? unavailable(),
+    findNodeById: (nodeId: string) => nodes.find(node => node.nodeId === nodeId) ?? null,
+    getChildNodes: unavailable,
+    readPlanningProjection: unavailable,
+    completeProjectPlanning: unavailable,
+    replaceBlueprintChildren: unavailable,
+  }
+  return Object.freeze(facade)
 }

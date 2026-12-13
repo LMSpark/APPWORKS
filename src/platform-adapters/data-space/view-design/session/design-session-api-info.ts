@@ -1,9 +1,16 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-api-info
+ * 职责：读取目标数据空间的接口说明。
+ * 边界：先核对元数据与待办编辑，不把草稿当作已发布接口。
+ * AI用途：查询接口信息前确认输入参数和模型修改已处理。
+ */
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { inputParameterGetState } from '../../input-parameters/input-parameter-session'
 import type { DesignSessionFormalModel, PageDataSpaceViewModelInput } from '../view-design-types'
 import type { DesignSessionState } from './design-session-state'
 
+/** 提供接口信息读取前所需的原域与待提交编辑检查。 */
 export type DesignSessionApiInfoHost = Readonly<{
   assertOwner(): void
   assertMetadataClean(): void

@@ -187,17 +187,41 @@ describe('application function page AI and prototype', () => {
     const saveCandidate=state.saveBlueprintModuleCandidate
     const original=saveCandidate.getMockImplementation()
     if(!original)throw new Error('candidate saver missing')
-    saveCandidate.mockImplementationOnce(original).mockRejectedValueOnce(new Error('denied'))
+    const candidates=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const progress=state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)!
+    candidates.updateEditingValue(candidateIds[0]!,'capabilityName','ManualA')
+    candidates.updateEditingValue(candidateIds[1]!,'capabilityName','ManualB')
+    const attempts:unknown[]=[]
+    saveCandidate.mockImplementation(async proof=>{
+      attempts.push(progress.rows.find(row=>row['candidateId']===proof.candidateId)?.['submittedLabel'])
+      if(attempts.length===2)throw new Error('denied')
+      return original(proof)
+    })
     await page.ai.confirmTreeAi()
     expect(page.error.value).toContain('1/2')
+    await flushPromises()
+    expect(ctx.wrapper.get('[data-candidate-order="1"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(0)
+    expect(ctx.wrapper.get('[data-candidate-order="2"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(4)
     expect(page.ai.treeAiCreated.value).toBe(1)
     expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows.map(row=>row['status']))
       .toEqual(['已写入', '失败'])
-    expect(rows.some(row=>row['name']==='PageA')).toBe(true)
+    expect(progress.rows).toMatchObject([
+      {candidateLabel:'PageA',submittedLabel:'ManualA'},
+      {candidateLabel:'ModB',submittedLabel:'ManualB'},
+    ])
+    expect(rows.some(row=>row['name']==='ManualA')).toBe(true)
+    candidates.updateEditingValue(candidateIds[0]!,'capabilityName','Drifted')
+    candidates.updateEditingValue(candidateIds[1]!,'capabilityName','ManualA')
+    await page.ai.confirmTreeAi()
+    expect(saveCandidate).toHaveBeenCalledTimes(2)
+    expect(page.error.value).toContain('重复')
+    candidates.updateEditingValue(candidateIds[1]!,'capabilityName','RetryB')
+    expect(progress.rows[1]?.['submittedLabel']).toBe('ManualB')
     expect(rows.some(row=>row['name']==='ModB')).toBe(false)
     await page.ai.confirmTreeAi()
     expect(saveCandidate.mock.calls.map(([candidate])=>candidate.candidateId)).toEqual([candidateIds[0],candidateIds[1],candidateIds[1]])
-    expect(rows.filter(row=>row['name']==='ModB')).toHaveLength(1)
+    expect(attempts).toEqual(['ManualA','ManualB','RetryB'])
+    expect(rows.filter(row=>row['name']==='RetryB')).toHaveLength(1)
     expect(page.ai.treeAiPreview.value).toBeUndefined()
     expect(page.notice.value).toContain('2')
     expect(page.expandedKeys.value).toContain('NODE-1')
@@ -248,12 +272,15 @@ describe('application function page AI and prototype', () => {
     await page.ai.confirmTreeAi()
     expect(page.ai.treeAiPreview.value).toBeDefined()
     expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['status']).toBe('结果未知')
+    await flushPromises()
+    expect(ctx.wrapper.get('[data-candidate-order="1"]').findAll('textarea:enabled:not([readonly])')).toHaveLength(0)
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
 
     const candidates=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
     expect(candidates.updateRowById(candidateId,{capabilityName:'Tampered'})).toBe(true)
     await page.ai.confirmTreeAi()
     expect(page.error.value).toContain('原提交身份或字段不一致')
+    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['submittedLabel']).toBe('AckLost')
     expect(rows.filter(row=>row['rowid']===candidateId)).toHaveLength(1)
     expect(candidates.updateRowById(candidateId,{capabilityName:'AckLost'})).toBe(true)
 
@@ -291,7 +318,9 @@ describe('application function page AI and prototype', () => {
     const {page, state, view, save} = await setup({nodeId: 'NODE-1'})
     aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Filled', 'module')))
     await page.ai.generateFormAi()
-    expect(page.ai.formAiPreviewItems.value.map(item => item['value'])).toContain('Filled')
+    expect(page.ai.formAiPreviewItems.value.find(item => item['field']==='capabilityName')).toMatchObject({
+      originalValue:'Root',value:'Filled',
+    })
     expect(view.getEditingRow('NODE-1')?.['name']).toBe('Root')
     const candidate=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
     expect(candidate.updateRowById('FORM:NODE-1:capabilityName',{value:'FilledFromView'})).toBe(true)
@@ -672,5 +701,497 @@ describe('application function page AI and prototype', () => {
     expect(versionRows.map(row => row['rowid'])).not.toContain('VER-1')
     expect(versionRows.map(row => row['rowid'])).toContain('VER-OTHER')
     expect(page.notice.value).toBe('删除成功')
+  })
+
+  it.each([{pending:1, error:''}, {pending:0, error:'未确认'}])('protects the prototype during unresolved image upload %o', async state => {
+    const {page, wrapper, rows, save} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    await wrapper.get('.renderer-list-item-shell').trigger('click')
+    const original = rows[0]?.['htmlDesc']
+    page.prototype.onImageUploadState(state)
+    const allowed = page.prototype.canApplyVersion.value
+    await page.prototype.applySelectedVersion()
+    expect(save).not.toHaveBeenCalled()
+    expect(page.prototype.canSavePrototype.value).toBe(false)
+    expect(allowed).toBe(false)
+    expect(rows[0]?.['htmlDesc']).toBe(original)
+    expect(page.error.value).toContain('图片')
+    page.prototype.onImageUploadState({pending:0, error:''})
+    expect(page.prototype.canApplyVersion.value).toBe(true)
+    await page.prototype.applySelectedVersion()
+    expect(save).toHaveBeenCalledOnce()
+  })
+
+  it.each([{pending:1, error:''}, {pending:0, error:'未确认'}])('rechecks upload state after prototype save %o', async upload => {
+    const ctx = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    const {page, view, state, save, versionSave, rows} = ctx
+    await flushPromises()
+    view.updateEditingValue('NODE-1', 'htmlDesc', '<p>confirmed</p>')
+    state.notifyExternalDataViewChanged()
+    page.prototype.beginCreateVersion()
+    await flushPromises()
+    typeInput(ctx, 'versionDescription', 'confirmed version')
+    const original = save.getMockImplementation()
+    if (!original) throw Error('缺少原型保存实现')
+    save.mockImplementationOnce(async command => {
+      const receipt = await original(command)
+      page.prototype.onImageUploadState(upload)
+      return receipt
+    })
+    await page.prototype.confirmCreateVersion()
+    expect(save).toHaveBeenCalledOnce()
+    expect(rows[0]?.['htmlDesc']).toBe('<p>confirmed</p>')
+    expect(versionSave).not.toHaveBeenCalled()
+    expect(page.error.value).toContain('图片')
+    expect(page.prototype.versionDialogOpen.value).toBe(true)
+    page.prototype.onImageUploadState({pending:0, error:''})
+    await page.prototype.confirmCreateVersion()
+    expect(save).toHaveBeenCalledOnce()
+    expect(versionSave).toHaveBeenCalledOnce()
+  })
+
+  it.each(['cancel', 'edit', 'upload'])('revalidates staged history before dispatch after %s', async action => {
+    const ctx = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    const {page, view, state, versionSave} = ctx
+    await flushPromises()
+    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    if (!history) throw Error('缺少历史版本视图')
+    const add = history.addRow.bind(history)
+    vi.spyOn(history, 'addRow').mockImplementationOnce(async (...args) => {
+      const created = await add(...args)
+      if (action === 'cancel') page.prototype.cancelCreateVersion()
+      if (action === 'upload') page.prototype.onImageUploadState({pending:1, error:''})
+      if (action === 'edit') view.updateEditingValue('NODE-1', 'htmlDesc', '<p>later</p>')
+      return created
+    })
+    page.prototype.beginCreateVersion()
+    await flushPromises()
+    typeInput(ctx, 'versionDescription', 'first attempt')
+    await page.prototype.confirmCreateVersion()
+    expect(versionSave).not.toHaveBeenCalled()
+    expect(history.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(history.rows.map(row => row['rowid'])).toEqual(['VER-1'])
+    if (action === 'edit') {
+      page.prototype.openPreview()
+      expect(page.prototype.previewHtml.value).toBe('<p>later</p>')
+    }
+  })
+
+  it('discards only the unsent prototype deletion when execution changes during staging', async () => {
+    const {page, state, versionSave, versionRows} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    if (!history) throw Error('缺少历史版本视图')
+    page.prototype.selectVersion(originalVersion(history, 'VER-1'))
+    page.prototype.beginDeleteVersion()
+    const remove = history.removeRow.bind(history)
+    vi.spyOn(history, 'removeRow').mockImplementationOnce(async (...args) => {
+      const staged = await remove(...args)
+      fixtureState.execution = 'OTHER'
+      return staged
+    })
+    await page.prototype.confirmDeleteVersion()
+    expect(history.removeRow).toHaveBeenCalledOnce()
+    expect(fixtureState.execution).toBe('OTHER')
+    expect(versionSave).not.toHaveBeenCalled()
+    expect(history.dirtyTracking.hasPendingChanges('VER-1')).toBe(false)
+    expect(history.rows.map(row => row['rowid'])).toEqual(['VER-1'])
+    expect(versionRows.map(row => row['rowid'])).toContain('VER-1')
+  })
+
+  it('preserves a later same-key deletion while rejecting an obsolete staged command', async () => {
+    const {page, state, versionSave} = await setup({nodeId:'NODE-1', blueprintTab:'prototype'})
+    await flushPromises()
+    const history = state.blueprintPageRuntime.value.resolveView(page.prototype.versionViewKey.value)
+    if (!history) throw Error('缺少历史版本视图')
+    const initial = originalVersion(history, 'VER-1')
+    page.prototype.selectVersion(initial)
+    page.prototype.beginDeleteVersion()
+    const remove = history.removeRow.bind(history)
+    let newer = false
+    vi.spyOn(history, 'removeRow').mockImplementationOnce(async (...args) => {
+      const staged = await remove(...args)
+      history.discardPendingChanges(['VER-1'])
+      await history.requestRefresh({defer:false})
+      if (originalVersion(history, 'VER-1') !== initial) newer = await remove('VER-1') === true
+      return staged
+    })
+    await page.prototype.confirmDeleteVersion()
+    expect(newer).toBe(true)
+    expect(versionSave).not.toHaveBeenCalled()
+    expect(history.dirtyTracking.hasPendingChanges('VER-1')).toBe(true)
+  })
+
+  it.each(['generating', 'preview'])('preserves manual changes on the same AI form node during %s', async phase => {
+    const {page, view, save} = await setup({nodeId:'NODE-1'})
+    let release!: (value:string) => void
+    aiRunner.run.mockImplementationOnce(() => new Promise<string>(resolve => {release = resolve}))
+    const pending = page.ai.generateFormAi()
+    const edit = () => view.updateEditingValue('NODE-1', 'memo', 'manual text')
+    if (phase === 'generating') edit()
+    release(JSON.stringify(aiDraft('Old')))
+    await pending
+    if (phase === 'preview') {
+      expect(page.ai.formAiPreview.value).toBeDefined()
+      edit()
+    } else expect(page.ai.formAiPreview.value).toBeUndefined()
+    page.ai.confirmFormAi()
+    expect(view.getEditingRow('NODE-1')).toMatchObject({name:'Root', memo:'manual text'})
+    expect(page.ai.formAiPreviewItems.value).toHaveLength(0)
+    expect(page.error.value).toContain('重新生成')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it.each([true,false])('drops a tree draft after its requirement is rewritten during generation, reverted=%s', async reverted => {
+    const ctx = await setup({nodeId:'NODE-1'})
+    const {page, save} = ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'initial request')
+    let release!: (value:string) => void
+    aiRunner.run.mockImplementationOnce(() => new Promise<string>(resolve => {release = resolve}))
+    const pending = page.ai.generateTreeAi()
+    typeInput(ctx, 'requirement', 'updated request')
+    if (reverted) typeInput(ctx, 'requirement', 'initial request')
+    release(JSON.stringify({rows:[aiDraft('Old')]}))
+    await pending
+    expect(page.ai.treeAiPreview.value).toBeUndefined()
+    expect(page.ai.treeAiRequirement.value).toBe(reverted ? 'initial request' : 'updated request')
+    expect(page.ai.treeAiOpen.value).toBe(true)
+    expect(page.error.value).toContain('重新生成')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('rejects AI backfill after a fresh query of the same blueprint node', async () => {
+    const {page, view, save} = await setup({nodeId:'NODE-1'})
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Old')))
+    await page.ai.generateFormAi()
+    expect(page.ai.formAiPreview.value).toBeDefined()
+    const original = view.currentRow
+    await view.requestRefresh({defer:false})
+    view.setCurrentRowById('NODE-1')
+    expect(view.currentRow).not.toBe(original)
+    expect(view.currentRow?.['rowid']).toBe('NODE-1')
+    page.ai.confirmFormAi()
+    expect(view.hasEditingChanges('NODE-1')).toBe(false)
+    expect(page.ai.formAiPreview.value).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it.each(['requirement', 'parent', 'refresh', 'partial', 'reverted', 'partialReverted'])('stops stale AI tree dispatch after %s', async change => {
+    fixtureState.createChild = 'enabled'
+    const ctx = await setup({nodeId:'NODE-1'})
+    const {page, state, view, rows} = ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'initial request')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
+    await page.ai.generateTreeAi()
+    expect(page.ai.treeAiCandidateRows.value).toHaveLength(2)
+    const submit = state.saveBlueprintModuleCandidate
+    const original = submit.getMockImplementation()
+    if (!original) throw Error('缺少候选保存实现')
+    const partial = change === 'partial' || change === 'partialReverted'
+    const rewrite = () => {
+      typeInput(ctx, 'requirement', 'new request')
+      if (change === 'reverted' || change === 'partialReverted') typeInput(ctx, 'requirement', 'initial request')
+    }
+    if (partial) {
+      submit.mockImplementationOnce(async candidate => {
+        const result = await original(candidate)
+        rewrite()
+        return result
+      })
+    } else if (change === 'refresh') {
+      await view.requestRefresh({defer:false})
+      view.setCurrentRowById('NODE-1')
+    } else if (change === 'parent') view.updateEditingValue('NODE-1', 'FunName', 'Renamed')
+    else rewrite()
+    await page.ai.confirmTreeAi()
+    expect(submit).toHaveBeenCalledTimes(partial ? 1 : 0)
+    expect(rows.some(row => row['name'] === 'Second')).toBe(false)
+    expect(page.error.value).toContain('重新生成')
+    if (partial) {
+      expect(page.ai.treeAiCreated.value).toBe(1)
+      await page.ai.confirmTreeAi()
+      expect(submit).toHaveBeenCalledOnce()
+    }
+  })
+
+  it.each(['edit', 'remove', 'missing-result'])('checks confirmed AI batch membership and fields after %s', async change => {
+    fixtureState.createChild = 'enabled'
+    const ctx = await setup({nodeId:'NODE-1'})
+    const {page, state, rows} = ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'two pages')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
+    await page.ai.generateTreeAi()
+    const runtime = state.blueprintPageRuntime.value
+    const candidates = runtime.resolveView(page.ai.aiCandidateViewKey.value)!
+    const results = runtime.resolveView(page.ai.aiResultViewKey.value)!
+    const id = String(candidates.rows[1]?.['candidateId'])
+    const submit = state.saveBlueprintModuleCandidate
+    const original = submit.getMockImplementation()
+    if (!original) throw Error('缺少候选保存实现')
+    if (change === 'edit') {
+      submit.mockImplementationOnce(async candidate => {
+        const saved = await original(candidate)
+        candidates.updateRowById(id, {capabilityName:'Updated'})
+        return saved
+      })
+    } else {
+      const target = change === 'remove' ? candidates : results
+      target.replaceRows(target.rows.slice(0, 1))
+    }
+    await page.ai.confirmTreeAi()
+    expect(submit).toHaveBeenCalledTimes(change === 'edit' ? 1 : 0)
+    expect(page.ai.treeAiPreview.value).toBeDefined()
+    expect(page.error.value).toContain('候选')
+    expect(rows.some(row => row['rowid'] === id)).toBe(false)
+    if (change === 'edit') {
+      expect(page.ai.treeAiCreated.value).toBe(1)
+      await page.ai.confirmTreeAi()
+      expect(submit).toHaveBeenCalledTimes(2)
+      expect(rows.find(row => row['rowid'] === id)?.['name']).toBe('Updated')
+    }
+  })
+
+  it.each(['premature', 'reset'])('uses actual AI receipts when displayed progress is %s', async change => {
+    fixtureState.createChild = 'enabled'
+    const ctx = await setup({nodeId:'NODE-1'})
+    const {page, state, rows} = ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'two nodes')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
+    await page.ai.generateTreeAi()
+    const results = state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)!
+    const ids = results.rows.map(row => String(row['candidateId']))
+    const submit = state.saveBlueprintModuleCandidate
+    const original = submit.getMockImplementation()
+    if (!original) throw Error('缺少候选保存实现')
+    if (change === 'reset') {
+      submit.mockImplementationOnce(original).mockRejectedValueOnce(Error('未发送'))
+      await page.ai.confirmTreeAi()
+      expect(page.ai.treeAiCreated.value).toBe(1)
+    }
+    expect(results.updateRowById(ids[0]!, {status:change === 'reset' ? '待写入' : '已写入'})).toBe(true)
+    await page.ai.confirmTreeAi()
+    expect(submit.mock.calls.map(([proof]) => proof.candidateId)).toEqual(change === 'reset' ? [...ids, ids[1]] : ids)
+    expect(rows.filter(row => ids.includes(String(row['rowid'])))).toHaveLength(2)
+    expect(page.ai.treeAiPreview.value).toBeUndefined()
+  })
+
+  it.each(['pending', 'unknown', 'edited', 'removed', 'parent-changed', 'field-changed', 'rewritten', 'reverted', 'inFlight', 'lostCandidates', 'lostResults'])('resumes only the original AI receipt during %s', async phase => {
+    fixtureState.createChild = 'enabled'
+    const ctx = await setup({nodeId:'NODE-1'})
+    const {page, state, view, rows, save} = ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'two nodes')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'), aiDraft('Second')]}))
+    await page.ai.generateTreeAi()
+    const id = page.ai.treeAiCandidateRows.value[0]?.['candidateId']
+    const original = save.getMockImplementation()
+    if (!original) throw Error('缺少保存实现')
+    let unknown = false
+    const unconfirmed = vi.spyOn(view, 'hasUnconfirmedSave', 'get').mockImplementation(() => unknown)
+    const write = vi.fn(original)
+    const verify = vi.fn()
+    save.mockImplementationOnce(async command => {
+      const receipt = await write(command)
+      save.mockImplementationOnce(async recovery => {
+        verify(recovery.changes)
+        unknown = false
+        return receipt
+      })
+      if (phase === 'pending') page.ai.cancelAi()
+      if (phase === 'inFlight') typeInput(ctx, 'requirement', 'new request')
+      unknown = true
+      throw Object.assign(Error('ack lost'), {name:'RequestError'})
+    })
+    await page.ai.confirmTreeAi()
+    if (phase === 'lostCandidates' || phase === 'lostResults') {
+      const key = phase === 'lostCandidates' ? page.ai.aiCandidateViewKey : page.ai.aiResultViewKey
+      state.blueprintPageRuntime.value.resolveView(key.value)!.replaceRows([])
+      await page.ai.confirmTreeAi()
+      expect(state.saveBlueprintModuleCandidate.mock.calls[1]?.[0]).toEqual({
+        verifyOnly:true,candidateId:id,parentNodeId:'NODE-1',
+      })
+      expect(write).toHaveBeenCalledOnce()
+      expect(verify).toHaveBeenCalledOnce()
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(rows.some(row => row['name'] === 'Second')).toBe(false)
+      expect(page.notice.value).toContain('剩余节点未提交')
+      expect(page.ai.treeAiPreview.value).toBeUndefined()
+      unconfirmed.mockRestore()
+      return
+    }
+    if (phase === 'rewritten' || phase === 'reverted' || phase === 'inFlight') {
+      if (phase !== 'inFlight') typeInput(ctx, 'requirement', 'new request')
+      if (phase === 'reverted') typeInput(ctx, 'requirement', 'two nodes')
+      const candidates = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+      if (phase === 'rewritten') candidates.replaceRows([])
+      expect(page.ai.receiptOnly.value).toBe(true)
+      await flushPromises()
+      expect(ctx.wrapper.text()).toContain('生成时的需求：two nodes')
+      expect(ctx.wrapper.text()).toContain(`原候选：${id}`)
+      expect(ctx.wrapper.text()).toContain('父节点：NODE-1')
+      await page.ai.confirmTreeAi()
+      expect(state.saveBlueprintModuleCandidate.mock.calls[1]?.[0]).toEqual({
+        verifyOnly:true,candidateId:id,parentNodeId:'NODE-1',
+      })
+      expect(page.ai.treeAiRequirement.value).toBe(phase === 'reverted' ? 'two nodes' : 'new request')
+      expect(page.ai.treeAiOpen.value).toBe(true)
+      expect(page.notice.value).toContain('原候选已确认')
+      expect(page.ai.treeAiPreview.value).toBeUndefined()
+      expect(write).toHaveBeenCalledOnce()
+      expect(verify).toHaveBeenCalledOnce()
+      expect(save).toHaveBeenCalledTimes(2)
+      expect(rows.filter(row => row['rowid'] === id)).toHaveLength(1)
+      expect(rows.some(row => row['name'] === 'Second')).toBe(false)
+      unconfirmed.mockRestore()
+      return
+    }
+    if (phase !== 'pending') page.ai.cancelAi()
+    const candidates = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    if (phase === 'edited') candidates.updateRowById(String(id), {capabilityName:'Modified'})
+    if (phase === 'removed') candidates.replaceRows([])
+    expect(page.ai.treeAiPreview.value).toBeUndefined()
+    await page.ai.generateFormAi()
+    expect(aiRunner.run).toHaveBeenCalledOnce()
+    page.ai.openTreeAi()
+    expect(page.ai.treeAiOpen.value).toBe(false)
+    expect(page.ai.treeAiPreview.value).toBeDefined()
+    if (phase === 'parent-changed' || phase === 'field-changed') {
+      await ctx.owner.save()
+      const saved = rows.find(row => row['rowid'] === id)
+      if (!saved) throw Error('缺少已确认候选')
+      const field = phase === 'parent-changed' ? 'prowid' : 'memo'
+      const previous = saved[field]
+      saved[field] = phase === 'parent-changed' ? 'NODE-2' : 'manual revision'
+      await ctx.owner.loadProjectTree()
+      await ctx.owner.load('NODE-1')
+      expect(view.rows.find(row => row['rowid'] === id)?.[field]).toBe(saved[field])
+      const check = {verifyOnly:true, candidateId:String(id), parentNodeId:'NODE-1'} as const
+      await expect(ctx.owner.saveModuleCandidate(check)).rejects.toThrow('原候选')
+      saved[field] = previous
+      await ctx.owner.loadProjectTree()
+      await ctx.owner.load('NODE-1')
+      expect(view.rows.find(row => row['rowid'] === id)?.[field]).toBe(saved[field])
+    }
+    await page.ai.confirmTreeAi()
+    expect(state.saveBlueprintModuleCandidate.mock.calls.map(([proof]) => proof.candidateId)).toEqual([id, id])
+    expect(rows.filter(row => row['rowid'] === id)).toHaveLength(1)
+    expect(write).toHaveBeenCalledOnce()
+    expect(verify).toHaveBeenCalledOnce()
+    expect(verify.mock.calls[0]?.[0]).toEqual(write.mock.calls[0]?.[0].changes)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(page.ai.treeAiPreview.value).toBeUndefined()
+    unconfirmed.mockRestore()
+  })
+
+  it.each(['confirm','cancel'])('keeps the original suggestion while correcting a staged form candidate %s', async action => {
+    const {page, state, view, save, wrapper} = await setup({nodeId:'NODE-1'})
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested','module')))
+    await page.ai.generateFormAi()
+    await flushPromises()
+    const candidate = state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const id = 'FORM:NODE-1:capabilityName'
+    const row = candidate.rows.find(item => item['candidateId'] === id)
+    expect(row).toMatchObject({originalValue:'Root', suggestedValue:'Suggested', value:'Suggested'})
+    const panel = wrapper.get('[data-review-field="capabilityName"]')
+    expect(panel.text()).toContain('AI 原始建议')
+    const editors = panel.findAll('textarea')
+    expect(editors).toHaveLength(3)
+    expect(editors[0]!.element.value).toBe('Root')
+    expect(editors[1]!.element.value).toBe('Suggested')
+    await editors[2]!.setValue('invalid name')
+    page.ai.confirmFormAi()
+    expect(page.ai.formAiPreview.value).toBeDefined()
+    expect(view.hasEditingChanges('NODE-1')).toBe(false)
+    expect(row?.['suggestedValue']).toBe('Suggested')
+    await flushPromises()
+    expect(editors[2]!.element.value).toBe('invalid name')
+    await editors[2]!.setValue('Manual')
+    if (action === 'cancel') {
+      page.ai.cancelAi()
+      expect(candidate.hasEditingChanges()).toBe(false)
+      expect(candidate.rows).toHaveLength(0)
+      expect(view.hasEditingChanges('NODE-1')).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+      return
+    }
+    candidate.setCurrentRowById('FORM:NODE-1:description')
+    page.ai.confirmFormAi()
+    expect(page.ai.formAiPreview.value).toBeUndefined()
+    expect(view.getEditingRow('NODE-1')).toMatchObject({name:'Manual', FunName:'Title Suggested'})
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('edits a pinned blueprint candidate and validates the whole batch before writing', async () => {
+    fixtureState.createChild='enabled'
+    const ctx=await setup({nodeId:'NODE-1'})
+    const {page,wrapper,state,rows,save}=ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx,'requirement','two modules')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First'),aiDraft('Second')]}))
+    await page.ai.generateTreeAi()
+    await flushPromises()
+    const [first,second]=page.ai.treeAiPreview.value!.candidateIds
+    const view=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const panel=wrapper.get('[data-candidate-order="2"]')
+    await panel.get('summary').trigger('click')
+    const editor=panel.findAll('textarea').find(item=>item.element.value==='Second')!
+    await editor.setValue('First')
+    await page.ai.confirmTreeAi()
+    expect(page.error.value).toContain('重复')
+    expect(save).not.toHaveBeenCalled()
+    expect(panel.text()).toContain('Second')
+    await editor.setValue('ManualSecond')
+    view.setCurrentRowById(first!)
+    await page.ai.confirmTreeAi()
+    expect(page.error.value).toBe('')
+    expect(rows.find(row=>row['rowid']===first)?.['name']).toBe('First')
+    expect(rows.find(row=>row['rowid']===second)?.['name']).toBe('ManualSecond')
+    expect(view.hasEditingChanges()).toBe(false)
+    expect(state.saveBlueprintModuleCandidate).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses a recovery-only AI command without a dispatched candidate', async () => {
+    fixtureState.createChild = 'enabled'
+    const {owner, save} = await setup({nodeId:'NODE-1'})
+    const candidateId = owner.createModuleCandidateId()
+    await expect(owner.saveModuleCandidate({verifyOnly:true, candidateId, parentNodeId:'NODE-1'}))
+      .rejects.toThrow('未找到原蓝图候选提交')
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('resumes AI root readback by original identity after a requirement edit',async()=>{
+    fixtureState.allowRootCreate=true
+    const ctx=await setup()
+    const {page,view,rows,save,state}=ctx
+    page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx,'requirement','root draft')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows:[aiDraft('First','module'),aiDraft('Second','module')]}))
+    await page.ai.generateTreeAi()
+    const id=page.ai.treeAiCandidateRows.value[0]?.['candidateId']
+    expect(id).toBeTruthy()
+    vi.spyOn(view,'refresh').mockRejectedValueOnce(Error('refresh failed'))
+    await page.ai.confirmTreeAi()
+    expect(page.error.value).toContain('已保存，回读未完成')
+    await flushPromises()
+    expect(ctx.wrapper.text()).toContain('已回读确认 0 个')
+    expect(state.blueprintPageRuntime.value.resolveView(page.ai.aiResultViewKey.value)?.rows[0]?.['status']).toBe('待回读')
+    typeInput(ctx,'requirement','replacement')
+    await page.ai.confirmTreeAi()
+    expect(state.saveBlueprintModuleCandidate.mock.calls[1]?.[0]).toEqual({verifyOnly:true,candidateId:id,parentNodeId:null})
+    expect(page.notice.value).toContain('原候选已确认')
+    expect(save).toHaveBeenCalledOnce()
+    expect(rows.filter(row=>row['rowid']===id)).toHaveLength(1)
+    expect(rows.some(row=>row['name']==='Second')).toBe(false)
   })
 })

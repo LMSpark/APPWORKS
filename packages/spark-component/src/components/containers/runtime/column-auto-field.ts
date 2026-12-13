@@ -1,9 +1,12 @@
 /**
  * @module @spark-appworks/spark-component:components/containers/runtime/column-auto-field
- * 职责：DataColumn → 标准字段 SparkNode（表单/表格 autoColumns 共用）。
+ * 职责：将 DataColumn 投影为表单或表格使用的标准字段节点。
+ * 边界：不创建第二份列定义，不重新计算查询权限。
+ * AI用途：自动字段类型不符时核对原列类型和使用容器。
  */
 import type {DataColumn, SparkNode} from '@spark-appworks/spark-data'
 
+/** 自动字段的呈现场景。表单与表格按此选择字段属性，数据定义仍来自 DataColumn。 */
 export type ColumnAutoFieldTarget = 'form' | 'table'
 
 export function sparkColumnToAutoFieldNode(column: DataColumn, target: ColumnAutoFieldTarget): SparkNode {

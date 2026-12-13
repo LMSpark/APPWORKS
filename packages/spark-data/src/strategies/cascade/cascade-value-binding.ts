@@ -1,8 +1,15 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/cascade-value-binding
+ * 职责：读取字段原生值或选中主键数组。
+ * 边界：行定位留给绑定层，取值时不将当前行对象当作选中主键。
+ * AI用途：定位父字段和选中键的取值方式，避免转成展示字符串。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DataMember, resolveDataViewMember } from '../../core/data-view-key'
 import type { DataSet } from '../../dataset/dataset'
 import { RequestState, type DataViewFieldCascade } from '../../types'
 
+/** 父表、命名视图与取值字段的定位信息。 */
 type ValueSource = Pick<DataViewFieldCascade['parents'][number], 'tableName' | 'viewId' | 'field'>
 
 /** 级联共享值边界：字段值或选中主键数组，行定位由原生绑定处理。 */

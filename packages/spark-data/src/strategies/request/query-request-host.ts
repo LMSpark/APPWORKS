@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-request-host
  * 职责：声明请求执行、结果摄取与刷新调度委托从单个 DataView 取得所需入口的窄宿主合同。
  * 边界：只暴露具名读取入口与逐项窄写入入口；不暴露 `#private` 字段本身，也不提供通用 setter。
+ * AI用途：确认请求委托可读取的视图状态和允许更新的结果入口。
  */
 
 import type { DataView } from '../../data-view/data-view'

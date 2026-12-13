@@ -46,11 +46,11 @@ import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
 import {verifyEnterpriseDefaultCandidate} from '../model/enterprise-default-candidate'
-import {assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, ENTERPRISE_DEFAULT_APPLICATION,
+import {assertDefaultApplicationTarget, assertEnterpriseConfigDraft, captureEnterpriseConfigSubmission, ENTERPRISE_CONFIG_FIELDS, ENTERPRISE_DEFAULT_APPLICATION,
   verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
   useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; applicationCheckKey: string; recordId: string; title: string}>()
+const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; applicationCheckKey: string; assertEntry: () => void; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-config-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-config-dialog')
@@ -102,6 +102,7 @@ function changedDefaultApplication(): string | null {
   const desired = view.readFieldMember(edited, ENTERPRISE_DEFAULT_APPLICATION)
   if (desired === undefined || desired === null || desired === '' || desired === view.readFieldMember(original, ENTERPRISE_DEFAULT_APPLICATION)) return null
   if (typeof desired !== 'string' || !desired.trim() || desired.trim() !== desired) throw Error('默认项目身份无效')
+  assertDefaultApplicationTarget(desired)
   return desired
 }
 
@@ -154,7 +155,12 @@ async function submit(): Promise<void> {
   if (typeof min === 'number' && typeof max === 'number' && max <= min) { hint.value = '密码最大长度必须大于最小长度'; return }
   try {
     const enterpriseId = props.recordId
-    assertOriginalScope(enterpriseId)
+    // 原列表只约束首次派发。已发出的提交仍按原配置视图和会话核验。
+    const assertDispatch = () => {
+      props.assertEntry()
+      assertOriginalScope(enterpriseId)
+    }
+    assertDispatch()
     const submission = captureEnterpriseConfigSubmission(view, enterpriseId, {opening: originalRow, edited})
     const applicationId = changedDefaultApplication()
     checking.value = true
@@ -165,7 +171,7 @@ async function submit(): Promise<void> {
     }
     if (submission) {
       const assertCurrent = () => {
-        assertOriginalScope(enterpriseId)
+        assertDispatch()
         if (!current.value) throw Error('原企业配置编辑已失效，请重新打开')
         assertEnterpriseConfigDraft(view, submission, row.value)
       }
@@ -173,7 +179,7 @@ async function submit(): Promise<void> {
       assertCurrent()
     }
     submitted = submission
-    if (submission) await saveEnterpriseConfiguration(view, () => assertOriginalScope(enterpriseId), save)
+    if (submission) await saveEnterpriseConfiguration(view, assertDispatch, save)
     else await save()
     if (receiptConfirmed.value) await verifyReadback()
   } catch (cause) {

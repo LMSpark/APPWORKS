@@ -1,11 +1,12 @@
 /**
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-dataview
  * 职责：通过当前项目的蓝图 DataView 统一查询、编辑覆盖、取消和 DataSet 保存，并提供同源树投影。
- * 蓝图 DataView owner 租约只由本类签发。
+ * 本类提供蓝图 DataView owner 租约入口，由 BlueprintOwnerLeaseIssuer 统一签发和管理代次。
  * 边界：项目蓝图绑定正式 Base_NavigationInfo；不复制业务草稿。页面运行时不进入本类主体。
  * 字段读写只依据当前 DataView 查询结果，不将仓内只读资源解释为数据库权限。
  * 树读取、叶子删除与移动、模块新增、子节点新增、批量新增与保存回读分别由本目录的协作者承担；
  * 本类持有共享状态（代次、选中节点、树已加载标记、未确认账本），协作者只经具名宿主读取，并各自独占本簇私有状态。
+ * AI用途：组织蓝图编辑时从本入口取得树和选中行，保存与取消共用原项目视图。
  */
 import {buildDataViewKey, DataViewFilter, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
@@ -16,7 +17,7 @@ import type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
 import {BLUEPRINT_NODE_FIELDS, projectBlueprintNodeRows} from '../blueprint-node-read'
 import {diffBlueprintNodeForm, readBlueprintNodeForm, type BlueprintNodeDataBatchItem, type BlueprintNodeFormData} from './blueprint-node-form'
 import type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
-import type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
+import type {BlueprintModuleCommand} from './blueprint-module-candidate'
 import type {BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
 import {newBlueprintBindingId, verifyBlueprintBindingCandidates} from './blueprint-binding-catalog'
 import type {BlueprintWorkspaceHost} from './blueprint-workspace-host'
@@ -32,7 +33,7 @@ import {BlueprintWorkspaceSave, type SelectedNodeSaveProgress} from './blueprint
 export type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
 export type {BlueprintNodeDataBatchItem, BlueprintNodeFormData} from './blueprint-node-form'
 export type {BlueprintChildNodeCreate, BlueprintChildNodeCreateAtParent} from './blueprint-child-node'
-export type {BlueprintModuleCreateCandidate} from './blueprint-module-candidate'
+export type {BlueprintModuleCreateCandidate, BlueprintModuleCommand} from './blueprint-module-candidate'
 export type {BlueprintLeafMoveBatchCommand, BlueprintLeafMoveBatchOptions} from './blueprint-leaf-move'
 const MODEL_NAME = BLUEPRINT_WORKSPACE_MODEL_NAME
 const VIEW_NAME = BLUEPRINT_WORKSPACE_VIEW_NAME
@@ -96,6 +97,7 @@ export class BlueprintWorkspaceDataView {
   readonly #batch: BlueprintWorkspaceChildBatch
   readonly #saves: BlueprintWorkspaceSave
 
+  /** 绑定指定项目的蓝图数据集和执行域检查，拒绝空项目标识。 */
   public constructor(
     public readonly dataSet: DataSet,
     projectId: string,
@@ -134,7 +136,7 @@ export class BlueprintWorkspaceDataView {
     this.#modules = new BlueprintWorkspaceModuleCreation({
       ...host,
       lazyIdle: () => this.#tree.lazyIdle(),
-      refreshView: () => this.#tree.refreshView(),
+      acceptRootReceipt: result => this.#saves.acceptRootReceipt(result),
       saveIds: targetIds => this.#saves.saveIds(targetIds),
       orderValue: (order, field) => this.orderValue(order, field),
       hasPendingBlueprintCommand: () => this.hasPendingBlueprintCommand,
@@ -177,6 +179,7 @@ export class BlueprintWorkspaceDataView {
       currentRow: () => this.currentRow(),
       requireRowKey: row => this.requireRowKey(row),
       dataSpaceCatalog: () => this.#dataSpaceCatalog?.(),
+      hasPendingRoot: () => this.#modules.hasPendingRoot,
       clearPendingRoot: () => this.#modules.clearPendingRoot(),
     }, this.#ledger)
   }
@@ -351,6 +354,8 @@ export class BlueprintWorkspaceDataView {
   }
 
   public get hasPendingRootCreate(): boolean {return this.#modules.hasPendingRoot}
+  /** 原根模块已收到单条新增回执，仍须按原键回读。 */
+  public get rootReadbackPending(): boolean {return this.#modules.hasPendingRoot && this.#saves.acceptedReceiptPending}
   public get hasPendingChildCreate():boolean{return this.#children.hasPendingChild||this.#batch.hasPendingBatch}
 
   /** Allocate a stable formal node identity before rendering one page candidate DataView row. */
@@ -359,7 +364,11 @@ export class BlueprintWorkspaceDataView {
   }
 
   /** Submit the exact candidate row proof, retaining only its dispatched identity and wire payload for unknown recovery. */
-  public saveModuleCandidate(proof:BlueprintModuleCreateCandidate):Promise<string>{
+  public saveModuleCandidate(proof:BlueprintModuleCommand):Promise<string>{
+    if('verifyOnly' in proof&&this.hasPendingBlueprintCommand&&proof.parentNodeId!==null
+      &&this.#children.pendingChildId!==proof.candidateId){
+      return Promise.reject(new Error('待核验子节点与原候选不一致'))
+    }
     return this.#modules.saveModuleCandidate(proof)
   }
 
@@ -715,6 +724,12 @@ export class BlueprintWorkspaceDataView {
       || this.dataSet.getView(this.#tableName, this.#viewId) !== this.view) {
       throw new Error('蓝图 DataView 场景或视图身份已变化')
     }
+  }
+
+  /** 本地查询代次，重查同键也会变化。不能替代服务端并发条件。 */
+  public get queryRevision(): number {
+    this.assertUsable()
+    return this.#revision
   }
 
   private assertWritable():void{

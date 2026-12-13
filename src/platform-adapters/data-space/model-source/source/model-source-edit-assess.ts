@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/model-source/source/model-source-edit-assess
+ * 职责：评估来源替换和同步所需的字段、模型及关系调整。
+ * 边界：只制定变更内容，提交与恢复由原会话负责。
+ * AI用途：预览改绑时区分同名字段、待增字段与需显式迁移的关系，逐项检查输入目标。
+ */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {LowcodeDataSpaceRelationMigration} from '../migration/relation-migration'

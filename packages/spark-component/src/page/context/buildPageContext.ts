@@ -84,6 +84,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
     for (const id of intervals) window.clearInterval(id)
     timeouts.clear(); intervals.clear()
   }, { once: true })
+  const inputs = pageRuntime.call.pageInputs ?? Object.freeze({})
   const scriptConsole = createScriptConsole()
   const componentAccess = createComponentAccess(deps.getComponentRegistry)
 
@@ -100,6 +101,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
     },
 
     $page: {
+      get inputs() { assertCurrent(); return inputs },
       async copyText(text) { assertCurrent(); await pageService.copyText(text); assertCurrent() },
       showMessage(...args) { assertCurrent(); pageService.showMessage(...args) },
       async showConfirm(...args) { assertCurrent(); const value = await pageService.showConfirm(...args); assertCurrent(); return value },

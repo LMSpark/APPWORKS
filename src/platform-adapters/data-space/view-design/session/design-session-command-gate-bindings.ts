@@ -1,7 +1,14 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-command-gate-bindings
+ * 职责：将会话状态和服务引用绑定到命令入口。
+ * 边界：复用原实例，不重新创建元数据集。
+ * AI用途：接入设计命令时传递当前会话引用和校验动作。
+ */
 import type { DesignSessionCommandGateRefs } from './design-session-command-gate-access'
 import { createDesignSessionCommandGateAccess } from './design-session-command-gate-access'
 import type { DesignSessionState } from './design-session-state'
 
+/** 将会话状态和必要服务引用组合成命令绑定输入。 */
 export type DesignSessionCommandGateBindingInput = Readonly<{
   state: DesignSessionState
   refs: Pick<DesignSessionCommandGateRefs, 'metadata' | 'viewMetadata' | 'relationMetadata' | 'cascadeMetadata' | 'inputParameterBaseline' | 'blueprintTreeProjection'>

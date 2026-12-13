@@ -1,0 +1,51 @@
+# 01-01-03 应用壳与导航包
+
+[01-01 企业开通与登录](01-01-access.md) · 包项目 · [项目合同 · application-shell](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p07)
+
+[逐项查看已有功能、缺口和建设计划](01-01-03-02-navigation-entry.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+按节点身份求交并核直达、弹窗和嵌入入口条件。隐藏菜单不等于撤权，出现菜单不等于可写。
+
+## 责任与前置
+
+**入口负责人** 牵头。准备公共入口、认证会话、正式节点及本人入口结果。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)。当前用户正式入口读取能力由宿主注入。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 01-01-03-01 <a id="01-01-03-01"></a> | 明确应用壳与导航合同 | 公共入口、认证会话、正式节点及本人入口结果 | 按节点身份求交并核直达、弹窗和嵌入入口条件 | 获准人员进入正确租户与应用的目标任务 | 隐藏菜单不等于撤权，出现菜单不等于可写 |
+| 01-01-03-02 <a id="01-01-03-02"></a> | [生成菜单并核直达](01-01-03-02-navigation-entry.md) | 导航候选、本人获准节点和公共范围 | 按身份投影菜单并在进入时重核当前范围 | 使用者获得本次可用的导航和页面入口 | 无入口时停止打开，查询失败不显示正常空菜单 |
+| 01-01-03-03 <a id="01-01-03-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 切换获准人员后对比菜单和直接访问 | 仅目标入口有效时才进入，目录不伪造业务应用 | 仅隐藏菜单却仍允许无权直达 |
+
+## 交付与接收
+
+实现分工见[项目合同 · application-shell](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p07)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+获准人员进入正确租户与应用的目标任务。由[03-03 蓝图节点与导航](03-03-blueprint.md)复验。
+
+受影响的项目为[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[01-02-03 平台管理应用项目](01-02-03-management.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-01 企业开通与登录](01-01-access.md)、[01-02 平台管理与应用授权](01-02-governance.md)、[01-04 运行保障与故障恢复](01-04-operations.md)、[02-02 应用使用与资源共享](02-02-app-use.md)、[02-03 内部事务与受托管理](02-03-administration.md)、[03-03 蓝图节点与导航](03-03-blueprint.md)。按任务核对本项目交付的版本及使用范围。
+
+### 候选扩展
+
+宿主有明确消费者时才评估异步初始化、依赖管理、生命周期、热重载、版本兼容及性能监控。由应用壳维护人核初始化失败、依赖循环、重复装载与释放，再交使用应用复验。这些候选未列入本次必交范围。
+
+直接协作的平台功能为[01-01-02 人员认证与会话](01-01-02-identity-session.md)、[01-02-01 平台管理应用与租户绑定](01-02-01-management-binding.md)、[01-02-02 应用使用授权](01-02-02-application-entitlement.md)、[01-04-01 公共运行与运维](01-04-01-operations.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p07)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[企业接入、审核与开通](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-01)、[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[应用蓝图节点配置及调用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-14)、[页面调用及场景装配](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-19)、[运行、问题定位和恢复](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-31)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)。
+
+## 验收标准
+
+供给核对见[人员认证与会话](01-01-access.md#01-01-02)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [企业接入及会话](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-01)），接收复验见[应用导航](03-03-blueprint.md#03-03-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p07)分别留证。
+
+仅目标入口有效时才进入，目录不伪造业务应用。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+入口读取失败保留原因，恢复后重取本人范围。入口负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

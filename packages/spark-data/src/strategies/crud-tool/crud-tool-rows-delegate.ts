@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-rows-delegate
  * 职责：DataSetCrudTool 行级 CRUD 与批量结果收口。
+ * 边界：批量结果按实际行操作汇总，不能推断不同来源共同提交成功。
+ * AI用途：追踪批量行操作的分项结果和失败位置。
  */
 
 import { isDataRow } from '../../core/data-row-guards'
@@ -29,6 +31,7 @@ type CrudToolRowsHost = Readonly<{
 
 /** DataSetCrudTool 行 CRUD 委托。 */
 export class CrudToolRowsDelegate {
+  /** 通过工具宿主取得处理行操作的目标视图。 */
   constructor(private readonly host: CrudToolRowsHost) {}
 
   listRows(params: DataSetCrudToolViewSelectorParams): DataRow[] {

@@ -370,12 +370,14 @@ applyEditingRows?: boolean
         /** views 字段。 */
 views?: DataSetSaveChangesViewSelector[]}
 
+/** 针对指定视图当前项或全部项撤销未提交编辑，不能撤销已派发请求。 */
 export type DiscardChangesAction = ActionDescriptorBase & ActionUiDecorator & {
   action:'discard-changes'
   dataViewKey?:string
   target?:'current'|'all'
 }
 
+/** 按声明的命令名和输入调用当前页面宿主，动作本身不声明后端接口。 */
 export type HostCommandAction = ActionDescriptorBase & ActionUiDecorator & {
   action:'host-command'
   command:string
@@ -424,6 +426,8 @@ export type ActionExecutionContext = {
   /** 获取页面服务能力（消息/确认/弹窗等 UI 交互）；未注册时返回 null */
   getPageService: () => PageServiceCapability | null
   invokeHostCommand?: (name:string,input:unknown)=>Promise<unknown>
+  /** 读取当前页面调用的节点参数。缺少声明时禁止从路由补值。 */
+  getPageInputs?: () => Readonly<Record<string, unknown>>
   getRouteQuery?: () => Readonly<Record<string,unknown>>
   /** 获取路由器（navigate 动作使用）；非路由环境返回 null */
   getRouter: () => RouterLike | null}

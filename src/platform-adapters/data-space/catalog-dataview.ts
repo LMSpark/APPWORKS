@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/data-space/catalog-dataview
  * 职责：在正式认证目录范围装配指定的模型及命名 DataView。
+ * 边界：目录查询不授予目标空间的业务操作权限。
+ * AI用途：读取目录元数据时指定登记模型与命名视图，使用当次认证范围。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'

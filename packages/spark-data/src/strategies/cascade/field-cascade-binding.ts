@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/field-cascade-binding
+ * 职责：解析字段级联两端的视图与行位置。
+ * 边界：只负责在所属实例定位来源与目标，查询代次由运行时维护。
+ * AI用途：追踪输入值快照对应的原行及写回前的失效检查。
+ */
 import { DataViewCascadeValueBinding } from './cascade-value-binding'
 import type { DataSet } from '../../dataset/dataset'
 import type { DataView } from '../../data-view/data-view'
@@ -16,6 +22,7 @@ function scalar(value: unknown): value is Scalar {
 
 /** 行定位只在绑定边界存在；运行级联持有值快照和失效检查。 */
 export class DataViewFieldCascadeBinding {
+  /** 将一条字段级联定义绑定到负责解析两端视图的数据集。 */
   constructor(private readonly dataSet: DataSet, readonly definition: DataViewFieldCascade) {}
 
   private view(tableName: string, viewId: string): DataView {

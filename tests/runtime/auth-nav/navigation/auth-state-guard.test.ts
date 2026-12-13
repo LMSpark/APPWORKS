@@ -312,13 +312,13 @@ describe('authenticated catalog runtime application generation', () => {
     dataSets.push(dataSet)
     const view = dataSet.getView('enterprise_app_auth', 'default')
     if (view === undefined) throw new Error('application request view missing')
-    const baseline = {id: 'REQ1', ent_shortname: 'ENT', app_id: 'APP-R', source_ent: 'OTHER',
+    const baseline = {id: 'REQ1', enterprise_id: 'E1', ent_shortname: 'ENT', app_id: 'APP-R', source_ent: 'OTHER',
       request_type: 'REQUEST', auth_status: 'PENDING', review_comment: '原说明'}
     transport.mockResolvedValueOnce({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
       primaryKeyField: 'id', lingma_sys_key: 'table-proof', data: {Count: 1, Items: [{...baseline,
         lingma_sys_key: 'row-proof', lingma_sys_params: {r: [], e: ['review_comment'], h: [], m: [], d: false}}]},
     }}})
-    view.queryContext = {entShortName: 'ENT'}
+    view.queryContext = {enterpriseId: 'E1', entShortName: 'ENT'}
     expect(await view.requestRefresh()).toMatchObject({success: true})
     await view.editRowById('REQ1', {review_comment: '新说明'})
     transport.mockClear()

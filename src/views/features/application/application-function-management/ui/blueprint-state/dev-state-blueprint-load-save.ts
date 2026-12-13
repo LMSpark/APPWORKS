@@ -37,6 +37,7 @@ export type DevStateBlueprintLoadSaveOptions = Readonly<{
   syncRuntimeNavigationIfDefaultProject: () => Promise<void>
   loadBlueprintTreeFromDataView: () => Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
+  assertPageFileSaveAllowed: () => void
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; requireActive?: boolean }) => Promise<PageToolSaveOutcome | undefined>
   resumePendingPageBindingCreate: () => Promise<void>
   pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>
@@ -123,14 +124,16 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
   }
 
   async function saveNodeChanges(): Promise<boolean> {
-    if (!options.selectedNode.value) return false
+    if (options.blueprintSaving.value || !options.selectedNode.value) return false
     const node = options.selectedNode.value
     const scope = options.currentScopeKey(), workspace = options.currentEditor.value
     options.blueprintSaving.value = true
     try {
+      options.assertPageFileSaveAllowed()
       const owner = await options.loadBlueprintWorkspaceDataView()
       if (options.currentScopeKey() !== scope || options.currentEditor.value !== workspace || options.selectedNode.value.nodeId !== node.nodeId) throw new Error('节点保存目标已切换')
       if (owner.nodeId !== node.nodeId) await owner.load(node.nodeId)
+      options.assertPageFileSaveAllowed()
       await owner.saveSelectedNode()
       if (options.currentScopeKey() !== scope || options.currentEditor.value !== workspace || options.selectedNode.value.nodeId !== node.nodeId) throw new Error('节点已保存，但工作区目标随后发生变化')
       options.refreshBlueprintTreeProjection()
@@ -165,11 +168,13 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
     let stage = '蓝图属性'
     options.allSaving.value = true
     try {
+      options.assertPageFileSaveAllowed()
       stage = '蓝图 DataView'
       const fileDataSet = options.blueprintWorkspaceDataView.value?.dataSet
       const fileTargetsBeforeExternalSave = pendingPageToolFileTargets(fileDataSet)
       for (const session of options.externalDataViewSessions) if (session.isDirty()) await session.save()
       assertCurrent()
+      options.assertPageFileSaveAllowed()
       stage = '蓝图属性'
       if ((options.blueprintDirty.value || !options.hasAnyDirty.value) && !await saveCurrentNavScope()) throw new Error('蓝图属性未保存；后续文件尚未提交')
       assertCurrent(); stage = '工具工作文件'

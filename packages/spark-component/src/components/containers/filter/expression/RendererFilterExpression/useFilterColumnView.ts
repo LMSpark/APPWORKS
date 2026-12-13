@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-component:components/containers/filter/expression/RendererFilterExpression/useFilterColumnView
  * 职责：从本次PageRuntime的正式字段目录视图投影过滤字段。
  * 边界：不查询或缓存业务数据，不改候选视图；目录状态变化由同一DataView事件桥驱动。
+ * AI用途：过滤字段缺失时检查目录视图、读取许可和本次实例的绑定键。
  */
 import {computed,ref} from 'vue'
 import type {DataColumn} from '@spark-appworks/spark-data'

@@ -834,6 +834,126 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
 
 
 describe('host command result views', () => {
+  it.each(['replace', 'key', 'view', 'scope', 'current'])('checks the triggering row across confirmation: %s', async change => {
+    const rows = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }]
+    const original = createInlineDataSet('Ticket', rows).getView('Ticket', 'default')!
+    let view = original
+    const row = view.rows[0]!
+    const scope = { row }
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const showMessage = vi.fn()
+    const ctx = createActionContext({
+      invokeHostCommand, getDataSource: () => view,
+      getPageService: () => createPageService({
+        showMessage, showConfirm: async () => {
+          if (change === 'replace') view.replaceRows(rows.map(item => ({ ...item })))
+          if (change === 'key') row['id'] = 9
+          if (change === 'view') view = createInlineDataSet('Ticket', rows).getView('Ticket', 'default')!
+          if (change === 'scope') scope.row = view.rows[1]!
+          if (change === 'current') view.setCurrentRow(view.rows[1]!)
+          return true
+        },
+      }),
+    })
+    await executeActionDescriptor({ action: 'confirm', message: '确认', onConfirm: {
+      action: 'host-command', command: 'ticket.assign', input: { key: { $rowKey: true } },
+    } }, ctx, { scope })
+    if (change === 'current') expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.assign', { key: 1 })
+    else {
+      expect(invokeHostCommand).not.toHaveBeenCalled()
+      expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('原行已失效'), 'error')
+    }
+  })
+
+  it('does not invoke the result method on a replaced row', async () => {
+    const view = createInlineDataSet('History', [{ id: 1, name: 'A' }]).getView('History', 'default')!
+    const row = view.rows[0]!
+    const readVersion = vi.fn()
+    const invokeHostCommand = vi.fn(async () => {
+      view.replaceRows([{ id: 1, name: 'B' }])
+      return { readVersion }
+    })
+    await executeActionDescriptor({
+      action: 'host-command', command: 'bid.resources.readHistory', resultMethod: 'readVersion',
+      methodArgs: [{ $rowKey: true }, { $row: true }],
+    }, createActionContext({ invokeHostCommand, getDataSource: () => view }), { scope: { row } })
+    expect(invokeHostCommand).toHaveBeenCalledOnce()
+    expect(readVersion).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])('checks route array values across nested confirmations, changed=%s', async changed => {
+    const query = { ids: ['A', 'B'] }
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const ctx = createActionContext({
+      invokeHostCommand, getRouteQuery: () => query,
+      getPageService: () => createPageService({
+        showConfirm: async () => {
+          if (changed) query.ids[0] = 'C'
+          else query.ids = [...query.ids]
+          return true
+        },
+      }),
+    })
+    await executeActionDescriptor({ action: 'confirm', message: '确认', onConfirm: {
+      action: 'confirm', message: '继续', then: {
+        action: 'host-command', command: 'ticket.assign', input: { ids: { $route: 'ids' } },
+      },
+    } }, ctx)
+    if (changed) expect(invokeHostCommand).not.toHaveBeenCalled()
+    else expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.assign', { ids: ['A', 'B'] })
+  })
+
+  it.each(['onConfirm', 'onCancel', 'then'] as const)('guards route targets in confirm.%s', async branch => {
+    const query = { target: 'A' }
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const showMessage = vi.fn()
+    const ctx = createActionContext({
+      invokeHostCommand, getRouteQuery: () => query,
+      getPageService: () => createPageService({
+        showMessage, showConfirm: async () => { query.target = 'B'; return branch !== 'onCancel' },
+      }),
+    })
+    const command: ActionDescriptor = {
+      action: 'host-command', command: 'ticket.assign', input: { target: { $route: 'target' } },
+    }
+    await executeActionDescriptor({ action: 'confirm', message: '确认', [branch]: command }, ctx)
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+    expect(showMessage).toHaveBeenCalledWith(expect.stringContaining('路由输入已失效'), 'error')
+  })
+
+  it('allows an unrelated route change during confirmation', async () => {
+    const query = { target: 'A', tab: '1' }
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const ctx = createActionContext({
+      invokeHostCommand, getRouteQuery: () => query,
+      getPageService: () => createPageService({
+        showConfirm: async () => { query.tab = '2'; return true },
+      }),
+    })
+    await executeActionDescriptor({ action: 'confirm', message: '确认', onConfirm: {
+      action: 'host-command', command: 'ticket.assign', input: { target: { $route: 'target' } },
+    } }, ctx)
+    expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.assign', { target: 'A' })
+  })
+
+  it('blocks dispatch when the target changes during the prompt', async () => {
+    const showMessage = vi.fn()
+    const query = { target: 'A' }
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const ctx = createActionContext({
+      invokeHostCommand, getRouteQuery: () => query,
+      getPageService: () => createPageService({
+        showMessage, showPrompt: async () => { query.target = 'B'; return 'confirmed' },
+      }),
+    })
+    await executeActionDescriptor({
+      action: 'host-command', command: 'ticket.assign', prompt: { message: '确认' },
+      input: { target: { $route: 'target' } },
+    }, ctx)
+    expect(showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('路由输入已失效'), 'error')
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+  })
+
   it('executes a configured host command with route-derived input', async () => {
     const assertCurrent = vi.fn()
     const invokeHostCommand = vi.fn(async () => ({assertCurrent}))
@@ -900,5 +1020,44 @@ describe('host command result views', () => {
     expect(showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('结果 DataView 未就绪'), 'error')
     expect(originalView.rows).toEqual([])
     expect(replacementView.rows).toMatchObject([{id: 2, name: 'Existing'}])
+  })
+})
+
+describe('host command node inputs', () => {
+  it.each(['missing', 'toString', ''])('rejects invalid method inputs before dispatch: %s', async key => {
+    const invokeHostCommand = vi.fn(async () => ({}))
+    const inputs = Object.freeze({})
+    await executeActionDescriptor({
+      action: 'host-command', command: 'ticket.open', resultMethod: 'select',
+      methodArgs: [{ $pageInput: key }],
+    }, createActionContext({ invokeHostCommand, getPageInputs: () => inputs, getRouteQuery: () => ({ [key]: 'alias' }) }))
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+  })
+
+  it('keeps explicit null, zero and false through the result method', async () => {
+    const select = vi.fn()
+    const inputs = Object.freeze({ first: null, second: 0, third: false })
+    await executeActionDescriptor({
+      action: 'host-command', command: 'ticket.open', resultMethod: 'select',
+      methodArgs: Object.keys(inputs).map(key => ({ $pageInput: key })),
+    }, createActionContext({ invokeHostCommand: async () => ({ select }), getPageInputs: () => inputs }))
+    expect(select).toHaveBeenCalledExactlyOnceWith(null, 0, false)
+  })
+
+  it('drops a delayed result method when the original page has retired', async () => {
+    const select = vi.fn()
+    let retired = false
+    const inputs = Object.freeze({ mode: 'pending' })
+    await executeActionDescriptor({
+      action: 'host-command', command: 'ticket.open', resultMethod: 'select', methodArgs: [{ $pageInput: 'mode' }],
+    }, createActionContext({
+      invokeHostCommand: async () => { retired = true; return { select } },
+      getPageInputs: () => {
+        if (retired) throw Error('PAGE_RUNTIME_STALE')
+        return inputs
+      },
+    }))
+    expect(retired).toBe(true)
+    expect(select).not.toHaveBeenCalled()
   })
 })

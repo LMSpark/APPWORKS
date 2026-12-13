@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-views-delegate
  * 职责：DataSetCrudTool 视图、聚合与计算列表达式操作。
+ * 边界：视图配置和表达式不改变模型资源归属，也不授予查询权限。
+ * AI用途：定位命名视图、聚合和计算列表达式的维护入口。
  */
 
 import type { DataTable } from '../../data-table'
@@ -40,6 +42,7 @@ type CrudToolViewsHost = Readonly<{
 
 /** DataSetCrudTool 视图 CRUD 委托。 */
 export class CrudToolViewsDelegate {
+  /** 从工具宿主取得视图和表达式操作所需的表。 */
   constructor(private readonly host: CrudToolViewsHost) {}
 
   listViews(tableNameOrParams: string | DataSetCrudToolTableNameParams): DataView[] {

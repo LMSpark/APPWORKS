@@ -1,6 +1,6 @@
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { ComputedRef, Ref } from 'vue'
-import type { BlueprintModuleCreateCandidate } from '@/platform-adapters/project/blueprint-workspace/blueprint-module-candidate'
+import type { BlueprintModuleCommand } from '@/platform-adapters/project/blueprint-workspace/blueprint-module-candidate'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { blueprintPageFileOperationScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { beginPageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
@@ -20,7 +20,7 @@ export type DevStateTreeMutationContext = Readonly<{
   hasExternalDataViewChanges: () => boolean
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
   refreshBlueprintTreeProjection: () => void
-  syncRuntimeNavigationIfDefaultProject: () => Promise<void>
+  syncRuntimeNavigationIfDefaultProject: (outcome?: string) => Promise<void>
   prepareExternalContextChange: () => () => void
   clearActivePageContext: () => void
   completePendingMountedPageDelete: () => Promise<void>
@@ -31,17 +31,34 @@ export type DevStateTreeMutationContext = Readonly<{
 }>
 
 export function createDevStateTreeMutations(ctx: DevStateTreeMutationContext) {
+  /** 正式回读后的刷新失败只影响显示，保留原节点身份供页面续办。 */
+  async function refreshCreatedNode(owner: BlueprintWorkspaceDataView, success: string): Promise<void> {
+    const current = () => ctx.blueprintWorkspaceDataView.value === owner && ctx.projectId.value === owner.projectId
+    if (!current()) return
+    try {
+      ctx.refreshBlueprintTreeProjection()
+      ctx.externalDataViewRevision.value++
+    } catch (error) {
+      if (current()) ctx.addStatus(`节点已保存，蓝图树刷新失败。请重新打开应用查看，无需重复新增。${String(error)}`, 'warning')
+      return
+    }
+    if (!current()) return
+    ctx.addStatus(success, 'success')
+    await ctx.syncRuntimeNavigationIfDefaultProject()
+  }
+
   async function addRootNode(): Promise<void> {
     let session: BlueprintWorkspaceDataView | undefined
     try {
       session = await ctx.loadBlueprintWorkspaceDataView()
       if (ctx.hasExternalDataViewChanges() && !session.hasPendingRootCreate) { ctx.addStatus('树行 DataView 有未保存修改，请先保存或取消后再新增节点', 'warning'); return }
       await session.addRootModule()
-      ctx.refreshBlueprintTreeProjection()
-      ctx.externalDataViewRevision.value++
-      await ctx.syncRuntimeNavigationIfDefaultProject()
-      ctx.addStatus('已通过 Base_NavigationInfo DataView 保存根模块', 'success')
+      await refreshCreatedNode(session, '已通过 Base_NavigationInfo DataView 保存根模块')
     } catch (e) {
+      if (session?.rootReadbackPending) {
+        ctx.addStatus(`根模块已保存，回读未完成。请再次执行新增以重读原节点，不会重复写入。${String(e)}`, 'warning')
+        return
+      }
       const unconfirmed = session?.hasPendingRootCreate === true && session.hasUnconfirmedSave
       ctx.addStatus(unconfirmed
         ? `根模块保存回执未知；请再次执行新增以沿原 DataView 保存入口核验：${String(e)}`
@@ -55,21 +72,15 @@ export function createDevStateTreeMutations(ctx: DevStateTreeMutationContext) {
     const pending = parentNodeId === null ? session.hasPendingRootCreate : session.hasPendingChildCreate
     if (ctx.hasExternalDataViewChanges() && !pending) throw new Error('树行 DataView 有未保存修改，请先保存或取消后再新增节点')
     const id = parentNodeId === null ? await session.addRootModule(fields) : await session.addModuleNode(parentNodeId, fields)
-    ctx.refreshBlueprintTreeProjection()
-    ctx.externalDataViewRevision.value++
-    await ctx.syncRuntimeNavigationIfDefaultProject()
-    ctx.addStatus('已通过 Base_NavigationInfo DataView 保存新模块', 'success')
+    await refreshCreatedNode(session, '已通过 Base_NavigationInfo DataView 保存新模块')
     return String(id)
   }
 
   /** 续办页面候选视图对应的稳定蓝图候选；所有身份与 unknown 捕获仍由原 owner 管理。 */
-  async function saveBlueprintModuleCandidate(candidate: BlueprintModuleCreateCandidate): Promise<string> {
+  async function saveBlueprintModuleCandidate(candidate: BlueprintModuleCommand): Promise<string> {
     const session = await ctx.loadBlueprintWorkspaceDataView()
     const id = await session.saveModuleCandidate(candidate)
-    ctx.refreshBlueprintTreeProjection()
-    ctx.externalDataViewRevision.value++
-    await ctx.syncRuntimeNavigationIfDefaultProject()
-    ctx.addStatus('已通过 Base_NavigationInfo DataView 保存新模块', 'success')
+    await refreshCreatedNode(session, '已通过 Base_NavigationInfo DataView 保存新模块')
     return id
   }
 
@@ -89,7 +100,7 @@ export function createDevStateTreeMutations(ctx: DevStateTreeMutationContext) {
         await ctx.resumePendingPageBindingCreate(); return
       }
       const session = await ctx.loadBlueprintWorkspaceDataView()
-      if (session.hasPendingChildCreate) { await session.addChildNode(parent.nodeId, {}); ctx.refreshBlueprintTreeProjection(); ctx.externalDataViewRevision.value++; await ctx.syncRuntimeNavigationIfDefaultProject(); ctx.addStatus('已核验子节点保存回执', 'success'); return }
+      if (session.hasPendingChildCreate) { await session.addChildNode(parent.nodeId, {}); await refreshCreatedNode(session, '已核验子节点保存回执'); return }
       if (session.dirty || ctx.hasExternalDataViewChanges()) { ctx.addStatus('树行 DataView 有未保存修改，请先保存或取消后再新增节点', 'warning'); return }
       const pageId = normalizePageIdFromPath(`/child-${crypto.randomUUID().slice(0, 8)}`)
       const childInput = { name: '新页面', funCode: '', FunName: '新页面', memo: '', htmlDesc: '', conType: 'Navitem', conid: '', NavigationUrl: `cfg:${pageId}`, VersionId: '',
@@ -140,7 +151,7 @@ export function createDevStateTreeMutations(ctx: DevStateTreeMutationContext) {
         if (!shouldRemoveMountedPage && ctx.selectedNode.value?.nodeId === data.nodeId) {
           ctx.project.selectNode(null); ctx.clearActivePageContext()
         }
-        if (!shouldRemoveMountedPage) { void ctx.syncRuntimeNavigationIfDefaultProject(); ctx.addStatus(`已删除 ${data.navigation?.title ?? data.capability.name}`, 'info') }
+        if (!shouldRemoveMountedPage) { void ctx.syncRuntimeNavigationIfDefaultProject('蓝图节点已删除'); ctx.addStatus(`已删除 ${data.navigation?.title ?? data.capability.name}`, 'info') }
         return true
       },
       (e: unknown) => {

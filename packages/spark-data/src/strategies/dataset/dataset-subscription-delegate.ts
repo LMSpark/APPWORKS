@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-subscription-delegate
  * 职责：DataSet 级别的视图事件订阅（`onAnyViewChange`、`on('loadSuccess'|'loadError')`）及其对动态新建视图、视图销毁、整体替换定义的追踪。
  * 边界：只登记与释放订阅，不创建视图、不读写视图数据；活跃订阅登记为本委托的真私有字段，仅经下列窄方法读写。
+ * AI用途：检查新建和移除视图时数据集事件监听如何跟随变化。
  */
 
 import type { DataRow, ViewChangeHandlers } from '../../types'

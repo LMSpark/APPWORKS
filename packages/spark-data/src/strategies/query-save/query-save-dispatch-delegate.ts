@@ -2,8 +2,10 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-dispatch-delegate
  * 职责：同一运行实例内跨视图的查询保存派发——引用预检批、按原 owner 分批、未确认提交的原批核验与回执接纳顺序。
  * 边界：不持有任何视图状态；对每个目标视图只经其 QuerySaveDelegate（状态与宿主）读写，不读取其他 DataView 的 `#private`。
+ * AI用途：检查引用预检后视图是否仍属于原执行域，以及多个目标如何按原执行器派发。
  */
 
+import { queryContextIdentity } from '../../data-view/data-view-query-replacement'
 import { hasConfirmedFileDeletion } from '../../core/save-recovery-evidence'
 import { toError, toErrorMessage } from '@spark-appworks/spark-utils'
 import type { DataView } from '../../data-view/data-view'
@@ -35,6 +37,7 @@ type QuerySaveResolutionInput = {
 
 /** 跨视图查询保存派发委托。 */
 export class QuerySaveDispatchDelegate {
+  /** 接入本次运行的视图解析入口，按目标取得各自的保存委托。 */
   constructor(private readonly host: QuerySaveDispatchHost) {}
 
   /** 同一运行实例先捕获请求配置并校验全部变更，再按原查询owner串行提交；有未知提交时本轮仅核验原捕获，各来源独立确认。 */
@@ -98,7 +101,7 @@ export class QuerySaveDispatchDelegate {
       const view=target.view,delegate=this.host.resolve(view),viewHost=delegate.host,validation={...(target.ids===undefined?{}:{ids:[...target.ids]}),includeEditingRows:input.includeEditingRows}
       const preview=delegate.getQuerySaveRowKeys(validation).length?delegate.capture.previewQuerySave(validation):undefined
       if(preview)delegate.assertQuerySaveColumns(validation)
-      return {target,validation,view,delegate,preview,version:delegate.state.nextDomainSaveRevision(),signature:preview?structuredClone(delegate.capture.domainSaveSignature(preview)):[],context:viewHost.currentQueryResult(),queryContext:JSON.stringify(viewHost.getQueryContext()),identity:viewHost.getQueryExecutor()?structuredClone(viewHost.queryIdentity()):undefined,table:viewHost.getDataTable(),rule:viewHost.getDataTable()?.querySaveRule,executor:viewHost.getQueryExecutor(),save:viewHost.getQueryExecutor()?.save,independent:Boolean(viewHost.getQueryExecutor()?.saveIndependently)}
+      return {target,validation,view,delegate,preview,version:delegate.state.nextDomainSaveRevision(),signature:preview?structuredClone(delegate.capture.domainSaveSignature(preview)):[],context:viewHost.currentQueryResult(),queryContext:queryContextIdentity(viewHost.getQueryContext()),identity:viewHost.getQueryExecutor()?structuredClone(viewHost.queryIdentity()):undefined,table:viewHost.getDataTable(),rule:viewHost.getDataTable()?.querySaveRule,executor:viewHost.getQueryExecutor(),save:viewHost.getQueryExecutor()?.save,independent:Boolean(viewHost.getQueryExecutor()?.saveIndependently)}
     })
     const activeSnapshots=snapshots.flatMap(snapshot=>{
       if(!snapshot.signature.length)return []
@@ -127,7 +130,7 @@ export class QuerySaveDispatchDelegate {
         const viewHost=delegate.host
         if(delegate.state.domainSaveRevision!==snapshot.version||viewHost.getDataTable()!==snapshot.table||viewHost.getDataTable()?.querySaveRule!==snapshot.rule||viewHost.getQueryExecutor()!==snapshot.executor
           ||viewHost.getQueryExecutor()?.save!==snapshot.save||Boolean(viewHost.getQueryExecutor()?.saveIndependently)!==snapshot.independent
-          ||JSON.stringify(viewHost.getQueryContext())!==snapshot.queryContext||viewHost.getQueryExecutor()&&!delegate.sameQuerySaveValue(viewHost.queryIdentity(),snapshot.identity)
+          ||queryContextIdentity(viewHost.getQueryContext())!==snapshot.queryContext||viewHost.getQueryExecutor()&&!delegate.sameQuerySaveValue(viewHost.queryIdentity(),snapshot.identity)
           || !delegate.sameQuerySaveValue(snapshot.target.ids,validation.ids))throw new Error('DATA_VIEW_SAVE_STALE: 引用预检的目标或规则已变化')
         const current=delegate.getQuerySaveRowKeys({...validation,includeEditingRows}).length?delegate.capture.previewQuerySave({...validation,includeEditingRows}):undefined
         if(viewHost.currentQueryResult()!==snapshot.context||!delegate.sameQuerySaveValue(current?delegate.capture.domainSaveSignature(current):[],snapshot.signature))throw new Error('DATA_VIEW_SAVE_STALE: 引用预检期间编辑或查询身份已变化')
@@ -159,7 +162,7 @@ export class QuerySaveDispatchDelegate {
             const snapshot=snapshots.find(candidate=>candidate.view===view)
             if(snapshot===undefined)throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获扩大了原引用预检范围')
             const delegate=snapshot.delegate,viewHost=delegate.host
-            if(delegate.state.domainSaveRevision!==snapshot.version||viewHost.currentQueryResult()!==snapshot.context||capture.context!==snapshot.context||viewHost.getQueryExecutor()!==snapshot.executor||viewHost.getQueryExecutor()?.save!==snapshot.save||Boolean(viewHost.getQueryExecutor()?.saveIndependently)!==snapshot.independent||viewHost.getDataTable()!==snapshot.table||viewHost.getDataTable()?.querySaveRule!==snapshot.rule||JSON.stringify(viewHost.getQueryContext())!==snapshot.queryContext||!delegate.sameQuerySaveValue(capture.identity,snapshot.identity))throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获身份与已验证引用组合不一致')
+            if(delegate.state.domainSaveRevision!==snapshot.version||viewHost.currentQueryResult()!==snapshot.context||capture.context!==snapshot.context||viewHost.getQueryExecutor()!==snapshot.executor||viewHost.getQueryExecutor()?.save!==snapshot.save||Boolean(viewHost.getQueryExecutor()?.saveIndependently)!==snapshot.independent||viewHost.getDataTable()!==snapshot.table||viewHost.getDataTable()?.querySaveRule!==snapshot.rule||queryContextIdentity(viewHost.getQueryContext())!==snapshot.queryContext||!delegate.sameQuerySaveValue(capture.identity,snapshot.identity))throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获身份与已验证引用组合不一致')
             if(!delegate.sameQuerySaveValue(delegate.capture.domainSaveSignature(capture),snapshot.signature))throw new Error('DATA_VIEW_SAVE_STALE: 实际捕获变化与已验证引用组合不一致')
             delegate.validation.validateQuerySaveColumns(capture);delegate.validation.domainReferenceChanges(capture)
           }

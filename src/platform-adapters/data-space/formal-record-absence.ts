@@ -2,10 +2,12 @@
  * @module app:platform-adapters/data-space/formal-record-absence
  * 职责：在原模型 owner 上按记录正式主键回读删除结果。
  * 边界：本函数只验证本次查询中的精确空结果，提交回执由调用方确认。
+ * AI用途：删除回执确认后按原键集合查询，只有完整的零行结果才能证明目标已不存在。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
+/** 原模型视图、删除目标键集合、原查询上下文和执行域复核回调。 */
 type FormalRecordAbsence = Readonly<{
   view: DataView
   ids: ReadonlyArray<string | number>

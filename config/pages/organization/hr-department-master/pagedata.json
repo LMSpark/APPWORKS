@@ -131,7 +131,7 @@
             ]}
           ]},
           "sortExpression": [{"field": "UserName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "JobID", "UserID", "UserName", "JobName"]}
         },
         "byAppointmentId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
@@ -146,7 +146,7 @@
             ]}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["rowid", "DepID", "DepName", "JobID", "UserName", "JobName", "JobRespon", "Memo"]}
+            "fields": ["rowid", "DepID", "DepName", "JobID", "UserID", "UserName", "JobName", "JobRespon", "Memo"]}
         },
         "byDepartmentAppointmentId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,

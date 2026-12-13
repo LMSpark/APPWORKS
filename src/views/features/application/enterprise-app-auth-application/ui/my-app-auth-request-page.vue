@@ -3,6 +3,7 @@
 职责：本企业发起的应用授权申请（47DA 场景常驻范围：REQUEST 且申请企业为本企业），支持状态筛选、内嵌申请、取消与重新申请。
 边界：应用名称经同一运行实例内 C06D 应用主表、来源企业经 0221 企业表的选项视图查值显示；取消/重新申请只改本行 auth_status 与 operator 并按记录提交，
   可用性依据本行 auth_status 写权限及业务状态，不按身份放行。
+AI用途：按申请企业键和简称限定列表，在确认与提交之间重新核对原申请。
 -->
 <template>
   <SparkPageRenderer v-if="rendererHost" :page-runtime="rendererHost.runtime" :route-snapshot="routeSnapshot" :host="rendererHost" :auto-load="false" />
@@ -37,7 +38,7 @@ import {PageTool} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererSection, SparkPageRenderer, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
-import {APP_AUTH_SCENARIOS, captureAppAuthSession, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
+import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
   verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
@@ -60,6 +61,7 @@ const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
   return {path, fullPath, name: name ?? null, params, query, hash}
 })
+const listScope = createAppAuthListScope()
 const host = useFeaturePageRuntime({
   scenarioId, modelName, componentType: 'my-app-auth-request-page', title: '我的申请',
   tool: pageId => {
@@ -71,17 +73,27 @@ const host = useFeaturePageRuntime({
     return tool
   },
   optionModels: ['app_auth_status', 'app_request_type'], peerScenarioIds: [APP_AUTH_SCENARIOS.apply, APP_AUTH_SCENARIOS.review], optionViews: [appNamesKey, enterpriseKey],
-  queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
+  queryContext: () => {
+    const {enterpriseId, entShortName} = listScope.load()
+    return {enterpriseId, entShortName}
+  },
 })
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = host
 const detailLogin = shallowRef<() => boolean>()
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
   host, detailKey, primaryKey: 'id', keyParameter: 'recordId', recordName: '申请关系',
-  readScope(list) {
+  readScope(list, original) {
     if (!detailLogin.value?.()) throw Error('原申请的会话范围已失效')
-    const {entShortName} = readAppAuthSession()
-    if (list.queryContext['entShortName'] !== entShortName) throw Error('申请列表的企业范围已失效')
-    return {queryContext: {entShortName}, rowConditions: {ent_shortname: entShortName, request_type: 'REQUEST'}}
+    const {enterpriseId, entShortName} = readAppAuthSession()
+    if (list.queryContext['enterpriseId'] !== enterpriseId || list.queryContext['entShortName'] !== entShortName) throw Error('申请列表的企业范围已失效')
+    // 审批状态和意见可更新，原申请的应用与来源企业须保持一致。
+    const appId = original['app_id'], source = original['source_ent']
+    if (typeof appId !== 'string' || !appId.trim() || typeof source !== 'string' || !source.trim()) {
+      throw Error('原申请的应用或来源企业无法确认')
+    }
+    return {queryContext: {enterpriseId, entShortName}, rowConditions: {
+      enterprise_id: enterpriseId, ent_shortname: entShortName, request_type: 'REQUEST', app_id: appId, source_ent: source,
+    }}
   },
 })
 const detailFields = computed<SparkNode[]>(() => {
@@ -151,13 +163,16 @@ const rendererHost = computed(() => {
       canReapply: (row: unknown) => {revision.value; return isDataRow(row) && canReapply({row: toRaw(row), dataSource: view})},
       formatRequestedAt,
     }
+    if (command === 'requests.apply' || command === 'requests.result') {
+      try {listScope.current()} catch {actionError.value = '授权列表所属登录已失效，请重新打开'; return}
+    }
     if (command === 'requests.apply' && !busy.value && !applyBusy.value) {
       applyMounted.value = true
       applyOpen.value = true
       await applyContent.value?.reopen()
     }
     if (command === 'requests.result' && isDataRow(input)) {
-      detailLogin.value = captureAppAuthSession().authenticationIsCurrent
+      detailLogin.value = listScope.current().authenticationIsCurrent
       await openDetail(input)
     }
     if (command === 'requests.cancel' && isDataRow(input)) await operate(input, cancel)
@@ -183,14 +198,16 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
   actionError.value = ''
   busy.value = true
   try {
-    const id = view.getPkKey(original), appId = original['app_id']
-    const {entShortName, userId, authenticationIsCurrent} = captureAppAuthSession()
+    const id = view.getPkKey(original), appId = original['app_id'], sourceEnt = original['source_ent']
+    const {enterpriseId, entShortName, userId, authenticationIsCurrent} = listScope.current()
     if (view.primaryKey !== 'id' || id === undefined || id === '' || original['id'] !== id
+      || original['enterprise_id'] !== enterpriseId || view.queryContext['enterpriseId'] !== enterpriseId
       || original['ent_shortname'] !== entShortName || view.queryContext['entShortName'] !== entShortName
+      || typeof sourceEnt !== 'string' || !sourceEnt.trim()
       || original['request_type'] !== 'REQUEST' || typeof appId !== 'string' || !appId.trim()) {
       throw Error('无法确认当前企业和应用的原申请关系')
     }
-    const assertOriginal = view.captureReadRow(original, ['id', 'ent_shortname', 'request_type', 'app_id', 'auth_status'])
+    const assertOriginal = view.captureReadRow(original, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'app_id', 'source_ent', 'auth_status'])
     const previousStatus = status(view, original)
     if (!allowed(action)) throw new Error('当前申请状态或权限不允许此操作')
     if (!await confirmAppAuth(`确定要${operation.verb.replace('{name}', appLabel(view, original))}吗？`, operation.title, pageService)) return
@@ -199,9 +216,9 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     assertOriginal()
     const resultView = runtime.resolveView(resultKey)
     if (!resultView || resultView.dataTable !== view.dataTable) throw Error('缺少同一场景的正式申请关系视图')
-    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, authenticationIsCurrent, requestUpdate: operation.to}
-    const currentStatus = await readAppAuthRelation(resultView, {queryContext: {entShortName, recordId: id},
-      target: {id, fields: {ent_shortname: entShortName, app_id: appId, request_type: 'REQUEST'}}}, read => read.status)
+    const submission: ConfirmedAppAuthRequestUpdate = {relationId: id, entShortName, userId, appId, sourceEnt, authenticationIsCurrent, requestUpdate: operation.to}
+    const currentStatus = await readAppAuthRelation(resultView, {queryContext: {enterpriseId, entShortName, recordId: id},
+      target: {id, fields: {enterprise_id: enterpriseId, ent_shortname: entShortName, app_id: appId, source_ent: sourceEnt, request_type: 'REQUEST'}}}, read => read.status)
     if (!session.isCurrent(runtime) || listView.value !== view) return
     assertOriginal()
     if (!authenticationIsCurrent()) throw Error('原申请会话已失效')

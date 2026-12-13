@@ -1,4 +1,4 @@
-# DtsTypeDeclarationModel 签名对齐 TypeDoc JSONOutput 改造清单
+# ClassModel 声明签名与 TypeDoc JSONOutput 对照
 
 > 状态：设计有效（2026-06）。mutator 回调子模型从 TypeDoc 式 `reflection` 签名树解析。
 > 参考：[TypeDoc JSONOutput](https://typedoc.org/api/modules/JSONOutput.html) · 现状类型 [`types.ts`](../../src/class-model/class-model/types.ts)
@@ -9,7 +9,7 @@
 2. **对齐 TypeDoc `SignatureReflection` + `ParameterReflection` + `Type` 判别联合**（最小子集 + SPARK 扩展 `sourcePath`）。
 3. 修复已知失真：`T | undefined`、函数回调、`...rest`、单元素 union、ref 闭包漏挂。
 
-## 真源优先级（改造后）
+## 真源优先级
 
 ```text
 .d.ts AST + declaration text
@@ -209,15 +209,9 @@ type MethodParameterMeta = Readonly<{
 
 ---
 
-## 7. 实施顺序（建议 PR 切分）
+## 7. 实现范围和证据
 
-```text
-PR-1  types.ts + parseDtsTypeMeta + renderDtsTypeMeta（当前 discriminator）  ← 已完成
-PR-2  project-from-declarations（生成 reflection/optional/tuple/rest；去 union filter）  ← 已完成
-PR-3  bundle-loader ref 闭包 + knowledge methodGuide 改 SSOT  ← 已完成
-PR-4  全量 regen generated/dts-class-model + golden 测试  ← 已完成
-PR-5  MethodMeta.type 定稿；signatureText 改派生  ← 已完成
-```
+类型、解析、投影、引用闭包、知识指南及派生签名按[03-02-04-02 实现人工审查和版本采纳](../../../../notes/plan-tree/03-02-04-02-design-adoption.md)复核。旧记录中已完成的局部改造只说明当时的实现范围。当前目录应以浏览器加载的清单及对应分片核验，生成 JSON 不随源码提交。
 
 ---
 

@@ -1,0 +1,57 @@
+# 04-02 页面输入与视图绑定
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [04 页面](04-page.md) · [策划 §6.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#62-功能清单)
+
+## 目标与边界
+
+每次打开只消费该入口的参数、本次命名视图和字段权限。节点交参数与引用，页面组织组件，数据空间提供本次视图。页面不能选择其他企业或放宽许可。
+
+## 责任与前置
+
+**页面编排负责人** 牵头。核发起方、页面、实参、企业和应用配置，区分静态、必需及可选视图。
+
+上游依据取自[03-04 数据空间与来源绑定](03-04-resources.md)、[04-01 页面设计、预览与发布](04-01-design.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)、[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [04-02-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-02-01) <a id="04-02-01"></a> | [运行输入与视图接收](04-02-01-runtime-inputs.md) | 调用身份、参数声明和场景清单 | 按声明验来源、类型、固定值、缺省和必需性，逐个解析本次命名视图 | 接收已核实参和本次视图。双企业逐一核实际页面版本、来源及选择所输出的正式引用 | 区分缺失、显式空、false 和 0。必需装配失败释放已建资源，可选缺失只停依赖区。静态页零场景零业务请求 |
+| [04-02-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-02-02) <a id="04-02-02"></a> | 页面与组件组织 | 布局、组件实例、数据成员和字段 | 配置区域、实例、属性、数据成员和字段，明确同一调用内共享的视图 | 列表、详情和表单按绑定消费同次状态，不同视图各自保留选择和草稿 | 绑定重名、未声明或跨域即报错，不猜首个视图，不手传旁路数据 |
+| [04-02-03](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-02-03) <a id="04-02-03"></a> | 数据查询与展示 | 查询范围、条件及本人许可 | 按入口范围、本人查询许可及实际条件触发查询、级联、排序和分页 | 页面按本次结果展示已读范围、空记录、字段限制及可办动作 | 无权、读取失败、未读全分开反馈。迟到响应不覆盖新输入和草稿 |
+
+## 交付与接收
+
+<a id="w-14"></a>
+
+页面按 dataViewKey 定位 scenarioId@modelName@viewId，按组件合同声明 dataMember、dataField。表单、动作与脚本使用同次调用的同一绑定。
+
+交字段组件本次可读状态，交编辑组件可写范围，交动作真实目标和本次视图。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)。
+
+接收与协作节点为[05-02 展示、输入、选择与反馈](05-02-interaction.md)、[04-03 页面动作、回传与退出](04-03-actions.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 314](../../packages/spark-project-model/src/page/runtime-page.ts#L314-L335)、[application-scope.ts 53](../../src/platform-adapters/application-access/application-scope.ts#L53) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
+| [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 324](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L324)、[register-renderers.ts 244](../../packages/spark-component/src/components/register-renderers.ts#L244-L252)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
+| [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1923](../../packages/spark-data/src/data-view/data-view.ts#L1923-L1924)、[cascade-delegate.ts 97](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L97)、[RendererTable.vue 15](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L15) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
+
+## 验收标准
+
+用两个节点打开同一页，再以 A、B 打开同一节点。核固定参数、实际绑定、字段状态和交给分派页的正式引用。
+
+页面手工设计及 AI 生成都应交付布局、实例属性、字段绑定、事件到动作映射和输出规则。绑定表格和字段时，同一调用的同一视图共享选中状态与草稿。另一调用独立装配。原页面不得直接把权限或业务行交给下一页。
+
+首个接收方复验见[结构化数据包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p02)、[数据空间包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p03)、[应用模型与调用包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p04)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)、[双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)。
+
+## 异常与恢复
+
+同一查询页开两次。先变更筛选和当前行，再返回旧查询，核新结果、空选及未保存编辑均不串用。调用方补齐兼容版本和必需视图，重新验证入口后新开，旧响应不得填入新实例。

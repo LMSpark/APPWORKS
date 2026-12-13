@@ -290,10 +290,10 @@ it('captures the exact deleted row and selected owners before a confirmed restor
 
     await fixture.session.restore(deleted)
 
-    expect(sourceCheck).toHaveBeenCalledOnce()
-    expect(tableCheck).toHaveBeenCalledOnce()
-    expect(databaseCheck).toHaveBeenCalledOnce()
-    expect(applicationCheck).toHaveBeenCalledOnce()
+    expect(sourceCheck.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(tableCheck.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(databaseCheck.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(applicationCheck.mock.calls.length).toBeGreaterThanOrEqual(3)
     expect(fixture.source.captureReadRow).toHaveBeenCalledWith(deleted, ['rowid'])
     expect(fixture.table.captureReadRow).toHaveBeenCalledWith(fixture.table.currentRow, ['rowid'])
     expect(fixture.database.captureReadRow).toHaveBeenCalledWith(fixture.database.currentRow, ['conid'])
@@ -409,7 +409,7 @@ it('undoes only the captured recovery status and refreshes after its readback', 
     expect(fixture.session.message).toBe('')
 
     expect(fixture.confirmation).toHaveBeenCalledWith('撤销恢复后，原数据将重新进入回收站。确认继续吗？')
-    expect(fixture.target.captureReadRow).toHaveBeenCalledWith(recovered, ['rowid', 'table_id', 'db_id', 'sys_id', 'status'])
+    expect(fixture.target.captureReadRow).toHaveBeenCalledWith(recovered, ['rowid', 'data_id', 'table_id', 'db_id', 'sys_id', 'status'])
     expect(original).toHaveBeenCalledOnce()
     expect(edit).toHaveBeenCalledWith('REC-1', 'status', 1)
     expect(fixture.dataSet.saveChanges).toHaveBeenCalledWith({views: [{
@@ -563,4 +563,87 @@ it('clears a definitely rejected undo patch and leaves the recovery session usab
     expect(fixture.session.canUndo(current)).toBe(true)
     expect(fixture.source.getEditingRow('DATA-1')?.['data']).toBe('unrelated source draft')
   }finally{fixture.dataSet.destroy()}
+})
+
+it('blocks undo when the same registration points to another data row during confirmation', async () => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const row = fixture.target.rows[0]!
+    fixture.confirmation.mockImplementationOnce(async () => {
+      row['data_id'] = 'DATA-OTHER'
+      return true
+    })
+    await fixture.session.undo(row)
+    expect(fixture.confirmation).toHaveBeenCalledOnce()
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.target.hasEditingChanges()).toBe(false)
+    expect(fixture.session.message).toContain('撤销恢复失败')
+  } finally { fixture.dataSet.destroy() }
+})
+
+it('does not offer undo without an identifiable original data row', async () => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const row = fixture.target.rows[0]!
+    delete row['data_id']
+    expect(fixture.session.canUndo(row)).toBe(false)
+    await fixture.session.undo(row)
+    expect(fixture.confirmation).not.toHaveBeenCalled()
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('guards %s after save starts and before dispatch', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const view = action === 'restore' ? fixture.source : fixture.target
+    const row = view.rows[0]!
+    const save = fixture.dataSet.saveRecord.bind(fixture.dataSet)
+    const started = vi.spyOn(fixture.dataSet, 'saveRecord').mockImplementationOnce((...args) => {
+      row[action === 'restore' ? 'rowid' : 'data_id'] = 'CHANGED'
+      return save(...args)
+    })
+    await fixture.session[action](row)
+    expect(started).toHaveBeenCalledOnce()
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.target.hasEditingChanges()).toBe(false)
+    expect(fixture.target.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(fixture.session.pendingVerification).toBe(false)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('rejects a replaced %s draft before dispatch', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const save = fixture.dataSet.saveRecord.bind(fixture.dataSet)
+    const started = vi.spyOn(fixture.dataSet, 'saveRecord').mockImplementationOnce((...args) => {
+      const [target, id] = args
+      if (action === 'restore') target.updateEditingValue(id, 'data_id', 'OTHER')
+      else target.updateEditingValue(id, 'status', 2)
+      return save(...args)
+    })
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(started).toHaveBeenCalledOnce()
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.target.hasEditingChanges()).toBe(false)
+    expect(fixture.target.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('rechecks the selected application at %s dispatch', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const save = fixture.dataSet.saveRecord.bind(fixture.dataSet)
+    vi.spyOn(fixture.dataSet, 'saveRecord').mockImplementationOnce((...args) => {
+      fixture.application.setCurrentRowById('APP-2')
+      return save(...args)
+    })
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(fixture.application.currentRow?.['rowid']).toBe('APP-2')
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.target.hasEditingChanges()).toBe(false)
+    expect(fixture.target.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally { fixture.dataSet.destroy() }
 })

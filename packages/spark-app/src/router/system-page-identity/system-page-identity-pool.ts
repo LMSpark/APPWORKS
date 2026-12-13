@@ -117,9 +117,15 @@ function instanceView(instance: SystemPagePoolEntry): SystemPageInstance {
     get isDirty() {return instance.isDirty}}
 }
 
+/** 按执行范围、节点和路由参数复用原生页实例。所有者指纹或组件改变时替换旧实例。 */
 export class SystemPageIdentityPool {
-  #instances = new Map<string, SystemPagePoolEntry>()
+  #instances: Map<string, SystemPagePoolEntry>
   #nextId = 0
+
+  /** 为当前路由解析器创建独立的空实例池，不继承其他路由器的页面或草稿状态。 */
+  constructor() {
+    this.#instances = new Map()
+  }
 
   get(route: RouteLocationNormalizedLoaded, owner: SystemPageIdentityOwner): SystemPageInstance {
     const projectId = typeof route.params['projectId'] === 'string' ? route.params['projectId'] : owner.projectId

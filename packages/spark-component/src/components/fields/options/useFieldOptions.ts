@@ -21,6 +21,7 @@ import {
   flattenOptions,
   normalizeMultiValue,
   normalizeOption,
+  resolveOptionLabel,
   type FieldOption,
 } from './option-normalization.js'
 
@@ -310,9 +311,14 @@ export function useFieldOptions(props: FieldOptionProps, binding = useActiveFiel
   const options = computed(() => numericTextOptionError.value === undefined ? rawOptions.value : [])
   const flatOptions = computed(() => flattenOptions(options.value))
 
+  function optionLabel(value: unknown): string | undefined {
+    // 明确不拆分的视图引用保留原值类型，避免文本编号与同号数字串用姓名。
+    const native = props.valueSeparator === '' && Boolean(props.optionDataViewKey) && props.optionNumericText !== true
+    return resolveOptionLabel(flatOptions.value, value, native ? 'native' : 'text')
+  }
+
   function findOptionLabel(value: unknown): string {
-    const match = flatOptions.value.find(option => String(option.value) === String(value))
-    return match?.label ?? String(value ?? '')
+    return optionLabel(value) ?? String(value ?? '')
   }
 
   function normalizeOptionValues(value: unknown): Array<string | number | boolean> {
@@ -415,7 +421,7 @@ export function useFieldOptions(props: FieldOptionProps, binding = useActiveFiel
     const unmatched = props.unmatchedText
     if (unmatched === undefined) return values.map(findOptionLabel).join(' / ')
     if (!optionsReady.value) return ''
-    return values.map(item => flatOptions.value.find(option => String(option.value) === String(item))?.label ?? unmatched).join(' / ')
+    return values.map(item => optionLabel(item) ?? unmatched).join(' / ')
   }
 
   function formatCascaderValue(value: unknown): string {

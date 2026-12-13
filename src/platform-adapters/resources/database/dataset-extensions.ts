@@ -10,10 +10,9 @@ import {scalar} from './database-shared'
 type DataColumn = SparkData.DataColumn
 type DataRow = SparkData.DataRow
 type DataSetCommandScopeGuard = SparkData.DataSetCommandScopeGuard
-type DataSet = SparkData.DataSet
 
 type DatabaseCommandAttachInput = Readonly<{
-  dataSet: DataSet
+  dataSet: SparkData.DataSet
   http: HttpClientBase
   assertScope: DataSetCommandScopeGuard
 }>
@@ -63,7 +62,7 @@ const catalogResultBindings = new WeakMap<SparkData.DataView, Readonly<{
   input: CatalogInputIdentity; binding: SparkData.DataSetReadonlyCommandBinding
 }>>()
 
-function captureCatalogInput(dataSet: DataSet, name: string): CatalogInputIdentity {
+function captureCatalogInput(dataSet: SparkData.DataSet, name: string): CatalogInputIdentity {
   SparkData.ensureDataSetStaticInputTable(dataSet, name, catalogInputColumns)
   const table = dataSet.getTable(name), view = dataSet.getView(name, 'default')
   if (!table || view?.destroyed !== false || view.primaryKey !== 'commandId') throw new Error('CATALOG_COMMAND_INPUT_IDENTITY: 目录命令输入视图或主键无效')
@@ -72,7 +71,7 @@ function captureCatalogInput(dataSet: DataSet, name: string): CatalogInputIdenti
   return {name, table, view}
 }
 
-function assertCatalogInput(dataSet: DataSet, identity: CatalogInputIdentity): void {
+function assertCatalogInput(dataSet: SparkData.DataSet, identity: CatalogInputIdentity): void {
   if (dataSet.destroyed || dataSet.getTable(identity.name) !== identity.table
     || dataSet.getView(identity.name, 'default') !== identity.view || identity.view.destroyed) {
     throw new Error('CATALOG_COMMAND_INPUT_IDENTITY: 原目录命令输入已失效')
@@ -209,7 +208,7 @@ export class RegistrationDefaultFieldsNotAppliedError extends Error {
 }
 
 type VerifyRegisteredObjectOptions = Readonly<{
-  dataSet: DataSet
+  dataSet: SparkData.DataSet
   modelName: string
   nameField: 'tblname' | 'vewname'
   dbid: string
@@ -227,7 +226,7 @@ async function verifyRegisteredObject(options: VerifyRegisteredObjectOptions): P
 }
 
 async function verifyRegistrationQuery(options: Readonly<{
-  dataSet: DataSet
+  dataSet: SparkData.DataSet
   modelName: string
   filter: Parameters<SparkData.DataView['executeFilter']>[0]
   values: Readonly<Record<string, string>>
@@ -480,7 +479,7 @@ function revalidateDatabaseCommandBinding(view: SparkData.DataView): boolean {
 }
 
 function ensureDatabaseWriteCommandView(input: Readonly<{
-  dataSet: DataSet; tableName: string; resourceId: string; columns: readonly DataColumn[]
+  dataSet: SparkData.DataSet; tableName: string; resourceId: string; columns: readonly DataColumn[]
 }>): SparkData.DataView {
   const {dataSet, tableName, resourceId, columns} = input
   const primaryColumns = columns.filter(column => column.isPrimaryKey === true)
@@ -654,15 +653,15 @@ function connectionTestResult(response: unknown): boolean {
 type DirectoryConnectionTarget = {databaseId: string | number; serverId: string; dbName: string; database: DataRow;
   server: DataRow; serverValues: Readonly<Record<string, string>>}
 type DirectoryConnectionController = {capture: (databaseId: string | number) => string; clear: (clearResult?: boolean) => void; assertCurrent: () => void; pair: ConnectionPair}
-const directoryConnectionControllers = new WeakMap<DataSet, DirectoryConnectionController>()
+const directoryConnectionControllers = new WeakMap<SparkData.DataSet, DirectoryConnectionController>()
 
-export function captureDatabaseDirectoryConnectionTestTarget(dataSet: DataSet, databaseId: string | number): string {
+export function captureDatabaseDirectoryConnectionTestTarget(dataSet: SparkData.DataSet, databaseId: string | number): string {
   const controller = directoryConnectionControllers.get(dataSet)
   if (!controller) throw new Error('数据库连接测试尚未装配')
   return controller.capture(databaseId)
 }
 
-export function clearDatabaseDirectoryConnectionTest(dataSet: DataSet, clearResult = true): void {
+export function clearDatabaseDirectoryConnectionTest(dataSet: SparkData.DataSet, clearResult = true): void {
   directoryConnectionControllers.get(dataSet)?.clear(clearResult)
 }
 
@@ -670,7 +669,7 @@ function readable(view: SparkData.DataView, row: DataRow, fields: readonly strin
   for (const field of fields) if (view.fieldAccess(row, field).read !== 'visible') throw new Error(`连接测试缺少字段读取权限: ${field}`)
 }
 
-function directoryConnectionViews(dataSet: DataSet) {
+function directoryConnectionViews(dataSet: SparkData.DataSet) {
   const dbView = dataSet.getView('_base_dbInfo', 'default'), serverView = dataSet.getView('Base_serverInfo', 'default')
   const dbTable = dbView?.dataTable, serverTable = serverView?.dataTable
   if (dbView?.destroyed !== false || serverView?.destroyed !== false || !dbTable || !serverTable

@@ -1,7 +1,8 @@
 /**
  * @module app:views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model
  * 职责：企业应用授权三页共用的正式场景身份、会话参数、申请时间呈现及单条记录提交。
- * 边界：只读取当前会话的企业简称与用户ID作为查询参数和操作人，不判断身份放行；提交只经所属DataSet按记录ID保存。
+ * 边界：申请方核对企业主键与简称，审核方核对原目标企业，实际操作受原视图权限约束。
+ * AI用途：按原申请键和发起企业回读，同一用户切换企业后必须终止原操作。
  */
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
 import type {DataSetSaveChangesResult, DataSetSaveChangesViewResult, DataView} from '@spark-appworks/spark-data'
@@ -36,9 +37,12 @@ export type ConfirmedAppAuthDecision = ConfirmedAppAuthSubmission & Readonly<{
 /** 申请方更新原关系的已确认动作；当前关系状态由正式视图另读。 */
 export type ConfirmedAppAuthRequestUpdate = ConfirmedAppAuthSubmission & Readonly<{
   relationId: string | number
+  /** 原申请列表中本次获准读取的来源企业。 */
+  sourceEnt: string
   requestUpdate: 'CANCELLED' | 'PENDING'
 }>
 
+/** 原关系键及本次必须与原申请一致的可读字段。 */
 type AppAuthRelationReadTarget = Readonly<{
   id: string | number
   fields: Readonly<Record<string, string>>
@@ -59,7 +63,9 @@ export function verifyAppAuthRelationRead(view: DataView, target: AppAuthRelatio
   return {row, status, assertRow}
 }
 
+/** 以原查询范围和目标关系组成独立核验请求。 */
 type AppAuthRelationQuery = Readonly<{queryContext: DataView['queryContext']; target: AppAuthRelationReadTarget}>
+/** 只在临时视图存活期间消费本次读取和行权限。 */
 type AppAuthRelationInspection = Readonly<{view: DataView}> & ReturnType<typeof verifyAppAuthRelationRead>
 
 /** 在同一模型的派生视图核原关系。检查在视图仍存活时完成，只可返回值或结束检查。 */
@@ -74,12 +80,15 @@ export async function readAppAuthRelation<Result extends string | void>(
   })
 }
 
-/** 本企业英文简称（范围查询参数）与当前用户ID（operator）；缺失即失败，不用空值查询。 */
-export function readAppAuthSession(): Readonly<{entShortName: string; userId: string}> {
+/** 企业主键与简称共同限定申请方查询，审核方仍从原关系读取申请企业。 */
+export function readAppAuthSession(): Readonly<{enterpriseId: string; entShortName: string; userId: string}> {
   const session = lowcodeApi.session.get()
   const entShortName = session?.enterprise.shortName.trim() ?? '', userId = session?.identity.userId.trim() ?? ''
   if (!entShortName || !userId) throw new Error('当前会话缺少企业英文简称或用户身份')
-  return {entShortName, userId}
+  const enterpriseId = session?.enterprise.id?.trim()
+  const identityId = session?.identity.enterpriseId?.trim()
+  if (!enterpriseId || (identityId && identityId !== enterpriseId)) throw Error('企业主键缺失或与登录身份不一致')
+  return {enterpriseId, entShortName, userId}
 }
 
 /** 捕获办理开始时的登录。同一人重新登录会终止旧办理，同一登录续期仍然有效。 */
@@ -88,9 +97,28 @@ export function captureAppAuthSession() {
   const isCurrent = lowcodeApi.platform.captureAuthenticationScope()
   return {...actor, authenticationIsCurrent() {
     const session = lowcodeApi.session.get()
-    return isCurrent() && session?.identity.userId.trim() === actor.userId
+    const identityId = session?.identity.enterpriseId?.trim()
+    return isCurrent() && session?.enterprise.id?.trim() === actor.enterpriseId
+      && (!identityId || identityId === actor.enterpriseId) && session.identity.userId.trim() === actor.userId
       && session.enterprise.shortName.trim() === actor.entShortName
   }}
+}
+
+/** 每个页面实例独立绑定列表装配时的登录。重新加载前，旧列表不能借后来的同名企业或同一人重新登录继续办理。 */
+export function createAppAuthListScope() {
+  let actor: ReturnType<typeof captureAppAuthSession> | undefined
+  return {
+    load() {
+      actor = undefined
+      actor = captureAppAuthSession()
+      if (!actor.authenticationIsCurrent()) throw Error('授权列表所属登录已失效')
+      return actor
+    },
+    current() {
+      if (!actor?.authenticationIsCurrent()) throw Error('授权列表所属登录已失效，请重新打开')
+      return actor
+    },
+  }
 }
 
 /** 申请时间按 yyyy-MM-dd HH:mm:ss 截取前19位，空值显示“-”。 */

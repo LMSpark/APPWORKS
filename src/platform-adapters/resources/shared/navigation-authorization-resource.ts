@@ -1,9 +1,16 @@
+/**
+ * @module app:platform-adapters/resources/shared/navigation-authorization-resource
+ * 职责：将目标应用和导航根的授权响应装入一次性只读 DataView。
+ * 边界：请求前后核对调用方与执行域，读取后销毁实例，不授予业务数据权限。
+ * AI用途：核查授权查询的执行身份、响应可读性与切域失效。
+ */
 import {DataSet, DataViewLocalQuery, type DataView, type QueryParams} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
 import {createNavigationAuthorizationReader, type LowcodeNavigationAuthorizationContext,
   type LowcodeNavigationAuthorizationEvidence, type LowcodeNavigationAuthorizationItem} from './navigation-authorization-wire'
 
+/** 宿主绑定的正式菜单读取器，供授权视图查询执行器调用。 */
 type NavigationAuthorizationReader = ReturnType<typeof createNavigationAuthorizationReader>
 
 let navigationAuthorizationReader: NavigationAuthorizationReader | undefined

@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/dataset-save-and-journal
+ * 职责：对外描述保存选择范围、事务请求及分阶段结果。
+ * 边界：提交范围限于显式选择的视图和记录，日志不能替代正式回读。
+ * AI用途：从调用参数追踪每个目标的分项结果。
+ */
 import type { DataView } from '../data-view/data-view'
 import type { HttpEndpoint, TableResourceType } from './column-and-table'
 import type { CrudResult, DataViewRefreshResult } from './view-and-query'

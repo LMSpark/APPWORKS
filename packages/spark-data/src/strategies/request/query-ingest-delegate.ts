@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-ingest-delegate
  * 职责：校验并接纳 owner 返回的查询结果：登记结果、刷新身份、原行并替换视图行，失败时原样恢复。
  * 边界：无状态；结果与登记归 DataView，只经 QueryRequestHost 的三个窄写入方法接纳、恢复与结束摄取。
+ * AI用途：检查查询结果、原行登记和刷新身份如何一同接纳。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -12,6 +13,7 @@ import type { QueryRequestHost } from './query-request-host'
 
 /** 查询结果摄取委托；不含状态。 */
 export class QueryIngestDelegate {
+  /** 接入当前视图的结果登记和行替换入口。 */
   constructor(private readonly host: QueryRequestHost) {}
 
   private get view(): DataView { return this.host.getView() }

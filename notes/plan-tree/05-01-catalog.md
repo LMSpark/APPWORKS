@@ -1,0 +1,55 @@
+# 05-01 组件能力与实例隔离
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [05 标准组件](05-component.md) · [策划 §7.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#72-功能清单)
+
+## 目标与边界
+
+同一组件定义可跨页复用，每次打开各自维护实例和状态。平台维护定义，页面拥有本次实例。相同定义不共享各自的业务权限。
+
+## 责任与前置
+
+**标准组件维护人** 牵头。对照两张页面的需要，明确组件属性、字段类型、事件、动作、版本和不支持的组合。
+
+上游依据取自[01-03 公共开发能力与复用](01-03-shared-services.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07)。
+
+适用条件见[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)、[按需正式能力的接口与范围](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-11)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [05-01-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-01-01) <a id="05-01-01"></a> | 组件能力管理 | 属性、事件、动作和版本说明 | 维护可选版本、属性类型、事件负载、动作、状态、适用范围及变更说明 | 人员和 AI 按一致目录选型，页面按实际能力发布绑定 | 停用前查消费者，无法满足的属性或动作明确反馈，不能假定支持 |
+| [05-01-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-05-01-02) <a id="05-01-02"></a> | 复用与实例隔离 | 能力定义、调用身份和实例绑定 | 复用公开定义，按页面和调用分别建实例、绑定及状态 | 同次同绑定同步，多页多次各自维护焦点、选择、编辑与反馈 | 卸载一个实例后晚到结果不污染另一个。X 与 Y 各自复验能力变更 |
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [05-01-03 标准组件包](05-01-03-standard-components.md) | 配置页和 Vue 页可使用一致的属性、状态和事件语义 |
+
+## 交付与接收
+
+<a id="w-06"></a>
+
+平台维护定义和适用版本。页面调用创建实例，实例随该调用释放，能力升级前核实际消费者清单。
+
+交设计人及 AI 同一可选能力说明，交页面本次实例及释放条件，交两个应用兼容性结论。
+
+实现分工见[05-01-03 标准组件包](05-01-03-standard-components.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)。
+
+接收与协作节点为[04-01 页面设计、预览与发布](04-01-design.md)、[01-03 公共开发能力与复用](01-03-shared-services.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [05-01-01](#05-01-01) 组件能力管理 | [NFR-03](../../docs/architecture/appworks-functional-requirements.md#nfr-03) 合同与向后兼容 <a id="nfr-03"></a> | 可追 | [artifact-urls.ts 17](../../src/services/class-model-artifacts/artifact-urls.ts#L17-L23)、[register-renderers.ts 244](../../packages/spark-component/src/components/register-renderers.ts#L244-L252)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 目录 URL、登记和绑定解析可定位 | 核公开接口、清单兼容版本、新旧绑定边界与实际消费。生成 JSON 与源码分离 | — |
+| [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 420](../../packages/spark-app/src/router/page-runtime-pool.ts#L420)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 96](../../packages/spark-app/src/router/native-page-runtime-session.ts#L96-L98) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
+
+## 验收标准
+
+两个应用各取一处真实页面，分别核版本、属性与事件。关闭一处后另一处的选择和草稿保持。
+
+验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[跨应用复用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-11)。
+
+## 异常与恢复
+
+停用或改动组件成员后分别重开受影响页面。旧版继续或阻断按兼容约定，关闭一个实例不改变其他实例。维护人交兼容版本和影响页清单，两个应用分别重开并核真实消费。

@@ -12,6 +12,21 @@ import { DataView, RequestState, SparkData, type CrudResult } from '@spark-appwo
 import { setMember } from '../test-type-helpers'
 
 describe('query completion lifecycle', () => {
+  it('distinguishes missing query inputs from undefined without depending on property order', () => {
+    const view = DataView.fromJson({}, 'Items', 'inputs'), changed = vi.fn()
+    view.events.on('configChanged', changed)
+    try {
+      view.queryContext = {key: undefined}
+      expect(changed).toHaveBeenCalledTimes(1)
+      view.queryContext = {amount: 0, enabled: false}
+      view.queryContext = {enabled: false, amount: 0}
+      expect(changed).toHaveBeenCalledTimes(2)
+      view.queryContext = {enabled: false, amount: null}
+      view.queryContext = {enabled: false, amount: NaN}
+      expect(changed).toHaveBeenCalledTimes(4)
+    } finally {view.destroy()}
+  })
+
   it('notifies native consumers when query inputs are replaced without dispatching a query', () => {
     const view = DataView.fromJson({}, 'Items', 'inputs'), changed = vi.fn()
     view.events.on('configChanged', changed)

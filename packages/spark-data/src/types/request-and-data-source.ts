@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/request-and-data-source
+ * 职责：定义数据源、宿主服务与视图编辑回调合同。
+ * 边界：注入的服务能力不能替代原视图执行域或行权限。
+ * AI用途：确认宿主提供的能力和编辑事件载荷。
+ */
 import type { DataTable } from '../data-table'
 import type { DataView } from '../data-view/data-view'
 import type { LoggerApi } from '@spark-appworks/spark-utils'

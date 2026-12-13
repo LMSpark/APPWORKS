@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-view/data-view-query-save-types
+ * 职责：定义视图查询执行、变更捕获、分项回执和恢复证明。
+ * 边界：一次提交只对应其原始查询和捕获行，后续编辑不并入旧回执。
+ * AI用途：追踪未知结果核验需要的目标、原值和执行器。
+ */
 import type {
   DataRow, DataColumn, QueryParams, TableMetadata, CrudResult, DataViewQueryContext,
 } from '../types'
@@ -133,13 +139,16 @@ export type DataViewQuerySaveChanges = Readonly<{
   changed?: readonly DataViewQueryRow[]
   deleted?: readonly DataViewQueryRow[]
 }>
+/** 原提交按正式主键字段捕获的行身份。 */
 export type DataViewQuerySaveRecoveryIdentity = Readonly<Record<string, unknown>>
+/** 单行操作对应的正式键、实际变更字段与核验摘要。 */
 export type DataViewQuerySaveRecoveryEntry = Readonly<{
   action: 'added' | 'changed' | 'deleted'
   identity: DataViewQuerySaveRecoveryIdentity
   changedFields: readonly string[]
   changeDigest: string
 }>
+/** 按动作汇总原次目标及摘要的只读恢复依据。 */
 export type DataViewQuerySaveRecovery = Readonly<{
   primaryKey: string
   primaryKeyFields: readonly string[]
@@ -182,6 +191,7 @@ export type DataViewQuerySaveReceipt = Readonly<{
   /** 回执接纳前复核来源自身的请求 generation；不改变接纳后长期 context 的 live binding。 */
   assertAcceptance?(): void
 }>
+/** 本次提交捕获的行键和对应业务行。 */
 export type DataViewQuerySaveRow = Readonly<{ id: string | number; row: DataRow }>
 /** 保存目标视图及可选本地行定位集合；省略 ids 时捕获全部待提交变更。 */
 export type DataViewQuerySaveTarget = Readonly<{
@@ -192,6 +202,7 @@ export type DataViewQuerySaveTarget = Readonly<{
   assertFirstDispatch?: () => void
 }>
 
+/** 原派发已生效、明确未生效或仍待核验的结果分类。 */
 export type DataViewSaveDispatchState = 'applied' | 'not-applied' | 'unknown'
 
 /** @internal 只读定位一次实际派发的原捕获，调用方不读取业务行或凭据。 */
@@ -201,11 +212,14 @@ export type DataViewSaveDispatchProof = Readonly<{
   /** 实际接纳的分项回执，在后续来源失败时仍属于原派发。 */
   receipt(): SaveChangesData | undefined
 }>
+/** 保存预检选中的行范围和相关约束。 */
 export type DataViewQuerySaveValidationInput = Readonly<{ ids?: Array<string | number>; includeEditingRows: boolean }>
+/** 用于判断当前修改是否仍对应原捕获并记录合法写回的检查入口。 */
 export type DataViewSaveIntent = Readonly<{
   matches(includeEditingRows?: boolean): boolean
   recordWriteback?(write: DataViewSaveWriteback): void
 }>
+/** 保留原查询、执行器和三类行变化的提交快照。 */
 export type DataViewQuerySaveCapture = Readonly<{
   executor: DataViewQueryExecutor
   identity: DataViewQueryIdentity
@@ -223,6 +237,7 @@ export type DataViewQuerySaveCapture = Readonly<{
     deleted: ReadonlyMap<string | number, DataRow>
   }>
 }>
+/** 保存预检所需的原查询和分项变更子集。 */
 export type DataViewQuerySavePreview = Pick<DataViewQuerySaveCapture, 'context' | 'added' | 'changed' | 'deleted'>
 
 /** 数据集首次保存引用预检的内部输入，原目标集合不向业务回调暴露。 */
@@ -248,8 +263,10 @@ export type DataViewDomainReferenceGroup = {
   /** 已隔离投影的本批变化。 */
   changes: DataTableQueryReferenceChange[]
 }
+/** 已捕获的提交及接纳服务结果所需的回执信息。 */
 export type DataViewQuerySaveAcceptance = DataViewQuerySaveCapture & Readonly<{
   receipt: DataViewQuerySaveReceipt
   recovered: boolean
 }>
+/** 延期刷新所绑定的输入身份及原表，恢复时重新核对。 */
 export type DataViewRefreshRequest = Readonly<{identity: string; table: DataTable | null}>

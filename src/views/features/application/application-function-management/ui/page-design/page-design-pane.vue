@@ -30,6 +30,19 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
     <DisplayAlert v-for="(message, index) in recentMessages" :key="`${message.time}:${index}`"
       :description="`${message.time} ${message.text}`" :alert-type="message.type" />
 
+    <section v-for="item in state.pageAiReview.value" :key="`${item.requestId}:${item.name}`" class="page-design-pane__review">
+      <h3>审查 {{ item.name }}</h3>
+      <p>节点 {{ item.nodeId }} · 请求 {{ item.requestId }} · 仅调整本地草稿</p>
+      <details><summary>本次需求原文</summary><pre>{{ item.description }}</pre></details>
+      <details><summary>运行前原稿</summary><pre>{{ item.before }}</pre></details>
+      <details><summary>AI 候选</summary><pre>{{ item.proposed }}</pre></details>
+      <div class="page-design-pane__actions">
+        <RendererButton v-bind="binding" label="采纳候选" @click="item.decide('accept')" />
+        <RendererButton v-bind="binding" label="保留人工修改" @click="item.decide('modified')" />
+        <RendererButton v-bind="binding" label="拒绝候选" @click="item.decide('reject')" />
+      </div>
+    </section>
+
     <section v-if="state.aiToolApprovalPending.value.length > 0" class="page-design-pane__approvals">
       <h3>AI 工具审批</h3>
       <AiToolApprovalPanel :pending="state.aiToolApprovalPending.value" empty-text="暂无待审批工具"
@@ -112,4 +125,7 @@ async function onCreateTool(): Promise<void> {
 .page-design-pane__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem; }
 .page-design-pane__prompt { min-width: 16rem; }
 .page-design-pane__approvals h3 { margin: 0 0 0.5rem; font-size: 0.875rem; }
+.page-design-pane__review { border: 1px solid var(--el-border-color); padding: 0.75rem; }
+.page-design-pane__review pre { max-height: 16rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.page-design-pane__review summary { cursor: pointer; }
 </style>

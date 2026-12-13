@@ -2,7 +2,9 @@
  * @module app:platform-adapters/resources/system/enterprise-registration/enterprise-config-readback
  * 职责：在保存前后按原企业键核验本次实际修改的配置字段。
  * 边界：沿各自原企业查询 owner。比较依据仅随本次操作保留，不用于写入或显示。
+ * AI用途：提交前比较原值，确认后按同一企业键复核实际修改的字段。
  */
+import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 import {DataFieldMember, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
@@ -10,8 +12,15 @@ import {withQueryView} from '@spark-appworks/spark-data'
 export const ENTERPRISE_CONFIG_FIELDS = ['loginPolicy', 'ent_config'] as const
 /** 企业配置中决定登录落点的正式 JSON 字段和路径。 */
 export const ENTERPRISE_DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
+/** 目录只代表无应用执行域，不能成为默认项目。旧配置仍允许读取后清除。 */
+export function assertDefaultApplicationTarget(applicationId: string): void {
+  if (applicationId === APPLICATION_CATALOG_PROJECT_ID) throw Error('应用目录不能设为企业默认项目')
+}
+
+/** 本次企业配置维护允许比较的持久字段名。 */
 type ConfigField = typeof ENTERPRISE_CONFIG_FIELDS[number]
 
+/** 按捕获的原值或拟提交值核对单个配置字段。 */
 type ConfigValueMatch = (value: unknown) => boolean
 
 /** 当前单次提交的企业键、已读取的原值和本次拟保存的值。 */
@@ -20,7 +29,9 @@ export type EnterpriseConfigSubmission = Readonly<{
   fields: ReadonlyArray<Readonly<{field: ConfigField; original: ConfigValueMatch; submitted: ConfigValueMatch}>>
 }>
 
+/** 区分提交前的原值核验和提交后的目标值回读。 */
 type ConfigComparison = 'original' | 'submitted'
+/** 指定本次比较基线和异步回读期间的作用域检查。 */
 type ConfigReadCheck = Readonly<{against: ConfigComparison; assertCurrent: () => void}>
 
 /** 只接纳本次原企业查询返回的唯一正式行。 */

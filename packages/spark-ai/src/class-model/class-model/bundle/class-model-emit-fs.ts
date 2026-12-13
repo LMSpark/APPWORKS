@@ -8,6 +8,7 @@ import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { sourceFileFromEmitPath } from './class-model-emit-path'
 
+/** 根据仓库根目录、声明输出路径和源文件定位原文件修改时间。 */
 type ReadSourceModifiedAtIsoCommand = Readonly<{
   repoRoot: string
   emitSourcePath: string

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-component:components/containers/support/crud/record-value-proof
  * 职责：捕获仅用于比较的原生值证明，区分缺失属性、undefined、NaN及嵌套成员变化。
  * 边界：只返回比较函数，不返回可编辑副本；不参与保存序列化。
+ * AI用途：异步操作完成后核验原对象及嵌套值，避免把后来的人工编辑归入原提交。
  */
 import {toRaw} from 'vue'
 /** 保留原对象身份、属性存在性及叶值；不支持的可变容器明确拒绝。 */

@@ -184,8 +184,11 @@ function treeRelationMode(value: unknown): 'child' | 'parent' {
   throw new Error('树关系方向无效')
 }
 
+/** 当前空间内的表键、命名视图和正式模型身份。 */
 type SessionSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}>
+/** 查询预览的命名视图目标，模型身份与文件资源身份互斥。 */
 type DesignNativeViewSelection = Readonly<{tableName: string; viewId: string; modelId: string; modelName: string}> | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+/** 描述预览所需的定义范围及允许缺少定义的条件。 */
 type DesignDefinitionReadOptions = Readonly<{
   allowMissingDefinition?: boolean
   previewModelId?: string

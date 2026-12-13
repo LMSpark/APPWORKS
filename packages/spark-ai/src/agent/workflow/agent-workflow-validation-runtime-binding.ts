@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-runtime-binding
+ * 职责：校验注册、模型清单引用、执行引用和调用前规则。
+ * 边界：检查引用格式和禁用字段，实际解析与执行仍由宿主提供。
+ * AI用途：定位运行绑定缺项及误写入定义的宿主专属配置。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,

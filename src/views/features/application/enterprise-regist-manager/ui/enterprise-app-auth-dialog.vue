@@ -46,7 +46,7 @@ import {saveAuthorizationRelation} from '@/platform-adapters/resources/system/ap
 import {readOriginalAppAuthorization, type EnterpriseAppAuthorizationTarget} from '../model/enterprise-app-authorization-readback'
 import {readRevokedModuleAuthorization, type EnterpriseModuleRevocationTarget} from '../model/enterprise-module-authorization-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererTable, RendererForm, RendererButton, FieldTextarea, useSparkComponent, consumeRequiredPageService} = Components
-const props = defineProps<{scenarioId: string; recordId: string; shortName: string; title: string}>()
+const props = defineProps<{assertEntry: () => void; scenarioId: string; recordId: string; shortName: string; title: string}>()
 const emit = defineEmits<{close: []}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-app-auth-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-app-auth-dialog')
@@ -237,6 +237,7 @@ async function confirmed(message: string, title: string): Promise<boolean> {
     return false
   }
   if (accepted && (!active || !authenticationIsCurrent() || sparkConsume(PAGE_RUNTIME) !== originalRuntime)) throw new Error('原企业授权入口已失效')
+  if (accepted) props.assertEntry()
   return accepted
 }
 function assertAuthorizationOwner(view: DataView, enterpriseId: string): void {
@@ -286,6 +287,8 @@ async function commit(view: DataView, operation: AuthorizationSave, assertTarget
   let receipt: DataSetSaveChangesViewResult | undefined
   try {
     const result = await saveAuthorizationRelation(view, id, () => {
+      // 仅首派要求原企业列表仍有效，已发回执继续由原授权视图核验。
+      props.assertEntry()
       assertAuthorizationOwner(view, (operation.application ?? operation.module).enterpriseId)
       assertTarget()
     })
@@ -363,7 +366,10 @@ async function run(action: () => Promise<void>): Promise<void> {
   if (busy.value || unconfirmed.value || authorizationReadback.value) return
   error.value = ''
   busy.value = true
-  try { await action() } catch (cause) {
+  try {
+    props.assertEntry()
+    await action()
+  } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     busy.value = false
@@ -444,6 +450,7 @@ function cancelModule(node: DataRow): Promise<void> {
     const readModules = modules.captureReadResult()
     const readRelation = modules.captureReadRow(relation, [modules.primaryKey, 'enterprise_id', 'nav_id', 'parent_nav_id', 'authorized'])
     const assertParent = () => {
+      props.assertEntry()
       if (currentApp.value !== app || navigation.queryContext['applicationId'] !== appId || modules.queryContext['enterpriseId'] !== props.recordId
         || authOf(app) !== applicationGrant) throw new Error('原企业或父应用授权已变化')
       readApp()

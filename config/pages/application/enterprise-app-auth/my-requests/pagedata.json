@@ -10,30 +10,33 @@
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 20,
           "scopeFilter": {"logic": "and", "filters": [
             {"field": "request_type", "operator": "eq", "value": "REQUEST"},
+            {"field": "enterprise_id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
             {"field": "ent_shortname", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "requested_at", "review_comment", "operator"]}
+            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "requested_at", "review_comment", "operator"]}
         },
         "byId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"logic": "and", "filters": [
             {"field": "request_type", "operator": "eq", "value": "REQUEST"},
+            {"field": "enterprise_id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
             {"field": "ent_shortname", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}},
             {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "recordId"}}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "requested_at", "review_comment", "init_error"]}
+            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "requested_at", "review_comment", "init_error"]}
         },
         "bySubmittedId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,
           "scopeFilter": {"logic": "and", "filters": [
             {"field": "request_type", "operator": "eq", "value": "REQUEST"},
+            {"field": "enterprise_id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "enterpriseId"}},
             {"field": "ent_shortname", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "entShortName"}},
             {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "recordId"}}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "ent_shortname", "app_id", "request_type", "auth_status"]}
+            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status"]}
         }
       }
     },

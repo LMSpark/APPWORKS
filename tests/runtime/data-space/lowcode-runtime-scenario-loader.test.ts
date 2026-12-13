@@ -17,6 +17,7 @@ import workflowEditorConfig from '../../../config/pages/structured-config/workfl
 const mocks = vi.hoisted(() => ({
   readRequestScope: vi.fn(),
   verifyNativeApplicationPlan: vi.fn(),
+  activeApplication: vi.fn(),
   readCatalogScope: vi.fn(),
   readText: vi.fn(),
   readSpaceDefinition: vi.fn(),
@@ -56,6 +57,7 @@ vi.mock('@/platform-adapters/lowcode-http', async () => {
   http.interceptors.request.use({async onRequest(config) {await mocks.prepareRequest(); return config}})
   return {
   lowcodeApi: {
+    application: {get: mocks.activeApplication},
     readRequestScope: mocks.readRequestScope,
     dataSpace: { design: { readSpaceDefinition: mocks.readSpaceDefinition,
       readModelBatch: mocks.readModelBatch, readRelations: mocks.readRelations },
@@ -1038,6 +1040,7 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
     vi.resetAllMocks()
     mocks.readRequestScope.mockReturnValue(scope('current-actor', projectId))
     mocks.readText.mockResolvedValue(null)
+    mocks.activeApplication.mockReturnValue({application: {id: projectId}, navigationRootId: 'ROOT'})
     mocks.verifyNativeApplicationPlan.mockResolvedValue(undefined)
     mocks.readTextFile.mockResolvedValue(plan())
     mocks.readSpaceDefinition.mockResolvedValue({dataSpaceId: scenarioId, name: '申请审批'})
@@ -1182,6 +1185,31 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
       })
       expect(mocks.readText).not.toHaveBeenCalled()
     } finally {native.dispose()}
+  })
+
+  it('stops before metadata when just the working navigation root changes during the file read', async () => {
+    mocks.readTextFile.mockImplementationOnce(async () => {
+      mocks.activeApplication.mockReturnValue({application: {id: projectId}, navigationRootId: 'OTHER'})
+      return plan()
+    })
+    await expect(loadLowcodeRuntimeScenario(command)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
+    expect(mocks.readText).not.toHaveBeenCalled()
+  })
+
+  it('rechecks personal admission before handing a working Plan to its consumer', async () => {
+    const destroyed = vi.spyOn(DataSet.prototype, 'destroy')
+    try {
+      mocks.verifyNativeApplicationPlan.mockResolvedValueOnce(undefined).mockImplementationOnce(async () => {
+        destroyed.mockClear()
+        throw new Error('entry revoked')
+      })
+      await expect(loadLowcodeRuntimeScenario(command)).rejects.toThrow('entry revoked')
+      expect(destroyed.mock.contexts.some(instance => instance instanceof DataSet && instance.scenarioId === scenarioId && instance.destroyed)).toBe(true)
+    } finally { destroyed.mockRestore() }
+    expect(mocks.verifyNativeApplicationPlan).toHaveBeenCalledTimes(2)
+    expect(mocks.readTextFile).toHaveBeenCalledOnce()
+    expect(mocks.readText).not.toHaveBeenCalled()
   })
 
   it('stops before both file and metadata reads when the formal node is absent', async () => {

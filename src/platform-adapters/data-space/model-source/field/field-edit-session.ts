@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/field/field-edit-session
  * 职责：编排正式字段配置提交；普通属性消费原生回执，结构变更与未知结果按领域核验（无独立命令类 FSM）。
  * 边界：原DataView持有编辑值和数据权限；不改来源身份或场景文件，不执行值函数。
+ * AI用途：区分普通属性与结构变更，按当前字段的提交阶段选择回读或继续编辑。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
@@ -15,8 +16,10 @@ import type {FieldRemoveHandle} from '../removal/field-remove-session'
 import {LowcodeDataSpacePrimaryKey} from './primary-key'
 import {viewName} from '../../view-design/view-design-helpers'
 
+/** 区分字段变更尚未提交、结果未知与等待回读。 */
 type FieldEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
+/** 绑定字段编辑所需的元数据集和目标空间。 */
 export type FieldEditSessionInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -32,6 +35,7 @@ type AssertEditableInput = Readonly<{
   patch?: Readonly<Partial<DataRow>>
 }>
 
+/** 维护字段编辑域检查和原次分派通知。 */
 export type FieldEditLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void

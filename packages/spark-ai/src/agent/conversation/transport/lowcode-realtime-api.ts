@@ -71,6 +71,7 @@ export type LowcodeSystemDownload = Readonly<{
 /** 进入通知面板的后端消息类型；SYSTEM_DOWNLOAD、SYSTEM_KICKOUT、AI 由各自消费方处理。 */
 export const LOWCODE_NOTIFICATION_MESSAGE_TYPES = ['SYSTEM_NOTIFICATION', 'TIP', 'SYSTEM_ERROR', 'USER_MESSAGE'] as const
 
+/** 实时通知协议登记的消息类别，用于区分收到的事件。 */
 export type LowcodeNotificationMessageType = (typeof LOWCODE_NOTIFICATION_MESSAGE_TYPES)[number]
 
 /**
@@ -155,6 +156,7 @@ function dispatchFrame(frame: string, onEvent: (event: LowcodeRealtimeEvent) => 
 
 /** Lowcode SSE and Agent wire transport, using authenticated HTTP and the host's current session. */
 export class LowcodeRealtimeApi {
+  /** 接入宿主提供的实时通信依赖，聊天请求与事件回执分别处理。 */
   public constructor(private readonly dependencies: LowcodeRealtimeDependencies) {}
 
   /** 发起 AI chat；POST /api/ai/chat，fire-and-forget，不等待 SSE 回执。 */

@@ -2,14 +2,17 @@
  * @module app:lowcode/resources/system/data-recovery/data-recovery-page-read-adapter
  * 职责：将软删除数据接口的分页映射为正式来源入参pageParam，并按原回执总数判断下一页。
  * 边界：不读取角色、不改写恢复记录、不持有页面行数组或权限副本；表、库入参由级联写入本次查询上下文。
+ * AI用途：核对软删除记录的数据库、表与分页输入，保留服务总数。
  */
 import type {DataSpaceModelReadAdapter} from '@spark-appworks/spark-data'
 
 /** 正式场景、模型ID与查询名称共同定位一个软删除数据来源。 */
 type DataRecoveryPageIdentity=Readonly<{scenarioId:string;modelId:string;modelName:string}>
+/** 将软删除记录的原生分页映射到所选表的来源查询。 */
 export class DataRecoveryPageReadAdapter implements DataSpaceModelReadAdapter{
  readonly kind='paged-read'
  readonly #identity:DataRecoveryPageIdentity
+ /** 固定本次绑定的场景及模型身份。 */
  constructor(identity:DataRecoveryPageIdentity){this.#identity=Object.freeze({...identity})}
  async execute(input:Parameters<DataSpaceModelReadAdapter['execute']>[0]):ReturnType<DataSpaceModelReadAdapter['execute']>{
   const {view,params,read}=input,identity=this.#identity,model=view.dataTable?.modelBinding

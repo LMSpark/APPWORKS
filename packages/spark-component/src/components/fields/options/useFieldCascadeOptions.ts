@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-component:components/fields/options/useFieldCascadeOptions
+ * 职责：解析当前字段声明的级联、候选视图和级联状态。
+ * 边界：以当前行与数据集为范围，不另建查询通道。
+ * AI用途：候选未就绪时核对字段成员、级联声明和视图解析结果。
+ */
 import {computed, onScopeDispose, shallowRef, watch} from 'vue'
 import type {DataViewFieldCascade, DataViewFieldCascadeState} from '@spark-appworks/spark-data'
 import type {useActiveFieldRow} from '../context/row/useActiveFieldRow'

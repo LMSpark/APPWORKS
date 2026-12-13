@@ -7,6 +7,7 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 import {text} from '@/platform-adapters/wire-text-shared'
 
+/** 从平台接口路由说明解析的输入或输出字段及其类型。 */
 export type PlatformApiRouteField = Readonly<{
   name: string
   description: string

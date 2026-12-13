@@ -1,12 +1,12 @@
 # AppWorks 项目治理与既有计划衔接
 
-AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进入，按阶段定位负责交付与取证的 W 叶项。本页承接[深度整合 Codex 进程](codex://threads/01a25ec6-04cb-7fc2-89cc-de5a7a0ae8ed)中的执行记录、数据交接与验收证据。获准的实施范围、签收和受阻状态由[唯一实施台账](../../../notes/data-space-retirement-ledger.md)维护。
+AppWorks 现行规划由[计划树总索引](../../../notes/plan-tree/00-appworks-plan.md)进入，按数字节点定位交付责任，[责任对照](requirements-traceability.md#工作包归口)仅供按历史工作包核验收归口。本页承接[深度整合 Codex 进程](codex://threads/01a25ec6-04cb-7fc2-89cc-de5a7a0ae8ed)中的执行记录、数据交接与验收证据。获准的实施范围、签收和受阻状态由[唯一实施台账](../../../notes/data-space-retirement-ledger.md)维护。
 
 ## 1. 两套编号的衔接
 
 | 资料 | 维护范围 | 衔接方式 |
 | --- | --- | --- |
-| [现行计划树](plan-tree/00-appworks-plan.md) | 阶段、工作包、交付责任与验收依据 | 由 W 定位交付责任和消费方，由 T、A 和 C 定位业务要求、退出条件与证据。 |
+| [现行计划树](../../../notes/plan-tree/00-appworks-plan.md) | 五级业务目标、工作包、交付责任与验收依据 | 由 W 定位交付责任和消费方，由 T、A 和 C 定位业务要求、退出条件与证据。 |
 | [既有任务及取证索引](legacy-acceptance-crosswalk.md) | 原实施包、DX、AT、G 与适用 W | 由原编号直达取证章节，按该分项的原对象、执行域、版本和验收条件使用。 |
 | [唯一实施台账](../../../notes/data-space-retirement-ledger.md) | 工作令、实际实施、签收、正式服务证据、受阻及恢复条件 | 当前工作令沿台账接续。W-21 核方案，W-22 按获准范围核实际交付。 |
 
@@ -14,7 +14,7 @@ AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进�
 
 ## 2. 既有执行与取证资料的使用
 
-先在 W 叶项确认当前交付、消费方和验收范围，再从[既有执行与取证资料](legacy-acceptance-crosswalk.md#5-既有执行与取证资料)查所需专题及专项原件。一个原件可以支持多个 W 的不同分项。引用时核对原候选、原操作、执行域、证据等级及适用范围，再按原工作令和台账接续。需要补合同的事项交 W-04，运行异常及恢复交 W-19。
+先在对应业务任务和工作包确认当前交付、消费方和验收范围，再从[既有执行与取证资料](legacy-acceptance-crosswalk.md#5-既有执行与取证资料)查所需专题及专项原件。一个原件可以支持多个 W 的不同分项。引用时核对原候选、原操作、执行域、证据等级及适用范围，再按原工作令和台账接续。需要补合同的事项交 W-04，运行异常及恢复交 W-19。
 
 ## 3. 既有 A–F 验收及受阻接续
 
@@ -34,6 +34,8 @@ AppWorks 现行规划由[计划树总索引](plan-tree/00-appworks-plan.md)进�
 
 ## 4. SmartBid 专项接入
 
+业务交付由[03-05-05 SmartBid 标书应用项目](../../../notes/plan-tree/03-05-05-smartbid.md)承接。以下各行只对应既有证据，首期编制、后续共享、受控 AI 与外部办理的要求均在该节点递归分解。
+
 SmartBid 使用平台的应用交付、正式引用、数据视图与动作合同。它的对象、截止效力、共享和外部递交各自沿[既有业务交接](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/06-02-plan-appworks-functional-requirements-optimization-page-and-command-handoffs.md)验收。选它参加 W-20 时，仍需与另一个不同应用按相同公共能力合同分别取证。
 
 | 既有交接 | 适用工作包 | 新合同条件 | 保留的专项证据 |
@@ -47,7 +49,7 @@ SmartBid 使用平台的应用交付、正式引用、数据视图与动作合�
 
 既有会话的工程记录显示，其 E1 原执行覆盖 187 份测试文件和 4,963 项通过用例。后续凭据复核对照执行输入及当前收集身份，测试本体以原次结果为依据。使用该记录须核同一候选、输入、用例集合、范围和运行策略。本轮使用这些记录核证据归属与复用条件。A–F 和 SmartBid 的正式结论沿各自的正式取证入口办理。 [原回归记录](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-02-plan-appworks-functional-requirements-optimization-regression-and-history.md) · [原执行凭据复核](../../../notes/verify-appworks-plan-tree.md#复核原执行凭据)
 
-合并同一文件时先确认共同基线和改动范围，再核主责编号、上下游及验收索引。承接关系变化时同步受影响的证据链接，并按[治理回归验证](project-governance-regression.md)复查。
+合并同一文件时先确认共同基线和改动范围，再核主责编号、上下游及验收索引。承接关系变化时同步受影响的证据链接，并按[业务验收与回归核对](project-governance-regression.md)复查。
 
 ## 6. 历史基线
 

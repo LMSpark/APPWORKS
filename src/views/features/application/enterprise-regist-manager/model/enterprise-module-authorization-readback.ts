@@ -2,6 +2,7 @@
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback
  * 职责：撤销回执确认后复核原企业的模块生效关系。
  * 边界：只消费已登记的有效授权范围，不能据此推断非生效关系或个人运行许可。
+ * AI用途：核对模块撤销后同节点是否仍有生效关系。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'

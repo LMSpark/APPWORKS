@@ -322,4 +322,5 @@ export const sparkAgUi = Object.freeze({
   toSparkAgUiTools,
 })
 
+/** 将传输与跟踪事件投影到 AG-UI 事件流的适配器类型。 */
 export type SparkAgUiAdapter = typeof sparkAgUi

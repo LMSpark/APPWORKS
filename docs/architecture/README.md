@@ -1,6 +1,6 @@
 # 架构文档
 
-AppWorks 新项目从[现行计划树](appworks-project-planning/plan-tree/00-appworks-plan.md)进入，目标、功能与数据链见[新策划资料包](appworks-project-planning/README.md)。
+AppWorks 新项目从[现行计划树](../../notes/plan-tree/00-appworks-plan.md)进入，目标、功能与数据链见[新策划资料包](appworks-project-planning/README.md)。
 
 ## 既有产品合同与实施依据
 
@@ -11,7 +11,7 @@ AppWorks 新项目从[现行计划树](appworks-project-planning/plan-tree/00-ap
 - [源码落点](code-map/README.md)：按上述名称核对的类、函数和调用点。
 - [code-placement.md](code-placement.md)：代码归属地图：新文件放哪、谁能依赖谁，以及对应的 `verify:placement` 门禁。
 - [system-architecture.md](system-architecture.md)：系统定位、启动、包分层、路由与 AI。
-- [project-architecture-audit.md](project-architecture-audit.md)：当前项目架构、四文件运行、数据链、断点与实施顺序。
+- [project-architecture-audit.md](project-architecture-audit.md)：当前项目架构、四文件运行、数据链、断点与交付责任。
 - [SPARK_PAGE_CONFIG_ARCHITECTURE.md](SPARK_PAGE_CONFIG_ARCHITECTURE.md)：蓝图、页面工具、场景文件和运行实例。
 - [数据空间主合同](DATAFLOW_ARCHITECTURE.md)：数据空间语义唯一入口；覆盖模型/视图、两类持久来源、元数据设计、query/save、值级联和未完成项。
 - [数据空间实施台账](../../notes/data-space-retirement-ledger.md)：链路任务、依赖、当前断点和证据；属于执行记录，不替代主合同。

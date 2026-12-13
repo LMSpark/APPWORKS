@@ -1,0 +1,47 @@
+# 04-01-03 页面交付包
+
+[04-01 页面设计、预览与发布](04-01-design.md) · 包项目 · [项目合同 · page-delivery](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p06)
+
+[逐项查看已有功能、缺口和建设计划](04-01-03-02-page-runtime.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+分别解析 Vue 来源和配置内容，按节点装载正式版本。预览、混版文件、同名页面不充当正式内容。
+
+## 责任与前置
+
+**页面发布负责人** 牵头。准备页面身份、发布依据、布局、视图和动作声明。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 04-01-03-01 <a id="04-01-03-01"></a> | 明确页面装载合同 | 页面身份、发布依据、布局、视图和动作声明 | 分别解析 Vue 来源和配置内容，按节点装载正式版本 | 调用方得到页面实例、输出规则和释放结果 | 预览、混版文件、同名页面不充当正式内容 |
+| 04-01-03-02 <a id="04-01-03-02"></a> | [装载两类页面](04-01-03-02-page-runtime.md) | 已核页面版本和调用范围 | 实现两类页面的来源解析、实例装载、组件编排与输出处理 | 发起页能接收声明允许的结果和引用 | 来源缺件或版本冲突不装载 |
+| 04-01-03-03 <a id="04-01-03-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 配置查询页打开 Vue 分派页并接收结果 | 两个页面各自记录正式版本，后页按原引用重新查询 | 后页继承前页数据权限或编辑状态 |
+
+## 交付与接收
+
+实现分工见[项目合同 · page-delivery](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p06)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+调用方得到页面实例、输出规则和释放结果。由[04-03 页面动作、回传与退出](04-03-actions.md)复验。
+
+受影响的项目为[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[01-02-03 平台管理应用项目](01-02-03-management.md)、[03-05-04 工单应用项目](03-05-04-work-order.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)、[03-05 应用交付与工单联验](03-05-release.md)、[04-01 页面设计、预览与发布](04-01-design.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)、[04-03 页面动作、回传与退出](04-03-actions.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-03-01 公共开发能力](01-03-01-development-access.md)、[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p06)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[AI 生成配置页面](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-12)、[应用蓝图节点配置及调用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-14)、[Vue 页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-16)、[配置页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-17)、[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[页面调用及场景装配](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-19)、[查询、字段与动作能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-20)、[关联、级联与多视图](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-21)、[编辑、筛选和批量操作](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-22)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
+
+## 验收标准
+
+供给核对见[页面设计与形式选择](04-01-design.md#04-01-01)（[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[页面入口与交接](04-03-actions.md#04-03-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p06)分别留证。
+
+两个页面各自记录正式版本，后页按原引用重新查询。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+恢复合法版本组合后独立开页，已发业务保留原次。页面发布负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

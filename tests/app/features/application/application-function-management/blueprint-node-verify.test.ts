@@ -83,7 +83,7 @@ describe('verifyBlueprintNodeTree', () => {
     const nodes = [page('p', '', 'cfg:orders?additionalScenarioIds=LOOKUP')]
     expect(verify('p', nodes).issues[0]?.code).toBe('TARGET_NOT_IN_DELIVERY')
     expect(verifyBlueprintNodeTree({rootNodeId:'p', nodes, deliveryResources:[], targetPattern,
-      deliveredTool:(id, tool, path)=>id==='p' && tool==='orders' && path==='/__page/p?additionalScenarioIds=LOOKUP',
+      deliveredTool:({nodeId, pageId, path})=>nodeId==='p' && pageId==='orders' && path==='/__page/p?additionalScenarioIds=LOOKUP',
     }).ok).toBe(true)
     expect(verify('p', [page('p', '', 'cfg:orders?mode=preview')]).issues[0]?.code).toBe('TARGET_INVALID')
   })
@@ -99,6 +99,15 @@ describe('verifyBlueprintNodeTree', () => {
     expect(codes('mod', [node({rowid: 'mod', conid: '  '})])).toEqual(['DATA_SPACE_ID_REQUIRED'])
   })
 
+  it('resolves the delivered Vue path without discarding the saved invocation parameters', () => {
+    const target = 'vue:/orders?filter=0&flag=false#entry'
+    const saved = page('p', '', target)
+    expect(verify('p', [saved], ['vue:/orders']).ok).toBe(true)
+    expect(saved.row['NavigationUrl']).toBe(target)
+    expect(codes('p', [saved], ['vue:/orders', 'vue:/orders'])).toEqual(['TARGET_NOT_UNIQUE'])
+    expect(codes('p', [saved], ['vue:/other'])).toEqual(['TARGET_NOT_IN_DELIVERY'])
+  })
+
   it('allows many nodes to reuse the same delivered vue resource', () => {
     const result = verify('mod', [node({rowid: 'mod', hasChild: 1}), page('a', 'mod', 'vue:/shared'), page('b', 'mod', 'vue:/shared')], ['vue:/shared'])
     expect(result.ok).toBe(true)
@@ -107,6 +116,14 @@ describe('verifyBlueprintNodeTree', () => {
 
   it('fails when declared children are not in the readback set', () => {
     expect(codes('mod', [node({rowid: 'mod', hasChild: 1})])).toEqual(['CHILDREN_UNREAD'])
+  })
+
+  it('rejects conflicting saved identities instead of adopting the last node', () => {
+    const first = page('p', '', 'vue:/missing')
+    const second = page('p', '', 'vue:/orders')
+    for (const rows of [[first, second], [second, first]]) {
+      expect(codes('p', rows, ['vue:/orders'])).toEqual(['NODE_NOT_UNIQUE'])
+    }
   })
 
   it('reports a cyclic parent chain instead of looping', () => {

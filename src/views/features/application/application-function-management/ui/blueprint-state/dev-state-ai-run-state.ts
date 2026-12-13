@@ -19,13 +19,9 @@ export function createDevStateAiRunState(options: DevStateAiRunStateOptions) {
   const { addStatus } = options
   // ── SPARK AI tool approval bridge + pageDesign entry ──
   const pageDesignAiAdapter = createAiRunAdapter()
-  const pageDesignAiRunRevision = ref(0)
+  const pageDesignAiRunning = ref(false)
   const aiToolApprovals = createAiToolApprovalBridge()
   const aiToolApprovalRevision = ref(0)
-  const pageDesignAiRunning = computed(() => {
-    void pageDesignAiRunRevision.value
-    return pageDesignAiAdapter.isRunning()
-  })
   const aiToolApprovalPending = computed<readonly ToolApprovalDisplayItem[]>(() => {
     void aiToolApprovalRevision.value
     return aiToolApprovals.listPending().map(toToolApprovalDisplayItem)
@@ -78,7 +74,6 @@ export function createDevStateAiRunState(options: DevStateAiRunStateOptions) {
 
   return {
     pageDesignAiAdapter,
-    pageDesignAiRunRevision,
     aiToolApprovals,
     pageDesignAiRunning,
     aiToolApprovalPending,

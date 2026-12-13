@@ -1,0 +1,47 @@
+# 03-06-09 文件与引用包
+
+[03-06 数据、查询与文件选配](03-06-data-options.md) · 包项目 · [项目合同 · capability-files](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p14)
+
+[逐项查看已有功能、缺口和建设计划](03-06-09-02-file-reference.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+区分新上传、已有文件新增引用和只读原引用。只读路径不得新增引用或上传。
+
+## 责任与前置
+
+**文件服务负责人** 牵头。准备原文件身份、用途、版本及业务对象。仅在应用选用时纳入。发布前确认固定依赖，调用前核正式执行能力。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-05 数据空间包](03-04-05-data-space.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-06-09-01 <a id="03-06-09-01"></a> | 明确文件与引用合同 | 原文件身份、用途、版本及业务对象 | 区分新上传、已有文件新增引用和只读原引用 | 获准接收人能从原对象打开对应版本 | 只读路径不得新增引用或上传 |
+| 03-06-09-02 <a id="03-06-09-02"></a> | [办理文件及引用](03-06-09-02-file-reference.md) | 文件来源、版本和适用对象 | 实现上传登记、引用维护和按权限打开，逐项记录状态 | 业务对象接收正式文件引用和读取结果 | 只读路径不新建引用 |
+| 03-06-09-03 <a id="03-06-09-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 分别复验三条路径和损坏文件 | 上传、关联及独立打开逐项可查 | 把上传完成当作业务关联已成立 |
+
+## 交付与接收
+
+实现分工见[项目合同 · capability-files](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p14)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+获准接收人能从原对象打开对应版本。由[04-03 页面动作、回传与退出](04-03-actions.md)复验。
+
+受影响的项目为[03-07-05 导入与批量处理包](03-07-05-capability-batch.md)、[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[03-06 数据、查询与文件选配](03-06-data-options.md)。按任务核对本项目交付的版本及使用范围。
+
+本包由应用任务按需采用，复用与版本治理见[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p14)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[文件和附件](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-24)、[导入与批量处理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-27)、[报表、文档和导出](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-29)。
+
+## 验收标准
+
+供给核对见[文件与附件](03-06-data-options.md#03-06-06)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [数据能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-13)），接收复验见[事件与动作配置](04-03-actions.md#04-03-01)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p14)分别留证。
+
+上传、关联及独立打开逐项可查。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+上传已确认时只补允许重办的失败关联，未知先核原次。文件服务负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

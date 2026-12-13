@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/design-session
+ * 职责：协调一个目标空间的元数据编辑、定义文件和查询预览。
+ * 边界：编辑状态归原视图，定义发布与业务数据授权各自核验。
+ * AI用途：进入设计时保留目标空间键，按操作加载模型和字段，离开时释放会话。
+ */
 import type { ScenarioDefinitionResource, ScenarioViewConfig, ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import * as SparkData from '@spark-appworks/spark-data'
 import { LowcodeDataSpaceViewMetadata } from './view-metadata'
@@ -105,6 +111,7 @@ import { designSessionAdoptDefinitionViews } from './session/design-session-adop
 import { createDesignSessionCommandGateActions, type DesignSessionCommandGateActionsHost } from './session/design-session-command-gate-actions'
 import { designSessionReadReferenceLayout } from './session/design-session-reference-layout'
 
+/** 一个目标空间的设计会话，协调原元数据视图、定义文件修订和独立预览。 */
 export class LowcodeDataSpaceDesignSession {
   readonly targetId: string
   readonly metadataDataSet: SparkData.DataSet
@@ -126,6 +133,7 @@ export class LowcodeDataSpaceDesignSession {
     commandGate: () => this.commandGate(),
   })
 
+  /** 绑定目标空间、正式元数据和定义资源，建立本次会话的编辑与核验入口。 */
   constructor(input: DesignSessionConstruction) {
     const {targetId, metadataDataSet, design, options, definitionResource, blueprintTreeProjection} = input
     this.targetId = targetId

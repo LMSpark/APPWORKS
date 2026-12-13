@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/removal/field-remove-session
  * 职责：计算字段定义的删除预览、原批次提交及精确回读（无独立命令类 FSM）。
  * 边界：不删除物理字段或自动改写引用；数据权限、暂存及写入归原DataView/DataSet。
+ * AI用途：删除计算字段前检查引用并预览影响范围，确认后按原字段键回读。
  */
 import {buildDataViewKey, RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataSetCommandStatus, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceFieldOutput} from '../field/field-output'
@@ -9,8 +10,10 @@ import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpac
 import {LowcodeDataSpaceModelDependencies} from '../model/model-dependencies'
 import {LowcodeDataSpaceFieldRemoveReferences} from './field-remove-references'
 
+/** 在命令状态之外区分已暂存但尚未提交的字段删除。 */
 export type FieldRemoveStatus = DataSetCommandStatus | 'staged'
 
+/** 持有原字段行、删除进度与后续核验依据。 */
 export type FieldRemoveFlow = {
   status: FieldRemoveStatus
   row: DataRow | null
@@ -21,6 +24,7 @@ export type FieldRemoveFlow = {
   verifiedSnapshot: string
 }
 
+/** 删除字段前检查会话并标记原批分派。 */
 export type FieldRemoveLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void
@@ -28,6 +32,7 @@ export type FieldRemoveLifecycle = Readonly<{
   fieldWorkspaces?(modelId: string): ReadonlyArray<Readonly<{view: DataView; ids: readonly string[]; allowPending?: boolean}>>
 }>
 
+/** 绑定待删字段、原查询视图与依赖检查状态。 */
 export type FieldRemoveHost = {
   readonly dataSet: DataSet
   readonly targetId: string
@@ -42,6 +47,7 @@ export type FieldRemoveHost = {
   flow: FieldRemoveFlow
 }
 
+/** 指定删除计算字段所用的元数据集及目标空间。 */
 export type FieldRemoveHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -272,6 +278,7 @@ export function fieldRemoveAcceptCurrent(host: FieldRemoveHost): void {
   fieldRemoveFinish(host)
 }
 
+/** 供调用者检查删除状态、异常回执并办理核验。 */
 export type FieldRemoveHandle = {
   getState(): ReturnType<typeof fieldRemoveGetState>
   hasInvalidReceipt(): boolean

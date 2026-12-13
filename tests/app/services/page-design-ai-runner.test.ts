@@ -3,6 +3,8 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {ProjectWorkspace,type PageToolFileName} from '@spark-appworks/spark-project-model'
 import type {AiRunAdapterState,AiRunSnapshot} from '@spark-appworks/spark-app'
 import type {AiAgentHost} from '@spark-appworks/spark-ai/agent'
+import {readPageDesignRunContext} from '@/services/page-design/page-design-gates'
+import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {runPageDesignAiSession} from '@/services/page-design/page-design-ai-runner'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 
@@ -40,9 +42,9 @@ function createDataSet():DataSet{
       {name:'versionId',type:'string'},{name:'text',type:'string'},{name:'localDirty',type:'boolean'}],views:{default:{autoLoad:false}}}}})
 }
 
-async function bindScriptFile(editor:ProjectWorkspace){
-  const dataSet=createDataSet(),fileName:PageToolFileName='script.js'
-  storage.files.set('demo/orders/script.js','baseline')
+async function bindScriptFile(editor:ProjectWorkspace, fileName: PageToolFileName = 'script.js'){
+  const dataSet=createDataSet()
+  storage.files.set(`demo/orders/${fileName}`,fileName === 'rule.json' ? '[]' : 'baseline')
   const view=createPageFileResourceView({dataSet,appId:'demo',pageId:'orders',fileName,workspace:editor,assertCurrent:()=>undefined})
   view.queryContext={...view.queryContext,appId:'demo'}
   await view.refresh()
@@ -67,14 +69,198 @@ function createAdapter(run:AiRunAdapterState['run']):AiRunAdapterState{
   return {isRunning:vi.fn(()=>false),abort:vi.fn(),snapshot:vi.fn(emptyAiRunSnapshot),subscribe:vi.fn(()=>()=>{}),run}
 }
 
+function scriptEditor(editor: ProjectWorkspace) {
+  const context = readPageDesignRunContext('source-test')
+  if (!context) throw Error('缺少本次脚本上下文')
+  return guardPageDesignEditor(editor, context.allowedOperations, context)
+}
+
 describe('runPageDesignAiSession DataView editing',()=>{
   beforeEach(()=>storage.files.clear())
+
+  it.each(['selected', 'closed', 'ambiguous', 'switched', 'returned', 'replaced', 'rebound', 'version', 'attachment'])('keeps the original node for shared work-order pages (%s)', async mode => {
+    const editor = createEditor()
+    const root = editor.project.blueprintTree
+    const entry = root.children[0]!
+    const second = {
+      ...entry, nodeId: 'dispatch', capability: { name: '派工', description: '办理工单分派' },
+      source: { implGate: mode === 'closed' ? 'closed' : 'open', upstreamContractsSatisfied: true },
+    }
+    const shared = { ...root, children: [entry, second] }
+    editor.project.replaceBlueprintTree(shared, { selectedNodeId: mode === 'ambiguous' ? null : 'dispatch' })
+    editor.project.setActivePage('orders')
+    editor.project.markPageLoadedChanged('orders', true)
+    const { dataSet, savePageFile } = await bindScriptFile(editor)
+    const save = vi.fn(savePageFile)
+    const adapter = createAdapter(async command => {
+      if (mode === 'selected') expect(command.input).toMatchObject({ effectiveDescription: expect.stringContaining('办理工单分派') })
+      scriptEditor(editor).project.writePageFile({ fileName: 'script.js', text: 'candidate' })
+      if (mode === 'switched' || mode === 'returned') editor.project.selectNode(entry.nodeId)
+      if (mode === 'returned') editor.project.selectNode('dispatch')
+      if (mode === 'replaced') editor.project.replaceBlueprintTree(shared, { selectedNodeId: 'dispatch' })
+      if (mode === 'version' || mode === 'attachment') {
+        const node = editor.project.findNodeById('dispatch')!
+        const data = node.toNodeData()
+        const key = mode === 'version' ? 'VersionId' : 'planningAttachmentRef'
+        node.applyBlueprintPatch({ ...data, source: { ...data.source, [key]: 'changed' } })
+      }
+      if (mode === 'rebound') {
+        const node = editor.project.findNodeById('dispatch')!
+        node.applyBlueprintPatch({ ...node.toNodeData(), dataSpace: { scenarioId: 'query', models: [] } })
+      }
+      return 'completed'
+    })
+    const called = vi.spyOn(adapter, 'run')
+    try {
+      const run = runPageDesignAiSession({
+        requestId: 'source-test', pageId: 'orders', description: '编辑派工', editor, adapter,
+        saveDirtyFilesAfterRun: true, savePageFile: save,
+      })
+      if (mode === 'selected') {
+        expect((await run).delivery).toMatchObject({ nodeId: 'dispatch', pageId: 'orders', status: 'saved' })
+        expect(save).toHaveBeenCalledOnce()
+      } else {
+        await expect(run).rejects.toThrow(mode === 'closed' ? /implGate=closed/ : /PAGE_DESIGN_NODE/)
+        if (mode === 'closed' || mode === 'ambiguous') expect(called).not.toHaveBeenCalled()
+        expect(save).not.toHaveBeenCalled()
+      }
+    } finally { dataSet.destroy(); editor.dispose() }
+  })
+
+  it.each(['dispatch', 'devices', 'query', '', ' dispatch '])('checks node scenario before metadata access (%s)', async scenarioId => {
+    const editor = createEditor()
+    const root = editor.project.blueprintTree
+    const entry = root.children[0]!
+    editor.project.replaceBlueprintTree({ ...root, children: [
+      { ...entry, dataSpace: { scenarioId: 'query', models: [] } },
+      { ...entry, nodeId: 'dispatch-node', dataSpace: { scenarioId: 'dispatch', models: [] },
+        navigation: { ...entry.navigation!, target: 'cfg:orders?additionalScenarioIds=devices' } },
+    ] }, { selectedNodeId: 'dispatch-node' })
+    editor.project.setActivePage('orders')
+    editor.project.markPageLoadedChanged('orders', true)
+    const load = vi.spyOn(editor, 'loadScenarioDefinitions').mockRejectedValue(new Error('metadata probe'))
+    try {
+      const run = runPageDesignAiSession({ editor, pageId: 'orders', description: '派工', scenarioId })
+      if (scenarioId === 'dispatch' || scenarioId === 'devices') {
+        await expect(run).rejects.toThrow('metadata probe')
+        expect(load).toHaveBeenCalledWith({ scenarioId })
+      } else {
+        await expect(run).rejects.toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+        expect(load).not.toHaveBeenCalled()
+      }
+    } finally { editor.dispose() }
+  })
+
+  it('does not load scenario metadata when dataSet access is disabled', async () => {
+    const editor = createEditor()
+    const load = vi.spyOn(editor, 'loadScenarioDefinitions')
+    try {
+      const result = await runPageDesignAiSession({
+        editor, pageId: 'orders', description: '只读页面', scenarioId: 'SCENE-A',
+        allowedOperations: { dataSet: false }, adapter: createAdapter(async () => 'completed'),
+      })
+      expect(load).not.toHaveBeenCalled()
+      expect(result.delivery.artifacts).toEqual([])
+    } finally { editor.dispose() }
+  })
+
+  it.each(['cancel', 'denied', 'expanded', 'manual', 'stale'])('prevents unintended page-file submission for %s', async mode => {
+    const editor = createEditor(), { dataSet, view, id, savePageFile } = await bindScriptFile(editor)
+    const save = vi.fn(savePageFile)
+    const scope: PageToolFileName[] = ['style.css']
+    const allowedOperations = { script: mode !== 'denied' }
+    let current = true
+    try {
+      if (mode === 'manual') editor.project.writePageFile({ fileName: 'script.js', text: 'draft' })
+      const adapter = createAdapter(async () => {
+        if (mode === 'denied') {
+          editor.project.writePageFile({ fileName: 'script.js', text: 'draft' })
+          expect(() => scriptEditor(editor).project.writePageFile({ fileName: 'script.js', text: 'blocked' })).toThrow('未放行')
+        } else if (mode !== 'manual') scriptEditor(editor).project.writePageFile({ fileName: 'script.js', text: 'draft' })
+        scope.push('script.js')
+        allowedOperations.script = true
+        if (mode === 'stale') current = false
+        return mode === 'cancel' ? 'aborted' : 'completed'
+      })
+      const run = runPageDesignAiSession({
+        requestId: 'source-test', pageId: 'orders', description: '核对页面', editor, adapter, allowedOperations,
+        ...(mode === 'expanded' ? { deliverySaveFileNames: scope } : {}),
+        assertCurrent: () => { if (!current) throw Error('已切换') },
+        saveDirtyFilesAfterRun: true, savePageFile: save,
+      })
+      if (mode === 'cancel') await expect(run).rejects.toThrow('取消')
+      else if (mode === 'stale') await expect(run).rejects.toThrow('已切换')
+      else expect((await run).savedDirtyFileNames).toEqual([])
+      expect(save).not.toHaveBeenCalled()
+      expect(view.getEditingRow(id)?.['text']).toBe('draft')
+      expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+    } finally { dataSet.destroy(); editor.dispose() }
+  })
+
+  it.each(['manualOnly', 'manualBefore', 'manualAfter', 'scriptTwice'])('attributes this run to its guarded write (%s)', async mode => {
+    const editor = createEditor(), { dataSet, view, id, savePageFile } = await bindScriptFile(editor)
+    const save = vi.fn(savePageFile)
+    try {
+      const adapter = createAdapter(async () => {
+        const script = scriptEditor(editor)
+        const human = () => editor.project.writePageFile({ fileName: 'script.js', text: 'human' })
+        if (mode === 'manualOnly' || mode === 'manualBefore') human()
+        if (mode !== 'manualOnly') script.project.writePageFile({ fileName: 'script.js', text: 'first' })
+        if (mode === 'manualAfter') human()
+        if (mode === 'scriptTwice') script.project.openPageDesign('orders').setFileText('script.js', 'second')
+        return 'completed'
+      })
+      const run = runPageDesignAiSession({
+        requestId: 'source-test', pageId: 'orders', description: '更新订单', editor, adapter,
+        saveDirtyFilesAfterRun: true, savePageFile: save,
+      })
+      if (mode === 'manualBefore') await expect(run).rejects.toThrow('草稿已变化')
+      else {
+        const result = await run
+        expect(result.requestId).toBe('source-test')
+        expect(result.candidateFileNames).toEqual(mode === 'scriptTwice' ? ['script.js'] : [])
+        expect(result.fileCandidates).toEqual(mode === 'manualOnly' ? [] : [{
+          name: 'script.js', before: 'baseline', proposed: mode === 'scriptTwice' ? 'second' : 'first',
+        }])
+        expect(Object.isFrozen(result.fileCandidates)).toBe(true)
+      }
+      if (mode === 'scriptTwice') {
+        expect(save).toHaveBeenCalledOnce()
+        expect(storage.files.get('demo/orders/script.js')).toBe('second')
+      } else {
+        expect(save).not.toHaveBeenCalled()
+        expect(view.getEditingRow(id)?.['text']).toBe('human')
+        expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+      }
+    } finally { dataSet.destroy(); editor.dispose() }
+  })
+
+  it('rejects another page and retires a captured script editor when the run finishes', async () => {
+    const editor = createEditor(), { dataSet, view, id } = await bindScriptFile(editor)
+    let late: (() => void) | undefined
+    try {
+      const adapter = createAdapter(async () => {
+        const script = scriptEditor(editor)
+        expect(() => script.project.writePageFile({
+          pageId: 'other', fileName: 'script.js', text: 'foreign',
+        })).toThrow('PAGE_DESIGN_REQUEST_MISMATCH')
+        const tool = script.project.openPageDesign('orders')
+        late = () => tool.setFileText('script.js', 'late')
+        return 'completed'
+      })
+      await runPageDesignAiSession({ requestId: 'source-test', pageId: 'orders', description: '检查', editor, adapter })
+      if (!late) throw Error('缺少晚到回调')
+      expect(late).toThrow('本轮编辑已结束')
+      expect(view.hasEditingChanges(id)).toBe(false)
+    } finally { dataSet.destroy(); editor.dispose() }
+  })
 
   it('keeps a real FileResource edit pending by default',async()=>{
     const editor=createEditor(),{dataSet,view,id}=await bindScriptFile(editor)
     try{
       const adapter=createAdapter(vi.fn(async()=>{editor.project.writePageFile({fileName:'script.js',text:'export default {}'});return 'completed' as const}))
       const result=await runPageDesignAiSession({pageId:'orders',description:'生成订单页',editor,adapter})
+      expect(result.changedFileNames).toEqual(['script.js'])
       expect(result.dirtyFileNames).toEqual(['script.js'])
       expect(result.savedDirtyFileNames).toEqual([])
       expect(view.getEditingRow(id)?.['text']).toBe('export default {}')
@@ -86,13 +272,35 @@ describe('runPageDesignAiSession DataView editing',()=>{
   it('auto delivery accepts the exact DataView receipt through FileResource',async()=>{
     const editor=createEditor(),{dataSet,view,id,savePageFile}=await bindScriptFile(editor)
     try{
-      const adapter=createAdapter(vi.fn(async()=>{editor.project.writePageFile({fileName:'script.js',text:'export default {}'});return 'completed' as const}))
-      const result=await runPageDesignAiSession({pageId:'orders',description:'生成订单页',editor,adapter,saveDirtyFilesAfterRun:true,savePageFile})
+      const adapter=createAdapter(vi.fn(async()=>{scriptEditor(editor).project.writePageFile({fileName:'script.js',text:'export default {}'});return 'completed' as const}))
+      const result=await runPageDesignAiSession({requestId:'source-test',pageId:'orders',description:'生成订单页',editor,adapter,saveDirtyFilesAfterRun:true,savePageFile})
       expect(result.savedDirtyFileNames).toEqual(['script.js'])
       expect(result.dirtyFileNames).toEqual([])
       expect(view.hasEditingChanges(id)).toBe(false)
       expect(storage.files.get('demo/orders/script.js')).toBe('export default {}')
     }finally{dataSet.destroy();editor.dispose()}
+  })
+
+  it('preserves the confirmed receipt when the page becomes stale during delivery', async () => {
+    const editor = createEditor(), { dataSet, savePageFile } = await bindScriptFile(editor)
+    let current = true
+    const adapter = createAdapter(async () => {
+      scriptEditor(editor).project.writePageFile({ fileName: 'script.js', text: 'confirmed' })
+      return 'completed'
+    })
+    try {
+      await expect(runPageDesignAiSession({requestId:'source-test',
+        pageId: 'orders', description: '生成脚本', editor, adapter, saveDirtyFilesAfterRun: true,
+        assertCurrent: () => { if (!current) throw Error('已切换') },
+        savePageFile: async (pageId, name, text) => {
+          await savePageFile(pageId, name, text)
+          current = false
+        },
+      })).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ name: 'script.js', status: 'saved' }] } },
+      })
+      expect(storage.files.get('demo/orders/script.js')).toBe('confirmed')
+    } finally { dataSet.destroy(); editor.dispose() }
   })
 
   it('keeps a real DataView edit pending when the inline run fails',async()=>{
@@ -106,3 +314,41 @@ describe('runPageDesignAiSession DataView editing',()=>{
     }finally{dataSet.destroy();editor.dispose()}
   })
 })
+
+it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default'])(
+  'checks AI rule bindings against the original node before delivery (%s)', async binding => {
+    storage.files.clear()
+    const editor = createEditor()
+    const root = editor.project.blueprintTree
+    const entry = root.children[0]!
+    editor.project.replaceBlueprintTree({...root, children: [
+      {...entry, dataSpace: {scenarioId: 'OTHER', models: []}},
+      {...entry, nodeId: 'dispatch', navigation: {...entry.navigation!, target: 'cfg:orders?additionalScenarioIds=EXTRA'}},
+    ]}, {selectedNodeId: 'dispatch'})
+    editor.project.setActivePage('orders')
+    editor.project.markPageLoadedChanged('orders', true)
+    const {dataSet, savePageFile} = await bindScriptFile(editor, 'rule.json')
+    const save = vi.fn(savePageFile)
+    const text = JSON.stringify([{id: 'list', type: 'r-table', props: {dataViewKey: binding}}])
+    const interrupted = vi.fn()
+    try {
+      const run = runPageDesignAiSession({
+        editor, requestId: 'source-test', pageId: 'orders', description: '办理工单',
+        adapter: createAdapter(async () => {
+          scriptEditor(editor).project.writePageFile({fileName: 'rule.json', text})
+          return 'completed'
+        }),
+        events: {onInterruptedFiles: interrupted}, saveDirtyFilesAfterRun: true, savePageFile: save,
+      })
+      if (binding.startsWith('EXTRA@')) {
+        expect((await run).delivery.status).toBe('saved')
+        expect(save).toHaveBeenCalledOnce()
+      } else {
+        await expect(run).rejects.toThrow('引用了未声明的数据空间')
+        expect(save).not.toHaveBeenCalled()
+        expect(interrupted).toHaveBeenCalledWith([expect.objectContaining({name: 'rule.json', proposed: text})])
+        expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
+      }
+    } finally { dataSet.destroy(); editor.dispose() }
+  },
+)

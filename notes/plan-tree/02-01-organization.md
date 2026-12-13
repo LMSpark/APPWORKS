@@ -1,0 +1,58 @@
+# 02-01 企业配置与组织人员
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [02 企业（租户）](02-tenant.md) · [策划 §4.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#42-功能清单)
+
+## 目标与边界
+
+企业配置按适用范围生效，业务页面能准确引用人员和任职。企业维护本企业资料及任职事实，应用自行维护其适用配置。
+
+## 责任与前置
+
+**企业内部事务负责人** 牵头。准备同名人员、多任职、停用岗位和一项能在实际应用中观察到的企业配置。
+
+上游依据取自[01-01 企业开通与登录](01-01-access.md)。交付时点见[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[企业接入、会话、目录与配置](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01)、[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [02-01-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-01-01) <a id="02-01-01"></a> | 企业资料和配置 | 原企业、配置项、适用范围与原版本 | 确认企业及登录策略、默认应用等实际改项，核权限后提交 | 本企业经办人核回执、重读，使用者另查新旧会话生效值 | 默认应用不可用时不得跳过授权，读取失败与缺项分开反馈 |
+| [02-01-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-01-02) <a id="02-01-02"></a> | [组织、岗位与人员](02-01-02-organization.md) | 组织、岗位、人员及原任职关系 | 分别核人员身份、组织、岗位、任职及有效状态后变更 | 获准的工单分派页按正式人员引用列可选承办人 | 重名不得替换，停用后复查新选择及历史原任职 |
+
+## 交付与接收
+
+<a id="w-13"></a>
+
+企业配置和任职分别经本企业命名视图维护，运行方按正式身份重读，页面只消费当前适用结果。
+
+交当前企业独立重读原项，交应用核人员引用及已开和新开配置效果。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。
+
+接收与协作节点为[03-01 应用登记、配置与生命周期](03-01-identity.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [02-01-01](#02-01-01) 企业资料和配置 | [FR-03-02](../../docs/architecture/appworks-functional-requirements.md#fr-03-02) 企业配置与默认应用 <a id="fr-03-02"></a> | 可追 | [enterprise-config-dialog.vue 121](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L121-L146)、[enterprise-config-readback.ts 105](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L105)、[enterprise-landing.ts 258](../../src/services/tenant/enterprise-landing.ts#L258-L278) | 配置提交后按原企业回读，默认入口在登录后另行处理 | 配置人复验清空、改绑、默认应用失权及新会话，不自动改变另一企业 | — |
+| [02-01-02-01](02-01-02-organization.md#02-01-02-01) 主数据和任职 | [FR-17-01](../../docs/architecture/appworks-functional-requirements.md#fr-17-01) 企业主数据 <a id="fr-17-01"></a> | 可追 | [hr-master-directory.vue 11](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L11)、[organization-record-save.ts 22](../../src/platform-adapters/resources/system/organization/organization-record-save.ts#L22-L34)、[appointment-record-detail.vue 26](../../src/views/features/organization/master-directory/ui/appointment-record-detail.vue#L26) | 主数据目录按场景和应用建上下文，任职编辑与保存由记录工具承接 | 组织维护人核机构、岗位、人员与任职原键，异企同名和撤权后重开须隔离 | — |
+| [02-01-02-02](02-01-02-organization.md#02-01-02-02) 人员引用与跨应用选择 | [FR-17-02](../../docs/architecture/appworks-functional-requirements.md#fr-17-02) 候选与跨应用消费 <a id="fr-17-02"></a> | 部分 | [application-owner-candidates.ts 37](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L37-L58)、[application-owner-relation.ts 47](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L47)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 负责人候选复查、关联刷新和范围字段读取有路径 | 使用应用以正式人员引用复验停用、调岗、跨应用来源和原任职历史，不能借目录权限 | [G-07](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+
+## 验收标准
+
+2026-12-13 第八十四批（1 批）企业默认应用不可用或未配置时，核实实际提交的目录页面、导航和无应用执行域后才提示进入成功。取消、跳离或换人不冒报成功。[五项导航反例](../../tests/app/services/project/enterprise-landing.test.ts#L249)均在本地验证。单企业实服从登录进入未设置默认应用的目录，提示与当前路由一致。
+
+2026-12-13 第五十五批（默认应用设置，1 批）复核设置、清除默认应用的首次派发，原登录或原查询失效必须零写入，未知回执仍沿原批核验。设置及清除在登录切换时原先各发出一次写入，接入 saveEnterpriseConfiguration 后两例及更换企业查询例均为零。6 文件 257 项本地通过，双企业实服复核待办。
+
+2026-12-13 第五批沿企业默认项目设置、入驻配置和登录入口核目录标识。两个入口均不得把无应用目录设为业务默认项目。已有错误值须可清除，登录时提示并返回目录。以两处设置零写入、清除后按原企业回读及登录不进入同名应用为退出条件。改前 3 个反例均失败，改后登录、入驻、应用管理与导航守卫 6 文件 312 项通过。实服新会话复核待办。
+
+同名人员中只停一项任职，分派页按引用重查候选。已办工单仍可解释原任职。另核配置在适用应用的实际效果。
+
+验收依据见[配置生效](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-03)、[组织及人员](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-04)。
+
+## 异常与恢复
+
+模拟并发同值更新。以原次依据判断本次是否成功，不能靠重读同值认领。停用一项任职后复验其他有效任职。企业经办人核原操作与当前版本，重新取得有效任职和配置后复查。

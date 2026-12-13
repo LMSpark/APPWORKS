@@ -1,6 +1,8 @@
 /**
- * 应用与模块授权关系共用的首次派发校验。
- * 调用方提供本次查询和办理范围，正式模型只经原 DataView 保存。
+ * @module app:platform-adapters/resources/system/application-authorization/authorization-relation-save
+ * 职责：应用与模块授权关系共用首次派发校验。
+ * 边界：调用方提供本次查询和办理范围，正式模型只经原 DataView 保存。
+ * AI用途：派发前复核运行域和原查询，未知回执交原视图核验，禁止自动重发。
  */
 import type {DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 

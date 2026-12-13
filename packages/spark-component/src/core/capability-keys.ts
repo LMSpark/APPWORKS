@@ -38,7 +38,9 @@ import type {
 /** 子树级字段输入策略 — 仅描述子树内字段输入行为，不改变全局 permissionMode。 */
 export type SubtreeFieldPolicy = 'unrestricted'
 
+/** 当前页面宿主提供的命令执行入口。命令名与输入交由宿主校验，返回值由调用动作消费。 */
 export type PageHostCommandCapability = (name: string, input: unknown) => Promise<unknown>
+/** 读取当前页面调用的只读路由参数，参数仅作输入，不是数据授权依据。 */
 export type PageRouteQueryCapability = () => Readonly<Record<string, unknown>>
 
 export type {
@@ -223,6 +225,9 @@ export const PAGE_HOST_COMMAND = defineCapability<PageHostCommandCapability>('sp
 /** 当前渲染调用的声明式宿主命令是否可以接受交互。仅供包内标准按钮使用。 */
 export const PAGE_HOST_COMMAND_READY = defineCapability<() => boolean>('spark:capability:page-host-command-ready',
   (value): value is () => boolean => isCallable(value))
+/** 当前调用的只读节点输入，沿用脚本上下文的代次检查。 */
+export const PAGE_INPUTS = defineCapability<() => Readonly<Record<string, unknown>>>('spark:capability:page-inputs',
+  (value): value is () => Readonly<Record<string, unknown>> => isCallable(value))
 export const PAGE_ROUTE_QUERY = defineCapability<PageRouteQueryCapability>('spark:capability:page-route-query',
   (value): value is PageRouteQueryCapability => isCallable(value))
 export const PAGE_PERMISSION_MODE = defineCapability<PermissionMode>('spark:capability:permission-mode', isPermissionMode)

@@ -536,7 +536,7 @@ describe('SPARK save private query baseline', () => {
   })
 
   it('projects delete from the unique original query row, ignoring forged caller values', () => {
-    const { context } = fixture()
+    const { context } = fixture([{ id: 0, name: 'Original', lingma_sys_key: 'row-token', lingma_sys_params: { d: true } }])
     const prepared = context.prepareSaveChanges({ deleted: [{ id: ' 0 ', name: 'forged', salary: 999, _pk: 'local' }] })
     expect(prepared.deleted).toEqual([{ id: 0, name: 'Original' }])
     expect(context.buildSaveRequest(prepared)[0]?.CrudModel.Deleted).toEqual([
@@ -549,8 +549,13 @@ describe('SPARK save private query baseline', () => {
     expect(() => context.prepareSaveChanges({ changed: [{ id: 0, name: 'X' }] })).toThrow('查询基线')
   })
 
-  it('rejects the same original row selected for deletion twice', () => {
+  it('does not substitute edit permission for an absent delete flag', () => {
     const { context } = fixture()
+    expect(() => context.prepareSaveChanges({ deleted: [{ id: 0 }] })).toThrow('SPARK_DELETE_DENIED')
+  })
+
+  it('rejects the same original row selected for deletion twice', () => {
+    const { context } = fixture([{ id: 0, name: 'Original', lingma_sys_key: 'row-token', lingma_sys_params: { d: true } }])
     expect(() => context.prepareSaveChanges({ deleted: [{ id: 0 }, { id: ' 0 ' }] })).toThrow('重复')
   })
 

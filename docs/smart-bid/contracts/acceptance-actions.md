@@ -4,7 +4,7 @@
 
 ## 10. 验收
 
-整体方案按[零回归验收计划](../delivery/delivery-acceptance.md#design-acceptance)逐项核语义与影响；下表“实得”须有运行证据，方案推演不能填写为产品实测通过。
+整体方案按[专项核验节点](../../../notes/plan-tree/03-05-05-03-bid-acceptance.md)逐项核语义与影响；下表“实得”须有运行证据，方案推演不能填写为产品实测通过。
 
 <a id="bid-ai-acceptance"></a>
 

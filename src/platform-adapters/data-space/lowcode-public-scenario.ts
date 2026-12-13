@@ -2,6 +2,7 @@
  * @module app:lowcode/data-space/lowcode-public-scenario
  * 职责：登录前公开场景的装配入口：经仓内文件 DataView 读取已登记的公开 pagedata，以同一装配器装配独立 DataSet。
  * 边界：只接受命令表与无模型只读投影表，不读取服务端空间、模型或关系，也不进入应用/目录作用域；页面释放后 assertCurrent 阻止迟到写回。
+ * AI用途：登录前只装配公开登记的命令与只读投影，释放实例后拒绝迟到结果。
  */
 import { PlatformAuthResource } from '@/platform-adapters/api'
 import type {DataSet} from '@spark-appworks/spark-data'

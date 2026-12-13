@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/application-access/blueprint-navigation-authorization
- * 职责：按正式蓝图节点及当前人的授权结果核对导航入口。
+ * 职责：按蓝图节点和当前人的正式授权结果筛选导航入口。
+ * 边界：设计节点、菜单标题和目录可见性均不能单独授权。
+ * AI用途：核查节点交集、隐藏入口及应用切换后的可见范围。
  */
 import type { ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { readVuePageTargetScope } from '@/registries/vue-page-registry'
@@ -23,8 +25,8 @@ export function findBlueprintNavigationGrant(
 }
 
 /** 配置入口的个人授权必须与蓝图的工具目标及主场景同时匹配。 */
-export function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string): boolean {
-  return item.targetKind === 'cfg' && item.target === target && item.formKey === scenarioId
+export function matchesConfigPageGrant(item: LowcodeNavigationAuthorizationItem, target: string, scenarioId: string | undefined): boolean {
+  return item.targetKind === 'cfg' && item.target === target && item.formKey === (scenarioId ?? null)
 }
 
 /** 原生应用入口及工作 Plan 共用目标和主场景核对，无场景时匹配空 FormKey。 */

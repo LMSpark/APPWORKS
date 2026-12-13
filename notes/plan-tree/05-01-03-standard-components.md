@@ -1,0 +1,47 @@
+# 05-01-03 标准组件包
+
+[05-01 组件能力与实例隔离](05-01-catalog.md) · 包项目 · [项目合同 · standard-components](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p05)
+
+[逐项查看已有功能、缺口和建设计划](05-01-03-02-component-interactions.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+按本次调用创建实例并回送真实交互目标。组件不另建接口、保存通道或业务授权。
+
+## 责任与前置
+
+**标准组件维护人** 牵头。准备能力定义、属性、事件、字段许可和视图绑定。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-04 结构化数据包](03-04-04-structured-data.md)、[03-04-05 数据空间包](03-04-05-data-space.md)。组件运行时不加载 AI 内核。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 05-01-03-01 <a id="05-01-03-01"></a> | 明确标准组件合同 | 能力定义、属性、事件、字段许可和视图绑定 | 按本次调用创建实例并回送真实交互目标 | 配置页和 Vue 页可使用一致的属性、状态和事件语义 | 组件不另建接口、保存通道或业务授权 |
+| 05-01-03-02 <a id="05-01-03-02"></a> | [实现标准组件绑定](05-01-03-02-component-interactions.md) | 正式字段声明、事件目标及权限状态 | 交付组件定义、实例隔离、属性绑定、选择与事件反馈 | 配置页和 Vue 页各自消费获准字段和事件 | 调用结束后仍复用原视图权限 |
+| 05-01-03-03 <a id="05-01-03-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 两种页面分别验证触发行、输入错误与许可变化 | 同次同绑定同步，独立实例互不影响 | 页面能通过组件绕开原动作许可 |
+
+## 交付与接收
+
+实现分工见[项目合同 · standard-components](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p05)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+配置页和 Vue 页可使用一致的属性、状态和事件语义。由[05-02 展示、输入、选择与反馈](05-02-interaction.md)复验。
+
+受影响的项目为[04-01-03 页面交付包](04-01-03-page-delivery.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[03-05-04 工单应用项目](03-05-04-work-order.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)、[05-02 展示、输入、选择与反馈](05-02-interaction.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-03-01 公共开发能力](01-03-01-development-access.md)、[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p05)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[AI 生成配置页面](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-12)、[Vue 页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-16)、[配置页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-17)、[标准组件及公共能力平台化](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-18)、[查询、字段与动作能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-20)、[关联、级联与多视图](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-21)、[编辑、筛选和批量操作](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-22)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)。
+
+## 验收标准
+
+供给核对见[组件能力管理](05-01-catalog.md#05-01-01)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [跨应用复用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-11)），接收复验见[输入与校验](05-02-interaction.md#05-02-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p05)分别留证。
+
+同次同绑定同步，独立实例互不影响。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+停用不兼容版本前核消费者，修复后逐应用重开。标准组件维护人记录受影响对象和原版本，补齐依据后从原消费入口复验。

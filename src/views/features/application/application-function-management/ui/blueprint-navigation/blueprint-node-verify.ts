@@ -8,8 +8,10 @@ import {blueprintConTypeToAiKind} from '../application-function-page-contract'
 import {parseConfigToolPageId} from '@spark-appworks/spark-project-model'
 import {buildConfigPageNavigationPath} from '@/platform-adapters/application-access/application-scope'
 
+/** 标识节点身份、字段、子树及交付资源检查的失败原因。 */
 export type BlueprintNodeVerifyIssueCode =
   | 'NODE_MISSING'
+  | 'NODE_NOT_UNIQUE'
   | 'NODE_CYCLE'
   | 'FIELD_UNREADABLE'
   | 'CHILDREN_UNREAD'
@@ -20,14 +22,28 @@ export type BlueprintNodeVerifyIssueCode =
   | 'TARGET_NOT_IN_DELIVERY'
   | 'TARGET_NOT_UNIQUE'
 
+/** 单个失败节点的正式键、问题码与可展示原因。 */
 export type BlueprintNodeVerifyIssue = Readonly<{nodeId: string; code: BlueprintNodeVerifyIssueCode; message: string}>
+/** 本次已保存子树的遍历范围和所有交付问题。 */
 export type BlueprintNodeVerifyResult = Readonly<{ok: boolean; visitedNodeIds: readonly string[]; issues: readonly BlueprintNodeVerifyIssue[]}>
 /** 一条完整回读的已保存节点行及其不可读字段。 */
 export type BlueprintVerifyNode = Readonly<{row: Readonly<Record<string, unknown>>; hidden: readonly string[]}>
+/** 同一已保存节点解析出的工具调用，核对时沿用原行场景和版本。 */
+type BlueprintToolDelivery = Readonly<{
+  /** 已保存节点的正式标识，用于查找唯一可用菜单项。 */
+  nodeId: string
+  /** 从配置目标解析出的工具标识，多个节点可以引用同一工具。 */
+  pageId: string
+  /** 含主场景、附加场景和调用输入的完整运行路径。 */
+  path: string
+  /** 本次遍历的原节点投影，提供可读的主场景和发布版本。 */
+  saved: BlueprintVerifyNode
+}>
 /** 新目标沿用场景中的导航规范；当前保存的原入口可按正式身份核验。 */
 export type BlueprintNodeVerifyInput = Readonly<{rootNodeId: string; nodes: readonly BlueprintVerifyNode[]; deliveryResources: readonly string[]; targetPattern: RegExp;
   matchesLegacyTarget?: (node: BlueprintVerifyNode) => boolean | undefined
-  deliveredTool?: (nodeId: string, pageId: string, path: string) => boolean}>
+  /** 由宿主核对当前应用菜单、工具、场景与原次发布指针。 */
+  deliveredTool?: (delivery: BlueprintToolDelivery) => boolean}>
 
 /** 核验需要读取的正式字段。 */
 export const BLUEPRINT_VERIFY_FIELDS = Object.freeze(['rowid', 'SysId', 'prowid', 'name', 'conid', 'conType', 'NavigationUrl', 'IsShowAtNav', 'hasChild', 'VersionId'])
@@ -47,11 +63,13 @@ function flag(value: unknown): boolean {
 export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): BlueprintNodeVerifyResult {
   const rootNodeId = text(input.rootNodeId)
   const byId = new Map<string, BlueprintVerifyNode>()
+  const duplicates = new Set<string>()
   const byParent = new Map<string, BlueprintVerifyNode[]>()
   for (const node of input.nodes) {
     const nodeId = text(node.row['rowid'])
     if (!nodeId) continue
-    byId.set(nodeId, node)
+    if (byId.has(nodeId)) duplicates.add(nodeId)
+    else byId.set(nodeId, node)
     const parentId = text(node.row['prowid'])
     byParent.set(parentId, [...(byParent.get(parentId) ?? []), node])
   }
@@ -75,6 +93,11 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
     const node = stack.pop()
     if (!node) break
     const nodeId = text(node.row['rowid'])
+    if (duplicates.has(nodeId)) {
+      if (!seen.has(nodeId)) push(nodeId, 'NODE_NOT_UNIQUE', `蓝图回读中节点身份不唯一：${nodeId}`)
+      seen.add(nodeId)
+      continue
+    }
     if (seen.has(nodeId)) { push(nodeId, 'NODE_CYCLE', `蓝图节点存在循环父子关系：${nodeId}`); continue }
     seen.add(nodeId)
     visited.push(nodeId)
@@ -96,7 +119,7 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
           const tool = parseConfigToolPageId(target)
           if (!tool) throw new Error('配置工具身份无效')
           const path = buildConfigPageNavigationPath(nodeId, text(conid), target)
-          if (!input.deliveredTool?.(nodeId, tool, path)) {
+          if (!input.deliveredTool?.({nodeId, pageId: tool, path, saved: node})) {
             push(nodeId, 'TARGET_NOT_IN_DELIVERY', `授权菜单缺少匹配的工具及三文件发布指针：${target}`)
           }
         } catch {
@@ -104,7 +127,8 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
         }
       }
       else {
-        const hits = deliveryCounts.get(target) ?? 0
+        // 登记表按资源路径索引，原调用的查询和片段仍保留在节点上。
+        const hits = deliveryCounts.get(target.replace(/[?#].*$/u, '')) ?? 0
         if (hits === 0) push(nodeId, 'TARGET_NOT_IN_DELIVERY', `目标 APP 当前交付中不存在该 Vue 资源：${target}`)
         else if (hits !== 1) push(nodeId, 'TARGET_NOT_UNIQUE', `目标 APP 当前交付中该 Vue 资源不唯一：${target}`)
       }

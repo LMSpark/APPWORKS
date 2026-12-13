@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/catalog/lowcode-catalog-api
+ * 职责：按设计场景读取服务器、库、表、视图及字段目录。
+ * 边界：多来源允许部分返回，使用目标资源前必须核对对应来源的读取错误。
+ * AI用途：追踪正式模型使用的数据库对象及字段来源。
+ */
+/**
  * 数据库元数据目录只读门面：从设计态 dataSpace（FormKey）拉取服务器/库/表/视图/字段快照。
  * 多 FormKey 时逐源容错合并；单表读取失败记入 `sourceErrors` 而非整包失败，解析资源前须检查对应 source。
  */
@@ -9,6 +15,7 @@ import {readLowcodeQueryItems} from '../core/lowcode-query-items.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
 import type { DataSpaceDatabaseResourceType } from '../platform/data-space/data-space.js'
 
+/** 目录返回的数据库服务器标识、类型、连接位置和说明。 */
 export type LowcodeCatalogServerRecord = Readonly<{
   id: string
   type: string
@@ -18,6 +25,7 @@ export type LowcodeCatalogServerRecord = Readonly<{
   description: string
 }>
 
+/** 通过服务器标识定位的数据库目录记录及其模式和状态。 */
 export type LowcodeDatabase = Readonly<{
   id: string
   serverId: string
@@ -29,6 +37,7 @@ export type LowcodeDatabase = Readonly<{
   remark: string
 }>
 
+/** 归属于指定数据库的表对象、名称和状态信息。 */
 export type LowcodeDatabaseTable = Readonly<{
   id: string
   databaseId: string
@@ -40,6 +49,7 @@ export type LowcodeDatabaseTable = Readonly<{
   multiTenancy: boolean | null
 }>
 
+/** 数据库中的视图对象及所属模式与来源标识。 */
 export type LowcodeDatabaseView = Readonly<{
   id: string
   databaseId: string
@@ -50,6 +60,7 @@ export type LowcodeDatabaseView = Readonly<{
   objectId: string
 }>
 
+/** 所属表、字段名称、显示标签和正式数据类型描述。 */
 export type LowcodeDatabaseField = Readonly<{
   id: string
   tableId: string
@@ -85,6 +96,7 @@ export type LowcodeCatalogSourceError = Readonly<{
   message: string
 }>
 
+/** 按数据库标识、资源名和资源类别定位目录对象的输入。 */
 export type LowcodeDatabaseResourceSelector = Readonly<{
   databaseId: string
   resourceName: string
@@ -165,6 +177,7 @@ function errorMessage(error: unknown): string {
 export class LowcodeCatalogApi {
   private readonly client: LowcodeClient
 
+  /** 使用宿主传输读取设计场景中的数据库对象目录。 */
   public constructor(http: HttpClientBase) {
     this.client = new LowcodeClient(http)
   }

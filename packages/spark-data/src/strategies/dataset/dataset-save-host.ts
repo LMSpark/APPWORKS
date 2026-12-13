@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-host
  * 职责：声明保存委托家族从单个 DataSet 取得所需入口的窄宿主合同。
  * 边界：只暴露具名读取入口与两处必须回到 DataSet 公开方法的调用（saveChanges、日志）；不暴露 DataSet 私有字段，也不提供任何写入入口。
+ * AI用途：确认保存委托从所属数据集取得哪些视图、关系和执行能力。
  */
 
 import type { HttpClientBase } from '@spark-appworks/spark-utils'

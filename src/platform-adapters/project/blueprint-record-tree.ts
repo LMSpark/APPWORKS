@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/project/blueprint-record-tree
  * 职责：从正式蓝图记录投影工作区树，并复用根与排序规则。
+ * 边界：只整理输入记录，不授予导航入口权限。
+ * AI用途：从已读记录构造层次时沿用统一根节点与排序，保留隐藏节点。
  */
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { lowcodeApi, lowcodeBlueprintRecords } from '../lowcode-http'

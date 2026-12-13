@@ -28,7 +28,7 @@ type RecordDetailOptions = Readonly<{
   /** 可显式纳入同表的另一命名视图，并沿该视图核对原行。 */
   alternateSourceKey?: string
   /** 常驻范围参与详情请求及两次原行的核对，不传列表临时筛选。 */
-  readScope?: (list: DataView) => RecordDetailScope
+  readScope?: (list: DataView, original: Readonly<DataRow>) => RecordDetailScope
   validateDetail?: DetailResultValidator
 }>
 
@@ -84,7 +84,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
     let assertOriginal: () => void
     let scope: RecordDetailScope | undefined
     try {
-      scope = options.readScope?.(list)
+      scope = options.readScope?.(list, original)
       assertOriginal = captureScopedRow(list, original, scope)
     } catch {
       selectionError.value = `当前查询的原${recordName}键不可读取或已失效`
@@ -110,7 +110,7 @@ export function useScopedRecordDetail(options: RecordDetailOptions) {
       if (detail.destroyed || detail.dataTable !== originalTable || list.dataTable !== originalTable
         || detail.primaryKey !== primaryKey || detail.validateQueryResult !== validate
         || detail.filterExpression !== undefined || detailQueryShape(detail) !== queryShape
-        || JSON.stringify(options.readScope?.(list)) !== originalScope
+        || JSON.stringify(options.readScope?.(list, original)) !== originalScope
         || Object.keys(detail.queryContext).length !== parameters.length
         || parameters.some(([key, value]) => detail.queryContext[key] !== value)) {
         throw Error(`原${recordName}详情查询范围已变化`)

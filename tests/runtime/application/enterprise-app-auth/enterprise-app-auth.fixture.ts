@@ -1,3 +1,5 @@
+import {expect, vi} from 'vitest'
+import {flushPromises} from '@vue/test-utils'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import { DataSpaceRuntimeApi, isDataRow, type DataRow } from '@spark-appworks/spark-data'
 import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
@@ -68,7 +70,7 @@ export const seed = {
 }
 
 export const api = createApiService()
-export const session = {enterprise: {shortName: 'ME'}, identity: {userId: 'U1'}}
+export const session = {enterprise: {id: 'E-ME', shortName: 'ME'}, identity: {enterpriseId: 'E-ME', userId: 'U1'}}
 
 class AppAuthBackend extends ApiBackend {
   beforeDeclinedWrite?: () => Promise<void>
@@ -107,4 +109,28 @@ export function resetEnterpriseAppAuthFixture(): AppAuthBackend {
   api.state.http = http
   api.state.runtime = new DataSpaceRuntimeApi({http, readScope: api.service.readRequestScope})
   return http
+}
+
+export async function settle(): Promise<void> {
+  await vi.waitFor(async () => {
+    await flushPromises()
+    expect(document.body.textContent).not.toMatch(/正在(读取|装配)/)
+  }, {timeout: 10000})
+  await flushPromises()
+}
+export function buttons(label: string) {
+  return [...document.body.querySelectorAll('button')].filter(button => button.textContent?.trim() === label)
+}
+export async function click(label: string, index = 0): Promise<void> {
+  const button = buttons(label)[index]
+  if (!button) throw new Error(`按钮不存在: ${label}`)
+  button.click()
+  await settle()
+}
+export async function typeInput(placeholder: string, value: string): Promise<void> {
+  const input = document.body.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[placeholder="${placeholder}"]`)
+  if (!input) throw new Error(`输入框不存在: ${placeholder}`)
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+  await flushPromises()
 }

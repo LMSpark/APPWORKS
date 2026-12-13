@@ -2,7 +2,7 @@
 
 # A–F 正式验收取证与独立接续
 
-既有专项执行和取证资料。现行承接工作包为 [W-04](../docs/architecture/appworks-project-planning/plan-tree/02-functional-data/02-03-service-contracts.md#w-04)、[W-22](../docs/architecture/appworks-project-planning/plan-tree/08-regression/08-02-delivery-evidence.md#w-22)。
+既有专项执行和取证资料。现行承接工作包为 [W-04](plan-tree/03-04-resources.md#w-04)、[W-22](plan-tree/00-appworks-plan.md#w-22)。
 
 用于 [07-01 跨专题交接](https://github.com/LMSpark/spark-view-vue/blob/8a21ca4c7540e838ef8d77d273131dfc6eb304cb/notes/07-01-plan-appworks-functional-requirements-optimization-handoffs-and-recovery.md) 遇到部署信息、合同或获准样本缺失时的接续。工作包范围、当前状态及正式结果仍由唯一实施台账维护。 [既有验收取证入口](../docs/architecture/appworks-project-planning/project-governance-integration.md#3-既有-af-验收及受阻接续) · [既有任务及取证索引](../docs/architecture/appworks-project-planning/legacy-acceptance-crosswalk.md) · [A–F 前置和证据等级](../docs/architecture/appworks-functional-requirements.md#72-外部前置及验收责任)
 

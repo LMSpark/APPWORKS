@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-traversal
- * SparkNode 树递归查找、索引与统计。
+ * 职责：递归定位节点并生成路径索引与统计结果。
+ * 边界：遍历只读取当前树，索引不能跨树版本直接套用。
+ * AI用途：核对目标节点、父节点、兄弟位置和深度。
  */
 import { isSparkNode, type SparkNode } from './spark-node.js'
 import { readSparkNodeTreeNodeId } from './spark-node-tree-node-copy.js'
@@ -14,6 +16,7 @@ export function clampInsertIndex(index: number | undefined, length: number): num
   return Math.min(index, length)
 }
 
+/** 定位目标所需的当前节点、父节点、同级位置与深度。 */
 export type FindLocationRecursiveState = {
   current: SparkNode
   targetNodeId: string

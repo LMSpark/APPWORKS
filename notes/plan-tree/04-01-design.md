@@ -1,0 +1,57 @@
+# 04-01 页面设计、预览与发布
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [04 页面](04-page.md) · [策划 §6.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#62-功能清单)
+
+## 目标与边界
+
+配置登记页、查询页和 Vue 分派页都有正式来源及独立交付证明。配置页和 Vue 页各有正式来源与版本。二者共享调用约定，分别证明实际装载。
+
+## 责任与前置
+
+**页面交付负责人** 牵头。取得节点任务、输入输出和逻辑视图。确定配置页的交付内容与 Vue 页的独立版本。
+
+上游依据取自[03-03 蓝图节点与导航](03-03-blueprint.md)、[05-01 组件能力与实例隔离](05-01-catalog.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [04-01-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-01-01) <a id="04-01-01"></a> | 页面设计与形式选择 | 节点任务、输入输出及页面依赖 | 明确任务、布局、输入输出、视图、组件和动作，按需选配置或 Vue 实现 | 交发布人正式页面引用和各自来源，调用者核实际版本 | Vue 不伪装成配置产物，配置资源不齐或混版时阻止加载 |
+| [04-01-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-04-01-02) <a id="04-01-02"></a> | 预览与发布 | 采纳差异、隔离范围和发布对象 | 隔离预览数据及所有副作用，人工核采纳内容，按页面形式分别发布 | 启用方核实际版本、来源与依赖，再由新调用验证生效内容 | 模拟上传、发号或办理不产生正式结果，不能用保存成功证明已生效 |
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [04-01-03 页面交付包](04-01-03-page-delivery.md) | 调用方得到页面实例、输出规则和释放结果 |
+
+## 交付与接收
+
+<a id="w-09"></a>
+
+配置页交组件与事件规则、必要脚本和实例样式，场景配置由数据空间共享。Vue 页按独立交付来源和版本装载。
+
+交发布人每页正式身份、来源、版本、依赖和预览差异，交启用方取实际装载证明。
+
+实现分工见[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[04-01-03 页面交付包](04-01-03-page-delivery.md)。
+
+接收与协作节点为[03-05 应用交付与工单联验](03-05-release.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 71](../../packages/spark-app/src/router/native-page-runtime-session.ts#L71)、[SparkPageRenderer.vue 349](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L349-L350) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
+| [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 465](../../packages/spark-app/src/router/page-runtime-pool.ts#L465)、[page-runtime-pool.ts 548](../../packages/spark-app/src/router/page-runtime-pool.ts#L548) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
+
+## 验收标准
+
+配置登记和查询页核整组发布依据。分派页核独立 Vue 版本。由新调用逐页检查字段、动作和实际加载内容。
+
+首个接收方复验见[AI 建设内核包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p08)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)、[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)、[工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)。
+
+## 异常与恢复
+
+预览发号、写入、上传和任务均不得进入生产。替换同名页面或混用发布批次，核正式装载被阻止。交付方补齐一致版本及生效依据，再从目标企业独立打开，预览结果单独保留。

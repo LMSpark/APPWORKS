@@ -1,13 +1,22 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/query-cascade-proof
+ * 职责：记录父视图及级联输入，复核本次父查询是否仍有效。
+ * 边界：不复制父行凭据，父值与可见字段仍从正式查询读取。
+ * AI用途：区分跨次恢复时的同键重读和本次执行期间的父查询变更。
+ */
 import type {DataView} from '../../data-view/data-view'
 import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
 import type {DataViewQueryCascade} from '../../types'
 import {DataViewQueryCascadeInputs} from '../cascade/query-cascade-inputs'
 
+/** 一次级联读取的父视图和已解析输入。 */
 type CascadeSource = Readonly<{parent: DataView; inputs: unknown}>
+/** 目标视图与此次查询所依赖的全部父输入。 */
 export type QueryCascadeIdentity = Readonly<{view: DataView; sources: readonly CascadeSource[]}>
 
 /** 回读证明只保留父视图身份与已解析输入。正式可见字段和选中键仍从原视图读取。 */
 export class QueryCascadeProof {
+  /** 配对已解析的级联身份与本次读取检查函数。 */
   private constructor(readonly identity: QueryCascadeIdentity, private readonly assertReads: ReadonlyArray<() => void>) {}
 
   static capture(view: DataView): QueryCascadeProof | undefined {

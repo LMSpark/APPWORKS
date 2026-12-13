@@ -2,14 +2,19 @@
  * @module @/platform-adapters/api:platform/resources/structured-config/data-code/example-client
  * 职责：读取实服TestGetCodeString生成的示例；不分配正式编码，不保存设计。
  * 边界：仅供语义DataView资源适配调用，保留服务拒绝并拒绝失效执行域。
+ * AI用途：核对编码样例的来源与节点参数，避免用样例充当已分配的正式编码。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {requestDesignResult} from '../../shared/http-record-guards.js'
 
+/** 编码示例中按序号和节点类型声明的规则片段。 */
 export type CodeExampleNode=Readonly<{NodeNo:number;NodeType:number;CodeNodeDesignJson:string}>
+/** 目标业务表与参与生成示例的有序编码节点。 */
 export type CodeExampleInput=Readonly<{busTableId:string;nodes:readonly CodeExampleNode[]}>
+/** 只读取规则产生的示例文本，不占用正式流水号。 */
 export class CodeExampleClient {
+  /** 接入示例生成所需的传输和当前执行域检查。 */
   constructor(private readonly http:HttpClientBase,
     private readonly options:Readonly<{scenarioId:string;readScope:()=>DataSpaceRequestScope}>){}
   /** @param input 当前可读编辑节点；调用方核业务身份及字段权限。 @returns 服务生成的示例字符串，不代表已保存。 */

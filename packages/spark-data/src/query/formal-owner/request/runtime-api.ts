@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/data-space-runtime-api
+ * @module @spark-appworks/spark-data:query/formal-owner/request/runtime-api
  * 职责：拥有模型查询与统一保存的运行入口。
  * 边界：只接受当前 scope 中本 owner 登记的原查询基线。
  * AI用途：把 DataView 查询与同场景模型保存接入实际运行 owner。
@@ -9,6 +9,7 @@ import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
 import type { DataSet } from '../../../dataset/dataset'
 import type { DataTable } from '../../../data-table'
 import type { DataView } from '../../../data-view/data-view'
+import { queryContextIdentity } from '../../../data-view/data-view-query-replacement'
 import { DataTreeField } from '../../../core/tree-field'
 import type { DataColumn, QueryParams, TableMetadata } from '../../../types'
 import { DataViewArrayQuery } from '../../data-view-array-query'
@@ -48,6 +49,7 @@ type DataSpaceRuntimeSaveChange = Parameters<DataSpaceRequest['save']>[0]['chang
 type DataSpaceRuntimePreparedSaveChange = DataSpaceRuntimeSaveChange & Readonly<{
   recovery: NonNullable<DataSpaceRuntimeSaveChange['recovery']>
 }>
+/** 保留逐组原查询的提交输入，以及取消、派发前和新写入前的检查入口。 */
 type DataSpaceRuntimeSaveCommand = Readonly<{
   changes: readonly DataSpaceRuntimeSaveChange[]
   signal?: AbortSignal
@@ -58,7 +60,6 @@ type DataSpaceRuntimeSaveCommand = Readonly<{
 type DataSpaceRuntimeSaveResult = Awaited<ReturnType<DataSpaceRequest['save']>>
 type DataSpaceRuntimeUnconfirmed = Readonly<{
   signature: string
-  contexts: ReadonlySet<DataSpaceQueryContext>
   captures: readonly DataSpaceRuntimePreparedSaveChange[]
 }>
 type DataSpaceQueryWithConfigInput = Readonly<{
@@ -604,7 +605,7 @@ export class DataSpaceRuntimeApi {
   /** 调用方明确放弃核验：解除整批待核验记录，不撤销服务端可能已生效的写入。 */
   public abandonUnconfirmedSave(context: DataSpaceQueryContext): void {
     const record = this.#unconfirmed.get(context)
-    if (record) for (const item of record.contexts) this.#unconfirmed.delete(item)
+    if (record) for (const item of record.captures) this.#unconfirmed.delete(item.context)
   }
 
   public save(command: DataSpaceRuntimeSaveCommand): Promise<DataSpaceRuntimeSaveResult> {
@@ -627,12 +628,15 @@ export class DataSpaceRuntimeApi {
       const prepared = target.context.prepareSaveChanges(target.changes)
       return {...target, changes: prepared, recovery: target.context.captureSaveRecovery(prepared, target.recovery)}
     })
-    const signature = JSON.stringify(changes.map(change => ({identity: change.identity, changes: change.changes, recovery: change.recovery})))
+    // 字段声明顺序不影响原批身份。目标和行仍按派发顺序核对，回执按相同位置交回原查询。
+    const signature = queryContextIdentity(changes.map(change => ({
+      identity: change.identity, changes: change.changes, recovery: change.recovery,
+    })))
     const pendingFor = (): DataSpaceRuntimeUnconfirmed | undefined => {
       const pending = changes.map(change => this.#unconfirmed.get(change.context)).find(item => item !== undefined)
       if (!pending) return undefined
-      if (signature !== pending.signature || changes.length !== pending.contexts.size
-        || changes.some(change => !pending.contexts.has(change.context))) {
+      if (signature !== pending.signature || changes.length !== pending.captures.length
+        || changes.some((change, index) => pending.captures[index]?.context !== change.context)) {
         throw new Error('SPARK_SAVE_UNCONFIRMED: 请先核验原提交，不能夹带另一批修改')
       }
       changes.forEach(change => this.assertContextOwner(scope, change))
@@ -724,8 +728,7 @@ export class DataSpaceRuntimeApi {
         const error = responseAccepted && !(cause instanceof DataSpaceSaveUnconfirmedError)
           ? new DataSpaceSaveUnconfirmedError('保存回执返回后原执行域失效', cause) : cause
         if (error instanceof DataSpaceSaveUnconfirmedError) {
-          const record = Object.freeze({signature, contexts: new Set(changes.map(change => change.context)),
-            captures: Object.freeze(changes)})
+          const record = Object.freeze({signature, captures: Object.freeze(changes)})
           for (const change of changes) this.#unconfirmed.set(change.context, record)
         }
         throw error

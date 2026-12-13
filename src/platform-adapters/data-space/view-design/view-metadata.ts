@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/view-metadata
+ * 职责：维护设计器视图元数据和字段候选。
+ * 边界：未提交的视图草稿与正式模型列分开管理。
+ * AI用途：切换命名视图时刷新字段选项，保存前核对允许保留的草稿。
+ */
 import {RequestState, type DataSet, type DataTable, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceViewFields, type LowcodeDataSpaceViewFieldCatalog} from './view-fields'
 

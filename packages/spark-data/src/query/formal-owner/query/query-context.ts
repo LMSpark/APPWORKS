@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-context
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-context
  * 职责：持有原查询快照、行身份与保存基线。
  * 边界：消费者不能替换凭据；保存回执创建独立基线，_pk 不提交。
  * AI用途：从实际查询行消费权限并构造可验证的保存请求。
@@ -33,13 +33,16 @@ type DataSpaceSaveChanges = Readonly<{
   deleted?: readonly DataSpaceRow[]
   actionOrder?: ReturnType<typeof snapshotDataSpaceSaveActionOrder>
 }>
+/** 原提交中按正式主键字段保存的行标识。 */
 type DataSpaceSaveRecoveryIdentity = Readonly<Record<string, unknown>>
+/** 一项行操作的动作、正式键、变更字段清单与核验摘要。 */
 type DataSpaceSaveRecoveryEntry = Readonly<{
   action: 'added' | 'changed' | 'deleted'
   identity: DataSpaceSaveRecoveryIdentity
   changedFields: readonly string[]
   changeDigest: string
 }>
+/** 原批主键、分动作目标、逐行核验条目与整体变更摘要。 */
 type DataSpaceSaveRecovery = Readonly<{
   primaryKey: string
   primaryKeyFields: readonly string[]
@@ -467,7 +470,9 @@ export class DataSpaceQueryContext {
     const selected = new Set<string>()
     const deleted = (changes.deleted ?? []).map(row => {
       const original = this.originalMutationRow(row)
-      const key = canonicalKey(this.rowKeyValue(original))
+      const originalKey = this.rowKeyValue(original)
+      if (this.deleteActionState(originalKey) !== 'enabled') throw new Error('SPARK_DELETE_DENIED: 原查询未授权删除该行')
+      const key = canonicalKey(originalKey)
       if (selected.has(key)) throw new Error(`SPARK 删除行标识重复: ${key}`)
       selected.add(key)
       return structuredClone(original)

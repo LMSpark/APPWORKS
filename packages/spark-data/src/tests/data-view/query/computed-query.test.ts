@@ -212,6 +212,18 @@ describe('bound computed query consumption', () => {
     expect(view.rows[0]?.['id']).toBe(4)
   })
 
+  it('checks nested query inputs before accepting a late option result', async () => {
+    const { view } = makeDataSet('price + qty')
+    const branch: Record<string, unknown> = { enabled: false }
+    view.queryContext = { branch }
+    let release: ((value: ReturnType<typeof makeResult>) => void) | undefined
+    view.bindQueryExecutor({ executeQuery: async () => new Promise(resolve => { release = resolve }) })
+    const pending = view.queryOptionRows({ fields: ['id'] })
+    branch['amount'] = undefined
+    release?.(makeResult('Orders', [{ id: 1, price: 3, qty: 4 }]))
+    await expect(pending).rejects.toThrow('DATA_VIEW_OPTIONS_STALE')
+  })
+
   it('rejects a late option result after computed context changes', async () => {
     const { view } = makeDataSet('price + ctx.increment')
     const context = { increment: 2 }

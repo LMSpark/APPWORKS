@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:dataset-crud-tool-types
- * DataSetCrudTool 方法参数与选项类型。
+ * 职责：定义表、列、视图和级联维护方法的参数。
+ * 边界：参数仅描述操作目标和选项，不能证明资源存在或调用人获权。
+ * AI用途：选择维护操作所需的最小输入和引用范围。
  */
 import type {
   AggregateColumnConfig,
@@ -279,6 +281,7 @@ export type DataSetCrudToolUpdateCascadeParams = DataViewCascadeSelector & {
   updates: Partial<DataViewCascade>
 }
 
+/** 按查询级联来源和目标筛选定义的可选条件。 */
 export type DataSetCrudToolCascadeFilter = Partial<Pick<DataViewQueryCascade, 'parentTable' | 'childTable'>> & {
   kind?: DataViewCascade['kind']
 }

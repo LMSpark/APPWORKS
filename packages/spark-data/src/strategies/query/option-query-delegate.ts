@@ -2,8 +2,10 @@
  * @module @spark-appworks/spark-data:strategies/query/option-query-delegate
  * 职责：封装选项字段完整查询，不替换主视图行集。
  * 边界：不授予额外权限；staleness 由宿主身份快照判定。
+ * AI用途：检查候选查询如何隔离主视图，以及来源改变后如何拒收迟到结果。
  */
 
+import { sameQueryReplacementValue } from '../../data-view/data-view-query-replacement'
 import { DataTreeField } from '../../core/tree-field'
 import { DataViewFilter } from '../../query/filter/data-view-filter'
 import type { DataView } from '../../data-view/data-view'
@@ -40,6 +42,7 @@ type OptionQueryHost = Readonly<{
 
 /** 选项完整行集查询委托。 */
 export class OptionQueryDelegate {
+  /** 接入原视图的执行器与临时视图装配能力，供独立候选查询使用。 */
   constructor(private readonly host: OptionQueryHost) {}
 
   /**
@@ -77,12 +80,11 @@ export class OptionQueryDelegate {
     const computedDefinition = this.optionContextSignature(this.host.getComputedContext())
     const mergedContext = structuredClone({ ...config.queryContext, ...options.context })
     const tableDefinition = JSON.stringify({ modelBinding: table.modelBinding, columns: table.columns })
-    const configDefinition = JSON.stringify(config)
     const requestId = this.host.getCurrentLoadRequestId()
     const primaryKey = view.primaryKey
     const isCurrent = () => !view.destroyed && !dataSet.destroyed && this.host.getDataTable() === table
       && this.host.getQueryExecutor() === executor && this.host.getCurrentLoadRequestId() === requestId
-      && view.primaryKey === primaryKey && JSON.stringify(view.toJson()) === configDefinition
+      && view.primaryKey === primaryKey && sameQueryReplacementValue(view.toJson(), config)
       && this.optionContextSignature(this.host.getComputedContext()) === computedDefinition
       && JSON.stringify({ modelBinding: table.modelBinding, columns: table.columns }) === tableDefinition
       && (identity === undefined || (this.host.queryIdentity().scenarioId === identity.scenarioId

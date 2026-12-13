@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-mutations
- * SparkNode 树不可变写入（add/move/set/replace/remove）。
+ * 职责：按节点标识执行添加、移动、更新、替换和删除。
+ * 边界：沿修改路径构建新树，保留原树供历史和其他读取者使用。
+ * AI用途：选择节点变更方式并核对父节点及插入位置。
  */
 import { isSparkNode, type SparkNode, type SparkNodeChildren } from './spark-node.js'
 import { copySparkNode } from './spark-node-tree-node-copy.js'
@@ -208,6 +210,7 @@ export function applyRemoveNode(
   }
 }
 
+/** 沿当前分支定位目标并返回新节点与业务结果的改写请求。 */
 export type RewriteNodeByIdRequest<TResult> = {
   current: SparkNode,
   targetNodeId: string

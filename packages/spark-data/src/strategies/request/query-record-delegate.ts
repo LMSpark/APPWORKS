@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-record-delegate
  * 职责：按服务端主键或本地主键值拉取单条记录，并按选项同步回本视图 rows。
  * 边界：无状态；记录读取经 CRUD 委托，行同步沿 DataView 既有同步入口，不读取查询 owner 与结果。
+ * AI用途：核对单条记录按键读取后是否应同步回当前行集。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -10,6 +11,7 @@ import type { QueryRequestHost } from './query-request-host'
 
 /** 单条记录拉取委托；不含状态。 */
 export class QueryRecordDelegate {
+  /** 绑定当前视图的记录读取和行同步入口。 */
   constructor(private readonly host: QueryRequestHost) {}
 
   private get view(): DataView { return this.host.getView() }

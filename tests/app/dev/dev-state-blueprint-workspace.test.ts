@@ -4,12 +4,15 @@ import {resolve} from 'node:path'
 import {effectScope, nextTick, watchEffect} from 'vue'
 import {DataSet, DataSetSavePreflightError, type DataRow} from '@spark-appworks/spark-data'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
+import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
+import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import type {ProjectBlueprintTreeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import type {RuntimeNavigation} from '@spark-appworks/spark-app'
 import {refreshRoutes} from '@spark-appworks/spark-app'
 import {lowcodeHttp as http} from '@/platform-adapters/lowcode-http'
 import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
+import {BlueprintOwnerLeaseIssuer} from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   httpFns,
@@ -81,6 +84,136 @@ function createDynamicBlueprintDataSetFromFullScenario(){
 describe('DevState 页面文件闭环', () => {
   beforeEach(resetDevStatePageFileFixture)
 
+
+  it.each([false, true])('keeps a failed attachment upload in its original dialog (reopened %s)', async reopen => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    try {
+      await state.openEditingProject({ projectId: 'APP-A' })
+      const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
+      project.replaceProjectInfo({ planningAttachmentRef: 'original.docx' })
+      state.openProjectPlanningDocumentImportDialog()
+      const upload = state.handleProjectPlanningDocumentFileSelected(new File([], 'failed.docx'))
+      if (reopen) {
+        state.closeProjectPlanningDocumentImportDialog()
+        project.replaceProjectInfo({ planningAttachmentRef: 'new.docx' })
+        state.openProjectPlanningDocumentImportDialog()
+      }
+      await upload
+      expect(state.projectPlanningDocumentFileName.value).toBe('')
+      expect(state.projectPlanningAttachmentRef.value).toBe(reopen ? 'new.docx' : 'original.docx')
+      expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally { scope.stop() }
+  })
+
+  it.each(['unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    let approvalStatus = ''
+    const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
+      const pending = mode === 'reopen' || mode === 'disposed' ? command.beforeFunctionCall?.({
+        moduleId:'projectPlanning', moduleInstanceId:'original', instanceId:'original', toolName:'model_script', args:{},
+      }) : undefined
+      if (mode === 'disposed') scope.stop()
+      if (mode === 'reopen') {
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+      }
+      if (pending) {
+        for (const request of state.aiToolApprovalPending.value) state.approveAiTool(request.id)
+        approvalStatus = (await pending).status
+      }
+      return {
+        input: buildProjectPlanningAgentInput(command.editor.project, command),
+        savedBlueprint: mode === 'saved' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
+      }
+    })
+    try {
+      await state.openEditingProject({ projectId: 'APP-A' })
+      const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
+      project.replaceProjectInfo({ planningAttachmentRef: 'original.docx' })
+      state.openProjectPlanningDocumentImportDialog()
+      if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
+      if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
+      const run = state.runProjectPlanningDocumentImportAi()
+      if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
+      await run
+      if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
+      expect(runner).toHaveBeenCalledTimes(mode === 'unbound' || mode === 'pageBusy' ? 0 : 1)
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(mode !== 'saved')
+      expect(state.projectPlanningAiRunning.value).toBe(false)
+      expect(state.statusMessages.value.some(message => message.text.includes('项目策划完成'))).toBe(mode === 'saved')
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally {
+      runner.mockRestore()
+      scope.stop()
+    }
+  })
+
+  it.each(['late release', 'resume takeover', 'scope change', 'active resume', 'valid resume', 'release during check', 'operation release'] as const)('protects the current blueprint lease on %s', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    const acquire = vi.spyOn(BlueprintWorkspaceDataView, 'acquire')
+    try {
+      await state.openEditingProject({projectId: 'APP-A'})
+      await state.loadBlueprintWorkspaceDataView()
+      const input = acquire.mock.calls[0]?.[0]
+      if (!input) throw new Error('missing workspace lease')
+      const issuer = new BlueprintOwnerLeaseIssuer()
+      const lease = issuer.acquire(input)
+      const replace = () => {
+        issuer.release(lease)
+        return issuer.acquire(input)
+      }
+      if (mode === 'late release') {
+        const current = replace()
+        issuer.release(lease)
+        expect(issuer.find(input.workspace, input.key)).toBe(current)
+      } else if (mode === 'release during check') {
+        lease.holderCheck = replace
+        expect(() => issuer.assertHeld(lease)).toThrow('PAGE_TOOL_FILE_VIEW_STALE')
+      } else if (mode !== 'operation release') {
+        const generation = lease.leaseGeneration
+        const holder = vi.fn()
+        lease.holderCheck = holder
+        const previous = issuer.captureOperation(lease)
+        if (mode !== 'active resume') lease.holderCheck = undefined
+        let unchanged = true
+        const resume = () => issuer.resume({
+          lease, parkedGeneration: generation, fingerprint: input.scopeFingerprint,
+          executionProjectId: input.executionProjectId, scopeUnchanged: () => unchanged,
+          confirmIdentity: () => {
+            if (mode === 'resume takeover') replace()
+            if (mode === 'scope change') unchanged = false
+          },
+          assertCurrent: vi.fn(), holderCheck: vi.fn(),
+        })
+        if (mode === 'valid resume') {
+          expect(resume()).toBeGreaterThan(generation)
+          expect(previous).toThrow('PAGE_TOOL_FILE_VIEW_STALE')
+          expect(issuer.captureOperation(lease)).not.toThrow()
+        } else {
+          expect(resume).toThrow(/DEV_SYSTEM_OWNER/)
+          expect(lease.leaseGeneration).toBe(generation)
+          expect(lease.holderCheck).toBe(mode === 'active resume' ? holder : undefined)
+        }
+      } else {
+        lease.holderCheck = vi.fn()
+        const check = issuer.pageFileScope(lease).captureOperationScope?.()
+        if (!check) throw new Error('missing operation guard')
+        replace()
+        expect(check).toThrow(/原工作区租约已失效|未被同项目工作区持有/)
+      }
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally {
+      acquire.mockRestore()
+      scope.stop()
+    }
+  })
 
   it('selects the formal application root from its DataView even when it has no child nodes', async () => {
     const fixture=createBlueprintRuntimeDataSet('APP-A',blueprintRoot([],'APP-A'))
@@ -1116,6 +1249,24 @@ describe('DevState 页面文件闭环', () => {
     } finally {ownerScope.stop()}
   })
 
+  it('连续选择只允许最后一次请求装载节点，旧请求不触碰工作区', async () => {
+    const state = useDevState()
+    const root = blueprintRoot([node('alpha-node','Alpha','cfg:alpha'), node('beta-node','Beta','cfg:beta')])
+    blueprintRuntimeTrees.set('homepage', root)
+    mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('homepage', root).dataSet)
+    httpMock.get.mockImplementation(async (url: string) => url === 'project-blueprint:homepage' ? root : pageFileResponse(url))
+    await state.loadBlueprint()
+    const owner = await state.loadBlueprintWorkspaceDataView()
+    const load = vi.spyOn(owner, 'load')
+    const earlier = state.selectNode(state.treeData.value[1]!)
+    const latest = state.selectNode(state.treeData.value[0]!)
+    await Promise.all([earlier, latest])
+    expect(load).not.toHaveBeenCalledWith('beta-node')
+    expect(load).toHaveBeenCalledWith('alpha-node')
+    expect(state.selectedNode.value?.nodeId).toBe('alpha-node')
+    expect(state.activePageId.value).toBe('alpha')
+  })
+
   it('切换左侧节点时触发右侧 blueprintDraft 订阅刷新', async () => {
     const state = useDevState()
     const root=blueprintRoot([node('alpha-node','Alpha','cfg:alpha'),node('beta-node','Beta','cfg:beta')])
@@ -1267,5 +1418,21 @@ describe('DevState 页面文件闭环', () => {
     expect(fixture.save.mock.calls[0]?.[0].changes[0]?.changes.changed?.map(row=>row['rowid'])).toEqual(['delegated-node'])
     expect(fixture.save.mock.calls[0]?.[0].changes[0]?.changes.changed?.[0]).toMatchObject({FunName:'Delegated updated'})
     expect(vi.mocked(refreshRoutes).mock.calls.length).toBe(refreshCallsBeforeSave)
+  })
+
+  it('reports pending root readback and retries without a second write',async()=>{
+    const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{addAllowed:true})
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      const view=fixture.dataSet.getView('Base_NavigationInfo')!
+      vi.spyOn(view,'refresh').mockRejectedValueOnce(Error('refresh failed'))
+      await state.addRootNode()
+      expect(state.statusMessages.value.some(message=>message.text.includes('已保存，回读未完成'))).toBe(true)
+      await state.addRootNode()
+      expect(fixture.save).toHaveBeenCalledOnce()
+      expect(state.blueprintWorkspaceDataView.value?.hasPendingRootCreate).toBe(false)
+    }finally{scope.stop()}
   })
 })

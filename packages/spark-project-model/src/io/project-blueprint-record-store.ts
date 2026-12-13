@@ -36,13 +36,16 @@ export const PROJECT_BLUEPRINT_MUTABLE_FIELDS = [
 type ProjectBlueprintMutableField = typeof PROJECT_BLUEPRINT_MUTABLE_FIELDS[number]
 /** 单节点字段变更；不接受权限、签名或请求应用身份作为业务 patch。 */
 type BlueprintPatchFields = Partial<Record<ProjectBlueprintMutableField, string | number>>
+/** 一次节点修改提交的只读字段集合，仅包含调用方实际提供的可变字段。 */
 type ProjectBlueprintRecordPatch = Readonly<BlueprintPatchFields>
 
 function isMutableField(field: string): field is ProjectBlueprintMutableField {
   return PROJECT_BLUEPRINT_MUTABLE_FIELDS.some(candidate => candidate === field)
 }
 
+/** 蓝图记录使用的查询和保存执行能力，提交仍须沿用原查询授予的字段范围。 */
 type BlueprintRecordOwner = Pick<DataSpaceRuntimeApi, 'query' | 'save'>
+/** 将记录存储绑定到一组查询身份与执行能力，节点补丁不能重定向请求。 */
 type BlueprintRecordStoreOptions = Readonly<{owner: BlueprintRecordOwner; identity: DataSpaceQueryIdentity}>
 
 function readbackValue(record: ProjectBlueprintRecord, field: ProjectBlueprintMutableField): unknown {

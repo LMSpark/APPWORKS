@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-link-definition-delegate
  * 职责：DataSet 资源关系与 DataView 输入/字段级联定义的校验、查找、新增、更新与删除。
  * 边界：每次变更后经注入的 rebuild 回调重建索引与运行时；不持有索引状态，只经 DataSetLinkHost 读写 `resourceRelations`/`viewCascades`。
+ * AI用途：检查资源关系与查询、字段级联的定义分别在哪一步校验和更新。
  */
 
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'

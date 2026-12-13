@@ -7,8 +7,8 @@
 当前实施状态、未决服务合同及验收边界统一以[唯一迁移台账](../../notes/data-space-retirement-ledger.md)为准；本目录只保留正式业务方案与当前合同映射。
 
 1. [完整解决方案](overall-solution.md)：总体业务目标、蓝图及全生命周期。
-2. [分层建设方案](layered-delivery-plan.md)：模块、页面、契约、实施阶段及验收。
-3. [第一阶段建设任务书](phase-one-taskbook.md)：首期任务与人工编制交接。
+2. [03-05-05 SmartBid 标书应用项目](../../notes/plan-tree/03-05-05-smartbid.md)统一维护交付、具体任务和接收条件。[单项目投标](../../notes/plan-tree/03-05-05-02-01-bid-project.md)下的[编制与审定](../../notes/plan-tree/03-05-05-02-01-13-bid-authoring.md)展开人工六步。
+3. [产品与蓝图](delivery/scope-blueprint.md) · [页面与场景](delivery/pages-scenarios.md) · [AI 与实现合同](delivery/implementation-ai.md) · [验收证据](delivery/delivery-acceptance.md)
 4. [投标文件编制与递交业务规格入口](authoring-submission-specification.md)：术语、导航及七个领域合同分册。
 5. [AppWorks 契约映射](appworks-contract-mapping.md)：迁入时的平台能力与待建项核对，不替代正式方案。
 

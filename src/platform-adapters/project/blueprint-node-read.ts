@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-node-read
  * 职责：读取正式已保存蓝图，并按原查询的字段许可投影蓝图节点。
  * 边界：已保存节点使用场景声明的命名视图。只有设计工作区的当前树可提供编辑覆层。
+ * AI用途：需要原节点或发布字段时按项目和原键查询，投影编辑行仍须套用原查询的字段许可。
  */
 import {DataViewFilter, DataViewQuery, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {decodeProjectBlueprintRows, validateProjectBlueprintRecords, type ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
@@ -27,6 +28,7 @@ export const BLUEPRINT_NODE_FIELDS = Object.freeze([
   'NavigationImageWxz', 'MobileUrl', 'IsShowChildItem', 'BeginGroup', 'NavigationShowType', 'ChildItemLocation', 'HorizontalAlignment',
 ] as const)
 
+/** 已保存蓝图的项目范围、执行域检查及可选字段清单。 */
 type SavedBlueprintQuery = Readonly<{
   projectId: string
   assertCurrent: () => void
@@ -128,6 +130,7 @@ export async function readSavedBlueprintNodeView(dataSet: DataSet, input: SavedB
 const ENTRY_FIELDS = ['rowid', 'SysId', 'conid', 'NavigationUrl', 'IsShowAtNav', 'status'] as const
 const ENTRY_LABEL_FIELDS = ['prowid', 'conType', 'FunName', 'name'] as const
 
+/** 以原节点键在指定项目查询，按需请求发布字段。 */
 export type SavedBlueprintNodeQuery = Readonly<{
   projectId: string
   nodeId: string
@@ -161,6 +164,7 @@ export async function readSavedBlueprintNodeRecord(dataSet: DataSet, input: Save
   return validateProjectBlueprintRecords(projectId, decodeProjectBlueprintRows([visible]))[0]
 }
 
+/** 将原视图输出许可应用到指定项目的行，允许按原键读编辑覆盖。 */
 type BlueprintProjection = Readonly<{
   view: DataView
   projectId: string

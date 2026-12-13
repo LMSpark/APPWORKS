@@ -8,6 +8,7 @@
  * pageDesign 人工闸门：从 readPlanningProjection 读取 effectiveDescription / implGate，fail-fast 拒绝未放行页面。
  * allowedOperations 非空时，对 model_script 做操作域 marker 硬拦截。
  */
+import type { DefinitionDrafts } from './page-design-definition-drafts'
 import type { JsonParams } from '@spark-appworks/spark-json-document'
 import { PAGE_TOOL_FILE_NAMES } from '@spark-appworks/spark-project-model'
 import { normalizeToolName } from '../tool-name-shared'
@@ -38,8 +39,13 @@ const PAGE_DESIGN_OPERATION_KEYS:ReadonlyArray<keyof PageDesignAllowedOperations
 /** 页面设计运行上下文：绑定到 requestId，控制本次 run 的操作域与输出约束 */
 export type PageDesignRunContext = Readonly<{
   pageId: string
+  /** 本轮原蓝图入口 */
+  nodeId?: string
   /** 宿主为本次 AI 编辑固定工作区、节点与 DataView owner；不来自模型脚本参数。 */
   assertCurrent?: () => void
+  /** 在受限脚本写入前核对原稿，成功后由宿主记录实际文件内容。 */
+  beginFileWrite?: (name: PageToolFileName) => () => void
+  definitionDrafts?: DefinitionDrafts
   scenarioId?: string
   /** 操作域白名单，非空时 model_script 中的 API 调用受 marker 硬拦截 */
   allowedOperations?: PageDesignAllowedOperations
@@ -156,7 +162,7 @@ export function validatePageDesignRunGate(
       ok: false,
       code: 'IMPL_GATE_CLOSED',
       reason: `page "${state.pageId}" implGate=closed，实现闸门未放行。`,
-      fix: '人工确认数据流与上游契约后，将项目蓝图节点 meta.implGate 设为 open，再运行 pageDesign。',
+      fix: '请由蓝图负责人确认该节点已获准实施，重新读取正式蓝图后再试。若仍未放行，请核对该节点的实施确认记录与读取合同。',
     }
   }
 
@@ -165,19 +171,24 @@ export function validatePageDesignRunGate(
       ok: false,
       code: 'UPSTREAM_CONTRACTS_UNSATISFIED',
       reason: `page "${state.pageId}" upstreamContractsSatisfied=false，上游数据契约未就绪。`,
-      fix: '补齐 iPaaS / pagedata 契约或等待联调通过，再将 upstreamContractsSatisfied 设为 true。',
+      fix: '请由数据负责人确认该节点引用的数据空间和命名视图已就绪，重新读取正式蓝图后再试。',
     }
   }
 
   return { ok: true }
 }
 
+function validateNodeRunGate(summary: ProjectPageNodeSummary, mode?: PageDesignRunMode): PageDesignGateValidationResult {
+  const result = validatePageDesignRunGate(readPageDesignGateState(summary), mode)
+  if (result.ok) return result
+  return { ...result, reason: `蓝图节点 ${summary.nodeId}，${result.reason}` }
+}
+
 export function assertPageDesignRunGateAllowed(
   summary: ProjectPageNodeSummary,
   mode: PageDesignRunMode = 'update',
 ): void {
-  const state = readPageDesignGateState(summary)
-  const result = validatePageDesignRunGate(state, mode)
+  const result = validateNodeRunGate(summary, mode)
   if (result.ok) return
   throw new Error(formatPageDesignGateFailure(result))
 }
@@ -214,8 +225,7 @@ export function evaluatePageDesignMutationToolGate(
   if (!isPageDesignMutationTool(options.toolName)) {
     return { ok: true }
   }
-  const state = readPageDesignGateState(options.summary)
-  const runGate = validatePageDesignRunGate(state, options.mode ?? 'update')
+  const runGate = validateNodeRunGate(options.summary, options.mode)
   if (!runGate.ok) return runGate
   return evaluatePageDesignScriptOperationGate({
     toolName: options.toolName,

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-project-model:page-tool/project-tool-resource
  * 职责：把蓝图工具清单投影为只读 DataView。
  * 边界：ProjectToolFile 的查询、写入、版本及 attempt 均由 spark-data FileResource 适配器承接。
+ * AI用途：发现页面工具时按蓝图节点解析 pageId，读取正文和核验发布版本另走文件资源。
  */
 import type {BindReadonlyCommandQueryOptions, DataColumn, DataRow, DataView} from '@spark-appworks/spark-data'
 import type {ProjectWorkspace} from '../project/project-workspace'
@@ -15,6 +16,7 @@ export class ProjectToolResource {
   static readonly catalogResource = Object.freeze({resourceType: 'logical-view', resourceId: 'project:tool-catalog'} as const)
   readonly #projectId: string
 
+  /** 固定工作区项目身份，注入元数据场景、有效性检查和可选的当前蓝图树投影。 */
   constructor(private readonly options: Readonly<{workspace: ProjectWorkspace; metadataScenarioId: string; assertCurrent(): void;
     blueprintTreeProjection?: () => ProjectBlueprintTreeData | Promise<ProjectBlueprintTreeData>}>) {
     this.#projectId = options.workspace.project.projectId

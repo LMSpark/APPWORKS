@@ -11,6 +11,7 @@ import type { RequestConfig } from './types.js'
 
 /** `code` comes from AjaxResult.Code; zero denotes a local validation or protocol error. */
 export class AjaxResultError extends Error {
+  /** 保留服务拒绝码与说明，零值表示本地校验或协议异常。 */
   public constructor(
     public readonly code: number,
     message: string,
@@ -20,6 +21,7 @@ export class AjaxResultError extends Error {
   }
 }
 
+/** 指定是否保留原始 HTTP 错误，以及业务拒绝使用的错误类型。 */
 type AjaxResultRequestOptions = Readonly<{
   /** Keep the original HTTP RequestError instead of unwrapping its response body. */
   preserveHttpError?: boolean

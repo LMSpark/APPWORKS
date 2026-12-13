@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-project-model:page/runtime-call
  * 职责：捕获一次页面调用开始时的运行实例代次，供宿主命令在异步步骤之间复核调用仍有效。
  * 边界：只判断实例释放、卸载、重载和调用中止；业务执行域、授权和结果身份由调用方另行核对。
+ * AI用途：异步操作返回时先检查原调用是否仍有效，再由宿主核对业务对象与执行域。
  */
 import type { PageRuntime } from './runtime-page'
 

@@ -24,6 +24,17 @@ import type {
 } from './declaration-projection-types'
 import type { AttributeMeta, MethodMeta } from '../types'
 
+/** 函数返回值没有可继续追踪的命名属性声明，沿用类型检查器投影的最终字段范围。 */
+function isInferredReturn(node: ts.TypeNode): boolean {
+  if (ts.isParenthesizedTypeNode(node)) return isInferredReturn(node.type)
+  if (ts.isIndexedAccessTypeNode(node)) return isInferredReturn(node.objectType)
+  if (!ts.isTypeReferenceNode(node) || !ts.isIdentifier(node.typeName)) return false
+  const name = node.typeName.text
+  if (name === 'ReturnType') return true
+  const inner = node.typeArguments?.[0]
+  return inner !== undefined && ['Awaited', 'Pick', 'Omit'].includes(name) && isInferredReturn(inner)
+}
+
 /**
  * 原始 `.d.ts` 链路只记录直接声明边；attributes/methods 是声明语法派生缓存。
  * 如果派生缓存缺属性或缺 JSDoc，先看 declarationRelations 找到链路下一跳，再到 semantic-gaps 看断在哪个源声明。
@@ -33,24 +44,28 @@ export function attributesFromObjectSchema(command: ObjectSchemaAttributesComman
   const { context, sourceFile, className } = site
   const syntaxAttributes = typeNodeAttributes({ site, typeNode })
   const properties = projectCommonObjectProperties(schema)
-  if (syntaxAttributes.length > 0) return syntaxAttributes.map(attribute => {
+  const declared = syntaxAttributes.map(attribute => {
     const property = properties[attribute.name]
     return property === undefined ? attribute : {...attribute, schema: property}
   })
-  if (methodsFromTypeNode({ site, typeNode }).length > 0) return []
+  if (declared.length && !(ts.isIntersectionTypeNode(typeNode) && typeNode.types.some(isInferredReturn)
+    && typeNode.types.every(part => isInferredReturn(part) || ts.isTypeLiteralNode(part)
+      || transparentTypeReferenceArgument(part, sourceFile) !== undefined))) return declared
+  if (methodsFromTypeNode({ site, typeNode }).length > 0) return declared
 
   if (schema === true || schema === false || typeof schema !== 'object' || Array.isArray(schema)) {
-    return []
+    return declared
   }
   if (schema.properties === undefined) {
-    return []
+    return declared
   }
 
   const required = new Set(
     Array.isArray(schema.required) ? schema.required.map(String) : [],
   )
   const file = sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot))
-  return Object.entries(schema.properties).map(([propertyName, propertySchema]) => ({
+  const known = new Set(declared.map(attribute => attribute.name))
+  const inferred = Object.entries(schema.properties).filter(([name]) => !known.has(name)).map(([propertyName, propertySchema]) => ({
     name: propertyName,
     schema: propertySchema,
     readable: true,
@@ -64,6 +79,7 @@ export function attributesFromObjectSchema(command: ObjectSchemaAttributesComman
       declarationKind: 'typeAlias',
     }),
   }))
+  return [...declared, ...inferred]
 }
 
 export function typeNodeAttributes(command: TypeNodeAttributesCommand): AttributeMeta[] {

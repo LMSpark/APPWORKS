@@ -1,7 +1,8 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/data-space-model-binding
+ * @module @spark-appworks/spark-data:query/formal-owner/model/model-binding
  * 职责：正式模型首次绑定时选择来源分页读取或服务命令模式。
  * 边界：读取适配只消费原正式读取结果，不提供保存能力或权限构造入口。
+ * AI用途：核对首次绑定采用的读取或命令模式，避免把只读来源当成可提交模型。
  */
 import type {DataView} from '../../../data-view/data-view'
 import type {DataRow, QueryParams} from '../../../types'

@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-adopt
+ * 职责：按修订号接纳场景定义和重建后的视图状态。
+ * 边界：旧预览不能覆盖后续修改。
+ * AI用途：接纳保存结果前对照预览文本、原修订和当前文件。
+ */
 import {ScenarioDefinitionRecords, type ScenarioViewFile} from '@spark-appworks/spark-project-model'
 import * as SparkData from '@spark-appworks/spark-data'
 import type { PageDataSpaceViewState, SessionAdopt, ViewDesignOptions } from '../view-design-types'
@@ -6,6 +12,7 @@ import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceCascadeMetadata } from '../cascade-metadata'
 import type { DesignSessionState } from './design-session-state'
 
+/** 通过原会话核对文件版本、挂接新定义并刷新关联状态。 */
 export type DesignSessionAdoptHost = Readonly<{
   assertOwner(): void
   assertLive(): void

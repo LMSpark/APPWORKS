@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/data-space/assembler
- * 职责：将单场景视图配置与正式模型、关系装配为独立 DataSet。边界：场景文件不覆盖模型字段，每个命名视图绑定既有 query/save owner；AI 可用此入口装配 PageRuntime 的场景空间。
+ * 职责：将单场景视图配置与正式模型、关系装配为独立 DataSet。
+ * 边界：场景文件不覆盖模型字段，每个命名视图绑定既有 query/save owner。
+ * AI用途：按场景建立独立 DataSet，命名视图复用正式模型的读写执行器。
  */
 import type { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
@@ -16,6 +18,7 @@ import {registerBlueprintNavigationModelRules} from '../resources/system/project
 
 /** readModel 返回的正式模型定义，持有模型身份及规范输出字段。 */
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+/** 装配正式场景所需的空间标识与名称，名称仅用于展示。 */
 type FormalSpace = Readonly<{dataSpaceId: string; name: string}>
 type FormalModelBindingInput = Readonly<{
  dataSet: DataSet

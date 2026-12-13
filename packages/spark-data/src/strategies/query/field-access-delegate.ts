@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query/field-access-delegate
  * 职责：把当前正式查询的字段读写与行动作权限呈现为 DataView 的双通道合同（新行/既有行/子行新增草稿/本地配置）。
  * 边界：只消费原查询 owner 已给出的结果权限，不授予权限、不查询、不保存；不持有查询结果、新增登记或计算令牌，只经 QueryFieldAccessHost 读取。
+ * AI用途：核对既有行和新增草稿分别使用的读取、写入和动作许可。
  */
 
 import type { DataTable } from '../../data-table'
@@ -53,6 +54,7 @@ type QueryNewRowAccessInput = Readonly<{
 
 /** 当前查询的字段访问与动作状态委托；不含状态。 */
 export class QueryFieldAccessDelegate {
+  /** 从宿主读取本次查询和草稿身份，每次按目标字段或动作取得访问状态。 */
   constructor(private readonly host: QueryFieldAccessHost) {}
 
   newRowFieldAccess(field: string): DataViewFieldAccess {

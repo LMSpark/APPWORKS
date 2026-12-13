@@ -1,10 +1,10 @@
 <!--
 @module app:views/platform/login/tenant-registration-drawer
-职责：右侧抽屉内以标准组件编辑注册租户命令行；保存、取消与结果未知时的管理员登录核验复用公共单记录生命周期。
-边界：不创建数据实例、不直接调用认证接口；结果未知时不能关闭或重提；明确失败后通知宿主改开新命令行，回执由宿主读取。
+职责：右侧抽屉内以标准组件编辑注册租户命令行；保存、取消与结果未知时的管理员待核状态复用公共单记录生命周期。
+边界：不创建数据实例、不直接调用认证接口；结果未知时可收起但不能重提；明确失败后通知宿主改开新命令行，回执由宿主读取。
 -->
 <template>
-  <RendererDrawer :model-value="true" :data-view-key="dataViewKey" title="注册租户" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">
+  <RendererDrawer :model-value="!minimized" :data-view-key="dataViewKey" title="注册租户" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">
     <RendererForm :data-view-key="dataViewKey" data-member="currentRow" :context-row-id="recordId" :grid-columns="1" :auto-columns="false"
       :show-data-view-meta="false" :form-props="{labelPosition: 'top'}">
       <FieldText field="domainKey" label="四级域名标识" placeholder="如 NewApp" prefix-icon="Postcard" :readonly="locked" />
@@ -20,10 +20,11 @@
     <VerificationCodeButton :data-view-key="codeDataViewKey" :disabled="locked" :request="{enterpriseName: value('domainKey'),
       channel: value('channel'), account: value('verificationAccount'), scene: 'REGISTER_ENT'}" />
     <p v-if="error || shownRejection" class="registration-drawer__error" role="alert">{{ error || shownRejection }}</p>
-    <p v-if="ownUnconfirmed" role="status">租户注册结果尚未确认；核验会用管理员账号和密码尝试登录，不会重复注册。</p>
+    <p v-if="ownUnconfirmed" role="status">租户注册结果尚未确认。请联系平台核对原申请。返回登录不会重新提交，也无法确认原注册。</p>
     <template #footer>
       <RendererButton label="取消" :disabled="busy || ownUnconfirmed" @click="cancel" />
-      <RendererButton :label="ownUnconfirmed ? '核验注册结果' : '注册租户'" button-type="primary"
+      <RendererButton v-if="ownUnconfirmed" label="返回登录" :disabled="busy" @click="emit('minimize')" />
+      <RendererButton v-else label="注册租户" button-type="primary"
         :disabled="busy || foreignRecovery || recoveryEnded" @click="submit" />
     </template>
   </RendererDrawer>
@@ -36,8 +37,8 @@ import VerificationCodeButton from './verification-code-button.vue'
 const {PAGE_RUNTIME, FieldSelect, FieldText, RendererButton, RendererDrawer, RendererForm, useDataViewRecordEditing, useSparkComponent} = Components
 
 /** dataViewKey/recordId 为注册租户命令行；codeDataViewKey 为发送验证码命令视图；rejection 为上一命令行的明确失败。 */
-const props = defineProps<{dataViewKey: string; recordId: string | number; codeDataViewKey: string; rejection?: string}>()
-const emit = defineEmits<{finish: [result: DataViewRecordEditingFinish]; rejected: [reason: string]}>()
+const props = defineProps<{minimized: boolean; dataViewKey: string; recordId: string | number; codeDataViewKey: string; rejection?: string}>()
+const emit = defineEmits<{minimize: []; finish: [result: DataViewRecordEditingFinish]; rejected: [reason: string]}>()
 const channelOptions = [{label: '手机号', value: 'MOBILE'}, {label: '邮箱', value: 'EMAIL'}]
 const shownRejection = ref(props.rejection ?? '')
 const {sparkConsume} = useSparkComponent({type: 'tenant-registration-drawer'})

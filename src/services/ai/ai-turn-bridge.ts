@@ -2,6 +2,7 @@
  * @module app:services/ai-turn-bridge
  * 职责：把 spark-ai 的本地工具循环语义映射到 lowcode-jdk17 Agent turn 与 SSE 合同。
  * 边界：Agent、会话和模型配置由 lowcode 后端持有；前端只执行已注册的前端工具并回传结果。
+ * AI用途：追踪请求受理、实时事件与前端工具回执分别对应哪一轮对话。
  */
 
 import type {
@@ -58,6 +59,7 @@ type PendingContinuation = Readonly<{
   collector: LowcodeTurnCollector
 }>
 
+/** 一轮代理请求的总时限、空闲时限及请求被接受后的通知。 */
 export type AiAgentTurnBridgeOptions = Readonly<{
   timeoutMs?: number
   idleTimeoutMs?: number

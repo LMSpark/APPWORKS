@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/project/blueprint-saved-data-set
  * 职责：从已登记的目录场景装配已保存蓝图模型，读取完成后释放临时 DataSet。
+ * 边界：不复用编辑工作区的待保存行，不向外保留已释放的视图。
+ * AI用途：查询已保存定义时使用临时场景，读取结束前取出所需结果。
  */
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {resolveSystemScenarioResource} from '@/registries/system-scenario-registry'

@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-data-space-impact
  * 职责：从已装载的蓝图行准备数据空间影响范围。
  * 边界：不持有 DataView，不查询。祖先补读和字段可见性由调用方传入。
+ * AI用途：变更数据空间前定位已加载行中的引用，避免将局部结果当作完整清单。
  */
 import type { DataRow } from '@spark-appworks/spark-data'
 

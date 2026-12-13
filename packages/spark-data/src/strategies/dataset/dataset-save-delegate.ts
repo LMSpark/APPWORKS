@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-delegate
  * 职责：单个 DataSet 的保存协调者——独占 DataSetSaveState，装配范围、日志、核验、事务与执行五个子委托并连接它们的协作关系。
  * 边界：不实现保存语义本身；依赖方向固定为 scope ← journal ← verification ← execution，事务委托只被执行委托使用，无环。
+ * AI用途：沿数据集保存入口定位范围、执行、日志与核验之间的交接。
  */
 
 import { DataSetSaveExecutionDelegate } from './dataset-save-execution-delegate'

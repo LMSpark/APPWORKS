@@ -1,3 +1,9 @@
+/**
+ * @module app:services/project/navigation/project-navigation-guard
+ * 职责：协调应用访问、默认落点、导航提交与失败恢复。
+ * 边界：路由仅用于寻址，入口许可取自当前登录人的正式查询。
+ * AI用途：核对直链、默认应用与切域时如何保留已提交路由。
+ */
 import { getDynamicRouter, getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import { isNavigationFailure, NavigationFailureType, START_LOCATION, type NavigationFailure, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
 import { hasLowcodeSession, lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
@@ -14,9 +20,12 @@ import {
 } from '@/platform-adapters/application-access/application-scope'
 import { recoverCommittedHistoryEntry } from '@/services/application-entry/application-history-recovery'
 
+/** 导航守卫解析目标、检查当前路由和执行跳转所需的路由能力。 */
 type NavigationRouter = Pick<Router, 'resolve' | 'options' | 'push' | 'replace' | 'currentRoute' | 'afterEach' | 'onError'>
+/** 进入默认落点时使用的当前路由读取与替换入口。 */
 type DefaultLandingRouter = Pick<NavigationRouter, 'replace' | 'currentRoute'>
 
+/** 导航守卫使用的路由、公共入口、启动条件和恢复回调。 */
 type ProjectNavigationGuardOptions = {
   /** 在当前路由注册表解析恢复目标，确认其仍有实际匹配记录。 */
   router: NavigationRouter
@@ -47,8 +56,10 @@ type CatalogRecoveryInput = Readonly<{
   failures: [unknown, ...unknown[]]
   catalogCurrent?: (() => void) | undefined
 }>
+/** 跳转前再次检查企业配置的默认应用是否仍有效的函数。 */
 type VerifyConfiguredDefault = () => void | Promise<void>
 type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
+/** 按目标应用标识及当前调用条件确定首页的参数。 */
 type ApplicationHomeOptions = Readonly<{projectId: string} & (
   {mode: 'push'; businessHomeOnly: boolean; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
 )>
@@ -118,6 +129,7 @@ export function pushApplicationBusinessHome(router: NavigationRouter, projectId:
   return guard.navigateApplicationHome({projectId, mode:'push', businessHomeOnly:true, assertSourceCurrent})
 }
 
+/** 协调企业会话、应用入口与页面切换，保留已提交路由供失败恢复。 */
 export class ProjectNavigationGuard {
   private activeNavigation: AbortController | null = null
   private resolvingNavigation: RouteSubmission | undefined
@@ -132,6 +144,7 @@ export class ProjectNavigationGuard {
   private readonly deniedApplicationRoutes = new WeakSet<RouteLocationNormalized>()
   private readonly prepared = new WeakMap<RouteLocationNormalized, NavigationLocation & { isCurrent: () => boolean }>()
 
+  /** 接入当前路由器及登录、目标解析和失败恢复策略。 */
   public constructor(private readonly options: ProjectNavigationGuardOptions) {}
 
   /**
@@ -564,7 +577,7 @@ export class ProjectNavigationGuard {
       assertPendingRoute()
       return location
     }
-    const message = request.mode === 'push' ? '目标应用没有当前用户获准的业务首页' : '企业默认应用没有当前用户获准的业务首页，已进入应用列表'
+    const message = request.mode === 'push' ? '目标应用没有当前用户获准的业务首页' : '企业默认应用没有当前用户获准的业务首页，请从应用列表选择'
     throw new AggregateError(unavailable, unavailable.length === 1 ? `${message}。${unavailable[0]?.message}` : message)
   }
 

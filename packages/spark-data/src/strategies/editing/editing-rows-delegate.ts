@@ -2,8 +2,10 @@
  * @module @spark-appworks/spark-data:strategies/editing/editing-rows-delegate
  * 职责：编辑态 patch 缓冲、检查点、应用与丢弃；不替代 dirtyTracking 或查询保存回执编排。
  * 边界：不直接改写 rows；apply 经宿主 editRowById 进入脏追踪管线。
+ * AI用途：核对编辑缓冲何时转入脏追踪，以及原查询失效后为何不能恢复旧检查点。
  */
 
+import { queryContextIdentity } from '../../data-view/data-view-query-replacement'
 import { DataFieldMember, type DataFieldMemberEdit, type DataFieldMemberRef } from '../../core/data-field-member'
 import type {
   CrudResult, DataColumn, DataRow, DataViewApplyEditingRowsResult,
@@ -39,6 +41,7 @@ type EditingRowsHost = Readonly<{
   readonly getPkKey: (row: DataRow) => string | number | undefined
 }>
 
+/** 编辑检查点保留的原始行和局部修改，用于恢复指定字段。 */
 type EditingDraftState = Readonly<{original: DataRow | undefined; patch: Partial<DataRow> | undefined}>
 
 /** 编辑态行缓冲委托。 */
@@ -47,6 +50,7 @@ export class EditingRowsDelegate {
   private readonly applyingEditingIds = new Map<string | number, {patch: Partial<DataRow>; appliedRow?: DataRow}>()
   private readonly editingOriginalRows = new Map<string | number, DataRow>()
 
+  /** 绑定当前视图的查询、行定位与编辑入口，让缓冲应用沿原视图的编辑管线执行。 */
   constructor(private readonly host: EditingRowsHost) {}
 
   assertEditingApplyIdle(ids?: ReadonlyArray<string | number>): void {
@@ -214,7 +218,7 @@ export class EditingRowsDelegate {
       throw new Error('DATA_VIEW_CHECKPOINT_SCOPE: 检查点需要真实行和非主键字段')
     }
     const query = this.host.currentQueryResult()
-    const context = JSON.stringify(this.host.getQueryContext())
+    const context = queryContextIdentity(this.host.getQueryContext())
     const baseline = {...row}
     const captured = {...this.editingPatches.get(id)}
     const creating = this.host.isPendingCreate(id)
@@ -226,7 +230,7 @@ export class EditingRowsDelegate {
       if (this.host.isMutating() || this.host.getRequestState() === RequestState.Loading
         || this.host.isPendingCreate(id) !== creating
         || this.host.hasDirtyPendingChanges(id) && !creating
-        || this.host.currentQueryResult() !== query || JSON.stringify(this.host.getQueryContext()) !== context || current !== row
+        || this.host.currentQueryResult() !== query || queryContextIdentity(this.host.getQueryContext()) !== context || current !== row
         || Object.keys(current).length !== Object.keys(baseline).length
         || Object.entries(baseline).some(([key, value]) => !Object.is(current[key], value))) {
         throw new Error('DATA_VIEW_CHECKPOINT_STALE: 查询或原行已变化，不能恢复旧编辑')
@@ -391,7 +395,7 @@ export class EditingRowsDelegate {
     const targets = [...new Set(ids ?? [...this.editingPatches.keys()])]
     this.assertEditingApplyIdle(targets)
     const query = this.host.currentQueryResult()
-    const context = JSON.stringify(this.host.getQueryContext())
+    const context = queryContextIdentity(this.host.getQueryContext())
     const captures = targets.flatMap(id => {
       const patch = this.editingPatches.get(id)
       return patch && Object.keys(patch).length ? [{id, patch: {...patch}, row: this.host.getRowById(id),
@@ -406,7 +410,7 @@ export class EditingRowsDelegate {
       const execution = this.applyingEditingIds.get(id)
       try {
         this.host.assertResultWritable()
-        if (this.host.currentQueryResult() !== query || JSON.stringify(this.host.getQueryContext()) !== context
+        if (this.host.currentQueryResult() !== query || queryContextIdentity(this.host.getQueryContext()) !== context
           || this.host.getRowById(id) !== row
           || this.host.isPendingCreate(id) !== creating || this.host.pendingDeleteHas(id) !== deleting) {
           throw new Error('DATA_VIEW_EDITING_APPLY_STALE: 原查询或目标行已变化')
@@ -428,7 +432,7 @@ export class EditingRowsDelegate {
         // remains in the original overlay, including an explicit return to baseline.
         const current = !this.host.isDestroyed() && !this.host.isDisposing() ? this.host.getRowById(id) : undefined
         if (current && current === execution?.appliedRow && this.host.currentQueryResult() === query
-          && JSON.stringify(this.host.getQueryContext()) === context
+          && queryContextIdentity(this.host.getQueryContext()) === context
           && this.host.isPendingCreate(id) === creating && this.host.pendingDeleteHas(id) === deleting) {
           const remaining = Object.fromEntries(Object.entries(this.editingPatches.get(id) ?? {})
             .filter(([field, value]) => !Object.is(current[field], value)))

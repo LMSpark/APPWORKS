@@ -52,7 +52,7 @@ import {
   SparkComponentRenderer,
   useSparkPageComponent,
 } from '../../../../internal'
-import { PAGE_HOST_COMMAND_READY } from '../../../../../core/capability-keys'
+import { PAGE_HOST_COMMAND_READY, PAGE_INPUTS } from '../../../../../core/capability-keys'
 import { resolveButtonStyle } from '../../../../../page/actions/index'
 import type { RButtonProps } from './RendererButton.props'
 import { usePermission } from '../../../../../permission'
@@ -135,6 +135,7 @@ const { hasBuiltinAction, actionDescriptor, hostActionDisabled, executeAction } 
     getPageService: () => sparkConsume(PAGE_SERVICE),
     getRouter: () => null,
     ...(sparkConsume(PAGE_HOST_COMMAND) ? {invokeHostCommand: sparkConsume(PAGE_HOST_COMMAND)!} : {}),
+    ...(sparkConsume(PAGE_INPUTS) ? {getPageInputs: sparkConsume(PAGE_INPUTS)!} : {}),
     ...(sparkConsume(PAGE_ROUTE_QUERY) ? {getRouteQuery: sparkConsume(PAGE_ROUTE_QUERY)!} : {}),
   }),
   warn: (msg) => logger.warn(msg),

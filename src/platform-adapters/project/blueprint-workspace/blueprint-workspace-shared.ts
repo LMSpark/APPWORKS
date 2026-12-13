@@ -2,6 +2,7 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-shared
  * 职责：蓝图工作区主类与各协作者共用的正式模型常量与无状态判定。
  * 边界：不持有状态，不读写 DataView。
+ * AI用途：比较正式模型与节点字段时沿用工作区的统一判定规则。
  */
 
 export const BLUEPRINT_WORKSPACE_MODEL_NAME = 'Base_NavigationInfo'

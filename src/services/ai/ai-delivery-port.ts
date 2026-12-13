@@ -21,7 +21,11 @@ export type AiDeliveryArtifact = Readonly<{
 export type AiDeliveryResult = Readonly<{
   requestId?: string
   pageId?: string
+  /** 页面 AI 交付对应的蓝图入口 */
+  nodeId?: string
   scenarioId?: string
+  /** 原场景 DataSet 实际准备的批次，供原次核对，不能据此判断已保存。 */
+  scenarioBatchId?: string
   /** 交付模式（手动或自动）。 */
   mode: AiDeliveryMode
   /** 交付最终状态。 */

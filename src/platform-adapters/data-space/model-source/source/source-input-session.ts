@@ -1,6 +1,8 @@
 /**
  * @module lowcode/data-space/model-source/source/source-input-session
  * 职责：正式来源入参 ValueFun 编辑与原生批次提交（无独立命令类 FSM）。
+ * 边界：仅维护当前模型的正式入参，不替运行时提供实参。
+ * AI用途：修改来源参数取值函数时先核对引用目录，再按原批确认实际更新字段。
  */
 import {DataViewFilter, RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
@@ -8,8 +10,10 @@ import {LowcodeDataSpaceFieldValue} from '../field/field-value'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 
+/** 区分来源入参未提交、处理中、结果未知与待回读。 */
 export type SourceInputStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
+/** 核验参数编辑上下文并通知实际分派。 */
 export type SourceInputLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void
@@ -17,6 +21,7 @@ export type SourceInputLifecycle = Readonly<{
   refreshDirectory?(): Promise<void>
 }>
 
+/** 关联正式入参视图与取值函数编辑范围。 */
 export type SourceInputHost = {
   readonly fieldId: string
   readonly view: DataView
@@ -34,6 +39,7 @@ export type SourceInputHost = {
 
 const hostByHandle = new WeakMap<SourceInputHandle, SourceInputHost>()
 
+/** 用原元数据集和空间键建立来源入参编辑上下文。 */
 export type SourceInputHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -132,6 +138,7 @@ export function sourceInputRead(host: SourceInputHost) {
     writable: host.view.fieldAccess(row, 'ValueFun').write === 'allowed' && host.view.editActionState(row) === 'enabled'}
 }
 
+/** 在目标空间核对指定参数名与待保存的取值配置。 */
 export type SourceInputValidateValueInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -307,6 +314,7 @@ export function sourceInputPrepareReloadBatch(owners: readonly SourceInputHandle
   }
 }
 
+/** 提供来源入参编辑状态、回执检查和提交核验入口。 */
 export type SourceInputHandle = {
   getState(): ReturnType<typeof sourceInputGetState>
   hasInvalidReceipt(): boolean

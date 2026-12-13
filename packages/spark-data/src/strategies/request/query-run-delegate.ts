@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/query-run-delegate
  * 职责：视图级加载编排：解析父依赖与级联输入、合并过滤，再经 loadFromServer 读取；独占进行中的 requestData Promise。
  * 边界：不持有请求代次、结果与查询 owner；这些经 QueryRequestHost 读取，写入各走一个窄宿主方法。
+ * AI用途：追踪父依赖、级联输入与筛选条件进入加载请求的顺序。
  */
 
 import { toErrorMessage } from '@spark-appworks/spark-utils'
@@ -24,6 +25,7 @@ export class QueryRunDelegate {
   /** requestData() 进行中的 Promise（用于并发调用复用，避免丢弃后续请求） */
   #pendingRequestData: Promise<number> | null = null
 
+  /** 连接当前请求宿主与加载委托，供查询条件就绪后派发。 */
   constructor(
     private readonly host: QueryRequestHost,
     private readonly scope: QueryScopeDelegate,

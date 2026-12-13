@@ -1,14 +1,16 @@
 /**
  * @module app:lowcode/resources/system/platform-auth/runtime-bindings
  * 职责：为登录公开场景绑定企业目录投影与登录、注册、注册租户、发送验证码命令。
- * 边界：只核本次配置的表键与资源身份，执行全部交给 PlatformAuthResource；不创建表、草稿或页面 owner。
+ * AI用途：核对公开登录的企业目录和四个命令是否共用本次装配的唯一场景实例。
+ * 边界：核对表键、资源身份及视图归属，执行全部交给 PlatformAuthResource；不创建表、草稿或页面 owner。
  */
 import { PlatformAuthResource } from '@/platform-adapters/api'
-import type {DataView} from '@spark-appworks/spark-data'
+import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 
+/** 本次公开配置、认证资源及宿主提供的实例有效性检查。 */
 type Input = Readonly<{config: ScenarioViewConfig; resource: PlatformAuthResource; assertCurrent: () => void}>
 type CommandKey = 'login' | 'userRegistration' | 'enterpriseRegistration' | 'verificationCode'
 
@@ -35,11 +37,19 @@ export function createPlatformAuthBindings(input: Input): Required<Pick<LowcodeD
     || Object.entries(commandTables).some(([name, key]) => !identity(name, 'command', PlatformAuthResource.resources[key]))) {
     throw new Error('PLATFORM_AUTH_BINDING: 登录场景的表或资源身份不符')
   }
+  let instance: DataSet | undefined
   const own = (view: DataView, tableName: string): DataView => {
     assertCurrent()
-    if (view.dataSet?.scenarioId !== config.scenarioId || view.viewId !== 'default' || view.dataTable?.tableName !== tableName) {
+    if (view.destroyed) throw new Error('PLATFORM_AUTH_BINDING: 登录场景视图已释放')
+    const dataSet = view.dataSet
+    const table = view.dataTable
+    if (!dataSet || dataSet.destroyed || dataSet.scenarioId !== config.scenarioId
+      || (instance !== undefined && instance !== dataSet) || dataSet.getView(tableName, 'default') !== view
+      || view.viewId !== 'default' || table?.tableName !== tableName || table.modelBinding
+      || table.resourceType === undefined || table.resourceId === undefined || !identity(tableName, table.resourceType, table.resourceId)) {
       throw new Error(`PLATFORM_AUTH_BINDING: ${tableName} 视图不属于本次登录场景`)
     }
+    instance = dataSet
     return view
   }
   return {

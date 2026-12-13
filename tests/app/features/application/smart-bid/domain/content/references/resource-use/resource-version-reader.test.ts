@@ -41,9 +41,12 @@ it('shows only the requested original metadata and suppresses unauthorized prove
    throw Error('TEST_RESOURCE_HISTORY_REQUIRED')
   const historyRow=history.rows[0]
   if(!historyRow)throw Error('TEST_RESOURCE_HISTORY_ROW_REQUIRED')
+  const loaded=await page.invoke('bid.resources.readHistory',{useLoadedResult:true},signal)
+  expect(history.rows[0]).toBe(historyRow)
+  if(!('readVersion' in loaded))throw Error('TEST_LOADED_HISTORY_REQUIRED')
   const historyKey=history.getPkKey(historyRow)
   if(typeof historyKey!=='string'&&typeof historyKey!=='number')throw Error('TEST_RESOURCE_HISTORY_KEY_REQUIRED')
-  await expect(historyResult.readVersion(historyKey,historyRow)).resolves.toMatchObject({
+  await expect(loaded.readVersion(historyKey,historyRow)).resolves.toMatchObject({
    state:'READ',versionId:'VER-ID',attachmentCount:1,
   })
   await expect(historyResult.readVersion(historyKey,{...historyRow,version:'OTHER'}))
@@ -60,6 +63,7 @@ it('shows only the requested original metadata and suppresses unauthorized prove
   await expect(page.invoke('bid.resources.readVersion',{version:'V1'},signal)).rejects.toThrow('DATA_VIEW_READ_ROW')
   historyCount=3
   await expect(page.invoke('bid.resources.readHistory',{},signal)).rejects.toThrow('BID_RESOURCE_HISTORY_INCOMPLETE')
+  await expect(page.invoke('bid.resources.readHistory',{useLoadedResult:true},signal)).rejects.toThrow('BID_RESOURCE_HISTORY_INCOMPLETE')
  }finally{ds.destroy()}
 })
 

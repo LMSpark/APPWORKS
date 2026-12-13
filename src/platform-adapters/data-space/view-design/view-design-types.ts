@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/view-design-types
+ * 职责：声明设计宿主、视图选择、装配与接纳输入。
+ * 边界：表键、模型键、文件资源键和场景键各自独立。
+ * AI用途：传递设计选择时明确命名视图及所属模型或文件资源。
+ */
 import type { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { ScenarioViewConfig, ProjectBlueprintTreeData, ProjectWorkspace, ScenarioDefinitionResource } from '@spark-appworks/spark-project-model'
@@ -8,10 +14,13 @@ import type { LowcodeDataSpaceQueryPreview } from './preview/query-preview'
 import type { ArrayDefinitionChange } from '../model-source/array/array-session'
 import type { SourceContractChange } from '../model-source/source/model-source-edit-session'
 
+/** 运行计划文件写入尚需跟踪的阶段，包括待处理、延后与重试。 */
 export type RuntimeDataSetPlanStatus = Exclude<SparkData.DataViewSourceWriteAttemptStatus['state'], 'confirmed' | 'not-applied'>
   | 'pending' | 'deferred' | 'retry'
 
+/** 由正式模型读取接口返回的完整设计描述。 */
 export type DesignSessionFormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+/** 场景定义的文本、配置、修订与保存状态，保留原次提交文本。 */
 export type PageDataSpaceViewState = Readonly<{
   scenarioId: string
   text: string
@@ -22,7 +31,9 @@ export type PageDataSpaceViewState = Readonly<{
   saveStatus: 'idle' | 'pending' | 'unknown'
   submittedText: string | null
 }>
+/** 按场景、模型键和注册名定位正式模型。 */
 export type PageDataSpaceViewModelInput = Readonly<{ scenarioId: string; modelId: string; modelName: string }>
+/** 在指定场景内同时标明表键、正式模型和命名视图。 */
 export type PageDataSpaceViewSelection = Readonly<{
   scenarioId: string
   tableName: string
@@ -31,6 +42,7 @@ export type PageDataSpaceViewSelection = Readonly<{
   viewId: string
 }>
 
+/** 以场景配置、原元数据及可选执行器约束本次装配。 */
 export type ViewDesignAssembleInput = Readonly<{
   scenarioId: string
   config: ScenarioViewConfig
@@ -41,6 +53,7 @@ export type ViewDesignAssembleInput = Readonly<{
   modelScope?: string
 }>
 
+/** 项目工作区为设计和预览注入的模型读取、装配与资源能力。 */
 export type ViewDesignOptions = Readonly<{
   workspace: ProjectWorkspace
   /** 已注册并提供 executor 的 file resource；新绑定校验/预览与正式运行共用同一适配器。 */
@@ -61,9 +74,11 @@ export type ViewDesignOptions = Readonly<{
   assertScope(): void
 }>
 
+/** 当前空间内的表键、命名视图和正式模型身份。 */
 export type SessionSelection = Omit<PageDataSpaceViewSelection, 'scenarioId'>
 /** 选定模型下的命名视图；数据库使用正式模型身份，文件使用原生表键与资源身份，二者不可混用。 */
 export type NativeViewSelection = SessionSelection | Readonly<{tableName: string; viewId: string; fileResourceId: string}>
+/** 用预期修订和预览文本核对本次可接纳的定义。 */
 export type SessionAdopt = Readonly<{
   expectedRevision: number
   previewText: string | null
@@ -101,6 +116,7 @@ export type SessionBindingRemoval = Readonly<Pick<SessionSelection, 'tableName'>
   /** 预览确认时的完整文件原文；与当前草稿不同则拒绝解除。 */
   expectedText: string
 }>
+/** 将目标空间、元数据实例、定义资源和设计宿主绑定到一次会话。 */
 export type DesignSessionConstruction = Readonly<{
   targetId: string
   metadataDataSet: SparkData.DataSet
@@ -109,6 +125,7 @@ export type DesignSessionConstruction = Readonly<{
   definitionResource: ScenarioDefinitionResource
   blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection']
 }>
+/** 指定目标模型和变更前后名称，准备受影响的配置调整。 */
 export type PrepareModelConfigurationChangeInput = Readonly<{
   modelId: string
   before: string
@@ -117,6 +134,7 @@ export type PrepareModelConfigurationChangeInput = Readonly<{
   sourceChange?: SourceContractChange
 }>
 
+/** 提供命名视图与模型两种独立预览入口。 */
 export type LowcodeDataSpaceViewDesignHost = Readonly<{
   openPreview(
     input: NativeViewSelection & {scenarioId: string},

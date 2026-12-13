@@ -129,9 +129,9 @@ researchDigest绑定源码事实；planDigest绑定目标、范围和验证；sc
 
 检查状态为passed/failed/not-run/pre-existing-failure/introduced-failure。没有可比较同范围基线只能标failed；任一必须检查未运行，整体不得passed。审查优先业务正确性、权限副作用、数据流、owner旁路、导出与回归，不用风格偏好填finding。
 
-## 分阶段目标与目录
+## 治理工具与证据等级
 
-W1互斥路由 -> W2计划/批准摘要 -> W3页面与场景蓝图 -> W4既有gate接入 -> W5验证报告 -> W6交付授权 -> W7按对象语义提交/读回（数据空间经SPARK data） -> W8蓝图交付 -> W9闭集治理工具 -> W10中断恢复E2E。
+工作分解见[03-02-03-02 生成可审查候选](../notes/plan-tree/03-02-03-02-ai-candidates.md)。下列接口只表示设计边界。
 
 逻辑目标目录可分contracts/lifecycle/page/scenario/quality/delivery、governance、routing、tools；这不是已批准新增文件清单。治理工具可为workflow_query/guide/validate/status/invoke；validate不隐式执行，invoke不自动获得Delivery权。
 

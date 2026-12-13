@@ -4,6 +4,7 @@ import { resolve } from 'node:path'
 
 import { auditDraft2020Schema, type StandardJsonSchemaObject } from '@spark-appworks/spark-json-document'
 
+import { projectDtsFileProjection } from '../../class-model/class-model/declaration/project-from-declarations'
 import { projectDtsRootFilesToJsonSchemas } from '../../class-model/class-model/schema/class-model-to-json-schema'
 
 const cacheDir = resolve(__dirname, '../../../../../cache')
@@ -30,6 +31,23 @@ function findSchema(
 describe('projectDtsRootFilesToJsonSchemas', () => {
   afterAll(() => {
     rmSync(TMP_DIR, { recursive: true, force: true })
+  })
+
+  it.each(['ReturnType<typeof workspace>', 'Awaited<ReturnType<typeof list>>[number]'])('keeps inferred members of %s beside a documented field', expression => {
+    const absolutePath = writeDts('review.d.ts', `
+      declare function workspace(): { projectId: string; removed: string; review: string }
+      declare function list(): Promise<Array<ReturnType<typeof workspace>>>
+      export type Review = Omit<${expression}, 'review' | 'removed'> & {
+        /** Original request only. */
+        readonly review: string
+      }
+    `)
+    const model = projectDtsFileProjection({repoRoot: TMP_DIR, absolutePath}).models['Review']
+    if (model?.declarationKind !== 'typeAlias') throw new Error('missing Review')
+    const fields = model.typeAlias.members.attributes
+    expect(fields.map(field => field.name).sort()).toEqual(['projectId', 'review'])
+    expect(fields.find(field => field.name === 'review')).toMatchObject({writable:false, jsdoc:expect.stringContaining('Original request')})
+    expect(model.typeAlias.declarationRelations).toHaveLength(2)
   })
 
   it('maps a class with required and optional properties', () => {

@@ -924,6 +924,18 @@ restoreSnapshot(selector: DataSetSnapshotSelector, options?: DataSetHistoryListO
     return new DataSet({ dataSetName: 'PageDataSet', tables })
   }
 
+  /**
+   * 为待提交的原视图行捕获本地草稿校验，不创建保存批次或复制授权。
+   * 工作区释放、替换视图、撤销再重写同值或出现待核回执后，调用方应重新核对。
+   */
+  capturePendingRowDraft(view: DataView, id: string | number): () => boolean {
+    const pending = () => !this.destroyed && !view.destroyed && this.getView(view.tableName, view.viewId) === view
+      && !view.hasUnconfirmedSave && (view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id))
+    if (!pending()) throw Error('DATA_SET_DRAFT_MISSING: 缺少本空间原视图的待提交草稿')
+    const matches = this.saveDelegate.journal.captureSaveJournalDraft(view, [id])
+    return () => pending() && matches()
+  }
+
   /** Parse the backend-owned independent Dataset Plan and materialize a native DataSet. */
   static fromRuntimeDataSetPlan(raw: string, options: CompileRuntimeDataSetPlanOptions & Readonly<{expectedScenarioId?: string}> = {}): DataSet {
     const plan = parseRuntimeDataSetPlanFile(raw, options.expectedScenarioId)

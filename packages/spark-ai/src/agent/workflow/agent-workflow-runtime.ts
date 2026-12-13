@@ -26,24 +26,29 @@ import type {
 } from './agent-workflow-definition'
 import { assertAgentWorkflowDefinition } from './agent-workflow-validation'
 
+/** 宿主解析执行模块后用于创建业务实例的构造签名。 */
 export type AgentWorkflowModuleConstructor<TInstance> = new (...args: never[]) => TInstance
 
+/** 解释工作流时提供模型知识的服务入口。 */
 export type AgentWorkflowRuntimeKnowledge = Readonly<{
   provider: ClassModelKnowledgeProvider
 }>
 
+/** 工具调用前的放行结论、拒绝原因与修正建议。 */
 export type AgentWorkflowRuntimeGateResult = Readonly<{
   ok: boolean
   reason?: string
   fix?: string
 }>
 
+/** 提供编辑器来源、待检查规则与调用选项的检查请求。 */
 export type AgentWorkflowRuntimeGateCommand = Readonly<{
   editorSource: string
   rules: readonly AgentWorkflowNodeGateRule[]
   options: AiAgentBeforeFunctionCallOptions
 }>
 
+/** 将提示模板、条件提示和实际输入交给宿主插值的参数。 */
 export type AgentWorkflowRuntimeSystemPromptCommand = Readonly<{
   editorSource: string
   template: string
@@ -51,6 +56,7 @@ export type AgentWorkflowRuntimeSystemPromptCommand = Readonly<{
   input: JsonParams
 }>
 
+/** 由宿主注入的清单解析、模块登记、实例定位、知识和检查能力。 */
 export type AgentWorkflowRuntimeBindings<TInstance> = Readonly<{
   manifestUrlResolver: (ref: string) => string
   /** 宿主允许的可执行类白名单，键为 `moduleSpecifier#exportName`；definition 不能据此加载任意模块。 */
@@ -61,16 +67,19 @@ export type AgentWorkflowRuntimeBindings<TInstance> = Readonly<{
   systemPromptInterpolator: (command: AgentWorkflowRuntimeSystemPromptCommand) => string
 }>
 
+/** 将正式定义和宿主能力组合为可解释注册信息的输入。 */
 export type InterpretAgentWorkflowDefinitionCommand<TInstance> = Readonly<{
   definition: AgentWorkflowDefinition
   bindings: AgentWorkflowRuntimeBindings<TInstance>
 }>
 
+/** 在目标代理宿主中解释和激活正式定义的命令。 */
 export type ActivateAgentWorkflowFromDefinitionCommand<TInstance> =
   InterpretAgentWorkflowDefinitionCommand<TInstance> & Readonly<{
   host: AiAgentHost
 }>
 
+/** 解释后得到的工作流身份、根类和可交给宿主的注册信息。 */
 export type AgentWorkflowInterpretedRegistration = Readonly<{
   workflowId: string
   alias: string

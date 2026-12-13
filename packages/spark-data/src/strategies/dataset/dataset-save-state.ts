@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-state
  * 职责：持有单个 DataSet 的原保存批次日志、批次序号、预检/派发在途计数、派发所有权令牌与唯一保存后续动作登记；由 DataSetSaveDelegate 家族共享。
  * 边界：只维护状态，不判断批次是否可取消、放弃或续办；字段为真私有，仅经下列窄方法读写。
+ * AI用途：区分原批日志、预检计数与派发令牌，定位并发保存冲突。
  */
 
 import type { DataSetSaveCompletionRegistration, DataSetSaveJournalRecord } from '../../dataset/dataset-save-journal-types'

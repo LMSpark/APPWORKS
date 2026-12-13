@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/request/discard-pending-delegate
  * 职责：丢弃 query-backed 视图的待提交本地状态：按原查询基线恢复被修改行、移除待新增行、还原待删除行，并清理编辑覆盖与新增身份登记。
  * 边界：无状态；查询 owner、结果与原行均归 DataView，只经 DiscardPendingHost 读取，本委托不写入任何共享私有状态。
+ * AI用途：检查丢弃本地修改时如何按原基线恢复行集。
  */
 
 import type { DataView } from '../../data-view/data-view'
@@ -40,6 +41,7 @@ type DiscardPendingHost = Readonly<{
 
 /** 待提交修改丢弃委托；不含状态。 */
 export class DiscardPendingDelegate {
+  /** 绑定持有查询基线及待提交修改的视图宿主。 */
   constructor(private readonly host: DiscardPendingHost) {}
 
   private get view(): DataView { return this.host.getView() }

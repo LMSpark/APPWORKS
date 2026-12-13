@@ -1,6 +1,13 @@
+/**
+ * @module lowcode/data-space/view-design/view-layout
+ * 职责：解析布局位置并核对关联模型。
+ * 边界：坐标变动不能替换正式模型身份。
+ * AI用途：保存布局前比对原定义与候选配置涉及的模型。
+ */
 import {RequestState, type DataView} from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 
+/** 对比原始定义和布局候选配置时需要核对的模型范围。 */
 type LayoutAssertModelsInput = Readonly<{
   base: Readonly<Record<string, unknown>>
   config: Readonly<Record<string, unknown>>

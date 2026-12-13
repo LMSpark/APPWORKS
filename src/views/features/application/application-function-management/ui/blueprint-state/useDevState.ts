@@ -238,9 +238,18 @@ export function useDevState() {
     }, options)
   }
 
-  async function syncRuntimeNavigationIfDefaultProject(): Promise<void> {
-    if (isDefaultUserProjectScope()) {
+  /** 已完成的蓝图操作只刷新运行导航，刷新失败不改变业务回执。 */
+  async function syncRuntimeNavigationIfDefaultProject(outcome = '节点已保存'): Promise<void> {
+    if (!isDefaultUserProjectScope()) return
+    const workspace = currentEditor.value
+    const owner = blueprintWorkspaceDataView.value
+    const scope = currentScopeKey()
+    try {
       await reloadAndSyncNavigation()
+    } catch (error) {
+      if (workspace === currentEditor.value && owner === blueprintWorkspaceDataView.value && scope === currentScopeKey()) {
+        addStatus(`${outcome}，导航刷新失败。请重新打开应用查看，无需重复操作。${String(error)}`, 'warning')
+      }
     }
   }
 
@@ -278,11 +287,11 @@ export function useDevState() {
   // ── 状态消息 ──
   const statusMessages = ref<StatusMessage[]>([])
 
+  let selectionRequest = 0
   const nodeSelectionRevisionSlot = { value: 0 }
 
   const {
     pageDesignAiAdapter,
-    pageDesignAiRunRevision,
     aiToolApprovals,
     pageDesignAiRunning,
     aiToolApprovalPending,
@@ -490,6 +499,7 @@ export function useDevState() {
 
   let refreshBlueprintTreeProjection: (session?: ExternalDataViewSession) => void = () => {}
   const workspaceApi = createDevStateWorkspaceRuntime({
+    assertPageFileSaveAllowed,
     workspaceScope,
     ownerSession,
     blueprintWorkspaceDataView,
@@ -532,7 +542,7 @@ export function useDevState() {
     loadBlueprintWorkspaceDataView,
     loadNavigationDictionaryOptions,
     restorePageToolVersion,
-    savePageToolFile,
+    savePageToolFile: saveBoundPageFile,
     loadPageToolFileDataView,
     stagePageToolFileDataView,
     completePendingMountedPageDelete,
@@ -613,11 +623,13 @@ export function useDevState() {
 
   const {
     runPageDesignAi,
+    pageAiReview,
     openProjectPlanningDocumentImportDialog,
     closeProjectPlanningDocumentImportDialog,
     handleProjectPlanningDocumentFileSelected,
     runProjectPlanningDocumentImportAi,
   } = createDevStateAiWorkflows({
+    isBlueprintSaving: () => blueprintSaving.value || allSaving.value || pageIoBusy.value,
     projectId,
     activePageId,
     currentEditor,
@@ -626,8 +638,9 @@ export function useDevState() {
     pageFileNames,
     ownerSession,
     nodeSelectionRevision: nodeSelectionRevisionSlot,
+    externalDataViewRevision,
     pageDesignAiAdapter,
-    pageDesignAiRunRevision,
+    pageDesignAiRunning,
     projectPlanningAdapter,
     projectPlanningAiRunning,
     projectPlanningAiRunRevision,
@@ -640,8 +653,21 @@ export function useDevState() {
     currentScopeKey,
     loadBlueprintWorkspaceDataView,
     loadPageToolFileDataView,
-    savePageToolFile,
+    savePageToolFile: saveBoundPageFile,
   })
+
+  function assertPageFileSaveAllowed(input?: Parameters<typeof saveBoundPageFile>[0]) {
+    const pending = input === undefined ? pageAiReview.value.length > 0
+      : input.pageId === activePageId.value && pageAiReview.value.some(item => item.name === input.fileName)
+    if (pageDesignAiRunning.value || pending) {
+      throw new Error('PAGE_AI_REVIEW_PENDING: 请先完成页面 AI 编辑和文件审查')
+    }
+  }
+
+  async function savePageToolFile(input: Parameters<typeof saveBoundPageFile>[0]) {
+    assertPageFileSaveAllowed(input)
+    return saveBoundPageFile(input)
+  }
 
   const {
     loadBlueprint,
@@ -676,6 +702,7 @@ export function useDevState() {
     syncRuntimeNavigationIfDefaultProject,
     loadBlueprintTreeFromDataView,
     loadBlueprintWorkspaceDataView,
+    assertPageFileSaveAllowed,
     savePageToolFile,
     resumePendingPageBindingCreate,
     pageFileOperationScope,
@@ -732,7 +759,7 @@ export function useDevState() {
     if(currentEditor.value.hasPendingScenarioVersionAttempt&&selectedNode.value?.nodeId!==node.nodeId){
       addStatus('原场景快照结果尚未核验；请打开场景历史核验原编号和原文后再切换节点','warning');return
     }
-    const selectionRevision=++nodeSelectionRevisionSlot.value,scope=currentScopeKey(),workspace=currentEditor.value
+    const request = ++selectionRequest, scope = currentScopeKey(), workspace = currentEditor.value
     if (hasExternalDataViewChanges()) {
       addStatus('当前蓝图节点有 DataView 未保存修改，请先保存或取消后再切换节点', 'warning')
       return
@@ -741,15 +768,18 @@ export function useDevState() {
     try {
       if (blueprintDirty.value && selectedNode.value) void saveNodeChanges()
       const owner=await loadBlueprintWorkspaceDataView()
+      if (request !== selectionRequest || currentScopeKey() !== scope || currentEditor.value !== workspace) return
       if (hasExternalDataViewChanges()) {
         addStatus('节点切换期间出现未保存修改，请先处理后再切换', 'warning')
         return
       }
+      // 等待工作区期间仍可产生草稿。通过两次检查后，才让原 AI 审查失效并切换目标行。
+      nodeSelectionRevisionSlot.value++
       await owner.load(node.nodeId)
       const projection=readBlueprintProjection()
       const currentNode='blueprint' in projection&&projection.blueprint.nodeId===node.nodeId
         ?projection.blueprint:findNodeById(projection.tree,node.nodeId)
-      if(selectionRevision!==nodeSelectionRevisionSlot.value||currentScopeKey()!==scope||currentEditor.value!==workspace
+      if(request!==selectionRequest||currentScopeKey()!==scope||currentEditor.value!==workspace
         ||currentNode?.projectId!==scope)throw new Error('节点选择期间当前项目树已变化')
       if (selectedNode.value?.nodeId !== currentNode.nodeId || selectedNode.value.dataSpace?.scenarioId !== currentNode.dataSpace?.scenarioId) {
         scenarioLoadSlot.value++; installScenarioDocument(null); pageDataError.value = null
@@ -893,6 +923,7 @@ export function useDevState() {
     saveNodeChanges,
     saveAll,
     runPageDesignAi,
+    pageAiReview,
     approveAiTool,
     rejectAiTool,
     abortAiTool,
@@ -919,4 +950,7 @@ export function useDevState() {
 }
 
 /** Dev State 的运行状态。 */
-export type DevState = ReturnType<typeof useDevState>
+export type DevState = Omit<ReturnType<typeof useDevState>, 'pageAiReview'> & {
+  /** 当前节点可审查的页面文件候选。逐文件决定只影响工作稿，不代表正式发布。 */
+  readonly pageAiReview: ReturnType<typeof createDevStateAiWorkflows>['pageAiReview']
+}

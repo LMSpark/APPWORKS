@@ -26,7 +26,9 @@ import {
   type RuntimeDataSetPlanViewField,
 } from './types'
 
+/** 构建场景运行计划时读取的只读元数据记录。 */
 type RuntimePlanRecord = Readonly<Record<string, unknown>>
+/** 宿主明确选入本次装配范围的资源表名称。 */
 type RuntimePlanResourceSelection = Readonly<{
   /** 由宿主选择本阶段已承接的正式资源表。 */
   resourceTableNames?: readonly string[]
@@ -454,6 +456,7 @@ function requirePlanQueryCascadeBindings(cascade: RuntimePlanRecord, index: numb
   })
 }
 
+/** 发布前核对资源、既有计划和可选运行实例的输入。 */
 type RuntimePlanPreflightInput = RuntimePlanResourceInput & Readonly<{
   plan?: RuntimeDataSetPlanFile
   /** 发布预检可传入按正式服务模型装配的实例，复核节点字段的实际解析结果。 */
@@ -603,6 +606,7 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
   }
 }
 
+/** 从场景元数据与正式资源定义构建运行计划所需的输入子集。 */
 type RuntimePlanResourceInput = Pick<BuildRuntimeDataSetPlanInput, 'scenarioId' | 'scenarioConfig' | 'resourceTableNames'>
 
 function collectPlanResources(input: RuntimePlanResourceInput) {

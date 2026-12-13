@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/source/model-source-edit-session
  * 职责：预览来源替换或当前来源字段同步，保留同名定义及派生字段配置（无独立命令类 FSM）。
  * 边界：正式记录归原DataView；删除须检查引用，来源合同变化须明确确认并校验最终模型。
+ * AI用途：替换来源和同步当前字段前先预览，明确决定是否随目标变化清空旧过滤条件。
  */
 import {RequestState, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceSourceCatalog} from '../source-catalog'
@@ -649,6 +650,7 @@ export function modelSourceEditAcceptCurrent(host: ModelSourceEditHost) {
   modelSourceEditInvalidateChangedSiblings(host, true)
   modelSourceEditFinish(host, true)
 }
+/** 提供来源预览、同步与恢复入口，可显式选择是否清除旧过滤条件。 */
 export type ModelSourceEditHandle = {
   /** 操作目标专用：明确随目标变更清空旧Filter，重新选择来源或取消会撤销此选择。 */
   setInputTargetFilterReset?(clear:boolean):Promise<void>

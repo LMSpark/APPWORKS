@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-node-data
+ * 职责：按节点类型核对输入、输出、模型和任务配置。
+ * 边界：通过设计期校验不代表模型实例可用或任务已执行。
+ * AI用途：排查入口、业务和输出节点各自缺少的配置。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import {
   errorIssue,

@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/query-save/detached-create-drafts
+ * 职责：按原视图暂存新增确认后的修改意图，在匹配的正式回读中恢复草稿。
+ * 边界：不重发新增请求，不跨查询借用行权限。
+ * AI用途：区分已确认的新增与仍需等待原查询回读的后续编辑或删除。
+ */
 import type {DataView} from '../../data-view/data-view'
 import type {DataViewQueryResult, DataViewQuerySaveCapture} from '../../data-view/data-view-query-save-types'
 import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
@@ -5,6 +11,7 @@ import type {DataRow, QueryParams} from '../../types'
 import type {EditingRowsDelegate} from '../editing/editing-rows-delegate'
 import {isTreeReadback, TreeDraftReadback} from '../request/tree-draft-readback'
 
+/** 原行键、来源校验与尚未应用的编辑或删除意图。 */
 type DetachedCreateDraft = Readonly<{
   id: string | number
   refreshIdentity: string
@@ -52,6 +59,7 @@ export function discardDetachedCreateDrafts(view: DataView): number {
   return count
 }
 
+/** 回读装入后、结果发布前用于核对来源并恢复本地草稿的上下文。 */
 type DraftRestoreInput = Readonly<{
   view: DataView
   context: DataViewQueryResult

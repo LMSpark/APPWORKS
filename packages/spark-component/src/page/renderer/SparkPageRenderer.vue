@@ -38,7 +38,7 @@ import { type DataSet, type SparkNode, getSparkNodeChildren, nodeId, SparkNodeTr
 import { Logger, isCallable } from '@spark-appworks/spark-utils'
 import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-project-model'
 import type { PageRoute } from '../../runtime'
-import { PAGE_RUNTIME, PAGE_SERVICE, PAGE_HOST_COMMAND, PAGE_HOST_COMMAND_READY, PAGE_ROUTE_QUERY, PAGE_PERMISSION_MODE, MODULE_CONTEXT, CSS_SCOPE } from '../../core/capability-keys'
+import { PAGE_RUNTIME, PAGE_SERVICE, PAGE_HOST_COMMAND, PAGE_HOST_COMMAND_READY, PAGE_INPUTS, PAGE_ROUTE_QUERY, PAGE_PERMISSION_MODE, MODULE_CONTEXT, CSS_SCOPE } from '../../core/capability-keys'
 import { useRendererSetup } from './useRendererSetup'
 import { useCssScope } from './useCssScope'
 import { compileFunctions } from '../createSandbox'
@@ -240,6 +240,8 @@ async function loadConfig():Promise<void> {
     },
     invoke: (name,input,commandSignal) => host.invoke(name,input,commandSignal),
    }} : {}),getComponentRegistry:()=>componentRegistry,getModuleContext:()=>moduleContext?.getCurrent() ?? null})
+  const currentPage = pageContext.$page
+  sparkProvide(PAGE_INPUTS, () => currentPage.inputs)
   sparkProvide(PAGE_ROUTE_QUERY,()=>({...pageContext?.$route.query}))
   setScopedCss(runtime.instanceId,definition.css ?? '')
   try {functions=compileFunctions(definition.script ?? '',pageContext)}

@@ -1,12 +1,12 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {config, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, type Component} from 'vue'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus, {ElDialog} from 'element-plus'
 import {SparkNodeTree, type DataView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RendererButton, RendererDetail, RendererDialog, RendererForm, RendererTable, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
-import {api, APPLY, BASE, MY, pagedataText, resetEnterpriseAppAuthFixture, REVIEW, session} from './enterprise-app-auth.fixture'
+import {api, APPLY, BASE, buttons, click, MY, pagedataText, settle, typeInput, resetEnterpriseAppAuthFixture, REVIEW, session} from './enterprise-app-auth.fixture'
 import {provideTestPageService} from '../../../support/helpers/page-service-host'
 import myRequests from '../../../../config/pages/application/enterprise-app-auth/my-requests/pagedata.json'
 import reviewRequests from '../../../../config/pages/application/enterprise-app-auth/review/pagedata.json'
@@ -61,6 +61,7 @@ let http: ReturnType<typeof resetEnterpriseAppAuthFixture>
 beforeEach(() => {
   authenticationGeneration = 0
   http = resetEnterpriseAppAuthFixture()
+  session.enterprise.id = session.identity.enterpriseId = 'E-ME'
   session.enterprise.shortName = 'ME'
   session.identity.userId = 'U1'
   confirmBox.mockReset().mockResolvedValue('confirm')
@@ -106,34 +107,11 @@ async function open(component: Component, scenario: string) {
   const rows = (key: string) => (runtime().resolveView(key)?.rows ?? []).map(row => row['id'] ?? row['rowid'])
   return {wrapper, observed, runtime, rows}
 }
-async function settle(): Promise<void> {
-  await vi.waitFor(async () => {
-    await flushPromises()
-    expect(document.body.textContent).not.toMatch(/正在(读取|装配)/)
-  }, {timeout: 10000})
-  await flushPromises()
-}
-function buttons(label: string) {
-  return [...document.body.querySelectorAll('button')].filter(button => button.textContent?.trim() === label)
-}
-async function click(label: string, index = 0): Promise<void> {
-  const button = buttons(label)[index]
-  if (!button) throw new Error(`按钮不存在: ${label}`)
-  button.click()
-  await settle()
-}
-async function type(placeholder: string, value: string): Promise<void> {
-  const input = document.body.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[placeholder="${placeholder}"]`)
-  if (!input) throw new Error(`输入框不存在: ${placeholder}`)
-  input.value = value
-  input.dispatchEvent(new Event('input'))
-  await flushPromises()
-}
 const authReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth').map(read => JSON.stringify(read.data))
 
 function expectOriginalRelationQuery(enterprise: string, id: string): void {
   const query = http.reads.filter(read => read.table === 'enterprise_app_auth').at(-1)?.data
-  const required = Object.entries({ent_shortname: enterprise, request_type: 'REQUEST', id}).map(([field, value]) =>
+  const required = Object.entries({enterprise_id: session.enterprise.id, ent_shortname: enterprise, request_type: 'REQUEST', id}).map(([field, value]) =>
     expect.objectContaining({Field: field, Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: value}}))
   expect(query).toMatchObject({Table: [{Filter: {Type: 'and', Filters: expect.arrayContaining(required)}}],
     PageParam: {index: 1, size: 2}})
@@ -155,6 +133,20 @@ async function declineAfterAnotherDraft(view: DataView, id: string | number, lab
 }
 
 describe('我的申请', () => {
+  it.each([['app_id', 'APP-Y'], ['source_ent', 'THIRD']])('原申请同键改指 %s 时不开放替代结果', async (field, replacement) => {
+    await open(MyPage, MY)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原申请关系')
+    Object.assign(original, {[field]: replacement, auth_status: 'ACTIVE', review_comment: '改指后的结果'})
+    await click('查看当前结果')
+    const dialog = document.querySelector('[role="dialog"]')
+    expect(dialog?.textContent).toContain('申请关系与原查询范围不一致')
+    expect(dialog?.textContent).not.toContain('改指后的结果')
+    expect(buttons('进入应用')).toHaveLength(0)
+    expect(openBusinessHome).not.toHaveBeenCalled()
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('在独立打开的原申请详情中只提交正式应用键，并呈现当前目录拒绝', async () => {
     const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
     if (!original) throw Error('缺少原申请关系')
@@ -228,6 +220,44 @@ describe('我的申请', () => {
     expect(tags).toEqual(['warning', 'danger', 'danger'])
   })
 
+  it.each(['', 'E-OTHER'])('企业键缺失或冲突时不查我的申请 %s', async id => {
+    session.enterprise.id = id
+    await open(MyPage, MY)
+    expect(authReads()).toHaveLength(0)
+    expect(document.body.textContent).toContain('企业主键')
+  })
+
+  it('同简称异企业不能混入我的申请', async () => {
+    const records = http.records['enterprise_app_auth']!
+    records.push({...records[0], enterprise_id: 'E-OTHER', id: 'FOREIGN'})
+    const {rows} = await open(MyPage, MY)
+    const keys = rows(`${MY}@enterprise_app_auth@default`)
+    expect(keys.length).toBeGreaterThan(0)
+    expect(keys).not.toContain('FOREIGN')
+  })
+
+  it('同简称异企业接管原申请键后不派发撤销', async () => {
+    await open(MyPage, MY)
+    confirmBox.mockImplementationOnce(async () => {
+      const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+      if (!original) throw Error('缺少原申请')
+      original['enterprise_id'] = 'E-OTHER'
+      return 'confirm'
+    })
+    await click('取消申请')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('同简称异企业切换后不取消原申请', async () => {
+    await open(MyPage, MY)
+    confirmBox.mockImplementationOnce(async () => {
+      session.enterprise.id = session.identity.enterpriseId = 'E-OTHER'
+      return 'confirm'
+    })
+    await click('取消申请')
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('会话缺少企业简称时入口失败，不发出无范围查询', async () => {
     session.enterprise.shortName = ''
     await open(MyPage, MY)
@@ -251,11 +281,12 @@ describe('我的申请', () => {
     http.records['enterprise_app_auth']?.push({...original, id: 'R-NEXT', auth_status: 'PENDING',
       requested_at: '2026-11-02 09:45:00', review_comment: '另一笔新申请'},
     {...original, ent_shortname: 'THIRD', review_comment: '同键异企'})
+    session.enterprise.id = session.identity.enterpriseId = 'E-OTHER'
     session.enterprise.shortName = 'OTHER'
     session.identity.userId = 'U-APPLICANT'
     const {rows} = await open(MyPage, MY)
     expect(rows(`${MY}@enterprise_app_auth@default`)).toContain('R-NEXT')
-    await type('输入申请关系键', 'R1')
+    await typeInput('输入申请关系键', 'R1')
     await click('查询')
     expect(rows(`${MY}@enterprise_app_auth@default`)).toEqual(['R1'])
     const beforeDetail = authReads().length
@@ -366,6 +397,37 @@ describe('我的申请', () => {
     expect(result.text()).toContain(id)
     expect(result.text()).toContain(status)
     expect(authReads().filter(query => query.includes(`"Name":"recordId","Value":"${id}"`))).toHaveLength(2)
+    expect(http.saves).toHaveLength(1)
+  })
+
+  it.each([['取消申请', 'A1'], ['重新申请', 'A2']])('%s 提交前来源企业改指不写入', async (action, id) => {
+    const {wrapper} = await open(MyPage, MY)
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === id)
+    if (!original) throw Error('缺少原申请关系')
+    original['source_ent'] = 'THIRD'
+    await click(action)
+    expect(wrapper.text()).toContain('读回的关系与原申请范围不一致')
+    expect(http.saves).toHaveLength(0)
+  })
+
+  it('取消申请回执后来源企业改指只补读原关系', async () => {
+    const {wrapper} = await open(MyPage, MY)
+    http.beforeDefinitionRead = async table => {
+      if (table !== 'enterprise_app_auth' || !http.saves.length) return
+      const original = http.records[table]?.find(row => row['id'] === 'A1')
+      if (original) original['source_ent'] = 'THIRD'
+    }
+    await click('取消申请')
+    const result = wrapper.get('.app-auth-submission-result')
+    expect(result.text()).toContain('已收到「取消申请」的保存回执')
+    expect(result.text()).toContain('读回的关系与原申请范围不一致')
+    expect(result.text()).not.toContain('已取消')
+    delete http.beforeDefinitionRead
+    const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'A1')
+    if (!original) throw Error('缺少原申请关系')
+    original['source_ent'] = 'OTHER'
+    await click('重新核对关系')
+    expect(result.text()).toContain('已取消')
     expect(http.saves).toHaveLength(1)
   })
 
@@ -618,9 +680,9 @@ describe('申请应用授权', () => {
     const {wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
     if (embedded) await click('申请应用授权')
     await click('申请')
-    http.confirmRequest = () => ({id: 'A1', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+    http.confirmRequest = () => ({id: 'A1', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
       request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
-    http.records['enterprise_app_auth']?.push({id: 'NEWER', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+    http.records['enterprise_app_auth']?.push({id: 'NEWER', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
       request_type: 'REQUEST', auth_status: 'PENDING', requested_at: '2026-12-06 00:00:00'})
     await click('提交申请')
     expect(http.saves).toHaveLength(1)
@@ -643,7 +705,7 @@ describe('申请应用授权', () => {
     const form = runtime().resolveView(applyKey)
     if (!form) throw Error('缺少原申请表单视图')
     const refresh = vi.spyOn(form, 'requestRefresh')
-    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
+    http.confirmRequest = () => ({id: 'R-SAVED', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X', source_ent: 'OTHER',
       request_type: 'REQUEST', auth_status: 'PENDING', operator: null})
     http.beforeDefinitionRead = async table => {
       if (table === 'enterprise_app_auth' && authReads().at(-1)?.includes('"Name":"recordId","Value":"R-SAVED"')) {
@@ -665,7 +727,7 @@ describe('申请应用授权', () => {
   it.each(['other-app', 'hidden-status'] as const)('已确认回执仍须验证返回行 %s', async mode => {
     const {wrapper} = await open(ApplyPage, MY)
     await click('申请')
-    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X',
+    http.confirmRequest = () => ({id: 'R-SAVED', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
       request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
     http.beforeDefinitionRead = async table => {
       if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"recordId","Value":"R-SAVED"')) return
@@ -743,12 +805,12 @@ describe('申请应用授权', () => {
     const requests = child.resolveView(applyKey)
     if (!published || !requests) throw new Error('缺少申请工具的正式视图')
     expect(published.rows.map(row => row['rowid'])).toEqual(['APP-X', 'APP-Y', 'APP-Z'])
-    await type('搜索应用名称', '资源')
+    await typeInput('搜索应用名称', '资源')
     await click('查询', buttons('查询').length - 1)
     expect(published.rows.map(row => row['rowid'])).toEqual(['APP-Y'])
     await click('申请')
     expect(document.body.textContent).toContain('应用：资源计划[erp]')
-    await type('请填写申请说明（可选）', '请开通')
+    await typeInput('请填写申请说明（可选）', '请开通')
     await click('提交申请')
     expect(http.saves).toHaveLength(1)
     const [save] = http.saves
@@ -1026,7 +1088,7 @@ describe('申请列表', () => {
   ])('rechecks the exact pending relation after opening the audit when $field changes', async ({action, field, changed}) => {
     const {runtime} = await open(ReviewPage, REVIEW)
     await click('审核')
-    await type('可选，拒绝时将写入审批意见', '本次办理意见草稿')
+    await typeInput('可选，拒绝时将写入审批意见', '本次办理意见草稿')
     const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
     const original = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')
     if (!audit || !original) throw Error('缺少原待审关系')
@@ -1045,7 +1107,7 @@ describe('申请列表', () => {
   it('keeps newer audit input if the draft changes while checking the pending relation', async () => {
     const {runtime} = await open(ReviewPage, REVIEW)
     await click('审核')
-    await type('可选，拒绝时将写入审批意见', '确认前意见')
+    await typeInput('可选，拒绝时将写入审批意见', '确认前意见')
     const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
     if (!audit) throw Error('缺少原审核视图')
     let release = () => {}, entered = false
@@ -1070,7 +1132,7 @@ describe('申请列表', () => {
     'checks opinion permission only when the decision writes it ($action)', async ({action, writesComment}) => {
       const {runtime} = await open(ReviewPage, REVIEW)
       await click('审核')
-      await type('可选，拒绝时将写入审批意见', '本次审核意见')
+      await typeInput('可选，拒绝时将写入审批意见', '本次审核意见')
       const audit = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
       if (!audit) throw Error('缺少原审核视图')
       http.readonlyFields = {enterprise_app_auth: ['review_comment']}
@@ -1131,7 +1193,7 @@ describe('申请列表', () => {
     await click('审核')
     const dialog = () => document.querySelector('[role="dialog"]')
     expect(dialog()?.textContent).toContain('请批准')
-    await type('可选，拒绝时将写入审批意见', '刚填写的处理草稿')
+    await typeInput('可选，拒绝时将写入审批意见', '刚填写的处理草稿')
     expect(dialog()?.textContent).toContain('请批准')
     expect(http.saves).toHaveLength(0)
     await click('取消')
@@ -1248,7 +1310,7 @@ describe('申请列表', () => {
   it('审核确认拒绝同键后继读取，关闭后可从新读取重新审核', async () => {
     const {runtime} = await open(ReviewPage, REVIEW)
     await click('审核')
-    await type('可选，拒绝时将写入审批意见', '本次的拒绝原因')
+    await typeInput('可选，拒绝时将写入审批意见', '本次的拒绝原因')
     const list = runtime().resolveView(`${REVIEW}@enterprise_app_auth@default`)!
     expect((await list.requestRefresh({defer: false})).refreshStatus).toBe('read')
     await click('不通过')
@@ -1309,7 +1371,7 @@ describe('申请列表', () => {
     http.records['enterprise_app_auth']?.push({...http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1'), id: 'R4', review_comment: '第二条'})
     await open(ReviewPage, REVIEW)
     await click('审核')
-    await type('可选，拒绝时将写入审批意见', '暂不开放')
+    await typeInput('可选，拒绝时将写入审批意见', '暂不开放')
     await click('取消')
     expect(http.saves).toHaveLength(0)
     await click('审核')
@@ -1317,13 +1379,23 @@ describe('申请列表', () => {
     expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: 'REJECTED', operator: 'U1'})])
     expect(http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')?.['review_comment']).toBe('请批准')
     await click('审核')
-    await type('可选，拒绝时将写入审批意见', '暂不开放')
+    await typeInput('可选，拒绝时将写入审批意见', '暂不开放')
     await click('不通过')
     expect(http.saves[1]?.changed).toEqual([expect.objectContaining({id: 'R4', auth_status: 'REJECTED', review_comment: '暂不开放'})])
   })
 })
 
 describe('授权操作的原登录', () => {
+  it.each(['审核', '取消申请', '申请'] as const)('原列表加载后重新登录不得从旧行发起%s', async action => {
+    await open(action === '审核' ? ReviewPage : action === '申请' ? ApplyPage : MyPage, action === '审核' ? REVIEW : MY)
+    const before = authReads().length
+    authenticationGeneration++
+    await click(action)
+    expect(authReads()).toHaveLength(before)
+    expect(http.saves).toHaveLength(0)
+    if (action === '申请') expect(buttons('提交申请')).toHaveLength(0)
+  })
+
   it.each(['申请', '审核'] as const)('%s 在首次派发前重新读取同键来源时零写入', async kind => {
     const apply = kind === '申请'
     const {runtime} = await open(apply ? ApplyPage : ReviewPage, apply ? MY : REVIEW)
@@ -1378,7 +1450,7 @@ describe('授权操作的原登录', () => {
   it('重新登录后不从已生效的申请结果进入应用', async () => {
     await open(ApplyPage, MY)
     await click('申请')
-    http.confirmRequest = () => ({id: 'R-SAVED', ent_shortname: 'ME', app_id: 'APP-X',
+    http.confirmRequest = () => ({id: 'R-SAVED', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
       source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
     await click('提交申请')
     authenticationGeneration++
@@ -1405,7 +1477,7 @@ describe('授权操作的原登录', () => {
 describe('功能页运行实例的伙伴空间', () => {
   const probe = (options: Partial<Parameters<typeof useFeaturePageRuntime>[0]>) => defineComponent({setup() {
     const state = useFeaturePageRuntime({scenarioId: MY, modelName: 'enterprise_app_auth', componentType: 'probe', title: '探针',
-      queryContext: () => ({entShortName: 'ME'}), ...options})
+      queryContext: () => ({enterpriseId: 'E-ME', entShortName: 'ME'}), ...options})
     return () => h('p', state.error.value || (state.ready.value ? 'ready' : ''))
   }})
 

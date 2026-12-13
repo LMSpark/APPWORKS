@@ -7,11 +7,12 @@
  */
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
-import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseDataViewKey, parseRuntimeDataSetPlanFile,
+import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
  type DataSet, type DataTable, type DataView } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
+import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import {
@@ -33,19 +34,6 @@ import { sha256 as digestOf } from '@/platform-adapters/sha256-shared'
 import { useWorkingFileNotices } from './use-working-file-notices'
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
-
-export function resolvePageToolCall(tool: ProjectModel.PageTool, target: string, mainScenarioId?: string) {
-  if (ProjectModel.parseConfigToolPageId(target) !== tool.pageId) throw new Error('配置工具调用目标与页面身份不符')
-  const call = readConfigPageScenarioCall(target, mainScenarioId)
-  for (const binding of tool.getNodeTree().collectDataViewKeys()) {
-    const descriptor = parseDataViewKey(binding)
-    const scenarioId = descriptor?.scope ?? mainScenarioId
-    if (!descriptor || !scenarioId || !call.scenarioIds.includes(scenarioId)) {
-      throw new Error(`页面绑定 ${binding} 引用了未声明的数据空间，请先配置导航地址`)
-    }
-  }
-  return call
-}
 
 /** 预览请求：只在同一项目、节点、工具与运行实例下被预览页签接受。 */
 export type DevPreviewRequest = Readonly<{
@@ -179,10 +167,10 @@ export function usePageDesign(state: DevState) {
   const canPreviewCurrentPage = computed(() => Boolean(currentNavigationTarget.value) || Boolean(state.activePageId.value))
   const previewActionLabel = computed(() => currentNavigationTarget.value.startsWith('vue:') ? '打开运行页面' : '预览页面')
   const activePageDescription = computed(() => {
-    const pageId = state.activePageId.value
-    if (!pageId) return ''
-    const page = state.pageList.value.find((item: { pageId: string }) => item.pageId === pageId)
-    return String(page?.effectiveDescription ?? page?.description ?? '').trim()
+    const scope = pageDesignPromptScope.value
+    if (!scope) return ''
+    const page = state.pageList.value.find(item => item.nodeId === scope.nodeId && item.pageId === scope.pageId && item.designSurface === 'config-files')
+    return page?.effectiveDescription.trim() ?? ''
   })
   const canRunPageDesignAi = computed(() => {
     void pageDesignPromptRevision.value
@@ -262,7 +250,10 @@ export function usePageDesign(state: DevState) {
     if (!isCurrentScope(captured)||!canRunPageDesignAi.value) return
     const description = currentPageDesignPrompt().trim() || activePageDescription.value
     if(!description||!isCurrentScope(captured))return
-    await state.runPageDesignAi({ description })
+    const revision = pageDesignPromptRevision.value
+    const isRequestCurrent = () => isCurrentScope(captured) && revision === pageDesignPromptRevision.value
+      && !!pageDesignPromptViewKey.value && description === (currentPageDesignPrompt().trim() || activePageDescription.value)
+    await state.runPageDesignAi({ description }, isRequestCurrent)
   }
 
   /** 待定提交核验：只在原文件/命令回执未知时出现，沿工作区原 attempt 核验，不重复写入。 */
@@ -318,7 +309,7 @@ export function usePageDesign(state: DevState) {
   const canSaveDelivery = computed(() => {
     void state.externalDataViewRevision.value
     const owner=actionScope.value?.owner
-    return !!owner && !!actionScope.value.pageId && owner.canRead('NavigationUrl') && owner.canRead('VersionId') && owner.canWrite('VersionId')
+    return !state.pageDesignAiRunning.value && !state.pageAiReview.value.length && !!owner && !!actionScope.value.pageId && owner.canRead('NavigationUrl') && owner.canRead('VersionId') && owner.canWrite('VersionId')
   })
 
   /** 四文件交付：工具、pagedata与发布说明均经原 DataView owner 生成不可覆盖快照，再切换 VersionId。 */
@@ -343,6 +334,10 @@ export function usePageDesign(state: DevState) {
   async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication, verifyOnly: boolean): Promise<void> {
     const {owner:current,runtime,nodeId,pageId,projectId}=captured
     if (!pageId) {state.addStatus('交付工具身份必须与当前项目及页面一致', 'error'); return}
+    if (!verifyOnly && (state.pageDesignAiRunning.value || state.pageAiReview.value.length)) {
+      state.addStatus('请先完成页面 AI 编辑和文件审查', 'warning')
+      return
+    }
     if (!verifyOnly && !canSaveDelivery.value) {state.addStatus('发布交付要求当前 DataView 可读 NavigationUrl、VersionId 且允许写 VersionId', 'warning'); return}
     if (!verifyOnly && (current.dirty || current.hasUnconfirmedSave)) {state.addStatus('请先保存或取消当前节点字段修改，再提交发布文件', 'warning'); return}
     const scopeToken = lowcodeApi.readRequestScope().token
@@ -360,6 +355,9 @@ export function usePageDesign(state: DevState) {
       const row=view?.currentRow
       const id=view&&row?view.getPkKey(row):undefined
       if(!view||!row||id===undefined)throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
+      if(view.destroyed || view.loadingError || view.fieldAccess(row,'text').read!=='visible'){
+        throw new Error(`PAGE_TOOL_FILE_FIELD_HIDDEN: ${fileName} 文件正文不可读，不能发布`)
+      }
       const edited=view.getEditingRow(id)??row
       if(row['pageId']!==pageId||row['fileName']!==fileName||typeof edited['text']!=='string')throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
       if(view.dirtyTracking.hasPendingChanges(id)||view.hasEditingChanges(id))throw new Error(`${fileName} 存在未保存的文件 DataView 修改，不能发布`)
@@ -493,13 +491,21 @@ export function usePageDesign(state: DevState) {
       const useDatasetPublication = datasetSources.every(Boolean)
       const scenarioSources = useDatasetPublication ? [] : await Promise.all(callDefinition.scenarioIds.map(async scenarioId => {
         const {dataSet, fileView} = await loadScenarioFile(scenarioId)
-        await fileView.refresh()
+        if (!state.editor.getScenarioViews(scenarioId)) await fileView.refresh()
         assertTarget()
         const source = await fileView.previewSource()
         assertTarget()
         const definitionViews = Object.values(dataSet.tables).flatMap(table => table.viewList)
-        if (definitionViews.some(view => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-          || source.version === null || source.content === null) throw new Error(`场景 ${scenarioId} 有未保存或未确认的 pagedata 修改`)
+        const file = state.editor.getScenarioViews(scenarioId)
+        if (file?.isDirty || definitionViews.some(view => view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) {
+          throw new Error(`场景 ${scenarioId} 有未保存或未确认的 pagedata 修改`)
+        }
+        if (source.content === null && !file?.isPersisted) {
+          throw new Error(`SCENARIO_VIEW_FILE_MISSING: 场景 ${scenarioId} 缺少 pagedata 文件，请先创建并保存`)
+        }
+        if (source.content === null || source.version === null) {
+          throw new Error(`SCENARIO_VIEW_CONFLICT: 场景 ${scenarioId} 本地与远端的 pagedata 文件状态不一致，请重新加载核对`)
+        }
         return {
           scenarioId, fileView, text: source.content, sourceRevision: String(source.version),
         }
@@ -512,6 +518,13 @@ export function usePageDesign(state: DevState) {
       }))
       assertTarget()
       if (await verifySnapshots({digest, baseline: originalVersionId})) return
+      const assertKnownSource = (scenarioId: string, content: string | null) => {
+        const known = knownWorkingSources.get(scenarioId)
+        if (known !== undefined && known !== content) {
+          throw new Error(`场景 ${scenarioId} 的工作来源在发布期间已保存变更`)
+        }
+      }
+      for (const source of scenarioSources) assertKnownSource(source.scenarioId, source.text)
       const intent = journal.open(call, digest, originalVersionId)
       const originalModelBindings = intent.datasetModelBindings
       if (originalModelBindings && (!useDatasetPublication || Object.keys(originalModelBindings).length !== callDefinition.scenarioIds.length
@@ -522,8 +535,13 @@ export function usePageDesign(state: DevState) {
       const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
         && !originalModelBindings && Object.keys(intent.snapshots).length === 0
       const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
-      const assertPlanDraftsSettled = () => {
-        if (!useDatasetPublication) return
+      const assertAiSettled = () => {
+        if (state.pageDesignAiRunning.value || state.pageAiReview.value.length) {
+          throw new Error('请先完成页面 AI 编辑和文件审查')
+        }
+      }
+      const assertPublicationDraftsSettled = () => {
+        assertAiSettled()
         for (const scenarioId of callDefinition.scenarioIds) {
           const dataSet = state.editor.getScenarioDefinitions(scenarioId)
           const baseline = knownWorkingSources.get(scenarioId)
@@ -537,7 +555,7 @@ export function usePageDesign(state: DevState) {
       }
       const assertCapturedFiles = () => {
         assertTarget()
-        assertPlanDraftsSettled()
+        assertPublicationDraftsSettled()
         for (const [fileName, text] of texts) {
           if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改，未更新发布引用`)
         }
@@ -604,10 +622,7 @@ export function usePageDesign(state: DevState) {
             const {fileView} = await loadScenarioFile(scenarioId)
             const {content} = await fileView.previewSource()
             assertTarget()
-            const known = knownWorkingSources.get(scenarioId)
-            if (known !== undefined && known !== content) {
-              throw new Error(`场景 ${scenarioId} 的工作来源在发布期间已保存变更`)
-            }
+            assertKnownSource(scenarioId, content)
             planWorkingSources.set(scenarioId, {fileView, content})
           }))
           assertCapturedFiles()
@@ -694,6 +709,7 @@ export function usePageDesign(state: DevState) {
         if (!intent.snapshots[fileName]) await validateNewPublication()
         const version = await journal.snapshot({intent, fileView, fileName, text, assertTarget: () => {
           assertTarget()
+          if (!intent.snapshots[fileName]) assertAiSettled()
           if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改`)
         },
           onAttempt: name => attemptedSnapshots.push(name)})
@@ -710,7 +726,10 @@ export function usePageDesign(state: DevState) {
           if (!intent.scenarioSnapshots[source.scenarioId]) await validateNewPublication()
           const snapshot = await journal.scenarioSnapshot({
             intent, scenarioId: source.scenarioId, fileView: source.fileView, text: source.text,
-            sourceRevision: source.sourceRevision, assertTarget,
+            sourceRevision: source.sourceRevision, assertTarget: () => {
+              assertTarget()
+              if (!intent.scenarioSnapshots[source.scenarioId]) assertAiSettled()
+            },
             onAttempt: name => attemptedSnapshots.push(`${source.scenarioId}/${name}`),
           })
           pagedataSources.push(snapshot)
@@ -774,7 +793,10 @@ export function usePageDesign(state: DevState) {
         await validateNewPublication()
       }
       const manifestVersion = await journal.snapshot({
-        intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget,
+        intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget: () => {
+          assertTarget()
+          if (!intent.snapshots['publication-manifest.json']) assertAiSettled()
+        },
         onAttempt: name => attemptedSnapshots.push(name),
       })
       assertTarget()
@@ -787,9 +809,9 @@ export function usePageDesign(state: DevState) {
         return
       }
       await validateNewPublication()
-      await verifyDatasetSources()
-      await verifyPlanWorkingSources()
       await verifyDatasetModelBindings()
+      // 快照回读期间其他工作区仍可保存。切换指针前重读工具三文件及本次场景的正式来源。
+      await verifyWorkingSources()
       assertCapturedFiles()
       assertPlanViewDefaults()
       expectedVersionId = nextVersionId
@@ -799,7 +821,7 @@ export function usePageDesign(state: DevState) {
       const progress = {
         beforeSubmit() {
           assertTarget(true)
-          assertPlanDraftsSettled()
+          assertPublicationDraftsSettled()
           assertPlanViewDefaults()
           for (const file of DELIVERY_FILES) {
             if (readFileText(file) !== texts.get(file)) throw new Error(`${file} 在提交发布指针前已修改`)

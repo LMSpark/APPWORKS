@@ -29,6 +29,7 @@ import type {
   WorkflowDesignVariable,
 } from './workflow-designs'
 
+/** 从设计稿生成定义时指定的发布时刻。 */
 export type CreateAgentWorkflowDefinitionFromDesignOptions = {
   publishedAt?: string
 }

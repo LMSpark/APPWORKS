@@ -14,9 +14,12 @@ import {PAGE_TOOL_FILE_NAMES, type PageToolFileName} from './page-file'
 export type PageToolOptions=Readonly<{pageId:string}>
 /** 三文件编译输出，供一次页面调用物化；场景视图配置由场景文件独立提供。 */
 export type PageToolDefinition=Readonly<{pageId:string;rule:SparkNode[];script:string|undefined;css:string|undefined}>
+/** 绑定一个文件视图时注入的宿主有效性检查与编辑通知，写入前仍核对原行和字段许可。 */
 export type PageToolFileBindingOptions=Readonly<{assertCurrent?:()=>void;onChanged?:()=>void}>
 type FileBinding=Readonly<{view:DataView;signature:string;assertCurrent:()=>void;onChanged:()=>void}>
+/** 脚本或样式的只读访问面，文本和未保存状态取自同一工具文件。 */
 type PageTextProjection=Readonly<{readonly text:string;readonly isDirty:boolean;getText():string}>
+/** 规则文件的只读节点投影，提供根、子节点、树和对应文件的编辑状态。 */
 type PageRuleProjection=Readonly<{readonly root:SparkNode;readonly children:SparkNode[];readonly isDirty:boolean;getTree():SparkNodeTreeModel}>
 
 /** 页面工具只投影正文；编辑状态与提交状态均由正式 ProjectToolFile DataView 持有。 */
@@ -31,6 +34,7 @@ export class PageTool{
   #loaded=false
   #ruleProjection:{text:string;tree:SparkNodeTreeModel}|undefined
 
+  /** 校验工具 ID 并初始化空白三文件投影，只有绑定文件 DataView 后才能编辑。 */
   constructor(options:PageToolOptions){
     const id=options.pageId.trim()
     if(!id)throw new Error('页面工具缺少 pageId')

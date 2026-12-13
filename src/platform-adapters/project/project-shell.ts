@@ -16,9 +16,17 @@ import {loadLowcodeScenarioDefinitions} from '@/platform-adapters/data-space/run
 
 /** 确认路由已提交到目标应用的一条有效页面记录，供应用目录和登录落点确认导航结果。 */
 export function isCommittedApplicationPage(route: RouteLocationNormalizedLoaded, projectId: string): boolean {
-  const nav = getDynamicRouter()?.getApplicationNavTree()
-  return readLowcodePrincipal()?.applicationId === projectId
-    && nav?.projectId === projectId
+  return projectId !== APPLICATION_CATALOG_PROJECT_ID && readLowcodePrincipal()?.applicationId === projectId
+    && matchesCommittedPage(route, projectId)
+}
+
+/** 目录有独立导航树，当前人须处于无业务应用的执行域。 */
+export function isCommittedCatalogPage(route: RouteLocationNormalizedLoaded): boolean {
+  return readLowcodePrincipal()?.applicationId === null && matchesCommittedPage(route, APPLICATION_CATALOG_PROJECT_ID)
+}
+
+function matchesCommittedPage(route: RouteLocationNormalizedLoaded, projectId: string): boolean {
+  return getDynamicRouter()?.getApplicationNavTree()?.projectId === projectId
     && parseApplicationPathScope(route.path)?.projectId === projectId
     && stripApplicationPath(route.path).replace(/\//g, '') !== ''
     && route.matched.length > 0
@@ -35,6 +43,7 @@ export type ProjectWorkspaceScope = {
   projectId: string
 }
 
+/** 项目工作区调用可传入的部分作用域字段。 */
 type ProjectApiScope = Partial<ProjectWorkspaceScope>
 
 const projectWorkspaces = new Map<string, ProjectWorkspace>()

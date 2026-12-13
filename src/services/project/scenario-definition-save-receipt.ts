@@ -1,20 +1,29 @@
+/**
+ * @module app:services/project/scenario-definition-save-receipt
+ * 职责：沿原场景数据集提交定义变化并按原次日志续核。
+ * 边界：结果未知时只核验原批，后续回读失败不能触发重复提交。
+ * AI用途：区分未提交、正式确认和确认后处理失败。
+ */
 /** 场景定义的显式保存与只读续核，沿原 DataSet 捕获的视图、行键及回执结算。 */
 import type {DataSet, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {ScenarioDefinitionRecords} from '@spark-appworks/spark-project-model'
 
-type DefinitionSelector = Readonly<{tableName: string; viewId: string}>
+/** 在原数据集内按表、视图和可选行键限定本次定义提交。 */
+type DefinitionSelector = Readonly<{tableName: string; viewId: string; ids?: Array<string | number>}>
+/** 场景定义提交所属的数据集、场景身份、视图范围和有效性检查。 */
 type ScenarioDefinitionSaveInput = Readonly<{
   dataSet: DataSet
   scenarioId: string
   views: readonly DefinitionSelector[]
   assertCurrent?: () => void
 }>
+/** 区分已确认与未提交，并单独记录确认后的后续处理错误。 */
 type ScenarioDefinitionSaveResult = Readonly<{
   state: 'confirmed' | 'not-submitted'
   followUpError?: Error
 }>
 
-function requireOriginalDefinitionView(input: ScenarioDefinitionSaveInput, target: DefinitionSelector): DataView {
+function requireOriginalDefinitionView(input: ScenarioDefinitionSaveInput, target: Pick<DefinitionSelector, 'tableName' | 'viewId'>): DataView {
   const {dataSet, scenarioId} = input
   const view = dataSet.getView(target.tableName, target.viewId)
   if (!view || view.destroyed || view.dataSet !== dataSet || view.dataTable?.resourceType !== 'file'

@@ -35,10 +35,7 @@ import { SYSTEM_PAGE_NAVIGATION_ID_QUERY } from './runtime-navigation'
  * 子组件通过 useNav() 消费。
  * ══════════════════════════════════════════════════════════ */
 
-const CONTEXT_STORAGE_PREFIX = 'spark-nav-ctx:'
 const PLATFORM_PATH_PREFIX = '/platform'
-const _contextCache = new Map<string, ContextItem[]>()
-
 type NamedRoutePush = Readonly<{
   routeName: string | symbol
   routePath: string
@@ -46,10 +43,6 @@ type NamedRoutePush = Readonly<{
   identityNodeId?: string
   preserveInputPath?: boolean
 }>
-
-function contextSourceKey(nodeId: string, source: string): string {
-  return `${nodeId}::${source}`
-}
 
 function contextConfigSignature(config: NavigationContextConfig): string {
   const sourcePart = Array.isArray(config.source)
@@ -80,11 +73,6 @@ function isNavContextItem(value: unknown): value is ContextItem {
 
 function isNavContextItemArray(value: unknown): value is readonly ContextItem[] {
   return Array.isArray(value) && value.every(isNavContextItem)
-}
-
-function parseStoredContextValue(stored: string): string | number | null {
-  const parsed: unknown = JSON.parse(stored)
-  return typeof parsed === 'string' || typeof parsed === 'number' ? parsed : null
 }
 
 /** 约定优先：将简写形式归一化为完整运行导航上下文配置。 */
@@ -176,8 +164,29 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     return normalized
   }
 
+  // 区域投影会把操作移出父组，保留完整分支的禁用状态供旧菜单引用与路径选择共同检查。
+  const disabledIds = computed(() => {
+    const ids = new Set<string>()
+    function collect(nodes: readonly RuntimeNavigationItem[], inherited: boolean): void {
+      for (const node of nodes) {
+        const disabled = inherited || node.disabled === true
+        if (disabled) ids.add(node.id)
+        if (node.children) collect(node.children, disabled)
+      }
+    }
+    collect(navRoot.items, false)
+    return ids
+  })
+
+  // 模块标识只在当前导航树内有效。即使切域后立即切回，也要先释放原选择。
+  const contextScope = [() => navRoot.projectId, () => navRoot.id, () => navRoot.items, () => route.params['projectId']] as const
+  watch(contextScope, () => {
+    _contextByModule.clear()
+    _moduleContext.value = null
+  }, {flush: 'sync'})
+
   watch(
-    [() => route.path, () => route.meta['nodeId'], () => route.meta['systemPageIdentityState'], () => navRoot.items,
+    [() => route.path, () => route.query, () => route.meta['nodeId'], () => route.meta['systemPageIdentityState'], ...contextScope, disabledIds,
       () => getDynamicRouter()?.systemPageRevision.value],
     ([path]) => {
       const shortPath = stripWorkspacePrefix(path)
@@ -212,6 +221,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     const normalizedTargetPath = normalizeComparablePath(targetPath)
 
     for (const node of sortNodes(nodes)) {
+      if (disabledIds.value.has(node.id)) continue
       if (identityNodeId !== undefined) {
         if (identityNodeId !== null && node.id === identityNodeId) return [node]
       } else {
@@ -241,6 +251,7 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     const rootVisible = filterVisible(navRoot.items)
     const normalRoots: RuntimeNavigationItem[] = []
     for (const child of rootVisible) {
+      if (child.disabled && (child.childPlacement === 'toolbar' || child.childPlacement === 'user-menu') && child.children?.length) continue
       if (child.childPlacement === 'toolbar' && child.children?.length) {
         regions.toolbar = filterVisible(child.children)
       } else if (child.childPlacement === 'user-menu' && child.children?.length) {
@@ -308,14 +319,8 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
     // 同模块复用已有状态
     const cached = _contextByModule.get(moduleNode.id)
-    if (cached) {
-      if (!isSameContextConfig(cached.config, config)) {
-        cached.config = config
-        cached.selected = restoreContextValue(moduleNode.id, config)
-        cached.items = []
-        cached.error = null
-        void loadContextItems(cached, true)
-      }
+    if (cached && isSameContextConfig(cached.config, config)) {
+      if (config.paramName) cached.selected = restoreContextValue(config, cached.items)
       _moduleContext.value = cached
       return
     }
@@ -323,17 +328,17 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
     const state: RuntimeNavigationContextState = reactive({
       config,
       nodeId: moduleNode.id,
-      selected: restoreContextValue(moduleNode.id, config),
+      selected: restoreContextValue(config),
       items: [],
       loading: false,
       error: null,
     })
-    void loadContextItems(state)
     _contextByModule.set(moduleNode.id, state)
+    void loadContextItems(state)
     _moduleContext.value = state
   }
 
-  async function loadContextItems(state: RuntimeNavigationContextState, forceReload = false) {
+  async function loadContextItems(state: RuntimeNavigationContextState) {
     const { source } = state.config
 
     // 静态数据
@@ -344,14 +349,6 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
     // 约定优先：字符串 source 解析为 { url }
     const remote = resolveRemoteSource(source)
-    const cacheKey = contextSourceKey(state.nodeId, remote.url)
-
-    // 缓存命中
-    if (!forceReload && _contextCache.has(cacheKey)) {
-      state.items = _contextCache.get(cacheKey) ?? []
-      return
-    }
-
     // 远程加载
     state.loading = true
     state.error = null
@@ -364,66 +361,55 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
         headers,
       })
 
-      const items = Array.isArray(data) ? data.filter(isNavContextItem) : []
-      state.items = items
-      _contextCache.set(cacheKey, items)
+      if (_contextByModule.get(state.nodeId) !== state) return
+      if (!isNavContextItemArray(data)) throw new Error('模块上下文候选格式无效')
+      state.items = [...data]
+      if (!state.config.paramName || _moduleContext.value === state) {
+        state.selected = restoreContextValue(state.config, data)
+      }
     } catch (e) {
+      if (_contextByModule.get(state.nodeId) !== state) return
       state.error = e instanceof Error ? e.message : String(e)
     } finally {
       state.loading = false
     }
   }
 
+  // URL 只有文本表示，数字和同名文本不能靠候选顺序消歧。
+  function resolveContextItem(items: readonly ContextItem[], value: string | number, fromUrl: boolean): string | number | null {
+    const matches = items.filter(item => fromUrl ? String(item.id) === String(value) : item.id === value)
+    return matches.length === 1 ? matches[0]?.id ?? null : null
+  }
+
   function restoreContextValue(
-    nodeId: string,
     config: NavigationContextConfig,
+    items: readonly ContextItem[] = typeof config.source === 'string' ? [] : config.source,
   ): string | number | null {
-    // 优先从 URL query
-    if (config.paramName !== undefined && config.paramName !== '') {
-      const val = route.query[config.paramName]
-      if (val !== null && val !== undefined && val !== '') return String(val)
+    const key = config.paramName
+    if (!key || !Object.hasOwn(route.query, key)) {
+      return config.defaultValue === undefined ? null : resolveContextItem(items, config.defaultValue, false)
     }
-
-    // localStorage
-    const stored = localStorage.getItem(CONTEXT_STORAGE_PREFIX + nodeId)
-    if (stored !== null) {
-      try {
-        return parseStoredContextValue(stored)
-      } catch {
-        // ignore
-      }
-    }
-
-    // 默认值
-    return config.defaultValue ?? null
+    const value = route.query[key]
+    if (typeof value !== 'string' || value === '') return null
+    return resolveContextItem(items, value, true)
   }
 
   function setContextValue(value: string | number | null) {
     const state = _moduleContext.value
     if (!state) return
-
-    state.selected = value
-
-    // 持久化
-    if (value !== null) {
-      localStorage.setItem(CONTEXT_STORAGE_PREFIX + state.nodeId, JSON.stringify(value))
-    } else {
-      localStorage.removeItem(CONTEXT_STORAGE_PREFIX + state.nodeId)
+    if (value !== null && resolveContextItem(state.items, value, Boolean(state.config.paramName)) !== value) return
+    if (!state.config.paramName) {
+      state.selected = value
+      return
     }
 
-    // 同步到 URL query（不含待移除的 key）
-    if (state.config.paramName !== undefined && state.config.paramName !== '') {
-      const paramName = state.config.paramName
-      const newQuery: LocationQueryRaw = {}
-      for (const [k, v] of Object.entries(route.query)) {
-        if (k === paramName) continue
-        newQuery[k] = Array.isArray(v) ? [...v] : v
-      }
-      if (value !== null) {
-        newQuery[paramName] = String(value)
-      }
-      void router.replace({ query: newQuery })
-    }
+    // 由已提交的路由反向同步选择，守卫取消时保留原页面上下文。
+    const paramName = state.config.paramName
+    const query: LocationQueryRaw = {...route.query}
+    if (value !== null) query[paramName] = String(value)
+    else if (state.config.defaultValue !== undefined) query[paramName] = ''
+    else query[paramName] = undefined
+    void router.replace({query, hash: route.hash})
   }
 
   /* ────────────────────────────────────────────
@@ -562,11 +548,12 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
   }
 
   function navigateToPath(path: string, node?: RuntimeNavigationItem) {
+    if (node && (node.disabled || disabledIds.value.has(node.id))) return
     navigateByPath(path, node)
   }
 
   function navigateTo(node: RuntimeNavigationItem) {
-    if (node.disabled) return
+    if (node.disabled || disabledIds.value.has(node.id)) return
     const target = resolveNavNodeRuntimeTarget(node)
 
     if (target.kind === 'action') {

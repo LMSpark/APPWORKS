@@ -2,6 +2,7 @@
  * @module app:lowcode/application-access/lowcode-application-entry
  * 职责：选择应用或回到目录，并登记正式目录 DataView 读取器。
  * 边界：登记只发生一次；目录模块被测试替换时，读取器就是替换后的函数。
+ * AI用途：追踪应用选择和退回目录时如何重新定位正式目录视图。
  */
 import type * as LowcodePlatform from '@/platform-adapters/api'
 import { readLowcodeApplicationById, readLowcodeNavigationRootId } from './lowcode-application-catalog'

@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/option-fill-runtime
+ * 职责：根据编辑字段的选项来源回填同行字段。
+ * 边界：回填限当前编辑行，选项读取不能代替目标字段的写入检查。
+ * AI用途：核对选项匹配、后续编辑与保存等待的先后顺序。
+ */
 import type { DataSet } from '../../dataset/dataset'
 import {captureDataViewReadbackScope, type DataView} from '../../data-view/data-view'
 import {recordSaveWriteback} from '../../data-view/data-view-save-writeback'
@@ -18,6 +24,7 @@ export class DataViewOptionFillRuntime {
   readonly #unsubscribe: () => void
   #disposed = false
 
+  /** 接入当前数据集的字段和选项来源，跟踪编辑引起的在途回填。 */
   constructor(private readonly dataSet: DataSet) {
     this.#unsubscribe = dataSet.onAnyViewChange({
       editingFieldChanged: (tableName, viewId, event) => {

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-component:components/display/non-data-components/DisplayIcon/display-icon-name
  * 职责：把配置或导航记录中的图标名解析为 Element Plus 图标名，承接历史导航数据中的旧图标类名。
  * 边界：只做名称解析，不渲染、不注册图标。
+ * AI用途：定位旧菜单图标时检查名称映射与可用图标，再确认回退值。
  */
 import * as ElIcons from '@element-plus/icons-vue'
 

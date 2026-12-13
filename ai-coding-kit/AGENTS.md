@@ -32,7 +32,7 @@ AI 代码生成规则是生产线质量门，排在理念和逻辑之后、迁�
 
 - 本标准属于 AI 编码赋能层，只约束 AI 助手如何读代码、提问、写方案、实施、验证和沉淀知识
 - 本标准不替代接入项目的产品层事实源；产品架构、业务模型、API 契约和运行行为必须以接入项目源码、模型、JSDoc 或产品文档为准
-- `notes/research-*`、`notes/plan-*`、`notes/ai-code-metrics.md` 和 `knowledge/` 都是赋能层记录，不得被当作当前产品事实源
+- `notes/research-*`、`notes/plan-tree/`、`notes/ai-code-metrics.md` 和 `knowledge/` 都是赋能层记录，不得被当作当前产品事实源
 
 ---
 
@@ -94,45 +94,11 @@ AI 代码生成规则是生产线质量门，排在理念和逻辑之后、迁�
 - ❌ **仍有不确定项**：继续提问（新一轮，题数不超过上一轮），直到信息充分
 - **禁止在有不确定项时开始编码**
 
-### 阶段 4：方案计划书
+### 阶段 4：在唯一计划节点记录方案
 
-编写方案计划书（Markdown 文档），必须写入 `notes/plan-<task-slug>.md`，并遵守以下规则：
+计划目录及模板按宿主仓规确定。AppWorks 从[总目标](../notes/plan-tree/00-appworks-plan.md)进入，按[节点标准](../docs/architecture/appworks-project-planning/README.md#节点格式)定位业务功能、项目或包项目。维护同一节点的目标、前置、文件和下游影响、输入输出、实现与兼容决策、风险、验收及恢复。缺少独立交付时按父编号拆分，在同一目录创建子节点。
 
-- `<task-slug>` 必须是具体任务主题的 kebab-case 英文短语；禁止日期、版本号、`notes`、`draft`、`final`、`latest`、`temp` 等低信号词
-- 计划文件顶部必须写 `状态：draft | approved | implementing | blocked | superseded`
-- 首次提交用户审核时状态为 `draft`
-- 方案前提失效或用户改变方向时，先把原计划标为 `superseded` 并写明替代方案
-- 实施受阻且无法继续时，标为 `blocked` 并写明阻塞原因
-
-计划文件必须包含：
-
-```markdown
-状态：draft
-
-## 任务目标
-（一句话描述）
-
-## 影响范围
-- 修改文件清单（精确到文件路径）
-- 每个文件的修改概要（增/删/改哪些函数/类型/逻辑）
-
-## 技术方案
-- 实现步骤（有序列表）
-- 关键设计决策及理由
-
-## 兼容性
-- 对现有功能的影响分析
-- 破坏性变更（如有）
-
-## 验证计划
-- 类型检查：`pnpm run typecheck`（必须先通过）
-- Lint 检查：`pnpm run lint`
-- 需要运行的测试：`pnpm run test:run` 或包级等价命令
-- 需要人工验证的场景
-
-## 风险项
-- 已知风险及缓解措施
-```
+实施范围和状态由宿主工作令及台账承接。登记原方案被替代的范围、受阻原因、恢复条件和接收方。验证列出改前类型基线、lint、所属包与消费者测试、阶段全量命令和人工场景。
 
 ### 阶段 5：用户审核
 
@@ -214,7 +180,7 @@ AI 代码生成规则是生产线质量门，排在理念和逻辑之后、迁�
 - 用户确认的条目立即写入对应领域的知识文件（遵循 `knowledge/README.md` 的写入规则）
 - 未确认的条目不丢弃，保留在方案计划书的备注中
 - 追加度量记录到 `notes/ai-code-metrics.md`，至少记录复杂度、总耗时、返工次数、审查轮次、30 天存活字段和人工干预摘要
-- 计划执行完成并验证通过后，删除对应 `notes/plan-*`，不保留“完成版方案”；可复用规则进 `knowledge/`，过程数据进 `notes/ai-code-metrics.md`
+- 交付后保留现行 WBS 节点。完成证据回到台账，旧版和过程副本按主仓 Git 保底规则清理。可复用规则按仓规进入知识库。
 
 #### 沉淀判断标准
 
@@ -641,7 +607,7 @@ export function objectSchema(
 从编排层向执行层传递任务时，只传递以下结构化信息：
 
 ```
-1. 方案计划书（阶段 4 产出，位于 `notes/plan-*`）—— 状态、目标、影响范围、技术方案、验证计划
+1. 方案计划书（阶段 4 产出，位于 `notes/plan-tree/`）—— 状态、目标、影响范围、技术方案、验证计划
 2. 相关代码片段 —— 仅本次任务直接涉及的函数/类型/文件内容，不传整个文件
 3. 验证标准 —— typecheck / lint / test 的具体命令和预期结果
 4. 约束条件 —— 从 `knowledge/` 和本标准中提取的本次任务相关约束
@@ -661,8 +627,7 @@ export function objectSchema(
 ## 执行结果
 
 ### 已完成
-- [ ] 任务项1：描述 → 验证结果
-- [ ] 任务项2：描述 → 验证结果
+- <完整 WBS 编号> <交付内容> → <验证结果及证据位置>（每项一行）
 
 ### 修改文件
 - `path/to/file`：增/删/改了什么（精确到函数名/行范围）
@@ -683,7 +648,7 @@ export function objectSchema(
 
 当单一会话的 context window 使用率预计超过 40% 时，应执行有意识压缩：
 
-1. 将当前进度和发现写入持久层文件（`notes/research-*.md`、`notes/plan-*.md` 等）
+1. 将当前进度和发现写入持久层文件（`notes/research-*.md`、`notes/plan-tree/` 等）
 2. 结束当前会话，开新会话
 3. 新会话只加载持久层文件，不加载上一会话的任何内容
 4. 从持久层文件记录的断点继续工作
@@ -705,7 +670,7 @@ export function objectSchema(
 | Lint 命令 | 代码风格检查 | `pnpm run lint` / `eslint .` / `golangci-lint run` |
 | 测试命令 | 单元测试 | `pnpm run test:run` / `mvn test` / `go test ./...` |
 | 研读文件目录 | 阶段 1 研读锚点存放处 | `notes` |
-| 方案计划目录 | 阶段 4 方案计划书存放处 | `notes` |
+| 方案计划目录 | 唯一 WBS 节点目录 | `notes/plan-tree/` |
 | 度量台账 | AI 编码效果度量长期数据 | `notes/ai-code-metrics.md` |
 | 知识沉淀目录 | 隐含规则与踩坑记录 | `knowledge` |
 | 提交规范文档 | 阶段 6 commit 信息格式来源 | `CONTRIBUTING.md` |

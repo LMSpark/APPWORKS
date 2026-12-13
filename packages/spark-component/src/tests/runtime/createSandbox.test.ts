@@ -28,6 +28,7 @@ function createMockComponents(): PageContext['$components'] {
 
 function createMockPageService(): PageContext['$page'] {
   return {
+    inputs: Object.freeze({}),
     copyText: vi.fn(async () => {}),
     getDataSet: vi.fn(() => undefined), resolveView: vi.fn(() => undefined),
     invokeHostCommand: vi.fn(async () => undefined),

@@ -1,0 +1,73 @@
+# 03-03 蓝图节点与导航
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [03 应用](03-application.md) · [策划 §5.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#52-功能清单)
+
+## 目标与边界
+
+节点按任务交付正式页面、数据引用、参数和结果去向。导航只是节点的一项配置。页面维护布局与交互，数据空间按实际范围装配资源和视图。
+
+## 责任与前置
+
+**蓝图设计人** 牵头。准备一个分组、同一查询页的两个节点、一个内部调用的分派页及各自逻辑数据需求。
+
+上游依据取自[03-02 需求澄清与 AI 设计](03-02-requirements.md)、[03-04 数据空间与来源绑定](03-04-resources.md)。交付时点见[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)。
+
+适用条件见[设计发布及跨使用范围启用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-08)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [03-03-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-03-01) <a id="03-03-01"></a> | 应用蓝图管理 | 任务、页面描述、逻辑场景和参数约定 | 为节点定任务、层级、打开方式、页面及版本、逻辑场景、参数映射和结果去向 | 运行方按节点及页面合同形成一次独立调用，分组和无界面任务可无页面 | 引用不唯一或声明不兼容停该调用，父节点不隐式授予场景和权限 |
+| [03-03-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-03-02) <a id="03-03-02"></a> | 应用导航 | 生效蓝图及当前人的获准节点 | 取有适用导航的正式节点，与当前人本企业本应用的获准节点按身份求交 | 应用壳输出可进入的动态菜单，保留隐藏任务的正式定义 | 同页双节点分开核实参及授权，隐藏不等于授权或禁用，直链重新核入口 |
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [03-03-03 应用模型与调用包](03-03-03-application-model.md) | 应用壳取导航候选，页面接收已核输入与视图需求 |
+
+## 交付与接收
+
+<a id="w-05"></a>
+
+蓝图负责解析正式引用和输入映射。应用壳把带适用导航的节点与本人获准节点按身份取交集，页面只接收已核实参。
+
+交应用壳导航候选，交页面调用方节点版本、页面引用、打开方式、场景、参数和结果去向。
+
+实现分工见[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)。
+
+接收与协作节点为[04-01 页面设计、预览与发布](04-01-design.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [03-03-01](#03-03-01) 应用蓝图管理 | [FR-02-02](../../docs/architecture/appworks-functional-requirements.md#fr-02-02) 蓝图设计 <a id="fr-02-02"></a> | 可追 | [project-blueprint-node.ts 13](../../packages/spark-project-model/src/blueprint/project-blueprint-node.ts#L13-L29)、[blueprint-node-read.ts 176](../../src/platform-adapters/project/blueprint-node-read.ts#L176)、[blueprint-node-save.ts 107](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L107) | 节点定义、读取和提交后刷新有路径，导航目标只是其中一项 | 设计人核父子顺序、隐藏任务、页面与逻辑场景引用、输入映射和回传，重开读取正式定义 | — |
+| [03-03-02](#03-03-02) 应用导航 | [FR-01-03](../../docs/architecture/appworks-functional-requirements.md#fr-01-03) 切应用与原生伴随页 <a id="fr-01-03"></a> | 可追 | [project-navigation-guard.ts 235](../../src/services/project/navigation/project-navigation-guard.ts#L235)、[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85-L92)、[lowcode-navigation.ts 432](../../src/platform-adapters/application-access/lowcode-navigation.ts#L432-L436) | 进入应用捕获认证范围，按节点核原生目标及场景 | 同页双节点、伴随页、切应用、失权直达及迟到菜单复验，后继路由不得接收旧身份 | [G-20](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+
+## 验收标准
+
+2026-12-13 第四十八批（蓝图声明，1 批）核验正式读取、改绑、工作区租约、原提交核验和场景文件读取的 ClassModel 声明与生成分片。 26 个项目适配文件均已按清单核对分片，模块、模型和构造器缺口减少 51 项。全仓语义门禁仍有 1,529 项，未通过。
+
+2026-12-13 第四十七批（蓝图工作区，1 批）按工作区、执行域、原租约和代次检查文件操作。旧租约迟到释放、核验中接管和已被释放的回调均不得影响同键新持有者。 本地验证通过。BlueprintOwnerLeaseIssuer 释放时核对原登记，续接前后确认停放代次与认证域，持有检查返回后复核登记及回调。正常续接后只允许新操作。工作区、页面工具、预览与应用功能管理 8 文件 263 项通过，未执行实服验收。
+
+让一人仅获准两个节点中的一个，分别验证菜单与直达。取调用实收的模式、场景、页面版本及返回去向核实。
+
+### 用同一张查询页校验两条入口
+
+按[双企业节点例](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#52-同一个应用在两个企业的节点复核)排演。节点以身份定位，下面的标题只方便讲解。
+
+| 节点或任务 | 节点提供什么 | 页面收到什么 | 何处拒绝 |
+| --- | --- | --- | --- |
+| 待处理工单 | 入口、配置查询页正式引用、工单查询场景、固定模式“待处理”、选中后的去向 | A、B 各取得一次独立调用，模式相同，正式来源和查询结果各自确定 | 试图覆盖固定模式时在打开前拒绝，不发扩大范围的查询 |
+| 全部可见 | 同一页面，另一节点身份和另一查询模式 | A 在本例获准，按本次视图查本人范围。B 无该入口 | B 菜单不显示，直接访问也停在入口检查。隐藏展示另核已有许可 |
+| 内部分派 | 发起页按声明交目标页面引用及带来源的工单引用 | 新调用核正式版本，独立读取该工单和动作条件 | 引用越界在读取前拒绝。分组和静态说明无需借用此数据场景 |
+
+核父子任务、导航呈现、页面引用、逻辑场景、输入映射、输出接续六项配置时，逐项确认设计来源与版本。节点不持有工单行、实际会话凭据、页面布局或组件编辑状态。
+
+首个接收方复验见[应用壳与导航包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p07)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)。
+
+## 异常与恢复
+
+隐藏一个节点并分别直达两个节点。传入与固定值冲突的参数以及错误来源的工单引用，核调用不越界。蓝图方修正映射或版本后，按原入口、另一节点和隐藏直达分别复验。

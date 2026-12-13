@@ -5,8 +5,8 @@ import {cacheDeleteFixture} from './cache-delete.fixture'
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 async function fixture(){const f=await cacheDeleteFixture();sets.push(f.ds);return f}
-it('stages the original readable key and performs a single native command save',async()=>{
- const f=await fixture();expect(f.list.deleteActionState(f.list.currentRow)).toBe('enabled')
+it.each(['200',200])('stages the original readable key and performs a single native command save (%j)',async code=>{
+ const f=await fixture();f.http.receipt['Code']=code;expect(f.list.deleteActionState(f.list.currentRow)).toBe('enabled')
  await f.command.addRow({key:'A'});expect(f.http.deletes).toBe(0)
  await f.save();expect(f.http.deletes).toBe(1);expect(f.command.rows[0]).toMatchObject({key:'A',outcome:'confirmed'});expect(f.http.keys).toEqual(['B'])
 })
@@ -92,4 +92,13 @@ it('keeps a local model command preflight rejection cancellable with zero dispat
  await expect(f.save()).rejects.toThrow('SPARK_MODEL_COMMAND')
  expect(f.http.deletes).toBe(0);expect(f.command.hasUnconfirmedSave).toBe(false)
  f.command.discardPendingChanges();expect(f.command.rows).toEqual([])
+})
+
+it.each([{Code:['200'],Type:'success'},{Code:200,Type:['success']}])('keeps a non-scalar receipt unknown without replay: %j',async receipt=>{
+ const f=await fixture();f.http.receipt=receipt
+ await f.command.addRow({key:'A'})
+ await expect(f.save()).rejects.toThrow('未知')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ await expect(f.save()).rejects.toThrow('未知')
+ expect(f.http.deletes).toBe(1)
 })

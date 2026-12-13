@@ -1,11 +1,14 @@
 /**
  * @module @/platform-adapters/api:platform/resources/structured-config/logic-view/design-client
- * 职责：逻辑视图对象数组的 read/write（ViewData 合同），保存须有正式成功回执。
+ * 职责：读取和提交逻辑视图设计的对象数组。
+ * 边界：设计定义写入不能代替业务数据查询，保存结果仍需按原视图复核。
+ * AI用途：追踪视图标识与提交内容的配对。
  */
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {DesignResourceRejection, requestDesignResult} from '../../shared/http-record-guards.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 
+/** 按正式逻辑视图标识提交的设计内容。 */
 export type LogicViewDesignPayload = Readonly<{viewId: string; data: unknown}>
 
 /** 只核传输结构，保留节点、字段、子树和未知业务成员，不重建设计。 */
@@ -20,6 +23,7 @@ function parseLogicViewDesign(value: unknown): Array<Record<string, unknown>> {
   return rows
 }
 
+/** 在指定场景和请求域内读取、提交逻辑视图设计并检查正式响应。 */
 export class LogicViewDesignClient {
   /** 本次正式DataSet的场景及当前执行域；不借用目录外的应用或身份。 */
   public constructor(private readonly http: HttpClientBase,

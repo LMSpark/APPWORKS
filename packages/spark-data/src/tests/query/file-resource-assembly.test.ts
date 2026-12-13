@@ -14,6 +14,34 @@ function setup() {
 }
 
 describe('file resource assembly identity', () => {
+  it('locks the original target fields even when the file key stays the same', () => {
+    const f = setup()
+    try {
+      const bind = (fields: Record<string, unknown>) => getOrCreateFileResourceView({
+        ...f.input, target: () => ({key: 'A', fields}),
+      })
+      const view = bind({revision: 0, archived: false})
+      expect(() => bind({revision: 0, archived: false, branch: undefined})).toThrow('FILE_RESOURCE_IDENTITY')
+      expect(bind({archived: false, revision: 0})).toBe(view)
+      expect(f.read).not.toHaveBeenCalled()
+      expect(f.write).not.toHaveBeenCalled()
+    } finally { f.dataSet.destroy() }
+  })
+
+  it('checks nested inputs before accepting a replacement transport', () => {
+    const f = setup()
+    try {
+      const queryContext = {file: 'A', scope: {enabled: false, offset: 0}}
+      const view = getOrCreateFileResourceView({...f.input, queryContext})
+      expect(() => getOrCreateFileResourceView({...f.input, queryContext: {
+        scope: {...queryContext.scope, branch: undefined},
+      }})).toThrow('FILE_RESOURCE_IDENTITY')
+      expect(getOrCreateFileResourceView({...f.input, queryContext: {scope: {offset: 0, enabled: false}}})).toBe(view)
+      expect(f.read).not.toHaveBeenCalled()
+      expect(f.write).not.toHaveBeenCalled()
+    } finally { f.dataSet.destroy() }
+  })
+
   it.each([{contentField: 'key'}, {revisionField: 'text'}, {revisionField: 'key'}])('rejects overlapping content/revision/primary fields (%j)', fields => {
     const f = setup()
     try {

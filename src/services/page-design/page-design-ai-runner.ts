@@ -18,6 +18,8 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
+import { resolvePageToolCall } from './page-tool-call'
+import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
   PAGE_TOOL_FILE_NAMES,
@@ -36,6 +38,7 @@ import {
 import { activatePageDesignAgentWorkflow } from '@/services/ai/agent-workflow-bindings'
 import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
 import { createAiDeliveryFailureError, type AiDeliveryResult } from '@/services/ai/ai-delivery-port'
+import { createDefinitionDrafts } from './page-design-definition-drafts'
 import { createPageDesignInlineDeliveryPort } from '@/services/page-design/page-design-inline-delivery'
 import {
   bindPageDesignRunContext,
@@ -61,6 +64,8 @@ preserveExistingInteractions?: boolean
  * 蓝图 侧 channel：仅转发 tool call 状态，不承载 stream/delta/reasoning（见 trace / spark-ai）。
  */
 export type PageDesignAiRunEvents = {
+  /** 交付前中断时仅交回本轮受限脚本改过的文件，由宿主核原行后恢复。 */
+  onInterruptedFiles?: (files: PageDesignAiRunResult['fileCandidates']) => void
     /** on Tool Call 事件回调。 */
 onToolCall?: (record: AiAgentToolCallRecord) => void
 }
@@ -88,7 +93,7 @@ onAbort?: AiRunAbortHandler
 userMessage?: string
   /** 只有宿主显式启用后才在 inline run 结束时交付；蓝图 默认手动保存。 */
   saveDirtyFilesAfterRun?: boolean
-  /** 仅 commit 指定 dirty 页面文件；未传则 save 全部 dirty 三文件。 */
+  /** 仅提交本次变更且允许交付的页面文件，可进一步指定文件范围。 */
   deliverySaveFileNames?: readonly PageToolFileName[]
   /** 蓝图当前 PageTool 文件 DataView 保存入口；autoSave时必需。 */
   savePageFile?: (pageId:string,name:PageToolFileName,text:string)=>Promise<void>
@@ -96,6 +101,8 @@ userMessage?: string
 
 /** Page Design Ai Run Result 的返回结果。 */
 export type PageDesignAiRunResult = {
+  /** 人工采纳前复核原蓝图与场景，不恢复已结束的 AI 编辑会话。 */
+  assertReviewTarget: () => void
   requestId: string
   scenarioId?: string
   delivery: AiDeliveryResult
@@ -104,12 +111,38 @@ sawToolCall: boolean
     /** files 字段。 */
 files: ProjectActivePageProjection
     /** dirty File Names 字段。 */
-dirtyFileNames: PageToolFileName[]
+  dirtyFileNames: PageToolFileName[]
+  /** 相对于进入本轮时内容有变化的文件，区别于历史草稿和只读工具调用。 */
+  changedFileNames: PageToolFileName[]
+  /** 同一请求中由受限脚本写入、交付前仍匹配的文件，未必已获准保存。 */
+  candidateFileNames: PageToolFileName[]
+  /** 本轮脚本最终候选与启动时原稿，仅用于本地人工复核。 */
+  fileCandidates: ReadonlyArray<Readonly<{ name: PageToolFileName; before: string; proposed: string }>>
     /** saved Dirty File Names 字段。 */
 savedDirtyFileNames: PageToolFileName[]
 }
 
-export async function runPageDesignAiSession(command: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
+export async function runPageDesignAiSession(input: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
+  let invalidated = false
+  const release = input.editor.project.subscribe(event => {
+    if (event.type === 'blueprint.changed' || event.type === 'selection.changed') invalidated = true
+  })
+  try {
+    return await runBoundPageDesignSession({ ...input, assertCurrent: () => {
+      input.assertCurrent?.()
+      if (invalidated) throw new Error('PAGE_DESIGN_NODE_CHANGED: 蓝图或入口已切换')
+    } })
+  } finally { release() }
+}
+
+async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise<PageDesignAiRunResult> {
+  const { scenarioId, ...request } = input
+  const command = {
+    ...request,
+    ...(scenarioId === undefined || input.allowedOperations?.dataSet === false ? {} : { scenarioId }),
+    ...(input.allowedOperations === undefined ? {} : { allowedOperations: Object.freeze({ ...input.allowedOperations }) }),
+    ...(input.deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames: Object.freeze([...input.deliverySaveFileNames]) }),
+  }
   const requestId = command.requestId?.trim() ?? crypto.randomUUID()
   if (!requestId) throw new Error('pageDesign requires requestId')
   if (readPageDesignRunContext(requestId) !== undefined) throw new Error('PAGE_DESIGN_REQUEST_ACTIVE: requestId 已被占用')
@@ -118,16 +151,52 @@ export async function runPageDesignAiSession(command: PageDesignAiRunCommand): P
   if (!pageId) throw new Error('pageDesign AI requires a pageId.')
   if (!description) throw new Error('pageDesign AI requires a description.')
 
-  assertActivePageToolLoaded(command.editor, pageId)
+  command.assertCurrent?.()
+  const page = assertActivePageToolLoaded(command.editor, pageId)
+  const before = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.getFileText(name)] as const))
+  const written = new Map<PageToolFileName, string>()
+  const session = { aborted: false, editing: true }
+  const assertTarget = (): void => {
+    if (session.aborted) throw new Error('页面 AI 编辑已取消，禁止继续修改')
+    command.assertCurrent?.()
+    assertReviewTarget()
+  }
+  const assertReviewTarget = (): void => {
+    const project = command.editor.project
+    const { summary: current } = resolvePageDesignPlanningContext(project, pageId)
+    if (!originalNode || project.findNodeById(summary.nodeId) !== originalNode || current.nodeId !== summary.nodeId
+      || originalNode.toNodeData().dataSpace?.scenarioId !== originalScenarioId
+      || originalNode.version !== originalVersion || originalNode.planningAttachmentRef !== originalAttachment
+      || current.title !== summary.title || current.path !== summary.path || current.effectiveDescription !== summary.effectiveDescription) {
+      throw new Error('PAGE_DESIGN_NODE_CHANGED: 原页面入口或策划已变化')
+    }
+    assertPageDesignRunGateAllowed(current, command.mode)
+    if (command.scenarioId !== undefined && command.editor.getScenarioDefinitions(command.scenarioId) !== scene) {
+      throw new Error('PAGE_DESIGN_SCENARIO_SCOPE: 原场景定义实例已变化')
+    }
+    if (command.editor.project.getActivePage() !== page || !page.isLoaded) {
+      throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: 本轮页面实例已变化')
+    }
+  }
 
   const planning = resolvePageDesignPlanningContext(command.editor.project, pageId)
-  const summary = command.editor.project.readPlanningProjection().find(item => item.pageId === pageId)
-  if (summary === undefined) {
-    throw new Error(`pageDesign: no planning projection for pageId "${pageId}".`)
-  }
+  const { summary } = planning
+  const originalNode = command.editor.project.findNodeById(summary.nodeId)
+  const originalScenarioId = originalNode?.toNodeData().dataSpace?.scenarioId
+  const originalVersion = originalNode?.version
+  const originalAttachment = originalNode?.planningAttachmentRef
   assertPageDesignRunGateAllowed(summary, command.mode)
+  if (command.scenarioId !== undefined) {
+    const call = readConfigPageScenarioCall(summary.path, originalScenarioId)
+    if (!originalNode || command.scenarioId === '' || command.scenarioId.trim() !== command.scenarioId || !call.scenarioIds.includes(command.scenarioId)) {
+      throw new Error('PAGE_DESIGN_SCENARIO_SCOPE: 当前蓝图入口未声明该场景')
+    }
+  }
 
-  if (command.scenarioId !== undefined) await command.editor.loadScenarioDefinitions({ scenarioId: command.scenarioId })
+  const scene = command.scenarioId === undefined ? undefined
+    : await command.editor.loadScenarioDefinitions({ scenarioId: command.scenarioId })
+  assertTarget()
+  const drafts = scene ? { definitionDrafts: createDefinitionDrafts(scene) } : {}
   const pageDesignHost = await activatePageDesignAgentWorkflow({
     host: createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 }),
     getPageDesignEditor: (context) => {
@@ -139,18 +208,39 @@ export async function runPageDesignAiSession(command: PageDesignAiRunCommand): P
   })
 
   if (readPageDesignRunContext(requestId) !== undefined) throw new Error('PAGE_DESIGN_REQUEST_ACTIVE: requestId 已被占用')
+  assertTarget()
   bindPageDesignRunContext(requestId, {
+    ...drafts,
     pageId,
-    ...(command.assertCurrent===undefined?{}:{assertCurrent:command.assertCurrent}),
+    nodeId: summary.nodeId,
+    assertCurrent: () => {
+      if (!session.editing) throw new Error('PAGE_DESIGN_REQUEST_MISSING: 本轮编辑已结束')
+      assertTarget()
+    },
+    beginFileWrite: name => {
+      const previous = page.getFileText(name)
+      if (previous !== (written.get(name) ?? before.get(name))) {
+        throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 草稿已变化，请重新核对需求`)
+      }
+      return () => {
+        assertTarget()
+        const text = page.getFileText(name)
+        if (session.editing && text !== previous) written.set(name, text)
+      }
+    },
     ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
     ...(command.allowedOperations === undefined ? {} : { allowedOperations: command.allowedOperations }),
     ...(command.deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames: command.deliverySaveFileNames }),
   })
 
+  const captureCandidates = () => Object.freeze(Array.from(before).flatMap(([name, original]) => {
+      const proposed = written.get(name)
+      return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
+    }))
   let sawToolCall = false
   const adapter = command.adapter ?? createAiRunAdapter()
   try {
-    await adapter.run({
+    const outcome = await adapter.run({
     host: pageDesignHost,
     alias: PAGE_DESIGN_MODULE_ID,
     input: buildPageDesignRunInput({
@@ -160,7 +250,10 @@ export async function runPageDesignAiSession(command: PageDesignAiRunCommand): P
       planning,
     }),
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
-    ...(command.onAbort === undefined ? {} : { onAbort: command.onAbort }),
+    onAbort: reason => {
+      session.aborted = true
+      command.onAbort?.(reason)
+    },
     trace: createPageDesignTraceSink({
       trace: command.trace,
       events: command.events,
@@ -171,10 +264,24 @@ export async function runPageDesignAiSession(command: PageDesignAiRunCommand): P
     }),
     userMessage: command.userMessage ?? description,
     })
+    if (outcome === 'aborted') throw new Error('页面 AI 编辑已取消，未自动提交本轮草稿')
+    assertTarget()
+    const rule = written.get('rule.json')
+    if (rule !== undefined && rule !== before.get('rule.json') && page.getFileText('rule.json') === rule) {
+      const node = originalNode?.toNodeData()
+      resolvePageToolCall(page, node?.navigation?.target ?? '', node?.dataSpace?.scenarioId)
+    }
+  } catch (error) {
+    session.editing = false
+    command.events?.onInterruptedFiles?.(captureCandidates())
+    throw error
   } finally {
+    session.editing = false
     clearPageDesignRunContext(requestId)
   }
 
+  const changedFileNames = PAGE_TOOL_FILE_NAMES.filter(name => page.getFileText(name) !== before.get(name))
+  const submittedCandidates = changedFileNames.filter(name => written.get(name) === page.getFileText(name))
   const delivery = createPageDesignInlineDeliveryPort({
     ...(command.allowedOperations === undefined ? {} : { allowedOperations: command.allowedOperations }),
     autoSave: command.saveDirtyFilesAfterRun === true,
@@ -183,27 +290,42 @@ export async function runPageDesignAiSession(command: PageDesignAiRunCommand): P
       : { saveFileNames: command.deliverySaveFileNames }),
     ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}),
   })
-  const deliveryResult = { ...await delivery.save({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
-  await delivery.trace({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }, deliveryResult)
-  if (deliveryResult.status === 'failed') {
-    throw createAiDeliveryFailureError(
-      deliveryResult.message ?? 'pageDesign delivery failed.',
-      deliveryResult,
-    )
-  }
-  const savedDirtyFileNames = deliveryResult.artifacts
-    .filter(artifact => artifact.kind === 'page-file' && artifact.status === 'saved')
-    .map(artifact => artifact.name)
-    .filter(isPageToolFileName)
+  try {
+    const deliveryResult = { ...await delivery.save({ ...drafts, editor: command.editor, pageId, requestId, changedFileNames: submittedCandidates, assertCurrent: assertTarget, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, nodeId: summary.nodeId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
+    await delivery.trace({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }, deliveryResult)
+    if (deliveryResult.status === 'failed') {
+      throw createAiDeliveryFailureError(
+        deliveryResult.message ?? 'pageDesign delivery failed.',
+        deliveryResult,
+      )
+    }
+    try {
+      assertTarget()
+    } catch (error) {
+      throw createAiDeliveryFailureError(String(error), { ...deliveryResult, status: 'failed', message: String(error) })
+    }
+    const savedDirtyFileNames = deliveryResult.artifacts
+      .filter(artifact => artifact.kind === 'page-file' && artifact.status === 'saved')
+      .map(artifact => artifact.name)
+      .filter(isPageToolFileName)
 
-  return {
-    requestId,
-    ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
-    delivery: deliveryResult,
-    sawToolCall,
-    files: command.editor.project.readActivePageProjection(),
-    dirtyFileNames: readDirtyFileNames(command.editor),
-    savedDirtyFileNames,
+    return {
+      assertReviewTarget,
+      requestId,
+      ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
+      delivery: deliveryResult,
+      sawToolCall,
+      files: command.editor.project.readActivePageProjection(),
+      dirtyFileNames: readDirtyFileNames(command.editor),
+      changedFileNames,
+      candidateFileNames: submittedCandidates,
+      fileCandidates: captureCandidates(),
+      savedDirtyFileNames,
+    }
+  } catch (error) {
+    // 手动保存模式下，交付或追踪期间失效的草稿仍由原宿主回收。
+    if (!command.saveDirtyFilesAfterRun) command.events?.onInterruptedFiles?.(captureCandidates())
+    throw error
   }
 }
 
@@ -242,7 +364,7 @@ function createPageDesignTraceSink(options: CreatePageDesignTraceSinkOptions): A
   }
 }
 
-function assertActivePageToolLoaded(editor: ProjectWorkspace, pageId: string): void {
+function assertActivePageToolLoaded(editor: ProjectWorkspace, pageId: string) {
   const activePage = editor.project.getActivePage()
   if (activePage === null) {
     throw new Error('pageDesign AI requires the current PageTool to be opened before editing.')
@@ -253,6 +375,7 @@ function assertActivePageToolLoaded(editor: ProjectWorkspace, pageId: string): v
   if (!activePage.isLoaded) {
     throw new Error(`pageDesign AI requires PageTool "${pageId}" to be loaded before editing.`)
   }
+  return activePage
 }
 
 function readDirtyFileNames(editor: ProjectWorkspace): PageToolFileName[] {

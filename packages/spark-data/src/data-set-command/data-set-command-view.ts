@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:data-set-command-view
  * 职责：在运行 DataSet 上幂等装配 static 输入和显式语义资源视图，统一只读查询与写命令提交。
  * 边界：不含业务 HTTP；调用方在 executeQuery 内执行远端请求并返回本地行。
+ * AI用途：核查命令输入表和只读资源视图的装配身份，避免重复创建或覆盖原绑定。
  */
 import {DataViewLocalQuery} from '../query/data-view-local-query'
 import {isRecord,toErrorMessage} from '@spark-appworks/spark-utils'
@@ -15,6 +16,7 @@ import type {DataColumn, DataRow, QueryParams} from '../types'
 export type DataSetCommandColumnSpec = Readonly<Partial<Omit<DataColumn, 'name' | 'isPrimaryKey'>>
   & {name: string; primary?: boolean}>
 
+/** 命令执行前后检查所属执行域是否仍有效的函数。 */
 export type DataSetCommandScopeGuard = () => void
 
 /** 本次写命令的生命周期。已派发时继续结算原回执，不再消费取消信号。 */
@@ -112,6 +114,7 @@ export async function submitDataSetCommand(view: DataView, input: DataRow, execu
   }
 }
 
+/** 只读命令视图从已绑定查询执行器取得的结果。 */
 type QueryResult = Awaited<ReturnType<NonNullable<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>>
 
 /** 返回当次输入的完整资源集合；分页和输出由公共查询链执行，不以已加载业务页冒全集。 */
@@ -122,6 +125,7 @@ export type DataSetCommandPageLoader=(view:DataView,params:Readonly<QueryParams>
 /** 真实资源身份；file仅用于文件，服务命令、查询及应用投影声明自身语义类型，不伪造文件或后端模型。 */
 export type DataSetCommandResourceIdentity = Readonly<{resourceType: string; resourceId: string}>
 
+/** 只读命令查询所需的资源、输入捕获与执行约束。 */
 export type BindReadonlyCommandQueryOptions = Readonly<{
   /** 显式探测只允许原绑定视图调用，不可作为选项来源或隐式克隆；普通只读资源省略。 */
   derivedQueries?: 'bound-view-only'
@@ -193,6 +197,7 @@ export function ensureDataSetStaticInputTable(
   table.resourceType = 'static-data'
 }
 
+/** 在所属数据集中创建或复用资源视图的身份及结构声明。 */
 export type EnsureDataSetResourceViewInput = Readonly<{
   dataSet: DataSet
   tableName: string

@@ -1,33 +1,39 @@
 /**
  * @module app:lowcode/data-space/model-source/source-catalog
- * 职责：六类正式来源的输出字段合同及当前候选取值。
+ * 职责：七类正式来源的输出字段合同及当前候选取值。
  * 边界：只消费正式DataView和当次字段权限，不查询、不缓存候选、不保存定义。
  * AI用途：来源选择器以配置绑定真实字段，确认后交原owner精确重读。
  */
 import {RequestState, type DataSet, type DataView, type DataRow} from '@spark-appworks/spark-data'
 import {visible} from './model-source-shared'
+/** 区分表、视图、两类接口、字典和 JSON 等来源的目录配置。 */
 export type PageDataSpaceModelSourceType = 'table' | 'dict' | 'interface' | 'platformApi' | 'json' | 'logicView' | 'databaseView'
+/** 选中来源的正式身份、显示字段和可选平台接口路由说明。 */
 export type PageDataSpaceModelSource = Readonly<{
   type: PageDataSpaceModelSourceType; id: string; name: string; description: string
   dbid: string; databaseName: string; providerId: string
   routeSpec?: unknown
   outputPath?: string
 }>
+/** 按来源类型筛选目录，页码从一开始，单页最多一百项。 */
 export type PageDataSpaceModelSourceQuery = Readonly<{
   type: PageDataSpaceModelSourceType; keyword?: string; description?: string
   databaseName?: string; page?: number; pageSize?: number
 }>
+/** 待建模型的字段投影，区分输入参数、输出列与主键标记。 */
 export type PageDataSpaceModelSourceField = Readonly<{
   type: 'dataModel' | 'inputParams'; Name: string; description: string; FieldType: string
   IsPKey: number; IsOutput: number; AsName: string; ValueFun: string
   Expression: string; allowAIAdd: number; OrderType: string; Order: number; Group: number
 }>
+/** 复核成功后供模型设计使用的来源快照、模型配置与字段定义。 */
 export type PageDataSpaceModelSourcePrepared = Readonly<{
   source: PageDataSpaceModelSource
   model: Readonly<{ Type: string; MetaName: string; description: string; DbId: string; DbName: string;
     JoinType: string; ForeignKeyFields: string; JoinFilter: string; PId: string }>
   fields: readonly PageDataSpaceModelSourceField[]
 }>
+/** 在原元数据空间查询候选并复核选中项，使用方负责后续提交。 */
 export type PageDataSpaceModelSourceReader = Readonly<{
   query(input: PageDataSpaceModelSourceQuery, dataSet: DataSet): Promise<Readonly<{rows: readonly PageDataSpaceModelSource[]; total: number}>>
   /** 模型创建沿既有字符串缺省；逻辑视图及工作流输入定义可显式保留未发布的类型。两者均不把隐藏/脱敏值当默认值。 */

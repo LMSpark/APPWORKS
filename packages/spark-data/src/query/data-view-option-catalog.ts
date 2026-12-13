@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:query/data-view-option-catalog
  * 职责：为标准组件提供本次实例的派生选项目录视图，不复制正式业务记录或保存草稿。
  * 边界：调用方从当次可读定义或代码登记的常量投影value/label及附加文本列；失效时清空，释放仅删除自有目录。
+ * AI用途：核对目录视图由哪个实例创建，检查来源失效时选项是否已清空。
  */
 import type {DataSet} from '../dataset/dataset'
 import type {DataView} from '../data-view/data-view'
@@ -22,6 +23,7 @@ export class DataViewOptionCatalog{
   readonly dataViewKey:string
   readonly #tableName:string
   readonly #fields:readonly string[]
+  /** 将派生选项目录限定在当前数据集，并按调用选项初始化。 */
   constructor(private readonly dataSet:DataSet,options:DataViewOptionCatalogOptions={}){
     if(dataSet.destroyed)throw Error('选项目录所属实例已释放')
     this.#tableName=options.tableName??`optionCatalog_${crypto.randomUUID().replaceAll('-','')}`

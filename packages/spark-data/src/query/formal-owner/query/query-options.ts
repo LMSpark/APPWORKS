@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-options
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-options
  * 职责：捕获 DataView 正式模型绑定与查询参数。
  * 边界：拒绝未知字段或重复输出，不用视图显示名推断场景模型。
  * AI用途：把视图执行参数转为明确模型查询命令。

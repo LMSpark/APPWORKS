@@ -24,7 +24,7 @@ async function proof(sourceRevision: string, assertCurrent: () => void, scenario
 }
 
 async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>
-  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree'>>, query = '') {
+  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall'>>, query = '') {
   const page = defineComponent({render: () => h('div')})
   const routeTool = {projectId: 'APP', pageId: 'TOOL'}
   const path = '/tool'
@@ -267,4 +267,81 @@ it('keeps newer assembled data when the previous receipt recheck settles after r
     if (!oldScene.destroyed) oldScene.destroy()
     if (!newScene.destroyed) newScene.destroy()
   }
+})
+
+it('retires the prepared home before another enterprise adopts the same app, node and tool', async () => {
+  let enterprise = 'A'
+  const sets: ReturnType<typeof SparkData.createDataSet>[] = []
+  const {pool, route, runtime} = await openTool({
+    resolvePageNavigationReceipt: async () => ({
+      state: 'READY', publication: await proof('shared', () => {}), files, assertCurrent() {},
+    }),
+    preparePageCall: () => ({
+      scenarioInputs: {}, assertCurrent: () => {},
+      nodeInputs: {declarations: {mode: {type: 'string', fixed: enterprise}}, args: {}},
+    }),
+    loadScenario: async () => {
+      const data = SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}})
+      sets.push(data)
+      return data
+    },
+  })
+  pool.closePageRuntime(runtime.instanceId)
+  const pending = await pool.preparePageRuntime(route, () => {})
+  if ('unavailable' in pending) throw pending.unavailable
+  try {
+    pending.assertCurrent(route)
+    pool.invalidatePageRuntimes()
+    enterprise = 'B'
+    const active = pool.getPageRuntime(route)!
+    await active.load()
+    expect(active.call.pageInputs).toEqual({mode: 'B'})
+    pending.adopt()
+    expect(pool.getPageRuntime(route)).toBe(active)
+    expect(sets[0]?.destroyed).toBe(true)
+    expect(sets[1]?.destroyed).toBe(false)
+    expect(() => pending.assertCurrent(route)).toThrow('PAGE_RUNTIME_STALE')
+  } finally {
+    pending.dispose()
+    pool.invalidatePageRuntimes()
+  }
+})
+
+it('rejects a late landing receipt after scope invalidation before any scenario can load', async () => {
+  let release: (value: RuntimePageNavigationReceipt) => void = () => {}
+  const waiting = new Promise<RuntimePageNavigationReceipt>(resolve => { release = resolve })
+  const resolvePageNavigationReceipt = vi.fn(() => waiting)
+  const loadScenario = vi.fn(async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}))
+  const {pool, route, runtime} = await openTool({resolvePageNavigationReceipt, loadScenario})
+  pool.closePageRuntime(runtime.instanceId)
+  const prepared = pool.preparePageRuntime(route, () => {})
+  await vi.waitFor(() => expect(resolvePageNavigationReceipt).toHaveBeenCalledOnce())
+  const publication = await proof('shared', () => {})
+  const rejected = expect(prepared).rejects.toThrow('PAGE_RUNTIME_STALE')
+  pool.invalidatePageRuntimes()
+  release({state: 'READY', publication, files, assertCurrent() {}})
+  await rejected
+  expect(loadScenario).not.toHaveBeenCalled()
+})
+
+it('transfers a valid home once and leaves disposal to its new owner', async () => {
+  const {pool, route, runtime} = await openTool({
+    resolvePageNavigationReceipt: async () => ({
+      state: 'READY', publication: await proof('shared', () => {}), files, assertCurrent() {},
+    }),
+    loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
+  })
+  pool.closePageRuntime(runtime.instanceId)
+  const pending = await pool.preparePageRuntime(route, () => {})
+  if ('unavailable' in pending) throw pending.unavailable
+  pending.assertCurrent(route)
+  pending.adopt()
+  pending.dispose()
+  const active = pool.getPageRuntime(route)!
+  expect(active.isLoaded).toBe(true)
+  pool.closePageRuntime(active.instanceId)
+  pending.adopt()
+  const reopened = pool.getPageRuntime(route)!
+  expect(reopened.instanceId).not.toBe(active.instanceId)
+  pool.invalidatePageRuntimes()
 })

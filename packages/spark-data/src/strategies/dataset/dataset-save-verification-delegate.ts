@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset-save-verification-delegate
  * 职责：未确认提交的核验与回执通知——原批次未知项的只读核验、核验后读取、已释放视图的派发结算、批次内外未确认保存的核验、放弃与丢弃重载。
  * 边界：只回读、不重放写入；日志与派发所有权由共享的 DataSetSaveState 持有；续办未完成阶段归 DataSetSaveExecutionDelegate。
+ * AI用途：检查未知结果如何按原批只读核验，以及已释放视图的派发如何结算。
  */
 
 import { captureDataViewReadbackScope, DataView, type DataSetSaveResolution } from '../../data-view/data-view'
@@ -40,6 +41,7 @@ export class DataSetSaveVerificationDelegate {
   private readonly journal: DataSetSaveJournalDelegate
   private readonly scope: DataSetSaveScopeDelegate
 
+  /** 接入原批日志和回执处理入口，供核验与后续读取使用。 */
   constructor(options: DataSetSaveVerificationDelegateOptions) {
     this.host = options.host
     this.state = options.state

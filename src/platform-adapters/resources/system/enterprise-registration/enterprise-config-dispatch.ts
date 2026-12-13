@@ -1,6 +1,8 @@
 /**
- * 企业配置写入沿持有原查询的 DataView。两个办理入口共用正式派发前的会话与查询检查，
- * 同表上的其他管理视图沿各自的原操作约束。
+ * @module app:platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch
+ * 职责：企业配置弹窗和默认应用维护共用首次派发前的会话与原查询检查。
+ * 边界：同表其他管理视图保留自己的操作约束，未知回执由原视图核验。
+ * AI用途：保存本企业配置前以原视图和会话检查包围本次提交，避免切换登录后仍写入。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 

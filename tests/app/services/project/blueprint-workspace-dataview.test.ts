@@ -90,13 +90,13 @@ function createFixture(options:FixtureOptions={}){
       const ids=[...added,...changes].map(row=>String(row['rowid']??''))
       if(unknownPending){
         verificationIds.push(ids)
-        const verified=changes.every(patch=>{
+        const verified=[...added,...changes].every(patch=>{
           const stored=rows.find(row=>row['rowid']===patch['rowid']&&row['SysId']===PROJECT)
           return stored&&Object.entries(patch).every(([field,value])=>Object.is(stored[field],value))
         })
         if(!verified)throw new Error('SPARK_SAVE_UNVERIFIABLE: 原移动补丁状态不完整')
         unknownPending=false
-        return command.changes.map(change=>{const changed=change.changes.changed??[];return {metaName:change.identity.metaName,changed,added:[],deleted:[],
+        return command.changes.map(change=>{const changed=change.changes.changed??[];return {metaName:change.identity.metaName,changed,added:change.changes.added??[],deleted:[],
           changedFields:changed.map(row=>Object.keys(row)),context:result(rows.filter(row=>row['SysId']===PROJECT))}})
       }
       const patches=[...added,...changes].map(patch=>({...patch}))
@@ -174,12 +174,22 @@ it('settles a formally rejected publication pointer and preserves a later explic
 })
 
 describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
-  it('rejects a foreign-scope child before staging an entire blueprint batch', async () => {
-    const fixture = createFixture({allowChild: true, editableByRow: {'NAV-ROOT': ['SysId', 'prowid', 'name', 'NavigationUrl', 'FunOrderValue']}})
+  it('invalidates planning inputs even when a reload returns the same tree', async () => {
+    const { owner } = createFixture({})
+    const first = await owner.loadProjectTree()
+    const revision = owner.queryRevision
+    expect(await owner.loadProjectTree()).toEqual(first)
+    expect(owner.queryRevision).toBeGreaterThan(revision)
+    owner.dispose()
+    expect(() => owner.queryRevision).toThrow('已释放')
+  })
+
+  it.each(['NavigationUrl', 'MobileUrl'])('rejects a foreign-scope child before staging an entire blueprint batch (%s)', async field => {
+    const fixture = createFixture({allowChild: true, editableByRow: {'NAV-ROOT': ['SysId', 'prowid', 'name', 'NavigationUrl', 'MobileUrl', 'FunOrderValue']}})
     await fixture.owner.loadProjectTree()
     const children = [
       {nodeId: 'NEW-1', fields: {name: '有效节点', FunOrderValue: 0, NavigationUrl: 'cfg:child-tool'}},
-      {nodeId: 'NEW-2', fields: {name: '无效节点', FunOrderValue: 1, NavigationUrl: 'vue:/login'}},
+      {nodeId: 'NEW-2', fields: {name: '无效节点', FunOrderValue: 1, [field]: 'vue:/login'}},
     ]
     await expect(fixture.owner.addChildNodes('NAV-ROOT', children)).rejects.toThrow('蓝图导航地址不属于应用作用域')
     expect(fixture.saveAttempts()).toBe(0)
@@ -187,7 +197,7 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.owner.hasPendingBlueprintCommand).toBe(false)
 
     await expect(fixture.owner.addChildNodes('NAV-ROOT', children.map(child => ({
-      ...child, fields: {...child.fields, NavigationUrl: 'cfg:child-tool'},
+      ...child, fields: {...child.fields, [field]: 'cfg:child-tool'},
     })))).resolves.toEqual(['NEW-1', 'NEW-2'])
     expect(fixture.saveRequests).toHaveLength(1)
   })
@@ -442,6 +452,19 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
 })
 
 describe('BlueprintWorkspaceDataView saved-node read',()=>{
+  it.each(['rowid','SysId','prowid'])('rejects hidden tree identity %s before projecting saved nodes',async field=>{
+    const fixture=createFixture({hiddenFields:[field]})
+    await expect(fixture.owner.readSavedProjectNodes(['name'],()=>undefined)).rejects.toThrow()
+  })
+
+  it('rejects a replaced input after the saved-node read',async()=>{
+    const fixture=createFixture()
+    const view=fixture.view.dataSet!.getView(fixture.view.tableName,'savedProjectNodes')!
+    await expect(fixture.owner.readSavedProjectNodes(['name'],()=>{
+      view.queryContext={projectId:'OTHER'}
+    })).rejects.toThrow('DATA_VIEW_READ_RESULT')
+  })
+
   it('reads every saved project node through the declared savedProjectNodes view and rejects an incomplete read',async()=>{
     const fixture=createFixture({hiddenFields:['NavigationUrl']})
     await fixture.owner.load('NAV-BOUND')
@@ -449,10 +472,380 @@ describe('BlueprintWorkspaceDataView saved-node read',()=>{
     const nodes=await fixture.owner.readSavedProjectNodes(['name','NavigationUrl','hasChild'],()=>undefined)
     expect(nodes.map(node=>node.row['rowid']).sort()).toEqual(['NAV-BOUND','NAV-BOUND-2','NAV-GROUP','NAV-OTHER','NAV-ROOT'])
     expect(nodes.every(node=>node.hidden.includes('NavigationUrl')&&node.hidden.includes('hasChild')&&!node.hidden.includes('name'))).toBe(true)
+    expect(nodes[0]?.row).not.toHaveProperty('NavigationUrl')
+    expect(nodes[0]?.row).not.toHaveProperty('memo')
     expect(fixture.view.rows.length).toBe(before)
     expect(fixture.view.currentRow?.['rowid']).toBe('NAV-BOUND')
 
     const incomplete=createFixture({totalDelta:1})
     await expect(incomplete.owner.readSavedProjectNodes(['name'],()=>undefined)).rejects.toThrow('蓝图节点读取不完整')
   })
+})
+
+it('releases only the staged pointer when publication stops before dispatch',async()=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId','memo']}})
+  const {owner}=fixture
+  await owner.load('NAV-BOUND')
+  owner.update('VersionId','r=1;s=1;t=1;m=1')
+  const progress={accepted:vi.fn(),rejected:vi.fn(),beforeSubmit(){
+    owner.update('memo','later human edit')
+    throw new Error('publication interrupted')
+  }}
+  await expect(owner.saveSelectedNode(progress)).rejects.toThrow('publication interrupted')
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.value('memo')).toBe('later human edit')
+  expect(owner.value('VersionId')).toBe('')
+  expect(fixture.view.getDirtyChanges('NAV-BOUND')).not.toHaveProperty('VersionId')
+  await owner.save()
+  expect(fixture.saveRequests).toEqual([{ids:['NAV-BOUND'],patches:[expect.objectContaining({memo:'later human edit',VersionId:''})]}])
+})
+
+it.each(['memo','replacement'])('rechecks the publication patch after waiting for pending reads (%s)',async mode=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId','memo']}})
+  const {owner}=fixture
+  await owner.load('NAV-BOUND')
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  owner.update('VersionId','r=1;s=1;t=1;m=1')
+  const pending=owner.saveSelectedNode(progress)
+  owner.update('memo','later edit')
+  if(mode==='replacement')owner.update('VersionId','r=2;s=2;t=2;m=2')
+  await expect(pending).rejects.toThrow('发布指针编辑已变化')
+  expect(progress.beforeSubmit).not.toHaveBeenCalled()
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.value('VersionId')).toBe(mode==='replacement'?'r=2;s=2;t=2;m=2':'')
+  expect(fixture.view.getEditingPatch('NAV-BOUND')?.['memo']).toBe('later edit')
+  expect(fixture.view.dirtyTracking.hasPendingChanges('NAV-BOUND')).toBe(false)
+})
+
+it('releases the original overlay when pointer write access ends before staging',async()=>{
+  const {owner,view,saveAttempts}=createFixture({editableByRow:{'NAV-BOUND':['VersionId']}})
+  await owner.load('NAV-BOUND')
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  owner.update('VersionId','r=1;s=1;t=1;m=1')
+  const pending=owner.saveSelectedNode(progress)
+  const access=view.fieldAccess.bind(view)
+  vi.spyOn(view,'fieldAccess').mockImplementation((row,field)=>field==='VersionId'
+    ? {...access(row,field),write:'denied'} : access(row,field))
+  await expect(pending).rejects.toThrow('当前查询不再允许写入')
+  expect(progress.beforeSubmit).not.toHaveBeenCalled()
+  expect(saveAttempts()).toBe(0)
+  expect(view.hasEditingChanges('NAV-BOUND')).toBe(false)
+  expect(view.dirtyTracking.hasPendingChanges('NAV-BOUND')).toBe(false)
+})
+
+it.each(['NAV-GROUP','NAV-BOUND'])('drops only the original pointer after a refused selection of %s',async target=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId','memo']}})
+  const {owner}=fixture
+  await owner.load('NAV-BOUND')
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  owner.update('VersionId','r=1;s=1;t=1;m=1')
+  const pending=owner.saveSelectedNode(progress)
+  owner.update('memo','keep this edit')
+  await expect(owner.load(target)).rejects.toThrow('有未保存修改')
+  await expect(pending).rejects.toThrow('结果已过期')
+  expect(progress.beforeSubmit).not.toHaveBeenCalled()
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.value('VersionId')).toBe('')
+  expect(owner.value('memo')).toBe('keep this edit')
+  await owner.save()
+  expect(fixture.saveRequests[0]?.patches[0]).toMatchObject({VersionId:'',memo:'keep this edit'})
+})
+
+it('does not release an identical pointer from a fresh same-key query',async()=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId']}})
+  const {owner}=fixture
+  await owner.load('NAV-BOUND')
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  const version='r=1;s=1;t=1;m=1'
+  owner.update('VersionId',version)
+  const {BlueprintWorkspaceTreeLoader}=await import('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-tree-loader')
+  const idle=vi.spyOn(BlueprintWorkspaceTreeLoader.prototype,'lazyIdle').mockImplementationOnce(async()=>{
+    owner.cancel()
+    await owner.load('NAV-BOUND')
+    owner.update('VersionId',version)
+  })
+  try {
+    await expect(owner.saveSelectedNode(progress)).rejects.toThrow('原正式查询结果已失效')
+  } finally {idle.mockRestore()}
+  expect(owner.value('VersionId')).toBe(version)
+  expect(fixture.saveAttempts()).toBe(0)
+})
+
+it.each(['overlay','staged','concurrent'])('keeps the publication pointer out of ordinary saves (%s)',async mode=>{
+  const fixture=createFixture({editableByRow:{'NAV-BOUND':['VersionId']}})
+  const {owner,view}=fixture
+  await owner.load('NAV-BOUND')
+  const version='r=1;s=1;t=1;m=1'
+  owner.update('VersionId',version)
+  if(mode==='staged')await view.applyEditingRows(['NAV-BOUND'])
+  const ordinary=mode==='overlay'?owner.saveSelectedNode():owner.save()
+  const progress={beforeSubmit:vi.fn(),accepted:vi.fn(),rejected:vi.fn()}
+  const publication=mode==='concurrent'?owner.saveSelectedNode(progress):undefined
+  const [result]=await Promise.allSettled([ordinary,publication])
+  expect(result).toMatchObject({status:'rejected',reason:expect.objectContaining({message:expect.stringContaining('发布指针只能通过正式发布提交')})})
+  if(publication){
+    await publication
+    expect(progress.beforeSubmit).toHaveBeenCalledOnce()
+    expect(progress.accepted).toHaveBeenCalledOnce()
+    expect(fixture.saveAttempts()).toBe(1)
+  }else{
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(owner.value('VersionId')).toBe(version)
+    owner.cancel()
+    expect(owner.value('VersionId')).toBe('')
+  }
+})
+
+it('creates unpublished children without importing another publication pointer',async()=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{'NAV-ROOT':['SysId','prowid','name','NavigationUrl','FunOrderValue','VersionId']}})
+  await fixture.owner.loadProjectTree()
+  const fields={name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:0,VersionId:''}
+  const children=[{nodeId:'NEW-1',fields},{nodeId:'NEW-2',fields:{...fields,FunOrderValue:1,VersionId:'r=1;s=1;t=1;m=1'}}]
+  await expect(fixture.owner.addChildNodes('NAV-ROOT',children)).rejects.toThrow('新增节点不能携带发布指针')
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(fixture.owner.dirty).toBe(false)
+  await expect(fixture.owner.addChildNodes('NAV-ROOT',children.map(child=>({
+    ...child,fields:{...child.fields,VersionId:''},
+  })))).resolves.toEqual(['NEW-1','NEW-2'])
+  expect(fixture.saveAttempts()).toBe(1)
+})
+
+it.each(['single','batch','mixed'])('rejects a pointer added by row preparation before %s dispatch',async mode=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{
+    'NAV-ROOT':['SysId','prowid','name','NavigationUrl','FunOrderValue','VersionId'],'NAV-OTHER':['memo'],
+  },preparedOverride:{VersionId:'r=1;s=1;t=1;m=1'}})
+  const {owner}=fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const leaf=owner.nodeData()
+  const child={nodeId:'NEW-1',parentNodeId:'NAV-ROOT',fields:{name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}
+  const command=mode==='mixed'
+    ? owner.addAndUpdateChildNodes([child],[{...leaf,capability:{...leaf.capability,description:'new memo'}}])
+    : mode==='batch'?owner.addChildNodes('NAV-ROOT',[child,{...child,nodeId:'NEW-2'}]):owner.addChildNode('NAV-ROOT',child.fields,child.nodeId)
+  await expect(command).rejects.toThrow('新增节点不能携带发布指针')
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.dirty).toBe(false)
+  expect(fixture.view.rows.some(row=>row['rowid']===child.nodeId)).toBe(false)
+  expect(fixture.view.hasEditingChanges('NAV-OTHER')).toBe(false)
+})
+
+it.each(['memo','name','failure'])('preserves a later human edit during mixed preparation (%s)',async mode=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{
+    'NAV-ROOT':['SysId','prowid','name','NavigationUrl','FunOrderValue'],'NAV-OTHER':['memo','name'],
+  }})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const leaf=owner.nodeData()
+  const child={nodeId:'NEW-1',parentNodeId:'NAV-ROOT',fields:{name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}
+  const add=view.addChildRow.bind(view)
+  const field=mode==='name'?'name':'memo'
+  vi.spyOn(view,'addChildRow').mockImplementationOnce(async input=>{
+    const row=await add(input)
+    view.updateEditingValue('NAV-OTHER',field,'later human edit')
+    if(mode==='failure')throw Error('fixture interrupted')
+    return row
+  })
+  const command=owner.addAndUpdateChildNodes([child],[{...leaf,capability:{...leaf.capability,description:'batch memo'}}])
+  await expect(command).rejects.toThrow(mode==='failure'?'fixture interrupted':'混合更新目标已有其他修改')
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(view.getEditingPatch('NAV-OTHER')).toEqual({[field]:'later human edit'})
+  expect(view.rows.some(row=>row['rowid']===child.nodeId)).toBe(false)
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+  await owner.save()
+  expect(fixture.saveRequests[0]?.patches[0]).toMatchObject({[field]:'later human edit'})
+})
+
+it.each(['create','mixed'].flatMap(mode=>['name','memo','VersionId'].map(field=>({mode,field}))))(
+  'stops $mode before dispatch when the first prepared child changes $field',async({mode,field})=>{
+    const fixture=createFixture({allowChild:true,editableByRow:{
+      'NAV-ROOT':['SysId','prowid','name','FunOrderValue','memo','VersionId'],'NAV-OTHER':['memo'],
+    }})
+    const {owner,view}=fixture
+    await owner.loadProjectTree()
+    await owner.load('NAV-OTHER')
+    const leaf=owner.nodeData()
+    const children=['NEW-1','NEW-2'].map((nodeId,index)=>({nodeId,parentNodeId:'NAV-ROOT',fields:{name:nodeId,FunOrderValue:index+3}}))
+    const add=view.addChildRow.bind(view)
+    vi.spyOn(view,'addChildRow').mockImplementation(async input=>{
+      const result=await add(input)
+      if(view.rows.some(row=>row['rowid']==='NEW-2')){
+        if(field==='memo')view.updateEditingValue('NEW-1',field,'unexpected')
+        else view.updateRowById('NEW-1',{[field]:'unexpected'})
+      }
+      return result
+    })
+    const command=mode==='mixed'
+      ?owner.addAndUpdateChildNodes(children,[{...leaf,capability:{...leaf.capability,description:'batch memo'}}])
+      :owner.addChildNodesAcrossParents(children)
+    await expect(command).rejects.toThrow('新增行在批次准备期间已变化')
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(owner.dirty).toBe(false)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(view.rows.some(row=>String(row['rowid']).startsWith('NEW-'))).toBe(false)
+  })
+
+it.each(['single','batch','mixed'].flatMap(mode=>
+  (mode==='mixed'?['parent','field','edit','memo']:['parent','field']).map(loss=>({mode,loss}))))(
+  'rechecks $loss permission after $mode child preparation',async({mode,loss})=>{
+    const fixture=createFixture({allowChild:true,editableByRow:{
+      'NAV-ROOT':['SysId','prowid','name','FunOrderValue'],'NAV-OTHER':['memo'],
+    }})
+    const {owner,view}=fixture
+    await owner.loadProjectTree()
+    await owner.load('NAV-OTHER')
+    const leaf=owner.nodeData()
+    const children=['NEW-1','NEW-2'].map((nodeId,index)=>({nodeId,parentNodeId:'NAV-ROOT',fields:{name:nodeId,FunOrderValue:index+3}}))
+    const add=view.addChildRow.bind(view)
+    const access=view.fieldAccess.bind(view)
+    vi.spyOn(view,'addChildRow').mockImplementation(async input=>{
+      const result=await add(input)
+      if(mode==='single'||view.rows.some(row=>row['rowid']==='NEW-2')){
+        if(loss==='parent')vi.spyOn(view,'createChildActionState').mockReturnValue('hidden')
+        else if(loss==='edit')vi.spyOn(view,'editActionState').mockReturnValue('disabled')
+        else vi.spyOn(view,'fieldAccess').mockImplementation((row,field)=>
+          (loss==='field'?row?.['rowid']==='NAV-ROOT'&&field==='name':row?.['rowid']==='NAV-OTHER'&&field==='memo')
+            ? {...access(row,field),write:'denied'} : access(row,field))
+      }
+      return result
+    })
+    const command=mode==='mixed'
+      ?owner.addAndUpdateChildNodes(children,[{...leaf,capability:{...leaf.capability,description:'batch memo'}}])
+      :mode==='batch'?owner.addChildNodesAcrossParents(children):owner.addChildNode('NAV-ROOT',children[0]!.fields,'NEW-1')
+    await expect(command).rejects.toThrow('派发前权限已变化')
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(owner.dirty).toBe(false)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+    expect(view.rows.some(row=>String(row['rowid']).startsWith('NEW-'))).toBe(false)
+  })
+
+it.each(['single','batch','mixed'])('preserves a same-key draft from a replacement query during %s creation',async mode=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{
+    'NAV-ROOT':['SysId','prowid','name','FunOrderValue'],'NAV-OTHER':['memo'],
+  }})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const leaf=owner.nodeData()
+  const children=['NEW-1','NEW-2'].map((nodeId,index)=>({nodeId,parentNodeId:'NAV-ROOT',fields:{name:nodeId,FunOrderValue:index+3}}))
+  const add=view.addChildRow.bind(view)
+  vi.spyOn(view,'addChildRow').mockImplementationOnce(async input=>{
+    const original=await add(input)
+    view.discardPendingChanges(['NEW-1'])
+    await view.refresh()
+    const parentRow=view.rows.find(row=>row['rowid']==='NAV-ROOT')!
+    await add({...input,parentRow,data:{...input.data,name:'fresh draft'}})
+    return original
+  })
+  const command=mode==='mixed'
+    ?owner.addAndUpdateChildNodes(children,[{...leaf,capability:{...leaf.capability,description:'batch memo'}}])
+    :mode==='batch'?owner.addChildNodesAcrossParents(children):owner.addChildNode('NAV-ROOT',children[0]!.fields,'NEW-1')
+  await expect(command).rejects.toThrow('原正式查询结果已失效')
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(view.rows.find(row=>row['rowid']==='NEW-1')?.['name']).toBe('fresh draft')
+  expect(view.dirtyTracking.isPendingCreate('NEW-1')).toBe(true)
+  expect(view.rows.some(row=>row['rowid']==='NEW-2')).toBe(false)
+  expect(view.hasEditingChanges('NAV-OTHER')).toBe(false)
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+})
+
+it.each(['single','batch','mixed'].flatMap(mode=>['failure','occupied','replacement'].filter(event=>mode!=='single'||event!=='occupied').map(event=>({mode,event}))))(
+  'cleans only owned creations after $event in a $mode command',async({mode,event})=>{
+    const fixture=createFixture({allowChild:true,editableByRow:{
+      'NAV-ROOT':['SysId','prowid','name','FunOrderValue'],'NAV-OTHER':['memo'],
+    }})
+    const {owner,view}=fixture
+    await owner.loadProjectTree()
+    await owner.load('NAV-OTHER')
+    const leaf=owner.nodeData()
+    const children=['NEW-1','NEW-2'].map((nodeId,index)=>({nodeId,parentNodeId:'NAV-ROOT',fields:{name:nodeId,FunOrderValue:index+3}}))
+    const add=view.addChildRow.bind(view)
+    vi.spyOn(view,'addChildRow').mockImplementationOnce(async input=>{
+      const row=await add(input)
+      if(event==='failure')throw Error('interrupted after staging')
+      if(event==='replacement')await view.removeRow('NEW-1')
+      await add({...input,identity:{field:'rowid',value:event==='occupied'?'NEW-2':'NEW-1'},data:{...input.data,name:'independent'}})
+      return row
+    })
+    const command=mode==='mixed'
+      ?owner.addAndUpdateChildNodes(children,[{...leaf,capability:{...leaf.capability,description:'batch memo'}}])
+      :mode==='single'?owner.addChildNode('NAV-ROOT',children[0]!.fields,'NEW-1'):owner.addChildNodesAcrossParents(children)
+    await expect(command).rejects.toThrow()
+    expect(fixture.saveAttempts()).toBe(0)
+    const remaining=view.rows.filter(row=>String(row['rowid']).startsWith('NEW-'))
+    expect(remaining.map(row=>row['name'])).toEqual(event==='failure'?[]:['independent'])
+    expect(view.dirtyTracking.pendingCreateIds.size).toBe(remaining.length)
+    expect(view.hasEditingChanges('NAV-OTHER')).toBe(false)
+    expect(owner.hasPendingBlueprintCommand).toBe(false)
+  })
+
+it('blocks ordinary save until a failed single child rollback is explicitly cancelled',async()=>{
+  const fixture=createFixture({allowChild:true,editableByRow:{'NAV-ROOT':['SysId','prowid','name']}})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  const add=view.addChildRow.bind(view)
+  vi.spyOn(view,'addChildRow').mockImplementationOnce(async input=>{
+    await add(input)
+    throw Error('interrupted after staging')
+  })
+  vi.spyOn(view,'removeRow').mockResolvedValueOnce(false)
+  await expect(owner.addChildNode('NAV-ROOT',{name:'child'},'NEW-1')).rejects.toThrow('子节点暂存回滚未确认')
+  expect(owner.hasPendingBlueprintCommand).toBe(true)
+  await expect(owner.save()).rejects.toThrow('保存已阻断')
+  expect(fixture.saveAttempts()).toBe(0)
+  owner.cancel()
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+  expect(owner.dirty).toBe(false)
+})
+
+it.each(['version','name','permission','replacement','failure','manual'])('rejects root staging drift: %s',async event=>{
+  const fixture=createFixture({allowAdd:true,preparedOverride:event==='version'?{VersionId:'LIVE'}:event==='name'?{name:'changed'}:{}})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  const add=view.addRowWithIdentity.bind(view)
+  vi.spyOn(view,'addRowWithIdentity').mockImplementationOnce(async(identity,input)=>{
+    const row=await add(identity,input)
+    if(event==='failure')throw Error('staging failed')
+    if(event==='permission')vi.spyOn(view,'addActionState').mockReturnValue('disabled')
+    if(event==='replacement'){
+      await view.removeRow(identity.value)
+      await add(identity,{...input,name:'independent'})
+    }
+    return row
+  })
+  const manual=view.addRow.bind(view)
+  vi.spyOn(view,'addRow').mockImplementationOnce(async input=>{
+    await manual(input)
+    throw Error('manual staging failed')
+  })
+  await expect(owner.addRootModule({name:'planned'},event==='manual'?undefined:'NEW-ROOT')).rejects.toThrow()
+  expect(fixture.saveAttempts()).toBe(0)
+  expect([...view.dirtyTracking.pendingCreateIds]).toEqual(event==='replacement'?['NEW-ROOT']:[])
+  if(event==='replacement')expect(view.rows.find(row=>row['rowid']==='NEW-ROOT')?.['name']).toBe('independent')
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+})
+
+it.each(['refused','unknown','readback'])('recovers the original root receipt: %s',async event=>{
+  const refusal=new DataSpaceApiError(409,'root rejected')
+  const fixture=createFixture({allowAdd:true,unknownFirstSave:event==='unknown',...(event==='refused'?{firstSaveRejection:refusal}:{})})
+  const {owner,view}=fixture
+  await owner.loadProjectTree()
+  const create=()=>owner.addRootModule({name:'planned'},'NEW-ROOT')
+  if(event==='readback')vi.spyOn(view,'refresh').mockRejectedValueOnce(Error('refresh failed'))
+  await expect(create()).rejects.toThrow()
+  if(event==='refused'){
+    expect(owner.hasPendingRootCreate).toBe(false)
+    expect(view.dirtyTracking.pendingCreateIds.size).toBe(0)
+  }else{
+    expect(owner.hasPendingRootCreate).toBe(true)
+    await expect(owner.addRootModule({name:'other'},'OTHER')).rejects.toThrow()
+    await expect(owner.addRootModule({name:'other'},'NEW-ROOT')).rejects.toThrow('候选字段')
+    if(event==='readback')expect(()=>owner.cancel()).toThrow('回读未完成')
+    expect(fixture.writeCount()).toBe(1)
+  }
+  await expect(create()).resolves.toBe('NEW-ROOT')
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+  expect(fixture.writeCount()).toBe(1)
+  expect(fixture.verificationIds).toEqual(event==='unknown'?[['NEW-ROOT']]:[])
+  expect(fixture.rows.filter(row=>row['rowid']==='NEW-ROOT')).toHaveLength(1)
 })

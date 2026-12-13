@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-validation
- * SparkNodeTree 参数校验与归一化。
+ * 职责：校验并规范化树操作的节点输入、标识和位置参数。
+ * 边界：参数有效不代表页面已发布或绑定的视图可读取。
+ * AI用途：排查树编辑和文档导入时的参数错误。
  */
 import { normalizeSparkNode, type SparkNode } from './spark-node.js'
 import type {

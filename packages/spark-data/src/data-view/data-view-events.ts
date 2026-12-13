@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-view/data-view-events
+ * 职责：声明视图行集、选择、编辑及请求变化的事件载荷。
+ * 边界：通知只表明本次视图状态发生变化，不能据此确认远端提交。
+ * AI用途：选择与组件关注状态匹配的事件及其回调参数。
+ */
 import type { DataRow, DataViewEditingFieldChangeEvent, RequestState } from '../types'
 import type { CrudLifecycleEvent } from '../strategies/crud/types'
 

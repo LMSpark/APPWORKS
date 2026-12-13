@@ -1,10 +1,18 @@
+/**
+ * @module @spark-appworks/spark-data:query/formal-owner/save/save-result
+ * 职责：按原保存计划拆解各模型的新增、修改和删除结果。
+ * 边界：查询成功不能代替分项回执，字段失败和服务拒绝必须保留。
+ * AI用途：定位正式结果中的失败字段和缺少确认的操作。
+ */
 import {DataSpaceApiError} from '../request/request-error'
 
+/** 按表组织的原提交动作和行集合，用于核对分项回执。 */
 export type DataSpaceSavePlan = ReadonlyArray<Readonly<{
   TableName: string
   CrudModel: Readonly<{Added: ReadonlyArray<Record<string, unknown>>; Changed: ReadonlyArray<Record<string, unknown>>; Deleted: ReadonlyArray<Record<string, unknown>>}>
 }>>
 
+/** 一个正式模型按动作拆分的新增、修改与删除回执行。 */
 export type DataSpaceSaveReceipt = Readonly<{
   metaName: string
   added: Array<Record<string, unknown>>
@@ -12,6 +20,7 @@ export type DataSpaceSaveReceipt = Readonly<{
   deleted: Array<Record<string, unknown>>
 }>
 
+/** 正式结果缺少错误说明时的备用消息与错误消息判定策略。 */
 type FormalSaveSuccessOptions = Readonly<{
   fallback?: string
   treatErrorMessageAsFailure?: boolean

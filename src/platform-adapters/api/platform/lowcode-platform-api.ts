@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/lowcode-platform-api
+ * 职责：协调平台认证、应用选择与正式导航根定位。
+ * 边界：会话与应用上下文分别管理，应用选择不能直接授予个人业务权限。
+ * AI用途：跟踪应用激活前的目录读取和原执行域检查。
+ */
+/**
  * 低代码平台门面 API：登录/刷新/登出、企业目录与注册、应用选择与导航根解析。
  * 会话与应用上下文分别委托 {@link LowcodeSessionStore}、{@link LowcodeApplicationStore} 持久化；
  * 登录成功会清空应用上下文，避免跨企业/跨应用残留导航身份。
@@ -28,6 +34,7 @@ export type LowcodeLoginCredentials = Readonly<{
 /** 验证码业务场景；本门面仅支持注册子集（全集见 contracts SendCodeScene）。 */
 export type LowcodeVerificationScene = Extract<SendCodeScene, 'REGISTER' | 'REGISTER_ENT'>
 
+/** 在激活前按应用标识及类型复核当前选择的检查入口。 */
 type ApplicationActivationCheck = (application: Pick<LowcodeApplication, 'id' | 'appType'>) => void | Promise<void>
 
 /** 发送验证码请求；wire 字段 ent、type、account、scene。 */
@@ -152,6 +159,7 @@ export type LowcodeApplicationSelectionReceipt = Readonly<{
   assertCurrent(): void
 }>
 
+/** 正式应用条目和与之匹配的唯一导航根标识。 */
 type LowcodeApplicationActivation = Readonly<{
   application: LowcodeApplication
   navigationRootId: string
@@ -246,6 +254,7 @@ export class LowcodePlatformApi {
   private applicationSelectionIntent = 0
   private pendingApplicationSelectionIntent: number | null = null
 
+  /** 关联会话、应用选择和正式目录读取器，供激活前核对。 */
   public constructor(options: LowcodePlatformApiOptions) {
     this.client = new LowcodeClient(options.http)
     this.session = options.session

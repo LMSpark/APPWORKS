@@ -1,7 +1,14 @@
+/**
+ * @module app:platform-adapters/api/design/file-mutation-state
+ * 职责：区分文件命令派发前失败与进入传输后的未知结果。
+ * 边界：只在具有派发前证据时认定未发送，不能据网络异常重发。
+ * AI用途：排查文件操作应保留原次核验还是修正后重新准备。
+ */
 import { isRequestError } from '@spark-appworks/spark-utils'
 
 /** 本次文件请求在进入传输适配器前失败。保留原错误供调用方诊断。 */
 export class FileMutationNotDispatchedError extends Error {
+  /** 保留文件命令进入传输前的原始失败原因。 */
   public constructor(cause: unknown) {
     super(cause instanceof Error ? cause.message : String(cause), { cause })
     this.name = 'FileMutationNotDispatchedError'

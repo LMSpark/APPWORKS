@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-graph
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-graph
  * 职责：解析当前DataSet的显式SQL模型查询图及分层正式结果列。
  * 边界：不读取业务行、不推导连接关系或权限，不修改来源模型及视图。
  * AI用途：沿正式模型绑定生成只读Join投影并拒绝失效模型图。

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset-save-journal-delegate
  * 职责：DataSet 原保存批次日志——草稿捕获、批次创建/选择/预备、取消、放弃、释放、结算投影、保留与丢弃已证明未应用的草稿。
  * 边界：不派发保存、不核验未知提交；日志指针、批次序号与在途计数由共享的 DataSetSaveState 持有，只经其窄方法读写。
+ * AI用途：追踪原批捕获和结算，核对取消、放弃与丢弃未应用草稿的不同前提。
  */
 
 import { saveRecoveryDigest } from '../../core/save-recovery-evidence'

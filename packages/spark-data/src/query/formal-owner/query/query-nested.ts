@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/query/data-space-query-nested
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-nested
  * 职责：沿正式模型路径将原层级响应拆成各自只读查询上下文。
  * 边界：不推导关联、不重新查询、不公开原嵌套凭据，不生成可提交实体身份。
  * AI用途：由原查询owner承接Navigation及可唯一判定的HierarchyData子集合。

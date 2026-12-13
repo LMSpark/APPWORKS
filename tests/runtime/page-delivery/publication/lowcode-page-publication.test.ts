@@ -518,6 +518,121 @@ describe('lowcode page publication resolver', () => {
       await expect(resolveLowcodePageNavigationReceipt(command)).resolves.toMatchObject({state: 'SCENARIO_MISSING'})
     })
 
+    it('opens an explicitly scoped companion without inventing a primary scenario', async () => {
+      const projectId = 'APP-SCOPED'
+      saveExecutionScope(projectId)
+      const scenarioInputText = JSON.stringify({EXTRA: {mode: 'pending', includeClosed: false, offset: 0}})
+      const target = `cfg:TOOL?additionalScenarioIds=EXTRA&scenarioInputs=${encodeURIComponent(scenarioInputText)}`
+      const original = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
+      const record = {...original, navigation: {...original.navigation!, target}}
+      Reflect.deleteProperty(record, 'dataSpace')
+      const authorization = {items: [{...authorizedNode, target, formKey: null}], contexts: []}
+      vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([record])
+      vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue(authorization)
+      const files = [{fileName: 'rule.json', version: 1, text: '[]'}, {fileName: 'script.js', version: 1, text: ''},
+        {fileName: 'style.css', version: 1, text: ''}] as const
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(target))
+      const call = {version: 1 as const, projectId, nodeId: 'NODE', mainScenarioId: null,
+        navigationSha256: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}
+      const data = {scenarioId: 'EXTRA', tables: {Orders: {tableName: 'Orders',
+        columns: [{name: 'id', type: 'string'}], views: {default: {}}}}}
+      const source = {pageId: 'TOOL', files, pagedata: [{
+        scenarioId: 'EXTRA', version: 1, sourceRevision: 'original', text: JSON.stringify(data),
+      }]}
+      const manifest = await createPageToolPublicationManifest({...source, call})
+      const read = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const navigation = assembleLowcodeRuntimeNavigation({projectId, applicationName: projectId, navigationRootId: 'ROOT',
+        records: [record], authorization})
+      const path = navigation.items.find(node => node.id === 'NODE')?.path
+      if (!path) throw Error('SCOPED_PAGE_ENTRY_MISSING')
+      const router = createRouter({history: createMemoryHistory(), routes: []})
+      const loads: string[] = []
+      const dynamic = createDynamicRouter({router, pageComponent: defineComponent({render: () => null}),
+        applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation,
+        resolvePageNavigationReceipt: command => resolveLowcodePageNavigationReceipt(command, async () => files.map(file => file.text)),
+        async loadScenario(command) {
+          loads.push(command.scenarioId)
+          return DataSet.fromJson(data)
+        },
+      })
+      try {
+        await dynamic.registerRoutes()
+        await router.push(`/apps/${projectId}${path}`)
+        const runtime = dynamic.getPageRuntime(router.currentRoute.value)!
+        await runtime.load()
+        expect(runtime.call.mainScenarioId).toBeUndefined()
+        expect(runtime.resolveView('EXTRA@Orders@default')?.queryContext)
+          .toMatchObject({mode: 'pending', includeClosed: false, offset: 0})
+        expect(() => runtime.resolveView('Orders@default')).toThrow('必须声明主场景')
+        expect(loads).toEqual(['EXTRA'])
+      } finally { dynamic.disposePageRuntimes() }
+      const command = {projectId, nodeId: 'NODE', pageId: 'TOOL', scenarioIds: ['EXTRA'], scenarioInputText}
+      const readFiles = vi.fn(async () => files.map(file => file.text))
+      await expect(resolveLowcodePageNavigationReceipt({...command, mainScenarioId: 'EXTRA'}, readFiles))
+        .resolves.toMatchObject({state: 'SCENARIO_MISSING'})
+      await expect(resolveLowcodePageNavigationReceipt({...command, scenarioIds: ['OTHER']}, readFiles))
+        .resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      await expect(resolveLowcodePageNavigationReceipt({...command, scenarioInputText: JSON.stringify({EXTRA: {mode: 'all'}})}, readFiles))
+        .resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      read.mockResolvedValue(new TextEncoder().encode(JSON.stringify(await createPageToolPublicationManifest(source))))
+      await expect(resolveLowcodePageNavigationReceipt(command, readFiles)).resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      expect(readFiles).not.toHaveBeenCalled()
+    })
+
+    it.each([1, 2])('opens a proven static configuration page without loading a scenario (v%i)', async schema => {
+      const projectId = 'APP-STATIC'
+      saveExecutionScope(projectId)
+      const record = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
+      Reflect.deleteProperty(record, 'dataSpace')
+      const authorization = {items: [{...authorizedNode, formKey: null}], contexts: []}
+      vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([record])
+      const grants = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue(authorization)
+      const files = [{fileName: 'rule.json', version: 1, text: '[]'}, {fileName: 'script.js', version: 1, text: ''},
+        {fileName: 'style.css', version: 1, text: ''}] as const
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(authorizedNode.target))
+      const call = {version: 1 as const, projectId, nodeId: 'NODE', mainScenarioId: null,
+        navigationSha256: Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')}
+      const source = {pageId: 'TOOL', files, pagedata: []}
+      const datasetSource = {pageId: source.pageId, files, dataset: []}
+      const manifest = schema === 1 ? await createPageToolPublicationManifest({...source, call})
+        : await createPageToolDatasetPublicationManifest({...datasetSource, call})
+      if (schema === 2) {
+        await expect(createPageToolDatasetPublicationManifest({...datasetSource, call, snapshotPlan: true}))
+          .rejects.toThrow('缺少 Dataset 原文')
+      }
+      expect(manifest.schemaVersion).toBe(schema)
+      const read = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const navigation = assembleLowcodeRuntimeNavigation({projectId, applicationName: projectId, navigationRootId: 'ROOT',
+        records: [record], authorization})
+      const path = navigation.items.find(node => node.id === 'NODE')?.path
+      if (!path) throw Error('STATIC_PAGE_ENTRY_MISSING')
+      const router = createRouter({history: createMemoryHistory(), routes: []})
+      const loadScenario = vi.fn(async () => { throw Error('STATIC_PAGE_SCENARIO') })
+      const dynamic = createDynamicRouter({router, pageComponent: defineComponent({render: () => null}),
+        applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation, loadScenario,
+        resolvePageNavigationReceipt: command => resolveLowcodePageNavigationReceipt(command, async () => files.map(file => file.text)),
+      })
+      try {
+        await dynamic.registerRoutes()
+        await router.push(`/apps/${projectId}${path}`)
+        const runtime = dynamic.getPageRuntime(router.currentRoute.value)!
+        await runtime.load()
+        expect(runtime.call.scenarioIds).toEqual([])
+        expect(loadScenario).not.toHaveBeenCalled()
+      } finally { dynamic.disposePageRuntimes() }
+      const command = {projectId, nodeId: 'NODE', pageId: 'TOOL', scenarioIds: []}
+      const readFiles = vi.fn(async () => files.map(file => file.text))
+      await expect(resolveLowcodePageNavigationReceipt({...command, scenarioIds: ['EXTRA']}, readFiles))
+        .resolves.toMatchObject({state: 'SCENARIO_MISSING'})
+      grants.mockResolvedValueOnce({items: [authorizedNode], contexts: []})
+      await expect(resolveLowcodePageNavigationReceipt(command, readFiles)).resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      const unproven = schema === 1 ? await createPageToolPublicationManifest(source)
+        : await createPageToolDatasetPublicationManifest(datasetSource)
+      read.mockResolvedValue(new TextEncoder().encode(JSON.stringify(unproven)))
+      await expect(resolveLowcodePageNavigationReceipt(command, readFiles)).resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+      expect(readFiles).not.toHaveBeenCalled()
+    })
+
     it('returns READY only after the authorized manifest and every file proof match', async () => {
       saveExecutionScope('APP-READY')
       const files = {'rule.json': '[]', 'script.js': '', 'style.css': ''} as const

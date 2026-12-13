@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/model/model-edit-session
  * 职责：维护正式模型的描述、主键、业务标志和数组数据，经原元数据视图提交并接纳数据层回执（无独立命令类 FSM）。
  * 边界：主键联动正式字段标记，不改注册名或来源；不复制真源，未知提交只核验。
+ * AI用途：修改模型主键时同时核对字段标记，不将描述变更扩大到其他模型。
  */
 import {RequestState, type DataColumn, type DataRow, type DataSet, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -15,8 +16,10 @@ import {sourceInputPrepareSave, type SourceInputHandle} from '../source/source-i
 import {DataSpaceDefinitionSave, verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DataSpaceDefinitionSavePart, type DesignSessionCommandGate} from '../data-space-definition-save'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 
+/** 区分模型属性未提交、正在处理、结果未知及待回读。 */
 type ModelEditStatus = 'idle' | 'pending' | 'unsubmitted' | 'unknown' | 'readback'
 
+/** 在指定空间的元数据集上建立模型属性编辑会话。 */
 export type ModelEditSessionInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -24,6 +27,7 @@ export type ModelEditSessionInput = Readonly<{
   lifecycle: ModelEditLifecycle
 }>
 
+/** 核对模型编辑会话并记录实际分派时机。 */
 export type ModelEditLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void

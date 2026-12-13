@@ -36,6 +36,7 @@ export class LowcodeDataSpaceFieldValue {
   private readonly viewId: 'default' | 'modelFields'
   private readonly usage: 'field-output' | 'operation-input'
 
+  /** 在指定模型的元数据范围内核对取值函数引用。 */
   constructor(scope: FieldValueScope) {
     this.dataSet = scope.dataSet
     this.targetId = scope.targetId

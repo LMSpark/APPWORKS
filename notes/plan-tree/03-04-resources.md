@@ -1,0 +1,64 @@
+# 03-04 数据空间与来源绑定
+
+[00 多企业在线应用开发与运维](00-appworks-plan.md) › [03 应用](03-application.md) · [策划 §5.2](../../docs/architecture/appworks-project-planning/appworks-platform-functional-requirements.md#52-功能清单)
+
+## 目标与边界
+
+逐模型确认数据宿主和正式来源，让同一应用能在两个企业独立运行。应用只声明逻辑需要。正式来源按使用范围和模型分别核定，同一键在不同来源可代表不同对象。
+
+## 责任与前置
+
+**应用数据设计人** 牵头。核工单、人员和可选设备的用途。先明确业务键、字段、关系、读写和命名视图，再由来源方核正式绑定。
+
+上游依据取自[03-02 需求澄清与 AI 设计](03-02-requirements.md)。交付时点见[需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02)、[企业启用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-05)、[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06)、[运维移交](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-08)。
+
+适用条件见[企业资源共享与撤销](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-05)、[维度、字典及历史引用](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-06)、[应用创建与每项数据宿主的正式绑定](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)、[真实查询、字段与动作、条件执行](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-09)、[原次结果、独立回读与恢复](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-10)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| [03-04-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-04-01) <a id="03-04-01"></a> | [业务数据与资源规划](03-04-01-resource-design.md) | 对象、字段、用途、关系和来源约束 | 列业务对象、正式键、字段、关系、筛选与编辑用途、必选和可选场景 | 页面设计人获得数据空间、模型、命名视图及依赖约束，执行方获得资源条件 | 拟建资源保留设计状态，固定来源缺正式引用或版本不兼容停适用交付 |
+| [03-04-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-03-04-02) <a id="03-04-02"></a> | 应用数据宿主与来源绑定 | 企业、模型、正式资源、绑定版本 | 按使用范围和模型确定数据宿主、资源、用途、绑定版本及有效性 | 本次查询和动作使用实际绑定，保留原来源与对象关联以供回读 | B 带入 A 的同键引用应拒绝。换源后新查询重装，旧写入仍核原来源 |
+
+| 直属节点 | 交付结果 |
+| --- | --- |
+| [03-04-03 基础类型与结果约定包](03-04-03-foundation.md) | 数据空间可区分未提交、失败、待核和已确认 |
+| [03-04-04 结构化数据包](03-04-04-structured-data.md) | 蓝图和数据空间接收一致的声明与定位到字段的错误 |
+| [03-04-05 数据空间包](03-04-05-data-space.md) | 页面和组件共用本次视图，原次结果可回到原资源 |
+| [03-04-06 正式服务合同包](03-04-06-service-contracts.md) | 平台适配方能区分拒绝、失败、受理和完成 |
+
+## 交付与接收
+
+<a id="w-04"></a>
+
+<a id="w-03"></a>
+
+DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读写策略，装配器据此为每个 DataView 提供执行能力。
+
+交页面逻辑视图，交企业按模型核绑定清单，交执行方原资源和版本对应的操作与恢复条件。
+
+实现分工见[03-04-05 数据空间包](03-04-05-data-space.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)。
+
+接收与协作节点为[02-02 应用使用与资源共享](02-02-app-use.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [03-04-01-01](03-04-01-resource-design.md#03-04-01-01) 目标空间与设计会话 | [FR-04-01](../../docs/architecture/appworks-functional-requirements.md#fr-04-01) 空间与设计实例 <a id="fr-04-01"></a> | 可追 | [data-set-list-page.vue 215](../../src/views/features/data-platform/data-set-management/ui/data-set-list-page.vue#L215-L217)、[data-set-design-page.vue 472](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L472-L478) | 目录交目标空间，设计器按目标开独立设计会话 | 零业务视图空间仍能设计，使用元数据查询，目标空间键不替换元数据场景 | — |
+| [03-04-01-02](03-04-01-resource-design.md#03-04-01-02) 模型、字段和视图设计 | [FR-04-02](../../docs/architecture/appworks-functional-requirements.md#fr-04-02) 模型、字段、视图、关系 <a id="fr-04-02"></a> | 可追 | [field-create-session.ts 75](../../src/platform-adapters/data-space/model-source/field/field-create-session.ts#L75)、[data-space-definition-save.ts 253](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L253)、[lowcode-model-relation-adapter.ts 37](../../src/platform-adapters/data-space/lowcode-model-relation-adapter.ts#L37) | 有字段暂存、定义批次核验与模型关系适配 | 设计人改模型、字段、命名视图及级联后新实例实际按新定义查询，稳定关系不推导临时选择 | — |
+| [03-04-01-03](03-04-01-resource-design.md#03-04-01-03) 解引用与版本生效 | [FR-04-03](../../docs/architecture/appworks-functional-requirements.md#fr-04-03) 解引用、版本及生效 <a id="fr-04-03"></a> | 部分 | [model-remove-references.ts 12](../../src/platform-adapters/data-space/model-source/removal/model-remove-references.ts#L12)、[model-rename-references.ts 97](../../src/platform-adapters/data-space/model-source/rename/model-rename-references.ts#L97)、[scenario-definition-save-receipt.ts 51](../../src/services/project/scenario-definition-save-receipt.ts#L51) | 模型移除和改名有引用检查，场景定义另行保存 | 逐引用核版本、解除、并发条件与下游换版。不可读依赖不能当作不存在 | — |
+| [03-04-02](#03-04-02) 应用数据宿主与来源绑定 | [FR-C02](../../docs/architecture/appworks-functional-requirements.md#fr-c02) 唯一业务数据链 <a id="fr-c02"></a> | 部分 | [data-table.ts 642](../../packages/spark-data/src/data-table.ts#L642)、[assembler.ts 333](../../src/platform-adapters/data-space/assembler.ts#L333)、[data-view.ts 2281](../../packages/spark-data/src/data-view/data-view.ts#L2281) | 表级执行配置经装配绑定视图，视图承接保存。未据此证明同应用双企逐模型正式数据宿主 | 按创建宿主、运行企业、当前人、资源和模型分别解析。用同键 K 核跨源拒绝、原源回读与 A 未变 | — |
+
+## 验收标准
+
+让 A、B 用相同逻辑视图读取各自的 K。核应用身份不变，两笔结果的资源、范围和许可各自成立。可选设备来自 C 时另核其正式引用。
+
+首个接收方复验见[平台服务适配包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)。按实际采用范围逐项留证，未选用的能力不计通过。
+
+验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)。
+
+## 异常与恢复
+
+给 B 两个同名来源和一个缺失绑定，均不可猜选。切换绑定时分开核旧草稿、旧提交和新调用。数据责任方补正式绑定和有效范围，服务方确认原次查询条件后，重装视图并独立回读原对象。

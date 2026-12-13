@@ -2,6 +2,7 @@
  * @module @/platform-adapters/api:platform/resources/structured-config/dictionary/application-query
  * 职责：复用应用级GetData字典合同读取完整原行，供DataView资源及既有设计读取适配。
  * 边界：不是场景模型，不伪造模型身份或写权限；保留真实rowid，不由代码值生成主键。
+ * AI用途：检查应用字典如何从正式查询获得完整行集并交给视图。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -9,6 +10,7 @@ import {LowcodeClient} from '../../../../core/lowcode-client'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 import {collectDataSpaceQueryPages} from '@spark-appworks/spark-data'
 
+/** 应用字典原查询返回的只读字段记录。 */
 type Row = Readonly<Record<string, unknown>>
 /** 应用字典来源和宿主执行域；不接受场景/模型身份。 */
 export type ApplicationDictionaryResourceOptions = Readonly<{

@@ -1,0 +1,58 @@
+# 03-05-05-02 配置专项业务交接
+
+[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+## 目标与边界
+
+围绕同一标包、轮次和实际办理身份组织交付。单项目先交 13 个能力节点，资源与知识、受控 AI 各增 4 个，外部办理扩展其中 3 个。21 个能力节点和 61 项业务动作沿用正式业务合同编号。
+
+## 责任与前置
+
+**标书产品交付负责人** 牵头。业务范围以[完整解决方案](../../docs/smart-bid/overall-solution.md)为准。由企业确认获准原件、有效版本、用途、渠道和接收人。只读核查不得新建引用。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-05-05-02-01 <a id="03-05-05-02-01"></a> | [单项目投标](03-05-05-02-01-bid-project.md) | 四层设计已交接，可按出处取得原版并通过指定渠道人工办理。 | 产品交付负责人交同一轮次的证据索引，串起主体授权、来源选用、审定文件、交接复验和原操作。 | 企业工作区负责人接收。五组契约及后续移交均能正查、反查并复现缺项停点，由产品交付负责人记首期结论。 | 无原件、未定版本或无法按原操作重开不得放行 |
+| 03-05-05-02-02 <a id="03-05-05-02-02"></a> | 资源协调、知识共享与配置管理 | 首期相应业务范围已放行，所用项目、资源版本及用途授权可回查。 | 企业主管交调配决定，知识维护人交可人工取材的目录和指南，平台发布负责人交公共版本的分发范围、有效期。 | 项目负责人核授权和占用，业务人员重开原件，企业管理员核获准版本；配置负责人交启停和原发布回读。企业工作区负责人汇集四项结论，按实际引用交付。 | 撤销后仍能新用资料，或同名资源取代原引用 |
+| 03-05-05-02-03 <a id="03-05-05-02-03"></a> | 受控 AI | 取首期业务凭据、已验目录与指南及现行取材范围。使用公共能力或受调配资源时加核相应发布或调配记录。 | 模型负责人交函数定义，知识维护人交绑定，运行及验证负责人交试次、实发值、返回、验证结论及独立依据。 | 调用域负责人验查询、生成、自主批准采用及审计纠正，按返回用途核原结果；从实际片段或业务凭据查调用、实发和授权。<br>换版、撤权、缺证能定位退回。本阶段可在外部渠道接入前独立放行。 | 错误绑定、缺少原返回、未验证的自动采用 |
+| 03-05-05-02-04 <a id="03-05-05-02-04"></a> | 外部办理与服务保障 | 取首期企业授权、审定文件或拟填值及原操作查询依据，核现场渠道。涉及调配、指南或公共能力时才取对应二期凭据。 | 交付负责人交实发批次及渠道对账，运维交恢复和容量实测，项目负责人交退出清单及在途事项。 | 项目负责人凭回执反查实发及截止依据，运营负责人验恢复、防重发和服务指标，企业接收人验退出后可续办。<br>人工路径凭本渠道证据独立放行。 | 只见发出未证接收。渠道结果未知时不得自动重发 |
+
+## 交付与接收
+
+实现分工见[业务蓝图与合同](../../docs/smart-bid/delivery/scope-blueprint.md)、[页面与场景](../../docs/smart-bid/delivery/pages-scenarios.md)、[业务函数及 AI 交接](../../docs/smart-bid/delivery/implementation-ai.md)。将原始证据和实际版本交[03-05-05-03 验证实际使用](03-05-05-03-bid-acceptance.md)，按术语、模型和动作交叉复核。每次办理只采信当前人、当前企业和原对象许可。
+
+### 上下游交接条件
+
+第三、四阶段**独立放行**，各记结论。每份记录列企业、项目或服务范围、版本、核验时点、接收人和未决项。
+
+| 进入下一阶段时 | 谁核、核到哪里 |
+|---|---|
+| 交已有成果 | 上游负责人交获准对象及版本、验收结果和原始凭据位置。接收人从自己的权限入口回读，缺版本或缺凭据退原出具人。 |
+| 核本阶段依赖 | 产品交付负责人对照本行入场条件列实际取用范围。某部分尚未通过验收，只暂停依赖该部分的工作，并登记接手人。 |
+| 准备与放行 | 可先准备待验对象供接收人核对。正式放行须满足该范围全部必需条件，未决项交原问题记录跟踪。 |
+| 依赖后来变化 | 上游责任人通知实际引用方。接收人复核所用版本、授权及结果是否仍适用，产品交付负责人更新受影响范围的放行结论。 |
+
+| 使用条件 | 执行与取证 |
+|---|---|
+| AI 发起外部办理前 | 同时核该动作版本的第三阶段验证和第四阶段渠道放行依据。缺一项，只暂停该动作。 |
+| AI 发起外部办理后 | 查本试次实际返回及接收方凭据。结果未知交原经办人查询，保留对应原操作。 |
+| 现场凭据不足 | 必经环节仅有设计或模拟证据时，该范围保持待验，由原责任人补证。核验样本见[企业协作验收](../../docs/smart-bid/contracts/action-index.md#acceptance-sources)和[项目级验收依据](../../docs/smart-bid/contracts/action-index.md#bid-amendment-acceptance)。 |
+
+### 需求与源码覆盖
+
+| WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
+| --- | --- | --- | --- | --- | --- | --- |
+| [03-05-05-02-01](#03-05-05-02-01) 单项目投标 | [FR-BID-01](../../docs/architecture/appworks-functional-requirements.md#fr-bid-01) 首期人工业务闭环 <a id="fr-bid-01"></a> | 部分 | [smart-bid-page-call.ts 41](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L41)、[adoption-recovery.ts 29](../../src/views/features/application/smart-bid/domain/content/adoption/adoption-recovery.ts#L29)、[production-request.ts 18](../../src/views/features/application/smart-bid/domain/content/review/production/production-request.ts#L18) | 正式页面调用准备、采用恢复和制件请求有路径 | 按同一项目及轮次核移交、六步、冻结模板和两册实件。指定草稿与实际制件按原键复验 | [G-18](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-05-05-02-02](#03-05-05-02-02) 资源协调、知识共享与配置管理 | [FR-BID-02](../../docs/architecture/appworks-functional-requirements.md#fr-bid-02) 企业资源与知识复用 <a id="fr-bid-02"></a> | 部分 | [resource-use-decision.ts 71](../../src/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision.ts#L71)、[configuration-release-decision.ts 17](../../src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.ts#L17) | 资源使用决定重查与有效配置解析可定位 | 资源企业与使用企业独立查引用、占用、撤权、知识取材和启停放行 | — |
+| [03-05-05-02-03](#03-05-05-02-03) 受控 AI | [FR-BID-03](../../docs/architecture/appworks-functional-requirements.md#fr-bid-03) 受控 AI 办理 <a id="fr-bid-03"></a> | 部分 | [class-model-catalog-script-host.ts 12](../../src/views/features/application/smart-bid/knowledge/class-model-catalog-script-host.ts#L12)、[smart-bid-page-call.ts 145](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L145) | 有目录宿主及调用绑定。模型可读不证明 AI 已调用或业务已采纳 | 逐次核真实函数、原返回、可信实例、受控自动采用、纠正和撤销，不借定义发布代证 | [G-19](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-05-05-02-04](#03-05-05-02-04) 外部办理与服务保障 | [FR-BID-04](../../docs/architecture/appworks-functional-requirements.md#fr-bid-04) 渠道与正式产物 <a id="fr-bid-04"></a> | 部分 | [content-submission-script-host.ts 117](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L117)、[channel-receipt-pairing.ts 41](../../src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts#L41) | 有递交动作与渠道回执配对逻辑 | 分别核签发、实发、接收、截止有效、人工撤回与服务退出在途，独立回查原件 | — |
+
+## 验收标准
+
+每期逐项核[验收条件和实物证据](../../docs/smart-bid/delivery/delivery-acceptance.md#stage-acceptance)。第一阶段接收人独立重开同一项目原件和正式成果。第二阶段检查授权、占用、版本和撤销后的既有及新调用。第三阶段核实例与实发参数、原返回和人工或获准自动采用。第四阶段按原渠道分别核实发、接收、截止、故障恢复和退出。
+
+## 异常与恢复
+
+接收人列明未决条件与可用范围。人工编制不以受控 AI 为前置，第三、四阶段各按独立前提放行。AI 外办须两者均具备且本次获准。缺送达凭据时保留待核，已证送达但缺件包对应关系时只暂缓版本结论。

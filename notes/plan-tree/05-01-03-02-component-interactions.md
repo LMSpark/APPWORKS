@@ -1,0 +1,45 @@
+# 05-01-03-02 实现标准组件绑定
+
+[05-01-03 标准组件包](05-01-03-standard-components.md) · [合同与依赖](05-01-03-standard-components.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+交付组件定义、实例隔离、属性绑定、选择与事件反馈。配置页和 Vue 页各自消费获准字段和事件。
+
+## 责任与前置
+
+**标准组件维护人** 牵头。正式字段声明、事件目标及权限状态。先按上级合同核对依赖和适用版本。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 05-01-03-02-01 <a id="05-01-03-02-01"></a> | 登记能力 | 正式组件、属性、事件和动作声明 | 由构建工具核扫描结果和公共名称，发布可选组件说明 | 人工和 AI 获得一致的能力版本 | 构建插件承担运行期业务权限 |
+| 05-01-03-02-02 <a id="05-01-03-02-02"></a> | 实例与视图 | 页面实例、视图标识和字段 | 解析 dataViewKey、dataMember、dataField，按实例绑定 | 表格和表单读取同一调用的正式视图 | 退回首个视图或手传数组 |
+| 05-01-03-02-03 <a id="05-01-03-02-03"></a> | 展示与输入 | 字段许可、必填规则和编辑态 | 独立处理读、脱敏、隐藏、写和必填，按原字段反馈错误 | 页面拿到获准变化 | 用必填替代读取许可 |
+| 05-01-03-02-04 <a id="05-01-03-02-04"></a> | 事件与销毁 | 触发行、选择集和动作意图 | 冻结真实交互对象并向页面回送，销毁时清理订阅 | 动作接收原目标，其他实例不受影响 | 组件越过页面直接保存 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p05)。先由本项目验证组件实例与两个应用复用，再由[05-02 展示、输入、选择与反馈](05-02-interaction.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+直接参与的包有[spark-component](00-appworks-plan.md#package-spark-component)、[vite-plugin-spark-catalog](00-appworks-plan.md#package-vite-plugin-spark-catalog)。组件包管运行，目录插件管构建输入。先对齐同版能力说明，再由两种页面核字段、事件与实例释放。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [05-01-03-02-01](#05-01-03-02-01) 登记能力 | 构建侧选扫描范围并命名，运行侧注册渲染器。[vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 305](../../tools/vite-plugin-spark-components.ts#L305)、[register-renderers.ts 244](../../packages/spark-component/src/components/register-renderers.ts#L244) | 验证复用 | 构建命中不能证明目录和运行组件一致 | 逐项核扫描、排除、重名、注册与指南，人工和 AI 选用同版组件 |
+| [05-01-03-02-02](#05-01-03-02-02) 实例与视图 | 有视图键解析、本次调用查视图和表格消费。[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230)、[runtime-page.ts 314](../../packages/spark-project-model/src/page/runtime-page.ts#L314)、[RendererTable.vue 15](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L15) | 验证复用 | 缺场景、重名视图及跨实例引用需联验 | 让两个页面同时绑定同名视图，错键拒绝，编辑只影响原实例 |
+| [05-01-03-02-03](#05-01-03-02-03) 展示与输入 | 行许可、字段访问和文本输入有实际消费者。[row-permission.ts 45](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L45)、[useFieldPermission.ts 93](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L93)、[FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56) | 核定合同 | 缺授权结果与显式空授权的行为需正式确认 | 按字段逐项验隐藏、脱敏、只读、必填和写入，禁止自行扩大许可 |
+| [05-01-03-02-04](#05-01-03-02-04) 事件与销毁 | 表格捕获选择，按钮调用处理函数，运行实例可释放。[RendererTable.vue 554](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L554)、[RendererButton.vue 237](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L237)、[runtime-page.ts 341](../../packages/spark-project-model/src/page/runtime-page.ts#L341) | 验证复用 | 异步确认后原目标可能变化 | 触发行与当前行设为不同对象，确认时切行或销毁，核零误提交 |
+
+## 验收标准
+
+同一表格在 X 和 Y 分别绑定不同视图，触发行与当前行不同时核真实目标，关闭一个实例不改变另一个。
+
+## 异常与恢复
+
+声明或绑定失效时禁用受影响动作，保留只读提示，重新取得本次视图后再办理。

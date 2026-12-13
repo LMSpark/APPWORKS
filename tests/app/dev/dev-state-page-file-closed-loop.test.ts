@@ -1,6 +1,8 @@
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {beforeEach, describe, expect, it, vi} from 'vitest'
-import {effectScope, ref} from 'vue'
+import {effectScope, ref, defineComponent, h} from 'vue'
+import {mount} from '@vue/test-utils'
+import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import {DataSet} from '@spark-appworks/spark-data'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import {markFileMutationMayHaveApplied} from '@/platform-adapters/api/design/file-mutation-state'
@@ -25,6 +27,7 @@ import {
 
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
 vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
+vi.mock('@/services/sse-events', () => ({onPageConfigChange: () => () => {}}))
 vi.mock('@spark-appworks/spark-app', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createSparkAppMock())
 vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock())
 vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())
@@ -850,6 +853,9 @@ describe('DevState 页面文件闭环', () => {
       if(id===null||id===undefined)throw new Error('fixture script row has no DataView identity')
       pageDesignAiRun.run.mockImplementationOnce(async()=>{state.project.openPageDesign('demo').setFileText('script.js','AI script');return 'completed'})
       await state.runPageDesignAi({description:'更新脚本'})
+      expect(state.statusMessages.value.some(message => message.text.includes('本轮脚本以外的修改，请单独核对：script.js'))).toBe(true)
+      await state.runPageDesignAi({description:'只读检查'})
+      expect(state.statusMessages.value.some(message => message.text.includes('本轮没有新增待保存文件'))).toBe(true)
       expect(view.hasEditingChanges(id)).toBe(true)
       pageFiles.upload.mockImplementationOnce(async command=>{pageFiles.files.set(`${command.pageId}/${command.fileName}`,command.text);pageFiles.readFailures=1})
 
@@ -882,6 +888,370 @@ describe('DevState 页面文件闭环', () => {
     }finally{scope.stop()}
   })
 
+  it.each(['select', 'dispose', 'approve', 'late', 'prompt', 'latePromptApproval', 'unmount'])('页面工具审批跟随原工作区 %s', async mode => {
+    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+    const root=blueprintRoot([pageNode],'APP-A')
+    blueprintRuntimeTrees.set('APP-A',root)
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      pageFiles.files.set('demo/rule.json','[]');pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','baseline');pageFiles.files.set('demo/style.css','')
+      await ensureDevStateActivePageLoaded(state)
+      await state.runPageDesignAi({description:'前次运行'})
+      const previous = pageDesignAiRun.run.mock.calls[0]![0]
+      let decision = ''
+      pageDesignAiRun.run.mockImplementationOnce(async command => {
+        const result = await command.beforeFunctionCall?.({
+          moduleId:'pageDesign',moduleInstanceId:'demo',instanceId:'demo',toolName:'model_script',args:{},
+        })
+        decision = result?.status ?? ''
+        return 'completed'
+      })
+      if (mode === 'prompt' || mode === 'latePromptApproval' || mode === 'unmount') {
+        let page!: ReturnType<typeof usePageDesign>
+        const wrapper = mount(defineComponent({setup(){page=usePageDesign(state);return ()=>h('div')}}))
+        try {
+          expect(page.canRunPageDesignAi.value).toBe(true)
+          page.actions.value.runPageDesignAi()
+          await vi.waitFor(() => expect(state.aiToolApprovalPending.value).toHaveLength(1))
+          const id = state.aiToolApprovalPending.value[0]!.id
+          if (mode === 'latePromptApproval') state.approveAiTool(id)
+          if (mode === 'unmount') wrapper.unmount()
+          else page.notifyPageDesignPromptChanged()
+          expect(state.aiToolApprovalPending.value).toHaveLength(0)
+          await vi.waitFor(() => expect(state.pageDesignAiRunning.value).toBe(false))
+          expect(decision).toBe('abort')
+          if (mode === 'prompt') {
+            pageDesignAiRun.run.mockImplementationOnce(async command => {
+              const result = await command.beforeFunctionCall?.({
+                moduleId:'pageDesign',moduleInstanceId:'demo',instanceId:'demo',toolName:'model_script',args:{},
+              })
+              decision = result?.status ?? ''
+              return 'completed'
+            })
+            page.actions.value.runPageDesignAi()
+            await vi.waitFor(() => expect(state.aiToolApprovalPending.value).toHaveLength(1))
+            const nextId = state.aiToolApprovalPending.value[0]!.id
+            expect(nextId).not.toBe(id)
+            state.approveAiTool(id)
+            expect(state.aiToolApprovalPending.value.map(item=>item.id)).toEqual([nextId])
+            state.approveAiTool(nextId)
+            await vi.waitFor(() => expect(state.pageDesignAiRunning.value).toBe(false))
+            expect(decision).toBe('allow')
+          }
+          expect(pageFiles.upload).not.toHaveBeenCalled()
+          return
+        } finally { if (wrapper.exists()) wrapper.unmount() }
+      }
+      const running = state.runPageDesignAi({description:'审批等待'})
+      await vi.waitFor(() => expect(state.aiToolApprovalPending.value).toHaveLength(1))
+      const id = state.aiToolApprovalPending.value[0]!.id
+      previous.onAbort?.('迟到取消')
+      const oldDecision = previous.beforeFunctionCall?.({
+        moduleId:'pageDesign',moduleInstanceId:'demo',instanceId:'demo',toolName:'model_script',args:{},
+      })
+      const pendingIds = state.aiToolApprovalPending.value.map(item => item.id)
+      for (const stale of pendingIds.filter(key => key !== id)) state.approveAiTool(stale)
+      expect((await oldDecision)?.status).toBe('abort')
+      expect(pendingIds).toEqual([id])
+      if (mode === 'dispose') scope.stop()
+      if (mode === 'select') state.project.selectNode(null)
+      const remaining = state.aiToolApprovalPending.value.length
+      state.approveAiTool(id)
+      if (mode === 'late') state.project.selectNode(null)
+      await running
+      expect(remaining).toBe(mode === 'approve' || mode === 'late' ? 1 : 0)
+      expect(decision).toBe(mode === 'approve' ? 'allow' : 'abort')
+      expect(state.pageDesignAiRunning.value).toBe(false)
+    } finally { scope.stop() }
+  })
+
+  it.each(['accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+    const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
+    blueprintRuntimeTrees.set('APP-A',root)
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      pageFiles.files.set('demo/rule.json','[]');pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','baseline');pageFiles.files.set('demo/style.css','')
+      await ensureDevStateActivePageLoaded(state)
+      const tool = state.project.openPageDesign('demo')
+      tool.setFileText('script.js','original draft')
+      let current = true
+      let wroteCandidate = false
+      const lateWrite = vi.fn()
+      pageDesignAiRun.run.mockImplementationOnce(async () => {
+        const context = readPageDesignRunContext('review')
+        if (!context) throw new Error('缺少运行上下文')
+        guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
+        wroteCandidate = true
+        if (mode === 'duringPrompt' || mode === 'duringHuman' || mode === 'latePrompt') {
+          if (mode === 'duringHuman') tool.setFileText('script.js','human')
+          if (mode === 'latePrompt') queueMicrotask(() => { current = false })
+          else {
+            current = false
+            guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
+              fileName:'style.css',text:'.stale {}',
+            })
+            lateWrite()
+          }
+        }
+        if (mode === 'multi') {
+          guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
+            fileName:'style.css',text:'.candidate { color: red }',
+          })
+        }
+        if (mode === 'deniedDuringRun') await state.selectNode(state.treeData.value[1]!)
+        if (mode === 'humanAfterFailure') tool.setFileText('script.js','human')
+        if (mode === 'failed' || mode === 'humanAfterFailure') throw new Error('模型中断')
+        if (mode === 'aborted') return 'aborted'
+        return 'completed'
+      })
+      await state.runPageDesignAi({requestId:'review',description:'派工'}, () =>
+        current && !(mode === 'deliveryPrompt' && wroteCandidate && !readPageDesignRunContext('review')))
+      if (mode === 'duringPrompt' || mode === 'duringHuman' || mode === 'latePrompt' || mode === 'deliveryPrompt') {
+        expect(lateWrite).not.toHaveBeenCalled()
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(state.statusMessages.value.some(item=>item.text.includes('需求已变化'))).toBe(true)
+        const expected = mode === 'duringHuman' ? 'human' : 'original draft'
+        expect(tool.getFileText('script.js')).toBe(expected)
+        expect(tool.getFileText('style.css')).toBe('')
+        await state.saveAll()
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+        return
+      }
+      if (mode === 'rebound' || mode === 'newVersion' || mode === 'newAttachment') {
+        const item = state.pageAiReview.value[0]!
+        const node = state.project.findNodeById('demo-node')!
+        const data = node.toNodeData()
+        const key = mode === 'newVersion' ? 'VersionId' : 'planningAttachmentRef'
+        node.applyBlueprintPatch(mode === 'rebound'
+          ? { ...data, dataSpace: { scenarioId: 'other', models: [] } }
+          : { ...data, source: { ...data.source, [key]: 'changed' } })
+        item.decide('accept')
+        expect(tool.getFileText('script.js')).toBe('original draft')
+        expect(state.pageAiReview.value).toEqual([item])
+        expect(state.statusMessages.value.some(message => message.text.includes('PAGE_DESIGN_NODE_CHANGED'))).toBe(true)
+        item.decide('reject')
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        return
+      }
+      if (mode === 'changedPrompt') {
+        current = false
+        const item = state.pageAiReview.value[0]!
+        item.decide('accept')
+        expect(tool.getFileText('script.js')).toBe('original draft')
+        expect(item.description).toBe('派工')
+        expect(state.pageAiReview.value).toEqual([item])
+        expect(state.statusMessages.value.some(message=>message.text.includes('需求已变化'))).toBe(true)
+        item.decide('reject')
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        return
+      }
+      if (mode === 'failed' || mode === 'aborted' || mode === 'humanAfterFailure') {
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        await state.saveAll()
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'humanAfterFailure' ? 'human' : 'original draft')
+        return
+      }
+      if (mode === 'multi') {
+        const script = state.pageAiReview.value.find(item => item.name === 'script.js')!
+        const style = state.pageAiReview.value.find(item => item.name === 'style.css')!
+        expect(state.pageAiReview.value).toHaveLength(2)
+        script.decide('accept')
+        expect(state.pageAiReview.value).toEqual([style])
+        await state.savePageToolFile({pageId:'demo',fileName:'script.js'})
+        expect(pageFiles.files.get('demo/script.js')).toBe('proposal')
+        expect(pageFiles.files.get('demo/style.css')).toBe('')
+        await state.saveAll()
+        expect(state.pageAiReview.value).toEqual([style])
+        expect(await state.saveNodeChanges()).toBe(false)
+        expect(state.pageAiReview.value).toEqual([style])
+        await expect(state.savePageToolFile({pageId:'demo',fileName:'style.css'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+        style.decide('reject')
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(tool.getFileText('style.css')).toBe('')
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        return
+      }
+      if (mode === 'deniedDuringReview') await state.selectNode(state.treeData.value[1]!)
+      expect(state.project.readBlueprintProjection().selectedNodeId).toBe('demo-node')
+      expect(state.pageAiReview.value).toHaveLength(1)
+      const review = state.pageAiReview.value[0]!
+      expect(review).toMatchObject({requestId:'review',nodeId:'demo-node',name:'script.js',before:'original draft',proposed:'proposal'})
+      expect(tool.getFileText('script.js')).toBe('original draft')
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      if (mode === 'modified') tool.setFileText('script.js','human')
+      if (mode === 'stale') state.project.selectNode(null)
+      review.decide(mode === 'accept' ? 'accept' : 'reject')
+      if (mode === 'modified') {
+        expect(state.pageAiReview.value).toHaveLength(1)
+        state.pageAiReview.value[0]!.decide('modified')
+      }
+      expect(state.pageAiReview.value).toHaveLength(0)
+      review.decide('reject')
+      const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'human' : 'original draft'
+      expect(tool.getFileText('script.js')).toBe(expected)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      if (mode !== 'stale') {
+        await state.saveAll()
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+      }
+    } finally { scope.stop() }
+  })
+
+  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
+    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+    const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
+    blueprintRuntimeTrees.set('APP-A',root)
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      pageFiles.files.set('demo/rule.json','[]');pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','baseline');pageFiles.files.set('demo/style.css','')
+      await ensureDevStateActivePageLoaded(state)
+      const tool = state.project.openPageDesign('demo')
+      const duringEdit = vi.fn()
+      const proposal = mode === 'revertedCandidate'
+        ? JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default'}}])
+        : JSON.stringify([{type:'r-text',id:'label',props:{label:'AI'}}])
+      pageDesignAiRun.run.mockImplementationOnce(async () => {
+        const context = readPageDesignRunContext('review-rule')
+        if (!context) throw new Error('缺少运行上下文')
+        guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
+          fileName:'rule.json', text:proposal,
+        })
+        if (mode === 'revertedCandidate') tool.setFileText('rule.json','[]')
+        else await state.saveAll()
+        duringEdit(pageFiles.upload.mock.calls.length)
+        return 'completed'
+      })
+      const startReview = () => state.runPageDesignAi({requestId:'review-rule',description:'静态说明'})
+      pageFiles.files.set('demo/4__rule.json',JSON.stringify([{type:'r-text',id:'old'}]))
+      if (mode === 'duringRestore') {
+        const view = await state.loadPageToolFileDataView({pageId:'demo',fileName:'rule.json'})
+        const preview = view.previewSourceVersion.bind(view)
+        vi.spyOn(view,'previewSourceVersion').mockImplementationOnce(async version => {
+          const text = await preview(version)
+          await startReview()
+          return text
+        })
+      } else await startReview()
+      await expect(state.restorePageToolVersion({
+        projectId:'APP-A',pageId:'demo',customPath:'APP-A/demo',fileName:'rule.json',version:4,assertCurrent:()=>{},
+      })).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      expect(duringEdit).toHaveBeenCalledExactlyOnceWith(0)
+      const review = state.pageAiReview.value[0]!
+      expect(review).toMatchObject({name:'rule.json', proposed:proposal, nodeId:'demo-node'})
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(tool.getFileText('rule.json')).toBe('[]')
+      const foreign = JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default'}}])
+      if (mode === 'validCandidate') {
+        review.decide('accept')
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(tool.getFileText('rule.json')).toBe(proposal)
+        expect(pageFiles.upload).not.toHaveBeenCalled()
+        await state.saveAll()
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        expect(pageFiles.files.get('demo/rule.json')).toBe(proposal)
+        return
+      }
+      if (mode === 'revertedCandidate') {
+        review.decide('accept')
+        expect(tool.getFileText('rule.json')).toBe('[]')
+        expect(state.pageAiReview.value[0]).toBe(review)
+        expect(state.statusMessages.value.some(message => message.text.includes('未声明的数据空间'))).toBe(true)
+      }
+      const switching = mode === 'duringSelection' ? state.selectNode(state.treeData.value[1]!) : undefined
+      tool.setFileText('rule.json',foreign)
+      await switching
+      expect(state.project.readBlueprintProjection().selectedNodeId).toBe('demo-node')
+      expect(state.pageAiReview.value[0]).toBe(review)
+      review.decide('modified')
+      expect(state.pageAiReview.value).toHaveLength(1)
+      expect(tool.getFileText('rule.json')).toBe(foreign)
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'rule.json'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      await state.saveAll()
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      const corrected = JSON.stringify([{type:'r-text',id:'label',props:{label:'人工修改'}}])
+      tool.setFileText('rule.json',corrected)
+      review.decide('modified')
+      expect(state.pageAiReview.value).toHaveLength(0)
+      await state.saveAll()
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.files.get('demo/rule.json')).toBe(corrected)
+    } finally { scope.stop() }
+  })
+
+  it.each(['double', 'disposed', 'planning', 'nodeSave', 'allSave'])('保护页面 AI 准备阶段和共享审批窗口 %s', async mode => {
+    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+    const root=blueprintRoot([pageNode],'APP-A')
+    blueprintRuntimeTrees.set('APP-A',root)
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      pageFiles.files.set('demo/rule.json','[]');pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+      pageFiles.files.set('demo/script.js','baseline');pageFiles.files.set('demo/style.css','')
+      await ensureDevStateActivePageLoaded(state)
+      if (mode === 'nodeSave' || mode === 'allSave') {
+        const saving = mode === 'nodeSave' ? state.saveNodeChanges() : state.saveAll()
+        const duplicate = state.saveNodeChanges()
+        const during = state.runPageDesignAi({description:'保存期间编辑'})
+        const started = state.pageDesignAiRunning.value
+        const [, , repeated] = await Promise.all([saving, during, duplicate])
+        expect(repeated).toBe(false)
+        expect(started).toBe(false)
+        expect(pageDesignAiRun.run).not.toHaveBeenCalled()
+        expect(state.statusMessages.value.some(message => message.text.includes('请等待蓝图保存完成'))).toBe(true)
+        await state.runPageDesignAi({description:'保存后编辑'})
+        expect(pageDesignAiRun.run).not.toHaveBeenCalled()
+        expect(state.statusMessages.value.some(message => message.text.includes('implGate=closed'))).toBe(true)
+        state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+        await ensureDevStateActivePageLoaded(state)
+        await state.runPageDesignAi({description:'重新确认上游合同后编辑'})
+        expect(pageDesignAiRun.run).toHaveBeenCalledOnce()
+        return
+      }
+      if (mode === 'planning') state.projectPlanningAiRunning.value = true
+      const running = state.runPageDesignAi({description:'编辑脚本'})
+      const busy = state.pageDesignAiRunning.value
+      if (mode === 'disposed') scope.stop()
+      if (mode === 'double') await state.runPageDesignAi({description:'重复点击'})
+      await running
+      expect(pageDesignAiRun.run).toHaveBeenCalledTimes(mode === 'double' ? 1 : 0)
+      expect(busy).toBe(mode !== 'planning')
+      expect(state.pageDesignAiRunning.value).toBe(false)
+    } finally { scope.stop() }
+  })
+
   it('退出再回到相同 app/page 后，旧 AI 运行不能借新绑定写入',async()=>{
     const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
@@ -910,7 +1280,7 @@ describe('DevState 页面文件闭环', () => {
         const editor=getRunEditor?.({moduleInstanceId:'request-aba'})
         const context=readPageDesignRunContext('request-aba')
         if(!editor||!context?.assertCurrent)throw new Error('PageDesign run context did not capture its editor guard')
-        const guarded=guardPageDesignEditor(editor,context.allowedOperations,context.assertCurrent)
+        const guarded=guardPageDesignEditor(editor,context.allowedOperations,context)
         try{await guarded.project.editNodeTree(async tree=>{
           signalRun()
           await runGate

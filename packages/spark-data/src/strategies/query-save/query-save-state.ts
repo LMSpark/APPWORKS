@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-state
  * 职责：持有单个 DataView 的未确认查询保存状态与引用预检版本；由 QuerySaveDelegate 独占。
  * 边界：只维护状态，不判断来源是否仍待核验、不派发保存；字段为真私有，仅经下列窄方法读写。
+ * AI用途：追踪引用预检版本和待核验提交的生命周期，避免用新批覆盖原批。
  */
 
 import type { DataView } from '../../data-view/data-view'

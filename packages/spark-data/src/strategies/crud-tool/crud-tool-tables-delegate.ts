@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:strategies/crud-tool/crud-tool-tables-delegate
  * 职责：DataSetCrudTool 数据表结构 CRUD 与表级重命名。
+ * 边界：只操作所属数据集内的表结构，不执行远端数据库建表。
+ * AI用途：核查表结构变更及重命名对引用的影响。
  */
 
 import { deepClone } from '@spark-appworks/spark-utils'
@@ -39,6 +41,7 @@ type CrudToolTablesHost = Readonly<{
 
 /** DataSetCrudTool 表 CRUD 委托。 */
 export class CrudToolTablesDelegate {
+  /** 限定表结构操作使用当前工具所属的数据集。 */
   constructor(private readonly host: CrudToolTablesHost) {}
 
   createTable(options: DataSetCrudToolCreateTableOptions): DataTable {

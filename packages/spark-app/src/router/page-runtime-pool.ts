@@ -27,6 +27,7 @@ export type RuntimeScenarioLoadCommand = Readonly<{
   dataset?: RuntimePagePublicationDataset
 }>
 
+/** 按场景 ID 定位的共享场景文件快照，携带原文、版本、来源修订和内容摘要。 */
 export type RuntimePagePublicationPagedata = Readonly<{
   scenarioId: string
   version: number
@@ -36,6 +37,7 @@ export type RuntimePagePublicationPagedata = Readonly<{
   text: string
 }>
 
+/** 按场景 ID 定位的数据集方案快照，按清单版本核验模型绑定和执行规则摘要。 */
 export type RuntimePagePublicationDataset = Readonly<{
   scenarioId: string
   fileName: string
@@ -48,6 +50,7 @@ export type RuntimePagePublicationDataset = Readonly<{
   text?: string
 }>
 
+/** 页面工具、声明场景、整组来源修订与三文件版本摘要的公共发布合同。 */
 type RuntimePagePublicationManifestCommon = Readonly<{
   pageId: string
   scenarioIds: readonly string[]
@@ -58,10 +61,12 @@ type RuntimePagePublicationManifestCommon = Readonly<{
     sha256: string
   }>>
 }>
+/** 发布清单按版本选择场景来源。第一版读取共享场景文件，第二、三版读取数据集方案，两种来源互斥。 */
 export type RuntimePagePublicationManifest = RuntimePagePublicationManifestCommon
   & Readonly<{schemaVersion: 1; pagedata: readonly RuntimePagePublicationPagedata[]; dataset?: never}
     | {schemaVersion: 2 | 3; dataset: readonly RuntimePagePublicationDataset[]; pagedata?: never}>
 
+/** 从正式发布引用解析的清单与有效性检查。异步装载后仍须确认原身份和发布目标。 */
 export type RuntimePagePublicationResolution = Readonly<{
   publicationRef: string
   manifest: RuntimePagePublicationManifest
@@ -70,6 +75,7 @@ export type RuntimePagePublicationResolution = Readonly<{
   assertCurrent(): void
 }>
 
+/** 记录从蓝图候选到可装载页面的检查结果，区分未授权、缺清单、缺场景和身份冲突。 */
 export type RuntimePageNavigationReceiptState =
   | 'BLUEPRINT_ONLY'
   | 'AUTH_MISSING'
@@ -78,6 +84,7 @@ export type RuntimePageNavigationReceiptState =
   | 'IDENTITY_CONFLICT'
   | 'READY'
 
+/** 本次导航检查的状态及原因。只有明确不可用的入口才允许自动落点继续尝试其他候选。 */
 export type RuntimePageNavigationReceipt = Readonly<{
   state: RuntimePageNavigationReceiptState
   reason?: string
@@ -101,6 +108,7 @@ type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLo
   onApplicationNavigation?: (tree: RuntimeNavigation) => void;
   checkPublication?: () => Promise<PublicationCheck> }
 
+/** 已装载页面与当前发布来源的核对结果，区分同版、更新、不可用、冲突和未取得结论。 */
 type PublicationCheck = 'current' | 'updated' | 'unavailable' | 'conflict' | undefined
 type ManifestObservation = Readonly<{sourceRevision: string; conflict: boolean}>
 
@@ -111,6 +119,7 @@ export type PreparedPageRuntime = Readonly<{
   dispose(): void
 }>
 
+/** 待路由提交后接收的实例或准备失败的原因，失败分支不能登记为可用页面。 */
 type PageRuntimePreparation = PreparedPageRuntime | Readonly<{unavailable: Error}>
 
 class PageNavigationReceiptError extends Error {
@@ -162,6 +171,10 @@ export type PageRuntimePoolOptions = Readonly<{
   readApplicationNavTree?: () => RuntimeNavigation | null
   preparePageCall?: (route: RouteLocationNormalizedLoaded) => Readonly<{
     scenarioInputs: NonNullable<PageRuntimeOptions['scenarioInputs']>
+    /** 仅由宿主按完整视图键提供的本次查询输入。 */
+    viewInputs?: NonNullable<PageRuntimeOptions['viewInputs']>
+    /** 宿主按本次蓝图节点提供声明和实参。 */
+    nodeInputs?: NonNullable<PageRuntimeOptions['nodeInputs']>
     assertCurrent(): void
     createHost?: (runtime: PageRuntime) => Readonly<{
       runtime: PageRuntime
@@ -179,6 +192,7 @@ export type PageRuntimePoolOptions = Readonly<{
 
 /** 页面调用实例池：按路由调用身份复用 PageRuntime，负责创建、视图包装、关闭与脏检查。 */
 export class PageRuntimePool {
+  private readonly pendingHomes = new Set<PageRuntime>()
   private readonly pageInstances = new Map<string, RuntimeRouteEntry>()
   private readonly manifestObservations = new Map<string, ManifestObservation>()
   private observationAuthentication: (() => boolean) | undefined
@@ -210,7 +224,10 @@ export class PageRuntimePool {
 
   private scenarioCall(query: LocationQuery, blueprintScenarioId: unknown): Readonly<{ ids: readonly string[]; main?: string }> {
     if (query['deferredScenarioIds'] !== undefined) throw new Error('配置页不能把 deferredScenarioIds 当作调用身份')
-    const main = query['scenarioId'] ?? blueprintScenarioId
+    if (blueprintScenarioId !== undefined && query['scenarioId'] !== undefined && query['scenarioId'] !== blueprintScenarioId) {
+      throw new Error('scenarioId 与蓝图节点声明的主场景不一致')
+    }
+    const main = blueprintScenarioId === undefined ? query['scenarioId'] : blueprintScenarioId
     if (main !== undefined && (typeof main !== 'string' || !main.trim() || main !== main.trim())) throw new Error('scenarioId 必须是单个非空场景ID')
     const additional = query['additionalScenarioIds']
     const ids = additional === undefined ? [] : Array.isArray(additional) ? [...additional] : [additional]
@@ -282,12 +299,17 @@ export class PageRuntimePool {
       assertPendingRoute()
       return true
     })
+    this.pendingHomes.add(entry.runtime)
+    const discard = () => {
+      if (this.pendingHomes.delete(entry.runtime)) entry.runtime.dispose()
+    }
     try {
       await entry.runtime.load()
       entry.assertCurrent?.()
       entry.runtime.materialize()
     } catch (cause) {
-      entry.runtime.dispose()
+      if (!this.pendingHomes.has(entry.runtime)) throw new Error('PAGE_RUNTIME_STALE: 配置首页执行域已失效')
+      discard()
       assertPendingRoute()
       if (cause instanceof PageNavigationReceiptError && cause.receipt.unavailableForLanding === true) {
         return {unavailable: cause}
@@ -304,12 +326,16 @@ export class PageRuntimePool {
         entry.assertCurrent?.()
       },
       adopt: () => {
+        if (!this.pendingHomes.has(entry.runtime)) return
+        if (entry.runtime.destroyed || this.pageInstances.has(binding.key)) {
+          discard()
+          return
+        }
+        this.pendingHomes.delete(entry.runtime)
         adopted = true
         this.pageInstances.set(binding.key, entry)
       },
-      dispose: () => {
-        if (!adopted) entry.runtime.dispose()
-      },
+      dispose: discard,
     }
   }
 
@@ -337,6 +363,7 @@ export class PageRuntimePool {
     const routeFullPath = route.fullPath
     const findNode = (nodes: readonly RuntimeNavigationItem[]): RuntimeNavigationItem | undefined => {
       for (const node of nodes) {
+        if (node.disabled) continue
         if (node.id === route.meta['nodeId']) return node
         const match = findNode(node.children ?? [])
         if (match) return match
@@ -483,6 +510,8 @@ export class PageRuntimePool {
     const runtime: PageRuntime = markRaw(new PageRuntime({
       tool: page, scenarioIds: call.ids, ...(call.main === undefined ? {} : { mainScenarioId: call.main }),
       ...(scenarioInputs === undefined ? {} : { scenarioInputs }),
+      ...(prepared?.viewInputs === undefined ? {} : {viewInputs: prepared.viewInputs}),
+      ...(prepared?.nodeInputs === undefined ? {} : {nodeInputs: prepared.nodeInputs}),
       ...(published ? {verifyLoad: async () => {
         const original = publication
         const recheck = receipt?.recheck
@@ -711,6 +740,10 @@ export class PageRuntimePool {
 
   /** 正式执行域失效后释放原调用，旧草稿和回执不能进入新的身份。 */
   invalidatePageRuntimes(): void {
+    // 首页在路由提交前尚未进入实例表，切域时也必须释放其加载和移交资格。
+    const pending = [...this.pendingHomes]
+    this.pendingHomes.clear()
+    for (const runtime of pending) runtime.dispose()
     for (const entry of this.pageInstances.values()) entry.runtime.dispose()
     this.pageInstances.clear()
   }

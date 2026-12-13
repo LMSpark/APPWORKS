@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/field/field-create-session
  * 职责：计算字段新增的输入草稿、暂存、提交与精确回读（无独立命令类 FSM）。
  * 边界：局部输入视图不授权或持久化；新增经原元数据 DataView 和 DataSet 提交。
+ * AI用途：新增计算字段时保留所属模型和首次提交身份，用原键核验新增结果。
  */
 import {buildDataViewKey, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type * as SparkData from '@spark-appworks/spark-data'
@@ -11,8 +12,10 @@ import {LowcodeDataSpaceFieldValue} from './field-value'
 import {buildComputedFieldDefinition} from './computed-field-definition'
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture, verifyAndDiscardDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch, type DesignSessionCommandGate} from '../data-space-definition-save'
 
+/** 区分计算字段输入、保存、结果未知及回读阶段。 */
 export type FieldCreateStatus = 'idle' | 'editing' | 'saving' | 'unknown' | 'readback' | 'different'
 
+/** 记录新增字段时的模型身份、提交状态与核验依据。 */
 export type FieldCreateFlow = {
   status: FieldCreateStatus
   modelIdentity: string
@@ -24,6 +27,7 @@ export type FieldCreateFlow = {
   captureSignature: string
 }
 
+/** 新增字段前复核当前上下文并通知实际分派。 */
 export type FieldCreateLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void
@@ -32,6 +36,7 @@ export type FieldCreateLifecycle = Readonly<{
   assertStaging?(): void
 }>
 
+/** 汇集目标模型、字段工作视图及新增过程状态。 */
 export type FieldCreateHost = {
   readonly input: DataView
   readonly fields: DataView
@@ -45,6 +50,7 @@ export type FieldCreateHost = {
   lifecycle: FieldCreateLifecycle
 }
 
+/** 以原空间元数据集和目标身份初始化计算字段新增。 */
 export type FieldCreateHostInput = Readonly<{
   dataSet: DataSet
   targetId: string

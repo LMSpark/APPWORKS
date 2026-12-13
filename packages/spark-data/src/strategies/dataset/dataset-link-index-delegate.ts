@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-link-index-delegate
  * 职责：DataSet 级联与资源关系索引的查询、重建，输入级联过滤解析，以及字段级联运行时的读取、刷新与监听。
  * 边界：不新增或修改级联与关系定义（见 DataSetLinkDefinitionDelegate）；索引与运行时状态由 DataSetLinkState 独占。
+ * AI用途：查找输入过滤的级联来源，核对索引重建和监听刷新时机。
  */
 
 import type {

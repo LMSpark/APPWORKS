@@ -55,7 +55,7 @@ import {PageTool, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRunti
 import type { PageRoute } from '@spark-appworks/spark-component/runtime'
 import { assembleLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/runtime'
 import { buildApplicationPath, buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
-import { resolvePageToolCall } from './use-page-design'
+import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import type { DevState } from '../blueprint-state/useDevState'
 
 const props = defineProps<{

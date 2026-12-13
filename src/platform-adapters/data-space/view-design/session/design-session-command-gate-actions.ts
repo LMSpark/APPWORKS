@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-command-gate-actions
+ * 职责：组合设计命令所需的上下文和草稿检查。
+ * 边界：每项操作只核查其依赖，不推导业务写入权限。
+ * AI用途：按命令选择元数据、字段草稿和预览身份检查。
+ */
 import type { DesignSessionCommandGateActions } from './design-session-command-gate'
 import type {
   DefinitionReadOptions,
@@ -14,6 +20,7 @@ import type { FieldEditSession } from '../../model-source/field/field-edit-sessi
 import type { ModelEditSession } from '../../model-source/model/model-edit-session'
 import type { SourceInputHandle } from '../../model-source/source/source-input-session'
 
+/** 提供域检查、草稿核验和预览身份校验的设计会话能力。 */
 export type DesignSessionCommandGateActionsHost = Readonly<{
   assertOwner(): void
   assertLive(): void

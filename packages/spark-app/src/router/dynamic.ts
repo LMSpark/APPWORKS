@@ -44,6 +44,7 @@ const routerLogger = createLogger('DynamicRouter')
 export { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from './cross-project-ref-route'
 export type { RuntimeScenarioLoadCommand } from './page-runtime-pool'
 
+/** 动态路由消费的系统页实例投影，按独立实例名缓存组件，关闭前读取原实例的未保存状态。 */
 type SystemPageInstanceView = Pick<SystemPageInstance, 'instanceId' | 'componentName' | 'view' | 'isDirty'>
 
 /** 宿主确认的应用及执行代次。scopeKey 不含凭据，且在同一身份续期时保持稳定。 */
@@ -489,6 +490,8 @@ constructor(options: DynamicRouterOptions) {
         this.systemPages.resetInstances()
         this.runtimePool.invalidatePageRuntimes()
       }
+      // 平台入口可独立于应用范围失效，异步返回的菜单不能恢复已停用的路由。
+      if (platformNavTree !== null && !this._isPlatformNavigationEnabled()) platformNavTree = null
       this.commitNavigation(appNavTree, platformNavTree, null)
       this.committedNavigationScope = scope
       if (selection === undefined) await this.rematchCommittedCurrentRoute(currentWasManaged)
@@ -543,6 +546,7 @@ constructor(options: DynamicRouterOptions) {
 
   private findIdentityHostNodes(items: readonly RuntimeNavigationItem[], hostPath: string, matches: RuntimeNavigationItem[] = []): RuntimeNavigationItem[] {
     for (const item of items) {
+      if (item.disabled) continue
       const target = resolveNavNodeRuntimeTarget(item)
       if (target.kind === 'route' && target.routeKind === 'page') {
         const relativePath = normalizeNavRuntimePath(target.path.split(/[?#]/, 1)[0] ?? '')
@@ -695,6 +699,7 @@ constructor(options: DynamicRouterOptions) {
     }
 
     for (const node of nodes) {
+      if (node.disabled) continue
       const target = resolveNavNodeRuntimeTarget(node)
 
       // external / action / container 节点不注册路由；hidden 只控制菜单可见性。

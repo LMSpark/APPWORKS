@@ -2,6 +2,7 @@
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback
  * 职责：从原授权模型核对一个已收回执的应用使用关系。
  * 边界：复用原 DataView 的查询 owner，在独立查询中核对正式键和本次可读结果。
+ * AI用途：识别直授或撤销后的并发生效关系，冲突时仅重查原次结果。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
@@ -13,6 +14,7 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
   authorized: '0' | '1'
 }>
 
+/** 原授权回执确定的正式关系键和预期目标。 */
 type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string}>
 
 /** 按三种原键精确回读。响应须完整、唯一且同次授权可读。 */
@@ -27,7 +29,11 @@ export async function readOriginalAppAuthorization(
     probe.queryContext = {...source.queryContext}
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields}
     const result = await probe.loadFromServer({page: 1, pageSize: 2, filter: {logic: 'and', filters: [
-      {field: key, operator: 'eq', value: target.relationId},
+      // 直授和撤销都核对原关系及同一目标的其他生效授权。
+      {logic: 'or', filters: [
+        {field: key, operator: 'eq', value: target.relationId},
+        {field: 'authorized', operator: 'eq', value: 1},
+      ]},
       {field: 'enterprise_id', operator: 'eq', value: target.enterpriseId},
       {field: 'app_id', operator: 'eq', value: target.appId},
     ]}})

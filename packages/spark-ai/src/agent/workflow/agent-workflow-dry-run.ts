@@ -14,6 +14,7 @@ import type { AiAgentRegistration } from '../business/registration-types'
 import type { AgentWorkflowDefinition } from './agent-workflow-definition'
 import { assertAgentWorkflowDefinition } from './agent-workflow-validation'
 
+/** 本次工作流匹配到的别名、模块和根模型身份。 */
 export type AgentWorkflowActivation = Readonly<{
   workflowId: string
   alias: string
@@ -21,6 +22,7 @@ export type AgentWorkflowActivation = Readonly<{
   rootClassName?: string
 }>
 
+/** 宿主为指定工作流提供的身份约束和注册对象创建函数。 */
 export type AgentWorkflowRuntimeBinding<TInput extends JsonParams = JsonParams> = Readonly<{
   alias: string
   moduleId: string
@@ -28,25 +30,30 @@ export type AgentWorkflowRuntimeBinding<TInput extends JsonParams = JsonParams> 
   create: () => AiAgentRegistration<TInput>
 }>
 
+/** 按工作流标识索引的宿主注册工厂集合。 */
 export type AgentWorkflowBindings<TInput extends JsonParams = JsonParams> = Readonly<{
   workflows: Readonly<Record<string, AgentWorkflowRuntimeBinding<TInput>>>
 }>
 
+/** 用于核对发布定义与宿主可用绑定的成对输入。 */
 export type ResolveAgentWorkflowActivationCommand<TInput extends JsonParams = JsonParams> = Readonly<{
   definition: AgentWorkflowDefinition
   bindings: AgentWorkflowBindings<TInput>
 }>
 
+/** 将解析后的工作流注册进指定代理宿主所需的参数。 */
 export type ActivateAgentWorkflowDefinitionCommand<TInput extends JsonParams = JsonParams> =
   ResolveAgentWorkflowActivationCommand<TInput> & Readonly<{
     host: AiAgentHost
   }>
 
+/** 指定宿主、定义、绑定及本次试运行输入。 */
 export type AgentWorkflowDryRunCommand<TInput extends JsonParams = JsonParams> =
   ActivateAgentWorkflowDefinitionCommand<TInput> & Readonly<{
     input: TInput
   }>
 
+/** 试运行使用的宿主、激活身份和试运行输出，不证明业务已交付。 */
 export type AgentWorkflowDryRunResult = Readonly<{
   host: AiAgentHost
   activation: AgentWorkflowActivation

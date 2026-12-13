@@ -1,10 +1,13 @@
 /**
  * @module app:lowcode/project/scoped-file-read
  * 职责：范围内文件读取在等待前后复核原请求身份。
+ * 边界：切域或读取失败不得解释为文件缺失。
+ * AI用途：读取场景文件时在异步返回后复核原项目，仅在原域确认文件不存在时使用空值。
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
 import { lowcodeApi } from '../lowcode-http'
 
+/** 文件读取操作、所属项目和执行域失效时的提示。 */
 type ScopedRuntimeFileReadOptions = Readonly<{
   projectId: string
   staleMessage: string

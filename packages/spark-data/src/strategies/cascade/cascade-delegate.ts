@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/cascade-delegate
+ * 职责：按父视图输入快照调度子视图重查。
+ * 边界：事件仅触发重读，值未改变时保留已有输入，不因父行事件重复覆盖。
+ * AI用途：检查翻页、选行和字段变化是否真的改变了查询输入。
+ */
 import { Logger } from '@spark-appworks/spark-utils'
 import {DataViewParentResult} from '../../query/data-view-parent-result'
 import { RequestState } from '../../types'
@@ -15,6 +21,7 @@ export class CascadeDelegate {
   private contextDefaults: DataViewQueryContext | undefined
   private appliedInputs: unknown
 
+  /** 绑定接收级联输入的子视图，供事件触发时重新解析父值。 */
   constructor(private readonly host: DataView) {}
 
   /** 查询编排在父值就绪后应用同一组输入；翻页等不重复覆盖未变化的输入。 */

@@ -151,6 +151,7 @@ export type {
   SparkNodeTreeSetPropsParams,
 } from './spark-node-tree-types.js'
 
+/** 持有组件树根节点、路径索引和有界历史，统一处理节点编辑与快照恢复。 */
 export class SparkNodeTree {
   private _root: SparkNode
   private readonly _history: SnapshotHistory<SparkNode>

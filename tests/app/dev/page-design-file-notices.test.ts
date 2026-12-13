@@ -48,6 +48,38 @@ beforeEach(() => {
 })
 afterEach(() => {previewCalls.clear(); vi.restoreAllMocks()})
 
+it.each(['办理派工', ''])('uses only the selected node description for a shared page (%s)', async description => {
+  httpGet.mockImplementation(async (path: string) => ({content: path.startsWith('scenario:')
+    ? fixtureText(20) : path.endsWith('/rule.json') ? '[]' : ''}))
+  const state = createDevStateWithConfigPages([], '')
+  const query = sceneNode()
+  query.capability.description = '查询工单'
+  const dispatch = sceneNode()
+  query.nodeId = 'aa-query'
+  dispatch.navigation!.order = 2
+  dispatch.capability = {name: '派工', description}
+  for (const node of [query, dispatch]) previewCalls.set(node.nodeId, {target: `cfg:${toolId}`, main: 'scene', publish: true})
+  state.project.replaceBlueprintChildren([query, dispatch])
+  await state.selectNode(dispatch)
+  await ensureDevStateActivePageLoaded(state)
+  const run = vi.spyOn(state, 'runPageDesignAi').mockResolvedValue()
+  let page!: ReturnType<typeof usePageDesign>
+  const wrapper = mount(defineComponent({setup() {page = usePageDesign(state); return () => h('div')}}))
+  try {
+    expect(page.pageDesignPromptViewKey.value).toBeTruthy()
+    page.actions.value.runPageDesignAi()
+    await flushPromises()
+    if (description) {
+      expect(run).toHaveBeenCalledWith({description: '派工: 办理派工'}, expect.any(Function))
+      const current = run.mock.calls[0]![1]!
+      expect(current()).toBe(true)
+      page.notifyPageDesignPromptChanged()
+      expect(current()).toBe(false)
+    }
+    else expect(run).not.toHaveBeenCalled()
+  } finally { wrapper.unmount() }
+})
+
 async function openDesign() {
   let script: string | Promise<string> = original
   httpGet.mockImplementation(async (path: string) => ({content: path.startsWith('scenario:')

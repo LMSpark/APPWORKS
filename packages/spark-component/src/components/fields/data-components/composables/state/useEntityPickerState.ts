@@ -16,12 +16,14 @@ import type {
   ValueRef,
 } from '../../../../shared-types.js'
 
+/** 宿主选择窗口可展示的标签、原生选项值和禁用状态。 */
 type EntityPickerSelectOption = {
   label: string
   value: PageSelectorOption['value']
   disabled?: boolean
 }
 
+/** 一次实体选择的输入，固定打开前的值、候选范围、交互模式和取消信号。 */
 type EntityPickerSelectCommand = {
   /** 本次字段选择的生命周期。 */
   signal: AbortSignal
@@ -41,6 +43,7 @@ type EntityPickerSelectCommand = {
   options: EntityPickerSelectOption[]
 }
 
+/** 选择窗口返回的标签与值，须在原字段与候选仍有效时才能回填。 */
 type EntityPickerSelectedOption = {
   label: string
   value: PageSelectorOption['value']

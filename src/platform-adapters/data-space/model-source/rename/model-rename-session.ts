@@ -2,6 +2,7 @@
  * @module lowcode/data-space/model-source/rename/model-rename-session
  * 职责：预览并提交模型注册名及本空间结构化引用，接续原场景配置保存（无独立命令类 FSM）。
  * 边界：原DataView承担权限与批量保存；未知回执只回读，不重放数据库写入。
+ * AI用途：从改名预览核对定义、工具引用和配置差异，避免配置续办时重交已确认的模型变更。
  */
 import type {ModelChangeStatus} from '../model-source-shared'
 import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
@@ -26,6 +27,7 @@ export type ModelRenameFilePlan = Readonly<{
   complete(reconcile: boolean): Promise<void>
 }>
 
+/** 保留改名进度、定义变更和后续配置保存状态。 */
 export type ModelRenameFlow = {
   status: ModelChangeStatus
   changes: ModelNameChange[]
@@ -38,6 +40,7 @@ export type ModelRenameFlow = {
   verified: string
 }
 
+/** 改名前验证当前工作区并记录分派时点。 */
 export type ModelRenameLifecycle = Readonly<{
   assertCurrent(): void
   onDispatch(): void
@@ -45,6 +48,7 @@ export type ModelRenameLifecycle = Readonly<{
   prepareFile(oldName: string, nextName: string): Promise<ModelRenameFilePlan>
 }>
 
+/** 协调目标模型、引用视图和工具配置的改名处理。 */
 export type ModelRenameHost = {
   readonly dataSet: DataSet
   readonly targetId: string
@@ -57,6 +61,7 @@ export type ModelRenameHost = {
   flow: ModelRenameFlow
 }
 
+/** 以原元数据集和空间身份初始化注册名编辑。 */
 export type ModelRenameHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -384,6 +389,7 @@ export function modelRenameRelease(host: ModelRenameHost): void {
   host.dataSet.removeTable(host.input.tableName); host.dataSet.removeTable(host.changesView.tableName)
 }
 
+/** 通过输入视图和差异视图提供改名预览与提交入口。 */
 export type ModelRenameHandle = {
   readonly input: DataView
   readonly changesView: DataView

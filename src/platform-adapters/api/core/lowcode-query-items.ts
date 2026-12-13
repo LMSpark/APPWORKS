@@ -2,11 +2,13 @@
  * @module @/platform-adapters/api:core/lowcode-query-items
  * 职责：统一低代码查询响应 data/Data 与 Items/items/Result/result 包裹解析。
  * 边界：不规范化领域行；调用方声明允许的键和 item 严格度。
+ * AI用途：核对查询返回包裹层和允许的条目键，避免把异常形状解释为空列表。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 
 import {LowcodeApiError} from './lowcode-api-error.js'
 
+/** 解析查询条目时允许的包裹键、错误标签和记录形状要求。 */
 type LowcodeQueryItemsOptions=Readonly<{
  label:string
  itemKeys:readonly string[]

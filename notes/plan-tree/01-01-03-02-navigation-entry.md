@@ -1,0 +1,61 @@
+# 01-01-03-02 生成菜单并核直达
+
+[01-01-03 应用壳与导航包](01-01-03-application-shell.md) · [合同与依赖](01-01-03-application-shell.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+按身份投影菜单并在进入时重核当前范围。使用者获得本次可用的导航和页面入口。
+
+## 责任与前置
+
+**入口负责人** 牵头。导航候选、本人获准节点和公共范围。先按上级合同核对依赖和适用版本。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 01-01-03-02-01 <a id="01-01-03-02-01"></a> | 公共与企业入口 | 认证状态、入口类型及正式登记 | 分开处理匿名、无应用目录、企业和业务应用入口 | 组合宿主取得当前执行范围 | 为无应用目录补应用请求头 |
+| 01-01-03-02-02 <a id="01-01-03-02-02"></a> | 投影应用导航 | 正式蓝图候选、本人正式入口 | 按节点身份求交，保留分组层级与隐藏任务约定 | 获准人员看到当前可见任务 | 菜单决定数据权或标题同名放行 |
+| 01-01-03-02-03 <a id="01-01-03-02-03"></a> | 核验直达 | 应用、节点、打开方式和当前范围 | 复查入口条件，交调用模型核实际节点 | 页面取得经核验的本次入口 | 直链绕过撤权 |
+| 01-01-03-02-04 <a id="01-01-03-02-04"></a> | 刷新与退出 | 会话代次和在途读取 | 切人、切域、退出后丢弃旧显示和路由 | 新会话只保留新范围 | 迟回恢复旧入口 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p07)。先由本项目验证同页不同入口、撤权和切换，再由[03-03 蓝图节点与导航](03-03-blueprint.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+直接参与的包有[spark-app](00-appworks-plan.md#package-spark-app)、[spark-project-model](00-appworks-plan.md#package-spark-project-model)。先向平台适配取得本人获准范围，核与蓝图按节点求交。再从直达、换人和旧响应复验。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 21](../../src/platform-adapters/application-access/application-scope.ts#L21)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
+| [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 读取授权并按节点键匹配蓝图记录。[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85)、[lowcode-navigation.ts 432](../../src/platform-adapters/application-access/lowcode-navigation.ts#L432) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
+| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和页面准备路径。[project-navigation-guard.ts 235](../../src/services/project/navigation/project-navigation-guard.ts#L235)、[page-runtime-pool.ts 290](../../packages/spark-app/src/router/page-runtime-pool.ts#L290) | 验证复用 | 菜单点击、弹窗、嵌入和收藏地址均需同域复核 | 以同一未获准节点从四种入口尝试进入，核未建立业务调用 |
+| [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 235](../../src/services/project/navigation/project-navigation-guard.ts#L235)、[page-runtime-pool.ts 742](../../packages/spark-app/src/router/page-runtime-pool.ts#L742) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
+
+## 验收标准
+
+2026-12-13 第八十批（1 批）顶部选择器只显示已生效的模块选择。导航守卫拒绝后原值和 URL 不变，同一选项可重试并在确认后生效。[组件与路由联测](../../tests/ui/component/host-layout-local-state.test.ts#L121)核实际显示文本、守卫调用及地址参数。
+
+2026-12-13 第七十九批（1 批）模块选择须唯一匹配本次候选。加载中、失败、过期默认项、缺失或歧义标识均不得作为有效选择交给页面。[宿主验证](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L171)核地址与手选，[选择器验证](../../tests/ui/component/host-layout-local-state.test.ts#L102)核文本键冲突后其余选项可用。
+
+2026-12-13 第七十八批（1 批）模块参数跟随已确认的路由更新。核同页历史返回、显式清空、数值零、重复参数、锚点及取消切换。[宿主路由测试](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L188)区分缺失回默认、显式空不选择、重复单值参数不拼接。
+
+2026-12-13 第七十七批（1 批）导航实例、应用或导航树切换后，同名模块不得复用旧选择、候选和迟到结果。同一树内切页保留模块选择。[模块状态验证](../../packages/spark-app/src/tests/use-navigation-actions.test.ts)核对零值、换树、迟到与异常候选，[宿主验证](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts)核对新实例及显式 URL 参数。
+
+2026-12-13 第七十六批（1 批）维护组内子项不进入工具栏、用户菜单及活动路径，已取得的子项不能继续触发动作或跳转。恢复后复核同组入口。[动作和外链](../../packages/spark-app/src/tests/use-navigation-actions.test.ts)与[同路径活动项](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts)分别验证。
+
+2026-12-13 第七十五批（1 批）应用壳保留维护提示，禁用节点及禁用组内子项不得注册直链，独立启用的同级页面保持可达。[直链验证](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1207)及[在途文件验证](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L504)覆盖维护页与维护父组，恢复后显式重载。
+
+2026-12-13 第七十四批（1 批）同节点的普通路由、外链须匹配正式授权目标，路由同时核对主场景。授权不符时不进入菜单和业务首页。[目标匹配测试](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1144)覆盖参数、主场景、外链和空目标，使用匹配授权作正对照。
+
+2026-12-13 第七十三批（1 批）正式导航读取须区分缺失菜单集合与正常空集合。关系中的流程状态保留数值零，空白和非数值类型不得伪造有效状态。[导航响应反例](../../tests/runtime/auth-nav/navigation/navigation-authorization-wire.test.ts#L36)分别核顶部、左侧显式空数组与两者均缺失，实服空菜单格式待复核。
+
+从导航、收藏地址和弹窗分别访问同一节点，撤权后重试，并让前一会话的入口结果迟到。
+
+## 异常与恢复
+
+入口查询失败显示待恢复，确认新会话后重新投影。无权时不得改走相邻节点。

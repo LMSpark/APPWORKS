@@ -108,7 +108,9 @@ describe('DataView.requestData orchestration', () => {
     await pending
     expect(view.rows[0]).toMatchObject({ name: 'original' })
     expect(view.getEditingPatch(1)).toEqual({ name: 'draft' })
-    await expect(view.refresh()).rejects.toThrow('DATA_VIEW_UNSAVED_CHANGES')
+    await expect(view.refresh()).rejects.toMatchObject({
+      name: 'DataViewUnsavedChangesError', message: expect.stringContaining('DATA_VIEW_UNSAVED_CHANGES'),
+    })
     await expect(view.saveChanges()).rejects.toThrow('DATA_VIEW_RESULT_STALE')
     expect(view.getEditingPatch(1)).toEqual({ name: 'draft' })
     expect(view.discardEditingRows()).toBe(1)

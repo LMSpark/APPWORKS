@@ -10,7 +10,7 @@ const R=PlatformAuthResource.resources
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 
-function fixture(){
+function fixture(assertCurrent: () => void = () => undefined){
  const platform={
   login:vi.fn(async()=>({})),
   listEnterprises:vi.fn(async()=>[{id:'E1',name:'领码科技',shortName:'lingma',shortCode:'LM'}]),
@@ -27,7 +27,7 @@ function fixture(){
   VerificationCodeRequest:command(R.verificationCode,['enterpriseName','channel','account','scene','outcome']),
  }})
  sets.push(ds)
- const resource=new PlatformAuthResource({platform,assertCurrent:()=>undefined})
+ const resource=new PlatformAuthResource({platform,assertCurrent})
  const view=(name:string)=>{const found=ds.getView(name);if(!found)throw Error(name);return found}
  bindDataSetReadonlyCommandQuery(view('EnterpriseCatalog'),resource.enterpriseCatalog(view('EnterpriseCatalog')))
  bindDataSetCommandSubmit(view('LoginRequest'),resource.login(view('LoginRequest')))
@@ -84,15 +84,36 @@ it('reports a registered tenant whose administrator cannot sign in yet',async()=
  expect(receipt).toMatchObject({domainKey:'NewApp',administratorAccount:'admin',outcome:'registered',message:'企业待审核'})
  expect(receipt?.['administratorPassword']).toBeUndefined()
 })
-it('keeps an unanswered registration unknown, never resends it, and confirms it only by signing in',async()=>{
- const f=fixture();f.platform.registerUser.mockRejectedValueOnce(new Error('timeout'))
- f.platform.login.mockRejectedValueOnce(new LowcodeApiError(401,'账号不存在'))
- const {target,id,save}=await f.add('UserRegistrationRequest',user)
- await expect(save()).rejects.toThrow('结果未知');expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
- await expect(save()).rejects.toThrow('仍未确认');expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
- await save()
- expect(f.platform.registerUser).toHaveBeenCalledTimes(1);expect(f.platform.login).toHaveBeenCalledTimes(2)
- expect(target.rows.find(item=>target.getPkKey(item)===id)).toMatchObject({outcome:'signed-in'})
+const registrationCases = [
+ {table:'UserRegistrationRequest',input:user},
+ {table:'EnterpriseRegistrationRequest',input:{domainKey:'NewApp',englishName:'New App',chineseName:'新应用',chineseShortName:'新应用',
+  administratorAccount:'admin',administratorPassword:'secret1',channel:'MOBILE',verificationAccount:'13800000000',verificationCode:'1234'}},
+]
+it.each(registrationCases)('does not start automatic login after $table loses its original page',async({table,input})=>{
+ let current=true
+ const f=fixture(()=>{if(!current)throw new Error('PUBLIC_SCENARIO_RELEASED')})
+ const register=table==='UserRegistrationRequest'?f.platform.registerUser:f.platform.registerEnterprise
+ register.mockImplementationOnce(async()=>{
+  current=false
+  return {id:'original',raw:{}}
+ })
+ const {save}=await f.add(table,input)
+ await expect(save()).rejects.toThrow('PUBLIC_SCENARIO_RELEASED')
+ expect(register).toHaveBeenCalledOnce()
+ expect(f.platform.login).not.toHaveBeenCalled()
+})
+it.each(registrationCases)('keeps $table pending without signing in or resending after a timeout',async({table,input})=>{
+ const f=fixture()
+ const register=table==='UserRegistrationRequest'?f.platform.registerUser:f.platform.registerEnterprise
+ register.mockRejectedValueOnce(new Error('timeout'))
+ const {target,id,save}=await f.add(table,input)
+ await expect(save()).rejects.toThrow('结果未知')
+ for(let attempt=0;attempt<2;attempt++){
+  await expect(save()).rejects.toThrow('仍未确认')
+  expect(target.hasUnconfirmedSaveFor([id])).toBe(true)
+ }
+ expect(register).toHaveBeenCalledTimes(1)
+ expect(f.platform.login).not.toHaveBeenCalled()
 })
 it('treats an answered registration rejection as an explicit failure',async()=>{
  const f=fixture();f.platform.registerUser.mockRejectedValueOnce(new LowcodeApiError(500,'验证码错误'))

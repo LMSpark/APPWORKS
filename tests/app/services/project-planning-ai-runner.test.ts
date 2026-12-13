@@ -15,7 +15,7 @@ import type {
 } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
-import { resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
+import { createProjectPlanningSystemPrompt, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { BLUEPRINT_NODE_FIELDS } from '@/platform-adapters/project/blueprint-node-read'
 
 const mocks = vi.hoisted(() => {
@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => {
   return {
     projectPlanningRun,
     projectPlanningHost,
-    activateProjectPlanningAgentWorkflow: vi.fn(async (options: { host: AiAgentHost }) => projectPlanningHost),
+    activateProjectPlanningAgentWorkflow: vi.fn(async (_options: import('@/services/ai/agent-workflow-bindings').ActivateProjectPlanningAgentWorkflowOptions) => projectPlanningHost),
   }
 })
 
@@ -124,6 +124,38 @@ describe('runProjectPlanningAiSession', () => {
     mocks.projectPlanningRun.mockResolvedValue(createRunResult())
   })
 
+  it.each([{ids: []}, {ids: ['orders']}])('keeps explicit planning input and script scope aligned for $ids', async ({ids}) => {
+    const editor = createEditor()
+    const scopeNodeIds = [...ids]
+    const result = await runProjectPlanningAiSession({
+      editor, scopeNodeIds, includeEmptyRequirement: true, requirementOverride: '本次需求',
+    })
+    const prompt = createProjectPlanningSystemPrompt(result.input, true)
+    expect(prompt).toContain('仅分析入选节点材料')
+    expect(prompt).not.toContain('只产出完整项目蓝图')
+    expect(prompt.includes('订单页')).toBe(ids.length > 0)
+    expect(result.input.blueprintNodes.map(node => node.nodeId)).toEqual(ids)
+    expect(mocks.projectPlanningRun).toHaveBeenCalledWith('projectPlanning', result.input, expect.any(Object))
+    scopeNodeIds.push('homepage_root')
+    const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+    if (!activation) {
+      throw Error('缺少策划宿主')
+    }
+    expect(() => resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'other' })).toThrow('mismatch')
+    const root = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+    expect(root.readProjectPlanningInput().requirement).toBe('本次需求')
+    expect(Object.isFrozen(root.readBlueprintPlanningInputs())).toBe(true)
+    expect(() => root.completeProjectPlanning()).toThrow('范围')
+    expect(root.readBlueprintPlanningInputs().map(node => node.nodeId)).toEqual(ids)
+    if (ids.length) expect(root.readBlueprintNodePlanningInput('orders').requirement).toBe('订单页')
+    expect(() => root.readBlueprintNodePlanningInput('homepage_root')).toThrow('范围')
+    expect(root.findNodeById('homepage_root')).toBeNull()
+    expect(root.flatRows).toHaveLength(ids.length)
+    expect(() => root.blueprintTree).toThrow('范围')
+    expect(() => root.replaceBlueprintChildren([])).toThrow('范围')
+    expect(editor.project.blueprintTree.children).toHaveLength(1)
+  })
+
   it('runs headless projectPlanning through host.run with scoped navigation input', async () => {
     const editor = createEditor('demo')
     const aiHost = createAiHost()
@@ -185,6 +217,16 @@ describe('runProjectPlanningAiSession', () => {
     expect(trace.appendToolCall).toHaveBeenCalledWith(toolCall)
   })
 
+  it('rejects a late answer without tools after the original attachment changed', async () => {
+    const editor = createEditor()
+    editor.project.replaceProjectInfo({ planningAttachmentRef: 'original.docx' })
+    mocks.projectPlanningRun.mockImplementationOnce(async () => {
+      editor.project.replaceProjectInfo({ planningAttachmentRef: 'changed.docx' })
+      return createRunResult()
+    })
+    await expect(runProjectPlanningAiSession({ editor })).rejects.toThrow('策划输入已过期')
+  })
+
   it('accepts injected adapter without rebinding business registration hooks', async () => {
     const editor = createEditor('demo')
     const aiHost = createAiHost()
@@ -241,25 +283,52 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it('reports DataView receipt as saved without exposing ProjectWorkspace.saveAll', async () => {
+  it.each(['unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
+    const adapter = createAiRunAdapter()
+    let dialogOpen = true
     let current = editor.project.blueprintTree
     const owner = {
-      projectId: 'demo', hasTreeProjection: true, dirty: false,
+      queryRevision: 1, projectId: 'demo', hasTreeProjection: true, dirty: false,
       treeProjection: () => current,
       view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
       hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
+        if (change === 'afterDispatch' || change === 'caughtConflict') {
+          editor.project.replaceBlueprintTree({ ...current, children: [], capability: { name: 'Demo', description: '人工草稿' } }, { dirty: true })
+        }
         return id!
       }),
     }
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
-      const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0] as unknown as Parameters<typeof resolveProjectPlanningDomainRoot>[0]
-      const firstFacade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' } as never)
-      await Promise.resolve(firstFacade.replaceBlueprintChildren({ children: [...current.children, { nodeId: 'planned', parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: {} }] }))
+      const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+      if (!activation) throw new Error('缺少策划宿主')
+      if (change === 'beforeScript') {
+        editor.project.replaceBlueprintTree({ ...current, capability: { name: 'Demo', description: '人工更新' } })
+        editor.project.markBlueprintClean('root')
+      }
+      const firstFacade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      if (change === 'savedEdit') {
+        editor.project.replaceBlueprintTree({ ...current, capability: { name: 'Demo', description: '人工更新' } })
+        editor.project.markBlueprintClean('root')
+      }
+      if (change === 'requery' || change === 'caughtStale') owner.queryRevision++
+      if (change === 'cancelBefore') adapter.abort()
+      if (change === 'closedDialog') dialogOpen = false
+      if (change === 'changedAttachment') editor.project.replaceProjectInfo({ planningAttachmentRef: 'changed.docx' })
+      try {
+        await Promise.resolve(firstFacade.replaceBlueprintChildren({ children: [...current.children, { nodeId: 'planned', parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: {} }] }))
+      } catch (error) {
+        if (change === 'caughtConflict' || change === 'caughtStale') return createRunResult()
+        throw error
+      }
+      if (change === 'cancelAfter' || change === 'cancelBefore') {
+        adapter.abort()
+        return createRunResult()
+      }
       const secondFacade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' } as never)
       expect(secondFacade.completeProjectPlanning()).toMatchObject({ ok: true, completed: true })
       let repeatedWriteError: unknown
@@ -275,8 +344,34 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({ editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true }))
-      .rejects.toThrow(/later plan change was refused|后续计划变更已拒绝/iu)
+    const run = runProjectPlanningAiSession({ adapter, editor, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
+    if (change === 'afterDispatch' || change === 'caughtConflict') {
+      await expect(run).rejects.toThrow('已确认保存')
+      await expect(run).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
+      })
+      expect(owner.addChildNode).toHaveBeenCalledOnce()
+      expect(current.children.at(-1)?.nodeId).toBe('planned')
+      expect(editor.project.blueprintDirty).toBe(true)
+      expect(editor.project.blueprintTree.children).toHaveLength(0)
+      expect(editor.project.readProjectPlanningInput().requirement).toBe('人工草稿')
+      return
+    }
+    if (change === 'cancelBefore' || change === 'cancelAfter') {
+      await expect(run).rejects.toThrow('取消')
+      expect(owner.addChildNode).toHaveBeenCalledTimes(change === 'cancelBefore' ? 0 : 1)
+      if (change === 'cancelAfter') await expect(run).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { artifacts: [{ status: 'saved' }] } },
+      })
+      return
+    }
+    if (change !== 'unchanged') {
+      await expect(run).rejects.toThrow('策划输入已过期')
+      expect(owner.addChildNode).not.toHaveBeenCalled()
+      if (change === 'savedEdit' || change === 'beforeScript') expect(editor.project.readProjectPlanningInput().requirement).toBe('人工更新')
+      return
+    }
+    await expect(run).rejects.toThrow(/later plan change was refused|后续计划变更已拒绝/iu)
 
     expect(owner.addChildNode).toHaveBeenCalledOnce()
   })

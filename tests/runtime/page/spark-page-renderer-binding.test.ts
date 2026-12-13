@@ -350,6 +350,38 @@ describe('SparkPageRenderer root props aggregation', () => {
     }))
   })
 
+  it('binds host button input to this node independently of the route', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: defineComponent({render: () => h('div')})}]})
+    await router.push('/')
+    const tool = new PageTool({pageId: 'orders'})
+    tool.hydrateFileText('rule.json', JSON.stringify([{type: 'r-button', id: 'lookup', props: {
+      label: '查询', action: 'host-command', command: 'ticket.lookup',
+      input: {mode: {$pageInput: 'mode'}, route: {$route: 'mode'}, filters: {$pageInput: 'filters'}},
+    }}]))
+    tool.markLoaded()
+    const invoke = vi.fn(async () => ({}))
+    const pageRuntime = trackPageRuntime(markRaw(new PageRuntime({
+      tool, scenarioIds: [], loadScenario: vi.fn(), nodeInputs: {
+        declarations: {mode: {type: 'string', fixed: 'pending'}, filters: {type: 'array'}},
+        args: {filters: [false, 0, null]},
+      },
+    })))
+    registerAllRenderers()
+    const restore = disableSparkComponentRendererStub()
+    const wrapper = mount(SparkPageRenderer, {
+      props: {routeSnapshot: {...routeSnapshot, query: {mode: 'all'}}, pageRuntime,
+        host: {runtime: pageRuntime, assertCurrent: () => {}, invoke}},
+      global: {plugins: [ElementPlus, Spark.createPlugin(), router]},
+    })
+    try {
+      await flushPromises()
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(invoke).toHaveBeenCalledExactlyOnceWith('ticket.lookup',
+        {mode: 'pending', route: 'all', filters: [false, 0, null]}, expect.anything())
+    } finally { wrapper.unmount(); restore() }
+  })
+
   it('blocks a pending command and never reopens the retired capability after switching to a page without initialization', async () => {
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: defineComponent({render: () => h('div')})}]})
     await router.push('/')

@@ -87,6 +87,35 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves).toHaveLength(0)
   })
 
+  it.each(['choose', 'save'])('rejects a remapped person behind the same owner reference at %s', async phase => {
+    const {wrapper, view} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    await click('选择负责人')
+    const person = http.records['Base_UserInfo']?.find(row => row['rowid'] === 'USER-2')
+    if (!person) throw Error('缺少原候选人员')
+    if (phase === 'choose') person['ID'] = 'OTHER-ID'
+    await pickReference('李四')
+    if (phase === 'save') {
+      person['ID'] = 'OTHER-ID'
+      await click('保存')
+    }
+    expect(bodyText()).toContain('负责人引用已改指')
+    expect(http.saves).toHaveLength(0)
+    expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe(phase === 'choose' ? 'USER-1' : 'USER-2')
+    if (phase === 'save') {
+      await click('保存')
+      expect(bodyText()).toContain('负责人引用已改指')
+      expect(http.saves).toHaveLength(0)
+      await click('选择负责人')
+      await pickReference('李四')
+      await click('保存')
+      expect(http.saves).toEqual([expect.objectContaining({table: 'Base_MainBody_RoleUser',
+        changed: [{rowid: 'OWNER-1', UserIdField: 'USER-2'}]})])
+      expect(bodyText()).not.toContain('编辑应用系统')
+    }
+  })
+
   it('pages and searches owner candidates, then writes and reopens the original owner relation', async () => {
     http.records['Base_UserInfo']?.push(...Array.from({length: 21}, (_, i) =>
       ({ID: `PERSON-${i}`, rowid: `USER-PAGE-${i}`, UserName: `候选${String(i).padStart(2, '0')}`})))

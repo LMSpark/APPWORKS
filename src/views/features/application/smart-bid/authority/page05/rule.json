@@ -36,7 +36,7 @@
               "label": "读取原版",
               "action": "host-command",
               "command": "bid.resources.readHistory",
-              "input": {},
+              "input": {"useLoadedResult": true},
               "resultMethod": "readVersion",
               "methodArgs": [{"$rowKey": true}, {"$row": true}],
               "resultAlertTitle": "企业资料原版",

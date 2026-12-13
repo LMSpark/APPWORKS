@@ -7,11 +7,14 @@
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {HttpEndpoint} from '../types'
 
+/** 进入正式表请求解析前尚未校验的接口和操作策略。 */
 type FormalTableRequestInput = Readonly<{api?: unknown; crudConfig?: unknown}>
+/** 按表级查询与各写操作索引的可用端点。 */
 type FormalTableRequestEndpoints = Partial<Record<'list' | 'create' | 'update' | 'delete', HttpEndpoint>>
 
 /** 捕获并规范化正式表的端点与策略；不修改调用者的配置。 */
 export class FormalTableRequestConfig {
+  /** 保存已校验的动作端点与超时值，供查询和保存按动作选择。 */
   private constructor(readonly endpoints: Readonly<FormalTableRequestEndpoints>, readonly timeout?: number) {}
 
   /** 文件和运行边界共用校验；path 仅补充诊断，不改变允许的配置。 */

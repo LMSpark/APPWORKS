@@ -7,6 +7,7 @@
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import { isRecord } from '@spark-appworks/spark-utils'
 
+/** 按允许的声明类别集合校验指定 JSON 字段并保留错误路径。 */
 export type DeclarationKindReadCommand<T extends string> = Readonly<{
   record: Record<string, unknown>
   field: string
@@ -14,6 +15,7 @@ export type DeclarationKindReadCommand<T extends string> = Readonly<{
   allowed: ReadonlySet<T>
 }>
 
+/** 逐键解析对象字段并向条目解析器传递定位信息。 */
 export type StringKeyedRecordReadCommand<T> = Readonly<{
   record: Record<string, unknown>
   field: string
@@ -21,6 +23,7 @@ export type StringKeyedRecordReadCommand<T> = Readonly<{
   parseEntry: (value: unknown, entryPath: string) => T
 }>
 
+/** 按数组顺序解析字段中的每个条目并保留索引路径。 */
 export type ArrayReadCommand<T> = Readonly<{
   record: Record<string, unknown>
   field: string

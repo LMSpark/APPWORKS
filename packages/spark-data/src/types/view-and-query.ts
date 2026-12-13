@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/view-and-query
+ * 职责：描述命名视图的查询、排序、聚合和结果配置。
+ * 边界：查询参数只约束读取范围，不改变表级服务合同。
+ * AI用途：核对筛选、分页和排序怎样进入一次视图调用。
+ */
 import type { DataViewFilterTree } from '../query/filter/data-view-filter-contract'
 import type { DataRow } from './foundation'
 import type { ColumnType, DataColumnOptionsView } from './column-and-table'

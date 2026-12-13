@@ -1,6 +1,6 @@
 ---
 name: appworks-review-change
-description: 当 SPARK AppWorks 的代码或配置变更已实现，用户要求审查、review、"看看改动有没有问题"、交付前复核，或需要对照 notes/plan-* 检查实现是否偏离方案时使用。
+description: 当 SPARK AppWorks 的代码或配置变更已实现，用户要求审查、review、"看看改动有没有问题"、交付前复核，或需要对照 notes/plan-tree/ 对应节点检查实现是否偏离方案时使用。
 ---
 
 # 审查 AppWorks 变更（只读）
@@ -17,7 +17,7 @@ description: 当 SPARK AppWorks 的代码或配置变更已实现，用户要求
 
 ## 流程
 
-1. **建立审查基线**：读 `notes/plan-*` 中对应方案（目标、影响范围、验证计划）、`git status` 与 `git diff`，以及验证结果。方案缺失时向用户要，不要猜意图。
+1. **建立审查基线**：读 `notes/plan-tree/` 内对应节点的方案（目标、影响范围、验证计划）、`git status` 与 `git diff`，以及验证结果。方案缺失时向用户要，不要猜意图。
 2. **按体系层完整阅读**每个变更文件，再追踪调用方、消费者、包导出、测试、配置、生成物（`generated/`）和运行时边界。特别核对权限是否在当前登录人层落地、上层关系是否错误扩权、PageRuntime/DataView 是否串用。按 `knowledge/README.md` 决策表读相关知识文件。
 3. **对照方案**：检查实际改动是否超出方案列出的影响范围；超出的文件本身就是发现项。
 4. **按优先级找缺陷**（见下）。

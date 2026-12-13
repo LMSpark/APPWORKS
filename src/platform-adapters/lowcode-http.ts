@@ -2,6 +2,7 @@
  * @module app:lowcode/lowcode-http
  * 职责：真实请求身份、会话与目录数据空间入口。
  * 边界：应用目录读取器由应用入口模块登记；本模块不导入目录或导航。
+ * AI用途：确认认证会话、应用请求身份和无应用目录读取之间的边界。
  */
 import * as LowcodePlatform from '@/platform-adapters/api'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'

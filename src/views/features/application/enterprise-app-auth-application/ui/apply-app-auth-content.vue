@@ -23,7 +23,7 @@ import {buildDataViewKey, isDataRow, type DataRow, type DataSetSaveChangesViewRe
 import {RendererButton, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
-import {APP_AUTH_SCENARIOS, captureAppAuthSession, commitAppAuthRecord, readAppAuthSession, verifyAppAuthRecordReceipt,
+import {APP_AUTH_SCENARIOS, createAppAuthListScope, commitAppAuthRecord, verifyAppAuthRecordReceipt,
   type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import rule from './apply-tool/rule.json?raw'
@@ -47,6 +47,7 @@ tool.hydrateFileText('rule.json', rule)
 tool.hydrateFileText('script.js', script)
 tool.hydrateFileText('style.css', style)
 tool.markLoaded()
+const listScope = createAppAuthListScope()
 const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId: APP_AUTH_SCENARIOS.myRequests,
   modelName: 'enterprise_app_auth',
@@ -56,7 +57,10 @@ const {session, ready, loading, error: loadError, loadCurrentRoute} = useFeature
   peerScenarioIds: [APP_AUTH_SCENARIOS.apply, APP_AUTH_SCENARIOS.review],
   optionModels: props.embedded ? [] : ['app_auth_status'],
   optionViews: [publishedKey, authKey],
-  queryContext: () => ({entShortName: readAppAuthSession().entShortName}),
+  queryContext: () => {
+    const {enterpriseId, entShortName} = listScope.load()
+    return {enterpriseId, entShortName}
+  },
 })
 
 const applyId = ref<string | number>(), appName = ref(''), revision = ref(0)
@@ -122,7 +126,7 @@ async function open(row: unknown): Promise<void> {
     const assertForm = view.captureReadResult()
     if (!canApply(original)) throw new Error('当前应用不可申请')
     const appId = readText(source, original, 'rowid')
-    const actor = captureAppAuthSession()
+    const actor = listScope.current()
     const label = readText(source, original, 'displayName') || appId
     const added = await view.addRow({app_id: appId, operator: actor.userId})
     if (!session.isCurrent(runtime)) return
@@ -216,7 +220,7 @@ async function verifyOriginalReceipt(): Promise<void> {
     else error.value = message
   }
   try {
-    const login = target?.authenticationIsCurrent ?? captureAppAuthSession().authenticationIsCurrent
+    const login = target?.authenticationIsCurrent ?? listScope.current().authenticationIsCurrent
     if (!login()) throw Error('原申请的会话范围已失效')
     const outcome = await verifyAppAuthRecordReceipt(view)
     if (!session.isCurrent(runtime) || auths.value !== view || !login()) return

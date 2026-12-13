@@ -131,6 +131,13 @@ function selectedOption(key: string, value: unknown): boolean {
 }
 function validateRule(current: Extract<Dialog, {kind: 'edit'}>, row: Readonly<DataRow>): string | undefined {
   try {
+    const target = list()
+    // 样例计算只使用本次可见值。新增表单没有全局匹配字段。
+    const inputs = ['type', 'regex', 'template', 'original_sample', 'desensitized_sample']
+    if (!current.created) inputs.push('is_gabale')
+    if (inputs.some(field => target.fieldAccess(row, field).read !== 'visible')) {
+      return '当前查询无法核对脱敏样例，请重新获取可读的规则'
+    }
     if (!selectedOption(categoryKey, row['type'])) return '请选择有效的分类'
     if (!current.created && !selectedOption(globalKey, row['is_gabale'])) return '请选择有效的全局匹配方式'
     if (!current.created && row['is_gabale'] !== '0' && row['is_gabale'] !== '1'
@@ -138,7 +145,10 @@ function validateRule(current: Extract<Dialog, {kind: 'edit'}>, row: Readonly<Da
     const sample = buildRuleSample({regex: row['regex'], template: row['template'], original: row['original_sample'],
       global: !current.created && (row['is_gabale'] === '1' || row['is_gabale'] === 1)})
     if (sample.error) return sample.error
-    if (row['desensitized_sample'] !== sample.sample) list().updateEditingValue(current.id, 'desensitized_sample', sample.sample)
+    if (row['desensitized_sample'] !== sample.sample) {
+      if (target.fieldAccess(row, 'desensitized_sample').write !== 'allowed') return '当前查询不允许更新脱敏样例'
+      target.updateEditingValue(current.id, 'desensitized_sample', sample.sample)
+    }
     return undefined
   } catch (cause) {return failure(cause)}
 }

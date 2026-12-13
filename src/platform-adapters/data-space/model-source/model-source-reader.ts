@@ -1,12 +1,23 @@
+/**
+ * @module app:lowcode/data-space/model-source/model-source-reader
+ * 职责：在绑定的元数据实例中查询来源候选，按正式身份复核选中来源并解析输入输出字段。
+ * 边界：平台接口由宿主元数据视图解析设计场景的正式模型，独立视图读取后释放，不执行候选接口或保存模型。
+ * AI用途：选择来源后调用 prepare 核验原键和结构，来源变化或实例失效时重新选择。
+ */
 import { DataViewFilter, RequestState, type DataSet, type DataView } from '@spark-appworks/spark-data'
 import type { PageDataSpaceModelSourceReader } from './source-catalog'
 import * as LowcodePlatform from '@/platform-adapters/api'
 import {DictionarySchema} from '@/platform-adapters/resources/structured-config/dictionary/schema'
-import { lowcodeApi } from '@/platform-adapters/lowcode-http'
+import { lowcodeApi, lowcodeHttp } from '@/platform-adapters/lowcode-http'
+import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
+import {LowcodeDataSpaceAssembler} from '../assembler'
 import { LowcodeDictionary } from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
+/** 沿用来源目录的查询条件和分页约束。 */
 type PageDataSpaceModelSourceQuery = Parameters<PageDataSpaceModelSourceReader['query']>[0]
+/** 按来源读取合同保留选择时的资源身份和执行配置。 */
 type PageDataSpaceModelSource = Parameters<PageDataSpaceModelSourceReader['prepare']>[0]
+/** 本次复核后的来源、模型属性与字段集合。 */
 type PageDataSpaceModelSourcePrepared = Awaited<ReturnType<PageDataSpaceModelSourceReader['prepare']>>
 type PageDataSpaceModelSourceField = PageDataSpaceModelSourcePrepared['fields'][number]
 type PageDataSpaceModelSourceType = PageDataSpaceModelSource['type']
@@ -99,7 +110,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
       this.assertCurrent()
       const view = dataSet.getView('_Base_DictType', 'default')
       const row = view?.rows[0]
-      if (!view || !row || view.rows.length !== 1 || view.total !== 1
+      if (!view || !row || !view.isCompleteResult(1)
         || visible({context: view, row, fieldName: 'rowid'}) !== source.id
         || visible({context: view, row, fieldName: 'TypeName'}) !== source.name) {
         throw new Error('字典来源身份已变化，请重新选择')
@@ -120,31 +131,63 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     } finally {dataSet.destroy()}
   }
 
-  private async platformApiRows(input: PlatformApiSourceQuery): Promise<Readonly<{
+  private assertMetadata(dataSet: DataSet): void {
+    this.assertCurrent()
+    if (dataSet.destroyed || dataSet.scenarioId !== this.#metadataScene || (this.#metadata && dataSet !== this.#metadata)) {
+      throw new Error('模型来源元数据空间已失效')
+    }
+  }
+
+  private async platformApiRows(input: PlatformApiSourceQuery, dataSet: DataSet): Promise<Readonly<{
     rows: readonly PageDataSpaceModelSource[]; total: number
   }>> {
-    this.assertCurrent()
+    this.assertMetadata(dataSet)
     const spec = LowcodeDataSpaceSourceCatalog.config('platformApi')
     const page = input.page ?? 1, pageSize = input.pageSize ?? 10
-    const result = await lowcodeApi.dataSpace.runtime.query({
-      scenarioId: LowcodePlatform.DATA_SPACE_DESIGN_FORM_KEY,
-      metaName: spec.metaName,
-    }, {
-      filter: DataViewFilter.group({logic:'and',filters:[
+    const scenarioId = LowcodePlatform.DATA_SPACE_DESIGN_FORM_KEY
+    const assertCurrent = () => this.assertMetadata(dataSet)
+    const scope = {designScenarioId: this.#metadataScene, dataSpaceId: scenarioId, assertCurrent}
+    const {design, runtime} = lowcodeApi.dataSpace
+    const space = await design.readSpaceDefinition(scope, dataSet)
+    assertCurrent()
+    const model = await design.readModel({...scope, metaName: spec.metaName}, dataSet)
+    assertCurrent()
+    const viewId = input.resourceId ? 'sourceDetails' : 'sourceCandidates'
+    const fields = ['id','display_name','description','module_code','route_spec','output_path','enabled']
+    const config = new ScenarioViewConfig(scenarioId, JSON.stringify({scenarioId, tables: {
+      [spec.metaName]: {modelBinding: {modelId: model.id, modelName: spec.metaName},
+        views: {default: {autoLoad: false}, [viewId]: {autoLoad: false, queryConfig: {fields}}}},
+    }}))
+    const assembly = new LowcodeDataSpaceAssembler(runtime, lowcodeHttp).assemble({config, space, models: [model], relations: []})
+    try {
+      const result = assembly.dataSet.getView(spec.metaName, viewId)
+      if (!result || assembly.diagnostics.length) throw new Error('平台接口来源视图未完整装配')
+      assertCurrent()
+      const filter = DataViewFilter.group({logic:'and',filters:[
         {field:'enabled',operator:'eq',value:1},
         ...(scalar(input.resourceId) ? [{field:'id',operator:'eq' as const,value:scalar(input.resourceId)}] : []),
         ...(scalar(input.keyword) ? [{field:'display_name',operator:'contains' as const,value:scalar(input.keyword)}] : []),
         ...(scalar(input.description) ? [{field:'description',operator:'contains' as const,value:scalar(input.description)}] : []),
-      ]}),
-      fields: ['id','display_name','description','module_code','route_spec','output_path','enabled'],
-      page: {index:page,size:pageSize},
-    })
-    this.assertCurrent()
+      ]})
+      const response = await result.loadFromServer({page, pageSize, fields, filter: filter.toJSON()})
+      assertCurrent()
+      if (!response.success || result.requestState !== RequestState.Loaded) {
+        throw new Error(response.message ?? '平台接口来源查询未完成')
+      }
+      if (input.resourceId && !result.isCompleteResult(1)) throw new Error('平台接口来源已变化，请重新选择')
+      return this.platformApiProjection(result)
+    } finally {
+      assembly.dataSet.destroy()
+    }
+  }
+
+  private platformApiProjection(result: DataView) {
     const rows = result.rows.map(row => {
-      const access = (name:string) => result.fieldAccess(result.rowKey(row),name).read
-      for (const name of ['id','display_name','module_code','route_spec']) {
+      const access = (name:string) => result.fieldAccess(row,name).read
+      for (const name of ['id','display_name','module_code','route_spec','output_path','enabled']) {
         if (access(name) !== 'visible') throw new Error(`平台接口来源字段 ${name} 不可读`)
       }
+      if (scalar(row['enabled']) !== '1') throw new Error('平台接口来源未启用')
       const id = scalar(row['id']), name = scalar(row['display_name']), moduleCode = scalar(row['module_code'])
       if (!id || !name) throw new Error('平台接口来源缺少稳定身份或名称')
       return Object.freeze({
@@ -162,9 +205,8 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     const viewId = page ? 'sourceCandidates' : 'sourceDetails'
     const view = dataSet.getView(metaName, viewId)
     const assertView = (): void => {
-      this.assertCurrent()
-      if (dataSet.destroyed || dataSet.scenarioId !== this.#metadataScene || this.#metadata!==undefined&&dataSet!==this.#metadata
-        || !view || view.destroyed || dataSet.getView(metaName, viewId) !== view
+      this.assertMetadata(dataSet)
+      if (!view || view.destroyed || dataSet.getView(metaName, viewId) !== view
         || view.dataTable?.modelBinding?.modelName !== metaName || view.dataSet !== dataSet) {
         throw new Error('模型来源元数据空间或命名视图已失效')
       }
@@ -179,20 +221,20 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     await view.refresh()
     assertView()
     if (view.requestState !== RequestState.Loaded || signature() !== expected) throw new Error('模型来源查询已失效，请重新查询')
-    if (!page && (!view.queryConfig.allPages || view.rows.length !== view.total)) {
+    if (!page && (!view.queryConfig.allPages || !view.isCompleteResult())) {
       throw new Error(`${metaName} 模型来源查询未返回完整服务端结果`)
     }
     return view
   }
 
   public async query(input: PageDataSpaceModelSourceQuery, dataSet: DataSet): Promise<Readonly<{rows: readonly PageDataSpaceModelSource[]; total: number}>> {
-    if (input.type === 'platformApi') return this.platformApiRows(input)
     const spec = LowcodeDataSpaceSourceCatalog.config(input.type)
     const page = input.page ?? 1
     const pageSize = input.pageSize ?? 10
     if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > 100) {
       throw new Error('模型来源页码或页大小无效')
     }
+    if (input.type === 'platformApi') return this.platformApiRows(input, dataSet)
     if (scalar(input.description) && !spec.description) throw new Error('此来源模型未定义描述字段，不能按描述筛选')
     const filters = [
       scalar(input.keyword) ? {field: spec.name, operator: 'contains' as const, value: scalar(input.keyword)} : undefined,
@@ -210,7 +252,10 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
 
   public async prepare(source: PageDataSpaceModelSource, dataSet: DataSet, options:NonNullable<Parameters<PageDataSpaceModelSourceReader['prepare']>[2]>={}): Promise<PageDataSpaceModelSourcePrepared> {
     if (source.type === 'platformApi') {
-      const selected = (await this.platformApiRows({type:'platformApi',page:1,pageSize:2,resourceId:source.id})).rows[0]
+      if (!scalar(source.id)) throw new Error('平台接口来源缺少稳定身份')
+      const result = await this.platformApiRows({type:'platformApi',page:1,pageSize:2,resourceId:source.id}, dataSet)
+      if (result.total !== 1 || result.rows.length !== 1) throw new Error('平台接口来源已变化，请重新选择')
+      const selected = result.rows[0]
       if (selected?.id !== source.id || selected.name !== source.name || selected.description !== source.description
         || selected.databaseName !== source.databaseName
         || JSON.stringify(selected.routeSpec) !== JSON.stringify(source.routeSpec) || selected.outputPath !== source.outputPath) {

@@ -2,6 +2,7 @@
  * @module @/platform-adapters/resources:system/enterprise-registration/enterprise-initialization-resource
  * 职责：提交单次企业初始化命令，确认本次受理回执并查询原企业的审核状态。
  * 边界：已收到本次受理回执且原企业状态为已入驻时结清该命令。企业开通就绪需要独立服务证据。
+ * AI用途：按原命令和企业键核对受理与入驻状态，结果未知时避免重复初始化。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
@@ -25,6 +26,7 @@ export class EnterpriseInitializationResource{
  static readonly resourceId='enterprise:initialization'
  readonly #api:EnterpriseInitializationApi
  readonly #scope:string
+ /** 从原场景接收企业审核、回读视图和执行域检查，限定一次初始化办理。 */
  constructor(private readonly input:EnterpriseInitializationOptions){
   this.#scope=input.readScope().token
   if(!this.#scope.trim())throw Error('企业初始化scope缺失')
@@ -51,7 +53,14 @@ export class EnterpriseInitializationResource{
    if(String(row['CheckState'])!=='0')throw Error('ENTERPRISE_INIT_STATE: 仅待审核企业可以审核通过')
    const shortName=row['ShortName']
    if(typeof shortName!=='string'||!shortName.trim())throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称为空')
-   return {row,shortName:shortName.trim()}
+   // 接口只接收简称。可见冲突足以拒绝，当前页无冲突不能证明全局唯一。
+   const name=shortName.trim()
+   for(const candidate of list.rows){
+    if(candidate===row||list.fieldAccess(candidate,'ShortName').read!=='visible')continue
+    const other=candidate['ShortName']
+    if(typeof other==='string'&&other.trim()===name)throw Error('ENTERPRISE_INIT_SOURCE: 企业英文简称冲突，无法唯一定位初始化目标')
+   }
+   return {row,shortName:name}
   }
   const assertSource=(intent:Intent)=>{
    intent.assertRead()
@@ -67,6 +76,12 @@ export class EnterpriseInitializationResource{
    let state: string
    try {
     state=await readEnterpriseAuditState(readback,intent.enterpriseId,guard)
+    guard()
+    const observed=readback.rows[0]
+    if(!observed||readback.getPkKey(observed)!==intent.enterpriseId)throw Error('原企业回读目标已变化')
+    readback.captureReadRow(observed,['rowid','ShortName','CheckState'])()
+    const name=observed['ShortName']
+    if(typeof name!=='string'||name.trim()!==intent.shortName)throw Error('原企业英文简称与初始化目标不一致')
    } catch (cause) {
     throw new EnterpriseInitializationUnknown(`原结果待核：${cause instanceof Error?cause.message:String(cause)}`,{cause})
    }

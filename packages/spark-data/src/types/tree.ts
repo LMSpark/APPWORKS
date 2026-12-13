@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/tree
+ * 职责：定义树字段选择、节点层级、路径和展示形状。
+ * 边界：展示路径不能代替正式行键或父行新增许可。
+ * AI用途：选择平铺和嵌套节点输入并核对父子定位。
+ */
 import type {DataFieldMemberRef} from '../core/data-field-member'
 
 // ═══════════════════════════════════════════════════════

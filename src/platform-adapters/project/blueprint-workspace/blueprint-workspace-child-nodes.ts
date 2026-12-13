@@ -2,10 +2,11 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-child-nodes
  * 职责：在已存在父节点下新增单个子节点（含默认模块节点）、预检与未知回执恢复；独占单节点新增的待核验身份与回执阶段。
  * 边界：只经同一蓝图 DataView 新增并保存；共享状态经 BlueprintChildNodesHost 与未确认账本读写；未知回执只核验原新增，不创建第二条。
+ * AI用途：在现有父节点下新增一项时保留本次身份，以便按原键核验未知结果。
  */
-import type {DataRow, DataView} from '@spark-appworks/spark-data'
-import {assertBlueprintNavigationTargetScope} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
-import {childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
+import type {DataRow, DataView, DataViewChildRowInput} from '@spark-appworks/spark-data'
+import {assertBlueprintNavigationTargets} from '@/platform-adapters/resources/system/project-blueprint/model-rules'
+import {assertUnpublishedChild, childCreateFields, moduleChildFields, nextSiblingOrder} from '@/platform-adapters/project/blueprint-workspace/blueprint-child-node'
 import {assertExplicitCandidateId, unsupportedModuleOverride} from '@/platform-adapters/project/blueprint-workspace/blueprint-module-candidate'
 import {assertNewBlueprintBindingReadback, newBlueprintBindingId} from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 import type {BlueprintChildReceiptState} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-receipt'
@@ -42,6 +43,7 @@ export class BlueprintWorkspaceChildNodes {
   #unconfirmedChildId: string | number | undefined
   #childReceiptState: BlueprintChildReceiptState
 
+  /** 通过单节点宿主准备新增，并在共享账本核对未确认行。 */
   constructor(private readonly host: BlueprintChildNodesHost, private readonly ledger: BlueprintUnconfirmedLedger) {}
 
   private get view(): DataView {return this.host.view}
@@ -77,7 +79,7 @@ export class BlueprintWorkspaceChildNodes {
     }
     const validation=this.view.validator?.validateColumns(expected,new Set(Object.keys(expected)))
     if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??'蓝图子节点字段校验失败')
-    assertBlueprintNavigationTargetScope(expected['NavigationUrl'])
+    assertBlueprintNavigationTargets(expected)
     return expected
   }
 
@@ -109,29 +111,50 @@ export class BlueprintWorkspaceChildNodes {
       this.host.settleDispatchedModuleCandidate(id)
       this.ledger.clear();this.#unconfirmedChildId=undefined;this.#childReceiptState=undefined;return id
     }
+    const verifyRead=this.view.captureReadResult()
     const expected=this.host.preflightChildNode(parentNodeId,input)
     const scenarioId = newBlueprintBindingId(expected)
     if (scenarioId !== undefined) {
       await this.host.verifyChildBindings([expected])
+      verifyRead()
       this.host.preflightChildNode(parentNodeId, expected)
     }
-    const nodeId=explicitNodeId??crypto.randomUUID().replaceAll('-','').toUpperCase()
+    const id=explicitNodeId??crypto.randomUUID().replaceAll('-','').toUpperCase()
     const parent=this.host.requireCurrentParent(parentNodeId)
-    const created=await this.view.addChildRow({parentRow:parent,parentField:'rowid',childForeignKey:'prowid',
-      identity:{field:'rowid',value:nodeId},
-      data:Object.fromEntries(Object.entries(expected).filter(([field])=>field!=='rowid'&&field!=='prowid'))})
-    if('success' in created)throw new Error('蓝图 DataView 未准备出正式新增行')
-    const id=this.view.getPkKey(created)
-    if((typeof id!=='string'&&typeof id!=='number')||!String(id).trim()||created['rowid']!==id||created['SysId']!==this.projectId||created['prowid']!==parentNodeId){
-      if((typeof id==='string'||typeof id==='number')&&this.view.rows.some(row=>this.view.getPkKey(row)===id&&this.view.dirtyTracking.hasPendingChanges(id)))await this.view.removeRow(id)
-      throw new Error('蓝图 DataView owner 未准备有效子节点身份或父级绑定')
+    const owned=new Map<string,DataRow>()
+    try {
+      const created=await stageBlueprintChild(this.view,owned,{parentRow:parent,parentField:'rowid',childForeignKey:'prowid',
+        identity:{field:'rowid',value:id},
+        data:Object.fromEntries(Object.entries(expected).filter(([field])=>field!=='rowid'&&field!=='prowid'))})
+      verifyRead()
+      if('success' in created)throw new Error('蓝图 DataView 未准备出正式新增行')
+      const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id)
+      if(!owned.has(id)||owned.get(id)!==this.view.dirtyTracking.getPendingCreateSnapshot(id)
+        ||row?.['rowid']!==id||row['SysId']!==this.projectId||row['prowid']!==parentNodeId){
+        throw new Error('蓝图 DataView owner 未准备有效子节点身份或父级绑定')
+      }
+      assertUnpublishedChild(row)
+      assertChildDispatchAccess(this.host, parentNodeId, expected)
+      if (scenarioId !== undefined && row['conid'] !== scenarioId) throw Error('蓝图子节点暂存的数据空间与已核候选不一致')
+      if(this.view.hasEditingChanges(id)||Object.entries(expected).some(([field,value])=>!sameWireValue(row[field],value))){
+        throw Error('蓝图子节点暂存字段与原命令不一致')
+      }
+      const validation=this.view.validator?.validateColumns(row,new Set(Object.keys(expected)))
+      if(validation&&!validation.valid)throw new Error(validation.errors[0]?.message??'蓝图子节点字段校验失败')
+    } catch (error) {
+      verifyRead()
+      const tracked=owned.get(id)
+      if(tracked&&this.view.dirtyTracking.getPendingCreateSnapshot(id)===tracked){
+        try {
+          await this.view.removeRow(id)
+          if(this.view.dirtyTracking.getPendingCreateSnapshot(id)===tracked)throw Error('原新增登记仍在')
+        } catch (cause) {
+          this.ledger.blockStage()
+          throw new Error('蓝图子节点暂存回滚未确认，保存已阻断',{cause})
+        }
+      }
+      throw error
     }
-    if (scenarioId !== undefined && created['conid'] !== scenarioId) {
-      await this.view.removeRow(id)
-      throw Error('蓝图子节点暂存的数据空间与已核候选不一致')
-    }
-    const validation=this.view.validator?.validateColumns(created,new Set(Object.keys(expected)))
-    if(validation&&!validation.valid){await this.view.removeRow(id);throw new Error(validation.errors[0]?.message??'蓝图子节点字段校验失败')}
     this.ledger.stage([id],new Map([[id,expected]]));this.#unconfirmedChildId=id;this.#childReceiptState='pending'
     let saved
     try{saved=await this.dataSet.saveChanges({views:[{tableName:this.view.tableName,viewId:this.view.viewId,ids:[id]}]})}
@@ -172,4 +195,33 @@ export class BlueprintWorkspaceChildNodes {
     this.ledger.forget(id)
     if(this.#unconfirmedChildId===id){this.#unconfirmedChildId=undefined;this.#childReceiptState=undefined}
   }
+}
+
+/** 暂存后仍须按原父行核对新增动作与提交字段。仅用于新写入，不阻断原回执核验。 */
+export function assertChildDispatchAccess(
+  host: Pick<BlueprintChildNodesHost,'assertWritable'|'requireCurrentParent'|'view'>,
+  parentNodeId: string,
+  fields: Readonly<DataRow>,
+): void {
+  host.assertWritable()
+  const parent = host.requireCurrentParent(parentNodeId)
+  const view = host.view
+  if (view.fieldAccess(parent,'rowid').read !== 'visible' || view.fieldAccess(parent,'SysId').read !== 'visible'
+    || view.createChildActionState(parent) !== 'enabled'
+    || Object.keys(fields).some(field => field !== 'rowid' && view.fieldAccess(parent,field).write !== 'allowed')) {
+    throw new Error(`蓝图新增派发前权限已变化：${parentNodeId}`)
+  }
+}
+
+/** DataView 在暂存模式下同步登记新增，异步返回前保留原登记以区分同键新稿。 */
+export function stageBlueprintChild(view:DataView,owned:Map<string,DataRow>,input:DataViewChildRowInput){
+  const id=input.identity?.value
+  if(typeof id!=='string'||!id.trim())throw new Error('蓝图新增缺少正式节点身份')
+  if(view.rows.some(row=>view.getPkKey(row)===id)||view.dirtyTracking.hasPendingChanges(id)){
+    throw new Error(`蓝图新增目标已被占用：${id}`)
+  }
+  const pending=view.addChildRow(input)
+  const tracked=view.dirtyTracking.getPendingCreateSnapshot(id)
+  if(tracked)owned.set(id,tracked)
+  return pending
 }

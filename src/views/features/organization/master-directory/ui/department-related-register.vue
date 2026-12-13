@@ -222,7 +222,7 @@ const appointmentDetailKey = dataSet && (byPosition || props.kind === 'appointme
 const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScopedRecordDetail({
   host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
   detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey, recordName: '任职',
-  readScope(list) {
+  readScope(list, original) {
     assertDepartment()
     const code = department?.code, name = department?.qualifierValue, job = department?.position?.jobReference
     if (!code || !name || (byPosition && !job) || !assertCodeCheck || list !== register || list.queryContext['departmentCode'] !== code
@@ -230,9 +230,17 @@ const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScop
       throw Error('原任职查询范围已失效')
     }
     assertCodeCheck()
+    // 同一岗位任职键可能换人，详情与保存后回读均须核原列表的人员编号。
+    const rowConditions: Record<string, string> = {DepID: code, DepName: name}
+    if (job) rowConditions['JobID'] = job
+    if (byPosition) {
+      const person = original['UserID']
+      if (typeof person !== 'string' || !person.trim()) throw Error('原岗位任职缺少人员编号')
+      rowConditions['UserID'] = person
+    }
     return {
       queryContext: {departmentCode: code, departmentName: name, ...(job ? {assignmentJobId: job} : {})},
-      rowConditions: {DepID: code, DepName: name, ...(job ? {JobID: job} : {})},
+      rowConditions,
     }
   },
 }) : undefined

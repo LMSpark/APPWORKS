@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset-save-execution-delegate
  * 职责：DataSet 保存的执行入口——单记录/单视图/整体保存、分阶段保存、续办、日志内派发与预检、保存后续动作登记。
  * 边界：事务提交归 DataSetSaveTransactionDelegate；核验与回执通知归 DataSetSaveVerificationDelegate；日志、保存状态经共享委托读写，不自行改写其私有字段。
+ * AI用途：核对单行、单视图和分阶段保存如何选取原批次并执行预检。
  */
 
 import { toError } from '@spark-appworks/spark-utils'
@@ -45,6 +46,7 @@ export class DataSetSaveExecutionDelegate {
   private readonly verification: DataSetSaveVerificationDelegate
   private readonly transaction: DataSetSaveTransactionDelegate
 
+  /** 连接同一数据集的范围、日志和核验能力，供新批派发与原批续办使用。 */
   constructor(options: DataSetSaveExecutionDelegateOptions) {
     this.host = options.host
     this.state = options.state

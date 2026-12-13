@@ -9,7 +9,9 @@ import { DataSpaceRuntimeApi, DataSpaceQueryAggregation } from '@spark-appworks/
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 用于核对场景投影和列定义的正式模型读取结果。 */
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModel']>>
+/** 按表名和配置将正式模型字段投影到目标视图。 */
 type ViewFieldProjectInput = Readonly<{
   model: FormalModel
   tableName: string

@@ -1,10 +1,13 @@
 /**
  * @module @/platform-adapters/api:platform/resources/structured-config/workflow/workflow-execution-api
- * 数据工作流测试的正式请求封包。执行状态与回执接纳由命令资源负责。
+ * 职责：装配数据工作流或指定节点的测试执行请求。
+ * 边界：调用前检查和回执接纳分别办理，测试执行不表示正式发布。
+ * AI用途：核对测试模式、工作流标识、节点及输入。
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeClient} from '../../../../core/lowcode-client'
 
+/** 指定测试模式、流程和可选节点的参数及原调用守卫。 */
 type WorkflowTestRequest = Readonly<{
   mode: 'node' | 'workflow'
   workflowId: string
@@ -18,6 +21,7 @@ type WorkflowTestRequest = Readonly<{
 export class WorkflowExecutionApi {
   readonly #client: LowcodeClient
 
+  /** 使用宿主传输派发工作流或节点的测试请求。 */
   constructor(http: HttpClientBase) {
     this.#client = new LowcodeClient(http)
   }

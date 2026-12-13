@@ -2,11 +2,13 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-ledger
  * 职责：持有蓝图工作区一次原提交的未确认行身份、原字段快照与批量暂存阻断标记；由 BlueprintWorkspaceDataView 独占，并只交给声明过的协作者。
  * 边界：只维护状态，不判断提交是否已确认、不派发保存；字段为真私有，仅经下列窄方法读写。
+ * AI用途：核验未确认写入时取回原行身份、字段和改绑前来源，避免采用当前选中行。
  */
 
 /** 原提交行身份：与 DataView 主键一致，字符串或数字。 */
 export type BlueprintLedgerRowId = string | number
 
+/** 暂存原绑定快照时禁止再次应用编辑行。 */
 type BlueprintLedgerStageOptions = Readonly<{
   originalDataSpaceBindings: Map<BlueprintLedgerRowId, string | null>
   applyEditingRows: false

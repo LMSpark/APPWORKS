@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/foundation
+ * 职责：定义数据行、事件及正式查询权限载荷的公共形状。
+ * 边界：权限字段来自原查询，公开业务行不能自行补造凭据。
+ * AI用途：核对字段名单、删除许可与树子行新增许可的类型。
+ */
 // ═══════════════════════════════════════════════════════
 // 1. 基础数据行 & 事件发射器
 //
@@ -26,6 +32,7 @@ export type DataRow = Record<string, unknown> & {
   lingma_sys_key?: string
 }
 
+/** 正式行的字段权限名单与删除、子行新增许可，必填名单不表示可读。 */
 export type DataPermissionSets = Readonly<{
   /** 必填字段；后端同时并入 e，默认可编辑分支可省略，省略不表示全部必填。 */
   r?: readonly string[]

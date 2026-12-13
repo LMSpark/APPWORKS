@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-delegate
  * 职责：单个 DataView 的查询保存协调者——独占 QuerySaveState，承担未确认提交状态机，并装配捕获、校验、回执三个子委托。
  * 边界：不跨视图派发（见 QuerySaveDispatchDelegate）；不拥有 DataView 的查询 owner、结果与新增身份登记，只经 QuerySaveHost 读写。
+ * AI用途：从单视图保存入口追踪未确认结果如何限制下一次提交。
  */
 
 import { captureDataViewReadbackScope } from '../../data-view/data-view'

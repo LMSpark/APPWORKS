@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/model-source/source/model-source-edit-session-types
+ * 职责：定义来源改绑和字段同步的会话输入、状态与恢复选项。
+ * 边界：类型描述会话状态，不构成提交凭据。
+ * AI用途：编排来源变更时沿用预览、差异、原批回读与恢复所需的宿主合同。
+ */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {ModelCreateSources} from '../model/model-create-session'
@@ -79,14 +85,19 @@ export type ModelSourceEditPreview = {
   /** 本模型字段ValueFun中的明确来源引用变更；不修改输出名称。 */
   fieldExpressionChanges: ReturnType<typeof LowcodeDataSpaceFieldMigration.prepare>
 }
+/** 已有字段的正式键、待写差异和变更前快照。 */
 export type ModelSourceEditFieldEdit = {id: string; patch: Record<string, unknown>; snapshot: string}
+/** 新增来源字段的分配键、完整写入值和核验快照。 */
 export type ModelSourceEditFieldAddition = {id: string; values: Record<string, unknown>; snapshot: string}
 
+/** 区分来源预览、就绪、保存、未知和核验阶段。 */
 export type ModelSourceEditStatus = 'idle' | 'previewing' | 'ready' | 'saving' | 'unknown' | 'readback' | 'unsubmitted' | 'different' | 'configuration'
+/** 显式控制未应用结果的放弃及本地修改处理。 */
 export type ModelSourceEditRecoveryOptions = Readonly<{abandonNotApplied?: boolean; discardLocalChanges?: boolean}>
 
 export const SOURCE_KEYS = ['Type', 'MetaName', 'DbId', 'DbName'] as const
 
+/** 约束来源编辑与操作目标、必填接口参数之间的交接。 */
 export type ModelSourceEditLifecycle = Readonly<{
   /** SQL操作目标与必填API参数分别策划，复用本owner的提交、回读和未知批次。 */
   inputTarget?:Readonly<{
@@ -108,6 +119,7 @@ export type ModelSourceEditLifecycle = Readonly<{
   completed(): void
 }>
 
+/** 跟踪预览代次、过滤重置选择、原始基线与预期结果。 */
 export type ModelSourceEditFlow = {
   clearFilter:boolean
   status: ModelSourceEditStatus
@@ -134,6 +146,7 @@ export type ModelSourceEditFlow = {
   removed: Array<{id: string; row: DataRow}>
 }
 
+/** 关联来源变更使用的模型、字段、关系及流程状态。 */
 export type ModelSourceEditHost = {
   readonly dataSet: DataSet
   readonly targetId: string
@@ -152,6 +165,7 @@ export type ModelSourceEditHost = {
   flow: ModelSourceEditFlow
 }
 
+/** 确定来源编辑所用元数据实例和目标空间。 */
 export type ModelSourceEditHostInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -162,6 +176,7 @@ export type ModelSourceEditHostInput = Readonly<{
   views?: Readonly<{models: string; fields: string; relations: string; fieldTemplate: string}>
 }>
 
+/** 在当前预览中逐项比较原字段行和来源字段定义。 */
 export type ModelSourceEditAssessFieldContractInput = Readonly<{
   host: ModelSourceEditHost
   row: DataRow
@@ -169,4 +184,5 @@ export type ModelSourceEditAssessFieldContractInput = Readonly<{
   preview: Pick<ModelSourceEditPreview, 'contractChanges' | 'problems'>
 }>
 
+/** 按当前宿主和预览结果准备来源变更合同。 */
 export type ModelSourceEditPrepareContractInput = Readonly<{host: ModelSourceEditHost; preview: ModelSourceEditPreview; generation: number; baseline: string}>

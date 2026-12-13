@@ -1,9 +1,17 @@
+/**
+ * @module app:services/project-planning/project-planning-blueprint-diff
+ * 职责：比较项目蓝图与候选树，生成按节点定位的替换命令。
+ * 边界：差异计划不执行写入，预期树不能代替保存后的正式回读。
+ * AI用途：核查人工采纳后节点的父级、排序、字段差异和删除范围。
+ */
 import { deepClone, isProjectBlueprintNodeKind } from '@spark-appworks/spark-utils'
 import { createProjectBlueprintRecord, encodeProjectBlueprintFields,
   type ProjectBlueprintTreeData, type ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 
+/** 拆分蓝图差异命令时可发送的标量字段集合。 */
 type WireFields = Record<string, string | number | null>
 
+/** 针对原节点标识的新增、修改、移动、排序或删除命令，保留父级和同级位置。 */
 export type ProjectBlueprintReplacementCommand = Readonly<{
   kind: 'create' | 'update' | 'move' | 'reorder' | 'delete'
   nodeId: string
@@ -14,6 +22,7 @@ export type ProjectBlueprintReplacementCommand = Readonly<{
   fields: Readonly<WireFields>
 }>
 
+/** 指定项目与根节点的有序变更命令及供重读核对的预期树。 */
 export type ProjectBlueprintReplacementPlan = Readonly<{
   projectId: string
   rootNodeId: string
@@ -21,6 +30,7 @@ export type ProjectBlueprintReplacementPlan = Readonly<{
   expectedTree: ProjectBlueprintTreeData
 }>
 
+/** 计算替换计划所需的项目标识和可写字段范围。 */
 type PlanOptions = Readonly<{
   projectId: string
   /** Fields output by the current formal DataView query; omit for structural-only planning. */

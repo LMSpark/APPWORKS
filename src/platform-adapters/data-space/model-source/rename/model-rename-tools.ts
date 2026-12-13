@@ -9,6 +9,7 @@ import {ProjectToolResource} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {ModelNameChange} from './model-rename-references'
 
+/** 约束工具引用核对所用的空间和元数据实例。 */
 export type ModelRenameToolsScopeInput = Readonly<{
   dataSet: DataSet
   targetId: string
@@ -18,6 +19,7 @@ export type ModelRenameToolsScopeInput = Readonly<{
   fieldNames: ReadonlyMap<string, string>
 }>
 
+/** 指定改名前后名称和字段范围，读取工具时复核原工作区。 */
 export type ModelRenameToolsPrepareInput = Readonly<{
   dataSet: DataSet
   targetId: string

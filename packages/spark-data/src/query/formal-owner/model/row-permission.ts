@@ -1,7 +1,15 @@
+/**
+ * @module @spark-appworks/spark-data:query/formal-owner/model/row-permission
+ * 职责：从原行的权限快照读取字段状态及行动作许可。
+ * 边界：必填、可见和可编辑分别判断，不能用其中一项推断其余许可。
+ * AI用途：核查标准字段为何隐藏、脱敏或只读，以及删除和新增子项的许可来源。
+ */
 import type { DataPermissionSets } from '../../../types'
 
+/** 原行缺少权限快照时采用的显式访问策略。 */
 export type DataSpaceMissingAuthPolicy = 'allow' | 'deny' | 'deny-when-system-key' | 'visible-readonly'
 
+/** 字段的读取表现、写入许可、组件状态与必填约束。 */
 export type DataSpaceFieldAccess = Readonly<{
   read: 'invisible' | 'masked' | 'visible'
   write: 'denied' | 'allowed'
@@ -10,6 +18,7 @@ export type DataSpaceFieldAccess = Readonly<{
   writeMode: 'required' | 'editable' | 'readonly'
 }>
 
+/** 待解析的原查询行及缺失授权时的处理策略。 */
 type FormalRowPermissionOptions = Readonly<{
   row?: Readonly<Record<string, unknown>> | null
   missingAuthPolicy?: DataSpaceMissingAuthPolicy
@@ -31,10 +40,11 @@ export class DataSpaceRowPermission {
   readonly #policy: DataSpaceMissingAuthPolicy
   readonly #systemKey: boolean
 
+  /** 从原行提取本次权限集合，并保留缺失权限时的显式策略。 */
   public constructor(options: FormalRowPermissionOptions) {
     const raw = options.row?.['lingma_sys_params']
     this.#auth = isRecord(raw) ? Object.freeze({ r: stringArray(raw['r']), e: stringArray(raw['e']),
-      h: stringArray(raw['h']), m: stringArray(raw['m']), d: Boolean(raw['d']), c: raw['c'] === true }) : null
+      h: stringArray(raw['h']), m: stringArray(raw['m']), d: raw['d'] === true, c: raw['c'] === true }) : null
     this.#policy = options.missingAuthPolicy ?? 'allow'
     this.#systemKey = Boolean(options.row?.['lingma_sys_key'])
   }

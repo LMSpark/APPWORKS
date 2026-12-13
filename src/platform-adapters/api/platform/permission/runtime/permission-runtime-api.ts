@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/permission/runtime/permission-runtime-api
+ * 职责：读取平台返回的运行权限信息。
+ * 边界：不在此处维护授权配置或提交业务行，业务写入仍经原视图执行。
+ * AI用途：定位当前运行域所消费的权限读取入口。
+ */
+/**
  * 权限运行态只读 API：按 formKey 读取当前用户功能权限与资源级 allowAdd。
  * 与 design 入口分离；本模块不提供 mutation，运行态写回走数据空间 runtime。
  */
@@ -36,6 +42,7 @@ function allowAddByResource(value: unknown): Readonly<Record<string, boolean>> {
 export class PermissionRuntimeApi {
   private readonly client: LowcodeClient
 
+  /** 注入当前会话下读取运行权限所需的客户端。 */
   public constructor(http: HttpClientBase) {
     this.client = new LowcodeClient(http)
   }

@@ -1,5 +1,5 @@
 /**
- * @module @/platform-adapters/api:platform/data-space/runtime/protocol/data-space-query-table
+ * @module @spark-appworks/spark-data:query/formal-owner/query/query-table
  * 职责：构造模型查询封包并解码原结果快照。
  * 边界：保留后端权限与正式主键，不从普通 id 字段猜测身份。
  * AI用途：核对请求模型 Name、输出投影与结果元数据。
@@ -148,8 +148,10 @@ export class DataSpaceQueryTable {
       return snapshot
     })
     const rawCount = reportedCount(data, payload)
-    const total = Number(rawCount)
-    const countReported = rawCount !== undefined && rawCount !== null && Number.isSafeInteger(total) && total >= 0
+    // 仅数字和十进制整数字符串能证明总数，避免空串、布尔值和数组被强制转换成删除回读的零行证明。
+    const total = typeof rawCount === 'number' ? rawCount
+      : typeof rawCount === 'string' && /^[0-9]+$/u.test(rawCount.trim()) ? Number(rawCount) : Number.NaN
+    const countReported = Number.isSafeInteger(total) && total >= 0
     const metadata = isRecord(payload) ? payload : {}
     const nested = isRecord(metadata['data']) ? metadata['data'] : isRecord(metadata['Data']) ? metadata['Data'] : {}
     const table = metadata['Table'] ?? metadata['table'] ?? nested['Table'] ?? nested['table']

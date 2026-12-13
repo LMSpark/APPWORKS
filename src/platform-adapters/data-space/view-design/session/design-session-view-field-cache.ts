@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-view-field-cache
+ * 职责：按模型、命名视图和配置快照复用字段目录。
+ * 边界：缓存仅供设计选择，不承载查询授权或业务行。
+ * AI用途：同键读取可等待在途任务，切换目标后拒绝接纳旧结果。
+ */
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { LowcodeDataSpaceViewFields } from '../view-fields'
 import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
@@ -8,14 +14,18 @@ import type { designSessionModelFieldSnapshot, designSessionViewFieldSnapshot } 
 import type { LowcodeDataSpaceViewFieldCatalog } from '../view-fields'
 import type { DesignSessionState } from './design-session-state'
 
+/** 当前视图选择、模型定义和输出投影对应的读取快照。 */
 export type DesignSessionViewFieldsSnapshot = ReturnType<typeof designSessionViewFieldSnapshot>
+/** 场景文件中模型绑定或文件资源及其列配置的快照。 */
 export type DesignSessionModelFieldSnapshot = ReturnType<typeof designSessionModelFieldSnapshot>
+/** 按快照键保存已装载的列与可选输出投影。 */
 export type DesignSessionViewFieldsState = Readonly<{
   key: string
   columns: readonly SparkData.DataColumn[]
   outputProjection?: ReturnType<typeof LowcodeDataSpaceViewFields.project>['outputProjection']
 }>
 
+/** 提供视图快照、目录读取及元数据选项更新的宿主。 */
 export type DesignSessionViewFieldCacheHost = Readonly<{
   targetId: string
   viewFieldSnapshot(input: NativeViewSelection): DesignSessionViewFieldsSnapshot

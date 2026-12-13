@@ -1,4 +1,5 @@
 import {vi} from 'vitest'
+import type {AiRunBeforeFunctionCall} from '@spark-appworks/spark-app'
 import {DataSet, DataViewSaveNotAppliedError, type DataRow} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
@@ -46,7 +47,7 @@ export const fileTransportHooks: {
   archiveUpload: ((pageId: string, basename: string) => void | Promise<void>) | undefined
 } = {leaseRead: undefined, archiveUpload: undefined}
 
-export const pageDesignAiRun={run:vi.fn(async()=> 'completed' as const)}
+export const pageDesignAiRun={run:vi.fn(async(_command: {beforeFunctionCall?: AiRunBeforeFunctionCall; onAbort?: (reason: string) => void}): Promise<'completed' | 'aborted'> => 'completed')}
 
 export const navTreeState: {tree: ProjectBlueprintTreeData | null} = {
   tree: null,
@@ -103,6 +104,7 @@ export const createPageDesignWorkflowMock = async (importOriginal: ImportOrigina
 export const createSparkAppMock = async () => {
   const {NativePageRuntimeSession} = await import('../../../packages/spark-app/src/router/native-page-runtime-session')
   return {NativePageRuntimeSession,
+  useNav: vi.fn(() => undefined),
   noopTraceSink: {
     appendUserMessage:vi.fn(),appendEvent:vi.fn(),appendDelta:vi.fn(),appendReasoning:vi.fn(),appendToolCall:vi.fn(),
     appendError:vi.fn(),markAborted:vi.fn(),finish:vi.fn(),reset:vi.fn(),
@@ -123,16 +125,7 @@ export const createSparkAppMock = async () => {
       timeline: [],
     })),
   })),
-  createAiToolApprovalBridge: vi.fn(() => ({
-    beforeFunctionCall: vi.fn(async () => ({ status: 'allow' })),
-    cancelPending: vi.fn(() => 0),
-    decide: vi.fn(() => false),
-    listPending: vi.fn(() => []),
-    subscribe: vi.fn((listener: (snapshot: { pending: [] }) => void) => {
-      listener({ pending: [] })
-      return vi.fn()
-    }),
-  })),
+  createAiToolApprovalBridge: (await vi.importActual<typeof import('@spark-appworks/spark-app')>('@spark-appworks/spark-app')).createAiToolApprovalBridge,
   }
 }
 

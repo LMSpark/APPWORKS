@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-field-catalog
+ * 职责：读取模型列、视图投影和过滤函数所需字段。
+ * 边界：异步结果只属于原文件和选择快照。
+ * AI用途：按正式模型或文件资源身份读取字段，区分模型列和视图输出。
+ */
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -7,6 +13,7 @@ import { LowcodeModelRelationAdapter } from '../../lowcode-model-relation-adapte
 import type { DesignSessionFormalModel, NativeViewSelection, PageDataSpaceViewModelInput, SessionSelection } from '../view-design-types'
 import type { LowcodeDataSpaceMetadata } from '../../metadata'
 
+/** 在原空间读取模型和当前文件，跟踪模型字段的在途任务。 */
 export type DesignSessionFieldCatalogHost = Readonly<{
   assertOwner(): void
   targetId: string
@@ -17,6 +24,7 @@ export type DesignSessionFieldCatalogHost = Readonly<{
   readModel(input: PageDataSpaceViewModelInput): Promise<DesignSessionFormalModel>
 }>
 
+/** 在字段目录宿主上补充按场景表读取模型列的能力。 */
 export type DesignSessionFieldCatalogReadHost = DesignSessionFieldCatalogHost & Readonly<{
   readModelColumns(tableName: string): Promise<readonly SparkData.DataColumn[]>
 }>
@@ -191,6 +199,7 @@ export async function designSessionLoadRelationFields(host: DesignSessionFieldCa
   return {columns: childColumns.flatMap(column => [column, {...column, name: `${child}.${column.name}`}]), context: resolved}
 }
 
+/** 指定过滤表达式所依赖的模型或文件身份及读取期间的有效性检查。 */
 export type DesignSessionReadFilterContextCommand = Readonly<{
   input: Pick<SessionSelection, 'modelId' | 'modelName'> & {tableName?: string} | Readonly<{tableName: string; fileResourceId: string}>
   assertCurrent(): void

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, reactive } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -7,7 +7,44 @@ import type { RuntimeNavigation, RuntimeNavigationItem } from '../navigation/run
 import { useNavigation } from '../navigation/useNavigation'
 import { createNavigationActionRegistry } from '../navigation/action-registry'
 
+const request = vi.hoisted(() => vi.fn())
+vi.mock('@spark-appworks/spark-utils', async importOriginal => ({
+  ...await importOriginal<typeof import('@spark-appworks/spark-utils')>(),
+  createRequest: () => ({request}),
+}))
+
 describe('useNavigation system-action handling', () => {
+  it('keeps late candidates out of a replacement tree and reloads identical sources', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/', component: {template: '<div />'}}]})
+    await router.push('/?dept=B')
+    const root = reactive<RuntimeNavigation>({title: 'Orders', childPlacement: 'header',
+      items: [{id: 'shared', title: 'Orders', path: '/', context: {source: '/departments', paramName: 'dept'}}]})
+    let resolveFirst: (items: unknown) => void = () => {}
+    request.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve }))
+      .mockResolvedValueOnce([{id: 'B', title: 'B'}]).mockResolvedValueOnce([{bad: true}])
+    const context: {nav?: NavigationContext} = {}
+    mount(defineComponent({setup() {
+      context.nav = useNavigation(root)
+      return () => null
+    }}), {global: {plugins: [router]}})
+    const state = context.nav!.moduleContext
+    expect(state.value?.loading).toBe(true)
+    expect(state.value?.selected).toBeNull()
+    root.items = [...root.items]
+    await flushPromises()
+    expect(state.value?.items).toEqual([{id: 'B', title: 'B'}])
+    expect(state.value?.selected).toBe('B')
+    resolveFirst([{id: 'A', title: 'A'}])
+    await flushPromises()
+    expect(state.value?.items).toEqual([{id: 'B', title: 'B'}])
+    root.items = [...root.items]
+    await flushPromises()
+    expect(request).toHaveBeenCalledTimes(3)
+    expect(state.value?.items).toEqual([])
+    expect(state.value?.error).toContain('候选格式无效')
+    expect(state.value?.selected).toBeNull()
+  })
+
   it('executes action commands without pushing unmatched routes', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
@@ -51,6 +88,61 @@ describe('useNavigation system-action handling', () => {
 
     expect(handler).toHaveBeenCalledWith(expect.objectContaining({ command: 'settings', node: actionNode }))
     expect(push).not.toHaveBeenCalled()
+    const link: RuntimeNavigationItem = {id: 'help', title: 'Help', itemKind: 'link', path: 'https://example.org/', linkTarget: 'new-tab'}
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    for (const childPlacement of ['toolbar', 'user-menu'] as const) {
+      const region = childPlacement === 'toolbar' ? 'toolbar' : 'userMenu'
+      navRoot.items = [{id: 'group', title: 'Group', itemKind: 'module', childPlacement, disabled: true, children: [actionNode, link]}]
+      handler.mockClear()
+      open.mockClear()
+      nav.navigateTo(link)
+      nav.navigateToPath('/settings', actionNode)
+      expect(open).not.toHaveBeenCalled()
+      expect(push).not.toHaveBeenCalled()
+      nav.navigateTo(actionNode)
+      await Promise.resolve()
+      expect(handler).not.toHaveBeenCalled()
+      expect(nav.regionItems.value[region]).toEqual([])
+      const group = navRoot.items[0]!
+      group.disabled = false
+      expect(nav.regionItems.value[region]).toEqual([actionNode, link])
+      nav.navigateTo(link)
+      expect(open).toHaveBeenCalledOnce()
+      nav.navigateTo(actionNode)
+      await Promise.resolve()
+      expect(handler).toHaveBeenCalledOnce()
+    }
+    open.mockRestore()
+  })
+
+  it('isolates module selection across project and tree changes even for identical module IDs', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: [
+      {path: '/orders', component: {template: '<div />'}}, {path: '/details', component: {template: '<div />'}},
+    ]})
+    await router.push('/orders')
+    const root = reactive<RuntimeNavigation>({projectId: 'A', title: 'A', childPlacement: 'header', items: [
+      {id: 'shared', title: 'Orders', itemKind: 'module', context: {source: [{id: 0, title: 'Zero'}]}, children: [
+        {id: 'list', title: 'List', path: '/orders'}, {id: 'detail', title: 'Detail', path: '/details'},
+      ]},
+    ]})
+    const context: {nav?: NavigationContext} = {}
+    mount(defineComponent({setup() {
+      context.nav = useNavigation(root)
+      return () => null
+    }}), {global: {plugins: [router]}})
+    const nav = context.nav!
+    nav.setContextValue(0)
+    await router.push('/details')
+    expect(nav.moduleContext.value?.selected).toBe(0)
+    nav.setContextValue('unknown')
+    expect(nav.moduleContext.value?.selected).toBe(0)
+    root.projectId = 'B'
+    await Promise.resolve()
+    expect(nav.moduleContext.value?.selected).toBeNull()
+    nav.setContextValue(0)
+    root.items = [...root.items]
+    await Promise.resolve()
+    expect(nav.moduleContext.value?.selected).toBeNull()
   })
 
   it('keeps the first sidebar projection when a deeper active node also resolves to sidebar', async () => {

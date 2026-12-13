@@ -1,3 +1,9 @@
+/**
+ * @module app:services/application-entry/application-history-recovery
+ * 职责：在导航失败后等待浏览器回到原已提交的历史条目。
+ * 边界：只按调用方提供的历史步长恢复，不自行推断应用访问权限。
+ * AI用途：区分路由器已撤回的导航和需要显式回退的重定向。
+ */
 import type { RouterHistory } from 'vue-router'
 
 const historyRecoveryTimeoutMs = 5_000

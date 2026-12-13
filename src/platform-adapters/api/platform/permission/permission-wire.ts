@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/permission/permission-wire
+ * 职责：将权限设计服务的传输结果转换为设计读取记录。
+ * 边界：仅服务设计读取，不参与运行时个人权限计算。
+ * AI用途：检查设计对象和功能标签的响应字段。
+ */
+/**
  * 权限设计态 wire 共享层：FormKey、GetData 查询封装与响应行解析工具。
  * 仅供 design 读路径复用；runtime 不依赖本模块。
  */
@@ -79,6 +85,7 @@ function resultRows(result: unknown): ReadonlyArray<Record<string, unknown>> {
 export class PermissionDesignReader {
   private readonly client: LowcodeClient
 
+  /** 通过宿主传输取得权限设计记录，供设计入口消费。 */
   public constructor(http: HttpClientBase) {
     this.client = new LowcodeClient(http)
   }

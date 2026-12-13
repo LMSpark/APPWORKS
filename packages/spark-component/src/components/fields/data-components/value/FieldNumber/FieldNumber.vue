@@ -80,6 +80,7 @@ const props = withDefaults(defineProps<RNumberProps>(), {
   type: 'r-number',
 })
 
+/** 数字字段接受单值或双端范围。未填端点和空值保留原意，零是有效数字。 */
 type NumberValue = number | [number | undefined, number | undefined] | null | undefined
 const emit = defineEmits<FieldValueUpdateEmits<NumberValue>>()
 

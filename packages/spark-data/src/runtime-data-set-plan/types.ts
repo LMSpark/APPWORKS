@@ -144,6 +144,7 @@ export type RuntimeDataSetPlanModelViewOptions = Readonly<Pick<ViewMetadata,
   queryConfig?: Readonly<Pick<NonNullable<ViewMetadata['queryConfig']>, 'fields' | 'maxRows'>>
 }>
 
+/** 场景计划中供实例装配的命名视图定义。 */
 export type RuntimeDataSetPlanView = Readonly<{
   /** 旧 Plan 缺省时沿原编译语义。 */
   options?: RuntimeDataSetPlanModelViewOptions

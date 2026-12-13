@@ -273,6 +273,20 @@ describe('data-space metadata DataSet', () => {
     expect(saveRequests()).toEqual([])
   })
 
+  it.each([undefined, null, '', false, 0])('distinguishes explicit baseline %j from an omitted input parameter baseline', async expectedValue => {
+    const {rows, raw, space} = declarationRows()
+    installRows(rows)
+    const {session, view} = await openMetadataSession()
+    session.stageInputParameters({expectedValue: raw, value: []})
+    await expect(session.saveInputParameters({expectedValue})).rejects.toThrow('DATA_SPACE_INPUT_PARAMETERS_STALE')
+    expect(saveRequests()).toHaveLength(0)
+    expect(space['inputParams']).toBe(raw)
+    expect(view.getEditingPatch('SPACE')).toEqual({inputParams: '[]'})
+    await expect(session.saveInputParameters({})).resolves.toEqual([])
+    expect(saveRequests()).toHaveLength(1)
+    expect(space['inputParams']).toBe('[]')
+  })
+
   it('submits staged declarations with the shared edit owner, verifies the target and preserves a fresh-session result', async () => {
     const {rows, raw, space} = declarationRows()
     installRows(rows)

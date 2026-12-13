@@ -280,7 +280,7 @@ const executiveScenarios = [
 ] as const
 
 function setRegisterTab() {
-  sessionStorage.setItem('spark_login_tab', 'register-tenant')
+  try {sessionStorage.setItem('spark_login_tab', 'register-tenant')} catch { /* 登录页仍提供手动注册入口。 */ }
 }
 </script>
 

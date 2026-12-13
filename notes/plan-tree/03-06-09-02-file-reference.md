@@ -1,0 +1,47 @@
+# 03-06-09-02 办理文件及引用
+
+[03-06-09 文件与引用包](03-06-09-capability-files.md) · [合同与依赖](03-06-09-capability-files.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+实现上传登记、引用维护和按权限打开，逐项记录状态。业务对象接收正式文件引用和读取结果。
+
+## 责任与前置
+
+**文件服务负责人** 牵头。文件来源、版本和适用对象。先按上级合同核对依赖和适用版本。只交付应用明确选用的部分。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-06-09-02-01 <a id="03-06-09-02-01"></a> | 识别文件版本 | 正式文件键、版本和目的对象 | 区分新上传、已有文件新引用与只读意图 | 页面知道所需许可及操作 | 按文件名选版本 |
+| 03-06-09-02-02 <a id="03-06-09-02-02"></a> | 上传与登记 | 获准内容、原操作和来源 | 分别核传输、正式登记和凭据 | 对象编辑方取得可用文件引用 | 接收成功当引用已建 |
+| 03-06-09-02-03 <a id="03-06-09-02-03"></a> | 关联与解除 | 业务键、文件版本、原引用 | 核关联、解除条件及其他引用，按对象回读 | 使用者核正式关联清单 | 解除一个引用即删除原件 |
+| 03-06-09-02-04 <a id="03-06-09-02-04"></a> | 只读消费 | 原引用及访问许可 | 打开原版并区分缺件、损坏及拒绝 | 下游核实实际内容 | 浏览动作写入新文件 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p14)。先由本项目验证同名异版与引用失败，再由[04-03 页面动作、回传与退出](04-03-actions.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+专题页面与宿主适配承担领域规则，[spark-data](00-appworks-plan.md#package-spark-data)提供数据执行基础。先核文件版本和业务关联的独立凭据。需求材料优先补上传与核验合同，再交工作台和 AI 接收引用。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [03-06-09-02-01](#03-06-09-02-01) 识别文件版本 | 适配器区分目标和写前快照，文档按来源读取。[file-resource-adapter.ts 38](../../packages/spark-data/src/query/file-resource-adapter.ts#L38)、[file-resource-adapter.ts 82](../../packages/spark-data/src/query/file-resource-adapter.ts#L82)、[document-resource.ts 61](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L61) | 验证复用 | 同名文件、内容版本与业务引用需独立核对 | 按来源及原版打开两份同名文件，失效引用不得替换 |
+| [03-06-09-02-02](#03-06-09-02-02) 上传与登记 | 二进制上传和字节核验已有消费者，需求附件入口仍拒绝。[lowcode-design-file-upload.ts 103](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L103)、[file-data-resource.ts 106](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L106)、[project-planning-attachments.ts 31](../../src/services/project-planning/project-planning-attachments.ts#L31) | 解除限制 | 其他文件的成功不能替代需求附件的登记和补偿 | 文件方确认写前镜像、登记凭据和恢复流程后，工作台验原件与项目的双向引用 |
+| [03-06-09-02-03](#03-06-09-02-03) 关联与解除 | 写入带基线且有原次核验入口。[file-resource-adapter.ts 550](../../packages/spark-data/src/query/file-resource-adapter.ts#L550)、[file-resource-adapter.ts 754](../../packages/spark-data/src/query/file-resource-adapter.ts#L754) | 核定合同 | 文件已写、对象关联失败及解除后原件保留须分别定义 | 由文件方和业务方各查原键，已确认上传只补办明确未完成的关联 |
+| [03-06-09-02-04](#03-06-09-02-04) 只读消费 | 正式目标有只读快照和文本读取入口。[file-resource-adapter.ts 343](../../packages/spark-data/src/query/file-resource-adapter.ts#L343)、[document-resource.ts 61](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L61) | 验证复用 | 只读重开须证实没有新增引用、上传或隐式覆盖 | 核同一原版连续打开两次，再撤权重开，检查访问结果与写入次数 |
+
+## 验收标准
+
+2026-12-13 第三十七批（文件与引用，1 批）核验文件视图重装配和目录查询的固定输入。同值换序应复用，嵌套缺项与显式空输入应区分，冲突时不得调用文件传输或目录列举。同键目标字段也按原生值锁定，文件保留历史范围。两轮新增反例各 2 项先失败，修复后定向 46 例及页面工具消费者 245 例通过。实服待验。
+
+上传成功但登记失败后仅恢复未完成部分。原文件只读打开两次，确认零上传、零新增引用。
+
+## 异常与恢复
+
+回执不明按原文件和请求查状态。引用失败保留已确认文件，解除引用不得推断原件可删。

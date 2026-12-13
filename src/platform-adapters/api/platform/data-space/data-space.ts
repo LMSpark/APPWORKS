@@ -2,6 +2,7 @@
  * @module @/platform-adapters/api:platform/data-space/data-space
  * 职责：保留后端资源类型及关系记录合同，供正式元数据读取与存储适配使用。
  * 边界：页面模型、列与视图归SPARK data；此处不建立另一套可编辑模型实体。
+ * AI用途：核对持久化资源类型及关系记录如何交给正式元数据适配器。
  */
 /** 数据资源 wire 类型；仅 table/view 可在设计态解析稳定目录身份。 */
 export type DataSpaceResourceType = 'table' | 'view' | 'dictionary' | 'interface' | 'platform-interface' | 'json' | 'file'

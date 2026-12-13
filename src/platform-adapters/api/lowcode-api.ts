@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/lowcode-api
+ * 职责：组合服务子域并在请求前检查会话和续期状态。
+ * 边界：续期只恢复会话有效性，不能代替应用入口或业务查询授权。
+ * AI用途：核对过期会话怎样等待刷新再发送原请求。
+ */
+/**
  * lowcode 客户端根门面：组装各子域 API，并在 HTTP 拦截器层统一注入会话 Bearer。
  * 构造时注册 request 拦截器。access 过期且 refresh 仍有效时，等待当前会话刷新成功后再发送原请求。
  */
@@ -51,6 +57,7 @@ export class LowcodeApi {
   public readonly session: LowcodeSessionStore
   private readonly requestOwners = new WeakMap<RequestConfig, LowcodeRequestOwnership>()
 
+  /** 装配各服务入口和会话请求拦截器，续期沿用当前会话。 */
   public constructor(options: LowcodeApiOptions) {
     this.session = new LowcodeSessionStore({
       onScopeChange: () => this.dataSpace.runtime.invalidateQueryCache(),

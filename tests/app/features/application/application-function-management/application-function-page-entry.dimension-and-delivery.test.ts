@@ -1,3 +1,4 @@
+import {getNavTree, type RuntimeNavigationItem} from '@spark-appworks/spark-app'
 import {flushPromises} from '@vue/test-utils'
 import {describe, expect, it, vi} from 'vitest'
 import type {DataRow} from '@spark-appworks/spark-data'
@@ -36,7 +37,7 @@ vi.mock('@/views/features/application/application-function-management/ui/bluepri
 })
 vi.mock('@spark-appworks/spark-app', async importOriginal => {
   const actual = await importOriginal<typeof import('@spark-appworks/spark-app')>()
-  return {...actual, useSystemPageDirtySource: vi.fn()}
+  return {...actual, getNavTree: vi.fn(), useSystemPageDirtySource: vi.fn()}
 })
 // 共享的 dev-system 数据空间选择器与内容设计器另有专测；此处以替身复现其合同：暂存 conid 覆盖后发出 sceneChosen。
 vi.mock('@/views/features/application/application-function-management/ui/blueprint-data-space/NodeDataSpaceBinding.vue', async () => {
@@ -353,10 +354,12 @@ describe('application function page navigation and delivery', () => {
     readSpace.mockRestore()
   })
 
-  it('verifies the saved subtree against every registered Vue page and reports missing targets', async () => {
+  it('verifies application Vue resources by path and rejects public pages in the saved subtree', async () => {
     const delivered = `vue:${getVuePageOptions().find(option => option.path.endsWith('/application-function-page'))!.path}`
     fixtureState.patchRows = rows => {
-      Object.assign(rows[1]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: delivered})
+      Object.assign(rows[0]!, {NavigationUrl: 'vue:/features/organization/organization-structure/ui/organization-structure-page'})
+      Object.assign(rows[1]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: `${delivered}?mode=edit#panel`})
+      Object.assign(rows[2]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: 'vue:/login'})
       Object.assign(rows[3]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: 'vue:/not-delivered'})
     }
     const {page, owner} = await setup({nodeId: 'NODE-1', blueprintTab: 'navAttr'})
@@ -364,11 +367,29 @@ describe('application function page navigation and delivery', () => {
     await page.verifyCurrentNode()
     expect(page.verifyError.value).toBe('')
     expect(page.verifyResult.value?.visitedNodeIds).toEqual(['NODE-1', 'NODE-2', 'NODE-3', 'NODE-4'])
-    expect(page.verifyResult.value?.issues.map(issue => [issue.nodeId, issue.code])).toEqual([['NODE-4', 'TARGET_NOT_IN_DELIVERY']])
+    expect(page.verifyResult.value?.issues.map(issue => [issue.nodeId, issue.code])).toEqual([['NODE-3', 'TARGET_NOT_IN_DELIVERY'], ['NODE-4', 'TARGET_NOT_IN_DELIVERY']])
     page.selectTab('basic')
     await flushPromises()
     expect(page.verifyResult.value).toBeUndefined()
   })
+
+  it.each(['valid', 'other-project', 'other-space', 'missing-space', 'duplicate', 'incomplete-version'] as const)(
+    'checks the exact config page delivery in the current application (%s)', async variant => {
+      fixtureState.patchRows = rows => {
+        Object.assign(rows[1]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: 'cfg:orders', conid: 'SPACE',
+          VersionId: variant === 'incomplete-version' ? 'r=1;s=1' : 'r=1;s=1;t=1'})
+      }
+      const {page} = await setup({nodeId: 'NODE-2', blueprintTab: 'navAttr'})
+      const item: RuntimeNavigationItem = {id: 'NODE-2', title: '订单', itemKind: 'page', path: '/__page/NODE-2?scenarioId=SPACE',
+        tool: {projectId: TARGET, pageId: 'orders'},
+        ...(variant === 'missing-space' ? {} : {blueprintScenarioId: variant === 'other-space' ? 'OTHER' : 'SPACE'})}
+      vi.mocked(getNavTree).mockReturnValueOnce({projectId: variant === 'other-project' ? 'OTHER' : TARGET, title: '应用',
+        childPlacement: 'header', items: variant === 'duplicate' ? [{...item, path: '/other'}, item] : [item]})
+      await page.verifyCurrentNode()
+      expect(page.verifyError.value).toBe('')
+      expect(page.verifyResult.value?.issues.map(issue => issue.code)).toEqual(variant === 'valid' ? [] : ['TARGET_NOT_IN_DELIVERY'])
+    },
+  )
 
   it('blocks verification while navigation changes are pending', async () => {
     const {page, view, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'navAttr'})

@@ -7,15 +7,15 @@
 import {computed, onScopeDispose, ref, shallowRef, watch, type Ref} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
-import type {BlueprintModuleCreateCandidate} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import type {BlueprintModuleCreateCandidate, BlueprintModuleCommand} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type {BlueprintTreeContext} from './use-application-function-page'
 import {
   BLUEPRINT_AI_FORM_LABELS, BLUEPRINT_AI_REJECTED, blueprintAiDraftFields, blueprintConTypeToAiKind, buildBlueprintFormAiPrompt,
   buildBlueprintTreeAiPrompt, parseBlueprintAiForm, parseBlueprintAiRows, readBlueprintCurrentText, type BlueprintAiDraft,
 } from './application-function-page-contract'
 
-type TreeAiPreviewMeta = Readonly<{kind:'tree'; contextKey:string; parentNodeId:string|null; parentLabel:string}>
-type FormAiPreviewMeta = Readonly<{kind:'form'; contextKey:string; nodeId:string}>
+type TreeAiPreviewMeta = Readonly<{kind:'tree'; requirement:string; requirementRevision:number; candidateIds:readonly string[]; contextKey:string; parentNodeId:string|null; parentLabel:string; sourceCurrent:()=>boolean; renewQuery:()=>void}>
+type FormAiPreviewMeta = Readonly<{kind:'form'; contextKey:string; nodeId:string; sourceCurrent:()=>boolean}>
 type AiViewResource = Readonly<{
   context:BlueprintTreeContext
   dataSet:DataSet
@@ -26,19 +26,12 @@ type AiViewResource = Readonly<{
   candidateViewKey:string
   resultViewKey:string
 }>
-type ResultStatus='待写入'|'写入中'|'已写入'|'失败'|'结果未知'
+type ResultStatus='待写入'|'写入中'|'已写入'|'失败'|'结果未知'|'待回读'
 
 const textColumn = (field:string,label:string,minWidth:number):SparkNode =>
   ({type:'r-text',props:{field,label,readonly:true,minWidth,sortable:false,showOverflowTooltip:true}})
-export const BLUEPRINT_AI_CANDIDATE_COLUMNS:readonly SparkNode[]=Object.freeze([
-  textColumn('navigationTitle','导航标题',180),textColumn('capabilityName','能力名称',180),textColumn('kind','节点类型',100),
-  textColumn('deliveryStatus','交付状态',100),textColumn('description','能力简述',360),
-])
-export const BLUEPRINT_AI_FORM_COLUMNS:readonly SparkNode[]=Object.freeze([
-  textColumn('label','表单字段',140),textColumn('value','AI 回填值',420),
-])
 export const BLUEPRINT_AI_RESULT_COLUMNS:readonly SparkNode[]=Object.freeze([
-  textColumn('candidateOrder','序号',70),textColumn('candidateLabel','候选',220),textColumn('status','进度',100),
+  textColumn('candidateOrder','序号',70),textColumn('candidateLabel','AI 建议标识',160),textColumn('submittedLabel','提交标识',160),textColumn('status','进度',100),
   textColumn('message','说明',360),
 ])
 
@@ -50,7 +43,7 @@ export type ApplicationFunctionAiInput = Readonly<{
   applicationLabel:()=>string
   createRunner:(context:BlueprintTreeContext)=>Readonly<{run:(message:string,signal?:AbortSignal)=>Promise<string>}>
   /** 提交精确候选 DataView 行构成的证明，并返回确认后的正式节点 ID。 */
-  createNode:(candidate:BlueprintModuleCreateCandidate)=>Promise<string>
+  createNode:(candidate:BlueprintModuleCommand)=>Promise<string>
   expand:(nodeId:string)=>void
   notifyChanged:()=>void
   readInput:(field:string)=>string
@@ -83,6 +76,12 @@ function readTreeCandidate(row:DataRow,parentNodeId:string|null):BlueprintModule
 export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   const treeAiOpen=ref(false)
   const treeAiRequirement=computed(()=>input.readInput('requirement'))
+  // 只跟踪本次需求的实际变化。改回相同文本也不能复用旧草案的确认依据。
+  let requirementRevision=0
+  watch(treeAiRequirement,()=>{
+    requirementRevision++
+    if(pendingCandidateId.value)receiptOnly.value=true
+  },{flush:'sync'})
   const treeAiPreview=shallowRef<TreeAiPreviewMeta>()
   const formAiPreview=shallowRef<FormAiPreviewMeta>()
   const treeAiConfirming=ref(false)
@@ -96,18 +95,33 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
 
   const treeAiCandidateRows=computed(()=>{void viewRevision.value;return treeAiPreview.value?resources?.candidate.rows??[]:[]})
   const formAiPreviewItems=computed(()=>{void viewRevision.value;return formAiPreview.value?resources?.candidate.rows??[]:[]})
-  const treeAiCreated=computed(()=>{void viewRevision.value;return resources?.result.rows.filter(row=>row['status']==='已写入').length??0})
+  // 批次按固定顺序逐项提交，只有 owner 返回原候选键才推进续办位置。
+  // 按候选顺序保留本批实际发出的值，已写入项不再从可变编辑行重建。
+  const submitted:BlueprintAiDraft[]=[]
+  const confirmedCount=ref(0)
+  const pendingCandidateId=ref<string>()
+  let suspended:TreeAiPreviewMeta|undefined
+  const receiptOnly=ref(false)
+  const treeAiCreated=computed(()=>confirmedCount.value)
 
   function nodeLabel(context:BlueprintTreeContext,nodeId:string):string{
-    const row=context.owner.view.rows.find(candidate=>String(candidate['rowid']??'')===nodeId)
-    const title=row?.['FunName']??row?.['name']
-    return typeof title==='string'?title:nodeId
+    const owner=context.owner
+    if(owner.nodeId!==nodeId)return nodeId
+    return readBlueprintCurrentText(owner,'FunName')||readBlueprintCurrentText(owner,'name')||nodeId
   }
 
   function clearViews():void{
+    suspended=undefined
+    receiptOnly.value=false
+    submitted.length=0
+    confirmedCount.value=0
+    pendingCandidateId.value=undefined
     const current=resources
     if(!current)return
-    if(!current.candidate.destroyed&&current.context.owner.dataSet.getView(current.candidateTableName,'default')===current.candidate)current.candidate.replaceRows([])
+    if(!current.candidate.destroyed&&current.context.owner.dataSet.getView(current.candidateTableName,'default')===current.candidate){
+      current.candidate.discardEditingRows()
+      current.candidate.replaceRows([])
+    }
     if(!current.result.destroyed&&current.context.owner.dataSet.getView(current.resultTableName,'default')===current.result)current.result.replaceRows([])
     viewRevision.value++
   }
@@ -123,7 +137,18 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   }
 
   /** 作废请求与全部预览；确认写入中的候选在当前 owner 请求完成后停止。 */
-  function cancelAi():void{invalidate();treeAiOpen.value=false}
+  function resetAi():void{invalidate();treeAiOpen.value=false}
+
+  function cancelAi():void{
+    if(suspended)return
+    if(treeAiPreview.value&&(treeAiConfirming.value||pendingCandidateId.value)){
+      suspended=treeAiPreview.value
+      receiptOnly.value=true
+      treeAiPreview.value=undefined
+      return
+    }
+    resetAi()
+  }
 
   function releaseResources():void{
     const current=resources
@@ -146,10 +171,10 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     ensureDataSetStaticInputTable(dataSet,candidateTableName,[
       {name:'candidateId',primary:true},{name:'candidateOrder',type:'number'},{name:'candidateLabel'},{name:'navigationTitle'},
       {name:'capabilityName'},{name:'description'},{name:'kind'},{name:'deliveryStatus'},{name:'parentNodeId'},
-      {name:'field'},{name:'label'},{name:'value'},
+      {name:'field'},{name:'label'},{name:'originalValue'},{name:'suggestedValue'},{name:'value'},
     ])
     ensureDataSetStaticInputTable(dataSet,resultTableName,[
-      {name:'candidateId',primary:true},{name:'candidateOrder',type:'number'},{name:'candidateLabel'},{name:'status'},{name:'message'},
+      {name:'candidateId',primary:true},{name:'candidateOrder',type:'number'},{name:'candidateLabel'},{name:'submittedLabel'},{name:'status'},{name:'message'},
     ])
     const candidate=dataSet.getView(candidateTableName,'default')
     const result=dataSet.getView(resultTableName,'default')
@@ -173,6 +198,10 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   },{immediate:true,flush:'sync'})
 
   async function generate(context:BlueprintTreeContext,nodeId:string,prompt:string):Promise<string|undefined>{
+    if(treeAiConfirming.value||pendingCandidateId.value){
+      input.error.value='请先核验原 AI 候选，再生成新草案'
+      return undefined
+    }
     invalidate()
     const request=revision
     const current=new AbortController()
@@ -190,8 +219,14 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   }
 
   function openTreeAi():void{
-    if(!input.context())return
-    cancelAi()
+    if(!input.context()||treeAiConfirming.value)return
+    if(suspended){
+      treeAiPreview.value=suspended
+      suspended=undefined
+      return
+    }
+    if(pendingCandidateId.value)return
+    resetAi()
     input.resetInput('requirement')
     treeAiOpen.value=true
   }
@@ -199,29 +234,50 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   async function generateTreeAi():Promise<void>{
     const context=input.context()
     const requirement=treeAiRequirement.value
+    const originalRevision=requirementRevision
     if(!context||!requirement.trim()||aiGenerating.value)return
     const nodeId=input.selectedNodeId.value
     const parentLabel=nodeId?nodeLabel(context,nodeId):''
     let prompt:string
-    try{prompt=buildBlueprintTreeAiPrompt({applicationLabel:input.applicationLabel(),parentLabel,requirement})}
+    const applicationLabel=input.applicationLabel()
+    let assertRead:()=>void
+    const renewQuery=()=>{assertRead=context.owner.view.captureReadResult()}
+    const sourceCurrent=():boolean=>{
+      try{
+        assertRead()
+        return input.context()?.owner===context.owner&&input.applicationLabel()===applicationLabel
+          &&requirementRevision===originalRevision&&input.readInput('requirement')===requirement&&(!nodeId||nodeLabel(context,nodeId)===parentLabel)
+      }catch{return false}
+    }
+    try{
+      renewQuery()
+      prompt=buildBlueprintTreeAiPrompt({applicationLabel,parentLabel,requirement})
+    }
     catch(cause){input.error.value=toErrorMessage(cause);return}
     const text=await generate(context,nodeId,prompt)
     if(text===undefined)return
     try{
+      if(!sourceCurrent()){
+        input.error.value='需求或父节点已变化，请重新生成蓝图草案'
+        return
+      }
       const parsed=parseBlueprintAiRows(text)
       const current=resources
       if(current?.context.key!==context.key)throw new Error('AI 候选 DataView 已失效')
       current.candidate.replaceRows([])
       current.result.replaceRows([])
+      current.candidate.commitMode='staged'
+      const candidateIds:string[]=[]
       for(const [index,draft] of parsed.entries()){
         const candidateId=context.owner.createModuleCandidateId()
+        candidateIds.push(candidateId)
         appendCandidate(current.candidate,{candidateId,candidateOrder:index+1,candidateLabel:draft.capabilityName,
           ...draft,parentNodeId:nodeId})
         appendCandidate(current.result,{candidateId,candidateOrder:index+1,candidateLabel:draft.capabilityName,
           status:'待写入',message:''})
       }
-      treeAiPreview.value={kind:'tree',contextKey:context.key,parentNodeId:nodeId||null,
-        parentLabel:parentLabel||input.applicationLabel()||'应用根层'}
+      treeAiPreview.value={kind:'tree',requirement,requirementRevision:originalRevision,candidateIds:Object.freeze(candidateIds),contextKey:context.key,parentNodeId:nodeId||null,
+        parentLabel:parentLabel||applicationLabel||'应用根层',sourceCurrent,renewQuery}
       treeAiOpen.value=false
       viewRevision.value++
       input.error.value=''
@@ -243,37 +299,129 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     const current=resources
     if(!preview||!context||!current||treeAiConfirming.value)return
     if(current.context.key!==context.key||context.key!==preview.contextKey||(input.selectedNodeId.value||null)!==preview.parentNodeId){
-      cancelAi()
+      resetAi()
       input.error.value='蓝图上下文或选中节点已变化，AI 草案未写入'
       return
     }
     const request=revision
     treeAiConfirming.value=true
     try{
-      for(const candidate of current.candidate.rows){
-        const candidateId=String(candidate['candidateId']??'')
-        const progress=current.result.rows.find(row=>String(row['candidateId']??'')===candidateId)
-        if(!candidateId||progress?.['status']==='已写入')continue
-        setResult(candidateId,'写入中')
+      const ids=preview.candidateIds
+      const matchesBatch=()=>[current.candidate,current.result].every(view=>view.rows.length===ids.length
+        &&ids.every((id,index)=>id.length>0&&view.rows[index]?.['candidateId']===id))
+      if(pendingCandidateId.value&&(preview.requirementRevision!==requirementRevision||!matchesBatch()))receiptOnly.value=true
+      if(receiptOnly.value){
+        const candidateId=pendingCandidateId.value
+        if(!candidateId||!input.isLive(context,preview.parentNodeId??''))return
+        try{
+          const id=await input.createNode({verifyOnly:true,candidateId,parentNodeId:preview.parentNodeId})
+          if(request!==revision)return
+          if(id!==candidateId)throw new Error('核验结果与原候选身份不符')
+          resetAi()
+          if(preview.requirementRevision!==requirementRevision)treeAiOpen.value=true
+          input.notice.value='原候选已确认，剩余节点未提交'
+          input.error.value=''
+        }catch(cause){
+          if(request===revision)input.error.value=toErrorMessage(cause)
+        }
+        return
+      }
+      if(!matchesBatch()||new Set(ids).size!==ids.length){
+        input.error.value='蓝图候选与结果行不完整或顺序已变化，请重新核对'
+        return
+      }
+      // 确认前允许编辑。异步保存期间的修改须由用户再次确认。
+      const readRow=(row:DataRow)=>current.candidate.getEditingRow(String(row['candidateId']))??row
+      const confirmed=current.candidate.rows.map(row=>({...readRow(row)}))
+      const validateBatch=()=>{
+        try{
+          parseBlueprintAiRows(JSON.stringify({rows:confirmed.map((row,index)=>index<confirmedCount.value?submitted[index]:readCandidateDraft(row))}))
+          return true
+        }catch(cause){
+          input.error.value=toErrorMessage(cause)
+          return false
+        }
+      }
+      let validated=false
+      for(const [index,candidate] of confirmed.entries()){
+        const candidateId=ids[index]
+        const progress=current.result.rows[index]
+        if(!candidateId||!progress||!matchesBatch()){
+          input.error.value='蓝图候选或结果行已变化，请重新核对'
+          return
+        }
+        if(index<confirmedCount.value){
+          if(progress['status']!=='已写入')setResult(candidateId,'已写入',`正式节点 ${candidateId}`)
+          continue
+        }
+        // 已发但未知的原次仍交给 owner 核验，后续新写入必须重新核对生成依据。
+        const verifying=pendingCandidateId.value===candidateId&&(context.owner.hasUnconfirmedSave
+          ||context.owner.hasPendingRootCreate||context.owner.hasPendingChildCreate)
+        if(!verifying&&!preview.sourceCurrent()){
+          input.error.value=`蓝图查询、需求或父节点已变化，已写入 ${treeAiCreated.value} 项，请重新生成剩余草案`
+          return
+        }
+        if(!verifying&&!validated){
+          if(!validateBatch())return
+          validated=true
+        }
         try{
           const proof=readTreeCandidate(candidate,preview.parentNodeId)
-          if(proof.candidateId!==candidateId)throw new Error('蓝图 AI 候选 DataView 主键与行身份不一致')
+          const live=current.candidate.rows[index]
+          if(!live||proof.candidateId!==candidateId||JSON.stringify(readTreeCandidate(readRow(live),preview.parentNodeId))!==JSON.stringify(proof)){
+            throw new Error('蓝图候选已修改，请重新确认')
+          }
+          // 只在发起新提交时更新显示标识。核验原次不得借用当前草案的名称。
+          if(pendingCandidateId.value===candidateId)setResult(candidateId,context.owner.rootReadbackPending?'待回读':'结果未知','正在核验原提交')
+          else{
+            submitted[index]=readCandidateDraft(candidate)
+            if(current.result.updateRowById(candidateId,{submittedLabel:proof.fields['name'],status:'写入中',message:''}))viewRevision.value++
+          }
           const nodeId=await input.createNode(proof)
           if(request!==revision)return
+          if(nodeId!==candidateId)throw new Error('正式节点与原候选身份不一致')
+          pendingCandidateId.value=undefined
+          confirmedCount.value=index+1
           setResult(candidateId,'已写入',`正式节点 ${nodeId}`)
         }catch(cause){
           if(request!==revision)return
           const unknown=context.owner.hasUnconfirmedSave||context.owner.hasPendingRootCreate||context.owner.hasPendingChildCreate
+          if(suspended===preview&&!unknown){
+            resetAi()
+            input.error.value=toErrorMessage(cause)
+            return
+          }
+          pendingCandidateId.value=unknown?candidateId:undefined
+          if(unknown&&preview.requirementRevision!==requirementRevision)receiptOnly.value=true
+          if(context.owner.rootReadbackPending){
+            setResult(candidateId,'待回读',toErrorMessage(cause))
+            input.error.value=`AI 草案第 ${candidate['candidateOrder']} 项已保存，回读未完成。请再次确认以重读原候选。${toErrorMessage(cause)}`
+            return
+          }
           setResult(candidateId,unknown?'结果未知':'失败',toErrorMessage(cause))
           input.error.value=unknown
             ?`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，第 ${candidate['candidateOrder']} 项结果未知：${toErrorMessage(cause)}；请再次确认核验原候选`
             :`AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点，其余未写入：${toErrorMessage(cause)}；可再次确认继续`
           return
         }
+        if(suspended===preview){
+          resetAi()
+          input.notice.value='原候选已确认，剩余节点未提交'
+          input.error.value=''
+          return
+        }
         if(!input.isLive(context,preview.parentNodeId??'')){
           input.error.value=`蓝图上下文已变化，AI 草案已写入 ${treeAiCreated.value}/${current.candidate.rows.length} 个节点后停止`
           return
         }
+        // 创建成功后 owner 会重读蓝图。只更新查询凭据，保留原需求和父节点依据。
+        if(treeAiCreated.value<current.candidate.rows.length){
+          try{preview.renewQuery()}catch{input.error.value='蓝图查询已失效，请重新生成剩余草案';return}
+        }
+      }
+      if(!matchesBatch()||treeAiCreated.value!==ids.length){
+        input.error.value='蓝图候选写入结果不完整，请核对原提交'
+        return
       }
       if(preview.parentNodeId!==null)input.expand(preview.parentNodeId)
       input.notice.value=`已写入 ${current.candidate.rows.length} 个下一级蓝图节点`
@@ -289,23 +437,41 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     if(!context||!nodeId||aiGenerating.value)return
     const owner=context.owner
     const read=(field:string)=>readBlueprintCurrentText(owner,field)
-    const prompt=buildBlueprintFormAiPrompt({applicationLabel:input.applicationLabel(),nodeLabel:nodeLabel(context,nodeId),current:{
+    const sourceRow=owner.view.currentRow
+    const sourceFields=['FunName','name','conType','status','memo']
+    const source=sourceFields.map(field=>read(field))
+    const applicationLabel=input.applicationLabel()
+    let assertRead:()=>void
+    try{assertRead=owner.view.captureReadResult()}
+    catch{input.error.value='蓝图查询已失效，请重新读取';return}
+    // 候选行允许人工修改；只复核生成所依据的原查询与表单输入。
+    const sourceCurrent=():boolean=>{
+      try{
+        assertRead()
+        return !!sourceRow&&input.context()?.owner===owner&&owner.view.currentRow===sourceRow
+          &&input.applicationLabel()===applicationLabel&&sourceFields.every((field,index)=>read(field)===source[index])
+      }catch{return false}
+    }
+    const original:BlueprintAiDraft={
       navigationTitle:read('FunName'),capabilityName:read('name'),kind:blueprintConTypeToAiKind(read('conType')),
       deliveryStatus:read('status'),description:read('memo'),
-    }})
+    }
+    const prompt=buildBlueprintFormAiPrompt({applicationLabel,nodeLabel:nodeLabel(context,nodeId),current:original})
     const text=await generate(context,nodeId,prompt)
     if(text===undefined)return
     try{
+      if(!sourceCurrent()){input.error.value='蓝图表单已变化，请重新生成候选';return}
       const draft=parseBlueprintAiForm(text)
       const current=resources
       if(current?.context.key!==context.key)throw new Error('AI 回填 DataView 已失效')
       current.candidate.replaceRows([])
       current.result.replaceRows([])
+      current.candidate.commitMode='staged'
       for(const [index,[field,label]] of BLUEPRINT_AI_FORM_LABELS.entries()){
         appendCandidate(current.candidate,{candidateId:`FORM:${nodeId}:${field}`,candidateOrder:index+1,candidateLabel:label,
-          field,label,value:draft[field]})
+          field,label,originalValue:original[field],suggestedValue:draft[field],value:draft[field]})
       }
-      formAiPreview.value={kind:'form',contextKey:context.key,nodeId}
+      formAiPreview.value={kind:'form',contextKey:context.key,nodeId,sourceCurrent}
       viewRevision.value++
       input.error.value=''
     }catch(cause){
@@ -332,6 +498,11 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
       input.error.value='AI 回填候选 DataView 已失效'
       return
     }
+    if(!preview.sourceCurrent()){
+      clearViews()
+      input.error.value='蓝图表单已变化，请重新生成候选'
+      return
+    }
     const values:Record<string,unknown>={}
     for(const [field] of BLUEPRINT_AI_FORM_LABELS){
       const matches=current.candidate.rows.filter(row=>row['field']===field)
@@ -340,11 +511,16 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
         input.error.value=`AI 回填候选 DataView 字段 ${field} 身份不唯一`
         return
       }
-      values[field]=matches[0]?.['value']
+      const row=current.candidate.getEditingRow(`FORM:${preview.nodeId}:${field}`)??matches[0]
+      values[field]=row?.['value']
     }
     let draft:BlueprintAiDraft
     try{draft=parseBlueprintAiForm(JSON.stringify(values))}
-    catch(cause){clearViews();input.error.value=`${BLUEPRINT_AI_REJECTED}：${toErrorMessage(cause)}`;return}
+    catch(cause){
+      formAiPreview.value=preview
+      input.error.value=`拟回填值无效：${toErrorMessage(cause)}`
+      return
+    }
     const fields=Object.entries(blueprintAiDraftFields(draft))
     const denied=fields.find(([field])=>!owner.canWrite(field))
     if(denied){clearViews();input.error.value=`当前 DataView 不允许写入字段 ${denied[0]}，AI 回填未写入`;return}
@@ -356,12 +532,12 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     finally{clearViews();input.notifyChanged()}
   }
 
-  watch(()=>[input.selectedNodeId.value,input.context()?.key],()=>cancelAi())
-  onScopeDispose(()=>{cancelAi();releaseResources()})
+  watch(()=>[input.selectedNodeId.value,input.context()?.key],()=>resetAi())
+  onScopeDispose(()=>{resetAi();releaseResources()})
 
   return {
-    treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
-    aiCandidateViewKey,aiResultViewKey,treeCandidateColumns:BLUEPRINT_AI_CANDIDATE_COLUMNS,formCandidateColumns:BLUEPRINT_AI_FORM_COLUMNS,
+    receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
+    aiCandidateViewKey,aiResultViewKey,pendingCandidateId,formFields:BLUEPRINT_AI_FORM_LABELS,
     resultColumns:BLUEPRINT_AI_RESULT_COLUMNS,openTreeAi,generateTreeAi,confirmTreeAi,generateFormAi,confirmFormAi,cancelAi,
   }
 }

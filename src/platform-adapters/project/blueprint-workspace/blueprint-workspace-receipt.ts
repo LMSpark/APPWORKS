@@ -2,10 +2,12 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-workspace-receipt
  * 职责：蓝图工作区保存回执的无状态核对——批次回执计数完整性与被明确拒绝的原保存日志丢弃。
  * 边界：不持有状态；只读回执与保存日志，唯一写入是丢弃“明确未应用”的原日志。
+ * AI用途：检查新增和更新分项是否与原批一致，仅在明确拒绝时丢弃对应日志。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 
-type BlueprintSaveResult = Awaited<ReturnType<DataSet['saveChanges']>>
+/** 原 DataSet 保存结果，批量确认需核对各操作计数。 */
+export type BlueprintSaveResult = Awaited<ReturnType<DataSet['saveChanges']>>
 
 /** 批次回执计数必须与期望的新增/更新数严格一致且无其他动作，否则判定为不完整。 */
 export function assertBlueprintBatchSaveCounts(options:Readonly<{

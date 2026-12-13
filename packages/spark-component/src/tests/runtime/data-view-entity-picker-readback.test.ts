@@ -22,17 +22,17 @@ function ownerResult(rows: readonly DataRow[], options: Partial<DataViewQueryRes
   }
 }
 
-async function candidateFixture() {
+async function candidateFixture(detail?: unknown) {
   const dataSet = DataSet.fromJson({scenarioId: 'SPACE', tables: {Items: {
     modelBinding: {modelId: 'MODEL', modelName: 'Items'},
-    columns: [{name: 'id', type: 'int', isPrimaryKey: true}, {name: 'label', type: 'string'}, {name: 'active', type: 'boolean'}],
+    columns: [{name: 'id', type: 'int', isPrimaryKey: true}, {name: 'label', type: 'string'}, {name: 'active', type: 'boolean'}, {name: 'detail', type: 'object'}],
     views: {default: {}, candidate: {page: 2, pageSize: 5, queryConfig: {pagination: 'paged'}, queryContext: {domain: 'enterprise'},
       scopeFilter: {field: 'active', operator: 'eq', value: true}, filterExpression: {field: 'label', operator: 'contains', value: 'candidate'}}},
   }}})
   dataSets.push(dataSet)
   const view = dataSet.getView('Items', 'candidate')
   if (!view) throw new Error('Missing fixture candidate')
-  const values = [{id: 42, label: 'candidate', active: true}]
+  const values = [{id: 42, label: 'candidate', active: true, detail}]
   const executeQuery = vi.fn<ExecuteQuery>()
   executeQuery.mockImplementation(async () => ownerResult(values))
   view.bindQueryExecutor({executeQuery})
@@ -47,6 +47,18 @@ async function candidateFixture() {
 }
 
 describe('server candidate exact readback', () => {
+  it('keeps equivalent context order and invalidates nested input changes on the original proof', async () => {
+    const {view} = await candidateFixture()
+    view.queryContext = {branch: {amount: 0, enabled: false}}
+    await view.refresh()
+    const proof = view.captureReadResult()
+    const branch: Record<string, unknown> = {enabled: false, amount: 0}
+    view.queryContext = {branch}
+    expect(proof).not.toThrow()
+    branch['missing'] = undefined
+    expect(proof).toThrow('DATA_VIEW_READ_RESULT')
+  })
+
   it('keeps a concurrent browser from taking over the original query until its owner releases the view', async () => {
     const fixture = await candidateFixture()
     const first = leaseEntityPickerView(fixture.view)
@@ -62,6 +74,19 @@ describe('server candidate exact readback', () => {
     expect(fixture.view.filterExpression).toMatchObject({field: 'label', operator: 'contains', value: 'candidate'})
     expect(fixture.view.queryContext).toEqual({domain: 'other'})
     second.release()
+  })
+
+  it.each([
+    {original: {code: undefined}, next: {}, equal: false},
+    {original: [undefined], next: [null], equal: false},
+    {original: {amount: NaN}, next: {amount: null}, equal: false},
+    {original: {amount: 0, enabled: false}, next: {enabled: false, amount: 0}, equal: true},
+  ])('compares native nested candidate values $original and $next', async ({original, next, equal}) => {
+    const {view, row, controller, executeQuery} = await candidateFixture(original)
+    executeQuery.mockResolvedValueOnce(ownerResult([{...row, detail: next}]))
+    const result = verifyEntityPickerRow({view, row, requiredFields: ['detail'], signal: controller.signal})
+    if (equal) expect(await result).not.toThrow()
+    else await expect(result).rejects.toThrow('所选记录已变化')
   })
 
   it('preserves original scope and row while reading the native formal key from the same DataTable', async () => {

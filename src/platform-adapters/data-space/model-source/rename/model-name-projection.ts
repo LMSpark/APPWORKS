@@ -2,10 +2,14 @@
  * @module lowcode/data-space/model-source/rename/model-name-projection
  * 职责：改名与正式模型fork共用注册名引用的纯投影。
  * 边界：不读写DataView、不推导权限；物理资源限定名、完整本地字段名、常量及节点参数不改。
+ * AI用途：改名时只改可解析的注册名引用，不透明代码含旧名时交给调用者处理。
  */
 type Row=Readonly<Record<string,unknown>>
+/** 提供改名前后注册名及解析结构化引用所需的模型、字段集合。 */
 type Input=Readonly<{models:readonly Row[];fields:readonly Row[];previousName:string;nextName:string;nextModels?:readonly Row[]}>
+/** 按注册名映射投影结构化引用，拒绝猜测不透明代码中的替换位置。 */
 export class LowcodeDataSpaceModelNameProjection{
+ /** 传入原模型与字段集合、改名前后名称及可选目标模型集合。 */
  constructor(private readonly input:Input){}
  /** 不透明代码包含原名时不得猜测替换。 */
  assertOpaque(value:unknown,path:string):void{if(value!==undefined&&value!==null&&value!==''&&(typeof value!=='string'||value.includes(this.input.previousName)))throw Error(`${path}包含尚不能可靠改写的引用，请先核查；原文保留`)}

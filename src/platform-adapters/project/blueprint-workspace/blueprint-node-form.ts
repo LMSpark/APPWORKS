@@ -2,12 +2,15 @@
  * @module app:lowcode/project/blueprint-workspace/blueprint-node-form
  * 职责：把正式蓝图行投影成节点表单，并算出相对当前行的 wire 差异。
  * 边界：不写 DataView。字段是否可读、可写由调用方在写入前复核。
+ * AI用途：生成节点表单时保留分组结构，仅把相对原行变化的字段交给编辑视图。
  */
 import type { ProjectBlueprintRecord, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import { sameWireValue } from './blueprint-workspace-shared'
 
+/** 允许逐字段省略或显式传入 undefined 的表单分组。 */
 type OptionalFormFields<T> = { [Key in keyof T]?: T[Key] | undefined }
+/** 节点表单的业务分组，保存前需与原行比较并转换字段。 */
 export type BlueprintNodeFormData = Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'> & {
   capability: OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>
   navigation?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>> | undefined

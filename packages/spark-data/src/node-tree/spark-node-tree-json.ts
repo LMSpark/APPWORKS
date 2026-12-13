@@ -1,6 +1,8 @@
 /**
  * @module @spark-appworks/spark-data:node-tree/spark-node-tree-json
- * rule.json / fromJson 根节点解析与组件 id 补齐。
+ * 职责：从规则文档解析组件树并按选项补齐缺少的组件标识。
+ * 边界：已有标识必须保留，生成时需避开已占用的标识。
+ * AI用途：定位导入规则时的节点路径和标识冲突。
  */
 import { isSparkNode, normalizeSparkNode, type SparkNode } from './spark-node.js'
 import {
@@ -95,6 +97,7 @@ export function normalizeSparkNodeWithComponentIds(root: SparkNode, fillMissingC
   })
 }
 
+/** 当前节点、补齐标识开关、已使用标识集合和节点路径。 */
 export type NormalizeSparkNodeRecursiveInput = Readonly<{
   node: SparkNode
   fillMissingComponentId: boolean

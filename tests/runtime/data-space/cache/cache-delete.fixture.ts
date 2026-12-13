@@ -4,6 +4,7 @@ import {CacheDeleteCommandResource} from '@/platform-adapters/resources/system/c
 import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 type CacheDeleteFixtureOptions=Readonly<{keyless?:boolean;allowDelete?:boolean}>
 export class CacheDeleteHttp extends HttpClientBase{
+ receipt:Record<string,unknown>={Code:'200',Type:'success'}
  keys=['A','B'];deletes=0;lostReceipt=false;keyless=false;allowDelete=true
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad request')
@@ -16,7 +17,7 @@ export class CacheDeleteHttp extends HttpClientBase{
    const inputs=table['inputParams'];if(!Array.isArray(inputs))throw Error('missing inputs')
    const key=inputs.filter(isRecord).find(item=>item['Name']==='key')?.['Value'];this.deletes++;this.keys=this.keys.filter(value=>value!==key)
    if(this.lostReceipt)throw Error('lost receipt')
-   rows=[{Code:'200',Type:'success',lingma_sys_params:{r:[],e:[]}}]
+   rows=[{...this.receipt,lingma_sys_params:{r:[],e:[]}}]
   }else throw Error('unexpected model')
   const primaryKeyField=table['Name']==='CacheInfo'&&!this.keyless?'sourceId':null
   return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField,allowAdd:false,data:{Items:rows}}}}

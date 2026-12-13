@@ -1,0 +1,47 @@
+# 03-04-04 结构化数据包
+
+[03-04 数据空间与来源绑定](03-04-resources.md) · 包项目 · [项目合同 · structured-data](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p02)
+
+[逐项查看已有功能、缺口和建设计划](03-04-04-02-schema-validation.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+核结构、类型、必需项和兼容版本。缺失、空值、false、0 不可相互替代。
+
+## 责任与前置
+
+**数据格式负责人** 牵头。准备同一节点和页面约定的字段及值域。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-04-04-01 <a id="03-04-04-01"></a> | 明确结构化数据合同 | 同一节点和页面约定的字段及值域 | 核结构、类型、必需项和兼容版本 | 蓝图和数据空间接收一致的声明与定位到字段的错误 | 缺失、空值、false、0 不可相互替代 |
+| 03-04-04-02 <a id="03-04-04-02"></a> | [校验声明和业务值](03-04-04-02-schema-validation.md) | 兼容版本、声明结构、入参样本 | 实现结构校验、错误路径定位及显式空值保留 | 蓝图、页面和数据项目按字段定位冲突 | 未知字段策略或版本不明时不得静默丢值 |
+| 03-04-04-03 <a id="03-04-04-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 向同页两个入口传入合法和不合法的参数 | 合法值原样交付，类型冲突停在输入校验 | 合法零值被当作缺失或错误未定位到字段 |
+
+## 交付与接收
+
+实现分工见[项目合同 · structured-data](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p02)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+蓝图和数据空间接收一致的声明与定位到字段的错误。由[04-02 页面输入与视图绑定](04-02-bindings.md)复验。
+
+受影响的项目为[03-04-05 数据空间包](03-04-05-data-space.md)、[03-03-03 应用模型与调用包](03-03-03-application-model.md)、[05-01-03 标准组件包](05-01-03-standard-components.md)、[03-02-03 AI 建设内核包](03-02-03-ai-kernel.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)、[01-01-04 平台服务适配包](01-01-04-platform-adapters.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-03-02 公共能力平台化](01-03-02-capability-adoption.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p02)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[AI 生成配置页面](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-12)、[页面调用及场景装配](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-19)。
+
+## 验收标准
+
+供给核对见[页面组织与建设](03-05-release.md#03-05-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p02)分别留证。
+
+合法值原样交付，类型冲突停在输入校验。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+修正声明后以原输入和旧版本样例复验。数据格式负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

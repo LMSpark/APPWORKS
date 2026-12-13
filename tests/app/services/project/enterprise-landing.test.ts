@@ -35,6 +35,8 @@ const state = vi.hoisted((): LandingState => ({
 const view = vi.hoisted(() => ({
   tableName: 'Base_Enterprise_Info',
   viewId: 'tenantEnterprise',
+  dataTable: {modelBinding: {modelName: 'Base_Enterprise_Info'}, bindFormalSaveGuard: vi.fn()},
+  captureReadResult: () => () => undefined,
   queryContext: {},
   get rows() { return state.rows },
   get total() {return state.rows.length},
@@ -101,7 +103,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
       return () => state.sessionRevision === revision
     }},
   },
-  readLowcodePrincipal: () => ({applicationId: state.currentProjectId}),
+  readLowcodePrincipal: () => ({applicationId: state.currentProjectId === 'homepage' ? null : state.currentProjectId}),
 }))
 vi.mock('@/platform-adapters/tenant/enterprise-catalog', () => ({
   loadLowcodeEnterpriseCatalog: vi.fn(async () => dataSet),
@@ -151,6 +153,29 @@ beforeEach(() => {
 })
 
 describe('enterprise landing', () => {
+  it('rejects the catalog scope as a default even when a business row has the same id', async () => {
+    state.applications = [{id: APPLICATION_CATALOG_PROJECT_ID, appType: '4'}]
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    try {
+      await expect(config.save(APPLICATION_CATALOG_PROJECT_ID)).rejects.toThrow('应用目录')
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
+    } finally {config.destroy()}
+  })
+
+  it('returns to the catalog for a reserved default and lets an administrator clear it', async () => {
+    state.config['defaultApplicationId'] = APPLICATION_CATALOG_PROJECT_ID
+    state.applications = [{id: APPLICATION_CATALOG_PROJECT_ID, appType: '4'}]
+    const {router} = await land()
+    expect(router.currentRoute.value.path).toBe(catalogPath)
+    expect(state.messages).toEqual(['warning:企业默认应用读取失败：应用目录不能设为企业默认项目，已进入应用列表'])
+    const config = await EnterpriseDefaultApplication.load(() => undefined)
+    try {
+      await config.save(null)
+      expect(config.applicationId).toBe('')
+      expect(dataSet.saveRecord).toHaveBeenCalledOnce()
+    } finally {config.destroy()}
+  })
+
   it('returns to the catalog for a previously configured but explicitly stopped default application', async () => {
     state.config['defaultApplicationId'] = 'APP-A'
     state.applications = [{id: 'APP-A', appType: '6'}]
@@ -217,7 +242,28 @@ describe('enterprise landing', () => {
       expect(state.destroyed).toBe(1)
       expect(router.currentRoute.value.path).toBe(condition === 'same' ? '/apps/APP-A/home' : catalogPath)
       expect(navigationState.verifyFailure).toBe(condition === 'same' ? '' : condition === 'unreadable'
-        ? '无权读取企业配置' : '企业默认项目已变更，已进入应用列表')
+        ? '无权读取企业配置' : '企业默认项目已变更，请从应用列表重新选择')
+    },
+  )
+
+  it.each(['cancel', 'redirect', 'session', 'wrong-scope', 'invalid-page'] as const)(
+    'waits for the committed catalog before reporting entry (%s)', async mode => {
+      const router = routerProbe()
+      router.beforeEach(to => {
+        if (to.path !== catalogPath) return true
+        if (mode === 'cancel') return false
+        if (mode === 'redirect') return '/other'
+        if (mode === 'session') state.sessionRevision++
+        if (mode === 'invalid-page') to.meta['type'] = 'invalid-system-page'
+        return true
+      })
+      router.afterEach(to => {
+        if (mode === 'wrong-scope' && to.path === catalogPath) state.currentProjectId = 'APP-A'
+      })
+      await land(router)
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
+      expect(state.messages).toEqual(mode === 'redirect' || mode === 'session' ? [] : ['warning:企业未设置默认应用，应用列表导航未完成'])
+      expect(state.destroyed).toBe(1)
     },
   )
 
@@ -460,7 +506,7 @@ it('does not submit a default application when a newer navigation is still on th
   expect(state.messages).toEqual([])
 })
 
-it.each(['missing-config-before-write','missing-config-after-clear','explicit-empty-config',
+it.each(['stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
@@ -470,7 +516,7 @@ it.each(['missing-config-before-write','missing-config-after-clear','explicit-em
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
+  const clearing = mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}'
     : mode === 'explicit-empty-config' ? null : '{}'}]
   const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
@@ -490,6 +536,19 @@ it.each(['missing-config-before-write','missing-config-after-clear','explicit-em
   vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
+    if (mode === 'stale-dispatch-query' || mode === 'stale-dispatch-set' || mode === 'stale-dispatch-clear') {
+      const original = ds.saveRecord.bind(ds)
+      const before = structuredClone(backend.records[model])
+      vi.spyOn(ds, 'saveRecord').mockImplementationOnce((...args) => {
+        if (mode === 'stale-dispatch-query') formal.queryContext = {enterpriseId: 'ENT-2'}
+        else state.sessionRevision++
+        return original(...args)
+      })
+      await expect(config.save(clearing ? null : 'APP-A')).rejects.toThrow()
+      expect(backend.saves).toHaveLength(0)
+      expect(backend.records[model]).toEqual(before)
+      return
+    }
     if (mode === 'missing-config-before-write') {
       backend.records[model] = [{rowid: id}]
       await expect(config.save('APP-A', '')).rejects.toThrow('原企业查询缺少企业配置字段')

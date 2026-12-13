@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query/local-filter-delegate
  * 职责：静态本地配置视图的过滤、合并与行替换。
  * 边界：远端过滤校验字段存在性，不代替查询 owner 执行。
+ * AI用途：区分本地行筛选与远端过滤条件检查，避免用当前页代替完整查询。
  */
 
 import { DataViewFilter } from '../../query/filter/data-view-filter'
@@ -37,6 +38,7 @@ type LocalFilterHost = Readonly<{
 
 /** 静态本地过滤委托。 */
 export class LocalFilterDelegate {
+  /** 使用宿主提供的视图与字段信息解析过滤条件。 */
   constructor(private readonly host: LocalFilterHost) {}
 
   shouldApplyStaticLocalFilter(): boolean {

@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-command-gate
+ * 职责：声明设计操作共用的状态来源和校验动作。
+ * 边界：命令前提不能代替原视图的字段权限与提交回执。
+ * AI用途：新增命令前核对所属空间、未确认提交与预览范围。
+ */
 import type { ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import type { DesignSessionCommandGate } from '../../model-source/data-space-definition-save'
 import type { SourceInputHandle } from '../../model-source/source/source-input-session'
@@ -21,6 +27,7 @@ import type { DesignSessionCommandGateAccess } from './design-session-command-ga
 
 export type { DesignSessionCommandGateAccess } from './design-session-command-gate-access'
 
+/** 命令所属的元数据实例、目标空间和设计选项。 */
 export type DesignSessionCommandGateSource = Readonly<{
   metadataDataSet: DataSet
   targetId: string
@@ -32,6 +39,7 @@ export type DesignSessionCommandGateSource = Readonly<{
   actions: DesignSessionCommandGateActions
 }>
 
+/** 在读取或提交前按当前操作执行的会话校验与协作动作。 */
 export type DesignSessionCommandGateActions = Readonly<{
   assertOwner(): void
   assertLive(): void

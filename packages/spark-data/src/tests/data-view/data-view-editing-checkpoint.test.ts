@@ -28,6 +28,27 @@ function pauseAppliedEdit(view: DataView) {
 }
 
 describe('DataView concurrent editing application', () => {
+  it('keeps a checkpoint when equivalent query inputs change key order', () => {
+    const view = setup()
+    view.queryContext = {enabled: false, amount: 0}
+    const checkpoint = view.createEditingCheckpoint(1, ['name'])
+    view.updateEditingValue(1, 'name', 'pending')
+    view.queryContext = {amount: 0, enabled: false}
+    checkpoint.restore()
+    expect(view.hasEditingChanges()).toBe(false)
+  })
+
+  it('rejects a checkpoint when an absent nested input becomes explicit', () => {
+    const view = setup()
+    const branch: Record<string, unknown> = {enabled: false}
+    view.queryContext = {branch}
+    const checkpoint = view.createEditingCheckpoint(1, ['name'])
+    view.updateEditingValue(1, 'name', 'pending')
+    branch['amount'] = undefined
+    expect(() => checkpoint.restore()).toThrow(/CHECKPOINT_STALE/)
+    expect(view.hasEditingChanges()).toBe(true)
+  })
+
   it('preserves later input when immediate CRUD accepts its asynchronous receipt', async () => {
     const view = setup(true), service = view.crudService
     if (!service) throw new Error('missing formal CRUD service')

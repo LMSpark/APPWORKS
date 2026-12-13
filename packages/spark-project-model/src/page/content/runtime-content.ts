@@ -1,3 +1,22 @@
+/**
+ * @module @spark-appworks/spark-project-model:page/content/runtime-content
+ * 职责：管理一次页面调用持有的内容基线、编辑稿、已派发文本和远端核对结果。
+ * 边界：宿主提供实际写入，内容对象只跟踪本次状态，释放后不再接收结果。
+ * AI用途：排查草稿冲突或提交结果未知时，对照原文、提交内容和读取代次，避免重复派发。
+ */
+import { Logger } from '@spark-appworks/spark-utils'
+
+const logger = Logger('PageContentRuntime')
+
+/** 通知本次变更开始时仍在订阅的消费者，观察者异常不得改变宿主操作结果。 */
+export function notifyContentObservers(listeners: ReadonlySet<() => void>): void {
+  for (const listener of [...listeners]) {
+    if (!listeners.has(listener)) continue
+    try { listener() } catch { logger.warn('页面内容观察者通知失败') }
+  }
+}
+
+/** 某一修订时刻的内容快照。基线未读取为 undefined，读取确认不存在为 null。 */
 export type PageContentState = Readonly<{
   baseline: string | null | undefined
   draft: string | undefined
@@ -6,7 +25,9 @@ export type PageContentState = Readonly<{
   revision: number
 }>
 
+/** 远端原文和读取代次。采纳时须交回本实例最近一次提供且未失效的读取对象。 */
 export type PageContentRemoteRead = Readonly<{content: string | null; revision: number}>
+/** 一次创建或更新的原文条件、固定提交文本和宿主执行函数，创建要求原文不存在。 */
 export type PageContentWrite = Readonly<{kind: 'save' | 'create'; submitted: string; expectedContent: string | null;
   run: () => Promise<void>}>
 
@@ -35,7 +56,7 @@ export class PageContentRuntime {
     return () => this.#listeners.delete(listener)
   }
 
-  #change(): void { this.#revision++;this.#remoteRead=undefined;for(const listener of this.#listeners)listener() }
+  #change(): void { this.#revision++;this.#remoteRead=undefined;notifyContentObservers(this.#listeners) }
   #assertAlive(): void { if(this.#disposed)throw new Error('PAGE_CONTENT_DISPOSED') }
 
   acceptRead(text: string | null, expectedRevision = this.#revision): boolean {
@@ -76,6 +97,8 @@ export class PageContentRuntime {
     this.#submitted = submitted
     this.#status = 'pending'
     this.#change()
+    // 同步通知可能卸载页面，尚未派发时不调用已释放的宿主。
+    this.#assertAlive()
     try {
       await run()
       if (this.#disposed) return

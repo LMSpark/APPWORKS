@@ -28,7 +28,7 @@ description: 当 SPARK AppWorks 的变更已实现，需要决定该跑哪些 ty
 
 ## 流程
 
-1. **建立范围与基线**：读对应 `notes/plan-*` 的影响范围、验证计划和验收标准；`git status`、`git diff --stat` 看实际改动。没有修改前基线时不擅自分类为既有失败；可在用户批准且不改变现场的只读方式核对原提交。**不得创建额外 worktree、stash 或回滚用户改动。**
+1. **建立范围与基线**：读 `notes/plan-tree/` 内对应节点的影响范围、验证计划和验收标准；`git status`、`git diff --stat` 看实际改动。没有修改前基线时不擅自分类为既有失败；可在用户批准且不改变现场的只读方式核对原提交。**不得创建额外 worktree、stash 或回滚用户改动。**
 2. **映射影响面**：把每个改动的包、公共出口、消费者、运行边界映射到下表检查。
 3. **按固定顺序运行**（`knowledge/testing.md`）：`typecheck` → `lint` → `test`，再跑定向 `verify:*`。禁止跳过 typecheck 直接跑测试。
 4. **归类每项结果**，对失败项对比基线再分类。

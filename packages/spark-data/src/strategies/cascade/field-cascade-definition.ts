@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/cascade/field-cascade-definition
+ * 职责：校验字段级联定义及依赖图。
+ * 边界：不发起选项查询，不能用本空间同名视图替代外部空间来源。
+ * AI用途：检查当前空间的引用和环路，跨空间选项来源留到运行时核验。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataSet } from '../../dataset/dataset'
 import type { DataViewFieldCascade } from '../../types'

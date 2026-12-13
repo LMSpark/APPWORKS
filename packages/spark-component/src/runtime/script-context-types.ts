@@ -78,6 +78,7 @@ export type PageRoute = {
  * - `$page` — UI 交互服务（消息 / 确认 / 导航）
  *
  * **渲染层附加（非核心契约，实现层注入）**：
+ * - `$page.inputs` — 当前调用声明的页面参数，独立于路由与查询条件
  * - `$page.getDataSet(scenarioId)` — 指定场景 DataSet
  * - 数据权限由实际原查询上下文经 DataView 集中消费
  * - `SparkData` — SPARK 数据工具命名空间（在 ScriptContext 外单独注入）
@@ -127,6 +128,8 @@ export type ScriptContext = {
    * 类型直接来自 page-config 的 runtime service contract，渲染层注入对应实现。
    */
   $page: PageServiceCapability & Pick<PageRuntime, 'getDataSet' | 'resolveView'> & {
+    /** 本次节点交给页面的深冻结参数。无参数时为空对象，实例失效后禁止读取。 */
+    readonly inputs: Readonly<Record<string, unknown>>
     /** 调用由当前渲染宿主显式提供的业务命令。宿主负责参数及权限校验。 */
     invokeHostCommand(name: string, input?: unknown): Promise<unknown>
   }

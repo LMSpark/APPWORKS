@@ -1,17 +1,25 @@
+/**
+ * @module @spark-appworks/spark-data:query/file-resource-adapter
+ * 职责：将文件目标、版本基线与传输能力装配到查询和保存流程。
+ * 边界：固定原目标与原派发证据，结果未知时只核验原次，目录读取不提供写入口。
+ * AI用途：排查文件重装配、历史快照、冲突和按键回读。
+ */
 import type {DataView} from '../data-view/data-view'
 import type {DataSet} from '../dataset/dataset'
-import type {DataColumn} from '../types'
+import {queryContextIdentity, sameQueryReplacementValue} from '../data-view/data-view-query-replacement'
 import {DataViewLocalQuery} from './data-view-local-query'
 import type {DataViewSourceAdapter, DataViewSourceHistoryStatus} from './data-view-source'
-import type {DataRow, QueryParams} from '../types'
+import type {DataColumn, DataRow, QueryParams} from '../types'
 import {recordConfirmedFileDeletion} from '../core/save-recovery-evidence'
 
+/** 文件正式定位键、来源字段及可选的历史操作互斥范围。 */
 export type FileResourceTarget=Readonly<{
   key:string
   fields:Readonly<DataRow>
   /** 声明同一资源内需要互斥的新删除与快照创建范围，随原目标冻结。 */
   historyScope?:string
 }>
+/** 文件正文和版本基线，可携带本次读取的附加字段。 */
 export type FileResourceSnapshot=Readonly<{text:string;revision:string|null;fields?:Readonly<DataRow>}>
 /**
  * 只确认已回读到本次目标状态；null目标表示删除，空文本仍是文件内容。
@@ -21,9 +29,11 @@ export type FileResourceSnapshot=Readonly<{text:string;revision:string|null;fiel
 export function isFileResourceReadbackConfirmed(expectedText:string|null,snapshot:Pick<FileResourceSnapshot,'text'>|null):boolean{
   return expectedText===null?snapshot===null:snapshot?.text===expectedText
 }
+/** 一次历史操作定位的版本与文件名称。 */
 export type FileResourceHistoryAttempt=Readonly<{version:string|number;fileName:string}>
 /** 登记原编号仍用回调，支持异步准备的传输在实际写入前调用其派发校验。 */
 type FileResourceHistoryCapture = ((attempt: FileResourceHistoryAttempt) => void) & Readonly<{assertDispatchCurrent(): void}>
+/** 由宿主注入的文件读写、结果核验与可选历史操作能力。 */
 export type FileResourceTransport=Readonly<{
   read(target:FileResourceTarget):Promise<FileResourceSnapshot|null>
   write(input:Readonly<{target:FileResourceTarget;text:string;baseline:FileResourceSnapshot|null}>):Promise<void>
@@ -43,6 +53,7 @@ export type FileResourceTransport=Readonly<{
     verify(target:FileResourceTarget,attempt:FileResourceHistoryAttempt,expectedText:string):Promise<boolean>
   }>
 }>
+/** 文件视图的资源标识、正文与版本字段、目标解析及操作约束。 */
 export type BindFileResourceAdapterOptions=Readonly<{
   resourceId:string
   contentField:string
@@ -57,6 +68,7 @@ export type BindFileResourceAdapterOptions=Readonly<{
   transport:FileResourceTransport
   assertCurrent?(target?:FileResourceTarget):void
 }>
+/** 只读目录的来源标识、目标定位、完整名称列举及有效性检查。 */
 export type BindFileDirectoryQueryAdapterOptions=Readonly<{
   resourceId:string
   target(view:DataView):Readonly<{key:string;fields:Readonly<DataRow>}>
@@ -178,7 +190,7 @@ export function getOrCreateFileResourceView(input:Readonly<{
     if(view.primaryKey!==primary[0]?.name)throw new Error('FILE_RESOURCE_COLUMNS: 视图主键与文件目标键不一致')
     if(existing){
       if(input.queryContext&&Object.entries(input.queryContext).some(([name,value])=>
-        !Object.hasOwn(originalContext,name)||JSON.stringify(originalContext[name])!==JSON.stringify(value))){
+        !Object.hasOwn(originalContext,name)||!sameQueryReplacementValue(originalContext[name],value))){
         throw new Error('FILE_RESOURCE_IDENTITY: 初始查询输入不可改绑')
       }
       existing.update(options,view)
@@ -249,7 +261,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
   const contexts=new WeakMap<object,FileResourceQueryContext>()
   const verifiedDeletes=new WeakMap<DataView,Readonly<{attempt:PendingDelete;binding:FileResourceBinding}>>()
   const resourceId=initialOptions.resourceId
-  const targetIdentity=(target:FileResourceTarget)=>JSON.stringify([target.key,target.fields,target.historyScope])
+  const targetIdentity=(target:FileResourceTarget)=>queryContextIdentity([target.key,target.fields,target.historyScope])
   const targetFor=(view:DataView,bound:FileResourceBinding=current):FileResourceTarget=>{
     const locked=targets.get(view),signature=targetSignatures.get(view)
     if(locked&&signature!==targetIdentity(bound.options.target(view)))throw new Error('FILE_RESOURCE_IDENTITY: 文件DataView目标不可改绑')

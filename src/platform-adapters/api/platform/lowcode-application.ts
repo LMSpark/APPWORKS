@@ -1,3 +1,9 @@
+/**
+ * @module app:platform-adapters/api/platform/lowcode-application
+ * 职责：描述应用目录的正式查询来源和可见条目。
+ * 边界：条目标识取自原行，可选归属信息缺失时不能借登录会话补造。
+ * AI用途：核查应用选择使用的正式键及目录返回的可选元数据。
+ */
 /** 应用目录 GetData 请求头 x-FormKey 固定值。 */
 export const LOWCODE_APPLICATION_CATALOG_FORM_KEY = '7AB874097A1E8711A42FD845939A6E05'
 

@@ -70,4 +70,32 @@ describe('platform login public scenario', () => {
     const altered = new ScenarioViewConfig(resource.scenarioId, text.replace('"platform:login"', '"platform:other"'))
     expect(() => createPlatformAuthBindings({config: altered, resource: auth, assertCurrent: () => undefined})).toThrow('PLATFORM_AUTH_BINDING')
   })
+
+  it.each(['catalog', 'login'])('keeps %s bindings within one public scenario instance', async first => {
+    await stubHost(text)
+    const input = {name: 'platformLogin', scenarioId: resource.scenarioId, assertCurrent: () => undefined} as const
+    const a = await loadLowcodePublicScenario(input)
+    const b = await loadLowcodePublicScenario(input)
+    try {
+      const auth = new PlatformAuthResource({platform: lowcodeApi.platform, assertCurrent: input.assertCurrent})
+      const config = new ScenarioViewConfig(resource.scenarioId, text)
+      const bindings = createPlatformAuthBindings({config, resource: auth, assertCurrent: input.assertCurrent})
+      const catalog = bindings.projectionBindings['EnterpriseCatalog']!
+      const login = bindings.commandBindings['platform:login']!
+      const source = a.getView('EnterpriseCatalog')!
+      const command = a.getView('LoginRequest')!
+      if (first === 'catalog') catalog(source)
+      else login(command)
+      expect(() => login(b.getView('LoginRequest')!)).toThrow('PLATFORM_AUTH_BINDING')
+      expect(() => catalog(b.getView('EnterpriseCatalog')!)).toThrow('PLATFORM_AUTH_BINDING')
+      expect(() => login(command)).not.toThrow()
+      expect(() => catalog(source)).not.toThrow()
+      a.destroy()
+      expect(() => catalog(source)).toThrow('PLATFORM_AUTH_BINDING')
+      expect(() => login(b.getView('LoginRequest')!)).toThrow('PLATFORM_AUTH_BINDING')
+    } finally {
+      if (!a.destroyed) a.destroy()
+      b.destroy()
+    }
+  })
 })

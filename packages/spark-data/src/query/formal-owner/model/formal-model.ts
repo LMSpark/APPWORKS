@@ -1,6 +1,13 @@
+/**
+ * @module @spark-appworks/spark-data:query/formal-owner/model/formal-model
+ * 职责：描述正式模型、字段、来源及投影所需的登记信息。
+ * 边界：模型名称和来源标识不能代替行身份或本次查询许可。
+ * AI用途：核对来源字段怎样映射到正式字段及视图投影。
+ */
 import type { DataViewFieldProjection, TableResourceType } from '../../../types'
 import type { DataViewFilterValueFunction } from '../../filter/data-view-filter-contract'
 
+/** 所属模型中的正式字段、规范名、主键标记、输出属性和原始声明。 */
 export type FormalModelField = Readonly<{
   id: string
   modelId: string
@@ -17,12 +24,14 @@ export type FormalModelField = Readonly<{
   raw: Readonly<Record<string, unknown>>
 }>
 
+/** 来源输入的登记标识、名称及可选的取值函数。 */
 export type DataSpaceSourceInputBinding = Readonly<{
   id: string
   name: string
   valueFunction?: DataViewFilterValueFunction
 }>
 
+/** 正式模型与来源、主键、字段清单及来源输入的绑定信息。 */
 export type FormalModelDescriptor = Readonly<{
   id: string
   metaName: string

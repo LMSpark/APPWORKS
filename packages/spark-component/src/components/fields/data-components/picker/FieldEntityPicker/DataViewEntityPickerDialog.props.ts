@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-component:components/fields/data-components/picker/FieldEntityPicker/DataViewEntityPickerDialog.props
+ * 职责：声明具名候选视图、标准字段与所选原行的核验能力。
+ * 边界：只约定选择窗口输入输出，不执行查询或保存。
+ * AI用途：配置候选来源和回填字段时核对所需字段及原行证明。
+ */
 import type {DataView, SparkNode} from '@spark-appworks/spark-data'
 
 /** Proof of the selected original row, reusable while its formal candidate query remains current. */

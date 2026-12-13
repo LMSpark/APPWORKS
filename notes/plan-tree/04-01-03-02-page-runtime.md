@@ -1,0 +1,51 @@
+# 04-01-03-02 装载两类页面
+
+[04-01-03 页面交付包](04-01-03-page-delivery.md) · [合同与依赖](04-01-03-page-delivery.md#责任与前置) · [节点标准](../../docs/architecture/appworks-project-planning/README.md#节点格式)
+
+[工作内容](#工作内容) · [现状与建设计划](#现状与建设计划) · [验收标准](#验收标准)
+
+## 目标与边界
+
+实现两类页面的来源解析、实例装载、组件编排与输出处理。发起页能接收声明允许的结果和引用。
+
+## 责任与前置
+
+**页面发布负责人** 牵头。已核页面版本和调用范围。先按上级合同核对依赖和适用版本。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 04-01-03-02-01 <a id="04-01-03-02-01"></a> | 解析正式来源 | 页面描述、版本和发布证明 | 分别核 Vue 正式登记与配置页三文件，场景配置按共享来源取 | 宿主和调用模型得到一致描述 | 预览当发布或混版装载 |
+| 04-01-03-02-02 <a id="04-01-03-02-02"></a> | 接收调用 | 已核参数、场景与视图声明 | 绑定本次视图，静态页零请求，缺可选依赖只停相关区块 | 组件获得实例内的参数和数据 | 缺必需视图仍能提交 |
+| 04-01-03-02-03 <a id="04-01-03-02-03"></a> | 布局与事件 | 布局、属性、字段、事件及动作规则 | 按实例装配组件、样式和必要脚本，记录真实触发对象 | 动作收到本次选择与输入 | 复用上次实例状态 |
+| 04-01-03-02-04 <a id="04-01-03-02-04"></a> | 重核与交付 | 确认前后目标、视图和许可 | 目标变化停止派发，经视图办理获准动作，区分结果及回读 | 发起页按声明接收结果或正式引用 | 改用当前行静默提交 |
+| 04-01-03-02-05 <a id="04-01-03-02-05"></a> | 取消与退出 | 未提交编辑、已发请求和实例 | 撤本地编辑并释放监听，保留已发事项对应 | 接续人只核原操作 | 页面退出被当作正式回滚 |
+
+## 交付与接收
+
+实现分工见[当前实现与差距](../../docs/architecture/code-map/README.md#project-p06)。先由本项目验证同一应用的配置页和 Vue 页，再由[04-03 页面动作、回传与退出](04-03-actions.md)接收。核对实际调用的版本、输入、结果及下游使用。
+
+### 现状与建设计划
+
+现有协作包为[spark-app](00-appworks-plan.md#package-spark-app)、[spark-component](00-appworks-plan.md#package-spark-component)、[spark-data](00-appworks-plan.md#package-spark-data)、[spark-project-model](00-appworks-plan.md#package-spark-project-model)。由应用模型提供调用，应用壳管理装载，组件负责渲染，数据空间负责执行。先验证两类来源，再以同次动作和退出结果验收。 [判断口径](00-appworks-plan.md#从现有包查建设计划)
+
+| 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
+| --- | --- | --- | --- | --- |
+| [04-01-03-02-01](#04-01-03-02-01) 解析正式来源 | 有工具发布清单检查、运行池和原生页会话。[page-tool-publication.ts 186](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L186)、[page-runtime-pool.ts 465](../../packages/spark-app/src/router/page-runtime-pool.ts#L465)、[native-page-runtime-session.ts 71](../../packages/spark-app/src/router/native-page-runtime-session.ts#L71) | 验证复用 | 原生页来源与配置页发布证明不能通用 | 分别核真实 Vue 登记和配置三文件及共享场景的版本，混版拒载 |
+| [04-01-03-02-02](#04-01-03-02-02) 接收调用 | 模型核主场景并按键解析视图，运行池构造实例。[runtime-page.ts 115](../../packages/spark-project-model/src/page/runtime-page.ts#L115)、[runtime-page.ts 314](../../packages/spark-project-model/src/page/runtime-page.ts#L314)、[page-runtime-pool.ts 510](../../packages/spark-app/src/router/page-runtime-pool.ts#L510) | 验证复用 | 零场景、可选视图缺失及必需项缺失须分验 | 静态页核零请求，可选缺项只停区块，必需项缺失不提交 |
+| [04-01-03-02-03](#04-01-03-02-03) 布局与事件 | 渲染器管理加载状态，动作执行器识别保存动作。[SparkPageRenderer.vue 324](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L324)、[register-renderers.ts 244](../../packages/spark-component/src/components/register-renderers.ts#L244)、[action-executor.ts 489](../../packages/spark-component/src/page/actions/action-executor.ts#L489) | 验证复用 | 双实例脚本、样式与事件的释放范围待验 | 在一页重载布局，另一页继续编辑，检查监听、状态与样式 |
+| [04-01-03-02-04](#04-01-03-02-04) 重核与交付 | 确认后执行后续动作，保存经数据集核分项结果。[action-data.ts 800](../../packages/spark-component/src/page/actions/action-data.ts#L800)、[action-data.ts 810](../../packages/spark-component/src/page/actions/action-data.ts#L810)、[action-executor.ts 169](../../packages/spark-component/src/page/actions/action-executor.ts#L169)、[action-executor.ts 171](../../packages/spark-component/src/page/actions/action-executor.ts#L171) | 补齐功能 | 确认到派发之间需要核原对象、真实改项及许可变化 | 分别换行、撤权、关闭弹窗，符合条件才发一次，并按原键返回结果 |
+| [04-01-03-02-05](#04-01-03-02-05) 取消与退出 | 配置和原生路径都有释放动作，本地可撤编辑。[runtime-page.ts 341](../../packages/spark-project-model/src/page/runtime-page.ts#L341)、[native-page-runtime-session.ts 96](../../packages/spark-app/src/router/native-page-runtime-session.ts#L96)、[action-data.ts 858](../../packages/spark-component/src/page/actions/action-data.ts#L858) | 验证复用 | 撤编辑、已派发和回读失败需分开接续 | 分别在提交前后退出，接收人只核已发原次，不重发 |
+
+## 验收标准
+
+2026-12-13 第三十一批（页面运行，1 批）核内容变更通知与请求结果。一个订阅异常不得阻断其他订阅、阻止有效派发或改写原次结果；派发前释放不得启动请求。 四项反例转绿，包内 347 项通过，跨层运行时 53 项与预览 17 项通过。
+
+配置查询页打开 Vue 分派页。测试静态零请求、缺可选视图及确认后目标变化。分别检查新开、取消和已发后退出。
+
+让当前行停在另一条记录，再从工单 K 的行按钮发起确认。确认后、实际派发前换目标或撤权，旧确认不得办理新目标。重核失败零派发，原次已发则只核验原次。
+
+## 异常与恢复
+
+混版时只停受影响页面。退出后原操作继续核验，原调用失效不得向新页面回填。

@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:core/data-field-member
  * 职责：JSON 源字段内单个成员的严格定位、读取与合并写回。
  * 边界：只计算源字段的新值，不读写 DataView、不判断权限；编辑、取消、权限和保存差异仍沿源字段。
+ * AI用途：定位嵌套成员读写失败的路径，确认合并时保留同一源字段的其他成员。
  */
 import {canonicalSaveRecoveryValue} from './save-recovery-evidence'
 
@@ -20,6 +21,7 @@ export type DataFieldMemberRef = Readonly<{
 }>
 /** 一次成员写入；value 为 undefined 时移除对象成员。 */
 export type DataFieldMemberEdit = DataFieldMemberRef & Readonly<{value: unknown}>
+/** 严格成员路径可继续向下定位的对象或数组容器。 */
 type MemberContainer = Record<string, unknown> | unknown[]
 
 function isContainer(value: unknown): value is MemberContainer {

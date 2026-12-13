@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-view/data-view-save-resolution
+ * 职责：表达原次核验后的逐视图状态和数据集汇总。
+ * 边界：仅包含入口时已有的待核验提交，部分确认不表示跨来源事务成功。
+ * AI用途：选择已确认、未应用和未知结果各自的恢复分支。
+ */
 /** 一个原视图提交的核验结果；unknown保留原捕获，error为本次或原核验失败。 */
 export type DataViewSaveResolution = Readonly<{
   /** 本DataSet内原视图所属表键，用于定位，不冒充正式模型名称。 */

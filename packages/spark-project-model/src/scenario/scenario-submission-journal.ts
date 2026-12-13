@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-project-model:scenario/scenario-submission-journal
  * 职责：保存文件owner在派发前捕获的原文和写前基线，供重开后只读核验。
  * 边界：本地恢复审计，不是服务器请求回执、权限缓存或业务草稿真源；不重放写入。
+ * AI用途：恢复时按所属分区与场景读取原次记录，比对原文后再确认结果，禁止将本地编号作为服务端凭据。
  */
 import {ScenarioViewConfig} from './scenario-view-config'
 import {isRecord} from '@spark-appworks/spark-utils'

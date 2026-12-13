@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:strategies/request/mixed-structural-drafts
+ * 职责：在回读候选行集中核对新增、删除及行键冲突。
+ * 边界：不按同名字段或第一条记录推断行身份，冲突时拒绝合并。
+ * AI用途：检查正式行键是否唯一，以及结构变更能否随回读结果一起接纳。
+ */
 import type {DataView} from '../../data-view/data-view'
 import {sameQueryReplacementValue} from '../../data-view/data-view-query-replacement'
 import type {DataViewChildCreateProof, DataViewQueryResult, DataViewQueryRow} from '../../data-view/data-view-query-save-types'
@@ -6,6 +12,7 @@ import type {DataRow} from '../../types'
 import {rebaseChildCreateProof} from '../query/new-row-delegate'
 import type {QueryRequestHost} from './query-request-host'
 
+/** 按原始类型区分的数字或字符串行键。 */
 type RowId = string | number
 type CreateDraft = Readonly<{
   id: RowId
@@ -18,7 +25,9 @@ type CreateDraft = Readonly<{
   values: unknown
 }>
 type DeleteDraft = Readonly<{id: RowId; original: DataViewQueryRow; snapshot: DataRow; values: DataRow}>
+/** 回读结果、候选行和按正式行键建立的位置索引。 */
 type CandidateRows = Readonly<{context: DataViewQueryResult; rows: DataRow[]; positions: Map<RowId, number>}>
+/** 结构草稿合入后的候选行集和本地应用、还原操作。 */
 type StructuralPublication = Readonly<{rows: DataRow[]; apply(): void; restore(): void}>
 
 export function mixedDraftError(reason: string): DataViewUnsavedChangesError {
@@ -54,6 +63,7 @@ function formalKeyCounts(context: DataViewQueryResult): Map<string, number> {
 
 /** 原查询下尚未提交的新增与删除。验证整个集合后才和新行一起发布。 */
 export class MixedStructuralDrafts {
+  /** 保存待核对的结构变化与来源，供候选行集装配时复核。 */
   private constructor(
     private readonly host: QueryRequestHost,
     private readonly origin: DataViewQueryResult,

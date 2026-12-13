@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/model-source/source/model-source-design-validation
+ * 职责：检查来源配置、迁移和移除对设计会话的影响。
+ * 边界：验证配置与变更条件，不代替模型命令提交。
+ * AI用途：设计保存前按来源变更类型选择校验，移除来源时检查仍存的依赖。
+ */
 import * as SparkData from '@spark-appworks/spark-data'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'

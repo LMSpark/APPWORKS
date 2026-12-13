@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/project/project-gateways
  * 职责：装配项目工作区的蓝图、正式引用和场景文件与历史网关。
+ * 边界：仅连接宿主能力，不替页面保存业务行。
+ * AI用途：为项目工作区接入正式蓝图、引用和场景历史时在此装配网关。
  */
 import { formatFileSnapshotName } from '@/platform-adapters/api/design/lowcode-file-identity'
 import { FileMutationNotDispatchedError, hasFileMutationMayHaveApplied } from '@/platform-adapters/api/design/file-mutation-state'

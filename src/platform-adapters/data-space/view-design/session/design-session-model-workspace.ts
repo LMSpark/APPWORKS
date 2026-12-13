@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-model-workspace
+ * 职责：管理模型、数组及结构变更的编辑句柄。
+ * 边界：每项变更沿原会话办理，不跨模型借用编辑状态。
+ * AI用途：发起改名或删除前检查当前模型是否仍有未决编辑。
+ */
 import type * as SparkData from '@spark-appworks/spark-data'
 import { type ArrayEditHandle, createArrayHandle, createArrayHost } from '../../model-source/array/array-session'
 import { createModelEditHandle, createModelEditHost, type ModelEditSession } from '../../model-source/model/model-edit-session'
@@ -9,6 +15,7 @@ import type { DesignSessionState } from './design-session-state'
 import type { DesignSessionValidation } from './design-session-validation'
 import type { ViewDesignOptions } from '../view-design-types'
 
+/** 按目标模型管理编辑句柄和设计状态失效的宿主。 */
 export type DesignSessionModelWorkspaceHost = Readonly<{
   targetId: string
   metadataDataSet: SparkData.DataSet

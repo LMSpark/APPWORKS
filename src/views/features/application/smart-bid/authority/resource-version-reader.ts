@@ -33,19 +33,21 @@ function isHistoryView(view:DataView){
   view.queryConfig.allPages===true&&hasContentScopeCondition(view,'resourceId',{Type:'GetInputParam',ParamName:'resourceId'})
 }
 
-async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[0],resourceId:string){
+async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[0],resourceId:string,loaded = false){
  const {runtime,scenarioId}=host
  const dataViewKey=buildDataViewKey(model,'versionHistory',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!isHistoryView(view)||view.hasEditingChanges())throw Error(error)
  assertRegistrationViewRefreshable(view,error)
- view.queryContext={...view.queryContext,resourceId}
+ if(!loaded)view.queryContext={...view.queryContext,resourceId}
  const assertScope=()=>{
   host.assertCurrent()
   if(runtime.resolveView(dataViewKey)!==view||!isHistoryView(view)||view.loadingError||view.hasEditingChanges()||
    view.queryContext['resourceId']!==resourceId)throw Error(error)
  }
- const refreshed=await view.requestRefresh({defer:false})
- if(refreshed.refreshStatus!=='read')throw Error(error)
+ if(!loaded){
+  const refreshed=await view.requestRefresh({defer:false})
+  if(refreshed.refreshStatus!=='read')throw Error(error)
+ }
  assertScope()
  if(!view.isCompleteResult())throw Error('BID_RESOURCE_HISTORY_INCOMPLETE')
  const assertResult=view.captureReadResult(),knownVersions=new Set<string>()
@@ -112,6 +114,8 @@ export function createBidResourceVersionHost<Runtime extends Pick<PageRuntime,'r
   }
   assertCurrent()
   if(name==='bid.resources.readHistory'&&Object.keys(input).length===0)return readHistory({...host,runtime,assertCurrent},resourceId)
+  if(name==='bid.resources.readHistory'&&Object.keys(input).length===1&&input['useLoadedResult']===true)
+   return readHistory({...host,runtime,assertCurrent},resourceId,true)
   if(name!=='bid.resources.readVersion'||Object.keys(input).length!==1||!identity(input['version']))throw Error(error)
   return readVersion({...host,runtime,assertCurrent},{resourceId,version:input['version']})
  }}

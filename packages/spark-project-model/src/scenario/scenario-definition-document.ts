@@ -45,6 +45,7 @@ export class ScenarioDefinitionDocument {
   private readonly baseline: ScenarioViewConfig
   private readonly definitions: readonly DefinitionView[]
 
+  /** 绑定场景基线与本次定义视图，监听查询和提交变化以识别已失效的编辑文档。 */
   private constructor(options: DocumentOptions) {
     const {dataSet, scenarioId, baseline, definitions, persisted} = options
     this.dataSet = dataSet; this.scenarioId = scenarioId; this.baseline = baseline; this.definitions = definitions

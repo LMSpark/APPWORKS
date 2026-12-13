@@ -10,6 +10,7 @@ import { CLASS_MODEL_TOOL_NAMES, type AiRuntimeApiMetadataJson } from '../../cla
 import { AiAgentToolCheck, AiAgentToolResult } from '../tool-runtime'
 import type { AiAgentRuntimeContext } from './scope-types'
 
+/** 从完成工具参数解析出的成功标记及工作摘要。 */
 type ParsedAgentCompleteArgs = Readonly<{
   ok: true
   summary: string
@@ -18,8 +19,10 @@ type ParsedAgentCompleteArgs = Readonly<{
   result: AiAgentToolResult<JsonValue>
 }>
 
+/** 由业务实例提供的完成方法，返回值交给完成结果解析器。 */
 type AgentCompleteMethod = (...args: readonly unknown[]) => unknown
 
+/** 绑定原业务实例、完成方法、调用上下文与本次摘要的调用参数。 */
 type CallAgentCompleteMethodCommand<T> = Readonly<{
   instance: T
   method: AgentCompleteMethod
@@ -28,6 +31,7 @@ type CallAgentCompleteMethodCommand<T> = Readonly<{
   summary: string
 }>
 
+/** 完成校验需要重新定位模型知识时使用的根类型和元数据。 */
 export type AgentCompleteKnowledgeRecoveryContext = Readonly<{
   rootKind: string
   metadata?: AiRuntimeApiMetadataJson

@@ -8,17 +8,18 @@ export const applicationOwnerPickerKey = buildDataViewKey('Base_UserInfo', 'appl
 const lookupKey = buildDataViewKey('Base_UserInfo', 'applicationOwnerByKey', PERSON_SCENARIO)
 const fields = ['rowid', 'UserName']
 
-type Candidate = Readonly<{id: string | number; label: string; assertCurrent: () => void}>
+/** personKey 是 Base_UserInfo.ID，id 是负责人关系保存的 rowid。 */
+type Candidate = Readonly<{personKey: string | number; id: string | number; label: string; assertCurrent: () => void}>
 
 function readCandidate(view: DataView, row: Readonly<DataRow>): Candidate {
   const primaryKey = view.primaryKey, key = view.getPkKey(row)
   const assertCurrent = view.captureReadRow(row, [...new Set([...fields, primaryKey])])
-  if (!isKey(key) || !Object.is(row[primaryKey], key)) throw Error('未能确认当前候选的正式行键')
+  if (primaryKey !== 'ID' || !isKey(key) || !Object.is(row[primaryKey], key)) throw Error('未能确认当前候选的正式行键')
   const id = row['rowid'], label = row['UserName']
   if (!isKey(id) || typeof label !== 'string' || !label.trim()) {
     throw Error('未能确认所选人员的身份与姓名')
   }
-  return {id, label, assertCurrent}
+  return {personKey: key, id, label, assertCurrent}
 }
 
 /** 选择和保存只持有当次查询的证明，负责人字段仍由原关系视图保存。 */
@@ -35,12 +36,12 @@ export class ApplicationOwnerCandidates {
 
   async choose(row: Readonly<DataRow>): Promise<Candidate> {
     const selected = readCandidate(this.picker, row)
-    const verified = await this.read(selected.id)
+    const verified = await this.read(selected.id, selected)
     selected.assertCurrent()
     return verified
   }
 
-  async read(id: unknown): Promise<Candidate> {
+  async read(id: unknown, expected?: Candidate): Promise<Candidate> {
     if (!isKey(id)) throw Error('负责人缺少正式人员引用')
     const view = this.lookup
     view.queryContext = {...view.queryContext, ownerCandidateId: id}
@@ -50,7 +51,11 @@ export class ApplicationOwnerCandidates {
       || row?.['rowid'] !== id || !view.isCompleteResult(1)) {
       throw Error('未能按原键读取唯一可用的负责人')
     }
-    return readCandidate(view, row)
+    const candidate = readCandidate(view, row)
+    if (expected && Object.is(expected.id, id) && !Object.is(expected.personKey, candidate.personKey)) {
+      throw Error('负责人引用已改指，请重新选择人员')
+    }
+    return candidate
   }
 }
 

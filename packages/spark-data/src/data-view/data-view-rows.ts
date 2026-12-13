@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:data-view/data-view-rows
+ * 职责：将外部记录转换为视图行并移除内部权限字段。
+ * 边界：公开行不携带原查询凭据，不能从界面数据重建授权。
+ * AI用途：定位服务行集形状与消费行字段不一致的问题。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 
 import type { DataRow } from '../types'

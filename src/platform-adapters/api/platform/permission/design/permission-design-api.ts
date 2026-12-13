@@ -1,4 +1,10 @@
 /**
+ * @module app:platform-adapters/api/platform/permission/design/permission-design-api
+ * 职责：读取功能标签、对象策略和授权配置，并准备设计变更。
+ * 边界：设计操作不能替代原行权限，准备命令不表示服务已写入。
+ * AI用途：定位授权规则维护所需的查询和变更前提。
+ */
+/**
  * 权限设计态只读 API：按 formKey 拉取功能标签、数据对象策略与对象授权快照。
  * 变更须走 {@link prepareMutation}，与 runtime 入口分离；无法解析的 granttype 记入 diagnostics。
  */
@@ -138,6 +144,7 @@ function objectGrant(row: Record<string, unknown>): PermissionObjectGrant {
 export class PermissionDesignApi {
   private readonly reader: PermissionDesignReader
 
+  /** 接入设计配置读取与变更准备所需的服务客户端。 */
   public constructor(http: HttpClientBase) {
     this.reader = new PermissionDesignReader(http)
   }

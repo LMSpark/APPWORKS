@@ -1,5 +1,5 @@
 import {vi} from 'vitest'
-import {DataSet, DataSpaceApiError} from '@spark-appworks/spark-data'
+import {buildRuntimeDataSetPlanText, DataSet, DataSpaceApiError} from '@spark-appworks/spark-data'
 import {ScenarioDefinitionResource, type ProjectBlueprintTreeNodeData, type ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
 import metadataConfig from '../../../config/pages/data-platform/data-space-design/pagedata.json'
@@ -257,4 +257,41 @@ export async function selectPreviewNode(state:ReturnType<typeof createDevStateWi
  if(target)node.navigation!.target=target
  previewCalls.set(node.nodeId, {target:node.navigation!.target!,main:'',publish})
  state.project.replaceBlueprintChildren([node]);await state.selectNode(node)
+}
+
+export function scenario(scenarioId: string) {
+ return DataSet.fromJson({scenarioId, tables:{Internal:{
+  modelBinding:{modelId:'orders-model', modelName:'Orders'},
+  columns:[{name:'id', type:'string', isPrimaryKey:true}], views:{default:{}},
+ }}})
+}
+
+export function configurePagedataAssembly() {
+ const assembled: DataSet[] = []
+ previewLoad.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
+  const dataSet = scenario(scenarioId)
+  assembled.push(dataSet)
+  return {dataSet}
+ })
+ return assembled
+}
+
+export function configurePublicationSources(kind: string) {
+ const createPlan = (scenarioId: string) => buildRuntimeDataSetPlanText({
+  scenarioId, space:{rowid:scenarioId, Name:scenarioId, Type:'数据源'},
+  models:[{rowid:'orders-model', Name:'Orders', Type:'数据库表', OutputType:'Table', IsBusiness:1, IsBusinessMain:1}],
+  fields:[{rowid:'orders-id', dataModelId:'orders-model', type:'dataModel', Name:'id', FieldType:'varchar', IsOutput:1, IsPKey:1}],
+  relations:[], scenarioConfig:{scenarioId, tables:{Orders:{
+   modelBinding:{modelId:'orders-model', modelName:'Orders'}, views:{default:{}},
+  }}},
+ })
+ const sources = new Map([['scene', createPlan('scene')], ['extra', createPlan('extra')]])
+ if (kind === 'Dataset Plan') readPlan.mockImplementation(async (fileName: string) => sources.get(fileName.replace('.dataset.json', '')))
+ const assembled = configurePagedataAssembly()
+ assemblePlan.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
+  const dataSet = scenario(scenarioId)
+  assembled.push(dataSet)
+  return dataSet
+ })
+ return {assembled, sources}
 }

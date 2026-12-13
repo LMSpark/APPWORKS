@@ -1,10 +1,12 @@
+/**
+ * @module @/platform-adapters/api:platform/resources/shared/http-record-guards
+ * 职责：校验宿主服务返回的记录形状并提取正式响应。
+ * 边界：只判定协议结构，不推断业务保存是否成功。
+ * AI用途：定位非对象响应和字段类型异常。
+ */
 import { isRecord, requestAjaxResult, type HttpClientBase, type RequestConfig } from '@spark-appworks/spark-utils'
 import { LowcodeApiError } from '../../../core/lowcode-api-error.js'
 
-/**
- * @module @/platform-adapters/api:platform/resources/shared/http-record-guards
- * 设计资源 HTTP 响应解包与对象校验（无 type assertion）。
- */
 
 /** 旧Ajax应答已明确拒绝写入，不能当作传输结果未知。 */
 export class DesignResourceRejection extends Error {}

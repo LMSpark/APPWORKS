@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query-save/query-save-receipt-delegate
  * 职责：校验查询保存回执与提交的对应关系，并把已确认回执接纳回本视图（行、基线、选择、编辑覆盖）。
  * 边界：不派发保存、不决定未确认状态；对 DataView 共享私有状态的写入只经宿主的窄写入方法。
+ * AI用途：核对回执行与提交行的对应关系，检查接纳结果时如何保留提交后的编辑。
  */
 
 import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
@@ -14,6 +15,7 @@ import { rememberDetachedCreateDraft } from './detached-create-drafts'
 
 /** 查询保存回执的校验与接纳委托。 */
 export class QuerySaveReceiptDelegate {
+  /** 配对原视图与其捕获委托，依据相同的行身份和基线校验回执。 */
   constructor(private readonly host: QuerySaveHost, private readonly capture: QuerySaveCaptureDelegate) {}
 
   validateQuerySaveReceipt(command: DataViewQuerySaveAcceptance, detached = false): void {

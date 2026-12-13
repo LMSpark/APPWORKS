@@ -2,6 +2,7 @@
 @module app:views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result
 职责：按已确认提交中的正式关系键核对当前可读关系。
 边界：分别消费申请方和审核方的正式视图，保持各自的原执行范围及目标。
+AI用途：按原关系键核对决定或申请结果，区分审核方所在企业和被审核企业。
 -->
 <template>
   <RendererSection class="app-auth-submission-result" :title="title" :bordered="false" :grid-columns="1"
@@ -61,7 +62,8 @@ async function read(): Promise<void> {
     assertScope()
     if (id === undefined) return
     if (!view || view.primaryKey !== 'id') throw Error('缺少正式申请关系查询')
-    view.queryContext = {entShortName: submission.entShortName, [review ? 'decisionRecordId' : 'recordId']: id}
+    const {enterpriseId} = readAppAuthSession()
+    view.queryContext = {...(review ? {} : {enterpriseId}), entShortName: submission.entShortName, [review ? 'decisionRecordId' : 'recordId']: id}
     assertScope()
     const result = await view.requestRefresh({defer: false})
     if (own !== generation) return
@@ -69,7 +71,7 @@ async function read(): Promise<void> {
     if (!result.success || result.refreshStatus !== 'read') throw view.loadingError ?? Error('申请关系读取未完成')
     const scope = decision
       ? {source_ent: decision.entShortName, enterprise_id: decision.targetEnterpriseId, ent_shortname: decision.targetEntShortName}
-      : {ent_shortname: submission.entShortName}
+      : {enterprise_id: enterpriseId, ent_shortname: submission.entShortName, ...('requestUpdate' in submission ? {source_ent: submission.sourceEnt} : {})}
     const {row, assertRow} = verifyAppAuthRelationRead(view, {id, fields: {...scope, app_id: submission.appId, request_type: 'REQUEST'}})
     view.setCurrentRow(row)
     assertScope(); assertRow()

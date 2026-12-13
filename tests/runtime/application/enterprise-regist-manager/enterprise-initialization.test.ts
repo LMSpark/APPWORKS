@@ -114,6 +114,30 @@ it.each([
  const f=await fixture(configure)
  await expect(f.command.addRow({enterpriseId})).rejects.toThrow(code);expect(f.command.rows).toEqual([]);expect(f.http.posts).toEqual([])
 })
+it('blocks another visible enterprise with the same submission name before staging', async () => {
+ const f = await fixture(http => {http.enterprises[1]!.ShortName = ' acme '})
+ await expect(f.command.addRow({enterpriseId:'E1'})).rejects.toThrow('简称冲突')
+ expect(f.http.posts).toEqual([])
+})
+it('checks for new name conflicts again before dispatch', async () => {
+ const f = await fixture()
+ await f.command.addRow({enterpriseId:'E1'})
+ f.list.rows[1]!['ShortName']='acme'
+ await expect(f.save()).rejects.toThrow('简称冲突')
+ expect(f.http.posts).toEqual([])
+})
+it('keeps a renamed admission pending until the original target matches again', async () => {
+ const f = await fixture(http => {http.completeOnPost=false})
+ await f.command.addRow({enterpriseId:'E1'})
+ await expect(f.save()).rejects.toThrow('尚未变为已入驻')
+ f.http.enterprises[0]={rowid:'E1',ShortName:'other',CheckState:'1'}
+ await expect(f.save()).rejects.toThrow('原企业英文简称')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ f.http.enterprises[0].ShortName='acme'
+ await f.save()
+ expect(f.http.posts).toHaveLength(1)
+})
+
 it('rejects a source changed after capture before dispatch',async()=>{
  const f=await fixture();await f.command.addRow({enterpriseId:'E1'});f.list.rows[0]!['ShortName']='other'
  await expect(f.save()).rejects.toThrow(/DATA_VIEW_READ_ROW|ENTERPRISE_INIT/);expect(f.http.posts).toEqual([])

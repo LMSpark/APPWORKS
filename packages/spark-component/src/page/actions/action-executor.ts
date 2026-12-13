@@ -76,6 +76,7 @@ function executeShowMessage(desc: ShowMessageAction, ctx: ActionExecutionContext
 }
 
 type HostCommandInputContext=Readonly<{
+ pageInputs: Readonly<Record<string, unknown>> | undefined
  query:Readonly<Record<string,unknown>>
  scope:ActionExecutionScope|undefined
  dataSource:DataView|null|undefined
@@ -96,6 +97,12 @@ function resolveHostCommandInput(value:unknown,context:HostCommandInputContext):
  if(Array.isArray(value))return value.map(item=>resolveHostCommandInput(item,context))
  if(!isRecord(value))return value
  const record=value
+ if(Object.hasOwn(record, '$pageInput')) {
+  const key = record['$pageInput']
+  if(typeof key !== 'string' || !key.trim() || Object.keys(record).length !== 1
+    || !context.pageInputs || !Object.hasOwn(context.pageInputs, key)) throw Error('host-command 页面参数无效或缺失')
+  return context.pageInputs[key]
+ }
  if(typeof record['$route']==='string') {
   const selected=context.query[record['$route']] ?? record['default']
   if(record['parse']==='json') {
@@ -152,7 +159,7 @@ async function executeAlert(desc: ShowAlertAction, ctx: ActionExecutionContext):
  * - 确认分支的结果决定外层成功续接。取消分支独立执行。
  */
 async function executeConfirm(input: ConfirmExecutionInput): Promise<boolean> {
-  const { desc, ctx, scope, eventArgs, control } = input
+  const { desc, ctx, options } = input
   const ps = ctx.getPageService()
   if (!ps) return false
 
@@ -160,7 +167,6 @@ async function executeConfirm(input: ConfirmExecutionInput): Promise<boolean> {
   if (desc.confirmType) opts.type = desc.confirmType
 
   const confirmed = await ps.showConfirm(desc.message, desc.title ?? '确认', opts)
-  const options = childActionOptions(scope, eventArgs, control)
   if (confirmed) {
     return desc.onConfirm ? runActionDescriptor(desc.onConfirm, ctx, options) : true
   }
@@ -231,20 +237,23 @@ export type ActionExecutionOptions = {
   /** 执行作用域（行内动作注入的当前行 + formApi 等） */
   scope?: ActionExecutionScope}
 
+// 同一次确认链沿用最初的路由值，宿主命令只复核实际引用的键。
+type ChainOptions = ActionExecutionOptions & {
+  confirmedRow?: () => void
+  confirmedQuery?: Readonly<Record<string, unknown>>
+}
+
 type ConfirmExecutionInput = {
   desc: ShowConfirmAction
   ctx: ActionExecutionContext
-  scope: ActionExecutionScope | undefined
-  eventArgs: unknown[] | undefined
-  control: ActionExecutionControl | undefined
+  options: ChainOptions
 }
 
 type DispatchActionInput = {
   descriptor: ActionDescriptor
   ctx: ActionExecutionContext
-  scope: ActionExecutionScope | undefined
-  eventArgs: unknown[] | undefined
-  control: ActionExecutionControl | undefined}
+  options: ChainOptions
+}
 
 /**
  * 执行单个 action descriptor（单一真源入口）。
@@ -269,8 +278,9 @@ export async function executeActionDescriptor(
 async function runActionDescriptor(
   descriptor: ActionDescriptor,
   ctx: ActionExecutionContext,
-  options: ActionExecutionOptions,
+  options: ChainOptions,
 ): Promise<boolean> {
+  const next: ChainOptions = { ...options }
   const { eventArgs, scope } = options
   const control = options.control ?? extractActionExecutionControl(eventArgs)
 
@@ -283,7 +293,14 @@ async function runActionDescriptor(
 
     if (descriptor.cancelDefault && control) control.cancel = true
 
-    const completed = await dispatchAction({ descriptor, ctx, scope, eventArgs, control })
+    if (control) next.control = control
+    if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
+      next.confirmedQuery = snapshotRouteQuery(ctx)
+    }
+    if (descriptor.action === 'confirm' && !next.confirmedRow && scope?.row) {
+      next.confirmedRow = captureHostRow(ctx, scope)
+    }
+    const completed = await dispatchAction({ descriptor, ctx, options: next })
     if (!completed) return false
   } catch (error) {
     handleTopLevelError(descriptor, ctx, error)
@@ -291,7 +308,7 @@ async function runActionDescriptor(
   }
 
   return descriptor.then
-    ? runActionDescriptor(descriptor.then, ctx, childActionOptions(scope, eventArgs, control))
+    ? runActionDescriptor(descriptor.then, ctx, next)
     : true
 }
 
@@ -407,18 +424,6 @@ function readUnknownActionName(value: unknown): string {
   return 'unknown'
 }
 
-function childActionOptions(
-  scope: ActionExecutionScope | undefined,
-  eventArgs: unknown[] | undefined,
-  control: ActionExecutionControl | undefined,
-): ActionExecutionOptions {
-  const options: ActionExecutionOptions = {}
-  if (eventArgs !== undefined) options.eventArgs = eventArgs
-  if (control !== undefined) options.control = control
-  if (scope !== undefined) options.scope = scope
-  return options
-}
-
 /**
  * 顶层错误处理：捕获执行器抛出的异常，组合 errorMessage 文案后通过 notifier 展示。
  * 同时在开发模式下打 warn 日志，生产环境不额外上报。
@@ -449,12 +454,13 @@ function handleTopLevelError(
  * 新增动作类型时：1) 在 action-types.ts 添加类型；2) 在此处添加 case；3) 在 action-data.ts 实现执行器。
  */
 async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
-  const { descriptor, ctx, scope, eventArgs, control } = input
+  const { descriptor, ctx, options } = input
+  const { scope, eventArgs } = options
   switch (descriptor.action) {
     case 'show-message':
       return executeShowMessage(descriptor, ctx)
     case 'confirm':
-      return executeConfirm({ desc: descriptor, ctx, scope, eventArgs, control })
+      return executeConfirm({ desc: descriptor, ctx, options })
     case 'alert':
       return executeAlert(descriptor, ctx)
     case 'navigate':
@@ -494,39 +500,47 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         }
       }
       assertResultView()
-      const querySnapshotSource=ctx.getRouteQuery?.()??{}
+      const pageInputs = ctx.getPageInputs?.()
+      const querySnapshotSource=options.confirmedQuery ?? snapshotRouteQuery(ctx)
+      const routeKeys=new Set<string>()
+      collectHostCommandRouteKeys(descriptor.input,routeKeys)
+      collectHostCommandRouteKeys(descriptor.methodArgs,routeKeys)
+      const routeSnapshot=Object.fromEntries(Array.from(routeKeys).map(key=>[key,querySnapshotSource[key]]))
+      const checkRow = usesHostRow(descriptor.input) || usesHostRow(descriptor.methodArgs)
+        ? options.confirmedRow ?? captureHostRow(ctx, scope) : undefined
+      const assertInputsCurrent=()=>{
+       if (ctx.getPageInputs?.() !== pageInputs) throw Error('host-command 页面参数已失效')
+       checkRow?.()
+       const current=ctx.getRouteQuery?.()??{}
+       for(const [key,value] of Object.entries(routeSnapshot)) {
+        if(!sameRouteValue(current[key], value))throw Error('host-command 路由输入已失效')
+       }
+      }
+      if (descriptor.prompt) assertInputsCurrent()
       const pageService=ctx.getPageService()
       const promptValue=descriptor.prompt
         ? await pageService?.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入')
         : undefined
       if (descriptor.prompt && !promptValue) return false
       const inputContext:HostCommandInputContext={
-       query:querySnapshotSource,scope,
+       pageInputs,query:querySnapshotSource,scope,
        dataSource:ctx.getDataSource?.()??null,
        promptValue:promptValue??undefined,
       }
-      const routeKeys=new Set<string>()
-      collectHostCommandRouteKeys(descriptor.input,routeKeys)
-      collectHostCommandRouteKeys(descriptor.methodArgs,routeKeys)
-      const routeSnapshot=Object.fromEntries(Array.from(routeKeys).map(key=>[key,inputContext.query[key]]))
-      const assertRouteCurrent=()=>{
-       const current=ctx.getRouteQuery?.()??{}
-       for(const [key,value] of Object.entries(routeSnapshot)) {
-        if(current[key]!==value)throw Error('host-command 路由输入已失效')
-       }
-      }
+      assertInputsCurrent()
       const commandInput=resolveHostCommandInput(descriptor.input,inputContext)
+      const args=descriptor.resultMethod
+        ? (descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext)) : []
       assertResultView()
       let result=await ctx.invokeHostCommand(descriptor.command,commandInput)
-      assertRouteCurrent()
+      assertInputsCurrent()
       assertResultView()
       const assertCurrent = result !== null && typeof result === 'object' && 'assertCurrent' in result
         ? result['assertCurrent'] : undefined
       if(typeof assertCurrent==='function')Reflect.apply(assertCurrent,result,[])
       if(descriptor.resultMethod) {
-       const args=(descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext))
        result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
-       assertRouteCurrent()
+       assertInputsCurrent()
        const methodAssert=result !== null && typeof result === 'object' && 'assertCurrent' in result
         ? result['assertCurrent'] : undefined
        if(typeof methodAssert==='function')Reflect.apply(methodAssert,result,[])
@@ -572,4 +586,41 @@ export function extractActionExecutionControl(
   const last: unknown = eventArgs[eventArgs.length - 1]
   if (isCancellableControl(last)) return last
   return undefined
+}
+
+// 路由的重复参数是有序标量数组。保留确认前的内容，允许路由器重建等值数组。
+function snapshotRouteQuery(ctx: ActionExecutionContext): Readonly<Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(ctx.getRouteQuery?.() ?? {}).map(([key, value]) =>
+    [key, Array.isArray(value) ? Object.freeze(Array.from<unknown>(value)) : value]))
+}
+
+function sameRouteValue(current: unknown, original: unknown): boolean {
+  if (!Array.isArray(original)) return current === original
+  return Array.isArray(current) && current.length === original.length
+    && original.every((value, index) => current[index] === value)
+}
+
+function usesHostRow(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(usesHostRow)
+  if (!isRecord(value) || typeof value['$route'] === 'string') return false
+  return value['$rowKey'] === true || value['$row'] === true || typeof value['$row'] === 'string'
+    || Object.values(value).some(usesHostRow)
+}
+
+// 只核触发行及所属视图。当前行可独立移动，同键重查不能沿用旧确认。
+function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined): () => void {
+  const row = scope?.row
+  const view = ctx.getDataSource?.()
+  const fields = view?.effectivePkFields ?? []
+  const values = fields.map(field => row?.[field])
+  const key = row && view && !view.destroyed ? view.getPkKey(row) : undefined
+  return () => {
+    if (!row || scope.row !== row || !view || view.destroyed || ctx.getDataSource?.() !== view
+      || key === undefined || view.getPkKey(row) !== key) throw Error('host-command 原行已失效')
+    const current = view.effectivePkFields
+    const membership = { present: false }
+    view.visitRowsDeep(item => { if (item === row) membership.present = true })
+    if (!membership.present || fields.length !== current.length
+      || fields.some((field, index) => field !== current[index] || row[field] !== values[index])) throw Error('host-command 原行已失效')
+  }
 }

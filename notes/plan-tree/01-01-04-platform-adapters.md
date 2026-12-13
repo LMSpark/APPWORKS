@@ -1,0 +1,47 @@
+# 01-01-04 平台服务适配包
+
+[01-01 企业开通与登录](01-01-access.md) · 包项目 · [项目合同 · platform-adapters](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p10)
+
+[逐项查看已有功能、缺口和建设计划](01-01-04-02-service-adaptation.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+适配入口读取及执行能力，由组合宿主按范围注入。不得把适配器变成页面的第二套读写通道。
+
+## 责任与前置
+
+**平台适配负责人** 牵头。准备正式服务合同、会话、当前人、应用与资源范围。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-04 结构化数据包](03-04-04-structured-data.md)、[03-04-05 数据空间包](03-04-05-data-space.md)、[03-04-06 正式服务合同包](03-04-06-service-contracts.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 01-01-04-01 <a id="01-01-04-01"></a> | 明确平台服务适配合同 | 正式服务合同、会话、当前人、应用与资源范围 | 适配入口读取及执行能力，由组合宿主按范围注入 | 应用壳获得本人入口，数据空间获得正式执行与查询结果 | 不得把适配器变成页面的第二套读写通道 |
+| 01-01-04-02 <a id="01-01-04-02"></a> | [适配正式执行与会话](01-01-04-02-service-adaptation.md) | 服务合同、认证范围与获准资源 | 封装入口读取和执行结果映射，由宿主注入所需端口 | 数据空间获取带原范围及目标的执行结果 | 适配不新增页面直连通道 |
+| 01-01-04-03 <a id="01-01-04-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 核对两家企业请求的实际范围和来源 | B 带 A 引用在查目标前被拒，旧会话结果不串入新会话 | 切企后旧响应污染新会话或重投旧请求 |
+
+## 交付与接收
+
+实现分工见[项目合同 · platform-adapters](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p10)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+应用壳获得本人入口，数据空间获得正式执行与查询结果。由[03-04 数据空间与来源绑定](03-04-resources.md)复验。
+
+受影响的项目为[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-01 企业开通与登录](01-01-access.md)、[01-02 平台管理与应用授权](01-02-governance.md)、[01-04 运行保障与故障恢复](01-04-operations.md)、[02-01 企业配置与组织人员](02-01-organization.md)、[02-02 应用使用与资源共享](02-02-app-use.md)、[02-03 内部事务与受托管理](02-03-administration.md)、[03-04 数据空间与来源绑定](03-04-resources.md)、[04-03 页面动作、回传与退出](04-03-actions.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-01-01 企业接入与生命周期](01-01-01-tenant-lifecycle.md)、[01-01-02 人员认证与会话](01-01-02-identity-session.md)、[01-02-01 平台管理应用与租户绑定](01-02-01-management-binding.md)、[01-02-02 应用使用授权](01-02-02-application-entitlement.md)、[01-04-01 公共运行与运维](01-04-01-operations.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p10)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[企业接入、审核与开通](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-01)、[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业资料和配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-04)、[企业组织、岗位、人员和任职](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-05)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[企业资源引用和使用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-07)、[应用配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-09)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)、[外部业务能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-30)、[运行、问题定位和恢复](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-31)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
+
+## 验收标准
+
+供给核对见[平台管理应用与租户绑定](01-02-governance.md#01-02-01)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [特殊管理应用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-02)），接收复验见[应用数据宿主与来源绑定](03-04-resources.md#03-04-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)分别留证。
+
+B 带 A 引用在查目标前被拒，旧会话结果不串入新会话。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+会话失效后重新认证，已派发事项仅在原范围核验。平台适配负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

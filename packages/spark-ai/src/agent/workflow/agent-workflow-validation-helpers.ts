@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-helpers
+ * 职责：提供工作流字段读取、类型检查和问题定位函数。
+ * 边界：只按声明检查输入，不能替代节点业务动作校验。
+ * AI用途：核对必填字段、常量和可选数组的错误路径。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import { AGENT_WORKFLOW_GRAPH_NODE_TYPES } from './agent-workflow-definition'
 import type { AgentWorkflowDefinitionValidationIssue } from './agent-workflow-definition'

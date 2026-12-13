@@ -17,14 +17,14 @@ AI用途：需要理解未登录时如何经 SPARK data 命令视图登录、注
         <LoginForm v-if="loginId !== undefined" :key="loginId" :data-view-key="keys.login" :record-id="loginId" :rejection="loginRejection"
           v-bind="catalogError ? {} : {catalogKey: keys.catalog}" :disabled="entering" @finish="finishLogin" @rejected="rejectLogin" @leave="goHome" />
         <div class="login-links">
-          <RendererButton label="注册账号" :link="true" button-type="primary" :disabled="entering || userId !== undefined" @click="openUserRegistration" />
-          <RendererButton label="注册租户" :link="true" button-type="primary" :disabled="entering || tenantId !== undefined" @click="openTenantRegistration" />
+          <RendererButton label="注册账号" :link="true" button-type="primary" :disabled="entering || (userId !== undefined && !userHidden)" @click="openUserRegistration" />
+          <RendererButton label="注册租户" :link="true" button-type="primary" :disabled="entering || (tenantId !== undefined && !tenantHidden)" @click="openTenantRegistration" />
         </div>
       </template>
     </div>
-    <UserRegistrationDrawer v-if="userId !== undefined" :key="userId" :data-view-key="keys.user" :record-id="userId" :rejection="userRejection"
+    <UserRegistrationDrawer v-if="userId !== undefined" :minimized="userHidden" @minimize="userHidden = true" :key="userId" :data-view-key="keys.user" :record-id="userId" :rejection="userRejection"
       :code-data-view-key="keys.code" @finish="result => finishRegistration('user', result)" @rejected="rejectUserRegistration" />
-    <TenantRegistrationDrawer v-if="tenantId !== undefined" :key="tenantId" :data-view-key="keys.tenant" :record-id="tenantId" :rejection="tenantRejection"
+    <TenantRegistrationDrawer v-if="tenantId !== undefined" :minimized="tenantHidden" @minimize="tenantHidden = true" :key="tenantId" :data-view-key="keys.tenant" :record-id="tenantId" :rejection="tenantRejection"
       :code-data-view-key="keys.code" @finish="result => finishRegistration('tenant', result)" @rejected="rejectTenantRegistration" />
   </div>
 </template>
@@ -57,13 +57,35 @@ const keys = {catalog: buildDataViewKey(tables.catalog, 'default', scenarioId), 
 
 const router = useRouter()
 const startupNotice = inject(LOGIN_STARTUP_NOTICE, null)?.()
-const requestedTab = sessionStorage.getItem(LOGIN_TAB_KEY)
-if (requestedTab) sessionStorage.removeItem(LOGIN_TAB_KEY)
+const requestedTab = consumeRequestedTab()
+
+/** 企业简称仅供表单预填，浏览器限制偏好存储时仍允许手选企业。 */
+function rememberedEnterprise(): string {
+  if (catalogError.value) return ''
+  let saved: string | null
+  try {saved = localStorage.getItem(ENTERPRISE_KEY)} catch {return ''}
+  if (!saved) return ''
+  const catalog = view(tables.catalog)
+  const matches = catalog.rows.filter(row => catalog.fieldAccess(row, 'shortName').read === 'visible'
+    && text(row, 'shortName') === saved)
+  return matches.length === 1 ? saved : ''
+}
+
+/** 无法读取或消费一次性抽屉提示时，保留登录页的手动注册入口。 */
+function consumeRequestedTab(): string | null {
+  try {
+    const tab = sessionStorage.getItem(LOGIN_TAB_KEY)
+    if (tab) sessionStorage.removeItem(LOGIN_TAB_KEY)
+    return tab
+  } catch {return null}
+}
+
 const {sparkProvide, sparkRemove, sparkConsume} = useSparkComponent({type: 'platform-login-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'platform-login-page')
 
 const session = new NativePageRuntimeSession({provide: () => undefined, remove: () => sparkRemove(PAGE_RUNTIME)})
 const ready = ref(false), loadError = ref(''), catalogError = ref(''), entering = ref(false)
+const userHidden = ref(false), tenantHidden = ref(false)
 const loginId = ref<string | number>(), userId = ref<string | number>(), tenantId = ref<string | number>()
 const loginRejection = ref(''), userRejection = ref(''), tenantRejection = ref('')
 let active = true
@@ -157,7 +179,7 @@ async function load(): Promise<void> {
     } catch (cause) {catalogError.value = toErrorMessage(cause)}
     assertCurrent()
     sparkProvide(PAGE_RUNTIME, current)
-    await openLogin({enterpriseName: localStorage.getItem(ENTERPRISE_KEY) ?? '', account: ''})
+    await openLogin({enterpriseName: rememberedEnterprise(), account: ''})
     ready.value = true
     if (requestedTab === 'register') await openUserRegistration()
     else if (requestedTab === 'register-tenant') await openTenantRegistration()
@@ -169,7 +191,7 @@ async function load(): Promise<void> {
 async function enter(identity: Readonly<{enterpriseName: string; account: string}>): Promise<void> {
   entering.value = true
   try {
-    localStorage.setItem(ENTERPRISE_KEY, identity.enterpriseName)
+    try {localStorage.setItem(ENTERPRISE_KEY, identity.enterpriseName)} catch { /* 偏好写入失败不影响已确认的登录。 */ }
     if (active) await enterEnterpriseLanding({router, ui: pageService})
   } catch (cause) {
     // 应用范围切换会卸载本页，失败只能经全局提示呈现，不得因本页已关闭而吞掉。
@@ -193,16 +215,18 @@ async function finishLogin(result: DataViewRecordEditingFinish): Promise<void> {
 }
 
 async function openUserRegistration(): Promise<void> {
-  if (userId.value !== undefined || entering.value) return
+  if (entering.value) return
+  if (userId.value !== undefined) {userHidden.value = false; return}
   try {
     userRejection.value = ''
-    userId.value = await addCommand(tables.user, {enterpriseName: localStorage.getItem(ENTERPRISE_KEY) ?? '', account: '', displayName: '',
+    userId.value = await addCommand(tables.user, {enterpriseName: rememberedEnterprise(), account: '', displayName: '',
       sex: 'F', channel: 'EMAIL', contact: '', verificationCode: '', password: '', confirmPassword: ''})
   } catch (cause) {if (active) pageService.showMessage(toErrorMessage(cause), 'error')}
 }
 
 async function openTenantRegistration(): Promise<void> {
-  if (tenantId.value !== undefined || entering.value) return
+  if (entering.value) return
+  if (tenantId.value !== undefined) {tenantHidden.value = false; return}
   try {
     tenantRejection.value = ''
     tenantId.value = await addCommand(tables.tenant, {domainKey: '', englishName: '', chineseName: '', chineseShortName: '',
@@ -222,10 +246,13 @@ async function finishRegistration(kind: 'user' | 'tenant', result: DataViewRecor
   const outcome = text(row, 'outcome')
   if (outcome === 'signed-in') {await enter(identity); return}
   if (outcome === 'registered') {
-    pageService.showMessage(`注册成功，暂未能自动登录：${text(row, 'message')}`, 'success')
+    const notice = kind === 'tenant'
+      ? '已收到租户注册回执，自动登录未完成。企业开通状态请向平台核实。'
+      : '已收到账号注册回执，自动登录未完成。'
+    pageService.showMessage(`${notice}${text(row, 'message')}`, 'warning')
     return
   }
-  pageService.showMessage('注册已返回，但回执不可读；请稍后直接登录确认', 'error')
+  pageService.showMessage('注册回执不可读，请联系平台核对原申请，避免重复提交', 'error')
 }
 
 function goHome(): void {

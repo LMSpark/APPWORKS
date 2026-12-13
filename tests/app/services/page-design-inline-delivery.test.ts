@@ -1,6 +1,7 @@
 import {describe,expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {ProjectWorkspace,ScenarioDefinitionResource,type PageToolFileName,type ProjectWorkspaceOptions} from '@spark-appworks/spark-project-model'
+import {createDefinitionDrafts} from '@/services/page-design/page-design-definition-drafts'
 import {createPageDesignInlineDeliveryPort} from '@/services/page-design/page-design-inline-delivery'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
@@ -292,6 +293,153 @@ describe('pageDesign inline delivery',()=>{
       release()
       owner.dispose()
     }
+  })
+
+  it.each(['manualOnly', 'manualFirst', 'mixed', 'replacement', 'withdrawn', 'manualAfter', 'discardForeign', 'asyncEdit', 'duringEdit', 'missingRow'])('selects only original scenario drafts (%s)', async mode => {
+    let writes = 0
+    let remote = JSON.stringify({ scenarioId: 'SCENE-A', tables: { Orders: {
+      modelBinding: { modelId: 'orders-model', modelName: 'Orders' },
+      views: { default: { pageSize: 20 }, detail: { pageSize: 20 } },
+    } } })
+    const workspace = new ProjectWorkspace({ projectId: 'APP', blueprint: {}, scenarioDefinitions: loadDefinitions,
+      scenarioViews: { readScope: () => 'scope', readText: async () => remote,
+        writeText: async (_id, text) => { remote = text; writes++ } } })
+    workspace.project.setActivePage('PAGE')
+    workspace.project.openPageDesign('PAGE').markLoaded()
+    try {
+      const scene = await workspace.loadScenarioDefinitions({ scenarioId: 'SCENE-A' })
+      const view = scene.getView('DataViewDefinition')!
+      await view.refresh()
+      const key = (name: string) => view.getPkKey(view.rows.find(row => row['viewId'] === name)!)!
+      const first = key('default'), second = key('detail')
+      const definitionDrafts = createDefinitionDrafts(scene)
+      const guarded = guardPageDesignEditor(workspace, { dataSet: true }, { pageId: 'PAGE', scenarioId: 'SCENE-A', definitionDrafts })
+      const script = guarded.getScenarioDefinitions('SCENE-A')!.getView('DataViewDefinition')!
+      view.updateEditingValue(second, 'pageSize', 72)
+      if (mode === 'manualFirst') {
+        expect(() => script.updateEditingValue(second, 'pageSize', 75)).toThrow('草稿')
+        expect(view.getEditingRow(second)?.['pageSize']).toBe(72)
+        return
+      }
+      if (mode === 'discardForeign') {
+        expect(() => script.discardEditingRows([second])).toThrow('草稿')
+        expect(() => script.discardPendingChanges()).toThrow('行键')
+        expect(view.getEditingRow(second)?.['pageSize']).toBe(72)
+        return
+      }
+      const shouldSave = mode === 'mixed' || mode === 'asyncEdit'
+      if (mode === 'asyncEdit' || mode === 'duringEdit') {
+        const pending = script.editRowById(first, { pageSize: 37 })
+        if (mode === 'duringEdit') view.updateEditingValue(first, 'pageSize', 41)
+        expect(await pending).toBe(true)
+      } else if (mode === 'missingRow') {
+        expect(await script.editRowById('absent', { pageSize: 37 })).toBe(false)
+      } else if (mode !== 'manualOnly') script.updateEditingValue(first, 'pageSize', 37)
+      if (mode === 'manualAfter') view.updateEditingValue(first, 'pageSize', 41)
+      if (mode === 'replacement' || mode === 'withdrawn') view.discardEditingRows([first])
+      if (mode === 'replacement') view.updateEditingValue(first, 'pageSize', 37)
+      const result = await createPageDesignInlineDeliveryPort({ autoSave: true }).save({
+        editor: workspace, pageId: 'PAGE', scenarioId: 'SCENE-A', requestId: 'candidate', definitionDrafts,
+      })
+      expect(writes).toBe(shouldSave ? 1 : 0)
+      if (mode === 'manualAfter' || mode === 'duringEdit') expect(view.getEditingRow(first)?.['pageSize']).toBe(41)
+      expect(view.getEditingRow(second)?.['pageSize']).toBe(72)
+      expect(JSON.parse(remote)).toMatchObject({ tables: { Orders: { views: {
+        default: { pageSize: shouldSave ? 37 : 20 }, detail: { pageSize: 20 },
+      } } } })
+      if (shouldSave) {
+        expect(scene.saveJournal.views).toMatchObject([{ ids: [first], confirmedCount: 1 }])
+        expect(result.scenarioBatchId).toBeTruthy()
+        expect(result.scenarioBatchId).toBe(scene.saveJournal.batchId)
+        expect(result.status).toBe('saved')
+      } else expect(result.status).toBe('skipped')
+    } finally { workspace.dispose() }
+  })
+
+  it.each(['add', 'duringAdd', 'delete'])('binds asynchronous definition changes to the exact original row (%s)', async mode => {
+    let writes = 0
+    let remote = JSON.stringify({ scenarioId: 'SCENE-A', tables: { Orders: {
+      modelBinding: { modelId: 'orders-model', modelName: 'Orders' },
+      views: { default: { pageSize: 20 }, detail: { pageSize: 20 } },
+    } } })
+    const workspace = new ProjectWorkspace({ projectId: 'APP', blueprint: {}, scenarioDefinitions: loadDefinitions,
+      scenarioViews: { readScope: () => 'scope', readText: async () => remote,
+        writeText: async (_id, text) => { remote = text; writes++ } } })
+    workspace.project.setActivePage('PAGE')
+    workspace.project.openPageDesign('PAGE').markLoaded()
+    try {
+      const scene = await workspace.loadScenarioDefinitions({ scenarioId: 'SCENE-A' })
+      const view = scene.getView('DataViewDefinition')!
+      await view.refresh()
+      const definitionDrafts = createDefinitionDrafts(scene)
+      const guarded = guardPageDesignEditor(workspace, { dataSet: true }, { pageId: 'PAGE', scenarioId: 'SCENE-A', definitionDrafts })
+      const script = guarded.getScenarioDefinitions('SCENE-A')!.getView('DataViewDefinition')!
+      const key = (name: string) => view.getPkKey(view.rows.find(row => row['viewId'] === name)!)!
+      const manual = key('default')
+      view.updateEditingValue(manual, 'pageSize', 72)
+      const id = mode === 'delete' ? key('detail') : undefined
+      const pending = id !== undefined ? script.removeRow(id) : script.addRow({
+        tableName: 'Orders', dataModelId: 'orders-model', dataModelName: 'Orders', viewId: 'review', pageSize: 37,
+      })
+      const target = id ?? key('review')
+      if (mode === 'duringAdd') view.updateEditingValue(target, 'pageSize', 41)
+      await pending
+      const result = await createPageDesignInlineDeliveryPort({ autoSave: true }).save({
+        editor: workspace, pageId: 'PAGE', scenarioId: 'SCENE-A', requestId: 'candidate', definitionDrafts,
+      })
+      expect(view.getEditingRow(manual)?.['pageSize']).toBe(72)
+      expect(writes, result.message).toBe(mode === 'duringAdd' ? 0 : 1)
+      expect(JSON.parse(remote)).toHaveProperty('tables.Orders.views.default.pageSize', 20)
+      if (mode === 'duringAdd') {
+        expect(view.getEditingRow(target)?.['pageSize']).toBe(41)
+        expect(result.scenarioBatchId).toBeUndefined()
+      } else {
+        expect(scene.saveJournal.views).toMatchObject([{ ids: [target], confirmedCount: 1 }])
+        if (mode === 'delete') expect(JSON.parse(remote)).not.toHaveProperty('tables.Orders.views.detail')
+        else expect(JSON.parse(remote)).toHaveProperty('tables.Orders.views.review.pageSize', 37)
+      }
+    } finally { workspace.dispose() }
+  })
+
+  it.each(['missing', 'foreign', 'stale', 'direct', 'valid'])('limits the script to its declared scenario (%s)', async mode => {
+    const loader = vi.fn(loadDefinitions)
+    const workspace = new ProjectWorkspace({
+      projectId: 'APP', blueprint: {}, scenarioDefinitions: loader,
+      scenarioViews: { readScope: () => 'scope', readText: async () => '{"scenarioId":"SCENE-A","tables":{}}' },
+    })
+    const original = await workspace.loadScenarioDefinitions({ scenarioId: 'SCENE-A' })
+    const guarded = guardPageDesignEditor(workspace, { dataSet: true }, {
+      pageId: 'PAGE', ...(mode === 'missing' ? {} : { scenarioId: 'SCENE-A' }),
+    })
+    try {
+      if (mode === 'missing' || mode === 'foreign') {
+        const target = mode === 'missing' ? 'SCENE-A' : 'SCENE-B'
+        expect(() => guarded.getScenarioDefinitions(target)).toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+        await expect(Promise.resolve().then(() => guarded.loadScenarioDefinitions({ scenarioId: target })))
+          .rejects.toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+        expect(loader).toHaveBeenCalledOnce()
+        return
+      }
+      const scene = await guarded.loadScenarioDefinitions({ scenarioId: 'SCENE-A' })
+      const view = scene.getView('DataSpaceLayoutDefinition')!
+      if (mode === 'direct') {
+        expect(() => scene.saveChanges()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
+        expect(() => view.saveChanges()).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
+        expect(() => { view.queryContext = { dataSpaceId: 'SCENE-B' } }).toThrow('PAGE_DESIGN_STORAGE_INTERNAL')
+        expect(original.getView('DataSpaceLayoutDefinition')!.queryContext['dataSpaceId']).toBe('SCENE-A')
+        return
+      }
+      if (mode === 'stale') {
+        const raw = original.getView('DataSpaceLayoutDefinition')!
+        raw.queryContext = { ...raw.queryContext, dataSpaceId: 'SCENE-B' }
+        expect(() => view.rows).toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+        return
+      }
+      await view.refresh()
+      const id = view.getPkKey(view.rows[0]!)!
+      view.updateEditingValue(id, 'modelPositions', { Model: { x: 9, y: 10 } })
+      expect(original.getView('DataSpaceLayoutDefinition')!.hasEditingChanges(id)).toBe(true)
+    } finally { workspace.dispose() }
   })
 
   it('saves scenario-only edits through the same definition DataSet without requiring file delivery',async()=>{

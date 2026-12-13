@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-ai:agent/workflow/agent-workflow-validation-graph
+ * 职责：检查节点集合、步骤线端点和分支配置。
+ * 边界：结构检查不执行流程，也不产生业务节点的正式结果。
+ * AI用途：沿节点标识排查重复声明和悬空连线。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import type { AgentWorkflowDefinitionValidationIssue } from './agent-workflow-definition'
 import {

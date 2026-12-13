@@ -1,3 +1,9 @@
+/**
+ * @module @spark-appworks/spark-data:types/column-and-table
+ * 职责：定义列类型、计算规则、选项来源及表字段配置。
+ * 边界：列声明不能覆盖原行权限，候选值不等同于正式提交值。
+ * AI用途：选择字段类型并核对计算列和选项绑定。
+ */
 import type { DataViewFilterFunctionCapability } from '../query/filter/data-view-filter-contract'
 import type { Method } from '@spark-appworks/spark-utils'
 import type { DataRow } from './foundation'

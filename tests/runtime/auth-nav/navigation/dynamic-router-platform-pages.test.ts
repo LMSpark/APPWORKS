@@ -61,7 +61,7 @@ function navigationWithInvalidRoute(id: string): RuntimeNavigation {
   }
 }
 
-type NavigationHarnessOptions = { preAuth?: RuntimeNavigation; platform?: boolean }
+type NavigationHarnessOptions = { preAuth?: RuntimeNavigation; platform?: boolean; platformEnabled?: () => boolean }
 
 function navigationHarness(options: NavigationHarnessOptions = {}) {
   const router = createRouter({ history: createMemoryHistory(), routes: [] })
@@ -81,7 +81,7 @@ function navigationHarness(options: NavigationHarnessOptions = {}) {
         if (!next) return Promise.reject(new Error('missing platform fixture'))
         return next.promise
       },
-      isPlatformNavigationEnabled: () => true,
+      isPlatformNavigationEnabled: options.platformEnabled ?? (() => true),
     } : {}),
     ...(options.preAuth === undefined ? {} : { preAuthNavTree: options.preAuth }),
     applicationPathPrefix: '/apps/:projectId' })
@@ -187,6 +187,33 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     await initialRegister
     expect(dynamic.getNavTree()?.id).toBe('winner')
     expect(router.getRoutes().some(route => route.name === 'nav-stale-initial')).toBe(false)
+  })
+
+  it('removes platform routes if the platform entry is disabled during loading', async () => {
+    let enabled = true
+    const {router, dynamic, loads, platformLoads, platformLoadCount} = navigationHarness({
+      platform: true, platformEnabled: () => enabled,
+    })
+    const app = deferred<RuntimeNavigation>(), initial = deferred<RuntimeNavigation>()
+    loads.push(app)
+    platformLoads.push(initial)
+    app.resolve(pageNavigation('original'))
+    initial.resolve(pageNavigation('old'))
+    await dynamic.registerRoutes()
+    expect(router.hasRoute('nav-platform-old')).toBe(true)
+
+    const next = deferred<RuntimeNavigation>(), late = deferred<RuntimeNavigation>()
+    loads.push(next)
+    platformLoads.push(late)
+    const refresh = dynamic.refreshRoutes()
+    next.resolve(pageNavigation('current'))
+    await vi.waitFor(() => expect(platformLoadCount()).toBe(2))
+    enabled = false
+    late.resolve(pageNavigation('late'))
+    await refresh
+    expect(router.hasRoute('nav-platform-old')).toBe(false)
+    expect(router.hasRoute('nav-platform-late')).toBe(false)
+    expect(router.hasRoute('nav-current')).toBe(true)
   })
 
   it('waits for platform navigation before publishing a refresh', async () => {
@@ -474,7 +501,7 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(current?.destroyed).toBe(false)
   })
 
-  it('rejects files from a superseded tool binding when navigation changes during the read', async () => {
+  it.each(['tool', 'page', 'group'])('rejects late files after a navigation change to %s during the read', async mode => {
     const navigation = { ...TOOL_NAV, items: [...TOOL_NAV.items] }
     const requests: PageFileReadCommand[] = []
     const started = deferred<void>(), finish = deferred<void>()
@@ -491,8 +518,14 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     if (!runtime) throw new Error('missing runtime')
     const loading = runtime.load()
     await started.promise
-    navigation.items = navigation.items.map(item => item.id === 'orders-node' && item.tool
-      ? {...item, tool: {...item.tool, pageId: 'orders-tool-next'}} : item)
+    if (mode === 'group') {
+      navigation.items = [{id: 'maintenance', title: 'Maintenance', itemKind: 'module', disabled: true, children: navigation.items}]
+    } else {
+      navigation.items = navigation.items.map(item => {
+        if (item.id !== 'orders-node' || !item.tool) return item
+        return mode === 'page' ? {...item, disabled: true} : {...item, tool: {...item.tool, pageId: 'orders-tool-next'}}
+      })
+    }
     await dynamic.refreshRoutes()
     finish.resolve()
     await expect(loading).rejects.toThrow('蓝图工具绑定已改变')

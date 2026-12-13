@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/query/read-result-delegate
  * 职责：解析当前正式查询结果的身份、元信息及完整性，并捕获子结果、读结果、读行与展示快照的复核证明。
  * 边界：不持有查询 owner、结果或原行登记，也不查询、不写入；只经 QueryReadResultHost 读取，写入共享私有状态的入口为零。
+ * AI用途：追踪原查询、子结果和展示快照的有效期，检查换行后旧证明能否继续使用。
  */
 
 import type { DataSet } from '../../dataset/dataset'
@@ -69,6 +70,7 @@ type ReadSnapshot = {
 export class QueryReadResultDelegate {
   private currentRowRevision = 0
 
+  /** 绑定查询结果的只读入口，跟踪当前行变更对下游读取证明的影响。 */
   constructor(private readonly host: QueryReadResultHost) {}
 
   /** 当前行同步切换时失效既有子结果证明，切回同一行也须重新读取。 */

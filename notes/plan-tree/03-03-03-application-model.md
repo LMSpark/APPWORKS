@@ -1,0 +1,47 @@
+# 03-03-03 应用模型与调用包
+
+[03-03 蓝图节点与导航](03-03-blueprint.md) · 包项目 · [项目合同 · application-model](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p04)
+
+[逐项查看已有功能、缺口和建设计划](03-03-03-02-node-invocation.md#现状与建设计划) · [从现有包反查](00-appworks-plan.md#从现有包查建设计划)
+
+## 目标与边界
+
+按节点解析层级、任务和依赖，创建与释放独立调用。分组无页不能补造业务调用。
+
+## 责任与前置
+
+**应用模型负责人** 牵头。准备正式蓝图、页面描述、场景引用和入口参数。交付本包的公开合同、兼容版本和消费者验证记录。
+
+直接依赖按包合同核对。[03-04-03 基础类型与结果约定包](03-04-03-foundation.md)、[03-04-04 结构化数据包](03-04-04-structured-data.md)、[03-04-05 数据空间包](03-04-05-data-space.md)。
+
+## 工作内容
+
+| 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
+| --- | --- | --- | --- | --- | --- |
+| 03-03-03-01 <a id="03-03-03-01"></a> | 明确应用模型与调用合同 | 正式蓝图、页面描述、场景引用和入口参数 | 按节点解析层级、任务和依赖，创建与释放独立调用 | 应用壳取导航候选，页面接收已核输入与视图需求 | 分组无页不能补造业务调用 |
+| 03-03-03-02 <a id="03-03-03-02"></a> | [形成独立调用](03-03-03-02-node-invocation.md) | 已采纳的节点、场景、页面与输入声明 | 实现节点解析、参数映射、引用核验及实例释放 | 应用壳与页面取得同一任务的独立调用 | 缺必需视图不得误用另一个场景 |
+| 03-03-03-03 <a id="03-03-03-03"></a> | 验证实际使用 | 本次交付版本及适用范围 | 对比同页双节点的固定模式、可选视图与输出 | 按原节点核调用身份和释放记录，迟到响应不改变新调用 | 固定参数被覆盖或旧实例响应进入新调用 |
+
+## 交付与接收
+
+实现分工见[项目合同 · application-model](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p04)。本包负责公开合同和版本，宿主仅装配已选能力。
+
+应用壳取导航候选，页面接收已核输入与视图需求。由[04-02 页面输入与视图绑定](04-02-bindings.md)复验。
+
+受影响的项目为[04-01-03 页面交付包](04-01-03-page-delivery.md)、[01-01-03 应用壳与导航包](01-01-03-application-shell.md)、[03-02-04 应用设计工作台包](03-02-04-design-workbench.md)、[01-01-05 平台组合宿主项目](01-01-05-platform-host.md)、[03-05-04 工单应用项目](03-05-04-work-order.md)、[03-05-05 SmartBid 标书应用项目](03-05-05-smartbid.md)。变更时按实际采用版本逐个复查。
+
+参与的业务任务为[01-03 公共开发能力与复用](01-03-shared-services.md)、[03-01 应用登记、配置与生命周期](03-01-identity.md)、[03-02 需求澄清与 AI 设计](03-02-requirements.md)、[03-03 蓝图节点与导航](03-03-blueprint.md)、[03-05 应用交付与工单联验](03-05-release.md)、[04-01 页面设计、预览与发布](04-01-design.md)、[04-02 页面输入与视图绑定](04-02-bindings.md)。按任务核对本项目交付的版本及使用范围。
+
+直接协作的平台功能为[01-03-01 公共开发能力](01-03-01-development-access.md)。按[当前实现与差距](../../docs/architecture/code-map/README.md#project-p04)核对负责的实现、缺口和受影响消费者。
+
+参与的数据交接见[创建、维护及退役应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-08)、[需求收集与澄清](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-10)、[AI 辅助生成蓝图](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-11)、[AI 生成配置页面](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-12)、[数据先于页面策划](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-13)、[应用蓝图节点配置及调用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-14)、[应用版本与业务数据演进](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-15)、[Vue 页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-16)、[配置页面交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-17)、[页面调用及场景装配](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-19)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
+
+## 验收标准
+
+供给核对见[应用蓝图管理](03-03-blueprint.md#03-03-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p04)分别留证。
+
+按原节点核调用身份和释放记录，迟到响应不改变新调用。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
+
+## 异常与恢复
+
+引用或版本冲突时停受影响节点，修正后重开。应用模型负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

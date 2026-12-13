@@ -2,6 +2,7 @@
  * @module @spark-appworks/spark-data:strategies/dataset/dataset-save-scope-delegate
  * 职责：保存范围的解析与前置校验——目标视图归属、按资源关系排序的目标集合、场景模型身份冲突检查，以及保存期间的级联挂起。
  * 边界：不持有保存状态、不派发保存；只经 DataSetSaveHost 读取 DataSet，场景外/内保存的实际写入归 DataSetSaveExecutionDelegate。
+ * AI用途：核对保存目标归属和资源依赖顺序，检查执行期间的级联挂起范围。
  */
 
 import type { DataSetSaveChangesOptions } from '../../types'

@@ -192,30 +192,41 @@ function acceptedRelationId(submission: RelationSubmission, receipt: DataSetSave
   throw new Error('原关联回执缺少对应的正式关系键')
 }
 
+/** 解除前和保存后均按原应用、关系键与数据库引用核验。删除回执后只接受完整空结果。 */
+async function readRelation(relations: DataView, target: RelationSubmission) {
+  const {sysid, id: relationId, databaseId} = target
+  const readback = view(readbackKey)
+  readback.queryContext = {sysid, relationId}
+  const exact = await readback.requestRefresh({defer: false})
+  if (!isCurrentTarget(relations, sysid) || readback.queryContext['relationId'] !== relationId
+    || readback.queryContext['sysid'] !== sysid) throw Error('原应用关联办理对象已变化')
+  if (exact.refreshStatus !== 'read') throw exact.error ?? new Error(exact.message ?? '原关系未完成读取')
+  readback.captureReadResult()()
+  const expectedCount = databaseId === undefined ? 0 : 1
+  if (!readback.isCompleteResult(expectedCount)) {
+    throw new Error(databaseId === undefined ? '原关系仍可读或未确认消失' : '回读未返回唯一原关联')
+  }
+  if (databaseId !== undefined) {
+    const [row] = readback.rows
+    if (!row || readback.getPkKey(row) !== relationId || row[readback.primaryKey] !== relationId
+      || row['sysid'] !== sysid || row['type'] !== 'database' || row['conid'] !== databaseId || Number(row['isRef']) !== 1) {
+      throw new Error('回读与原应用或数据库关联不一致')
+    }
+    const assertRow = readback.captureReadRow(row, [readback.primaryKey, 'sysid', 'type', 'conid', 'isRef'])
+    assertRow()
+    return {readback, row, assertRow}
+  }
+  return undefined
+}
+
 async function reportReadback(relations: DataView, request: RelationReadback): Promise<void> {
   const {submission, operation, receipt} = request
   const {sysid, databaseId} = submission
   if (!isCurrentTarget(relations, sysid)) return
   try {
     const relationId = acceptedRelationId(submission, receipt)
-    const readback = view(readbackKey)
-    readback.queryContext = {sysid, relationId}
-    const exact = await readback.requestRefresh({defer: false})
+    await readRelation(relations, {sysid, id: relationId, ...(databaseId === undefined ? {} : {databaseId})})
     if (!isCurrentTarget(relations, sysid)) return
-    if (exact.refreshStatus !== 'read') throw exact.error ?? new Error(exact.message ?? '原关系未完成读取')
-    readback.captureReadResult()()
-    const expectedCount = databaseId === undefined ? 0 : 1
-    if (!readback.isCompleteResult(expectedCount)) {
-      throw new Error(databaseId === undefined ? '原关系仍可读或未确认消失' : '回读未返回唯一原关联')
-    }
-    if (databaseId !== undefined) {
-      const [row] = readback.rows
-      if (!row || readback.getPkKey(row) !== relationId || row[readback.primaryKey] !== relationId
-        || row['sysid'] !== sysid || row['type'] !== 'database' || row['conid'] !== databaseId || Number(row['isRef']) !== 1) {
-        throw new Error('回读与原应用或数据库关联不一致')
-      }
-      readback.captureReadRow(row, [readback.primaryKey, 'sysid', 'type', 'conid', 'isRef'])()
-    }
     const result = await relations.requestRefresh({defer: false})
     if (result.refreshStatus !== 'read') throw new Error(result.message ?? '目录未完成读取')
     if (isCurrentTarget(relations, sysid)) message.value = operation === '原关联提交' ? '原关联提交已确认' : `${operation}成功`
@@ -311,16 +322,41 @@ async function remove(): Promise<void> {
   busy.value = true; message.value = ''
   try {
     const nameReadable = relations.fieldAccess(row, 'conName').read === 'visible'
-    const originalRead = relations.captureReadRow(row, [relations.primaryKey, 'sysid', 'type', 'isRef',
+    const originalRead = relations.captureReadRow(row, [relations.primaryKey, 'sysid', 'type', 'isRef', 'conid',
       ...(nameReadable ? ['conName'] : [])])
+    const databaseId = databaseReferenceId(row['conid'])
+    const assertSelection = () => {
+      originalRead()
+      if (relations.currentRow !== row || relations.deleteActionState(row) !== 'enabled') throw Error('当前关联选择或删除权限已变化')
+    }
     const label = nameReadable ? text(row, 'conName') || String(id) : String(id)
     const confirmed = await pageService.showConfirm(`确定要删除数据库关联"${label}"吗？`, '删除确认', {type: 'warning'})
     if (!confirmed || !isCurrentTarget(relations, sysid)) return
-    originalRead()
-    await relations.removeRow(id)
+    assertSelection()
+    const checked = await readRelation(relations, {sysid, id, databaseId})
+    assertSelection()
+    if (!checked || checked.readback.deleteActionState(checked.row) !== 'enabled') throw Error('当前无删除该关联的权限')
+    checked.assertRow()
+    if (relations.hasEditingChanges(id) || relations.dirtyTracking.hasPendingChanges(id)) throw Error('原关联尚有待处理的修改')
+    if (await relations.removeRow(id) !== true) throw Error('原关联未能暂存删除')
+    const snapshot = relations.dirtyTracking.getPendingDeleteSnapshot(id)
+    if (!snapshot || snapshot['sysid'] !== sysid || snapshot['conid'] !== databaseId
+      || snapshot['type'] !== 'database' || Number(snapshot['isRef']) !== 1) throw Error('原关联删除目标已变化')
+    const assertRemoval = () => {
+      checked.assertRow()
+      if (!isCurrentTarget(relations, sysid) || relations.dirtyTracking.getPendingDeleteSnapshot(id) !== snapshot
+        || checked.readback.deleteActionState(checked.row) !== 'enabled') throw Error('原关联删除范围已变化')
+    }
     const submission = {sysid, id}
-    const receipt = await commit(relations, submission)
-    await reportReadback(relations, {submission, receipt, operation: '删除'})
+    try {
+      const receipt = await withApplicationDatabaseSelection(relations, assertRemoval, () => commit(relations, submission))
+      await reportReadback(relations, {submission, receipt, operation: '删除'})
+    } catch (cause) {
+      if (!relations.destroyed && !relations.hasUnconfirmedSave && relations.dirtyTracking.getPendingDeleteSnapshot(id) === snapshot) {
+        relations.discardPendingChanges([id])
+      }
+      throw cause
+    }
   } catch (cause) {
     if (isCurrentTarget(relations, sysid)) message.value = relations.hasUnconfirmedSave ? '删除结果未知，原提交待核验' : `删除数据库关联失败：${failure(cause)}`
   } finally {

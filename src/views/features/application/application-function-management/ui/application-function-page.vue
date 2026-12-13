@@ -34,7 +34,7 @@
           <RendererButton label="新增根模块" button-type="primary" :disabled="!canAddRoot" @click="addRootNode" />
           <RendererButton label="新增同级" :disabled="!canAddSibling" @click="addSiblingNode" />
           <RendererButton label="新增子级" :disabled="!canAddChild" @click="addChildNode" />
-          <RendererButton label="AI 生成下一级" :disabled="aiGenerating || treeAiConfirming" @click="openTreeAi" />
+          <RendererButton :label="receiptOnly ? '核验原 AI 候选' : 'AI 生成下一级'" :disabled="aiGenerating || treeAiConfirming" @click="openTreeAi" />
           <RendererButton v-if="aiGenerating" label="取消生成" @click="cancelAi" />
           <RendererButton icon="Download" :circle="true" title="导出需求说明书" aria-label="导出需求说明书" :loading="exporting"
             :disabled="exporting" @click="exportRequirements" />
@@ -229,22 +229,49 @@
       </template>
     </RendererDialog>
 
-    <RendererDialog v-if="treeAiPreview" :model-value="true" title="确认写入 AI 蓝图节点" width="760px" @update:model-value="cancelAi">
-      <DisplayAlert :description="`将在“${treeAiPreview.parentLabel}”下新增 ${treeAiCandidateRows.length} 个节点；已写入 ${treeAiCreated} 个。取消不会写入剩余节点。`" alert-type="info" />
-      <RendererTable v-if="aiCandidateViewKey" :data-view-key="aiCandidateViewKey" :children="[...treeCandidateColumns]"
-        :auto-columns="false" :show-data-view-meta="false" :show-pagination="false" max-height="360px" />
+    <RendererDialog v-if="treeAiPreview" :model-value="true" :title="receiptOnly ? '核验原 AI 候选' : '确认写入 AI 蓝图节点'" width="760px" @update:model-value="cancelAi">
+      <DisplayAlert :description="`生成时的需求：${treeAiPreview.requirement}`" alert-type="info" />
+      <DisplayAlert v-if="receiptOnly" alert-type="info"
+        :description="`原候选：${treeAiPreview.candidateIds[treeAiCreated]} · 父节点：${treeAiPreview.parentNodeId ?? '应用根层'}。仅核验原提交，剩余节点已取消。`" />
+      <DisplayAlert v-else :description="`“${treeAiPreview.parentLabel}”下共 ${treeAiCandidateRows.length} 个候选节点，已回读确认 ${treeAiCreated} 个。取消不会写入剩余节点。`" alert-type="info" />
+      <DisplayAlert v-if="error" :description="error" alert-type="error" />
+      <template v-if="!receiptOnly && aiCandidateViewKey">
+        <details v-for="(id,index) in treeAiPreview.candidateIds" :key="id" :data-candidate-order="index+1" :open="index===treeAiCreated">
+          <summary>第 {{ index+1 }} 项 · AI 建议 {{ treeAiCandidateRows[index]?.['candidateLabel'] }}</summary>
+          <details>
+            <summary>查看 AI 原始建议</summary>
+            <p v-for="[field,label] in formFields" :key="field">{{ label }}：{{ treeAiCandidateRows[index]?.[field] }}</p>
+          </details>
+          <RendererForm :data-view-key="aiCandidateViewKey" :context-row-id="id" :auto-columns="false"
+            :show-data-view-meta="false" :grid-columns="2">
+            <FieldTextarea v-for="[field,label] in formFields" :key="field"
+              data-member="currentRow" :data-field="field" :label="label"
+              :readonly="field === 'deliveryStatus' || treeAiConfirming || index < treeAiCreated || id === pendingCandidateId" />
+          </RendererForm>
+        </details>
+      </template>
       <h3>写入进度</h3>
       <RendererTable v-if="aiResultViewKey" :data-view-key="aiResultViewKey" :children="[...resultColumns]"
         :auto-columns="false" :show-data-view-meta="false" :show-pagination="false" max-height="220px" />
       <template #footer>
         <RendererButton label="取消" :disabled="treeAiConfirming" @click="cancelAi" />
-        <RendererButton label="确认写入" button-type="primary" :loading="treeAiConfirming" @click="confirmTreeAi" />
+        <RendererButton :label="receiptOnly ? '核验原提交' : '确认写入'" button-type="primary" :loading="treeAiConfirming" @click="confirmTreeAi" />
       </template>
     </RendererDialog>
 
-    <RendererDialog v-if="formAiPreview" :model-value="true" title="确认 AI 回填" width="560px" @update:model-value="cancelAi">
-      <RendererTable v-if="aiCandidateViewKey" :data-view-key="aiCandidateViewKey" :children="[...formCandidateColumns]"
-        :auto-columns="false" :show-data-view-meta="false" :show-pagination="false" max-height="360px" />
+    <RendererDialog v-if="formAiPreview" :model-value="true" title="确认 AI 回填" width="840px" @update:model-value="cancelAi">
+      <DisplayAlert v-if="error" :description="error" alert-type="error" />
+      <template v-if="aiCandidateViewKey">
+        <section v-for="[field,label] in formFields" :key="field" :data-review-field="field">
+          <h3>{{ label }}</h3>
+          <RendererForm :data-view-key="aiCandidateViewKey" :context-row-id="`FORM:${formAiPreview.nodeId}:${field}`"
+            :auto-columns="false" :show-data-view-meta="false" :grid-columns="3">
+            <FieldTextarea data-member="currentRow" data-field="originalValue" label="生成前" :readonly="true" />
+            <FieldTextarea data-member="currentRow" data-field="suggestedValue" label="AI 原始建议" :readonly="true" />
+            <FieldTextarea data-member="currentRow" data-field="value" label="拟回填值" :readonly="field === 'deliveryStatus'" />
+          </RendererForm>
+        </section>
+      </template>
       <template #footer>
         <RendererButton label="取消" @click="cancelAi" />
         <RendererButton label="回填到表单" button-type="primary" @click="confirmFormAi" />
@@ -384,8 +411,8 @@ const {
 const {canOpen: canOpenDimensionSource, disabledReason: dimensionSourceReason, open: dimensionSourceOpen, openEditor: openDimensionSource} = dimensionSource
 
 const {
-  treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
-  aiCandidateViewKey, aiResultViewKey, treeCandidateColumns, formCandidateColumns, resultColumns,
+  receiptOnly, treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
+  aiCandidateViewKey, aiResultViewKey, pendingCandidateId, formFields, resultColumns,
   openTreeAi, generateTreeAi, confirmTreeAi, generateFormAi, confirmFormAi, cancelAi,
 } = ai
 const {

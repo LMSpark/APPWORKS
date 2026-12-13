@@ -45,7 +45,11 @@ type SaveRuleWrite = Readonly<{ id: string | number; field: string; value: unkno
 
 const empty = (value: unknown): boolean => value === null || value === undefined || value === ''
 
+/** 静态检查保存候选行、列规则和引用约束，校验不通过时阻止提交。 */
 export class SaveRuleValidator {
+  /** 保存规则由静态入口按本次输入校验，不保留跨请求的校验状态。 */
+  private constructor() {}
+
   /** 同步规则；违反时抛出 DATA_VIEW_SAVE_VALIDATION，不改变任何状态。 */
   static check(input: SaveRuleCheck): void {
     const fail = (field: string, message: string): never => {

@@ -1,3 +1,9 @@
+/**
+ * @module lowcode/data-space/view-design/session/design-session-definition-assembly
+ * 职责：在设计会话中装配目标场景定义。
+ * 边界：文件执行器与投影绑定由宿主提供。
+ * AI用途：按本次所需模型范围装配，复用原元数据查询上下文。
+ */
 import type * as SparkData from '@spark-appworks/spark-data'
 import type { ScenarioViewFile, ScenarioDefinitionResource } from '@spark-appworks/spark-project-model'
 import type { LowcodeDataSpaceAssembly } from '../../assembler'
@@ -7,6 +13,7 @@ import type { ViewDesignOptions } from '../view-design-types'
 import { projectionConfig } from '../view-design-helpers'
 import type { DesignSessionState } from './design-session-state'
 
+/** 用当前元数据和宿主执行能力装配定义并核对有效性。 */
 export type DesignSessionDefinitionAssemblyHost = Readonly<{
   assertOwner(): void
   assertMetadataClean(): void

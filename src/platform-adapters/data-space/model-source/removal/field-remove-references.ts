@@ -44,6 +44,7 @@ export type FieldRename = {
   name:string
 }
 
+/** 按明确的字段改名对应关系准备引用修改范围。 */
 export type FieldRemoveReferencesPrepareRenamesInput = Readonly<{
   fieldPurpose?:'dataModel'|'inputParams'
   modelFilterChange?:Readonly<{before:string;after:string}>

@@ -30,6 +30,8 @@ src/
 | 蓝图 / AI | `new ProjectWorkspace` 或 APP `getAppProjectWorkspace(scope)` |
 | 纯内存 | `new ProjectBlueprint({ projectId })` |
 
+每次 `loadScenario` 应返回新建的运行 DataSet。首次装配、按需加载和重载均由 PageRuntime 按对象身份确认独占，再通过同步的 `bindScenarioGuard(dataSet, generation)` 绑定当次宿主查询守卫。若两个调用收到同一对象，后者拒绝接收，不更改原绑定，也不销毁原对象。不同应用可使用相同场景、视图和行键，选择、草稿与释放各归本次调用。
+
 存储真源：lowcode 蓝图记录、工具三文件（rule.json / script.js / style.css）与独立场景视图文件（SysForm/<scenarioId>/pagedata.json）。
 
 蓝图正式节点种类统一为 `module/page/embedded/service/content`，使用 `spark-utils` 唯一种类表。编辑草稿允许 `unknown` 诊断；`completeProjectPlanning` 拒绝缺失或非正式种类，不按路径、层级或 children 猜测。

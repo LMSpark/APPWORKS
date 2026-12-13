@@ -92,7 +92,8 @@ function assembleCatalog(http: ApiBackend, api: DataSpaceRuntimeApi): DataSet {
   }).dataSet
 }
 
-export async function createDimensionRuntime(ruleId = 'R1', anchorMetadata = true, preload = true) {
+/** Return a fresh scenario for a consumer that owns its own PageRuntime. */
+export function createDimensionDataSet(anchorMetadata = true) {
   const http = new ApiBackend()
   http.records = {
     Bil_Dimension_Rule: [],
@@ -102,7 +103,11 @@ export async function createDimensionRuntime(ruleId = 'R1', anchorMetadata = tru
     Bil_Dimension_Source_Binding: [],
   }
   const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'scope', headers: {'X-AppId': 'APP'}})})
-  const dataSet = assembleDimension(http, api, anchorMetadata)
+  return {http, dataSet: assembleDimension(http, api, anchorMetadata)}
+}
+
+export async function createDimensionRuntime(ruleId = 'R1', anchorMetadata = true, preload = true) {
+  const {http, dataSet} = createDimensionDataSet(anchorMetadata)
   const runtime = new PageRuntime({pageId: 'dimension-test', scenarioIds: [scenario], loadScenario: async () => dataSet})
   await runtime.load()
   const rule = dataSet.getView('Bil_Dimension_Rule')

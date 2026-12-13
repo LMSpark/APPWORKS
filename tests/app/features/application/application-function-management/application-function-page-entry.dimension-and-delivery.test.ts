@@ -4,7 +4,7 @@ import {describe, expect, it, vi} from 'vitest'
 import type {DataRow} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import * as BlueprintDocument from '@/platform-adapters/resources/application/project-blueprint-document'
-import {catalogField, createDimensionRuntime} from '../../../../runtime/application/dimension/dimension.fixture'
+import {catalogField, createDimensionDataSet} from '../../../../runtime/application/dimension/dimension.fixture'
 import {getVuePageOptions} from '@/registries/vue-page-registry'
 import {installFunctionPageLifecycle, CATALOG, DIMENSION, LEDGER, TARGET, disposals, setup} from './application-function-page-entry.fixtures'
 import {fixtureState} from './application-function-page-entry.mock-state'
@@ -78,8 +78,8 @@ installFunctionPageLifecycle()
 
 describe('application function page dimension source design', () => {
   async function dimension() {
-    const f = await createDimensionRuntime('R1', true, false)
-    disposals.push(() => f.runtime.dispose())
+    const f = createDimensionDataSet()
+    disposals.push(() => {if (!f.dataSet.destroyed) f.dataSet.destroy()})
     f.http.records['Bil_Dimension_Source_Mapping'] = []
     f.http.records['Bil_Dimension_Definition'] = [{id: 'D1', definition_code: 'cost', definition_name: '成本', status: true, version_no: 7}]
     fixtureState.dimension = async () => f.dataSet

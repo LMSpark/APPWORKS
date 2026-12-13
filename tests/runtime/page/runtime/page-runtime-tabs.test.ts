@@ -20,6 +20,60 @@ async function sha256(text: string): Promise<string> {
 }
 
 describe('page call tabs and retained renderer instances', () => {
+  it('isolates same-key drafts and selection across projects when a closed route returns the other dataset', async () => {
+    const page = defineComponent({render: () => h('div')})
+    const router = createRouter({history: createMemoryHistory(), routes: [{
+      path: '/apps/:projectId/__tool/:pageId', component: page, meta: {type: 'config-page', programmaticTool: true},
+    }]})
+    const source = (projectId: string) => SparkData.createDataSet({scenarioId: 'SPACE', dataSetName: 'Orders', tables: {
+      Orders: {tableName: 'Orders', columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+        views: {default: {rows: [{id: 'K', name: projectId}]}}},
+    }})
+    const original = source('X'), other = source('Y')
+    let finish!: (value: typeof other) => void
+    const pending = new Promise<typeof other>(resolve => {finish = resolve})
+    let started = false
+    const pool = new PageRuntimePool({
+      pageComponent: page, readNavTree: () => null, readPageFile: undefined, refreshRoutes: async () => undefined,
+      readPageFiles: async commands => commands.map(({fileName}) => fileName === 'rule.json' ? '[]' : ''),
+      loadScenario: async ({projectId}) => {
+        if (projectId === 'Y') return other
+        if (projectId !== 'X') throw Error('unexpected project')
+        if (!original.destroyed) return original
+        started = true
+        return pending
+      },
+    })
+    async function open(project: string) {
+      await router.push(`/apps/${project}/__tool/orders?scenarioId=SPACE`)
+      return pool.getPageRuntime(router.currentRoute.value)!
+    }
+    const x = await open('X')
+    await x.load()
+    const y = await open('Y')
+    await y.load()
+    try {
+      const a = x.getDataSet('SPACE')!.getView('Orders')!, b = y.getDataSet('SPACE')!.getView('Orders')!
+      a.setSelectedRows([])
+      b.setSelectedRows([...b.rows])
+      a.updateEditingValue('K', 'name', 'X draft')
+      b.updateEditingValue('K', 'name', 'Y draft')
+      expect(a.getEditingRow('K')?.['name']).toBe('X draft')
+      expect(a.selectedRows).toHaveLength(0)
+      x.dispose()
+      const reopened = await open('X')
+      const loading = reopened.load()
+      await vi.waitFor(() => expect(started).toBe(true))
+      reopened.dispose()
+      finish(other)
+      await expect(loading).rejects.toThrow()
+      expect(other.destroyed).toBe(false)
+      expect(b.selectedRows.map(row => row['id'])).toEqual(['K'])
+      expect(b.getEditingRow('K')?.['name']).toBe('Y draft')
+      expect(b.rows[0]?.['name']).toBe('Y')
+    } finally {x.dispose(); y.dispose()}
+  })
+
   it.each([
     'BLUEPRINT_ONLY', 'AUTH_MISSING', 'MANIFEST_MISSING', 'SCENARIO_MISSING', 'IDENTITY_CONFLICT',
   ] as const)('rejects a %s navigation receipt before materializing files', async state => {

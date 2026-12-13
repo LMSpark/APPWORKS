@@ -47,6 +47,8 @@ export type PageRuntimeOptions = {
   /** 原名称。仅在未传入 verifyLoad 时，装配后、交付前复核本次来源。 */
   verifyLoadedSource?: () => Promise<void>
   loadScenario: (scenarioId: string) => Promise<DataSet>
+  /** 仅对本代次独占的场景同步绑定宿主查询守卫，失败由页面调用回收。 */
+  bindScenarioGuard?: (dataSet: DataSet, generation: number) => void
   loadTool?: () => Promise<PageTool>
   /** 整组场景装配成功后、向页面交付之前，复核本次调用的正式来源。两个名称同时传入时采用本回调。 */
   verifyLoad?: () => Promise<void>
@@ -65,6 +67,9 @@ export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; sce
 type ExternalDirtySource = Readonly<{ isDirty: boolean; subscribe(listener: () => void): () => void }>
 /** 一次页面调用拥有自身数据空间、代次和销毁边界；工具定义不持业务数据。 */
 export class PageRuntime {
+  // 每个运行数据集仅能交付一次。弱引用不延长页面生命周期，不按场景名或行键合并。
+  static readonly #claimed = new WeakSet<DataSet>()
+  readonly #bindScenarioGuard: PageRuntimeOptions['bindScenarioGuard']
   readonly #tool: PageTool | undefined
   /** 三文件工具定义；原生系统页不伪造工具，读取时明确拒绝。 */
   get tool(): PageTool {
@@ -120,6 +125,7 @@ export class PageRuntime {
     if(options.source && options.resolveSource)throw new Error('页面运行来源不能同时使用静态配置和异步解析')
     const source=options.source ?? {mode:'design' as const,sourceRevision:'working',publicationRef:null,scenarioIds:ids}
     if(!options.resolveSource) this.#source=PageRuntime.#snapshotSource(source,ids)
+    this.#bindScenarioGuard=options.bindScenarioGuard
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
     const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs)
@@ -243,6 +249,17 @@ export class PageRuntime {
     const loading=this.#load(generation).finally(()=>{if(this.#loading===loading)this.#loading=undefined})
     this.#loading=loading;return loading
   }
+  async #claimScenario(id:string,generation:number):Promise<DataSet> {
+    const ds=await this.#loadScenario(id)
+    if(PageRuntime.#claimed.has(ds))throw new Error('页面场景共享了同一个运行数据集，调用身份冲突')
+    PageRuntime.#claimed.add(ds)
+    try {
+      this.#assertGeneration(generation)
+      if(ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')
+      this.#bindScenarioGuard?.(ds,generation)
+      return ds
+    } catch(error) {ds.destroy();throw error}
+  }
   async #load(generation:number):Promise<void> {
     if(this.#resolveSource){
       const resolved=await this.#resolveSource()
@@ -252,12 +269,11 @@ export class PageRuntime {
     if(this.#loadTool){const tool=await this.#loadTool();this.#assertGeneration(generation);if(tool!==this.tool)throw new Error('页面工具装载身份改变')}
     this.#tool?.toDefinition()
     const ids=this.call.scenarioIds.filter(id=>!this.call.deferredScenarioIds?.includes(id))
-    const results=await Promise.allSettled(ids.map(id=>this.#loadScenario(id)))
+    const results=await Promise.allSettled(ids.map(id=>this.#claimScenario(id,generation)))
     const dataSets=results.flatMap(result=>result.status==='fulfilled' ? [result.value] : [])
     try {
       this.#assertGeneration(generation)
       const failure=results.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason
-      if(new Set(dataSets).size!==dataSets.length)throw new Error('页面场景共享了同一个运行数据集')
       if(this.#verifyLoad){await this.#verifyLoad();this.#assertGeneration(generation)}
       for(let i=0;i<dataSets.length;i++){
         const ds=dataSets[i];const id=ids[i]
@@ -288,12 +304,11 @@ export class PageRuntime {
     this.#scenarioLoading.set(scenarioId,loading);return loading
   }
   async #loadDeferredScenario(id:string,generation:number):Promise<DataSet> {
-    const ds=await this.#loadScenario(id),alreadyOwned=[...this.#dataSets.values()].includes(ds)
+    const ds=await this.#claimScenario(id,generation)
     try {
       this.#assertGeneration(generation)
-      if(alreadyOwned || ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')
       this.#applyScenarioInputs(id,ds);this.#bindPeers(ds);this.#dataSets.set(id,ds)
-    } catch(error) {if(!alreadyOwned)ds.destroy();throw error}
+    } catch(error) {ds.destroy();throw error}
     for(const listener of this.#scenarioLoadedListeners){
       try{listener(ds)}
       catch{logger.warn('按需场景已装配，但页面场景订阅回调失败')}

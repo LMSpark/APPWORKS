@@ -7,6 +7,29 @@ import { ScenarioViewFile } from '../scenario/scenario-view-file'
 function tool():PageTool { const result=new PageTool({pageId:'shared'});result.markLoaded();return result }
 function data(scenarioId:string):DataSet { return DataSet.fromJson({dataSetName:scenarioId,scenarioId,tables:{}}) }
 
+describe('PageRuntime exclusive scenario ownership', () => {
+  it.each(['initial', 'deferred', 'late'])('preserves the owner when another call returns its dataset during %s loading', async mode => {
+    const shared = data('a')
+    const x = new PageRuntime({pageId: 'orders', scenarioIds: ['a'], loadScenario: async () => shared})
+    const own = data('b')
+    const y = new PageRuntime({pageId: 'orders', scenarioIds: ['a', 'b'],
+      deferredScenarioIds: mode === 'deferred' ? ['a'] : [],
+      loadScenario: async id => id === 'a' ? shared : own})
+    try {
+      await x.load()
+      const pending = mode === 'deferred' ? y.ensureScenarioLoaded('a') : y.load()
+      if (mode === 'late') y.dispose()
+      await expect(pending).rejects.toThrow()
+      expect(shared.destroyed).toBe(false)
+      expect(x.getDataSet('a')).toBe(shared)
+      expect(own.destroyed).toBe(mode !== 'deferred')
+      y.dispose()
+      expect(shared.destroyed).toBe(false)
+    } finally {y.dispose(); x.dispose()}
+    expect(shared.destroyed).toBe(true)
+  })
+})
+
 describe('PageRuntime deferred declared scenarios', () => {
   it('loads the main workspace first and deduplicates explicit source loading with original inputs and ownership', async () => {
     const calls: string[] = [], main = data('a')

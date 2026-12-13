@@ -629,28 +629,25 @@ export class PageRuntimePool {
         return page
       },
       loadScenario: async scenarioId => {
-        const generation = runtime.generation
         assertSourceCurrent()
         if (!this.options.loadScenario) throw new Error('未注入场景运行装配器')
         const snapshot = pagedata.get(scenarioId)
         const datasetSnapshot = dataset.get(scenarioId)
-        const dataSet = await this.options.loadScenario({
+        return this.options.loadScenario({
           projectId, scenarioId, source: runtime.source,
           ...(datasetSnapshot ? {dataset: datasetSnapshot} : snapshot ? {pagedata: snapshot} : {}),
         })
-        try {
+      },
+      bindScenarioGuard(dataSet, generation) {
+        assertGenerationCurrent(generation)
+        assertSourceCurrent()
+        if (published) dataSet.bindFormalQueryGuard(() => {
           assertGenerationCurrent(generation)
-          assertSourceCurrent()
-          if (published) dataSet.bindFormalQueryGuard(() => {
-            assertGenerationCurrent(generation)
-            assertRegisteredNodeCurrent()
-            prepared?.assertCurrent()
-            receipt?.assertCurrent()
-            publication?.assertCurrent()
-          })
-          return dataSet
-        }
-        catch (error) { dataSet.destroy(); throw error }
+          assertRegisteredNodeCurrent()
+          prepared?.assertCurrent()
+          receipt?.assertCurrent()
+          publication?.assertCurrent()
+        })
       },
     }))
     const querySnapshot: LocationQuery = {}

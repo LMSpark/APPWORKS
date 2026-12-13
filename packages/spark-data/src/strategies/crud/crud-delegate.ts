@@ -26,6 +26,18 @@ type EmitCrudLifecycleFn = {
 type MutatingFn = {
   (delta: 1 | -1, error?: Error | null): void}
 
+/** 由宿主 DataView 提供的当次查询身份与写入状态，供单行操作复核回执归属。 */
+type CrudViewState = {
+  /** 追踪在途写入数量及异常，原行失效仍须结束本次计数。 */
+  emitMutating: MutatingFn
+  /** 加载请求代次，同条件重查也会变化。 */
+  generation: () => number
+  /** 当前正式查询结果的对象引用，仅比较身份。 */
+  query: () => unknown
+  /** 由视图生成的查询输入、筛选、排序及分页标识。 */
+  identity: () => string
+}
+
 function dataRowFromPartial(row: Partial<DataRow>): DataRow {
   return { ...row }
 }
@@ -43,7 +55,7 @@ export class CrudDelegate {
 constructor(
     private host: DataView,
     private emitCrudLifecycle: EmitCrudLifecycleFn,
-    private emitMutating: MutatingFn,
+    private state: CrudViewState,
   ) {}
 
   /**
@@ -51,7 +63,7 @@ constructor(
    * 仅在 fireBefore 通过、校验通过后调用，不追踪取消/校验失败。
    */
   private async withMutating<T>(fn: () => Promise<T>): Promise<T> {
-    this.emitMutating(1)
+    this.state.emitMutating(1)
     let caughtError: Error | null = null
     try {
       return await fn()
@@ -59,7 +71,7 @@ constructor(
       caughtError = error instanceof Error ? error : new Error(String(error))
       throw error
     } finally {
-      this.emitMutating(-1, caughtError)
+      this.state.emitMutating(-1, caughtError)
     }
   }
 
@@ -193,6 +205,18 @@ constructor(
     })
   }
 
+  /** 业务回执归原次请求，仅允许原查询原对象接纳。暂存删除可以只有原键而无在屏行。 */
+  private captureTarget(id: string | number) {
+    const view = this.host
+    const row = view.rows.find(item => view.getPkKey(item) === id)
+    const generation = this.state.generation(), query = this.state.query(), identity = this.state.identity()
+    const table = view.dataTable
+    const current = () => !view.destroyed && view.dataTable === table
+      && generation === this.state.generation() && query === this.state.query() && identity === this.state.identity()
+      && view.rows.find(item => view.getPkKey(item) === id) === row
+    return {row, current}
+  }
+
   /**
    * 更新记录，成功后刷新对应行
    * @param id 本地主键值（用于本地 rows 更新）
@@ -204,10 +228,11 @@ constructor(
     data: Partial<DataRow>,
     options: {serverPk?: Record<string, unknown>; applyRecord?: (row: DataRow) => void} = {},
   ): Promise<CrudResult<DataRow>> {
-    if (!this.fireBefore('update', { id, ...data })) return this.cancelledResult('update')
+    const target = this.captureTarget(id)
+    if (!this.fireBefore('update', { id, ...data }) || !target.current()) return this.cancelledResult('update')
 
     const cleanData = this.stripComputed(data)
-    const originalRow = this.host.rows.find(row => this.host.getPkKey(row) === id)
+    const originalRow = target.row
     const requestData = originalRow
       ? this.stripComputed({ ...originalRow, ...cleanData })
       : cleanData
@@ -219,10 +244,12 @@ constructor(
 
     return this.withMutating(async () => {
       const svc = this.ensureCrudService()
+      if (!target.current()) return this.cancelledResult<DataRow>('update')
       const pk = options.serverPk ?? this._extractPkPayload(id, originalRow)
       this.assertBusinessPk(pk)
       const result = await svc.update<DataRow>(pk, requestData, this.getCrudConfig())
-      if (result.success && result.data) {
+      if (!target.current()) return result
+      if (originalRow && result.success && result.data) {
         if (options.applyRecord) options.applyRecord(result.data)
         else this.host.updateRowById(id, result.data)
       }
@@ -240,15 +267,17 @@ constructor(
     id: string | number,
     serverPk?: Record<string, unknown>,
   ): Promise<CrudResult<boolean>> {
-    if (!this.fireBefore('delete', { id })) return this.cancelledResult('delete')
+    const target = this.captureTarget(id)
+    if (!this.fireBefore('delete', { id }) || !target.current()) return this.cancelledResult('delete')
 
     return this.withMutating(async () => {
       const svc = this.ensureCrudService()
-      const row = this.host.rows.find(item => this.host.getPkKey(item) === id)
-      const pk = serverPk ?? this._extractPkPayload(id, row)
+      if (!target.current()) return this.cancelledResult<boolean>('delete')
+      const pk = serverPk ?? this._extractPkPayload(id, target.row)
       this.assertBusinessPk(pk)
       const result = await svc.delete(pk, this.getCrudConfig())
-      if (result.success) {
+      if (!target.current()) return result
+      if (target.row && result.success) {
         this.host.deleteRowById(id)
       }
       this.fireAfter('delete', { id }, result)

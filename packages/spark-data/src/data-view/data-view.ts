@@ -1680,11 +1680,11 @@ treeManager?: TreeManager | undefined
   private get crudDelegate(): CrudDelegate {
     this._crudDelegate ??= new CrudDelegate(
       this,
-      (event) => this.events.emit(
-        event.phase === 'before' ? 'crud:before' : 'crud:after',
-        event,
-      ),
-      (delta, error) => this._trackMutating(delta, error),
+      event => this.events.emit(event.phase === 'before' ? 'crud:before' : 'crud:after', event),
+      {
+        emitMutating: (delta, error) => this._trackMutating(delta, error),
+        generation: () => this.currentLoadRequestId, query: () => this.currentQueryResult(), identity: () => this.refreshIdentity(),
+      },
     )
     return this._crudDelegate
   }

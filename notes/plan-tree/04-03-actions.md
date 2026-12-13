@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-13 第 205 批（04-03-01，本地验证）。[记录查询和原行](../../packages/spark-data/src/strategies/crud/crud-delegate.ts#L209)，发出前再核目标。[更新](../../packages/spark-data/src/strategies/crud/crud-delegate.ts#L251)与[删除](../../packages/spark-data/src/strategies/crud/crud-delegate.ts#L279)回执只由原查询的原对象接纳。迟到结果仍返回原调用。[八项即时提交对照](../../packages/spark-data/src/tests/data-view/data-view-editing-checkpoint.test.ts#L32)含同键替换、查询变化、发出前换行、编辑失败和稳定删除。未验实服和删除后页面续办。
+
 2026-12-13 第 204 批（04-03-01，本地验证）。[DataView 编辑](../../packages/spark-data/src/data-view/data-view.ts#L2231)记录原生更新产生的对象，[编辑委托](../../packages/spark-data/src/strategies/editing/editing-rows-delegate.ts#L463)核实原查询、实际应用行与后续编辑。[表单动作](../../packages/spark-component/src/page/actions/action-data.ts#L817)只在绑定仍有效时继续。失败保留草稿，[在途输入、切行、同键替换、释放、切域与成功对照](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L795)通过。界面续办判定不能充当持久化证明。
 
 2026-12-13 第 203 批（04-03-01，本地验证）。[标准输入与按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L829)覆盖当前行切出再返回、无当前行时固定原行。提交前[比对编辑态](../../packages/spark-component/src/page/actions/action-data.ts#L759)，有冲突则拒绝，完全一致才[按原键应用编辑](../../packages/spark-component/src/page/actions/action-data.ts#L809)。核对原行更新、已应用的草稿消除、另一行草稿保留。未验服务回读。

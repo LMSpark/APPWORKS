@@ -6,7 +6,7 @@ afterEach(() => {instances.splice(0).forEach(instance => instance.destroy())})
 function setup(immediate = false) {
   const dataSet = SparkData.createDataSet({dataSetName: 'Checkpoint', tables: {Items: {tableName: 'Items',
     columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}, {name: 'note', type: 'string'}],
-    ...(immediate ? {api: {update: {url: '/items/{id}', method: 'PUT' as const}}} : {}),
+    ...(immediate ? {api: {update: {url: '/items/{id}', method: 'PUT' as const}, delete: {url: '/items/{id}', method: 'DELETE' as const}}} : {}),
     views: {default: {rows: [{id: 1, name: 'one', note: 'first'}, {id: 2, name: 'two', note: 'second'}]}}}}})
   instances.push(dataSet)
   const view = dataSet.getView('Items')!
@@ -28,6 +28,43 @@ function pauseAppliedEdit(view: DataView) {
 }
 
 describe('DataView concurrent editing application', () => {
+  it.each(['edit','overlay','delete','query','failure','before-edit','before-delete','stable-delete'])(
+    'keeps immediate receipts on the original target across %s', async mode => {
+      const view = setup(true), service = view.crudService
+      if (!service) throw new Error('missing CRUD service')
+      let release!: () => void
+      const gate = new Promise<void>(resolve => {release = resolve})
+      const update = vi.spyOn(service,'update').mockImplementationOnce(async () => {
+        await gate
+        return mode === 'failure' ? {success:false,message:'declined'} : {success:true,data:{id:1,name:'accepted'}}
+      })
+      const remove = vi.spyOn(service,'delete').mockImplementationOnce(async () => {
+        await gate
+        return {success:true,data:true}
+      })
+      const replace = () => view.updateRowById(1,{name:'replacement'})
+      const before = mode.startsWith('before')
+      if (before) view.events.on('crud:before', replace)
+      const editing = mode === 'overlay' || mode === 'failure'
+      if (editing) view.updateEditingValue(1,'name','submitted')
+      const deleting = mode.endsWith('delete')
+      const request = deleting ? view.removeRow(1) : editing ? view.applyEditingRows([1]) : view.editRowById(1,{name:'submitted'})
+      if (mode === 'query') view.queryContext = {department:'other'}
+      else if (!before && mode !== 'failure' && mode !== 'stable-delete') replace()
+      const target = view.rows[0]
+      release()
+      const receipt = await request
+      expect(receipt).toMatchObject({success: !before && mode !== 'failure'})
+      expect(update).toHaveBeenCalledTimes(before || deleting ? 0 : 1)
+      expect(remove).toHaveBeenCalledTimes(!before && deleting ? 1 : 0)
+      if (mode === 'stable-delete') expect(view.rows.map(row => row['id'])).toEqual([2])
+      else {
+        expect(view.rows[0]).toBe(target)
+        expect(target?.['name']).toBe(mode === 'query' || mode === 'failure' ? 'one' : 'replacement')
+      }
+      if (editing) expect(view.getEditingPatch(1)).toEqual({name:'submitted'})
+    })
+
   it('recognizes only the native applied row until another edit or replacement', async () => {
     const view = setup()
     view.updateEditingValue(1, 'name', 'accepted')

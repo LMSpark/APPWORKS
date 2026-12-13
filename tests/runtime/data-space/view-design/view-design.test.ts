@@ -360,6 +360,9 @@ describe('shared data-space view design owner', () => {
       expect(config.toJSON()).toEqual(JSON.parse(initial))
       expect(f.assemble.mock.calls[0]?.[0].modelScope).toBe('Orders')
       expect(dataSet.getTable('Ignored')).toBeUndefined()
+      await expect(preview.view.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(dataSet.getView('Orders', 'default')!.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(dataSet.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
       expect(preview.dataViewKey).toBe('SPACE@OrdersModel@summary')
       expect(f.workspace.getScenarioViews('SPACE')!.getText()).toBe(initial)
       expect(f.writeText).not.toHaveBeenCalled()
@@ -380,6 +383,8 @@ describe('shared data-space view design owner', () => {
     try {
       expect(preview.dataViewKey).toBe('SPACE@OrdersModel@default')
       expect(preview.view).toBe(dataSet.getView('PreviewModel', 'default'))
+      await expect(preview.view.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      await expect(dataSet.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
       expect(f.workspace.getScenarioViews('SPACE')).toBeNull()
       expect(f.writeText).not.toHaveBeenCalled()
     } finally {preview.dispose()}

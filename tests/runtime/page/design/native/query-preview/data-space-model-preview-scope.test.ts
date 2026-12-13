@@ -158,6 +158,16 @@ describe('model preview from the real overview loading state', () => {
     await flushPromises()
     expect(wrapper.getComponent(RendererTable).props('dataViewKey')).toBe('A@Orders@default')
     expect(preview.view.rows).toMatchObject([{rowid: 'O1', note: 'saved'}])
+    const order = preview.view.rows[0]!
+    const key = preview.view.getPkKey(order)!
+    preview.view.updateEditingValue(key, 'note', 'local preview')
+    expect(preview.view.getEditingPatch(key)).toEqual({note:'local preview'})
+    const beforeSave = f.requests.length
+    await expect(preview.view.dataSet!.saveView(preview.view)).rejects.toThrow('DATASET_PREVIEW')
+    expect(f.requests).toHaveLength(beforeSave)
+    expect(preview.view.getEditingPatch(key)).toEqual({note:'local preview'})
+    expect(preview.view.hasUnconfirmedSave).toBe(false)
+    expect(preview.view.dataSet).not.toBe(session.metadataDataSet)
     expect(session.metadataDataSet.getView('Base_DataModel_Field', 'default')!.requestState).toBe(RequestState.Loaded)
     expect(f.fileWrites).toEqual([])
     wrapper.unmount()

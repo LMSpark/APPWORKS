@@ -39,6 +39,8 @@ export class LowcodeDataSpaceQueryPreview {
     const scenarioId = dataSet.scenarioId
     if (!scenarioId) throw new Error('SCENARIO_VIEW_PREVIEW_IDENTITY: 预览空间身份缺失')
     this.dataViewKey = SparkData.buildDataViewKey(modelName, viewId, scenarioId)
+    // 父结果、同表其他视图和模型默认视图均属于本次预览，设计元数据另有实例。
+    SparkData.restrictPreviewDataSet(dataSet)
     this.#session = new NativePageRuntimeSession()
     this.runtime = this.#session.acquire({
       pageId: '/features/data-platform/data-set-management/design/ui/data-set-design-page',

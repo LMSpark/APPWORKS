@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 285 批（03-02-03-02-07，本地验证）。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L372)在异步等待前固定页面、文件视图及查询，指定正文[仅作比对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L409)。[候选提交](../../tests/app/dev/page-design-file-notices.test.ts#L159)覆盖撤销、人工改稿、重绑、无修改和单次成功，原次未知须另行核验。未验实服。
+
 2026-12-14 第 284 批（03-02-03-02-06，本地验证）。[PageTool](../../packages/spark-project-model/src/page/page-tool.ts#L146)捕获原文件绑定、查询及正式行，[交付](../../src/services/page-design/page-design-inline-delivery.ts#L110)在每份文件提交前核对。[同文重查与重绑](../../tests/app/services/page-design-inline-delivery.test.ts#L303)均保留原脚本回执和未发样式；[只读投影](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L14)不能充当交付来源。仍须正式写权限和服务回读。
 
 2026-12-14 第 283 批（03-02-03-02-06，本地验证）。[原交付目标](../../src/services/page-design/page-design-inline-delivery.ts#L79)固定工作区、页面、请求和场景。[宿主复核后](../../src/services/page-design/page-design-inline-delivery.ts#L116)逐文件检查原页面与捕获正文。[预检替换](../../tests/app/services/page-design-inline-delivery.test.ts#L287)不上传，[多文件交付](../../tests/app/services/page-design-inline-delivery.test.ts#L303)保留首份成功及第二份未提交修改。同文重查的文件行身份仍待核对。

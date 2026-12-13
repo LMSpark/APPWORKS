@@ -156,6 +156,27 @@ describe('page designer working file notices', () => {
     } finally {wrapper.unmount()}
   })
 
+  it.each(['clean', 'changed', 'withdrawn', 'rebound', 'confirmed'])('checks the original candidate at file dispatch %s', async mode => {
+    const {state, tool, view, wrapper, setScript} = await openDesign()
+    try {
+      if (mode !== 'clean') tool.setFileText('script.js', draft)
+      httpPut.mockImplementationOnce(async () => { setScript(draft) })
+      const saving = state.savePageToolFile({pageId:toolId, fileName:'script.js', submittedText:mode === 'clean' ? original : draft})
+      if (mode === 'changed') tool.setFileText('script.js', remote)
+      if (mode === 'withdrawn') view.discardEditingRows()
+      if (mode === 'rebound') tool.bindFileDataView('script.js', view)
+      if (mode === 'confirmed') {
+        await expect(saving).resolves.toBeUndefined()
+        expect(httpPut).toHaveBeenCalledOnce()
+        expect(view.currentRow?.['text']).toBe(draft)
+      } else {
+        await expect(saving).rejects.toThrow(/PAGE_TOOL_FILE_SAVE_DRAFT|PAGE_TOOL_FILE_VIEW_IDENTITY/u)
+        expect(httpPut).not.toHaveBeenCalled()
+        expect(tool.getFileText('script.js')).toBe(mode === 'changed' ? remote : mode === 'rebound' ? draft : original)
+      }
+    } finally {wrapper.unmount()}
+  })
+
   it('leaves an ambiguous original write and its draft for explicit verification', async () => {
     const {state, status, tool, view, wrapper, setScript} = await openDesign()
     try {
@@ -164,6 +185,9 @@ describe('page designer working file notices', () => {
       await expect(state.savePageToolFile({pageId: toolId, fileName: 'script.js'})).rejects.toThrow()
       expect(view.hasUnconfirmedSave).toBe(true)
       const journal = view.dataSet?.saveJournal
+      await expect(state.savePageToolFile({pageId:toolId, fileName:'script.js', submittedText:draft}))
+        .rejects.toThrow('PAGE_TOOL_FILE_SAVE_UNKNOWN')
+      expect(view.dataSet?.saveJournal).toEqual(journal)
       const pending = state.pageToolFileDataViewState(toolId, 'script.js')
       expect(pending.view).toBe(view)
       expect(() => view.captureReadResult()).not.toThrow()

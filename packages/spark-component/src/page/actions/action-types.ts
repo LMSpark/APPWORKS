@@ -417,6 +417,8 @@ export function isActionDescriptor(value: unknown): value is ActionDescriptor {
 export type ActionExecutionContext = {
   /** 页面实例的当次加载是否仍有效。失效后停止未执行的分支及旧提示。 */
   isCurrent?: () => boolean
+  /** 事件触发时固定当前标签的激活期，避免切回后旧分支重新生效。 */
+  captureEvent?: () => ActionExecutionContext
   /** 获取当前页面的 DataSet 实例（用于 DataViewKey 解析）；页面未就绪时返回 null */
   getDataSet: (scenarioId: string) => DataSetContract | null
   resolveView: (binding: string) => DataView | null

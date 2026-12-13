@@ -60,7 +60,7 @@
 
 2026-12-13 第 192 批（03-02-04-02-09，[脚本入口](../../packages/spark-component/src/page/context/buildPageContext.ts#L128)、[切换至预览](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L431)及[富文本上传](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts#L33)本地已核）。预览不启用宿主命令，即使提供同一实例的回调也不得派发。普通调用仍依原宿主条件执行。原型预览展示清洗后的正文，另测图片命令绑定预览空间时无上传或回读请求，不留下待核验行。
 
-2026-12-13 第 191 批（03-02-04-02-09，[上传入口](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L85)及[静态页面反例](../../tests/runtime/page/runtime/file/page-preview-upload.test.ts#L10)本地已核）。上传先于字段引用保存。渲染器提供给脚本与标准字段的页面服务在派发前核对本次运行来源。无场景预览同样拒绝宿主及默认上传，普通设计调用仍可使用宿主服务。未核实服文件。
+2026-12-13 第 191 批（03-02-04-02-09，[上传入口](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L89)及[静态页面反例](../../tests/runtime/page/runtime/file/page-preview-upload.test.ts#L10)本地已核）。上传先于字段引用保存。渲染器提供给脚本与标准字段的页面服务在派发前核对本次运行来源。无场景预览同样拒绝宿主及默认上传，普通设计调用仍可使用宿主服务。未核实服文件。
 
 2026-12-13 第 189 批（03-02-04-02-09，[预览装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L339)、[实例限制](../../packages/spark-data/src/dataset/preview.ts#L12)、[来源回归](../../packages/spark-data/src/tests/crud/query-source.test.ts#L485)和[命令回归](../../packages/spark-data/src/tests/dataset/command/data-set-command-submit.test.ts#L55)本地已核）。预览标签装配的每个数据空间可查询和本地试填，禁止空间、记录、视图及批量提交，禁止来源补偿、快照创建与采用。命令夹具预览零派发，同名正式实例派发一次。限制随原实例释放，未证明实服或其他预览入口。
 

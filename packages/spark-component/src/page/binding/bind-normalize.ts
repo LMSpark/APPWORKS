@@ -58,7 +58,7 @@ function wrapActionDescriptor(
     if (control !== undefined) {
       options.control = control
     }
-    await executeActionDescriptor(descriptor, ctx, options)
+    await executeActionDescriptor(descriptor, ctx.captureEvent?.() ?? ctx, options)
   }
 }
 
@@ -87,7 +87,9 @@ function collapseHandlerArray(
   }
 
   return async (...args: unknown[]) => {
+    const event = actionCtx?.captureEvent?.() ?? actionCtx
     for (const fn of wrapped) {
+      if (event?.isCurrent?.() === false) return
       await fn(...args)
     }
   }

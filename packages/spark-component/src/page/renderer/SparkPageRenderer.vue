@@ -33,7 +33,7 @@ AI用途：接入页面调用渲染或检查多实例隔离、脚本响应更新
 </template>
 
 <script setup lang="ts">
-import { cloneVNode, toRaw, ref, watch, nextTick, getCurrentInstance, shallowRef, defineComponent, markRaw, onErrorCaptured, onUnmounted, isVNode, type VNode, type VNodeArrayChildren } from 'vue'
+import { cloneVNode, toRaw, ref, watch, nextTick, getCurrentInstance, shallowRef, defineComponent, markRaw, onActivated, onDeactivated, onErrorCaptured, onUnmounted, isVNode, type VNode, type VNodeArrayChildren } from 'vue'
 import { type DataSet, type SparkNode, getSparkNodeChildren, nodeId, SparkNodeTree, buildDataViewKey } from '@spark-appworks/spark-data'
 import { Logger, isCallable } from '@spark-appworks/spark-utils'
 import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-project-model'
@@ -68,6 +68,10 @@ type Props = {
  onError?: (error: Error) => void
  onRuntimeError?: (payload: PageRuntimeErrorPayload) => void
 }
+// 缓存标签停用只结束本次交互，保留页面草稿和已发请求的归属。
+let activation: symbol | undefined = Symbol()
+onDeactivated(()=>{activation=undefined})
+onActivated(()=>{activation ??= Symbol()})
 const props = withDefaults(defineProps<Props>(), { enableCssScope: true, autoLoad: true })
 const { router, sparkProvide, sparkConsume, loading, error, componentRegistry, pageRuntimeServices, runLoad } = useRendererSetup('spark-page', logger)
 const instance = getCurrentInstance()
@@ -331,6 +335,11 @@ async function loadConfig():Promise<void> {
   children.value=buildPageChildren(getSparkNodeChildren(nodeTree.root.children),{callFunc,callBeforeRender,actionCtx:{
    getDataSet(scenarioId:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.getDataSet(scenarioId) ?? null},
    resolveView(binding:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.resolveView(binding) ?? null},
+   captureEvent(){
+    const initial=activation
+    const valid=()=>initial!==undefined && initial===activation && current()
+    return {...this,isCurrent:valid,getPageService:()=>valid()?pageService:null,getRouter:()=>valid()?router:null}
+   },
    isCurrent:current,getPageService:()=>current()?pageService:null,getRouter:()=>current()?router:null,
   }})
   if(props.afterLoad)await props.afterLoad(definition)

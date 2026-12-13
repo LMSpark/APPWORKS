@@ -16,6 +16,7 @@ AI用途：接入页面调用渲染或检查多实例隔离、脚本响应更新
   </div>
   <div v-else>
     <p v-if="initializationState === 'failed'" role="alert">页面初始化失败，部分功能暂不可用。</p>
+    <p v-if="initializationState === 'interrupted'" role="status">页面初始化已中断。请先核对已发操作并保留未保存的编辑，再关闭并重新打开页面。</p>
     <!-- 动态注入页面样式（自动添加作用域） -->
     <component :is="'style'" v-if="scopedCss">{{ scopedCss }}</component>
 
@@ -93,7 +94,7 @@ const pageService: typeof hostService = {
 sparkProvide(PAGE_SERVICE,pageService)
 sparkProvide(PAGE_PERMISSION_MODE,'masked')
 const currentInstanceId = ref('')
-const initializationState = ref<'waiting' | 'ready' | 'failed'>('waiting')
+const initializationState = ref<'waiting' | 'ready' | 'interrupted' | 'failed'>('waiting')
 const children = shallowRef<SparkNode[]>([])
 const pageContainer = ref<HTMLElement|null>(null)
 const {scopedCss,setScopedCss} = useCssScope({enableScope:props.enableCssScope})
@@ -219,6 +220,7 @@ async function loadConfig():Promise<void> {
  const runtime=toRaw(props.pageRuntime)
  if(activeRuntime && activeRuntime!==runtime && activeRuntime.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 页面存在未保存编辑')
  if(activeRuntime===runtime && runtime.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 页面存在未保存编辑')
+ const expiredInteraction=new Error('PAGE_RUNTIME_STALE: 原页面交互已结束')
  const token=++revision
  if(activeRuntime!==runtime)release()
  else {controller?.abort();for(const unsubscribe of releaseViewSubscriptions.splice(0))unsubscribe();componentRegistry.clearRenders()}
@@ -247,7 +249,6 @@ async function loadConfig():Promise<void> {
   }
   sparkProvide(PAGE_RUNTIME,runtime)
   const host = props.host ? toRaw(props.host) : undefined
-  const expiredInteraction=new Error('PAGE_RUNTIME_STALE: 原页面交互已结束')
   pageContext=buildPageContext({pageRuntime:runtime,signal,pageRoute:route,pageContainer,pageService,
    captureInteraction(){
     const initial=activation
@@ -359,7 +360,11 @@ async function loadConfig():Promise<void> {
  if(!alive())return
  try {await functions['__init__']?.()}
  catch(errorLike) {
-  if(alive()){initializationState.value='failed';report('init',runtime,errorLike);invalidate()}
+  if(!alive())return
+  // 初始化可能已发出业务命令，切回标签不能自动重放脚本。
+  if(errorLike===expiredInteraction)initializationState.value='interrupted'
+  else {initializationState.value='failed';report('init',runtime,errorLike)}
+  invalidate()
   return
  }
  if(!alive())return

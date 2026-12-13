@@ -1,12 +1,80 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, KeepAlive, markRaw, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, onTestFinished, vi } from 'vitest'
+import { DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView } from '@spark-appworks/spark-data'
 import { Spark, SparkPageRenderer } from '@spark-appworks/spark-component'
 import { PageRuntime, PageTool } from '@spark-appworks/spark-project-model'
 import { isRecord } from '@spark-appworks/spark-utils'
 
 const routeSnapshot = {path:'/pages/test',fullPath:'/pages/test',name:'test',params:{},query:{},hash:''}
+
+describe('page initialization dialogs', () => {
+  it.each(['away', 'returned', 'closed'])('requires fresh initialization after an interrupted dialog (%s)', async mode => {
+    const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:defineComponent({render:()=>h('div')})}]})
+    await router.push('/')
+    const inputs: string[] = []
+    const createPage = (id: string) => {
+      const dataSet = DataSet.fromJson({scenarioId:'init',tables:{}})
+      const resource = {resourceType:'service-query',resourceId:'init-fixture'}
+      const view = ensureDataSetResourceView({dataSet,tableName:'Items',resource,columns:[{name:'id',primary:true}]})
+      view.configure({autoLoad:true})
+      bindDataSetReadonlyCommandQuery(view,{resource,guard:()=>{},loadRows:async()=>{
+        inputs.push(id)
+        return [{id}]
+      }})
+      const tool = new PageTool({pageId:'interrupted'})
+      tool.hydrateFileText('rule.json','[]')
+      tool.hydrateFileText('script.js',`async function __init__() {
+        if (!await $page.showConfirm('initialize')) throw new Error('DECLINED')
+      }`)
+      tool.markLoaded()
+      const runtime = markRaw(new PageRuntime({tool,scenarioIds:['init'],loadScenario:async()=>dataSet}))
+      onTestFinished(()=>runtime.dispose())
+      return runtime
+    }
+    const visible = ref(true), onRuntimeError = vi.fn()
+    const pending: Array<(answer:boolean)=>void> = []
+    const confirmService = {confirm:()=>new Promise<boolean>(resolve=>pending.push(resolve)),alert:async()=>undefined}
+    const open = (id:string) => {
+      const pageRuntime = createPage(id)
+      const tabs = defineComponent({setup:()=>()=>h(KeepAlive,null,{
+        default:()=>visible.value ? h(SparkPageRenderer,{pageRuntime,routeSnapshot,confirmService,onRuntimeError}) : null,
+      })})
+      return mount(tabs,{global:{plugins:[Spark.createPlugin(),router]}})
+    }
+    const first = open('old')
+    try {
+      await flushPromises()
+      expect(pending).toHaveLength(1)
+      visible.value = false
+      await flushPromises()
+      if (mode === 'closed') first.unmount()
+      if (mode === 'returned') {
+        visible.value = true
+        await flushPromises()
+      }
+      pending[0]?.(true)
+      await flushPromises()
+      visible.value = true
+      await flushPromises()
+      expect(inputs).toEqual([])
+      expect(pending).toHaveLength(1)
+      expect(onRuntimeError).not.toHaveBeenCalled()
+      if (mode !== 'closed') expect(first.get('[role="status"]').text()).toContain('初始化已中断')
+    } finally {if (mode !== 'closed') first.unmount()}
+    const second = open('new')
+    try {
+      await flushPromises()
+      expect(pending).toHaveLength(2)
+      expect(inputs).toEqual([])
+      pending[1]?.(true)
+      await flushPromises()
+      expect(inputs).toEqual(['new'])
+      expect(second.find('[role="status"]').exists()).toBe(false)
+    } finally {second.unmount()}
+  })
+})
 
 describe('static page dialog navigation', () => {
   it.each(['confirm','cancel','close','reload','replace','unmount','background','return','return-cancel','sequence','script-background','script-return-cancel','script-reload','script-unmount'])('routes a dialog result only to its original page across %s', async mode => {

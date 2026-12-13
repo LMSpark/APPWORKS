@@ -135,15 +135,19 @@ export class EditingRowsDelegate {
     }
   }
 
-  noteApplyingAppliedRow(id: string | number, data: Partial<DataRow>, row: DataRow): void {
+  /** 仅跟踪本次原生写入。待编辑管线完成标脏或收到成功回执后，再通知调用方。 */
+  trackAppliedRow(id: string | number, data: Partial<DataRow>, onApplied?: (row: DataRow) => void) {
     const execution = this.applyingEditingIds.get(id)
-    if (execution?.patch === data && !this.host.isDestroyed() && !this.host.isDisposing()) {
-      execution.appliedRow = row
+    if (!onApplied && execution?.patch !== data) return undefined
+    let applied: DataRow | undefined
+    return {
+      record: (row: DataRow) => {
+        if (this.host.isDestroyed() || this.host.isDisposing()) return
+        if (execution?.patch === data) execution.appliedRow = row
+        applied = row
+      },
+      confirm: () => { if (applied) onApplied?.(applied) },
     }
-  }
-
-  isApplyingPatchMatch(id: string | number, data: Partial<DataRow>): boolean {
-    return this.applyingEditingIds.get(id)?.patch === data
   }
 
   buildEditingRowsList(): DataRow[] {
@@ -402,6 +406,7 @@ export class EditingRowsDelegate {
         creating: this.host.isPendingCreate(id), deleting: this.host.pendingDeleteHas(id)}] : []
     })
     for (const {id, patch} of captures) this.applyingEditingIds.set(id, {patch})
+    const applied = new Map<string | number, DataRow>()
     let appliedCount = 0
     const failedIds: Array<string | number> = []
     const failedErrors: Record<string, string> = {}
@@ -418,6 +423,7 @@ export class EditingRowsDelegate {
         const result = await this.host.editRowById(id, patch)
         const success = typeof result === 'boolean' ? result : result.success
         if (success) {
+          if (execution?.appliedRow) applied.set(id, execution.appliedRow)
           appliedCount++
         } else {
           failedIds.push(id)
@@ -452,7 +458,13 @@ export class EditingRowsDelegate {
     return {
       success: failedCount === 0,
       message: failedCount === 0 ? `应用 ${appliedCount} 行编辑态变更` : `应用 ${appliedCount} 行，失败 ${failedCount} 行`,
-      data: { appliedCount, failedCount, failedIds, failedErrors },
+      data: {
+        appliedCount, failedCount, failedIds, failedErrors,
+        isAppliedRowCurrent: (id, row) => applied.get(id) === row
+          && !this.host.isDestroyed() && !this.host.isDisposing()
+          && this.host.currentQueryResult() === query && queryContextIdentity(this.host.getQueryContext()) === context
+          && this.host.getRowById(id) === row && !this.hasEditingChanges(id),
+      },
     }
   }
 }

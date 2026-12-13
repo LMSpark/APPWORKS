@@ -4,7 +4,7 @@ import type { ComponentMountingOptions } from '@vue/test-utils'
 import type { VueWrapper } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import type { Component } from 'vue'
-import { PAGE_RUNTIME_SERVICES } from '@spark-appworks/spark-component'
+import { PAGE_RUNTIME_SERVICES, PAGE_SERVICE, type PageServiceCapability } from '@spark-appworks/spark-component'
 import { PAGE_COMPONENT_REGISTRY, PAGE_RUNTIME, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 import type { DataSetContract, DataView } from '@spark-appworks/spark-data'
 import type { PageComponentRegistry } from '@spark-appworks/spark-component'
@@ -23,6 +23,7 @@ type MountedWithPageDataSetWrapper = VueWrapper & {
 
 type MountWithPageDataSetOptions = {
   dataSet: DataSetContract
+  pageService?: PageServiceCapability
   props?: Record<string, unknown>
   global?: ComponentMountingOptions<unknown>['global']
   slots?: Record<string, unknown>}
@@ -41,6 +42,7 @@ export function mountWithPageDataSet(
       const { sparkProvide } = useSparkComponent(node)
       sparkProvide(PAGE_RUNTIME, createTestPageRuntime(options.dataSet))
       sparkProvide(PAGE_COMPONENT_REGISTRY, pageComponentRegistry)
+      if (options.pageService) sparkProvide(PAGE_SERVICE, options.pageService)
       sparkProvide(PAGE_RUNTIME_SERVICES, { logger: TEST_APP_LOGGER })
       return () => h(component, options.props ?? {}, options.slots ?? {})
     },

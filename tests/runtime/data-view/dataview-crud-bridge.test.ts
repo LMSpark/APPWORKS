@@ -373,7 +373,7 @@ describe('DataView CRUD bridge', () => {
   it('builtin submit-current-form should call view.editRowById with current form draft', async () => {
     const { dataSet, view } = await createDataView()
     const pageService = createPageService()
-    const editRowSpy = vi.spyOn(view, 'editRowById').mockResolvedValue(true)
+    const editRowSpy = vi.spyOn(view, 'editRowById')
     const validateSpy = vi.fn(async () => true)
 
     const formApi: ActionFormApi = {
@@ -394,7 +394,8 @@ describe('DataView CRUD bridge', () => {
     await flushAsync()
 
     expect(validateSpy).toHaveBeenCalledOnce()
-    expect(editRowSpy).toHaveBeenCalledWith(1, { name: 'Alice-2' })
+    expect(editRowSpy).toHaveBeenCalledWith(1, { name: 'Alice-2' }, expect.any(Function))
+    expect(pageService.showMessage).toHaveBeenCalledWith('已应用表单改动','success')
   })
 
   it('builtin prompt-append should build child row from scope row without script handlers', async () => {
@@ -782,7 +783,7 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
       const action = {action:'submit-current-form' as const,then:{action:'show-message' as const,message:'done'},
         ...(change === 'cancel' ? {confirmMessage:'确认'} : {})}
       await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:action} : action,ctx,{scope})
-      if (change === 'stable') expect(edit).toHaveBeenCalledExactlyOnceWith(1,{name:'new'})
+      if (change === 'stable') expect(edit).toHaveBeenCalledExactlyOnceWith(1,{name:'new'},expect.any(Function))
       else {
         expect(edit).not.toHaveBeenCalled()
         expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
@@ -790,14 +791,50 @@ it.each(['view','row','draft','nested','key','permission','form','outer','cancel
     } finally {dataSet.destroy()}
   })
 
+it.each(['stable','failed','next-input','switched','replaced','released','domain','failed-after-release'])(
+  'keeps form continuations on the applied row across %s', async mode => {
+    const {dataSet,view} = await createDataView({},true)
+    try {
+      view.updateEditingValue(1,'name','submitted')
+      const service = createPageService()
+      let active = true
+      const ctx = {...createActionContext(dataSet,service),getDataSource:()=>active ? view : null}
+      const scope: ActionExecutionScope = {formApi:{
+        getCurrentRow:()=>view.currentRow, getFormData:()=>view.getEditingRow(1) ?? {},
+      }}
+      const edit = view.editRowById.bind(view)
+      const calls = vi.spyOn(view,'editRowById').mockImplementationOnce(async (id,patch) => {
+        if (mode === 'failed-after-release') delete scope.formApi
+        if (mode.startsWith('failed')) return false
+        const result = await edit(id,patch)
+        if (mode === 'next-input') view.updateEditingValue(1,'name','later')
+        if (mode === 'switched') view.setCurrentRowById(2)
+        if (mode === 'replaced') view.updateRowById(1,{name:'submitted'})
+        if (mode === 'released') delete scope.formApi
+        if (mode === 'domain') active = false
+        return result
+      })
+      await executeActionDescriptor({action:'submit-current-form',then:{action:'show-message',message:'done'}},ctx,{scope})
+      expect(calls).toHaveBeenCalledExactlyOnceWith(1,{name:'submitted'})
+      expect(view.rows[0]?.['name']).toBe(mode.startsWith('failed') ? 'Alice' : 'submitted')
+      expect(view.rows[1]?.['name']).toBe('Bob')
+      if (mode.startsWith('failed')) expect(view.getEditingPatch(1)).toEqual({name:'submitted'})
+      if (mode === 'next-input') expect(view.getEditingPatch(1)).toEqual({name:'later'})
+      if (mode === 'stable') expect(service.showMessage).toHaveBeenCalledWith('done','info')
+      else if (mode === 'failed') expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.any(String),'warning')
+      else expect(service.showMessage).not.toHaveBeenCalled()
+    } finally {dataSet.destroy()}
+  })
+
 it.each(['current','pinned'])('passes the nearest mounted %s form to its submit button', async mode => {
   const {dataSet,view} = await createDataView({}, true)
   view.updateEditingValue(2,'name','pending')
   const edit = vi.spyOn(view,'editRowById')
+  const service = createPageService()
   if (mode === 'pinned') view.setCurrentRow(null)
   const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default',
     ...(mode === 'pinned' ? {contextRowId:1} : {})},
-    global:{plugins:[ElementPlus]},slots:{default:()=>[
+    pageService:service,global:{plugins:[ElementPlus]},slots:{default:()=>[
       h(FieldText,{dataViewKey:'Users@default',dataField:'name'}),
       h(RendererButton,{type:'r-button', action:'submit-current-form'}),
     ]}})
@@ -820,6 +857,7 @@ it.each(['current','pinned'])('passes the nearest mounted %s form to its submit 
     expect(view.hasEditingChanges(1)).toBe(false)
     expect(view.rows[1]?.['name']).toBe('Bob')
     expect(view.getEditingPatch(2)).toEqual({name:'pending'})
+    if (mode === 'current') expect(service.showMessage).toHaveBeenCalledWith('已应用表单改动','success')
     expect(wrapper.get('button').attributes('disabled')).toBeDefined()
   } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })

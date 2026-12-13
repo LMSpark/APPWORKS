@@ -142,7 +142,10 @@ export type DataViewApplyEditingRowsResult = {
   /** 失败的行 ID 列表 */
   failedIds: Array<string | number>
   /** 失败的行 ID -> 错误消息映射 */
-  failedErrors: Record<string, string>}
+  failedErrors: Record<string, string>
+  /** 仅供本次调用的界面续办，核对原查询实际应用的行对象且无后续编辑。不能用作授权或持久化证明。 */
+  isAppliedRowCurrent?: (id: string | number, row: DataRow) => boolean
+}
 
 /**
  * DataSet 级视图变更处理器映射

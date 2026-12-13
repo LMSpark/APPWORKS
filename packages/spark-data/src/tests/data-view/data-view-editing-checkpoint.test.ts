@@ -28,6 +28,19 @@ function pauseAppliedEdit(view: DataView) {
 }
 
 describe('DataView concurrent editing application', () => {
+  it('recognizes only the native applied row until another edit or replacement', async () => {
+    const view = setup()
+    view.updateEditingValue(1, 'name', 'accepted')
+    const {data} = await view.applyEditingRows([1])
+    const row = view.rows[0]!
+    expect(data?.isAppliedRowCurrent?.(1, row)).toBe(true)
+    expect(data?.isAppliedRowCurrent?.(1, {...row})).toBe(false)
+    expect(data?.isAppliedRowCurrent?.(2, view.rows[1]!)).toBe(false)
+    view.updateRowById(1, {name: 'accepted'})
+    expect(data?.isAppliedRowCurrent?.(1, row)).toBe(false)
+    expect(data?.isAppliedRowCurrent?.(1, view.rows[0]!)).toBe(false)
+  })
+
   it('keeps a checkpoint when equivalent query inputs change key order', () => {
     const view = setup()
     view.queryContext = {enabled: false, amount: 0}

@@ -791,9 +791,9 @@ export async function executeSubmitCurrentForm(
   if (!dataSource) return false
   const submission = captureFormSubmission(desc,dataSource,scope)
   if (!submission || (confirmed && !confirmed(dataSource))) throw Error('表单确认目标已失效')
+  const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   const check = () => {
-    const current = desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
-    if (!submission.matches(current)) throw Error('表单原行、改项或权限已变化，请重新校验')
+    if (!submission.matches(currentView())) throw Error('表单原行、改项或权限已变化，请重新校验')
   }
   if (desc.confirmMessage?.trim()) {
     if (!await confirmIfNeeded(ctx,desc,{fallbackMessage:'',fallbackTitle:'确认提交'})) return false
@@ -808,15 +808,25 @@ export async function executeSubmitCurrentForm(
   if (submission.editing) {
     const result = await dataSource.applyEditingRows([submission.id])
     if (!result.success || result.data?.appliedCount !== 1 || result.data.failedCount !== 0) {
-      notifier.notify('warning', result.data?.failedErrors[String(submission.id)] ?? failure)
+      if (submission.matches(currentView())) notifier.notify('warning', result.data?.failedErrors[String(submission.id)] ?? failure)
       return false
     }
+    // 业务结果属于原次应用。界面续办还要求原表单持有此次实际应用的新行。
+    if (scope?.formApi !== submission.form || dataSource.destroyed || currentView() !== dataSource) return false
+    const row = submission.form.getCurrentRow()
+    if (!row || !result.data.isAppliedRowCurrent?.(submission.id,row)) return false
   } else {
-    const result = await dataSource.editRowById(submission.id, submission.changes)
+    let applied: DataRow | undefined
+    const result = await dataSource.editRowById(submission.id, submission.changes, row => { applied = row })
     if (!isCrudSuccess(result)) {
+      if (!submission.matches(currentView())) return false
       notifier.notify('warning', isCrudResult(result) ? getCrudErrorMessage(result, failure) : failure)
       return false
     }
+    if (!applied || scope?.formApi !== submission.form || dataSource.destroyed || currentView() !== dataSource
+      || submission.form.getCurrentRow() !== applied || dataSource.hasEditingChanges(submission.id)) return false
+    const draft = submission.form.getFormData()
+    if (!Object.entries(submission.changes).every(([field,value]) => sameFormValue(value,draft[field]))) return false
   }
   notifier.notify('success', desc.successMessage ?? '已应用表单改动')
   return true

@@ -2216,33 +2216,33 @@ protected logger = Logger('DataView')
   }
 
   /**
-   * 手工编辑指定行（标脏）。commitMode='staged' 时仅更新内存并标脏；
-   * commitMode='immediate' 且已配置 API 时立即调用 crud.updateRecord。
-   * 连续编辑同一行只保留首次编辑前的快照。
+   * staged 合并改项并保留首次编辑前的快照，immediate 配有 API 时立即调用 crud.updateRecord。
    *
    * @param id 目标行主键值。
    * @param data 要合并到目标行上的字段更新。
+   * @param onApplied 仅记录本次原生更新实际产生的行身份，不能代替成功回执。
    */
   async editRowById(
     id: string | number,
     data: Partial<DataRow>,
+    onApplied?: (row: DataRow) => void,
   ): Promise<boolean | CrudResult<DataRow>> {
     this.assertResultWritable()
-    const editingDelegate = this.editingRowsDelegate
-    const recordApplied = (row: DataRow): void => {
-      editingDelegate.noteApplyingAppliedRow(id, data, row)
-    }
+    const tracking = this.editingRowsDelegate.trackAppliedRow(id, data, onApplied)
     if (this.shouldDirectCommitCrud('update')) {
-      if (!editingDelegate.isApplyingPatchMatch(id, data)) return this.crudDelegate.updateRecord(id, data)
-      return this.crudDelegate.updateRecord(id, data, {applyRecord: row => {this.updateNativeRow(id, row, recordApplied)}})
+      if (!tracking) return this.crudDelegate.updateRecord(id, data)
+      const receipt = await this.crudDelegate.updateRecord(id, data, {applyRecord: row => {this.updateNativeRow(id, row, tracking.record)}})
+      if (receipt.success) tracking.confirm()
+      return receipt
     }
     // 先获取编辑前快照（updateRowById 会替换行对象，必须在之前取）
     const original = this.rows.find(r => this.getPkKey(r) === id)
     if (!original) return false
 
-    const result = editingDelegate.isApplyingPatchMatch(id, data) ? this.updateNativeRow(id, data, recordApplied) : this.updateRowById(id, data)
+    const result = tracking ? this.updateNativeRow(id, data, tracking.record) : this.updateRowById(id, data)
     if (result) {
       this.dirtyTrackingDelegate.markDirty(id, original)
+      tracking?.confirm()
     }
     return result
   }

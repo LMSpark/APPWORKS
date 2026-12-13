@@ -38,15 +38,24 @@ export function readComponentNameFromPropsFile(file: string): string | undefined
 }
 
 function readSparkComponentPath(file: string): string | undefined {
-  const marker = 'packages/spark-component/src/components/'
+  const marker = 'packages/spark-component/src/'
   const markerIndex = file.indexOf(marker)
   if (markerIndex < 0) return undefined
-  return file.slice(markerIndex + marker.length)
+  const path = file.slice(markerIndex + marker.length)
+  if (path.startsWith('ai/components/SparkAiDataEntry/')) return path
+  return path.startsWith('components/') ? path.slice('components/'.length) : undefined
 }
 
 function classifySparkComponentPath(componentPath: string): ComponentDirectoryClassification | undefined {
   const [domain, group] = componentPath.split('/')
+  if (domain === 'ai' && group === 'components') {
+    return {directory: 'ai/components', level: 'table-level', layer: 'data-view-container'}
+  }
   if (domain === 'containers') {
+    // 只发布标准字段入口，内部的条件编辑器和弹窗不作为可选组件。
+    if (componentPath.startsWith('containers/filter/expression/RendererFilterExpression/')) {
+      return {directory: 'containers/filter', level: 'field-level', layer: 'data-field'}
+    }
     if (group === 'data-views') {
       return {
         directory: 'containers/data-views',
@@ -180,6 +189,8 @@ function toKebabCase(value: string): string {
 
 const SPECIAL_COMPONENT_TYPES: Readonly<Record<string, string>> = {
   DisplayText: 'r-text-display',
+  DisplayTag: 'r-tag',
+  SparkAiDataEntry: 'ai-data-entry',
   RendererFieldScope: 'r-field-scope',
   SparkCodeEditor: 'code-editor',
   SparkJsonEditor: 'json-editor',

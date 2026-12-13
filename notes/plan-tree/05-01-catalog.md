@@ -46,6 +46,10 @@
 
 ## 验收标准
 
+2026-12-13 第 220 批（05-01-01，本地验证）。[声明投影](../../packages/spark-ai/src/class-model/class-model/declaration/component-provenance.ts#L45)按正式来源识别[过滤表达式](../../src/views/features/data-platform/semi-structured/excel-import/ui/design-tool/rule.json#L108)和[AI 批量录入](../../src/views/features/data-platform/structured-config/data-dictionary/ui/entries-tool/rule.json#L32)。[标签](../../packages/spark-component/src/components/display/data-components/value/DisplayTag/DisplayTag.props.ts#L3)的属性与 TagType 同归 r-tag。[声明测试](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.projection-and-shards.test.ts#L469)核类型、层级和目录。清单 v1 与分片 v3 按类型匹配由 88/113 增至 90/113，未登记的多余类型由 1 降至 0。
+
+剩余 23 个未匹配类型包括[布局透传](../../packages/spark-component/src/components/containers/layout/index.ts#L63)14 项、范围与容器子项 r-field-scope、r-collapse-item、r-step、r-column-group、json-editor、三种预设选择器和 r-timeline。另核 r-tree-node-summary 的名称映射。按类型命中仍需逐项核属性、事件、动作和版本适用性，双应用验收待办。
+
 两个应用各取一处真实页面，分别核版本、属性与事件。关闭一处后另一处的选择和草稿保持。
 
 验收依据见[页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)、[跨应用复用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-11)。

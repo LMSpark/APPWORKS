@@ -466,6 +466,27 @@ describe('readDtsClassModelBundleJson', () => {
         },
       },
       {
+        sourcePath: 'class-model-emit/packages/spark-component/src/components/containers/filter/expression/RendererFilterExpression/RendererFilterExpression.props.d.ts',
+        declaration: 'export type RFilterExpressionProps = { dataField: string }',
+        className: 'RFilterExpressionProps',
+        expected: {componentName: 'RendererFilterExpression', componentType: 'r-filter-expression',
+          componentLevel: 'field-level', componentLayer: 'data-field', componentDirectory: 'containers/filter'},
+      },
+      {
+        sourcePath: 'class-model-emit/packages/spark-component/src/ai/components/SparkAiDataEntry/SparkAiDataEntry.props.d.ts',
+        declaration: 'export type SparkAiDataEntryProps = { dataViewKey: string }',
+        className: 'SparkAiDataEntryProps',
+        expected: {componentName: 'SparkAiDataEntry', componentType: 'ai-data-entry',
+          componentLevel: 'table-level', componentLayer: 'data-view-container', componentDirectory: 'ai/components'},
+      },
+      {
+        sourcePath: 'class-model-emit/packages/spark-component/src/components/display/data-components/value/DisplayTag/DisplayTag.props.d.ts',
+        declaration: "export type TagType = 'info' | 'danger'",
+        className: 'TagType',
+        expected: {componentName: 'DisplayTag', componentType: 'r-tag',
+          componentLevel: 'display', componentLayer: 'data-display', componentDirectory: 'display/data-components'},
+      },
+      {
         sourcePath: 'class-model-emit/packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue.d.ts',
         declaration: 'export type RendererFieldScopeProps = { row?: unknown }',
         className: 'RendererFieldScopeProps',

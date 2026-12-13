@@ -1,64 +1,31 @@
 <!--
 @module app:views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog
-职责：项目蓝图页的项目策划文档导入对话框，围绕 .docx 附件上传、附件引用绑定和 projectPlanning AI 运行状态展示。
-边界：只展示附件元数据与 AI trace；Word 正文不进入前端。
+职责：在当前蓝图工作区使用已绑定的策划附件并审批节点差异。
+边界：上传与绑定服务未就绪，不提供新附件写入。
 AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模块定位前端交互入口。
 -->
 <template>
   <RendererDialog
     v-if="bindingKey"
     :data-view-key="bindingKey"
-    v-model="visible"
-    title="导入项目策划文档"
+    :model-value="modelValue"
+    title="AI 项目策划"
     width="640px"
     :close-on-click-modal="false"
     @close="dialogActions.close"
   >
     <div class="project-planning-import">
-      <div
-        class="project-planning-import__upload"
-        :class="{ 'project-planning-import__upload--dragover': isDragOver }"
-        @dragover.prevent="isDragOver = true"
-        @dragleave.prevent="isDragOver = false"
-        @drop.prevent="dialogActions.handleDrop"
-      >
-        <input
-          ref="fileInput"
-          type="file"
-          accept=".docx"
-          style="display: none"
-          @change="dialogActions.handleFileChange"
-        />
-        <div class="project-planning-import__upload-content">
-          <DisplayIcon icon="Upload" :icon-size="24" />
-          <p class="project-planning-import__upload-text">
-            将 .docx 文件拖拽到此处，或
-            <RendererButton v-bind="bindingProps" label="点击选择文件" button-type="primary" link @click="dialogActions.openFilePicker" />
-          </p>
-          <p class="project-planning-import__upload-hint">仅支持 .docx 格式的项目策划文档</p>
-        </div>
-      </div>
-
-      <div
-        v-if="state.projectPlanningDocumentFileName.value || state.projectPlanningAttachmentRef.value"
-        class="project-planning-import__file-info"
-      >
-        <DisplayIcon icon="Document" :icon-size="14" />
-        <span class="project-planning-import__filename">
-          {{ state.projectPlanningDocumentFileName.value || '已绑定项目策划附件' }}
-        </span>
-        <DisplayAlert v-if="state.projectPlanningDocumentUploading.value" title="正在上传…" alert-type="info" />
-        <DisplayTag v-else-if="state.projectPlanningAttachmentRef.value" content="已绑定" tag-type="success" size="small" />
-      </div>
-
+      <DisplayAlert v-if="!state.projectPlanningAttachmentRef.value" alert-type="warning"
+        title="未绑定策划附件。当前仅支持已绑定的项目文档，暂不能上传新附件。" />
       <div v-if="state.projectPlanningAttachmentRef.value" class="project-planning-import__ref">
-        <span class="project-planning-import__ref-label">planningAttachmentRef</span>
+        <span class="project-planning-import__ref-label">策划附件</span>
         <code>{{ state.projectPlanningAttachmentRef.value }}</code>
       </div>
 
       <section v-if="state.aiToolApprovalPending.value.length">
         <h3>策划审批</h3>
         <p>工具执行和蓝图保存分别审批。允许保存将提交下方列出的全部节点变更。</p>
+        <pre v-for="item in reviews" :key="item.id" class="project-planning-import__changes">{{ item.argsPreview }}</pre>
         <AiToolApprovalPanel :pending="state.aiToolApprovalPending.value"
           @allow="state.approveAiTool" @reject="state.rejectAiTool" @abort="state.abortAiTool" />
       </section>
@@ -94,8 +61,9 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
 </template>
 
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
-import {AiToolApprovalPanel,DisplayAlert,DisplayIcon,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
+import { computed, shallowRef, watch } from 'vue'
+import {AiToolApprovalPanel,DisplayAlert,DisplayTag,RendererButton,RendererDialog} from '@spark-appworks/spark-component'
+import { BLUEPRINT_REVIEW } from '../blueprint-state/dev-state-ai-tool-display'
 import type { DevState } from '../blueprint-state/useDevState'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
@@ -106,14 +74,7 @@ const props = defineProps<{
   dataViewKey: string
 }>()
 
-const emit = defineEmits<{
-  'update:modelValue': [value: boolean]
-}>()
-
-const visible = computed({
-  get: () => props.modelValue,
-  set: (val) => emit('update:modelValue', val),
-})
+const reviews = computed(() => props.state.aiToolApprovalPending.value.filter(item => item.toolName === BLUEPRINT_REVIEW))
 
 type ImportContext=Readonly<{owner:BlueprintWorkspaceDataView;runtime:PageRuntime;projectId:string;nodeId:string;dataViewKey:string}>
 const currentContext=computed<ImportContext|undefined>(()=>{
@@ -138,7 +99,7 @@ const bindingKey=computed(()=>{
   return isCurrentDialogSession(session)?session.context.dataViewKey:''
 })
 const bindingProps=computed(()=>bindingKey.value?{dataViewKey:bindingKey.value}:{})
-watch([visible,currentContext],([isVisible,current])=>{
+watch([() => props.modelValue,currentContext],([isVisible,current])=>{
   if(!isVisible){dialogSession.value=undefined;return}
   if(!dialogSession.value&&current){dialogSession.value={context:current};return}
   const captured=dialogSession.value?.context
@@ -148,29 +109,6 @@ watch([visible,currentContext],([isVisible,current])=>{
     props.state.closeProjectPlanningDocumentImportDialog()
   }
 },{immediate:true,flush:'sync'})
-
-const fileInput = ref<HTMLInputElement | null>(null)
-const isDragOver = ref(false)
-
-function handleFileChange(captured:ImportDialogSession|undefined,event: Event): void {
-  if(!isCurrentDialogSession(captured))return
-  const input = event.target
-  if (!(input instanceof HTMLInputElement)) return
-  const file = input.files?.[0]
-  if (file) {
-    void props.state.handleProjectPlanningDocumentFileSelected(file)
-  }
-  input.value = ''
-}
-
-function handleDrop(captured:ImportDialogSession|undefined,event: DragEvent): void {
-  isDragOver.value = false
-  if(!isCurrentDialogSession(captured))return
-  const file = event.dataTransfer?.files?.[0]
-  if (file) {
-    void props.state.handleProjectPlanningDocumentFileSelected(file)
-  }
-}
 
 function handleClose(captured:ImportDialogSession|undefined): void {
   if(!isCurrentDialogSession(captured))return
@@ -185,11 +123,8 @@ function runImport(captured:ImportDialogSession|undefined):void{
 const dialogActions=computed(()=>{
   const captured=dialogSession.value
   return {
-    handleFileChange:(event:Event)=>handleFileChange(captured,event),
-    handleDrop:(event:DragEvent)=>handleDrop(captured,event),
     close:()=>handleClose(captured),
     runImport:()=>runImport(captured),
-    openFilePicker:()=>{if(isCurrentDialogSession(captured))fileInput.value?.click()},
   }
 })
 </script>
@@ -201,41 +136,13 @@ const dialogActions=computed(()=>{
   gap: 16px;
 }
 
-.project-planning-import__upload {
-  border: 2px dashed var(--el-border-color);
-  border-radius: 8px;
-  padding: 24px;
-  text-align: center;
-  cursor: pointer;
-  transition: border-color 0.2s, background-color 0.2s;
+.project-planning-import__changes {
+  max-height: 35vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.project-planning-import__upload:hover,
-.project-planning-import__upload--dragover {
-  border-color: var(--el-color-primary);
-  background-color: var(--el-color-primary-light-9);
-}
-
-.project-planning-import__upload-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  color: var(--el-text-color-regular);
-}
-
-.project-planning-import__upload-text {
-  margin: 0;
-  font-size: 14px;
-}
-
-.project-planning-import__upload-hint {
-  margin: 0;
-  font-size: 12px;
-  color: var(--el-text-color-placeholder);
-}
-
-.project-planning-import__file-info,
 .project-planning-import__ref {
   display: flex;
   align-items: center;
@@ -246,7 +153,6 @@ const dialogActions=computed(()=>{
   font-size: 13px;
 }
 
-.project-planning-import__filename,
 .project-planning-import__timeline-text {
   flex: 1;
   overflow: hidden;

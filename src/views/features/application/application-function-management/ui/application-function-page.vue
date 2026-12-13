@@ -10,6 +10,9 @@
         <RendererButton label="导航配置" :button-type="activeTab === 'navAttr' ? 'primary' : 'default'" @click="selectTab('navAttr')" />
         <RendererButton label="数据空间" :button-type="activeTab === 'dataSpace' ? 'primary' : 'default'" @click="selectTab('dataSpace')" />
         <RendererButton label="需求原型" :button-type="activeTab === 'prototype' ? 'primary' : 'default'" @click="selectTab('prototype')" />
+        <RendererButton v-if="isSelectedNodeReady && treeBinding.dataViewKey" label="AI 策划"
+          :disabled="loading || state.hasAnyDirty.value || state.blueprintSaving.value || state.pageDesignAiRunning.value"
+          @click="state.openProjectPlanningDocumentImportDialog" />
         <RendererButton label="页面工具" :button-type="activeTab === 'pageDesign' ? 'primary' : 'default'" @click="selectTab('pageDesign')" />
         <RendererButton
           v-if="canSaveChanges || state.blueprintSaving.value"
@@ -22,6 +25,11 @@
         <RendererButton v-if="canCancelChanges" label="取消修改" @click="cancelBlueprintChanges" />
       </div>
     </header>
+
+    <ProjectPlanningDocumentImportDialog
+      :state="state" :model-value="state.projectPlanningDocumentImportDialogVisible.value"
+      :data-view-key="treeBinding.dataViewKey ?? ''"
+    />
 
     <DisplayAlert v-if="error && (activeTab !== 'prototype' || error !== historyMessage)" :description="error" alert-type="error" />
     <DisplayAlert v-if="notice" :description="notice" alert-type="success" />
@@ -343,6 +351,7 @@ import { computed } from 'vue'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import type { DataRow } from '@spark-appworks/spark-data'
 import { useApplicationFunctionPage } from './use-application-function-page'
+import ProjectPlanningDocumentImportDialog from './blueprint-planning/ProjectPlanningDocumentImportDialog.vue'
 import PageDesignPane from './page-design/page-design-pane.vue'
 import NodeDataSpaceBinding from './blueprint-data-space/NodeDataSpaceBinding.vue'
 import DataPlanningPane from './blueprint-data-space/DataPlanningPane.vue'

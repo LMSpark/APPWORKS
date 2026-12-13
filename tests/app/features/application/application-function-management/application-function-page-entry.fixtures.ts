@@ -291,11 +291,18 @@ export async function setup(query: Record<string, string | string[] | undefined>
     if (!node || owner.nodeId !== node.nodeId || owner.projectId !== editingProject.value) return undefined
     return owner.dataSpaceBinding
   })
+  const projectPlanningDocumentImportDialogVisible = ref(false)
   const state = {
+    projectPlanningDocumentImportDialogVisible,
+    projectPlanningAttachmentRef: ref('orders.docx'), projectPlanningAiTimeline: ref([]),
+    projectPlanningAiRunning: ref(false), projectPlanningDocumentUploading: ref(false),
+    openProjectPlanningDocumentImportDialog: vi.fn(() => { projectPlanningDocumentImportDialogVisible.value = true }),
+    closeProjectPlanningDocumentImportDialog: vi.fn(() => { projectPlanningDocumentImportDialogVisible.value = false }),
+    runProjectPlanningDocumentImportAi: vi.fn(), approveAiTool: vi.fn(), rejectAiTool: vi.fn(), abortAiTool: vi.fn(),
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
-    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref([]), pageAiReview: ref([]), pageDesignAiRunning: ref(false),
+    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: ref([]), pageDesignAiRunning: ref(false),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
     persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),

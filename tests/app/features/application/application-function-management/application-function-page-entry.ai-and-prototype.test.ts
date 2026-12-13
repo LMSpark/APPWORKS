@@ -96,6 +96,53 @@ function originalVersion(view: DataView | undefined, id: string): DataRow {
 }
 
 describe('application function page AI and prototype', () => {
+  it.each(['missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
+    const {state, wrapper} = await setup({nodeId: 'NODE-1'})
+    if (mode === 'missing') state.projectPlanningAttachmentRef.value = ''
+    const button = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
+    expect(button).toBeDefined()
+    await button!.trigger('click')
+    await flushPromises()
+    const dialog: Element | null = document.querySelector('.project-planning-import') ?? wrapper.element.querySelector('.project-planning-import')
+    expect(dialog).toBeTruthy()
+    const findButton = (label: string) => Array.from(dialog?.closest('[role=dialog]')?.querySelectorAll('button') ?? [])
+      .find(item => item.textContent?.trim() === label)
+    const start = findButton('开始项目策划')
+    expect(start).toBeDefined()
+    start?.click()
+    await flushPromises()
+    expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' ? 0 : 1)
+    if (mode === 'missing') {
+      expect(dialog?.textContent).toContain('未绑定策划附件')
+      expect(dialog?.querySelector('input[type=file]')).toBeNull()
+    } else {
+      expect(dialog?.textContent).toContain('orders.docx')
+      state.aiToolApprovalPending.value = [{id:'A1', moduleId:'projectPlanning', toolName:'采纳并保存蓝图差异', argsPreview:'完整差异末项'}]
+      await flushPromises()
+      expect(dialog?.querySelector('pre')?.textContent).toContain('完整差异末项')
+      if (mode === 'allow' || mode === 'reject') {
+        if (mode === 'allow') {
+          findButton('允许')?.click()
+          expect(state.approveAiTool).toHaveBeenCalledWith('A1')
+        } else {
+          findButton('拒绝')?.click()
+          await flushPromises()
+          findButton('确认拒绝')?.click()
+          expect(state.rejectAiTool).toHaveBeenCalledWith('A1', '')
+        }
+        return
+      }
+      if (mode === 'switch') state.selectedNode.value = {nodeId:'NODE-2'}
+      else {
+        const cancel = findButton('取消')
+        expect(cancel).toBeDefined()
+        cancel?.click()
+      }
+      await flushPromises()
+      expect(state.closeProjectPlanningDocumentImportDialog).toHaveBeenCalledOnce()
+    }
+  })
+
   it('opens the tool workbench tab from a formal blueprint route', async () => {
     const {page, wrapper} = await setup({nodeId: 'NODE-1', blueprintTab: 'pageDesign'})
     expect(page.activeTab.value).toBe('pageDesign')

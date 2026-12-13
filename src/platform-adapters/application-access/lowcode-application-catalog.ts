@@ -47,8 +47,8 @@ export async function readLowcodeNavigationRootId(
     ]}).toJSON()
     const result = await view.requestRefresh()
     assertCurrent()
-    if (!result.success) throw new Error(result.message ?? '正式导航根 DataView 查询失败')
-    if (view.total !== 1 || view.rows.length !== 1) {
+    if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '正式导航根 DataView 查询失败')
+    if (!view.isCompleteResult() || view.total !== 1 || view.rows.length !== 1) {
       throw new Error(`应用导航根节点应唯一，正式 DataView 返回 ${view.rows.length} 行`)
     }
     const row = view.rows[0]
@@ -59,7 +59,8 @@ export async function readLowcodeNavigationRootId(
       }
     }
     const id = row['rowid']
-    if (typeof id !== 'string' || row['SysId'] !== normalizedSystemId || row['prowid'] !== '000000') {
+    if (typeof id !== 'string' || !id.trim() || id !== id.trim() || view.getPkKey(row) !== id
+      || row['SysId'] !== normalizedSystemId || row['prowid'] !== '000000') {
       throw new Error('正式导航根 DataView 返回了身份不匹配的根节点')
     }
     return id
@@ -112,7 +113,11 @@ export function projectLowcodeApplication(view: DataView, row: DataRow): Lowcode
   const code = readableText(view, row, 'AppName')
   const applicationName = readableText(view, row, 'AppDesc')
   const description = readableText(view, row, 'Memo')
-  const enterpriseId = readableText(view, row, 'EntId')
+  const enterpriseKey = readableText(view, row, 'EntId')
+  const enterpriseId = enterpriseKey === '' ? undefined : enterpriseKey
+  if (enterpriseId !== undefined && enterpriseId !== row['EntId']) {
+    throw new Error('正式应用目录 DataView 返回了无效企业身份')
+  }
   const enterpriseShortName = readableText(view, row, 'EntShortName')
   const rawType = Object.hasOwn(row, 'AppType') && view.fieldAccess(row, 'AppType').read === 'visible' ? row['AppType'] : undefined
   const appType = typeof rawType === 'string' ? rawType.trim() : typeof rawType === 'number' && Number.isFinite(rawType) ? String(rawType) : undefined

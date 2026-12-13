@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-13 第 174 批（02-02-01，[目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)、[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L50)及[企业归属反例](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L186)本地已核，空值或不可读时归属未知）。核对目录投影和应用选择交给运行上下文的企业与导航根原键。正式查询结果不得裁剪成另一身份，允许创建企业与运行企业不同，回归目录、应用选择与导航。
+
 2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L62)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L22)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
 
 2026-12-13 第八十七批（1 批）复核第八十六批未取得的刷新回执。以设计工作区可见且蓝图读取提示消失为就绪条件。首次进入及连续两次刷新均收到同一应用、同一导航根的正式菜单响应，业务码成功，路由及节点参数一致。该项仅证明本企业设计页重开和菜单重读，不代表业务页或其他企业获得权限。

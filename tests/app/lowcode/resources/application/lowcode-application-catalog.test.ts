@@ -183,6 +183,27 @@ describe('authenticated application catalog DataView', () => {
     expect(destroy).toHaveBeenCalledTimes(2)
   })
 
+  it.each(['empty', 'hidden', 'masked'])('keeps %s enterprise identity unknown during selection', async access => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = [{rowid: 'APP-1', EntId: access === 'empty' ? '' : 'ENT-2'}]
+    if (access === 'hidden') hiddenFields = ['EntId']
+    if (access === 'masked') maskedFields = ['EntId']
+    const {findLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+    await expect(findLowcodeApplicationById('APP-1', () => undefined)).resolves.toEqual({id: 'APP-1', name: 'APP-1'})
+  })
+
+  it('rejects a padded enterprise key in both catalog and selection results', async () => {
+    saveNavigationRootSession()
+    mockNavigationMetadata(formalModel)
+    queryRows = [{rowid: 'APP-1', EntId: ' ENT-2 '}]
+    const catalog = await import('@/platform-adapters/application-access/lowcode-application-catalog')
+    await expect(catalog.readLowcodeApplications(() => undefined)).rejects.toThrow('企业身份')
+    await expect(catalog.findLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('企业身份')
+    queryRows = [{rowid: 'APP-1', EntId: 'ENT-2'}]
+    await expect(catalog.findLowcodeApplicationById('APP-1', () => undefined)).resolves.toMatchObject({enterpriseId: 'ENT-2'})
+  })
+
   it('projects readable enterprise metadata and explicit system defaults from the canonical columns', async () => {
     saveNavigationRootSession()
     queryRows = [{rowid: 'APP-1', AppDesc: '财务管理', AppName: 'finance', Memo: '财务系统说明',
@@ -775,6 +796,7 @@ describe('authenticated application catalog DataView', () => {
   })
 
   it.each([
+    ['padded root identity', {rowid: ' ROOT-1 ', SysId: 'APP-1', prowid: '000000'}],
     ['wrong system identity', {rowid: 'ROOT-APP-2', SysId: 'APP-2', prowid: '000000'}],
     ['non-root parent identity', {rowid: 'CHILD-1', SysId: 'APP-1', prowid: 'PARENT-1'}],
   ])('rejects a returned row with %s', async (_label, row) => {

@@ -16,6 +16,7 @@
         "build:fe": "node scripts/build-frontend.mjs",
         "build:packages": "node scripts/build-packages.mjs",
         "generate:class-model-surface": "pnpm exec tsx --no-cache scripts/generate-dts-class-model.mjs",
+        "inspect:component-consumers": "pnpm exec tsx --tsconfig tsconfig.typecheck.json scripts/component-consumers.ts",
         "generate:class-model-surface:model": "pnpm exec tsx --no-cache scripts/generate-dts-class-model.mjs --model",
         "generate:lowcode-contracts": "node tools/lowcode-contracts/generate-ledgers.mjs",
         "ensure:class-model-bundle": "node scripts/ensure-class-model-bundle.mjs",

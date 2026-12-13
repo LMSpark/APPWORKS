@@ -175,9 +175,12 @@ describe('enterprise landing', () => {
     const config=await EnterpriseDefaultApplication.load(()=>undefined)
     try{
       expect(config.applicationId).toBe(' APP-A ')
+      await expect(config.assertNotReferenced('APP-A')).rejects.toThrow('企业默认应用配置格式无效')
+      expect(dataSet.saveRecord).not.toHaveBeenCalled()
       await config.save(null)
       expect(config.applicationId).toBe('')
       expect(dataSet.saveRecord).toHaveBeenCalledOnce()
+      await expect(config.assertNotReferenced('APP-A')).resolves.toBeUndefined()
     }finally{config.destroy()}
   })
 

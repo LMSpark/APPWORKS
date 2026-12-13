@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-13 第 166 批（01-01-01-04，blocked）。入驻管理的 CheckState 表示审核状态，应用 AppType 表示应用状态。企业主数据与会话服务方需给出企业停复用的正式字段、条件提交、原次回读与会话失效规则。依[企业接入与会话合同](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01) 核同一企业停用前已开页面的下次访问和新登录，恢复后重新查询本人入口与数据权限，复核在途事项与另一企业不受影响。
+
 2026-12-13 第 165 批（01-01-01-03，[本地反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-initialization.test.ts#L201)已核，正式开通待验）。[初始化命令](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts)只按原企业可读的正式简称原值派发。首尾空白导致目标不确定时拒绝，回读原键同名才确认。已收到受理回执并观察到入驻后，同一办理实例不得因列表滞后再次初始化该企业，其他企业仍独立办理。
 
 2026-12-13 第 164 批（01-01-01-01，本地已核，申请查询 blocked）。[注册适配器](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L200)只保留原始结果。账号、企业及申请身份分开。用同一响应中不同键值验证不派生通用编号。申请人查原决定仍需服务方明确受理键、查询范围和可读原因，取得两笔正式样本后按各自原键独立重开验证。

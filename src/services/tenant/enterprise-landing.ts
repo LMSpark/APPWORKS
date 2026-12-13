@@ -128,6 +128,7 @@ export class EnterpriseDefaultApplication {
     assertAvailable()
     const current = await this.refreshApplicationId()
     assertAvailable()
+    if (current) assertDefaultApplicationTarget(current)
     if (current === applicationId) throw Error('该应用仍是本企业默认项目，请先清除或改设企业默认项目')
   }
 
@@ -225,7 +226,6 @@ type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefa
 async function resolveEnterpriseLanding(config: EnterpriseDefaultApplication, assertCurrent: () => void): Promise<EnterpriseLanding> {
   const applicationId = config.applicationId
   if (!applicationId) return {level: 'info', message: '企业未设置默认应用'}
-  if (applicationId.trim() !== applicationId) throw Error('企业默认应用配置格式无效')
   assertDefaultApplicationTarget(applicationId)
   const application = await findLowcodeApplicationById(applicationId, assertCurrent)
   if (!application) return {level: 'warning', message: '企业默认应用不在当前可见应用中'}

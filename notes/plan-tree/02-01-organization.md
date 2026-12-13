@@ -43,6 +43,8 @@
 
 ## 验收标准
 
+2026-12-13 第 166 批（02-01-01，[本地反例](../../tests/app/services/project/enterprise-landing.test.ts#L169)已核）。[默认应用引用](../../src/services/tenant/enterprise-landing.ts#L123)关系到自动进入、改设、停用及删除。原配置中的异常键不能证明应用未被引用。保持原值可清除，清除后重新读取再办理。
+
 2026-12-13 第 162 批核[默认应用写前检查](../../src/services/tenant/enterprise-landing.ts#L142)及[状态变化、异常键清除和配置变化](../../tests/app/services/project/enterprise-landing.test.ts#L156-L196)。企业默认应用设置先重读企业配置，再核本人可见的目标项目及状态，写前复查原配置查询和默认值。配置重读期间应用停用、不可读或退出目录均不派发。登录时不将带空白的原键归并到另一应用。
 
 2026-12-13 第八十四批（1 批）企业默认应用不可用或未配置时，核实实际提交的目录页面、导航和无应用执行域后才提示进入成功。取消、跳离或换人不冒报成功。[五项导航反例](../../tests/app/services/project/enterprise-landing.test.ts#L292)均在本地验证。单企业实服从登录进入未设置默认应用的目录，提示与当前路由一致。

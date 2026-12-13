@@ -13,7 +13,10 @@ export const ENTERPRISE_CONFIG_FIELDS = ['loginPolicy', 'ent_config'] as const
 /** 企业配置中决定登录落点的正式 JSON 字段和路径。 */
 export const ENTERPRISE_DEFAULT_APPLICATION = {field: 'ent_config', path: ['defaultApplicationId']} as const
 /** 目录只代表无应用执行域，不能成为默认项目。旧配置仍允许读取后清除。 */
-export function assertDefaultApplicationTarget(applicationId: string): void {
+export function assertDefaultApplicationTarget(applicationId: unknown): asserts applicationId is string {
+  if (typeof applicationId !== 'string' || applicationId === '' || applicationId.trim() !== applicationId) {
+    throw Error('企业默认应用配置格式无效，请先清除或改设企业默认项目')
+  }
   if (applicationId === APPLICATION_CATALOG_PROJECT_ID) throw Error('应用目录不能设为企业默认项目')
 }
 

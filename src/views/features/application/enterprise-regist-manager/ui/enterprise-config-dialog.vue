@@ -101,7 +101,6 @@ function changedDefaultApplication(): string | null {
   if (view.fieldAccess(originalRow, 'ent_config').read !== 'visible') throw Error('原企业配置不可读，无法比对默认项目')
   const desired = view.readFieldMember(edited, ENTERPRISE_DEFAULT_APPLICATION)
   if (desired === undefined || desired === null || desired === '' || desired === view.readFieldMember(original, ENTERPRISE_DEFAULT_APPLICATION)) return null
-  if (typeof desired !== 'string' || !desired.trim() || desired.trim() !== desired) throw Error('默认项目身份无效')
   assertDefaultApplicationTarget(desired)
   return desired
 }

@@ -15,7 +15,7 @@ import WorkflowExecutionPanel from '@/views/features/data-platform/structured-co
 import WorkflowSourceEdit from '@/views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit.vue'
 import {ApiBackend} from '../../api-provider/api-provider.fixture'
 import {WORKFLOW_DESIGN, workflowDesignModels, workflowDesignText} from './workflow-native-design.fixture'
-import {workflowExecutionFixture} from './trigger/workflow-execution.fixture'
+import {ExecutionHttp,workflowExecutionFixture} from './trigger/workflow-execution.fixture'
 import {createWorkflowDesignHarness,ExecutionBackend} from './workflow-design.fixtures'
 
 const state=vi.hoisted(()=>({http:undefined as unknown as ApiBackend,runtime:undefined as unknown as DataSpaceRuntimeApi,dirty:[] as Array<{isDirty:boolean}>,layoutText:null as string|null,uploads:[] as string[],denyLayout:false,loseLayoutReceipt:false,scopeToken:'scope'}))
@@ -76,8 +76,8 @@ describe('workflow formal design page',()=>{
   await f.click('删除计算字段');await f.click('保存查询配置')
   expect(state.http.records['Base_DataModel_Field']).toEqual([]);expect(state.dirty[0]?.isDirty).toBe(false)
  })
- it.each(['confirmed','withdrawn'] as const)('executes the original workflow test command (%s)',async receipt=>{
-  const backend=new ExecutionBackend();backend.records=state.http.records;state.http=backend
+ it.each(['confirmed','withdrawn','delayed','lost'] as const)('executes the original workflow test command (%s)',async receipt=>{
+  const backend=new ExecutionHttp();backend.records=state.http.records;state.http=backend
   state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'START',workflow_id:'W1',position_type:0,node_type:'API_CALL',name:'开始',output_mapping:JSON.stringify([{rowid:'P_VALUE',pid:null,Name:'value',FieldType:'int',isParent:false},{rowid:'P_ENABLED',pid:null,Name:'enabled',FieldType:'boolean',isParent:false}])})
   state.http.records['Base_WorkflowConnectors']=[{rowid:'SN',workflow_id:'W1',sourceID:'START',targetID:'N1',params:'[]'}]
   state.runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
@@ -111,10 +111,40 @@ describe('workflow formal design page',()=>{
    await f.click('关闭测试')
    await f.click('测试当前节点');await edit()
   }
-  await f.click('执行测试')
+  if(receipt==='delayed'||receipt==='lost'){
+   const ds=f.wrapper.getComponent(WorkflowExecutionPanel).props('dataSet'),view=ds.getView('WorkflowExecution')!
+   const id=[...view.dirtyTracking.pendingCreateIds][0]
+   expect(id).toBeDefined()
+   const checkBlocked=async()=>{
+    expect(state.dirty[0]?.isDirty).toBe(true)
+    await f.router.push('/design?workflowId=W2');await f.router.push('/other')
+    expect(f.router.currentRoute.value.fullPath).toBe('/design?workflowId=W1')
+    expect(f.wrapper.getComponent(WorkflowExecutionPanel).props('dataSet')).toBe(ds)
+    expect(view.getPkKey(view.rows[0]!)).toBe(id)
+    expect(backend.executions).toHaveLength(1)
+   }
+   let release=()=>{}
+   backend.hold=new Promise<void>(resolve=>{release=resolve});backend.loseReceipt=receipt==='lost'
+   try{
+    await f.click('执行测试');expect(view.mutating).toBe(true)
+    await checkBlocked()
+   }finally{release();await flushPromises()}
+   await vi.waitFor(()=>expect(view.mutating).toBe(false))
+   if(receipt==='lost'){
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(document.body.textContent).toContain('未知')
+    await checkBlocked()
+    return
+   }
+   expect(view.getPkKey(view.rows[0]!)).toBe(id)
+  }else await f.click('执行测试')
   expect(backend.executions).toHaveLength(1);expect(backend.executions[0]?.data).toEqual({workflowId:'W1',nodeId:'N1',inputParams:{START:[{value:0,enabled:false}]}})
   const result=f.wrapper.findAllComponents(FieldJson).find(field=>field.props('field')==='result')!
   expect(result.props('readonly')).toBe(true);expect(result.props('mode')).toBe('tree');expect(result.getComponent({name:'JsonTreeEditor'}).props('modelValue')).toContain('SUCCESS');expect(state.dirty[0]?.isDirty).toBe(false)
+  if(receipt==='delayed'){
+   await f.router.push('/other');expect(f.router.currentRoute.value.path).toBe('/other')
+   expect(backend.executions).toHaveLength(1)
+  }
  })
  it('connects original graph nodes through a cancellable formal edge and saves its exact endpoints',async()=>{
   state.http.records['Base_WorkflowNodeDefinition']=[{rowid:'START',workflow_id:'W1',position_type:0,node_type:'query',name:'开始',output_mapping:'[]'},

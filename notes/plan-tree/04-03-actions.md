@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-14 第 254 批（04-03-03，本地验证）。[工作流设计页路由测试](../../tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts#L79)用真实路由、命令视图和模拟服务验证等待回执及结果未知时切换与退出均被拦截，原数据集、原行键保留。延迟确认后可退出，发送始终一次。服务缺按原请求查结果的合同，未知未签收。
+
 2026-12-14 第 253 批（04-03-02、04-03-03，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L83)按激活期接收返回，[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L568)在输入、调用及结果方法返回时复核，结果写入和弹窗关闭后再核来源与绑定。失活时不继续调用、不投影迟到结果、不成功提示，已发命令仍归原次。[返回边界](../../tests/ui/component/zero-code-events.test.ts#L1334)与[同一缓存实例重开](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1334)改前 7 例失败，改后 8 例通过。
 
 2026-12-13 第 219 批（04-03-03，本地验证）。[原提交保留](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L74)覆盖提交中、结果未知和已确认待回读。切到 FM-2 后禁用核验与取消，返回 FM-1 不重载、不覆盖原批次。[双来源断回执联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L264)数据库原键 N1 即使读到记录，缺原请求终态仍待核验，文件零上传。文件回执丢失时核清后刷新目录一次，原文件仅上传一次。

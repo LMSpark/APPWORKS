@@ -12,7 +12,7 @@ import { RequestState } from '../../types'
 import type { DataRow } from '../../types'
 import type { DirtyTrackingDelegate } from '../crud/dirty-tracking-delegate'
 import type { EditingRowsDelegate } from '../editing/editing-rows-delegate'
-import { discardDetachedCreateDrafts, hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
+import { captureDetachedCreateDrafts, discardDetachedCreateDrafts, hasDetachedCreateDrafts } from '../query-save/detached-create-drafts'
 
 /**
  * 丢弃宿主：由 DataView 的懒 getter 以闭包对象构造，每个视图一份。
@@ -46,6 +46,45 @@ export class DiscardPendingDelegate {
 
   private get view(): DataView { return this.host.getView() }
 
+  /** 保存核验与撤销共用原行的编辑、增删及修改身份。 */
+  captureRowIdentity(id: string | number, includeEditing: boolean, getRow: () => DataRow | undefined | null): () => boolean {
+    const tracking = this.host.dirtyTracking()
+    const delegate = this.host.editingRows()
+    const editing = includeEditing ? delegate.getEditingPatchIdentity(id) : undefined
+    const changed = tracking.getOriginal(id)
+    const deleted = tracking.getPendingDeleteSnapshot(id)
+    const created = tracking.isPendingCreate(id) ? getRow() : undefined
+    return () => (!includeEditing || delegate.getEditingPatchIdentity(id) === editing)
+      && tracking.getOriginal(id) === changed
+      && tracking.getPendingDeleteSnapshot(id) === deleted
+      && (tracking.isPendingCreate(id) ? getRow() : undefined) === created
+  }
+
+  private pendingIds(): Set<string | number> {
+    const tracking = this.host.dirtyTracking(), editingDelegate = this.host.editingRows()
+    return new Set<string | number>([
+      ...tracking.pendingCreateIds,
+      ...tracking.dirtyRowIds,
+      ...tracking.pendingDeleteIds,
+      ...editingDelegate.getEditingPatchKeys(),
+      ...editingDelegate.getEditingOriginalKeys(),
+    ])
+  }
+
+  /** 先捕获现有草稿，再按实际撤销的范围核对。单行不受其他行编辑影响。 */
+  captureTarget(id?: string | number): () => boolean {
+    const view = this.view, dataSet = view.dataSet
+    if (!dataSet || view.destroyed || view.hasUnconfirmedSave) return () => false
+    const ids = id === undefined ? [...this.pendingIds()] : [id]
+    const matches = ids.map(key => dataSet.capturePendingRowDraft(view,key))
+    const detached = id === undefined ? captureDetachedCreateDrafts(view) : undefined
+    return () => {
+      if (view.destroyed || dataSet.destroyed || view.dataSet !== dataSet || view.hasUnconfirmedSave) return false
+      if (detached && (!detached() || this.pendingIds().size !== ids.length)) return false
+      return matches.every(check => check())
+    }
+  }
+
   /**
    * 丢弃 query-backed 视图的待提交本地状态；无变更的懒加载视图无需查询基线。
    * 实际取消完全部本地变更且无未知保存或新增权限恢复责任时，清理已知变更错误；空操作不清理错误。
@@ -72,13 +111,7 @@ export class DiscardPendingDelegate {
     }
 
     const tracking = this.host.dirtyTracking()
-    const pendingIds = new Set<string | number>([
-      ...tracking.pendingCreateIds,
-      ...tracking.dirtyRowIds,
-      ...tracking.pendingDeleteIds,
-      ...editingDelegate.getEditingPatchKeys(),
-      ...editingDelegate.getEditingOriginalKeys(),
-    ])
+    const pendingIds = this.pendingIds()
     const targets = ids === undefined
       ? [...pendingIds]
       : [...new Set(ids)].filter(id => pendingIds.has(id))

@@ -947,6 +947,7 @@ export async function executeSaveDataSet(
 export function executeDiscardChanges(
   desc: DiscardChangesAction,
   ctx: ActionExecutionContext,
+  confirmed?: (view: DataView | null) => boolean,
 ): boolean {
   const notifier = createActionNotifier(ctx, desc)
   const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
@@ -954,6 +955,7 @@ export function executeDiscardChanges(
     notifier.notify('warning', desc.emptyMessage ?? '数据视图未就绪')
     return false
   }
+  if (confirmed && !confirmed(dataSource)) throw Error('原撤销范围已变化，请重新确认')
   const currentRow=desc.target==='current'?dataSource.currentRow:null
   const currentKey=currentRow===null?undefined:dataSource.getPkKey(currentRow)
   if (desc.target === 'current' && currentKey === undefined) {

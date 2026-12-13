@@ -520,7 +520,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'save-dataset':
       return executeSaveDataSet(descriptor, ctx)
     case 'discard-changes':
-      return executeDiscardChanges(descriptor, ctx)
+      return executeDiscardChanges(descriptor, ctx, options.confirmedTargets
+        ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
     case 'host-command': {
       if(!descriptor.command.trim()||!ctx.invokeHostCommand)throw Error('host-command 缺少命令宿主')
       const resultBinding = descriptor.resultDataViewKey
@@ -672,6 +673,22 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
       catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
+    }
+    if (action.action === 'discard-changes') {
+      try {
+        const {dataViewKey,target} = action
+        const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
+        if (view) {
+          const row = target === 'current' ? view.currentRow : null
+          const id = row ? view.getPkKey(row) : undefined
+          if (target !== 'current' || id !== undefined) {
+            const matches = view.captureDiscardTarget(id)
+            targets.set(action, current => current === view && !view.destroyed
+              && action.dataViewKey === dataViewKey && action.target === target
+              && (!row || (view.currentRow === row && view.getPkKey(row) === id)) && matches())
+          }
+        }
+      } catch { /* 未选分支无需草稿，选中后不能接管新的修改。 */ }
     }
     if (action.action === 'clear-rows') {
       try {

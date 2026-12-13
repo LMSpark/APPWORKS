@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DataSet, type DataSetSaveJournal } from '@spark-appworks/spark-data'
+import {rememberDetachedCreateDraft, discardDetachedCreateDrafts} from '../../strategies/query-save/detached-create-drafts'
 
 /** Observe the unmodified public projections, as a consumer of the DataSet facade. */
 class ObservedDataSet extends DataSet {
@@ -25,16 +26,42 @@ describe('original save batch as observed through the DataSet facade', () => {
       expect(() => dataSet.capturePendingRowDraft(view, 'A')).toThrow('DATA_SET_DRAFT_MISSING')
       view.updateEditingValue('A', 'title', 'draft')
       const matches = dataSet.capturePendingRowDraft(view, 'A')
+      const single = view.captureDiscardTarget('A'), all = view.captureDiscardTarget()
+      expect(all()).toBe(true)
       view.updateEditingValue('B', 'title', 'other')
       expect(matches()).toBe(true)
+      expect(single()).toBe(true)
+      expect(all()).toBe(false)
       view.discardEditingRows(['A'])
       view.updateEditingValue('A', 'title', 'draft')
       expect(matches()).toBe(false)
+      expect(single()).toBe(false)
       expect(dataSet.saveJournal.batchId).toBe(batch)
       const current = dataSet.capturePendingRowDraft(view, 'A')
       dataSet.destroy()
       expect(current()).toBe(false)
     } finally { dataSet.destroy() }
+  })
+
+  it('does not discard a replacement detached intent with the same key', () => {
+    const dataSet = new DataSet({ dataSetName: 'Orders', tables: {} })
+    const view = dataSet.addTableFromJson({
+      tableName: 'Orders', resourceType: 'static-data',
+      columns: [{name:'id',type:'string',isPrimaryKey:true}],
+      views: {default:{autoLoad:false,commitMode:'staged',rows:[]}},
+    }).getView('default')!
+    try {
+      const remember = () => rememberDetachedCreateDraft(view, {
+        id:'A',refreshIdentity:'original',assertOrigin:()=>{},change:{action:'remove'},
+      })
+      remember()
+      const matches = view.captureDiscardTarget()
+      expect(matches()).toBe(true)
+      discardDetachedCreateDrafts(view)
+      remember()
+      expect(matches()).toBe(false)
+      expect(view.discardPendingChanges()).toBe(1)
+    } finally {dataSet.destroy()}
   })
 
   it.each(['single', 'phased'] as const)('returns the public projection when a %s batch is prepared and cancelled', mode => {

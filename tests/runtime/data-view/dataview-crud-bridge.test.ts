@@ -929,3 +929,43 @@ it('does not submit a disposed form after native validation returns', async () =
   }
   expect(edit).not.toHaveBeenCalled()
 })
+
+describe('confirmed discard targets', () => {
+  it.each(['current','all','switch','more','other','rewrite','value','outer','cancel','nested','binding','target'])(
+    'preserves drafts after %s', async mode => {
+      const {dataSet,view} = await createDataView({},true)
+      const other = await createDataView()
+      try {
+        view.setCurrentRow(view.rows[0]!)
+        view.updateEditingValue(1,'name','first')
+        other.view.updateEditingValue(1,'name','other')
+        let active = view
+        const target: 'all' | 'current' = ['all','more','binding'].includes(mode) ? 'all' : 'current'
+        const discard = {action:'discard-changes' as const,dataViewKey:'Users@default',
+          target,then:{action:'show-message' as const,message:'done'}}
+        const service = createPageService({showConfirm:vi.fn(async () => {
+          if (mode === 'binding') active = other.view
+          if (mode === 'target') discard.target = 'all'
+          if (mode === 'more' || mode === 'other' || mode === 'switch') view.updateEditingValue(2,'name','second')
+          if (mode === 'switch') view.setCurrentRow(view.rows[1]!)
+          if (mode === 'rewrite') {
+            view.discardPendingChanges([1])
+            view.updateEditingValue(1,'name','first')
+          }
+          if (['value','cancel','outer','nested'].includes(mode)) view.updateEditingValue(1,'name','later')
+          return mode !== 'cancel'
+        })})
+        const branch = mode === 'cancel' ? {onCancel:discard} : mode === 'outer' ? {then:discard}
+          : mode === 'nested' ? {onConfirm:{action:'confirm' as const,message:'again',onConfirm:discard}} : {onConfirm:discard}
+        await executeActionDescriptor({action:'confirm',message:'discard?',...branch},
+          {...createActionContext(dataSet,service),resolveView:()=>active})
+        const allowed = ['current','all','other'].includes(mode)
+        expect(service.showConfirm).toHaveBeenCalled()
+        expect(view.hasEditingChanges(1)).toBe(!allowed)
+        expect(view.hasEditingChanges(2)).toBe(['more','other','switch'].includes(mode))
+        expect(other.view.hasEditingChanges(1)).toBe(true)
+        if (allowed) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+        else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+      } finally {dataSet.destroy();other.dataSet.destroy()}
+    })
+})

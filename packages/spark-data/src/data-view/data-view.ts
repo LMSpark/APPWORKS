@@ -1761,16 +1761,7 @@ treeManager?: TreeManager | undefined
 
   /** Reuse the row's existing edit and staged snapshots as its in-memory draft identity. */
   [captureDataViewPendingDraft](id: string | number, includeEditing = true): () => boolean {
-    const tracking = this.dirtyTrackingDelegate
-    const delegate = this.editingRowsDelegate
-    const editing = includeEditing ? delegate.getEditingPatchIdentity(id) : undefined
-    const changed = tracking.getOriginal(id)
-    const deleted = tracking.getPendingDeleteSnapshot(id)
-    const created = tracking.isPendingCreate(id) ? this.getRowById(id) : undefined
-    return () => (!includeEditing || delegate.getEditingPatchIdentity(id) === editing)
-      && tracking.getOriginal(id) === changed
-      && tracking.getPendingDeleteSnapshot(id) === deleted
-      && (tracking.isPendingCreate(id) ? this.getRowById(id) : undefined) === created
+    return this.discardPendingDelegate.captureRowIdentity(id, includeEditing, () => this.getRowById(id))
   }
 
   /** 当前编辑态行集合（按 rows 顺序返回 overlay 后的浅拷贝，含重新求值的计算列）。 */
@@ -2141,6 +2132,15 @@ protected logger = Logger('DataView')
    */
   discardEditingRows(ids?: Array<string | number>): number {
     return this.editingRowsDelegate.discardEditingRows(ids)
+  }
+
+  /**
+   * 捕获本次放弃修改的草稿范围，不创建提交或变更本地状态。
+   * @param id 指定原行键时只校验该行，省略时包含整张视图和待恢复的新增后编辑。
+   * @returns 确认返回后调用，目标已更换、增减或有未核回执时返回 false。
+   */
+  captureDiscardTarget(id?: string | number): () => boolean {
+    return this.discardPendingDelegate.captureTarget(id)
   }
 
   /**

@@ -26,6 +26,15 @@ export function hasDetachedCreateDrafts(view: DataView): boolean {
   return !view.destroyed && (detached.get(view)?.size ?? 0) > 0
 }
 
+/** 整表撤销还包括新增已确认后暂离视图的编辑意图，按原对象核对。 */
+export function captureDetachedCreateDrafts(view: DataView): () => boolean {
+  const original = [...(detached.get(view) ?? [])]
+  return () => {
+    const current = detached.get(view)
+    return (current?.size ?? 0) === original.length && original.every(item => current?.has(item))
+  }
+}
+
 export function rememberDetachedCreateDraft(view: DataView, draft: DetachedCreateDraft): void {
   const drafts = detached.get(view) ?? new Set<DetachedCreateDraft>()
   drafts.add(draft)

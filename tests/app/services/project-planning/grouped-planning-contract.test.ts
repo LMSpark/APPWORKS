@@ -31,6 +31,7 @@ describe('projectPlanning formal node input', () => {
     expect(saveMixedNodes).toHaveBeenCalledOnce()
     expect(saveMixedNodes.mock.calls[0]?.[0]).toMatchObject([{nodeId:'created',parentNodeId:'root'}])
     expect(saveMixedNodes.mock.calls[0]?.[1]).toHaveLength(1)
+    expect(saveMixedNodes.mock.calls[0]?.[1][0]).toMatchObject({ expectedUpdate: { fields: { name: 'Existing revised', memo: 'Updated memo' } } })
     expect(result.children.map(node=>node.nodeId)).toEqual(['existing','created'])
     expect(result.children[0]?.source).toMatchObject({name:'Existing revised',memo:'Updated memo'})
   })
@@ -93,6 +94,10 @@ describe('projectPlanning formal node input', () => {
     const requested=[{...first,capability:{name:'First revised',description:'one'}},{...second,capability:{name:'Second revised',description:'two'}}]
     const result=await Promise.resolve(facade.replaceBlueprintChildren({children:requested}))
     expect(owner.preflightNodeDataBatch).toHaveBeenCalledOnce()
+    expect(owner.preflightNodeDataBatch.mock.calls[0]?.[0]).toMatchObject([
+      { expectedUpdate: { name: 'First', fields: { name: 'First revised', memo: 'one' } } },
+      { expectedUpdate: { name: 'Second', fields: { name: 'Second revised', memo: 'two' } } },
+    ])
     expect(owner.updateNodeDataBatch).toHaveBeenCalledOnce()
     expect(owner.saveNodes).toHaveBeenCalledOnce()
     expect(result.children.map(node=>[node.nodeId,node.capability.name,node.source['memo']])).toEqual([['first','First revised','one'],['second','Second revised','two']])
@@ -176,7 +181,7 @@ describe('projectPlanning formal node input', () => {
     const result = await Promise.resolve(planningRoot.replaceBlueprintChildren({ children: [changed] }))
 
     expect(owner.load).toHaveBeenCalledWith('existing')
-    expect(updateNodeData).toHaveBeenCalledWith(expect.objectContaining({ nodeId: 'existing', capability: expect.objectContaining({ description: 'New description' }) }))
+    expect(updateNodeData).toHaveBeenCalledWith(expect.objectContaining({ nodeId: 'existing', expectedUpdate: { name: 'Existing', memo: '', fields: { memo: 'New description' } }, capability: expect.objectContaining({ description: 'New description' }) }))
     expect(saveSelectedNode).toHaveBeenCalledOnce()
     expect(result.children[0]?.capability.description).toBe('New description')
     expect(editor.project.blueprintDirty).toBe(false)

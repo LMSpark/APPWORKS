@@ -223,6 +223,24 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.saveRequests).toHaveLength(0)
   })
 
+  it.each(['valid', 'changed', 'extra', 'missing', 'wrong'])('checks planned fields before staging (%s)', async change => {
+    const fixture = createFixture({ editableByRow: { 'NAV-BOUND': ['name', 'funCode'] } })
+    await fixture.owner.load('NAV-BOUND')
+    const before = fixture.owner.nodeData()
+    const next = {
+      ...before,
+      capability: { ...before.capability, name: 'Revised', ...(change === 'extra' ? { code: 'OTHER' } : {}) },
+      expectedUpdate: {
+        name: change === 'changed' ? 'Older' : 'DataSetManage', memo: '',
+        fields: { name: change === 'wrong' ? 'Different' : 'Revised', ...(change === 'missing' ? { memo: 'new' } : {}) },
+      },
+    }
+    if (change === 'valid') expect(fixture.owner.preflightNodeData(next)).toEqual({ name: 'Revised' })
+    else expect(() => fixture.owner.updateNodeData(next)).toThrow('蓝图更新计划已过期')
+    expect(fixture.owner.dirty).toBe(false)
+    expect(fixture.saveRequests).toHaveLength(0)
+  })
+
   it('distinguishes unset navigation modes from explicit zero values',async()=>{
     const fixture=createFixture({editableByRow:{'NAV-BOUND':['NavigationType','NavigationShowType']}})
     await fixture.owner.load('NAV-BOUND')

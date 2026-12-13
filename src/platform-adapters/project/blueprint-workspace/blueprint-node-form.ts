@@ -13,6 +13,8 @@ type OptionalFormFields<T> = { [Key in keyof T]?: T[Key] | undefined }
 /** 节点表单的业务分组，保存前需与原行比较并转换字段。 */
 export type BlueprintNodeFormData = Omit<ProjectBlueprintTreeNodeData, 'capability' | 'navigation' | 'dataSpace' | 'prototype'> & {
   capability: OptionalFormFields<ProjectBlueprintTreeNodeData['capability']>
+  /** 已计划的叶节点更新仅供重载后预检，不进入正式记录。 */
+  expectedUpdate?: Readonly<{ name: string, memo: string, fields: Readonly<Record<string, unknown>> }>
   navigation?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['navigation']>> | undefined
   dataSpace?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['dataSpace']>> | undefined
   prototype?: OptionalFormFields<NonNullable<ProjectBlueprintTreeNodeData['prototype']>> | undefined
@@ -123,5 +125,13 @@ export function diffBlueprintNodeForm(input: Readonly<{
   if (input.next.navigation?.openMode === undefined) nextWire['NavigationType'] = null
   if (!input.before.navigation?.displayMode?.trim()) currentWire['NavigationShowType'] = null
   if (!input.next.navigation?.displayMode?.trim()) nextWire['NavigationShowType'] = null
-  return Object.entries(nextWire).filter(([field, value]) => !sameWireValue(currentWire[field], value))
+  const changes = Object.entries(nextWire).filter(([field, value]) => !sameWireValue(currentWire[field], value))
+  const expected = input.next.expectedUpdate
+  if (expected && (expected.name !== input.before.capability.name ||
+    expected.memo !== (input.before.capability.description ?? '') ||
+    changes.length !== Object.keys(expected.fields).length ||
+    changes.some(([field, value]) => !Object.hasOwn(expected.fields, field) || !Object.is(expected.fields[field], value)))) {
+    throw new Error(`蓝图更新计划已过期，请重新读取节点 ${input.next.nodeId} 后再策划`)
+  }
+  return changes
 }

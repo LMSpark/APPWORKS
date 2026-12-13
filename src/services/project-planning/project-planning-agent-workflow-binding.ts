@@ -25,6 +25,14 @@ import { normalizeToolName } from '../tool-name-shared'
 
 export const PROJECT_PLANNING_MODULE_ID = 'projectPlanning'
 
+/** 以原树及已批准字段约束重载后的差异计算。 */
+function plannedNodeUpdate(previous: ProjectBlueprintTreeNodeData, requested: ProjectBlueprintTreeNodeData,
+  command: ProjectBlueprintReplacementCommand): BlueprintNodeFormData {
+  return { ...requested, expectedUpdate: {
+    name: previous.capability.name, memo: previous.capability.description ?? '', fields: command.fields,
+  } }
+}
+
 function isPureLeafMoveBatch(commands:readonly ProjectBlueprintReplacementCommand[]):commands is readonly BlueprintLeafMoveBatchCommand[]{
   return commands.length>0&&commands.some(command=>command.kind==='move')&&commands.every(command=>command.kind==='move'||command.kind==='reorder')
 }
@@ -403,7 +411,7 @@ function guardProjectPlanningBlueprint(
         const previous=previousNodes.find(node=>node.nodeId===command.nodeId),requested=requestedNodes.find(node=>node.nodeId===command.nodeId)
         if(!previous||!requested||(previous.children?.length??0)!==0||previous.parentNodeId!==command.parentNodeId||requested.parentNodeId!==previous.parentNodeId
           ||Object.keys(command.fields).length===0||Object.keys(command.fields).some(field=>field!=='name'&&field!=='memo'))throw new Error('当前 DataView 混合命令仅允许原树现存同父叶节点的非空 name/memo 更新')
-        return requested satisfies BlueprintNodeFormData
+        return plannedNodeUpdate(previous, requested, command)
       })
       const existingNodes=flatten(before),existingById=new Map(existingNodes.map(node=>[node.nodeId,node]))
       const parentDepth=(nodeId:string,current:ProjectBlueprintTreeNodeData,depth=0):number|undefined=>{
@@ -457,7 +465,7 @@ function guardProjectPlanningBlueprint(
         const requested=requestedNodes.find(node=>node.nodeId===update.nodeId)
         if(!previous||!requested||(previous.children?.length??0)!==0||previous.parentNodeId!==update.parentNodeId||requested.parentNodeId!==previous.parentNodeId
           ||Object.keys(update.fields).length===0||Object.keys(update.fields).some(field=>!allowedFields.has(field)))throw new Error('当前 DataView 仅允许同批对原树既有叶节点同父更新正式 name/memo 字段')
-        return requested satisfies BlueprintNodeFormData
+        return plannedNodeUpdate(previous, requested, update)
       })
       if(updates.length<2){
         const update=plan.commands[0]

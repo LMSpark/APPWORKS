@@ -199,9 +199,11 @@ export type NavigateAction = ActionDescriptorBase & {
 action: 'navigate'
     /**
      * 目标路径。
-     * 支持 `{field}` 从触发事件的 row 插值，例如 `/detail/{id}`。
+     * `{field}` 仅取原查询行可读的标量字段，例如 `/detail/{id}`。
      */
-    path: string}
+    path: string
+    /** 动态参数的正式视图。未声明时只接受容器明确提供的当前视图。 */
+    dataViewKey?: string}
 
 /** 发射自定义事件，触发容器（如 Drawer/Dialog）打开指定目标。 */
 export type OpenAction = ActionDescriptorBase & {

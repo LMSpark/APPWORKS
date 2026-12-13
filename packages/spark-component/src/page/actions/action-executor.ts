@@ -176,47 +176,46 @@ async function executeConfirm(input: ConfirmExecutionInput): Promise<boolean> {
   return false
 }
 
-/**
- * 路由跳转：支持静态路径和从 eventArgs[0]（事件行）的 `{field}` 插值。
- * 通过 RouterLike 接口调用，不直接依赖 vue-router。
- */
-function resolveNavigateRow(
-  ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
-  eventArgs: unknown[] | undefined,
-): DataRow | null {
-  const eventRow = eventArgs?.[0]
-  if (isRowLike(eventRow)) return eventRow
-  if (isRowLike(scope?.row)) return scope.row
-
-  const scopedView = ctx.getDataSource?.() ?? null
-  if (isRowLike(scopedView?.currentRow)) return scopedView.currentRow
-
-
-  return null
-}
-
 type NavigateExecutionInput = Readonly<{
-  desc: NavigateAction,
-  ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
-  eventArgs?: unknown[] | undefined
+  desc: NavigateAction
+  ctx: ActionExecutionContext
+  options: ChainOptions
 }>
 
+/** 捕获发起事件的正式行和可读字段。静态路径不触碰数据视图。 */
+function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
+  const {path,dataViewKey} = desc
+  const matches = () => desc.path === path && desc.dataViewKey === dataViewKey
+  const fields = [...new Set(Array.from(path.matchAll(/\{\w+\}/g), match => match[0].slice(1,-1)))]
+  if (!fields.length) return () => {
+    if (!matches()) throw Error('页面路径已变化')
+    return null
+  }
+  const source = () => dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
+  const view = source()
+  if (!view) throw Error('页面路径缺少来源视图')
+  const target = () => options.eventArgs?.[0] ?? options.scope?.row ?? view.currentRow
+  const row = target()
+  if (!isRowLike(row)) throw Error('页面路径缺少原记录')
+  const check = view.captureReadRow(row,fields)
+  return () => {
+    if (!matches() || source() !== view || target() !== row) throw Error('页面跳转原目标已失效')
+    check()
+    return row
+  }
+}
+
 async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> {
-  const { desc, ctx, scope, eventArgs } = input
+  const {desc,ctx,options} = input
   const router = ctx.getRouter()
   if (!router) return false
+  const resolve = options.confirmedNavigation ? options.confirmedNavigation.get(desc) : captureNavigation(input)
+  if (!resolve) throw Error('页面跳转缺少原目标')
+  const row = resolve()
 
-  const row = desc.path.includes('{') ? resolveNavigateRow(ctx, scope, eventArgs) : null
-  const path = desc.path.replace(/\{(\w+(?:\.\w+)*)\}/g, (_, name: string) => {
-    let value: unknown = row
-    for (const field of name.split('.')) {
-      if (!isRecord(value) || !Object.hasOwn(value,field) || field === '_pk' || field.startsWith('lingma_sys_')) {
-        throw Error('页面路径参数不可用')
-      }
-      value = value[field]
-    }
+  const path = desc.path.replace(/\{(\w+)\}/g, (_, name: string) => {
+    if (!row || !Object.hasOwn(row,name)) throw Error('页面路径参数不可用')
+    const value = row[name]
     if (typeof value === 'string' && value.trim() && value !== '.' && value !== '..') return encodeURIComponent(value)
     if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return String(value)
     throw Error('页面路径需要非空标量参数')
@@ -251,6 +250,7 @@ export type ActionExecutionOptions = {
 // 同一次确认链沿用最初的路由值，宿主命令只复核实际引用的键。
 type ChainOptions = ActionExecutionOptions & {
   confirmedTargets?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
+  confirmedNavigation?: ReadonlyMap<NavigateAction, () => DataRow | null>
   confirmedRow?: () => void
   confirmedQuery?: Readonly<Record<string, unknown>>
 }
@@ -308,7 +308,9 @@ async function runActionDescriptor(
 
     if (control) next.control = control
     if (descriptor.action === 'confirm' && !next.confirmedTargets) {
-      next.confirmedTargets = captureMutationTargets(descriptor, ctx, scope)
+      const captured = captureConfirmedTargets(descriptor, ctx, next)
+      next.confirmedTargets = captured.targets
+      next.confirmedNavigation = captured.navigation
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -471,7 +473,7 @@ function handleTopLevelError(
  */
 async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
   const { descriptor, ctx, options } = input
-  const { scope, eventArgs } = options
+  const { scope } = options
   switch (descriptor.action) {
     case 'show-message':
       return executeShowMessage(descriptor, ctx)
@@ -480,7 +482,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'alert':
       return executeAlert(descriptor, ctx)
     case 'navigate':
-      return executeNavigate({ desc: descriptor, ctx, scope, eventArgs })
+      return executeNavigate({ desc: descriptor, ctx, options })
     case 'open':
       executeOpen(descriptor)
       return true
@@ -651,7 +653,9 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
 }
 
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
-function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
+  const navigation = new Map<NavigateAction, () => DataRow | null>()
+  const {scope} = options
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
   const visited = new Set<ActionDescriptor>()
   function capture(action: ActionDescriptor | undefined): void {
@@ -660,6 +664,10 @@ function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionCon
     if (action.action === 'confirm') {
       capture(action.onConfirm)
       capture(action.onCancel)
+    }
+    if (action.action === 'navigate') {
+      try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
+      catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
     }
     if (action.action === 'set-field' || action.action === 'patch' || action.action === 'delete' || action.action === 'move'
       || action.action === 'submit-current-form') {
@@ -692,5 +700,5 @@ function captureMutationTargets(root: ShowConfirmAction, ctx: ActionExecutionCon
     capture(action.then)
   }
   capture(root)
-  return targets
+  return {targets,navigation}
 }

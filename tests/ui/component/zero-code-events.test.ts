@@ -15,7 +15,7 @@ import { createTestPageRuntime } from '../../support/helpers/create-test-page-ru
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
-import { SparkData } from '@spark-appworks/spark-data'
+import { DataSpaceQueryContext, DataSpaceQueryTable, SparkData } from '@spark-appworks/spark-data'
 import type { DataRow } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { RendererTable } from '@spark-appworks/spark-component'
@@ -437,16 +437,38 @@ describe('function handler — 直接透传', () => {
 
 // ── Section 5: navigate 事件行插值 ────────────────────────────────────────
 
+async function navigationFixture(value: unknown, visibility = 'visible') {
+  const identity = {scenarioId:'NAV',metaName:'Users'}
+  const ds = SparkData.createDataSet({dataSetName:'NavDS',scenarioId:'NAV',tables:{Users:{
+    tableName:'Users',modelBinding:{modelId:'M',modelName:'Users'},
+    columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'name',type:'string'}],views:{default:{}},
+  }}})
+  const view = ds.getView('Users','default')!
+  const table = new DataSpaceQueryTable(identity)
+  const rows = [{id:1,name:'Charlie'},{id:42,name:value}].map(row=>({...row,lingma_sys_params:{
+    r:[],e:[],d:false,h:visibility === 'hidden' ? ['name'] : [],m:visibility === 'masked' ? ['name'] : [],
+  }}))
+  view.bindQueryExecutor({executeQuery:async()=>new DataSpaceQueryContext({identity,scope:'nav',readScope:()=> 'nav',
+    snapshot:table.applyResult({Result:{primaryKeyField:'id',allowAdd:false,data:{Items:rows,Count:2}}})})})
+  await view.loadFromServer()
+  view.setCurrentRowById(1)
+  const router = {push:vi.fn()}
+  const service = createPageService()
+  const ctx: ActionExecutionContext = {getDataSet:()=>ds, getDataSource:()=>view,
+    resolveView:key=>key === 'NAV@Users@default' ? view : null,getPageService:()=>service,getRouter:()=>router}
+  return {ds,view,router,ctx,service}
+}
+
 describe('navigate action — 事件行插值', () => {
   it.each([
     {value:0,path:'/ticket/0'}, {value:false,path:'/ticket/false'}, {value:'A/B?#',path:'/ticket/A%2FB%3F%23'},
     {value:null}, {value:undefined}, {value:''}, {value:NaN}, {value:{id:1}}, {value:[1]}, {value:'..'},
   ])('routes only a scalar path parameter for $value', async input => {
-    const router = {push:vi.fn()}
-    const service = createPageService()
-    const ctx = createActionContext({getRouter:()=>router,getPageService:()=>service})
-    await executeActionDescriptor({action:'navigate',path:'/ticket/{key}',then:{action:'show-message',message:'done'}},
-      ctx,{eventArgs:[{key:input.value}]})
+    const {ds,view,router,ctx,service} = await navigationFixture(input.value)
+    try {
+      await executeActionDescriptor({action:'navigate',path:'/ticket/{name}',then:{action:'show-message',message:'done'}},
+        ctx,{eventArgs:[view.rows[1]]})
+    } finally { ds.destroy() }
     if ('path' in input) expect(router.push).toHaveBeenCalledExactlyOnceWith(input.path)
     else {
       expect(router.push).not.toHaveBeenCalled()
@@ -470,115 +492,34 @@ describe('navigate action — 事件行插值', () => {
     expect(service.showMessage).not.toHaveBeenCalledWith('done','info')
   })
 
-  it('interpolates path from event row (first arg)', async () => {
-    const navigate = vi.fn()
-    const pageService = createPageService({ navigate })
-    const ds = SparkData.createDataSet({
-      dataSetName: 'NavDS',
-      tables: {
-        Users: {
-          tableName: 'Users',
-          columns: [
-            { name: 'id', type: 'number' },
-            { name: 'name', type: 'string' },
-          ],
-          views: {
-            default: {
-              rows: [{ id: 1, name: 'Alice' }],
-            },
-          },
-        },
-      },
+  it.each(['event','current','scope','wrapper','copy','hidden','masked','unbound','wrong-view','changed','requery','switch','unrelated','cancel'])(
+    'navigates with original readable fields across %s', async mode => {
+      const {ds,view,router,ctx,service} = await navigationFixture('Bob',mode)
+      try {
+        const row = view.rows[1]!
+        const eventArgs = ['current','scope','switch'].includes(mode) ? [] : [mode === 'copy' ? {...row} : row]
+        if (mode === 'unbound' || mode === 'wrapper') delete ctx.getDataSource
+        const action = {action:'navigate' as const,path:'/user/{id}/{name}',
+          ...(mode === 'wrapper' ? {dataViewKey:'NAV@Users@default'} : mode === 'wrong-view' ? {dataViewKey:'other'} : {})}
+        service.showConfirm = async () => {
+          if (mode === 'changed') row['name'] = 'other'
+          if (mode === 'requery') await view.loadFromServer()
+          if (mode === 'switch' || mode === 'unrelated') view.setCurrentRowById(42)
+          return mode !== 'cancel'
+        }
+        if (mode === 'wrapper') {
+          const events = normalizeRuleEvents({'row-click':action},vi.fn(),ctx)
+          await requireHandler(events['row-click'])(row,null,null)
+        } else {
+          await executeActionDescriptor({action:'confirm',message:'go',onConfirm:action,onCancel:action},ctx,
+            {eventArgs,...(mode === 'scope' ? {scope:{row}} : {})})
+        }
+        if (mode === 'current') expect(router.push).toHaveBeenCalledExactlyOnceWith('/user/1/Charlie')
+        else if (['event','scope','wrapper','unrelated','cancel'].includes(mode)) {
+          expect(router.push).toHaveBeenCalledExactlyOnceWith('/user/42/Bob')
+        } else expect(router.push).not.toHaveBeenCalled()
+      } finally {ds.destroy()}
     })
-
-    const router = { push: vi.fn() }
-    const actionCtx: ActionExecutionContext = {
-      getDataSet: () => ds,
-    resolveView: binding => createTestPageRuntime(ds).resolveView(binding) ?? null,
-      getPageService: () => pageService,
-      getRouter: () => router,
-    }
-
-    // 直接测试 executeActionDescriptor
-    const desc: ActionDescriptor = { action: 'navigate', path: '/user/{id}' }
-    const eventRow = { id: 42, name: 'Bob' }
-    await executeActionDescriptor(desc, actionCtx, { eventArgs: [eventRow] })
-
-    // 应从 eventRow 插值 id=42，而非 currentRow
-    expect(router.push).toHaveBeenCalledWith('/user/42')
-  })
-
-  it('falls back to currentRow when no event row exists', async () => {
-    const ds = SparkData.createDataSet({
-      dataSetName: 'NavDS2',
-      tables: {
-        Users: {
-          tableName: 'Users',
-          columns: [
-            { name: 'id', type: 'number' },
-            { name: 'name', type: 'string' },
-          ],
-          views: {
-            default: {
-              rows: [{ id: 99, name: 'Charlie' }],
-            },
-          },
-        },
-      },
-    })
-    const view = ds.getView('Users', 'default')!
-    view.selection.setCurrentRow({ id: 99, name: 'Charlie' })
-
-    const router = { push: vi.fn() }
-    const actionCtx: ActionExecutionContext = {
-      getDataSet: () => ds,
-    resolveView: binding => createTestPageRuntime(ds).resolveView(binding) ?? null,
-      getPageService: () => createPageService(),
-      getRouter: () => router,
-    }
-
-    const desc: ActionDescriptor = { action: 'navigate', path: '/user/{name}' }
-    // 无事件行 → 回退到 currentRow
-    await executeActionDescriptor(desc, {...actionCtx, getDataSource: () => view})
-
-    // currentRow.name = 'Charlie'
-    expect(router.push).toHaveBeenCalledWith('/user/Charlie')
-  })
-
-  it('navigate through normalizeRuleEvents wrapper uses event row', async () => {
-    const router = { push: vi.fn() }
-    const pageService = createPageService()
-    const ds = SparkData.createDataSet({
-      dataSetName: 'NavDS3',
-      tables: {
-        T: {
-          tableName: 'T',
-          columns: [],
-          views: {
-            default: {
-              rows: [],
-            },
-          },
-        },
-      },
-    })
-    const actionCtx: ActionExecutionContext = {
-      getDataSet: () => ds,
-    resolveView: binding => createTestPageRuntime(ds).resolveView(binding) ?? null,
-      getPageService: () => pageService,
-      getRouter: () => router,
-    }
-
-    const on: Record<string, unknown> = {
-      'row-click': { action: 'navigate', path: '/detail/{id}' },
-    }
-
-    const result = normalizeRuleEvents(on, vi.fn(), actionCtx)
-    // 模拟 row-click 事件参数
-    await requireHandler(result['row-click'])({ id: 7, name: 'Test' }, null, null)
-
-    expect(router.push).toHaveBeenCalledWith('/detail/7')
-  })
 })
 
 // ── Section 6: action descriptor then 链式 ────────────────────────────────

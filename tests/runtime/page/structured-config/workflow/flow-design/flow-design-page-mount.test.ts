@@ -4,7 +4,7 @@ import ElementPlus from 'element-plus'
 import {createRouter,createMemoryHistory,type Router} from 'vue-router'
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {defineComponent, h, reactive, ref, isRef, type Ref} from 'vue'
-import {buildFlowDesignScenario, fixture} from './flow-design-data.fixture'
+import {buildFlowDesignScenario, fixture, storage} from './flow-design-data.fixture'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {PAGE_RUNTIME, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime, PageTool, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -53,6 +53,7 @@ vi.mock('@/views/features/workflow/flow-model/design/ui/edge-panel/flow-design-e
 }))
 const {default: FlowDesignPage} = await import('@/views/features/workflow/flow-model/design/ui/flow-design-page.vue')
 
+const refreshDirectory = vi.fn(async () => {})
 let currentRuntime:PageRuntime
 let queryGate:Promise<void>|undefined
 const Host = defineComponent({
@@ -60,7 +61,7 @@ const Host = defineComponent({
   setup(props) {
     const {sparkProvide} = useSparkComponent({type: 'flow-design-mount-host'})
     sparkProvide(PAGE_RUNTIME, currentRuntime)
-    return () => h(FlowDesignPage, {flowModelId: props.flowModelId})
+    return () => h(FlowDesignPage, {flowModelId: props.flowModelId, afterSave:refreshDirectory})
   },
 })
 
@@ -77,6 +78,7 @@ const mountedRuntimes: PageRuntime[] = []
 const originalStubs = {...config.global.stubs}
 
 beforeEach(() => {
+  refreshDirectory.mockReset()
   queryGate = undefined
   vi.mocked(saveFlowDesignInfo).mockReset().mockResolvedValue({complete:true})
   vi.mocked(lowcodeApi.design.readTextFile).mockClear()
@@ -258,6 +260,82 @@ describe('flow design page mount', () => {
     expect(nodes.rows.map(row=>row['rowid'])).toEqual(['N1']);expect(currentPage.isDirty).toBe(false)
     expect(graph.props('draggableKeys')).toEqual(['N1'])
     expect(graph.props('connectableKeys')).toEqual(['N1'])
+  })
+
+  it('resumes the original workspace read when the target changes before the confirmed result arrives',async()=>{
+    const actual = await vi.importActual<typeof import('@/platform-adapters/resources/system/workflow/manage')>('@/platform-adapters/resources/system/workflow/manage')
+    const target = ref('FM-1'), wrapper = await mountDesign(target)
+    const nodes = currentRuntime.getDataSet(FLOW_DESIGN_SCENARIO_ID)!.getView('WFM_FLOW_NODE')!
+    const button = (label:string) => wrapper.findAll('button').find(item=>item.text().trim()===label)
+    vi.mocked(saveFlowDesignInfo).mockImplementationOnce(async command=>{
+      const receipt = await actual.saveFlowDesignInfo(command)
+      target.value = 'FM-2'
+      return receipt
+    })
+    await button('新增节点')!.trigger('click')
+    await flushPromises()
+    await button('保存设计')!.trigger('click')
+    await vi.waitFor(()=>expect(button('重试设计回读')).toBeDefined())
+    expect(button('重试设计回读')?.attributes('disabled')).toBeDefined()
+    expect(currentPage.isDirty).toBe(true)
+    expect(nodes.queryContext['FLOWID']).toBe('FM-1')
+    expect(refreshDirectory).not.toHaveBeenCalled()
+    target.value = 'FM-1'
+    await flushPromises()
+    await button('重试设计回读')!.trigger('click')
+    await vi.waitFor(()=>expect(currentPage.isDirty).toBe(false))
+    expect(nodes.queryContext['FLOWID']).toBe('FM-1')
+    expect(refreshDirectory).toHaveBeenCalledOnce()
+    expect(saveFlowDesignInfo).toHaveBeenCalledOnce()
+    expect(storage.writes).toBe(1)
+  })
+
+  it.each(['pending','reading','completed'])('keeps the confirmed design with its original target while directory refresh is %s',async phase=>{
+    const actual = await vi.importActual<typeof import('@/platform-adapters/resources/system/workflow/manage')>('@/platform-adapters/resources/system/workflow/manage')
+    vi.mocked(saveFlowDesignInfo).mockImplementation(actual.saveFlowDesignInfo)
+    const target = ref('FM-1'), wrapper = await mountDesign(target)
+    const nodes = currentRuntime.getDataSet(FLOW_DESIGN_SCENARIO_ID)!.getView('WFM_FLOW_NODE')!
+    const button = (label:string) => wrapper.findAll('button').find(item=>item.text().trim()===label)
+    let release!:()=>void
+    const gate = new Promise<void>(resolve=>{release=resolve})
+    refreshDirectory.mockImplementationOnce(async()=>{
+      if (phase!=='pending') await gate
+      if (phase==='completed') return
+      throw Error('目录未读到')
+    })
+    try {
+      await button('新增节点')!.trigger('click')
+      await flushPromises()
+      await button('保存设计')!.trigger('click')
+      await vi.waitFor(()=>expect(refreshDirectory).toHaveBeenCalledOnce())
+      if (phase==='pending') await vi.waitFor(()=>expect(button('重试目录刷新')).toBeDefined())
+      target.value='FM-2'
+      await flushPromises()
+      expect(nodes.queryContext['FLOWID']).toBe('FM-1')
+      expect(wrapper.text()).toContain('请返回流程 FM-1')
+      release()
+      await flushPromises()
+      if (phase==='completed') {
+        await vi.waitFor(()=>expect(nodes.queryContext['FLOWID']).toBe('FM-2'))
+        expect(refreshDirectory).toHaveBeenCalledOnce()
+        expect(storage.writes).toBe(1)
+        return
+      }
+      expect(nodes.queryContext['FLOWID']).toBe('FM-1')
+      expect(currentPage.isDirty).toBe(true)
+      expect(button('重试目录刷新')?.attributes('disabled')).toBeDefined()
+      expect(refreshDirectory).toHaveBeenCalledOnce()
+      target.value='FM-1'
+      await flushPromises()
+      await button('重试目录刷新')!.trigger('click')
+      await vi.waitFor(()=>expect(currentPage.isDirty).toBe(false))
+      expect(refreshDirectory).toHaveBeenCalledTimes(2)
+      expect(saveFlowDesignInfo).toHaveBeenCalledOnce()
+      expect(storage.writes).toBe(1)
+      target.value='FM-2'
+      await flushPromises()
+      await vi.waitFor(()=>expect(nodes.queryContext['FLOWID']).toBe('FM-2'))
+    } finally {release();await flushPromises()}
   })
 
   it('retains the original dirty workspace when its parent supplies another target',async()=>{

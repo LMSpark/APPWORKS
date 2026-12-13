@@ -44,7 +44,9 @@
 
 ## 验收标准
 
-2026-12-13 第 217 批（04-03-03，本地验证）。[流程设计](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L312)区分工作区回读和目录刷新，未核清前保护原实例。[操作按钮](../../src/views/features/workflow/flow-model/design/ui/tool/script.js#L17)仅在对应读取失败后显示重试。[连续故障联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L367)核工作区读取失败后不刷新目录，工作区恢复而目录失败时保留弹窗并提示，重试仅增加一次目录读取，设计读取与写入次数不变。
+2026-12-13 第 218 批（04-03-03，本地验证）。[目标变更](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L287)保留正在保存或待回读的原工作区。目标不符时提示返回原流程并禁用重试。[保存确认交接](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L265)与[目录刷新](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L293)覆盖 FM-1 切换 FM-2，原提交在返回 FM-1 后按原步骤继续，成功核清后可装载 FM-2。每例文件仅写一次。
+
+2026-12-13 第 217 批（04-03-03，本地验证）。[流程设计](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L316)区分工作区回读和目录刷新，未核清前保护原实例。[操作按钮](../../src/views/features/workflow/flow-model/design/ui/tool/script.js#L17)仅在对应读取失败后显示重试。[连续故障联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L367)核工作区读取失败后不刷新目录，工作区恢复而目录失败时保留弹窗并提示，重试仅增加一次目录读取，设计读取与写入次数不变。
 
 2026-12-13 第 216 批（04-03-03，本地验证）。[流程模型目录](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L79)提交开始至原键回读完成持续保留实例，读到旧值时转为待重读。[目录挂载联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L138)在回执确认后暂停读取，验证关闭被拒；旧值返回后按 FM-1 重读，核清后关闭。以倒序同名记录重新装配独立实例，只有 FM-1 对应新备注，原页一次写入、新页零写入。
 

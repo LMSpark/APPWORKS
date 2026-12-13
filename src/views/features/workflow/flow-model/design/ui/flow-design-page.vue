@@ -121,7 +121,9 @@ const host = computed(() => {
             workFormViewKey: data.workFormViewKey, nodeAuthViewKey: nodeAuthViewKey.value, selectedNodeId: selectedNodeId.value,
             flowModelId: loadedTarget.value, graphSelection: graphSelection.value, graphLayout: graphLayout.value,
             draggableNodeKeys: draggableNodeKeys.value, nodeHighlightId: nodeHighlightId.value, edgeHighlightId: edgeHighlightId.value,
-            graphDisabled: graphDisabled.value, loading: loading.value, error: error.value, unconfirmed: unconfirmed.value, readbackPending: readbackPending.value, directoryPending: pendingRead.value === 'directory',
+            graphDisabled: graphDisabled.value, loading: loading.value, error: loadedTarget.value !== flowModelId.value && (saving.value || readbackPending.value)
+              ? `请返回流程 ${loadedTarget.value} 完成原保存核验` : error.value,
+            unconfirmed: unconfirmed.value, readbackPending: readbackPending.value, directoryPending: pendingRead.value === 'directory',
             cancelDisabled: loading.value || saving.value || acting.value || unconfirmed.value || readbackPending.value,
             saveDisabled: saving.value || acting.value || loadedTarget.value !== flowModelId.value}
         },
@@ -282,6 +284,8 @@ async function refreshPrepared(clearSelection = false): Promise<boolean> {
 }
 
 async function load(preserveTool = false): Promise<void> {
+  // 已发保存及其回读属于原工作区。父页改变目标时保留原代次，返回后继续原次核验。
+  if (saving.value || readbackPending.value) return
   const own = ++generation
   if(ready.value&&loadedTarget.value){try{const runtime=sparkConsume(PAGE_RUNTIME)
     if(runtime&&hasFlowDesignChanges({runtime,flowModelId:loadedTarget.value})){error.value=`流程${loadedTarget.value}仍有未保存修改，请先处理原工作区`;return}}
@@ -336,6 +340,10 @@ async function saveDesign(): Promise<void> {
     if (own !== generation) return
     if(result.complete) {
       const confirmed = changed || readbackPending.value
+      if (flowModelId.value !== targetId) {
+        if (confirmed) pendingRead.value = 'workspace'
+        return
+      }
       const read = await refreshPrepared(true)
       if (own !== generation) return
       pendingRead.value = confirmed && !read ? 'workspace' : undefined
@@ -347,6 +355,7 @@ async function saveDesign(): Promise<void> {
     if (own === generation) error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     saving.value = false
+    if (own === generation && targetId !== flowModelId.value && !closeBlocked.value) await load(true)
   }
 }
 

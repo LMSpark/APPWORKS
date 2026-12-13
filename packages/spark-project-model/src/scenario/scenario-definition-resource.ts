@@ -413,6 +413,7 @@ export class ScenarioDefinitionResource {
     if (file && (file.saveStatus !== 'idle' || file.isDirty && !(this.ownsCreatedFile(file) && !file.isPersisted))) throw new Error('SCENARIO_DEFINITION_FILE_STATE: 文件仍有另一项未提交操作')
     const previous = file?.isPersisted ? file.value : new ScenarioViewConfig(this.options.targetScenarioId, JSON.stringify({scenarioId: this.options.targetScenarioId, schemaVersion: 2, tables: {}}))
     const previousText = file?.getText() ?? null
+    const previousRevision = file?.revision
     const candidate = new ScenarioDefinitionRecords(previous)
     const createdBindings = new Set(command.changes.filter(change => change.identity.metaName === 'DataTableBindingDefinition')
       .flatMap(change => change.changes.added?.map(row => row['tableName']) ?? []))
@@ -495,7 +496,8 @@ export class ScenarioDefinitionResource {
     accepted.sort((left, right) => command.changes.indexOf(left.change) - command.changes.indexOf(right.change))
     await this.options.validate(next, previous, accepted.map(item => item.context.resource))
     assertCurrent()
-    if (file !== this.options.workspace.getScenarioViews(this.options.targetScenarioId) || (file?.getText() ?? null) !== previousText || file && file.saveStatus !== 'idle') {
+    if (file !== this.options.workspace.getScenarioViews(this.options.targetScenarioId)
+      || file?.revision !== previousRevision || (file?.getText() ?? null) !== previousText || file && file.saveStatus !== 'idle') {
       throw new Error('SCENARIO_DEFINITION_STALE: 校验期间文件发生变化')
     }
     const text = ScenarioDefinitionRecords.json(next.toJSON())

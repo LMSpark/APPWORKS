@@ -448,6 +448,32 @@ describe('formal definition resources through SPARK data', () => {
       } finally {reopened.dataSet.destroy()}
     } finally {dataSet.destroy()}
   })
+  it.each(['reload', 'restore'])('requires fresh validation after same-text %s before dispatch', async operation => {
+    const storage = fixture(), {dataSet, view, workspace} = storage.open()
+    try {
+      await view.refresh()
+      view.updateEditingValue(view.getPkKey(target(view))!, 'pageSize', 33)
+      const file = workspace.getScenarioViews('TARGET')!
+      storage.validate.mockImplementationOnce(async () => {
+        const text = file.getText()
+        if (operation === 'reload') file.loadText(text)
+        else {file.setText(`${text} `); file.setText(text)}
+        return undefined
+      })
+      await expect(dataSet.saveChanges()).rejects.toThrow('SCENARIO_DEFINITION_STALE')
+      expect(storage.attemptedWrites).toBe(0)
+      expect(storage.stored).toBe(JSON.stringify(initial))
+      expect((await dataSet.saveChanges()).success).toBe(true)
+      expect(storage.validate).toHaveBeenCalledTimes(2)
+      expect(storage.attemptedWrites).toBe(1)
+      const reopened = storage.open()
+      try {
+        await reopened.view.refresh()
+        expect(target(reopened.view)['pageSize']).toBe(33)
+      } finally {reopened.dataSet.destroy()}
+    } finally {dataSet.destroy()}
+  })
+
   it('rejects disposal during validation before writing the captured definitions', async () => {
     const storage = fixture(), {dataSet, view} = storage.open()
     let release!: () => void

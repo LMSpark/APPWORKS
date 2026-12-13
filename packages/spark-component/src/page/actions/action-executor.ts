@@ -57,7 +57,6 @@ import {
   captureMutationTarget,
   executePatch,
   executeMove,
-  executeMessageRow,
   executeRefresh,
   executeDiscardChanges,
   executeSetField,
@@ -65,6 +64,7 @@ import {
   captureFormSubmission,
   executeSubmitCurrentForm,
 } from './action-data'
+import { captureMessageTarget, executeMessageRow } from './action-message-row'
 import { executeClearRows, captureClearTarget } from './action-clear-rows'
 
 // ── UI 类动作执行器（不涉及数据变更） ─────────────────────────────────────
@@ -495,6 +495,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       }
       return executeSetField(descriptor, dataSource)
     }
+    case 'message-row':
     case 'append-row':
     case 'delete':
     case 'move':
@@ -502,6 +503,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
     case 'patch': {
       const execution = {scope, ...(options.confirmedTargets
         ? {confirmed: options.confirmedTargets.get(descriptor) ?? (() => false)} : {})}
+      if (descriptor.action === 'message-row') return executeMessageRow(descriptor, ctx, execution)
       if (descriptor.action === 'append-row') return executeAppendRow(descriptor, ctx, execution)
       if (descriptor.action === 'submit-current-form') return executeSubmitCurrentForm(descriptor, ctx, execution)
       if (descriptor.action === 'move') return executeMove(descriptor, ctx, execution)
@@ -509,8 +511,6 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         ? executeDelete(descriptor, ctx, execution)
         : executePatch(descriptor, ctx, execution)
     }
-    case 'message-row':
-      return executeMessageRow(descriptor, ctx, scope)
     case 'refresh':
       return executeRefresh(descriptor, ctx)
     case 'clear-rows':
@@ -674,6 +674,10 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
       catch { /* 未选分支可以缺少来源，实际选中时拒绝补取。 */ }
+    }
+    if (action.action === 'message-row') {
+      try { targets.set(action,captureMessageTarget(action,ctx,scope)) }
+      catch { /* 未选分支允许缺少来源，选中时不得改取其他行。 */ }
     }
     if (action.action === 'append-row') {
       try { targets.set(action,captureAppendTarget(action,ctx,scope)) }

@@ -8,7 +8,7 @@
  * 数据变更动作执行器
  *
  * 负责执行所有涉及 DataView CRUD 操作的动作描述符：
- * append-row / delete / patch / move / message-row / refresh / set-field / submit-current-form
+ * append-row / delete / patch / move / refresh / set-field / submit-current-form
  *
  * 单一真源：BuiltinAction（内置按钮）与 bind-normalize（on 事件）均通过此模块执行。
  *
@@ -20,6 +20,7 @@
  */
 
 import { toRaw } from 'vue'
+import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
 import type { DataSetContract, DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
@@ -31,7 +32,6 @@ import type {
   AppendRowAction,
   DeleteAction,
   DiscardChangesAction,
-  MessageRowAction,
   MoveAction,
   PatchAction,
   RefreshAction,
@@ -649,72 +649,6 @@ export async function executeMove(
   if (!await view.moveTreeNode(id, parent.id, parent.index)) return false
   notifier.notify('success', desc.successMessage ?? '移动成功')
   return true
-}
-
-// ── message-row 执行器 ───────────────────────────────────────────────────
-
-/**
- * 执行展示行数据消息动作（只读，不修改数据）。
- *
- * 消息文案优先级：
- * 1. `desc.message` + `{field}` 插值
- * 2. `desc.messageFields` 列举字段（格式：`字段: 值 | 字段: 值`）
- * 3. 自动取行数据前 6 个字段的 JSON 快照（调试用）
- */
-export function executeMessageRow(
-  desc: MessageRowAction,
-  ctx: ActionExecutionContext,
-  scope: ActionExecutionScope | undefined,
-): boolean {
-  const notifier = createActionNotifier(ctx, desc)
-  const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
-  if (!dataSource) {
-    if (desc.emptyMessage) notifier.notify('warning', desc.emptyMessage)
-    return false
-  }
-
-  const row = desc.target === 'scope' ? scope?.row : dataSource.currentRow
-  if (!row) {
-    notifier.notify('warning', targetEmptyFallback(desc.target))
-    return false
-  }
-
-  const text = formatRowMessage(dataSource, row, desc)
-  notifier.notify(desc.messageType ?? 'info', text)
-  return true
-}
-
-function formatRowMessage(view: DataView, row: DataRow, desc: MessageRowAction): string {
-  const permittedRow = permissionSafeMessageRow(view, row)
-  if (desc.message) return interpolate(desc.message, {}, permittedRow)
-  if (desc.messageFields && desc.messageFields.length > 0) {
-    return desc.messageFields
-      .filter(field => !field.startsWith('lingma_sys_') && view.fieldAccess(row, field).read !== 'invisible')
-      .map(field => `${field}: ${permittedRow[field] ?? '-'}`)
-      .join(' | ')
-  }
-  const compact = Object.fromEntries(
-    Object.entries(permittedRow)
-      .filter(([field]) => !field.startsWith('lingma_sys_') && permittedRow[field] !== '')
-      .slice(0, 6),
-  )
-  return JSON.stringify(compact)
-}
-
-function permissionSafeMessageRow(view: DataView, row: DataRow): DataRow {
-  const permitted: DataRow = {}
-  for (const [field, value] of Object.entries(row)) {
-    if (field.startsWith('lingma_sys_')) continue
-    const read = view.fieldAccess(row, field).read
-    if (read === 'invisible') {
-      permitted[field] = ''
-    } else if (read === 'masked') {
-      permitted[field] = '••••'
-    } else {
-      permitted[field] = value
-    }
-  }
-  return permitted
 }
 
 // ── refresh 执行器 ───────────────────────────────────────────

@@ -10,7 +10,8 @@
 | `action-types.ts` | 所有 ActionDescriptor 联合类型（14 种）、执行上下文接口、路由接口 |
 | `executor-helpers.ts` | 执行器内部辅助工具：值解析、行辅助、通知、数据能力解析、BuiltinAction 元数据、禁用判断 |
 | `action-clear-rows.ts` | 本地清空前核对原列表、各行许可及确认结果 |
-| `action-data.ts` | 数据变更类执行器：append-row / delete / patch / move / message-row / refresh / set-field / submit-current-form |
+| `action-message-row.ts` | 按原查询显示行消息，确认后复核行和字段展示范围 |
+| `action-data.ts` | 数据变更类执行器：append-row / delete / patch / move / refresh / set-field / submit-current-form |
 | `action-executor.ts` | 主执行引擎：路由分发（dispatchAction）、UI 类动作、链式 then、错误处理 |
 | `node-to-descriptor.ts` | SparkNode（r-button）props → ActionDescriptor 翻译器 |
 | `button-templates.ts` | r-button 三层优先级样式解析（action 推导 → template 覆盖 → 显式 props）|

@@ -1048,3 +1048,55 @@ describe('append-row consumer lifetime', () => {
     } finally {source.dataSet.destroy();destination.dataSet.destroy()}
   })
 })
+
+describe('message-row confirmation and origin', () => {
+  it.each(['stable','cursor','scope','replace','view','current','cancel','nested','then','template','value','missing','mask'])(
+    'shows only the original message after %s', async change => {
+      const first = await createDataView({},true), other = await createDataView({},true)
+      try {
+        let active: typeof first.view | null = change === 'missing' ? null : first.view
+        const scope = {row:first.view.rows[1]!}
+        const target: 'scope' | 'current' = change === 'current' ? 'current' : 'scope'
+        const action = {action:'message-row' as const,target,dataViewKey:'Users@default',message:'person:{name}',
+          then:{action:'show-message' as const,message:'done'}}
+        const service = createPageService({showConfirm:vi.fn(async () => {
+          if (change === 'cursor' || change === 'current') first.view.setCurrentRow(first.view.rows[1]!)
+          if (['scope','cancel','nested','then'].includes(change)) scope.row = first.view.rows[0]!
+          if (change === 'view' || change === 'missing') active = other.view
+          if (change === 'replace') await first.view.refresh()
+          if (change === 'template') action.message = 'changed:{id}'
+          if (change === 'value') scope.row['name'] = 'new'
+          if (change === 'mask') {
+            const access = first.view.fieldAccess.bind(first.view)
+            vi.spyOn(first.view,'fieldAccess').mockImplementation((row,field) => ({...access(row,field),read:'masked'}))
+          }
+          return change !== 'cancel'
+        })})
+        const branch = change === 'cancel' ? {onCancel:action} : change === 'then' ? {then:action}
+          : change === 'nested' ? {onConfirm:{action:'confirm' as const,message:'again',onConfirm:action}} : {onConfirm:action}
+        const context = {...createActionContext(first.dataSet,service),resolveView:()=>active}
+        await executeActionDescriptor({action:'confirm',message:'show?',...branch},
+          context,{scope})
+        const valid = change === 'stable' || change === 'cursor'
+        expect(service.showConfirm).toHaveBeenCalled()
+        if (valid) {
+          expect(service.showMessage).toHaveBeenCalledWith('person:Bob','info')
+          expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+        } else {
+          expect(service.showMessage).not.toHaveBeenCalledWith(expect.stringContaining(':'),'info')
+          expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+        }
+      } finally {first.dataSet.destroy();other.dataSet.destroy()}
+    })
+
+  it('resolves a rendered copy against the original query before formatting', async () => {
+    const {dataSet,view} = await createMessageDataView()
+    try {
+      const service = createPageService()
+      const row = {...view.currentRow,name:'other',mobile:'other',secret:'other'}
+      await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default',
+        message:'{name}|{secret}|{mobile}|{count}|{active}'},createActionContext(dataSet,service),{scope:{row}})
+      expect(service.showMessage).toHaveBeenCalledWith('Alice||••••|0|false','info')
+    } finally {dataSet.destroy()}
+  })
+})

@@ -1,0 +1,99 @@
+/**
+ * @module @spark-appworks/spark-component:page/actions/action-message-row
+ * 职责：按触发行或当前行显示本次查询允许读取的内容。
+ * 边界：渲染副本只定位，权限和值均来自原视图。确认期间不得切换消息目标。
+ * AI用途：核对行消息模板、列举字段、脱敏和动作续接。
+ */
+import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import type {ActionExecutionContext, ActionExecutionScope, MessageRowAction} from './action-types'
+import {createActionNotifier, interpolate, resolveActionDataCapabilities} from './executor-helpers'
+
+/** 副本按完整主键定位，不用计算列或当前行补造身份。 */
+function originalRow(view: DataView, input: DataRow): DataRow | undefined {
+  const keys = view.effectivePkFields
+  if (!keys.length) return view.rows.includes(input) ? input : undefined
+  if (keys.some(field => input[field] === undefined || input[field] === null)) return undefined
+  const matches = view.rows.filter(row => keys.every(field => Object.is(row[field],input[field])))
+  return matches.length === 1 ? matches[0] : undefined
+}
+
+/** 只比较可展示的消息，隐藏字段与脱敏原文不进入确认快照。 */
+export function captureMessageTarget(desc: MessageRowAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+  const {dataViewKey,target,message,messageType} = desc
+  const fields = desc.messageFields?.slice()
+  const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
+  const input = target === 'scope' ? scope?.row : view?.currentRow
+  const row = view && input && originalRow(view,input)
+  if (!view || !row || view.destroyed) return () => false
+  const state = view.requestState, keys = view.effectivePkFields.map(field => ({field,value:row[field]}))
+  const query = state === RequestState.Loaded ? view.captureReadResult() : undefined
+  const text = formatRowMessage(view,row,desc)
+  return (current: DataView | null) => {
+    if (current !== view || view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey
+      || desc.target !== target || desc.message !== message || desc.messageType !== messageType
+      || fields?.length !== desc.messageFields?.length || fields?.some((field,i) => field !== desc.messageFields?.[i])
+      || (target === 'scope' ? scope?.row : view.currentRow) !== input || originalRow(view,input) !== row) return false
+    query?.()
+    const now = view.effectivePkFields
+    return now.length === keys.length && keys.every(({field,value},i) => now[i] === field && Object.is(row[field],value))
+      && formatRowMessage(view,row,desc) === text
+  }
+}
+
+/** 展示前重读字段许可，不能把空消息作为成功动作续接。 */
+export function executeMessageRow(desc: MessageRowAction, ctx: ActionExecutionContext,
+  execution: Readonly<{scope: ActionExecutionScope | undefined; confirmed?: (view: DataView | null) => boolean}>): boolean {
+  const notifier = createActionNotifier(ctx,desc)
+  const {dataSource:view} = resolveActionDataCapabilities(desc.dataViewKey,ctx)
+  if (!view || view.destroyed) {
+    if (desc.emptyMessage) notifier.notify('warning',desc.emptyMessage)
+    return false
+  }
+  if (execution.confirmed && !execution.confirmed(view)) throw Error('行消息目标已变化，请重新确认')
+  const input = desc.target === 'scope' ? execution.scope?.row : view.currentRow
+  if (!input) {
+    notifier.notify('warning','请先选择当前行')
+    return false
+  }
+  const row = originalRow(view,input)
+  if (!row) return false
+  view.dataSet?.formalQueryGuard?.()
+  const text = formatRowMessage(view,row,desc)
+  if (!text.trim()) return false
+  notifier.notify(desc.messageType ?? 'info',text)
+  return true
+}
+
+function formatRowMessage(view: DataView, row: DataRow, desc: MessageRowAction): string {
+  const permittedRow = permissionSafeMessageRow(view, row)
+  if (desc.message) return interpolate(desc.message, {}, permittedRow)
+  if (desc.messageFields && desc.messageFields.length > 0) {
+    return desc.messageFields
+      .filter(field => !field.startsWith('lingma_sys_') && view.fieldAccess(row, field).read !== 'invisible')
+      .map(field => `${field}: ${permittedRow[field] ?? '-'}`)
+      .join(' | ')
+  }
+  const compact = Object.fromEntries(
+    Object.entries(permittedRow)
+      .filter(([field]) => !field.startsWith('lingma_sys_') && permittedRow[field] !== '')
+      .slice(0, 6),
+  )
+  return JSON.stringify(compact)
+}
+
+/** 行消息与删除确认共用当前视图的字段展示规则。 */
+export function permissionSafeMessageRow(view: DataView, row: DataRow): DataRow {
+  const permitted: DataRow = {}
+  for (const [field, value] of Object.entries(row)) {
+    if (field.startsWith('lingma_sys_')) continue
+    const read = view.fieldAccess(row, field).read
+    if (read === 'invisible') {
+      permitted[field] = ''
+    } else if (read === 'masked') {
+      permitted[field] = '••••'
+    } else {
+      permitted[field] = value
+    }
+  }
+  return permitted
+}

@@ -1,6 +1,6 @@
 // @vitest-environment node
 import {afterEach,describe,expect,it,vi} from 'vitest'
-import {DataSet} from '@spark-appworks/spark-data'
+import {DataSet,restrictPreviewDataSet} from '@spark-appworks/spark-data'
 import {HttpClientBase,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDesignFileUpload} from '../../../design/lowcode-design-file-upload.js'
 import {RichTextImageUploadResource} from './rich-text-image-upload-resource.js'
@@ -30,6 +30,14 @@ function fixture(){
  return{ds,http,scope,resource,image,uploads}
 }
 describe('rich text image upload command resource',()=>{
+ it('rejects preview images before upload and leaves no pending receipt',async()=>{
+  const f=fixture()
+  restrictPreviewDataSet(f.ds)
+  await expect(f.resource.upload(f.image())).rejects.toThrow('DATASET_PREVIEW')
+  expect(f.http.requests).toEqual([])
+  expect(f.resource.view.hasUnconfirmedSave).toBe(false)
+  expect(f.resource.view.rows).toHaveLength(0)
+ })
  it('uploads to the wwwroot prototype area through DataSet.saveChanges and returns the byte-verified path',async()=>{
   const f=fixture()
   await expect(f.resource.upload(f.image())).resolves.toBe('/tenant/ApplicationFunMan/Prototype/img1.png')

@@ -22,3 +22,17 @@ it('exposes only declared page inputs and expires the script context on abort', 
   expect(()=>context.$page.inputs).toThrow('PAGE_RUNTIME_STALE')
   runtime.dispose()
 })
+
+it('does not dispatch a host command from a preview even when a host is supplied', async () => {
+  const runtime = new PageRuntime({pageId:'orders', scenarioIds:[], loadScenario:vi.fn(),
+    source:{mode:'preview',sourceRevision:'preview:orders',publicationRef:null,scenarioIds:[]}})
+  const invoke = vi.fn(async () => 'submitted')
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const context = buildPageContext({pageRuntime:runtime,signal:new AbortController().signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},pageService:buildPageService(router),
+    host:{runtime,assertCurrent:()=>{},invoke}})
+  try {
+    await expect(context.$page.invokeHostCommand('submit')).rejects.toThrow('PAGE_HOST_COMMAND_UNAVAILABLE')
+    expect(invoke).not.toHaveBeenCalled()
+  } finally {runtime.dispose()}
+})

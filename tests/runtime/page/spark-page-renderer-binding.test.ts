@@ -420,6 +420,18 @@ describe('SparkPageRenderer root props aggregation', () => {
       await expect(retiredCommand('read', undefined)).rejects.toThrow('PAGE_HOST_COMMAND_NOT_READY')
       expect(invokeOriginal).toHaveBeenCalledExactlyOnceWith('connect', undefined, expect.any(AbortSignal))
       expect(invokeReplacement).toHaveBeenCalledExactlyOnceWith('read', undefined, expect.any(AbortSignal))
+      const tool = new PageTool({pageId:'preview-actions'})
+      tool.hydrateFileText('rule.json','[]')
+      tool.markLoaded()
+      const preview = trackPageRuntime(markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario:vi.fn(),
+        source:{mode:'preview',sourceRevision:'preview:actions',publicationRef:null,scenarioIds:[]}})))
+      const invoke = vi.fn(async () => 'submitted')
+      await wrapper.setProps({pageRuntime:preview,host:{runtime:preview,assertCurrent:()=>{},invoke}})
+      await flushPromises()
+      const previewCommand = readCommand?.()
+      if (!previewCommand || previewCommand === nextCommand) throw Error('Missing preview command capability')
+      await expect(previewCommand('submit', undefined)).rejects.toThrow('PAGE_HOST_COMMAND_NOT_READY')
+      expect(invoke).not.toHaveBeenCalled()
     } finally {
       release()
       wrapper.unmount()

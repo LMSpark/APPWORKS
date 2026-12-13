@@ -261,7 +261,7 @@ async function loadConfig():Promise<void> {
   const currentFunctions=functions
   if (!currentFunctions['__init__']) initializationState.value='ready'
   const invokeHostCommand=pageContext.$page.invokeHostCommand
-  const canInvokeHostCommand=()=>initializationState.value==='ready' && current()
+  const canInvokeHostCommand=()=>initializationState.value==='ready' && current() && runtime.source.mode !== 'preview'
     && host !== undefined && toRaw(host.runtime)===runtime && toRaw(props.host)===host
   sparkProvide(PAGE_HOST_COMMAND_READY,canInvokeHostCommand)
   sparkProvide(PAGE_HOST_COMMAND,async (name,input)=>{

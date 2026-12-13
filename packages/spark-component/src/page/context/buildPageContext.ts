@@ -125,7 +125,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
         const host = deps.host
         const assertHost = () => {
           assertCurrent()
-          if (host?.runtime !== pageRuntime) throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
+          if (host?.runtime !== pageRuntime || pageRuntime.source.mode === 'preview') throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
           host.assertCurrent()
           return host
         }

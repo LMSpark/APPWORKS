@@ -1119,7 +1119,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView', 'sceneReload', 'sceneUndo', 'sceneStable'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
+  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView', 'sceneReload', 'sceneUndo', 'sceneStable', 'sceneRevertedReload', 'sceneRevertedStable'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
     const pageNode=node('demo-node','Demo',(mode==='missingView'||mode.startsWith('scene'))?'cfg:demo?additionalScenarioIds=OTHER':'cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
     const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -1145,7 +1145,7 @@ describe('DevState 页面文件闭环', () => {
         guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
           fileName:'rule.json', text:proposal,
         })
-        if (mode === 'revertedCandidate') tool.setFileText('rule.json','[]')
+        if (mode === 'revertedCandidate' || mode.startsWith('sceneReverted')) tool.setFileText('rule.json','[]')
         else await state.saveAll()
         duringEdit(pageFiles.upload.mock.calls.length)
         return 'completed'
@@ -1161,13 +1161,13 @@ describe('DevState 页面文件闭环', () => {
         try {
           await startReview()
           const review = state.pageAiReview.value[0]!
-          if (mode === 'sceneReload') read.mockReturnValue(new ScenarioViewFile('OTHER',source))
+          if (mode === 'sceneReload' || mode === 'sceneRevertedReload') read.mockReturnValue(new ScenarioViewFile('OTHER',source))
           if (mode === 'sceneUndo') {
             file.setText(source.replace('"1"','"2"'))
             expect(file.undo()).toBe(true)
           }
           review.decide('accept')
-          if (mode === 'sceneStable') expect(tool.getFileText('rule.json')).toBe(proposal)
+          if (mode.endsWith('Stable')) expect(tool.getFileText('rule.json')).toBe(proposal)
           else {
             expect(state.pageAiReview.value[0]).toBe(review)
             expect(tool.getFileText('rule.json')).toBe('[]')

@@ -259,7 +259,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')
                 return
               }
-              if (decision === 'accept') result.assertReviewTarget()
+              if (decision === 'accept') result.assertReviewTarget(name)
               const current = page.getFileText(name)
               if ((decision === 'modified') !== (current !== before)) {
                 options.addStatus('请核对当前稿与 AI 候选的差异后再决定', 'warning')

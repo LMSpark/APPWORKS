@@ -23,6 +23,7 @@ import { readConfigPageScenarioCall } from '@/platform-adapters/application-acce
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
   PAGE_TOOL_FILE_NAMES,
+  PageTool,
   type PageToolFileName,
   type ProjectActivePageProjection,
   type ProjectWorkspace,
@@ -104,7 +105,7 @@ userMessage?: string
 /** Page Design Ai Run Result 的返回结果。 */
 export type PageDesignAiRunResult = {
   /** 人工采纳前复核原蓝图与场景，不恢复已结束的 AI 编辑会话。 */
-  assertReviewTarget: () => void
+  assertReviewTarget: (name: PageToolFileName) => void
   requestId: string
   scenarioId?: string
   delivery: AiDeliveryResult
@@ -235,6 +236,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     ...(command.deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames: command.deliverySaveFileNames }),
   })
 
+  let ruleFailure: Error | undefined
   const captureCandidates = () => Object.freeze(Array.from(before).flatMap(([name, original]) => {
       const proposed = written.get(name)
       return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
@@ -269,11 +271,21 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     if (outcome === 'aborted') throw new Error('页面 AI 编辑已取消，未自动提交本轮草稿')
     assertTarget()
     const rule = written.get('rule.json')
-    if (rule !== undefined && rule !== before.get('rule.json') && page.getFileText('rule.json') === rule) {
+    if (rule !== undefined && rule !== before.get('rule.json')) {
       const node = originalNode?.toNodeData()
-      resolvePageToolCall(page, node?.navigation?.target ?? '', {
-        mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig: command.readScenarioConfig,
-      })
+      const inEditor = page.getFileText('rule.json') === rule
+      try {
+        // 人工已还原或改写时仍按原候选捕获场景，不能用工作稿替代或覆盖它。
+        const candidate = inEditor ? page : new PageTool({pageId})
+        if (!inEditor) candidate.hydrateFileText('rule.json', rule)
+        resolvePageToolCall(candidate, node?.navigation?.target ?? '', {
+          mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig: command.readScenarioConfig,
+        })
+      } catch (error) {
+        if (inEditor) throw error
+        // 脱离工作稿的候选不会自动保存。保留拒绝和人工修正，不放行原规则。
+        ruleFailure = error instanceof Error ? error : new Error(String(error))
+      }
     }
   } catch (error) {
     session.editing = false
@@ -314,7 +326,10 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
       .filter(isPageToolFileName)
 
     return {
-      assertReviewTarget,
+      assertReviewTarget(name) {
+        assertReviewTarget()
+        if (name === 'rule.json' && ruleFailure) throw ruleFailure
+      },
       requestId,
       ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
       delivery: deliveryResult,

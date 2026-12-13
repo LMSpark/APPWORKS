@@ -57,7 +57,7 @@
 
 2026-12-13 第 176 批（03-02-02，[范围核对](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L208)和[启动反例](../../tests/app/services/project-planning-ai-runner.test.ts#L127)本地已核）。局部策划启动前按原选节点逐一核对当次蓝图。缺项、重复或无效选择不得缩为部分材料继续生成。显式空选保持仅项目材料，未指定范围仍按需求和附件筛选。
 
-2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L377)及[需求变化反例](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L110)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
+2026-12-13 第 175 批（03-02-01，[准备与审批](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L392)及[需求变化反例](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L110)本地已核）。项目策划在点击时确定需求和蓝图修订，准备期间变化则停止原次生成，保留新需求供人工确认。
 
 2026-12-13 第九十二批核[删除派发前的执行域变化](../../src/views/features/application/application-function-management/ui/use-application-function-prototype.ts#L328)。原查询仍有效时撤销本次未发出的删除，恢复原版本行。若已重新查询，则旧操作不能清除新查询下同键行的待删除标记。[两项页面反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L907)均要求零派发。
 

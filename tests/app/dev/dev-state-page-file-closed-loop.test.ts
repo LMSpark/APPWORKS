@@ -1119,8 +1119,8 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
-    const pageNode=node('demo-node','Demo',mode==='missingView'?'cfg:demo?additionalScenarioIds=OTHER':'cfg:demo','APP-A','AI planning')
+  it.each(['direct', 'duringSelection', 'duringRestore', 'revertedCandidate', 'validCandidate', 'missingView', 'sceneReload', 'sceneUndo', 'sceneStable'])('人工修改规则后按原入口复核，错误绑定保留审查并禁止保存，修正后仅提交人工稿 %s', async mode => {
+    const pageNode=node('demo-node','Demo',(mode==='missingView'||mode.startsWith('scene'))?'cfg:demo?additionalScenarioIds=OTHER':'cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
     const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
     blueprintRuntimeTrees.set('APP-A',root)
@@ -1136,7 +1136,7 @@ describe('DevState 页面文件闭环', () => {
       await ensureDevStateActivePageLoaded(state)
       const tool = state.project.openPageDesign('demo')
       const duringEdit = vi.fn()
-      const proposal = mode === 'revertedCandidate'
+      const proposal = mode === 'revertedCandidate' || mode.startsWith('scene')
         ? JSON.stringify([{type:'r-table',id:'list',props:{dataViewKey:'OTHER@Orders@default'}}])
         : JSON.stringify([{type:'r-text',id:'label',props:{label:'AI'}}])
       pageDesignAiRun.run.mockImplementationOnce(async () => {
@@ -1152,6 +1152,33 @@ describe('DevState 页面文件闭环', () => {
       })
       const startReview = () => state.runPageDesignAi({requestId:'review-rule',description:'静态说明'})
       pageFiles.files.set('demo/4__rule.json',JSON.stringify([{type:'r-text',id:'old'}]))
+      if (mode.startsWith('scene')) {
+        const source = JSON.stringify({scenarioId:'OTHER',tables:{
+          Internal:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{}}},
+        }})
+        const file = new ScenarioViewFile('OTHER',source)
+        const read = vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}),'getScenarioViews').mockReturnValue(file)
+        try {
+          await startReview()
+          const review = state.pageAiReview.value[0]!
+          if (mode === 'sceneReload') read.mockReturnValue(new ScenarioViewFile('OTHER',source))
+          if (mode === 'sceneUndo') {
+            file.setText(source.replace('"1"','"2"'))
+            expect(file.undo()).toBe(true)
+          }
+          review.decide('accept')
+          if (mode === 'sceneStable') expect(tool.getFileText('rule.json')).toBe(proposal)
+          else {
+            expect(state.pageAiReview.value[0]).toBe(review)
+            expect(tool.getFileText('rule.json')).toBe('[]')
+            expect(state.statusMessages.value.some(message => message.text.includes('场景配置已变化'))).toBe(true)
+            review.decide('reject')
+          }
+          expect(state.pageAiReview.value).toHaveLength(0)
+          expect(pageFiles.upload).not.toHaveBeenCalled()
+        } finally { read.mockRestore() }
+        return
+      }
       if (mode === 'duringRestore') {
         const view = await state.loadPageToolFileDataView({pageId:'demo',fileName:'rule.json'})
         const preview = view.previewSourceVersion.bind(view)

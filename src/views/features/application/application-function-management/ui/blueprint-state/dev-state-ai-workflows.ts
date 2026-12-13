@@ -197,7 +197,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           }
         }
       }
-      const readScenarioConfig = (id: string) => workspace.getScenarioViews(id)?.value
+      // 只记录候选实际引用且交付时已加载的场景。人工稿按当前配置独立核对。
+      const sceneChecks = new Map<string, () => boolean>()
+      const readScenarioConfig = (id: string) => {
+        const file = workspace.getScenarioViews(id)
+        if (file) {
+          const revision = file.revision
+          sceneChecks.set(id, () => workspace.getScenarioViews(id) === file && file.revision === revision)
+        }
+        return file?.value
+      }
       const result = await runPageDesignAiSession({
         ...runOptions,
         description,
@@ -262,7 +271,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
                 projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
                 resolvePageToolCall(projection, node?.navigation?.target ?? '', {
-                  mainScenarioId: node?.dataSpace?.scenarioId, readScenarioConfig,
+                  mainScenarioId: node?.dataSpace?.scenarioId,
+                  readScenarioConfig: id => {
+                    if (decision === 'accept' && sceneChecks.get(id)?.() === false) {
+                      throw new Error('场景配置已变化，请拒绝旧候选后重新生成')
+                    }
+                    return workspace.getScenarioViews(id)?.value
+                  },
                 })
               }
               if (decision === 'accept') page.setFileText(name, proposed)

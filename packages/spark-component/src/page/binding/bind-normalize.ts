@@ -46,20 +46,19 @@ function wrapStringHandler(name: string, callFunc: CallFunc): (...args: unknown[
   return (...args: unknown[]) => callFunc(name, ...args)
 }
 
+/** 单项和数组内动作都沿用触发时捕获的上下文及原始参数。 */
+function runEventAction(descriptor: ActionDescriptor, ctx: ActionExecutionContext, args: unknown[]) {
+  const options: ActionExecutionOptions = { eventArgs: args }
+  const control = extractActionExecutionControl(args)
+  if (control !== undefined) options.control = control
+  return executeActionDescriptor(descriptor, ctx, options)
+}
+
 function wrapActionDescriptor(
   descriptor: ActionDescriptor,
   ctx: ActionExecutionContext,
 ): (...args: unknown[]) => Promise<void> {
-  return async (...args: unknown[]) => {
-    const options: ActionExecutionOptions = {
-      eventArgs: args,
-    }
-    const control = extractActionExecutionControl(args)
-    if (control !== undefined) {
-      options.control = control
-    }
-    await executeActionDescriptor(descriptor, ctx.captureEvent?.() ?? ctx, options)
-  }
+  return (...args) => runEventAction(descriptor, ctx.captureEvent?.() ?? ctx, args)
 }
 
 // ── 数组折叠 ───────────────────────────────────────────────────────────────
@@ -75,12 +74,12 @@ function collapseHandlerArray(
   callFunc: CallFunc,
   actionCtx: ActionExecutionContext | undefined,
 ): (...args: unknown[]) => Promise<void> {
-  const wrapped: Array<(...args: unknown[]) => unknown> = []
+  const wrapped: Array<ActionDescriptor | ((...args: unknown[]) => unknown)> = []
   for (const item of items) {
     if (typeof item === 'string') {
       wrapped.push(wrapStringHandler(item, callFunc))
     } else if (actionCtx && isActionDescriptor(item)) {
-      wrapped.push(wrapActionDescriptor(item, actionCtx))
+      wrapped.push(item)
     } else if (isCallable(item)) {
       wrapped.push((...args: unknown[]) => item(...args))
     }
@@ -90,7 +89,8 @@ function collapseHandlerArray(
     const event = actionCtx?.captureEvent?.() ?? actionCtx
     for (const fn of wrapped) {
       if (event?.isCurrent?.() === false) return
-      await fn(...args)
+      if (typeof fn === 'function') await fn(...args)
+      else if (event) await runEventAction(fn, event, args)
     }
   }
 }

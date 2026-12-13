@@ -198,7 +198,7 @@ export type NavigateAction = ActionDescriptorBase & {
     /** action 字段。 */
 action: 'navigate'
     /**
-     * 目标路径。
+     * 目标路径。动态路径以事件首参为行，显式空值拒绝跳转。无参数时依次使用宿主行和当前行。
      * `{field}` 仅取原查询行可读的标量字段，例如 `/detail/{id}`。
      */
     path: string

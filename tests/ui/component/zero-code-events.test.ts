@@ -492,6 +492,55 @@ describe('navigate action — 事件行插值', () => {
     expect(service.showMessage).not.toHaveBeenCalledWith('done','info')
   })
 
+  it.each([null, undefined, false, 0, ''])('rejects explicit empty or scalar row %s on direct and confirmed navigation', async value => {
+    const { ds, router, ctx, service, view } = await navigationFixture('Bob')
+    try {
+      const action = { action: 'navigate' as const, path: '/user/{id}' }
+      const confirm = { action: 'confirm' as const, message: 'go', onConfirm: action }
+      const events = normalizeRuleEvents({ 'row-click': confirm }, vi.fn(), ctx)
+      await requireHandler(events['row-click'])(value, view.rows[1])
+      await executeActionDescriptor(action, ctx, { eventArgs: [value], scope: { row: view.rows[1]! } })
+      expect(service.showConfirm).toHaveBeenCalledOnce()
+      expect(router.push).not.toHaveBeenCalled()
+    } finally { ds.destroy() }
+  })
+
+  it('shares the original event context across handlers and captures again for a new event', async () => {
+    const first = createPageService()
+    const second = createPageService()
+    const captureEvent = vi.fn()
+      .mockReturnValueOnce(createActionContext({ getPageService: () => first }))
+      .mockReturnValue(createActionContext({ getPageService: () => second }))
+    const ctx = createActionContext({ captureEvent })
+    const actions = ['one', 'two'].map(message => ({ action: 'show-message', message }))
+    const events = normalizeRuleEvents({ click: actions }, vi.fn(), ctx)
+    const click = requireHandler(events['click'])
+    await click()
+    expect(captureEvent).toHaveBeenCalledTimes(1)
+    expect(first.showMessage).toHaveBeenCalledTimes(2)
+    expect(second.showMessage).not.toHaveBeenCalled()
+    await click()
+    expect(captureEvent).toHaveBeenCalledTimes(2)
+    expect(second.showMessage).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops remaining handlers when the original page is released during an async handler', async () => {
+    let current = true
+    const service = createPageService()
+    const captured = createActionContext({ isCurrent: () => current, getPageService: () => service })
+    const ctx = createActionContext({ captureEvent: () => captured })
+    const later = vi.fn()
+    const events = normalizeRuleEvents({
+      click: [async () => {
+        await Promise.resolve()
+        current = false
+      }, { action: 'show-message', message: 'late' }, later],
+    }, vi.fn(), ctx)
+    await requireHandler(events['click'])()
+    expect(service.showMessage).not.toHaveBeenCalled()
+    expect(later).not.toHaveBeenCalled()
+  })
+
   it.each(['event','current','scope','wrapper','copy','hidden','masked','unbound','wrong-view','changed','requery','switch','unrelated','cancel'])(
     'navigates with original readable fields across %s', async mode => {
       const {ds,view,router,ctx,service} = await navigationFixture('Bob',mode)

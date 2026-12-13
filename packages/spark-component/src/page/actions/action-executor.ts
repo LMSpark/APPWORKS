@@ -194,7 +194,10 @@ function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
   const source = () => dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
   const view = source()
   if (!view) throw Error('页面路径缺少来源视图')
-  const target = () => options.eventArgs?.[0] ?? options.scope?.row ?? view.currentRow
+  // 只有无参数调用才允许使用宿主行或当前行。清空选择时显式传入的空值没有跳转目标。
+  const target = () => options.eventArgs?.length
+    ? options.eventArgs[0]
+    : options.scope?.row ?? view.currentRow
   const row = target()
   if (!isRowLike(row)) throw Error('页面路径缺少原记录')
   const check = view.captureReadRow(row,fields)

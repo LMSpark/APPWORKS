@@ -7,6 +7,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
 <template>
   <!-- 布局壳：工具栏 / 过滤区 / 表格主体，方向由 toolbarPositionValue 决定 -->
   <div :class="['renderer-table-layout', `renderer-table-layout--${toolbarPositionValue}`]">
+    <div v-if="incompatibleGroups.size" role="alert">组件版本不匹配，无法加载 r-column-group</div>
     <SparkComponentRenderer v-if="toolbarNode" :config="toolbarNode" />
     <SparkComponentRenderer v-if="filterSparkNode" :config="filterSparkNode" />
     <el-input v-if="props.currentPageSearch" v-model="pageSearch" clearable
@@ -89,7 +90,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
           :key="nodeId(child) ?? `r-table-child-${index}`"
         >
           <el-table-column
-            v-if="child.type === 'r-column-group'"
+            v-if="child.type === 'r-column-group' && !incompatibleGroups.has(child)"
             :label="rowFragmentLabel(child)"
             :width="rowFragmentStringOrNumberProp(child, 'width')"
             :min-width="rowFragmentStringOrNumberProp(child, 'minWidth')"
@@ -104,7 +105,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
           </el-table-column>
 
           <SparkComponentRenderer
-            v-else
+            v-else-if="child.type !== 'r-column-group'"
             :config="child"
           />
         </template>
@@ -150,7 +151,9 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
  * @notes 提示词模板（可提取）：默认包含 toolbar/filter/actions 三块，具体动作模板见对应 props 注释。
  * @notes 提示词模板（数据绑定）：dataViewKey 使用 数据空间ID@模型名称@视图名称；统计输出使用绑定 dataMember 和 dataField 的 display 子组件。
  */
-import { computed, nextTick, provide, ref, toRaw, toRef, watch } from 'vue'
+import { componentVersionMatches } from '../../../component-version.js'
+import { SPARK_REGISTRY_KEY } from '../../../../core/system/keys.js'
+import { computed, inject, nextTick, provide, ref, toRaw, toRef, watch } from 'vue'
 import {
   useSparkPageComponent,
   SparkComponentRenderer,
@@ -235,6 +238,12 @@ const normalizedContentChildNodes = computed<SparkNode[]>(() => {
       : { ...rawNode, props: { ...sourceProps, sortable: true } }
   })
 })
+
+// 分组直接投影为表格列，必须在行作用域创建前按当前宿主登记检查版本。
+const registry = inject(SPARK_REGISTRY_KEY, undefined)
+const incompatibleGroups = computed(() => new Set(normalizedContentChildNodes.value.filter(node =>
+  node.type === 'r-column-group' && !componentVersionMatches(node, registry?.get(node.type)?.meta?.['componentVersion'])
+)))
 
 const {toolbarConfig: toolbarNode, toolbarPositionValue} = useContainerToolbar({
   toolbarNode: () => {

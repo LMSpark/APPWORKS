@@ -21,6 +21,7 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
   otherCurrentRowId?: string | null
   onCurrentChange?: RTableProps['onCurrentChange']
   onRowClick?: RTableProps['onRowClick']
+  groupVersion?: string
   binding?: Ref<string>
 } = {}) {
   const stubs = {...config.global.stubs}
@@ -64,6 +65,10 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
     if (!keyless) otherView.setCurrentRowById(options.otherCurrentRowId ?? options.initialCurrentRowId ?? null)
   }
   const registry = Spark.createRegistry()
+  if (options.groupVersion) {
+    registry.register('r-column-group', {}, {componentVersion: options.groupVersion})
+    registry.register('group-probe', defineComponent(() => () => h('span', '分组内容')))
+  }
   registry.register({type: 'r-text', component: FieldText})
   const runtime = new PageRuntime({pageId: 'table-test', scenarioIds: ['SPACE'], loadScenario: async () => dataSet})
   await runtime.load()
@@ -88,6 +93,28 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
 }
 
 describe('RendererTable automatic columns', () => {
+  it('checks projected groups against each mounted registry before rendering row children', async () => {
+    const children: SparkNode[] = [
+      {type: 'r-column-group', props: {title: '限定列', requiredComponentVersion: '1'}, children: [{type: 'group-probe'}]},
+      {type: 'r-column-group', props: {title: '普通列'}, children: [{type: 'r-text', props: {field: 'name'}}]},
+    ]
+    const x = await tableFixture(children, false, false, {groupVersion: '1'})
+    const y = await tableFixture(children, false, false, {groupVersion: '2'})
+    try {
+      expect(x.wrapper.get('thead').text()).toContain('限定列')
+      expect(x.wrapper.get('tbody').text()).toContain('分组内容')
+      expect(y.wrapper.get('thead').text()).not.toContain('限定列')
+      expect(y.wrapper.get('tbody').text()).not.toContain('分组内容')
+      expect(y.wrapper.get('thead').text()).toContain('普通列')
+      expect(y.wrapper.get('[role="alert"]').text()).toContain('组件版本不匹配')
+    } finally {
+      x.wrapper.unmount()
+      y.wrapper.unmount()
+      x.dataSet.destroy()
+      y.dataSet.destroy()
+    }
+  })
+
   it('reflects the existing DataView selection when the table mounts after the query has completed', async () => {
     const {wrapper, dataSet} = await tableFixture()
     const view = dataSet.getView('Orders')!

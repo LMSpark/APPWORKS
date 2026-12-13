@@ -390,6 +390,16 @@ export class ClassModelDeclarationSchema {
     return binding !== undefined && binding.flags & ts.SymbolFlags.Alias ? this.checker.getAliasedSymbol(binding) : binding
   }
 
+  /** 只返回唯一同名属性声明。交叉类型的多个同名来源不能任选一个作为成员说明。 */
+  public propertyDeclaration(node: ts.TypeNode, name: string): ts.PropertySignature | undefined {
+    const type = this.checker.getTypeFromTypeNode(node)
+    const declarations = this.checker.getPropertyOfType(type, name)?.declarations
+    const declaration = declarations?.length === 1 ? declarations[0] : undefined
+    if (!declaration || !ts.isPropertySignature(declaration) || declaration.name.getText() !== name) return undefined
+    if (this.program.isSourceFileFromExternalLibrary(declaration.getSourceFile())) return undefined
+    return declaration
+  }
+
   private objectPropertyNames(node: ts.TypeNode): string[] {
     return this.checker.getPropertiesOfType(this.checker.getTypeFromTypeNode(node)).map(property => property.name)
   }

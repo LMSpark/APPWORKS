@@ -9,6 +9,65 @@ import SparkComponentRendererSource from '../../../packages/spark-component/src/
 
 const { registry, rootContext } = Spark.createSystem()
 
+test.each(['1.0', ' 2.0', '', null, 2, '$[version]'])('blocks an incompatible component subtree before hooks for %s', requiredComponentVersion => {
+  const { registry, rootContext } = Spark.createSystem()
+  const setup = vi.fn(() => () => h('strong', 'unexpected'))
+  registry.register('versioned', defineComponent({ setup }), { componentVersion: '2.0' })
+  const onBeforeRender = vi.fn()
+  const wrapper = mount(SparkComponentRenderer, {
+    props: {
+      config: { type: 'versioned', props: { requiredComponentVersion, onBeforeRender }, children: [{ type: 'versioned' }] },
+      parentContext: rootContext,
+    },
+    global: { provide: { [SPARK_REGISTRY_KEY]: registry } },
+  })
+  expect(wrapper.text()).toContain('组件版本不匹配')
+  expect(setup).not.toHaveBeenCalled()
+  expect(onBeforeRender).not.toHaveBeenCalled()
+  wrapper.unmount()
+})
+
+test('an unversioned registration cannot satisfy a pinned node or fall back to a native tag', async () => {
+  const { registry, rootContext } = Spark.createSystem()
+  registry.register('section', defineComponent({ render: () => h('strong', 'current') }))
+  const wrapper = mount(SparkComponentRenderer, {
+    props: { config: { type: 'section', props: { requiredComponentVersion: '1' } }, parentContext: rootContext },
+    global: { provide: { [SPARK_REGISTRY_KEY]: registry } },
+  })
+  expect(wrapper.text()).toContain('组件版本不匹配')
+  expect(wrapper.find('section').exists()).toBe(false)
+  await wrapper.setProps({ config: { type: 'section' } })
+  expect(wrapper.text()).toBe('current')
+  wrapper.unmount()
+})
+
+test('checks the registered version again on reopen without silently changing an open instance', () => {
+  const { registry, rootContext } = Spark.createSystem()
+  const register = (version: string) => registry.register({
+    type: 'versioned', component: defineComponent({ render: () => h('strong', version) }),
+    meta: { componentVersion: version }, options: { silent: true },
+  })
+  const open = (requiredComponentVersion: string) => mount(SparkComponentRenderer, {
+    props: { config: { type: 'versioned', props: { requiredComponentVersion } }, parentContext: rootContext },
+    global: { provide: { [SPARK_REGISTRY_KEY]: registry } },
+  })
+  register('1')
+  const first = open('1')
+  expect(first.get('strong').text()).toBe('1')
+  expect(first.get('strong').attributes('requiredcomponentversion')).toBeUndefined()
+  register('2')
+  const incompatible = open('1')
+  const second = open('2')
+  expect(incompatible.text()).toContain('组件版本不匹配')
+  expect(first.text()).toBe('1')
+  first.unmount()
+  expect(second.text()).toBe('2')
+  registry.unregister('versioned')
+  const disabled = open('2')
+  expect(disabled.text()).toContain('组件版本不匹配')
+  for (const page of [incompatible, second, disabled]) page.unmount()
+})
+
 test('SparkComponentRenderer forwards config.on listeners to rendered components', async () => {
   const ClickEmitter = defineComponent({
     emits: ['click'],

@@ -41,9 +41,23 @@ describe('readDtsClassModelBundleJson', () => {
         }
         export type DataSetAlias = DataSet
         export type RecordAlias = { _saveCompletion: string }
+        type BaseProps = {
+          /** Exact component version. */
+          requiredComponentVersion?: string
+          /** First source. */
+          shared?: string
+        }
+        type OtherProps = {
+          /** Other source. */
+          shared?: string
+        }
+        export type JoinedProps = BaseProps & OtherProps
       `)
       const {models} = projectDtsFileProjection({repoRoot: tempRoot, absolutePath})
       const alias = expectTypeAliasModel(models['DataSetAlias'], 'DataSetAlias')
+      const members = expectTypeAliasModel(models['JoinedProps'], 'JoinedProps').typeAlias.members.attributes
+      expect(members.find(item => item.name === 'requiredComponentVersion')?.jsdoc).toBe('Exact component version.')
+      expect(members.find(item => item.name === 'shared')?.jsdoc).toBe('')
       const publicNames = ['_rowKey', 'saveRecord', 'status']
       expect.soft(Object.keys(alias.jsonSchema?.properties ?? {}).sort()).toEqual(publicNames)
       expect.soft([...(alias.jsonSchema?.required ?? [])].sort()).toEqual(publicNames)

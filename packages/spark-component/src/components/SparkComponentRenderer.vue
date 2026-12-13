@@ -5,9 +5,10 @@
 AI用途：需要定位 components/SparkComponentRenderer 的声明、导出和使用边界时，从本模块开始。
 -->
 <template>
+  <div v-if="versionMismatch" role="alert">组件版本不匹配，无法加载 {{ normalizedNode.type }}</div>
   <!-- 已注册：SparkNode 运行时输入 + 事件处理器 → 统一作为 Vue Props 传递 -->
   <component
-    v-if="renderBranch === 'registry'"
+    v-else-if="renderBranch === 'registry'"
     v-bind="registryComponentProps"
     :is="registryComponent"
   >
@@ -105,7 +106,7 @@ import { resolvePlaceholderProps } from '../core/useSparkComponent.js'
 // ── 常量与局部类型：渲染器内部约束、运行时局部类型 ───────────────────────────
 
 // h() 模型下，以下字段属于渲染器/布局层语义，不直接透传到业务组件。
-const FILTERED_PROP_KEYS = new Set(['colSpan', 'rowSpan', 'gridColSpan', 'gridRowSpan', 'span', 'on', 'onBeforeRender', 'order'])
+const FILTERED_PROP_KEYS = new Set(['requiredComponentVersion', 'colSpan', 'rowSpan', 'gridColSpan', 'gridRowSpan', 'span', 'on', 'onBeforeRender', 'order'])
 const FILTERED_NATIVE_SCOPE_KEYS = new Set(['row', 'rowIndex', 'data', 'dataSource'])
 const MODEL_VALUE_PROP_COMPONENT_TYPES = new Set([
   'r-text',
@@ -543,6 +544,25 @@ const registry = inject<ComponentRegistry | undefined>(SPARK_REGISTRY_KEY, undef
 // 归一化后的输入节点：校验 type 并补齐 children。
 const normalizedNode = computed<SparkNode>(() => normalizeRendererSparkNodeInput(rendererProps.config))
 
+// 组件身份和版本取原始节点，在执行钩子、解引用行数据及递归子树之前判定。
+const resolvedNodeType = computed(() => {
+  const type = normalizedNode.value.type
+  return typeof type === 'string' && type.length > 0 ? type : null
+})
+
+const registryDefinition = computed(() => {
+  const type = resolvedNodeType.value
+  return type !== null ? (registry?.get(type) ?? null) : null
+})
+
+const versionMismatch = computed(() => {
+  const props = normalizedNode.value.props
+  if (!props || !Object.hasOwn(props, 'requiredComponentVersion')) return false
+  const required = props['requiredComponentVersion']
+  const registered = registryDefinition.value?.meta?.['componentVersion']
+  return typeof required !== 'string' || !required.trim() || required.trim() !== required || registered !== required
+})
+
 // 通过运行时实例锚点表解析父能力上下文，不走 Vue provide/inject。
 const parentCapabilityContext = computed(() =>
   sparkResolveParentContext(currentOwner, rendererProps.parentContext)
@@ -591,6 +611,7 @@ const effectiveNode = computed<SparkNode>(() => {
 })
 
 const rendererScopedRow = computed(() => {
+  if (versionMismatch.value) return null
   return resolveScopedRow({
     rawProps: effectiveNode.value.props ?? EMPTY_RUNTIME_PROPS,
     parentContext: parentCapabilityContext.value,
@@ -647,18 +668,6 @@ onUnmounted(() => {
 })
 
 // ── 组件解析：registry 组件 / 未注册降级 ────────────────
-
-// 当前节点 type 最终来源于 beforeRender 合并后的 effectiveNode。
-const resolvedNodeType = computed(() => {
-  const type = effectiveNode.value.type
-  return typeof type === 'string' && type.length > 0 ? type : null
-})
-
-// 先看 registry；renderer 的第一职责是把 SparkNode.type 解析成真实组件。
-const registryDefinition = computed(() => {
-  const type = resolvedNodeType.value
-  return type !== null ? (registry?.get(type) ?? null) : null
-})
 
 const registryHostTypeState = computed<HostTypeConstraintState>(() => {
   return resolveHostTypeConstraintState(registryDefinition.value?.meta, parentCapabilityContext.value)

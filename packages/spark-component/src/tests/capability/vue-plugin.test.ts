@@ -1,9 +1,18 @@
 ﻿ 
 import { describe, it, expect } from 'vitest'
-import { Spark, SPARK_REGISTRY_KEY } from '@spark-appworks/spark-component'
+import { version } from '../../../package.json'
+import { Spark, SPARK_REGISTRY_KEY, registerAllRenderers } from '@spark-appworks/spark-component'
 import { createApp } from 'vue'
 
 describe('Vue plugin integration', () => {
+  it('registers core and extended renderers with the component package version', () => {
+    registerAllRenderers()
+    const registry = Spark.getRegistry()
+    for (const type of ['r-table', 'r-timeline']) {
+      expect(registry.get(type)?.meta?.['componentVersion']).toBe(version)
+    }
+  })
+
   it('Spark.createPlugin with default options uses global singleton', () => {
     const app = createApp({})
     const plugin = Spark.createPlugin()

@@ -5,6 +5,7 @@
  * AI用途：类型别名 object schema 与 syntax 分叉或 union 合并属性异常时，用本模块核对规则。
  */
 import ts from 'typescript'
+import { readJsDoc } from './dts-jsdoc-reader'
 
 import { normalizeRepoPath, sourceFileFromEmitPath, readMemberName } from './dts-ast-utils'
 import { projectCommonObjectProperties } from '../schema/class-model-schema-projection'
@@ -64,13 +65,17 @@ export function attributesFromObjectSchema(command: ObjectSchemaAttributesComman
     Array.isArray(schema.required) ? schema.required.map(String) : [],
   )
   const file = sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot))
+  const propertyJsDoc = (name: string) => {
+    const declaration = context.declarationSchema.propertyDeclaration(typeNode, name)
+    return declaration ? readJsDoc(declaration, declaration.getSourceFile()) : ''
+  }
   const known = new Set(declared.map(attribute => attribute.name))
   const inferred = Object.entries(schema.properties).filter(([name]) => !known.has(name)).map(([propertyName, propertySchema]) => ({
     name: propertyName,
     schema: propertySchema,
     readable: true,
     writable: required.has(propertyName),
-    jsdoc: '',
+    jsdoc: propertyJsDoc(propertyName),
     provenance: createProvenance({
       file,
       line: sourceFile.getLineAndCharacterOfPosition(typeNode.getStart(sourceFile)).line + 1,

@@ -44,6 +44,8 @@ export type ValueRef<T> = {
  * - 只消费结构子节点的容器，应在本地使用 `getSparkNodeChildren()` 再收窄
  */
 export type SparkNodeProps = {
+  /** 配置节点要求的精确组件版本。由 SparkComponentRenderer 对照注册版本校验，缺失或不匹配时阻断本子树。省略要求时沿用当前登记。 */
+  requiredComponentVersion?: string
   /**
    * 组件类型标识。
    *

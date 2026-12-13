@@ -23,6 +23,7 @@
  * 内置组件全部由 registerAllRenderers() 显式注册；应用层的
  * virtual:spark-components 只负责业务扩展组件。
  */
+import { version as componentVersion } from '../../package.json'
 import { Spark } from '../core/system/spark.js'
 import { SparkAiDataEntry } from '../ai/index.js'
 
@@ -244,11 +245,11 @@ const EXTENDED_COMPONENTS: ReadonlyArray<readonly [string, unknown]> = [
 export function registerAllRenderers(): void {
   // 先注册核心组件：保证页面首屏和基础配置解析路径稳定。
   for (const [type, component] of CORE_COMPONENTS) {
-    Spark.register(type, component)
+    Spark.register(type, component, { componentVersion })
   }
 
   // 再注册扩展组件：补齐高级字段、展示和交互容器。
   for (const [type, component] of EXTENDED_COMPONENTS) {
-    Spark.register(type, component)
+    Spark.register(type, component, { componentVersion })
   }
 }

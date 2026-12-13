@@ -125,6 +125,20 @@ app.use(Spark.createPlugin())
 import type { CapabilityContext } from '@spark-appworks/spark-utils'
 ```
 
+### 配置节点的组件版本
+
+通过 `SparkComponentRenderer` 渲染时，可在 `rule.json` 的节点 `props.requiredComponentVersion` 中写入非空、无首尾空格的版本字符串。省略时沿用当前注册。内置组件由 `registerAllRenderers()` 登记本包构建版本。业务扩展可按以下方式声明版本。
+
+```typescript
+Spark.register('my-component', MyComponent, { componentVersion: '2.1.0' })
+```
+
+```json
+{ "type": "my-component", "props": { "requiredComponentVersion": "2.1.0" } }
+```
+
+版本按原文精确匹配，不解析范围、占位符或自动升级。指定版本但缺少对应登记时，该节点显示提示，停止执行其渲染钩子和子树，其他节点继续。重新打开时按当时的登记重新校验。变更前用 `pnpm run inspect:component-consumers my-component` 排查本地候选引用，另核动态调用和已发布页面。直接使用 Vue 组件时由调用方和构建依赖确定版本。页面发布凭据与业务数据授权仍须独立核验。
+
 ## API 文档
 
 完整 API 文档请查看 [API.md](./API.md)

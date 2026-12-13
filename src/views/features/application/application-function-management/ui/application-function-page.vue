@@ -273,18 +273,20 @@
       <DisplayAlert v-if="error" :description="error" alert-type="error" />
       <template v-if="aiCandidateViewKey">
         <section v-for="[field,label] in formFields" :key="field" :data-review-field="field">
-          <h3>{{ label }}</h3>
+          <h3>{{ label }}{{ retainedFields.has(field) ? '（保留原值）' : '' }}</h3>
+          <RendererButton :label="retainedFields.has(field) ? '恢复回填' : '保留原值'" @click="toggleFormField(field)" />
           <RendererForm :data-view-key="aiCandidateViewKey" :context-row-id="`FORM:${formAiPreview.nodeId}:${field}`"
             :auto-columns="false" :show-data-view-meta="false" :grid-columns="3">
             <FieldTextarea data-member="currentRow" data-field="originalValue" label="生成前" :readonly="true" />
             <FieldTextarea data-member="currentRow" data-field="suggestedValue" label="AI 原始建议" :readonly="true" />
-            <FieldTextarea data-member="currentRow" data-field="value" label="拟回填值" :readonly="field === 'deliveryStatus'" />
+            <FieldTextarea data-member="currentRow" data-field="value" :label="retainedFields.has(field) ? '暂不回填' : '拟回填值'"
+              :readonly="retainedFields.has(field) || field === 'deliveryStatus'" />
           </RendererForm>
         </section>
       </template>
       <template #footer>
         <RendererButton label="取消" @click="cancelAi" />
-        <RendererButton label="回填到表单" button-type="primary" @click="confirmFormAi" />
+        <RendererButton :label="retainedFields.size === formFields.length ? '完成审查' : '回填到表单'" button-type="primary" @click="confirmFormAi" />
       </template>
     </RendererDialog>
 
@@ -423,7 +425,7 @@ const {canOpen: canOpenDimensionSource, disabledReason: dimensionSourceReason, o
 const {
   confirmedIds, rejectedIds, nextCandidate, toggleCandidate,
   receiptOnly, treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiChanges, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
-  aiCandidateViewKey, aiResultViewKey, pendingCandidateId, formFields, resultColumns,
+  retainedFields, toggleFormField, aiCandidateViewKey, aiResultViewKey, pendingCandidateId, formFields, resultColumns,
   openTreeAi, generateTreeAi, confirmTreeAi, generateFormAi, confirmFormAi, cancelAi,
 } = ai
 const {

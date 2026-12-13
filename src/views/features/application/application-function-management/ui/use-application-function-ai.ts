@@ -84,6 +84,11 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   },{flush:'sync'})
   const treeAiPreview=shallowRef<TreeAiPreviewMeta>()
   const formAiPreview=shallowRef<FormAiPreviewMeta>()
+  const retainedFields=ref(new Set<keyof BlueprintAiDraft>())
+  function toggleFormField(field:keyof BlueprintAiDraft):void{
+    if(!formAiPreview.value)return
+    if(!retainedFields.value.delete(field))retainedFields.value.add(field)
+  }
   const treeAiConfirming=ref(false)
   const aiGenerating=ref(false)
   const aiCandidateViewKey=ref('')
@@ -148,6 +153,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     submitted.length=0
     confirmedIds.value.clear()
     rejectedIds.value.clear()
+    retainedFields.value.clear()
     pendingCandidateId.value=undefined
     const current=resources
     if(!current)return
@@ -517,6 +523,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
         appendCandidate(current.candidate,{candidateId:`FORM:${nodeId}:${field}`,candidateOrder:index+1,candidateLabel:label,
           field,label,originalValue:original[field],suggestedValue:draft[field],value:draft[field]})
       }
+      retainedFields.value.clear()
       formAiPreview.value={kind:'form',contextKey:context.key,nodeId,sourceCurrent}
       viewRevision.value++
       input.error.value=''
@@ -558,7 +565,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
         return
       }
       const row=current.candidate.getEditingRow(`FORM:${preview.nodeId}:${field}`)??matches[0]
-      values[field]=row?.['value']
+      // 未选字段仅用原建议校验五字段协议，不把建议或旧快照写回原表单。
+      values[field]=retainedFields.value.has(field)?matches[0]?.['suggestedValue']:row?.['value']
     }
     let draft:BlueprintAiDraft
     try{draft=parseBlueprintAiForm(JSON.stringify(values))}
@@ -567,7 +575,13 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
       input.error.value=`拟回填值无效：${toErrorMessage(cause)}`
       return
     }
-    const fields=Object.entries(blueprintAiDraftFields(draft))
+    const fields=Object.entries(blueprintAiDraftFields(draft,retainedFields.value))
+    if(!fields.length){
+      clearViews()
+      input.error.value=''
+      input.notice.value='已保留全部原值，表单未修改'
+      return
+    }
     const denied=fields.find(([field])=>!owner.canWrite(field))
     if(denied){clearViews();input.error.value=`当前 DataView 不允许写入字段 ${denied[0]}，AI 回填未写入`;return}
     try{
@@ -584,6 +598,6 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   return {
     confirmedIds,rejectedIds,nextCandidate,toggleCandidate,receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiChanges,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
     aiCandidateViewKey,aiResultViewKey,pendingCandidateId,formFields:BLUEPRINT_AI_FORM_LABELS,
-    resultColumns:BLUEPRINT_AI_RESULT_COLUMNS,openTreeAi,generateTreeAi,confirmTreeAi,generateFormAi,confirmFormAi,cancelAi,
+    retainedFields,toggleFormField,resultColumns:BLUEPRINT_AI_RESULT_COLUMNS,openTreeAi,generateTreeAi,confirmTreeAi,generateFormAi,confirmFormAi,cancelAi,
   }
 }

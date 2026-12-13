@@ -100,9 +100,16 @@ export function blueprintConTypeToAiKind(conType: string): string {
 }
 
 /** 草案映射为 owner 新增/回填可覆盖的内容字段。 */
-export function blueprintAiDraftFields(draft: BlueprintAiDraft): Readonly<Record<string, string>> {
-  return {FunName: draft.navigationTitle, name: draft.capabilityName, memo: draft.description,
-    status: draft.deliveryStatus, conType: blueprintAiKindToConType(draft.kind)}
+export function blueprintAiDraftFields(
+  draft: BlueprintAiDraft, retained?: ReadonlySet<keyof BlueprintAiDraft>,
+): Readonly<Record<string, string>> {
+  const fields: Record<string,string> = {}
+  if (!retained?.has('navigationTitle')) fields['FunName'] = draft.navigationTitle
+  if (!retained?.has('capabilityName')) fields['name'] = draft.capabilityName
+  if (!retained?.has('description')) fields['memo'] = draft.description
+  if (!retained?.has('deliveryStatus')) fields['status'] = draft.deliveryStatus
+  if (!retained?.has('kind')) fields['conType'] = blueprintAiKindToConType(draft.kind)
+  return fields
 }
 
 const OUTPUT_RULES = [

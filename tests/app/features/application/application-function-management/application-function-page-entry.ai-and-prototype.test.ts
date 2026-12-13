@@ -363,6 +363,39 @@ describe('application function page AI and prototype', () => {
     await flushPromises()
   })
 
+  it.each(['partial','restore','all'])('keeps selected original fields during AI form review (%s)',async mode=>{
+    const {page,owner,view,save,wrapper}=await setup({nodeId:'NODE-1'})
+    owner.update('name','ManualBefore')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested')))
+    await page.ai.generateFormAi()
+    await flushPromises()
+    const toggle=async (field:string,label='保留原值')=>{
+      const panel=wrapper.get(`[data-review-field="${field}"]`)
+      const button=panel.findAll('button').find(item=>item.text()===label)
+      expect(button).toBeDefined()
+      await button!.trigger('click')
+      await flushPromises()
+    }
+    const editor=wrapper.get('[data-review-field="capabilityName"]').findAll('textarea')[2]!
+    await editor.setValue(mode==='restore'?'Corrected':'invalid name')
+    await toggle('capabilityName')
+    await toggle('deliveryStatus')
+    if(mode==='restore')await toggle('capabilityName','恢复回填')
+    if(mode==='all')for(const key of ['navigationTitle','description','kind'])await toggle(key)
+    vi.spyOn(owner,'canWrite').mockImplementation(field=>field!=='status')
+    const write=vi.spyOn(owner,'update')
+    page.ai.confirmFormAi()
+    expect(page.error.value).toBe('')
+    expect(page.ai.formAiPreview.value).toBeUndefined()
+    expect(view.getEditingRow('NODE-1')?.['name']).toBe(mode==='restore'?'Corrected':'ManualBefore')
+    const fields=write.mock.calls.map(([field])=>field)
+    expect(fields).not.toContain('status')
+    if(mode==='all')expect(fields).toEqual([])
+    else expect(fields).toContain('FunName')
+    if(mode!=='restore')expect(fields).not.toContain('name')
+    expect(save).not.toHaveBeenCalled()
+  })
+
   it('backfills a confirmed form draft into the editing overlay without saving', async () => {
     const {page, state, view, save} = await setup({nodeId: 'NODE-1'})
     aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Filled', 'module')))

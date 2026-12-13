@@ -438,6 +438,38 @@ describe('function handler — 直接透传', () => {
 // ── Section 5: navigate 事件行插值 ────────────────────────────────────────
 
 describe('navigate action — 事件行插值', () => {
+  it.each([
+    {value:0,path:'/ticket/0'}, {value:false,path:'/ticket/false'}, {value:'A/B?#',path:'/ticket/A%2FB%3F%23'},
+    {value:null}, {value:undefined}, {value:''}, {value:NaN}, {value:{id:1}}, {value:[1]}, {value:'..'},
+  ])('routes only a scalar path parameter for $value', async input => {
+    const router = {push:vi.fn()}
+    const service = createPageService()
+    const ctx = createActionContext({getRouter:()=>router,getPageService:()=>service})
+    await executeActionDescriptor({action:'navigate',path:'/ticket/{key}',then:{action:'show-message',message:'done'}},
+      ctx,{eventArgs:[{key:input.value}]})
+    if ('path' in input) expect(router.push).toHaveBeenCalledExactlyOnceWith(input.path)
+    else {
+      expect(router.push).not.toHaveBeenCalled()
+      expect(service.showMessage).not.toHaveBeenCalledWith('done','info')
+    }
+  })
+
+  it.each(['_pk','lingma_sys_params.token','missing','bad-key'])('does not route unavailable field %s', async field => {
+    const router = {push:vi.fn()}
+    await executeActionDescriptor({action:'navigate',path:`/ticket/{${field}}`},createActionContext({getRouter:()=>router}),
+      {eventArgs:[{_pk:'local',lingma_sys_params:{token:'internal'}}]})
+    expect(router.push).not.toHaveBeenCalled()
+  })
+
+  it('stops the continuation when the router resolves a navigation failure', async () => {
+    const service = createPageService()
+    const router = {push:vi.fn(async()=>Error('cancelled'))}
+    await executeActionDescriptor({action:'navigate',path:'/ticket',then:{action:'show-message',message:'done'}},
+      createActionContext({getRouter:()=>router,getPageService:()=>service}))
+    expect(router.push).toHaveBeenCalledOnce()
+    expect(service.showMessage).not.toHaveBeenCalledWith('done','info')
+  })
+
   it('interpolates path from event row (first arg)', async () => {
     const navigate = vi.fn()
     const pageService = createPageService({ navigate })

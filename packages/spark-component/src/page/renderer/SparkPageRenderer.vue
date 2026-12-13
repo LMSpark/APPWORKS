@@ -331,7 +331,7 @@ async function loadConfig():Promise<void> {
   children.value=buildPageChildren(getSparkNodeChildren(nodeTree.root.children),{callFunc,callBeforeRender,actionCtx:{
    getDataSet(scenarioId:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.getDataSet(scenarioId) ?? null},
    resolveView(binding:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.resolveView(binding) ?? null},
-   getPageService:()=>pageService,getRouter:()=>router,
+   isCurrent:current,getPageService:()=>current()?pageService:null,getRouter:()=>current()?router:null,
   }})
   if(props.afterLoad)await props.afterLoad(definition)
   if(!current())return

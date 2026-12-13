@@ -252,8 +252,8 @@ export function buildPageService(
     ) => {
       try {
         if (overrides?.confirmService) {
-          await overrides.confirmService.confirm(message, title)
-          return true
+          const choice = await overrides.confirmService.confirm(message, title)
+          return choice !== false && !isElCancelAction(choice)
         }
         const confirmText: string = options?.confirmText ?? '确定'
         const cancelText: string  = options?.cancelText  ?? '取消'

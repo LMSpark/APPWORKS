@@ -208,13 +208,22 @@ async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> 
   const router = ctx.getRouter()
   if (!router) return false
 
-  let path = desc.path
-  if (path.includes('{')) {
-    path = interpolate(path, {}, resolveNavigateRow(ctx, scope, eventArgs))
-  }
-
-  await router.push(path)
-  return true
+  const row = desc.path.includes('{') ? resolveNavigateRow(ctx, scope, eventArgs) : null
+  const path = desc.path.replace(/\{(\w+(?:\.\w+)*)\}/g, (_, name: string) => {
+    let value: unknown = row
+    for (const field of name.split('.')) {
+      if (!isRecord(value) || !Object.hasOwn(value,field) || field === '_pk' || field.startsWith('lingma_sys_')) {
+        throw Error('页面路径参数不可用')
+      }
+      value = value[field]
+    }
+    if (typeof value === 'string' && value.trim() && value !== '.' && value !== '..') return encodeURIComponent(value)
+    if (typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value))) return String(value)
+    throw Error('页面路径需要非空标量参数')
+  })
+  if (!path.trim() || /[{}]/.test(path)) throw Error('页面路径无效')
+  // Vue Router 取消、重复或中断导航会返回失败对象，不能触发成功分支。
+  return await router.push(path) === undefined
 }
 
 /**
@@ -283,6 +292,7 @@ async function runActionDescriptor(
   ctx: ActionExecutionContext,
   options: ChainOptions,
 ): Promise<boolean> {
+  if (ctx.isCurrent?.() === false) return false
   const next: ChainOptions = { ...options }
   const { eventArgs, scope } = options
   const control = options.control ?? extractActionExecutionControl(eventArgs)
@@ -307,9 +317,9 @@ async function runActionDescriptor(
       next.confirmedRow = captureHostRow(ctx, scope)
     }
     const completed = await dispatchAction({ descriptor, ctx, options: next })
-    if (!completed) return false
+    if (!completed || ctx.isCurrent?.() === false) return false
   } catch (error) {
-    handleTopLevelError(descriptor, ctx, error)
+    if (ctx.isCurrent?.() !== false) handleTopLevelError(descriptor, ctx, error)
     return false
   }
 

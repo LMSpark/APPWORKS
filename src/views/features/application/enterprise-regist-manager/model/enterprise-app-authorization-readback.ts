@@ -12,6 +12,8 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
   enterpriseId: string
   appId: string
   authorized: '0' | '1'
+  /** 只核本次提交的撤销说明，未改动时不要求该字段可读。 */
+  description?: unknown
 }>
 
 /** 原授权回执确定的正式关系键和预期目标。 */
@@ -25,6 +27,8 @@ export async function readOriginalAppAuthorization(
   const [key] = source.effectivePkFields
   if (!key || key === '_pk' || source.effectivePkFields.length !== 1) throw Error('原应用授权模型缺少唯一正式主键')
   const fields = [key, 'enterprise_id', 'app_id', 'authorized']
+  const checkDescription = Object.hasOwn(target, 'description')
+  if (checkDescription) fields.push('description')
   await withQueryView(source, 'enterpriseAppAuthorizationReadback', async probe => {
     probe.queryContext = {...source.queryContext}
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields}
@@ -47,6 +51,9 @@ export async function readOriginalAppAuthorization(
     probe.captureReadRow(row, fields)()
     if (probe.getPkKey(row) !== target.relationId || row[key] !== target.relationId || row['enterprise_id'] !== target.enterpriseId
       || row['app_id'] !== target.appId) throw Error('回读关系与本次原目标不一致')
-    if (String(row['authorized']) !== target.authorized) throw Error('原授权状态尚未达到本次办理的预期')
+    if (row['authorized'] !== target.authorized && row['authorized'] !== Number(target.authorized)) {
+      throw Error('原授权状态尚未达到本次办理的预期')
+    }
+    if (checkDescription && !Object.is(row['description'], target.description)) throw Error('原授权撤销说明与本次提交不一致')
   })
 }

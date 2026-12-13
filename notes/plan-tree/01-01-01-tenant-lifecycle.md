@@ -25,7 +25,7 @@
 
 ## 验收标准
 
-2026-12-14 第 255 批（01-01-01-02、03，本地验证）。[原命令视图](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L27)按企业键保留已受理且已入驻的观察结果。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L116)重开与确认时核对该结果，阻止滞后列表再通过或拒绝。[反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1439)确认初始化只发一次、拒绝零写入。跨实例并发和实际开通仍须服务方证明。
+2026-12-14 第 255 批（01-01-01-02、03，本地验证）。[原命令视图](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L27)按企业键保留已受理且已入驻的观察结果。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L116)重开与确认时核对该结果，阻止滞后列表再通过或拒绝。[反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1451)确认初始化只发一次、拒绝零写入。跨实例并发和实际开通仍须服务方证明。
 
 2026-12-13 第 166 批（01-01-01-04，blocked）。入驻管理的 CheckState 表示审核状态，应用 AppType 表示应用状态。企业主数据与会话服务方需给出企业停复用的正式字段、条件提交、原次回读与会话失效规则。依[企业接入与会话合同](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-01) 核同一企业停用前已开页面的下次访问和新登录，恢复后重新查询本人入口与数据权限，复核在途事项与另一企业不受影响。
 

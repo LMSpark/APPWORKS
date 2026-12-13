@@ -1386,7 +1386,7 @@ it.each([
   expect(document.body.textContent).not.toContain('应用授权成功')
 })
 
-it('撤销应用授权只提交原关系、撤销值和已确认说明', async () => {
+it.each(['正常', '说明不符', '状态异常'])('撤销应用授权只提交原关系、撤销值和已确认说明，回读%s', async mode => {
   const {row, backend} = await mountEnterpriseWorkspace('module')
   await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
   await clickDialogAction('撤销')
@@ -1394,7 +1394,19 @@ it('撤销应用授权只提交原关系、撤销值和已确认说明', async (
   if (!field) throw Error('缺少原撤销说明输入框')
   await new DOMWrapper(field).setValue('本次撤销')
   await flushPromises()
+  backend.beforeDefinitionRead = async table => {
+    if (table !== 'enterprise_app_auth' || !backend.saves.length) return
+    if (mode === '说明不符') backend.records[table]![0]!['description'] = '旧说明'
+    if (mode === '状态异常') backend.records[table]![0]!['authorized'] = [0]
+  }
   await clickDialogAction('确定撤销')
+  if (mode !== '正常') {
+    await vi.waitFor(() => expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成'))
+    expect(document.body.textContent).not.toContain('已撤销应用授权')
+    delete backend.beforeDefinitionRead
+    Object.assign(backend.records['enterprise_app_auth']![0]!, {authorized: 0, description: '本次撤销'})
+    await clickDialogAction('核验原授权结果')
+  }
   await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
   expect(backend.saves).toHaveLength(1)
   expect(backend.saves[0]?.changed).toEqual([{id: 'AUTH-SECOND', authorized: 0, description: '本次撤销'}])

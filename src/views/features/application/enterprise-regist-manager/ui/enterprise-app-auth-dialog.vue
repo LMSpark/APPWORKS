@@ -455,11 +455,14 @@ function confirmRevoke(): Promise<void> {
     const authorized = draft?.['authorized']
     if (authorized !== 0 && authorized !== target.authorized) throw Error('原撤销草稿已变化，请重新办理')
     const values = {authorized, description: draft?.['description']}
+    const changedDescription = Object.hasOwn(auths.getDirtyChanges(id), 'description')
+      || Object.hasOwn(auths.getEditingPatch(id) ?? {}, 'description')
+    const application = changedDescription ? {...target, description: values.description} : target
     const assertRevoke = () => {
       pending.assertQuery()
       if (!matchesAuthorizationChange(auths, id, {added: false, values})) throw Error('原撤销草稿已变化，请重新办理')
     }
-    if (await commit(auths, {id, success: '已撤销应用授权', application: target}, assertRevoke) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
+    if (await commit(auths, {id, success: '已撤销应用授权', application}, assertRevoke) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
   })
 }
 function cancelModule(node: DataRow): Promise<void> {

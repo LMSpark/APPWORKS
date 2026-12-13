@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-13 第 179 批（03-02-04-02-05，[逐项对照](../../src/views/features/application/application-function-management/ui/application-function-page.vue#L241)、[原次取值](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L109)和[部分写入反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L215)本地已核）。蓝图候选审查按父节点、候选键显示 AI 建议与人工修改的字段差异。恢复原值移除该差异，切换当前行不串项，待核验和已确认项保留原提交依据。
+
 组合别名有成员时仍保留适用的 allOf、anyOf 或 oneOf。用 TreeNode 与 TreeEdge 的跨文件递归引用反查。以消息追加输入核对模块、角色与内容字段。构造参数属性单验，不能据普通属性推断。声明变更按仓规正式生成并对照清单、分片、指南及实际工作台读取。再验人工接受、修改、拒绝及换版。
 
 ## 异常与恢复

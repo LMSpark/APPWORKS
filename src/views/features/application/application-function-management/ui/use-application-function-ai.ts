@@ -104,6 +104,25 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   const receiptOnly=ref(false)
   const treeAiCreated=computed(()=>confirmedCount.value)
 
+  const refreshReview=()=>{viewRevision.value++}
+  // 候选原行保留 AI 建议。编辑按候选键读取，原次核验和已写入项只比较当时提交的值。
+  const treeAiChanges=computed(()=>{
+    void viewRevision.value
+    const view=resources?.candidate
+    if(!view||!treeAiPreview.value)return []
+    return treeAiPreview.value.candidateIds.map((id,index)=>{
+      const row=view.rows[index]
+      if(row?.['candidateId']!==id)return []
+      const locked=index<confirmedCount.value||pendingCandidateId.value===id
+      const draft=locked?submitted[index]:view.getEditingRow(id)
+      if(!draft)return []
+      return BLUEPRINT_AI_FORM_LABELS.flatMap(([field,label])=>{
+        const before=String(row[field]??''),after=String(draft[field]??'')
+        return before===after?[]:[{field,label,before,after}]
+      })
+    })
+  })
+
   function nodeLabel(context:BlueprintTreeContext,nodeId:string):string{
     const owner=context.owner
     if(owner.nodeId!==nodeId)return nodeId
@@ -156,6 +175,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     aiCandidateViewKey.value=''
     aiResultViewKey.value=''
     if(!current)return
+    current.candidate.events.off('editingFieldChanged',refreshReview)
+    current.candidate.events.off('editingDiscarded',refreshReview)
     if(!current.dataSet.destroyed){
       if(current.dataSet.getView(current.candidateTableName,'default')===current.candidate)current.dataSet.removeTable(current.candidateTableName)
       if(current.dataSet.getView(current.resultTableName,'default')===current.result)current.dataSet.removeTable(current.resultTableName)
@@ -183,6 +204,8 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     const resultViewKey=buildDataViewKey(resultTableName,'default',dataSet.scenarioId)
     if(context.runtime.resolveView(candidateViewKey)!==candidate||context.runtime.resolveView(resultViewKey)!==result)throw new Error('蓝图 AI 临时 DataView 不属于当前运行时')
     resources={context,dataSet,candidateTableName,resultTableName,candidate,result,candidateViewKey,resultViewKey}
+    candidate.events.on('editingFieldChanged',refreshReview)
+    candidate.events.on('editingDiscarded',refreshReview)
     aiCandidateViewKey.value=candidateViewKey
     aiResultViewKey.value=resultViewKey
     viewRevision.value++
@@ -536,7 +559,7 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
   onScopeDispose(()=>{resetAi();releaseResources()})
 
   return {
-    receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
+    receiptOnly,treeAiOpen,treeAiRequirement,treeAiPreview,treeAiCandidateRows,treeAiChanges,treeAiCreated,treeAiConfirming,formAiPreview,formAiPreviewItems,aiGenerating,
     aiCandidateViewKey,aiResultViewKey,pendingCandidateId,formFields:BLUEPRINT_AI_FORM_LABELS,
     resultColumns:BLUEPRINT_AI_RESULT_COLUMNS,openTreeAi,generateTreeAi,confirmTreeAi,generateFormAi,confirmFormAi,cancelAi,
   }

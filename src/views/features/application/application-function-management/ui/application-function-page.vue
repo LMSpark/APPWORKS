@@ -238,15 +238,23 @@
       <template v-if="!receiptOnly && aiCandidateViewKey">
         <details v-for="(id,index) in treeAiPreview.candidateIds" :key="id" :data-candidate-order="index+1" :open="index===treeAiCreated">
           <summary>第 {{ index+1 }} 项 · AI 建议 {{ treeAiCandidateRows[index]?.['candidateLabel'] }}</summary>
+          <p>父节点 {{ treeAiPreview.parentNodeId ?? '应用根层' }} · 候选 {{ id }}</p>
+          <div v-if="treeAiChanges[index]?.length">
+            <strong>{{ index < treeAiCreated || id === pendingCandidateId ? '原提交与 AI 建议的差异' : '人工修改' }}</strong>
+            <p v-for="change in treeAiChanges[index]" :key="change.field" :data-change-field="change.field">
+              {{ change.label }}：{{ change.before || '（空）' }} → {{ change.after || '（空）' }}
+            </p>
+          </div>
           <details>
             <summary>查看 AI 原始建议</summary>
             <p v-for="[field,label] in formFields" :key="field">{{ label }}：{{ treeAiCandidateRows[index]?.[field] }}</p>
           </details>
-          <RendererForm :data-view-key="aiCandidateViewKey" :context-row-id="id" :auto-columns="false"
+          <RendererForm v-if="index >= treeAiCreated && id !== pendingCandidateId"
+            :data-view-key="aiCandidateViewKey" :context-row-id="id" :auto-columns="false"
             :show-data-view-meta="false" :grid-columns="2">
             <FieldTextarea v-for="[field,label] in formFields" :key="field"
               data-member="currentRow" :data-field="field" :label="label"
-              :readonly="field === 'deliveryStatus' || treeAiConfirming || index < treeAiCreated || id === pendingCandidateId" />
+              :readonly="field === 'deliveryStatus' || treeAiConfirming" />
           </RendererForm>
         </details>
       </template>
@@ -411,7 +419,7 @@ const {
 const {canOpen: canOpenDimensionSource, disabledReason: dimensionSourceReason, open: dimensionSourceOpen, openEditor: openDimensionSource} = dimensionSource
 
 const {
-  receiptOnly, treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
+  receiptOnly, treeAiOpen, treeAiRequirement, treeAiPreview, treeAiCandidateRows, treeAiChanges, treeAiCreated, treeAiConfirming, formAiPreview, aiGenerating,
   aiCandidateViewKey, aiResultViewKey, pendingCandidateId, formFields, resultColumns,
   openTreeAi, generateTreeAi, confirmTreeAi, generateFormAi, confirmFormAi, cancelAi,
 } = ai

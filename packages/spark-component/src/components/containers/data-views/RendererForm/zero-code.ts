@@ -14,6 +14,8 @@ import type { RendererFormApi } from './types'
 import type { ValueRef } from '../../../shared-types.js'
 
 type NativeFormLike = {
+  /** 原生表单公开的字段状态，不能将尚未结束的校验当作成功。 */
+  fields?: ReadonlyArray<{validateState?: string}>
   validate?: () => Promise<boolean>
   resetFields?: () => void
   clearValidate?: () => void}
@@ -56,9 +58,10 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
     },
     async validate() {
       const form = getNativeRefValue(nativeFormRef, isNativeFormLike)
-      if (!form || typeof form.validate !== 'function') return true
+      if (!form || typeof form.validate !== 'function') return false
       try {
-        return await form.validate()
+        if (await form.validate() !== true || nativeFormRef.value !== form) return false
+        return !form.fields?.some(field => field.validateState === 'validating' || field.validateState === 'error')
       } catch {
         return false
       }

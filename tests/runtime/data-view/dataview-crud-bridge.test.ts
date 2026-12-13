@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { defineComponent, h, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
+import { FieldCheckbox, FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
 import { getMountedComponentApi, mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 import { RequestState, SparkData } from '@spark-appworks/spark-data'
 import type { DataRow, DataView } from '@spark-appworks/spark-data'
@@ -674,7 +674,14 @@ describe('query-backed pending change discard', () => {
   })
 })
 
-async function createMessageDataView(editable = false) {
+type FieldQueryMode = 'message' | 'mixed' | 'required' | 'empty' | 'default' | 'deny' | 'visible-readonly' | 'deny-when-system-key'
+
+async function createMessageDataView(mode: FieldQueryMode = 'message') {
+  const editable = mode === 'mixed' || mode === 'required'
+  const policy = mode === 'deny' || mode === 'visible-readonly' || mode === 'deny-when-system-key' ? mode : undefined
+  const permissions = mode === 'empty' ? {} : mode === 'required'
+    ? {e:['name','active'],r:['name','active'],h:['secret'],m:['mobile'],d:false}
+    : {e:editable ? ['name','secret'] : [],r:editable ? ['secret'] : [],h:['secret'],m:['mobile'],d:false}
   const dataSet = SparkData.createDataSet({ dataSetName: 'MessageDS', scenarioId: 'SCENE', tables: {
     Users: { tableName: 'Users', modelBinding: { modelId: 'MODEL', modelName: 'Users' },
       columns: [
@@ -689,9 +696,10 @@ async function createMessageDataView(editable = false) {
   let scope = 'message'
   const table = new DataSpaceQueryTable({ scenarioId: 'SCENE', metaName: 'Users' })
   const result = new DataSpaceQueryContext({ identity: table.identity, scope, readScope: () => scope,
+    ...(policy ? {missingAuthPolicy:policy} : {}),
     snapshot: table.applyResult({ Result: { primaryKeyField: 'id', allowAdd: false, data: { Items: [
-      { id: 1, name: 'Alice', secret: 'hidden-secret', mobile: '13800000000', count: 0, active: false,
-        lingma_sys_key: 'private-token', lingma_sys_params: { e: editable ? ['name','secret'] : [], r: editable ? ['secret'] : [], h: ['secret'], m: ['mobile'], d: false } },
+      { id: 1, name: 'Alice', secret: 'hidden-secret', mobile: '13800000000', count: 0, active: mode === 'required',
+        lingma_sys_key: 'private-token', ...(policy || mode === 'default' ? {} : {lingma_sys_params:permissions}) },
     ], Count: 1 } } }),
   })
   const http = createRequest()
@@ -1183,14 +1191,20 @@ it.each(['refresh','show-message'])('isolates pending refresh feedback when only
   } finally {resume();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })
 
+// Node 直载分包会把 async-validator 的 CJS 命名空间当构造器，改用内嵌 Web 校验器的官方发行包。
+function browserFormPlugin() {
+  return vi.importActual<typeof import('element-plus')>('element-plus/dist/index.full.mjs')
+}
+
 it.each([
   {field:'name',value:'updated'}, {field:'name',value:''}, {field:'secret',value:'new-entry'},
 ])('submits only the edited field in a mixed-permission form ($field=$value)',async ({field,value})=>{
-  const {dataSet,view,requests} = await createMessageDataView(true)
+  const browser = await browserFormPlugin()
+  const {dataSet,view,requests} = await createMessageDataView('mixed')
   const edit = vi.spyOn(view,'editRowById')
   const service = createPageService()
   const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
-    pageService:service,global:{plugins:[ElementPlus]},slots:{default:()=>[
+    pageService:service,global:{plugins:[browser.default]},slots:{default:()=>[
       ...['count','secret','mobile','name'].map(dataField=>h(FieldText,{dataViewKey:'Users@default',dataField})),
       h(RendererButton,{type:'r-button',action:'submit-current-form'}),
     ]}})
@@ -1222,4 +1236,93 @@ it.each([
       {id:1,[field]:value,lingma_sys_key:'private-token'},
     ]}}])
   } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+})
+
+describe('formal field input policy',()=>{
+  it.each(['missing','validating','error'])('blocks incomplete native validation (%s)',async state=>{
+    const {dataSet,view} = await createDataView()
+    const edit = vi.spyOn(view,'editRowById')
+    const NativeForm = defineComponent({setup(_, {slots,expose}) {
+      expose(state==='missing' ? {} : {validate:async()=>true,fields:[{validateState:state}]})
+      return ()=>h('form',slots['default']?.())
+    }})
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+      global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}},
+      slots:{default:()=>h(RendererButton,{type:'r-button',action:'submit-current-form'})}})
+    try {
+      const api = getMountedComponentApi<ActionFormApi>(wrapper,'r-form')
+      api.getFormData()['name']='pending'
+      await nextTick()
+      expect(await api.validate?.()).toBe(false)
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(edit).not.toHaveBeenCalled()
+      expect(api.getFormData()['name']).toBe('pending')
+    } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+  })
+
+  it.each(['default','deny','visible-readonly','deny-when-system-key','empty'] as const)(
+    'respects the original model query policy: %s',async mode=>{
+      const {dataSet,view} = await createMessageDataView(mode)
+      const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+        global:{plugins:[ElementPlus]},slots:{default:()=>h(FieldText,{dataViewKey:'Users@default',dataField:'name'})}})
+      try {
+        await flushPromises()
+        const editable = mode === 'default'
+        const visible = mode !== 'deny' && mode !== 'deny-when-system-key'
+        expect(view.fieldAccess(view.currentRow!,'name')).toMatchObject({
+          write:editable?'allowed':'denied',read:visible?'visible':'invisible',required:false,
+        })
+        const input = wrapper.find('input')
+        expect(input.exists()).toBe(visible)
+        if (input.exists()) {
+          expect(input.element.disabled).toBe(!editable)
+          expect(input.element.value).toBe('Alice')
+          await input.setValue('changed')
+        } else expect(wrapper.html()).not.toContain('Alice')
+        expect(view.hasEditingChanges()).toBe(editable)
+      } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+    })
+
+  it('keeps false and the invalid draft until the required text is corrected',async()=>{
+    const browser = await browserFormPlugin()
+    const {dataSet,view,requests} = await createMessageDataView('required')
+    const service = createPageService()
+    const edit = vi.spyOn(view,'editRowById')
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+      pageService:service,global:{plugins:[browser.default]},slots:{default:()=>[
+        h(FieldText,{dataViewKey:'Users@default',dataField:'name',label:'工单名称'}),
+        h(FieldCheckbox,{dataViewKey:'Users@default',dataField:'active'}),
+        h(RendererButton,{type:'r-button',action:'submit-current-form'}),
+      ]}})
+    try {
+      await flushPromises()
+      const input = wrapper.get('input:not([type=checkbox])')
+      expect(view.fieldAccess(view.currentRow!,'name').required).toBe(true)
+      expect(wrapper.getComponent({name:'ElFormItem'}).props('rules')).toEqual(expect.arrayContaining([expect.objectContaining({required:true})]))
+      const checkbox = wrapper.getComponent({name:'ElCheckbox'})
+      expect(checkbox.props('modelValue')).toBe(true)
+      checkbox.vm.$emit('update:modelValue',false)
+      await input.setValue('')
+      await flushPromises()
+      expect(wrapper.getComponent({name:'ElForm'}).props('model')).toMatchObject({name:'',active:false})
+      expect(wrapper.getComponent({name:'ElFormItem'}).props('prop')).toBe('name')
+      await wrapper.get('button').trigger('click')
+      await flushPromises()
+      expect(edit).not.toHaveBeenCalled()
+      expect(requests).not.toHaveBeenCalled()
+      expect(view.getEditingPatch(1)).toEqual({active:false,name:''})
+      await vi.waitFor(()=>expect(wrapper.get('.el-form-item__error').text()).toContain('工单名称'))
+      expect(service.showMessage).toHaveBeenCalledWith('请先修正表单校验错误','warning')
+      await input.setValue('corrected')
+      await wrapper.get('button').trigger('click')
+      await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{active:false,name:'corrected'}))
+      await vi.waitFor(()=>expect(wrapper.find('.el-form-item__error').exists()).toBe(false))
+      await expect(dataSet.saveChanges()).rejects.toThrow('fixture transport stopped')
+      expect(requests).toHaveBeenCalledTimes(1)
+      expect(requests.mock.calls[0]?.[0].data).toEqual([{TableName:'Users',CrudModel:{Added:[],Deleted:[],Changed:[
+        {id:1,name:'corrected',active:false,lingma_sys_key:'private-token'},
+      ]}}])
+    } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+  })
 })

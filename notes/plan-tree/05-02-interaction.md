@@ -45,7 +45,7 @@
 
 ## 验收标准
 
-2026-12-14 第 250 批（05-02-01、05-02-02，本地验证）。[文本控件](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L22)在禁用的脱敏输入框用占位文字展示遮罩，值仍为空。[四类字段同表](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1188)核只读零值、必填不可读的只写输入、只读脱敏、普通可写。普通修改、显式清空、主动填写只写项分别核编辑补丁和 DataSpaceRequest 组装的 Changed，仅含原键、原行凭据和本次改项。模拟传输发网前中止，未验服务回执和独立回读。
+2026-12-14 第 250 批（05-02-01、05-02-02，本地验证）。[文本控件](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L22)在禁用的脱敏输入框用占位文字展示遮罩，值仍为空。[四类字段同表](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1201)核只读零值、必填不可读的只写输入、只读脱敏、普通可写。普通修改、显式清空、主动填写只写项分别核编辑补丁和 DataSpaceRequest 组装的 Changed，仅含原键、原行凭据和本次改项。模拟传输发网前中止，未验服务回执和独立回读。
 
 2026-12-14 第 249 批（05-02-03、05-02-04，本地验证）。[订阅实例](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L334)在来源改变至清理前即拒绝旧事件，解绑后重接同一视图也不转发上次异步错误。[双实例测试](../../tests/runtime/data-view/data-view-event-bridge-guard.test.ts#L84)逐一比对 10 类事件的注册和注销，复核保留实例、选择来源、重复释放和当前错误。改前 3 个反例失败，改后桥接 5 例通过。
 

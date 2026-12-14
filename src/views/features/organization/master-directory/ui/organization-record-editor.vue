@@ -3,30 +3,32 @@
 职责：沿原正式组织记录提交指定字段，并核对原回执、回读与失败恢复。
 -->
 <template>
-  <RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="spec.title" :width="520"
+  <Components.RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="spec.title" :width="520"
     :append-to-body="true" :close-disabled="busy || ownUnconfirmed || rejected" @update:model-value="close">
     <p v-if="hint || error" role="alert">{{ hint || error }}</p>
     <p v-if="verified && spec.verifiedStatus" role="status">{{ spec.verifiedStatus }}</p>
-    <RendererForm v-if="!confirmed || spec.verifiedStatus" :data-view-key="dataViewKey" :context-row-id="recordId"
+    <Components.RendererDetail v-if="verified && spec.verifiedStatus" :data-view-key="dataViewKey" context-data-member="currentRow"
+      :children="verifiedFields" :auto-columns="false" :show-data-view-meta="false" />
+    <Components.RendererForm v-if="!confirmed" :data-view-key="dataViewKey" :context-row-id="recordId"
       :auto-columns="false" :show-data-view-meta="false" :grid-columns="1">
-      <FieldText v-for="field in spec.identifiers" :key="field.name" :field="field.name" :label="field.label" readonly />
-      <component v-for="field in spec.fields" :is="field.control === 'textarea' ? FieldTextarea : FieldText"
+      <Components.FieldText v-for="field in spec.identifiers" :key="field.name" :field="field.name" :label="field.label" readonly />
+      <component v-for="field in spec.fields" :is="field.control === 'textarea' ? Components.FieldTextarea : Components.FieldText"
         :key="field.name" :field="field.name" :label="field.label" :placeholder="field.placeholder"
         v-bind="field.maxLength === undefined ? {} : {maxlength: field.maxLength}"
         :readonly="locked || busy || confirmed || !canEdit(field.name)" />
-    </RendererForm>
+    </Components.RendererForm>
     <template #footer>
-      <RendererButton :label="confirmed ? '关闭' : spec.cancelLabel ?? '关闭'"
+      <Components.RendererButton :label="confirmed ? '关闭' : spec.cancelLabel ?? '关闭'"
         :disabled="busy || ownUnconfirmed || rejected" @click="close(false)" />
-      <RendererButton v-if="canSubmit" :label="submitLabel" button-type="primary" :disabled="busy" @click="submit" />
+      <Components.RendererButton v-if="canSubmit" :label="submitLabel" button-type="primary" :disabled="busy" @click="submit" />
     </template>
-  </RendererDialog>
+  </Components.RendererDialog>
 </template>
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref} from 'vue'
-import {PAGE_RUNTIME, FieldText, FieldTextarea, RendererButton, RendererDialog, RendererForm,
-  useDataViewRecordEditing, useSparkComponent} from '@spark-appworks/spark-component'
+import * as Components from '@spark-appworks/spark-component'
+import type {SparkNode} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {saveOrganizationRecord} from '@/platform-adapters/resources/system/organization/organization-record-save'
 import type {OrganizationRecordEditField, OrganizationRecordEditorProps} from './organization-record-editor.props'
@@ -34,15 +36,19 @@ import type {OrganizationRecordEditField, OrganizationRecordEditorProps} from '.
 const props = defineProps<OrganizationRecordEditorProps>()
 const emit = defineEmits<{finish: [saved: boolean]}>()
 const spec = props.spec
-const {sparkConsume} = useSparkComponent({type: 'organization-record-editor'})
-const runtime = sparkConsume(PAGE_RUNTIME)
+const verifiedFields: SparkNode[] = [...(spec.identifiers ?? []), ...spec.fields].map(field => ({
+  type: 'control' in field && field.control === 'textarea' ? 'r-textarea' : 'r-text',
+  props: {field: field.name, label: field.label, readonly: true},
+}))
+const {sparkConsume} = Components.useSparkComponent({type: 'organization-record-editor'})
+const runtime = sparkConsume(Components.PAGE_RUNTIME)
 const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
 const confirmed = ref(false), verified = ref(false), checking = ref(false), hint = ref('')
 let active = true
 let submitted: ReadonlyMap<OrganizationRecordEditField, string> | undefined
 const {view, row, originalRow, save, cancel, discardNotApplied, recoverableAction, ownUnconfirmed,
-  foreignRecovery, recoveryEnded, busy: saving, locked, current, error} = useDataViewRecordEditing({
-  mode: 'edit', runtime: () => sparkConsume(PAGE_RUNTIME), dataViewKey: () => props.dataViewKey, recordId: () => props.recordId,
+  foreignRecovery, recoveryEnded, busy: saving, locked, current, error} = Components.useDataViewRecordEditing({
+  mode: 'edit', runtime: () => sparkConsume(Components.PAGE_RUNTIME), dataViewKey: () => props.dataViewKey, recordId: () => props.recordId,
   editableFields: spec.fields.map(field => field.name),
   onFinish(result) {
     if (result === 'saved') confirmed.value = true
@@ -73,7 +79,7 @@ const submitLabel = computed(() => {
 })
 
 function assertScope(): void {
-  if (!active || !authenticationIsCurrent() || !runtime || runtime.destroyed || sparkConsume(PAGE_RUNTIME) !== runtime
+  if (!active || !authenticationIsCurrent() || !runtime || runtime.destroyed || sparkConsume(Components.PAGE_RUNTIME) !== runtime
     || view.destroyed || runtime.resolveView(props.dataViewKey) !== view || props.spec !== spec
     || view.primaryKey !== spec.primaryKey || view.viewId !== spec.viewId
     || view.dataTable?.modelBinding?.modelName !== spec.modelName || view.getPkKey(originalRow) !== props.recordId) {
@@ -105,6 +111,7 @@ async function readBack(): Promise<void> {
     if ([...submitted].some(([field, value]) => normalizeValue(field, saved[field.name]) !== value)) {
       throw Error(`${spec.recordName}与本次提交不一致`)
     }
+    if (spec.verifiedStatus) view.setCurrentRow(saved)
     verified.value = true
     if (!spec.verifiedStatus) emit('finish', true)
   } catch (cause) {

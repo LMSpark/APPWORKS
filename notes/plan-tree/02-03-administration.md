@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-14 第 355 批（02-03-01，本地验证）。[任职回读](../../src/views/features/organization/master-directory/ui/organization-record-editor.vue#L114)核对原任职关系和提交字段后，以该记录为当前行展示只读详情。核验未通过时隐藏表单，只允许补读或关闭。[部门和人员入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L654)四种同键替换恢复后均可见原职责，累计一次写入。
+
 2026-12-14 第 354 批（02-03-01、02-03-02，入口交接部分验证）。[宿主](../../src/main.ts#L344-L356)以登录会话启用平台菜单，[工作台动作](../../src/App.vue#L403-L407)定位本地登记首页。[路由](../../packages/spark-app/src/router/dynamic.ts#L487-L500)会丢弃已失效的加载结果，作用域改变时释放旧实例。[加载期间停用](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L192)和[旧租户迟到](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L252)验证路由隔离，未证明个人许可。
 
 正式入口验收仍受阻。部署方按应用提供初始委派回读，服务方提供当前有效委派、运行租户与本人两类入口的独立结果。恢复时同租户换人逐测四种权限组合，分别从菜单、直链及已开实例下次操作核对。撤销委派后受托操作须零派发，仍有效的内部入口应继续可用，已派发结果按原目标核验。

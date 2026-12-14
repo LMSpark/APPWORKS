@@ -670,10 +670,12 @@ it.each(appointmentEntryKeys)('does not accept a same-name replacement from %s a
     ;(await appointmentButton('保存任职')).click()
     await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职已保存，原记录回读未完成'))
     expect(appointmentDialog()?.textContent).not.toContain('已保存并核对原任职')
+    expect(appointmentDialog()?.textContent).not.toContain('任职变更复验')
     delete f.http.beforeDefinitionRead
     original[field] = previous
     ;(await appointmentButton('核对原任职')).click()
     await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('已保存并核对原任职'))
+    await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职变更复验'))
     expect(f.http.saves).toHaveLength(1)
   } finally {f.wrapper.unmount()}
 })

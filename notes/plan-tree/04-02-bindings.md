@@ -46,7 +46,7 @@
 
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 
-2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L92)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L194)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
+2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L100)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L194)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
 
 2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L353)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
 

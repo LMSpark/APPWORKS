@@ -4,6 +4,7 @@
  * 边界：只编排 table-level/data-view-container 的运行时能力、原生组件引用和事件控制，不声明视觉 props，也不持久化业务数据。
  * AI用途：当动作、脚本或 ClassModel 需要调用 renderer form 的选择、刷新、编辑、分页或树/表操作时，使用本模块确认 API 语义。
  */
+import { watch } from 'vue'
 import type { DataView } from '@spark-appworks/spark-data'
 import { isRecord, type LoggerApi } from '@spark-appworks/spark-utils'
 import { resolveDataViewRow } from '../../support/scope/row-mirror-sync.js'
@@ -49,6 +50,7 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
     resolvedView,
   })
 
+  let validationSequence = 0
   const formApi: RendererFormApi = {
     ...baseMethods,
     getFormData() {
@@ -65,12 +67,18 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
       if (!form || typeof form.validate !== 'function') return false
       const view = baseMethods.getDataSource()
       const row = view?.currentRow
+      const sequence = ++validationSequence
+      // 同一行也可能在等待期间改动后又恢复。只监听本次校验，避免保存字段副本。
+      const stop = watch(() => formModel, () => { validationSequence++ }, { deep: true, flush: 'sync', once: true })
       try {
-        if (await form.validate() !== true || nativeFormRef.value !== form
+        if (await form.validate() !== true || sequence !== validationSequence
+          || nativeFormRef.value !== form
           || baseMethods.getDataSource() !== view || view?.currentRow !== row) return false
         return !form.fields?.some(field => field.validateState === 'validating' || field.validateState === 'error')
       } catch {
         return false
+      } finally {
+        stop()
       }
     },
     resetFields() {

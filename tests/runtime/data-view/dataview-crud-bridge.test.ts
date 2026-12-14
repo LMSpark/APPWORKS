@@ -1262,6 +1262,34 @@ it.each([
 })
 
 describe('formal field input policy',()=>{
+  it.each(['edit','restore','overlap','stable'])('matches native validation to the initiating draft (%s)',async mode=>{
+    const {dataSet} = await createDataView()
+    let finish = () => {}
+    const pending = new Promise<boolean>(resolve=>{finish=()=>resolve(true)})
+    const validate = vi.fn(async()=>true).mockReturnValueOnce(pending)
+    const NativeForm = defineComponent({setup(_, {slots,expose}) {
+      expose({validate})
+      return ()=>h('form',slots['default']?.())
+    }})
+    const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
+      global:{plugins:[ElementPlus],stubs:{'el-form':NativeForm}}})
+    try {
+      await flushPromises()
+      const api = getMountedComponentApi<ActionFormApi>(wrapper,'r-form')
+      const model = api.getFormData()
+      model['name']='original'
+      const first = api.validate?.()
+      expect(validate).toHaveBeenCalledOnce()
+      if (mode==='edit' || mode==='restore') model['name']=''
+      if (mode==='restore') model['name']='original'
+      if (mode==='overlap') await expect(api.validate?.()).resolves.toBe(true)
+      finish()
+      await expect(first).resolves.toBe(mode==='stable')
+      expect(model['name']).toBe(mode==='edit'?'':'original')
+      await expect(api.validate?.()).resolves.toBe(true)
+    } finally {finish();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
+  })
+
   it.each(['missing','validating','error'])('blocks incomplete native validation (%s)',async state=>{
     const {dataSet,view} = await createDataView()
     const edit = vi.spyOn(view,'editRowById')

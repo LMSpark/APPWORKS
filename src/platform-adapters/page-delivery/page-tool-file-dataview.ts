@@ -143,6 +143,7 @@ const FILE_VIEW_ROW_MISSING = 'PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView �
 
 /** 原页面中待处理的工具文件名称和待核对内容。 */
 export type PendingPageToolFileTarget = Readonly<{
+  view: DataView
   pageId: string
   fileName: PageToolFileName
   text: unknown
@@ -223,10 +224,35 @@ export function pendingPageToolFileTargets(dataSet: DataSet | undefined): Pendin
     if (id === undefined || typeof pageId !== 'string' || !pageId || !isPageToolFileName(fileName)) return []
     const edited = view.getEditingRow(id) ?? row
     return view.hasUnconfirmedSave || view.hasEditingChanges(id) || view.dirtyTracking.hasPendingChanges(id)
-      ? [{ pageId, fileName, text: edited['text'] }]
+      ? [{ view, pageId, fileName, text: edited['text'] }]
       : []
   }))
   return [...new Map(targets.map(target => [`${target.pageId}/${target.fileName}`, target])).values()]
+}
+
+/** 一次全部保存仅覆盖开始时的文件查询和工作稿。后改正文留给下次明确保存。 */
+export type PageFileBatchCheck = (view: DataView) => boolean
+
+export function capturePendingPageFiles(dataSet: DataSet | undefined): PageFileBatchCheck {
+  const checks = new Map<DataView, () => boolean>()
+  for (const { view, pageId, fileName, text } of pendingPageToolFileTargets(dataSet)) {
+    const row = view.currentRow
+    const id = row && view.getPkKey(row)
+    if (!row || id === null || id === undefined || row['pageId'] !== pageId || row['fileName'] !== fileName || view.rows.length !== 1) {
+      throw new Error('PAGE_TOOL_FILE_SAVE_ROW: 无法唯一定位本轮文件')
+    }
+    const assertQuery = view.captureReadResult()
+    const recovering = view.hasUnconfirmedSave
+    checks.set(view, () => {
+      assertQuery()
+      if (view.currentRow !== row || view.rows.length !== 1 || view.getPkKey(row) !== id ||
+        row['pageId'] !== pageId || row['fileName'] !== fileName || view.hasUnconfirmedSave !== recovering) {
+        throw new Error('PAGE_TOOL_FILE_SAVE_STALE: 本轮文件查询或提交状态已变化')
+      }
+      return Object.is((view.getEditingRow(id) ?? row)['text'], text)
+    })
+  }
+  return view => checks.get(view)?.() ?? false
 }
 
 export function hasPendingPageFileViews(dataSet: DataSet): boolean {

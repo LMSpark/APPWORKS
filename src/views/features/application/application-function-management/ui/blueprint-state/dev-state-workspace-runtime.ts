@@ -19,7 +19,7 @@ import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprin
 import { fingerprintBlueprintOwnerScope } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import type { BlueprintOwnerSession } from '@/services/project/blueprint-owner-session'
 import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-shell'
-import { blueprintPageFileOperationScope, createPagePublicationManifestFileView, hasPendingPageFileViews, hasUnconfirmedPageFileViews, loadedBlueprintPageFileView, openBlueprintPageFileView } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import { capturePendingPageFiles, type PageFileBatchCheck, blueprintPageFileOperationScope, createPagePublicationManifestFileView, hasPendingPageFileViews, hasUnconfirmedPageFileViews, loadedBlueprintPageFileView, openBlueprintPageFileView } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { createPageToolFiles, compensatePageToolFiles, deletePageToolFiles, preparePageToolFileDeletion, retainSharedPageToolFiles, assertPageToolFileDeletionReady, findPendingPageToolFileHistory } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 import { findPageNodeByPageId } from '@spark-appworks/spark-project-model'
 import {
@@ -111,7 +111,7 @@ function pageToolFileDataViewState(pageId:string,fileName:ProjectBlueprintDomain
   if(!row||id===null||id===undefined||row['pageId']!==pageId||row['fileName']!==fileName)throw new Error('PAGE_TOOL_FILE_VIEW_ROW: 当前文件 DataView 尚未按目标身份加载')
   return {view,row,id,dirty:view.dirtyTracking.hasPendingChanges(id)||view.hasEditingChanges(id),unconfirmed:view.hasUnconfirmedSave}
 }
-async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false):Promise<void>{
+async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false, fileBatch?: PageFileBatchCheck):Promise<void>{
   const owner=ctx.ownerSession.lease
   if(owner?.blueprint.dataSet!==dataSet)throw new Error('PAGE_TOOL_FILE_SAVE_SCOPE: 当前工作区与待保存文件不一致')
   const assertLease=captureOwnerBundleOperation(owner)
@@ -124,11 +124,13 @@ async function savePendingPageFiles(dataSet:DataSet, verifyOnly = false):Promise
     if(unknown)throw unknown.originalError??new Error('PAGE_TOOL_FILE_UNKNOWN: 原文件 DataView 回执仍待核验')
     return
   }
+  const includesFile = fileBatch ?? capturePendingPageFiles(dataSet)
   let confirmed = 0
   try {
     for (const view of table.viewList) {
       if (view.viewId === 'default' || !view.dirtyTracking.hasPendingChanges() && !view.hasEditingChanges() && !view.hasUnconfirmedSave) continue
       ctx.assertPageFileSaveAllowed()
+      if (!includesFile(view)) continue
       const result = await dataSet.saveChanges({views: [{tableName: PAGE_FILE_TABLE, viewId: view.viewId}]})
       assertLease()
       if (!result.success) throw result.error ?? new Error(result.message ?? 'ProjectToolFile DataView 保存失败')
@@ -210,11 +212,11 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
       ctx.activeBlueprintSession.value=parked.session
       ctx.blueprintWorkspaceDataView.value=parked.blueprint
       const session=parked.blueprint
-      const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async()=>{
+      const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async fileBatch=>{
         ctx.ownerSession.assertCurrent(parked)
         if(ctx.pendingState.pendingMountedPageDelete){await completePendingMountedPageDelete();return}
         if(ctx.pendingState.pendingPageBindingCreate){await resumePendingPageBindingCreate();return}
-        if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet)
+        if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet, false, fileBatch)
         if(session.dirty)await session.save()
         ctx.refreshBlueprintTreeProjection()
         return
@@ -269,10 +271,10 @@ async function loadBlueprintWorkspaceDataView():Promise<BlueprintWorkspaceDataVi
     }catch(error){releaseAttempt();throw error}
     ctx.activeBlueprintSession.value=runtimeSession
     ctx.blueprintPageRuntime.value=runtime;ctx.blueprintWorkspaceDataView.value=session
-    const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async()=>{
+    const external:ExternalDataViewSession={isDirty:()=>session.dirty||hasPendingPageFileViews(session.dataSet)||!!ctx.pendingState.pendingMountedPageDelete||!!ctx.pendingState.pendingPageBindingCreate,hasUnconfirmedSave:()=>session.hasPendingBlueprintCommand||hasUnconfirmedPageFileViews(session.dataSet),save:async fileBatch=>{
       if(ctx.pendingState.pendingMountedPageDelete){await completePendingMountedPageDelete();return}
       if(ctx.pendingState.pendingPageBindingCreate){await resumePendingPageBindingCreate();return}
-      if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet)
+      if(hasPendingPageFileViews(session.dataSet)||hasUnconfirmedPageFileViews(session.dataSet))await savePendingPageFiles(session.dataSet, false, fileBatch)
       if(session.dirty)await session.save()
       ctx.refreshBlueprintTreeProjection()
     },
@@ -364,7 +366,7 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
   }
   return sourceText
 }
-async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDomain.PageToolFileName;submittedText?:string;requireActive?:boolean;reportUnconfirmed?:boolean}):Promise<PageToolSaveOutcome | undefined>{
+async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDomain.PageToolFileName;submittedText?:string;requireActive?:boolean;reportUnconfirmed?:boolean;fileBatch?:PageFileBatchCheck}):Promise<PageToolSaveOutcome | undefined>{
   const {pageId,fileName,submittedText,requireActive=true,reportUnconfirmed=false}=input
   const workspace=ctx.currentEditor.value,scope=ctx.currentScopeKey()
   // 指定正文只用于核对原候选，不能在异步等待后将它写回新查询或人工稿。
@@ -384,6 +386,7 @@ async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDo
   assertDelivery?.()
   const row=view.currentRow,id=row&&view.getPkKey(row)
   if(!row||id===null||id===undefined||row['pageId']!==pageId||row['fileName']!==fileName||typeof row['text']!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_ROW: 查询没有返回目标文件行')
+  if(input.fileBatch && !input.fileBatch(view))return {state:'not-submitted'}
   const recovering=view.hasUnconfirmedSave
   if(recovering&&assertDelivery)throw new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 请先独立核验原提交')
   if(recovering){const recovered=await view.verifySourceWriteAttempt();assertCurrent()

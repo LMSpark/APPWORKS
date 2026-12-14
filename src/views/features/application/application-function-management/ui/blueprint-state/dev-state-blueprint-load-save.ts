@@ -3,7 +3,7 @@ import type * as ProjectBlueprintDomain from '@spark-appworks/spark-project-mode
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/resources/application/catalog-scenario-identity'
 import type { BlueprintNodeFormData } from '@/platform-adapters/project/blueprint-workspace/blueprint-node-form'
 import type { blueprintPageFileOperationScope } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import { hasUnconfirmedPageFileViews, pendingPageToolFileTargets } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import { capturePendingPageFiles, hasUnconfirmedPageFileViews, pendingPageToolFileTargets, type PageFileBatchCheck } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { beginPageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { ExternalDataViewSession, PendingPageOperation, StatusMessage } from './dev-state-shared'
@@ -38,7 +38,7 @@ export type DevStateBlueprintLoadSaveOptions = Readonly<{
   loadBlueprintTreeFromDataView: () => Promise<ProjectBlueprintDomain.ProjectBlueprintTreeData>
   loadBlueprintWorkspaceDataView: () => Promise<BlueprintWorkspaceDataView>
   assertPageFileSaveAllowed: () => void
-  savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; requireActive?: boolean }) => Promise<PageToolSaveOutcome | undefined>
+  savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; requireActive?: boolean; fileBatch?: PageFileBatchCheck }) => Promise<PageToolSaveOutcome | undefined>
   resumePendingPageBindingCreate: () => Promise<void>
   pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>
   hasExternalDataViewChanges: () => boolean
@@ -171,21 +171,17 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       options.assertPageFileSaveAllowed()
       stage = '蓝图 DataView'
       const fileDataSet = options.blueprintWorkspaceDataView.value?.dataSet
-      const fileTargetsBeforeExternalSave = pendingPageToolFileTargets(fileDataSet)
-      for (const session of options.externalDataViewSessions) if (session.isDirty()) await session.save()
+      const fileBatch = capturePendingPageFiles(fileDataSet)
+      for (const session of options.externalDataViewSessions) if (session.isDirty()) await session.save(fileBatch)
       assertCurrent()
       options.assertPageFileSaveAllowed()
       stage = '蓝图属性'
       if ((options.blueprintDirty.value || !options.hasAnyDirty.value) && !await saveCurrentNavScope()) throw new Error('蓝图属性未保存；后续文件尚未提交')
       assertCurrent(); stage = '工具工作文件'
       const pendingAfterExternalSave = pendingPageToolFileTargets(fileDataSet)
-      const capturedTargets = new Map(fileTargetsBeforeExternalSave.map(target => [`${target.pageId}/${target.fileName}`, target]))
-      const dirtyTargets = pendingAfterExternalSave.filter(target => {
-        const captured = capturedTargets.get(`${target.pageId}/${target.fileName}`)
-        return captured !== undefined && Object.is(captured.text, target.text)
-      })
-      for (const target of dirtyTargets) {
-        const result = await options.savePageToolFile({ pageId: target.pageId, fileName: target.fileName, requireActive: false })
+      for (const target of pendingAfterExternalSave) {
+        if (!fileBatch(target.view)) continue
+        const result = await options.savePageToolFile({ pageId: target.pageId, fileName: target.fileName, requireActive: false, fileBatch })
         assertCurrent()
         if (result?.state === 'not-submitted') throw new Error(`工具工作文件 ${target.pageId}/${target.fileName} 本轮未提交`)
         options.addStatus(`工具工作文件 ${target.pageId}/${target.fileName} 提交已确认`, 'success')

@@ -3,6 +3,7 @@ import { getSystemScenarioResource } from '@/registries/system-scenario-registry
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import type { ProjectWorkspaceScope } from '@/platform-adapters/project/project-shell'
 import type { BlueprintOwnerLease } from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
+import type { PageFileBatchCheck } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import type { PageToolFileCreation } from '@/platform-adapters/page-delivery/page-tool-file-operations'
 
 export const PAGE_FILE_TABLE = 'ProjectToolFile'
@@ -52,7 +53,7 @@ export type DevContextConfig = {
 export type ExternalDataViewSession = Readonly<{
   isDirty: () => boolean
   hasUnconfirmedSave?: () => boolean
-  save: () => Promise<void>
+  save: (fileBatch?: PageFileBatchCheck) => Promise<void>
   prepareContextChange?: () => () => void
   moveBlueprintNode?: (nodeId: string, parentId: string | null, index: number) => Promise<void>
   moveBlueprintNodeRelative?: (command: Readonly<{ nodeId: string; targetNodeId: string; position: 'before' | 'after' | 'inner' }>) => Promise<void>

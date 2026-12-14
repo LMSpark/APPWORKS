@@ -5,11 +5,11 @@
  * AI用途：排查原回执为何仍待配对或指向唯一办理。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {pairOriginalChannelReceipt} from '@/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 原渠道回执与原办理的配对合同。 */
 type Pair=Parameters<typeof pairOriginalChannelReceipt>
@@ -19,8 +19,7 @@ const keys=[['projectId','projectId'],['id','receiptRef']] as const
 const fields=['id','projectId','lotId','subjectId','channelId','eventRef','eventKind','eventAt','operationRef','objectRef','sources']
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='ChannelReceipt'&&
  view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
- (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&keys.every(([field,ParamName])=>
-  hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
+ (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&matchesOriginalRegistrationScope(view,keys)
 
 /** 保留原回执获得时点；候选集合须由同渠道办理记录证明完整。 */
 export async function readRegisteredChannelReceiptPairing(host:ContentRevisionReadHost,receiptRef:string,

@@ -5,19 +5,20 @@
  * AI用途：核对候选视图的授权范围、数量完整性和原办理身份。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import type {pairOriginalChannelReceipt} from '@/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import type {ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 约束回执配对范围和原办理候选的数据合同。 */
 type Pair=Parameters<typeof pairOriginalChannelReceipt>
 const keys=['projectId','lotId','subjectId','channelId'] as const
+const bindings=keys.map(field=>[field,field] as const)
 const fields=['id',...keys,'operationRef','actualObjectRef','withdrawalTargetRef']
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='SubmissionAttempt'&&
  view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&
  (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
- keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+ matchesOriginalRegistrationScope(view,bindings)
 
 /** 只查办理索引。输出必须完整，避免把截断列表中的唯一候选判成唯一原批次。 */
 export async function readRegisteredReceiptCandidates(host:ContentRevisionReadHost,input:Pair[0]):Promise<Readonly<{

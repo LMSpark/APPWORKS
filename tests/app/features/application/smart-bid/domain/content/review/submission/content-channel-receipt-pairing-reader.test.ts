@@ -6,10 +6,10 @@ import {createContentSubmissionScriptHost} from '@/views/features/application/sm
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
-it.each(['exact','receipt','candidate'] as const)('pairs only readable receipt evidence with one exact original operation: %s',async mode=>{
+it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','ambiguous'] as const)('pairs only readable receipt evidence with one exact original operation: %s',async mode=>{
  const scope={projectId:'P',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
  const time='2026-11-18T12:00:00+08:00'
- const row={...scope,id:'REC',eventRef:'EVENT',eventKind:'RECEIVED',eventAt:time,operationRef:'OP',objectRef:'PACKAGE',
+ const row={...scope,id:'REC',eventRef:'EVENT',eventKind:'RECEIVED',eventAt:time,operationRef:mode==='ambiguous'||mode==='filtered-attempts'?null:'OP',objectRef:'PACKAGE',
   sources:[{sourceRef:'SOURCE',knownAt:time}]}
  const candidateRow={...scope,id:'A',operationRef:'OP',actualObjectRef:'PACKAGE',withdrawalTargetRef:null as string|null}
  const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
@@ -48,9 +48,12 @@ it.each(['exact','receipt','candidate'] as const)('pairs only readable receipt e
  candidateView.bindQueryExecutor({save,executeQuery:async()=>{
   const id=successor?'SUCCESSOR':candidateRow.id
   await pause('candidate')
+  const all=[{...candidateRow,id}]
+  if((mode==='ambiguous'||mode==='filtered-attempts')&&!candidateView.filterExpression)
+   all.push({...candidateRow,id:'B',operationRef:'OTHER'})
   return new DataSpaceQueryContext({
    identity:attemptTable.identity,scope:'attempts',readScope:()=> 'attempts',snapshot:attemptTable.applyResult({Result:{primaryKeyField:'id',
-    data:{Count:1,Items:[{...candidateRow,id,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+    data:{Count:all.length,Items:all.map(item=>({...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))}}}),
   })
  }})
  const host={runtime:{resolveView:(key:string)=>key==='S@ChannelReceipt@originalPairing'?view:
@@ -60,6 +63,28 @@ it.each(['exact','receipt','candidate'] as const)('pairs only readable receipt e
  try{
   const page=createContentSubmissionScriptHost({...host.runtime,generation:1,destroyed:false,isLoaded:true},host)
   const signal=new AbortController().signal
+  const read=()=>page.invoke('content.submission.readReceipt',{receiptRef:'REC'},signal)
+  if(mode==='filtered-receipt'||mode==='filtered-attempts'){
+   const target=mode==='filtered-receipt'?view:candidateView
+   target.filterExpression={field:'id',operator:'eq',value:mode==='filtered-receipt'?'REC':'A'}
+   const refresh=vi.spyOn(target,'requestRefresh')
+   await expect(read()).rejects.toThrow(mode==='filtered-receipt'?'CHANNEL_RECEIPT_READ_VIEW_REQUIRED':'CHANNEL_RECEIPT_CANDIDATE_VIEW_REQUIRED')
+   expect(refresh).not.toHaveBeenCalled()
+   expect(save).not.toHaveBeenCalled()
+   return
+  }
+  if(mode==='ambiguous'){
+   const pending=await read()
+   expect(pending).toMatchObject({state:'PENDING_PAIR',attemptRef:null})
+   row.operationRef='OTHER'
+   const paired=await read()
+   expect(paired).toMatchObject({state:'PAIRED',attemptRef:'B',receiptRef:'REC'})
+   expect(()=>pending.assertCurrent()).toThrow()
+   candidateView.filterExpression={field:'id',operator:'eq',value:'A'}
+   expect(()=>paired.assertCurrent()).toThrow('CHANNEL_RECEIPT_CANDIDATE_STALE')
+   expect(save).not.toHaveBeenCalled()
+   return
+  }
   if(mode!=='exact'){
    const result=page.invoke('content.submission.readReceipt',{receiptRef:'REC'},signal).then(value=>({value}),error=>({error}))
    await vi.waitFor(()=>expect(paused).toBe(true))

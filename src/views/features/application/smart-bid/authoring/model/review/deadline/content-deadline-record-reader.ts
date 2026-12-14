@@ -5,17 +5,16 @@
  * AI用途：核对截止对账是否使用原时点、原阶段和完整应交义务。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {parseSubmissionReconciliationTime} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../../content-revision-reader'
 
 const fields=['id','projectId','lotId','roundId','stageId','subjectId','channelId','cutoffAt','knownAt','obligationIds']
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='SubmissionReconciliation'&&
  view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
  (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
- hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})&&
- hasContentScopeCondition(view,'id',{Type:'GetInputParam',ParamName:'deadlineRef'})
+ matchesOriginalRegistrationScope(view,[['projectId','projectId'],['id','deadlineRef']])
 
 /** 截止时点和义务来自同一原记录，不从当前时间或页面地址补默认。 */
 export async function readRegisteredDeadlineRecord(host:ContentRevisionReadHost,deadlineRef:string){

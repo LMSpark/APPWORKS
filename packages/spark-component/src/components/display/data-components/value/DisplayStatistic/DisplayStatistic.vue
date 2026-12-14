@@ -6,7 +6,7 @@ AI用途：需要理解 display statistic 的实际渲染结构、slot/toolbar/�
 -->
 <template>
   <el-statistic
-    v-if="isVisible"
+    v-if="isVisible && resolvedValue !== undefined"
     :title="title"
     :value="resolvedValue"
     :precision="precision"
@@ -16,6 +16,7 @@ AI用途：需要理解 display statistic 的实际渲染结构、slot/toolbar/�
     :suffix="suffix"
     :value-style="valueStyle"
   />
+  <span v-else-if="isVisible">{{ title }} {{ readFailed ? '读取失败' : '-' }}</span>
 </template>
 
 <script setup lang="ts">
@@ -36,14 +37,13 @@ const props = withDefaults(defineProps<RStatisticProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
 const resolvedValue = computed(() => {
-  if (props.value !== undefined) return props.value
   const v = dataValue.value
-  if (typeof v === 'number') return v
-  if (typeof v === 'string') return v
-  return 0
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (typeof v === 'string' && v !== '') return v
+  return undefined
 })
 </script>
 

@@ -6,7 +6,7 @@ AI用途：需要理解 display progress 的实际渲染结构、slot/toolbar/�
 -->
 <template>
   <el-progress
-    v-if="isVisible"
+    v-if="isVisible && resolvedPercentage !== undefined"
     :percentage="resolvedPercentage"
     :type="progressType"
     :stroke-width="strokeWidth"
@@ -20,6 +20,7 @@ AI用途：需要理解 display progress 的实际渲染结构、slot/toolbar/�
     :stroke-linecap="strokeLinecap"
     :format="formatFn"
   />
+  <span v-else-if="isVisible">{{ readFailed ? '读取失败' : '-' }}</span>
 </template>
 
 <script setup lang="ts">
@@ -44,13 +45,14 @@ const props = withDefaults(defineProps<RProgressProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
 const resolvedPercentage = computed(() => {
   if (props.percentage !== undefined) return props.percentage
   const v = dataValue.value
-  if (typeof v === 'number') return v
-  return 0
+  if (typeof v === 'number' && Number.isFinite(v)) return v
+  if (props.indeterminate && !readFailed.value) return 0
+  return undefined
 })
 
 const formatFn = computed(() => {

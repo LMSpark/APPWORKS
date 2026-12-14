@@ -11,7 +11,10 @@ AI用途：需要理解 display text 的实际渲染结构、slot/toolbar/状态
     :class="['r-text-display', textClass]"
     :style="textStyle"
   >
-    <template v-if="prefix">{{ prefix }}</template>{{ formattedValue }}<template v-if="suffix">{{ suffix }}</template>
+    <template v-if="readFailed">读取失败</template>
+    <template v-else>
+      <template v-if="prefix">{{ prefix }}</template>{{ formattedValue }}<template v-if="suffix">{{ suffix }}</template>
+    </template>
   </component>
 </template>
 
@@ -33,7 +36,7 @@ const props = withDefaults(defineProps<RTextDisplayProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
 const formattedValue = computed(() => {
   const v = dataValue.value

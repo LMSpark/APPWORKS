@@ -17,6 +17,7 @@ import { useSparkConsume, DATA_ROW, DATA_SOURCE } from '../internal'
 import { PAGE_RUNTIME } from '../internal'
 import {
   FieldVisibility,
+  RequestState,
   resolveDataViewMember,
   type DataMember,
   type DataRow,
@@ -38,11 +39,15 @@ field?: string | undefined
     /** 当前值。 */
 value?: unknown}
 
-/** Use Display Data Source Return 的语义模型。 */
+/** 展示组件只读结果，数值与读取状态分开传递。 */
 type UseDisplayDataSourceReturn = {
-    /** resolved Value 字段。 */
-resolvedValue: ComputedRef<unknown>}
+  /** 当前来源允许展示的值。缺值或读取失败时不挪用外层行，也不补零。 */
+  resolvedValue: ComputedRef<unknown>
+  /** 当前数据查询或计算失败时显示读取失败，不能把原始异常当作字段值。 */
+  readFailed: ComputedRef<boolean>
+}
 
+/** 按显式值、指定视图成员或上下文行选择展示来源，订阅本次视图变化。 */
 export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSourceReturn {
   const { sparkConsume } = useSparkConsume()
   const contextData = sparkConsume(DATA_ROW)
@@ -73,8 +78,25 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
     return value
   }
 
+  // Only data outputs follow query failure. Status members and independent static values remain usable.
+  const readFailed = computed(() => {
+    revision.value
+    if (props.value !== undefined) return false
+    const view = boundView.value
+    if (!view) return !!props.field && (dataSource?.requestState === RequestState.Failed
+      || !!dataSource?.computedColumnError(props.field))
+    const field = props.dataField ?? props.field
+    if (field && props.dataMember === 'currentRow' && view.computedColumnError(field)) return true
+    if (props.dataMember === 'aggregateResult' || props.dataMember === 'selectionAggregateResult') {
+      return !!view.aggregateError || view.requestState === RequestState.Failed
+    }
+    return ['currentRow', 'rows', 'selectedRows', 'total', 'value'].includes(props.dataMember ?? '')
+      && view.requestState === RequestState.Failed
+  })
+
   const resolvedValue = computed(() => {
     revision.value
+    if (readFailed.value) return undefined
     // 静态值优先（直接传入 value 的场景）
     const activeRow = resolveReactiveRow(contextData ?? dataSource?.currentRow)
     if (props.value !== undefined) return permittedValue(props.value, activeRow, props.field)
@@ -86,33 +108,27 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
     ) {
       const view = boundView.value
       if (!view) throw new Error(`DATA_VIEW_MISSING: ${props.dataViewKey}`)
-      if ((props.dataMember === 'aggregateResult' || props.dataMember === 'selectionAggregateResult') && view.aggregateError) {
-        return view.aggregateError.message
+      const field = props.dataField ?? props.field
+      const row = view.currentRow
+      if (row && field) {
+        const access = view.fieldAccess(row, field)
+        if (access.read === 'invisible') return ''
+        if (access.read === 'masked') return '••••'
       }
-      const computedError = view.computedColumnError(props.dataField ?? props.field ?? '')
-      if (computedError) return computedError.message
-      const boundValue = resolveDataViewMember({
+      // A missing explicit member never falls through to a same-named field on the surrounding row.
+      return resolveDataViewMember({
         dataViewKey: `${view.tableName}@${view.viewId}`,
         dataMember: props.dataMember,
         dataField: props.dataField,
       }, view.dataSet)
-      if (boundValue !== undefined) {
-        const field = props.dataField ?? props.field
-        const row = view.currentRow
-        if (!row || !field) return boundValue
-        const access = view.fieldAccess(row, field)
-        return access.read === 'invisible' ? '' : access.read === 'masked' ? '••••' : boundValue
-      }
     }
 
     // 从当前行数据读取字段
-    const computedError = props.field ? dataSource?.computedColumnError(props.field) : null
-    if (computedError) return computedError.message
     if (activeRow !== null && props.field && props.field in activeRow) {
       return permittedValue(activeRow[props.field], activeRow, props.field)
     }
     return undefined
   })
 
-  return { resolvedValue }
+  return { resolvedValue, readFailed }
 }

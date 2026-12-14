@@ -14,6 +14,7 @@ import {guardPageDesignEditor} from '@/services/page-design/page-design-operatio
 import {readPageDesignRunContext} from '@/services/page-design/page-design-gates'
 import {useDevFileEditor} from '@/views/features/application/application-function-management/ui/page-design/useDevFileEditor'
 import {
+  createAiPageBlueprint,
   pageFiles,
   pageDesignAiRun,
   blueprintRuntimeTrees,
@@ -890,12 +891,7 @@ describe('DevState 页面文件闭环', () => {
   })
 
   it.each(['select', 'dispose', 'approve', 'late', 'prompt', 'latePromptApproval', 'unmount'])('页面工具审批跟随原工作区 %s', async mode => {
-    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
-    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
-    const root=blueprintRoot([pageNode],'APP-A')
-    blueprintRuntimeTrees.set('APP-A',root)
-    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
-    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const root = createAiPageBlueprint()
     const scope=effectScope(),state=scope.run(()=>useDevState())!
     try{
       await state.openEditingProject({projectId:'APP-A'},{force:true})
@@ -906,12 +902,15 @@ describe('DevState 页面文件闭环', () => {
       await ensureDevStateActivePageLoaded(state)
       await state.runPageDesignAi({description:'前次运行'})
       const previous = pageDesignAiRun.run.mock.calls[0]![0]
+      const tool = { args: {}, turnId: 'original', round: 1, durationMs: 1, status: 'success', result: {ok: true} } as const
+      const notices = () => state.statusMessages.value.map(item => item.text).join('|')
       let decision = ''
       pageDesignAiRun.run.mockImplementationOnce(async command => {
         const result = await command.beforeFunctionCall?.({
           moduleId:'pageDesign',moduleInstanceId:'demo',instanceId:'demo',toolName:'model_script',args:{},
         })
         decision = result?.status ?? ''
+        command.trace.appendToolCall({...tool, toolName: 'current-tool'})
         return 'completed'
       })
       if (mode === 'prompt' || mode === 'latePromptApproval' || mode === 'unmount') {
@@ -954,6 +953,7 @@ describe('DevState 页面文件闭环', () => {
       await vi.waitFor(() => expect(state.aiToolApprovalPending.value).toHaveLength(1))
       const id = state.aiToolApprovalPending.value[0]!.id
       previous.onAbort?.('迟到取消')
+      previous.trace.appendToolCall({...tool, toolName: 'previous-tool'})
       const oldDecision = previous.beforeFunctionCall?.({
         moduleId:'pageDesign',moduleInstanceId:'demo',instanceId:'demo',toolName:'model_script',args:{},
       })
@@ -969,6 +969,8 @@ describe('DevState 页面文件闭环', () => {
       await running
       expect(remaining).toBe(mode === 'approve' || mode === 'late' ? 1 : 0)
       expect(decision).toBe(mode === 'approve' ? 'allow' : 'abort')
+      expect(notices().includes('current-tool')).toBe(mode === 'approve')
+      expect(notices()).not.toContain('previous-tool')
       expect(state.pageDesignAiRunning.value).toBe(false)
     } finally { scope.stop() }
   })
@@ -1268,12 +1270,7 @@ describe('DevState 页面文件闭环', () => {
   })
 
   it.each(['double', 'disposed', 'planning', 'nodeSave', 'allSave'])('保护页面 AI 准备阶段和共享审批窗口 %s', async mode => {
-    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
-    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
-    const root=blueprintRoot([pageNode],'APP-A')
-    blueprintRuntimeTrees.set('APP-A',root)
-    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
-    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const root = createAiPageBlueprint()
     const scope=effectScope(),state=scope.run(()=>useDevState())!
     try{
       await state.openEditingProject({projectId:'APP-A'},{force:true})
@@ -1314,12 +1311,7 @@ describe('DevState 页面文件闭环', () => {
   })
 
   it('退出再回到相同 app/page 后，旧 AI 运行不能借新绑定写入',async()=>{
-    const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
-    pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
-    const root=blueprintRoot([pageNode],'APP-A')
-    blueprintRuntimeTrees.set('APP-A',root)
-    const fixture=createBlueprintRuntimeDataSet('APP-A',root)
-    mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const root = createAiPageBlueprint()
     const scope=effectScope(),state=scope.run(()=>useDevState())!
     let getRunEditor:((context:{moduleInstanceId:string})=>ProjectWorkspace)|undefined
     let signalRun:()=>void=()=>undefined,releaseRun:()=>void=()=>undefined

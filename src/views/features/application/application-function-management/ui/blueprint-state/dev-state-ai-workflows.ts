@@ -100,7 +100,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const decision = await options.aiToolApprovals.beforeFunctionCall(input)
       return valid() ? decision : { status: 'abort', reason }
     }
-    return { beforeFunctionCall, cancel, release: () => { stop(); cancel() } }
+    return { beforeFunctionCall, cancel, valid, release: () => { stop(); cancel() } }
   }
 
   // 两类运行共用工具审批窗口，准备和交付期间也须保留本次占用。
@@ -234,6 +234,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         events: {
           onInterruptedFiles: restoreInterrupted,
           onToolCall: (record) => {
+            if (!approvals.valid()) return
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
             options.addStatus(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },
@@ -465,7 +466,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         saveBlueprintAfterRun: true,
         events: {
           onToolCall: (record) => {
-            if (!matchesRequest()) return
+            if (!approvals.valid()) return
             const type: StatusMessage['type'] = record.status === 'success' ? 'info' : 'warning'
             reportPlanning(`AI 工具 ${record.toolName} ${record.status === 'success' ? '完成' : '失败'}`, type)
           },

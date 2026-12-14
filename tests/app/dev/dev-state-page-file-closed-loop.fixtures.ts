@@ -1,5 +1,5 @@
 import {vi} from 'vitest'
-import type {AiRunBeforeFunctionCall} from '@spark-appworks/spark-app'
+import type {AiRunBeforeFunctionCall, AiRunTraceSink} from '@spark-appworks/spark-app'
 import {DataSet, DataViewSaveNotAppliedError, type DataRow} from '@spark-appworks/spark-data'
 import type {ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
@@ -47,7 +47,7 @@ export const fileTransportHooks: {
   archiveUpload: ((pageId: string, basename: string) => void | Promise<void>) | undefined
 } = {leaseRead: undefined, archiveUpload: undefined}
 
-export const pageDesignAiRun={run:vi.fn(async(_command: {beforeFunctionCall?: AiRunBeforeFunctionCall; onAbort?: (reason: string) => void}): Promise<'completed' | 'aborted'> => 'completed')}
+export const pageDesignAiRun={run:vi.fn(async(_command: {trace: AiRunTraceSink; beforeFunctionCall?: AiRunBeforeFunctionCall; onAbort?: (reason: string) => void}): Promise<'completed' | 'aborted'> => 'completed')}
 
 export const navTreeState: {tree: ProjectBlueprintTreeData | null} = {
   tree: null,
@@ -376,4 +376,24 @@ export async function resetDevStatePageFileFixture() {
   blueprintRuntime.load.mockImplementation(async ({projectId,scenarioId}:{projectId:string;scenarioId:string})=>
     scenarioId===DATA_SPACE_CATALOG_SCENARIO_ID?createDataSpaceCatalogRuntimeDataSet():createBlueprintRuntimeDataSet(projectId,blueprintRuntimeTrees.get(projectId)).dataSet)
   vi.spyOn(LowcodeDictionary,'loadEditor').mockImplementation(async()=>({dataSet:createDictionaryRuntimeDataSet(LowcodeDictionary.editorScenarioId)}))
+}
+
+/** 蓝图重开时按正式页面文件名返回初始正文。 */
+export function pageFileResponse(url: string): Record<string, unknown> {
+  if (url.endsWith('/rule.json')) return { content: '[]' }
+  if (url.endsWith('/pagedata.json')) return { content: '{"dataSetName":"TestDS","tables":{}}' }
+  if (url.endsWith('/script.js')) return { content: 'console.log("restored")' }
+  if (url.endsWith('/style.css')) return { content: '.restored { color: red; }' }
+  return { content: '' }
+}
+
+/** 建立可反复装配的单页 AI 工作区，每次重开使用独立数据集。 */
+export function createAiPageBlueprint() {
+  const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+  pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+  const root=blueprintRoot([pageNode],'APP-A')
+  blueprintRuntimeTrees.set('APP-A',root)
+  const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+  mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+  return root
 }

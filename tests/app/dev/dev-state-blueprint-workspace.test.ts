@@ -15,6 +15,7 @@ import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/proje
 import {BlueprintOwnerLeaseIssuer} from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
+  pageFileResponse,
   httpFns,
   navTreeState,
   blueprintRuntime,
@@ -36,14 +37,6 @@ vi.mock('@/platform-adapters/project/project-gateways', async () => (await impor
 vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
 
 const httpMock = vi.mocked(http)
-
-function pageFileResponse(url: string): Record<string, unknown> {
-  if (url.endsWith('/rule.json')) return { content: '[]' }
-  if (url.endsWith('/pagedata.json')) return { content: '{"dataSetName":"TestDS","tables":{}}' }
-  if (url.endsWith('/script.js')) return { content: 'console.log("restored")' }
-  if (url.endsWith('/style.css')) return { content: '.restored { color: red; }' }
-  return { content: '' }
-}
 
 function createDynamicBlueprintDataSetFromFullScenario(){
   const scenario=JSON.parse(readFileSync('config/pages/application/project-blueprint/pagedata.json','utf8')) as {tables:Record<string,Record<string,unknown>>}
@@ -171,6 +164,12 @@ describe('DevState 页面文件闭环', () => {
       await run
       if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
       if (mode === 'textOnly') {
+        const command = runner.mock.calls[0]![0]
+        command.events?.onToolCall?.({
+          toolName: 'late-planning', args: {}, turnId: 'original', round: 1,
+          durationMs: 1, status: 'success', result: {ok: true},
+        })
+        expect(state.statusMessages.value.some(item => item.text.includes('late-planning'))).toBe(false)
         expect(runner).toHaveBeenCalledOnce()
         expect(runner.mock.calls[0]?.[0].planningAttachmentRef).toBeUndefined()
         expect(state.planningRequirement.value).toBe('仅按工单需求策划')

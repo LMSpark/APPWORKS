@@ -386,6 +386,16 @@ function guardProjectPlanningBlueprint(
       options.assertPlanningInput?.('start')
       assertUnchangedTree()
     }
+    // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
+    const beginReviewedBatch = (): boolean => {
+      assertUnchangedTree()
+      if (options.tryBeginDataViewBlueprintWrite?.(project.projectId) === false) {
+        options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
+        return false
+      }
+      dataViewCommandStarted = true
+      return true
+    }
     if(isPureLeafMoveBatch(plan.commands)){
       const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
       const moves=plan.commands
@@ -399,12 +409,7 @@ function guardProjectPlanningBlueprint(
           throw new Error(`当前 DataView 仅允许移动原树现存同项目叶节点及其必要的显式 sibling reorder：${command.nodeId}`)
         }
       }
-      await owner.applyLeafMoveBatch({beforeTree:before,commands:moves,expectedTree:plan.expectedTree,beforeStage:()=>{
-        if(options.tryBeginDataViewBlueprintWrite!==undefined&&!options.tryBeginDataViewBlueprintWrite(project.projectId)){
-          options.onRepeatedDataViewBlueprintWrite?.(project.projectId);return false
-        }
-        dataViewCommandStarted=true;return true
-      }})
+      await owner.applyLeafMoveBatch({beforeTree:before,commands:moves,expectedTree:plan.expectedTree,beforeStage:beginReviewedBatch})
       const confirmed=owner.treeProjection(),confirmedNodes=flatten(confirmed)
       for(const command of moves){
         const actual=confirmedNodes.find(node=>node.nodeId===command.nodeId),planned=requestedNodes.find(node=>node.nodeId===command.nodeId)
@@ -452,12 +457,7 @@ function guardProjectPlanningBlueprint(
         const fields=Object.fromEntries(Object.entries(command.fields).filter(([field])=>field!=='prowid'&&owner.hasOutput(field)))
         return {nodeId:command.nodeId,parentNodeId:command.parentNodeId,fields}
       })
-      await owner.addAndUpdateChildNodes(creates,updates,()=>{
-        if(options.tryBeginDataViewBlueprintWrite!==undefined&&!options.tryBeginDataViewBlueprintWrite(project.projectId)){
-          options.onRepeatedDataViewBlueprintWrite?.(project.projectId);return false
-        }
-        dataViewCommandStarted=true;return true
-      })
+      await owner.addAndUpdateChildNodes(creates,updates,beginReviewedBatch)
       const confirmed=owner.treeProjection()
       for(const command of plan.commands){
         const actual=flatten(confirmed).find(node=>node.nodeId===command.nodeId)

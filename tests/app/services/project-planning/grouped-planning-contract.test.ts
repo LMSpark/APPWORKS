@@ -8,25 +8,36 @@ import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@sp
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
 
 describe('projectPlanning formal node input', () => {
-  it('submits independent creates and existing leaf name/memo updates through one owner command', async () => {
+  it.each(['unchanged', 'parentChanged', 'dirty'])('checks mixed creates and updates before staging (%s)', async mode => {
     const projectId='APP-A'
     const existing={nodeId:'existing',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Existing'},navigation:{order:0,title:'Existing',publishInMenu:false,showChildren:false,beginGroup:false},source:{rowid:'existing',SysId:projectId,prowid:'root',name:'Existing',memo:'',conType:'Navitem',FunOrderValue:'0'}}
     const root={nodeId:'root',parentNodeId:'',projectId,kind:'module' as const,capability:{name:'Root'},source:{},children:[existing]}
     const editor=new ProjectWorkspace({projectId,blueprint:{}})
     editor.project.replaceBlueprintTree(root);editor.project.markBlueprintClean('root')
     let readback:ProjectBlueprintTreeData=root
-    const saveMixedNodes=vi.fn(async(creates:readonly {nodeId:string;parentNodeId:string;fields:Record<string,unknown>}[],_updates:readonly {nodeId:string;capability:{name:string;description?:string};source:Record<string,unknown>}[])=>{
+    const quota = vi.fn(() => true)
+    const saveMixedNodes=vi.fn(async(creates:readonly {nodeId:string;parentNodeId:string;fields:Record<string,unknown>}[],_updates:readonly {nodeId:string;capability:{name:string;description?:string};source:Record<string,unknown>}[], beforeStage: () => boolean)=>{
+      if (mode === 'parentChanged') readback = {...root, capability: {name: 'New parent title'}}
+      if (mode === 'dirty') owner.dirty = true
+      if (!beforeStage()) throw new Error('write quota denied')
       const create=creates[0]!
       readback={...root,children:[{...existing,capability:{name:'Existing revised',description:'Updated memo'},source:{...existing.source,name:'Existing revised',memo:'Updated memo'}},
         {nodeId:create.nodeId,parentNodeId:create.parentNodeId,projectId,kind:'page',capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{...create.fields,rowid:create.nodeId,SysId:projectId,prowid:create.parentNodeId}}]}
     })
     const owner={projectId,hasTreeProjection:true,dirty:false,hasPendingChildCreate:false,hasUnconfirmedSave:false,hasPendingBlueprintCommand:false,
       treeProjection:()=>readback,hasOutput:()=>true,addAndUpdateChildNodes:saveMixedNodes}
-    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
+    const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota,reviewBlueprintChanges:async()=>true},{moduleInstanceId:projectId} as never)
     const updated={...existing,capability:{name:'Existing revised',description:'Updated memo'}}
     const created={nodeId:'created',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{}}
 
+    if (mode !== 'unchanged') {
+      await expect(facade.replaceBlueprintChildren({children:[updated,created]})).rejects.toThrow('蓝图状态已变化')
+      expect(quota).not.toHaveBeenCalled()
+      expect(readback.children).toHaveLength(1)
+      return
+    }
     const result=await Promise.resolve(facade.replaceBlueprintChildren({children:[updated,created]}))
+    expect(quota).toHaveBeenCalledOnce()
 
     expect(saveMixedNodes).toHaveBeenCalledOnce()
     expect(saveMixedNodes.mock.calls[0]?.[0]).toMatchObject([{nodeId:'created',parentNodeId:'root'}])
@@ -36,7 +47,7 @@ describe('projectPlanning formal node input', () => {
     expect(result.children[0]?.source).toMatchObject({name:'Existing revised',memo:'Updated memo'})
   })
 
-  it('submits a leaf reparent and its explicit sibling order changes in one DataView batch', async () => {
+  it.each([false, true])('rechecks a leaf move and sibling ordering after refresh (dirty %s)', async dirty => {
     const projectId='APP-A'
     const node=(nodeId:string,parentNodeId:string,kind:'module'|'page',order:number,children?:ProjectBlueprintTreeData['children'])=>({
       nodeId,parentNodeId,projectId,kind,capability:{name:nodeId},navigation:{title:nodeId,order,publishInMenu:false,showChildren:false,beginGroup:false},
@@ -55,6 +66,8 @@ describe('projectPlanning formal node input', () => {
     let readback=root as ProjectBlueprintTreeData
     const applyLeafMoveBatch=vi.fn(async(options:{beforeTree:ProjectBlueprintTreeData;commands:readonly {nodeId:string;parentNodeId:string;previousParentNodeId?:string;kind:string;siblingIndex:number;fields:Readonly<Record<string,unknown>>}[];expectedTree:ProjectBlueprintTreeData;beforeStage?:()=>boolean})=>{
       const {commands,expectedTree,beforeStage}=options
+      readback = structuredClone(root)
+      owner.dirty = dirty
       if(beforeStage&&!beforeStage())throw new Error('write quota denied')
       const byId=new Map(commands.map(command=>[command.nodeId,command.fields]))
       const apply=(current:ProjectBlueprintTreeNodeData):ProjectBlueprintTreeNodeData=>({...current,...(current.children===undefined?{}:{children:current.children.map(apply)}),...(byId.get(current.nodeId)===undefined?{}:{source:{...current.source,...byId.get(current.nodeId)}})})
@@ -66,6 +79,12 @@ describe('projectPlanning formal node input', () => {
     const quota=vi.fn(()=>true)
     const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never,tryBeginDataViewBlueprintWrite:quota},{moduleInstanceId:projectId} as never)
 
+    if (dirty) {
+      await expect(facade.replaceBlueprintChildren({children:expectedTree.children})).rejects.toThrow('蓝图状态已变化')
+      expect(quota).not.toHaveBeenCalled()
+      expect(readback).toEqual(root)
+      return
+    }
     const result=await Promise.resolve(facade.replaceBlueprintChildren({children:expectedTree.children}))
 
     expect(applyLeafMoveBatch).toHaveBeenCalledOnce()

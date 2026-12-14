@@ -100,18 +100,22 @@ function sanitizeTreePayload(value: unknown, view: DataView | null | undefined):
 export function createRendererTableZeroCode(options: RendererTableZeroCodeOptions) {
   const {
     props,
-    resolvedView,
     nativeTableRef,
   } = options
 
   // The native table owns the rendered row set and checks it again after business handlers settle.
-  const { dispatch, baseMethods } = createContainerCrudContext({
+  const { dispatch, baseMethods, resolvedView, assertActive } = createContainerCrudContext({
     props,
-    resolvedView,
+    resolvedView: options.resolvedView,
     eventDefaults: {'current-change': {}, 'row-click': {}, 'selection-change': {}},
   })
 
+  function assertOriginalView(view: DataView) {
+    if (resolvedView.value !== view) throw new Error('COMPONENT_VIEW_STALE: 表格视图已切换')
+  }
+
   function getNativeTable() {
+    assertActive()
     return getNativeRefValue(nativeTableRef, isNativeTableLike)
   }
 
@@ -131,42 +135,49 @@ export function createRendererTableZeroCode(options: RendererTableZeroCodeOption
       if (!view) return
       if (typeof view.refresh === 'function') {
         await view.refresh()
+        assertOriginalView(view)
       }
     },
     async loadTreeNested(rootId, limit, depthLimit) {
       const view = resolvedView.value
       if (!view) return null
       const result = await view.loadTreeNested(rootId, limit, depthLimit)
+      assertOriginalView(view)
       return sanitizeTreePayload(result, view)
     },
     async loadTreeChildren(parentId, limit) {
       const view = resolvedView.value
       if (!view) return []
       const result = await view.loadTreeChildren(parentId, limit)
+      assertOriginalView(view)
       return sanitizeTreePayload(result, view)
     },
     async loadTreePath(id) {
       const view = resolvedView.value
       if (!view) return null
       const result = await view.loadTreePath(id)
+      assertOriginalView(view)
       return sanitizeTreePayload(result, view)
     },
     async expandToNode(key) {
       const view = resolvedView.value
       if (!view) return
       await view.expandTreeToNode(key)
-      tableApi.setCurrentRowById(key)
+      assertOriginalView(view)
+      view.selection.setCurrentRowById(key)
     },
     async moveNode(nodeId, newParentId, index) {
       const view = resolvedView.value
       if (!view) return null
       const result = await view.moveTreeNode(nodeId, newParentId, index)
+      assertOriginalView(view)
       return sanitizeTreePayload(result, view)
     },
     async searchTreeNested(keyword, limit) {
       const view = resolvedView.value
       if (!view) return []
       const result = await view.searchTreeNested(keyword, limit)
+      assertOriginalView(view)
       return sanitizeTreePayload(result, view)
     },
     // DataView-first: watcher in RendererTable.vue syncs to nativeTableRef

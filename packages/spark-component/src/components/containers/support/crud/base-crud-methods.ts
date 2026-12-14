@@ -32,6 +32,9 @@ export function createBaseCrudMethods(
   resolvedView: ValueRef<DataView | null>,
   dispatch: EventDispatcher,
 ): BaseContainerApi {
+  function assertOriginalView(view: DataView) {
+    if (resolvedView.value !== view) throw new Error('COMPONENT_VIEW_STALE: 业务确认期间视图已切换')
+  }
   return {
     getDataSource() {
       return resolvedView.value ?? null
@@ -43,12 +46,14 @@ export function createBaseCrudMethods(
       const view = resolvedView.value
       if (!view) return
       await view.refresh()
+      assertOriginalView(view)
     },
     async addRow(row) {
       const view = resolvedView.value
       if (!view) return null
       const { cancel } = await dispatch('add-row', row)
       if (cancel) return createCancelledCrudResult<DataRow>('addRow cancelled by business handler')
+      assertOriginalView(view)
       return await addRowThroughCurrentOwner(view, row)
     },
     async editRowById(id, patch) {
@@ -56,6 +61,7 @@ export function createBaseCrudMethods(
       if (!view) return false
       const { cancel } = await dispatch('edit-row', id, patch)
       if (cancel) return createCancelledCrudResult<DataRow>('editRowById cancelled by business handler')
+      assertOriginalView(view)
       return await view.editRowById(id, patch)
     },
     async removeRow(id) {
@@ -63,6 +69,7 @@ export function createBaseCrudMethods(
       if (!view) return false
       const { cancel } = await dispatch('remove-row', id)
       if (cancel) return createCancelledCrudResult<boolean>('removeRow cancelled by business handler')
+      assertOriginalView(view)
       return await view.removeRow(id)
     },
     appendRow(row) {

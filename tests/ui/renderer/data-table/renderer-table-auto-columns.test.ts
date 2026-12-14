@@ -2,9 +2,10 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, effectScope, h, onBeforeUnmount, shallowRef, type Ref} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
-import {FieldText, RendererTable, Spark, PAGE_RUNTIME, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
+import {FieldText, RendererTable, Spark, PAGE_COMPONENT_REGISTRY, PAGE_RUNTIME, type RendererTableApi, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
 import {DataSet, resolveDataViewMember, type SparkNode} from '@spark-appworks/spark-data'
 import {Logger} from '@spark-appworks/spark-utils'
+import {createPageComponentRegistry} from '../../../../packages/spark-component/src/page/context/page-component-registry'
 import {createRendererTableZeroCode} from '../../../../packages/spark-component/src/components/containers/data-views/RendererTable/zero-code'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
@@ -73,10 +74,14 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
   const runtime = new PageRuntime({pageId: 'table-test', scenarioIds: ['SPACE'], loadScenario: async () => dataSet})
   await runtime.load()
   const rowClassName = shallowRef<RTableProps['rowClassName']>()
+  const visible = shallowRef(true)
+  const components = createPageComponentRegistry()
   const Host = defineComponent({setup() {
-    useSparkComponent({type: 'table-test'}).sparkProvide(PAGE_RUNTIME, runtime)
+    const host = useSparkComponent({type: 'table-test'})
+    host.sparkProvide(PAGE_RUNTIME, runtime)
+    host.sparkProvide(PAGE_COMPONENT_REGISTRY, components)
     onBeforeUnmount(() => runtime.dispose())
-    return () => h(RendererTable, {dataViewKey: options.binding?.value ?? 'SPACE@Orders@default', autoColumns: true, highlightCurrentRow: true, showPagination: false,
+    return () => !visible.value ? null : h(RendererTable, {dataViewKey: options.binding?.value ?? 'SPACE@Orders@default', autoColumns: true, highlightCurrentRow: true, showPagination: false,
       showDataViewMeta: false, ...(options.onCurrentChange ? {onCurrentChange: options.onCurrentChange} : {}),
       ...(options.onRowClick ? {onRowClick: options.onRowClick} : {}),
       ...(rowClassName.value ? {rowClassName: rowClassName.value} : {}), ...(children ? {children} : {})})
@@ -85,7 +90,7 @@ async function tableFixture(children?: SparkNode[], keyless = false, editable = 
     components: {'el-table': ElTable, 'el-table-column': ElTableColumn},
     stubs: {'el-table': ElTable, 'el-table-column': ElTableColumn}}})
   await flushPromises()
-  return {wrapper, dataSet, rowClassName, async reloadResult(nextKeyless: boolean) {
+  return {wrapper, dataSet, rowClassName, visible, components, async reloadResult(nextKeyless: boolean) {
     keyless = nextKeyless
     await view.refresh()
     await flushPromises()
@@ -403,4 +408,60 @@ describe('RendererTable automatic columns', () => {
       expect(wrapper.text()).toContain('可读结果')
     } finally {wrapper.unmount(); dataSet.destroy()}
   })
+})
+
+it('does not select a replacement view after expansion or use retained table methods after release', async () => {
+  const {wrapper, dataSet} = await tableFixture(undefined, false, false, {initialCurrentRowId:null})
+  const first = dataSet.getView('Orders', 'default')!, other = dataSet.getView('Orders', 'other')!
+  const resolvedView = shallowRef(first), scope = effectScope()
+  const clearSelection = vi.fn()
+  const {tableApi} = scope.run(() => createRendererTableZeroCode({props:{}, resolvedView,
+    nativeTableRef:{value:{clearSelection}}, logger:Logger('table-lifetime')}))!
+  const expand = vi.spyOn(first, 'expandTreeToNode').mockResolvedValue(undefined)
+  const refresh = vi.spyOn(other, 'refresh')
+  try {
+    const pending = tableApi.expandToNode('O1')
+    resolvedView.value = other
+    await expect(pending).rejects.toThrow('COMPONENT_VIEW_STALE')
+    expect(expand).toHaveBeenCalledOnce()
+    expect(other.currentRow).toBeNull()
+    expect(tableApi.setCurrentRowById('O1')).toBe(true)
+    const {query, refresh: reload, clearUiSelection, setCurrentRow, getRows} = tableApi
+    scope.stop()
+    await expect(query()).rejects.toThrow('COMPONENT_VIEW_STALE')
+    await expect(reload()).rejects.toThrow('COMPONENT_VIEW_STALE')
+    expect(() => setCurrentRow(null)).toThrow('COMPONENT_VIEW_STALE')
+    expect(getRows).toThrow('COMPONENT_VIEW_STALE')
+    expect(clearUiSelection).toThrow('COMPONENT_VIEW_STALE')
+    expect(other.currentRow?.['id']).toBe('O1')
+    expect(clearSelection).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
+  } finally {scope.stop(); wrapper.unmount()}
+})
+
+it('retires registered table methods without destroying the shared view', async () => {
+  const {wrapper, dataSet, visible, components} = await tableFixture()
+  const view = dataSet.getView('Orders', 'default')!
+  const refresh = vi.spyOn(view, 'refresh')
+  try {
+    const api = components.getApisByType<RendererTableApi>('r-table')[0]
+    if (!api) throw Error('表格 API 未登记')
+    expect(api.getDataSource()).toBe(view)
+    const {refresh: reload, setCurrentRowById} = api
+    visible.value = false
+    await flushPromises()
+    expect(components.getApisByType('r-table')).toEqual([])
+    expect(view.destroyed).toBe(false)
+    await expect(reload()).rejects.toThrow('COMPONENT_VIEW_STALE')
+    expect(() => setCurrentRowById('O1')).toThrow('COMPONENT_VIEW_STALE')
+    expect(refresh).not.toHaveBeenCalled()
+    visible.value = true
+    await flushPromises()
+    const next = components.getApisByType<RendererTableApi>('r-table')[0]
+    if (!next) throw Error('表格 API 未重新登记')
+    expect(next.getDataSource()).toBe(view)
+    expect(next.setCurrentRowById('O1')).toBe(true)
+    await expect(reload()).rejects.toThrow('COMPONENT_VIEW_STALE')
+    expect(refresh).not.toHaveBeenCalled()
+  } finally {wrapper.unmount()}
 })

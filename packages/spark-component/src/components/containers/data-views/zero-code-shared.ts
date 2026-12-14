@@ -4,6 +4,7 @@
  * 边界：只覆盖当前组件目录 containers/data-views 的局部能力，不定义全局页面模型，也不越级操作业务数据源。
  * AI用途：需要判断 zero code shared 的组件分层、辅助类型或内部接线时，用本模块作为局部语义入口。
  */
+import { getCurrentScope } from 'vue'
 import type { DataView } from '@spark-appworks/spark-data'
 import { createBaseCrudMethods, createCrudDispatcher } from '../support/index.js'
 import type { ValueRef } from '../../shared-types.js'
@@ -26,11 +27,26 @@ resolvedView: ValueRef<DataView | null>
  */
 export function createContainerCrudContext(options: CreateContainerCrudContextOptions) {
   const { dispatch } = createCrudDispatcher(options.props, options.eventDefaults)
-  const baseMethods = createBaseCrudMethods(options.resolvedView, dispatch)
+  const scope = getCurrentScope()
+  // 组件卸载后共享视图可能仍由其他组件使用，不能以视图存活替代原调用存活。
+  function assertActive() {
+    if (scope?.active === false) throw new Error('COMPONENT_VIEW_STALE: 组件已释放')
+  }
+  const resolvedView = {
+    get value() {
+      assertActive()
+      const view = options.resolvedView.value
+      if (view?.destroyed) throw new Error('COMPONENT_VIEW_STALE: 视图已释放')
+      return view
+    },
+  }
+  const baseMethods = createBaseCrudMethods(resolvedView, dispatch)
 
   return {
     dispatch,
     baseMethods,
+    resolvedView,
+    assertActive,
   }
 }
 

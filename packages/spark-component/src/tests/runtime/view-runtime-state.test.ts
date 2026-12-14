@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import { SparkData, type DataView } from '@spark-appworks/spark-data'
+import { createContainerCrudContext } from '../../components/containers/data-views/zero-code-shared'
 import { useDataViewState } from '../../components/containers/data-views/view-runtime-state'
 
 function createView(): DataView {
@@ -114,4 +115,22 @@ describe('useDataViewState', () => {
 
     expect(getSnapshot).not.toHaveBeenCalled()
   })
+})
+
+it.each(['switch', 'release'])('stops CRUD before dispatch after a binding %s during confirmation', async mode => {
+  const original = createView(), other = createView()
+  const resolvedView = shallowRef(original)
+  const scope = effectScope()
+  const {baseMethods} = scope.run(() => createContainerCrudContext({resolvedView, props:{}}))!
+  const add = vi.spyOn(original, 'addRow'), edit = vi.spyOn(original, 'editRowById'), remove = vi.spyOn(original, 'removeRow')
+  try {
+    const pending = [baseMethods.addRow({id:3}), baseMethods.editRowById(1, {name:'updated'}), baseMethods.removeRow(2)]
+    if (mode === 'release') scope.stop()
+    else resolvedView.value = other
+    await Promise.all(pending.map(result => expect(result).rejects.toThrow('COMPONENT_VIEW_STALE')))
+    expect(add).not.toHaveBeenCalled()
+    expect(edit).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+    expect(other.rows.map(row => row['name'])).toEqual(['Alice','Bob'])
+  } finally {scope.stop(); original.dataSet?.destroy(); other.dataSet?.destroy()}
 })

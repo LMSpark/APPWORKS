@@ -4,7 +4,7 @@
  * 边界：只服务 field-level/data-field 的 setup/runtime 组合，不直接声明页面配置，也不替代组件 props。
  * AI用途：需要理解 use html editor state 的响应式状态来源、值转换或事件副作用时，使用本模块定位实际运行规则。
  */
-import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
 import type { DataRow } from '@spark-appworks/spark-data'
 import type { Ref } from 'vue'
 import type { ValueRef } from '../../../../shared-types.js'
@@ -14,6 +14,8 @@ import { sanitizeRichTextHtml } from '../value/richTextHtmlPolicy.js'
 type UseHtmlEditorStateOptions = {
     /** editor Ref 字段。 */
 editorRef: Ref<HTMLElement | null>
+    /** 捕获视图、行和字段的当前绑定代次。 */
+captureBindingGuard: () => () => boolean
     /** field Value 字段。 */
 fieldValue: ValueRef<unknown>
     /** 是否 is Current Field Editable。 */
@@ -91,21 +93,30 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
    */
   const imageUploadPending = ref(0)
   const imageUploadError = ref('')
-  type ImageInsertion = Readonly<{file: File; baseline: string; surface: HTMLElement}>
+  type ImageInsertion = Readonly<{isCurrent: () => boolean; file: File; baseline: string; surface: HTMLElement}>
   const failedImage = shallowRef<ImageInsertion>()
   const canRetryImage = computed(() => failedImage.value !== undefined)
-  let active = true
-  onScopeDispose(() => {active = false})
   function reportImageState(): void {
     options.onImageUploadState?.({pending: imageUploadPending.value, error: imageUploadError.value})
   }
+  // 即使两次绑定的 HTML 完全一致，也要释放前一次编辑的草稿、重试与保存限制。
+  watch(options.captureBindingGuard, () => {
+    lastEmitted = undefined
+    sourceDraft.value = htmlValue.value
+    syncEditorSurface()
+    failedImage.value = undefined
+    if (!imageUploadPending.value && !imageUploadError.value) return
+    imageUploadPending.value = 0
+    imageUploadError.value = ''
+    reportImageState()
+  })
   function assertImageTarget(insertion: ImageInsertion): void {
-    if (!active || options.editorRef.value !== insertion.surface || sourceMode.value || !options.isCurrentFieldEditable.value
+    if (!insertion.isCurrent() || options.editorRef.value !== insertion.surface || sourceMode.value || !options.isCurrentFieldEditable.value
       || (htmlValue.value !== insertion.baseline && lastEmitted !== htmlValue.value)) throw new Error('原编辑字段已变化，图片未插入')
   }
   async function uploadImage(insertion: ImageInsertion): Promise<void> {
     const upload = options.readImageUploader?.()
-    if (!upload || imageUploadPending.value > 0) return
+    if (!insertion.isCurrent() || !upload || imageUploadPending.value > 0) return
     imageUploadPending.value++
     imageUploadError.value = ''
     reportImageState()
@@ -123,14 +134,16 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
       updateValue(insertion.surface.innerHTML + safeImage)
       failedImage.value = undefined
     } catch (error) {
-      if (active) {
+      if (insertion.isCurrent()) {
         if (confirmed && failedImage.value === insertion) failedImage.value = undefined
         if (!confirmed) failedImage.value ??= insertion
         imageUploadError.value = error instanceof Error ? error.message : String(error)
       }
     } finally {
-      imageUploadPending.value--
-      if (active) reportImageState()
+      if (insertion.isCurrent()) {
+        imageUploadPending.value--
+        reportImageState()
+      }
     }
   }
 
@@ -142,7 +155,7 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
       reportImageState()
       return
     }
-    await uploadImage({file, baseline: htmlValue.value, surface})
+    await uploadImage({file, isCurrent: options.captureBindingGuard(), baseline: htmlValue.value, surface})
   }
 
   function retryImage(): void {

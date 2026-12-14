@@ -129,6 +129,7 @@ const {
   getPlainTableValue,
 } = useHtmlEditorState({
   editorRef,
+  captureBindingGuard: permission.captureBindingGuard,
   fieldValue,
   isCurrentFieldEditable,
   syncValue,

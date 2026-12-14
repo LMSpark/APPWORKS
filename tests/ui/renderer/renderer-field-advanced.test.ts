@@ -247,6 +247,54 @@ describe('advanced renderer fields', async () => {
     expect(wrapper.text()).not.toContain('重试原图片')
   })
 
+  it('isolates image receipts across equal HTML fields even when the editor surface is reused', async () => {
+    const model = reactive({content: 'same', other: 'same'})
+    const completions: Array<(url: string) => void> = []
+    const props = reactive({field: 'content', imageUploader: () => new Promise<string>(resolve => completions.push(resolve))})
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, props)
+    const input = wrapper.get('input.html-editor-image-input')
+    Object.defineProperty(input.element, 'files', {value: [new File(['x'], 'a.png', {type: 'image/png'})]})
+    await input.trigger('change')
+    props.field = 'other'
+    await flushPromises()
+    await input.trigger('change')
+    completions[0]!('/old.png')
+    await flushPromises()
+    expect(model).toEqual({content: 'same', other: 'same'})
+    expect(completions).toHaveLength(2)
+    expect(wrapper.get('.toggle-source').attributes('disabled')).toBeDefined()
+    completions[1]!('/new.png')
+    await flushPromises()
+    expect(model.other).toContain('/new.png')
+    expect(model.content).toBe('same')
+    expect(wrapper.text()).not.toContain('重试原图片')
+  })
+
+  it('drops stale upload errors and retry files when switching away and back', async () => {
+    let rejectUpload!: (error: Error) => void
+    const props = reactive({field: 'content', imageUploader: () => new Promise<string>((_, reject) => {rejectUpload = reject})})
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, reactive({content: '', other: ''}), undefined, props)
+    const input = wrapper.get('input.html-editor-image-input')
+    Object.defineProperty(input.element, 'files', {value: [new File(['x'], 'a.png', {type: 'image/png'})]})
+    await input.trigger('change')
+    props.field = 'other'
+    await flushPromises()
+    props.field = 'content'
+    await flushPromises()
+    rejectUpload(Error('旧上传失败'))
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('旧上传失败')
+    expect(wrapper.text()).not.toContain('重试原图片')
+    await input.trigger('change')
+    rejectUpload(Error('本次失败'))
+    await flushPromises()
+    expect(wrapper.text()).toContain('重试原图片')
+    props.field = 'other'
+    await flushPromises()
+    expect(wrapper.text()).not.toContain('本次失败')
+    expect(wrapper.text()).not.toContain('重试原图片')
+  })
+
   it('does not insert a late image receipt after the original field is unmounted', async () => {
     const model = createEditableFieldModel('<p>Original</p>')
     let finish!: (path: string) => void

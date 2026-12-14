@@ -58,10 +58,11 @@ type CatalogRecoveryInput = Readonly<{
 }>
 /** 跳转前再次检查企业配置的默认应用是否仍有效的函数。 */
 type VerifyConfiguredDefault = () => void | Promise<void>
-type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
+type RelationSource = Readonly<{assertSourceCurrent: () => void; verifyRelation: () => Promise<void>}>
+type ProjectSelectionIntent = Readonly<{signal?: AbortSignal; verifyRelation?: RelationSource['verifyRelation']; verifyConfiguredDefault?: VerifyConfiguredDefault; assertCurrent(): void}>
 /** 按目标应用标识及当前调用条件确定首页的参数。 */
 type ApplicationHomeOptions = Readonly<{projectId: string} & (
-  {mode: 'push'; businessHomeOnly: boolean; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
+  ({mode: 'push'; businessHomeOnly: true} & RelationSource) | {mode: 'push'; businessHomeOnly: false; assertSourceCurrent: () => void} | {mode: 'replace'; verifyConfiguredDefault: VerifyConfiguredDefault}
 )>
 
 const catalogHome = buildApplicationPath({ projectId: APPLICATION_CATALOG_PROJECT_ID }, '/app-list')
@@ -84,6 +85,7 @@ type DefaultHomeIntent = {
   submission: RouteLocationPathRaw
   authenticationIsCurrent: () => boolean
   assertSourceCurrent?: () => void
+  verifyRelation?: RelationSource['verifyRelation']
   verifyConfiguredDefault?: VerifyConfiguredDefault
   origin?: RouteLocationNormalized
   home?: PreparedDefaultHome
@@ -123,10 +125,10 @@ export function pushApplicationHome(router: NavigationRouter, projectId: string,
 }
 
 /** 显式打开个人业务首页。来源读取证明仅在应用选择提交前使用。 */
-export function pushApplicationBusinessHome(router: NavigationRouter, projectId: string, assertSourceCurrent: () => void): ReturnType<Router['push']> {
+export function pushApplicationBusinessHome(router: NavigationRouter, projectId: string, source: RelationSource): ReturnType<Router['push']> {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('应用入口缺少正式路由守卫')
-  return guard.navigateApplicationHome({projectId, mode:'push', businessHomeOnly:true, assertSourceCurrent})
+  return guard.navigateApplicationHome({projectId, mode:'push', businessHomeOnly:true, assertSourceCurrent: source.assertSourceCurrent, verifyRelation: source.verifyRelation})
 }
 
 /** 协调企业会话、应用入口与页面切换，保留已提交路由供失败恢复。 */
@@ -293,6 +295,7 @@ export class ProjectNavigationGuard {
     const token = crypto.randomUUID()
     const submission = {path, query:{[defaultHomeIntentQuery]:token}}
     const request: DefaultHomeIntent = {path, token, from, submission, mode, businessHomeOnly:mode === 'replace' || options.businessHomeOnly,
+      ...(options.mode === 'push' && options.businessHomeOnly ? {verifyRelation: options.verifyRelation} : {}),
       ...(options.mode === 'push' ? {assertSourceCurrent: options.assertSourceCurrent} : {verifyConfiguredDefault: options.verifyConfiguredDefault}),
       authenticationIsCurrent:lowcodeApi.platform.captureAuthenticationScope()}
     this.defaultHomeIntent = request
@@ -591,6 +594,7 @@ export class ProjectNavigationGuard {
     if (projectId === APPLICATION_CATALOG_PROJECT_ID) return enterLowcodeApplicationCatalog()
     return activateLowcodeApplication(projectId, intent.signal, application => {
       assertSelection()
+      if (intent.verifyRelation) return intent.verifyRelation().then(assertSelection)
       if (!intent.verifyConfiguredDefault) return
       const issue = getDefaultApplicationStatusIssue(application)
       if (issue) throw Error(issue.landing)
@@ -625,6 +629,7 @@ export class ProjectNavigationGuard {
     try {
       const selection: ProjectSelectionIntent = {
         signal: intent.signal,
+        ...(defaultLanding?.verifyRelation ? {verifyRelation: defaultLanding.verifyRelation} : {}),
         ...(defaultLanding?.verifyConfiguredDefault ? {verifyConfiguredDefault: defaultLanding.verifyConfiguredDefault} : {}),
         assertCurrent() {intent.assertCurrent(); defaultLanding?.assertSourceCurrent?.()},
       }

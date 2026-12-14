@@ -75,7 +75,7 @@ describe('我的申请', () => {
     await open(MyPage, MY)
     await click('查看当前结果')
     await click('进入应用')
-    expect(openBusinessHome).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'APP-X', expect.any(Function))
+    expect(openBusinessHome).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'APP-X', {assertSourceCurrent: expect.any(Function), verifyRelation: expect.any(Function)})
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('当前应用不存在或无权访问')
     expect(http.saves).toHaveLength(0)
   })

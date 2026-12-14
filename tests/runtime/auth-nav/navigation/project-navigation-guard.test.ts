@@ -1255,7 +1255,7 @@ describe('enterprise default application business landing', () => {
     })
     const path = `/audit?${SYSTEM_PAGE_NAVIGATION_ID_QUERY}=audit`
     setReadBusinessHomeCandidates(tree => tree.projectId === 'APP-B' ? [{nodeId:'audit',path}] : [])
-    await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+    await pushApplicationBusinessHome(router, 'APP-B', {assertSourceCurrent: () => undefined, verifyRelation: async () => undefined})
     expect(router.currentRoute.value.fullPath).toBe(`/apps/APP-B${path}`)
     expect(router.currentRoute.value.meta['nodeId']).toBe('audit')
     expect(reportRecovery).not.toHaveBeenCalled()
@@ -1271,7 +1271,7 @@ describe('enterprise default application business landing', () => {
     await router.push('/about')
     const wrapper = mount(RouterView, {global:{plugins:[router]}})
     try {
-      await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+      await pushApplicationBusinessHome(router, 'APP-B', {assertSourceCurrent: () => undefined, verifyRelation: async () => undefined})
       expect(router.currentRoute.value.fullPath).toBe('/apps/APP-B/__page/SECOND?scenarioId=SCENE')
       const current = dynamic.getPageRuntime(router.currentRoute.value)
       expect(current?.isLoaded).toBe(true)
@@ -1288,7 +1288,7 @@ describe('enterprise default application business landing', () => {
     const {router, reportRecovery} = await openLogin()
     await router.push('/apps/APP-A/dashboard')
     const origin = router.currentRoute.value.fullPath
-    await pushApplicationBusinessHome(router, 'APP-B', () => undefined)
+    await pushApplicationBusinessHome(router, 'APP-B', {assertSourceCurrent: () => undefined, verifyRelation: async () => undefined})
     expect(router.currentRoute.value.fullPath).toBe(origin)
     expect(testState.principal?.applicationId).toBe('APP-A')
     expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
@@ -1296,7 +1296,7 @@ describe('enterprise default application business landing', () => {
     }))
   })
 
-  it('checks the source application relation again before selecting the application after a delayed catalog read', async () => {
+  it.each(['local', 'revoked'])('checks the source after a delayed catalog read (%s)', async mode => {
     const {router} = await openLogin()
     await router.push('/apps/APP-A/dashboard')
     const origin = router.currentRoute.value.fullPath
@@ -1307,13 +1307,13 @@ describe('enterprise default application business landing', () => {
       return activate(project, signal, beforeCommit)
     }
     let current = true
-    const opening = pushApplicationBusinessHome(router, 'APP-B', () => {
-      if (!current) throw Error('原申请读取已失效')
+    const opening = pushApplicationBusinessHome(router, 'APP-B', {
+      assertSourceCurrent() {if (!current && mode === 'local') throw Error('原申请读取已失效')},
+      async verifyRelation() {if (!current) throw Error('原申请已撤销')},
     })
     await started.promise
-    current = false
-    held.resolve()
-    await expect(opening).rejects.toThrow('原申请读取已失效')
+    current = false; held.resolve()
+    await expect(opening).rejects.toThrow(mode === 'local' ? '原申请读取已失效' : '原申请已撤销')
     expect(router.currentRoute.value.fullPath).toBe(origin)
     expect(testState.principal?.applicationId).toBe('APP-A')
   })

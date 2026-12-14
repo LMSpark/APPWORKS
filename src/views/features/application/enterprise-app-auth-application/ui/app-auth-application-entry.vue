@@ -62,13 +62,19 @@ async function enter(): Promise<void> {
   error.value = ''
   try {
     const entry = captureEntry(props.view)
-    const status = await readAppAuthRelation(props.view, entry.query, read => read.status)
-    entry.assertCurrent()
-    if (status !== 'ACTIVE') {
-      emit('inactive', '原申请关系当前未生效，请重新查看申请结果')
-      return
+    // 先拦截已失效的入口，目录加载后在原会话仍有效时再次核对。
+    const verifyRelation = async () => {
+      entry.assertCurrent()
+      const status = await readAppAuthRelation(props.view, entry.query, read => read.status)
+      entry.assertCurrent()
+      if (status !== 'ACTIVE') {
+        const message = '原申请关系当前未生效，请重新查看申请结果'
+        emit('inactive', message)
+        throw Error(message)
+      }
     }
-    const failure = await pushApplicationBusinessHome(router, entry.appId, entry.assertCurrent)
+    await verifyRelation()
+    const failure = await pushApplicationBusinessHome(router, entry.appId, {assertSourceCurrent: entry.assertCurrent, verifyRelation})
     if (!active || activation !== originalActivation || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
     if (failure || !isCommittedApplicationPage(router.currentRoute.value, entry.appId)) {
       throw Error('未打开当前用户获准的应用业务首页')

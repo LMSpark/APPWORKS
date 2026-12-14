@@ -96,7 +96,7 @@ import '@vue-flow/core/dist/theme-default.css'
 type GraphFlowNodeData = Pick<GraphCanvasNode, 'title' | 'description' | 'caption' | 'badge'>
 type GraphFlowEdgeData = Readonly<{ pointsList?: readonly GraphCanvasPoint[]; lineType?: GraphCanvasEdge['lineType']; controlled?: boolean }>
 /** 正在拖动的控制点；只属于发起时的投影版本。 */
-type ControlPointDrag = {contextKey: string; id: string; index: number; clientX: number; clientY: number; zoom: number; points: GraphCanvasPoint[]}
+type ControlPointDrag = {pointerId: number; contextKey: string; id: string; index: number; clientX: number; clientY: number; zoom: number; points: GraphCanvasPoint[]}
 /** 节点拖动时同步移动的连线路径。 */
 type MovedEdge = {
   /** 当前图内的关系绘图身份。 */
@@ -285,33 +285,41 @@ function removeControlPoint(id: string, index: number): void {
 }
 function moveControlPoint(event: PointerEvent): void {
   const drag = controlPointDrag
-  if (!drag || drag.contextKey !== props.contextKey) return
+  if (!drag || event.pointerId !== drag.pointerId || drag.contextKey !== props.contextKey) return
   const start = drag.points[drag.index]
   if (!start) return
   const points = drag.points.map(point => ({...point}))
   points[drag.index] = {x: Math.round(start.x + (event.clientX - drag.clientX) / drag.zoom), y: Math.round(start.y + (event.clientY - drag.clientY) / drag.zoom)}
   controlPointPreview.value = {id: drag.id, points}
 }
-function stopControlPointDrag(): void {
+function clearControlPointDrag(): void {
   window.removeEventListener('pointermove', moveControlPoint)
-  const drag = controlPointDrag, preview = controlPointPreview.value
+  window.removeEventListener('pointerup', stopControlPointDrag)
+  window.removeEventListener('pointercancel', stopControlPointDrag)
+  window.removeEventListener('blur', clearControlPointDrag)
   controlPointDrag = null
   controlPointPreview.value = null
-  if (!drag || drag.contextKey !== props.contextKey || preview?.id !== drag.id) return
+}
+function stopControlPointDrag(event: PointerEvent): void {
+  const drag = controlPointDrag, preview = controlPointPreview.value
+  if (!drag || event.pointerId !== drag.pointerId) return
+  clearControlPointDrag()
+  if (event.type === 'pointercancel') return
+  if (drag.contextKey !== props.contextKey || preview?.id !== drag.id) return
   if (preview.points.every((point, index) => point.x === drag.points[index]?.x && point.y === drag.points[index]?.y)) return
   emitPath(drag.id, preview.points)
 }
 function startControlPointDrag(event: PointerEvent, id: string, index: number): void {
-  if (!props.contextKey || !pathEditable(id)) return
-  controlPointDrag = {contextKey: props.contextKey, id, index, clientX: event.clientX, clientY: event.clientY,
+  if (controlPointDrag || !props.contextKey || !pathEditable(id)) return
+  controlPointDrag = {pointerId: event.pointerId, contextKey: props.contextKey, id, index, clientX: event.clientX, clientY: event.clientY,
     zoom: flow.getViewport().zoom || 1, points: controlPointsOf(id).map(point => ({...point}))}
   window.addEventListener('pointermove', moveControlPoint)
-  window.addEventListener('pointerup', stopControlPointDrag, {once: true})
+  // 多画布共用窗口，其他指针抬起时仍需保留本次拖动的监听。
+  window.addEventListener('pointerup', stopControlPointDrag)
+  window.addEventListener('pointercancel', stopControlPointDrag)
+  window.addEventListener('blur', clearControlPointDrag)
 }
-onBeforeUnmount(() => {
-  window.removeEventListener('pointermove', moveControlPoint)
-  window.removeEventListener('pointerup', stopControlPointDrag)
-})
+onBeforeUnmount(clearControlPointDrag)
 
 const graphCanFit = computed(() => {
   const dimensions = flow.dimensions.value
@@ -382,8 +390,7 @@ const flowEdges = computed<Edge<GraphFlowEdgeData>[]>(() => props.edges.map(edge
 watch(() => [props.contextKey, props.disabled], () => {
   dragStart = null
   previewEdges.value = null
-  controlPointDrag = null
-  controlPointPreview.value = null
+  clearControlPointDrag()
   // Both endpoints and edges carry the binding revision. VueFlow may pause
   // either prop watcher during an interaction; restore nodes before edges.
   flow.setNodes(flowNodes.value)

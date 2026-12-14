@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-15 第 425 批（05-01-02，本地验证）。[图画布](../../packages/spark-component/src/components/containers/data-views/RendererGraph/GraphCanvas.vue#L286)按实例记录发起拖动的指针，仅原指针可更新与结束。取消、失焦、切换绑定和卸载清理监听与预览。[双实例同键连线](../../tests/ui/renderer/renderer-graph.test.ts#L715)先复现左侧预览 230 被右侧覆盖成 250，修后分别保持 230、250，左侧提交一次路径事件，右侧取消未派发，再次拖动独立成功。未涉及业务保存，正式跨企业与跨应用验收仍待取证。
+
 2026-12-15 第 424 批（05-01-01，本地验证）。运行时与[消费者检查](../../scripts/component-consumers.ts#L153)共用[登记解析](../../src/registries/vue-pages-config.ts#L53)。[多入口测试](../../tests/scripts/component-consumers.test.ts#L62)保留隐藏页和身份宿主，来源缺失或宿主错误中止。r-section 退役检查退出 2，62 个登记入口直接命中 41、间接 9，含隐藏 21、指定宿主 5。待核 10 与已命中重叠 7，动态选择仍需核实，未放行退役。
 
 2026-12-15 第 423 批（05-01-01，本地验证）。[导出链](../../scripts/lib/component-source-references.ts#L60)跟踪本地导入转发和来源一致的星号转发，[加载器](../../scripts/lib/component-source-references.ts#L96)识别直接返回固定路径的函数与对象式 loader。[对照](../../tests/scripts/component-consumers.test.ts#L174)核歧义、循环、缺失、同名遮蔽与运行时覆盖。r-section 复扫仍为 41 配置、71 直接、12 间接、19 动态。按源码路径与[页面登记](../../config/navigation/vue-pages.json)对账，62 条中 50 条命中，含 21 条隐藏、5 条借用宿主身份。[运行时加载](../../src/registries/vue-page-registry.ts#L101)单列待核。未验线上启用或授权。

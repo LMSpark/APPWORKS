@@ -434,8 +434,9 @@ export class PageRuntimePool {
       receipt?.assertCurrent()
       publication?.assertCurrent()
     }
+    const isGenerationCurrent = (generation: number) => !runtime.destroyed && runtime.generation === generation
     const assertGenerationCurrent = (generation: number): void => {
-      if (runtime.destroyed || runtime.generation !== generation) throw new Error('PAGE_RUNTIME_STALE: 页面装配已失效')
+      if (!isGenerationCurrent(generation)) throw new Error('PAGE_RUNTIME_STALE: 页面装配已失效')
     }
     const readPublishedProof = async () => {
       assertCallCurrent()
@@ -476,15 +477,15 @@ export class PageRuntimePool {
         || manifest.scenarioIds.some(id => !call.ids.includes(id))) {
         throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: manifest 场景集合不一致')
       }
-      if (proof.receipt) this.observeManifest(projectId, pageId, proof.publication)
+      this.observeManifest(projectId, pageId, proof.publication)
       return proof.publication
     }
 
     async function checkLatestPublication(): Promise<PublicationCheck> {
       if (runtime.destroyed || !runtime.isLoaded) return undefined
+      const generation = runtime.generation
       try {
         assertSourceCurrent()
-        const generation = runtime.generation
         const source = runtime.source
         const originalFile = publication?.manifestFile
         const latest = acceptPublishedProof(await readPublishedProof(), generation)
@@ -496,12 +497,13 @@ export class PageRuntimePool {
         runtime.markConfigPending()
         return 'updated'
       } catch (cause) {
+        if (!isGenerationCurrent(generation)) return undefined
         if (cause instanceof PageNavigationReceiptError && cause.receipt.unavailableForLanding) {
-          unavailableGeneration = runtime.generation
+          unavailableGeneration = generation
           return 'unavailable'
         }
         if (cause instanceof PagePublicationSnapshotConflictError) {
-          conflictGeneration = runtime.generation
+          conflictGeneration = generation
           return 'conflict'
         }
         return undefined
@@ -519,11 +521,11 @@ export class PageRuntimePool {
       const check = {generation, requested: true, result: Promise.resolve().then(async (): Promise<PublicationCheck> => {
         let result: PublicationCheck
         try {
-          while (check.requested && !runtime.destroyed && runtime.generation === generation) {
+          while (check.requested && isGenerationCurrent(generation)) {
             check.requested = false
             result = await checkLatestPublication() ?? result
           }
-          return !runtime.destroyed && runtime.generation === generation ? result : undefined
+          return isGenerationCurrent(generation) ? result : undefined
         } finally {
           if (publicationCheck === check) publicationCheck = undefined
         }
@@ -750,8 +752,7 @@ export class PageRuntimePool {
         })
       } }))
     return { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
-      ...(published && this.options.resolvePageNavigationReceipt ? {checkPublication} : {}),
-      ...(published ? {isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
+      ...(published ? {checkPublication, isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
         if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
       }} : {}),
       ...(prepared || published ? {assertCurrent: assertSourceCurrent} : {}) }

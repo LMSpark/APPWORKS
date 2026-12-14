@@ -323,30 +323,32 @@ it.each(['valid','digest','file','binding','version','revision'])('checks all em
   } finally {pool.disposePageRuntimes()}
 })
 
-it('checks the reloaded publication without waiting for a previous generation notice', async () => {
+it.each(['receipt', 'manifest'])('%s checks the reloaded publication without waiting for a previous generation notice', async kind => {
   const ready = async (revision: string) => ({state: 'READY' as const, files,
     publication: await proof(revision, () => {}), assertCurrent: () => {}})
   let release = () => {}
   const delayed = new Promise<void>(resolve => {release = resolve})
-  const resolvePageNavigationReceipt = vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+  const read = vi.fn<() => ReturnType<typeof ready>>()
     .mockResolvedValueOnce(await ready('release-1'))
     .mockImplementationOnce(async () => {await delayed; return ready('release-1')})
     .mockResolvedValueOnce(await ready('release-2'))
     .mockResolvedValueOnce(await ready('release-3'))
     .mockResolvedValueOnce(await ready('release-3'))
-  const {runtime, pool, route} = await openTool({resolvePageNavigationReceipt,
+  const {runtime, pool, route} = await openTool({
+    ...(kind === 'receipt' ? {resolvePageNavigationReceipt: read}
+      : {resolvePagePublication: async () => (await read()).publication}),
     loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
   })
   try {
     await runtime.load()
     const original = runtime.getDataSet('SCENE')
     const oldNotice = pool.checkPublishedPageConfiguration(route, 'TOOL')
-    await vi.waitFor(() => expect(resolvePageNavigationReceipt).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2))
     await runtime.reload()
     expect(original?.destroyed).toBe(true)
     const second = runtime.getDataSet('SCENE')
     const newNotice = pool.checkPublishedPageConfiguration(route, 'TOOL')
-    await vi.waitFor(() => expect(resolvePageNavigationReceipt).toHaveBeenCalledTimes(4))
+    await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(4))
     await expect(newNotice).resolves.toBe('updated')
     release()
     await expect(oldNotice).resolves.toBeUndefined()
@@ -358,6 +360,28 @@ it('checks the reloaded publication without waiting for a previous generation no
     expect(runtime.source.publicationRef).toBe('release-3')
     expect(runtime.configPending).toBe(false)
   } finally {release(); pool.disposePageRuntimes()}
+})
+
+it('keeps a contradictory manifest version in conflict on later notices', async () => {
+  const manifestFile = {version: 1, canonicalPublicationRef: 'file-1', authenticationIsCurrent: () => true}
+  const first = {...await proof('first', () => {}), manifestFile}
+  const changed = {...await proof('changed', () => {}), manifestFile}
+  const resolvePagePublication = vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(first)
+    .mockResolvedValueOnce(changed).mockResolvedValue(first)
+  const {runtime, pool, route} = await openTool({resolvePagePublication,
+    loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
+  })
+  try {
+    await runtime.load()
+    const original = runtime.getDataSet('SCENE')
+    await expect(pool.checkPublishedPageConfiguration(route, 'OTHER')).resolves.toBeUndefined()
+    expect(resolvePagePublication).toHaveBeenCalledTimes(1)
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('current')
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('conflict')
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('conflict')
+    expect(runtime.getDataSet('SCENE')).toBe(original)
+    expect(runtime.configPending).toBe(false)
+  } finally {pool.disposePageRuntimes()}
 })
 
 it('keeps newer assembled data when the previous receipt recheck settles after reload', async () => {

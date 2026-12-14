@@ -37,10 +37,12 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 189](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L189-L199)、[application-create-main.ts 29](../../src/views/features/application/application-manager/model/application-create-main.ts#L29-L35)、[application-owner-relation.ts 26](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L26) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 189](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L189-L199)、[application-create-main.ts 45](../../src/views/features/application/application-manager/model/application-create-main.ts#L45-L51)、[application-owner-relation.ts 26](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L26) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [03-01-02](#03-01-02) 应用配置 | 策划补充 | 部分 | [project-settings.ts 62](../../src/services/project/project-settings.ts#L62-L67)、[enterprise-config-readback.ts 106](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L106) | 能定位本地界面偏好和企业配置，尚不能证明应用共用配置与企业差异项的正式合成 | 按业务决定补作用范围、优先级及生效版本，验证未设、显式空、零和 false，禁止本地偏好冒充正式应用配置 | — |
 
 ## 验收标准
+
+2026-12-14 第 303 批（03-01-01，本地验证）。[主记录回读](../../src/views/features/application/application-manager/model/application-create-main.ts#L67)按原提交核创建人、创建企业、状态和导航输入。[四项差异](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L668)分别阻止负责人、默认数据库与导航根写入，只读重核通过后再单独保存依附记录。登记状态不证明任一使用企业已启用该版本。
 
 建设人按原登记取得正式应用。两家企业分别核版本、配置与可用性，按实际改变的定义说明旧记录、共享引用和在办事项怎样接续。
 

@@ -665,13 +665,17 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('新增应用系统')
   })
 
-  it('keeps companion writes closed until the confirmed main record can be read back by its original key', async () => {
+  it.each([
+    ['AppDesc', '另一个主记录简称'],
+    ['EntId', 'ENT-2'],
+    ['CreateUser', 'USER-2'],
+    ['AppType', '6'],
+  ])('keeps companion writes closed when the original application key returns a different %s', async (field, value) => {
     const {view} = await open()
     await fillCreate(view)
-    const staleMain = '另一个主记录简称'
     http.amendReadResult = (table, response) => {
       if (table === 'Base_AppSystemList' && http.saves.length === 1 && Array.isArray(response['Items']) && response['Items'].length === 1) {
-        Object.assign(response['Items'][0], {AppDesc: staleMain})
+        Object.assign(response['Items'][0], {[field]: value})
       }
     }
     await click('保存')

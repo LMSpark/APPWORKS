@@ -1,20 +1,36 @@
 /**
  * @module app:views/features/application/application-manager/model/application-create-main
- * 职责：沿原正式主表证明新应用记录及用于导航根的已提交值。
+ * 应用管理员提交新增后，按原应用键核对创建归属、登记状态和导航根输入。只有主表回执与独立查询一致，才允许继续登记负责人、默认数据库与导航根。
  * 边界：回读使用同表独立视图，保留弹窗中的后来编辑，失败时由原创建入口重试读取。
  */
 import type {DataRow, DataView, DataSetSaveChangesViewResult, DataSetSaveJournal} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
-const fields = ['AppName', 'AppDesc', 'Memo', 'WebUrl', 'EntId'] as const
-export type ApplicationCreateMain = Readonly<Record<typeof fields[number], string>>
+const fields = ['AppName', 'AppDesc', 'Memo', 'WebUrl', 'EntId', 'CreateUser', 'AppType'] as const
+export type ApplicationCreateMain = Readonly<{
+  /** 登记全名，供导航根使用。 */
+  AppName: string
+  /** 登记简称，供导航标题和未填备注时使用。 */
+  AppDesc: string
+  /** 创建时提交的备注，保留空值。 */
+  Memo: string
+  /** 新应用的站点运行路径。 */
+  WebUrl: string
+  /** 创建应用的企业，不能据此推断使用企业或生产数据归属。 */
+  EntId: string
+  /** 主记录的原创建人，与后续指定的负责人分开核对。 */
+  CreateUser: string
+  /** 本次登记的应用状态码，不能证明企业已启用某个版本。 */
+  AppType: string
+}>
 
 export function applicationCreateMain(row: Readonly<DataRow> | null | undefined): ApplicationCreateMain {
   function text(field: typeof fields[number]): string {
     const value = row?.[field]
     return typeof value === 'string' ? value.trim() : ''
   }
-  return {AppName: text('AppName'), AppDesc: text('AppDesc'), Memo: text('Memo'), WebUrl: text('WebUrl'), EntId: text('EntId')}
+  return {AppName: text('AppName'), AppDesc: text('AppDesc'), Memo: text('Memo'), WebUrl: text('WebUrl'), EntId: text('EntId'),
+    CreateUser: text('CreateUser'), AppType: text('AppType')}
 }
 
 export function confirmsApplicationCreate(input: Readonly<{

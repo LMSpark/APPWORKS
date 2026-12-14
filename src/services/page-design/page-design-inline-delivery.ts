@@ -119,6 +119,7 @@ function createPageDesignDeliveryPort(
       if(targetNames.length>0&&savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave 缺少当前活跃 DataView owner')
       if(targetNames.length>0&&!page.isLoaded)throw new Error('PAGE_DESIGN_REQUEST_MISMATCH: AI交付页面未就绪')
       const fileSaves: Array<() => Promise<void>> = []
+      const dispatched = new Set<PageToolFileName>()
       const fileFollowUpErrors: string[] = []
       if(targetNames.length>0){
         if(savePageFile===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_DATAVIEW_REQUIRED: AI autoSave owner缺失')
@@ -134,6 +135,7 @@ function createPageDesignDeliveryPort(
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)
             }
             const call = Object.freeze({pageId, name, text})
+            dispatched.add(name)
             const outcome = await savePageFile(call)
             const receipt = outcome?.call === call ? outcome.receipt : undefined
             const item = receipt?.viewResults[0]
@@ -204,10 +206,22 @@ function createPageDesignDeliveryPort(
       const remaining: string[] = targetNames.filter((name, index) => files[index]?.status === 'fulfilled' && remainingFiles.has(name))
       if (sceneOutcome?.state === 'confirmed' && scenePending && scenarioId) remaining.push(scenarioId)
       if (remaining.length) errors.push(`本轮提交已确认，仍有修改待保存：${remaining.join('、')}`)
+      const confirmed = targetNames.filter((_, index) => files[index]?.status === 'fulfilled')
+      const unresolved = targetNames.filter((name, index) => dispatched.has(name) && files[index]?.status !== 'fulfilled')
+      const notDispatched = targetNames.filter(name => !dispatched.has(name))
+      if (errors.length && targetNames.length) {
+        const summary = [requestId ? `原请求 ${requestId}` : `页面 ${pageId}`]
+        if (confirmed.length) summary.push(`已确认：${confirmed.join('、')}`)
+        if (unresolved.length) summary.push(`待核：${unresolved.join('、')}，请核对原次，勿重复提交`)
+        if (notDispatched.length) summary.push(`未调用保存：${notDispatched.join('、')}`)
+        errors.unshift(summary.join('；'))
+      }
       return {
         mode: options.mode,
         status: errors.length === 0 ? 'saved' : 'failed',
         ...(scenarioBatchId === undefined ? {} : { scenarioBatchId }),
+        ...(requestId === undefined ? {} : { requestId }),
+        ...(targetNames.length ? { fileSettlement: { confirmed, unresolved, notDispatched } } : {}),
         artifacts,
         ...(errors.length === 0 ? {} : { message: errors.join('\n') }),
       }

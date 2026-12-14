@@ -187,7 +187,12 @@ describe('pageDesign inline delivery',()=>{
       const script=await owner.bind('script.js'),style=await owner.bind('style.css')
       owner.page.setFileText('script.js','new script');owner.page.setFileText('style.css','new style')
       const result=await createPageDesignInlineDeliveryPort({autoSave:true})
-        .save({editor:owner.workspace,pageId:'PAGE',savePageFile:owner.savePageFile})
+        .save({editor:owner.workspace,pageId:'PAGE',requestId:'partial-1',savePageFile:owner.savePageFile})
+      const confirmed = failedName === 'script.js' ? 'style.css' : 'script.js'
+      expect(result).toMatchObject({requestId: 'partial-1', fileSettlement: {confirmed: [confirmed], unresolved: [failedName], notDispatched: []}})
+      expect(result.message).toContain('partial-1')
+      expect(result.message).toContain(`已确认：${confirmed}`)
+      expect(result.message).toContain(`待核：${failedName}`)
       expect(result).toMatchObject({status:'failed',artifacts:[
         {kind:'page-file',name:'script.js',status:failedName==='script.js'?'dirty':'saved'},
         {kind:'page-file',name:'style.css',status:failedName==='style.css'?'dirty':'saved'},
@@ -360,6 +365,11 @@ describe('pageDesign inline delivery',()=>{
       owner.page.setFileText('script.js','next edit')
       release()
       const first=await saving
+      expect(first).toMatchObject({
+        fileSettlement: {confirmed: ['script.js'], unresolved: [], notDispatched: []},
+        artifacts: [{kind: 'page-file', name: 'script.js', status: 'dirty'}],
+      })
+      expect(first.message).not.toContain('待核：script.js')
       const id=view.getPkKey(view.currentRow!)!
       expect(first.status).toBe('failed')
       expect(owner.uploads).toHaveBeenCalledOnce()
@@ -420,6 +430,7 @@ describe('pageDesign inline delivery',()=>{
       if (mode === 'rebind') owner.page.bindFileDataView('style.css', style)
       release()
       expect(await saving).toMatchObject({status: 'failed', message: expect.stringContaining('PAGE_DESIGN_FILE_CHANGED'),
+        fileSettlement: {confirmed: ['script.js'], unresolved: [], notDispatched: ['style.css']},
         artifacts: [{kind: 'page-file', name: 'script.js', status: 'saved'}, {kind: 'page-file', name: 'style.css', status: 'dirty'}]})
       expect(owner.uploads.mock.calls.map(([call]) => call.fileName)).toEqual(['script.js'])
       expect(owner.files.get('APP/PAGE/style.css')).toBe('base')

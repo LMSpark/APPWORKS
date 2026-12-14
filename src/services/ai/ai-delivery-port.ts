@@ -32,6 +32,12 @@ export type AiDeliveryResult = Readonly<{
   status: 'saved' | 'skipped' | 'rolledBack' | 'failed'
   /** 涉及的交付产物列表。 */
   artifacts: readonly AiDeliveryArtifact[]
+  /** 原次文件按宿主保存回调和有效回执分组，独立于当前草稿。待核项不能直接重发。 */
+  fileSettlement?: Readonly<{
+    confirmed: readonly string[]
+    unresolved: readonly string[]
+    notDispatched: readonly string[]
+  }>
   /** 可选的状态描述或错误信息。 */
   message?: string
 }>

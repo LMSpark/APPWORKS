@@ -677,7 +677,7 @@ describe('query-backed pending change discard', () => {
 
 type FieldQueryMode = 'message' | 'mixed' | 'required' | 'empty' | 'default' | 'deny' | 'visible-readonly' | 'deny-when-system-key'
 
-async function createMessageDataView(mode: FieldQueryMode = 'message') {
+async function createMessageDataView(mode: FieldQueryMode = 'message', trim?: 'reject' | 'normalize') {
   const editable = mode === 'mixed' || mode === 'required'
   const policy = mode === 'deny' || mode === 'visible-readonly' || mode === 'deny-when-system-key' ? mode : undefined
   const permissions = mode === 'empty' ? {} : mode === 'required'
@@ -687,7 +687,8 @@ async function createMessageDataView(mode: FieldQueryMode = 'message') {
     Users: { tableName: 'Users', modelBinding: { modelId: 'MODEL', modelName: 'Users' },
       columns: [
         { name: 'id', type: 'number', isPrimaryKey: true },
-        { name: 'name', type: 'string' }, { name: 'secret', type: 'string' },
+        { name: 'name', type: 'string', ...(trim ? {trim, label:'工单名称'} : {}),
+          ...(trim === 'normalize' ? {pattern:'^[a-z]+$',maxLength:9} : {}) }, { name: 'secret', type: 'string' },
         { name: 'mobile', type: 'string' }, { name: 'count', type: 'number' }, { name: 'active', type: 'boolean' },
       ], views: { default: {} },
     },
@@ -1306,9 +1307,11 @@ describe('formal field input policy',()=>{
       } finally {wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
     })
 
-  it('keeps false and the invalid draft until the required text is corrected',async()=>{
+  it.each([undefined,'reject','normalize'] as const)('keeps false and the invalid draft until the required text is corrected (trim=%s)',async trim=>{
+    const invalid = trim === 'reject' ? ' padded ' : trim === 'normalize' ? '   ' : ''
+    const corrected = trim === 'normalize' ? ' corrected ' : 'corrected'
     const browser = await browserFormPlugin()
-    const {dataSet,view,requests} = await createMessageDataView('required')
+    const {dataSet,view,requests} = await createMessageDataView('required', trim)
     const service = createPageService()
     const edit = vi.spyOn(view,'editRowById')
     const wrapper = mountWithPageDataSet(RendererForm,{dataSet,props:{dataViewKey:'Users@default'},
@@ -1325,20 +1328,21 @@ describe('formal field input policy',()=>{
       const checkbox = wrapper.getComponent({name:'ElCheckbox'})
       expect(checkbox.props('modelValue')).toBe(true)
       checkbox.vm.$emit('update:modelValue',false)
-      await input.setValue('')
+      await input.setValue(invalid)
       await flushPromises()
-      expect(wrapper.getComponent({name:'ElForm'}).props('model')).toMatchObject({name:'',active:false})
+      expect(wrapper.getComponent({name:'ElForm'}).props('model')).toMatchObject({name:invalid,active:false})
       expect(wrapper.getComponent({name:'ElFormItem'}).props('prop')).toBe('name')
       await wrapper.get('button').trigger('click')
       await flushPromises()
       expect(edit).not.toHaveBeenCalled()
       expect(requests).not.toHaveBeenCalled()
-      expect(view.getEditingPatch(1)).toEqual({active:false,name:''})
+      expect(view.getEditingPatch(1)).toEqual({active:false,name:invalid})
       await vi.waitFor(()=>expect(wrapper.get('.el-form-item__error').text()).toContain('工单名称'))
       expect(service.showMessage).toHaveBeenCalledWith('请先修正表单校验错误','warning')
-      await input.setValue('corrected')
+      if (trim) expect(wrapper.get('.el-form-item__error').text()).toContain(trim === 'reject' ? '首尾空白' : '必填')
+      await input.setValue(corrected)
       await wrapper.get('button').trigger('click')
-      await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{active:false,name:'corrected'}))
+      await vi.waitFor(()=>expect(edit).toHaveBeenCalledExactlyOnceWith(1,{active:false,name:corrected}))
       await vi.waitFor(()=>expect(wrapper.find('.el-form-item__error').exists()).toBe(false))
       await expect(dataSet.saveChanges()).rejects.toThrow('fixture transport stopped')
       expect(requests).toHaveBeenCalledTimes(1)

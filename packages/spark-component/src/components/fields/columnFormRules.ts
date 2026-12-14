@@ -17,6 +17,8 @@ import { extractColumnRules } from '@spark-appworks/spark-data'
 
 /** 渲染层 FormItemRule 最小子集（避免引入具体实现类型依赖） */
 export type FormItemRule = {
+    /** 仅转换校验副本，保存前的正式写回由 DataView 执行。 */
+    transform?: (value: unknown) => unknown
     /** 是否必填。 */
 required?: boolean
     /** 用户可读消息。 */
@@ -51,7 +53,25 @@ export function toElFormRules(rules: ColumnValidationRule[]): FormItemRule[] {
  * @returns Element Plus 表单验证规则数组
  */
 export function columnToFormRules(column: DataColumn): FormItemRule[] {
-  return toElFormRules(extractColumnRules(column))
+  const rules = toElFormRules(extractColumnRules(column))
+  // async-validator 将转换后的副本交给后续规则，包括原查询追加的必填条件。
+  if (column.trim === 'normalize') {
+    rules.unshift({
+      transform: value => typeof value === 'string' ? value.trim() : value,
+      validator: (_rule, _value, done) => done(),
+      trigger: 'blur',
+    })
+  } else if (column.trim === 'reject') {
+    rules.unshift({
+      validator: (_rule, value, done) => {
+        if (typeof value === 'string' && value !== value.trim()) {
+          done(new Error(`${column.label ?? column.name}不能包含首尾空白`))
+        } else done()
+      },
+      trigger: 'blur',
+    })
+  }
+  return rules
 }
 
 function convertRule(rule: ColumnValidationRule): FormItemRule {

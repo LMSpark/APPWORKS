@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {mount,flushPromises,config} from '@vue/test-utils'
-import {defineComponent,h,shallowReactive} from 'vue'
+import {defineComponent,h,KeepAlive,ref,shallowReactive} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet,type DataRow} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -22,15 +22,15 @@ async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolea
  const mirror=shallowReactive<DataRow>({});syncReactiveRow(mirror,options.empty?null:nativeRow,options.local?{}:{sourceRow:options.empty?null:nativeRow})
  const itemRow=options.local?mirror:options.empty?undefined:nativeRow
  const runtime=new PageRuntime({pageId:'callback',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
- const click=vi.fn(),warn=vi.fn(),Host=defineComponent({setup(){
+ const active=ref(true),click=vi.fn(),warn=vi.fn(),Host=defineComponent({setup(){
   const {sparkProvide}=useSparkComponent({type:'callback-host'})
   sparkProvide(PAGE_RUNTIME,runtime);if(!options.local)sparkProvide(DATA_SOURCE,view);sparkProvide(DATA_ROW,mirror)
   sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
   const button=()=>h(RendererButton,{label:'Run',onClick:click,...(options.state?{[options.state]:true}:{}),...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
-  return()=>options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)
+  return()=>h(KeepAlive,null,()=>active.value?(options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)):null)
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
- return{wrapper,view,other,mirror,click,warn,nativeRow}
+ return{active,wrapper,view,other,mirror,click,warn,nativeRow}
 }
 it.each([false,true])('passes the native row rather than its render mirror, keyless=%s',async keyless=>{
  const f=await fixture({keyless});await f.wrapper.get('button').trigger('click')
@@ -72,15 +72,31 @@ it('rejects repeat dispatch before the next render, releases after settlement an
   dispatch()
   expect(first.click).toHaveBeenCalledTimes(1)
   await flushPromises()
+  expect(button.props('loading')).toBe(true)
   expect(first.wrapper.get('button').attributes('disabled')).toBeDefined()
   dispatch()
   await second.wrapper.get('button').trigger('click')
   expect(second.click).toHaveBeenCalledTimes(1)
   expect(first.click).toHaveBeenCalledTimes(1)
  } finally {resume();await flushPromises()}
+ expect(button.props('loading')).toBe(false)
  expect(first.wrapper.get('button').attributes('disabled')).toBeUndefined()
  dispatch()
  expect(first.click).toHaveBeenCalledTimes(2)
+})
+
+it('ignores callbacks from a deactivated button even after reactivation',async()=>{
+ const f=await fixture()
+ const stale:unknown=f.wrapper.getComponent({name:'ElButton'}).vm.$.vnode.props?.['onClick']
+ if(typeof stale!=='function')throw Error('missing button listener')
+ f.active.value=false;await flushPromises()
+ await stale(new MouseEvent('click'))
+ expect(f.click).not.toHaveBeenCalled()
+ f.active.value=true;await flushPromises()
+ await stale(new MouseEvent('click'))
+ expect(f.click).not.toHaveBeenCalled()
+ await f.wrapper.get('button').trigger('click')
+ expect(f.click).toHaveBeenCalledTimes(1)
 })
 
 it.each(['disabled','loading'] as const)('checks %s even on direct component dispatch',async state=>{

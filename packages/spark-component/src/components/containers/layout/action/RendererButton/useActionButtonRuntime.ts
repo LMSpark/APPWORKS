@@ -11,7 +11,7 @@
  * RendererButton.vue 直接消费此 composable，不再持有任何 action 层内部逻辑。
  */
 
-import { computed, inject, onActivated, onDeactivated, onScopeDispose, type ComputedRef } from 'vue'
+import { computed, inject, onActivated, onDeactivated, onScopeDispose, shallowRef, type ComputedRef } from 'vue'
 import { FORM_ACTION_API } from '../../../data-views/RendererForm/types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { mergeNodeBeforeRenderProps, resolveNodeBeforeRender } from '../../../../support/beforeRender.js'
@@ -73,6 +73,8 @@ hasBuiltinAction: ComputedRef<boolean>
   actionDescriptor: ComputedRef<ActionDescriptor | null>
   /** 内置动作禁用态（含 beforeRender + disabled prop + 结构状态） */
   hostActionDisabled: ComputedRef<boolean>
+  /** 每次激活独立，停用或释放后旧监听器失效。 */
+  activation: ComputedRef<symbol | undefined>
   /** 执行内置动作 */
   executeAction: () => Promise<void>}
 
@@ -80,10 +82,10 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   const { currentNode, resolveView, resolveScopedRow, resolveContext, warn } = options
   const form = inject(FORM_ACTION_API, null)
   // 同页按钮独立释放。已发请求仍由原视图处理，旧按钮不再反馈或续接动作。
-  let activation: symbol | undefined = Symbol()
-  onDeactivated(() => {activation = undefined})
-  onActivated(() => {activation ??= Symbol()})
-  onScopeDispose(() => {activation = undefined})
+  const activation = shallowRef<symbol | undefined>(Symbol())
+  onDeactivated(() => {activation.value = undefined})
+  onActivated(() => {activation.value ??= Symbol()})
+  onScopeDispose(() => {activation.value = undefined})
   function actionScope(): ActionExecutionScope {
     const row = resolveScopedRow()
     const scope: ActionExecutionScope = {}
@@ -122,7 +124,7 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   })
 
   async function executeAction(): Promise<void> {
-    const original = activation
+    const original = activation.value
     if (!original) return
     const descriptor = actionDescriptor.value
     if (!descriptor) {
@@ -133,9 +135,9 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
     const context = resolveContext()
     await executeActionDescriptor(descriptor, {
       ...context,
-      isCurrent: () => original === activation && context.isCurrent?.() !== false,
+      isCurrent: () => original === activation.value && context.isCurrent?.() !== false,
     }, { scope })
   }
 
-  return { hasBuiltinAction, actionDescriptor, hostActionDisabled, executeAction }
+  return { activation: computed(() => activation.value), hasBuiltinAction, actionDescriptor, hostActionDisabled, executeAction }
 }

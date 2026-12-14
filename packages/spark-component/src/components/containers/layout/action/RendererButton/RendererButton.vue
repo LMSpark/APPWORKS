@@ -15,13 +15,13 @@ AI用途：需要理解 renderer button 的实际渲染结构、slot/toolbar/状
     :link="resolved.link"
     :round="resolved.round"
     :circle="resolved.circle"
-    :loading="loading"
+    :loading="loading || executing"
     :disabled="effectiveDisabled"
     :icon="resolvedIcon"
     :auto-insert-space="autoInsertSpace"
     :color="color"
     :dark="dark"
-    @click="handleClick"
+    :onClick="activeClick"
   >
     {{ resolved.label }}
     <SparkComponentRenderer
@@ -124,7 +124,7 @@ function resolvePermissionScopeRows(): DataRow[] {
 }
 
 // ── 三、内置动作运行时（beforeRender → disabled → execute） ─────────────
-const { hasBuiltinAction, actionDescriptor, hostActionDisabled, executeAction } = useActionButtonRuntime({
+const { activation, hasBuiltinAction, actionDescriptor, hostActionDisabled, executeAction } = useActionButtonRuntime({
   currentNode,
   resolveView: resolveActionView,
   resolveScopedRow,
@@ -220,6 +220,14 @@ const resolvedOnClick = computed<((...args: unknown[]) => unknown) | null>(() =>
 })
 
 // ── 七、点击执行流 ─────────────────────────────────────────────────────
+/** 监听器只接受绑定时那一次激活期间的点击。 */
+const activeClick = computed(() => {
+  const original = activation.value
+  return (event: MouseEvent) => {
+    return original && original === activation.value ? handleClick(event) : undefined
+  }
+})
+
 async function handleClick(event: MouseEvent): Promise<void> {
   // 同一渲染周期内也可能连续派发；只锁定发起按钮，直到本次动作链结束。
   if (!effectiveVisible.value || effectiveDisabled.value) return

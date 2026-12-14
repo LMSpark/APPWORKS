@@ -62,7 +62,7 @@
 
 2026-12-14 第 254 批（04-03-03，本地验证）。[工作流设计页路由测试](../../tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts#L79)用真实路由、命令视图和模拟服务验证等待回执及结果未知时切换与退出均被拦截，原数据集、原行键保留。延迟确认后可退出，发送始终一次。服务缺按原请求查结果的合同，未知未签收。
 
-2026-12-14 第 253 批（04-03-02、04-03-03，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L83)按激活期接收返回，[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L567)在输入、调用及结果方法返回时复核，结果写入和弹窗关闭后再核来源与绑定。失活时不继续调用、不投影迟到结果、不成功提示，已发命令仍归原次。[返回边界](../../tests/ui/component/zero-code-events.test.ts#L1364)与[同一缓存实例重开](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1356)改前 7 例失败，改后 8 例通过。
+2026-12-14 第 253 批（04-03-02、04-03-03，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L85)按激活期接收返回，[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L567)在输入、调用及结果方法返回时复核，结果写入和弹窗关闭后再核来源与绑定。失活时不继续调用、不投影迟到结果、不成功提示，已发命令仍归原次。[返回边界](../../tests/ui/component/zero-code-events.test.ts#L1364)与[同一缓存实例重开](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1356)改前 7 例失败，改后 8 例通过。
 
 2026-12-13 第 219 批（04-03-03，本地验证）。[原提交保留](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L74)覆盖提交中、结果未知和已确认待回读。切到 FM-2 后禁用核验与取消，返回 FM-1 不重载、不覆盖原批次。[双来源断回执联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L264)数据库原键 N1 即使读到记录，缺原请求终态仍待核验，文件零上传。文件回执丢失时核清后刷新目录一次，原文件仅上传一次。
 
@@ -98,7 +98,7 @@
 
 2026-12-13 第 203 批（04-03-01，本地验证）。[标准输入与按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L888)覆盖当前行切出再返回、无当前行时固定原行。提交前[比对编辑态](../../packages/spark-component/src/page/actions/action-data.ts#L720)，有冲突则拒绝，完全一致才[按原键应用编辑](../../packages/spark-component/src/page/actions/action-data.ts#L770)。核对原行更新、已应用的草稿消除、另一行草稿保留。未验服务回读。
 
-2026-12-13 第 202 批（04-03-01，本地验证）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L81)取最近[表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L133)的校验与草稿。[核对绑定原行与可写改项](../../packages/spark-component/src/page/actions/executor-helpers.ts#L558)，[确认与异步校验](../../packages/spark-component/src/page/actions/action-data.ts#L720)后再次比对视图、原对象、键、字段和值，仅提交本次改项。[当前行、固定行与卸载用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L888)通过。尚未验证真实服务回执与独立重开。
+2026-12-13 第 202 批（04-03-01，本地验证）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L83)取最近[表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L133)的校验与草稿。[核对绑定原行与可写改项](../../packages/spark-component/src/page/actions/executor-helpers.ts#L558)，[确认与异步校验](../../packages/spark-component/src/page/actions/action-data.ts#L720)后再次比对视图、原对象、键、字段和值，仅提交本次改项。[当前行、固定行与卸载用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L888)通过。尚未验证真实服务回执与独立重开。
 
 2026-12-13 第 201 批（04-03-01，[父键解析](../../packages/spark-component/src/page/actions/action-data.ts#L598)、[派发](../../packages/spark-component/src/page/actions/action-data.ts#L627)、[动作验证](../../tests/ui/component/zero-code-events.test.ts#L1279)、[按钮配置](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L770)）。仅显式 newParentId 为 null 表示移到根，0 是有效键。字段来源须可读且属于本视图。确认期间复核原节点、父键、已加载的父行、位置和当前编辑许可，变化时停止派发与成功续接。未加载的显式父键仍由数据层及服务核实，未证明实服接受。
 

@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope} from 'vue'
+import * as pageFiles from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {createAiDeliveryFailureError} from '@/services/ai/ai-delivery-port'
 import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
 import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
@@ -40,6 +41,46 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
       expect(fixture.save).not.toHaveBeenCalled()
     } finally { scope.stop() }
+  })
+
+  it.each(['confirmed', 'remaining', 'files', 'failed', 'refresh', 'released', 'releasedFailure'])('reports only the original workspace recovery result (%s)', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    const files = vi.spyOn(pageFiles, 'hasUnconfirmedPageFileViews')
+    try {
+      await state.openEditingProject({projectId:'APP-A'})
+      const owner = await state.loadBlueprintWorkspaceDataView()
+      const pending = vi.spyOn(owner, 'hasPendingBlueprintCommand', 'get').mockReturnValue(true)
+      if (mode === 'files') files.mockReturnValue(true)
+      const save = vi.spyOn(owner, 'save').mockImplementation(async () => {
+        await Promise.resolve()
+        if (mode === 'released' || mode === 'releasedFailure') scope.stop()
+        if (mode === 'failed' || mode === 'releasedFailure') throw Error('回读未确认')
+        pending.mockReturnValue(mode === 'remaining')
+        if (mode === 'refresh') vi.spyOn(owner, 'treeProjection').mockImplementationOnce(() => { throw Error('投影失败') })
+      })
+      const verify = state.verifyUnconfirmedBlueprintWrites()
+      await state.verifyUnconfirmedBlueprintWrites()
+      await verify
+      expect(save).toHaveBeenCalledOnce()
+      expect(state.allSaving.value).toBe(false)
+      expect(fixture.save).not.toHaveBeenCalled()
+      const status = state.statusMessages.value[0]
+      if (mode.startsWith('released')) {
+        expect(state.statusMessages.value.some(item => item.text.includes('原提交'))).toBe(false)
+      } else if (mode === 'remaining' || mode === 'files') {
+        expect(status?.type).toBe('warning')
+        expect(status?.text).toContain('仍有待核验')
+        expect(state.hasUnconfirmedBlueprintWrite()).toBe(true)
+      } else if (mode === 'refresh') {
+        expect(status?.type).toBe('warning')
+        expect(status?.text).toContain('原提交已确认')
+        expect(status?.text).toContain('刷新')
+      } else if (mode === 'failed') {
+        expect(status?.text).toContain('原提交仍待核验')
+      } else expect(status?.text).toContain('原提交已确认')
+    } finally { files.mockRestore(); scope.stop() }
   })
 
   it.each(['lostReceipt', 'pending', 'saving', 'savedError', 'plainError'])('guards planning recovery on %s', async mode => {

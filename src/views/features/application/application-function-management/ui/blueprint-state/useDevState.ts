@@ -373,21 +373,44 @@ export function useDevState() {
   async function verifyUnconfirmedBlueprintWrites(): Promise<void> {
     const owner = blueprintWorkspaceDataView.value
     if (!owner || allSaving.value || pageIoBusy.value || blueprintSaving.value || !hasUnconfirmedBlueprintWrite()) return
+    const lease = ownerSession.lease
+    const generation = ownerSession.generation
+    const workspace = currentEditor.value
+    const isCurrent = (): boolean => {
+      if (!lease || ownerSession.generation !== generation || currentEditor.value !== workspace ||
+        blueprintWorkspaceDataView.value !== owner) return false
+      try {
+        ownerSession.assertCurrent(lease)
+        return true
+      } catch {
+        // 已释放、重新接管或认证域变化，原结果不再投影到当前工作台。
+        return false
+      }
+    }
+    if (!isCurrent()) return
     allSaving.value = true
     try {
       if (pendingMountedPageDelete) await completePendingMountedPageDelete()
       else if (pendingPageBindingCreate) await resumePendingPageBindingCreate()
       else if (owner.hasPendingBlueprintCommand) await owner.save()
       else await savePendingPageFiles(owner.dataSet, true)
-      if (blueprintWorkspaceDataView.value === owner) {
-        refreshBlueprintTreeProjection()
-        addStatus('原提交已确认', 'success')
+      if (!isCurrent()) return
+      if (hasUnconfirmedBlueprintWrite()) {
+        addStatus('仍有待核验的提交，请继续核对原命令及回执，勿重复提交。', 'warning')
+        return
       }
+      try {
+        refreshBlueprintTreeProjection()
+      } catch (error) {
+        if (isCurrent()) addStatus(`原提交已确认，蓝图刷新失败，请重新加载，勿重复提交。${String(error)}`, 'warning')
+        return
+      }
+      if (isCurrent()) addStatus('原提交已确认', 'success')
     } catch (error) {
-      addStatus(`原提交仍待核验：${String(error)}`, 'error')
+      if (isCurrent()) addStatus(`原提交仍待核验：${String(error)}`, 'error')
     } finally {
       allSaving.value = false
-      notifyExternalDataViewChanged()
+      if (isCurrent()) notifyExternalDataViewChanged()
     }
   }
 

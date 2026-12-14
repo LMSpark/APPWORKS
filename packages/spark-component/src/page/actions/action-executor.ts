@@ -570,8 +570,9 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       const args=descriptor.resultMethod
         ? (descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext)) : []
       assertResultView()
+      target.beginDispatch()
       let result=await ctx.invokeHostCommand(descriptor.command,commandInput)
-      if (ctx.isCurrent?.() === false) return false
+      if (ctx.isCurrent?.() === false || !target.isLatest()) return false
       assertInputsCurrent()
       assertResultView()
       const assertCurrent = result !== null && typeof result === 'object' && 'assertCurrent' in result
@@ -581,7 +582,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        assertInputsCurrent()
        assertResultView()
        result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
-       if (ctx.isCurrent?.() === false) return false
+       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertInputsCurrent()
        const methodAssert=result !== null && typeof result === 'object' && 'assertCurrent' in result
         ? result['assertCurrent'] : undefined
@@ -594,7 +595,9 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        const values=Array.isArray(json)?json:[json]
        const rows:DataRow[]=[]
        for(const value of values)if(isRecord(value))rows.push({...value})
+       assertResultView()
        resultView.replaceRows(rows)
+       target.acceptProjection()
        if (ctx.isCurrent?.() === false) return false
        assertInputsCurrent()
        assertResultView()
@@ -670,6 +673,9 @@ function hostRowReferences(action: HostCommandAction) {
   return refs
 }
 
+// 只为实际发出的命令登记结果归属。取消确认不抢占旧请求，不同视图互不影响。
+const latestDispatch = new WeakMap<DataView, symbol>()
+
 // 确认、提示与异步返回共用同一目标。只保存动作配置，不复制业务结果行。
 function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const checkRow = captureHostRow(action,ctx,scope)
@@ -681,13 +687,29 @@ function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContex
   const binding = action.resultDataViewKey
   const resultView = binding ? ctx.resolveView(binding) : null
   const matches = resultView?.captureRefreshTarget()
-  return {checkRow,pageInputs,resultView,assertResultView() {
+  let dispatch = resultView && latestDispatch.get(resultView)
+  let rows = resultView?.rows
+  const state = resultView?.requestState
+  let read = resultView?.resultKind === undefined ? undefined : resultView.captureReadResult()
+  const isLatest = () => !resultView || latestDispatch.get(resultView) === dispatch
+  function beginDispatch() {
+    if (!resultView) return
+    dispatch = Symbol()
+    latestDispatch.set(resultView,dispatch)
+  }
+  function acceptProjection() {
+    rows = resultView?.rows
+    read = undefined
+  }
+  return {checkRow,pageInputs,resultView,beginDispatch,acceptProjection,isLatest,assertResultView() {
     if (ctx.invokeHostCommand !== invoke || !sameQueryReplacementValue(config(),original)) {
       throw Error('host-command 命令或参数已变化')
     }
-    if (binding && (!resultView || resultView.destroyed || ctx.resolveView(binding) !== resultView || !matches?.())) {
+    if (binding && (!resultView || resultView.destroyed || ctx.resolveView(binding) !== resultView || !matches?.()
+      || !isLatest() || resultView.rows !== rows || resultView.requestState !== state)) {
       throw Error('host-command 结果 DataView 未就绪')
     }
+    read?.()
   }}
 }
 

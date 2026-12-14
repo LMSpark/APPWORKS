@@ -1,0 +1,59 @@
+import {expect, it, vi} from 'vitest'
+import {SparkData} from '@spark-appworks/spark-data'
+import {executeActionDescriptor} from '../../../packages/spark-component/src/page/actions/action-executor'
+import {navigationFixture, createPageService} from './zero-code-events.fixture'
+
+const command = {action:'host-command', command:'ticket.read', resultDataViewKey:'NAV@Users@default', successMessage:'已读取'} as const
+
+it.each(['confirm','sent','replace'])('preserves a newer result of the same query (%s)', async mode => {
+  const {ds,view,ctx,service} = await navigationFixture('Bob')
+  const refresh = async () => {
+    if (mode === 'replace') view.replaceRows([{id:42,name:'New'}])
+    else await view.loadFromServer()
+  }
+  service.showConfirm = async () => {
+    if (mode === 'confirm') await refresh()
+    return true
+  }
+  const invokeHostCommand = vi.fn(async () => {
+    if (mode !== 'confirm') await refresh()
+    return {id:42,name:'Old'}
+  })
+  try {
+    await executeActionDescriptor({action:'confirm',message:'继续',onConfirm:command},{...ctx,invokeHostCommand})
+    expect(invokeHostCommand).toHaveBeenCalledTimes(mode === 'confirm' ? 0 : 1)
+    expect(view.rows.find(row=>row['id']===42)?.['name']).toBe(mode === 'replace' ? 'New' : 'Bob')
+    expect(service.showMessage).not.toHaveBeenCalledWith('已读取','success')
+  } finally {ds.destroy()}
+})
+
+it.each(['old-first','old-last','independent','cancel'])('publishes only the current command per result view (%s)',async mode=>{
+  const ds=SparkData.createDataSet({dataSetName:'Local',tables:{Result:{tableName:'Result',
+    columns:[{name:'name',type:'string'}],views:{default:{rows:[]},other:{rows:[]}}}}})
+  const first=ds.getView('Result','default')!, second=ds.getView('Result','other')!
+  const service=createPageService({showConfirm:async()=>false})
+  let oldDone!:()=>void, newDone!:()=>void
+  const old=new Promise<void>(resolve=>{oldDone=resolve})
+  const next=new Promise<void>(resolve=>{newDone=resolve})
+  const invokeHostCommand=vi.fn(async (name:string)=>{
+    await (name==='old'?old:next)
+    return {name}
+  })
+  const ctx={getDataSet:()=>ds,getPageService:()=>service,getRouter:()=>null,invokeHostCommand,
+    resolveView:(key:string)=>key==='Result@other'?second:first}
+  const run=(name:string)=>({...command,command:name,resultDataViewKey:name==='new'&&mode==='independent'?'Result@other':'Result@default'})
+  try{
+    const a=executeActionDescriptor(run('old'),ctx)
+    const b=executeActionDescriptor(mode==='cancel'?{action:'confirm',message:'继续',onConfirm:run('new')}:run('new'),ctx)
+    if(mode==='old-first'){
+      oldDone();await a
+      expect(first.rows).toHaveLength(0)
+    }
+    newDone();await b
+    oldDone();await a
+    expect(first.rows[0]?.['name']).toBe(mode==='independent'||mode==='cancel'?'old':'new')
+    expect(second.rows[0]?.['name']).toBe(mode==='independent'?'new':undefined)
+    expect(invokeHostCommand).toHaveBeenCalledTimes(mode==='cancel'?1:2)
+    expect(vi.mocked(service.showMessage).mock.calls.filter(([,kind])=>kind==='success')).toHaveLength(mode==='independent'?2:1)
+  } finally {oldDone();newDone();ds.destroy()}
+})

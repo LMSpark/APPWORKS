@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-14 第 307 批（03-04-01-02，本地验证）。[模型装配](../../src/platform-adapters/data-space/assembler.ts#L38)逐模型核非空正式字段键唯一性。[冲突用例](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L25)将排序字段与主键设为同键，场景与运行计划均在绑定前拒绝，不影响不同记录键的等价非输出投影。
+
 2026-12-13 第 196 批（03-04-01-02，[结构化区域](../../packages/spark-data/src/node-tree/spark-node-tree-visit-bindings.ts#L18)、[继承与隔离](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L37)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L637)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L945)）。工具栏、行操作、页头、页脚、尾区子字段按最近的视图及成员核对。表格工具栏默认当前行，区域显式配置优先。筛选模型及独立局部模型的字段不按父视图输出列判定。缺少行字段时预览不渲染，场景文件和 Dataset Plan 两种来源均应阻止发布写入。
 
 2026-12-13 第 195 批（03-04-01-02，[继承和改绑](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L17)、[装配校验](../../src/services/page-design/page-tool-call.ts#L90)、[预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L636)、[发布](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L945)）。表格、列表、表单、详情和支持数据上下文的布局按最近的视图核行字段。子组件显式改绑优先，聚合成员单独处理。装配后有输出列才核字段路径首段，缺失即阻止渲染或发布写入。动态无列视图待查询验证，列存在不证明个人权限。

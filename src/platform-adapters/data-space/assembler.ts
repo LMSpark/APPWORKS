@@ -35,7 +35,14 @@ function indexFormalModels(models: readonly FormalModel[], scenarioId: string) {
   for (const field of ['dataSetId', 'DataSetId', 'datasetid']) {
    if (Object.hasOwn(model.raw, field) && model.raw[field] !== scenarioId) return undefined
   }
-  if (model.fields.some(field => field.modelId !== id)) return undefined
+  const fieldIds = new Set<string>()
+  for (const field of model.fields) {
+   if (field.modelId !== id) return undefined
+   // 仅正式记录键参与唯一性检查，派生字段可能没有持久键。
+   if (!field.id) continue
+   if (fieldIds.has(field.id)) return undefined
+   fieldIds.add(field.id)
+  }
   return model
  }
 }

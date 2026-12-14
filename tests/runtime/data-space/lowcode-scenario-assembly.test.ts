@@ -23,6 +23,7 @@ describe('complete formal model schema and view output', () => {
   return new LowcodeDataSpaceAssembler(runtime, http).assemble({config: definition, space, models: [candidate], relations: []})
  }
  const conflicts = [
+  {reason: 'duplicate formal field id', models: [{...model, fields: [...formal.fields, {...internal, id: 'KEY'}]}]},
   {reason: 'duplicate name', models: [{...model, id: 'OTHER'}, model]},
   {reason: 'duplicate id', models: [{...model, metaName: 'Other'}, model]},
   {reason: 'foreign scene', models: [{...model, raw: {dataSetId: 'OTHER'}}]},

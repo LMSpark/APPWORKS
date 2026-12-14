@@ -3,11 +3,11 @@
  * 职责：独立回读第51项原待发请求，为第52项提供同一请求证明。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import type {ContentRevisionReadHost} from '../../content-revision-reader'
 import type {prepareSubmissionRequest} from './content-submission-preflight'
 
 type Prepared=Awaited<ReturnType<typeof prepareSubmissionRequest>>
@@ -16,7 +16,7 @@ const fields=['id','projectId','requestKey','requestDigest','requestPayload']
 function valid(view:DataView){
  return view.dataTable?.modelBinding?.modelName==='SubmissionAttempt'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  scopeFields.every(([field,ParamName])=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
+  matchesOriginalRegistrationScope(view,scopeFields)
 }
 
 /** 查空保持未知；只有同键、同摘要、同原载荷才确认登记。 */

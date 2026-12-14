@@ -44,7 +44,9 @@
 
 ## 验收标准
 
-2026-12-14 第 332 批（04-03-02，本地验证）。[标准动作](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L124)逐次捕获运行代次和取消信号，在派发前、返回时和消费回执时复核原会话及调用。失效只中止界面消费，不重发命令。[三个正式配置页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L522)模拟提交，覆盖等待期间及接收后重载、释放、取消，重载后新提交独立。未验实服原次结果。
+2026-12-14 第 333 批（04-03-03，本地验证）。[原次范围](../../src/views/features/application/smart-bid/authority/original-registration-view.ts#L35)按字段与参数逐项核对，拒绝附加筛选和父级约束。原请求登记证明持续有效时，[办理事件读取失败](../../src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader.ts#L62)提示已登记、按原请求回查且勿重投。[页 13 测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L222)模拟失败后再次点击，仅查原请求和事件，取得原派发事实，未写入或触发 AI。渠道正式回执另验。
+
+2026-12-14 第 332 批（04-03-02，本地验证）。[标准动作](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L124)逐次捕获运行代次和取消信号，在派发前、返回时和消费回执时复核原会话及调用。失效只中止界面消费，不重发命令。[三个正式配置页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L529)模拟提交，覆盖等待期间及接收后重载、释放、取消，重载后新提交独立。未验实服原次结果。
 
 2026-12-14 第 331 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L65)创建前统一核对准备时的项目和当前人、目标主场景及运行实例存活状态。企业范围拒绝额外项目。保留正文与作业单场景限制、动作页主场景要求。[六项反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49)改前未拦截，改后均未调用业务来源工厂。未验工单跨企正式引用。
 

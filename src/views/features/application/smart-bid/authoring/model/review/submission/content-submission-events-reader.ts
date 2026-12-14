@@ -5,11 +5,11 @@
  * AI用途：核查原批次事件与项目、标段、渠道和请求摘要之间的对应关系。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import type {ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 原递交试次的回查合同。 */
 type Recovery=Parameters<typeof recoverSubmissionAttempt>
@@ -27,8 +27,7 @@ const scopeConditions=[...scopeKeys.map(field=>[field,field] as const),['id','at
 const fields=['id',...scopeKeys,'events','combinedWithdrawalTarget']
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='SubmissionAttempt'&&
  view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
- (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&scopeConditions.every(([field,ParamName])=>
-  hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
+ (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&matchesOriginalRegistrationScope(view,scopeConditions)
 
 function readEvent(scope:Scope,value:unknown,assertCurrent:()=>void):Event{
  const error='SUBMISSION_EVENTS_EVIDENCE'
@@ -55,12 +54,17 @@ export async function readRegisteredSubmissionEvents(host:ContentRevisionReadHos
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('SUBMISSION_EVENTS_VIEW_REQUIRED')
  assertRegistrationViewRefreshable(view,'SUBMISSION_EVENTS_STALE')
  view.queryContext={...view.queryContext,...scope}
- const assertScope=()=>{
+ const assertScope=(readFailed=false)=>{
   host.assertCurrent()
-  if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
+  if(runtime.resolveView(key)!==view||!valid(view)||view.hasEditingChanges()||
    Object.entries(scope).some(([field,value])=>view.queryContext[field]!==value))throw Error('SUBMISSION_EVENTS_STALE')
+  if(view.loadingError){
+   if(readFailed)throw Error('原递交请求已登记，办理事件回读失败。请按原请求重新回查，勿重复递交。')
+   throw Error('SUBMISSION_EVENTS_STALE')
+  }
  }
  const refreshed=await view.requestRefresh({defer:false})
+ if(refreshed.refreshStatus==='failed')assertScope(true)
  if(refreshed.refreshStatus!=='read')throw Error('SUBMISSION_EVENTS_STALE')
  assertScope()
  if(!view.isCompleteResult()||view.rows.length>1)

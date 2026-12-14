@@ -31,19 +31,24 @@ export function assertRegistrationViewRefreshable(view:DataView,message:string):
  if(view.refreshPending||view.mutating||view.requestState===RequestState.Preparing||view.requestState===RequestState.Loading)throw Error(message)
 }
 
-function assertOriginalScope(view:DataView,fields:readonly string[],scopeError:string):void{
- const pending=new Set(fields)
+/** 原次回读只允许约定的字段到参数映射，避免页面筛选或父行条件把已登记记录变成查空。 */
+export function matchesOriginalRegistrationScope(view:DataView,bindings:ReadonlyArray<readonly [string,string]>):boolean{
+ const pending=new Map(bindings)
  const matches=(node:DataViewFilterTree):boolean=>{
-  if('logic' in node)return node.logic==='and'&&node.filters.every(matches)
-  if(!fields.includes(node.field)||node.operator!=='eq'||!isRecord(node.value)||
-   node.value['Type']!=='GetInputParam'||node.value['ParamName']!==node.field)return false
+  if('logic' in node)return node.logic==='and'&&node.filters.length>0&&node.filters.every(matches)
+  if(!pending.has(node.field)||node.operator!=='eq'||!isRecord(node.value)||
+   node.value['Type']!=='GetInputParam'||node.value['ParamName']!==pending.get(node.field))return false
   pending.delete(node.field)
   return true
  }
  const scope=view.scopeFilter
- if(!fields.length||!scope||!matches(scope)||pending.size!==0||view.filterExpression!==undefined||
-  view.queryConfig.parentResult!==undefined||view.dataSet?.getParentCascades(view.tableName,view.viewId).length)
-  throw Error(scopeError)
+ return bindings.length>0&&pending.size===bindings.length&&!!scope&&matches(scope)&&pending.size===0&&
+  view.filterExpression===undefined&&view.queryConfig.parentResult===undefined&&
+  !view.dataSet?.getParentCascades(view.tableName,view.viewId).length
+}
+
+function assertOriginalScope(view:DataView,fields:readonly string[],scopeError:string):void{
+ if(!matchesOriginalRegistrationScope(view,fields.map(field=>[field,field])))throw Error(scopeError)
 }
 
 /** 取同请求唯一原行、保留空查询证明，由业务读取器确认状态和可读字段。 */

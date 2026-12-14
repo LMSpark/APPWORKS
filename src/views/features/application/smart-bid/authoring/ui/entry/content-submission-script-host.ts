@@ -340,7 +340,7 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
    if(original.state==='UNKNOWN')return Object.freeze({status:'UNKNOWN' as const,registered:false,assertCurrent:original.assertCurrent})
    const {lotId,subjectId,channelId,combinedWithdrawalTarget}=original
    const exact=Object.freeze({projectId,attemptRef,requestDigest,lotId,subjectId,channelId})
-   const source=await readRegisteredSubmissionEvents(host,exact)
+   const source=await readRegisteredSubmissionEvents({...host,assertCurrent:original.assertCurrent},exact)
    original.assertCurrent()
    if(source.recordFound&&(source.combinedWithdrawalTarget??null)!==combinedWithdrawalTarget)
     throw Error('SUBMISSION_PAGE_WITHDRAWAL_SCOPE')

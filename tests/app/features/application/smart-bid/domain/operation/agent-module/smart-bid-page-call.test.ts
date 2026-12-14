@@ -146,7 +146,7 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
 
 const applicationId='D8490EC99436A8B9AFDE205BE3153802'
 
-it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool'] as const)(
+it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-retry'] as const)(
  'reads the original request from the real published Page13 button for %s',async mode=>{
   registerAllRenderers()
   const scenarioId='SPACE',pageId=mode==='wrong-tool'?'other-submission-tool':'smart-bid-authoring-page13'
@@ -177,6 +177,7 @@ it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool'] as const
    return {view,executeQuery}
   }
   const original=bind('originalRequest',requestRows),events=bind('originalEvents',eventRows)
+  if(mode==='event-retry')events.executeQuery.mockRejectedValueOnce(Error('EVENT_SOURCE_UNAVAILABLE'))
   const tool=new PageTool({pageId})
   for(const filename of ['rule.json','script.js','style.css'] as const){
    tool.hydrateFileText(filename,await readFile(resolve('src/views/features/application/smart-bid/authoring/page13',filename),'utf8'))
@@ -220,17 +221,23 @@ it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool'] as const
    if(!button)throw Error('The published original-request button was not rendered')
    await button.trigger('click')
    await vi.waitFor(()=>expect(alert.mock.calls.length+error.mock.calls.length).toBe(1))
-   if(mode==='empty'||mode==='matched'){
+   if(mode==='event-retry'){
+    expect(alert).not.toHaveBeenCalled()
+    expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('原递交请求已登记，办理事件回读失败'))
+    await button.trigger('click')
+    await vi.waitFor(()=>expect(alert).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('"DISPATCHED"'),'原递交记录'))
+    expect(error).toHaveBeenCalledTimes(1)
+   }else if(mode==='empty'||mode==='matched'){
     expect(error).not.toHaveBeenCalled()
     expect(alert).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(mode==='empty'?'"UNKNOWN"':'"DISPATCHED"'),'原递交记录')
    }else{
     expect(alert).not.toHaveBeenCalled()
     expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('SUBMISSION_REQUEST_READ_CONFLICT'))
    }
-   expect(original.executeQuery).toHaveBeenCalledTimes(1)
-   expect(events.executeQuery).toHaveBeenCalledTimes(mode==='matched'?1:0)
+   expect(original.executeQuery).toHaveBeenCalledTimes(mode==='event-retry'?2:1)
+   expect(events.executeQuery).toHaveBeenCalledTimes(mode==='event-retry'?2:mode==='matched'?1:0)
    expect(original.view.queryContext).toMatchObject({projectId,attemptRef,requestKey})
-   if(mode==='matched')expect(events.view.queryContext).toMatchObject(exact)
+   if(mode==='matched'||mode==='event-retry')expect(events.view.queryContext).toMatchObject(exact)
    expect(save).not.toHaveBeenCalled()
    expect(state.sent).toBe(false)
    expect(state.forwarded).not.toHaveBeenCalled()

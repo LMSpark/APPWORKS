@@ -71,9 +71,13 @@ type Props = {
  onRuntimeError?: (payload: PageRuntimeErrorPayload) => void
 }
 // 缓存标签停用只结束本次交互，保留页面草稿和已发请求的归属。
-let activation: symbol | undefined = Symbol()
-onDeactivated(()=>{activation=undefined})
-onActivated(()=>{activation ??= Symbol()})
+let activation: AbortController | undefined = new AbortController()
+onDeactivated(()=>{
+ const previous=activation
+ activation=undefined
+ previous?.abort()
+})
+onActivated(()=>{activation ??= new AbortController()})
 const props = withDefaults(defineProps<Props>(), { enableCssScope: true, autoLoad: true })
 const { router, sparkProvide, sparkConsume, loading, error, componentRegistry, pageRuntimeServices, runLoad } = useRendererSetup('spark-page', logger)
 const instance = getCurrentInstance()
@@ -250,6 +254,7 @@ async function loadConfig():Promise<void> {
   sparkProvide(PAGE_RUNTIME,runtime)
   const host = props.host ? toRaw(props.host) : undefined
   pageContext=buildPageContext({pageRuntime:runtime,signal,pageRoute:route,pageContainer,pageService,
+   getSelectionSignal:()=>activation?.signal,
    captureInteraction(){
     const initial=activation
     return ()=>{if(initial===undefined || initial!==activation || !current())throw expiredInteraction}

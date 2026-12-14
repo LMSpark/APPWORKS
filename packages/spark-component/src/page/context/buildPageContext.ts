@@ -43,6 +43,8 @@ type PageContextDeps = {
   signal: AbortSignal
   /** 固定发起交互或宿主命令的标签激活期，停用或重载后丢弃原结果。 */
   captureInteraction?: () => () => void
+  /** 仅用于可撤销的页面选择器。重新激活时按次获取新信号。 */
+  getSelectionSignal?: () => AbortSignal | undefined
     /** page Route 字段。 */
 pageRoute: PageRoute
     /** page Container 字段。 */
@@ -129,8 +131,23 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       showAlert(...args) { return interact(() => pageService.showAlert(...args)) },
       showDialog(...args) { return interact(() => pageService.showDialog(...args)) },
       selectEntities(options) {
-        const signal = options.signal ? AbortSignal.any([deps.signal, options.signal]) : deps.signal
-        return interact(() => pageService.selectEntities({...options, signal}))
+        return interact(async () => {
+          const signals = [deps.signal]
+          const activation = deps.getSelectionSignal?.()
+          if (activation) signals.push(activation)
+          if (options.signal) signals.push(options.signal)
+          const signal = AbortSignal.any(signals)
+          // 宿主可能忽略取消信号。异步返回时重新读取，不沿用派发前的状态。
+          const cancelled = () => signal.aborted
+          if (cancelled()) return null
+          try {
+            const result = await pageService.selectEntities({...options, signal})
+            return cancelled() ? null : result
+          } catch (error) {
+            if (cancelled()) return null
+            throw error
+          }
+        })
       },
       browseFiles(...args) { return interact(() => pageService.browseFiles(...args)) },
       async uploadFiles(...args) { assertCurrent(); const value = await pageService.uploadFiles(...args); assertCurrent(); return value },

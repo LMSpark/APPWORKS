@@ -80,3 +80,29 @@ it('only delivers host failures to the initiating activation and refuses inactiv
     expect(invoke).toHaveBeenCalledTimes(2)
   } finally {runtime.dispose()}
 })
+
+it('does not deliver a late choice from a host that ignores caller cancellation',async()=>{
+  const runtime=new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:vi.fn()})
+  const router=createRouter({history:createMemoryHistory(),routes:[]})
+  const caller=new AbortController()
+  const options=[{label:'Ticket',value:'K'}]
+  const selectEntities=vi.fn(async()=>options)
+  const context=buildPageContext({pageRuntime:runtime,signal:new AbortController().signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},pageService:{...buildPageService(router),selectEntities}})
+  try {
+    const pending=context.$page.selectEntities({signal:caller.signal,options})
+    caller.abort()
+    await expect(pending).resolves.toBeNull()
+    await expect(context.$page.selectEntities({signal:caller.signal,options})).resolves.toBeNull()
+    expect(selectEntities).toHaveBeenCalledOnce()
+    await expect(context.$page.selectEntities({options})).resolves.toEqual(options)
+    const failure=new Error('selection unavailable')
+    selectEntities.mockRejectedValueOnce(failure)
+    await expect(context.$page.selectEntities({options})).rejects.toBe(failure)
+    const second=new AbortController()
+    selectEntities.mockRejectedValueOnce(failure)
+    const late=context.$page.selectEntities({options,signal:second.signal})
+    second.abort()
+    await expect(late).resolves.toBeNull()
+  } finally {runtime.dispose()}
+})

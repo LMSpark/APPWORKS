@@ -3,7 +3,8 @@ import { defineComponent, h, KeepAlive, markRaw, ref } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView } from '@spark-appworks/spark-data'
-import { Spark, SparkPageRenderer } from '@spark-appworks/spark-component'
+import {appPageUiService,appPageUiState,closeAppSelector} from '@spark-appworks/spark-app'
+import { PAGE_RUNTIME_SERVICES, useSparkComponent, Spark, SparkPageRenderer } from '@spark-appworks/spark-component'
 import { PageRuntime, PageTool } from '@spark-appworks/spark-project-model'
 import { isRecord } from '@spark-appworks/spark-utils'
 
@@ -172,4 +173,41 @@ describe('static page dialog navigation', () => {
       for (const runtime of runtimes) if (!runtime.destroyed) runtime.dispose()
     }
   })
+})
+
+it('clears the original selector when the page is cached and keeps a reopened choice independent',async()=>{
+  const router=createRouter({history:createMemoryHistory(),routes:[{path:'/',component:defineComponent({render:()=>h('div')})}]})
+  await router.push('/')
+  const visible=ref(true)
+  const tool=new PageTool({pageId:'picker'})
+  tool.hydrateFileText('rule.json',JSON.stringify([{type:'button',props:{class:'pick',onClick:'pick'},children:['选择']}]))
+  tool.hydrateFileText('script.js',"async function pick(){await $page.selectEntities({options:[{label:'原候选',value:'K'}]});await $page.copyText('returned')}")
+  tool.markLoaded()
+  const runtime=markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario:vi.fn()}))
+  const copyText=vi.fn(async()=>{})
+  const host=defineComponent({setup(){
+    useSparkComponent({type:'picker-host'}).sparkProvide(PAGE_RUNTIME_SERVICES,{pageService:{...appPageUiService,copyText}})
+    return ()=>h(KeepAlive,null,{default:()=>visible.value?h(SparkPageRenderer,{pageRuntime:runtime,routeSnapshot}):null})
+  }})
+  const wrapper=mount(host,{global:{stubs:{SparkComponentRenderer:false,'spark-component-renderer':false},plugins:[Spark.createPlugin(),router]}})
+  try {
+    await flushPromises()
+    await wrapper.get('.pick').trigger('click')
+    expect(appPageUiState.selector.visible).toBe(true)
+    const first=appPageUiState.selector.requestId
+    visible.value=false
+    await flushPromises()
+    expect(appPageUiState.selector.visible).toBe(false)
+    expect(appPageUiState.selector.options).toEqual([])
+    visible.value=true
+    await flushPromises()
+    await wrapper.get('.pick').trigger('click')
+    expect(appPageUiState.selector.requestId).not.toBe(first)
+    closeAppSelector(first)
+    expect(appPageUiState.selector.visible).toBe(true)
+    expect(copyText).not.toHaveBeenCalled()
+    closeAppSelector()
+    await flushPromises()
+    expect(copyText).toHaveBeenCalledExactlyOnceWith('returned')
+  } finally {wrapper.unmount();closeAppSelector();runtime.dispose()}
 })

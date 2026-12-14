@@ -4,15 +4,19 @@ import {defineComponent,h,KeepAlive,ref,shallowReactive} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet,type DataRow} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {RendererButton,Spark,PAGE_RUNTIME,PAGE_RUNTIME_SERVICES,DATA_SOURCE,DATA_ROW,useSparkComponent} from '@spark-appworks/spark-component'
+import {createTestPageService} from '../../../support/helpers/page-service-host'
+import {RendererButton,Spark,PAGE_SERVICE,PAGE_HOST_COMMAND,PAGE_RUNTIME,PAGE_RUNTIME_SERVICES,DATA_SOURCE,DATA_ROW,useSparkComponent} from '@spark-appworks/spark-component'
 import {syncReactiveRow} from '../../../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync'
 import RendererHostScope from '../../../../packages/spark-component/src/components/containers/support/scope/RendererHostScope.vue'
 
 const originalStubs=config.global.stubs,cleanups:(()=>void)[]=[]
 afterEach(()=>{cleanups.splice(0).reverse().forEach(fn=>fn());config.global.stubs=originalStubs})
-async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolean;empty?:boolean;nested?:boolean;state?:'disabled'|'loading'}={}){
+function useRealButton(){
  const stubs={...config.global.stubs};delete stubs['el-button'];config.global.stubs=stubs
- const ds=DataSet.fromJson({scenarioId:'SCENE',tables:{Rows:{modelBinding:{modelId:'MODEL',modelName:'Rows'},columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'}],views:{default:{autoLoad:false,rows:[{id:'A',name:'first'}]},other:{autoLoad:false,rows:[{id:'B',name:'other'}]}}}}})
+}
+async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolean;empty?:boolean;nested?:boolean;state?:'disabled'|'loading'}={}){
+ useRealButton()
+ const ds=DataSet.fromJson({scenarioId:'SCENE',tables:{Rows:{modelBinding:{modelId:'MODEL',modelName:'Rows'},columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'}],views:{default:{autoLoad:false,rows:[{id:'A',name:'first'},{id:'B',name:'second'}]},other:{autoLoad:false,rows:[{id:'B',name:'other'}]}}}}})
  const view=ds.getView('Rows')!,other=ds.getView('Rows','other')!
  const nativeRow=view.rows[0]!
  if(options.keyless)view.primaryKey=''
@@ -30,7 +34,7 @@ async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolea
   return()=>h(KeepAlive,null,()=>active.value?(options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)):null)
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
- return{active,wrapper,view,other,mirror,click,warn,nativeRow}
+ return{runtime,active,wrapper,view,other,mirror,click,warn,nativeRow}
 }
 it.each([false,true])('passes the native row rather than its render mirror, keyless=%s',async keyless=>{
  const f=await fixture({keyless});await f.wrapper.get('button').trigger('click')
@@ -83,6 +87,59 @@ it('rejects repeat dispatch before the next render, releases after settlement an
  expect(first.wrapper.get('button').attributes('disabled')).toBeUndefined()
  dispatch()
  expect(first.click).toHaveBeenCalledTimes(2)
+})
+
+it('dispatches the item row independently of the cursor and a disposed sibling',async()=>{
+ const retired=await fixture(),live=await fixture()
+ const cursor=live.view.rows[1]!
+ live.view.setCurrentRow(cursor)
+ retired.runtime.dispose()
+ await flushPromises()
+ await live.wrapper.get('button').trigger('click')
+ expect(live.view.currentRow).toBe(cursor)
+ expect(live.click).toHaveBeenCalledTimes(1)
+ expect(live.click.mock.calls[0]?.[0]).toBe(live.nativeRow)
+ expect(retired.click).not.toHaveBeenCalled()
+})
+
+it.each([false,true])('rejects retained click listeners after page disposal, local=%s',async local=>{
+ const f=await fixture({local})
+ const listener:unknown=f.wrapper.getComponent({name:'ElButton'}).vm.$.vnode.props?.['onClick']
+ if(typeof listener!=='function')throw Error('missing button listener')
+ f.runtime.dispose()
+ await listener(new MouseEvent('click'))
+ expect(f.click).not.toHaveBeenCalled()
+})
+
+it.each([false,true])('keeps a dispatched command but reports its result only to a live page, disposed=%s',async disposed=>{
+ useRealButton()
+ let finish!:()=>void
+ const pending=new Promise<void>(resolve=>{finish=resolve})
+ const invoke=vi.fn(()=>pending),showMessage=vi.fn()
+ const runtime=new PageRuntime({pageId:'command',scenarioIds:[],loadScenario:vi.fn()})
+ await runtime.load()
+ const Host=defineComponent({setup(){
+  const {sparkProvide}=useSparkComponent({type:'command-host'})
+  sparkProvide(PAGE_RUNTIME,runtime)
+  sparkProvide(PAGE_SERVICE,{...createTestPageService(),showMessage})
+  sparkProvide(PAGE_HOST_COMMAND,invoke)
+  return()=>h(RendererButton,{label:'Run',action:'host-command',command:'ticket.run',successMessage:'完成'})
+ }})
+ const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
+ try {
+  wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
+  await flushPromises()
+  expect(invoke).toHaveBeenCalledTimes(1)
+  if(disposed)runtime.dispose()
+  finish()
+  await flushPromises()
+  expect(showMessage).toHaveBeenCalledTimes(disposed?0:1)
+  if(disposed){
+   wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
+   await flushPromises()
+  }
+  expect(invoke).toHaveBeenCalledTimes(1)
+ } finally {finish();wrapper.unmount();runtime.dispose()}
 })
 
 it('ignores callbacks from a deactivated button even after reactivation',async()=>{

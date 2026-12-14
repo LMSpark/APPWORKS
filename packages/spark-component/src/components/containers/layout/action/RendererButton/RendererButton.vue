@@ -81,6 +81,11 @@ function isClickHandler(value: unknown): value is ClickHandler {
 // ── 一、基础能力与上下文 ─────────────────────────────────────────────────
 // useSparkPageComponent 负责接入可见性、禁用态、规范化 props 以及 capability 消费入口。
 const { isVisible, isDisabled, resolvedProps, sparkConsume, logger } = useSparkPageComponent(props)
+// 页面可以早于按钮卸载；旧监听和在途动作都只属于原调用。
+const pageRuntime = sparkConsume(PAGE_RUNTIME)
+function isPageCurrent(): boolean {
+  return !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime
+}
 const rowItemContext = inject(ROW_ITEM_CONTEXT, undefined)
 const dataState = useContainerDataSource({dataViewKey: toRef(props, 'dataViewKey'), sparkConsume,
   inheritedDataSource: () => sparkConsume(DATA_SOURCE), skipAutoLoadEffect: true, logger, logPrefix: 'RendererButton'})
@@ -129,8 +134,9 @@ const { activation, hasBuiltinAction, actionDescriptor, hostActionDisabled, exec
   resolveView: resolveActionView,
   resolveScopedRow,
   resolveContext: () => ({
-    getDataSet: (scenarioId: string) => sparkConsume(PAGE_RUNTIME)?.getDataSet(scenarioId) ?? null,
-    resolveView: (binding: string) => sparkConsume(PAGE_RUNTIME)?.resolveView(binding) ?? null,
+    isCurrent: isPageCurrent,
+    getDataSet: (scenarioId: string) => pageRuntime?.getDataSet(scenarioId) ?? null,
+    resolveView: (binding: string) => pageRuntime?.resolveView(binding) ?? null,
     getDataSource: resolveActionView,
     getPageService: () => sparkConsume(PAGE_SERVICE),
     getRouter: () => null,
@@ -230,7 +236,7 @@ const activeClick = computed(() => {
 
 async function handleClick(event: MouseEvent): Promise<void> {
   // 同一渲染周期内也可能连续派发；只锁定发起按钮，直到本次动作链结束。
-  if (!effectiveVisible.value || effectiveDisabled.value) return
+  if (!isPageCurrent() || !effectiveVisible.value || effectiveDisabled.value) return
   executing.value = true
   try { await dispatchClick(event) }
   finally { executing.value = false }

@@ -154,7 +154,7 @@
 
 2026-12-13 第一百五十三批核[手工新增](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-tree-mutations.ts#L58)和[AI 候选](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L447)的根模块待回读状态。仅单条新增回执已确认时提示已保存，[弹窗](../../src/views/features/application/application-function-management/ui/application-function-page.vue#L246)计已回读数。[手工再次执行](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L1334)只写一次，[需求修改后续办](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L1369)只核原候选，余项不提交。
 
-2026-12-13 第一百五十二批核[根模块提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts#L207)。仅原日志明确未应用时清理，未知沿原请求核验，已获[单条新增回执](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L311)后只重读。核对原键和候选字段，回读前禁止取消。[三项恢复用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L978)逐项核写入次数。页面提示见第一百五十三批。
+2026-12-13 第一百五十二批核[根模块提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts#L207)。仅原日志明确未应用时清理，未知沿原请求核验，已获[单条新增回执](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L314)后只重读。核对原键和候选字段，回读前禁止取消。[三项恢复用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L978)逐项核写入次数。页面提示见第一百五十三批。
 
 2026-12-13 第一百五十一批核[根模块首次派发](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-module-creation.ts#L85)。手工新增由查询 owner 分配键，AI 新增核原候选键。暂存后核原查询、登记、字段、发布指针和新增权限，失败只撤本次登记，同键替换稿保持独立。见[六项反例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L951)。
 
@@ -172,13 +172,13 @@
 
 2026-12-13 第一百四十四批核[单条](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts#L157)、[批量](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts#L110)与[混合新增](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts#L211)的实际准备行。调用方未传版本时，查询准备阶段也不得补入发布指针。混合更新仍仅接受名称与备注。[三路反例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L763)核零保存、无新增残留及混合更新覆盖清除。
 
-2026-12-13 第一百四十三批核[普通保存](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L165)与[子节点创建](../../src/platform-adapters/project/blueprint-workspace/blueprint-child-node.ts#L27)。普通保存拒绝 VersionId 编辑覆盖或暂存差异，原回执仍沿原请求核验。[并发用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L655)核正式发布仅写一次。新增子节点不得携带非空发布指针，[批量用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L680)核整批拒绝零暂存，空版本可创建。
+2026-12-13 第一百四十三批核[普通保存](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L167)与[子节点创建](../../src/platform-adapters/project/blueprint-workspace/blueprint-child-node.ts#L27)。普通保存拒绝 VersionId 编辑覆盖或暂存差异，原回执仍沿原请求核验。[并发用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L655)核正式发布仅写一次。新增子节点不得携带非空发布指针，[批量用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L680)核整批拒绝零暂存，空版本可创建。
 
 2026-12-13 第一百四十二批核[选择被拒后的指针归属](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L108)。原查询和原行仍在、仅选择代次改变时，撤回本次未发出的指针，保留备注。[重选与切换被拒](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L617)均须零派发，随后普通保存不得带入新版本。[同键重查](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L635)先建立新编辑，旧请求不得清除相同版本值。
 
 2026-12-13 第一百四十一批核[暂存前等待](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L95)。首次发布在等待后核对原查询与节点、单字段编辑和当次写入资格。原次核验不要求重新建立编辑。[并发编辑](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L584)须保留后来备注和替换值，[撤销写入权限](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L601)须释放本次指针覆盖，均不暂存、不派发。
 
-2026-12-13 第一百四十批核[发布前中止](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L214)。提交前回调失败时，仅在原目标且 VersionId 暂存差异仍与本次一致时还原该字段。保留人工编辑覆盖，已发请求仍按原回执核验。[同一行追加备注](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L566)验证中止时零请求、指针无待存差异，随后普通保存保留原版本与新备注。
+2026-12-13 第一百四十批核[发布前中止](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-save.ts#L216)。提交前回调失败时，仅在原目标且 VersionId 暂存差异仍与本次一致时还原该字段。保留人工编辑覆盖，已发请求仍按原回执核验。[同一行追加备注](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L566)验证中止时零请求、指针无待存差异，随后普通保存保留原版本与新备注。
 
 2026-12-13 第一百三十九批核[共享 pagedata 文件状态](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L508)。本地草稿或提交待核先保留。无持久化基线且远端无文件时提示缺失，已加载后远端消失时提示来源冲突并保留本地基线。合法空表定义仍按正常装配校验。[三类用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L275)核前两类零快照、零指针提交及空定义正常发布。
 

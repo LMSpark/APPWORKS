@@ -963,8 +963,12 @@ describe('DevState 页面文件闭环', () => {
     }finally{first.stop();second.stop()}
   })
 
-  it.each(['accepted','readback','unknown','rejected'])('节点绑定在途移交后只接续原操作 %s',async outcome=>{
-    const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{},outcome==='unknown',outcome==='rejected')
+  it.each([
+    ['accepted',false],['readback',false],['unknown',false],['rejected',false],
+    ['accepted',true],['unknown',true],['rejected',true],['verification',true],
+  ] as const)('节点绑定在途移交后只接续原操作 %s，接管前返回 %s',async(outcome,gap)=>{
+    const unknown=outcome==='unknown'||outcome==='verification'
+    const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{},unknown,outcome==='rejected')
     mockBlueprintScenarioFixture(fixture.dataSet)
     const source=effectScope(),target=effectScope()
     const first=source.run(()=>useDevState())!,second=target.run(()=>useDevState())!
@@ -976,6 +980,7 @@ describe('DevState 页面文件闭环', () => {
       await first.selectNode(first.treeData.value.find(node=>node.nodeId==='CHILD-A')!)
       const owner=await first.loadBlueprintWorkspaceDataView()
       const save=fixture.save.getMockImplementation()!
+      if(outcome==='verification')fixture.save.mockImplementationOnce(save)
       fixture.save.mockImplementationOnce(async command=>{
         signal()
         await paused
@@ -984,19 +989,27 @@ describe('DevState 页面文件闭环', () => {
         return receipt
       })
       const creation=first.createPageForSelectedNode({pageId:'handoff-tool',title:'Bound',icon:'Document'})
+        .then(async()=>{if(outcome==='verification')await first.verifyUnconfirmedBlueprintWrites()})
       await Promise.race([sent,creation.then(()=>{throw Error('未发出绑定')})])
       source.stop()
+      if(gap){
+        release()
+        await creation
+        expect(pageFiles.remove).not.toHaveBeenCalled()
+      }
       await second.openEditingProject({projectId:'APP-A'},{force:true})
       expect(await second.loadBlueprintWorkspaceDataView()).toBe(owner)
-      await second.verifyUnconfirmedBlueprintWrites()
-      expect(second.hasUnconfirmedBlueprintWrite()).toBe(true)
-      expect(pageFiles.remove).not.toHaveBeenCalled()
-      release()
-      await creation
+      if(!gap){
+        await second.verifyUnconfirmedBlueprintWrites()
+        expect(second.hasUnconfirmedBlueprintWrite()).toBe(true)
+        expect(pageFiles.remove).not.toHaveBeenCalled()
+        release()
+        await creation
+      }
       await second.verifyUnconfirmedBlueprintWrites()
       expect(second.hasUnconfirmedBlueprintWrite(),second.statusMessages.value.map(item=>item.text).join(' ')).toBe(false)
       expect(fixture.readWriteCount()).toBe(outcome==='rejected'?0:1)
-      expect(fixture.save).toHaveBeenCalledTimes(outcome==='unknown'?2:1)
+      expect(fixture.save).toHaveBeenCalledTimes(unknown?2:1)
       expect(pageFiles.upload).toHaveBeenCalledTimes(3)
       expect(pageFiles.remove).toHaveBeenCalledTimes(outcome==='rejected'?3:0)
       expect(owner.nodeData().navigation?.target??'').toBe(outcome==='rejected'?'':'cfg:handoff-tool')

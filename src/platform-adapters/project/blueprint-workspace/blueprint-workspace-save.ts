@@ -139,6 +139,8 @@ export class BlueprintWorkspaceSave {
           ...(this.ledger.applyEditingRows === false ? {applyEditingRows: false} : {}),
           views: [{tableName: this.view.tableName, viewId: this.view.viewId, ids: this.ledger.ids}],
         })
+        // 普通节点的核验结果属于原提交。租约空档只保留回执，不触发旧界面的查询。
+        if(recovered.success && !progress && !this.host.hasPendingRoot())this.#acceptedReceiptPending=true
         this.host.assertTarget(revision, targetNodeId)
         if (!recovered.success) throw recovered.error ?? new Error(recovered.message ?? '蓝图 DataView 未确认保存仍无法核验')
         if (this.host.hasPendingRoot()) this.acceptRootReceipt(recovered)
@@ -241,8 +243,9 @@ export class BlueprintWorkspaceSave {
       }
       throw error
     })
-    this.host.assertTarget(revision, targetNodeId)
+    // 已接受的写入不能因工作区释放而转成拒绝。回读与界面更新仍要求当前目标。
     if(!progress && (result.success||(result.data?.createdCount??0)>0||(result.data?.savedCount??0)>0||(result.data?.deletedCount??0)>0))this.#acceptedReceiptPending=true
+    this.host.assertTarget(revision, targetNodeId)
     if (!result.success) {
       if (!this.host.hasUnconfirmedSave() && !this.#acceptedReceiptPending && !this.#publicationAwaitingReceipt) {
         this.ledger.clear()

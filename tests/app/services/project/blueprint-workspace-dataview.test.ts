@@ -203,6 +203,19 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.saveRequests).toHaveLength(1)
   })
 
+  it('keeps numeric order and converts only the navigation flags declared as text', async () => {
+    const fixture = createFixture({allowChild:true, editableByRow:{
+      'NAV-ROOT':['SysId','prowid','name','FunOrderValue','IsShowAtNav','IsShowChildItem','BeginGroup'],
+    }})
+    await fixture.owner.loadProjectTree()
+    const input = {name:'工单', FunOrderValue:0, IsShowAtNav:0, IsShowChildItem:1, BeginGroup:0}
+    expect(fixture.owner.preflightChildNode('NAV-ROOT',input)).toMatchObject({
+      FunOrderValue:0, IsShowAtNav:'0', IsShowChildItem:'1', BeginGroup:'0',
+    })
+    expect(input.IsShowChildItem).toBe(1)
+    expect(fixture.saveAttempts()).toBe(0)
+  })
+
   it.each([null,'','  '])('does not accept an owner-prepared empty value in place of numeric zero (%s)',async value=>{
     const fixture=createFixture({allowChild:true,editableByRow:{'NAV-ROOT':['SysId','prowid','name','FunOrderValue']},preparedOverride:{FunOrderValue:value}})
     await fixture.owner.loadProjectTree()

@@ -3,11 +3,11 @@ import {effectScope} from 'vue'
 import * as pageFiles from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {createAiDeliveryFailureError} from '@/services/ai/ai-delivery-port'
 import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
-import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
+import {buildProjectPlanningAgentInput, resolveProjectPlanningDomainRoot} from '@/services/project-planning/project-planning-agent-workflow-binding'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
 import {
-  mockBlueprintScenarioFixture, blueprintRoot, createBlueprintRuntimeDataSet, resetDevStatePageFileFixture,
+  mockBlueprintScenarioFixture, node, blueprintRoot, createBlueprintRuntimeDataSet, resetDevStatePageFileFixture,
 } from './dev-state-page-file-closed-loop.fixtures'
 
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
@@ -41,6 +41,61 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
       expect(fixture.save).not.toHaveBeenCalled()
     } finally { scope.stop() }
+  })
+
+  it.each([true, false])('reopens the approved node by original identity after recovery (accepted %s)', async accepted => {
+    const projectId = 'APP-A'
+    const manual = node('manual', '工单', 'cfg:manual', projectId, '人工版本')
+    const fixture = createBlueprintRuntimeDataSet(projectId, blueprintRoot([manual], projectId), {childAllowed:true, addAllowed:true}, true)
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const first = effectScope(), state = first.run(() => useDevState())!
+    const candidate = {...node('generated', '工单', 'cfg:generated', projectId, '候选版本'), navigation: {
+      title:'工单', target:'cfg:generated', order:1, publishInMenu:false, showChildren:false, beginGroup:false,
+    }}
+    try {
+      await state.openEditingProject({projectId}, {force:true})
+      const owner = await state.loadBlueprintWorkspaceDataView()
+      await owner.loadProjectTree()
+      const review = vi.fn(async () => accepted)
+      const editor = getAppProjectBlueprintWorkspace({projectId})
+      const facade = resolveProjectPlanningDomainRoot({
+        getProjectPlanningEditor: () => editor, blueprintDataView: owner, reviewBlueprintChanges: review,
+      }, {moduleInstanceId:projectId})
+      const request = facade.replaceBlueprintChildren({children:[...owner.treeProjection().children, candidate]})
+      await expect(request).rejects.toThrow(accepted ? '回执未知' : '未采纳')
+      expect(review).toHaveBeenCalledWith(expect.objectContaining({projectId, commands:[
+        expect.objectContaining({kind:'create', nodeId:'generated', parentNodeId:'APP-A_root', fields:expect.objectContaining({memo:'候选版本'})}),
+      ]}))
+      expect(state.hasUnconfirmedBlueprintWrite()).toBe(accepted)
+      await state.verifyUnconfirmedBlueprintWrites()
+      expect(state.hasUnconfirmedBlueprintWrite()).toBe(false)
+      expect(fixture.save).toHaveBeenCalledTimes(accepted ? 2 : 0)
+      expect(fixture.readWriteCount()).toBe(accepted ? 1 : 0)
+      if (accepted) {
+        const original = fixture.save.mock.calls[0]?.[0].changes[0]?.changes.added
+        expect(original).toMatchObject([{rowid:'generated', FunOrderValue:'1', IsShowAtNav:'0', BeginGroup:'0'}])
+        expect(fixture.save.mock.calls[1]?.[0].changes[0]?.changes.added).toEqual(original)
+      }
+    } finally { first.stop() }
+
+    const reopened = createBlueprintRuntimeDataSet(projectId, undefined, {initialRows:fixture.snapshotRows()})
+    mockBlueprintScenarioFixture(reopened.dataSet)
+    const second = effectScope(), next = second.run(() => useDevState())!
+    try {
+      await next.openEditingProject({projectId}, {force:true})
+      const owner = await next.loadBlueprintWorkspaceDataView()
+      expect(owner.dataSet).toBe(reopened.dataSet)
+      expect(reopened.readQueryCount()).toBeGreaterThan(0)
+      const children = owner.treeProjection().children
+      expect(children.find(item => item.nodeId === 'manual')?.capability.description).toBe('人工版本')
+      const adopted = children.filter(item => item.nodeId === 'generated')
+      expect(adopted).toHaveLength(accepted ? 1 : 0)
+      if (accepted) expect(adopted[0]).toMatchObject({
+        projectId, parentNodeId:'APP-A_root', capability:{description:'候选版本'}, navigation:{target:'cfg:generated'},
+      })
+      expect(next.planningFeedback.value).toBeUndefined()
+      expect(reopened.save).not.toHaveBeenCalled()
+    } finally { second.stop() }
   })
 
   it.each(['confirmed', 'remaining', 'files', 'failed', 'refresh', 'released', 'releasedFailure'])('reports only the original workspace recovery result (%s)', async mode => {

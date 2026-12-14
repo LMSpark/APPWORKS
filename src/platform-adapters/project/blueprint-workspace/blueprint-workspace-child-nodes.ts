@@ -81,6 +81,11 @@ export class BlueprintWorkspaceChildNodes {
     if(!this.view.supportsExplicitIdentityCreate||this.view.primaryKey!=='rowid')throw new Error('蓝图 DataView 当前查询不支持显式正式身份新增')
     const parent=this.host.requireCurrentParent(parentNodeId)
     const expected=childCreateFields({fields:input,projectId:this.projectId,parentNodeId})
+    // 蓝图编码器输出数字，排序和导航标志按当前正式列的类型提交。
+    for (const field of ['FunOrderValue', 'IsShowAtNav', 'IsShowChildItem', 'BeginGroup']) {
+      const value = expected[field]
+      if (typeof value === 'number' && Number.isFinite(value)) expected[field] = this.host.orderValue(value, field)
+    }
     for(const field of Object.keys(expected)){
       if(!this.host.hasOutput(field))throw new Error(`蓝图 DataView 未正式输出子节点新增字段 ${field}`)
       const access=this.view.fieldAccess(parent,field)

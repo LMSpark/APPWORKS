@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百八十批（I-02，1 批）。** [独立重开](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前接受路径被文本排序列拒绝。修复后夹具接受路径两次执行器调用、一次写入，拒绝零写入。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry use-dev-state-page-data-history page-design-file-notices dev-state-page-file-closed-loop dev-state-mounted-page-tool dev-state-blueprint-navigation 定版 15 文件 877 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核需求、原候选、人工决定与实际提交之间的持久证据合同。
+
 **2026-12-14 第三百七十九批（I-02，1 批）。** [原提交核验](plan-tree/03-02-03-02-ai-candidates.md#验收标准)七项新增用例中四项改前失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry use-dev-state-page-data-history page-design-file-notices 定版 12 文件 748 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。待核验状态及工作区释放由夹具模拟，未跑全仓或实服。接续核单项恢复后的独立重开、人工采纳与正式采用证据边界。
 
 **2026-12-14 第三百七十八批（I-02，1 批）。** [工作台恢复提示](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前四项失败，补重开和普通异常文案对照。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 465 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。夹具模拟解除待核验，未跑全仓或实服。接续核原提交恢复入口对多项待核验、部分确认及切换后的反馈。

@@ -212,7 +212,7 @@ export function blueprintRoot(children:ProjectBlueprintTreeNodeData[],projectId=
 
 export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBlueprintTreeData={...blueprintRoot([
   {...node('CHILD-A','Child','',projectId),capability:{name:'Child',code:'CHILD-CODE'}},
-],projectId),nodeId:'ROOT-A'},access:{hiddenFields?:string[];readonlyFields?:string[];requiredFields?:string[];addAllowed?:boolean;childAllowed?:boolean;deleteAllowed?:boolean;explicitIdentity?:boolean;identityField?:'rowid'|'alternateKey'}={},unknownSave=false,knownSaveFailure=false,additionalUnknownReceipts=0,applyUnknownReceipt:boolean|number=true){
+],projectId),nodeId:'ROOT-A'},access:{initialRows?:readonly DataRow[];hiddenFields?:string[];readonlyFields?:string[];requiredFields?:string[];addAllowed?:boolean;childAllowed?:boolean;deleteAllowed?:boolean;explicitIdentity?:boolean;identityField?:'rowid'|'alternateKey'}={},unknownSave=false,knownSaveFailure=false,additionalUnknownReceipts=0,applyUnknownReceipt:boolean|number=true){
   const identityField=access.identityField??'rowid'
   const fields=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode','NavigationUrl','NavigationImageWxz','MobileUrl',
     'NavigationType','ChildItemLocation','NavigationShowType','HorizontalAlignment','IsShowAtNav','IsShowChildItem','BeginGroup',
@@ -230,7 +230,8 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
       DifficultyFactor:0,Manhour:0,Number:0,Sum:0,Total:0,personCharge:item.capability.ownerId??'',status:item.capability.deliveryStatus??''})
     item.children?.forEach((child,index)=>collect(child,item.nodeId,index))
   }
-  collect(root,'000000',0)
+  if (access.initialRows) rows.push(...access.initialRows.map(row => ({...row})))
+  else collect(root,'000000',0)
   const tables:Record<string,unknown>={ProjectToolFile:applicationPageData.tables.ProjectToolFile,Base_NavigationInfo:{
     modelBinding:{modelId:`${LOWCODE_APPLICATION_CATALOG_FORM_KEY}p000`,modelName:'Base_NavigationInfo'},
     columns:fields.map(name=>({name,type:'string',isPrimaryKey:name===identityField,...(access.requiredFields?.includes(name)?{required:true}:{})})),views:{default:{autoLoad:false}},
@@ -255,10 +256,12 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
     createChildActionState:()=>(access.childAllowed?'enabled':'disabled') as 'enabled'|'disabled',viewActionState:()=>'enabled' as const,
   })
   type SaveCommand=Parameters<NonNullable<Parameters<typeof view.bindQueryExecutor>[0]['save']>>[0]
+  let writeCount = 0
   let unknownReceipt=false
   let unknownReceiptsRemaining=(unknownSave?1:0)+additionalUnknownReceipts
   let knownFailurePending=knownSaveFailure
   const save=vi.fn(async(command:SaveCommand)=>{
+    const verifying = unknownReceipt
     if(unknownReceipt){
       const requested=command.changes.flatMap(change=>[
         ...(change.changes.added??[]).map(row=>({kind:'added' as const,row})),
@@ -276,13 +279,14 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
       else throw new Error('SPARK_SAVE_UNVERIFIABLE: partial save remains unknown')
     }
     if(knownFailurePending){knownFailurePending=false;throw new Error('explicit save rejection')}
-    const loseReceipt=unknownReceiptsRemaining>0
+    const loseReceipt=!verifying && unknownReceiptsRemaining>0
     if(loseReceipt)unknownReceiptsRemaining--
     const receipts=command.changes.map(change=>{
     const added=[...(change.changes.added??[])]
     const changed=[...(change.changes.changed??[])]
     const deleted=[...(change.changes.deleted??[])]
-    if(!loseReceipt||applyUnknownReceipt){
+    if(!verifying && (!loseReceipt||applyUnknownReceipt)){
+      writeCount++
       const acceptedAdds=loseReceipt&&typeof applyUnknownReceipt==='number'?added.slice(0,applyUnknownReceipt):added
       for(const row of acceptedAdds)if(!rows.some(existing=>existing['rowid']===row['rowid']))rows.push({...row})
       for(const patch of changed){const current=rows.find(row=>row['rowid']===patch['rowid']);if(current)Object.assign(current,patch)}
@@ -314,7 +318,7 @@ export function createBlueprintRuntimeDataSet(projectId:string,root:ProjectBluep
     },
     save,hasUnconfirmedSave:()=>unknownReceipt,
   })
-  return {dataSet,readAllPages:()=>allPagesRequested,readQueryCount:()=>queryCount,save,
+  return {dataSet, readWriteCount: () => writeCount, snapshotRows: () => rows.map(row => ({...row})), readAllPages:()=>allPagesRequested,readQueryCount:()=>queryCount,save,
     attachNode:(item:ProjectBlueprintTreeNodeData)=>collect(item,item.parentNodeId,0)}
 }
 

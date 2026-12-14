@@ -499,28 +499,25 @@ watch(
 
 // 将 DataView.selectedRows 反写到 el-table 原生 checkbox，防止外部设置选中态（如 autoSelectFirst）时勾选框不亮
 let _isSyncingSelection = false
-watch(
-  [selectedRows, rows],
-  async () => {
-    if (_isSyncingSelection) return
-    // 在 nextTick 之前先置标志，阻止 el-table 随 :data 更新而内部触发的 selection-change 写入 DataView
-    _isSyncingSelection = true
-    try {
-      await nextTick()
-      const table = nativeTableRef.value
-      if (!table) return
-      table.clearSelection?.()
-      for (const row of rows.value) {
-        if (isSelectedRow(row)) {
-          table.toggleRowSelection?.(row, true)
-        }
+async function syncNativeSelection() {
+  if (_isSyncingSelection) return
+  // 在 nextTick 之前先置标志，阻止 el-table 随 :data 更新而内部触发的 selection-change 写入 DataView
+  _isSyncingSelection = true
+  try {
+    await nextTick()
+    const table = nativeTableRef.value
+    if (!table) return
+    table.clearSelection?.()
+    for (const row of rows.value) {
+      if (isSelectedRow(row)) {
+        table.toggleRowSelection?.(row, true)
       }
-    } finally {
-      _isSyncingSelection = false
     }
-  },
-  { immediate: true },
-)
+  } finally {
+    _isSyncingSelection = false
+  }
+}
+watch([selectedRows, rows], syncNativeSelection, { immediate: true })
 
 /**
  * 合并标准选择样式与调用方的纯呈现样式；不改变数据或选择。
@@ -631,7 +628,10 @@ async function handleSelectionChange(selection: DataRow[]) {
   const targets = selected.map(row => toRaw(resolveReactiveRow(row))).filter(SparkData.isDataRow)
   if (targets.length !== selected.length) return
   const control = await dispatch('selection-change', selected)
-  if (!control.cancel && origin.current()) origin.view.selection.setSelectedRows(targets)
+  if (!origin.current()) return
+  // 原生复选框已先变化。取消时视图没有选择事件，需主动恢复当前展示范围内的勾选。
+  if (control.cancel) await syncNativeSelection()
+  else origin.view.selection.setSelectedRows(targets)
 }
 
 function toElementPlusSortOrder(direction: string | undefined): ElementPlusTableSortOrder | null {

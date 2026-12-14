@@ -3,13 +3,13 @@ import {config,flushPromises,mount} from '@vue/test-utils'
 import {defineComponent,h,shallowRef,toRaw} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet} from '@spark-appworks/spark-data'
-import {FieldText,RendererTable,Spark,PAGE_RUNTIME,useSparkComponent} from '@spark-appworks/spark-component'
+import {FieldText,RendererTable,Spark,PAGE_RUNTIME,useSparkComponent,type RTableProps} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {ApiBackend} from '../../../../runtime/page/api-provider/api-provider.fixture'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 const originalStubs=config.global.stubs,cleanups:(()=>void)[]=[]
 afterEach(()=>{cleanups.splice(0).reverse().forEach(cleanup=>cleanup());config.global.stubs=originalStubs;vi.unstubAllGlobals()})
-async function fixture(nested=false,keyless=false,events:Record<string,()=>void>={}){
+async function fixture(nested=false,keyless=false,events:Pick<RTableProps,'onSelectionChange'|'onRowClick'|'onCurrentChange'>={}){
  const stubs={...config.global.stubs};for(const name of ['el-table','el-table-column','SparkComponentRenderer','spark-component-renderer'])delete stubs[name];config.global.stubs=stubs
  vi.stubGlobal('ResizeObserver',class{observe(){}unobserve(){}disconnect(){}})
  const ds=DataSet.fromJson({scenarioId:'SPACE',dataSetName:'Search',tables:{Items:{tableName:'Items',modelBinding:{modelId:'ITEMS',modelName:'Items'},columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'},{name:'secret',type:'string'},{name:'masked',type:'string'}],views:{default:{autoSelectFirst:false},other:{autoSelectFirst:false}}}}})
@@ -108,6 +108,29 @@ it('releases old view listeners when switching the full binding',async()=>{
  await f.wrapper.get('input[aria-label="搜索当前页名称"]').setValue('Beta');await flushPromises()
  f.view.configure({queryContext:{category:'old scope'}});await flushPromises()
  expect(f.wrapper.get('input[aria-label="搜索当前页名称"]').element).toHaveProperty('value','Beta')
+})
+it.each([true,false])('restores a cancelled checkbox without dropping filtered selections (initial=%s)',async initial=>{
+ let finish=()=>{}
+ const pending=new Promise<void>(resolve=>{finish=resolve})
+ const change=vi.fn<NonNullable<RTableProps['onSelectionChange']>>(async(_rows,control)=>{
+  await pending
+  control.cancel=true
+ })
+ const f=await fixture(false,true,{onSelectionChange:change})
+ const [one,two]=f.view.rows
+ const original=initial?[two!,one!]:[two!]
+ f.view.setSelectedRows(original);await flushPromises()
+ await f.wrapper.get('input[aria-label="搜索当前页名称"]').setValue('Alpha');await flushPromises()
+ const checkbox=()=>f.wrapper.get<HTMLInputElement>('tbody input[type="checkbox"]')
+ expect(checkbox().element.checked).toBe(initial)
+ change.mockClear()
+ await checkbox().setValue(!initial)
+ expect(change).toHaveBeenCalledOnce()
+ expect(change.mock.calls[0]?.[0].map(row=>row['id'])).toEqual(initial?['two']:['two','one'])
+ finish();await flushPromises()
+ expect(f.view.selectedRows).toEqual(original)
+ expect(checkbox().element.checked).toBe(initial)
+ expect(change).toHaveBeenCalledOnce()
 })
 it('preserves keyless hidden selections through real visible table checkboxes',async()=>{
  const f=await fixture(false,true),rows=[...f.view.rows];expect(f.view.primaryKey).toBe('')

@@ -17,12 +17,12 @@ const TOOL_NAV: RuntimeNavigation = { id: 'root', projectId: 'APP', title: 'App'
   { id: 'orders-node-2', title: 'Orders Again', itemKind: 'page', path: '/__page/orders-node-2', tool: { projectId: 'APP', pageId: 'orders-tool' } },
 ] }
 
-async function setup(navigation: RuntimeNavigation = TOOL_NAV) {
+async function setup(navigation: RuntimeNavigation = TOOL_NAV, readNavigationScope?: () => {projectId:string; scopeKey:string}) {
   const requests: PageFileReadCommand[] = []
   const readPageFile = async (command: PageFileReadCommand) => { requests.push(command); return command.fileName === 'rule.json' ? '[]' : '' }
   const router = createRouter({ history: createMemoryHistory(), routes: [] })
   const loadScenario = vi.fn(async ({ scenarioId }: RuntimeScenarioLoadCommand) => DataSet.fromJson({ scenarioId, dataSetName: scenarioId, tables: {} }))
-  const dynamic = createDynamicRouter({ router, readPageFile, pageComponent: DummyPage, applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation, loadScenario })
+  const dynamic = createDynamicRouter({ router, readPageFile, readNavigationScope, pageComponent: DummyPage, applicationPathPrefix: '/apps/:projectId', loadNavigation: async () => navigation, loadScenario })
   await dynamic.registerRoutes()
   return { router, dynamic, requests, loadScenario }
 }
@@ -440,6 +440,33 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(dynamic.getPageRuntimeNames()).toEqual([])
     expect(requests).toEqual([])
     expect(loadScenario).not.toHaveBeenCalled()
+  })
+
+  it('isolates the same application and tool before the next session commits navigation', async () => {
+    let scopeKey = 'tenant-A'
+    const {router, dynamic, requests, loadScenario} = await setup(TOOL_NAV, () => ({projectId:'APP', scopeKey}))
+    const path = '/apps/APP/__page/orders-node?scenarioId=S1'
+    await router.push(path)
+    const original = dynamic.getPageRuntime(router.currentRoute.value)!
+    expect(dynamic.getPageRuntimeById(original.instanceId)).toBe(original)
+    expect(dynamic.getPageRuntimeNames()).toHaveLength(1)
+    scopeKey = 'tenant-B'
+    expect(dynamic.getPageRuntime(router.currentRoute.value)).toBeUndefined()
+    expect.soft(dynamic.getPageRuntimeById(original.instanceId) === undefined).toBe(true)
+    expect.soft(dynamic.getPageRuntimeNames()).toEqual([])
+    await expect.soft(original.load()).rejects.toThrow(/PAGE_RUNTIME_STALE/)
+    expect.soft(requests).toHaveLength(0)
+    expect.soft(loadScenario).not.toHaveBeenCalled()
+    await dynamic.refreshRoutes()
+    await router.push(path)
+    expect(original.destroyed).toBe(true)
+    const current = dynamic.getPageRuntime(router.currentRoute.value)!
+    expect(current.instanceId).not.toBe(original.instanceId)
+    expect(dynamic.getPageRuntimeById(original.instanceId)).toBeUndefined()
+    await current.load()
+    expect(current.getDataSet('S1')?.destroyed).toBe(false)
+    expect(dynamic.getPageRuntimeNames()).toHaveLength(1)
+    dynamic.disposePageRuntimes()
   })
 
   it('loads independent scenarios and published files once per call; reordered query reactivates the instance', async () => {

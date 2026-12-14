@@ -264,12 +264,16 @@ constructor(options: DynamicRouterOptions) {
       ...(options.preparePageCall ? {preparePageCall: options.preparePageCall} : {}),
       loadScenario: options.loadScenario,
       readNavTree: () => this._navTree,
-      readApplicationNavTree: () => this._appNavTree,
-      readCurrentRoute: () => this.router.currentRoute.value,
+      readApplicationNavTree: () => { this.assertPageScope(); return this._appNavTree },
+      readCurrentRoute: () => { this.assertPageScope(); return this.router.currentRoute.value },
       refreshRoutes: () => this.refreshRoutes(),
     })
   }
 
+  /** 导航刷新前，已持有的调用也不得在新会话读取旧页面。 */
+  private assertPageScope(): void {
+    if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) throw Error('PAGE_RUNTIME_STALE: 页面所属登录或应用范围已失效')
+  }
   getPageRuntime(route: RouteLocationNormalizedLoaded): PageRuntime | undefined {
     return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntime(route) : undefined
   }
@@ -308,11 +312,11 @@ constructor(options: DynamicRouterOptions) {
   }
 
   getPageRuntimeNames(): string[] {
-    return this.runtimePool.getPageRuntimeNames()
+    return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeNames() : []
   }
 
   getPageRuntimeById(instanceId: string): PageRuntime | undefined {
-    return this.runtimePool.getPageRuntimeById(instanceId)
+    return this.isNavigationScopeCurrent(this.committedNavigationScope) ? this.runtimePool.getPageRuntimeById(instanceId) : undefined
   }
 
   closePageRuntime(instanceId: string): void {
@@ -330,6 +334,7 @@ constructor(options: DynamicRouterOptions) {
 
   /** 只核对当前正式调用，返回当次发布提示的可证结果。 */
   checkPublishedPageConfiguration(route: RouteLocationNormalizedLoaded, pageId: string) {
+    if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) return Promise.resolve(undefined)
     return this.runtimePool.checkPublishedPageConfiguration(route, pageId)
   }
 

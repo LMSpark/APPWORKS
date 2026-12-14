@@ -57,3 +57,32 @@ it.each(['old-first','old-last','independent','cancel'])('publishes only the cur
     expect(vi.mocked(service.showMessage).mock.calls.filter(([,kind])=>kind==='success')).toHaveLength(mode==='independent'?2:1)
   } finally {oldDone();newDone();ds.destroy()}
 })
+
+it.each(['command','method','alert','prompt'].flatMap(phase=>
+  ['current','replaced','route','newer'].map(change=>({phase,change}))))(
+  'reports a rejected $phase only to the original invocation ($change)',async({phase,change})=>{
+    const {ds,view,service,ctx}=await navigationFixture('Bob')
+    let id='A'
+    ctx.getRouteQuery=()=>({id})
+    const newer=vi.fn(async()=>({id:99,name:'New'}))
+    const fail=async()=>{
+      if(change==='replaced')view.replaceRows([{id:99,name:'New'}])
+      if(change==='route')id='B'
+      if(change==='newer')await executeActionDescriptor({...command,command:'ticket.new',successMessage:''},{...ctx,invokeHostCommand:newer})
+      throw Error('original failure')
+    }
+    const select=vi.fn(async()=>phase==='method'?fail():{id:42,name:'Original'})
+    const invokeHostCommand=vi.fn(async()=>phase==='command'?fail():{select})
+    service.showPrompt=async()=>phase==='prompt'?fail():'yes'
+    service.showAlert=async()=>{if(phase==='alert')await fail()}
+    try{
+      await executeActionDescriptor({...command,input:{id:{$route:'id'}},prompt:{message:'确认'},
+        resultMethod:'select',resultAlertTitle:'详情',then:{action:'show-message',message:'next'}},{...ctx,invokeHostCommand})
+      expect(invokeHostCommand).toHaveBeenCalledTimes(phase==='prompt'?0:1)
+      expect(select).toHaveBeenCalledTimes(phase==='alert'||phase==='method'?1:0)
+      expect(newer).toHaveBeenCalledTimes(change==='newer'?1:0)
+      if(change==='current')expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('original failure'),'error')
+      else expect(service.showMessage).not.toHaveBeenCalled()
+      if(change==='newer'||change==='replaced')expect(view.rows[0]?.['name']).toBe('New')
+    }finally{ds.destroy()}
+  })

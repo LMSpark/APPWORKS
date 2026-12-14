@@ -554,11 +554,22 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         if(!sameRouteValue(current[key], value))throw Error('host-command 路由输入已失效')
        }
       }
+      // 业务回执仍归原调用。异步失败只能提示给仍持有原输入与结果视图的页面。
+      const reportFailure = (error: unknown): false => {
+        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
+        try {
+          assertInputsCurrent()
+          assertResultView()
+        } catch { return false }
+        throw error
+      }
       if (descriptor.prompt) assertInputsCurrent()
       const pageService=ctx.getPageService()
-      const promptValue=descriptor.prompt
-        ? await pageService?.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入')
-        : undefined
+      let promptValue: string | null | undefined
+      if (descriptor.prompt) {
+        try { promptValue = await pageService?.showPrompt(descriptor.prompt.message,descriptor.prompt.title??'输入') }
+        catch (error) { return reportFailure(error) }
+      }
       if (ctx.isCurrent?.() === false || (descriptor.prompt && !promptValue)) return false
       const inputContext:HostCommandInputContext={
        pageInputs,query:querySnapshotSource,scope,
@@ -571,7 +582,9 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         ? (descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext)) : []
       assertResultView()
       target.beginDispatch()
-      let result=await ctx.invokeHostCommand(descriptor.command,commandInput)
+      let result: unknown
+      try { result = await ctx.invokeHostCommand(descriptor.command,commandInput) }
+      catch (error) { return reportFailure(error) }
       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
       assertInputsCurrent()
       assertResultView()
@@ -581,7 +594,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if(descriptor.resultMethod) {
        assertInputsCurrent()
        assertResultView()
-       result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
+       try { result = await callHostCommandResultMethod(result,descriptor.resultMethod,args) }
+       catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertInputsCurrent()
        const methodAssert=result !== null && typeof result === 'object' && 'assertCurrent' in result
@@ -605,7 +619,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if(descriptor.resultAlertTitle){
        const selected=descriptor.resultAlertPath?readHostCommandResultPath(result,descriptor.resultAlertPath):result
        const text=typeof selected==='string'?selected:serializeHostCommandResult(selected)
-       await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{})
+       try { await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{}) }
+       catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false) return false
        assertInputsCurrent()
        assertResultView()

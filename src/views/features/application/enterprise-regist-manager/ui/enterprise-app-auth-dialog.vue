@@ -45,7 +45,7 @@ import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {matchesAuthorizationChange, saveAuthorizationRelation} from '@/platform-adapters/resources/system/application-authorization/authorization-relation-save'
 import {readOriginalAppAuthorization, type EnterpriseAppAuthorizationTarget} from '../model/enterprise-app-authorization-readback'
-import {readRevokedModuleAuthorization, type EnterpriseModuleRevocationTarget} from '../model/enterprise-module-authorization-readback'
+import {verifyModuleRevocation, type EnterpriseModuleRevocationTarget} from '../model/enterprise-module-authorization-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererTable, RendererForm, RendererButton, FieldTextarea, useSparkComponent, consumeRequiredPageService} = Components
 const props = defineProps<{assertEntry: () => void; scenarioId: string; recordId: string; shortName: string; title: string}>()
 const emit = defineEmits<{close: []}>()
@@ -266,7 +266,7 @@ async function readConfirmedAuthorization(pending: AuthorizationReadback): Promi
   try {
     if (relationId === undefined) throw Error('新增回执缺少可确认的正式授权关系主键')
     if (operation.application) await readOriginalAppAuthorization(view, {...operation.application, relationId}, assertCurrent)
-    else await readRevokedModuleAuthorization(view, {...operation.module, relationId}, assertCurrent)
+    else await verifyModuleRevocation(view, {...operation.module, relationId, phase: 'after'}, assertCurrent)
     assertCurrent()
   } catch (cause) {
     const subject = operation.application ? '应用' : '模块'
@@ -494,6 +494,16 @@ function cancelModule(node: DataRow): Promise<void> {
     }
     const id = pk(modules, relation)
     const parentId = relation['parent_nav_id'], authorized = relation['authorized']
+    const assertOriginal = () => {
+      assertParent()
+      readRelation()
+      if (modules.deleteActionState(relation) !== 'enabled') throw Error('原模块授权不可取消')
+    }
+    await readOriginalAppAuthorization(auths, {enterpriseId: module.enterpriseId, appId,
+      relationId: pk(auths, applicationGrant), authorized: '1'}, assertOriginal)
+    await verifyModuleRevocation(modules, {...module, phase: 'before', relationId: id,
+      parentId: readText(navigation, original, 'prowid')}, assertOriginal)
+    assertOriginal()
     await modules.removeRow(id)
     const deletion = modules.dirtyTracking.getPendingDeleteSnapshot(id)
     const assertDeletion = () => {

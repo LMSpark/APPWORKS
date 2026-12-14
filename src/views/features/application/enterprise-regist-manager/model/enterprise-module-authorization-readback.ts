@@ -1,6 +1,6 @@
 /**
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback
- * 职责：撤销回执确认后复核原企业的模块生效关系。
+ * 职责：撤销派发前与回执确认后复核原企业的模块生效关系。
  * 边界：只消费已登记的有效授权范围，不能据此推断非生效关系或个人运行许可。
  * AI用途：核对模块撤销后同节点是否仍有生效关系。
  */
@@ -10,17 +10,22 @@ import {withQueryView} from '@spark-appworks/spark-data'
 /** 原模块关系撤销所指的企业与蓝图节点。 */
 export type EnterpriseModuleRevocationTarget = Readonly<{enterpriseId: string; navId: string}>
 
-/** 原关系或同节点另有生效关系时，当前可见授权仍不能确认已取消。 */
-export async function readRevokedModuleAuthorization(
-  source: DataView, target: EnterpriseModuleRevocationTarget & Readonly<{relationId: string | number}>, assertCurrent: () => void,
+type ModuleReadTarget = EnterpriseModuleRevocationTarget & Readonly<{relationId: string | number}> &
+  ({phase: 'before'; parentId: string} | {phase: 'after'})
+
+/** 撤销前必须唯一匹配原关系和父节点，撤销后原键及同节点都不能再有生效关系。 */
+export async function verifyModuleRevocation(
+  source: DataView, target: ModuleReadTarget, assertCurrent: () => void,
 ): Promise<void> {
   assertCurrent()
   const [key] = source.effectivePkFields
   if (!key || key === '_pk' || source.effectivePkFields.length !== 1) throw Error('原模块授权模型缺少唯一正式主键')
   await withQueryView(source, 'enterpriseModuleRevocationReadback', async probe => {
     probe.queryContext = {...source.queryContext}
+    const fields = [key, 'enterprise_id', 'nav_id', 'authorized']
+    if (target.phase === 'before') fields.push('parent_nav_id')
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none',
-      fields: [key, 'enterprise_id', 'nav_id', 'authorized']}
+      fields}
     const result = await probe.loadFromServer({page: 1, pageSize: 2, filter: {logic: 'and', filters: [
       {field: 'enterprise_id', operator: 'eq', value: target.enterpriseId},
       {field: 'authorized', operator: 'eq', value: 1},
@@ -35,6 +40,16 @@ export async function readRevokedModuleAuthorization(
     if (!probe.isCompleteResult()) {
       throw Error('原模块的生效授权查询结果不完整')
     }
-    if (probe.total !== 0) throw Error('原关系或同节点仍有生效授权')
+    if (target.phase === 'after') {
+      if (probe.total !== 0) throw Error('原关系或同节点仍有生效授权')
+      return
+    }
+    const row = probe.rows[0]
+    if (!row || !probe.isCompleteResult(1)) throw Error('无法确认唯一生效的原模块授权')
+    probe.captureReadRow(row, fields)()
+    if (probe.getPkKey(row) !== target.relationId || row[key] !== target.relationId
+      || row['enterprise_id'] !== target.enterpriseId || row['nav_id'] !== target.navId
+      || row['parent_nav_id'] !== target.parentId || (row['authorized'] !== 1 && row['authorized'] !== '1')
+      || probe.deleteActionState(row) !== 'enabled') throw Error('原模块授权已变化或不可取消')
   })
 }

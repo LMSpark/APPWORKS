@@ -1256,3 +1256,29 @@ it.each(['ShortName', 'rowid'])('rejects padded enterprise %s before opening app
   expect(backend.reads.slice(before).filter(read => read.table === 'enterprise_app_auth')).toEqual([])
   expect(backend.saves).toEqual([])
 })
+
+it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不可读', '原关系有效'])('模块取消确认期间服务端%s，核对原关系及其他企业', async change => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const {backend, runtime} = fixture
+  await openModuleAuthorization(fixture)
+  await clickDialogAction('取消授权')
+  const confirm = await originalConfirmation('取消模块授权')
+  const moduleRows = backend.records['enterprise_module_auth']!
+  const original = moduleRows.find(item => item['id'] === 'MODULE-SECOND')!
+  const other = {...moduleRows.find(item => item['id'] === 'MODULE-OTHER')}
+  const parent = backend.records['enterprise_app_auth']![0]!
+  if (change === '父应用撤销') parent['authorized'] = 0
+  if (change === '模块改挂') original['parent_nav_id'] = 'NEW-PARENT'
+  if (change === '同节点新增授权') moduleRows.push({...original, id: 'NEW'})
+  if (change === '模块不可读') backend.hiddenFieldsById['enterprise_module_auth'] = {'MODULE-SECOND': ['nav_id']}
+  const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)!
+  const remove = vi.spyOn(modules, 'removeRow')
+  confirm.click()
+  await flushPromises()
+  const expected = change === '原关系有效' ? 1 : 0
+  expect(remove).toHaveBeenCalledTimes(expected)
+  expect(backend.saves).toHaveLength(expected)
+  expect(backend.records['enterprise_module_auth']).toContainEqual(other)
+  if (expected) expect(backend.saves[0]?.deleted).toMatchObject([{id: 'MODULE-SECOND'}])
+  else expect(backend.records['enterprise_module_auth']).toContainEqual(original)
+})

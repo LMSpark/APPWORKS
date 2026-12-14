@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-15 第 421 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L32)收录实体、用户、部门及产品选择器的 serverCandidate.fields 和 filterFields。[四类选择器](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L70)核原配置被修改后仍按原要求复查登记，候选业务数据和非选择器同名配置不误判。[两种发布来源](../../tests/app/dev/page-publication-component-contracts.ts#L107)中任一候选列或筛选字段版本不匹配，均在首次快照和指针写入前阻断。未验正式发布清单和双应用实服消费。
+
 2026-12-14 第 339 批（05-01-01，本地验证）。[模板标签](../../scripts/lib/component-source-references.ts#L114)按本地默认导入及常量别名连接，[向上查找](../../scripts/component-consumers.ts#L129)按文件保留一条最短引用路径。[同名、循环及未使用导入](../../tests/scripts/component-consumers.test.ts#L39)复验通过。r-table 原 63 份直接源码候选外新增 18 份间接文件，含[设置页](../../src/views/app/Settings.vue#L43)经[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)使用表格。动态加载、跨模块再导出和正式发布范围需另核。
 
 2026-12-14 第 338 批（05-01-01，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L66)按 --retire 或 --version 逐处列出停用、版本冲突、匹配、未锁版本和无效要求，按文件交接复核。[双应用同名页面](../../tests/scripts/component-consumers.test.ts#L71)对照实际发布版本判定。r-table 停用涉及 28 份配置、63 份源码候选。r-user-picker 对 0.4.5 有 1 份未锁版本配置。另有 19 份动态选择，不能算指定组件命中。未核线上发布清单及责任方确认。

@@ -27,7 +27,17 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
     if (isSparkNode(value) && value.props && Object.hasOwn(value.props, 'requiredComponentVersion')) {
       pinned.push({ type: value.type, props: { requiredComponentVersion: value.props['requiredComponentVersion'] } })
     }
-    if (isSparkNode(value) && isRecord(value.props)) visitConfig(value.props)
+    if (!isSparkNode(value) || !isRecord(value.props)) return
+    visitConfig(value.props)
+    // 实体选择器及其预设将这两组节点交给候选表格与筛选区。其他业务对象的 fields 不属于组件。
+    if (['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'].includes(value.type)) {
+      const candidate = value.props['serverCandidate']
+      if (!isRecord(candidate)) return
+      for (const key of ['fields','filterFields']) {
+        const fields = candidate[key]
+        if (Array.isArray(fields)) fields.forEach(visit)
+      }
+    }
   }
   function visitConfig(value: Record<string, unknown>): void {
     for (const key of ['children', 'contentChildren']) {

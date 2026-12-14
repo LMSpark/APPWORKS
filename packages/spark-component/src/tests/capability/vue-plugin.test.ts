@@ -65,3 +65,24 @@ describe('Vue plugin integration', () => {
     expect(() => Spark.normalizeNode({ type: '' })).toThrow(/type must be a non-empty string/)
   })
 })
+
+it.each(['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'])(
+  'rechecks the original server candidate column and filter versions for %s',type=>{
+    const registry=Spark.createRegistry()
+    const field={type:'r-text',props:{requiredComponentVersion:'one'}}
+    const filter={type:'r-number',props:{requiredComponentVersion:'two'}}
+    const example={type:'example',props:{requiredComponentVersion:'not-registered'}}
+    const serverCandidate={dataViewKey:'S@User@options',fields:[field],filterFields:[filter],options:[example]}
+    registry.register('r-text',{},{componentVersion:'one'})
+    registry.register('r-number',{},{componentVersion:'two'})
+    const check=captureComponentVersionCheck([{type,props:{serverCandidate}},
+      {type:'r-section',props:{serverCandidate:{fields:[example]}}}],registry)
+    expect(check).not.toThrow()
+    serverCandidate.fields.length=0
+    serverCandidate.filterFields.length=0
+    registry.unregister('r-text')
+    expect(check).toThrow('r-text')
+    registry.register('r-text',{},{componentVersion:'one'})
+    registry.unregister('r-number')
+    expect(check).toThrow('r-number')
+  })

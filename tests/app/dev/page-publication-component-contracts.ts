@@ -103,17 +103,19 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     }
   })
 
-  it.each(['pagedata', 'Dataset Plan'])('rejects a pinned nested component before writing any %s snapshot', async kind => {
+  it.each(['pagedata', 'Dataset Plan'].flatMap(kind=>['header','fields','filterFields'].map(slot=>({kind,slot}))))(
+    'rejects a pinned nested component in $slot before writing any $kind snapshot', async ({kind,slot}) => {
     configurePublicationSources(kind)
-    const node = {type:'r-button',props:{requiredComponentVersion:'unavailable'}}
-    const rule = JSON.stringify([{type:'r-section',props:{header:{children:[node]}}}])
+    const node = {type:slot==='header'?'r-button':'r-number',props:{requiredComponentVersion:'unavailable'}}
+    const rule = JSON.stringify([slot==='header'?{type:'r-section',props:{header:{children:[node]}}}
+      :{type:'r-user-picker',props:{serverCandidate:{dataViewKey:'scene@Users@options',fields:[],[slot]:[node]}}}])
     const {page,state,save,wrapper} = await openPublication(rule)
     try {
       page.actions.value.saveDelivery()
       const status = () => state.statusMessages.value.map(message => message.text).join(' ')
       await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
       expect(status()).toContain('组件版本不匹配')
-      expect(status()).toContain('r-button')
+      expect(status()).toContain(node.type)
       expect([designVersions.size,scenarioVersions.size,designWorking.size,save.mock.calls.length]).toEqual([0,0,0,0])
     } finally {wrapper.unmount()}
   })

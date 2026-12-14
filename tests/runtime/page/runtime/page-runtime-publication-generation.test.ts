@@ -24,7 +24,7 @@ async function proof(sourceRevision: string, assertCurrent: () => void, scenario
 }
 
 async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>
-  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall'>>, query = '') {
+  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall' | 'readPageFiles'>>, query = '') {
   const page = defineComponent({render: () => h('div')})
   const routeTool = {projectId: 'APP', pageId: 'TOOL'}
   const path = '/tool'
@@ -613,5 +613,48 @@ it.each(['valid','foreign','invalid','replaced','version','revision'])('checks t
     const extra=loadScenario.mock.calls.find(([command])=>command.scenarioId==='EXTRA')?.[0].pagedata
     expect(extra?.text).toBe(original)
     expect(runtime.source.publicationRef).toBe('release-1')
+  }finally{runtime.dispose()}
+})
+
+it.each(files)('delivers the checked $fileName even when the batch buffer is reused',async file=>{
+  let batch:string[]=[]
+  let index=-1
+  const publication=await proof('release-1',()=>{
+    if(index>=0)queueMicrotask(()=>{batch[index]=file.fileName==='rule.json'?'[{"type":"r-text"}]':'changed'})
+  })
+  const {runtime}=await openTool({
+    resolvePagePublication:async()=>publication,
+    readPageFiles:async commands=>{
+      batch=commands.map(command=>files.find(item=>item.fileName===command.fileName)!.text)
+      index=commands.findIndex(command=>command.fileName===file.fileName)
+      return batch
+    },
+    loadScenario:async({scenarioId})=>SparkData.createDataSet({scenarioId,dataSetName:scenarioId,tables:{}}),
+  })
+  try{
+    await runtime.load()
+    expect(batch[index]).not.toBe(file.text)
+    expect(runtime.tool.getFileText(file.fileName)).toBe(file.text)
+  }finally{runtime.dispose()}
+})
+
+it('keeps the original file digests while waiting for the versioned batch',async()=>{
+  const initial=await proof('release-1',()=>{})
+  const entries=initial.manifest.files.map(item=>({...item}))
+  const publication={...initial,manifest:{...initial.manifest,files:entries}}
+  const loadScenario=vi.fn<NonNullable<PageRuntimePoolOptions['loadScenario']>>(async({scenarioId})=>
+    SparkData.createDataSet({scenarioId,dataSetName:scenarioId,tables:{}}))
+  const {runtime}=await openTool({
+    resolvePagePublication:async()=>publication,loadScenario,
+    readPageFiles:async commands=>{
+      const text='/* later revision */'
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+      entries.find(item=>item.fileName==='script.js')!.sha256=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')
+      return commands.map(command=>command.fileName==='script.js'?text:command.fileName==='rule.json'?'[]':'')
+    },
+  })
+  try{
+    await expect(runtime.load()).rejects.toThrow('PAGE_PUBLICATION_PROOF_CONFLICT')
+    expect(loadScenario).not.toHaveBeenCalled()
   }finally{runtime.dispose()}
 })

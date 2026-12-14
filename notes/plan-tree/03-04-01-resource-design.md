@@ -24,7 +24,7 @@
 
 ## 验收标准
 
-2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L611)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L288)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
+2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L616)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L288)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。
 
 2026-12-14 第 324 批（03-04-01-03，本地验证）。[发布提示检查](../../packages/spark-app/src/router/page-runtime-pool.ts#L512)仅在同一装配代次内合并。[三次装配](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L326)核第一版回执挂起时，第二版立即检查并提示第三版，第一版迟到结果不影响第二版数据，显式重载才转入第三版并释放第二版。未验企业正式采用。
 

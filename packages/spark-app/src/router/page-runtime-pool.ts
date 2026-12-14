@@ -577,6 +577,11 @@ export class PageRuntimePool {
         const batchReader = this.options.readPageFiles
         if (!reader && !batchReader && currentReceipt?.state !== 'READY') throw new Error('未注入工具文件读取器')
         const generation = runtime.generation
+        // 场景核验、批读和逐文件摘要均会让出执行权。先固定本次发布的文件证明和回执正文。
+        const fileProofs = new Map(currentPublication?.manifest.files.map(file => [file.fileName, file.sha256]))
+        const receiptFiles = new Map(currentReceipt?.state === 'READY'
+          ? (currentReceipt.files ?? []).map(file => [file.fileName, file.text])
+          : [])
         const nextPagedata = new Map<string, RuntimePagePublicationPagedata>()
         const nextDataset = new Map<string, RuntimePagePublicationDataset>()
         if (currentPublication) {
@@ -654,21 +659,18 @@ export class PageRuntimePool {
           projectId, pageId: page.pageId, fileName,
           ...(currentPublication ? {versionId: currentPublication.publicationRef} : {}),
         }))
-        const receiptFiles = new Map(currentReceipt?.state === 'READY'
-          ? (currentReceipt.files ?? []).map(file => [file.fileName, file.text])
-          : [])
         const texts: readonly unknown[] = currentReceipt?.state === 'READY'
           ? commands.map(command => receiptFiles.get(command.fileName))
-          : batchReader ? await batchReader(commands) : reader ? await Promise.all(commands.map(reader)) : []
+          : batchReader ? [...await batchReader(commands)] : reader ? await Promise.all(commands.map(reader)) : []
         assertGenerationCurrent(generation)
         assertSourceCurrent()
         if (texts.length !== commands.length) throw new Error('工具文件读取结果数量不符')
         for (const [index, command] of commands.entries()) {
           const text = texts[index]
           if (typeof text !== 'string') throw new Error('工具文件读取结果缺少文本')
-          const proof = currentPublication?.manifest.files.find(file => file.fileName === command.fileName)
+          const proof = fileProofs.get(command.fileName)
           if (currentPublication && !proof) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${command.fileName}`)
-          if (proof) await this.proofText(text, proof.sha256, command.fileName)
+          if (proof) await this.proofText(text, proof, command.fileName)
         }
         assertGenerationCurrent(generation)
         assertSourceCurrent()

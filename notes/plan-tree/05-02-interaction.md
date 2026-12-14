@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-15 第 434 批（05-02-01，本地验证）。[附加视图复查](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L360-L376)逐次查询零、false、空串、null 和恢复值，前两项显示原值，两类空值显示占位。读许可变为脱敏、隐藏后分别显示掩码和占位，页面 HTML 不含原文，主视图仍显示 B 的结果。未验实服。
+
 2026-12-14 第 346 批（05-02-04，本地验证）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L849)对原视图待核的异常及失败提示核验原提交，缺少明细回执也不续接成功动作。部分完成列已确认数和编辑、保存失败数；新增行权限回读失败保留单独反馈。[恢复用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L155)含模拟缺回执和明确失败；文件来源夹具丢回执后标准按钮再次操作仅一次写入。未验实服。
 
 2026-12-14 第 345 批（05-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L230)按激活期接收点击，停用后旧监听器失效，重新激活只接受新点击。异步等待显示加载并阻止重复触发，结束后恢复；不推定业务成功。[回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L145)与[确认原行](../../tests/ui/component/zero-code-events.test.ts#L922)分别验证重开与确认期间换行、换键、切域。未验实服。

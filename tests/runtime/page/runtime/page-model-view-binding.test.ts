@@ -139,7 +139,7 @@ class ModelHttp extends HttpClientBase {
   readonly hiddenTitles = new Set<string>()
   readonly maskedTitles = new Set<string>()
   failed = false
-  readonly titles = new Map([['A', 'A original'], ['B', 'B original'], ['LOOKUP', 'Lookup original']])
+  readonly titles = new Map<string, string | number | boolean | null>([['A', 'A original'], ['B', 'B original'], ['LOOKUP', 'Lookup original']])
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     this.requests.push(config)
     const scenarioId = config.headers?.['x-FormKey']
@@ -357,6 +357,23 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     expect(wrapper.get('.el-descriptions').text()).toContain('B accepted')
     expect(wrapper.get('.el-tag').classes()).toContain('el-tag--warning')
     expect(wrapper.get('.el-badge').text()).toContain('B accepted')
+    const additional = second.resolveView('#LOOKUP@Orders@detail')!
+    for (const [value, expected] of [[0, '0'], [false, 'false'], ['', '-'], [null, '-'], ['恢复', '恢复']] as const) {
+      http.titles.set('LOOKUP', value)
+      await additional.loadFromServer()
+      await flushPromises()
+      expect(wrapper.get('.lookup-title').text()).toBe(expected)
+      expect(wrapper.get('.main-title').text()).toBe('B accepted')
+    }
+    for (const [restricted, expected] of [[http.maskedTitles, '••••'], [http.hiddenTitles, '-']] as const) {
+      restricted.add('LOOKUP')
+      await additional.loadFromServer()
+      await flushPromises()
+      expect(wrapper.get('.lookup-title').text()).toBe(expected)
+      expect(wrapper.html()).not.toContain('恢复')
+      expect(wrapper.get('.main-title').text()).toBe('B accepted')
+      restricted.delete('LOOKUP')
+    }
     expect(() => first.resolveView('Orders@detail')).toThrow(/DESTROYED/)
     expect(second.resolveView('Orders@detail')!.dataSet?.destroyed).toBe(false)
     reopened.dispose()

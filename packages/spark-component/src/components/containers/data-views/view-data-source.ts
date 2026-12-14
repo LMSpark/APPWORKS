@@ -4,7 +4,7 @@
  * 边界：只覆盖当前组件目录 containers/data-views 的局部能力，不定义全局页面模型，也不越级操作业务数据源。
  * AI用途：需要判断 view data source 的组件分层、辅助类型或内部接线时，用本模块作为局部语义入口。
  */
-import { computed, shallowRef, toValue, watch } from 'vue'
+import { computed, shallowRef, toRaw, toValue, watch } from 'vue'
 import type { ComputedRef, MaybeRefOrGetter } from 'vue'
 import {
   resolveDataViewCapabilities,
@@ -63,7 +63,7 @@ type UseContainerDataSourceOptions<TSource> = {
   sparkConsume: SparkCapabilityConsumer
   /** 将解析到的 DataView 映射成容器实际消费的数据源形态。 */
   mapView: (view: DataView) => TSource
-  /** 外部显式传入的数据源；优先级高于 dataViewKey。 */
+  /** 外部显式传入的数据源；同时声明键时须与本次调用解析出的视图一致。 */
   externalDataSource?: MaybeRefOrGetter<TSource | undefined>
   /** 父级容器传入的数据源；显式来源和上下文都缺失时使用。 */
   inheritedDataSource?: MaybeRefOrGetter<TSource | null | undefined>
@@ -116,49 +116,33 @@ function useContainerDataSourceCore<TSource>(options: UseContainerDataSourceOpti
     if (!runtime) throw new Error('PAGE_RUNTIME_MISSING: 显式绑定缺少页面运行实例')
     const view = runtime.resolveView(key)
     if (!view) throw new Error(`DATA_VIEW_MISSING: ${key}`)
+    // 同名场景、模型、视图甚至行键都可以跨页面复用，只认本次调用的原实例。
+    const provided = resolveMaybeValue(options.externalDataSource)
+    if (provided !== undefined && toRaw(provided) !== toRaw(options.mapView(view))) {
+      throw new Error(`DATA_VIEW_SOURCE_MISMATCH: ${key}`)
+    }
     return view
   })
-  const contextCapabilities = computed(() => {
-    contextRevision.value
-    const view = boundView.value
-    return resolveDataViewCapabilities({
-      dataViewKey: view ? `${view.tableName}@${view.viewId}` : undefined,
-      dataMember: toValue(options.contextDataMember), dataField: toValue(options.contextDataField),
-    }, view?.dataSet)
-  })
-
-  // 3. 按优先级选择数据源：外部显式传入 > dataViewKey > 上下文能力 > 父级继承。
+  // 显式键由 PageRuntime 解析；仅未声明键时才允许直接提供或继承视图。
   const resolvedView = computed<TSource | null>(() => {
     const view = boundView.value
+    if (view) return options.mapView(view)
     const provided = resolveMaybeValue(options.externalDataSource)
     if (provided !== undefined) return provided
-    if (view) return options.mapView(view)
-
-    if (contextCapabilities.value.dataSource) {
-      return options.mapView(contextCapabilities.value.dataSource)
-    }
-
-    const inherited = resolveMaybeValue(options.inheritedDataSource)
-    if (inherited !== null && inherited !== undefined) return inherited
-
-    return null
+    return resolveMaybeValue(options.inheritedDataSource) ?? null
   })
 
-  // 4. 行数据同样按显式来源优先；找不到时尝试从当前视图 currentRow 或继承源读取。
   const resolvedDataRow = computed<DataRow | null>(() => {
     contextRevision.value
-    boundView.value
-    const provided = resolveMaybeValue(options.externalDataSource)
-    if (provided !== undefined) return pickRowFromSource(provided)
-
-    if (contextCapabilities.value.dataRow !== null) return contextCapabilities.value.dataRow
-
-    const viewRecord = toDataRecord(resolvedView.value)
-    const currentRow = viewRecord ? toDataRecord(viewRecord['currentRow']) : null
-    if (currentRow) return currentRow
-
-    const inherited = resolveMaybeValue(options.inheritedDataSource)
-    return pickRowFromSource(inherited)
+    const view = resolvedView.value
+    const dataMember = toValue(options.contextDataMember)
+    const dataField = toValue(options.contextDataField)
+    if (!dataField && (dataMember === undefined || dataMember === 'currentRow')) return pickRowFromSource(view)
+    if (!isDataView(view)) return null
+    const capabilities = resolveDataViewCapabilities({
+      dataViewKey: `${view.tableName}@${view.viewId}`, dataMember, dataField,
+    }, view.dataSet)
+    return toRaw(capabilities.dataSource) === toRaw(view) ? capabilities.dataRow : null
   })
 
   // DataView is not a Vue reactive object; cached member/row resolution must follow its events.

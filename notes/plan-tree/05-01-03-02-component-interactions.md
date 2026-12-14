@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-15 第 430 批（05-01-03-02-02，本地验证）。[容器视图](../../packages/spark-component/src/components/containers/data-views/view-data-source.ts#L113)显式键以本次 PageRuntime 为准，同时提供的视图必须同一对象。无键时保留宿主直传或继承。[表单与详情](../../packages/spark-component/src/components/containers/runtime/container-form-detail.ts#L207)成员没有单行结果时保持为空。[双实例反例](../../tests/ui/renderer/renderer-form-detail.test.ts#L214)在两个页面复用 SCENE@Inputs@default 和行 K，原先跨实例覆盖未报错、集合错误显示当前行。修后错键与同键异源分别拒绝，B 编辑不影响 A，按键和直传的 selectedRows 均不借用当前行。本地静态数据，未验实服授权。
+
 2026-12-15 第 429 批（05-01-03-02-01，本地验证）。[扫描器](../../tools/vite-plugin-spark-components.ts#L299)对同一来源去重，异源同名按序报双方路径。注册模块与类型模块各自重新扫描，统计表声明与运行只读定义表一致。[反例](../../tests/app/config/spark-components-loading.test.ts#L17)先见两次注册，修后仅一次，另验排除、冲突和移除后恢复。当前扫描 302 个唯一名称（同步 119、异步 183），注册与类型顺序一致。113 个内置类型均命中 ClassModel，FieldTreeNodeSummary 为 TreeNodeSummary.vue 的导出别名。扫描名与内置类型仅四个同名，内置先注册，自动扫描按已有登记跳过。扫描数不代表正式可选能力数。
 
 2026-12-14 第 248 批（05-01-03-02-04，本地验证）。[按钮作用域](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L86)释放后停止旧动作反馈与续接，保留页面有效性检查和原视图已发请求。[配置转换](../../packages/spark-component/src/page/actions/node-to-descriptor.ts#L145)接收 then 的静态消息及类型。[同页双按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1177)复现旧按钮仍提示与存活按钮丢失消息，修复后分别验证刷新、消息两条链。[事件注销](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L452)的逐监听器复核见[第 249 批](05-02-interaction.md#验收标准)。

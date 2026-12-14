@@ -211,6 +211,57 @@ it.each(['form', 'scope', 'inline-scope'] as const)('prevents native navigation 
   } finally {wrapper.unmount()}
 })
 
+it.each(['form', 'detail'] as const)('rejects a foreign same-key DataView overriding the %s page binding', async kind => {
+  async function open(name: string) {
+    const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'Shared', tables: {
+      Inputs: {tableName: 'Inputs', resourceType: 'static-data',
+        columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+        views: {default: {commitMode: 'staged', rows: [{id: 'K', name}]}},
+      },
+    }})
+    const runtime = new PageRuntime({pageId: 'shared', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    const view = ds.getView('Inputs')!
+    view.setCurrentRowById('K')
+    return {runtime, view}
+  }
+  const a = await open('A'), b = await open('B')
+  function render(runtime: PageRuntime, dataSource: DataView, options: {key?: string | null; member?: 'selectedRows'} = {}) {
+    return mount(defineComponent({setup() {
+      useSparkComponent({type: 'view-owner'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(kind === 'form' ? RendererForm : RendererDetail, {
+        dataSource, autoColumns: false,
+        ...(options.key === null ? {} : {dataViewKey: options.key ?? 'SCENE@Inputs@default'}),
+        ...(options.member ? {contextDataMember: options.member} : {}),
+      }, {
+        default: ({row}: {row: unknown}) => h('span', {'data-owner': ''}, String(requireRecord(row, 'row')['name'])),
+      })
+    }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+  }
+  const left = render(a.runtime, a.view), right = render(b.runtime, b.view)
+  try {
+    b.view.updateEditingValue('K', 'name', 'B edited')
+    await flushPromises()
+    expect(left.get('[data-owner]').text()).toBe('A')
+    expect(right.get('[data-owner]').text()).toBe('B edited')
+    expect(() => render(a.runtime, b.view)).toThrow('DATA_VIEW_SOURCE_MISMATCH')
+    expect(() => render(a.runtime, a.view, {key: 'SCENE@Inputs@missing'})).toThrow('DATA_VIEW_MISSING')
+    for (const key of ['SCENE@Inputs@default', null]) {
+      const collection = render(a.runtime, a.view, {key, member: 'selectedRows'})
+      try {
+        expect(collection.get('[data-owner]').text()).toBe('undefined')
+      } finally {collection.unmount()}
+    }
+    expect(a.view.hasEditingChanges()).toBe(false)
+    expect(b.view.getEditingRow('K')?.['name']).toBe('B edited')
+  } finally {
+    left.unmount()
+    right.unmount()
+    a.runtime.dispose()
+    b.runtime.dispose()
+  }
+})
+
 it.each(['form', 'detail'] as const)('keeps %s slot scope on the bound DataView editing row and restores it on discard', async kind => {
   const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'EditingScope', tables: {Inputs: {tableName: 'Inputs', resourceType: 'static-data',
     columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'mode', type: 'string'}],

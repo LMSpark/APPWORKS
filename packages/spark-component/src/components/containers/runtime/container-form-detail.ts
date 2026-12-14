@@ -189,7 +189,7 @@ export function useFormDetailContainer(
    * 优先级：
    * 1) contextDataMember 指向汇总结果 → 返回聚合行（aggregateResult / selectionAggregateResult）
    * 2) contextDataMember 已解析到的行（resolvedDataRow）
-   * 3) 回落到 DataView.currentRow
+   * 未得到单行时保持为空，集合和值不能借用当前行。
    */
   function resolveContextRow(): ContextRow {
     const view = dataState.resolvedView.value
@@ -204,7 +204,7 @@ export function useFormDetailContainer(
       return {display: aggregateToDataRow(view?.aggregateResult ?? dataState.aggregateResult.value), sourceRow: null}
     }
     const scopedRow = resolvePinnedRow(view)
-    const row = scopedRow !== undefined ? scopedRow : dataState.resolvedDataRow.value ?? dataState.currentRow.value
+    const row = scopedRow !== undefined ? scopedRow : dataState.resolvedDataRow.value
     return {display: resolveDataViewEditingRow(view, row) ?? row, sourceRow: row}
   }
 

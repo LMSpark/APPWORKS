@@ -983,3 +983,51 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
     expect(wrapper.find('.el-input-stub').attributes('value')).toBe('张三')
   })
 })
+
+it('shares scripted form edits with detail only for the bound view and original pinned row', async () => {
+  const records = () => ({commitMode:'staged' as const, rows:[
+    {id:'K',name:'first',lingma_sys_params:{e:['name'],r:[],m:[],h:[],d:false}},
+    {id:'L',name:'second',lingma_sys_params:{e:[],r:[],m:[],h:[],d:false}},
+  ]})
+  const ds = SparkData.createDataSet({scenarioId:'ORDERS',dataSetName:'Orders',tables:{Items:{
+    tableName:'Items',modelBinding:{modelId:'MODEL',modelName:'Items'},
+    columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'}],
+    views:{default:records(),other:records()},
+  }}})
+  const view = ds.getView('Items','default')!, other = ds.getView('Items','other')!
+  for (const source of [view,other]) {
+    await loadFieldQuery(source,'Items')
+    source.setCurrentRowById('K')
+  }
+  const key = 'ORDERS@Items@default'
+  const Group = defineComponent({setup:()=>()=>h('main',[
+    h(RendererForm,{dataViewKey:key,contextRowId:'K',autoColumns:false}),
+    h(RendererDetail,{dataViewKey:key,autoColumns:false}),
+    h(RendererDetail,{dataViewKey:'ORDERS@Items@other',autoColumns:false}),
+  ])})
+  const wrapper = mountWithPageDataSet(Group,{dataSet:ds,global:{plugins:[ElementPlus,Spark.createPlugin()]}})
+  const form = getMountedComponentApi<{setFieldValue(field:string,value:string):void}>(wrapper,'r-form')
+  const detail = (index:number) => getMountedComponentApi<{getFieldValue(field:string):unknown}>(wrapper,'r-detail',index).getFieldValue('name')
+  try {
+    view.setCurrentRowById('L')
+    await flushPromises()
+    form.setFieldValue('name','draft')
+    await flushPromises()
+    expect(view.getEditingRow('K')?.['name']).toBe('draft')
+    expect(view.hasEditingChanges('L')).toBe(false)
+    expect(detail(0)).toBe('second')
+    view.setCurrentRowById('K')
+    await flushPromises()
+    expect(detail(0)).toBe('draft')
+    expect(detail(1)).toBe('first')
+    expect(other.hasEditingChanges()).toBe(false)
+    expect(view.rows[0]?.['name']).toBe('first')
+    view.discardEditingRows()
+    await flushPromises()
+    expect(detail(0)).toBe('first')
+    await view.loadFromServer()
+    await flushPromises()
+    expect(() => form.setFieldValue('name','late')).toThrow('FORM_FIELD')
+    expect(view.hasEditingChanges()).toBe(false)
+  } finally {wrapper.vm.$.appContext.app.unmount(); ds.destroy()}
+})

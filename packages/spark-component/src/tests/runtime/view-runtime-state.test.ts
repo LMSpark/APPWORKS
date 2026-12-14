@@ -189,3 +189,18 @@ it('keeps validation, item selection and tree expansion on the initiating view',
     expect(filter).not.toHaveBeenCalled()
   } finally {scope.stop(); first.dataSet?.destroy(); next.dataSet?.destroy()}
 })
+
+it('rejects a same-key form copy and a row without write permission before changing the mirror', () => {
+  const view = createView()
+  const row = view.rows[0]!
+  const write = vi.spyOn(view,'updateEditingValue')
+  try {
+    for (const formModel of [{...row}, row]) {
+      const {formApi} = createRendererFormZeroCode({props:{},resolvedView:{value:view},
+        formModel,nativeFormRef:{value:null},logger:Logger('form-view')})
+      expect(() => formApi.setFieldValue('name','changed')).toThrow('FORM_FIELD')
+      expect(formModel['name']).toBe('Alice')
+    }
+    expect(write).not.toHaveBeenCalled()
+  } finally {view.dataSet?.destroy()}
+})

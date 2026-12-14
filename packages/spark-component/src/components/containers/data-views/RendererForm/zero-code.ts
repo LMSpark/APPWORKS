@@ -5,7 +5,8 @@
  * AI用途：当动作、脚本或 ClassModel 需要调用 renderer form 的选择、刷新、编辑、分页或树/表操作时，使用本模块确认 API 语义。
  */
 import type { DataView } from '@spark-appworks/spark-data'
-import type { LoggerApi } from '@spark-appworks/spark-utils'
+import { isRecord, type LoggerApi } from '@spark-appworks/spark-utils'
+import { resolveDataViewRow } from '../../support/scope/row-mirror-sync.js'
 import {
   createContainerCrudContext,
   getNativeRefValue,
@@ -90,7 +91,17 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
     },
     setFieldValue(field, value) {
       assertActive()
-      formModel[field] = value
+      // 固定行可与游标不同。只允许原视图的原行进入编辑，镜像由视图事件同步。
+      const view = baseMethods.getDataSource()
+      const row = resolveDataViewRow(view, formModel)
+      const id = row && view ? view.getPkKey(row) : undefined
+      const formProps = props['formProps']
+      if (!view || !row || id === undefined || !field.trim() || field.trim() !== field
+        || props['disabled'] === true || (isRecord(formProps) && formProps['disabled'] === true)
+        || view.fieldAccess(row, field).write !== 'allowed') {
+        throw new Error('FORM_FIELD: 当前表单行或字段不可编辑')
+      }
+      view.updateEditingValue(id, field, value)
     },
   }
 

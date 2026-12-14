@@ -55,21 +55,30 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
   }
 
   function updateValue(value: string): void {
+    const current = options.captureBindingGuard()
+    if (!current() || !options.isCurrentFieldEditable.value) return
     const sanitized = sanitizeRichTextHtml(value)
     lastEmitted = sanitized
     options.emitUpdate(sanitized)
-    options.syncValue(sanitized)
+    // 宿主更新回调可以切行或释放字段，不能把本次输入续写给新目标。
+    if (current()) options.syncValue(sanitized)
   }
 
   function handleSourceChange(value: string): void {
+    if (!sourceMode.value || !options.isCurrentFieldEditable.value) return
     sourceDraft.value = value
     updateValue(value)
   }
 
   let formatting = false
   function handleSurfaceInput(event: Event): void {
-    if (formatting || !(event.target instanceof HTMLElement)) return
-    updateValue(event.target.innerHTML)
+    const surface = options.editorRef.value
+    if (formatting || !surface || sourceMode.value || event.currentTarget !== surface) return
+    if (!options.isCurrentFieldEditable.value) {
+      syncEditorSurface()
+      return
+    }
+    updateValue(surface.innerHTML)
   }
 
   function applyCommand(command: string): void {
@@ -186,6 +195,14 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
   function getPlainTableValue(row: DataRow): string {
     return stripHtml(options.getRowRawValue(row))
   }
+
+  // 只读时仅保留当前许可下可展示的值，不继续显示编辑期间未闭合的源码。
+  watch(() => options.isCurrentFieldEditable.value, editable => {
+    if (editable) return
+    lastEmitted = undefined
+    sourceDraft.value = htmlValue.value
+    syncEditorSurface()
+  })
 
   watch(htmlValue, value => {
     if (value !== lastEmitted) sourceDraft.value = value

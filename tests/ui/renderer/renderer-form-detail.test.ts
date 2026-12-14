@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect } from 'vitest'
 import { config, flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { RendererToolbar, RendererForm, RendererDetail, RendererFilter, FieldText, FieldTextarea, FieldNumber, FieldSwitch, FieldDate, FieldContextRenderer, Spark, PAGE_RUNTIME, DATA_SOURCE, useSparkComponent } from '@spark-appworks/spark-component'
+import { RendererToolbar, RendererForm, RendererDetail, RendererFilter, FieldHtmlEditor, FieldText, FieldTextarea, FieldNumber, FieldSwitch, FieldDate, FieldContextRenderer, Spark, PAGE_RUNTIME, DATA_SOURCE, useSparkComponent } from '@spark-appworks/spark-component'
 import RendererFieldScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue'
 import RendererHostScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererHostScope.vue'
 import { SparkData, getSparkNodeChildren, nodeInputProps, isSparkNode } from '@spark-appworks/spark-data'
@@ -503,6 +503,41 @@ describe('RendererForm and RendererDetail toolbar integration', () => {
       expect(view.getEditingRow('node-1')?.['name']).toBe('新能力')
       expect(view.getEditingRow('node-1')?.['memo']).toBe('描述')
     } finally {wrapper.unmount(); runtime.dispose(); ds.destroy()}
+  })
+
+  it('does not move an HTML edit to the row selected by the update listener', async () => {
+    const ds = SparkData.createDataSet({dataSetName: 'Switch', scenarioId: 'SCENE', tables: {Users: {
+      tableName: 'Users', modelBinding: {modelId: 'MODEL', modelName: 'Users'},
+      columns: [{name: 'id', type: 'number', isPrimaryKey: true}, {name: 'name', type: 'string'}],
+      views: {default: {rows: [1, 2].map(id => ({
+        id, name: 'same', lingma_sys_params: {r: [], e: ['name'], h: [], m: [], d: false},
+      }))}},
+    }}})
+    const view = ds.getView('Users')!
+    await loadFieldQuery(view)
+    view.setCurrentRowById(1)
+    const received: string[] = []
+    const runtime = new PageRuntime({pageId: 'html-switch', scenarioIds: ['SCENE'], loadScenario: async () => ds})
+    await runtime.load()
+    const wrapper = mount(defineComponent({setup() {
+      useSparkComponent({type: 'html-host'}).sparkProvide(PAGE_RUNTIME, runtime)
+      return () => h(RendererForm, {autoColumns: false, dataViewKey: 'SCENE@Users@default'}, {
+        default: () => h(FieldHtmlEditor, {dataViewKey: 'SCENE@Users@default', dataField: 'name', 'onUpdate:modelValue': (value: string) => {
+          received.push(value)
+          view.setCurrentRowById(2)
+        }}),
+      })
+    }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+    try {
+      const surface = wrapper.get('.html-editor-surface')
+      surface.element.innerHTML = 'first'
+      await surface.trigger('input')
+      await flushPromises()
+      expect(received).toEqual(['first'])
+      expect(view.currentRow?.['id']).toBe(2)
+      expect(view.getEditingRow(2)?.['name']).toBe('same')
+      expect(wrapper.get('.html-editor-surface').element.innerHTML).toBe('same')
+    } finally {wrapper.unmount(); runtime.dispose()}
   })
 
   it.each(['dataSource', 'dataViewKey'])('tracks pointer changes and row permissions through %s', async (binding) => {

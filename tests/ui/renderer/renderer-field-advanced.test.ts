@@ -226,6 +226,40 @@ describe('advanced renderer fields', async () => {
     }
   })
 
+  it('does not emit input from a required read-only HTML field', async () => {
+    const update = vi.fn()
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, {
+      content: '<p>original</p>', lingma_sys_params: {r: ['content'], e: [], h: [], m: [], d: false},
+    }, undefined, {'onUpdate:modelValue': update})
+    try {
+      const surface = wrapper.get('.html-editor-surface')
+      expect(surface.attributes('contenteditable')).toBe('false')
+      surface.element.innerHTML = '<p>late</p>'
+      await surface.trigger('input')
+      expect(update).not.toHaveBeenCalled()
+      expect(surface.element.innerHTML).toBe('<p>original</p>')
+    } finally {wrapper.unmount()}
+  })
+
+  it('drops unfinished source input when the host locks the field', async () => {
+    const update = vi.fn()
+    const props = reactive({readonly: false, 'onUpdate:modelValue': update})
+    const model = createEditableFieldModel('original')
+    const wrapper = await mountWithFieldContext(FieldHtmlEditor, model, undefined, props)
+    try {
+      await wrapper.get('.toggle-source').trigger('click')
+      await wrapper.get('textarea').setValue('<p>draft')
+      expect(update).toHaveBeenCalledTimes(1)
+      props.readonly = true
+      await flushPromises()
+      const textarea = wrapper.get<HTMLTextAreaElement>('textarea')
+      expect(textarea.element.value).toBe(model['content'])
+      await textarea.trigger('input')
+      expect(update).toHaveBeenCalledTimes(1)
+      expect(model['content']).toBe('<p>draft</p>')
+    } finally {wrapper.unmount()}
+  })
+
   it('html editor should sync source html into context data', async () => {
     const model = createEditableFieldModel('<p>old</p>')
     const wrapper = await mountWithFieldContext(FieldHtmlEditor, model)

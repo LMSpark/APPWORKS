@@ -6,7 +6,7 @@ import {ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
 import {LowcodeDataSpaceViewDesign} from '../../../../src/platform-adapters/data-space/view-design/view-design'
-import {assembleDefinitionFixtures, createConfirmedMetadataFixture} from './definition-resource.fixture'
+import {assembleDefinitionFixtures, createConfirmedMetadataFixture, emptyToolTree} from './definition-resource.fixture'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 
@@ -170,7 +170,7 @@ describe('data-space DataView definition metadata', () => {
             lingma_sys_params: {e: [], r: [], h: [], m: [], d: false}}))}}})})
     }})
     await models.refresh()
-    const session = await owner.service.openDesignSession(targetId, {deferDefinition: true})
+    const session = await owner.service.openDesignSession(targetId, {deferDefinition: true, blueprintTreeProjection: emptyToolTree})
     const selectors = ['DataTableBindingDefinition', 'DataViewDefinition', 'DataResourceRelationDefinition',
       'DataViewCascadeDefinition', 'DataSpaceLayoutDefinition'].map(tableName => ({tableName, viewId: 'default'}))
     try {
@@ -326,11 +326,21 @@ describe('data-space DataView definition metadata', () => {
     } finally {reopened.dispose()}
   })
 
+  it('rejects removal without a formal tool inventory', async () => {
+    const storage = fixture(initial)
+    const session = await storage.openOwner().service.openDesignSession(targetId, {deferDefinition: true})
+    try {
+      await expect(session.removeModelBinding({tableName:'Parents', modelId:'P', modelName:'P', expectedText:initial}))
+        .rejects.toThrow(/PROJECT_TOOL_CATALOG_OWNER/)
+      expect(session.metadataDataSet.getView('DataTableBindingDefinition')!.rows.some(row => row['tableName'] === 'Parents')).toBe(true)
+    } finally {session.dispose()}
+  })
+
   it.each(['confirmed', 'unknown'] as const)('cancels and removes an exact native binding without assembling other models for a %s save', async receipt => {
     const original = {...JSON.parse(initial), schemaVersion: 2, resourceRelations: [], layout: {tablePositions: {Parents: {x: 10, y: 20}}}}
     const storage = fixture(JSON.stringify(original))
     storage.setUnavailable('Children')
-    const session = await storage.openOwner().service.openDesignSession(targetId, {deferDefinition: true})
+    const session = await storage.openOwner().service.openDesignSession(targetId, {deferDefinition: true, blueprintTreeProjection: emptyToolTree})
     const selection = {tableName: 'Parents', modelId: 'P', modelName: 'P', expectedText: storage.stored!}
     const selectors = [{tableName: 'DataTableBindingDefinition', viewId: 'default'}]
     try {

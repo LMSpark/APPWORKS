@@ -77,6 +77,21 @@ export class LowcodeDataSpaceModelRenameTools {
     return plan
   }
 
+  /** 解绑只检查工作文件和发布指针指向的文件，不生成或提交页面改写。 */
+  static async assertUnreferenced(input: Pick<ModelRenameToolsScopeInput,'dataSet'|'targetId'|'before'|'assertLive'>): Promise<void> {
+    const tools = new LowcodeDataSpaceModelRenameTools({...input, after: input.before, fieldNames: new Map()})
+    const catalog = await tools.inventory()
+    for (const {pageId, versions} of catalog) {
+      for (const version of ['', ...versions]) {
+        const rule = await tools.readFile(pageId, 'rule.json', version)
+        const script = await tools.readFile(pageId, 'script.js', version)
+        if (script.includes(input.before)) throw new Error(`工具 ${pageId} ${version || '工作文件'} 脚本可能引用 ${input.before}，请先核对`)
+        tools.patch(pageId, rule, true)
+      }
+    }
+    if (JSON.stringify(await tools.inventory()) !== JSON.stringify(catalog)) throw new Error('工具清单或发布指针已变化，请重新确认解绑')
+  }
+
   private async inventory(): Promise<Array<{pageId: string; versions: string[]}>> {
     const view = await this.query('ProjectToolCatalog', {})
     try {return view.rows.map(row => {
@@ -175,7 +190,7 @@ export class LowcodeDataSpaceModelRenameTools {
     return this.before!==this.after&&script.includes(this.before)||[...this.fieldNames.keys()].some(name=>script.includes(name))
   }
 
-  private patch(pageId: string, text: string): {text: string; changes: ModelNameChange[]} {
+  private patch(pageId: string, text: string, checkRemoval = false): {text: string; changes: ModelNameChange[]} {
     if (!text.trim()) return {text, changes: []}
     SparkNodeTree.fromRuleJson(text)
     const root: unknown = JSON.parse(text), changes: ModelNameChange[] = []
@@ -199,6 +214,9 @@ export class LowcodeDataSpaceModelRenameTools {
         const original = value[key]
         if (typeof original !== 'string') continue
         const binding = parseDataViewKey(original)
+        if (checkRemoval && binding?.tableName === this.before && (!binding.scope || binding.scope === this.targetId)) {
+          throw new Error(`工具 ${pageId} 的 ${path}.${key} 仍引用 ${original}，请先迁移引用`)
+        }
         if (this.before !== this.after && binding?.scope === this.targetId && binding.tableName === this.before) {
           const after = buildDataViewKey(this.after, binding.viewId, this.targetId)
           changes.push({table: 'rule.json', id: pageId, property: `${path}.${key}`, before: original, after}); value[key] = after

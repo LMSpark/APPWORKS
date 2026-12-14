@@ -1,4 +1,4 @@
-import {withDefinitionResources, createConfirmedMetadataFixture} from '../view-design/definition-resource.fixture'
+import {withDefinitionResources, createConfirmedMetadataFixture, emptyToolTree} from '../view-design/definition-resource.fixture'
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet, DataView, RequestState, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceDesignApi } from '@/platform-adapters/api'
@@ -794,7 +794,7 @@ describe('single-target data-space design session', () => {
     config['tables']['OtherParents'] = structuredClone(config['tables']['Parents'])
     config['layout'] = {tablePositions: {Parents: {x: 1, y: 2}, OtherParents: {x: 3, y: 4}, Children: {x: 5, y: 6}}}
     const original = JSON.stringify(config), storage = fixture(original), owner = storage.openOwner()
-    const session = await owner.service.openDesignSession(targetId)
+    const session = await owner.service.openDesignSession(targetId, {blueprintTreeProjection: emptyToolTree})
     const before = session.definitionDataSet!
     await session.removeModelBinding({...parent, expectedText: original})
     expect(before.destroyed).toBe(false)
@@ -802,7 +802,7 @@ describe('single-target data-space design session', () => {
     expect(storage.stored.get(targetId)).toBe(original); expect(storage.writes).toBe(0)
     expect((await session.metadataDataSet.saveChanges()).success).toBe(true)
     expect(before.destroyed).toBe(true)
-    const again = await storage.openOwner().service.openDesignSession(targetId)
+    const again = await storage.openOwner().service.openDesignSession(targetId, {blueprintTreeProjection: emptyToolTree})
     expect(again.definitionDataSet?.getTable('Parents')).toBeUndefined()
     expect(again.definitionDataSet?.getView('OtherParents', 'shared')?.pageSize).toBe(10)
     expect(again.definitionDataSet?.layout?.tablePositions).toEqual({OtherParents: {x: 3, y: 4}, Children: {x: 5, y: 6}})
@@ -861,7 +861,7 @@ describe('single-target data-space design session', () => {
   })
 
   it.each(['refresh','edit','pending','file','scope','dispose'])('rejects a late binding removal after %s', async change => {
-    const storage = fixture(), owner = storage.openOwner(), session = await owner.service.openDesignSession(targetId)
+    const storage = fixture(), owner = storage.openOwner(), session = await owner.service.openDesignSession(targetId, {blueprintTreeProjection: emptyToolTree})
     const file = owner.workspace.getScenarioViews(targetId)!, bindings = session.metadataDataSet.getView('DataTableBindingDefinition')!
     const remove = vi.spyOn(bindings, 'removeRow')
     const expected = change === 'file' ? initial.replace('"pageSize":15', '"pageSize":45') : initial
@@ -892,12 +892,12 @@ describe('single-target data-space design session', () => {
   })
 
   it('verifies an unknown binding removal once without replaying the file write', async () => {
-    const storage = fixture(), session = await storage.openOwner().service.openDesignSession(targetId)
+    const storage = fixture(), session = await storage.openOwner().service.openDesignSession(targetId, {blueprintTreeProjection: emptyToolTree})
     await session.removeModelBinding({...parent, expectedText: initial})
     storage.failNextWrite(); await expect(session.metadataDataSet.saveChanges()).rejects.toThrow()
     expect(session.viewState!.saveStatus).toBe('unknown'); expect(storage.writes).toBe(1)
     expect((await session.metadataDataSet.saveChanges()).success).toBe(true)
-    const again = await storage.openOwner().service.openDesignSession(targetId)
+    const again = await storage.openOwner().service.openDesignSession(targetId, {blueprintTreeProjection: emptyToolTree})
     expect(again.definitionDataSet?.getTable('Parents')).toBeUndefined()
     expect(storage.writes).toBe(1); session.dispose(); again.dispose()
   })

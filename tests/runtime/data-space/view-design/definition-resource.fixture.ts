@@ -3,6 +3,12 @@ import {DataSet, RequestState, bindDataSetReadonlyCommandQuery} from '@spark-app
 import type {ViewDesignAssembleInput} from '@/platform-adapters/data-space/view-design/view-design'
 type DefinitionBindings = Pick<ViewDesignAssembleInput,'fileExecutors'|'projectionBindings'>
 
+/** Explicit complete blueprint for binding-removal fixtures with no page consumers. */
+export function emptyToolTree() {
+  return {nodeId: 'ROOT', parentNodeId: '', projectId: 'APP', kind: 'module' as const,
+    capability: {name: 'Application'}, source: {}, children: []}
+}
+
 /** Return the target model identity from the formal data-space design page config. */
 export function formalBaseDataSetModelBinding(): {modelId: string; modelName: string} {
   const config = JSON.parse(readFileSync('config/pages/data-platform/data-space-design/pagedata.json', 'utf8'))

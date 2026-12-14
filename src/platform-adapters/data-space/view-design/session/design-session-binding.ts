@@ -13,6 +13,7 @@ import type { LowcodeDataSpaceViewMetadata } from '../view-metadata'
 import type { LowcodeDataSpaceRelationMetadata } from '../relation-metadata'
 import type { LowcodeDataSpaceCascadeMetadata } from '../cascade-metadata'
 import type { LowcodeDataSpaceAssembly } from '../../assembler'
+import { LowcodeDataSpaceModelRenameTools } from '../../model-source/rename/model-rename-tools'
 
 /** 核对原场景及绑定目标，提供解除引用后的重新装配能力。 */
 export type DesignSessionBindingRemovalHost = Readonly<{
@@ -66,6 +67,10 @@ export async function designSessionRemoveModelBinding(host: DesignSessionBinding
   const scope = next.selectTableValidationScope(file.value)
   const candidate = scope ? await host.assemble({scenarioId: host.targetId, config: scope}) : null
   try {
+    await LowcodeDataSpaceModelRenameTools.assertUnreferenced({
+      dataSet: host.metadataDataSet, targetId: host.targetId,
+      before: 'modelName' in input ? input.modelName : tableName, assertLive: () => host.assertOwner(),
+    })
     assertDependenciesClean()
     assertIdle()
     if (host.state.file !== file || file.getText() !== expectedText

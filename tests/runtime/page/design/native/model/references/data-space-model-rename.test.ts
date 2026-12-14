@@ -285,6 +285,36 @@ describe('formal model registration rename', () => {
     if (affected) expect(writes(t.f)).toHaveLength(0)
   })
 
+  it.each(['working','script','published','unreadable','late','other'])('checks page references before removing a binding in %s', async mode => {
+    const t = toolFixture(), version = 'rule=3;script=2;style=1'
+    const rule = (scope: string) => JSON.stringify({type:'r-button',props:{on:{click:{action:'refresh',dataViewKey:`${scope}@Orders@shared`}}}})
+    for (const id of t.pages) t.files.set(`${id}/rule.json`, rule('B'))
+    if (mode === 'working') t.files.set('ONE/rule.json',rule('A'))
+    if (mode === 'script') t.files.set('ONE/script.js','const source = "A@Orders@shared"')
+    if (mode === 'published') {
+      t.versions.set('ONE',version)
+      t.files.set(`ONE/${version}/rule.json`,rule('A'))
+      t.files.set(`ONE/${version}/script.js`,'')
+    }
+    if (mode === 'unreadable') t.deny('ONE/script.js')
+    const session = await t.f.open('A')
+    const bindings = session.metadataDataSet.getView('DataTableBindingDefinition')!
+    const original = session.viewState!.text
+    const pending = session.removeModelBinding({tableName:'OrdersAlias',modelId:'M1',modelName:'Orders',expectedText:original})
+    try {
+      if (mode === 'late') {
+        await pending
+        t.files.set('ONE/rule.json',rule('A'))
+        await expect(session.metadataDataSet.saveChanges()).rejects.toThrow(/工具/)
+      } else if (mode === 'other') await pending
+      else await expect(pending).rejects.toThrow(/工具|file unavailable/)
+      expect(bindings.rows.some(row => row['tableName'] === 'OrdersAlias')).toBe(mode !== 'other' && mode !== 'late')
+      expect(t.f.stored.get('A')).toBe(original)
+      expect(t.saves).toEqual([])
+      expect(writes(t.f)).toHaveLength(0)
+    } finally {session.dispose()}
+  })
+
   it.each(['working','published'])('tracks nested event view dependencies in %s rules', async mode => {
     const t = toolFixture(), version = 'rule=3;script=2;style=1'
     const key = 'A@Orders@shared', other = 'B@Orders@shared'

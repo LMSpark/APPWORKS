@@ -8,6 +8,7 @@ import {ScenarioDefinitionResource, ScenarioDefinitionRecords, DataSpaceReferenc
 import type * as SparkData from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { LowcodeDataSpaceViewLayout } from './view-layout'
+import { LowcodeDataSpaceModelRenameTools } from '../model-source/rename/model-rename-tools'
 import {createPageToolFileResourceExecutor} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import type {
   ViewDesignAssembleInput,
@@ -118,6 +119,18 @@ export class LowcodeDataSpaceViewDesign {
               models: metadata.getView('Base_DataModel', 'default'),
               ...(fileModels ? {files: fileModels} : {}),
             })
+          }
+          const bindings = ScenarioDefinitionRecords.resources.DataTableBindingDefinition
+          if (resources.includes(bindings)) {
+            const retained = new Set(ScenarioDefinitionRecords.read(next, bindings).map(row => row['tableName']))
+            for (const row of ScenarioDefinitionRecords.read(previous, bindings)) {
+              if (retained.has(row['tableName'])) continue
+              const name = row['dataModelName'] ?? row['tableName']
+              if (typeof name !== 'string' || !name.trim()) throw new Error('SCENARIO_VIEW_MODEL_IDENTITY: 解绑来源无效')
+              await LowcodeDataSpaceModelRenameTools.assertUnreferenced({
+                dataSet: metadata, targetId: id, before: name, assertLive: this.options.assertScope,
+              })
+            }
           }
           const scope = ScenarioDefinitionRecords.validationScope(next, previous, resources)
           if (!scope) return

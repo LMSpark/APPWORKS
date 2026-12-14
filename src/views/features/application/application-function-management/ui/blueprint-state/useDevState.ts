@@ -632,6 +632,8 @@ export function useDevState() {
     runProjectPlanningDocumentImportAi,
   } = createDevStateAiWorkflows({
     isBlueprintSaving: () => blueprintSaving.value || allSaving.value || pageIoBusy.value,
+    hasUnconfirmedBlueprintWrite,
+    notifyExternalDataViewChanged,
     projectId,
     activePageId,
     currentEditor,

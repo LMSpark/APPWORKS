@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百七十八批（I-02，1 批）。** [工作台恢复提示](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前四项失败，补重开和普通异常文案对照。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 465 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。夹具模拟解除待核验，未跑全仓或实服。接续核原提交恢复入口对多项待核验、部分确认及切换后的反馈。
+
 **2026-12-14 第三百七十七批（I-02，1 批）。** [取消与异常交付](plan-tree/03-02-03-02-ai-candidates.md#验收标准)五项反例改前失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 459 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核工作台对已保存后运行失败、原次待核验的提示与后续操作。
 
 **2026-12-14 第三百七十六批（I-02，1 批）。** [新增暂存后取消](plan-tree/03-02-03-02-ai-candidates.md#验收标准)新增五项 DataView 夹具和一项运行器用例。逐行取消均零保存，末行取消清除两笔原草稿，混合取消保留人工编辑。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 454 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核派发后取消时的保存证据及人工采纳结果归属。

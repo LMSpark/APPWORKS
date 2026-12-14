@@ -1,5 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from 'vitest'
 import {effectScope} from 'vue'
+import {createAiDeliveryFailureError} from '@/services/ai/ai-delivery-port'
 import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
 import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
@@ -39,6 +40,63 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
       expect(fixture.save).not.toHaveBeenCalled()
     } finally { scope.stop() }
+  })
+
+  it.each(['lostReceipt', 'pending', 'saving', 'savedError', 'plainError'])('guards planning recovery on %s', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async () => {
+      if (mode === 'plainError') throw new Error('已确认保存')
+      throw createAiDeliveryFailureError('后续处理失败', {
+        mode:'manual', status:'failed', artifacts:[{kind:'project-blueprint', name:'project-blueprint', status:'saved'}],
+      })
+    })
+    try {
+      await state.openEditingProject({projectId:'APP-A'})
+      const owner = await state.loadBlueprintWorkspaceDataView()
+      getAppProjectBlueprintWorkspace({projectId:'APP-A'}).project.replaceProjectInfo({description:'工单要求'})
+      const load = vi.spyOn(owner, 'loadProjectTree')
+      const pending = vi.spyOn(owner, 'hasPendingBlueprintCommand', 'get').mockReturnValue(mode === 'pending')
+      if (mode === 'lostReceipt') runner.mockImplementationOnce(async () => {
+        pending.mockReturnValue(true)
+        throw new Error('回执未知')
+      })
+      state.allSaving.value = mode === 'saving'
+      state.openProjectPlanningDocumentImportDialog()
+      await state.runProjectPlanningDocumentImportAi()
+      if (mode === 'lostReceipt') {
+        expect(state.planningFeedback.value?.text).toContain('回执未知')
+        expect(state.planningFeedback.value?.text).toContain('勿重复提交')
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+        await state.runProjectPlanningDocumentImportAi()
+        expect(state.planningFeedback.value?.text).toContain('核验')
+        expect(runner).toHaveBeenCalledOnce()
+        expect(load).toHaveBeenCalledOnce()
+        expect(fixture.save).not.toHaveBeenCalled()
+        return
+      }
+      if (mode === 'pending' || mode === 'saving') {
+        expect(load).not.toHaveBeenCalled()
+        expect(runner).not.toHaveBeenCalled()
+        expect(state.planningFeedback.value?.text).toContain(mode === 'pending' ? '核验' : '保存')
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+        pending.mockReturnValue(false)
+        state.allSaving.value = false
+        await state.runProjectPlanningDocumentImportAi()
+      }
+      expect(runner).toHaveBeenCalledOnce()
+      expect(state.planningFeedback.value?.type).toBe(mode === 'plainError' ? 'error' : 'warning')
+      if (mode !== 'plainError') {
+        expect(state.planningFeedback.value?.text).toContain('蓝图已确认保存')
+        expect(state.planningFeedback.value?.text).toContain('APP-A')
+        expect(state.planningFeedback.value?.text).toContain('勿重复提交')
+      }
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(true)
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally { runner.mockRestore(); scope.stop() }
   })
 
   it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {

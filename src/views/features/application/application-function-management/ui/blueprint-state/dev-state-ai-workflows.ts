@@ -7,6 +7,7 @@
 import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
+import { hasSavedAiArtifact } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
@@ -39,6 +40,8 @@ export type DevStateAiWorkflowOptions = Readonly<{
   pageDesignAiAdapter: ReturnType<typeof createAiRunAdapter>
   pageDesignAiRunning: Ref<boolean>
   isBlueprintSaving: () => boolean
+  hasUnconfirmedBlueprintWrite: () => boolean
+  notifyExternalDataViewChanged: () => void
   /** 文件 DataView 编辑或权限刷新时，重新核验原候选是否仍可审查。 */
   externalDataViewRevision: Ref<number>
   projectPlanningAdapter: ReturnType<typeof createAiRunAdapter>
@@ -407,9 +410,22 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     }
   }
 
+  function canStartPlanning(): boolean {
+    if (options.isBlueprintSaving()) {
+      reportPlanning('工作区正在保存或处理文件，请等待操作结束。', 'warning')
+      return false
+    }
+    if (options.hasUnconfirmedBlueprintWrite()) {
+      reportPlanning('请关闭策划窗口，在工作台核验原提交后再开始策划。', 'warning')
+      return false
+    }
+    return true
+  }
+
   async function runProjectPlanningDocumentImportAi(): Promise<void> {
     if (hasActiveWorkflow() ||
       options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
+    if (!canStartPlanning()) return
     const workspace = options.currentEditor.value
     const scope = options.currentScopeKey()
     const dialog = planningDialogRevision.value
@@ -436,7 +452,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
     // 运行器同步正式树后接管版本核对，准备阶段不能把后改的需求交给原请求。
     const canPrepare = (): boolean => {
-      if (!isPlanningCurrent()) return false
+      if (!isPlanningCurrent() || !canStartPlanning()) return false
       if (project.revision === revision && matchesRequest()) return true
       reportPlanning('需求、附件或蓝图已变化，请重新打开策划窗口并重新确认', 'warning')
       return false
@@ -503,10 +519,18 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       reportResult('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
-      if (isPlanningCurrent()) reportPlanning(`项目策划失败: ${String(error)}`, 'error')
+      if (!isPlanningCurrent()) return
+      const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}`
+      if (hasSavedAiArtifact(error, 'project-blueprint')) {
+        reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
+      } else if (options.hasUnconfirmedBlueprintWrite()) {
+        reportPlanning(`原提交仍待核验，请关闭窗口后在工作台核验，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
+      } else reportPlanning(`项目策划失败 · ${origin} · ${String(error)}`, 'error')
     } finally {
       approvals.release()
       options.projectPlanningAiRunning.value = false
+      if (!disposed && options.currentEditor.value === workspace && options.ownerSession.generation === ownerGeneration &&
+        options.currentScopeKey() === scope) options.notifyExternalDataViewChanged()
       options.projectPlanningAiRunRevision.value += 1
     }
   }

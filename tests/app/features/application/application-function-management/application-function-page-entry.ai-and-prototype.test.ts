@@ -96,8 +96,9 @@ function originalVersion(view: DataView | undefined, id: string): DataRow {
 }
 
 describe('application function page AI and prototype', () => {
-  it.each(['textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
+  it.each(['pending', 'textOnly', 'missing', 'review', 'switch', 'allow', 'reject'])('opens planning on the current blueprint view (%s)', async mode => {
     const {state, wrapper} = await setup({nodeId: 'NODE-1'})
+    if (mode === 'pending') vi.spyOn(state, 'hasUnconfirmedBlueprintWrite').mockReturnValue(true)
     if (mode === 'missing' || mode === 'textOnly') state.projectPlanningAttachmentRef.value = ''
     if (mode === 'textOnly') state.planningRequirement.value = '仅按工单需求策划'
     const button = wrapper.findAll('button').find(item => item.text() === 'AI 策划')
@@ -112,7 +113,12 @@ describe('application function page AI and prototype', () => {
     expect(start).toBeDefined()
     start?.click()
     await flushPromises()
-    expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' ? 0 : 1)
+    expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledTimes(mode === 'missing' || mode === 'pending' ? 0 : 1)
+    if (mode === 'pending') {
+      expect(dialog?.textContent).toContain('核验')
+      expect(start?.disabled).toBe(true)
+      return
+    }
     if (mode === 'textOnly') {
       expect(dialog?.textContent).toContain('仅按工单需求策划')
       state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning' }

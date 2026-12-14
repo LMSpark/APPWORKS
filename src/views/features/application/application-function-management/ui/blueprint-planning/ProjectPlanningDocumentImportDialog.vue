@@ -17,6 +17,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
     <div class="project-planning-import">
       <DisplayAlert v-if="state.planningFeedback.value" :alert-type="state.planningFeedback.value.type"
         :description="state.planningFeedback.value.text" />
+      <DisplayAlert v-if="pendingWrite" alert-type="warning" description="请关闭策划窗口，在工作台核验原提交后再开始策划。" />
       <section v-if="state.planningRequirement.value">
         <h3>项目需求</h3>
         <pre class="project-planning-import__changes">{{ state.planningRequirement.value }}</pre>
@@ -59,7 +60,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : '开始项目策划'"
         button-type="primary"
         :loading="state.projectPlanningAiRunning.value"
-        :disabled="(!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
+        :disabled="pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
         @click="dialogActions.runImport"
       />
     </template>
@@ -79,6 +80,12 @@ const props = defineProps<{
   modelValue: boolean
   dataViewKey: string
 }>()
+
+const pendingWrite = computed(() => {
+  if (!props.modelValue) return false
+  void props.state.externalDataViewRevision.value
+  return props.state.hasUnconfirmedBlueprintWrite()
+})
 
 const reviews = computed(() => props.state.aiToolApprovalPending.value.filter(item => item.toolName === BLUEPRINT_REVIEW))
 

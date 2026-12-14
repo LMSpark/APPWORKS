@@ -62,6 +62,18 @@ export type AiDeliveryResultExtras = Readonly<{
 
 const AI_DELIVERY_ERROR_EXTRAS_KEY = '__sparkAiDeliveryExtras'
 
+/** 读取本轮失败附带的已保存产物，不能按异常文案推断交付状态。 */
+export function hasSavedAiArtifact(error: unknown, kind: AiDeliveryArtifact['kind']): boolean {
+  if (!(error instanceof Error) || !Object.hasOwn(error, AI_DELIVERY_ERROR_EXTRAS_KEY)) return false
+  const extras: unknown = Reflect.get(error, AI_DELIVERY_ERROR_EXTRAS_KEY)
+  if (extras === null || typeof extras !== 'object' || !('delivery' in extras)) return false
+  const delivery = extras.delivery
+  if (delivery === null || typeof delivery !== 'object' || !('artifacts' in delivery)) return false
+  return Array.isArray(delivery.artifacts) && delivery.artifacts.some((item: unknown) =>
+    item !== null && typeof item === 'object' && 'kind' in item && item.kind === kind &&
+    'status' in item && item.status === 'saved')
+}
+
 export function createAiDeliveryResultExtras(result: AiDeliveryResult): AiDeliveryResultExtras {
   return { delivery: result }
 }

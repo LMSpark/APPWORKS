@@ -21,10 +21,11 @@ AI用途：按申请企业键和简称限定列表，在确认与提交之间重
     :append-to-body="true" @update:model-value="closeDetail">
     <p v-if="detailLoading" role="status">正在读取申请关系…</p>
     <p v-if="detailError" role="alert">{{ detailError }}</p>
-    <RendererDetail v-if="detailReady" :data-view-key="detailKey" context-data-member="currentRow"
+    <p v-if="detailReady && !hasDetailStatus" role="alert">未取得可读的当前关系状态，请关闭后重新查询</p>
+    <RendererDetail v-if="hasDetailStatus" :data-view-key="detailKey" context-data-member="currentRow"
       :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
     <template #footer>
-      <AppAuthApplicationEntry v-if="detailReady && detailLogin" :view="opening.view" :authentication-is-current="detailLogin" />
+      <AppAuthApplicationEntry v-if="hasDetailStatus && detailLogin" :view="opening.view" :authentication-is-current="detailLogin" />
       <RendererButton label="关闭" @click="closeDetail(false)" />
     </template>
   </RendererDialog>
@@ -96,6 +97,11 @@ const {opening, selectionError, detailError, detailLoading, detailReady, openDet
       enterprise_id: enterpriseId, ent_shortname: entShortName, request_type: 'REQUEST', app_id: appId, source_ent: source,
     }}
   },
+})
+// 选项组件会格式化显示值，先按本次原始状态判断能否展示决定。
+const hasDetailStatus = computed(() => {
+  const view = opening.value?.view, row = view?.currentRow
+  return Boolean(detailReady.value && view && row && isAppAuthTextKey(status(view, row)))
 })
 const detailFields = computed<SparkNode[]>(() => {
   const view = opening.value?.view, row = view?.currentRow

@@ -61,7 +61,7 @@ export function verifyAppAuthRelationRead(view: DataView, target: AppAuthRelatio
   const assertRow = view.captureReadRow(row, ['id', 'auth_status', ...conditions.map(([field]) => field)])
   if (conditions.some(([field, value]) => row[field] !== value)) throw Error('读回的关系与原申请范围不一致')
   const status = row['auth_status']
-  if (typeof status !== 'string' || !status.trim()) throw Error('未取得可读的当前关系状态')
+  if (!isAppAuthTextKey(status)) throw Error('未取得可读的当前关系状态')
   return {row, status, assertRow}
 }
 

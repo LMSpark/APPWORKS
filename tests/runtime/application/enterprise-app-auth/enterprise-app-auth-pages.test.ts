@@ -689,16 +689,18 @@ describe('申请应用授权', () => {
     expect(http.saves).toHaveLength(1)
   })
 
-  it.each(['other-app', 'hidden-status'] as const)('已确认回执仍须验证返回行 %s', async mode => {
+  it.each(['other-app', 'hidden-status', 'padded-status'] as const)('已确认回执仍须验证返回行 %s', async mode => {
     const {wrapper} = await open(ApplyPage, MY)
     await click('申请')
     http.confirmRequest = () => ({id: 'R-SAVED', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
       request_type: 'REQUEST', auth_status: 'ACTIVE', operator: null})
     http.beforeDefinitionRead = async table => {
       if (table !== 'enterprise_app_auth' || !authReads().at(-1)?.includes('"Name":"recordId","Value":"R-SAVED"')) return
-      if (mode === 'other-app') {
+      if (mode !== 'hidden-status') {
         const saved = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R-SAVED')
-        if (saved) saved['app_id'] = 'APP-Y'
+        if (!saved) throw Error('缺少回读的申请关系')
+        if (mode === 'other-app') saved['app_id'] = 'APP-Y'
+        else saved['auth_status'] = ' ACTIVE '
       } else http.hiddenFieldsById['enterprise_app_auth'] = {'R-SAVED': ['auth_status']}
     }
     await click('提交申请')

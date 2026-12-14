@@ -53,3 +53,18 @@ it('同企同应用两笔申请分别通过和拒绝，申请人逆序按原键�
   }
   expect(http.saves).toHaveLength(2)
 })
+
+it.each(['隐藏', '缺失', '空白', '带空格'] as const)('按原键重开遇到状态%s时不将备注当作决定', async mode => {
+  await open(MyPage, MY)
+  const row = http.records['enterprise_app_auth']?.find(item => item['id'] === 'A1')
+  if (!row) throw Error('缺少申请样本')
+  row['review_comment'] = '旧决定备注'
+  if (mode === '隐藏') http.hiddenFieldsById['enterprise_app_auth'] = {A1: ['auth_status']}
+  else if (mode === '缺失') delete row['auth_status']
+  else row['auth_status'] = mode === '空白' ? '   ' : ' ACTIVE '
+  await click('查看当前结果')
+  const detail = document.querySelector('[role="dialog"]')?.textContent ?? ''
+  expect(detail).toContain('未取得可读的当前关系状态')
+  for (const text of ['旧决定备注', '待审批', '已生效', '进入应用']) expect(detail).not.toContain(text)
+  expect(http.saves).toHaveLength(0)
+})

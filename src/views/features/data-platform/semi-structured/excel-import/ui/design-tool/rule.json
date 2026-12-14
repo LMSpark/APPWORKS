@@ -118,7 +118,7 @@
                               "type":"r-form",
                               "props":{"dataViewKey":"0F93B82141CF40852021D704B0E30BF4@Base_ImportData_Config@default","autoColumns":false,"showDataViewMeta":false},
                               "children":[
-                                {"type":"r-json","props":{"field":"sorted","label":"排序规则","emptyArrayAsEmptyText":true,"rowDefaults":{"Type":"ascending"},"onBeforeRender":"bindSortEditor"},
+                                {"type":"r-json","props":{"field":"sorted","mode":"rows","label":"排序规则","emptyArrayAsEmptyText":true,"rowDefaults":{"Type":"ascending"},"onBeforeRender":"bindSortEditor"},
                                   "children":[
                                     {"type":"r-select","props":{"field":"Field","label":"字段","filterable":true,"clearable":false,"optionLabelFields":["cnname","enname"],"onBeforeRender":"bindSortOptions"}},
                                     {"type":"r-select","props":{"field":"Type","label":"排序类型","clearable":false,"options":[{"value":"ascending","label":"升序"},{"value":"descending","label":"降序"}]}}

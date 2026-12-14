@@ -28,6 +28,8 @@
 
 ## 验收标准
 
+2026-12-14 第 392 批（本地合并验证）。[页面创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L173)先核验原创建操作，不混入普通编辑。[Excel 排序规则](../../src/views/features/data-platform/semi-structured/excel-import/ui/design-tool/rule.json#L121)声明数组项模式，运行时仍可按原文切换。[流程详情夹具](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L66)从正式场景取查询列和计算列，保留稀疏行。根 16143 项、包 2939 项及工程门禁、构建均通过。双企业实服交付待验。
+
 同页双节点、同节点双企业、列表到分派三条路径分别核参数、显示、原目标和独立查询。
 
 ## 异常与恢复

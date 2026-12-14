@@ -62,7 +62,7 @@
 
 2026-12-14 第 385 批（本地验证）。[单文件保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L369)从点击起固定工作区租约、文件绑定、查询行、待核状态及工作稿，提交前后改或撤回不派发，已派发后新编辑留待下次。原次核验不顺带保存新稿。[六种时序](../../tests/app/dev/page-design-file-notices.test.ts#L182)覆盖无修改后新增、改稿、撤回、重绑、正常提交和上传期间编辑。
 
-2026-12-14 第 384 批（本地验证）。[全部保存入口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L174)在等待外部会话前[捕获原文件](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L236)，按原 DataView、查询、行、待核状态和正文逐项复核。[工单文件采纳](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L42)本地不上传，脚本提交期间新增或改写的样式留待下次保存，原样式未变则本轮提交。
+2026-12-14 第 384 批（本地验证）。[全部保存入口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L180)在等待外部会话前[捕获原文件](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L236)，按原 DataView、查询、行、待核状态和正文逐项复核。[工单文件采纳](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L42)本地不上传，脚本提交期间新增或改写的样式留待下次保存，原样式未变则本轮提交。
 
 2026-12-14 第 383 批（本地验证）。[页面审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L43)将按原需求确认人工修改与拒绝候选后保留人工稿分开。前者复核原需求、节点、版本和附件，后者不得记为采纳。两者都核对所见正文，规则另验实际绑定。[需求和节点变化](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1039)验证原稿不被覆盖、未决不保存、拒绝不上传。
 

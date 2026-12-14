@@ -170,6 +170,12 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
     try {
       options.assertPageFileSaveAllowed()
       stage = '蓝图 DataView'
+      // 创建中的文件由原创建操作核验，尚无普通工作稿的当前行。本次只接续原操作。
+      if (options.pendingPageBindingCreate.value) {
+        stage = '工具页面创建'
+        await options.resumePendingPageBindingCreate()
+        return
+      }
       const fileDataSet = options.blueprintWorkspaceDataView.value?.dataSet
       const fileBatch = capturePendingPageFiles(fileDataSet)
       for (const session of options.externalDataViewSessions) if (session.isDirty()) await session.save(fileBatch)

@@ -7,6 +7,7 @@ import {DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} fro
 import {RendererDialog, RendererTable, RendererTabs, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {FLOW_DESIGN_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
+import monitorScenario from '../../../../../../config/pages/system/flow-monitor/pagedata.json'
 import BusFlowDetailPage from '@/views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page.vue'
 import FlowRunPage from '@/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue'
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
@@ -62,7 +63,13 @@ it.each([
   function bind(dataSet: DataSet, tableName: string, value?: Record<string, string> | Record<string, string>[]) {
     const resource = {resourceType: 'logical-view', resourceId: tableName}
     const rows = Array.isArray(value) ? value : value ? [value] : []
-    const columns = Object.keys(rows[0] ?? {rowid: ''}).map(name => ({name, primary: name === 'rowid'}))
+    const names = new Set(Object.keys(rows[0] ?? {rowid: ''}))
+    if (tableName === 'View_FlowObjList') {
+      const model = monitorScenario.tables.View_FlowObjList
+      for (const name of model.views.default.queryConfig.fields) names.add(name)
+      for (const column of model.columns) names.add(column.name)
+    }
+    const columns = [...names].map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet, tableName, resource, columns})
     bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => {
       if (tableName === 'AppendStepStates' && denyDictionary) throw Error('当前人不可读')

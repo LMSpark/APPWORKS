@@ -82,7 +82,7 @@
 
 2026-12-13 第 212 批（04-03-03，本地验证）。[初始化结果](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L364)识别本次交互过期，提示核对已发操作、保留编辑再重开。保留真实故障诊断。切回不自动重放初始化，不启动默认查询。[中断与重开](../../tests/runtime/page/page-dialog-navigation.test.ts#L13)分别在后台、已返回及关闭后交回旧确认，原调用零查询，新实例独立确认后仅查询一次。
 
-2026-12-13 第 211 批（04-03-02，本地验证）。[脚本上下文](../../packages/spark-component/src/page/context/buildPageContext.ts#L89)在弹窗、实体选择和文件浏览前后复核标签激活期及原页面代次。[事件调用](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L286)只消化本次装载专有的交互过期错误。[联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L83)覆盖确认后提示与跳转、切走、切回取消、重载及关闭。[上下文测试](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L39)核正常错误原样返回、信号中止及失效后零新增调用。已发上传、业务命令仍按原调用处理。
+2026-12-13 第 211 批（04-03-02，本地验证）。[脚本上下文](../../packages/spark-component/src/page/context/buildPageContext.ts#L89)在弹窗、实体选择和文件浏览前后复核标签激活期及原页面代次。[事件调用](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L286)只消化本次装载专有的交互过期错误。[联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L83)覆盖确认后提示与跳转、切走、切回取消、重载及关闭。[上下文测试](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L45)核正常错误原样返回、信号中止及失效后零新增调用。已发上传、业务命令仍按原调用处理。
 
 2026-12-13 第 210 批（04-03-02，本地验证）。[缓存标签](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L347)按事件固定本次激活期，[数组处理](../../packages/spark-component/src/page/binding/bind-normalize.ts#L89)逐项复核。切走或返回后，失效的确认和取消均不得跳转或再弹窗。保留原实例，重新点击可以正常进入。[静态页联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L83)覆盖后台、返回、取消、连续动作和零场景请求。脚本内部异步续办另核。
 

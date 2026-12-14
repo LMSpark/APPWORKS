@@ -56,9 +56,9 @@
 
 ## 验收标准
 
-2026-12-13 第 193 批（03-02-04-02-09，第 183 至 192 批合并复验）。[流程页测试实例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L154)补齐原生调用的工作稿来源，对照[预览命令限制](../../packages/spark-component/src/page/context/buildPageContext.ts#L139)。静态消费者清单仅更新富文本用例引用行。根测试 856 文件 15,284 项通过，未据此签收实服、正式采用和企业启用。
+2026-12-13 第 193 批（03-02-04-02-09，第 183 至 192 批合并复验）。[流程页测试实例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L154)补齐原生调用的工作稿来源，对照[预览命令限制](../../packages/spark-component/src/page/context/buildPageContext.ts#L147)。静态消费者清单仅更新富文本用例引用行。根测试 856 文件 15,284 项通过，未据此签收实服、正式采用和企业启用。
 
-2026-12-13 第 192 批（03-02-04-02-09，[脚本入口](../../packages/spark-component/src/page/context/buildPageContext.ts#L139)、[切换至预览](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L431)及[富文本上传](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts#L33)本地已核）。预览不启用宿主命令，即使提供同一实例的回调也不得派发。普通调用仍依原宿主条件执行。原型预览展示清洗后的正文，另测图片命令绑定预览空间时无上传或回读请求，不留下待核验行。
+2026-12-13 第 192 批（03-02-04-02-09，[脚本入口](../../packages/spark-component/src/page/context/buildPageContext.ts#L147)、[切换至预览](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L431)及[富文本上传](../../src/platform-adapters/api/platform/resources/rich-text/rich-text-image-upload-resource.test.ts#L33)本地已核）。预览不启用宿主命令，即使提供同一实例的回调也不得派发。普通调用仍依原宿主条件执行。原型预览展示清洗后的正文，另测图片命令绑定预览空间时无上传或回读请求，不留下待核验行。
 
 2026-12-13 第 191 批（03-02-04-02-09，[上传入口](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L90)及[静态页面反例](../../tests/runtime/page/runtime/file/page-preview-upload.test.ts#L10)本地已核）。上传先于字段引用保存。渲染器提供给脚本与标准字段的页面服务在派发前核对本次运行来源。无场景预览同样拒绝宿主及默认上传，普通设计调用仍可使用宿主服务。未核实服文件。
 

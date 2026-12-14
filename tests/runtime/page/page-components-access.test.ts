@@ -244,3 +244,42 @@ describe('PageContext $components (metadata only)', () => {
     view.destroy()
   })
 })
+
+it('isolates retained script lookups from reused component ids and page containers', async () => {
+  const runtime = contextRuntime()
+  const registry = createPageComponentRegistry()
+  const pageContainer = ref(document.createElement('div'))
+  const script = () => compileFunctions(`
+    var refresh = function() { return $components.getApi('orders').refresh() }
+    var label = function() { return $query('button').textContent }
+  `, buildPageContext({pageRuntime:runtime, signal:new AbortController().signal,
+    getComponentRegistry:()=>registry, pageContainer, pageService:mockPageService,
+    pageRoute:{path:'/',fullPath:'/',params:{},query:{},name:'',hash:''}}))
+  const install = (label:string) => {
+    const refresh = vi.fn(() => label)
+    registry.registerApi({id:'orders', type:'r-table', api:{refresh}})
+    const button = document.createElement('button')
+    button.textContent = label
+    pageContainer.value.replaceChildren(button)
+    return refresh
+  }
+  try {
+    await runtime.load()
+    install('first')
+    const old = script()
+    expect(old['refresh']!()).toBe('first')
+    expect(old['label']!()).toBe('first')
+    await runtime.reload()
+    const refresh = install('second')
+    const current = script()
+    expect(() => old['refresh']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(() => old['label']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(refresh).not.toHaveBeenCalled()
+    expect(current['refresh']!()).toBe('second')
+    expect(current['label']!()).toBe('second')
+    runtime.dispose()
+    expect(() => current['refresh']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(() => current['label']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(refresh).toHaveBeenCalledOnce()
+  } finally {runtime.dispose()}
+})

@@ -18,7 +18,13 @@ it('exposes only declared page inputs and expires the script context on abort', 
   expect(context.$page.inputs).toEqual({expanded:false})
   expect(Object.isFrozen(context.$page.inputs)).toBe(true)
   expect(loadScenario).not.toHaveBeenCalled()
+  const {get, list, getApi, getApisByType} = context.$components
+  const { $el, $query, $queryAll } = context
   controller.abort()
+  for (const access of [() => get('item'), () => list(), () => getApi('item'), () => getApisByType('button'),
+    () => $el(), () => $query('button'), () => $queryAll('button')]) {
+    expect(access).toThrow('PAGE_RUNTIME_STALE')
+  }
   expect(()=>context.$page.inputs).toThrow('PAGE_RUNTIME_STALE')
   runtime.dispose()
 })

@@ -98,17 +98,25 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
   }
   const inputs = pageRuntime.call.pageInputs ?? Object.freeze({})
   const scriptConsole = createScriptConsole()
-  const componentAccess = createComponentAccess(deps.getComponentRegistry)
+  // 重载可复用登记表和容器，脚本保存的查询函数每次使用时都要核原调用。
+  const componentAccess = createComponentAccess(() => {
+    assertCurrent()
+    return deps.getComponentRegistry?.() ?? null
+  })
+  const currentContainer = () => {
+    assertCurrent()
+    return pageContainer.value
+  }
 
   return {
     get $moduleContext() { assertCurrent(); return moduleContext },
     $components: componentAccess,
 
     $route:       pageRoute,
-    $el:          () => pageContainer.value,
-    $query:       (selector: string) => pageContainer.value?.querySelector(selector) ?? null,
+    $el:          currentContainer,
+    $query:       (selector: string) => currentContainer()?.querySelector(selector) ?? null,
     $queryAll:    (selector: string) => {
-      return pageContainer.value?.querySelectorAll(selector)
+      return currentContainer()?.querySelectorAll(selector)
         ?? document.createDocumentFragment().querySelectorAll(selector)
     },
 

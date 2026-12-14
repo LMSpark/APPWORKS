@@ -537,6 +537,38 @@ describe('pageDesign inline delivery',()=>{
     } finally { workspace.dispose() }
   })
 
+  it.each(['current', 'changed-user', 'withdrawn', 'changed-scene'])('rechecks read-only definition query (%s)', async mode => {
+    const writeText = vi.fn(async () => undefined)
+    const workspace = new ProjectWorkspace({
+      projectId: 'APP', blueprint: {}, scenarioDefinitions: loadDefinitions,
+      scenarioViews: { readScope: () => 'scope', readText: async () => '{"scenarioId":"SCENE-A","tables":{}}', writeText },
+    })
+    try {
+      let user = 'first', active = true
+      const guarded = guardPageDesignEditor(workspace, { dataSet: true }, {
+        pageId: 'PAGE', scenarioId: 'SCENE-A',
+        assertCurrent: () => {
+          if (user !== 'first' || !active) throw Error('RUN_CHANGED')
+        },
+      })
+      const scene = await guarded.loadScenarioDefinitions({ scenarioId: 'SCENE-A' })
+      const raw = workspace.getScenarioDefinitions('SCENE-A')!.getView('DataSpaceLayoutDefinition')!
+      const save = vi.spyOn(raw, 'saveChanges')
+      const query = scene.getView('DataSpaceLayoutDefinition')!.refresh()
+      if (mode === 'changed-user') user = 'second'
+      if (mode === 'withdrawn') active = false
+      if (mode === 'changed-scene') raw.queryContext = { ...raw.queryContext, dataSpaceId: 'SCENE-B' }
+      if (mode === 'current') {
+        await query
+        expect(raw.rows).toHaveLength(1)
+      } else {
+        await expect(query).rejects.toThrow(mode === 'changed-scene' ? 'PAGE_DESIGN_SCENARIO_SCOPE' : 'RUN_CHANGED')
+      }
+      expect(save).not.toHaveBeenCalled()
+      expect(writeText).not.toHaveBeenCalled()
+    } finally { workspace.dispose() }
+  })
+
   it.each(['missing', 'foreign', 'stale', 'direct', 'valid'])('limits the script to its declared scenario (%s)', async mode => {
     const loader = vi.fn(loadDefinitions)
     const workspace = new ProjectWorkspace({

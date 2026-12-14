@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 291 批（03-02-03-02-09，本地验证）。[脚本门面](../../src/services/page-design/page-design-operation-guard.ts#L119)在异步查询返回前复核本轮操作与原定义视图。[查询测试](../../tests/app/services/page-design-inline-delivery.test.ts#L540)模拟换人、撤权、场景变化均拒绝继续，正常查询读到一行，四种情况均未调用视图保存或文件写入。范围限脚本消费，未证实实服通知或底层查询撤销。
+
 2026-12-14 第 290 批（03-02-03-02-09，本地验证）。[执行器](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L164)在两级审批前及派发前检查本次取消信号，未发则记录原调用中止，已发保留实际结果。[四种时序](../../packages/spark-ai/src/tests/tool-loop/tool-loop-nudge-hooks.test.ts#L43)覆盖初始取消、两级审批期间取消及已派发。未证明宿主换人或撤权必然触发取消。
 
 2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L107)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L720)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。

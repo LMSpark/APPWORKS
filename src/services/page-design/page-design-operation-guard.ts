@@ -116,10 +116,11 @@ function wrapEditorTarget(target: object, context: WrapEditorContext): object {
           }
           const result: unknown = Reflect.apply(value, raw, args)
           const finish = capture?.()
-          if (finish && isPromiseLike(result)) return result.then(resolved => {
+          // 查询没有写入回调，返回脚本前仍须确认原运行和定义视图有效。
+          if (isPromiseLike(result)) return result.then(resolved => {
             context.assertAllowed(property, args)
             context.assertScene(raw, property, args)
-            finish(resolved)
+            finish?.(resolved)
             return context.wrapResult(resolved)
           })
           finish?.(result)

@@ -178,13 +178,34 @@ export function planViewId(view: RuntimeDataSetPlanView): string {
   return view.id.includes('::') ? view.code.trim() || view.name.trim() || view.id : view.id
 }
 
-/** 同一树映射供独立装配和新发布预检消费，以正式视图投影确定节点字段。 */
-export function planViewTree(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanView,
-  projection = planProjection(plan, view, {})) {
+/** 同一次运行计划编译所得的树字段依据，保留宿主核定的主键标记。 */
+type TreePlanFields = Readonly<{
+  /** 当前命名视图的字段投影，显式配置后仅允许引用其中的输出字段。 */
+  projection: readonly DataViewFieldProjection[]
+  /** 当前模型的规范列，在旧计划缺少投影时提供已核定的主键。 */
+  columns: readonly DataColumn[]
+}>
+
+/** 明确投影时只用本视图输出；无投影的旧计划按模型输出列及正式主键装配。 */
+export function planViewTree(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanView, compiled?: TreePlanFields) {
   if (!view.parentField) return undefined
+  const projection = compiled?.projection ?? planProjection(plan, view, {})
+  const outputs = projection.length
+    ? projection.filter(field => field.output).map(field => ({name: field.viewField, key: field.primaryKey}))
+    : plan.modelFields.filter(field => field.dataModelId === view.dataModelId && field.isOutput).map(field => {
+      const name = field.asName || field.name
+      return {name, key: compiled?.columns.find(column => column.name === name)?.isPrimaryKey ?? field.isPKey}
+    })
+  const keys = outputs.filter(field => field.key)
+  const idField = keys[0]?.name
+  if (!idField || keys.length !== 1) throw new Error(`RUNTIME_DATA_SET_PLAN.treeConfig.idField: ${view.id} 缺少唯一输出主键`)
+  for (const [member, name] of [['parentIdField', view.parentField], ['hasChildrenField', view.hasChildField]]) {
+    if (name && outputs.filter(field => field.name === name).length !== 1) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN.treeConfig.${member}: ${view.id} 缺少唯一输出字段 ${name}`)
+    }
+  }
   return {
-    idField: projection.find(field => field.primaryKey)?.viewField
-      ?? plan.modelFields.find(field => field.dataModelId === view.dataModelId && field.isPKey)?.name ?? '',
+    idField,
     parentIdField: view.parentField,
     ...(view.hasChildField ? {hasChildrenField: view.hasChildField} : {}),
   }
@@ -279,7 +300,7 @@ export function compileRuntimeDataSetPlan(
         input: parseWireFilter(view.filter, `${view.id}.filter`), view, path: `${view.id}.filter`,
       })
       const projection = planProjection(plan, view, options)
-      const treeConfig = planViewTree(plan, view, projection)
+      const treeConfig = planViewTree(plan, view, {projection, columns})
       const {queryConfig: extendedQuery, ...extendedView} = view.options ?? {}
       if (converted.filter && extendedView.scopeFilter) {
         throw new Error(`RUNTIME_DATA_SET_PLAN.${view.id}: 常驻范围不得在两个成员重复定义`)

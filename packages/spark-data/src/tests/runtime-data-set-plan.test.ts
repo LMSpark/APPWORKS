@@ -457,6 +457,28 @@ describe('runtime data set plan', () => {
       new RegExp(`RUNTIME_DATA_SET_PLAN_BUILD\\.${member}: SPACE Orders@branch`))
   })
 
+  it.each(['id', 'parentId', 'hasChild'])('requires an output for tree member %s at publication and reopen', name => {
+    const treeConfig = {idField: 'id', parentIdField: 'parentId', hasChildrenField: 'hasChild'}
+    const plan = buildRuntimeDataSetPlan(treePlanInput({treeConfig}))
+    for (const omit of [true, false]) {
+      const viewFields = plan.viewFields.filter(field => !omit || field.name !== name)
+        .map(field => field.name === name ? {...field, isOutput: false} : field)
+      const fieldProjection = viewFields.map(field => ({resourceField: field.name, output: field.isOutput}))
+      expect(() => buildRuntimeDataSetPlan(treePlanInput({treeConfig, fieldProjection}))).toThrow(/treeConfig/)
+      expect(() => DataSet.fromRuntimeDataSetPlan(JSON.stringify({...plan, viewFields}))).toThrow(/treeConfig/)
+    }
+  })
+
+  it('uses the canonical model key when an old tree has no view fields', () => {
+    const input = treePlanInput({treeConfig: {idField: 'nodeKey', parentIdField: 'parentId'}})
+    const fields = input.fields.map(field => field.Name === 'id' ? {...field, AsName: 'nodeKey'} : field)
+    const plan = buildRuntimeDataSetPlan({...input, fields})
+    const reopened = DataSet.fromRuntimeDataSetPlan(JSON.stringify({...plan, viewFields: []}))
+    try {
+      expect(reopened.getView('Orders', 'branch')?.treeConfig?.idField).toBe('nodeKey')
+    } finally { reopened.destroy() }
+  })
+
   it('round-trips a tree with an explicitly projected node key and the parent and child fields', () => {
     const working = treePlanInput({
       fieldProjection: [{resourceField: 'nodeKey', viewField: 'nodeKey', primaryKey: true},
@@ -481,7 +503,13 @@ describe('runtime data set plan', () => {
     {member: 'hasChildrenField', candidateTree: {parentIdField: 'parentId', hasChildrenField: 'oldFlag'}},
     {member: 'parentIdField', candidateTree: undefined},
   ])('rejects a stale named Plan tree member $member while retaining legacy cold reads', ({member, candidateTree}) => {
-    const plan = buildRuntimeDataSetPlan(treePlanInput({treeConfig: candidateTree}))
+    const prior = treePlanInput({treeConfig: candidateTree})
+    const fields = prior.fields.map(field => {
+      if (field.Name === 'parentId' && candidateTree) return {...field, Name: candidateTree.parentIdField}
+      if (field.Name === 'hasChild' && candidateTree) return {...field, Name: candidateTree.hasChildrenField}
+      return field
+    })
+    const plan = buildRuntimeDataSetPlan({...prior, fields})
     const working = treePlanInput({treeConfig: {idField: 'id', parentIdField: 'parentId', hasChildrenField: 'hasChild'}})
     expect(() => assertRuntimeDataSetPlanViewDefaults({...working, plan})).toThrow(
       `RUNTIME_DATA_SET_PLAN_BUILD.treeConfig.${member}: SPACE Orders@branch`)

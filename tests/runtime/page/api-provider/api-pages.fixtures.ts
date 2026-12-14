@@ -60,7 +60,9 @@ async function mountAt(component: Component, props: Record<string, unknown> = {}
     },
   }), {attachTo: document.body, global: {plugins: [router, ElementPlus, VXETable, Spark.createPlugin()]}})
   wrappers.push(wrapper)
-  await vi.waitFor(async () => {await flushPromises(); expect(wrapper.text()).not.toContain('正在读取')})
+  // 先完成本次挂载触发的异步渲染。轮询只检查当前 DOM，不再把下一轮事件循环排进每次断言。
+  await flushPromises()
+  await vi.waitFor(() => expect(wrapper.text()).not.toContain('正在读取'))
   await flushPromises()
   return wrapper
 }

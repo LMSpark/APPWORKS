@@ -28,6 +28,14 @@
 
 ## 验收标准
 
+2026-12-15 第 420 批（04 页面本地合并验证）。对照第 392 批至第 419 批的 27 次提交，32 个实现文件、23 个测试文件、26 个计划和记录文件。按三个子节点复核有意变化。
+
+- [04-01](04-01-design.md) 创建与绑定回执跟随原工作区，预览、发布和冲突恢复核对同一版本的页面与场景。
+- [04-02](04-02-bindings.md) 原生页接收声明参数，可选视图故障隔离。同视图表单改项可共享，读取失败撤下旧统计。
+- [04-03](04-03-actions.md) 确认后复核目标和值，导航和浮层受原调用约束。切走清候选，退出停止余项并保留已处理结果。
+
+首次全仓唯一失败在[接口提供方挂载](../../tests/runtime/page/api-provider/api-pages.fixtures.ts#L63)等待，尚未翻页。将异步渲染排空移到同步轮询前，保留超时、收集范围、分页与零写入断言。定版根 16249 项、包 2949 项通过，构建及工程门禁通过。未发现其他已知本地回归。工单 X 实际版本、双企业同键隔离和跨会话查原次仍需正式服务证据。
+
 2026-12-14 第 392 批（本地合并验证）。[页面创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L173)先核验原创建操作，不混入普通编辑。[Excel 排序规则](../../src/views/features/data-platform/semi-structured/excel-import/ui/design-tool/rule.json#L121)声明数组项模式，运行时仍可按原文切换。[流程详情夹具](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L66)从正式场景取查询列和计算列，保留稀疏行。根 16143 项、包 2939 项及工程门禁、构建均通过。双企业实服交付待验。
 
 同页双节点、同节点双企业、列表到分派三条路径分别核参数、显示、原目标和独立查询。

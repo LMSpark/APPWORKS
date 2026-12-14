@@ -154,7 +154,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
  */
 import { componentVersionMatches } from '../../../component-version.js'
 import { SPARK_REGISTRY_KEY } from '../../../../core/system/keys.js'
-import { computed, inject, nextTick, provide, ref, toRaw, toRef, watch } from 'vue'
+import { computed, inject, nextTick, onBeforeUnmount, provide, ref, toRaw, toRef, watch } from 'vue'
 import {
   useSparkPageComponent,
   SparkComponentRenderer,
@@ -171,7 +171,7 @@ import { buildTreeTableRows, isAlreadyNested } from '../view-tree-state'
 import { useContainerToolbar } from '../../runtime/container-ui'
 import { sparkColumnToAutoFieldNode } from '../../runtime/column-auto-field.js'
 import RendererHostScope from '../../support/scope/RendererHostScope.vue'
-import {resolveDataViewRow} from '../../support/scope/row-mirror-sync'
+import {resolveDataViewRow, resolveReactiveRow} from '../../support/scope/row-mirror-sync'
 import DataViewMetaBar from '../DataViewMetaBar.vue'
 import DisplayPagination from '../../../display/data-components/DisplayPagination/DisplayPagination.vue'
 import { TABLE_COLUMN_RESIZABLE_KEY, TABLE_COLUMN_SORTING_KEY } from '../../../fields/context/tableColumnContext'
@@ -535,14 +535,52 @@ function tableRowClassName(context: TableRowClassContext) {
 // 分区 8：原生事件 -> 零代码调度器
 // ============================================================================
 
+// 原生事件必须来自当前展示对象。树投影保留原行引用，不以同键副本替代。
+const presented = computed(() => {
+  const result = new Set<DataRow>()
+  const pending = [...rows.value]
+  for (const row of pending) {
+    if (result.has(toRaw(row))) continue
+    result.add(toRaw(row))
+    const children = row['children']
+    if (Array.isArray(children)) pending.push(...children.filter(SparkData.isDataRow))
+  }
+  return result
+})
+let currentEvent = 0
+let selectionEvent = 0
+onBeforeUnmount(() => {currentEvent++; selectionEvent++})
+
+function captureTableEvent(selection: boolean) {
+  const view = dataState.resolvedView.value
+  if (!view || view.destroyed || dataState.queryUnavailable.value) return null
+  const visible = presented.value
+  const event = selection ? ++selectionEvent : ++currentEvent
+  const generation = viewGeneration.value
+  const previous = selection ? [...view.selectedRows] : [view.currentRow]
+  const unchanged = () => {
+    const active = selection ? view.selectedRows : [view.currentRow]
+    return previous.length === active.length && previous.every((row, index) => row === active[index])
+  }
+  return {view, current: () => event === (selection ? selectionEvent : currentEvent)
+    && generation === viewGeneration.value && dataState.resolvedView.value === view
+    && !view.destroyed && !dataState.queryUnavailable.value && presented.value === visible && unchanged()}
+}
+
 /** 当前行变化事件桥接。 */
 async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: DataRow | null) {
   if (_isRestoringCurrentRow||dataState.queryUnavailable.value) return
   // el-table 在 :data 替换行对象后以 null 报告失去旧引用；DataView 仍持有有效指针时由 currentRow watch 反写，不清空 DataView。
   const view = dataState.resolvedView.value, held = view?.currentRow
   if (!currentRow && held && view.rows.includes(held)) return
+  if (currentRow && !presented.value.has(toRaw(currentRow))) return
+  const origin = captureTableEvent(false)
+  if (!origin) return
   const control = await dispatch('current-change', currentRow ?? null, oldCurrentRow)
-  if (!control.cancel) return
+  if (!control.cancel) {
+    if (origin.current()) origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(currentRow)))
+    return
+  }
 
   // Element Plus commits its native highlight before emitting current-change.
   // On cancellation, restore from the DataView that is bound after the async
@@ -559,19 +597,26 @@ async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: D
 
 /** 行点击事件桥接。 */
 async function handleRowClick(row: DataRow, column?: unknown, event?: Event) {
-  if (!row) return
-  await dispatch('row-click', row, column, event)
+  if (!row || !presented.value.has(toRaw(row))) return
+  const origin = captureTableEvent(false)
+  if (!origin) return
+  const control = await dispatch('row-click', row, column, event)
+  if (!control.cancel && origin.current()) origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(row)))
 }
 
 /** 多选变更事件桥接。 */
 async function handleSelectionChange(selection: DataRow[]) {
   if (_isSyncingSelection||dataState.queryUnavailable.value) return
-  const selected = Array.isArray(selection) ? selection : []
-  if (props.currentPageSearch && pageSearch.value.trim() && isMultiSelect.value) {
-    const visible = new Set(rows.value.map(row => toRaw(row)))
-    const hidden = selectedRows.value.filter(row => !visible.has(toRaw(row)))
-    await dispatch('selection-change', [...hidden, ...selected])
-  } else await dispatch('selection-change', selected)
+  if (!Array.isArray(selection) || selection.some(row => !presented.value.has(toRaw(row)))) return
+  const origin = captureTableEvent(true)
+  if (!origin) return
+  const hidden = props.currentPageSearch && pageSearch.value.trim() && isMultiSelect.value
+    ? selectedRows.value.filter(row => !presented.value.has(toRaw(row))) : []
+  const selected = [...hidden, ...selection]
+  const targets = selected.map(row => toRaw(resolveReactiveRow(row))).filter(SparkData.isDataRow)
+  if (targets.length !== selected.length) return
+  const control = await dispatch('selection-change', selected)
+  if (!control.cancel && origin.current()) origin.view.selection.setSelectedRows(targets)
 }
 
 function toElementPlusSortOrder(direction: string | undefined): ElementPlusTableSortOrder | null {

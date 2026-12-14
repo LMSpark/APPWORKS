@@ -9,7 +9,7 @@ import {ApiBackend} from '../../../../runtime/page/api-provider/api-provider.fix
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 const originalStubs=config.global.stubs,cleanups:(()=>void)[]=[]
 afterEach(()=>{cleanups.splice(0).reverse().forEach(cleanup=>cleanup());config.global.stubs=originalStubs;vi.unstubAllGlobals()})
-async function fixture(nested=false,keyless=false){
+async function fixture(nested=false,keyless=false,events:Record<string,()=>void>={}){
  const stubs={...config.global.stubs};for(const name of ['el-table','el-table-column','SparkComponentRenderer','spark-component-renderer'])delete stubs[name];config.global.stubs=stubs
  vi.stubGlobal('ResizeObserver',class{observe(){}unobserve(){}disconnect(){}})
  const ds=DataSet.fromJson({scenarioId:'SPACE',dataSetName:'Search',tables:{Items:{tableName:'Items',modelBinding:{modelId:'ITEMS',modelName:'Items'},columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'},{name:'secret',type:'string'},{name:'masked',type:'string'}],views:{default:{autoSelectFirst:false},other:{autoSelectFirst:false}}}}})
@@ -21,7 +21,7 @@ async function fixture(nested=false,keyless=false){
  if(nested)ds.getView('Items')!.rows[0]!['children']=[{id:'child',name:'nested'}]
  const runtime=new PageRuntime({pageId:'search-test',scenarioIds:['SPACE'],loadScenario:async()=>ds});await runtime.load();cleanups.push(()=>runtime.dispose())
  const binding=shallowRef('SPACE@Items@default'),registry=Spark.createRegistry();registry.register({type:'r-text',component:FieldText})
- const Host=defineComponent({setup(){useSparkComponent({type:'search-test-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTable,{dataViewKey:binding.value,autoColumns:true,showDataViewMeta:false,showPagination:false,currentPageSearch:{fields:['name','secret','masked'],placeholder:'搜索当前页名称'}})}})
+ const Host=defineComponent({setup(){useSparkComponent({type:'search-test-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>h(RendererTable,{...events,dataViewKey:binding.value,autoColumns:true,showDataViewMeta:false,showPagination:false,currentPageSearch:{fields:['name','secret','masked'],placeholder:'搜索当前页名称'}})}})
  const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>wrapper.unmount());await flushPromises()
  return{wrapper,binding,http,view:ds.getView('Items')!}
 }
@@ -60,6 +60,45 @@ it('preserves hidden selections when explicitly selecting or deselecting a visib
  await f.wrapper.get('input[aria-label="搜索当前页名称"]').setValue('Alpha');await flushPromises()
  f.wrapper.getComponent({name:'ElTable'}).vm.$emit('selection-change',[rows[0]!]);await flushPromises();expect(f.view.getSelectedValues()).toEqual(['two','one'])
  f.wrapper.getComponent({name:'ElTable'}).vm.$emit('selection-change',[]);await flushPromises();expect(f.view.getSelectedValues()).toEqual(['two'])
+})
+it('ignores filtered and stale same-key native rows before dispatching business events',async()=>{
+ const events={onRowClick:vi.fn(),onCurrentChange:vi.fn(),onSelectionChange:vi.fn()}
+ const f=await fixture(false,false,events),[one,two]=f.view.rows
+ f.view.configure({selectionDelimiter:','})
+ f.view.setCurrentRow(one!);f.view.setSelectedRows([one!]);await flushPromises()
+ await f.wrapper.get('input[aria-label="搜索当前页名称"]').setValue('Alpha');await flushPromises()
+ const table=f.wrapper.getComponent({name:'ElTable'})
+ for(const event of Object.values(events))event.mockClear()
+ for(const stale of [two,{...one}]){
+  table.vm.$emit('row-click',stale)
+  table.vm.$emit('current-change',stale,one)
+  table.vm.$emit('selection-change',[one,stale])
+  await flushPromises()
+ }
+ for(const event of Object.values(events))expect(event).not.toHaveBeenCalled()
+ expect(f.view.currentRow).toBe(one)
+ expect(f.view.getSelectedValues()).toEqual(['one'])
+})
+it.each(['binding','selection','search'])('keeps the current selection after %s changes during an old empty selection callback',async mode=>{
+ let finish=()=>{}
+ const wait=new Promise<void>(resolve=>{finish=resolve})
+ const change=vi.fn(()=>wait)
+ const f=await fixture(false,false,{onSelectionChange:change})
+ const other=f.view.dataSet!.getView('Items','other')!
+ for(const view of [f.view,other]){
+  view.configure({selectionDelimiter:','})
+  view.setSelectedRows([view.rows[0]!])
+ }
+ await flushPromises();change.mockClear()
+ f.wrapper.getComponent({name:'ElTable'}).vm.$emit('selection-change',[])
+ expect(change).toHaveBeenCalledOnce()
+ if(mode==='binding')f.binding.value='SPACE@Items@other'
+ if(mode==='selection')f.view.setSelectedRows([f.view.rows[1]!])
+ if(mode==='search')await f.wrapper.get('input[aria-label="搜索当前页名称"]').setValue('Beta')
+ await flushPromises()
+ finish();await flushPromises()
+ expect(other.getSelectedValues()).toEqual(['one'])
+ expect(f.view.getSelectedValues()).toEqual([mode==='selection'?'two':'one'])
 })
 it('rejects nested rows even when no treeConfig is declared',async()=>{
  await expect(fixture(true)).rejects.toThrow('TABLE_PAGE_SEARCH')

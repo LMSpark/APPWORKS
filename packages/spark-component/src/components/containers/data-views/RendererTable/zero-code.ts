@@ -4,7 +4,7 @@
  * 边界：只编排 table-level/data-view-container 的运行时能力、原生组件引用和事件控制，不声明视觉 props，也不持久化业务数据。
  * AI用途：当动作、脚本或 ClassModel 需要调用 renderer table 的选择、刷新、编辑、分页或树/表操作时，使用本模块确认 API 语义。
  */
-import { isDataRow, type DataView, type DataRow } from '@spark-appworks/spark-data'
+import type { DataView, DataRow } from '@spark-appworks/spark-data'
 import { toRaw } from 'vue'
 import type { LoggerApi } from '@spark-appworks/spark-utils'
 import { getSelectedRows } from '../../../../page/actions/index.js'
@@ -39,16 +39,8 @@ type RendererTableZeroCodeOptions = {
   resolvedView: ValueRef<DataView | null>
   /** Element Plus table 原生组件 ref。 */
   nativeTableRef: ValueRef<NativeTableLike | null>
-  /** 当前行变更的来源 id，用于避免 DataView selection 回环。 */
-  currentRowOriginatorId?: string
-  /** 多选变更的来源 id，用于避免 DataView selection 回环。 */
-  selectedRowsOriginatorId?: string
   /** 表格运行时诊断日志。 */
   logger: LoggerApi
-}
-
-function toDataRows(value: unknown): DataRow[] {
-  return Array.isArray(value) ? value.filter(isDataRow).map(row => toRaw(row)) : []
 }
 
 function isNativeTableLike(value: unknown): value is NativeTableLike {
@@ -110,40 +102,13 @@ export function createRendererTableZeroCode(options: RendererTableZeroCodeOption
     props,
     resolvedView,
     nativeTableRef,
-    currentRowOriginatorId,
-    selectedRowsOriginatorId,
   } = options
 
+  // The native table owns the rendered row set and checks it again after business handlers settle.
   const { dispatch, baseMethods } = createContainerCrudContext({
     props,
     resolvedView,
-    eventDefaults: {
-      'current-change': {
-        systemDefault: (currentRow: unknown) => {
-          resolvedView.value?.selection.setCurrentRow(
-            isDataRow(currentRow) ? toRaw(currentRow) : null,
-            currentRowOriginatorId,
-          )
-        },
-      },
-      'row-click': {
-        systemDefault: (row: unknown) => {
-          if (!isDataRow(row)) return
-          resolvedView.value?.selection.setCurrentRow(
-            toRaw(row),
-            currentRowOriginatorId,
-          )
-        },
-      },
-      'selection-change': {
-        systemDefault: (selection: unknown) => {
-          resolvedView.value?.selection.setSelectedRows(
-            toDataRows(selection),
-            selectedRowsOriginatorId,
-          )
-        },
-      },
-    },
+    eventDefaults: {'current-change': {}, 'row-click': {}, 'selection-change': {}},
   })
 
   function getNativeTable() {

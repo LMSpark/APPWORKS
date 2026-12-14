@@ -1,8 +1,6 @@
-import {withDefinitionResources} from '../view-design/definition-resource.fixture'
-import {createConfirmedMetadataFixture} from '../view-design/definition-resource.fixture'
+import {withDefinitionResources, createConfirmedMetadataFixture} from '../view-design/definition-resource.fixture'
 import {describe, expect, it, vi} from 'vitest'
-import {DataSet, DataView, RequestState} from '@spark-appworks/spark-data'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import {DataSet, DataView, RequestState, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace, type ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
@@ -862,18 +860,35 @@ describe('single-target data-space design session', () => {
     expect(storage.writes).toBe(0); session.dispose()
   })
 
-  it('keeps the newer shared file after a removal candidate finishes late', async () => {
+  it.each(['refresh','edit','pending','file','scope','dispose'])('rejects a late binding removal after %s', async change => {
     const storage = fixture(), owner = storage.openOwner(), session = await owner.service.openDesignSession(targetId)
+    const file = owner.workspace.getScenarioViews(targetId)!, bindings = session.metadataDataSet.getView('DataTableBindingDefinition')!
+    const remove = vi.spyOn(bindings, 'removeRow')
+    const expected = change === 'file' ? initial.replace('"pageSize":15', '"pageSize":45') : initial
     let release!: () => void
     const produced = storage.holdAssembly(new Promise<void>(resolve => {release = resolve}))
     const pending = session.removeModelBinding({...parent, expectedText: initial})
-    await produced
-    const candidate = owner.produced.at(-1)!
-    const newer = initial.replace('"pageSize":15', '"pageSize":45')
-    owner.workspace.getScenarioViews(targetId)!.setText(newer)
-    release(); await expect(pending).rejects.toThrow('STALE')
-    expect(candidate.destroyed).toBe(true); expect(session.viewState!.text).toBe(newer)
-    expect(storage.writes).toBe(0); session.dispose()
+    try {
+      await produced
+      const candidate = owner.produced.at(-1)!
+      if (change === 'refresh') await bindings.refresh()
+      if (change === 'pending') file.beginSave(initial, initial)
+      if (change === 'edit') editViewDefinition(session.metadataDataSet, {pageSize: 49})
+      if (change === 'file') file.setText(expected)
+      if (change === 'scope') storage.setScope('OTHER')
+      if (change === 'dispose') session.dispose()
+      release()
+      const errors = new Map([['scope','STALE_SCOPE'],['dispose','DISPOSED'],['file','STALE'],['pending','SAVE_PENDING'],['refresh','DATA_VIEW_READ_RESULT']])
+      await expect(pending).rejects.toThrow(errors.get(change))
+      expect(remove).not.toHaveBeenCalled()
+      expect(candidate.destroyed).toBe(true)
+      expect(file.getText()).toBe(expected)
+      if (change === 'file') expect(session.viewState!.text).toBe(expected)
+      if (change === 'pending') expect(file.saveStatus).toBe('pending')
+      if (change === 'refresh') expect(bindings.rows.some(row => row['tableName'] === 'Parents')).toBe(true)
+      if (change === 'edit') expect(session.metadataDataSet.getView('DataViewDefinition')!.hasEditingChanges()).toBe(true)
+      expect(storage.writes).toBe(0)
+    } finally {release(); remove.mockRestore(); session.dispose()}
   })
 
   it('verifies an unknown binding removal once without replaying the file write', async () => {
@@ -885,21 +900,6 @@ describe('single-target data-space design session', () => {
     const again = await storage.openOwner().service.openDesignSession(targetId)
     expect(again.definitionDataSet?.getTable('Parents')).toBeUndefined()
     expect(storage.writes).toBe(1); session.dispose(); again.dispose()
-  })
-
-  it.each(['scope', 'dispose'])('releases a removal candidate after %s changes', async reason => {
-    const storage = fixture(), owner = storage.openOwner(), session = await owner.service.openDesignSession(targetId)
-    const file = owner.workspace.getScenarioViews(targetId)!
-    let release!: () => void
-    const produced = storage.holdAssembly(new Promise<void>(resolve => {release = resolve}))
-    const pending = session.removeModelBinding({...parent, expectedText: initial})
-    await produced
-    const candidate = owner.produced.at(-1)!
-    if (reason === 'scope') storage.setScope('OTHER')
-    else session.dispose()
-    release(); await expect(pending).rejects.toThrow(reason === 'scope' ? 'STALE_SCOPE' : 'DISPOSED')
-    expect(candidate.destroyed).toBe(true); expect(file.getText()).toBe(initial)
-    expect(storage.writes).toBe(0); session.dispose()
   })
 
   it('waits for metadata before reading and assembling the initial definition once', async () => {

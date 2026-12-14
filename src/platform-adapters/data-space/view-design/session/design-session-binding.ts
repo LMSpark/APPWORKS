@@ -29,13 +29,19 @@ export type DesignSessionBindingRemovalHost = Readonly<{
 }>
 
 export async function designSessionRemoveModelBinding(host: DesignSessionBindingRemovalHost, input: SessionBindingRemoval): Promise<PageDataSpaceViewState> {
-  host.assertOwner()
-  host.viewMetadata.assertViewsClean()
-  host.relationMetadata.assertClean()
-  host.cascadeMetadata.assertClean()
+  const assertDependenciesClean = () => {
+    host.assertOwner()
+    host.viewMetadata.assertViewsClean()
+    host.relationMetadata.assertClean()
+    host.cascadeMetadata.assertClean()
+  }
+  assertDependenciesClean()
   const file = host.state.file
   if (!file) throw new Error('SCENARIO_VIEW_FILE_MISSING: 请先加载视图配置')
-  if (file.saveStatus !== 'idle') throw new Error('SCENARIO_VIEW_SAVE_PENDING: 请先核验原提交')
+  const assertIdle = () => {
+    if (file.saveStatus !== 'idle') throw new Error('SCENARIO_VIEW_SAVE_PENDING: 请先核验原提交')
+  }
+  assertIdle()
   const {expectedText, tableName} = input
   if (file.getText() !== expectedText) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 配置已改变，请重新确认绑定')
   const config = structuredClone(file.value.toJSON())
@@ -53,14 +59,21 @@ export async function designSessionRemoveModelBinding(host: DesignSessionBinding
   if (view.commitMode !== 'staged') throw new Error('SCENARIO_VIEW_MODEL_DELETE: 绑定删除须使用待提交模式')
   if (view.hasEditingChanges(key) || view.dirtyTracking.hasPendingChanges(key)) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 请先处理当前模型配置修改')
   const generation = host.state.generation
+  const assertBindingQuery = view.captureReadResult()
   const snapshot = JSON.stringify(view.rows)
   const next = ScenarioDefinitionRecords.write({config: file.value, resource: ScenarioDefinitionRecords.resources.DataTableBindingDefinition,
     rows: ScenarioDefinitionRecords.read(file.value, ScenarioDefinitionRecords.resources.DataTableBindingDefinition).filter(item => item['tableName'] !== tableName)})
   const scope = next.selectTableValidationScope(file.value)
   const candidate = scope ? await host.assemble({scenarioId: host.targetId, config: scope}) : null
   try {
-    host.assertOwner()
-    if (file.getText() !== expectedText || host.state.generation !== generation || JSON.stringify(view.rows) !== snapshot || view.hasEditingChanges(key) || view.dirtyTracking.hasPendingChanges(key)) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 解除期间配置已改变')
+    assertDependenciesClean()
+    assertIdle()
+    if (host.state.file !== file || file.getText() !== expectedText
+      || host.state.generation !== generation || view.hasEditingChanges(key) || view.dirtyTracking.hasPendingChanges(key)) {
+      throw new Error('SCENARIO_VIEW_DRAFT_STALE: 解除期间配置已改变')
+    }
+    assertBindingQuery()
+    if (JSON.stringify(view.rows) !== snapshot) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 解除期间绑定集已改变')
     if (candidate?.diagnostics.length) throw new Error(`SCENARIO_VIEW_MODEL_REFERENCES: ${candidate.diagnostics.join('；')}`)
     if (await view.removeRow(key) !== true) throw new Error('SCENARIO_VIEW_MODEL_DELETE: 原生视图未接受删除')
   } finally {candidate?.dataSet.destroy()}

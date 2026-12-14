@@ -46,7 +46,7 @@ it.each([
  try{expect(()=>prepared?.assertCurrent()).toThrow('CONTENT_AUTHORING_STALE')}
  finally{auth.token='SESSION'}
 })
-it.each(['project','actor','missing','released','other-main','enterprise-project'])(
+it.each(['project','actor','missing','released','other-main','enterprise-project','extra-scene','extra-input'])(
  'rejects a mismatched runtime handoff before binding sources: %s',mode=>{
  const enterprise=mode==='enterprise-project'
  const entry={applicationId:app,scenarioId:space,nodeId:'NAV',pageId:'TOOL'}
@@ -56,9 +56,9 @@ it.each(['project','actor','missing','released','other-main','enterprise-project
  const bind=vi.fn(()=>{throw Error('UNEXPECTED_SOURCE_BINDING')})
  const prepared=enterprise?preparePublishedAuthorityGrantCall(publishedRoute,entry,bind)
   :preparePublishedContentDeadlineCall(publishedRoute,entry,bind)
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space,'OTHER'],
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:mode==='other-main'||mode==='extra-scene'?[space,'OTHER']:[space],
   mainScenarioId:mode==='other-main'?'OTHER':space,
-  scenarioInputs:mode==='missing'?{}:{[space]:{projectId:mode==='project'?'OTHER':'P',currentUserId:mode==='actor'?'OTHER':'ACTOR'}},
+  scenarioInputs:mode==='missing'?{}:{[space]:{projectId:mode==='project'?'OTHER':'P',currentUserId:mode==='actor'?'OTHER':'ACTOR',...(mode==='extra-input'?{includeClosed:true}:{})}},
   loadScenario:async()=>{throw Error('UNEXPECTED_LOAD')}})
  try{
   if(mode==='released')runtime.dispose()

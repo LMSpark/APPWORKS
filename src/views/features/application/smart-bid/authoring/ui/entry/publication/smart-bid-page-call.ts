@@ -96,8 +96,12 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
  }))return undefined
  if(requestedProjectId===undefined&&entry.pageId!==submissionPageId)return undefined
  const projectId=requestedProjectId??applicationId
+ const additional=route.query['additionalScenarioIds']
+ const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
+ if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
+  throw Error('SMART_BID_PAGE_ACTION_PUBLICATION_REQUIRED')
  const session=captureContentAuthoringSession({applicationId,scenarioId,projectId})
- return bindPublishedPageRuntime({entry,session,
+ return bindPublishedPageRuntime({entry,session,additionalScenarioIds:companions,
   runtimeConflictError:'SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT',
   requireMainScenario:true,
   createHost(runtime:PageRuntime){

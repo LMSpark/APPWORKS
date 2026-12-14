@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 446 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L62-L78)固定本次声明的场景集合，核对全部场景输入及未声明的页面、视图条件。仅[标准动作入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L99-L106)接收已声明的伙伴空间。[动作页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L575-L603)核增删替换、原数组后改与合法换序，[评审页](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49-L67)核冲突时来源工厂零调用。未验跨企实服。
+
 2026-12-15 第 419 批（04-03-03，本地验证）。发起页失效而视图仍存活时，[删除](../../packages/spark-component/src/page/actions/action-data.ts#L279)、[更新](../../packages/spark-component/src/page/actions/action-data.ts#L475)、[移动](../../packages/spark-component/src/page/actions/action-data.ts#L652)与[表单](../../packages/spark-component/src/page/actions/action-data.ts#L767)停止未派发改项。[旧提示](../../packages/spark-component/src/page/actions/executor-helpers.ts#L296)不进入新交互。[九项反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1420)核等待确认、输入与校验时退出，批量首笔完成后退出保留首行处理结果，第二行未派发。未验跨会话原次查询与实服。
 
 2026-12-15 第 418 批（04-03-02，本地验证）。[缓存页停用](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L74)结束本次选择，[脚本选择器](../../packages/spark-component/src/page/context/buildPageContext.ts#L136)逐次合并页面、激活期及调用方信号。[挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L178)核切走清空候选、切回独立重开、旧关闭通知不影响新选择。[取消与失败](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L84)核已取消不派发、迟到结果不交付、有效调用异常保留。未验实服跨企业正式引用。
@@ -66,9 +68,9 @@
 
 2026-12-14 第 333 批（04-03-03，本地验证）。[原次范围](../../src/views/features/application/smart-bid/authority/original-registration-view.ts#L35)按字段与参数逐项核对，拒绝附加筛选和父级约束。原请求登记证明持续有效时，[办理事件读取失败](../../src/views/features/application/smart-bid/authoring/model/review/submission/content-submission-events-reader.ts#L62)提示已登记、按原请求回查且勿重投。[页 13 测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L222)模拟失败后再次点击，仅查原请求和事件，取得原派发事实，未写入或触发 AI。渠道正式回执另验。
 
-2026-12-14 第 332 批（04-03-02，本地验证）。[标准动作](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L124)逐次捕获运行代次和取消信号，在派发前、返回时和消费回执时复核原会话及调用。失效只中止界面消费，不重发命令。[三个正式配置页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L529)模拟提交，覆盖等待期间及接收后重载、释放、取消，重载后新提交独立。未验实服原次结果。
+2026-12-14 第 332 批（04-03-02，本地验证）。[标准动作](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L128)逐次捕获运行代次和取消信号，在派发前、返回时和消费回执时复核原会话及调用。失效只中止界面消费，不重发命令。[三个正式配置页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L529)模拟提交，覆盖等待期间及接收后重载、释放、取消，重载后新提交独立。未验实服原次结果。
 
-2026-12-14 第 331 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L65)创建前统一核对准备时的项目和当前人、目标主场景及运行实例存活状态。企业范围拒绝额外项目。保留正文与作业单场景限制、动作页主场景要求。[六项反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49)改前未拦截，改后均未调用业务来源工厂。未验工单跨企正式引用。
+2026-12-14 第 331 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L68)创建前统一核对准备时的项目和当前人、目标主场景及运行实例存活状态。企业范围拒绝额外项目。保留正文与作业单场景限制、动作页主场景要求。[六项反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49)改前未拦截，改后均未调用业务来源工厂。未验工单跨企正式引用。
 
 2026-12-14 第 302 批（04-03-03，本地验证）。[两次保存](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L285)各自等待原目录回读，逐轮核对关闭、新增与保存锁，重复点击未增写或多读。目录 15 项通过。真实业务未验。
 

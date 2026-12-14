@@ -4,6 +4,7 @@
  * 边界：只处理公共发布身份和生命周期；项目、业务范围、命令及 owner 仍由调用方 policy 提供。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {sameQueryReplacementValue} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -53,28 +54,26 @@ export function matchesPublishedPageBinding(
 export function bindPublishedPageRuntime<Host>(input:Readonly<{
  entry:PublishedPageEntry
  session:PublishedPageSession
- exactScenarioSet?:boolean
+ additionalScenarioIds?:readonly string[]
  runtimeConflictError?:string
  requireMainScenario?:boolean
  createHost:(runtime:PageRuntime)=>Host
 }>){
- const {entry,session,exactScenarioSet,requireMainScenario,createHost}=input
+ const {entry:{pageId,scenarioId},session,requireMainScenario,createHost}=input
+ const expectedIds=new Set([scenarioId,...(input.additionalScenarioIds??[])])
+ const expected=session.scenarioInputs
  return Object.freeze({
   scenarioInputs:session.scenarioInputs,
   assertCurrent:session.assertCurrent,
   createHost(runtime:PageRuntime){
    session.assertCurrent()
-   // 同一页面可被不同项目复用，来源工厂只能接收本次准备的登录人和项目。
-   const expected=session.scenarioInputs[entry.scenarioId]
-   const actual=runtime.call.scenarioInputs?.[entry.scenarioId]
-   if(runtime.destroyed||runtime.pageId!==entry.pageId||
-    !expected||!actual||actual['currentUserId']!==expected['currentUserId']||
-    actual['projectId']!==expected['projectId']||
-    ((requireMainScenario||runtime.call.mainScenarioId!==undefined)&&runtime.call.mainScenarioId!==entry.scenarioId)||
-    exactScenarioSet===true&&(
-     runtime.call.scenarioIds.length!==1||runtime.call.scenarioIds[0]!==entry.scenarioId
-    )||
-    exactScenarioSet!==true&&!runtime.call.scenarioIds.includes(entry.scenarioId))
+   // 伙伴空间按集合核对。此宿主只准备场景输入，不能混入其他调用的页面与视图条件。
+   const call=runtime.call
+   if(runtime.destroyed||runtime.pageId!==pageId||
+    !Object.hasOwn(expected,scenarioId)||!sameQueryReplacementValue(call.scenarioInputs,expected)||
+    call.viewInputs!==undefined||call.pageInputs!==undefined||
+    ((requireMainScenario||call.mainScenarioId!==undefined)&&call.mainScenarioId!==scenarioId)||
+    call.scenarioIds.length!==expectedIds.size||call.scenarioIds.some(id=>!expectedIds.has(id)))
     throw Error(input.runtimeConflictError??'SMART_BID_PUBLISHED_RUNTIME_CONFLICT')
    return createHost(runtime)
   },

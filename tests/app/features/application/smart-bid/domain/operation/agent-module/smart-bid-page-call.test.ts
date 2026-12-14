@@ -572,6 +572,36 @@ it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,f
  }finally{source.mockRestore();runtime.dispose()}
 })
 
+it.each(['missing','other','extra','shared','peer','view','page','reordered'])(
+ 'matches the prepared action inputs before creating a host (%s)',mode=>{
+ const pageId='smart-bid-authoring-page12'
+ const companions=['B','A']
+ const prepared=preparePublishedSmartBidPageCall({...toolRoute(pageId,'制件与审定'),
+  query:{...route.query,additionalScenarioIds:companions}})
+ if(!prepared)throw Error('Missing standard action host')
+ companions[0]='OTHER'
+ const scenarioIds=mode==='missing'?['SPACE','A']:mode==='other'?['SPACE','A','OTHER']
+  :mode==='extra'?['SPACE','A','B','OTHER']:['SPACE','A','B']
+ const loadScenario=vi.fn(async()=>{throw Error('Unexpected load')})
+ const runtime=new PageRuntime({pageId,scenarioIds,mainScenarioId:'SPACE',loadScenario,
+  scenarioInputs:mode==='shared'?{SPACE:{...prepared.scenarioInputs['SPACE'],includeClosed:true}}
+   :mode==='peer'?{...prepared.scenarioInputs,A:{projectId:'OTHER'}}:prepared.scenarioInputs,
+  ...(mode==='view'?{viewInputs:{'A@Orders@default':{limit:0}}}:{}),
+  ...(mode==='page'?{nodeInputs:{declarations:{edit:{type:'boolean',fixed:true}},args:{}}}:{}),
+ })
+ try{
+  if(mode==='reordered')expect(prepared.createHost(runtime)).toMatchObject({runtime})
+  else expect(()=>prepared.createHost(runtime)).toThrow('SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT')
+  expect(loadScenario).not.toHaveBeenCalled()
+ }finally{runtime.dispose()}
+})
+
+it.each(['SPACE',' AUX','',null,['AUX','AUX']].map(additionalScenarioIds=>({additionalScenarioIds})))(
+ 'rejects invalid companion declarations ($additionalScenarioIds)',({additionalScenarioIds})=>{
+ expect(()=>preparePublishedSmartBidPageCall({...toolRoute('smart-bid-authoring-page12','制件与审定'),
+  query:{...route.query,additionalScenarioIds}})).toThrow('SMART_BID_PAGE_ACTION_PUBLICATION_REQUIRED')
+})
+
 it('preserves auxiliary scenario bindings for standard action pages',()=>{
  const prepared=preparePublishedSmartBidPageCall({...toolRoute('smart-bid-authoring-page12','制件与审定'),
   query:{...route.query,additionalScenarioIds:'AUX'}})

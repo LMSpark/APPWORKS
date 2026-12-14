@@ -556,12 +556,13 @@ export function usePageDesign(state: DevState) {
         for (const scenarioId of callDefinition.scenarioIds) {
           const dataSet = state.editor.getScenarioDefinitions(scenarioId)
           const baseline = knownWorkingSources.get(scenarioId)
-          if (baseline !== undefined && state.editor.getScenarioViews(scenarioId)?.savedText !== baseline) {
+          const file = state.editor.getScenarioViews(scenarioId)
+          if (baseline !== undefined && file?.savedText !== baseline) {
             throw new Error(`场景 ${scenarioId} 的工作来源在发布期间已保存变更`)
           }
           const active = dataSet && Object.values(dataSet.tables).some(table => table.viewList.some(view =>
             view.hasUnconfirmedSave || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()))
-          if (active) throw new Error(`场景 ${scenarioId} 有未保存或未确认的 pagedata 修改`)
+          if (file?.isDirty || active) throw new Error(`场景 ${scenarioId} 有未保存或未确认的 pagedata 修改`)
         }
       }
       const assertCapturedFiles = () => {

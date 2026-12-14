@@ -5,18 +5,49 @@ import { usePageDesign } from '@/views/features/application/application-function
 import { createDevStateWithConfigPages, ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
 import { Spark } from '@spark-appworks/spark-component'
 import {
-  httpGet, selectPreviewNode, scenarioCreateCalls, configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
+  fixtureText, savedVersions, httpGet, selectPreviewNode, scenarioCreateCalls, configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
 } from './use-dev-state-page-data-history.fixtures'
 
 /** Reuse the designer suite's mounted page and publication owners. */
 type OpenPublication = (rule: string) => Promise<{
   page: { actions: { readonly value: { saveDelivery(): void } } }
-  state: { statusMessages: { readonly value: readonly { text: string }[] } }
+  state: ReturnType<typeof createDevStateWithConfigPages>
   wrapper: { unmount(): void }
   save: { mock: { calls: readonly unknown[] } }
 }>
 
 export function registerPublicationComponentCases(openPublication: OpenPublication) {
+  it.each(['pagedata','Dataset Plan'].flatMap(kind=>['scene','extra'].flatMap(id=>
+    ['initial','pointer'].map(phase=>({kind,id,phase})))))('stops $kind on a file draft for $id at $phase',async({kind,id,phase})=>{
+    configurePublicationSources(kind)
+    const {page,state,save,wrapper}=await openPublication('[]')
+    try{
+      const file=await state.editor.loadScenarioViews({scenarioId:id})
+      const baseline=file.savedText
+      const draft=fixtureText(66).replaceAll('"scene"',JSON.stringify(id))
+      if(phase==='pointer'){
+        const view=state.blueprintWorkspaceDataView.value!.view
+        const apply=view.applyEditingRows.bind(view)
+        vi.spyOn(view,'applyEditingRows').mockImplementationOnce(async ids=>{
+          const result=await apply(ids)
+          file.setText(draft)
+          return result
+        })
+      }else file.setText(draft)
+      page.actions.value.saveDelivery()
+      const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
+      await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toContain(`场景 ${id} 有未保存或未确认的 pagedata 修改`)
+      expect(file.getText()).toBe(draft)
+      expect(file.savedText).toBe(baseline)
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+      if(phase==='initial'){
+        expect(designVersions.size).toBe(0)
+        expect(save).not.toHaveBeenCalled()
+      }else expect(save).toHaveBeenCalledOnce()
+    }finally{wrapper.unmount()}
+  })
+
   it('rejects static scenario input before archiving any tool file or switching the pointer',async()=>{
    const state=createDevStateWithConfigPages([],'')
    httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))

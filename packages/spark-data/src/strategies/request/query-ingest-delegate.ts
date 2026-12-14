@@ -5,6 +5,7 @@
  * AI用途：检查查询结果、原行登记和刷新身份如何一同接纳。
  */
 
+import { cloneQueryRow } from '../../data-view/data-view-rows'
 import type { DataView } from '../../data-view/data-view'
 import type { DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import type { DataRow } from '../../types'
@@ -33,7 +34,7 @@ export class QueryIngestDelegate {
     }
     const originalRows = new WeakMap<DataRow, DataViewQueryRow>()
     const rows = context.rows.map(row => {
-      const clone = structuredClone(row)
+      const clone = cloneQueryRow(row)
       originalRows.set(clone, row)
       return clone
     })

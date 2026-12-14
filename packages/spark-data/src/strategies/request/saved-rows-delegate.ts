@@ -6,7 +6,7 @@
  */
 
 import type { DataView } from '../../data-view/data-view'
-import { dataViewRowFromRecord } from '../../data-view/data-view-rows'
+import { cloneQueryRow, dataViewRowFromRecord } from '../../data-view/data-view-rows'
 import type { DataViewQueryExecutor, DataViewQueryIdentity, DataViewQueryResult, DataViewQueryRow } from '../../data-view/data-view-query-save-types'
 import { DataViewQuery } from '../../query/data-view-query'
 import type { DataViewFilter } from '../../query/filter/data-view-filter'
@@ -218,7 +218,7 @@ export class SavedRowsDelegate {
       }
       const appended: DataRow[] = []
       for (const row of merged.rows.slice(base.rows.length)) {
-        const clone = dataViewRowFromRecord(structuredClone(row))
+        const clone = cloneQueryRow(row)
         const id = view.getPkKey(clone)
         if (id === undefined || existing.has(String(id))) throw new Error('DATA_VIEW_APPEND_IDENTITY: 增量行与当前视图行身份冲突')
         existing.add(String(id))

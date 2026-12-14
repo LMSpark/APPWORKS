@@ -10,6 +10,21 @@ import type { DataRow } from '../types'
 
 import type { DataViewServerRowsPayload } from './data-view-public-types'
 
+// 仅识别曾由正式查询交付的行对象。归属仍以视图的原行映射为准，不保存凭据或业务键。
+const queryRows = new WeakSet<DataRow>()
+
+/** 初次读取与追加读取共用，编辑投影和本地草稿不登记。 */
+export function cloneQueryRow(row: Readonly<DataRow>): DataRow {
+  const clone = structuredClone(row)
+  queryRows.add(clone)
+  return clone
+}
+
+/** 查询行不能凭同键借用另一视图的授权。 */
+export function isQueryRow(row: DataRow): boolean {
+  return queryRows.has(row)
+}
+
 export function dataViewRowFromRecord(record: Record<string, unknown>): DataRow {
   return { ...record }
 }

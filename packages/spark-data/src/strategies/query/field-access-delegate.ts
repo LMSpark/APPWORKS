@@ -5,6 +5,7 @@
  * AI用途：核对既有行和新增草稿分别使用的读取、写入和动作许可。
  */
 
+import { isQueryRow } from '../../data-view/data-view-rows'
 import type { DataTable } from '../../data-table'
 import { DENIED_FIELD_ACCESS } from '../../data-view/data-view-field-access'
 import type { DataViewActionState, DataViewFieldAccess } from '../../data-view/data-view-field-access'
@@ -79,7 +80,12 @@ export class QueryFieldAccessDelegate {
       && context.resultPrimaryKey !== '' && this.host.getEffectivePkFields().includes(context.resultPrimaryKey)
   }
 
+  private foreignRow(row: DataRow): boolean {
+    return isQueryRow(row) && !this.host.getQueryOriginalRow(row)
+  }
+
   fieldAccess(row: DataRow | null, field: string): DataViewFieldAccess {
+    if (row && this.foreignRow(row)) return DENIED_FIELD_ACCESS
     const context = this.host.currentQueryResult()
     if (!context && row && this.host.isLocalConfiguration()) {
       const column = this.host.getColumn(field)
@@ -172,6 +178,7 @@ export class QueryFieldAccessDelegate {
   }
 
   computedInputIsVisible(row: DataRow, field: string): boolean {
+    if (this.foreignRow(row)) return false
     const context = this.host.currentQueryResult()
     if (!context || !this.host.getColumns().some(column => column.name === field && !column.computeExpression && !column.isComputed)) return false
     if (!Object.hasOwn(row, field)) return false
@@ -188,6 +195,7 @@ export class QueryFieldAccessDelegate {
   }
 
   editActionState(row: DataRow | null, available = true): DataViewActionState {
+    if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     if (context && row && this.isPendingQueryCreation(row, context)) {
       return this.addActionState(available && this.host.getQueryResultRefreshIdentity() === this.host.refreshIdentity())
@@ -196,16 +204,19 @@ export class QueryFieldAccessDelegate {
   }
 
   deleteActionState(row: DataRow | null, available = true): DataViewActionState {
+    if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     return context && row ? context.deleteActionState(context.rowKey(row), available && !this.host.isResultStale() && this.host.getAllowDelete()) : 'disabled'
   }
 
   createChildActionState(row: DataRow | null, available = true): DataViewActionState {
+    if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     return context && row ? context.createChildActionState(context.rowKey(row), available && !this.host.isResultStale()) : 'disabled'
   }
 
   viewActionState(row: DataRow | null, available = true): DataViewActionState {
+    if (row && this.foreignRow(row)) return 'disabled'
     const context = this.host.currentQueryResult()
     return context && row ? context.viewActionState(context.rowKey(row), available) : 'disabled'
   }

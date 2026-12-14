@@ -308,7 +308,7 @@ describe('formal model alias query ownership', () => {
       } finally {ds.destroy()}
     })
 
-  it.each(['visible', 'masked', 'hidden', 'readonly'] as const)('saves fields with a desensitization rule according to the actual %s query permission', async mode => {
+  it.each(['visible', 'masked', 'hidden', 'readonly', 'server-denied'] as const)('saves fields with a desensitization rule according to the actual %s query permission', async mode => {
     const fields = [
       {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', AsName: 'orderId', FieldType: 'string', IsOutput: 1},
       {rowid: 'TITLE', dataModelId: 'MODEL', Name: 'title', AsName: 'caption', FieldType: 'string', IsOutput: 1,
@@ -320,7 +320,7 @@ describe('formal model alias query ownership', () => {
       readonly requests: RequestConfig[] = []
       protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
         this.requests.push(config)
-        if (mode === 'readonly' && config.url !== '/api/DataOperation/GetData') {
+        if (mode === 'server-denied' && config.url !== '/api/DataOperation/GetData') {
           return {data: {Code: 200, Extras: [{target: '更新失败字段', message: [{title: '不可写'}]}]},
             status: 200, statusText: 'OK', headers: {}}
         }
@@ -353,11 +353,11 @@ describe('formal model alias query ownership', () => {
       expect(view.hasEditingChanges()).toBe(false)
       expect(http.requests).toHaveLength(1)
       expect(await view.editRowById('A', {caption: 'Changed'})).toBe(true)
-      if (mode === 'readonly') {
-        await expect(view.saveChanges()).rejects.toThrow('不可写')
+      if (mode === 'readonly' || mode === 'server-denied') {
+        await expect(view.saveChanges()).rejects.toThrow(mode === 'readonly' ? 'DATA_VIEW_SAVE_FIELD_DENIED' : '不可写')
         expect(view.dirtyTracking.hasPendingChanges()).toBe(true)
-        expect(view.fieldAccess(view.rows[0]!, 'caption').write).toBe('denied')
-        expect(http.requests).toHaveLength(2)
+        expect(view.fieldAccess(view.rows[0]!, 'caption').write).toBe(mode === 'readonly' ? 'denied' : 'allowed')
+        expect(http.requests).toHaveLength(mode === 'readonly' ? 1 : 2)
       } else {
         await expect(view.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
         expect(http.requests.at(-1)?.data).toEqual([{TableName: 'Orders', CrudModel: {Added: [], Deleted: [],

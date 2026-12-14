@@ -50,6 +50,17 @@ export class QuerySaveCaptureDelegate {
     })
     const deleted = capture(this.host.dirtyTracking().pendingDeleteIds, true)
     const table = this.host.getDataTable()
+    // 正式模型在交给 owner 前核对实际差异。任一字段无权时整笔拒绝，保留编辑供用户处理。
+    if (table?.modelBinding && changed.length) {
+      for (const item of this.querySaveRuleRows({context, added: [], changed, deleted: []})) {
+        const key = context.rowKey(item.row)
+        for (const field of item.fields) {
+          if (context.editActionState(key) !== 'enabled' || this.host.fieldAccess(item.row, field).write !== 'allowed') {
+            throw new Error(`DATA_VIEW_SAVE_FIELD_DENIED: ${this.host.getTableName()}@${this.host.getViewId()}.${field} 未获原查询写许可`)
+          }
+        }
+      }
+    }
     const tableConfig = table?.captureExecutionConfig()
     const tracking = this.host.dirtyTracking()
     const view = this.host.getView(), proof = getQueryInputProof(view, context)

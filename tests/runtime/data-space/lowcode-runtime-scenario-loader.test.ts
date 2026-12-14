@@ -234,6 +234,73 @@ describe('loadLowcodeRuntimeScenario', () => {
     }
   })
 
+  it('dispatches a same-key work order only in the writable enterprise and reopens both sources', async () => {
+    const {models} = relationFixture()
+    const model = models[0]!
+    model.primaryKey = 'rowid'
+    model.fields[0]!.canonicalName = 'rowid'
+    for (const name of ['assignee','title']) model.fields.push({...model.fields[0]!, id:name, name, canonicalName:name, primaryKey:false})
+    mocks.readRelations.mockResolvedValue([])
+    const orders = new Map([['A','original-A'],['B','original-B']])
+    const pages: PageRuntime[] = []
+    const open = async (tenant:string) => {
+      mocks.readRequestScope.mockReturnValue({token:JSON.stringify([tenant,pages.length]),
+        headers:{'X-AppId':'APP','tenant-id':tenant,'visit-tenant-id':tenant,'x-FirstFolder':tenant}})
+      mocks.readModelBatch.mockResolvedValue(models.map(item => ({...item,sourceId:tenant,sourceName:`${tenant}_${item.name}`})))
+      const page = new PageRuntime({pageId:'dispatch',scenarioIds:['SCENE'],
+        loadScenario:()=>loadLowcodeRuntimeScenario({projectId:'APP',scenarioId:'SCENE'})})
+      pages.push(page)
+      await page.load()
+      const ds = page.getDataSet('SCENE')!
+      const view = ds.getView('PARENT')!
+      expect(ds.getTable('PARENT')?.resourceId).toBe(`${tenant}_PARENT`)
+      await view.setFilter({field:'rowid',operator:'eq',value:'K'})
+      expect(view.rows).toMatchObject([{rowid:'K',title:tenant,assignee:orders.get(tenant)}])
+      return {ds,view}
+    }
+    mocks.request.mockImplementation(async (request:RequestConfig) => {
+      const tenant = String(request.headers?.['tenant-id'])
+      const reply = (Result:unknown) => ({status:200,statusText:'OK',headers:{},data:{Code:200,Result}})
+      if (Array.isArray(request.data)) {
+        expect(tenant).toBe('B')
+        expect(request.data).toMatchObject([{TableName:'PARENT',CrudModel:{Added:[],Deleted:[],
+          Changed:[{rowid:'K',assignee:'assigned',lingma_sys_key:'row-B'}]}}])
+        expect(JSON.stringify(request.data)).not.toContain('"title"')
+        orders.set(tenant,'assigned')
+        return reply({maplistedit:[{B_PARENT:[{rowid:'K',assignee:'assigned'}]}]})
+      }
+      expect(JSON.stringify(request.data)).toContain('"Value":"K"')
+      return reply({primaryKeyField:'rowid',allowAdd:false,lingma_sys_key:`table-${tenant}`,
+        data:{Items:[{rowid:'K',title:tenant,assignee:orders.get(tenant),lingma_sys_key:`row-${tenant}`,
+          lingma_sys_params:{r:[],e:tenant==='B'?['assignee']:[],h:[],m:[],d:false}}],Count:1}})
+    })
+    try {
+      const a = await open('A')
+      expect(a.view.fieldAccess(a.view.rows[0]!,'assignee').write).toBe('denied')
+      const foreign = a.view.rows[0]!
+      a.view.updateEditingValue('K','assignee','denied')
+      await expect(a.ds.saveChanges({views:[{tableName:'PARENT',viewId:'default',ids:['K']}]})).rejects.toThrow('DATA_VIEW_SAVE_FIELD_DENIED')
+      expect(mocks.request).toHaveBeenCalledTimes(1)
+      const b = await open('B')
+      expect(b.view.fieldAccess(foreign,'assignee').write).toBe('denied')
+      expect(b.view.editActionState(foreign)).toBe('disabled')
+      expect(b.view.viewActionState(foreign)).toBe('disabled')
+      expect(b.view.editActionState(b.view.rows[0]!)).toBe('enabled')
+      b.view.updateEditingValue('K','assignee','assigned')
+      const result = await b.ds.saveChanges({views:[{tableName:'PARENT',viewId:'default',ids:['K']}]})
+      expect(result.success).toBe(true)
+      expect(b.view.rows[0]?.['assignee']).toBe('assigned')
+      await open('B')
+      await open('A')
+      expect([...orders]).toEqual([['A','original-A'],['B','assigned']])
+      expect(mocks.request.mock.calls.map(([request])=>[request.headers['tenant-id'],Array.isArray(request.data)]))
+        .toEqual([['A',false],['B',false],['B',true],['B',false],['A',false]])
+    } finally {
+      for (const page of pages) page.dispose()
+      mocks.request.mockReset()
+    }
+  })
+
   it('isolates same-key views across enterprise changes within one application', async () => {
     const {models} = relationFixture('rowid')
     for (const model of models) {

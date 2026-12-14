@@ -459,11 +459,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
-        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands }) => {
+        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage }) => {
+          const hasAttachment = planningInput.planningAttachmentRef !== undefined || planningInput.blueprintNodes.some(node => node.planningAttachmentRef !== undefined)
           const decision = await approvals.beforeFunctionCall({
             moduleId: 'projectPlanning', moduleInstanceId: projectId,
             instanceId: String(runRevision), toolName: BLUEPRINT_REVIEW,
-            args: { projectId, rootNodeId, requirement: material.requirement, ...(attachmentRef ? { attachmentRef } : {}),
+            args: { projectId, rootNodeId, userMessage, planningInput,
+              ...(hasAttachment ? { attachmentEvidence: '附件正文版本未核验，请核对原材料后决定是否采纳' } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
           })
           return decision.status === 'allow'

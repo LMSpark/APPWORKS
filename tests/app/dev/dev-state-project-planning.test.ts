@@ -1,0 +1,166 @@
+import {beforeEach, describe, expect, it, vi} from 'vitest'
+import {effectScope} from 'vue'
+import * as planningRunner from '@/services/project-planning/project-planning-ai-runner'
+import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
+import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
+import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
+import {
+  mockBlueprintScenarioFixture, blueprintRoot, createBlueprintRuntimeDataSet, resetDevStatePageFileFixture,
+} from './dev-state-page-file-closed-loop.fixtures'
+
+vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
+vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
+vi.mock('@spark-appworks/spark-app', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createSparkAppMock())
+vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createLowcodeHttpMock())
+vi.mock('@/platform-adapters/project/project-gateways', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createProjectGatewaysMock())
+vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
+
+describe('项目策划附件与人工采纳', () => {
+  beforeEach(resetDevStatePageFileFixture)
+
+  it.each([false, true])('keeps a failed attachment upload in its original dialog (reopened %s)', async reopen => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    try {
+      await state.openEditingProject({ projectId: 'APP-A' })
+      const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
+      project.replaceProjectInfo({ planningAttachmentRef: 'original.docx' })
+      state.openProjectPlanningDocumentImportDialog()
+      const upload = state.handleProjectPlanningDocumentFileSelected(new File([], 'failed.docx'))
+      if (reopen) {
+        state.closeProjectPlanningDocumentImportDialog()
+        project.replaceProjectInfo({ planningAttachmentRef: 'new.docx' })
+        state.openProjectPlanningDocumentImportDialog()
+      }
+      await upload
+      expect(state.projectPlanningDocumentFileName.value).toBe('')
+      expect(state.projectPlanningAttachmentRef.value).toBe(reopen ? 'new.docx' : 'original.docx')
+      expect(state.statusMessages.value.some(message => message.text.includes('项目策划文档上传失败'))).toBe(!reopen)
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally { scope.stop() }
+  })
+
+  it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+    const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope = effectScope(), state = scope.run(() => useDevState())!
+    let approvalStatus = ''
+    let reviewPreview = ''
+    const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async command => {
+      if (mode === 'treeChanged') {
+        command.editor.project.replaceProjectInfo({description: '同步后需求'})
+        if (command.isPlanningCurrent?.() !== false) throw new Error('未阻止过期请求')
+        throw new Error('需求已变化，请重新确认')
+      }
+      if (mode === 'acceptPlan' || mode === 'rejectPlan') {
+        const review = command.reviewBlueprintChanges?.({
+          projectId: 'APP-A', rootNodeId: 'root',
+          userMessage: '本次生成指令',
+          planningInput: {projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '原始工单要求', planningAttachmentRef: 'original.docx',
+            blueprintNodes: [{nodeId: 'orders', title: '工单', kind: 'page', requirement: '原节点需求', planningAttachmentRef: 'node.docx'}]},
+          commands: [{ kind: 'update', nodeId: 'orders', parentNodeId: 'root', depth: 1, siblingIndex: 0,
+            fields: { memo: `${'工单'.repeat(400)}最后一项要求` } }],
+        })
+        const request = state.aiToolApprovalPending.value[0]
+        if (!request) throw new Error('未生成蓝图差异审批')
+        reviewPreview = request.argsPreview
+        if (mode === 'acceptPlan') state.approveAiTool(request.id)
+        else state.rejectAiTool(request.id, '需求需要修改')
+        approvalStatus = String(await review)
+      }
+      const pending = mode === 'reopen' || mode === 'disposed' ? command.beforeFunctionCall?.({
+        moduleId:'projectPlanning', moduleInstanceId:'original', instanceId:'original', toolName:'model_script', args:{},
+      }) : undefined
+      if (mode === 'disposed') scope.stop()
+      if (mode === 'reopen') {
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+      }
+      if (pending) {
+        for (const request of state.aiToolApprovalPending.value) state.approveAiTool(request.id)
+        approvalStatus = (await pending).status
+      }
+      const input = buildProjectPlanningAgentInput(command.editor.project, command)
+      if (mode === 'attachmentSaved' || mode === 'attachmentPending') {
+        command.editor.project.replaceProjectInfo({ planningAttachmentRef: 'replacement.docx' })
+      }
+      if (mode === 'savedAfterChange' || mode === 'unsavedAfterChange') {
+        command.editor.project.replaceProjectInfo({description: '保留最新分派规则'})
+      }
+      return {
+        input,
+        definitionSource: {directoryKey:'planning', workflowId:'plan', designId:'plan', designSchema:1, sha256:'planning-original'},
+        savedBlueprint: mode === 'attachmentSaved' || mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
+      }
+    })
+    try {
+      await state.openEditingProject({ projectId: 'APP-A' })
+      const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
+      project.replaceProjectInfo(mode === 'textOnly' ? { description: '仅按工单需求策划' } : { planningAttachmentRef: 'original.docx' })
+      state.openProjectPlanningDocumentImportDialog()
+      if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
+      if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
+      const run = state.runProjectPlanningDocumentImportAi()
+      if (mode === 'attachmentBefore') project.replaceProjectInfo({ planningAttachmentRef: 'replacement.docx' })
+      if (mode === 'requirementChanged') project.replaceProjectInfo({description: '改为派单后复核'})
+      if (mode === 'doubleClick') await state.runProjectPlanningDocumentImportAi()
+      await run
+      if (mode === 'reopen' || mode === 'disposed') expect(approvalStatus).toBe('abort')
+      if (mode === 'textOnly') {
+        const command = runner.mock.calls[0]![0]
+        command.events?.onToolCall?.({
+          toolName: 'late-planning', args: {}, turnId: 'original', round: 1,
+          durationMs: 1, status: 'success', result: {ok: true},
+        })
+        expect(state.statusMessages.value.some(item => item.text.includes('late-planning'))).toBe(false)
+        expect(runner).toHaveBeenCalledOnce()
+        expect(runner.mock.calls[0]?.[0].planningAttachmentRef).toBeUndefined()
+        expect(state.planningRequirement.value).toBe('仅按工单需求策划')
+        expect(state.planningFeedback.value?.text).toContain('未确认保存')
+      }
+      if (mode === 'saved') expect(state.planningFeedback.value?.type).toBe('success')
+      if (['saved', 'textOnly', 'savedAfterChange'].includes(mode)) expect(state.planningFeedback.value?.text).toContain('planning-original')
+      if (mode.startsWith('attachment')) {
+        expect(state.planningFeedback.value?.type).toBe('warning')
+        expect(state.planningFeedback.value?.text).toContain('附件')
+        if (mode !== 'attachmentBefore') expect(state.planningFeedback.value?.text).toContain(
+          mode === 'attachmentSaved' ? '已确认保存' : '未确认保存',
+        )
+      }
+      if (mode === 'treeChanged') expect(state.planningFeedback.value?.type).toBe('error')
+      if (mode === 'reopen') expect(state.planningFeedback.value).toBeUndefined()
+      if (mode === 'acceptPlan' || mode === 'rejectPlan') {
+        expect(reviewPreview).toContain('最后一项要求')
+        expect(reviewPreview).toContain('original.docx')
+        expect(reviewPreview).toContain('本次生成指令')
+        expect(reviewPreview).toContain('原始工单要求')
+        expect(reviewPreview).toContain('原节点需求')
+        expect(reviewPreview).toContain('node.docx')
+        expect(reviewPreview).toContain('附件正文版本未核验')
+        expect(approvalStatus).toBe(String(mode === 'acceptPlan'))
+        expect(state.aiToolApprovalPending.value).toHaveLength(0)
+      }
+      expect(runner).toHaveBeenCalledTimes(mode === 'attachmentBefore' || mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
+      if (mode === 'requirementChanged') {
+        expect(project.readProjectPlanningInput().requirement).toBe('改为派单后复核')
+        expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
+      }
+      if (mode === 'treeChanged') expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)
+      if (mode === 'savedAfterChange' || mode === 'unsavedAfterChange') {
+        expect(project.readProjectPlanningInput().requirement).toBe('保留最新分派规则')
+        const messages = state.statusMessages.value.map(message => message.text).join(' ')
+        expect(messages).toContain('当前需求已变化')
+        expect(messages.includes('原需求的蓝图已确认保存')).toBe(mode === 'savedAfterChange')
+        expect(messages.includes('未确认保存')).toBe(mode === 'unsavedAfterChange')
+      }
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(mode !== 'saved')
+      expect(state.projectPlanningAiRunning.value).toBe(false)
+      expect(state.statusMessages.value.some(message => message.text.includes('项目策划完成'))).toBe(mode === 'saved')
+      expect(fixture.save).not.toHaveBeenCalled()
+    } finally {
+      runner.mockRestore()
+      scope.stop()
+    }
+  })
+})

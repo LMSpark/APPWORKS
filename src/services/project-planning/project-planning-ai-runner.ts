@@ -51,6 +51,12 @@ export type ProjectPlanningAiRunEvents = Readonly<{
   onToolCall?: (record: AiAgentToolCallRecord) => void
 }>
 
+/** 原轮次的生成材料与待采纳差异一并交给审核人，引用不代表附件正文版本。 */
+type PlanningReview = Parameters<ReviewBlueprintChanges>[0] & Readonly<{
+  planningInput: ProjectPlanningAgentInput
+  userMessage: string
+}>
+
 /** Project Planning Ai Run Command 的命令参数。 */
 export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly<{
   /** 项目工作区编辑器实例。 */
@@ -60,7 +66,7 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
   /** 确认原工作区与附件会话仍可接收本轮策划结果。 */
   isPlanningCurrent?: () => boolean
   /** 人工核对实际差异，未提供时不能写入蓝图。 */
-  reviewBlueprintChanges?: ReviewBlueprintChanges
+  reviewBlueprintChanges?: (change: PlanningReview) => Promise<boolean>
   /** 运行期事件回调集合。 */
   events?: ProjectPlanningAiRunEvents
   /** trace 输出 sink。 */
@@ -112,6 +118,8 @@ export async function runProjectPlanningAiSession(
     checkReview()
   }
   const input = buildProjectPlanningAgentInput(editor.project, command)
+  const planningInput = {...input, blueprintNodes: input.blueprintNodes.map(node => ({...node}))}
+  const userMessage = command.userMessage ?? input.requirement
   const project = editor.project
   const projectRevision = project.revision
   const originalMaterial = project.readProjectPlanningInput()
@@ -157,7 +165,7 @@ export async function runProjectPlanningAiSession(
   const {host: projectPlanningHost, source: definitionSource} = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
     assertPlanningInput,
-    reviewBlueprintChanges: command.reviewBlueprintChanges ?? (() => Promise.resolve(false)),
+    reviewBlueprintChanges: change => command.reviewBlueprintChanges?.({...change, planningInput, userMessage}) ?? Promise.resolve(false),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {
@@ -221,7 +229,7 @@ export async function runProjectPlanningAiSession(
         command.events?.onToolCall?.(record)
       },
     }),
-    userMessage: command.userMessage ?? input.requirement,
+    userMessage,
   })
 
   // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。

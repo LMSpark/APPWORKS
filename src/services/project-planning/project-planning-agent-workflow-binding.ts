@@ -191,7 +191,8 @@ export function resolveProjectPlanningRunInput(
 
 export function formatProjectPlanningPromptContext(input: ProjectPlanningRunInput, scoped = false): string {
   const lines = [
-    '项目策划输入（短需求 + 附件详细说明）：',
+    '项目策划输入（短需求与附件引用）：',
+    '项目与节点附件的引用不能证明正文已读取。仅依据本轮实际提供且能对应原引用的正文策划，缺失正文或版本时列为未决，不得推断文件内容。',
     scoped ? '本次仅分析入选节点材料，输出建议和未决项。' : '策划阶段不涉及页面四文件，只产出完整项目蓝图。',
     `projectId: ${input.projectId}`,
     'projectRequirement:',
@@ -681,7 +682,6 @@ export function createProjectPlanningSystemPrompt(input: ProjectPlanningAgentInp
   return [
     `当前 projectPlanning 项目: ${input.projectId}`,
     context,
-    '附件规则: 如果上下文出现 projectPlanningAttachmentRef，后端会在本轮 LLM 调用前临时解析 Word 并追加 [projectPlanningAttachmentText]；策划必须优先基于该正文，前端和项目模型只保存附件引用。',
     '知识索引: DTS ClassModel（ProjectBlueprint 根模型）；只把 ClassModel 当作模型知识索引，项目策划语义只在 App 层本业务内编排。',
     '职责边界: LLM 只负责发出 model_script({ script }) tool_call；script 必须是 JavaScript async function body；禁止 TS/TSX/JSX、类型注解、import/export、函数包裹；运行时负责把 this 绑定到 ProjectBlueprint 并执行脚本。',
     '执行规则: 不要把脚本写成普通文本回答；最终必须通过 model_script 的 script 字符串调用 this.xxx。',

@@ -158,6 +158,8 @@ describe('runProjectPlanningAiSession', () => {
     })
     const prompt = createProjectPlanningSystemPrompt(result.input, true)
     expect(prompt).toContain('仅分析入选节点材料')
+    expect(prompt).toContain('引用不能证明正文已读取')
+    expect(createProjectPlanningSystemPrompt(result.input)).toContain('引用不能证明正文已读取')
     expect(prompt).not.toContain('只产出完整项目蓝图')
     expect(prompt.includes('订单页')).toBe(ids.length > 0)
     expect(result.input.blueprintNodes.map(node => node.nodeId)).toEqual(ids)
@@ -350,6 +352,9 @@ describe('runProjectPlanningAiSession', () => {
     if (['missingReview', 'declined', 'requeryDuringReview'].includes(change)) {
       await expect(run).rejects.toThrow(change === 'requeryDuringReview' ? '策划输入已过期' : '未采纳')
       if (change !== 'missingReview') expect(review).toHaveBeenCalledWith(expect.objectContaining({
+        planningInput: expect.objectContaining({requirement: '订单与库存管理', blueprintNodes: expect.arrayContaining([
+          expect.objectContaining({nodeId: 'orders', requirement: '订单页'}),
+        ])}),
         projectId: 'demo', commands: [expect.objectContaining({ nodeId: 'orders', kind: 'update', fields: { memo: '工单页' } })],
       }))
       expect(owner.load).not.toHaveBeenCalled()

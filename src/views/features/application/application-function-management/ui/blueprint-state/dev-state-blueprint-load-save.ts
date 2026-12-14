@@ -226,7 +226,7 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       if (targetExists(tree.children) || options.project.findPageTool(pageId)) throw new Error(`工具页面 ${pageId} 已存在，不能重复创建`)
       if (owner.nodeId !== selected.nodeId) await owner.load(selected.nodeId)
       if (options.currentScopeKey() !== scope || options.currentEditor.value !== workspace || options.selectedNode.value.nodeId !== selected.nodeId) throw new Error('工具创建期间项目或节点已切换')
-      if (owner.dirty || owner.hasUnconfirmedSave) throw new Error('蓝图 DataView 有待保存或待核验修改，请先完成保存或取消')
+      if (owner.dirty || owner.hasPendingBlueprintCommand) throw new Error('蓝图 DataView 有待保存或待核验修改，请先完成保存或取消')
       const before = owner.nodeData()
       const title = params.title.trim() ? params.title.trim() : before.capability.name ?? ''
       const navigation = { ...(before.navigation ?? { order: 0 }), title, target: `cfg:${pageId}`, icon: params.icon,
@@ -241,7 +241,9 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       return true
     } catch (e) {
       const owner = options.blueprintWorkspaceDataView.value
-      if (saga?.stage === 'blueprint' && owner?.hasUnconfirmedSave === true) {
+      if (saga?.stage === 'verify' && !owner?.hasUnconfirmedSave) {
+        options.addStatus('工具绑定尚待回读，保留页面文件，请核验原提交', 'warning')
+      } else if (saga?.stage === 'verify' && owner?.hasUnconfirmedSave === true) {
         options.addStatus(`工具绑定回执未知，已保留原文件创建命令 ${pageId}；核验待定提交 将先核验页面文件，再核验蓝图绑定`, 'warning')
       } else if (saga?.stage === 'files' && options.blueprintWorkspaceDataView.value && hasUnconfirmedPageFileViews(options.blueprintWorkspaceDataView.value.dataSet)) {
         options.addStatus(`工具文件创建回执未知，页面 DataView ${pageId} 已保留；核验待定提交 将先核验原文件结果再保存蓝图`, 'warning')

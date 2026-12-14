@@ -71,7 +71,7 @@ export type PendingPageBindingCreate = {
   title: string
   icon: string
   fileCreation: PageToolFileCreation
-  stage: 'files' | 'blueprint' | 'compensate' | 'done'
+  stage: 'files' | 'blueprint' | 'verify' | 'compensate' | 'done'
 }
 export type PendingChildPageCreate = {
   kind: 'child'

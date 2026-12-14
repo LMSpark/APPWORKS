@@ -227,6 +227,17 @@ export class BlueprintWorkspaceDataView {
     return this.view.rows.some(row => {const id=this.view.getPkKey(row);return id!==undefined&&(this.view.hasEditingChanges(id)||this.view.dirtyTracking.hasPendingChanges(id))})
   }
   public get hasUnconfirmedSave(): boolean {return this.view.hasUnconfirmedSave}
+  /**
+   * 仅匹配原单节点绑定提交。回执未知或已接收但尚待回读时保留工具文件。
+   * @param nodeId 原导航行正式键。
+   * @param pageId 原绑定的配置页面标识。
+   * @returns 是否须沿原提交核验，明确拒绝的编辑不计入。
+   */
+  public hasPendingPageBinding(nodeId:string,pageId:string):boolean {
+    return (this.hasUnconfirmedSave || this.#saves.acceptedReceiptPending)
+      && this.#ledger.ids.length===1 && this.#ledger.ids[0]===nodeId
+      && this.#ledger.patches.get(nodeId)?.['NavigationUrl']===`cfg:${pageId}`
+  }
   /** Keep the owner mounted while a write receipt or its required readback is unresolved. */
   public get hasPendingBlueprintCommand(): boolean {
     return this.hasUnconfirmedSave || this.#modules.hasPendingRoot || this.#children.hasPendingChild

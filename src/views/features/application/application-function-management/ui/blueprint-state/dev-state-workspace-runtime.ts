@@ -563,8 +563,9 @@ async function resumePendingPageBindingCreate():Promise<void>{
     return
   }
   const scope=ctx.currentScopeKey(),workspace=ctx.currentEditor.value
+  const verifying=pending.stage==='verify'
   const assertTarget=()=>{assertLease();if(ctx.currentScopeKey()!==scope||ctx.currentEditor.value!==workspace
-    ||ctx.selectedNode.value?.nodeId!==pending.nodeId)throw new Error('工具创建期间原项目或节点目标已切换')}
+    ||(!verifying&&ctx.selectedNode.value?.nodeId!==pending.nodeId))throw new Error('工具创建期间原项目或节点目标已切换')}
   assertTarget()
   if(pending.stage==='files'){
     try{await createPageToolFiles(pageFileOperationScope(pending.pageId),pending.fileCreation);assertTarget()}
@@ -581,7 +582,10 @@ async function resumePendingPageBindingCreate():Promise<void>{
   const owner=await loadBlueprintWorkspaceDataView();assertTarget()
   if(owner.projectId!==pending.projectId||owner.nodeId!==pending.nodeId)throw new Error('PAGE_BINDING_IDENTITY: 蓝图 DataView 目标身份不匹配')
   try{
-    if(owner.hasUnconfirmedSave){await owner.saveSelectedNode();assertTarget()}
+    if(verifying){
+      if(!owner.hasPendingPageBinding(pending.nodeId,pending.pageId))throw new Error('工具绑定缺少原提交记录，不能重新提交')
+      await owner.saveSelectedNode()
+    }
     else{
       if(owner.dirty)throw new Error('蓝图 DataView 有待保存修改，请先完成保存或取消')
       const before=owner.nodeData()
@@ -590,11 +594,11 @@ async function resumePendingPageBindingCreate():Promise<void>{
       const next:BlueprintNodeFormData={...before,kind:'page',navigation}
       owner.preflightNodeData(next);owner.updateNodeData(next)
       ctx.blueprintDraftRevision.value++;ctx.externalDataViewRevision.value++
-      await owner.saveSelectedNode();assertTarget()
+      await owner.saveSelectedNode()
     }
   }catch(error){
     assertLease()
-    if(owner.hasUnconfirmedSave)throw error
+    if(owner.hasPendingPageBinding(pending.nodeId,pending.pageId)||verifying){pending.stage='verify';throw error}
     if(owner.dirty)owner.cancel()
     pending.stage='compensate'
     try{await compensatePageToolFiles(pageFileOperationScope(pending.pageId),pending.fileCreation);assertLease();ctx.pendingState.pendingPageBindingCreate=undefined}
@@ -603,9 +607,11 @@ async function resumePendingPageBindingCreate():Promise<void>{
   }
   pending.stage='done'
   ctx.pendingState.pendingPageBindingCreate=undefined
+  assertTarget()
   ctx.refreshBlueprintTreeProjection();ctx.notifyExternalDataViewChanged()
   if(ctx.isDefaultUserProjectScope())await ctx.syncRuntimeNavigationIfDefaultProject()
   assertLease()
+  if(ctx.selectedNode.value?.nodeId!==pending.nodeId)return
   ctx.handlePathChange(`/${pending.pageId}`);ctx.bumpPageCache(pending.pageId,'__created')
   assertTarget()
   if(!ctx.setActivePageContext(pending.pageId))throw new Error('PAGE_BINDING_ACTIVE_PAGE: 新建工具未能绑定活动页面')

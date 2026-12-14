@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-14 第 393 批（03-03-01，本地验证）。[绑定原提交](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L236)核单节点键、原配置页目标及回执状态。[创建接续](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L585)区分明确拒绝、未知及已接受待回读。[原工作区和重开](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L925)刷新失败后各只写一次蓝图，保留三个文件。重开复用原运行租约，跨进程和实服未验。
+
 2026-12-13 第四十八批（蓝图声明，1 批）核验正式读取、改绑、工作区租约、原提交核验和场景文件读取的 ClassModel 声明与生成分片。 26 个项目适配文件均已按清单核对分片，模块、模型和构造器缺口减少 51 项。全仓语义门禁仍有 1,529 项，未通过。
 
 2026-12-13 第四十七批（蓝图工作区，1 批）按工作区、执行域、原租约和代次检查文件操作。旧租约迟到释放、核验中接管和已被释放的回调均不得影响同键新持有者。 本地验证通过。BlueprintOwnerLeaseIssuer 释放时核对原登记，续接前后确认停放代次与认证域，持有检查返回后复核登记及回调。正常续接后只允许新操作。工作区、页面工具、预览与应用功能管理 8 文件 263 项通过，未执行实服验收。

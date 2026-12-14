@@ -921,4 +921,45 @@ describe('DevState 页面文件闭环', () => {
       expect([...pageFiles.files.keys()].some(key=>key.startsWith('scope-delete-page/'))).toBe(false)
     }finally{secondScope.stop()}
   })
+
+  it.each([false,true])('绑定已写入后刷新失败只回读原节点，重开工作区 %s',async reopen=>{
+    const fixture=createBlueprintRuntimeDataSet('APP-A')
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const first=effectScope(),second=effectScope()
+    let state=first.run(()=>useDevState())!
+    try{
+      const open=async()=>{
+        await state.openEditingProject({projectId:'APP-A'},{force:true})
+        await state.selectNode(state.treeData.value.find(node=>node.nodeId==='CHILD-A')!)
+      }
+      await open()
+      const owner=await state.loadBlueprintWorkspaceDataView()
+      const save=fixture.save.getMockImplementation()!
+      fixture.save.mockImplementationOnce(async command=>{
+        const receipt=await save(command)
+        vi.spyOn(owner.view,'refresh').mockRejectedValueOnce(Error('readback failed'))
+        return receipt
+      })
+      expect(await state.createPageForSelectedNode({pageId:'bound-tool',title:'Bound',icon:'Document'})).toBe(false)
+      expect(fixture.snapshotRows().find(row=>row['rowid']==='CHILD-A')?.['NavigationUrl']).toBe('cfg:bound-tool')
+      expect(pageFiles.remove).not.toHaveBeenCalled()
+      expect(owner.hasPendingBlueprintCommand).toBe(true)
+      expect(owner.hasPendingPageBinding('CHILD-A','bound-tool')).toBe(true)
+      expect(owner.hasPendingPageBinding('CHILD-A','other')).toBe(false)
+      expect(owner.hasPendingPageBinding('OTHER','bound-tool')).toBe(false)
+      if(reopen){
+        first.stop()
+        state=second.run(()=>useDevState())!
+        await state.openEditingProject({projectId:'APP-A'},{force:true})
+        expect(await state.loadBlueprintWorkspaceDataView()).toBe(owner)
+      }
+      await state.saveAll()
+      expect(owner.hasPendingBlueprintCommand,state.statusMessages.value.map(item=>item.text).join(' ')).toBe(false)
+      expect(owner.nodeData().navigation?.target).toBe('cfg:bound-tool')
+      expect(fixture.save).toHaveBeenCalledOnce()
+      expect(pageFiles.upload).toHaveBeenCalledTimes(3)
+      expect(pageFiles.remove).not.toHaveBeenCalled()
+      expect([...pageFiles.files.keys()].filter(key=>key.startsWith('bound-tool/'))).toHaveLength(3)
+    }finally{first.stop();second.stop()}
+  })
 })

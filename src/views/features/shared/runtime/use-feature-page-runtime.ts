@@ -8,7 +8,8 @@ import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRe
 import {useRoute} from 'vue-router'
 import type {PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
-import {buildDataViewKey, parseDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {deepClone} from '@spark-appworks/spark-utils'
+import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -188,6 +189,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (nodeInputs && context && Object.keys(context).some(name => Object.hasOwn(nodeInputs.declarations, name))) {
         throw new Error('共有查询参数不能覆盖节点声明')
       }
+      const reserved = Object.keys(nodeInputs?.declarations ?? {})
       const tool = typeof options.tool === 'function' ? options.tool(nodeId) : options.tool
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
@@ -208,7 +210,18 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       const viewId = toValue(options.viewId ?? 'default')
       const view = current.resolveView(buildDataViewKey(modelName, viewId, scenarioId))
       if (!view) throw new Error(`${title}缺少正式${modelName}@${viewId}视图`)
-      options.prepareView?.(view)
+      if (options.prepareView) {
+        // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
+        const original = reserved.map(name => ({
+          name, present: Object.hasOwn(view.queryContext, name), value: deepClone(view.queryContext[name]),
+        }))
+        options.prepareView(view)
+        for (const {name, present, value} of original) {
+          if (present !== Object.hasOwn(view.queryContext, name) || !sameQueryReplacementValue(view.queryContext[name], value)) {
+            throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
+          }
+        }
+      }
       const runtime = current
       const views = [...new Set([view, ...(options.optionModels ?? []).map(name => {
         const option = runtime.resolveView(buildDataViewKey(name, 'default', scenarioId))

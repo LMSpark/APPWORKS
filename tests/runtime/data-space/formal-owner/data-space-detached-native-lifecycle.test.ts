@@ -123,7 +123,7 @@ it.each([
   } finally {release();if (!originalUnmounted) wrapper.unmount();await flushPromises();pool.reset()}
 })
 
-it.each(['valid','override','overlap'])('checks native node inputs before first query (%s)', async mode => {
+it.each(['valid','override','overlap','replace','remove','append','inject','nested','equivalent'])('checks native node inputs before first query (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   nativeLoader.mockReset().mockResolvedValue(ds)
@@ -131,7 +131,17 @@ it.each(['valid','override','overlap'])('checks native node inputs before first 
   const page = defineComponent({setup() {
     feature = useFeaturePageRuntime({scenarioId:'FORM-1', modelName:'Payroll', viewId:'list',
       componentType:'native-input',title:'Payroll',
+      prepareView(item) {
+        const filter = item.queryContext['filter']
+        if (mode === 'nested' && filter && typeof filter === 'object') Object.assign(filter,{active:true})
+        if (mode === 'equivalent') item.queryContext = {...item.queryContext,filter:{limit:0,active:false}}
+        if (mode === 'replace') item.queryContext = {recordKey:'ROW-2'}
+        if (mode === 'remove') item.queryContext = {}
+        if (mode === 'append') item.queryContext = {...item.queryContext,kind:'public'}
+        if (mode === 'inject') item.queryContext = {...item.queryContext,expanded:true}
+      },
       nodeInputs:()=>({declarations:{expanded:{type:'boolean',fixed:false},
+        filter:{type:'object',fixed:{active:false,limit:0},viewKey:'FORM-1@Payroll@list'},
         recordKey:{type:'string',required:true,viewKey:'FORM-1@Payroll@list'}},
         args:{recordKey:'ROW-1',...(mode === 'override' ? {expanded:true} : {})}}),
       ...(mode === 'overlap' ? {queryContext:()=>({recordKey:'ROW-2'})} : {}),
@@ -146,7 +156,7 @@ it.each(['valid','override','overlap'])('checks native node inputs before first 
   const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
   try {
     await flushPromises()
-    if (mode !== 'valid') {
+    if (mode !== 'valid' && mode !== 'append' && mode !== 'equivalent') {
       expect(feature.ready.value).toBe(false)
       expect(feature.error.value).toMatch(/nodeInputs|覆盖/)
       expect(http.queryRequests).toHaveLength(0)
@@ -155,6 +165,7 @@ it.each(['valid','override','overlap'])('checks native node inputs before first 
     await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
     expect(feature.session.runtime?.call.pageInputs).toEqual({expanded:false})
     expect(view.queryContext).toMatchObject({recordKey:'ROW-1'})
+    if (mode === 'append') expect(view.queryContext).toMatchObject({kind:'public'})
     expect(view.queryContext).not.toHaveProperty('expanded')
     expect(ds.getView('Payroll','default')?.queryContext).not.toHaveProperty('recordKey')
     expect(http.queryRequests).toHaveLength(1)

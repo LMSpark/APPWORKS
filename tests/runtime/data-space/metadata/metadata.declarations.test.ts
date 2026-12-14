@@ -547,8 +547,9 @@ describe('data-space metadata DataSet', () => {
       view.updateEditingValue('SPACE', 'inputParams', '[]')
       if (failure === 'stale-scope') mocks.scope.mockReturnValue({token: 'SCOPE-2', headers: {'X-AppId': 'APP-2'}})
       await expect(session.metadataDataSet.saveChanges({views: [{tableName: 'Base_DataSet', viewId: 'default', ids: ['SPACE']}]}))
-        .rejects.toThrow(failure === 'stale-scope' ? /SPARK_/ : /fixture server rejected/)
-      expect(saveRequests()).toHaveLength(failure === 'stale-scope' ? 0 : 1)
+        .rejects.toThrow(failure === 'stale-scope' ? /SPARK_/ : failure === 'read-only'
+          ? /DATA_VIEW_SAVE_FIELD_DENIED/ : /fixture server rejected/)
+      expect(saveRequests()).toHaveLength(failure === 'missing-signature' ? 1 : 0)
       expect(space['inputParams']).toBe(raw)
       expect(view.getEditingRow('SPACE')?.['inputParams']).toBe('[]')
       expect(view.dirtyTracking.hasPendingChanges() || view.hasEditingChanges()).toBe(true)

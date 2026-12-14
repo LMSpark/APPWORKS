@@ -41,6 +41,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
     </DataViewMetaBar>
 
     <el-table
+      :key="viewGeneration"
       ref="nativeTableRef"
       class="renderer-table-main"
       :data="rows"
@@ -380,7 +381,10 @@ const DEFAULT_TABLE_TREE_PROPS: Readonly<Record<string, unknown>> = Object.freez
 
 // ── 筛选区透传：r-filter 自治 DataView 同步与 filterModel ─────────────────────────────
 const pageSearch = ref('')
+// 切换视图时释放表格内部行缓存和编辑器，避免同键旧行继续消费新视图。
+const viewGeneration = ref(0)
 watch(dataState.resolvedView, (view, _previous, onCleanup) => {
+  viewGeneration.value++
   pageSearch.value = ''
   if (!view) return
   let baseline = JSON.stringify([view.queryContext, view.page, view.pageSize])

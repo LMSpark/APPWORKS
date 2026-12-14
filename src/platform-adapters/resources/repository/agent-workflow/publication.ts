@@ -3,6 +3,7 @@
  * 职责：为缺失的 Agent 工作流 definition.json 提供非覆盖首发命令和原 attempt 核验。
  * 边界：已有 Definition 的更新仍由原文件 DataView 负责；本命令只消费已保存设计的精确快照。
  */
+import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
@@ -28,11 +29,10 @@ function assertDefinitionIdentity(designText: string, definitionText: string): v
   let design: unknown, definition: unknown
   try {design = JSON.parse(designText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 已保存设计不是有效 JSON', {cause: error})}
   try {definition = JSON.parse(definitionText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 派生 Definition 不是有效 JSON', {cause: error})}
-  if (!isRecord(design) || !isRecord(design['workflow']) || typeof design['id'] !== 'string'
-    || typeof design['workflow']['id'] !== 'string' || !isRecord(definition) || definition['kind'] !== 'agent.workflow'
-    || definition['version'] !== 1 || definition['workflowId'] !== design['workflow']['id'] || !isRecord(definition['source'])
-    || definition['source']['designId'] !== design['id'] || definition['source']['designVersion'] !== design['version']
-    || definition['source']['designKind'] !== design['kind']) {
+  assertAgentWorkflowDefinition(definition)
+  if (!isRecord(design) || !isRecord(design['workflow'])
+    || definition.workflowId !== design['workflow']['id'] || definition.source.designId !== design['id']
+    || definition.source.designVersion !== design['version'] || definition.source.designKind !== design['kind']) {
     throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 设计和 Definition 的工作流身份不一致')
   }
 }

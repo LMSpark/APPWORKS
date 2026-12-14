@@ -56,6 +56,7 @@ const design = {
     inputContract: {identityField: 'goal', messageField: 'goal', paramsSchema: {type: 'object', properties: {goal: {type: 'string'}}, required: ['goal'],
       additionalProperties: false}, readonlySteps: []},
     systemPrompt: {template: 'Demo: {{ goal }}', conditionalHints: []},
+    resolveInstance: {editorSource: 'demo', identityField: 'goal'},
     modelProjectionRef: {kind: 'dts-class-model', rootClassName: 'DemoModel', manifestUrlRef: 'dts-class-model'},
     executableRef: {kind: 'js-module', moduleSpecifier: './demo-model.js', exportName: 'DemoModel'},
   }, graph: {nodes: [
@@ -573,6 +574,30 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(mocks.dirty()).toBe(true)
     await button(wrapper, '取消').trigger('click'); await flushPromises()
     expect(mocks.dirty()).toBe(false)
+  })
+
+  it('blocks derived publication when the runtime cannot resolve the instance', async () => {
+    usePublishableDesign()
+    const source = JSON.parse(mocks.files.get('design.json') ?? '{}')
+    delete source.workflow.runtimeBinding.resolveInstance
+    mocks.files.set('design.json', JSON.stringify(source))
+    const wrapper = await mountPage()
+    await button(wrapper, '发布 Definition').trigger('click')
+    await flushPromises()
+    expect(uploads()).toEqual([])
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringContaining('resolveInstance'))
+  })
+
+  it.each([true, false])('checks runtime source identity before derived publication (first %s)', async first => {
+    usePublishableDesign()
+    if (first) mocks.files.delete('definition.json')
+    const source = JSON.parse(mocks.files.get('design.json') ?? '{}')
+    mocks.files.set('design.json', JSON.stringify({...source, id: 'different-design'}))
+    const wrapper = await mountPage()
+    await button(wrapper, '发布 Definition').trigger('click')
+    await flushPromises()
+    expect(uploads()).toEqual([])
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringContaining('source.designId'))
   })
 
   it('publishes the definition derived from the saved design into the existing definition.json', async () => {

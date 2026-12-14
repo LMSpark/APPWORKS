@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 296 批（03-02-03-02-12，本地验证）。[设计页](../../src/views/app/WorkflowDesigns.vue#L942)调用[发布正文服务](../../src/services/workflow-design-definition.ts#L84)，编译后复用正式运行校验。[首次发布命令](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L32)独立核结构及已保存设计来源。目录键可不同，内部设计 ID 与工作流 ID 按运行合同一致，当前设计 Schema 为 1。[命令反例](../../tests/runtime/agent-workflow/agent-workflow-publication.test.ts#L66)及[页面反例](../../tests/ui/views/workflow-designs.test.ts#L579)核不兼容正文零上传。人工更新与实服采用另验。
+
 2026-12-14 第 295 批（03-02-03-02-12，本地验证）。[定义激活](../../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L172)须注册本次解释结果，同宿主已有别名时拒绝重复激活，保留旧会话。[并行和串行试运行](../../packages/spark-ai/src/tests/workflow-host/agent-workflow-definition.test.ts#L214)核对新旧提示词。运行校验要求 designVersion 为 1，不能区分同格式的发布正文。首次发布命令允许目录、设计、工作流标识不同，运行校验另要求设计 ID 与工作流 ID 一致，待核两处适用范围。未证明实服定义版本与业务候选采纳。
 
 2026-12-14 第 294 批（03-02-03-02-11，本地验证）。[适配器](../../packages/spark-app/src/ai/ai-run-adapter.ts#L250)启动通知前登记当前运行，流、文本、推理、工具和[审批](../../packages/spark-app/src/ai/ai-run-adapter.ts#L389)核对原运行。A 取消或结束后再运行，旧审批返回中止，旧回调不改新记录，B 仍独立完成。[并行用例](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L364)及[启动取消](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L410)采用本地宿主，未验证实服跨应用会话。

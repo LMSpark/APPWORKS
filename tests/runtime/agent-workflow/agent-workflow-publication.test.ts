@@ -1,3 +1,4 @@
+import template from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
 import {describe, expect, it, vi} from 'vitest'
 import {DataSet, bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
@@ -9,8 +10,8 @@ type FileLocator = Parameters<LowcodeDesignApi['readTextFile']>[0]
 type UploadText = Parameters<LowcodeDesignFileUpload['uploadTextVersion']>[0]
 
 const designContent = JSON.stringify({kind: 'agent.workflow.design', version: 1, id: 'alpha', workflow: {id: 'alpha'}})
-const definitionContent = JSON.stringify({kind: 'agent.workflow', version: 1, workflowId: 'alpha',
-  source: {designKind: 'agent.workflow.design', designId: 'alpha', designVersion: 1}})
+const definition = {...template, workflowId: 'alpha', source: {...template.source, designId: 'alpha'}}
+const definitionContent = JSON.stringify(definition)
 
 function fixture(options: Readonly<{existingDefinition?: string; afterUpload?: () => void | Promise<void>; assertCurrent?: () => void}> = {}) {
   const files = new Map<string, string>([['APP/workflow-designs/alpha/design.json', designContent]])
@@ -62,11 +63,26 @@ describe('Agent workflow first publication command', () => {
     } finally {state.dataSet.destroy()}
   })
 
-  it('keeps the directory key separate from design and workflow document identities', async () => {
+  it.each(['schema', 'identity', 'binding'])('rejects a runtime-incompatible first publication (%s)', async mode => {
     const state = fixture()
-    const design = JSON.stringify({kind: 'agent.workflow.design', version: 7, id: 'design-internal-id', workflow: {id: 'runtime-workflow-id'}})
-    const definition = JSON.stringify({kind: 'agent.workflow', version: 1, workflowId: 'runtime-workflow-id',
-      source: {designKind: 'agent.workflow.design', designId: 'design-internal-id', designVersion: 7}})
+    const version = mode === 'schema' ? 7 : 1
+    const id = mode === 'identity' ? 'other' : 'alpha'
+    const design = JSON.stringify({kind: 'agent.workflow.design', version, id, workflow: {id: 'alpha'}})
+    const invalid = JSON.stringify({...definition, source: {...definition.source, designId: id, designVersion: version},
+      ...(mode === 'binding' ? {workflow: {}} : {})})
+    try {
+      state.files.set('APP/workflow-designs/alpha/design.json', design)
+      await state.prepare(design, invalid)
+      await expect(state.save()).rejects.toThrow('Invalid agent workflow definition')
+      expect(state.uploadTextVersion).not.toHaveBeenCalled()
+      expect(state.view.hasUnconfirmedSave).toBe(false)
+    } finally {state.dataSet.destroy()}
+  })
+
+  it('keeps the directory key separate from the valid internal workflow identity', async () => {
+    const state = fixture()
+    const design = designContent.replaceAll('alpha', 'internal')
+    const definition = definitionContent.replaceAll('alpha', 'internal')
     try {
       state.files.set('APP/workflow-designs/alpha/design.json', design)
       await state.prepare(design, definition)

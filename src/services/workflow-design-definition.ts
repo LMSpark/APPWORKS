@@ -5,7 +5,7 @@
  * AI用途：排查 definition.json 的节点/连线/runtimeBinding 与设计稿不一致，或 ClassModel model context 规范化问题时，用本模块定位。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
-import {createAgentWorkflowDefinitionValidation} from '@spark-appworks/spark-ai/agent'
+import {assertAgentWorkflowDefinition, createAgentWorkflowDefinitionValidation} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
 import {
   PLACEHOLDER_MODEL_CLASS_NAME,
@@ -14,6 +14,8 @@ import {
   PLACEHOLDER_RUNTIME_ID,
   PLACEHOLDER_VALIDATION_ACTION_NAME,
   collectDefinitionPublishIssues,
+  formatJson,
+  parseWorkflowDesignJson,
   createPlaceholderBusinessNodeModel,
   isDefinitionNodeType,
   readNonBlankText,
@@ -76,6 +78,16 @@ export function createAgentWorkflowDefinitionFromDesign(
       validation,
     },
   }
+}
+
+/** 从已保存设计派生发布正文，编译诊断和正式运行结构均通过后才允许写入。 */
+export function buildPublishedWorkflowContent(source: string): string {
+  const definition = createAgentWorkflowDefinitionFromDesign(parseWorkflowDesignJson(source))
+  if (definition.x_spark.validation.status === 'invalid') {
+    throw new Error(definition.x_spark.validation.issues.find(issue => issue.severity === 'error')?.message ?? 'definition 校验未通过')
+  }
+  assertAgentWorkflowDefinition(definition)
+  return formatJson(definition)
 }
 
 function normalizeDefinitionWorkflowExtras(workflow: WorkflowDesignDocument['workflow']): JsonRecord {

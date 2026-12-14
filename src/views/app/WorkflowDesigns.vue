@@ -170,8 +170,8 @@ import {AGENT_WORKFLOW_CREATE_TABLE} from '@/platform-adapters/resources/reposit
 import {AGENT_WORKFLOW_DELETION_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/deletion'
 import {AGENT_WORKFLOW_PUBLICATION_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/publication'
 import {AGENT_WORKFLOW_FILE_TABLE} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource'
-import {createAgentWorkflowDefinitionFromDesign} from '@/services/workflow-design-definition'
-import {formatJson, parseWorkflowDesignJson, type WorkflowDesignNodeCreateKind} from '@/services/workflow-designs'
+import {buildPublishedWorkflowContent} from '@/services/workflow-design-definition'
+import type {WorkflowDesignNodeCreateKind} from '@/services/workflow-designs'
 import {classModelDocText, createClassModelKnowledgeProvider, readClassModelOptions, type ClassModelOption} from './workflow-designs/workflow-design-class-model'
 import {WORKFLOW_NODE_HANDLES, workflowChildGraphPath, workflowEdgeNodeKeys, workflowLineRow, workflowNodeCorner, workflowNodePositions,
   workflowNodeRow} from './workflow-designs/workflow-design-graph'
@@ -939,11 +939,7 @@ async function publish(): Promise<void> {
       throw new Error('发布目标、设计稿或 Definition 在读取期间已变化')
     }
     assertRow?.()
-    const definition = createAgentWorkflowDefinitionFromDesign(parseWorkflowDesignJson(source))
-    if (definition.x_spark.validation.status === 'invalid') {
-      throw new Error(definition.x_spark.validation.issues.find(issue => issue.severity === 'error')?.message ?? 'definition 校验未通过')
-    }
-    const definitionContent = formatJson(definition)
+    const definitionContent = buildPublishedWorkflowContent(source)
     if (!existing) {
       await publishFirstDefinition({owner: current, workflowId: targetId, designContent: source, definitionContent})
       pageService.showMessage('definition.json 已首次发布', 'success')

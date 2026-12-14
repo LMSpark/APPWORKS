@@ -40,6 +40,10 @@
 
 ## 验收标准
 
+2026-12-14 第 354 批（02-03-01、02-03-02，入口交接部分验证）。[宿主](../../src/main.ts#L344-L356)以登录会话启用平台菜单，[工作台动作](../../src/App.vue#L403-L407)定位本地登记首页。[路由](../../packages/spark-app/src/router/dynamic.ts#L487-L500)会丢弃已失效的加载结果，作用域改变时释放旧实例。[加载期间停用](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L192)和[旧租户迟到](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L252)验证路由隔离，未证明个人许可。
+
+正式入口验收仍受阻。部署方按应用提供初始委派回读，服务方提供当前有效委派、运行租户与本人两类入口的独立结果。恢复时同租户换人逐测四种权限组合，分别从菜单、直链及已开实例下次操作核对。撤销委派后受托操作须零派发，仍有效的内部入口应继续可用，已派发结果按原目标核验。
+
 2026-12-13 第 161 批核[原候选与资格派发检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L159-L194)及[四个时序反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1035)。新设默认项目的首次派发持续核验候选列表与单项资格的原查询及企业参数。派发前换读保留草稿，派发后换读不撤销原提交的独立回读。
 
 2026-12-13 第 160 批核[候选企业归属](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L12)、[打开](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1011)与[提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1021)。默认应用选项与提交前资格查询均保留服务端企业过滤，同时核返回的应用键和可读企业键。其他企业的同键或不可判定归属不得展示、提交。

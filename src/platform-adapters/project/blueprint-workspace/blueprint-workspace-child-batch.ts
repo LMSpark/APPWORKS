@@ -13,7 +13,7 @@ import type {PendingChildCreateBatch} from '@/platform-adapters/project/blueprin
 import type {BlueprintWorkspaceHost} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-host'
 import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-ledger'
 import {assertBlueprintBatchSaveCounts} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
-import {assertChildDispatchAccess, stageBlueprintChild} from './blueprint-workspace-child-nodes'
+import {assertChildDispatchAccess, stageBlueprintChild, type BlueprintChildReview} from './blueprint-workspace-child-nodes'
 import {sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
 
 /** 批量协作者的宿主：单节点预检、已有节点更新暂存与树重读仍经主类及其他协作者调用，保证覆盖与间谍有效。 */
@@ -55,7 +55,7 @@ export class BlueprintWorkspaceChildBatch {
   get hasPendingBatch(): boolean {return this.#pendingChildBatch!==undefined}
 
   /** Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch. */
-  async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],beforeStage?:()=>void):Promise<ReadonlyArray<string|number>>{
+  async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
     const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
     if(children.length<2)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
@@ -96,7 +96,7 @@ export class BlueprintWorkspaceChildBatch {
       verifyRead()
       for (const child of children) this.host.preflightChildNode(child.parentNodeId, {...child.fields})
     }
-    beforeStage?.()
+    review?.beforeStage()
     const owned=new Map<string,DataRow>()
     const preparedRows=new Map<string,Readonly<DataRow>>()
     try{
@@ -105,6 +105,7 @@ export class BlueprintWorkspaceChildBatch {
           identity:{field:'rowid',value:item.id},data:Object.fromEntries(Object.entries(item.expected).filter(([field])=>field!=='prowid'&&field!=='rowid'))})
         verifyRead()
         if('success' in created)throw new Error(`蓝图 DataView 未准备批量新增行 ${item.id}`)
+        review?.afterCreate()
         const actualId=this.view.getPkKey(created)
         assertUnpublishedChild(created)
         if(actualId!==item.id||created['rowid']!==item.id||created['SysId']!==this.projectId||created['prowid']!==item.parentId
@@ -146,7 +147,7 @@ export class BlueprintWorkspaceChildBatch {
   }
 
   /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
-  async addAndUpdateChildNodes(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],beforeStage?:()=>boolean):Promise<ReadonlyArray<string|number>>{
+  async addAndUpdateChildNodes(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
     const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
     if(children.length===0||updates.length===0)throw new Error('蓝图 DataView 混合命令必须同时包含新增和更新')
@@ -188,7 +189,7 @@ export class BlueprintWorkspaceChildBatch {
       verifyRead()
       for (const child of children) this.host.preflightChildNode(child.parentNodeId, {...child.fields})
     }
-    if(beforeStage&&!beforeStage())throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
+    review?.beforeStage()
     verifyRead()
     const ids=[...children.map(child=>child.nodeId),...prepared.map(item=>item.key)]
     const pendingUpdates=prepared.map(item=>Object.freeze({nodeId:item.nodeId,parentNodeId:String(this.view.rows.find(row=>this.view.getPkKey(row)===item.key)?.['prowid']??''),patch:Object.freeze({...item.patch})}))
@@ -206,6 +207,7 @@ export class BlueprintWorkspaceChildBatch {
           data:Object.fromEntries(Object.entries(expected).filter(([field])=>field!=='prowid'&&field!=='rowid'))})
         verifyRead()
         if('success' in row)throw new Error(`蓝图 DataView 未准备混合新增行 ${child.nodeId}`)
+        review?.afterCreate()
         assertUnpublishedChild(row)
         if(this.view.getPkKey(row)!==child.nodeId||row['rowid']!==child.nodeId||row['SysId']!==this.projectId||row['prowid']!==child.parentNodeId)throw new Error(`蓝图 DataView 混合新增身份不匹配 ${child.nodeId}`)
         if (newBlueprintBindingId(expected) !== undefined && row['conid'] !== expected['conid']) {

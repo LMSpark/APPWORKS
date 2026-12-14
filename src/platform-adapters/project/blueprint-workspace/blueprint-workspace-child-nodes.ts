@@ -16,7 +16,13 @@ import {discardRejectedBlueprintSave} from '@/platform-adapters/project/blueprin
 import {isBlueprintRootParent, sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
 
 /** 人工已采纳的新增命令必须在等待结束后复核原会话，不能接管其他待核验命令。 */
-export type ReviewedChildCreate = Readonly<{nodeId: string; beforeStage: () => void}>
+export type BlueprintChildReview = Readonly<{
+  beforeStage: () => void
+  /** 每行异步准备返回后复核会话。此时本次草稿已存在，不能再要求视图无修改。 */
+  afterCreate: () => void
+}>
+
+export type ReviewedChildCreate = BlueprintChildReview & Readonly<{nodeId: string}>
 
 /** 单子节点协作者的宿主：刷新、懒加载登记与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{
@@ -137,6 +143,7 @@ export class BlueprintWorkspaceChildNodes {
         data:Object.fromEntries(Object.entries(expected).filter(([field])=>field!=='rowid'&&field!=='prowid'))})
       verifyRead()
       if('success' in created)throw new Error('蓝图 DataView 未准备出正式新增行')
+      reviewed?.afterCreate()
       const row=this.view.rows.find(candidate=>this.view.getPkKey(candidate)===id)
       if(!owned.has(id)||owned.get(id)!==this.view.dirtyTracking.getPendingCreateSnapshot(id)
         ||row?.['rowid']!==id||row['SysId']!==this.projectId||row['prowid']!==parentNodeId){

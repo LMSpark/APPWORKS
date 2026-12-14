@@ -667,6 +667,42 @@ it('creates unpublished children without importing another publication pointer',
   expect(fixture.saveAttempts()).toBe(1)
 })
 
+it.each(['single', 'siblings', 'parents', 'mixed', 'last'])('cancels %s after row preparation without dispatch', async mode => {
+  const fields = ['SysId','prowid','name','NavigationUrl','FunOrderValue']
+  const fixture = createFixture({allowChild:true, editableByRow:{'NAV-ROOT':fields,'NAV-GROUP':fields,'NAV-OTHER':['memo']}})
+  const {owner,view} = fixture
+  await owner.loadProjectTree()
+  await owner.load('NAV-OTHER')
+  const leaf = owner.nodeData()
+  const child = {nodeId:'NEW-1', parentNodeId:'NAV-ROOT', fields:{name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}
+  const other = {...child, nodeId:'NEW-2', parentNodeId:'NAV-GROUP'}
+  const stage = vi.spyOn(view,'addChildRow')
+  const review = {
+    beforeStage: vi.fn(() => true),
+    afterCreate: vi.fn(() => {
+      if (mode === 'last' && stage.mock.calls.length === 1) return
+      if (mode === 'mixed') view.updateEditingValue('NAV-OTHER','memo','人工保留')
+      throw Error('本次策划已取消')
+    }),
+  }
+  const command = mode === 'single'
+    ? owner.addChildNode(child.parentNodeId, child.fields, {nodeId:child.nodeId, ...review})
+    : mode === 'mixed' ? owner.addAndUpdateChildNodes([child],[{...leaf, capability:{...leaf.capability,description:'AI'}}], review)
+      : mode === 'siblings' ? owner.addChildNodes(child.parentNodeId,[child, other],review)
+        : owner.addChildNodesAcrossParents([child, other],review)
+  await expect(command).rejects.toThrow('本次策划已取消')
+  expect(review.beforeStage).toHaveBeenCalledOnce()
+  expect(stage).toHaveBeenCalledTimes(mode === 'last' ? 2 : 1)
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.hasPendingBlueprintCommand).toBe(false)
+  for (const id of ['NEW-1','NEW-2']) {
+    expect(view.dirtyTracking.hasPendingChanges(id)).toBe(false)
+    expect(view.rows.some(row => row['rowid'] === id)).toBe(false)
+  }
+  if (mode === 'mixed') expect(view.getEditingPatch('NAV-OTHER')).toEqual({memo:'人工保留'})
+  else expect(owner.dirty).toBe(false)
+})
+
 it.each(['single', 'siblings', 'parents'])('rechecks approval before preparing any %s children', async mode => {
   const fields = ['SysId','prowid','name','NavigationUrl','FunOrderValue','conid']
   const fixture = createFixture({allowChild:true, editableByRow:{'NAV-ROOT':fields,'NAV-GROUP':fields}})
@@ -678,6 +714,7 @@ it.each(['single', 'siblings', 'parents'])('rechecks approval before preparing a
   const child = {nodeId:'NEW-1', parentNodeId:'NAV-ROOT', fields:{conid:'SCENE-A',name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}
   const other = {...child, nodeId:'NEW-2', parentNodeId:'NAV-GROUP'}
   const beforeStage = vi.fn(() => { throw new Error('采纳已失效') })
+  const review = {beforeStage, afterCreate: vi.fn()}
   const stage = vi.spyOn(view, 'addChildRow')
   const verify = vi.spyOn(bindingCatalog, 'verifyBlueprintBindingCandidates').mockImplementationOnce(async (_, ids) => {
     expect([...ids]).toEqual(['SCENE-A'])
@@ -687,9 +724,9 @@ it.each(['single', 'siblings', 'parents'])('rechecks approval before preparing a
   })
   try {
     const command = mode === 'single'
-      ? owner.addChildNode(child.parentNodeId, child.fields, {nodeId:child.nodeId, beforeStage})
-      : mode === 'siblings' ? owner.addChildNodes(child.parentNodeId, [child, other], beforeStage)
-        : owner.addChildNodesAcrossParents([child, other], beforeStage)
+      ? owner.addChildNode(child.parentNodeId, child.fields, {nodeId:child.nodeId, ...review})
+      : mode === 'siblings' ? owner.addChildNodes(child.parentNodeId, [child, other], review)
+        : owner.addChildNodesAcrossParents([child, other], review)
     await expect(command).rejects.toThrow('采纳已失效')
     expect(verify).toHaveBeenCalledOnce()
   } finally { verify.mockRestore() }

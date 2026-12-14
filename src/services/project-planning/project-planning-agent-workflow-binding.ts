@@ -387,6 +387,7 @@ function guardProjectPlanningBlueprint(
       assertUnchangedTree()
     }
     // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
+    const afterCreate = () => options.assertPlanningInput?.('stage')
     const beginReviewedBatch = (): boolean => {
       assertUnchangedTree()
       if (options.tryBeginDataViewBlueprintWrite?.(project.projectId) === false) {
@@ -457,7 +458,12 @@ function guardProjectPlanningBlueprint(
         const fields=Object.fromEntries(Object.entries(command.fields).filter(([field])=>field!=='prowid'&&owner.hasOutput(field)))
         return {nodeId:command.nodeId,parentNodeId:command.parentNodeId,fields}
       })
-      await owner.addAndUpdateChildNodes(creates,updates,beginReviewedBatch)
+      await owner.addAndUpdateChildNodes(creates, updates, {
+        beforeStage: () => {
+          if (!beginReviewedBatch()) throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected before staging')
+        },
+        afterCreate,
+      })
       const confirmed=owner.treeProjection()
       for(const command of plan.commands){
         const actual=flatten(confirmed).find(node=>node.nodeId===command.nodeId)
@@ -595,10 +601,10 @@ function guardProjectPlanningBlueprint(
         assertUnchangedTree()
       }
       ids = plannedChildren.length === 1
-        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage})]
+        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage, afterCreate})]
         : parentIds.size === 1
-          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,beforeStage)
-          : await owner.addChildNodesAcrossParents(plannedChildren,beforeStage)
+          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,{beforeStage, afterCreate})
+          : await owner.addChildNodesAcrossParents(plannedChildren,{beforeStage, afterCreate})
     } catch (error: unknown) {
       const pendingError = error instanceof Error ? error.message : String(error)
       const ownerState = owner

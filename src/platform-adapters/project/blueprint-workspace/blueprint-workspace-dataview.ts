@@ -27,7 +27,7 @@ import {discardRejectedBlueprintSave} from './blueprint-workspace-receipt'
 import {BlueprintWorkspaceTreeLoader} from './blueprint-workspace-tree-loader'
 import {BlueprintWorkspaceLeafCommands, type BlueprintLeafDeleteCommand} from './blueprint-workspace-leaf-commands'
 import {BlueprintWorkspaceModuleCreation} from './blueprint-workspace-module-creation'
-import {BlueprintWorkspaceChildNodes, type ReviewedChildCreate} from './blueprint-workspace-child-nodes'
+import {BlueprintWorkspaceChildNodes, type ReviewedChildCreate, type BlueprintChildReview} from './blueprint-workspace-child-nodes'
 import {BlueprintWorkspaceChildBatch} from './blueprint-workspace-child-batch'
 import {BlueprintWorkspaceSave, type SelectedNodeSaveProgress} from './blueprint-workspace-save'
 export type {BlueprintDataSpaceImpact} from './blueprint-data-space-impact'
@@ -375,20 +375,20 @@ export class BlueprintWorkspaceDataView {
   }
 
   /** Preflight and submit several stable leaf IDs under one existing parent in one DataSet batch. */
-  public async addChildNodes(parentNodeId:string,children:readonly BlueprintChildNodeCreate[],beforeStage?:()=>void):Promise<ReadonlyArray<string|number>>{
+  public async addChildNodes(parentNodeId:string,children:readonly BlueprintChildNodeCreate[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
     const parentId=parentNodeId.trim()
     if(!parentId||parentId!==parentNodeId)throw new Error('蓝图 DataView 批量新增父节点身份无效')
-    return this.addChildNodesAcrossParents(children.map(child=>({...child,parentNodeId:parentId})),beforeStage)
+    return this.addChildNodesAcrossParents(children.map(child=>({...child,parentNodeId:parentId})),review)
   }
 
   /** Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch. */
-  public addChildNodesAcrossParents(children:readonly BlueprintChildNodeCreateAtParent[],beforeStage?:()=>void):Promise<ReadonlyArray<string|number>>{
-    return this.#batch.addChildNodesAcrossParents(children,beforeStage)
+  public addChildNodesAcrossParents(children:readonly BlueprintChildNodeCreateAtParent[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
+    return this.#batch.addChildNodesAcrossParents(children,review)
   }
 
   /** Preflight, stage, and save creates plus existing leaf updates as one DataSet view batch. */
-  public addAndUpdateChildNodes(children:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],beforeStage?:()=>boolean):Promise<ReadonlyArray<string|number>>{
-    return this.#batch.addAndUpdateChildNodes(children,updates,beforeStage)
+  public addAndUpdateChildNodes(children:readonly BlueprintChildNodeCreateAtParent[],updates:readonly BlueprintNodeFormData[],review?:BlueprintChildReview):Promise<ReadonlyArray<string|number>>{
+    return this.#batch.addAndUpdateChildNodes(children,updates,review)
   }
 
   public assertCanAddChild(parentNodeId:string):void{

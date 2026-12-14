@@ -16,10 +16,11 @@ describe('projectPlanning formal node input', () => {
     editor.project.replaceBlueprintTree(root);editor.project.markBlueprintClean('root')
     let readback:ProjectBlueprintTreeData=root
     const quota = vi.fn(() => true)
-    const saveMixedNodes=vi.fn(async(creates:readonly {nodeId:string;parentNodeId:string;fields:Record<string,unknown>}[],_updates:readonly {nodeId:string;capability:{name:string;description?:string};source:Record<string,unknown>}[], beforeStage: () => boolean)=>{
+    const saveMixedNodes=vi.fn(async(creates:readonly {nodeId:string;parentNodeId:string;fields:Record<string,unknown>}[],_updates:readonly {nodeId:string;capability:{name:string;description?:string};source:Record<string,unknown>}[], review: {beforeStage: () => void; afterCreate: () => void})=>{
       if (mode === 'parentChanged') readback = {...root, capability: {name: 'New parent title'}}
       if (mode === 'dirty') owner.dirty = true
-      if (!beforeStage()) throw new Error('write quota denied')
+      review.beforeStage()
+      review.afterCreate()
       const create=creates[0]!
       readback={...root,children:[{...existing,capability:{name:'Existing revised',description:'Updated memo'},source:{...existing.source,name:'Existing revised',memo:'Updated memo'}},
         {nodeId:create.nodeId,parentNodeId:create.parentNodeId,projectId,kind:'page',capability:{name:'Created'},navigation:{order:1,title:'Created',publishInMenu:false,showChildren:false,beginGroup:false},source:{...create.fields,rowid:create.nodeId,SysId:projectId,prowid:create.parentNodeId}}]}

@@ -187,7 +187,8 @@ type NavigateExecutionInput = Readonly<{
 /** 捕获发起事件的正式行和可读字段。静态路径不触碰数据视图。 */
 function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
   const {path,dataViewKey} = desc
-  const matches = () => desc.path === path && desc.dataViewKey === dataViewKey
+  const router = ctx.getRouter()
+  const matches = () => router !== null && ctx.getRouter() === router && desc.path === path && desc.dataViewKey === dataViewKey
   const fields = [...new Set(Array.from(path.matchAll(/\{\w+\}/g), match => match[0].slice(1,-1)))]
   if (!fields.length) return () => {
     if (!matches()) throw Error('页面路径已变化')
@@ -227,7 +228,13 @@ async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> 
   })
   if (!path.trim() || /[{}]/.test(path)) throw Error('页面路径无效')
   // Vue Router 取消、重复或中断导航会返回失败对象，不能触发成功分支。
-  return await router.push(path) === undefined
+  if (await router.push(path) !== undefined || ctx.isCurrent?.() === false) return false
+  // 跳转已经派发，原入口或原行失效仅终止续办，不在新页面提示失败或重跳。
+  try {
+    return resolve() === row
+  } catch {
+    return false
+  }
 }
 
 /**

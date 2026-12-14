@@ -460,6 +460,38 @@ async function navigationFixture(value: unknown, visibility = 'visible') {
 }
 
 describe('navigate action — 事件行插值', () => {
+  it.each(['confirm-router','router','query','value','release','path','cursor','stable','static'])(
+    'only continues the original navigation after %s', async mode => {
+      const {ds,view,router,ctx,service}=await navigationFixture('Bob')
+      try {
+        const replacement={push:vi.fn()}
+        const row=view.rows[1]!
+        const action={action:'navigate' as const,path:mode==='static'?'/list':'/user/{id}/{name}',
+          then:{action:'show-message' as const,message:'done'}}
+        let active=true
+        ctx.isCurrent=()=>active
+        if(mode==='static') ctx.getDataSource=()=>{throw Error('unexpected data lookup')}
+        service.showConfirm=async()=>{
+          if(mode==='confirm-router') ctx.getRouter=()=>replacement
+          return true
+        }
+        router.push.mockImplementation(async()=>{
+          if(mode==='router') ctx.getRouter=()=>replacement
+          if(mode==='query') await view.loadFromServer()
+          if(mode==='value') row['name']='other'
+          if(mode==='release') active=false
+          if(mode==='path') action.path='/other'
+          if(mode==='cursor') view.setCurrentRowById(42)
+        })
+        await executeActionDescriptor({action:'confirm',message:'go',onConfirm:action},ctx,{eventArgs:[row]})
+        expect(replacement.push).not.toHaveBeenCalled()
+        if(mode==='confirm-router') expect(router.push).not.toHaveBeenCalled()
+        else expect(router.push).toHaveBeenCalledExactlyOnceWith(mode==='static'?'/list':'/user/42/Bob')
+        if(['cursor','stable','static'].includes(mode)) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+        else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+      } finally {ds.destroy()}
+    })
+
   it.each([
     {value:0,path:'/ticket/0'}, {value:false,path:'/ticket/false'}, {value:'A/B?#',path:'/ticket/A%2FB%3F%23'},
     {value:null}, {value:undefined}, {value:''}, {value:NaN}, {value:{id:1}}, {value:[1]}, {value:'..'},

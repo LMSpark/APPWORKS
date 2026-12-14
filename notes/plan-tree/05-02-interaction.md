@@ -47,7 +47,7 @@
 
 2026-12-14 第 346 批（05-02-04，本地验证）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L845)对原视图待核的异常及失败提示核验原提交，缺少明细回执也不续接成功动作。部分完成列已确认数和编辑、保存失败数；新增行权限回读失败保留单独反馈。[恢复用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L155)含模拟缺回执和明确失败；文件来源夹具丢回执后标准按钮再次操作仅一次写入。未验实服。
 
-2026-12-14 第 345 批（05-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L224)按激活期接收点击，停用后旧监听器失效，重新激活只接受新点击。异步等待显示加载并阻止重复触发，结束后恢复；不推定业务成功。[回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L88)与[确认原行](../../tests/ui/component/zero-code-events.test.ts#L890)分别验证重开与确认期间换行、换键、切域。未验实服。
+2026-12-14 第 345 批（05-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L224)按激活期接收点击，停用后旧监听器失效，重新激活只接受新点击。异步等待显示加载并阻止重复触发，结束后恢复；不推定业务成功。[回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L88)与[确认原行](../../tests/ui/component/zero-code-events.test.ts#L922)分别验证重开与确认期间换行、换键、切域。未验实服。
 
 2026-12-14 第 344 批（05-02-03，本地验证）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L553)按展示行集合与绑定代次接收事件，禁用、准备、加载及失败期间拦截行点击、当前行和多选变化，异步返回再核。[翻页回归](../../tests/ui/renderer/pagination/unknown-total.test.ts#L36)覆盖禁用、在途、失败及旧页迟到空选择，新页正常选择保持。未验实服。
 

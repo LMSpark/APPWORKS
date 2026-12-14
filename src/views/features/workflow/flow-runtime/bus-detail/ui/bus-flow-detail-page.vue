@@ -26,6 +26,7 @@ import {
   readFlowRuntimeRouteQuery,
   type FlowRunPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
+import {flowMonitorInputs} from '../../flow-monitor-inputs'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {
@@ -66,7 +67,7 @@ const {ready: runtimeReady, session, loading: runtimeLoading, error: runtimeErro
   componentType: 'bus-flow-detail-page',
   title: '业务流程详情',
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID],
-  queryContext: () => ({rowid: routeQuery().wfid, WFOBJID: routeQuery().wfid}),
+  nodeInputs: () => flowMonitorInputs(routeQuery(), 'instance'),
 })
 
 const runtime = computed(() => runtimeReady.value ? session.runtime : undefined)

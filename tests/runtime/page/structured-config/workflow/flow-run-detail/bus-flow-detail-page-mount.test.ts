@@ -4,7 +4,7 @@ import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
 import {defineComponent, h, shallowRef} from 'vue'
 import {createMemoryHistory, createRouter, useRoute} from 'vue-router'
 import {DataSet, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
-import {RendererDialog, RendererTable, RendererTabs, Spark, registerAllRenderers} from '@spark-appworks/spark-component'
+import {RendererDialog, RendererTable, RendererTabs, Spark, SparkPageRenderer, registerAllRenderers} from '@spark-appworks/spark-component'
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {FLOW_DESIGN_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
 import monitorScenario from '../../../../../../config/pages/system/flow-monitor/pagedata.json'
@@ -60,6 +60,7 @@ it.each([
   const design = designSource?.ds ?? DataSet.fromJson({scenarioId: FLOW_DESIGN_SCENARIO_ID, tables: {}})
   const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
   const instance = {rowid: 'WF-1', WFMID: 'FM-1', TITLE: '流程实例摘要', status: '待办理', BusTblObjID: 'BUS-1'}
+  const reads = new Map<string, unknown>()
   function bind(dataSet: DataSet, tableName: string, value?: Record<string, string> | Record<string, string>[]) {
     const resource = {resourceType: 'logical-view', resourceId: tableName}
     const rows = Array.isArray(value) ? value : value ? [value] : []
@@ -72,6 +73,7 @@ it.each([
     const columns = [...names].map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet, tableName, resource, columns})
     bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => {
+      if (!reads.has(tableName)) reads.set(tableName, {...view.queryContext})
       if (tableName === 'AppendStepStates' && denyDictionary) throw Error('当前人不可读')
       return rows
     }})
@@ -114,6 +116,11 @@ it.each([
   try {
     await flushPromises()
     expect(loadScenario.mock.calls.map(([input]) => input.scenarioId), wrapper.text()).toEqual(expect.arrayContaining([...scenarios.keys()]))
+    const viewKey = `${FLOW_MONITOR_SCENARIO_ID}@View_FlowObjList@default`
+    const expected = runtimeDetail ? {rowid:'WF-1', WFMID:'FM-1'} : {rowid:'WF-1', WFOBJID:'WF-1'}
+    expect(reads.get('View_FlowObjList')).toMatchObject(expected)
+    if (runtimeDetail) expect(reads.get('Dict_state')).toEqual({})
+    expect(wrapper.getComponent(SparkPageRenderer).props('pageRuntime')?.call.viewInputs).toEqual({[viewKey]:expected})
     if (runtimeDetail) {
       const pageRoot = wrapper.get('.spark-page-container')
       const instanceId = pageRoot.attributes('data-page')
@@ -224,6 +231,9 @@ it.each([
       expect(nextPage.instanceId).not.toBe(page.instanceId)
       selectedPage.value = nextPage.view
       await flushPromises()
+      expect(wrapper.getComponent(SparkPageRenderer).props('pageRuntime')?.call.viewInputs).toEqual({
+        [viewKey]: {rowid:'WF-2', WFOBJID:'WF-2'},
+      })
       expect(wrapper.text()).toContain('第二流程表单')
       expect(wrapper.get('.fixture-embedded-form').text()).toBe('表单当前业务行 BUS-2')
       expect(wrapper.text()).not.toContain('未登记表单')

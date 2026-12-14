@@ -36,6 +36,7 @@ import {
   buildFlowRunPageRoute,
   readFlowRuntimeRouteQuery,
 } from '@/platform-adapters/resources/system/workflow/manage'
+import {flowMonitorInputs} from '../../flow-monitor-inputs'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import FlowRunDetailStepTable from './flow-run-detail-step-table.vue'
@@ -85,7 +86,7 @@ const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime
   title: '流程运行详情',
   optionModels: ['Dict_state'],
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID],
-  queryContext: () => ({rowid: routeQuery.value.wfid, WFMID: routeQuery.value.flowid}),
+  nodeInputs: () => flowMonitorInputs(routeQuery.value, 'model'),
 })
 const {
   prepared, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,

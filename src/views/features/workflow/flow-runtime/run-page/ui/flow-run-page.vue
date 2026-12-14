@@ -24,6 +24,7 @@ import {SparkComponentRenderer, SparkPageRenderer} from '@spark-appworks/spark-c
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
+import {flowMonitorInputs} from '../../flow-monitor-inputs'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import FlowAppendUser from '@/views/features/workflow/flow-append-user/ui/flow-append-user.vue'
 import FlowRunRouteRenderer from './flow-run-route-renderer.vue'
@@ -58,7 +59,7 @@ const {
   title: '流程办理',
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID],
   preserveRuntime: () => hasPendingWork(),
-  queryContext: () => ({rowid: routeQuery().wfid, WFOBJID: routeQuery().wfid}),
+  nodeInputs: () => flowMonitorInputs(routeQuery(), 'instance'),
 })
 
 const runtime = computed(() => {

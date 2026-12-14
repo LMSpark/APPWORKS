@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-14 第 399 批（04-01-02，本地验证）。[预览版本与装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L323)共用原节点、地址、主场景和全部调用场景定义快照，工具三文件沿用本次工作稿。[分别修改主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L453)后重开，分页大小和临时版本一起变化，旧实例释放，未发业务请求。临时版本不充当正式发布证明。
+
 配置登记和查询页核整组发布依据。分派页核独立 Vue 版本。由新调用逐页检查字段、动作和实际加载内容。
 
 首个接收方复验见[AI 建设内核包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p08)。按实际采用范围逐项留证，未选用的能力不计通过。

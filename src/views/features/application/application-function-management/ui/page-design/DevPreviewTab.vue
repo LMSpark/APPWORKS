@@ -320,9 +320,17 @@ async function refresh():Promise<void> {
     }
     tool.markLoaded()
     const call = resolvePageToolCall(tool, navigationTarget, {mainScenarioId})
+    // 版本与装配共用同一组定义文本，未参与本次调用的编辑器文档不进入预览。
+    const snapshots = new Map<string,string>()
+    for (const scenarioId of call.scenarioIds) {
+      const definitions=await workspace.loadScenarioDefinitions({scenarioId})
+      assertScope()
+      const document=await ScenarioDefinitionDocument.open(definitions,scenarioId)
+      try {assertScope();snapshots.set(scenarioId,document.getText())} finally {document.dispose()}
+    }
     const temporaryRevision = `preview:${JSON.stringify([
-      projectId, pageId, target.externalRevision, props.state.scenarioDefinitionRevision.value,
-      props.state.scenarioDefinitionDocument.value?.getText() ?? null,
+      projectId, target.nodeId, pageId, navigationTarget, mainScenarioId, target.externalRevision,
+      [...snapshots],
       ...props.state.pageFileNames.map(fileName => [fileName, tool.getFileText(fileName)]),
     ])}`
     runtime=previewSession.acquire({tool,scenarioIds:call.scenarioIds,targetId:`${projectId}:${pageId}`,
@@ -330,14 +338,12 @@ async function refresh():Promise<void> {
       ...(mainScenarioId ? {mainScenarioId} : {}),
       ...(call.scenarioInputs === undefined ? {} : {scenarioInputs:call.scenarioInputs}),
       loadScenario:async scenarioId=>{
-      assertScope()
-      const definitions=await workspace.loadScenarioDefinitions({scenarioId})
-      assertScope()
-      const document=await ScenarioDefinitionDocument.open(definitions,scenarioId)
-      let config:ScenarioViewConfig
-      try {assertScope();config=new ScenarioViewConfig(scenarioId,document.getText())} finally {document.dispose()}
-      return restrictPreviewDataSet(await assembleLowcodeRuntimeScenario({projectId,scenarioId,config,assertCurrent:assertScope,getPage:()=>runtime}))
-    }})
+        assertScope()
+        const text=snapshots.get(scenarioId)
+        if(text===undefined)throw new Error(`PAGE_PREVIEW_SCENARIO: 缺少预览场景 ${scenarioId} 的定义`)
+        const config=new ScenarioViewConfig(scenarioId,text)
+        return restrictPreviewDataSet(await assembleLowcodeRuntimeScenario({projectId,scenarioId,config,assertCurrent:assertScope,getPage:()=>runtime}))
+      }})
     await runtime.load()
     assertScope()
     if(!previewSession.isCurrent(runtime))return

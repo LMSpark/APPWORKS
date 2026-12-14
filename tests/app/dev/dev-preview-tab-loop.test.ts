@@ -108,14 +108,14 @@ function createFormalPreviewDevState() {
   return state
 }
 
-function makePreviewDefinitions(scenarioId: string) {
+function makePreviewDefinitions(scenarioId: string,pageSize=20) {
   const name = testModel(scenarioId)
   const projections=scenarioId===previewCall.additional ? {PdfInspectionLimits:pdfPreviewScenario.tables.PdfInspectionLimits}
     : {ProjectToolFile:workbenchPreviewScenario.tables.ProjectToolFile}
   const text = JSON.stringify({scenarioId, schemaVersion:2, resourceRelations:[], tables:{
     ...projections,
     [name]:{modelBinding:{modelId:modelIdentity(scenarioId),modelName:name},
-      views:{default:{autoLoad:false,queryConfig:{cacheType:'none',fields:['rowid','label']}}}},
+      views:{default:{autoLoad:false,pageSize,queryConfig:{cacheType:'none',fields:['rowid','label']}}}},
   }})
   const workspace = new ProjectWorkspace({projectId:previewProject,blueprint:{},
     scenarioViews:{readScope:()=>previewProject,readText:async()=>text}})
@@ -186,7 +186,11 @@ async function mountFormalPreview() {
   }
   try {
     await flushPromises()
-    return {runtime,view,reopen,dispose,net,state}
+    const replaceDefinition=(id:string)=>{
+      definitions.get(id)?.dispose()
+      definitions.set(id,makePreviewDefinitions(id,37))
+    }
+    return {runtime,view,reopen,dispose,net,state,replaceDefinition}
   } catch (error) {
     dispose()
     throw error
@@ -444,6 +448,24 @@ describe('DevPreviewTab live refresh', () => {
       await vi.advanceTimersByTimeAsync(600);await flushPromises()
       expect(wrapper.findComponent(RendererStub).exists()).toBe(true)
     }finally{wrapper.unmount()}
+  })
+
+  it.each(['main','additional'] as const)('tracks the actual %s definition in the preview revision',async key=>{
+    const fixture=await mountFormalPreview()
+    try{
+      const id=previewCall[key]
+      const before=fixture.runtime()
+      const revision=before.source.sourceRevision
+      expect(fixture.view(id)?.pageSize).toBe(20)
+      fixture.replaceDefinition(id)
+      await fixture.reopen()
+      const after=fixture.runtime()
+      expect(before.destroyed).toBe(true)
+      expect(fixture.view(id)?.pageSize).toBe(37)
+      expect(after.source.sourceRevision).not.toBe(revision)
+      expect(after.source.publicationRef).toBeNull()
+      expect(fixture.net).not.toHaveBeenCalled()
+    }finally{fixture.dispose()}
   })
 
   it.each(['switch-person','login-again','application-roundtrip','credential-renewal'] as const)(

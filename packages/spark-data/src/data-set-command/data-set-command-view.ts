@@ -381,7 +381,11 @@ export function bindDataSetCommandSubmit(view: DataView, options: BindCommandSub
         catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
       }
       const admitDispatch = (): void => {
-        try { command.assertDispatchCurrent?.(); commandDispatchGuards.get(view)?.admit(key) }
+        try {
+          command.assertDispatchCurrent?.()
+          command.assertNewWriteCurrent?.()
+          commandDispatchGuards.get(view)?.admit(key)
+        }
         catch (error) { throw new DataViewSaveNotAppliedError([change], toErrorMessage(error)) }
       }
       const input = JSON.stringify(stableCommandValue(original))

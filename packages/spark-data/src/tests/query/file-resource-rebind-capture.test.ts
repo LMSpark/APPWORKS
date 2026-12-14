@@ -31,10 +31,42 @@ function fixture(){
     fields:{pageId:current.queryContext['pageId'],fileName:current.queryContext['fileName']}})
   const bind=(io:ReturnType<typeof transport>,assertCurrent:()=>void)=>bindFileResourceAdapter(view,{resourceId:'page-files',contentField:'text',
     revisionField:'revision',target,transport:io.value,assertCurrent})
-  return {dataSet,view,store,transport,bind}
+  return {dataSet,view,store,transport,bind,target}
 }
 
 describe('file resource in-flight binding capture',()=>{
+  it.each(['create', 'update', 'delete'].flatMap(operation =>
+    ['source', 'permission'].map(reason => ({operation, reason}))))('blocks file $operation after $reason expires during baseline read', async ({operation, reason}) => {
+    const f = fixture(), io = f.transport('actual')
+    const remove = vi.fn(async () => {f.store.text = null})
+    let current = true
+    const allowed = () => reason !== 'permission' || current
+    if (operation === 'create') f.store.text = null
+    bindFileResourceAdapter(f.view, {resourceId: 'page-files', contentField: 'text', revisionField: 'revision',
+      target: f.target, transport: {...io.value, remove}, canWrite: () => operation !== 'update' || allowed(),
+      canCreate: allowed, canDelete: allowed})
+    f.view.dataTable!.bindFormalSaveGuard(() => () => {if (!current && reason === 'source') throw Error('File write invalidated')})
+    try {
+      await f.view.refresh()
+      if (operation === 'create') await f.view.addRow({pageId: 'PAGE', fileName: 'rule.json', text: 'Draft'})
+      else {
+        const id = f.view.getPkKey(f.view.rows[0]!)!
+        if (operation === 'delete') await f.view.removeRow(id)
+        else await f.view.editRowById(id, {text: 'Draft'})
+      }
+      io.holdRead()
+      const saving = f.dataSet.saveChanges({views: [{tableName: 'Files', viewId: 'default'}]})
+      const rejected = expect(saving).rejects.toThrow(reason === 'source' ? 'File write invalidated' : 'FILE_RESOURCE_READ_ONLY')
+      await vi.waitFor(() => expect(io.reads).toHaveLength(1))
+      current = false
+      io.reads[0]?.release()
+      await rejected
+      expect(io.write).not.toHaveBeenCalled()
+      expect(remove).not.toHaveBeenCalled()
+      expect(f.view.hasUnconfirmedSave).toBe(false)
+    } finally {io.reads[0]?.release(); f.dataSet.destroy()}
+  })
+
   it('does not write after the original page call changed during the file baseline read', async () => {
     const f = fixture(), io = f.transport('actual')
     let current = true

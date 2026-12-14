@@ -62,13 +62,15 @@ describe('DataSet command submit helper', () => {
       expect(formal.submit).toHaveBeenCalledOnce()
     } finally {preview.dataSet.destroy(); formal.dataSet.destroy()}
   })
-  it('does not send a command after the original page call changed during proof preparation', async () => {
+  it.each(['page', 'source', 'release'])('stops a command after %s invalidation during proof preparation', async reason => {
     const f = setup()
     let current = true
     let enter = () => {}, release = () => {}
     const started = new Promise<void>(resolve => {enter = resolve})
     const hold = new Promise<void>(resolve => {release = resolve})
-    f.dataSet.bindFormalQueryGuard(() => {if (!current) throw Error('Original page call changed')})
+    const guard = () => {if (!current) throw Error('Original command invalidated')}
+    if (reason === 'page') f.dataSet.bindFormalQueryGuard(guard)
+    if (reason === 'source') f.view.dataTable!.bindFormalSaveGuard(() => guard)
     await addInput(f.view, {ServerName: 'Retained command'})
     const digest = crypto.subtle.digest.bind(crypto.subtle)
     const pause = vi.spyOn(crypto.subtle, 'digest').mockImplementationOnce(async (algorithm, body) => {
@@ -78,8 +80,9 @@ describe('DataSet command submit helper', () => {
     })
     try {
       const saving = f.save()
-      const rejected = expect(saving).rejects.toThrow('Original page call changed')
+      const rejected = expect(saving).rejects.toThrow(reason === 'release' ? 'DATA_VIEW_SAVE_STALE' : 'Original command invalidated')
       await started
+      if (reason === 'release') f.dataSet.destroy()
       current = false
       release()
       await rejected

@@ -547,6 +547,10 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       const dispatchWrite=async(input:Readonly<{view:DataView;target:FileResourceTarget;baseline:FileResourceSnapshot|null;text:string;mismatch:string}>):Promise<FileResourceSnapshot>=>{
         const {target,text,baseline}=input,state=stateFor(input.view)
         command.assertDispatchCurrent?.()
+        command.assertNewWriteCurrent?.()
+        assertWritable(options,target)
+        if(baseline===null&&!canCreate(options,target))throw new Error('FILE_RESOURCE_READ_ONLY: 文件来源不允许新增')
+        assertCurrent(input.view,target,bound)
         try{await transport.write({target,text,baseline})}
         catch(error){
           if(transport.isUnknown(error))state.pending.set(target.key,
@@ -689,6 +693,9 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
             }
           }
           command.assertDispatchCurrent?.()
+          command.assertNewWriteCurrent?.()
+          if(!canDelete(options,target))throw new Error('FILE_RESOURCE_READ_ONLY: 文件目标只读')
+          assertCurrent(view,target,bound)
           state.removing.set(target.key,target)
           const attempt:PendingDelete={target,operation:'delete',baseline,origin:change,state:'unknown',message:null}
           try{await remove.call(transport,{target,baseline})}

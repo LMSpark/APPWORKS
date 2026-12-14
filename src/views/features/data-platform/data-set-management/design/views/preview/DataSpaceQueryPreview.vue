@@ -75,7 +75,7 @@ AI用途：正式模型及命名视图的原生查询预览，数据交互使用
         <p v-else>暂无数据</p>
       </RendererSection>
     </template>
-    <div class="preview-footer"><RendererButton data-action="close-query-preview" label="关闭" @click="emit('close')" /></div>
+    <div class="preview-footer"><RendererButton :key="ready ? 'preview' : 'design'" data-action="close-query-preview" label="关闭" @click="emit('close')" /></div>
   </section>
 </template>
 

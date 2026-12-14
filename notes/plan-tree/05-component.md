@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-15 第 438 批（05 本地合并回归通过，正式验收待证）。第 421～437 批按策划 §7.2 合验。首轮 6 文件 73 项失败，工作流 28、应用管理 25、数据库选择 11、设置 1、设计页两组预览 2 和 6，均为意外回归。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L229-L243)允许首次点击接入迟到的页面实例，[动作执行](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L131-L147)只向原调用反馈。[预览关闭按钮](../../src/views/features/data-platform/data-set-management/design/views/preview/DataSpaceQueryPreview.vue#L78)随设计与预览实例切换重新挂载。[回归](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114-L166)覆盖延迟提供、实例替换、旧监听和迟到反馈。定版根 16288 项、包 2953 项及构建通过。正式版本及发布消费者清单、责任方确认、两个应用独立采用、同一工单应用双企业隔离仍需正式证据。
+
 2026-12-14 第 348 批（05 本地合并回归通过，正式验收待证）。[来源切换](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts#L42)在同一设计会话完成替换和查询，再独立打开同一空间，按 M1 核对新数据库和视图，验证独立业务视图读取预期行，累计一次元数据写入、零文件写入。沿用原 10 秒时限，先全量再静态，两项均通过。第 347 批超时本轮未复现，原因未确定。此处为夹具验证，正式发布、责任方确认及跨应用和双企业实服证据仍待补。
 
 2026-12-14 第 347 批（05 阶段出口，未签收）。策划 §7.2 的组件能力管理与实例隔离由 [05-01](05-01-catalog.md#验收标准)承接，展示、输入、选择、动作由 [05-02](05-02-interaction.md#验收标准)承接。首轮全量发现展示失败提示吞掉远程汇总诊断，属意外丢失。[展示来源](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L141)只对两类已知聚合错误显示固定迁移说明，普通查询或未知异常仍显示读取失败。[展示反例](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L68)核不泄露原文、不补零、改回普通公式恢复。修复后跨层 92＋16 通过。根全量仍有[来源切换](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts#L42)超时，见[本地记录](../data-space-retirement-ledger.md#g2-本地工作令队列)。仍需正式发布消费者清单、受影响页面确认、两个应用独立采用及双企业运行证据。

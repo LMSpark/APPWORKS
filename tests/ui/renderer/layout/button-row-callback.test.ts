@@ -111,7 +111,7 @@ it.each([false,true])('rejects retained click listeners after page disposal, loc
  expect(f.click).not.toHaveBeenCalled()
 })
 
-it.each(['live','disposed','command','roundtrip','label'])('keeps dispatched results on the initiating button binding (%s)',async mode=>{
+it.each(['live','disposed','command','roundtrip','label','late','replace'])('keeps dispatched results on the initiating button binding (%s)',async mode=>{
  useRealButton()
  let finish!:()=>void
  const pending=new Promise<void>(resolve=>{finish=resolve})
@@ -119,15 +119,20 @@ it.each(['live','disposed','command','roundtrip','label'])('keeps dispatched res
  const command=ref('ticket.run'),label=ref('Run')
  const runtime=new PageRuntime({pageId:'command',scenarioIds:[],loadScenario:vi.fn()})
  await runtime.load()
+ const replacement=new PageRuntime({pageId:'replacement',scenarioIds:[],loadScenario:vi.fn()})
+ await replacement.load()
+ let providePage:(page:PageRuntime)=>void=vi.fn()
  const Host=defineComponent({setup(){
   const {sparkProvide}=useSparkComponent({type:'command-host'})
-  sparkProvide(PAGE_RUNTIME,runtime)
+  providePage=page=>sparkProvide(PAGE_RUNTIME,page)
+  if(mode!=='late')providePage(runtime)
   sparkProvide(PAGE_SERVICE,{...createTestPageService(),showMessage})
   sparkProvide(PAGE_HOST_COMMAND,invoke)
   return()=>h(RendererButton,{label:label.value,action:'host-command',command:command.value,successMessage:'完成'})
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
  try {
+  if(mode==='late')providePage(runtime)
   const button=wrapper.getComponent({name:'ElButton'})
   const listener:unknown=button.vm.$.vnode.props?.['onClick']
   if(typeof listener!=='function')throw Error('missing command listener')
@@ -136,6 +141,7 @@ it.each(['live','disposed','command','roundtrip','label'])('keeps dispatched res
   expect(invoke).toHaveBeenCalledTimes(1)
   const rebound=mode==='command'||mode==='roundtrip'
   if(mode==='disposed')runtime.dispose()
+  if(mode==='replace'){providePage(replacement);label.value='Replacement'}
   if(mode==='label')label.value='Running'
   if(rebound){
    command.value='ticket.close'
@@ -145,19 +151,19 @@ it.each(['live','disposed','command','roundtrip','label'])('keeps dispatched res
   await flushPromises()
   finish()
   await flushPromises()
-  expect(showMessage).toHaveBeenCalledTimes(rebound||mode==='disposed'?0:1)
-  if(rebound||mode==='disposed'){
+  expect(showMessage).toHaveBeenCalledTimes(rebound||mode==='disposed'||mode==='replace'?0:1)
+  if(rebound||mode==='disposed'||mode==='replace'){
    await listener(new MouseEvent('click'))
    expect(invoke).toHaveBeenCalledTimes(1)
   }
-  if(rebound){
+  if(rebound||mode==='replace'){
    await wrapper.get('button').trigger('click')
    await flushPromises()
    expect(invoke).toHaveBeenCalledTimes(2)
    expect(invoke).toHaveBeenLastCalledWith(command.value,undefined)
    expect(showMessage).toHaveBeenCalledOnce()
   }
- } finally {finish();wrapper.unmount();runtime.dispose()}
+ } finally {finish();wrapper.unmount();runtime.dispose();replacement.dispose()}
 })
 
 it('ignores callbacks from a deactivated button even after reactivation',async()=>{

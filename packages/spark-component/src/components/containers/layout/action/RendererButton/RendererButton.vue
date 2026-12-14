@@ -21,7 +21,7 @@ AI用途：需要理解 renderer button 的实际渲染结构、slot/toolbar/状
     :auto-insert-space="autoInsertSpace"
     :color="color"
     :dark="dark"
-    :onClick="activeClick"
+    :onClick="createClickListener()"
   >
     {{ resolved.label }}
     <SparkComponentRenderer
@@ -81,11 +81,6 @@ function isClickHandler(value: unknown): value is ClickHandler {
 // ── 一、基础能力与上下文 ─────────────────────────────────────────────────
 // useSparkPageComponent 负责接入可见性、禁用态、规范化 props 以及 capability 消费入口。
 const { isVisible, isDisabled, resolvedProps, sparkConsume, logger } = useSparkPageComponent(props)
-// 页面可以早于按钮卸载；旧监听和在途动作都只属于原调用。
-const pageRuntime = sparkConsume(PAGE_RUNTIME)
-function isPageCurrent(): boolean {
-  return !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime
-}
 const rowItemContext = inject(ROW_ITEM_CONTEXT, undefined)
 const dataState = useContainerDataSource({dataViewKey: toRef(props, 'dataViewKey'), sparkConsume,
   inheritedDataSource: () => sparkConsume(DATA_SOURCE), skipAutoLoadEffect: true, logger, logPrefix: 'RendererButton'})
@@ -133,17 +128,21 @@ const { activation, hasBuiltinAction, actionDescriptor, hostActionDisabled, exec
   currentNode,
   resolveView: resolveActionView,
   resolveScopedRow,
-  resolveContext: () => ({
-    isCurrent: isPageCurrent,
-    getDataSet: (scenarioId: string) => pageRuntime?.getDataSet(scenarioId) ?? null,
-    resolveView: (binding: string) => pageRuntime?.resolveView(binding) ?? null,
-    getDataSource: resolveActionView,
-    getPageService: () => sparkConsume(PAGE_SERVICE),
-    getRouter: () => null,
-    ...(sparkConsume(PAGE_HOST_COMMAND) ? {invokeHostCommand: sparkConsume(PAGE_HOST_COMMAND)!} : {}),
-    ...(sparkConsume(PAGE_INPUTS) ? {getPageInputs: sparkConsume(PAGE_INPUTS)!} : {}),
-    ...(sparkConsume(PAGE_ROUTE_QUERY) ? {getRouteQuery: sparkConsume(PAGE_ROUTE_QUERY)!} : {}),
-  }),
+  resolveContext: () => {
+    // 工具栏可能先于页面实例挂载。每次派发独立捕获实例，后续结果只归原调用。
+    const pageRuntime = sparkConsume(PAGE_RUNTIME)
+    return {
+      isCurrent: () => !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime,
+      getDataSet: (scenarioId: string) => pageRuntime?.getDataSet(scenarioId) ?? null,
+      resolveView: (binding: string) => pageRuntime?.resolveView(binding) ?? null,
+      getDataSource: resolveActionView,
+      getPageService: () => sparkConsume(PAGE_SERVICE),
+      getRouter: () => null,
+      ...(sparkConsume(PAGE_HOST_COMMAND) ? {invokeHostCommand: sparkConsume(PAGE_HOST_COMMAND)!} : {}),
+      ...(sparkConsume(PAGE_INPUTS) ? {getPageInputs: sparkConsume(PAGE_INPUTS)!} : {}),
+      ...(sparkConsume(PAGE_ROUTE_QUERY) ? {getRouteQuery: sparkConsume(PAGE_ROUTE_QUERY)!} : {}),
+    }
+  },
   warn: (msg) => logger.warn(msg),
 })
 
@@ -226,17 +225,22 @@ const resolvedOnClick = computed<((...args: unknown[]) => unknown) | null>(() =>
 })
 
 // ── 七、点击执行流 ─────────────────────────────────────────────────────
-/** 监听器只接受绑定时那一次激活期间的点击。 */
-const activeClick = computed(() => {
+// 能力表不是响应式数据。每次渲染绑定当时的页面，首次迟到的实例可在点击时接入。
+function createClickListener() {
   const original = activation.value
+  let owner = sparkConsume(PAGE_RUNTIME)
   return (event: MouseEvent) => {
-    return original && original === activation.value ? handleClick(event) : undefined
+    if (!original || original !== activation.value) return
+    const current = sparkConsume(PAGE_RUNTIME)
+    owner ??= current
+    if (owner !== current || owner?.destroyed) return
+    return handleClick(event)
   }
-})
+}
 
 async function handleClick(event: MouseEvent): Promise<void> {
   // 同一渲染周期内也可能连续派发；只锁定发起按钮，直到本次动作链结束。
-  if (!isPageCurrent() || !effectiveVisible.value || effectiveDisabled.value) return
+  if (!effectiveVisible.value || effectiveDisabled.value) return
   executing.value = true
   try { await dispatchClick(event) }
   finally { executing.value = false }

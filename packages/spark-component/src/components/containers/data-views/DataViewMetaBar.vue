@@ -15,7 +15,7 @@ AI用途：需要理解 data view meta bar 的实际渲染结构、slot/toolbar/
   <div v-if="visible" class="spark-data-view-meta" data-testid="data-view-meta">
     <span class="spark-data-view-meta__item">行数 {{ rowCount }}</span>
     <span class="spark-data-view-meta__item">{{ countReported === false ? '未报告总数' : `总数 ${total}` }}</span>
-    <span v-if="total > 0 && paginated" class="spark-data-view-meta__item">第 {{ page }} 页 / {{ pageSize }} 条</span>
+    <span v-if="paginated && (total > 0 || countReported === false)" class="spark-data-view-meta__item">第 {{ page }} 页 / {{ pageSize }} 条</span>
     <span v-if="selectedCount > 0" class="spark-data-view-meta__item">已选 {{ selectedCount }}</span>
     <span class="spark-data-view-meta__item">状态 {{ requestStateText }}</span>
     <span v-if="mutating" class="spark-data-view-meta__item">变更中</span>
@@ -93,9 +93,13 @@ const REQUEST_STATE_LABELS: Record<string, string> = {
   '4': 'Failed',
 }
 const requestStateText = computed(() => REQUEST_STATE_LABELS[String(props.requestState)] ?? String(props.requestState ?? 'Idle'))
+// 查询失败会使上次计数、选区及汇总失去展示依据。单独的保存失败不影响查询。
+const readFailed = computed(() => props.queryUnavailable || props.loadingError !== null
+  || props.requestState === RequestState.Failed)
 const errorMessage = computed(() => {
-  const error = props.loadingError ?? props.mutatingError
-  return error?.message || (props.requestState === RequestState.Failed ? '读取失败' : '')
+  const read = readFailed.value ? props.loadingError?.message || '读取失败' : ''
+  const write = props.mutatingError ? props.mutatingError.message || '保存失败' : ''
+  return read && write && read !== write ? [read, write].join('。') : read || write
 })
 
 const columnLabelMap = computed(() => {
@@ -129,7 +133,7 @@ const selectionAggregateEntries = computed(() =>
   !props.aggregateError && props.showSelectionSummary === true ? toEntries(props.selectionAggregateResult) : [],
 )
 
-const visible = computed(() => props.showDataViewMeta === true&&!props.queryUnavailable)
+const visible = computed(() => props.showDataViewMeta === true && !readFailed.value)
 </script>
 
 <style scoped>

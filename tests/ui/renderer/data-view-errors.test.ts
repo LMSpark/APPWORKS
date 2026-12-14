@@ -103,3 +103,22 @@ it('bridges the original count capability across request updates and view rebind
   expect(state.countReported.value).toBe(false)
  } finally {scope.stop();ds.destroy()}
 })
+
+it('withdraws stale summaries on read failure and restores the actual page independently of save errors', async () => {
+ const wrapper=mount(DataViewMetaBar,{props:{queryUnavailable:false,requestState:RequestState.Failed,
+  total:0,aggregateResult:{amount:42},selectedRows:[{id:'K'}],page:3,pageSize:10}})
+ wrappers.push(wrapper)
+ expect(wrapper.text()).toBe('读取失败')
+ await wrapper.setProps({requestState:RequestState.Loaded,loadingError:Error('无权读取'),mutatingError:Error('保存失败')})
+ expect(wrapper.text()).toContain('无权读取')
+ expect(wrapper.text()).toContain('保存失败')
+ expect(wrapper.find('[data-testid="data-view-meta"]').exists()).toBe(false)
+ await wrapper.setProps({loadingError:null,countReported:false,selectedRows:[],aggregateResult:{}})
+ expect(wrapper.text()).toContain('保存失败')
+ expect(wrapper.text()).toContain('未报告总数')
+ expect(wrapper.text()).toContain('第 3 页 / 10 条')
+ await wrapper.setProps({paginated:false,mutatingError:null,countReported:true})
+ expect(wrapper.text()).not.toContain('第 3 页')
+ expect(wrapper.text()).toContain('总数 0')
+ expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})

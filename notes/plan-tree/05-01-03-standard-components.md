@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-15 第 428 批（05-01-03-01，本地验证）。[包根入口](../../packages/spark-component/src/index.ts#L210)补齐 RendererEditor、RendererHeader、RendererFooter、RendererTail。沿既有包入口供 Vue 使用，不增子路径。[逐项对账](../../tests/ui/component/sparknode-runtime-contract.test.ts#L130)检查 113 个登记的身份、重名与版本，112 个对外组件与 Vue 导出同对象，内部 r-field-scope 保留登记。四项在构建 JS 和声明入口均可定位，ClassModel 清单和分片同名。[编辑区双路径](../../tests/ui/component/sparknode-runtime-contract.test.ts#L158)各显示工单并按点击回传一次，区域及筛选消费者改用包入口。本地测试未替代正式应用验收。
+
 供给核对见[组件能力管理](05-01-catalog.md#05-01-01)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [跨应用复用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-11)），接收复验见[输入与校验](05-02-interaction.md#05-02-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p05)分别留证。
 
 同次同绑定同步，独立实例互不影响。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

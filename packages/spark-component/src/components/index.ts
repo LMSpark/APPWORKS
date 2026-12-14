@@ -19,7 +19,7 @@ export {
 } from './editors/index.js'
 
 // ── 组件 re-exports（leaf barrel 统一导出）──────────────────────────────────
-export { RendererFilter } from './containers/index.js'
+export { RendererFilter, RendererEditor, RendererHeader, RendererFooter, RendererTail } from './containers/index.js'
 export type { RendererFilterApi } from './containers/index.js'
 export {
   RendererDetail,

@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as components from '@spark-appworks/spark-component'
+import { version as componentVersion } from '../../../packages/spark-component/package.json'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { Spark, PAGE_COMPONENT_REGISTRY, registerAllRenderers, useSparkComponent } from '@spark-appworks/spark-component'
@@ -123,6 +125,62 @@ describe('SparkNode runtime contract', () => {
     expect(built.children?.[2]).toEqual(
       expect.objectContaining({ type: 'r-tree-node-summary' }),
     )
+  })
+
+  it('shares the registered renderer and package version with each public Vue consumer', () => {
+    const registration = vi.spyOn(Spark, 'register')
+    try {
+      registerAllRenderers()
+      const exports = new Set<unknown>(Object.values(components))
+      const registry = Spark.getRegistry()
+      const seen = new Set<string>()
+      const missing: string[] = []
+      for (const [type, renderer] of registration.mock.calls) {
+        expect(seen.has(type), type).toBe(false)
+        seen.add(type)
+        const definition = registry.get(type)
+        expect(definition?.component, type).toBe(renderer)
+        expect(definition?.meta?.['componentVersion'], type).toBe(componentVersion)
+        // RendererFieldScope is an internal field host, not a public page component.
+        if (type !== 'r-field-scope' && !exports.has(renderer)) missing.push(type)
+      }
+      expect(missing).toEqual([])
+      expect(seen.has('r-field-scope')).toBe(true)
+      expect(registry.get('r-editor')?.component).toBe(components.RendererEditor)
+      expect(registry.get('r-header')?.component).toBe(components.RendererHeader)
+      expect(registry.get('r-footer')?.component).toBe(components.RendererFooter)
+      expect(registry.get('r-tail')?.component).toBe(components.RendererTail)
+    } finally {
+      registration.mockRestore()
+    }
+  })
+
+  it('renders the same editor child and event through Vue and versioned configuration', async () => {
+    const { registry, plugin } = createTestPlugin()
+    const clicked = vi.fn()
+    registry.register('r-editor', components.RendererEditor, {componentVersion})
+    registry.register('probe', defineComponent({
+      props: { label: String },
+      emits: ['choose'],
+      setup: (props, {emit}) => () => h('button', {onClick: () => emit('choose', props.label)}, props.label),
+    }))
+    const children: SparkNode[] = [{type: 'probe', props: {label: '工单', onChoose: clicked}}]
+    const wrapper = mount(defineComponent({
+      setup: () => () => h('div', [
+        h(components.RendererEditor, {children}),
+        h(components.SparkComponentRenderer, {config: {
+          type: 'r-editor', props: {requiredComponentVersion: componentVersion}, children,
+        }}),
+      ]),
+    }), {global: {plugins: [plugin], stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false}}})
+    try {
+      const buttons = wrapper.findAll('.renderer-editor button')
+      expect(buttons.map(button => button.text()), wrapper.html()).toEqual(['工单', '工单'])
+      for (const button of buttons) await button.trigger('click')
+      expect(clicked.mock.calls).toEqual([['工单'], ['工单']])
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('registers built-in primitives through the component registry', () => {

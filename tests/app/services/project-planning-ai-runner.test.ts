@@ -404,7 +404,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -512,6 +512,11 @@ describe('runProjectPlanningAiSession', () => {
         delete copy.dataSpace
         return copy
       })}
+      if (change === 'cancelWithDraft') {
+        owner.dirty = true
+        adapter.abort()
+        return createRunResult()
+      }
       if (change === 'cancelBefore') adapter.abort()
       if (change === 'closedDialog') dialogOpen = false
       if (change === 'changedAttachment') editor.project.replaceProjectInfo({ planningAttachmentRef: 'changed.docx' })
@@ -521,6 +526,7 @@ describe('runProjectPlanningAiSession', () => {
         if (change === 'caughtConflict' || change === 'caughtStale') return createRunResult()
         throw error
       }
+      if (change === 'hostAfterSave') throw new Error('AI 后续步骤失败')
       if (change === 'cancelAfter' || change === 'cancelBefore') {
         adapter.abort()
         return createRunResult()
@@ -566,6 +572,22 @@ describe('runProjectPlanningAiSession', () => {
       expect(editor.project.blueprintDirty).toBe(true)
       expect(editor.project.blueprintTree.children).toHaveLength(0)
       expect(editor.project.readProjectPlanningInput().requirement).toBe('人工草稿')
+      return
+    }
+    if (change === 'hostAfterSave') {
+      await expect(run).rejects.toThrow('已确认保存')
+      await expect(run).rejects.toMatchObject({
+        cause: {message: 'AI 后续步骤失败'},
+        __sparkAiDeliveryExtras: {delivery: {status:'failed', artifacts:[{status:'saved'}]}},
+      })
+      expect(owner.addChildNode).toHaveBeenCalledOnce()
+      return
+    }
+    if (change === 'cancelWithDraft') {
+      await expect(run).rejects.toThrow('取消')
+      await expect(run).rejects.toMatchObject({__sparkAiDeliveryExtras: {delivery: {artifacts: []}}})
+      expect(owner.addChildNode).not.toHaveBeenCalled()
+      expect(owner.dirty).toBe(true)
       return
     }
     if (change === 'cancelAfterCreate' || change === 'cancelDuringBinding' || change === 'changedDuringBinding') {
@@ -742,7 +764,8 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(false)
   })
 
-  it('keeps DataView receipt pending even when dirtyTracking is clear', async () => {
+  it.each(['caught','hostError','aborted','unknown'])('keeps DataView receipt pending even when dirtyTracking is clear (%s)', async mode => {
+    const adapter = createAiRunAdapter()
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -750,7 +773,9 @@ describe('runProjectPlanningAiSession', () => {
     let pending = false
     const owner = {
       projectId: 'demo', hasTreeProjection: true, dirty: false,
-      get hasPendingChildCreate() { return pending }, hasUnconfirmedSave: false,
+      get hasPendingChildCreate() { return pending && mode !== 'unknown' && mode !== 'aborted' },
+      get hasPendingBlueprintCommand() { return pending },
+      get hasUnconfirmedSave() { return pending && mode === 'unknown' },
       treeProjection: () => current,
       view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
       hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
@@ -761,12 +786,20 @@ describe('runProjectPlanningAiSession', () => {
       const root = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' } as never)
       try {
         await Promise.resolve(root.replaceBlueprintChildren({ children: [...current.children, { nodeId: 'planned', parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: {} }] }))
-      } catch { /* Model script may continue; delivery must still observe the original pending command. */ }
+      } catch (error) {
+        if (mode === 'hostError') throw error
+        if (mode === 'aborted' || mode === 'unknown') adapter.abort()
+      }
       return createRunResult()
     })
 
-    await expect(runProjectPlanningAiSession({ editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true }))
-      .rejects.toThrow(/DataView 命令仍待核验/iu)
+    const run = runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    await expect(run).rejects.toThrow(/DataView 命令仍待核验/iu)
+    await expect(run).rejects.toMatchObject({
+      __sparkAiDeliveryExtras: {delivery: {status:'failed', artifacts:[{status:'dirty'}]}},
+    })
+    if (mode === 'unknown') await expect(run).rejects.toThrow('回执未知')
+    if (mode === 'hostError') await expect(run).rejects.toMatchObject({cause: expect.any(Error)})
 
     expect(owner.addChildNode).toHaveBeenCalledOnce()
     expect(pending).toBe(true)

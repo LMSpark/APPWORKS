@@ -19,6 +19,8 @@ export type ProjectPlanningDeliveryContext = Readonly<{
   dataViewBlueprintSaved?: boolean
   /** True when the original DataView command still needs explicit 核验待定提交 recovery. */
   dataViewBlueprintPending?: boolean
+  /** 原保存请求未取得明确回执，禁止重发。 */
+  receiptUnknown?: boolean
   /** A later plan mutation was attempted after this run had already issued its single DataView command. */
   dataViewBlueprintRepeatRejected?: boolean
 }>
@@ -46,7 +48,9 @@ function createProjectPlanningDeliveryPort(
           mode: options.mode,
           status: 'failed',
           artifacts: [createBlueprintArtifact('dirty')],
-          message: '项目策划 DataView 命令仍待核验；原命令身份已保留，请沿蓝图核验待定提交 完成回读。',
+          message: context.receiptUnknown === true
+            ? '项目策划 DataView 命令仍待核验，保存回执未知。请核验原提交，勿重复提交。'
+            : '项目策划 DataView 命令仍待核验。请核对原命令及回读结果，勿重复提交。',
         })
       }
       if (context.dataViewBlueprintRepeatRejected === true) {

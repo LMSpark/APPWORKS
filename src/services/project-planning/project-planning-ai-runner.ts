@@ -33,7 +33,7 @@ import {
   type ResolveScopedProjectPlanningRunInputOptions,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { activateProjectPlanningAgentWorkflow } from '@/services/ai/agent-workflow-bindings'
-import { createAiDeliveryFailureError } from '@/services/ai/ai-delivery-port'
+import { attachAiDeliveryResult, createAiDeliveryFailureError } from '@/services/ai/ai-delivery-port'
 import { createAiAgentTurnCallbacks } from '@/services/ai/ai-turn-bridge'
 import { createProjectPlanningInlineDeliveryPort } from '@/services/project-planning/project-planning-inline-delivery'
 
@@ -230,10 +230,15 @@ export async function runProjectPlanningAiSession(
       },
     }),
     userMessage,
-  })
+  }).catch((cause: unknown) => ({cause}))
 
   // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。
   if (deliveryConflict) throw deliveryConflict
+  // 仅原命令的待核验状态能证明有未结结果，人工编辑同样会令视图变脏。
+  const owner = commandState.started && !dataViewBlueprintSaved ? dataViewOwner : undefined
+  const receiptUnknown = owner?.hasUnconfirmedSave === true
+  const pending = receiptUnknown || owner?.hasPendingBlueprintCommand === true || owner?.hasPendingChildCreate === true
+  if (typeof outcome === 'object' && !dataViewBlueprintSaved && !pending) throw outcome.cause
   if (!commandState.started && outcome !== 'aborted') assertPlanningInput('start')
   const blueprintDirty = editor.project.blueprintDirty
   const delivery = createProjectPlanningInlineDeliveryPort()
@@ -241,13 +246,18 @@ export async function runProjectPlanningAiSession(
     editor,
     saveBlueprintAfterRun: command.saveBlueprintAfterRun === true,
     ...(dataViewBlueprintSaved === undefined ? {} : { dataViewBlueprintSaved }),
-    dataViewBlueprintPending: dataViewOwner !== undefined && dataViewBlueprintSaved !== true && (
-      dataViewOwner.dirty || dataViewOwner.hasPendingChildCreate || dataViewOwner.hasUnconfirmedSave
-    ),
+    dataViewBlueprintPending: pending,
+    receiptUnknown,
     dataViewBlueprintRepeatRejected: dataViewRepeatedWriteRejected,
   }
   const deliveryResult = await delivery.save(deliveryContext)
   await delivery.trace(deliveryContext, deliveryResult)
+  if (typeof outcome === 'object') {
+    const message = deliveryResult.status === 'saved'
+      ? '原蓝图命令已确认保存，后续策划失败，请勿重复提交。'
+      : deliveryResult.message ?? '原蓝图命令仍待核验，请勿重复提交。'
+    throw attachAiDeliveryResult(new Error(message, {cause: outcome.cause}), {...deliveryResult, status: 'failed', message})
+  }
   if ((outcome === 'aborted' || session.aborted) && deliveryResult.status !== 'failed') {
     const message = deliveryResult.status === 'saved'
       ? '项目策划已取消，原蓝图命令已确认保存，请勿重复提交。'

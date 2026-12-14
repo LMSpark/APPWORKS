@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { captureComponentVersionCheck, Spark } from '@spark-appworks/spark-component'
-import { componentSourceReferences } from '../../scripts/lib/component-source-references'
+import { componentSourceReferences, createComponentImportResolver } from '../../scripts/lib/component-source-references'
 import { inspectComponentConsumers } from '../../scripts/component-consumers'
 
 it('locates both workflow picker references and checks their generated component declaration', async () => {
@@ -44,11 +44,27 @@ it('retains references to removed types without leaking values or masking a brok
     vue('beta/Page.vue', "import Panel from '../alpha/Panel.vue'", '<div/>')
     vue('beta/Card.vue', '', '<div/>')
     vue('beta/Panel.vue', "import LocalCard from './Card.vue'", '<LocalCard/>')
+    const moduleFile = (file:string, content:string) => writeFileSync(join(root,'src',file),content)
+    moduleFile('alpha/index.ts', "export { default as Target } from './Card.vue'; export { default as Other } from '../beta/Card.vue'")
+    moduleFile('beta/bridge.ts', "export { Target as Box, Other } from '@/alpha'; export { Loop } from './loop'")
+    moduleFile('beta/loop.ts', "export { Loop } from './bridge'")
+    vue('beta/Lazy.vue', "import {defineAsyncComponent as lazy} from 'vue'; const Card = lazy(()=>import('@/alpha/Card.vue'))", '<Card/>')
+    vue('beta/Forward.vue', "import {Box as Panel} from './bridge.js'", '<panel/>')
+    vue('beta/Other.vue', "import {Other,Loop,Box} from './bridge'", '<Other/><Loop/>')
+    vue('beta/Unknown.vue', "import {defineAsyncComponent} from 'vue'; const Card = defineAsyncComponent(()=>import(path))", '<Card/>')
+    vue('beta/Bound.vue', "import {Box as Card} from './bridge'", '<component :is="Card"/>')
+    vue('beta/Hidden.vue', "import {defineAsyncComponent} from 'vue'; const Hidden = defineAsyncComponent(()=>import('@/alpha/Card.vue'))", '<div/>')
+    moduleFile('beta/render.ts', "import {Box} from './bridge'; export const render = () => h(Box)")
     const report = await inspectComponentConsumers(root, type)
     expect(report.indirectReferences.map(item => [item.file, item.via])).toEqual([
       ['src/alpha/Panel.vue', 'src/alpha/Card.vue'],
+      ['src/beta/Bound.vue', 'src/alpha/Card.vue'],
+      ['src/beta/Forward.vue', 'src/alpha/Card.vue'],
+      ['src/beta/Lazy.vue', 'src/alpha/Card.vue'],
+      ['src/beta/render.ts', 'src/alpha/Card.vue'],
       ['src/alpha/Page.vue', 'src/alpha/Panel.vue'],
     ])
+    expect(report.unresolved.map(item=>item.file)).toContain('src/beta/Unknown.vue')
     expect(report.review).toBeUndefined()
     expect(report.catalogued).toBe(false)
     expect(report.pages.map(item => item.file)).toEqual(['src/alpha/rule.json', 'src/beta/rule.json'])
@@ -116,4 +132,16 @@ it('locates aliases, namespace tags, render calls and conditional targets withou
   expect(result[0]?.members).toEqual(['rows', 'change'])
   expect(result[6]?.members).toEqual(['onEdit'])
   expect(JSON.stringify(result)).not.toContain('secret')
+})
+
+it('resolves only used value exports from the component package through local modules',()=>{
+  const resolveImport=createComponentImportResolver(['src/ui.ts'],()=>[
+    "export {RendererTable as Grid, RendererList as Other} from '@spark-appworks/spark-component'",
+    "export type {RendererTable as TypesOnly} from '@spark-appworks/spark-component'",
+  ].join('\n'))
+  const hits=componentSourceReferences('src/Page.vue',[
+    "<script setup>import {Grid as Rows, Other, TypesOnly} from './ui'</script>",
+    '<template><Rows/><Other/><TypesOnly/></template>',
+  ].join('\n'),{type:'r-table',names:['RendererTable'],resolveImport})
+  expect(hits).toEqual([{line:2,kind:'template',members:[]}])
 })

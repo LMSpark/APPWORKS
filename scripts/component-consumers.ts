@@ -4,11 +4,11 @@
  * 边界：只读工作区与生成清单，动态生成和线上发布需另验。
  * AI用途：用文件摘要和 JSON Pointer 回到原配置核对成员，不输出业务参数值。
  */
-import { componentSourceReferences } from './lib/component-source-references'
+import { componentSourceReferences, createComponentImportResolver } from './lib/component-source-references'
 import { createHash } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { posix, resolve } from 'node:path'
+import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DtsClassModelBundleLoader } from '@spark-appworks/spark-ai/class-model'
 
@@ -103,6 +103,7 @@ export async function inspectComponentConsumers(root: string, type: string, chan
   }
   const names = [...new Set(entries.map(entry => entry.component.name).filter(name => name !== undefined))]
   const sources = globSync('src/**/*.{vue,js,ts}', { cwd: root }).filter(file => !file.endsWith('.d.ts')).sort()
+  const resolveImport = createComponentImportResolver(sources.map(file=>file.replaceAll('\\','/')),file=>readFileSync(resolve(root,file),'utf8'))
   type Parent = { file: string; sha256: string; line: number; via: string }
   const parents = new Map<string, Parent[]>()
   const sourceReferences = []
@@ -110,10 +111,9 @@ export async function inspectComponentConsumers(root: string, type: string, chan
   for (const file of sources) {
     const bytes = readFileSync(resolve(root, file))
     const info = { file: file.replaceAll('\\', '/'), sha256: createHash('sha256').update(bytes).digest('hex') }
-    const locations = componentSourceReferences(file, bytes.toString('utf8'), {
-      type, names,
-      onLocalTag(source, line) {
-        const via = source.startsWith('@/') ? posix.join('src', source.slice(2)) : posix.join(posix.dirname(info.file), source)
+    const locations = componentSourceReferences(info.file, bytes.toString('utf8'), {
+      type, names, resolveImport,
+      onLocalTag(via, line) {
         const edges = parents.get(via) ?? []
         edges.push({ ...info, line, via })
         parents.set(via, edges)

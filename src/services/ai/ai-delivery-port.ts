@@ -64,16 +64,19 @@ export type AiDeliveryResultExtras = Readonly<{
 
 const AI_DELIVERY_ERROR_EXTRAS_KEY = '__sparkAiDeliveryExtras'
 
-/** 读取本轮失败附带的已保存产物，不能按异常文案推断交付状态。 */
-export function hasSavedAiArtifact(error: unknown, kind: AiDeliveryArtifact['kind']): boolean {
-  if (!(error instanceof Error) || !Object.hasOwn(error, AI_DELIVERY_ERROR_EXTRAS_KEY)) return false
+/** 只读本轮异常自己的交付结果。请求与候选用于定位，保存状态独立取自指定产物。 */
+export function readAiDeliveryFailure(error: unknown, kind: AiDeliveryArtifact['kind']) {
+  if (!(error instanceof Error) || !Object.hasOwn(error, AI_DELIVERY_ERROR_EXTRAS_KEY)) return
   const extras: unknown = Reflect.get(error, AI_DELIVERY_ERROR_EXTRAS_KEY)
-  if (extras === null || typeof extras !== 'object' || !('delivery' in extras)) return false
+  if (extras === null || typeof extras !== 'object' || !('delivery' in extras)) return
   const delivery = extras.delivery
-  if (delivery === null || typeof delivery !== 'object' || !('artifacts' in delivery)) return false
-  return Array.isArray(delivery.artifacts) && delivery.artifacts.some((item: unknown) =>
+  if (delivery === null || typeof delivery !== 'object' || !('artifacts' in delivery) || !Array.isArray(delivery.artifacts)) return
+  const saved = delivery.artifacts.some((item: unknown) =>
     item !== null && typeof item === 'object' && 'kind' in item && item.kind === kind &&
     'status' in item && item.status === 'saved')
+  const requestId = 'requestId' in delivery && typeof delivery.requestId === 'string' ? delivery.requestId : undefined
+  const candidateId = 'candidateId' in delivery && typeof delivery.candidateId === 'string' ? delivery.candidateId : undefined
+  return { saved, requestId, candidateId }
 }
 
 export function createAiDeliveryResultExtras(result: AiDeliveryResult): AiDeliveryResultExtras {

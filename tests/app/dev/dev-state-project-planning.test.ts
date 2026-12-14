@@ -145,7 +145,7 @@ describe('项目策划附件与人工采纳', () => {
     const runner = vi.spyOn(planningRunner, 'runProjectPlanningAiSession').mockImplementation(async () => {
       if (mode === 'plainError') throw new Error('已确认保存')
       throw createAiDeliveryFailureError('后续处理失败', {
-        mode:'manual', status:'failed', artifacts:[{kind:'project-blueprint', name:'project-blueprint', status:'saved'}],
+        requestId: 'run-A', candidateId: 'plan-A', mode:'manual', status:'failed', artifacts:[{kind:'project-blueprint', name:'project-blueprint', status:'saved'}],
       })
     })
     try {
@@ -156,13 +156,14 @@ describe('项目策划附件与人工采纳', () => {
       const pending = vi.spyOn(owner, 'hasPendingBlueprintCommand', 'get').mockReturnValue(mode === 'pending')
       if (mode === 'lostReceipt') runner.mockImplementationOnce(async () => {
         pending.mockReturnValue(true)
-        throw new Error('回执未知')
+        throw createAiDeliveryFailureError('回执未知', { requestId: 'run-B', candidateId: 'plan-B', mode: 'manual', status: 'failed', artifacts: [] })
       })
       state.allSaving.value = mode === 'saving'
       state.openProjectPlanningDocumentImportDialog()
       await state.runProjectPlanningDocumentImportAi()
       if (mode === 'lostReceipt') {
         expect(state.planningFeedback.value?.text).toContain('回执未知')
+        expect(state.planningFeedback.value?.text).toContain('请求 run-B · 候选 plan-B')
         expect(state.planningFeedback.value?.text).toContain('勿重复提交')
         state.closeProjectPlanningDocumentImportDialog()
         state.openProjectPlanningDocumentImportDialog()
@@ -187,6 +188,7 @@ describe('项目策划附件与人工采纳', () => {
       expect(state.planningFeedback.value?.type).toBe(mode === 'plainError' ? 'error' : 'warning')
       if (mode !== 'plainError') {
         expect(state.planningFeedback.value?.text).toContain('蓝图已确认保存')
+        expect(state.planningFeedback.value?.text).toContain('请求 run-A · 候选 plan-A')
         expect(state.planningFeedback.value?.text).toContain('APP-A')
         expect(state.planningFeedback.value?.text).toContain('勿重复提交')
       }

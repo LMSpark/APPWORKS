@@ -7,7 +7,7 @@
 import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
-import { hasSavedAiArtifact } from '@/services/ai/ai-delivery-port'
+import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
@@ -525,8 +525,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
       if (!isPlanningCurrent()) return
-      const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}`
-      if (hasSavedAiArtifact(error, 'project-blueprint')) {
+      const failure = readAiDeliveryFailure(error, 'project-blueprint')
+      const request = failure?.requestId ? ` · 请求 ${failure.requestId}` : ''
+      const candidate = request && failure?.candidateId ? ` · 候选 ${failure.candidateId}` : ''
+      const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}`
+      if (failure?.saved) {
         reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
       } else if (options.hasUnconfirmedBlueprintWrite()) {
         reportPlanning(`原提交仍待核验，请关闭窗口后在工作台核验，勿重复提交。· ${origin} · ${String(error)}`, 'warning')

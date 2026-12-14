@@ -421,7 +421,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -465,6 +465,7 @@ describe('runProjectPlanningAiSession', () => {
         if (change === 'cancelDuringBinding') adapter.abort()
         if (change === 'changedDuringBinding') current = {...current, capability: {name:'Changed'}}
         target.beforeStage()
+        if (change === 'writeFailed') throw new Error('写入被拒')
         await Promise.resolve()
         if (change === 'cancelAfterCreate') adapter.abort()
         target.afterCreate()
@@ -589,6 +590,14 @@ describe('runProjectPlanningAiSession', () => {
       expect(editor.project.blueprintDirty).toBe(true)
       expect(editor.project.blueprintTree.children).toHaveLength(0)
       expect(editor.project.readProjectPlanningInput().requirement).toBe('人工草稿')
+      return
+    }
+    if (change === 'writeFailed') {
+      await expect(run).rejects.toThrow('写入被拒')
+      await expect(run).rejects.toMatchObject({
+        __sparkAiDeliveryExtras: { delivery: { requestId: expect.any(String), candidateId: expect.any(String), status: 'failed', artifacts: [] } },
+      })
+      expect(owner.addChildNode).toHaveBeenCalledOnce()
       return
     }
     if (change === 'hostAfterSave') {

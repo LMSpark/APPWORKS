@@ -261,7 +261,13 @@ export async function runProjectPlanningAiSession(
   const owner = commandState.started && !dataViewBlueprintSaved ? dataViewOwner : undefined
   const receiptUnknown = owner?.hasUnconfirmedSave === true
   const pending = receiptUnknown || owner?.hasPendingBlueprintCommand === true || owner?.hasPendingChildCreate === true
-  if (typeof outcome === 'object' && !dataViewBlueprintSaved && !pending) throw outcome.cause
+  if (typeof outcome === 'object' && !dataViewBlueprintSaved && !pending) {
+    if (!commandState.started) throw outcome.cause
+    const message = outcome.cause instanceof Error ? outcome.cause.message : String(outcome.cause)
+    throw attachAiDeliveryResult(new Error(message, { cause: outcome.cause }), {
+      ...origin(), mode: 'manual', status: 'failed', message, artifacts: [],
+    })
+  }
   if (!commandState.started && outcome !== 'aborted') assertPlanningInput('start')
   const blueprintDirty = editor.project.blueprintDirty
   const delivery = createProjectPlanningInlineDeliveryPort()

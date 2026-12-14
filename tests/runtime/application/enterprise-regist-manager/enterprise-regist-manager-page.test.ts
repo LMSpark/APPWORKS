@@ -1282,3 +1282,30 @@ it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不�
   if (expected) expect(backend.saves[0]?.deleted).toMatchObject([{id: 'MODULE-SECOND'}])
   else expect(backend.records['enterprise_module_auth']).toContainEqual(original)
 })
+
+it.each(['关系替换', '已撤销', '授权只读', '说明只读', '说明改写', '说明未改'])('撤销确认期间%s，按原授权和实改字段核对', async mode => {
+  const {row, backend} = await mountEnterpriseWorkspace('module')
+  const relation = backend.records['enterprise_app_auth']![0]!
+  relation['description'] = '原授权说明'
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await clickDialogAction('撤销')
+  const field = document.querySelector<HTMLTextAreaElement>('textarea[placeholder="请输入撤销说明"]')
+  if (!field) throw Error('缺少撤销说明')
+  if (mode !== '说明未改') await new DOMWrapper(field).setValue('本次输入')
+  await flushPromises()
+  if (mode === '关系替换') relation['id'] = 'REPLACED'
+  if (mode === '已撤销') relation['authorized'] = 0
+  if (mode === '授权只读') backend.readonlyFields['enterprise_app_auth'] = ['authorized']
+  if (mode === '说明只读') backend.readonlyFields['enterprise_app_auth'] = ['description']
+  if (mode === '说明改写' || mode === '说明未改') relation['description'] = '另一人已保存'
+  await clickDialogAction('确定撤销')
+  if (mode === '说明未改') {
+    expect(backend.saves).toMatchObject([{changed: [{id: 'AUTH-SECOND', authorized: 0}]}])
+    expect(backend.saves[0]?.changed[0]).not.toHaveProperty('description')
+    expect(backend.records['enterprise_app_auth']![0]?.['description']).toBe('另一人已保存')
+  } else {
+    expect(backend.saves).toHaveLength(0)
+    expect(field.value).toBe('本次输入')
+    expect(document.body.textContent).not.toContain('已撤销应用授权')
+  }
+})

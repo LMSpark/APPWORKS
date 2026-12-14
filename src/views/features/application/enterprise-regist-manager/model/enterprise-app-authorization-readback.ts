@@ -1,6 +1,6 @@
 /**
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback
- * 职责：从原授权模型核对一个已收回执的应用使用关系。
+ * 职责：按原授权模型复核撤销前的关系和提交后的应用使用结果。
  * 边界：复用原 DataView 的查询 owner，在独立查询中核对正式键和本次可读结果。
  * AI用途：识别直授或撤销后的并发生效关系，冲突时仅重查原次结果。
  */
@@ -16,8 +16,8 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
   description?: unknown
 }>
 
-/** 原授权回执确定的正式关系键和预期目标。 */
-type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number}>
+/** 撤销前额外验证当次字段写权限，回执确认后的读取只核对原目标。 */
+type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number; beforeRevoke?: boolean}>
 
 /** 按三种原键精确回读。响应须完整、唯一且同次授权可读。 */
 export async function readOriginalAppAuthorization(
@@ -54,6 +54,10 @@ export async function readOriginalAppAuthorization(
     if (row['authorized'] !== target.authorized && row['authorized'] !== Number(target.authorized)) {
       throw Error('原授权状态尚未达到本次办理的预期')
     }
-    if (checkDescription && !Object.is(row['description'], target.description)) throw Error('原授权撤销说明与本次提交不一致')
+    if (target.beforeRevoke && (probe.fieldAccess(row, 'authorized').write !== 'allowed'
+      || checkDescription && probe.fieldAccess(row, 'description').write !== 'allowed')) throw Error('当前无权修改原授权或撤销说明')
+    if (checkDescription && !Object.is(row['description'], target.description)) {
+      throw Error(target.beforeRevoke ? '原授权说明已变化，请重新核对' : '原授权撤销说明与本次提交不一致')
+    }
   })
 }

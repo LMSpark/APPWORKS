@@ -75,7 +75,7 @@ type AuthorizationSave = Readonly<{id: string | number; success: string}> & (
 type AuthorizationReadback = Readonly<{operation: AuthorizationSave; relationId: string | number | undefined}>
 const pendingReceipt = shallowRef<AuthorizationSave & Readonly<{view: DataView; batchId: string}>>()
 const authorizationReadback = shallowRef<AuthorizationReadback>()
-const revoke = shallowRef<Readonly<{id: string | number; target: ApplicationTarget; assertOriginal: () => void; assertQuery: () => void}>>()
+const revoke = shallowRef<Readonly<{id: string | number; target: ApplicationTarget; originalDescription: unknown; assertOriginal: () => void; assertQuery: () => void}>>()
 const revokeId = computed(() => revoke.value?.id ?? '')
 const bump = () => {revision.value++}
 const watched = [apps, auths, navigation, modules]
@@ -436,7 +436,8 @@ function beginRevoke(app: DataRow): Promise<void> {
     const assertOriginal = () => {assertAuthorizationOwner(auths, target.enterpriseId); assertQuery(); assertRelation()}
     assertOriginal()
     auths.updateEditingValue(id, 'authorized', flag(record['authorized'], 0))
-    revoke.value = {id, target, assertOriginal, assertQuery}
+    const originalDescription = auths.fieldAccess(record, 'description').read === 'visible' ? record['description'] : undefined
+    revoke.value = {id, target, originalDescription, assertOriginal, assertQuery}
   })
 }
 function cancelRevoke(): void {
@@ -462,6 +463,14 @@ function confirmRevoke(): Promise<void> {
       pending.assertQuery()
       if (!matchesAuthorizationChange(auths, id, {added: false, values})) throw Error('原撤销草稿已变化，请重新办理')
     }
+    const assertPending = () => {
+      props.assertEntry()
+      assertOriginal()
+      assertRevoke()
+    }
+    await readOriginalAppAuthorization(auths, {enterpriseId: target.enterpriseId, appId: target.appId,
+      relationId: id, authorized: '1', beforeRevoke: true, ...(changedDescription ? {description: pending.originalDescription} : {})}, assertPending)
+    assertPending()
     if (await commit(auths, {id, success: '已撤销应用授权', application}, assertRevoke) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
   })
 }

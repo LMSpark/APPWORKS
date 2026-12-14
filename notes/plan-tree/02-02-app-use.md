@@ -44,7 +44,9 @@
 
 ## 验收标准
 
-2026-12-14 第 364 批（02-02-02，本地验证）。[模块取消确认后](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L502)独立读取原企业的父应用授权和[生效模块关系](../../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts#L47)，核唯一关系、父节点和删除许可。提交仍使用原查询，确认后按原关系和节点查有无剩余生效授权。[四种冲突及正常撤销](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核零误删和另一企业同节点不变。实服并发条件及撤销后业务访问仍待验证。
+2026-12-14 第 365 批（02-02-02，本地验证）。[确认撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L466)独立复查原企业、应用、关系键与生效状态，按[本次变更字段](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L57)核对写权限及原说明。关系替换、已撤销、权限收回或说明冲突时不提交，保留本地输入。[五类冲突与对照](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1286)验证未编辑的说明不会覆盖并发更新。实服条件提交及撤销后访问另验。
+
+2026-12-14 第 364 批（02-02-02，本地验证）。[模块取消确认后](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L511)独立读取原企业的父应用授权和[生效模块关系](../../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts#L47)，核唯一关系、父节点和删除许可。提交仍使用原查询，确认后按原关系和节点查有无剩余生效授权。[四种冲突及正常撤销](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核零误删和另一企业同节点不变。实服并发条件及撤销后业务访问仍待验证。
 
 2026-12-14 第 363 批（02-02-02，本地验证）。[新申请回执](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L15)首次读取后可继续按原键核对。仅失败且本次可读时展示[初始化原因](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L48)。[独立和内嵌入口](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L161)各提交一次、原键读取四次，另一笔已生效关系不能提前开启入口。字段收回或状态转为有效后不再显示旧错误。初始化状态由夹具变化驱动，实际模块启用、个人导航及业务查询仍需实服验证。
 

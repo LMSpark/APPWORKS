@@ -43,6 +43,26 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百零一批（I-02 合并验证，1 批，未签收）。** 候选 `1f56661c6f2a643c767f6ca39c1875599d0614e2` 上并行执行根 `pnpm run verify`（退出 0，薄页 JSON 序列化用途仍有待审提示）和 `pnpm run test:run`（退出 1，860 文件中 11 失败，15822 项中 15802 通过、20 失败）。输出尾段含 10/15 秒超时与流程设计目录按钮断言失败。立即从 Vitest results.json 提取全部 failed 文件，原断言、原超时，单独执行 `pnpm exec vitest run --maxWorkers=2` 加以下文件，11 文件 344 项通过（退出 0）。不能据此确认全量通过或断定所有失败均由并发导致。下个定版候选将全量和静态检查错开，保留全部失败明细，优先核对流程设计目录的等待条件。
+
+<details><summary>本次失败文件及复测范围</summary>
+
+- `tests/runtime/page/design/native/design-page/data-space-design-page.entry-history-arrays.test.ts`
+- `tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts`
+- `tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts`
+- `tests/runtime/page/design/native/design-page/data-space-design-page.graph-layout.test.ts`
+- `tests/runtime/page/design/native/relation/data-space-relation-editor.test.ts`
+- `tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts`
+- `tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts`
+- `tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts`
+- `tests/runtime/page/design/native/design-page/data-space-design-page.data-processing.test.ts`
+- `tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.layout-and-host.test.ts`
+- `tests/runtime/page/semi-structured/excel-import/excel-import-formal-editor.targets-and-nodes.test.ts`
+
+</details>
+
+按[阶段追踪](../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02)保留三组外部取证。A-07 由应用交付方与企业核对 X 在 A/B 的版本、旧记录、共享引用和在办接续。A-08 由设计与发布方按原需求修订查候选差异、发布和独立采用，新增附件仍待服务方提供原次绑定及回读合同。A-09 由数据服务与企业按各自正式资源核同键 K、权限和原次回读。未操作实服，未变更分母。
+
 **2026-12-14 第三百批（03-02-03-02-12，1 批）。** [AI 候选](plan-tree/03-02-03-02-ai-candidates.md#验收标准)工作台关联原定义与人工决定，策划反馈区分本地轮次。定向 11 文件 728 项，补齐两处测试输入后复测其中 260 项，ClassModel 生成与校验 59 项，类型、ESLint、AI 规则、文件大小、薄页检查退出 0。实服定义采用与原次回执待核。接续核 I-02 出口和剩余依赖。
 
 **2026-12-14 第二百九十九批（03-02-03-02-12，1 批）。** [AI 候选](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前五项提示超出任务范围，改后 19 文件 773 项及 ClassModel 5 文件 59 项通过。类型、ESLint、AI 规则、文件大小及页面薄层通过。未验实服。接续核对工作台按原请求展示定义来源和候选采纳。

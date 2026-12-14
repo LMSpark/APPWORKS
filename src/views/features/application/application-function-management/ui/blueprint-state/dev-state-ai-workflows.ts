@@ -56,7 +56,13 @@ export type DevStateAiWorkflowOptions = Readonly<{
   savePageToolFile: (input: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName; submittedText?: string }) => Promise<PageToolSaveOutcome | undefined>
 }>
 
+function describeWorkflowSource(source: PageDesignAiRunResult['definitionSource']): string {
+  return `目录 ${source.directoryKey} · 工作流 ${source.workflowId} · 设计 ${source.designId} · 设计格式 ${source.designSchema} · 原文 SHA-256 ${source.sha256}`
+}
+
 type PageFileReview = Readonly<{
+  /** 本次运行装配的定义信息，独立于本地审查决定。 */
+  sourceText: string
   description: string
   requestId: string
   nodeId: string
@@ -248,6 +254,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const nodeId = result.delivery.nodeId
       if (nodeId && result.fileCandidates.length) {
         const items: PageFileReview[] = []
+        const sourceText = describeWorkflowSource(result.definitionSource)
         for (const candidate of result.fileCandidates) {
           const { name, before, proposed } = candidate
           const view = files.get(name)
@@ -262,7 +269,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 view.fieldAccess(row, 'text').read === 'visible'
             } catch { return false }
           }
-          const item: PageFileReview = { ...candidate, description, nodeId, requestId: result.requestId, available,
+          const item: PageFileReview = { ...candidate, description, sourceText, nodeId, requestId: result.requestId, available,
             validation: name === 'rule.json' ? `${result.ruleValidation}。运行验证未执行` : '本轮未执行脚本或样式运行验证',
             readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
             decide(decision, reviewedText) {
@@ -303,7 +310,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:'拒绝候选，保留原稿'}[decision]
-              options.addStatus(`${nodeId} / ${name} 本地${label}（请求 ${result.requestId}），未发布`, 'info')
+              options.addStatus(`${nodeId} / ${name} 本地${label}（请求 ${result.requestId}），未发布 · ${sourceText}`, 'info')
             } catch (error) { options.addStatus(String(error), 'error') }
           } }
           items.push(item)
@@ -438,6 +445,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     options.projectPlanningAiRunning.value = true
     const approvals = bindApprovals(matchesRequest)
     options.projectPlanningAiRunRevision.value += 1
+    const runRevision = options.projectPlanningAiRunRevision.value
     try {
       await nextTick()
       if (!canPrepare()) return
@@ -454,7 +462,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         reviewBlueprintChanges: async ({ projectId, rootNodeId, commands }) => {
           const decision = await approvals.beforeFunctionCall({
             moduleId: 'projectPlanning', moduleInstanceId: projectId,
-            instanceId: String(options.projectPlanningAiRunRevision.value), toolName: BLUEPRINT_REVIEW,
+            instanceId: String(runRevision), toolName: BLUEPRINT_REVIEW,
             args: { projectId, rootNodeId, requirement: material.requirement, ...(attachmentRef ? { attachmentRef } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
           })
@@ -473,20 +481,24 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         },
       })
       if (!isPlanningCurrent()) return
+      const reportResult = (message: string, type: 'success' | 'warning') => {
+        const source = describeWorkflowSource(result.definitionSource)
+        reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · ${source}`, type)
+      }
       // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
       if (!matchesRequest()) {
         const change = project.readProjectPlanningInput().requirement !== material.requirement
           ? '当前需求已变化' : '当前附件已变化'
-        reportPlanning(result.savedBlueprint
+        reportResult(result.savedBlueprint
           ? `原需求的蓝图已确认保存，${change}。请核对已保存内容和当前材料，勿重复提交。`
           : `原需求的蓝图未确认保存，${change}。请先核对原提交状态，再确认新材料。`, 'warning')
         return
       }
       if (!result.savedBlueprint) {
-        reportPlanning('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
+        reportResult('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
         return
       }
-      reportPlanning('项目策划完成，项目蓝图已保存', 'success')
+      reportResult('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {
       if (isPlanningCurrent()) reportPlanning(`项目策划失败: ${String(error)}`, 'error')

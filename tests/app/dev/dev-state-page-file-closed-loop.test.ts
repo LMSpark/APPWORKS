@@ -1100,6 +1100,8 @@ describe('DevState 页面文件闭环', () => {
       expect(state.pageAiReview.value).toHaveLength(1)
       const review = state.pageAiReview.value[0]!
       expect(review).toMatchObject({requestId:'review',nodeId:'demo-node',name:'script.js',before:'original draft',proposed:'proposal'})
+      expect(review.sourceText).toContain('page-original')
+      expect(review.sourceText).toContain('pages')
       expect(tool.getFileText('script.js')).toBe('original draft')
       await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
       if (mode === 'modified') tool.setFileText('script.js','human')
@@ -1116,6 +1118,8 @@ describe('DevState 页面文件闭环', () => {
       }
       expect(state.pageAiReview.value).toHaveLength(0)
       review.decide('reject')
+      const decisions = state.statusMessages.value.filter(item => item.text.includes('请求 review') && item.text.includes('page-original'))
+      expect(decisions).toHaveLength(mode === 'stale' ? 0 : 1)
       const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'new draft' : 'original draft'
       expect(tool.getFileText('script.js')).toBe(expected)
       expect(pageFiles.upload).not.toHaveBeenCalled()

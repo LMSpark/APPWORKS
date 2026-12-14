@@ -8,8 +8,7 @@ import * as planningRunner from '@/services/project-planning/project-planning-ai
 import {buildProjectPlanningAgentInput} from '@/services/project-planning/project-planning-agent-workflow-binding'
 import {useDevState} from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import type {ProjectBlueprintTreeData, ProjectWorkspace} from '@spark-appworks/spark-project-model'
-import type {RuntimeNavigation} from '@spark-appworks/spark-app'
-import {refreshRoutes} from '@spark-appworks/spark-app'
+import {refreshRoutes, type RuntimeNavigation} from '@spark-appworks/spark-app'
 import {lowcodeHttp as http} from '@/platform-adapters/lowcode-http'
 import {getAppProjectBlueprintWorkspace} from '@/platform-adapters/project/project-shell'
 import {BlueprintOwnerLeaseIssuer} from '@/platform-adapters/project/blueprint-workspace/blueprint-owner-lease'
@@ -177,6 +176,7 @@ describe('DevState 页面文件闭环', () => {
         expect(state.planningFeedback.value?.text).toContain('未确认保存')
       }
       if (mode === 'saved') expect(state.planningFeedback.value?.type).toBe('success')
+      if (['saved', 'textOnly', 'savedAfterChange'].includes(mode)) expect(state.planningFeedback.value?.text).toContain('planning-original')
       if (mode.startsWith('attachment')) {
         expect(state.planningFeedback.value?.type).toBe('warning')
         expect(state.planningFeedback.value?.text).toContain('附件')

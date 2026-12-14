@@ -99,7 +99,7 @@ export const createDataSpaceRuntimeMock = async (importOriginal: ImportOriginal)
 export const createPageDesignWorkflowMock = async (importOriginal: ImportOriginal) => ({
   ...await importOriginal<typeof import('@/services/ai/agent-workflow-bindings')>(),
   activatePageDesignAgentWorkflow:async (options: {host: unknown}) => ({
-    host: await pageDesignWorkflow.activate(options), source: {sha256: 'page-original'},
+    host: await pageDesignWorkflow.activate(options), source: {directoryKey: 'pages', workflowId: 'page', designId: 'page', designSchema: 1, sha256: 'page-original'},
   }),
 })
 

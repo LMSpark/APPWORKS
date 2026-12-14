@@ -1200,7 +1200,7 @@ describe('tool and shared scenario editing owners',()=>{
     const review = vi.spyOn(state.pageAiReview, 'value', 'get')
     beforePublicationVersionRead.mockImplementation(async name => {
       if (name !== 'publication-manifest.json') return
-      review.mockReturnValue([{description:'工单',name:'script.js', nodeId:'orders-page-node', requestId:'review',
+      review.mockReturnValue([{sourceText:'测试定义',description:'工单',name:'script.js', nodeId:'orders-page-node', requestId:'review',
         before:'', proposed:'return 1', validation:'未执行', available:()=>true, readDraft:()=>'', decide:vi.fn()}])
       if (outcome === 'unknown') throw Error('lost manifest readback during review')
     })

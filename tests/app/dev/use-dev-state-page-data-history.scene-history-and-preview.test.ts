@@ -844,7 +844,7 @@ describe('tool and shared scenario editing owners',()=>{
      view.updateEditingValue(view.getPkKey(view.currentRow!)!,'text','console.log("unreviewed")')
      state.notifyExternalDataViewChanged()
      if(mode==='review'){
-      pending.mockImplementation(()=>reviewing.value?[{description:'工单',name:'script.js',nodeId:'orders-page-node',requestId:'review',
+      pending.mockImplementation(()=>reviewing.value?[{sourceText:'测试定义',description:'工单',name:'script.js',nodeId:'orders-page-node',requestId:'review',
        before:'',proposed:'return 1',validation:'未执行',available:()=>true,readDraft:()=>'',decide:vi.fn()}]:[])
       state.pageDesignAiRunning.value=false
      }

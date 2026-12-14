@@ -23,13 +23,15 @@
 
 ## 验收标准
 
+2026-12-14 第 352 批（02-01-02-01，本地验证）。[任职身份](../../src/views/features/organization/master-directory/ui/hr-record-maintenance.ts#L19)由原行键及人员、部门、岗位正式编号共同核对。[场景](../../config/pages/organization/hr-department-master/pagedata.json#L120)补齐列表和详情的原编号投影，部门列表仍可跨岗。人员、部门、岗位入口沿原查询检查详情与回读。[同名换人、换部门或换岗](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L650)不得核对成功，恢复原关系后只补读。关键字段隐藏时保留可见列表，不发详情查询。[撤销部门入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L695)后关闭任职编辑，保留原人员档案，旧按钮零提交。未核实服并发及有效期。
+
 2026-12-13 第五十九批（FR-17-01，1 批）核组织档案清空文本后的回读。缺失提交字段须保留待核，恢复明确空值后只补读，独立重开验证，累计一次提交。[岗位职责反例](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L426)改前误关窗口，改后保留核验并通过重开检查。
 
 2026-12-13 第八批（FR-17-02，DX-05，1 批）复核报表和监控的人员反查。核正式主键与业务引用分离、原值到显示姓名的对应。错误主键不得用于取名，保留业务列表，无业务写入。[报表反查用例](../../tests/runtime/application/report/report-creator-lookup.test.ts#L92)复现错误主键仍取名、文本与数字同号串名。改后拒绝错误模型，报表目录、版本及监控按未拆分原值匹配人员。历史映射仍由服务方确认。
 
 2026-12-13 第七批（第 17 包，FR-17-02，1 批）核应用负责人从候选到保存的正式人员 ID。原 rowid 和姓名不变但 ID 改指时，选择或保存均应被拒绝，保留原编辑且零提交。验证重新选择及正常关系回读。[负责人选择用例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L91)改前两处均失败。改后重复保存仍阻断，重新选择新人员后仅提交一次关系，正常分页选择可独立重开。跨应用来源及撤销仍按 G-07 验收。
 
-2026-12-13 第六批（第 17 包，FR-17-01，1 批）核岗位任职的原人员。范围含岗位任职列表与详情投影、原查询校验及回读测试。同名换人不得核对成功，原人恢复后只补读，整个过程仅提交一次。[岗位任职用例](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L333)覆盖详情前换人零提交、保存后换人拒绝确认、恢复原人员后补读和重开。服务端并发条件仍待验。
+2026-12-13 第六批（第 17 包，FR-17-01，1 批）核岗位任职的原人员。范围含岗位任职列表与详情投影、原查询校验及回读测试。同名换人不得核对成功，原人恢复后只补读，整个过程仅提交一次。[岗位任职用例](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L335)覆盖详情前换人零提交、保存后换人拒绝确认、恢复原人员后补读和重开。服务端并发条件仍待验。
 
 同名人员分属不同企业，修改一人任职后从获准应用重新选人并复查旧单据。
 

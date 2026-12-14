@@ -303,7 +303,9 @@ it('reads position appointments by the physical job reference and leaves the dep
     await vi.waitFor(() => expect(positionDialog()).toBeUndefined())
     openDepartmentRoster()
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('岗位乙人员'))
-    expect(JSON.stringify(f.http.reads.at(-1)?.data)).not.toContain('JobID')
+    const departmentQuery = f.http.reads.at(-1)?.data
+    expect(departmentQuery).toMatchObject({Table: [{Filter: {Type: 'and'}}]})
+    expect(JSON.stringify(departmentQuery)).not.toContain('"Field":"JobID"')
     expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })
@@ -614,7 +616,7 @@ it('reads department appointment records by the visible original number and name
     const requests = f.http.reads.filter(read => read.table === departmentRosterModel)
     expect(requests).toHaveLength(1)
     expect(requests[0]?.data).toMatchObject({Table: [{Name: departmentRosterModel, Fields: [
-      {Name: 'rowid'}, {Name: 'DepID'}, {Name: 'DepName'}, {Name: 'UserName'}, {Name: 'JobName'},
+      {Name: 'rowid'}, {Name: 'DepID'}, {Name: 'DepName'}, {Name: 'JobID'}, {Name: 'UserID'}, {Name: 'UserName'}, {Name: 'JobName'},
     ]}], PageParam: {index: 1, size: 20}})
     expect(JSON.stringify(requests[0]?.data)).toContain('D-101')
     expect(JSON.stringify(requests[0]?.data)).toContain('经营中心')
@@ -644,6 +646,71 @@ function seedSharedRosterAppointment(http: ApiBackend): void {
     DepID: 'D-101', DepName: '经营中心', JobName: '跨入口验收岗', JobID: 'JOB-X',
     JobRespon: '原样例职责', Memo: '原样例备注', lingma_sys_is_delete: 0})
 }
+
+const appointmentEntryKeys = [
+  ['department','UserID'], ['department','JobID'], ['personnel','DepID'], ['personnel','JobID'],
+] as const
+
+it.each(appointmentEntryKeys)('does not accept a same-name replacement from %s after %s changes during readback', async (entry, field) => {
+  const f = await open()
+  try {
+    seedSharedRosterAppointment(f.http)
+    await openRosterAppointment(f, entry)
+    const duty = await vi.waitFor(() => {
+      const input = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+      if (!input) throw Error('缺少任职职责')
+      return input
+    })
+    const original = f.http.records[departmentRosterModel]!.find(row => row['rowid'] === 'ROSTER-ORIGINAL')!
+    const previous = original[field]
+    await setEditorInput(duty, '任职变更复验')
+    f.http.beforeDefinitionRead = async model => {
+      if (model === departmentRosterModel && f.http.saves.length === 1) original[field] = 'OTHER'
+    }
+    ;(await appointmentButton('保存任职')).click()
+    await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('任职已保存，原记录回读未完成'))
+    expect(appointmentDialog()?.textContent).not.toContain('已保存并核对原任职')
+    delete f.http.beforeDefinitionRead
+    original[field] = previous
+    ;(await appointmentButton('核对原任职')).click()
+    await vi.waitFor(() => expect(appointmentDialog()?.textContent).toContain('已保存并核对原任职'))
+    expect(f.http.saves).toHaveLength(1)
+  } finally {f.wrapper.unmount()}
+})
+
+it.each(appointmentEntryKeys)('keeps the list but refuses appointment detail from %s when %s is hidden', async (entry, field) => {
+  const f = await open()
+  try {
+    seedSharedRosterAppointment(f.http)
+    f.http.hiddenFieldsById[departmentRosterModel] = {'ROSTER-ORIGINAL': [field]}
+    await openRosterAppointment(f, entry)
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('当前查询的原任职键不可读取或已失效'))
+    expect(departmentDialog()?.textContent).toContain('跨入口验收岗')
+    expect(appointmentDialog()).toBeUndefined()
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(1)
+    expect(f.http.saves).toEqual([])
+  } finally {f.wrapper.unmount()}
+})
+
+it('closes an open appointment editor when the personnel viewer loses the department entry', async () => {
+  const f = await open()
+  try {
+    seedSharedRosterAppointment(f.http)
+    await openRosterAppointment(f, 'personnel')
+    const save = await appointmentButton('保存任职')
+    const duty = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
+    if (!duty) throw Error('缺少任职职责')
+    await setEditorInput(duty, '未提交的职责')
+    expect(save.disabled).toBe(false)
+    await f.setDepartmentGrant(false)
+    await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
+    expect(departmentDialog()?.textContent).toContain('当前没有获准的部门任职读取入口')
+    expect(departmentDialog()?.textContent).toContain('P-KEY-B')
+    save.click()
+    await flushPromises()
+    expect(f.http.saves).toEqual([])
+  } finally {f.wrapper.unmount()}
+})
 
 it.each(['department', 'personnel'] as const)('opens, maintains and independently reopens the same roster appointment from %s', async entry => {
   const f = await open()

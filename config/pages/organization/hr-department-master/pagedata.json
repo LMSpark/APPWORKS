@@ -117,7 +117,7 @@
             ]}
           ]},
           "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "UserName", "JobName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "DepID", "DepName", "JobID", "UserID", "UserName", "JobName"]}
         },
         "byDepartmentAndJob": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
@@ -160,7 +160,7 @@
             ]}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["rowid", "DepID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
+            "fields": ["rowid", "DepID", "DepName", "JobID", "UserID", "UserName", "JobName", "JobRespon", "Memo"]}
         },
         "byPersonnelNumber": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 20,
@@ -169,7 +169,7 @@
             {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
           ]},
           "sortExpression": [{"field": "DepName", "direction": "asc"}, {"field": "rowid", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "DepName", "JobName"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["rowid", "UserID", "JobID", "DepID", "DepName", "JobName"]}
         },
         "byPersonnelAppointmentId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "page": 1, "pageSize": 2,
@@ -179,7 +179,7 @@
             {"field": "lingma_sys_is_delete", "operator": "eq", "value": 0}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["rowid", "UserID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
+            "fields": ["rowid", "UserID", "JobID", "DepID", "DepName", "UserName", "JobName", "JobRespon", "Memo"]}
         }
       }
     }

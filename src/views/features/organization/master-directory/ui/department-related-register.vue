@@ -28,6 +28,7 @@ import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/mast
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import PositionDetailDialog from '../../job-management/ui/position-detail-dialog.vue'
 import AppointmentRecordDetail from './appointment-record-detail.vue'
+import {appointmentIdentity} from './hr-record-maintenance'
 
 const generalPosition = (value: unknown): boolean => value === null || value === ''
 const rootParentCodes = new Set(['0', '000000', 'null', 'undefined'])
@@ -230,14 +231,7 @@ const appointmentDetail = props.runtimeSession && appointmentDetailKey ? useScop
       throw Error('原任职查询范围已失效')
     }
     assertCodeCheck()
-    // 同一岗位任职键可能换人，详情与保存后回读均须核原列表的人员编号。
-    const rowConditions: Record<string, string> = {DepID: code, DepName: name}
-    if (job) rowConditions['JobID'] = job
-    if (byPosition) {
-      const person = original['UserID']
-      if (typeof person !== 'string' || !person.trim()) throw Error('原岗位任职缺少人员编号')
-      rowConditions['UserID'] = person
-    }
+    const rowConditions = {...appointmentIdentity(original), DepID: code, DepName: name, ...(job ? {JobID: job} : {})}
     return {
       queryContext: {departmentCode: code, departmentName: name, ...(job ? {assignmentJobId: job} : {})},
       rowConditions,

@@ -15,6 +15,17 @@ export const departmentOrderEditor: OrganizationRecordEditorSpec = {
   saveLabel: '保存部门排序', readbackLabel: '核对部门排序', readbackFailure: '排序已保存，原部门回读未完成', cancelLabel: '取消',
 }
 
+/** 任职行键不变时人员、机构或岗位仍可能被替换；详情和回读都须匹配列表原关系。 */
+export function appointmentIdentity(row: Readonly<Record<string, unknown>>): Record<string, string> {
+  const conditions: Record<string, string> = {}
+  for (const field of ['UserID', 'DepID', 'JobID']) {
+    const value = row[field]
+    if (typeof value !== 'string' || !value.trim() || value !== value.trim()) throw Error('任职缺少有效的人员、机构或岗位编号')
+    conditions[field] = value
+  }
+  return conditions
+}
+
 export const appointmentRecordEditor = (viewId: string): OrganizationRecordEditorSpec => ({
   title: '任职详情', recordName: '原任职', modelName: 'Base_User_DJ', viewId, primaryKey: 'rowid',
   identifiers: [{name: 'UserName', label: '登记人员'}, {name: 'DepName', label: '登记机构'}, {name: 'JobName', label: '登记岗位'}],

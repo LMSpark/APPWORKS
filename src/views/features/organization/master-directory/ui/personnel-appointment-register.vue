@@ -26,6 +26,7 @@ import {getVuePageEntry, matchesLegacyVueTarget} from '@/registries/vue-page-reg
 import {assertMasterDataRelationPage} from '@/views/features/shared/runtime/master-data-relationship-page'
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import AppointmentRecordDetail from './appointment-record-detail.vue'
+import {appointmentIdentity} from './hr-record-maintenance'
 
 const props = defineProps<{detailKey: string}>()
 const {sparkConsume, sparkProvide, sparkRemove} = useSparkComponent({type: 'personnel-appointment-register'})
@@ -71,12 +72,12 @@ const canRead = computed(() => !invalidated.value && Boolean(grantedProject.valu
 const appointmentDetail = useScopedRecordDetail({
   host: {ready, session: runtimeSession, viewKey: computed(() => appointmentKey)},
   detailKey: appointmentDetailKey, keyParameter: 'appointmentRecordId', primaryKey: 'rowid', recordName: '任职',
-  readScope(list) {
+  readScope(list, original) {
     if (!assertCurrentRead || typeof personnelNumber !== 'string' || list.queryContext['personnelNumber'] !== personnelNumber) {
       throw Error('原人员任职查询范围已失效')
     }
     assertCurrentRead()
-    return {queryContext: {personnelNumber}, rowConditions: {UserID: personnelNumber}}
+    return {queryContext: {personnelNumber}, rowConditions: {...appointmentIdentity(original), UserID: personnelNumber}}
   },
 })
 const actions: RToolbarProps = {children: [{type: 'r-button', props: {dataViewKey: appointmentKey,

@@ -44,23 +44,9 @@
 
 import type { Plugin, ResolvedConfig } from 'vite'
 import { existsSync, statSync } from 'node:fs'
-import { resolve, basename } from 'node:path'
+import { resolve, basename, relative } from 'node:path'
 import { globSync } from 'glob'
-import { toKebabCase } from '@spark-appworks/vite-plugin-spark-catalog'
-
-/* -----------------------------------------------------------------------------
- * 简单日志工具
- * -------------------------------------------------------------------------- */
-
-function createLogger(namespace: string) {
-  const prefix = `[${namespace}]`
-  return {
-    info: (...args: any[]) => console.log(prefix, ...args),
-    warn: (...args: any[]) => console.warn(prefix, ...args),
-    error: (...args: any[]) => console.error(prefix, ...args),
-    debug: (...args: any[]) => console.debug(prefix, ...args)
-  }
-}
+import { createLogger, normalizePath, toKebabCase } from '@spark-appworks/vite-plugin-spark-catalog'
 
 const logger = createLogger('SparkComponentsPlugin')
 
@@ -254,7 +240,6 @@ function generateRegisterStatement(componentName: string, strategy: LoadStrategy
 class ComponentAnalyzer {
   private config: Required<SparkComponentsPluginOptions>
   private viteConfig: ResolvedConfig | null = null
-  private components: ComponentRegistrationEntry[] = []
 
   constructor(options: SparkComponentsPluginOptions) {
     this.config = { ...DEFAULT_OPTIONS, ...options }
@@ -277,6 +262,7 @@ class ComponentAnalyzer {
 
     const root = this.viteConfig.root
     const components: ComponentRegistrationEntry[] = []
+    const sources = new Map<string, string>()
 
     logger.info('🔍 开始扫描组件...')
 
@@ -289,7 +275,7 @@ class ComponentAnalyzer {
       })
 
       if (this.config.verbose) {
-        logger.debug(`  模式 ${pattern} 匹配到 ${files.length} 个文件`)
+        logger.info(`  模式 ${pattern} 匹配到 ${files.length} 个文件`)
       }
 
       for (const file of files) {
@@ -309,6 +295,15 @@ class ComponentAnalyzer {
           continue
         }
 
+        // 同一来源可被多个 glob 命中；不同来源不能靠加载次序决定公共名称。
+        const previous = sources.get(componentName)
+        if (previous === absolutePath) continue
+        if (previous !== undefined) {
+          const paths = [previous, absolutePath].map(path => normalizePath(relative(root, path))).sort()
+          throw new Error(`组件名冲突 ${componentName}: ${paths.join(' / ')}`)
+        }
+        sources.set(componentName, absolutePath)
+
         // 获取文件大小
         const stats = statSync(absolutePath)
         const sizeKB = stats.size / 1024
@@ -317,7 +312,7 @@ class ComponentAnalyzer {
         const strategy = this.determineStrategy(fileName, sizeKB, file)
 
         // 生成路径（相对于 root，用于 import 语句）
-        const importPath = './' + file.replace(/\\/g, '/')
+        const importPath = `./${normalizePath(file)}`
 
         // 生成导入和注册语句
         const importStatement = generateImportStatement(componentName, importPath, strategy)
@@ -344,8 +339,6 @@ class ComponentAnalyzer {
       return a.strategy === 'sync' ? -1 : 1
     })
 
-    this.components = components
-
     // 统计信息
     const syncCount  = components.filter(c => c.strategy === 'sync').length
     const asyncCount = components.filter(c => c.strategy === 'async').length
@@ -354,7 +347,7 @@ class ComponentAnalyzer {
 
     if (this.config.verbose) {
       components.forEach(c => {
-        logger.debug(`  ${c.strategy === 'sync' ? '📦' : '⏳'} ${c.name} (${c.size} KB)`)
+        logger.info(`  ${c.strategy === 'sync' ? '📦' : '⏳'} ${c.name} (${c.size} KB)`)
       })
     }
 
@@ -399,10 +392,10 @@ class ComponentAnalyzer {
   generateCode(): string {
     // 确保在每次生成前都执行一次扫描，这样即便某些组件被删除或者
     // HMR 未能触发也能保持最新状态。
-    this.scan()
+    const components = this.scan()
 
-    const syncComponents = this.components.filter(c => c.strategy === 'sync')
-    const asyncComponents = this.components.filter(c => c.strategy === 'async')
+    const syncComponents = components.filter(c => c.strategy === 'sync')
+    const asyncComponents = components.filter(c => c.strategy === 'async')
 
     const code = `/**
  * SPARK 组件自动注册代码
@@ -411,7 +404,7 @@ class ComponentAnalyzer {
  * ⚠️ 请勿手动修改，所有更改将在下次构建时被覆盖
  *
  * 生成时间: ${new Date().toISOString()}
- * 组件总数: ${this.components.length} (同步: ${syncComponents.length}, 异步: ${asyncComponents.length})
+ * 组件总数: ${components.length} (同步: ${syncComponents.length}, 异步: ${asyncComponents.length})
  */
 
 import { Spark } from '@spark-appworks/spark-component'
@@ -451,7 +444,7 @@ ${syncComponents.map(c => c.registerStatement).join('\n')}
 ${asyncComponents.map(c => c.registerStatement).join('\n')}
 
   return {
-    total: ${this.components.length},
+    total: ${components.length},
     sync: ${syncComponents.length},
     async: ${asyncComponents.length},
     components: registry.getAll()
@@ -471,11 +464,12 @@ export default registerComponents
    * 生成类型声明虚拟模块代码
    */
   generateTypes(): string {
-    const componentNames = this.components
+    const componentNames = this.scan()
       .map(c => `'${c.name}'`)
       .join(' | ')
 
     return `import type { App } from 'vue'
+import type { ComponentDefinition } from '@spark-appworks/spark-component'
 
 export type ComponentName = ${componentNames || 'string'}
 
@@ -483,7 +477,7 @@ export type ComponentStats = {
   total: number
   sync: number
   async: number
-  components: Map<string, Component>
+  components: ReadonlyMap<string, ComponentDefinition>
 }
 
 export function registerComponents(app?: App): ComponentStats
@@ -503,8 +497,8 @@ export function sparkComponentsPlugin(
   const analyzer = new ComponentAnalyzer(options)
   const config = { ...DEFAULT_OPTIONS, ...options }
   const virtualModuleId = config.virtualModuleId
-  const resolvedVirtualModuleId = '\0' + virtualModuleId
-  const resolvedVirtualTypeModuleId = '\0' + virtualModuleId + '.d.ts'
+  const resolvedVirtualModuleId = `\0${virtualModuleId}`
+  const resolvedVirtualTypeModuleId = `${resolvedVirtualModuleId}.d.ts`
 
   return {
     name: 'vite-plugin-spark-components',
@@ -526,7 +520,7 @@ export function sparkComponentsPlugin(
       if (id === virtualModuleId) {
         return resolvedVirtualModuleId
       }
-      if (id === virtualModuleId + '.d.ts') {
+      if (id === `${virtualModuleId}.d.ts`) {
         return resolvedVirtualTypeModuleId
       }
       return null
@@ -556,7 +550,8 @@ export function sparkComponentsPlugin(
         logger.debug('🔄 检测到组件变更或删除，重新扫描...')
         analyzer.scan()
 
-        const modules = [server.moduleGraph.getModuleById(resolvedVirtualModuleId)].filter(Boolean)
+        const modules = [resolvedVirtualModuleId, resolvedVirtualTypeModuleId]
+          .map(id => server.moduleGraph.getModuleById(id)).filter(Boolean)
 
         for (const mod of modules) {
           if (mod) server.moduleGraph.invalidateModule(mod)

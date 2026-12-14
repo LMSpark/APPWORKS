@@ -31,12 +31,14 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [05-01-03-02-01](#05-01-03-02-01) 登记能力 | 构建侧选扫描范围并命名，运行侧注册渲染器。[vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 305](../../tools/vite-plugin-spark-components.ts#L305)、[register-renderers.ts 245](../../packages/spark-component/src/components/register-renderers.ts#L245) | 验证复用 | 构建命中不能证明目录和运行组件一致 | 逐项核扫描、排除、重名、注册与指南，人工和 AI 选用同版组件 |
+| [05-01-03-02-01](#05-01-03-02-01) 登记能力 | 构建侧选扫描范围并命名，运行侧注册渲染器。[vite.config.ts 148](../../vite.config.ts#L148)、[vite-plugin-spark-components.ts 291](../../tools/vite-plugin-spark-components.ts#L291)、[register-renderers.ts 245](../../packages/spark-component/src/components/register-renderers.ts#L245) | 验证复用 | 构建命中不能证明目录和运行组件一致 | 逐项核扫描、排除、重名、注册与指南，人工和 AI 选用同版组件 |
 | [05-01-03-02-02](#05-01-03-02-02) 实例与视图 | 有视图键解析、本次调用查视图和表格消费。[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230)、[runtime-page.ts 342](../../packages/spark-project-model/src/page/runtime-page.ts#L342)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 验证复用 | 缺场景、重名视图及跨实例引用需联验 | 让两个页面同时绑定同名视图，错键拒绝，编辑只影响原实例 |
 | [05-01-03-02-03](#05-01-03-02-03) 展示与输入 | 行许可、字段访问和文本输入有实际消费者。[row-permission.ts 45](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L45)、[useFieldPermission.ts 93](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L93)、[FieldText.vue 56](../../packages/spark-component/src/components/fields/data-components/text/FieldText/FieldText.vue#L56) | 核定合同 | 缺授权结果与显式空授权的行为需正式确认 | 按字段逐项验隐藏、脱敏、只读、必填和写入，禁止自行扩大许可 |
 | [05-01-03-02-04](#05-01-03-02-04) 事件与销毁 | 表格捕获选择，按钮调用处理函数，运行实例可释放。[RendererTable.vue 623](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L623)、[RendererButton.vue 255](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L255)、[runtime-page.ts 384](../../packages/spark-project-model/src/page/runtime-page.ts#L384) | 验证复用 | 异步确认后原目标可能变化 | 触发行与当前行设为不同对象，确认时切行或销毁，核零误提交 |
 
 ## 验收标准
+
+2026-12-15 第 429 批（05-01-03-02-01，本地验证）。[扫描器](../../tools/vite-plugin-spark-components.ts#L299)对同一来源去重，异源同名按序报双方路径。注册模块与类型模块各自重新扫描，统计表声明与运行只读定义表一致。[反例](../../tests/app/config/spark-components-loading.test.ts#L17)先见两次注册，修后仅一次，另验排除、冲突和移除后恢复。当前扫描 302 个唯一名称（同步 119、异步 183），注册与类型顺序一致。113 个内置类型均命中 ClassModel，FieldTreeNodeSummary 为 TreeNodeSummary.vue 的导出别名。扫描名与内置类型仅四个同名，内置先注册，自动扫描按已有登记跳过。扫描数不代表正式可选能力数。
 
 2026-12-14 第 248 批（05-01-03-02-04，本地验证）。[按钮作用域](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L86)释放后停止旧动作反馈与续接，保留页面有效性检查和原视图已发请求。[配置转换](../../packages/spark-component/src/page/actions/node-to-descriptor.ts#L145)接收 then 的静态消息及类型。[同页双按钮](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1177)复现旧按钮仍提示与存活按钮丢失消息，修复后分别验证刷新、消息两条链。[事件注销](../../packages/spark-component/src/components/containers/runtime/useDataViewEventBridge.ts#L452)的逐监听器复核见[第 249 批](05-02-interaction.md#验收标准)。
 

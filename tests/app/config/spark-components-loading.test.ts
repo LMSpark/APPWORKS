@@ -14,6 +14,47 @@ afterEach(async () => {
 })
 
 describe('SPARK component loading strategy', () => {
+  it('deduplicates overlapping scans and rejects competing sources before emitting code or types', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'spark-components-loading-'))
+    temporaryRoots.push(root)
+    await mkdir(join(root, 'src', 'other'), {recursive: true})
+    await mkdir(join(root, 'src', 'excluded'))
+    const source = '<template><div /></template>'
+    await writeFile(join(root, 'src', 'OrderCard.vue'), source)
+    await writeFile(join(root, 'src', 'excluded', 'order-card.vue'), source)
+    const server = await createServer({
+      configFile: false, root, logLevel: 'silent',
+      server: {middlewareMode: true, watch: null},
+      plugins: [sparkComponentsPlugin({
+        patterns: ['./src/**/*.vue', 'src/*.vue'],
+        exclude: ['**/excluded/**'],
+      })],
+    })
+    try {
+      const load = async (name: string) => {
+        const resolved = await server.pluginContainer.resolveId(name)
+        if (!resolved) throw new Error(name)
+        return server.pluginContainer.load(resolved.id)
+      }
+      const id = 'virtual:spark-components'
+      const code = await load(id)
+      if (typeof code !== 'string') throw new Error(id)
+      expect(code.match(/registry\.register\('order-card'/gu)).toHaveLength(1)
+      expect(code).toContain('total: 1')
+      expect(code).not.toContain('excluded')
+      expect(await load(`${id}.d.ts`)).toContain("type ComponentName = 'order-card'\n")
+      expect(await load(`${id}.d.ts`)).toContain('ReadonlyMap<string, ComponentDefinition>')
+      await writeFile(join(root, 'src', 'other', 'order_card.vue'), source)
+      for (const module of [`${id}.d.ts`, id]) {
+        await expect(load(module)).rejects.toThrow(/order-card.*src\/OrderCard\.vue.*src\/other\/order_card\.vue/u)
+      }
+      await rm(join(root, 'src', 'other', 'order_card.vue'))
+      expect(await load(id)).toContain('total: 1')
+    } finally {
+      await server.close()
+    }
+  })
+
   it.each([
     { label: 'configured view prefix', asyncPathPrefixes: [...APPWORKS_ASYNC_COMPONENT_PATHS] },
     { label: 'normalized view prefix', asyncPathPrefixes: ['./src\\views\\'] },

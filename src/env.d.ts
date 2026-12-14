@@ -11,7 +11,8 @@ declare module '*.vue' {
  * 由 vite-plugin-spark-components 在构建时生成
  */
 declare module 'virtual:spark-components' {
-  import type { App, Component } from 'vue'
+  import type { App } from 'vue'
+  import type { ComponentDefinition } from '@spark-appworks/spark-component'
 
   /**
    * 组件名称（kebab-case）
@@ -29,7 +30,7 @@ declare module 'virtual:spark-components' {
     /** 异步加载组件数量 */
     async: number
     /** 所有组件的 Map */
-    components: Map<string, Component>}
+    components: ReadonlyMap<string, ComponentDefinition>}
 
   /**
    * 注册所有组件到 SPARK Registry

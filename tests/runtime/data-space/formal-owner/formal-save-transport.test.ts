@@ -6,6 +6,42 @@ import { DataSpaceFixtureHttpClient, activeApi, connectedScenario, connectedView
 const savePath = '/api/DataOperation/BatchTableOperateRequestByCRUD'
 
 describe('formal database save transport ownership', () => {
+  it.each([true, false])('protects the original attempt of a released instance (already sent=%s)', async sent => {
+    const http = new DataSpaceFixtureHttpClient()
+    const items = ['ROW-1', 'ROW-2'].map(rowid => ({
+      rowid, salary: 100, lingma_sys_key: `proof-${rowid}`, lingma_sys_params: {r: ['salary'], e: ['salary'], d: true},
+    }))
+    http.result = {primaryKeyField: 'rowid', data: {Items: items, Count: items.length}}
+    const first = connectedView(http), second = connectedView(http, false)
+    let release = () => {}
+    try {
+      second.view.bindQueryExecutor(first.executor)
+      await first.view.loadFromServer()
+      await second.view.loadFromServer()
+      first.view.updateEditingValue('ROW-1', 'salary', 120)
+      second.view.updateEditingValue(sent ? 'ROW-1' : 'ROW-2', 'salary', 130)
+      http.saveGate = new Promise<void>(resolve => {release = resolve})
+      const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+      http.saveError = new Error('original response lost')
+      const original = first.ds.saveChanges().catch(error => error)
+      await started
+      const queued = second.ds.saveChanges().catch(error => error)
+      await vi.waitFor(() => expect(second.view.mutating).toBe(true))
+      if (sent) first.ds.destroy()
+      else second.ds.destroy()
+      release()
+      await original
+      const failure = await queued
+      expect(http.saveRequests).toHaveLength(1)
+      expect(failure).toBeInstanceOf(Error)
+      expect(failure).toMatchObject({message: expect.stringContaining(sent ? 'SPARK_SAVE_OTHER_RECEIPT_PENDING' : 'DATA_VIEW_SAVE_STALE')})
+    } finally {
+      release()
+      first.ds.destroy()
+      second.ds.destroy()
+    }
+  })
+
   it('keeps both staged records editable when same-domain automatic renewal rejects before batch transport', async () => {
     const http = new DataSpaceFixtureHttpClient()
     const {api, ds, view, second} = connectedScenario(http)

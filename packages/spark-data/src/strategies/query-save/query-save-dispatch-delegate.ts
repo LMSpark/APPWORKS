@@ -195,9 +195,12 @@ export class QuerySaveDispatchDelegate {
       }
       const {view} = target
       const hasChanges = capture.added.length + capture.changed.length + capture.deleted.length > 0
-      const assertSourceCurrent = !recovering && hasChanges
-        ? view.dataTable?.formalSaveGuard?.(view)
-        : undefined
+      // 同一资源可能排队到实例释放之后。只拦截尚未派发的新写入，原次核验由原 owner 继续负责。
+      const assertModel = !recovering && hasChanges ? view.dataTable?.formalSaveGuard?.(view) : undefined
+      const assertSourceCurrent = !recovering && hasChanges ? () => {
+        if (view.destroyed || view.dataSet?.destroyed) throw new Error('DATA_VIEW_SAVE_STALE: 保存派发前原视图已释放')
+        assertModel?.()
+      } : undefined
       return {view, capture, assertSourceCurrent}
     })
     for (const { view, capture } of captures) this.host.resolve(view).validation.validateQuerySaveColumns(capture)

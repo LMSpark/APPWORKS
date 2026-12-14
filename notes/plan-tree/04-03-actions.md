@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-14 第 336 批（04-03-03，本地验证）。[保存派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L198)在正式数据库写入排队后复核原视图与数据集，释放后未发的写入停止。[两种释放时序](../../tests/runtime/data-space/formal-owner/formal-save-transport.test.ts#L9)均只发一次。原请求已发且丢失响应时，同一运行 owner 下另一实例同键写入仍被拒绝。跨会话查原次仍需服务合同。
+
 2026-12-14 第 335 批（04-03-03，本地验证）。[通用保存](../../packages/spark-component/src/page/actions/action-data.ts#L849)对已确认新增但原行权限未回读的视图提示待回读，停止成功续接。无未确认保存时再次操作只按原视图恢复权限，不顺带提交新编辑。[目标捕获](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L82)防止确认期间恢复转成写入。[退出与重试](../../tests/runtime/page/save-dataset-recovery.test.ts#L76)核一次新增、失败再读、保留新编辑和解除退出限制。未验跨会话接续或实服。
 
 2026-12-14 第 334 批（04-03-03，本地验证）。[渠道回执](../../src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-pairing-reader.ts#L22)、[原办理候选](../../src/views/features/application/smart-bid/authoring/model/review/submission/content-channel-receipt-candidates.ts#L21)和[截止记录](../../src/views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-record-reader.ts#L17)只接收声明的完整回查范围，附加筛选或父级条件不能缩小候选集。[同对象两笔办理](../../tests/app/features/application/smart-bid/domain/content/review/submission/content-channel-receipt-pairing-reader.test.ts#L76)保留待配对，按办理号重读后唯一匹配 B，变更过滤后拒用旧结果。未验真实渠道。

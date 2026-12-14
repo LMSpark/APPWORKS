@@ -445,7 +445,7 @@ async function navigationFixture(value: unknown, visibility = 'visible') {
   }}})
   const view = ds.getView('Users','default')!
   const table = new DataSpaceQueryTable(identity)
-  const rows = [{id:1,name:'Charlie'},{id:42,name:value}].map(row=>({...row,lingma_sys_params:{
+  const rows = [{id:1,name:'Charlie'},{id:42,...(visibility === 'omitted' ? {} : {name:value})}].map(row=>({...row,lingma_sys_params:{
     r:[],e:[],d:false,h:visibility === 'hidden' ? ['name'] : [],m:visibility === 'masked' ? ['name'] : [],
   }}))
   view.bindQueryExecutor({executeQuery:async()=>new DataSpaceQueryContext({identity,scope:'nav',readScope:()=> 'nav',
@@ -857,6 +857,36 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
 
 
 describe('host command result views', () => {
+  it.each(['stable','hidden','masked','changed','late','missing','unselected','prompt','omitted','null'])(
+    'keeps host command field arguments on the original readable query across %s', async mode => {
+      const value = mode === 'null' ? null : 'Bob'
+      const {ds,view,ctx,service} = await navigationFixture(value,mode)
+      try {
+        const row = view.rows[1]!
+        const apply = vi.fn()
+        const invokeHostCommand = vi.fn(async () => {
+          if (mode === 'late') row['name'] = 'changed'
+          return {apply}
+        })
+        service.showConfirm = async () => {
+          if (mode === 'changed') row['name'] = 'changed'
+          return true
+        }
+        service.showPrompt = async () => {row['name'] = 'changed'; return 'yes'}
+        const command = {action:'host-command' as const,command:'ticket.assign',
+          input:{fields:[{$row:mode === 'missing' ? 'absent' : 'name'}]},resultMethod:'apply',
+          methodArgs:[{$row:'name'}],...(mode === 'prompt' ? {prompt:{message:'confirm'}} : {})}
+        await executeActionDescriptor({action:'confirm',message:'go',onConfirm:command,
+          ...(mode === 'unselected' ? {onCancel:{action:'host-command' as const,command:'other',input:{$row:'absent'}}} : {})},
+        {...ctx,invokeHostCommand},{scope:{row}})
+        if (['stable','unselected','null','late'].includes(mode)) {
+          expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.assign',{fields:[value]})
+        } else expect(invokeHostCommand).not.toHaveBeenCalled()
+        if (['stable','unselected','null'].includes(mode)) expect(apply).toHaveBeenCalledExactlyOnceWith(value)
+        else expect(apply).not.toHaveBeenCalled()
+      } finally {ds.destroy()}
+    })
+
   it.each(['replace', 'key', 'view', 'scope', 'current'])('checks the triggering row across confirmation: %s', async change => {
     const rows = [{ id: 1, name: 'A' }, { id: 2, name: 'B' }]
     const original = createInlineDataSet('Ticket', rows).getView('Ticket', 'default')!

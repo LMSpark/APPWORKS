@@ -34,6 +34,7 @@ import type {
   ShowAlertAction,
   NavigateAction,
   OpenAction,
+  HostCommandAction,
 } from './action-types'
 import { isCancellableControl, type CancellableControl } from '../../components/containers/support/interactionControl.js'
 import { Logger,isRecord } from '@spark-appworks/spark-utils'
@@ -255,7 +256,7 @@ type ChainOptions = ActionExecutionOptions & {
   confirmedTargets?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
   confirmedSaves?: ReadonlyMap<ActionDescriptor, ReturnType<typeof captureSaveAction>>
   confirmedNavigation?: ReadonlyMap<NavigateAction, () => DataRow | null>
-  confirmedRow?: () => void
+  confirmedRows?: ReadonlyMap<HostCommandAction, () => void>
   confirmedQuery?: Readonly<Record<string, unknown>>
 }
 
@@ -316,12 +317,10 @@ async function runActionDescriptor(
       next.confirmedTargets = captured.targets
       next.confirmedNavigation = captured.navigation
       next.confirmedSaves = captured.saves
+      next.confirmedRows = captured.hostRows
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
-    }
-    if (descriptor.action === 'confirm' && !next.confirmedRow && scope?.row) {
-      next.confirmedRow = captureHostRow(ctx, scope)
     }
     const completed = await dispatchAction({ descriptor, ctx, options: next })
     if (!completed || ctx.isCurrent?.() === false) return false
@@ -539,11 +538,11 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       collectHostCommandRouteKeys(descriptor.input,routeKeys)
       collectHostCommandRouteKeys(descriptor.methodArgs,routeKeys)
       const routeSnapshot=Object.fromEntries(Array.from(routeKeys).map(key=>[key,querySnapshotSource[key]]))
-      const checkRow = usesHostRow(descriptor.input) || usesHostRow(descriptor.methodArgs)
-        ? options.confirmedRow ?? captureHostRow(ctx, scope) : undefined
+      const checkRow = options.confirmedRows ? options.confirmedRows.get(descriptor) : captureHostRow(descriptor, ctx, scope)
+      if (!checkRow) throw Error('host-command 原行已失效')
       const assertInputsCurrent=()=>{
        if (ctx.getPageInputs?.() !== pageInputs) throw Error('host-command 页面参数已失效')
-       checkRow?.()
+       checkRow()
        const current=ctx.getRouteQuery?.()??{}
        for(const [key,value] of Object.entries(routeSnapshot)) {
         if(!sameRouteValue(current[key], value))throw Error('host-command 路由输入已失效')
@@ -573,6 +572,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         ? result['assertCurrent'] : undefined
       if(typeof assertCurrent==='function')Reflect.apply(assertCurrent,result,[])
       if(descriptor.resultMethod) {
+       assertInputsCurrent()
        result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
        if (ctx.isCurrent?.() === false) return false
        assertInputsCurrent()
@@ -641,21 +641,47 @@ function sameRouteValue(current: unknown, original: unknown): boolean {
     && original.every((value, index) => current[index] === value)
 }
 
-function usesHostRow(value: unknown): boolean {
-  if (Array.isArray(value)) return value.some(usesHostRow)
-  if (!isRecord(value) || typeof value['$route'] === 'string') return false
-  return value['$rowKey'] === true || value['$row'] === true || typeof value['$row'] === 'string'
-    || Object.values(value).some(usesHostRow)
+const hostKey = Symbol('rowKey')
+const hostObject = Symbol('row')
+
+// 取值标记的优先级与参数解析相同。整行是宿主核对原对象所需的引用。
+function hostRowReferences(action: HostCommandAction) {
+  const refs: Array<string | typeof hostKey | typeof hostObject> = []
+  function collect(value: unknown): void {
+    if (Array.isArray(value)) {
+      value.forEach(collect)
+      return
+    }
+    if (!isRecord(value) || Object.hasOwn(value, '$pageInput') || typeof value['$route'] === 'string') return
+    if (value['$rowKey'] === true) refs.push(hostKey)
+    else if (value['$row'] === true) refs.push(hostObject)
+    else if (typeof value['$row'] === 'string') refs.push(value['$row'])
+    else if (value['$prompt'] !== true) Object.values(value).forEach(collect)
+  }
+  collect(action.input)
+  collect(action.methodArgs)
+  return refs
 }
 
-// 只核触发行及所属视图。当前行可独立移动，同键重查不能沿用旧确认。
-function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined): () => void {
+// 按分支保留原查询，未选分支不可阻断正常命令。
+function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+  const refs = hostRowReferences(action)
+  const checkReferences = () => {
+    const current = hostRowReferences(action)
+    if (refs.length !== current.length || refs.some((ref, i) => ref !== current[i])) throw Error('host-command 行参数已变化')
+  }
+  if (!refs.length) return checkReferences
   const row = scope?.row
   const view = ctx.getDataSource?.()
   const fields = view?.effectivePkFields ?? []
   const values = fields.map(field => row?.[field])
   const key = row && view && !view.destroyed ? view.getPkKey(row) : undefined
+  const names = [...new Set(refs.filter((ref): ref is string => typeof ref === 'string'))]
+  if (row && names.some(name => !Object.hasOwn(row, name))) throw Error('host-command 原行字段缺失')
+  const checkFields = names.length && row && view ? view.captureReadRow(row, names) : undefined
   return () => {
+    checkReferences()
+    checkFields?.()
     if (!row || scope.row !== row || !view || view.destroyed || ctx.getDataSource?.() !== view
       || key === undefined || view.getPkKey(row) !== key) throw Error('host-command 原行已失效')
     const current = view.effectivePkFields
@@ -669,6 +695,7 @@ function captureHostRow(ctx: ActionExecutionContext, scope: ActionExecutionScope
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
 function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
   const saves = new Map<ActionDescriptor, ReturnType<typeof captureSaveAction>>()
+  const hostRows = new Map<HostCommandAction, () => void>()
   const navigation = new Map<NavigateAction, () => DataRow | null>()
   const {scope} = options
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
@@ -679,6 +706,10 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'confirm') {
       capture(action.onConfirm)
       capture(action.onCancel)
+    }
+    if (action.action === 'host-command') {
+      try { hostRows.set(action, captureHostRow(action,ctx,scope)) }
+      catch { /* 缺少原字段证明的分支选中后拒绝派发。 */ }
     }
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }
@@ -759,5 +790,5 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     capture(action.then)
   }
   capture(root)
-  return {targets,navigation,saves}
+  return {targets,navigation,saves,hostRows}
 }

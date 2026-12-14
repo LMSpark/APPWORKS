@@ -415,6 +415,8 @@ export function isActionDescriptor(value: unknown): value is ActionDescriptor {
  * 从而保持执行器框架无关性并支持懒解析。
  */
 export type ActionExecutionContext = {
+  /** 只解析发起页唯一的命名弹窗或抽屉。 */
+  resolveOverlay?: (name: string) => {open(): void; isVisible(): boolean} | null
   /** 页面实例的当次加载是否仍有效。失效后停止未执行的分支及旧提示。 */
   isCurrent?: () => boolean
   /** 事件触发时固定当前标签的激活期，避免切回后旧分支重新生效。 */

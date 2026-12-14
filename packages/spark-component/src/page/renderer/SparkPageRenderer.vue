@@ -40,6 +40,7 @@ import { Logger, isCallable } from '@spark-appworks/spark-utils'
 import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-project-model'
 import type { PageRoute } from '../../runtime'
 import { PAGE_RUNTIME, PAGE_SERVICE, PAGE_HOST_COMMAND, PAGE_HOST_COMMAND_READY, PAGE_INPUTS, PAGE_ROUTE_QUERY, PAGE_PERMISSION_MODE, MODULE_CONTEXT, CSS_SCOPE } from '../../core/capability-keys'
+import { resolvePageOverlay } from '../context/page-component-registry'
 import { useRendererSetup } from './useRendererSetup'
 import { useCssScope } from './useCssScope'
 import { compileFunctions } from '../createSandbox'
@@ -344,6 +345,7 @@ async function loadConfig():Promise<void> {
   children.value=buildPageChildren(getSparkNodeChildren(nodeTree.root.children),{callFunc,callBeforeRender,actionCtx:{
    getDataSet(scenarioId:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.getDataSet(scenarioId) ?? null},
    resolveView(binding:string){if(!current())throw new Error('PAGE_RUNTIME_STALE');return runtime.resolveView(binding) ?? null},
+   resolveOverlay:name=>current()?resolvePageOverlay(componentRegistry,name):null,
    captureEvent(){
     const initial=activation
     const valid=()=>initial!==undefined && initial===activation && current()

@@ -237,13 +237,11 @@ async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> 
   }
 }
 
-/**
- * 触发自定义 DOM 事件 `spark:open`，通知监听容器（Drawer/Dialog）打开指定 target。
- * 采用冒泡事件而非能力调用，避免执行器与具体容器实例直接耦合。
- */
-function executeOpen(desc: OpenAction): void {
-  const event = new CustomEvent('spark:open', { detail: { target: desc.target }, bubbles: true })
-  document.dispatchEvent(event)
+// 首次确认前固定同名实例。确认中卸载、重挂或目标更名都不能接管本次动作。
+function captureOverlay(desc: OpenAction, ctx: ActionExecutionContext) {
+  const name = desc.target
+  const api = ctx.resolveOverlay?.(name)
+  return () => !!api && desc.target === name && ctx.resolveOverlay?.(name) === api
 }
 
 const logger = Logger('action-executor')
@@ -492,9 +490,15 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       return executeAlert(descriptor, ctx)
     case 'navigate':
       return executeNavigate({ desc: descriptor, ctx, options })
-    case 'open':
-      executeOpen(descriptor)
-      return true
+    case 'open': {
+      if (options.confirmedTargets && !options.confirmedTargets.get(descriptor)?.(null)) return false
+      const name = descriptor.target
+      const api = ctx.resolveOverlay?.(name)
+      if (!api) return false
+      api.open()
+      return ctx.isCurrent?.() !== false && descriptor.target === name
+        && ctx.resolveOverlay?.(name) === api && api.isVisible() === true
+    }
     case 'set-field': {
       const {dataSource} = resolveActionDataCapabilities(descriptor.dataViewKey, ctx)
       if (options.confirmedTargets && !options.confirmedTargets.get(descriptor)?.(dataSource)) {
@@ -718,6 +722,9 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     if (action.action === 'host-command') {
       try { hostRows.set(action, captureHostRow(action,ctx,scope)) }
       catch { /* 缺少原字段证明的分支选中后拒绝派发。 */ }
+    }
+    if (action.action === 'open') {
+      targets.set(action, captureOverlay(action,ctx))
     }
     if (action.action === 'navigate') {
       try { navigation.set(action, captureNavigation({desc:action,ctx,options})) }

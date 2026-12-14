@@ -23,7 +23,7 @@ import {
   PAGE_COMPONENT_REGISTRY,
 } from '@spark-appworks/spark-component'
 import type { SparkEventEmitter } from '@spark-appworks/spark-data'
-import { createPageComponentRegistry } from '../../page/context/page-component-registry'
+import { createPageComponentRegistry, resolvePageOverlay } from '../../page/context/page-component-registry'
 
 function isStringCapability(value: unknown): value is string {
   return typeof value === 'string'
@@ -347,3 +347,22 @@ describe('Capability system integration', () => {
   })
 })
 
+it('requires a unique named overlay with a matching registered visibility API',()=>{
+  const registry=createPageComponentRegistry()
+  const api={open:vi.fn(),isVisible:()=>true}
+  const dialog={type:'r-dialog',id:'one',props:{name:'detail'}}
+  registry.registerInstance(dialog)
+  expect(resolvePageOverlay(registry,'detail')).toBeNull()
+  registry.registerApi({...dialog,api})
+  expect(resolvePageOverlay(registry,'detail')).toBe(api)
+  expect(resolvePageOverlay(registry,'one')).toBeNull()
+  registry.registerInstance({...dialog,id:'two',type:'r-drawer'})
+  expect(resolvePageOverlay(registry,'detail')).toBeNull()
+  registry.unregisterInstance('two')
+  registry.registerApi({...dialog,type:'r-table',api})
+  expect(resolvePageOverlay(registry,'detail')).toBeNull()
+  registry.registerApi({...dialog,api:{open:api.open}})
+  expect(resolvePageOverlay(registry,'detail')).toBeNull()
+  registry.unregisterInstance('one')
+  expect(resolvePageOverlay(registry,'detail')).toBeNull()
+})

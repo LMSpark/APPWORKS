@@ -821,6 +821,8 @@ export type SparkVisibilityEventProps = {
  * 适用于 dialog、drawer 这类公开显隐生命周期事件的容器组件。
  */
 export type SparkVisibilityContainerProps = SparkVisibilityEventProps & {
+  /** 本页 open 动作的目标名，弹窗与抽屉之间也须唯一。 */
+  name?: string
   /**
      * 跨框架显隐配置值。
      *

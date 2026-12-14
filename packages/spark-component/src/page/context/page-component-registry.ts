@@ -82,3 +82,16 @@ export function createPageComponentRegistry(): PageComponentRegistry {
     getApisByType,
   }
 }
+
+/** 从同页登记的实例和 API 双向核对，禁止按标题、首个实例或其他组件的同名方法打开。 */
+export function resolvePageOverlay(registry: PageComponentRegistry, name: string) {
+  if (typeof name !== 'string' || name.length === 0 || name.trim() !== name) return null
+  const matches = registry.listInstances().filter(item =>
+    (item.type === 'r-dialog' || item.type === 'r-drawer') && item.props?.['name'] === name)
+  const [target] = matches
+  if (!target || matches.length !== 1) return null
+  const api = registry.listApis(target.type).find(entry => entry.id === target.id)?.api
+  if (api === null || typeof api !== 'object' || !('open' in api) || typeof api.open !== 'function'
+    || !('isVisible' in api) || typeof api.isVisible !== 'function') return null
+  return registry.getApi<{open(): void; isVisible(): boolean}>(target.id)
+}

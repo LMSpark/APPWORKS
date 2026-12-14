@@ -1,7 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {SparkData} from '@spark-appworks/spark-data'
+import {SparkData, DataSet, buildRuntimeDataSetPlan} from '@spark-appworks/spark-data'
 import {
   PageRuntimePool,
   type RuntimePageNavigationReceipt,
@@ -283,6 +283,44 @@ it.each([
     if (!first.destroyed) first.destroy()
     if (!second.destroyed) second.destroy()
   }
+})
+
+it.each(['valid','digest','file','binding','version','revision'])('checks all embedded plans before any scenario load: %s', async mode => {
+  const ids = ['SCENE','EXTRA']
+  const base = await proof('release-3', () => {}, ids)
+  const dataset = await Promise.all(ids.map(async scenarioId => {
+    const plan = buildRuntimeDataSetPlan({scenarioId, space:{rowid:scenarioId, Name:scenarioId},
+      models:[],fields:[],relations:[],scenarioConfig:{scenarioId,schemaVersion:2,tables:{},resourceRelations:[]}})
+    const text = JSON.stringify(plan)
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+    const sha256 = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    const extra = scenarioId === 'EXTRA'
+    return {scenarioId, fileName: extra && mode === 'file' ? 'SCENE.dataset.json' : `${scenarioId}.dataset.json`,
+      text: extra && mode === 'digest' ? 'changed' : text, sha256, sourceRevision: extra && mode === 'revision' ? 'other' : plan.contentHash,
+      ...(extra && mode === 'binding' ? {} : {modelBindingSha256:'a'.repeat(64)}),
+      ...(extra && mode === 'version' ? {} : {modelBindingVersion:2 as const})}
+  }))
+  const publication = {...base,manifest:{schemaVersion:3 as const,pageId:'TOOL',sourceRevision:'release-3',
+    scenarioIds:ids,files:base.manifest.files,dataset}}
+  const loadScenario = vi.fn<NonNullable<PageRuntimePoolOptions['loadScenario']>>(async command => {
+    if (!command.dataset?.text) throw Error('missing embedded plan')
+    return DataSet.fromRuntimeDataSetPlan(command.dataset.text)
+  })
+  const {pool,runtime} = await openTool({resolvePagePublication:async () => publication,loadScenario},'?additionalScenarioIds=EXTRA')
+  try {
+    if (mode === 'valid') {
+      await runtime.load()
+      expect(loadScenario).toHaveBeenCalledTimes(2)
+      for (const [command] of loadScenario.mock.calls) {
+        expect(command.dataset).toEqual(dataset.find(item => item.scenarioId === command.scenarioId))
+        expect(runtime.getDataSet(command.scenarioId)?.scenarioId).toBe(command.scenarioId)
+      }
+    } else {
+      await expect(runtime.load()).rejects.toThrow(/PAGE_PUBLICATION/)
+      expect(loadScenario).not.toHaveBeenCalled()
+      expect(runtime.isLoaded).toBe(false)
+    }
+  } finally {pool.disposePageRuntimes()}
 })
 
 it('checks the reloaded publication without waiting for a previous generation notice', async () => {

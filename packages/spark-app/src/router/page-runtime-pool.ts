@@ -15,7 +15,7 @@ import {
   type PageFileReader,
   type PageRuntimeSource,
 } from '@spark-appworks/spark-project-model'
-import type { DataSet } from '@spark-appworks/spark-data'
+import { parseRuntimeDataSetPlanFile, type DataSet } from '@spark-appworks/spark-data'
 import type { RuntimeNavigation, RuntimeNavigationItem } from '../navigation/runtime-navigation'
 
 /** 为一次页面调用装配指定应用中的一个场景；应用身份由请求层校验。 */
@@ -592,12 +592,26 @@ export class PageRuntimePool {
               if ((manifest.schemaVersion === 3) !== (typeof snapshot.text === 'string')) {
                 throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset 原文与发布清单版本不一致')
               }
-              nextDataset.set(scenarioId, snapshot)
+              const captured = Object.freeze({...snapshot})
+              if (manifest.schemaVersion === 3 && (captured.fileName !== `${scenarioId}.dataset.json`
+                || captured.modelBindingVersion !== 2 || typeof captured.modelBindingSha256 !== 'string'
+                || !/^[a-f0-9]{64}$/.test(captured.modelBindingSha256))) {
+                throw new Error(`PAGE_PUBLICATION_MANIFEST_CONFLICT: ${scenarioId} Dataset 文件身份或执行证明无效`)
+              }
+              nextDataset.set(scenarioId, captured)
             } else {
               const snapshot = manifest.pagedata.find(item => item.scenarioId === scenarioId)
               if (!snapshot) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${scenarioId} pagedata proof`)
               nextPagedata.set(scenarioId, snapshot)
               await this.proofText(snapshot.text, snapshot.sha256, `${scenarioId}/pagedata.json`)
+            }
+          }
+          // 伴随场景也须先通过正文校验，避免其他场景提前查询正式资源。
+          for (const snapshot of nextDataset.values()) {
+            if (snapshot.text === undefined) continue
+            await this.proofText(snapshot.text, snapshot.sha256, snapshot.fileName)
+            if (parseRuntimeDataSetPlanFile(snapshot.text, snapshot.scenarioId).contentHash !== snapshot.sourceRevision) {
+              throw new Error(`PAGE_PUBLICATION_PROOF_CONFLICT: ${snapshot.fileName} 来源修订不一致`)
             }
           }
         }

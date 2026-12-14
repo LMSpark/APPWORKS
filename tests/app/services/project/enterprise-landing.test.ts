@@ -598,7 +598,8 @@ it('does not submit a default application when a newer navigation is still on th
 
 it.each(['changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
-  'clear-retired', 'clear-conflict', 'unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
+  'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
+  'unknown-next-login','unknown-next-hidden','unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -609,21 +610,25 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
   const clearing = mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}'
     : mode === 'explicit-empty-config' ? null : '{}'}]
-  const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
-    modelBinding:{modelId:'ENT-MODEL',modelName:model},
-    columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
-    views:{default:{autoLoad:false},tenantEnterprise:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}},
-  }}})
-  const formal=ds.getView('enterpriseRows','tenantEnterprise')
-  if(!formal)throw Error('Missing formal enterprise fixture view')
-  const runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'CATALOG',headers:{}})})
-  runtime.bindModelView(formal,{id:'ENT-MODEL',name:model,metaName:model,sourceName:model,
-    sourceId:'DATABASE',sourceType:'table',primaryKey:'rowid',businessMain:false,raw:{},
-    fields:['rowid','ent_config'].map(name=>({id:name,modelId:'ENT-MODEL',name,canonicalName:name,
-      type:'varchar',description:name,primaryKey:name==='rowid',output:true,computed:false,order:0,orderType:'',raw:{}})),
-  })
-  vi.mocked(loadLowcodeEnterpriseCatalog).mockResolvedValueOnce(ds)
-  vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
+  function bindCatalog() {
+    const ds=DataSet.fromJson({scenarioId:'ENT-SCENE',tables:{enterpriseRows:{
+      modelBinding:{modelId:'ENT-MODEL',modelName:model},
+      columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'ent_config',type:'string'}],
+      views:{default:{autoLoad:false},tenantEnterprise:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}},
+    }}})
+    const formal=ds.getView('enterpriseRows','tenantEnterprise')
+    if(!formal)throw Error('Missing formal enterprise fixture view')
+    const runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'CATALOG',headers:{}})})
+    runtime.bindModelView(formal,{id:'ENT-MODEL',name:model,metaName:model,sourceName:model,
+      sourceId:'DATABASE',sourceType:'table',primaryKey:'rowid',businessMain:false,raw:{},
+      fields:['rowid','ent_config'].map(name=>({id:name,modelId:'ENT-MODEL',name,canonicalName:name,
+        type:'varchar',description:name,primaryKey:name==='rowid',output:true,computed:false,order:0,orderType:'',raw:{}})),
+    })
+    vi.mocked(loadLowcodeEnterpriseCatalog).mockResolvedValueOnce(ds)
+    vi.mocked(getFormalModelView).mockReturnValueOnce(formal)
+    return {ds, formal}
+  }
+  const {ds, formal} = bindCatalog()
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
     if (mode === 'changed-landing-target' || mode === 'changed-reference-target') {
@@ -695,7 +700,7 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
         expect(JSON.parse(value)).toEqual({registerAudit: true, policy: {length: 12}})
         expect(backend.reads).toHaveLength(3)
       }
-    } else if (mode === 'unknown-confirmed' || mode === 'unknown-different-config' || mode === 'unknown-changed-login') {
+    } else if (mode.startsWith('unknown-')) {
       backend.failAfterWrite = true
       await expect(config.save('APP-A')).rejects.toThrow()
       expect(config.recoveryAction).toBe('receipt')
@@ -711,6 +716,39 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
         expect(backend.saves).toHaveLength(1)
         return
       }
+      if (mode === 'unknown-target') {
+        const verify = vi.spyOn(ds,'verifySaveJournalAndRead')
+        formal.queryContext = {enterpriseId:'ENT-2'}
+        await expect(config.verifyOriginalSave()).rejects.toThrow('查询目标已变化')
+        expect(verify).not.toHaveBeenCalled()
+        expect(config.recoveryAction).toBe('receipt')
+        formal.queryContext = {enterpriseId:id}
+        // 切回相同企业键不能恢复原查询身份。相同配置不证明失效查询的原请求终态。
+        await expect(config.verifyOriginalSave()).rejects.toMatchObject({
+          cause:expect.objectContaining({message:expect.stringContaining('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED')}),
+        })
+        expect(config.recoveryAction).toBe('receipt')
+        expect(config.blocksDeparture).toBe(true)
+        await expect(config.save('APP-A')).rejects.toThrow('上一次企业配置尚未保存或确认')
+        expect(backend.saves).toHaveLength(1)
+        return
+      }
+      if (['unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection'].includes(mode)) {
+        const journal = ds.saveJournal
+        const rejected = mode === 'unknown-wrong-rejection'
+        const reads = backend.reads.length
+        vi.spyOn(ds,'verifySaveJournalAndRead').mockResolvedValueOnce({
+          journal:{...journal,batchId:mode === 'unknown-batch' ? 'another' : journal.batchId,
+            completed:mode !== 'unknown-incomplete', views:[{...journal.views[0]!,
+              ids:rejected ? ['ENT-2'] : [id], owner:mode === 'unknown-owner' ? 'command' : 'database',
+              completed:true,state:rejected ? 'not-applied' : 'applied',confirmedCount:rejected ? 0 : 1}]},
+          settlement:rejected ? 'not-applied' : 'confirmed',draftCleanup:'untouched',journalReleased:false,readbacks:[],
+        })
+        await expect(config.verifyOriginalSave()).rejects.toThrow('原默认项目提交仍未确认')
+        expect(config.recoveryAction).toBe('receipt')
+        expect(config.blocksDeparture).toBe(true)
+        expect(backend.reads).toHaveLength(reads)
+      }
       if (mode === 'unknown-different-config') {
         backend.records[model] = [{rowid: id, ent_config: '{"defaultApplicationId":"APP-A","registerAudit":true}'}]
         await expect(config.verifyOriginalSave()).rejects.toThrow()
@@ -723,6 +761,20 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
       expect(config.blocksDeparture).toBe(false)
       expect(config.applicationId).toBe('APP-A')
       expect(backend.saves).toHaveLength(1)
+      if (mode === 'unknown-next-login' || mode === 'unknown-next-hidden') {
+        state.sessionRevision++
+        const hidden = mode === 'unknown-next-hidden'
+        if (hidden) state.applications = []
+        const before = backend.reads.length
+        const next = bindCatalog()
+        const {router} = await land()
+        expect(next.ds).not.toBe(ds)
+        expect(next.ds.destroyed).toBe(true)
+        expect(backend.reads).toHaveLength(before + (hidden ? 1 : 2))
+        expect(router.currentRoute.value.path).toBe(hidden ? catalogPath : '/apps/APP-A/home')
+        expect(state.messages).toEqual(hidden ? ['warning:企业默认应用不在当前可见应用中，已进入应用列表'] : [])
+        expect(backend.saves).toHaveLength(1)
+      }
     } else if (mode === 'confirmed-readback-retry') {
       const stop = ds.setSaveCompletionHandler(() => {
         backend.beforeDefinitionRead = async () => {throw Error('企业读取临时失败')}

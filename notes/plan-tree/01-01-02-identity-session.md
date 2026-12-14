@@ -23,7 +23,7 @@
 
 ## 验收标准
 
-2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L273)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L225)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L327)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
+2026-12-14 第 350 批（01-01-02-01，本地验证）。[企业落点](../../src/services/tenant/enterprise-landing.ts#L284)进入应用列表前由[路由守卫](../../src/services/project/navigation/project-navigation-guard.ts#L225)捕获即将提交的导航次序，仅原会话、原次导航报告结果。后发同址导航不继承旧提示，换会话或后发导航后的异常不触发重新登录。[落点反例](../../tests/app/services/project/enterprise-landing.test.ts#L327)保留本次异常反馈，[守卫复验](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1335)验证同址两次提交的归属。未验实服。
 
 2026-12-14 第 256 批（01-01-02-01，单企业浏览器烟测）。在主仓 `b13250b2b89b9b02c3c136f8ca83386c21fe66f5` 用 Edge 新浏览器上下文打开 [登录页](../../src/views/platform/LoginView.vue)，本地 Vite 通过同源代理访问已配置的服务。目录中指定企业唯一匹配，手动登录进入应用路由，主区域可见。刷新后完整路由和非空显示名一致，仍可见应用列表。从用户菜单[退出](../../src/App.vue#L412)后到[公共首页](../../config/navigation/vue-pages.json#L7)，刷新仍为首页且无原用户菜单。显示名只用于界面对照。未验证服务端会话撤销、原注册决定、第二企业隔离或线上部署版本。
 

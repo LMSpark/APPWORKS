@@ -97,10 +97,14 @@ export class EnterpriseDefaultApplication {
     return this.saving || this.recovery?.kind === 'receipt' || this.view.hasUnconfirmedSave
   }
 
-  private async refreshApplicationId(): Promise<string> {
+  /** 回执核验与配置回读均限定在保存时的企业。 */
+  private assertOriginalEnterprise(): void {
     this.assertCurrent()
-    // 查询前固定内部事务的原企业，不能先读取另一个管理目标再丢弃结果。
     if (this.view.queryContext['enterpriseId'] !== this.recordId) throw Error('本企业配置查询目标已变化')
+  }
+
+  private async refreshApplicationId(): Promise<string> {
+    this.assertOriginalEnterprise()
     const result = await this.view.requestRefresh({defer: false})
     this.assertCurrent()
     if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '企业配置读取未完成')
@@ -115,8 +119,9 @@ export class EnterpriseDefaultApplication {
   }
 
   private assertWritableConfig(): void {
-    if (!this.writable) throw Error('无权修改企业配置')
+    this.assertCurrent()
     if (this.view.hasEditingChanges() || this.recoveryAction) throw Error('上一次企业配置尚未保存或确认')
+    if (!this.writable) throw Error('无权修改企业配置')
   }
 
   /** 停用或删除前按本企业原键重新读取，保留原配置和未结算操作。 */
@@ -133,13 +138,14 @@ export class EnterpriseDefaultApplication {
   }
 
   /** 按办理时所见旧值重新读取同一企业，并在新快照上只编辑默认项目成员。 */
-  async save(applicationId: string | null, expectedApplicationId = this.applicationId): Promise<void> {
+  async save(applicationId: string | null, expectedApplicationId?: string): Promise<void> {
     if (this.saving) throw new Error('本企业默认项目正在保存')
     this.assertWritableConfig()
+    const expected = expectedApplicationId ?? this.applicationId
     this.saving = true
     try {
       const currentApplicationId = await this.refreshApplicationId()
-      if (currentApplicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
+      if (currentApplicationId !== expected) throw Error('默认项目已变化，请按当前配置重新办理')
       const assertConfig = this.view.captureReadResult()
       if (applicationId !== null) {
         assertDefaultApplicationTarget(applicationId)
@@ -150,7 +156,7 @@ export class EnterpriseDefaultApplication {
         if (issue) throw Error(issue.setting)
       }
       assertConfig()
-      if (this.applicationId !== expectedApplicationId) throw Error('默认项目已变化，请按当前配置重新办理')
+      if (this.applicationId !== expected) throw Error('默认项目已变化，请按当前配置重新办理')
       this.assertWritableConfig()
       const desired = applicationId ?? ''
       if (currentApplicationId === desired) return
@@ -175,7 +181,7 @@ export class EnterpriseDefaultApplication {
 
   private originalJournalRow(journal: DataSetSaveJournal): DataSetSaveJournal['views'][number] | undefined {
     const item = journal.views[0]
-    if (journal.views.length === 1 && item?.tableName === this.view.tableName && item.viewId === this.view.viewId
+    if (journal.views.length === 1 && item?.owner === 'database' && item.tableName === this.view.tableName && item.viewId === this.view.viewId
       && item.ids.length === 1 && item.ids[0] === this.recordId) return item
     return undefined
   }
@@ -189,16 +195,21 @@ export class EnterpriseDefaultApplication {
     this.saving = true
     try {
       if (recovery.kind === 'receipt') {
+        this.assertOriginalEnterprise()
         const result = await this.dataSet.verifySaveJournalAndRead({batchId: recovery.batchId,
           receiptViews: [this.view], readbackViews: [], discardNotApplied: true})
         this.assertCurrent()
         const original = this.originalJournalRow(result.journal)
-        if (result.settlement === 'not-applied') {
+        if (result.journal.batchId !== recovery.batchId || !original) {
+          throw new Error('原默认项目提交仍未确认，回执与原批次或企业不符')
+        }
+        if (result.settlement === 'not-applied' && original.state === 'not-applied' && original.confirmedCount === 0) {
           this.recovery = null
           throw new Error(result.cleanupError ? '原默认项目提交未应用，原草稿已保留' : '原默认项目提交未应用',
             {cause: result.cleanupError ?? result.releaseError})
         }
-        if (result.settlement !== 'confirmed' || original?.state !== 'applied' || original.confirmedCount !== 1) {
+        if (result.settlement !== 'confirmed' || !result.journal.completed || !original.completed
+          || original.state !== 'applied' || original.confirmedCount !== 1) {
           throw new Error('原默认项目提交仍未确认，请继续只读核验', {cause: result.verificationError})
         }
         this.recovery = {kind: 'readback', desired: recovery.desired}

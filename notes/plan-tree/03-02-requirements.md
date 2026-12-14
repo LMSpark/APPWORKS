@@ -49,15 +49,17 @@
 
 ## 验收标准
 
+2026-12-14 第 368 批（本地验证）。[策划输入](../../src/services/project-planning/project-planning-ai-runner.ts#L303)在派发前、确认回读后逐节点核对原应用。首次装载复用模型校验。应用不符时派发前零写入，已确认保存则保留回执、拒绝覆盖编辑器且不重发。见[四项反例](../../tests/app/services/project-planning-ai-runner.test.ts#L371)。
+
 2026-12-14 第 270 批（03-02-02，本地验证）。多行更新在[暂存前](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview.ts#L468)核对原查询和所有目标的后续编辑，预检结果仅限原工作区使用一次。[七项用例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L226)覆盖重新查询、后续人工编辑、复制、跨工作区、重复暂存及正常更新和混合保存。
 
 2026-12-14 第 269 批（03-02-02，本地验证）。单叶、多叶、混合新增均由[原树更新命令](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L32)传入原名称、需求及目标字段。[重载预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-node-form.ts#L129)在编辑前拒绝原值变化、字段增减或目标值不符。[DataView 五例](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L264)覆盖合法差异和四项拒绝，拒绝时无暂存及保存请求。
 
-2026-12-14 第 268 批（03-02-02，本地验证）。[工作区投影](../../src/services/project-planning/project-planning-ai-runner.ts#L302)按本次命令核对改名和需求，未改字段仍以原输入为准。正式记录已保存但投影过期时保留原回执，拒绝覆盖工作区。[单叶六例](../../tests/app/services/project-planning-ai-runner.test.ts#L313)覆盖两项合法变更、两项过期投影和两项并发改动。
+2026-12-14 第 268 批（03-02-02，本地验证）。[工作区投影](../../src/services/project-planning/project-planning-ai-runner.ts#L309)按本次命令核对改名和需求，未改字段仍以原输入为准。正式记录已保存但投影过期时保留原回执，拒绝覆盖工作区。[单叶六例](../../tests/app/services/project-planning-ai-runner.test.ts#L313)覆盖两项合法变更、两项过期投影和两项并发改动。
 
-2026-12-14 第 267 批（03-02-02，本地验证）。新增、混合、更新、移动均传递[同次回读](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L70)，[原输入核对](../../src/services/project-planning/project-planning-ai-runner.ts#L284)只放行该节点已核验的更新字段。其他需求、标题、类型或附件变化时保留原保存结果，停止覆盖工作区。[并发用例](../../tests/app/services/project-planning-ai-runner.test.ts#L371)核对一次派发和原结果。
+2026-12-14 第 267 批（03-02-02，本地验证）。新增、混合、更新、移动均传递[同次回读](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L70)，[原输入核对](../../src/services/project-planning/project-planning-ai-runner.ts#L290)只放行该节点已核验的更新字段。其他需求、标题、类型或附件变化时保留原保存结果，停止覆盖工作区。[并发用例](../../tests/app/services/project-planning-ai-runner.test.ts#L371)核对一次派发和原结果。
 
-2026-12-14 第 266 批（03-02-02，本地验证）。[派发前比对](../../src/services/project-planning/project-planning-ai-runner.ts#L284)原入选节点与当前完整树，需求、标题、附件或类型变化即拒绝旧候选，要求重新生成。已发命令允许本次合法改名和需求更新，仍核原场景。[运行用例](../../tests/app/services/project-planning-ai-runner.test.ts#L371)验证四种变化均零派发。未验实服。
+2026-12-14 第 266 批（03-02-02，本地验证）。[派发前比对](../../src/services/project-planning/project-planning-ai-runner.ts#L290)原入选节点与当前完整树，需求、标题、附件或类型变化即拒绝旧候选，要求重新生成。已发命令允许本次合法改名和需求更新，仍核原场景。[运行用例](../../tests/app/services/project-planning-ai-runner.test.ts#L371)验证四种变化均零派发。未验实服。
 
 2026-12-14 第 265 批（03-02-01、02，本地验证）。[文档策划返回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L488)重核原需求，变化后停止旧工具进度提示，保留新需求与窗口。已保存时提示核差异，未确认时先查原提交。[两种迟到回执](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L103)均不计当前需求完成。未证明跨会话原修订存证。
 

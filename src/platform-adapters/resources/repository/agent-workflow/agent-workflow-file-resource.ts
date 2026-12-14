@@ -6,7 +6,7 @@
  */
 import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {LowcodeDesignFileUpload, LowcodeFileDirectory, LowcodeFileEntry, LowcodeFileLocator} from '@/platform-adapters/api'
-import {equalBytes} from './agent-workflow-shared'
+import {assertDefinitionIdentity, equalBytes} from './agent-workflow-shared'
 
 export const AGENT_WORKFLOW_FILE_TABLE = 'AgentWorkflowFiles'
 export const AGENT_WORKFLOW_FILE_RESOURCE_ID = 'agent-workflow-files'
@@ -188,6 +188,10 @@ export class AgentWorkflowFileCommit {
       }
       return this.verifyPending(command.context, pending)
     }
+    if (command.fileName === 'definition.json') {
+      const design = await this.readText(command.workflowId, 'design.json')
+      assertDefinitionIdentity(design, command.content)
+    }
     const locator = this.locator(command.workflowId, command.fileName)
     const baseline = await this.#api.readTextFile(locator)
     this.#assertCurrent()
@@ -217,8 +221,7 @@ export class AgentWorkflowFileCommit {
       return
     }
     if (equalBytes(bytes, new TextEncoder().encode(pending.baseline))) {
-      this.#pending.delete(context)
-      throw new Error('AGENT_WORKFLOW_FILE_NOT_APPLIED: 原上传未应用，保留 DataView 草稿')
+      throw new Error('AGENT_WORKFLOW_FILE_UNKNOWN: 当前文件与旧基线相同，原上传仍未确认，保留待核验状态')
     }
     throw new Error('AGENT_WORKFLOW_FILE_CONFLICT: 原上传与基线均不匹配，待核验状态保留')
   }

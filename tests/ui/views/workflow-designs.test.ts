@@ -1,3 +1,4 @@
+import {buildPublishedWorkflowContent} from '@/services/workflow-design-definition'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
@@ -741,11 +742,27 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(uploads()).toEqual([])
   })
 
+  it('retains an invalid manual Definition without uploading or reporting success', async () => {
+    const wrapper = await mountPage(), owner = mocks.owner()
+    if (!owner) throw new Error('missing owner')
+    await button(wrapper, 'Definition').trigger('click')
+    await flushPromises()
+    owner.definitionView.updateEditingValue('alpha', 'content', '{"user":"pending"}')
+    await flushPromises()
+    await button(wrapper, '保存 Definition').trigger('click')
+    await flushPromises()
+    expect(uploads()).toEqual([])
+    expect(owner.definitionView.getEditingRow('alpha')?.['content']).toBe('{"user":"pending"}')
+    expect(mocks.message.error).toHaveBeenCalledWith(expect.stringContaining('Invalid agent workflow definition'))
+    expect(mocks.message.success).not.toHaveBeenCalledWith('definition.json 已保存')
+  })
+
   it('rechecks uncertainty when a discard confirmation resolves after a failed save', async () => {
+    usePublishableDesign()
     const wrapper = await mountPage(), owner = mocks.owner()
     if (!owner) throw new Error('missing owner')
     await button(wrapper, 'Definition').trigger('click'); await flushPromises()
-    await owner.definitionView.editRowById('alpha', {content: '{"user":"pending"}'})
+    await owner.definitionView.editRowById('alpha', {content: buildPublishedWorkflowContent(mocks.files.get('design.json') ?? '')})
     let confirm: ((value: string) => void) | undefined
     mocks.messageBox.confirm.mockImplementationOnce(() => new Promise<string>(resolve => {confirm = resolve}))
     const leaving = mocks.leave(); await flushPromises()
@@ -831,10 +848,11 @@ describe('WorkflowDesigns on design projection DataViews', () => {
   })
 
   it('keeps the Definition dialog open when its save becomes unknown while confirming close', async () => {
+    usePublishableDesign()
     const wrapper = await mountPage(), owner = mocks.owner()
     if (!owner) throw new Error('missing owner')
     await button(wrapper, 'Definition').trigger('click'); await flushPromises()
-    await owner.definitionView.editRowById('alpha', {content: '{"user":"pending"}'})
+    await owner.definitionView.editRowById('alpha', {content: buildPublishedWorkflowContent(mocks.files.get('design.json') ?? '')})
     let confirm: ((value: string) => void) | undefined
     mocks.messageBox.confirm.mockImplementationOnce(() => new Promise<string>(resolve => {confirm = resolve}))
     await button(wrapper, '关闭').trigger('click'); await flushPromises()

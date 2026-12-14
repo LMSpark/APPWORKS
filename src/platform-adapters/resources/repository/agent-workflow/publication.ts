@@ -3,15 +3,13 @@
  * 职责：为缺失的 Agent 工作流 definition.json 提供非覆盖首发命令和原 attempt 核验。
  * 边界：已有 Definition 的更新仍由原文件 DataView 负责；本命令只消费已保存设计的精确快照。
  */
-import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler'
 import {AGENT_WORKFLOW_SCENARIO} from './creation'
 import {agentWorkflowDirectory, agentWorkflowId} from './agent-workflow-file-resource'
-import {equalBytes} from './agent-workflow-shared'
+import {assertDefinitionIdentity, equalBytes} from './agent-workflow-shared'
 
 export const AGENT_WORKFLOW_PUBLICATION_TABLE = 'AgentWorkflowPublication'
 export const AGENT_WORKFLOW_PUBLICATION_RESOURCE = 'agent-workflow-publication'
@@ -24,18 +22,6 @@ type Input = Readonly<{
   assertCurrent: () => void
 }>
 type Attempt = Readonly<{row: DataRow; customPath: string; designContent: string; definitionContent: string}>
-
-function assertDefinitionIdentity(designText: string, definitionText: string): void {
-  let design: unknown, definition: unknown
-  try {design = JSON.parse(designText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 已保存设计不是有效 JSON', {cause: error})}
-  try {definition = JSON.parse(definitionText)} catch (error) {throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 派生 Definition 不是有效 JSON', {cause: error})}
-  assertAgentWorkflowDefinition(definition)
-  if (!isRecord(design) || !isRecord(design['workflow'])
-    || definition.workflowId !== design['workflow']['id'] || definition.source.designId !== design['id']
-    || definition.source.designVersion !== design['version'] || definition.source.designKind !== design['kind']) {
-    throw new Error('AGENT_WORKFLOW_PUBLICATION_INPUT: 设计和 Definition 的工作流身份不一致')
-  }
-}
 
 function unknown(cause: unknown): Error {
   return Object.assign(new Error(`AGENT_WORKFLOW_PUBLICATION_UNKNOWN: 首次发布结果尚未确认（${cause instanceof Error ? cause.message : String(cause)}）`, {cause}),

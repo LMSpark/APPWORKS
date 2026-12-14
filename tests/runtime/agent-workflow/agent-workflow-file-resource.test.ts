@@ -1,3 +1,5 @@
+import designTemplate from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json'
+import definitionTemplate from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
 import {DataSet, RequestState, type DataRow} from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import type {LowcodeDesignApi, LowcodeDesignFileUpload} from '@/platform-adapters/api'
@@ -35,6 +37,9 @@ function fixture() {
   for (const view of table.viewList) view.bindQueryExecutor(resource, {resource: {resourceType: 'file', resourceId: AGENT_WORKFLOW_FILE_RESOURCE_ID}})
   return {api, dataSet, resource, stale: () => {current = false}}
 }
+
+const savedDesign = JSON.stringify(designTemplate)
+const manualText = JSON.stringify(definitionTemplate)
 
 describe('Agent Workflow file DataView resource', () => {
   it('lists directory entries through the resource DataView with read-only query grants', async () => {
@@ -235,20 +240,44 @@ describe('Agent Workflow file DataView save contract', () => {
     } finally {dataSet.destroy()}
   })
 
+  it.each(['invalid', 'foreign', 'missing', 'schema'])('keeps the manual Definition draft without uploading (%s)', async mode => {
+    const content = mode === 'invalid' ? '{}' : manualText
+    const {fileUpload, dataSet} = writableFixture({readText: async input => {
+      if (input.fileName === 'definition.json') return '{"old":true}'
+      if (mode === 'missing') throw Error('design unavailable')
+      if (mode === 'schema') return JSON.stringify({...designTemplate, version: 2})
+      return mode === 'foreign' ? savedDesign.replaceAll(designTemplate.id, 'other') : savedDesign
+    }})
+    const view = dataSet.getView(AGENT_WORKFLOW_FILE_TABLE, 'definition')!
+    view.queryContext = {workflowId: 'agent-workflow-alpha'}
+    try {
+      await view.requestRefresh()
+      const id = view.getPkKey(view.rows[0]!)!
+      await view.editRowById(id, {content})
+      await expect(dataSet.saveChanges({views: [{tableName: AGENT_WORKFLOW_FILE_TABLE, viewId: 'definition', ids: [id]}]}))
+        .rejects.toThrow(/工作流身份|Invalid agent workflow definition|design unavailable/)
+      expect(fileUpload.uploadWorkingText).not.toHaveBeenCalled()
+      expect(view.getEditingRow(id)?.['content']).toBe(content)
+      expect(view.hasUnconfirmedSave).toBe(false)
+    } finally {dataSet.destroy()}
+  })
+
   it.each([['design', 'design.json'], ['definition', 'definition.json']] as const)(
     'saves only the selected %s row through DataSet and confirms exact working-file bytes', async (viewId, fileName) => {
-    const {api, fileUpload, dataSet} = writableFixture()
+    const content = viewId === 'definition' ? manualText : '{"version":2}'
+    const {api, fileUpload, dataSet} = writableFixture({readText: async input =>
+      input.fileName === 'design.json' ? savedDesign : '{"kind":"agent.workflow","version":1}'})
     const view = dataSet.getView(AGENT_WORKFLOW_FILE_TABLE, viewId)!
     view.queryContext = {...view.queryContext, workflowId: 'agent-workflow-alpha'}
     try {
       await view.requestRefresh()
       const row = view.rows[0]!
       const id = view.getPkKey(row)!
-      await view.editRowById(id, {content: '{"version":2}'})
+      await view.editRowById(id, {content})
       const saved = await dataSet.saveChanges({views: [{tableName: AGENT_WORKFLOW_FILE_TABLE, viewId, ids: [id]}]})
       expect(saved.success).toBe(true)
       expect(fileUpload.uploadWorkingText).toHaveBeenCalledOnce()
-      expect(fileUpload.uploadWorkingText).toHaveBeenCalledWith({customPath: 'APP/workflow-designs/agent-workflow-alpha', fileName, text: '{"version":2}'})
+      expect(fileUpload.uploadWorkingText).toHaveBeenCalledWith({customPath: 'APP/workflow-designs/agent-workflow-alpha', fileName, text: content})
       expect(api.readFileBytes).toHaveBeenCalledWith({appType: 'designfile', customPath: 'APP/workflow-designs/agent-workflow-alpha', fileName})
       expect(view.dirtyTracking.hasPendingChanges(id)).toBe(false)
       expect(view.hasUnconfirmedSave).toBe(false)
@@ -285,6 +314,8 @@ describe('Agent Workflow file DataView save contract', () => {
       const readbacksBeforeVerification = api.readFileBytes.mock.calls.length
       await expect(dataSet.saveChanges(target)).rejects.toThrow(/未应用|未确认|unknown/i)
       expect(api.readFileBytes.mock.calls.length).toBeGreaterThan(readbacksBeforeVerification)
+      expect(view.hasUnconfirmedSave).toBe(true)
+      await expect(dataSet.saveChanges(target)).rejects.toThrow(/未确认|待核验/)
       expect(fileUpload.uploadWorkingText).toHaveBeenCalledOnce()
       expect(view.dirtyTracking.hasPendingChanges(id)).toBe(true)
     } finally {dataSet.destroy()}
@@ -547,7 +578,7 @@ describe('Agent Workflow file owner lifecycle', () => {
 
   it('submits a definition-only edit through the definition DataView row', async () => {
     const files = new Map([
-      ['design.json', '{"kind":"agent.workflow.design","version":1}'],
+      ['design.json', savedDesign],
       ['definition.json', '{"kind":"agent.workflow","version":1}'],
     ])
     const fileUpload = {uploadWorkingText: vi.fn(async (command: {fileName: string; text: string}) => {
@@ -563,14 +594,14 @@ describe('Agent Workflow file owner lifecycle', () => {
       await owner.loadDocument('agent-workflow-alpha', 'design.json')
       await owner.loadDocument('agent-workflow-alpha', 'definition.json')
       const definitionId = owner.definitionView.getPkKey(owner.definitionView.currentRow!)!
-      owner.definitionView.updateEditingValue(definitionId, 'content', '{"kind":"agent.workflow","version":2}')
+      owner.definitionView.updateEditingValue(definitionId, 'content', manualText)
       const saved = await owner.dataSet.saveChanges({views: [{tableName: AGENT_WORKFLOW_FILE_TABLE, viewId: 'definition', ids: [definitionId]}]})
       expect(saved.success).toBe(true)
       expect(fileUpload.uploadWorkingText).toHaveBeenCalledOnce()
       expect(fileUpload.uploadWorkingText).toHaveBeenCalledWith({customPath: 'APP/workflow-designs/agent-workflow-alpha',
-        fileName: 'definition.json', text: '{"kind":"agent.workflow","version":2}'})
+        fileName: 'definition.json', text: manualText})
       expect(owner.designView.dirtyTracking.hasPendingChanges()).toBe(false)
-      expect(files.get('design.json')).toBe('{"kind":"agent.workflow.design","version":1}')
+      expect(files.get('design.json')).toBe(savedDesign)
     } finally {owner.dispose()}
   })
 })

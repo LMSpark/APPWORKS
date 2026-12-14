@@ -665,6 +665,27 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).not.toContain('新增应用系统')
   })
 
+  it.each(['relogin', 'unmount'] as const)('does not continue a creation after %s during original main readback', async phase => {
+    const {view, wrapper, dataSet} = await open()
+    await fillCreate(view)
+    const original = dataSet()
+    const release = http.holdNextRead('Base_AppSystemList')
+    try {
+      const before = http.reads.filter(read => read.table === 'Base_AppSystemList').length
+      button('保存').click()
+      await vi.waitFor(() => expect(http.saves).toHaveLength(1))
+      await vi.waitFor(() => expect(http.reads.filter(read => read.table === 'Base_AppSystemList')).toHaveLength(before + 1))
+      if (phase === 'unmount') wrapper.unmount()
+      else session.revision += 2
+      release()
+      await settle()
+      if (phase === 'unmount') expect(original.destroyed).toBe(true)
+      else await vi.waitFor(() => expect(bodyText()).toMatch(/创建会话已变化|新增成功|应用主记录回读未确认/))
+      expect(http.saves.map(save => save.table)).toEqual(['Base_AppSystemList'])
+      if (phase === 'relogin') expect(bodyText()).toContain('创建会话已变化')
+    } finally { release() }
+  })
+
   it.each(['opening', 'submit', 'readback'] as const)('stops application creation after a creator scope change during %s', async phase => {
     const {view} = await open()
     const {userId} = session.identity, {id} = session.enterprise

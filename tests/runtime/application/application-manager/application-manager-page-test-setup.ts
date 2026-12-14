@@ -30,7 +30,7 @@ vi.mock('@spark-appworks/spark-app', async importOriginal => {
   return {...original, getDynamicRouter: () => entryState.dynamic ?? original.getDynamicRouter(),
     getNavHomePath: () => entryState.dynamic?.getNavTree()?.homePath ?? original.getNavHomePath()}
 })
-const session = vi.hoisted(() => ({identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
+const session = vi.hoisted(() => ({revision: 0, identity: {userId: 'USER-1', enterpriseId: 'ENT-1'}, enterprise: {id: 'ENT-1', shortName: 'ME'}}))
 
 vi.mock('@/services/tenant/enterprise-landing', () => ({EnterpriseDefaultApplication: {load: async () => ({
   get applicationId() {return defaultApp.id},
@@ -52,7 +52,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeApi: {
     platform: {captureAuthenticationScope: () => () => true, cancelPendingApplicationSelection() {}},
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
-    session: {get: () => session},
+    session: {get: () => session, get revision() {return session.revision}},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},
   },
   lowcodeDesignFileUpload: {

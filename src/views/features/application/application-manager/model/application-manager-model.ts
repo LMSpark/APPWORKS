@@ -215,8 +215,10 @@ export class ApplicationManagerRecord {
     const owner = requireView(dataSet, OWNER), root = requireView(dataSet, NAVIGATION)
     assertIdle([main, relation, owner, root])
     const {userId, entId} = readCreatorSession(), appId = newApplicationId()
+    const loginRevision = lowcodeApi.session.revision
     let expired = false
     const assertCreator = () => {
+      if (lowcodeApi.session.revision !== loginRevision) throw Error('创建会话已变化，请重新打开应用管理核对原记录')
       if (!expired) {
         expired = true
         const current = readCreatorSession()

@@ -4,6 +4,7 @@
  * 边界：只读工作区与生成清单，动态生成和线上发布需另验。
  * AI用途：用文件摘要和 JSON Pointer 回到原配置核对成员，不输出业务参数值。
  */
+import { parseVuePagesConfig } from '../src/registries/vue-pages-config'
 import { componentSourceReferences, createComponentImportResolver } from './lib/component-source-references'
 import { createHash } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
@@ -103,7 +104,14 @@ export async function inspectComponentConsumers(root: string, type: string, chan
   }
   const names = [...new Set(entries.map(entry => entry.component.name).filter(name => name !== undefined))]
   const sources = globSync('src/**/*.{vue,js,ts}', { cwd: root }).filter(file => !file.endsWith('.d.ts')).sort()
-  const resolveImport = createComponentImportResolver(sources.map(file=>file.replaceAll('\\','/')),file=>readFileSync(resolve(root,file),'utf8'))
+  const paths = sources.map(file=>file.replaceAll('\\','/'))
+  const known = new Set(paths)
+  const registration = readFileSync(resolve(root,'config/navigation/vue-pages.json'))
+  const registered = parseVuePagesConfig(JSON.parse(registration.toString('utf8'))).pages
+  for (const entry of registered) {
+    if (!known.has(entry.source)) throw Error(`登记页面缺少源码 ${entry.source}`)
+  }
+  const resolveImport = createComponentImportResolver(paths,file=>readFileSync(resolve(root,file),'utf8'))
   type Parent = { file: string; sha256: string; line: number; via: string }
   const parents = new Map<string, Parent[]>()
   const sourceReferences = []
@@ -126,14 +134,35 @@ export async function inspectComponentConsumers(root: string, type: string, chan
     if (review.length) unresolved.push({ ...info, review })
   }
   // Breadth first, retaining a shortest path per indirect file even in recursive component graphs.
-  const reachable = new Set(sourceReferences.map(item => item.file))
-  const indirectReferences: Parent[] = []
-  for (const via of reachable) {
-    for (const parent of parents.get(via) ?? []) {
-      if (reachable.has(parent.file)) continue
-      reachable.add(parent.file)
-      indirectReferences.push(parent)
+  function trace(roots: ReadonlyArray<{ file: string }>) {
+    const reachable = new Set(roots.map(item=>item.file))
+    const indirect = new Map<string,Parent>()
+    for (const via of reachable) {
+      for (const parent of parents.get(via) ?? []) {
+        if (reachable.has(parent.file)) continue
+        reachable.add(parent.file)
+        indirect.set(parent.file,parent)
+      }
     }
+    return {reachable,indirect}
+  }
+  const hits = trace(sourceReferences)
+  const review = trace(unresolved)
+  const indirectReferences = [...hits.indirect.values()]
+  // 一份源码可对应多个入口。待核与命中可并存，不能用动态选择推断组件或页面授权。
+  function routeEntries(graph:ReturnType<typeof trace>) {
+    return registered.filter(page=>graph.reachable.has(page.source)).map(page=>{
+      const edge = graph.indirect.get(page.source)
+      return {
+        path:page.path, scope:page.scope, source:page.source, hidden:page.hidden === true,
+        ...(page.identityHost ? {identityHost:page.identityHost} : {}),
+        ...(edge ? {kind:'indirect',via:edge.via,line:edge.line} : {kind:'direct'}),
+      }
+    })
+  }
+  const vueRegistration = {
+    sha256:createHash('sha256').update(registration).digest('hex'),
+    scanned:registered.length, consumers:routeEntries(hits), pending:routeEntries(review),
   }
   return {
     ...(change ? {
@@ -147,7 +176,8 @@ export async function inspectComponentConsumers(root: string, type: string, chan
         dynamicFiles: unresolved.length,
       },
     } : {}),
-    scope: 'src/**/rule.json + Vue/JS/TS',
+    vueRegistration,
+    scope: 'src/**/rule.json + Vue/JS/TS + config/navigation/vue-pages.json',
     scannedSources: sources.length,
     sourceReferences,
     indirectReferences,

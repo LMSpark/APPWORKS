@@ -55,13 +55,29 @@ it('retains references to removed types without leaking values or masking a brok
     vue('beta/Bound.vue', "import {Box as Card} from './bridge'", '<component :is="Card"/>')
     vue('beta/Hidden.vue', "import {defineAsyncComponent} from 'vue'; const Hidden = defineAsyncComponent(()=>import('@/alpha/Card.vue'))", '<div/>')
     moduleFile('beta/render.ts', "import {Box} from './bridge'; export const render = () => h(Box)")
+    mkdirSync(join(root,'config/navigation'),{recursive:true})
+    mkdirSync(join(root,'src/views'),{recursive:true})
+    const registration=join(root,'config/navigation/vue-pages.json')
+    const page={scope:'app',title:'private-value',source:'src/views/Page.vue'}
+    const pages=[{...page,path:'/main'},{...page,path:'/detail',hidden:true,identityHost:'/main'},
+      {...page,path:'/unknown',source:'src/views/Pending.vue'},{...page,path:'/other',source:'src/views/Other.vue'}]
+    const savePages=()=>writeFileSync(registration,JSON.stringify({protocol:'spark-appworks.vue-pages',schemaVersion:1,pages}))
+    savePages()
+    vue('views/Page.vue',"import Card from '@/alpha/Card.vue'",'<Card/>')
+    vue('views/Pending.vue',"import Picker from '@/beta/Unknown.vue'",'<Picker/>')
+    vue('views/Other.vue','','<div/>')
     const report = await inspectComponentConsumers(root, type)
+    expect(report.vueRegistration).toMatchObject({scanned:4,sha256:expect.stringMatching(/^[a-f0-9]{64}$/u),
+      consumers:[{path:'/main',scope:'app',hidden:false,source:page.source,kind:'indirect'},
+        {path:'/detail',hidden:true,identityHost:'/main',source:page.source,kind:'indirect'}],
+      pending:[{path:'/unknown',via:'src/beta/Unknown.vue'}]})
     expect(report.indirectReferences.map(item => [item.file, item.via])).toEqual([
       ['src/alpha/Panel.vue', 'src/alpha/Card.vue'],
       ['src/beta/Bound.vue', 'src/alpha/Card.vue'],
       ['src/beta/Forward.vue', 'src/alpha/Card.vue'],
       ['src/beta/Lazy.vue', 'src/alpha/Card.vue'],
       ['src/beta/render.ts', 'src/alpha/Card.vue'],
+      ['src/views/Page.vue', 'src/alpha/Card.vue'],
       ['src/alpha/Page.vue', 'src/alpha/Panel.vue'],
     ])
     expect(report.unresolved.map(item=>item.file)).toContain('src/beta/Unknown.vue')
@@ -95,6 +111,15 @@ it('retains references to removed types without leaking values or masking a brok
     const removal = await inspectComponentConsumers(root, type, {retire: true})
     expect(removal.pages.flatMap(page => page.matches.map(item => item.impact))).toEqual(Array(5).fill('retirement'))
     await expect(inspectComponentConsumers(root, type, {version: ' 2'})).rejects.toThrow('版本')
+    pages.push({...page,path:'/missing',source:'src/views/Missing.vue'})
+    savePages()
+    await expect(inspectComponentConsumers(root,type)).rejects.toThrow('Missing.vue')
+    pages.pop()
+    pages.push({...page,path:'/bad',hidden:true,identityHost:'/detail'})
+    savePages()
+    await expect(inspectComponentConsumers(root,type)).rejects.toThrow('identityHost')
+    pages.pop()
+    savePages()
     writeFileSync(join(root, 'src/beta/rule.json'), '{')
     await expect(inspectComponentConsumers(root, type)).rejects.toThrow(/beta.*rule.json/u)
   } finally {

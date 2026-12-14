@@ -46,6 +46,7 @@ ClassModel 编译 + 运行时 (generate:class-model-surface)
   排除同名业务对象，逐一复核 props、事件和变更前后的页面行为。命令只输出成员名，目录缺项仍列引用并退出 1。
   sourceReferences 列出 src 下 Vue 模板、脚本节点及 h/createVNode 的候选位置，conditional 需核实际分支。
   unresolved 只列未解析的动态选择，不能计入指定类型命中。目录缺项时无法据此还原原组件导出名。
+  vueRegistration 按 vue-pages.json 逐入口列出直接或间接消费者 consumers 与动态待核项 pending，两者可重叠。保留隐藏入口及 identityHost，登记无效或源码缺失时中止。静态引用不能证明个人授权。
   indirectReferences 沿 Vue 标签、:is 及 h/createVNode 的本地组件引用反查上游，支持相对路径、@/、顶层常量别名和短横线标签。
   解析具名转发、先导入再导出和固定路径的 defineAsyncComponent 函数或 loader 选项，仅计实际使用。
   星号转发不含默认导出。各路径可证实为同一来源才合并，循环、缺失、歧义和运行时加载目标列入 unresolved，纯类型转发不作为组件。

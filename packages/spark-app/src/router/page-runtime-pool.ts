@@ -492,7 +492,7 @@ export class PageRuntimePool {
         if (latest.publicationRef === source.publicationRef || (originalFile !== undefined
           && latest.manifestFile?.canonicalPublicationRef === originalFile.canonicalPublicationRef)) {
           if (latest.manifest.sourceRevision !== source.sourceRevision) throw new PagePublicationSnapshotConflictError()
-          return 'current'
+          return conflictGeneration === generation ? 'conflict' : 'current'
         }
         runtime.markConfigPending()
         return 'updated'
@@ -727,10 +727,15 @@ export class PageRuntimePool {
         const renderer = ref<ComponentPublicInstance>()
         expose({ reload: async () => {
           runtime.assertCanLeave()
-          if (conflictGeneration === runtime.generation && await checkLatestPublication() !== 'updated') {
+          const generation = runtime.generation
+          await this.options.refreshRoutes()
+          assertGenerationCurrent(generation)
+          if (published) assertCallCurrent()
+          // 刷新路由期间正式指针可能回退，销毁原数据集前再核实冲突是否解除。
+          if (conflictGeneration === generation && await checkLatestPublication() !== 'updated') {
             throw new PagePublicationSnapshotConflictError()
           }
-          await this.options.refreshRoutes()
+          assertGenerationCurrent(generation)
           await runtime.reload()
           const reload: unknown = renderer.value === undefined ? undefined : Reflect.get(renderer.value, 'reload')
           if (typeof reload !== 'function') throw new Error('页面渲染器缺少 reload 能力')

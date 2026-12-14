@@ -44,7 +44,7 @@
 
 ## 验收标准
 
-2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L353)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L482)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
+2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L353)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
 
 用两个节点打开同一页，再以 A、B 打开同一节点。核固定参数、实际绑定、字段状态和交给分派页的正式引用。
 

@@ -1,3 +1,4 @@
+import {mount} from '@vue/test-utils'
 import {expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
@@ -24,7 +25,7 @@ async function proof(sourceRevision: string, assertCurrent: () => void, scenario
 }
 
 async function openTool(options: Pick<PageRuntimePoolOptions, 'resolvePagePublication' | 'resolvePageNavigationReceipt' | 'loadScenario'>
-  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall' | 'readPageFiles'>>, query = '') {
+  & Partial<Pick<PageRuntimePoolOptions, 'readNavTree' | 'preparePageCall' | 'readPageFiles' | 'refreshRoutes' | 'pageComponent'>>, query = '') {
   const page = defineComponent({render: () => h('div')})
   const routeTool = {projectId: 'APP', pageId: 'TOOL'}
   const path = '/tool'
@@ -681,4 +682,47 @@ it('keeps the original file digests while waiting for the versioned batch',async
     await expect(runtime.load()).rejects.toThrow('PAGE_PUBLICATION_PROOF_CONFLICT')
     expect(loadScenario).not.toHaveBeenCalled()
   }finally{runtime.dispose()}
+})
+
+it('preserves the original page if a conflicting publication returns during route refresh', async () => {
+  const original = await proof('one', () => {})
+  const conflicting = {...await proof('changed', () => {}), publicationRef: original.publicationRef}
+  const next = await proof('two', () => {})
+  let active = original
+  const render = vi.fn()
+  const refreshRoutes = vi.fn(async () => {active = original})
+  const {pool, runtime, route} = await openTool({
+    resolvePagePublication: async () => active, refreshRoutes,
+    pageComponent: defineComponent({setup(_, {expose}) {expose({reload: render}); return () => h('div')}}),
+    loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
+  })
+  await runtime.load()
+  const data = runtime.getDataSet('SCENE')
+  const component = pool.getPageRuntimeView(route)
+  if (!component) throw Error('缺少原页面')
+  const wrapper = mount(component)
+  const draft = {isDirty: true, subscribe: () => () => {}}
+  try {
+    const reload: unknown = Reflect.get(wrapper.vm, 'reload')
+    if (typeof reload !== 'function') throw Error('缺少刷新入口')
+    active = conflicting
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('conflict')
+    active = next
+    runtime.setExternalDirtySource('draft', draft)
+    await expect(Reflect.apply(reload, wrapper.vm, [])).rejects.toThrow('PAGE_RUNTIME_DIRTY')
+    expect(refreshRoutes).not.toHaveBeenCalled()
+    draft.isDirty = false
+    await expect(Reflect.apply(reload, wrapper.vm, [])).rejects.toThrow('PAGE_PUBLICATION_SNAPSHOT_CONFLICT')
+    expect(runtime.getDataSet('SCENE')).toBe(data)
+    expect(data?.destroyed).toBe(false)
+    expect(render).not.toHaveBeenCalled()
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('conflict')
+    refreshRoutes.mockImplementation(async () => {active = next})
+    active = next
+    await Reflect.apply(reload, wrapper.vm, [])
+    expect(data?.destroyed).toBe(true)
+    expect(runtime.source.publicationRef).toBe('two')
+    expect(render).toHaveBeenCalledTimes(1)
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('current')
+  } finally {draft.isDirty = false; wrapper.unmount(); pool.disposePageRuntimes()}
 })

@@ -40,9 +40,9 @@
 
 2026-12-14 第 398 批（本地验证）。[交付声明](../../src/platform-adapters/application-access/application-scope.ts#L80)拒绝无场景却显式携带空场景输入的节点，允许仅有附加场景的调用。正式入口仍按原声明返回缺场景回执。[蓝图保存](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L152)保留草稿且零写入，[预览](../../tests/app/dev/dev-preview-tab-loop.test.ts#L263)不挂载，[发布](../../tests/app/dev/page-publication-component-contracts.ts#L51)不归档或切指针。静态引用检查升至 v3。实服待验。
 
-2026-12-14 第 397 批（本地验证）。[清单发布入口](../../packages/spark-app/src/router/page-runtime-pool.ts#L409)按节点登记地址核固定场景输入，拒绝漏传、替换和额外注入；保留无显式场景地址按发布清单核场景的兼容路径。已登记的附加场景撤销后旧实例停止访问。[路由交付](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L560)核 false、0、null 原值及挂载后变化。未引入新的地址参数，实服待验。
+2026-12-14 第 397 批（本地验证）。[清单发布入口](../../packages/spark-app/src/router/page-runtime-pool.ts#L409)按节点登记地址核固定场景输入，拒绝漏传、替换和额外注入；保留无显式场景地址按发布清单核场景的兼容路径。已登记的附加场景撤销后旧实例停止访问。[路由交付](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L561)核 false、0、null 原值及挂载后变化。未引入新的地址参数，实服待验。
 
-2026-12-14 第 396 批（本地验证）。[节点查找](../../packages/spark-app/src/router/page-runtime-pool.ts#L367)核对导航树中节点 ID 唯一性，禁用分支同 ID 仍有歧义。不同节点可共用页面。[四项反例与对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L525)核首次冲突不读回执和场景，运行中出现冲突后恢复原树也不复用失效调用。实服待验。
+2026-12-14 第 396 批（本地验证）。[节点查找](../../packages/spark-app/src/router/page-runtime-pool.ts#L367)核对导航树中节点 ID 唯一性，禁用分支同 ID 仍有歧义。不同节点可共用页面。[四项反例与对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L526)核首次冲突不读回执和场景，运行中出现冲突后恢复原树也不复用失效调用。实服待验。
 
 2026-12-14 第 389 批（本地验证）。[正式导航模型](../../src/platform-adapters/resources/system/project-blueprint/model-rules.ts#L47)按桌面、移动地址分别核对配置工具声明。改变主场景时核对受影响地址，声明依赖必须可读。[共同修改](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L123)验证原地址冲突保留草稿，修正后仅交原键、conid 和对应地址并重开。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L206)重复附加场景整批零暂存。仅适用于已有 scenarioInputs 和 additionalScenarioIds，未将通用 nodeInputs 写入地址。
 
@@ -50,7 +50,7 @@
 
 2026-12-13 第一百一十批贯通[无主场景的显式附加场景](../../src/platform-adapters/application-access/lowcode-navigation.ts#L135)。蓝图节点未指定主场景时，当前人的授权目标必须与完整配置目标相同且 FormKey 为空。发布证明须显式声明主场景为空，核项目、节点、目标摘要、场景集合和原场景入参。[联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L579)验证 EXTRA@Orders@default 收到 pending、false、0，拒绝局部键、擅设主场景、换场景、替换原输入和无调用证明。这里只验证已有场景输入合同，页面级 nodeInputs 的正式保存来源仍待核实。
 
-2026-12-13 第一百零八批补齐配置首页从[待提交](../../packages/spark-app/src/router/page-runtime-pool.ts#L305)到[切域释放](../../packages/spark-app/src/router/page-runtime-pool.ts#L798)的交接。执行域失效同时取消准备中的实例，已释放或被占用的调用不能迟到覆盖。用[同应用同节点同页面](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L427)模拟企业 A 完成准备、切域、企业 B 打开、A 迟到移交，核 B 的页面参数、实例及两套数据集的生存状态。另验发布收据迟到时零场景加载及正常移交一次。企业值由测试宿主提供，未证明正式节点存储、跨企业数据授权或实服验收。
+2026-12-13 第一百零八批补齐配置首页从[待提交](../../packages/spark-app/src/router/page-runtime-pool.ts#L305)到[切域释放](../../packages/spark-app/src/router/page-runtime-pool.ts#L803)的交接。执行域失效同时取消准备中的实例，已释放或被占用的调用不能迟到覆盖。用[同应用同节点同页面](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L428)模拟企业 A 完成准备、切域、企业 B 打开、A 迟到移交，核 B 的页面参数、实例及两套数据集的生存状态。另验发布收据迟到时零场景加载及正常移交一次。企业值由测试宿主提供，未证明正式节点存储、跨企业数据授权或实服验收。
 
 2026-12-13 第一百零二批核[宿主节点输入](../../packages/spark-app/src/router/page-runtime-pool.ts#L541)与[调用装配](../../packages/spark-project-model/src/page/runtime-page.ts#L133)。[模型层反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L535)核固定值、默认值、必需项、类型、显式空和空集合。[同页双节点](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L338)各自把固定条件传给列表，详情不受影响，页面状态不进查询。声明由本地宿主提供，业务节点持久化来源、发布绑定和实服采用仍待验证。
 

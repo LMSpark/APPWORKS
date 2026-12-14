@@ -17,6 +17,44 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await i
 describe('蓝图写入后的导航同步',()=>{
   beforeEach(resetDevStatePageFileFixture)
 
+  it.each(['same','updated','removed','rebound','legacy','unique'])('restores the original blueprint call for a shared tool (%s)',async mode=>{
+    const key='project-blueprint:active-page:homepage'
+    const first=node('FIRST','First','cfg:orders')
+    const second=node('SECOND','Second','cfg:orders?additionalScenarioIds=LOOKUP&scenarioInputs=%7B%22LOOKUP%22%3A%7B%22limit%22%3A0%7D%7D')
+    const open=(children:typeof first[])=>{
+      const root=blueprintRoot(children)
+      navTreeState.tree=root
+      blueprintRuntimeTrees.set('homepage',root)
+      mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('homepage',root).dataSet)
+      const scope=effectScope()
+      return {scope,state:scope.run(()=>useDevState())!}
+    }
+    localStorage.removeItem(key)
+    const original=open([first,second])
+    try {
+      await original.state.loadBlueprint()
+      await original.state.selectNode(second)
+      expect(original.state.selectedNode.value?.nodeId).toBe('SECOND')
+      original.scope.stop()
+      await resetDevStatePageFileFixture()
+      if(mode==='legacy'||mode==='unique') localStorage.setItem(key,'orders')
+      const next=mode==='rebound'?node('SECOND','Second','cfg:other')
+        :mode==='updated'?node('SECOND','Second','cfg:orders?additionalScenarioIds=NEW'):second
+      const reopened=open(mode==='removed'||mode==='unique'?[first]:[first,next])
+      try {
+        await reopened.state.initialize()
+        const selected=reopened.state.selectedNode.value
+        if(mode==='same'||mode==='unique'||mode==='updated'){
+          expect(selected?.nodeId).toBe(mode==='unique'?'FIRST':'SECOND')
+          expect(selected?.navigation?.target).toBe(mode==='unique'?first.navigation?.target:next.navigation?.target)
+        }else{
+          expect(selected).toBeNull()
+          expect(reopened.state.activePageId.value).toBeFalsy()
+        }
+      } finally {reopened.scope.stop()}
+    } finally {original.scope.stop();localStorage.removeItem(key)}
+  })
+
   it.each(['root','module','candidate'])('preserves the confirmed node on navigation failure after %s creation',async mode=>{
     const fixture=createBlueprintRuntimeDataSet('homepage',undefined,{addAllowed:true})
     mockBlueprintScenarioFixture(fixture.dataSet)

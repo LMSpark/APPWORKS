@@ -72,7 +72,11 @@ function createDynamicBlueprintDataSetFromFullScenario(){
 }
 
 describe('DevState 页面文件闭环', () => {
-  beforeEach(resetDevStatePageFileFixture)
+  beforeEach(async () => {
+    // 每例使用不同的 APP-A 蓝图，不能继承上一例的入口。
+    localStorage.removeItem('project-blueprint:active-page:APP-A')
+    await resetDevStatePageFileFixture()
+  })
 
 
   it.each(['late release', 'resume takeover', 'scope change', 'active resume', 'valid resume', 'release during check', 'operation release'] as const)('protects the current blueprint lease on %s', async mode => {

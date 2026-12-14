@@ -30,7 +30,7 @@ export type DevStateBlueprintLoadSaveOptions = Readonly<{
   currentEditor: ShallowRef<ProjectBlueprintDomain.ProjectWorkspace>
   addStatus: (text: string, type?: StatusMessage['type']) => void
   currentScopeKey: () => string
-  readBlueprintProjection: () => Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree'>
+  readBlueprintProjection: () => Pick<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['readBlueprintProjection']>, 'tree' | 'pageDeliveries'>
   refreshBlueprintDraftBindings: () => void
   refreshBlueprintTreeProjection: () => void
   notifyExternalDataViewChanged: () => void
@@ -43,9 +43,7 @@ export type DevStateBlueprintLoadSaveOptions = Readonly<{
   pageFileOperationScope: (pageId: string) => ReturnType<typeof blueprintPageFileOperationScope>
   hasExternalDataViewChanges: () => boolean
   findNodeById: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], nodeId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null
-  findPageNodeByPageId: (tree: readonly ProjectBlueprintDomain.ProjectBlueprintTreeNodeData[], pageId: string) => ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | null
   resolvePageNodePageId: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => string
-  setActivePageContext: (pageId: string, forceReset?: boolean) => boolean
   clearActivePageContext: () => void
   selectNode: (node: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData) => Promise<void>
 }>
@@ -88,25 +86,29 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       if (revision === options.blueprintLoadRevision.value) options.blueprintLoading.value = false
     }
 
-    const snapTree = options.readBlueprintProjection().tree
+    const {tree: snapTree, pageDeliveries} = options.readBlueprintProjection()
+
+    if (preservedActivePageId) {
+      // 原节点丢失或改绑后不能改选另一个同页入口。旧记录只在交付节点唯一时恢复。
+      const nodeId = loadOptions?.preserveSelectedNodeId
+      const matches = pageDeliveries.filter(item => item.designSurface === 'config-files'
+        && item.pageId === preservedActivePageId
+        && (nodeId === undefined || nodeId === null || item.nodeId === nodeId))
+      const entry = matches.length === 1 ? matches[0] : undefined
+      const matchedNode = entry && options.findNodeById(snapTree, entry.nodeId)
+      if (matchedNode) await options.selectNode(matchedNode)
+      else {
+        options.project.selectNode(null)
+        options.clearActivePageContext()
+        options.addStatus('原页面入口已变化或不唯一，请重新选择蓝图节点', 'warning')
+      }
+      return
+    }
 
     if (preservedSelectedNodeId) {
       const matchedNode = options.findNodeById(snapTree, preservedSelectedNodeId)
       if (matchedNode) {
         await options.selectNode(matchedNode)
-        return
-      }
-    }
-
-    if (preservedActivePageId) {
-      const matchedNode = options.findPageNodeByPageId(snapTree, preservedActivePageId)
-      if (matchedNode) {
-        await options.selectNode(matchedNode)
-        return
-      }
-
-      if (options.setActivePageContext(preservedActivePageId, false)) {
-        options.project.selectNode(null)
         return
       }
     }

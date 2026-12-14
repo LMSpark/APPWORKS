@@ -44,7 +44,7 @@ import { createDevStateBlueprintLoadSave } from './dev-state-blueprint-load-save
 import { scenarioHistoryViews } from './dev-state-scenario-helpers'
 import { createDevStateNodeForm } from './dev-state-node-form'
 import { createDevStateAiRunState } from './dev-state-ai-run-state'
-import { readPersistedActivePageId as readPersistedActivePageIdForProject, persistActivePageId as persistActivePageIdForProject } from './dev-state-active-page-persistence'
+import { readPersistedPageSelection, persistActivePageId as persistActivePageIdForProject } from './dev-state-active-page-persistence'
 
 export {
   BLUEPRINT_NODE_STATUS_SCENARIO_ID,
@@ -58,7 +58,6 @@ const {
   isConfigFilesPageSurface,
   isConfigNodeKind,
   findNodeById,
-  findPageNodeByPageId,
   resolvePageNodePageId,
   normalizePageIdFromPath,
   PAGE_TOOL_FILE_NAMES,
@@ -227,7 +226,7 @@ export function useDevState() {
       installScenarioDocument(null)
       currentEditor.value = getAppProjectBlueprintWorkspace(nextScope)
       bindProjectBlueprintEvents()
-      await loadBlueprint({ preserveActivePageId: readPersistedActivePageId() })
+      await loadBlueprint(readPersistedPageSelection(projectId.value))
       return true
     } finally {resume()}
   }
@@ -348,12 +347,8 @@ export function useDevState() {
     return () => { for (const resume of resumes.reverse()) resume() }
   }
 
-  function readPersistedActivePageId(): string {
-    return readPersistedActivePageIdForProject(projectId.value)
-  }
-
   function persistActivePageId(pageId: string): void {
-    persistActivePageIdForProject(projectId.value, pageId)
+    persistActivePageIdForProject(projectId.value, pageId, selectedNode.value?.nodeId)
   }
 
   function hasPendingBlueprintWrite(): boolean {
@@ -735,9 +730,7 @@ export function useDevState() {
     pageFileOperationScope,
     hasExternalDataViewChanges,
     findNodeById,
-    findPageNodeByPageId,
     resolvePageNodePageId,
-    setActivePageContext,
     clearActivePageContext,
     selectNode,
   })
@@ -843,8 +836,7 @@ export function useDevState() {
   // ═══════════════════════════════════════════════════════════
 
   async function initialize(): Promise<void> {
-    const persistedActivePageId = readPersistedActivePageId()
-    await loadBlueprint({ preserveActivePageId: persistedActivePageId })
+    await loadBlueprint(readPersistedPageSelection(projectId.value))
   }
 
   return {

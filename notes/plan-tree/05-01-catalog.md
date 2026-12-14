@@ -52,7 +52,7 @@
 
 2026-12-14 第 231 批（05-01-02，本地验证）。[应用 X、Y 同键复验](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L23)使用同一页面、场景、视图与行键，各自维护选择、草稿和原值。X 重开又关闭，迟回错误引用 Y 的对象时，Y 不受影响。[数据集归属](04-01-03-02-page-runtime.md#验收标准)由页面运行时维护。此处为设计路由和本地数据，正式发布与双企业验收仍待取证。
 
-2026-12-14 第 230 批（05-01-01、05-01-02，本地验证）。[表格分组](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L244)投影前按当前宿主登记检查要求。版本不匹配时提示并阻止创建该列和行子树，其他列继续。[两个挂载实例](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L96)使用同一份规则和独立注册表，分别证明匹配时显示及不匹配时拒绝。跨企业切换、双应用正式消费另验。
+2026-12-14 第 230 批（05-01-01、05-01-02，本地验证）。[表格分组](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L242)投影前按当前宿主登记检查要求。版本不匹配时提示并阻止创建该列和行子树，其他列继续。[两个挂载实例](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L96)使用同一份规则和独立注册表，分别证明匹配时显示及不匹配时拒绝。跨企业切换、双应用正式消费另验。
 
 2026-12-14 第 229 批（05-01-01、04-01，本地验证）。[组件版本检查](../../packages/spark-component/src/components/component-version.ts#L20)捕获原规则静态组件要求，[设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L547)在新增快照和切换指针前重新核对登记。[发布反例](../../tests/app/dev/page-publication-component-contracts.ts#L31)覆盖两种场景来源、嵌套组件及发布中途替换。初始不匹配零写入，中途不匹配保留已确认快照并阻止切换。原回执核验独立，未验实服。
 

@@ -26,13 +26,46 @@ async function fixture(kind:'table'|'pagination',reported=false,useCrud=false){
  await view.refresh()
  const runtime=new PageRuntime({pageId:'paging',scenarioIds:['SPACE'],loadScenario:async()=>ds});await runtime.load();cleanups.push(()=>runtime.dispose())
  const registry=Spark.createRegistry();registry.register({type:'r-text',component:FieldText});registry.register({type:'r-table',component:RendererTable})
- const disabled=ref(false)
+ const disabled=ref(false),events={onSelectionChange:vi.fn(),onRowClick:vi.fn(),onCurrentChange:vi.fn()}
  const Host=defineComponent({setup(){useSparkComponent({type:'paging-host'}).sparkProvide(PAGE_RUNTIME,runtime);return()=>kind==='table'
-  ?h(SparkComponentRenderer,{config:{type:'r-table',props:{dataViewKey:'SPACE@Rows@default',autoColumns:true,showDataViewMeta:false,disabled:disabled.value}}})
+  ?h(SparkComponentRenderer,{config:{type:'r-table',props:{dataViewKey:'SPACE@Rows@default',autoColumns:true,showDataViewMeta:false,...events,disabled:disabled.value}}})
   :h(DisplayPagination,{dataViewKey:'SPACE@Rows@default'})}})
  const wrapper=mount(Host,{attachTo:document.body,global:{plugins:[ElementPlus,Spark.createPlugin({registry})]}});cleanups.push(()=>wrapper.unmount());await flushPromises()
- return{view,wrapper,execute,disabled,list,setNext:(value:boolean|undefined)=>{next=value},hold:(value:Promise<void>)=>{gate=value}}
+ return{events,view,wrapper,execute,disabled,list,setNext:(value:boolean|undefined)=>{next=value},hold:(value:Promise<void>)=>{gate=value}}
 }
+it.each(['disabled','pending','failed'])('blocks native selection events while %s',async phase=>{
+ const f=await fixture('table'),row=f.view.rows[0]!
+ let release:()=>void=()=>undefined,pending:Promise<unknown>|undefined
+ if(phase==='disabled')f.disabled.value=true
+ if(phase==='pending'){
+  f.hold(new Promise<void>(resolve=>{release=resolve}))
+  pending=f.view.setPage(2)
+ }
+ if(phase==='failed'){f.execute.mockRejectedValueOnce(Error('page failed'));await f.view.setPage(2)}
+ await flushPromises()
+ try{
+  const table=f.wrapper.getComponent({name:'ElTable'})
+  for(const handler of Object.values(f.events))handler.mockClear()
+  table.vm.$emit('row-click',row)
+  table.vm.$emit('current-change',row,null)
+  table.vm.$emit('selection-change',[])
+  await flushPromises()
+  for(const handler of Object.values(f.events))expect(handler).not.toHaveBeenCalled()
+ }finally{release();await pending}
+})
+it('rejects a late empty selection from the previous page',async()=>{
+ const f=await fixture('table'),table=()=>f.wrapper.getComponent({name:'ElTable'})
+ const stale:unknown=table().vm.$.vnode.props?.['onSelectionChange']
+ if(typeof stale!=='function')throw Error('missing selection listener')
+ await f.view.setPage(2);await flushPromises()
+ const row=f.view.rows[0]!
+ table().vm.$emit('selection-change',[row]);await flushPromises()
+ expect(f.view.selectedRows).toEqual([row])
+ f.events.onSelectionChange.mockClear()
+ await stale([])
+ expect(f.events.onSelectionChange).not.toHaveBeenCalled()
+ expect(f.view.selectedRows).toEqual([row])
+})
 it.each(['table','pagination'] as const)('%s exposes confirmed next-page navigation without invented totals or duplicate queries',async kind=>{
  const f=await fixture(kind),before=f.execute.mock.calls.length
  expect(f.wrapper.findComponent({name:'ElPagination'}).exists()).toBe(false)

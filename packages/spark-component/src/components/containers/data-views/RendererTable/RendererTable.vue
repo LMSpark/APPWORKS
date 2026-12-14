@@ -48,9 +48,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
       v-bind="elTableProps"
       v-loading="isLoading"
       :row-class-name="tableRowClassName"
-      @current-change="handleCurrentChange"
-      @row-click="handleRowClick"
-      @selection-change="handleSelectionChange"
+      v-on="tableEvents"
       @sort-change="handleSortChange"
     >
         <!-- 列区必须直接是 el-table 的子级，不可引入透明包装层 -->
@@ -551,9 +549,26 @@ let currentEvent = 0
 let selectionEvent = 0
 onBeforeUnmount(() => {currentEvent++; selectionEvent++})
 
+/** 空选择和空当前行没有行身份，沿用原渲染批次判断事件来源。 */
+const tableEvents = computed(() => {
+  const visible = presented.value, generation = viewGeneration.value
+  const active = () => visible === presented.value && generation === viewGeneration.value
+  return {
+    currentChange: (...args: Parameters<typeof handleCurrentChange>) => active() && handleCurrentChange(...args),
+    rowClick: (...args: Parameters<typeof handleRowClick>) => active() && handleRowClick(...args),
+    selectionChange: (rows: DataRow[]) => active() && handleSelectionChange(rows),
+  }
+})
+
+function tableEventsAvailable() {
+  const state = dataState.requestState.value
+  return !props.disabled && !dataState.queryUnavailable.value && state !== RequestState.Preparing
+    && state !== RequestState.Loading && state !== RequestState.Failed
+}
+
 function captureTableEvent(selection: boolean) {
   const view = dataState.resolvedView.value
-  if (!view || view.destroyed || dataState.queryUnavailable.value) return null
+  if (!view || view.destroyed || !tableEventsAvailable()) return null
   const visible = presented.value
   const event = selection ? ++selectionEvent : ++currentEvent
   const generation = viewGeneration.value
@@ -564,7 +579,7 @@ function captureTableEvent(selection: boolean) {
   }
   return {view, current: () => event === (selection ? selectionEvent : currentEvent)
     && generation === viewGeneration.value && dataState.resolvedView.value === view
-    && !view.destroyed && !dataState.queryUnavailable.value && presented.value === visible && unchanged()}
+    && !view.destroyed && tableEventsAvailable() && presented.value === visible && unchanged()}
 }
 
 /** 当前行变化事件桥接。 */

@@ -53,7 +53,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
-2026-12-14 第 330 批（03-04-02，阶段本地回归）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L385)按实际绑定视图换代重建，切换后展示新视图同键行，释放旧编辑器。[声明保存](../../tests/runtime/data-space/metadata/metadata.declarations.test.ts#L549)区分只读与换域零派发、服务拒绝一次派发，均保留修改。根回归 860 文件 15911 项通过。按[双企交接](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)，还需正式来源引用及独立 Vue 入口跨源拒绝证据。
+2026-12-14 第 330 批（03-04-02，阶段本地回归）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L383)按实际绑定视图换代重建，切换后展示新视图同键行，释放旧编辑器。[声明保存](../../tests/runtime/data-space/metadata/metadata.declarations.test.ts#L549)区分只读与换域零派发、服务拒绝一次派发，均保留修改。根回归 860 文件 15911 项通过。按[双企交接](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)，还需正式来源引用及独立 Vue 入口跨源拒绝证据。
 
 2026-12-14 第 329 批（03-04-02，本地验证）。[正式模型更新](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L54)按所选行实际变化字段复核原查询，未授权即拒绝本次捕获。[字段与动作](../../packages/spark-data/src/strategies/query/field-access-delegate.ts#L83)拒绝其他查询交付的原行对象。[双企工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L237)模拟同页同键、不同正式模型来源，A 直存零派发，B 拒用 A 行对象，仅一次提交分派字段，按键独立重开 B、A。[别名字段](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L311)分别验只读不发、服务拒绝保留修改。尚未证明序列化跨源引用、真实 Vue 分派入口与双企业实服验收。
 

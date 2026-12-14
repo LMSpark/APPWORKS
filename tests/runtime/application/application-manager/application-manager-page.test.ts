@@ -578,6 +578,7 @@ describe('application manager restored with standard components and formal DataV
     const originalPath = router.currentRoute.value.path
     await router.push('/other')
     expect(router.currentRoute.value.path).toBe(originalPath)
+    expect(button('刷新').disabled).toBe(true)
     expect(defaultApp.destroyed).toBe(0)
     await click('核验原默认项目提交')
     expect(defaultApp.verify).toHaveBeenCalledOnce()
@@ -1342,6 +1343,21 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves).toHaveLength(0)
   })
 
+  it('refreshes the enterprise default and its write access alongside the open directory', async () => {
+    defaultApp.id = 'APP-OLD'
+    const {wrapper} = await open()
+    const labels = () => wrapper.findAll('button').map(item => item.text().trim())
+    defaultApp.id = 'APP-1'
+    defaultApp.writable = false
+    await click('刷新')
+    expect(labels()).toContain('默认')
+    expect(labels()).not.toContain('取消默认')
+    expect(bodyText()).not.toContain('APP-OLD')
+    defaultApp.id = ''
+    await click('刷新')
+    expect(labels()).not.toContain('默认')
+    expect(defaultApp.save).not.toHaveBeenCalled()
+  })
   it('marks, sets and clears the enterprise default application through its config member', async () => {
     const {wrapper} = await open()
     const labels = () => wrapper.findAll('button').map(item => item.text().trim())

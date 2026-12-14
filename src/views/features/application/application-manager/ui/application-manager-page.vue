@@ -90,12 +90,14 @@ const pageView = () => {
 }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 const notDelivered = (label: string) => () => pageService.showMessage(`${label}尚未交付`, 'info')
-const mutationBlocked = computed(() => busy.value || deletion.value !== null)
+const refreshing = ref(false)
+const mutationBlocked = computed(() => busy.value || refreshing.value || deletion.value !== null)
+const refreshBlocked = computed(() => mutationBlocked.value || !!record.value || defaultSaving.value || !!defaultRecoveryAction.value)
 
 const header = computed(() => ({children: [
   {type: 'r-button', props: {label: '新增', buttonType: 'primary', disabled: !ready.value || mutationBlocked.value, onClick: openCreate}},
   {type: 'r-button', props: {label: '导出', onClick: notDelivered('导出')}},
-  ...(ready.value ? [{type: 'r-button', props: {dataViewKey: viewKey.value, label: '刷新', action: 'refresh', disabled: mutationBlocked.value}}] : []),
+  ...(ready.value ? [{type: 'r-button', props: {dataViewKey: viewKey.value, label: '刷新', onClick: refreshDirectory, disabled: refreshBlocked.value}}] : []),
 ]}))
 const column = (field: string, label: string, props: Record<string, unknown>): SparkNode =>
   ({type: 'r-text', props: {field, label, readonly: true, showOverflowTooltip: true, ...props}})
@@ -296,6 +298,28 @@ function releaseDefaultApplication(): void {
   defaultSaving.value = false
   defaultRecoveryAction.value = null
 }
+/** 同步刷新列表与企业配置。待核验的原配置实例不能被手动刷新替换。 */
+async function refreshDirectory(): Promise<void> {
+  if (!ready.value || refreshBlocked.value || ownsPendingDefault() || defaultApplication.value?.recoveryAction) return
+  const source = pageView(), matches = source.captureRefreshTarget()
+  refreshing.value = true
+  message.value = ''
+  const config = loadDefaultApplication()
+  const generation = defaultGeneration
+  try {
+    const [listed] = await Promise.allSettled([source.requestRefresh({defer: false}), config])
+    if (generation !== defaultGeneration || !ready.value || source !== pageView() || source.destroyed || !matches()) return
+    if (listed.status === 'rejected') throw listed.reason
+    const result = listed.value
+    if (!result.success || result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '列表刷新未完成')
+    if (!message.value) pageService.showMessage('刷新完成', 'success')
+  } catch (cause) {
+    if (generation === defaultGeneration) pageService.showMessage(failure(cause), 'error')
+  } finally {
+    if (generation === defaultGeneration) refreshing.value = false
+  }
+}
+
 async function loadDefaultApplication(): Promise<void> {
   releaseDefaultApplication()
   const own = defaultGeneration
@@ -423,6 +447,7 @@ async function submitApplicationDocument(row: DataRow, kind: 'requirements-speci
 }
 
 watch(ready, value => {
+  refreshing.value = false
   documentGeneration++
   documentSubmitting.value = false
   record.value = null

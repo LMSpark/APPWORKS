@@ -46,7 +46,7 @@
 
 2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L106)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L991)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1040)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
 
-2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L926)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L72)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L378)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
+2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L950)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L72)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L429)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 
 2026-12-14 第 243 批（05-01-03-02，本地验证）。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L738)固定视图与撤销范围，[数据层](../../packages/spark-data/src/strategies/request/discard-pending-delegate.ts#L75)复用原草稿校验。单行撤销只核原行，整表撤销另核全部待处理键与[暂离视图的后续意图](../../packages/spark-data/src/tests/dataset/dataset-save-journal-projection.test.ts#L52)。[十二项用例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L951)覆盖范围变化、换行、同值重写、换视图及嵌套、取消和成功续接。目标变化时保留编辑并停止续接。
 

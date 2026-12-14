@@ -3,6 +3,7 @@ import {describe, expect, it, vi} from 'vitest'
 import {defineComponent, h} from 'vue'
 import {flushPromises, mount} from '@vue/test-utils'
 import {DataSet} from '@spark-appworks/spark-data'
+import {connectedView,DataSpaceFixtureHttpClient} from '../data-space/formal-owner/runtime-api.fixture'
 import {PageRuntime, ProjectWorkspace, ScenarioDefinitionResource} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, PAGE_SERVICE, RendererButton, Spark, useSparkComponent} from '@spark-appworks/spark-component'
 import {executeSaveDataSet} from '../../../packages/spark-component/src/page/actions/action-data'
@@ -72,6 +73,56 @@ async function fixture() {
 }
 
 describe('save-dataset target completion after real source receipts', () => {
+  it.each(['clean','later-edit','failed-read'])('recovers confirmed insert permissions without resubmitting: %s', async mode => {
+    const http = new DataSpaceFixtureHttpClient(), {ds,view} = connectedView(http)
+    const runtime = new PageRuntime({pageId:'permissions',scenarioIds:['FORM-1'],loadScenario:async()=>ds})
+    const f = await fixture()
+    const ctx = {...f.ctx,getDataSet:(id:string)=>id==='FORM-1'?ds:null}
+    const save = () => executeActionDescriptor({action:'save-dataset',scenarioId:'FORM-1',
+      views:[{tableName:'Payroll',viewId:'list'}],then:{action:'show-message',message:'continued'}},ctx)
+    try {
+      await runtime.load()
+      await view.loadFromServer()
+      await view.addRowWithIdentity({field:'rowid',value:'NEW'},{salary:200})
+      http.saveResult = {maplistadd:[{physical:[{rowid:'NEW',salary:200}]}]}
+      const empty = {primaryKeyField:'rowid',data:{Count:0,Items:[]}}
+      http.queryResults = [empty]
+      await save()
+      expect(view.hasPendingSavedRowPermissions).toBe(true)
+      expect(()=>runtime.assertCanLeave()).toThrow('新增行已保存')
+      expect(f.messages).toEqual([{type:'warning',message:expect.stringContaining('新增行已保存')}])
+      if(mode==='later-edit')view.updateEditingValue('ROW-1','salary',130)
+      const target = {views:[{tableName:'Payroll',viewId:'list'}]}
+      const matchesRecovery = ds.captureSaveTarget(target)
+      expect(matchesRecovery(target)).toBe(true)
+      const before = http.queryRequests.length
+      const recovered = {primaryKeyField:'rowid',data:{Count:1,Items:[
+        {rowid:'NEW',salary:201,lingma_sys_key:'FORMAL-NEW',lingma_sys_params:{e:['salary'],d:true}},
+      ]}}
+      if(mode==='failed-read'){
+        http.queryResults = [empty]
+        await save()
+        expect(view.hasPendingSavedRowPermissions).toBe(true)
+        expect(()=>runtime.assertCanLeave()).toThrow('新增行已保存')
+        expect(f.messages.at(-1)).toMatchObject({type:'warning',message:expect.stringContaining('回读')})
+      }
+      http.queryResults = [recovered]
+      await save()
+      expect(http.queryRequests.length-before).toBe(mode==='failed-read'?2:1)
+      expect(http.saveRequests).toHaveLength(1)
+      expect(view.hasPendingSavedRowPermissions).toBe(false)
+      expect(view.rows.find(row=>row['rowid']==='NEW')?.['salary']).toBe(201)
+      expect(matchesRecovery(target)).toBe(false)
+      expect(f.messages.some(item=>item.message==='continued')).toBe(false)
+      if(mode==='later-edit'){
+        expect(view.getEditingPatch('ROW-1')).toEqual({salary:130})
+        expect(()=>runtime.assertCanLeave()).toThrow('未保存修改')
+        view.discardEditingRows()
+      }
+      expect(()=>runtime.assertCanLeave()).not.toThrow()
+    } finally {runtime.dispose();f.dispose()}
+  })
+
   it('omits its success message when the original edit is withdrawn and nothing is dispatched', async () => {
     const f = await fixture()
     try {

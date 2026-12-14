@@ -78,9 +78,12 @@ export class DataSetSaveJournalDelegate {
       const keys = pending(view,ids)
       const draft = this.captureSaveJournalDraft(view,keys,editing)
       const unconfirmed = view.hasUnconfirmedSave
+      // 确认期间只读恢复与写入不能互换，即使待编辑行和值完全相同。
+      const awaitingPermissions = view.hasPendingSavedRowPermissions
       const journal = unconfirmed ? this.state.journal : undefined
       return {view, matches: (selected?: Array<string | number>) =>
         this.scope.ownsSaveRecoveryView(view) && view.hasUnconfirmedSave === unconfirmed
+        && view.hasPendingSavedRowPermissions === awaitingPermissions
         && (!unconfirmed || this.state.journal === journal) && pending(view,selected).length === keys.length && draft()}
     })
     return (current: DataSetSaveChangesOptions) => {

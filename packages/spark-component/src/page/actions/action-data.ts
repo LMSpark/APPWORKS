@@ -816,7 +816,6 @@ export async function executeSaveDataSet(
 
   const options = saveOptions(desc)
   if (matchesSave && !matchesSave(dataSet,options)) throw Error('原保存范围或草稿已变化，请重新确认')
-  if (desc.requestId === undefined && desc.requestIdStrategy === 'auto') options.transaction = {requestId:createAutoRequestId()}
 
   // Capture the same target instances and row range before awaiting the receipt.
   // An omitted viewId selects default, as in DataSet.saveChanges; other drafts do not affect this action.
@@ -837,7 +836,7 @@ export async function executeSaveDataSet(
   let scopeChanged = false
   const invalidateScope = () => {scopeChanged = true}
   const isOriginalOwner = () => {
-    if (scopeChanged || dataSet.destroyed) return false
+    if (scopeChanged || dataSet.destroyed || ctx.isCurrent?.() === false) return false
     for (const view of originalViews) {
       if (view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view) return false
     }
@@ -847,6 +846,27 @@ export async function executeSaveDataSet(
   for (const view of originalViews) view.events.on('configChanged', invalidateScope)
   let result
   try {
+    // 已确认新增的恢复单位是原查询视图。只读回原权限，不重投新增，也不顺带提交后来的编辑。
+    const pending = [...originalViews].filter(view => view.hasPendingSavedRowPermissions)
+    if (pending.length && !targets.some(({view}) => view.hasUnconfirmedSave)) {
+      for (const view of pending) {
+        if (!isOriginalOwner()) return false
+        try {
+          await view.refreshSavedRowPermissions()
+          if (!isOriginalOwner()) return false
+          if (view.hasPendingSavedRowPermissions) {
+            notifier.notify('warning', '新增行已保存，原行权限尚未完整回读')
+            return false
+          }
+        } catch (error) {
+          if (isOriginalOwner()) notifier.notify('warning', `新增行已保存，原行权限回读失败，请重试回读。${error instanceof Error ? error.message : ''}`)
+          return false
+        }
+      }
+      if (isOriginalOwner()) notifier.notify('info', '已回读新增行权限，本次未提交修改')
+      return false
+    }
+    if (desc.requestId === undefined && desc.requestIdStrategy === 'auto') options.transaction = {requestId:createAutoRequestId()}
     result = await dataSet.saveChanges(options)
   } catch (error) {
     if (!isOriginalOwner()) return false
@@ -860,6 +880,10 @@ export async function executeSaveDataSet(
   if (result.success && receipt?.failedCount === 0 && receipt.failedEditingRows === 0) {
     if (targets.some(({view}) => view.hasUnconfirmedSave)) {
       notifier.notify('warning', '目标范围仍有提交结果待核验，请先核验原提交')
+      return false
+    }
+    if (targets.some(({view}) => view.hasPendingSavedRowPermissions)) {
+      notifier.notify('warning', '新增行已保存，原行权限待回读。再次执行保存只会回读，不会重复提交')
       return false
     }
     const hasRemainingChanges = targets.some(({view, ids}) => ids === undefined

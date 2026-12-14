@@ -1,5 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
+import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
+import { getAppProjectBlueprintWorkspace } from '@/platform-adapters/project/project-shell'
 import { useDevState } from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
 import { ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
 import { guardPageDesignEditor } from '@/services/page-design/page-design-operation-guard'
@@ -15,6 +17,55 @@ vi.mock('@/platform-adapters/project/project-gateways', async () => (await impor
 vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await import('./dev-state-page-file-closed-loop.fixtures')).createFileTransportMock())
 
 beforeEach(resetDevStatePageFileFixture)
+
+it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
+  const entry = node('demo-node', 'Demo', 'cfg:demo?additionalScenarioIds=OTHER', 'APP-A', '工单页面')
+  entry.source = { implGate: 'open', upstreamContractsSatisfied: true }
+  const root = blueprintRoot([entry], 'APP-A')
+  mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A', root).dataSet)
+  const scope = effectScope(), state = scope.run(() => useDevState())!
+  try {
+    await state.openEditingProject({ projectId: 'APP-A' }, { force: true })
+    await state.selectNode(state.treeData.value[0]!)
+    state.project.replaceBlueprintTree(root, { selectedNodeId: 'demo-node' })
+    pageFiles.files.set('demo/rule.json', '[]')
+    pageFiles.files.set('demo/script.js', 'original')
+    pageFiles.files.set('demo/style.css', 'baseline')
+    await ensureDevStateActivePageLoaded(state)
+    const page = state.project.getActivePage()!
+    const source = (modelId: string) => JSON.stringify({scenarioId:'OTHER', tables:{
+      Internal:{modelBinding:{modelId, modelName:'Orders'}, views:{default:{}}},
+    }})
+    const file = new ScenarioViewFile('OTHER', source('original'))
+    const read = vi.spyOn(getAppProjectBlueprintWorkspace({projectId:'APP-A'}), 'getScenarioViews').mockReturnValue(file)
+    if (mode === 'unavailable') read.mockImplementationOnce(() => {throw Error('场景读取失败')})
+    const text = JSON.stringify([mode === 'unused' ? {type:'r-text', id:'label', props:{label:'工单'}}
+      : {type:'r-table', id:'list', props:{dataViewKey:'OTHER@Orders@default'}}])
+    try {
+      pageDesignAiRun.run.mockImplementationOnce(async () => {
+        const context = readPageDesignRunContext('orders')
+        if (!context) throw Error('缺少本次工作流上下文')
+        guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'rule.json', text})
+        if (mode !== 'stable') file.setText(source('replacement'))
+        if (mode === 'undo') expect(file.undo()).toBe(true)
+        return 'completed'
+      })
+      await state.runPageDesignAi({requestId:'orders', description:'工单查询'})
+      expect(page.getFileText('rule.json')).toBe('[]')
+      if (mode === 'unused' || mode === 'stable') {
+        state.pageAiReview.value[0]!.decide('accept')
+        expect(page.getFileText('rule.json')).toBe(text)
+      } else {
+        const reason = mode === 'unavailable' ? '场景读取失败' : '场景配置已变化'
+        expect(state.statusMessages.value.some(message => message.text.includes(reason))).toBe(true)
+        await state.saveAll()
+        expect(pageFiles.files.get('demo/rule.json')).toBe('[]')
+      }
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+    } finally { read.mockRestore() }
+  } finally { scope.stop() }
+})
 
 it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认的文件正文 %s', async mode => {
   const entry = node('demo-node', 'Demo', 'cfg:demo', 'APP-A', '工单页面')

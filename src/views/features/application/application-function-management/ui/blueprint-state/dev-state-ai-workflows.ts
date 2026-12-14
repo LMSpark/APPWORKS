@@ -11,6 +11,8 @@ import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
+import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
+import { resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
@@ -185,6 +187,26 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (event.type === 'selection.changed' || event.type === 'blueprint.changed') approvals.cancel()
     })
     try {
+      assertAiTarget()
+      // 只记原入口已加载的配置，不发起加载。生成期间换绑再撤销也不能冒用原修订。
+      const {summary} = resolvePageDesignPlanningContext(workspace.project, pageId)
+      const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
+      const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
+      const unavailable = new Map<string, unknown>()
+      const captureScene = (id: string) => {
+        if (unavailable.has(id)) throw unavailable.get(id)
+        const file = workspace.getScenarioViews(id)
+        const original = scenes.get(id)
+        if (original && (original.file !== file || file.revision !== original.revision)) {
+          throw new Error('场景配置已变化，请拒绝旧候选后重新生成')
+        }
+        if (file && !original) scenes.set(id, {file, revision: file.revision})
+        return file
+      }
+      for (const id of readConfigPageScenarioCall(summary.path, main).scenarioIds) {
+        // 声明但未使用的附加场景不阻塞静态规则。实际引用时保留读取失败的原因。
+        try { captureScene(id) } catch (cause) { unavailable.set(id, cause) }
+      }
       await nextTick()
       assertAiTarget()
       options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
@@ -210,16 +232,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           }
         }
       }
-      // 只记录候选实际引用且交付时已加载的场景。人工稿按当前配置独立核对。
-      const sceneChecks = new Map<string, () => boolean>()
-      const readScenarioConfig = (id: string) => {
-        const file = workspace.getScenarioViews(id)
-        if (file) {
-          const revision = file.revision
-          sceneChecks.set(id, () => workspace.getScenarioViews(id) === file && file.revision === revision)
-        }
-        return file?.value
-      }
+      // 仅对实际引用的场景核原版本。首次加载的配置从本次检查起固定到审查结束。
+      const readScenarioConfig = (id: string) => captureScene(id)?.value
       const result = await runPageDesignAiSession({
         ...runOptions,
         description,
@@ -301,10 +315,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 resolvePageToolCall(projection, node?.navigation?.target ?? '', {
                   mainScenarioId: node?.dataSpace?.scenarioId,
                   readScenarioConfig: id => {
-                    if (decision === 'accept' && sceneChecks.get(id)?.() === false) {
-                      throw new Error('场景配置已变化，请拒绝旧候选后重新生成')
-                    }
-                    const config = workspace.getScenarioViews(id)?.value
+                    const config = decision === 'accept' ? readScenarioConfig(id) : workspace.getScenarioViews(id)?.value
                     if (!config) throw new Error(`待核场景：${id}，请加载场景后重新审查`)
                     return config
                   },

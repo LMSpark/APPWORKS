@@ -145,3 +145,36 @@ it('resolves only used value exports from the component package through local mo
   ].join('\n'),{type:'r-table',names:['RendererTable'],resolveImport})
   expect(hits).toEqual([{line:2,kind:'template',members:[]}])
 })
+
+it('traces loader options and local exports while keeping ambiguous and cyclic uses unresolved',()=>{
+  const sources=new Map([
+    ['src/cards.ts',"import Card from './Card.vue'; export {Card as Grid}; export default Card"],
+    ['src/other.ts',"export {default as Grid} from './Other.vue'"],
+    ['src/index.ts',"export * from './cards'"],
+    ['src/both.ts',"export * from './cards'; export * from './other'"],
+    ['src/shadow.ts',"export * from './cards'; export const Grid=buildGrid()"],
+    ['src/cycle.ts',"export {Grid} from './cycle'"],
+  ])
+  const resolveImport=createComponentImportResolver([...sources.keys(),'src/Card.vue','src/Other.vue'],file=>sources.get(file)??'')
+  expect(resolveImport('src/Page.vue','./shadow','Grid')).toBeUndefined()
+  expect(resolveImport('src/Page.vue','./index','default')).toBeUndefined()
+  const edges:string[]=[]
+  const text=[
+    '<script setup lang="ts">',
+    "import {defineAsyncComponent as load} from 'vue'",
+    "import {Grid as Named} from './index'; import {Grid as Collision} from './both'",
+    "import {Grid as Loop} from './cycle'; import {Missing} from './cards'",
+    "const Box=load({loader:()=>import('./cards'),delay:0})",
+    "const Direct=load({loader(){return import('./Card.vue')}})",
+    "const Runtime=load({loader:()=>entry.load()})",
+    "const Unused=load(()=>import('./Other.vue'))",
+    "const Spread=load({loader:()=>import('./Other.vue'),...runtime})",
+    '</script>',
+    '<template><Named/><Box/><Direct/>',
+    '<Collision/><Loop/><Missing/><Runtime/><Spread/></template>',
+  ].join('\n')
+  const hits=componentSourceReferences('src/Page.vue',text,{type:'r-table',names:['RendererTable'],resolveImport,
+    onLocalTag:file=>edges.push(file)})
+  expect(edges).toEqual(['src/Card.vue','src/Card.vue','src/Card.vue'])
+  expect(hits.map(item=>[item.kind,item.line])).toEqual(Array.from({length:5},()=>['dynamic',12]))
+})

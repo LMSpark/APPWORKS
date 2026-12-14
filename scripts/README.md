@@ -47,9 +47,10 @@ ClassModel 编译 + 运行时 (generate:class-model-surface)
   sourceReferences 列出 src 下 Vue 模板、脚本节点及 h/createVNode 的候选位置，conditional 需核实际分支。
   unresolved 只列未解析的动态选择，不能计入指定类型命中。目录缺项时无法据此还原原组件导出名。
   indirectReferences 沿 Vue 标签、:is 及 h/createVNode 的本地组件引用反查上游，支持相对路径、@/、顶层常量别名和短横线标签。
-  解析具名 export ... from 转发与 defineAsyncComponent(() => import('固定路径.vue'))，仅计实际使用。无法确定的异步目标列入 unresolved。
+  解析具名转发、先导入再导出和固定路径的 defineAsyncComponent 函数或 loader 选项，仅计实际使用。
+  星号转发不含默认导出。各路径可证实为同一来源才合并，循环、缺失、歧义和运行时加载目标列入 unresolved，纯类型转发不作为组件。
   每个间接文件保留一条最短路径，按 file、line 找调用位置，沿 via 逐层查至 sourceReferences。直接命中不重复计算。
-  packageVersion 取本地组件包。远端页面、星号导出、复杂加载器和运行时拼接需另核，不能据此确认线上版本或批准停用。
+  packageVersion 取本地组件包。远端页面、不能静态解析的转发、复杂加载器和运行时拼接需另核，不能据此确认线上版本或批准停用。
 
 ClassModel 全量门禁 (verify:class-model:full)
   generate:class-model-surface → verify-class-model-guide-json-schema.mjs → verify:class-model → typecheck

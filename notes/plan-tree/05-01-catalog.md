@@ -46,11 +46,13 @@
 
 ## 验收标准
 
-2026-12-15 第 422 批（05-01-01，本地验证）。[具名转发](../../scripts/lib/component-source-references.ts#L12)按文件和导出名追踪，[异步组件](../../scripts/lib/component-source-references.ts#L133)从实际使用位置连到本地组件。[同名、循环和未使用](../../tests/scripts/component-consumers.test.ts#L51)及[包导出别名](../../tests/scripts/component-consumers.test.ts#L137)通过。r-section 停用复核命中[蓝图弹窗](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-nav-host-dialog.vue#L55)异步加载的数据空间设计页。41 份配置、71 份直接源码、12 份间接源码，19 份动态待核。星号导出、复杂加载器和远端发布仍需另核。
+2026-12-15 第 423 批（05-01-01，本地验证）。[导出链](../../scripts/lib/component-source-references.ts#L60)跟踪本地导入转发和来源一致的星号转发，[加载器](../../scripts/lib/component-source-references.ts#L96)识别直接返回固定路径的函数与对象式 loader。[对照](../../tests/scripts/component-consumers.test.ts#L149)核歧义、循环、缺失、同名遮蔽与运行时覆盖。r-section 复扫仍为 41 配置、71 直接、12 间接、19 动态。按源码路径与[页面登记](../../config/navigation/vue-pages.json)对账，62 条中 50 条命中，含 21 条隐藏、5 条借用宿主身份。[运行时加载](../../src/registries/vue-page-registry.ts#L143)单列待核。未验线上启用或授权。
+
+2026-12-15 第 422 批（05-01-01，本地验证）。[具名转发](../../scripts/lib/component-source-references.ts#L12)按文件和导出名追踪，[异步组件](../../scripts/lib/component-source-references.ts#L199)从实际使用位置连到本地组件。[同名、循环和未使用](../../tests/scripts/component-consumers.test.ts#L51)及[包导出别名](../../tests/scripts/component-consumers.test.ts#L137)通过。r-section 停用复核命中[蓝图弹窗](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-nav-host-dialog.vue#L55)异步加载的数据空间设计页。41 份配置、71 份直接源码、12 份间接源码，19 份动态待核。星号导出、复杂加载器和远端发布仍需另核。
 
 2026-12-15 第 421 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L32)收录实体、用户、部门及产品选择器的 serverCandidate.fields 和 filterFields。[四类选择器](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L70)核原配置被修改后仍按原要求复查登记，候选业务数据和非选择器同名配置不误判。[两种发布来源](../../tests/app/dev/page-publication-component-contracts.ts#L107)中任一候选列或筛选字段版本不匹配，均在首次快照和指针写入前阻断。未验正式发布清单和双应用实服消费。
 
-2026-12-14 第 339 批（05-01-01，本地验证）。[模板标签](../../scripts/lib/component-source-references.ts#L191)按本地默认导入及常量别名连接，[向上查找](../../scripts/component-consumers.ts#L129)按文件保留一条最短引用路径。[同名、循环及未使用导入](../../tests/scripts/component-consumers.test.ts#L39)复验通过。r-table 原 63 份直接源码候选外新增 18 份间接文件，含[设置页](../../src/views/app/Settings.vue#L43)经[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)使用表格。动态加载、跨模块再导出和正式发布范围需另核。
+2026-12-14 第 339 批（05-01-01，本地验证）。[模板标签](../../scripts/lib/component-source-references.ts#L255)按本地默认导入及常量别名连接，[向上查找](../../scripts/component-consumers.ts#L129)按文件保留一条最短引用路径。[同名、循环及未使用导入](../../tests/scripts/component-consumers.test.ts#L39)复验通过。r-table 原 63 份直接源码候选外新增 18 份间接文件，含[设置页](../../src/views/app/Settings.vue#L43)经[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)使用表格。动态加载、跨模块再导出和正式发布范围需另核。
 
 2026-12-14 第 338 批（05-01-01，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L66)按 --retire 或 --version 逐处列出停用、版本冲突、匹配、未锁版本和无效要求，按文件交接复核。[双应用同名页面](../../tests/scripts/component-consumers.test.ts#L87)对照实际发布版本判定。r-table 停用涉及 28 份配置、63 份源码候选。r-user-picker 对 0.4.5 有 1 份未锁版本配置。另有 19 份动态选择，不能算指定组件命中。未核线上发布清单及责任方确认。
 
@@ -62,7 +64,7 @@
 
 2026-12-13 第 228 批（05-01-01，本地验证）。[内置登记](../../packages/spark-component/src/components/register-renderers.ts#L245)使用构建时组件包版本，扩展可用 meta.componentVersion。配置页通过 [requiredComponentVersion](../../packages/spark-component/src/components/shared-types.ts#L48) 明确要求精确版本。[通用渲染器](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L559)在钩子和子树前核验，未指定时保留原行为。[重开反例](../../tests/ui/component/spark-component-renderer.test.ts#L44)核替换、停用和已开实例。交叉类型仅从唯一同名声明取说明。此合同只覆盖经通用渲染器的配置节点，不能推断受控子节点、Vue 直用或线上已启用版本。
 
-2026-12-13 第 227 批（05-01-01，本地验证）。[源码引用检查](../../scripts/lib/component-source-references.ts#L68)按模板、脚本节点、渲染调用、条件分支定位。[反例](../../tests/scripts/component-consumers.test.ts#L105)核别名、命名空间、动态输入及注释。r-table 扫描 1064 份 Vue、JS 和 TS 源文件，63 份有 101 处候选，另列 19 份含动态选择的文件，不累加为表格引用。复核[工作流设计](../../src/views/app/WorkflowDesigns.vue#L14)和[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)。仍需核间接转发、实际分支和发布版本。
+2026-12-13 第 227 批（05-01-01，本地验证）。[源码引用检查](../../scripts/lib/component-source-references.ts#L134)按模板、脚本节点、渲染调用、条件分支定位。[反例](../../tests/scripts/component-consumers.test.ts#L105)核别名、命名空间、动态输入及注释。r-table 扫描 1064 份 Vue、JS 和 TS 源文件，63 份有 101 处候选，另列 19 份含动态选择的文件，不累加为表格引用。复核[工作流设计](../../src/views/app/WorkflowDesigns.vue#L14)和[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)。仍需核间接转发、实际分支和发布版本。
 
 2026-12-13 第 226 批（05-01-01，本地验证）。[变更前查引用](../../scripts/component-consumers.ts#L65)执行 pnpm run inspect:component-consumers r-table。先刷新 ClassModel，按本地包版本、清单和分片定位类型，以原文件摘要及 JSON Pointer 回查候选引用。0.4.5 包对应源码树扫描 46 份页面配置，表格 28 份共 56 处，人员选择器 1 份共 2 处。[反例](../../tests/scripts/component-consumers.test.ts#L20)覆盖目录移除后保留引用、两处同名页面、配置损坏。需逐处排除同名业务对象，另核动态构造、Vue 和已发布页面，不能据静态零命中批准停用。
 

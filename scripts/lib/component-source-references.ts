@@ -8,43 +8,109 @@ import { posix } from 'node:path'
 import ts from 'typescript'
 import { parse, type SFCTemplateBlock } from 'vue/compiler-sfc'
 
-/** 仅沿扫描清单中的具名转发查找原导出；循环、外部路径和类型导出不提供组件身份。 */
-export function createComponentImportResolver(files: string[], read: (file: string) => string) {
-  const known = new Set(files)
-  const modules = new Map<string, Map<string, {source:string; member:string}>>()
-  function exportsOf(file:string) {
-    const cached = modules.get(file)
-    if (cached) return cached
-    const links = new Map<string, {source:string; member:string}>()
-    const tree = ts.createSourceFile(file,read(file),ts.ScriptTarget.Latest,true,ts.ScriptKind.TS)
-    for (const statement of tree.statements) {
-      if (!ts.isExportDeclaration(statement) || statement.isTypeOnly || !statement.moduleSpecifier
-        || !ts.isStringLiteral(statement.moduleSpecifier) || !statement.exportClause || !ts.isNamedExports(statement.exportClause)) continue
-      for (const spec of statement.exportClause.elements) {
-        if (!spec.isTypeOnly) links.set(spec.name.text,{source:statement.moduleSpecifier.text,member:spec.propertyName?.text ?? spec.name.text})
+type Link = {source:string; member:string}
+type ModuleLinks = {named:Map<string,Link>; stars:string[]; types:Set<string>; local:Set<string>}
+type Origin = {typeOnly:true; file?:never; exportName?:never} | {file:string; exportName?:never} | {exportName:string; file?:never}
+
+function moduleLinks(tree:ts.SourceFile): ModuleLinks {
+  const imports=new Map<string,Link>()
+  const named=new Map<string,Link>()
+  const stars:string[]=[]
+  const types=new Set<string>()
+  const local=new Set<string>()
+  for (const node of tree.statements) {
+    if (!ts.isImportDeclaration(node) || !ts.isStringLiteral(node.moduleSpecifier) || node.importClause?.isTypeOnly) continue
+    const source=node.moduleSpecifier.text
+    const clause=node.importClause
+    if (clause?.name) imports.set(clause.name.text,{source,member:'default'})
+    const bindings=clause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const spec of bindings.elements) {
+        if (!spec.isTypeOnly) imports.set(spec.name.text,{source,member:spec.propertyName?.text ?? spec.name.text})
       }
     }
-    modules.set(file,links)
-    return links
   }
-  return (from:string, source:string, member:string) => {
-    const visited = new Set<string>()
-    while (source.startsWith('.') || source.startsWith('@/')) {
-      const path = source.startsWith('@/') ? posix.join('src',source.slice(2)) : posix.join(posix.dirname(from),source)
-      if (path.endsWith('.vue')) return member === 'default' && known.has(path) ? {file:path} : undefined
-      const file = [path,path.replace(/\.js$/u,'.ts'),`${path}.ts`,`${path}.js`,`${path}/index.ts`,`${path}/index.js`].find(item=>known.has(item))
-      if (!file) return undefined
-      const identity = `${file}#${member}`
-      if (visited.has(identity)) return undefined
-      visited.add(identity)
-      const link = exportsOf(file).get(member)
-      if (!link) return undefined
-      from=file
-      source=link.source
-      member=link.member
+  for (const node of tree.statements) {
+    if (ts.isExportAssignment(node) && !node.isExportEquals && ts.isIdentifier(node.expression)) {
+      const link=imports.get(node.expression.text)
+      if (link) named.set('default',link)
     }
-    return source === '@spark-appworks/spark-component' ? {exportName:member} : undefined
+    if (ts.canHaveModifiers(node) && ts.getModifiers(node)?.some(mod=>mod.kind===ts.SyntaxKind.ExportKeyword)) {
+      if (ts.isVariableStatement(node)) {
+        for (const item of node.declarationList.declarations) if (ts.isIdentifier(item.name)) local.add(item.name.text)
+      }
+      if ((ts.isClassDeclaration(node) || ts.isFunctionDeclaration(node)) && node.name) local.add(node.name.text)
+    }
+    if (!ts.isExportDeclaration(node)) continue
+    const source=node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) ? node.moduleSpecifier.text : undefined
+    if (!node.exportClause && source && !node.isTypeOnly) stars.push(source)
+    if (!node.exportClause || !ts.isNamedExports(node.exportClause)) continue
+    for (const spec of node.exportClause.elements) {
+      if (node.isTypeOnly || spec.isTypeOnly) {types.add(spec.name.text); continue}
+      const member=spec.propertyName?.text ?? spec.name.text
+      const link=source ? {source,member} : imports.get(member)
+      if (link) named.set(spec.name.text,link)
+      else local.add(spec.name.text)
+    }
   }
+  return {named,stars,types,local}
+}
+
+/** 具名转发优先。星号排除 default，不能从多个同名来源中猜选一个。 */
+export function createComponentImportResolver(files: string[], read: (file: string) => string) {
+  const known=new Set(files)
+  const modules=new Map<string,ModuleLinks>()
+  function trace(from:string, link:Link, visiting:Set<string>): Origin | undefined {
+    const {source,member}=link
+    if (source==='@spark-appworks/spark-component') return {exportName:member}
+    if (!source.startsWith('.') && !source.startsWith('@/')) return undefined
+    const path=source.startsWith('@/') ? posix.join('src',source.slice(2)) : posix.join(posix.dirname(from),source)
+    if (path.endsWith('.vue')) return member==='default' && known.has(path) ? {file:path} : undefined
+    const file=[path,path.replace(/\.js$/u,'.ts'),`${path}.ts`,`${path}.js`,`${path}/index.ts`,`${path}/index.js`].find(item=>known.has(item))
+    if (!file) return undefined
+    const identity=`${file}#${member}`
+    if (visiting.has(identity)) return undefined
+    const next=new Set(visiting).add(identity)
+    let links=modules.get(file)
+    if (!links) {
+      links=moduleLinks(ts.createSourceFile(file,read(file),ts.ScriptTarget.Latest,true,ts.ScriptKind.TS))
+      modules.set(file,links)
+    }
+    const explicit=links.named.get(member)
+    if (explicit) return trace(file,explicit,next)
+    if (links.local.has(member)) return undefined
+    if (links.types.has(member)) return {typeOnly:true}
+    if (member==='default') return undefined
+    let result:Origin|undefined
+    for (const star of links.stars) {
+      const candidate=trace(file,{source:star,member},next)
+      if (!candidate || (result && (result.file!==candidate.file || result.exportName!==candidate.exportName))) return undefined
+      result=candidate
+    }
+    return result
+  }
+  return (from:string,source:string,member:string)=>trace(from,{source,member},new Set())
+}
+
+/** 仅接受直接返回 import 字面量的加载器，不执行工厂、展开项或计算属性。 */
+function loaderPath(input:ts.Expression|undefined):string|undefined {
+  if (!input) return undefined
+  let loader:ts.Node=input
+  if (ts.isObjectLiteralExpression(input)) {
+    for (const prop of input.properties) {
+      if (ts.isSpreadAssignment(prop) || ts.isComputedPropertyName(prop.name)) return undefined
+      if (key(prop.name)==='loader') loader=ts.isPropertyAssignment(prop)?prop.initializer:prop
+    }
+  }
+  if (!ts.isArrowFunction(loader) && !ts.isFunctionExpression(loader) && !ts.isMethodDeclaration(loader)) return undefined
+  let body=loader.body
+  if (body && ts.isBlock(body)) {
+    const first=body.statements[0]
+    if (body.statements.length!==1 || !first || !ts.isReturnStatement(first)) return undefined
+    body=first.expression
+  }
+  const path=body && ts.isCallExpression(body) && body.expression.kind===ts.SyntaxKind.ImportKeyword ? body.arguments[0] : undefined
+  return path && ts.isStringLiteralLike(path) ? path.text : undefined
 }
 
 type Location = {
@@ -83,7 +149,7 @@ export function componentSourceReferences(file: string, text: string, query: Que
     const target = query.resolveImport?.(file,entry.source,entry.member)
     if (target?.file) localTags.set(name,target.file)
     else if (target?.exportName && query.names.includes(target.exportName)) names.add(name)
-    else if (asynchronous.has(name)) unknown.add(name)
+    else if (asynchronous.has(name) || (!target && (entry.source.startsWith('.') || entry.source.startsWith('@/')))) unknown.add(name)
   }
   const locations: Location[] = []
   const matches = (name: string) => {
@@ -131,10 +197,8 @@ export function componentSourceReferences(file: string, text: string, query: Que
         const init = declaration.initializer
         if (ts.isCallExpression(init) && loaders.has(init.expression.getText(tree))) {
           asynchronous.add(declaration.name.text)
-          const loader = init.arguments[0]
-          const body = loader && ts.isArrowFunction(loader) ? loader.body : undefined
-          const path = body && ts.isCallExpression(body) && body.expression.kind === ts.SyntaxKind.ImportKeyword ? body.arguments[0] : undefined
-          if (path && ts.isStringLiteralLike(path)) bind(declaration.name.text,path.text,'default')
+          const path = loaderPath(init.arguments[0])
+          if (path) bind(declaration.name.text,path,'default')
           else unknown.add(declaration.name.text)
           continue
         }

@@ -511,24 +511,26 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  if (execution.projectId !== projectId) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 场景请求所属应用已失效')
  const assertCurrent = execution.assertCurrent
  assertCurrent()
- if (command.dataset) {
-  if (command.dataset.scenarioId !== scenarioId || command.dataset.fileName !== `${scenarioId}.dataset.json`
-   || (command.dataset.modelBindingVersion !== undefined && command.dataset.modelBindingSha256 === undefined)
-   || (command.dataset.text !== undefined && command.dataset.modelBindingVersion !== 2)) {
+ // 文件读取与摘要计算跨越异步边界，始终使用入口交接的同一份发布证明。
+ const dataset = command.dataset && {...command.dataset}
+ if (dataset) {
+  if (dataset.scenarioId !== scenarioId || dataset.fileName !== `${scenarioId}.dataset.json`
+   || (dataset.modelBindingVersion !== undefined && dataset.modelBindingSha256 === undefined)
+   || (dataset.text !== undefined && dataset.modelBindingVersion !== 2)) {
    throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset Plan 身份不一致')
   }
-  const text = command.dataset.text ?? await readWorkingDataSetPlan(scenarioId, assertCurrent)
+  const text = dataset.text ?? await readWorkingDataSetPlan(scenarioId, assertCurrent)
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
   assertCurrent()
   const sha256 = [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('')
-  if (sha256 !== command.dataset.sha256) throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset 文件 SHA 不匹配')
+  if (sha256 !== dataset.sha256) throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset 文件 SHA 不匹配')
   const plan = parseRuntimeDataSetPlanFile(text, scenarioId)
-  if (plan.contentHash !== command.dataset.sourceRevision) {
+  if (plan.contentHash !== dataset.sourceRevision) {
    throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset contentHash 不匹配')
   }
   return assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
-   ...(command.dataset.modelBindingSha256 === undefined ? {} : {modelBinding: {expectedSha256: command.dataset.modelBindingSha256,
-    ...(command.dataset.modelBindingVersion === undefined ? {} : {version: command.dataset.modelBindingVersion})}}),
+   ...(dataset.modelBindingSha256 === undefined ? {} : {modelBinding: {expectedSha256: dataset.modelBindingSha256,
+    ...(dataset.modelBindingVersion === undefined ? {} : {version: dataset.modelBindingVersion})}}),
    ...(command.getPage?{getPage:command.getPage}:{})})
  }
  const text = command.pagedata?.text
@@ -564,11 +566,11 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  }
  assertCurrent()
  let resourceOwners: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'> = {}
+ const expected = runtimePlanResourceTableNames(input.scenarioId)
+ if ((plan.resources?.length ?? 0) !== expected.length || plan.resources?.some(resource => !expected.includes(resource.tableName))) {
+  throw new Error('RUNTIME_DATA_SET_PLAN_RESOURCES: 场景资源身份不匹配')
+ }
  if (plan.resources) {
-  const expected = runtimePlanResourceTableNames(input.scenarioId)
-  if (plan.resources.length !== expected.length || plan.resources.some(resource => !expected.includes(resource.tableName))) {
-   throw new Error('RUNTIME_DATA_SET_PLAN_RESOURCES: 场景资源身份不匹配')
-  }
   const tables = Object.fromEntries(plan.resources.map(({tableName, ...definition}) => [tableName, definition]))
   const config = new ScenarioViewConfig(input.scenarioId, JSON.stringify({scenarioId: input.scenarioId,tables}))
   const commands = createWorkflowScenarioBindings({config,http:lowcodeHttp,readScope,assertCurrent})

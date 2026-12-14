@@ -290,6 +290,27 @@ describe('loadLowcodeRuntimeScenario', () => {
     }
   })
 
+  it.each(['missing-resources','changed-proof'])('rejects incomplete published scenario before metadata reads: %s', async mode => {
+    const scenarioId = mode === 'missing-resources' ? workflowEditorConfig.scenarioId : 'ORDERS'
+    const plan = buildRuntimeDataSetPlan({scenarioId,space:{rowid:scenarioId,Name:scenarioId},
+      models:[],fields:[],relations:[],scenarioConfig:{scenarioId,tables:{},schemaVersion:2,resourceRelations:[]}})
+    const text = JSON.stringify(plan)
+    const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+    const hash = Array.from(new Uint8Array(digest),byte => byte.toString(16).padStart(2,'0')).join('')
+    const dataset = {scenarioId,fileName:`${scenarioId}.dataset.json`,sourceRevision:plan.contentHash,
+      sha256:mode === 'changed-proof' ? '0'.repeat(64) : hash}
+    mocks.readRequestScope.mockReturnValue(scope('published-token','APP'))
+    mocks.readTextFile.mockImplementationOnce(async () => {dataset.sha256 = hash; return text})
+    mocks.readSpaceDefinition.mockResolvedValue({dataSpaceId:scenarioId,name:scenarioId})
+    mocks.readModelBatch.mockResolvedValue([])
+    const pending = loadLowcodeRuntimeScenario({projectId:'APP',scenarioId,dataset,
+      source:{mode:'published',sourceRevision:'manifest-proof',publicationRef:'r=1;s=1;t=1;m=1',scenarioIds:[scenarioId]}})
+    await expect(pending.then(result => result.destroy())).rejects.toThrow(mode === 'changed-proof'
+      ? 'Dataset 文件 SHA 不匹配' : '场景资源身份不匹配')
+    expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
+    expect(mocks.readModelBatch).not.toHaveBeenCalled()
+  })
+
   it('reopens the complete registered workflow editor with model queries and resource owners', async () => {
     const scenarioConfig = workflowEditorConfig
     const {scenarioId, tables} = scenarioConfig

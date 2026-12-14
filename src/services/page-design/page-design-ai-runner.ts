@@ -108,8 +108,8 @@ userMessage?: string
 export type PageDesignAiRunResult = {
   /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
   definitionSource: WorkflowDefinitionSource
-  /** 人工采纳前复核原蓝图与场景，不恢复已结束的 AI 编辑会话。 */
-  assertReviewTarget: (name: PageToolFileName) => void
+  /** 采纳时复核原蓝图与场景。人工稿另验实际正文，仅直接采纳沿用原候选校验。 */
+  assertReviewTarget: (name: PageToolFileName, decision: 'accept' | 'modified') => void
   /** 原请求候选的静态引用检查记录，不代表预览或发布结果。 */
   ruleValidation: string
   requestId: string
@@ -350,9 +350,9 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     return {
       definitionSource,
       ruleValidation,
-      assertReviewTarget(name) {
+      assertReviewTarget(name, decision) {
         assertReviewTarget()
-        if (name === 'rule.json' && ruleFailure) throw ruleFailure
+        if (decision === 'accept' && name === 'rule.json' && ruleFailure) throw ruleFailure
       },
       requestId,
       ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),

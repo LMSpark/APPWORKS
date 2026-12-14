@@ -278,21 +278,22 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
             decide(decision, reviewedText) {
             if (!reviews.value.includes(item) || !available()) return
             try {
-              if (decision === 'accept' && isRequestCurrent && !isRequestCurrent()) {
+              if (decision !== 'reject' && isRequestCurrent && !isRequestCurrent()) {
                 options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')
                 return
               }
-              if (decision === 'accept') result.assertReviewTarget(name)
+              if (decision !== 'reject') result.assertReviewTarget(name, decision)
               const current = page.getFileText(name)
-              if (decision === 'modified' && reviewedText !== current) {
+              const keepDraft = decision === 'reject' && current !== before
+              if ((decision === 'modified' || keepDraft || reviewedText !== undefined) && reviewedText !== current) {
                 options.addStatus('当前工作稿已变化，请重新核对正文后再确认', 'warning')
                 return
               }
-              if ((decision === 'modified') !== (current !== before)) {
+              if (!keepDraft && (decision === 'modified') !== (current !== before)) {
                 options.addStatus('请核对当前稿与 AI 候选的差异后再决定', 'warning')
                 return
               }
-              if (decision !== 'reject' && name === 'rule.json') {
+              if ((decision !== 'reject' || keepDraft) && name === 'rule.json') {
                 const node = workspace.project.findNodeById(nodeId)?.toNodeData()
                 // 生成结束时人工可能已还原工作稿，采纳前独立校验本次决定的文本。
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
@@ -312,7 +313,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               if (decision === 'accept') page.setFileText(name, proposed)
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
-              const label = {accept:'采纳候选', modified:'保留人工修改', reject:'拒绝候选，保留原稿'}[decision]
+              const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]
               options.addStatus(`${nodeId} / ${name} 本地${label}（请求 ${result.requestId}），未发布 · ${sourceText}`, 'info')
             } catch (error) { options.addStatus(String(error), 'error') }
           } }

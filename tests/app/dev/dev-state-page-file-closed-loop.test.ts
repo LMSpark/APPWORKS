@@ -975,7 +975,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it.each(['accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+  it.each(['accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
     const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
     pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
     const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -1036,33 +1036,37 @@ describe('DevState 页面文件闭环', () => {
         expect(pageFiles.files.get('demo/script.js')).toBe(expected)
         return
       }
-      if (mode === 'rebound' || mode === 'newVersion' || mode === 'newAttachment') {
+      const promptChanged = mode === 'changedPrompt' || mode === 'modifiedPrompt'
+      if (promptChanged || ['modifiedNode', 'rebound', 'newVersion', 'newAttachment'].includes(mode)) {
         const item = state.pageAiReview.value[0]!
-        const node = state.project.findNodeById('demo-node')!
-        const data = node.toNodeData()
-        const key = mode === 'newVersion' ? 'VersionId' : 'planningAttachmentRef'
-        node.applyBlueprintPatch(mode === 'rebound'
-          ? { ...data, dataSpace: { scenarioId: 'other', models: [] } }
-          : { ...data, source: { ...data.source, [key]: 'changed' } })
-        item.decide('accept')
-        expect(tool.getFileText('script.js')).toBe('original draft')
-        expect(state.pageAiReview.value).toEqual([item])
-        expect(state.statusMessages.value.some(message => message.text.includes('PAGE_DESIGN_NODE_CHANGED'))).toBe(true)
-        item.decide('reject')
-        expect(state.pageAiReview.value).toHaveLength(0)
-        expect(pageFiles.upload).not.toHaveBeenCalled()
-        return
-      }
-      if (mode === 'changedPrompt') {
-        current = false
-        const item = state.pageAiReview.value[0]!
-        item.decide('accept')
-        expect(tool.getFileText('script.js')).toBe('original draft')
+        const modified = mode === 'modifiedPrompt' || mode === 'modifiedNode'
+        if (modified) tool.setFileText('script.js', 'human')
+        if (promptChanged) current = false
+        else {
+          const entry = state.project.findNodeById('demo-node')!
+          const data = entry.toNodeData()
+          const key = mode === 'newAttachment' ? 'planningAttachmentRef' : 'VersionId'
+          entry.applyBlueprintPatch(mode === 'rebound'
+            ? { ...data, dataSpace: { scenarioId: 'other', models: [] } }
+            : { ...data, source: { ...data.source, [key]: 'changed' } })
+        }
+        if (modified) item.decide('modified', 'human')
+        else item.decide('accept')
+        expect(tool.getFileText('script.js')).toBe(modified ? 'human' : 'original draft')
         expect(item.description).toBe('派工')
         expect(item.validation).toContain('未执行')
         expect(state.pageAiReview.value).toEqual([item])
-        expect(state.statusMessages.value.some(message=>message.text.includes('需求已变化'))).toBe(true)
-        item.decide('reject')
+        const reason = promptChanged ? '需求已变化' : 'PAGE_DESIGN_NODE_CHANGED'
+        expect(state.statusMessages.value.some(message => message.text.includes(reason))).toBe(true)
+        if (modified) {
+          await expect(state.savePageToolFile({pageId:'demo', fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+          tool.setFileText('script.js', 'later draft')
+          item.decide('reject', 'human')
+          expect(state.pageAiReview.value).toEqual([item])
+          item.decide('reject', 'later draft')
+          expect(tool.getFileText('script.js')).toBe('later draft')
+          expect(state.statusMessages.value.some(message => message.text.includes('拒绝候选，保留人工稿'))).toBe(true)
+        } else item.decide('reject')
         expect(state.pageAiReview.value).toHaveLength(0)
         expect(pageFiles.upload).not.toHaveBeenCalled()
         return

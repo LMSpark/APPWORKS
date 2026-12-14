@@ -40,9 +40,9 @@ AI用途：调整页面设计页签布局时定位本组件；动作与 saga 在
       <details><summary>AI 候选</summary><pre>{{ item.proposed }}</pre></details>
       <details open><summary>当前工作稿</summary><pre>{{ draft }}</pre></details>
       <div class="page-design-pane__actions">
-        <RendererButton v-bind="binding" label="采纳候选" @click="item.decide('accept')" />
-        <RendererButton v-bind="binding" label="保留人工修改" @click="item.decide('modified', draft)" />
-        <RendererButton v-bind="binding" label="拒绝候选" @click="item.decide('reject')" />
+        <RendererButton v-if="draft === item.before" v-bind="binding" label="采纳候选" @click="item.decide('accept')" />
+        <RendererButton v-else v-bind="binding" label="按原需求确认人工修改" @click="item.decide('modified', draft)" />
+        <RendererButton v-bind="binding" :label="draft === item.before ? '拒绝候选' : '拒绝候选，保留人工稿'" @click="item.decide('reject', draft)" />
       </div>
     </section>
 

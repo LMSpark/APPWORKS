@@ -162,7 +162,15 @@ export async function resolveLowcodePageNavigationReceipt(
   if (raw === undefined || raw === null || (typeof raw === 'string' && !versionId)) {
     return receipt('MANIFEST_MISSING', {assertCurrent, unavailableForLanding:true, reason: '授权菜单没有发布清单指针'})
   }
-  const versions = ProjectModel.parsePageToolPublicationVersions(versionId)
+  if (typeof raw !== 'string') {
+    return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '蓝图节点发布指针必须为文本'})
+  }
+  let versions: ReturnType<typeof ProjectModel.parsePageToolPublicationVersions>
+  try {
+    versions = ProjectModel.parsePageToolPublicationVersions(versionId)
+  } catch (cause) {
+    return receipt('IDENTITY_CONFLICT', {assertCurrent, cause, reason: '蓝图节点发布指针格式无效'})
+  }
   if (versions.manifest === null || versions.rule === null || versions.script === null || versions.style === null) {
     const legacy = versions.manifest === null && versions.rule !== null && versions.script !== null && versions.style !== null
     return receipt('MANIFEST_MISSING', {assertCurrent,

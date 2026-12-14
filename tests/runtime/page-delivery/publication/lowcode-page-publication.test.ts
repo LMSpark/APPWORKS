@@ -1034,6 +1034,26 @@ describe('lowcode page publication resolver', () => {
   })
 })
 
+it.each(['r=1;rule=2', 'm=9007199254740992', 'r=1;s=1;t=1;m=', 7, false])(
+  'reports damaged publication pointer %j without landing fallback or file reads', async VersionId => {
+    const projectId = 'APP-DAMAGED'
+    saveExecutionScope(projectId)
+    const record = blueprintRecord(projectId, 'TOOL', '')
+    vi.spyOn(lowcodeBlueprintRecords, 'readRecords').mockResolvedValue([{...record, source: {VersionId}}])
+    vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({items: [authorizedNode], contexts: []})
+    const read = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+    const snapshots = vi.fn<() => Promise<string[]>>()
+    const result = await resolveLowcodePageNavigationReceipt({
+      projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+    }, snapshots)
+    expect(result.state).toBe('IDENTITY_CONFLICT')
+    expect(result.unavailableForLanding).toBeUndefined()
+    expect(result.publication).toBeUndefined()
+    expect(read).not.toHaveBeenCalled()
+    expect(snapshots).not.toHaveBeenCalled()
+  },
+)
+
 describe('a new production navigation receipt reads original snapshot bytes again',()=>{
   it.each(['same-session-denied','same-person-new-session','exact-snapshot-missing','still-authorized'] as const)('uses the current file result for %s',async variant=>{
     const applicationId=`APP-REOPEN-${variant}`

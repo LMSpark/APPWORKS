@@ -10,7 +10,7 @@ AI用途：需要理解 display badge 的实际渲染结构、slot/toolbar/状�
     :value="resolvedBadgeValue"
     :max="max"
     :is-dot="isDot"
-    :hidden="hiddenBadge"
+    :hidden="hiddenBadge || failed || resolvedBadgeValue === ''"
     :type="badgeType"
     :show-zero="showZero"
     :color="color"
@@ -18,6 +18,7 @@ AI用途：需要理解 display badge 的实际渲染结构、slot/toolbar/状�
     :badge-style="badgeStyle"
     :badge-class="badgeClass"
   >
+    <span v-if="failed && !hiddenBadge">读取失败</span>
     <template v-if="resolvedChildren.length">
       <SparkComponentRenderer
         v-for="(child, index) in resolvedChildren"
@@ -50,8 +51,9 @@ const props = withDefaults(defineProps<RBadgeProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
+const failed = computed(() => props.badgeValue === undefined && readFailed.value)
 const resolvedBadgeValue = computed(() => {
   if (props.badgeValue !== undefined) return props.badgeValue
   const v = dataValue.value

@@ -7,7 +7,8 @@ import {createProjectBlueprintRecord, PageRuntime, PageTool, ProjectWorkspace, S
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError, type DataSpaceDesignApi } from '@/platform-adapters/api'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {Spark, SparkPageRenderer, DisplayBadge, DisplayTag, DisplayDescriptions, DisplayDescriptionsItem} from '@spark-appworks/spark-component'
+import {ElDescriptions, ElDescriptionsItem, ElTag, ElBadge} from 'element-plus'
 import {PageRuntimePool} from '../../../../packages/spark-app/src/router/page-runtime-pool'
 import DisplayText from '../../../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue'
 import DisplayStatistic from '../../../../packages/spark-component/src/components/display/data-components/value/DisplayStatistic/DisplayStatistic.vue'
@@ -136,6 +137,7 @@ const model: FormalModel = {id: 'MODEL', name: 'Orders', metaName: 'Orders', sou
 class ModelHttp extends HttpClientBase {
   readonly requests: RequestConfig[] = []
   readonly hiddenTitles = new Set<string>()
+  readonly maskedTitles = new Set<string>()
   failed = false
   readonly titles = new Map([['A', 'A original'], ['B', 'B original'], ['LOOKUP', 'Lookup original']])
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -150,6 +152,7 @@ class ModelHttp extends HttpClientBase {
         || body['Table'][0]['Name'] !== 'Orders') throw new Error('unexpected query identity')
       result = {primaryKeyField: 'id', allowAdd: false, data: {Items: [{id: 'ROW', title: this.titles.get(scenarioId),
         lingma_sys_key: `SIGNED-${scenarioId}`, lingma_sys_params: {r: ['id', 'title'],
+          m: this.maskedTitles.has(scenarioId) ? ['title'] : [],
           h: this.hiddenTitles.has(scenarioId) ? ['title'] : [], e: scenarioId === 'LOOKUP' ? [] : ['title']}}], Count: 1}}
     } else if (config.url === '/api/DataOperation/BatchTableOperateRequestByCRUD') {
       if (!Array.isArray(body) || body.length !== 1 || !isRecord(body[0]) || body[0]['TableName'] !== 'Orders'
@@ -169,7 +172,11 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
   const http = new ModelHttp()
   const queryOwner = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})})
   const assembler = new LowcodeDataSpaceAssembler(queryOwner, http)
+  const binding = {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title'}
   const rule = JSON.stringify([
+    {type: 'r-descriptions', children: [{type: 'r-descriptions-item', props: {...binding, label: 'Order title'}}]},
+    {type: 'r-tag', props: {...binding, closable: true, disableTransitions: true, dynamicType: {'A original': 'success', 'B accepted': 'warning', '': 'danger'}}},
+    {type: 'r-badge', props: binding},
     {type: 'r-text-display', props: {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'main-title'}},
     {type: 'r-text-display', props: {dataViewKey: '#LOOKUP@Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'lookup-title'}},
     ...['r-progress', 'r-statistic'].flatMap(type => [
@@ -245,21 +252,31 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
   registry.register('r-text-display', DisplayText)
   registry.register('r-progress', DisplayProgress)
   registry.register('r-statistic', DisplayStatistic)
+  registry.register('r-descriptions', DisplayDescriptions)
+  registry.register('r-descriptions-item', DisplayDescriptionsItem)
+  registry.register('r-tag', DisplayTag)
+  registry.register('r-badge', DisplayBadge)
   const wrapper = mount(SparkPageRenderer, {props: {pageRuntime: first,
     routeSnapshot: {...router.currentRoute.value, name: router.currentRoute.value.name ?? null},
-    onRuntimeError: error => {errors.push(error)}}, global: {plugins: [Spark.createPlugin({registry}), router],
-      stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false,
-        ElStatistic: {props: ['value'], template: '<b class="stat">{{value}}</b>'},
+    onRuntimeError: error => {errors.push(error)}}, global: {plugins: [Spark.createPlugin({registry}), router], components: {ElDescriptions, ElDescriptionsItem, ElBadge},
+      stubs: {SparkComponentRenderer: false, 'spark-component-renderer': false, 'el-tag': ElTag,
+        ElStatistic: {props: ['value', 'prefix', 'suffix'], template: '<b class="stat">{{value}}</b>'},
         ElProgress: {props: ['percentage'], template: '<b class="progress">{{percentage}}</b>'}}}})
   try {
     await flushPromises()
     expect(errors).toEqual([])
     await vi.waitFor(() => expect(first.resolveView('Orders@detail')!.currentRow?.['title']).toBe('A original'))
     await vi.waitFor(() => expect(wrapper.get('.main-title').text()).toBe('A original'))
+    expect(wrapper.get('.el-descriptions').text()).toContain('Order title')
+    expect(wrapper.get('.el-descriptions').text()).toContain('A original')
+    expect(wrapper.get('.el-tag').classes()).toContain('el-tag--success')
+    expect(wrapper.get('.el-badge').text()).toContain('A original')
+    await wrapper.get('.el-tag__close').trigger('click')
+    expect(wrapper.getComponent(DisplayTag).emitted('close')).toEqual([[]])
     expect(wrapper.get('.lookup-title').text()).toBe('Lookup original')
     const lookup = first.resolveView('#LOOKUP@Orders@detail')!
     expect(lookup.fieldAccess(lookup.rows[0]!, 'title').write).toBe('denied')
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('button:not(.el-tag__close)').trigger('click')
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('A accepted')
     expect(http.requests.at(-1)).toMatchObject({headers: {'x-FormKey': 'A'},
@@ -276,7 +293,7 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     expect(wrapper.get('.lookup-title').text()).toBe('Lookup original')
     expect(second.tool.getFileText('rule.json')).toBe(first.tool.getFileText('rule.json'))
     expect(second.getDataSet('LOOKUP')).not.toBe(first.getDataSet('LOOKUP'))
-    await wrapper.get('button').trigger('click')
+    await wrapper.get('button:not(.el-tag__close)').trigger('click')
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('B accepted')
     expect(http.requests.at(-1)).toMatchObject({headers: {'x-FormKey': 'B'},
@@ -303,10 +320,23 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     await reopened.resolveView('Orders@detail')!.loadFromServer()
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('B accepted')
+    http.maskedTitles.add('B')
+    await second.resolveView('Orders@detail')!.loadFromServer()
+    await flushPromises()
+    for (const selector of ['.el-descriptions', '.el-tag', '.el-badge']) {
+      expect(wrapper.get(selector).text()).toContain('••••')
+      expect(wrapper.get(selector).text()).not.toContain('B accepted')
+    }
+    expect(wrapper.find('.el-tag--warning').exists()).toBe(false)
+    http.maskedTitles.delete('B')
     http.hiddenTitles.add('B')
     await second.resolveView('Orders@detail')!.loadFromServer()
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('-')
+    expect(wrapper.get('.el-descriptions').text()).not.toContain('B accepted')
+    expect(wrapper.find('.el-tag--danger').exists()).toBe(false)
+    expect(wrapper.find('.el-tag__close').exists()).toBe(false)
+    expect(wrapper.get('.el-badge').text()).not.toContain('B accepted')
     expect(wrapper.get('.lookup-title').text()).toBe('Lookup original')
     const visibleNumbers = () => wrapper.findAll('.progress, .stat').map(item => item.text())
     expect(visibleNumbers()).toEqual(['0', '0'])
@@ -314,7 +344,7 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     await second.resolveView('Orders@detail')!.loadFromServer().catch(() => undefined)
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('读取失败')
-    expect(wrapper.text().match(/读取失败/gu)).toHaveLength(3)
+    expect(wrapper.text().match(/读取失败/gu)).toHaveLength(6)
     expect(wrapper.text()).not.toContain('private service detail')
     expect(wrapper.get('.lookup-title').text()).toBe('Lookup original')
     expect(visibleNumbers()).toEqual(['0', '0'])
@@ -324,6 +354,9 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     await flushPromises()
     expect(wrapper.get('.main-title').text()).toBe('B accepted')
     expect(wrapper.text()).not.toContain('读取失败')
+    expect(wrapper.get('.el-descriptions').text()).toContain('B accepted')
+    expect(wrapper.get('.el-tag').classes()).toContain('el-tag--warning')
+    expect(wrapper.get('.el-badge').text()).toContain('B accepted')
     expect(() => first.resolveView('Orders@detail')).toThrow(/DESTROYED/)
     expect(second.resolveView('Orders@detail')!.dataSet?.destroyed).toBe(false)
     reopened.dispose()

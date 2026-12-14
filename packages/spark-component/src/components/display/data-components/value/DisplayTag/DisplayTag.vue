@@ -6,7 +6,7 @@ AI用途：需要理解 display tag 的实际渲染结构、slot/toolbar/状态�
 -->
 <template>
   <el-tag
-    v-if="isVisible"
+    v-if="isVisible && resolvedContent !== '' && !failed"
     :type="resolvedTagType"
     :closable="closable"
     :disable-transitions="disableTransitions"
@@ -19,6 +19,7 @@ AI用途：需要理解 display tag 的实际渲染结构、slot/toolbar/状态�
   >
     {{ resolvedContent }}
   </el-tag>
+  <span v-else-if="isVisible && failed">读取失败</span>
 </template>
 
 <script setup lang="ts">
@@ -54,8 +55,9 @@ const emit = defineEmits<{
 }>()
 
 const { isVisible } = useSparkPageComponent(props)
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
+const failed = computed(() => props.content === undefined && readFailed.value)
 const resolvedContent = computed(() => {
   if (props.content !== undefined) return props.content
   const value = dataValue.value
@@ -67,14 +69,14 @@ const resolvedTagType = computed<TagType | undefined>(() => {
   const staticType = normalizeTagType(props.tagType)
   if (staticType) return staticType
 
-  const sourceValue = props.value ?? dataValue.value ?? props.content ?? resolvedContent.value
+  const sourceValue = dataValue.value ?? props.content
   if (sourceValue === undefined || sourceValue === null) return undefined
 
   return normalizeTagType(props.dynamicType?.[String(sourceValue)])
 })
 
 function handleClose() {
-  emit('close')
+  if (isVisible.value && props.closable && !failed.value && resolvedContent.value !== '') emit('close')
 }
 </script>
 

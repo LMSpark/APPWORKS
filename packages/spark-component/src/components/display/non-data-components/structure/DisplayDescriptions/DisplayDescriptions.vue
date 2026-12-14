@@ -14,11 +14,13 @@ AI用途：需要理解 display descriptions 的实际渲染结构、slot/toolba
     :direction="direction"
     :size="descriptionsSize"
   >
-    <SparkComponentRenderer
+    <el-descriptions-item
       v-for="(child, index) in resolvedChildren"
       :key="nodeId(child) ?? `r-descriptions-child-${index}`"
-      :config="child"
-    />
+      v-bind="layout(child)"
+    >
+      <SparkComponentRenderer :config="child" />
+    </el-descriptions-item>
   </el-descriptions>
 </template>
 
@@ -29,7 +31,7 @@ AI用途：需要理解 display descriptions 的实际渲染结构、slot/toolba
 import { computed } from 'vue'
 import { SparkComponentRenderer, useSparkPageComponent } from '../../../../internal'
 import type { RDescriptionsProps } from './DisplayDescriptions.props'
-import { getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
+import { getSparkNodeChildren, nodeId, nodeInputProps, type SparkNode } from '@spark-appworks/spark-data'
 
 const props = withDefaults(defineProps<RDescriptionsProps>(), {
   type: 'r-descriptions',
@@ -42,5 +44,12 @@ const props = withDefaults(defineProps<RDescriptionsProps>(), {
 const { isVisible } = useSparkPageComponent(props)
 
 const resolvedChildren = computed(() => getSparkNodeChildren(props.children))
+
+// Element Plus accepts only direct description items. Keep data, events and version checks on the renderer.
+function layout(child: SparkNode) {
+  if (child.type !== 'r-descriptions-item') return {}
+  const {label, span, labelAlign, contentAlign, labelClassName, className} = nodeInputProps(child)
+  return {label, span, labelAlign, align: contentAlign, labelClassName, className}
+}
 </script>
 

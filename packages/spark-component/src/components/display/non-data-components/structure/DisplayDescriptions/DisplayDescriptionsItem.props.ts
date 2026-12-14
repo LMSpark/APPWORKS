@@ -4,10 +4,10 @@
  * 边界：只描述 display/static-display 组件的声明式配置，不读取 DataSet、不触发运行时事件，也不直接渲染 DOM。
  * AI用途：生成或修订页面配置时，用本模块判断 display descriptions item 允许哪些 props、哪些字段属于数据绑定，避免把运行时 API 写进配置。
  */
-import type { SparkNodeProps } from '../../../../shared-types'
+import type { SparkNodeProps, SparkDataDisplayProps } from '../../../../shared-types'
 
 /** RDescriptions Item Props 的属性契约。 */
-export type RDescriptionsItemProps = SparkNodeProps & {
+export type RDescriptionsItemProps = SparkNodeProps & SparkDataDisplayProps & {
   /** 描述项标签文本 */
     label?: string
     /** 该项占据的列数 */
@@ -21,8 +21,4 @@ export type RDescriptionsItemProps = SparkNodeProps & {
     /** 内容自定义 class */
     className?: string
     /** 显式内容文本 */
-    content?: string
-    /** 显式展示值 */
-    value?: unknown
-    /** 数据字段绑定键 */
-    field?: string}
+    content?: string}

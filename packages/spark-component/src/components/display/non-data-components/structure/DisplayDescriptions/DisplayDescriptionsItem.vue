@@ -5,15 +5,7 @@
 AI用途：需要理解 display descriptions item 的实际渲染结构、slot/toolbar/状态呈现或事件触发点时，优先查看本模块。
 -->
 <template>
-  <el-descriptions-item
-    v-if="isVisible"
-    :label="label"
-    :span="span"
-    :label-align="labelAlign"
-    :align="contentAlign"
-    :label-class-name="labelClassName"
-    :class-name="className"
-  >
+  <span v-if="isVisible">
     <template v-if="resolvedChildren.length > 0">
       <SparkComponentRenderer
         v-for="(child, index) in resolvedChildren"
@@ -22,7 +14,7 @@ AI用途：需要理解 display descriptions item 的实际渲染结构、slot/t
       />
     </template>
     <template v-else>{{ resolvedContent }}</template>
-  </el-descriptions-item>
+  </span>
 </template>
 
 <script setup lang="ts">
@@ -42,12 +34,13 @@ const props = withDefaults(defineProps<RDescriptionsItemProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
 
 const resolvedChildren = computed(() => getSparkNodeChildren(props.children))
 
 const resolvedContent = computed(() => {
   if (props.content !== undefined) return props.content
+  if (readFailed.value) return '读取失败'
   const v = dataValue.value
   if (v !== undefined && v !== null) return String(v)
   return ''

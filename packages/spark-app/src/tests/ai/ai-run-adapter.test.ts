@@ -361,6 +361,64 @@ describe('createAiRunAdapter', () => {
     expect(adapter.isRunning()).toBe(false)
   })
 
+  it.each(['abort', 'complete'])('isolates concurrent applications and late callbacks after %s', async mode => {
+    const first = createAiRunAdapter()
+    const second = createAiRunAdapter()
+    const original = createDeferred<AiAgentHostRunResult>()
+    const other = createDeferred<AiAgentHostRunResult>()
+    const next = createDeferred<AiAgentHostRunResult>()
+    const approval = createDeferred<{status: 'allow'}>()
+    const approve = vi.fn(() => approval.promise)
+    const chats: AiAgentTaskChatOptions[] = []
+    const host: AiRunHost = {
+      run(_alias, input, chat) {
+        if (!chat) throw new Error('missing chat')
+        chats.push(chat)
+        return input['projectId'] === 'B' ? other.promise : chats.length === 1 ? original.promise : next.promise
+      },
+    }
+    const alias = 'page-design'
+    const a = first.run({host, alias, input: {projectId: 'A'}, beforeFunctionCall: approve})
+    const b = second.run({host, alias, input: {projectId: 'B'}})
+    const old = chats[0]!
+    const decision = old.beforeFunctionCall?.(createBeforeOptions())
+    if (mode === 'abort') first.abort()
+    expect(chats[1]!.signal?.aborted).toBe(false)
+    original.resolve(createRunResult('A'))
+    expect(await a).toBe(mode === 'abort' ? 'aborted' : 'completed')
+    const current = first.run({host, alias, input: {projectId: 'A'}})
+    const snapshot = first.snapshot()
+    old.onDelta?.('late')
+    old.onReasoning?.('late')
+    old.onStreamEvent?.(createStreamEvent())
+    old.onToolCall?.(createToolCallRecord())
+    approval.resolve({status: 'allow'})
+    const resolved = await decision
+    const late = await old.beforeFunctionCall?.(createBeforeOptions())
+    expect(first.snapshot()).toEqual(snapshot)
+    expect(resolved?.status).toBe('abort')
+    expect(late?.status).toBe('abort')
+    expect(approve).toHaveBeenCalledOnce()
+    chats[1]!.onToolCall?.(createToolCallRecord())
+    expect(second.snapshot().trace.entries.at(-1)?.kind).toBe('tool-call')
+    expect(first.snapshot()).toEqual(snapshot)
+    next.resolve(createRunResult('new-A'))
+    other.resolve(createRunResult('B'))
+    await expect(Promise.all([current, b])).resolves.toEqual(['completed', 'completed'])
+  })
+
+  it('honors cancellation from RUN_STARTED before contacting the host', async () => {
+    const adapter = createAiRunAdapter()
+    const run = vi.fn(async () => createRunResult())
+    const outcome = await adapter.run({
+      host: {run}, alias: 'page-design', input: {},
+      onEvent: event => { if (event.type === 'RUN_STARTED') adapter.abort() },
+    })
+    expect(run).not.toHaveBeenCalled()
+    expect(outcome).toBe('aborted')
+    expect(adapter.isRunning()).toBe(false)
+  })
+
   it('rejects concurrent runs until the active run finishes', async () => {
     const pending = createDeferred<AiAgentHostRunResult>()
     const result = createRunResult()

@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 294 批（03-02-03-02-11，本地验证）。[适配器](../../packages/spark-app/src/ai/ai-run-adapter.ts#L250)启动通知前登记当前运行，流、文本、推理、工具和[审批](../../packages/spark-app/src/ai/ai-run-adapter.ts#L389)核对原运行。A 取消或结束后再运行，旧审批返回中止，旧回调不改新记录，B 仍独立完成。[并行用例](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L364)及[启动取消](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L410)采用本地宿主，未验证实服跨应用会话。
+
 2026-12-14 第 293 批（03-02-03-02-10，本地验证）。[页面设计](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L237)和[项目策划](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L469)显示工具结果前复核原审批会话，失效或释放后停止通知，不更改原执行记录。[前次回调](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L956)、[策划结束](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L169)核验旧通知隔离。跨会话原次核验仍待实服证据。
 
 2026-12-14 第 292 批（03-02-03-02-10，本地验证）。[原次回执](../../src/services/ai/ai-delivery-port.ts#L36)按[宿主保存调用](../../src/services/page-design/page-design-inline-delivery.ts#L209)区分已确认、已调用而无有效回执、未调用，失败消息附原请求及分项。待核先查原次，不能推断服务已收到。[部分成功](../../tests/app/services/page-design-inline-delivery.test.ts#L192)、[后来改稿](../../tests/app/services/page-design-inline-delivery.test.ts#L369)、[第二文件失效](../../tests/app/services/page-design-inline-delivery.test.ts#L433)保留原确认及独立草稿。尚未核实跨会话实服恢复。

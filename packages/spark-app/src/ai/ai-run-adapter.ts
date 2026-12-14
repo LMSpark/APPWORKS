@@ -230,11 +230,6 @@ export function createAiRunAdapter(
       trace,
       onEvent: command.onEvent,
     })
-    emit(sparkAgUi.createSparkAgUiRunStartedEvent({
-      ...runRef,
-      timestamp: Date.now(),
-      ...(command.runInput === undefined ? {} : { input: command.runInput }),
-    }))
     const traceSink = createCompositeTraceSink({
       trace,
       projection,
@@ -242,7 +237,6 @@ export function createAiRunAdapter(
       notify: () => notifyListeners(listeners, trace, projection),
       ...(command.trace === undefined ? {} : { external: command.trace }),
     })
-    const beforeFunctionCall = wrapBeforeFunctionCall(command.beforeFunctionCall, emit)
 
     const currentRun: ActiveRun = {
       runId,
@@ -253,18 +247,27 @@ export function createAiRunAdapter(
     }
     activeRun = currentRun
 
-    traceSink.reset()
-    if (command.userMessage !== undefined) {
-      traceSink.appendUserMessage(command.userMessage)
-    }
+    const isCurrent = () => activeRun === currentRun && !currentRun.aborted
+    const beforeFunctionCall = wrapBeforeFunctionCall(command.beforeFunctionCall, emit, isCurrent)
 
     try {
+      traceSink.reset()
+      emit(sparkAgUi.createSparkAgUiRunStartedEvent({
+        ...runRef,
+        timestamp: Date.now(),
+        ...(command.runInput === undefined ? {} : { input: command.runInput }),
+      }))
+      if (isCurrent() && command.userMessage !== undefined) traceSink.appendUserMessage(command.userMessage)
+      if (!isCurrent()) {
+        traceSink.finish()
+        return 'aborted'
+      }
       await command.host.run(command.alias, command.input, {
         signal: controller.signal,
-        onStreamEvent: (event) => traceSink.appendEvent(event),
-        onDelta: (delta) => traceSink.appendDelta(delta),
-        onReasoning: (reasoning) => traceSink.appendReasoning(reasoning),
-        onToolCall: (record) => traceSink.appendToolCall(record),
+        onStreamEvent: (event) => { if (isCurrent()) traceSink.appendEvent(event) },
+        onDelta: (delta) => { if (isCurrent()) traceSink.appendDelta(delta) },
+        onReasoning: (reasoning) => { if (isCurrent()) traceSink.appendReasoning(reasoning) },
+        onToolCall: (record) => { if (isCurrent()) traceSink.appendToolCall(record) },
         ...(beforeFunctionCall === undefined ? {} : { beforeFunctionCall }),
       })
 
@@ -386,14 +389,18 @@ function createCompositeTraceSink(input: Readonly<{
 function wrapBeforeFunctionCall(
   beforeFunctionCall: AiRunBeforeFunctionCall | undefined,
   emit: (event: SparkAgent.AGUIEvent) => void,
+  isCurrent: () => boolean,
 ): AiRunBeforeFunctionCall | undefined {
   if (beforeFunctionCall === undefined) return undefined
   return async (options: SparkAgent.AiAgentBeforeFunctionCallOptions): Promise<SparkAgent.AiAgentBeforeFunctionCallDirective> => {
+    if (!isCurrent()) return { status: 'abort' }
     emit(sparkAgUi.createSparkAgUiCustomEvent('spark.toolApproval.requested', toApprovalPayload(options), {
       timestamp: Date.now(),
       rawEvent: options,
     }))
+    if (!isCurrent()) return { status: 'abort' }
     const directive = await beforeFunctionCall(options)
+    if (!isCurrent()) return { status: 'abort' }
     emit(sparkAgUi.createSparkAgUiCustomEvent('spark.toolApproval.resolved', {
       ...toApprovalPayload(options),
       directive,
@@ -401,7 +408,7 @@ function wrapBeforeFunctionCall(
       timestamp: Date.now(),
       rawEvent: directive,
     }))
-    return directive
+    return isCurrent() ? directive : { status: 'abort' }
   }
 }
 

@@ -154,6 +154,12 @@ function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanVi
     if (!modelField || field.dataModelId !== view.dataModelId) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${view.dataModelId}.${field.name} 未指向唯一模型字段`)
     }
+    const formalKey = options.resolveFieldPrimaryKey?.({
+      modelId: field.dataModelId, fieldId: modelField.id, fieldName: modelField.name,
+    })
+    if (formalKey === undefined && modelField.isPKey !== field.isPKey) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${view.dataModelId}.${field.name} 视图主键与模型不一致`)
+    }
     return {
       fieldId: field.id, source: 'resource' as const, resourceFieldId: modelField.id,
       resourceField: modelField.asName || modelField.name, viewField: field.asName || field.name,
@@ -161,9 +167,7 @@ function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanVi
       output: field.isOutput, sortOrder: field.sort,
       sortDirection: field.orderType === 'descending' ? 'desc' : field.orderType === 'ascending' ? 'asc' : null,
       group: field.group, distinct: false,
-      primaryKey: options.resolveFieldPrimaryKey?.({
-        modelId: field.dataModelId, fieldId: modelField.id, fieldName: field.name,
-      }) ?? field.isPKey,
+      primaryKey: formalKey ?? modelField.isPKey,
       value: '', valueFunction: '', expression: '',
     }
   })

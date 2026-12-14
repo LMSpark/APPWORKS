@@ -61,6 +61,14 @@ describe('complete formal model schema and view output', () => {
   expect(() => new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({
    plan: {...plan, modelFields: [...plan.modelFields, ...plan.modelFields]}, space, models: [model],
   })).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
+  const corrected = new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({
+   plan: {...plan, modelFields: plan.modelFields.map(field => ({...field, isPKey: false})),
+    viewFields: plan.viewFields.map(field => ({...field, isPKey: false}))}, space, models: [model],
+  }).dataSet
+  try {
+   expect(corrected.getTable('QueryOrders')?.columns.find(column => column.name === 'orderId')?.isPrimaryKey).toBe(true)
+   expect(corrected.getView('QueryOrders','VIEW')?.fieldProjection[0]).toMatchObject({resourceFieldId: 'KEY', primaryKey: true})
+  } finally { corrected.destroy() }
   const shadow = {...internal, canonicalName: 'rowid'}
   const assembler = new LowcodeDataSpaceAssembler(runtime,http)
   for (const fields of [[shadow, ...formal.fields], [...formal.fields, shadow]]) {

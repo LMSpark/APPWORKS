@@ -88,6 +88,20 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 
 describe('runtime data set plan', () => {
   it.each([
+    {resourceFieldId: 'id', primaryKey: false},
+    {resourceFieldId: 'parentId', primaryKey: true},
+    {resourceFieldId: 'id', viewField: 'anotherKey'},
+  ])('rejects a working projection changing the model key %j', field => {
+    expect(() => buildRuntimeDataSetPlanText(treePlanInput({fieldProjection: [field]}))).toThrow(/主键/)
+  })
+
+  it.each(['VF_CHILD', 'VF_CHILD_KEY'])('rejects a changed key flag on reopening %s', id => {
+    const plan = parseRuntimeDataSetPlanFile(planText())
+    const viewFields = plan.viewFields.map(field => field.id === id ? {...field, isPKey: !field.isPKey} : field)
+    expect(() => DataSet.fromRuntimeDataSetPlan(JSON.stringify({...plan, viewFields}))).toThrow(/主键/)
+  })
+
+  it.each([
     {change: 'alias', fields: [{resourceFieldId: 'parentId', viewField: 'other'}]},
     {change: 'resource', fields: [{resourceFieldId: 'hasChild', viewField: 'parentKey'}]},
     {change: 'output', fields: [{resourceFieldId: 'parentId', viewField: 'parentKey', output: false}]},

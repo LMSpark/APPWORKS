@@ -242,16 +242,21 @@ function projectedViewFields(input: Readonly<{
     if (uniquePlanField(fields, matched.name) !== matched) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}[${index}]: 保存后无法唯一定位模型字段`)
     }
+    const viewField = text(item['viewField']) || matched.asName
+    if ((Object.hasOwn(item, 'primaryKey') && item['primaryKey'] !== matched.isPKey)
+      || (matched.isPKey && (viewField || matched.name) !== (matched.asName || matched.name))) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}[${index}]: 视图不得更改模型主键或主键名称`)
+    }
     viewFields.push({
       id: text(item['fieldId']) && item['fieldId'] !== matched.id
         ? text(item['fieldId']) : stableViewFieldRecordId({tableName, viewId, field: matched, index}),
       dataViewId: recordId, dataModelId: modelId,
       name: matched.name, description: text(item['label']) || matched.description,
       fieldType: text(item['type']) || matched.fieldType, isOutput: Object.hasOwn(item, 'output') ? flag(item['output']) : matched.isOutput,
-      asName: text(item['viewField']) || matched.asName,
+      asName: viewField,
       orderType: item['sortDirection'] === 'desc' ? 'descending' : item['sortDirection'] === 'asc' ? 'ascending' : matched.orderType,
       order: matched.order, group: number(item['group'] ?? matched.group), sort: number(item['sortOrder'] ?? index),
-      isPKey: Object.hasOwn(item, 'primaryKey') ? flag(item['primaryKey']) : matched.isPKey,
+      isPKey: matched.isPKey,
       display: {kind: 'text', fromDataViewId: '', valueField: '', labelField: ''},
       valueSource: 'model', sourceDataViewId: '', sourceModelId: '', sourceField: '',
     })

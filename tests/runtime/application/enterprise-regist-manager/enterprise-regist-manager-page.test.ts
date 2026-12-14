@@ -1309,3 +1309,34 @@ it.each(['关系替换', '已撤销', '授权只读', '说明只读', '说明改
     expect(document.body.textContent).not.toContain('已撤销应用授权')
   }
 })
+
+it.each(['新增遇到已有关系', '新增被禁止', '恢复遇到替换', '恢复遇到重复', '恢复已生效', '恢复只读', '正常新增', '正常恢复'])(
+  '直接授权确认期间%s，只按当前企业和应用的原关系办理', async mode => {
+    const {row, backend, runtime} = await mountEnterpriseWorkspace()
+    const model = 'enterprise_app_auth'
+    const original = backend.records[model]![0]!
+    const other = {...original, id: 'OTHER', enterprise_id: 'E-OTHER', authorized: 1}
+    const adding = mode.includes('新增')
+    backend.records[model] = adding ? [other] : [original, other]
+    backend.assignNewRelationId = 'AUTH-SERVER'
+    await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+    await clickDialogAction('授权')
+    if (mode === '新增遇到已有关系') backend.records[model]!.push(original)
+    if (mode === '新增被禁止') backend.denyAdd.add(model)
+    if (mode === '恢复遇到替换') original['id'] = 'REPLACED'
+    if (mode === '恢复遇到重复') backend.records[model]!.push({...original, id: 'ANOTHER'})
+    if (mode === '恢复已生效') original['authorized'] = 1
+    if (mode === '恢复只读') backend.readonlyFields[model] = ['authorized']
+    await clickDialogAction('确定')
+    expect(backend.records[model]).toContainEqual(other)
+    if (mode.startsWith('正常')) {
+      expect(backend.saves).toHaveLength(1)
+      expect(backend.saves[0]?.[adding ? 'added' : 'changed']).toHaveLength(1)
+      expect(document.body.textContent).toContain('应用授权成功')
+    } else {
+      expect(backend.saves).toHaveLength(0)
+      expect(runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)?.hasEditingChanges()).toBe(false)
+      expect(document.body.textContent).not.toContain('应用授权成功')
+    }
+  },
+)

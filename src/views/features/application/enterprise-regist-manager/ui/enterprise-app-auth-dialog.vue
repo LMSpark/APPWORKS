@@ -401,11 +401,17 @@ function authorize(app: DataRow): Promise<void> {
     const readRelation = record && auths.captureReadRow(record, [auths.primaryKey, 'enterprise_id', 'app_id', 'authorized'])
     const application = {enterpriseId: props.recordId, appId, authorized: '1', added: !record} as const
     if (!await confirmed(`确定授权应用"${name || appId}"给本企业吗？`, '应用授权确认')) return
-    readApp()
-    readRelations()
-    readRelation?.()
-    assertAuthorizationOwner(auths, application.enterpriseId)
-    if (authOf(original) !== record || !canAuthorize({row: original})) throw new Error('原应用授权关系已变化或不可写入')
+    const assertGrant = () => {
+      props.assertEntry()
+      readApp()
+      readRelations()
+      readRelation?.()
+      assertAuthorizationOwner(auths, application.enterpriseId)
+      if (authOf(original) !== record || !canAuthorize({row: original})) throw new Error('原应用授权关系已变化或不可写入')
+    }
+    await readOriginalAppAuthorization(auths, {beforeGrant: true, enterpriseId: application.enterpriseId, appId,
+      ...(record ? {relationId: pk(auths, record)} : {})}, assertGrant)
+    assertGrant()
     const authorized = flag(record?.['authorized'], 1)
     const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: props.shortName, app_id: appId, authorized}
     let id: string | number

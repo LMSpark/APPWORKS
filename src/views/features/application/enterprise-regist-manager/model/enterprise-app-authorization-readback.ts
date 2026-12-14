@@ -1,6 +1,6 @@
 /**
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback
- * 职责：按原授权模型复核撤销前的关系和提交后的应用使用结果。
+ * 职责：按原授权模型复核直授、撤销前的关系和提交后的应用使用结果。
  * 边界：复用原 DataView 的查询 owner，在独立查询中核对正式键和本次可读结果。
  * AI用途：识别直授或撤销后的并发生效关系，冲突时仅重查原次结果。
  */
@@ -19,30 +19,37 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
 /** 撤销前额外验证当次字段写权限，回执确认后的读取只核对原目标。 */
 type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number; beforeRevoke?: boolean}>
 
-/** 按三种原键精确回读。响应须完整、唯一且同次授权可读。 */
+type GrantCheck = Readonly<{enterpriseId: string; appId: string; beforeGrant: true; relationId?: string | number}>
+
+/** 直授前查目标的所有关系，新增须为空，恢复须唯一。其他核验查原键及同目标生效关系。 */
 export async function readOriginalAppAuthorization(
-  source: DataView, target: OriginalAuthorizationRelation, assertCurrent: () => void,
+  source: DataView, target: OriginalAuthorizationRelation | GrantCheck, assertCurrent: () => void,
 ): Promise<void> {
   assertCurrent()
   const [key] = source.effectivePkFields
   if (!key || key === '_pk' || source.effectivePkFields.length !== 1) throw Error('原应用授权模型缺少唯一正式主键')
   const fields = [key, 'enterprise_id', 'app_id', 'authorized']
-  const checkDescription = Object.hasOwn(target, 'description')
+  const granting = 'beforeGrant' in target
+  const checkDescription = !granting && Object.hasOwn(target, 'description')
   if (checkDescription) fields.push('description')
   await withQueryView(source, 'enterpriseAppAuthorizationReadback', async probe => {
     probe.queryContext = {...source.queryContext}
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields}
     const result = await probe.loadFromServer({page: 1, pageSize: 2, filter: {logic: 'and', filters: [
-      // 直授和撤销都核对原关系及同一目标的其他生效授权。
-      {logic: 'or', filters: [
-        {field: key, operator: 'eq', value: target.relationId},
-        {field: 'authorized', operator: 'eq', value: 1},
-      ]},
+      ...(granting ? [] : [{logic: 'or' as const, filters: [
+        {field: key, operator: 'eq' as const, value: target.relationId},
+        {field: 'authorized', operator: 'eq' as const, value: 1},
+      ]}]),
       {field: 'enterprise_id', operator: 'eq', value: target.enterpriseId},
       {field: 'app_id', operator: 'eq', value: target.appId},
     ]}})
     assertCurrent()
     if (!result.success) throw Error(result.message ?? '读取原应用授权关系失败')
+    if (granting && target.relationId === undefined) {
+      probe.captureReadResult()()
+      if (!probe.isCompleteResult(0) || probe.addActionState() !== 'enabled') throw Error('授权关系已变化或当前不可新增，请重新核对')
+      return
+    }
     const row = probe.rows[0]
     if (!row || !probe.isCompleteResult(1)) {
       throw Error('未读到唯一的原企业应用授权关系')
@@ -51,6 +58,12 @@ export async function readOriginalAppAuthorization(
     probe.captureReadRow(row, fields)()
     if (probe.getPkKey(row) !== target.relationId || row[key] !== target.relationId || row['enterprise_id'] !== target.enterpriseId
       || row['app_id'] !== target.appId) throw Error('回读关系与本次原目标不一致')
+    if (granting) {
+      if ((row['authorized'] !== 0 && row['authorized'] !== '0') || probe.fieldAccess(row, 'authorized').write !== 'allowed') {
+        throw Error('原授权已变化或当前不可恢复，请重新核对')
+      }
+      return
+    }
     if (row['authorized'] !== target.authorized && row['authorized'] !== Number(target.authorized)) {
       throw Error('原授权状态尚未达到本次办理的预期')
     }

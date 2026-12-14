@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import { SparkData, type DataView } from '@spark-appworks/spark-data'
+import { captureMutationTarget } from '../../page/actions/action-data'
 import { Logger } from '@spark-appworks/spark-utils'
 import { createRendererFormZeroCode } from '../../components/containers/data-views/RendererForm/zero-code'
 import { createRendererDetailZeroCode } from '../../components/containers/data-views/RendererDetail/zero-code'
@@ -202,5 +203,18 @@ it('rejects a same-key form copy and a row without write permission before chang
       expect(formModel['name']).toBe('Alice')
     }
     expect(write).not.toHaveBeenCalled()
+  } finally {view.dataSet?.destroy()}
+})
+
+it('compares the effective patch including explicit field overrides and falsy values',()=>{
+  const view=createView()
+  try {
+    view.setCurrentRow(view.rows[0]!)
+    const desc={action:'patch' as const,target:'current' as const,field:'name',patch:{name:1},value:0}
+    const matches=captureMutationTarget(desc,view,undefined)
+    desc.patch.name=2
+    expect(matches(view)).toBe(true)
+    desc.value=3
+    expect(matches(view)).toBe(false)
   } finally {view.dataSet?.destroy()}
 })

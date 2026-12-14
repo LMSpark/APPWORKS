@@ -1116,7 +1116,7 @@ describe('host command node inputs', () => {
 })
 
 describe('confirmed set-field targets', () => {
-  it.each(['current', 'replace', 'view', 'key', 'field', 'cancel', 'then', 'nested', 'stable', 'unrelated'])(
+  it.each(['current', 'replace', 'view', 'key', 'field', 'value', 'cancel', 'then', 'nested', 'stable', 'unrelated'])(
     'keeps the original assignment target across %s', async change => {
       const rows = [{id:0,name:'A'}, {id:1,name:'B'}]
       const first = createInlineDataSet('Ticket', rows)
@@ -1144,6 +1144,7 @@ describe('confirmed set-field targets', () => {
           }
           if (change === 'key') original.rows[0]!['id'] = 9
           if (change === 'field') assign.field = 'other'
+          if (change === 'value') assign.value = 'unconfirmed'
           if (change === 'unrelated') other.setCurrentRow(other.rows[1]!)
           if (['current','cancel','then','nested'].includes(change)) original.setCurrentRow(original.rows[1]!)
           return change !== 'cancel'
@@ -1167,6 +1168,36 @@ describe('confirmed set-field targets', () => {
 })
 
 describe('patch delivery targets', () => {
+  it.each(['outer','direct','batch','stable'])('preserves confirmed field values across %s',async mode=>{
+    const ds=createInlineDataSet('Ticket',[{id:0,name:'A'},{id:1,name:'B'}])
+    try {
+      const view=ds.getView('Ticket','default')!
+      view.setCurrentRow(view.rows[1]!)
+      view.setSelectedRows([...view.rows])
+      const scope={row:view.rows[0]!}
+      const value={codes:[0,1]}
+      const edit=vi.spyOn(view,'editRowById').mockImplementation(async()=>{
+        if(mode==='batch') value.codes[0]=9
+        return true
+      })
+      vi.spyOn(view,'editActionState').mockReturnValue('enabled')
+      const access=view.fieldAccess.bind(view)
+      vi.spyOn(view,'fieldAccess').mockImplementation((row,field)=>({...access(row,field),write:'allowed' as const}))
+      const patch={action:'patch' as const,target:mode==='batch'?'selected' as const:'scope' as const,
+        patch:{name:value},...(mode==='outer'?{}:{confirmMessage:'确认修改'}),
+        then:{action:'show-message' as const,message:'done'}}
+      const service=createPageService({showConfirm:vi.fn(async()=>{
+        if(mode==='outer'||mode==='direct') value.codes[0]=9
+        return true
+      })})
+      const ctx=createActionContext({getPageService:()=>service,getDataSource:()=>view})
+      await executeActionDescriptor(mode==='outer'?{action:'confirm',message:'确认',onConfirm:patch}:patch,ctx,{scope})
+      expect(edit).toHaveBeenCalledTimes(mode==='stable'||mode==='batch'?1:0)
+      if(mode==='stable'||mode==='batch') expect(edit).toHaveBeenCalledWith(0,{name:{codes:[0,1]}})
+      if(mode!=='stable') expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+    } finally {ds.destroy()}
+  })
+
   it.each(['current','replace','scope','field','key','denied','wrong-id','outer','cancel','confirmed','stable','batch','batch-change'])(
     'rechecks the original patch after %s', async change => {
       const ds = createInlineDataSet('Ticket', [{id:0,name:'A',other:1},{id:1,name:'B',other:0}])

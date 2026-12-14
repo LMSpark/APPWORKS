@@ -62,6 +62,7 @@ import {
   executeDiscardChanges,
   executeSetField,
   executeSaveDataSet, captureSaveAction,
+  captureAssignmentValue,
   captureFormSubmission,
   executeSubmitCurrentForm,
 } from './action-data'
@@ -770,6 +771,7 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
         } else if (action.action !== 'set-field' && view) targets.set(action, captureMutationTarget(action, view, scope))
         const row = action.action === 'set-field' ? view?.currentRow : undefined
         if (action.action === 'set-field' && view && row && !view.destroyed) {
+          const matchesValue = captureAssignmentValue(action)
           const field = action.field
           const primaryKey = view.primaryKey
           const id = row[primaryKey]
@@ -780,7 +782,7 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
             && key !== undefined && view.primaryKey === primaryKey && view.getPkKey(row) === key
             && row[primaryKey] === id && view.effectivePkFields.length === fields.length
             && fields.every((name, index) => view.effectivePkFields[index] === name && row[name] === values[index])
-            && action.dataViewKey === dataViewKey && action.field === field && action.idField === idField)
+            && action.dataViewKey === dataViewKey && action.field === field && action.idField === idField && matchesValue())
         }
       } catch {
         // 未选分支可能尚不可用。没有原目标的动作即使稍后能解析，也不得提交。

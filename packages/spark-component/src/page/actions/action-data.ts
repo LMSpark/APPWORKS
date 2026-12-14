@@ -390,6 +390,11 @@ function resolveStaticPatch(desc: PatchAction): Partial<DataRow> {
   return out
 }
 
+// 逐字段脱离配置对象，避免批内下一次改值回写已经派发的参数。
+function snapshotPatch(desc: PatchAction): Partial<DataRow> {
+  return Object.fromEntries(Object.entries(resolveStaticPatch(desc)).map(([field,value]) => [field,deepClone(toRaw(value))]))
+}
+
 /** 单次更新、移动或删除的调用上下文，贯穿独立确认、输入与实际派发。 */
 type RowMutationExecution = Readonly<{
   /** 原事件携带的行作用域。仅 scope 目标消费触发行。 */
@@ -405,7 +410,7 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAct
   const fields = [...view.effectivePkFields]
   const move = desc.action === 'move' ? resolveMoveParent(desc, view, scope) : undefined
   const prompt = desc.action === 'patch' ? desc.prompt?.field : undefined
-  const names = desc.action === 'patch' ? Object.keys(resolveStaticPatch(desc)) : []
+  const assignment = desc.action === 'patch' && prompt === undefined ? snapshotPatch(desc) : undefined
   const original = resolveActionTargetRows(view, target, scope).rows.map(row => ({
     row, id: resolveRowId(row, primary), key: view.getPkKey(row), values: fields.map(field => row[field]),
   }))
@@ -421,10 +426,7 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAct
     }
     const keys = view.effectivePkFields
     if (fields.length !== keys.length || fields.some((field, i) => field !== keys[i])) return false
-    if (desc.action === 'patch' && prompt === undefined) {
-      const patch = resolveStaticPatch(desc)
-      if (Object.keys(patch).length !== names.length || names.some(name => !Object.hasOwn(patch, name))) return false
-    }
+    if (desc.action === 'patch' && assignment && !sameFormValue(assignment,resolveStaticPatch(desc))) return false
     const rows = target === 'selected' ? view.selectedRows : resolveActionTargetRows(view, target, scope).rows
     if (rows.length !== original.length - removed) return false
     const matches = (i: number) => {
@@ -520,7 +522,7 @@ export async function executePatch(
     })
   }
 
-  const patch = resolveStaticPatch(desc)
+  const patch = snapshotPatch(desc)
   if (Object.keys(patch).length === 0) {
     notifier.notify('warning', '缺少 patch/field 配置，无法更新')
     return false
@@ -536,7 +538,7 @@ export async function executePatch(
       }
       const id = resolveRowId(row, idField)
       if (id === null) return false
-      const r = await view.editRowById(id, patch)
+      const r = await view.editRowById(id, deepClone(patch))
       if (isCrudSuccess(r)) updated += 1
     }
     if (updated > 0) {
@@ -690,6 +692,12 @@ export async function executeRefresh(
 
 // ── set-field 执行器（静默字段赋值） ────────────────────────────────────
 
+/** 外层确认前固定实际赋值，含对象内部的值。 */
+export function captureAssignmentValue(desc: SetFieldAction) {
+  const value = deepClone(toRaw(desc.value))
+  return () => sameFormValue(value,desc.value)
+}
+
 /**
  * 静默更新当前行的单个字段值，不弹任何成功/失败消息。
  *
@@ -700,7 +708,7 @@ export async function executeRefresh(
 export async function executeSetField(desc: SetFieldAction, dataSource: DataView | null): Promise<boolean> {
   const id = resolveSetFieldRowId(desc, dataSource)
   if (!dataSource || id === null) return false
-  return isCrudSuccess(await dataSource.editRowById(id, { [desc.field]: desc.value }))
+  return isCrudSuccess(await dataSource.editRowById(id, { [desc.field]: deepClone(toRaw(desc.value)) }))
 }
 
 // ── submit-current-form 执行器 ───────────────────────────────────────────

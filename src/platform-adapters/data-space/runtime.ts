@@ -552,6 +552,16 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  const plan = parseRuntimeDataSetPlanFile(input.text, input.scenarioId)
  input.assertCurrent()
  const {dataSpace, readScope} = executionScopeOf(input.projectId)
+ const original = readScope()
+ const assertCurrent = () => {
+  input.assertCurrent()
+  const current = readScope()
+  if (current.token !== original.token || (input.projectId !== APPLICATION_CATALOG_PROJECT_ID
+    && (original.headers['X-AppId'] !== input.projectId || current.headers['X-AppId'] !== input.projectId))) {
+   throw new Error('SPARK_EXECUTION_SCOPE_STALE: Dataset Plan 原执行域已失效')
+  }
+ }
+ assertCurrent()
  let resourceOwners: Pick<LowcodeDataSpaceAssemblerInput, 'fileExecutors' | 'commandBindings'> = {}
  if (plan.resources) {
   const expected = runtimePlanResourceTableNames(input.scenarioId)
@@ -560,7 +570,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
   }
   const tables = Object.fromEntries(plan.resources.map(({tableName, ...definition}) => [tableName, definition]))
   const config = new ScenarioViewConfig(input.scenarioId, JSON.stringify({scenarioId: input.scenarioId,tables}))
-  const commands = createWorkflowScenarioBindings({config,http:lowcodeHttp,readScope,assertCurrent:input.assertCurrent})
+  const commands = createWorkflowScenarioBindings({config,http:lowcodeHttp,readScope,assertCurrent})
   for (const resource of plan.resources) {
    const registered = resource.resourceType === 'file'
     ? LOWCODE_FILE_RESOURCE_REGISTRY.some(entry => entry.tableName === resource.tableName && entry.resourceId === resource.resourceId)
@@ -568,28 +578,29 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
    if (!registered) throw new Error(`RUNTIME_DATA_SET_PLAN_RESOURCES: ${resource.tableName} 缺少匹配的资源 owner`)
   }
   resourceOwners = {...commands,fileExecutors:createLowcodeFileResourceExecutors({applicationId:input.projectId,api:lowcodeApi.design,
-   fileUpload:lowcodeDesignFileUpload,assertCurrent:input.assertCurrent})}
+   fileUpload:lowcodeDesignFileUpload,assertCurrent})}
  }
  const formalInput = {designScenarioId: DATA_SPACE_DESIGN_FORM_KEY, dataSpaceId: input.scenarioId,
-  assertCurrent: input.assertCurrent}
+  assertCurrent}
  const [space, models] = await Promise.all([
   dataSpace.design.readSpaceDefinition(formalInput),
   dataSpace.design.readModelBatch({...formalInput, metaNames: [...new Set(plan.models.map(model => model.metaName))]}),
  ])
- input.assertCurrent()
+ assertCurrent()
  const modelBindingSha256 = input.modelBinding && await runtimePlanModelBindingSha256(plan, models, input.modelBinding.version)
- input.assertCurrent()
+ assertCurrent()
  if (input.modelBinding?.expectedSha256 !== undefined && input.modelBinding.expectedSha256 !== modelBindingSha256) {
   throw new RuntimeDataSetPlanModelBindingChangedError(input.scenarioId)
  }
  const result = new LowcodeDataSpaceAssembler(dataSpace.runtime, lowcodeHttp).assembleRuntimePlan({plan, space, models,
   ...resourceOwners, ...(input.configureViews ? {configureViews: input.configureViews} : {})})
  try {
-  registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),assertCurrent:input.assertCurrent})
+  registerApiModelRules(result.dataSet,{...(input.getPage?{getPage:input.getPage}:{}),assertCurrent})
   registerNavigationHostModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
-  input.assertCurrent()
+  assertCurrent()
   if (modelBindingSha256 !== undefined) input.modelBinding?.capture?.(modelBindingSha256)
+  assertCurrent()
   return result.dataSet
  } catch (error) {
   result.dataSet.destroy()

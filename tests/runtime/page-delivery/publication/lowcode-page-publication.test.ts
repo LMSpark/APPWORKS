@@ -129,6 +129,28 @@ describe('lowcode page publication resolver', () => {
   })
 
 
+  it.each(['wrong-app','session','capture','stable'])('ties direct Plan assembly to the original execution scope at %s', async mode => {
+    const projectId = 'APP', scenarioId = 'SCENE'
+    saveExecutionScope(mode === 'wrong-app' ? 'OTHER' : projectId)
+    const text = buildRuntimeDataSetPlanText({scenarioId, space:{rowid:scenarioId,Name:'Orders'},
+      models:[],fields:[],relations:[],scenarioConfig:{scenarioId,tables:{},schemaVersion:2,resourceRelations:[]}})
+    const space = vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Orders'})
+    const models = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockImplementation(async () => {
+      if (mode === 'session') saveExecutionScope(projectId)
+      return []
+    })
+    const capture = vi.fn(() => {if (mode === 'capture') saveExecutionScope('OTHER')})
+    const pending = runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId,scenarioId,text,assertCurrent:() => undefined,
+      modelBinding:{version:2,capture}})
+    if (mode === 'stable') {
+      const result = await pending
+      try {expect(result.scenarioId).toBe(scenarioId)} finally {result.destroy()}
+    } else await expect(pending).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(space).toHaveBeenCalledTimes(mode === 'wrong-app' ? 0 : 1)
+    expect(models).toHaveBeenCalledTimes(mode === 'wrong-app' ? 0 : 1)
+    expect(capture).toHaveBeenCalledTimes(mode === 'stable' || mode === 'capture' ? 1 : 0)
+  })
+
   it('cold opens the released Dataset after the working Plan changes or is removed', async () => {
     const projectId = 'APP', scenarioId = 'SCENE'
     saveExecutionScope(projectId)

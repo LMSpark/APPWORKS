@@ -675,6 +675,12 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
         const matchedTree = assertPlanTreeView({view, viewIdentity, modelId, viewId, plan,
           ...(input.runtimeDataSet ? {runtimeDataSet: input.runtimeDataSet} : {})})
         if (matchedTree) matchedTreeViewIds.add(matchedTree.id)
+        if (bindings) {
+          if (!published || planViewId(published) !== viewId) {
+            throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.views: ${viewIdentity} 发布视图缺失或名称不一致`)
+          }
+          expectedViewIds.add(recordId)
+        }
         if (published || view['fieldProjection'] !== undefined) {
           const target = published ?? matchedTree
           const expected = target && projectedViewFields({
@@ -709,14 +715,14 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
       }
     }
   }
-  if (resources && plan) {
+  if ((resources || bindings) && plan) {
     const extraView = plan.views.find(view => !expectedViewIds.has(view.id))
     if (extraView) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.options: ${input.scenarioId} 发布视图集合与工作场景不一致，含多余视图 ${extraView.id}`)
     }
   }
   if (plan?.schemaVersion === RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION) {
-    // v1 可以保留历史普通视图。已声明模型中的树仍须在工作定义中匹配。
+    // 旧场景允许保留历史普通视图，原生绑定已在上方核对完整集合。
     const removed = plan.views.find(view => workingModels.has(view.dataModelId)
       && isPlanTreeView(view) && !matchedTreeViewIds.has(view.id))
     if (removed) {

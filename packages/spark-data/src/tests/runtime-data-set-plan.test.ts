@@ -573,6 +573,32 @@ describe('runtime data set plan', () => {
     }
   })
 
+  it('publishes only the retained native views and reopens the original version separately', () => {
+    const input = treePlanInput({})
+    const orders = input.scenarioConfig.tables.Orders
+    const native = (views: Record<string, unknown>) => ({...input, scenarioConfig: {
+      schemaVersion: 2, resourceRelations: [], scenarioId: 'SPACE', tables: {Orders: {...orders, views}},
+    }})
+    const original = native({default: {}, detail: {}})
+    const current = native({default: {}})
+    const before = buildRuntimeDataSetPlanText(original)
+    const after = buildRuntimeDataSetPlanText(current)
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan: parseRuntimeDataSetPlanFile(before)}))
+      .toThrow(/detail/)
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...original, plan: parseRuntimeDataSetPlanFile(after)}))
+      .toThrow(/detail/)
+    const changed = parseRuntimeDataSetPlanFile(before)
+    const views = changed.views.map(view => view.code === 'detail' ? {...view, code: 'other'} : view)
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...original, plan: {...changed, views}})).toThrow(/detail/)
+    const previous = DataSet.fromRuntimeDataSetPlan(before)
+    const reopened = DataSet.fromRuntimeDataSetPlan(after)
+    try {
+      expect(previous.getView('Orders', 'detail')).toBeDefined()
+      expect(reopened.getView('Orders', 'detail')).toBeUndefined()
+      expect(reopened.getView('Orders', 'default')).toBeDefined()
+    } finally {previous.destroy(); reopened.destroy()}
+  })
+
   it('preserves a legacy default-tree alias and unrelated ordinary v1 views', () => {
     const treeConfig = {idField: 'id', parentIdField: 'parentId'}
     const original = treePlanInput({})

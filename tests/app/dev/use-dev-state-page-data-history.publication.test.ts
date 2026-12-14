@@ -560,7 +560,7 @@ describe('tool and shared scenario editing owners',()=>{
    } finally {wrapper.unmount()}
   })
 
-  it.each(['cold', 'assembly', 'pointer', 'unbound', 'regenerated'])('blocks a saved v1 Plan after a working binding changes at %s', async phase => {
+  it.each(['cold', 'assembly', 'pointer', 'unbound', 'regenerated', 'removed-detail'])('blocks a saved v1 Plan after a working binding changes at %s', async phase => {
    const {sources} = configurePublicationSources('Dataset Plan')
    const treeConfig = {idField:'id', parentIdField:'parentId'}
    const modelBinding = {modelId:'orders-model', modelName:'Orders'}
@@ -590,6 +590,8 @@ describe('tool and shared scenario editing owners',()=>{
    })
    httpGet.mockImplementation(async (url:string) => ({content:url==='scenario:scene'
     ? (phase === 'unbound' || phase === 'regenerated' ? JSON.stringify(unboundConfig)
+      : phase === 'removed-detail' ? JSON.stringify({...scenarioConfig,schemaVersion:2,resourceRelations:[],
+        tables:{Orders:{modelBinding,views:{default:{},branches:{treeConfig}}}}})
       : removed ? fixtureText(20) : JSON.stringify(scenarioConfig))
     : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? rule : ''}))
    try {
@@ -606,7 +608,7 @@ describe('tool and shared scenario editing owners',()=>{
     page.actions.value.saveDelivery()
     const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
     await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
-    const error = phase === 'unbound' ? '发布 Plan 含未绑定模型 orders-model'
+    const error = phase === 'removed-detail' ? 'detail' : phase === 'unbound' ? '发布 Plan 含未绑定模型 orders-model'
      : phase === 'regenerated' ? 'scene@Orders@default' : 'scene Orders@branches 已从工作场景删除'
     expect(status()).toContain(error)
     expect(savedVersions.has('orders-page-node')).toBe(false)

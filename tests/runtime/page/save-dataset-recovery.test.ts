@@ -152,6 +152,39 @@ describe('save-dataset target completion after real source receipts', () => {
     } finally {f.dispose()}
   })
 
+  it('requires a receipt before reporting a successful result', async () => {
+    const f = await fixture()
+    try {
+      f.view.updateEditingValue(f.key('one'), 'pageSize', 43)
+      vi.spyOn(f.dataSet,'saveChanges').mockResolvedValueOnce({success:true,message:'OK'})
+      await f.saveAndContinue()
+      expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/缺少.*回执.*核验原提交/)}])
+    } finally {f.dispose()}
+  })
+
+  it('keeps an explicit failure distinct from an unconfirmed write', async () => {
+    const f = await fixture()
+    try {
+      f.view.updateEditingValue(f.key('one'), 'pageSize', 43)
+      vi.spyOn(f.dataSet,'saveChanges').mockResolvedValueOnce({success:false, message:'Rejected'})
+      await f.saveAndContinue()
+      expect(f.messages).toEqual([{type:'warning',message:'保存失败：Rejected'}])
+      expect(f.writes).toHaveLength(0)
+    } finally {f.dispose()}
+  })
+
+  it('keeps the original pending result visible when verification returns failure', async () => {
+    const f = await fixture()
+    try {
+      await f.loseFirstSave()
+      vi.spyOn(f.dataSet,'saveChanges').mockResolvedValueOnce({success:false, message:'Unavailable'})
+      await f.saveAndContinue({...f.desc,failureMessage:'保存失败'})
+      expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/待核验.*原提交.*勿重复提交.*Unavailable/)}])
+      expect(f.writes).toHaveLength(1)
+      expect(f.view.hasUnconfirmedSave).toBe(true)
+    } finally {f.dispose()}
+  })
+
   it('reports the confirmed portion when another selected view cannot apply its edit', async () => {
     const f = await fixture()
     try {
@@ -172,7 +205,7 @@ describe('save-dataset target completion after real source receipts', () => {
       expect(f.writes).toHaveLength(1)
       expect(f.read().tables.Parents.views).toMatchObject({one: {pageSize: 43}, two: {pageSize: 20}})
       expect(other.getEditingRow(secondId)?.['pageSize']).toBe(63)
-      expect(f.messages).toEqual([{type: 'warning', message: expect.stringContaining('已确认 1 条变更')}])
+      expect(f.messages).toEqual([{type: 'warning', message: expect.stringMatching(/已确认 1 条变更.*编辑失败 1 行/)}])
     } finally {f.dispose()}
   })
 
@@ -353,7 +386,7 @@ describe('save-dataset target completion after real source receipts', () => {
       if ((transition === 'unchanged' || transition === 'unselected') && receipt === 'confirmed') {
         expect(f.messages).toEqual([{type: 'success', message: '全部保存成功'}, {type: 'info', message: 'confirmed-only'}])
       } else if (transition === 'unchanged') {
-        expect(f.messages.at(-1)).toMatchObject({type: 'error', message: expect.stringContaining('lost receipt')})
+        expect(f.messages).toEqual([{type: 'warning', message: expect.stringMatching(/待核验.*原提交.*勿重复提交.*lost receipt/)}])
       } else {
         expect(f.messages).toEqual([])
       }
@@ -381,7 +414,7 @@ describe('save-dataset target completion after real source receipts', () => {
       await flushPromises()
       expect(wrapper.get('button').attributes('disabled')).toBeUndefined()
       await wrapper.get('button').trigger('click'); await flushPromises()
-      expect(f.messages.at(-1)).toMatchObject({type: 'error', message: expect.stringContaining('lost receipt')})
+      expect(f.messages).toEqual([{type: 'warning', message: expect.stringMatching(/待核验.*原提交.*勿重复提交.*lost receipt/)}])
       expect(f.view.hasUnconfirmedSave).toBe(true)
       f.view.discardPendingChanges(); await flushPromises()
       expect(f.view.hasEditingChanges()).toBe(false)

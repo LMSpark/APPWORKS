@@ -833,6 +833,8 @@ export async function executeSaveDataSet(
 
   // 原 DataSet 仍负责结算。新页面或后继视图不得消费旧动作的成功、错误或续接。
   const originalViews = new Set(targets.map(({view}) => view))
+  const hasUnconfirmed = () => targets.some(({view}) => view.hasUnconfirmedSave)
+  const pendingMessage = '目标范围仍有提交结果待核验，请先核验原提交，勿重复提交'
   let scopeChanged = false
   const invalidateScope = () => {scopeChanged = true}
   const isOriginalOwner = () => {
@@ -848,7 +850,7 @@ export async function executeSaveDataSet(
   try {
     // 已确认新增的恢复单位是原查询视图。只读回原权限，不重投新增，也不顺带提交后来的编辑。
     const pending = [...originalViews].filter(view => view.hasPendingSavedRowPermissions)
-    if (pending.length && !targets.some(({view}) => view.hasUnconfirmedSave)) {
+    if (pending.length && !hasUnconfirmed()) {
       for (const view of pending) {
         if (!isOriginalOwner()) return false
         try {
@@ -870,6 +872,10 @@ export async function executeSaveDataSet(
     result = await dataSet.saveChanges(options)
   } catch (error) {
     if (!isOriginalOwner()) return false
+    if (hasUnconfirmed()) {
+      notifier.notify('warning', error instanceof Error ? `${pendingMessage}：${error.message}` : pendingMessage)
+      return false
+    }
     throw error
   } finally {
     for (const view of originalViews) view.events.off('configChanged', invalidateScope)
@@ -877,11 +883,17 @@ export async function executeSaveDataSet(
   if (!isOriginalOwner()) return false
   const receipt = result.data
   const confirmed = receipt ? receipt.createdCount + receipt.savedCount + receipt.deletedCount : 0
+  const prefix = confirmed > 0 ? `已确认 ${confirmed} 条变更，` : ''
+  if (hasUnconfirmed()) {
+    const detail = result.success ? undefined : result.error?.message ?? result.message
+    notifier.notify('warning', prefix + pendingMessage + (detail ? `：${detail}` : ''))
+    return false
+  }
+  if (result.success && !receipt) {
+    notifier.notify('warning', `缺少保存明细回执，${pendingMessage}`)
+    return false
+  }
   if (result.success && receipt?.failedCount === 0 && receipt.failedEditingRows === 0) {
-    if (targets.some(({view}) => view.hasUnconfirmedSave)) {
-      notifier.notify('warning', '目标范围仍有提交结果待核验，请先核验原提交')
-      return false
-    }
     if (targets.some(({view}) => view.hasPendingSavedRowPermissions)) {
       notifier.notify('warning', '新增行已保存，原行权限待回读。再次执行保存只会回读，不会重复提交')
       return false
@@ -905,8 +917,13 @@ export async function executeSaveDataSet(
     notifier.notify('success', desc.successMessage ?? result.message ?? '保存成功')
     return true
   }
-  const message = desc.failureMessage ?? result.error?.message ?? result.message ?? '保存失败'
-  notifier.notify('warning', confirmed > 0 ? `已确认 ${confirmed} 条变更，其他变更未全部确认：${message}` : message)
+  const details = []
+  if (receipt?.failedEditingRows) details.push(`编辑失败 ${receipt.failedEditingRows} 行`)
+  if (receipt?.failedCount) details.push(`保存失败 ${receipt.failedCount} 条`)
+  const message = desc.failureMessage ?? result.error?.message ?? result.message
+  if (message) details.push(message)
+  const status = confirmed > 0 ? `${prefix}其他变更未全部确认` : '保存失败'
+  notifier.notify('warning', details.length ? `${status}：${details.join('，')}` : status)
   return false
 }
 

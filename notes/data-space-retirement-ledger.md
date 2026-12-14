@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百八十六批（I-02，1 批）。** [应用交接](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-08)改前三版混入后改输入、四项重开用例可改写已验正文。pnpm exec vitest run --maxWorkers=3 publication page-design-file-notices use-dev-state-page-data-history lowcode-navigation 定版 13 文件 491 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。仅本地夹具，未跑全仓或实服，企业正式启用待核。第 385 批三端回读 86efc7c8607ba54a67dac8da9ddf7f919d0db9cc。接续核页面运行实例装配期间的原发布与企业执行域。
+
 **2026-12-14 第三百八十五批（I-02，1 批）。** [页面单文件交付](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前 3 例失败。pnpm exec vitest run --maxWorkers=3 dev-state-page-file-closed-loop page-design application-function-page-entry use-dev-state-page-data-history dev-state-project-planning blueprint-workspace page-tool-file-dataview 定版 16 文件 878 项通过，含原查询重绑、原次核验与工作区重开。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，不证明正式采用。第 384 批三端回读 9576bcafc37bfb9ebf6cbd35dc1f0332c254c1ae。接续核对页面文件向正式发布和新调用移交的版本证明。
 
 **2026-12-14 第三百八十四批（I-02，1 批）。** [页面采纳到批量提交](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前两例误交后稿。pnpm exec vitest run --maxWorkers=3 dev-state-page-file-closed-loop page-design application-function-page-entry use-dev-state-page-data-history dev-state-project-planning blueprint-workspace page-tool-file-dataview 定版 16 文件 872 项通过，含模拟工作流、人工采纳、原批提交与后稿另存。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，不证明正式发布或跨会话归属。第 383 批三端回读 22fd6922af28901b76cd820fb1bd53db91d495c2。接续复核单文件保存等待期间的原稿与回执。

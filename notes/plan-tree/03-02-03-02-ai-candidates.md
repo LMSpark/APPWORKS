@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L94)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L265)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1059)重新取当次授权与原版本文件，撤权或缺失不交付。
+
 2026-12-14 第 385 批（本地验证）。[单文件保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L369)从点击起固定工作区租约、文件绑定、查询行、待核状态及工作稿，提交前后改或撤回不派发，已派发后新编辑留待下次。原次核验不顺带保存新稿。[六种时序](../../tests/app/dev/page-design-file-notices.test.ts#L182)覆盖无修改后新增、改稿、撤回、重绑、正常提交和上传期间编辑。
 
 2026-12-14 第 384 批（本地验证）。[全部保存入口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L174)在等待外部会话前[捕获原文件](../../src/platform-adapters/page-delivery/page-tool-file-dataview.ts#L236)，按原 DataView、查询、行、待核状态和正文逐项复核。[工单文件采纳](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L42)本地不上传，脚本提交期间新增或改写的样式留待下次保存，原样式未变则本轮提交。
@@ -106,7 +108,7 @@
 
 2026-12-14 第 290 批（03-02-03-02-09，本地验证）。[执行器](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L164)在两级审批前及派发前检查本次取消信号，未发则记录原调用中止，已发保留实际结果。[四种时序](../../packages/spark-ai/src/tests/tool-loop/tool-loop-nudge-hooks.test.ts#L43)覆盖初始取消、两级审批期间取消及已派发。未证明宿主换人或撤权必然触发取消。
 
-2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L107)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L778)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。
+2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L107)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L781)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。
 
 2026-12-14 第 288 批（03-02-03-02-08，本地验证）。[工作文件查询](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L353)按原 DataView 实例和查询代次复核，[快照](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L717)复用原视图，[提交指针前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L838)再次核对。[清单回读期间同文重查](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L348)停止切换，新一轮复用确认快照并仅提交一次。未验实服及企业启用。
 

@@ -723,6 +723,9 @@ describe('lowcode page publication resolver', () => {
       expect(receipt.publication?.manifestFile).toMatchObject({version:6, canonicalPublicationRef:'r=2;s=3;t=4;m=6'})
       expect(receipt.publication?.manifestFile?.authenticationIsCurrent()).toBe(true)
       expect(receipt.publication?.manifest?.sourceRevision).toBe(manifest.sourceRevision)
+      for (const part of [receipt, receipt.publication, receipt.publication?.manifestFile, receipt.files, ...(receipt.files ?? [])]) {
+        expect(Object.isFrozen(part)).toBe(true)
+      }
       expect(readBytes).toHaveBeenCalledExactlyOnceWith({
         appType: 'designfile', customPath: 'APP-READY/TOOL', fileName: '6__publication-manifest.json',
       })
@@ -1051,7 +1054,9 @@ describe('a new production navigation receipt reads original snapshot bytes agai
       return encoder.encode(file)
     })
     const command={projectId:applicationId,nodeId:'NODE',pageId:'TOOL',mainScenarioId:'SCENE',scenarioIds:['SCENE']}
-    await expect(resolveLowcodePageNavigationReceipt(command)).resolves.toMatchObject({state:'READY'})
+    const first = await resolveLowcodePageNavigationReceipt(command)
+    expect(first.state).toBe('READY')
+    expect(first.files?.[2] && Reflect.set(first.files[2], 'text', 'later')).toBe(false)
     expect(owners).toHaveLength(1)
     expect(owners[0]?.destroyed).toBe(true)
     expect(rawRead).toHaveBeenCalledTimes(4)
@@ -1065,6 +1070,8 @@ describe('a new production navigation receipt reads original snapshot bytes agai
     else if(variant==='exact-snapshot-missing')absent='4__style.css'
     const next=await resolveLowcodePageNavigationReceipt(command)
     expect(next.state).toBe(variant==='still-authorized'?'READY':'MANIFEST_MISSING')
+    expect(next.files).not.toBe(first.files)
+    expect(next.files?.[2]?.text).toBe(variant === 'still-authorized' ? '.probe {}' : undefined)
     expect(rawRead).toHaveBeenCalledTimes(variant==='same-person-new-session'?5:8)
     expect(owners).toHaveLength(variant==='same-person-new-session'?1:2)
     expect(owners.every(owner=>owner.destroyed)).toBe(true)

@@ -52,7 +52,7 @@ type LowcodePageNavigationReceiptDetails = Readonly<{
 
 function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodePageNavigationReceiptDetails): RuntimePageNavigationReceipt {
   const {proof, ...result} = details
-  return {state, ...result, ...proof}
+  return Object.freeze({state, ...result, ...proof})
 }
 
 function rawPublicationPointer(record: ProjectModel.ProjectBlueprintRecord): unknown {
@@ -214,7 +214,7 @@ export async function resolveLowcodePageNavigationReceipt(
   }))
   let texts: string[]
   try {
-    texts = await readFiles(fileCommands)
+    texts = [...await readFiles(fileCommands)]
   } catch (cause) {
     assertCurrent()
     return receipt('MANIFEST_MISSING', {assertCurrent, cause, reason: '发布工具文件不可读'})
@@ -233,7 +233,7 @@ export async function resolveLowcodePageNavigationReceipt(
     if (await sha256(text) !== proof.sha256) {
       return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: `${fileName} 发布 proof 冲突`})
     }
-    files.push({fileName, version: proof.version, text})
+    files.push(Object.freeze({fileName, version: proof.version, text}))
   }
   assertCurrent()
   const rule = files.find(file => file.fileName === 'rule.json')
@@ -262,8 +262,9 @@ export async function resolveLowcodePageNavigationReceipt(
     assertCurrent,
     reason: '导航发布四文件 proof 已确认',
     proof: {
-      publication: {publicationRef: versionId, manifest, manifestFile: capturePublicationManifestFile(versions), assertCurrent},
-      files, recheck,
+      publication: Object.freeze({publicationRef: versionId, manifest,
+        manifestFile: Object.freeze(capturePublicationManifestFile(versions)), assertCurrent}),
+      files: Object.freeze(files), recheck,
     },
   })
 }

@@ -21,6 +21,13 @@ afterEach(() => {
 })
 
 describe('browser publication recovery', () => {
+    const plan=JSON.stringify({
+      schemaVersion:1,kind:'spark.runtimeDataSetPlan',scenarioId:'orders',name:'Orders',description:'',type:'数据源',
+      savedAt:'2026-11-23T00:00:00.000Z',contentHash:'fnv1a:12345678',
+      source:{dataSetId:'orders',exportedFrom:'data-space-design',graphFile:'orders.json'},
+      inputParams:[],models:[],modelFields:[],views:[],viewFields:[],relations:[],linkage:{edges:[]},
+    })
+
   it('builds and verifies a four-file manifest with pagedata snapshots', async () => {
     const manifest = await createPageToolPublicationManifest({
       pageId: 'orders-page',
@@ -44,12 +51,6 @@ describe('browser publication recovery', () => {
   })
 
   it('parses an independent Dataset Plan proof without pagedata compatibility', async () => {
-    const plan=JSON.stringify({
-      schemaVersion:1,kind:'spark.runtimeDataSetPlan',scenarioId:'orders',name:'Orders',description:'',type:'数据源',
-      savedAt:'2026-11-23T00:00:00.000Z',contentHash:'fnv1a:12345678',
-      source:{dataSetId:'orders',exportedFrom:'data-space-design',graphFile:'orders.json'},
-      inputParams:[],models:[],modelFields:[],views:[],viewFields:[],relations:[],linkage:{edges:[]},
-    })
     const input: Parameters<typeof createPageToolDatasetPublicationManifest>[0]={
       pageId:'orders-page',
       files:[
@@ -88,6 +89,40 @@ describe('browser publication recovery', () => {
     await expect(createPageToolDatasetPublicationManifest({...input,dataset:[{...input.dataset[0]!,modelBindingSha256,modelBindingVersion:2},
       {scenarioId:'another',sourceRevision:'fnv1a:12345678',text:plan.replaceAll('orders','another'),modelBindingSha256}]}))
       .rejects.toThrow('模型绑定证明版本不一致')
+  })
+
+  it.each([1, 2, 3])('keeps the original publication inputs through hashing and reopen v%s', async version => {
+    const source = {
+      pageId: 'orders-page',
+      files: [
+        {fileName:'rule.json' as const, version:1, text:'[]'},
+        {fileName:'script.js' as const, version:2, text:'original'},
+        {fileName:'style.css' as const, version:3, text:''},
+      ],
+      call: {version:1 as const, projectId:'app', nodeId:'orders-node', mainScenarioId:'orders', navigationSha256:call},
+      pagedata: [{scenarioId:'orders', version:7, sourceRevision:'3', text:'{}'}],
+      dataset: [{scenarioId:'orders', sourceRevision:'fnv1a:12345678', text:plan, modelBindingVersion:2 as const, modelBindingSha256:digest}],
+      ...(version === 3 ? {snapshotPlan:true as const} : {}),
+    }
+    const pending = version === 1 ? createPageToolPublicationManifest(source) : createPageToolDatasetPublicationManifest(source)
+    source.pageId = 'later-page'
+    source.call.nodeId = 'later-node'
+    source.files[1]!.text = 'later'
+    source.pagedata[0]!.text = 'later'
+    source.dataset[0]!.modelBindingSha256 = call
+    const built = await pending
+    const reopened = await parsePageToolPublicationManifest(JSON.stringify(built))
+    for (const proof of [built, reopened]) {
+      expect(proof).toMatchObject({schemaVersion:version, pageId:'orders-page', call:{nodeId:'orders-node'}})
+      expect(proof.files[1]?.sha256).toBe(await sha256('original'))
+      if (proof.schemaVersion === 1) expect(proof.pagedata[0]?.text).toBe('{}')
+      else expect(proof.dataset[0]?.modelBindingSha256).toBe(digest)
+      const scenes = proof.pagedata ?? proof.dataset
+      for (const part of [proof.scenarioIds, proof.files, ...proof.files, scenes, ...scenes]) expect(Object.isFrozen(part)).toBe(true)
+    }
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...built, sourceRevision:[built.sourceRevision]}))).rejects.toThrow('格式无效')
+    const files = built.files.map(file => ({...file, sha256:[file.sha256]}))
+    await expect(parsePageToolPublicationManifest(JSON.stringify({...built, files}))).rejects.toThrow('工具快照无效')
   })
 
   it('refuses a node held by another tab without opening its journal', async () => {

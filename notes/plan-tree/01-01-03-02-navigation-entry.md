@@ -32,7 +32,7 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 21](../../src/platform-adapters/application-access/application-scope.ts#L21)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
-| [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 读取授权并按节点键匹配蓝图记录。[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85)、[lowcode-navigation.ts 439](../../src/platform-adapters/application-access/lowcode-navigation.ts#L439) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
+| [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 读取授权并按节点键匹配蓝图记录。[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85)、[lowcode-navigation.ts 440](../../src/platform-adapters/application-access/lowcode-navigation.ts#L440) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
 | [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和页面准备路径。[project-navigation-guard.ts 238](../../src/services/project/navigation/project-navigation-guard.ts#L238)、[page-runtime-pool.ts 292](../../packages/spark-app/src/router/page-runtime-pool.ts#L292) | 验证复用 | 菜单点击、弹窗、嵌入和收藏地址均需同域复核 | 以同一未获准节点从四种入口尝试进入，核未建立业务调用 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 238](../../src/services/project/navigation/project-navigation-guard.ts#L238)、[page-runtime-pool.ts 762](../../packages/spark-app/src/router/page-runtime-pool.ts#L762) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 

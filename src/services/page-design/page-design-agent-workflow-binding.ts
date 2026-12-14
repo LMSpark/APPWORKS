@@ -63,6 +63,33 @@ function resolvePageEntry(project: ProjectBlueprint, pageId: string) {
   return entries.length === 1 ? entries[0] : undefined
 }
 
+/** 固定页面到根的策划来源。无正文的父节点也可能持有版本或附件，不能只比对拼接后的提示词。 */
+export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: string) {
+  const material = project.readProjectPlanningInput()
+  const seen = new Set<string>()
+  const checks: Array<() => boolean> = []
+  const versions: string[] = []
+  let id = nodeId
+  while (id) {
+    const node = project.findNodeById(id)
+    if (!node || seen.has(id)) throw Error('PAGE_DESIGN_NODE_CHANGED: 策划路径缺失或重复')
+    seen.add(id)
+    const {pid, version, planningAttachmentRef, description, name} = node
+    checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && node.version === version
+      && node.planningAttachmentRef === planningAttachmentRef && node.description === description && node.name === name)
+    versions.push(`${node.id} · ${name} · 版本 ${version?.trim() ? version.trim() : '未提供'}`)
+    id = pid
+  }
+  return {
+    versions: versions.reverse().join('\n'),
+    assertCurrent() {
+      const current = project.readProjectPlanningInput()
+      if (current.requirement !== material.requirement || current.planningAttachmentRef !== material.planningAttachmentRef
+        || !checks.every(check => check())) throw Error('PAGE_DESIGN_NODE_CHANGED: 原策划路径、版本或材料已变化')
+    },
+  }
+}
+
 export function resolvePageDesignPlanningContext(
   project: ProjectBlueprint,
   pageId: string,

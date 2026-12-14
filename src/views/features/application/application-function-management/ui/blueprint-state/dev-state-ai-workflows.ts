@@ -12,7 +12,7 @@ import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalB
 import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-import { resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
+import { capturePagePlanningSource, resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
@@ -68,6 +68,7 @@ function describeWorkflowSource(source: PageDesignAiRunResult['definitionSource'
 type PageFileReview = Readonly<{
   /** 本次运行装配的定义信息，独立于本地审查决定。 */
   sourceText: string
+  planningText: string
   description: string
   requestId: string
   nodeId: string
@@ -189,7 +190,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     try {
       assertAiTarget()
       // 只记原入口已加载的配置，不发起加载。生成期间换绑再撤销也不能冒用原修订。
-      const {summary} = resolvePageDesignPlanningContext(workspace.project, pageId)
+      const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
+      const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
+      const planningText = [origin.versions, effectiveDescription].join('\n\n')
       const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
       const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
       const unavailable = new Map<string, unknown>()
@@ -234,6 +237,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       }
       // 仅对实际引用的场景核原版本。首次加载的配置从本次检查起固定到审查结束。
       const readScenarioConfig = (id: string) => captureScene(id)?.value
+      origin.assertCurrent()
       const result = await runPageDesignAiSession({
         ...runOptions,
         description,
@@ -286,7 +290,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 view.fieldAccess(row, 'text').read === 'visible'
             } catch { return false }
           }
-          const item: PageFileReview = { ...candidate, description, sourceText, nodeId, requestId: result.requestId, available,
+          const item: PageFileReview = { ...candidate, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
             validation: name === 'rule.json' ? `${result.ruleValidation}。运行验证未执行` : '本轮未执行脚本或样式运行验证',
             readDraft: () => reviews.value.includes(item) && available() ? page.getFileText(name) : undefined,
             decide(decision, reviewedText) {

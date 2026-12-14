@@ -130,6 +130,41 @@ describe('runPageDesignAiSession DataView editing',()=>{
     } finally { dataSet.destroy(); editor.dispose() }
   })
 
+  it.each(['during-version','during-attachment','review-version','review-attachment','stable'])(
+    'binds work-order generation and review to the original planning ancestry (%s)', async mode => {
+      const editor = createEditor()
+      const {dataSet,savePageFile} = await bindScriptFile(editor)
+      const save = vi.fn(savePageFile)
+      const root = editor.project.rootNode!
+      const change = () => {
+        const original = root.toNodeData()
+        const key = mode.endsWith('version') ? 'VersionId' : 'planningAttachmentRef'
+        root.applyBlueprintPatch({...original,source:{...original.source,[key]:'new-material'}})
+      }
+      try {
+        const run = runPageDesignAiSession({
+          editor, requestId:'source-test', pageId:'orders', description:'工单查询',
+          saveDirtyFilesAfterRun:mode.startsWith('during'), savePageFile:save,
+          adapter:createAdapter(async () => {
+            scriptEditor(editor).project.writePageFile({fileName:'script.js', text:'candidate'})
+            if (mode.startsWith('during')) change()
+            return 'completed'
+          }),
+        })
+        if (mode.startsWith('during')) await expect(run).rejects.toThrow('PAGE_DESIGN_NODE_CHANGED')
+        else {
+          const result = await run
+          if (mode.startsWith('review')) change()
+          for (const decision of ['accept','modified'] as const) {
+            const review = () => result.assertReviewTarget('script.js', decision)
+            if (mode === 'stable') expect(review).not.toThrow()
+            else expect(review).toThrow('PAGE_DESIGN_NODE_CHANGED')
+          }
+        }
+        expect(save).not.toHaveBeenCalled()
+      } finally {dataSet.destroy(); editor.dispose()}
+    })
+
   it.each(['dispatch', 'devices', 'query', '', ' dispatch '])('checks node scenario before metadata access (%s)', async scenarioId => {
     const editor = createEditor()
     const root = editor.project.blueprintTree

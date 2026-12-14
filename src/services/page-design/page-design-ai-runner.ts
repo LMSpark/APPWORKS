@@ -32,6 +32,7 @@ import {
 import {
   PAGE_DESIGN_MODULE_ID,
   assertPageDesignRunGateAllowed,
+  capturePagePlanningSource,
   resolvePageDesignPlanningContext,
   type PageDesignAllowedOperations,
   type PageDesignRunInput,
@@ -173,10 +174,10 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
   }
   const assertReviewTarget = (): void => {
     const project = command.editor.project
+    origin.assertCurrent()
     const { summary: current } = resolvePageDesignPlanningContext(project, pageId)
     if (!originalNode || project.findNodeById(summary.nodeId) !== originalNode || current.nodeId !== summary.nodeId
       || originalNode.toNodeData().dataSpace?.scenarioId !== originalScenarioId
-      || originalNode.version !== originalVersion || originalNode.planningAttachmentRef !== originalAttachment
       || current.title !== summary.title || current.path !== summary.path || current.effectiveDescription !== summary.effectiveDescription) {
       throw new Error('PAGE_DESIGN_NODE_CHANGED: 原页面入口或策划已变化')
     }
@@ -193,8 +194,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
   const { summary } = planning
   const originalNode = command.editor.project.findNodeById(summary.nodeId)
   const originalScenarioId = originalNode?.toNodeData().dataSpace?.scenarioId
-  const originalVersion = originalNode?.version
-  const originalAttachment = originalNode?.planningAttachmentRef
+  const origin = capturePagePlanningSource(command.editor.project, summary.nodeId)
   assertPageDesignRunGateAllowed(summary, command.mode)
   if (command.scenarioId !== undefined) {
     const call = readConfigPageScenarioCall(summary.path, originalScenarioId)

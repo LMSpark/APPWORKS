@@ -53,6 +53,8 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按�
       await state.runPageDesignAi({requestId:'orders', description:'工单查询'})
       expect(page.getFileText('rule.json')).toBe('[]')
       if (mode === 'unused' || mode === 'stable') {
+        expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
+        expect(state.pageAiReview.value[0]!.planningText).toContain('工单页面')
         state.pageAiReview.value[0]!.decide('accept')
         expect(page.getFileText('rule.json')).toBe(text)
       } else {

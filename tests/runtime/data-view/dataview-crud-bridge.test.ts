@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { flushPromises } from '@vue/test-utils'
+import {syncReactiveRow} from '../../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync'
 import ElementPlus from 'element-plus'
 import { FieldCheckbox, FieldText, RendererButton, RendererForm } from '@spark-appworks/spark-component'
 import { getMountedComponentApi, mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
@@ -742,7 +743,7 @@ describe('message-row original query permissions', () => {
     const row: DataRow = { ...view.currentRow, lingma_sys_params: { e: ['secret', 'mobile'], r: [], h: [], m: [], d: true } }
     await executeActionDescriptor({ action: 'message-row', target: 'scope', dataViewKey: 'Users@default',
       message: '{name}|{secret}|{mobile}' }, createActionContext(dataSet, pageService), { scope: { row } })
-    expect(pageService.showMessage).toHaveBeenCalledWith('Alice||••••', 'info')
+    expect(pageService.showMessage).not.toHaveBeenCalled()
   })
 
   it('unknown rows cannot display values with forged permissions', async () => {
@@ -1106,11 +1107,28 @@ describe('message-row confirmation and origin', () => {
       } finally {first.dataSet.destroy();other.dataSet.destroy()}
     })
 
-  it('resolves a rendered copy against the original query before formatting', async () => {
+  it('rejects another query owner with the same key before displaying or continuing', async () => {
+    const a = await createMessageDataView()
+    const b = await createMessageDataView()
+    try {
+      const service = createPageService()
+      const mirror: DataRow = {}
+      syncReactiveRow(mirror, a.view.currentRow, {sourceRow: a.view.currentRow})
+      for (const row of [a.view.currentRow!, mirror]) {
+        await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default',
+          message:'person:{name}',then:{action:'show-message',message:'done'}},
+        createActionContext(b.dataSet, service), {scope:{row}})
+      }
+      expect(service.showMessage).not.toHaveBeenCalled()
+    } finally {a.dataSet.destroy(); b.dataSet.destroy()}
+  })
+
+  it('resolves a standard rendering mirror against the original query before formatting', async () => {
     const {dataSet,view} = await createMessageDataView()
     try {
       const service = createPageService()
-      const row = {...view.currentRow,name:'other',mobile:'other',secret:'other'}
+      const row: DataRow = {}
+      syncReactiveRow(row, {...view.currentRow,name:'other',mobile:'other',secret:'other'}, {sourceRow:view.currentRow})
       await executeActionDescriptor({action:'message-row',target:'scope',dataViewKey:'Users@default',
         message:'{name}|{secret}|{mobile}|{count}|{active}'},createActionContext(dataSet,service),{scope:{row}})
       expect(service.showMessage).toHaveBeenCalledWith('Alice||••••|0|false','info')

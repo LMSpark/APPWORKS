@@ -8,13 +8,20 @@ import {RequestState, type DataRow, type DataView} from '@spark-appworks/spark-d
 import type {ActionExecutionContext, ActionExecutionScope, MessageRowAction} from './action-types'
 import {createActionNotifier, interpolate, resolveActionDataCapabilities} from './executor-helpers'
 
-/** 副本按完整主键定位，不用计算列或当前行补造身份。 */
+import {resolveDataViewRow} from '../../components/containers/support/scope/row-mirror-sync'
+
+/** 只接受当前视图原行及其标准镜像，完整主键仅用于排除歧义。 */
 function originalRow(view: DataView, input: DataRow): DataRow | undefined {
+  const source = resolveDataViewRow(view, input)
+  if (!source) return undefined
   const keys = view.effectivePkFields
-  if (!keys.length) return view.rows.includes(input) ? input : undefined
-  if (keys.some(field => input[field] === undefined || input[field] === null)) return undefined
-  const matches = view.rows.filter(row => keys.every(field => Object.is(row[field],input[field])))
-  return matches.length === 1 ? matches[0] : undefined
+  if (!keys.length) return source
+  if (keys.some(field => source[field] === undefined || source[field] === null)) return undefined
+  let matches = 0
+  view.visitRowsDeep(row => {
+    if (keys.every(field => Object.is(row[field], source[field]))) matches++
+  })
+  return matches === 1 ? source : undefined
 }
 
 /** 只比较可展示的消息，隐藏字段与脱敏原文不进入确认快照。 */

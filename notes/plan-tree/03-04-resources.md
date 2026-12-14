@@ -53,6 +53,8 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
+2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1110)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
+
 2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L237)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
 
 让 A、B 用相同逻辑视图读取各自的 K。核应用身份不变，两笔结果的资源、范围和许可各自成立。可选设备来自 C 时另核其正式引用。

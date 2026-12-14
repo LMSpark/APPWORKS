@@ -23,7 +23,7 @@
 
 ## 验收标准
 
-2026-12-14 第 251 批（05-02-02，本地验证）。[原生表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)缺校验器、返回后表单已换、字段仍在校验或已有错误时不应用改项。[验证](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1245)按原查询分别核默认缺载荷、拒绝、带系统键拒绝、可见只读及显式空授权。内嵌 Web 校验器下，清空必填名称显示原字段错误，保留 false 草稿，修正名称后两项进入同一原键请求。测试在模拟传输前停止，不代表实服回读。
+2026-12-14 第 251 批（05-02-02，本地验证）。[原生表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)缺校验器、返回后表单已换、字段仍在校验或已有错误时不应用改项。[验证](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1263)按原查询分别核默认缺载荷、拒绝、带系统键拒绝、可见只读及显式空授权。内嵌 Web 校验器下，清空必填名称显示原字段错误，保留 false 草稿，修正名称后两项进入同一原键请求。测试在模拟传输前停止，不代表实服回读。
 
 [四类字段同表验证](05-02-interaction.md#验收标准)覆盖表单显示到保存请求，缺载荷策略及实服回读分别验收。
 

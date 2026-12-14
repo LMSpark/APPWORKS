@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百八十七批（I-02，1 批）。** [发布场景装配](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-08)改前六例失败。pnpm exec vitest run --maxWorkers=3 lowcode-runtime-scenario-loader publication lowcode-runtime-navigation page-runtime-publication-generation data-space-chain lowcode-api.test 定版 16 文件 679 项通过，含同应用执行域切换及发布场景异常。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，正式企业启用仍待核。第 386 批三端回读 1b0b3421d13440d36f50837c70c34fca8b159d6e。接续核原调用到各命名视图的输入与数据交接。
+
 **2026-12-14 第三百八十六批（I-02，1 批）。** [应用交接](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-08)改前三版混入后改输入、四项重开用例可改写已验正文。pnpm exec vitest run --maxWorkers=3 publication page-design-file-notices use-dev-state-page-data-history lowcode-navigation 定版 13 文件 491 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。仅本地夹具，未跑全仓或实服，企业正式启用待核。第 385 批三端回读 86efc7c8607ba54a67dac8da9ddf7f919d0db9cc。接续核页面运行实例装配期间的原发布与企业执行域。
 
 **2026-12-14 第三百八十五批（I-02，1 批）。** [页面单文件交付](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前 3 例失败。pnpm exec vitest run --maxWorkers=3 dev-state-page-file-closed-loop page-design application-function-page-entry use-dev-state-page-data-history dev-state-project-planning blueprint-workspace page-tool-file-dataview 定版 16 文件 878 项通过，含原查询重绑、原次核验与工作区重开。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，不证明正式采用。第 384 批三端回读 9576bcafc37bfb9ebf6cbd35dc1f0332c254c1ae。接续核对页面文件向正式发布和新调用移交的版本证明。

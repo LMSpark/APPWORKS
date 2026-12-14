@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {PageRuntimePool} from '../../../packages/spark-app/src/router/page-runtime-pool'
+import {sha256 as digestText} from '@/platform-adapters/sha256-shared'
 import {createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import { DATA_SPACE_DESIGN_FORM_KEY, LowcodeApiError } from '@/platform-adapters/api'
@@ -357,7 +358,7 @@ describe('loadLowcodeRuntimeScenario', () => {
     }
   })
 
-  it.each(['missing-resources','changed-proof'])('rejects incomplete published scenario before metadata reads: %s', async mode => {
+  it.each(['missing-resources','changed-proof','null-text'])('rejects incomplete published scenario before metadata reads: %s', async mode => {
     const scenarioId = mode === 'missing-resources' ? workflowEditorConfig.scenarioId : 'ORDERS'
     const plan = buildRuntimeDataSetPlan({scenarioId,space:{rowid:scenarioId,Name:scenarioId},
       models:[],fields:[],relations:[],scenarioConfig:{scenarioId,tables:{},schemaVersion:2,resourceRelations:[]}})
@@ -367,13 +368,16 @@ describe('loadLowcodeRuntimeScenario', () => {
     const dataset = {scenarioId,fileName:`${scenarioId}.dataset.json`,sourceRevision:plan.contentHash,
       sha256:mode === 'changed-proof' ? '0'.repeat(64) : hash}
     mocks.readRequestScope.mockReturnValue(scope('published-token','APP'))
-    mocks.readTextFile.mockImplementationOnce(async () => {dataset.sha256 = hash; return text})
+    if (mode === 'null-text') Object.assign(dataset, {text: null, modelBindingVersion: 2, modelBindingSha256: hash})
+    else mocks.readTextFile.mockImplementationOnce(async () => {dataset.sha256 = hash; return text})
     mocks.readSpaceDefinition.mockResolvedValue({dataSpaceId:scenarioId,name:scenarioId})
     mocks.readModelBatch.mockResolvedValue([])
     const pending = loadLowcodeRuntimeScenario({projectId:'APP',scenarioId,dataset,
       source:{mode:'published',sourceRevision:'manifest-proof',publicationRef:'r=1;s=1;t=1;m=1',scenarioIds:[scenarioId]}})
-    await expect(pending.then(result => result.destroy())).rejects.toThrow(mode === 'changed-proof'
-      ? 'Dataset 文件 SHA 不匹配' : '场景资源身份不匹配')
+    const expected = mode === 'null-text' ? 'Dataset Plan 身份不一致'
+      : mode === 'changed-proof' ? 'Dataset 文件 SHA 不匹配' : '场景资源身份不匹配'
+    await expect(pending.then(result => result.destroy())).rejects.toThrow(expected)
+    if (mode === 'null-text') expect(mocks.readTextFile).not.toHaveBeenCalled()
     expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
     expect(mocks.readModelBatch).not.toHaveBeenCalled()
   })
@@ -559,26 +563,40 @@ describe('loadLowcodeRuntimeScenario', () => {
     } finally {opened.destroy()}
   })
 
-  it('assembles published pagedata from the verified manifest snapshot without reading the working file', async () => {
+  it.each(['verified', 'digest', 'file', 'version', 'revision', 'missing', 'enterprise', 'changedAfterStart'])(
+    'assembles only original published pagedata before formal model reads: %s', async mode => {
     const scenarioId = 'PUBLISHED-SCENE'
     const text = JSON.stringify({scenarioId, tables: {}})
-    mocks.readRequestScope.mockReturnValue(scope('published-token', 'APP-A'))
+    mocks.readRequestScope.mockReturnValue(scope('tenant-A', 'APP'))
     mocks.readSpaceDefinition.mockResolvedValue({dataSpaceId: scenarioId, name: 'Published'})
     mocks.readModelBatch.mockResolvedValue([])
     mocks.readRelations.mockResolvedValue([])
-    const dataSet = await loadLowcodeRuntimeScenario({
-      projectId: 'APP-A', scenarioId,
+    const pagedata = {
+      scenarioId, version: mode === 'version' ? -1 : 4,
+      fileName: mode === 'file' ? '5__pagedata.json' : '4__pagedata.json',
+      sha256: mode === 'digest' ? '0'.repeat(64) : await digestText(text),
+      sourceRevision: mode === 'revision' ? '' : 'source-proof', text,
+    }
+    if (mode === 'missing') Reflect.deleteProperty(pagedata, 'text')
+    const loading = loadLowcodeRuntimeScenario({
+      projectId: 'APP', scenarioId, pagedata,
       source:{mode:'published',sourceRevision:'manifest-proof',publicationRef:'rule=1;script=1;style=1;manifest=2',
         scenarioIds:[scenarioId]},
-      pagedata: {
-        scenarioId, version: 4, fileName: '4__pagedata.json', sha256: 'already-proven',
-        sourceRevision: 'source-proof', text,
-      },
     })
-    try {
-      expect(dataSet.scenarioId).toBe(scenarioId)
-      expect(mocks.readText).not.toHaveBeenCalled()
-    } finally {dataSet.destroy()}
+    if (mode === 'enterprise') mocks.readRequestScope.mockReturnValue(scope('tenant-B', 'APP'))
+    if (mode === 'changedAfterStart') {
+      pagedata.sha256 = '0'.repeat(64)
+      pagedata.text = 'later'
+    }
+    if (mode === 'verified' || mode === 'changedAfterStart') {
+      const dataSet = await loading
+      try { expect(dataSet.scenarioId).toBe(scenarioId) } finally {dataSet.destroy()}
+    } else {
+      await expect(loading).rejects.toThrow(mode === 'enterprise' ? 'SPARK_EXECUTION_SCOPE_STALE' : 'PAGE_PUBLICATION')
+      expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
+      expect(mocks.readModelBatch).not.toHaveBeenCalled()
+    }
+    expect(mocks.readText).not.toHaveBeenCalled()
   })
 
   it('rejects pagedata injected without a published source contract',async()=>{

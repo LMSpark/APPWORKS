@@ -4,6 +4,8 @@
  * 边界：应用身份由既有请求 scope 提供，异步返回检查调用代次。
  * AI用途：按绑定加载正式模型和关系，发布证明与当前模型不符时要求重新发布。
  */
+import {sha256} from '@/platform-adapters/sha256-shared'
+import {formatFileSnapshotName} from '@/platform-adapters/api/design/lowcode-file-identity'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
 import {
   lowcodeApi,
@@ -436,7 +438,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  dataset?: Readonly<{scenarioId: string; fileName: string; sha256: string; sourceRevision: string; modelBindingSha256?: string; modelBindingVersion?: 2; text?: string}>
  getPage?:ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
- const { projectId, scenarioId } = command
+ const { projectId, scenarioId, getPage } = command
  const source = command.source ?? {mode:'design' as const,sourceRevision:'working',publicationRef:null,scenarioIds:[scenarioId]}
  if (!source.scenarioIds.includes(scenarioId)
    || source.scenarioIds.some(id => typeof id !== 'string' || !id.trim())) {
@@ -453,9 +455,6 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: 设计运行不能携带 publication 场景 proof')
  }
  if (command.pagedata && command.dataset) throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: pagedata 与 Dataset proof 不能同时存在')
- if (command.pagedata && command.pagedata.scenarioId !== scenarioId) {
-  throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: pagedata 场景身份不一致')
- }
  const workingSource = command.workingSource
  if (workingSource) {
   if (source.mode !== 'design' || source.sourceRevision !== 'working' || source.scenarioIds.length !== 1) {
@@ -492,7 +491,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
    : expected === MP_CHANNELS_WORKING_PLAN ? configureChannelOperators
     : expected === MP_MY_MINIAPP_WORKING_PLAN ? configureMyMiniappViews : undefined
   const dataSet = await assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
-   ...(configureViews ? {configureViews} : {}), ...(command.getPage ? {getPage: command.getPage} : {})})
+   ...(configureViews ? {configureViews} : {}), ...(getPage ? {getPage} : {})})
   try {
    assertCurrent()
    // 文件与正式模型读取期间可能撤权或撤下节点，交付前沿原身份重新核验。
@@ -516,14 +515,13 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  if (dataset) {
   if (dataset.scenarioId !== scenarioId || dataset.fileName !== `${scenarioId}.dataset.json`
    || (dataset.modelBindingVersion !== undefined && dataset.modelBindingSha256 === undefined)
-   || (dataset.text !== undefined && dataset.modelBindingVersion !== 2)) {
+   || (dataset.text !== undefined && (typeof dataset.text !== 'string' || dataset.modelBindingVersion !== 2))) {
    throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset Plan 身份不一致')
   }
   const text = dataset.text ?? await readWorkingDataSetPlan(scenarioId, assertCurrent)
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  const digest = await sha256(text)
   assertCurrent()
-  const sha256 = [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('')
-  if (sha256 !== dataset.sha256) throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset 文件 SHA 不匹配')
+  if (digest !== dataset.sha256) throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset 文件 SHA 不匹配')
   const plan = parseRuntimeDataSetPlanFile(text, scenarioId)
   if (plan.contentHash !== dataset.sourceRevision) {
    throw new Error('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT: Dataset contentHash 不匹配')
@@ -531,14 +529,28 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   return assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent,
    ...(dataset.modelBindingSha256 === undefined ? {} : {modelBinding: {expectedSha256: dataset.modelBindingSha256,
     ...(dataset.modelBindingVersion === undefined ? {} : {version: dataset.modelBindingVersion})}}),
-   ...(command.getPage?{getPage:command.getPage}:{})})
+   ...(getPage ? {getPage} : {})})
  }
- const text = command.pagedata?.text
-  ?? await createLowcodeProjectGateways(projectId).scenarioViews.readText(scenarioId)
+ let text: string | null
+ if (source.mode === 'published') {
+  const snapshot = command.pagedata && {...command.pagedata}
+  if (snapshot?.scenarioId !== scenarioId || !Number.isSafeInteger(snapshot.version) || snapshot.version < 0
+   || snapshot.fileName !== formatFileSnapshotName(snapshot.version, 'pagedata.json')
+   || typeof snapshot.sourceRevision !== 'string' || snapshot.sourceRevision.length === 0 || snapshot.sourceRevision.trim() !== snapshot.sourceRevision
+   || typeof snapshot.text !== 'string') {
+   throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: pagedata 场景快照身份或正文无效')
+  }
+  text = snapshot.text
+  const digest = await sha256(text)
+  assertCurrent()
+  if (digest !== snapshot.sha256) throw new Error('PAGE_PUBLICATION_PAGEDATA_PROOF_CONFLICT: pagedata 文件 SHA 不匹配')
+ } else {
+  text = await createLowcodeProjectGateways(projectId).scenarioViews.readText(scenarioId)
+ }
  assertCurrent()
  if (text === null) throw new Error(`SCENARIO_VIEW_FILE_MISSING: 场景 ${scenarioId} 尚未建立视图配置`)
  return assembleLowcodeRuntimeScenario({projectId, scenarioId, config: new ScenarioViewConfig(scenarioId, text), assertCurrent,
-  ...(command.getPage?{getPage:command.getPage}:{})})
+  ...(getPage ? {getPage} : {})})
 }
 
 /** Assemble an independent backend-owned Dataset Plan through formal model owners. */

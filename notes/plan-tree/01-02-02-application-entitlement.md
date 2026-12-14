@@ -39,7 +39,7 @@
 
 2026-12-13 第 171 批（[共用标识校验](../../src/platform-adapters/resources/system/application-authorization/authorization-identity.ts#L6)、[原键反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1060)本地已核）。直授、撤销和模块取消保留正式关系键的值及类型，整数模型的数字零仍是有效键。带首尾空白的应用、模块或关系键不参与匹配。回执与原关系类型不一致时不签收，不重发。
 
-2026-12-13 第 169 批（[派发检查](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L143)和[中止后重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L5)本地已核）。审核与申请状态变更在首次派发前复核原关系、本次决定、办理人及实际变更字段。拒绝意见发生变化不得提交替代内容，留空不将申请说明改称拒绝原因。已发结果仍沿原批次核验。
+2026-12-13 第 169 批（[派发检查](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L145)和[中止后重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L5)本地已核）。审核与申请状态变更在首次派发前复核原关系、本次决定、办理人及实际变更字段。拒绝意见发生变化不得提交替代内容，留空不将申请说明改称拒绝原因。已发结果仍沿原批次核验。
 
 2026-12-13 第 168 批（[撤销与重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L38)、[回执与申请](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L613)、[审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L964)本地已核）。申请目标取已发布行的正式字符串主键，显示名只作展示。申请、撤销、重开和审核共用原值判定，关系键保留原生数字或字符串。异常目标不建草稿、不写关系、不进入应用。回执键不可核对时保留保存事实，不查询替代申请。
 

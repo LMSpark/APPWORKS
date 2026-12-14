@@ -75,6 +75,12 @@ async function read(): Promise<void> {
     const {row, assertRow} = verifyAppAuthRelationRead(view, {id, fields: {...scope, app_id: submission.appId, request_type: 'REQUEST'}})
     view.setCurrentRow(row)
     assertScope(); assertRow()
+    if (decision?.submittedComment !== undefined) {
+      if (row['auth_status'] === 'REJECTED' && view.fieldAccess(row, 'review_comment').read === 'visible'
+        && row['review_comment'] === decision.submittedComment) {
+        status.value += '，当前拒绝意见与本次提交一致'
+      } else error.value = '未能核对本次拒绝意见，请按原关系重新核对'
+    }
     ready.value = true
   } catch (cause) {
     if (own === generation) {

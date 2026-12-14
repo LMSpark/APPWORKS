@@ -68,3 +68,33 @@ it.each(['隐藏', '缺失', '空白', '带空格'] as const)('按原键重开�
   for (const text of ['旧决定备注', '待审批', '已生效', '进入应用']) expect(detail).not.toContain(text)
   expect(http.saves).toHaveLength(0)
 })
+
+it.each(['改写', '不可读', '重新申请', '取消'] as const)('拒绝后按原键核对本次意见，%s后只补读', async mode => {
+  const {wrapper} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '本次拒绝说明')
+  const row = http.records['enterprise_app_auth']?.find(item => item['id'] === 'R1')
+  if (!row) throw Error('缺少原申请')
+  http.beforeDefinitionRead = async table => {
+    if (table !== 'enterprise_app_auth' || !decisionReads().length) return
+    const saved = http.records[table]?.find(item => item['id'] === 'R1')
+    if (!saved) throw Error('缺少原决定')
+    if (mode === '不可读') http.hiddenFieldsById[table] = {R1: ['review_comment']}
+    else if (mode === '改写') saved['review_comment'] = '另一轮的备注'
+    else saved['auth_status'] = mode === '取消' ? 'CANCELLED' : 'PENDING'
+  }
+  await click('不通过')
+  const result = () => wrapper.get('.app-auth-submission-result').text()
+  expect(result()).toContain('已收到「不通过」的保存回执')
+  expect(result()).toContain('未能核对本次拒绝意见')
+  expect(result()).not.toContain('本次拒绝说明')
+  expect(result()).not.toContain('另一轮的备注')
+  expect(decisionReads().at(-1)).toContain('"Name":"review_comment"')
+  delete http.beforeDefinitionRead
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  http.records['enterprise_app_auth'] = [{...row, auth_status: 'REJECTED', review_comment: '本次拒绝说明'}]
+  await click('重新核对关系')
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  expect(result()).not.toContain('未能核对本次拒绝意见')
+  expect(http.saves).toHaveLength(1)
+})

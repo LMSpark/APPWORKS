@@ -196,7 +196,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       audit.updateEditingValue(record.id, 'auth_status', status)
       audit.updateEditingValue(record.id, 'operator', userId)
       const confirmed: ConfirmedAppAuthDecision = {...record.target, entShortName, userId, authenticationIsCurrent, relationId: record.id,
-        decision: status === 'INITIALIZING' ? 'approve' : 'reject'}
+        decision: status === 'INITIALIZING' ? 'approve' : 'reject', ...(writesComment ? {submittedComment: comment} : {})}
       const result = await commitAppAuthRecord(audit, record.id, () => {
         if (!owns(record) || !authenticationIsCurrent()) throw Error('原审核会话已失效')
         record.assertList()

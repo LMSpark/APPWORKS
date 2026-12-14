@@ -44,7 +44,9 @@
 
 ## 验收标准
 
-2026-12-14 第 358 批（02-02-01，本地验证）。[原申请详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L102)和[提交后关系回读](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L64)按原始状态判定。状态隐藏、缺失、空白或首尾带空格时，不显示决定、备注或进入动作。[重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L57)零写入，[已收到回执](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L692)保留核对入口，不重复申请。跨企业同键及独立审批决定待实服验收。
+2026-12-14 第 359 批（02-02-01，本地验证）。[审核提交](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L199)仅保留实际修改的拒绝意见供本次比对。[原键回读](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L78)区分保存回执、当前状态与意见比对。仍为拒绝且当前意见可读、相等才报告内容一致。[改写、不可读、重新申请、取消](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L72)均不以旧值认领，补读只查不写。同值不证明决定版本，双方原次决定及并发控制仍待实服取证。
+
+2026-12-14 第 358 批（02-02-01，本地验证）。[原申请详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L102)和[提交后关系回读](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L66)按原始状态判定。状态隐藏、缺失、空白或首尾带空格时，不显示决定、备注或进入动作。[重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L57)零写入，[已收到回执](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L692)保留核对入口，不重复申请。跨企业同键及独立审批决定待实服验收。
 
 2026-12-13 第 174 批（02-02-01，[目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)、[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L50)及[企业归属反例](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L186)本地已核，空值或不可读时归属未知）。核对目录投影和应用选择交给运行上下文的企业与导航根原键。正式查询结果不得裁剪成另一身份，允许创建企业与运行企业不同，回归目录、应用选择与导航。
 
@@ -56,7 +58,7 @@
 
 2026-12-13 第八十五批（1 批）企业应用目录切换须以本次登录与最新选择为准。换人或后发操作完成后不显示前次迟到消息，当前选择的原行失效仍须提示。[目录点击联测](../../tests/app/views/app/app-list-dataview.test.ts#L184)核对原选择校验回调和提示次数。
 
-2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 109](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L109) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1367](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1367) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
+2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 111](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L111) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1367](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1367) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
 
 2026-12-13 第五十六批（申请方企业身份，1 批）核对企业主键、简称和原登录。我的申请列表、详情、撤销与结果回读须拒绝同简称异企业及原键改指，不改变审核方目标企业。申请方 default、byId 与 bySubmittedId 同查 enterprise_id 和 ent_shortname，主键缺失、与登录人企业键冲突时拒绝，办理中同简称换企业或原键改指时零写入。审核仍核原目标。4 文件 229 项本地通过。待服务方核 47DA 模型字段可读与过滤、双方同键及并发决定。
 

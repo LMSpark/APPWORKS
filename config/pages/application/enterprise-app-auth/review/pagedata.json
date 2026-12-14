@@ -35,7 +35,7 @@
             {"field": "request_type", "operator": "eq", "value": "REQUEST"}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status"]}
+            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "review_comment"]}
         }
       }
     },

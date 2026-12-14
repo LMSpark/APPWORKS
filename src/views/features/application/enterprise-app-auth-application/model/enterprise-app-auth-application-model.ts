@@ -32,6 +32,8 @@ export type ConfirmedAppAuthSubmission = Readonly<{
 export type ConfirmedAppAuthDecision = ConfirmedAppAuthSubmission & Readonly<{
   relationId: string | number
   decision: 'approve' | 'reject'
+  /** 仅本次实际写入的拒绝意见，用于原键回读比对，不作显示来源。 */
+  submittedComment?: string
   targetEnterpriseId: string
   targetEntShortName: string
 }>

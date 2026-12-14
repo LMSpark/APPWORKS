@@ -405,17 +405,23 @@ export class PageRuntimePool {
     const assertRegisteredNodeCurrent = (): void => {
       if (!isBindingAvailable()) throw new Error('PAGE_RUNTIME_STALE: 蓝图工具绑定已改变，必须重新打开页面')
     }
+    // 旧清单入口可由清单限定场景。已用节点地址声明的场景不能在刷新后退回清单推断。
+    let usesRegisteredScenarios = Boolean(this.options.resolvePageNavigationReceipt)
     const matchesRegisteredNode = (tree: RuntimeNavigation): boolean => {
       const node = findNode(tree.items)
       const registeredTool = node?.tool
       if (!node || registeredTool?.pageId !== page.pageId || registeredTool.projectId !== projectId
         || node.blueprintScenarioId !== route.meta['blueprintScenarioId']) return false
-      if (!published || !this.options.resolvePageNavigationReceipt) return true
+      if (!published) return true
       try {
-        const query = parseQuery(node.path?.split('#', 1)[0]?.split('?', 2)[1] ?? '')
+        const path = node.path?.split('#', 1)[0] ?? ''
+        const query = parseQuery(path.includes('?') ? path.slice(path.indexOf('?') + 1) : '')
+        if (query['scenarioInputs'] !== inputText) return false
         const registered = this.scenarioCall(query, node.blueprintScenarioId)
+        if (query['scenarioId'] !== undefined || query['additionalScenarioIds'] !== undefined) usesRegisteredScenarios = true
+        if (!usesRegisteredScenarios) return true
         return registered.main === call.main && registered.ids.length === call.ids.length
-          && registered.ids.every((id, index) => id === call.ids[index]) && query['scenarioInputs'] === inputText
+          && registered.ids.every((id, index) => id === call.ids[index])
       } catch { return false }
     }
     const assertCallCurrent = (): void => {

@@ -532,3 +532,53 @@ it.each(['distinct','duplicate','disabled parent','late'])('requires a unique pa
     }
   }finally{runtime.dispose()}
 })
+
+it.each(['preserve','override','omit','inject','extra','late'])('checks node arguments with a publication resolver: %s',async mode=>{
+  const queryFor=(params:Record<string,unknown>)=>`?scenarioInputs=${encodeURIComponent(JSON.stringify({SCENE:params}))}`
+  const fixed=queryFor({enabled:false,count:0,empty:null})
+  const incoming=mode==='override'?queryFor({enabled:true})
+    :mode==='omit'||mode==='extra'?'':fixed
+  const tree=(query:string)=>({projectId:'APP',title:'App',childPlacement:'header' as const,items:[
+    {id:'NODE',title:'Tool',path:`/tool${query}`,blueprintScenarioId:'SCENE',tool:{projectId:'APP',pageId:'TOOL'}},
+  ]})
+  const registered=tree(mode==='inject'?'':mode==='extra'?'?additionalScenarioIds=EXTRA':fixed)
+  const publication=await proof('release-1',()=>{})
+  const resolve=vi.fn(async()=>publication)
+  const load=vi.fn(async()=>SparkData.createDataSet({dataSetName:'Scene',scenarioId:'SCENE',tables:{}}))
+  const opening=openTool({readNavTree:()=>registered,resolvePagePublication:resolve,loadScenario:load},incoming)
+  if(mode!=='preserve'&&mode!=='late'){
+    await expect(opening).rejects.toThrow('缺少配置页调用')
+    expect(resolve).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+    return
+  }
+  const {pool,runtime,route}=await opening
+  try{
+    await runtime.load()
+    expect(runtime.call.scenarioInputs?.['SCENE']).toEqual({enabled:false,count:0,empty:null})
+    if(mode==='late'){
+      pool.acceptApplicationNavigation(tree(''))
+      expect(pool.getPageRuntime(route)).toBeUndefined()
+      expect(()=>runtime.getDataSet('SCENE')?.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
+    }
+  }finally{runtime.dispose()}
+})
+
+it('retires the original call when an explicit companion is removed from a manifest-only entry',async()=>{
+  const query='?additionalScenarioIds=EXTRA'
+  const tree=(path:string)=>({projectId:'APP',title:'App',childPlacement:'header' as const,items:[
+    {id:'NODE',title:'Tool',path,blueprintScenarioId:'SCENE',tool:{projectId:'APP',pageId:'TOOL'}},
+  ]})
+  const publication=await proof('release-1',()=>{},['SCENE','EXTRA'])
+  const {pool,runtime,route}=await openTool({
+    readNavTree:()=>tree(`/tool${query}`),resolvePagePublication:async()=>publication,
+    loadScenario:async({scenarioId})=>SparkData.createDataSet({dataSetName:scenarioId,scenarioId,tables:{}}),
+  },query)
+  try{
+    await runtime.load()
+    const extra=runtime.getDataSet('EXTRA')!
+    pool.acceptApplicationNavigation(tree('/tool'))
+    expect(pool.getPageRuntime(route)).toBeUndefined()
+    expect(()=>extra.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
+  }finally{runtime.dispose()}
+})

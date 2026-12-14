@@ -61,6 +61,9 @@ export function readConfigPageScenarioCall(target: string, mainScenarioId?: stri
     throw new Error('工具调用的附加场景为空、重复或与主场景冲突，或调用参数重复')
   }
   const scenarioIds = mainScenarioId ? [mainScenarioId, ...additionalIds] : additionalIds
+  if (scenarioIds.some(id => id.includes('@') || id.startsWith('#') || id.trim() !== id)) {
+    throw new Error('工具调用场景身份不能包含视图分隔符、跨页前缀或首尾空白')
+  }
   const scenarioInputs = inputText === undefined ? undefined : PageRuntime.parseScenarioInputs(inputText)
   if (scenarioInputs && Object.keys(scenarioInputs).some(id => !scenarioIds.includes(id))) {
     throw new Error('工具调用参数引用了未声明的场景')

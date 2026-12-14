@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-14 第 389 批（本地验证）。[正式导航模型](../../src/platform-adapters/resources/system/project-blueprint/model-rules.ts#L47)按桌面、移动地址分别核对配置工具声明。改变主场景时核对受影响地址，声明依赖必须可读。[共同修改](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L123)验证原地址冲突保留草稿，修正后仅交原键、conid 和对应地址并重开。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L206)重复附加场景整批零暂存。仅适用于已有 scenarioInputs 和 additionalScenarioIds，未将通用 nodeInputs 写入地址。
+
 2026-12-14 第 388 批（本地验证）。[命名视图输入](../../packages/spark-project-model/src/page/node-inputs.ts#L80)即使省略可选值，也拒绝同场景共用参数占用该名称。声明指向的视图在[实际装配时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L526)核验，延迟场景失败独立释放。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)核准省略时保留详情原配置，显式传入 K 仅影响详情，列表保持自身范围。业务节点正式声明来源仍待核。
 
 2026-12-13 第一百一十批贯通[无主场景的显式附加场景](../../src/platform-adapters/application-access/lowcode-navigation.ts#L135)。蓝图节点未指定主场景时，当前人的授权目标必须与完整配置目标相同且 FormKey 为空。发布证明须显式声明主场景为空，核项目、节点、目标摘要、场景集合和原场景入参。[联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L579)验证 EXTRA@Orders@default 收到 pending、false、0，拒绝局部键、擅设主场景、换场景、替换原输入和无调用证明。这里只验证已有场景输入合同，页面级 nodeInputs 的正式保存来源仍待核实。
@@ -54,7 +56,7 @@
 
 2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L377)另核场景缺失、三文件版本缺项和正常交付。
 
-2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L524)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
+2026-12-13 第六十六批（1 批）核保存后子树读取。项目、节点和父级字段须可读，原查询失效、节点重键时拒绝核验。仅向核验方交付可读的必要字段。[保存后读取](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L535)核三项身份不可读、查询替换和字段投影。[重键反例](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L121)双向换序均拒绝。
 
 2026-12-13 第六十五批（1 批）核已保存子树的 Vue 交付。按应用资源路径匹配，保留调用参数和片段，公共入口不得冒充应用交付，原入口仍核精确身份。[路径匹配](../../tests/app/features/application/application-function-management/blueprint-node-verify.test.ts#L102)验证同路径重复登记和参数保留。[子树核验](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L357)区分应用页、原机构目录、公共登录和缺失页面。
 

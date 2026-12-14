@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百八十九批（I-02，1 批）。** [节点正式调用](plan-tree/03-03-03-02-node-invocation.md#03-03-03-02-03)改前七例漏检。pnpm exec vitest run --maxWorkers=3 blueprint-navigation-model-rules blueprint-workspace application-function-page-entry lowcode-runtime-navigation lowcode-page-publication page-scenario-inputs use-dev-state-page-data-history project-planning 定版 15 文件 973 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。第 388 批三端回读 e83fcec9eae438dd1d36ac74522bc343feab9811。E 类缺口：仓内服务合同与 [Base_NavigationInfo 投影](../src/platform-adapters/project/blueprint-node-read.ts#L25)未找到通用 nodeInputs 的正式存储及版本字段。需蓝图服务与发布责任方提供按应用和节点保存、授权回读、关联正式发布版本的声明合同。恢复后核同页双节点各自固定值、允许实参、默认值、视图映射和旧版拒绝，双企独立重开验证。现有地址仅承载既定场景调用。接续核设计与运行时使用同一页的绑定校验。
+
 **2026-12-14 第三百八十八批（I-02，1 批）。** [节点输入交接](plan-tree/03-03-03-02-node-invocation.md#03-03-03-02-03)改前三例失败。pnpm run verify:cross-layer packages/spark-project-model/src/tests/page-runtime.test.ts tests/runtime/page/runtime/page-scenario-inputs.test.ts 模型 74/74、宿主 49/49 通过。模型包类型与测试 8 文件 368 项、pnpm exec vitest run --maxWorkers=3 page-runtime-publication-generation page-scenario-inputs lowcode-runtime-scenario-loader 3 文件 153 项通过，跨层用例已包含。根类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。第 387 批三端回读 14df820488610a1dc0ec71dea0d4b5ba472b8def。接续核节点正式声明的保存、发布和运行读取合同。
 
 **2026-12-14 第三百八十七批（I-02，1 批）。** [发布场景装配](plan-tree/03-02-03-02-ai-candidates.md#03-02-03-02-08)改前六例失败。pnpm exec vitest run --maxWorkers=3 lowcode-runtime-scenario-loader publication lowcode-runtime-navigation page-runtime-publication-generation data-space-chain lowcode-api.test 定版 16 文件 679 项通过，含同应用执行域切换及发布场景异常。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，正式企业启用仍待核。第 386 批三端回读 1b0b3421d13440d36f50837c70c34fca8b159d6e。接续核原调用到各命名视图的输入与数据交接。

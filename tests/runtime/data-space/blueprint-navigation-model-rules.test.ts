@@ -18,7 +18,7 @@ const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/runti
 const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/runtime')
 const model = 'Base_NavigationInfo', scenarioId = blueprint.scenarioId
 const {modelBinding, columns} = blueprint.tables.Base_NavigationInfo
-const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'MobileUrl', 'VersionId']
+const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'MobileUrl', 'VersionId', 'conid']
 const defaultView = {autoLoad: false, commitMode: 'staged' as const, queryConfig: {fields}}
 const scenarioConfig = {scenarioId, tables: {[model]: {modelBinding, columns, views: {default: defaultView}}}}
 const scopeError = '蓝图导航地址不属于应用作用域'
@@ -34,8 +34,8 @@ const dataSets: DataSet[] = []
 beforeEach(() => {
   pagedata[scenarioId] = JSON.stringify(scenarioConfig)
   api.reset({[model]: [
-    {rowid: first, SysId: 'APP', prowid: 'ROOT', FunName: '原节点', NavigationUrl: '', MobileUrl: '', VersionId: ''},
-    {rowid: second, SysId: 'APP', prowid: 'ROOT', FunName: '另一节点', NavigationUrl: appPage, VersionId: ''},
+    {rowid: first, SysId: 'APP', prowid: 'ROOT', FunName: '原节点', conid: 'META', NavigationUrl: '', MobileUrl: '', VersionId: ''},
+    {rowid: second, SysId: 'APP', prowid: 'ROOT', FunName: '另一节点', conid: '', MobileUrl: '', NavigationUrl: appPage, VersionId: ''},
   ]})
 })
 
@@ -119,6 +119,35 @@ describe('formal blueprint navigation address save rule', () => {
     const reopened = await openBlueprint()
     expect(reopened.rows.find(row => row['rowid'] === first)).toMatchObject({NavigationUrl: foreignTargets[0], MobileUrl: appPage})
   })
+
+  it.each(['NavigationUrl', 'MobileUrl'])('checks the updated main scenario against %s before dispatch', async field => {
+    const target = `cfg:orders?scenarioInputs=${encodeURIComponent(JSON.stringify({META:{enabled:false, offset:0, note:null}}))}`
+    const view = await openBlueprint({named:true})
+    view.updateEditingValue(first, field, target)
+    await expect(save(view, [first])).resolves.toMatchObject({success:true})
+    const reopened = await openBlueprint()
+    expect(reopened.rows.find(row => row['rowid'] === first)?.[field]).toBe(target)
+    reopened.updateEditingValue(first, 'conid', 'OTHER')
+    await expect(save(reopened, [first])).rejects.toThrow('未声明的场景')
+    expect(reopened.getEditingRow(first)?.['conid']).toBe('OTHER')
+    expect(api.state.http.saves).toHaveLength(1)
+    const replacement = target.replace('META', 'OTHER')
+    reopened.updateEditingValue(first, field, replacement)
+    await expect(save(reopened, [first])).resolves.toMatchObject({success:true})
+    expect(api.state.http.saves[1]?.changed).toEqual([{rowid:first, conid:'OTHER', [field]:replacement}])
+    const final = await openBlueprint()
+    expect(final.rows.find(row => row['rowid'] === first)).toMatchObject({conid:'OTHER', [field]:replacement})
+  })
+
+  it.each(['additionalScenarioIds=META', 'additionalScenarioIds=BAD%40ID', 'scenarioInputs=%7B', 'nodeInputs=ignored'])(
+    'rejects invalid configuration call through the Plan before writing %s', async query => {
+      const view = await openBlueprint({plan:true})
+      const target = `cfg:orders?${query}`
+      view.updateEditingValue(first, 'MobileUrl', target)
+      await expect(save(view, [first])).rejects.toThrow(/调用|场景|scenarioInputs/)
+      expect(view.getEditingRow(first)?.['MobileUrl']).toBe(target)
+      expect(api.state.http.saves).toHaveLength(0)
+    })
 
   it('binds the same rule when assembling a DataSet Plan', async () => {
     const view = await openBlueprint({plan: true})

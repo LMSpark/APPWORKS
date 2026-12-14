@@ -203,6 +203,17 @@ describe('BlueprintWorkspaceDataView direct DataSet contract',()=>{
     expect(fixture.saveRequests).toHaveLength(1)
   })
 
+  it('rejects a child with duplicate companion scenarios before staging siblings', async () => {
+    const fixture = createFixture({allowChild:true, editableByRow:{'NAV-ROOT':['SysId','prowid','name','NavigationUrl','conid','FunOrderValue']}})
+    await fixture.owner.loadProjectTree()
+    await expect(fixture.owner.addChildNodes('NAV-ROOT', [
+      {nodeId:'NEW-1',fields:{name:'登记',FunOrderValue:0,NavigationUrl:'cfg:create'}},
+      {nodeId:'NEW-2',fields:{name:'查询',FunOrderValue:1,NavigationUrl:'cfg:list?additionalScenarioIds=ORDERS&additionalScenarioIds=ORDERS'}},
+    ])).rejects.toThrow('附加场景为空、重复')
+    expect(fixture.saveAttempts()).toBe(0)
+    expect(fixture.owner.dirty).toBe(false)
+  })
+
   it('keeps numeric order and converts only the navigation flags declared as text', async () => {
     const fixture = createFixture({allowChild:true, editableByRow:{
       'NAV-ROOT':['SysId','prowid','name','FunOrderValue','IsShowAtNav','IsShowChildItem','BeginGroup'],

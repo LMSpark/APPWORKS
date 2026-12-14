@@ -95,6 +95,10 @@ type CompleteToolCallExecutionInput<TInput extends JsonParams = JsonParams> = Re
 /** 默认 continue 指令（无业务方钩子时使用） */
 const CONTINUE_DIRECTIVE: AiAgentLifecycleDirective = { status: 'continue' }
 const ALLOW_FUNCTION_CALL_DIRECTIVE: AiAgentBeforeFunctionCallDirective = { status: 'allow' }
+const CANCELLED_FUNCTION_CALL: AiAgentBeforeFunctionCallDirective = {
+  status: 'abort',
+  reason: '本次请求已取消，工具未执行。',
+}
 
 type ResolveBeforeFunctionCallDirectiveInput<TInput extends JsonParams = JsonParams> = Readonly<{
   request: AiAgentChatRequest
@@ -147,7 +151,7 @@ export class AiAgentToolCallExecutor {
     const args = parsedArgs.args
 
     // 步骤 4：执行前策略裁决（请求级 UI 桥接先裁决，注册级业务策略仍可兜底）
-    const beforeDirective = await resolveBeforeFunctionCallDirective({
+    const decision = await resolveBeforeFunctionCallDirective({
       request: input.request,
       registration: input.registration,
       options: {
@@ -156,6 +160,10 @@ export class AiAgentToolCallExecutor {
         args,
       },
     })
+    // 审批返回与实际派发之间仍可取消。已派发的结果继续按原调用记录。
+    const beforeDirective = input.request.signal?.aborted && decision.status !== 'abort'
+      ? CANCELLED_FUNCTION_CALL
+      : decision
     if (beforeDirective.status !== 'allow') {
       return this.completeExecution({
         source: input,
@@ -289,11 +297,13 @@ export class AiAgentToolCallExecutor {
 async function resolveBeforeFunctionCallDirective<TInput extends JsonParams>(
   input: ResolveBeforeFunctionCallDirectiveInput<TInput>,
 ): Promise<AiAgentBeforeFunctionCallDirective> {
+  if (input.request.signal?.aborted) return CANCELLED_FUNCTION_CALL
   const requestDirective = await input.request.beforeFunctionCall?.(input.options)
   if (requestDirective !== undefined && requestDirective.status !== 'allow') {
     return requestDirective
   }
 
+  if (input.request.signal?.aborted) return CANCELLED_FUNCTION_CALL
   const registrationDirective = await input.registration.beforeFunctionCall?.(input.options)
   return registrationDirective ?? requestDirective ?? ALLOW_FUNCTION_CALL_DIRECTIVE
 }

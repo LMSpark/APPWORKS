@@ -323,6 +323,26 @@ describe('enterprise landing', () => {
     },
   )
 
+  it.each(['same-path','newer-error','session-error','current-error'] as const)(
+    'only reports the original catalog navigation outcome (%s)', async mode => {
+      const router = routerProbe()
+      await router.push('/login')
+      const error = Error('catalog unavailable')
+      router.replace.mockImplementationOnce(async () => {
+        if (mode === 'session-error') state.sessionRevision++
+        if (mode === 'same-path' || mode === 'newer-error') navigationState.revision++
+        if (mode === 'same-path') return router.push(catalogPath)
+        throw error
+      })
+      const operation = enterEnterpriseLanding({router, ui})
+      if (mode === 'current-error') await expect(operation).rejects.toBe(error)
+      else await expect(operation).resolves.toBeUndefined()
+      expect(state.messages).toEqual([])
+      expect(router.replace).toHaveBeenCalledExactlyOnceWith(catalogPath)
+      expect(state.destroyed).toBe(1)
+    },
+  )
+
   it('falls back to the application list with an info message when no default is set', async () => {
     const {router} = await land()
 

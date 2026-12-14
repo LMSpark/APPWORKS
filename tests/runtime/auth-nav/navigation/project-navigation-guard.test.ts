@@ -1332,6 +1332,19 @@ describe('enterprise default application business landing', () => {
     expect(reportRecovery).toHaveBeenCalledOnce()
   })
 
+  it('ties catalog feedback to exactly one external replace even for the same address', async () => {
+    const {router} = await openLogin()
+    testState.principal = {enterpriseName: 'acme', applicationId: null}
+    const current = captureEnterpriseLandingNavigation(router, 'catalog-replace')
+    expect(current()).toBe(false)
+    const path = '/apps/homepage/app-list'
+    await router.replace(path)
+    expect(router.currentRoute.value.path).toBe(path)
+    expect(current()).toBe(true)
+    await router.replace(path)
+    expect(current()).toBe(false)
+  })
+
   it('does not let a late default configuration recheck take over a newer manual entry into the same project', async () => {
     const {router, reportRecovery} = await openLogin()
     testState.principal = {enterpriseName: 'acme', applicationId: null}

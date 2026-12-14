@@ -270,9 +270,16 @@ export async function enterEnterpriseLanding(input: Readonly<{
       return
     }
     const path = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list')
-    const failure = await router.replace(path)
+    const catalogIsCurrent = captureEnterpriseLandingNavigation(router, 'catalog-replace')
+    let failure
+    try {
+      failure = await router.replace(path)
+    } catch (cause) {
+      if (authenticationIsCurrent() && catalogIsCurrent() && router.currentRoute.value === source) throw cause
+      return
+    }
     const current = router.currentRoute.value
-    if (!authenticationIsCurrent() || (current !== source && current.path !== path)) return
+    if (!authenticationIsCurrent() || !catalogIsCurrent() || (current !== source && current.path !== path)) return
     if (!failure && current.path === path && isCommittedCatalogPage(current)) {
       ui.showMessage(`${landing.message}，已进入应用列表`, landing.level)
     } else if (!isNavigationFailure(failure, NavigationFailureType.cancelled)) {

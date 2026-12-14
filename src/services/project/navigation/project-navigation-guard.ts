@@ -100,10 +100,10 @@ type PreparedApplicationSelection = RouteSubmission & Readonly<{
 type FailedRoute = Readonly<{cause: unknown; replace: NavigationRouter['replace']}>
 
 /** 自配置读取开始，有后发导航时旧登录落点失效。 */
-export function captureEnterpriseLandingNavigation(router: DefaultLandingRouter): () => boolean {
+export function captureEnterpriseLandingNavigation(router: DefaultLandingRouter, phase: 'reading' | 'catalog-replace' = 'reading'): () => boolean {
   const guard = installedGuards.get(router)
   if (!guard) throw new Error('默认应用导航缺少正式路由守卫')
-  return guard.captureSubmission()
+  return guard.captureSubmission(phase)
 }
 
 /** 仅登录落点可注册一次自动首页跳转，实际导航仍走已安装的项目守卫。 */
@@ -221,8 +221,9 @@ export class ProjectNavigationGuard {
       || dynamic.getApplicationNavTree()?.projectId !== projectId)
   }
 
-  captureSubmission(): () => boolean {
-    const submission = this.externalSubmission
+  /** 目录 replace 同步登记一次外部提交，默认应用内部跳转则沿用当前代次。 */
+  captureSubmission(phase: 'reading' | 'catalog-replace' = 'reading'): () => boolean {
+    const submission = this.externalSubmission + (phase === 'catalog-replace' ? 1 : 0)
     const router = this.options.router
     const available = this.pendingExternalSubmission === undefined && router.options.history.location === router.currentRoute.value.fullPath
     return () => available && this.externalSubmission === submission

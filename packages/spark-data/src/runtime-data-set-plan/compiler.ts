@@ -125,7 +125,11 @@ function convertFilterNode(options: ConvertFilterNodeInput): ConvertedFilter {
 }
 
 function planColumns(plan: RuntimeDataSetPlanFile, modelId: string, options: CompileRuntimeDataSetPlanOptions): DataColumn[] {
-  return plan.modelFields.filter(field => field.dataModelId === modelId).map(field => ({
+  const fields = plan.modelFields.filter(field => field.dataModelId === modelId)
+  if (new Set(fields.map(field => field.id)).size !== fields.length) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${modelId} 模型字段 ID 重复`)
+  }
+  return fields.map(field => ({
     name: field.asName || field.name,
     type: field.fieldType || 'string',
     label: field.description || field.asName || field.name,
@@ -139,9 +143,12 @@ function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanVi
   const fields = plan.viewFields.filter(field => field.dataViewId === view.id)
   if (!fields.length) return []
   return [...fields].sort((left, right) => left.sort - right.sort).map(field => {
-    const modelField = plan.modelFields.find(candidate => candidate.dataModelId === field.dataModelId
+    const matches = plan.modelFields.filter(candidate => candidate.dataModelId === view.dataModelId
       && (candidate.name === field.name || candidate.asName === field.name))
-    if (!modelField) throw new Error(`RUNTIME_DATA_SET_PLAN.${field.id}: 正式模型字段不存在`)
+    const modelField = matches[0]
+    if (!modelField || matches.length !== 1 || field.dataModelId !== view.dataModelId) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${view.dataModelId}.${field.name} 未指向唯一模型字段`)
+    }
     return {
       fieldId: field.id, source: 'resource' as const, resourceFieldId: modelField.id,
       resourceField: field.asName || field.name, viewField: field.asName || field.name,
@@ -251,6 +258,7 @@ export function compileRuntimeDataSetPlan(
   const cascades: DataViewCascade[] = []
   cascades.push(...plan.fieldCascades)
   for (const model of plan.models) {
+    const columns = planColumns(plan, model.id, options)
     const modelViews = plan.views.filter(view => view.dataModelId === model.id)
     if (modelViews.filter(view => view.isDefault).length > 1) {
       throw new Error(`RUNTIME_DATA_SET_PLAN.${model.id}: 默认 DataView 不唯一`)
@@ -285,7 +293,7 @@ export function compileRuntimeDataSetPlan(
     const resource = options.resolveModelResource?.({modelId: model.id, metaName: model.metaName})
     tables[model.metaName] = {
       tableName: model.metaName, modelBinding: {modelId: model.id, modelName: model.metaName},
-      ...(resource ?? {}), columns: planColumns(plan, model.id, options), views,
+      ...(resource ?? {}), columns, views,
     }
     if (model.isBusinessMain) {
       for (const view of modelViews) {

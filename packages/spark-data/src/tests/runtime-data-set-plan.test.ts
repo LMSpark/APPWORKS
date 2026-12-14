@@ -87,6 +87,20 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 }
 
 describe('runtime data set plan', () => {
+  it.each(['first', 'last'] as const)('rejects a physical name matching another field alias (%s)', position => {
+    const plan = parseRuntimeDataSetPlanFile(planText())
+    const shadow = {...plan.modelFields[1]!, id: 'SHADOW', name: 'shadow', asName: 'parentId'}
+    const fields = plan.modelFields.map(field => field.id === 'F_CHILD' ? {...field, asName: 'parentKey'} : field)
+    const modelFields = position === 'first' ? [shadow, ...fields] : [...fields, shadow]
+    expect(() => DataSet.fromRuntimeDataSetPlan(JSON.stringify({...plan, modelFields}))).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
+  })
+
+  it('rejects two model fields with the same record key before compiling a view', () => {
+    const plan = parseRuntimeDataSetPlanFile(planText())
+    const modelFields = plan.modelFields.map(field => field.id === 'F_CHILD' ? {...field, id: 'F_CHILD_KEY'} : field)
+    expect(() => compileRuntimeDataSetPlan({...plan, modelFields})).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
+  })
+
   it('projects native working bindings and fields while retaining compatibility Plan reads', () => {
     const input = treePlanInput({})
     const legacy = buildRuntimeDataSetPlan(input)

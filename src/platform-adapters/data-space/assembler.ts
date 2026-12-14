@@ -328,26 +328,15 @@ export class LowcodeDataSpaceAssembler {
      const fieldsById = new Map(formalFields.map(field => [field.id, field]))
      const keyFlags = new Map<string, boolean>()
      primaryKeys.set(planned.id, keyFlags)
-     const references = new Map<string, string | null>()
      for (const field of planFields) {
        const formal = fieldsById.get(field.id)
        const formalType = formal?.type !== undefined && formal.type.trim() !== '' ? formal.type : 'string'
-       if (!formal || keyFlags.has(field.id)
-         || formal.name !== field.name || formal.canonicalName !== (field.asName || field.name)
+       if (formal?.name !== field.name || formal.canonicalName !== (field.asName || field.name)
          || formal.output !== field.isOutput
          || formalType !== field.fieldType) {
          throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName}.${field.name} 与正式字段不一致`)
        }
        keyFlags.set(field.id, formal.primaryKey)
-       for (const name of new Set([field.name, field.asName || field.name])) {
-         references.set(name, references.has(name) ? null : field.id)
-       }
-     }
-     // 视图字段拥有自己的记录键，只能按计划内唯一的原名或别名定位模型字段。
-     for (const field of plan.viewFields) {
-       if (field.dataModelId === planned.id && !references.get(field.name)) {
-         throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName}.${field.name} 未指向唯一模型字段`)
-       }
      }
      if (formalFields.some(field => field.output && field.id.length > 0 && !keyFlags.has(field.id))) {
        throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName} Plan 字段投影不完整`)

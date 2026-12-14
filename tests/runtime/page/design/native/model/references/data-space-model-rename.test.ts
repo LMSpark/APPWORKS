@@ -285,6 +285,37 @@ describe('formal model registration rename', () => {
     if (affected) expect(writes(t.f)).toHaveLength(0)
   })
 
+  it.each(['working','published'])('tracks nested event view dependencies in %s rules', async mode => {
+    const t = toolFixture(), version = 'rule=3;script=2;style=1'
+    const key = 'A@Orders@shared', other = 'B@Orders@shared'
+    const command = {action:'host-command',command:'ticket.read',resultDataViewKey:key,input:{dataViewKey:key}}
+    const branch = {action:'confirm',message:'go',onConfirm:command,onCancel:{action:'refresh',dataViewKey:other}}
+    const rule = {type:'r-button',props:{on:{click:['handler',branch]},onChange:{action:'refresh',dataViewKey:key}}}
+    const file = mode === 'published' ? `ONE/${version}/rule.json` : 'ONE/rule.json'
+    if (mode === 'published') {
+      t.versions.set('ONE',version)
+      t.files.set(`ONE/${version}/script.js`,'')
+      rule.props.onChange.dataViewKey = other
+    }
+    t.files.set(file,JSON.stringify(rule))
+    const operation = (await t.f.open('A')).getModelRename('M1')
+    operation.input.updateEditingValue('rename','name','SalesOrders')
+    if (mode === 'published') {
+      await expect(operation.preview()).rejects.toThrow(/发布/)
+      expect(writes(t.f)).toHaveLength(0)
+      expect(t.files.get(file)).toBe(JSON.stringify(rule))
+      expect(t.saves).toEqual([])
+    } else {
+      await operation.preview()
+      await operation.save()
+      const next = 'A@SalesOrders@shared'
+      expect(JSON.parse(t.files.get(file)!)).toEqual({type:'r-button',props:{
+        on:{click:['handler',{...branch,onConfirm:{...command,resultDataViewKey:next}}]},
+        onChange:{action:'refresh',dataViewKey:next},
+      }})
+    }
+  })
+
   it('uses the formal delivery surface so a business page delivered as Vue is not loaded as tool files', async () => {
     const t = toolFixture(); t.pages.push('NATIVE'); t.targets.set('NATIVE', 'vue:features/example/ui/page')
     const operation = (await t.f.open('A')).getModelRename('M1')

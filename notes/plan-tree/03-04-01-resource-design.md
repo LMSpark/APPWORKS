@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-14 第 321 批（03-04-01-03，本地验证）。[模型改名检查](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L216)遍历页面事件数组、确认及取消分支、后续动作和宿主命令结果视图。[工作与发布对照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L288)核工作文件迁移保留命令输入和其他场景，发布快照仍引用旧模型则阻止数据库和文件写入。解除绑定仍须单独接入跨页面清单。
+
 2026-12-14 第 320 批（03-04-01-03，本地验证）。[解除模型或文件绑定](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L62)在候选装配后复核原查询、文件身份与提交状态、视图、关系和级联草稿。[六种变化](../../tests/runtime/data-space/metadata/design-session.test.ts#L863)均拒绝旧候选并释放装配实例，保留后续编辑。这里只验证场景内依赖，全应用页面、脚本及发布版本影响清单仍待核。
 
 2026-12-14 第 315 批（03-04-01-02，本地验证）。[发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L646)分别核对显式模型关系和字段级联，未声明关系保留正式行来源。验证[字段目标修改与移除](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L90)、[关系条件修改与清空](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L213)后拒绝旧计划，重建、解析、编译后核对新配置。

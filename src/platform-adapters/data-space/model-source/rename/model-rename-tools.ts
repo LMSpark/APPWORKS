@@ -195,7 +195,7 @@ export class LowcodeDataSpaceModelRenameTools {
         }
         for(const [key,item]of Object.entries(value))if(!['field','valueField','labelField'].includes(key)&&key.endsWith('Field')&&typeof item==='string'&&this.fieldNames.has(item))throw new Error(`工具 ${pageId} 的 ${path}.${key} 须先确认字段绑定归属`)
       }
-      for (const key of ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey']) {
+      for (const key of ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey', 'resultDataViewKey']) {
         const original = value[key]
         if (typeof original !== 'string') continue
         const binding = parseDataViewKey(original)
@@ -212,7 +212,21 @@ export class LowcodeDataSpaceModelRenameTools {
         if(isRecord(value['header']['props']))nodes([value['header']],`${path}.header`,context)
         else props({value: value['header'], path: `${path}.header`, ...(context !== undefined ? { inherited: context } : {})})
       }
-      if (isRecord(value['then']) && typeof value['then']['action'] === 'string') props({value: value['then'], path: `${path}.then`, ...(context !== undefined ? { inherited: context } : {})})
+      // 与页面事件归一化一致，只进入声明式动作，命令 input 和业务常量保持原样。
+      const event = (handler: unknown, address: string): void => {
+        const action = (item: unknown, location: string): void => {
+          if (isRecord(item) && typeof item['action'] === 'string') {
+            props({value: item, path: location, ...(context !== undefined ? {inherited: context} : {})})
+          }
+        }
+        if (Array.isArray(handler)) handler.forEach((item, index) => action(item, `${address}[${index}]`))
+        else action(handler, address)
+      }
+      for (const [name, handler] of Object.entries(value)) {
+        if (name === 'on' && isRecord(handler)) {
+          for (const [key, item] of Object.entries(handler)) event(item, `${path}.on.${key}`)
+        } else if (name === 'then' || name.startsWith('on')) event(handler, `${path}.${name}`)
+      }
       if (Array.isArray(value['children'])) nodes(value['children'], `${path}.children`,documentChildren?null:context)
     }
     const nodes = (values: unknown[], path: string, inherited?: string|null): void => values.forEach((value, index) => {

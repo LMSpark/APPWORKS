@@ -43,11 +43,6 @@ export function preparePublishedContentOperationCall(route:ContentAuthoringRoute
  const session=captureContentAuthoringSession(target)
  return bindPublishedPageRuntime({
   entry,session,exactScenarioSet:true,runtimeConflictError:'OPERATION_PAGE_PUBLICATION_RUNTIME_CONFLICT',
-  validateRuntime(runtime){
-   const inputs=runtime.call.scenarioInputs?.[target.scenarioId]
-   if(inputs?.['projectId']!==target.projectId||inputs['currentUserId']!==session.actorUserId)
-    throw Error('OPERATION_PAGE_PUBLICATION_RUNTIME_CONFLICT')
-  },
   createHost(runtime:PageRuntime){
    const binding=bindRoot(runtime,target)
    if(!identity(binding.rootKind))throw Error('OPERATION_PAGE_ROOT_REQUIRED')

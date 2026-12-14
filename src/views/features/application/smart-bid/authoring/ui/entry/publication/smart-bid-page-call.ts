@@ -99,11 +99,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
  const session=captureContentAuthoringSession({applicationId,scenarioId,projectId})
  return bindPublishedPageRuntime({entry,session,
   runtimeConflictError:'SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT',
-  validateRuntime(runtime){
-   const inputs=runtime.call.scenarioInputs?.[scenarioId]
-   if(runtime.call.mainScenarioId!==scenarioId||inputs?.['projectId']!==projectId
-    ||inputs['currentUserId']!==session.actorUserId)throw Error('SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT')
-  },
+  requireMainScenario:true,
   createHost(runtime:PageRuntime){
    session.assertCurrent()
    const submit=requestedProjectId===undefined?undefined:createSmartBidPageActionSubmit(runtime,requestedProjectId,session.assertCurrent)

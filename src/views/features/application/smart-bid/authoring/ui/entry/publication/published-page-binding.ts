@@ -55,22 +55,27 @@ export function bindPublishedPageRuntime<Host>(input:Readonly<{
  session:PublishedPageSession
  exactScenarioSet?:boolean
  runtimeConflictError?:string
- validateRuntime?:(runtime:PageRuntime)=>void
+ requireMainScenario?:boolean
  createHost:(runtime:PageRuntime)=>Host
 }>){
- const {entry,session,exactScenarioSet,validateRuntime,createHost}=input
+ const {entry,session,exactScenarioSet,requireMainScenario,createHost}=input
  return Object.freeze({
   scenarioInputs:session.scenarioInputs,
   assertCurrent:session.assertCurrent,
   createHost(runtime:PageRuntime){
    session.assertCurrent()
-   if(runtime.pageId!==entry.pageId||
+   // 同一页面可被不同项目复用，来源工厂只能接收本次准备的登录人和项目。
+   const expected=session.scenarioInputs[entry.scenarioId]
+   const actual=runtime.call.scenarioInputs?.[entry.scenarioId]
+   if(runtime.destroyed||runtime.pageId!==entry.pageId||
+    !expected||!actual||actual['currentUserId']!==expected['currentUserId']||
+    actual['projectId']!==expected['projectId']||
+    ((requireMainScenario||runtime.call.mainScenarioId!==undefined)&&runtime.call.mainScenarioId!==entry.scenarioId)||
     exactScenarioSet===true&&(
      runtime.call.scenarioIds.length!==1||runtime.call.scenarioIds[0]!==entry.scenarioId
     )||
     exactScenarioSet!==true&&!runtime.call.scenarioIds.includes(entry.scenarioId))
     throw Error(input.runtimeConflictError??'SMART_BID_PUBLISHED_RUNTIME_CONFLICT')
-   validateRuntime?.(runtime)
    return createHost(runtime)
   },
  })

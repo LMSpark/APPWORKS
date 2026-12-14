@@ -35,11 +35,6 @@ export function preparePublishedContentAuthoringCall(route:ContentAuthoringRoute
  return bindPublishedPageRuntime({
   entry:{applicationId,nodeId,pageId:target.pageId,scenarioId:target.scenarioId},
   session,exactScenarioSet:true,runtimeConflictError:'CONTENT_AUTHORING_PUBLICATION_RUNTIME_CONFLICT',
-  validateRuntime(runtime:PageRuntime){
-   const inputs=runtime.call.scenarioInputs?.[target.scenarioId]
-   if(inputs?.['projectId']!==target.projectId||inputs['currentUserId']!==session.actorUserId)
-    throw Error('CONTENT_AUTHORING_PUBLICATION_RUNTIME_CONFLICT')
-  },
   createHost(runtime:PageRuntime){
    return createPublishedContentAuthoringHost(runtime,target,{
     assertSession:session.assertCurrent,receiptDataViewKey,

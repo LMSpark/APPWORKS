@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-14 第 331 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L65)创建前统一核对准备时的项目和当前人、目标主场景及运行实例存活状态。企业范围拒绝额外项目。保留正文与作业单场景限制、动作页主场景要求。[六项反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49)改前未拦截，改后均未调用业务来源工厂。未验工单跨企正式引用。
+
 2026-12-14 第 302 批（04-03-03，本地验证）。[两次保存](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L285)各自等待原目录回读，逐轮核对关闭、新增与保存锁，重复点击未增写或多读。目录 15 项通过。真实业务未验。
 
 2026-12-14 第 254 批（04-03-03，本地验证）。[工作流设计页路由测试](../../tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts#L79)用真实路由、命令视图和模拟服务验证等待回执及结果未知时切换与退出均被拦截，原数据集、原行键保留。延迟确认后可退出，发送始终一次。服务缺按原请求查结果的合同，未知未签收。

@@ -46,6 +46,26 @@ it.each([
  try{expect(()=>prepared?.assertCurrent()).toThrow('CONTENT_AUTHORING_STALE')}
  finally{auth.token='SESSION'}
 })
+it.each(['project','actor','missing','released','other-main','enterprise-project'])(
+ 'rejects a mismatched runtime handoff before binding sources: %s',mode=>{
+ const enterprise=mode==='enterprise-project'
+ const entry={applicationId:app,scenarioId:space,nodeId:'NAV',pageId:'TOOL'}
+ const publishedRoute={...route(),meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
+  blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},
+  query:{scenarioId:space,...(enterprise?{}:{projectId:'P'})}}
+ const bind=vi.fn(()=>{throw Error('UNEXPECTED_SOURCE_BINDING')})
+ const prepared=enterprise?preparePublishedAuthorityGrantCall(publishedRoute,entry,bind)
+  :preparePublishedContentDeadlineCall(publishedRoute,entry,bind)
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space,'OTHER'],
+  mainScenarioId:mode==='other-main'?'OTHER':space,
+  scenarioInputs:mode==='missing'?{}:{[space]:{projectId:mode==='project'?'OTHER':'P',currentUserId:mode==='actor'?'OTHER':'ACTOR'}},
+  loadScenario:async()=>{throw Error('UNEXPECTED_LOAD')}})
+ try{
+  if(mode==='released')runtime.dispose()
+  expect(()=>prepared?.createHost(runtime)).toThrow('CONTENT_REVIEW_PUBLICATION_RUNTIME_CONFLICT')
+  expect(bind).not.toHaveBeenCalled()
+ }finally{runtime.dispose()}
+})
 it('binds the deadline host to the published page runtime and active session',async()=>{
  const entry={applicationId:app,scenarioId:space,nodeId:'NAV14',pageId:'TOOL14'}
  const publishedRoute={path:`/apps/${app}/page14`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
@@ -55,7 +75,7 @@ it('binds the deadline host to the published page runtime and active session',as
  const prepared=preparePublishedContentDeadlineCall(publishedRoute,entry,createSources)
  if(!prepared)throw Error('TEST_DEADLINE_ENTRY_REQUIRED')
  const loadScenario=async()=>{throw Error('UNEXPECTED_SCENARIO_LOAD')}
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],deferredScenarioIds:[space],loadScenario})
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:{[space]:{projectId:'P',currentUserId:'ACTOR'}},deferredScenarioIds:[space],loadScenario})
  const wrongRuntime=new PageRuntime({pageId:entry.pageId,scenarioIds:[],loadScenario})
  try{
   expect(()=>prepared.createHost(wrongRuntime)).toThrow('CONTENT_REVIEW_PUBLICATION_RUNTIME_CONFLICT')
@@ -81,7 +101,7 @@ it('binds page 17 to the model root supplied by the published runtime',async()=>
   assertCurrent:()=>{if(!rootCurrent)throw Error('ROOT_CHANGED')}}))
  const prepared=preparePublishedBidClassModelCatalogCall(publishedRoute,entry,bindRoot)
  if(!prepared)throw Error('TEST_MODEL_CATALOG_ENTRY_REQUIRED')
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],deferredScenarioIds:[space],
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:{[space]:{projectId:'P',currentUserId:'ACTOR'}},deferredScenarioIds:[space],
   loadScenario:async()=>{throw Error('UNEXPECTED_SCENARIO_LOAD')}})
  try{
   await runtime.load()
@@ -102,7 +122,7 @@ it('binds page 19 to the current configuration scope and rejects route scope ove
   blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{projectId:'P',scenarioId:space}}
  let scopeCurrent=true
  const bindScope=vi.fn(()=>({scopeId:'AUTHORIZED',assertCurrent:()=>{if(!scopeCurrent)throw Error('SCOPE_STALE')}}))
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],deferredScenarioIds:[space],
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:{[space]:{projectId:'P',currentUserId:'ACTOR'}},deferredScenarioIds:[space],
   loadScenario:async()=>{throw Error('UNEXPECTED_SCENARIO_LOAD')}})
  try{
   expect(()=>preparePublishedConfigurationReleaseCall({...publishedRoute,query:{...publishedRoute.query,scopeId:'OTHER'}},entry,bindScope))
@@ -124,7 +144,7 @@ it('requires page 10 evidence sources to match the published project',()=>{
  const context={scopeRef:'LOT',purposeRef:'USE',rateOnly:false,asOf:10,assertCurrent:()=>{}}
  const bind=()=>({context,sources:{commitmentBasis:{projectId,read,assertCurrent:context.assertCurrent},
   readPriceEvidence:read,readSecurityReceipts:async()=>[]}})
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],deferredScenarioIds:[space],
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:{[space]:{projectId:'P',currentUserId:'ACTOR'}},deferredScenarioIds:[space],
   loadScenario:async()=>{throw Error('UNEXPECTED_SCENARIO_LOAD')}})
  try{
   expect(()=>preparePublishedBidResponseCall({...publishedRoute,query:{...publishedRoute.query,purposeRef:'OTHER'}},entry,bind))
@@ -142,7 +162,7 @@ it('rejects a different handoff project or a route-provided round at the publish
   blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{projectId:'P',scenarioId:space}}
  const readReceipts=vi.fn(async()=>{throw Error('UNEXPECTED_RECEIPTS')})
  const bind=()=>({projectId:'OTHER',assertCurrent:()=>{},options:{selection:{lotId:'LOT',roundId:'R',stageId:'STAGE'},readReceipts}})
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],deferredScenarioIds:[space],
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:{[space]:{projectId:'P',currentUserId:'ACTOR'}},deferredScenarioIds:[space],
   loadScenario:async()=>{throw Error('UNEXPECTED_SCENARIO_LOAD')}})
  try{
   expect(()=>preparePublishedBidHandoffCall({...publishedRoute,query:{...publishedRoute.query,roundId:'OTHER'}},entry,bind))
@@ -176,7 +196,7 @@ it.each([
   blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},
   query:{scenarioId:space,...(pageNumber==='06'?{projectId:'P'}:{})}}
  const prepared=prepareCall(publishedRoute,entry)
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared!.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
  try{
   const host=prepared?.createHost(runtime)
   expect(host?.assertCurrent).toBeTypeOf('function')
@@ -190,7 +210,7 @@ it('rejects an authority binding for a different authenticated enterprise',()=>{
   blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{scenarioId:space}}
  const prepared=preparePublishedAuthorityGrantCall(publishedRoute,entry,
   ()=>({enterpriseId:'OTHER',assertCurrent:()=>{}}))
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared!.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
  try{expect(()=>prepared?.createHost(runtime)).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_CONFLICT')}
  finally{runtime.dispose()}
 })
@@ -201,7 +221,7 @@ it('wires page 07 allocation sources to the authenticated enterprise',()=>{
  const readSnapshot=vi.fn(async()=>{throw Error('UNEXPECTED')})
  const prepared=preparePublishedResourceAllocationCall(publishedRoute,entry,
   ()=>({readSnapshot,assertCurrent:()=>{}}))
- const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared!.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
  try{
   const host=prepared?.createHost(runtime)
   expect(host?.runtime).toBe(runtime)

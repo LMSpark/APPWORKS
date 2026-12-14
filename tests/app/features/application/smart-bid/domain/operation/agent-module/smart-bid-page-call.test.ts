@@ -518,6 +518,53 @@ it.each([
  }finally{wrapper.unmount();runtime.dispose();config.global.stubs=previous}
 })
 
+it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,false].map(during=>({page,change,during})))))(
+ 'limits the $page.title receipt to its original page call on $change during submit: $during',async({page,change,during})=>{
+ const prepared=preparePublishedSmartBidPageCall(toolRoute(page.pageId,page.title))
+ if(!prepared)throw Error('Missing standard action host')
+ const tool=new PageTool({pageId:page.pageId})
+ for(const filename of ['rule.json','script.js','style.css'] as const){
+  tool.hydrateFileText(filename,await readFile(resolve('src/views/features/application/smart-bid',page.directory,filename),'utf8'))
+ }
+ tool.markLoaded()
+ const runtime=new PageRuntime({tool,mainScenarioId:'SPACE',scenarioIds:['SPACE'],
+  scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>DataSet.fromJson({scenarioId:'SPACE',tables:{}})})
+ const controller=new AbortController()
+ const invalidate=async()=>{
+  if(change==='reload')await runtime.reload()
+  else if(change==='dispose')runtime.dispose()
+  else controller.abort()
+ }
+ const submit=vi.fn<page19ActionSource.SmartBidPageActionSubmit>(async action=>{
+  if(during&&action.requestKey==='FIRST')await invalidate()
+  return {state:'ACTION_APPLIED',requestKey:action.requestKey}
+ })
+ const source=vi.spyOn(page19ActionSource,'createSmartBidPageActionSubmit').mockReturnValue(submit)
+ try{
+  await runtime.load()
+  const host=prepared.createHost(runtime)
+  const invoke=(requestKey:string,signal:AbortSignal)=>host.invoke('smart-bid.dispatch',{
+   operationId:page.operationId,registrationId:'SmartBidOperationModule',businessInstanceId:'PROJECT',
+   runtimeInstanceId:runtime.instanceId,requestKey,prompt:page.prompt,inputs:page.inputs,
+  },signal)
+  const pending=invoke('FIRST',controller.signal)
+  if(during)await expect(pending).rejects.toThrow('SMART_BID_PAGE_ACTION_STALE')
+  else{
+   const receipt=await pending
+   if(!receipt||typeof receipt!=='object'||!('assertCurrent' in receipt)||typeof receipt.assertCurrent!=='function')
+    throw Error('Missing receipt guard')
+   receipt.assertCurrent()
+   await invalidate()
+   expect(receipt.assertCurrent).toThrow('SMART_BID_PAGE_ACTION_STALE')
+  }
+  expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({requestKey:'FIRST'}),controller.signal)
+  if(change==='reload'){
+   await expect(invoke('SECOND',new AbortController().signal)).resolves.toMatchObject({requestKey:'SECOND'})
+   expect(submit).toHaveBeenCalledTimes(2)
+  }
+ }finally{source.mockRestore();runtime.dispose()}
+})
+
 it('preserves auxiliary scenario bindings for standard action pages',()=>{
  const prepared=preparePublishedSmartBidPageCall({...toolRoute('smart-bid-authoring-page12','制件与审定'),
   query:{...route.query,additionalScenarioIds:'AUX'}})

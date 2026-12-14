@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-14 第 332 批（04-03-02，本地验证）。[标准动作](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L124)逐次捕获运行代次和取消信号，在派发前、返回时和消费回执时复核原会话及调用。失效只中止界面消费，不重发命令。[三个正式配置页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L522)模拟提交，覆盖等待期间及接收后重载、释放、取消，重载后新提交独立。未验实服原次结果。
+
 2026-12-14 第 331 批（04-03-02，本地验证）。[SmartBid 发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/published-page-binding.ts#L65)创建前统一核对准备时的项目和当前人、目标主场景及运行实例存活状态。企业范围拒绝额外项目。保留正文与作业单场景限制、动作页主场景要求。[六项反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L49)改前未拦截，改后均未调用业务来源工厂。未验工单跨企正式引用。
 
 2026-12-14 第 302 批（04-03-03，本地验证）。[两次保存](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L285)各自等待原目录回读，逐轮核对关闭、新增与保存锁，重复点击未增写或多读。目录 15 项通过。真实业务未验。

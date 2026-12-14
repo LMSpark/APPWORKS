@@ -3,7 +3,7 @@
  * 职责：按正式发布工具 ID 选择 SmartBid 页面宿主，所有身份仍由导航和本次 PageRuntime 校验。
  * 边界：只接已具备正式宿主的页面；未登记工具继续走普通四文件页面。
  */
-import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {capturePageRuntimeCall,type PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {ClassModelRuntime,createDtsBundleClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
 import {getDtsClassModelManifestUrl} from '@/services/class-model-artifacts/artifact-urls'
@@ -120,12 +120,17 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      inputError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',scopeError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',
      requireIdentity:true,
     })
-    if(signal.aborted)throw Error('SMART_BID_PAGE_ACTION_STALE')
+    // 宿主可跨重载复用，回执只能由发起本次命令的页面代次消费。
+    const current=capturePageRuntimeCall(runtime,signal)
+    const assertCurrent=()=>{
+     session.assertCurrent()
+     if(!current())throw Error('SMART_BID_PAGE_ACTION_STALE')
+    }
+    assertCurrent()
     const result=await submit({operationId:command.operationId,requestKey:command.requestKey,
      prompt:command.prompt,inputs:command.inputs},signal)
-    session.assertCurrent()
-    return Object.freeze({operationId:command.operationId,requestKey:command.requestKey,outcome:result,
-     assertCurrent:session.assertCurrent})
+    assertCurrent()
+    return Object.freeze({operationId:command.operationId,requestKey:command.requestKey,outcome:result,assertCurrent})
    }})
   },
  })

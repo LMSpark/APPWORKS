@@ -41,7 +41,7 @@ type PageContextDeps = {
     invoke(name: string, input: unknown, signal: AbortSignal): unknown
   }>
   signal: AbortSignal
-  /** 固定发起弹窗的标签激活期，停用或重载后丢弃原结果。 */
+  /** 固定发起交互或宿主命令的标签激活期，停用或重载后丢弃原结果。 */
   captureInteraction?: () => () => void
     /** page Route 字段。 */
 pageRoute: PageRoute
@@ -132,16 +132,21 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
       resolveView(binding: string) { assertCurrent(); return pageRuntime.resolveView(binding) },
       async invokeHostCommand(name, input) {
         const host = deps.host
+        const checkActivation = deps.captureInteraction?.()
         const assertHost = () => {
+          checkActivation?.()
           assertCurrent()
           if (host?.runtime !== pageRuntime || pageRuntime.source.mode === 'preview') throw new Error('PAGE_HOST_COMMAND_UNAVAILABLE')
           host.assertCurrent()
           return host
         }
         const current = assertHost()
-        const result = await current.invoke(name, input, deps.signal)
-        assertHost()
-        return result
+        try {
+          return await current.invoke(name, input, deps.signal)
+        } finally {
+          // 已发操作仍归宿主，停用的页面不再消费成功或失败结果。
+          assertHost()
+        }
       },
     },
     console: scriptConsole,

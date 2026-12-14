@@ -55,3 +55,22 @@ it('preserves current dialog errors and checks page expiry even with a tab guard
     expect(showAlert).toHaveBeenCalledTimes(2)
   } finally {runtime.dispose()}
 })
+
+it('only delivers host failures to the initiating activation and refuses inactive dispatch', async () => {
+  const runtime = new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:vi.fn()})
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const failure = new Error('host rejected')
+  const invoke = vi.fn(async () => {throw failure})
+  let active = true
+  const context = buildPageContext({pageRuntime:runtime,signal:new AbortController().signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},pageService:buildPageService(router),
+    host:{runtime,assertCurrent:()=>{},invoke},captureInteraction:()=>()=>{if (!active) throw Error('interaction expired')}})
+  try {
+    await expect(context.$page.invokeHostCommand('edit')).rejects.toBe(failure)
+    const pending = context.$page.invokeHostCommand('edit')
+    active = false
+    await expect(pending).rejects.toThrow('interaction expired')
+    await expect(context.$page.invokeHostCommand('edit')).rejects.toThrow('interaction expired')
+    expect(invoke).toHaveBeenCalledTimes(2)
+  } finally {runtime.dispose()}
+})

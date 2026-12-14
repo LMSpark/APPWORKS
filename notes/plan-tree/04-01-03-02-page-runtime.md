@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-14 第 406 批（04-01-03-02-04、05，本地验证）。[脚本宿主命令](../../packages/spark-component/src/page/context/buildPageContext.ts#L133)派发和完成时核发起标签的同一次激活、调用及宿主；停用后不再交付旧结果，已发操作仍归宿主。[页面挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L13)验证切走、返回、关闭均不触发原初始化查询，独立重开可查询。[失败回传](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L60)验证当前错误原样返回、停用不派发。未证明实服原次回读。
+
 2026-12-14 第 252 批（04-01-03-02，接收 05-02）。修复阶段回归中旧夹具的调用归属。工作流面板与来源编辑器在同一页面复用场景，工作流详情独立装配设计数据集，Excel 设计及延迟物理来源同属一次调用。跨调用仍[拒绝共享](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L10)。关闭测试登记实际未保存状态，拒绝关闭后解除状态再核释放。原 9 个失败文件纳入 33 文件 543 例复验，结果见[组件接收](05-02-interaction.md#验收标准)。
 
 2026-12-14 第 231 批（04-01-03-02，本地验证）。[首次和按需装配](../../packages/spark-project-model/src/page/runtime-page.ts#L253)先按对象身份确认本次独占，再由[路由宿主](../../packages/spark-app/src/router/page-runtime-pool.ts#L704)绑定当代查询守卫。失败只回收本次取得的对象。[重复交付反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L10)覆盖首次、按需、迟到及同批独立场景清理。不同调用使用同名场景合法，复用运行对象须拒绝。

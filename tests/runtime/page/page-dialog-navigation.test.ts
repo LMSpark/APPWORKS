@@ -10,9 +10,11 @@ import { isRecord } from '@spark-appworks/spark-utils'
 const routeSnapshot = {path:'/pages/test',fullPath:'/pages/test',name:'test',params:{},query:{},hash:''}
 
 describe('page initialization dialogs', () => {
-  it.each(['away', 'returned', 'closed'])('requires fresh initialization after an interrupted dialog (%s)', async mode => {
+  it.each(['away', 'returned', 'closed', 'host-away', 'host-returned', 'host-closed'])('requires fresh initialization after an interrupted interaction (%s)', async mode => {
     const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:defineComponent({render:()=>h('div')})}]})
     await router.push('/')
+    const command = mode.startsWith('host-')
+    const lifecycle = mode.replace('host-', '')
     const inputs: string[] = []
     const createPage = (id: string) => {
       const dataSet = DataSet.fromJson({scenarioId:'init',tables:{}})
@@ -26,7 +28,7 @@ describe('page initialization dialogs', () => {
       const tool = new PageTool({pageId:'interrupted'})
       tool.hydrateFileText('rule.json','[]')
       tool.hydrateFileText('script.js',`async function __init__() {
-        if (!await $page.showConfirm('initialize')) throw new Error('DECLINED')
+        if (!await $page.${command ? 'invokeHostCommand' : 'showConfirm'}('initialize')) throw new Error('DECLINED')
       }`)
       tool.markLoaded()
       const runtime = markRaw(new PageRuntime({tool,scenarioIds:['init'],loadScenario:async()=>dataSet}))
@@ -38,8 +40,9 @@ describe('page initialization dialogs', () => {
     const confirmService = {confirm:()=>new Promise<boolean>(resolve=>pending.push(resolve)),alert:async()=>undefined}
     const open = (id:string) => {
       const pageRuntime = createPage(id)
+      const host = {runtime: pageRuntime, assertCurrent() {}, invoke: confirmService.confirm}
       const tabs = defineComponent({setup:()=>()=>h(KeepAlive,null,{
-        default:()=>visible.value ? h(SparkPageRenderer,{pageRuntime,routeSnapshot,confirmService,onRuntimeError}) : null,
+        default:()=>visible.value ? h(SparkPageRenderer,{pageRuntime,routeSnapshot,confirmService,onRuntimeError,...(command ? {host} : {})}) : null,
       })})
       return mount(tabs,{global:{plugins:[Spark.createPlugin(),router]}})
     }
@@ -49,8 +52,8 @@ describe('page initialization dialogs', () => {
       expect(pending).toHaveLength(1)
       visible.value = false
       await flushPromises()
-      if (mode === 'closed') first.unmount()
-      if (mode === 'returned') {
+      if (lifecycle === 'closed') first.unmount()
+      if (lifecycle === 'returned') {
         visible.value = true
         await flushPromises()
       }
@@ -61,8 +64,8 @@ describe('page initialization dialogs', () => {
       expect(inputs).toEqual([])
       expect(pending).toHaveLength(1)
       expect(onRuntimeError).not.toHaveBeenCalled()
-      if (mode !== 'closed') expect(first.get('[role="status"]').text()).toContain('初始化已中断')
-    } finally {if (mode !== 'closed') first.unmount()}
+      if (lifecycle !== 'closed') expect(first.get('[role="status"]').text()).toContain('初始化已中断')
+    } finally {if (lifecycle !== 'closed') first.unmount()}
     const second = open('new')
     try {
       await flushPromises()

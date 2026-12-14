@@ -4,7 +4,7 @@
  * 边界：不派发远端删除，不以当前行代替列表。
  * AI用途：检查确认分支与按钮直接清空是否使用同一原列表。
  */
-import { RequestState, type DataView } from '@spark-appworks/spark-data'
+import { RequestState, type DataRow, type DataView } from '@spark-appworks/spark-data'
 import type { ActionExecutionContext, ClearRowsAction } from './action-types'
 import { confirmIfNeeded, createActionNotifier, resolveActionDataCapabilities } from './executor-helpers'
 import { ensureView } from './action-data'
@@ -14,15 +14,23 @@ export function captureClearTarget(desc: ClearRowsAction, view: DataView) {
   const binding = desc.dataViewKey, state = view.requestState
   const check = state === RequestState.Loaded ? view.captureReadResult() : undefined
   const fields = [...view.effectivePkFields]
-  const rows = view.rows.map(row => ({row, key:view.getPkKey(row), values:fields.map(field => row[field])}))
+  const roots = [...view.rows]
+  const loadedRows = () => {
+    const result: DataRow[] = []
+    view.visitRowsDeep(row => result.push(row))
+    return result
+  }
+  const rows = loadedRows().map(row => ({row, key:view.getPkKey(row), values:fields.map(field => row[field])}))
   return (current: DataView | null) => {
     if (current !== view || view.destroyed || desc.dataViewKey !== binding || view.requestState !== state) return false
     check?.()
     view.dataSet?.formalQueryGuard?.()
     const currentFields = view.effectivePkFields
     if (fields.length !== currentFields.length || fields.some((field,i) => currentFields[i] !== field)) return false
-    return rows.length === view.rows.length && rows.every(({row,key,values}, index) =>
-      view.rows[index] === row && Object.is(view.getPkKey(row),key)
+    if (roots.length !== view.rows.length || roots.some((root,i) => root !== view.rows[i])) return false
+    const loaded = loadedRows()
+    return rows.length === loaded.length && rows.every(({row,key,values}, index) =>
+      loaded[index] === row && Object.is(view.getPkKey(row),key)
       && fields.every((field,i) => Object.is(row[field],values[i])) && view.deleteActionState(row) === 'enabled')
   }
 }

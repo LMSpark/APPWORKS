@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百九十一批（04-03-01，1 批）。** [动作确认](plan-tree/04-03-actions.md#04-03-01)重核本地清空涉及的原视图及已加载子行。改前新增 6 例中 5 例误清空，改后动作与视图 313 项、组件包 260 项通过。根与组件包类型、定向 ESLint 和文件大小检查通过。未跑全仓或实服，无远端业务删除。第 390 批三端回读 5724d647773cf2eba35bad3536c8da84ebe3c9bd。
+
 **2026-12-14 第三百九十批（I-02，1 批）。** [页面字段交接](plan-tree/04-02-bindings.md#验收标准)统一到 PageRuntime。改前失效字段误通过，首轮误拒仅有 _pk 的动态模型，扩展回归 6 例将 SmartBid 的 JSON 项 type 误作 WorkingDraft 列，已按数组项作用域修复。定版 spark-data 1816、项目模型 374、页面消费者 417、扩展渲染 705 全过，跨层分别 6/4、80/22 全过（有重叠）。根与两包类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。第 389 批三端回读 7d51800d755220b662cfee666f513336b87145d7。接续核对动作执行时的目标行与绑定。
 
 **2026-12-14 第三百八十九批（I-02，1 批）。** [节点正式调用](plan-tree/03-03-03-02-node-invocation.md#03-03-03-02-03)改前七例漏检。pnpm exec vitest run --maxWorkers=3 blueprint-navigation-model-rules blueprint-workspace application-function-page-entry lowcode-runtime-navigation lowcode-page-publication page-scenario-inputs use-dev-state-page-data-history project-planning 定版 15 文件 973 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。第 388 批三端回读 e83fcec9eae438dd1d36ac74522bc343feab9811。E 类缺口：仓内服务合同与 [Base_NavigationInfo 投影](../src/platform-adapters/project/blueprint-node-read.ts#L25)未找到通用 nodeInputs 的正式存储及版本字段。需蓝图服务与发布责任方提供按应用和节点保存、授权回读、关联正式发布版本的声明合同。恢复后核同页双节点各自固定值、允许实参、默认值、视图映射和旧版拒绝，双企独立重开验证。现有地址仅承载既定场景调用。接续核设计与运行时使用同一页的绑定校验。

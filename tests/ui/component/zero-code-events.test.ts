@@ -1405,3 +1405,29 @@ describe('host command return lifetime',()=>{
     } finally {data.destroy()}
   })
 })
+
+it.each(['stable','replace','key','denied','outer','append'])('rechecks loaded children before clearing after %s', async change => {
+  const data = createInlineDataSet('Ticket', [{id:0,name:'root'}])
+  try {
+    const view = data.getView('Ticket','default')!
+    const child = {id:1,name:'child'}
+    const children = [child]
+    view.rows[0]!['children'] = children
+    let denied = false
+    vi.spyOn(view,'deleteActionState').mockImplementation(row => denied && row === child ? 'disabled' : 'enabled')
+    const service = createPageService({showConfirm:vi.fn(async () => {
+      if (change === 'replace' || change === 'outer') children[0] = {...child}
+      if (change === 'key') child.id = 2
+      if (change === 'denied') denied = true
+      if (change === 'append') children.push({id:2,name:'new'})
+      return true
+    })})
+    const clear = {action:'clear-rows' as const,dataViewKey:'S@Ticket@default',
+      ...(change === 'outer' ? {confirmMessage:''} : {}),then:{action:'show-message' as const,message:'done'}}
+    await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'clear?',onConfirm:clear} : clear,
+      createActionContext({getPageService:()=>service,resolveView:()=>view}))
+    expect(service.showConfirm).toHaveBeenCalledOnce()
+    expect(view.rows).toHaveLength(change === 'stable' ? 0 : 1)
+    if (change !== 'stable') expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+  } finally {data.destroy()}
+})

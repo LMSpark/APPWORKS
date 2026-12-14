@@ -558,7 +558,7 @@ it.each(['distinct','duplicate','disabled parent','late'])('requires a unique pa
   }finally{runtime.dispose()}
 })
 
-it.each(['preserve','override','omit','inject','extra','late'])('checks node arguments with a publication resolver: %s',async mode=>{
+it.each(['preserve','override','omit','inject','extra','late','host','changedHost'])('checks node arguments with a publication resolver: %s',async mode=>{
   const queryFor=(params:Record<string,unknown>)=>`?scenarioInputs=${encodeURIComponent(JSON.stringify({SCENE:params}))}`
   const fixed=queryFor({enabled:false,count:0,empty:null})
   const incoming=mode==='override'?queryFor({enabled:true})
@@ -566,12 +566,12 @@ it.each(['preserve','override','omit','inject','extra','late'])('checks node arg
   const tree=(query:string)=>({projectId:'APP',title:'App',childPlacement:'header' as const,items:[
     {id:'NODE',title:'Tool',path:`/tool${query}`,blueprintScenarioId:'SCENE',tool:{projectId:'APP',pageId:'TOOL'}},
   ]})
-  const registered=tree(mode==='inject'?'':mode==='extra'?'?additionalScenarioIds=EXTRA':fixed)
+  const registered=tree(mode==='host'?`${fixed}&viewInputs=%7B%7D`:mode==='inject'?'':mode==='extra'?'?additionalScenarioIds=EXTRA':fixed)
   const publication=await proof('release-1',()=>{})
   const resolve=vi.fn(async()=>publication)
   const load=vi.fn(async()=>SparkData.createDataSet({dataSetName:'Scene',scenarioId:'SCENE',tables:{}}))
   const opening=openTool({readNavTree:()=>registered,resolvePagePublication:resolve,loadScenario:load},incoming)
-  if(mode!=='preserve'&&mode!=='late'){
+  if(mode!=='preserve'&&mode!=='late'&&mode!=='changedHost'){
     await expect(opening).rejects.toThrow('缺少配置页调用')
     expect(resolve).not.toHaveBeenCalled()
     expect(load).not.toHaveBeenCalled()
@@ -581,8 +581,8 @@ it.each(['preserve','override','omit','inject','extra','late'])('checks node arg
   try{
     await runtime.load()
     expect(runtime.call.scenarioInputs?.['SCENE']).toEqual({enabled:false,count:0,empty:null})
-    if(mode==='late'){
-      pool.acceptApplicationNavigation(tree(''))
+    if(mode==='late'||mode==='changedHost'){
+      pool.acceptApplicationNavigation(tree(mode==='late'?'':`${fixed}&nodeInputs=%7B%7D`))
       expect(pool.getPageRuntime(route)).toBeUndefined()
       expect(()=>runtime.getDataSet('SCENE')?.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
     }

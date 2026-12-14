@@ -104,6 +104,9 @@ export type RuntimePageNavigationReceipt = Readonly<{
   assertCurrent(): void
 }>
 
+// 声明、命名视图输入和页面快照由宿主及 PageRuntime 生成，不能同时出现在路由查询中。
+const hostInputKeys = ['nodeInputs', 'viewInputs', 'pageInputs'] as const
+
 type RuntimeRouteEntry = { runtime: PageRuntime; view: Component; route: RouteLocationNormalizedLoaded; nodeId: string; key: string;
   assertCurrent?: () => void; isBindingAvailable?: () => boolean;
   onApplicationNavigation?: (tree: RuntimeNavigation) => void;
@@ -224,6 +227,9 @@ export class PageRuntimePool {
   }
 
   private scenarioCall(query: LocationQuery, blueprintScenarioId: unknown): Readonly<{ ids: readonly string[]; main?: string }> {
+    for (const key of hostInputKeys) {
+      if (Object.hasOwn(query, key)) throw new Error(`配置页 ${key} 只能由宿主提供`)
+    }
     if (query['deferredScenarioIds'] !== undefined) throw new Error('配置页不能把 deferredScenarioIds 当作调用身份')
     if (blueprintScenarioId !== undefined && query['scenarioId'] !== undefined && query['scenarioId'] !== blueprintScenarioId) {
       throw new Error('scenarioId 与蓝图节点声明的主场景不一致')
@@ -238,10 +244,11 @@ export class PageRuntimePool {
   }
 
   private assertParsedCallQuery(route: RouteLocationNormalizedLoaded): void {
-    const queryText = route.fullPath.split('#', 1)[0]?.split('?', 2)[1]
-    if (queryText === undefined) return
-    const raw = new URLSearchParams(queryText)
-    for (const key of ['scenarioId', 'additionalScenarioIds', 'deferredScenarioIds']) {
+    const path = route.fullPath.split('#', 1)[0] ?? ''
+    const separator = path.indexOf('?')
+    if (separator < 0) return
+    const raw = new URLSearchParams(path.slice(separator + 1))
+    for (const key of ['scenarioId', 'additionalScenarioIds', 'deferredScenarioIds', ...hostInputKeys]) {
       if (raw.has(key) && (route.query[key] === undefined || route.query[key] === null)) {
         throw new Error(`${key} 必须具有可解析的参数值`)
       }

@@ -157,3 +157,36 @@ it.each(['撤销', '读取失败', '仍有效'])('目录加载期间%s，应用�
   expect(buttons('进入应用')).toHaveLength(mode === '撤销' ? 0 : 1)
   expect(http.saves).toHaveLength(0)
 })
+
+it.each(['独立', '内嵌'])('%s申请首次回读后，原键跟踪初始化失败、字段收回及生效，不重新申请', async surface => {
+  const embedded = surface === '内嵌'
+  const {wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
+  if (embedded) await click('申请应用授权')
+  await click('申请')
+  http.confirmRequest = () => ({id: 'INIT-1', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
+    source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'INITIALIZING', operator: null})
+  await click('提交申请')
+  const card = () => wrapper.get('.app-auth-submission-result').text()
+  expect(card()).toContain('初始化中')
+  expect(card()).not.toContain('进入应用')
+  expect(card()).toContain('重新核对关系')
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'INIT-1')!
+  http.records['enterprise_app_auth']!.push({...row, id: 'INIT-2', auth_status: 'ACTIVE'})
+  Object.assign(row, {auth_status: 'FAILED', init_error: '初始化样本超时'})
+  await click('重新核对关系')
+  expect(card()).toContain('初始化失败')
+  expect(card()).toContain('初始化样本超时')
+  expect(card()).not.toContain('进入应用')
+  http.hiddenFieldsById['enterprise_app_auth'] = {'INIT-1': ['init_error']}
+  await click('重新核对关系')
+  expect(card()).toContain('初始化失败')
+  expect(card()).not.toContain('初始化样本超时')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  row['auth_status'] = 'ACTIVE'
+  await click('重新核对关系')
+  expect(card()).toContain('已生效')
+  expect(card()).toContain('进入应用')
+  expect(card()).not.toContain('初始化样本超时')
+  expect(reads().filter(item => JSON.stringify(item.data).includes('"Name":"recordId","Value":"INIT-1"'))).toHaveLength(4)
+  expect(http.saves).toHaveLength(1)
+})

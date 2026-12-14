@@ -12,7 +12,7 @@ AI用途：按原关系键核对决定或申请结果，区分审核方所在企
       :children="fields" :auto-columns="false" :show-data-view-meta="false" />
     <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" :authentication-is-current="submission.authenticationIsCurrent"
       @inactive="invalidateResult" />
-    <RendererButton v-if="!scopeExpired && (error || (review || requestUpdate) && ready) && submission.relationId !== undefined && !loading"
+    <RendererButton v-if="!scopeExpired && (error || ready) && submission.relationId !== undefined && !loading"
       label="重新核对关系" @click="read" />
   </RendererSection>
 </template>
@@ -38,11 +38,19 @@ const view = runtime?.resolveView(resultKey)
 const status = ref('已收到保存回执'), error = ref(''), ready = ref(false), loading = ref(false)
 const scopeExpired = ref(false)
 let generation = 0
-const fields: SparkNode[] = [
+const baseFields: SparkNode[] = [
   {type: 'r-text', props: {field: 'id', label: '申请关系键', readonly: true}},
   {type: 'r-select', props: {field: 'auth_status', label: '当前关系状态', readonly: true,
     optionDataViewKey: statusKey, optionValueField: 'val', optionLabelField: 'txt'}},
 ]
+
+// 申请方只展示本次失败关系中获准读取的原因，后续状态不沿用旧错误。
+const fields = computed<SparkNode[]>(() => {
+  const row = ready.value ? view?.currentRow : undefined
+  if (review || !view || !row || row['auth_status'] !== 'FAILED'
+    || view.fieldAccess(row, 'init_error').read !== 'visible') return baseFields
+  return [...baseFields, {type: 'r-text', props: {field: 'init_error', label: '初始化失败信息', readonly: true}}]
+})
 
 function invalidateResult(message: string): void {
   ready.value = false

@@ -36,7 +36,7 @@
             {"field": "id", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "recordId"}}
           ]},
           "queryConfig": {"pagination": "paged", "cacheType": "none",
-            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status"]}
+            "fields": ["id", "enterprise_id", "ent_shortname", "app_id", "source_ent", "request_type", "auth_status", "init_error"]}
         }
       }
     },

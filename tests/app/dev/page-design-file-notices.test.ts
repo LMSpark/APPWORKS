@@ -179,6 +179,32 @@ describe('page designer working file notices', () => {
     } finally {wrapper.unmount()}
   })
 
+  it.each(['changed', 'cleanThenEdited', 'withdrawn', 'rebound', 'unchanged', 'duringUpload'])('binds manual file save to the reviewed draft %s', async mode => {
+    const {state, tool, view, wrapper, setScript} = await openDesign()
+    try {
+      if (mode !== 'cleanThenEdited') tool.setFileText('script.js', draft)
+      httpPut.mockImplementationOnce(async () => {
+        setScript(draft)
+        if (mode === 'duringUpload') tool.setFileText('script.js', remote)
+      })
+      const saving = state.savePageToolFile({pageId: toolId, fileName: 'script.js'})
+      if (mode === 'changed' || mode === 'cleanThenEdited') tool.setFileText('script.js', remote)
+      if (mode === 'withdrawn') view.discardEditingRows()
+      if (mode === 'rebound') tool.bindFileDataView('script.js', view)
+      if (mode === 'unchanged' || mode === 'duringUpload') {
+        await saving
+        expect(httpPut).toHaveBeenCalledOnce()
+        expect(view.currentRow?.['text']).toBe(draft)
+        expect(tool.getFileText('script.js')).toBe(mode === 'duringUpload' ? remote : draft)
+        return
+      }
+      if (mode === 'rebound') await expect(saving).rejects.toThrow('PAGE_TOOL_FILE_VIEW_IDENTITY')
+      else await expect(saving).resolves.toEqual({state: 'not-submitted'})
+      expect(httpPut).not.toHaveBeenCalled()
+      expect(tool.getFileText('script.js')).toBe(mode === 'withdrawn' ? original : mode === 'rebound' ? draft : remote)
+    } finally {wrapper.unmount()}
+  })
+
   it('returns the confirmed candidate receipt with its follow-up failure', async () => {
     const {state, tool, view, wrapper, setScript} = await openDesign()
     try {

@@ -369,26 +369,26 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
 async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDomain.PageToolFileName;submittedText?:string;requireActive?:boolean;reportUnconfirmed?:boolean;fileBatch?:PageFileBatchCheck}):Promise<PageToolSaveOutcome | undefined>{
   const {pageId,fileName,submittedText,requireActive=true,reportUnconfirmed=false}=input
   const workspace=ctx.currentEditor.value,scope=ctx.currentScopeKey()
-  // 指定正文只用于核对原候选，不能在异步等待后将它写回新查询或人工稿。
-  const originalPage=submittedText===undefined?undefined:workspace.project.findPageTool(pageId)
-  if(submittedText!==undefined&&!originalPage)throw new Error('PAGE_TOOL_FILE_SAVE_SCOPE: 原候选页面不可用')
-  const originalView=originalPage?loadedPageFileView(pageId,fileName):undefined
-  const assertDelivery=originalPage?.captureFileDelivery(fileName)
-  await loadBlueprintWorkspaceDataView()
+  // 保存只消费点击时已加载的原行。等待期间不能重绑文件，也不能把新稿纳入原提交。
   const page=workspace.project.findPageTool(pageId)
   const owner=ctx.ownerSession.lease
   if(!owner||!page||(requireActive&&workspace.project.getActivePage()!==page))throw new Error('PAGE_TOOL_FILE_SAVE_SCOPE: 活跃文件 DataView 或页面身份不可用')
   const assertLease=captureOwnerBundleOperation(owner)
   const assertCurrent=()=>{assertLease();if(ctx.currentEditor.value!==workspace||ctx.currentScopeKey()!==scope||workspace.project.findPageTool(pageId)!==page||requireActive&&workspace.project.getActivePage()!==page)throw new Error('PAGE_TOOL_FILE_SAVE_STALE: 工作区或页面身份已变化')}
-  const view=assertDelivery?loadedPageFileView(pageId,fileName):await loadPageToolFileDataView({pageId,fileName})
+  const {view,row,id,dirty,unconfirmed:recovering}=pageToolFileDataViewState(pageId,fileName)
+  const candidate=submittedText!==undefined
+  if(recovering&&candidate)throw new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 请先独立核验原提交')
+  const assertDelivery=requireActive||candidate?page.captureFileDelivery(fileName):view.captureReadResult()
+  const text=submittedText??(view.getEditingRow(id)??row)['text']
+  if(typeof text!=='string'||typeof row['text']!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_ROW: DataView目标文件文本无效')
+  await loadBlueprintWorkspaceDataView()
   assertCurrent()
-  if(originalView&&(view!==originalView||page!==originalPage))throw new Error('PAGE_TOOL_FILE_VIEW_IDENTITY: 候选页面或文件视图已变化')
-  assertDelivery?.()
-  const row=view.currentRow,id=row&&view.getPkKey(row)
-  if(!row||id===null||id===undefined||row['pageId']!==pageId||row['fileName']!==fileName||typeof row['text']!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_ROW: 查询没有返回目标文件行')
+  assertDelivery()
+  if(view!==loadedPageFileView(pageId,fileName)||view.currentRow!==row||view.getPkKey(row)!==id||
+    row['pageId']!==pageId||row['fileName']!==fileName||view.hasUnconfirmedSave!==recovering){
+    throw new Error('PAGE_TOOL_FILE_VIEW_IDENTITY: 文件视图、查询行或待核状态已变化')
+  }
   if(input.fileBatch && !input.fileBatch(view))return {state:'not-submitted'}
-  const recovering=view.hasUnconfirmedSave
-  if(recovering&&assertDelivery)throw new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 请先独立核验原提交')
   if(recovering){const recovered=await view.verifySourceWriteAttempt();assertCurrent()
     if(recovered.state==='unknown'||recovered.state==='idle'){
       if(reportUnconfirmed)return recovered
@@ -404,32 +404,22 @@ async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDo
       if(result?.state!=='confirmed')throw result?.error??new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 原文件保存捕获仍未确认')
       return undefined
     }
-    else view.acknowledgeSourceWriteAttempt()}
-  const current=view.rows.find(candidate=>candidate['pageId']===pageId&&candidate['fileName']===fileName),currentId=current&&view.getPkKey(current)
-  if(!current||currentId===undefined)throw new Error('PAGE_TOOL_FILE_SAVE_ROW: 查询没有返回目标文件行')
-  const edited=view.getEditingRow(currentId)??current
-  const text=submittedText??edited['text']
-  if(typeof text!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_ROW: DataView目标文件文本无效')
-  if(edited['text']!==text)throw new Error('PAGE_TOOL_FILE_SAVE_DRAFT: 当前草稿与原候选不一致')
-  if(!view.hasUnconfirmedSave&&!view.hasEditingChanges(currentId)&&!view.dirtyTracking.hasPendingChanges(currentId)){
-    if(assertDelivery)throw new Error('PAGE_TOOL_FILE_SAVE_DRAFT: 本次候选没有待提交修改')
-    return recovering?undefined:{state:'not-submitted'}
+    view.acknowledgeSourceWriteAttempt()
+    return {state:'not-submitted'}
   }
-  assertCurrent()
+  if(!dirty||(view.getEditingRow(id)??row)['text']!==text||(!view.hasEditingChanges(id)&&!view.dirtyTracking.hasPendingChanges(id))){
+    if(candidate)throw new Error('PAGE_TOOL_FILE_SAVE_DRAFT: 本次候选没有匹配的待提交修改')
+    return {state:'not-submitted'}
+  }
   const dataSet=view.dataSet
   if(!dataSet)throw new Error('文件视图缺少原 DataSet')
-  if(!recovering){
-    const receipt = await dataSet.saveRecord(view, currentId)
-    assertCurrent()
-    if(assertDelivery)return {state:'confirmed',receipt,text,message:null}
-    if (receipt.followUpError) {
-      if (reportUnconfirmed) return {state: 'follow-up-failed', message: receipt.followUpError.message}
-      throw new Error(`文件已确认保存，后续处理失败：${receipt.followUpError.message}`, {cause: receipt.followUpError})
-    }
-    return
+  const receipt=await dataSet.saveRecord(view,id)
+  assertCurrent()
+  if(candidate)return {state:'confirmed',receipt,text,message:null}
+  if(receipt.followUpError){
+    if(reportUnconfirmed)return {state:'follow-up-failed',message:receipt.followUpError.message}
+    throw new Error(`文件已确认保存，后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
   }
-  const receipt=await dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[currentId]}]})
-  assertCurrent();if(!receipt.success)throw receipt.error??new Error(receipt.message??'文件 DataView 保存未确认')
   return undefined
 }
 async function loadPageToolFileDataView(input:{pageId:string;fileName:ProjectBlueprintDomain.PageToolFileName;discardPending?:boolean;forceReload?:boolean}):Promise<DataView>{

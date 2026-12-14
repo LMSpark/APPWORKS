@@ -962,4 +962,44 @@ describe('DevState 页面文件闭环', () => {
       expect([...pageFiles.files.keys()].filter(key=>key.startsWith('bound-tool/'))).toHaveLength(3)
     }finally{first.stop();second.stop()}
   })
+
+  it.each(['accepted','readback','unknown','rejected'])('节点绑定在途移交后只接续原操作 %s',async outcome=>{
+    const fixture=createBlueprintRuntimeDataSet('APP-A',undefined,{},outcome==='unknown',outcome==='rejected')
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const source=effectScope(),target=effectScope()
+    const first=source.run(()=>useDevState())!,second=target.run(()=>useDevState())!
+    let signal=()=>{},release=()=>{}
+    const sent=new Promise<void>(resolve=>{signal=resolve})
+    const paused=new Promise<void>(resolve=>{release=resolve})
+    try{
+      await first.openEditingProject({projectId:'APP-A'},{force:true})
+      await first.selectNode(first.treeData.value.find(node=>node.nodeId==='CHILD-A')!)
+      const owner=await first.loadBlueprintWorkspaceDataView()
+      const save=fixture.save.getMockImplementation()!
+      fixture.save.mockImplementationOnce(async command=>{
+        signal()
+        await paused
+        const receipt=await save(command)
+        if(outcome==='readback')vi.spyOn(owner.view,'refresh').mockRejectedValueOnce(Error('readback failed'))
+        return receipt
+      })
+      const creation=first.createPageForSelectedNode({pageId:'handoff-tool',title:'Bound',icon:'Document'})
+      await Promise.race([sent,creation.then(()=>{throw Error('未发出绑定')})])
+      source.stop()
+      await second.openEditingProject({projectId:'APP-A'},{force:true})
+      expect(await second.loadBlueprintWorkspaceDataView()).toBe(owner)
+      await second.verifyUnconfirmedBlueprintWrites()
+      expect(second.hasUnconfirmedBlueprintWrite()).toBe(true)
+      expect(pageFiles.remove).not.toHaveBeenCalled()
+      release()
+      await creation
+      await second.verifyUnconfirmedBlueprintWrites()
+      expect(second.hasUnconfirmedBlueprintWrite(),second.statusMessages.value.map(item=>item.text).join(' ')).toBe(false)
+      expect(fixture.readWriteCount()).toBe(outcome==='rejected'?0:1)
+      expect(fixture.save).toHaveBeenCalledTimes(outcome==='unknown'?2:1)
+      expect(pageFiles.upload).toHaveBeenCalledTimes(3)
+      expect(pageFiles.remove).toHaveBeenCalledTimes(outcome==='rejected'?3:0)
+      expect(owner.nodeData().navigation?.target??'').toBe(outcome==='rejected'?'':'cfg:handoff-tool')
+    }finally{release();source.stop();target.stop()}
+  })
 })

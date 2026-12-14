@@ -555,6 +555,21 @@ async function resumePendingPageBindingCreate():Promise<void>{
     ctx.addStatus(`已在 ${owner.projectId} 项目下创建工具页面 ${pending.pageId}`,'info')
     return
   }
+  // 新工作区接管同一操作对象，树可能尚未装载。只接收原结果，不重新绑定。
+  if(pending.stage==='submitting')throw new Error('工具绑定正在提交，请等待原操作返回')
+  if(pending.stage==='done'){
+    assertLease()
+    ctx.pendingState.pendingPageBindingCreate=undefined
+    ctx.refreshBlueprintTreeProjection();ctx.notifyExternalDataViewChanged()
+    return
+  }
+  if(pending.stage==='rejected'){
+    const owner=bundle.blueprint
+    assertLease()
+    if(owner.projectId!==pending.projectId||owner.nodeId!==pending.nodeId)throw new Error('原绑定节点已变化，不能补偿')
+    if(owner.dirty)owner.cancel()
+    pending.stage='compensate'
+  }
   if(pending.stage==='compensate'){
     await compensatePageToolFiles(pageFileOperationScope(pending.pageId),pending.fileCreation)
     assertLease()
@@ -584,9 +599,7 @@ async function resumePendingPageBindingCreate():Promise<void>{
   try{
     if(verifying){
       if(!owner.hasPendingPageBinding(pending.nodeId,pending.pageId))throw new Error('工具绑定缺少原提交记录，不能重新提交')
-      await owner.saveSelectedNode()
-    }
-    else{
+    }else{
       if(owner.dirty)throw new Error('蓝图 DataView 有待保存修改，请先完成保存或取消')
       const before=owner.nodeData()
       const navigation={...(before.navigation??{order:0}),title:pending.title,target:`cfg:${pending.pageId}`,icon:pending.icon,
@@ -594,11 +607,14 @@ async function resumePendingPageBindingCreate():Promise<void>{
       const next:BlueprintNodeFormData={...before,kind:'page',navigation}
       owner.preflightNodeData(next);owner.updateNodeData(next)
       ctx.blueprintDraftRevision.value++;ctx.externalDataViewRevision.value++
-      await owner.saveSelectedNode()
     }
+    pending.stage='submitting'
+    await owner.saveSelectedNode()
   }catch(error){
+    // 先把回执状态留给原操作，只有仍持有租约的工作区可以撤销编辑或清理文件。
+    pending.stage=owner.hasPendingPageBinding(pending.nodeId,pending.pageId)||verifying?'verify':'rejected'
     assertLease()
-    if(owner.hasPendingPageBinding(pending.nodeId,pending.pageId)||verifying){pending.stage='verify';throw error}
+    if(pending.stage==='verify')throw error
     if(owner.dirty)owner.cancel()
     pending.stage='compensate'
     try{await compensatePageToolFiles(pageFileOperationScope(pending.pageId),pending.fileCreation);assertLease();ctx.pendingState.pendingPageBindingCreate=undefined}
@@ -606,6 +622,7 @@ async function resumePendingPageBindingCreate():Promise<void>{
     throw error
   }
   pending.stage='done'
+  assertLease()
   ctx.pendingState.pendingPageBindingCreate=undefined
   assertTarget()
   ctx.refreshBlueprintTreeProjection();ctx.notifyExternalDataViewChanged()

@@ -294,6 +294,11 @@ function command(input: {
   })
 }
 
+/** 人工决定只适用于生成差异时的完整树。保留子节点顺序，忽略对象属性的枚举顺序。 */
+export function matchesReviewedBlueprint(before: ProjectBlueprintTreeData, current: ProjectBlueprintTreeData): boolean {
+  return stableValue(before) === stableValue(current)
+}
+
 function stableValue(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableValue).join(',')}]`
   if (value !== null && typeof value === 'object') {

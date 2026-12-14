@@ -20,7 +20,7 @@ import type {
 } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows, encodeProjectBlueprintFields } from '@spark-appworks/spark-project-model'
 import type { BlueprintLeafMoveBatchCommand, BlueprintNodeFormData, BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
-import { planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan } from './project-planning-blueprint-diff'
+import { matchesReviewedBlueprint, planProjectBlueprintReplacement, type ProjectBlueprintReplacementCommand, type ProjectBlueprintReplacementPlan } from './project-planning-blueprint-diff'
 import { normalizeToolName } from '../tool-name-shared'
 
 /** 仅展示本次不可变的节点差异，不把整棵树交给审批端。 */
@@ -365,7 +365,7 @@ function guardProjectPlanningBlueprint(
     }
     options.assertPlanningInput?.('start')
     const requestedChildren = Array.isArray(input) ? input : input.children
-    const before = owner.treeProjection()
+    const before = snapshot(owner.treeProjection())
     const plan = planProjectBlueprintReplacement(before, requestedChildren, { projectId: owner.projectId })
     for (const planned of plan.commands) {
       const missingFields = Object.entries(planned.fields).filter(([field, value]) => !owner.hasOutput(field)
@@ -379,7 +379,9 @@ function guardProjectPlanningBlueprint(
       const accepted = await options.reviewBlueprintChanges({ projectId, rootNodeId, commands })
       if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
       options.assertPlanningInput?.('start')
-      if (unavailable()) throw new Error('审批期间蓝图状态已变化，请重新策划')
+      if (unavailable() || !matchesReviewedBlueprint(before, owner.treeProjection())) {
+        throw new Error('审批期间蓝图状态已变化，请重新策划')
+      }
     }
     if(isPureLeafMoveBatch(plan.commands)){
       const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)

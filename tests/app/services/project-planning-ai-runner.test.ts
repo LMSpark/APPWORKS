@@ -312,7 +312,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -344,11 +344,26 @@ describe('runProjectPlanningAiSession', () => {
     const review = vi.fn(async () => {
       expect(owner.load).not.toHaveBeenCalled()
       if (change === 'requeryDuringReview') owner.queryRevision++
+      if (change === 'sameNameDuringReview') {
+        current = {...current, children: [...current.children, {...original, nodeId: 'manual', source: {...source, rowid: 'manual'}}]}
+      }
+      if (change === 'sourceDuringReview') source.memo = '人工修改'
+      if (change === 'equivalentReview') {
+        current = {...current, children: [{...original, source: {memo: source.memo, name: source.name, conType: source.conType, prowid: source.prowid, SysId: source.SysId, rowid: source.rowid}}]}
+      }
       return change !== 'declined'
     })
     const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
       ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
       blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    if (change === 'sameNameDuringReview' || change === 'sourceDuringReview') {
+      await expect(run).rejects.toThrow('审批期间蓝图')
+      expect(review).toHaveBeenCalledOnce()
+      expect(owner.load).not.toHaveBeenCalled()
+      expect(owner.updateNodeData).not.toHaveBeenCalled()
+      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      return
+    }
     if (['missingReview', 'declined', 'requeryDuringReview'].includes(change)) {
       await expect(run).rejects.toThrow(change === 'requeryDuringReview' ? '策划输入已过期' : '未采纳')
       if (change !== 'missingReview') expect(review).toHaveBeenCalledWith(expect.objectContaining({
@@ -361,7 +376,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'name' || change === 'memo') {
+    if (change === 'name' || change === 'memo' || change === 'equivalentReview') {
       await run
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
     } else {

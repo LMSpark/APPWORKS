@@ -7,7 +7,7 @@
 import {computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
 import {useRoute} from 'vue-router'
 import type {PageTool} from '@spark-appworks/spark-project-model'
-import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
+import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
 import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
@@ -39,6 +39,8 @@ type FeaturePageRuntimeOptions = Readonly<{
   independentInitialReads?: boolean
   /** 主视图及各选项视图首次查询前写入的查询参数；每次装配时取值，抛错即入口失败。 */
   queryContext?: () => Readonly<Record<string, string>>
+  /** 每次装配由宿主按正式入口提供节点声明与输入，不从地址推断。 */
+  nodeInputs?: () => NonNullable<NativePageRuntimeIdentity['nodeInputs']>
   /** 明确选用本次原生导航的已验证工作 Plan。 */
   workingPlanRoute?: string
   /** 列表和详情可在首次读取前为自己的主视图声明投影或正式键过滤。 */
@@ -172,10 +174,15 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         throw new Error('工作 Plan 与当前原生入口不一致')
       }
       const context = options.queryContext?.()
+      const nodeInputs = options.nodeInputs?.()
+      if (nodeInputs && context && Object.keys(context).some(name => Object.hasOwn(nodeInputs.declarations, name))) {
+        throw new Error('共有查询参数不能覆盖节点声明')
+      }
       const tool = typeof options.tool === 'function' ? options.tool(nodeId) : options.tool
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
         scenarioIds: [scenarioId, ...peers],
+        ...(nodeInputs ? {nodeInputs} : {}),
         ...(peers.length > 0 ? {mainScenarioId: scenarioId} : {}),
         targetId: `${projectId}:${nodeId}`,
         loadScenario: id => loadLowcodeRuntimeScenario({projectId, scenarioId: id,

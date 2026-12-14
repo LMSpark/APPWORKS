@@ -15,6 +15,8 @@ export type NativePageRuntimeIdentity = Readonly<{
   deferredScenarioIds?: readonly string[]
   targetId?: string
   scenarioInputs?: PageRuntimeOptions['scenarioInputs']
+  /** 宿主核定的节点声明与实参，按声明分别交给页面和命名视图。 */
+  nodeInputs?: PageRuntimeOptions['nodeInputs']
   source?: PageRuntimeOptions['source']
   resolveSource?: PageRuntimeOptions['resolveSource']
 }>
@@ -30,7 +32,7 @@ export type NativePageRuntimeBinder = Readonly<{
   remove(): void
 }>
 
-function identityKey(input: NativePageRuntimeIdentity): string {
+function identityKey(input: NativePageRuntimeIdentity, call?: PageRuntime['call']): string {
   return JSON.stringify([
     input.tool?.pageId ?? input.pageId ?? null,
     [...input.scenarioIds],
@@ -38,6 +40,7 @@ function identityKey(input: NativePageRuntimeIdentity): string {
     input.deferredScenarioIds ? [...input.deferredScenarioIds] : null,
     input.targetId ?? null,
     input.scenarioInputs ?? null,
+    call?.pageInputs ?? null, call?.viewInputs ?? null,
     input.source ?? (input.resolveSource ? 'resolved-source' : null),
   ])
 }
@@ -64,12 +67,8 @@ export class NativePageRuntimeSession {
     const tool = input.tool
     const pageId = input.pageId
     if ((tool !== undefined) === (pageId !== undefined)) throw new Error('页面工具与系统页pageId必须二选一')
-    const key = identityKey(input)
-    const current = this.#runtime
-    if (tool === undefined && input.resolveSource === undefined && current
-      && !current.destroyed && this.#key === key) return current
-    this.release()
     const options = {
+      ...(input.nodeInputs === undefined ? {} : {nodeInputs: input.nodeInputs}),
       scenarioIds: input.scenarioIds,
       loadScenario: input.loadScenario,
       ...(input.mainScenarioId === undefined ? {} : {mainScenarioId: input.mainScenarioId}),
@@ -78,9 +77,20 @@ export class NativePageRuntimeSession {
       ...(input.source === undefined ? {} : {source: input.source}),
       ...(input.resolveSource === undefined ? {} : {resolveSource: input.resolveSource}),
     }
-    const runtime = tool !== undefined
+    const create = () => tool !== undefined
       ? new PageRuntime({...options, tool})
       : new PageRuntime({...options, pageId: pageId ?? ''})
+    // 实参先由 PageRuntime 校验并冻结，非法覆盖不能借已有实例跳过校验。
+    const checked = input.nodeInputs === undefined ? undefined : create()
+    const key = identityKey(input, checked?.call)
+    const current = this.#runtime
+    if (tool === undefined && input.resolveSource === undefined && current
+      && !current.destroyed && this.#key === key) {
+      checked?.dispose()
+      return current
+    }
+    const runtime = checked ?? create()
+    this.release()
     this.#runtime = runtime
     this.#key = key
     this.#binder?.provide(runtime)

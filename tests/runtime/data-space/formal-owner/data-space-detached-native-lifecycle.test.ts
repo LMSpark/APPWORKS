@@ -121,3 +121,42 @@ it.each([
     }
   } finally {release();if (!originalUnmounted) wrapper.unmount();await flushPromises();pool.reset()}
 })
+
+it.each(['valid','override','overlap'])('checks native node inputs before first query (%s)', async mode => {
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,view} = connectedView(http)
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  let feature!: ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup() {
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1', modelName:'Payroll', viewId:'list',
+      componentType:'native-input',title:'Payroll',
+      nodeInputs:()=>({declarations:{expanded:{type:'boolean',fixed:false},
+        recordKey:{type:'string',required:true,viewKey:'FORM-1@Payroll@list'}},
+        args:{recordKey:'ROW-1',...(mode === 'override' ? {expanded:true} : {})}}),
+      ...(mode === 'overlap' ? {queryContext:()=>({recordKey:'ROW-2'})} : {}),
+    })
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/native-input'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(`${path}?recordKey=ROW-2`)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    if (mode !== 'valid') {
+      expect(feature.ready.value).toBe(false)
+      expect(feature.error.value).toMatch(/nodeInputs|覆盖/)
+      expect(http.queryRequests).toHaveLength(0)
+      return
+    }
+    await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
+    expect(feature.session.runtime?.call.pageInputs).toEqual({expanded:false})
+    expect(view.queryContext).toMatchObject({recordKey:'ROW-1'})
+    expect(view.queryContext).not.toHaveProperty('expanded')
+    expect(ds.getView('Payroll','default')?.queryContext).not.toHaveProperty('recordKey')
+    expect(http.queryRequests).toHaveLength(1)
+    expect(JSON.stringify(http.queryRequests[0])).toContain('ROW-1')
+  } finally {wrapper.unmount(); ds.destroy()}
+})

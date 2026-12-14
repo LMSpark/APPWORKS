@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-15 第 411 批（04-01-03-03，正式联验 blocked）。现行 src、config 与服务合同未定位工单 X 的正式查询、Vue 分派登记和双企业绑定。已核[原生输入交接](04-02-01-runtime-inputs.md#验收标准)，仅有参数与本地首读证据。由[工单业务负责人](03-05-04-work-order.md#业务样本的实施边界)提供 X、两页适用版本与两家企业启用依据，服务方提供原资源、模型、范围、绑定版本、正式键与原次回执合同。恢复时核配置页触发行与分派页独立查询，B 持 A 引用查询前拒绝，A 只读零派发，B 一次办理按原键回读，核返回原调用和接单人独立接收。
+
 供给核对见[页面设计与形式选择](04-01-design.md#04-01-01)（[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[页面入口与交接](04-03-actions.md#04-03-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p06)分别留证。
 
 两个页面各自记录正式版本，后页按原引用重新查询。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

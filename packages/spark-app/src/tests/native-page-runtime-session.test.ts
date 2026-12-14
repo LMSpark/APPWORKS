@@ -97,3 +97,22 @@ describe('native PageRuntime session host', () => {
     expect(() => session.acquire({scenarioIds: ['META'], loadScenario: async id => data(id)})).toThrow('二选一')
   })
 })
+
+it('separates same-key native calls by declared source and rejects fixed overrides before reuse', async () => {
+  const session = new NativePageRuntimeSession()
+  sessions.push(session)
+  const open = (source:string, args:Record<string,string> = {}) => session.acquire({
+    pageId:'dispatch',targetId:'K',scenarioIds:['ORDERS'],loadScenario:async id => data(id),
+    nodeInputs:{declarations:{source:{type:'string',fixed:source},expanded:{type:'boolean',defaultValue:false}},args},
+  })
+  const first = open('A')
+  await first.load()
+  expect(first.call.pageInputs).toEqual({source:'A',expanded:false})
+  expect(open('A')).toBe(first)
+  expect(() => open('A',{source:'B'})).toThrow('nodeInputs')
+  expect(session.isCurrent(first)).toBe(true)
+  const next = open('B')
+  expect(first.destroyed).toBe(true)
+  expect(next.call.pageInputs).toEqual({source:'B',expanded:false})
+  expect(next.instanceId).not.toBe(first.instanceId)
+})

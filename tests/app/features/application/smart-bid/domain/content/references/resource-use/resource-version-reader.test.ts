@@ -18,10 +18,10 @@ it('shows only the requested original metadata and suppresses unauthorized prove
   const view=ds.getView('ResourceVersion','originalVersion'),history=ds.getView('ResourceVersion','versionHistory')
   if(!view||!history)throw Error('TEST_RESOURCE_VERSION_VIEW_REQUIRED')
   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
-  let hidden:string[]=[],originalId=row.id
+  let hidden:string[]=[],originalId=row.id,originalType=row.typeVersion
   view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
    identity:table.identity,scope:'version',readScope:()=> 'version',snapshot:table.applyResult({Result:{primaryKeyField:'id',
-    data:{Count:1,Items:[{...row,id:originalId,lingma_sys_params:{r:[],e:[],h:hidden,m:[],d:false}}]}}}),
+    data:{Count:1,Items:[{...row,id:originalId,typeVersion:originalType,lingma_sys_params:{r:[],e:[],h:hidden,m:[],d:false}}]}}}),
   })})
   const historyTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
   let historyCount=2
@@ -33,7 +33,8 @@ it('shows only the requested original metadata and suppresses unauthorized prove
   })})
   const runtime={resolveView:(key:string)=>key==='S@ResourceVersion@originalVersion'?view:
    key==='S@ResourceVersion@versionHistory'?history:undefined,generation:1,isLoaded:true,destroyed:false}
-  const page=createBidResourceVersionHost(runtime,{scenarioId:'S',resourceId:'RESOURCE',assertCurrent:()=>{}})
+  const binding={scenarioId:'S',resourceId:'RESOURCE',assertCurrent:()=>{}}
+  const page=createBidResourceVersionHost(runtime,binding)
   const signal=new AbortController().signal
   const historyResult=await page.invoke('bid.resources.readHistory',{},signal)
   expect(historyResult).toMatchObject({dataViewKey:'S@ResourceVersion@versionHistory',count:2})
@@ -49,6 +50,24 @@ it('shows only the requested original metadata and suppresses unauthorized prove
   await expect(loaded.readVersion(historyKey,historyRow)).resolves.toMatchObject({
    state:'READ',versionId:'VER-ID',attachmentCount:1,
   })
+  const readOriginal=vi.spyOn(view,'requestRefresh')
+  for(const selection of [{...historyRow},view.rows[0]]){
+   await expect(loaded.readVersion(historyKey,selection)).rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
+  }
+  expect(readOriginal).not.toHaveBeenCalled()
+  originalType='LICENSE-V4'
+  await expect(loaded.readVersion(historyKey,historyRow)).rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
+  originalType=row.typeVersion
+  binding.resourceId='OTHER'
+  await expect(loaded.readVersion(historyKey,historyRow)).rejects.toThrow('BID_RESOURCE_VERSION_STALE')
+  binding.resourceId='RESOURCE'
+  expect(readOriginal).toHaveBeenCalledTimes(1)
+  const pending=loaded.readVersion(historyKey,historyRow)
+  expect(readOriginal).toHaveBeenCalledTimes(2)
+  binding.scenarioId='OTHER'
+  await expect(pending).rejects.toThrow('BID_RESOURCE_VERSION_STALE')
+  binding.scenarioId='S'
+  readOriginal.mockRestore()
   await expect(historyResult.readVersion(historyKey,{...historyRow,version:'OTHER'}))
    .rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
   originalId='DIFFERENT-ID'

@@ -4,7 +4,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
-import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
+import {buildDataViewKey,type DataRow,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
@@ -51,7 +51,7 @@ async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[
  assertScope()
  if(!view.isCompleteResult())throw Error('BID_RESOURCE_HISTORY_INCOMPLETE')
  const assertResult=view.captureReadResult(),knownVersions=new Set<string>()
- const entries=new Map<string|number,Readonly<{version:string;id:string}>>()
+ const entries=new Map<string|number,Readonly<{row:DataRow;version:string;id:string;typeVersion:string}>>()
  const proofs=view.rows.map(row=>{
   const proof=view.captureReadRow(row,historyFields)
   const {id,version,typeVersion,createdAt}=row
@@ -59,7 +59,7 @@ async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[
   if(row['resourceId']!==resourceId||!identity(id)||!identity(version)||!identity(typeVersion)||!identity(createdAt)||
    !(identity(rowKey)||(typeof rowKey==='number'&&Number.isSafeInteger(rowKey)))||knownVersions.has(version)||entries.has(rowKey))throw Error(error)
   knownVersions.add(version)
-  entries.set(rowKey,Object.freeze({version,id}))
+  entries.set(rowKey,Object.freeze({row,version,id,typeVersion}))
   return proof
  })
  const assertCurrent=()=>{assertScope();assertResult();for(const proof of proofs)proof()}
@@ -67,11 +67,10 @@ async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[
  return Object.freeze({dataViewKey,count:proofs.length,assertCurrent,async readVersion(rowKey:string|number,selection:unknown){
   assertCurrent()
   const entry=entries.get(rowKey)
-  if(!entry||!isRecord(selection)||selection['resourceId']!==resourceId||selection['version']!==entry.version||
-   selection['id']!==entry.id)throw Error(error)
+  if(!entry||selection!==entry.row)throw Error(error)
   const result=await readVersion({...host,assertCurrent},{resourceId,version:entry.version})
   assertCurrent()
-  if(result.state==='READ'&&result.versionId!==entry.id)throw Error(error)
+  if(result.state==='READ'&&(result.versionId!==entry.id||result.typeVersion!==entry.typeVersion))throw Error(error)
   return result
  }})
 }
@@ -104,13 +103,13 @@ async function readVersion(host:Parameters<typeof readOriginalRegistrationView>[
 /** 受限于宿主提供的原资料身份，页面只提供待核版本。 */
 export function createBidResourceVersionHost<Runtime extends Pick<PageRuntime,'resolveView'|'generation'|'isLoaded'|'destroyed'>>(
  runtime:Runtime,host:Omit<Parameters<typeof readOriginalRegistrationView>[0],'runtime'>&Readonly<{resourceId:string}>){
- const {resourceId}=host
+ const {resourceId,scenarioId}=host
  return {runtime,assertCurrent:host.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input)||!identity(resourceId)||!identity(host.scenarioId))throw Error(error)
   const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    host.assertCurrent()
-   if(!current())throw Error('BID_RESOURCE_VERSION_STALE')
+   if(host.resourceId!==resourceId||host.scenarioId!==scenarioId||!current())throw Error('BID_RESOURCE_VERSION_STALE')
   }
   assertCurrent()
   if(name==='bid.resources.readHistory'&&Object.keys(input).length===0)return readHistory({...host,runtime,assertCurrent},resourceId)

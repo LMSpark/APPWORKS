@@ -88,6 +88,28 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 
 describe('runtime data set plan', () => {
   it.each([
+    {change: 'alias', fields: [{resourceFieldId: 'parentId', viewField: 'other'}]},
+    {change: 'resource', fields: [{resourceFieldId: 'hasChild', viewField: 'parentKey'}]},
+    {change: 'output', fields: [{resourceFieldId: 'parentId', viewField: 'parentKey', output: false}]},
+    {change: 'removed projection', fields: undefined},
+    {change: 'added column', fields: [{resourceFieldId: 'parentId', viewField: 'parentKey'}, {resourceField: 'hasChild'}]},
+  ])('requires a new plan after a working projection change ($change)', ({fields}) => {
+    const source = treePlanInput({fieldProjection: [{resourceFieldId: 'parentId', viewField: 'parentKey'}]})
+    const saved = buildRuntimeDataSetPlanText(source)
+    const plan = parseRuntimeDataSetPlanFile(saved)
+    const current = treePlanInput(fields ? {fieldProjection: fields} : {})
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan})).toThrow(/fieldProjection/)
+    const fresh = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(current))
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan: fresh})).not.toThrow()
+    const previous = DataSet.fromRuntimeDataSetPlan(saved)
+    try {
+      expect(previous.getView('Orders', 'branch')?.fieldProjection[0]).toMatchObject({
+        resourceFieldId: 'parentId', resourceField: 'parentId', viewField: 'parentKey', output: true,
+      })
+    } finally { previous.destroy() }
+  })
+
+  it.each([
     {reason: 'stale key', fieldProjection: [{resourceFieldId: 'gone', resourceField: 'id'}]},
     {reason: 'contradictory name', fieldProjection: [{resourceFieldId: 'parentId', resourceField: 'id'}]},
     {reason: 'missing name target', fieldProjection: [{resourceFieldId: 'id', resourceField: 'gone'}]},

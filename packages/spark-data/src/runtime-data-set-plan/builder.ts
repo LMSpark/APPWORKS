@@ -223,6 +223,42 @@ function resolveProjectionField(fields: readonly RuntimeDataSetPlanModelField[],
   return matched
 }
 
+/** 生成和发布预检按同一工作视图还原字段顺序、来源及输出设置。 */
+function projectedViewFields(input: Readonly<{
+  tableName: string; viewId: string; recordId: string; modelId: string
+  rawView: RuntimePlanRecord; fields: readonly RuntimeDataSetPlanModelField[]
+}>): RuntimeDataSetPlanViewField[] {
+  const {tableName, viewId, recordId, modelId, rawView, fields} = input
+  const viewFields: RuntimeDataSetPlanViewField[] = []
+  const projectionPath = `${tableName}.${viewId}.fieldProjection`
+  const projection = rawView['fieldProjection'] === undefined ? [] : rawView['fieldProjection']
+  if (!Array.isArray(projection) || !projection.every(isRecord)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}: 必须是字段对象数组`)
+  }
+  const projections: Array<{item: RuntimePlanRecord; matched: RuntimeDataSetPlanModelField; index: number}> = projection.length ? projection.map((item, index) => ({
+    item, matched: resolveProjectionField(fields, item, `${projectionPath}[${index}]`), index,
+  })) : fields.map((matched, index) => ({item: {}, matched, index}))
+  for (const {item, matched, index} of projections) {
+    if (uniquePlanField(fields, matched.name) !== matched) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}[${index}]: 保存后无法唯一定位模型字段`)
+    }
+    viewFields.push({
+      id: text(item['fieldId']) && item['fieldId'] !== matched.id
+        ? text(item['fieldId']) : stableViewFieldRecordId({tableName, viewId, field: matched, index}),
+      dataViewId: recordId, dataModelId: modelId,
+      name: matched.name, description: text(item['label']) || matched.description,
+      fieldType: text(item['type']) || matched.fieldType, isOutput: Object.hasOwn(item, 'output') ? flag(item['output']) : matched.isOutput,
+      asName: text(item['viewField']) || matched.asName,
+      orderType: item['sortDirection'] === 'desc' ? 'descending' : item['sortDirection'] === 'asc' ? 'ascending' : matched.orderType,
+      order: matched.order, group: number(item['group'] ?? matched.group), sort: number(item['sortOrder'] ?? index),
+      isPKey: Object.hasOwn(item, 'primaryKey') ? flag(item['primaryKey']) : matched.isPKey,
+      display: {kind: 'text', fromDataViewId: '', valueField: '', labelField: ''},
+      valueSource: 'model', sourceDataViewId: '', sourceModelId: '', sourceField: '',
+    })
+  }
+  return viewFields
+}
+
 function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: ReadonlyMap<string, RuntimeDataSetPlanModel>,
   modelFields: readonly RuntimeDataSetPlanModelField[]): Readonly<{
     views: RuntimeDataSetPlanView[]
@@ -286,11 +322,6 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
       const allFilters = [...scopeFilter ? [scopeFilter] : [], ...dependentFilters]
       const filter = allFilters.length === 0 ? '' : JSON.stringify(allFilters.length === 1 ? allFilters[0] : {Type: 'And', Filters: allFilters})
       const queryConfig = isRecord(rawView['queryConfig']) ? rawView['queryConfig'] : {}
-      const projectionPath = `${tableName}.${viewId}.fieldProjection`
-      const projection = rawView['fieldProjection'] === undefined ? [] : rawView['fieldProjection']
-      if (!Array.isArray(projection) || !projection.every(isRecord)) {
-        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}: 必须是字段对象数组`)
-      }
       views.push({
         ...(options ? {options} : {}),
         id: recordId, code: viewId, name: viewId, description: '',
@@ -304,27 +335,7 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
         page: typeof rawView['page'] === 'number' ? rawView['page'] : 1,
         pageSize: typeof rawView['pageSize'] === 'number' ? rawView['pageSize'] : 20,
       })
-      const projections: Array<{item: RuntimePlanRecord; matched: RuntimeDataSetPlanModelField; index: number}> = projection.length ? projection.map((item, index) => ({
-        item, matched: resolveProjectionField(fields, item, `${projectionPath}[${index}]`), index,
-      })) : fields.map((matched, index) => ({item: {}, matched, index}))
-      for (const {item, matched, index} of projections) {
-        if (uniquePlanField(fields, matched.name) !== matched) {
-          throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}[${index}]: 保存后无法唯一定位模型字段`)
-        }
-        viewFields.push({
-          id: text(item['fieldId']) && item['fieldId'] !== matched.id
-            ? text(item['fieldId']) : stableViewFieldRecordId({tableName, viewId, field: matched, index}),
-          dataViewId: recordId, dataModelId: modelId,
-          name: matched.name, description: text(item['label']) || matched.description,
-          fieldType: text(item['type']) || matched.fieldType, isOutput: Object.hasOwn(item, 'output') ? flag(item['output']) : matched.isOutput,
-          asName: text(item['viewField']) || matched.asName,
-          orderType: item['sortDirection'] === 'desc' ? 'descending' : item['sortDirection'] === 'asc' ? 'ascending' : matched.orderType,
-          order: matched.order, group: number(item['group'] ?? matched.group), sort: number(item['sortOrder'] ?? index),
-          isPKey: Object.hasOwn(item, 'primaryKey') ? flag(item['primaryKey']) : matched.isPKey,
-          display: {kind: 'text', fromDataViewId: '', valueField: '', labelField: ''},
-          valueSource: 'model', sourceDataViewId: '', sourceModelId: '', sourceField: '',
-        })
-      }
+      viewFields.push(...projectedViewFields({tableName, viewId, recordId, modelId, rawView, fields}))
     }
   }
   return {views, viewFields}
@@ -586,6 +597,19 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
         const matchedTree = assertPlanTreeView({view, viewIdentity, modelId, viewId, plan,
           ...(input.runtimeDataSet ? {runtimeDataSet: input.runtimeDataSet} : {})})
         if (matchedTree) matchedTreeViewIds.add(matchedTree.id)
+        const recordId = stableViewRecordId(tableName, viewId)
+        const published = plan.views.find(item => item.id === recordId && item.dataModelId === modelId)
+        if (published || view['fieldProjection'] !== undefined) {
+          const target = published ?? matchedTree
+          const expected = target && projectedViewFields({
+            tableName, viewId, recordId: target.id, modelId: target.dataModelId, rawView: view,
+            fields: plan.modelFields.filter(field => field.dataModelId === target.dataModelId),
+          })
+          const actual = plan.viewFields.filter(field => field.dataViewId === target?.id)
+          if (!expected || JSON.stringify(expected) !== JSON.stringify(actual)) {
+            throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.fieldProjection: ${viewIdentity} 发布字段与工作视图不一致`)
+          }
+        }
       }
       if (options) {
         const recordId = stableViewRecordId(tableName, viewId)

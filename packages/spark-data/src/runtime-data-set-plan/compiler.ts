@@ -156,7 +156,7 @@ function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanVi
     }
     return {
       fieldId: field.id, source: 'resource' as const, resourceFieldId: modelField.id,
-      resourceField: field.asName || field.name, viewField: field.asName || field.name,
+      resourceField: modelField.asName || modelField.name, viewField: field.asName || field.name,
       type: field.fieldType || 'string', label: field.description || field.asName || field.name,
       output: field.isOutput, sortOrder: field.sort,
       sortDirection: field.orderType === 'descending' ? 'desc' : field.orderType === 'ascending' ? 'asc' : null,

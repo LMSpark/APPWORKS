@@ -38,7 +38,7 @@ vi.mock('@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dat
 installDesignPageHooks()
 
 describe('native data-space design entry', () => {
-  // 完整来源替换包含预览、字段映射、批量保存、独立重开和视图切换；仅本集成用例使用10秒预算。
+  // 同一会话切换来源后继续查询，再用独立设计会话复核已保存的资源和业务行。
   it('switches a table to a database view through bound source controls and retains the session with its new native resource', async () => {
     const source = {type: 'databaseView' as const, id: 'NEXT', name: 'NewView', description: '视图来源', dbid: 'DB2', databaseName: 'new', providerId: ''}
     const field = {type: 'dataModel' as const, Name: 'rowid', description: 'ID', FieldType: 'varchar', IsPKey: 1, IsOutput: 1,
@@ -50,6 +50,7 @@ describe('native data-space design entry', () => {
           JoinType: '', ForeignKeyFields: '', JoinFilter: '', PId: ''}, fields: [field]})}})
     const {wrapper, instance} = await page()
     await select(wrapper, 'Orders')
+    const session = f.sessions[0]!
     const editor = wrapper.getComponent(DataSpaceModelSource)
     await openSourcePicker(editor); await chooseBound(editor, '来源类型', 'databaseView')
     await previewSource(editor, f.sessions[0]!.metadataDataSet)
@@ -57,11 +58,23 @@ describe('native data-space design entry', () => {
     await sourceButton(editor, 'replace-source').trigger('click'); await flushPromises()
     expect(instance.isDirty).toBe(false); expect(writes(f)).toHaveLength(1); expect(f.fileWrites).toHaveLength(0)
     expect(f.sessions).toHaveLength(1); expect(f.modelRow()).toMatchObject({Type: '数据库视图', Name: 'Orders', MetaName: 'NewView'})
-    const session = f.sessions[0]!
+    expect(f.sessions[0]).toBe(session)
     await session.loadDefinition()
     const view = resolveDataViewKey('A@Orders@shared', session.definitionDataSet!)!
     expect(view.dataTable?.resourceType).toBe('database-view')
     expect((await view.loadFromServer()).success).toBe(true); expect(view.rows[0]?.['rowid']).toBe('ORDER')
+    const reopened = await f.open('A')
+    expect(reopened).not.toBe(session)
+    await reopened.loadDefinition()
+    const independent = resolveDataViewKey('A@Orders@shared', reopened.definitionDataSet!)!
+    expect(independent).not.toBe(view)
+    expect(reopened.metadataDataSet.getView('Base_DataModel')!.rows.find(row => row['rowid'] === 'M1'))
+      .toMatchObject({Name: 'Orders', Type: '数据库视图', MetaName: source.name, DbId: source.dbid})
+    expect(independent.dataTable?.resourceType).toBe('database-view')
+    expect((await independent.loadFromServer()).success).toBe(true)
+    expect(independent.rows[0]?.['rowid']).toBe('ORDER')
+    expect(writes(f)).toHaveLength(1)
+    expect(f.fileWrites).toHaveLength(0)
   }, 10_000)
 
   it.each([false, true])('binds replacement deletion and new source parameters through standard views (parameter=%s)', async parameter => {

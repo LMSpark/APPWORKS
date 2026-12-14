@@ -374,14 +374,17 @@ function guardProjectPlanningBlueprint(
         throw new Error(`项目策划完整 DataView 计划字段未正式输出：${missingFields.map(([field]) => field).join(', ')}`)
       }
     }
+    const assertUnchangedTree = () => {
+      if (unavailable() || !matchesReviewedBlueprint(before, owner.treeProjection())) {
+        throw new Error('审批期间蓝图状态已变化或预检目标已改变，请重新策划')
+      }
+    }
     if (plan.commands.length && options.reviewBlueprintChanges) {
       const { projectId, rootNodeId, commands } = plan
       const accepted = await options.reviewBlueprintChanges({ projectId, rootNodeId, commands })
       if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
       options.assertPlanningInput?.('start')
-      if (unavailable() || !matchesReviewedBlueprint(before, owner.treeProjection())) {
-        throw new Error('审批期间蓝图状态已变化，请重新策划')
-      }
+      assertUnchangedTree()
     }
     if(isPureLeafMoveBatch(plan.commands)){
       const previousNodes=flatten(before),requestedNodes=flatten(plan.expectedTree)
@@ -497,8 +500,20 @@ function guardProjectPlanningBlueprint(
         throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
       }
       dataViewCommandStarted = true
-      if(updates.length===1){const update=updates[0];if(!update)throw new Error('项目策划更新计划缺少目标');await owner.load(update.nodeId);options.assertPlanningInput?.('stage');owner.updateNodeData(update)}
-      else if(prepared)owner.updateNodeDataBatch(prepared)
+      if (updates.length === 1) {
+        const update = updates[0]
+        if (!update) throw new Error('项目策划更新计划缺少目标')
+        // 正常选行也会递增工作区代次，按 DataView 的原查询证明区分选行与同键重查。
+        const verifyRead = owner.view.captureReadResult()
+        await owner.load(update.nodeId)
+        verifyRead()
+        options.assertPlanningInput?.('stage')
+        assertUnchangedTree()
+        owner.updateNodeData(update)
+      } else if (prepared) {
+        assertUnchangedTree()
+        owner.updateNodeDataBatch(prepared)
+      }
       else throw new Error('项目策划多节点更新缺少完整 DataView 预检结果')
       try {
         if(updates.length===1)await owner.saveSelectedNode()

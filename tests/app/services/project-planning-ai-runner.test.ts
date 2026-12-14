@@ -312,12 +312,13 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
     const node = tree.children[0]!
     const source = { rowid: 'orders', SysId: 'demo', prowid: tree.nodeId, name: '订单', memo: '订单页', conType: 'Navitem' }
+    let readGeneration = 1
     const original = { ...node, source }
     let current = { ...tree, children: [original] }
     const rename = ['name', 'staleName', 'otherMemo'].includes(change)
@@ -325,7 +326,15 @@ describe('runProjectPlanningAiSession', () => {
     const description = rename ? source.memo : '工单页'
     const owner = {
       queryRevision: 1, projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => current,
-      load: vi.fn(), updateNodeData: vi.fn(), view: { queryColumns: [] }, hasOutput: () => true,
+      load: vi.fn(async () => {
+        owner.queryRevision++
+        if (change === 'sourceDuringLoad') source.prowid = 'other'
+        if (change === 'queryDuringLoad') readGeneration++
+      }),
+      updateNodeData: vi.fn(), view: { queryColumns: [], captureReadResult: () => {
+        const read = readGeneration
+        return () => { if (read !== readGeneration) throw new Error('原查询已变化') }
+      } }, hasOutput: () => true,
       saveSelectedNode: vi.fn(async () => {
         const capability = {
           name: change === 'staleName' ? source.name : change === 'otherName' ? '并发改名' : name,
@@ -356,6 +365,13 @@ describe('runProjectPlanningAiSession', () => {
     const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
       ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
       blueprintDataView: owner as never, saveBlueprintAfterRun: true })
+    if (change === 'sourceDuringLoad' || change === 'queryDuringLoad') {
+      await expect(run).rejects.toThrow(change === 'queryDuringLoad' ? '原查询已变化' : '蓝图状态已变化')
+      expect(owner.load).toHaveBeenCalledOnce()
+      expect(owner.updateNodeData).not.toHaveBeenCalled()
+      expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      return
+    }
     if (change === 'sameNameDuringReview' || change === 'sourceDuringReview') {
       await expect(run).rejects.toThrow('审批期间蓝图')
       expect(review).toHaveBeenCalledOnce()

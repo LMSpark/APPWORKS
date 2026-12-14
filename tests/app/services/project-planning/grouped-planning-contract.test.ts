@@ -78,7 +78,7 @@ describe('projectPlanning formal node input', () => {
     expect(result.children[0]?.children?.[0]?.source['FunOrderValue']).toBe(0)
   })
 
-  it('commits two existing leaf name and memo updates as one DataView batch and verifies both readbacks', async () => {
+  it.each([false, true])('checks two leaf updates before staging and verifies both readbacks (changed during preflight %s)', async changed => {
     const projectId='APP-A'
     const first={nodeId:'first',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'First'},source:{rowid:'first',SysId:projectId,prowid:'root',name:'First',memo:'',conType:'Navitem'}}
     const second={nodeId:'second',parentNodeId:'root',projectId,kind:'page' as const,capability:{name:'Second'},source:{rowid:'second',SysId:projectId,prowid:'root',name:'Second',memo:'',conType:'Navitem'}}
@@ -92,6 +92,16 @@ describe('projectPlanning formal node input', () => {
       saveNodes:vi.fn(async()=>{}),preflightNodeDataBatch:vi.fn(async(updates:readonly typeof first[])=>updates.map((node,index)=>({nodeId:node.nodeId,key:node.nodeId,patch:{memo:`updated ${index+1}`},node})))}
     const facade=resolveProjectPlanningDomainRoot({getProjectPlanningEditor:()=>editor,blueprintDataView:owner as never},{moduleInstanceId:projectId} as never)
     const requested=[{...first,capability:{name:'First revised',description:'one'}},{...second,capability:{name:'Second revised',description:'two'}}]
+    if (changed) {
+      owner.preflightNodeDataBatch.mockImplementationOnce(async updates => {
+        second.source.prowid = 'another-parent'
+        return updates.map(node => ({nodeId: node.nodeId, key: node.nodeId, patch: {memo: 'updated'}, node}))
+      })
+      await expect(facade.replaceBlueprintChildren({children:requested})).rejects.toThrow('蓝图状态已变化')
+      expect(owner.updateNodeDataBatch).not.toHaveBeenCalled()
+      expect(owner.saveNodes).not.toHaveBeenCalled()
+      return
+    }
     const result=await Promise.resolve(facade.replaceBlueprintChildren({children:requested}))
     expect(owner.preflightNodeDataBatch).toHaveBeenCalledOnce()
     expect(owner.preflightNodeDataBatch.mock.calls[0]?.[0]).toMatchObject([
@@ -174,7 +184,7 @@ describe('projectPlanning formal node input', () => {
     const saveSelectedNode = vi.fn(async () => {
       current = { ...current, children: [{ ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'New description' }, source: { ...current.children[0]!.source, memo: 'New description' } }] }
     })
-    const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveSelectedNode, view: { queryColumns: [] }, hasOutput: () => true }
+    const owner = { projectId, hasTreeProjection: true, dirty: false, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveSelectedNode, view: { queryColumns: [], captureReadResult: () => vi.fn() }, hasOutput: () => true }
     const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
     const changed = { ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'New description' } }
 
@@ -198,7 +208,7 @@ describe('projectPlanning formal node input', () => {
     let staged = false
     const updateNodeData = vi.fn(() => { staged = true })
     const saveSelectedNode = vi.fn(async () => { throw new Error('receipt unknown') })
-    const owner = { projectId, hasTreeProjection: true, get dirty() { return staged }, get hasUnconfirmedSave() { return staged }, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveSelectedNode, view: { queryColumns: [] }, hasOutput: () => true }
+    const owner = { projectId, hasTreeProjection: true, get dirty() { return staged }, get hasUnconfirmedSave() { return staged }, treeProjection: () => current, load: vi.fn(async () => {}), updateNodeData, saveSelectedNode, view: { queryColumns: [], captureReadResult: () => vi.fn() }, hasOutput: () => true }
     const planningRoot = resolveProjectPlanningDomainRoot({ getProjectPlanningEditor: () => editor, blueprintDataView: owner as never }, { moduleInstanceId: projectId } as never)
     const originalTree = editor.project.blueprintTree
     const changed = { ...current.children[0]!, capability: { ...current.children[0]!.capability, description: 'Unknown description' } }

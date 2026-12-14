@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百七十三批（I-02，1 批）。** [审批后叶节点更新](plan-tree/03-02-03-02-ai-candidates.md#验收标准)三项异常改前失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 共 9 文件 440 项通过，spark-data 包 read-row-proof.test.ts 15 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，不能证明服务端并发控制。接续核混合新增更新和移动预检到暂存之间的变化。
+
 **2026-12-14 第三百七十二批（I-02，1 批）。** [候选审批](plan-tree/03-02-03-02-ai-candidates.md#验收标准)同查询版本两项异动改前均误报保存成功，定版拒绝，等价重建通过。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 共 9 文件 437 项通过。类型、定向 ESLint、AI 规则、大小及薄页门禁通过，既有薄页提示待审。仅核审批返回时本地正式投影，未跑全仓或实服，不能证明远端并发控制。接续核审批后至单行装载、批量预检结束之间的目标变化。
 
 **2026-12-14 第三百七十一批（I-02，1 批）。** [需求与候选](plan-tree/03-02-requirements.md#验收标准)改前选取五例失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 434 项通过，类型、定向 ESLint、AI 规则、文件大小及薄页门禁通过，既有薄页提示待审。未跑全仓或实服。文件与 AI 服务责任方须提供同次生成的引用、不可变正文版本及实际解析回执，以同引用换正文和独立重开核对。此前不签收附件版本追溯，不开放被拒绝的上传入口。接续核人工决定与原候选关联。

@@ -11,7 +11,7 @@
  * RendererButton.vue 直接消费此 composable，不再持有任何 action 层内部逻辑。
  */
 
-import { computed, inject, onActivated, onDeactivated, onScopeDispose, shallowRef, type ComputedRef } from 'vue'
+import { computed, inject, onActivated, onDeactivated, onScopeDispose, shallowRef, watch, type ComputedRef } from 'vue'
 import { FORM_ACTION_API } from '../../../data-views/RendererForm/types'
 import { Logger } from '@spark-appworks/spark-utils'
 import { mergeNodeBeforeRenderProps, resolveNodeBeforeRender } from '../../../../support/beforeRender.js'
@@ -86,6 +86,11 @@ export function useActionButtonRuntime(options: ActionButtonRuntimeOptions): Act
   onDeactivated(() => {activation.value = undefined})
   onActivated(() => {activation.value ??= Symbol()})
   onScopeDispose(() => {activation.value = undefined})
+  // 同一组件可换绑动作。换回同名命令也是新的一次绑定，文案变化则不影响原操作。
+  const bindingKeys = ['action', 'dataViewKey', 'command', 'resultMethod', 'resultDataViewKey']
+  watch(bindingKeys.map(key => () => getActionProps(currentNode.value)[key]), () => {
+    if (activation.value) activation.value = Symbol()
+  }, {flush: 'sync'})
   function actionScope(): ActionExecutionScope {
     const row = resolveScopedRow()
     const scope: ActionExecutionScope = {}

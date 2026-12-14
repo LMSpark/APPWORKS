@@ -111,11 +111,12 @@ it.each([false,true])('rejects retained click listeners after page disposal, loc
  expect(f.click).not.toHaveBeenCalled()
 })
 
-it.each([false,true])('keeps a dispatched command but reports its result only to a live page, disposed=%s',async disposed=>{
+it.each(['live','disposed','command','roundtrip','label'])('keeps dispatched results on the initiating button binding (%s)',async mode=>{
  useRealButton()
  let finish!:()=>void
  const pending=new Promise<void>(resolve=>{finish=resolve})
  const invoke=vi.fn(()=>pending),showMessage=vi.fn()
+ const command=ref('ticket.run'),label=ref('Run')
  const runtime=new PageRuntime({pageId:'command',scenarioIds:[],loadScenario:vi.fn()})
  await runtime.load()
  const Host=defineComponent({setup(){
@@ -123,22 +124,39 @@ it.each([false,true])('keeps a dispatched command but reports its result only to
   sparkProvide(PAGE_RUNTIME,runtime)
   sparkProvide(PAGE_SERVICE,{...createTestPageService(),showMessage})
   sparkProvide(PAGE_HOST_COMMAND,invoke)
-  return()=>h(RendererButton,{label:'Run',action:'host-command',command:'ticket.run',successMessage:'完成'})
+  return()=>h(RendererButton,{label:label.value,action:'host-command',command:command.value,successMessage:'完成'})
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
  try {
-  wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
+  const button=wrapper.getComponent({name:'ElButton'})
+  const listener:unknown=button.vm.$.vnode.props?.['onClick']
+  if(typeof listener!=='function')throw Error('missing command listener')
+  button.vm.$emit('click',new MouseEvent('click'))
   await flushPromises()
   expect(invoke).toHaveBeenCalledTimes(1)
-  if(disposed)runtime.dispose()
+  const rebound=mode==='command'||mode==='roundtrip'
+  if(mode==='disposed')runtime.dispose()
+  if(mode==='label')label.value='Running'
+  if(rebound){
+   command.value='ticket.close'
+   await flushPromises()
+   if(mode==='roundtrip')command.value='ticket.run'
+  }
+  await flushPromises()
   finish()
   await flushPromises()
-  expect(showMessage).toHaveBeenCalledTimes(disposed?0:1)
-  if(disposed){
-   wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
-   await flushPromises()
+  expect(showMessage).toHaveBeenCalledTimes(rebound||mode==='disposed'?0:1)
+  if(rebound||mode==='disposed'){
+   await listener(new MouseEvent('click'))
+   expect(invoke).toHaveBeenCalledTimes(1)
   }
-  expect(invoke).toHaveBeenCalledTimes(1)
+  if(rebound){
+   await wrapper.get('button').trigger('click')
+   await flushPromises()
+   expect(invoke).toHaveBeenCalledTimes(2)
+   expect(invoke).toHaveBeenLastCalledWith(command.value,undefined)
+   expect(showMessage).toHaveBeenCalledOnce()
+  }
  } finally {finish();wrapper.unmount();runtime.dispose()}
 })
 

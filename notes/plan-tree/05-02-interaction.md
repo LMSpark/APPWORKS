@@ -45,13 +45,15 @@
 
 ## 验收标准
 
+2026-12-15 第 437 批（05-02-04，本地验证）。[按钮动作绑定](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L85-L93)更换动作、视图键、命令、结果方法或结果视图键时使旧监听及原次界面反馈失效。[宿主命令验证](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114-L160)切换命令及切换后恢复原名，已发命令各执行一次，旧结果不提示成功，旧监听不能重发，新点击可办理。只改文案仍接收原次反馈。未验实服。
+
 2026-12-15 第 436 批（05-02-03，本地验证）。[多选事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L620-L635)在异步取消后复核原视图、可见范围、原选择和事件次序，仅对仍有效的操作按视图恢复复选框。[真实勾选](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L112-L134)使用无主键行，按本页搜索隐藏已选项后，分别取消勾选和取消撤选。原集合及可见勾选保持一致，业务回调各一次。未验实服跨页选择。
 
 2026-12-15 第 434 批（05-02-01，本地验证）。[附加视图复查](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L360-L376)逐次查询零、false、空串、null 和恢复值，前两项显示原值，两类空值显示占位。读许可变为脱敏、隐藏后分别显示掩码和占位，页面 HTML 不含原文，主视图仍显示 B 的结果。未验实服。
 
 2026-12-14 第 346 批（05-02-04，本地验证）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L849)对原视图待核的异常及失败提示核验原提交，缺少明细回执也不续接成功动作。部分完成列已确认数和编辑、保存失败数；新增行权限回读失败保留单独反馈。[恢复用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L155)含模拟缺回执和明确失败；文件来源夹具丢回执后标准按钮再次操作仅一次写入。未验实服。
 
-2026-12-14 第 345 批（05-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L230)按激活期接收点击，停用后旧监听器失效，重新激活只接受新点击。异步等待显示加载并阻止重复触发，结束后恢复；不推定业务成功。[回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L145)与[确认原行](../../tests/ui/component/zero-code-events.test.ts#L922)分别验证重开与确认期间换行、换键、切域。未验实服。
+2026-12-14 第 345 批（05-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L230)按激活期接收点击，停用后旧监听器失效，重新激活只接受新点击。异步等待显示加载并阻止重复触发，结束后恢复；不推定业务成功。[回调](../../tests/ui/renderer/layout/button-row-callback.test.ts#L163)与[确认原行](../../tests/ui/component/zero-code-events.test.ts#L922)分别验证重开与确认期间换行、换键、切域。未验实服。
 
 2026-12-14 第 344 批（05-02-03，本地验证）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L550)按展示行集合与绑定代次接收事件，禁用、准备、加载及失败期间拦截行点击、当前行和多选变化，异步返回再核。[翻页回归](../../tests/ui/renderer/pagination/unknown-total.test.ts#L36)覆盖禁用、在途、失败及旧页迟到空选择，新页正常选择保持。未验实服。
 

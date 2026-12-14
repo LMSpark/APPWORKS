@@ -596,7 +596,7 @@ it('does not submit a default application when a newer navigation is still on th
   expect(state.messages).toEqual([])
 })
 
-it.each(['changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
+it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
   'unknown-next-login','unknown-next-hidden','unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
@@ -607,7 +607,7 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
+  const clearing = ['rebind-login', 'clear-login', 'rebind-during-login'].includes(mode) || mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}'
     : mode === 'explicit-empty-config' ? null : '{}'}]
   function bindCatalog() {
@@ -679,6 +679,27 @@ it.each(['changed-landing-target','changed-reference-target','stale-dispatch-que
       expect(config.applicationId).toBe('')
       await config.save('APP-A')
       expect(config.applicationId).toBe('APP-A')
+      expect(backend.saves).toHaveLength(1)
+    } else if (mode === 'rebind-login' || mode === 'clear-login' || mode === 'rebind-during-login') {
+      const clear = mode === 'clear-login'
+      await config.save(clear ? null : 'APP-A', 'APP-REMOVED')
+      const stored = backend.records[model]?.[0]?.['ent_config']
+      if (typeof stored !== 'string') throw Error('缺少持久化配置')
+      expect(JSON.parse(stored)).toEqual(clear ? {registerAudit: false} : {registerAudit: false, defaultApplicationId: 'APP-A'})
+      config.destroy()
+      state.sessionRevision++
+      const next = bindCatalog()
+      const before = backend.reads.length
+      if (mode === 'rebind-during-login') navigationState.beforeVerify = () => {
+        backend.records[model] = [{rowid: id, ent_config: '{"defaultApplicationId":"APP-B","registerAudit":false}'}]
+      }
+      const {router} = await land()
+      expect(next.ds).not.toBe(ds)
+      expect(next.ds.destroyed).toBe(true)
+      expect(backend.reads).toHaveLength(before + (clear ? 1 : 2))
+      expect(router.currentRoute.value.path).toBe(mode === 'rebind-login' ? '/apps/APP-A/home' : catalogPath)
+      if (mode === 'rebind-during-login') expect(navigationState.verifyFailure).toContain('默认项目已变更')
+      expect(state.messages).toEqual(clear ? ['info:企业未设置默认应用，已进入应用列表'] : [])
       expect(backend.saves).toHaveLength(1)
     } else if (clearing) {
       const persisted = backend.records[model]?.[0]

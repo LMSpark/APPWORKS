@@ -53,6 +53,9 @@ export type ProjectPlanningAiRunEvents = Readonly<{
 
 /** 原轮次的生成材料与待采纳差异一并交给审核人，引用不代表附件正文版本。 */
 type PlanningReview = Parameters<ReviewBlueprintChanges>[0] & Readonly<{
+  requestId: string
+  candidateId: string
+  definitionSource: WorkflowDefinitionSource
   planningInput: ProjectPlanningAgentInput
   userMessage: string
 }>
@@ -83,6 +86,9 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
 
 /** Project Planning Ai Run Result 的返回结果。 */
 export type ProjectPlanningAiRunResult = Readonly<{
+  /** 本地运行和实际进入写入阶段的候选标识，独立于正式应用版本。 */
+  requestId: string
+  candidateId?: string
   /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
   definitionSource: WorkflowDefinitionSource
   /** 本次运行是否观察到至少一次 tool call。 */
@@ -134,6 +140,10 @@ export async function runProjectPlanningAiSession(
     }])),
   }
   const session = { aborted: false }
+  const requestId = crypto.randomUUID()
+  const accepted = new WeakMap<PlanningReview['commands'], string>()
+  const commandState: { started: boolean; candidateId?: string } = { started: false }
+  const origin = () => ({requestId, ...(commandState.candidateId ? {candidateId: commandState.candidateId} : {})})
   let deliveryConflict: Error | undefined
   const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback): void => {
     if (deliveryConflict) throw deliveryConflict
@@ -146,7 +156,7 @@ export async function runProjectPlanningAiSession(
       if (phase === 'confirmed') {
         const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'
         deliveryConflict = createAiDeliveryFailureError(message, {
-          mode: 'manual', status: 'failed', message,
+          ...origin(), mode: 'manual', status: 'failed', message,
           artifacts: [{ kind: 'project-blueprint', name: 'project-blueprint', status: 'saved' }],
         })
         throw deliveryConflict
@@ -160,12 +170,20 @@ export async function runProjectPlanningAiSession(
     projectId: string
     result: ReturnType<ProjectBlueprint['completeProjectPlanning']>
   }> | undefined
-  const commandState = { started: false }
+
   let dataViewRepeatedWriteRejected = false
   const {host: projectPlanningHost, source: definitionSource} = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
     assertPlanningInput,
-    reviewBlueprintChanges: change => command.reviewBlueprintChanges?.({...change, planningInput, userMessage}) ?? Promise.resolve(false),
+    reviewBlueprintChanges: async change => {
+      const candidateId = crypto.randomUUID()
+      const decision = await command.reviewBlueprintChanges?.({
+        ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
+      })
+      if (decision !== true) return false
+      accepted.set(change.commands, candidateId)
+      return true
+    },
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {
@@ -184,10 +202,14 @@ export async function runProjectPlanningAiSession(
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
       dataViewBlueprintSaved = true
     },
-    tryBeginDataViewBlueprintWrite: (writeProjectId) => {
+    tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
       if (commandState.started) return false
       assertPlanningInput('stage')
+      const candidateId = accepted.get(commands)
+      if (candidateId === undefined) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
+      accepted.delete(commands)
+      commandState.candidateId = candidateId
       commandState.started = true
       return true
     },
@@ -215,6 +237,7 @@ export async function runProjectPlanningAiSession(
   const outcome = await adapter.run({
     host: projectPlanningHost,
     alias: PROJECT_PLANNING_MODULE_ID,
+    runId: requestId,
     input,
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
     onAbort: reason => {
@@ -250,7 +273,7 @@ export async function runProjectPlanningAiSession(
     receiptUnknown,
     dataViewBlueprintRepeatRejected: dataViewRepeatedWriteRejected,
   }
-  const deliveryResult = await delivery.save(deliveryContext)
+  const deliveryResult = {...await delivery.save(deliveryContext), ...origin()}
   await delivery.trace(deliveryContext, deliveryResult)
   if (typeof outcome === 'object') {
     const message = deliveryResult.status === 'saved'
@@ -272,6 +295,7 @@ export async function runProjectPlanningAiSession(
   }
 
   return {
+    ...origin(),
     definitionSource,
     sawToolCall,
     input,

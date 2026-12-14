@@ -20,6 +20,8 @@ export type AiDeliveryArtifact = Readonly<{
 /** Agent Run 结束后的交付回执，包含模式、状态与产物列表。 */
 export type AiDeliveryResult = Readonly<{
   requestId?: string
+  /** 本地获得人工许可并进入写入阶段的候选，不能替代正式提交键。 */
+  candidateId?: string
   pageId?: string
   /** 页面 AI 交付对应的蓝图入口 */
   nodeId?: string

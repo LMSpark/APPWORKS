@@ -211,6 +211,8 @@ describe('项目策划附件与人工采纳', () => {
         const review = command.reviewBlueprintChanges?.({
           projectId: 'APP-A', rootNodeId: 'root',
           userMessage: '本次生成指令',
+          requestId: 'planning-request', candidateId: 'candidate-one',
+          definitionSource: {directoryKey:'planning', workflowId:'plan', designId:'plan', designSchema:1, sha256:'planning-original'},
           planningInput: {projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '原始工单要求', planningAttachmentRef: 'original.docx',
             blueprintNodes: [{nodeId: 'orders', title: '工单', kind: 'page', requirement: '原节点需求', planningAttachmentRef: 'node.docx'}]},
           commands: [{ kind: 'update', nodeId: 'orders', parentNodeId: 'root', depth: 1, siblingIndex: 0,
@@ -243,7 +245,7 @@ describe('项目策划附件与人工采纳', () => {
         command.editor.project.replaceProjectInfo({description: '保留最新分派规则'})
       }
       return {
-        input,
+        input, requestId: 'planning-request',
         definitionSource: {directoryKey:'planning', workflowId:'plan', designId:'plan', designSchema:1, sha256:'planning-original'},
         savedBlueprint: mode === 'attachmentSaved' || mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
       }
@@ -288,6 +290,11 @@ describe('项目策划附件与人工采纳', () => {
         expect(reviewPreview).toContain('最后一项要求')
         expect(reviewPreview).toContain('original.docx')
         expect(reviewPreview).toContain('本次生成指令')
+        expect(reviewPreview).toContain('planning-request')
+        expect(reviewPreview).toContain('candidate-one')
+        expect(reviewPreview).toContain('planning-original')
+        expect(state.statusMessages.value.some(item => item.text.includes('candidate-one') &&
+          item.text.includes(mode === 'acceptPlan' ? '接受' : '拒绝'))).toBe(true)
         expect(reviewPreview).toContain('原始工单要求')
         expect(reviewPreview).toContain('原节点需求')
         expect(reviewPreview).toContain('node.docx')

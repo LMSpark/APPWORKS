@@ -475,15 +475,19 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         editor: workspace,
         isPlanningCurrent: matchesRequest,
         blueprintDataView: planningDataView,
-        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage }) => {
+        reviewBlueprintChanges: async ({ projectId, rootNodeId, commands, planningInput, userMessage, requestId, candidateId, definitionSource }) => {
           const hasAttachment = planningInput.planningAttachmentRef !== undefined || planningInput.blueprintNodes.some(node => node.planningAttachmentRef !== undefined)
           const decision = await approvals.beforeFunctionCall({
             moduleId: 'projectPlanning', moduleInstanceId: projectId,
-            instanceId: String(runRevision), toolName: BLUEPRINT_REVIEW,
-            args: { projectId, rootNodeId, userMessage, planningInput,
+            instanceId: candidateId, toolName: BLUEPRINT_REVIEW,
+            args: { projectId, rootNodeId, requestId, candidateId, definitionSource: {...definitionSource}, userMessage, planningInput,
               ...(hasAttachment ? { attachmentEvidence: '附件正文版本未核验，请核对原材料后决定是否采纳' } : {}),
               commands: commands.map(item => ({ ...item, fields: { ...item.fields } })) },
           })
+          if (approvals.valid()) {
+            const action = decision.status === 'allow' ? '接受' : decision.status === 'abort' ? '中止' : '拒绝'
+            options.addStatus(`应用 ${projectId} · 本地请求 ${requestId} · ${action}候选 ${candidateId}，尚未确认保存`, 'info')
+          }
           return decision.status === 'allow'
         },
         adapter: options.projectPlanningAdapter,
@@ -501,7 +505,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (!isPlanningCurrent()) return
       const reportResult = (message: string, type: 'success' | 'warning') => {
         const source = describeWorkflowSource(result.definitionSource)
-        reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · ${source}`, type)
+        const candidate = result.candidateId ? ` · 候选 ${result.candidateId}` : ''
+        reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · 请求 ${result.requestId}${candidate} · ${source}`, type)
       }
       // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
       if (!matchesRequest()) {

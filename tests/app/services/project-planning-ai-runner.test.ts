@@ -312,7 +312,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -347,10 +347,16 @@ describe('runProjectPlanningAiSession', () => {
       const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
       if (!activation) throw new Error('缺少策划宿主')
       const facade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      if (change === 'declineThenAccept') {
+        await expect(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
+        expect(owner.saveSelectedNode).not.toHaveBeenCalled()
+      }
       await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] }))
       return createRunResult()
     })
-    const review = vi.fn(async () => {
+    const reviews: Array<{requestId:string; candidateId:string}> = []
+    const review = vi.fn(async (item: {requestId:string; candidateId:string}) => {
+      reviews.push(item)
       expect(owner.load).not.toHaveBeenCalled()
       if (change === 'requeryDuringReview') owner.queryRevision++
       if (change === 'sameNameDuringReview') {
@@ -360,7 +366,7 @@ describe('runProjectPlanningAiSession', () => {
       if (change === 'equivalentReview') {
         current = {...current, children: [{...original, source: {memo: source.memo, name: source.name, conType: source.conType, prowid: source.prowid, SysId: source.SysId, rowid: source.rowid}}]}
       }
-      return change !== 'declined'
+      return change !== 'declined' && (change !== 'declineThenAccept' || reviews.length > 1)
     })
     const run = runProjectPlanningAiSession({ adapter: createAiRunAdapter(), editor,
       ...(change === 'missingReview' ? {} : { reviewBlueprintChanges: review }),
@@ -392,8 +398,19 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'name' || change === 'memo' || change === 'equivalentReview') {
-      await run
+    if (change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
+      const result = await run
+      expect(result.requestId).toBeTruthy()
+      expect(result.candidateId).toBeTruthy()
+      expect(result.candidateId).not.toBe(result.requestId)
+      expect(reviews.at(-1)).toMatchObject({ requestId: result.requestId, candidateId: result.candidateId, definitionSource: { sha256: 'planning-original' } })
+      if (change === 'declineThenAccept') {
+        expect(reviews).toHaveLength(2)
+        expect(reviews[0]?.requestId).toBe(result.requestId)
+        expect(reviews[0]?.candidateId).toBeTruthy()
+        expect(reviews[0]?.candidateId).not.toBe(result.candidateId)
+        expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
+      }
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
     } else {
       await expect(run).rejects.toMatchObject({
@@ -578,7 +595,7 @@ describe('runProjectPlanningAiSession', () => {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({
         cause: {message: 'AI 后续步骤失败'},
-        __sparkAiDeliveryExtras: {delivery: {status:'failed', artifacts:[{status:'saved'}]}},
+        __sparkAiDeliveryExtras: {delivery: {requestId:expect.any(String), candidateId:expect.any(String), status:'failed', artifacts:[{status:'saved'}]}},
       })
       expect(owner.addChildNode).toHaveBeenCalledOnce()
       return

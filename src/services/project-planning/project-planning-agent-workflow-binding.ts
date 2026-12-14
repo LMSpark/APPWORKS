@@ -125,7 +125,7 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   /** AI 运行器提供逐批人工采纳入口。 */
   reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */
-  tryBeginDataViewBlueprintWrite?: (projectId: string) => boolean
+  tryBeginDataViewBlueprintWrite?: (projectId: string, commands: ProjectBlueprintReplacementPlan['commands']) => boolean
   /** 后续写入尝试被拒绝时通知当前 run，使 delivery 返回失败/部分完成。 */
   onRepeatedDataViewBlueprintWrite?: (projectId: string) => void
   /** Node/E2E 可注入非 Worker knowledge provider；浏览器生产默认使用 Worker provider。 */
@@ -390,7 +390,7 @@ function guardProjectPlanningBlueprint(
     const afterCreate = () => options.assertPlanningInput?.('stage')
     const beginReviewedBatch = (): boolean => {
       assertUnchangedTree()
-      if (options.tryBeginDataViewBlueprintWrite?.(project.projectId) === false) {
+      if (options.tryBeginDataViewBlueprintWrite?.(project.projectId, plan.commands) === false) {
         options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
         return false
       }
@@ -501,7 +501,7 @@ function guardProjectPlanningBlueprint(
         if((previous.children?.length??0)!==0||previous.parentNodeId!==update.parentNodeId||requested.parentNodeId!==previous.parentNodeId)throw new Error('当前 DataView 仅允许对原树现存叶节点同父更新正式 name/memo 字段')
       }
       const prepared=updates.length>1?await owner.preflightNodeDataBatch(updates):undefined
-      if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId)) {
+      if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId, plan.commands)) {
         options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
         throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
       }
@@ -586,7 +586,7 @@ function guardProjectPlanningBlueprint(
         .filter(([field]) => field !== 'prowid' && owner.hasOutput(field)))
       return {nodeId: command.nodeId, parentNodeId, fields}
     })
-    if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId)) {
+    if (options.tryBeginDataViewBlueprintWrite !== undefined && !options.tryBeginDataViewBlueprintWrite(project.projectId, plan.commands)) {
       options.onRepeatedDataViewBlueprintWrite?.(project.projectId)
       throw new Error('one DataView command per AI run is allowed; the additional blueprint plan change was rejected after the first DataView command started')
     }

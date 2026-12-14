@@ -862,7 +862,7 @@ describe('lowcode page publication resolver', () => {
       } finally {dynamic.disposePageRuntimes()}
     })
 
-    it.each(['grant withdrawn', 'new publication', 'title edited'] as const)(
+    it.each(['grant withdrawn', 'new publication', 'title edited', 'tenant switched'] as const)(
       'rechecks the original publication before exposing fully assembled shared scenarios when %s', async change => {
         const projectId = 'APP-SHARED-COLD', target = 'cfg:TOOL?additionalScenarioIds=COMPANION'
         const scenes = ['SCENE', 'COMPANION']
@@ -892,14 +892,17 @@ describe('lowcode page publication resolver', () => {
         const router = createRouter({history:createMemoryHistory(), routes:[]})
         const assembled: DataSet[] = []
         let start = () => {}, release = () => {}
+        const tenants: string[] = []
         const started = new Promise<void>(resolve => {start = resolve})
         const gate = new Promise<void>(resolve => {release = resolve})
         const dynamic = createDynamicRouter({router, pageComponent:defineComponent({render:() => null}), applicationPathPrefix:'/apps/:projectId',
           loadNavigation:async () => navigation, resolvePageNavigationReceipt: command => resolveLowcodePageNavigationReceipt(command, readFiles),
+          readNavigationScope: () => ({projectId, scopeKey: lowcodeApi.readRequestScope().token}),
           async loadScenario(command) {
             expect(command.dataset?.text).toBe(manifest.dataset?.find(item => item.scenarioId === command.scenarioId)?.text)
             const data = DataSet.fromJson({scenarioId:command.scenarioId, tables:{}})
             assembled.push(data)
+            tenants.push(lowcodeApi.readRequestScope().headers['tenant-id'] ?? '')
             if (command.scenarioId === 'COMPANION') {start(); await gate}
             return data
           }})
@@ -912,10 +915,39 @@ describe('lowcode page publication resolver', () => {
           await Promise.race([started, loading.then(() => {throw Error('应等待原共享场景装配')})])
           expect(runtime.isLoaded).toBe(false)
           if (change === 'grant withdrawn') grant.mockResolvedValue({items:[], contexts:[]})
+          if (change === 'tenant switched') {
+            const session = lowcodeApi.session.get()
+            if (!session) throw Error('缺少企业 A 会话')
+            lowcodeApi.session.save({...session,
+              identity: {...session.identity, enterpriseId: 'B', enterpriseShortName: 'tenant-b'},
+              enterprise: {...session.enterprise, id: 'B', shortName: 'tenant-b', name: 'B', code: 'B', shortCode: 'B'}})
+            expect(dynamic.getPageRuntime(router.currentRoute.value)).toBeUndefined()
+          }
           if (change === 'new publication') records.mockResolvedValue([{...original, source:{VersionId:'r=2;s=2;t=2;m=2'}}])
           if (change === 'title edited') records.mockResolvedValue([{...original, navigation:{...original.navigation, title:'新标题'}}])
           release()
           const [result] = await settled
+          if (change === 'tenant switched') {
+            expect(result?.status).toBe('rejected')
+            expect(runtime.isLoaded).toBe(false)
+            expect(assembled.map(data => data.destroyed)).toEqual([true, true])
+            const selection = runtimeSpace.readLowcodeExecutionProject()
+            dynamic.assertPageRuntimesClean()
+            dynamic.resetSystemPageInstances()
+            dynamic.disposePageRuntimes()
+            await dynamic.refreshRoutes(selection)
+            await router.replace({path: router.currentRoute.value.path, query: router.currentRoute.value.query, force: true})
+            const reopened = dynamic.getPageRuntime(router.currentRoute.value)
+            if (!reopened) throw Error('缺少企业 B 页面实例')
+            expect(reopened).not.toBe(runtime)
+            await reopened.load()
+            expect(tenants).toEqual(['tenant', 'tenant', 'tenant-b', 'tenant-b'])
+            expect(reopened.getDataSet('SCENE')).toBe(assembled[2])
+            expect(reopened.getDataSet('COMPANION')).toBe(assembled[3])
+            expect(download).toHaveBeenCalledTimes(2)
+            expect(readFiles).toHaveBeenCalledTimes(2)
+            return
+          }
           if (change === 'title edited') {
             expect(result?.status).toBe('fulfilled')
             expect(runtime.isLoaded).toBe(true)

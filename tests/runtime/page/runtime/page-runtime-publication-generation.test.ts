@@ -497,3 +497,38 @@ it('transfers a valid home once and leaves disposal to its new owner', async () 
   expect(reopened.instanceId).not.toBe(active.instanceId)
   pool.invalidatePageRuntimes()
 })
+
+it.each(['distinct','duplicate','disabled parent','late'])('requires a unique page node across branches: %s',async mode=>{
+  const node={id:'NODE',title:'Tool',path:'/tool',blueprintScenarioId:'SCENE',tool:{projectId:'APP',pageId:'TOOL'}}
+  const tree=(id:string)=>({projectId:'APP',title:'App',childPlacement:'header' as const,items:[
+    node,{id:'GROUP',title:'Group',disabled:mode==='disabled parent',children:[
+      {...node,id,path:'/other?scenarioInputs=%7B%22SCENE%22%3A%7B%22id%22%3A2%7D%7D'},
+    ]},
+  ]})
+  const navigation=tree(mode==='distinct'||mode==='late'?'OTHER':'NODE')
+  const publication=await proof('release-1',()=>{})
+  const receipt=vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+    .mockResolvedValue({state:'READY',publication,files,assertCurrent(){}})
+  const load=vi.fn(async()=>SparkData.createDataSet({dataSetName:'Scene',scenarioId:'SCENE',tables:{}}))
+  const opening=openTool({readNavTree:()=>navigation,resolvePageNavigationReceipt:receipt,loadScenario:load})
+  if(mode==='duplicate'||mode==='disabled parent'){
+    await expect(opening).rejects.toThrow('缺少配置页调用')
+    expect(receipt).not.toHaveBeenCalled()
+    expect(load).not.toHaveBeenCalled()
+    return
+  }
+  const {pool,route,runtime}=await opening
+  try{
+    await runtime.load()
+    expect(pool.getPageRuntime(route)).toBe(runtime)
+    expect(receipt).toHaveBeenCalledOnce()
+    expect(load).toHaveBeenCalledOnce()
+    if(mode==='late'){
+      const original=runtime.getDataSet('SCENE')!
+      pool.acceptApplicationNavigation(tree('NODE'))
+      pool.acceptApplicationNavigation(navigation)
+      expect(pool.getPageRuntime(route)).toBeUndefined()
+      expect(()=>original.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
+    }
+  }finally{runtime.dispose()}
+})

@@ -364,13 +364,22 @@ export class PageRuntimePool {
     let conflictGeneration: number | undefined
     const routeFullPath = route.fullPath
     const findNode = (nodes: readonly RuntimeNavigationItem[]): RuntimeNavigationItem | undefined => {
-      for (const node of nodes) {
-        if (node.disabled) continue
-        if (node.id === route.meta['nodeId']) return node
-        const match = findNode(node.children ?? [])
-        if (match) return match
+      // 禁用只决定能否进入，不消除同一节点身份的歧义。不同节点仍可复用同一工具。
+      let found: RuntimeNavigationItem | undefined
+      let count = 0
+      const visit = (items: readonly RuntimeNavigationItem[], blocked: boolean): void => {
+        for (const item of items) {
+          const disabled = blocked || item.disabled === true
+          if (item.id === route.meta['nodeId']) {
+            count++
+            if (!disabled) found = item
+          }
+          if (item.children) visit(item.children, disabled)
+          if (count > 1) return
+        }
       }
-      return undefined
+      visit(nodes, false)
+      return count === 1 ? found : undefined
     }
     const assertBindingCurrent = (): void => {
       const currentRoute = this.options.readCurrentRoute?.()

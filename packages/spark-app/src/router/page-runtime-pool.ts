@@ -492,21 +492,28 @@ export class PageRuntimePool {
       }
     }
 
-    let requestedPublicationCheck = false
-    let publicationCheck: ReturnType<typeof checkLatestPublication> | undefined
-    function checkPublication(): ReturnType<typeof checkLatestPublication> {
-      requestedPublicationCheck = true
-      publicationCheck ??= Promise.resolve().then(async () => {
-        let result: Awaited<ReturnType<typeof checkLatestPublication>>
+    // 同次装配的提示合并检查，重载后无需等待旧回执，也不共用其结果。
+    let publicationCheck: {generation: number; requested: boolean; result: Promise<PublicationCheck>} | undefined
+    function checkPublication(): Promise<PublicationCheck> {
+      const generation = runtime.generation
+      if (publicationCheck?.generation === generation) {
+        publicationCheck.requested = true
+        return publicationCheck.result
+      }
+      const check = {generation, requested: true, result: Promise.resolve().then(async (): Promise<PublicationCheck> => {
+        let result: PublicationCheck
         try {
-          while (requestedPublicationCheck) {
-            requestedPublicationCheck = false
+          while (check.requested && !runtime.destroyed && runtime.generation === generation) {
+            check.requested = false
             result = await checkLatestPublication() ?? result
           }
-          return result
-        } finally {publicationCheck = undefined}
-      })
-      return publicationCheck
+          return !runtime.destroyed && runtime.generation === generation ? result : undefined
+        } finally {
+          if (publicationCheck === check) publicationCheck = undefined
+        }
+      })}
+      publicationCheck = check
+      return check.result
     }
 
     const runtime: PageRuntime = markRaw(new PageRuntime({

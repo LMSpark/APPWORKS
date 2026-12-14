@@ -285,6 +285,43 @@ it.each([
   }
 })
 
+it('checks the reloaded publication without waiting for a previous generation notice', async () => {
+  const ready = async (revision: string) => ({state: 'READY' as const, files,
+    publication: await proof(revision, () => {}), assertCurrent: () => {}})
+  let release = () => {}
+  const delayed = new Promise<void>(resolve => {release = resolve})
+  const resolvePageNavigationReceipt = vi.fn<NonNullable<PageRuntimePoolOptions['resolvePageNavigationReceipt']>>()
+    .mockResolvedValueOnce(await ready('release-1'))
+    .mockImplementationOnce(async () => {await delayed; return ready('release-1')})
+    .mockResolvedValueOnce(await ready('release-2'))
+    .mockResolvedValueOnce(await ready('release-3'))
+    .mockResolvedValueOnce(await ready('release-3'))
+  const {runtime, pool, route} = await openTool({resolvePageNavigationReceipt,
+    loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
+  })
+  try {
+    await runtime.load()
+    const original = runtime.getDataSet('SCENE')
+    const oldNotice = pool.checkPublishedPageConfiguration(route, 'TOOL')
+    await vi.waitFor(() => expect(resolvePageNavigationReceipt).toHaveBeenCalledTimes(2))
+    await runtime.reload()
+    expect(original?.destroyed).toBe(true)
+    const second = runtime.getDataSet('SCENE')
+    const newNotice = pool.checkPublishedPageConfiguration(route, 'TOOL')
+    await vi.waitFor(() => expect(resolvePageNavigationReceipt).toHaveBeenCalledTimes(4))
+    await expect(newNotice).resolves.toBe('updated')
+    release()
+    await expect(oldNotice).resolves.toBeUndefined()
+    expect(runtime.source.publicationRef).toBe('release-2')
+    expect(runtime.getDataSet('SCENE')).toBe(second)
+    expect(runtime.configPending).toBe(true)
+    await runtime.reload()
+    expect(second?.destroyed).toBe(true)
+    expect(runtime.source.publicationRef).toBe('release-3')
+    expect(runtime.configPending).toBe(false)
+  } finally {release(); pool.disposePageRuntimes()}
+})
+
 it('keeps newer assembled data when the previous receipt recheck settles after reload', async () => {
   const original = await proof('release-1', () => {})
   const next = await proof('release-2', () => {})

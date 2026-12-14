@@ -684,15 +684,24 @@ it('keeps the original file digests while waiting for the versioned batch',async
   }finally{runtime.dispose()}
 })
 
-it('preserves the original page if a conflicting publication returns during route refresh', async () => {
+it.each(['manifest', 'receipt'])('%s preserves the original page if a conflicting publication returns during route refresh', async kind => {
   const original = await proof('one', () => {})
   const conflicting = {...await proof('changed', () => {}), publicationRef: original.publicationRef}
   const next = await proof('two', () => {})
   let active = original
+  const third = await proof('three', () => {})
+  const read = vi.fn(async () => {
+    const selected = active
+    if (selected === next) active = third
+    return selected
+  })
   const render = vi.fn()
   const refreshRoutes = vi.fn(async () => {active = original})
   const {pool, runtime, route} = await openTool({
-    resolvePagePublication: async () => active, refreshRoutes,
+    refreshRoutes,
+    ...(kind === 'manifest' ? {resolvePagePublication: read}
+      : {resolvePageNavigationReceipt: async () => ({state: 'READY' as const, files,
+        publication: await read(), assertCurrent: () => {}})}),
     pageComponent: defineComponent({setup(_, {expose}) {expose({reload: render}); return () => h('div')}}),
     loadScenario: async () => SparkData.createDataSet({dataSetName: 'Scene', scenarioId: 'SCENE', tables: {}}),
   })
@@ -717,12 +726,18 @@ it('preserves the original page if a conflicting publication returns during rout
     expect(data?.destroyed).toBe(false)
     expect(render).not.toHaveBeenCalled()
     await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('conflict')
-    refreshRoutes.mockImplementation(async () => {active = next})
+    refreshRoutes.mockImplementation(async () => {})
     active = next
+    read.mockClear()
     await Reflect.apply(reload, wrapper.vm, [])
     expect(data?.destroyed).toBe(true)
     expect(runtime.source.publicationRef).toBe('two')
     expect(render).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledTimes(1)
+    await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('updated')
+    await Reflect.apply(reload, wrapper.vm, [])
+    expect(runtime.source.publicationRef).toBe('three')
+    expect(render).toHaveBeenCalledTimes(2)
     await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('current')
   } finally {draft.isDirty = false; wrapper.unmount(); pool.disposePageRuntimes()}
 })

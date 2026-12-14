@@ -458,7 +458,9 @@ export class PageRuntimePool {
       return {publication: result.publication, receipt: result}
     }
 
-    const acceptPublishedProof = (proof: Awaited<ReturnType<typeof readPublishedProof>>, generation: number) => {
+    type PublishedProof = Awaited<ReturnType<typeof readPublishedProof>>
+    let reloadProof: PublishedProof | undefined
+    const acceptPublishedProof = (proof: PublishedProof, generation: number) => {
       assertGenerationCurrent(generation)
       assertCallCurrent()
       proof.receipt?.assertCurrent()
@@ -481,21 +483,22 @@ export class PageRuntimePool {
       return proof.publication
     }
 
-    async function checkLatestPublication(): Promise<PublicationCheck> {
+    async function checkLatestPublication(): Promise<Exclude<PublicationCheck, 'updated'> | PublishedProof> {
       if (runtime.destroyed || !runtime.isLoaded) return undefined
       const generation = runtime.generation
       try {
         assertSourceCurrent()
         const source = runtime.source
         const originalFile = publication?.manifestFile
-        const latest = acceptPublishedProof(await readPublishedProof(), generation)
+        const proof = await readPublishedProof()
+        const latest = acceptPublishedProof(proof, generation)
         if (latest.publicationRef === source.publicationRef || (originalFile !== undefined
           && latest.manifestFile?.canonicalPublicationRef === originalFile.canonicalPublicationRef)) {
           if (latest.manifest.sourceRevision !== source.sourceRevision) throw new PagePublicationSnapshotConflictError()
           return conflictGeneration === generation ? 'conflict' : 'current'
         }
         runtime.markConfigPending()
-        return 'updated'
+        return proof
       } catch (cause) {
         if (!isGenerationCurrent(generation)) return undefined
         if (cause instanceof PageNavigationReceiptError && cause.receipt.unavailableForLanding) {
@@ -523,7 +526,8 @@ export class PageRuntimePool {
         try {
           while (check.requested && isGenerationCurrent(generation)) {
             check.requested = false
-            result = await checkLatestPublication() ?? result
+            const latest = await checkLatestPublication()
+            result = typeof latest === 'object' ? 'updated' : latest ?? result
           }
           return isGenerationCurrent(generation) ? result : undefined
         } finally {
@@ -554,7 +558,8 @@ export class PageRuntimePool {
       }} : {}),
       ...(published ? {resolveSource: async (): Promise<PageRuntimeSource> => {
         const generation = runtime.generation
-        const proof = await readPublishedProof()
+        const proof = reloadProof ?? await readPublishedProof()
+        reloadProof = undefined
         publication = acceptPublishedProof(proof, generation)
         receipt = proof.receipt
         return {
@@ -732,11 +737,15 @@ export class PageRuntimePool {
           assertGenerationCurrent(generation)
           if (published) assertCallCurrent()
           // 刷新路由期间正式指针可能回退，销毁原数据集前再核实冲突是否解除。
-          if (conflictGeneration === generation && await checkLatestPublication() !== 'updated') {
-            throw new PagePublicationSnapshotConflictError()
+          if (conflictGeneration === generation) {
+            const latest = await checkLatestPublication()
+            assertGenerationCurrent(generation)
+            if (typeof latest !== 'object') throw new PagePublicationSnapshotConflictError()
+            // 本次重载同步进入 resolveSource，沿用刚核验的清单及回执，避免再读指针切换版本。
+            acceptPublishedProof(latest, generation)
+            reloadProof = latest
           }
-          assertGenerationCurrent(generation)
-          await runtime.reload()
+          try {await runtime.reload()} finally {reloadProof = undefined}
           const reload: unknown = renderer.value === undefined ? undefined : Reflect.get(renderer.value, 'reload')
           if (typeof reload !== 'function') throw new Error('页面渲染器缺少 reload 能力')
           await Reflect.apply(reload, renderer.value, [])

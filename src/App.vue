@@ -256,34 +256,23 @@ async function reloadCurrentConfiguration(): Promise<void> {
   finally { configRefreshing.value = false; configurationRevision.value++ }
 }
 
-function toProjectSettingsScope(projectId: string | undefined): string | null {
-  if (!projectId) return null
-  return `project:${projectId}`
+// 本机外观跟随当前使用企业，不能据此判断应用版本、授权或数据归属。
+function resolveActiveSettingsScope(): string {
+  const enterpriseId = lowcodeApi.session.get()?.enterprise.id?.trim()
+  if (!enterpriseId) return 'public'
+  const tenant = `tenant:${encodeURIComponent(enterpriseId)}`
+  if (isPlatformWorkspacePath(route.path)) return `${tenant}:platform`
+  return `${tenant}:project:${encodeURIComponent(resolveActiveProjectId())}`
 }
 
-function resolveActiveSettingsScope(): string | null {
-  if (isPlatformWorkspacePath(route.path)) return 'platform:platform'
-  const scoped = parseApplicationPathScope(route.path)
-  if (scoped !== null) return toProjectSettingsScope(scoped.projectId)
-  const principal = readLowcodePrincipal()
-  return toProjectSettingsScope(principal?.applicationId ?? APPLICATION_CATALOG_PROJECT_ID)
-}
+function applyProjectSettingsScope(): void {
+  const scope = resolveActiveSettingsScope()
+  if (activeSettingsScope.value === scope) return
+  activeSettingsScope.value = scope
+  theme?.setStorageScope(scope)
+  setColorSchemeStorageScope(scope)
 
-function normalizeSettingsScope(scopeKey: string | null): string | null {
-  if (typeof scopeKey !== 'string') return null
-  const trimmed = scopeKey.trim()
-  return trimmed.length > 0 ? trimmed : null
-}
-
-function applyProjectSettingsScope(scopeKey: string | null, force = false): void {
-  const normalizedScope = normalizeSettingsScope(scopeKey)
-  if (!force && activeSettingsScope.value === normalizedScope) return
-
-  activeSettingsScope.value = normalizedScope
-  theme?.setStorageScope(normalizedScope)
-  setColorSchemeStorageScope(normalizedScope)
-
-  const settings = loadProjectUiSettings(normalizedScope)
+  const settings = loadProjectUiSettings(scope)
   isApplyingProjectUiSettings = true
   try {
     headerFirst.value = settings.headerFirst
@@ -296,7 +285,7 @@ function applyProjectSettingsScope(scopeKey: string | null, force = false): void
 }
 
 function persistCurrentProjectUiSettings(): void {
-  if (isApplyingProjectUiSettings) return
+  if (isApplyingProjectUiSettings || activeSettingsScope.value !== resolveActiveSettingsScope()) return
   saveProjectUiSettings(activeSettingsScope.value, {
     headerFirst: headerFirst.value,
     sidebarCollapsed: sidebarCollapsed.value,
@@ -554,7 +543,6 @@ watch(
   () => route.path,
   () => {
     activeProjectId.value = resolveActiveProjectId()
-    applyProjectSettingsScope(resolveActiveSettingsScope())
     syncAppNavProjectionFromRouter()
   },
   { immediate: true },
@@ -581,6 +569,7 @@ function applyNavTree(navData: RuntimeNavigation | null): void {
 }
 
 function syncAppNavProjectionFromRouter(): void {
+  applyProjectSettingsScope()
   applyNavTree(getNavTree())
 }
 

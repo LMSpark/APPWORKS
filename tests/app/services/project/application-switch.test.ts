@@ -12,8 +12,8 @@ import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
 import AppList from '@/views/app/AppList.vue'
 
-type LowcodeState = { applicationId: string | null; ownerIntent: number }
-const lowcodeState = vi.hoisted((): LowcodeState => ({ applicationId: 'old', ownerIntent: 0 }))
+type LowcodeState = { enterpriseId: string; applicationId: string | null; ownerIntent: number }
+const lowcodeState = vi.hoisted((): LowcodeState => ({ enterpriseId: 'A', applicationId: 'old', ownerIntent: 0 }))
 const shellState = vi.hoisted(() => ({ reload: vi.fn(async (_receipt?: { assertCurrent(): void }) => null), resetWorkspace: vi.fn() }))
 const mixedNavigation: { rejectB?: (cause: unknown) => void; finishB?: (nav: RuntimeNavigation) => void; revokeOld?: boolean } = {}
 const appListData = vi.hoisted(() => ({rows: [{rowid: 'APP-A', AppName: 'app-a', AppDesc: 'App A'}],
@@ -43,7 +43,7 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   hasLowcodeSession: () => true,
   lowcodeApi: {
     application: { get: () => lowcodeState.applicationId ? ({ application: { id: lowcodeState.applicationId } }) : null },
-    session: { get: () => ({ enterprise: { shortName: 'acme' }, identity: { account: 'admin' } }) },
+    session: { get: () => ({ enterprise: { id: lowcodeState.enterpriseId, shortName: 'acme' }, identity: { account: 'admin' } }) },
     platform: {
       logout: vi.fn(async () => undefined),
       cancelPendingApplicationSelection: vi.fn(),
@@ -236,6 +236,41 @@ afterEach(() => {
 
 
 
+
+it('isolates local layout for the same application in two enterprises with the same display name', async () => {
+  const key = 'spark-ui-settings:tenant:A:project:old'
+  const otherKey = 'spark-ui-settings:tenant:B:project:old'
+  const legacy = 'spark-ui-settings:project:old'
+  const settings = JSON.stringify({headerFirst: true, showFooter: false})
+  localStorage.setItem(key, settings)
+  localStorage.setItem(legacy, settings)
+  try {
+    for (const id of ['A', 'B', 'A']) {
+      lowcodeState.enterpriseId = id
+      const {wrapper} = await mountRealApp()
+      if (!wrapper) throw Error('missing shell')
+      expect(wrapper.get('main').attributes('header-first'), id).toBe(String(id === 'A'))
+      expect(wrapper.get('main').attributes('show-footer'), id).toBe(String(id !== 'A'))
+      if (id === 'B') {
+        const editor = wrapper.getComponent({name: 'ThemeConfigurator'})
+        editor.vm.$emit('update:showFooter', false)
+        await flushPromises()
+        expect(localStorage.getItem(otherKey)).toContain('"showFooter":false')
+        lowcodeState.enterpriseId = 'A'
+        editor.vm.$emit('update:showFooter', true)
+        await flushPromises()
+        expect(localStorage.getItem(otherKey)).toContain('"showFooter":false')
+      }
+      wrapper.unmount()
+    }
+    expect(localStorage.getItem(key)).toBe(settings)
+  } finally {
+    lowcodeState.enterpriseId = 'A'
+    localStorage.removeItem(key)
+    localStorage.removeItem(legacy)
+    localStorage.removeItem(otherKey)
+  }
+})
 
 async function mountMixedNavigation(mountShell = true) {
   const { router, dynamic, wrapper } = await mountRealApp(mountShell)

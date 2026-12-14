@@ -65,7 +65,7 @@ afterEach(() => {
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   hasLowcodeSession: () => true,
-  lowcodeApi: { platform: { logout: vi.fn(() => new Promise<void>(() => undefined)),
+  lowcodeApi: { session: {get: () => ({enterprise: {id: 'ENT-1'}})}, platform: { logout: vi.fn(() => new Promise<void>(() => undefined)),
     cancelPendingApplicationSelection: vi.fn(), captureAuthenticationScope: () => () => true } },
   lowcodeRequestHeaders: () => ({}),
   readLowcodePrincipal: () => principal,

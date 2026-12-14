@@ -496,6 +496,10 @@ describe('RendererList and RendererSection container integration', () => {
     expect(wrapper.findAll('.renderer-list-item-shell')[1]!.attributes('aria-current')).toBe('true')
     view.setCurrentRowById(1); await nextTick()
     expect(current()).toEqual([true, false])
+    const {getRows} = getMountedComponentApi<{getRows():unknown[]}>(wrapper, 'r-list')
+    expect(getRows()).toHaveLength(2)
+    wrapper.vm.$.appContext.app.unmount()
+    expect(getRows).toThrow('COMPONENT_VIEW_STALE')
   })
 
   it('should allow section header slot and default slot scopes to control collapse state', async () => {

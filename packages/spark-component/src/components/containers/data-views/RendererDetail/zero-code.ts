@@ -24,7 +24,7 @@ logger: LoggerApi}
 export function createRendererDetailZeroCode(options: RendererDetailZeroCodeOptions) {
   const { props, resolvedView, detailData } = options
 
-  const { baseMethods } = createContainerCrudContext({
+  const { baseMethods, assertActive } = createContainerCrudContext({
     props,
     resolvedView,
   })
@@ -32,9 +32,11 @@ export function createRendererDetailZeroCode(options: RendererDetailZeroCodeOpti
   const detailApi: RendererDetailApi = {
     ...baseMethods,
     getDetailData() {
+      assertActive()
       return detailData
     },
     getFieldValue(field) {
+      assertActive()
       return detailData[field]
     },
   }

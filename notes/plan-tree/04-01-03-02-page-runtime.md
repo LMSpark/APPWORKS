@@ -40,7 +40,9 @@
 
 ## 验收标准
 
-2026-12-14 第 409 批（04-01-03-02-04、05，本地验证）。[容器方法](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L32)随组件作用域失效，共享视图由原宿主持有。[增删改](../../packages/spark-component/src/components/containers/support/crud/base-crud-methods.ts#L35)在业务回调返回后重核原视图，[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/zero-code.ts#L113)树展开不再选中替代视图同键行。[切换与释放](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L120)验证未派发增删改；[真实表格重挂](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L442)保留活视图，旧方法零查询、不能改行，新表格正常选择。已发操作仍归原视图，未验实服。
+2026-12-14 第 410 批（04-01-03-02-04、05，本地验证）。表单校验完成时复核原视图和行，[列表及卡片](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L56)点击只向原视图交付选择，[树展开](../../packages/spark-component/src/components/containers/data-views/RendererTree/zero-code.ts#L292)逐次核验原视图与选择。表单、详情、列表、卡片、树的独立 API 在组件释放后停止操作。[五类容器](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L144)验证同键换视图和有效调用，[列表挂载](../../tests/ui/renderer/renderer-list-section.test.ts#L501)验证卸载后旧读取失效。
+
+2026-12-14 第 409 批（04-01-03-02-04、05，本地验证）。[容器方法](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L33)随组件作用域失效，共享视图由原宿主持有。[增删改](../../packages/spark-component/src/components/containers/support/crud/base-crud-methods.ts#L35)在业务回调返回后重核原视图，[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/zero-code.ts#L113)树展开不再选中替代视图同键行。[切换与释放](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L126)验证未派发增删改；[真实表格重挂](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L442)保留活视图，旧方法零查询、不能改行，新表格正常选择。已发操作仍归原视图，未验实服。
 
 2026-12-14 第 408 批（04-01-03-02-03、05，本地验证）。[组件 API 登记](../../packages/spark-component/src/core/useSparkComponent.ts#L512)使用实例登记时的上下文 ID 和登记表，卸载后旧回调不能重新登记。[双匿名组件](../../packages/spark-component/src/tests/capability/capability-system.test.ts#L169)按各自 ID 查询，逐个卸载不影响另一实例。[渲染重载](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L995)替换页面容器，旧节点不属于新页面。登记表清理不证明此前取走的方法失效。
 

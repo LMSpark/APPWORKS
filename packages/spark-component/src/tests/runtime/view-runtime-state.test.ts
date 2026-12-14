@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { effectScope, shallowRef } from 'vue'
 import { SparkData, type DataView } from '@spark-appworks/spark-data'
+import { Logger } from '@spark-appworks/spark-utils'
+import { createRendererFormZeroCode } from '../../components/containers/data-views/RendererForm/zero-code'
+import { createRendererDetailZeroCode } from '../../components/containers/data-views/RendererDetail/zero-code'
+import { createRendererListZeroCode } from '../../components/containers/data-views/RendererList/zero-code'
+import { createRendererVirtualCardZeroCode } from '../../components/containers/data-views/RendererVirtualCard/zero-code'
+import { createRendererTreeZeroCode } from '../../components/containers/data-views/RendererTree/zero-code'
 import { createContainerCrudContext } from '../../components/containers/data-views/zero-code-shared'
 import { useDataViewState } from '../../components/containers/data-views/view-runtime-state'
 
@@ -133,4 +139,53 @@ it.each(['switch', 'release'])('stops CRUD before dispatch after a binding %s du
     expect(remove).not.toHaveBeenCalled()
     expect(other.rows.map(row => row['name'])).toEqual(['Alice','Bob'])
   } finally {scope.stop(); original.dataSet?.destroy(); other.dataSet?.destroy()}
+})
+
+it('keeps validation, item selection and tree expansion on the initiating view', async () => {
+  const first = createView(), next = createView(), scope = effectScope()
+  const resolvedView = shallowRef(first)
+  const shared = {props:{}, resolvedView, logger:Logger('container-lifetime')}
+  const model = {name:'Alice'}
+  const resetFields = vi.fn(), clearCache = vi.fn(), filter = vi.fn()
+  const rows = {value:first.rows}
+  const {form, detail, list, card, tree} = scope.run(() => ({
+    form:createRendererFormZeroCode({...shared, formModel:model, nativeFormRef:{value:{validate:async()=>true,resetFields}}}).formApi,
+    detail:createRendererDetailZeroCode({...shared,detailData:model}).detailApi,
+    list:createRendererListZeroCode({...shared,rows}),
+    card:createRendererVirtualCardZeroCode({...shared,rows,cachedPages:{value:[]},pendingPages:{value:[]},
+      visiblePages:{value:[]},currentPage:{value:1},totalPages:{value:1},progressText:{value:''},
+      loadPolicyText:{value:''},wheelStatusText:{value:''},scrollToPage:async()=>{},clearCache}),
+    tree:createRendererTreeZeroCode({...shared,treeData:{value:[]},refreshTreeData:()=>{},dropPending:{value:false},
+      nativeTreeRef:{value:{filter}},nodeKeyField:{value:'id'},treeIdField:{value:'id'}}).treeApi,
+  }))!
+  vi.spyOn(first,'loadTreePath').mockResolvedValue({pathIds:[1]})
+  const expand = vi.spyOn(first,'expandTreeToNode').mockResolvedValue(undefined)
+  const select = vi.spyOn(next,'setCurrentRow')
+  try {
+    const validation = form.validate(), expansion = tree.expandToNode(1)
+    const clicks = [list, card].map(item => item.dispatch('item-click', first.rows[0]))
+    resolvedView.value = next
+    await Promise.all(clicks)
+    await expect(validation).resolves.toBe(false)
+    await expect(expansion).rejects.toThrow('COMPONENT_VIEW_STALE')
+    expect(expand).not.toHaveBeenCalled()
+    expect(select).not.toHaveBeenCalled()
+    resolvedView.value = first
+    await expect(form.validate()).resolves.toBe(true)
+    await tree.expandToNode(1)
+    expect(expand).toHaveBeenCalledOnce()
+    await list.dispatch('item-click', first.rows[0])
+    expect(first.currentRow).toBe(first.rows[0])
+    await card.dispatch('item-click', first.rows[1])
+    expect(first.currentRow).toBe(first.rows[1])
+    scope.stop()
+    for (const call of [() => form.setFieldValue('name','other'), form.resetFields, detail.getDetailData,
+      list.listApi.getRows, card.virtualCardApi.clearCache, () => tree.filter('old')]) {
+      expect(call).toThrow('COMPONENT_VIEW_STALE')
+    }
+    expect(model.name).toBe('Alice')
+    expect(resetFields).not.toHaveBeenCalled()
+    expect(clearCache).not.toHaveBeenCalled()
+    expect(filter).not.toHaveBeenCalled()
+  } finally {scope.stop(); first.dataSet?.destroy(); next.dataSet?.destroy()}
 })

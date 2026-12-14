@@ -4,8 +4,8 @@
  * 边界：只编排 table-level/data-view-container 的运行时能力、原生组件引用和事件控制，不声明视觉 props，也不持久化业务数据。
  * AI用途：当动作、脚本或 ClassModel 需要调用 renderer list 的选择、刷新、编辑、分页或树/表操作时，使用本模块确认 API 语义。
  */
-import { isDataRow, type DataView, type DataRow } from '@spark-appworks/spark-data'
-import { createContainerCrudContext } from '../zero-code-shared.js'
+import type { DataView, DataRow } from '@spark-appworks/spark-data'
+import { createItemCrudContext } from '../zero-code-shared.js'
 import type { RendererListApi } from './types'
 import type { ValueRef } from '../../../shared-types.js'
 
@@ -21,26 +21,19 @@ rows: ValueRef<readonly DataRow[]>}
 export function createRendererListZeroCode(options: RendererListZeroCodeOptions) {
   const { props, resolvedView, rows } = options
 
-  const { dispatch, baseMethods } = createContainerCrudContext({
+  const { dispatch, baseMethods, assertActive } = createItemCrudContext({
     props,
     resolvedView,
-    eventDefaults: {
-      'item-click': {
-        systemDefault: (row: unknown) => {
-          if (isDataRow(row)) {
-            resolvedView.value?.setCurrentRow(row)
-          }
-        },
-      },
-    },
   })
 
   const listApi: RendererListApi = {
     ...baseMethods,
     getRows() {
+      assertActive()
       return [...rows.value]
     },
     getItemCount() {
+      assertActive()
       return rows.value.length
     },
   }

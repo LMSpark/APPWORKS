@@ -43,7 +43,7 @@ logger: LoggerApi}
 export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions) {
   const { props, resolvedView, formModel, nativeFormRef } = options
 
-  const { baseMethods } = createContainerCrudContext({
+  const { baseMethods, assertActive } = createContainerCrudContext({
     props,
     resolvedView,
   })
@@ -51,35 +51,45 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
   const formApi: RendererFormApi = {
     ...baseMethods,
     getFormData() {
+      assertActive()
       return formModel
     },
     getNativeForm() {
+      assertActive()
       return getNativeRefValue(nativeFormRef, isNativeFormLike)
     },
     async validate() {
+      assertActive()
       const form = getNativeRefValue(nativeFormRef, isNativeFormLike)
       if (!form || typeof form.validate !== 'function') return false
+      const view = baseMethods.getDataSource()
+      const row = view?.currentRow
       try {
-        if (await form.validate() !== true || nativeFormRef.value !== form) return false
+        if (await form.validate() !== true || nativeFormRef.value !== form
+          || baseMethods.getDataSource() !== view || view?.currentRow !== row) return false
         return !form.fields?.some(field => field.validateState === 'validating' || field.validateState === 'error')
       } catch {
         return false
       }
     },
     resetFields() {
+      assertActive()
       const form = getNativeRefValue(nativeFormRef, isNativeFormLike)
       if (!form || typeof form.resetFields !== 'function') return
       form.resetFields()
     },
     clearValidate() {
+      assertActive()
       const form = getNativeRefValue(nativeFormRef, isNativeFormLike)
       if (!form || typeof form.clearValidate !== 'function') return
       form.clearValidate()
     },
     getFieldValue(field) {
+      assertActive()
       return formModel[field]
     },
     setFieldValue(field, value) {
+      assertActive()
       formModel[field] = value
     },
   }

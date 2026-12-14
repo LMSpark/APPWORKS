@@ -5,7 +5,7 @@
  * AI用途：需要判断 zero code shared 的组件分层、辅助类型或内部接线时，用本模块作为局部语义入口。
  */
 import { getCurrentScope } from 'vue'
-import type { DataView } from '@spark-appworks/spark-data'
+import { isDataRow, type DataView } from '@spark-appworks/spark-data'
 import { createBaseCrudMethods, createCrudDispatcher } from '../support/index.js'
 import type { ValueRef } from '../../shared-types.js'
 
@@ -29,8 +29,9 @@ export function createContainerCrudContext(options: CreateContainerCrudContextOp
   const { dispatch } = createCrudDispatcher(options.props, options.eventDefaults)
   const scope = getCurrentScope()
   // 组件卸载后共享视图可能仍由其他组件使用，不能以视图存活替代原调用存活。
+  const isActive = () => scope?.active !== false
   function assertActive() {
-    if (scope?.active === false) throw new Error('COMPONENT_VIEW_STALE: 组件已释放')
+    if (!isActive()) throw new Error('COMPONENT_VIEW_STALE: 组件已释放')
   }
   const resolvedView = {
     get value() {
@@ -47,7 +48,24 @@ export function createContainerCrudContext(options: CreateContainerCrudContextOp
     baseMethods,
     resolvedView,
     assertActive,
+    isActive,
   }
+}
+
+/** 列表及虚拟卡片在业务事件结束后只向原视图交付本次点击。 */
+export function createItemCrudContext(options: CreateContainerCrudContextOptions) {
+  const context = createContainerCrudContext({...options, eventDefaults:{...options.eventDefaults, 'item-click':{}}})
+  const dispatch: typeof context.dispatch = async (event, ...args) => {
+    const view = context.resolvedView.value
+    const control = await context.dispatch(event, ...args)
+    const row = args[0]
+    if (event === 'item-click' && !control.cancel && view && context.isActive()
+      && !view.destroyed && options.resolvedView.value === view && isDataRow(row)) {
+      view.setCurrentRow(row)
+    }
+    return control
+  }
+  return {...context, dispatch}
 }
 
 /**

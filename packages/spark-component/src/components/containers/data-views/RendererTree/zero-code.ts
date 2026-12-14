@@ -282,36 +282,50 @@ export function createRendererTreeZeroCode(options: RendererTreeZeroCodeOptions)
 
   const {
     baseMethods: baseCrudMethods,
+    assertActive,
   } = createContainerCrudContext({
     props,
     resolvedView,
   })
   const { getDataSource, addRow, editRowById, removeRow } = baseCrudMethods
 
+  function assertExpansion(view: DataView, generation: number) {
+    if (!isCurrentView(view) || generation !== selectionGeneration) throw new Error('COMPONENT_VIEW_STALE: 树展开目标已失效')
+  }
+
   const treeApi: RendererTreeApi = {
     getDataSource,
     getTreeData() {
+      assertActive()
       return treeData.value
     },
     getNativeTree() {
+      assertActive()
       return getNativeTree()
     },
     getCurrentNode() {
+      assertActive()
       const tree = getNativeTree()
       if (!tree || typeof tree.getCurrentNode !== 'function') return null
       const currentNode = tree.getCurrentNode()
       return isDataRow(currentNode) ? currentNode : null
     },
     setCurrentKey(key) {
+      assertActive()
       syncCurrentByKey(key)
     },
     async expandToNode(key) {
+      assertActive()
       const view = resolvedView.value
       if (!view) return
 
+      const generation = ++selectionGeneration
       const path = await view.loadTreePath(key)
+      assertExpansion(view, generation)
       await view.expandTreeToNode(key)
+      assertExpansion(view, generation)
       await nextTick()
+      assertExpansion(view, generation)
 
       const tree = getNativeTree()
       if (!tree || typeof tree.getNode !== 'function') {
@@ -328,21 +342,25 @@ export function createRendererTreeZeroCode(options: RendererTreeZeroCodeOptions)
       syncCurrentByKey(key)
     },
     filter(keyword) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree || typeof tree.filter !== 'function') return
       tree.filter(keyword)
     },
     getCheckedNodes(leafOnly, includeHalfChecked) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree || typeof tree.getCheckedNodes !== 'function') return []
       return tree.getCheckedNodes(leafOnly, includeHalfChecked).filter(isDataRow)
     },
     getCheckedKeys() {
+      assertActive()
       const tree = getNativeTree()
       if (!tree || typeof tree.getCheckedKeys !== 'function') return []
       return tree.getCheckedKeys()
     },
     setCheckedKeys(keys) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree || typeof tree.setCheckedKeys !== 'function') return
       tree.setCheckedKeys(keys)
@@ -351,29 +369,34 @@ export function createRendererTreeZeroCode(options: RendererTreeZeroCodeOptions)
     editRowById,
     removeRow,
     moveNode(nodeId, newParentId, index) {
+      assertActive()
       const view = resolvedView.value
       if (!view) return Promise.resolve(null)
       return view.moveTreeNode(nodeId, newParentId, index)
     },
     appendNode(parentKey, nodeData) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree) return
       const parentNode = parentKey !== null ? tree.getNode?.(parentKey) : null
       tree.append?.(nodeData, parentNode ?? undefined)
     },
     insertBefore(refKey, nodeData) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree) return
       const refNode = tree.getNode?.(refKey)
       if (refNode !== undefined) tree.insertBefore?.(nodeData, refNode)
     },
     insertAfter(refKey, nodeData) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree) return
       const refNode = tree.getNode?.(refKey)
       if (refNode !== undefined) tree.insertAfter?.(nodeData, refNode)
     },
     updateNode(key, patch) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree) return false
       const elNode = tree.getNode?.(key)
@@ -382,6 +405,7 @@ export function createRendererTreeZeroCode(options: RendererTreeZeroCodeOptions)
       return true
     },
     removeNode(key) {
+      assertActive()
       const tree = getNativeTree()
       if (!tree) return false
       const elNode = tree.getNode?.(key)

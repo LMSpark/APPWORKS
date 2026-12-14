@@ -4,6 +4,7 @@
  * 边界：由设计稿派生 AgentWorkflowDefinition 在 `workflow-design-definition.ts`；设计稿与 definition 的编辑和保存走 AgentWorkflowFiles 投影 DataView，本模块不写文件、不执行 Agent workflow 运行时。
  * AI用途：排查 workflow design、业务节点、ClassModel model context 或边投影时，用本模块确认前端接线；definition 派生问题转到 `workflow-design-definition.ts`。
  */
+import {sha256} from '@/platform-adapters/sha256-shared'
 import { isRecord } from '@spark-appworks/spark-utils'
 import {assertAgentWorkflowDefinition} from '@spark-appworks/spark-ai/agent'
 import type * as SparkAgent from '@spark-appworks/spark-ai/agent'
@@ -12,14 +13,27 @@ import {createAgentWorkflowFileDataViewOwner} from '@/platform-adapters/resource
 /** 设计文档中由所属节点或步骤线解释的具名字段集合。 */
 export type JsonRecord = Record<string, unknown>
 
-/** 包含工作流标识、文件名、时间标记和定义内容的读取结果，区分未变化响应。 */
-export type WorkflowDefinitionReadResult = {
+/** 实际读取的 UTF-8 原文身份。摘要不代表服务端文件修订或应用采纳。 */
+export type WorkflowDefinitionSource = Readonly<{
+  /** 文件目录键，仅用于定位本次读取的 definition.json。 */
+  directoryKey: string
+  /** 运行定义内声明的工作流标识。 */
   workflowId: string
-  filename: string
-  timestamp: string
-  definition?: SparkAgent.AgentWorkflowDefinition
-  notModified?: boolean
-}
+  /** 发布来源设计稿的内部标识。 */
+  designId: string
+  /** 来源设计格式版本，不表示文件修订。 */
+  designSchema: number
+  /** 读取原文按 UTF-8 编码计算的小写十六进制 SHA-256。 */
+  sha256: string
+}>
+
+/** 同次读取的定义和原文来源。 */
+export type WorkflowDefinitionReadResult = Readonly<{
+  /** 通过宿主运行结构校验的定义对象。 */
+  definition: SparkAgent.AgentWorkflowDefinition
+  /** 同次读取的目录、内部身份与原文摘要。 */
+  source: WorkflowDefinitionSource
+}>
 
 /** 带设计身份、版本、流程内容与扩展信息的可编辑文档。 */
 export type WorkflowDesignDocument = {
@@ -199,7 +213,12 @@ export async function readWorkflowDefinition(workflowId: string): Promise<Workfl
     const content = await owner.readDocument(workflowId, 'definition.json')
     const definition: unknown = JSON.parse(content)
     assertAgentWorkflowDefinition(definition)
-    return {workflowId, filename: 'definition.json', timestamp: '', definition}
+    const source = Object.freeze({
+      directoryKey: workflowId, workflowId: definition.workflowId,
+      designId: definition.source.designId, designSchema: definition.source.designVersion,
+      sha256: await sha256(content),
+    })
+    return {definition, source}
   } finally {owner.dispose()}
 }
 

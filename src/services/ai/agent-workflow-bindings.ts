@@ -7,7 +7,6 @@
 
 import {
   activateAgentWorkflowFromDefinition,
-  type AgentWorkflowDefinition,
   type AgentWorkflowRuntimeBindings,
   type AgentWorkflowRuntimeGateCommand,
   type AgentWorkflowRuntimeGateResult,
@@ -20,7 +19,7 @@ import {
 import { ProjectBlueprint, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { AiAgentHost } from '@spark-appworks/spark-ai/agent'
 import { classModelKnowledgeWorkerUrl, getDtsClassModelManifestUrl } from '@/services/class-model-artifacts/artifact-urls'
-import { readWorkflowDefinition } from '@/services/workflow-designs'
+import { readWorkflowDefinition, type WorkflowDefinitionSource } from '@/services/workflow-designs'
 import {
   evaluatePageDesignBeforeFunctionCall,
   formatPageDesignSystemPrompt,
@@ -80,30 +79,40 @@ export type CreateAppAgentWorkflowRuntimeBindingsOptions = Readonly<{
   projectPlanning?: ProjectPlanningAgentWorkflowBindingOptions
 }>
 
+/** 已注册宿主和它实际装配的定义来源，共同交给本轮运行器。 */
+type ActivatedWorkflow = Readonly<{
+  /** 已注册本次工作流的宿主。 */
+  host: AiAgentHost
+  /** 本次注册所用定义的读取凭据。 */
+  source: WorkflowDefinitionSource
+}>
+
 export async function activatePageDesignAgentWorkflow(
   options: ActivatePageDesignAgentWorkflowOptions,
-): Promise<AiAgentHost> {
-  const definition = await readRequiredAgentWorkflowDefinition(PAGE_DESIGN_WORKFLOW_ID)
-  return activateAgentWorkflowFromDefinition({
+): Promise<ActivatedWorkflow> {
+  const {definition, source} = await readTaskDefinition(PAGE_DESIGN_WORKFLOW_ID, PAGE_DESIGN_EDITOR_SOURCE)
+  const host = await activateAgentWorkflowFromDefinition({
     host: options.host,
     definition,
     bindings: createAppAgentWorkflowRuntimeBindings({
       pageDesign: options,
     }),
   })
+  return {host, source}
 }
 
 export async function activateProjectPlanningAgentWorkflow(
   options: ActivateProjectPlanningAgentWorkflowOptions,
-): Promise<AiAgentHost> {
-  const definition = await readRequiredAgentWorkflowDefinition(PROJECT_PLANNING_WORKFLOW_ID)
-  return activateAgentWorkflowFromDefinition({
+): Promise<ActivatedWorkflow> {
+  const {definition, source} = await readTaskDefinition(PROJECT_PLANNING_WORKFLOW_ID, PROJECT_PLANNING_EDITOR_SOURCE)
+  const host = await activateAgentWorkflowFromDefinition({
     host: options.host,
     definition,
     bindings: createAppAgentWorkflowRuntimeBindings({
       projectPlanning: options,
     }),
   })
+  return {host, source}
 }
 
 export function createAppAgentWorkflowRuntimeBindings(
@@ -258,12 +267,13 @@ function isJsonRecord(value: JsonValue | undefined): value is JsonParams {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-async function readRequiredAgentWorkflowDefinition(workflowId: string): Promise<AgentWorkflowDefinition> {
-  const result = await readWorkflowDefinition(workflowId)
-  if (result.definition === undefined) {
-    throw new Error(`Agent workflow definition not found: ${workflowId}`)
+async function readTaskDefinition(directoryKey: string, task: string) {
+  const result = await readWorkflowDefinition(directoryKey)
+  const {registration, resolveInstance} = result.definition.workflow.runtimeBinding
+  if (registration.alias !== task || registration.moduleId !== task || resolveInstance.editorSource !== task) {
+    throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 与宿主任务 ${task} 不一致`)
   }
-  return result.definition
+  return result
 }
 
 function createAgentWorkflowKnowledgeProvider(

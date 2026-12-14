@@ -147,6 +147,7 @@ describe('DevState 页面文件闭环', () => {
       }
       return {
         input,
+        definitionSource: {directoryKey:'planning', workflowId:'plan', designId:'plan', designSchema:1, sha256:'planning-original'},
         savedBlueprint: mode === 'attachmentSaved' || mode === 'saved' || mode === 'savedAfterChange' || mode === 'reopen' || mode === 'disposed', sawToolCall: false, blueprintDirty: false,
       }
     })

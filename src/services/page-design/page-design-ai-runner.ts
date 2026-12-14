@@ -10,6 +10,7 @@
  * `command.editor` 必须与手动编辑同一 `editor.project`，保存/撤销语义一致。
  * 工具编辑直接进入 蓝图 当前正式文件 DataView。
  */
+import type { WorkflowDefinitionSource } from '@/services/workflow-designs'
 import { createAiRunAdapter, noopTraceSink } from '@spark-appworks/spark-app'
 import type {
   AiRunAbortHandler,
@@ -105,6 +106,8 @@ userMessage?: string
 
 /** Page Design Ai Run Result 的返回结果。 */
 export type PageDesignAiRunResult = {
+  /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
+  definitionSource: WorkflowDefinitionSource
   /** 人工采纳前复核原蓝图与场景，不恢复已结束的 AI 编辑会话。 */
   assertReviewTarget: (name: PageToolFileName) => void
   /** 原请求候选的静态引用检查记录，不代表预览或发布结果。 */
@@ -204,7 +207,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     : await command.editor.loadScenarioDefinitions({ scenarioId: command.scenarioId })
   assertTarget()
   const drafts = scene ? { definitionDrafts: createDefinitionDrafts(scene) } : {}
-  const pageDesignHost = await activatePageDesignAgentWorkflow({
+  const {host: pageDesignHost, source: definitionSource} = await activatePageDesignAgentWorkflow({
     host: createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 }),
     getPageDesignEditor: (context) => {
       if (context.moduleInstanceId !== requestId) {
@@ -345,6 +348,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
       .filter(isPageToolFileName)
 
     return {
+      definitionSource,
       ruleValidation,
       assertReviewTarget(name) {
         assertReviewTarget()

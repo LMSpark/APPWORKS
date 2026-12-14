@@ -1,3 +1,7 @@
+import {createHash} from 'node:crypto'
+import {activatePageDesignAgentWorkflow} from '@/services/ai/agent-workflow-bindings'
+import {createAiAgentHost} from '@spark-appworks/spark-ai/agent'
+import pageDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const lowcodeRuntimeMock = vi.hoisted(() => ({
@@ -440,6 +444,36 @@ describe('workflow design helpers', () => {
       nodeId: 'inner',
       path: 'workflow.graph.node.model.loop.subGraph.inner.type',
     })]))
+  })
+
+  it.each(['alias', 'module', 'editor', 'valid'])('binds the activated page host to the exact definition (%s)', async mode => {
+    const definition = structuredClone(pageDefinition)
+    const binding = definition.workflow.runtimeBinding
+    if (mode === 'alias') binding.registration.alias = 'projectPlanning'
+    if (mode === 'module') binding.registration.moduleId = 'projectPlanning'
+    if (mode === 'editor') binding.resolveInstance.editorSource = 'projectPlanning'
+    const text = `${JSON.stringify(definition, null, 2)}\r\n`
+    lowcodeRuntimeMock.fileOwner.readDocument.mockResolvedValue(text)
+    const host = createAiAgentHost({turnCallbacks: {
+      executeTurn: async () => ({text: '', toolCalls: []}), appendMessages: async () => {},
+    }})
+    const knowledge = {
+      query: () => ({rootClassName: binding.modelProjectionRef.rootClassName, results: []}),
+      modelGuide: () => '', attributeGuide: () => '', methodGuide: () => '',
+    }
+    const activation = activatePageDesignAgentWorkflow({host, knowledge, getPageDesignEditor: () => {throw Error('not running')}})
+    if (mode !== 'valid') {
+      await expect(activation).rejects.toThrow('AGENT_WORKFLOW_TASK_MISMATCH')
+      expect(host.listRegistrations()).toHaveLength(0)
+      return
+    }
+    const result = await activation
+    expect(result.host.has('pageDesign')).toBe(true)
+    expect(result.source).toMatchObject({
+      directoryKey: 'agent.workflow.pageDesign', workflowId: definition.workflowId,
+      designId: definition.source.designId, designSchema: definition.source.designVersion,
+      sha256: createHash('sha256').update(text).digest('hex'),
+    })
   })
 
   it('reads definition.json through the registered DataView owner', async () => {

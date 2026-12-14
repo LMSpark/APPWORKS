@@ -22,7 +22,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport',()=>({
 
 vi.mock('@/services/ai/agent-workflow-bindings',async importOriginal=>{
   const actual=await importOriginal<typeof import('@/services/ai/agent-workflow-bindings')>()
-  return {...actual,activatePageDesignAgentWorkflow:vi.fn(async(options:{host:AiAgentHost})=>options.host)}
+  return {...actual,activatePageDesignAgentWorkflow:vi.fn(async(options:{host:AiAgentHost})=>({host:options.host,source:{sha256:'page-original'}}))}
 })
 
 function createEditor():ProjectWorkspace{
@@ -277,6 +277,7 @@ describe('runPageDesignAiSession DataView editing',()=>{
     try{
       const adapter=createAdapter(vi.fn(async()=>{scriptEditor(editor).project.writePageFile({fileName:'script.js',text:'export default {}'});return 'completed' as const}))
       const result=await runPageDesignAiSession({requestId:'source-test',pageId:'orders',description:'生成订单页',editor,adapter,saveDirtyFilesAfterRun:true,savePageFile})
+      expect(result.definitionSource.sha256).toBe('page-original')
       expect(result.savedDirtyFileNames).toEqual(['script.js'])
       expect(result.dirtyFileNames).toEqual([])
       expect(view.hasEditingChanges(id)).toBe(false)

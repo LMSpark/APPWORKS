@@ -28,7 +28,7 @@ const mocks = vi.hoisted(() => {
   return {
     projectPlanningRun,
     projectPlanningHost,
-    activateProjectPlanningAgentWorkflow: vi.fn(async (_options: import('@/services/ai/agent-workflow-bindings').ActivateProjectPlanningAgentWorkflowOptions) => projectPlanningHost),
+    activateProjectPlanningAgentWorkflow: vi.fn(async (_options: import('@/services/ai/agent-workflow-bindings').ActivateProjectPlanningAgentWorkflowOptions) => ({host: projectPlanningHost, source: {sha256: 'planning-original'}})),
   }
 })
 
@@ -191,6 +191,7 @@ describe('runProjectPlanningAiSession', () => {
       host: aiHost,
     })
 
+    expect(result.definitionSource.sha256).toBe('planning-original')
     expect(result.sawToolCall).toBe(false)
     expect(result.blueprintDirty).toBe(false)
     expect(result.savedBlueprint).toBe(false)
@@ -709,7 +710,7 @@ describe('runProjectPlanningAiSession', () => {
     const hosts: AiAgentHost[] = []
     mocks.activateProjectPlanningAgentWorkflow.mockImplementation(async (options: { host: AiAgentHost }) => {
       hosts.push(options.host)
-      return mocks.projectPlanningHost
+      return {host: mocks.projectPlanningHost, source: {sha256: 'planning-original'}}
     })
 
     await runProjectPlanningAiSession({ editor: createEditor('alpha') })

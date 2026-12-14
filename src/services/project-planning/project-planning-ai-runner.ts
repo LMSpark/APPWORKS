@@ -10,6 +10,7 @@
  * 统一入口：`runProjectPlanningAiSession` → `AiAgentHost.run('projectPlanning', input)`。
  * 调用方注入 `ProjectWorkspace` 与 Base_NavigationInfo DataView owner。
  */
+import type { WorkflowDefinitionSource } from '@/services/workflow-designs'
 import { createAiRunAdapter, noopTraceSink } from '@spark-appworks/spark-app'
 import type {
   AiRunAbortHandler,
@@ -76,6 +77,8 @@ export type ProjectPlanningAiRunCommand = ProjectPlanningAiRunOptions & Readonly
 
 /** Project Planning Ai Run Result 的返回结果。 */
 export type ProjectPlanningAiRunResult = Readonly<{
+  /** 本轮宿主实际注册的定义，与应用候选版本分开。 */
+  definitionSource: WorkflowDefinitionSource
   /** 本次运行是否观察到至少一次 tool call。 */
   sawToolCall: boolean
   /** 注入 Agent 的完整输入契约。 */
@@ -143,7 +146,7 @@ export async function runProjectPlanningAiSession(
   }> | undefined
   const commandState = { started: false }
   let dataViewRepeatedWriteRejected = false
-  const projectPlanningHost = await activateProjectPlanningAgentWorkflow({
+  const {host: projectPlanningHost, source: definitionSource} = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
     assertPlanningInput,
     reviewBlueprintChanges: command.reviewBlueprintChanges ?? (() => Promise.resolve(false)),
@@ -243,6 +246,7 @@ export async function runProjectPlanningAiSession(
   }
 
   return {
+    definitionSource,
     sawToolCall,
     input,
     blueprintDirty,

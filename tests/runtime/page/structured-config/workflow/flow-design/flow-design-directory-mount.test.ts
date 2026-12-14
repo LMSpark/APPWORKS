@@ -269,11 +269,10 @@ it('runs the approval design tool in the original directory and keeps each save 
   const body = new DOMWrapper(document.body)
   const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
   let releaseDirectory: () => void = () => undefined
-  const directoryReadback = new Promise<void>(resolve => { releaseDirectory = resolve })
   try {
-    await vi.waitFor(() => expect(button('设计')).toBeDefined())
+    await vi.waitFor(() => expect(button('设计'), '初次加载目录').toBeDefined())
     await button('设计')!.trigger('click')
-    await vi.waitFor(() => expect(button('保存设计')).toBeDefined())
+    await vi.waitFor(() => expect(button('保存设计'), '打开设计工作区').toBeDefined())
     const runtime = wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!
     expect(runtime.tool.toDefinition().rule[0]?.id).toBe('approval-flow-design')
     expect(runtime.getDataSet(catalogId)).toBe(catalog.ds)
@@ -283,35 +282,33 @@ it('runs the approval design tool in the original directory and keeps each save 
     const dialog = wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '流程设计')!
     const directoryReads = catalog.http.reads.length
 
-    await button('新增节点')!.trigger('click')
-    await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(true))
-    await vi.waitFor(() => expect(button('保存设计')!.attributes('disabled')).toBeUndefined())
-    expect(page.isDirty).toBe(true)
-    dialog.vm.$emit('update:modelValue', false)
-    await flushPromises()
-    expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
-    expect(catalog.http.reads).toHaveLength(directoryReads)
+    for (const round of [1, 2]) {
+      await button('新增节点')!.trigger('click')
+      await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(true))
+      await vi.waitFor(() => expect(button('保存设计')!.attributes('disabled')).toBeUndefined())
+      expect(page.isDirty).toBe(true)
+      dialog.vm.$emit('update:modelValue', false)
+      await flushPromises()
+      expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(true)
+      expect(catalog.http.reads).toHaveLength(directoryReads + round - 1)
 
-    catalog.http.beforeDefinitionRead = () => directoryReadback
-    await button('保存设计')!.trigger('click')
-    await vi.waitFor(() => expect(catalog.http.reads).toHaveLength(directoryReads + 1))
-    await flushPromises()
-    expect(storage.writes).toBe(1)
-    expect(button('新增节点')!.attributes('disabled')).toBeDefined()
-    expect(button('保存设计')!.attributes('disabled')).toBeDefined()
-    await button('新增节点')!.trigger('click')
-    await button('保存设计')!.trigger('click')
-    await flushPromises()
-    expect(storage.writes).toBe(1)
-
-    releaseDirectory()
-    await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(false))
-    await button('新增节点')!.trigger('click')
-    await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(true))
-    await vi.waitFor(() => expect(button('保存设计')!.attributes('disabled')).toBeUndefined())
-    await button('保存设计')!.trigger('click')
-    await vi.waitFor(() => expect(catalog.http.reads).toHaveLength(directoryReads + 2))
-    await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(false))
+      const directoryReadback = new Promise<void>(resolve => { releaseDirectory = resolve })
+      catalog.http.beforeDefinitionRead = () => directoryReadback
+      await button('保存设计')!.trigger('click')
+      await vi.waitFor(() => expect(catalog.http.reads).toHaveLength(directoryReads + round))
+      await flushPromises()
+      expect(storage.writes).toBe(round)
+      expect(dialog.props('closeDisabled'), `第 ${round} 次回读前关闭锁`).toBe(true)
+      for (const action of ['新增节点', '保存设计']) {
+        expect(button(action)!.attributes('disabled'), `第 ${round} 次回读前 ${action}`).toBeDefined()
+        await button(action)!.trigger('click')
+      }
+      await flushPromises()
+      expect(storage.writes).toBe(round)
+      expect(catalog.http.reads).toHaveLength(directoryReads + round)
+      releaseDirectory()
+      await vi.waitFor(() => expect(dialog.props('closeDisabled')).toBe(false))
+    }
     expect(storage.writes).toBe(2)
     dialog.vm.$emit('update:modelValue', false)
     await flushPromises()
@@ -319,7 +316,7 @@ it('runs the approval design tool in the original directory and keeps each save 
     expect(runtime.destroyed).toBe(false)
     expect(catalog.ds.destroyed).toBe(false)
     expect(design.ds.destroyed).toBe(false)
-    expect(button('设计')).toBeDefined()
+    expect(button('设计'), '关闭后返回原目录').toBeDefined()
     expect(load.mock.calls.map(([args]) => args.scenarioId)).toEqual([catalogId, FLOW_DESIGN_SCENARIO_ID])
   } finally {releaseDirectory(); wrapper.unmount(); load.mockReset()}
 })
@@ -343,7 +340,7 @@ it('keeps the saved workroom open and skips directory refresh when the design re
     await button('设计')!.trigger('click')
     await vi.waitFor(() => expect(button('新增节点')).toBeDefined())
     await button('新增节点')!.trigger('click')
-    await vi.waitFor(() => expect(button('保存设计')?.attributes('disabled')).toBeUndefined())
+    await vi.waitFor(() => expect(button('保存设计')!.attributes('disabled')).toBeUndefined())
     const directoryReads = catalog.http.reads.length
     design.http.beforeDefinitionRead = async table => {
       if (table === 'WFM_FLOW_NODE' && storage.writes > 0) throw Error('设计节点回读失败')

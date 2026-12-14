@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-14 第 302 批（04-03-03，本地验证）。[两次保存](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L285)各自等待原目录回读，逐轮核对关闭、新增与保存锁，重复点击未增写或多读。目录 15 项通过。真实业务未验。
+
 2026-12-14 第 254 批（04-03-03，本地验证）。[工作流设计页路由测试](../../tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts#L79)用真实路由、命令视图和模拟服务验证等待回执及结果未知时切换与退出均被拦截，原数据集、原行键保留。延迟确认后可退出，发送始终一次。服务缺按原请求查结果的合同，未知未签收。
 
 2026-12-14 第 253 批（04-03-02、04-03-03，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L83)按激活期接收返回，[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L568)在输入、调用及结果方法返回时复核，结果写入和弹窗关闭后再核来源与绑定。失活时不继续调用、不投影迟到结果、不成功提示，已发命令仍归原次。[返回边界](../../tests/ui/component/zero-code-events.test.ts#L1334)与[同一缓存实例重开](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1334)改前 7 例失败，改后 8 例通过。
@@ -52,7 +54,7 @@
 
 2026-12-13 第 218 批（04-03-03，本地验证）。[目标变更](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L289)保留正在保存或待回读的原工作区。目标不符时提示返回原流程并禁用重试。[保存确认交接](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L310)与[目录刷新](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-page-mount.test.ts#L338)覆盖 FM-1 切换 FM-2，原提交在返回 FM-1 后按原步骤继续，成功核清后可装载 FM-2。每例文件仅写一次。
 
-2026-12-13 第 217 批（04-03-03，本地验证）。[流程设计](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L318)区分工作区回读和目录刷新，未核清前保护原实例。[操作按钮](../../src/views/features/workflow/flow-model/design/ui/tool/script.js#L17)仅在对应读取失败后显示重试。[连续故障联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L365)核工作区读取失败后不刷新目录，工作区恢复而目录失败时保留弹窗并提示，重试仅增加一次目录读取，设计读取与写入次数不变。
+2026-12-13 第 217 批（04-03-03，本地验证）。[流程设计](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L318)区分工作区回读和目录刷新，未核清前保护原实例。[操作按钮](../../src/views/features/workflow/flow-model/design/ui/tool/script.js#L17)仅在对应读取失败后显示重试。[连续故障联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L362)核工作区读取失败后不刷新目录，工作区恢复而目录失败时保留弹窗并提示，重试仅增加一次目录读取，设计读取与写入次数不变。
 
 2026-12-13 第 216 批（04-03-03，本地验证）。[流程模型目录](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L79)提交开始至原键回读完成持续保留实例，读到旧值时转为待重读。[目录挂载联测](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L136)在回执确认后暂停读取，验证关闭被拒；旧值返回后按 FM-1 重读，核清后关闭。以倒序同名记录重新装配独立实例，只有 FM-1 对应新备注，原页一次写入、新页零写入。
 

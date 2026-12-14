@@ -12,7 +12,7 @@ import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetSt
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { captureComponentVersionCheck, validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
-import { resolvePageToolCall, validateAssembledPageBindings } from '@/services/page-design/page-tool-call'
+import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-shell'
 import {
@@ -670,7 +670,7 @@ export function usePageDesign(state: DevState) {
           await validationRuntime.load()
           assertTarget()
           assertPlanViewDefaults(validationRuntime)
-          validateAssembledPageBindings(validationRuntime)
+          validationRuntime.materialize()
         } finally {
           validationRuntime.dispose()
         }

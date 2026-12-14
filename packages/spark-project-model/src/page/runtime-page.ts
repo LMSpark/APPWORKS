@@ -353,16 +353,31 @@ export class PageRuntime {
   materialize():PageToolDefinition {
     this.#assertAlive();if(!this.isLoaded)throw new Error('页面运行实例尚未装载')
     const definition=deepClone(this.tool.toDefinition())
-    visitSparkNodeDataViewBindings(definition.rule, (binding, replace) => {
+    // 显式和继承的行字段都按本次命名视图核对。动态无列视图留待查询后解析。
+    const outputs = new Map<DataView, Set<string>>()
+    const check = (binding:string, field?:string) => {
+      const view = this.resolveView(binding)
+      if (!view) throw new Error(`页面绑定的视图不存在: ${binding}`)
+      if (!field) return
+      let names = outputs.get(view)
+      if (!names) {
+        names = new Set(view.columns.map(column => column.name))
+        outputs.set(view, names)
+      }
+      // 数据层自动注入 _pk，单独出现时不能证明动态模型已提供业务列。显式投影仍按输出白名单核对。
+      if (!view.fieldProjection.length && view.dataTable?.modelBinding && names.size === 1 && names.has('_pk')) return
+      if (!names.has(field.split('.')[0] ?? '')) throw new Error(`${binding} 找不到视图输出字段 ${field}`)
+    }
+    visitSparkNodeDataViewBindings(definition.rule, (binding, replace, field) => {
       const descriptor=parseDataViewKey(binding)
       if(!descriptor)throw new Error('视图绑定必须是 scenarioId@modelName@viewId 或 modelName@viewId')
       const normalized=descriptor.scope===undefined
         ? this.call.mainScenarioId ? buildDataViewKey(descriptor.tableName,descriptor.viewId,this.call.mainScenarioId) : ''
         : binding
       if(!normalized)throw new Error('局部视图绑定必须声明主场景')
-      if(!this.resolveView(normalized))throw new Error(`页面绑定的视图不存在: ${normalized}`)
+      check(normalized,field)
       if(normalized!==binding)replace(normalized)
-    })
+    },check)
     return definition
   }
   /** 销毁本次调用全部 DataSet，并使尚未完成的装配代次失效。 */

@@ -455,6 +455,27 @@ it('rejects a late landing receipt after scope invalidation before any scenario 
   expect(loadScenario).not.toHaveBeenCalled()
 })
 
+it('disposes a published home with an obsolete inherited field before adoption', async () => {
+  const text = JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'Orders@default'},
+    children:[{id:'field',type:'r-input',props:{dataField:'retired'}}]}])
+  const published = files.map(file => file.fileName === 'rule.json' ? {...file, text} : file)
+  const original = await proof('release', () => {})
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  const sha256 = Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2,'0')).join('')
+  const manifest = {...original.manifest, files:original.manifest.files.map(file =>
+    file.fileName === 'rule.json' ? {...file, sha256} : file)}
+  const data = DataSet.fromJson({scenarioId:'SCENE', tables:{Orders:{columns:[{name:'id',type:'string'}],views:{default:{}}}}})
+  const {pool, route, runtime} = await openTool({
+    resolvePageNavigationReceipt:async () => ({state:'READY',files:published,publication:{...original,manifest},assertCurrent(){}}),
+    loadScenario:async () => data,
+  })
+  pool.closePageRuntime(runtime.instanceId)
+  try {
+    await expect(pool.preparePageRuntime(route, () => {})).rejects.toThrow('找不到视图输出字段 retired')
+    expect(data.destroyed).toBe(true)
+  } finally {pool.invalidatePageRuntimes()}
+})
+
 it('transfers a valid home once and leaves disposal to its new owner', async () => {
   const {pool, route, runtime} = await openTool({
     resolvePageNavigationReceipt: async () => ({

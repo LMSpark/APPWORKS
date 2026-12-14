@@ -74,3 +74,18 @@ it('checks assignment fields on their own view or the button scope throughout co
   ]}], (key, _replace, field) => capture(key, field), capture)
   expect(fields).toEqual(['S@Other@list.result','S@Orders@list.sent','S@Orders@list.cancelled'])
 })
+
+it.each(['outline', 'rows'])('uses JSON item fields within %s but checks the owning field and explicit view', mode => {
+  const fields: string[] = []
+  const record = (key: string, field?: string) => { if (field) fields.push(`${key}.${field}`) }
+  const children = [
+    {id:'type',type:'r-text',props:{field:'type'}},
+    {id:'code',type:'r-text',props:{dataViewKey:'S@Codes@list',field:'code'}},
+  ]
+  visitSparkNodeDataViewBindings([{id:'page',type:'r-form',props:{dataViewKey:'S@Draft@mine'},children:[
+    {id:'draft',type:'r-json',props:{field:'draft',mode,...(mode === 'rows' ? {children} : {})},
+      ...(mode === 'outline' ? {children} : {})},
+    {id:'title',type:'r-text',props:{field:'title'}},
+  ]}], (key, _replace, field) => record(key,field), record)
+  expect(fields).toEqual(['S@Draft@mine.draft','S@Codes@list.code','S@Draft@mine.title'])
+})

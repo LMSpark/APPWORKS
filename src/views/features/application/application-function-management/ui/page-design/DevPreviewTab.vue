@@ -56,7 +56,7 @@ import {PageTool, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRunti
 import type { PageRoute } from '@spark-appworks/spark-component/runtime'
 import { assembleLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/runtime'
 import { buildApplicationPath, buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
-import { resolvePageToolCall, validateAssembledPageBindings } from '@/services/page-design/page-tool-call'
+import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import type { DevState } from '../blueprint-state/useDevState'
 
 const props = defineProps<{
@@ -341,7 +341,7 @@ async function refresh():Promise<void> {
     await runtime.load()
     assertScope()
     if(!previewSession.isCurrent(runtime))return
-    validateAssembledPageBindings(runtime)
+    runtime.materialize()
     const path=buildApplicationPath({projectId},buildConfigPageNavigationPath(target.nodeId))
     const fullPath=buildApplicationPath({projectId},buildConfigPageNavigationPath(target.nodeId,mainScenarioId,navigationTarget))
     const query:PageRoute['query']={}

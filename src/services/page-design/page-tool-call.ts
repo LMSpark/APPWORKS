@@ -1,5 +1,5 @@
 import { parseDataViewKey, visitSparkNodeDataViewBindings } from '@spark-appworks/spark-data'
-import { parseConfigToolPageId, type PageRuntime, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
+import { parseConfigToolPageId, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 
 import { isRecord } from '@spark-appworks/spark-utils'
@@ -55,7 +55,7 @@ function checkRowFields(table: Record<string, unknown>, view: unknown, binding: 
 }
 
 /** 本地静态引用规则的修订号。目标、绑定或视图判定语义变化时同步升级，独立于业务发布版本。 */
-export const PAGE_TOOL_REFERENCE_CHECK_VERSION = 'page-tool-reference/v1'
+export const PAGE_TOOL_REFERENCE_CHECK_VERSION = 'page-tool-reference/v2'
 
 /** 校验原节点的工具和场景声明，供 AI 候选交付、预览和正式发布共用。 */
 export function resolvePageToolCall(tool: PageTool, target: string, options: PageCallOptions) {
@@ -84,20 +84,4 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
     }
   }
   return call
-}
-
-/** 在预览和发布共用的装配结果上检查输出列。无静态列的动态视图留给实际查询。 */
-export function validateAssembledPageBindings(runtime: PageRuntime): void {
-  const {rule} = runtime.materialize()
-  const outputs = new Map<string, Set<string>>()
-  const check = (key: string, field?: string): void => {
-    if (!field) return
-    let names = outputs.get(key)
-    if (!names) {
-      names = new Set(runtime.resolveView(key)?.columns.map(column => column.name))
-      outputs.set(key, names)
-    }
-    if (names.size && !names.has(field.split('.')[0] ?? '')) throw new Error(`${key} 找不到视图输出字段 ${field}`)
-  }
-  visitSparkNodeDataViewBindings(rule, (key, _replace, field) => check(key, field), check)
 }

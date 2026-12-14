@@ -132,6 +132,9 @@ export function visitSparkNodeDataViewBindings(
       const row = member === undefined || member === 'currentRow' || member === 'value'
       const path = row && typeof field === 'string' ? field.trim() : undefined
       if (path && key === undefined && inherited?.key) visitInherited?.(inherited.key, path)
+      // JSON 表格和大纲的子字段读取数组项，显式视图绑定仍独立解析。
+      if (node.type === 'r-json' && props['dataMember'] !== 'rows'
+        && (props['mode'] === 'outline' || props['mode'] === 'rows')) scope = undefined
       visitConfig(props, scope, {rowField:path, type:node.type})
     }
     if (Array.isArray(node.children)) {

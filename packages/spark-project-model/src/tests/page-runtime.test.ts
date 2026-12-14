@@ -329,6 +329,31 @@ describe('PageRuntime lifecycle',()=>{
     runtime.markConfigPending();await expect(runtime.reload()).rejects.toThrow('PAGE_RUNTIME_DIRTY');expect(runtime.configPending).toBe(true);expect(ds.destroyed).toBe(false)
     runtime.dispose()
   })
+  it.each(['explicit', 'inherited', 'action', 'nested', 'dynamic', 'excluded'])('checks materialized row output for %s', async mode => {
+    const shared = tool()
+    const field = mode === 'nested' ? 'detail.name' : 'missing'
+    const child = mode === 'action'
+      ? {id:'apply', type:'r-button', props:{action:'confirm', onConfirm:{action:'set-field', field}}}
+      : {id:'name', type:'r-input', props:{dataField:field, ...(mode === 'explicit' ? {dataViewKey:'scene@Orders@default'} : {})}}
+    shared.hydrateFileText('rule.json', JSON.stringify([{id:'form',type:'r-form',props:{dataViewKey:'Orders@default'},children:[child]}]))
+    const ds = DataSet.fromJson({scenarioId:'scene', tables:{Internal:{modelBinding:{modelId:'orders',modelName:'Orders'},
+      columns:mode === 'dynamic' ? [] : [{name:'detail',type:'string'}], views:{default:{}}}}})
+    if (mode === 'excluded') {
+      ds.getView('Internal','default')!.fieldProjection = [{
+        fieldId:'F', source:'resource', resourceFieldId:'F', resourceField:'detail', viewField:'missing',
+        type:'string', label:'', output:false, sortOrder:0, sortDirection:null, group:0, distinct:false,
+        primaryKey:false, value:'', valueFunction:'', expression:'',
+      }]
+    }
+    const runtime = new PageRuntime({tool:shared, scenarioIds:['scene'],mainScenarioId:'scene',loadScenario:async()=>ds})
+    try {
+      await runtime.load()
+      if (mode === 'nested' || mode === 'dynamic') expect(() => runtime.materialize()).not.toThrow()
+      else expect(() => runtime.materialize()).toThrow('找不到视图输出字段 missing')
+      expect(shared.getFileText('rule.json')).toContain('"dataViewKey":"Orders@default"')
+    } finally {runtime.dispose()}
+  })
+
   it('rejects a definition whose declared scene has no bound view',async()=>{
     const shared=tool();shared.hydrateFileText('rule.json',JSON.stringify([{id:'grid',type:'table',props:{dataViewKey:'#scene@Missing@default'}}]))
     const runtime=new PageRuntime({tool:shared,scenarioIds:['scene'],loadScenario:async()=>data('scene')});await runtime.load();expect(()=>runtime.materialize()).toThrow('视图不存在');runtime.dispose()

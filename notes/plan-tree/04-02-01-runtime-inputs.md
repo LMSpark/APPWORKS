@@ -27,7 +27,9 @@
 
 ## 验收标准
 
-2026-12-15 第 411 批（04-02-01-01、02，本地验证）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L177)接收宿主核定的节点声明与参数，禁止共有查询参数覆盖声明。[会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)复用前由 PageRuntime 校验实参并按页面、视图快照区分调用。[同键切换](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L101)验证来源参数不同不复用、非法覆盖不破坏原实例。[Vue 首读](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L125)验证页面 false、命名视图键、地址同名值及冲突零请求。来源参数不证明正式绑定或授权。
+2026-12-15 第 412 批（04-02-01-02、04，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L175)将 optionalViews 显式声明的完整视图键按区块接收，仅供可选区块使用的空间按需装配。必需 optionViews 继续阻断不完整首读。[伙伴空间](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L165)覆盖成功只查一次、来源失败保留主视图、卸载后迟到销毁及必需项缺失释放。[渠道页](../../src/views/features/integration/mp-open/ui/channels-page.vue#L43)将独立账号区声明为可选，[页面挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L261)验证账号视图缺失时明确提示、运营号仍可查询。工单双企正式引用仍待 04-01-03-03 的外部依据。
+
+2026-12-15 第 411 批（04-02-01-01、02，本地验证）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L187)接收宿主核定的节点声明与参数，禁止共有查询参数覆盖声明。[会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)复用前由 PageRuntime 校验实参并按页面、视图快照区分调用。[同键切换](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L101)验证来源参数不同不复用、非法覆盖不破坏原实例。[Vue 首读](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L126)验证页面 false、命名视图键、地址同名值及冲突零请求。来源参数不证明正式绑定或授权。
 
 2026-12-13 第一百零九批验证零场景配置页。配置节点无数据空间，个人授权同节点同工具且 FormKey 为空，调用不带场景和场景输入。[发布入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L135)须核对清单场景集合为空、call 明确 mainScenarioId 为 null、项目与节点及导航摘要一致。仍须读取正式授权、清单与工具文件。[导航至运行实例联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L640)验证第一、二版清单装载且场景加载零次，拒绝无证明、夹带场景和授权错配。第三版必须有 Dataset 原文，不用于静态页。测试采用本地服务替身。
 

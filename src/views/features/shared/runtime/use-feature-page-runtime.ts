@@ -4,11 +4,11 @@
  * 边界：校验导航身份并释放过期实例，不承载页面字段或业务数据副本；主场景始终是 scenarioId。
  * AI用途：原生功能页以一个主模型视图为入口时复用；navigationId 允许页面以独立导航身份消费其他空间。
  */
-import {computed, onBeforeUnmount, ref, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
+import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
 import {useRoute} from 'vue-router'
 import type {PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
-import {buildDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, parseDataViewKey, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {buildApplicationPath, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
@@ -35,6 +35,8 @@ type FeaturePageRuntimeOptions = Readonly<{
   peerScenarioIds?: readonly string[]
   /** 与主视图同批读取的完整视图键（可属伙伴空间）；任一失败即入口失败。 */
   optionViews?: readonly string[]
+  /** 独立区块的完整视图键，仅供这些区块使用的空间按需装配，失败不阻断主区。 */
+  optionalViews?: readonly string[]
   /** 已明确为并列的数据区分别呈现 DataView 查询状态。复合入口默认要求所有视图成功。 */
   independentInitialReads?: boolean
   /** 主视图及各选项视图首次查询前写入的查询参数；每次装配时取值，抛错即入口失败。 */
@@ -115,6 +117,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   }, false)
   const ready = ref(false), loading = ref(false), error = ref('')
   const reloadBlocked = ref(false)
+  const optionalResults = shallowRef<ReadonlyMap<string, DataView | Error>>(new Map())
   const readTarget = () => ({
     projectId: resolveExecutionProjectId(route.path),
     scenario: route.meta['blueprintScenarioId'],
@@ -155,6 +158,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     const nodeId = typeof nodeIdRaw === 'string' ? nodeIdRaw.trim() : ''
     const own = ++generation
     ready.value = false; loading.value = true; error.value = ''; session.dispose(); currentBinding = undefined
+    optionalResults.value = new Map()
     let current: ReturnType<NativePageRuntimeSession['acquire']> | undefined
     try {
       const navigationId = options.navigationId ?? nodeId
@@ -168,6 +172,12 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (peers.some(peer => !peer || peer === scenarioId) || new Set(peers).size !== peers.length) {
         throw new Error(`${title}伙伴数据空间身份无效或重复`)
       }
+      const optional = [...new Set(options.optionalViews)].map(key => {
+        const descriptor = parseDataViewKey(key)
+        if (!descriptor?.scope || descriptor.crossPage) throw new Error(`可选视图必须声明完整键：${key}`)
+        return {key, scope: descriptor.scope}
+      })
+      const deferred = [...new Set(optional.map(item => item.scope))].filter(id => id !== scenarioId && !peers.includes(id))
       const workingPlanRoute = options.workingPlanRoute
       if (workingPlanRoute && (companionScenario !== undefined || scenario !== scenarioId ||
         binding.workingPlanPath !== buildApplicationPath({projectId}, workingPlanRoute))) {
@@ -181,9 +191,10 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       const tool = typeof options.tool === 'function' ? options.tool(nodeId) : options.tool
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
-        scenarioIds: [scenarioId, ...peers],
+        scenarioIds: [scenarioId, ...peers, ...deferred],
+        ...(deferred.length ? {deferredScenarioIds: deferred} : {}),
         ...(nodeInputs ? {nodeInputs} : {}),
-        ...(peers.length > 0 ? {mainScenarioId: scenarioId} : {}),
+        ...(peers.length + deferred.length > 0 ? {mainScenarioId: scenarioId} : {}),
         targetId: `${projectId}:${nodeId}`,
         loadScenario: id => loadLowcodeRuntimeScenario({projectId, scenarioId: id,
           ...(workingPlanRoute ? {workingSource: {nodeId, routePath: workingPlanRoute, assertCurrent() {
@@ -209,11 +220,29 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         return option
       })])]
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
+      const live = () => isCurrent(runtime, own) && target.value === binding && ready.value
+      async function readOptional({key, scope}: typeof optional[number]) {
+        try {
+          if (deferred.includes(scope)) await runtime.ensureScenarioLoaded(scope)
+          if (!live()) return
+          const item = runtime.resolveView(key)
+          if (!item) throw new Error(`${title}缺少可选视图 ${key}`)
+          if (!views.includes(item) && context) item.queryContext = {...item.queryContext, ...context}
+          optionalResults.value = new Map(optionalResults.value).set(key, item)
+          if (!views.includes(item) && live()) await item.refresh()
+        } catch (cause) {
+          if (!live()) return
+          const result = optionalResults.value.get(key)
+          if (result && !(result instanceof Error) && result.requestState === RequestState.Failed) return
+          optionalResults.value = new Map(optionalResults.value).set(key, cause instanceof Error ? cause : new Error(String(cause)))
+        }
+      }
       if (options.independentInitialReads) {
         const reads = Promise.all(views.map(item => item.refresh()))
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true
         loading.value = false
+        for (const item of optional) void readOptional(item)
         await reads
         return
       }
@@ -227,6 +256,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       }
       sparkProvide(PAGE_RUNTIME, current)
       ready.value = true
+      for (const item of optional) void readOptional(item)
     } catch (cause) {
       if (current && isCurrent(current, own)) {
         ready.value = false
@@ -246,6 +276,6 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (prev[0] !== next[0] || prev[1] !== next[1]) void loadCurrentRoute()
     },
   )
-  onBeforeUnmount(() => {active = false; generation++; session.dispose()})
-  return {viewKey, session, ready, loading, error, reloadBlocked, loadCurrentRoute}
+  onBeforeUnmount(() => {active = false; generation++; optionalResults.value = new Map(); session.dispose()})
+  return {viewKey, session, optionalResults, ready, loading, error, reloadBlocked, loadCurrentRoute}
 }

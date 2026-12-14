@@ -257,3 +257,26 @@ describe('independent mp-open initial reads', () => {
     }
   })
 })
+
+it('keeps the operator section live when the separate account view is absent', async () => {
+  const {scenarioId,page,members} = cases.channels
+  const [tableName,viewId] = members[0]
+  const resource = {resourceType:'service-query',resourceId:tableName}
+  const ds = DataSet.fromJson({scenarioId,tables:{[tableName]:{...resource,tableName,
+    columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},[viewId]:{}}}}})
+  const read = vi.fn(async () => ({rows:[],total:0}))
+  bindDataSetReadonlyCommandQuery(ds.getView(tableName,viewId)!,{resource,guard:()=>{},loadPage:read})
+  scenarioLoader.mockResolvedValueOnce(ds)
+  const path = `/apps/APP/features/integration/mp-open/ui/${page}`
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:Channels,meta:{
+    nodeId:scenarioId,blueprintScenarioId:scenarioId,systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(Channels,{global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(wrapper.get('[aria-label="视频号账号"] [role="alert"]').text()).toContain('缺少')
+    expect(wrapper.get('[aria-label="运营号"]').text()).toContain('没有符合条件的运营号')
+    expect(read).toHaveBeenCalledOnce()
+  } finally {wrapper.unmount()}
+})

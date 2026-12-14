@@ -12,7 +12,8 @@ AI用途：恢复视频号渠道只读入口，保持列表许可和后续挂载
     <template v-if="ready">
       <section aria-label="视频号账号">
         <h2>视频号账号</h2>
-        <template v-if="accountState.requestState.value === RequestState.Failed">
+        <p v-if="accountResult instanceof Error" role="alert">{{ accountResult.message }}</p>
+        <template v-else-if="accountState.requestState.value === RequestState.Failed">
           <p role="alert">{{ accountState.loadingError.value?.message || '视频号账号读取失败' }}</p>
           <RendererButton label="重试读取视频号账号" @click="reloadAccounts" />
         </template>
@@ -36,12 +37,13 @@ import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature
 
 const scenarioId = '0BBCD14A992018D72F7D0131BBEE6700'
 const accountsKey = buildDataViewKey('WechatChannelsAccounts','default',scenarioId)
-const {viewKey, session, loading, ready, error, loadCurrentRoute} = useFeaturePageRuntime({
+const {viewKey, session, optionalResults, loading, ready, error, loadCurrentRoute} = useFeaturePageRuntime({
   scenarioId, navigationId: scenarioId, modelName:'base_channel_operator_account', viewId:'operators',
   workingPlanRoute:'/features/integration/mp-open/ui/channels-page',
-  componentType:'mp-channels', title:'视频号渠道', optionViews:[accountsKey], independentInitialReads:true,
+  componentType:'mp-channels', title:'视频号渠道', optionalViews:[accountsKey], independentInitialReads:true,
 })
-const accountView = computed(() => ready.value ? session.runtime?.resolveView(accountsKey) ?? null : null)
+const accountResult = computed(() => ready.value ? optionalResults.value.get(accountsKey) : undefined)
+const accountView = computed(() => accountResult.value instanceof Error ? null : accountResult.value ?? null)
 const operatorView = computed(() => ready.value ? session.runtime?.resolveView(viewKey.value) ?? null : null)
 const accountState = useDataViewState(accountView)
 const operatorState = useDataViewState(operatorView)

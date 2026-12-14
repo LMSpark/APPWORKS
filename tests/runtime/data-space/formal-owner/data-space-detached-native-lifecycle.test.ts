@@ -1,6 +1,7 @@
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
+import {DataSet, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
 import {Spark} from '@spark-appworks/spark-component'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -159,4 +160,66 @@ it.each(['valid','override','overlap'])('checks native node inputs before first 
     expect(http.queryRequests).toHaveLength(1)
     expect(JSON.stringify(http.queryRequests[0])).toContain('ROW-1')
   } finally {wrapper.unmount(); ds.destroy()}
+})
+
+it.each(['missing','late','required','available'])('isolates optional peer assembly from required native reads (%s)', async mode => {
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,view} = connectedView(http)
+  const key = 'DEVICE@Device@detail'
+  let release = () => {}
+  const delay = new Promise<void>(resolve => {release = resolve})
+  const resource = {resourceType:'service-query',resourceId:'device'}
+  const peer = DataSet.fromJson({scenarioId:'DEVICE',tables:{Device:{...resource,tableName:'Device',
+    columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{}}}}})
+  const device = peer.getView('Device','detail')!
+  const read = vi.fn(async () => [{id:'D1'}])
+  bindDataSetReadonlyCommandQuery(device,{resource,guard:()=>{},loadRows:read})
+  nativeLoader.mockReset().mockImplementation(async ({scenarioId}:{scenarioId:string}) => {
+    if (scenarioId === 'FORM-1') return ds
+    if (mode === 'missing') throw Error('设备来源不可用')
+    if (mode === 'late') await delay
+    return peer
+  })
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup() {
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'native-peer',title:'Payroll',optionalViews:[key],
+      ...(mode === 'required' ? {optionViews:['FORM-1@Payroll@absent']} : {})})
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/native-peer'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    if (mode === 'required') {
+      expect(feature.error.value).toContain('缺少正式选项视图')
+      expect(view.destroyed).toBe(true)
+      expect(http.queryRequests).toHaveLength(0)
+      expect(nativeLoader).toHaveBeenCalledOnce()
+      return
+    }
+    await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
+    expect(nativeLoader).toHaveBeenCalledTimes(2)
+    expect(view.destroyed).toBe(false)
+    expect(http.queryRequests).toHaveLength(1)
+    if (mode === 'available') {
+      await vi.waitFor(()=>expect(device.rows).toMatchObject([{id:'D1'}]))
+      expect(feature.optionalResults.value.get(key)).toBe(device)
+      expect(read).toHaveBeenCalledOnce()
+    } else expect(read).not.toHaveBeenCalled()
+    if (mode === 'missing') expect(feature.optionalResults.value.get(key)).toMatchObject({message:'设备来源不可用'})
+  } finally {
+    wrapper.unmount()
+    release()
+    await flushPromises()
+    if (mode === 'required' || mode === 'missing') peer.destroy()
+  }
+  if (mode === 'late' || mode === 'available') {
+    expect(peer.destroyed).toBe(true)
+    expect(feature.optionalResults.value.size).toBe(0)
+  }
 })

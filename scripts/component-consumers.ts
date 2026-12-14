@@ -16,15 +16,28 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+type Change = { version: string; retire?: never } | { retire: true; version?: never }
+type Impact = 'retirement' | 'unpinned' | 'invalid-requirement' | 'version-match' | 'version-conflict'
+
+/** 对照发布时的精确版本约束。只返回判断，不导出页面属性值或推断实际宿主版本。 */
+function assess(props: Record<string, unknown>, change: Change): Impact {
+  if (change.retire) return 'retirement'
+  if (!Object.hasOwn(props, 'requiredComponentVersion')) return 'unpinned'
+  const required = props['requiredComponentVersion']
+  if (typeof required !== 'string' || required.length === 0 || required.trim() !== required) return 'invalid-requirement'
+  return required === change.version ? 'version-match' : 'version-conflict'
+}
+
 /** 位置以原文根为基准，保留同名节点的每一次出现。 */
 type Reference = {
+  impact?: Impact
   pointer: string
   props: string[]
   listeners: string[]
 }
 
 /** 自定义面板可在任意属性内嵌节点，匹配结果需结合位置复核。 */
-function references(rule: unknown, type: string): Reference[] {
+function references(rule: unknown, type: string, change?: Change): Reference[] {
   const found: Reference[] = []
   function visit(value: unknown, pointer: string): void {
     if (value === null || typeof value !== 'object') return
@@ -39,7 +52,7 @@ function references(rule: unknown, type: string): Reference[] {
           if (/^on[A-Z]/u.test(key)) listeners.add(key)
         }
       }
-      found.push({ pointer, props: Object.keys(props).sort(), listeners: [...listeners].sort() })
+      found.push({ pointer, ...(change ? { impact: assess(props, change) } : {}), props: Object.keys(props).sort(), listeners: [...listeners].sort() })
     }
     for (const [key, child] of Object.entries(value)) {
       visit(child, `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`)
@@ -50,7 +63,10 @@ function references(rule: unknown, type: string): Reference[] {
 }
 
 /** 目录中已移除的类型仍需查引用，扫描出错不能返回零影响。 */
-export async function inspectComponentConsumers(root: string, type: string) {
+export async function inspectComponentConsumers(root: string, type: string, change?: Change) {
+  if (change && !change.retire && (change.version.length === 0 || change.version.trim() !== change.version)) {
+    throw Error('需要准确的候选组件版本')
+  }
   if (!type.trim() || type !== type.trim()) throw Error('需要准确的组件注册类型')
   const pkg: unknown = JSON.parse(readFileSync(resolve(root, 'packages/spark-component/package.json'), 'utf8'))
   if (!record(pkg) || typeof pkg['version'] !== 'string' || !pkg['version'].trim()) throw Error('组件包缺少版本')
@@ -78,7 +94,7 @@ export async function inspectComponentConsumers(root: string, type: string) {
       throw Error(`无法解析页面配置 ${file}`)
     }
     if (!Array.isArray(rule) && !record(rule)) throw Error(`无效页面配置 ${file}`)
-    const matches = references(rule, type)
+    const matches = references(rule, type, change)
     if (matches.length) pages.push({
       file: file.replaceAll('\\', '/'),
       sha256: createHash('sha256').update(bytes).digest('hex'),
@@ -100,6 +116,16 @@ export async function inspectComponentConsumers(root: string, type: string) {
     if (review.length) unresolved.push({ ...info, review })
   }
   return {
+    ...(change ? {
+      change,
+      review: {
+        affectedPages: pages.filter(page => page.matches.some(item => item.impact === 'retirement'
+          || item.impact === 'invalid-requirement' || item.impact === 'version-conflict')).map(page => page.file),
+        unpinnedPages: pages.filter(page => page.matches.some(item => item.impact === 'unpinned')).map(page => page.file),
+        sourceFiles: sourceReferences.length,
+        dynamicFiles: unresolved.length,
+      },
+    } : {}),
     scope: 'src/**/rule.json + Vue/JS/TS',
     scannedSources: sources.length,
     sourceReferences,
@@ -114,8 +140,14 @@ export async function inspectComponentConsumers(root: string, type: string) {
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
-  if (process.argv.length !== 3) throw Error('用法：pnpm run inspect:component-consumers <组件类型>')
-  const report = await inspectComponentConsumers(process.cwd(), process.argv[2] ?? '')
+  const [type, flag, version, extra] = process.argv.slice(2)
+  let change: Change | undefined
+  if (flag === '--retire' && version === undefined) change = { retire: true }
+  else if (flag === '--version' && version !== undefined && extra === undefined) change = { version }
+  else if (flag !== undefined || !type) throw Error('用法：pnpm run inspect:component-consumers <组件类型> [--retire | --version <候选版本>]')
+  const report = await inspectComponentConsumers(process.cwd(), type ?? '', change)
   console.info(JSON.stringify(report, null, 2))
   if (!report.catalogued) process.exitCode = 1
+  else if (report.review && (report.review.affectedPages.length || report.review.unpinnedPages.length
+    || report.review.sourceFiles || report.review.dynamicFiles)) process.exitCode = 2
 }

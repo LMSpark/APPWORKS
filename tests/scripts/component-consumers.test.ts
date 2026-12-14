@@ -2,6 +2,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { captureComponentVersionCheck, Spark } from '@spark-appworks/spark-component'
 import { componentSourceReferences } from '../../scripts/lib/component-source-references'
 import { inspectComponentConsumers } from '../../scripts/component-consumers'
 
@@ -43,6 +44,28 @@ it('retains references to removed types without leaking values or masking a brok
       { pointer: '/1/props/a~1b~0', listeners: ['change'] },
     ])
     expect(JSON.stringify(report)).not.toContain('private-value')
+    const registry = Spark.createRegistry()
+    registry.register(type, {}, {componentVersion: '2'})
+    for (const [app, required] of [['alpha', '1'], ['beta', '2']] as const) {
+      const nodes = [{type, props: {requiredComponentVersion: required}}]
+      writeFileSync(join(root, 'src', app, 'rule.json'), JSON.stringify([
+        ...nodes, {type}, ...(app === 'alpha' ? [{type, props: {requiredComponentVersion: {invalid:'private-value'}}}] : []),
+      ]))
+      const check = captureComponentVersionCheck(nodes, registry)
+      if (app === 'alpha') expect(check).toThrow('组件版本不匹配')
+      else expect(check).not.toThrow()
+    }
+    const upgrade = await inspectComponentConsumers(root, type, {version: '2'})
+    expect(upgrade.pages.map(page => page.matches.map(item => item.impact))).toEqual([
+      ['version-conflict', 'unpinned', 'invalid-requirement'],
+      ['version-match', 'unpinned'],
+    ])
+    expect(upgrade.review?.affectedPages).toEqual(['src/alpha/rule.json'])
+    expect(upgrade.review?.unpinnedPages).toEqual(upgrade.pages.map(page => page.file))
+    expect(JSON.stringify(upgrade)).not.toContain('private-value')
+    const removal = await inspectComponentConsumers(root, type, {retire: true})
+    expect(removal.pages.flatMap(page => page.matches.map(item => item.impact))).toEqual(Array(5).fill('retirement'))
+    await expect(inspectComponentConsumers(root, type, {version: ' 2'})).rejects.toThrow('版本')
     writeFileSync(join(root, 'src/beta/rule.json'), '{')
     await expect(inspectComponentConsumers(root, type)).rejects.toThrow(/beta.*rule.json/u)
   } finally {

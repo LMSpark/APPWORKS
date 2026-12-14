@@ -35,6 +35,13 @@ ClassModel 编译 + 运行时 (generate:class-model-surface)
 组件变更前查源码配置页（在仓库根目录运行）
   pnpm run generate:class-model-surface
   pnpm run inspect:component-consumers r-table
+  pnpm run inspect:component-consumers r-table --retire
+  pnpm run inspect:component-consumers r-table --version 0.4.5
+  --retire 逐处列出停用候选。--version 按节点 props.requiredComponentVersion 精确比较给定的登记版本。
+  review.affectedPages 列出停用涉及、要求无效或版本冲突的配置文件，unpinnedPages 列出未锁版本的配置文件。
+  同页多处引用可同时进入两组。version-match 仅表示该处版本一致，仍需复核属性、事件、动作及真实发布范围。
+  指定变更时，上述两组、源码候选或动态选择任一非空返回 2，交页面责任方处理。目录缺项或执行失败返回 1。
+  无变更参数仅盘点。退出 0 不代表可停用。
   按类型精确匹配 src/**/rule.json，包括自定义面板嵌套对象。用文件 SHA-256 和 JSON Pointer 回到原位置，
   排除同名业务对象，逐一复核 props、事件和变更前后的页面行为。命令只输出成员名，目录缺项仍列引用并退出 1。
   sourceReferences 列出 src 下 Vue 模板、脚本节点及 h/createVNode 的候选位置，conditional 需核实际分支。

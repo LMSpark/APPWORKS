@@ -653,6 +653,38 @@ describe('runtime data set plan', () => {
 })
 
 describe('selection cascades in a reopened Dataset Plan',()=>{
+  const link = {cascadeId: 'pick', parentTable: 'Orders', parentViewId: 'list',
+    childTable: 'Orders', childViewId: 'branch', filterBindings: [{sourceField: 'id', targetField: 'parentId'}]}
+  function linkedInput(viewCascades: unknown) {
+    const input = treePlanInput({})
+    const table = input.scenarioConfig.tables.Orders
+    return {...input, scenarioConfig: {...input.scenarioConfig, viewCascades,
+      tables: {Orders: {...table, views: {...table.views, list: {}}}}}}
+  }
+
+  it.each([
+    {reason: 'missing target', links: [{...link, childViewId: 'gone'}]},
+    {reason: 'missing source', links: [{...link, parentViewId: 'gone'}]},
+    {reason: 'duplicate dependency', links: [link, link]},
+    {reason: 'empty condition', links: [{...link, filterBindings: []}]},
+    {reason: 'invalid list', links: {}},
+  ])('rejects $reason before generating or publishing a cascade', ({links}) => {
+    const input = linkedInput(links)
+    expect(() => buildRuntimeDataSetPlan(input)).toThrow(/viewCascades/)
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...input, plan: buildRuntimeDataSetPlan(linkedInput([]))})).toThrow(/viewCascades/)
+  })
+
+  it.each([
+    {reason: 'removed', links: []},
+    {reason: 'target', links: [{...link, filterBindings: [{sourceField: 'id', targetField: 'hasChild'}]}]},
+    {reason: 'source', links: [{...link, filterBindings: [{sourceField: 'parentId', targetField: 'parentId'}]}]},
+    {reason: 'operator', links: [{...link, filterBindings: [{...link.filterBindings[0], operator: 'in'}]}]},
+  ])('rejects an outdated query cascade after a change to $reason', ({links}) => {
+    const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(linkedInput([link])))
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...linkedInput([link]), plan})).not.toThrow()
+    expect(() => assertRuntimeDataSetPlanViewDefaults({...linkedInput(links), plan})).toThrow(/viewCascades/)
+  })
+
   it.each([
     {
       kind: 'text operator',

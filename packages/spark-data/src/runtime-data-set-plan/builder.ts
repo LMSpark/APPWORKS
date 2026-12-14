@@ -264,6 +264,66 @@ function projectedViewFields(input: Readonly<{
   return viewFields
 }
 
+/** 查询级联的两端都必须由当前场景实际生成，不能因找不到目标而漏掉查询条件。 */
+function checkedCascades(configTables: RuntimePlanRecord, raw: unknown): RuntimePlanRecord[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw) || !raw.every(isRecord)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.viewCascades: 必须是对象数组')
+  for (const [index, item] of raw.entries()) {
+    if (item['kind'] === 'field') continue
+    const path = `viewCascades[${index}]`
+    for (const side of ['parent', 'child']) {
+      const table = tableViewsByName(configTables, identity(item[`${side}Table`], path))
+      const viewId = identity(item[`${side}ViewId`], path)
+      const views = table?.['views']
+      if (!isRecord(table?.['modelBinding']) || table['resourceType'] === 'file' || table['resourceType'] === 'command'
+        || !isRecord(views) || !Object.hasOwn(views, viewId) || !isRecord(views[viewId])) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: ${side === 'parent' ? '源' : '目标'}视图不存在 ${viewId}`)
+      }
+    }
+  }
+  return raw
+}
+
+/** 从工作视图生成查询依赖及过滤表达式，发布预检按同一规则复核。 */
+function planQuery(input: Readonly<{
+  scenarioId: string; tableName: string; viewId: string; rawView: RuntimePlanRecord
+  configTables: RuntimePlanRecord; cascades: readonly RuntimePlanRecord[]; extended: boolean
+}>) {
+  const {scenarioId, tableName, viewId, rawView, configTables, cascades, extended} = input
+  const cascadeDependencies: RuntimeDataSetPlanDependency[] = []
+  const dependentFilters: RuntimePlanFilter[] = []
+  for (const [cascadeIndex, rawCascade] of cascades.entries()) {
+    if (!isPlanQueryCascadeForView(rawCascade, tableName, viewId)) continue
+    const bindings = requirePlanQueryCascadeBindings(rawCascade, cascadeIndex, scenarioId)
+    const parentViewRecordId = stableViewRecordId(text(rawCascade['parentTable']), text(rawCascade['parentViewId']))
+    const parentTable = text(rawCascade['parentTable']), parentView = tableViewsByName(configTables, parentTable)
+    const parentBinding = parentView?.['modelBinding']
+    if (!isRecord(parentBinding)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.viewCascades[${cascadeIndex}]: 源模型无效`)
+    for (const [bindingIndex, dependencyBinding] of bindings.entries()) {
+      const dependKey = `${text(rawCascade['cascadeId']) || `cascade-${cascadeIndex}`}-${bindingIndex}`
+      if (cascadeDependencies.some(item => item.dependKey === dependKey)) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.viewCascades[${cascadeIndex}]: 依赖键重复 ${dependKey}`)
+      }
+      const sourceField = text(dependencyBinding['sourceField'])
+      const targetField = text(dependencyBinding['targetField'])
+      const configuredOperator = dependencyBinding['operator']
+      const source = configuredOperator === 'in' || (configuredOperator === undefined && sourceField === '') ? 'In' : 'Equal'
+      cascadeDependencies.push({
+        dependKey, sourceDataViewId: parentViewRecordId,
+        sourceModelId: identity(parentBinding['modelId'], `viewCascades[${cascadeIndex}].sourceModelId`),
+        sourceField, label: sourceField || dependKey,
+        emptyValueMode: dependencyBinding['emptyValueMode'] === 'omit' || dependencyBinding['emptyValueMode'] === 'asNull'
+          ? dependencyBinding['emptyValueMode'] : 'emptyResult',
+      })
+      dependentFilters.push({Field: targetField, Operator: source, ValueFun: {Type: 'GetDependValue', DependKey: dependKey}})
+    }
+  }
+  const scopeFilter = extended ? undefined : wireFilter(rawView['scopeFilter'], `${tableName}.${viewId}.scopeFilter`)
+  const allFilters = [...scopeFilter ? [scopeFilter] : [], ...dependentFilters]
+  const filter = allFilters.length === 0 ? '' : JSON.stringify(allFilters.length === 1 ? allFilters[0] : {Type: 'And', Filters: allFilters})
+  return {cascadeDependencies, filter}
+}
+
 function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: ReadonlyMap<string, RuntimeDataSetPlanModel>,
   modelFields: readonly RuntimeDataSetPlanModelField[]): Readonly<{
     views: RuntimeDataSetPlanView[]
@@ -271,11 +331,8 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
   }> {
   const configTables = input.scenarioConfig['tables']
   if (!isRecord(configTables)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.tables: 必须是对象')
-  const cascadesRaw = input.scenarioConfig['viewCascades']
-  const cascades = cascadesRaw === undefined ? [] : Array.isArray(cascadesRaw) ? cascadesRaw : []
-  if (!Array.isArray(cascades) || !cascades.every(isRecord)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.viewCascades: 必须是数组')
+  const cascades = checkedCascades(configTables, input.scenarioConfig['viewCascades'])
   const views: RuntimeDataSetPlanView[] = [], viewFields: RuntimeDataSetPlanViewField[] = []
-  const viewIdentity = new Map<string, string>()
   for (const [tableName, rawTable] of Object.entries(configTables)) {
     if (!isRecord(rawTable)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${tableName}: 表配置无效`)
     const binding = rawTable['modelBinding']
@@ -284,7 +341,6 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
     if (!isRecord(binding) || !isRecord(tableViews)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${tableName}: 模型绑定或视图无效`)
     const modelId = identity(binding['modelId'], `${tableName}.modelBinding.modelId`)
     if (!modelsById.has(modelId)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${tableName}: 正式模型不存在`)
-    for (const viewId of Object.keys(tableViews)) viewIdentity.set(JSON.stringify([tableName, viewId]), stableViewRecordId(tableName, viewId))
   }
   for (const [tableName, rawTable] of Object.entries(configTables)) {
     if (!isRecord(rawTable) || rawTable['resourceType'] === 'file' || rawTable['resourceType'] === 'command') continue
@@ -297,35 +353,9 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
       const viewPath = `${input.scenarioId} ${tableName}@${viewId}`
       const options = readPlanViewOptions(rawView, viewPath, Boolean(input.resourceTableNames?.length))
       const recordId = stableViewRecordId(tableName, viewId)
-      const cascadeDependencies: RuntimeDataSetPlanDependency[] = []
-      const dependentFilters: RuntimePlanFilter[] = []
-      for (const [cascadeIndex, rawCascade] of cascades.entries()) {
-        if (!isPlanQueryCascadeForView(rawCascade, tableName, viewId)) continue
-        const bindings = requirePlanQueryCascadeBindings(rawCascade, cascadeIndex, input.scenarioId)
-        const parentViewRecordId = viewIdentity.get(JSON.stringify([rawCascade['parentTable'], rawCascade['parentViewId']]))
-        if (!parentViewRecordId) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.viewCascades[${cascadeIndex}]: 源视图不存在`)
-        const parentTable = text(rawCascade['parentTable']), parentView = tableViewsByName(configTables, parentTable)
-        const parentBinding = parentView?.['modelBinding']
-        if (!isRecord(parentBinding)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.viewCascades[${cascadeIndex}]: 源模型无效`)
-        for (const [bindingIndex, dependencyBinding] of bindings.entries()) {
-          const dependKey = `${text(rawCascade['cascadeId']) || `cascade-${cascadeIndex}`}-${bindingIndex}`
-          const sourceField = text(dependencyBinding['sourceField'])
-          const targetField = text(dependencyBinding['targetField'])
-          const configuredOperator = dependencyBinding['operator']
-          const source = configuredOperator === 'in' || (configuredOperator === undefined && sourceField === '') ? 'In' : 'Equal'
-          cascadeDependencies.push({
-            dependKey, sourceDataViewId: parentViewRecordId,
-            sourceModelId: identity(parentBinding['modelId'], `viewCascades[${cascadeIndex}].sourceModelId`),
-            sourceField, label: sourceField || dependKey,
-            emptyValueMode: dependencyBinding['emptyValueMode'] === 'omit' || dependencyBinding['emptyValueMode'] === 'asNull'
-              ? dependencyBinding['emptyValueMode'] : 'emptyResult',
-          })
-          dependentFilters.push({Field: targetField, Operator: source, ValueFun: {Type: 'GetDependValue', DependKey: dependKey}})
-        }
-      }
-      const scopeFilter = options ? undefined : wireFilter(rawView['scopeFilter'], `${tableName}.${viewId}.scopeFilter`)
-      const allFilters = [...scopeFilter ? [scopeFilter] : [], ...dependentFilters]
-      const filter = allFilters.length === 0 ? '' : JSON.stringify(allFilters.length === 1 ? allFilters[0] : {Type: 'And', Filters: allFilters})
+      const {cascadeDependencies, filter} = planQuery({
+        scenarioId: input.scenarioId, tableName, viewId, rawView, configTables, cascades, extended: Boolean(options),
+      })
       const queryConfig = isRecord(rawView['queryConfig']) ? rawView['queryConfig'] : {}
       views.push({
         ...(options ? {options} : {}),
@@ -476,7 +506,7 @@ function requirePlanQueryCascadeBindings(cascade: RuntimePlanRecord, index: numb
     throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}.when: ${view} 不支持条件查询级联（场景 ${scenarioId}）`)
   }
   const bindings = cascade['filterBindings']
-  if (!Array.isArray(bindings)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: filterBindings 无效`)
+  if (!Array.isArray(bindings) || !bindings.length) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: filterBindings 无效`)
   return bindings.map((binding: unknown, bindingIndex) => {
     if (!isRecord(binding)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: 绑定无效`)
     const bindingPath = `${path}.filterBindings[${bindingIndex}]`
@@ -584,8 +614,7 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
   }
   const tables = input.scenarioConfig['tables']
   if (!isRecord(tables)) return
-  const rawCascades = input.scenarioConfig['viewCascades']
-  const cascades: readonly unknown[] = Array.isArray(rawCascades) ? rawCascades : []
+  const cascades = checkedCascades(tables, input.scenarioConfig['viewCascades'])
   const workingModels = new Map<string, string>()
   const matchedTreeViewIds = new Set<string>()
   const expectedViewIds = new Set<string>()
@@ -598,12 +627,12 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
       if (!isRecord(view)) continue
       const viewIdentity = `${input.scenarioId} ${tableName}@${viewId}`
       const options = readPlanViewOptions(view, viewIdentity, Boolean(resources))
+      const recordId = stableViewRecordId(tableName, viewId)
+      const published = plan?.views.find(item => item.id === recordId && item.dataModelId === modelId)
       if (plan) {
         const matchedTree = assertPlanTreeView({view, viewIdentity, modelId, viewId, plan,
           ...(input.runtimeDataSet ? {runtimeDataSet: input.runtimeDataSet} : {})})
         if (matchedTree) matchedTreeViewIds.add(matchedTree.id)
-        const recordId = stableViewRecordId(tableName, viewId)
-        const published = plan.views.find(item => item.id === recordId && item.dataModelId === modelId)
         if (published || view['fieldProjection'] !== undefined) {
           const target = published ?? matchedTree
           const expected = target && projectedViewFields({
@@ -617,9 +646,7 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
         }
       }
       if (options) {
-        const recordId = stableViewRecordId(tableName, viewId)
         expectedViewIds.add(recordId)
-        const published = plan?.views.find(item => item.id === recordId && item.dataModelId === modelId)
         const query = isRecord(view['queryConfig']) ? view['queryConfig'] : {}
         if (!published || JSON.stringify(options) !== JSON.stringify(published.options)
           || published.outputType !== (text(query['outputType']) || 'Table')
@@ -630,8 +657,13 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
           throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.options: ${viewIdentity} 发布视图与工作场景不一致`)
         }
       }
-      for (const [index, cascade] of cascades.entries()) {
-        if (isPlanQueryCascadeForView(cascade, tableName, viewId)) requirePlanQueryCascadeBindings(cascade, index, input.scenarioId)
+      if (published?.dependencies.length || cascades.some(item => isPlanQueryCascadeForView(item, tableName, viewId))) {
+        const expected = planQuery({scenarioId: input.scenarioId, tableName, viewId, rawView: view,
+          configTables: tables, cascades, extended: Boolean(options)})
+        if (plan && (expected.filter !== published?.filter
+          || JSON.stringify(expected.cascadeDependencies) !== JSON.stringify(published.dependencies))) {
+          throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.viewCascades: ${viewIdentity} 发布查询条件与工作视图不一致`)
+        }
       }
     }
   }

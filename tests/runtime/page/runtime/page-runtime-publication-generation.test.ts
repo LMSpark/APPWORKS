@@ -582,3 +582,36 @@ it('retires the original call when an explicit companion is removed from a manif
     expect(()=>extra.formalQueryGuard?.()).toThrow('蓝图工具绑定已改变')
   }finally{runtime.dispose()}
 })
+
+it.each(['valid','foreign','invalid','replaced','version','revision'])('checks the whole pagedata group before loading scenarios: %s',async mode=>{
+  const ids=['SCENE','EXTRA']
+  const base=await proof('release-1',()=>{},ids)
+  const pagedata=await Promise.all(ids.map(async scenarioId=>{
+    const extra=scenarioId==='EXTRA'
+    const text=JSON.stringify({scenarioId:extra&&mode==='foreign'?'SCENE':scenarioId,tables:extra&&mode==='invalid'?null:{}})
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+    const sha256=Array.from(new Uint8Array(hash),byte=>byte.toString(16).padStart(2,'0')).join('')
+    return {scenarioId,version:extra&&mode==='version'?2:1,fileName:'1__pagedata.json',text,sha256,
+      sourceRevision:extra&&mode==='revision'?'':'working-1'}
+  }))
+  const original=pagedata[1]!.text
+  const publication={...base,manifest:{schemaVersion:1 as const,pageId:'TOOL',scenarioIds:ids,
+    files:base.manifest.files,sourceRevision:'release-1',pagedata}}
+  const loadScenario=vi.fn<NonNullable<PageRuntimePoolOptions['loadScenario']>>(async command=>{
+    if(mode==='replaced')pagedata[1]!.text='changed after check'
+    return SparkData.createDataSet({scenarioId:command.scenarioId,dataSetName:command.scenarioId,tables:{}})
+  })
+  const {runtime}=await openTool({resolvePagePublication:async()=>publication,loadScenario},'?additionalScenarioIds=EXTRA')
+  try{
+    if(mode!=='valid'&&mode!=='replaced'){
+      await expect(runtime.load()).rejects.toThrow(/PAGE_PUBLICATION/)
+      expect(loadScenario).not.toHaveBeenCalled()
+      return
+    }
+    await runtime.load()
+    expect(loadScenario).toHaveBeenCalledTimes(2)
+    const extra=loadScenario.mock.calls.find(([command])=>command.scenarioId==='EXTRA')?.[0].pagedata
+    expect(extra?.text).toBe(original)
+    expect(runtime.source.publicationRef).toBe('release-1')
+  }finally{runtime.dispose()}
+})

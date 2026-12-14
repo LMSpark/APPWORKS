@@ -6,6 +6,7 @@
  */
 import type { RouteLocationNormalizedLoaded, LocationQuery, RouteParams } from 'vue-router'
 import { parseQuery } from 'vue-router'
+import { isRecord } from '@spark-appworks/spark-utils'
 import { defineComponent, h, markRaw, ref, type Component, type ComponentPublicInstance } from 'vue'
 import {
   PageRuntime,
@@ -617,8 +618,25 @@ export class PageRuntimePool {
             } else {
               const snapshot = manifest.pagedata.find(item => item.scenarioId === scenarioId)
               if (!snapshot) throw new Error(`PAGE_PUBLICATION_MANIFEST_MISSING: manifest 缺少 ${scenarioId} pagedata proof`)
-              nextPagedata.set(scenarioId, snapshot)
-              await this.proofText(snapshot.text, snapshot.sha256, `${scenarioId}/pagedata.json`)
+              nextPagedata.set(scenarioId, Object.freeze({...snapshot}))
+            }
+          }
+          // 第一版清单同样先核对整组正文与场景归属，装配器只收到本次已校验的快照。
+          for (const snapshot of nextPagedata.values()) {
+            const {scenarioId, text, version, sourceRevision} = snapshot
+            if (!Number.isSafeInteger(version) || version < 0 || snapshot.fileName !== `${version}__pagedata.json`
+              || typeof sourceRevision !== 'string' || sourceRevision.length === 0 || sourceRevision.trim() !== sourceRevision || typeof text !== 'string') {
+              throw new Error(`PAGE_PUBLICATION_MANIFEST_CONFLICT: ${scenarioId} pagedata 快照版本无效`)
+            }
+            await this.proofText(text, snapshot.sha256, `${scenarioId}/pagedata.json`)
+            try {
+              // 表内模型与视图由宿主装配器验证，发布入口只认共享场景身份和表集合。
+              const definition: unknown = JSON.parse(text)
+              if (!isRecord(definition) || definition['scenarioId'] !== scenarioId || !isRecord(definition['tables'])) {
+                throw new Error('场景身份或表集合不符')
+              }
+            } catch (cause) {
+              throw new Error(`PAGE_PUBLICATION_PROOF_CONFLICT: ${scenarioId}/pagedata.json 场景定义无效`, {cause})
             }
           }
           // 伴随场景也须先通过正文校验，避免其他场景提前查询正式资源。

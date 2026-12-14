@@ -42,9 +42,11 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 71](../../packages/spark-app/src/router/native-page-runtime-session.ts#L71)、[SparkPageRenderer.vue 383](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L383-L384) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
-| [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 482](../../packages/spark-app/src/router/page-runtime-pool.ts#L482)、[page-runtime-pool.ts 572](../../packages/spark-app/src/router/page-runtime-pool.ts#L572) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
+| [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 483](../../packages/spark-app/src/router/page-runtime-pool.ts#L483)、[page-runtime-pool.ts 573](../../packages/spark-app/src/router/page-runtime-pool.ts#L573) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
 
 ## 验收标准
+
+2026-12-14 第 401 批（04-01-02，本地验证）。[第一版共享场景快照](../../packages/spark-app/src/router/page-runtime-pool.ts#L624)在任何场景装配前核整组版本、文件名、来源、摘要、正文场景身份与表集合。表内规则由宿主装配器核验。[六项对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L586)覆盖有效交付、附加场景错配、无效表集合、校验后来源替换、版本或来源错误。保留已核原文。
 
 2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L565)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
 

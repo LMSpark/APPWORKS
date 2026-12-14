@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百七十批（I-02，1 批）。** [项目需求](plan-tree/03-02-requirements.md#验收标准)空根新增短需求或附件在派发前及确认后四例改前失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace 共 5 文件 281 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。附件引用相同不能证明内容版本相同，接续核材料读取与候选来源的版本依据。
+
 **2026-12-14 第三百六十九批（I-02，1 批）。** [需求归属](plan-tree/03-02-requirements.md#验收标准)核对项目修订、需求与附件已有守卫，补入选节点父级检查。派发前及确认后各验父键不一致与实际换父，改前四例失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace 共 5 文件 277 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核项目级需求在正式树回读时的版本一致性。
 
 **2026-12-14 第三百六十八批（I-02，1 批）。** [策划输入](plan-tree/03-02-requirements.md#验收标准)首次装载两例已由模型拒绝，修正测试预期。补齐派发和回读归属检查。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace 共 5 文件 273 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核需求版本与父节点归属。

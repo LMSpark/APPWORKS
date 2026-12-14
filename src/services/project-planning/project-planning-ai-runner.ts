@@ -116,7 +116,10 @@ export async function runProjectPlanningAiSession(
   const projectRevision = project.revision
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
+  // 根节点即使未入选，也决定项目资料中的需求和附件是否生效。
+  const root = project.blueprintTree
   const originalNodes: PlanningNodeSnapshot = {
+    root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
     nodes: new Map(input.blueprintNodes.map(node => [node.nodeId, {
       ...node, parentNodeId: project.findNodeById(node.nodeId)?.toNodeData().parentNodeId,
@@ -287,6 +290,7 @@ function createProjectPlanningTraceSink(
 
 /** 策划命令与回读投影必须属于输入时的应用。 */
 type PlanningNodeSnapshot = Readonly<{
+  root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
   projectId: string
   nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & { readonly parentNodeId: string | undefined }>
 }>
@@ -297,6 +301,12 @@ function matchesPlanningNodes(
   original: PlanningNodeSnapshot,
   readback?: PlanningReadback,
 ): boolean {
+  if (tree.nodeId !== original.root.nodeId) return false
+  if (!original.nodes.has(tree.nodeId)) {
+    const attachment = tree.source['planningAttachmentRef']
+    if (original.root.requirement !== (tree.capability.description?.trim() ?? '') ||
+      original.root.planningAttachmentRef !== (typeof attachment === 'string' ? attachment.trim() || undefined : undefined)) return false
+  }
   // 正式记录已核验，工作区投影也必须反映本次更新，其余输入仍按原值核对。
   const updates = new Map<string, Readonly<Record<string, unknown>>>()
   const moves = new Map<string, string>()

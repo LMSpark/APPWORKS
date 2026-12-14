@@ -393,7 +393,7 @@ it.each(['absent', 'unloaded', 'excluded'])('checks unresolved scene before auto
     if (mode === 'excluded') {
       const result = await run
       expect(result.delivery.status).toBe('skipped')
-      expect(result.ruleValidation).toContain('page-tool-reference/v2')
+      expect(result.ruleValidation).toContain('page-tool-reference/v3')
       expect(result.ruleValidation).toContain('待核场景：EXTRA')
       expect(interrupted).not.toHaveBeenCalled()
     } else {

@@ -11,7 +11,7 @@ import { NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY } from '@spar
 import { parseDataViewKey } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
 import { parseQuery } from 'vue-router'
-import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
+import { buildConfigPageNavigationPath, parseConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { parsePageToolPublicationManifest } from '@/platform-adapters/page-delivery/page-tool-publication'
 import { isBlueprintVueResource, matchesLegacyVueTarget, readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject, readLowcodeSavedBlueprintNode } from '../data-space/runtime'
@@ -139,7 +139,7 @@ export async function resolveLowcodePageNavigationReceipt(
   if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
   }
-  const declaration = readConfigPageScenarioCall(target, blueprintScenarioId)
+  const declaration = parseConfigPageScenarioCall(target, blueprintScenarioId)
   if (withoutMain && !declaration.scenarioIds.length
     && (command.scenarioIds.length || command.scenarioInputText !== undefined || declaration.inputText !== undefined)) {
     return receipt('SCENARIO_MISSING', {assertCurrent, reason: '静态页面未声明业务场景'})
@@ -413,7 +413,7 @@ function matchesBlueprintEntryAuthorization(
   if (target?.startsWith('cfg:') || granted.targetKind === 'cfg') {
     if (!target?.startsWith('cfg:') || !matchesConfigPageGrant(granted, target, scenarioId)) return false
     if (record.dataSpace !== undefined) return Boolean(scenarioId)
-    const call = readConfigPageScenarioCall(target)
+    const call = parseConfigPageScenarioCall(target)
     return call.scenarioIds.length > 0 || call.inputText === undefined
   }
   const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)

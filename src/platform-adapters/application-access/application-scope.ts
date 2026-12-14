@@ -50,7 +50,7 @@ export function buildApplicationPath(scope: ApplicationPathScope, subPath: strin
 }
 
 /** 配置工具的显式调用声明存于蓝图导航地址，主空间仍由 conid 提供。 */
-export function readConfigPageScenarioCall(target: string, mainScenarioId?: string) {
+export function parseConfigPageScenarioCall(target: string, mainScenarioId?: string) {
   const separator = target.indexOf('?')
   const params = new URLSearchParams(separator === -1 ? '' : target.slice(separator + 1))
   const additionalIds = params.getAll('additionalScenarioIds').sort()
@@ -69,6 +69,18 @@ export function readConfigPageScenarioCall(target: string, mainScenarioId?: stri
     throw new Error('工具调用参数引用了未声明的场景')
   }
   return {scenarioIds, additionalIds, scenarioInputs, inputText}
+}
+
+/**
+ * 设计、预览和发布前核对可交付的场景调用。正式入口另按原声明返回缺场景回执。
+ * @param target 原配置工具地址。
+ * @param mainScenarioId 节点主场景，附加场景独立声明。
+ * @returns 已校验的场景身份与原输入。
+ */
+export function readConfigPageScenarioCall(target: string, mainScenarioId?: string) {
+  const call = parseConfigPageScenarioCall(target, mainScenarioId)
+  if (!call.scenarioIds.length && call.inputText !== undefined) throw new Error('静态页面未声明业务场景，不能配置 scenarioInputs')
+  return call
 }
 
 export function buildConfigPageNavigationPath(nodeId: string, scenarioId?: string, target = ''): string {

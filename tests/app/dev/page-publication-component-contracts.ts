@@ -1,7 +1,11 @@
 import { expect, it, vi } from 'vitest'
+import { defineComponent, h } from 'vue'
+import { mount } from '@vue/test-utils'
+import { usePageDesign } from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
+import { createDevStateWithConfigPages, ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
 import { Spark } from '@spark-appworks/spark-component'
 import {
-  configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
+  httpGet, selectPreviewNode, scenarioCreateCalls, configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
 } from './use-dev-state-page-data-history.fixtures'
 
 /** Reuse the designer suite's mounted page and publication owners. */
@@ -13,6 +17,23 @@ type OpenPublication = (rule: string) => Promise<{
 }>
 
 export function registerPublicationComponentCases(openPublication: OpenPublication) {
+  it('rejects static scenario input before archiving any tool file or switching the pointer',async()=>{
+   const state=createDevStateWithConfigPages([],'')
+   httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))
+   await selectPreviewNode(state,'cfg:orders-page?scenarioInputs=%7B%7D',true)
+   await ensureDevStateActivePageLoaded(state)
+   const save=vi.spyOn(state.blueprintWorkspaceDataView.value!,'saveSelectedNode')
+   let page!: ReturnType<typeof usePageDesign>
+   const wrapper=mount(defineComponent({setup(){page=usePageDesign(state);return ()=>h('div')}}))
+   try{
+    page.actions.value.saveDelivery()
+    await vi.waitFor(()=>expect(state.statusMessages.value.map(message=>message.text).join(' ')).toContain('静态页面'))
+    expect(designVersions.size).toBe(0)
+    expect(scenarioCreateCalls).toHaveLength(0)
+    expect(save).not.toHaveBeenCalled()
+   }finally{wrapper.unmount()}
+  })
+
   it.each(['pagedata', 'Dataset Plan'].flatMap(kind => ['Orders@default', '', null].map(key => ({kind,key}))))
    ('checks the published JSON option requires a complete key $key with $kind', async ({kind,key}) => {
    configurePublicationSources(kind)

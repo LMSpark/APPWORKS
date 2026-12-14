@@ -36,6 +36,14 @@ describe('application path helpers', () => {
     expect(() => buildConfigPageNavigationPath('NODE', 'MAIN', `cfg:tool?${query}`)).toThrow()
   })
 
+  it('rejects explicit empty inputs only when no scenario exists', () => {
+    const target='cfg:tool?scenarioInputs=%7B%7D'
+    expect(()=>buildConfigPageNavigationPath('NODE',undefined,target)).toThrow('静态页面')
+    expect(buildConfigPageNavigationPath('NODE',undefined,'cfg:tool')).toBe('/__page/NODE')
+    expect(buildConfigPageNavigationPath('NODE',undefined,`${target}&additionalScenarioIds=LOOKUP`))
+      .toBe('/__page/NODE?additionalScenarioIds=LOOKUP&scenarioInputs=%7B%7D')
+  })
+
   it('strips one application path segment', () => {
     expect(stripApplicationPath('/apps/homepage/app-list')).toBe('/app-list')
     expect(stripApplicationPath('/apps/homepage')).toBe('')

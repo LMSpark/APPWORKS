@@ -149,6 +149,16 @@ describe('formal blueprint navigation address save rule', () => {
       expect(api.state.http.saves).toHaveLength(0)
     })
 
+  it('keeps an invalid static input draft out of the saved blueprint',async()=>{
+    const view=await openBlueprint({plan:true})
+    const target='cfg:orders?scenarioInputs=%7B%7D'
+    view.updateEditingValue(first,'conid','')
+    view.updateEditingValue(first,'NavigationUrl',target)
+    await expect(save(view,[first])).rejects.toThrow('静态页面')
+    expect(view.getEditingRow(first)?.['NavigationUrl']).toBe(target)
+    expect(api.state.http.saves).toHaveLength(0)
+  })
+
   it('binds the same rule when assembling a DataSet Plan', async () => {
     const view = await openBlueprint({plan: true})
     view.updateEditingValue(first, 'NavigationUrl', foreignTargets[1])

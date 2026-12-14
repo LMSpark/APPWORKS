@@ -46,12 +46,12 @@ const RendererStub = defineComponent({
 })
 
 const editingRuntimes:PageRuntime[]=[]
-async function createPreviewState(call?: FormalPreviewCall) {
+async function createPreviewState(call?: FormalPreviewCall,staticTarget='cfg:cascade-demo') {
   isolateAppProjectWorkspaceForTest()
   const state = call ? createFormalPreviewDevState() : createDevStateWithConfigPages([{pageId:'cascade-demo',nodeId:'cascade-node',title:'Cascade'}], 'cascade-demo')
   state.project.getActivePage()?.markLoaded()
   const getActivePage = vi.spyOn(state.project,'getActivePage')
-  const navigation={rowid:'cascade-node',SysId:state.projectId,prowid:'000000',name:'Cascade',FunName:'Cascade',conType:'Navitem',NavigationUrl:call ? `cfg:cascade-demo?additionalScenarioIds=${call.additional}` : 'cfg:cascade-demo',conid:call?.main ?? ''}
+  const navigation={rowid:'cascade-node',SysId:state.projectId,prowid:'000000',name:'Cascade',FunName:'Cascade',conType:'Navitem',NavigationUrl:call ? `cfg:cascade-demo?additionalScenarioIds=${call.additional}` : staticTarget,conid:call?.main ?? ''}
   const dataSet=DataSet.fromJson({scenarioId:SCENARIO,tables:{Base_NavigationInfo:{
     modelBinding:{modelId:`${SCENARIO}p000`,modelName:'Base_NavigationInfo'},
     columns:Object.keys(navigation).map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),views:{default:{}},
@@ -254,6 +254,19 @@ describe('DevPreviewTab live refresh', () => {
     expect(instance?.['destroyed']).toBe(true)
     wrapper.unmount()
     expect(replacement?.['destroyed']).toBe(true)
+  })
+
+  it('does not mount a static preview with an explicit empty scenario input',async()=>{
+    const {state}=await createPreviewState(undefined,'cfg:cascade-demo?scenarioInputs=%7B%7D')
+    const wrapper=mount(DevPreviewTab,{
+      props:{state,refreshToken:0},
+      global:{stubs:{DisplayAlert:true,ElButton:ButtonStub,ElEmpty:true,ElIcon:true,ElSwitch:SwitchStub,Loading:true,DisplayIcon:true,SparkPageRenderer:RendererStub}},
+    })
+    try{
+      await flushPromises()
+      expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
+      expect(wrapper.html()).toContain('静态页面')
+    }finally{wrapper.unmount()}
   })
 
   it('loads all three files through their DataViews without invoking the PageTool owner loader', async () => {

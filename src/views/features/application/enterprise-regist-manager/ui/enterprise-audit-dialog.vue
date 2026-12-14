@@ -10,7 +10,7 @@
     <p v-if="checkingRejection" role="status">正在核验原企业审核状态。</p>
     <p v-else-if="!current && !rejectionSaved" role="status">原企业记录已变化，请关闭后刷新列表。</p>
     <p v-if="admissionObserved && actionable" role="status">原企业已入驻，列表仍显示待审核。请刷新列表核对开通状态。</p>
-    <p v-if="pendingCommandId" role="status">原初始化请求待核验。可重新读取原企业审核状态，请勿重复提交。</p>
+    <p v-if="pendingApproval" role="status">原初始化请求待核验。可重新读取原企业审核状态，请勿重复提交。</p>
     <RendererSection title="账号信息" :bordered="true" :grid-columns="1">
       <RendererForm :data-view-key="listKey" :context-row-id="recordId" :auto-columns="false" :show-data-view-meta="false" :grid-columns="4">
         <FieldImage field="personUrl" label="账号图标" :readonly="true" />
@@ -40,7 +40,7 @@
       <template v-if="rejectionSaved">
         <RendererButton label="重新核验审核状态" button-type="primary" :disabled="checkingRejection" @click="verifyRejection" />
       </template>
-      <template v-else-if="pendingCommandId">
+      <template v-else-if="pendingApproval">
         <RendererButton label="核验初始化结果" button-type="primary" :disabled="approving" @click="verifyApproval" />
       </template>
       <template v-else-if="ownUnconfirmed">
@@ -58,7 +58,7 @@
 import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {hasObservedAdmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
 import {readEnterpriseAuditState} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
-import {submitDataSetCommand} from '@spark-appworks/spark-data'
+import {submitDataSetCommand, type DataSetSaveJournal} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
@@ -87,12 +87,24 @@ const {view, originalRow, busy, current, error, ownUnconfirmed, foreignRecovery,
   },
 })
 const command = runtime()?.resolveView(props.commandKey)
-const approving = ref(false), admissionObserved = ref(command && hasObservedAdmission(command, reviewedEnterpriseId)), hint = ref(''), revision = ref(0)
-const pendingCommandId = computed(() => {
-  revision.value
-  const row = command?.rows.find(item => item['enterpriseId'] === props.recordId && command.hasUnconfirmedSaveFor([String(item['commandId'])]))
-  return row ? String(row['commandId']) : ''
-})
+const approving = ref(false), admissionObserved = ref(command && hasObservedAdmission(command, reviewedEnterpriseId)), hint = ref('')
+/** 打开或提交后固定原命令。核验失败时保留原批次，不能自动改认后继日志。 */
+function capturePendingApproval() {
+  const row = command?.rows.find(item => item['enterpriseId'] === reviewedEnterpriseId
+    && typeof item['commandId'] === 'string' && command.hasUnconfirmedSaveFor([item['commandId']]))
+  const id = row?.['commandId']
+  return typeof id === 'string' ? {id, batchId: command?.dataSet?.saveJournal.batchId} : null
+}
+const pendingApproval = ref(capturePendingApproval())
+
+function originalReceipt(journal: DataSetSaveJournal) {
+  const pending = pendingApproval.value
+  const item = journal.views[0]
+  if (!pending?.batchId || journal.batchId !== pending.batchId || journal.views.length !== 1
+    || !item || item.owner !== 'command' || item.tableName !== command?.tableName || item.viewId !== command.viewId
+    || item.ids.length !== 1 || item.ids[0] !== pending.id) throw Error('原初始化批次与命令不匹配，请核对原提交')
+  return item
+}
 const actionable = computed(() => String(originalRow['CheckState']) === '0' && view.fieldAccess(originalRow, 'CheckState').write === 'allowed')
 const displayName = computed(() => props.title.replace(/^企业审核 - /u, ''))
 
@@ -168,29 +180,37 @@ async function approve(): Promise<void> {
     if (display()) hint.value = `审核通过未确认：${cause instanceof Error ? cause.message : String(cause)}`
   } finally {
     approving.value = false
-    revision.value++
+    pendingApproval.value = capturePendingApproval()
   }
 }
 async function verifyApproval(): Promise<void> {
-  const id = pendingCommandId.value
+  const pending = pendingApproval.value
   const dataSet = command?.dataSet
-  const batchId = dataSet?.saveJournal.batchId
-  if (!id || !command || !dataSet || !batchId || approving.value) return
+  if (!pending || !command || !dataSet || approving.value) return
   hint.value = ''
   approving.value = true
   let display = sameReview
   try {
     display = captureApprovalDisplay()
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [command], readbackViews: []})
-    const receipt = result.journal.views.find(item => item.tableName === command.tableName && item.viewId === command.viewId
-      && item.ids.length === 1 && item.ids[0] === id)
-    if (receipt?.state !== 'applied') throw result.verificationError ?? receipt?.originalError ?? Error('原企业初始化仍未确认')
+    const journal = dataSet.saveJournal
+    const item = originalReceipt(journal)
+    if (!display() || !pending.batchId || capturePendingApproval()?.id !== pending.id
+      || item.state !== 'unknown' || journal.currentRecoverableAction !== 'verify-original-receipt') {
+      throw Error('原初始化批次已变化，请核对原提交')
+    }
+    const result = await dataSet.verifySaveJournalAndRead({batchId: pending.batchId, receiptViews: [command], readbackViews: []})
+    const receipt = originalReceipt(result.journal)
+    if (receipt.state !== 'applied') throw result.verificationError ?? receipt.originalError ?? Error('原企业初始化仍未确认')
+    if (!receipt.completed || receipt.confirmedCount !== 1
+      || result.settlement !== 'confirmed' || !result.journal.completed) {
+      throw Error('原初始化批次尚未完整确认，请核对原提交')
+    }
+    pendingApproval.value = null
     if (display()) await showObservedAdmission()
   } catch (cause) {
     if (display()) hint.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     approving.value = false
-    revision.value++
   }
 }
 /** A confirmed save permits only a fresh read of the same enterprise within the original page instance. */

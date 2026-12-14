@@ -293,7 +293,7 @@ export function createActionNotifier(
   const silent = decorator?.silent === true
 
   function send(type: PageMessageType, message: string): void {
-    if (message.trim().length === 0) return
+    if (ctx.isCurrent?.() === false || message.trim().length === 0) return
     const ps = ctx.getPageService()
     if (ps) {
       ps.showMessage(message, type)

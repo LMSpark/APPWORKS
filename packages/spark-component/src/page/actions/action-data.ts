@@ -276,7 +276,7 @@ export async function executeDelete(
   const state = view.requestState
   const assertQuery = state === RequestState.Loaded ? view.captureReadResult() : undefined
   const live = () => {
-    if (view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey || desc.target !== target
+    if (ctx.isCurrent?.() === false || view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey || desc.target !== target
       || view.primaryKey !== idField || desc.idField !== configuredId || (target === 'scope' && scope?.row !== primary)) return false
     try {
       assertQuery?.()
@@ -472,7 +472,7 @@ export async function executePatch(
   const matches = captureMutationTarget(desc, view, scope)
   const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   const check = () => {
-    if (!matches(currentView()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('patch 原目标或字段已失效')
+    if (ctx.isCurrent?.() === false || !matches(currentView()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('patch 原目标或字段已失效')
   }
   if (confirmed && !confirmed(view)) throw Error('patch 确认时的目标已失效')
   check()
@@ -539,6 +539,8 @@ export async function executePatch(
       const id = resolveRowId(row, idField)
       if (id === null) return false
       const r = await view.editRowById(id, deepClone(patch))
+      // 原视图接纳本笔结果后，已退出的页面不再派发下一笔或汇报本批。
+      if (ctx.isCurrent?.() === false) return false
       if (isCrudSuccess(r)) updated += 1
     }
     if (updated > 0) {
@@ -647,7 +649,7 @@ export async function executeMove(
     if (!await confirmIfNeeded(ctx, desc, {fallbackMessage:'',fallbackTitle:'确认移动'})) return false
   }
   const current = desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
-  if (!matches(current) || view.editActionState(row) !== 'enabled') throw Error('移动目标或许可已失效')
+  if (ctx.isCurrent?.() === false || !matches(current) || view.editActionState(row) !== 'enabled') throw Error('移动目标或许可已失效')
   if (!await view.moveTreeNode(id, parent.id, parent.index)) return false
   notifier.notify('success', desc.successMessage ?? '移动成功')
   return true
@@ -762,7 +764,7 @@ export async function executeSubmitCurrentForm(
   if (!submission || (confirmed && !confirmed(dataSource))) throw Error('表单确认目标已失效')
   const currentView = () => desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   const check = () => {
-    if (!submission.matches(currentView())) throw Error('表单原行、改项或权限已变化，请重新校验')
+    if (ctx.isCurrent?.() === false || !submission.matches(currentView())) throw Error('表单原行、改项或权限已变化，请重新校验')
   }
   if (desc.confirmMessage?.trim()) {
     if (!await confirmIfNeeded(ctx,desc,{fallbackMessage:'',fallbackTitle:'确认提交'})) return false
@@ -776,6 +778,7 @@ export async function executeSubmitCurrentForm(
   const failure = desc.failureMessage ?? '保存失败'
   if (submission.editing) {
     const result = await dataSource.applyEditingRows([submission.id])
+    if (ctx.isCurrent?.() === false) return false
     if (!result.success || result.data?.appliedCount !== 1 || result.data.failedCount !== 0) {
       if (submission.matches(currentView())) notifier.notify('warning', result.data?.failedErrors[String(submission.id)] ?? failure)
       return false
@@ -787,6 +790,7 @@ export async function executeSubmitCurrentForm(
   } else {
     let applied: DataRow | undefined
     const result = await dataSource.editRowById(submission.id, submission.changes, row => { applied = row })
+    if (ctx.isCurrent?.() === false) return false
     if (!isCrudSuccess(result)) {
       if (!submission.matches(currentView())) return false
       notifier.notify('warning', isCrudResult(result) ? getCrudErrorMessage(result, failure) : failure)

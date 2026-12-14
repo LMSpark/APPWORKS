@@ -1387,3 +1387,53 @@ it('does not resume an old button interaction after KeepAlive reactivation',asyn
     expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('updated','success')
   } finally {resume();wrapper.vm.$.appContext.app.unmount();dataSet.destroy()}
 })
+
+it.each(['patch','prompt','move','delete','form','invalid','batch-edit','batch-delete','single-result'])(
+  'stops pending mutations on page exit with a still live view across %s',async mode=>{
+    const {dataSet,view}=await createDataView({},true)
+    try {
+      let active=true
+      const service=createPageService({
+        showConfirm:vi.fn(async()=>{active=false;return true}),
+        showPrompt:vi.fn(async()=>{active=false;return 'new'}),
+      })
+      const ctx={...createActionContext(dataSet,service),getDataSource:()=>view,isCurrent:()=>active}
+      view.setSelectedRows([...view.rows])
+      const remove=view.removeRow.bind(view)
+      const deleted=vi.spyOn(view,'removeRow').mockImplementation(async id=>{
+        const result=await remove(id)
+        active=false
+        return result
+      })
+      const edit=view.editRowById.bind(view)
+      const edited=vi.spyOn(view,'editRowById').mockImplementation(async(id,patch)=>{
+        const result=await edit(id,patch)
+        active=false
+        return result
+      })
+      const moved=vi.spyOn(view,'moveTreeNode').mockResolvedValue(view.rows[0]!)
+      const then={action:'show-message' as const,message:'done'}
+      const confirmMessage=mode.startsWith('batch')||mode==='single-result'||mode==='prompt'?'':'confirm'
+      if(mode==='delete'||mode==='batch-delete'){
+        await executeActionDescriptor({action:'delete',target:mode==='delete'?'current':'selected',confirmMessage,then},ctx)
+      } else if(mode==='move'){
+        await executeActionDescriptor({action:'move',target:'current',newParentId:null,confirmMessage,then},ctx)
+      } else if(mode==='form'||mode==='invalid'){
+        await executeActionDescriptor({action:'submit-current-form',then},ctx,{scope:{formApi:{
+          getCurrentRow:()=>view.currentRow,getFormData:()=>({id:1,name:'new'}),
+          validate:async()=>{active=false;return mode==='form'},
+        }}})
+      } else {
+        await executeActionDescriptor({action:'patch',target:mode==='batch-edit'?'selected':'current',confirmMessage,then,
+          ...(mode==='prompt'?{prompt:{field:'name'}}:{patch:{name:'new'}})},ctx)
+      }
+      expect(active).toBe(false)
+      expect(view.destroyed).toBe(false)
+      expect(moved).not.toHaveBeenCalled()
+      expect(deleted.mock.calls.map(([id])=>id)).toEqual(mode==='batch-delete'?[1]:[])
+      const changed=mode==='batch-edit'||mode==='single-result'
+      expect(edited.mock.calls.map(([id])=>id)).toEqual(changed?[1]:[])
+      expect(view.rows.map(row=>row['name'])).toEqual(mode==='batch-delete'?['Bob']:[changed?'new':'Alice','Bob'])
+      expect(service.showMessage).not.toHaveBeenCalled()
+    } finally {dataSet.destroy()}
+  })

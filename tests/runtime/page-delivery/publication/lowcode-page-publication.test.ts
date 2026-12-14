@@ -151,6 +151,42 @@ describe('lowcode page publication resolver', () => {
     expect(capture).toHaveBeenCalledTimes(mode === 'stable' || mode === 'capture' ? 1 : 0)
   })
 
+  it.each(['source','proof'])('uses the same model snapshot across asynchronous digest and assembly: %s', async mode => {
+    const projectId = 'APP', scenarioId = 'SCENE'
+    saveExecutionScope(projectId)
+    const model = {rowid:'MODEL',Name:'Orders',MetaName:'orders_physical',DbId:'DB',Type:'数据库表',PrimaryKeyFields:'id'}
+    const fields = [{rowid:'FIELD',dataModelId:'MODEL',type:'dataModel',Name:'id',FieldType:'varchar',IsOutput:1,IsPKey:1}]
+    const text = buildRuntimeDataSetPlanText({scenarioId,space:{rowid:scenarioId,Name:'Orders'},
+      models:[model],fields,relations:[],scenarioConfig:{scenarioId,tables:{Orders:{
+        modelBinding:{modelId:'MODEL',modelName:'Orders'},views:{default:{}},
+      }}}})
+    const descriptor = {...DataSpaceDesignApi.projectModel(model,fields,'id')}
+    vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Orders'})
+    vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([descriptor])
+    const capture = vi.fn<(hash:string) => void>()
+    const source = {projectId,scenarioId,text,assertCurrent:() => undefined}
+    const baseline = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,modelBinding:{version:2,capture}})
+    const resource = baseline.getTable('Orders')?.resourceId
+    expect(resource).toBe('orders_physical')
+    baseline.destroy()
+    const hash = capture.mock.calls[0]![0]
+    const modelBinding = {version:2 as const,expectedSha256:mode === 'source' ? hash : '0'.repeat(64)}
+    const digest = crypto.subtle.digest.bind(crypto.subtle)
+    vi.spyOn(crypto.subtle,'digest').mockImplementationOnce(async (algorithm, data) => {
+      if (mode === 'source') descriptor.sourceName = 'other_orders'
+      else modelBinding.expectedSha256 = hash
+      return digest(algorithm,data)
+    })
+    const open = () => runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,modelBinding})
+    if (mode === 'proof') {
+      await expect(open().then(result => result.destroy())).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING_CHANGED')
+    } else {
+      const opened = await open()
+      try {expect(opened.getTable('Orders')?.resourceId).toBe(resource)} finally {opened.destroy()}
+      await expect(open().then(result => result.destroy())).rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING_CHANGED')
+    }
+  })
+
   it('cold opens the released Dataset after the working Plan changes or is removed', async () => {
     const projectId = 'APP', scenarioId = 'SCENE'
     saveExecutionScope(projectId)

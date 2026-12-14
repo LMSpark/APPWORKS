@@ -549,6 +549,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  configureViews?: (dataSet: DataSet) => void
  getPage?: ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
+ const binding = input.modelBinding && {...input.modelBinding}
  const plan = parseRuntimeDataSetPlanFile(input.text, input.scenarioId)
  input.assertCurrent()
  const {dataSpace, readScope} = executionScopeOf(input.projectId)
@@ -582,14 +583,16 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  }
  const formalInput = {designScenarioId: DATA_SPACE_DESIGN_FORM_KEY, dataSpaceId: input.scenarioId,
   assertCurrent}
- const [space, models] = await Promise.all([
+ const [space, descriptors] = await Promise.all([
   dataSpace.design.readSpaceDefinition(formalInput),
   dataSpace.design.readModelBatch({...formalInput, metaNames: [...new Set(plan.models.map(model => model.metaName))]}),
  ])
  assertCurrent()
- const modelBindingSha256 = input.modelBinding && await runtimePlanModelBindingSha256(plan, models, input.modelBinding.version)
+ // 摘要计算会让出执行权，装配必须使用与摘要相同的原始模型及嵌套字段定义。
+ const models = binding ? structuredClone(descriptors) : descriptors
+ const modelBindingSha256 = binding && await runtimePlanModelBindingSha256(plan, models, binding.version)
  assertCurrent()
- if (input.modelBinding?.expectedSha256 !== undefined && input.modelBinding.expectedSha256 !== modelBindingSha256) {
+ if (binding?.expectedSha256 !== undefined && binding.expectedSha256 !== modelBindingSha256) {
   throw new RuntimeDataSetPlanModelBindingChangedError(input.scenarioId)
  }
  const result = new LowcodeDataSpaceAssembler(dataSpace.runtime, lowcodeHttp).assembleRuntimePlan({plan, space, models,
@@ -599,7 +602,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
   registerNavigationHostModelRules(result.dataSet)
   registerDimensionSourceModelRules(result.dataSet)
   assertCurrent()
-  if (modelBindingSha256 !== undefined) input.modelBinding?.capture?.(modelBindingSha256)
+  if (modelBindingSha256 !== undefined) binding?.capture?.(modelBindingSha256)
   assertCurrent()
   return result.dataSet
  } catch (error) {

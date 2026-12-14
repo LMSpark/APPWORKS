@@ -53,7 +53,9 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
-2026-12-14 第 326 批（03-04-02，本地验证）。[计划装配](../../src/platform-adapters/data-space/runtime.ts#L555)先核当前应用与请求执行域，在元数据返回、执行摘要生成及回传后复核原身份，并向文件、工作流和模型规则传递检查。[直接调用](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L132)验证错应用零读取、同应用换会话零回传、回传时切域不交付旧数据集及正常装配。未验证双企逐模型正式资源授权。
+2026-12-14 第 327 批（03-04-02，本地验证）。[摘要与装配](../../src/platform-adapters/data-space/runtime.ts#L592)固定本次传入的证明和正式模型定义，摘要计算与后续装配共用模型快照。[异步变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L154)验证等待时更换来源不能改变已核资源，换预期摘要不能放行，独立重开重新核模型。未验实服。
+
+2026-12-14 第 326 批（03-04-02，本地验证）。[计划装配](../../src/platform-adapters/data-space/runtime.ts#L556)先核当前应用与请求执行域，在元数据返回、执行摘要生成及回传后复核原身份，并向文件、工作流和模型规则传递检查。[直接调用](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L132)验证错应用零读取、同应用换会话零回传、回传时切域不交付旧数据集及正常装配。未验证双企逐模型正式资源授权。
 
 2026-12-14 第 319 批（03-04-02，本地验证）。SmartBid 页 05 的[历史原行核对](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L70)限定本次历史查询选中的对象，回读核对版本 ID 和类型版本。[来源反例](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L53)验证副本、另一视图同键行和宿主资料变化均不发起原版查询，场景切换后的迟到结果拒收。仅覆盖该应用资料消费，工单双企分派仍需独立证据。
 

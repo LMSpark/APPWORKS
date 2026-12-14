@@ -55,8 +55,14 @@ function receipt(state: RuntimePageNavigationReceipt['state'], details: LowcodeP
   return Object.freeze({state, ...result, ...proof})
 }
 
+const conflictingPointer = Symbol('conflicting publication pointers')
+
 function rawPublicationPointer(record: ProjectModel.ProjectBlueprintRecord): unknown {
-  return record.source['VersionId'] ?? record.source['versionId']
+  const {source} = record
+  if ('VersionId' in source && 'versionId' in source && source['VersionId'] !== source['versionId']) {
+    return conflictingPointer
+  }
+  return source['VersionId'] ?? source['versionId']
 }
 
 /** 旧多场景发布只有规则已验证局部绑定时，现有写入链才能证明首项原来是主场景。 */
@@ -149,6 +155,9 @@ export async function resolveLowcodePageNavigationReceipt(
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式蓝图的场景声明或静态入参与调用不一致'})
   }
   const raw = rawPublicationPointer(record)
+  if (raw === conflictingPointer) {
+    return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '蓝图节点发布指针字段不一致'})
+  }
   const versionId = typeof raw === 'string' ? raw.trim() : ''
   if (raw === undefined || raw === null || (typeof raw === 'string' && !versionId)) {
     return receipt('MANIFEST_MISSING', {assertCurrent, unavailableForLanding:true, reason: '授权菜单没有发布清单指针'})

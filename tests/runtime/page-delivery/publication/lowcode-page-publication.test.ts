@@ -547,6 +547,22 @@ describe('lowcode page publication resolver', () => {
       expect(result.unavailableForLanding).toBe(state === 'BLUEPRINT_ONLY' ? true : undefined)
     })
 
+    it('rejects divergent publication aliases before reading a manifest', async () => {
+      const projectId = 'APP-STATES'
+      saveExecutionScope(projectId)
+      vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({items: [authorizedNode], contexts: []})
+      const records = vi.spyOn(lowcodeBlueprintRecords, 'readRecords')
+      const read = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockRejectedValue(new Error('unexpected read'))
+      const versionId = 'rule=2;script=3;style=4;manifest=6'
+      for (const VersionId of [null, versionId.replace('manifest=6', 'manifest=7')]) {
+        records.mockResolvedValue([{...blueprintRecord(projectId, 'TOOL', versionId), source: {VersionId, versionId}}])
+        await expect(resolveLowcodePageNavigationReceipt({
+          projectId, nodeId: 'NODE', pageId: 'TOOL', mainScenarioId: 'SCENE', scenarioIds: ['SCENE'],
+        })).resolves.toMatchObject({state: 'IDENTITY_CONFLICT'})
+        expect(read).not.toHaveBeenCalled()
+      }
+    })
+
     it('distinguishes missing manifest, scenario and identity requirements', async () => {
       saveExecutionScope('APP-STATES')
       vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization').mockResolvedValue({

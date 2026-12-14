@@ -50,6 +50,8 @@
 
 ## 验收标准
 
+2026-12-15 第 451 批（本地）。[节点发布读取](../../src/platform-adapters/application-access/lowcode-navigation.ts#L58)在首次读取和装载复核时检查 VersionId 与 versionId。同时存在且值不同（含正式字段清空、别名仍有值）即 IDENTITY_CONFLICT，首次冲突零文件读取。单字段兼容保留。[冲突反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L549)改前误报清单缺失，修复后通过。正式发布及启用待实服验收。
+
 建设人、登记人、查询人、分派人和接单人按同一工单交接。另一组用例分别证明 A 只读和 B 可分派，不能借用第一组资格。
 
 ### 两份工单记录分开签

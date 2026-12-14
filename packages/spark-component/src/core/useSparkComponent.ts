@@ -407,6 +407,10 @@ export function useSparkComponent(
   configInput: SparkNodeInput,
   options?: UseSparkComponentOptions
 ): UseSparkComponentReturn {
+  return setupSparkComponent(configInput, options).component
+}
+
+function setupSparkComponent(configInput: SparkNodeInput, options?: UseSparkComponentOptions) {
   // 先将 Vue 当前实例和 configInput 归一化为 SparkNode，再挂接到父能力上下文之下。
   const currentInstance = getCurrentInstance()
   const currentOwner = toSparkRuntimeOwner(currentInstance)
@@ -473,6 +477,7 @@ export function useSparkComponent(
 
   // ===== 生命周期：初始化日志与上下文清理 =====
 
+  let released = false
   let initialized = false
   const initialize = () => {
     if (initialized) return
@@ -480,6 +485,7 @@ export function useSparkComponent(
   }
 
   const destroy = () => {
+    released = true
     initialized = false
     // 只清理当前 context 和注册表引用，不销毁 DataSet 之类外部共享对象。
     pageComponentRegistry?.unregisterInstance(context.id)
@@ -492,7 +498,7 @@ export function useSparkComponent(
   onMounted(initialize)
   onUnmounted(destroy)
 
-  return {
+  const component: UseSparkComponentReturn = {
     provider: currentProvider,
     isVisible,
     isDisabled,
@@ -502,6 +508,12 @@ export function useSparkComponent(
     sparkConsume,
     logger,
   }
+  // API 与实例使用同一个上下文身份和登记表，匿名组件也能按原实例释放。
+  function registerApi(api: unknown): void {
+    if (released) return
+    pageComponentRegistry?.registerApi({id: context.id, type: context.type, api})
+  }
+  return {component, registerApi}
 }
 
 // ===== 对外入口：页面级组件扩展 =====
@@ -510,23 +522,6 @@ export function useSparkPageComponent(
   configInput: SparkNodeInput,
   options?: UseSparkComponentOptions,
 ): UseSparkPageComponentReturn {
-  // 捕获当前 setup 期间的实例引用，供 registerApi 闭包在 setup 结束前同步使用。
-  const currentInstance = getCurrentInstance()
-  const component = useSparkComponent(configInput, options)
-
-  function registerApi(api: unknown): void {
-    const pageComponentRegistry = component.sparkConsume(PAGE_COMPONENT_REGISTRY)
-    if (!pageComponentRegistry) return
-    // 重新从 vnode props 解析 config。id 可能为 null（匿名组件），此时用空字符串作 key，
-    // getApisByType 按 type 过滤，仍能正确查到。
-    const config = buildEffectiveConfig(currentInstance, configInput)
-    const id = nodeId(config) ?? ''
-    pageComponentRegistry.registerApi({ id, type: config.type, api })
-  }
-
-  return {
-    ...component,
-    registerApi,
-  }
+  const {component, registerApi} = setupSparkComponent(configInput, options)
+  return {...component, registerApi}
 }
-

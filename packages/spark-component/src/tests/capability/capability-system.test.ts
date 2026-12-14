@@ -166,6 +166,31 @@ describe('Capability system integration', () => {
       })
     })
 
+    it('owns anonymous APIs by instance and ignores registration after unmount', async () => {
+      const registry = createPageComponentRegistry()
+      const callbacks: Array<(api: unknown) => void> = []
+      const Item = defineComponent({setup() {
+        const {registerApi} = useSparkPageComponent(sparkNode('item'))
+        callbacks.push(registerApi)
+        registerApi({index: callbacks.length})
+        return () => h('div')
+      }})
+      const Root = defineComponent({props: {first: Boolean}, setup(props) {
+        useSparkComponent(sparkNode('root')).sparkProvide(PAGE_COMPONENT_REGISTRY, registry)
+        return () => h('div', [props.first ? h(Item, {key:'first'}) : null, h(Item, {key:'second'})])
+      }})
+      const wrapper = mount(Root, {props:{first:true}, global:{plugins:[createTestPlugin().plugin]}})
+      try {
+        const items = registry.listInstances('item')
+        expect(items).toHaveLength(2)
+        expect(items.map(item => registry.getApi(item.id))).toEqual([{index:1}, {index:2}])
+        await wrapper.setProps({first:false})
+        callbacks[0]?.({index:3})
+        expect(registry.getApisByType('item')).toEqual([{index:2}])
+      } finally {wrapper.unmount()}
+      expect(registry.getApisByType('item')).toEqual([])
+    })
+
     it('reads runtime vnode inputs while component id comes from SparkNode config', () => {
       const { plugin } = createTestPlugin()
       const registry = createPageComponentRegistry()

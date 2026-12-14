@@ -992,8 +992,13 @@ describe('SparkPageRenderer root props aggregation', () => {
       const exposed = wrapper.vm.$.exposed
       if (!isRecord(exposed)) throw new Error('Expected SparkPageRenderer exposed methods')
       const reload = requireFunction(exposed['reload'], 'Expected SparkPageRenderer reload method')
+      const oldRoot = wrapper.get('.spark-page-container').element
+      const oldProbe = wrapper.get('.late-view-probe').element
       await reload()
       await flushPromises()
+      expect(wrapper.get('.spark-page-container').element).not.toBe(oldRoot)
+      expect(oldRoot.contains(wrapper.get('.late-view-probe').element)).toBe(false)
+      expect(wrapper.element.contains(oldProbe)).toBe(false)
       expect(subscribe).toHaveBeenCalledTimes(4)
       expect(unsubscribe).toHaveBeenCalledTimes(2)
       expect(pageRuntime.getDataSet('extra-scene')).toBe(dataSet)

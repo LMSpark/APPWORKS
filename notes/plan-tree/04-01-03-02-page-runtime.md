@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-14 第 408 批（04-01-03-02-03、05，本地验证）。[组件 API 登记](../../packages/spark-component/src/core/useSparkComponent.ts#L512)使用实例登记时的上下文 ID 和登记表，卸载后旧回调不能重新登记。[双匿名组件](../../packages/spark-component/src/tests/capability/capability-system.test.ts#L169)按各自 ID 查询，逐个卸载不影响另一实例。[渲染重载](../../tests/runtime/page/spark-page-renderer-binding.test.ts#L995)替换页面容器，旧节点不属于新页面。登记表清理不证明此前取走的方法失效。
+
 2026-12-14 第 407 批（04-01-03-02-03、05，本地验证）。[脚本查询](../../packages/spark-component/src/page/context/buildPageContext.ts#L101)在访问组件登记表、容器及子元素前核对原调用。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)复用同一登记表、组件 ID 和容器，旧调用无法查到新组件和新按钮，新脚本正常操作，释放后停止访问。[中止验证](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L21)覆盖保存的七个查询入口。已交付对象的生命周期另核。
 
 2026-12-14 第 406 批（04-01-03-02-04、05，本地验证）。[脚本宿主命令](../../packages/spark-component/src/page/context/buildPageContext.ts#L141)派发和完成时核发起标签的同一次激活、调用及宿主；停用后不再交付旧结果，已发操作仍归宿主。[页面挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L13)验证切走、返回、关闭均不触发原初始化查询，独立重开可查询。[失败回传](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L66)验证当前错误原样返回、停用不派发。未证明实服原次回读。

@@ -116,7 +116,12 @@ export async function runProjectPlanningAiSession(
   const projectRevision = project.revision
   const originalMaterial = project.readProjectPlanningInput()
   const queryRevision = dataViewOwner?.queryRevision
-  const originalNodes = { projectId, nodes: new Map(input.blueprintNodes.map(node => [node.nodeId, {...node}])) }
+  const originalNodes: PlanningNodeSnapshot = {
+    projectId,
+    nodes: new Map(input.blueprintNodes.map(node => [node.nodeId, {
+      ...node, parentNodeId: project.findNodeById(node.nodeId)?.toNodeData().parentNodeId,
+    }])),
+  }
   const session = { aborted: false }
   let deliveryConflict: Error | undefined
   const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback): void => {
@@ -283,7 +288,7 @@ function createProjectPlanningTraceSink(
 /** 策划命令与回读投影必须属于输入时的应用。 */
 type PlanningNodeSnapshot = Readonly<{
   projectId: string
-  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number]>
+  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & { readonly parentNodeId: string | undefined }>
 }>
 
 /** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
@@ -294,7 +299,9 @@ function matchesPlanningNodes(
 ): boolean {
   // 正式记录已核验，工作区投影也必须反映本次更新，其余输入仍按原值核对。
   const updates = new Map<string, Readonly<Record<string, unknown>>>()
+  const moves = new Map<string, string>()
   for (const command of readback?.commands ?? []) {
+    if (command.kind === 'move') moves.set(command.nodeId, command.parentNodeId)
     if (command.kind === 'update') updates.set(command.nodeId, command.fields)
   }
   const pending = new Map(original.nodes)
@@ -304,6 +311,7 @@ function matchesPlanningNodes(
     const input = original.nodes.get(node.nodeId)
     if (input) {
       if (!pending.delete(node.nodeId) || input.scenarioId !== node.dataSpace?.scenarioId) return false
+      if (input.parentNodeId === undefined || node.parentNodeId !== (moves.get(node.nodeId) ?? input.parentNodeId)) return false
       const fields = updates.get(node.nodeId)
       const attachment = node.source['planningAttachmentRef']
       const expectedName = fields?.['name']

@@ -368,13 +368,20 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
     const adapter = createAiRunAdapter()
     let dialogOpen = true
     let current = editor.project.blueprintTree
+    const moveOrders = () => {
+      const children = current.children.filter(node => node.nodeId === 'orders').map(node => ({...node, parentNodeId: 'group'}))
+      current = {...current, children: [
+        ...current.children.filter(node => node.nodeId !== 'orders'),
+        {nodeId: 'group', projectId: 'demo', parentNodeId: current.nodeId, kind: 'module', capability: {name: 'Group'}, source: {}, children},
+      ]}
+    }
     const initial = current
     if (change === 'rootForeign') current = {...current, projectId: 'other'}
     if (change === 'childForeign') current = {...current, children: current.children.map(node => ({...node, projectId: 'other'}))}
@@ -392,10 +399,12 @@ describe('runProjectPlanningAiSession', () => {
       hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
       addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
+        if (change === 'movedAfter') moveOrders()
         if (change === 'sceneAfter') rebind()
-        if (['projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
+        if (['parentAfter', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
           current = {...current, children: current.children.map(node => {
             if (node.nodeId !== 'orders') return node
+            if (change === 'parentAfter') return {...node, parentNodeId: 'different'}
             if (change === 'projectAfter') return {...node, projectId: 'other'}
             if (change === 'attachmentAfter') return {...node, source: {...node.source, planningAttachmentRef: 'late.docx'}}
             if (change === 'titleAfter') return {...node, capability: {...node.capability, name: '新标题'}}
@@ -431,9 +440,11 @@ describe('runProjectPlanningAiSession', () => {
       }
       if (change === 'requery' || change === 'caughtStale') owner.queryRevision++
       if (change === 'sceneBefore' || change === 'sceneReplaced') rebind()
-      if (change.startsWith('node')) {
+      if (change === 'nodeMoved') moveOrders()
+      else if (change.startsWith('node')) {
         current = {...current, children: current.children.map(node => {
           if (node.nodeId !== 'orders') return node
+          if (change === 'nodeParent') return {...node, parentNodeId: 'different'}
           if (change === 'nodeProject') return {...node, projectId: 'other'}
           if (change === 'nodeAttachment') return {...node, source: {...node.source, planningAttachmentRef: 'new.docx'}}
           if (change === 'nodeTitle') return {...node, capability: {...node.capability, name: '新标题'}}
@@ -475,13 +486,13 @@ describe('runProjectPlanningAiSession', () => {
     })
 
     const run = start()
-    if (['projectAfter', 'sceneAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
+    if (['movedAfter', 'parentAfter', 'projectAfter', 'sceneAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({
         __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
       })
       expect(owner.addChildNode).toHaveBeenCalledOnce()
-      expect(current.children.at(-1)?.nodeId).toBe('planned')
+      expect(current.children.some(node => node.nodeId === 'planned')).toBe(true)
       expect(editor.project.blueprintTree.children).toHaveLength(1)
       expect(editor.project.blueprintTree.children[0]?.dataSpace).toBeUndefined()
       return

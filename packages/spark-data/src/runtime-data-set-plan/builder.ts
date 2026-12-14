@@ -591,6 +591,39 @@ function nativePlanBindings(config: RuntimePlanRecord): ReadonlyMap<string, stri
   return bindings
 }
 
+/** 未声明关系时保留正式关系行来源，显式空数组则表示移除全部关系。 */
+function configuredRelations(config: RuntimePlanRecord, modelsById: ReadonlyMap<string, RuntimeDataSetPlanModel>) {
+  const raw = config['resourceRelations']
+  if (raw === undefined) return undefined
+  if (!Array.isArray(raw)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.resourceRelations: 必须是数组')
+  const modelsByTable = new Map<string, RuntimeDataSetPlanModel>()
+  const configTables = config['tables']
+  if (isRecord(configTables)) {
+    for (const [tableName, table] of Object.entries(configTables)) {
+      if (!isRecord(table) || !isRecord(table['modelBinding'])) continue
+      const model = modelsById.get(text(table['modelBinding']['modelId']))
+      if (model) modelsByTable.set(tableName, model)
+    }
+  }
+  return raw.map((item, index) => {
+    if (!isRecord(item)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resourceRelations[${index}]: 无效`)
+    return relationFromConfig(item, index, modelsByTable)
+  })
+}
+
+/** 字段级联按场景声明独立装配，不能由模型关系推导。 */
+function configuredFields(config: RuntimePlanRecord) {
+  const fieldCascades: DataViewFieldCascade[] = []
+  const rawCascades = config['viewCascades']
+  if (rawCascades !== undefined) {
+    if (!Array.isArray(rawCascades)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.viewCascades: 必须是数组')
+    for (const cascade of rawCascades) {
+      if (isRecord(cascade) && cascade['kind'] === 'field') fieldCascades.push(DataViewFieldCascadeDefinition.parse(cascade))
+    }
+  }
+  return fieldCascades
+}
+
 /** 新发布前核对工作场景的模型范围、视图、资源、树字段及可表达的查询级联。 */
 export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflightInput): void {
   const plan = input.plan
@@ -606,6 +639,15 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
       if (!bindings.has(model.id)) {
         throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.models: ${input.scenarioId} 发布 Plan 含未绑定模型 ${model.id} (${model.metaName})`)
       }
+    }
+  }
+  if (plan) {
+    const relations = configuredRelations(input.scenarioConfig, new Map(plan.models.map(model => [model.id, model])))
+    if (relations && JSON.stringify(relations) !== JSON.stringify(plan.relations)) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resourceRelations: ${input.scenarioId} 发布模型关系与工作场景不一致`)
+    }
+    if (JSON.stringify(configuredFields(input.scenarioConfig)) !== JSON.stringify(plan.fieldCascades)) {
+      throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.fieldCascades: ${input.scenarioId} 发布字段级联与工作场景不一致`)
     }
   }
   const resources = collectPlanResources(input)
@@ -704,38 +746,17 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
   const bindings = nativePlanBindings(input.scenarioConfig)
   const models = input.models.filter(row => !bindings || bindings.has(text(row['rowid']))).map(planModel)
   const modelsById = new Map(models.map(model => [model.id, model]))
-  const modelsByTable = new Map<string, RuntimeDataSetPlanModel>()
-  const configTables = input.scenarioConfig['tables']
-  if (isRecord(configTables)) {
-    for (const [tableName, table] of Object.entries(configTables)) {
-      if (!isRecord(table) || !isRecord(table['modelBinding'])) continue
-      const model = modelsById.get(text(table['modelBinding']['modelId']))
-      if (model) modelsByTable.set(tableName, model)
-    }
-  }
   const modelFields = input.fields.filter(row => !bindings || bindings.has(text(row['dataModelId'])))
     .map(planModelField).filter((item): item is RuntimeDataSetPlanModelField => item !== null)
-  const configRelations = input.scenarioConfig['resourceRelations']
-  const relations = Array.isArray(configRelations)
-    ? configRelations.map((item, index) => {
-      if (!isRecord(item)) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resourceRelations[${index}]: 无效`)
-      return relationFromConfig(item, index, modelsByTable)
-    })
-    : input.relations.map((item, index) => formalRelation(item, index, modelsById))
+  const relations = configuredRelations(input.scenarioConfig, modelsById)
+    ?? input.relations.map((item, index) => formalRelation(item, index, modelsById))
   const {views, viewFields} = planViewsAndFields(input, modelsById, modelFields)
   const resources = collectPlanResources(input)
   if (resources && (new Set(resources.map(resource => resource.tableName)).size !== resources.length
     || resources.some(resource => models.some(model => model.metaName === resource.tableName)))) {
     throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.resources: 资源表名冲突')
   }
-  const fieldCascades: DataViewFieldCascade[] = []
-  const rawCascades = input.scenarioConfig['viewCascades']
-  if (rawCascades !== undefined) {
-    if (!Array.isArray(rawCascades)) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.viewCascades: 必须是数组')
-    for (const cascade of rawCascades) {
-      if (isRecord(cascade) && cascade['kind'] === 'field') fieldCascades.push(DataViewFieldCascadeDefinition.parse(cascade))
-    }
-  }
+  const fieldCascades = configuredFields(input.scenarioConfig)
   const body = {
     schemaVersion: resources ? RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION : RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION,
     kind: RUNTIME_DATA_SET_PLAN_KIND, scenarioId,

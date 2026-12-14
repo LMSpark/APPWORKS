@@ -87,6 +87,25 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 }
 
 describe('runtime data set plan', () => {
+  it('rejects stale field cascades independently of model relations', () => {
+    const input = treePlanInput({})
+    const field = {kind: 'field', cascadeId: 'select-parent', tableName: 'Orders', viewId: 'branch',
+      targetField: 'parentId', valueFormat: 'native', valuePolicy: {mode: 'retain'},
+      parents: [{tableName: 'Orders', viewId: 'branch', field: 'id', parameter: 'orderId'}],
+      optionsView: {tableName: 'Orders', viewId: 'choices'}}
+    const orders = input.scenarioConfig.tables.Orders
+    const scenarioConfig = {...input.scenarioConfig, tables: {Orders: {...orders, views: {branch: {}, choices: {}}}},
+      viewCascades: [field]}
+    const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText({...input, scenarioConfig}))
+    expect(compileRuntimeDataSetPlan(plan).metadata.viewCascades).toEqual([field])
+    for (const viewCascades of [[], [{...field, targetField: 'hasChild'}]]) {
+      const current = {...input, scenarioConfig: {...scenarioConfig, viewCascades}}
+      expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan})).toThrow(/fieldCascades/)
+      const fresh = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(current))
+      expect(compileRuntimeDataSetPlan(fresh).metadata.viewCascades).toEqual(viewCascades)
+    }
+  })
+
   it.each([
     {resourceFieldId: 'id', primaryKey: false},
     {resourceFieldId: 'parentId', primaryKey: true},
@@ -202,6 +221,14 @@ describe('runtime data set plan', () => {
     const models = [...input.models, {rowid: 'PARENT', Name: 'Parent', MetaName: 'source_parent', Type: '数据库表'}]
     const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText({...input, models, scenarioConfig}))
     expect(plan.relations).toEqual([expect.objectContaining({parentModelId: 'PARENT', childModelId: 'MODEL'})])
+    for (const resourceRelations of [[], scenarioConfig.resourceRelations.map(item => ({...item,
+      filterExpression: {...filterExpression, value: 'new-key'}}))]) {
+      const current = {...input, models, scenarioConfig: {...scenarioConfig, resourceRelations}}
+      expect(() => assertRuntimeDataSetPlanViewDefaults({...current, plan})).toThrow(/resourceRelations/)
+      const fresh = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(current))
+      expect(compileRuntimeDataSetPlan(fresh).metadata.resourceRelations?.map(item => item.filterExpression))
+        .toEqual(resourceRelations.map(item => item.filterExpression))
+    }
     expect(compileRuntimeDataSetPlan(plan).metadata.resourceRelations).toEqual([expect.objectContaining({
       relationId: 'parent-orders', parentTable: 'Parent', childTable: 'Orders', filterExpression,
     })])

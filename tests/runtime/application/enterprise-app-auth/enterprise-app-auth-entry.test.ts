@@ -2,7 +2,7 @@ import {expect, it, vi} from 'vitest'
 import {defineComponent, h, KeepAlive, nextTick, ref} from 'vue'
 import {flushPromises} from '@vue/test-utils'
 import {open, http, MyPage, ApplyPage, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
-import {MY, click, buttons} from './enterprise-app-auth.fixture'
+import {MY, click, buttons, typeInput} from './enterprise-app-auth.fixture'
 
 async function showActiveRequest(surface: '详情' | '回执') {
   const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
@@ -32,6 +32,15 @@ it.each(['详情', '回执'] as const)('%s 已开后撤销原关系，即使另�
   expect(reads()).toHaveLength(before + 1)
   expect(JSON.stringify(reads().at(-1)?.data)).toContain('"Name":"recordId","Value":"A1"')
   expect(document.body.textContent).toContain('原申请关系当前未生效')
+  expect(buttons('进入应用')).toHaveLength(0)
+  const result = () => document.querySelector(surface === '详情' ? '[role="dialog"]' : '.app-auth-submission-result')?.textContent
+  expect(result()).not.toContain('已生效')
+  if (surface === '详情') {
+    await click('关闭')
+    await click('查看当前结果')
+  } else await click('重新核对关系')
+  expect(result()).toContain('已撤销')
+  expect(buttons('进入应用')).toHaveLength(0)
   expect(http.saves).toHaveLength(surface === '详情' ? 0 : 1)
 })
 
@@ -103,5 +112,30 @@ it.each(['关系复核', '路由提交'])('申请详情缓存切走再返回，�
   await click('进入应用')
   expect(document.body.textContent).toContain('原申请关系当前未生效')
   expect(openBusinessHome).toHaveBeenCalledTimes(phase === '关系复核' ? 0 : 1)
+  expect(http.saves).toHaveLength(0)
+})
+
+it('重新登录按键打开同一应用的已撤销与有效关系，只有有效关系能发起导航', async () => {
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  row['auth_status'] = 'ACTIVE'
+  const original = await open(MyPage, MY)
+  await click('查看当前结果')
+  expect(buttons('进入应用')).toHaveLength(1)
+  http.records['enterprise_app_auth']!.push({...row, id: 'NEWER'})
+  row['auth_status'] = 'REVOKED'
+  original.wrapper.unmount()
+  replaceLogin()
+  for (const key of ['A1', 'NEWER']) {
+    const page = await open(MyPage, MY)
+    await typeInput('输入申请关系键', key)
+    await click('查询')
+    expect(page.rows(`${MY}@enterprise_app_auth@default`)).toEqual([key])
+    await click('查看当前结果')
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(key === 'A1' ? '已撤销' : '已生效')
+    expect(buttons('进入应用')).toHaveLength(key === 'A1' ? 0 : 1)
+    if (key === 'NEWER') await click('进入应用')
+    page.wrapper.unmount()
+  }
+  expect(openBusinessHome).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'APP-X', expect.any(Function))
   expect(http.saves).toHaveLength(0)
 })

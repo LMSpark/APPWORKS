@@ -10,7 +10,8 @@ AI用途：按原关系键核对决定或申请结果，区分审核方所在企
     <p v-if="loading" role="status">正在读取申请关系…</p>
     <RendererDetail v-if="ready" :data-view-key="resultKey" context-data-member="currentRow"
       :children="fields" :auto-columns="false" :show-data-view-meta="false" />
-    <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" :authentication-is-current="submission.authenticationIsCurrent" />
+    <AppAuthApplicationEntry v-if="!review && ready && view" :view="view" :authentication-is-current="submission.authenticationIsCurrent"
+      @inactive="invalidateResult" />
     <RendererButton v-if="!scopeExpired && (error || (review || requestUpdate) && ready) && submission.relationId !== undefined && !loading"
       label="重新核对关系" @click="read" />
   </RendererSection>
@@ -42,6 +43,11 @@ const fields: SparkNode[] = [
   {type: 'r-select', props: {field: 'auth_status', label: '当前关系状态', readonly: true,
     optionDataViewKey: statusKey, optionValueField: 'val', optionLabelField: 'txt'}},
 ]
+
+function invalidateResult(message: string): void {
+  ready.value = false
+  error.value = message
+}
 
 async function read(): Promise<void> {
   const submission = props.submission, id = submission.relationId, own = ++generation

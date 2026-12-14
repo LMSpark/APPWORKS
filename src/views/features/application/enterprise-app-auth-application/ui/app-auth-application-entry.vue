@@ -20,6 +20,7 @@ import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resourc
 import {APP_AUTH_SCENARIOS, readAppAuthRelation, readAppAuthSession} from '../model/enterprise-app-auth-application-model'
 
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
+const emit = defineEmits<{inactive: [message: string]}>()
 const router = useRouter()
 const opening = ref(false), error = ref('')
 let active = true, activation = 0
@@ -63,7 +64,10 @@ async function enter(): Promise<void> {
     const entry = captureEntry(props.view)
     const status = await readAppAuthRelation(props.view, entry.query, read => read.status)
     entry.assertCurrent()
-    if (status !== 'ACTIVE') throw Error('原申请关系当前未生效，请重新查看申请结果')
+    if (status !== 'ACTIVE') {
+      emit('inactive', '原申请关系当前未生效，请重新查看申请结果')
+      return
+    }
     const failure = await pushApplicationBusinessHome(router, entry.appId, entry.assertCurrent)
     if (!active || activation !== originalActivation || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
     if (failure || !isCommittedApplicationPage(router.currentRoute.value, entry.appId)) {

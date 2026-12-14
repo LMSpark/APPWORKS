@@ -25,7 +25,7 @@ AI用途：按申请企业键和简称限定列表，在确认与提交之间重
     <RendererDetail v-if="hasDetailStatus" :data-view-key="detailKey" context-data-member="currentRow"
       :children="detailFields" :auto-columns="false" :show-data-view-meta="false" />
     <template #footer>
-      <AppAuthApplicationEntry v-if="hasDetailStatus && detailLogin" :view="opening.view" :authentication-is-current="detailLogin" />
+      <AppAuthApplicationEntry v-if="hasDetailStatus && detailLogin" :view="opening.view" :authentication-is-current="detailLogin" @inactive="invalidateDetail" />
       <RendererButton label="关闭" @click="closeDetail(false)" />
     </template>
   </RendererDialog>
@@ -98,6 +98,10 @@ const {opening, selectionError, detailError, detailLoading, detailReady, openDet
     }}
   },
 })
+function invalidateDetail(message: string): void {
+  detailReady.value = false
+  detailError.value = message
+}
 // 选项组件会格式化显示值，先按本次原始状态判断能否展示决定。
 const hasDetailStatus = computed(() => {
   const view = opening.value?.view, row = view?.currentRow

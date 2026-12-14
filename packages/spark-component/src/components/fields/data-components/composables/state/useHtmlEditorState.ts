@@ -66,19 +66,32 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     updateValue(value)
   }
 
+  let formatting = false
   function handleSurfaceInput(event: Event): void {
-    if (!(event.target instanceof HTMLElement)) return
-    const target = event.target
-    updateValue(target.innerHTML)
+    if (formatting || !(event.target instanceof HTMLElement)) return
+    updateValue(event.target.innerHTML)
   }
 
   function applyCommand(command: string): void {
-    if (!options.editorRef.value || sourceMode.value || !options.isCurrentFieldEditable.value) return
-    options.editorRef.value.focus()
-    if (typeof document.execCommand === 'function') {
-      document.execCommand(command, false)
-      updateValue(options.editorRef.value.innerHTML)
+    const surface = options.editorRef.value
+    if (!surface || formatting || sourceMode.value || !options.isCurrentFieldEditable.value) return
+    const owner = surface.ownerDocument
+    const current = options.captureBindingGuard()
+    const editable = () => current() && options.editorRef.value === surface && !sourceMode.value && options.isCurrentFieldEditable.value
+    surface.focus()
+    // 文档命令作用于当前选区；聚焦回调可能已经切换字段或将焦点交给另一实例。
+    const selection = owner.getSelection()
+    if (!editable() || owner.activeElement !== surface || selection?.rangeCount !== 1
+      || !surface.contains(selection.getRangeAt(0).commonAncestorContainer) || typeof owner.execCommand !== 'function') return
+    const before = surface.innerHTML
+    // 浏览器可能在命令返回前同步发送 input，统一按最终编辑面回写一次。
+    formatting = true
+    try {
+      owner.execCommand(command, false)
+    } finally {
+      formatting = false
     }
+    if (editable() && surface.innerHTML !== before) updateValue(surface.innerHTML)
   }
 
   function toggleSourceMode(): void {

@@ -174,6 +174,58 @@ describe('advanced renderer fields', async () => {
     expect(model['content']).toBe('line1\nline2')
   })
 
+  it('keeps formatting inside the initiating editor and emits one update for native input', async () => {
+    const model = createEditableFieldModel('original')
+    const update = vi.fn()
+    const left = await mountWithFieldContext(FieldHtmlEditor, model, undefined, {'onUpdate:modelValue': update})
+    const right = await mountWithFieldContext(FieldHtmlEditor, createEditableFieldModel('other'))
+    const surface = left.get<HTMLElement>('.html-editor-surface').element
+    const other = right.get<HTMLElement>('.html-editor-surface').element
+    const host = document.createElement('div')
+    document.body.append(host)
+    const button = left.get('.html-editor-toolbar button')
+    host.append(left.get('.html-editor').element, right.get('.html-editor').element)
+    surface.tabIndex = other.tabIndex = 0
+    const selection = document.getSelection()!
+    const original = Object.getOwnPropertyDescriptor(document, 'execCommand')
+    const execute = vi.fn(() => {
+      surface.innerHTML = '<strong>original</strong>'
+      surface.dispatchEvent(new Event('input', {bubbles: true}))
+      return true
+    })
+    try {
+      Object.defineProperty(document, 'execCommand', {configurable: true, value: execute})
+      surface.addEventListener('focus', () => other.focus(), {once: true})
+      await button.trigger('click')
+      expect(document.activeElement).toBe(other)
+      expect(execute).not.toHaveBeenCalled()
+      surface.focus()
+      const range = document.createRange()
+      range.setStart(surface, 0)
+      range.setEnd(other, 0)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      await button.trigger('click')
+      expect(execute).not.toHaveBeenCalled()
+      expect(update).not.toHaveBeenCalled()
+      range.selectNodeContents(surface)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      await button.trigger('click')
+      expect(execute).toHaveBeenCalledTimes(1)
+      expect(update).toHaveBeenCalledTimes(1)
+      expect(model['content']).toBe('<strong>original</strong>')
+      expect(other.innerHTML).toBe('other')
+    } finally {
+      selection.removeAllRanges()
+      if (original) Object.defineProperty(document, 'execCommand', original)
+      else Reflect.deleteProperty(document, 'execCommand')
+      left.unmount()
+      right.unmount()
+      host.remove()
+    }
+  })
+
   it('html editor should sync source html into context data', async () => {
     const model = createEditableFieldModel('<p>old</p>')
     const wrapper = await mountWithFieldContext(FieldHtmlEditor, model)

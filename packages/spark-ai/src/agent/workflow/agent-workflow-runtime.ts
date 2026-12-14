@@ -166,11 +166,10 @@ function interpretAgentWorkflowDefinitionNow<TInstance>(
 export async function activateAgentWorkflowFromDefinition<TInstance>(
   command: ActivateAgentWorkflowFromDefinitionCommand<TInstance>,
 ): Promise<AiAgentHost> {
+  const host = command.host
   const interpreted = await interpretAgentWorkflowDefinition(command)
-  return command.host.ensure(interpreted.alias, {
-    moduleId: interpreted.moduleId,
-    create: () => interpreted.registration,
-  })
+  // 同一别名与模块仍可能对应旧提示词或编辑器。激活成功必须使用本次解释出的注册。
+  return host.register(interpreted.alias, interpreted.registration)
 }
 
 function resolveExecutableClass<TInstance>(

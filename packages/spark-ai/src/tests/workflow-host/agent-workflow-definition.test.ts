@@ -211,6 +211,33 @@ describe('AgentWorkflowDefinition', () => {
     }
   })
 
+  it.each(['parallel', 'sequential'])('requires a fresh registration for changed definition content (%s)', async mode => {
+    const createHost = () => createAiAgentHost({ turnCallbacks: createTurnCallbacks() })
+    const original = createDefinition()
+    const binding = original.workflow.runtimeBinding
+    const updated = {
+      ...original,
+      workflow: {
+        ...original.workflow,
+        runtimeBinding: { ...binding, systemPrompt: { ...binding.systemPrompt, template: 'New dispatch instructions.' } },
+      },
+    }
+    const bindings = createRuntimeBindings()
+    const host = createHost()
+    const originalRun = activateAgentWorkflowFromDefinition({ host, definition: original, bindings })
+    if (mode === 'sequential') await originalRun
+    await expect(activateAgentWorkflowFromDefinition({ host, definition: updated, bindings }))
+      .rejects.toThrow('Duplicate AI host run alias: demo')
+    const second = await activateAgentWorkflowFromDefinition({ host: createHost(), definition: updated, bindings })
+    const input = { id: 'demo-1', prompt: 'Build demo' }
+    const oldRun = (await originalRun).dryRun('demo', input)
+    const newRun = second.dryRun('demo', input)
+    if (!oldRun.ok || !newRun.ok) throw new Error('Both definitions must support the original input')
+    expect(oldRun.orchestration.systemPrompt).toContain('Demo system prompt')
+    expect(newRun.orchestration.systemPrompt).toContain('New dispatch instructions.')
+    expect(newRun.orchestration.systemPrompt).not.toContain('Demo system prompt')
+  })
+
   it('rejects executableRef entries that the host has not registered', async () => {
     const definition = createDefinition()
     const bindings = { ...createRuntimeBindings(), executableRegistry: {} }

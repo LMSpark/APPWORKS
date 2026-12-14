@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 295 批（03-02-03-02-12，本地验证）。[定义激活](../../packages/spark-ai/src/agent/workflow/agent-workflow-runtime.ts#L172)须注册本次解释结果，同宿主已有别名时拒绝重复激活，保留旧会话。[并行和串行试运行](../../packages/spark-ai/src/tests/workflow-host/agent-workflow-definition.test.ts#L214)核对新旧提示词。运行校验要求 designVersion 为 1，不能区分同格式的发布正文。首次发布命令允许目录、设计、工作流标识不同，运行校验另要求设计 ID 与工作流 ID 一致，待核两处适用范围。未证明实服定义版本与业务候选采纳。
+
 2026-12-14 第 294 批（03-02-03-02-11，本地验证）。[适配器](../../packages/spark-app/src/ai/ai-run-adapter.ts#L250)启动通知前登记当前运行，流、文本、推理、工具和[审批](../../packages/spark-app/src/ai/ai-run-adapter.ts#L389)核对原运行。A 取消或结束后再运行，旧审批返回中止，旧回调不改新记录，B 仍独立完成。[并行用例](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L364)及[启动取消](../../packages/spark-app/src/tests/ai/ai-run-adapter.test.ts#L410)采用本地宿主，未验证实服跨应用会话。
 
 2026-12-14 第 293 批（03-02-03-02-10，本地验证）。[页面设计](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L237)和[项目策划](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L469)显示工具结果前复核原审批会话，失效或释放后停止通知，不更改原执行记录。[前次回调](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L956)、[策划结束](../../tests/app/dev/dev-state-blueprint-workspace.test.ts#L169)核验旧通知隔离。跨会话原次核验仍待实服证据。

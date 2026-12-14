@@ -172,4 +172,4 @@ export async function fillCreate(view: Awaited<ReturnType<typeof open>>['view'])
   await pickDatabase('server 1')
 }
 
-export {confirmBox, defaultApp, entryState, pageMocks, pageUi}
+export {confirmBox, defaultApp, entryState, pageMocks, pageUi, session}

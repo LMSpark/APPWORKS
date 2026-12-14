@@ -169,7 +169,11 @@ export class ApplicationManagerRecord {
   private ownerDisplay: Awaited<ReturnType<ApplicationOwnerCandidates['read']>> | undefined
   private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
 
-  private constructor(state: ApplicationManagerRecordState) {
+  /** 新增记录限原创建用户和企业使用，已观察到的切换不能通过切回恢复。 */
+  private readonly assertCreator: (() => void) | undefined
+
+  private constructor(state: ApplicationManagerRecordState, assertCreator?: () => void) {
+    this.assertCreator = assertCreator
     this.ownerCandidates = state.ownerCandidates
     this.dataSet = state.dataSet
     this.appId = state.appId
@@ -211,16 +215,28 @@ export class ApplicationManagerRecord {
     const owner = requireView(dataSet, OWNER), root = requireView(dataSet, NAVIGATION)
     assertIdle([main, relation, owner, root])
     const {userId, entId} = readCreatorSession(), appId = newApplicationId()
+    let expired = false
+    const assertCreator = () => {
+      if (!expired) {
+        expired = true
+        const current = readCreatorSession()
+        expired = current.userId !== userId || current.entId !== entId
+      }
+      if (expired) throw Error('创建用户或企业已变化，请关闭并重新打开应用管理')
+    }
     await Promise.all([loadFor(main, appId), loadFor(relation, appId), loadFor(owner, appId), loadFor(root, appId)])
+    assertCreator()
     if (readApplicationOwnerRelation(owner, appId)) throw Error('新应用键已存在负责人关系')
     if (main.addActionState() !== 'enabled') throw new Error('当前无新增应用系统的权限')
     await main.addRowWithIdentity({field: 'rowid', value: appId}, {AppType: appType, CreateUser: userId, EntId: entId,
       ...typedNumbers(main, {isdel: 0, IsSys: 1, IsProjectRelation: 0, isSass: 0, isWeChat: 0})})
     try {
+      assertCreator()
       if (owner.addActionState() !== 'enabled') throw new Error('当前无新增负责人关系的权限')
       const ownerId = rowId(owner, await owner.addRow({sysId: appId}))
       owner.setCurrentRowById(ownerId)
-      return new ApplicationManagerRecord({...source, appId, created: true, ownerId})
+      assertCreator()
+      return new ApplicationManagerRecord({...source, appId, created: true, ownerId}, assertCreator)
     } catch (cause) {
       for (const view of [owner, main]) if (view.dirtyTracking.hasPendingChanges() && !view.hasUnconfirmedSave) view.discardPendingChanges()
       throw cause
@@ -494,6 +510,7 @@ export class ApplicationManagerRecord {
   }
 
   private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], intent: OwnerSaveIntent, creatingCompanions = false) {
+    this.assertCreator?.()
     const {change, assertCandidate} = intent
     if (!change && !creatingCompanions) return this.dataSet.saveChangesInPhases(phases)
     const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
@@ -566,10 +583,14 @@ export class ApplicationManagerRecord {
     if (this.verifiedCreateMain) return
     const expected = this.confirmedCreateMain
     if (!expected) throw Error('缺少已确认的应用主记录回执')
-    this.verifiedCreateMain = await readCreatedApplicationMain({main: this.main, appId: this.appId, expected})
+    this.assertCreator?.()
+    const verified = await readCreatedApplicationMain({main: this.main, appId: this.appId, expected})
+    this.assertCreator?.()
+    this.verifiedCreateMain = verified
   }
 
   private async createApplicationMain(): Promise<void> {
+    this.assertCreator?.()
     const main = this.main, appId = this.appId
     if (this.missingCreateMainIdentity || !main.dirtyTracking.isPendingCreate(appId)) throw Error('应用主记录缺少可提交的原新增记录')
     main.updateEditingValue(appId, 'CreateTime', formatNow())
@@ -621,6 +642,9 @@ export class ApplicationManagerRecord {
   }
 
   async save(): Promise<ApplicationManagerSaveOutcome> {
+    try { this.assertCreator?.() } catch (cause) {
+      return {success: false, mainSaved: this.mainConfirmed, message: failure(cause)}
+    }
     const pending = this.saveViews.filter(view => view.hasUnconfirmedSave)
     if (pending.length) {
       try {

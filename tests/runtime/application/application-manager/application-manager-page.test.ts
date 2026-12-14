@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {
   bodyText, button, buttons, click, confirmBox, defaultApp, entryState, fillCreate,
-  http, inputValues, open, pageMocks, pageUi, pickDatabase, rowButtonFor, setupEntry,
+  http, inputValues, open, pageMocks, pageUi, pickDatabase, rowButtonFor, session, setupEntry,
 } from './application-manager-page-test-setup'
 import {readFileSync} from 'node:fs'
 import {DOMWrapper} from '@vue/test-utils'
@@ -663,6 +663,41 @@ describe('application manager restored with standard components and formal DataV
     expect(http.saves.filter(save => save.table === 'Base_AppSystemList')).toHaveLength(1)
     expect(http.saves.map(save => save.table).slice(1).sort()).toEqual(['Base_AppAndSource_Relation', 'Base_MainBody_RoleUser', 'Base_NavigationInfo'])
     expect(bodyText()).not.toContain('新增应用系统')
+  })
+
+  it.each(['opening', 'submit', 'readback'] as const)('stops application creation after a creator scope change during %s', async phase => {
+    const {view} = await open()
+    const {userId} = session.identity, {id} = session.enterprise
+    try {
+      if (phase === 'opening') {
+        http.beforeDefinitionRead = async table => {
+          if (table === 'Base_AppSystemList') session.enterprise.id = 'ENT-2'
+        }
+        await click('新增')
+        expect(bodyText()).not.toContain('新增应用系统')
+        expect(view('Base_AppSystemList', 'form').dirtyTracking.hasPendingChanges()).toBe(false)
+      } else {
+        await fillCreate(view)
+        if (phase === 'submit') session.identity.userId = 'USER-2'
+        else http.amendReadResult = table => {
+          if (table === 'Base_AppSystemList' && http.saves.length === 1) session.enterprise.id = 'ENT-2'
+        }
+        await click('保存')
+      }
+      expect(http.saves.map(save => save.table)).toEqual(phase === 'readback' ? ['Base_AppSystemList'] : [])
+      expect(bodyText()).toContain('创建用户或企业已变化')
+      if (phase === 'submit') {
+        session.identity.userId = userId
+        await click('保存')
+        expect(http.saves).toHaveLength(0)
+        expect(bodyText()).toContain('创建用户或企业已变化')
+      }
+    } finally {
+      session.identity.userId = userId
+      session.enterprise.id = id
+      delete http.beforeDefinitionRead
+      delete http.amendReadResult
+    }
   })
 
   it.each([

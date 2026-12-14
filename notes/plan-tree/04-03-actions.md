@@ -84,7 +84,7 @@
 
 2026-12-13 第 210 批（04-03-02，本地验证）。[缓存标签](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L347)按事件固定本次激活期，[数组处理](../../packages/spark-component/src/page/binding/bind-normalize.ts#L89)逐项复核。切走或返回后，失效的确认和取消均不得跳转或再弹窗。保留原实例，重新点击可以正常进入。[静态页联测](../../tests/runtime/page/page-dialog-navigation.test.ts#L80)覆盖后台、返回、取消、连续动作和零场景请求。脚本内部异步续办另核。
 
-2026-12-13 第 209 批（04-03-02，本地验证）。[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L265)按路径及具名参数区分同一节点、同一工具的不同对象。[来源到详情联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L338)通过声明式导航仅传原可读键，宿主按节点声明注入 TARGET@Records@detail，核实际查询过滤、输入、返回行和写入限制。A/B?# 与 0 分别独立装配，关闭前者保留后者，重开重新查询。覆盖提供或省略当前路由读取器两种模式。宿主映射与 HTTP 为夹具，[节点参数正式来源](03-03-03-02-node-invocation.md#验收标准)与实服回读仍待核实。
+2026-12-13 第 209 批（04-03-02，本地验证）。[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L265)按路径及具名参数区分同一节点、同一工具的不同对象。[来源到详情联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L367)通过声明式导航仅传原可读键，宿主按节点声明注入 TARGET@Records@detail，核实际查询过滤、输入、返回行和写入限制。A/B?# 与 0 分别独立装配，关闭前者保留后者，重开重新查询。覆盖提供或省略当前路由读取器两种模式。宿主映射与 HTTP 为夹具，[节点参数正式来源](03-03-03-02-node-invocation.md#验收标准)与实服回读仍待核实。
 
 2026-12-13 第 208 批（04-03-02，本地验证）。[动态路径来源](../../packages/spark-component/src/page/actions/action-executor.ts#L187)由 dataViewKey 或已绑定容器指定，使用原查询的可读标量字段。触发行优先，无事件行和作用域行时才取当前行。[确认分支](../../packages/spark-component/src/page/actions/action-executor.ts#L696)预先捕获各自目标，执行时只复核所选分支。[行与字段用例](../../tests/ui/component/zero-code-events.test.ts#L545)覆盖同键副本、隐藏与脱敏、换行、重查、改值和事件包装。静态路径无需视图。尚未验证目标页正式查询。
 

@@ -130,7 +130,7 @@ export class PageRuntime {
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
     const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs)
     const inputs=options.nodeInputs
-    const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set()),ids,direct)
+    const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set()),ids,{shared:scenarioInputs,views:direct})
     const viewInputs=resolved?.views??direct
     for(const [key,values] of Object.entries(viewInputs??{})){
       const scope=inputScenario(key,ids)
@@ -334,7 +334,7 @@ export class PageRuntime {
       if(parseDataViewKey(key)?.scope!==id)continue
       const view=resolveDataViewKey(key,ds)
       if(!view)throw new Error(`viewInputs 引用的视图不存在: ${key}`)
-      view.queryContext=deepClone({...view.queryContext,...values})
+      if(Object.keys(values).length)view.queryContext=deepClone({...view.queryContext,...values})
     }
   }
   getDataSet(scenarioId:string):DataSet|undefined { this.#assertAlive();return this.#dataSets.get(scenarioId) }

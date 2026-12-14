@@ -54,23 +54,34 @@ export function inputScenario(key:string, ids:readonly string[]):string {
   return descriptor.scope
 }
 
+/** 场景共用参数与视图专用参数均须在声明解析时检查重名。 */
+type InputContexts = Readonly<{
+  shared: Readonly<Record<string, DataViewQueryContext>> | undefined
+  views: Readonly<Record<string, DataViewQueryContext>> | undefined
+}>
+
 /** 仅对已深冻结的 JSON 快照执行，禁止未声明输入和重名覆盖。 */
-export function resolveNodeInputs(input:unknown, ids:readonly string[], views:Readonly<Record<string,DataViewQueryContext>>|undefined) {
+export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts:InputContexts) {
   if(!isRecord(input)||Object.keys(input).some(key=>key!=='declarations'&&key!=='args'))throw new Error('nodeInputs 必须是参数对象')
   const declarations=input['declarations'], args=input['args']
   if(!isRecord(declarations)||!isRecord(args)||Object.keys(args).some(name=>!Object.hasOwn(declarations,name))){
     throw new Error('nodeInputs 缺少声明或包含未声明的实参')
   }
   const page=new Map<string,unknown>()
-  const targets=new Map(Object.entries(views??{}))
+  const targets=new Map(Object.entries(contexts.views??{}))
   for(const [name,rule] of Object.entries(declarations)){
     const invalid=()=>new Error(`nodeInputs 声明或取值无效: ${name}`)
     if(name.length===0||name.trim()!==name||!isRule(rule))throw invalid()
     const fixed=Object.hasOwn(rule,'fixed'), provided=Object.hasOwn(args,name), fallback=Object.hasOwn(rule,'defaultValue')
     if((fixed&&(provided||fallback))||(fallback&&!accepts(rule,rule.defaultValue)))throw invalid()
     const key=rule.viewKey
-    if(key!==undefined)inputScenario(key,ids)
-    if(key!==undefined&&(!key||Object.hasOwn(targets.get(key)??{},name)))throw invalid()
+    if(key!==undefined){
+      const scope=inputScenario(key,ids)
+      if(Object.hasOwn(contexts.shared?.[scope]??{},name))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
+      if(Object.hasOwn(targets.get(key)??{},name))throw invalid()
+      // 可选的是实参。仍需在该场景实际装配时解析声明的目标，不填入缺省字段。
+      if(!targets.has(key))targets.set(key,Object.freeze({}))
+    }
     if(!fixed&&!provided&&!fallback){
       if(rule.required)throw invalid()
       continue

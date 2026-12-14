@@ -523,6 +523,22 @@ describe('node input declarations', () => {
     expect(() => new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:async id=>data(id),
       nodeInputs:{declarations:{limit:{type:'number',viewKey:'A@Orders@list'}},args:{}}})).toThrow(/viewInputs/)
   })
+  it.each([true, false])('checks the declared target without an optional argument (deferred %s)', async deferred => {
+    const main = data('A'), other = data('B')
+    const runtime = new PageRuntime({pageId:'orders', scenarioIds:['A','B'], deferredScenarioIds:deferred ? ['B'] : [],
+      nodeInputs:{declarations:{limit:{type:'number', viewKey:'B@Orders@list'}}, args:{}},
+      loadScenario:async id => id === 'A' ? main : other})
+    try {
+      if (deferred) {
+        await runtime.load()
+        expect(runtime.getDataSet('B')).toBeUndefined()
+        await expect(runtime.ensureScenarioLoaded('B')).rejects.toThrow('B@Orders@list')
+        expect(runtime.getDataSet('A')).toBe(main)
+      } else await expect(runtime.load()).rejects.toThrow('B@Orders@list')
+      expect(other.destroyed).toBe(true)
+    } finally {runtime.dispose()}
+  })
+
   it('distinguishes missing values from false, zero, empty string, empty collection and null', async () => {
     const tags:string[]=[]
     const runtime=open({enabled:false,limit:0,note:'',tags})

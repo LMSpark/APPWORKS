@@ -306,6 +306,35 @@ it('routes named view inputs only to the selected list and preserves the origina
   expect(http.requests).toHaveLength(4)
 })
 
+it.each(['shared', 'omitted', 'explicit'])('preserves named input scope with an optional declaration: %s', async mode => {
+  const {load, router, http} = fixture()
+  const pool = new PageRuntimePool({
+    pageComponent:defineComponent({render:()=>h('div')}), readNavTree:()=>null, refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'', loadScenario:({scenarioId})=>load(scenarioId),
+    preparePageCall:()=>({
+      scenarioInputs:{META:mode === 'shared' ? {formid:'unscoped'} : {shared:false}},
+      nodeInputs:{declarations:{formid:{type:'string', viewKey:'META@Records@detail'}},
+        args:mode === 'explicit' ? {formid:'K'} : {}},
+      assertCurrent:()=>{},
+    }),
+  })
+  await router.push('/apps/APP/__tool/shared?scenarioId=META')
+  const open = () => pool.getPageRuntime(router.currentRoute.value)!
+  if (mode === 'shared') {
+    expect(open).toThrow(/viewInputs/)
+    expect(http.requests).toHaveLength(0)
+    return
+  }
+  const runtime = open()
+  calls.push(runtime)
+  await runtime.load()
+  const detail = runtime.resolveView('META@Records@detail')!
+  expect(runtime.resolveView('META@Records@default')?.queryContext).toEqual({fixed:'default', shared:false})
+  await detail.loadFromServer()
+  expect(detail.rows[0]?.['id']).toBe(mode === 'explicit' ? 'K' : 'configured')
+  expect(http.requests).toHaveLength(1)
+})
+
 it('binds two node input declarations to separate invocations of one tool', async () => {
   const {load} = fixture()
   const page = defineComponent({render:()=>h('div')})

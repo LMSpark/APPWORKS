@@ -58,6 +58,24 @@ describe('complete formal model schema and view output', () => {
    expect(() => new LowcodeDataSpaceAssembler(runtime, http).assembleRuntimePlan({plan, space, models}), reason)
     .toThrow('RUNTIME_DATA_SET_PLAN_MODEL')
   }
+  expect(() => new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({
+   plan: {...plan, modelFields: [...plan.modelFields, ...plan.modelFields]}, space, models: [model],
+  })).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
+  const shadow = {...internal, canonicalName: 'rowid'}
+  const assembler = new LowcodeDataSpaceAssembler(runtime,http)
+  for (const fields of [[shadow, ...formal.fields], [...formal.fields, shadow]]) {
+   const models = [{...model, fields}]
+   const exact = assembler.assembleRuntimePlan({plan, space, models}).dataSet
+   try {
+    expect(exact.getTable('QueryOrders')?.columns.find(column => column.name === 'orderId')?.isPrimaryKey).toBe(true)
+    expect(exact.getView('QueryOrders','VIEW')?.fieldProjection[0]).toMatchObject({resourceFieldId: 'KEY', primaryKey: true})
+   } finally { exact.destroy() }
+   const extra = {...plan.modelFields[0]!, id: shadow.id, name: shadow.name, asName: shadow.canonicalName,
+    fieldType: 'number', isOutput: false, isPKey: false}
+   for (const modelFields of [[extra, ...plan.modelFields], [...plan.modelFields, extra]]) {
+    expect(() => assembler.assembleRuntimePlan({plan: {...plan, modelFields}, space, models})).toThrow('RUNTIME_DATA_SET_PLAN_FIELD')
+   }
+  }
   const {dataSet}=new LowcodeDataSpaceAssembler(runtime,http).assembleRuntimePlan({plan,space,models:[model]})
   try{
    expect(dataSet.getView('QueryOrders','VIEW')?.primaryKey).toBe('orderId')

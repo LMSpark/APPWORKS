@@ -316,6 +316,7 @@ export class LowcodeDataSpaceAssembler {
      throw new Error('RUNTIME_DATA_SET_PLAN_SPACE: 正式数据空间身份不匹配')
    }
    const modelsById = new Map(input.models.map(model => [model.id, model]))
+   const primaryKeys = new Map<string, Map<string, boolean>>()
    const resolveModel = indexFormalModels(input.models, plan.scenarioId)
    for (const planned of plan.models) {
      const model = resolveModel(planned.id, planned.metaName)
@@ -324,18 +325,31 @@ export class LowcodeDataSpaceAssembler {
      }
      const formalFields = DataSpaceDesignApi.resolveFields(model)
      const planFields = plan.modelFields.filter(field => field.dataModelId === planned.id && field.type === 'dataModel')
-     const formalIds = new Set(formalFields.map(field => field.id))
+     const fieldsById = new Map(formalFields.map(field => [field.id, field]))
+     const keyFlags = new Map<string, boolean>()
+     primaryKeys.set(planned.id, keyFlags)
+     const references = new Map<string, string | null>()
      for (const field of planFields) {
-       const formal = formalFields.find(candidate => candidate.id === field.id)
+       const formal = fieldsById.get(field.id)
        const formalType = formal?.type !== undefined && formal.type.trim() !== '' ? formal.type : 'string'
-       if (!formal || !formalIds.has(field.id)
+       if (!formal || keyFlags.has(field.id)
          || formal.name !== field.name || formal.canonicalName !== (field.asName || field.name)
          || formal.output !== field.isOutput
          || formalType !== field.fieldType) {
          throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName}.${field.name} 与正式字段不一致`)
        }
+       keyFlags.set(field.id, formal.primaryKey)
+       for (const name of new Set([field.name, field.asName || field.name])) {
+         references.set(name, references.has(name) ? null : field.id)
+       }
      }
-     if (formalFields.filter(field => field.output && field.id.length > 0).some(field => !planFields.some(item => item.id === field.id))) {
+     // 视图字段拥有自己的记录键，只能按计划内唯一的原名或别名定位模型字段。
+     for (const field of plan.viewFields) {
+       if (field.dataModelId === planned.id && !references.get(field.name)) {
+         throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName}.${field.name} 未指向唯一模型字段`)
+       }
+     }
+     if (formalFields.some(field => field.output && field.id.length > 0 && !keyFlags.has(field.id))) {
        throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${planned.metaName} Plan 字段投影不完整`)
      }
    }
@@ -345,8 +359,7 @@ export class LowcodeDataSpaceAssembler {
        if (!model) return undefined
        return DataSpaceDesignApi.resolveTableResource(model)
      },
-     resolveFieldPrimaryKey: ({modelId, fieldId, fieldName}) => modelsById.get(modelId)?.fields
-       .find(field => field.id === fieldId || field.name === fieldName || field.canonicalName === fieldName)?.primaryKey,
+     resolveFieldPrimaryKey: ({modelId, fieldId}) => primaryKeys.get(modelId)?.get(fieldId),
    })
    const dataSet = DataSet.fromJson(compiled.metadata)
    try {

@@ -8,7 +8,7 @@ import { componentSourceReferences } from './lib/component-source-references'
 import { createHash } from 'node:crypto'
 import { globSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { posix, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { DtsClassModelBundleLoader } from '@spark-appworks/spark-ai/class-model'
 
@@ -103,17 +103,37 @@ export async function inspectComponentConsumers(root: string, type: string, chan
   }
   const names = [...new Set(entries.map(entry => entry.component.name).filter(name => name !== undefined))]
   const sources = globSync('src/**/*.{vue,js,ts}', { cwd: root }).filter(file => !file.endsWith('.d.ts')).sort()
+  type Parent = { file: string; sha256: string; line: number; via: string }
+  const parents = new Map<string, Parent[]>()
   const sourceReferences = []
   const unresolved = []
   for (const file of sources) {
     const bytes = readFileSync(resolve(root, file))
-    const locations = componentSourceReferences(file, bytes.toString('utf8'), { type, names })
-    if (!locations.length) continue
     const info = { file: file.replaceAll('\\', '/'), sha256: createHash('sha256').update(bytes).digest('hex') }
+    const locations = componentSourceReferences(file, bytes.toString('utf8'), {
+      type, names,
+      onLocalTag(source, line) {
+        const via = source.startsWith('@/') ? posix.join('src', source.slice(2)) : posix.join(posix.dirname(info.file), source)
+        const edges = parents.get(via) ?? []
+        edges.push({ ...info, line, via })
+        parents.set(via, edges)
+      },
+    })
+    if (!locations.length) continue
     const hits = locations.filter(item => item.kind !== 'dynamic')
     const review = locations.filter(item => item.kind === 'dynamic')
     if (hits.length) sourceReferences.push({ ...info, hits })
     if (review.length) unresolved.push({ ...info, review })
+  }
+  // Breadth first, retaining a shortest path per indirect file even in recursive component graphs.
+  const reachable = new Set(sourceReferences.map(item => item.file))
+  const indirectReferences: Parent[] = []
+  for (const via of reachable) {
+    for (const parent of parents.get(via) ?? []) {
+      if (reachable.has(parent.file)) continue
+      reachable.add(parent.file)
+      indirectReferences.push(parent)
+    }
   }
   return {
     ...(change ? {
@@ -123,12 +143,14 @@ export async function inspectComponentConsumers(root: string, type: string, chan
           || item.impact === 'invalid-requirement' || item.impact === 'version-conflict')).map(page => page.file),
         unpinnedPages: pages.filter(page => page.matches.some(item => item.impact === 'unpinned')).map(page => page.file),
         sourceFiles: sourceReferences.length,
+        indirectFiles: indirectReferences.length,
         dynamicFiles: unresolved.length,
       },
     } : {}),
     scope: 'src/**/rule.json + Vue/JS/TS',
     scannedSources: sources.length,
     sourceReferences,
+    indirectReferences,
     unresolved,
     type,
     packageVersion: pkg['version'],

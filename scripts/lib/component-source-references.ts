@@ -13,7 +13,11 @@ type Location = {
   members: string[]
 }
 
-type Query = { type: string; names: readonly string[] }
+type Query = {
+  type: string
+  names: readonly string[]
+  onLocalTag?: (source: string, line: number) => void
+}
 
 function key(node: ts.PropertyName): string {
   return ts.isIdentifier(node) || ts.isStringLiteralLike(node) ? node.text : ''
@@ -22,11 +26,12 @@ function key(node: ts.PropertyName): string {
 /** Vue 编译器提供原文件坐标，脚本片段则按其起始行修正。 */
 export function componentSourceReferences(file: string, text: string, query: Query) {
   const names = new Set(query.names)
+  const localTags = new Map<string, string>()
   const namespaces = new Set<string>()
   const locations: Location[] = []
   const matches = (name: string) => {
-    const [prefix, member] = name.split('.')
-    return names.has(name) || (prefix !== undefined && member !== undefined && namespaces.has(prefix) && names.has(member))
+    const [prefix, member, nested] = name.split('.')
+    return names.has(name) || (nested === undefined && prefix !== undefined && member !== undefined && namespaces.has(prefix) && names.has(member))
   }
 
   function classify(expression: ts.Expression): Location['kind'] | undefined {
@@ -40,16 +45,33 @@ export function componentSourceReferences(file: string, text: string, query: Que
     return matches(expression.getText()) ? 'render' : 'dynamic'
   }
 
-  function script(source: string, start: number): void {
-    const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  function script(content: string, start: number): void {
+    const tree = ts.createSourceFile(file, content, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
     for (const statement of tree.statements) {
       if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)
-        || statement.moduleSpecifier.text !== '@spark-appworks/spark-component' || statement.importClause?.isTypeOnly) continue
+        || statement.importClause?.isTypeOnly) continue
+      const source = statement.moduleSpecifier.text
+      const local = statement.importClause?.name
+      if (local && source.endsWith('.vue') && (source.startsWith('.') || source.startsWith('@/'))) {
+        localTags.set(local.text, source)
+      }
+      if (source !== '@spark-appworks/spark-component') continue
       const bindings = statement.importClause?.namedBindings
       if (!bindings) continue
       if (ts.isNamespaceImport(bindings)) namespaces.add(bindings.name.text)
       else for (const item of bindings.elements) {
         if (!item.isTypeOnly && names.has(item.propertyName?.text ?? item.name.text)) names.add(item.name.text)
+      }
+    }
+    // Only top-level constant bindings are visible to the template without evaluating application code.
+    for (const statement of tree.statements) {
+      if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
+      for (const declaration of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
+        const target = declaration.initializer.getText(tree)
+        const source = localTags.get(target)
+        if (source) localTags.set(declaration.name.text, source)
+        else if (matches(target)) names.add(declaration.name.text)
       }
     }
     function visit(node: ts.Node): void {
@@ -87,7 +109,12 @@ export function componentSourceReferences(file: string, text: string, query: Que
     if (child.type !== 1) return
     const line = child.loc.start.line
     const members = child.props.map(prop => prop.type === 6 ? prop.name : prop.arg?.loc.source ?? prop.name)
-    if (matches(child.tag) || child.tag === query.type) locations.push({ line, kind: 'template', members })
+    const pascal = child.tag.replace(/(?:^|-)([a-z])/gu, (_, letter: string) => letter.toUpperCase())
+    const source = localTags.get(child.tag) ?? localTags.get(pascal)
+    if (source) query.onLocalTag?.(source, line)
+    else if (matches(child.tag) || (child.tag.includes('-') && names.has(pascal)) || child.tag === query.type) {
+      locations.push({ line, kind: 'template', members })
+    }
     if (child.tag === 'component') {
       const selector = child.props.find(prop => prop.type === 6 ? prop.name === 'is' : prop.arg?.loc.source === 'is')
       if (selector?.type === 6) {

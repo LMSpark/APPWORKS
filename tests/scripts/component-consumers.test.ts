@@ -36,7 +36,20 @@ it('retains references to removed types without leaking values or masking a brok
         { type: 'r-retired-example-extra' },
       ]))
     }
+    const vue = (file: string, imports: string, template: string) => writeFileSync(join(root, 'src', file),
+      `<script setup lang="ts">${imports}</script><template>${template}</template>`)
+    vue('alpha/Card.vue', "import Page from './Page.vue'", '<Page/><r-retired-example/>')
+    vue('alpha/Panel.vue', "import LocalCard from './Card.vue'", '<local-card/>')
+    vue('alpha/Page.vue', "import Panel from '@/alpha/Panel.vue'; const Box = Panel", '<Box/>')
+    vue('beta/Page.vue', "import Panel from '../alpha/Panel.vue'", '<div/>')
+    vue('beta/Card.vue', '', '<div/>')
+    vue('beta/Panel.vue', "import LocalCard from './Card.vue'", '<LocalCard/>')
     const report = await inspectComponentConsumers(root, type)
+    expect(report.indirectReferences.map(item => [item.file, item.via])).toEqual([
+      ['src/alpha/Panel.vue', 'src/alpha/Card.vue'],
+      ['src/alpha/Page.vue', 'src/alpha/Panel.vue'],
+    ])
+    expect(report.review).toBeUndefined()
     expect(report.catalogued).toBe(false)
     expect(report.pages.map(item => item.file)).toEqual(['src/alpha/rule.json', 'src/beta/rule.json'])
     for (const page of report.pages) expect(page.matches).toMatchObject([
@@ -81,11 +94,14 @@ it('locates aliases, namespace tags, render calls and conditional targets withou
     '  <component :is="flag ? Table : other" />',
     '  <component :is="selected" />',
     '  <!-- <RendererTable /> -->',
+    '  <report-grid />',
+    '  <Spark.RendererTable.Unknown />',
     '</template>',
     '<script setup lang="ts">',
     "import { RendererTable as Grid } from '@spark-appworks/spark-component'",
     "import * as Spark from '@spark-appworks/spark-component'",
     'const { RendererTable: Table } = Spark',
+    'const ReportGrid = Spark.RendererTable',
     'const view = h(Table)',
     "const label = 'r-table'",
     "const node = {type: flag ? 'r-table' : 'r-form', props: {onEdit: secret}}",
@@ -95,9 +111,9 @@ it('locates aliases, namespace tags, render calls and conditional targets withou
   const result = componentSourceReferences('Page.vue', text, { type: 'r-table', names: ['RendererTable'] })
   expect(result.map(item => [item.line, item.kind])).toEqual([
     [2, 'template'], [3, 'template'], [4, 'conditional'], [5, 'dynamic'],
-    [12, 'render'], [14, 'conditional'], [15, 'dynamic'],
+    [7, 'template'], [15, 'render'], [17, 'conditional'], [18, 'dynamic'],
   ])
   expect(result[0]?.members).toEqual(['rows', 'change'])
-  expect(result[5]?.members).toEqual(['onEdit'])
+  expect(result[6]?.members).toEqual(['onEdit'])
   expect(JSON.stringify(result)).not.toContain('secret')
 })

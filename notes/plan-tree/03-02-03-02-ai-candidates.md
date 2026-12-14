@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-14 第 299 批（03-02-03-02-12，本地验证）。内置两份定义均指定宿主插值。[页面提示词](../../src/services/page-design/page-design-agent-workflow-binding.ts#L125)沿用实际文件操作域，场景禁用时不再示范调用，不从请假关键词补写业务字段与静态选项。[五种范围](../../tests/runtime/page/design/page-design-sop.test.ts#L30)及[正式工具提醒](../../tests/runtime/page/design/page-design-sop.test.ts#L52)核原请求与重试提示，移除仅测试使用的重复提醒函数。未核实服实际请求。
+
 2026-12-14 第 298 批（03-02-03-02-12，本地验证）。[正式读取](../../src/services/workflow-designs.ts#L219)对未重排的 UTF-8 文本取 SHA-256，分别记录目录、工作流、设计 ID 与格式版本。[激活](../../src/services/ai/agent-workflow-bindings.ts#L270)核任务别名、模块、编辑器来源，[页面设计](../../src/services/page-design/page-design-ai-runner.ts#L351)和[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts#L249)运行结果返回同次来源。[宿主装配测试](../../tests/app/services/workflow-designs.test.ts#L449)以本地定义、注入知识和独立摘要核对。读取文本摘要不证明服务发布修订、实际下发的完整提示词或候选采纳。
 
 2026-12-14 第 297 批（03-02-03-02-12，本地验证）。[人工更新](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L193)从同目录读取已保存设计，与首发共用[来源和结构校验](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts#L12)。[无效、错源、缺件和设计版本不符](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L243)均未上传，[界面保留草稿](../../tests/ui/views/workflow-designs.test.ts#L745)。[原基线重新出现](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L305)继续待核，不重传。原提交与同字节他次写入的区分仍待服务合同。

@@ -9,9 +9,9 @@ import type {
   AiAgentBeforeFunctionCallDirective,
   AiAgentBeforeFunctionCallOptions,
   AiAgentRuntimeContext,
-  AiAgentToolLoopNudgeReason,
 } from '@spark-appworks/spark-ai/agent'
-import type { ProjectWorkspace } from '@spark-appworks/spark-project-model'
+import { canDeliverPageFile } from './page-design-operation-guard'
+import { PAGE_TOOL_FILE_NAMES, type ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprint } from '@spark-appworks/spark-project-model'
 import {
   evaluatePageDesignMutationToolGate,
@@ -25,27 +25,6 @@ import { APPLICATION_CATALOG_PROJECT_ID } from '@/platform-adapters/application-
 export type { PageDesignAllowedOperations, PageDesignRunMode }
 
 export const PAGE_DESIGN_MODULE_ID = 'pageDesign'
-
-/** pageDesign SOP：toolLoopNudge 触发时机与 pageId / allowedOperations 上下文。 */
-export function buildPageDesignToolLoopNudge(
-  reason: AiAgentToolLoopNudgeReason,
-  pageId: string,
-  allowedOperations?: PageDesignAllowedOperations,
-): string | undefined {
-  switch (reason) {
-    case 'plan_without_tool':
-      return `pageId="${pageId}"；下一回合必须真实 tool_call，先查询 ProjectWorkspace / PageTool / DataSet / DataView 契约。`
-    case 'execution_phase':
-      if (isPageDesignDataSetOnlyMode(allowedOperations)) {
-        return `pageId="${pageId}"；model_script 只写函数体；通过显式 scenarioId 的 this.loadScenarioDefinitions({scenarioId}) 获取正式元数据DataSet，按需查询并编辑定义DataView；页面三文件本轮禁止修改。`
-      }
-      return `pageId="${pageId}"；model_script 只写函数体；const page = this.project.openPageDesign("${pageId}"); 只写 rule.json / script.js / style.css。场景配置通过 this.loadScenarioDefinitions({scenarioId}) 的定义DataView编辑，交付沿DataSet保存。`
-    case 'model_script_retry':
-      return `pageId="${pageId}"；按 RECOVERY_HINT 修正后重试，this.project.openPageDesign 接收字符串 pageId；页面三文件与场景视图分开操作。`
-    default:
-      return undefined
-  }
-}
 
 /** Page Design Run Input 的输入数据。 */
 export type PageDesignRunInput = {
@@ -143,25 +122,20 @@ export function formatPageDesignSystemPrompt(input: PageDesignRunInput): string 
 }
 
 function pageDesignScriptSopLines(input: PageDesignRunInput): readonly string[] {
+  const names = PAGE_TOOL_FILE_NAMES.filter(name => canDeliverPageFile(name, input.allowedOperations))
+  const examples = names.map(name => `page.setFileText("${name}", ${name.split('.')[0]}Text)`)
+  const pageInstruction = examples.length
+    ? `仅修改以下页面文件：const page = this.project.openPageDesign(${JSON.stringify(input.pageId)}); ${examples.join('; ')}。`
+    : '页面三文件本轮禁止修改。'
+  const sceneDisabled = input.allowedOperations?.dataSet === false
   return [
     'model_script.script 是 JavaScript async function body；禁止 TS/JSX、import/export 和 function 包裹。',
-    `页面三文件: const page = this.project.openPageDesign("${input.pageId}"); page.setFileText("rule.json", ruleText); page.setFileText("script.js", scriptText); page.setFileText("style.css", cssText)。仅修改 allowedOperations 放行的操作域。`,
-    ...(input.scenarioId === undefined ? ['本轮未提供 scenarioId，禁止推断场景身份或读写场景配置。'] : [
-      `场景定义: const definitions = await this.loadScenarioDefinitions({ scenarioId: "${input.scenarioId}" }); 返回正式元数据空间C，scenarioId参数是目标T，不能互换。通过DataTableBindingDefinition、DataViewDefinition、DataResourceRelationDefinition、DataViewCascadeDefinition、DataSpaceLayoutDefinition的DataView按需loadFromServer，读取成功后以DataView API编辑或取消；不得伪造模型身份、replaceRows或直接调用文件owner。`,
+    pageInstruction,
+    ...(sceneDisabled ? ['本轮禁止加载或编辑场景定义。'] : input.scenarioId === undefined ? ['本轮未提供 scenarioId，禁止推断场景身份或读写场景配置。'] : [
+      `场景定义: const definitions = await this.loadScenarioDefinitions({ scenarioId: ${JSON.stringify(input.scenarioId)} }); 返回正式元数据空间C，scenarioId参数是目标T，不能互换。通过DataTableBindingDefinition、DataViewDefinition、DataResourceRelationDefinition、DataViewCascadeDefinition、DataSpaceLayoutDefinition的DataView按需loadFromServer，读取成功后以DataView API编辑或取消；不得伪造模型身份、replaceRows或直接调用文件owner。`,
       '脚本只编辑本轮声明场景的正式定义视图，不调用保存或回执核验。交付阶段由宿主沿DataSet.saveChanges提交，由原查询资源处理冲突及真实回执；未加载记录不视为删除。场景配置不能写入工具三文件，不自动保存其他元数据草稿。',
     ]),
     '绑定按场景 ID、模型名称和视图 ID 构造为 scenarioId@modelName@viewId；正式模型名称取 modelBinding.modelName，原生本地模型取自身 tableName。只有页面调用明确声明 mainScenarioId 才允许局部 modelName@viewId。禁止用正式模型的配置表别名或物理来源名替代模型名称，禁止推断主场景、旧点号路径及不存在的 DataSetCrudTool。',
-    ...leaveRequestPageDesignHintLines(input),
-  ]
-}
-
-function leaveRequestPageDesignHintLines(input: PageDesignRunInput): readonly string[] {
-  const text = `${input.description}\n${input.effectiveDescription}\n${input.planningTitle ?? ''}`.toLowerCase()
-  if (!text.includes('请假') && !text.includes('leave')) return []
-  return [
-    '本轮请假申请页验收字段: LeaveRequest 表至少包含 applicantName、leaveType、startDate、endDate、reason、status，以及 days/duration/dayCount 之一。',
-    '请假类型必须给静态 options，例如 年假、事假、病假、婚假、产假、丧假、其他。',
-    'rule.json 使用实际场景视图绑定的 r-form、字段 r-form-item、提交申请按钮和请假记录 r-table。',
   ]
 }
 

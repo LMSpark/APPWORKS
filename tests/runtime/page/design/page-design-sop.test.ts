@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildPageDesignToolLoopNudge, formatPageDesignSystemPrompt } from '@/services/page-design/page-design-agent-workflow-binding'
+import { AiAgentRuntimeContext, interpretAgentWorkflowDefinition } from '@spark-appworks/spark-ai/agent'
+import { formatPageDesignSystemPrompt } from '@/services/page-design/page-design-agent-workflow-binding'
 import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
 import { parseWorkflowDesignJson } from '@/services/workflow-designs'
 import { PageTool, ProjectBlueprint, ProjectWorkspace, ScenarioViewFile } from '@spark-appworks/spark-project-model'
@@ -26,14 +27,44 @@ describe('pageDesign formal workflow contract', () => {
     expect(prompt).not.toContain('ConfigPageNode')
     expect(prompt).not.toContain('editDataSet')
   })
+  it.each(['scene', 'style', 'script', 'rule', 'none'])('limits the host prompt to this run (%s)', mode => {
+    const prompt = createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
+      editorSource: 'pageDesign', template: 'pageDesign system prompt is interpolated by app binding.', hints: [],
+      input: {...baseInput, scenarioId: 'SCENE-A', allowedOperations: {
+        ...SCENARIO_ONLY_OPERATIONS, dataSet: mode === 'scene', nodeTree: mode === 'rule',
+        script: mode === 'script', style: mode === 'style',
+      }},
+    })
+    expect(prompt.includes('page.setFileText("rule.json"')).toBe(mode === 'rule')
+    expect(prompt.includes('page.setFileText("script.js"')).toBe(mode === 'script')
+    expect(prompt.includes('page.setFileText("style.css"')).toBe(mode === 'style')
+    expect(prompt.includes('this.loadScenarioDefinitions(')).toBe(mode === 'scene')
+    expect(prompt).toContain(baseInput.effectiveDescription)
+    expect(prompt).not.toContain('LeaveRequest')
+    expect(prompt).not.toContain('静态 options')
+    if (mode === 'scene' || mode === 'none') expect(prompt).toContain('页面三文件本轮禁止修改')
+  })
+
   it('requires explicit scenario identity for scene-only operations', () => {
     expect(() => formatPageDesignSystemPrompt({ ...baseInput, allowedOperations: SCENARIO_ONLY_OPERATIONS })).toThrow('scenarioId')
     expect(formatPageDesignSystemPrompt({ ...baseInput })).toContain('未提供 scenarioId')
   })
-  it('nudges with the real PageTool and ScenarioViewFile operations', () => {
-    expect(buildPageDesignToolLoopNudge('execution_phase', baseInput.pageId)).toContain('this.project.openPageDesign')
-    expect(buildPageDesignToolLoopNudge('execution_phase', baseInput.pageId, SCENARIO_ONLY_OPERATIONS)).toContain('页面三文件本轮禁止修改')
-    expect(buildPageDesignToolLoopNudge('model_script_retry', baseInput.pageId)).toContain('RECOVERY_HINT')
+  it('uses the published tool loop templates for the current request', async () => {
+    const design = parseWorkflowDesignJson(readFileSync('config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json', 'utf8'))
+    const bindings = createAppAgentWorkflowRuntimeBindings({pageDesign: {
+      getPageDesignEditor: () => { throw Error('no editor needed') },
+      knowledge: {
+        query: () => ({rootClassName: 'ProjectWorkspace', results: []}),
+        modelGuide: () => '', attributeGuide: () => '', methodGuide: () => '',
+      },
+    }})
+    const {registration} = await interpretAgentWorkflowDefinition({definition: createAgentWorkflowDefinitionFromDesign(design), bindings})
+    const context = {moduleInstanceId: baseInput.requestId, runtimeContext: new AiAgentRuntimeContext('pageDesign', baseInput.requestId, 'instance')}
+    const execution = registration.toolLoopNudge?.({...context, reason: 'execution_phase'})
+    expect(execution).toContain('requestId="request-A"')
+    expect(execution).toContain('禁止由 requestId 推断')
+    expect(registration.toolLoopNudge?.({...context, reason: 'model_script_retry'})).toContain('RECOVERY_HINT')
+    expect(formatPageDesignSystemPrompt(baseInput)).toContain('this.project.openPageDesign')
   })
   it('requires requestId in the app prompt consumer', () => {
     expect(() => createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({

@@ -234,6 +234,62 @@ describe('loadLowcodeRuntimeScenario', () => {
     }
   })
 
+  it('isolates same-key views across enterprise changes within one application', async () => {
+    const {models} = relationFixture('rowid')
+    for (const model of models) {
+      model.primaryKey = 'rowid'
+      model.fields[0]!.canonicalName = 'rowid'
+      model.fields.push({...model.fields[0]!, id: `${model.id}-label`, name: 'label', canonicalName: 'label', primaryKey: false})
+    }
+    mocks.readRelations.mockResolvedValue([])
+    const open = async (tenant: string, revision: number) => {
+      mocks.readRequestScope.mockReturnValue({token: JSON.stringify([tenant, revision]),
+        headers: {'X-AppId': 'APP', 'tenant-id': tenant, 'visit-tenant-id': tenant, 'x-FirstFolder': tenant}})
+      return loadLowcodeRuntimeScenario({projectId: 'APP', scenarioId: 'SCENE'})
+    }
+    const response = (label: string) => ({status: 200, statusText: 'OK', headers: {},
+      data: {Code: 200, Result: {primaryKeyField: 'rowid', allowAdd: false, lingma_sys_key: 'table',
+        data: {Items: [{rowid: 'K', label, lingma_sys_key: 'row', lingma_sys_params: {r: [], e: [], h: [], m: [], d: false}}], Count: 1}}}})
+    let release = () => {}
+    const delayed = new Promise<void>(resolve => {release = resolve})
+    mocks.request.mockResolvedValueOnce(response('A')).mockImplementationOnce(async () => {
+      await delayed
+      return response('late A')
+    }).mockResolvedValueOnce(response('B')).mockResolvedValueOnce(response('A'))
+    const first = await open('A', 1)
+    const opened = [first]
+    try {
+      const a = first.getView('PARENT')!
+      await a.refresh()
+      expect(a.rows[0]).toMatchObject({rowid: 'K', label: 'A'})
+      const pending = a.refresh()
+      await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2))
+      const second = await open('B', 2)
+      opened.push(second)
+      const b = second.getView('PARENT')!
+      await b.refresh()
+      release()
+      await pending
+      expect(b.rows[0]).toMatchObject({rowid: 'K', label: 'B'})
+      expect(a.rows[0]?.['label']).not.toBe('late A')
+      await a.refresh()
+      expect(mocks.request).toHaveBeenCalledTimes(3)
+      const reopened = await open('A', 3)
+      opened.push(reopened)
+      await a.refresh()
+      await b.refresh()
+      expect(mocks.request).toHaveBeenCalledTimes(3)
+      const current = reopened.getView('PARENT')!
+      await current.refresh()
+      expect(current.rows[0]).toMatchObject({rowid: 'K', label: 'A'})
+      expect(mocks.request.mock.calls.map(([request]) => request.headers['tenant-id'])).toEqual(['A', 'A', 'B', 'A'])
+    } finally {
+      release()
+      for (const dataSet of opened) dataSet.destroy()
+      mocks.request.mockReset()
+    }
+  })
+
   it('reopens the complete registered workflow editor with model queries and resource owners', async () => {
     const scenarioConfig = workflowEditorConfig
     const {scenarioId, tables} = scenarioConfig

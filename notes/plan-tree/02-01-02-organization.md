@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-14 第 353 批（02-01-02-02，本地验证）。[负责人关系回读](../../src/views/features/application/application-manager/model/application-manager-model.ts#L549)按原关系键、应用及人员编号核对，再经正式人员视图复核保存时的档案 ID。仅提交人员编号，原档案键限本次核验。[同名改指、姓名不可见和回执丢失](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L290)不误报成功，恢复后只补读，累计一次写入。跨应用正式授权及撤销仍待实服验证。
+
 2026-12-14 第 352 批（02-01-02-01，本地验证）。[任职身份](../../src/views/features/organization/master-directory/ui/hr-record-maintenance.ts#L19)由原行键及人员、部门、岗位正式编号共同核对。[场景](../../config/pages/organization/hr-department-master/pagedata.json#L120)补齐列表和详情的原编号投影，部门列表仍可跨岗。人员、部门、岗位入口沿原查询检查详情与回读。[同名换人、换部门或换岗](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L650)不得核对成功，恢复原关系后只补读。关键字段隐藏时保留可见列表，不发详情查询。[撤销部门入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L695)后关闭任职编辑，保留原人员档案，旧按钮零提交。未核实服并发及有效期。
 
 2026-12-13 第五十九批（FR-17-01，1 批）核组织档案清空文本后的回读。缺失提交字段须保留待核，恢复明确空值后只补读，独立重开验证，累计一次提交。[岗位职责反例](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L426)改前误关窗口，改后保留核验并通过重开检查。

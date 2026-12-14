@@ -287,6 +287,37 @@ describe('application manager restored with standard components and formal DataV
     },
   )
 
+  it.each(['remapped','hidden','lost'] as const)('verifies the assigned person after the relation write (%s)', async mode => {
+    const {wrapper} = await open()
+    rowButtonFor(wrapper, 'needle description', '编辑').click()
+    await settle()
+    await click('选择负责人')
+    await pickReference('李四')
+    const person = http.records['Base_UserInfo']?.find(row => row['rowid'] === 'USER-2')
+    if (!person) throw Error('缺少原候选人员')
+    const original = person['ID']
+    http.failAfterWrite = mode === 'lost'
+    http.amendReadResult = name => {
+      if (name !== 'Base_MainBody_RoleUser' || !http.saves.length) return
+      if (mode === 'hidden') http.hiddenFieldsById['Base_UserInfo'] = {'USER-2':['UserName']}
+      else person['ID'] = 'REPLACEMENT'
+    }
+    await click('保存')
+    if (mode === 'lost') await click('核验原提交')
+    expect(bodyText()).toContain('原关系回读未确认')
+    expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功', 'success')
+    expect(http.saves).toHaveLength(1)
+    await click('核验负责人')
+    expect(bodyText()).toContain('原关系回读未确认')
+    delete http.amendReadResult
+    delete http.hiddenFieldsById['Base_UserInfo']
+    person['ID'] = original
+    await click('核验负责人')
+    expect(bodyText()).not.toContain('编辑应用系统')
+    expect(http.saves).toEqual([expect.objectContaining({table:'Base_MainBody_RoleUser',
+      changed:[{rowid:'OWNER-1',UserIdField:'USER-2'}]})])
+  })
+
   it('resolves an accepted owner write through the same original relation with a read-only retry', async () => {
     const {wrapper, view} = await open()
     rowButtonFor(wrapper, 'needle description', '编辑').click()

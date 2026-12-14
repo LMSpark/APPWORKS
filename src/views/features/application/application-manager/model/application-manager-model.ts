@@ -130,11 +130,11 @@ type ApplicationManagerRecordState = ApplicationManagerSource & Readonly<{
   checkDefaultReference?: ApplicationDefaultReferenceCheck
 }>
 type ApplicationDefaultReferenceCheck = (appId: string) => Promise<void>
-type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; added: boolean}>
+type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; personKey: string | number; added: boolean}>
 type OwnerSaveIntent = Readonly<{change?: OwnerChange; assertCurrent: () => void; assertCandidate?: () => void}>
 type PlannedApplicationStop = Readonly<{checkDefaultReference: () => Promise<void>; assertCurrent: () => void}>
 type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
-type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown}>
+type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown; personKey: string | number}>
 type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
 type DatabaseSelection = Readonly<{proof: DataViewEntityPickerProof; values: Readonly<Partial<DataRow>>}>
 
@@ -491,7 +491,7 @@ export class ApplicationManagerRecord {
     const candidate = await this.ownerCandidates.read(person, this.ownerDisplay)
     assertCurrent()
     this.ownerDisplay = candidate
-    return {change: {relation: {id, person}, added}, assertCurrent, assertCandidate: candidate.assertCurrent}
+    return {change: {relation: {id, person}, personKey: candidate.personKey, added}, assertCurrent, assertCandidate: candidate.assertCurrent}
   }
 
   private acceptOwnerReceipt(write: OwnerWrite, receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>): void {
@@ -508,7 +508,7 @@ export class ApplicationManagerRecord {
       ? (receipt?.createdCount === 1 && identities?.length === 1 && identities[0]?.submittedId === id ? identities[0].savedId : undefined)
       : (receipt?.savedCount === 1 ? id : undefined)
     if (savedId !== undefined) this.ownerRecordId = savedId
-    this.confirmedOwner = {id: savedId, person: write.relation.person}
+    this.confirmedOwner = {id: savedId, person: write.relation.person, personKey: write.personKey}
   }
 
   private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], intent: OwnerSaveIntent, creatingCompanions = false) {
@@ -531,7 +531,7 @@ export class ApplicationManagerRecord {
       if (creatingCompanions) this.settleCreationCompanions(batchId, receipts)
       if (change) {
         this.acceptOwnerReceipt({...change, batchId}, receipts)
-        if (completed && !this.confirmedOwner) this.confirmedOwner = {id: undefined, person: change.relation.person}
+        if (completed && !this.confirmedOwner) this.confirmedOwner = {id: undefined, person: change.relation.person, personKey: change.personKey}
       }
     }
   }
@@ -545,6 +545,11 @@ export class ApplicationManagerRecord {
         if (current?.id !== confirmation.id || !Object.is(current.person, confirmation.person)) {
           throw Error('原负责人关系或人员与本次提交不一致')
         }
+        // 关系只保存业务编号，核验时须确认仍指向提交时的人员档案。
+        const candidate = await this.ownerCandidates.read(current.person)
+        candidate.assertCurrent()
+        if (!Object.is(candidate.personKey, confirmation.personKey)) throw Error('负责人引用已改指，无法确认原人员')
+        this.ownerDisplay = candidate
         this.originalOwner = current
         this.confirmedOwner = undefined
       } catch (cause) {

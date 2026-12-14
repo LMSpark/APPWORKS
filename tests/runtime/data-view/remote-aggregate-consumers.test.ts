@@ -1,4 +1,4 @@
-import {afterEach, describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import ElementPlus, {ElTable, ElTableColumn} from 'element-plus'
@@ -60,6 +60,26 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     wrappers.push(wrapper); await flushPromises()
     expect(wrapper.text()).not.toContain('999')
     expect(wrapper.text()).not.toContain('6')
+  })
+
+  it.each([
+    ['DATA_VIEW_REMOTE_COMPUTED_AGGREGATE: private formula', '子表聚合公式尚未迁移到服务端'],
+    ['private formula', '读取失败'],
+  ])('never renders computation error details for %s', async (detail, expected) => {
+    const {view, runtime} = await setup(true)
+    const diagnostic = vi.spyOn(view, 'computedColumnError').mockReturnValue(new Error(detail))
+    try {
+      const Host = defineComponent({setup() {
+        useSparkComponent({type: 'diagnostic-test'}).sparkProvide(PAGE_RUNTIME, runtime)
+        return () => h(DisplayText, {dataViewKey: 'SCENE@Orders@default', dataMember: 'currentRow',
+          dataField: 'childTotal', prefix: 'amount:', suffix: 'USD'})
+      }})
+      const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+      wrappers.push(wrapper)
+      await flushPromises()
+      expect(wrapper.text()).toContain(expected)
+      expect(wrapper.text()).not.toMatch(/private formula|amount:|USD/)
+    } finally {diagnostic.mockRestore()}
   })
 
   it.each(['table', 'detail', 'display', 'field', 'layout'] as const)(

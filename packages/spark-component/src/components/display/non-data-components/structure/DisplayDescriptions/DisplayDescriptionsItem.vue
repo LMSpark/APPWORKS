@@ -34,13 +34,13 @@ const props = withDefaults(defineProps<RDescriptionsItemProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailure } = useDisplayDataSource(props)
 
 const resolvedChildren = computed(() => getSparkNodeChildren(props.children))
 
 const resolvedContent = computed(() => {
   if (props.content !== undefined) return props.content
-  if (readFailed.value) return '读取失败'
+  if (readFailure.value) return readFailure.value
   const v = dataValue.value
   if (v !== undefined && v !== null) return String(v)
   return ''

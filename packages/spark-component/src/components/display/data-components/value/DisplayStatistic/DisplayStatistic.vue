@@ -16,7 +16,7 @@ AI用途：需要理解 display statistic 的实际渲染结构、slot/toolbar/�
     :suffix="suffix"
     :value-style="valueStyle"
   />
-  <span v-else-if="isVisible">{{ title }} {{ readFailed ? '读取失败' : '-' }}</span>
+  <span v-else-if="isVisible">{{ title }} {{ readFailure ?? '-' }}</span>
 </template>
 
 <script setup lang="ts">
@@ -37,7 +37,7 @@ const props = withDefaults(defineProps<RStatisticProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailure } = useDisplayDataSource(props)
 
 const resolvedValue = computed(() => {
   const v = dataValue.value

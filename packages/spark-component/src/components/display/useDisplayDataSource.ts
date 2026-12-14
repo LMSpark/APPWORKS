@@ -44,7 +44,7 @@ type UseDisplayDataSourceReturn = {
   /** 当前来源允许展示的值。缺值或读取失败时不挪用外层行，也不补零。 */
   resolvedValue: ComputedRef<unknown>
   /** 当前数据查询或计算失败时显示读取失败，不能把原始异常当作字段值。 */
-  readFailed: ComputedRef<boolean>
+  readFailure: ComputedRef<string | null>
 }
 
 /** 按显式值、指定视图成员或上下文行选择展示来源，订阅本次视图变化。 */
@@ -79,24 +79,28 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
   }
 
   // Only data outputs follow query failure. Status members and independent static values remain usable.
-  const readFailed = computed(() => {
+  const readFailure = computed(() => {
     revision.value
-    if (props.value !== undefined) return false
+    if (props.value !== undefined) return null
     const view = boundView.value
-    if (!view) return !!props.field && (dataSource?.requestState === RequestState.Failed
-      || !!dataSource?.computedColumnError(props.field))
-    const field = props.dataField ?? props.field
-    if (field && props.dataMember === 'currentRow' && view.computedColumnError(field)) return true
-    if (props.dataMember === 'aggregateResult' || props.dataMember === 'selectionAggregateResult') {
-      return !!view.aggregateError || view.requestState === RequestState.Failed
+    if (!view) {
+      if (!props.field || !dataSource) return null
+      if (dataSource.requestState === RequestState.Failed) return '读取失败'
+      return aggregateDiagnostic(dataSource.computedColumnError(props.field))
     }
-    return ['currentRow', 'rows', 'selectedRows', 'total', 'value'].includes(props.dataMember ?? '')
-      && view.requestState === RequestState.Failed
+    const member = props.dataMember
+    if (member === 'aggregateResult' || member === 'selectionAggregateResult') {
+      return view.requestState === RequestState.Failed ? '读取失败' : aggregateDiagnostic(view.aggregateError)
+    }
+    if (!['currentRow', 'rows', 'selectedRows', 'total', 'value'].includes(member ?? '')) return null
+    if (view.requestState === RequestState.Failed) return '读取失败'
+    const field = props.dataField ?? props.field
+    return field && member === 'currentRow' ? aggregateDiagnostic(view.computedColumnError(field)) : null
   })
 
   const resolvedValue = computed(() => {
     revision.value
-    if (readFailed.value) return undefined
+    if (readFailure.value) return undefined
     // 静态值优先（直接传入 value 的场景）
     const activeRow = resolveReactiveRow(contextData ?? dataSource?.currentRow)
     if (props.value !== undefined) return permittedValue(props.value, activeRow, props.field)
@@ -130,5 +134,13 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
     return undefined
   })
 
-  return { resolvedValue, readFailed }
+  return { resolvedValue, readFailure }
+}
+
+/** 只展示已知迁移提示，避免把异常原文、公式或业务值送到界面。 */
+function aggregateDiagnostic(error: Error | null): string | null {
+  if (!error) return null
+  if (error.message.startsWith('DATA_VIEW_REMOTE_COMPUTED_AGGREGATE:')) return '子表聚合公式尚未迁移到服务端，请在字段设计中处理'
+  if (error.message.startsWith('DATA_VIEW_REMOTE_AGGREGATE:')) return '旧汇总尚未迁移到服务端，请在视图设计中处理'
+  return '读取失败'
 }

@@ -18,7 +18,7 @@ AI用途：需要理解 display badge 的实际渲染结构、slot/toolbar/状�
     :badge-style="badgeStyle"
     :badge-class="badgeClass"
   >
-    <span v-if="failed && !hiddenBadge">读取失败</span>
+    <span v-if="failed && !hiddenBadge">{{ readFailure }}</span>
     <template v-if="resolvedChildren.length">
       <SparkComponentRenderer
         v-for="(child, index) in resolvedChildren"
@@ -51,9 +51,9 @@ const props = withDefaults(defineProps<RBadgeProps>(), {
 
 const { isVisible } = useSparkPageComponent(props)
 
-const { resolvedValue: dataValue, readFailed } = useDisplayDataSource(props)
+const { resolvedValue: dataValue, readFailure } = useDisplayDataSource(props)
 
-const failed = computed(() => props.badgeValue === undefined && readFailed.value)
+const failed = computed(() => props.badgeValue === undefined && readFailure.value !== null)
 const resolvedBadgeValue = computed(() => {
   if (props.badgeValue !== undefined) return props.badgeValue
   const v = dataValue.value

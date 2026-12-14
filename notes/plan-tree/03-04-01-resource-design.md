@@ -24,7 +24,9 @@
 
 ## 验收标准
 
-2026-12-14 第 309 批（03-04-01-02，本地验证）。[公共编译器](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L130)核模型内字段键唯一性，[视图投影](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L146)只接收唯一匹配。宿主保留正式来源和主键核验。[独立入口](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L90)核两种排列及重复记录键，宿主与直接编译共用规则。
+2026-12-14 第 310 批（03-04-01-02，本地验证）。[生成器](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L213)要求资源键与名称指向同一字段，损坏投影不能丢项或转为全部字段。按[重开规则](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L142)复核写出的原名。[反例和回读](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L98)覆盖失效键、矛盾名称、缺引用、损坏声明、原名冲突与合法别名的独立视图记录键。
+
+2026-12-14 第 309 批（03-04-01-02，本地验证）。[公共编译器](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L130)核模型内字段键唯一性，[视图投影](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L153)只接收唯一匹配。宿主保留正式来源和主键核验。[独立入口](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L122)核两种排列及重复记录键，宿主与直接编译共用规则。
 
 2026-12-14 第 308 批（03-04-01-02，本地验证）。[宿主](../../src/platform-adapters/data-space/assembler.ts#L319)按模型和正式字段键保留主键标记，拒绝重复声明及歧义引用。[顺序对照](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L64)核未投影的排序字段别名不改变主键，两项同时入计划且名称歧义时停止装配。
 

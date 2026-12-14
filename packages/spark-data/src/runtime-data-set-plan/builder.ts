@@ -10,7 +10,7 @@ import {DEFAULT_DATA_VIEW_MAX_ROWS} from '../query/data-view-query'
 import type {DataViewFilterJsonValue} from '../query/filter/data-view-filter-contract'
 import type {DataViewFieldCascade} from '../types'
 import {parsePlanModelViewOptions, parseRuntimeDataSetPlanFile, parseRuntimeDataSetPlanResource} from './parser'
-import {planViewId, planViewTree} from './compiler'
+import {planViewId, planViewTree, uniquePlanField} from './compiler'
 import {DataViewFieldCascadeDefinition} from '../strategies/cascade/field-cascade-definition'
 import {
   RUNTIME_DATA_SET_PLAN_KIND,
@@ -209,6 +209,20 @@ function stableViewFieldRecordId(input: Readonly<{
   return `${tableName}::${viewId}::${index}::${field.name}`
 }
 
+/** 视图记录键独立于模型字段。已声明的资源键和名称必须分别指向同一条正式记录。 */
+function resolveProjectionField(fields: readonly RuntimeDataSetPlanModelField[], item: RuntimePlanRecord,
+  path: string): RuntimeDataSetPlanModelField {
+  const id = Object.hasOwn(item, 'resourceFieldId') ? identity(item['resourceFieldId'], `${path}.resourceFieldId`) : undefined
+  const name = Object.hasOwn(item, 'resourceField') ? identity(item['resourceField'], `${path}.resourceField`) : undefined
+  const byId = id === undefined ? [] : fields.filter(field => field.id === id)
+  const byName = name === undefined ? undefined : uniquePlanField(fields, name)
+  const matched = id === undefined ? byName : byId[0]
+  if (!matched || (id !== undefined && byId.length !== 1) || (name !== undefined && byName !== matched)) {
+    throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${path}: 资源字段引用缺失、重复或不一致`)
+  }
+  return matched
+}
+
 function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: ReadonlyMap<string, RuntimeDataSetPlanModel>,
   modelFields: readonly RuntimeDataSetPlanModelField[]): Readonly<{
     views: RuntimeDataSetPlanView[]
@@ -272,7 +286,11 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
       const allFilters = [...scopeFilter ? [scopeFilter] : [], ...dependentFilters]
       const filter = allFilters.length === 0 ? '' : JSON.stringify(allFilters.length === 1 ? allFilters[0] : {Type: 'And', Filters: allFilters})
       const queryConfig = isRecord(rawView['queryConfig']) ? rawView['queryConfig'] : {}
-      const projection = Array.isArray(rawView['fieldProjection']) ? rawView['fieldProjection'].filter(isRecord) : []
+      const projectionPath = `${tableName}.${viewId}.fieldProjection`
+      const projection = rawView['fieldProjection'] === undefined ? [] : rawView['fieldProjection']
+      if (!Array.isArray(projection) || !projection.every(isRecord)) {
+        throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}: 必须是字段对象数组`)
+      }
       views.push({
         ...(options ? {options} : {}),
         id: recordId, code: viewId, name: viewId, description: '',
@@ -286,14 +304,13 @@ function planViewsAndFields(input: BuildRuntimeDataSetPlanInput, modelsById: Rea
         page: typeof rawView['page'] === 'number' ? rawView['page'] : 1,
         pageSize: typeof rawView['pageSize'] === 'number' ? rawView['pageSize'] : 20,
       })
-      const projections: Array<{item: RuntimePlanRecord; matched: RuntimeDataSetPlanModelField; index: number}> =
-        projection.length ? projection.map((item, projectionIndex) => {
-        const resourceFieldId = text(item['resourceFieldId'])
-        const matched = fields.find(field => field.id === resourceFieldId || field.name === text(item['resourceField']) || field.asName === text(item['resourceField']))
-        if (!matched) throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${tableName}.${viewId}.fieldProjection[${projectionIndex}]: 字段不存在`)
-        return {item, matched, index: projectionIndex}
-      }) : fields.map((matched, index) => ({item: {}, matched, index}))
+      const projections: Array<{item: RuntimePlanRecord; matched: RuntimeDataSetPlanModelField; index: number}> = projection.length ? projection.map((item, index) => ({
+        item, matched: resolveProjectionField(fields, item, `${projectionPath}[${index}]`), index,
+      })) : fields.map((matched, index) => ({item: {}, matched, index}))
       for (const {item, matched, index} of projections) {
+        if (uniquePlanField(fields, matched.name) !== matched) {
+          throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.${projectionPath}[${index}]: 保存后无法唯一定位模型字段`)
+        }
         viewFields.push({
           id: text(item['fieldId']) && item['fieldId'] !== matched.id
             ? text(item['fieldId']) : stableViewFieldRecordId({tableName, viewId, field: matched, index}),

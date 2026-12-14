@@ -138,15 +138,20 @@ function planColumns(plan: RuntimeDataSetPlanFile, modelId: string, options: Com
   }))
 }
 
+/** Plan v1 以物理名或别名引用当前模型字段。生成与重开都要求唯一命中。 */
+export function uniquePlanField(fields: RuntimeDataSetPlanFile['modelFields'], name: string) {
+  const matches = fields.filter(field => field.name === name || field.asName === name)
+  return matches.length === 1 ? matches[0] : undefined
+}
+
 function planProjection(plan: RuntimeDataSetPlanFile, view: RuntimeDataSetPlanView,
   options: CompileRuntimeDataSetPlanOptions): readonly DataViewFieldProjection[] {
   const fields = plan.viewFields.filter(field => field.dataViewId === view.id)
   if (!fields.length) return []
+  const modelFields = plan.modelFields.filter(field => field.dataModelId === view.dataModelId)
   return [...fields].sort((left, right) => left.sort - right.sort).map(field => {
-    const matches = plan.modelFields.filter(candidate => candidate.dataModelId === view.dataModelId
-      && (candidate.name === field.name || candidate.asName === field.name))
-    const modelField = matches[0]
-    if (!modelField || matches.length !== 1 || field.dataModelId !== view.dataModelId) {
+    const modelField = uniquePlanField(modelFields, field.name)
+    if (!modelField || field.dataModelId !== view.dataModelId) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_FIELD: ${view.dataModelId}.${field.name} 未指向唯一模型字段`)
     }
     return {

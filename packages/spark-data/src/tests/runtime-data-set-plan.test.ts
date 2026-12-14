@@ -87,6 +87,38 @@ function planText(emptyValueMode: 'emptyResult' | 'omit' | 'asNull' = 'emptyResu
 }
 
 describe('runtime data set plan', () => {
+  it.each([
+    {reason: 'stale key', fieldProjection: [{resourceFieldId: 'gone', resourceField: 'id'}]},
+    {reason: 'contradictory name', fieldProjection: [{resourceFieldId: 'parentId', resourceField: 'id'}]},
+    {reason: 'missing name target', fieldProjection: [{resourceFieldId: 'id', resourceField: 'gone'}]},
+    {reason: 'empty reference', fieldProjection: [{viewField: 'id'}]},
+    {reason: 'malformed entry', fieldProjection: [null]},
+    {reason: 'mixed entries', fieldProjection: [{resourceField: 'id'}, false]},
+    {reason: 'invalid list', fieldProjection: 'id'},
+  ])('rejects a broken working projection before publication ($reason)', ({fieldProjection}) => {
+    const input = treePlanInput({fieldProjection})
+    for (const fields of [input.fields, [...input.fields].reverse()]) {
+      expect(() => buildRuntimeDataSetPlanText({...input, fields})).toThrow(/fieldProjection/)
+    }
+  })
+
+  it('rejects an exact field key when the saved source name cannot be reopened uniquely', () => {
+    const input = treePlanInput({fieldProjection: [{resourceFieldId: 'id'}]})
+    const fields = input.fields.map(field => ({...field, AsName: field.Name === 'id' ? 'nodeKey' : field.Name === 'parentId' ? 'id' : ''}))
+    expect(() => buildRuntimeDataSetPlanText({...input, fields})).toThrow(/fieldProjection/)
+  })
+
+  it('reopens a projection by its own record key and the matching formal alias', () => {
+    const input = treePlanInput({fieldProjection: [{fieldId: 'view-key', resourceFieldId: 'id', resourceField: 'nodeKey'}]})
+    const fields = input.fields.map(field => field.Name === 'id' ? {...field, AsName: 'nodeKey'} : field)
+    const reopened = DataSet.fromRuntimeDataSetPlan(buildRuntimeDataSetPlanText({...input, fields}))
+    try {
+      expect(reopened.getView('Orders', 'branch')?.fieldProjection[0]).toMatchObject({
+        fieldId: 'view-key', resourceFieldId: 'id', viewField: 'nodeKey', primaryKey: true,
+      })
+    } finally { reopened.destroy() }
+  })
+
   it.each(['first', 'last'] as const)('rejects a physical name matching another field alias (%s)', position => {
     const plan = parseRuntimeDataSetPlanFile(planText())
     const shadow = {...plan.modelFields[1]!, id: 'SHADOW', name: 'shadow', asName: 'parentId'}

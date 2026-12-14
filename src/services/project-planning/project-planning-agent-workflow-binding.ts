@@ -590,11 +590,15 @@ function guardProjectPlanningBlueprint(
       const firstChild=plannedChildren.at(0)
       if(firstChild===undefined)throw new Error('project planning children preflight returned no creatable rows')
       const parentIds=new Set(plannedChildren.map(child=>child.parentNodeId))
+      const beforeStage = () => {
+        options.assertPlanningInput?.('stage')
+        assertUnchangedTree()
+      }
       ids = plannedChildren.length === 1
-        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, firstChild.nodeId)]
+        ? [await owner.addChildNode(firstChild.parentNodeId, firstChild.fields, {nodeId:firstChild.nodeId, beforeStage})]
         : parentIds.size === 1
-          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren)
-          : await owner.addChildNodesAcrossParents(plannedChildren)
+          ? await owner.addChildNodes(firstChild.parentNodeId,plannedChildren,beforeStage)
+          : await owner.addChildNodesAcrossParents(plannedChildren,beforeStage)
     } catch (error: unknown) {
       const pendingError = error instanceof Error ? error.message : String(error)
       const ownerState = owner

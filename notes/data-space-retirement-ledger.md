@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-14 第三百七十五批（I-02，1 批）。** [审批后纯新增](plan-tree/03-02-03-02-ai-candidates.md#验收标准)改前同父及跨父批次仍返回新增键，单项不支持复核参数。定版模拟目录异步返回与会话取消、原树变化。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 共 9 文件 448 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服。接续核首行暂存后至派发前取消时的草稿处置。
+
 **2026-12-14 第三百七十四批（I-02，1 批）。** [审批后混合与移动批次](plan-tree/03-02-03-02-ai-candidates.md#验收标准)三项异常改前失败，两项正常对照通过。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 定版 9 文件 443 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，服务端并发条件待核。接续核纯新增节点在异步校验场景绑定后是否仍符合原审批。
 
 **2026-12-14 第三百七十三批（I-02，1 批）。** [审批后叶节点更新](plan-tree/03-02-03-02-ai-candidates.md#验收标准)三项异常改前失败。pnpm exec vitest run --maxWorkers=3 project-planning blueprint-workspace application-function-page-entry 共 9 文件 440 项通过，spark-data 包 read-row-proof.test.ts 15 项通过。类型、定向 ESLint、AI 规则、大小及薄页检查通过，既有薄页提示待审。未跑全仓或实服，不能证明服务端并发控制。接续核混合新增更新和移动预检到暂存之间的变化。

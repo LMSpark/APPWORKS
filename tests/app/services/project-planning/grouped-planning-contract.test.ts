@@ -153,7 +153,9 @@ describe('projectPlanning formal node input', () => {
     })
     editor.project.markBlueprintClean('root')
     let readback = editor.project.blueprintTree
-    const addChildNode = vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
+    const addChildNode = vi.fn(async (parentId: string, fields: Record<string, unknown>, target: {nodeId:string; beforeStage:()=>void}) => {
+      target.beforeStage()
+      const id = target.nodeId
       readback = { ...readback, children: [...readback.children, { nodeId: 'planned', parentNodeId: 'root', projectId, kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id, prowid: parentId, SysId: projectId } }] }
       return id ?? 'owner-id'
     })
@@ -178,7 +180,7 @@ describe('projectPlanning formal node input', () => {
     ] }))
 
     expect(addChildNode).toHaveBeenCalledOnce()
-    expect(addChildNode).toHaveBeenCalledWith('root', expect.objectContaining({ name: 'Planned', conType: 'Navitem' }), 'planned')
+    expect(addChildNode).toHaveBeenCalledWith('root', expect.objectContaining({ name: 'Planned', conType: 'Navitem' }), expect.objectContaining({nodeId:'planned', beforeStage:expect.any(Function)}))
     expect(result.children.map(child => child.nodeId)).toEqual(['existing', 'planned'])
     expect(editor.project.blueprintDirty).toBe(false)
     const agentCompleteFacade = resolveProjectPlanningDomainRoot(binding, { moduleInstanceId: projectId } as never)
@@ -289,7 +291,9 @@ describe('projectPlanning formal node input', () => {
     const owner = {
       projectId, hasTreeProjection: true, dirty: false, treeProjection: () => readback,
       hasOutput: () => true,
-      addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
+      addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, target: {nodeId:string; beforeStage:()=>void}) => {
+        target.beforeStage()
+        const id = target.nodeId
         const record = decodeProjectBlueprintRows([{ ...fields, rowid: id, prowid: parentId, SysId: projectId }])[0]!
         readback = { ...readback, children: [...readback.children, {
           nodeId: record.nodeId, parentNodeId: record.parentNodeId, projectId: record.projectId, kind: record.kind,

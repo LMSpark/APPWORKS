@@ -55,7 +55,7 @@ export class BlueprintWorkspaceChildBatch {
   get hasPendingBatch(): boolean {return this.#pendingChildBatch!==undefined}
 
   /** Preflight and submit stable leaf IDs under multiple existing parents in one DataSet batch. */
-  async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[]):Promise<ReadonlyArray<string|number>>{
+  async addChildNodesAcrossParents(requestedChildren:readonly BlueprintChildNodeCreateAtParent[],beforeStage?:()=>void):Promise<ReadonlyArray<string|number>>{
     this.host.assertWritable()
     const children = Object.freeze(requestedChildren.map(child => Object.freeze({...child, fields: Object.freeze({...child.fields})})))
     if(children.length<2)throw new Error('蓝图 DataView 批量新增至少需要两个叶节点')
@@ -96,6 +96,7 @@ export class BlueprintWorkspaceChildBatch {
       verifyRead()
       for (const child of children) this.host.preflightChildNode(child.parentNodeId, {...child.fields})
     }
+    beforeStage?.()
     const owned=new Map<string,DataRow>()
     const preparedRows=new Map<string,Readonly<DataRow>>()
     try{

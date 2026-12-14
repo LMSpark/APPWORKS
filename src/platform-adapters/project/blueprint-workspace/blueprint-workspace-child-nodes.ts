@@ -15,6 +15,9 @@ import type {BlueprintUnconfirmedLedger} from '@/platform-adapters/project/bluep
 import {discardRejectedBlueprintSave} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-receipt'
 import {isBlueprintRootParent, sameWireValue} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-shared'
 
+/** 人工已采纳的新增命令必须在等待结束后复核原会话，不能接管其他待核验命令。 */
+export type ReviewedChildCreate = Readonly<{nodeId: string; beforeStage: () => void}>
+
 /** 单子节点协作者的宿主：刷新、懒加载登记与公开命令仍经主类调用，保证覆盖与间谍有效。 */
 export type BlueprintChildNodesHost = BlueprintWorkspaceHost & Readonly<{
   lazyIdle: () => Promise<void>
@@ -83,10 +86,15 @@ export class BlueprintWorkspaceChildNodes {
     return expected
   }
 
-  async addChildNode(parentNodeId:string,input:Record<string,unknown>,explicitNodeId?:string):Promise<string|number>{
+  async addChildNode(parentNodeId:string,input:Record<string,unknown>,target?:string | ReviewedChildCreate):Promise<string|number>{
+    const reviewed = typeof target === 'object' ? target : undefined
+    const explicitNodeId = typeof target === 'string' ? target : reviewed?.nodeId
     this.host.assertWritable()
+    const verifyOriginal = reviewed ? this.view.captureReadResult() : undefined
     await this.host.lazyIdle()
+    verifyOriginal?.()
     if(this.host.hasPendingChildCreate()){
+      if (reviewed) throw new Error('原新增待核验，不能沿用新策划命令')
       const id=this.#unconfirmedChildId
       if(id===undefined)throw new Error('蓝图子节点待核验身份缺失')
       if(explicitNodeId!==undefined&&explicitNodeId!==id)throw new Error('蓝图子节点待核验身份与本次稳定节点ID不一致')
@@ -119,6 +127,7 @@ export class BlueprintWorkspaceChildNodes {
       verifyRead()
       this.host.preflightChildNode(parentNodeId, expected)
     }
+    reviewed?.beforeStage()
     const id=explicitNodeId??crypto.randomUUID().replaceAll('-','').toUpperCase()
     const parent=this.host.requireCurrentParent(parentNodeId)
     const owned=new Map<string,DataRow>()

@@ -404,7 +404,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -442,7 +442,12 @@ describe('runProjectPlanningAiSession', () => {
       treeProjection: () => current,
       view: { queryColumns: BLUEPRINT_NODE_FIELDS.map(name => ({ name })) },
       hasOutput: (field: string) => BLUEPRINT_NODE_FIELDS.includes(field as never),
-      addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, id?: string) => {
+      addChildNode: vi.fn(async (parentId: string, fields: Record<string, unknown>, target: {nodeId:string; beforeStage:()=>void}) => {
+        const id = target.nodeId
+        await Promise.resolve()
+        if (change === 'cancelDuringBinding') adapter.abort()
+        if (change === 'changedDuringBinding') current = {...current, capability: {name:'Changed'}}
+        target.beforeStage()
         current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
         if (change === 'materialAfter' || change === 'fileAfter') changeRoot()
         if (change === 'movedAfter') moveOrders()
@@ -560,6 +565,12 @@ describe('runProjectPlanningAiSession', () => {
       expect(editor.project.readProjectPlanningInput().requirement).toBe('人工草稿')
       return
     }
+    if (change === 'cancelDuringBinding' || change === 'changedDuringBinding') {
+      await expect(run).rejects.toThrow(change === 'cancelDuringBinding' ? '取消' : '蓝图状态已变化')
+      expect(current.children).toHaveLength(1)
+      expect(owner.addChildNode).toHaveBeenCalledOnce()
+      return
+    }
     if (change === 'cancelBefore' || change === 'cancelAfter') {
       await expect(run).rejects.toThrow('取消')
       expect(owner.addChildNode).toHaveBeenCalledTimes(change === 'cancelBefore' ? 0 : 1)
@@ -613,7 +624,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.addChildNodes).toHaveBeenCalledOnce()
     expect(owner.addChildNodes).toHaveBeenCalledWith(current.nodeId, expect.arrayContaining([
       expect.objectContaining({nodeId: 'planned-a'}), expect.objectContaining({nodeId: 'planned-b'}),
-    ]))
+    ]), expect.any(Function))
     expect(current.children.map(node => node.nodeId)).toEqual(['orders', 'planned-a', 'planned-b'])
   })
 

@@ -2,6 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 import {DataSet, DataSpaceApiError, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY } from '@/platform-adapters/api'
 import {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
+import * as bindingCatalog from '@/platform-adapters/project/blueprint-workspace/blueprint-binding-catalog'
 
 const PROJECT='APP-1'
 const FIELDS=['rowid','SysId','prowid','FunOrderValue','name','FunName','funCode','conid','conType','NavigationUrl',
@@ -664,6 +665,38 @@ it('creates unpublished children without importing another publication pointer',
     ...child,fields:{...child.fields,VersionId:''},
   })))).resolves.toEqual(['NEW-1','NEW-2'])
   expect(fixture.saveAttempts()).toBe(1)
+})
+
+it.each(['single', 'siblings', 'parents'])('rechecks approval before preparing any %s children', async mode => {
+  const fields = ['SysId','prowid','name','NavigationUrl','FunOrderValue','conid']
+  const fixture = createFixture({allowChild:true, editableByRow:{'NAV-ROOT':fields,'NAV-GROUP':fields}})
+  const {view, dataSet} = fixture
+  const owner = BlueprintWorkspaceDataView.forEditing(dataSet, PROJECT, {
+    assertCurrent: () => undefined, dataSpaceCatalog: () => view,
+  })
+  await owner.loadProjectTree()
+  const child = {nodeId:'NEW-1', parentNodeId:'NAV-ROOT', fields:{conid:'SCENE-A',name:'工单',NavigationUrl:'cfg:orders',FunOrderValue:3}}
+  const other = {...child, nodeId:'NEW-2', parentNodeId:'NAV-GROUP'}
+  const beforeStage = vi.fn(() => { throw new Error('采纳已失效') })
+  const stage = vi.spyOn(view, 'addChildRow')
+  const verify = vi.spyOn(bindingCatalog, 'verifyBlueprintBindingCandidates').mockImplementationOnce(async (_, ids) => {
+    expect([...ids]).toEqual(['SCENE-A'])
+    await Promise.resolve()
+    expect(beforeStage).not.toHaveBeenCalled()
+    expect(stage).not.toHaveBeenCalled()
+  })
+  try {
+    const command = mode === 'single'
+      ? owner.addChildNode(child.parentNodeId, child.fields, {nodeId:child.nodeId, beforeStage})
+      : mode === 'siblings' ? owner.addChildNodes(child.parentNodeId, [child, other], beforeStage)
+        : owner.addChildNodesAcrossParents([child, other], beforeStage)
+    await expect(command).rejects.toThrow('采纳已失效')
+    expect(verify).toHaveBeenCalledOnce()
+  } finally { verify.mockRestore() }
+  expect(beforeStage).toHaveBeenCalledOnce()
+  expect(stage).not.toHaveBeenCalled()
+  expect(fixture.saveAttempts()).toBe(0)
+  expect(owner.dirty).toBe(false)
 })
 
 it.each(['single','batch','mixed'])('rejects a pointer added by row preparation before %s dispatch',async mode=>{

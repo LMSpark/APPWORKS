@@ -37,9 +37,10 @@ import type {
   HostCommandAction,
 } from './action-types'
 import { isCancellableControl, type CancellableControl } from '../../components/containers/support/interactionControl.js'
-import { Logger,isRecord } from '@spark-appworks/spark-utils'
+import { toRaw } from 'vue'
+import { Logger,isRecord,deepClone } from '@spark-appworks/spark-utils'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
-import type { DataRow, DataView } from '@spark-appworks/spark-data'
+import { sameQueryReplacementValue, type DataRow, type DataView } from '@spark-appworks/spark-data'
 import type { PageMessageType } from '../../components/internal'
 import {
   extractErrorMessage,
@@ -262,7 +263,7 @@ type ChainOptions = ActionExecutionOptions & {
   confirmedTargets?: ReadonlyMap<ActionDescriptor, (view: DataView | null) => boolean>
   confirmedSaves?: ReadonlyMap<ActionDescriptor, ReturnType<typeof captureSaveAction>>
   confirmedNavigation?: ReadonlyMap<NavigateAction, () => DataRow | null>
-  confirmedRows?: ReadonlyMap<HostCommandAction, () => void>
+  confirmedHosts?: ReadonlyMap<HostCommandAction, ReturnType<typeof captureHostTarget>>
   confirmedQuery?: Readonly<Record<string, unknown>>
 }
 
@@ -323,7 +324,7 @@ async function runActionDescriptor(
       next.confirmedTargets = captured.targets
       next.confirmedNavigation = captured.navigation
       next.confirmedSaves = captured.saves
-      next.confirmedRows = captured.hostRows
+      next.confirmedHosts = captured.hosts
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -536,22 +537,15 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         ? options.confirmedTargets.get(descriptor) ?? (() => false) : undefined)
     case 'host-command': {
       if(!descriptor.command.trim()||!ctx.invokeHostCommand)throw Error('host-command 缺少命令宿主')
-      const resultBinding = descriptor.resultDataViewKey
-      const resultView = resultBinding ? ctx.resolveView(resultBinding) : null
-      const assertResultView = (): void => {
-        if (resultBinding && (!resultView || resultView.destroyed || ctx.resolveView(resultBinding) !== resultView)) {
-          throw Error('host-command 结果 DataView 未就绪')
-        }
-      }
+      const target = options.confirmedHosts ? options.confirmedHosts.get(descriptor) : captureHostTarget(descriptor,ctx,scope)
+      if (!target) throw Error('host-command 原行已失效')
+      const {resultView,assertResultView,pageInputs,checkRow} = target
       assertResultView()
-      const pageInputs = ctx.getPageInputs?.()
       const querySnapshotSource=options.confirmedQuery ?? snapshotRouteQuery(ctx)
       const routeKeys=new Set<string>()
       collectHostCommandRouteKeys(descriptor.input,routeKeys)
       collectHostCommandRouteKeys(descriptor.methodArgs,routeKeys)
       const routeSnapshot=Object.fromEntries(Array.from(routeKeys).map(key=>[key,querySnapshotSource[key]]))
-      const checkRow = options.confirmedRows ? options.confirmedRows.get(descriptor) : captureHostRow(descriptor, ctx, scope)
-      if (!checkRow) throw Error('host-command 原行已失效')
       const assertInputsCurrent=()=>{
        if (ctx.getPageInputs?.() !== pageInputs) throw Error('host-command 页面参数已失效')
        checkRow()
@@ -585,6 +579,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if(typeof assertCurrent==='function')Reflect.apply(assertCurrent,result,[])
       if(descriptor.resultMethod) {
        assertInputsCurrent()
+       assertResultView()
        result=await callHostCommandResultMethod(result,descriptor.resultMethod,args)
        if (ctx.isCurrent?.() === false) return false
        assertInputsCurrent()
@@ -675,6 +670,27 @@ function hostRowReferences(action: HostCommandAction) {
   return refs
 }
 
+// 确认、提示与异步返回共用同一目标。只保存动作配置，不复制业务结果行。
+function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
+  const checkRow = captureHostRow(action,ctx,scope)
+  const pageInputs = ctx.getPageInputs?.()
+  const invoke = ctx.invokeHostCommand
+  const config = () => [action.command,action.input,action.resultMethod,action.methodArgs,action.prompt,
+    action.resultDataViewKey,action.resultPath,action.resultAlertPath,action.resultAlertTitle,action.successMessage]
+  const original = config().map(value => deepClone(toRaw(value)))
+  const binding = action.resultDataViewKey
+  const resultView = binding ? ctx.resolveView(binding) : null
+  const matches = resultView?.captureRefreshTarget()
+  return {checkRow,pageInputs,resultView,assertResultView() {
+    if (ctx.invokeHostCommand !== invoke || !sameQueryReplacementValue(config(),original)) {
+      throw Error('host-command 命令或参数已变化')
+    }
+    if (binding && (!resultView || resultView.destroyed || ctx.resolveView(binding) !== resultView || !matches?.())) {
+      throw Error('host-command 结果 DataView 未就绪')
+    }
+  }}
+}
+
 // 按分支保留原查询，未选分支不可阻断正常命令。
 function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
   const refs = hostRowReferences(action)
@@ -685,6 +701,8 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
   if (!refs.length) return checkReferences
   const row = scope?.row
   const view = ctx.getDataSource?.()
+  const query = view?.captureRefreshTarget()
+  const read = view?.resultKind === undefined ? undefined : view.captureReadResult()
   const fields = view?.effectivePkFields ?? []
   const values = fields.map(field => row?.[field])
   const key = row && view && !view.destroyed ? view.getPkKey(row) : undefined
@@ -693,6 +711,8 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
   const checkFields = names.length && row && view ? view.captureReadRow(row, names) : undefined
   return () => {
     checkReferences()
+    if (!query?.()) throw Error('host-command 原行已失效')
+    read?.()
     checkFields?.()
     if (!row || scope.row !== row || !view || view.destroyed || ctx.getDataSource?.() !== view
       || key === undefined || view.getPkKey(row) !== key) throw Error('host-command 原行已失效')
@@ -707,7 +727,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
 function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
   const saves = new Map<ActionDescriptor, ReturnType<typeof captureSaveAction>>()
-  const hostRows = new Map<HostCommandAction, () => void>()
+  const hosts = new Map<HostCommandAction, ReturnType<typeof captureHostTarget>>()
   const navigation = new Map<NavigateAction, () => DataRow | null>()
   const {scope} = options
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
@@ -720,7 +740,7 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
       capture(action.onCancel)
     }
     if (action.action === 'host-command') {
-      try { hostRows.set(action, captureHostRow(action,ctx,scope)) }
+      try { hosts.set(action, captureHostTarget(action,ctx,scope)) }
       catch { /* 缺少原字段证明的分支选中后拒绝派发。 */ }
     }
     if (action.action === 'open') {
@@ -806,5 +826,5 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     capture(action.then)
   }
   capture(root)
-  return {targets,navigation,saves,hostRows}
+  return {targets,navigation,saves,hosts}
 }

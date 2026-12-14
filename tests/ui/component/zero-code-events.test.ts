@@ -15,34 +15,18 @@ import { createTestPageRuntime } from '../../support/helpers/create-test-page-ru
 import { describe, it, expect, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
-import { DataSpaceQueryContext, DataSpaceQueryTable, SparkData } from '@spark-appworks/spark-data'
+import { SparkData } from '@spark-appworks/spark-data'
 import type { DataRow } from '@spark-appworks/spark-data'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { RendererTable } from '@spark-appworks/spark-component'
 import { normalizeRuleEvents, normalizeOnProps } from '../../../packages/spark-component/src/page/binding/bind-normalize'
 import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
 import type { ActionExecutionContext, ActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-types'
-import type { PageDialogOptions, PageDialogResult, PageMessageType, PageServiceCapability } from '@spark-appworks/spark-component'
+import { createPageService, navigationFixture } from './zero-code-events.fixture'
+import type { PageMessageType } from '@spark-appworks/spark-component'
 import { mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 
 // ── 工具函数 ───────────────────────────────────────────────────────────────
-
-function createPageService(overrides: Partial<PageServiceCapability> = {}): PageServiceCapability {
-  return {
-    copyText: vi.fn(async () => {}),
-    showMessage: vi.fn(),
-    showConfirm: vi.fn(async () => true),
-    showPrompt: vi.fn(async () => null),
-    showAlert: vi.fn(async () => {}),
-    showLoading: vi.fn(),
-    showDialog: vi.fn(async (_options: PageDialogOptions): Promise<PageDialogResult> => 'close'),
-    navigate: vi.fn(),
-    selectEntities: vi.fn(async () => []),
-    browseFiles: vi.fn(async () => []),
-    uploadFiles: vi.fn(async () => []),
-    ...overrides,
-  }
-}
 
 function requireHandler(value: unknown): (...args: unknown[]) => unknown {
   if (typeof value === 'function') {
@@ -436,28 +420,6 @@ describe('function handler — 直接透传', () => {
 })
 
 // ── Section 5: navigate 事件行插值 ────────────────────────────────────────
-
-async function navigationFixture(value: unknown, visibility = 'visible') {
-  const identity = {scenarioId:'NAV',metaName:'Users'}
-  const ds = SparkData.createDataSet({dataSetName:'NavDS',scenarioId:'NAV',tables:{Users:{
-    tableName:'Users',modelBinding:{modelId:'M',modelName:'Users'},
-    columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'name',type:'string'}],views:{default:{}},
-  }}})
-  const view = ds.getView('Users','default')!
-  const table = new DataSpaceQueryTable(identity)
-  const rows = [{id:1,name:'Charlie'},{id:42,...(visibility === 'omitted' ? {} : {name:value})}].map(row=>({...row,lingma_sys_params:{
-    r:[],e:[],d:false,h:visibility === 'hidden' ? ['name'] : [],m:visibility === 'masked' ? ['name'] : [],
-  }}))
-  view.bindQueryExecutor({executeQuery:async()=>new DataSpaceQueryContext({identity,scope:'nav',readScope:()=> 'nav',
-    snapshot:table.applyResult({Result:{primaryKeyField:'id',allowAdd:false,data:{Items:rows,Count:2}}})})})
-  await view.loadFromServer()
-  view.setCurrentRowById(1)
-  const router = {push:vi.fn()}
-  const service = createPageService()
-  const ctx: ActionExecutionContext = {getDataSet:()=>ds, getDataSource:()=>view,
-    resolveView:key=>key === 'NAV@Users@default' ? view : null,getPageService:()=>service,getRouter:()=>router}
-  return {ds,view,router,ctx,service}
-}
 
 describe('navigate action — 事件行插值', () => {
   it.each(['confirm-router','router','query','value','release','path','cursor','stable','static'])(
@@ -889,6 +851,42 @@ describe('集成测试 — RendererTable cancelDefault 全链路', () => {
 
 
 describe('host command result views', () => {
+  it.each(['stable','cursor','query','command','argument','page','result','result-query','late-query','late-result'])(
+    'preserves the confirmed work order command and result target (%s)',async mode=>{
+      const {ds,view,ctx,service}=await navigationFixture('Bob')
+      const first=createInlineDataSet('Result',[])
+      const second=createInlineDataSet('Result',[])
+      let output=first.getView('Result','default')!
+      let inputs:Readonly<{mode:string}>=Object.freeze({mode:'assign'})
+      const action={action:'host-command' as const,command:'ticket.assign',resultDataViewKey:'Result@default',
+        input:{id:{$rowKey:true},owner:'A',mode:{$pageInput:'mode'}}}
+      service.showConfirm=async()=>{
+        if(mode==='cursor')view.setCurrentRow(view.rows[0]!)
+        if(mode==='query')view.queryContext={status:'closed'}
+        if(mode==='command')action.command='ticket.cancel'
+        if(mode==='argument')action.input.owner='B'
+        if(mode==='page')inputs=Object.freeze({mode:'other'})
+        if(mode==='result')output=second.getView('Result','default')!
+        if(mode==='result-query')output.queryContext={status:'closed'}
+        return true
+      }
+      const invokeHostCommand=vi.fn(async()=>{
+        if(mode==='late-query')view.queryContext={status:'closed'}
+        if(mode==='late-result')output.queryContext={status:'closed'}
+        return {id:42,name:'assigned'}
+      })
+      try{
+        view.setCurrentRow(view.rows[1]!)
+        await executeActionDescriptor({action:'confirm',message:'确认分派',onConfirm:action},
+          {...ctx,invokeHostCommand,getPageInputs:()=>inputs,resolveView:()=>output},{scope:{row:view.rows[1]!}})
+        const valid=mode==='stable'||mode==='cursor'
+        if(valid||mode.startsWith('late-'))expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.assign',{id:42,owner:'A',mode:'assign'})
+        else expect(invokeHostCommand).not.toHaveBeenCalled()
+        expect(first.getView('Result','default')!.rows).toHaveLength(valid?1:0)
+        expect(second.getView('Result','default')!.rows).toHaveLength(0)
+      }finally{ds.destroy();first.destroy();second.destroy()}
+    })
+
   it.each(['stable','hidden','masked','changed','late','missing','unselected','prompt','omitted','null'])(
     'keeps host command field arguments on the original readable query across %s', async mode => {
       const value = mode === 'null' ? null : 'Bob'

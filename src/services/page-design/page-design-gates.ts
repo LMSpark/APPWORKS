@@ -41,6 +41,9 @@ const PAGE_DESIGN_OPERATION_KEYS:ReadonlyArray<keyof PageDesignAllowedOperations
 export function capturePageDesignOperations(input: unknown): PageDesignAllowedOperations {
   if (!isRecord(input)) throw new Error('PAGE_DESIGN_OPERATION_INVALID: 操作范围必须是对象')
 
+  if (Object.keys(input).some(key => !PAGE_DESIGN_OPERATION_KEYS.some(operation => operation === key))) {
+    throw new Error('PAGE_DESIGN_OPERATION_INVALID: 存在未声明的操作域')
+  }
   const limits: Partial<Record<keyof PageDesignAllowedOperations, boolean>> = {}
   for (const key of PAGE_DESIGN_OPERATION_KEYS) {
     const value = input[key]

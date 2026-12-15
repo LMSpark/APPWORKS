@@ -115,3 +115,19 @@ describe('pageDesign formal workflow contract', () => {
     }
   })
 })
+
+describe('pageDesign prompt scope', () => {
+  it.each([
+    { allowedOperations: null },
+    { allowedOperations: [] },
+    { allowedOperations: { script: 'false', style: false } },
+    { allowedOperations: { scripts: false } },
+    { mode: null },
+    { mode: ' update ' },
+    { preserveExistingInteractions: 'false' },
+  ])('rejects malformed constraints %j', fields => {
+    expect(() => createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
+      editorSource: 'pageDesign', template: '', hints: [], input: { ...baseInput, ...fields },
+    })).toThrow(/PAGE_DESIGN_OPERATION_INVALID|prompt input (mode|preserveExistingInteractions)/)
+  })
+})

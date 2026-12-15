@@ -25,12 +25,11 @@ import {
   formatPageDesignSystemPrompt,
   PAGE_DESIGN_MODULE_ID,
   resolvePageDesignProject,
-  type PageDesignAllowedOperations,
   type PageDesignAgentWorkflowBindingOptions,
   type PageDesignRunInput,
 } from '@/services/page-design/page-design-agent-workflow-binding'
 import { guardPageDesignEditor } from '@/services/page-design/page-design-operation-guard'
-import { readPageDesignRunContext } from '@/services/page-design/page-design-gates'
+import { capturePageDesignOperations, readPageDesignRunContext } from '@/services/page-design/page-design-gates'
 import {
   createProjectPlanningSystemPrompt,
   readPlanningScenarioId,
@@ -171,7 +170,8 @@ function createPageDesignPromptInput(input: JsonParams): PageDesignRunInput {
   const planningTitle = readOptionalStringInput(input, 'planningTitle')
   const planningPath = readOptionalStringInput(input, 'planningPath')
   const mode = readOptionalPageDesignRunMode(input, 'mode')
-  const allowedOperations = readPageDesignAllowedOperations(input['allowedOperations'])
+  const operations = input['allowedOperations']
+  const allowedOperations = operations === undefined ? undefined : capturePageDesignOperations(operations)
   const preserveExistingInteractions = readOptionalBooleanInput(input, 'preserveExistingInteractions')
   if (projectId !== undefined) promptInput.projectId = projectId
   if (planningTitle !== undefined) promptInput.planningTitle = planningTitle
@@ -229,30 +229,14 @@ function readBlueprintPlanningAgentInput(value: JsonValue, index: number): Proje
   }
 }
 
-function readPageDesignAllowedOperations(value: JsonValue | undefined): PageDesignAllowedOperations | undefined {
-  if (!isJsonRecord(value)) return undefined
-  const allowedOperations: {
-    nodeTree?: boolean
-    dataSet?: boolean
-    script?: boolean
-    style?: boolean
-    blueprint?: boolean
-  } = {}
-  for (const key of ['nodeTree', 'dataSet', 'script', 'style', 'blueprint'] as const) {
-    const field = value[key]
-    if (typeof field === 'boolean') allowedOperations[key] = field
-  }
-  return Object.keys(allowedOperations).length === 0 ? undefined : allowedOperations
-}
-
 function readOptionalPageDesignRunMode(
   input: JsonParams,
   field: string,
 ): PageDesignRunInput['mode'] | undefined {
-  const value = readOptionalStringInput(input, field)
+  const value = input[field]
   if (value === undefined) return undefined
   if (value === 'create' || value === 'update' || value === 'fix') return value
-  throw new Error(`pageDesign prompt input ${field} is not supported: ${value}`)
+  throw new Error(`pageDesign prompt input ${field} is not supported`)
 }
 
 function readRequiredStringInput(input: JsonParams, field: string): string {
@@ -272,7 +256,8 @@ function readOptionalStringInput(input: JsonParams, field: string): string | und
 
 function readOptionalBooleanInput(input: JsonParams, field: string): boolean | undefined {
   const value = input[field]
-  return typeof value === 'boolean' ? value : undefined
+  if (value === undefined || typeof value === 'boolean') return value
+  throw new Error(`pageDesign prompt input ${field} requires a boolean`)
 }
 
 function isJsonRecord(value: JsonValue | undefined): value is JsonParams {

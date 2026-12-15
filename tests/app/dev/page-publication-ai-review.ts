@@ -41,13 +41,23 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     {outcome:'confirmed', changed:false}, {outcome:'unknown', changed:false},
     {outcome:'confirmed', changed:true}, {outcome:'unknown', changed:true},
     {outcome:'confirmed', changed:true, hidden:true}, {outcome:'unknown', changed:false, hidden:true},
-  ])('keeps $outcome snapshots while AI review holds publication, changed=$changed hidden=$hidden', async scenario => {
+    {outcome:'confirmed', changed:true, decision:'reject' as const},
+    {outcome:'confirmed', changed:true, decision:'modified' as const},
+  ])('keeps $outcome snapshots while AI review holds publication, changed=$changed hidden=$hidden decision=$decision', async scenario => {
     const {outcome,changed} = scenario
     const hidden = 'hidden' in scenario && scenario.hidden
     configurePublicationSources('Dataset Plan')
     const {page,state,save,wrapper} = await openPublication('[]')
     const status = () => state.statusMessages.value.map(message => message.text).join(' ')
     const upload = vi.spyOn(designVersions, 'set')
+    const originalHash = await sha256('')
+    const decision = scenario.decision ?? 'accept'
+    const replacementHash = await sha256('function reviewed() {}')
+    const decisions = vi.spyOn(state,'readPageAiDecisions').mockResolvedValue([{
+      requestId:'review-1', fileName:'script.js', decision, requestHash:await sha256('request'),
+      candidateHash:decision === 'reject' ? replacementHash : originalHash,
+      decidedHash:decision === 'modified' ? replacementHash : originalHash,
+    }])
     const review = vi.spyOn(state.pageAiReview, 'value', 'get')
     const pending = vi.spyOn(state, 'hasUnresolvedPageAiFiles')
     beforePublicationVersionRead.mockImplementation(async name => {
@@ -76,6 +86,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(save).not.toHaveBeenCalled()
       await vi.waitFor(() => expect(page.delivering.value).toBe(false))
       expect(state.pageAiReview.value).toHaveLength(hidden ? 0 : 1)
+      expect(status()).not.toContain('发布对照')
       expect(upload).not.toHaveBeenCalled()
       pending.mockReturnValue(false)
       review.mockReturnValue([])
@@ -97,6 +108,14 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       const pointer = parsePageToolPublicationVersions(savedVersions.get('orders-page-node') ?? '')
       const version = changed ? 2 : 1
       expect(pointer).toMatchObject({script:version, manifest:version})
+      expect(decisions).toHaveBeenCalledWith('orders-page-node','orders-page')
+      expect(status()).toContain(`发布对照 review-1 · script.js v${version} · 清单 v${version}`)
+      if (decision === 'modified') expect(status()).toContain('人工修改 · 发布正文与决定稿一致')
+      else if (decision === 'reject') {
+        expect(status()).toContain('拒绝候选 · 发布正文与决定稿不同')
+        expect(status()).not.toContain('发布正文与采纳候选一致')
+      } else expect(status()).toContain(changed ? '发布正文与决定稿不同' : '发布正文与采纳候选一致')
+      expect(status()).toContain(await sha256(script))
       const root = 'homepage/homepage/orders-page/versions/'
       expect(designVersions.get(`${root}script.js/${pointer.script}`)).toBe(script)
       const manifest = await parsePageToolPublicationManifest(designVersions.get(`${root}publication-manifest.json/${pointer.manifest}`) ?? '')

@@ -1,3 +1,4 @@
+import {sha256} from '@/platform-adapters/sha256-shared'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { effectScope } from 'vue'
 import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
@@ -353,6 +354,13 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
     const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'new draft' : 'original draft'
     expect(tool.getFileText('script.js')).toBe(expected)
     expect(pageFiles.upload).not.toHaveBeenCalled()
+    const basis = await state.readPageAiDecisions('demo-node','demo')
+    expect(await state.readPageAiDecisions('other-node','demo')).toEqual([])
+    expect(await state.readPageAiDecisions('demo-node','other')).toEqual([])
+    if (mode === 'stale') expect(basis).toEqual([])
+    else expect(basis).toMatchObject([{requestId:'review',fileName:'script.js',decision:mode === 'accept' || mode === 'modified' ? mode : 'reject',
+      candidateHash:await sha256('proposal'), decidedHash:await sha256(expected),
+      requestHash:await sha256(JSON.stringify([review.description,review.planningText,review.sourceText]))}])
     if (mode !== 'stale') {
       await state.saveAll()
       expect(pageFiles.upload).toHaveBeenCalledOnce()

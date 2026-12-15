@@ -6,6 +6,7 @@
  */
 import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
+import {digestPageAiDecision} from './page-ai-publication-comparison'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
 import type { AiRunBeforeFunctionCall, createAiRunAdapter, createAiToolApprovalBridge } from '@spark-appworks/spark-app'
@@ -83,6 +84,21 @@ type PageFileReview = Readonly<{
 
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let disposed = false
+  type Digest = Awaited<ReturnType<typeof digestPageAiDecision>>
+  const decisions = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, Map<string, Promise<Digest | undefined>>>()
+  function decisionKey(nodeId: string, pageId: string, name: ProjectBlueprintDomain.PageToolFileName) {
+    return JSON.stringify([options.currentScopeKey(), options.ownerSession.generation, nodeId, pageId, name])
+  }
+  async function readPageAiDecisions(nodeId: string, pageId: string) {
+    const workspace = options.currentEditor.value
+    const entries = decisions.get(workspace)
+    if (!entries) return []
+    const keys = options.pageFileNames.map(name => decisionKey(nodeId, pageId, name))
+    const pending = keys.map(key => entries.get(key))
+    const values = await Promise.all(pending.filter(item => item !== undefined))
+    if (disposed || options.currentEditor.value !== workspace || keys.some((key, index) => entries.get(key) !== pending[index])) return []
+    return values.filter((item): item is Digest => !!item && keys.includes(decisionKey(nodeId, pageId, item.fileName)))
+  }
   const reviews = shallowRef<readonly PageFileReview[]>([])
   const pageAiReview = computed(() => {
     void options.externalDataViewRevision.value
@@ -379,6 +395,17 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               }
               if (decision === 'accept' && !copied) page.setFileText(name, proposed)
               if (decision === 'reject' && copied) restoreCandidate(candidate)
+              const entries = decisions.get(workspace) ?? new Map<string, Promise<Digest | undefined>>()
+              const decided = decision === 'accept' ? proposed : copied ? before : current
+              const digest = digestPageAiDecision({requestId:result.requestId, fileName:name, decision,
+                description, planningText, sourceText, proposed, decided}).catch(() => {
+                if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
+                  options.addStatus('本地决定摘要不可用，无法对照发布正文', 'warning')
+                }
+                return undefined
+              })
+              entries.set(decisionKey(nodeId, pageId, name), digest)
+              decisions.set(workspace, entries)
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]
@@ -624,6 +651,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
+    readPageAiDecisions,
     hasUnresolvedPageAiFiles,
     hasPendingPageReview,
     assertCandidateRecovery,

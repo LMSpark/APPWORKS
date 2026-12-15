@@ -5,6 +5,7 @@
  *   不自动保存，不替蓝图字段或场景定义提交。
  * AI用途：调整页面设计动作或交付发布 saga 时定位本模块。
  */
+import { comparePageAiPublication } from '../blueprint-state/page-ai-publication-comparison'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
 import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
@@ -419,6 +420,7 @@ export function usePageDesign(state: DevState) {
         throw new Error(`交付期间 DataView 出现未保存修改(owner=${current.dirty},fields=${changedFields.join(',')||'-'},rows=${submittedRowIds.join(',')||'-'})，后续交付已停止`)
       }
     }
+    let comparisons: ReturnType<typeof comparePageAiPublication> = []
     const finishPublication = async () => {
       assertTarget()
       const readbackVersions = String(current.value('VersionId') ?? '').trim()
@@ -431,6 +433,7 @@ export function usePageDesign(state: DevState) {
       journal.finish()
       state.refreshBlueprintTreeProjection()
       state.addStatus('工具、场景与发布 manifest 快照均已确认，发布指针已一次切换并读回', 'success')
+      for (const item of comparisons) state.addStatus(item.text, item.changed ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {
         state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
       }
@@ -473,6 +476,8 @@ export function usePageDesign(state: DevState) {
         await finishPublication()
         return
       }
+      const decisions = await state.readPageAiDecisions(nodeId, pageId)
+      assertTarget()
       await Promise.all(DELIVERY_FILES.map(async fileName=>{
         const view=await state.loadPageToolFileDataView({pageId,fileName})
         fileViews.set(fileName,{view,assertQuery:view.captureReadResult()})
@@ -813,6 +818,9 @@ export function usePageDesign(state: DevState) {
       })
       assertTarget()
       written.push(`${manifestVersion}__publication-manifest.json`)
+      if (manifest.call?.projectId === projectId && manifest.call.nodeId === nodeId && manifest.pageId === pageId) {
+        comparisons = comparePageAiPublication(manifest, decisions, manifestVersion)
+      }
       versions = Object.freeze({...versions, manifest: manifestVersion})
       const nextVersionId = ProjectModel.encodePageToolPublicationVersions(versions)
       if(originalVersionId===nextVersionId){

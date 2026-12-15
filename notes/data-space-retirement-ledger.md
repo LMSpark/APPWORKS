@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百二十批（03-04-03-03，1 批）。** [页面实际消费](plan-tree/03-04-03-foundation.md#验收标准) main 上批三端回读 c73a4f7f940463d117342ce9083b4de61242eae0。修复同键回执错配，保留撤销、原次核验及独立提交。改前后根 typecheck、组件包 typecheck 和 test:run 284 例、宿主 12 文件 624 例通过，跨层数据包 4 例和宿主 73 例通过。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-04-04-01 结构化数据合同。
+
 **2026-12-16 第六百一十九批（03-04-03-02-03，1 批）。** [分项结果](plan-tree/03-04-03-02-identity-results.md#验收标准) main 上批三端回读 ddb97b51e8f568e13b63a06585853848b7460a01。修复八种异常回执仍执行成功动作。改前后根 typecheck、组件包 typecheck 和 test:run 284 例、宿主 12 文件 618 例通过，跨层数据包 4 例和宿主 67 例通过。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-04-03-03 验证实际使用。
 
 **2026-12-16 第六百一十八批（03-04-03-02-02，1 批）。** [缺值与类型](plan-tree/03-04-03-02-identity-results.md#验收标准) main 上批三端回读 6e1e0808f66d6715af5da49c43637c0028eb4417。初版把省略实参与视图原配置误判为冲突，第 388 批宿主用例失败。按原合同撤回拦截，仅补测试与记录。定版改前后根 typecheck、项目模型包 typecheck 和 test:run 384 例、宿主 40 文件 883 例通过，含跨层 90 和 32 例。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-04-03-02-03 分项结果。

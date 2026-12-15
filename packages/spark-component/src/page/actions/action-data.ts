@@ -22,7 +22,7 @@ import {capturePatchSelection, dispatchSinglePatch, type PatchDispatch} from './
 import {moveForOriginalTarget} from './move-dispatch'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
-import { matchesSuccessfulSave } from './action-save-receipt'
+import { captureSaveJournal, matchesSuccessfulSave } from './action-save-receipt'
 import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
@@ -854,6 +854,7 @@ export async function executeSaveDataSet(
   const originalViews = new Set(targets.map(({view}) => view))
   const hasUnconfirmed = () => targets.some(({view}) => view.hasUnconfirmedSave)
   const recovering = hasUnconfirmed() // 原提交核验成功后标记会清除，须在派发前记录。
+  const confirmedViews = captureSaveJournal(dataSet, originalViews)
   const pendingMessage = '目标范围仍有提交结果待核验，请先核验原提交，勿重复提交'
   let scopeChanged = false
   const invalidateScope = () => {scopeChanged = true}
@@ -909,7 +910,7 @@ export async function executeSaveDataSet(
     notifier.notify('warning', prefix + pendingMessage + (detail ? `：${detail}` : ''))
     return false
   }
-  if (result.success && (!receipt || !matchesSuccessfulSave(receipt, originalViews))) {
+  if (result.success && (!receipt || !matchesSuccessfulSave(receipt, originalViews, confirmedViews()))) {
     notifier.notify('warning', `${receipt ? '保存分项回执与目标或汇总不一致' : '缺少保存明细回执'}，${pendingMessage}`)
     return false
   }

@@ -697,3 +697,41 @@ it.each(['missing','foreign','duplicate','failed-view','failed-row','editing','c
     } finally {f.dispose()}
   },
 )
+
+it.each(['erased','misdirected','inflated','extra','valid','empty'])('checks selected views with the same row key (%s)', async mode => {
+  const f = await fixture()
+  try {
+    const other = f.dataSet.getView('DataViewDefinition','other')!
+    await other.refresh()
+    const id = f.key('one')
+    if (mode !== 'empty') f.view.updateEditingValue(id,'pageSize',43)
+    other.updateEditingValue(f.key('two'),'pageSize',77)
+    const save = f.dataSet.saveChanges.bind(f.dataSet)
+    vi.spyOn(f.dataSet,'saveChanges').mockImplementationOnce(async options => {
+      const result = await save(options)
+      const receipt = result.data!
+      if (mode === 'erased') {
+        receipt.viewResults = []
+        receipt.savedCount = receipt.appliedEditingRows = 0
+      }
+      if (mode === 'extra') {
+        receipt.viewResults.push({...receipt.viewResults[0]!,viewId:'other'})
+        receipt.savedCount *= 2
+        receipt.appliedEditingRows *= 2
+      }
+      if (mode === 'inflated') receipt.savedCount = receipt.viewResults[0]!.savedCount = 2
+      if (mode === 'misdirected') receipt.viewResults[0]!.viewId = 'other'
+      return result
+    })
+    await f.saveAndContinue({...f.desc,views:[
+      {tableName:'DataViewDefinition',ids:[id]},
+      {tableName:'DataViewDefinition',viewId:'other',ids:[id]},
+    ]})
+    expect(f.writes).toHaveLength(mode === 'empty' ? 0 : 1)
+    expect(f.read().tables.Parents.views).toMatchObject({one:{pageSize:mode === 'empty' ? 10 : 43},two:{pageSize:20}})
+    expect(other.getEditingRow(f.key('two'))?.['pageSize']).toBe(77)
+    if (mode === 'valid') expect(f.messages.map(item=>item.message)).toEqual(['全部保存成功','confirmed-only'])
+    else if (mode === 'empty') expect(f.messages).toEqual([{type:'info',message:'本轮未提交更改'}])
+    else expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/回执.*核验原提交/)}])
+  } finally {f.dispose()}
+})

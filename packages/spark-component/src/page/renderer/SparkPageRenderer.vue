@@ -41,6 +41,7 @@ import type { PageRuntime, PageToolDefinition } from '@spark-appworks/spark-proj
 import type { PageRoute } from '../../runtime'
 import { PAGE_RUNTIME, PAGE_SERVICE, PAGE_HOST_COMMAND, PAGE_HOST_COMMAND_READY, PAGE_INPUTS, PAGE_ROUTE_QUERY, PAGE_PERMISSION_MODE, MODULE_CONTEXT, CSS_SCOPE } from '../../core/capability-keys'
 import { resolvePageOverlay } from '../context/page-component-registry'
+import { buildActionRouter } from '../services/providePageRuntimeServices'
 import { useRendererSetup } from './useRendererSetup'
 import { useCssScope } from './useCssScope'
 import { compileFunctions } from '../createSandbox'
@@ -83,6 +84,7 @@ const { router, sparkProvide, sparkConsume, loading, error, componentRegistry, p
 const instance = getCurrentInstance()
 const capabilityContext = instance ? sparkResolveContextOwner(instance) : null
 const moduleContext = sparkConsume(MODULE_CONTEXT)
+const actionRouter = buildActionRouter(router)
 const hostService = buildPageService(router, {messageService:props.messageService,confirmService:props.confirmService,pageService:pageRuntimeServices.pageService})
 // 文件上传先于字段提交。脚本和字段组件必须在调用宿主或默认传输前核对本次来源。
 const pageService: typeof hostService = {
@@ -354,9 +356,9 @@ async function loadConfig():Promise<void> {
    captureEvent(){
     const initial=activation
     const valid=()=>initial!==undefined && initial===activation && current()
-    return {...this,isCurrent:valid,getPageService:()=>valid()?pageService:null,getRouter:()=>valid()?router:null}
+    return {...this,isCurrent:valid,getPageService:()=>valid()?pageService:null,getRouter:()=>valid()?actionRouter:null}
    },
-   isCurrent:current,getPageService:()=>current()?pageService:null,getRouter:()=>current()?router:null,
+   isCurrent:current,getPageService:()=>current()?pageService:null,getRouter:()=>current()?actionRouter:null,
   }})
   if(props.afterLoad)await props.afterLoad(definition)
   if(!current())return

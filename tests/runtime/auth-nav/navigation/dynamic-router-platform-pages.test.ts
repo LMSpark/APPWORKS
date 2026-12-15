@@ -1,3 +1,6 @@
+import {buildActionRouter} from '../../../../packages/spark-component/src/page/services/providePageRuntimeServices'
+import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
+import {navigationFixture} from '../../../ui/component/zero-code-events.fixture'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
@@ -1031,4 +1034,29 @@ it.each([
   expect(target.meta['nodeId']).toBe(allowed ? 'native' : undefined)
   expect(Boolean(dynamic.getSystemPageInstance(target))).toBe(allowed)
   if (allowed) expect(target.query).toMatchObject({ view: 'one', key: '0', flag: 'false' })
+})
+
+it.each(['one', 'two', 'redirect'])('continues native navigation only on original admission: %s', async mode => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [] })
+  const navigation: RuntimeNavigation = { ...TOOL_NAV, items: [...TOOL_NAV.items,
+    { id: 'native', title: 'Native', itemKind: 'system-page', path: '/shared?view=one' },
+  ] }
+  const dynamic = createDynamicRouter({ router, pageComponent: DummyPage,
+    loadNavigation: async () => navigation, applicationPathPrefix: '/apps/:projectId',
+    componentMap: { '/shared': DummyPage } })
+  await dynamic.registerRoutes()
+  await router.push('/apps/APP/__page/orders-node?scenarioId=S1')
+  if (mode === 'redirect') router.beforeEach(to => to.query['key'] === '42' ? {path: to.path, query: {...to.query, key: '1'}} : true)
+  const {ds,view,ctx,service} = await navigationFixture('A/B&key=1')
+  const actionRouter = buildActionRouter(router)
+  ctx.getRouter = () => actionRouter
+  try {
+    const path = `/apps/APP/shared?__sparkNavigationId=native&view=${mode === 'two' ? 'two' : 'one'}&key={id}&name={name}`
+    await executeActionDescriptor({action:'navigate',path,then:{action:'show-message',message:'done'}},ctx,{eventArgs:[view.rows[1]]})
+    const target = router.currentRoute.value
+    expect(target.query).toMatchObject({key: mode === 'redirect' ? '1' : '42', name:'A/B&key=1'})
+    expect(Boolean(dynamic.getSystemPageInstance(target))).toBe(mode !== 'two')
+    if (mode === 'one') expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
+    else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
+  } finally { ds.destroy() }
 })

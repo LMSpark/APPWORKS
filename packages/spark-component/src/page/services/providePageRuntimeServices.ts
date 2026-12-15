@@ -10,6 +10,7 @@
  * 被 SparkPageRenderer 的 useRendererSetup 使用，避免重复构造相同对象。
  */
 
+import type { RouterLike } from '../actions/action-types'
 import type { RouteLocationRaw, Router } from 'vue-router'
 import type { PageRuntimeServicesCapability } from '../../runtime'
 import type { LoggerApi } from '@spark-appworks/spark-utils'
@@ -49,5 +50,20 @@ export function buildPageRuntimeServices(
       get currentRoute() { return router.currentRoute.value },
     },
     logger
+  }
+}
+
+/** 声明式动作只有在原目标被接收后才可续办。路由提交本身也可能落在身份错误页。 */
+export function buildActionRouter(router: Router): RouterLike {
+  return {
+    async push(to) {
+      const expected = router.resolve(to).fullPath
+      const failure = await router.push(to)
+      if (failure !== undefined) return failure
+      const actual = router.currentRoute.value
+      if (actual.fullPath !== expected || actual.redirectedFrom !== undefined) return false
+      if (actual.meta['systemPageIdentityHost'] === true && actual.meta['systemPageIdentityState'] !== 'resolved') return false
+      return undefined
+    },
   }
 }

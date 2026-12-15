@@ -114,7 +114,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -257,6 +257,27 @@ it.each(['multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAc
     expect(review.sourceText).toContain('pages')
     expect(tool.getFileText('script.js')).toBe('original draft')
     await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+    if (mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman') {
+      const target = {pageId:'demo',fileName:'script.js' as const}
+      const view = await state.loadPageToolFileDataView(target)
+      tool.setFileText('script.js',review.proposed)
+      const read = view.fieldAccess.bind(view)
+      const deny = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
+        field === 'text' ? {...read(row,field),write:'denied'} : read(row,field))
+      state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      deny.mockRestore()
+      expect(tool.getFileText('script.js')).toBe(review.proposed)
+      expect(state.pageAiReview.value).toHaveLength(0)
+      if (mode === 'failedSingle') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      else if (mode === 'failedAll') await state.saveAll()
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      if (mode !== 'failedHuman') expect(tool.getFileText('script.js')).toBe('original draft')
+      tool.setFileText('script.js','new human draft')
+      await state.saveAll()
+      expect(pageFiles.files.get('demo/script.js')).toBe('new human draft')
+      return
+    }
     if (mode.startsWith('switch') || mode.startsWith('tree')) {
       const human = mode.endsWith('Human')
       tool.setFileText('script.js', human ? 'human' : review.proposed)

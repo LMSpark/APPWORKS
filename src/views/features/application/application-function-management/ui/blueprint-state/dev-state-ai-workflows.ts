@@ -88,6 +88,23 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     void options.externalDataViewRevision.value
     return reviews.value.filter(item => item.available())
   })
+  // 审查关闭后，原文件仍可能留有未撤回正文。只在原工作区重试，不覆盖人工修改。
+  type Recovery = { pageId: string; name: ProjectBlueprintDomain.PageToolFileName; retry: () => boolean }
+  const recoveries = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, Map<DataView, Recovery>>()
+  function assertCandidateRecovery(input?: { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName }) {
+    const pending = recoveries.get(options.currentEditor.value)
+    if (!pending) return
+    for (const [view, item] of pending) {
+      if (view.destroyed) { pending.delete(view); continue }
+      if (input && (input.pageId !== item.pageId || input.fileName !== item.name)) continue
+      let restored: boolean
+      try { restored = item.retry() } catch {
+        throw new Error(`PAGE_AI_REVIEW_PENDING: ${item.name} 未撤回，请核对原文件及权限`)
+      }
+      pending.delete(view)
+      if (restored) throw new Error(`PAGE_AI_REVIEW_PENDING: ${item.name} 已恢复原稿，请核对后再操作`)
+    }
+  }
   let releaseReview: (() => void) | undefined
   function clearReviews() {
     releaseReview?.()
@@ -184,6 +201,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       return
     }
     clearReviews()
+    try { assertCandidateRecovery() } catch (error) { options.addStatus(String(error), 'warning'); return }
     options.pageDesignAiRunning.value = true
     const approvals = bindApprovals(() => {
       try { assertAiTarget(); return true } catch { return false }
@@ -228,16 +246,27 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         if (!view || view.destroyed || view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== originalRows.get(name)) {
           throw new Error(`PAGE_AI_REVIEW_STALE: ${name} 原文件已失效或提交待核`)
         }
-        if (page.getFileText(name) === proposed) page.setFileText(name, before)
+        if (page.getFileText(name) !== proposed) return false
+        page.setFileText(name, before)
+        return true
       }
       const restoreInterrupted = (candidates: PageDesignAiRunResult['fileCandidates']) => {
+        let complete = true
         for (const candidate of candidates) {
           try { restoreCandidate(candidate) } catch (error) {
+            complete = false
             if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
+              const view = files.get(candidate.name)
+              if (view && !view.destroyed) {
+                const pending = recoveries.get(workspace) ?? new Map<DataView, Recovery>()
+                pending.set(view, { pageId, name: candidate.name, retry: () => restoreCandidate(candidate) })
+                recoveries.set(workspace, pending)
+              }
               options.addStatus(`未恢复 ${candidate.name}，请核对原稿：${String(error)}`, 'warning')
             }
           }
         }
+        return complete
       }
       // 仅对实际引用的场景核原版本。首次加载的配置从本次检查起固定到审查结束。
       const readScenarioConfig = (id: string) => captureScene(id)?.value
@@ -271,9 +300,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           },
         },
       })
+      // 先逐文件撤回，再检查选择和审查入口，避免某个文件失败时遗漏其他候选。
+      const restored = restoreInterrupted(result.fileCandidates.filter(candidate => !result.savedDirtyFileNames.includes(candidate.name)))
       assertWorkspace()
+      if (!restored) throw new Error('PAGE_AI_REVIEW_PENDING: 页面候选未全部撤回')
       if (isRequestCurrent && !isRequestCurrent()) {
-        restoreInterrupted(result.fileCandidates.filter(candidate => !result.savedDirtyFileNames.includes(candidate.name)))
         throw new Error('需求已变化，请按当前需求重新生成')
       }
       const nodeId = result.delivery.nodeId
@@ -285,8 +316,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           const view = files.get(name)
           const row = view?.currentRow
           if (!view || !row || result.savedDirtyFileNames.includes(name)) continue
-          // 未采纳内容留在候选快照中，切换入口后普通保存也只能读到原稿或人工稿。
-          restoreCandidate(candidate)
           const available = () => {
             try {
               assertWorkspace()
@@ -572,6 +601,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
+    assertCandidateRecovery,
     pageAiReview,
     planningRequirement,
     planningFeedback,

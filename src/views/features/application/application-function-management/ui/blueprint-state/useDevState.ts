@@ -641,6 +641,7 @@ export function useDevState() {
 
   const {
     runPageDesignAi,
+    assertCandidateRecovery,
     pageAiReview,
     planningRequirement,
     planningFeedback,
@@ -684,6 +685,7 @@ export function useDevState() {
     if (pageDesignAiRunning.value || pending) {
       throw new Error('PAGE_AI_REVIEW_PENDING: 请先完成页面 AI 编辑和文件审查')
     }
+    assertCandidateRecovery(input)
   }
 
   async function savePageToolFile(input: Parameters<typeof saveBoundPageFile>[0]) {

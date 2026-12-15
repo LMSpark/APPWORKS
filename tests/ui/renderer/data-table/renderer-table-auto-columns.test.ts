@@ -465,3 +465,38 @@ it('retires registered table methods without destroying the shared view', async 
     expect(refresh).not.toHaveBeenCalled()
   } finally {wrapper.unmount()}
 })
+
+it('rejects a retired table callback after reopening the same view without disrupting a second consumer', async () => {
+  const open = vi.fn()
+  const rows = [{id: 'K', name: '工单一'}, {id: 'N', name: '工单二'}]
+  const x = await tableFixture(undefined, false, false, {rows, initialCurrentRowId: 'K', onRowClick: open})
+  const y = await tableFixture(undefined, false, false, {
+    rows: [{id: 'K', name: '标包一'}, {id: 'N', name: '标包二'}], initialCurrentRowId: 'K',
+  })
+  try {
+    const view = x.dataSet.getView('Orders')!
+    const table = x.wrapper.getComponent({name: 'ElTable'})
+    const click = table.vm.$.vnode.props?.['onRowClick']
+    const target = table.props('data')[1]
+    expect(typeof click).toBe('function')
+    x.visible.value = false
+    await flushPromises()
+    x.visible.value = true
+    await flushPromises()
+    await y.wrapper.findAll('tbody tr')[1]!.trigger('click')
+    await flushPromises()
+    expect(y.dataSet.getView('Orders')!.currentRow?.['name']).toBe('标包二')
+    await click(target)
+    await flushPromises()
+    expect(open).not.toHaveBeenCalled()
+    expect(view.currentRow?.['id']).toBe('K')
+    await x.wrapper.findAll('tbody tr')[1]!.trigger('click')
+    await flushPromises()
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(view.currentRow?.['name']).toBe('工单二')
+    expect(y.dataSet.getView('Orders')!.currentRow?.['name']).toBe('标包二')
+  } finally {
+    x.wrapper.unmount()
+    y.wrapper.unmount()
+  }
+})

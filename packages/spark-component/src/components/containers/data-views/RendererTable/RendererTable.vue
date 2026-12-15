@@ -544,7 +544,7 @@ const presented = computed(() => {
 })
 let currentEvent = 0
 let selectionEvent = 0
-onBeforeUnmount(() => {currentEvent++; selectionEvent++})
+onBeforeUnmount(() => {viewGeneration.value++})
 
 /** 空选择和空当前行没有行身份，沿用原渲染批次判断事件来源。 */
 const tableEvents = computed(() => {

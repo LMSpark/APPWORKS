@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百四十一批（03-05-01-01，1 批）。** [预览文件来源](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 5f1e314d9efd495e86cb1a53315aaf137ced2f99。改前三个错配目标各读三文件，改后均零读取。改前后根 typecheck、改后 tests/app/dev 18 文件 725 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-05-01-01 原生 Vue 运行导航正反例。
+
 **2026-12-16 第六百四十批（03-05-01-01，1 批）。** [同页节点切换](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 d44fa6523e511e52c084d254c9a0e6a35ec21667。原监听源为普通对象，改前换节点仍显示旧策划窗口，改后 tests/app/dev 18 文件 722 例通过，未再观察到无效监听源警告。改前后根 typecheck、改后 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续核对原生 Vue 目标是否提前读取配置工具。
 
 **2026-12-16 第六百三十九批（03-05-01-01，1 批）。** [预览隔离](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 96d5172f10a0a1b5cacf03df4b514fb0342d6cb3。改前提示误导提交，改后根 typecheck 与改前均通过，verify:cross-layer 数据包 58 例、设计器 21 例退出 0，ESLint、page-thin、pages-config、arch、file-size 通过。测试出现 Vue 无效监听源警告，待定位。未跑全仓全量或实服，不改分母。接续 03-05-01-01 预览监听与原生页来源。

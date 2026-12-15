@@ -617,4 +617,22 @@ describe('DevPreviewTab live refresh', () => {
       expect(fixture.net.mock.calls.map(([request])=>request.url)).toEqual(['/api/DataOperation/GetData','/api/DataOperation/GetData'])
     }finally{fixture.dispose()}
   })
+  it.each(['vue:/cascade-demo','cfg:another-page','cfg:cascade-demo?unexpected=1'])(
+    '预览目标 %s 与当前配置页面不符时不读取旧工具',async target=>{
+      const {state}=await createPreviewState(undefined,target)
+      const wrapper=mount(DevPreviewTab,{
+        props:{state,refreshToken:0},
+        global:{stubs:{DisplayAlert:true,ElButton:ButtonStub,ElEmpty:true,ElIcon:true,ElSwitch:SwitchStub,Loading:true,DisplayIcon:true,SparkPageRenderer:RendererStub}},
+      })
+      try{
+        for(const refreshToken of [0,1]){
+          if(refreshToken)await wrapper.setProps({refreshToken})
+          await flushPromises()
+          expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
+          expect(wrapper.html()).toContain('配置工具调用目标与页面身份不符')
+          expect(state.loadPageToolFileDataView).not.toHaveBeenCalled()
+        }
+      }finally{wrapper.unmount()}
+    },
+  )
 })

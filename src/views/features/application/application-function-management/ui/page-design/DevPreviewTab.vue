@@ -52,7 +52,7 @@ import { buildDataViewKey, ensureDataSetStaticInputTable, restrictPreviewDataSet
 import type { DataSet, DataTable, DataView } from '@spark-appworks/spark-data'
 import { DisplayAlert,DisplayEmpty,FieldSwitch,RendererButton,RendererForm,SparkPageRenderer,PAGE_RUNTIME,useSparkComponent } from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
-import {PageTool, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRuntime} from '@spark-appworks/spark-project-model'
+import {PageTool, parseConfigToolPageId, ScenarioDefinitionDocument, ScenarioViewConfig, type PageRuntime} from '@spark-appworks/spark-project-model'
 import type { PageRoute } from '@spark-appworks/spark-component/runtime'
 import { assembleLowcodeRuntimeScenario, readLowcodeExecutionProject } from '@/platform-adapters/data-space/runtime'
 import { buildApplicationPath, buildConfigPageNavigationPath } from '@/platform-adapters/application-access/application-scope'
@@ -308,6 +308,7 @@ async function refresh():Promise<void> {
     }
     const active = props.state.project.getActivePage()
     if (!active || active.pageId !== pageId) throw new Error('请先选择一个配置页面')
+    if (parseConfigToolPageId(navigationTarget) !== pageId) throw new Error('配置工具调用目标与页面身份不符')
     const fileViews=await Promise.all(props.state.pageFileNames.map(fileName=>props.state.loadPageToolFileDataView({pageId,fileName})))
     assertScope()
     const tool = new PageTool({pageId})

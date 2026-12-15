@@ -200,6 +200,9 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(upload).not.toHaveBeenCalled()
       pending.mockReturnValue(false)
       review.mockReturnValue([])
+      if (decision === 'reject') vi.spyOn(state, 'refreshBlueprintTreeProjection').mockImplementationOnce(() => {
+        throw Error('projection unavailable')
+      })
       const script = changed ? 'function reviewed() {}' : ''
       if (changed) {
         const read = httpGet.getMockImplementation()
@@ -224,6 +227,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(status()).toContain('无规则引用检查记录 · 生成与决定阶段运行验证未执行')
       if (decision === 'modified') expect(status()).toContain('人工修改 · 发布正文与决定稿一致')
       else if (decision === 'reject') {
+        expect(status()).toContain('发布已确认，蓝图树刷新失败：Error: projection unavailable')
         expect(status()).toContain('拒绝候选 · 发布正文与决定稿不同')
         expect(status()).toContain('发布正文与已拒绝候选一致')
         expect(status()).not.toContain('发布正文与采纳候选一致')

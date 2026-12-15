@@ -434,7 +434,9 @@ export function usePageDesign(state: DevState) {
       recoverPublication = undefined
       confirmed.push(...written)
       journal.finish()
-      state.refreshBlueprintTreeProjection()
+      try {state.refreshBlueprintTreeProjection()} catch (error) {
+        state.addStatus(`发布已确认，蓝图树刷新失败：${String(error)}`, 'warning')
+      }
       state.addStatus('工具、场景与发布 manifest 快照均已确认，发布指针已一次切换并读回', 'success')
       for (const item of comparisons) state.addStatus(item.text, item.changed ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {

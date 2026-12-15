@@ -173,3 +173,11 @@ export async function fillCreate(view: Awaited<ReturnType<typeof open>>['view'])
 }
 
 export {confirmBox, defaultApp, entryState, pageMocks, pageUi, session}
+
+export async function pickReference(label: string): Promise<void> {
+  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(label))
+  const confirm = [...row?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '确定')
+  if (!confirm) throw new Error(`候选缺少 ${label}`)
+  confirm.click()
+  await settle()
+}

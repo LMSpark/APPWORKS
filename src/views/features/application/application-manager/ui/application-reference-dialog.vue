@@ -27,7 +27,10 @@ const title = '选择负责人'
 const pickerKey = applicationOwnerPickerKey
 const {sparkConsume} = useSparkComponent({type: 'application-reference-dialog'})
 const message = ref('')
-const fields: SparkNode[] = [{type: 'r-text', props: {field: 'UserName', label: '姓名', readonly: true, minWidth: 180, showOverflowTooltip: true}}]
+const fields: SparkNode[] = [
+  {type: 'r-text', props: {field: 'UserName', label: '姓名', readonly: true, minWidth: 180, showOverflowTooltip: true}},
+  {type: 'r-text', props: {field: 'rowid', label: '人员编号', readonly: true, minWidth: 180, showOverflowTooltip: true}},
+]
 const filter: RFilterProps = {
   autoQuery: false, queryOnReset: true, firstPageOnSearch: true, showExpressionEditor: false, showDataViewMeta: false,
   children: [{type: 'r-text', props: {field: 'UserName', label: '姓名', filterTrim: true}}],

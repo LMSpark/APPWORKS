@@ -23,13 +23,15 @@
 
 ## 验收标准
 
+2026-12-15 第 566 批（02-01-02-02，本地）。[负责人选择](../../src/views/features/application/application-manager/ui/application-reference-dialog.vue#L29)按字段权限显示姓名和人员编号。[保存前](../../src/views/features/application/application-manager/model/application-manager-model.ts#L476)核对人工选定的原编号，保留原档案 ID 校验。[同名替换与隐藏编号](../../tests/runtime/application/application-manager/application-owner-selection.test.ts#L5)均不写入，明确重选后仅按原关系键保存人员编号。正式跨应用范围、撤销及任职有效性仍待服务方取证。
+
 2026-12-15 第 565 批（02-01-02-01，本地）。[独立岗位](../../src/views/features/organization/job-management/ui/hr-job-master-page.vue#L83)按档案 ID 与机构级别定位，另核原列表可读的文本 JobCode。[换号与隐藏编号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L443)分别验证详情拒绝、保存后只补读、其他获准字段仍可维护。JobCode 可重复，不能充当任职 JobID。[主档](../../config/pages/organization/hr-job-master/pagedata.json#L21)与[部门岗位](../../config/pages/organization/hr-department-master/pagedata.json#L70)登记的模型 ID 不同。夹具按同名共享记录，只能验证展示，须由服务方给出两模型正式映射，按原岗位独立核对任职引用及停用后历史记录。
 
 2026-12-15 第 564 批（02-01-02-01，本地）。部门主档按原行键及可读 DepID 核对，[排序保存后换号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L250)保留待核，恢复后只补读。部门入口的[适用岗位列表](../../config/pages/organization/hr-department-master/pagedata.json#L85)同时读取 ID 和 rowid，详情沿原级别、机构范围核对可读的原岗位引用。[同 ID 换引用](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L1363)不进入任职查询。编号隐藏时保留获准主档展示，任职入口另核详情权限。未验独立岗位主档及在服任职关系。
 
 2026-12-15 第 563 批（02-01-02-01，本地）。[人员主档](../../src/views/features/organization/master-directory/ui/personnel-master-page.vue#L7)启用[原业务编号核对](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L88)。按 ID 读取档案，另核原列表可读的人员编号 rowid，不以姓名判等。编号隐藏或无效时停止打开。保持档案键和姓名不变，[替换编号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L147)时首次详情不展示地址、不开放编辑；保存后换号保留待核，恢复原编号后只补读，独立重开核原档案，全程写一次。尚未核实服并发及任职有效期。
 
-2026-12-14 第 353 批（02-01-02-02，本地验证）。[负责人关系回读](../../src/views/features/application/application-manager/model/application-manager-model.ts#L549)按原关系键、应用及人员编号核对，再经正式人员视图复核保存时的档案 ID。仅提交人员编号，原档案键限本次核验。[同名改指、姓名不可见和回执丢失](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L290)不误报成功，恢复后只补读，累计一次写入。跨应用正式授权及撤销仍待实服验证。
+2026-12-14 第 353 批（02-01-02-02，本地验证）。[负责人关系回读](../../src/views/features/application/application-manager/model/application-manager-model.ts#L555)按原关系键、应用及人员编号核对，再经正式人员视图复核保存时的档案 ID。仅提交人员编号，原档案键限本次核验。[同名改指、姓名不可见和回执丢失](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L282)不误报成功，恢复后只补读，累计一次写入。跨应用正式授权及撤销仍待实服验证。
 
 2026-12-14 第 352 批（02-01-02-01，本地验证）。[任职身份](../../src/views/features/organization/master-directory/ui/hr-record-maintenance.ts#L19)由原行键及人员、部门、岗位正式编号共同核对。[场景](../../config/pages/organization/hr-department-master/pagedata.json#L120)补齐列表和详情的原编号投影，部门列表仍可跨岗。人员、部门、岗位入口沿原查询检查详情与回读。[同名换人、换部门或换岗](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L650)不得核对成功，恢复原关系后只补读。关键字段隐藏时保留可见列表，不发详情查询。[撤销部门入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L697)后关闭任职编辑，保留原人员档案，旧按钮零提交。未核实服并发及有效期。
 
@@ -37,7 +39,7 @@
 
 2026-12-13 第八批（FR-17-02，DX-05，1 批）复核报表和监控的人员反查。核正式主键与业务引用分离、原值到显示姓名的对应。错误主键不得用于取名，保留业务列表，无业务写入。[报表反查用例](../../tests/runtime/application/report/report-creator-lookup.test.ts#L92)复现错误主键仍取名、文本与数字同号串名。改后拒绝错误模型，报表目录、版本及监控按未拆分原值匹配人员。历史映射仍由服务方确认。
 
-2026-12-13 第七批（第 17 包，FR-17-02，1 批）核应用负责人从候选到保存的正式人员 ID。原 rowid 和姓名不变但 ID 改指时，选择或保存均应被拒绝，保留原编辑且零提交。验证重新选择及正常关系回读。[负责人选择用例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L91)改前两处均失败。改后重复保存仍阻断，重新选择新人员后仅提交一次关系，正常分页选择可独立重开。跨应用来源及撤销仍按 G-07 验收。
+2026-12-13 第七批（第 17 包，FR-17-02，1 批）核应用负责人从候选到保存的正式人员 ID。原 rowid 和姓名不变但 ID 改指时，选择或保存均应被拒绝，保留原编辑且零提交。验证重新选择及正常关系回读。[负责人选择用例](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L83)改前两处均失败。改后重复保存仍阻断，重新选择新人员后仅提交一次关系，正常分页选择可独立重开。跨应用来源及撤销仍按 G-07 验收。
 
 2026-12-13 第六批（第 17 包，FR-17-01，1 批）核岗位任职的原人员。范围含岗位任职列表与详情投影、原查询校验及回读测试。同名换人不得核对成功，原人恢复后只补读，整个过程仅提交一次。[岗位任职用例](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L335)覆盖详情前换人零提交、保存后换人拒绝确认、恢复原人员后补读和重开。服务端并发条件仍待验。
 

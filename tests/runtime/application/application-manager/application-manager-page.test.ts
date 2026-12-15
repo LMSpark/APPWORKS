@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
 import {
   bodyText, button, buttons, click, confirmBox, defaultApp, entryState, fillCreate,
-  http, inputValues, open, pageMocks, pageUi, pickDatabase, rowButtonFor, session, setupEntry,
+  http, inputValues, open, pageMocks, pageUi, pickDatabase, pickReference, rowButtonFor, session, setupEntry,
 } from './application-manager-page-test-setup'
 import {readFileSync} from 'node:fs'
 import {DOMWrapper} from '@vue/test-utils'
@@ -17,14 +17,6 @@ import applicationScenario from '../../../../config/pages/application/applicatio
 import menuScenario from '../../../../config/pages/application/data-menu/pagedata.json?raw'
 
 const {api, APPLICATION_MANAGER_PATH, APPLICATION_MANAGER_SCENARIO: SCENARIO, OWNER_ROLE} = Fixture
-
-async function pickReference(label: string): Promise<void> {
-  const row = [...document.body.querySelectorAll('.el-dialog .el-table__body tr')].find(item => item.textContent?.includes(label))
-  const confirm = [...row?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '确定')
-  if (!confirm) throw new Error(`候选缺少 ${label}`)
-  confirm.click()
-  await settle()
-}
 
 describe('application manager restored with standard components and formal DataViews', () => {
   it('declares the list, form, companion and navigation views with constant owner scope and no cascades', () => {

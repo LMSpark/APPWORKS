@@ -166,6 +166,8 @@ export class ApplicationManagerRecord {
   private pendingOwner: OwnerWrite | undefined
   private confirmedOwner: ConfirmedOwnerWrite | undefined
   private readonly ownerCandidates: ApplicationOwnerCandidates
+  /** 手工选定后，草稿不得自行改指另一人员。初始显示不代表用户已选。 */
+  private selectedOwnerId: string | number | undefined
   private ownerDisplay: Awaited<ReturnType<ApplicationOwnerCandidates['read']>> | undefined
   private readonly checkDefaultReference: ApplicationDefaultReferenceCheck | undefined
 
@@ -336,6 +338,7 @@ export class ApplicationManagerRecord {
     const candidate = await this.ownerCandidates.choose(row)
     if (!isCurrent()) throw Error('原负责人办理目标已变化，请重开选择')
     owner.updateEditingValue(id, 'UserIdField', candidate.id)
+    this.selectedOwnerId = candidate.id
     this.ownerDisplay = candidate
   }
 
@@ -470,6 +473,9 @@ export class ApplicationManagerRecord {
     const hasChange = () => id !== undefined && (owner.hasEditingChanges(id) || owner.dirtyTracking.hasPendingChanges(id))
     const changed = hasChange()
     const person = id === undefined ? undefined : owner.getEditingRow(id)?.['UserIdField']
+    if (this.selectedOwnerId !== undefined && !Object.is(person, this.selectedOwnerId)) {
+      throw Error('本次负责人选择已变化，请重新选择人员')
+    }
     const added = id !== undefined && owner.dirtyTracking.isPendingCreate(id)
     const assertOriginal = changed ? owner.captureReadResult() : undefined
     const assertCurrent = () => {

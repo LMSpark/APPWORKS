@@ -334,11 +334,12 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
 
-it.each(['fixed','default','null','absent','page','stable'])('protects named view inputs during native preparation (%s)', async mode => {
+it.each(['fixed','default','null','absent','page','preset','stable'])('protects named view inputs during native preparation (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,executor} = connectedView(http)
   const other = ds.getView('Payroll','default')!
   other.bindQueryExecutor(executor)
+  if (mode === 'preset') other.queryContext = {keyword:'configured'}
   const viewKey = 'FORM-1@Payroll@default'
   nativeLoader.mockReset().mockResolvedValue(ds)
   let feature!:ReturnType<typeof useFeaturePageRuntime>
@@ -347,7 +348,7 @@ it.each(['fixed','default','null','absent','page','stable'])('protects named vie
       componentType:'named-input',title:'Payroll',optionViews:[viewKey],
       nodeInputs:()=>({declarations:{
         active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',defaultValue:0,viewKey},
-        note:{type:'string',nullable:true,defaultValue:'fallback',viewKey},missing:{type:'string',viewKey},
+        note:{type:'string',nullable:true,defaultValue:'fallback',viewKey},missing:{type:'string',viewKey},keyword:{type:'string',viewKey},
         expanded:{type:'boolean',fixed:true},
       },args:{note:null}}),
       prepareView(main){
@@ -368,11 +369,18 @@ it.each(['fixed','default','null','absent','page','stable'])('protects named vie
   const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
   try {
     await flushPromises()
-    if (mode === 'stable') {
+    if (mode === 'stable' || mode === 'preset') {
       await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
       expect(other.queryContext).toMatchObject({active:false,limit:0,note:null,filter:'open'})
       expect(other.queryContext).not.toHaveProperty('missing')
       expect(other.queryContext).not.toHaveProperty('expanded')
+      expect(http.queryRequests.map(request => request.data)).toContainEqual(expect.objectContaining({
+        Table:[expect.objectContaining({inputParams:expect.arrayContaining([
+          ...(mode === 'preset' ? [{Name:'keyword',Value:'configured'}] : []),
+          {Name:'active',Value:false},{Name:'limit',Value:0},{Name:'note',Value:null},{Name:'filter',Value:'open'},
+        ])})],
+      }))
+      expect(JSON.stringify(http.queryRequests.map(request => request.data))).not.toMatch(/"Name":"(expanded|missing)"/)
       expect(http.queryRequests).toHaveLength(2)
     } else {
       expect(feature.error.value).toContain('不允许页面准备视图时覆盖参数')

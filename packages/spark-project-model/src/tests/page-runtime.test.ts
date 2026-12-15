@@ -596,3 +596,26 @@ function editorType(property: string): string {
   if (property === 'publicParameterDataViewKey') return 'r-value-function'
   return property.endsWith('EdgeDataViewKey') || property === 'edgeDataViewKey' ? 'r-graph' : 'r-select'
 }
+
+it.each(['immediate','deferred'])('keeps omitted inputs separate from configured values on %s assembly', async mode => {
+  const viewKey = 'A@Orders@list'
+  const ds = DataSet.fromJson({scenarioId:'A',tables:{Orders:{columns:[],views:{
+    default:{queryContext:{keyword:'other view'}},
+    list:{queryContext:{keyword:'configured',limit:12,enabled:true,note:'preset'}},
+  }}}})
+  const runtime = new PageRuntime({pageId:'orders',scenarioIds:['A'],loadScenario:async()=>ds,
+    ...(mode === 'deferred' ? {deferredScenarioIds:['A']} : {}),
+    nodeInputs:{declarations:{
+      keyword:{type:'string',viewKey},missing:{type:'string',viewKey},
+      limit:{type:'number',defaultValue:0,viewKey},enabled:{type:'boolean',defaultValue:true,viewKey},
+      note:{type:'string',nullable:true,defaultValue:'default',viewKey}, tags:{type:'array',viewKey},
+    },args:{enabled:false,note:null,tags:[]}}})
+  try {
+    await runtime.load()
+    if (mode === 'deferred') await runtime.ensureScenarioLoaded('A')
+    const supplied = {limit:0,enabled:false,note:null,tags:[]}
+    expect(runtime.call.viewInputs?.[viewKey]).toStrictEqual(supplied)
+    expect(runtime.resolveView(viewKey)?.queryContext).toStrictEqual({keyword:'configured',...supplied})
+    expect(runtime.resolveView('A@Orders@default')?.queryContext).toStrictEqual({keyword:'other view'})
+  } finally {runtime.dispose()}
+})

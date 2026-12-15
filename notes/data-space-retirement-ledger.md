@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第四百七十五批（I-05，A-05，1 批）。** [跨应用引用](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 474 批三端回读 cd998e427f4a012ba4ba94b6fd2c09345790d266。刷新失败或引用失效仍跳转复现 9 例，修后 verify:cross-layer [包](../packages/spark-app/src/tests/navigation-reference.test.ts) 8/8、[宿主](../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts) 30/30，分别包含于 spark-app 103/103 和宿主导航 349/349，退出 0。改前后根类型、包类型、定向 ESLint、架构及文件大小通过。未跑全仓或实服，分母不变。接续核目标页面已开后再次读取业务视图，不从导航推导数据权。
+
 **2026-12-15 第四百七十四批（I-05，A-05，1 批）。** [撤销后重开](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 473 批三端回读 397607361a5b5cbc9fc53025fc88deda23592640。扩展正式导航拒绝后目录重试、重装路由、恢复允许对照，产品代码未改。拆分内存会话夹具前后导航与应用授权 14 文件 495/495 通过，改前后 typecheck、最终定向 ESLint、架构、文件大小通过。未跑全量或实服，分母不变。接续核已开应用何时重新读取正式导航及业务视图。实服仍需同一关系撤销后已开与独立登录回读。
 
 **2026-12-15 第四百七十三批（I-05，A-05，1 批）。** [直授和撤销](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 472 批三端回读 34be941205d4f3eb4bc5b5b83e1271d3c34c47c1。确认期间状态、可写性、重复关系或说明变化后旧显示复现 7 例，修后定向 14/14、企业登记授权及初始化审批恢复 7 文件 327/327 通过。改前后 typecheck、定向 ESLint、架构、文件大小和页面薄化通过。未跑全量及实服，分母不变。接续核撤销后已开实例下次访问与新开入口的本地消费，实服另验。

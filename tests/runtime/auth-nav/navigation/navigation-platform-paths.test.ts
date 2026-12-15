@@ -372,15 +372,19 @@ describe('useNavigation platform paths', () => {
   it('refreshes stale routes and opens ref nodes through the host route', async () => {
     const { router, navigateTo } = await mountNavigationProbe('/apps/homepage/home')
 
-    navigateTo({
+    const node = {
       id: '06c56d10-4ff6-4c4d-a6ce-772536592c75',
       title: 'project list ref',
-      itemKind: 'ref',
+      itemKind: 'ref' as const,
       path: '/project-list',
       refPath: '@app:engineering-pm/project-list',
       refProjectId: 'engineering-pm',
       children: [],
-    })
+    }
+    refreshRoutesMock.mockResolvedValueOnce({...NAV_ROOT, projectId: 'homepage', items: [
+      {id: 'group', title: '菜单', children: [{...node, title: '新标题'}]},
+    ]})
+    navigateTo(node)
     await flushPromises()
 
     expect(refreshRoutesMock).toHaveBeenCalledOnce()
@@ -389,11 +393,37 @@ describe('useNavigation platform paths', () => {
     expect(router.hasRoute(CROSS_PROJECT_REF_HOST_ROUTE_NAME)).toBe(true)
   })
 
+  it.each(['failed', 'empty', 'removed', 'disabled parent', 'broken', 'duplicate', 'other project', 'retargeted', 'changed in place'])(
+    'keeps the source when the reference refresh is %s', async mode => {
+      const {router, navigateTo} = await mountNavigationProbe('/apps/homepage/home')
+      const node = {id: 'link', title: '原引用', itemKind: 'ref' as const, refPath: '@app:orders/list', refProjectId: 'orders'}
+      const tree: RuntimeNavigation = {...NAV_ROOT, projectId: 'homepage', items: [node]}
+      if (mode === 'removed') tree.items = []
+      if (mode === 'disabled parent') tree.items = [{id: 'group', title: '菜单', disabled: true, children: [node]}]
+      if (mode === 'broken') tree.items = [{...node, refBroken: true}]
+      if (mode === 'duplicate') tree.items.push({...node})
+      if (mode === 'other project') tree.projectId = 'other'
+      if (mode === 'retargeted') tree.items = [{...node, refProjectId: 'other'}]
+      if (mode === 'failed') refreshRoutesMock.mockRejectedValueOnce(Error('读取失败'))
+      else refreshRoutesMock.mockResolvedValueOnce(mode === 'empty' ? null : tree)
+      const push = vi.spyOn(router, 'push')
+      navigateTo(node)
+      if (mode === 'changed in place') node.refPath = '@app:orders/other'
+      await flushPromises()
+      expect(refreshRoutesMock).toHaveBeenCalledOnce()
+      expect(push).not.toHaveBeenCalled()
+      expect(router.currentRoute.value.path).toBe('/apps/homepage/home')
+    },
+  )
+
   it('ends the original reference navigation when a later route is committed during refresh', async () => {
     const {router, navigateTo} = await mountNavigationProbe('/apps/homepage/home')
     let finishRefresh: () => void = () => undefined
-    refreshRoutesMock.mockImplementationOnce(() => new Promise(resolve => {finishRefresh = () => resolve(null)}))
-    navigateTo({id: 'old-reference', title: '原引用', itemKind: 'ref', refPath: '@app:engineering-pm/project-list'})
+    const node = {id: 'old-reference', title: '原引用', itemKind: 'ref' as const, refPath: '@app:engineering-pm/project-list'}
+    refreshRoutesMock.mockImplementationOnce(() => new Promise(resolve => {
+      finishRefresh = () => resolve({...NAV_ROOT, projectId: 'homepage', items: [node]})
+    }))
+    navigateTo(node)
     expect(refreshRoutesMock).toHaveBeenCalledOnce()
     await router.push('/apps/APP-B/dashboard')
     finishRefresh()

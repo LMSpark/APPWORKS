@@ -12,7 +12,7 @@ import type { NavigationContext } from './nav-types'
 import { NAV_KEY } from './nav-types'
 import { getDynamicRouter, refreshRoutes } from './nav-access'
 import { CROSS_PROJECT_REF_HOST_ROUTE_NAME } from '../router/cross-project-ref-route'
-import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget } from './runtime-target'
+import { normalizeNavRuntimePath, resolveNavNodeRuntimeTarget, retainsNavigationReference } from './runtime-target'
 import type { NavigationActionRegistry } from './action-registry'
 import type { ContextItem } from '@spark-appworks/spark-utils'
 import type {
@@ -452,11 +452,16 @@ export function useNavigation(navRoot: RuntimeNavigation, _options?: UseNavigati
 
     const refNodeId = node.id
     const source = router.currentRoute.value
-    const originalProjectId = getDynamicRouter()?.getApplicationNavTree()?.projectId
-    await refreshRoutes().catch(() => null)
-    if (router.currentRoute.value !== source
-      || (originalProjectId !== undefined && getDynamicRouter()?.getApplicationNavTree()?.projectId !== originalProjectId)) return
     const projectId = route.params['projectId']
+    const original = {...node}
+    const host = getDynamicRouter()
+    const owner = host?.getApplicationNavTree()?.projectId ?? navRoot.projectId ?? projectId
+    const refreshed = await refreshRoutes().catch(() => null)
+    if (!refreshed || router.currentRoute.value !== source || getDynamicRouter() !== host
+      || typeof owner !== 'string' || !owner.trim() || refreshed.projectId !== owner
+      || (projectId !== undefined && projectId !== owner)
+      || (host && host.getApplicationNavTree()?.projectId !== owner)
+      || !retainsNavigationReference(refreshed.items, original)) return
     if (typeof projectId === 'string' && projectId && ensureCrossProjectRefHostRoute()) {
       void router.push({
         name: CROSS_PROJECT_REF_HOST_ROUTE_NAME,

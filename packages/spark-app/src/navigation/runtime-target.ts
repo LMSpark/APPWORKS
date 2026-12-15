@@ -123,3 +123,23 @@ export function resolveNavNodeRuntimeTarget(node: RuntimeNavigationItem): NavNod
 
   return redirect === undefined ? { kind: 'container' } : { kind: 'container', redirect }
 }
+
+/** 刷新后只接受唯一且仍可用的原引用。标题和排序变化不影响目标，父级禁用传递至子项。 */
+export function retainsNavigationReference(items: readonly RuntimeNavigationItem[], original: RuntimeNavigationItem): boolean {
+  let matches = 0
+  let retained = false
+  function visit(nodes: readonly RuntimeNavigationItem[], disabled: boolean): void {
+    for (const node of nodes) {
+      const blocked = disabled || node.disabled === true
+      if (node.id === original.id) {
+        matches++
+        retained = !blocked && !node.refBroken && node.itemKind === 'ref'
+          && node.refId === original.refId && node.refProjectId === original.refProjectId
+          && node.refPath === original.refPath && node.path === original.path
+      }
+      if (node.children) visit(node.children, blocked)
+    }
+  }
+  visit(items, false)
+  return matches === 1 && retained
+}

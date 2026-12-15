@@ -1,4 +1,5 @@
 import {expect, it} from 'vitest'
+import {DataViewFilter} from '@spark-appworks/spark-data'
 import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
 import {activeApi, DataSpaceFixtureHttpClient} from './runtime-api.fixture'
 
@@ -54,6 +55,9 @@ class TicketHttp extends DataSpaceFixtureHttpClient {
     expect(config.data).toMatchObject([{TableName: model.metaName, CrudModel: {Added: [], Deleted: [],
       Changed: [{rowid: 'K', assignee: 'worker', lingma_sys_key: 'fixture-b'}]}}])
     this.assigned = true
+    this.saveStarted?.()
+    await this.saveGate
+    if (this.saveError) throw this.saveError
     return this.response({maplistedit: [{orders: [{rowid: 'K', assignee: 'worker'}]}]})
   }
 
@@ -80,8 +84,7 @@ it('isolates same-key work orders across a tenant switch and a late first-tenant
   try {
     await Promise.race([started, late.then(() => {throw Error('expected pending query')})])
     http.queryGate = undefined
-    api.session.save({...first, identity: {...first.identity, enterpriseId: 'B', enterpriseShortName: 'second'},
-      enterprise: {...first.enterprise, id: 'B', shortName: 'second', name: 'B', code: 'B', shortCode: 'B'}})
+    enterSecondTenant(api)
     await expect(runtime.save(original)).rejects.toThrow('SPARK_SAVE_CONTEXT_OWNER')
     expect(http.saveRequests).toHaveLength(0)
     const b = await runtime.query(model)
@@ -100,4 +103,48 @@ it('isolates same-key work orders across a tenant switch and a late first-tenant
     expect(http.saveRequests).toHaveLength(1)
     expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', 'test', 'second', 'second', 'test'])
   } finally {release(); await late}
+})
+
+function enterSecondTenant(api: ReturnType<typeof activeApi>, actor?: string) {
+  const first = api.session.get()!
+  api.session.save({...first, identity: {...first.identity, userId: actor ?? first.identity.userId,
+    enterpriseId: 'B', enterpriseShortName: 'second'},
+    enterprise: {...first.enterprise, id: 'B', shortName: 'second', name: 'B', code: 'B', shortCode: 'B'}})
+}
+
+it.each(['late', 'lost'])('keeps a %s dispatch receipt out of the next tenant and never replays it', async outcome => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  const first = api.session.get()!
+  const runtime = api.dataSpace.runtime
+  enterSecondTenant(api)
+  const exact = {filter: DataViewFilter.condition({field: 'rowid', operator: 'eq', value: 'K'})}
+  const context = await runtime.query(model, exact)
+  const command = {changes: [{identity: model, context, changes: {changed: [{rowid: 'K', assignee: 'worker'}]}}]}
+  let release = () => {}
+  http.saveGate = new Promise<void>(resolve => {release = resolve})
+  const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+  if (outcome === 'lost') http.saveError = new Error('fixture response lost after acceptance')
+  const pending = Promise.allSettled([runtime.save(command)])
+  try {
+    await Promise.race([started, pending.then(() => {throw Error('expected dispatch')})])
+    api.session.save(first)
+    const a = await runtime.query(model, exact)
+    expect(a.rows).toEqual([{rowid: 'K', assignee: ''}])
+    release()
+    expect((await pending)[0]).toMatchObject({status: 'rejected', reason: {name: 'DataSpaceSaveUnconfirmedError'}})
+    await expect(runtime.verifyPendingSave(command)).rejects.toThrow('SPARK_SAVE_CONTEXT_OWNER')
+    expect(a.rows).toEqual([{rowid: 'K', assignee: ''}])
+    expect(http.queryRequests).toHaveLength(2)
+    const receiver = activeApi(http)
+    enterSecondTenant(receiver, 'worker')
+    const received = await receiver.dataSpace.runtime.query(model, exact)
+    expect(received.rows).toEqual([{rowid: 'K', assignee: 'worker'}])
+    expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['second', 'test', 'second'])
+    for (const request of http.queryRequests) {
+      expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: 'rowid',
+        Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'K'}}}]})
+    }
+    expect(http.saveRequests).toHaveLength(1)
+  } finally {release(); await pending}
 })

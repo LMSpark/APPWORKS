@@ -3,7 +3,6 @@
  * 职责：运行详情页聚合刷新步骤/待办与设计只读图，不发起办理写入。
  */
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import type {FlowDesignGraphLayout} from '../flow-design-graph-projection'
@@ -36,6 +35,15 @@ function requireView(view: DataView | undefined, modelName: string): DataView {
   return view
 }
 
+// 缺页时不能用当前页推断整个节点的状态。设计图异步装配后仍须使用原查询。
+function captureHistory(view: DataView, label: string): () => void {
+  if (view.loadingError) throw view.loadingError
+  if (view.countReported === false || view.nextPageAvailable === true || view.total !== view.rows.length) {
+    throw new Error(`流程${label}查询结果不完整，请重新读取`)
+  }
+  return view.captureReadResult()
+}
+
 export type PrepareFlowRunDetailPageCommand = Readonly<{
   runtime: PageRuntime
   wfid: string
@@ -49,6 +57,7 @@ export async function prepareFlowRunDetailPage(
 ): Promise<FlowRunDetailPreparedPage> {
   const wfid = typeof command.wfid === 'string' ? command.wfid.trim() : ''
   const flowid = typeof command.flowid === 'string' ? command.flowid.trim() : ''
+  if (!wfid) throw new Error('缺少流程实例标识 wfid')
   if (!flowid) throw new Error('缺少流程模型标识 flowid')
   command.assertCurrent?.()
   if (!command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)) {
@@ -59,25 +68,41 @@ export async function prepareFlowRunDetailPage(
   const workbench = command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
   if (!workbench) throw new Error('运行详情缺少运行工作台伙伴场景')
   const stepStates = workbench.getView('AppendStepStates', 'default')
-  if (wfid) {
-    const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
-    const waitingView = requireView(workbench.getView(WAITING_MODEL, 'default'), WAITING_MODEL)
-    stepView.queryContext = {...stepView.queryContext, WFOBJID: wfid}
-    waitingView.queryContext = {...waitingView.queryContext, wfid}
-    command.assertCurrent?.()
-    await Promise.all([stepView.refresh(), waitingView.refresh(), stepStates?.refresh()])
-    command.assertCurrent?.()
-    const failed = [stepView, waitingView].find(item => item.loadingError)
-    if (failed?.loadingError) throw failed.loadingError
-  }
+  const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
+  const waitingView = requireView(workbench.getView(WAITING_MODEL, 'default'), WAITING_MODEL)
+  stepView.queryContext = {...stepView.queryContext, WFOBJID: wfid}
+  waitingView.queryContext = {...waitingView.queryContext, wfid}
+  command.assertCurrent?.()
+  await Promise.all([stepView.refresh(), waitingView.refresh(), stepStates?.refresh()])
+  command.assertCurrent?.()
+  const assertSteps = captureHistory(stepView, '步骤')
+  const assertWaiting = captureHistory(waitingView, '待办')
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
     ...(command.assertCurrent ? {assertCurrent: command.assertCurrent} : {}),
   })
   command.assertCurrent?.()
-  const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
-  const waitingView = requireView(workbench.getView(WAITING_MODEL, 'default'), WAITING_MODEL)
-  const badgeSteps = stepView.rows.filter(isRecord)
-  const badgeWaiting = waitingView.rows.filter(isRecord)
+  assertSteps()
+  assertWaiting()
+  if (stepView.queryContext['WFOBJID'] !== wfid || waitingView.queryContext['wfid'] !== wfid) {
+    throw new Error('流程运行详情查询范围已变化')
+  }
+  // 钻取沿用完整步骤视图，任一行归属不明都不能交给下游。
+  const badgeSteps = stepView.rows.map(row => {
+    if (stepView.fieldAccess(row, 'WFOBJID').read !== 'visible' || row['WFOBJID'] !== wfid) {
+      throw new Error('流程步骤与当前实例不符或不可读')
+    }
+    const visible = (field: string) => stepView.fieldAccess(row, field).read === 'visible' ? row[field] : undefined
+    return {STATUS: visible('STATUS'), SendNodeModelId: visible('SendNodeModelId'), ReceiveNodeModelId: visible('ReceiveNodeModelId')}
+  })
+  // 与步骤表的待办标记一样，节点状态只取当前实例，不能按同名节点跨实例合并。
+  const hasIdentity = (value: unknown) => typeof value === 'string' ? value.trim().length > 0
+    : typeof value === 'number' && Number.isFinite(value)
+  const badgeWaiting = waitingView.rows.filter(row => {
+    if (waitingView.fieldAccess(row, 'wfid').read !== 'visible' || !hasIdentity(row['wfid'])) throw new Error('流程待办归属不可读')
+    if (row['wfid'] !== wfid) return false
+    if (waitingView.fieldAccess(row, 'NodeID').read !== 'visible' || !hasIdentity(row['NodeID'])) throw new Error('流程待办节点不可读')
+    return true
+  })
   const badges = buildFlowRunGraphNodeBadges(badgeSteps, badgeWaiting)
   const designSet = command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
   const nodeView = requireView(designSet?.getView('WFM_FLOW_NODE', 'default'), 'WFM_FLOW_NODE')

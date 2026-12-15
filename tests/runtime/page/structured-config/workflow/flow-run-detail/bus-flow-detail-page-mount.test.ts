@@ -46,6 +46,7 @@ it.each([
   {name: 'business detail', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'empty'},
   {name: 'business detail with forms', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'valid'},
   {name: 'business detail with mismatched form', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'foreign'},
+  {name: 'runtime detail with missing steps', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: 'partial'},
   {name: 'runtime detail', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false},
   {name: 'runtime detail with state dictionary denied', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: true},
   {name: 'workflow run', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false},
@@ -90,6 +91,7 @@ it.each([
   const step = {rowid: 'S1', WFOBJID: 'WF-1', StepState: '0', description: '待处理的正式步骤',
     STARTTIME: '2026-11-26 08:00:00', ReceiveNodeModelId: 'N1', SendNodeModelId: 'N2'}
   bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, {...step, rowid: 'S2', description: '仅另一实例待办'}])
+  if (formMode === 'partial') vi.spyOn(workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'countReported', 'get').mockReturnValue(false)
   bind(workbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
   bind(workbench, 'WFOBJ_FLOW', instance)
   const scenarios = new Map([[FLOW_MONITOR_SCENARIO_ID, monitor], [FLOW_DESIGN_SCENARIO_ID, design], [FLOW_WORKBENCH_SCENARIO_ID, workbench]])
@@ -122,6 +124,11 @@ it.each([
     if (runtimeDetail) expect(reads.get('Dict_state')).toEqual({})
     expect(wrapper.getComponent(SparkPageRenderer).props('pageRuntime')?.call.viewInputs).toEqual({[viewKey]:expected})
     if (runtimeDetail) {
+      if (formMode === 'partial') {
+        expect(wrapper.text()).toContain('步骤查询结果不完整')
+        expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)
+        return
+      }
       const pageRoot = wrapper.get('.spark-page-container')
       const instanceId = pageRoot.attributes('data-page')
       expect(instanceId).toBeTruthy()

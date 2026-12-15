@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-15 第 554 批（01-04-01-02，本地）。[流程运行图](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L39)要求实例键和模型键，步骤与待办分别核对总数、是否还有下一页及原查询。设计图返回后重核两次查询与参数。[节点状态](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L90)只取本实例可读证据，外实例步骤阻断钻取，其他实例的同节点待办不覆盖本实例状态。[字段反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-runtime.test.ts#L69)和[详情页缺页提示](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L49)已本地验证。仍需核原摘要与运行图、办理目标一致。G-12 的日志搜索、TraceId 链路及队列分别待服务方提供正式场景、授权节点、读取合同和计数或采样证据，按 AT-16 分项复验，不能以流程图签收。
+
 2026-12-15 第 553 批（01-04-01-01，本地）。[平台读取](../../packages/spark-app/src/router/platform-navigation-session.ts#L23)观察到入口停用后，结束对全部旧读取的等待。应用导航仍按原次选择、登记顺序和登录范围校验后提交。[平台请求尚未返回](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L243)时应用可先装载，旧请求迟到失败不触发公开导航回退。入口仍有效时错误继续上报。[重叠请求](../../packages/spark-app/src/tests/router/dynamic-auth-fallback.test.ts#L90)中任一发现停用即撤回原登记，重新启用后新读取独立。未中止底层网络请求，非响应式开关仍需一次访问或请求结束才能观察停用。
 
 2026-12-15 第 552 批（01-04-01-01，本地）。[平台导航](../../packages/spark-app/src/router/platform-navigation-session.ts#L23)对响应式入口分别监听读取与登记期间的停用。[首读中停用再启用](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L224)丢弃旧平台树，应用导航仍提交。[已开平台页](../../tests/runtime/page/runtime/system-page-identity-tabs.test.ts#L416)停用后撤回页面及标签，重新登记再开使用新实例。[非响应式开关](../../packages/spark-app/src/tests/router/dynamic-auth-fallback.test.ts#L108)在访问时复核，拒绝旧平台实例、菜单和系统页直链，保留同名应用页。两次读取之间未被观察到的开关变化仍需宿主通知。此处验证系统页宿主开关，不证明个人平台授权或服务端撤权。

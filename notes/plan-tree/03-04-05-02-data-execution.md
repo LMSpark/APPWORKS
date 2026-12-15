@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 508 批（03-04-05-02，本地）。[冷启动](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L190)经发布清单、场景加载、模型装配和 DataView 查询。仅改接口或分页时旧文件引用拒绝加载。工作计划改址或删除后内嵌快照仍按原地址、超时、固定参数及当前应用头查询，核原回执策略装配及结果行。当前用户失去空间访问权时无额外业务查询。元数据与传输为模拟，未验证实服写入。
+
 2026-12-15 第 507 批（03-04-05-02，本地）。[页面设计器交付预检](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1366)在修改更新地址、单改超时、删除新增接口、旧计划缺原回执策略时均拒绝保存，无工作文件、快照及发布指针写入。超时一致时保存一次并读回指针。使用模拟文件及计划装配，未验证线上发布。
 
 2026-12-15 第 506 批（03-04-05-02，本地）。[正式模型绑定](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L631)按模型 ID 与注册名收集表级接口和策略，拒绝同模型别名冲突。[计划解析](../../packages/spark-data/src/runtime-data-set-plan/parser.ts#L80)复用正式表校验，[装配](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L326)逐实例复制接口。保留查询、新增、修改、删除端点，超时、零重试、提交校验和原请求核验。[发布预检](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L867)拒绝不一致或非法配置。[模拟传输对照](../../tests/runtime/data-space/metadata/submit.test.ts#L523)核直接装配和计划装配的查询及更新请求地址、方法、请求头、固定参数、超时和更新内容。旧计划无这些字段时沿用默认值，需升级运行端后重新生成发布，未操作实服。

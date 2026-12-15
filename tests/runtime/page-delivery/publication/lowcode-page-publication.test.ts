@@ -192,9 +192,14 @@ describe('lowcode page publication resolver', () => {
     saveExecutionScope(projectId)
     const model = {rowid: 'MODEL', Name: 'Orders', MetaName: 'orders_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
     const fields = [{rowid: 'FIELD', dataModelId: 'MODEL', type: 'dataModel', Name: 'id', FieldType: 'varchar', IsOutput: 1, IsPKey: 1}]
-    const buildPlan = (pageSize: number) => buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
+    const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({status: 200, statusText: 'OK', headers: {}, data: {
+      Code: 200, Result: {primaryKeyField: 'id', allowAdd: false, data: {Items: [{id: 'A'}], Count: 1}},
+    }})
+    const policy = {timeout: 4600, retryCount: 0, requireOriginalReceipt: true}
+    const buildPlan = (pageSize: number, url = '/api/orders/released') => buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
       models: [model], fields, relations: [], scenarioConfig: {scenarioId, tables: {Orders: {
         modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {pageSize}},
+        api: {list: {url, params: {scope: [0, false]}}}, crudConfig: policy,
       }}}})
     const original = buildPlan(5)
     const working = vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(original)
@@ -220,10 +225,24 @@ describe('lowcode page publication resolver', () => {
       if (!dataset) throw Error('Missing released Dataset proof')
       const result = await runtimeSpace.loadLowcodeRuntimeScenario({projectId, scenarioId, dataset,
         source: {mode: 'published', sourceRevision: parsed.sourceRevision, publicationRef: 'r=1;s=1;t=1;m=1', scenarioIds: [scenarioId]}})
-      try {return result.getView('Orders')?.pageSize} finally {result.destroy()}
+      try {
+        const view = result.getView('Orders')
+        if (!view) throw Error('Missing released Orders view')
+        expect(result.getTable('Orders')?.crudConfig).toEqual(policy)
+        const previous = query.mock.calls.length
+        await view.loadFromServer()
+        expect(query).toHaveBeenCalledTimes(previous + 1)
+        expect(query.mock.calls[previous]?.[0]).toMatchObject({
+          url: '/api/orders/released', timeout: 4600, headers: {'X-AppId': projectId}, params: {scope: [0, false]},
+        })
+        expect(view.rows[0]).toMatchObject({id: 'A'})
+        return view.pageSize
+      } finally {result.destroy()}
     }
     await expect(coldOpen(legacy)).resolves.toBe(5)
     working.mockResolvedValue(buildPlan(30))
+    await expect(coldOpen(legacy)).rejects.toThrow('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT')
+    working.mockResolvedValue(buildPlan(5, '/api/orders/working'))
     await expect(coldOpen(legacy)).rejects.toThrow('PAGE_PUBLICATION_DATASET_PROOF_CONFLICT')
     working.mockClear()
     await expect(coldOpen(released)).resolves.toBe(5)
@@ -231,6 +250,7 @@ describe('lowcode page publication resolver', () => {
     await expect(coldOpen(released)).resolves.toBe(5)
     space.mockRejectedValueOnce(new LowcodeApiError(403, 'current user denied'))
     await expect(coldOpen(released)).rejects.toThrow('current user denied')
+    expect(query).toHaveBeenCalledTimes(3)
     expect(working).not.toHaveBeenCalled()
     const snapshot = released.dataset?.[0]
     if (!snapshot) throw Error('Missing Dataset snapshot')

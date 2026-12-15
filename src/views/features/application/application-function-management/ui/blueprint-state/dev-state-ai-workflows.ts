@@ -485,6 +485,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   }
 
   // 同一项目、同一附件重开后仍是不同的会话。
+  let matchesOpenedPlan: (() => boolean) | undefined
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
   const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'>>()
@@ -500,7 +501,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   function openProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
-    const material = options.currentEditor.value.project.readProjectPlanningInput()
+    const workspace = options.currentEditor.value
+    const project = workspace.project
+    const revision = project.revision
+    const scope = options.currentScopeKey()
+    const ownerGeneration = options.ownerSession.generation
+    matchesOpenedPlan = () => options.currentEditor.value === workspace && workspace.project === project &&
+      project.revision === revision && options.currentScopeKey() === scope && options.ownerSession.generation === ownerGeneration
+    const material = project.readProjectPlanningInput()
     planningFeedback.value = undefined
     planningRequirement.value = material.requirement
     options.projectPlanningAttachmentRef.value = material.planningAttachmentRef ?? ''
@@ -509,6 +517,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   function closeProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
+    matchesOpenedPlan = undefined
     options.projectPlanningDocumentImportDialogVisible.value = false
     if (planningFeedback.value?.type !== 'success') planningFeedback.value = undefined
     options.projectPlanningDocumentFileName.value = ''
@@ -567,6 +576,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     if (hasActiveWorkflow() ||
       options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
     if (!canStartPlanning()) return
+    if (!matchesOpenedPlan?.()) {
+      reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning')
+      return
+    }
     const workspace = options.currentEditor.value
     const scope = options.currentScopeKey()
     const dialog = planningDialogRevision.value

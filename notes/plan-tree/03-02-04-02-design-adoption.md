@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-16 第 599 批（03-02-04-02-06，本地）。[打开策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L504)时固定工作区、项目对象、蓝图修订、执行域和 owner 会话代次。[启动前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L579)如有变化须重新打开确认，需求正文和附件引用继续单独核对。[工单反例](../../tests/app/dev/dev-state-project-planning.test.ts#L276)在确认前手工新增模块，原窗口零调用，保留模块，重开后仅发起一次策划。此检查不授予创建、维护或查看权，未证明实服个人授权或附件正文版本。
+
 2026-12-16 第 598 批（03-02-04-02-05，本地）。[发布指针精确读回](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L427)后，蓝图树刷新异常只提示刷新失败，保留已确认结果和各文件的人工决定，继续尝试刷新菜单。[拒绝后人工发布相同正文](../../tests/app/dev/page-publication-ai-review.ts#L230)仍标拒绝，核对一次提交、清单版本和正文摘要。运行入口另测，未证明同一次发布由实服新实例独立消费。
 
 2026-12-16 第 597 批（03-02-04-02-04，本地）。[工作台与 AI 共用的 Worker 客户端](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L67)在首次清单失败后允许显式刷新重试。刷新排队即[撤下旧查询](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L82)，新请求等待本次目录可用。刷新失败不回落旧目录。[消息通道验证](../../packages/spark-ai/src/tests/class-model/worker-knowledge-refresh.test.ts#L32)覆盖初始化失败、查询和三类指南迟到、失败后连续刷新。正式生成后通过本地 Comlink 和 Worker 处理器模拟首次离线，显式刷新读取清单和 LoggerApi 分片，取得 debug 方法指南。未验浏览器实服或同 URL 下服务端混版。

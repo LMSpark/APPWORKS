@@ -213,7 +213,7 @@ describe('项目策划附件与人工采纳', () => {
     } finally { runner.mockRestore(); scope.stop() }
   })
 
-  it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
+  it.each(['attachmentBefore', 'attachmentSaved', 'attachmentPending', 'textOnly', 'acceptPlan', 'rejectPlan', 'requirementChanged', 'savedAfterChange', 'unsavedAfterChange', 'treeChanged', 'beforeStart', 'unbound', 'pageBusy', 'doubleClick', 'reopen', 'disposed', 'saved'])('keeps attachment planning tied to one dialog and receipt (%s)', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
@@ -273,6 +273,15 @@ describe('项目策划附件与人工采纳', () => {
       const project = getAppProjectBlueprintWorkspace({ projectId: 'APP-A' }).project
       project.replaceProjectInfo(mode === 'textOnly' ? { description: '仅按工单需求策划' } : { planningAttachmentRef: 'original.docx' })
       state.openProjectPlanningDocumentImportDialog()
+      if (mode === 'beforeStart') {
+        project.addRootModule(() => 'manual-module')
+        await state.runProjectPlanningDocumentImportAi()
+        expect(state.planningFeedback.value?.text).toContain('蓝图版本已变化')
+        expect(runner).not.toHaveBeenCalled()
+        expect(project.findNodeById('manual-module')).toBeTruthy()
+        state.closeProjectPlanningDocumentImportDialog()
+        state.openProjectPlanningDocumentImportDialog()
+      }
       if (mode === 'pageBusy') state.pageDesignAiRunning.value = true
       if (mode === 'unbound') state.projectPlanningAttachmentRef.value = 'other.docx'
       const run = state.runProjectPlanningDocumentImportAi()

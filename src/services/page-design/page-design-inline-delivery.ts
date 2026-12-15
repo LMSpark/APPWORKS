@@ -138,14 +138,14 @@ function createPageDesignDeliveryPort(
             dispatched.add(name)
             const outcome = await savePageFile(call)
             const receipt = outcome?.call === call ? outcome.receipt : undefined
-            const item = receipt?.viewResults[0]
-            if (receipt?.viewCount !== 1 || receipt.viewResults.length !== 1 || item?.tableName !== 'ProjectToolFile'
-              || item.viewId !== pageFileResourceViewId(pageId, name) || item.failedCount !== 0 || item.failedEditingRows !== 0 || item.deletedCount !== 0
-              || item.createdCount + item.savedCount !== 1 || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
-              || receipt.deletedCount !== 0 || receipt.createdCount + receipt.savedCount !== 1
+            // 已调用保存的文件即使编辑态已清除，也必须独立核对原次汇总和唯一分项。
+            const expectedView = pageFileResourceViewId(pageId, name)
+            if (!receipt
+              || !matchesFileReceipt(receipt, expectedView)
               || (!page.isFileDirty(name) && page.getFileText(name) !== text)) {
               throw new Error(`PAGE_DESIGN_FILE_RECEIPT: ${name} 缺少本次文件保存分项`)
             }
+            // 仅后续处理失败时，已核对的本次保存仍成立。
             if (receipt.followUpError) fileFollowUpErrors.push(`${name} 已确认保存，后续处理失败：${receipt.followUpError.message}`)
           })
         }
@@ -290,4 +290,18 @@ function createFilteredPageFileArtifacts(
 
 function readDirtyPageFileNames(editor: ProjectWorkspace): PageToolFileName[] {
   return [...new Set(editor.project.readDirtyProjection().dirtyFiles)]
+}
+
+/** 一份工作文件只允许一次新增或更新。汇总、视图及行失败明细互相矛盾时保留原次待核。 */
+function matchesFileReceipt(receipt: DataSetSaveChangesResult, expectedView: string): boolean {
+  const item = receipt.viewResults[0]
+  if (receipt.viewCount !== 1 || receipt.viewResults.length !== 1 ||
+      item?.tableName !== 'ProjectToolFile' || item.viewId !== expectedView) return false
+  const singleWrite = (item.createdCount === 1 && item.savedCount === 0) ||
+    (item.createdCount === 0 && item.savedCount === 1)
+  return singleWrite && receipt.createdCount === item.createdCount && receipt.savedCount === item.savedCount &&
+    receipt.deletedCount === 0 && item.deletedCount === 0 &&
+    receipt.appliedEditingRows === item.appliedEditingRows && (item.appliedEditingRows === 0 || item.appliedEditingRows === 1) &&
+    receipt.failedEditingRows === 0 && item.failedEditingRows === 0 && receipt.failedCount === 0 && item.failedCount === 0 &&
+    receipt.failedViews.length === 0 && item.failedIds.length === 0 && Object.keys(item.failedErrors).length === 0
 }

@@ -806,3 +806,34 @@ describe('pageDesign inline delivery',()=>{
     } finally {reopened.dispose(); owner.dispose()}
   })
 })
+
+it.each(['view', 'row', 'error', 'operation', 'editing', 'counts'])('keeps contradictory file receipts unresolved (%s)', async mode => {
+  const owner = createFileOwner()
+  try {
+    await owner.bind('script.js')
+    owner.page.setFileText('script.js', 'submitted')
+    const result = await createPageDesignInlineDeliveryPort({autoSave:true}).save({
+      editor:owner.workspace, pageId:'PAGE', requestId:'original',
+      savePageFile:async call => {
+        const outcome = await owner.savePageFile(call)
+        if (!outcome) throw new Error('missing file receipt')
+        const receipt = outcome.receipt
+        const item = receipt.viewResults[0]!
+        if (mode === 'view') receipt.failedViews.push({tableName:item.tableName, viewId:item.viewId})
+        if (mode === 'row') item.failedIds.push('original-row')
+        if (mode === 'error') item.failedErrors['original-row'] = 'failed'
+        if (mode === 'operation') { receipt.createdCount = 1; receipt.savedCount = 0 }
+        if (mode === 'editing') receipt.appliedEditingRows++
+        if (mode === 'counts') { item.createdCount = -1; item.savedCount = 2 }
+        return outcome
+      },
+    })
+    expect(result).toMatchObject({status:'failed', fileSettlement:{
+      confirmed:[], unresolved:['script.js'], notDispatched:[],
+    }})
+    expect(result.message).toContain('PAGE_DESIGN_FILE_RECEIPT')
+    expect(result.message).toContain('原请求 original')
+    expect(owner.uploads).toHaveBeenCalledOnce()
+    expect(owner.files.get('APP/PAGE/script.js')).toBe('submitted')
+  } finally { owner.dispose() }
+})

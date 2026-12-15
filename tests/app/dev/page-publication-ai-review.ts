@@ -163,6 +163,10 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       requestId:'review-1', fileName:'script.js', decision, requestHash:await sha256('request'),
       candidateHash:decision === 'reject' ? replacementHash : originalHash,
       decidedHash:decision === 'modified' ? replacementHash : originalHash,
+    }, {
+      requestId:'review-rule', fileName:'rule.json', decision:'modified', requestHash:await sha256('rule'),
+      candidateHash:await sha256('invalid'), decidedHash:await sha256('[]'),
+      validation:{version:'page-tool-reference/v4', candidate:'失败', decided:'通过'},
     }]})
     const review = vi.spyOn(state.pageAiReview, 'value', 'get')
     const pending = vi.spyOn(state, 'hasUnresolvedPageAiFiles')
@@ -216,6 +220,8 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(pointer).toMatchObject({script:version, manifest:version})
       expect(decisions).toHaveBeenCalledWith('orders-page-node','orders-page')
       expect(status()).toContain(`发布对照 review-1 · script.js v${version} · 清单 v${version}`)
+      expect(status()).toContain('规则引用 page-tool-reference/v4 · 原候选失败 · 决定稿通过')
+      expect(status()).toContain('无规则引用检查记录 · 生成与决定阶段运行验证未执行')
       if (decision === 'modified') expect(status()).toContain('人工修改 · 发布正文与决定稿一致')
       else if (decision === 'reject') {
         expect(status()).toContain('拒绝候选 · 发布正文与决定稿不同')

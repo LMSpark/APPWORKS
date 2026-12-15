@@ -1032,7 +1032,13 @@ describe('DevState 页面文件闭环', () => {
             expect(file.undo()).toBe(true)
           }
           review.decide('accept')
-          if (mode.endsWith('Stable') || mode === 'sceneMissing') expect(tool.getFileText('rule.json')).toBe(proposal)
+          if (mode.endsWith('Stable') || mode === 'sceneMissing') {
+            expect(tool.getFileText('rule.json')).toBe(proposal)
+            const [record] = await state.capturePageAiDecisions('demo-node','demo').read()
+            expect(record).toMatchObject({ requestId:'review-rule', validation: {
+              version:'page-tool-reference/v4', candidate:mode === 'sceneMissing' ? '待核' : '通过', decided:'通过',
+            } })
+          }
           else {
             expect(state.pageAiReview.value[0]).toBe(review)
             expect(tool.getFileText('rule.json')).toBe('[]')
@@ -1114,6 +1120,10 @@ describe('DevState 页面文件闭环', () => {
       await state.saveAll()
       expect(pageFiles.upload).toHaveBeenCalledOnce()
       expect(pageFiles.files.get('demo/rule.json')).toBe(corrected)
+      if (mode === 'revertedCandidate') {
+        const [record] = await state.capturePageAiDecisions('demo-node','demo').read()
+        expect(record).toMatchObject({decision:'modified', validation:{candidate:'失败', decided:'通过'}})
+      }
     } finally { scope.stop() }
   })
 

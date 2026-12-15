@@ -116,8 +116,8 @@ export type PageDesignAiRunResult = {
   requestId: string
   scenarioId?: string
   delivery: AiDeliveryResult
-    /** saw Tool Call 字段。 */
-sawToolCall: boolean
+  ruleCheck: Readonly<{version: string; candidate: '未执行' | '通过' | '待核' | '失败'}>
+  sawToolCall: boolean
     /** files 字段。 */
 files: ProjectActivePageProjection
     /** dirty File Names 字段。 */
@@ -242,7 +242,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     ...(command.allowedOperations === undefined ? {} : { allowedOperations: command.allowedOperations }),
     ...(command.deliverySaveFileNames === undefined ? {} : { deliverySaveFileNames: command.deliverySaveFileNames }),
   })
-
+  let candidateCheck: PageDesignAiRunResult['ruleCheck']['candidate'] = '未执行'
   let ruleFailure: Error | undefined
   let ruleValidation = '规则引用检查未执行'
   const missingScenes = new Set<string>()
@@ -295,10 +295,12 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
             return config
           },
         })
+        candidateCheck = missingScenes.size ? '待核' : '通过'
         ruleValidation = missingScenes.size ? `规则引用检查未完成，待核场景：${[...missingScenes].join('、')}` : '规则引用检查通过'
       } catch (error) {
         if (inEditor) throw error
         // 脱离工作稿的候选不会自动保存。保留拒绝和人工修正，不放行原规则。
+        candidateCheck = '失败'
         ruleFailure = error instanceof Error ? error : new Error(String(error))
         ruleValidation = `规则引用检查失败：${ruleFailure.message}`
       }
@@ -350,6 +352,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     return {
       definitionSource,
       ruleValidation,
+      ruleCheck: Object.freeze({ version: PAGE_TOOL_REFERENCE_CHECK_VERSION, candidate: candidateCheck }),
       assertReviewTarget(name, decision) {
         assertReviewTarget()
         if (decision === 'accept' && name === 'rule.json' && ruleFailure) throw ruleFailure

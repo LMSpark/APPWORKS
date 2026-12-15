@@ -44,8 +44,8 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   },
 }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-entry',()=>({
-  activateLowcodeApplication: async (projectId:string,_signal:AbortSignal,beforeCommit:()=>void) => {
-    beforeCommit()
+  activateLowcodeApplication: async (projectId:string,_signal:AbortSignal,beforeCommit: (target: {id: string; appType: string}) => void | Promise<void>) => {
+    await beforeCommit({id: projectId, appType: '4'})
     state.selected=projectId
     const original=++state.generation
     return {assertCurrent(){if(state.generation!==original||state.selected!==projectId)throw Error('Fixture selected application changed')}}

@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 468 批（本地）。[应用选择](../../src/services/project/navigation/project-navigation-guard.ts#L598)以正式目录可读的停用值拒绝目标，先于关系复核和会话提交。[四入口复验](../../tests/app/services/project/application-switch.test.ts#L453)核默认应用退回目录，目录显式选择、业务关系入口和跨应用直达保持原应用与原路径。此项不裁定已开页面处置或状态不可读时的业务许可。
+
 2026-12-15 第 467 批（本地）。[应用目录](../../src/views/app/AppList.vue#L121)从装配开始沿用原登录范围。若两企业都有同键应用，装配后换企业不能用旧场景发起查询。[切换与重试](../../tests/app/views/app/app-list-dataview.test.ts#L156)核旧查询零派发、新企业重新装配和读取。目录可见仅供发现，正式启用另核[适用版本与各数据宿主](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)。
 
 2026-12-14 第 366 批（02-02-02，本地验证）。[直授确认后](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L404)按企业和应用独立重查关系，保留原查询范围。[新增](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L48)须完整空结果及新增许可，[恢复](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L61)须唯一原键、未生效且可写。[六类冲突及两个对照](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1314)验证冲突不提交、不留编辑，正常办理各一次。跨企业实服唯一性及并发控制另验。

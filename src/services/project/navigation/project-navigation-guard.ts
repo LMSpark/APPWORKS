@@ -8,7 +8,7 @@ import { getDynamicRouter, getNavHomePath, SYSTEM_PAGE_NAVIGATION_ID_QUERY, type
 import { isNavigationFailure, NavigationFailureType, START_LOCATION, type NavigationFailure, type RouteLocationNormalized, type NavigationGuardReturn, type RouteLocationPathRaw, type RouteLocationRaw, type Router } from 'vue-router'
 import { hasLowcodeSession, lowcodeApi, readLowcodePrincipal } from '@/platform-adapters/lowcode-http'
 import { activateLowcodeApplication, enterLowcodeApplicationCatalog } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
+import { getDefaultApplicationStatusIssue, STOPPED_APPLICATION_STATUS } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import type { BusinessHomeCandidate } from '@/platform-adapters/application-access/lowcode-navigation'
 import {
   APPLICATION_CATALOG_PROJECT_ID,
@@ -594,6 +594,8 @@ export class ProjectNavigationGuard {
     if (projectId === APPLICATION_CATALOG_PROJECT_ID) return enterLowcodeApplicationCatalog()
     return activateLowcodeApplication(projectId, intent.signal, application => {
       assertSelection()
+      // 已停用的目标不能通过显式入口或关系复核重新选中。默认入口保留专用恢复提示。
+      if (!intent.verifyConfiguredDefault && application.appType === STOPPED_APPLICATION_STATUS) throw Error('目标应用已停用')
       if (intent.verifyRelation) return intent.verifyRelation().then(assertSelection)
       if (!intent.verifyConfiguredDefault) return
       const issue = getDefaultApplicationStatusIssue(application)

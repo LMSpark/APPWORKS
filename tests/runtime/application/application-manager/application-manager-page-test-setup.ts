@@ -62,10 +62,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   readLowcodePrincipal: () => ({applicationId: entryState.selected}),
 }))
 vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () => ({
-  activateLowcodeApplication: async (project: string, signal: AbortSignal, beforeCommit: () => void) => {
+  activateLowcodeApplication: async (project: string, signal: AbortSignal, beforeCommit: (target: {id: string; appType: string}) => void | Promise<void>) => {
     if (project === 'APP-1') await entryState.pendingActivation?.()
     signal.throwIfAborted()
-    beforeCommit()
+    await beforeCommit({id: project, appType: '4'})
     entryState.selected = project
     return {assertCurrent() {if (entryState.selected !== project) throw new Error('原项目已失效')}}
   },

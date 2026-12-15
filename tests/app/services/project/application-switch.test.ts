@@ -7,7 +7,7 @@ import { createDynamicRouter } from '../../../../packages/spark-app/src/router/d
 import { setDynamicRouter } from '../../../../packages/spark-app/src/navigation/nav-access'
 import { NAVIGATION_ACTION_REGISTRY_KEY, type NavigationActionRegistry } from '../../../../packages/spark-app/src/navigation/action-registry'
 import { activateLowcodeApplication } from '@/platform-adapters/application-access/lowcode-application-entry'
-import { ProjectNavigationGuard } from '@/services/project/navigation/project-navigation-guard'
+import { ProjectNavigationGuard, pushApplicationHome, pushApplicationBusinessHome, replaceEnterpriseDefaultApplication } from '@/services/project/navigation/project-navigation-guard'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
 import AppList from '@/views/app/AppList.vue'
@@ -448,4 +448,29 @@ it('isolated navigation recovery sends real platform and home toolbar actions th
   expect(reopened?.instanceId).toEqual(expect.any(String))
   expect(reopened?.instanceId).not.toBe(catalogInstance.instanceId)
   expect(messagesOf(messages, 'error')).toEqual([])
+})
+
+it.each(['default', 'directory', 'relation', 'direct'])('rejects stopped applications before selection via %s', async mode => {
+  const {router, reportRecovery, guard} = await mountMixedNavigation(false)
+  guard.installRouteSubmission()
+  const origin = router.currentRoute.value.fullPath
+  const committed = vi.fn()
+  const verifyRelation = vi.fn(async () => undefined)
+  vi.mocked(activateLowcodeApplication).mockImplementationOnce(async (id, _signal, beforeCommit) => {
+    await beforeCommit?.({id, appType: '6'})
+    committed()
+    throw Error('意外提交已停用应用')
+  })
+  const opening = mode === 'default' ? replaceEnterpriseDefaultApplication(router, 'APP-B', () => undefined)
+    : mode === 'directory' ? pushApplicationHome(router, 'APP-B', () => undefined)
+    : mode === 'relation' ? pushApplicationBusinessHome(router, 'APP-B', {assertSourceCurrent: () => undefined, verifyRelation})
+    : router.push('/apps/APP-B/dashboard')
+  if (mode === 'default') {
+    await opening
+    expect(reportRecovery).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({message:'企业默认应用已停用'}))
+  } else await expect(opening).rejects.toThrow('已停用')
+  expect(committed).not.toHaveBeenCalled()
+  expect(verifyRelation).not.toHaveBeenCalled()
+  expect(lowcodeState.applicationId).toBe(mode === 'default' ? null : 'old')
+  expect(router.currentRoute.value.fullPath).toBe(mode === 'default' ? '/apps/homepage/app-list' : origin)
 })

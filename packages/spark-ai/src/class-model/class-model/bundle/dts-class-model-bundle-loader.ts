@@ -4,6 +4,7 @@
  * 边界：只服务 .d.ts => JSON => guide 的知识索引链路，不直接执行业务页面逻辑。
  * AI用途：当需要判断 DtsTypeDeclarationModel 在 class-model/class-model/dts-class-model-bundle-loader 这一段如何生成、加载或投影时，用本模块定位职责。
  */
+import {parseModelJsonSchemaRef} from '../schema/model-json-schema-ref'
 import type { JsonSchema } from '@spark-appworks/spark-json-document'
 import type {
   DtsTypeDeclarationModel,
@@ -61,6 +62,8 @@ export class DtsClassModelBundleLoader {
   private manifestPromise: Promise<DtsClassModelBundleManifest> | undefined
   private readonly filePromises = new Map<string, Promise<DtsFileProjectionDocument>>()
   private readonly loadedModels = new Map<string, DtsTypeDeclarationModel>()
+  /** 同分片私有声明不会出现在清单索引，只能沿该分片的本地引用继续查找。 */
+  private readonly shardModels = new WeakMap<DtsTypeDeclarationModel, DtsFileProjectionDocument['models']>()
   private readonly loadedFilePaths = new Set<string>()
   private readonly fetchJson: (url: string) => Promise<unknown>
 
@@ -143,6 +146,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
       // 已登记模型只取清单指定的分片。保留未登记的私有声明供运行时解析局部引用。
       const owner = manifest.classIndex[className]
       if (owner && (owner.sourcePath !== sourcePath || owner.file !== entry.file)) continue
+      this.shardModels.set(model, projection.models)
       if (!this.loadedModels.has(className)) this.loadedModels.set(className, model)
     }
     return projection
@@ -164,7 +168,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
       reachable.push(className)
       const model = await this.ensureClassName(className)
       this.assertCurrent(generation)
-      for (const linked of listLinkedClassNames(manifest, model)) {
+      for (const linked of listLinkedClassNames(manifest, model, this.shardModels.get(model))) {
         if (!visited.has(linked)) queue.push(linked)
       }
     }
@@ -236,9 +240,12 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
   }
 }
 
-function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsTypeDeclarationModel): readonly string[] {
+type SchemaSource = Readonly<{manifest: DtsClassModelBundleManifest; local: DtsFileProjectionDocument['models'] | undefined}>
+
+function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsTypeDeclarationModel, local: SchemaSource['local']): readonly string[] {
+  const source = {manifest, local}
   const linked = new Set<string>()
-  collectFromSchema(manifest, linked, model.jsonSchema)
+  collectFromSchema(source, linked, model.jsonSchema)
   const constructorMeta = declarationConstructor(model)
   if (constructorMeta !== undefined) {
     collectFromTypeText(manifest, linked, constructorMeta.signatureText)
@@ -247,21 +254,21 @@ function listLinkedClassNames(manifest: DtsClassModelBundleManifest, model: DtsT
     }
     if (constructorMeta.paramsSchema !== undefined) {
       for (const schema of Object.values(constructorMeta.paramsSchema.properties ?? {})) {
-        collectFromSchema(manifest, linked, schema)
+        collectFromSchema(source, linked, schema)
       }
     }
   }
-  for (const attribute of declarationAttributes(model)) collectFromSchema(manifest, linked, attribute.schema ?? true)
+  for (const attribute of declarationAttributes(model)) collectFromSchema(source, linked, attribute.schema ?? true)
   for (const method of declarationMethods(model)) {
     collectFromTypeText(manifest, linked, method.signatureText)
     for (const parameter of method.parameters ?? []) {
       collectFromDtsType(manifest, linked, parameter.type)
     }
     collectFromDtsType(manifest, linked, resolveMethodReturnType(method))
-    collectFromSchema(manifest, linked, method.returnSchema)
+    collectFromSchema(source, linked, method.returnSchema)
     if (method.paramsSchema !== undefined) {
       for (const schema of Object.values(method.paramsSchema.properties ?? {})) {
-        collectFromSchema(manifest, linked, schema)
+        collectFromSchema(source, linked, schema)
       }
     }
   }
@@ -342,20 +349,24 @@ function collectFromTypeText(
 }
 
 function collectFromSchema(
-  manifest: DtsClassModelBundleManifest,
+  source: SchemaSource,
   linked: Set<string>,
   schema: JsonSchema | undefined,
 ): void {
   if (schema === undefined || schema === true || schema === false || typeof schema !== 'object') return
-  if (typeof schema.$ref === 'string') collectFromTypeText(manifest, linked, schema.$ref)
-  if (typeof schema.title === 'string') collectFromTypeText(manifest, linked, schema.title)
-  if (schema.items !== undefined) collectFromSchema(manifest, linked, schema.items)
-  if (schema.additionalProperties !== undefined) collectFromSchema(manifest, linked, schema.additionalProperties)
-  for (const child of schema.prefixItems ?? []) collectFromSchema(manifest, linked, child)
-  for (const child of Object.values(schema.properties ?? {})) collectFromSchema(manifest, linked, child)
-  for (const child of schema.anyOf ?? []) collectFromSchema(manifest, linked, child)
-  for (const child of schema.oneOf ?? []) collectFromSchema(manifest, linked, child)
-  for (const child of schema.allOf ?? []) collectFromSchema(manifest, linked, child)
+  if (typeof schema.$ref === 'string') {
+    const name = parseModelJsonSchemaRef(schema.$ref)
+    if (name && (Object.hasOwn(source.manifest.classIndex, name)
+      || (schema.$ref.startsWith('#') && source.local && Object.hasOwn(source.local, name)))) linked.add(name)
+  }
+  if (typeof schema.title === 'string') collectFromTypeText(source.manifest, linked, schema.title)
+  if (schema.items !== undefined) collectFromSchema(source, linked, schema.items)
+  if (schema.additionalProperties !== undefined) collectFromSchema(source, linked, schema.additionalProperties)
+  for (const child of schema.prefixItems ?? []) collectFromSchema(source, linked, child)
+  for (const child of Object.values(schema.properties ?? {})) collectFromSchema(source, linked, child)
+  for (const child of schema.anyOf ?? []) collectFromSchema(source, linked, child)
+  for (const child of schema.oneOf ?? []) collectFromSchema(source, linked, child)
+  for (const child of schema.allOf ?? []) collectFromSchema(source, linked, child)
 }
 
 async function defaultFetchJson(url: string): Promise<unknown> {

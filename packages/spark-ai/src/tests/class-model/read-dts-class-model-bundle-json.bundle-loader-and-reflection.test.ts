@@ -817,3 +817,36 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 })
+
+it('follows a private local alias to its external schema without loading unrelated files', async () => {
+    const root = resolve(tmpdir(), `spark-private-ref-${process.pid}-${Date.now()}`)
+    const dir = resolve(root, 'class-model-emit/packages/spark-ai/src/agent')
+    const outputDir = resolve(root, 'generated/dts-class-model')
+    const entry = resolve(dir,'entry.d.ts'), remote = resolve(dir,'journal.d.ts'), other = resolve(dir,'other.d.ts')
+    try {
+      mkdirSync(dir,{recursive:true})
+      writeFileSync(entry,[
+        "import type { Journal } from './journal'",
+        'type Gateway = Readonly<{journal?: Journal}>',
+        'export type Options = Readonly<{gateway?: Gateway}>',
+        'export class Editor { constructor(options: Options) }',
+      ].join('\n'))
+      writeFileSync(remote,'export type Journal = Readonly<{key: string}>')
+      writeFileSync(other,'export type Unused = {text: string}')
+      const result = buildDtsClassModelBundle({repoRoot:root,rootFiles:[entry,remote,other],outputDir})
+      expect(result.manifest.classIndex['Gateway']).toBeUndefined()
+      const files:string[]=[]
+      const loader=new DtsClassModelBundleLoader({
+        manifestUrl:pathToFileURL(result.manifestPath).href,
+        fetchJson:async url=>{
+          files.push(url)
+          return JSON.parse(readFileSync(fileURLToPath(url),'utf8')) as unknown
+        },
+      })
+      const reachable=await loader.ensureReachableClosure('Editor')
+      expect(reachable).toContain('Journal')
+      await loader.buildRuntimeApiMetadata('Editor')
+      expect(files.filter(file=>file.endsWith('/journal.ts.json'))).toHaveLength(1)
+      expect(files.some(file=>file.endsWith('/other.ts.json'))).toBe(false)
+    }finally{rmSync(root,{recursive:true,force:true})}
+  })

@@ -621,3 +621,65 @@ it('页面完成只检查当前候选，未绑定或释放的工作文件阻断�
     expect(editor.completePageDesign()).not.toBe(true)
   }finally{for(const file of files)file.dataSet.destroy()}
 })
+
+it('页面设计正式定义经工具轮次交出原稿和候选，人工审查前不写文件',async()=>{
+  const {readFile}=await import('node:fs/promises')
+  const fetchModel=vi.spyOn(globalThis,'fetch').mockImplementation(async input=>{
+    const url=new URL(input instanceof Request?input.url:String(input),location.href)
+    if(!url.pathname.startsWith('/dts-class-model/'))throw Error('非模型请求')
+    return new Response(await readFile(`generated${url.pathname}`,'utf8'),{headers:{'Content-Type':'application/json'}})
+  })
+  const bridge=await import('@/services/ai/ai-turn-bridge')
+  const bindings=await import('@/services/ai/agent-workflow-bindings')
+  const actual=await vi.importActual<typeof bindings>('@/services/ai/agent-workflow-bindings')
+  const owners=await import('@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-owner')
+  const {agentWorkflowOwnerInput}=await import('../../runtime/agent-workflow/agent-workflow-design-fixture')
+  const {default:definition}=await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json')
+  const directory='page-design'
+  const {input}=agentWorkflowOwnerInput(new Map([[`${directory}/definition.json`,JSON.stringify(definition)]]))
+  const original=owners.createAgentWorkflowFileDataViewOwner
+  const load=vi.spyOn(owners,'createAgentWorkflowFileDataViewOwner').mockImplementationOnce(()=>original(input))
+  vi.stubEnv('VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY',directory)
+  const {createDtsBundleClassModelKnowledgeProvider}=await import('@spark-appworks/spark-ai/class-model')
+  const knowledge=createDtsBundleClassModelKnowledgeProvider({
+    rootClassName:'ProjectWorkspace',dtsClassModelManifestUrl:new URL('/dts-class-model/manifest.json',location.href).href,
+  })
+  vi.mocked(bindings.activatePageDesignAgentWorkflow).mockImplementationOnce(options=>actual.activatePageDesignAgentWorkflow({...options,knowledge}))
+  const editor=createEditor()
+  const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(name=>bindScriptFile(editor,name)))
+  const proposed='const workOrder = true'
+  const calls=[
+    ['model_action_guide',{kind:'ProjectWorkspace',actionName:'getActivePageTool'}],
+    ['model_action_guide',{kind:'PageTool',actionName:'setFileText'}],
+    ['model_script',{script:`this.getActivePageTool().setFileText('script.js', '${proposed}')`}],
+    ['agent_complete',{summary:'已准备工单脚本候选'}],
+  ] as const
+  let round=0
+  const replies:string[]=[]
+  const transport=vi.spyOn(bridge,'createAiAgentTurnCallbacks').mockReturnValueOnce({
+    executeTurn:async()=>{
+      const next=calls[round++]
+      if(!next)throw Error(replies.join(' ').slice(-650))
+      return {text:'',toolCalls:[{id:`call-${round}`,type:'function',function:{name:next[0],arguments:JSON.stringify(next[1])}}]}
+    },
+    appendMessages:async({messages})=>{replies.push(...messages.filter(item=>item.role==='tool').map(item=>item.content))},
+  })
+  try{
+    const result=await runPageDesignAiSession({editor,requestId:'orders-draft',pageId:'orders',description:'准备工单脚本候选',saveDirtyFilesAfterRun:false})
+    expect(round).toBe(4)
+    expect(replies[0]).toContain('getActivePageTool')
+    expect(replies[1]).toContain('setFileText')
+    expect(result.definitionSource.directoryKey).toBe(directory)
+    expect(result.fileCandidates,replies.join(' ').slice(-650)).toEqual([{name:'script.js',before:'baseline',proposed}])
+    expect(result.savedDirtyFileNames).toEqual([])
+    expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+    expect(readPageDesignRunContext('orders-draft')).toBeUndefined()
+  }finally{
+    load.mockRestore()
+    transport.mockRestore()
+    fetchModel.mockRestore()
+    vi.unstubAllEnvs()
+    for(const file of files)file.dataSet.destroy()
+    editor.dispose()
+  }
+},60000)

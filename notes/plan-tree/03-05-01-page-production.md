@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 645 批（03-05-01-02，本地）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L357)解析模型引用时沿本分片的私有声明继续查找外部分片。[独立用例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L821)从构造参数经私有网关到外部日志类型，仅加载一次日志分片，不取无关文件。重新生成目录后，ProjectWorkspaceOptions → ScenarioViewGateway → ScenarioSubmissionJournal 已可装配运行接口。
+
+[页面工具轮次](../../tests/app/services/page-design-ai-runner.test.ts#L625)以正式 Definition 和生成清单启动宿主，查询 getActivePageTool 与 setFileText 的方法指南，通过 model_script 写入原 script.js 视图，agent_complete 返回后按原请求交出原稿和候选，保存清单为空，存储原文未变。模型回复和文件服务由夹具提供，清单与分片 URL 由本地文件响应。未验证真实模型服务、浏览器 Worker、人工采纳或正式发布。
+
 第 644 批（03-05-01-02，本地）。[页面工作流](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json)与[编译定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json)共用五个节点。入口和 AI 调用均按[同一配置节点](../../packages/spark-project-model/src/project/project-blueprint.ts#L601)定位。[文件盘点](../../packages/spark-project-model/src/page/page-tool.ts#L252)逐个核对 rule.json、script.js、style.css 工作视图及可读正文。数据设计按[原场景](../../src/services/page-design/page-design-operation-guard.ts#L164)核对元数据，未指定时不加载。规则编辑和收尾检查当前文件能否组成页面定义。[完成方法](../../packages/spark-project-model/src/project/project-workspace.ts#L709)仅确认候选可解析，引用完整性、人工接受、保存和发布另验。缺少正式视图、实例释放、同页入口不唯一分别见[模型](../../packages/spark-project-model/src/tests/project-model.test.ts#L45)和[受限编辑器](../../tests/app/services/page-design-ai-runner.test.ts#L607)。
 
 [设计器首发与新宿主](../../tests/ui/views/workflow-designs.test.ts#L866)对两类任务使用模拟文件服务。页面设计的发布结果除独立校验的时间戳外逐字段对照仓内编译定义。新宿主核对本次发布原文摘要，撤下后按原路径拒绝激活。[激活前](../../src/services/ai/agent-workflow-bindings.ts#L278)拒绝校验无效、缺失或错用另一任务完成方法的定义。现有部署须由发布方核对旧定义并发布适用版本。尚需独立验证真实工具轮次、人工采纳、发布后重开及企业实际消费。

@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 511 批（03-04-05-02，本地）。[同域同键对照](../../tests/runtime/data-space/metadata/submit.test.ts#L588)共享运行执行器、更新地址与行键，分别验证异空间同注册名、同空间异注册名。原记录待核后，另一资源用自身凭据提交，两边独立重开核空间头、模型名和返回值，原资源仍禁重发。模拟查询及回执，不证明跨企业实服隔离。
+
 2026-12-15 第 510 批（03-04-05-02，本地）。[快照重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L241)原 DataSet 销毁后重查 A，新实例不能认领原待核或提交另一修改。[同执行器换址](../../tests/runtime/data-space/metadata/submit.test.ts#L559)新实例可用本次凭据保存 B，A 仍被拦截。仅覆盖同进程同执行域及共享 owner，跨进程须服务方提供原请求终态及去重合同，以原键与原次独立核验。
 
 2026-12-15 第 509 批（03-04-05-02，本地）。[快照提交](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L248)在工作文件删除后通过原更新地址、应用头和超时仅提交 A 的键、原行凭据及变更字段。模拟 HTTP 成功但缺分项回执，再保存仅按原键查询，值相同仍待核，全程一次更新。只证明本实例保留待核，未证明跨实例恢复或服务终态。

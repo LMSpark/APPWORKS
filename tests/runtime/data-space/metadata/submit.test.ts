@@ -29,32 +29,32 @@ class SubmitHttp extends HttpClientBase {
 
 type SubmitRuntime = Readonly<{http: SubmitHttp; runtime: DataSpaceRuntimeApi}>
 
-function fixture() {
+function fixture(scenarioId = 'SPACE', descriptor = model) {
   let stored: string | null = null
   const workspace = () => new ProjectWorkspace({projectId: 'APP',
     blueprint: {},
     scenarioViews: {readScope: () => 'SCOPE', readText: async () => stored,
       writeText: async (_id, text) => {stored = text}},
   })
-  const text = (configuration: Record<string, unknown> = {}) => JSON.stringify({scenarioId: 'SPACE', tables: {
-    Orders: {modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, ...configuration,
+  const text = (configuration: Record<string, unknown> = {}) => JSON.stringify({scenarioId, tables: {
+    Orders: {modelBinding: {modelId: descriptor.id, modelName: descriptor.metaName}, ...configuration,
       views: {default: {commitMode: 'staged'}, detail: {commitMode: 'staged'}}},
   }})
   const reopen = async (shared?: SubmitRuntime) => {
     const owner = workspace()
-    const file = await owner.loadScenarioViews({scenarioId: 'SPACE'})
+    const file = await owner.loadScenarioViews({scenarioId})
     const http = shared?.http ?? new SubmitHttp()
     const runtime = shared?.runtime ?? new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})})
     const {dataSet} = new LowcodeDataSpaceAssembler(runtime, http).assemble({config: file.value,
-      space: {dataSpaceId: 'SPACE', name: 'Orders space'}, models: [model], relations: []})
+      space: {dataSpaceId: scenarioId, name: 'Orders space'}, models: [descriptor], relations: []})
     return {owner, file, http, runtime, dataSet, view: dataSet.getView('Orders', 'detail')!, table: dataSet.getTable('Orders')!}
   }
-  const save = async (configuration: Record<string, unknown>) => {
+  const save = async (configuration: Record<string, unknown>, shared?: SubmitRuntime) => {
     const owner = workspace()
-    const file = await owner.createScenarioViews({scenarioId: 'SPACE', text: text(configuration)})
-    await owner.saveScenarioViews({scenarioId: 'SPACE'})
+    const file = await owner.createScenarioViews({scenarioId, text: text(configuration)})
+    await owner.saveScenarioViews({scenarioId})
     expect(file.isDirty).toBe(false)
-    return reopen()
+    return reopen(shared)
   }
   return {save, reopen, text}
 }
@@ -582,5 +582,60 @@ it('keeps the released pending key blocked across endpoint changes without block
   expect(http.requests.filter(request => Array.isArray(request.data))).toMatchObject([
     {url: '/api/original', data: [{CrudModel: {Changed: [{id: 'A', title: 'Original'}]}}]},
     {url: '/api/next', data: [{CrudModel: {Changed: [{id: 'B', title: 'Next', lingma_sys_key: 'SIGNED-B'}]}}]},
+  ])
+})
+
+it.each([
+  {space: 'OTHER', registration: 'Orders'},
+  {space: 'SPACE', registration: 'Returns'},
+])('isolates a pending row from the same key in $space / $registration', async ({space, registration}) => {
+  const original = fixture()
+  const config = {api: {update: {url: '/api/save'}}, crudConfig: {requireOriginalReceipt: true}}
+  const first = await original.save(config)
+  const {http} = first
+  try {
+    await first.view.loadFromServer()
+    expect(await first.view.editRowById('A', {title: 'Original'})).toBe(true)
+    http.receipt = {}
+    await expect(first.view.saveChanges()).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+  } finally {first.dataSet.destroy()}
+
+  const other = fixture(space, {...model, id: 'OTHER-MODEL', name: registration, metaName: registration,
+    sourceName: 'OtherSource', sourceId: 'OTHER-DB',
+    fields: model.fields.map(field => ({...field, id: `OTHER-${field.id}`, modelId: 'OTHER-MODEL'}))})
+  const second = await other.save(config, first)
+  const before = http.query
+  try {
+    http.query = {primaryKeyField: 'id', data: {Count: 1, Items: [{id: 'A', title: 'Independent',
+      lingma_sys_key: 'OTHER-SIGNED', lingma_sys_params: {r: ['id', 'title'], e: ['title']}}]}}
+    await second.view.loadFromServer()
+    expect(await second.view.editRowById('A', {title: 'Updated'})).toBe(true)
+    http.receipt = {maplistedit: [{OtherSource: [{id: 'A', title: 'Confirmed'}]}]}
+    await expect(second.view.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
+    expect(second.view.rows[0]).toMatchObject({id: 'A', title: 'Confirmed'})
+  } finally {second.dataSet.destroy()}
+
+  const independent = await other.reopen(first)
+  try {
+    http.query = {primaryKeyField: 'id', data: {Count: 1, Items: [{id: 'A', title: 'Confirmed'}]}}
+    await independent.view.loadFromServer()
+    expect(independent.view.rows[0]).toMatchObject({id: 'A', title: 'Confirmed'})
+    expect(http.requests.at(-1)).toMatchObject({headers: {'x-FormKey': space}, data: {Table: [{Name: registration}]}})
+  } finally {independent.dataSet.destroy()}
+
+  http.query = before
+  const again = await original.reopen(first)
+  try {
+    await again.view.loadFromServer()
+    expect(again.view.rows[0]).toMatchObject({id: 'A', title: 'Before'})
+    expect(http.requests.at(-1)).toMatchObject({headers: {'x-FormKey': 'SPACE'}, data: {Table: [{Name: 'Orders'}]}})
+    expect(await again.view.editRowById('A', {title: 'Retry'})).toBe(true)
+    await expect(again.view.saveChanges()).rejects.toThrow('SPARK_SAVE_OTHER_RECEIPT_PENDING')
+  } finally {again.dataSet.destroy()}
+  expect(http.requests.filter(request => Array.isArray(request.data))).toMatchObject([
+    {url: '/api/save', headers: {'x-FormKey': 'SPACE'}, data: [{TableName: 'Orders',
+      CrudModel: {Changed: [{id: 'A', title: 'Original', lingma_sys_key: 'SIGNED'}]}}]},
+    {url: '/api/save', headers: {'x-FormKey': space}, data: [{TableName: registration,
+      CrudModel: {Changed: [{id: 'A', title: 'Updated', lingma_sys_key: 'OTHER-SIGNED'}]}}]},
   ])
 })

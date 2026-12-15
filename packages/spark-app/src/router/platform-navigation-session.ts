@@ -11,6 +11,7 @@ import type {RuntimeNavigation} from '../navigation/runtime-navigation'
 export class PlatformNavigationSession {
   private tree: RuntimeNavigation | null = null
   private stop?: () => void
+  private readonly pending = new Set<() => void>()
 
   /** 由宿主判定入口状态，由路由器负责释放对应页面。 */
   constructor(
@@ -18,15 +19,24 @@ export class PlatformNavigationSession {
     private readonly retire: (tree: RuntimeNavigation) => void,
   ) {}
 
-  /** 记录请求期间的停用，即使返回前重新启用也丢弃旧结果。 */
+  /** 停用后停止等待，底层请求仍可结束，其迟到结果不参与新导航登记。 */
   async read(load: () => Promise<RuntimeNavigation>): Promise<RuntimeNavigation | null> {
-    const request = {retired: false}
-    const stop = watch(this.enabled, () => {request.retired = true}, {flush: 'sync', once: true})
+    if (!this.checkEntry()) return null
+    let release!: () => void
+    const retired = new Promise<null>(resolve => {
+      release = () => resolve(null)
+    })
+    this.pending.add(release)
+    const stop = watch(this.enabled, () => {this.checkEntry()}, {flush: 'sync', once: true})
     try {
-      const tree = await load()
-      return request.retired || !this.enabled() ? null : tree
+      const tree = await Promise.race([load(), retired])
+      return !this.pending.has(release) || !this.checkEntry() ? null : tree
+    } catch (error) {
+      if (!this.pending.has(release) || !this.checkEntry()) return null
+      throw error
     } finally {
       stop()
+      this.pending.delete(release)
     }
   }
 
@@ -34,15 +44,24 @@ export class PlatformNavigationSession {
   commit(tree: RuntimeNavigation | null): void {
     this.stop?.()
     this.tree = tree
-    if (tree) this.stop = watch(this.enabled, () => {this.current()}, {flush: 'sync', once: true})
+    if (tree) this.stop = watch(this.enabled, () => {this.checkEntry()}, {flush: 'sync', once: true})
   }
 
   /** 非响应式宿主在首次观察到停用时同步释放。 */
   current(): RuntimeNavigation | null {
+    return this.checkEntry() ? this.tree : null
+  }
+
+  /** 一次停用撤销当前登记及全部在途读取，在通知宿主前清空旧集合，避免误伤重入的新请求。 */
+  private checkEntry(): boolean {
+    if (this.enabled()) return true
+    for (const release of this.pending) release()
+    this.pending.clear()
     const tree = this.tree
-    if (!tree || this.enabled()) return tree
-    this.commit(null)
-    this.retire(tree)
-    return null
+    if (tree) {
+      this.commit(null)
+      this.retire(tree)
+    }
+    return false
   }
 }

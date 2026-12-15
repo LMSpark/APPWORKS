@@ -240,6 +240,48 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     expect(router.hasRoute('nav-current')).toBe(true)
   })
 
+  it('publishes the application without waiting for a retired platform read and ignores its late failure', async () => {
+    const enabled = ref(true)
+    const {router, dynamic, loads, platformLoads, platformLoadCount} = navigationHarness({
+      platform: true, platformEnabled: () => enabled.value, preAuth: PRE_AUTH_NAV,
+    })
+    const app = deferred<RuntimeNavigation>(), late = deferred<RuntimeNavigation>()
+    loads.push(app)
+    platformLoads.push(late)
+    app.resolve(pageNavigation('active'))
+    const pending = dynamic.refreshRoutes()
+    await vi.waitFor(() => expect(platformLoadCount()).toBe(1))
+    expect(router.hasRoute('nav-active')).toBe(false)
+    enabled.value = false
+    try {
+      await vi.waitFor(() => expect(router.hasRoute('nav-active')).toBe(true))
+      expect((await pending)?.id).toBe('active')
+    } finally {
+      late.reject(Object.assign(Error('旧平台入口已失效'), {status: 401}))
+      await pending
+    }
+    expect(dynamic.getApplicationNavTree()?.id).toBe('active')
+    expect(router.hasRoute('nav-active')).toBe(true)
+    expect(router.hasRoute('nav-public-login')).toBe(false)
+  })
+
+  it('commits only the application when a non-reactive platform reports failure after deactivation', async () => {
+    let enabled = true
+    const {router, dynamic, loads, platformLoads, platformLoadCount} = navigationHarness({
+      platform: true, platformEnabled: () => enabled, preAuth: PRE_AUTH_NAV,
+    })
+    const app = deferred<RuntimeNavigation>(), late = deferred<RuntimeNavigation>()
+    loads.push(app)
+    platformLoads.push(late)
+    app.resolve(pageNavigation('available'))
+    const pending = dynamic.refreshRoutes()
+    await vi.waitFor(() => expect(platformLoadCount()).toBe(1))
+    enabled = false
+    late.reject(Error('已停用的平台读取失败'))
+    await expect(pending).resolves.toMatchObject({id: 'available'})
+    expect(router.hasRoute('nav-available')).toBe(true)
+  })
+
   it('waits for platform navigation before publishing a refresh', async () => {
     const { router, dynamic, loads, platformLoads } = navigationHarness({ platform: true })
     const initial = deferred<RuntimeNavigation>()

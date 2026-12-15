@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L274-L290)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L321-L327)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L464-L489)刷新后释放旧实例，新会话可独立打开。未验实服。
+2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L274-L290)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L321-L327)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506-L531)刷新后释放旧实例，新会话可独立打开。未验实服。
 
 2026-12-14 第 257 批（01-01-03-02-04，本地与单企业浏览器验证）。[应用目录](../../src/views/app/AppList.vue#L198)停用时释放旧查询及订阅，重返时重新读取目录与当前应用。[缓存切换反例](../../tests/app/views/app/app-list-dataview.test.ts#L156)验证原选择失效、旧错误不再显示、当前应用不再提供进入按钮。浏览器另验登录与刷新后均有实际列表内容，退出回公共首页。多标签换应用由本地夹具覆盖。
 
@@ -52,7 +52,7 @@
 
 2026-12-13 第七十六批（1 批）维护组内子项不进入工具栏、用户菜单及活动路径，已取得的子项不能继续触发动作或跳转。恢复后复核同组入口。[动作和外链](../../packages/spark-app/src/tests/use-navigation-actions.test.ts)与[同路径活动项](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts)分别验证。
 
-2026-12-13 第七十五批（1 批）应用壳保留维护提示，禁用节点及禁用组内子项不得注册直链，独立启用的同级页面保持可达。[直链验证](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1207)及[在途文件验证](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L552)覆盖维护页与维护父组，恢复后显式重载。
+2026-12-13 第七十五批（1 批）应用壳保留维护提示，禁用节点及禁用组内子项不得注册直链，独立启用的同级页面保持可达。[直链验证](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1207)及[在途文件验证](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L594)覆盖维护页与维护父组，恢复后显式重载。
 
 2026-12-13 第七十四批（1 批）同节点的普通路由、外链须匹配正式授权目标，路由同时核对主场景。授权不符时不进入菜单和业务首页。[目标匹配测试](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1144)覆盖参数、主场景、外链和空目标，使用匹配授权作正对照。
 

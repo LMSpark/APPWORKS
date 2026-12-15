@@ -15,8 +15,9 @@ export async function submitFlowBusinessPage({page, payload, submit, assertCurre
   try {
     await submit()
   } catch (cause) {
+    if (isUnconfirmed()) throw cause
     assertCurrent()
-    if (!isUnconfirmed()) page?.flowSubmitFailed?.(payload)
+    page?.flowSubmitFailed?.(payload)
     throw cause
   }
   assertCurrent()

@@ -123,7 +123,11 @@ export class FlowRunCommandResource {
         const key = row[view.primaryKey]
         if (typeof key !== 'string' || key.length === 0 || captures.has(key)) throw Error('审批命令身份重复')
         const callerInput = inputProofs.get(key)
-        const assertInput = available.assertInput || callerInput ? () => {available.assertInput?.(); callerInput?.()} : undefined
+        // 页面输入仅约束首次派发。已发结果仍沿原命令目标与资源证明核验，不依赖表单仍挂载。
+        const assertInput = available.assertInput || callerInput ? () => {
+          available.assertInput?.()
+          if (!dispatched.has(key)) callerInput?.()
+        } : undefined
         assertInput?.()
         captures.set(key, {row: Object.freeze(structuredClone(row)), assertTarget: available.assertTarget, ...(assertInput ? {assertInput} : {})})
       },

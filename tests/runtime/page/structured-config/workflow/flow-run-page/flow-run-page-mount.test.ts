@@ -20,6 +20,7 @@ const {openTool, runtimeOptions} = vi.hoisted(() => ({
   openTool: vi.fn<(pageId: string) => PageTool>(),
   runtimeOptions: vi.fn<(options: {tool: (pageId: string) => PageTool; scenarioId: string; navigationId?: string; preserveRuntime: () => boolean}) => void>(),
 }))
+let replaceForm: (unmount?: boolean) => void
 const callbacks = vi.hoisted(() => ({end: vi.fn(async (_payload: unknown) => true), succeeded: vi.fn(async (_payload: unknown) => {}), failed: vi.fn((_payload: unknown) => {})}))
 
 vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => {
@@ -61,7 +62,11 @@ vi.mock('vue-router', async importOriginal => {
 vi.mock('@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue', async () => {
   const {defineComponent, h, onMounted, onBeforeUnmount} = await import('vue')
   return {default: defineComponent({name: 'FlowRunRouteRenderer', props: ['fallbackProps', 'registry', 'tabKey', 'route'], setup(props) {
-    onMounted(() => props['registry'].set(props['tabKey'], {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}))
+    onMounted(() => {
+      const mountForm = () => props['registry'].set(props['tabKey'], {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed})
+      if (props['tabKey'] === 'F1') replaceForm = unmount => unmount ? props['registry'].set('F1', null) : mountForm()
+      mountForm()
+    })
     onBeforeUnmount(() => props['registry'].set(props['tabKey'], null))
     return () => h('div', {'data-testid': 'biz-route', 'data-form-route': props['route'].path}, JSON.stringify(props['fallbackProps']))
   }})}
@@ -371,6 +376,7 @@ describe('flow run page mount', () => {
   })
   it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
+    'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
     const outcome = mobile ? variant.slice('mobile-'.length) : variant
@@ -546,6 +552,37 @@ describe('flow run page mount', () => {
         return
       }
       ds.getView('ApprovalInput')!.updateEditingValue('current', 'notifySms', true)
+      if (outcome.startsWith('form-instance-')) {
+        if (outcome === 'form-instance-missing') {
+          replaceForm(true)
+          await submit().trigger('click')
+          await flushPromises()
+          expect(approval().text()).toContain('业务表单尚未就绪')
+          expect(dispatch).not.toHaveBeenCalled()
+          expect(callbacks.end).not.toHaveBeenCalled()
+          replaceForm()
+          await submit().trigger('click')
+          await vi.waitFor(() => expect(callbacks.succeeded).toHaveBeenCalledOnce())
+          expect(dispatch).toHaveBeenCalledOnce()
+          return
+        }
+        if (outcome === 'form-instance-gate') callbacks.end.mockImplementationOnce(async () => {replaceForm(); return true})
+        else dispatch.mockImplementationOnce(async () => {
+          replaceForm()
+          if (outcome === 'form-instance-unknown') throw Error('lost receipt')
+        })
+        await submit().trigger('click')
+        await flushPromises()
+        expect(callbacks.succeeded).not.toHaveBeenCalled()
+        expect(callbacks.failed).not.toHaveBeenCalled()
+        expect(dispatch).toHaveBeenCalledTimes(outcome === 'form-instance-gate' ? 0 : 1)
+        expect(command.hasUnconfirmedSave).toBe(outcome === 'form-instance-unknown')
+        if (outcome === 'form-instance-gate') {
+          expect(approval().text()).toContain('业务表单实例已变化')
+          expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        } else expect(wrapper.text()).toContain(outcome === 'form-instance-unknown' ? '审批结果未知' : '审批提交已确认')
+        return
+      }
       if (outcome === 'step-refresh') {
         await steps.refresh()
         await submit().trigger('click')

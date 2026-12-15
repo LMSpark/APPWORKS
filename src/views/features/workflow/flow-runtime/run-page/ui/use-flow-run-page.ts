@@ -303,18 +303,28 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     const submission = {confirmed: false}
     try {
       if (!workspace) throw Error('请先打开办理参数')
+      // 异步预检前固定本次业务表单。无表单流程可直接办理，已声明的表单须等待挂载。
+      const formKey = activeTab.value?.tabKey
+      const activePage = formKey ? businessRegistry.get(formKey) : null
+      if (formKey && !activePage) throw Error('业务表单尚未就绪，请加载后再办理')
       if (action === 'submit') await workspace.refreshContinuation()
       const captured = workspace.capture(action)
       const ds = workspace.inputs.dataSet
       if (!ds) throw Error('原办理参数空间已失效')
       await assertApprovalCommandAvailable(ds, captured.input)
-      const activePage = activeTab.value?.tabKey ? businessRegistry.get(activeTab.value.tabKey) : null
+      const assertCurrent = () => {
+        assertGeneration(own)
+        captured.assertCurrent()
+        if (activeTab.value?.tabKey !== formKey || (formKey && businessRegistry.get(formKey) !== activePage)) {
+          throw Error('业务表单实例已变化，请核对表单后再办理')
+        }
+      }
       const submitted = await submitFlowBusinessPage({page: activePage, payload: captured.payload,
-        assertCurrent: () => {assertGeneration(own); captured.assertCurrent()},
+        assertCurrent,
         isUnconfirmed: () => ds.getView('ApprovalCommand')?.hasUnconfirmedSave === true,
         submit: async () => {
-          captured.assertCurrent()
-          await submitApprovalCommand(ds, captured.input, captured.assertCurrent)
+          assertCurrent()
+          await submitApprovalCommand(ds, captured.input, assertCurrent)
           submission.confirmed = true
         },
       })

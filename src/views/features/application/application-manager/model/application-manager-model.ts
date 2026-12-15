@@ -415,10 +415,11 @@ export class ApplicationManagerRecord {
     if (!resumeCompanions && !readText(row, 'AppType')) return '请选择应用系统状态'
     if (this.canChooseCreationDatabase && !readText(this.defaultDatabase, 'conid')) return '请选择默认数据库'
     if (resumeCompanions) return ''
-    const original = main.rows.find(item => String(main.getPkKey(item)) === this.appId)
-    const raw = readText(row, 'WebUrl')
-    if ((this.created && !this.mainConfirmed) || (raw && !Object.is(row?.['WebUrl'], original?.['WebUrl']))) {
-      const normalized = normalizeApplicationWebPath(raw)
+    const creating = this.created && !this.mainConfirmed
+    const raw = row?.['WebUrl']
+    if (creating || Object.hasOwn(main.getEditingPatch(this.appId) ?? {}, 'WebUrl')) {
+      if (typeof raw !== 'string') return '站点运行地址必须是文本'
+      const normalized = !creating && raw === '' ? '' : normalizeApplicationWebPath(raw)
       if (normalized !== raw) main.updateEditingValue(this.appId, 'WebUrl', normalized)
     }
     for (const field of FLAGS) {

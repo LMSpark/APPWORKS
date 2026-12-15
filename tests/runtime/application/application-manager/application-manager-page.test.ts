@@ -395,7 +395,7 @@ describe('application manager restored with standard components and formal DataV
   })
 
 
-  it.each(['normal','current-value-changed','current-value-unreadable','query-rejected','scope-replaced','hidden-key','masked-key'] as const)
+  it.each(['normal','current-value-changed','current-value-unreadable','query-rejected','scope-replaced','hidden-key','masked-key','missing-total'] as const)
   ('verifies the original app URL once and does not post again for %s',async mode=>{
     const {wrapper,view}=await open()
     rowButtonFor(wrapper,'needle description','编辑').click()
@@ -409,6 +409,9 @@ describe('application manager restored with standard components and formal DataV
     http.beforeDefinitionRead=async table=>{
       if(table!=='Base_AppSystemList'||diverged||http.saves.length===0)return
       diverged=true
+      if(mode==='missing-total')http.amendReadResult=(name,result)=>{
+        if(name===table){delete result['Count'];delete http.amendReadResult}
+      }
       if(mode==='current-value-changed'){
         const row=http.records[table]?.find(row=>row['rowid']==='APP-1')
         if(!row)throw Error('Expected source application')

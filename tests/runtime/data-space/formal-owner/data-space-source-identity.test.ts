@@ -48,7 +48,12 @@ class TicketHttp extends DataSpaceFixtureHttpClient {
         lingma_sys_key: writable ? 'fixture-b' : 'fixture-a', lingma_sys_params: {e: writable ? ['assignee'] : [], d: false}}
       this.queryStarted?.()
       await this.queryGate
-      return this.response({primaryKeyField: 'rowid', data: {Count: 1, Items: [row]}})
+      const tables = isRecord(config.data) ? config.data['Table'] : undefined
+      const filter = Array.isArray(tables) && isRecord(tables[0]) ? tables[0]['Filter'] : undefined
+      const pending = isRecord(filter) && filter['Field'] === 'assignee'
+      if (pending) expect(filter).toMatchObject({Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: ''}})
+      const items = pending && row.assignee ? [] : [row]
+      return this.response({primaryKeyField: 'rowid', data: {Count: items.length, Items: items}})
     }
     expect(config.url).toBe('/api/DataOperation/BatchTableOperateRequestByCRUD')
     this.saveRequests.push(config)
@@ -220,5 +225,63 @@ it('同一工单页面在两企业独立装配，分派后接单人按原键重�
   for (const request of http.queryRequests) {
     expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: 'rowid',
       Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'K'}}}]})
+  }
+})
+
+
+it('B 分派并按键回读后原待办列表按原条件刷新，A 的同键工单仍待办', async () => {
+  const http = new TicketHttp()
+  const a = activeApi(http)
+  const b = activeApi(http)
+  enterSecondTenant(b)
+  const list = (api: ReturnType<typeof activeApi>) => new PageRuntime({
+    pageId: 'pending-orders', scenarioIds: [model.scenarioId],
+    loadScenario: async scenarioId => {
+      const ds = SparkData.createDataSet({scenarioId, dataSetName: 'Orders', tables: {
+        Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: model.metaName},
+          columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'assignee', type: 'string'}],
+          views: {default: {autoLoad: false}, pending: {autoLoad: false, filterExpression: {field: 'assignee', operator: 'eq', value: ''}}}},
+      }})
+      ds.getView('Orders', 'pending')!.bindQueryExecutor(api.dataSpace.runtime)
+      return ds
+    },
+  })
+  const first = list(a)
+  const second = list(b)
+  try {
+    await first.load()
+    await second.load()
+    const key = 'SCENE@Orders@pending'
+    const left = first.resolveView(key)!
+    const right = second.resolveView(key)!
+    for (const view of [left, right]) {
+      await view.loadFromServer()
+      expect(view.rows.map(row => view.getPkKey(row))).toEqual(['K'])
+    }
+    const runtime = b.dataSpace.runtime
+    const rowid = right.getPkKey(right.rows[0]!)
+    if (rowid === undefined) throw Error('待办行缺少正式键')
+    const exact = {filter: DataViewFilter.condition({field: 'rowid', operator: 'eq', value: rowid})}
+    const context = await runtime.query(model, exact)
+    const changes = {changed: [{rowid, assignee: 'worker'}]}
+    const receipt = await runtime.save({changes: [{identity: model, context, changes}]})
+    expect(receipt[0]?.context.rows).toEqual([{rowid, assignee: 'worker'}])
+    expect((await runtime.query(model, exact)).rows).toEqual([{rowid, assignee: 'worker'}])
+    expect(right.rows[0]?.['assignee']).toBe('')
+    for (const view of [right, left]) {
+      expect(await view.requestRefresh({defer: false})).toMatchObject({refreshStatus: 'read', success: true})
+    }
+    expect(right.rows).toHaveLength(0)
+    expect(left.rows.map(row => left.getPkKey(row))).toEqual(['K'])
+    expect(http.saveRequests).toHaveLength(1)
+    expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test','second','second','second','second','test'])
+    http.queryRequests.forEach((request, index) => {
+      const detail = index === 2 || index === 3
+      expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: detail ? 'rowid' : 'assignee',
+        Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: detail ? 'K' : ''}}}]})
+    })
+  } finally {
+    first.dispose()
+    second.dispose()
   }
 })

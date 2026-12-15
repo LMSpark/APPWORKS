@@ -214,6 +214,7 @@ async function doAppend(operation: AppendOperation): Promise<boolean> {
     && Object.hasOwn(payload, view.primaryKey)
     && payload[view.primaryKey] !== undefined
     && payload[view.primaryKey] !== null
+  const locate = desc.setCurrentRowOnSuccess === true, primary = view.primaryKey
   let result: DataRow | CrudResult<DataRow>
   if (hasFormalIdentity) {
     const identityValue = payload[view.primaryKey]
@@ -235,11 +236,17 @@ async function doAppend(operation: AppendOperation): Promise<boolean> {
     return false
   }
 
-  const created = resolveCreatedRow(result)
-  if (desc.setCurrentRowOnSuccess === true && created) {
-    const id = resolveRowId(created, idField)
-    if (id !== null) view.setCurrentRowById(id)
-    else view.setCurrentRow(created)
+  if (locate) {
+    // 新增已经完成。定位失败只能提示核对，不能重发或在旧行续办。
+    const created = resolveCreatedRow(result)
+    const id = created && primary && primary === view.primaryKey ? resolveRowId(created, primary) : null
+    const valid = typeof id === 'string' ? id.trim().length > 0 : Number.isFinite(id)
+    const selected = valid && id !== null && view.setCurrentRowById(id)
+    if (!operation.live()) return false
+    if (!selected || !view.currentRow || view.getPkKey(view.currentRow) !== id) {
+      notifier.notify('warning', '新增已完成，但未定位到新增行，请核对结果，勿重复新增')
+      return false
+    }
   }
   notifier.notify('success', desc.successMessage ?? '新增成功')
   return true

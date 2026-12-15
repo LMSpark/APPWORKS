@@ -67,7 +67,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 318 批（03-04-02，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L732)对各确认分支分别捕获具名行字段，派发及结果方法前复核原查询和可见值。未选分支无效不阻断已选命令。[十项对照](../../tests/ui/component/zero-code-events.test.ts#L891)覆盖隐藏、脱敏、缺字段、显式空值、确认与提示期间变更、迟到及合法触发行。整行引用仍由宿主核原对象，未验真实分派。
 
-2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1111)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
+2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1035)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
 
 2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L305)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
 

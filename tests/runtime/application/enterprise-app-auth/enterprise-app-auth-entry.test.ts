@@ -190,3 +190,27 @@ it.each(['独立', '内嵌'])('%s申请首次回读后，原键跟踪初始化�
   expect(reads().filter(item => JSON.stringify(item.data).includes('"Name":"recordId","Value":"INIT-1"'))).toHaveLength(4)
   expect(http.saves).toHaveLength(1)
 })
+
+it.each(['改指', '字段收回'])('初始化后同键申请来源%s，不展示替代状态或开放入口', async mode => {
+  const {wrapper} = await open(ApplyPage, MY)
+  await click('申请')
+  http.confirmRequest = () => ({id: 'INIT-X', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
+    source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'INITIALIZING', operator: null})
+  await click('提交申请')
+  const card = () => wrapper.get('.app-auth-submission-result').text()
+  expect(card()).toContain('初始化中')
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'INIT-X')!
+  row['auth_status'] = 'ACTIVE'
+  if (mode === '改指') row['source_ent'] = 'THIRD'
+  else http.hiddenFieldsById['enterprise_app_auth'] = {'INIT-X':['source_ent']}
+  await click('重新核对关系')
+  expect(card()).not.toContain('已生效')
+  expect(buttons('进入应用')).toHaveLength(0)
+  expect(card()).toContain('重新核对关系')
+  row['source_ent'] = 'OTHER'
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  await click('重新核对关系')
+  expect(card()).toContain('已生效')
+  expect(buttons('进入应用')).toHaveLength(1)
+  expect(http.saves).toHaveLength(1)
+})

@@ -23,6 +23,7 @@ import {buildDataViewKey, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDetail, RendererSection, useSparkComponent} from '@spark-appworks/spark-component'
 import {APP_AUTH_SCENARIOS, readAppAuthSession, verifyAppAuthRelationRead, type ConfirmedAppAuthDecision,
   type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+import {isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
 
 const props = defineProps<{submission: ConfirmedAppAuthSubmission | ConfirmedAppAuthDecision | ConfirmedAppAuthRequestUpdate}>()
@@ -38,6 +39,8 @@ const view = runtime?.resolveView(resultKey)
 const status = ref('已收到保存回执'), error = ref(''), ready = ref(false), loading = ref(false)
 const scopeExpired = ref(false)
 let generation = 0
+// 新增回执只有关系键，首次正式回读确定来源，后续初始化或重试不得换源。
+let originalSource: string | undefined
 const baseFields: SparkNode[] = [
   {type: 'r-text', props: {field: 'id', label: '申请关系键', readonly: true}},
   {type: 'r-select', props: {field: 'auth_status', label: '当前关系状态', readonly: true,
@@ -87,8 +90,13 @@ async function read(): Promise<void> {
       ? {source_ent: decision.entShortName, enterprise_id: decision.targetEnterpriseId, ent_shortname: decision.targetEntShortName}
       : {enterprise_id: enterpriseId, ent_shortname: submission.entShortName, ...('requestUpdate' in submission ? {source_ent: submission.sourceEnt} : {})}
     const {row, assertRow} = verifyAppAuthRelationRead(view, {id, fields: {...scope, app_id: submission.appId, request_type: 'REQUEST'}})
+    const source = view.fieldAccess(row, 'source_ent').read === 'visible' ? row['source_ent'] : undefined
+    if (!isAppAuthTextKey(source)
+      || (originalSource !== undefined && originalSource !== source)) throw Error('无法核对原申请的来源企业')
+    const assertSource = view.captureReadRow(row, ['source_ent'])
     view.setCurrentRow(row)
-    assertScope(); assertRow()
+    assertScope(); assertRow(); assertSource()
+    originalSource = source
     if (decision?.submittedComment !== undefined) {
       if (row['auth_status'] === 'REJECTED' && view.fieldAccess(row, 'review_comment').read === 'visible'
         && row['review_comment'] === decision.submittedComment) {
@@ -105,6 +113,9 @@ async function read(): Promise<void> {
   } finally {if (own === generation) loading.value = false}
 }
 
-watch(() => props.submission, read, {immediate: true})
+watch(() => props.submission, () => {
+  originalSource = undefined
+  void read()
+}, {immediate: true})
 onBeforeUnmount(() => {generation++; if (view && !view.destroyed) view.resetState()})
 </script>

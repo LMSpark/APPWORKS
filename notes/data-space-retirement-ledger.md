@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十八批（03-02-01，1 批）。** [需求范围](plan-tree/03-02-requirements.md#验收标准) main 上批三端回读 22dc118cc51167375a91426b857effbc6980ac9a。三项新增材料反例改前误接纳，修正后保留审批期变化提示。改前后 typecheck、修改文件 ESLint、项目策划及设计端 4 文件 160 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-02-02 AI 辅助蓝图生成。
+
 **2026-12-15 第五百七十七批（03-01-02，1 批）。** [应用运行地址](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 3ea1a522a2214b41adaca5cc8552793121401f38。校验与实际提交路径不一致，改后写入规范化值，显式清空与无效值分开。改前后 typecheck、修改文件 ESLint、应用管理 5 文件 162 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-02-01 需求收集与澄清。
 
 **2026-12-15 第五百七十六批（03-01-01，1 批）。** [原保存批次恢复](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 67d3bee18b48329f172dc4f3d6496afce5b6d7e1。三类归属错配先失败后通过，缺批次不走保存，恢复只核原次。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 157 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-02 应用配置。

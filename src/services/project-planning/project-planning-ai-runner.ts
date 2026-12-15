@@ -23,7 +23,7 @@ import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
-  buildProjectPlanningAgentInput,
+  buildProjectPlanningAgentInput, filterBlueprintPlanningRunNodes,
   createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
@@ -133,6 +133,7 @@ export async function runProjectPlanningAiSession(
   // 根节点即使未入选，也决定项目资料中的需求和附件是否生效。
   const root = project.blueprintTree
   const originalNodes: PlanningNodeSnapshot = {
+    scope: command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material',
     root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
     nodes: new Map(input.blueprintNodes.map(node => [node.nodeId, {
@@ -338,6 +339,7 @@ function createProjectPlanningTraceSink(
 
 /** 策划命令与回读投影必须属于输入时的应用。 */
 type PlanningNodeSnapshot = Readonly<{
+  scope: 'explicit' | 'all' | 'material'
   root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
   projectId: string
   nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & { readonly parentNodeId: string | undefined }>
@@ -357,8 +359,9 @@ function matchesPlanningNodes(
   }
   // 正式记录已核验，工作区投影也必须反映本次更新，其余输入仍按原值核对。
   const updates = new Map<string, Readonly<Record<string, unknown>>>()
-  const moves = new Map<string, string>()
+  const moves = new Map<string, string>(), created = new Set<string>()
   for (const command of readback?.commands ?? []) {
+    if (command.kind === 'create') created.add(command.nodeId)
     if (command.kind === 'move') moves.set(command.nodeId, command.parentNodeId)
     if (command.kind === 'update') updates.set(command.nodeId, command.fields)
   }
@@ -367,6 +370,17 @@ function matchesPlanningNodes(
   for (const node of nodes) {
     if (node.projectId !== original.projectId) return false
     const input = original.nodes.get(node.nodeId)
+    // 自动范围还要发现新入选的材料。本轮已核验的新增和需求更新属于输出。
+    if (!input && original.scope !== 'explicit' && !created.has(node.nodeId)) {
+      const ref = node.source['planningAttachmentRef']
+      const attachment = typeof ref === 'string' ? ref.trim() : ''
+      const selected = filterBlueprintPlanningRunNodes([{
+        nodeId: node.nodeId, kind: node.kind, title: node.navigation?.title ?? node.capability.name,
+        requirement: typeof updates.get(node.nodeId)?.['memo'] === 'string' ? '' : node.capability.description?.trim() ?? '',
+        ...(attachment ? {planningAttachmentRef: attachment} : {}),
+      }], {includeEmptyRequirement: original.scope === 'all'})
+      if (selected.length) return false
+    }
     if (input) {
       if (!pending.delete(node.nodeId) || input.scenarioId !== node.dataSpace?.scenarioId) return false
       if (input.parentNodeId === undefined || node.parentNodeId !== (moves.get(node.nodeId) ?? input.parentNodeId)) return false

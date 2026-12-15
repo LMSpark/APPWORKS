@@ -383,8 +383,8 @@ function guardProjectPlanningBlueprint(
       const { projectId, rootNodeId, commands } = plan
       const accepted = await options.reviewBlueprintChanges({ projectId, rootNodeId, commands })
       if (accepted !== true) throw new Error('未采纳本次蓝图差异，未提交保存')
-      options.assertPlanningInput?.('start')
       assertUnchangedTree()
+      options.assertPlanningInput?.('start')
     }
     // 混合预检会选行，移动预检会重查。两者都要在实际暂存前复核原树，再占用本轮写入机会。
     const afterCreate = () => options.assertPlanningInput?.('stage')

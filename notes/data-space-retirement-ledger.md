@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百八十批（03-02-03-01，1 批）。** [AI 建设合同](plan-tree/03-02-03-ai-kernel.md#验收标准) main 上批三端回读 f9efb301078ed266e47ffd0cf8572cb9708dfa99。策划提示词与编辑器按原应用和选定节点对账，六项反例先失败后通过。改前后 typecheck、修改文件 ESLint、策划及页面设计等 7 文件 243 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未改公共包，未跑全仓全量及实服，不改分母。接续 03-02-03-02-01 限定建设意图。
+
 **2026-12-15 第五百七十九批（03-02-02，1 批）。** [蓝图审批](plan-tree/03-02-requirements.md#验收标准) main 上批三端回读 32c0adb94f8b747030b1b0dfc75cf53139a47aee。审批材料可改写的反例先失败后通过。改前后 typecheck、修改文件 ESLint、项目策划及设计端 4 文件 160 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-02-03 AI 建设内核包。
 
 **2026-12-15 第五百七十八批（03-02-01，1 批）。** [需求范围](plan-tree/03-02-requirements.md#验收标准) main 上批三端回读 22dc118cc51167375a91426b857effbc6980ac9a。三项新增材料反例改前误接纳，修正后保留审批期变化提示。改前后 typecheck、修改文件 ESLint、项目策划及设计端 4 文件 160 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-02-02 AI 辅助蓝图生成。

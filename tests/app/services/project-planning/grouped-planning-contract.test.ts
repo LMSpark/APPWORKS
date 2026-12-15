@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { createAppAgentWorkflowRuntimeBindings } from '@/services/ai/agent-workflow-bindings'
 import { createAgentWorkflowDefinitionFromDesign } from '@/services/workflow-design-definition'
-import { evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
+import { createScopedPlanningFacade, evaluateProjectPlanningToolGate, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { ProjectWorkspace } from '@spark-appworks/spark-project-model'
 import type { ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData } from '@spark-appworks/spark-project-model'
 import { decodeProjectBlueprintRows } from '@spark-appworks/spark-project-model'
@@ -490,5 +490,32 @@ describe('projectPlanning formal node input', () => {
       .toEqual({type: 'string'})
     expect(definition.workflow.runtimeBinding.inputContract.paramsSchema.properties.blueprintNodes.items.required)
       .toEqual(['nodeId', 'title', 'kind', 'requirement'])
+  })
+
+  it.each(['异应用', '范围空格', '项目空格', '节点空格', '重复节点'])('策划任务身份不一致时拒绝生成提示词：%s', mode => {
+    const node = {nodeId: mode === '节点空格' ? ' orders' : 'orders', title: '订单', kind: 'page', requirement: '订单查询'}
+    const projectScopeKey = mode === '范围空格' ? 'APP-A ' : 'APP-A'
+    const projectId = mode === '异应用' ? 'APP-B' : mode === '项目空格' ? ' APP-A' : 'APP-A'
+    expect(() => createAppAgentWorkflowRuntimeBindings({}).systemPromptInterpolator({
+      editorSource: 'projectPlanning', template: '', hints: [], input: {
+        projectScopeKey, projectId, requirement: '订单管理',
+        blueprintNodes: mode === '重复节点' ? [node, {...node, requirement: '另一份需求'}] : [node],
+      },
+    })).toThrow('策划任务身份')
+  })
+
+  it('策划任务身份必须对应本次已选应用和节点范围', () => {
+    const editor = new ProjectWorkspace({projectId: 'APP-A', blueprint: {}})
+    const input = {projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '登记', blueprintNodes: []}
+    const bindings = createAppAgentWorkflowRuntimeBindings({projectPlanning: {
+      scopedPlanning: createScopedPlanningFacade(editor.project, input), getProjectPlanningEditor: () => editor,
+    }})
+    const task = {editorSource: 'projectPlanning', template: '', hints: [], input}
+    expect(bindings.systemPromptInterpolator(task)).toContain('登记')
+    expect(() => bindings.systemPromptInterpolator({...task, input: {...input, projectScopeKey: 'APP-B', projectId: 'APP-B'}}))
+      .toThrow('策划任务身份')
+    expect(() => bindings.systemPromptInterpolator({...task, input: {...input, blueprintNodes: [
+      {nodeId: 'other', title: '其他', kind: 'page', requirement: '未选需求'},
+    ]}})).toThrow('策划任务身份')
   })
 })

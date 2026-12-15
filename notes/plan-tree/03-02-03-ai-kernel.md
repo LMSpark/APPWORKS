@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-15 第 580 批（03-02-03-01，宿主装配）。[策划定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json#L109)按 projectScopeKey 定位实例。[生成提示词](../../src/services/ai/agent-workflow-bindings.ts#L192)前要求 projectId 与该键一致，显式范围还须匹配本轮建设应用与全部所选节点。[六项用例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L495)拒绝异应用、带空格的身份、重复节点及未选节点，显式空范围仍可只用项目需求。未证明正式需求修订及跨会话采纳。
+
 供给核对见[AI 辅助蓝图生成](03-02-requirements.md#03-02-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)），接收复验见[预览与发布](04-01-design.md#04-01-02)（[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p08)分别留证。
 
 实际采用内容可回溯需求，范围外人工改动保留。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。建设人可接受、修改或拒绝候选，原候选失效后不得自动覆盖人工内容。

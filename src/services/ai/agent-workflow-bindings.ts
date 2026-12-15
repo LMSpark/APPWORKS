@@ -150,7 +150,7 @@ export function createAppAgentWorkflowRuntimeBindings(
         case PAGE_DESIGN_EDITOR_SOURCE:
           return formatPageDesignSystemPrompt(createPageDesignPromptInput(command.input))
         case PROJECT_PLANNING_EDITOR_SOURCE:
-          return createProjectPlanningSystemPrompt(createProjectPlanningPromptInput(command.input), options.projectPlanning?.scopedPlanning !== undefined)
+          return createProjectPlanningSystemPrompt(createProjectPlanningPromptInput(command.input, options.projectPlanning?.scopedPlanning), options.projectPlanning?.scopedPlanning !== undefined)
         default:
           throw new Error(`Agent workflow system prompt editorSource is not supported: ${command.editorSource}`)
       }
@@ -184,18 +184,28 @@ function createPageDesignPromptInput(input: JsonParams): PageDesignRunInput {
   return promptInput
 }
 
-function createProjectPlanningPromptInput(input: JsonParams): ProjectPlanningAgentInput {
+function createProjectPlanningPromptInput(input: JsonParams, scope?: ProjectPlanningBlueprintFacade): ProjectPlanningAgentInput {
   const blueprintNodesValue = input['blueprintNodes']
   if (!Array.isArray(blueprintNodesValue)) {
     throw new Error('projectPlanning prompt input requires blueprintNodes array.')
   }
+  // 此工作流以 projectScopeKey 定位编辑器，提示词必须描述同一个原应用。
+  const projectId = readRequiredStringInput(input, 'projectId')
+  if (input['projectId'] !== projectId || input['projectScopeKey'] !== projectId
+    || (scope !== undefined && scope.projectId !== projectId)) throw Error('策划任务身份与目标应用不一致')
+  const blueprintNodes = blueprintNodesValue.map((node, index) => readBlueprintPlanningAgentInput(node, index))
+  const ids = new Set(blueprintNodes.map(node => node.nodeId))
+  if (ids.size !== blueprintNodes.length) throw Error('策划任务身份包含重复节点')
+  if (scope) {
+    const selected = scope.readBlueprintPlanningInputs()
+    if (selected.length !== ids.size || selected.some(node => !ids.has(node.nodeId))) throw Error('策划任务身份与所选节点范围不一致')
+  }
   const planningAttachmentRef = readOptionalStringInput(input, 'planningAttachmentRef')
   return {
-    projectScopeKey: readRequiredStringInput(input, 'projectScopeKey'),
-    projectId: readRequiredStringInput(input, 'projectId'),
+    projectScopeKey: projectId, projectId,
     requirement: readRequiredStringInput(input, 'requirement'),
     ...(planningAttachmentRef === undefined ? {} : { planningAttachmentRef }),
-    blueprintNodes: blueprintNodesValue.map((node, index) => readBlueprintPlanningAgentInput(node, index)),
+    blueprintNodes,
   }
 }
 
@@ -204,11 +214,13 @@ function readBlueprintPlanningAgentInput(value: JsonValue, index: number): Proje
     throw new Error(`projectPlanning prompt input blueprintNodes[${index}] must be an object.`)
   }
   const planningAttachmentRef = readOptionalStringInput(value, 'planningAttachmentRef')
+  const nodeId = readRequiredStringInput(value, 'nodeId')
+  if (nodeId !== value['nodeId']) throw Error('策划任务身份包含不规范的节点键')
   const scenarioId = readPlanningScenarioId(value['scenarioId'])
   const requirement = value['requirement']
   if (typeof requirement !== 'string') throw new Error(`projectPlanning prompt input blueprintNodes[${index}] requires string requirement.`)
   return {
-    nodeId: readRequiredStringInput(value, 'nodeId'),
+    nodeId,
     ...(scenarioId === undefined ? {} : {scenarioId}),
     title: readRequiredStringInput(value, 'title'),
     kind: readRequiredStringInput(value, 'kind'),

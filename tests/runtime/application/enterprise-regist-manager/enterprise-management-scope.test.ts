@@ -120,3 +120,26 @@ it('甲企业清除内部默认应用时保留乙企业配置草稿，分别提�
     expect(backend.saves).toHaveLength(2)
   } finally {reopened.destroy()}
 })
+
+it('管理列表换绑内部视图后拒绝保存，恢复原入口后只提交一次', async () => {
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')
+  await flushPromises()
+  const resolve = runtime.resolveView.bind(runtime)
+  const config = resolve(configKey)!
+  const internal = resolve(internalKey)!
+  const original = {...internal.queryContext}
+  config.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
+  const listKey = `${scenarioId}@Base_Enterprise_Info@default`
+  const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => key === listKey ? internal : resolve(key))
+  try {
+    await clickDialogAction('保存配置')
+    expect(backend.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('企业列表查询已更新')
+    expect(internal.queryContext).toEqual(original)
+    expect(config.getEditingRow('E-SECOND')?.['loginPolicy']).toBe('CLOSED')
+  } finally {binding.mockRestore()}
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toHaveLength(1)
+  expect(backend.saves[0]?.changed).toEqual([expect.objectContaining({rowid: 'E-SECOND', loginPolicy: 'CLOSED'})])
+})

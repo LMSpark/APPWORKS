@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L194)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L124)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。
+
 2026-12-15 第 571 批（02-03-01，本地）。[脱敏规则原保存核验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L189)按原批次、视图、来源与唯一规则键核对分项，完整确认后独立判断目录读取。[错批次、错规则、缺回读与错视图](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L291)分别拦截错误确认或报告已确认但目录回读失败，均不重发。仍待实服核个人内部入口、规则引用及业务查询实际脱敏。
 
 2026-12-15 第 485 批（02-03-01、02-03-02，本地交接）。[交叉办理](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L90)在同一夹具上经[内部目录](../../src/services/tenant/enterprise-landing.ts#L141)清除甲的默认应用，保留密码长度和乙的待保存配置，再经[管理弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L144)设置乙的默认应用。两次仅改各自原键的 ent_config。重新装配甲目录、重开乙配置后分别读到空和 APP-SECOND。仅覆盖数据消费，正式入口四种组合、绑定和委派仍待实服。

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十二批（02-03-02，1 批）。** [管理入口原列表](plan-tree/02-03-administration.md#验收标准) main 上批三端回读 a296cce81b98b11ee521eab130269a7d5a8c8a46。列表换绑仍误提交一次，改后阻止并保留草稿，恢复后只提交原企业。改前后 typecheck、修改文件 ESLint、入驻管理及平台路由 259 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02 企业阶段合并回归。
+
 **2026-12-15 第五百七十一批（02-03-01，1 批）。** [脱敏规则核验](plan-tree/02-03-administration.md#验收标准) main 上批三端回读 5646a362a951958f556b28b3436fa58b0e12e161。四项反例改前失败，改后区分原提交确认与目录回读，保存始终一次。改前后 typecheck、修改文件 ESLint、规则及共用弹窗 25 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-03-02 进入平台管理应用。
 
 **2026-12-15 第五百七十批（02-02-03，1 批）。** [解除数据库关联](plan-tree/02-02-app-use.md#验收标准) main 上批三端回读 6cc8d5ff9f3f120387ef94d69d0ad8fd1c7c2ea8。异常文本 1e0 原误提交一次，修正后零提交，合法文本及数值对照通过。改前后 typecheck、修改文件 ESLint、应用管理 148 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-03-01 企业内部事务。

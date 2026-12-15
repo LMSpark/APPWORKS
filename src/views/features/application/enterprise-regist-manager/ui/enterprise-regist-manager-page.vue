@@ -29,7 +29,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, shallowRef, toRaw} from 'vue'
+import {onBeforeUnmount, ref, shallowRef, toRaw} from 'vue'
 import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkComponent, consumeRequiredPageService, type RFilterProps} from '@spark-appworks/spark-component'
 
@@ -84,7 +84,7 @@ const filter: RFilterProps = {
       optionDataViewKey: checkStateKey, optionValueField: 'val', optionLabelField: 'txt'}},
   ],
 }
-const listView = computed(() => ready.value ? session.runtime?.resolveView(viewKey.value) : undefined)
+
 const canAudit = ({row, dataSource}: {row?: DataRow | null; dataSource?: DataView | null}) =>
   Boolean(row && dataSource && dataSource.fieldAccess(row, 'CheckState').write === 'allowed')
 const action = (label: string, kind: DialogKind, extra: Record<string, unknown> = {}) => ({type: 'r-button', props: {
@@ -104,7 +104,7 @@ function readIdentity(row: DataRow, view: DataView): string {
   return id
 }
 function displayName(row: DataRow): string {
-  const view = listView.value
+  const view = resolveManagementList()
   for (const field of ['CName', 'ShortName']) {
     const value = row[field]
     if (view?.fieldAccess(row, field).read === 'visible' && typeof value === 'string' && value.trim()) return value.trim()
@@ -115,7 +115,7 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
   const intent = ++dialogIntent
   openError.value = ''
   try {
-    const runtime = session.runtime, view = listView.value
+    const runtime = session.runtime, view = resolveManagementList()
     const row = view?.rows.find(item => toRaw(item) === toRaw(candidate))
     if (!runtime || !view || !row || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
     const recordId = readIdentity(row, view), name = displayName(row)
@@ -124,7 +124,7 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])
     let assertConfig: (() => void) | undefined
     const assertEntry = () => {
-      if (listView.value !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+      if (resolveManagementList() !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
       assertConfig?.()
       try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
     }
@@ -140,7 +140,7 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
 }
 function readShortName(row: DataRow): string {
   const shortName = row['ShortName']
-  if (listView.value?.fieldAccess(row, 'ShortName').read !== 'visible' || !isAppAuthTextKey(shortName)) throw new Error('企业英文简称不可读或格式无效')
+  if (resolveManagementList()?.fieldAccess(row, 'ShortName').read !== 'visible' || !isAppAuthTextKey(shortName)) throw new Error('企业英文简称不可读或格式无效')
   return shortName
 }
 /** 资格查询有独立筛选条件，不能覆盖同模型的自有应用列表或其他实例的查询。 */
@@ -188,6 +188,16 @@ async function prepareConfig(recordId: string): Promise<() => void> {
 function closeDialog(): void {
   dialogIntent++
   dialog.value = null
+}
+
+/** 入口及办理复核时均核对当前运行实例的正式管理列表，避免沿用已换绑的缓存。 */
+function resolveManagementList(): DataView | undefined {
+  const runtime = session.runtime
+  if (!ready.value || !runtime || !session.isCurrent(runtime)) return undefined
+  const dataSet = runtime.getDataSet(scenarioId), view = runtime.resolveView(viewKey.value)
+  if (!dataSet || !view || view.destroyed || view.viewId !== 'default'
+    || resolveDataViewKey(viewKey.value, dataSet) !== view) return undefined
+  return view
 }
 </script>
 

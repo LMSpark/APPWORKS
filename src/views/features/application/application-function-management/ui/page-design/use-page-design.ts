@@ -438,7 +438,7 @@ export function usePageDesign(state: DevState) {
         state.addStatus(`发布已确认，蓝图树刷新失败：${String(error)}`, 'warning')
       }
       state.addStatus(`${publicationOutcome[result]} · 应用 ${projectId} · 节点 ${nodeId} · 页面 ${pageId} · 版本 ${readbackVersions}`, 'success')
-      for (const item of comparisons) state.addStatus(item.text, item.changed ? 'warning' : 'info')
+      if (comparisons.length) state.addStatus(comparisons.map(item => item.text).join('\n'), comparisons.some(item => item.changed) ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {
         state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
       }

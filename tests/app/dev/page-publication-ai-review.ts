@@ -244,6 +244,30 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     } finally {upload.mockRestore();pending.mockRestore();review.mockRestore();beforePublicationVersionRead.mockReset();wrapper.unmount()}
     await checkIndependentPublication(changed ? 'function reviewed() {}' : '', changed ? 2 : 1)
   })
+  it('keeps all three AI sources and the confirmed pointer visible together', async () => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,wrapper} = await openPublication('[]')
+    const {digestPageAiDecision} = await import('@/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison')
+    const common = {description:'工单', planningText:'登记', before:'', proposed:'候选', decided:''}
+    const files = await Promise.all([
+      digestPageAiDecision({...common,requestId:'first',fileName:'rule.json',sourceText:'来源甲',decision:'modified',decided:'[]'}),
+      digestPageAiDecision({...common,requestId:'second',fileName:'script.js',sourceText:'来源乙',decision:'reject'}),
+      digestPageAiDecision({...common,requestId:'third',fileName:'style.css',sourceText:'来源丙',decision:'accept',decided:'候选'}),
+    ])
+    vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({assertCurrent:vi.fn(),read:async () => files})
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      const visible = state.statusMessages.value.slice(0,3)
+      expect(visible.some(item => item.text.includes('发布指针已一次切换并读回'))).toBe(true)
+      const report = visible.find(item => item.text.includes('发布对照 first'))
+      expect(report?.type).toBe('warning')
+      expect(report?.text).toMatch(/first · rule.json .*人工修改 · 发布正文与决定稿一致.*来源甲/)
+      expect(report?.text).toMatch(/second · script.js .*拒绝候选 · 发布正文与决定稿一致.*来源乙/)
+      expect(report?.text).toMatch(/third · style.css .*发布正文与决定稿不同.*来源丙/)
+    } finally { wrapper.unmount() }
+    await checkIndependentPublication('',1)
+  })
 }
 
 /** 设计器释放后只从节点指针和原版本文件重新进入，不使用工作台的清单对象。 */

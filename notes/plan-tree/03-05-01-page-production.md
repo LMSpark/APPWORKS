@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 647 批（03-05-01-02，本地）。[页面设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L441)把同次发布的逐文件对照放进一条消息，任一正文偏离决定稿时提示警告，发布确认独立保留。[三文件联验](../../tests/app/dev/page-publication-ai-review.ts#L247)用三次请求分别模拟规则人工修改、脚本拒绝和样式采纳后替换，核最近三条消息内有发布确认、各文件决定及对应工作流来源，再释放设计器按原指针独立读取。人工决定由夹具注入，未验浏览器排版与正式采用。
+
 第 646 批（03-05-01-02，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L25)随请求保留当次工作流目录、工作流与设计标识、设计格式及定义原文 SHA-256。发布指针回读确认后，按文件显示该来源与正文对照，需求和文件仍只保留摘要。[人工决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L367)核原来源，[回读中断恢复](../../tests/app/dev/page-publication-ai-review.ts#L18)和提交后改判均核对原请求来源。结果未知时不显示已确认对照。限当前工作区，跨会话正式采用记录待验。
 
 第 645 批（03-05-01-02，本地）。[目录加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L357)解析模型引用时沿本分片的私有声明继续查找外部分片。[独立用例](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L821)从构造参数经私有网关到外部日志类型，仅加载一次日志分片，不取无关文件。重新生成目录后，ProjectWorkspaceOptions → ScenarioViewGateway → ScenarioSubmissionJournal 已可装配运行接口。

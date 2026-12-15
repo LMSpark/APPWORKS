@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 482 批（本地）。[首次直授新增被拒](../../tests/runtime/application/enterprise-regist-manager/enterprise-grant-recovery.test.ts#L4)清除本次草稿，不重发。仍无关系时人工再新增，已存在停用关系时按其正式键更新，已开通或收回新增权限时不再提供新增。两种成功分支均在保存后按企业、应用和正式键共同回读，另企业同应用关系不变。
+
 2026-12-15 第 481 批（本地）。[未生效处理](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L329)明确拒绝或原次返回未生效后只刷新原企业无待处理变更的视图，收起已丢弃的撤销草稿。[直接拒绝反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L636)验证他人办理后的状态与按钮，重读失败保留失败提示并收起旧列表，不重发。
 
 2026-12-15 第 480 批（本地）。[应用授权弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L79)将未知回执与待回读的目标显示为待确认，暂停授权办理。应用撤销未知时收起模块操作。[原次核验](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L636)首次失败仍保留批次，再核按原键确认，回读后显示未授权，全程只写一次。

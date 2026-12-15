@@ -3,7 +3,9 @@ import { mount } from '@vue/test-utils'
 import { defineComponent, h, nextTick } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, START_LOCATION } from 'vue-router'
 import type { PageFileReadCommand } from '@spark-appworks/spark-project-model'
-import { DataSet } from '@spark-appworks/spark-data'
+import { DataSet, DataViewArrayQuery } from '@spark-appworks/spark-data'
+import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
+import {getSystemPageIdentityCompanions} from '@/registries/vue-page-registry'
 import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import { createDynamicRouter, type RuntimeScenarioLoadCommand } from '../../../../packages/spark-app/src/router/dynamic'
 
@@ -903,11 +905,8 @@ describe('system page main scenario admission', () => {
     {name: 'explicit companion scene', registered: 'FORM-A', companion: 'FORM-C', expected: 'FORM-C', reads: ['FORM-C']},
     {name: 'different companion scene', registered: 'FORM-A', companion: 'FORM-D', expected: 'FORM-C', reads: []},
   ])('admits only the declared main scene for $name', async ({registered, companion, expected, reads}) => {
-    const {useFeaturePageRuntime} = await import('@/views/features/shared/runtime/use-feature-page-runtime')
-    const {getSystemPageIdentityCompanions} = await import('@/registries/vue-page-registry')
     expect(getSystemPageIdentityCompanions().some(item => item.hostPath.length > 0)).toBe(true)
     scenarioBoundary.load.mockReset()
-    const {DataViewArrayQuery} = await import('@spark-appworks/spark-data')
     scenarioBoundary.load.mockImplementation(async ({scenarioId}: {scenarioId: string}) => {
       const dataSet = DataSet.fromJson({scenarioId, tables: {Items: {
         resourceType: 'static-data', resourceId: 'array', modelBinding: {modelId: 'ITEMS-MODEL', modelName: 'Items'},
@@ -953,8 +952,7 @@ describe('system page main scenario admission', () => {
   })
 })
 
-it('retains the separately registered scene for the flow workbench identity companion', async () => {
-  const {getSystemPageIdentityCompanions} = await import('@/registries/vue-page-registry')
+it('retains the separately registered scene for the flow workbench identity companion', () => {
   expect(getSystemPageIdentityCompanions().find(item => item.path.endsWith('/flow-workbench-todo-panel'))).toMatchObject({
     hostPath: '/features/system/flow-monitor/ui/flow-monitor-page', scenarioId: 'A5BADCEE11D2438CB9E75C2453A220A6',
   })
@@ -1008,4 +1006,29 @@ it.each([
   await dynamic.refreshRoutes()
   expect(router.currentRoute.value.meta['nodeId']).toBe(retained ? 'view-one' : undefined)
   expect(Boolean(dynamic.getSystemPageInstance(snapshot))).toBe(retained)
+})
+
+it.each([
+  ['view=one&key=0&flag=false', true],
+  ['view=two&key=0', false],
+  ['view=one&view=two', false],
+  ['view=one&view=one', false],
+  ['view=one&__sparkNavigationId=other', false],
+  ['key=0', false],
+] as const)('checks fixed parameters from a configuration route before opening a native page: %s', async (query, allowed) => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [] })
+  const navigation: RuntimeNavigation = { ...TOOL_NAV, items: [...TOOL_NAV.items,
+    { id: 'native', title: 'Native', itemKind: 'system-page', path: '/shared?view=one' },
+  ] }
+  const dynamic = createDynamicRouter({ router, pageComponent: DummyPage,
+    loadNavigation: async () => navigation, applicationPathPrefix: '/apps/:projectId',
+    componentMap: { '/shared': DummyPage } })
+  await dynamic.registerRoutes()
+  await router.push('/apps/APP/__page/orders-node?scenarioId=S1')
+  expect(router.currentRoute.value.meta['type']).toBe('config-page')
+  await router.push(`/apps/APP/shared?__sparkNavigationId=native&${query}`)
+  const target = router.currentRoute.value
+  expect(target.meta['nodeId']).toBe(allowed ? 'native' : undefined)
+  expect(Boolean(dynamic.getSystemPageInstance(target))).toBe(allowed)
+  if (allowed) expect(target.query).toMatchObject({ view: 'one', key: '0', flag: 'false' })
 })

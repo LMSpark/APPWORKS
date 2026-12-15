@@ -41,6 +41,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref} from 'vue'
+import type {DataView} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
@@ -50,7 +51,7 @@ import {assertDefaultApplicationTarget, assertEnterpriseConfigDraft, captureEnte
   verifyEnterpriseConfig, type EnterpriseConfigSubmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, RendererDivider, FieldText, FieldNumber, FieldSwitch, FieldSelect, FieldJson,
   useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; applicationCheckKey: string; assertEntry: () => void; recordId: string; title: string}>()
+const props = defineProps<{dataViewKey: string; policyKey: string; applicationKey: string; resolveQualification: () => DataView; assertEntry: () => void; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-config-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-config-dialog')
@@ -167,13 +168,13 @@ async function submit(): Promise<void> {
     checking.value = true
     if (applicationId !== null) {
       const choices = runtime?.resolveView(props.applicationKey)
-      const qualification = runtime?.resolveView(props.applicationCheckKey)
-      if (!choices || !qualification) throw Error('入驻管理缺少原项目资格核验视图')
+      const qualification = props.resolveQualification()
+      if (!choices) throw Error('入驻管理缺少原项目资格核验视图')
       const target = {enterpriseId, applicationId}
       const checkSelection = captureDefaultCandidate(choices, target)
       const checkQualification = await verifyEnterpriseDefaultCandidate(qualification, target)
       checkCandidate = () => {
-        if (runtime?.resolveView(props.applicationKey) !== choices || runtime.resolveView(props.applicationCheckKey) !== qualification) {
+        if (runtime?.resolveView(props.applicationKey) !== choices || props.resolveQualification() !== qualification) {
           throw Error('默认应用候选视图已变化')
         }
         checkSelection()

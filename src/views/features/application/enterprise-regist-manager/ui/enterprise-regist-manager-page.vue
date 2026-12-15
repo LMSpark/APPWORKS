@@ -24,7 +24,7 @@
       :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
     <EnterpriseConfigDialog :assert-entry="dialog.assertEntry" v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
-      :application-key="applicationKey" :application-check-key="applicationCheckKey" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
+      :application-key="applicationKey" :resolve-qualification="resolveQualification" :record-id="dialog.recordId" :title="dialog.title" @close="closeDialog" />
   </RendererSection>
 </template>
 
@@ -142,6 +142,17 @@ function readShortName(row: DataRow): string {
   const shortName = row['ShortName']
   if (listView.value?.fieldAccess(row, 'ShortName').read !== 'visible' || !isAppAuthTextKey(shortName)) throw new Error('企业英文简称不可读或格式无效')
   return shortName
+}
+/** 资格查询有独立筛选条件，不能覆盖同模型的自有应用列表或其他实例的查询。 */
+function resolveQualification(): DataView {
+  const current = session.runtime
+  const dataSet = current?.getDataSet(scenarioId)
+  const qualification = current?.resolveView(applicationCheckKey)
+  if (!current || !session.isCurrent(current) || !dataSet || qualification?.viewId !== 'availableDefaultApplication'
+    || qualification.destroyed || resolveDataViewKey(applicationCheckKey, dataSet) !== qualification) {
+    throw Error('默认应用资格视图绑定已变化')
+  }
+  return qualification
 }
 /** 正式配置原行和自有应用候选使用所选企业同一个原键。 */
 async function prepareConfig(recordId: string): Promise<() => void> {

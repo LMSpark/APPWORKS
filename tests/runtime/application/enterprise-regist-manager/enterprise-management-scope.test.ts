@@ -60,3 +60,29 @@ it('打开后候选视图换绑时不提交原配置，也不改写替代视图'
     expect(replacement.queryContext).toEqual(previous)
   } finally {binding.mockRestore()}
 })
+
+it('资格核验错绑自有应用列表时保留原查询，恢复后只保存一次', async () => {
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')
+  await flushPromises()
+  const resolve = runtime.resolveView.bind(runtime)
+  const choices = resolve(candidateKey)!
+  const original = choices.captureReadResult()
+  const previous = {...choices.queryContext}
+  const start = backend.reads.length
+  resolve(configKey)!.updateEditingMember('E-SECOND', {
+    field: 'ent_config', path: ['defaultApplicationId'], value: 'APP-SECOND',
+  })
+  const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => key === eligibilityKey ? choices : resolve(key))
+  try {
+    await clickDialogAction('保存配置')
+    expect(backend.reads).toHaveLength(start)
+    expect(backend.saves).toEqual([])
+    expect(choices.queryContext).toEqual(previous)
+    expect(original).not.toThrow()
+    expect(document.body.textContent).toContain('默认应用资格视图绑定已变化')
+  } finally {binding.mockRestore()}
+  await clickDialogAction('保存配置')
+  await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+  expect(backend.saves).toHaveLength(1)
+})

@@ -371,7 +371,7 @@ describe('flow run page mount', () => {
   })
   it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
-    'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
+    'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
     const outcome = mobile ? variant.slice('mobile-'.length) : variant
     const ds = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: outcome === 'append-input' ? {AppendCandidates: workbenchScenario.tables.AppendCandidates} : {}})
@@ -417,6 +417,10 @@ describe('flow run page mount', () => {
       ...(outcome === 'back' ? {allowToBackSteps: [{rowid: 'PRIOR', title: '可退回步骤'}]} : {}),
       ...(outcome === 'force-back' ? {AllowToForceBack: true, forceBackNodes: [{rowid: 'TARGET', title: '指定退回目标'}]} : {})}
     const query = vi.fn(async () => payload)
+    if (outcome === 'step-refresh-options') query.mockImplementationOnce(async () => {
+      await steps.refresh()
+      return payload
+    })
     bindDataSetReadonlyCommandQuery(view, createFlowRunOptionsBinding({view, client: {getHandleOptionData: query}, guard: () => {}, captureTarget: () => () => {}}))
     const command = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCommand', resource: {resourceType: 'command', resourceId: 'workflow:approval'}, columns: [{name: 'rowid', primary: true}, ...['action', 'flowObjectId', 'stepId', 'flowId', 'busRowid', 'formKey', 'idea', 'nodeId', 'type', 'notifyType'].map(name => ({name})), {name: 'isReturn', type: 'boolean'}, {name: 'nextNode', type: 'array'}]})
     const dispatch = vi.fn(async (_row: Readonly<Record<string, unknown>>) => {if (outcome === 'unknown') throw Error('lost receipt')})
@@ -479,6 +483,13 @@ describe('flow run page mount', () => {
         return
       }
       const button = wrapper.findAll('button').find(item => item.text() === '办理')!
+      if (outcome === 'step-refresh-options') {
+        await button.trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('原办理步骤查询已变化')
+        expect(wrapper.text()).not.toContain('正式后续节点')
+        expect(dispatch).not.toHaveBeenCalled()
+      }
       await button.trigger('click')
       await flushPromises()
       const dialog = () => wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '办理流程')
@@ -535,6 +546,23 @@ describe('flow run page mount', () => {
         return
       }
       ds.getView('ApprovalInput')!.updateEditingValue('current', 'notifySms', true)
+      if (outcome === 'step-refresh') {
+        await steps.refresh()
+        await submit().trigger('click')
+        await flushPromises()
+        expect(dispatch).not.toHaveBeenCalled()
+        expect(callbacks.end).not.toHaveBeenCalled()
+        expect(approval().text()).toContain('原办理步骤查询已变化')
+        expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        await approval().findAll('button').find(item => item.text() === '关闭')!.trigger('click')
+        await flushPromises()
+        await button.trigger('click')
+        await flushPromises()
+        expect(query).toHaveBeenCalledTimes(2)
+        expect(approval().text()).toContain('正式后续节点')
+        expect(approval().text()).not.toContain('原办理步骤查询已变化')
+        return
+      }
       callbacks.end.mockResolvedValueOnce(false)
       await submit().trigger('click'); await flushPromises()
       expect(dispatch).not.toHaveBeenCalled()

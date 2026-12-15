@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 489 批（04-03-01，本地）。[流程办理](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L254)在读取选项前固定步骤原行、流程实例、入口与表单。选项返回至首次提交期间同键重读须重新办理。[桌面和移动挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L549)验证旧面板保留意见、业务回调与审批派发均为零，关闭再开重新读取；选项加载期间重读也不展示旧选项，重开可办理。正式审批及工单分派另验。
+
 2026-12-15 第 449 批（04-03-03，本地验证）。[异步失败提示](../../packages/spark-component/src/page/actions/action-executor.ts#L558-L623)先复核原页面、输入、结果视图及派发次序。原调用仍有效时按原错提示一次，目标已变时停止界面续办，不重发命令。[十六例](../../tests/ui/component/host-command-result.test.ts#L61-L88)分别在提示输入、命令、结果方法、提示详情处核当前失败、换行集、换路由参数和后发接管。原服务回执未验。
 
 2026-12-15 第 448 批（04-03-01，本地验证）。[按结果视图固定查询与派发次序](../../packages/spark-component/src/page/actions/action-executor.ts#L692-L728)，同条件重读、替换行或[后发命令接管显示](../../packages/spark-component/src/page/actions/action-executor.ts#L584-L615)后，旧调用不得回填或继续成功分支。已经派发的业务结果仍按原次核验。[七项用例](../../tests/ui/component/host-command-result.test.ts#L8-L59)覆盖确认前后重读、替换行、两种返回次序、不同视图及取消确认。未验实服。

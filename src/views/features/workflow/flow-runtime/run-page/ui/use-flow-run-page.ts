@@ -248,10 +248,24 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       if (!prep || !step) throw Error('未定位到当前办理步骤')
       const ds = getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
       if (!ds) throw Error('办理参数空间未装配')
-      await queryHandleOptions(own)
-      assertGeneration(own)
+      // 同键重读也会替换原步骤查询，选项和参数不能沿用上一轮的办理依据。
+      const history = getRuntime()?.resolveView(stepViewKey.value)
+      if (!history) throw Error('未定位到原办理步骤视图')
+      const checkStep = history.captureReadRow(step, ['rowid', 'WFOBJID'])
       const formid = activeTab.value?.tabKey ?? ''
       const originalQuery = routeQuery()
+      const assertTarget = () => {
+        assertGeneration(own)
+        const currentQuery = routeQuery()
+        if (currentQuery.wfid !== originalQuery.wfid || currentQuery.flowid !== originalQuery.flowid || currentQuery.stepid !== originalQuery.stepid) throw Error('流程办理目标已变化，请取消原参数后重新加载')
+        if ((activeTab.value?.tabKey ?? '') !== formid) throw Error('业务表单已变化，请取消原办理参数后重新打开')
+        try {
+          checkStep()
+          if (getRuntime()?.resolveView(stepViewKey.value) !== history || readCurrentStep() !== step) throw Error('步骤视图或原行已替换')
+        } catch (cause) {throw Error('原办理步骤查询已变化，请关闭后重新办理', {cause})}
+      }
+      await queryHandleOptions(own)
+      assertTarget()
       let workspace = approvalWorkspace.value
       if (workspace?.inputs.dataSet !== ds) {
         workspace = new FlowRunApprovalInputWorkspace({dataSet: ds, userDirectory: () => {
@@ -264,13 +278,8 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         }})
         approvalWorkspace.value = workspace
       }
-      await workspace.open({flowObjectId: prep.flowObjectId, modelId: prep.flowModelId, stepId: prep.stepId, busRowId: prep.busRowId, formid}, () => {
-        assertGeneration(own)
-        const currentQuery = routeQuery()
-        if (!getRuntime() || currentQuery.wfid !== originalQuery.wfid || currentQuery.flowid !== originalQuery.flowid || currentQuery.stepid !== originalQuery.stepid) throw Error('流程办理目标已变化，请取消原参数后重新加载')
-        if ((activeTab.value?.tabKey ?? '') !== formid) throw Error('业务表单已变化，请取消原办理参数后重新打开')
-      })
-      assertGeneration(own)
+      await workspace.open({flowObjectId: prep.flowObjectId, modelId: prep.flowModelId, stepId: prep.stepId, busRowId: prep.busRowId, formid}, assertTarget)
+      assertTarget()
       handleOpen.value = true
     } catch (error) {
       if (own === generation) handleError.value = error instanceof Error ? error.message : '加载办理选项失败'

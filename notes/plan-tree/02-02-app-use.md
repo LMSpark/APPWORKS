@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 568 批（02-02-01，本地）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L53)保留展示时核验的原行和会话。点击前视图同键换源，旧入口失效，零新增核验和导航。[恢复反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L218)从原回执重新核对后可再次请求个人入口，申请只提交一次。仍待实服验证。通信与导航期间继续检查本次激活状态。
+
 2026-12-15 第 486 批（02-02-01，本地）。[目录卡片](../../src/views/app/AppList.vue#L102)与单项选择共用[可读状态](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L111)。已确认停用时以刷新目录替换进入动作，恢复后由本人重新选择，仍经正式路由复核。[三项对照](../../tests/app/views/app/app-list-dataview.test.ts#L160)覆盖数字与文本停用、刷新不自动跳转、隐藏状态不展示。未证明实服启用和个人可用性。
 
 2026-12-15 第 470 批（本地）。[新增申请结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L93)以首次正式回读的可读来源企业核后续初始化结果，来源改指或不再可读时不显示替代状态，不开放入口。只对原回执重试，换回执重新核实。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L194)恢复原来源后可见已生效，申请只提交一次。
@@ -62,9 +64,9 @@
 
 2026-12-14 第 363 批（02-02-02，本地验证）。[新申请回执](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L15)首次读取后可继续按原键核对。仅失败且本次可读时展示[初始化原因](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L48)。[独立和内嵌入口](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L161)各提交一次、原键读取四次，另一笔已生效关系不能提前开启入口。字段收回或状态转为有效后不再显示旧错误。初始化状态由夹具变化驱动，实际模块启用、个人导航及业务查询仍需实服验证。
 
-2026-12-14 第 362 批（02-02-01，本地验证）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L66)点击时和[目标应用会话提交前](../../src/services/project/navigation/project-navigation-guard.ts#L604)两次按原关系键重读，复核后再查原页面、会话和选择是否仍有效。[目录加载期间](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L143)撤销或读取失败均停止提交，仍有效时继续；[守卫延迟测试](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1299)核原路由及原应用保持不变。前端复核不能证明服务端原子撤销或已开业务页的后续访问结果。
+2026-12-14 第 362 批（02-02-01，本地验证）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L73)点击时和[目标应用会话提交前](../../src/services/project/navigation/project-navigation-guard.ts#L604)两次按原关系键重读，复核后再查原页面、会话和选择是否仍有效。[目录加载期间](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L143)撤销或读取失败均停止提交，仍有效时继续；[守卫延迟测试](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1299)核原路由及原应用保持不变。前端复核不能证明服务端原子撤销或已开业务页的后续访问结果。
 
-2026-12-14 第 361 批（02-02-01，本地验证）。[点击进入时](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L68)按原键复核，明确已失效则撤下旧状态和入口，读取失败可重试。[详情和回执](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L25)重查显示已撤销，保留原提交回执。[新会话独立打开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L118)同应用另一有效关系仍可请求导航。未证明已进入业务页的服务端撤销强制。
+2026-12-14 第 361 批（02-02-01，本地验证）。[点击进入时](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L75)按原键复核，明确已失效则撤下旧状态和入口，读取失败可重试。[详情和回执](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L25)重查显示已撤销，保留原提交回执。[新会话独立打开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L118)同应用另一有效关系仍可请求导航。未证明已进入业务页的服务端撤销强制。
 
 2026-12-14 第 360 批（02-02-01，本地验证）。[同键连续办理](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L110)从申请页取消 R1 并重新申请，来源企业审核页拒绝，申请方新实例按 R1 读到新意见，无进入动作。三次写入均指向 R1，同企业同应用已生效的 R2 保持原值。使用本地共享数据夹具和分离的模拟登录，正式跨场景键映射及并发决定仍待实服核验。
 
@@ -74,7 +76,7 @@
 
 2026-12-13 第 174 批（02-02-01，[目录投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L116)、[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L50)及[企业归属反例](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L186)本地已核，空值或不可读时归属未知）。核对目录投影和应用选择交给运行上下文的企业与导航根原键。正式查询结果不得裁剪成另一身份，允许创建企业与运行企业不同，回归目录、应用选择与导航。
 
-2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L65)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L24)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
+2026-12-13 第 170 批（02-02-02，[进入前复核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L72)与[撤销反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L24)本地已核）。申请详情和提交结果的“进入应用”在导航前按原关系键重新读取，核申请企业、来源企业、应用、申请类型和有效状态。相同应用的另一关系不能替代原申请。读取失败或会话变化不导航，个人目录、导航及发布版本仍由项目守卫独立核验。
 
 2026-12-13 第八十七批（1 批）复核第八十六批未取得的刷新回执。以设计工作区可见且蓝图读取提示消失为就绪条件。首次进入及连续两次刷新均收到同一应用、同一导航根的正式菜单响应，业务码成功，路由及节点参数一致。该项仅证明本企业设计页重开和菜单重读，不代表业务页或其他企业获得权限。
 

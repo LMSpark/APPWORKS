@@ -5,12 +5,12 @@
 AI用途：只从当前企业获准读取的有效申请进入，导航提交前复核原会话。
 -->
 <template>
-  <RendererButton v-if="canEnter" label="进入应用" :disabled="opening" @click="enter" />
+  <RendererButton v-if="entry" label="进入应用" :disabled="opening" @click="enter" />
   <p v-if="error" role="alert">{{ error }}</p>
 </template>
 
 <script setup lang="ts">
-import {computed, onActivated, onBeforeUnmount, onDeactivated, ref} from 'vue'
+import {onActivated, onBeforeUnmount, onDeactivated, ref} from 'vue'
 import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
 import type {DataView} from '@spark-appworks/spark-data'
 import {RendererButton} from '@spark-appworks/spark-component'
@@ -26,7 +26,6 @@ const opening = ref(false), error = ref('')
 let active = true, activation = 0
 
 function captureEntry(view: DataView) {
-  const originalActivation = activation
   const login = props.authenticationIsCurrent
   if (!login()) throw Error('原申请的会话范围已失效')
   const row = view.currentRow
@@ -44,29 +43,37 @@ function captureEntry(view: DataView) {
   }
   return {appId, query, assertCurrent() {
     if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
-    if (!active || activation !== originalActivation || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
+    if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
     const session = readAppAuthSession()
     if (session.enterpriseId !== current.enterpriseId || session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
     assertRow()
   }}
 }
 
-const canEnter = computed(() => {
-  try {return Boolean(captureEntry(props.view))} catch {return false}
-})
+// 入口只消费父页核验后展示的那次读取，重新核对由父页重建入口。
+const entry = (() => {
+  try {return captureEntry(props.view)} catch {return undefined}
+})()
 
 async function enter(): Promise<void> {
-  if (!active || opening.value) return
+  if (!entry || !active || opening.value) return
   const originalActivation = activation
   opening.value = true
   error.value = ''
   try {
-    const entry = captureEntry(props.view)
+    const assertSourceCurrent = () => {
+      if (activation !== originalActivation) throw Error('原申请读取已失效')
+      entry.assertCurrent()
+    }
+    try {assertSourceCurrent()} catch (cause) {
+      emit('inactive', cause instanceof Error ? cause.message : '原申请读取已失效')
+      return
+    }
     // 先拦截已失效的入口，目录加载后在原会话仍有效时再次核对。
     const verifyRelation = async () => {
-      entry.assertCurrent()
+      assertSourceCurrent()
       const status = await readAppAuthRelation(props.view, entry.query, read => read.status)
-      entry.assertCurrent()
+      assertSourceCurrent()
       if (status !== 'ACTIVE') {
         const message = '原申请关系当前未生效，请重新查看申请结果'
         emit('inactive', message)
@@ -74,7 +81,7 @@ async function enter(): Promise<void> {
       }
     }
     await verifyRelation()
-    const failure = await pushApplicationBusinessHome(router, entry.appId, {assertSourceCurrent: entry.assertCurrent, verifyRelation})
+    const failure = await pushApplicationBusinessHome(router, entry.appId, {assertSourceCurrent, verifyRelation})
     if (!active || activation !== originalActivation || isNavigationFailure(failure, NavigationFailureType.cancelled)) return
     if (failure || !isCommittedApplicationPage(router.currentRoute.value, entry.appId)) {
       throw Error('未打开当前用户获准的应用业务首页')

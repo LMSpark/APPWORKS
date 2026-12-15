@@ -214,3 +214,31 @@ it.each(['改指', '字段收回'])('初始化后同键申请来源%s，不展�
   expect(buttons('进入应用')).toHaveLength(1)
   expect(http.saves).toHaveLength(1)
 })
+
+it('回执视图同键换源后旧入口不得发起核验，重新核对原关系后恢复', async () => {
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  const {runtime} = await open(ApplyPage, MY)
+  await click('申请')
+  http.confirmRequest = () => ({...row, auth_status: 'ACTIVE'})
+  await click('提交申请')
+  const button = buttons('进入应用')[0]!
+  const view = runtime().resolveView(`${MY}@enterprise_app_auth@bySubmittedId`)!
+  const record = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  const source = record['source_ent']
+  record['source_ent'] = 'THIRD'
+  expect((await view.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  view.setCurrentRow(view.rows[0]!)
+  expect(view.currentRow?.['source_ent']).toBe('THIRD')
+  await nextTick()
+  const before = reads().length
+  button.click()
+  await flushPromises()
+  expect(reads()).toHaveLength(before)
+  expect(openBusinessHome).not.toHaveBeenCalled()
+  record['source_ent'] = source
+  await click('重新核对关系')
+  openBusinessHome.mockRejectedValueOnce(Error('个人业务入口未获准'))
+  await click('进入应用')
+  expect(openBusinessHome).toHaveBeenCalledTimes(1)
+  expect(http.saves).toHaveLength(1)
+})

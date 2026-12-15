@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十八批（02-02-01，1 批）。** [申请入口](plan-tree/02-02-app-use.md#验收标准) main 上批三端回读 1413e67671a521263e4fcaff520e2e4713e7620c。回执同键换源后旧入口误增一次读取，绑定原读取后拦截，重新核对可恢复。改前后 typecheck、修改文件 ESLint、企业授权与导航守卫 6 文件 258 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量或实服，不改分母。接续 02-02-02 申请、开通与撤销。
+
 **2026-12-15 第五百六十七批（02-01-02-02，1 批）。** [负责人应用归属](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 bcc8e68e3e3e624589c9185cfb929cb652794c97。改前创建、补办、回读三项反例失败，改后应用管理与报表反查 4 文件 150 项通过。补历史空值及冲突后单文件 8 项通过。改前后 typecheck、修正可选链后的定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续 02-02 企业应用使用与授权。
 
 **2026-12-15 第五百六十六批（02-01-02-02，1 批）。** [负责人选择](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 d2ba239a6598314c149f12db9a5f68e708078640。改前选定后同名换号误写一次，改后零写入，明确重选仅写一次。应用管理和报表反查 4 文件 146 项通过，改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续核查人员引用在应用创建与补办中的交接。

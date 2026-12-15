@@ -204,4 +204,44 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     expect(httpPut).not.toHaveBeenCalled()
    } finally {wrapper.unmount()}
   })
+  it.each(['valid','hidden-parent','wrong-path','duplicate','other-project','wrong-space','retargeted','unreadable','direct-unreadable','disposed','switched'] as const)(
+    '原生页面只打开当前可用的原节点，不启动配置预览 (%s)',async mode=>{
+      const app=await import('@spark-appworks/spark-app')
+      const state=createDevStateWithConfigPages([],'')
+      const path='/features/application/application-function-management/ui/application-function-page'
+      await selectPreviewNode(state,`vue:${path}`)
+      const owner=state.blueprintWorkspaceDataView.value!
+      const item={id:owner.nodeId,title:'应用功能',itemKind:'system-page' as const,path:mode==='wrong-path'?'/other':path,
+        ...(mode==='wrong-space'?{blueprintScenarioId:'OTHER'}:{})}
+      const tree=vi.spyOn(app,'getNavTree').mockReturnValue({
+        projectId:mode==='other-project'?'OTHER':state.projectId,title:'应用',childPlacement:'header',
+        items:mode==='hidden-parent'?[{id:'parent',title:'上级',hidden:true,children:[item]}]:mode==='duplicate'?[item,{...item}]:[item],
+      })
+      const navigateTo=vi.fn()
+      const files=vi.spyOn(state,'loadPageToolFileDataView')
+      let page!:ReturnType<typeof usePageDesign>
+      const wrapper=mount(defineComponent({setup(){page=usePageDesign(state);return ()=>h('div')}}),
+        {global:{provide:{[app.NAV_KEY]:{navigateTo}}}})
+      try{
+        const actions=page.actions.value
+        expect(page.previewActionLabel.value).toBe('打开运行页面')
+                if(mode==='retargeted'){
+          const value=owner.value.bind(owner)
+          vi.spyOn(owner,'value').mockImplementation(field=>field==='NavigationUrl'?'vue:/other':value(field))
+        }
+        if(mode==='unreadable'||mode==='direct-unreadable'){
+          const read=owner.canRead.bind(owner)
+          vi.spyOn(owner,'canRead').mockImplementation(field=>field!=='NavigationUrl'&&read(field))
+        }
+        if(mode==='disposed')state.blueprintPageRuntime.value!.dispose()
+        if(mode==='switched')state.blueprintWorkspaceDataView.value=undefined
+        if(mode==='direct-unreadable')actions.openRuntimePage()
+        else actions.preview()
+        expect(navigateTo).toHaveBeenCalledTimes(mode==='valid'?1:0)
+        if(mode==='valid')expect(navigateTo).toHaveBeenCalledWith(item)
+        expect(page.previewRequest.value).toBeUndefined()
+        expect(files).not.toHaveBeenCalled()
+      }finally{wrapper.unmount();tree.mockRestore();files.mockRestore()}
+    },
+  )
 }

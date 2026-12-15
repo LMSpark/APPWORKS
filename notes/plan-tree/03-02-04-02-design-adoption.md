@@ -56,7 +56,7 @@
 
 ## 验收标准
 
-2026-12-16 第 602 批（03-02-04-02-09，本地）。[按回读版本移交](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L440)时明确应用、节点、页面和完整版本串。[提示](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L933)区分新发布、重开核验原发布和版本未变。[重开反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1387)在工作稿已变化时仅核原指针，不取新稿或再次保存，缺权威回执时不显示确认版本。未单独触发同版本分支。运行入口另测，未证明企业实服启用和同次交付的独立消费。
+2026-12-16 第 602 批（03-02-04-02-09，本地）。[按回读版本移交](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L440)时明确应用、节点、页面和完整版本串。[提示](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L942)区分新发布、重开核验原发布和版本未变。[重开反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1387)在工作稿已变化时仅核原指针，不取新稿或再次保存，缺权威回执时不显示确认版本。未单独触发同版本分支。运行入口另测，未证明企业实服启用和同次交付的独立消费。
 
 2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/page-design/page-design-agent-workflow-binding.ts#L252)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
 

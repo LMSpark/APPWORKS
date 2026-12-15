@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 642 批（03-05-01-01，本地）。[点击校验](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L904)在预览与打开运行页时重读原节点导航地址，拒绝不可读或已改指的目标。[原生页用例](../../tests/app/dev/page-publication-component-contracts.ts#L208)使用应用功能管理登记路径，正常时只将原节点交给导航一次，不加载配置工具文件、不产生配置预览请求。上级隐藏、错路径、重复节点、错应用、错空间、地址改指、预览或直接打开时地址不可读、实例释放及工作区解除绑定均不跳转。使用模拟导航树及跳转接收方，正式版本、真实个人入口和浏览器落页仍待验证。
+
 第 641 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L311)先按原节点目标解析配置工具身份，与活动页面一致才读取三文件。装载后仍按原目标核对场景调用。[同名 Vue、其他配置页和未知参数](../../tests/app/dev/dev-preview-tab-loop.test.ts#L620)在首次打开与刷新时均显示目标不符，不读取旧工具、不挂载渲染器。[原生页](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L242)另走运行导航，仍需按独立入口验证。
 
 第 640 批（03-05-01-01，本地）。[节点切换](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L800)通过待处理修改检查后递增响应式版本，[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L496)同步关闭并失效旧调用，清空临时需求、反馈和附件引用。[两个节点共用 orders](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L124)时切到第二个节点不能沿用旧窗口，重新打开从项目读回原需求和附件引用。此处仅验证编辑上下文，原生页面交付另验。

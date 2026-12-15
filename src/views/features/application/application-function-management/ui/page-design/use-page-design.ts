@@ -900,10 +900,19 @@ export function usePageDesign(state: DevState) {
 
   const actions=computed(()=>{
     const captured=actionScope.value
+    const target=currentNavigationTarget.value
+    function openCurrentPage(open: (scope: NonNullable<typeof captured>) => void): void {
+      if (!captured || !isCurrentScope(captured)) return
+      if (captured.owner.nodeId !== captured.nodeId || !target || captured.owner.value('NavigationUrl') !== target || currentNavigationTarget.value !== target) {
+        state.addStatus('节点导航地址已变化或不可读，请重新选择页面', 'warning')
+        return
+      }
+      open(captured)
+    }
     return {
-      preview:()=>{if(captured&&isCurrentScope(captured))switchToPreview(captured)},
+      preview:()=>openCurrentPage(switchToPreview),
       runPageDesignAi:()=>{if(captured)void runPageDesignAiFor(captured)},
-      openRuntimePage:()=>{if(captured&&isCurrentScope(captured))openRuntimePage(captured)},
+      openRuntimePage:()=>openCurrentPage(openRuntimePage),
       saveDelivery:()=>{if(captured)void saveDelivery(captured)},
     }
   })

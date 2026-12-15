@@ -142,7 +142,7 @@ export async function resolveLowcodePageNavigationReceipt(
   if (!withoutMain && (!blueprintScenarioId || !command.mainScenarioId)) {
     return receipt('SCENARIO_MISSING', {assertCurrent, reason: '主场景身份缺失'})
   }
-  if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
+  if (!matchesPageCall(record, authorizedNode, target)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
   }
   const declaration = readRuntimeDeclaration(target, blueprintScenarioId)
@@ -268,7 +268,7 @@ export async function resolveLowcodePageNavigationReceipt(
     }
     if (currentRecord.projectId !== command.projectId || currentRecord.nodeId !== command.nodeId
       || currentRecord.navigation?.target !== target || currentRecord.dataSpace?.scenarioId !== blueprintScenarioId
-      || rawPublicationPointer(currentRecord) !== raw || !matchesConfigPageGrant(currentGrant, target, blueprintScenarioId)) {
+      || rawPublicationPointer(currentRecord) !== raw || !matchesPageCall(currentRecord, currentGrant, target)) {
       return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '打开页面期间，原节点指针、场景声明或个人授权已改变'})
     }
     return undefined
@@ -429,7 +429,7 @@ function matchesBlueprintEntryAuthorization(
   const target = record.navigation?.target
   const scenarioId = record.dataSpace?.scenarioId
   if (target?.startsWith('cfg:') || granted.targetKind === 'cfg') {
-    if (!target?.startsWith('cfg:') || !matchesConfigPageGrant(granted, target, scenarioId)) return false
+    if (!target?.startsWith('cfg:') || !matchesPageCall(record, granted, target)) return false
     if (record.dataSpace !== undefined && !scenarioId) return false
     const call = readRuntimeDeclaration(target, scenarioId)
     return call !== undefined && (call.scenarioIds.length > 0 || call.inputText === undefined)
@@ -620,4 +620,10 @@ function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, c
     for (const ancestor of visited) blocked.set(ancestor,paused)
     return !paused
   })
+}
+
+/** 菜单、首次打开及装配复核都按正式节点种类判断，残留的 cfg 地址不能创建页面调用。 */
+function matchesPageCall(record: ProjectModel.ProjectBlueprintRecord, grant: LowcodeNavigationAuthorizationItem, target: string): boolean {
+  return record.kind !== 'unknown' && ProjectModel.projectNodeDeliveryKind(record) === 'page' &&
+    matchesConfigPageGrant(grant, target, record.dataSpace?.scenarioId)
 }

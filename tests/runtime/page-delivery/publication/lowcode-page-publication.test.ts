@@ -1418,3 +1418,33 @@ it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad','scenarioInputs=%7B%
   expect(read).not.toHaveBeenCalled()
   expect(snapshots).not.toHaveBeenCalled()
 })
+
+it.each(['module','service','embedded','unknown'] as const)('retires a configuration call when its original node becomes %s', async kind => {
+  const projectId = 'ORDER-APP'
+  saveExecutionScope(projectId)
+  const page = blueprintRecord(projectId,'TOOL','r=1;s=1;t=1;m=1')
+  const records = vi.spyOn(lowcodeBlueprintRecords,'readRecords').mockResolvedValue([page])
+  const authorization = {items:[authorizedNode],contexts:[]}
+  vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue(authorization)
+  const files = [{fileName:'rule.json',version:1,text:'[]'},{fileName:'script.js',version:1,text:''},
+    {fileName:'style.css',version:1,text:''}] as const
+  const manifest = await createPageToolPublicationManifest({pageId:'TOOL',files,pagedata:[{
+    scenarioId:'SCENE',version:1,sourceRevision:'original',text:JSON.stringify({scenarioId:'SCENE',tables:{}}),
+  }]})
+  const read = vi.spyOn(lowcodeApi.design,'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+  const snapshots = vi.fn(async()=>files.map(file=>file.text))
+  const command = {projectId,nodeId:'NODE',pageId:'TOOL',mainScenarioId:'SCENE',scenarioIds:['SCENE']}
+  const original = await resolveLowcodePageNavigationReceipt(command,snapshots)
+  expect(original.state).toBe('READY')
+  const changed = {...page,kind}
+  records.mockResolvedValue([changed])
+  const navigation = assembleLowcodeRuntimeNavigation({projectId,applicationName:'工单',navigationRootId:'ROOT',
+    records:[changed],authorization})
+  expect(navigation.items.some(item=>item.id==='NODE')).toBe(false)
+  await expect(original.recheck?.()).resolves.toMatchObject({state:'IDENTITY_CONFLICT'})
+  const current = await resolveLowcodePageNavigationReceipt(command,snapshots)
+  expect(current.state).toBe('IDENTITY_CONFLICT')
+  expect(current.files).toBeUndefined()
+  expect(read).toHaveBeenCalledOnce()
+  expect(snapshots).toHaveBeenCalledOnce()
+})

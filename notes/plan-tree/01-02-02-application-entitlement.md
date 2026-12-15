@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 472 批（本地）。[模块撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L519)在父应用或模块原键复核失败后，只刷新对应且无待处理变更的列表。刷新失败收起授权列表，提示重开。[六种情形](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核对原关系、显示及其他企业记录。
+
 2026-12-15 第 471 批（本地）。[新增直授](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L404)随原企业键保留本次提交的企业简称，[按回执关系键重查](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L65)还要核应用键、授权状态和原简称。简称不可读或不一致时只核原结果，[恢复可读后不重复写入](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1344)。恢复旧关系与撤销不要求未提交的简称。模块撤销另核原模块和同节点生效关系，初始化另取办理证据。
 
 2026-12-14 第 263 批（01-02-02-04，本地验证）。[撤销确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L465)只携带本次修改的说明供[原关系回读](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L32)核对。授权值仅接受对应数字或字符串。回读旧说明或数组状态时保留已保存事实，不报撤销成功；[恢复用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)核实重查后仅一次保存。

@@ -516,10 +516,26 @@ function cancelModule(node: DataRow): Promise<void> {
       readRelation()
       if (modules.deleteActionState(relation) !== 'enabled') throw Error('原模块授权不可取消')
     }
-    await readOriginalAppAuthorization(auths, {enterpriseId: module.enterpriseId, appId,
-      relationId: pk(auths, applicationGrant), authorized: '1'}, assertOriginal)
-    await verifyModuleRevocation(modules, {...module, phase: 'before', relationId: id,
-      parentId: readText(navigation, original, 'prowid')}, assertOriginal)
+    let checked = auths
+    try {
+      await readOriginalAppAuthorization(auths, {enterpriseId: module.enterpriseId, appId,
+        relationId: pk(auths, applicationGrant), authorized: '1'}, assertOriginal)
+      checked = modules
+      await verifyModuleRevocation(modules, {...module, phase: 'before', relationId: id,
+        parentId: readText(navigation, original, 'prowid')}, assertOriginal)
+    } catch (cause) {
+      // 原键复核失败后重新读取对应列表，避免旧授权和撤销按钮继续显示。不得覆盖后续编辑。
+      assertOriginal()
+      assertAuthorizationOwner(checked, module.enterpriseId)
+      if (!checked.hasEditingChanges() && !checked.dirtyTracking.hasPendingChanges() && !checked.hasUnconfirmedSave) {
+        const result = await checked.requestRefresh({defer: false}).catch(() => undefined)
+        if (!result?.success || result.refreshStatus !== 'read') {
+          if (active) ready.value = false
+          throw Error('授权复核及列表刷新失败，请重新打开核对')
+        }
+      }
+      throw cause
+    }
     assertOriginal()
     await modules.removeRow(id)
     const deletion = modules.dirtyTracking.getPendingDeleteSnapshot(id)

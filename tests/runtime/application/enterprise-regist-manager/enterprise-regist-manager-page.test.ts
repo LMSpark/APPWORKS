@@ -1257,7 +1257,7 @@ it.each(['ShortName', 'rowid'])('rejects padded enterprise %s before opening app
   expect(backend.saves).toEqual([])
 })
 
-it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不可读', '原关系有效'])('模块取消确认期间服务端%s，核对原关系及其他企业', async change => {
+it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不可读', '列表刷新失败', '原关系有效'])('模块取消确认期间服务端%s，核对原关系及其他企业', async change => {
   const fixture = await mountEnterpriseWorkspace('module')
   const {backend, runtime} = fixture
   await openModuleAuthorization(fixture)
@@ -1272,6 +1272,10 @@ it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不�
   if (change === '同节点新增授权') moduleRows.push({...original, id: 'NEW'})
   if (change === '模块不可读') backend.hiddenFieldsById['enterprise_module_auth'] = {'MODULE-SECOND': ['nav_id']}
   const modules = runtime.resolveView(`${scenarioId}@enterprise_module_auth@default`)!
+  if (change === '列表刷新失败') {
+    original['parent_nav_id'] = 'NEW-PARENT'
+    vi.spyOn(modules, 'requestRefresh').mockRejectedValueOnce(new Error('列表刷新失败'))
+  }
   const remove = vi.spyOn(modules, 'removeRow')
   confirm.click()
   await flushPromises()
@@ -1280,7 +1284,20 @@ it.each(['父应用撤销', '模块改挂', '同节点新增授权', '模块不�
   expect(backend.saves).toHaveLength(expected)
   expect(backend.records['enterprise_module_auth']).toContainEqual(other)
   if (expected) expect(backend.saves[0]?.deleted).toMatchObject([{id: 'MODULE-SECOND'}])
-  else expect(backend.records['enterprise_module_auth']).toContainEqual(original)
+  else {
+    expect(backend.records['enterprise_module_auth']).toContainEqual(original)
+    if (change === '列表刷新失败') {
+      expect(document.body.textContent).toContain('列表刷新失败')
+      expect(authorizationTableRow('夹具子模块')).toBeUndefined()
+    } else if (change === '父应用撤销') {
+      expect(authorizationTableRow('甲企业应用')?.textContent).toContain('未授权')
+      expect(authorizationTableRow('夹具子模块')).toBeUndefined()
+    } else {
+      const moduleRow = authorizationTableRow('夹具子模块')
+      expect(moduleRow?.textContent).toContain('待确认')
+      expect(moduleRow?.textContent).not.toContain('取消授权')
+    }
+  }
 })
 
 it.each(['关系替换', '已撤销', '授权只读', '说明只读', '说明改写', '说明未改'])('撤销确认期间%s，按原授权和实改字段核对', async mode => {

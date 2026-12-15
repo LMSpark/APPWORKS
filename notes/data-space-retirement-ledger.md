@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百零五批（03-03-02，1 批）。** [应用导航](plan-tree/03-03-blueprint.md#验收标准) main 上批三端回读 9614b358cdca963597dc516f27a42c40509d0a41。修复菜单投影丢失维护祖先后仍注册子页直链。改前 3 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、导航及页面消费 11 文件 614 例通过。未跑全仓全量与实服，不改分母。接续 03-03-03-01 明确应用模型与调用合同。
+
 **2026-12-16 第六百零四批（03-03-01，1 批）。** [应用蓝图管理](plan-tree/03-03-blueprint.md#验收标准) main 上批三端回读 76c12207e03ea782937f42e6998d023f1fde639e。隔离单个节点的场景声明错误。改前 4 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、导航及页面消费 8 文件 513 例通过。未跑全仓全量与实服，不改分母。接续 03-03-02 应用导航。
 
 **2026-12-16 第六百零三批（03-02-04-03，1 批）。** [验证实际使用](plan-tree/03-02-04-design-workbench.md#验收标准) main 上批三端回读 6f842a8b2c9c9271f3818d61c1a45ba2ae799436。扩展 8 个已有用例，工作台发布后按同次快照核验运行入口、同键替换和指针切换。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及运行发布 15 文件 888 例通过。未跑全仓全量与实服，不改分母。接续 03-03-01 应用蓝图管理。

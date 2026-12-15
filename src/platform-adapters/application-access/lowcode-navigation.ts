@@ -459,7 +459,7 @@ export function assembleLowcodeRuntimeNavigation(
     return record.projectId === input.projectId && record.navigation?.publishInMenu && granted !== undefined
       && matchesBlueprintEntryAuthorization(record, granted)
   })
-  const candidateIds = new Set(candidates.map(record => record.nodeId))
+  const roots = businessNavigationRoots(input, candidates)
   const childrenByParent = new Map<string, ProjectModel.ProjectBlueprintRecord[]>()
   for (const record of candidates) {
     const siblings = childrenByParent.get(record.parentNodeId) ?? []
@@ -467,7 +467,7 @@ export function assembleLowcodeRuntimeNavigation(
     childrenByParent.set(record.parentNodeId, siblings)
   }
   const businessChildren = sortBlueprintRecords(
-    candidates.filter(record => !candidateIds.has(record.parentNodeId)),
+    roots,
   ).map(record => buildRuntimeNavigationItem(record, childrenByParent))
   return applicationNavigation(input, businessChildren)
 }
@@ -595,4 +595,29 @@ function readRuntimeDeclaration(target: string, mainScenarioId?: string) {
   } catch {
     return undefined
   }
+}
+
+/** 中间节点未投影时，提升的入口仍须遵守同应用原祖先的维护状态。 */
+function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, candidates: readonly ProjectModel.ProjectBlueprintRecord[]) {
+  const candidateIds = new Set(candidates.map(record => record.nodeId))
+  const records = new Map(input.records.filter(record => record.projectId === input.projectId).map(record => [record.nodeId,record]))
+  const blocked = new Map<string,boolean>()
+  return candidates.filter(record => {
+    if (candidateIds.has(record.parentNodeId)) return false
+    const visited = new Set<string>()
+    let id = record.parentNodeId
+    while (!ProjectModel.isRootBlueprintParent(id) && !blocked.has(id)) {
+      const parent = records.get(id)
+      if (!parent) break
+      if (visited.has(id) || isBlueprintNodeInMaintenance(parent)) {
+        blocked.set(id,true)
+        break
+      }
+      visited.add(id)
+      id = parent.parentNodeId
+    }
+    const paused = blocked.get(id) ?? false
+    for (const ancestor of visited) blocked.set(ancestor,paused)
+    return !paused
+  })
 }

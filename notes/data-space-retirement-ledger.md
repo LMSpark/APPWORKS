@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百四十三批（03-05-01-02，1 批）。** [任务目录与首发激活](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 065e3740ba974ba5770e33f599aa720c71ebaf32。改前两个内部 ID 均含点，正式文件资源拒绝定位。改用显式部署键。根 typecheck、定向 10 文件 313 例、ESLint、workflow-designs、arch、file-size、ai-codegen 通过。静态门禁未证明页面样本能首发。未跑全仓全量及实服，不改分母。接续 03-05-01-02 页面业务节点完成合同。
+
 **2026-12-16 第六百四十二批（03-05-01-01，1 批）。** [原生页面导航](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 112aa630cf558a83d73bc456f96d8b31a3e599f2。改前导航字段转不可读仍派发一次，改后零派发。改前后根 typecheck、改后设计器与应用功能管理 22 文件 915 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-05-01-02 Agent 定义与页面生成。
 
 **2026-12-16 第六百四十一批（03-05-01-01，1 批）。** [预览文件来源](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 5f1e314d9efd495e86cb1a53315aaf137ced2f99。改前三个错配目标各读三文件，改后均零读取。改前后根 typecheck、改后 tests/app/dev 18 文件 725 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-05-01-01 原生 Vue 运行导航正反例。

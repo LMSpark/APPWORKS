@@ -3,7 +3,7 @@ import planningDefinition from '../../../config/agent-workflows/lmspark/homepage
 import {activatePageDesignAgentWorkflow, activateProjectPlanningAgentWorkflow} from '@/services/ai/agent-workflow-bindings'
 import {createAiAgentHost} from '@spark-appworks/spark-ai/agent'
 import pageDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const lowcodeRuntimeMock = vi.hoisted(() => ({
   fileOwner: {readDocument: vi.fn(), dispose: vi.fn()},
@@ -214,6 +214,8 @@ function createDesign(): WorkflowDesignDocument {
 
 describe('workflow design helpers', () => {
   beforeEach(() => {
+    vi.stubEnv('VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY','page-design')
+    vi.stubEnv('VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY','project-planning')
     vi.clearAllMocks()
     lowcodeRuntimeMock.createFileOwner.mockResolvedValue(lowcodeRuntimeMock.fileOwner)
   })
@@ -471,7 +473,7 @@ describe('workflow design helpers', () => {
     const result = await activation
     expect(result.host.has('pageDesign')).toBe(true)
     expect(result.source).toMatchObject({
-      directoryKey: 'agent.workflow.pageDesign', workflowId: definition.workflowId,
+      directoryKey: 'page-design', workflowId: definition.workflowId,
       designId: definition.source.designId, designSchema: definition.source.designVersion,
       sha256: createHash('sha256').update(text).digest('hex'),
     })
@@ -509,6 +511,7 @@ describe('workflow design helpers', () => {
     }
     const original = JSON.stringify(definition)
     const first = await start(original).activation
+    expect(first.source.directoryKey).toBe(task==='pageDesign'?'page-design':'project-planning')
     for (const gate of [undefined, {gateRules: rules.slice(1)}, {gateRules: [...rules, {kind: 'otherTask'}]}]) {
       const text = JSON.stringify(definition, (key, value) => key === 'beforeFunctionCall' ? gate : value)
       const {host, activation} = start(text)
@@ -523,4 +526,16 @@ describe('workflow design helpers', () => {
     expect(first.host.has(task)).toBe(true)
     expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledTimes(5)
   })
+  it.each(['','agent.workflow.pageDesign','unknown','../page',' key '])('拒绝不可定位的页面任务目录 %j，不读取其他任务',async key=>{
+    vi.stubEnv('VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY',key)
+    const host=createAiAgentHost({turnCallbacks:{
+      executeTurn:async()=>({text:'',toolCalls:[]}),appendMessages:async()=>{},
+    }})
+    await expect(activatePageDesignAgentWorkflow({host,getPageDesignEditor:()=>{throw Error('not running')}}))
+      .rejects.toThrow(key?'AGENT_WORKFLOW_ID_UNSUPPORTED':'AGENT_WORKFLOW_DIRECTORY_MISSING')
+    expect(lowcodeRuntimeMock.createFileOwner).not.toHaveBeenCalled()
+    expect(host.listRegistrations()).toHaveLength(0)
+  })
 })
+
+afterEach(()=>{vi.unstubAllEnvs()})

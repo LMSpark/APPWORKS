@@ -41,8 +41,8 @@ import {
   type ProjectPlanningBlueprintFacade,
 } from '@/services/project-planning/project-planning-agent-workflow-binding'
 
-const PAGE_DESIGN_WORKFLOW_ID = 'agent.workflow.pageDesign'
-const PROJECT_PLANNING_WORKFLOW_ID = 'agent.workflow.projectPlanning'
+import {agentWorkflowId} from '@/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource'
+
 const PAGE_DESIGN_EDITOR_SOURCE = 'pageDesign'
 const PROJECT_PLANNING_EDITOR_SOURCE = 'projectPlanning'
 const DTS_CLASS_MODEL_MANIFEST_REF = 'dts-class-model'
@@ -89,7 +89,7 @@ type ActivatedWorkflow = Readonly<{
 export async function activatePageDesignAgentWorkflow(
   options: ActivatePageDesignAgentWorkflowOptions,
 ): Promise<ActivatedWorkflow> {
-  const {definition, source} = await readTaskDefinition(PAGE_DESIGN_WORKFLOW_ID, PAGE_DESIGN_EDITOR_SOURCE)
+  const {definition, source} = await readTaskDefinition(PAGE_DESIGN_EDITOR_SOURCE)
   const host = await activateAgentWorkflowFromDefinition({
     host: options.host,
     definition,
@@ -103,7 +103,7 @@ export async function activatePageDesignAgentWorkflow(
 export async function activateProjectPlanningAgentWorkflow(
   options: ActivateProjectPlanningAgentWorkflowOptions,
 ): Promise<ActivatedWorkflow> {
-  const {definition, source} = await readTaskDefinition(PROJECT_PLANNING_WORKFLOW_ID, PROJECT_PLANNING_EDITOR_SOURCE)
+  const {definition, source} = await readTaskDefinition(PROJECT_PLANNING_EDITOR_SOURCE)
   const host = await activateAgentWorkflowFromDefinition({
     host: options.host,
     definition,
@@ -264,7 +264,13 @@ function isJsonRecord(value: JsonValue | undefined): value is JsonParams {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-async function readTaskDefinition(directoryKey: string, task: string) {
+async function readTaskDefinition(task: typeof PAGE_DESIGN_EDITOR_SOURCE | typeof PROJECT_PLANNING_EDITOR_SOURCE) {
+  // 部署目录键定位当前应用的文件，定义内部 ID 独立保留，不能从带点的样本 ID 推算目录。
+  const raw: unknown = task === PAGE_DESIGN_EDITOR_SOURCE
+    ? import.meta.env['VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY']
+    : import.meta.env['VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY']
+  if (typeof raw !== 'string' || raw === '') throw new Error(`AGENT_WORKFLOW_DIRECTORY_MISSING: 未配置 ${task} 的工作流目录键`)
+  const directoryKey = agentWorkflowId(raw)
   const result = await readWorkflowDefinition(directoryKey)
   const {registration, resolveInstance, beforeFunctionCall} = result.definition.workflow.runtimeBinding
   // 内核允许无门禁的通用工作流。应用设计任务必须在注册前确认原任务的工具检查已挂接。

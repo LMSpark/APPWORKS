@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 643 批（03-05-01-02，本地）。[任务宿主](../../src/services/ai/agent-workflow-bindings.ts#L267)按构建配置 VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY 和 VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY 分别定位当前应用 workflow-designs 下的单段目录。部署方提供各应用实际发布所用的目录键，应用之间仍按执行域隔离，同一构建按任务使用同名目录。禁止用含点的内部 ID 拼目录或回退到仓内文件。[缺少或无效键](../../tests/app/services/workflow-designs.test.ts#L529)在创建文件执行方前失败。定义中的内部工作流、来源设计、工具检查和原文摘要另核。
+
+[策划首发](../../tests/ui/views/workflow-designs.test.ts#L866)在模拟文件服务中通过设计器发布项目策划定义，独立宿主经文件视图激活，来源摘要与发布原文一致。撤下后新宿主按原路径报告文件缺失且零注册。页面设计样本在同一首发流程被编译器拒绝，[五个节点](../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json#L828)缺少模型完成方法，须核对模型声明、编译及运行消费。部署方仍需在真实应用提供目录映射、正式发布回读与新会话证据。
+
 第 642 批（03-05-01-01，本地）。[点击校验](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L904)在预览与打开运行页时重读原节点导航地址，拒绝不可读或已改指的目标。[原生页用例](../../tests/app/dev/page-publication-component-contracts.ts#L208)使用应用功能管理登记路径，正常时只将原节点交给导航一次，不加载配置工具文件、不产生配置预览请求。上级隐藏、错路径、重复节点、错应用、错空间、地址改指、预览或直接打开时地址不可读、实例释放及工作区解除绑定均不跳转。使用模拟导航树及跳转接收方，正式版本、真实个人入口和浏览器落页仍待验证。
 
 第 641 批（03-05-01-01，本地）。[配置页预览](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L311)先按原节点目标解析配置工具身份，与活动页面一致才读取三文件。装载后仍按原目标核对场景调用。[同名 Vue、其他配置页和未知参数](../../tests/app/dev/dev-preview-tab-loop.test.ts#L620)在首次打开与刷新时均显示目标不符，不读取旧工具、不挂载渲染器。[原生页](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L242)另走运行导航，仍需按独立入口验证。

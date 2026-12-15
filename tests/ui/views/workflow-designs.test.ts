@@ -863,4 +863,39 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(owner.definitionView.hasUnconfirmedSave).toBe(true)
   })
 
+  it('项目策划定义从设计器首发到独立宿主激活，撤下后新宿主不沿用旧定义',async()=>{
+    const {createHash}=await import('node:crypto')
+    const {createAiAgentHost}=await import('@spark-appworks/spark-ai/agent')
+    const {activateProjectPlanningAgentWorkflow}=await import('@/services/ai/agent-workflow-bindings')
+    const {default:source}=await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/design.json')
+    const id='project-planning'
+    vi.stubEnv('VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY',id)
+    restore.push(()=>vi.unstubAllEnvs())
+    const path=`${id}/definition.json`
+    mocks.files.set(`${id}/design.json`,JSON.stringify(source))
+    const wrapper=await mountPage()
+    wrapper.findComponent(RendererTable).props('onRowClick')?.({workflowId:id},undefined,undefined,{cancel:false})
+    await flushPromises()
+    await button(wrapper,'发布 Definition').trigger('click')
+    await vi.waitFor(()=>expect(mocks.message.success,JSON.stringify(mocks.message.error.mock.calls)).toHaveBeenCalledWith('definition.json 已首次发布'))
+    const published=mocks.files.get(path)
+    if(!published)throw Error('缺少首发原文')
+    expect(mocks.creations()).toBe(1)
+    const start=()=>{
+      const host=createAiAgentHost({turnCallbacks:{
+        executeTurn:async()=>({text:'',toolCalls:[]}),appendMessages:async()=>{},
+      }})
+      const activation=activateProjectPlanningAgentWorkflow({host,getProjectPlanningEditor:()=>{throw Error('不执行项目策划')},
+        knowledge:{query:()=>({rootClassName:'ProjectWorkspace',results:[]}),modelGuide:()=>'',attributeGuide:()=>'',methodGuide:()=>''}})
+      return {host,activation}
+    }
+    const first=await start().activation
+    expect(first.host.has('projectPlanning')).toBe(true)
+    expect(first.source).toEqual({directoryKey:id,workflowId:source.workflow.id,designId:source.id,designSchema:1,sha256:createHash('sha256').update(published).digest('hex')})
+    mocks.files.delete(path)
+    const next=start()
+    await expect(next.activation).rejects.toThrow('AGENT_WORKFLOW_FILE_NOT_FOUND: project-planning/definition.json')
+    expect(next.host.listRegistrations()).toHaveLength(0)
+    expect(mocks.files.has(path)).toBe(false)
+  })
 })

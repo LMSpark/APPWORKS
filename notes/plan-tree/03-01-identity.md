@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-15 第 575 批（03-01-01，本地）。[开通关联回执](../../src/views/features/application/application-manager/model/application-create-companion.ts#L66)按视图分别核对唯一原键、已结算数量、操作种类和正式键映射。[负责人](../../src/views/features/application/application-manager/model/application-manager-model.ts#L512)新增与变更分别核对，默认数据库允许正式键映射，导航根保留原键。[三项反例](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L26)分别在新增回执混入删除，均不得以回读相同认领成功，再次核验不重复提交。缺原次正式回执仍待服务方补证。
+
 2026-12-15 第 574 批（03-01-01，本地）。[主记录第一阶段](../../src/views/features/application/application-manager/model/application-create-main.ts#L43)仅接纳唯一已结算的原应用新增分项，核原视图、原键、确认数和正式键映射。混入更新、删除或失败明细时停止后继办理。[重复回执与混入删除](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L4)改前均误发默认数据库、负责人及导航根，改后均只登记主记录一次，再点保存也不重发。实服原次终态及重开补办仍待验。
 
 2026-12-15 第 504 批（03-01-01，本地）。[应用管理场景](../../config/pages/application/application-manager/pagedata.json#L5)的主表、数据库关联、负责人及导航表要求原请求终态，状态字典沿用只读配置。模拟丢回执后，[负责人](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L341)及[运行地址](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L463)不进入后继办理，[两阶段创建](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L844)保留后续草稿，不补发。[关联删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1057)与[主记录删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1099)缺原次终态时不放行结束；[主记录明确拒绝](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1115)允许结束部分办理，保护新草稿。原请求终态查询仍需服务方提供并实证。

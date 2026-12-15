@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十五批（03-01-01，1 批）。** [应用开通分项](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 50aae485e88b38b7f66ba708b64a388e44af363e。三项矛盾回执原误认成功，修正后均保留未确认状态，核验前后均为主记录及三项关联各一次。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 153 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-01 原保存批次恢复。
+
 **2026-12-15 第五百七十四批（03-01-01，1 批）。** [主记录回执](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 779f3654273c2277910f76f8fdfbc1c68a3d875c。重复或矛盾回执两例改前均误发三项关联，修正后不续办、不重发。首次文件大小检查超限，新增反例按职责单列。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 150 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-01 关联分项及原次恢复。
 
 **2026-12-15 第五百七十三批（02 合并出口，1 批）。** [企业三组交接](plan-tree/02-tenant.md#验收标准) main 上批三端回读及本次源码候选 1475878533cd52ebe2f4eeb38209a9ffdae9d38e。第 561～572 批涉及 15 份源码、12 份测试及夹具。pnpm run test:all 根 877 文件 16778 项，7 包独立 169 文件 2984 项均通过，收集重叠不相加。pnpm run verify、build、verify:dist 均退出 0，保留 AI 模型规范两条警告、薄页待审项及构建分块大小警告。dist 与 generated 的 dts-class-model/manifest.json SHA-256 均为 730ef28c95361b22edeb9c34c4132e2b96c484552f6e2cd6a8952dc6cc5d4134，清单 1865 个不同分片逐一解析并核对字节一致。未验线上 URL、跨企业实服与正式委派，不改分母。接续 03-01 应用登记、配置与生命周期。

@@ -14,7 +14,7 @@ import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
 import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
-import {ApplicationCreateCompanion} from './application-create-companion'
+import {ApplicationCreateCompanion, companionReceiptKey} from './application-create-companion'
 import {databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from './application-database-selection'
 import {withApplicationOwnerAssignment, type ApplicationOwnerCandidates} from './application-owner-candidates'
 
@@ -509,12 +509,7 @@ export class ApplicationManagerRecord {
       && item.ids.length === 1 && item.ids[0] === id)
     this.pendingOwner = target?.state === 'unknown' ? write : undefined
     if (target?.state !== 'applied') return
-    const receipt = receipts.find(item => item.tableName === owner.tableName && item.viewId === owner.viewId
-      && item.failedCount === 0 && item.failedEditingRows === 0)
-    const identities = receipt?.createdIdentities
-    const savedId = write.added
-      ? (receipt?.createdCount === 1 && identities?.length === 1 && identities[0]?.submittedId === id ? identities[0].savedId : undefined)
-      : (receipt?.savedCount === 1 ? id : undefined)
+    const savedId = companionReceiptKey({journal, receipts, view: owner, submittedId: id, added: write.added})
     if (savedId !== undefined) this.ownerRecordId = savedId
     this.confirmedOwner = {added: write.added, id: savedId, person: write.relation.person, personKey: write.personKey}
   }

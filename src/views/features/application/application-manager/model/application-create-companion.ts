@@ -32,11 +32,8 @@ export class ApplicationCreateCompanion {
     if (this.applied || !journal.views.some(item => matchesView(item) && item.state === 'applied'
       && item.ids.length === 1 && item.ids[0] === submittedId)) return
     this.applied = true
-    const results = receipts.filter(matchesView), receipt = results[0]
-    const identity = receipt?.createdIdentities?.[0]
-    if (results.length === 1 && receipt?.createdCount === 1 && receipt.failedCount === 0 && receipt.failedEditingRows === 0
-      && receipt.createdIdentities?.length === 1 && identity?.submittedId === submittedId && identity.savedId !== ''
-      && (this.kind === 'database' || identity.savedId === submittedId)) this.savedId = identity.savedId
+    const savedId = companionReceiptKey({journal, receipts, view, submittedId, added: true})
+    if (this.kind === 'database' || savedId === submittedId) this.savedId = savedId
   }
 
   async verify(appId: string): Promise<void> {
@@ -63,4 +60,26 @@ export class ApplicationCreateCompanion {
       throw Error(`${this.label}回读未确认：${cause instanceof Error ? cause.message : String(cause)}`)
     }
   }
+}
+
+/** 关联分项可分别结算。只从原视图唯一、操作计数一致的分项取得正式键。 */
+export function companionReceiptKey(input: Readonly<{
+  journal: DataSetSaveJournal
+  receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>
+  view: DataView
+  submittedId: OriginalKey
+  added: boolean
+}>): OriginalKey | undefined {
+  const {journal, receipts, view, submittedId, added} = input
+  const matches = (item: Readonly<{tableName: string; viewId: string}>) => item.tableName === view.tableName && item.viewId === view.viewId
+  const entries = journal.views.filter(matches), results = receipts.filter(matches)
+  const [entry] = entries, [receipt] = results
+  if (entries.length !== 1 || !entry?.completed || entry.state !== 'applied' || entry.confirmedCount !== 1
+    || entry.ids.length !== 1 || entry.ids[0] !== submittedId || results.length !== 1
+    || receipt?.failedCount !== 0 || receipt.failedEditingRows !== 0 || receipt.failedIds.length !== 0 || receipt.deletedCount !== 0
+    || receipt.createdCount !== (added ? 1 : 0) || receipt.savedCount !== (added ? 0 : 1)) return undefined
+  const identities = receipt.createdIdentities
+  if (!added) return identities?.length ? undefined : submittedId
+  const identity = identities?.[0]
+  return identities?.length === 1 && identity?.submittedId === submittedId && identity.savedId !== '' ? identity.savedId : undefined
 }

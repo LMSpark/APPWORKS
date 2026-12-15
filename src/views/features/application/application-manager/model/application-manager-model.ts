@@ -5,7 +5,7 @@
  * 负责人 RoleIdField/CategoryID 来自视图常驻范围（pagedata），只是数据值，不作任何前端权限判断。
  */
 import * as SparkData from '@spark-appworks/spark-data'
-import type {DataRow, DataSet, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
+import type {DataRow, DataSet, DataSetSaveJournal, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
   DataSetSaveChangesViewSelector, DataView} from '@spark-appworks/spark-data'
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
@@ -661,33 +661,29 @@ export class ApplicationManagerRecord {
         const address = this.pendingAddress
         const ownerWrite = this.pendingOwner
         const createMain = this.pendingCreateMain
-        let incomplete = false
-        const batchId = createMain?.batchId ?? address?.batchId ?? ownerWrite?.batchId ?? this.dataSet.saveJournal.batchId
-        if (batchId) {
-          const result = await this.dataSet.verifySaveJournalAndRead({batchId, receiptViews: pending, readbackViews: []})
-          if (ownerWrite) this.acceptOwnerReceipt(ownerWrite, result.confirmedViewResults ?? [])
-          if (this.databaseCreate) this.settleCreationCompanions(batchId, result.confirmedViewResults ?? [])
-          if (this.hasUnconfirmedSave || result.settlement === 'unknown') throw result.verificationError ?? new Error('原提交仍待核验')
-          if (this.dataSet.saveJournal.batchId !== batchId) throw new Error('原保存批次已变化')
-          const main = this.main
-          const confirmed = result.journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId
-            && view.state === 'applied' && view.ids.length === 1 && view.ids[0] === this.appId)
-          if (createMain) {
-            this.acceptCreateMain(createMain, result.confirmedViewResults ?? [])
-            await this.confirmCreatedMain()
-            return {success: false, mainSaved: true, message: '原应用主记录已确认，仍有依附记录待提交，可继续保存'}
-          }
-          if (address) {
-            this.pendingAddress = undefined
-            if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
-            this.confirmedAddress = {value: address.value, readyForReadback: false}
-          }
-          if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
-          incomplete = result.settlement === 'partial'
-        } else {
-          const result = await this.dataSet.saveChanges({views: pending.map(view => ({tableName: view.tableName, viewId: view.viewId})), applyEditingRows: false})
-          if (!result.success || this.hasUnconfirmedSave) throw new Error(result.message ?? '原提交仍待核验')
+        const original = this.dataSet.saveJournal
+        const batchId = createMain?.batchId ?? address?.batchId ?? ownerWrite?.batchId ?? original.batchId
+        if (!batchId || original.batchId !== batchId) throw Error('原保存批次或办理对象已变化')
+        const result = await this.dataSet.verifySaveJournalAndRead({batchId, receiptViews: pending, readbackViews: []})
+        assertApplicationRecovery(original, result.journal, this.dataSet.saveJournal)
+        if (ownerWrite) this.acceptOwnerReceipt(ownerWrite, result.confirmedViewResults ?? [])
+        if (this.databaseCreate) this.settleCreationCompanions(batchId, result.confirmedViewResults ?? [])
+        if (this.hasUnconfirmedSave || result.settlement === 'unknown') throw result.verificationError ?? new Error('原提交仍待核验')
+        const main = this.main
+        const confirmed = result.journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId
+          && view.state === 'applied' && view.ids.length === 1 && view.ids[0] === this.appId)
+        if (createMain) {
+          this.acceptCreateMain(createMain, result.confirmedViewResults ?? [])
+          await this.confirmCreatedMain()
+          return {success: false, mainSaved: true, message: '原应用主记录已确认，仍有依附记录待提交，可继续保存'}
         }
+        if (address) {
+          this.pendingAddress = undefined
+          if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
+          this.confirmedAddress = {value: address.value, readyForReadback: false}
+        }
+        if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
+        const incomplete = result.settlement === 'partial'
         const remaining = incomplete || this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
         if (this.confirmedOwner || this.needsCompanionReadback || (!remaining && this.confirmedAddress)) return this.verifyConfirmedSave('原提交已确认')
         if (this.created && !this.creationCompanionsAccepted) {
@@ -930,4 +926,19 @@ function prepareApplicationDeleteRows(view: DataView, appId: string) {
     return {id, row, assertOriginal}
   })
   return {view, rows}
+}
+
+/** 只允许原批各分项的结算状态推进，表、视图、来源和原行键必须保持一致。 */
+function assertApplicationRecovery(original: DataSetSaveJournal, result: DataSetSaveJournal, current: DataSetSaveJournal): void {
+  const matches = (journal: DataSetSaveJournal) => journal.batchId === original.batchId
+    && journal.views.length === original.views.length && original.views.every((item, index) => {
+      const next = journal.views[index]
+      return next?.tableName === item.tableName && next.viewId === item.viewId && next.owner === item.owner
+        && next.resourceType === item.resourceType && next.ids.length === item.ids.length
+        && item.ids.every((id, position) => next.ids[position] === id)
+    })
+  if (!matches(result) || !matches(current) || result.views.some((item, index) =>
+    item.state !== current.views[index]?.state || item.confirmedCount !== current.views[index].confirmedCount)) {
+    throw Error('原保存批次或办理对象已变化')
+  }
 }

@@ -46,3 +46,51 @@ it.each([
   expect(http.saves).toHaveLength(4)
   expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
 })
+
+it.each(['错批次', '错主键', '少分项'])('应用原次核验遇到%s不接纳，下一次仍只核原请求', async mode => {
+  const {view, dataSet} = await open()
+  await fillCreate(view)
+  const ds = dataSet()
+  let phase = 0
+  http.beforeSave = async () => {if (++phase === (mode === '错批次' ? 1 : 2)) http.failAfterWrite = true}
+  await click('保存')
+  const count = http.saves.length, batchId = ds.saveJournal.batchId
+  expect(batchId).toBeTruthy()
+  const verify = ds.verifySaveJournalAndRead.bind(ds)
+  const calls = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
+    const result = await verify(options)
+    const {journal} = result
+    if (mode === '错批次') return {...result, journal: {...journal, batchId: 'OTHER'}}
+    const views = mode === '少分项' ? journal.views.slice(1)
+      : journal.views.map((item, index) => index ? item : {...item, ids: ['OTHER']})
+    return {...result, journal: {...journal, views}}
+  })
+  await click('核验原提交')
+  expect(bodyText()).toContain('原保存批次或办理对象已变化')
+  expect(ds.saveJournal.batchId).toBe(batchId)
+  await click('核验原提交')
+  expect(bodyText()).toContain('原请求终态')
+  expect(calls.mock.calls.map(([options]) => options.batchId)).toEqual([batchId, batchId])
+  expect(http.saves).toHaveLength(count)
+})
+
+it('原次核验缺少批次时不调用保存，恢复批次后只核验原主记录', async () => {
+  const {view, dataSet} = await open()
+  await fillCreate(view)
+  const ds = dataSet()
+  http.failAfterWrite = true
+  await click('保存')
+  const original = ds.saveJournal
+  const save = vi.spyOn(ds, 'saveChanges')
+  const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
+  const journal = vi.spyOn(ds, 'saveJournal', 'get').mockReturnValue({...original, batchId: null})
+  try {
+    await click('核验原提交')
+    expect(bodyText()).toContain('原保存批次或办理对象已变化')
+    expect(save).not.toHaveBeenCalled()
+    expect(verify).not.toHaveBeenCalled()
+  } finally {journal.mockRestore()}
+  await click('核验原提交')
+  expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({batchId: original.batchId}))
+  expect(http.saves).toHaveLength(1)
+})

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十六批（03-01-01，1 批）。** [原保存批次恢复](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 67d3bee18b48329f172dc4f3d6496afce5b6d7e1。三类归属错配先失败后通过，缺批次不走保存，恢复只核原次。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 157 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-02 应用配置。
+
 **2026-12-15 第五百七十五批（03-01-01，1 批）。** [应用开通分项](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 50aae485e88b38b7f66ba708b64a388e44af363e。三项矛盾回执原误认成功，修正后均保留未确认状态，核验前后均为主记录及三项关联各一次。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 153 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-01 原保存批次恢复。
 
 **2026-12-15 第五百七十四批（03-01-01，1 批）。** [主记录回执](plan-tree/03-01-identity.md#验收标准) main 上批三端回读 779f3654273c2277910f76f8fdfbc1c68a3d875c。重复或矛盾回执两例改前均误发三项关联，修正后不续办、不重发。首次文件大小检查超限，新增反例按职责单列。改前后 typecheck、修改文件 ESLint、应用管理 4 文件 150 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 03-01-01 关联分项及原次恢复。

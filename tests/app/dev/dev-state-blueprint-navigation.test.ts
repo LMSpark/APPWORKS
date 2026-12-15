@@ -121,4 +121,29 @@ describe('蓝图写入后的导航同步',()=>{
       expect(state.statusMessages.value.some(item=>item.text.includes('节点保存失败')||item.text.includes('删除节点失败'))).toBe(false)
     }finally{scope.stop()}
   })
+  it('同页换节点时关闭旧策划窗口，重开后按项目原件恢复需求',async()=>{
+    const first=node('FIRST','登记','cfg:orders')
+    const second=node('SECOND','查询','cfg:orders')
+    const root=blueprintRoot([first,second])
+    navTreeState.tree=root
+    blueprintRuntimeTrees.set('homepage',root)
+    mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('homepage',root).dataSet)
+    const scope=effectScope(), state=scope.run(()=>useDevState())!
+    try{
+      await state.loadBlueprint()
+      await state.selectNode(first)
+      state.project.replaceProjectInfo({description:'工单登记与查询',planningAttachmentRef:'orders.docx'})
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningRequirement.value).toBe('工单登记与查询')
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(true)
+      await state.selectNode(second)
+      expect(state.selectedNode.value?.nodeId).toBe('SECOND')
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(false)
+      expect(state.planningRequirement.value).toBe('')
+      expect(state.projectPlanningAttachmentRef.value).toBe('')
+      state.openProjectPlanningDocumentImportDialog()
+      expect(state.planningRequirement.value).toBe('工单登记与查询')
+      expect(state.projectPlanningAttachmentRef.value).toBe('orders.docx')
+    }finally{scope.stop()}
+  })
 })

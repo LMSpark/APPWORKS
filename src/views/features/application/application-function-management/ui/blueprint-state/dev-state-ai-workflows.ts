@@ -39,7 +39,7 @@ export type DevStateAiWorkflowOptions = Readonly<{
   project: ProjectBlueprintDomain.ProjectBlueprint
   pageFileNames: readonly ProjectBlueprintDomain.PageToolFileName[]
   ownerSession: BlueprintOwnerSession
-  nodeSelectionRevision: { value: number }
+  nodeSelectionRevision: Ref<number>
   pageDesignAiAdapter: ReturnType<typeof createAiRunAdapter>
   pageDesignAiRunning: Ref<boolean>
   isBlueprintSaving: () => boolean
@@ -494,6 +494,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     options.addStatus(text, type)
   }
   watch([options.currentEditor, options.currentScopeKey, options.nodeSelectionRevision], () => {
+    closeProjectPlanningDocumentImportDialog()
+    options.projectPlanningAttachmentRef.value = ''
     planningFeedback.value = undefined
     planningRequirement.value = ''
   }, { flush: 'sync' })

@@ -287,7 +287,7 @@ export function useDevState() {
   const statusMessages = ref<StatusMessage[]>([])
 
   let selectionRequest = 0
-  const nodeSelectionRevisionSlot = { value: 0 }
+  const nodeSelectionRevisionSlot = ref(0)
 
   const {
     pageDesignAiAdapter,

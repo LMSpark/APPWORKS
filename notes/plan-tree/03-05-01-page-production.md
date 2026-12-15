@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 640 批（03-05-01-01，本地）。[节点切换](../../src/views/features/application/application-function-management/ui/blueprint-state/useDevState.ts#L800)通过待处理修改检查后递增响应式版本，[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L496)同步关闭并失效旧调用，清空临时需求、反馈和附件引用。[两个节点共用 orders](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L124)时切到第二个节点不能沿用旧窗口，重新打开从项目读回原需求和附件引用。此处仅验证编辑上下文，原生页面交付另验。
+
 第 639 批（03-05-01-01，本地）。从[资源分支](03-04-resources.md#工作内容)接收场景定义、模型和命名视图，正式来源绑定与原次回执仍由原执行方核对。配置页预览对每个新装配的场景施加[实例限制](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L345)。[主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L607)分别查询，视图保存及整组保存均被拒绝，模拟传输只收到两次查询。[数据包](../../packages/spark-data/src/tests/crud/query-source.test.ts#L495)另核来源写入与分阶段提交。[设计器保存](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L271)提示取消本地试填，待核验写入按原提交查证。[切换验证](../../tests/app/dev/dev-preview-tab-loop.test.ts#L351)保留草稿及原实例，取消后解除限制。未证明原生 Vue 来源、正式发布或双企业资源隔离。
 
 先从新运行实例读取已发布页面，再追到其候选与人工差异。另从新会话核已发布 Agent 定义。

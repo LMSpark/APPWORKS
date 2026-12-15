@@ -32,7 +32,7 @@ const ThemeConfiguratorBothModesProbe = defineComponent({
 })
 const mountedWrappers: Array<{ exists: () => boolean; unmount: () => void }> = []
 const devSystemLifecycle = { mounted: 0, unmounted: 0 }
-const principal = vi.hoisted(() => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }))
+const principal = vi.hoisted((): {enterpriseName: string; applicationId: string | null; username: string} => ({ enterpriseName: 'acme', applicationId: 'project', username: 'tester' }))
 
 function deferred<T>(): Readonly<{
   promise: Promise<T>
@@ -411,6 +411,46 @@ describe('system page identity pool', () => {
     expect(await read('/apps/project/dashboard?values=one&values=two&empty&blank&__sparkNavigationId=system-node#section')).not.toBe(base)
     expect(await read('/apps/other/project/dashboard?values=one&values=two&empty=&blank&__sparkNavigationId=system-node#section')).not.toBe(base)
     expect(await read('/platform/dashboard?values=one&values=two&empty=&blank&__sparkNavigationId=system-node#section')).not.toBe(base)
+  })
+
+  it('retires an open platform tab independently and needs a fresh registration before re-entry', async () => {
+    principal.applicationId = null
+    const enabled = ref(true)
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    const dynamic = createDynamicRouter({
+      router, pageComponent: page, componentMap: {'/dashboard': page}, applicationPathPrefix: '/apps/:projectId',
+      loadNavigation: async () => ({id: 'app', title: '应用', childPlacement: 'header', projectId: 'project', items: []}),
+      loadPlatformNavigation: async () => ({id: 'platform', title: '平台', childPlacement: 'header',
+        items: [{id: 'platform-node', title: '平台工作台', path: '/dashboard'}]}),
+      isPlatformNavigationEnabled: () => enabled.value,
+    })
+    await dynamic.registerRoutes()
+    setDynamicRouter(dynamic)
+    await router.push('/platform/dashboard')
+    const wrapper = mountApp({global: {plugins: [router], stubs: {AppLayout: AppLayoutProbe, AppHeader: AppHeaderProbe,
+      AppBreadcrumb: true, AppFooter: true, AppSidebar: true, NavHeaderBar: true,
+      NavContextSelector: true, ThemeConfigurator: true, AppPageUiHost: true}}})
+    try {
+      await flushPromises()
+      const original = dynamic.getSystemPageInstance(router.currentRoute.value)
+      if (!original) throw Error('缺少平台实例')
+      expect(wrapper.get('[data-node=platform-node]').text()).toBe('platform-node:0')
+      const hasTab = () => wrapper.findAll('.app-tab-bar__tab').some(tab => tab.text().includes('平台工作台'))
+      expect(hasTab()).toBe(true)
+      enabled.value = false
+      await flushPromises()
+      expect(hasTab()).toBe(false)
+      expect(wrapper.find('[data-node=platform-node]').exists()).toBe(false)
+      enabled.value = true
+      expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+      await dynamic.refreshRoutes()
+      await router.push('/platform/dashboard?again=1')
+      await flushPromises()
+      expect(wrapper.get('[data-node=platform-node]').text()).toBe('platform-node:0')
+      expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).not.toBe(original.instanceId)
+    } finally {
+      wrapper.unmount()
+    }
   })
 
   it('keeps native state in the real App KeepAlive and releases a closed instance once', async () => {

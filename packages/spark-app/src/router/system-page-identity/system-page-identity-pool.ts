@@ -170,9 +170,9 @@ export class SystemPageIdentityPool {
   }
 
   /** 按原实例的入口类型核对当前范围，公开页不依赖登录会话。失效只停止交付，释放由导航提交处理。 */
-  getById(instanceId: string, isProtectedNavigationCurrent: () => boolean): SystemPageInstance | undefined {
+  getById(instanceId: string, isProtectedNavigationCurrent: (scope: SystemPageIdentityOwner['scope']) => boolean): SystemPageInstance | undefined {
     const instance = [...this.#instances.values()].find(candidate => candidate.instanceId === instanceId)
-    if (!instance || (instance.owner.scope !== 'public' && !isProtectedNavigationCurrent())) return undefined
+    if (!instance || (instance.owner.scope !== 'public' && !isProtectedNavigationCurrent(instance.owner.scope))) return undefined
     return instanceView(instance)
   }
 

@@ -3,7 +3,7 @@ import {executeActionDescriptor} from '../../../../packages/spark-component/src/
 import {navigationFixture} from '../../../ui/component/zero-code-events.fixture'
 import { describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick } from 'vue'
+import { defineComponent, h, nextTick, ref } from 'vue'
 import { createMemoryHistory, createRouter, RouterView, START_LOCATION } from 'vue-router'
 import type { PageFileReadCommand } from '@spark-appworks/spark-project-model'
 import { DataSet, DataViewArrayQuery } from '@spark-appworks/spark-data'
@@ -217,6 +217,25 @@ describe('DynamicRouter formal routes and runtime calls', () => {
     late.resolve(pageNavigation('late'))
     await refresh
     expect(router.hasRoute('nav-platform-old')).toBe(false)
+    expect(router.hasRoute('nav-platform-late')).toBe(false)
+    expect(router.hasRoute('nav-current')).toBe(true)
+  })
+
+  it('discards the first platform response across disable and re-enable while preserving the application', async () => {
+    const enabled = ref(true)
+    const {router, dynamic, loads, platformLoads, platformLoadCount} = navigationHarness({
+      platform: true, platformEnabled: () => enabled.value,
+    })
+    const app = deferred<RuntimeNavigation>(), late = deferred<RuntimeNavigation>()
+    loads.push(app)
+    platformLoads.push(late)
+    app.resolve(pageNavigation('current'))
+    const registering = dynamic.registerRoutes()
+    await vi.waitFor(() => expect(platformLoadCount()).toBe(1))
+    enabled.value = false
+    enabled.value = true
+    late.resolve(pageNavigation('late'))
+    await registering
     expect(router.hasRoute('nav-platform-late')).toBe(false)
     expect(router.hasRoute('nav-current')).toBe(true)
   })

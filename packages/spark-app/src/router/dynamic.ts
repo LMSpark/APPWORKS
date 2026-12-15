@@ -13,6 +13,7 @@
 import { START_LOCATION, type Router, type RouteRecordRaw, type RouteLocationNormalizedLoaded } from 'vue-router'
 import type { Component } from 'vue'
 import type { Ref } from 'vue'
+import {PlatformNavigationSession} from './platform-navigation-session'
 import type {
   PageRuntime,
   PageFileReader,
@@ -125,7 +126,7 @@ export type DynamicRouterOptions = {
   /** 平台工作台路由前缀（默认 /platform）。 */
   platformPathPrefix?: string | undefined
 
-  /** 是否注册平台工作台导航。通常仅 platform_admin 返回 true。 */
+  /** 宿主提供的平台入口开关。停用时不再提供已登记的平台页面。 */
   isPlatformNavigationEnabled?: (() => boolean) | undefined
 
   /**
@@ -206,7 +207,7 @@ export class DynamicRouter {
   /** 登录前本地导航树 */
   private _preAuthNavTree: RuntimeNavigation | null = null
   private _appNavTree: RuntimeNavigation | null = null
-  private _platformNavTree: RuntimeNavigation | null = null
+  private readonly platform: PlatformNavigationSession
   /** 认证状态检查回调 */
   private _isAuthenticated: () => boolean
   private readonly readNavigationScope: DynamicRouterOptions['readNavigationScope']
@@ -223,7 +224,9 @@ export class DynamicRouter {
     /** 创建 Dynamic Router 实例。 */
 constructor(options: DynamicRouterOptions) {
     this.router = options.router
-    this.systemPages = SystemPageIdentityResolver.forRouter(options.router, () => this.isNavigationScopeCurrent(this.committedNavigationScope))
+    this.systemPages = SystemPageIdentityResolver.forRouter(options.router, scope =>
+      this.isNavigationScopeCurrent(this.committedNavigationScope)
+      && (scope !== 'platform' || this.platform.current() !== null))
 
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- pageComponent 结构可缺失
     if (options.pageComponent === undefined || options.pageComponent === null) {
@@ -241,6 +244,10 @@ constructor(options: DynamicRouterOptions) {
     this._loadPlatformNavigation = options.loadPlatformNavigation
     this.platformPathPrefix = normalizeNavRuntimePath(options.platformPathPrefix ?? '/platform')
     this._isPlatformNavigationEnabled = options.isPlatformNavigationEnabled ?? (() => false)
+    this.platform = new PlatformNavigationSession(this._isPlatformNavigationEnabled, tree => {
+      if (this._navTree === tree) this._navTree = null
+      this.systemPages.retirePlatform()
+    })
     this._preAuthNavTree = options.preAuthNavTree ?? null
     this._isAuthenticated = options.isAuthenticated ?? (() => true)
     this.readNavigationScope = options.readNavigationScope
@@ -373,13 +380,6 @@ constructor(options: DynamicRouterOptions) {
     return currentPath === this.platformPathPrefix || currentPath.startsWith(`${this.platformPathPrefix}/`)
   }
 
-  private activeNavTree(): RuntimeNavigation | null {
-    if (this.isCurrentPlatformRoute() && this._platformNavTree !== null) {
-      return this._platformNavTree
-    }
-    return this._appNavTree ?? this._preAuthNavTree
-  }
-
   private registerCrossProjectRefHostRoute(skipApplicationPrefix = false): void {
     if (skipApplicationPrefix) return
 
@@ -490,7 +490,7 @@ constructor(options: DynamicRouterOptions) {
       }
       let platformNavTree: RuntimeNavigation | null = null
       if (this._loadPlatformNavigation && this._isPlatformNavigationEnabled()) {
-        platformNavTree = await this._loadPlatformNavigation()
+        platformNavTree = await this.platform.read(this._loadPlatformNavigation)
       }
       assertSelectionCurrent()
       if (generation !== this.registrationGeneration) return
@@ -609,7 +609,6 @@ constructor(options: DynamicRouterOptions) {
   private commitNavigation(appNavTree: RuntimeNavigation | null, platformNavTree: RuntimeNavigation | null, publicNavTree: RuntimeNavigation | null): void {
     const previousRoutes = new Set(this.registeredRoutes)
     const previousAppNavTree = this._appNavTree
-    const previousPlatformNavTree = this._platformNavTree
     const previousNavTree = this._navTree
     const previousNavRouteMap = this._navRouteMap
     const previousRouteSnapshots = this.snapshotManagedRoutes(previousRoutes)
@@ -617,8 +616,7 @@ constructor(options: DynamicRouterOptions) {
     try {
       this.registeredRoutes.clear()
       this._appNavTree = appNavTree
-      this._platformNavTree = platformNavTree
-      this._navTree = publicNavTree ?? this.activeNavTree()
+      this._navTree = publicNavTree ?? (this.isCurrentPlatformRoute() ? platformNavTree : appNavTree)
       this._navRouteMap = new WeakMap()
 
       if (publicNavTree !== null) {
@@ -654,6 +652,7 @@ constructor(options: DynamicRouterOptions) {
         if (route?.name !== undefined) this.router.removeRoute(route.name)
       }
       this.systemPages.replaceOwners(nextSystemPageOwners)
+      this.platform.commit(platformNavTree)
       if (publicNavTree === null && appNavTree !== null) this.runtimePool.acceptApplicationNavigation(appNavTree)
     } catch (error: unknown) {
       const affectedRoutes = new Set([...previousRoutes, ...this.registeredRoutes])
@@ -665,7 +664,6 @@ constructor(options: DynamicRouterOptions) {
       this.registeredRoutes.clear()
       for (const path of previousRoutes) this.registeredRoutes.add(path)
       this._appNavTree = previousAppNavTree
-      this._platformNavTree = previousPlatformNavTree
       this._navTree = previousNavTree
       this._navRouteMap = previousNavRouteMap
       throw error
@@ -979,7 +977,7 @@ constructor(options: DynamicRouterOptions) {
   /** 获取已加载的导航树（导航模式下可用） */
   getNavTree(): RuntimeNavigation | null {
     if (!this.isNavigationScopeCurrent(this.committedNavigationScope)) return this._preAuthNavTree
-    this._navTree = this.activeNavTree()
+    this._navTree = this.isCurrentPlatformRoute() ? this.platform.current() : this._appNavTree ?? this._preAuthNavTree
     return this._navTree
   }
 

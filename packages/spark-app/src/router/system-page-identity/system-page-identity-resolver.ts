@@ -145,7 +145,7 @@ export class SystemPageIdentityResolver {
   #revision = shallowRef(0)
   #pool = new SystemPageIdentityPool()
   #locked = false
-  #isProtectedNavigationCurrent: () => boolean = () => true
+  #isProtectedNavigationCurrent: (scope: SystemPageIdentityScope) => boolean = () => true
   #router: Router
 
   /** 绑定路由器并注册导航确认前的身份解析，在执行范围切换期间阻止旧归属继续生效。 */
@@ -163,7 +163,7 @@ export class SystemPageIdentityResolver {
         applyResolvedOwner(to, { owner: null, error: '页面身份范围无效，请从导航菜单重新选择。' })
         return
       }
-      if (scope !== 'public' && !this.#isProtectedNavigationCurrent()) {
+      if (scope !== 'public' && !this.#isProtectedNavigationCurrent(scope)) {
         applyResolvedOwner(to, {owner: null, error: '当前页面的登录或应用范围已失效，请重新选择。'})
         return
       }
@@ -178,7 +178,7 @@ export class SystemPageIdentityResolver {
   }
 
   /** 路由器在装配时提供当前导航范围检查，页面宿主读取同一个受保护的实例池。 */
-  static forRouter(router: Router, isProtectedNavigationCurrent?: () => boolean): SystemPageIdentityResolver {
+  static forRouter(router: Router, isProtectedNavigationCurrent?: (scope: SystemPageIdentityScope) => boolean): SystemPageIdentityResolver {
     let resolver = this.#instances.get(router)
     if (!resolver) {
       resolver = new SystemPageIdentityResolver(router)
@@ -210,6 +210,11 @@ export class SystemPageIdentityResolver {
     this.#revision.value++
   }
 
+  /** 平台工作台独立停用时只撤销该范围，不解除正在切换应用的锁。 */
+  retirePlatform(): void {
+    if (!this.#locked) this.replaceOwners(this.#owners.filter(owner => owner.scope !== 'platform'))
+  }
+
   get revision(): Readonly<Ref<number>> { return this.#revision }
 
   /** 应用范围切换中：旧页面已释放、新页面身份尚未提交；随 revision 变化。 */
@@ -220,8 +225,8 @@ export class SystemPageIdentityResolver {
     const scope = route.meta['systemPageIdentityScope']
     const path = route.meta['systemPageIdentityPath']
     const nodeId = route.meta['nodeId']
-    if (typeof scope !== 'string' || typeof path !== 'string' || typeof nodeId !== 'string') return undefined
-    if (scope !== 'public' && !this.#isProtectedNavigationCurrent()) return undefined
+    if ((scope !== 'application' && scope !== 'platform' && scope !== 'public') || typeof path !== 'string' || typeof nodeId !== 'string') return undefined
+    if (scope !== 'public' && !this.#isProtectedNavigationCurrent(scope)) return undefined
     const owner = this.#resolveExisting(route)
     return owner ? this.#pool.get(route, owner) : undefined
   }

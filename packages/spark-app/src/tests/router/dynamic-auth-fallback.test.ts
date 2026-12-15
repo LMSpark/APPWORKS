@@ -68,6 +68,35 @@ describe('DynamicRouter unauthorized fallback', () => {
     expect(dynamicRouter.getRegisteredRoutes()).toContain('/login')
   })
 
+  it('rechecks an independently disabled platform on access before navigation refresh', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    let enabled = true
+    const dynamic = createDynamicRouter({
+      router, pageComponent: DummyPage, componentMap: {'/login': DummyPage},
+      applicationPathPrefix: '/apps/:projectId',
+      loadNavigation: async () => ({...PRE_AUTH_NAV, projectId: 'APP'}),
+      loadPlatformNavigation: async () => ({...PRE_AUTH_NAV, id: 'platform'}),
+      isPlatformNavigationEnabled: () => enabled,
+    })
+    await dynamic.registerRoutes()
+    await router.push('/apps/APP/login')
+    const app = dynamic.getSystemPageInstance(router.currentRoute.value)
+    await router.push('/platform/login')
+    const platform = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!app || !platform) throw Error('缺少同路径应用和平台实例')
+    expect(dynamic.getNavTree()?.id).toBe('platform')
+    enabled = false
+    expect.soft(dynamic.getSystemPageInstance(router.currentRoute.value)).toBeUndefined()
+    expect.soft(dynamic.getSystemPageInstanceById(platform.instanceId)).toBeUndefined()
+    expect.soft(dynamic.getNavTree()).toBeNull()
+    expect(dynamic.getSystemPageInstanceById(app.instanceId)?.view).toBe(app.view)
+    await router.push('/platform/login?retry=1')
+    expect(router.currentRoute.value.meta['systemPageIdentityState']).toBe('error')
+    enabled = true
+    expect(dynamic.getSystemPageInstanceById(platform.instanceId)).toBeUndefined()
+    expect(dynamic.getNavTree()).toBeNull()
+  })
+
   it('keeps a public login instance available by ID while the signed-in navigation is pending', async () => {
     const router = createRouter({history: createMemoryHistory(), routes: []})
     let active = false

@@ -169,25 +169,34 @@ export type AppAuthReceiptVerification =
   | Readonly<{state: 'not-applied'; id: string | number}>
   | Readonly<{state: 'unknown'; id: string | number; message: string}>
 
-/**
- * 只读核验本视图在原保存批次中的唯一记录，不派发新提交。明确未应用时按原签名清理草稿。
- * 三页共用此入口，原批次由所属 DataSet 持有，页面不另存提交状态。
- */
-export async function verifyAppAuthRecordReceipt(view: DataView): Promise<AppAuthReceiptVerification> {
-  const dataSet = view.dataSet, journal = dataSet?.saveJournal
+/** 将原业务目标和本次核验入口一起保留，结算状态仍由原 DataSet 管理。 */
+export type PendingAppAuthReceipt<T> = Readonly<{
+  target: T
+  verify: (current: DataView) => Promise<AppAuthReceiptVerification>
+}>
+
+/** 在原保存返回未知时固定视图、批次和提交键，不以核验时最新的日志代替原请求。 */
+export function captureAppAuthReceipt<T>(view: DataView, id: string | number, target: T): PendingAppAuthReceipt<T> {
+  const dataSet = view.dataSet
+  const batchId = dataSet?.saveJournal.batchId
   const matches = (item: Readonly<{tableName: string; viewId: string; ids: ReadonlyArray<string | number>}>) =>
-    item.tableName === view.tableName && item.viewId === view.viewId && item.ids.length === 1
-  const id = journal?.views.find(matches)?.ids[0]
-  if (!dataSet || !journal?.batchId || id === undefined || !view.hasUnconfirmedSaveFor([id])) {
-    throw new Error('当前没有待核验的原授权提交')
+    item.tableName === view.tableName && item.viewId === view.viewId && item.ids.length === 1 && item.ids[0] === id
+  async function verify(current: DataView): Promise<AppAuthReceiptVerification> {
+    const journal = dataSet?.saveJournal
+    if (!dataSet || !batchId || current !== view || view.destroyed || view.dataSet !== dataSet
+      || journal?.batchId !== batchId || journal.views.length !== 1 || !journal.views.some(matches)
+      || !view.hasUnconfirmedSaveFor([id])) {
+      throw Error('原授权提交范围已变化，请核对原提交，不要重复操作')
+    }
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
+      requireOriginalReceipt: true, discardNotApplied: true})
+    const record = result.journal.views.find(matches)
+    if (record?.state === 'applied') {
+      const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+      return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
+    }
+    if (record?.state === 'not-applied') return {state: 'not-applied', id}
+    return {state: 'unknown', id, message: result.verificationError?.message ?? record?.originalError?.message ?? '原授权提交仍未确认'}
   }
-  const result = await dataSet.verifySaveJournalAndRead({batchId: journal.batchId, receiptViews: [view], readbackViews: [],
-    discardNotApplied: true})
-  const record = result.journal.views.find(item => matches(item) && item.ids[0] === id)
-  if (record?.state === 'applied') {
-    const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
-    return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
-  }
-  if (record?.state === 'not-applied') return {state: 'not-applied', id}
-  return {state: 'unknown', id, message: result.verificationError?.message ?? record?.originalError?.message ?? '原授权提交仍未确认'}
+  return {target, verify}
 }

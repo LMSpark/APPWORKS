@@ -41,7 +41,7 @@ import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {APP_AUTH_SCENARIOS, assertAppAuthUpdate, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
-  verifyAppAuthRecordReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+  captureAppAuthReceipt, type PendingAppAuthReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
 import ApplyAppAuthContent from './apply-app-auth-content.vue'
@@ -129,7 +129,7 @@ const applyOpen = ref(false), busy = ref(false), actionError = ref(''), revision
 const applyMounted = ref(false), applyBusy = ref(false)
 const confirmedSubmission = shallowRef<ConfirmedAppAuthSubmission | ConfirmedAppAuthRequestUpdate>()
 /** 回执未知的原取消或重新申请，只用于核验确认后沿原成功路径呈现。 */
-let unconfirmedUpdate: ConfirmedAppAuthRequestUpdate | undefined
+let unconfirmedUpdate: PendingAppAuthReceipt<ConfirmedAppAuthRequestUpdate> | undefined
 const applyContent = useTemplateRef('applyContent')
 const REAPPLY_FROM = new Set(['REJECTED', 'CANCELLED', 'REVOKED', 'FAILED'])
 
@@ -245,7 +245,7 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
       assertQuery()
       assertAppAuthUpdate(view, id, {auth_status: operation.to, operator: userId})
     }).catch((cause: unknown) => {
-      if (view.hasUnconfirmedSaveFor([id])) unconfirmedUpdate = submission
+      if (view.hasUnconfirmedSaveFor([id])) unconfirmedUpdate = captureAppAuthReceipt(view, id, submission)
       throw cause
     })
     if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
@@ -265,17 +265,19 @@ async function verifyOriginalReceipt(): Promise<void> {
   actionError.value = ''
   busy.value = true
   try {
-    const update = unconfirmedUpdate
-    if (update && !update.authenticationIsCurrent()) throw Error('原申请会话已失效')
-    const outcome = await verifyAppAuthRecordReceipt(view)
-    if (!session.isCurrent(runtime) || listView.value !== view || update?.authenticationIsCurrent() === false) return
+    const pending = unconfirmedUpdate
+    if (!pending) throw Error('缺少原申请提交，请核对原请求，不要重复操作')
+    const update = pending.target
+    if (!update.authenticationIsCurrent()) throw Error('原申请会话已失效')
+    const outcome = await pending.verify(view)
+    if (!session.isCurrent(runtime) || listView.value !== view || !update.authenticationIsCurrent()) return
     if (outcome.state === 'unknown') {
       actionError.value = `原操作仍未确认：${outcome.message}`
       return
     }
     unconfirmedUpdate = undefined
     if (outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
-    else if (update?.relationId === outcome.id) confirmedSubmission.value = update
+    else if (update.relationId === outcome.id) confirmedSubmission.value = update
     await view.refresh()
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)

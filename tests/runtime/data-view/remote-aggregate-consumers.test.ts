@@ -7,7 +7,7 @@ import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
-import {DisplayText, FieldNumber, FieldText, DATA_ROW, DATA_SOURCE, PAGE_RUNTIME, RendererDetail, RendererSection, RendererTable,
+import {DisplayText, FieldNumber, FieldText, DATA_ROW, DATA_SOURCE, PAGE_HOST_COMMAND, PAGE_RUNTIME, RendererDetail, RendererSection, RendererTable,
   Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 
 const wrappers: VueWrapper[] = [], runtimes: PageRuntime[] = [], sets: DataSet[] = []
@@ -22,10 +22,14 @@ async function setup(childFormula = false) {
     {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', FieldType: 'string', IsOutput: 1, IsPKey: 1},
     {rowid: 'AMOUNT', dataModelId: 'MODEL', Name: 'amount', AsName: 'revenue', FieldType: 'number', IsOutput: 1},
   ], 'rowid')
+  const response = {code: 200, key: 'ROW', total: 300, reads: 0}
   class QueryHttp extends HttpClientBase {
     protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {
+      response.reads++
+      if (response.code !== 200) return {status: 200, statusText: 'OK', headers: {},
+        data: {Code: response.code, Message: '订单读取被拒绝', Result: null}}
       return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
-        primaryKeyField: 'rowid', data: {Items: [{rowid: 'ROW', revenue: 3}], Count: 300},
+        primaryKeyField: 'rowid', data: {Items: [{rowid: response.key, revenue: 3}], Count: response.total},
       }}}
     }
   }
@@ -44,10 +48,61 @@ async function setup(childFormula = false) {
   view.setSelectedRows([view.rows[0]!])
   const runtime = new PageRuntime({pageId: 'aggregate-consumers', scenarioIds: ['SCENE'], loadScenario: async () => dataSet})
   await runtime.load(); runtimes.push(runtime)
-  return {view, runtime}
+  return {view, runtime, response}
 }
 
 describe('formal remote aggregate diagnostics in standard consumers', () => {
+  it.each([true, false])('removes refused table rows until retry with autoSelectFirst=%s', async autoSelectFirst => {
+    const {ElButton} = await vi.importActual<typeof import('element-plus')>('element-plus/dist/index.full.mjs')
+    const {view, runtime, response} = await setup()
+    view.autoSelectFirst = autoSelectFirst
+    const invoke = vi.fn(async () => ({}))
+    registerAllRenderers()
+    const Host = defineComponent({setup() {
+      const {sparkProvide} = useSparkComponent({type: 'orders-test'})
+      sparkProvide(PAGE_RUNTIME, runtime)
+      sparkProvide(PAGE_HOST_COMMAND, invoke)
+      return () => h(RendererTable, {dataViewKey: 'SCENE@Orders@default', showDataViewMeta: true,
+        autoColumns: false, children: [{type: 'r-text', props: {field: 'rowid'}}],
+        actions: {children: [{type: 'r-button', props: {label: '查看订单',
+          action: 'host-command', command: 'order.open', input: {key: {$rowKey: true}}}}]}})
+    }})
+    const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin()],
+      stubs: {'el-table': ElTable, 'el-table-column': ElTableColumn, 'el-button': ElButton,
+        SparkComponentRenderer: false, 'spark-component-renderer': false}}})
+    wrappers.push(wrapper)
+    await flushPromises()
+    const meta = '[data-testid="data-view-meta"]'
+    expect(wrapper.get(meta).text()).toContain('已选 1')
+    expect(wrapper.get(meta).text()).toContain('总数 300')
+    expect(wrapper.text()).toContain('ROW')
+    expect(wrapper.text()).toContain('查看订单')
+    response.code = 403
+    await view.refresh()
+    await flushPromises()
+    expect(wrapper.get('[data-view-error]').text()).toContain('订单读取被拒绝')
+    expect(wrapper.find(meta).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('ROW')
+    expect(wrapper.text()).not.toContain('查看订单')
+    expect(wrapper.find('.renderer-table-pagination').exists()).toBe(false)
+    expect(invoke).not.toHaveBeenCalled()
+    expect(response.reads).toBe(2)
+    Object.assign(response, {code: 200, key: 'NEXT', total: 12})
+    await wrapper.get('[data-view-error] button').trigger('click')
+    await flushPromises()
+    expect(response.reads).toBe(3)
+    expect(wrapper.find('[data-view-error]').exists()).toBe(false)
+    expect(wrapper.get(meta).text()).toContain('总数 12')
+    expect(wrapper.get(meta).text().includes('已选 1')).toBe(autoSelectFirst)
+    expect(wrapper.text()).toContain('NEXT')
+    expect(wrapper.text()).toContain('查看订单')
+    expect(view.selectedRows.map(row => row['rowid'])).toEqual(autoSelectFirst ? ['NEXT'] : [])
+    await wrapper.get('.renderer-table-row-actions button').trigger('click')
+    await flushPromises()
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(invoke.mock.calls[0]?.slice(0, 2)).toEqual(['order.open', {key: 'NEXT'}])
+  })
+
   it('does not authorize a copied row merely because its primary key matches the computed source', async () => {
     const {view, runtime} = await setup(true)
     const Host = defineComponent({setup() {

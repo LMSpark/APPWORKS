@@ -28,6 +28,7 @@ function setup(valueFunction: string, options: FixtureOptions = {}) {
     readonly requests: RequestConfig[] = []
     gate: Promise<void> | undefined
     empty = false
+    denyStatistics = false
     aggregateValue: number | null = 912
     protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
       this.requests.push(config)
@@ -36,6 +37,8 @@ function setup(valueFunction: string, options: FixtureOptions = {}) {
       if (!isRecord(body) || !Array.isArray(body['Table']) || !isRecord(body['Table'][0])) throw new Error('Expected GetData request')
       const fields = body['Table'][0]['Fields']
       const aggregated = Array.isArray(fields) && fields.some(field => isRecord(field) && isRecord(field['ValueFun']))
+      if (aggregated && this.denyStatistics) return {status: 200, statusText: 'OK', headers: {},
+        data: {Code: 403, Message: '统计读取被拒绝', Result: null}}
       return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {primaryKeyField: 'rowid', allowAdd: true,
         data: {Items: this.empty ? [] : [aggregated ? {...(grouped ? {department: 'North'} : {}), revenue: this.aggregateValue, lingma_sys_params: {e: ['revenue'], d: true}}
           : {rowid: 'ROW', department: 'North', revenue: 3, lingma_sys_params: {e: ['revenue']}}], Count: this.empty ? 0 : aggregated ? grouped ? 3 : 1 : 300}}}}
@@ -219,6 +222,33 @@ describe('DataView server query aggregation', () => {
     expect(http.requests[0]?.data).toMatchObject({OutputFieldMode: 'REQUEST', Table: [{Fields: [{Name: 'dept', Group: 1}]}]})
     expect(statistics.primaryKey).toBe('')
     expect(statistics.fieldAccess(statistics.rows[0]!, 'department').write).toBe('denied')
+  })
+
+  it('isolates refused statistics from detail rows and recovers the server zero', async () => {
+    const {statistics, list, http} = setup('{"Type":"Sum"}')
+    await list.loadFromServer()
+    await statistics.loadFromServer()
+    const old = statistics.rows[0]!
+    expect(old['revenue']).toBe(912)
+    expect(statistics.fieldAccess(old, 'revenue').read).toBe('visible')
+    const checkList = list.captureReadResult()
+    const checkStatistics = statistics.captureReadResult()
+    http.denyStatistics = true
+    expect((await statistics.requestRefresh({defer: false})).success).toBe(false)
+    expect(statistics.loadingError?.message).toContain('统计读取被拒绝')
+    expect(checkStatistics).toThrow()
+    expect(statistics.fieldAccess(old, 'revenue').read).toBe('invisible')
+    expect(() => statistics.readSnapshot()).toThrow()
+    expect(checkList).not.toThrow()
+    expect(list.fieldAccess(list.rows[0]!, 'revenue').read).toBe('visible')
+    http.denyStatistics = false
+    http.aggregateValue = 0
+    expect((await statistics.requestRefresh({defer: false})).success).toBe(true)
+    expect(statistics.rows[0]?.['revenue']).toBe(0)
+    expect(statistics.fieldAccess(statistics.rows[0]!, 'revenue').read).toBe('visible')
+    expect(checkStatistics).toThrow()
+    expect(checkList).not.toThrow()
+    expect(http.requests).toHaveLength(4)
   })
 
   it('preserves server null and zero instead of inventing a local aggregate default', async () => {

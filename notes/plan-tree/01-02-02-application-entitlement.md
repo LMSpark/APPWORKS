@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 479 批（本地）。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L55)拒读后不显示旧行、选择计数、分页及操作。点击重试只读一次，按自动选择设置选中新行或保持空选，动作只传新键。[服务端汇总夹具](../../tests/runtime/data-space/formal-owner/results/data-space-view-aggregation.test.ts#L227)单独拒绝统计读取，旧快照不可用，明细仍可读，恢复后正确读取零。
+
 2026-12-15 第 478 批（本地）。[标准容器](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L216)消费 DataView 的拒读状态，停止展示旧行、选中项与列表操作。[配置及 Vue 页挂载](../../tests/runtime/page/standard-component-consumers.test.ts#L85)核拒读和重试失败后表单旧值、详情旧值、列表按钮均消失，成功重读后显示新标题，按原键 K 触发一次宿主命令。
 
 2026-12-15 第 477 批（本地）。[读取状态](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L79)明确收到 403 后，保留内部基线，字段和行动作停用旧查询结果，失败重试不恢复。[双企业工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L290)核 B 同键拒读后旧证明失效、详情编辑禁用、字段不可见，成功重读后只分派一次，A 独立重开未变。未验界面实际重绘及实服撤销传播。

@@ -254,7 +254,7 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
-    await reload.refresh(view, '原操作已生效', () => session.isCurrent(runtime) && listView.value === view && authenticationIsCurrent())
+    await reload.refresh(view, '申请变更保存已确认', () => session.isCurrent(runtime) && listView.value === view && authenticationIsCurrent())
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -285,7 +285,7 @@ async function verifyOriginalReceipt(): Promise<void> {
     unconfirmedUpdate = undefined
     if (outcome.state === 'applied' && update.relationId === outcome.id) confirmedSubmission.value = update
     const current = () => session.isCurrent(runtime) && listView.value === view && update.authenticationIsCurrent()
-    await reload.refresh(view, outcome.state === 'applied' ? '原操作已生效' : '原操作未生效', current)
+    await reload.refresh(view, outcome.state === 'applied' ? '申请变更保存已确认' : '原操作未生效', current)
     if (current() && !reload.blocked.value && outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)

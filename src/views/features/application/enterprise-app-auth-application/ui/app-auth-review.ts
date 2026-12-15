@@ -213,7 +213,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       if (result.viewResults[0]?.savedCount !== 1) throw Error('审核未返回原行更新的确认回执')
       reset()
       onConfirmed(confirmed)
-      await reload.refresh(list, '原审核已生效', () => isCurrent() && authenticationIsCurrent())
+      await reload.refresh(list, '审核决定保存已确认', () => isCurrent() && authenticationIsCurrent())
     } catch (cause) {
       if (owns(record)) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
@@ -263,7 +263,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       reset()
       if (outcome.state === 'not-applied') error.value = '原审核提交未生效，可重新审核'
       else if (decision.relationId === outcome.id) onConfirmed(decision)
-      await reload.refresh(list, outcome.state === 'applied' ? '原审核已生效' : '原审核未生效',
+      await reload.refresh(list, outcome.state === 'applied' ? '审核决定保存已确认' : '原审核未生效',
         () => isCurrent() && decision.authenticationIsCurrent())
     } catch (cause) {
       if (isCurrent()) error.value = cause instanceof Error ? cause.message : String(cause)

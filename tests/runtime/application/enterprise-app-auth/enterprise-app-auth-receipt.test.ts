@@ -75,7 +75,7 @@ it.each([...cases, {...operations[1], ...outcomes[3], failRefresh: true, message
     expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
   })
 
-it.each([operations[1], operations[2]])('keeps confirmed $submit distinct from failed list reload', async operation => {
+it.each([operations[1], operations[2], {...operations[2], submit: '通过'}])('keeps confirmed $submit distinct from failed list reload', async operation => {
   const {runtime} = await open(operation.page, operation.scope)
   if (operation.start) await click(operation.start)
   const list = runtime().resolveView(`${operation.scope}@enterprise_app_auth@default`)
@@ -85,7 +85,12 @@ it.each([operations[1], operations[2]])('keeps confirmed $submit distinct from f
   })
   await click(operation.submit)
   expect(http.saves).toHaveLength(1)
-  expect(document.body.textContent).toContain('已生效，列表刷新失败')
+  expect(document.body.textContent).toContain('保存已确认，列表刷新失败')
+  expect(document.body.textContent).not.toContain('已生效，列表刷新失败')
+  if (operation.submit === '通过') {
+    expect(document.body.textContent).toContain('已收到「通过」的保存回执')
+    expect(document.body.textContent).toContain('初始化中')
+  }
   expect(refresh).toHaveBeenCalledWith({defer: false})
   const label = operation.scope === REVIEW ? '审核' : '重新申请'
   expect(buttons(label).filter(button => !button.disabled)).toHaveLength(0)

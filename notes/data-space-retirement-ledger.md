@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百三十三批（03-04-06-01，1 批）。** [申请与审核结果判定](plan-tree/03-04-06-service-contracts.md#验收标准) main 上批三端回读 698c873a0f41aa1385984523d7c6dd6178ab1274。改前取消、拒绝、通过三例均将保存表述为生效。修正直接保存及原次核验后的刷新提示，改前后根 typecheck、申请与审核 5 文件 176 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、合同库 611 端点及 238 消费者检查通过。未改接口与分母，未跑全仓全量和实服。接续 03-04-06-02-01 身份与入口。
+
 **2026-12-16 第六百三十二批（03-04-05-03，1 批）。** [双企业重开](plan-tree/03-04-05-data-space.md#验收标准) main 上批三端回读 2326797319e2c5c102b6995699a674af4dc49691。扩展原工单联测。改前根 typecheck、定向 156 例通过。pnpm run verify 执行至 page thin: ok，test:run 根 883 文件 16973 例、test:packages:run 七包 172 文件 3030 例分别通过，重叠不累加。build、verify:dist 退出 0。保留模型规范两条警告、薄页待审、分块大小与动态导入警告。dist 与 generated 的 dts-class-model/manifest.json SHA-256 均为 59ec6c48fc686b67e39a9e1e191666c93cfb5871571a9a901497ea95dee9983a，1868 个分片逐个解析并核对字节一致。未验实服绑定、线上 URL 和正式发布，不改分母。接续 03-04-06-01 明确正式服务合同。
 
 **2026-12-16 第六百三十一批（03-04-05-02-05，1 批）。** [释放后的原回执](plan-tree/03-04-05-02-data-execution.md#验收标准) main 上批三端回读 71c320995ac5211baab475b20cb68ac232fc8769。改前完整回执被误记未知。改后根与数据包类型、数据包 1827 例、宿主 26 文件 1029 例通过。追加错键反例后跨层命令 46 例和工单所在文件 18 例通过，有重叠不累加。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量或实服，不改分母。接续 03-04-05-03 验证实际使用。

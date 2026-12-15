@@ -4,6 +4,7 @@
   "resourceRelations": [],
   "tables": {
     "enterprise_app_auth": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "e666fd6e-ffae-40b4-8622-b6bc2ec1e102", "modelName": "enterprise_app_auth"},
       "views": {
         "default": {

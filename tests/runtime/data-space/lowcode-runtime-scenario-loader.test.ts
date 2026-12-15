@@ -1418,6 +1418,28 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
     expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
   })
 
+  it.each(['node', 'route', 'guard', 'source', 'scenario', 'project', 'removed', 'revision'])(
+    'rejects a native page call reused during file loading (%s)', async change => {
+      const source = {mode: 'design' as const, sourceRevision: 'working', publicationRef: null, scenarioIds: [scenarioId]}
+      const input = {...command, workingSource: {...workingSource}, source}
+      const replacement = vi.fn(() => undefined)
+      mocks.readTextFile.mockImplementationOnce(async () => {
+        if (change === 'node') input.workingSource.nodeId = 'OTHER'
+        if (change === 'route') input.workingSource.routePath = catalogPath
+        if (change === 'guard') input.workingSource.assertCurrent = replacement
+        if (change === 'source') input.workingSource = {...workingSource}
+        if (change === 'scenario') input.scenarioId = catalogScenario
+        if (change === 'project') input.projectId = 'OTHER'
+        if (change === 'removed') Reflect.deleteProperty(input, 'source')
+        if (change === 'revision') source.sourceRevision = 'different'
+        return plan()
+      })
+      await expect(loadLowcodeRuntimeScenario(input)).rejects.toThrow('NATIVE_DATASET_PLAN_IDENTITY')
+      expect(replacement).not.toHaveBeenCalled()
+      expect(mocks.readSpaceDefinition).not.toHaveBeenCalled()
+      expect(mocks.request).not.toHaveBeenCalled()
+    })
+
   it('discards a working file that arrives after the page or application identity changed', async () => {
     let currentPage = true
     const guardedCommand = {...command, workingSource: {...workingSource, assertCurrent() {

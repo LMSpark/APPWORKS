@@ -468,8 +468,20 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
   const execution = readLowcodeExecutionProject()
   if (execution.projectId !== projectId) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 工作 Plan 所属应用已失效')
   const rootId = lowcodeApi.application.get()?.navigationRootId
+  const originalGuard = workingSource.assertCurrent, originalSource = command.source
+  const assertCall = () => {
+   if (command.projectId !== projectId || command.scenarioId !== scenarioId || command.workingSource !== workingSource
+    || workingSource.nodeId !== expected.nodeId || workingSource.routePath !== expected.routePath
+    || workingSource.assertCurrent !== originalGuard || command.source !== originalSource
+    || source.mode !== 'design' || source.sourceRevision !== 'working' || source.publicationRef !== null
+    || source.scenarioIds.length !== 1 || source.scenarioIds[0] !== scenarioId || command.dataset || command.pagedata) {
+    throw new Error('NATIVE_DATASET_PLAN_IDENTITY: 原生页面调用或工作来源已变化')
+   }
+  }
   const assertCurrent = () => {
-   workingSource.assertCurrent()
+   assertCall()
+   originalGuard.call(workingSource)
+   assertCall()
    execution.assertCurrent()
    const current = lowcodeApi.application.get()
    if (!rootId || current?.application.id !== projectId || current.navigationRootId !== rootId) {

@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L471)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1421)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
+
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 
 2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L100)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L194)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。

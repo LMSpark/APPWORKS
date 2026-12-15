@@ -9,13 +9,13 @@ import { normalizeNavRuntimePath } from '../navigation/runtime-target'
 
 export const CROSS_PROJECT_REF_HOST_ROUTE_NAME = 'spark-cross-project-ref-host'
 
-/** 保留显式项目优先和原路径参数，并用宿主配置的应用前缀生成引用目标。 */
-export function resolveCrossProjectRefUrl(node: RuntimeNavigationItem, applicationPathPrefix: string): string | null {
+/** 路由登记和实际装配共用显式项目优先规则。普通绝对路径由当前应用承接。 */
+export function readReferenceTarget(node: RuntimeNavigationItem): {projectId?: string; path: string} | null {
   const refPath = typeof node.refPath === 'string' ? node.refPath.trim() : ''
   if (refPath === '') return null
 
   const match = /^@app:([^/]+)(\/.*)?$/.exec(refPath)
-  if (match === null) return normalizeNavRuntimePath(refPath)
+  if (match === null) return {path: refPath}
 
   const targetProjectId = typeof node.refProjectId === 'string' && node.refProjectId.trim() !== ''
     ? node.refProjectId.trim()
@@ -23,6 +23,15 @@ export function resolveCrossProjectRefUrl(node: RuntimeNavigationItem, applicati
   const targetPath = match[2]
   if (targetProjectId === undefined || targetPath === undefined || targetPath.trim() === '') return null
 
+  return {projectId: targetProjectId, path: targetPath}
+}
+
+/** 保留显式项目优先和原路径参数，并用宿主配置的应用前缀生成引用目标。 */
+export function resolveCrossProjectRefUrl(node: RuntimeNavigationItem, applicationPathPrefix: string): string | null {
+  const target = readReferenceTarget(node)
+  if (!target) return null
+  const {projectId: targetProjectId, path: targetPath} = target
+  if (targetProjectId === undefined) return normalizeNavRuntimePath(targetPath)
   const normalizedPath = normalizeNavRuntimePath(targetPath)
   if (!applicationPathPrefix) return normalizedPath
   const resolvedSegments = applicationPathPrefix.split('/').filter(Boolean)

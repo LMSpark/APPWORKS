@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第四百七十六批（I-05，A-05，1 批）。** [引用页装配](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 475 批三端回读 36784cf79d47f1c03fc27d346b9bfc2ef1052944。修复引用页使用旧元数据及未按显式项目选目标，复现 8 例。verify:cross-layer [包](../packages/spark-app/src/tests/navigation-reference.test.ts) 9/9 和[宿主](../tests/runtime/auth-nav/navigation/cross-project-ref-page.test.ts) 12/12，分别包含在 spark-app 104/104 及导航与页面绑定 384/384，退出 0。改前后根类型、包类型、ESLint、架构、文件大小通过。未跑全仓或实服，分母不变。数据查询现有拒绝测试分别验证失败清理和不重试，接续核已开视图先成功再拒绝及恢复的实际消费。
+
 **2026-12-15 第四百七十五批（I-05，A-05，1 批）。** [跨应用引用](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 474 批三端回读 cd998e427f4a012ba4ba94b6fd2c09345790d266。刷新失败或引用失效仍跳转复现 9 例，修后 verify:cross-layer [包](../packages/spark-app/src/tests/navigation-reference.test.ts) 8/8、[宿主](../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts) 30/30，分别包含于 spark-app 103/103 和宿主导航 349/349，退出 0。改前后根类型、包类型、定向 ESLint、架构及文件大小通过。未跑全仓或实服，分母不变。接续核目标页面已开后再次读取业务视图，不从导航推导数据权。
 
 **2026-12-15 第四百七十四批（I-05，A-05，1 批）。** [撤销后重开](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 473 批三端回读 397607361a5b5cbc9fc53025fc88deda23592640。扩展正式导航拒绝后目录重试、重装路由、恢复允许对照，产品代码未改。拆分内存会话夹具前后导航与应用授权 14 文件 495/495 通过，改前后 typecheck、最终定向 ESLint、架构、文件大小通过。未跑全量或实服，分母不变。接续核已开应用何时重新读取正式导航及业务视图。实服仍需同一关系撤销后已开与独立登录回读。

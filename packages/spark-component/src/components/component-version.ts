@@ -16,6 +16,17 @@ export function componentVersionMatches(node: SparkNode, registered: unknown): b
   return typeof required === 'string' && required.length > 0 && required.trim() === required && required === registered
 }
 
+// 这些容器用 useContainerToolbar 把平铺配置投影为 r-toolbar，空区不会挂载。
+const itemActionHosts = new Set(['r-table', 'r-list', 'r-tree'])
+const toolbarHosts = new Set([...itemActionHosts, 'r-form', 'r-detail', 'r-graph', 'r-virtual-card', 'r-tabs', 'r-collapse', 'r-steps'])
+
+function projectedToolbar(value: unknown): SparkNode | undefined {
+  if (!isRecord(value) || !Object.hasOwn(value, 'requiredComponentVersion')) return
+  const tail = isRecord(value['tail']) ? value['tail']['children'] : undefined
+  if (![value['children'], tail].some(children => Array.isArray(children) && children.some(isSparkNode))) return
+  return {type: 'r-toolbar', props: {requiredComponentVersion: value['requiredComponentVersion']}}
+}
+
 /** 显式 null 表示宿主未提供登记，锁版节点不可发布。每次新写入前调用返回的检查器，不参与原回执恢复。 */
 export function captureComponentVersionCheck(nodes: readonly SparkNode[], registry: ComponentRegistry | null = getGlobalRegistry()): () => void {
   const pinned: SparkNode[] = []
@@ -28,6 +39,14 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
       pinned.push({ type: value.type, props: { requiredComponentVersion: value.props['requiredComponentVersion'] } })
     }
     if (!isSparkNode(value) || !isRecord(value.props)) return
+    if (toolbarHosts.has(value.type)) {
+      const toolbar = projectedToolbar(value.props['toolbar'])
+      if (toolbar) pinned.push(toolbar)
+    }
+    if (itemActionHosts.has(value.type)) {
+      const actions = projectedToolbar(value.props['actions'])
+      if (actions) pinned.push(actions)
+    }
     visitConfig(value.props)
     // 实体选择器及其预设将这两组节点交给候选表格与筛选区。其他业务对象的 fields 不属于组件。
     if (['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'].includes(value.type)) {

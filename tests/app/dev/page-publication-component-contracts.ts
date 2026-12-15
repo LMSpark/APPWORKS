@@ -135,6 +135,20 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     }
   })
 
+  it.each(['toolbar', 'actions'])('rejects a projected toolbar in %s before writing snapshots', async slot => {
+    configurePublicationSources('Dataset Plan')
+    const area = {requiredComponentVersion: 'unavailable', children: [{type: 'r-button'}]}
+    const rule = JSON.stringify([{type: 'r-table', props: {[slot]: area}}])
+    const {page, state, save, wrapper} = await openPublication(rule)
+    try {
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(status()).toContain('组件版本不匹配，无法发布 r-toolbar')
+      expect([designVersions.size, scenarioVersions.size, designWorking.size, save.mock.calls.length]).toEqual([0, 0, 0, 0])
+    } finally {wrapper.unmount()}
+  })
+
   it.each(['pagedata', 'Dataset Plan'].flatMap(kind=>['header','fields','filterFields'].map(slot=>({kind,slot}))))(
     'rejects a pinned nested component in $slot before writing any $kind snapshot', async ({kind,slot}) => {
     configurePublicationSources(kind)

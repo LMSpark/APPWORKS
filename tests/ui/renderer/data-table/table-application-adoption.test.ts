@@ -20,7 +20,7 @@ const work = {app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key:
 const bid = {app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
 
 /** 两套宿主登记使用同一组件构建，版本号用来模拟独立采用和不兼容重开。 */
-async function openPage(consumer: typeof work & {actions?: RTableProps['actions']}, installed: string, requiredComponentVersion: string) {
+async function openPage(consumer: typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}, installed: string, requiredComponentVersion: string) {
   const {app, model, list, label, key} = consumer
   const ds = DataSet.fromJson({scenarioId: 'SPACE', dataSetName: app, tables: {
     [model]: {tableName: model, modelBinding: {modelId: model, modelName: model},
@@ -57,13 +57,13 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
   const registry = Spark.createRegistry()
   registry.register('r-table', RendererTable, {componentVersion: installed})
   registry.register('r-text', FieldText)
-  registry.register('r-toolbar', RendererToolbar)
+  registry.register('r-toolbar', RendererToolbar, {componentVersion: '1'})
   registry.register('r-button', RendererButton, {componentVersion: 'N'})
   const host = defineComponent({setup() {
     useSparkComponent({type: 'consumer'}).sparkProvide(PAGE_RUNTIME, runtime)
     return () => h(SparkComponentRenderer, {config: {type: 'r-table', props: {
       dataViewKey: `SPACE@${  model  }@${  list}`, requiredComponentVersion, autoColumns: true,
-      showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick, actions: consumer.actions,
+      showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick, actions: consumer.actions, toolbar: consumer.toolbar,
     }}})
   }})
   const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
@@ -124,4 +124,16 @@ it('reopens independent table consumers across an upgrade and reads only their o
   expect(incompatible.wrapper.text()).toContain('组件版本不匹配')
   expect(incompatible.wrapper.find('table').exists()).toBe(false)
   expect(incompatible.http.reads).toHaveLength(1)
+})
+
+it.each(['toolbar', 'actions'])('renders only the compatible projected toolbar in %s', async slot => {
+  enableTable()
+  const children = [{type: 'r-button', props: {label: '办理'}}]
+  const open = (requiredComponentVersion: string) =>
+    openPage({...work, [slot]: {requiredComponentVersion, children}}, '1', '1')
+  const blocked = await open('2')
+  expect(blocked.wrapper.text()).toContain('组件版本不匹配')
+  expect(blocked.wrapper.text()).not.toContain('办理')
+  const allowed = await open('1')
+  expect(allowed.wrapper.text()).toContain('办理')
 })

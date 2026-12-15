@@ -37,6 +37,8 @@
 
 2026-12-15 第 544 批（01-03-02-03，本地）。[表格左侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L81)及[右侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L126)行操作向行上下文传递原节点，由渲染器先核版本、再解析业务属性。[行键与版本相同](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L82)时，行键占位符不能替代显式版本要求。两行均提示不匹配，合法按钮按各自行键显示，点击第二行仅派发一次。
 
+2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L23)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L129)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L40)能否定位没有显式 type 的区域。
+
 ## 异常与恢复
 
 缺少第二个应用只能登记单应用结果。版本不兼容时保留原引用，影响清单内逐消费者恢复。

@@ -86,3 +86,23 @@ it.each(['r-entity-picker','r-user-picker','r-dept-picker','r-product-picker'])(
     registry.unregister('r-number')
     expect(check).toThrow('r-number')
   })
+
+it.each(['r-table', 'r-list', 'r-tree', 'r-form', 'r-detail', 'r-graph', 'r-virtual-card', 'r-tabs', 'r-collapse', 'r-steps'])(
+  'checks projected toolbar versions only in active slots of %s', type => {
+  const registry = Spark.createRegistry()
+  registry.register('r-toolbar', {}, {componentVersion: '1'})
+  const area = {requiredComponentVersion: '1', tail: {children: [{type: 'r-button'}]}}
+  const check = captureComponentVersionCheck([
+    {type, props: {toolbar: area}},
+    {type: 'r-table', props: {toolbar: {requiredComponentVersion: 'unused', children: []}}},
+    {type: 'r-json', props: {actions: {...area, requiredComponentVersion: 'business'}}},
+  ], registry)
+  const actions = captureComponentVersionCheck([{type, props: {actions: area}}], registry)
+  area.requiredComponentVersion = 'later'
+  expect(actions).not.toThrow()
+  expect(check).not.toThrow()
+  registry.unregister('r-toolbar')
+  expect(check).toThrow('r-toolbar')
+  if (['r-table', 'r-list', 'r-tree'].includes(type)) expect(actions).toThrow('r-toolbar')
+  else expect(actions).not.toThrow()
+})

@@ -184,7 +184,8 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         binding.workingPlanPath !== buildApplicationPath({projectId}, workingPlanRoute))) {
         throw new Error('工作 Plan 与当前原生入口不一致')
       }
-      const context = options.queryContext?.()
+      // 主视图与延后装配的可选视图共用本次校验的字符串参数，宿主可在下一次调用复用原对象。
+      const context = options.queryContext ? {...options.queryContext()} : undefined
       const nodeInputs = options.nodeInputs?.()
       if (nodeInputs && context && Object.keys(context).some(name => Object.hasOwn(nodeInputs.declarations, name))) {
         throw new Error('共有查询参数不能覆盖节点声明')

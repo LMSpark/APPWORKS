@@ -123,14 +123,19 @@ it.each([
   } finally {release();if (!originalUnmounted) wrapper.unmount();await flushPromises();pool.reset()}
 })
 
-it.each(['valid','override','overlap','replace','remove','append','inject','nested','equivalent'])('checks native node inputs before first query (%s)', async mode => {
+it.each(['valid','override','overlap','replace','remove','append','inject','nested','equivalent','reused'])('checks native node inputs before first query (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
-  nativeLoader.mockReset().mockResolvedValue(ds)
+  const shared = {kind:'original'}
+  nativeLoader.mockReset().mockImplementation(async () => {
+    if (mode === 'reused') Object.assign(shared,{kind:'later',recordKey:'ROW-2',expanded:'yes'})
+    return ds
+  })
   let feature!: ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup() {
     feature = useFeaturePageRuntime({scenarioId:'FORM-1', modelName:'Payroll', viewId:'list',
       componentType:'native-input',title:'Payroll',
+      ...(mode === 'reused' ? {queryContext:()=>shared} : {}),
       prepareView(item) {
         const filter = item.queryContext['filter']
         if (mode === 'nested' && filter && typeof filter === 'object') Object.assign(filter,{active:true})
@@ -156,7 +161,7 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
   const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
   try {
     await flushPromises()
-    if (mode !== 'valid' && mode !== 'append' && mode !== 'equivalent') {
+    if (mode !== 'valid' && mode !== 'append' && mode !== 'equivalent' && mode !== 'reused') {
       expect(feature.ready.value).toBe(false)
       expect(feature.error.value).toMatch(/nodeInputs|覆盖/)
       expect(http.queryRequests).toHaveLength(0)
@@ -165,6 +170,7 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
     await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
     expect(feature.session.runtime?.call.pageInputs).toEqual({expanded:false})
     expect(view.queryContext).toMatchObject({recordKey:'ROW-1'})
+    if (mode === 'reused') expect(view.queryContext).toMatchObject({kind:'original'})
     if (mode === 'append') expect(view.queryContext).toMatchObject({kind:'public'})
     expect(view.queryContext).not.toHaveProperty('expanded')
     expect(ds.getView('Payroll','default')?.queryContext).not.toHaveProperty('recordKey')
@@ -179,6 +185,7 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
   const key = 'DEVICE@Device@detail'
   let release = () => {}
   const delay = new Promise<void>(resolve => {release = resolve})
+  const shared = {kind:'original'}
   const resource = {resourceType:'service-query',resourceId:'device'}
   const peer = DataSet.fromJson({scenarioId:'DEVICE',tables:{Device:{...resource,tableName:'Device',
     columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{}}}}})
@@ -188,13 +195,14 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
   nativeLoader.mockReset().mockImplementation(async ({scenarioId}:{scenarioId:string}) => {
     if (scenarioId === 'FORM-1') return ds
     if (mode === 'missing') throw Error('设备来源不可用')
+    if (mode === 'available') shared.kind = 'later'
     if (mode === 'late') await delay
     return peer
   })
   let feature!:ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup() {
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
-      componentType:'native-peer',title:'Payroll',optionalViews:[key],
+      componentType:'native-peer',title:'Payroll',optionalViews:[key],queryContext:()=>shared,
       ...(mode === 'required' ? {optionViews:['FORM-1@Payroll@absent']} : {})})
     return () => h('main')
   }})
@@ -220,6 +228,8 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
     if (mode === 'available') {
       await vi.waitFor(()=>expect(device.rows).toMatchObject([{id:'D1'}]))
       expect(feature.optionalResults.value.get(key)).toBe(device)
+      expect(view.queryContext['kind']).toBe('original')
+      expect(device.queryContext['kind']).toBe('original')
       expect(read).toHaveBeenCalledOnce()
     } else expect(read).not.toHaveBeenCalled()
     if (mode === 'missing') expect(feature.optionalResults.value.get(key)).toMatchObject({message:'设备来源不可用'})

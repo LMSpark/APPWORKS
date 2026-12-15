@@ -6,7 +6,7 @@
  */
 import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
 import {useRoute} from 'vue-router'
-import type {PageTool} from '@spark-appworks/spark-project-model'
+import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
 import {deepClone} from '@spark-appworks/spark-utils'
 import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView} from '@spark-appworks/spark-data'
@@ -214,12 +214,11 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (!view) throw new Error(`${title}缺少正式${modelName}@${viewId}视图`)
       if (options.prepareView) {
         // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
-        const original = reserved.map(name => ({
-          name, present: Object.hasOwn(view.queryContext, name), value: deepClone(view.queryContext[name]),
-        }))
+        const original = captureViewInputs(current, reserved)
         options.prepareView(view)
-        for (const {name, present, value} of original) {
-          if (present !== Object.hasOwn(view.queryContext, name) || !sameQueryReplacementValue(view.queryContext[name], value)) {
+        for (const {target: inputView, name, present, value} of original) {
+          const prepared = inputView.queryContext
+          if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
             throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
           }
         }
@@ -307,4 +306,17 @@ function captureRequiredViews(options: FeaturePageRuntimeOptions, scenarioId: st
     }
   }
   return {peers, optionModels, optionViews, modelName:toValue(options.modelName), viewId:toValue(options.viewId ?? 'default')}
+}
+
+/** 准备函数可访问同次调用的其他视图。只记录已装配视图的声明键，不加载延后场景或复制业务行。 */
+function captureViewInputs(runtime: PageRuntime, reserved: readonly string[]) {
+  if (!reserved.length) return []
+  return runtime.call.scenarioIds.flatMap(id => {
+    const dataSet = runtime.getDataSet(id)
+    if (!dataSet) return []
+    return Object.values(dataSet.tables).flatMap(table => table.viewList.flatMap(target =>
+      reserved.map(name => ({
+        target, name, present: Object.hasOwn(target.queryContext, name), value: deepClone(target.queryContext[name]),
+      }))))
+  })
 }

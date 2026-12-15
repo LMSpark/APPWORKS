@@ -287,3 +287,52 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
     }
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
+
+it.each(['fixed','default','null','absent','page','stable'])('protects named view inputs during native preparation (%s)', async mode => {
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,executor} = connectedView(http)
+  const other = ds.getView('Payroll','default')!
+  other.bindQueryExecutor(executor)
+  const viewKey = 'FORM-1@Payroll@default'
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'named-input',title:'Payroll',optionViews:[viewKey],
+      nodeInputs:()=>({declarations:{
+        active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',defaultValue:0,viewKey},
+        note:{type:'string',nullable:true,defaultValue:'fallback',viewKey},missing:{type:'string',viewKey},
+        expanded:{type:'boolean',fixed:true},
+      },args:{note:null}}),
+      prepareView(main){
+        const target = main.getDataSet()!.getView('Payroll','default')!
+        const patch = mode === 'fixed' ? {active:true} : mode === 'default' ? {limit:1}
+          : mode === 'null' ? {note:'fallback'} : mode === 'absent' ? {missing:''}
+            : mode === 'page' ? {expanded:true} : {filter:'open'}
+        target.queryContext = {...target.queryContext,...patch}
+      },
+    })
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/named-input'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    if (mode === 'stable') {
+      await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
+      expect(other.queryContext).toMatchObject({active:false,limit:0,note:null,filter:'open'})
+      expect(other.queryContext).not.toHaveProperty('missing')
+      expect(other.queryContext).not.toHaveProperty('expanded')
+      expect(http.queryRequests).toHaveLength(2)
+    } else {
+      expect(feature.error.value).toContain('不允许页面准备视图时覆盖参数')
+      expect(feature.ready.value).toBe(false)
+      expect(http.queryRequests).toHaveLength(0)
+      expect(ds.destroyed).toBe(true)
+    }
+  } finally {wrapper.unmount();ds.destroy()}
+})

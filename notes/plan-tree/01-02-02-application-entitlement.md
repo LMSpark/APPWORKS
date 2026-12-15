@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 480 批（本地）。[应用授权弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L79)将未知回执与待回读的目标显示为待确认，暂停授权办理。应用撤销未知时收起模块操作。[原次核验](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L636)首次失败仍保留批次，再核按原键确认，回读后显示未授权，全程只写一次。
+
 2026-12-15 第 479 批（本地）。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L55)拒读后不显示旧行、选择计数、分页及操作。点击重试只读一次，按自动选择设置选中新行或保持空选，动作只传新键。[服务端汇总夹具](../../tests/runtime/data-space/formal-owner/results/data-space-view-aggregation.test.ts#L227)单独拒绝统计读取，旧快照不可用，明细仍可读，恢复后正确读取零。
 
 2026-12-15 第 478 批（本地）。[标准容器](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L216)消费 DataView 的拒读状态，停止展示旧行、选中项与列表操作。[配置及 Vue 页挂载](../../tests/runtime/page/standard-component-consumers.test.ts#L85)核拒读和重试失败后表单旧值、详情旧值、列表按钮均消失，成功重读后显示新标题，按原键 K 触发一次宿主命令。

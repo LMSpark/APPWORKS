@@ -75,6 +75,8 @@ type AuthorizationSave = Readonly<{id: string | number; success: string}> & (
 type AuthorizationReadback = Readonly<{operation: AuthorizationSave; relationId: string | number | undefined}>
 const pendingReceipt = shallowRef<AuthorizationSave & Readonly<{view: DataView; batchId: string}>>()
 const authorizationReadback = shallowRef<AuthorizationReadback>()
+// 回执未知和已确认待回读都不能用原列表判定目标状态，只允许继续核验原次。
+const pendingOperation = computed(() => pendingReceipt.value ?? authorizationReadback.value?.operation)
 const revoke = shallowRef<Readonly<{id: string | number; target: ApplicationTarget; originalDescription: unknown; assertOriginal: () => void; assertQuery: () => void}>>()
 const revokeId = computed(() => revoke.value?.id ?? '')
 const bump = () => {revision.value++}
@@ -128,7 +130,7 @@ function recordOf(view: DataView, field: string, key: string): DataRow | undefin
 function appAuthorizationLabel(value: unknown): string {
   revision.value
   try {
-    if (authorizationReadback.value?.operation.application?.appId === keyText(value)) return '待确认'
+    if (pendingOperation.value?.application?.appId === keyText(value)) return '待确认'
     const record = recordOf(auths, 'app_id', keyText(value))
     if (!record) return '未授权'
     const status = readText(auths, record, 'authorized')
@@ -151,11 +153,11 @@ const currentAuthorization = computed(() => currentApp.value ? appAuthorizationL
 const currentAuthorized = computed(() => currentAuthorization.value === '已授权')
 const unconfirmed = computed(() => {
   revision.value
-  return auths.hasUnconfirmedSave || modules.hasUnconfirmedSave
+  return !!pendingReceipt.value || auths.hasUnconfirmedSave || modules.hasUnconfirmedSave
 })
 
 const canAuthorize = ({row}: {row?: DataRow | null}) => {
-  if (authorizationReadback.value || !row || !readText(apps, row, 'rowid')) return false
+  if (pendingOperation.value || unconfirmed.value || !row || !readText(apps, row, 'rowid')) return false
   try {
     const record = authOf(row)
     return record ? readText(auths, record, 'authorized') === '0' && auths.fieldAccess(record, 'authorized').write === 'allowed'
@@ -163,7 +165,7 @@ const canAuthorize = ({row}: {row?: DataRow | null}) => {
   } catch { return false }
 }
 const canRevoke = ({row}: {row?: DataRow | null}) => {
-  if (authorizationReadback.value || !row) return false
+  if (pendingOperation.value || unconfirmed.value || !row) return false
   try {
     const record = authOf(row)
     return record !== undefined && readText(auths, record, 'authorized') === '1' && auths.fieldAccess(record, 'authorized').write === 'allowed'
@@ -173,7 +175,7 @@ function visibleModuleAuthority(node: DataRow) {
   const app = currentApp.value
   if (!app) return undefined
   const appId = readText(apps, app, 'rowid'), parentNavId = readText(navigation, node, 'prowid')
-  const pending = authorizationReadback.value?.operation
+  const pending = pendingOperation.value
   if (pending?.application?.appId === appId || pending?.module?.navId === readText(navigation, node, 'rowid')) return undefined
   if (!appId || !parentNavId || parentNavId === ROOT_PARENT || readText(navigation, node, 'SysId') !== appId
     || navigation.queryContext['applicationId'] !== appId) return undefined
@@ -194,7 +196,7 @@ function moduleAuthorizationLabel(value: unknown): string {
   try {return node && visibleModuleAuthority(node) ? '已授权' : '待确认'} catch {return '待确认'}
 }
 const canModuleCancel = ({row}: {row?: DataRow | null}) => {
-  if (authorizationReadback.value || !row) return false
+  if (pendingOperation.value || unconfirmed.value || !row) return false
   try {
     const authority = visibleModuleAuthority(row)
     return authority !== undefined && modules.deleteActionState(authority.relation) === 'enabled'
@@ -376,7 +378,7 @@ async function verifyOriginalReceipt(): Promise<void> {
 }
 const flag = (original: unknown, value: 0 | 1) => typeof original === 'string' ? String(value) : value
 async function run(action: () => Promise<void>): Promise<void> {
-  if (busy.value || unconfirmed.value || authorizationReadback.value) return
+  if (busy.value || unconfirmed.value || pendingOperation.value) return
   error.value = ''
   busy.value = true
   try {

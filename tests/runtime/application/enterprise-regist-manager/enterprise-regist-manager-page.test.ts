@@ -633,6 +633,43 @@ it('discards only the staged module removal when parent authority changes before
   expect(backend.saves).toEqual([])
 })
 
+it('撤销结果未知时暂停应用和模块办理，核验失败后仍只核对原次', async () => {
+  const fixture = await mountEnterpriseWorkspace('module')
+  const {runtime, backend} = fixture
+  await openModuleAuthorization(fixture)
+  const auth = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)!
+  const dataSet = auth.dataSet!
+  backend.failAfterWrite = true
+  await clickDialogAction('撤销')
+  await clickDialogAction('确定撤销')
+  const batchId = dataSet.saveJournal.batchId
+  expect(batchId).toBeTruthy()
+  const checkPending = () => {
+    expect(dataSet.saveJournal).toMatchObject({batchId, views: [{ids: ['AUTH-SECOND'], state: 'unknown'}]})
+    expect(backend.saves).toHaveLength(1)
+    const app = authorizationTableRow('甲企业应用')
+    expect(app?.textContent).toContain('待确认')
+    expect(app?.textContent).not.toContain('撤销')
+    expect(authorizationTableRow('夹具子模块')).toBeUndefined()
+    expect(document.body.textContent).not.toContain('已撤销应用授权')
+  }
+  checkPending()
+  backend.beforeDefinitionRead = async table => {
+    if (table === 'enterprise_app_auth') throw Error('暂时无法核验')
+  }
+  await clickDialogAction('核验原授权结果')
+  checkPending()
+  delete backend.beforeDefinitionRead
+  const start = backend.reads.length
+  await clickDialogAction('核验原授权结果')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('已撤销应用授权'))
+  expect(dataSet.saveJournal).toMatchObject({batchId, views: [{ids: ['AUTH-SECOND'], state: 'applied'}]})
+  expect(backend.reads.slice(start).some(read => read.table === 'enterprise_app_auth'
+    && JSON.stringify(read.data).includes('AUTH-SECOND'))).toBe(true)
+  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('未授权')
+  expect(backend.saves).toHaveLength(1)
+})
+
 it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the original authorization receipt (%s)', async mode => {
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
   const auth = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)
@@ -673,6 +710,8 @@ it.each(['no-op', 'unknown', 'readback-failure'] as const)('uses only the origin
   }
   expect(backend.saves, document.body.querySelector('[role="alert"]')?.textContent ?? "").toHaveLength(1)
   expect(dataSet.saveJournal.currentRecoverableAction).toBe('verify-original-receipt')
+  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
+  expect(authorizationTableRow('甲企业应用')?.querySelector('button')).toBeNull()
   const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
   expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length
@@ -831,6 +870,8 @@ it.each(['no-op','unknown','readback-failure','replacement'] as const)('uses onl
     return
   }
   expect(dataSet.saveJournal).toMatchObject({currentRecoverableAction:'verify-original-receipt',views:[{ids:['MODULE-SECOND'],state:'unknown'}]})
+  expect(authorizationTableRow('夹具子模块')?.textContent).toContain('待确认')
+  expect(authorizationTableRow('甲企业应用')?.textContent).not.toContain('撤销')
   const enterprises = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
   expect((await enterprises?.requestRefresh({defer: false}))?.refreshStatus).toBe('read')
   const originalReadCount = backend.reads.length

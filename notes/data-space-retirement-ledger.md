@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第四百八十批（I-05，A-05，1 批）。** [未知授权回执](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 479 批三端回读 83c3dbc71d629fd927eb844797eb330a82f94250。直授、应用撤销和模块取消中断后旧标签或按钮仍显示，复现 3 例，修后定向 8/8，企业登记授权及初始化审批恢复 7 文件 328/328。改前后 typecheck、定向 ESLint、架构、文件大小及页面薄化通过。未跑全量或实服，分母不变。接续核原次明确未生效后的列表与可办状态；实服独立会话仍需验证。
+
 **2026-12-15 第四百七十九批（I-05，A-05，1 批）。** [表格及汇总恢复](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 478 批三端回读 79c6a8f7ad9b5843e5d04b034b9ba0b95b3946c7。挂载表格验证自动选择开关，重试后按新键 NEXT 打开一次；独立统计视图拒读不影响明细，零值按新结果读取。测试变更，改前后 typecheck、定向 ESLint、架构、文件大小及 5 文件 130/130 通过。未跑全量或实服，不改分母。接续核撤销结果未知时原次核验和适用入口，服务裁决及实际传播须独立取证。
 
 **2026-12-15 第四百七十八批（I-05，A-05，1 批）。** [拒读界面重绘](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 477 批三端回读 a140527291b9268b0b20dea3f813a9bae64ab231。两类挂载页拒读仍显示两个列表按钮，修后 verify:cross-layer [数据包](../packages/spark-data/src/tests/data-view/data-view-editing-checkpoint.test.ts) 63/63、[宿主](../tests/runtime/page/standard-component-consumers.test.ts) 3/3，退出 0。数据包 1819/1819 含包定向、组件包 273/273，另宿主 128/128。根及两包类型、定向 ESLint、架构、文件大小通过。重新生成 ClassModel，核 manifest 与 DataView 分片 readDenial，verify:class-model 59/59。未跑全仓或实服，不改分母。接续核拒读后表格选择、汇总及操作恢复，实服撤销传播另验。

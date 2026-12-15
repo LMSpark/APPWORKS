@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 474 批（本地）。[导航拒绝与重开](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L233)模拟已开应用刷新收到正式拒绝，释放原实例，目录重试和路由重新装配后打开旧地址均重读原应用再回目录。恢复允许后用新实例进入。仅证明收到导航结果后的消费，未证实服撤销传播、普通页内切换触发刷新或独立登录。
+
 2026-12-15 第 473 批（本地）。[应用授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L394)直授复核失败后重查原企业列表，撤销复核失败保留说明，主动取消草稿后再重查。与模块共用刷新逻辑，不覆盖未处理编辑及回执。[确认期间变化](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1303)核状态、说明及可用动作。
 
 2026-12-15 第 472 批（本地）。[模块撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L519)在父应用或模块原键复核失败后，只刷新对应且无待处理变更的列表。刷新失败收起授权列表，提示重开。[六种情形](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核对原关系、显示及其他企业记录。

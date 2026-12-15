@@ -2,8 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, RouterView, useRoute, type RouteLocationNormalized, type Router } from 'vue-router'
-import { HttpClientBase, type HttpResponse, type RequestConfig } from '@spark-appworks/spark-utils'
-import { LowcodeApi } from '@/platform-adapters/api'
+import { createNavigationScope } from './project-navigation-scope.fixture'
 import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimePageNavigationReceipt } from '@spark-appworks/spark-app'
 import { SparkData } from '@spark-appworks/spark-data'
 import { PAGE_TOOL_FILE_NAMES, PageRuntime } from '@spark-appworks/spark-project-model'
@@ -153,39 +152,9 @@ function createBrowserHistoryFixture() {
   return history
 }
 
-class ScopeHttpClient extends HttpClientBase {
-  protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {
-    return { data: null, status: 200, statusText: 'OK', headers: {} }
-  }
-}
-
-class ScopeStorage {
-  readonly #values = new Map<string, string>()
-  getItem(key: string): string | null { return this.#values.get(key) ?? null }
-  setItem(key: string, value: string): void { this.#values.set(key, value) }
-  removeItem(key: string): void { this.#values.delete(key) }
-}
-
-const scopeApi = new LowcodeApi({ http: new ScopeHttpClient(), sessionStorage: new ScopeStorage() })
-
-function rememberSession(): void {
-  scopeApi.session.save({
-    accessToken: 'fixture-access', refreshToken: 'fixture-refresh',
-    accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
-    identity: { userId: 'USER-1', account: 'fixture', displayName: 'fixture', enterpriseId: 'TENANT-1',
-      enterpriseShortName: 'acme', role: null, raw: {} },
-    enterprise: { id: 'TENANT-1', name: 'acme', code: 'acme', shortName: 'acme', shortCode: 'acme', raw: {} },
-  })
-}
-
-function rememberApplication(applicationId: string): void {
+const {scopeApi, rememberSession, rememberApplication} = createNavigationScope(applicationId => {
   testState.principal = { enterpriseName: 'acme', applicationId }
-  scopeApi.application.save({
-    application: { id: applicationId, code: applicationId, name: applicationId, description: '',
-      enterpriseId: 'OWNER-1', enterpriseShortName: 'owner', isDefault: false },
-    navigationRootId: `ROOT-${applicationId}`,
-  })
-}
+})
 
 function completeActivation(
   applicationId: string,
@@ -268,12 +237,13 @@ describe('ProjectNavigationGuard', () => {
     if (!original) throw Error('缺少原系统页实例')
     const denial = Object.assign(new Error('当前应用的正式导航入口不可用'), {deniedNavigationProjectId: 'APP-A'})
     const queried: string[] = []
-    setLoadNavigation(async () => {
+    const readNavigation = async (): Promise<RuntimeNavigation> => {
       const current = testState.principal?.applicationId ?? 'homepage'
       queried.push(current)
       if (current === 'APP-A') throw denial
       return {...navigationFor(current), items: [{id: 'apps', title: '应用目录', itemKind: 'system-page', path: '/app-list'}]}
-    })
+    }
+    setLoadNavigation(readNavigation)
     await expect(dynamic.refreshRoutes()).rejects.toBe(denial)
     expect(router.currentRoute.value.path).toBe('/apps/homepage/app-list')
     expect(router.options.history.location).toBe(router.currentRoute.value.fullPath)
@@ -282,6 +252,30 @@ describe('ProjectNavigationGuard', () => {
     expect(dynamic.getApplicationNavTree()?.projectId).toBe('homepage')
     expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
     expect(queried).toEqual(['APP-A', 'homepage'])
+
+    // 目录重试与重新装配的路由都必须重新查询原应用，拒绝后只保留目录。
+    const retry = async (host: {router: typeof router; dynamic: typeof dynamic}) => {
+      queried.length = 0
+      await host.router.push('/apps/APP-A/dashboard')
+      expect(queried).toEqual(['APP-A', 'homepage'])
+      expect(host.router.currentRoute.value.path).toBe('/apps/homepage/app-list')
+      expect(testState.principal?.applicationId).toBeNull()
+      expect(host.dynamic.getApplicationNavTree()?.projectId).toBe('homepage')
+      expect(host.dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
+    }
+    await retry({router, dynamic})
+    const reopened = await createGuardRouter(false, createMemoryHistory(), {formalRefreshRecovery: true})
+    reopened.setLoadNavigation(readNavigation)
+    await reopened.dynamic.refreshRoutes()
+    await retry(reopened)
+
+    reopened.setLoadNavigation(async () => navigationFor(testState.principal?.applicationId ?? 'homepage'))
+    await reopened.router.push('/apps/APP-A/dashboard')
+    expect(reopened.router.currentRoute.value.path).toBe('/apps/APP-A/dashboard')
+    const restored = reopened.dynamic.getSystemPageInstance(reopened.router.currentRoute.value)
+    expect(restored).toBeDefined()
+    expect(restored).not.toBe(original)
+    expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
   })
 
   it('does not reopen the denied application if the enterprise directory cannot be read', async () => {

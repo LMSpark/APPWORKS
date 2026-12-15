@@ -4,7 +4,7 @@
  * 边界：设计节点、菜单标题和目录可见性均不能单独授权。
  * AI用途：核查节点交集、隐藏入口及应用切换后的可见范围。
  */
-import type { ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
+import { projectNodeDeliveryKind, type ProjectBlueprintRecord } from '@spark-appworks/spark-project-model'
 import { readVuePageTargetScope } from '@/registries/vue-page-registry'
 import { lowcodeApi } from '../lowcode-http'
 import type {SavedBlueprintNodeQuery} from '../project/blueprint-node-read'
@@ -79,7 +79,7 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
   const leaf = await command.readBlueprintNode({projectId, nodeId, assertCurrent})
   assertCurrent()
   if (leaf?.projectId !== projectId || leaf.nodeId !== nodeId || !isBlueprintEntryPublished(leaf) || leaf.dataSpace?.scenarioId !== command.scenarioId
-    || leaf.navigation?.target !== target) {
+    || leaf.navigation?.target !== target || !isVuePageNode(leaf)) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 原生入口与正式应用蓝图不一致')
   }
   const authorization = await readNavigationAuthorizationDataView({
@@ -91,4 +91,10 @@ export async function verifyLowcodeNativeApplicationPlan(command: Readonly<{
     || !matchesVuePageGrant(granted, target, command.scenarioId)) {
     throw new Error('NATIVE_DATASET_PLAN_NAVIGATION_UNAUTHORIZED: 当前人缺少本入口和主场景的正式授权')
   }
+}
+
+/** 仅正式页面交付节点可承接原生页面，旧地址和登记本身不能改变节点种类。 */
+export function isVuePageNode(record: ProjectBlueprintRecord): boolean {
+  return record.kind !== 'unknown' && record.navigation?.target?.startsWith('vue:') === true &&
+    projectNodeDeliveryKind(record) === 'system-page'
 }

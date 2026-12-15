@@ -25,7 +25,7 @@ import { capturePublicationManifestFile, readLowcodePageFiles } from '../page-de
 import { readNavigationAuthorizationDataView } from '../resources/shared/navigation-authorization-resource'
 import type { LowcodeNavigationAuthorizationEvidence, LowcodeNavigationAuthorizationItem, LowcodeNavigationTargetKind } from '../resources/shared/navigation-authorization-wire'
 import { applicationDesignItems, lowcodeEnterpriseNavigation, withApplicationDesign } from './system-navigation'
-import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
+import { findAvailableBlueprintEntryGrant, isBlueprintNodeInMaintenance, isVuePageNode, matchesConfigPageGrant, matchesVuePageGrant } from './blueprint-navigation-authorization'
 
 /** 核验指定应用、节点、页面和场景输入所需的导航回执参数。 */
 type LowcodePageNavigationReceiptCommand = Readonly<{
@@ -442,7 +442,7 @@ function matchesBlueprintEntryAuthorization(
     if (!path || !isBlueprintVueResource(path)) return false
   }
   if (matchesLegacyVueTarget({target, projectId: record.projectId, nodeId: record.nodeId, scenarioId}) === false) return false
-  if (target?.startsWith('vue:')) return matchesVuePageGrant(granted, target, scenarioId)
+  if (target?.startsWith('vue:')) return isVuePageNode(record) && matchesVuePageGrant(granted, target, scenarioId)
   const {targetKind} = runtimeTargetProjection(record)
   return granted.targetKind === targetKind && granted.target === (target ?? '')
     && (targetKind !== 'route' || granted.formKey === (scenarioId ?? null))

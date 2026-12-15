@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百零七批（03-03-03-02-01，1 批）。** [组织蓝图节点](plan-tree/03-03-03-02-node-invocation.md#验收标准) main 上批三端回读 7bab6cc621b929d47953908f22bbf50798db91b5。Vue 入口及工作 Plan 复核节点种类。改前 4 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、导航与场景等 12 文件 713 例通过。verify:cross-layer 模型记录 26 和运行发布 86 例通过，后者已计入 713。未跑全仓全量与实服，不改分母。接续 03-03-03-02-02 核对页面声明。
+
 **2026-12-16 第六百零六批（03-03-03-01，1 批）。** [明确应用模型与调用合同](plan-tree/03-03-03-application-model.md#验收标准) main 上批三端回读 33bbdc72e2c7223c2b92ceb8cac44ed593cd125c。配置调用核正式节点类型，残留目标不产生页面入口。改前 4 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、导航及页面消费 11 文件 618 例通过。verify:cross-layer 模型记录 26 和运行发布 82 例通过，后者已计入 618。未跑全仓全量与实服，不改分母。接续 03-03-03-02-01 组织蓝图节点。
 
 **2026-12-16 第六百零五批（03-03-02，1 批）。** [应用导航](plan-tree/03-03-blueprint.md#验收标准) main 上批三端回读 9614b358cdca963597dc516f27a42c40509d0a41。修复菜单投影丢失维护祖先后仍注册子页直链。改前 3 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、导航及页面消费 11 文件 614 例通过。未跑全仓全量与实服，不改分母。接续 03-03-03-01 明确应用模型与调用合同。

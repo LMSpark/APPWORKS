@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 607 批（03-03-03-02-01，本地）。[Vue 菜单](../../src/platform-adapters/application-access/lowcode-navigation.ts#L445)与[原生工作 Plan](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L82)按同一[节点交付分类](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L97)核入口。[审批页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1452)保留登记、节点 ID、目标、场景和授权。节点改为分组、服务、外链或未知时，撤下该菜单入口，工作 Plan 在查询个人授权前拒绝；恢复页面后重新查询个人授权。未验实服撤权和已开实例卸载。
+
 2026-12-15 第 445 批（03-03-03-02-03，本地验证）。[配置页调用](../../packages/spark-app/src/router/page-runtime-pool.ts#L229-L255)拒绝通过 URL 提供 nodeInputs、viewInputs、pageInputs，保留普通查询及原场景合同。[包内直达](../../packages/spark-app/src/tests/page-runtime-pool-inputs.test.ts#L6-L31)核原文、解析结果和零装配，[发布导航](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L561-L590)核首次登记与运行中改动后的原调用失效。宿主仍从 preparePageCall 交接声明，未增加动态蓝图存储字段。
 
 2026-12-15 第 444 批（03-03-03-02-03，本地验证）。[设计器记录项目内页面与节点](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-active-page-persistence.ts#L5-L24)，[重开核对当前配置页投影](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L91-L106)。原节点删除、改绑或旧记录对应多个节点时清空选择并提示重选。参数仍取当前蓝图，旧单页记录仅唯一时恢复。[独立重开六例](../../tests/app/dev/dev-state-blueprint-navigation.test.ts#L20-L56)覆盖同页双节点、更新参数与失效分支。动态配置页仍只接收现有场景调用合同，未新增服务字段。

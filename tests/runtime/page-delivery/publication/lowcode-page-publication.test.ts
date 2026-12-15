@@ -1448,3 +1448,30 @@ it.each(['module','service','embedded','unknown'] as const)('retires a configura
   expect(read).toHaveBeenCalledOnce()
   expect(snapshots).toHaveBeenCalledOnce()
 })
+
+it.each(['module','service','embedded','unknown'] as const)('withdraws the registered Vue page and working Plan for a %s node',async kind=>{
+  const {verifyLowcodeNativeApplicationPlan} = await import('@/platform-adapters/application-access/blueprint-navigation-authorization')
+  const projectId = 'D99A1DCE9894698799101EFD70F8FC76'
+  const nodeId = 'B9EB9A416B3AFC711E3787399368D247'
+  const routePath = '/features/integration/mp-open/ui/application-page'
+  const target = `vue:${routePath}`
+  saveExecutionScope(projectId)
+  const original = blueprintRecord(projectId,'TOOL','')
+  const leaf = {...original,nodeId,navigation:{...original.navigation!,target},dataSpace:{scenarioId:nodeId,models:[]}}
+  const authorization = {items:[{id:nodeId,target,targetKind:'vue' as const,formKey:nodeId,children:[]}],contexts:[]}
+  const grants = vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue(authorization)
+  const readBlueprintNode = vi.fn<() => Promise<ProjectBlueprintRecord>>().mockResolvedValue(leaf)
+  const command = {projectId,nodeId,scenarioId:nodeId,routePath,assertCurrent:()=>{},readBlueprintNode}
+  const menu = (record:ProjectBlueprintRecord) => assembleLowcodeRuntimeNavigation({
+    projectId,applicationName:'审批',navigationRootId:'ROOT',records:[record],authorization,
+  }).items.find(item=>item.id===nodeId)
+  expect(menu(leaf)?.path).toBe(routePath)
+  await expect(verifyLowcodeNativeApplicationPlan(command)).resolves.toBeUndefined()
+  const changed = {...leaf,kind}
+  readBlueprintNode.mockResolvedValueOnce(changed)
+  await expect(verifyLowcodeNativeApplicationPlan(command)).rejects.toThrow('原生入口与正式应用蓝图不一致')
+  expect(grants).toHaveBeenCalledOnce()
+  expect(menu(changed)).toBeUndefined()
+  await expect(verifyLowcodeNativeApplicationPlan(command)).resolves.toBeUndefined()
+  expect(grants).toHaveBeenCalledTimes(2)
+})

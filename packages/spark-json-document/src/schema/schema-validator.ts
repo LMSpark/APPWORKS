@@ -38,10 +38,10 @@ export type JsonSchemaValidateOptions = Readonly<{
 }>
 
 // ═══════════════════════════════════════════════════════════════
-// 第 2 节 · AJV 实例 — 全局复用，全量错误收集
+// 第 2 节 · AJV 实例 — 隔离文档标识，全量错误收集
 // ═══════════════════════════════════════════════════════════════
 
-const ajv = new Ajv2020({
+const createValidator = () => new Ajv2020({
   allErrors: true,        // 收集所有错误，不只是第一个
   strict: false,          // 放宽严格模式，允许非标准关键字
   validateSchema: true,   // 编译时校验 schema 自身合法性
@@ -50,6 +50,48 @@ const ajv = new Ajv2020({
 // ═══════════════════════════════════════════════════════════════
 // 第 3 节 · 内部类型守卫 — 运行时结构判断
 // ═══════════════════════════════════════════════════════════════
+
+const anonymousValidator = createValidator()
+
+/** AJV 会登记根和嵌套资源的标识。具名文档独立编译，不向下次校验提供隐式外部定义。 */
+function compileDocument(schema: JsonSchema) {
+  const named = /"\$(?:id|anchor|dynamicAnchor)":/u.test(JSON.stringify(schema))
+  return (named ? createValidator() : anonymousValidator).compile(schema)
+}
+
+/** 只在编译失败时沿 Schema 关键字定位引用，不把 const、示例或默认值当成定义。 */
+function referenceIssues(schema: JsonSchema, cause: unknown): JsonValidationIssue[] {
+  const missing = isRecord(cause) ? cause['missingRef'] : undefined
+  const conflict = cause instanceof Error ? /^reference "(.+)" resolves to more than one schema$/u.exec(cause.message)?.[1] : undefined
+  const target = typeof missing === 'string' ? missing : conflict
+  if (target === undefined) throw cause
+  const keyword = conflict === undefined ? '$ref' : '$id'
+  const message = conflict === undefined ? '当前文档缺少引用定义' : '当前文档的定义标识冲突'
+  const issues: JsonValidationIssue[] = []
+  const visit = (node: unknown, path: string, parent: string): void => {
+    if (!isRecord(node)) return
+    const resolve = anonymousValidator.opts.uriResolver.resolve
+    const base = typeof node['$id'] === 'string' ? resolve(parent,node['$id']) : parent
+    const ref = node[keyword]
+    if (typeof ref === 'string' && target === (keyword === '$id' ? base : resolve(base,ref))) {
+      issues.push({path: `${path}.${keyword}`, message})
+    }
+    for (const [key, child] of Object.entries(node)) {
+      const next = `${path}.${key}`
+      if (['properties','patternProperties','$defs','definitions','dependentSchemas'].includes(key) && isRecord(child)) {
+        for (const [name, member] of Object.entries(child)) {
+          visit(member, /^[a-zA-Z_$][\w$]*$/u.test(name) ? `${next}.${name}` : `${next}[${JSON.stringify(name)}]`, base)
+        }
+      } else if (['allOf','anyOf','oneOf','prefixItems'].includes(key) && Array.isArray(child)) {
+        child.forEach((member,index) => visit(member,`${next}[${index}]`,base))
+      } else if (['items','additionalProperties','contains','not','if','then','else','propertyNames','unevaluatedProperties','unevaluatedItems'].includes(key)) {
+        visit(child,next,base)
+      }
+    }
+  }
+  visit(schema,'$','')
+  return issues.length ? issues : [{path:'$',message}]
+}
 
 /** 是否为 type=object 的标准 JSON Schema 根 */
 function isObjectSchemaRoot(value: unknown): value is JsonSchemaObject & { readonly type: 'object' } {
@@ -92,7 +134,7 @@ function unknownArrayParam(error: ErrorObject, key: string): readonly unknown[] 
 
 /** Json Schema Validator 的语义模型。 */
 export class JsonSchemaValidator {
-  /** 静态工具类禁止实例化；所有校验入口必须通过 static 方法共享同一个 AJV 2020 实例。 */
+  /** 静态工具类禁止实例化。 */
   private constructor() {}
 
   // ── 公共 API ──
@@ -110,8 +152,6 @@ export class JsonSchemaValidator {
     schema: unknown,
     options?: JsonSchemaValidateOptions,
   ): JsonValidationResult {
-    const issues: JsonValidationIssue[] = []
-
     // 步骤 ①：params 必须是普通 JSON 对象
     if (!isRecord(params)) {
       return {
@@ -129,15 +169,7 @@ export class JsonSchemaValidator {
     }
 
     // 步骤 ③④：AJV 编译并校验（$ref 由 AJV 2020 + 文档级 $defs 解析）
-    const validate = ajv.compile(ensureJsonSchema(attachSchemaDefs(schema, options?.schemaDefs)))
-    if (!validate(params)) {
-      issues.push(...(validate.errors ?? []).map(JsonSchemaValidator.issueFromAjvError))
-    }
-
-    return {
-      ok: issues.length === 0,
-      issues,
-    }
+    return JsonSchemaValidator.validateJsonValue(params, schema, options)
   }
 
   /** 校验任意 JSON 值是否符合 JSON Schema。用于属性值与直调 function 参数兜底校验。 */
@@ -146,7 +178,13 @@ export class JsonSchemaValidator {
     schema: JsonSchema,
     options?: JsonSchemaValidateOptions,
   ): JsonValidationResult {
-    const validate = ajv.compile(ensureJsonSchema(attachSchemaDefs(schema, options?.schemaDefs)))
+    const document = ensureJsonSchema(attachSchemaDefs(schema, options?.schemaDefs))
+    let validate
+    try {
+      validate = compileDocument(document)
+    } catch (cause) {
+      return {ok: false, issues: referenceIssues(document, cause)}
+    }
     if (validate(value)) {
       return { ok: true, issues: [] }
     }

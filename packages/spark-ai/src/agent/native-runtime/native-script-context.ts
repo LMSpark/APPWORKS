@@ -197,7 +197,7 @@ function executeAiApiActionValue(
   if (!validation.ok) {
     return AiAgentToolResult.failCode(
       'SCHEMA_VALIDATION_FAILED',
-      `${command.action.name} 参数不符合 paramsSchema: ${validation.issues.map(issue => issue.message).join('; ')}`,
+      `${command.action.name} 参数不符合 paramsSchema: ${JsonSchemaValidator.formatJsonValidationIssues(validation.issues)}`,
       '先读取 model_action_guide 或脚本上下文对应方法的 paramsSchema，再按 schema 修正参数。',
     )
   }

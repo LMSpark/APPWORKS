@@ -360,3 +360,21 @@ function testJsonParams(record: Record<string, unknown>): JsonParams {
 function isJsonParams(value: unknown): value is JsonParams {
   return isRecord(value)
 }
+
+it('keeps native action definitions scoped to the current document and reports missing references', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply',methodName:'apply',takesContext:false,description:'Apply',
+    paramsSchema:{$id:'https://schema.example.invalid/Apply',...paramsSchema({limit:{$ref:'#/$defs/Limit'}},['limit'])}}
+  const invoke = (type?:'number'|'boolean') => executeAiApiAction({
+    target:{apply},action,args:{limit:0},ctx:{segments:[]},
+    validateOptions:type ? {schemaDefs:{Limit:{type}}} : {},
+  })
+  expect((await invoke('number')).ok).toBe(true)
+  const mismatch = await invoke('boolean')
+  expect(mismatch.ok).toBe(false)
+  expect(mismatch.checks?.[0]?.message).toContain('$.limit')
+  const missing = await invoke()
+  expect(missing.ok).toBe(false)
+  expect(missing.checks?.[0]?.message).toContain('$.properties.limit.$ref')
+  expect(apply).toHaveBeenCalledOnce()
+})

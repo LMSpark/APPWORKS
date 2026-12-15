@@ -31,8 +31,13 @@ export function attachJsonSchemaDefs(
   // 约定 $ref 必须是唯一关键字，避免 LLM/运行时消费者解释不一致。
   // 因此根节点是 $ref 时用 allOf 承载引用，再挂 document/local $defs。
   if (typeof schema['$ref'] === 'string') {
+    const { $ref, allOf, ...root } = schema
+    if (allOf !== undefined && !Array.isArray(allOf)) throw new Error('Schema 根 allOf 必须是数组')
+    const constraints: readonly unknown[] = allOf ?? []
+    // 相对引用依赖原 $id 的位置。既有组合与字段约束也必须同时生效。
     return {
-      allOf: [{ $ref: schema['$ref'] }],
+      ...root,
+      allOf: [...constraints, { $ref }],
       $defs: mergedDefs,
     }
   }

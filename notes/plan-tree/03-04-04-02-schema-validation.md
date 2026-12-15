@@ -30,11 +30,13 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-04-04-02-01](#03-04-04-02-01) 读取声明 | 有 Schema 规范化和路径解析入口。[schema-standardize.ts 94](../../packages/spark-json-document/src/schema/schema-standardize.ts#L94)、[spark-json-document/index.ts 101](../../packages/spark-json-document/src/index.ts#L101) | 验证复用 | 不同版本的外部引用能否复用尚需核准 | 固定定义来源和版本，在缺引用与冲突引用时向设计人返回路径 |
-| [03-04-04-02-02](#03-04-04-02-02) 校验业务值 | 校验器编译约束，AI 业务任务实际校验输入。[schema-validator.ts 132](../../packages/spark-json-document/src/schema/schema-validator.ts#L132)、[business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183) | 验证复用 | 该消费者不能代表所有页面和模型入口 | 让同一输入分别走建设工具和配置装载，核嵌套错误定位 |
+| [03-04-04-02-01](#03-04-04-02-01) 读取声明 | 有 Schema 规范化和路径解析入口。[schema-standardize.ts 94](../../packages/spark-json-document/src/schema/schema-standardize.ts#L94)、[spark-json-document/index.ts 101](../../packages/spark-json-document/src/index.ts#L101) | 验证复用 | 已核[同标识换版及引用隔离](#验收标准)，外部定义须显式提供 | 固定定义来源和版本，在缺引用与冲突引用时向设计人返回路径 |
+| [03-04-04-02-02](#03-04-04-02-02) 校验业务值 | 校验器编译约束，AI 业务任务实际校验输入。[schema-validator.ts 176](../../packages/spark-json-document/src/schema/schema-validator.ts#L176)、[business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183) | 验证复用 | 该消费者不能代表所有页面和模型入口 | 让同一输入分别走建设工具和配置装载，核嵌套错误定位 |
 | [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 26](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L26) | 补齐功能 | 结构读取未覆盖异版保存时的保留规则 | 由文档维护方约定未知字段处理，保存旧样本后独立读取原值和结构 |
 
 ## 验收标准
+
+2026-12-16 第 622 批（03-04-04-02-01，本地）。[编译入口](../../packages/spark-json-document/src/schema/schema-validator.ts#L57)隔离带标识或锚点的文档，引用仅按当前文档和显式提供的定义解析。[根引用装配](../../packages/spark-json-document/src/schema/schema-attach.ts#L33)保留基址、组合和数值约束。[包内对照](../../packages/spark-json-document/src/tests/json-schema-defs.test.ts#L122)覆盖同标识换版、前次定义不可借用、相对引用、重复资源标识、根约束及示例排除。[AI 动作](../../packages/spark-ai/src/agent/native-runtime/native-script-context.ts#L200)保留校验路径，[实际调用](../../packages/spark-ai/src/tests/script-runtime/ai-api-script-context.test.ts#L364)中数字零只在数字版执行一次，布尔版及缺定义均拒绝。定位基于 AJV 返回的引用或冲突标识，无法还原字段时报告根路径。未验证远程版本发布与企业采用。
 
 同一规则分别检查蓝图入参和业务行，核缺必需项、空数组、嵌套成员及异版数据的错误路径。
 

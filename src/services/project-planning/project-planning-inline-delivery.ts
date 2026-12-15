@@ -48,6 +48,7 @@ function createProjectPlanningDeliveryPort(
           mode: options.mode,
           status: 'failed',
           artifacts: [createBlueprintArtifact('dirty')],
+          blueprintPending: true,
           message: context.receiptUnknown === true
             ? '项目策划 DataView 命令仍待核验，保存回执未知。请核验原提交，勿重复提交。'
             : '项目策划 DataView 命令仍待核验。请核对原命令及回读结果，勿重复提交。',

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百九十批（03-02-03-02-10，1 批）。** [中断后恢复](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 20bb8960cc6b06dcf79cc624586bdaf5004d4f5d。分开原命令结算与当前工作区待核提示。改前后 typecheck、修改文件 ESLint、13 文件 752 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-11 管理会话与工具调度。
+
 **2026-12-15 第五百八十九批（03-02-03-02-09，1 批）。** [限制治理工具](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 4a662b337009fa1f9c90b123c4ad6b9dacc5701f。策划工具调用前复核当前应用与原会话。改前后 typecheck、修改文件 ESLint、13 文件 750 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-10 中断后恢复。
 
 **2026-12-15 第五百八十八批（03-02-03-02-08，1 批）。** [移交应用蓝图](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 a8513bcd4a06e73e9989a66eac775072da5e8fa0。蓝图来源在正式回读与会话返回之间持续核验。改前后 typecheck、修改文件 ESLint、13 文件 745 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-09 限制治理工具。

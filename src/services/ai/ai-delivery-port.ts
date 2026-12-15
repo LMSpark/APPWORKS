@@ -40,6 +40,8 @@ export type AiDeliveryResult = Readonly<{
     unresolved: readonly string[]
     notDispatched: readonly string[]
   }>
+  /** 原蓝图命令结算时仍有待核项，不随当前工作区变化。 */
+  blueprintPending?: boolean
   /** 可选的状态描述或错误信息。 */
   message?: string
 }>
@@ -76,7 +78,8 @@ export function readAiDeliveryFailure(error: unknown, kind: AiDeliveryArtifact['
     'status' in item && item.status === 'saved')
   const requestId = 'requestId' in delivery && typeof delivery.requestId === 'string' ? delivery.requestId : undefined
   const candidateId = 'candidateId' in delivery && typeof delivery.candidateId === 'string' ? delivery.candidateId : undefined
-  return { saved, requestId, candidateId }
+  const blueprintPending = kind === 'project-blueprint' && 'blueprintPending' in delivery && delivery.blueprintPending === true
+  return { saved, requestId, candidateId, blueprintPending }
 }
 
 export function createAiDeliveryResultExtras(result: AiDeliveryResult): AiDeliveryResultExtras {

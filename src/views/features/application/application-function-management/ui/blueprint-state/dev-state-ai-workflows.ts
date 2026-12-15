@@ -666,8 +666,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}`
       if (failure?.saved) {
         reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
+      } else if (failure?.blueprintPending) {
+        reportPlanning(`原提交仍待核验，请按原请求核对工作台回执，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
       } else if (options.hasUnconfirmedBlueprintWrite()) {
-        reportPlanning(`原提交仍待核验，请关闭窗口后在工作台核验，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
+        reportPlanning(`工作区另有待核验状态，尚未确认与本轮的关联。请先核对，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
       } else reportPlanning(`项目策划失败 · ${origin} · ${String(error)}`, 'error')
     } finally {
       approvals.release()

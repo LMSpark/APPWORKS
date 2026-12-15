@@ -840,7 +840,7 @@ describe('runProjectPlanningAiSession', () => {
     const run = runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true })
     await expect(run).rejects.toThrow(/DataView 命令仍待核验/iu)
     await expect(run).rejects.toMatchObject({
-      __sparkAiDeliveryExtras: {delivery: {status:'failed', artifacts:[{status:'dirty'}]}},
+      __sparkAiDeliveryExtras: {delivery: {status:'failed', blueprintPending:true, artifacts:[{status:'dirty'}]}},
     })
     if (mode === 'unknown') await expect(run).rejects.toThrow('回执未知')
     if (mode === 'hostError') await expect(run).rejects.toMatchObject({cause: expect.any(Error)})

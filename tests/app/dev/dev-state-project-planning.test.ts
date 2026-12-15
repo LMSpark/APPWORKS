@@ -138,7 +138,7 @@ describe('项目策划附件与人工采纳', () => {
     } finally { files.mockRestore(); scope.stop() }
   })
 
-  it.each(['lostReceipt', 'pending', 'saving', 'savedError', 'plainError'])('guards planning recovery on %s', async mode => {
+  it.each(['otherPending', 'originalPending', 'lostReceipt', 'pending', 'saving', 'savedError', 'plainError'])('guards planning recovery on %s', async mode => {
     const fixture = createBlueprintRuntimeDataSet('APP-A', blueprintRoot([], 'APP-A'))
     mockBlueprintScenarioFixture(fixture.dataSet)
     const scope = effectScope(), state = scope.run(() => useDevState())!
@@ -154,6 +154,13 @@ describe('项目策划附件与人工采纳', () => {
       getAppProjectBlueprintWorkspace({projectId:'APP-A'}).project.replaceProjectInfo({description:'工单要求'})
       const load = vi.spyOn(owner, 'loadProjectTree')
       const pending = vi.spyOn(owner, 'hasPendingBlueprintCommand', 'get').mockReturnValue(mode === 'pending')
+      if (mode === 'otherPending' || mode === 'originalPending') runner.mockImplementationOnce(async () => {
+        pending.mockReturnValue(mode === 'otherPending')
+        throw createAiDeliveryFailureError('中断', {
+          requestId: 'run-C', candidateId: 'plan-C', mode: 'manual', status: 'failed',
+          blueprintPending: mode === 'originalPending', artifacts: [{kind:'project-blueprint', name:'project-blueprint', status:'dirty'}],
+        })
+      })
       if (mode === 'lostReceipt') runner.mockImplementationOnce(async () => {
         pending.mockReturnValue(true)
         throw createAiDeliveryFailureError('回执未知', { requestId: 'run-B', candidateId: 'plan-B', mode: 'manual', status: 'failed', artifacts: [] })
@@ -161,6 +168,15 @@ describe('项目策划附件与人工采纳', () => {
       state.allSaving.value = mode === 'saving'
       state.openProjectPlanningDocumentImportDialog()
       await state.runProjectPlanningDocumentImportAi()
+      if (mode === 'otherPending' || mode === 'originalPending') {
+        const message = state.planningFeedback.value?.text
+        expect(message).toContain('请求 run-C · 候选 plan-C')
+        expect(message).toContain(mode === 'originalPending' ? '原提交仍待核验' : '工作区另有待核验')
+        expect(message).toContain('勿重复提交')
+        expect(runner).toHaveBeenCalledOnce()
+        expect(fixture.save).not.toHaveBeenCalled()
+        return
+      }
       if (mode === 'lostReceipt') {
         expect(state.planningFeedback.value?.text).toContain('回执未知')
         expect(state.planningFeedback.value?.text).toContain('请求 run-B · 候选 plan-B')

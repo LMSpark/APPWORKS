@@ -367,7 +367,7 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
     if (mode === 'stale') expect(basis).toEqual([])
     else expect(basis).toMatchObject([{requestId:'review',fileName:'script.js',decision:mode === 'accept' || mode === 'modified' ? mode : 'reject',
       beforeHash:await sha256('original draft'), candidateHash:await sha256('proposal'), decidedHash:await sha256(expected),
-      requestHash:await sha256(JSON.stringify([review.description,review.planningText,review.sourceText]))}])
+      sourceText:review.sourceText, requestHash:await sha256(JSON.stringify([review.description,review.planningText,review.sourceText]))}])
     if (mode === 'modified') {
       pageDesignAiRun.run.mockImplementationOnce(async () => {
         const context = readPageDesignRunContext('style-only')

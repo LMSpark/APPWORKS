@@ -21,13 +21,13 @@ type DecisionSource = Readonly<{
   validation?: PageDesignAiRunResult['ruleCheck'] & Readonly<{decided: '通过' | '未执行'}>
 }>
 
-/** 仅保留摘要，避免保留一份可独立读取或写回的工作稿。 */
+/** 保留工作流来源，需求和文件正文仅保留摘要，避免保留一份可独立读取或写回的工作稿。 */
 export async function digestPageAiDecision(input: DecisionSource) {
   const [requestHash, beforeHash, candidateHash, decidedHash] = await Promise.all([
     sha256(JSON.stringify([input.description, input.planningText, input.sourceText])),
     sha256(input.before), sha256(input.proposed), sha256(input.decided),
   ])
-  return Object.freeze({requestId:input.requestId, fileName:input.fileName, decision:input.decision,
+  return Object.freeze({requestId:input.requestId, fileName:input.fileName, decision:input.decision, sourceText:input.sourceText,
     requestHash, beforeHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
 }
 
@@ -51,6 +51,6 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
       ? `规则引用 ${check.version} · 原候选${check.candidate} · 决定稿${check.decided}`
       : '无规则引用检查记录'
     return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}${match}`
-      + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，原稿 ${item.beforeHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
+      + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${item.sourceText} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，原稿 ${item.beforeHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
   })
 }

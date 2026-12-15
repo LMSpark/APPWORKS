@@ -89,3 +89,15 @@ it.each(['outline', 'rows'])('uses JSON item fields within %s but checks the own
   ]}], (key, _replace, field) => record(key,field), record)
   expect(fields).toEqual(['S@Draft@mine.draft','S@Codes@list.code','S@Draft@mine.title'])
 })
+
+it('keeps editor catalogs independent of the edited field and literal payloads', () => {
+  const props = {dataViewKey:'A@Orders@edit', dataField:'formula', inputParameterDataViewKey:'A@Inputs@all',
+    publicParameterDataViewKey:'A@Public@all', value:{columnDataViewKey:'payload'}}
+  const seen: Array<[string, string | undefined]> = []
+  visitSparkNodeDataViewBindings([{id:'f',type:'r-value-function',props},
+    {id:'filter',type:'r-filter-expression',props:{columnDataViewKey:'A@Fields@all'}}],
+  (key, _replace, field) => seen.push([key,field]))
+  expect(seen).toHaveLength(4)
+  expect(seen).toContainEqual(['A@Orders@edit','formula'])
+  for (const name of ['Inputs','Public','Fields']) expect(seen).toContainEqual([`A@${name}@all`,undefined])
+})

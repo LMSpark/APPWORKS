@@ -371,10 +371,10 @@ describe('PageRuntime lifecycle',()=>{
     ].sort())
   })
 
-  it.each(['dataViewKey','optionDataViewKey','edgeDataViewKey','additionalEdgeDataViewKey'])(
+  it.each(['dataViewKey','optionDataViewKey','edgeDataViewKey','additionalEdgeDataViewKey','columnDataViewKey','inputParameterDataViewKey','publicParameterDataViewKey'])(
     'materializes and validates %s against the same explicit main scenario',async property=>{
       const shared=tool()
-      shared.hydrateFileText('rule.json',JSON.stringify([{id:'zone',type:'r-dialog',props:{footer:{children:[{id:'field',type:'r-select',props:{[property]:'Orders@default'}}]}}}]))
+      shared.hydrateFileText('rule.json',JSON.stringify([{id:'zone',type:'r-dialog',props:{footer:{children:[{id:'field',type:editorType(property),props:{[property]:'Orders@default'}}]}}}]))
       const ds=DataSet.fromJson({scenarioId:'scene',tables:{Internal:{modelBinding:{modelId:'orders',modelName:'Orders'},columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{}}}}})
       const runtime=new PageRuntime({tool:shared,scenarioIds:['scene'],mainScenarioId:'scene',loadScenario:async()=>ds})
       await runtime.load()
@@ -412,10 +412,10 @@ describe('PageRuntime lifecycle',()=>{
     try {expect(()=>runtime.materialize()).toThrow('未声明')} finally {runtime.dispose()}
   })
 
-  it.each(['optionDataViewKey','edgeDataViewKey','additionalEdgeDataViewKey'])(
+  it.each(['optionDataViewKey','edgeDataViewKey','additionalEdgeDataViewKey','columnDataViewKey','inputParameterDataViewKey','publicParameterDataViewKey'])(
     'rejects a missing view referenced only by %s before rendering',async property=>{
       const shared=tool()
-      shared.hydrateFileText('rule.json',JSON.stringify([{id:'field',type:'r-select',props:{[property]:'scene@Missing@default'}}]))
+      shared.hydrateFileText('rule.json',JSON.stringify([{id:'field',type:editorType(property),props:{[property]:'scene@Missing@default'}}]))
       const runtime=new PageRuntime({tool:shared,scenarioIds:['scene'],loadScenario:async()=>data('scene')})
       await runtime.load()
       try {expect(()=>runtime.materialize()).toThrow('视图不存在')} finally {runtime.dispose()}
@@ -590,3 +590,9 @@ it.each(['initial','reload'])('never admits a call captured during %s assembly',
     expect(early()).toBe(false)
   } finally {runtime.dispose()}
 })
+
+function editorType(property: string): string {
+  if (property === 'columnDataViewKey' || property === 'inputParameterDataViewKey') return 'r-filter-expression'
+  if (property === 'publicParameterDataViewKey') return 'r-value-function'
+  return property.endsWith('EdgeDataViewKey') || property === 'edgeDataViewKey' ? 'r-graph' : 'r-select'
+}

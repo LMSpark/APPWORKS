@@ -966,3 +966,58 @@ describe('formal model registration rename', () => {
     expect(f.modelRow().Name).toBe('Orders'); expect(writes(f)).toHaveLength(0); expect(f.fileWrites).toHaveLength(0)
   })
 })
+
+it.each(['working','published','rename','other'])('tracks editor sources in dialog footers during %s', async mode => {
+  const t = toolFixture(), version = 'rule=3;script=2;style=1'
+  const rule = (binding: string) => JSON.stringify({type:'r-dialog',props:{footer:{children:[
+    {type:'r-filter-expression',props:{columnDataViewKey:binding,inputParameterDataViewKey:binding}},
+    {type:'r-value-function',props:{publicParameterDataViewKey:binding,inputParameterDataViewKey:'B@Orders@shared'}},
+  ]}}})
+  for (const id of t.pages) t.files.set(`${id}/rule.json`,rule('B@Orders@shared'))
+  const file = mode === 'published' ? `ONE/${version}/rule.json` : 'ONE/rule.json'
+  if (mode === 'published') {
+    t.versions.set('ONE',version)
+    t.files.set(`ONE/${version}/script.js`,'')
+  }
+  if (mode !== 'other') t.files.set(file,rule('A@Orders@shared'))
+  const session = await t.f.open('A')
+  try {
+    if (mode === 'rename') {
+      const operation = session.getModelRename('M1')
+      operation.input.updateEditingValue('rename','name','SalesOrders')
+      await operation.preview()
+      await operation.save()
+      const fresh = await t.f.open('A')
+      try {
+        const saved = await readToolFile(fresh.metadataDataSet,'ONE','rule.json')
+        expect(JSON.parse(saved)).toEqual(JSON.parse(rule('A@SalesOrders@shared')))
+        expect(t.saves).toEqual(['ONE/rule.json'])
+      } finally {fresh.dispose()}
+      return
+    }
+    const remove = session.removeModelBinding({tableName:'OrdersAlias',modelId:'M1',modelName:'Orders',expectedText:session.viewState!.text})
+    if (mode === 'other') await remove
+    else await expect(remove).rejects.toThrow(/columnDataViewKey/)
+    expect(t.saves).toEqual([])
+    expect(writes(t.f)).toHaveLength(0)
+  } finally {session.dispose()}
+})
+
+it.each(['remove','rename'])('blocks %s when a popover still consumes an unmigrated model', async mode => {
+  const t = toolFixture()
+  for (const id of t.pages) t.files.set(`${id}/rule.json`,JSON.stringify({type:'r-popover',props:{
+    contentChildren:[{type:'r-table',props:{dataViewKey:'A@Orders@shared'}}],
+  }}))
+  const session = await t.f.open('A')
+  try {
+    if (mode === 'remove') {
+      await expect(session.removeModelBinding({tableName:'OrdersAlias',modelId:'M1',modelName:'Orders',expectedText:session.viewState!.text})).rejects.toThrow(/仍引用/)
+    } else {
+      const operation = session.getModelRename('M1')
+      operation.input.updateEditingValue('rename','name','SalesOrders')
+      await expect(operation.preview()).rejects.toThrow(/仍引用/)
+    }
+    expect(writes(t.f)).toHaveLength(0)
+    expect(t.saves).toEqual([])
+  } finally {session.dispose()}
+})

@@ -31,7 +31,7 @@ export type ModelRenameToolsPrepareInput = Readonly<{
 
 type ModelRenameToolsFileRowInput = Readonly<{view: DataView; pageId: string; fileName: string; versionId?: string}>
 
-type RulePropsWalkInput = Readonly<{value: Record<string, unknown>; path: string; inherited?: string | null; documentChildren?: boolean}>
+type RulePropsWalkInput = Readonly<{value: Record<string, unknown>; path: string; inherited?: string | null; documentChildren?: boolean; componentType?: string}>
 
 /** 本次改名的工具工作文件计划；只保存正式声明的静态完整绑定。 */
 export class LowcodeDataSpaceModelRenameTools {
@@ -192,7 +192,7 @@ export class LowcodeDataSpaceModelRenameTools {
 
   private patch(pageId: string, text: string, checkRemoval = false): {text: string; changes: ModelNameChange[]} {
     if (!text.trim()) return {text, changes: []}
-    SparkNodeTree.fromRuleJson(text)
+    const tree = SparkNodeTree.fromRuleJson(text)
     const root: unknown = JSON.parse(text), changes: ModelNameChange[] = []
     // null表示JSON文档内部字段上下文；不能继承外层正式模型的字段身份。
     const props = (walk: RulePropsWalkInput): void => {
@@ -210,7 +210,10 @@ export class LowcodeDataSpaceModelRenameTools {
         }
         for(const [key,item]of Object.entries(value))if(!['field','valueField','labelField'].includes(key)&&key.endsWith('Field')&&typeof item==='string'&&this.fieldNames.has(item))throw new Error(`工具 ${pageId} 的 ${path}.${key} 须先确认字段绑定归属`)
       }
-      for (const key of ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey', 'resultDataViewKey']) {
+      const keys = ['dataViewKey', 'optionDataViewKey', 'edgeDataViewKey', 'additionalEdgeDataViewKey', 'resultDataViewKey']
+      if (walk.componentType === 'r-filter-expression') keys.push('columnDataViewKey', 'inputParameterDataViewKey')
+      if (walk.componentType === 'r-value-function') keys.push('publicParameterDataViewKey', 'inputParameterDataViewKey')
+      for (const key of keys) {
         const original = value[key]
         if (typeof original !== 'string') continue
         const binding = parseDataViewKey(original)
@@ -225,7 +228,7 @@ export class LowcodeDataSpaceModelRenameTools {
       if (Array.isArray(value['additionalNodeSources'])) value['additionalNodeSources'].forEach((source, index) => {
         if (isRecord(source)) props({value: source, path: `${path}.additionalNodeSources[${index}]`})
       })
-      for (const key of ['toolbar', 'actions', 'filter', 'tail']) if (isRecord(value[key])) props({value: value[key], path: `${path}.${key}`, ...(context !== undefined ? { inherited: context } : {})})
+      for (const key of ['toolbar', 'actions', 'filter', 'footer', 'tail']) if (isRecord(value[key])) props({value: value[key], path: `${path}.${key}`, ...(context !== undefined ? { inherited: context } : {})})
       if(isRecord(value['header'])){
         if(isRecord(value['header']['props']))nodes([value['header']],`${path}.header`,context)
         else props({value: value['header'], path: `${path}.header`, ...(context !== undefined ? { inherited: context } : {})})
@@ -252,13 +255,23 @@ export class LowcodeDataSpaceModelRenameTools {
       const address = `${path}[${index}]`
       const own=isRecord(value['props'])?value['props']['dataViewKey']:undefined,context=typeof own==='string'?own:inherited
       if (isRecord(value['props'])) {
-        props({value: value['props'], path: `${address}.props`, ...(inherited !== undefined ? { inherited } : {}), documentChildren: value['type'] === 'r-json'})
+        props({value: value['props'], componentType: value['type'], path: `${address}.props`, ...(inherited !== undefined ? { inherited } : {}), documentChildren: value['type'] === 'r-json'})
         // Mention的options是数据绑定配置；其他字段的options可能是普通业务数组。
         if (value['type'] === 'r-mention' && isRecord(value['props']['options'])) props({value: value['props']['options'], path: `${address}.props.options`})
       }
       if (Array.isArray(value['children'])) nodes(value['children'], `${address}.children`,value['type']==='r-json'?null:context)
     })
     nodes(Array.isArray(root) ? root : [root], '$')
+    // 用运行时遍历器复核迁移后的规则。未能定位并改写的依赖必须先由设计人处理。
+    if (checkRemoval || this.before !== this.after) {
+      const candidate = changes.length ? SparkNodeTree.fromRuleJson(JSON.stringify(root)) : tree
+      for (const key of candidate.collectDataViewKeys()) {
+        const binding = parseDataViewKey(key)
+        if (binding?.tableName === this.before && (!binding.scope || binding.scope === this.targetId)) {
+          throw new Error(`工具 ${pageId} 仍引用 ${key}，请先迁移引用`)
+        }
+      }
+    }
     return {text: changes.length ? `${JSON.stringify(root, null, 2)}\n` : text, changes}
   }
 

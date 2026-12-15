@@ -260,9 +260,13 @@ async function setupNewRowQuery(options: {
   }}})
   instances.push(dataSet)
   const view = dataSet.getView('Items')!
-  let shouldFail = false
+  let failure: Error | undefined
   view.bindQueryExecutor({executeQuery: async (_view, params) => {
-    if (shouldFail) throw new Error('query failed for stale-context check')
+    if (failure) {
+      const cause = failure
+      failure = undefined
+      throw cause
+    }
     const scope = String(params.context?.['scope'] ?? 'default')
     return {
       rows: [{id: '1', title: 'original', restricted: 'original'}], total: 1,
@@ -283,7 +287,7 @@ async function setupNewRowQuery(options: {
     }
   }})
   await view.loadFromServer()
-  return {dataSet, view, failNextQuery: () => { shouldFail = true }}
+  return {dataSet, view, failNextQuery: (cause = new Error('query failed for stale-context check')) => { failure = cause }}
 }
 
 describe('DataView editing checkpoints', () => {
@@ -579,6 +583,22 @@ describe('DataView editing checkpoints', () => {
     expect(view.newRowFieldAccess('restricted').write).toBe('denied')
     await view.refresh()
     expect(view.newRowFieldAccess('restricted').write).toBe('denied')
+  })
+
+  it.each([{code: 403}, {status: 403}])('hides refused rows until a successful read %j', async refusal => {
+    const {view, failNextQuery} = await setupNewRowQuery()
+    const row = view.rows[0]!
+    expect(view.fieldAccess(row, 'title').read).toBe('visible')
+    failNextQuery(Object.assign(Error('denied'), refusal))
+    await view.refresh()
+    expect(view.viewActionState(row)).toBe('disabled')
+    expect(view.fieldAccess(row, 'title').read).toBe('invisible')
+    failNextQuery()
+    await view.refresh()
+    expect(view.fieldAccess(row, 'title').read).toBe('invisible')
+    await view.refresh()
+    expect(view.fieldAccess(view.rows[0]!, 'title').read).toBe('visible')
+    expect(view.viewActionState(view.rows[0]!)).toBe('enabled')
   })
 
   it('denies new-row access after the current query becomes stale', async () => {

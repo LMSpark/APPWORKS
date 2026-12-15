@@ -1082,9 +1082,8 @@ treeManager?: TreeManager | undefined
     if (nextState === RequestState.Failed) this._resultStale = true
     else if (nextState === RequestState.Loaded) this._resultStale = false
     this.requestState = nextState
-    if (previousState !== nextState) {
-      this.events.emit('requestStateChanged', this.requestState)
-    }
+    this.queryReadResultDelegate.recordReadState(nextState, this.loadingError)
+    if (previousState !== nextState) this.events.emit('requestStateChanged', this.requestState)
   }
 
   /**
@@ -1419,7 +1418,7 @@ treeManager?: TreeManager | undefined
   /** 获取查询字段访问委托（懒初始化） */
   private get queryFieldAccessDelegate(): QueryFieldAccessDelegate {
     this._queryFieldAccessDelegate ??= new QueryFieldAccessDelegate({
-      currentQueryResult: () => this.currentQueryResult(),
+      currentQueryResult: () => this.queryReadResultDelegate.fieldAccessResult(),
       isResultStale: () => this._resultStale,
       queryParentPendingCreate: () => this.queryParentPendingCreate(),
       getEffectivePkFields: () => this.effectivePkFields,

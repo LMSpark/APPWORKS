@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 477 批（本地）。[读取状态](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L79)明确收到 403 后，保留内部基线，字段和行动作停用旧查询结果，失败重试不恢复。[双企业工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L290)核 B 同键拒读后旧证明失效、详情编辑禁用、字段不可见，成功重读后只分派一次，A 独立重开未变。未验界面实际重绘及实服撤销传播。
+
 2026-12-15 第 476 批（本地）。[引用页装配](../../packages/spark-app/src/router/cross-project-ref-page.ts#L29)只认当前来源应用的唯一有效引用，旧路由信息不能补回失效节点。跨应用路径与登记共用显式项目优先规则，本应用路径保留调用参数。[装配回归](../../tests/runtime/auth-nav/navigation/cross-project-ref-page.test.ts#L32)覆盖撤销、重复、父级禁用、损坏、切域、改类及目标变更。
 
 2026-12-15 第 475 批（本地）。[跨应用引用点击](../../packages/spark-app/src/navigation/useNavigation.ts#L449)在导航刷新后核原应用、路由和唯一可用的引用目标。[九种反例](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L397)覆盖读取失败、空树、移除、父级禁用、失效、重复、切域及目标替换。正常引用可改标题；切页后迟到的有效结果不得跳转。仍须独立核目标业务视图。

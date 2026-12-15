@@ -205,7 +205,7 @@ export async function runProjectPlanningAiSession(
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
       dataViewBlueprintSaved = true
-      if (result.ok && commandState.candidateId) confirmedPlan = captureConfirmedPlan(project)
+      if (result.ok && commandState.candidateId) confirmedPlan = untilBlueprintChange(project, captureConfirmedPlan(project))
     },
     tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
@@ -312,7 +312,7 @@ export async function runProjectPlanningAiSession(
     input: planningInput,
     blueprintDirty,
     savedBlueprint: deliveryResult.status === 'saved',
-    ...(deliveryResult.status === 'saved' && confirmedPlan ? { matchesConfirmedPlan: untilBlueprintChange(project, confirmedPlan) } : {}),
+    ...(deliveryResult.status === 'saved' && confirmedPlan ? { matchesConfirmedPlan: confirmedPlan } : {}),
   }
 }
 
@@ -425,13 +425,18 @@ function captureConfirmedPlan(project: ProjectBlueprint) {
   }
 }
 
-/** 同 ID 重载会复用节点对象。保存结束后首次蓝图变更即卸下来源，普通页面切换保留。 */
+/** 四条正式回读路径均在确认回调后同步标记根节点清洁。只接纳该次通知，重载或嵌套改写都使来源失效。 */
 function untilBlueprintChange(project: ProjectBlueprint, matches: NonNullable<ProjectPlanningAiRunResult['matchesConfirmedPlan']>) {
-  let active = true
+  const cleanRevision = project.revision + 1
+  let state: 'pending' | 'confirmed' | 'expired' = 'pending'
   const release = project.subscribe(event => {
     if (event.type !== 'blueprint.changed') return
-    active = false
+    if (state === 'pending' && event.scope === 'root' && event.revision === cleanRevision && !project.blueprintDirty) {
+      state = 'confirmed'
+      return
+    }
+    state = 'expired'
     release()
   })
-  return (current: ProjectBlueprint, nodeId: string) => active && matches(current, nodeId)
+  return (current: ProjectBlueprint, nodeId: string) => state === 'confirmed' && matches(current, nodeId)
 }

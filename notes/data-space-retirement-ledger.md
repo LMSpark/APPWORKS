@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百八十八批（03-02-03-02-08，1 批）。** [移交应用蓝图](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 a8513bcd4a06e73e9989a66eac775072da5e8fa0。蓝图来源在正式回读与会话返回之间持续核验。改前后 typecheck、修改文件 ESLint、13 文件 745 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-09 限制治理工具。
+
 **2026-12-15 第五百八十七批（03-02-03-02-07，1 批）。** [按对象原次回读](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 cab961b7ff746f6cbfdd652d33969013b537fe07。已派发的文件遇矛盾回执保留原次待核，六项反例先失败后通过。改前后 typecheck、修改文件 ESLint、13 文件 742 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-08 移交应用蓝图。
 
 **2026-12-15 第五百八十六批（03-02-03-02-06，1 批）。** [核交付授权](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 a71158ef5711dc57ceb683848cf89aebdaaf6b20。项目模型及工作台逐文件核原草稿和许可。首轮两项手工保存回归已修正。根及包 typecheck、项目模型 374 例、跨层 80/80 与 60/60、13 文件 736 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、ClassModel 生成与校验通过。未跑全仓全量及实服，不改分母。接续 03-02-03-02-07 按对象原次回读。

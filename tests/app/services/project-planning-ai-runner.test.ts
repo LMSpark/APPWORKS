@@ -312,7 +312,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
@@ -347,11 +347,20 @@ describe('runProjectPlanningAiSession', () => {
       const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
       if (!activation) throw new Error('缺少策划宿主')
       const facade = resolveProjectPlanningDomainRoot(activation, { moduleInstanceId: 'demo' })
+      if (change === 'nestedReload') {
+        const stop = editor.project.subscribe(event => {
+          if (event.type !== 'blueprint.changed' || editor.project.blueprintDirty) return
+          stop()
+          editor.project.replaceBlueprintTree(editor.project.blueprintTree)
+        })
+      }
       if (change === 'declineThenAccept') {
         await expect(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] })).rejects.toThrow('未采纳')
         expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       }
       await Promise.resolve(facade.replaceBlueprintChildren({ children: [{ ...original, capability: { name, description } }] }))
+      if (change === 'reloadBeforeDelivery') editor.project.replaceBlueprintTree(editor.project.blueprintTree)
+      if (change === 'selectBeforeDelivery') editor.project.selectNode(node.nodeId)
       return createRunResult()
     })
     const reviews: Array<{requestId:string; candidateId:string}> = []
@@ -399,7 +408,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
+    if (change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
       const result = await run
       expect(result.requestId).toBeTruthy()
       expect(result.candidateId).toBeTruthy()
@@ -415,7 +424,8 @@ describe('runProjectPlanningAiSession', () => {
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
       const matches = result.matchesConfirmedPlan
       editor.project.selectNode(node.nodeId)
-      expect(matches?.(editor.project, node.nodeId)).toBe(true)
+      expect(result.savedBlueprint).toBe(true)
+      expect(matches?.(editor.project, node.nodeId)).toBe(change !== 'reloadBeforeDelivery' && change !== 'nestedReload')
       expect(matches?.(editor.project, 'missing')).toBe(false)
       const replacement = editor.project.blueprintTree
       editor.project.replaceBlueprintTree(replacement)

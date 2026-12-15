@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-15 第 588 批（03-02-03-02-08，本地）。[回读确认](../../src/services/project-planning/project-planning-ai-runner.ts#L208)时即开始[跟踪蓝图来源](../../src/services/project-planning/project-planning-ai-runner.ts#L429)，接收本次同步清洁通知，工作台交接前重载同 ID 蓝图也会使旧关联失效。[回读内嵌套重载、交付前重载及正常切页](../../tests/app/services/project-planning-ai-runner.test.ts#L350)分别核对原请求保存结果和来源有效性。未证明正式发布与企业启用。
+
 2026-12-15 第 587 批（03-02-03-02-07，本地）。[原次文件回执](../../src/services/page-design/page-design-inline-delivery.ts#L296)要求唯一文件视图与汇总的新增、更新和编辑行数对应，失败视图、行键和错误明细均为空。[六项反例](../../tests/app/services/page-design-inline-delivery.test.ts#L810)在实际夹具上传后改变回执，核原请求、待核文件及单次上传。保留其他文件独立结算和已确认后的处理失败。未验证正式服务回读。
 
 2026-12-15 第 586 批（03-02-03-02-06，本地）。[文件交付](../../packages/spark-project-model/src/page/page-tool.ts#L150)在原绑定、原查询行之外固定 DataSet 待提交草稿，派发前复核正文读写和编辑动作。[后续文件](../../tests/app/services/page-design-inline-delivery.test.ts#L400)同文重建或许可撤销均不派发，前项回执保留。[手工保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L388)遇草稿撤回或替换返回未提交，[候选](../../tests/app/dev/page-design-file-notices.test.ts#L159)失效则拒绝。原次待核仍走独立恢复，未验证实服强校验。
@@ -64,7 +66,7 @@
 
 2026-12-15 第 584 批（03-02-03-02-04，本地）。[候选校验 v4](../../src/services/page-design/page-tool-call.ts#L90)在[交付](../../src/services/page-design/page-design-ai-runner.ts#L290)和[工作台决定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L407)时复用[组件版本检查](../../packages/spark-component/src/components/component-version.ts#L21)，先查 r-* 登记及显式版本，再核视图绑定。预览和正式发布仍由各自宿主选择登记。[嵌套组件缺失](../../tests/app/services/page-design-ai-runner.test.ts#L491)不读场景、不保存，[同名业务值](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L110)不作组件判定。未覆盖实服发布或企业采用。
 
-2026-12-15 第 583 批（03-02-03-02-03，本地）。[蓝图回读](../../src/services/project-planning/project-planning-ai-runner.ts#L208)固定本工作区策划材料和节点，保存成功后[页面审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L266)保留蓝图请求、候选和定义来源，页面生成仍有独立请求和文件决定。切页保留，[同 ID 重载](../../tests/app/services/project-planning-ai-runner.test.ts#L416)失效，[不匹配时不挂接](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L379)。此关联仅用于工作区内核对，不能证明跨会话正式版本、附件正文或企业采用。
+2026-12-15 第 583 批（03-02-03-02-03，本地）。[蓝图回读](../../src/services/project-planning/project-planning-ai-runner.ts#L208)固定本工作区策划材料和节点，保存成功后[页面审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L266)保留蓝图请求、候选和定义来源，页面生成仍有独立请求和文件决定。切页保留，[同 ID 重载](../../tests/app/services/project-planning-ai-runner.test.ts#L425)失效，[不匹配时不挂接](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L379)。此关联仅用于工作区内核对，不能证明跨会话正式版本、附件正文或企业采用。
 
 2026-12-15 第 582 批（03-02-03-02-02，本地）。[生成时的项目需求和路径材料](../../src/services/page-design/page-design-agent-workflow-binding.ts#L67)交给[工作台审查与发布比对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L266)，逐节点展示版本及附件引用，沿用原材料变更后的采纳拦截。[工单页](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L22)核对项目与页面各自引用。仅有引用时明确提示正文版本未核验，正式绑定和原次回读仍待文件责任方提供。
 
@@ -84,9 +86,9 @@
 
 2026-12-14 第 383 批（本地验证）。[页面审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L44)将按原需求确认人工修改与拒绝候选后保留人工稿分开。前者复核原需求、节点、版本和附件，后者不得记为采纳。两者都核对所见正文，规则另验实际绑定。[需求和节点变化](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L179)验证原稿不被覆盖、未决不保存、拒绝不上传。
 
-2026-12-14 第 382 批（本地验证）。[命令失败](../../tests/app/services/project-planning-ai-runner.test.ts#L603)保留原异常及本地请求、候选，无已存产物。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L663)按本次交付显示归属，仅蓝图保存回执可判已保存。[回执未知](../../tests/app/dev/dev-state-project-planning.test.ts#L166)提示原次核验，重开不重发。
+2026-12-14 第 382 批（本地验证）。[命令失败](../../tests/app/services/project-planning-ai-runner.test.ts#L613)保留原异常及本地请求、候选，无已存产物。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L663)按本次交付显示归属，仅蓝图保存回执可判已保存。[回执未知](../../tests/app/dev/dev-state-project-planning.test.ts#L166)提示原次核验，重开不重发。
 
-2026-12-14 第 381 批（本地验证）。[策划运行器](../../src/services/project-planning/project-planning-ai-runner.ts#L214)按本次请求分别标识每次候选，审批通过后仅原命令数组可消费一次，交付保留请求、候选及工作流定义来源。[先拒后采纳](../../tests/app/services/project-planning-ai-runner.test.ts#L408)验证同内容两次审批只保存后者。跨会话证据待服务合同。
+2026-12-14 第 381 批（本地验证）。[策划运行器](../../src/services/project-planning/project-planning-ai-runner.ts#L214)按本次请求分别标识每次候选，审批通过后仅原命令数组可消费一次，交付保留请求、候选及工作流定义来源。[先拒后采纳](../../tests/app/services/project-planning-ai-runner.test.ts#L417)验证同内容两次审批只保存后者。跨会话证据待服务合同。
 
 2026-12-14 第 380 批（本地验证）。[新增预检](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts#L84)按正式列转换排序和导航标志，保留[数字零](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L217)。[同名工单重开](../../tests/app/dev/dev-state-project-planning.test.ts#L46)经策划入口模拟接受或拒绝，接受后丢失回执，工作台按原命令核验。新 DataSet 从夹具持久行快照读取，按应用、根键、节点键核对需求及页面引用；同名人工节点独立保留。[夹具](../../tests/app/dev/dev-state-page-file-closed-loop.fixtures.ts#L266)核验已生效请求不再重复应用。此证据限本地蓝图保存与重开，未证明正式采纳档案、发布、启用或运行消费。
 
@@ -94,7 +96,7 @@
 
 2026-12-14 第 378 批（本地验证）。[策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog.vue#L84)及[直接调用](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L540)在原提交待核验或保存中禁止新策划。原蓝图已确认保存但后续运行失败时，按[交付产物](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L664)提示原应用及本地轮次，提醒勿重提。回执未知引导使用工作台现有核验入口。见[重开和恢复条件](../../tests/app/dev/dev-state-project-planning.test.ts#L141)。
 
-2026-12-14 第 377 批（本地验证）。[原命令交付](../../src/services/project-planning/project-planning-ai-runner.ts#L266)区分人工草稿与待核验命令。命令确认后宿主异常仍保留已保存产物和原异常，整次策划标失败；取消或异常遇到[回执未知](../../src/services/project-planning/project-planning-inline-delivery.ts#L51)时提示核验原提交，不重发。见[保存后异常](../../tests/app/services/project-planning-ai-runner.test.ts#L611)与[待核验用例](../../tests/app/services/project-planning-ai-runner.test.ts#L801)。
+2026-12-14 第 377 批（本地验证）。[原命令交付](../../src/services/project-planning/project-planning-ai-runner.ts#L266)区分人工草稿与待核验命令。命令确认后宿主异常仍保留已保存产物和原异常，整次策划标失败；取消或异常遇到[回执未知](../../src/services/project-planning/project-planning-inline-delivery.ts#L51)时提示核验原提交，不重发。见[保存后异常](../../tests/app/services/project-planning-ai-runner.test.ts#L621)与[待核验用例](../../tests/app/services/project-planning-ai-runner.test.ts#L811)。
 
 2026-12-14 第 376 批（本地验证）。[策划会话](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L390)在[单项](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts#L151)、[批量](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts#L108)及[混合](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-batch.ts#L210)每行异步准备返回后再次复核。派发前取消停止后续暂存，按本次新增登记清理，混合命令保留已有行的人工编辑。见[首行及末行取消](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L694)。已派发结果仍按原命令核验。
 
@@ -158,7 +160,7 @@
 
 2026-12-14 第 275 批（03-02-03-02-04，本地验证）。[设计器入口](../../src/views/features/application/application-function-management/ui/blueprint-data-space/DataPlanningPane.vue#L12)要求本次可读、已回读绑定和所选节点场景一致。[重载](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-scenario-document.ts#L57)在预览、采用、逐视图刷新和安装时核对原请求与执行域。[权限变化](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L259)和[交错预览](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L452)覆盖撤回读取、只读绑定与旧结果丢弃。
 
-2026-12-14 第 274 批（03-02-03-02-06，本地验证）。[运行器](../../src/services/project-planning/project-planning-ai-runner.ts#L120)同步前核对会话，正式树同步后复核原材料，不一致时不激活工作流。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L573)分开核对会话与需求、附件，换附件时提示原提交的确认状态。[用例](../../tests/app/services/project-planning-ai-runner.test.ts#L763)覆盖关闭和根节点输入变化。
+2026-12-14 第 274 批（03-02-03-02-06，本地验证）。[运行器](../../src/services/project-planning/project-planning-ai-runner.ts#L120)同步前核对会话，正式树同步后复核原材料，不一致时不激活工作流。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L573)分开核对会话与需求、附件，换附件时提示原提交的确认状态。[用例](../../tests/app/services/project-planning-ai-runner.test.ts#L773)覆盖关闭和根节点输入变化。
 
 2026-12-14 第 273 批（03-02-03-02-06，本地验证）。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L489)按当前项目的短需求或既有附件启动，重新核对两项原输入，均为空时禁止启动。[对话框](../../src/views/features/application/application-function-management/ui/blueprint-planning/ProjectPlanningDocumentImportDialog.vue#L18)展示原需求及本次反馈，成功后由蓝图页继续展示。重开或换域清除旧反馈。[页面测试](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L99)覆盖无附件启动。未证明实服附件可读。
 

@@ -1,0 +1,103 @@
+import {afterEach, expect, it, vi} from 'vitest'
+import {config, flushPromises, mount} from '@vue/test-utils'
+import {defineComponent, h} from 'vue'
+import ElementPlus from 'element-plus'
+import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {FieldText, PAGE_RUNTIME, RendererTable, Spark, SparkComponentRenderer, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
+import type {RequestConfig} from '@spark-appworks/spark-utils'
+import {ApiBackend} from '../../../runtime/page/api-provider/api-provider.fixture'
+
+const original = config.global.stubs
+const cleanup: Array<() => void> = []
+afterEach(() => {
+  for (const release of cleanup.splice(0).reverse()) release()
+  config.global.stubs = original
+  vi.unstubAllGlobals()
+})
+
+const work = {app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key: 'ticketId'}
+const bid = {app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
+
+/** 两套宿主登记使用同一组件构建，版本号用来模拟独立采用和不兼容重开。 */
+async function openPage(consumer: typeof work, installed: string, requiredComponentVersion: string) {
+  const {app, model, list, label, key} = consumer
+  const ds = DataSet.fromJson({scenarioId: 'SPACE', dataSetName: app, tables: {
+    [model]: {tableName: model, modelBinding: {modelId: model, modelName: model},
+      columns: [{name: key, type: 'string', isPrimaryKey: true}, {name: 'status', type: 'string'},
+        {name: 'internal', type: 'string'}], views: {default: {}, [list]: {}, detail: {}}},
+  }})
+  const requests: RequestConfig[] = []
+  class ConsumerBackend extends ApiBackend {
+    protected override async executeRequest(request: RequestConfig) {
+      requests.push(request)
+      return super.executeRequest(request)
+    }
+  }
+  const http = new ConsumerBackend()
+  http.primaryKeys[model] = key
+  http.records[model] = ['K', 'N'].map(id => ({[key]: id, status: label + id, internal: `内部${  label}`}))
+  http.hiddenFields[model] = app === 'WORK' ? ['internal'] : []
+  const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: app, headers: {'X-AppId': app}})})
+  const view = ds.getView(model, list)!
+  const detail = ds.getView(model, 'detail')!
+  for (const source of [view, detail]) source.bindQueryExecutor(api)
+  const runtime = new PageRuntime({pageId: list, scenarioIds: ['SPACE'], loadScenario: async () => ds})
+  cleanup.push(() => runtime.dispose())
+  await runtime.load()
+  await view.refresh()
+  if (view.loadingError) throw view.loadingError
+  view.setCurrentRowById('K')
+  const onRowClick: NonNullable<RTableProps['onRowClick']> = async row => {
+    const value = row[key]
+    if (typeof value !== 'string') throw new Error('缺少业务键')
+    detail.filterExpression = {field: key, operator: 'eq', value}
+    await detail.refresh()
+  }
+  const registry = Spark.createRegistry()
+  registry.register('r-table', RendererTable, {componentVersion: installed})
+  registry.register('r-text', FieldText)
+  const host = defineComponent({setup() {
+    useSparkComponent({type: 'consumer'}).sparkProvide(PAGE_RUNTIME, runtime)
+    return () => h(SparkComponentRenderer, {config: {type: 'r-table', props: {
+      dataViewKey: `SPACE@${  model  }@${  list}`, requiredComponentVersion, autoColumns: true,
+      showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick,
+    }}})
+  }})
+  const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+  cleanup.push(() => wrapper.unmount())
+  await flushPromises()
+  return {wrapper, view, detail, http, requests}
+}
+
+it('reopens independent table consumers across an upgrade and reads only their own selected detail', async () => {
+  const stubs = {...original}
+  for (const name of ['el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
+  config.global.stubs = stubs
+  vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
+  for (const [version, bidVersion] of [['1', '1'], ['2', '1'], ['2', '2']] as const) {
+    const x = await openPage(work, version, version)
+    const y = await openPage(bid, bidVersion, bidVersion)
+    expect(x.wrapper.text()).toContain('工单N')
+    expect(x.wrapper.text()).not.toContain('内部工单')
+    expect(y.wrapper.text()).toContain('内部标包')
+    await x.wrapper.findAll('tbody tr')[1]!.trigger('click')
+    await flushPromises()
+    expect(x.view.currentRow?.['ticketId']).toBe('N')
+    expect(x.detail.rows.map(row => row['status'])).toEqual(['工单N'])
+    expect(y.view.currentRow?.['packageRef']).toBe('K')
+    expect(y.http.reads).toHaveLength(1)
+    await y.wrapper.findAll('tbody tr')[1]!.trigger('click')
+    await flushPromises()
+    expect(y.view.currentRow?.['packageRef']).toBe('N')
+    expect(y.detail.rows.map(row => row['status'])).toEqual(['标包N'])
+    expect(x.detail.rows.map(row => row['status'])).toEqual(['工单N'])
+    expect(x.requests.map(request => request.headers?.['X-AppId'])).toEqual(['WORK', 'WORK'])
+    expect(y.requests.map(request => request.headers?.['X-AppId'])).toEqual(['BID', 'BID'])
+    for (const release of cleanup.splice(0).reverse()) release()
+  }
+  const incompatible = await openPage(bid, '2', '1')
+  expect(incompatible.wrapper.text()).toContain('组件版本不匹配')
+  expect(incompatible.wrapper.find('table').exists()).toBe(false)
+  expect(incompatible.http.reads).toHaveLength(1)
+})

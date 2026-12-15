@@ -31,6 +31,8 @@
 
 2026-12-15 第 541 批（01-03-02-04，本地）。[表格卸载](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L547)使原渲染代次失效，覆盖在途事件和卸载后才到达的旧选行回调。[双表复核](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L469)在两个独立页面运行时使用相同键。第一个表格重挂后，原点击回调不得派发或切行，新点击派发一次，第二个表格保持自己的选中对象。两页使用同一构建和模拟查询。仍需按两个应用的正式登记分别核版本、字段许可与详情接收。
 
+2026-12-15 第 542 批（01-03-02-03、04，本地）。[两个独立登记](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L73)按双方初版、仅工单改版、标包随后采用三种组合逐轮释放重开。两个页面分别装配 Ticket.queue 和 Task.tasks，经配置渲染同一 r-table。两边使用相同键值，工单隐藏内部字段，标包展示。点击第二行后按 ticketId 或 packageRef 过滤各自的 detail 视图，列表和详情请求均核 X-AppId，另一页不跟随切行。标包要求旧版而登记新版时，已有列表首读，表格不挂载，详情零请求。使用同一构建模拟版本登记及服务响应，未证明正式版本分发、不同构建的选择行为差异或两应用实服采用。
+
 ## 异常与恢复
 
 缺少第二个应用只能登记单应用结果。版本不兼容时保留原引用，影响清单内逐消费者恢复。

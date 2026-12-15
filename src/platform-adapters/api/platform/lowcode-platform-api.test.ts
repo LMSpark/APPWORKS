@@ -1269,7 +1269,7 @@ describe('LowcodePlatformApi', () => {
         raw: {},
       },
       enterprise: {
-        id: null,
+        id: 'E1',
         name: null,
         code: null,
         shortName: 'Lingma',
@@ -1316,7 +1316,7 @@ describe('LowcodePlatformApi', () => {
         raw: {},
       },
       enterprise: {
-        id: null,
+        id: 'E1',
         name: null,
         code: null,
         shortName: 'NewApp',

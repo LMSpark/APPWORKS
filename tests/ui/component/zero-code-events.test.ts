@@ -1186,7 +1186,7 @@ describe('confirmed set-field targets', () => {
             : {onConfirm:assign}
         await executeActionDescriptor({action:'confirm',message:'确认',...branch},ctx)
         if (change === 'stable' || change === 'unrelated') {
-          expect(edit).toHaveBeenCalledExactlyOnceWith(0,{name:'changed'})
+          expect(edit).toHaveBeenCalledExactlyOnceWith(0,{name:'changed'},expect.any(Function))
           expect(service.showMessage).toHaveBeenCalledWith('done', expect.anything())
         } else {
           expect(edit).not.toHaveBeenCalled()
@@ -1223,7 +1223,7 @@ describe('patch delivery targets', () => {
       const ctx=createActionContext({getPageService:()=>service,getDataSource:()=>view})
       await executeActionDescriptor(mode==='outer'?{action:'confirm',message:'确认',onConfirm:patch}:patch,ctx,{scope})
       expect(edit).toHaveBeenCalledTimes(mode==='stable'||mode==='batch'?1:0)
-      if(mode==='stable'||mode==='batch') expect(edit).toHaveBeenCalledWith(0,{name:{codes:[0,1]}})
+      if(mode==='stable'||mode==='batch') expect(edit).toHaveBeenCalledWith(0,{name:{codes:[0,1]}},expect.any(Function))
       if(mode!=='stable') expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
     } finally {ds.destroy()}
   })
@@ -1273,9 +1273,9 @@ describe('patch delivery targets', () => {
         await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:patch} : patch,ctx,{scope})
         if (decorated) expect(service.showConfirm).toHaveBeenCalledOnce()
         if (change === 'stable') expect(service.showPrompt).toHaveBeenCalledWith(expect.anything(), expect.anything(), {defaultValue:''})
-        if (change === 'batch-change') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('1/2'), 'warning')
-        if (batch || change === 'stable') expect(edit).toHaveBeenNthCalledWith(1,0,{name:'new'})
-        if (change === 'batch') expect(edit).toHaveBeenNthCalledWith(2,1,{name:'new'})
+        if (change === 'batch-change') expect(service.showMessage).not.toHaveBeenCalled()
+        if (batch || change === 'stable') expect(edit).toHaveBeenNthCalledWith(1,0,{name:'new'},expect.any(Function))
+        if (change === 'batch') expect(edit).toHaveBeenNthCalledWith(2,1,{name:'new'},expect.any(Function))
         expect(edit).toHaveBeenCalledTimes(change === 'batch' ? 2 : batch || change === 'stable' ? 1 : 0)
         if (['batch','stable'].includes(change)) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
         else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
@@ -1330,7 +1330,8 @@ describe('delete delivery targets', () => {
           : change === 'replace' ? [0] : change === 'key' ? [1,1] : [0,1])
         if (change === 'stable' || change === 'batch') expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
         else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
-        if (batch && change !== 'batch') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('1/2'), 'warning')
+        if (change === 'batch-change') expect(service.showMessage).not.toHaveBeenCalled()
+        else if (batch && change !== 'batch') expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('1/2'), 'warning')
         expect(JSON.stringify(vi.mocked(service.showConfirm).mock.calls)).not.toContain('private-')
         expect(JSON.stringify(vi.mocked(service.showMessage).mock.calls)).not.toContain('private-')
       } finally {ds.destroy()}

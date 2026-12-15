@@ -7,8 +7,8 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 235,
-  "directUnmatchedCount": 111,
+  "consumerCount": 238,
+  "directUnmatchedCount": 114,
   "consumers": [
     {
       "expression": "/api/ai-agent/create",
@@ -590,6 +590,24 @@
       "expression": "/api/tree/nodes-v2",
       "sourceFile": "packages/spark-data/src/tests/dataset/dataset-tree-4-plus-7.test.ts",
       "sourceLine": 293,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/create",
+      "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
+      "sourceLine": 870,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/delete",
+      "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
+      "sourceLine": 870,
+      "scope": "tooling"
+    },
+    {
+      "expression": "/api/edit",
+      "sourceFile": "packages/spark-data/src/tests/runtime-data-set-plan.test.ts",
+      "sourceLine": 877,
       "scope": "tooling"
     },
     {

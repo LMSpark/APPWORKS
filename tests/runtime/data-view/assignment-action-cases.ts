@@ -254,4 +254,41 @@ export function registerAssignmentCases({
         else expect(messages).toEqual([])
       } finally {dataSet.destroy()}
     })
+
+  it.each(['scoped', 'explicit'].flatMap(binding =>
+    ['stable', 'current', 'replaced', 'view', 'late failure', 'stable failure'].map(change => ({binding, change}))))(
+    'keeps silent field actions on the original row ($binding, $change)', async ({binding, change}) => {
+      const local = await open(['assignee', 'title'], ['K', 'L'])
+      const other = await open(['assignee', 'title'])
+      try {
+        const {dataSet, view} = local
+        view.setCurrentRowById('K')
+        other.view.setCurrentRowById('K')
+        let active = view
+        const service = createPageService({})
+        const edit = view.editRowById.bind(view)
+        const call = vi.spyOn(view, 'editRowById').mockImplementationOnce(async (...args) => {
+          if (change === 'late failure') active = other.view
+          if (change.endsWith('failure')) throw Error('original edit rejected')
+          const result = await edit(...args)
+          if (change === 'current') view.setCurrentRowById('L')
+          if (change === 'replaced') view.updateRowById('K', {assignee: 'Replacement'})
+          if (change === 'view') active = other.view
+          return result
+        })
+        const source = binding === 'explicit' ? {dataViewKey: 'SCENE@Tickets@default'} : {}
+        await executeActionDescriptor({...source, action: 'set-field', field: 'assignee', value: 'Assigned',
+          then: {...source, action: 'set-field', field: 'title', value: 'Continued'}},
+        {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null,
+          getDataSource: () => binding === 'scoped' ? active : null,
+          resolveView: key => key === source.dataViewKey ? active : null})
+        expect(call).toHaveBeenCalledTimes(change === 'stable' ? 2 : 1)
+        expect(view.rows[0]?.['assignee']).toBe(change.endsWith('failure') ? 'Original'
+          : change === 'replaced' ? 'Replacement' : 'Assigned')
+        expect(view.rows.map(row => row['title'])).toEqual([change === 'stable' ? 'Continued' : 'Ticket', 'Ticket'])
+        expect(other.view.dirtyTracking.hasPendingChanges()).toBe(false)
+        if (change === 'stable failure') expect(service.showMessage).toHaveBeenCalledOnce()
+        else expect(service.showMessage).not.toHaveBeenCalled()
+      } finally {local.dataSet.destroy(); other.dataSet.destroy()}
+    })
 }

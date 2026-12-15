@@ -700,17 +700,16 @@ export function captureAssignmentValue(desc: SetFieldAction) {
   return () => sameFormValue(value,desc.value)
 }
 
-/**
- * 静默更新当前行的单个字段值，不弹任何成功/失败消息。
- *
- * 与 patch 的区别：set-field 无 ActionUiDecorator，语义是"配置驱动的字段联动赋值"，
- * 适用于表单字段变化时自动更新其他字段的零代码交互。
- * 操作失败（无 currentRow 或无 idField）时静默返回，不上报错误。
- */
-export async function executeSetField(desc: SetFieldAction, dataSource: DataView | null): Promise<boolean> {
+/** 静默字段联动仅允许原视图中本次实际应用的当前行继续后续动作。 */
+export async function executeSetField(desc: SetFieldAction, dataSource: DataView | null, ctx: ActionExecutionContext): Promise<boolean> {
   const id = resolveSetFieldRowId(desc, dataSource)
-  if (!dataSource || id === null) return false
-  return isCrudSuccess(await dataSource.editRowById(id, { [desc.field]: deepClone(toRaw(desc.value)) }))
+  const row = dataSource?.currentRow
+  if (!dataSource || !row || id === null) return false
+  const result = await dispatchSinglePatch({
+    view: dataSource, ctx, scope: undefined, row, id, decorator: desc,
+    patch: { [desc.field]: deepClone(toRaw(desc.value)) },
+  })
+  return result !== undefined && isCrudSuccess(result)
 }
 
 // ── submit-current-form 执行器 ───────────────────────────────────────────

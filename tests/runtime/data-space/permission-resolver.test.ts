@@ -149,6 +149,6 @@ it.each(['scoped', 'explicit'])('uses only the original primary key for %s set-f
     await executeActionDescriptor({...action, field:'relatedId'}, ctx)
     expect(edit).not.toHaveBeenCalled()
     await executeActionDescriptor({...action, idField:'id'}, ctx)
-    expect(edit).toHaveBeenCalledExactlyOnceWith(0, {name:'new'})
+    expect(edit).toHaveBeenCalledExactlyOnceWith(0, {name:'new'}, expect.any(Function))
   } finally {dataSet.destroy()}
 })

@@ -520,7 +520,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if (options.confirmedTargets && !options.confirmedTargets.get(descriptor)?.(dataSource)) {
         throw Error('set-field 确认时的赋值目标已失效')
       }
-      return executeSetField(descriptor, dataSource)
+      return executeSetField(descriptor, dataSource, ctx)
     }
     case 'message-row':
     case 'append-row':

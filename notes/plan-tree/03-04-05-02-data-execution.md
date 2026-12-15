@@ -40,9 +40,11 @@
 
 ## 验收标准
 
+2026-12-15 第 520 批（03-04-05-02，本地）。[静默赋值](../../packages/spark-component/src/page/actions/action-data.ts#L704)复用单行编辑回调，仅允许原视图中原行或本次回调确认的替换行续办。[十二项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L260)验证继承和显式绑定下切行、同键替换、换视图、迟到失败和稳定结果。保留已发生的编辑，停止过期提示及后续赋值。
+
 2026-12-15 第 519 批（03-04-05-02，本地）。[批量删除](../../packages/spark-component/src/page/actions/action-data.ts#L318)每次成功移除本项，失败保留本项，按其余原对象与顺序复核当前选择，异常同样核对。[九项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L222)覆盖正常缩减、部分成功、首末换选、同键替换和失败。已完成的删除保留，选择失效后停止提交及旧提示，稳定选区仍报告失败。仅本地视图及模拟失败。
 
-2026-12-15 第 518 批（03-04-05-02，本地）。[批量修改](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L48)每行返回后核原视图与全部选中行对象、主键和顺序，仅允许本次编辑回调确认的替换。[十一项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L173)覆盖首行及末行换选区、换视图、同键替换、重排、等价选择、部分成功和失败。原编辑保留，过期时停止后续写入、提示及续办。仅模拟本地暂存及失败。
+2026-12-15 第 518 批（03-04-05-02，本地）。[批量修改](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L50)每行返回后核原视图与全部选中行对象、主键和顺序，仅允许本次编辑回调确认的替换。[十一项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L173)覆盖首行及末行换选区、换视图、同键替换、重排、等价选择、部分成功和失败。原编辑保留，过期时停止后续写入、提示及续办。仅模拟本地暂存及失败。
 
 2026-12-15 第 517 批（03-04-05-02，本地）。[单行更新](../../packages/spark-component/src/page/actions/patch-dispatch.ts)在编辑返回后核原视图、当前行或触发行及本次实际应用行。[静态与弹窗输入](../../tests/runtime/data-view/assignment-action-cases.ts#L135)在当前行清空、触发行或视图换为同键其他实例时，原编辑留在原视图，新目标不显示旧成功或失败且不续办；原目标有效则正常提示。仅验证本地暂存及模拟失败。
 

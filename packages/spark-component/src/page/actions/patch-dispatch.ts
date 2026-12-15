@@ -7,25 +7,27 @@
 import {toRaw} from 'vue'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
-import type {ActionExecutionContext, ActionExecutionScope, PatchAction} from './action-types'
+import type {ActionExecutionContext, ActionExecutionScope, PatchAction, SetFieldAction} from './action-types'
 
 /** 已在确认后校验过的单行输入。 */
-export type PatchDispatch = Readonly<{
+export type PatchDispatch<T extends PatchAction | SetFieldAction = PatchAction> = Readonly<{
   ctx: ActionExecutionContext
   scope: ActionExecutionScope | undefined
   row: DataRow
-  decorator: PatchAction
+  decorator: T
   view: DataView
   id: string | number
   patch: Partial<DataRow>
 }>
 
 /** 编辑可能替换行对象，只认原行或本次编辑回调确认的新行。 */
-export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, decorator}: PatchDispatch) {
-  const {target, dataViewKey} = decorator
+export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, decorator}: PatchDispatch<PatchAction | SetFieldAction>) {
+  const {dataViewKey} = decorator
+  const target = decorator.action === 'set-field' ? 'current' : decorator.target
   let applied: DataRow | undefined
   const live = () => {
-    if (ctx.isCurrent?.() === false || view.destroyed || decorator.target !== target || decorator.dataViewKey !== dataViewKey) return false
+    if (ctx.isCurrent?.() === false || view.destroyed || decorator.dataViewKey !== dataViewKey
+      || (decorator.action === 'patch' && decorator.target !== target)) return false
     const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
     if (current !== view) return false
     const expected = applied ?? row

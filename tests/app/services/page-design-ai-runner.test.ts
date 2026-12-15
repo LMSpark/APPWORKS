@@ -510,3 +510,47 @@ it.each(['children', 'toolbar'])('blocks unregistered standard components in %s 
     expect(save).not.toHaveBeenCalled()
   } finally {dataSet.destroy();editor.dispose()}
 })
+
+it.each(['currentRow', 'set-field'])('keeps one work order rule across distinct model bindings and rechecks each projection (%s)', async member => {
+  const dataViewKey = 'EXTRA@Orders@list'
+  const child = member === 'set-field'
+    ? {id:'assign',type:'r-button',props:{on:{click:{action:'set-field',dataViewKey,field:'orderTitle',value:'已派单'}}}}
+    : {id:'label',type:'r-text',props:{dataViewKey,dataMember:member,dataField:'orderTitle'}}
+  const text = JSON.stringify([{id:'list',type:'r-table',props:{dataViewKey},children:[child]}])
+  for (const [modelId,resourceField,output] of [
+    ['tenant-A-orders','subject',true], ['tenant-B-orders','summary',true],
+    ['tenant-B-orders','summary',false], ['tenant-A-orders','subject',true],
+  ] as const) {
+    storage.files.clear()
+    const editor = createEditor()
+    const root = editor.project.blueprintTree
+    const entry = root.children[0]!
+    editor.project.replaceBlueprintTree({...root, children:[
+      {...entry,navigation:{...entry.navigation!,target:'cfg:orders?additionalScenarioIds=EXTRA'}},
+    ]}, {selectedNodeId:entry.nodeId})
+    editor.project.setActivePage('orders')
+    editor.project.markPageLoadedChanged('orders',true)
+    const {dataSet,savePageFile} = await bindScriptFile(editor,'rule.json')
+    const save = vi.fn(savePageFile)
+    try {
+      const config = new ScenarioViewConfig('EXTRA',JSON.stringify({scenarioId:'EXTRA',tables:{
+        [modelId]:{modelBinding:{modelId,modelName:'Orders'},views:{default:{},list:{fieldProjection:[{
+          fieldId:'1',source:'resource',resourceFieldId:'1',resourceField,viewField:'orderTitle',
+          type:'string',label:'',output,sortOrder:0,sortDirection:null,group:0,distinct:false,primaryKey:false,
+          value:'',valueFunction:'',expression:'',
+        }]}}},
+      }}))
+      const readScenarioConfig = vi.fn(()=>config)
+      const run = runPageDesignAiSession({editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'工单标题',
+        adapter:createAdapter(async()=>{
+          scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+          return 'completed'
+        }),saveDirtyFilesAfterRun:true,savePageFile:save})
+      if (output) expect((await run).delivery.status).toBe('saved')
+      else await expect(run).rejects.toThrow('找不到视图输出字段 orderTitle')
+      expect(readScenarioConfig).toHaveBeenCalledExactlyOnceWith('EXTRA')
+      expect(save).toHaveBeenCalledTimes(output ? 1 : 0)
+      expect(storage.files.get('demo/orders/rule.json')).toBe(output ? text : '[]')
+    } finally { dataSet.destroy();editor.dispose() }
+  }
+})

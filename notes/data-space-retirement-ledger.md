@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百批（03-02-04-02-07，1 批）。** [策划数据与引用](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 b3350fb134ad604da362b97b6217575da29dcfd8。核验同一工单规则的两套模型映射和输出变化，未改生产行为。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及运行发布等 14 文件 808 例通过。实服来源映射待核，未跑全仓全量，不改分母。接续 03-02-04-02-08 编制蓝图与页面。
+
 **2026-12-16 第五百九十九批（03-02-04-02-06，1 批）。** [明确建设范围](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 fcac0c8432a9befc3be1a48b9b48cf4d49a0fa59。策划启动前复核打开时的工作区及蓝图版本，过期窗口不交给运行器。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及策划等 13 文件 757 例通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-07 策划数据与引用。
 
 **2026-12-16 第五百九十八批（03-02-04-02-05，1 批）。** [确认采用与使用](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 c7b0d6aff7fb754b485ef9a5803a594f46e71ef7。发布确认后隔离蓝图树刷新异常，保留拒绝记录。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及运行发布等 14 文件 830 例通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-06 明确建设范围。

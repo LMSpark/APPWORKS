@@ -162,12 +162,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const runOwner = options.ownerSession.lease
     const runLeaseGeneration = options.ownerSession.generation
     let runEnded = false
-    const assertWorkspace = () => {
-      if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || options.activePageId.value !== pageId
-        || options.nodeSelectionRevision.value !== selectionRevision || workspace.project.findPageTool(pageId) !== page || workspace.project.getActivePage() !== page
+    const assertFileOwner = () => {
+      if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || workspace.project.findPageTool(pageId) !== page
         || disposed || options.ownerSession.lease !== runOwner || options.ownerSession.generation !== runLeaseGeneration) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
       if (!runOwner) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑缺少正式 DataView owner租约')
       options.ownerSession.assertCurrent(runOwner)
+    }
+    const assertWorkspace = () => {
+      assertFileOwner()
+      if (options.activePageId.value !== pageId || options.nodeSelectionRevision.value !== selectionRevision
+        || workspace.project.getActivePage() !== page) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
     }
 
     const assertAiTarget = () => {
@@ -218,7 +222,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const originalRows = new Map(Array.from(files, ([name, view]) => [name, view.currentRow] as const))
       const restoreCandidate = (candidate: PageDesignAiRunResult['fileCandidates'][number]) => {
         // 旧需求不得继续写入，但仍要按原工作区和原行撤回未采纳的候选。
-        assertWorkspace()
+        assertFileOwner()
         const { name, before, proposed } = candidate
         const view = files.get(name)
         if (!view || view.destroyed || view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== originalRows.get(name)) {
@@ -337,9 +341,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           items.push(item)
         }
         if (items.length) {
-          releaseReview = workspace.project.subscribe(event => {
+          const unsubscribeReview = workspace.project.subscribe(event => {
             if (event.type === 'selection.changed' || event.type === 'blueprint.changed') clearReviews()
           })
+          releaseReview = () => {
+            unsubscribeReview()
+            // 只撤回尚未决定且正文仍等于候选的原文件，保留已采纳项及人工修改。
+            restoreInterrupted(reviews.value)
+          }
           reviews.value = items
         }
       }

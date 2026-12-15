@@ -56,7 +56,9 @@
 
 ## 验收标准
 
-2026-12-15 第 529 批（03-02-04-02-05，本地）。[审查面板](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L44)对原稿以外与候选完全相同的正文提供采纳或拒绝并恢复原稿。[决定时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L305)复核用户看到的正文，禁止按人工修改确认候选原文。[保存对照](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L250)覆盖复制、迟到拒绝、待审禁存、明确采纳与恢复原工作稿。只证本次工作区及模拟文件保存，不证明正式发布或企业启用。
+2026-12-15 第 530 批（03-02-04-02-05，本地）。[审查失效](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L344)时仅按仍有效的原工作区、租约、页面和文件行撤回待审候选原文。正常审查仍要求原活动页与选择版本。[切换节点和替换蓝图](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L260)后普通保存保留原稿或独立人工修改，旧决定无效。[多文件](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L227)已采纳脚本保留，未采纳样式恢复。验证范围为原文件仍可编辑时的本地保存。
+
+2026-12-15 第 529 批（03-02-04-02-05，本地）。[审查面板](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L44)对原稿以外与候选完全相同的正文提供采纳或拒绝并恢复原稿。[决定时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L309)复核用户看到的正文，禁止按人工修改确认候选原文。[保存对照](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L272)覆盖复制、迟到拒绝、待审禁存、明确采纳与恢复原工作稿。只证本次工作区及模拟文件保存，不证明正式发布或企业启用。
 
 2026-12-13 第 193 批（03-02-04-02-09，第 183 至 192 批合并复验）。[流程页测试实例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L154)补齐原生调用的工作稿来源，对照[预览命令限制](../../packages/spark-component/src/page/context/buildPageContext.ts#L164)。静态消费者清单仅更新富文本用例引用行。根测试 856 文件 15,284 项通过，未据此签收实服、正式采用和企业启用。
 
@@ -68,7 +70,7 @@
 
 2026-12-13 第 188 批（03-02-04-02-09，[预览刷新](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L397)、[原实例保留](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L786)和[迟到装载](../../tests/app/dev/use-dev-state-page-data-history.scene-history-and-preview.test.ts#L821)本地已核）。页面 AI 生成期间及文件待审时暂停手动、切页与实时刷新，取消未显示的装载。已打开预览保留业务编辑。审查结束按原实时开关刷新，未决写入仍按原实例核验。
 
-2026-12-13 第 187 批（03-02-04-02-05，[审查正文](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L42)、[确认条件](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L306)及[迟到操作](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L269)本地已核）。工作台同时展示需求、原稿、AI 候选和当前工作稿。保留人工修改时逐文件比较面板展示的正文与当前正文，发生变化则继续待审，重新确认后才可保存。此处只证明本地决定，正式采用关联仍见[需求记录](03-02-requirements.md#验收标准)。
+2026-12-13 第 187 批（03-02-04-02-05，[审查正文](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L42)、[确认条件](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L310)及[迟到操作](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L291)本地已核）。工作台同时展示需求、原稿、AI 候选和当前工作稿。保留人工修改时逐文件比较面板展示的正文与当前正文，发生变化则继续待审，重新确认后才可保存。此处只证明本地决定，正式采用关联仍见[需求记录](03-02-requirements.md#验收标准)。
 
 2026-12-13 第 182 批（03-02-04-02-05，[按字段恢复](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L538)及[中断反例](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L460)本地已核）。AI 表单回填期间复核原查询、原节点和选用字段。中途失败只撤本次仍在的编辑，保留原草稿和后来修改，不跨查询恢复。
 

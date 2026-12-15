@@ -114,7 +114,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -150,7 +150,7 @@ it.each(['copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'd
           lateWrite()
         }
       }
-      if (mode === 'multi') {
+      if (mode === 'multi' || mode === 'multiSwitch') {
         guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
           fileName:'style.css',text:'.candidate { color: red }',
         })
@@ -218,12 +218,22 @@ it.each(['copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'd
       expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'humanAfterFailure' ? 'human' : 'original draft')
       return
     }
-    if (mode === 'multi') {
+    if (mode === 'multi' || mode === 'multiSwitch') {
       const script = state.pageAiReview.value.find(item => item.name === 'script.js')!
       const style = state.pageAiReview.value.find(item => item.name === 'style.css')!
       expect(state.pageAiReview.value).toHaveLength(2)
       script.decide('accept')
       expect(state.pageAiReview.value).toEqual([style])
+      if (mode === 'multiSwitch') {
+        tool.setFileText('style.css',style.proposed)
+        state.project.selectNode(null)
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(tool.getFileText('style.css')).toBe(style.before)
+        await state.saveAll()
+        expect(pageFiles.files.get('demo/script.js')).toBe(script.proposed)
+        expect(pageFiles.files.get('demo/style.css')).toBe(style.before)
+        return
+      }
       await state.savePageToolFile({pageId:'demo',fileName:'script.js'})
       expect(pageFiles.files.get('demo/script.js')).toBe('proposal')
       expect(pageFiles.files.get('demo/style.css')).toBe('')
@@ -247,6 +257,18 @@ it.each(['copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'd
     expect(review.sourceText).toContain('pages')
     expect(tool.getFileText('script.js')).toBe('original draft')
     await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+    if (mode.startsWith('switch') || mode.startsWith('tree')) {
+      const human = mode.endsWith('Human')
+      tool.setFileText('script.js', human ? 'human' : review.proposed)
+      if (mode.startsWith('switch')) state.project.selectNode(null)
+      else state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+      expect(state.pageAiReview.value).toHaveLength(0)
+      review.decide('accept', review.proposed)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      await state.saveAll()
+      expect(pageFiles.files.get('demo/script.js')).toBe(human ? 'human' : 'original draft')
+      return
+    }
     if (mode === 'copyAccept' || mode === 'copyReject') {
       tool.setFileText('script.js', review.proposed)
       review.decide('modified', review.proposed)

@@ -86,4 +86,47 @@ export function registerAssignmentCases({
       } finally {local.dataSet.destroy(); foreign.dataSet.destroy()}
     }
   })
+
+  it.each(['stable', 'parent before', 'node before', 'parent after', 'parent failure', 'stable failure', 'node after'])(
+    'moves the current node to a distinct trigger parent (%s)', async mode => {
+      const dataSet = SparkData.createDataSet({dataSetName: 'Tree', scenarioId: 'SCENE', tables: {
+        Tickets: {tableName: 'Tickets', modelBinding: {modelId: 'MODEL', modelName: 'Tickets'},
+          columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'parentId', type: 'string'}, {name: 'name', type: 'string'}],
+          views: {default: {treeConfig: {idField: 'id', parentIdField: 'parentId', textField: 'name'},
+            rows: ['K', 'P', 'Q'].map(id => ({id, parentId: null, name: id}))}}},
+      }})
+      try {
+        const view = dataSet.getView('Tickets')!
+        await grantDataViewPermission(view, {editableFields: ['parentId']})
+        view.setCurrentRowById('K')
+        const row: DataRow = {}
+        const bind = (source: DataRow) => syncReactiveRow(row, {id: 'display'}, {sourceRow: source})
+        const other = view.rows[2]!
+        bind(view.rows[1]!)
+        const service = createPageService({showConfirm: vi.fn(async () => {
+          if (mode === 'parent before') bind(other)
+          if (mode === 'node before') view.setCurrentRowById('Q')
+          return true
+        })})
+        const original = view.moveTreeNode.bind(view)
+        const move = vi.spyOn(view, 'moveTreeNode').mockImplementation(async (...args) => {
+          if (mode === 'parent after' || mode === 'parent failure') bind(other)
+          if (mode === 'node after') view.setCurrentRowById('Q')
+          if (mode.endsWith('failure')) throw Error('late failure')
+          return original(...args)
+        })
+        await executeActionDescriptor({action: 'move', target: 'current', targetParentSource: 'scope',
+          confirmMessage: 'Move?', successMessage: 'moved', then: {action: 'show-message', message: 'continued'}},
+        {getDataSet: () => dataSet, getDataSource: () => view, getPageService: () => service,
+          getRouter: () => null, resolveView: () => null}, {scope: {row}})
+        expect(service.showConfirm).toHaveBeenCalledOnce()
+        expect(move.mock.calls).toEqual(mode.endsWith('before') ? [] : [['K', 'P', undefined]])
+        expect(view.rows.find(item => item['id'] === 'K')?.['parentId']).toBe(
+          mode === 'stable' || mode.endsWith('after') ? 'P' : null)
+        const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
+        expect(messages.includes('continued')).toBe(mode === 'stable')
+        if (mode.endsWith('after') || mode === 'parent failure') expect(messages).toEqual([])
+        if (mode === 'stable failure') expect(messages).toEqual([expect.stringContaining('late failure')])
+      } finally {dataSet.destroy()}
+    })
 }

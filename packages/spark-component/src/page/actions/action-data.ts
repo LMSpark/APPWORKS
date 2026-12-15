@@ -18,6 +18,7 @@
  * - UI 消息通过 `ActionNotifier` 统一发送，`silent=true` 时自动吞掉成功/警告消息
  * - `confirmIfNeeded` 实现统一确认弹窗，`confirmMessage=''` 表示有意跳过确认
  */
+import {moveForOriginalTarget} from './move-dispatch'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
 import { permissionSafeMessageRow } from './action-message-row'
@@ -56,7 +57,6 @@ import {
 import { isCrudResult, isCrudSuccess, getCrudErrorMessage } from '../../components/containers/support/crud/crud-result-helpers.js'
 
 // ── 目标行解析 ────────────────────────────────────────────────────────────
-
 type AppendOperation = {
   view: DataView
   payload: Record<string, unknown>
@@ -650,7 +650,7 @@ export async function executeMove(
   }
   const current = desc.dataViewKey === undefined ? ctx.getDataSource?.() ?? null : ctx.resolveView(desc.dataViewKey)
   if (ctx.isCurrent?.() === false || !matches(current) || view.editActionState(row) !== 'enabled') throw Error('移动目标或许可已失效')
-  if (!await view.moveTreeNode(id, parent.id, parent.index)) return false
+  if (!await moveForOriginalTarget({view, ctx, desc, scope, row, id, parent})) return false
   notifier.notify('success', desc.successMessage ?? '移动成功')
   return true
 }

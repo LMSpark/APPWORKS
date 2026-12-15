@@ -73,7 +73,9 @@ async function readOriginalBaseline(host:ContentRevisionReadHost,input:Readonly<
   if(runtime.resolveView(baselineDataViewKey)!==view||!valid(view)||view.hasEditingChanges()
    ||view.queryContext['projectId']!==projectId||view.queryContext['baselineId']!==baselineId)throw Error('CONTENT_BASELINE_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_BASELINE_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_BASELINE_QUERY_FAILED')
  const assertResult=view.captureReadResult()
  if(!hasCompleteSingleContentResult(view))throw Error('CONTENT_BASELINE_NOT_UNIQUE')
  const row=view.rows[0]

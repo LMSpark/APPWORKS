@@ -40,7 +40,9 @@ export async function readContentRequirement(host:ContentRevisionReadHost,input:
    ||view.queryContext['projectId']!==projectId||view.queryContext['lineageId']!==lineageId||view.queryContext['version']!==version)
    throw Error('CONTENT_REQUIREMENT_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_REQUIREMENT_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_REQUIREMENT_QUERY_FAILED')
  const assertResult=view.captureReadResult()
  if(!hasCompleteSingleContentResult(view))throw Error('CONTENT_REQUIREMENT_NOT_UNIQUE')
  const row=view.rows[0]
@@ -82,7 +84,9 @@ export async function readEffectiveRequirementVersions(host:ContentRevisionReadH
   if(runtime.resolveView(key)!==view||!valid()||view.hasEditingChanges()||view.queryContext['projectId']!==projectId||
    view.queryConfig.maxRows!==members.size+1||JSON.stringify(view.filterExpression)!==signature)throw Error('CONTENT_EFFECTIVE_REQUIREMENT_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_EFFECTIVE_REQUIREMENT_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_EFFECTIVE_REQUIREMENT_QUERY_FAILED')
  const assertResult=view.captureReadResult()
  if(!view.isCompleteResult(members.size))
   throw Error('CONTENT_EFFECTIVE_REQUIREMENT_INCOMPLETE')

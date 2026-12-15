@@ -245,3 +245,30 @@ it('rejects weakened baseline scope without dispatch',async()=>{
   expect(f.queries[0]).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+it.each(['Baseline','Requirement','TenderRecord'])('rejects a late %s query even when another refresh reads the same version',async model=>{
+ const f=fixture({requirementSource,baseline:{tenderRecords:[requirementSource]}})
+ const baseline=model==='Baseline'
+ const query=f.queries[baseline?0:model==='Requirement'?2:3]!
+ const execute=query.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{
+  const result=await execute()
+  await pending
+  return result
+ })
+ try{
+  const first=readContentBaselineRequirement(f.host,{baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'}).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledTimes(1))
+  const view=f.ds.getView(model,`selected${model}`)!
+  await view.refresh()
+  expect(query).toHaveBeenCalledTimes(2)
+  release()
+  const stale=baseline?'CONTENT_BASELINE_STALE':model==='Requirement'?'CONTENT_REQUIREMENT_STALE':'CONTENT_TENDER_RECORD_STALE'
+  expect(await first).toMatchObject({message:stale})
+  if(model!=='TenderRecord')expect(f.queries[3]).not.toHaveBeenCalled()
+  const retry=await readContentBaselineRequirement(f.host,{baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'})
+  retry.assertCurrent()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();f.ds.destroy()}
+})

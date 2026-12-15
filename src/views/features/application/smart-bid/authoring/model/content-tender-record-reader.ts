@@ -31,8 +31,9 @@ export async function readContentTenderRecord(host:ContentRevisionReadHost,refer
   if(runtime.resolveView(dataViewKey)!==view||!scoped(view)||view.hasEditingChanges()
    ||!entries.every(([key,value])=>view.queryContext[key]===value))throw Error('CONTENT_TENDER_RECORD_STALE')
  }
- await view.refresh()
- assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_TENDER_RECORD_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_TENDER_RECORD_QUERY_FAILED')
  const assertResult=view.captureReadResult()
  if(!hasCompleteSingleContentResult(view))throw Error('CONTENT_TENDER_RECORD_NOT_UNIQUE')
  const row=view.rows[0]

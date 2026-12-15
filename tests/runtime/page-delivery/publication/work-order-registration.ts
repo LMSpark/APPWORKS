@@ -25,25 +25,32 @@ async function mountTicketPage(runtime:PageRuntime) {
   const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:DisplayText}]})
   await router.push('/')
   const errors:unknown[] = []
-  const wrapper = mount(SparkPageRenderer,{props:{pageRuntime:runtime,
+  const invoke = vi.fn(async () => ({}))
+  const wrapper = mount(SparkPageRenderer,{props:{pageRuntime:runtime,host:{runtime,assertCurrent(){if (runtime.destroyed) throw Error('工单页面已释放')},invoke},
     routeSnapshot:{...router.currentRoute.value,name:router.currentRoute.value.name ?? null},
     onRuntimeError:error=>{errors.push(error)}},global:{plugins:[ElementPlus,Spark.createPlugin({registry}),router],
       stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
-  return {wrapper,errors}
+  return {wrapper,errors,invoke}
 }
 
-async function verifyLookup(runtime:PageRuntime, expected:string) {
-  const {wrapper,errors} = await mountTicketPage(runtime)
+async function verifyLookup(runtime:PageRuntime, expected:string, readable:boolean) {
+  const {wrapper,errors,invoke} = await mountTicketPage(runtime)
   try {
     await flushPromises()
     expect(errors).toEqual([])
     await vi.waitFor(()=>expect(wrapper.get('.ticket-title').text()).toBe(expected))
+    const button = wrapper.get('button')
+    expect(button.text()).toBe('办理工单')
+    await button.trigger('click')
+    await flushPromises()
+    if (readable) expect(invoke).toHaveBeenCalledExactlyOnceWith('ticket.open',{key:'K',reference:'source-B-K'},expect.anything())
+    else expect(invoke).not.toHaveBeenCalled()
   } finally { wrapper.unmount() }
 }
 
 /** 用同一份发布计划分别装配登记和查询实例，按新增回执的正式键重开。 */
 export function registerWorkOrderCases(saveScope: (app:string, tenant:string) => void) {
-  it.each(['allowed','denied','edit pending','revoked','lost receipt','lost readback'])('ticket registration hands off only a confirmed key for %s', async mode => {
+  it.each(['allowed','denied','edit pending','revoked','lost receipt','lost readback','hidden reference','masked reference'])('ticket registration hands off only a confirmed key for %s', async mode => {
     const revoked = mode === 'revoked'
     const allowAdd = mode !== 'denied', editPending = mode === 'edit pending' || revoked
     const expected = editPending ? '补充工单' : '已登记工单'
@@ -53,7 +60,7 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
     const projectId = 'WORK', scenarioId = 'TICKETS'
     saveScope(projectId,'B')
     const model = {rowid:'MODEL',Name:'Tickets',MetaName:'tickets_physical',DbId:'DB',Type:'数据库表',PrimaryKeyFields:'id'}
-    const fields = ['id','title'].map(name => ({rowid:`FIELD-${name}`,dataModelId:'MODEL',type:'dataModel',
+    const fields = ['id','title','ticketRef'].map(name => ({rowid:`FIELD-${name}`,dataModelId:'MODEL',type:'dataModel',
       Name:name,FieldType:'varchar',IsOutput:1,IsPKey:name==='id'?1:0}))
     const text = buildRuntimeDataSetPlanText({scenarioId,space:{rowid:scenarioId,Name:'Tickets'},
       models:[model],fields,relations:[],scenarioConfig:{scenarioId,tables:{Tickets:{
@@ -80,7 +87,8 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       const rules = pageId === 'registration' ? [rule,
         {type:'r-button',props:{label:'新增工单',action:'append-row',dataViewKey,setCurrentRowOnSuccess:true,silent:true}},
         {type:'r-button',props:{label:'提交工单',action:'save-dataset',dataViewKey,scenarioId,applyEditingRows:true,views:[{tableName:'Tickets',viewId:'registration'}],silent:true}},
-      ] : [rule]
+      ] : [rule,{type:'r-button',props:{label:'办理工单',action:'host-command',command:'ticket.open',dataViewKey,
+        input:{key:{$rowKey:true},reference:{$row:'ticketRef'}}}}]
       const files = [{fileName:'rule.json',version:2,text:JSON.stringify(rules)},
         {fileName:'script.js',version:3,text:''},{fileName:'style.css',version:4,text:''}] as const
       const nodeId = `node-${pageId}`, target = `cfg:${pageId}`, pointer = 'r=2;s=3;t=4;m=6'
@@ -278,15 +286,18 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       expect(reopened.page.instanceId).not.toBe(registration.page.instanceId)
       const query = reopened.page.resolveView('TICKETS@Tickets@lookup')!
       request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:false,data:{Count:1,Items:[
-        {id:'K',title:publishedTitle,lingma_sys_key:'READ-B',lingma_sys_params:{r:['id','title'],e:[]}},
+        {id:'K',title:publishedTitle,ticketRef:'source-B-K',lingma_sys_key:'READ-B',
+          lingma_sys_params:{h:mode==='hidden reference'?['ticketRef']:[],m:mode==='masked reference'?['ticketRef']:[],e:[]}},
       ]}}))
       await query.loadFromServer({filter:{field:'id',operator:'eq',value:key}})
       expect(request).toHaveBeenCalledTimes(count)
       expect(request.mock.calls[count-1]?.[0]).toMatchObject({headers,data:{Table:[{Name:'Tickets',Filter:{Field:'id',Operator:'equal',ValueFun:{Value:'K'}}}]}})
       expect(query.rows[0]).toMatchObject({id:key,title:publishedTitle})
       expect(query.fieldAccess(query.rows[0]!,'title').write).toBe('denied')
+      const access = mode==='hidden reference'?'invisible':mode==='masked reference'?'masked':'visible'
+      expect(query.fieldAccess(query.rows[0]!,'ticketRef').read).toBe(access)
       query.setCurrentRowById(key)
-      await verifyLookup(reopened.page,publishedTitle)
+      await verifyLookup(reopened.page,publishedTitle,access==='visible')
       expect(request).toHaveBeenCalledTimes(count)
     } finally { reopened.dispose() }
   })

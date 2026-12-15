@@ -284,7 +284,7 @@ export async function executeDelete(
     } catch { return false }
   }
   // 回执仍归原次删除。目标已替换、切域或释放时，旧页面不再提示、续发或执行 then。
-  const remove = async (id: string | number, row: DataRow) => {
+  const remove = async (id: string | number, row: DataRow, ownsSelection?: () => boolean) => {
     if (!live()) return
     try {
       const result = await view.removeRow(id)
@@ -295,7 +295,7 @@ export async function executeDelete(
       if (target === 'current' && view.currentRow !== (success ? null : row)) return
       return result
     } catch (error) {
-      if (live() && view.rows.includes(row) && (target !== 'current' || view.currentRow === row)) throw error
+      if (live() && ownsSelection?.() !== false && view.rows.includes(row) && (target !== 'current' || view.currentRow === row)) throw error
       return undefined
     }
   }
@@ -316,6 +316,10 @@ export async function executeDelete(
     if (!matches(current()) || !isActionDescriptorPermitted(desc, view, scope)) throw Error('delete 确认目标已失效')
     let removed = 0
     const pending = [...rows]
+    const ownsSelection = () => {
+      const selected = view.selectedRows
+      return selected.length === pending.length && selected.every((item, i) => item === pending[i])
+    }
     for (const [index, row] of rows.entries()) {
       // 已删除的行退出选择，失败的行仍占原位置。始终核对原批次的下一项。
       if (!matches(current(), index, removed) || view.deleteActionState(row) !== 'enabled') {
@@ -324,17 +328,13 @@ export async function executeDelete(
       }
       const id = resolveRowId(row, idField)
       if (id === null) return false
-      const r = await remove(id,row)
+      const r = await remove(id, row, ownsSelection)
       if (r === undefined || !live()) return false
       if (isCrudSuccess(r)) {
         pending.splice(index - removed,1)
         removed += 1
       }
-      const selected = view.selectedRows
-      if (selected.length !== pending.length || selected.some((item,i) => item !== pending[i])) {
-        if (index + 1 < count) notifier.notify('warning', `已删除 ${removed}/${count} 条记录，选择变化，已停止后续提交`)
-        return false
-      }
+      if (!ownsSelection()) return false
     }
     if (removed > 0) {
       notifier.notify(

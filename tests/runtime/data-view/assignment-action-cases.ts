@@ -216,4 +216,42 @@ export function registerAssignmentCases({
         else expect(messages).toEqual([])
       } finally {local.dataSet.destroy(); other.dataSet.destroy()}
     })
+
+  it.each(['stable', 'partial', 'first selection', 'last selection', 'first failure', 'last failure',
+    'stable failure', 'first replacement', 'partial replacement'])(
+    'keeps batch deletion feedback on the remaining original rows (%s)', async mode => {
+      const {dataSet, view} = await open(['assignee'], ['K', 'L', 'M'])
+      try {
+        const service = createPageService({})
+        view.setSelectedRows(view.rows.slice(0, 2))
+        const remove = view.removeRow.bind(view)
+        const dispatch = vi.spyOn(view, 'removeRow').mockImplementation(async id => {
+          if (mode.startsWith('partial') && id === 'K') return false
+          const changed = id === (mode.startsWith('first') ? 'K' : 'L')
+          const failure = changed && mode.endsWith('failure')
+          const result = failure ? false : await remove(id)
+          if (changed && mode.endsWith('replacement')) {
+            view.updateRowById(id === 'K' ? 'L' : 'K', {title: 'Replacement'})
+          } else if (changed && mode !== 'stable failure' && (failure || mode.endsWith('selection'))) {
+            view.setSelectedRows([view.rows.find(item => item['id'] === 'M')!])
+          }
+          if (failure) throw Error('deletion rejected')
+          return result
+        })
+        await executeActionDescriptor({action: 'delete', target: 'selected', confirmMessage: '',
+          dataViewKey: 'SCENE@Tickets@default', successMessage: 'deleted',
+          then: {action: 'show-message', message: 'continued'}},
+        {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => view})
+        expect(dispatch.mock.calls.map(([id]) => id)).toEqual(mode.startsWith('first') ? ['K'] : ['K', 'L'])
+        const kept = ['M']
+        if (mode.startsWith('first') || mode.endsWith('failure')) kept.unshift('L')
+        if (mode.startsWith('partial') || mode === 'first failure') kept.unshift('K')
+        expect(view.rows.map(row => row['id'])).toEqual(kept)
+        const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
+        if (mode === 'stable') expect(messages).toEqual(['deleted', 'continued'])
+        else if (mode === 'partial') expect(messages).toEqual(['已删除 1/2 条记录，其余未确认'])
+        else if (mode === 'stable failure') expect(messages).toEqual([expect.stringContaining('deletion rejected')])
+        else expect(messages).toEqual([])
+      } finally {dataSet.destroy()}
+    })
 }

@@ -174,6 +174,15 @@ export class DataSpaceRequest {
       records.set(target.identity.metaName, previous)
     }
     const groups = prepared.map(target => target.context.buildSaveRequest(target.changes))
+    // 保留完整候选差异，正式派发前按原查询的实际修改字段整批校验。
+    for (const {context, changes} of prepared) {
+      for (const row of changes.changed ?? []) {
+        const key = context.rowKey(row)
+        if (Object.keys(row).some(field => field !== context.resultPrimaryKey && context.fieldAccess(key, field).write !== 'allowed')) {
+          throw new Error('SPARK_UPDATE_DENIED: 原查询未授权修改目标字段')
+        }
+      }
+    }
     for (const group of groups) requireDataSpaceMutationInput('保存', group.length)
     const data = groups.flat()
     const config = command.config ?? DataSpaceRequestConfig.resolveSave([])

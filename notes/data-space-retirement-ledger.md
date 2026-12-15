@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百二十七批（03-04-05-02-01，1 批）。** [双会话混合批次](plan-tree/03-04-05-02-data-execution.md#验收标准) main 上批三端回读 da63cb3a968b35cb030c68f795f1cf72599e2131。只补测试与证据。改前后根 typecheck、formal-owner 25 文件 951 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。正式绑定查询与切换仍待服务方合同和实服验证。未跑全仓全量，不改分母。接续 03-04-05-02-02 同表多视图。
+
 **2026-12-16 第六百二十六批（03-04-05-01，1 批）。** [来源类型核对](plan-tree/03-04-05-data-space.md#验收标准) main 上批三端回读 0cf17f030ac3dbe66625b9ef8a5a58b23a34865c。装配反例改前失败，修复后跨层数据计划 90 例、宿主装配 47 例通过。资源身份、加载、发布及设计 5 文件 379 例通过。改前后根 typecheck、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续 03-04-05-02-01 解析生效绑定。
 
 **2026-12-16 第六百二十五批（03-04-04-03，1 批）。** [双入口验证](plan-tree/03-04-04-structured-data.md#验收标准) main 上批三端回读 5d09c6a4a1f2d025f361f877db2dd30c0e671918。仅补联测与证据。改前后根 typecheck、跨层项目模型 96 例和发布调用 50 例通过。宿主涉及 nodeInputs 的 8 文件 312 例通过，含上述 50 例。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续 03-04-05-01 明确数据空间合同。

@@ -345,3 +345,32 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
     second.dispose()
   }
 })
+
+it('双企业同时持有同键工单时，B 拒绝 A 的引用和混合批次，保留 B 原查询供独立办理', async () => {
+  const http = new TicketHttp()
+  const a = activeApi(http)
+  const b = activeApi(http)
+  enterSecondTenant(b)
+  const left = a.dataSpace.runtime
+  const right = b.dataSpace.runtime
+  const original = await left.query(model)
+  const current = await right.query(model)
+  expect(original.rows).toEqual([{rowid: 'K', assignee: ''}])
+  expect(current.rows).toEqual(original.rows)
+  const changes = {changed: [{rowid: 'K', assignee: 'worker'}]}
+  const valid = {identity: model, context: current, changes}
+  const other = {identity: model, context: original, changes}
+  await expect(right.query(foreign)).rejects.toThrow('SPARK_QUERY_CONTEXT_IDENTITY')
+  await expect(right.save({changes: [{...valid, identity: foreign}]})).rejects.toThrow('SPARK_QUERY_CONTEXT_IDENTITY')
+  for (const batch of [[other], [valid, other], [other, valid]]) {
+    await expect(right.save({changes: batch})).rejects.toThrow('SPARK_SAVE_CONTEXT_OWNER')
+  }
+  expect(http.queryRequests).toHaveLength(2)
+  expect(http.saveRequests).toHaveLength(0)
+  const receipt = await right.save({changes: [valid]})
+  expect(receipt[0]?.context.rows).toEqual([{rowid: 'K', assignee: 'worker'}])
+  expect((await right.query(model)).rows).toEqual([{rowid: 'K', assignee: 'worker'}])
+  expect((await left.query(model)).rows).toEqual([{rowid: 'K', assignee: ''}])
+  expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', 'second', 'second', 'test'])
+  expect(http.saveRequests).toHaveLength(1)
+})

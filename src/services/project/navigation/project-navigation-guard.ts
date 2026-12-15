@@ -397,11 +397,18 @@ export class ProjectNavigationGuard {
       if (!home.intent.isCurrent()) return false
       try {
         home.assertCurrent(to)
+        // 登录默认项可能在业务首页装配期间改绑。手动选择不受企业默认项影响。
+        if (request.verifyConfiguredDefault) {
+          await request.verifyConfiguredDefault()
+          if (!home.intent.isCurrent()) return false
+          home.assertCurrent(to)
+        }
         home.committedRoute = to
         return undefined
       } catch (cause) {
         home.runtime?.dispose()
         delete request.home
+        if (!home.intent.isCurrent()) return false
         if (request.mode === 'push') throw cause
         const dynamic = getDynamicRouter()
         if (dynamic === null) throw cause

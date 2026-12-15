@@ -43,7 +43,7 @@
 
 2026-12-15 第 475 批（本地）。[跨应用引用点击](../../packages/spark-app/src/navigation/useNavigation.ts#L449)在导航刷新后核原应用、路由和唯一可用的引用目标。[九种反例](../../tests/runtime/auth-nav/navigation/navigation-platform-paths.test.ts#L397)覆盖读取失败、空树、移除、父级禁用、失效、重复、切域及目标替换。正常引用可改标题；切页后迟到的有效结果不得跳转。仍须独立核目标业务视图。
 
-2026-12-15 第 474 批（本地）。[导航拒绝与重开](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L233)模拟已开应用刷新收到正式拒绝，释放原实例，目录重试和路由重新装配后打开旧地址均重读原应用再回目录。恢复允许后用新实例进入。仅证明收到导航结果后的消费，未证实服撤销传播、普通页内切换触发刷新或独立登录。
+2026-12-15 第 474 批（本地）。[导航拒绝与重开](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L234)模拟已开应用刷新收到正式拒绝，释放原实例，目录重试和路由重新装配后打开旧地址均重读原应用再回目录。恢复允许后用新实例进入。仅证明收到导航结果后的消费，未证实服撤销传播、普通页内切换触发刷新或独立登录。
 
 2026-12-15 第 473 批（本地）。[应用授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L394)直授复核失败后重查原企业列表，撤销复核失败保留说明，主动取消草稿后再重查。与模块共用刷新逻辑，不覆盖未处理编辑及回执。[确认期间变化](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1303)核状态、说明及可用动作。
 

@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter, createWebHistory, isNavigationFailure, NavigationFailureType, RouterView, useRoute, type RouteLocationNormalized, type Router } from 'vue-router'
+import { readyReceipt, registerDefaultCommitCases } from './enterprise-default-commit'
 import { createNavigationScope } from './project-navigation-scope.fixture'
-import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation, type RuntimePageNavigationReceipt } from '@spark-appworks/spark-app'
+import { SYSTEM_PAGE_NAVIGATION_ID_QUERY, type RuntimeNavigation } from '@spark-appworks/spark-app'
 import { SparkData } from '@spark-appworks/spark-data'
-import { PAGE_TOOL_FILE_NAMES, PageRuntime } from '@spark-appworks/spark-project-model'
+import { PageRuntime } from '@spark-appworks/spark-project-model'
 import { SparkPageRenderer } from '@spark-appworks/spark-component'
 import type { LowcodeApplicationSelectionReceipt } from '@/platform-adapters/api'
 import { createDynamicRouter, type DynamicRouterOptions } from '../../../../packages/spark-app/src/router/dynamic'
@@ -1063,21 +1064,6 @@ describe('enterprise default application business landing', () => {
     return fixture
   }
 
-  async function readyReceipt(pageId: string, ruleJson = '[]'): Promise<RuntimePageNavigationReceipt> {
-    async function digest(value: string) {
-      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))
-      return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
-    }
-    const files = PAGE_TOOL_FILE_NAMES.map(fileName => ({fileName, version:1, text:fileName === 'rule.json' ? ruleJson : ''}))
-    const text = '{"scenarioId":"SCENE","tables":{}}'
-    const assertCurrent = () => {}
-    return {state:'READY', files, assertCurrent, publication:{publicationRef:'published', assertCurrent, manifest:{
-      schemaVersion:1, pageId, scenarioIds:['SCENE'], sourceRevision:'proof',
-      files:await Promise.all(files.map(async file => ({fileName:file.fileName, version:file.version, sha256:await digest(file.text)}))),
-      pagedata:[{scenarioId:'SCENE', version:1, fileName:'1__pagedata.json', sourceRevision:'proof', text, sha256:await digest(text)}],
-    }}}
-  }
-
   async function openConfigLogin(options: Readonly<{
     resolvePageNavigationReceipt: NonNullable<TestPageRuntimeOptions['resolvePageNavigationReceipt']>
     loadScenario?: TestPageRuntimeOptions['loadScenario']
@@ -1157,6 +1143,15 @@ describe('enterprise default application business landing', () => {
     expect(reportRecovery).toHaveBeenCalledOnce()
     dynamic.disposePageRuntimes()
   })
+
+  registerDefaultCommitCases(onLoad => openConfigLogin({
+    resolvePageNavigationReceipt:({pageId}) => readyReceipt(pageId),
+    loadScenario:async ({scenarioId}) => {
+      const data = SparkData.createDataSet({dataSetName:scenarioId, scenarioId, tables:{}})
+      onLoad(data)
+      return data
+    },
+  }), () => testState.principal?.applicationId)
 
   it('skips a default page whose formal entry is withdrawn during its scene assembly', async () => {
     const recheck = vi.fn(async () => ({state:'BLUEPRINT_ONLY' as const, reason:'原首页入口已撤下',

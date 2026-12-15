@@ -43,9 +43,11 @@
 
 ## 验收标准
 
+2026-12-15 第 538 批（02-01-01，本地）。[登录自动入口提交前](../../src/services/project/navigation/project-navigation-guard.ts#L400)用原企业目录视图再查默认应用，返回后核路由、应用和原页面实例。[首页装配中改绑、清空或失去读取权限](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L33)均释放未挂载实例并返回应用目录。[手动导航](../../tests/runtime/auth-nav/navigation/enterprise-default-commit.ts#L60)优先于自动入口迟到的成功或失败。已打开的页面不因此跳转。配置读取和路由装配分段使用夹具，未验实服。
+
 2026-12-14 第 357 批（02-01-01，本地验证）。[已开应用管理页手动刷新](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L302)保留列表分页，同时用新的企业配置视图重取默认项目和写权限。[改绑、收回写权限和清空](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1342)均不派发保存。[待核验时禁用刷新](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L577)，保留原实例和核验动作。已开业务页不因登录默认项变化自动跳转。实服跨会话效果另验。
 
-2026-12-14 第 356 批（02-01-01，本地验证）。[默认应用改绑和清除](../../tests/app/services/project/enterprise-landing.test.ts#L683)用原企业保存，保留登记审核显式关闭值。销毁配置实例后用独立会话和新 DataSet 读取夹具持久值。改绑进入新应用，清除回到目录，登录复核前再次变更则放弃原落点，均只写一次。导航守卫另见[业务入口验证](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1056)。仍须实服核对原次回执、已开和新开效果以及另一企业不受影响。
+2026-12-14 第 356 批（02-01-01，本地验证）。[默认应用改绑和清除](../../tests/app/services/project/enterprise-landing.test.ts#L683)用原企业保存，保留登记审核显式关闭值。销毁配置实例后用独立会话和新 DataSet 读取夹具持久值。改绑进入新应用，清除回到目录，登录复核前再次变更则放弃原落点，均只写一次。导航守卫另见[业务入口验证](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1057)。仍须实服核对原次回执、已开和新开效果以及另一企业不受影响。
 
 2026-12-14 第 351 批（02-01-01，本地验证）。[默认应用核验](../../src/services/tenant/enterprise-landing.ts#L199)先核原企业，按原批次、数据库视图和行键判定，错配不清待核，完整确认后独立回读。[切换反例](../../tests/app/services/project/enterprise-landing.test.ts#L740)切回同键仍缺原请求终态时保留待核，重复保存零新增写入。[新会话](../../tests/app/services/project/enterprise-landing.test.ts#L785)从同一夹具存储独立装配本企业配置，模拟个人目录可见时进入应用，隐藏时提示并进入列表。未验实服。
 

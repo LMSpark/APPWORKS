@@ -206,3 +206,15 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
   }
   return {target, verify}
 }
+
+/** 列表刷新只更新展示，失败时保留原提交结论，不重发业务操作。 */
+export async function refreshAppAuthList(view: DataView, status: string): Promise<string> {
+  const failure = (message: string) => `${status}，列表刷新失败，请先刷新再办理：${message}`
+  try {
+    const result = await view.requestRefresh({defer: false})
+    if (result.refreshStatus !== 'read') return failure(result.message ?? '读取未完成')
+    return ''
+  } catch (cause) {
+    return failure(cause instanceof Error ? cause.message : String(cause))
+  }
+}

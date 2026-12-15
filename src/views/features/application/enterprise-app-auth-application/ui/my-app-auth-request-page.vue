@@ -41,7 +41,7 @@ import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature
 import {useScopedRecordDetail} from '@/views/features/shared/runtime/use-scoped-record-detail'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
 import {APP_AUTH_SCENARIOS, assertAppAuthUpdate, createAppAuthListScope, commitAppAuthRecord, confirmAppAuth, formatRequestedAt, readAppAuthRelation, readAppAuthSession,
-  captureAppAuthReceipt, type PendingAppAuthReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
+  captureAppAuthReceipt, refreshAppAuthList, type PendingAppAuthReceipt, type ConfirmedAppAuthRequestUpdate, type ConfirmedAppAuthSubmission} from '../model/enterprise-app-auth-application-model'
 import AppAuthSubmissionResult from './app-auth-submission-result.vue'
 import AppAuthApplicationEntry from './app-auth-application-entry.vue'
 import ApplyAppAuthContent from './apply-app-auth-content.vue'
@@ -251,7 +251,8 @@ async function operate(row: DataRow, operation: Operation): Promise<void> {
     if (!session.isCurrent(runtime) || listView.value !== view || !authenticationIsCurrent()) return
     if (receipt.viewResults[0]?.savedCount !== 1) throw Error('原申请没有已确认的更新回执')
     confirmedSubmission.value = submission
-    await view.refresh()
+    const notice = await refreshAppAuthList(view, '原操作已生效')
+    if (session.isCurrent(runtime) && listView.value === view && authenticationIsCurrent() && notice) actionError.value = notice
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -282,14 +283,8 @@ async function verifyOriginalReceipt(): Promise<void> {
     unconfirmedUpdate = undefined
     if (outcome.state === 'applied' && update.relationId === outcome.id) confirmedSubmission.value = update
     const current = () => session.isCurrent(runtime) && listView.value === view && update.authenticationIsCurrent()
-    try {
-      await view.refresh()
-      if (current() && outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
-    } catch (cause) {
-      if (!current()) return
-      const status = outcome.state === 'not-applied' ? '原操作未生效' : '原操作已生效'
-      actionError.value = `${status}，列表刷新失败，请先刷新再办理：${cause instanceof Error ? cause.message : String(cause)}`
-    }
+    const notice = await refreshAppAuthList(view, outcome.state === 'applied' ? '原操作已生效' : '原操作未生效')
+    if (current()) actionError.value = notice || (outcome.state === 'not-applied' ? '原操作未生效，可重新办理' : '')
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
@@ -302,6 +297,13 @@ function setApplyOpen(value: boolean): void {
 function finishApply(submission?: ConfirmedAppAuthSubmission): void {
   applyOpen.value = false
   if (submission) confirmedSubmission.value = submission
-  void listView.value?.refresh()
+  const view = listView.value, runtime = session.runtime
+  if (!view || !runtime || !session.isCurrent(runtime)) return
+  let login: () => boolean
+  try {login = listScope.current().authenticationIsCurrent} catch {return}
+  if (submission && !submission.authenticationIsCurrent()) return
+  void refreshAppAuthList(view, submission ? '申请已提交' : '申请窗口已关闭').then(notice => {
+    if (session.isCurrent(runtime) && listView.value === view && login() && !applyOpen.value && notice) actionError.value = notice
+  })
 }
 </script>

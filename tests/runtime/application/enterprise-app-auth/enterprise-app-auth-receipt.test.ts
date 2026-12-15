@@ -65,12 +65,26 @@ it.each([...cases, {...operations[1], ...outcomes[3], failRefresh: true, message
       journal: {...journal, views: journal.views.map(item => ({...item, state: 'not-applied' as const}))},
       settlement: 'not-applied', draftCleanup: operation.draftCleanup, journalReleased: operation.journalReleased, readbacks: [],
     })
-    const refresh = vi.spyOn(view, 'refresh')
+    const refresh = vi.spyOn(view, 'requestRefresh')
     if (operation.failRefresh) refresh.mockRejectedValueOnce(Error('网络异常'))
-    else refresh.mockResolvedValueOnce(undefined)
+    else refresh.mockResolvedValueOnce({success: true, refreshStatus: 'read'})
     await click(operation.verify)
     expect(document.body.textContent).toContain(operation.message)
     if (operation.draftCleanup !== 'discarded') expect(refresh).not.toHaveBeenCalled()
     expect(http.saves).toHaveLength(1)
     expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
   })
+
+it.each([operations[1], operations[2]])('keeps confirmed $submit distinct from failed list reload', async operation => {
+  const {runtime} = await open(operation.page, operation.scope)
+  if (operation.start) await click(operation.start)
+  const list = runtime().resolveView(`${operation.scope}@enterprise_app_auth@default`)
+  if (!list) throw Error('缺少申请列表')
+  const refresh = vi.spyOn(list, 'requestRefresh').mockResolvedValueOnce({
+    success: false, refreshStatus: 'failed', message: '网络异常',
+  })
+  await click(operation.submit)
+  expect(http.saves).toHaveLength(1)
+  expect(document.body.textContent).toContain('已生效，列表刷新失败')
+  expect(refresh).toHaveBeenCalledWith({defer: false})
+})

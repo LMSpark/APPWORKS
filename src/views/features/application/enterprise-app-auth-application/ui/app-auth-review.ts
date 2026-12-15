@@ -7,7 +7,7 @@
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, captureAppAuthReceipt, type PendingAppAuthReceipt,
+import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, captureAppAuthReceipt, refreshAppAuthList, type PendingAppAuthReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
@@ -211,7 +211,8 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       if (result.viewResults[0]?.savedCount !== 1) throw Error('审核未返回原行更新的确认回执')
       reset()
       onConfirmed(confirmed)
-      void list.refresh()
+      const notice = await refreshAppAuthList(list, '原审核已生效')
+      if (isCurrent() && authenticationIsCurrent() && !active.value && notice) error.value = notice
     } catch (cause) {
       if (owns(record)) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
@@ -232,7 +233,11 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
     if (!record || !owns(record) || busy.value) return
     if (record.read && !audit.hasUnconfirmedSaveFor([record.id])) audit.discardPendingChanges([record.id])
     reset()
-    void list.refresh()
+    if (record.actor.authenticationIsCurrent()) {
+      void refreshAppAuthList(list, '审核窗口已关闭').then(notice => {
+        if (isCurrent() && record.actor.authenticationIsCurrent() && !active.value && notice) error.value = notice
+      })
+    }
   }
 
   /** 回执未知时只核验原审核批次；已应用呈现原决定结果，明确未应用可重新审核。 */
@@ -259,7 +264,8 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       reset()
       if (outcome.state === 'not-applied') error.value = '原审核提交未生效，可重新审核'
       else if (decision.relationId === outcome.id) onConfirmed(decision)
-      void list.refresh()
+      const notice = await refreshAppAuthList(list, outcome.state === 'applied' ? '原审核已生效' : '原审核未生效')
+      if (isCurrent() && decision.authenticationIsCurrent() && !active.value && notice) error.value = notice
     } catch (cause) {
       if (isCurrent()) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {

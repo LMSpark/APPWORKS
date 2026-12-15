@@ -1,7 +1,9 @@
 import {expect, it, vi} from 'vitest'
 import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
 import {createPageService} from '../../../ui/component/zero-code-events.fixture'
-import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
+import {LowcodeDataSpaceSourceCatalog} from '../../../../src/platform-adapters/data-space/model-source/source-catalog'
+import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {DataViewFilter, SparkData} from '@spark-appworks/spark-data'
 import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {activeApi, DataSpaceFixtureHttpClient} from './runtime-api.fixture'
@@ -373,4 +375,46 @@ it('双企业同时持有同键工单时，B 拒绝 A 的引用和混合批次�
   expect((await left.query(model)).rows).toEqual([{rowid: 'K', assignee: ''}])
   expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', 'second', 'second', 'test'])
   expect(http.saveRequests).toHaveLength(1)
+})
+
+it('禁用来源目录时同表双视图共享正式模型，详情分派及回读保留列表同键草稿', async () => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const unavailable = () => {throw Error('来源目录未启用')}
+  const catalog = LowcodeDataSpaceSourceCatalog
+  const spies = [vi.spyOn(catalog, 'config').mockImplementation(unavailable),
+    vi.spyOn(catalog, 'source').mockImplementation(unavailable), vi.spyOn(catalog, 'selected').mockImplementation(unavailable)]
+  try {
+    const views = {default: {autoLoad: false}, pending: {autoLoad: false, commitMode: 'staged'},
+      detail: {autoLoad: false, commitMode: 'staged'}}
+    const modelBinding = {modelId: 'MODEL', modelName: model.metaName}
+    const config = new ScenarioViewConfig('SCENE', JSON.stringify({scenarioId: 'SCENE', tables: {Orders: {modelBinding, views}}}))
+    const fields = ['rowid', 'assignee'].map((name, order) => ({id: name, name, canonicalName: name, modelId: 'MODEL',
+      type: 'string', primaryKey: order === 0, description: '', output: true, computed: false, order, orderType: '', raw: {}}))
+    const formal = {id: 'MODEL', metaName: model.metaName, name: '工单', sourceName: 'physical_orders', sourceId: 'DB',
+      sourceType: '数据库表', primaryKey: 'rowid', businessMain: true, fields, raw: {}}
+    const {dataSet} = new LowcodeDataSpaceAssembler(api.dataSpace.runtime, http).assemble({
+      space: {dataSpaceId: 'SCENE', name: '工单'}, config, models: [formal], relations: [],
+    })
+    try {
+      const pending = dataSet.getView('Orders', 'pending')!
+      const detail = dataSet.getView('Orders', 'detail')!
+      expect(pending.dataTable).toBe(detail.dataTable)
+      expect(detail.dataTable).toMatchObject({modelBinding, resourceType: 'database-table', resourceId: 'physical_orders'})
+      await pending.loadFromServer()
+      await detail.loadFromServer()
+      pending.updateEditingValue('K', 'assignee', 'draft')
+      expect(detail.rows[0]?.['assignee']).toBe('')
+      detail.updateEditingValue('K', 'assignee', 'worker')
+      expect(await dataSet.saveRecord(detail, 'K')).toMatchObject({savedCount: 1, failedCount: 0,
+        viewResults: [{viewId: 'detail', savedCount: 1}]})
+      await detail.loadFromServer()
+      expect(detail.rows[0]?.['assignee']).toBe('worker')
+      expect(pending.getEditingRow('K')?.['assignee']).toBe('draft')
+      expect(http.saveRequests).toHaveLength(1)
+      expect(http.queryRequests).toHaveLength(3)
+      for (const spy of spies) expect(spy).not.toHaveBeenCalled()
+    } finally {dataSet.destroy()}
+  } finally {for (const spy of spies) spy.mockRestore()}
 })

@@ -53,7 +53,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
-2026-12-16 第 615 批（03-04-02，本地验证）。[同页双企业工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L282)在 B 已选中 K 时，分别传入 A 原行、序列化后与 B 行内容相同的副本、仅含 K 的对象，再从 B 原行发起并在确认期间切到 A。四者均未调用宿主命令、未增读写或刷新。恢复 B 后从 B 原查询行分派一次，按原键回读后刷新待办，A 重查仍待办。覆盖声明式动作接收行的边界。未证明 Vue 页面入口、服务端接收正式跨源引用时的拒绝或真实企业资源绑定。
+2026-12-16 第 615 批（03-04-02，本地验证）。[同页双企业工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L284)在 B 已选中 K 时，分别传入 A 原行、序列化后与 B 行内容相同的副本、仅含 K 的对象，再从 B 原行发起并在确认期间切到 A。四者均未调用宿主命令、未增读写或刷新。恢复 B 后从 B 原查询行分派一次，按原键回读后刷新待办，A 重查仍待办。覆盖声明式动作接收行的边界。未证明 Vue 页面入口、服务端接收正式跨源引用时的拒绝或真实企业资源绑定。
 
 2026-12-14 第 330 批（03-04-02，阶段本地回归）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L367)按实际绑定视图换代重建，切换后展示新视图同键行，释放旧编辑器。[声明保存](../../tests/runtime/data-space/metadata/metadata.declarations.test.ts#L549)区分只读与换域零派发、服务拒绝一次派发，均保留修改。根回归 860 文件 15911 项通过。按[双企交接](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)，还需正式来源引用及独立 Vue 入口跨源拒绝证据。
 

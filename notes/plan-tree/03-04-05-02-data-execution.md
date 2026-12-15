@@ -40,7 +40,9 @@
 
 ## 验收标准
 
-2026-12-15 第 509 批（03-04-05-02，本地）。[快照提交](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L241)在工作文件删除后通过原更新地址、应用头和超时仅提交 A 的键、原行凭据及变更字段。模拟 HTTP 成功但缺分项回执，再保存仅按原键查询，值相同仍待核，全程一次更新。只证明本实例保留待核，未证明跨实例恢复或服务终态。
+2026-12-15 第 510 批（03-04-05-02，本地）。[快照重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L241)原 DataSet 销毁后重查 A，新实例不能认领原待核或提交另一修改。[同执行器换址](../../tests/runtime/data-space/metadata/submit.test.ts#L559)新实例可用本次凭据保存 B，A 仍被拦截。仅覆盖同进程同执行域及共享 owner，跨进程须服务方提供原请求终态及去重合同，以原键与原次独立核验。
+
+2026-12-15 第 509 批（03-04-05-02，本地）。[快照提交](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L248)在工作文件删除后通过原更新地址、应用头和超时仅提交 A 的键、原行凭据及变更字段。模拟 HTTP 成功但缺分项回执，再保存仅按原键查询，值相同仍待核，全程一次更新。只证明本实例保留待核，未证明跨实例恢复或服务终态。
 
 2026-12-15 第 508 批（03-04-05-02，本地）。[冷启动](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L190)经发布清单、场景加载、模型装配和 DataView 查询。仅改接口或分页时旧文件引用拒绝加载。工作计划改址或删除后内嵌快照仍按原地址、超时、固定参数及当前应用头查询，核原回执策略装配及结果行。当前用户失去空间访问权时无额外业务查询。元数据与传输为模拟，未验证实服写入。
 

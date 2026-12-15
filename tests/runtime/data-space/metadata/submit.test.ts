@@ -555,3 +555,32 @@ it('uses identical query and update requests from a saved scenario and its publi
     expect(published.getTable('Orders')?.crudConfig).toEqual(config.crudConfig)
   } finally {published.destroy(); direct.dataSet.destroy()}
 })
+
+it('keeps the released pending key blocked across endpoint changes without blocking another key', async () => {
+  const storage = fixture()
+  const first = await storage.save({api: {update: {url: '/api/original'}}, crudConfig: {requireOriginalReceipt: true}})
+  const {http} = first
+  try {
+    await first.view.loadFromServer()
+    await first.view.editRowById('A', {title: 'Original'})
+    http.receipt = {}
+    await expect(first.view.saveChanges()).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+  } finally {first.dataSet.destroy()}
+  for (const id of ['B', 'A']) {
+    const next = await storage.reopen(first)
+    try {
+      next.table.setApi({update: {url: '/api/next'}})
+      http.query = {primaryKeyField: 'id', data: {Count: 1, Items: [{id, title: 'Before',
+        lingma_sys_key: `SIGNED-${id}`, lingma_sys_params: {r: ['id', 'title'], e: ['title']}}]}}
+      await next.view.loadFromServer()
+      expect(await next.view.editRowById(id, {title: 'Next'})).toBe(true)
+      http.receipt = {maplistedit: [{PhysicalOrders: [{id, title: 'Next'}]}]}
+      if (id === 'B') await expect(next.view.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
+      else await expect(next.view.saveChanges()).rejects.toThrow('SPARK_SAVE_OTHER_RECEIPT_PENDING')
+    } finally {next.dataSet.destroy()}
+  }
+  expect(http.requests.filter(request => Array.isArray(request.data))).toMatchObject([
+    {url: '/api/original', data: [{CrudModel: {Changed: [{id: 'A', title: 'Original'}]}}]},
+    {url: '/api/next', data: [{CrudModel: {Changed: [{id: 'B', title: 'Next', lingma_sys_key: 'SIGNED-B'}]}}]},
+  ])
+})

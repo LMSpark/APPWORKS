@@ -37,7 +37,7 @@
 
 2026-12-15 第 411 批（04-02-01-01、02，本地验证）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L188)接收宿主核定的节点声明与参数，禁止共有查询参数覆盖声明。[会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)复用前由 PageRuntime 校验实参并按页面、视图快照区分调用。[同键切换](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L101)验证来源参数不同不复用、非法覆盖不破坏原实例。[Vue 首读](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L126)验证页面 false、命名视图键、地址同名值及冲突零请求。来源参数不证明正式绑定或授权。
 
-2026-12-13 第一百零九批验证零场景配置页。配置节点无数据空间，个人授权同节点同工具且 FormKey 为空，调用不带场景和场景输入。[发布入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L141)须核对清单场景集合为空、call 明确 mainScenarioId 为 null、项目与节点及导航摘要一致。仍须读取正式授权、清单与工具文件。[导航至运行实例联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L696)验证第一、二版清单装载且场景加载零次，拒绝无证明、夹带场景和授权错配。第三版必须有 Dataset 原文，不用于静态页。测试采用本地服务替身。
+2026-12-13 第一百零九批验证零场景配置页。配置节点无数据空间，个人授权同节点同工具且 FormKey 为空，调用不带场景和场景输入。[发布入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L141)须核对清单场景集合为空、call 明确 mainScenarioId 为 null、项目与节点及导航摘要一致。仍须读取正式授权、清单与工具文件。[导航至运行实例联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L705)验证第一、二版清单装载且场景加载零次，拒绝无证明、夹带场景和授权错配。第三版必须有 Dataset 原文，不用于静态页。测试采用本地服务替身。
 
 2026-12-13 第一百零三批核[配置页脚本接收参数](../../packages/spark-component/src/page/context/buildPageContext.ts#L126)。`$page.inputs` 只读取本次调用的页面快照，路由同名值不覆盖，场景和视图条件不混入。[同页双节点脚本](../../tests/runtime/page/runtime/page-script-lifetime.test.ts#L127)分别读到待处理和全部模式，静态调用不加载场景，释放其一后旧脚本再次读取失败，另一调用保持有效。与[节点声明](03-03-03-02-node-invocation.md#验收标准)分层验证，未验正式业务节点发布。
 

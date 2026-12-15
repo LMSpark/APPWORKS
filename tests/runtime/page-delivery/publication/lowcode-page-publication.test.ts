@@ -221,7 +221,7 @@ describe('lowcode page publication resolver', () => {
     const legacy = await createPageToolDatasetPublicationManifest(input)
     const released = await createPageToolDatasetPublicationManifest({...input, snapshotPlan: true,
       call: {version: 1, projectId, nodeId: 'NODE', mainScenarioId: scenarioId, navigationSha256: 'a'.repeat(64)}})
-    async function coldOpen(manifest: typeof released, submit = false) {
+    async function coldOpen(manifest: typeof released, action: 'read' | 'submit' | 'reopen' = 'read') {
       const parsed = await parsePageToolPublicationManifest(JSON.stringify(manifest))
       const dataset = parsed.dataset?.[0]
       if (!dataset) throw Error('Missing released Dataset proof')
@@ -238,7 +238,14 @@ describe('lowcode page publication resolver', () => {
           url: '/api/orders/released', timeout: 4600, headers: {'X-AppId': projectId}, params: {scope: [0, false]},
         })
         expect(view.rows[0]).toMatchObject({id: 'A'})
-        if (submit) {
+        if (action === 'reopen') {
+          expect(view.rows[0]).toMatchObject({id: 'A', title: 'Changed'})
+          await view.editRowById('A', {title: 'Another change'})
+          await expect(view.saveChanges()).rejects.toThrow('SPARK_SAVE_OTHER_RECEIPT_PENDING')
+          expect(view.hasUnconfirmedSaveFor(['A'])).toBe(false)
+          expect(query).toHaveBeenCalledTimes(previous + 1)
+        }
+        if (action === 'submit') {
           await view.editRowById('A', {title: 'Changed'})
           query.mockResolvedValueOnce(response({})).mockResolvedValueOnce(read('Changed'))
           await expect(view.saveChanges()).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
@@ -267,10 +274,12 @@ describe('lowcode page publication resolver', () => {
     working.mockClear()
     await expect(coldOpen(released)).resolves.toBe(5)
     working.mockRejectedValue(new LowcodeApiError(404, 'working Plan removed'))
-    await expect(coldOpen(released, true)).resolves.toBe(5)
+    await expect(coldOpen(released, 'submit')).resolves.toBe(5)
+    query.mockResolvedValueOnce(read('Changed'))
+    await expect(coldOpen(released, 'reopen')).resolves.toBe(5)
     space.mockRejectedValueOnce(new LowcodeApiError(403, 'current user denied'))
     await expect(coldOpen(released)).rejects.toThrow('current user denied')
-    expect(query).toHaveBeenCalledTimes(5)
+    expect(query).toHaveBeenCalledTimes(6)
     expect(working).not.toHaveBeenCalled()
     const snapshot = released.dataset?.[0]
     if (!snapshot) throw Error('Missing Dataset snapshot')

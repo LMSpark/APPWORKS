@@ -323,7 +323,7 @@ describe('authenticated application catalog DataView', () => {
     expect(typeof catalog.readLowcodeApplications).toBe('function')
     if (!catalog.readLowcodeApplications) throw new Error('readLowcodeApplications export missing')
 
-    await expect(catalog.readLowcodeApplications(() => undefined)).rejects.toThrow('catalog query failed')
+    await expect(catalog.readLowcodeApplications(() => undefined)).rejects.toMatchObject({message: 'catalog query failed', code: 'ERR_NETWORK'})
 
     expect(destroy).toHaveBeenCalledTimes(2)
   })
@@ -476,7 +476,7 @@ describe('authenticated application catalog DataView', () => {
     const {findLowcodeApplicationById, readLowcodeApplicationById} = await import('@/platform-adapters/application-access/lowcode-application-catalog')
 
     await expect(findLowcodeApplicationById('APP-1', () => undefined)).resolves.toBeNull()
-    await expect(readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('应用不存在或无权访问')
+    await expect(readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('当前应用目录未返回指定应用：APP-1')
   })
 
   it('does not report a truncated response without a total as an absent application', async () => {
@@ -568,7 +568,7 @@ describe('authenticated application catalog DataView', () => {
     }
     expect(typeof catalog.readLowcodeApplicationById).toBe('function')
 
-    await expect(catalog.readLowcodeApplicationById('APP-1', () => undefined)).rejects.toThrow('catalog query failed')
+    await expect(catalog.readLowcodeApplicationById('APP-1', () => undefined)).rejects.toMatchObject({message: 'catalog query failed', code: 'ERR_NETWORK'})
 
     expect(destroy).toHaveBeenCalledTimes(2)
   })
@@ -753,7 +753,10 @@ describe('authenticated application catalog DataView', () => {
     expect(typeof catalog.readLowcodeNavigationRootId).toBe('function')
     if (!catalog.readLowcodeNavigationRootId) return
 
-    await expect(catalog.readLowcodeNavigationRootId('APP-1', () => undefined)).rejects.toThrow()
+    const result = catalog.readLowcodeNavigationRootId('APP-1', () => undefined)
+    if (_label === 'zero roots') await expect(result).rejects.toThrow('当前应用未返回可用的导航根节点')
+    else if (_label === 'two roots') await expect(result).rejects.toThrow('应用导航根节点不唯一')
+    else await expect(result).rejects.toThrow()
     if (_label === 'two roots') {
       expect(formalQueryRequests().map(item => item.body.PageParam)).toEqual([
         {index: 1, size: 1}, {index: 2, size: 1},
@@ -835,7 +838,7 @@ describe('authenticated application catalog DataView', () => {
     const destroy = vi.spyOn(DataSet.prototype, 'destroy')
     const reader = await requireNavigationRootReader()
 
-    await expect(reader('APP-1', () => undefined)).rejects.toThrow('navigation root query failed')
+    await expect(reader('APP-1', () => undefined)).rejects.toMatchObject({message: 'navigation root query failed', code: 'ERR_NETWORK'})
     expect(destroy).toHaveBeenCalledTimes(2)
   })
 

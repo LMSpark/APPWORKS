@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 634 批（03-04-06-02-01，本地）。[目录请求](../../src/platform-adapters/data-space/catalog-dataview.ts#L17)锁定登录会话和导航意图，目录查询不补应用头。[导航根](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L48)分别报告结果不完整、没有可用根或根不唯一。[单应用查询](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L227)完整返回空时只说明当前目录未返回该应用，不判定未开通或无权。[查询失败](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L833)保留本次网络错误分类，换会话后拒绝迟到结果。[个人菜单合同](../../backend-api-contracts/endpoints.ts#L602)需要系统和用户身份，不能代替无应用目录的本人入口。服务方须按同租户不同人及有效委派前后提供允许、拒绝、未开通及失败样本，核入口范围、适用版本及直链重开。
+
 用服务方确认的样本分别核拒绝、空结果、超时、并发决定与部分成功。适配方按原键重建每笔结果。
 
 申请人、审核人各自读取同一原申请，另造同企业、同应用的第二笔作干扰。服务责任方应给出跨模型键对应、竞争决定的约束及原次回读依据。只读到当前授权、步骤历史或另一笔决定时，本项保持待核。

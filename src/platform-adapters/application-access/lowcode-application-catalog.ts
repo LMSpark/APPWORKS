@@ -47,10 +47,10 @@ export async function readLowcodeNavigationRootId(
     ]}).toJSON()
     const result = await view.requestRefresh()
     assertCurrent()
-    if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message ?? '正式导航根 DataView 查询失败')
-    if (!view.isCompleteResult() || view.total !== 1 || view.rows.length !== 1) {
-      throw new Error(`应用导航根节点应唯一，正式 DataView 返回 ${view.rows.length} 行`)
-    }
+    if (!result.success || result.refreshStatus !== 'read') throw catalogReadError(view, result)
+    if (!view.isCompleteResult() || view.total !== view.rows.length) throw new Error('应用导航根节点查询结果不完整')
+    if (view.total === 0) throw new Error('当前应用未返回可用的导航根节点')
+    if (view.total > 1) throw new Error('应用导航根节点不唯一')
     const row = view.rows[0]
     if (!row) throw new Error('正式导航根 DataView 缺少结果行')
     for (const field of ['rowid', 'SysId', 'prowid']) {
@@ -155,9 +155,10 @@ export async function readLowcodeApplicationCatalogView(
     }
   }
   assertDirectory()
+  const previousError = view.loadingError
   const result = await view.requestRefresh({defer: false})
   assertDirectory()
-  if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录 DataView 查询失败')
+  if (!result.success || result.refreshStatus !== 'read') throw catalogReadError(view, result, previousError)
   if (!view.isCompleteResult()) {
     throw new Error('正式应用目录查询结果不完整')
   }
@@ -205,7 +206,7 @@ export async function findLowcodeApplicationById(
     view.filterExpression = DataViewFilter.condition({field: APPLICATION_ID_FIELD, operator: 'eq', value: normalizedId}).toJSON()
     const result = await view.requestRefresh()
     assertCurrent()
-    if (!result.success || result.refreshStatus !== 'read') throw result.error ?? new Error(result.message ?? '正式应用目录单项目查询未完成')
+    if (!result.success || result.refreshStatus !== 'read') throw catalogReadError(view, result)
     if (!view.isCompleteResult() || view.total > 1) {
       throw new Error('正式应用目录单项目查询返回了重复或不完整的结果')
     }
@@ -226,6 +227,14 @@ export async function findLowcodeApplicationById(
 export async function readLowcodeApplicationById(applicationId: string, assertCurrent: () => void): Promise<LowcodeApplication> {
   const application = await findLowcodeApplicationById(applicationId, assertCurrent)
   assertCurrent()
-  if (!application) throw new Error(`lowcode 应用不存在或无权访问：${applicationId.trim()}`)
+  if (!application) throw new Error(`当前应用目录未返回指定应用：${applicationId.trim()}`)
   return application
+}
+
+/** 刷新结果可能仅含消息。保留本次查询错误的分类，复用目录时不沿用上一次失败。 */
+function catalogReadError(view: DataView, result: Awaited<ReturnType<DataView['requestRefresh']>>, previous?: Error | null) {
+  if (result.error) return result.error
+  if (result.refreshStatus === 'failed' && view.loadingError && view.loadingError !== previous
+    && view.loadingError.message === result.message) return view.loadingError
+  return new Error(result.message ?? '应用目录或导航根查询未完成')
 }

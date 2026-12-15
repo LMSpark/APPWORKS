@@ -13,18 +13,26 @@ import {sha256} from '@/platform-adapters/sha256-shared'
 import {createPageToolDatasetPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {assembleLowcodeRuntimeNavigation,resolveLowcodePageNavigationReceipt} from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {DisplayText, Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {ElButton,ElForm} from 'element-plus'
+import {RendererButton, RendererForm, DisplayText, Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
 
-async function verifyLookup(runtime:PageRuntime) {
+async function mountTicketPage(runtime:PageRuntime) {
   const registry = Spark.createRegistry()
   registry.register('r-text-display',DisplayText)
+  registry.register('r-button',RendererButton)
+  registry.register('r-form',RendererForm)
   const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:DisplayText}]})
   await router.push('/')
   const errors:unknown[] = []
   const wrapper = mount(SparkPageRenderer,{props:{pageRuntime:runtime,
     routeSnapshot:{...router.currentRoute.value,name:router.currentRoute.value.name ?? null},
-    onRuntimeError:error=>{errors.push(error)}},global:{plugins:[Spark.createPlugin({registry}),router],
+    onRuntimeError:error=>{errors.push(error)}},global:{components:{ElButton,ElForm},plugins:[Spark.createPlugin({registry}),router],
       stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
+  return {wrapper,errors}
+}
+
+async function verifyLookup(runtime:PageRuntime) {
+  const {wrapper,errors} = await mountTicketPage(runtime)
   try {
     await flushPromises()
     expect(errors).toEqual([])
@@ -61,7 +69,11 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       const dataViewKey = `TICKETS@Tickets@${pageId}`
       const rule = pageId === 'registration' ? {type:'r-form',props:{dataViewKey}}
         : {type:'r-text-display',props:{dataViewKey,dataMember:'currentRow',dataField:'title',textClass:'ticket-title'}}
-      const files = [{fileName:'rule.json',version:2,text:JSON.stringify([rule])},
+      const rules = pageId === 'registration' ? [rule,
+        {type:'r-button',props:{label:'新增工单',action:'append-row',dataViewKey,appendPayload:{title:'恢复工单'},silent:true}},
+        {type:'r-button',props:{label:'提交工单',action:'save-dataset',dataViewKey,scenarioId,views:[{tableName:'Tickets',viewId:'registration'}],silent:true}},
+      ] : [rule]
+      const files = [{fileName:'rule.json',version:2,text:JSON.stringify(rules)},
         {fileName:'script.js',version:3,text:''},{fileName:'style.css',version:4,text:''}] as const
       const nodeId = `node-${pageId}`, target = `cfg:${pageId}`, pointer = 'r=2;s=3;t=4;m=6'
       const record = {nodeId,parentNodeId:'ROOT',projectId,kind:'page' as const,capability:{name:pageId},
@@ -118,30 +130,49 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       const view = registration.page.resolveView(dataViewKey)!
       request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd,lingma_sys_key:'ADD-B',data:{Count:0,Items:[]}}))
       await view.loadFromServer()
-      const control = {cancel:false}
-      await executeActionDescriptor({action:'append-row',dataViewKey,appendPayload:{title:'恢复工单'},silent:true},{
-        getDataSet:id=>registration.page.getDataSet(id) ?? null,getRouter:()=>null,getPageService:()=>null,
-        resolveView:id=>registration.page.resolveView(id) ?? null,
-      },{control})
-      expect(request).toHaveBeenCalledOnce()
-      expect(control.cancel).toBe(!allowAdd)
-      expect(view.dirtyTracking.hasPendingChanges()).toBe(allowAdd)
-      if (!allowAdd) return
-      request.mockResolvedValueOnce(reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]}))
-      request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:1,Items:[
-        {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:['title']}},
-      ]}}))
-      await expect(view.saveChanges()).resolves.toMatchObject({success:true,data:{createdCount:1,savedCount:0,deletedCount:0,failedCount:0}})
-      expect(request.mock.calls[1]?.[0]).toMatchObject({headers})
-      expect(request.mock.calls[1]?.[0].data).toEqual([{TableName:'Tickets',CrudModel:{
-        Added:[{id:expect.any(String),title:'恢复工单',lingma_sys_key:'ADD-B'}],Changed:[],Deleted:[],
-      }}])
-      expect(request.mock.calls[2]?.[0]).toMatchObject({headers,data:{PageParam:{size:1},Table:[
-        {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:['K']}}},
-      ]}})
-      expect(view.rows[0]).toMatchObject({title:'登记回读'})
-      key = view.rows[0]?.['id']
-      if (key !== 'K') throw Error('新增回执缺少正式工单键')
+      const {wrapper,errors} = await mountTicketPage(registration.page)
+      try {
+        await flushPromises()
+        expect(errors).toEqual([])
+        const buttons = wrapper.findAll('button')
+        expect(buttons.map(button=>button.text())).toEqual(['新增工单','提交工单'])
+        await buttons[0]!.trigger('click')
+        await flushPromises()
+        expect(request).toHaveBeenCalledOnce()
+        expect(view.dirtyTracking.hasPendingChanges()).toBe(allowAdd)
+        if (!allowAdd) {
+          const control = {cancel:false}
+          await executeActionDescriptor({action:'append-row',dataViewKey,appendPayload:{title:'恢复工单'},silent:true},{
+            getDataSet:id=>registration.page.getDataSet(id) ?? null,getRouter:()=>null,getPageService:()=>null,
+            resolveView:id=>registration.page.resolveView(id) ?? null,
+          },{control})
+          expect(control.cancel).toBe(true)
+          expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+          expect(request).toHaveBeenCalledOnce()
+          return
+        }
+        request.mockResolvedValueOnce(reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]}))
+        request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:1,Items:[
+          {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:['title']}},
+        ]}}))
+        const save = vi.spyOn(registration.page.getDataSet(scenarioId)!,'saveChanges')
+        await Promise.all([buttons[1]!.trigger('click'), buttons[1]!.trigger('click')])
+        await vi.waitFor(()=>expect(view.rows[0]?.['title']).toBe('登记回读'))
+        expect(errors).toEqual([])
+        expect(save).toHaveBeenCalledOnce()
+        expect(save).toHaveBeenCalledWith(expect.objectContaining({views:[{tableName:'Tickets',viewId:'registration'}]}))
+        await expect(save.mock.results[0]?.value).resolves.toMatchObject({success:true,data:{createdCount:1,savedCount:0,deletedCount:0,failedCount:0}})
+        expect(request.mock.calls[1]?.[0]).toMatchObject({headers})
+        expect(request.mock.calls[1]?.[0].data).toEqual([{TableName:'Tickets',CrudModel:{
+          Added:[{id:expect.any(String),title:'恢复工单',lingma_sys_key:'ADD-B'}],Changed:[],Deleted:[],
+        }}])
+        expect(request.mock.calls[2]?.[0]).toMatchObject({headers,data:{PageParam:{size:1},Table:[
+          {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:['K']}}},
+        ]}})
+        expect(view.rows[0]).toMatchObject({title:'登记回读'})
+        key = view.rows[0]?.['id']
+        if (key !== 'K') throw Error('新增回执缺少正式工单键')
+      } finally { wrapper.unmount() }
     } finally { registration.dispose() }
     const reopened = await open('lookup')
     try {

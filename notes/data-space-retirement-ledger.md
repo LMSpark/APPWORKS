@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百五十二批（03-05-04-03，1 批）。** [工单登记按钮](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 754096f12e9152ac6482e25f956df585f3a1632d。测试配置只指定保存范围未能提交，补显式视图绑定后复验。发布、视图、配置动作等 369 例、类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核标准字段录入与登记提交交接。
+
 **2026-12-16 第六百五十一批（03-05-04-02、03，1 批）。** [工单发布入口](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 c5aeec4ff63e74feca0f601323dede119c9d6b2b。定向 2 例及含其在内的发布、绑定和视图桥接 363 例通过，类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核登记动作的配置触发及原次回读。
 
 **2026-12-16 第六百五十批（03-05-04-03，1 批）。** [工单页面运行实例](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 2b2804f5ec034f574f1a7819428a3cfddabc889a。登记使用物化规则，查询经独立组件渲染。定向 2 例及含其在内的发布、视图绑定与 CRUD 桥接 363 例通过，类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核配置页版本来源与原节点关联。

@@ -18,7 +18,7 @@
  * - UI 消息通过 `ActionNotifier` 统一发送，`silent=true` 时自动吞掉成功/警告消息
  * - `confirmIfNeeded` 实现统一确认弹窗，`confirmMessage=''` 表示有意跳过确认
  */
-
+import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
 import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
@@ -277,7 +277,7 @@ export async function executeDelete(
   const assertQuery = state === RequestState.Loaded ? view.captureReadResult() : undefined
   const live = () => {
     if (ctx.isCurrent?.() === false || view.destroyed || view.requestState !== state || desc.dataViewKey !== dataViewKey || desc.target !== target
-      || view.primaryKey !== idField || desc.idField !== configuredId || (target === 'scope' && scope?.row !== primary)) return false
+      || view.primaryKey !== idField || desc.idField !== configuredId || (target === 'scope' && toRaw(resolveReactiveRow(scope?.row)) !== toRaw(primary))) return false
     try {
       assertQuery?.()
       return current() === view
@@ -605,8 +605,8 @@ function resolveMoveParent(desc: MoveAction, view: DataView, scope: ActionExecut
   }
   if (desc.index !== undefined && !Number.isInteger(desc.index)) throw Error('移动位置无效')
   const literal = Object.hasOwn(desc, 'newParentId')
-  const source = literal ? null : desc.targetParentSource === 'scope' ? scope?.row
-    : desc.targetParentSource === 'field' ? scope?.row ?? view.currentRow : view.currentRow
+  const scoped = desc.targetParentSource === 'scope' || (desc.targetParentSource === 'field' && scope?.row !== undefined)
+  const source = literal ? null : scoped ? resolveDataViewRow(view, scope?.row) : view.currentRow
   if (!literal && !source) throw Error('移动目标父节点来源缺失')
   const field = desc.targetParentSource === 'field' ? desc.targetParentField : view.primaryKey
   if (source && (!field || !Object.hasOwn(source, field)
@@ -636,7 +636,7 @@ export async function executeMove(
   const notifier = createActionNotifier(ctx, desc)
   const view = ensureView(desc, ctx, notifier)
   if (!view) return false
-  const row = desc.target === 'scope' ? scope?.row : view.currentRow
+  const {primary: row} = resolveActionTargetRows(view, desc.target, scope)
   if (!row) return false
   const matches = captureMutationTarget(desc, view, scope)
   const id = resolveRowId(row, view.primaryKey)

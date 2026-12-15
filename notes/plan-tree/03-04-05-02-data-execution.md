@@ -40,7 +40,9 @@
 
 ## 验收标准
 
-2026-12-15 第 514 批（03-04-05-02，本地）。[标准动作](04-03-actions.md#验收标准)的[触发行解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L204)在预检及执行时按本视图原对象解析标准镜像。[分派反例](../../tests/runtime/data-view/assignment-action-cases.ts#L15)覆盖可改标题但不可改分派人、同键异源原行及镜像、普通副本，均在确认前取消，无编辑、脏状态及后续动作。本视图获准原行和镜像均可暂存。底层编辑及服务合同不变。
+2026-12-15 第 515 批（03-04-05-02，本地）。[删除](../../packages/spark-component/src/page/actions/action-data.ts#L280)以镜像所指原对象判定回执归属，[移动](../../packages/spark-component/src/page/actions/action-data.ts#L608)从本视图原行取节点键与父键字段。[确认期间换源](../../tests/runtime/data-view/assignment-action-cases.ts#L56)覆盖修改、删除、移至根、按字段移动。确认时换为外部同键行均不调用变更及后续动作，稳定时展示键和展示父值不参与执行。移动仅核调用参数，未验实服树变更。
+
+2026-12-15 第 514 批（03-04-05-02，本地）。[标准动作](04-03-actions.md#验收标准)的[触发行解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L204)在预检及执行时按本视图原对象解析标准镜像。[分派反例](../../tests/runtime/data-view/assignment-action-cases.ts#L26)覆盖可改标题但不可改分派人、同键异源原行及镜像、普通副本，均在确认前取消，无编辑、脏状态及后续动作。本视图获准原行和镜像均可暂存。底层编辑及服务合同不变。
 
 2026-12-15 第 513 批（03-04-05-02，本地）。[双企业工单](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1199)修正上一批两企业共用简称的夹具，逐次核企业请求头、应用、空间、模型和 K 等值条件。只读 A 的底层编辑可暂存，直接保存被字段许可检查拒绝，零写入。B 按自身凭据只提交一次分派字段，模拟回执后分别重开 B、A，查询 B 已分派、A 原值。未验证独立 Vue 入口、正式资源引用或实服持久化。
 

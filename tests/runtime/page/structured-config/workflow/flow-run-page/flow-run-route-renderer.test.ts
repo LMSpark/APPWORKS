@@ -1,12 +1,45 @@
 import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
-import {defineComponent, h} from 'vue'
+import {defineComponent, h, onBeforeUnmount, watch} from 'vue'
 import {createMemoryHistory, createRouter, useRoute} from 'vue-router'
 import FlowRunRouteRenderer from '@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue'
 
 vi.mock('@spark-appworks/spark-component', () => ({DisplayAlert: defineComponent({template: '<div />'})}))
 
 describe('embedded workflow business route', () => {
+  it('同一表单切换对象时，原监听、卸载和迟到读取均保留原路由', async () => {
+    const reads: string[] = [], exits: string[] = []
+    const pending: Array<() => string> = []
+    const registry = {set: vi.fn()}
+    const Child = defineComponent({props: ['rowid'], setup(props, {expose}) {
+      const route = useRoute()
+      const key = () => String(route.query['rowid'])
+      expose({flowSubmit: key})
+      pending.push(key)
+      watch(key, value => reads.push(value), {immediate: true, flush: 'sync'})
+      onBeforeUnmount(() => exits.push(key()))
+      return () => h('p', [key(), String(props['rowid'])].join('/'))
+    }})
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
+    await router.push('/business?rowid=outer')
+    const wrapper = mount(FlowRunRouteRenderer, {props: {
+      route: router.resolve('/business?rowid=first'), cacheKey: 'shared', tabKey: 'form', registry,
+    }, global: {plugins: [router]}})
+    try {
+      await flushPromises()
+      expect(wrapper.text()).toBe('first/first')
+      expect(registry.set).toHaveBeenLastCalledWith('form', expect.objectContaining({flowSubmit: pending[0]}))
+      await wrapper.setProps({route: router.resolve('/business?rowid=second')})
+      await flushPromises()
+      expect(wrapper.text()).toBe('second/second')
+      expect(registry.set).toHaveBeenLastCalledWith('form', expect.objectContaining({flowSubmit: pending[1]}))
+      expect.soft(reads).toEqual(['first', 'second'])
+      expect.soft(exits).toEqual(['first'])
+      expect.soft(pending.map(read => read())).toEqual(['first', 'second'])
+      expect(router.currentRoute.value.query['rowid']).toBe('outer')
+    } finally {wrapper.unmount()}
+  })
+
   it('passes fallback workflow context and lets explicit business query values override it', async () => {
     const Child = defineComponent({
       props: ['flowid', 'flowobjid', 'stepid', 'workFormId', 'pageParam', 'busRowid'],

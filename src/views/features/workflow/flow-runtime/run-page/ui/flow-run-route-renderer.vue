@@ -6,12 +6,14 @@
   <div class="flow-run-route-renderer">
     <DisplayAlert v-if="renderError" alert-type="error" :closable="false" :show-icon="true" :title="renderError" />
     <div v-else-if="!businessComponent" class="flow-run-route-renderer__loading">业务页面加载中…</div>
-    <component :is="businessComponent" v-else v-bind="routeProps" :key="cacheKey" @vue:mounted="syncExpose" />
+    <BusinessRouteScope v-else :key="loadVersion">
+      <component :is="businessComponent" v-bind="routeProps" :key="cacheKey" @vue:mounted="syncExpose" />
+    </BusinessRouteScope>
   </div>
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, provide, ref, shallowReactive, shallowRef, watch, type Component} from 'vue'
+import {computed, defineComponent, onBeforeUnmount, provide, ref, shallowRef, watch, type Component} from 'vue'
 import {DisplayAlert} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {loadRouteLocation, routeLocationKey, type RouteLocationResolved} from 'vue-router'
@@ -26,9 +28,14 @@ const props = defineProps<{
 }>()
 
 const businessComponent = shallowRef<Component | null>(null)
-// Embedded business pages consume their own route rather than the outer workflow route.
-const embeddedRoute = shallowReactive({...props.route, name: props.route.name ?? undefined})
-provide(routeLocationKey, embeddedRoute)
+// 每次装载单独提供业务路由，切换时旧表单的卸载钩子和未结回调仍读取原对象。
+const BusinessRouteScope = defineComponent({
+  setup(_, {slots}) {
+    const route = props.route
+    provide(routeLocationKey, {...route, name: route.name ?? undefined})
+    return () => slots['default']?.()
+  },
+})
 const renderError = ref('')
 let loadVersion = 0
 
@@ -56,7 +63,6 @@ const routeProps = computed(() => {
 })
 
 watch(() => [props.route, props.cacheKey, props.tabKey] as const, async ([route], previous) => {
-  Object.assign(embeddedRoute, route, {name: route.name ?? undefined})
   const version = ++loadVersion
   businessComponent.value = null
   renderError.value = ''

@@ -231,3 +231,40 @@ it('tracks implicit toolbar upgrades and retirement by the original application 
       .toEqual(['retirement', 'retirement'])
   }
 })
+
+it('records bound toolbar areas for review only on their actual Vue hosts', () => {
+  const text = [
+    '<template>',
+    '  <Grid :actions="privateValue" :toolbar="tools"/>',
+    '  <S.RendererList :actions="items"/>',
+    '  <RendererForm :actions="other" @toolbar="event"/>',
+    '  <renderer-form :toolbar="formTools"/>',
+    '  <RendererTable :actions="foreign"/>',
+    '  <Grid v-bind="options"/>',
+    '  <List :actions="items"/>',
+    '  <RendererTree :actions="nodes"/>',
+    '  <Card :toolbar="tools"/>',
+    '  <S.FieldJson mode="rows" :toolbar="tools"/>',
+    '</template>',
+    '<script setup lang="ts">',
+    "import { RendererTable as Grid, RendererForm } from '@spark-appworks/spark-component'",
+    "import * as S from '@spark-appworks/spark-component'",
+    "import { RendererTable } from 'another-library'",
+    'const { RendererList: List, RendererTree } = S',
+    'const Card = S.RendererVirtualCard',
+    'const view = h(Grid, {actions: privateValue})',
+    '</script>',
+  ].join('\n')
+  const review = componentSourceReferences('Page.vue', text, {type: 'r-toolbar', names: ['RendererToolbar']})
+  expect(review).toEqual([
+    {line: 2, kind: 'dynamic', members: ['actions', 'toolbar']},
+    {line: 3, kind: 'dynamic', members: ['actions']},
+    {line: 5, kind: 'dynamic', members: ['toolbar']},
+    {line: 7, kind: 'dynamic', members: ['bind']},
+    {line: 8, kind: 'dynamic', members: ['actions']},
+    {line: 9, kind: 'dynamic', members: ['actions']},
+    {line: 10, kind: 'dynamic', members: ['toolbar']},
+    {line: 11, kind: 'dynamic', members: ['toolbar']},
+    {line: 19, kind: 'dynamic', members: ['actions']},
+  ])
+})

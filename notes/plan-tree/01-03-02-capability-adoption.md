@@ -39,7 +39,9 @@
 
 2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L32)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L129)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L41)能否定位没有显式 type 的区域。
 
-2026-12-15 第 546 批（01-03-02-04，本地）。[消费者清单](../../scripts/component-consumers.ts#L42)与发布共用[工具栏识别规则](../../packages/spark-component/src/runtime/toolbar-projection.ts#L15)。[双应用样本](../../tests/scripts/component-consumers.test.ts#L207)核平铺版本冲突、匹配、未锁版本、尾区、重复声明及停用。仓内 r-toolbar 从 17 份配置 36 处增至 34 份配置 62 处，新增表格项操作 23 处、表格工具栏 2 处、列表工具栏 1 处。按文件和 JSON Pointer 独立对账均唯一。停用涉及全部 62 处，对 0.4.5 均未锁版。以上只含源码配置，需另核实际发布与采用。
+2026-12-15 第 546 批（01-03-02-04，本地）。[消费者清单](../../scripts/component-consumers.ts#L42)与发布共用[工具栏识别规则](../../packages/spark-component/src/runtime/toolbar-projection.ts#L20)。[双应用样本](../../tests/scripts/component-consumers.test.ts#L207)核平铺版本冲突、匹配、未锁版本、尾区、重复声明及停用。仓内 r-toolbar 从 17 份配置 36 处增至 34 份配置 62 处，新增表格项操作 23 处、表格工具栏 2 处、列表工具栏 1 处。按文件和 JSON Pointer 独立对账均唯一。停用涉及全部 62 处，对 0.4.5 均未锁版。以上只含源码配置，需另核实际发布与采用。
+
+2026-12-15 第 547 批（01-03-02-04，本地）。[Vue 区域绑定](../../scripts/lib/component-source-references.ts#L162)按导入来源及宿主合同定位，[样本](../../tests/scripts/component-consumers.test.ts#L235)核别名、命名空间、解构、同名外部组件、整组绑定及渲染函数。逐处对照 55 个显式工具栏和操作区绑定，53 个标为动态待核，另两个为设计对话框转发，内部表格已列待核。r-toolbar 停用检查的直接源码候选仍为 4 份，全部动态待核从 19 份源码、10 个登记入口增到 62 份源码、26 个入口。需按实际版本、区域内容和运行模式查是否挂载，与配置页 62 处引用分开统计。
 
 ## 异常与恢复
 

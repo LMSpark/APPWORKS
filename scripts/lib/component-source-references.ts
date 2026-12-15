@@ -4,6 +4,7 @@
  * 边界：只输出候选位置和成员名，不执行源码、不把未知选择归为命中。
  * AI用途：复核组件变更时按行回查别名、条件分支和动态输入。
  */
+import { supportsToolbarSlot } from '@spark-appworks/spark-component/runtime'
 import { posix } from 'node:path'
 import ts from 'typescript'
 import { parse, type SFCTemplateBlock } from 'vue/compiler-sfc'
@@ -157,6 +158,21 @@ export function componentSourceReferences(file: string, text: string, query: Que
     return names.has(name) || (nested === undefined && prefix !== undefined && member !== undefined && namespaces.has(prefix) && names.has(member))
   }
 
+  // 绑定的值可能为空。只报告声明区域，不把动态内容当作已装载组件。
+  function toolbarBindings(tag: string, members: string[]): string[] {
+    if (query.type !== 'r-toolbar') return []
+    const entry = bindings.get(tag)
+    const [prefix, member, nested] = tag.split('.')
+    const name = entry ? entry.source === '@spark-appworks/spark-component' ? entry.member
+      : query.resolveImport?.(file, entry.source, entry.member)?.exportName
+      : prefix && namespaces.has(prefix) && !nested ? member : undefined
+    // FieldJson 的 rows 模式经 JsonArrayRows 直接挂载 RendererToolbar，运行模式需单独核实。
+    if (name === 'FieldJson') return members.filter(slot => slot === 'toolbar' || slot === 'bind')
+    if (!name?.startsWith('Renderer')) return []
+    const host = name.replace(/^Renderer/u, 'r').replace(/[A-Z]/gu, letter => `-${letter.toLowerCase()}`)
+    return members.filter(slot => supportsToolbarSlot(host, slot === 'bind' ? 'toolbar' : slot))
+  }
+
   function classify(expression: ts.Expression): Location['kind'] | undefined {
     if (ts.isParenthesizedExpression(expression) || ts.isAsExpression(expression)) return classify(expression.expression)
     if (ts.isStringLiteralLike(expression)) return expression.text === query.type ? 'node' : undefined
@@ -192,6 +208,12 @@ export function componentSourceReferences(file: string, text: string, query: Que
     for (const statement of tree.statements) {
       if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
       for (const declaration of statement.declarationList.declarations) {
+        if (ts.isObjectBindingPattern(declaration.name) && declaration.initializer && namespaces.has(declaration.initializer.getText(tree))) {
+          for (const item of declaration.name.elements) {
+            if (!ts.isIdentifier(item.name) || item.dotDotDotToken) continue
+            bind(item.name.text, '@spark-appworks/spark-component', item.propertyName ? key(item.propertyName) : item.name.text)
+          }
+        }
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
         const target = declaration.initializer.getText(tree)
         const init = declaration.initializer
@@ -202,6 +224,8 @@ export function componentSourceReferences(file: string, text: string, query: Que
           else unknown.add(declaration.name.text)
           continue
         }
+        const [prefix, member, nested] = target.split('.')
+        if (prefix && member && !nested && namespaces.has(prefix)) bind(declaration.name.text, '@spark-appworks/spark-component', member)
         const imported = bindings.get(target)
         if (imported) bindings.set(declaration.name.text,imported)
         if (asynchronous.has(target)) asynchronous.add(declaration.name.text)
@@ -236,7 +260,12 @@ export function componentSourceReferences(file: string, text: string, query: Que
         const kind = target && classify(target)
         const via = target && localTags.get(target.getText(tree))
         if (via) query.onLocalTag?.(via,line())
-        else if (kind) locations.push({ line: line(), kind, members: [] })
+        else if (kind) {
+          const props = node.arguments[1]
+          const keys = props && ts.isObjectLiteralExpression(props)
+            ? props.properties.map(item => item.name ? key(item.name) : 'bind') : props ? ['bind'] : []
+          locations.push({line: line(), kind, members: toolbarBindings(target.getText(tree), keys)})
+        }
       }
       ts.forEachChild(node, visit)
     }
@@ -256,6 +285,12 @@ export function componentSourceReferences(file: string, text: string, query: Que
     else if (unknown.has(child.tag) || unknown.has(pascal)) locations.push({line,kind:'dynamic',members})
     else if (matches(child.tag) || (child.tag.includes('-') && names.has(pascal)) || child.tag === query.type) {
       locations.push({ line, kind: 'template', members })
+    }
+    else if (query.type === 'r-toolbar') {
+      const slots = child.props.flatMap(prop => prop.type === 7 && prop.name === 'bind'
+        ? [prop.arg?.type === 4 && prop.arg.isStatic ? prop.arg.content : 'bind'] : [])
+      const areas = toolbarBindings(child.tag.includes('-') ? pascal : child.tag, slots)
+      if (areas.length) locations.push({line, kind: 'dynamic', members: areas})
     }
     if (child.tag === 'component') {
       const selector = child.props.find(prop => prop.type === 6 ? prop.name === 'is' : prop.arg?.loc.source === 'is')

@@ -11,10 +11,14 @@ import {isRecord} from '@spark-appworks/spark-utils'
 const itemActionHosts = new Set(['r-table', 'r-list', 'r-tree'])
 const toolbarHosts = new Set([...itemActionHosts, 'r-form', 'r-detail', 'r-graph', 'r-virtual-card', 'r-tabs', 'r-collapse', 'r-steps'])
 
+/** 静态检查可依据宿主标记待核绑定，不能据此推断区域有可挂载内容。 */
+export function supportsToolbarSlot(host: string, slot: string): boolean {
+  return slot === 'toolbar' ? toolbarHosts.has(host) : slot === 'actions' && itemActionHosts.has(host)
+}
+
 /** 对应 useContainerToolbar 的主区和尾区，空区不挂载。 */
 export function projectsToolbar(host: string, slot: string, value: unknown): boolean {
-  const hosts = slot === 'toolbar' ? toolbarHosts : slot === 'actions' ? itemActionHosts : undefined
-  if (!hosts?.has(host) || !isRecord(value)) return false
+  if (!supportsToolbarSlot(host, slot) || !isRecord(value)) return false
   const tail = isRecord(value['tail']) ? value['tail']['children'] : undefined
   return [value['children'], tail].some(children => Array.isArray(children) && children.some(isSparkNode))
 }

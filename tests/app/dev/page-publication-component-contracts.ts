@@ -135,10 +135,12 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     }
   })
 
-  it.each(['toolbar', 'actions'])('rejects a projected toolbar in %s before writing snapshots', async slot => {
+  it.each(['toolbar', 'actions', 'JSON row toolbar'])('rejects a projected toolbar in %s before writing snapshots', async slot => {
     configurePublicationSources('Dataset Plan')
     const area = {requiredComponentVersion: 'unavailable', children: [{type: 'r-button'}]}
-    const rule = JSON.stringify([{type: 'r-table', props: {[slot]: area}}])
+    const rule = JSON.stringify([slot === 'JSON row toolbar'
+      ? {type: 'r-json', props: {field: 'items', mode: 'rows', toolbar: area}}
+      : {type: 'r-table', props: {[slot]: area}}])
     const {page, state, save, wrapper} = await openPublication(rule)
     try {
       page.actions.value.saveDelivery()

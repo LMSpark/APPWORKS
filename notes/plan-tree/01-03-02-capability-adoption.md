@@ -43,6 +43,8 @@
 
 2026-12-15 第 547 批（01-03-02-04，本地）。[Vue 区域绑定](../../scripts/lib/component-source-references.ts#L162)按导入来源及宿主合同定位，[样本](../../tests/scripts/component-consumers.test.ts#L235)核别名、命名空间、解构、同名外部组件、整组绑定及渲染函数。逐处对照 55 个显式工具栏和操作区绑定，53 个标为动态待核，另两个为设计对话框转发，内部表格已列待核。r-toolbar 停用检查的直接源码候选仍为 4 份，全部动态待核从 19 份源码、10 个登记入口增到 62 份源码、26 个入口。需按实际版本、区域内容和运行模式查是否挂载，与配置页 62 处引用分开统计。
 
+2026-12-15 第 548 批（01-03-02-02、03、04，本地）。[JSON 数组行工具栏](../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonArrayRows.vue#L17)按宿主登记渲染。[发布预检](../../tests/app/dev/page-publication-component-contracts.ts#L137)对不兼容工具栏零写入，[消费者清单](../../tests/scripts/component-consumers.test.ts#L272)区分 rows、form 和 tree，[运行](../../tests/ui/field/text/field-json-rows.test.ts#L399)检查兼容、未锁版和不兼容三种情况。阻断附加按钮时仍可新增并取消数组行，原字段不产生更改。
+
 ## 异常与恢复
 
 缺少第二个应用只能登记单应用结果。版本不兼容时保留原引用，影响清单内逐消费者恢复。

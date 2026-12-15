@@ -268,3 +268,11 @@ it('records bound toolbar areas for review only on their actual Vue hosts', () =
     {line: 19, kind: 'dynamic', members: ['actions']},
   ])
 })
+
+it('tracks a JSON row toolbar independently of other JSON modes', () => {
+  const toolbar = {requiredComponentVersion: '1', children: [{type: 'r-button'}]}
+  const nodes = ['form', 'rows', 'tree'].map(mode => ({type: 'r-json', props: {mode, toolbar}}))
+  expect(componentRuleReferences(nodes, 'r-toolbar', {version: '2'})).toMatchObject([
+    {pointer: '/1/props/toolbar', impact: 'version-conflict'},
+  ])
+})

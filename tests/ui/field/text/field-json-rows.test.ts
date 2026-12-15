@@ -11,7 +11,7 @@ import type {JsonArrayRowAdapter,RJsonProps} from '../../../../packages/spark-co
 const wrappers: VueWrapper[] = [], runtimes: PageRuntime[] = []
 const originalStubs = {...config.global.stubs}
 afterEach(() => {wrappers.splice(0).forEach(w => w.unmount()); runtimes.splice(0).forEach(r => r.dispose()); config.global.stubs = originalStubs})
-async function fixture(value = '[{"name":"first","count":2,"active":false,"extra":{"x":1}}]', onChange?: (value: string) => Promise<void>, reorderable = false, rowAdapter?: JsonArrayRowAdapter, rowEditMode: 'row' | 'inline' = 'row', onTextChange?: (value: unknown, previous: unknown, control: {cancel: boolean}) => void, settings?:Pick<RJsonProps,'rowDefaults'|'emptyArrayAsEmptyText'|'rowsSource'>) {
+async function fixture(value = '[{"name":"first","count":2,"active":false,"extra":{"x":1}}]', onChange?: (value: string) => Promise<void>, reorderable = false, rowAdapter?: JsonArrayRowAdapter, rowEditMode: 'row' | 'inline' = 'row', onTextChange?: (value: unknown, previous: unknown, control: {cancel: boolean}) => void, settings?:Pick<RJsonProps,'rowDefaults'|'emptyArrayAsEmptyText'|'rowsSource'|'toolbar'>) {
   registerAllRenderers()
   const ds = SparkData.fromJson({scenarioId: 'S', dataSetName: 'S', tables: {Models: {resourceType: 'static-data',
     columns: [{name:'id',type:'string',isPrimaryKey:true},{name:'items',type:'string'}],
@@ -394,4 +394,25 @@ it('retains a valid existing-row selection after cancelling its edit', async () 
   expect(f.pending.value).toBe(true)
   await f.wrapper.get('[data-json-cancel-row]').trigger('click'); await flushPromises()
   expect(f.view.hasEditingChanges()).toBe(false)
+})
+
+it.each(['compatible', 'incompatible', 'unversioned'])('checks the JSON row toolbar when %s', async mode => {
+  registerAllRenderers()
+  const version = Spark.getRegistry().get('r-toolbar')?.meta?.['componentVersion']
+  if (typeof version !== 'string') throw Error('missing toolbar version')
+  const toolbar = {
+    ...(mode === 'unversioned' ? {} : {requiredComponentVersion: mode === 'compatible' ? version : 'unavailable'}),
+    children: [{type: 'r-button', props: {label: '设置表头'}}],
+  }
+  const {wrapper, view} = await fixture(undefined, undefined, false, undefined, 'row', undefined, {toolbar})
+  const region = wrapper.get('.json-array-extra-actions')
+  if (mode === 'incompatible') {
+    expect(region.text()).toContain('组件版本不匹配')
+    expect(region.find('button').exists()).toBe(false)
+  } else expect(region.get('button').text()).toBe('设置表头')
+  await wrapper.get('[data-json-add]').trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[data-json-cancel-row]').attributes('disabled')).toBeUndefined()
+  await wrapper.get('[data-json-cancel-row]').trigger('click')
+  expect(view.hasEditingChanges()).toBe(false)
 })

@@ -31,7 +31,7 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
     if (!isSparkNode(value) || !isRecord(value.props)) return
     for (const slot of ['toolbar', 'actions']) {
       const area = value.props[slot]
-      if (isRecord(area) && Object.hasOwn(area, 'requiredComponentVersion') && projectsToolbar(value.type, slot, area)) {
+      if (isRecord(area) && Object.hasOwn(area, 'requiredComponentVersion') && projectsToolbar(value, slot, area)) {
         pinned.push({type: 'r-toolbar', props: {requiredComponentVersion: area['requiredComponentVersion']}})
       }
     }

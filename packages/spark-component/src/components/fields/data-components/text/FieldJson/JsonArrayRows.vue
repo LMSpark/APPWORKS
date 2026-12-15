@@ -14,7 +14,7 @@ AI用途：通过r-json mode=rows使用，不在业务页面复制数组编辑�
       <el-button v-if="!inline" data-json-cancel-row :disabled="editing === null || committing" @click="cancel">取消</el-button>
       <el-button v-if="reorderable" data-json-move-up :disabled="locked || editing !== null || selectedIndex <= 0" @click="move(-1)">上移</el-button>
       <el-button v-if="reorderable" data-json-move-down :disabled="locked || editing !== null || selectedIndex < 0 || selectedIndex >= (view?.rows.length ?? 0) - 1" @click="move(1)">下移</el-button>
-      <div v-if="toolbar" class="json-array-extra-actions"><RendererToolbar v-bind="toolbar" /></div>
+      <div v-if="toolbarConfig" class="json-array-extra-actions"><SparkComponentRenderer :config="toolbarConfig" /></div>
     </div>
     <p v-if="error" role="alert">{{ error }}；原始JSON保留。</p>
     <p v-if="message" role="alert">{{ message }}</p>
@@ -40,7 +40,7 @@ import {asJsonValue, isJsonObject, parseJsonDocument} from '@spark-appworks/spar
 import type {JsonArrayRowAdapter} from './FieldJson.props'
 import {SparkComponentRenderer, DATA_SOURCE, useSparkComponent} from '../../../../internal'
 import FieldTableCellScope from '../../../non-data-components/FieldTableCellScope.vue'
-import RendererToolbar from '../../../../containers/layout/action/RendererToolbar/RendererToolbar.vue'
+import {useContainerToolbar} from '../../../../containers/runtime/container-ui'
 import type {RToolbarProps} from '../../../../containers/layout/action/RendererToolbar/RendererToolbar.types'
 import {useEventDefaults} from '../../../../containers/support/useEventDefaults'
 import type {CancellableControl} from '../../../../containers/support/interactionControl'
@@ -71,6 +71,7 @@ const props = defineProps<{
   /** 原字段受控写入；确认完成前保持行编辑保护，拒绝或失败时保留草稿。 */
   commit: (value: string) => Promise<boolean>
 }>()
+const {toolbarConfig} = useContainerToolbar({toolbarNode: () => props.toolbar})
 const emit = defineEmits<{'editing-change': [editing: boolean]}>()
 const dataSet = shallowRef<DataSet>(), selected = ref<string | null>(null), editing = ref<string | null>(null), error = ref('')
 const committing = ref(false), message = ref('')

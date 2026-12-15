@@ -47,7 +47,7 @@ export function componentRuleReferences(rule: unknown, type: string, change?: Ch
     if (type === 'r-toolbar' && record(value) && typeof value['type'] === 'string' && record(value['props'])) {
       for (const slot of ['toolbar', 'actions']) {
         const area = value['props'][slot]
-        if (record(area) && projectsToolbar(value['type'], slot, area)) projected.add(`${pointer}/props/${slot}`)
+        if (record(area) && projectsToolbar({type: value['type'], props: value['props']}, slot, area)) projected.add(`${pointer}/props/${slot}`)
       }
     }
     if (record(value) && (projected.has(pointer) || value['type'] === type)) {

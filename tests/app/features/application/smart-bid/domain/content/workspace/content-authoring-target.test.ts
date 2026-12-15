@@ -169,6 +169,15 @@ it('rejects a different handoff project or a route-provided round at the publish
    .toThrow('BID_TENDER_PUBLICATION_SCOPE')
   const prepared=preparePublishedBidHandoffCall(publishedRoute,entry,bind)
   expect(()=>prepared?.createHost(runtime)).toThrow('BID_TENDER_PUBLICATION_SCOPE')
+  const binding={...bind(),projectId:'P'}
+  const host=preparePublishedBidHandoffCall(publishedRoute,entry,()=>binding)?.createHost(runtime)
+  if(!host)throw Error('TEST_HANDOFF_HOST_REQUIRED')
+  host.assertCurrent()
+  binding.projectId='OTHER'
+  expect.soft(host.assertCurrent).toThrow('BID_TENDER_PUBLICATION_SCOPE')
+  binding.projectId='P'
+  binding.options=bind().options
+  expect.soft(host.assertCurrent).toThrow('BID_TENDER_PUBLICATION_SCOPE')
   expect(readReceipts).not.toHaveBeenCalled()
  }finally{runtime.dispose()}
 })

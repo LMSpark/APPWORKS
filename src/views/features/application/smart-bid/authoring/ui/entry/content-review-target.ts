@@ -173,11 +173,13 @@ function preparePublishedTenderScopeCall<Options,Host>(
   createHost:(runtime:PageRuntime,scope:Scope,options:Options)=>Host}>,
 ){
  const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
-  const binding=bind(runtime,scope)
-  const assertCurrent=()=>{scope.assertCurrent();binding.assertCurrent()}
+  const binding=bind(runtime,scope),options=binding.options
+  const assertCurrent=()=>{
+   scope.assertCurrent();binding.assertCurrent()
+   if(binding.projectId!==scope.projectId||binding.options!==options)throw Error('BID_TENDER_PUBLICATION_SCOPE')
+  }
   assertCurrent()
-  if(binding.projectId!==scope.projectId)throw Error('BID_TENDER_PUBLICATION_SCOPE')
-  return createHost(runtime,{...scope,assertCurrent},binding.options)
+  return createHost(runtime,{...scope,assertCurrent},options)
  })
  if(prepared&&['lotId','roundId','stageId','subjectId'].some(key=>Object.hasOwn(route.query,key)))
   throw Error('BID_TENDER_PUBLICATION_SCOPE')

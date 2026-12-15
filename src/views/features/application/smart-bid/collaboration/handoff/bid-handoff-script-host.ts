@@ -20,7 +20,14 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
  }>){
  const {selection,readReceipts}=options
  const scope=Object.freeze({...selection})
- const assertOwner=()=>{host.assertCurrent();options.assertCurrent?.()}
+ const {projectId,scenarioId}=host
+ const assertOwner=()=>{
+  host.assertCurrent();options.assertCurrent?.()
+  const active=options.selection
+  if(host.projectId!==projectId||host.scenarioId!==scenarioId||active.lotId!==scope.lotId||
+   active.roundId!==scope.roundId||active.stageId!==scope.stageId||options.readReceipts!==readReceipts)
+   throw Error('BID_HANDOFF_PAGE_STALE')
+ }
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   const error='BID_HANDOFF_PAGE_REQUEST'
   if(!isRecord(input))throw Error(error)

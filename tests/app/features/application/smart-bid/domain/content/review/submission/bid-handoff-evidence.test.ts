@@ -4,7 +4,6 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {assessBidHandoff,compareBidHandoffVersions} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import {bidHandoffScenarioViews,readRegisteredBidHandoff} from '@/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader'
 import {createBidHandoffScriptHost} from '@/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host'
-import script from '@/views/features/application/smart-bid/collaboration/handoff/page08/script.js?raw'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -150,6 +149,42 @@ it('keeps responsibility with the original assignee until the current version is
   expect(()=>registered.assertCurrent()).toThrow('RECEIPT_STALE')
   receiptCurrent=true
   const page=createBidHandoffScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{selection,readReceipts})
-  expect(page.runtime.resolveView).toBe(host.runtime.resolveView)
+  const signal=new AbortController().signal
+  const invoke=()=>page.invoke('bid.handoff.readOriginal',{handoffId:'H'},signal)
+  await expect(page.invoke('bid.project.readScope',{},signal)).resolves.toMatchObject({
+   state:'REGISTERED',projectId:'P',headState:'NOT_FORMED',baselineState:'MISSING',
+  })
+  await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
+   .resolves.toMatchObject({items:[{state:'CHANGED',originalVersionRef:'V1',versionRef:'V2',acceptanceReceiptRef:'RECEIPT-2'}]})
+  const confirmed=await invoke()
+  expect(confirmed).toMatchObject({...scope,handoffConfirmed:true})
+  readReceipts.mockClear()
+  for(const key of ['lotId','roundId','stageId'] as const){
+   selection[key]='OTHER'
+   expect(confirmed.assertCurrent).toThrow('BID_HANDOFF_PAGE_STALE')
+   await expect.soft(invoke()).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
+   selection[key]=scope[key]
+  }
+  host.projectId='OTHER'
+  await expect.soft(page.invoke('bid.project.readScope',{},signal)).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
+  host.projectId='P'
+  expect.soft(readReceipts).not.toHaveBeenCalled()
+  readReceipts.mockClear()
+  row.roundId='OTHER'
+  await expect(invoke()).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  row.roundId=scope.roundId
+  view.filterExpression={field:'id',operator:'eq',value:'ROW'}
+  await expect(invoke()).rejects.toThrow('BID_HANDOFF_REGISTERED_READ')
+  view.filterExpression=undefined
+  view.queryConfig={...view.queryConfig,cacheType:'page'}
+  await expect(invoke()).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
+  expect.soft(readReceipts).not.toHaveBeenCalled()
+  view.queryConfig={...view.queryConfig,cacheType:'none'}
+  readReceipts.mockImplementationOnce(async()=>{
+   selection.roundId='R2'
+   return {receipts:[current],assertCurrent}
+  })
+  await expect.soft(invoke()).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
+
  }finally{ds.destroy()}
 })

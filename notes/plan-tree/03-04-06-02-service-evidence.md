@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 637 批（03-04-06-02-04，本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)返回后重新核对当前日志、原批次、原视图及唯一对象分项。[审核八例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L107)覆盖换批、重复、结论冲突、日志替换、零确认、错视图、错动作及原次成功。明确未生效且日志已释放时保留后续草稿。夹具模拟查证结果，服务方仍须提供按原提交键核验及独立回读证据。
+
 第 636 批（03-04-06-02-03，本地）。[两个审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L48)使用同一办理人、两个独立执行方和同一申请 R1。第一方连续点击两次，提交送达后暂停，第二方作相反决定。夹具确认第二笔并明确拒绝第一笔，双向互换通过与拒绝。每页仅调用一次保存，只有第二方显示回执，同企业同应用的 R2 未变。[失败方](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L218)在原查询失效后停用决定按钮，关闭重读时 R1 已退出待审。结果未知仍按原键核验。[批量输入](../../backend-api-contracts/common.ts#L563)未证明服务端条件裁决。服务方仍须用两个独立会话、同一预期版本及不同请求键复验竞争和重复请求，并分别按原键回读每笔决定。
 
 第 635 批（03-04-06-02-02，本地）。[默认查询](../../packages/spark-data/src/query/formal-owner/request/request-config.ts#L29)使用 GetData。[同键对照](../../tests/runtime/data-space/formal-owner/data-space-permission-parity.test.ts#L261)固定字段值为 null，分别改变权限载荷与结果类型。普通实体无论有无系统键，[现有策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L48)在权限载荷缺失或为 null 时返回可写，空对象和仅必填时不可写。隐藏可与明确写许可并存，脱敏不授予写许可。连接、导航、层级结果只对原行读取字段状态，同键副本不可读，拒绝构造实体保存请求。未发起业务写入。以上兼容行为不作服务授权依据。服务方须按正式模型及版本明确缺载荷、null、空对象的区别，提供当前人读、写、删除和新增子行的独立样本，再复验重查撤权与原行条件提交。

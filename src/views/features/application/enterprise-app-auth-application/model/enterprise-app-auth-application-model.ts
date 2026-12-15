@@ -179,30 +179,45 @@ export type PendingAppAuthReceipt<T> = Readonly<{
 /** 在原保存返回未知时固定视图、批次和提交键，不以核验时最新的日志代替原请求。 */
 export function captureAppAuthReceipt<T>(view: DataView, id: string | number, target: T): PendingAppAuthReceipt<T> {
   const dataSet = view.dataSet
-  const batchId = dataSet?.saveJournal.batchId
+  const readJournal = () => dataSet?.saveJournal
+  const batchId = readJournal()?.batchId
+  const {tableName, viewId} = view
   const matches = (item: Readonly<{tableName: string; viewId: string; ids: ReadonlyArray<string | number>}>) =>
-    item.tableName === view.tableName && item.viewId === view.viewId && item.ids.length === 1 && item.ids[0] === id
+    item.tableName === tableName && item.viewId === viewId && item.ids.length === 1 && item.ids[0] === id
+  const originalView = () => dataSet && !dataSet.destroyed && !view.destroyed && view.dataSet === dataSet
+    && dataSet.getView(tableName, viewId) === view
+  const changed = '原授权提交范围已变化，请核对原提交，不要重复操作'
   async function verify(current: DataView): Promise<AppAuthReceiptVerification> {
-    const journal = dataSet?.saveJournal
-    if (!dataSet || !batchId || current !== view || view.destroyed || view.dataSet !== dataSet
+    const journal = readJournal()
+    if (!dataSet || !batchId || current !== view || !originalView()
       || journal?.batchId !== batchId || journal.views.length !== 1 || !journal.views.some(matches)
-      || !view.hasUnconfirmedSaveFor([id])) {
-      throw Error('原授权提交范围已变化，请核对原提交，不要重复操作')
-    }
+      || !view.hasUnconfirmedSaveFor([id])) throw Error(changed)
     const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
       requireOriginalReceipt: true, discardNotApplied: true})
-    const record = result.journal.views.find(matches)
-    if (record?.state === 'applied') {
-      const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
+    // 明确未应用且保留新草稿时允许原日志已释放，但不能接纳另一批次。
+    const liveBatch = readJournal()?.batchId
+    const released = result.journalReleased && result.settlement === 'not-applied' && liveBatch === null
+    const [record] = result.journal.views
+    if (!originalView() || (!released && liveBatch !== batchId) || result.journal.batchId !== batchId
+      || result.journal.views.length !== 1 || !record || !matches(record)
+      || result.settlement !== (record.state === 'applied' ? 'confirmed' : record.state)) throw Error(changed)
+    if (record.state === 'applied') {
+      const receipts = result.confirmedViewResults ?? []
+      const [receipt] = receipts
+      const creating = dataSet.scenarioId === APP_AUTH_SCENARIOS.apply
+      if (record.confirmedCount !== 1 || receipts.length > 1 || receipt && (receipt.tableName !== tableName
+        || receipt.viewId !== viewId || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
+        || receipt.deletedCount !== 0 || receipt.createdCount !== (creating ? 1 : 0)
+        || receipt.savedCount !== (creating ? 0 : 1))) throw Error(changed)
       return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
     }
-    if (record?.state === 'not-applied') {
+    if (record.state === 'not-applied') {
       if (result.draftCleanup === 'discarded') return {state: 'not-applied', id}
       const draft = result.draftCleanup === 'retained' ? '已保留后续修改' : '草稿尚未清理'
       const next = result.journalReleased ? '请先核对草稿再办理' : '原批次尚未释放，请勿重复提交'
       return {state: 'draft-pending', id, message: `原提交未生效，${draft}，${next}`}
     }
-    return {state: 'unknown', id, message: result.verificationError?.message ?? record?.originalError?.message ?? '原授权提交仍未确认'}
+    return {state: 'unknown', id, message: result.verificationError?.message ?? record.originalError?.message ?? '原授权提交仍未确认'}
   }
   return {target, verify}
 }

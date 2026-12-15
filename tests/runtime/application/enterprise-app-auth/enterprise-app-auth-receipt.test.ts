@@ -61,9 +61,12 @@ it.each([...cases, {...operations[1], ...outcomes[3], failRefresh: true, message
     const dataSet = view?.dataSet
     if (!view || !dataSet || !view.hasUnconfirmedSave) throw Error('原提交未保留待核回执')
     const journal = dataSet.saveJournal
-    vi.spyOn(dataSet, 'verifySaveJournalAndRead').mockResolvedValueOnce({
-      journal: {...journal, views: journal.views.map(item => ({...item, state: 'not-applied' as const}))},
-      settlement: 'not-applied', draftCleanup: operation.draftCleanup, journalReleased: operation.journalReleased, readbacks: [],
+    vi.spyOn(dataSet, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
+      if (operation.journalReleased) vi.spyOn(dataSet, 'saveJournal', 'get').mockReturnValue({...journal, batchId: null, views: []})
+      return {
+        journal: {...journal, views: journal.views.map(item => ({...item, state: 'not-applied' as const}))},
+        settlement: 'not-applied', draftCleanup: operation.draftCleanup, journalReleased: operation.journalReleased, readbacks: [],
+      }
     })
     const refresh = vi.spyOn(view, 'requestRefresh')
     if (operation.failRefresh) refresh.mockRejectedValueOnce(Error('网络异常'))
@@ -99,4 +102,41 @@ it.each([operations[1], operations[2], {...operations[2], submit: '通过'}])('k
   expect(document.body.textContent).not.toContain('列表刷新失败')
   if (operation.scope === MY) expect(buttons(label).some(button => !button.disabled)).toBe(true)
   expect(http.saves).toHaveLength(1)
+})
+
+it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view', 'wrong-action', 'original'])('原审核核验返回时重新核对批次及唯一分项 %s', async mode => {
+  const {runtime, wrapper} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  http.failAfterWrite = true
+  await click('不通过')
+  http.failAfterWrite = false
+  const view = runtime().resolveView(`${REVIEW}@enterprise_app_auth@audit`)
+  const ds = view?.dataSet
+  if (!view || !ds || !view.hasUnconfirmedSave) throw Error('原审核未保留待核批次')
+  const journal = ds.saveJournal
+  const applied = journal.views.map(item => ({...item, state: 'applied' as const, confirmedCount: mode === 'no-count' ? 0 : 1}))
+  const reads = http.reads.length
+  const verify = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
+    await Promise.resolve()
+    if (mode === 'replaced') vi.spyOn(ds, 'saveJournal', 'get').mockReturnValue({...journal, batchId: 'later'})
+    return {
+      journal: {...journal, batchId: mode === 'batch' ? 'other' : journal.batchId,
+        views: mode === 'duplicate' ? [...applied, ...applied] : applied},
+      settlement: mode === 'settlement' ? 'unknown' : 'confirmed',
+      confirmedViewResults: [{tableName: view.tableName, viewId: mode === 'other-view' ? 'other' : view.viewId,
+        createdCount: mode === 'wrong-action' ? 1 : 0, savedCount: mode === 'wrong-action' ? 0 : 1,
+        deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {}, appliedEditingRows: 0, failedEditingRows: 0}],
+      draftCleanup: 'untouched', journalReleased: false, readbacks: [],
+    }
+  })
+  await click('核验原审核')
+  expect(verify).toHaveBeenCalledOnce()
+  expect(http.saves).toHaveLength(1)
+  if (mode === 'original') {
+    expect(wrapper.get('.app-auth-submission-result').text()).toContain('已收到「不通过」的保存回执')
+  } else {
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(document.body.textContent).toContain('原授权提交范围已变化')
+    expect(http.reads).toHaveLength(reads)
+  }
 })

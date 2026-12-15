@@ -11,7 +11,7 @@
  */
 
 import type { JsonValue, JsonDocument } from '../core/json-types'
-import { isJsonObject, toPrimitive } from '../core/json-types'
+import { asJsonValue, defineJsonField, isJsonObject, toPrimitive } from '../core/json-types'
 import type { TreeModel, JsonNodeType, MutationResult, JsonTreePolicy, RenameNodeKeyInput, UpdateNodeTypeInput, AutoPopulateEntry } from './tree-types'
 import { resolvePolicy } from './tree-policy'
 import {
@@ -227,12 +227,21 @@ export function applyAutoPopulatePatches(
   patches: AutoPopulateEntry[],
 ): boolean {
   let modified = false
-  for (const { targetPath, entries } of patches) {
+  // 先复制并检查整组默认值，避免后项不合法时留下前项修改，或编辑后反向改变模板。
+  const copies = patches.map(({targetPath, entries}) => ({
+    targetPath,
+    fields: Object.entries(entries).map(([key, value]) => {
+      const copy = asJsonValue(value)
+      if (copy === null && value !== null) throw new Error(`JSON 默认值无效: ${key}`)
+      return [key, copy] as const
+    }),
+  }))
+  for (const { targetPath, fields } of copies) {
     let target: unknown = doc
     for (const seg of targetPath) {
       if (typeof seg === 'number' && Array.isArray(target)) {
         target = target[seg]
-      } else if (typeof seg === 'string' && isJsonObject(target)) {
+      } else if (typeof seg === 'string' && isJsonObject(target) && Object.hasOwn(target, seg)) {
         target = target[seg]
       } else {
         target = undefined
@@ -241,21 +250,21 @@ export function applyAutoPopulatePatches(
     }
     if (!isJsonObject(target)) continue
 
-    for (const [key, value] of Object.entries(entries)) {
-      if (key in target) {
+    for (const [key, value] of fields) {
+      if (Object.hasOwn(target, key)) {
         // 已存在 — 若新旧都是 object 则递归一层补缺
         if (isJsonObject(target[key]) && isJsonObject(value)) {
           const existing = target[key]
           for (const [subKey, subVal] of Object.entries(value)) {
-            if (!(subKey in existing)) {
-              existing[subKey] = subVal
+            if (!Object.hasOwn(existing, subKey)) {
+              defineJsonField(existing, subKey, subVal)
               modified = true
             }
           }
         }
         continue
       }
-      target[key] = value
+      defineJsonField(target, key, value)
       modified = true
     }
   }

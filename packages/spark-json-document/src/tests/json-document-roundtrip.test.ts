@@ -1,0 +1,65 @@
+import {expect,it} from 'vitest'
+import {
+  applyAutoPopulatePatches,buildTreeModel,exportJsonDocument,parseJsonDocument,renameNodeKey,
+  restoreJsonDocumentFromFlat,rootOf,serializeJsonDocument,updateNodeValue,type JsonTreeNode,
+} from '../index'
+
+const raw = '{"version":1,"title":"old","__proto__":{"enabled":false},"extras":[{"__proto__":0,"":null,"a.b":[],"0":{}}]}'
+
+it('preserves unedited historical fields in tree and flattened document round trips',()=>{
+  const model = buildTreeModel(parseJsonDocument(raw))
+  const title = Array.from(model.values()).find(row=>row.segment==='title')!
+  const changed = updateNodeValue(model,title.id,'new').model
+  const root = rootOf(changed)
+  const rows = Array.from(changed.values()).filter(row=>row.id!==root)
+    .map(row=>row.parentId===root ? {...row,parentId:null} : row)
+  const expected = JSON.parse(raw.replace('"old"','"new"'))
+  expect(JSON.parse(serializeJsonDocument(exportJsonDocument(changed)))).toStrictEqual(expected)
+  expect(restoreJsonDocumentFromFlat({rootType:'object',rows})).toStrictEqual(expected)
+  expect(exportJsonDocument(model)).toStrictEqual(JSON.parse(raw))
+})
+
+it('only fills missing own fields and does not share inserted defaults between documents',()=>{
+  const first = {version:1,options:{enabled:false,limit:0,note:null}}
+  const second = {}
+  const patch = {targetPath:[],entries:{version:2,options:{enabled:true,limit:10,note:'new',extra:[1]},toString:'label'}}
+  expect(applyAutoPopulatePatches(first,[patch])).toBe(true)
+  expect(first).toStrictEqual({version:1,options:{enabled:false,limit:0,note:null,extra:[1]},toString:'label'})
+  patch.entries.options.extra.push(2)
+  expect(applyAutoPopulatePatches(second,[patch])).toBe(true)
+  patch.entries.options.extra.push(3)
+  expect(first.options).toMatchObject({extra:[1]})
+  expect(second).toMatchObject({options:{extra:[1,2]}})
+  expect(applyAutoPopulatePatches(first,[patch])).toBe(false)
+})
+
+it('reserves a name only for an actual sibling',()=>{
+  const model=buildTreeModel({name:'older',other:'newer'})
+  const row=Array.from(model.values()).find(item=>item.segment==='name')!
+  const renamed=renameNodeKey({model,uid:row.id,nextKeyInput:'constructor'}).model
+  expect(exportJsonDocument(renamed)).toStrictEqual({constructor:'older',other:'newer'})
+  const other=Array.from(renamed.values()).find(item=>item.segment==='other')!
+  const unique=renameNodeKey({model:renamed,uid:other.id,nextKeyInput:'constructor'}).model
+  expect(exportJsonDocument(unique)).toStrictEqual({constructor:'older',constructor1:'newer'})
+})
+
+it('rejects an incompatible default before applying any part of the patch set',()=>{
+  const doc={version:1,options:{}}
+  expect(()=>applyAutoPopulatePatches(doc,[
+    {targetPath:[],entries:{label:'new'}},
+    {targetPath:['options'],entries:{limit:Infinity}},
+  ])).toThrow(/limit/)
+  expect(doc).toStrictEqual({version:1,options:{}})
+})
+
+it('rejects ambiguous or unreachable rows instead of dropping historical content',()=>{
+  const row={id:'a',parentId:null,type:'number',value:0,order:0,segment:'limit'} as const
+  const restore=(next:Partial<JsonTreeNode>)=>restoreJsonDocumentFromFlat({
+    rootType:'object',rows:[row,{...row,id:'b',order:1,...next}],
+  })
+  expect(()=>restore({})).toThrow(/limit/)
+  expect(()=>restore({id:'a',segment:'other'})).toThrow(/duplicate.*a/)
+  expect(()=>restore({parentId:'b',type:'object',value:null})).toThrow(/unreachable.*b/)
+  expect(()=>restore({parentId:'a'})).toThrow(/parent.*a/)
+  expect(restoreJsonDocumentFromFlat({rootType:'array',rows:[{...row,segment:0}]})).toStrictEqual([0])
+})

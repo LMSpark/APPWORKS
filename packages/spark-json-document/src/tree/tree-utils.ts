@@ -11,7 +11,7 @@
  */
 
 import type { JsonValue, JsonObject } from '../core/json-types'
-import { isJsonObject, toPrimitive } from '../core/json-types'
+import { defineJsonField, isJsonObject, toPrimitive } from '../core/json-types'
 import type { JsonTreeNode, TreeModel, JsonNodeType, MutationResult } from './tree-types'
 
 // ── UID 生成 ──────────────────────────────────────────────────
@@ -96,7 +96,7 @@ export function collectSiblingKeys(model: TreeModel, parentId: string): JsonObje
   const obj: JsonObject = {}
   for (const c of getChildIds(model, parentId)) {
     const ch = model.get(c)
-    if (ch && typeof ch.segment === 'string') obj[ch.segment] = null
+    if (ch && typeof ch.segment === 'string') defineJsonField(obj, ch.segment, null)
   }
   return obj
 }
@@ -141,7 +141,7 @@ export function toJsonValue(nodes: ReadonlyMap<string, JsonTreeNode>, uid: strin
     const obj: JsonObject = {}
     for (const c of children) {
       const ch = nodes.get(c)
-      if (ch) obj[objectKeyFromSegment(ch.segment)] = toJsonValue(nodes, c)
+      if (ch) defineJsonField(obj, objectKeyFromSegment(ch.segment), toJsonValue(nodes, c))
     }
     return obj
   }
@@ -166,8 +166,8 @@ export function ensureUniqueObjectKey(
 ): string {
   const baseKey = preferred.trim() || 'newKey'
   if (baseKey === currentKey) return baseKey
-  if (!(baseKey in target)) return baseKey
+  if (!Object.hasOwn(target, baseKey)) return baseKey
   let index = 1
-  while (`${baseKey}${index}` in target) index += 1
+  while (Object.hasOwn(target, `${baseKey}${index}`)) index += 1
   return `${baseKey}${index}`
 }

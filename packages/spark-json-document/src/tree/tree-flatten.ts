@@ -10,7 +10,7 @@
  * ═══════════════════════════════════════════════════════════════
  */
 
-import type { JsonValue, JsonObject, JsonDocument } from '../core/json-types'
+import { defineJsonField, type JsonValue, type JsonObject, type JsonDocument } from '../core/json-types'
 import type { JsonTreeNode, FlatJsonTreeDocument } from './tree-types'
 
 /**
@@ -24,6 +24,7 @@ export function restoreJsonDocumentFromFlat(flat: FlatJsonTreeDocument): JsonDoc
   const childrenMap = new Map<string | null, JsonTreeNode[]>()
 
   for (const row of rows) {
+    if (idMap.has(row.id)) throw new Error(`restoreJsonDocumentFromFlat: duplicate id "${row.id}"`)
     idMap.set(row.id, row)
     const siblings = childrenMap.get(row.parentId)
     if (siblings) siblings.push(row)
@@ -40,29 +41,27 @@ export function restoreJsonDocumentFromFlat(flat: FlatJsonTreeDocument): JsonDoc
     siblings.sort((a, b) => a.order - b.order)
   }
 
-  function buildValue(row: JsonTreeNode): JsonValue {
-    const children = childrenMap.get(row.id)
-    if (row.type === 'array') return (children ?? []).map(c => buildValue(c))
-    if (row.type === 'object') {
-      const obj: JsonObject = {}
-      for (const c of children ?? []) {
-        const key = typeof c.segment === 'string' ? c.segment : String(c.segment)
-        obj[key] = buildValue(c)
-      }
-      return obj
+  function buildObject(children: JsonTreeNode[]): JsonObject {
+    const obj: JsonObject = {}
+    for (const child of children) {
+      const key = String(child.segment)
+      if (Object.hasOwn(obj, key)) throw new Error(`restoreJsonDocumentFromFlat: duplicate field "${key}" at row "${child.id}"`)
+      defineJsonField(obj, key, buildValue(child))
     }
+    return obj
+  }
+
+  function buildValue(row: JsonTreeNode): JsonValue {
+    idMap.delete(row.id)
+    const children = childrenMap.get(row.id) ?? []
+    if (row.type === 'array') return children.map(buildValue)
+    if (row.type === 'object') return buildObject(children)
+    if (children.length) throw new Error(`restoreJsonDocumentFromFlat: scalar parent "${row.id}"`)
     return row.value
   }
 
   const roots = childrenMap.get(null) ?? []
-  if (rootType === 'array') {
-    const items: JsonValue[] = roots.map(r => buildValue(r))
-    return items
-  }
-  const obj: JsonObject = {}
-  for (const r of roots) {
-    const key = typeof r.segment === 'string' ? r.segment : String(r.segment)
-    obj[key] = buildValue(r)
-  }
-  return obj
+  const document = rootType === 'array' ? roots.map(buildValue) : buildObject(roots)
+  if (idMap.size) throw new Error(`restoreJsonDocumentFromFlat: unreachable rows ${Array.from(idMap.keys()).join(', ')}`)
+  return document
 }

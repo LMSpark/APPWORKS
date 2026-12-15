@@ -32,9 +32,13 @@
 | --- | --- | --- | --- | --- |
 | [03-04-04-02-01](#03-04-04-02-01) 读取声明 | 有 Schema 规范化和路径解析入口。[schema-standardize.ts 94](../../packages/spark-json-document/src/schema/schema-standardize.ts#L94)、[spark-json-document/index.ts 101](../../packages/spark-json-document/src/index.ts#L101) | 验证复用 | 已核[同标识换版及引用隔离](#验收标准)，外部定义须显式提供 | 固定定义来源和版本，在缺引用与冲突引用时向设计人返回路径 |
 | [03-04-04-02-02](#03-04-04-02-02) 校验业务值 | 校验器编译约束，AI 业务任务实际校验输入。[schema-validator.ts 177](../../packages/spark-json-document/src/schema/schema-validator.ts#L177)、[business-task.ts 183](../../packages/spark-ai/src/agent/business/business-task.ts#L183) | 验证复用 | 已核[嵌套字段与配置装载](#验收标准)，生产交付待验 | 以正式候选复验发布后独立装载及原字段值 |
-| [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 26](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L26) | 补齐功能 | 结构读取未覆盖异版保存时的保留规则 | 由文档维护方约定未知字段处理，保存旧样本后独立读取原值和结构 |
+| [03-04-04-02-03](#03-04-04-02-03) 兼容与往返 | 有解析、树构建和业务文档入口。[spark-json-document/index.ts 58](../../packages/spark-json-document/src/index.ts#L58)、[spark-json-document/index.ts 151](../../packages/spark-json-document/src/index.ts#L151)、[json-data-page.vue 26](../../src/views/features/data-platform/semi-structured/json-data/ui/json-data-page.vue#L26) | 补齐功能 | 已核[旧值保留与独立重开](#验收标准)，正式版本清单待验 | 由发布人逐版核对实际文档、兼容范围及不兼容字段 |
 
 ## 验收标准
+
+2026-12-16 第 624 批（03-04-04-02-03，本地）。[树导出](../../packages/spark-json-document/src/tree/tree-utils.ts#L135)和[平铺还原](../../packages/spark-json-document/src/tree/tree-flatten.ts#L21)按[对象自身字段](../../packages/spark-json-document/src/core/json-types.ts#L49)保留未知键、原类型和容器结构。平铺行标识重复、同一对象键重复、父项缺失、标量带子项或行不可达时拒绝还原。[显式补缺](../../packages/spark-json-document/src/tree/tree-mutation.ts#L225)先核整组默认值并复制，只补缺少的字段，保留旧版本和原有零、false、null。[包内样本](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L7)核版本 1 的文档在候选默认版本 2 下仍保留版本 1。版本号为样本业务字段，不能据此认定正式版本可互换。
+
+[JSON 页面](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L523)用本地文件与目录夹具打开旧样本，实际树控件仅修改标题，上传一次，不写目录。独立页面重新查询原文件后核对版本、空键、数字键、带点键、与内置属性同名的键及嵌套数组。验收限于解析后的 JSON 值，未验证原文字节一致、历史发布版本全集或实服写入。
 
 2026-12-16 第 623 批（03-04-04-02-02，本地）。[校验器](../../packages/spark-json-document/src/schema/schema-validator.ts#L226)沿原值区分数组下标和数字对象键，按[统一路径格式](../../packages/spark-json-document/src/core/json-path.ts#L23)显示字段。[包内用例](../../packages/spark-json-document/src/tests/json-schema-validator.test.ts#L4)覆盖嵌套项、缺失、额外字段、依赖、字段名约束和转义，合法零、false、null 与未提供的可选值保持不变。[AI 动作](../../packages/spark-ai/src/tests/script-runtime/ai-api-script-context.test.ts#L382)拒绝错误字段且不派发，纠正后仅执行一次。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L456)用测试接收方法把通过校验的配置序列化为 rule.json，再由 PageTool 和 PageRuntime 装载并核对原值。该连接只用于测试，未证明生产发布、企业启用或所有配置页都执行 Schema 校验。
 

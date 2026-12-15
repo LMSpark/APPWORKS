@@ -45,6 +45,11 @@ export function isJsonObject(value: unknown): value is JsonObject {
   return isRecord(value)
 }
 
+/** JSON 对象的键一律作为自身可枚举数据字段写入，包括与内置属性同名的历史字段。 */
+export function defineJsonField(target: JsonObject, key: string, value: JsonValue): void {
+  Object.defineProperty(target, key, {value, enumerable:true, configurable:true, writable:true})
+}
+
 /** 将未知值安全收窄为 JsonValue；不符合时返回 null */
 export function asJsonValue(value: unknown): JsonValue | null {
   if (typeof value === 'string' || typeof value === 'boolean' || value === null) return value
@@ -63,7 +68,7 @@ export function asJsonValue(value: unknown): JsonValue | null {
     for (const [k, v] of Object.entries(value)) {
       const narrowed = asJsonValue(v)
       if (narrowed === null && v !== null) return null
-      Object.defineProperty(obj, k, {value:narrowed ?? null, enumerable:true, configurable:true, writable:true})
+      defineJsonField(obj, k, narrowed)
     }
     return obj
   }

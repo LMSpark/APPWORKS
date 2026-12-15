@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百二十四批（03-04-04-02-03，1 批）。** [兼容与往返](plan-tree/03-04-04-02-schema-validation.md#验收标准) main 上批三端回读 af40cb99b87411d12aa5a9b9d90182be8acabddd。改前后根 typecheck、结构化数据包与组件包 typecheck 和 test:run 分别 39、284 例通过，跨层包内 5 例与 JSON 页面 40 例通过。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。生成 ClassModel 后核清单及四份来源分片，verify:class-model 59 例通过。生成报告全仓仍有 9993 条语义缺口。未提交生成物，未跑全仓全量与实服，不改分母。接续 03-04-04-03 同页双入口。
+
 **2026-12-16 第六百二十三批（03-04-04-02-02，1 批）。** [嵌套字段定位](plan-tree/03-04-04-02-schema-validation.md#验收标准) main 上批三端回读 7257431267975d4d649f3f890e7d3f00db1b3afc。改前后根 typecheck、结构化数据包及 AI 包 typecheck 和 test:run 分别 34、334 例通过。宿主 60 例通过，跨层以包内 4 例分别配对 AI 11 例及宿主 51 例。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。生成 ClassModel 后核清单、校验器分片及两个校验入口，verify:class-model 59 例通过。全仓生成报告仍有 9993 条语义缺口。未提交生成物，未跑全仓全量与实服，不改分母。接续 03-04-04-02-03 兼容与往返。
 
 **2026-12-16 第六百二十二批（03-04-04-02-01，1 批）。** [声明来源与引用](plan-tree/03-04-04-02-schema-validation.md#验收标准) main 上批三端回读 91d19d2a2a973933ba1eb4d784aa693d1b339d4f。改前后根 typecheck、结构化数据包及 AI 包 typecheck 和 test:run 分别 30、333 例通过，跨层各 10 例，宿主 59 例通过。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。生成 ClassModel 后核清单和三份来源分片，verify:class-model 59 例通过。生成器报告全仓语义缺口 9993 条，未计为已解决。未提交生成物，未跑全仓全量和实服，不改分母。接续 03-04-04-02-02 校验业务值。

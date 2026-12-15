@@ -519,3 +519,33 @@ it('reads only the JSON directory from the enterprise homepage',async()=>{
   expect(state.http.saves).toEqual([])
  }finally{fetchScenario.mockRestore()}
 })
+
+it('retains the original version and unknown fields after a tree edit and independent reopen',async()=>{
+ const {ElInput}=await import('element-plus')
+ const {VxeTable}=await import('vxe-table')
+ const raw='{"title":"legacy","version":1,"__proto__":{"flag":false},"extra":[{"__proto__":0,"":null,"a.b":[],"0":{}}]}'
+ state.files.set('data.json',raw)
+ const first=await open()
+ await first.choose()
+ const editor=first.wrapper.getComponent(JsonTreeEditor)
+ const table=editor.getComponent(VxeTable)
+ const title=table.props('data')!.find(row=>row.segment==='title')
+ expect(title).toBeDefined()
+ table.vm.$emit('current-row-change',{newValue:title})
+ await flushPromises()
+ const input=editor.findAllComponents(ElInput).find(item=>item.props('modelValue')==='legacy')!
+ expect(input).toBeDefined()
+ input.vm.$emit('update:modelValue','revised')
+ input.vm.$emit('change','revised')
+ await flushPromises()
+ await first.click('保存内容')
+ const expected=JSON.parse(raw.replace('"legacy"','"revised"'))
+ expect(state.uploads).toHaveLength(1)
+ expect(JSON.parse(state.files.get('data.json')!)).toStrictEqual(expected)
+ await first.click('关闭')
+ const reopened=await open()
+ await reopened.choose()
+ expect(documentValue(reopened.wrapper)).toStrictEqual(expected)
+ expect(state.uploads).toHaveLength(1)
+ expect(state.http.saves).toEqual([])
+})

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十三批（02 合并出口，1 批）。** [企业三组交接](plan-tree/02-tenant.md#验收标准) main 上批三端回读及本次源码候选 1475878533cd52ebe2f4eeb38209a9ffdae9d38e。第 561～572 批涉及 15 份源码、12 份测试及夹具。pnpm run test:all 根 877 文件 16778 项，7 包独立 169 文件 2984 项均通过，收集重叠不相加。pnpm run verify、build、verify:dist 均退出 0，保留 AI 模型规范两条警告、薄页待审项及构建分块大小警告。dist 与 generated 的 dts-class-model/manifest.json SHA-256 均为 730ef28c95361b22edeb9c34c4132e2b96c484552f6e2cd6a8952dc6cc5d4134，清单 1865 个不同分片逐一解析并核对字节一致。未验线上 URL、跨企业实服与正式委派，不改分母。接续 03-01 应用登记、配置与生命周期。
+
 **2026-12-15 第五百七十二批（02-03-02，1 批）。** [管理入口原列表](plan-tree/02-03-administration.md#验收标准) main 上批三端回读 a296cce81b98b11ee521eab130269a7d5a8c8a46。列表换绑仍误提交一次，改后阻止并保留草稿，恢复后只提交原企业。改前后 typecheck、修改文件 ESLint、入驻管理及平台路由 259 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02 企业阶段合并回归。
 
 **2026-12-15 第五百七十一批（02-03-01，1 批）。** [脱敏规则核验](plan-tree/02-03-administration.md#验收标准) main 上批三端回读 5646a362a951958f556b28b3436fa58b0e12e161。四项反例改前失败，改后区分原提交确认与目录回读，保存始终一次。改前后 typecheck、修改文件 ESLint、规则及共用弹窗 25 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-03-02 进入平台管理应用。

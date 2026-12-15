@@ -1443,7 +1443,10 @@ describe('tool and shared scenario editing owners',()=>{
       expect(reopened.hasUnresolvedPageAiFiles('orders-page')).toBe(true)
     }else page.actions.value.saveDelivery()
     await vi.waitFor(()=>expect(reopened.statusMessages.value.map(status=>status.text).join('\n')).toContain(
-     unknown?'尚无权威回执':'发布指针已一次切换并读回'))
+     unknown?'尚无权威回执':'原发布指针已按原保存回执读回，本次未提交工作稿'))
+    const messages = reopened.statusMessages.value.map(status=>status.text).join(' ')
+    expect(messages).not.toContain('发布指针已一次切换并读回')
+    expect(messages.includes('应用 homepage · 节点 orders-page-node · 页面 orders-page · 版本 r=1;s=1;t=1;m=1')).toBe(!unknown)
     expect(newSave).not.toHaveBeenCalled()
     expect(files).not.toHaveBeenCalled()
     expect(readback).toHaveBeenCalledTimes(unknown?0:1)

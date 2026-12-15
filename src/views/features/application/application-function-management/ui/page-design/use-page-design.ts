@@ -424,7 +424,7 @@ export function usePageDesign(state: DevState) {
       }
     }
     let comparisons: ReturnType<typeof comparePageAiPublication> = []
-    const finishPublication = async () => {
+    const finishPublication = async (result: 'published' | 'verified' | 'unchanged') => {
       assertTarget()
       const readbackVersions = String(current.value('VersionId') ?? '').trim()
       const readback = ProjectModel.parsePageToolPublicationVersions(readbackVersions)
@@ -437,7 +437,7 @@ export function usePageDesign(state: DevState) {
       try {state.refreshBlueprintTreeProjection()} catch (error) {
         state.addStatus(`发布已确认，蓝图树刷新失败：${String(error)}`, 'warning')
       }
-      state.addStatus('工具、场景与发布 manifest 快照均已确认，发布指针已一次切换并读回', 'success')
+      state.addStatus(`${publicationOutcome[result]} · 应用 ${projectId} · 节点 ${nodeId} · 页面 ${pageId} · 版本 ${readbackVersions}`, 'success')
       for (const item of comparisons) state.addStatus(item.text, item.changed ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {
         state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
@@ -475,7 +475,7 @@ export function usePageDesign(state: DevState) {
       if (pointer !== undefined) {
         expectedVersionId = pointer
         await current.rereadSelectedNode()
-        await finishPublication()
+        await finishPublication('verified')
         return
       }
       if (verifyOnly) {
@@ -833,7 +833,7 @@ export function usePageDesign(state: DevState) {
       if(originalVersionId===nextVersionId){
         assertNewPublicationReady()
         assertTarget()
-        await finishPublication()
+        await finishPublication('unchanged')
         return
       }
       await validateNewPublication()
@@ -878,7 +878,7 @@ export function usePageDesign(state: DevState) {
               await journal.resume(async () => {
                 if (!isCurrentScope(captured) || lowcodeApi.readRequestScope().token !== scopeToken) throw new Error('原发布核验目标已变化')
                 await current.saveSelectedNode(progress)
-                await finishPublication()
+                await finishPublication('published')
               })
             } catch (cause) {
               state.addStatus(`发布指针仍待核验：${String(cause)}`, 'error')
@@ -892,7 +892,7 @@ export function usePageDesign(state: DevState) {
         try {assertTarget(true);current.cancel()} catch { /* 保留当前编辑或未知回执 */ }
         throw error
       }
-      await finishPublication()
+      await finishPublication('published')
     } catch (error) {
       state.addStatus(`交付保存失败: ${String(error)}；已确认快照：${written.join('、') || '无'}；已确认发布引用：${confirmed.join('、') || '无'}；已尝试快照：${attemptedSnapshots.join('、') || '无'}；已尝试发布引用：${attemptedReferences.join('、') || '无'}。未确认的请求须核查远端结果`, 'error')
     }
@@ -928,3 +928,10 @@ export function usePageDesign(state: DevState) {
     canSaveDelivery,
   }
 }
+
+/** 只陈述本次核验范围，原回执恢复不代表当前工作稿已发布。 */
+const publicationOutcome = {
+  published: '工具、场景与发布 manifest 快照均已确认，发布指针已一次切换并读回',
+  verified: '原发布指针已按原保存回执读回，本次未提交工作稿',
+  unchanged: '发布版本未变，本次未写入发布指针',
+} as const

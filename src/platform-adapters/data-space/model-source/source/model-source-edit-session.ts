@@ -4,7 +4,7 @@
  * 边界：正式记录归原DataView；删除须检查引用，来源合同变化须明确确认并校验最终模型。
  * AI用途：替换来源和同步当前字段前先预览，明确决定是否随目标变化清空旧过滤条件。
  */
-import {RequestState, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceSourceCatalog} from '../source-catalog'
 import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyDataSpaceDefinitionCapture,
   type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
@@ -498,7 +498,7 @@ function modelSourceEditAssertCapture(host: ModelSourceEditHost, batch: DataSpac
   if (!host.flow.captureBaseline || host.flow.capture !== batch) throw new Error('缺少来源替换原始保存捕获，不能核验或清理本地修改')
   for (const target of batch.targets) {
     const view = target.view
-    if (host.dataSet.getView(target.tableName, target.viewId) !== view || view.destroyed || JSON.stringify(view.queryContext) !== target.queryContext) {
+    if (host.dataSet.getView(target.tableName, target.viewId) !== view || view.destroyed || queryContextIdentity(view.queryContext) !== target.queryContext) {
       throw new Error('原来源批次视图或查询上下文已变化，未知结果仍保留')
     }
     if (view.mutating || [RequestState.Preparing, RequestState.Loading].includes(view.requestState)) throw new Error('原来源批次仍在操作，不能核验或清理')

@@ -4,7 +4,7 @@
  * 边界：原DataView持有正式数据与权限；局部表头只承载未确认输入，不重置已有字段属性。
  * AI用途：调整数组表头时核对成员与正式引用差异，结果未知时按原批核验。
  */
-import {RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceArrayConfiguration} from './array-configuration'
 import {LowcodeDataSpaceFieldOutput} from '../field/field-output'
@@ -544,7 +544,7 @@ function arrayAssertCaptureCheckpoint(host: ArraySessionHost, checkpoint: ArrayC
   arrayAssertOwner(host)
   for(const {target,signature} of checkpoint.signatures) {
     if(host.dataSet.getView(target.tableName,target.viewId)!==target.view||target.view.destroyed
-      ||JSON.stringify(target.view.queryContext)!==target.queryContext)throw new Error(`${phase}期间原数组视图或查询上下文已变化；核验状态仍保留`)
+      ||queryContextIdentity(target.view.queryContext)!==target.queryContext)throw new Error(`${phase}期间原数组视图或查询上下文已变化；核验状态仍保留`)
     const pending=target.ids.some(id=>target.view.hasEditingChanges(id)||target.view.dirtyTracking.hasPendingChanges(id))
     if(checkpoint.editedViews.has(target.view)||pending&&definitionTargetDraftSignature(target.view,target.ids)!==signature) {
       throw new Error(`${phase}期间原数组目标出现新草稿或应用修改；保留修改，核验状态仍保留`)

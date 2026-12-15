@@ -4,7 +4,7 @@
  * 边界：只提交本次创建范围，来源定义与业务数据分离。
  * AI用途：选定来源后先核验输出和入参，再给候选分配注册名，未知回执按原提交恢复。
  */
-import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader as SourceReader} from '../source-catalog'
 import {LowcodeDataSpaceArrayDraft, type ArrayDefinition} from '../array/array-draft'
 import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember} from './model-fork-definition'
@@ -438,7 +438,7 @@ function assertCaptureOwner(host: ModelCreateHost, batch: DataSpaceDefinitionCap
   assertOwner(host)
   for (const target of batch.targets) {
     if (host.dataSet.getView(target.tableName, target.viewId) !== target.view || target.view.destroyed
-      || JSON.stringify(target.view.queryContext) !== target.queryContext) throw new Error('新增原保存目标视图或查询范围已变化；未知结果仍保留')
+      || queryContextIdentity(target.view.queryContext) !== target.queryContext) throw new Error('新增原保存目标视图或查询范围已变化；未知结果仍保留')
     if (target.view.mutating || target.view.requestState === RequestState.Loading) throw new Error('新增原保存目标仍在操作；未修改本地状态')
   }
 }

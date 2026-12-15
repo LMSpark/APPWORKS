@@ -4,7 +4,7 @@
  * 边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。
  * AI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。
  */
-import {RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceViewState} from '../view-design/view-design'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {DataColumn} from '@spark-appworks/spark-data'
@@ -120,7 +120,7 @@ export class DataSpaceDefinitionSave {
         if (!view || view.destroyed) throw new Error('定义批次原视图已失效，不能派发')
         const ids = [...target.ids], createdCount = ids.filter(id => view.dirtyTracking.isPendingCreate(id)).length
         const deletedCount = ids.filter(id => view.dirtyTracking.isPendingDelete(id)).length
-        return {...target, ids, view, queryContext: JSON.stringify(view.queryContext), createdCount, deletedCount,
+        return {...target, ids, view, queryContext: queryContextIdentity(view.queryContext), createdCount, deletedCount,
           savedCount: ids.length - createdCount - deletedCount}
       })
       const batch: DataSpaceDefinitionCaptureBatch = {targets: capture, verified: false}
@@ -165,7 +165,7 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
   const assertOriginalViews = () => {
     for (const target of capture) {
       const current = dataSet.getView(target.tableName, target.viewId)
-      if (current !== target.view || current.destroyed || JSON.stringify(current.queryContext) !== target.queryContext) {
+      if (current !== target.view || current.destroyed || queryContextIdentity(current.queryContext) !== target.queryContext) {
         throw new Error('原定义批次视图或查询上下文已变化，未知结果仍保留')
       }
     }

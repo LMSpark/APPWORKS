@@ -4,7 +4,7 @@
  * 边界：草稿归 DataView；流程状态由会话持有的 flow 记录。
  * AI用途：编辑参数声明时保留最近确认的原文，明确传入的比较值优先于默认基线。
  */
-import {RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, withQueryView, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import type {DesignSessionCommandGate} from '../model-source/data-space-definition-save'
 
@@ -42,7 +42,7 @@ function createInputParameterEditHost(input: InputParameterEditHostConstruction)
   const {view, targetId, assertCurrent, baseline} = input
   if (!view.dataSet) throw new Error('DATA_SPACE_INPUT_PARAMETERS_CONTEXT: 缺少正式数据空间')
   return {view, targetId, dataSet: view.dataSet, assertCurrent,
-    flow: {verificationRequired: false, inFlight: false, queryContext: JSON.stringify(view.queryContext), baseline}}
+    flow: {verificationRequired: false, inFlight: false, queryContext: queryContextIdentity(view.queryContext), baseline}}
 }
 
 function expectedOf(host: InputParameterEditHost, input: InputParameterCommand): unknown {
@@ -72,7 +72,7 @@ function assertOwner(host: InputParameterEditHost): void {
   if (dataSet.destroyed || view.dataSet !== dataSet
     || dataSet.getView(view.tableName, view.viewId) !== view
     || view.dataTable?.modelBinding?.modelName !== 'Base_DataSet'
-    || JSON.stringify(view.queryContext) !== flow.queryContext
+    || queryContextIdentity(view.queryContext) !== flow.queryContext
     || (Object.hasOwn(view.queryContext, 'dataSpaceId') && view.queryContext['dataSpaceId'] !== targetId)) {
     throw new Error('DATA_SPACE_INPUT_PARAMETERS_CONTEXT: 参数声明查询 owner 或目标已变化')
   }

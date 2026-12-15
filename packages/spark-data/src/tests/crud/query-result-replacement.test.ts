@@ -1,4 +1,5 @@
 import {afterEach,describe,expect,it} from 'vitest'
+import {queryContextIdentity} from '../../data-view/data-view-query-replacement'
 import {DataSet} from '../../dataset/dataset'
 import type {DataView} from '../../data-view/data-view'
 
@@ -71,4 +72,12 @@ describe('query result replacement preserves native inputs',()=>{
   await expect(pending).resolves.toMatchObject({success:true})
   expect(view.rows[0]?.['text']).toBe('remote')
  })
+})
+
+it('distinguishes query values without treating key order as a new source', () => {
+  const contexts = [{}, ...[undefined, null, '', false, 0, '0', [undefined], [null], Array(1)].map(source => ({source}))]
+  expect(new Set(contexts.map(queryContextIdentity)).size).toBe(contexts.length)
+  expect(queryContextIdentity({scope:'A', options:{active:false, limit:0}}))
+    .toBe(queryContextIdentity({options:{limit:0, active:false}, scope:'A'}))
+  expect(queryContextIdentity({scope:'A', key:'K'})).not.toBe(queryContextIdentity({scope:'B', key:'K'}))
 })

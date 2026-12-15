@@ -5,7 +5,7 @@
  * AI用途：从改名预览核对定义、工具引用和配置差异，避免配置续办时重交已确认的模型变更。
  */
 import type {ModelChangeStatus} from '../model-source-shared'
-import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -290,7 +290,7 @@ export async function modelRenameVerify(host: ModelRenameHost, options: Readonly
   if (!batch) throw new Error('缺少模型改名原始SPARK捕获；不能推断提交结果')
   for (const target of batch.targets) {
     const view = host.dataSet.getView(target.tableName, target.viewId)
-    if (view !== target.view || view.destroyed || JSON.stringify(view.queryContext) !== target.queryContext) throw new Error('原改名目标视图或查询上下文已变化；未知结果仍保留')
+    if (view !== target.view || view.destroyed || queryContextIdentity(view.queryContext) !== target.queryContext) throw new Error('原改名目标视图或查询上下文已变化；未知结果仍保留')
     if (view.mutating || view.requestState === RequestState.Loading) throw new Error('原改名目标视图正忙；未修改任何本地状态')
   }
   if (batch.resolution === 'not-applied' && host.flow.captureSignatures?.some(item => definitionTargetDraftSignature(item.view, item.ids) !== item.signature)) {
@@ -375,7 +375,7 @@ export function modelRenameAbandonNotApplied(host: ModelRenameHost): void {
   assertOwner(host)
   for (const target of batch.targets) {
     if (host.dataSet.getView(target.tableName, target.viewId) !== target.view || target.view.destroyed
-      || JSON.stringify(target.view.queryContext) !== target.queryContext || target.view.mutating || target.view.requestState === RequestState.Loading
+      || queryContextIdentity(target.view.queryContext) !== target.queryContext || target.view.mutating || target.view.requestState === RequestState.Loading
       || target.view.hasUnconfirmedSave) throw new Error('原改名目标或查询状态已变化；未放弃任何改名意图')
   }
   for (const target of batch.targets) {target.view.discardPendingChanges([...target.ids]); target.view.discardEditingRows([...target.ids])}

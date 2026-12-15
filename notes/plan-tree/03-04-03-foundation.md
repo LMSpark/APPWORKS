@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 616 批（03-04-03-01，本地）。[数据包现有查询标识](../../packages/spark-data/src/index.ts#L118)供[定义批次](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L123)和[输入参数会话](../../src/platform-adapters/data-space/input-parameters/input-parameter-session.ts#L45)在内存中比较原查询范围，不写入请求或持久化记录，不替代资源身份。查询属性仅换顺序允许核验。缺失与显式 undefined、null、零、false 均区分。[包内对照](../../packages/spark-data/src/tests/crud/query-result-replacement.test.ts#L77)覆盖同键不同范围及数组空位。[设计客户端](../../tests/runtime/page/structured-config/design-clients.test.ts#L346)核未确认写入在范围变化时不进入再次核验，原范围重排后可确认未生效，均只派发一次。未证明实服分项结果。
+
 供给核对见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)），接收复验见[事件与动作配置](04-03-actions.md#04-03-01)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p01)分别留证。
 
 页面可定位每个目标的结果及原操作。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

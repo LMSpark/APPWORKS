@@ -1,4 +1,4 @@
-import {DataSet, type DataRow} from '@spark-appworks/spark-data'
+import {DataSet, queryContextIdentity, type DataRow} from '@spark-appworks/spark-data'
 import {createStagedDesignExecutor, parseJsonObject} from '@/platform-adapters/resources/repository/staged-design-file-view'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import { LogicViewDesignClient } from '@/platform-adapters/api'
@@ -314,7 +314,7 @@ it.each(['stable','before-second','after-first'])('rechecks both named views dur
   const batch: DataSpaceDefinitionCaptureBatch = {
     targets: [view, detail].map(item => ({
       tableName: 'Design', viewId: item.viewId, ids: ['A'], view: item,
-      queryContext: JSON.stringify(item.queryContext), createdCount: 0, savedCount: 1, deletedCount: 0,
+      queryContext: queryContextIdentity(item.queryContext), createdCount: 0, savedCount: 1, deletedCount: 0,
     })),
     receiptInvalid: true, verified: false,
   }
@@ -341,4 +341,31 @@ it.each(['stable','before-second','after-first'])('rechecks both named views dur
   }
   expect(request).toHaveBeenCalledTimes(mode === 'before-second' ? 0 : 1)
   expect(persist).not.toHaveBeenCalled()
+})
+
+it.each(['missing','reordered','null','zero','false'])('keeps the original definition query during verification (%s)', async mode => {
+  const {dataSet, view, persist} = await open()
+  view.queryContext = {targetId:'A', options:{active:false, limit:0, note:null}}
+  await view.refresh()
+  persist.mockResolvedValue(undefined)
+  await view.editRowById('A',{content:'pending'})
+  let batch:DataSpaceDefinitionCaptureBatch|undefined
+  await expect(DataSpaceDefinitionSave.run([{dataSet,targetId:'A',modelId:'A',
+    prepare:async()=>{},apply:async()=>{},check:()=>{},
+    targets:()=>[{tableName:'Design',viewId:'default',ids:['A']}],
+    dispatched:value=>{batch=value},confirm:async()=>{},failed:()=>{},
+  }])).rejects.toThrow('DESIGN_SAVE_UNCONFIRMED')
+  if (!batch) throw Error('缺少原定义批次')
+  if (mode === 'reordered') view.queryContext = {options:{note:null,limit:0,active:false}, targetId:'A'}
+  else view.queryContext = {...view.queryContext, source:({missing:undefined,null:null,zero:0,false:false})[mode]}
+  const verify = vi.spyOn(dataSet,'saveChanges')
+  if (mode === 'reordered') {
+    await expect(verifyDataSpaceDefinitionCapture(dataSet,batch)).resolves.toBe('not-applied')
+    expect(verify).toHaveBeenCalledOnce()
+  } else {
+    await expect(verifyDataSpaceDefinitionCapture(dataSet,batch)).rejects.toThrow('查询上下文已变化')
+    expect(verify).not.toHaveBeenCalled()
+    expect(batch.verified).toBe(false)
+  }
+  expect(persist).toHaveBeenCalledOnce()
 })

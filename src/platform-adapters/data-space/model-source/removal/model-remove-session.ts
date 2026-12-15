@@ -5,7 +5,7 @@
  * AI用途：删除模型前逐项核对所属字段和直接关系，分别跟踪提交结果与配置接续。
  */
 import type {ModelChangeStatus} from '../model-source-shared'
-import {RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, RequestState, resolveDataSetCommandStatus, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import * as SparkData from '@spark-appworks/spark-data'
 import {ScenarioDefinitionRecords, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -342,7 +342,7 @@ export async function modelRemoveVerify(host: ModelRemoveHost): Promise<boolean>
   }
   for (const target of capture.targets) {
     if (host.dataSet.getView(target.tableName, target.viewId) !== target.view || target.view.destroyed
-      || JSON.stringify(target.view.queryContext) !== target.queryContext) throw new Error('原删除批次视图或查询上下文已变化；未知结果仍保留')
+      || queryContextIdentity(target.view.queryContext) !== target.queryContext) throw new Error('原删除批次视图或查询上下文已变化；未知结果仍保留')
   }
   const priorNotApplied = capture.resolution === 'not-applied' ? host.flow.recoverySignatures : undefined
   const targetSignatures = priorNotApplied?.targets ?? capture.targets.map(target => [target.view, target.ids, definitionTargetDraftSignature(target.view, target.ids)] as const)
@@ -363,7 +363,7 @@ export async function modelRemoveVerify(host: ModelRemoveHost): Promise<boolean>
     assertRemovalDraftSignatures(unrelatedSignatures, '原删除批次核验期间出现非目标草稿或native delta；修改已保留')
     for (const target of capture.targets) {
       if (host.dataSet.getView(target.tableName, target.viewId) !== target.view || target.view.destroyed
-        || JSON.stringify(target.view.queryContext) !== target.queryContext) throw new Error('原删除批次视图或查询上下文已变化；未知结果仍保留')
+        || queryContextIdentity(target.view.queryContext) !== target.queryContext) throw new Error('原删除批次视图或查询上下文已变化；未知结果仍保留')
     }
     if (nativeResolution === 'not-applied') {
       if (targetSignatures.some(([view, ids, signature]) => definitionTargetDraftSignature(view, ids) !== signature)) throw new Error('SPARK 核验期间原删除目标出现新草稿；保留修改并重新核验')
@@ -409,7 +409,7 @@ export async function modelRemoveDiscardNotApplied(host: ModelRemoveHost): Promi
   assertNoRemovalUnconfirmedCaptures(host)
   for (const target of capture.targets) {
     if (host.dataSet.getView(target.tableName, target.viewId) !== target.view || target.view.destroyed
-      || JSON.stringify(target.view.queryContext) !== target.queryContext) throw new Error('原删除目标或查询上下文已变化；保留删除状态')
+      || queryContextIdentity(target.view.queryContext) !== target.queryContext) throw new Error('原删除目标或查询上下文已变化；保留删除状态')
     if (target.view.mutating || target.view.requestState === RequestState.Loading) {
       throw new Error(`原删除目标视图正忙，未放弃任何删除意图：${target.tableName}@${target.viewId}`)
     }

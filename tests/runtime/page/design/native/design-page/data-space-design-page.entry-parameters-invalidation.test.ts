@@ -473,10 +473,10 @@ describe('native data-space design entry', () => {
     wrapper.unmount()
   })
 
-  it('rejects parameter commands after the session owner query context changes', async () => {
+  it.each(['other','presence'])('rejects parameter commands after the session owner query context changes (%s)', async mode => {
     const f = fixture({missing: true}), {wrapper} = await page('?scenarioId=A', true)
     const session = f.sessions[0]!, view = session.metadataDataSet.getView('Base_DataSet', 'default')!
-    view.queryContext = {dataSpaceId: 'OTHER'}
+    view.queryContext = mode === 'other' ? {dataSpaceId: 'OTHER'} : {...view.queryContext, source:undefined}
 
     expect(() => session.stageInputParameters({expectedValue: view.rows[0]?.['inputParams'], value: []}))
       .toThrow(/DATA_SPACE_INPUT_PARAMETERS_CONTEXT/)

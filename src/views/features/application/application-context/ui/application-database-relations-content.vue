@@ -97,7 +97,7 @@ const receiptBatch = computed(() => {
 const toolbar = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '添加', buttonType: 'primary', disabled: writeBlocked.value, onClick: openChoose}},
   {type: 'r-button', props: {label: '删除', buttonType: 'danger', onClick: remove,
-    disabled: writeBlocked.value || Number(current.value?.['isRef']) !== 1}},
+    disabled: writeBlocked.value || !isDatabaseReference(current.value?.['isRef'])}},
 ]}))
 
 let stops: (() => void)[] = []
@@ -217,7 +217,7 @@ async function readRelation(relations: DataView, target: RelationSubmission) {
   if (databaseId !== undefined) {
     const [row] = readback.rows
     if (!row || readback.getPkKey(row) !== relationId || row[readback.primaryKey] !== relationId
-      || row['sysid'] !== sysid || row['type'] !== 'database' || row['conid'] !== databaseId || Number(row['isRef']) !== 1) {
+      || row['sysid'] !== sysid || row['type'] !== 'database' || row['conid'] !== databaseId || !isDatabaseReference(row['isRef'])) {
       throw new Error('回读与原应用或数据库关联不一致')
     }
     const assertRow = readback.captureReadRow(row, [readback.primaryKey, 'sysid', 'type', 'conid', 'isRef'])
@@ -322,7 +322,7 @@ async function remove(): Promise<void> {
   const relations = view(relationKey), row = relations.currentRow, sysid = props.sysid
   const id = row ? relations.getPkKey(row) : undefined
   if (writeBlocked.value || !row || id === undefined) return
-  if (row['sysid'] !== sysid || row['type'] !== 'database' || Number(row['isRef']) !== 1) {
+  if (row['sysid'] !== sysid || row['type'] !== 'database' || !isDatabaseReference(row['isRef'])) {
     message.value = '只能解除当前应用的引用数据库'
     return
   }
@@ -349,7 +349,7 @@ async function remove(): Promise<void> {
     if (await relations.removeRow(id) !== true) throw Error('原关联未能暂存删除')
     const snapshot = relations.dirtyTracking.getPendingDeleteSnapshot(id)
     if (!snapshot || snapshot['sysid'] !== sysid || snapshot['conid'] !== databaseId
-      || snapshot['type'] !== 'database' || Number(snapshot['isRef']) !== 1) throw Error('原关联删除目标已变化')
+      || snapshot['type'] !== 'database' || !isDatabaseReference(snapshot['isRef'])) throw Error('原关联删除目标已变化')
     const assertRemoval = () => {
       checked.assertRow()
       if (!isCurrentTarget(relations, sysid) || relations.dirtyTracking.getPendingDeleteSnapshot(id) !== snapshot
@@ -371,6 +371,11 @@ async function remove(): Promise<void> {
     busy.value = false
     revision.value++
   }
+}
+
+/** 只有明确的引用标记允许解除关联，禁止将其他值转换成 1。 */
+function isDatabaseReference(value: unknown): boolean {
+  return value === 1 || value === '1'
 }
 </script>
 

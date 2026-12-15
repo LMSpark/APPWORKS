@@ -235,7 +235,7 @@ describe('application database pickers through original routes', () => {
     },
   )
 
-  it.each(['changed-database', 'became-default', 'revoked-delete', 'expired-proof', 'lost-receipt', 'changed-row', 'unchanged'])(
+  it.each(['changed-database', 'became-default', 'invalid-flag', 'text-flag', 'revoked-delete', 'expired-proof', 'lost-receipt', 'changed-row', 'unchanged'])(
     'rechecks the original database reference before removal (%s)', async mode => {
       const table = 'Base_AppAndSource_Relation'
       const reference = {rowid: 'REF-X', sysid: 'APP-1', type: 'database', conid: 'DATABASE-2', conName: '同名库', isRef: 1}
@@ -260,6 +260,8 @@ describe('application database pickers through original routes', () => {
       confirmBox.mockImplementationOnce(async () => {
         if (mode === 'changed-database') reference.conid = 'DATABASE-3'
         if (mode === 'became-default') reference.isRef = 0
+        if (mode === 'invalid-flag') Object.assign(reference, {isRef: '1e0'})
+        if (mode === 'text-flag') Object.assign(reference, {isRef: '1'})
         if (mode === 'revoked-delete') http.denyDelete.add(table)
         if (mode === 'lost-receipt') http.failAfterWrite = true
         if (mode === 'changed-row') target.setCurrentRow(other)
@@ -275,7 +277,7 @@ describe('application database pickers through original routes', () => {
         expect(http.saves).toHaveLength(1)
         return
       }
-      if (mode === 'unchanged') {
+      if (mode === 'unchanged' || mode === 'text-flag') {
         expect(http.saves).toEqual([{table, added: [], changed: [], deleted: [expect.objectContaining({rowid: 'REF-X'})]}])
         expect(bodyText()).toContain('删除成功')
         return

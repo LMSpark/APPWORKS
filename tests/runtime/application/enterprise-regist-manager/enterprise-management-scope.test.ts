@@ -1,0 +1,62 @@
+import {flushPromises} from '@vue/test-utils'
+import {expect, it, vi} from 'vitest'
+import {clickDialogAction, mountEnterpriseWorkspace, scenarioId} from './enterprise-regist-manager-page.fixture'
+
+const configKey = `${scenarioId}@Base_Enterprise_Info@currentEnterprise`
+const internalKey = `${scenarioId}@Base_Enterprise_Info@tenantEnterprise`
+const candidateKey = `${scenarioId}@Base_AppSystemList@enterpriseApplications`
+const eligibilityKey = `${scenarioId}@Base_AppSystemList@availableDefaultApplication`
+
+it.each(['内部配置', '资格视图', '读取期间换绑'] as const)('管理目标不得复用其他视图：%s', async mode => {
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  const resolve = runtime.resolveView.bind(runtime)
+  const internal = resolve(internalKey)!
+  internal.queryContext = {enterpriseId: 'E-FIRST'}
+  await internal.refresh()
+  const original = internal.captureReadResult()
+  const eligibility = resolve(eligibilityKey)!
+  const previous = {...eligibility.queryContext}
+  const start = backend.reads.length
+  let switched = mode !== '读取期间换绑'
+  backend.beforeDefinitionRead = async () => {switched = true}
+  const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => {
+    if (switched && mode !== '资格视图' && key === configKey) return internal
+    if (mode === '资格视图' && key === candidateKey) return eligibility
+    return resolve(key)
+  })
+  const configure = row.findAll('button').find(item => item.text() === '配置')!
+  await configure.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).not.toContain('企业配置 - 乙企业')
+  expect(document.body.textContent).toContain('企业配置无法打开')
+  if (mode !== '读取期间换绑') expect(backend.reads).toHaveLength(start)
+  expect(eligibility.queryContext).toEqual(previous)
+  expect(internal.queryContext['enterpriseId']).toBe('E-FIRST')
+  expect(original).not.toThrow()
+  binding.mockRestore()
+  await configure.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain('企业配置 - 乙企业')
+  expect(resolve(configKey)?.rows.map(item => item['rowid'])).toEqual(['E-SECOND'])
+  expect(resolve(candidateKey)?.rows.map(item => item['rowid'])).toEqual(['APP-SECOND'])
+  expect(original).not.toThrow()
+  expect(backend.saves).toEqual([])
+})
+
+it('打开后候选视图换绑时不提交原配置，也不改写替代视图', async () => {
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')
+  await flushPromises()
+  const resolve = runtime.resolveView.bind(runtime)
+  const config = resolve(configKey)!
+  const replacement = resolve(eligibilityKey)!
+  const previous = {...replacement.queryContext}
+  config.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
+  const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key => key === candidateKey ? replacement : resolve(key))
+  try {
+    await clickDialogAction('保存配置')
+    expect(document.body.textContent).toContain('受管企业配置或应用候选视图绑定已变化')
+    expect(backend.saves).toEqual([])
+    expect(replacement.queryContext).toEqual(previous)
+  } finally {binding.mockRestore()}
+})

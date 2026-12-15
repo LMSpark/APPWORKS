@@ -30,7 +30,7 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, toRaw} from 'vue'
-import {buildDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
+import {buildDataViewKey, resolveDataViewKey, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkComponent, consumeRequiredPageService, type RFilterProps} from '@spark-appworks/spark-component'
 
 const {sparkConsume} = useSparkComponent({type: 'enterprise-regist-manager-page'})
@@ -122,14 +122,15 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
     const shortName = kind === 'auth' ? readShortName(row) : ''
     const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])
+    let assertConfig: (() => void) | undefined
     const assertEntry = () => {
       if (listView.value !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+      assertConfig?.()
       try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
     }
     if (kind === 'config') {
-      await prepareConfig(recordId).finally(() => {
-        if (intent === dialogIntent) assertEntry()
-      })
+      try {assertConfig = await prepareConfig(recordId)}
+      finally {if (intent === dialogIntent) assertEntry()}
     }
     if (intent !== dialogIntent) return
     dialog.value = {kind, recordId, shortName, title, assertEntry}
@@ -143,15 +144,27 @@ function readShortName(row: DataRow): string {
   return shortName
 }
 /** 正式配置原行和自有应用候选使用所选企业同一个原键。 */
-async function prepareConfig(recordId: string): Promise<void> {
+async function prepareConfig(recordId: string): Promise<() => void> {
   const current = session.runtime
   const config = current?.resolveView(configKey), applications = current?.resolveView(applicationKey)
   if (!current || !config || !applications) throw new Error('入驻管理缺少企业配置视图')
+  // 受管企业和运行租户共用正式模型，写入目标前核对本实例的两个管理视图。
+  const dataSet = current.getDataSet(scenarioId)
+  const assertBindings = () => {
+    if (!dataSet || !session.isCurrent(current) || current.getDataSet(scenarioId) !== dataSet
+      || config.viewId !== 'currentEnterprise' || applications.viewId !== 'enterpriseApplications'
+      || resolveDataViewKey(configKey, dataSet) !== config || resolveDataViewKey(applicationKey, dataSet) !== applications
+      || current.resolveView(configKey) !== config || current.resolveView(applicationKey) !== applications) {
+      throw Error('受管企业配置或应用候选视图绑定已变化')
+    }
+  }
+  assertBindings()
   if (config.hasEditingChanges() || config.dirtyTracking.hasPendingChanges() || config.hasUnconfirmedSave) throw new Error('上一次企业配置尚未保存或取消')
   config.queryContext = {...config.queryContext, enterpriseId: recordId}
   applications.queryContext = {...applications.queryContext, enterpriseId: recordId}
   await Promise.all([config.refresh(), applications.refresh()])
-  if (!session.isCurrent(current) || config.queryContext['enterpriseId'] !== recordId
+  assertBindings()
+  if (config.queryContext['enterpriseId'] !== recordId
     || applications.queryContext['enterpriseId'] !== recordId) throw new Error('企业配置读取目标已变化')
   const failed = [config, applications].find(view => view.loadingError)
   if (failed?.loadingError) throw failed.loadingError
@@ -159,6 +172,7 @@ async function prepareConfig(recordId: string): Promise<void> {
   if (!row) throw new Error('未读取到唯一的企业配置记录')
   config.captureReadRow(row, ['rowid'])()
   assertEnterpriseCandidates(applications, recordId)
+  return assertBindings
 }
 function closeDialog(): void {
   dialogIntent++

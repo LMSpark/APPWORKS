@@ -11,7 +11,11 @@ import { loadLowcodeRuntimeScenario, readLowcodeExecutionProject } from '../data
 import { lowcodeApi } from '../lowcode-http'
 import { readPageToolFileText } from './page-tool-file-operations'
 
-export async function readLowcodePageFiles(commands: readonly ProjectModel.PageFileReadCommand[]): Promise<string[]> {
+export async function readLowcodePageFiles(input: readonly ProjectModel.PageFileReadCommand[]): Promise<string[]> {
+  // 场景装配会让出执行权，校验和派发必须沿用同一组文件身份及原顺序。
+  const commands = input.map(({projectId, pageId, fileName, versionId}) => ({
+    projectId, pageId, fileName, ...(versionId === undefined ? {} : {versionId}),
+  }))
   const first = commands[0]
   if (!first) return []
   const execution = readLowcodeExecutionProject()

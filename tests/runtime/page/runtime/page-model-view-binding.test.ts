@@ -168,6 +168,39 @@ class ModelHttp extends HttpClientBase {
   }
 }
 
+function installToolScenario(assembler: LowcodeDataSpaceAssembler): void {
+  vi.spyOn(lowcodeApi, 'readRequestScope').mockReturnValue({token: 'SCOPE', headers: {'X-AppId': 'APP'}})
+  vi.spyOn(scenarioRuntime, 'loadLowcodeRuntimeScenario').mockImplementation(async ({projectId, scenarioId}) => {
+    expect([projectId, scenarioId]).toEqual(['APP', blueprintConfig.scenarioId])
+    const workspace = new ProjectWorkspace({projectId, blueprint: {}})
+    return assembler.assemble({
+      config: new ScenarioViewConfig(scenarioId, JSON.stringify({scenarioId, tables: {ProjectToolFile: blueprintConfig.tables.ProjectToolFile}})),
+      space: {dataSpaceId: scenarioId, name: 'Blueprint'}, models: [], relations: [],
+      fileExecutors: {ProjectToolFile: createPageToolFileResourceExecutor({appId: projectId, workspace, assertCurrent: () => {}})},
+    }).dataSet
+  })
+}
+
+it('装配期间复用批读数组不改变原工具、三文件版本或结果顺序', async () => {
+  const http = new ModelHttp()
+  const owner = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})})
+  installToolScenario(new LowcodeDataSpaceAssembler(owner, http))
+  const working = vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue('working')
+  const snapshots = vi.spyOn(lowcodeApi.design, 'readFileBytes').mockImplementation(async locator =>
+    new TextEncoder().encode(`${locator.customPath}/${locator.fileName}`))
+  const files = ['rule.json', 'script.js', 'style.css'] as const
+  const commands = files.map(fileName => ({fileName, projectId: 'APP', pageId: 'orders-tool',
+    versionId: 'rule=2;script=3;style=4;manifest=6'}))
+  const pending = readLowcodePageFiles(commands)
+  commands[0]!.pageId = 'another-tool'
+  commands[1]!.versionId = 'rule=8;script=9;style=10;manifest=11'
+  commands.reverse()
+  commands.push({fileName: 'rule.json', projectId: 'APP', pageId: 'another-tool', versionId: 'rule=1;script=1;style=1'})
+  await expect(pending).resolves.toEqual(['APP/orders-tool/2__rule.json', 'APP/orders-tool/3__script.js', 'APP/orders-tool/4__style.css'])
+  expect(snapshots).toHaveBeenCalledTimes(3)
+  expect(working).not.toHaveBeenCalled()
+})
+
 it.each([true, false])('reuses one tool through URL spaces, rendering, queries and signed saves (internal names differ: %s)', async differentNames => {
   const http = new ModelHttp()
   const queryOwner = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'SCOPE', headers: {'X-AppId': 'APP'}})})
@@ -212,16 +245,7 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
   const openMenu = (nodeId:string) => router.push(`/apps/APP${navTree.items.find(node=>node.id===nodeId)!.path}`)
   const style = '.main-title { font-weight: bold; }'
   const workingFiles = new Map([['rule.json', rule], ['script.js', script], ['style.css', style]])
-  vi.spyOn(lowcodeApi, 'readRequestScope').mockReturnValue({token: 'SCOPE', headers: {'X-AppId': 'APP'}})
-  vi.spyOn(scenarioRuntime, 'loadLowcodeRuntimeScenario').mockImplementation(async ({projectId, scenarioId}) => {
-    expect([projectId, scenarioId]).toEqual(['APP', blueprintConfig.scenarioId])
-    const workspace = new ProjectWorkspace({projectId, blueprint: {}})
-    return assembler.assemble({
-      config: new ScenarioViewConfig(scenarioId, JSON.stringify({scenarioId, tables: {ProjectToolFile: blueprintConfig.tables.ProjectToolFile}})),
-      space: {dataSpaceId: scenarioId, name: 'Blueprint'}, models: [], relations: [],
-      fileExecutors: {ProjectToolFile: createPageToolFileResourceExecutor({appId: projectId, workspace, assertCurrent: () => {}})},
-    }).dataSet
-  })
+  installToolScenario(assembler)
   const workingRead = vi.spyOn(lowcodeApi.design, 'readTextFile').mockImplementation(async locator => {
     expect(locator).toMatchObject({appType: 'designfile', customPath: 'APP/orders-tool'})
     const text = workingFiles.get(locator.fileName)

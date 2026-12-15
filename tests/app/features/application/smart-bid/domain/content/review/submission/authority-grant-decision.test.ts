@@ -192,3 +192,28 @@ it('binds a revocation to its authority, affected scope and original version',as
   expect(page.runtime.resolveView).toBe(host.runtime.resolveView)
  }finally{ds.destroy()}
 })
+it('checks source calendar dates before applying offsets to grant registration, revocation and signing',async()=>{
+ const request={enterpriseId:'ORG',grantId:'G',requestKey:'Q',expectedVersion:null,intent:'REGISTER' as const,decisionRef:'D'}
+ const effectiveAt='2028-02-29T00:00:00+08:00',expiresAt='2028-03-01T00:00:00+08:00'
+ const source={...request,decisionMakerId:'A',decisionAuthorityRef:'AUTH',representativeId:'REP',projectId:'P',
+  actions:['SIGN','SUBMIT'],objectRefs:['LOT'],effectiveAt,knownAt:effectiveAt,expiresAt,assertCurrent:()=>{}}
+ const first=await prepareAuthorityGrantDecision(request,source)
+ const version={...first,versionId:'V1'}
+ const evidence={versions:[version],assertCurrent:()=>{}}
+ const scope={enterpriseId:'ORG',grantId:'G',representativeId:'REP',projectId:'P',action:'SUBMIT',
+  objectRef:'LOT',actionAt:'2028-02-29T15:59:59.999Z',knownAt:expiresAt}
+ expect(checkRegisteredAuthorityGrant(scope,evidence).state).toBe('COVERED')
+ expect(checkRegisteredAuthorityGrant({...scope,actionAt:'2028-02-29T16:00:00Z'},evidence).state).toBe('OUTSIDE_SCOPE')
+ const invalid='2028-02-30T00:00:00+08:00'
+ for(const field of ['effectiveAt','knownAt','expiresAt']){
+  await expect.soft(prepareAuthorityGrantDecision(request,{...source,[field]:invalid})).rejects.toThrow('AUTHORITY_GRANT_TIME')
+ }
+ const revoke={...first.record,expectedVersion:'V1',intent:'REVOKE' as const,effectiveAt:invalid}
+ expect.soft(()=>checkRegisteredAuthorityGrant(scope,{...evidence,versions:[version,{record:revoke,versionId:'V2',assertCurrent:()=>{}}]}))
+  .toThrow('AUTHORITY_GRANT_TIME')
+ const signature={...scope,signerRef:'REP',requestKey:'SIGN',objectKind:'PACKAGE' as const,objectVersion:'V1',
+  positionRef:'SEAL',objectHash:'a'.repeat(64),actionAt:'2028-02-28T24:00:00+08:00'}
+ const basis={...signature,requirementRef:'RULE',coverageRef:'CHECK',approved:true,assertCurrent:()=>{}}
+ await expect.soft(prepareSignatureRequest(signature,basis,evidence)).rejects.toThrow('AUTHORITY_GRANT_TIME')
+ expect.soft(()=>checkRegisteredAuthorityGrant({...scope,knownAt:'2027-02-29T10:00:00Z'},evidence)).toThrow('AUTHORITY_GRANT_TIME')
+})

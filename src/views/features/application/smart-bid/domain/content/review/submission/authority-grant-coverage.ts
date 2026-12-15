@@ -3,16 +3,10 @@
  * 职责：第27项按办理和获知时点核已有登记委托链的代表权。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
-import type {prepareAuthorityGrantDecision} from './authority-grant-decision'
+import {parseGrantTime as time,type prepareAuthorityGrantDecision} from './authority-grant-decision'
 
 type Grant=Awaited<ReturnType<typeof prepareAuthorityGrantDecision>>['record']
 type Version=Readonly<{versionId:string;record:Grant;assertCurrent:()=>void}>
-const time=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('AUTHORITY_GRANT_TIME')
- return parsed
-}
-
 /** 按原版本链核指定事项，旧版不覆盖查明已生效的撤销。 */
 export function checkRegisteredAuthorityGrant(input:Readonly<{
  enterpriseId:string;grantId:string;representativeId:string;projectId:string|null;action:string;objectRef:string

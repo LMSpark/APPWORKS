@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision
  * 职责：第56项绑定来源企业的决定、原件版本和接收方的逐项用途。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
@@ -14,14 +15,7 @@ type Decision=Scope&Readonly<{
  decisionRef:string;decisionEnterpriseId:string;decisionMakerId:string;authorityRef:string;intent:Intent
  effectiveAt:string;knownAt:string;uses:readonly Use[];assertCurrent:()=>void
 }>
-/** 先按来源时区的日历日期核实年月日，再比较绝对时刻，避免无效日期自动延至次月。 */
-export function parseResourceUseTime(value:string):number {
- const error='RESOURCE_USE_DECISION_TIME'
- if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error(error)
- const date=value.slice(0,10),parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||new Date(date).toISOString().slice(0,10)!==date)throw Error(error)
- return parsed
-}
+export const parseResourceUseTime=(value:string)=>parseDecisionTime(value,'RESOURCE_USE_DECISION_TIME')
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
 const useKey=({purposeId,recipientId}:Pick<Use,'purposeId'|'recipientId'>)=>JSON.stringify([purposeId,recipientId])
 

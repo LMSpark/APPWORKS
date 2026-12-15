@@ -4,6 +4,7 @@
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {parseDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {checkRegisteredAuthorityGrant} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-coverage'
 import type {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
 import {comparePlatformFieldObservation} from '../content-platform-field-review'
@@ -61,11 +62,7 @@ export function checkSubmissionStart(represented:Awaited<ReturnType<typeof check
   objectRef!==represented.objectRef||![channelId,windowEvidenceRef].every(identity)||
   prior!==null&&(prior.projectId!==projectId||prior.channelId!==channelId||prior.lotId!==objectRef||
    prior.subjectId!==represented.enterpriseId))throw Error('SUBMISSION_START_SCOPE')
- const dates=[openedAt,actionAt,closesAt].map(value=>{
-  const instant=Date.parse(value)
-  if(!Number.isFinite(instant)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('SUBMISSION_START_WINDOW')
-  return instant
- })
+ const dates=[openedAt,actionAt,closesAt].map(value=>parseDecisionTime(value,'SUBMISSION_START_WINDOW'))
  const [open,action,close]=dates
  if(open===undefined||action===undefined||close===undefined||open>=close||typeof includesClose!=='boolean')
   throw Error('SUBMISSION_START_WINDOW')
@@ -107,12 +104,18 @@ export async function checkRepresentedSubmission(input:Parameters<typeof checkSu
 }>){
  const {operation,authority}=sources
  operation.assertCurrent()
- const active=checkRegisteredAuthorityGrant({...operation,projectId:input.projectId,action:'SUBMIT'},authority)
+ const {enterpriseId,grantId,representativeId,objectRef,actionAt,knownAt}=operation
+ const scope={enterpriseId,grantId,representativeId,objectRef,actionAt,knownAt}
+ const active=checkRegisteredAuthorityGrant({...scope,projectId:input.projectId,action:'SUBMIT'},authority)
  const contents=await checkSubmissionContents(input,sources.contents)
- const assertCurrent=()=>{operation.assertCurrent();active.assertCurrent();contents.assertCurrent()}
+ const assertCurrent=()=>{
+  operation.assertCurrent();active.assertCurrent();contents.assertCurrent()
+  if(sources.operation!==operation||sources.authority!==authority||input.projectId!==contents.projectId||
+   operation.enterpriseId!==enterpriseId||operation.grantId!==grantId||operation.representativeId!==representativeId||
+   operation.objectRef!==objectRef||operation.actionAt!==actionAt||operation.knownAt!==knownAt)throw Error('SUBMISSION_OPERATION_CHANGED')
+ }
  assertCurrent()
- return Object.freeze({contents,authority:active,enterpriseId:operation.enterpriseId,representativeId:operation.representativeId,
-  objectRef:operation.objectRef,actionAt:operation.actionAt,
+ return Object.freeze({contents,authority:active,enterpriseId,representativeId,objectRef,actionAt,
   authorizedContentsReady:active.state==='COVERED'&&contents.contentsReady,assertCurrent})
 }
 

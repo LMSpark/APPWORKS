@@ -104,6 +104,18 @@ it('holds a mixed submission until the original package and same-attempt saved f
   .rejects.toThrow('SUBMISSION_REQUEST_NOT_READY')
  const decision=await prepareAuthorityGrantDecision(grant,{...original,actions:['SUBMIT']})
  const representation={contents:sources,operation,authority:{versions:[{...decision,versionId:'V1'}],assertCurrent}}
+ expect.soft(()=>checkSubmissionStart(checked,{...channel,closesAt:'2026-11-31T10:00:00+08:00'})).toThrow('SUBMISSION_START_WINDOW')
+ for(const field of ['representativeId','objectRef','grantId','enterpriseId','actionAt','knownAt'] as const){
+  const changed={...operation}
+  const pending=checkRepresentedSubmission(request,{...representation,operation:changed})
+  changed[field]='OTHER'
+  await expect.soft(pending).rejects.toThrow('SUBMISSION_OPERATION_CHANGED')
+ }
+ const changed={...operation}
+ const ready=await checkRepresentedSubmission(request,{...representation,operation:changed})
+ const readyStart=checkSubmissionStart(ready,{...channel,includesClose:true})
+ changed.representativeId='OTHER'
+ await expect.soft(prepareSubmissionRequest(readyStart,'REQUEST')).rejects.toThrow('SUBMISSION_OPERATION_CHANGED')
  const targetScope={...originalScope,attemptRef:'WITHDRAW_TARGET'}
  const target=recoverSubmissionAttempt(targetScope,{events:[{...targetScope,kind:'DISPATCHED',actualObjectRef:'OLD_PACKAGE',
   eventRef:'OLD_DISPATCH',assertCurrent}],assertCurrent})
@@ -127,10 +139,19 @@ it('holds a mixed submission until the original package and same-attempt saved f
  const submitAction=vi.fn(async()=>({receiptRef:'SUBMITTED'}))
  const runtime={resolveView:()=>undefined,generation:1,isLoaded:true,destroyed:false}
  const page=createContentSubmissionScriptHost(runtime,{projectId,scenarioId:'S',assertCurrent},{readSubmissionPreparation,submitAction})
+ const change=vi.spyOn(operation,'assertCurrent').mockImplementationOnce(()=>{
+  queueMicrotask(()=>{operation.representativeId='OTHER'})
+ })
+ await expect(page.invoke('content.submission.submitRequest',
+  {attemptRef,requestKey:'STALE',combinedWithdrawalTarget:null},new AbortController().signal))
+  .rejects.toThrow('SUBMISSION_OPERATION_CHANGED')
+ expect(submitAction).not.toHaveBeenCalled()
+ change.mockRestore()
+ operation.representativeId='REP'
  await expect(page.invoke('content.submission.submitRequest',
   {attemptRef,requestKey:'REQUEST',combinedWithdrawalTarget:null},new AbortController().signal))
   .resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'SUBMITTED'}})
- expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'51',requestKey:'REQUEST'}))
+ expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'51',requestKey:'REQUEST'}))
  readSubmissionPreparation.mockClear()
  const query={plannedAttemptRef:attemptRef,plannedRequestKey:'REQUEST',plannedWithdrawalTarget:undefined as string|undefined}
  expect(query.plannedAttemptRef).toBe(attemptRef)

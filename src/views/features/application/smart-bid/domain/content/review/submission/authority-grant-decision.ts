@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision
  * 职责：第55项按原决定、委托链和准予登记范围构造确定的委托决定版本。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
@@ -14,11 +15,7 @@ type DecisionSource=GrantScope&Readonly<{
  projectId:string|null;actions:readonly string[];objectRefs:readonly string[]
  effectiveAt:string;expiresAt:string;knownAt:string;assertCurrent:()=>void
 }>
-const instant=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('AUTHORITY_GRANT_TIME')
- return parsed
-}
+export const parseGrantTime=(value:string)=>parseDecisionTime(value,'AUTHORITY_GRANT_TIME')
 
 /** 正式写入须再核原版；构造的载荷保留原来源和预期版本。 */
 export async function prepareAuthorityGrantDecision(request:Request,source:DecisionSource){
@@ -32,8 +29,8 @@ export async function prepareAuthorityGrantDecision(request:Request,source:Decis
   throw Error('AUTHORITY_GRANT_SCOPE')
  const actions=Object.freeze([...source.actions].sort()),objectRefs=Object.freeze([...source.objectRefs].sort())
  if(!actions.length||[actions,objectRefs].some(values=>!values.every(identity)||new Set(values).size!==values.length)||
-  instant(expiresAt)<=instant(effectiveAt))throw Error('AUTHORITY_GRANT_EVIDENCE')
- instant(knownAt)
+  parseGrantTime(expiresAt)<=parseGrantTime(effectiveAt))throw Error('AUTHORITY_GRANT_EVIDENCE')
+ parseGrantTime(knownAt)
  const record=Object.freeze({enterpriseId,grantId,requestKey,expectedVersion,intent,decisionRef,
   decisionMakerId,decisionAuthorityRef,representativeId,projectId,actions,objectRefs,effectiveAt,expiresAt,knownAt})
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(record))

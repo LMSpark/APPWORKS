@@ -272,6 +272,7 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     const start=checkSubmissionStart(represented,channel)
     if(start.state!=='READY')return Object.freeze({state:start.state,assertCurrent:start.assertCurrent})
     const prepared=await prepareSubmissionRequest(start,requestKey)
+    prepared.assertCurrent()
     const receipt=await sources.submitAction({operationId:'51',requestKey,prompt:'办理递交或撤回',
      inputs:{record:prepared.record,requestDigest:prepared.requestDigest}})
     prepared.assertCurrent()

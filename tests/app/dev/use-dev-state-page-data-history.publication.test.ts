@@ -1382,12 +1382,13 @@ describe('tool and shared scenario editing owners',()=>{
    expect(previewLoad).not.toHaveBeenCalled()
   } finally {wrapper.unmount()}
  })
- it.each(['same','cold','cold-unknown'] as const)('recovers a publication pointer according to its original receipt, %s workspace',async kind=>{
+ it.each(['same','cold','cold-unknown','review','review-unknown'] as const)('recovers a publication pointer according to its original receipt, %s workspace',async kind=>{
   httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))
   const state=createDevStateWithConfigPages()
   await selectPreviewNode(state,undefined,true)
   const call=previewCalls.get('orders-page-node')!
-  if(kind==='cold-unknown') call.loseReceipt=true
+  const unknown=kind.endsWith('unknown')
+  if(unknown) call.loseReceipt=true
   else call.failReadback=true
   await ensureDevStateActivePageLoaded(state)
   const owner=state.blueprintWorkspaceDataView.value!
@@ -1406,7 +1407,7 @@ describe('tool and shared scenario editing owners',()=>{
   try {
    page.actions.value.saveDelivery()
    await vi.waitFor(()=>expect(state.statusMessages.value.map(status=>status.text).join('\n')).toContain(
-    kind==='cold-unknown'?'publication receipt lost':'publication readback interrupted'))
+    unknown?'publication receipt lost':'publication readback interrupted'))
    expect(page.canVerifyPendingWrites.value).toBe(true)
    expect(save).toHaveBeenCalledTimes(2)
    if(kind==='same'){
@@ -1425,12 +1426,25 @@ describe('tool and shared scenario editing owners',()=>{
     const files=vi.spyOn(reopened,'loadPageToolFileDataView')
     const readback=vi.spyOn(fresh,'rereadSelectedNode')
     wrapper=mount(defineComponent({setup(){page=usePageDesign(reopened);return ()=>h('div')}}))
-    page.actions.value.saveDelivery()
+    const decisions=vi.spyOn(reopened,'capturePageAiDecisions')
+    if(kind.startsWith('review')){
+      vi.spyOn(reopened,'hasUnresolvedPageAiFiles').mockReturnValue(true)
+      reopened.notifyExternalDataViewChanged()
+      expect(page.canSaveDelivery.value).toBe(false)
+      expect(page.canVerifyPendingWrites.value).toBe(true)
+      expect(page.pendingWriteActionLabel.value).toBe('核验原发布指针')
+      page.verifyPendingWrites()
+      page.verifyPendingWrites()
+      await vi.waitFor(()=>expect(page.delivering.value).toBe(false))
+      expect(decisions).not.toHaveBeenCalled()
+      expect(page.canVerifyPendingWrites.value).toBe(unknown)
+      expect(reopened.hasUnresolvedPageAiFiles('orders-page')).toBe(true)
+    }else page.actions.value.saveDelivery()
     await vi.waitFor(()=>expect(reopened.statusMessages.value.map(status=>status.text).join('\n')).toContain(
-     kind==='cold-unknown'?'尚无权威回执':'发布指针已一次切换并读回'))
+     unknown?'尚无权威回执':'发布指针已一次切换并读回'))
     expect(newSave).not.toHaveBeenCalled()
     expect(files).not.toHaveBeenCalled()
-    expect(readback).toHaveBeenCalledTimes(kind==='cold-unknown'?0:1)
+    expect(readback).toHaveBeenCalledTimes(unknown?0:1)
    }
    expect(save).toHaveBeenCalledTimes(2)
    expect(savedVersions.get('orders-page-node')).toBe('r=1;s=1;t=1;m=1')

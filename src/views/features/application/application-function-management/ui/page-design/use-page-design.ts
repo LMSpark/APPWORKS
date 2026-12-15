@@ -19,7 +19,7 @@ import { reloadAndSyncNavigation } from '@/platform-adapters/project/project-she
 import {
   createPageToolPublicationManifest,
   createPageToolDatasetPublicationManifest,
-  hasPendingPageToolPublicationSnapshots,
+  pendingPageToolPublication,
   withPageToolPublication,
   type PageToolPublication,
   type PageToolPublicationCall,
@@ -266,32 +266,32 @@ export function usePageDesign(state: DevState) {
     return [JSON.stringify([session.enterprise.id, session.identity.enterpriseId]), session.enterprise.shortName,
       session.identity.userId, target.projectId, target.nodeId]
   }
-  const hasPendingSnapshots = computed(() => {
+  const pendingPublication = computed(() => {
     void state.externalDataViewRevision.value
     const target = actionScope.value
-    if (!target?.pageId) return false
-    try {return hasPendingPageToolPublicationSnapshots(publicationOwner(target))} catch {return false}
+    if (!target?.pageId) return undefined
+    try {return pendingPageToolPublication(publicationOwner(target))} catch {return undefined}
   })
   const canVerifyPendingWrites = computed(() => {
     void state.externalDataViewRevision.value
     void state.projectRevision.value
-    return (state.hasUnconfirmedBlueprintWrite() || hasPendingSnapshots.value)
+    return (state.hasUnconfirmedBlueprintWrite() || pendingPublication.value !== undefined)
       && !delivering.value && !state.allSaving.value && !state.pageIoBusy.value && !state.blueprintSaving.value
   })
   const saveJournal = computed(() => state.blueprintWorkspaceDataView.value?.dataSet.saveJournal)
-  const verifyOriginalSnapshots = computed(() => {
+  const verifyOriginalPublication = computed(() => {
     const action = saveJournal.value?.currentRecoverableAction
-    return hasPendingSnapshots.value && (action === undefined || action === 'none')
+    return pendingPublication.value !== undefined && (action === undefined || action === 'none')
   })
   const pendingWriteActionLabel = computed(() => {
     const action=saveJournal.value?.currentRecoverableAction
-    if (verifyOriginalSnapshots.value) return '核验原发布快照'
+    if (verifyOriginalPublication.value) return pendingPublication.value === 'pointer' ? '核验原发布指针' : '核验原发布快照'
     return action==='verify-original-receipt'?'核验原保存回执'
       :action==='continue-phase'?'继续原保存阶段':'核验待定提交'
   })
   function verifyPendingWrites(): void {
     const target = actionScope.value
-    if (target && verifyOriginalSnapshots.value && !recoverPublication) {
+    if (target && pendingPublication.value === 'snapshots' && verifyOriginalPublication.value && !recoverPublication) {
       void saveDelivery(target, true)
       return
     }
@@ -302,7 +302,7 @@ export function usePageDesign(state: DevState) {
     if (recoverPublication) void recoverPublication()
     else {
       const recoveryTarget = actionScope.value
-      if (recoveryTarget && verifyOriginalSnapshots.value) void saveDelivery(recoveryTarget, true)
+      if (recoveryTarget && verifyOriginalPublication.value) void saveDelivery(recoveryTarget, true)
       else void state.verifyUnconfirmedBlueprintWrites()
     }
   }
@@ -467,15 +467,16 @@ export function usePageDesign(state: DevState) {
         if (verified.scenarios) state.addStatus('原场景快照已核验，请另行发起当前工作稿发布', 'success')
         return verified.files + verified.scenarios > 0
       }
-      if (verifyOnly) {
-        if (!await verifySnapshots()) state.addStatus('当前工具没有待核验的原发布快照', 'warning')
-        return
-      }
+      // 原保存已有回执时只读回指针。缺回执由原日志拒绝，不用工作稿或当前行推断。
       const pointer = journal.confirmedPointer(call)
       if (pointer !== undefined) {
         expectedVersionId = pointer
         await current.rereadSelectedNode()
         await finishPublication()
+        return
+      }
+      if (verifyOnly) {
+        if (!await verifySnapshots()) state.addStatus('当前工具没有待核验的原发布快照', 'warning')
         return
       }
       const decisions = await review.read()

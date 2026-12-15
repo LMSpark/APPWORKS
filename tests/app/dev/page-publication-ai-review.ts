@@ -4,7 +4,7 @@ import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-mo
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
-import {configurePublicationSources, designVersions, beforePublicationVersionRead, httpGet, savedVersions} from './use-dev-state-page-data-history.fixtures'
+import {configurePublicationSources, designVersions, beforePublicationVersionRead, httpGet, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
 
 type OpenPublication = (rule: string) => Promise<{
   page: ReturnType<typeof usePageDesign>
@@ -15,6 +15,53 @@ type OpenPublication = (rule: string) => Promise<{
 
 /** 在原发布套件中复用同一次页面挂载，核待审期间的快照留存和指针切换。 */
 export function registerPublicationAiReviewCases(openPublication: OpenPublication) {
+  it.each(['readback','unknown'])('keeps pointer recovery bound to the original review after %s failure', async phase => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,wrapper} = await openPublication('[]')
+    const call = previewCalls.get('orders-page-node')!
+    const unknown = phase === 'unknown'
+    if (unknown) call.loseReceipt = true
+    else call.failReadback = true
+    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+    const hash = await sha256('')
+    const pointer = vi.spyOn(savedVersions,'set')
+    const snapshots = vi.spyOn(designVersions,'set')
+    const original = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({
+      assertCurrent:vi.fn(), read:async () => [{requestId:'first', fileName:'script.js', decision:'accept',
+        requestHash:hash, candidateHash:hash, decidedHash:hash}],
+    })
+    try {
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(status()).toContain(unknown ? 'publication receipt lost' : 'publication readback interrupted')
+      expect(status()).not.toContain('发布对照')
+      snapshots.mockClear()
+      original.mockImplementation(() => { throw Error('不能改用新决定') })
+      vi.spyOn(state,'hasUnresolvedPageAiFiles').mockReturnValue(true)
+      state.notifyExternalDataViewChanged()
+      expect(page.canVerifyPendingWrites.value).toBe(true)
+      page.verifyPendingWrites()
+      page.verifyPendingWrites()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      if (unknown) {
+        expect(status()).toContain('原提交缺少权威保存回执')
+        expect(status()).not.toContain('发布对照')
+      } else {
+        expect(status()).toContain('发布对照 first')
+        expect(status()).toContain('发布指针已一次切换并读回')
+      }
+      expect(page.canVerifyPendingWrites.value).toBe(unknown)
+      expect(original).toHaveBeenCalledOnce()
+      expect(pointer).toHaveBeenCalledOnce()
+      expect(snapshots).not.toHaveBeenCalled()
+    } finally {
+      snapshots.mockRestore()
+      pointer.mockRestore()
+      original.mockRestore()
+      wrapper.unmount()
+    }
+  })
+
   it.each(['start','manifest','staged','submitted'])('keeps the original publication when the decision changes at %s', async phase => {
     configurePublicationSources('Dataset Plan')
     const {page,state,save,wrapper} = await openPublication('[]')

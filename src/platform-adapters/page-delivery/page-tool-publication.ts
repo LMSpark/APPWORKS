@@ -686,12 +686,13 @@ function publicationLocks(): LockManager | undefined {
 }
 
 /** 仅用于显示核验入口。读取或结算原尝试须重新取得同一发布锁。 */
-export function hasPendingPageToolPublicationSnapshots(owner: readonly string[]): boolean {
+export function pendingPageToolPublication(owner: readonly string[]): 'pointer' | 'snapshots' | undefined {
   const raw = (publicationLocks() ? window.localStorage : window.sessionStorage).getItem(publicationKey(owner))
-  if (raw === null) return false
+  if (raw === null) return undefined
   const previous = decode(raw)
-  return previous.pointer === null && [...Object.values(previous.snapshots), ...Object.values(previous.scenarioSnapshots)]
-    .some(snapshot => snapshot.state === 'pending')
+  if (previous.pointer) return 'pointer'
+  return [...Object.values(previous.snapshots), ...Object.values(previous.scenarioSnapshots)]
+    .some(snapshot => snapshot.state === 'pending') ? 'snapshots' : undefined
 }
 
 async function withPublicationLock(key: string, run: (storage: Storage) => Promise<void>): Promise<void> {

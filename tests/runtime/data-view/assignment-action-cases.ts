@@ -11,12 +11,12 @@ export function registerAssignmentCases({
   executeActionDescriptor: typeof import('../../../packages/spark-component/src/page/actions/action-executor').executeActionDescriptor
   syncReactiveRow: typeof import('../../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync').syncReactiveRow
 }) {
-  const open = async (editableFields: string[]) => {
+  const open = async (editableFields: string[], ids = ['K']) => {
     const dataSet = SparkData.createDataSet({dataSetName: 'Tickets', scenarioId: 'SCENE', tables: {
       Tickets: {tableName: 'Tickets', modelBinding: {modelId: 'MODEL', modelName: 'Tickets'},
         columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'},
           {name: 'assignee', type: 'string'}],
-        views: {default: {commitMode: 'staged', rows: [{id: 'K', title: 'Ticket', assignee: 'Original'}]}}},
+        views: {default: {commitMode: 'staged', rows: ids.map(id => ({id, title: 'Ticket', assignee: 'Original'}))}}},
     }})
     const view = dataSet.getView('Tickets')!
     await grantDataViewPermission(view, {editableFields})
@@ -165,6 +165,54 @@ export function registerAssignmentCases({
         const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
         if (change === 'stable') expect(messages).toEqual(['assigned', 'continued'])
         else if (change === 'stable failure') expect(messages).toEqual([expect.stringContaining('assignment rejected')])
+        else expect(messages).toEqual([])
+      } finally {local.dataSet.destroy(); other.dataSet.destroy()}
+    })
+
+  it.each(['stable', 'partial', 'equivalent', 'first reorder', 'first replacement', 'first selection', 'first view', 'last selection', 'last view', 'last failure', 'stable failure'])(
+    'keeps batch patch feedback on the original selection (%s)', async mode => {
+      const local = await open(['assignee'], ['K', 'L', 'M'])
+      const other = await open(['assignee'], ['K', 'L', 'M'])
+      try {
+        const {view, dataSet} = local
+        let active = view
+        const service = createPageService({})
+        view.setSelectedRows(view.rows.slice(0, 2))
+        const edit = view.editRowById.bind(view)
+        const dispatch = vi.spyOn(view, 'editRowById').mockImplementation(async (...args) => {
+          const last = args[0] === 'L'
+          const failure = last && mode.endsWith('failure')
+          if (last && mode === 'partial') return false
+          const result = failure ? false : await edit(...args)
+          if (!last && mode === 'equivalent') {
+            view.setSelectedRows([view.rows[1]!, view.rows[0]!])
+            expect(view.selectedRows.map(row => row['id'])).toEqual(['K', 'L'])
+          }
+          if (mode.startsWith(last ? 'last' : 'first')) {
+            if (mode.endsWith('view')) active = other.view
+            else if (mode === 'first reorder') {
+              view.setSelectedRows([])
+              view.setSelectedRows([view.rows[1]!, view.rows[0]!])
+              expect(view.selectedRows.map(row => row['id'])).toEqual(['L', 'K'])
+            }
+            else if (mode === 'first replacement') view.updateRowById('K', {title: 'Replacement'})
+            else view.setSelectedRows([view.rows[2]!, view.rows[1]!])
+          }
+          if (failure) throw Error('batch rejected')
+          return result
+        })
+        await executeActionDescriptor({action: 'patch', target: 'selected', field: 'assignee', value: 'Assigned',
+          dataViewKey: 'SCENE@Tickets@default', successMessage: 'assigned',
+          then: {action: 'show-message', message: 'continued'}},
+        {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => active})
+        expect(dispatch.mock.calls.map(([id]) => id)).toEqual(mode.startsWith('first') ? ['K'] : ['K', 'L'])
+        expect(view.rows.map(row => row['assignee'])).toEqual(['Assigned',
+          mode === 'partial' || mode.startsWith('first') || mode.endsWith('failure') ? 'Original' : 'Assigned', 'Original'])
+        expect(other.view.dirtyTracking.hasPendingChanges()).toBe(false)
+        const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
+        if (mode === 'stable' || mode === 'equivalent') expect(messages).toEqual(['assigned', 'continued'])
+        else if (mode === 'partial') expect(messages).toEqual(['已更新 1/2 条记录，其余未确认'])
+        else if (mode === 'stable failure') expect(messages).toEqual([expect.stringContaining('batch rejected')])
         else expect(messages).toEqual([])
       } finally {local.dataSet.destroy(); other.dataSet.destroy()}
     })

@@ -18,7 +18,7 @@
  * - UI 消息通过 `ActionNotifier` 统一发送，`silent=true` 时自动吞掉成功/警告消息
  * - `confirmIfNeeded` 实现统一确认弹窗，`confirmMessage=''` 表示有意跳过确认
  */
-import {dispatchSinglePatch, type PatchDispatch} from './patch-dispatch'
+import {capturePatchSelection, dispatchSinglePatch, type PatchDispatch} from './patch-dispatch'
 import {moveForOriginalTarget} from './move-dispatch'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
@@ -529,6 +529,7 @@ export async function executePatch(
   }
 
   if (desc.target === 'selected') {
+    const selection = capturePatchSelection({view, rows, ctx, decorator: desc})
     let updated = 0
     for (const [index, row] of rows.entries()) {
       if (!matches(currentView(), index) || view.editActionState(row) !== 'enabled'
@@ -538,9 +539,8 @@ export async function executePatch(
       }
       const id = resolveRowId(row, idField)
       if (id === null) return false
-      const r = await view.editRowById(id, deepClone(patch))
-      // 原视图接纳本笔结果后，已退出的页面不再派发下一笔或汇报本批。
-      if (ctx.isCurrent?.() === false) return false
+      const r = await view.editRowById(id, deepClone(patch), selection.applied(index)).catch(selection.failed)
+      if (!selection.live()) return false
       if (isCrudSuccess(r)) updated += 1
     }
     if (updated > 0) {

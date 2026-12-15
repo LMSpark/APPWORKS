@@ -1,6 +1,6 @@
 /**
  * @module @spark-appworks/spark-component:page/actions/patch-dispatch
- * 职责：核对单行编辑完成后的原视图、触发行和本次应用行。
+ * 职责：核对编辑完成后的原视图、触发行、选区和本次应用行。
  * 边界：编辑结果留在原 DataView，只决定当前动作能否继续。
  * AI用途：排查单行修改的迟到成功、失败提示及后续动作。
  */
@@ -40,4 +40,29 @@ export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, dec
     if (live()) throw error
     return undefined
   }
+}
+
+/** 批量操作按原顺序保留每一行身份；只有本次编辑回调可替换已处理的行。 */
+type SelectionDispatch = Pick<PatchDispatch, 'ctx' | 'view' | 'decorator'> & Readonly<{rows: readonly DataRow[]}>
+
+export function capturePatchSelection({ctx, view, decorator, rows}: SelectionDispatch) {
+  const {dataViewKey} = decorator
+  const expected = rows.map(row => ({row, key: view.getPkKey(row)}))
+  const live = () => {
+    if (ctx.isCurrent?.() === false || view.destroyed || decorator.target !== 'selected' || decorator.dataViewKey !== dataViewKey) return false
+    const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
+    if (current !== view) return false
+    const selected = view.selectedRows
+    return selected.length === expected.length && expected.every(({row, key}, i) =>
+      selected[i] === row && key !== undefined && view.getPkKey(row) === key)
+  }
+  const applied = (index: number) => (row: DataRow) => {
+    const entry = expected[index]
+    if (entry) entry.row = row
+  }
+  const failed = (error: unknown) => {
+    if (live()) throw error
+    return false
+  }
+  return {live, applied, failed}
 }

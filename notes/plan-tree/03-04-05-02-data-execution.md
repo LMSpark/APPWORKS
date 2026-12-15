@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 518 批（03-04-05-02，本地）。[批量修改](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L48)每行返回后核原视图与全部选中行对象、主键和顺序，仅允许本次编辑回调确认的替换。[十一项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L173)覆盖首行及末行换选区、换视图、同键替换、重排、等价选择、部分成功和失败。原编辑保留，过期时停止后续写入、提示及续办。仅模拟本地暂存及失败。
+
 2026-12-15 第 517 批（03-04-05-02，本地）。[单行更新](../../packages/spark-component/src/page/actions/patch-dispatch.ts)在编辑返回后核原视图、当前行或触发行及本次实际应用行。[静态与弹窗输入](../../tests/runtime/data-view/assignment-action-cases.ts#L135)在当前行清空、触发行或视图换为同键其他实例时，原编辑留在原视图，新目标不显示旧成功或失败且不续办；原目标有效则正常提示。仅验证本地暂存及模拟失败。
 
 2026-12-15 第 516 批（03-04-05-02，本地）。[移动结果处理](../../packages/spark-component/src/page/actions/move-dispatch.ts)复核原视图、触发来源与当前节点，允许本次移动返回的重建行。[七项树验证](../../tests/runtime/data-view/assignment-action-cases.ts#L91)以当前 K、触发父 P、替换目标 Q 验证确认期换节点或父行零派发；发出后换目标仍保留 K 到 P 的原移动结果，不显示旧提示或继续。稳定目标保留成功续办和失败原因。实际调用本地树管理器，未验远端持久化。

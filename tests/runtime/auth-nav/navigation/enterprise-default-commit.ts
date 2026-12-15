@@ -2,7 +2,13 @@ import {expect, it, vi} from 'vitest'
 import {mount} from '@vue/test-utils'
 import {RouterView, type Router} from 'vue-router'
 import type {RuntimePageNavigationReceipt} from '@spark-appworks/spark-app'
-import type {DataSet} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
+import type {LowcodeApi} from '@/platform-adapters/api'
+import * as enterprise from '@/platform-adapters/tenant/enterprise-catalog'
+import * as applications from '@/platform-adapters/application-access/lowcode-application-catalog'
+import {enterEnterpriseLanding} from '@/services/tenant/enterprise-landing'
+import {ApiBackend} from '../../page/api-provider/api-provider.fixture'
+import registration from '../../../../config/pages/application/enterprise-regist-manager/pagedata.json'
 import {PAGE_TOOL_FILE_NAMES, type PageRuntime} from '@spark-appworks/spark-project-model'
 import {replaceEnterpriseDefaultApplication} from '@/services/project/navigation/project-navigation-guard'
 
@@ -29,7 +35,77 @@ type OpenLogin = (assembled: (data: DataSet) => void) => Promise<{
 }>
 
 /** 复用正式路由守卫与首页准备流程，检查自动落点提交前的最后一次企业配置读取。 */
-export function registerDefaultCommitCases(open: OpenLogin, currentApplication: () => string | null | undefined) {
+export function registerDefaultCommitCases(open: OpenLogin, currentApplication: () => string | null | undefined, startSession: () => LowcodeApi) {
+  it.each(['stable','rebound','cleared','hidden','removed'])('reads the original enterprise catalog through page commit: %s', async mode => {
+    const backend = new ApiBackend()
+    const model = registration.tables.Base_Enterprise_Info
+    const {modelName,modelId} = model.modelBinding
+    const active = {rowid:'TENANT-1', ShortName:'acme', ent_config:'{"defaultApplicationId":"APP-B"}'}
+    const other = {...active,rowid:'TENANT-2',ent_config:'{"defaultApplicationId":"APP-A"}'}
+    backend.records[modelName] = [other, active]
+    const assembled: DataSet[] = []
+    const {router,dynamic,mountedRuntime,reportRecovery} = await open(data => {
+      assembled.push(data)
+      if (mode === 'rebound') active.ent_config = '{"defaultApplicationId":"APP-A"}'
+      if (mode === 'cleared') active.ent_config = '{}'
+      if (mode === 'hidden') backend.hiddenFields[modelName] = ['ent_config']
+      if (mode === 'removed') backend.records[modelName] = [other]
+    })
+    const api = startSession()
+    const columns = model.views.tenantEnterprise.queryConfig.fields.map(name => ({name,type:'string' as const,isPrimaryKey:name === 'rowid'}))
+    const ds = DataSet.fromJson({scenarioId:registration.scenarioId,tables:{[modelName]:{
+      modelBinding:model.modelBinding,columns,views:{default:{autoLoad:false},tenantEnterprise:JSON.parse(JSON.stringify(model.views.tenantEnterprise))},
+    }}})
+    const view = ds.getView(modelName,'tenantEnterprise')!
+    const runtime = new DataSpaceRuntimeApi({http:backend,readScope:() => api.readAuthenticatedRequestScope()})
+    runtime.bindModelView(view,{id:modelId,name:modelName,metaName:modelName,sourceName:modelName,
+      sourceId:'DATABASE',sourceType:'table',primaryKey:'rowid',businessMain:false,raw:{},
+      fields:columns.map(({name})=>({id:name,modelId,name,canonicalName:name,
+        type:'varchar',description:name,primaryKey:name==='rowid',output:true,computed:false,order:0,orderType:'',raw:{}})),
+    })
+    const reads: unknown[] = []
+    backend.interceptors.request.use({onRequest(request) {
+      reads.push([view.queryContext['enterpriseId'], currentApplication(),request.headers?.['X-AppId']])
+      return request
+    }})
+    const catalog = vi.spyOn(enterprise,'loadLowcodeEnterpriseCatalog').mockResolvedValue(ds)
+    const lookup = vi.spyOn(applications,'findLowcodeApplicationById').mockResolvedValue({
+      id:'APP-B', name:'工单', code:'B', description:'', appType:'4', enterpriseId:'OWNER-1', enterpriseShortName:'owner', isDefault:false,
+    })
+    const wrapper = mount(RouterView,{global:{plugins:[router]}})
+    const showMessage = vi.fn()
+    try {
+      await enterEnterpriseLanding({router,ui:{showMessage}})
+      expect(reads,JSON.stringify(showMessage.mock.calls)).toEqual([
+        ['TENANT-1',null,undefined], ['TENANT-1',null,undefined], ['TENANT-1','APP-B',undefined],
+      ])
+      expect(catalog).toHaveBeenCalledOnce()
+      expect(lookup).toHaveBeenCalledExactlyOnceWith('APP-B',expect.any(Function))
+      expect(backend.saves).toHaveLength(0)
+      expect(other.ent_config).toBe('{"defaultApplicationId":"APP-A"}')
+      expect(ds.destroyed).toBe(true)
+      expect(assembled).toHaveLength(1)
+      if (mode === 'stable') {
+        expect(router.currentRoute.value.fullPath).toBe('/apps/APP-B/__page/FIRST?scenarioId=SCENE')
+        expect(mountedRuntime).toHaveBeenCalledOnce()
+        expect(assembled[0]?.destroyed).toBe(false)
+        expect(reportRecovery).not.toHaveBeenCalled()
+      } else {
+        expect(router.currentRoute.value.path).toBe('/apps/homepage/app-list')
+        expect(currentApplication()).toBeNull()
+        expect(mountedRuntime).not.toHaveBeenCalled()
+        expect(assembled[0]?.destroyed).toBe(true)
+        expect(reportRecovery).toHaveBeenCalledOnce()
+      }
+    } finally {
+      wrapper.unmount()
+      dynamic.disposePageRuntimes()
+      catalog.mockRestore()
+      lookup.mockRestore()
+      if (!ds.destroyed) ds.destroy()
+    }
+  })
+
   it.each(['APP-A', '', 'unreadable'])('rechecks the configured application after page assembly when changed to %s', async next => {
     let configured = 'APP-B'
     const verify = vi.fn(async () => {

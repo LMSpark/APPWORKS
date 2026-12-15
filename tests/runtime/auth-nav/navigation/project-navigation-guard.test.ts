@@ -49,7 +49,7 @@ const testState = vi.hoisted((): GuardTestState => ({
 }))
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
-  lowcodeApi: { platform: { captureAuthenticationScope: () => () => testState.loggedIn, cancelPendingApplicationSelection: () => testState.cancelPendingSelection() } },
+  lowcodeApi: { session: {get: () => scopeApi.session.get()}, platform: { captureAuthenticationScope: () => () => testState.loggedIn, cancelPendingApplicationSelection: () => testState.cancelPendingSelection() } },
   hasLowcodeSession: () => testState.loggedIn,
   readLowcodePrincipal: () => testState.principal,
 }))
@@ -1151,7 +1151,12 @@ describe('enterprise default application business landing', () => {
       onLoad(data)
       return data
     },
-  }), () => testState.principal?.applicationId)
+  }), () => testState.principal?.applicationId, () => {
+    rememberSession()
+    testState.principal = {enterpriseName:'acme', applicationId:null}
+    testState.activation = async (...args) => completeActivation(...args)
+    return scopeApi
+  })
 
   it('skips a default page whose formal entry is withdrawn during its scene assembly', async () => {
     const recheck = vi.fn(async () => ({state:'BLUEPRINT_ONLY' as const, reason:'原首页入口已撤下',

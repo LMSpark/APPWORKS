@@ -36,6 +36,8 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
+2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1302)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L399)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
+
 2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1203)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1265)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1288)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
 
 2026-12-15 第 499 批（03-05-04-03，本地集成）。[双企业原待办动作链](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L234)以触发行键调用测试宿主，模拟 B 分派并核原键回读，改由声明式 refresh 刷新 B。丢回执时原次待核，回读失败时不刷新，刷新失败不显示待办更新，四种情况各只提交一次，A 重查仍有 K。此处由测试宿主抛错中止动作，尚未证明正式 Vue 宿主或接单人实际接收。

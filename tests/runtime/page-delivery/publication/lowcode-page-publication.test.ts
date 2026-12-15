@@ -1297,3 +1297,58 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     expect(request).toHaveBeenCalledTimes(5)
   } finally {instances.forEach(ds => ds.destroy())}
 })
+
+it.each(['old instance','switched back','other database','other model'])(
+  'rejects stale work order sources before a tenant query: %s', async mode => {
+    const projectId = 'WORK', scenarioId = 'TICKETS'
+    saveExecutionScope(projectId,'A')
+    const model = {rowid:'MODEL',Name:'Tickets',MetaName:'tickets',DbId:'DB',Type:'数据库表',PrimaryKeyFields:'id'}
+    const fields = [{rowid:'FIELD',dataModelId:'MODEL',type:'dataModel',Name:'id',FieldType:'varchar',IsOutput:1,IsPKey:1}]
+    const text = buildRuntimeDataSetPlanText({scenarioId,space:{rowid:scenarioId,Name:'Tickets'},
+      models:[model],fields,relations:[],scenarioConfig:{scenarioId,tables:{Tickets:{
+        modelBinding:{modelId:'MODEL',modelName:'Tickets'},views:{default:{}},
+      }}}})
+    const source = {projectId,scenarioId,text,assertCurrent:()=>undefined}
+    vi.spyOn(lowcodeApi.dataSpace.design,'readSpaceDefinition').mockResolvedValue({dataSpaceId:scenarioId,name:'Tickets'})
+    const descriptors = vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch')
+      .mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
+    const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('unexpected business query'))
+    const capture = vi.fn<(hash:string)=>void>()
+    const old = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,modelBinding:{version:2,capture}})
+    try {
+      saveExecutionScope(projectId,'B')
+      if (mode === 'switched back') saveExecutionScope(projectId,'A')
+      if (mode.startsWith('other')) {
+        const other = mode === 'other database' ? {...model,DbId:'SECOND'} : {...model,rowid:'SECOND'}
+        descriptors.mockResolvedValue([DataSpaceDesignApi.projectModel(other,fields.map(field=>({...field,dataModelId:other.rowid})),'id')])
+        await expect(runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,
+          modelBinding:{version:2,expectedSha256:capture.mock.calls[0]![0]}}).then(ds=>ds.destroy()))
+          .rejects.toThrow('PAGE_PUBLICATION_MODEL_BINDING')
+      } else {
+        await expect(old.getView('Tickets')!.loadFromServer({filter:{field:'id',operator:'eq',value:'K'}}))
+          .rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+      }
+      expect(request).not.toHaveBeenCalled()
+
+      // 只有当前会话新装配的视图才能发起业务查询。绑定摘要本身不提供企业授权。
+      if (mode.startsWith('other')) return
+      const fresh = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({...source,
+        modelBinding:{version:2,expectedSha256:capture.mock.calls[0]![0]}})
+      try {
+        const tenant = mode === 'switched back' ? 'tenant-A' : 'tenant-B'
+        request.mockResolvedValueOnce({status:200,statusText:'OK',headers:{},data:{Code:200,Result:{
+          primaryKeyField:'id',data:{Count:1,Items:[{id:'K',lingma_sys_key:'CURRENT',lingma_sys_params:{r:['id']}}]},
+        }}})
+        const view = fresh.getView('Tickets')!
+        await view.loadFromServer({filter:{field:'id',operator:'eq',value:'K'}})
+        expect(request).toHaveBeenCalledOnce()
+        expect(request.mock.calls[0]?.[0]).toMatchObject({
+          headers:{'tenant-id':tenant,'visit-tenant-id':tenant,'X-AppId':projectId,'x-FormKey':scenarioId},
+          data:{Table:[{Name:'Tickets',Filter:{Field:'id',Operator:'equal',ValueFun:{Value:'K'}}}]},
+        })
+        expect(view.rows.map(row=>row['id'])).toEqual(['K'])
+        expect(view.rows[0]).not.toHaveProperty('lingma_sys_key')
+        expect(old.getView('Tickets')!.rows).toHaveLength(0)
+      } finally {fresh.destroy()}
+    } finally {old.destroy()}
+  })

@@ -43,11 +43,12 @@ async function verifyLookup(runtime:PageRuntime, expected:string) {
 
 /** 用同一份发布计划分别装配登记和查询实例，按新增回执的正式键重开。 */
 export function registerWorkOrderCases(saveScope: (app:string, tenant:string) => void) {
-  it.each(['allowed','denied','edit pending','revoked'])('ticket registration hands off only a confirmed key for %s', async mode => {
+  it.each(['allowed','denied','edit pending','revoked','lost receipt','lost readback'])('ticket registration hands off only a confirmed key for %s', async mode => {
     const revoked = mode === 'revoked'
     const allowAdd = mode !== 'denied', editPending = mode === 'edit pending' || revoked
     const expected = editPending ? '补充工单' : '已登记工单'
-    const count = editPending && !revoked ? 5 : 4
+    const lost = mode === 'lost receipt', retry = mode === 'lost readback'
+    const count = (editPending && !revoked) || retry ? 5 : 4
     const publishedTitle = revoked ? '登记回读' : expected
     const projectId = 'WORK', scenarioId = 'TICKETS'
     saveScope(projectId,'B')
@@ -170,9 +171,14 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         expect(request).toHaveBeenCalledOnce()
         let release = ():void => {}
         const pending = new Promise<void>(resolve=>{release=resolve})
-        request.mockReturnValueOnce(pending.then(()=>reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]})))
+        request.mockReturnValueOnce(pending.then(()=>{
+          if (lost) throw Error('lost ticket receipt')
+          return reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]})
+        }))
+        if (lost) request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:0,Items:[]}}))
+        if (retry) request.mockRejectedValueOnce(Error('lost ticket readback'))
         request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:1,Items:[
-          {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:revoked?[]:['title']}},
+          {id:lost?pendingId:'K',title:lost?'恢复工单':'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:revoked?[]:['title']}},
         ]}}))
         const save = vi.spyOn(registration.page.getDataSet(scenarioId)!,'saveChanges')
         try {
@@ -186,6 +192,39 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
             expect(view.getEditingRow(pendingId)?.['title']).toBe(expected)
           }
         } finally { release() }
+        if (lost || retry) {
+          await vi.waitFor(()=>expect(lost ? view.hasUnconfirmedSave : view.hasPendingSavedRowPermissions).toBe(true))
+          await flushPromises()
+          expect(request).toHaveBeenCalledTimes(lost ? 2 : 3)
+          expect(save).toHaveBeenCalledOnce()
+          if (lost) {
+            expect(()=>registration.page.assertCanLeave()).toThrow('PAGE_RUNTIME_DIRTY')
+            expect(request.mock.calls[1]?.[0]).toMatchObject({headers,data:[{TableName:'Tickets',CrudModel:{
+              Added:[{id:pendingId,title:'恢复工单',lingma_sys_key:'ADD-B'}],Changed:[],Deleted:[],
+            }}]})
+            await buttons[1]!.trigger('click')
+            await flushPromises()
+            expect(request).toHaveBeenCalledTimes(3)
+            expect(request.mock.calls[2]?.[0]).toMatchObject({headers,data:{Table:[
+              {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:[pendingId]}}},
+            ]}})
+            expect(view.hasUnconfirmedSave).toBe(true)
+            expect(()=>registration.page.assertCanLeave()).toThrow('PAGE_RUNTIME_DIRTY')
+          }
+          await buttons[1]!.trigger('click')
+          await flushPromises()
+          expect(request).toHaveBeenCalledTimes(4)
+          expect(view.hasUnconfirmedSave).toBe(false)
+          expect(view.hasPendingSavedRowPermissions).toBe(false)
+          expect(request.mock.calls.at(-1)?.[0]).toMatchObject({headers,data:{Table:[
+            {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:[lost?pendingId:'K']}}},
+          ]}})
+          if (lost) {
+            expect(view.currentRow).toMatchObject({id:pendingId,title:'恢复工单'})
+            expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+            return
+          }
+        }
         await vi.waitFor(()=>expect(view.rows[0]?.['title']).toBe('登记回读'))
         expect(errors).toEqual([])
         expect(save).toHaveBeenCalledOnce()

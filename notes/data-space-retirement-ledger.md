@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百五十五批（03-05-04-03，1 批）。** [登记原次核验](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 a324eeabf6897604fa84b485aed1834d0012bc3f。六条登记路径及包含它们的发布、字段、动作与新增草稿 447 例通过，类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核工单查询到独立 Vue 分派的正式引用交接及合同边界。
+
 **2026-12-16 第六百五十四批（03-05-04-03，1 批）。** [登记在途编辑](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 90b0b475cdeb8f667d80da47d00fb967d6cff740。新增在途修改与撤权两条分支，合并验证表单、发布、视图、动作与混合草稿 426 例，类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核登记回执未知时的防重与原次恢复。
 
 **2026-12-16 第六百五十三批（03-05-04-03，1 批）。** [工单标题录入](plan-tree/03-05-04-work-order.md#验收标准) main 上批三端回读 7c7e480cdc94d42d26f0e424ed1da6546b5cec97。表单、发布、视图和动作 405 例、类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核提交在途修改与原回执、当前编辑的分离。

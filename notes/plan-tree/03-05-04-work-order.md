@@ -36,15 +36,17 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
-第 654 批（03-05-04-03，本地集成）。[新增请求发出后继续输入](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L179)，原请求只含首次标题。回读的当前行是正式键 K 和服务标题，输入框仍显示后续修改，未保存时禁止退出。再次提交只更新 K 的标题，使用回读所得行凭据，不再新增。[回读时撤销写权限](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L207)则再次提交零派发，明确放弃后仍为 K 的回读值。两种情况均以独立查询实例核对预期标题。请求时序、授权与业务回包由夹具控制，未验证真实服务持久化。
+第 655 批（03-05-04-03，本地集成）。[登记回执丢失](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L195)时再次点击仅按原提交键查询，首次返回空仍阻止退出，再查到同键原记录才清除未确认状态。此分支模拟服务保留提交键。另一分支已收到正式键 K，但权限回读失败，再点只补读 K，原 DataSet 保存仅调用一次，随后独立查询。两分支各一次新增。服务另配正式键且未返回映射时的原次定位仍需正式合同，不能按标题匹配或重发。
 
-第 653 批（03-05-04-03，本地集成）。[工单标题](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L76)通过标准表单的 FieldText 绑定 title，获准新增后显式选中草稿。由[输入框录入](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L161)替代配置预填。核编辑行及提交行同键、录入期间无写入、提交合并编辑且只新增一次。正式键 K 回读后当前行与输入框均显示服务回读值，待保存状态清除。销毁登记实例后查询页独立取值。测试由组件环境模拟输入，未做真实浏览器与服务验收。
+第 654 批（03-05-04-03，本地集成）。[新增请求发出后继续输入](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L185)，原请求只含首次标题。回读的当前行是正式键 K 和服务标题，输入框仍显示后续修改，未保存时禁止退出。再次提交只更新 K 的标题，使用回读所得行凭据，不再新增。[回读时撤销写权限](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L246)则再次提交零派发，明确放弃后仍为 K 的回读值。两种情况均以独立查询实例核对预期标题。请求时序、授权与业务回包由夹具控制，未验证真实服务持久化。
 
-第 652 批（03-05-04-03，本地集成）。[发布规则](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L80)声明新增与提交两个标准按钮。提交按钮显式绑定登记视图，保存范围仅含 Tickets.registration。[点击联验](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L146)无权时点新增和直接调用均零草稿、零写入。获准后先暂存，同轮两次点击提交只调用一次 DataSet 保存，核新增一条、更新删除失败均零、原键自动回读和独立查询渲染。按钮在组件测试环境中执行，新增标题来自配置，未验证真实录入、浏览器或实服。
+第 653 批（03-05-04-03，本地集成）。[工单标题](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L77)通过标准表单的 FieldText 绑定 title，获准新增后显式选中草稿。由[输入框录入](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L162)替代配置预填。核编辑行及提交行同键、录入期间无写入、提交合并编辑且只新增一次。正式键 K 回读后当前行与输入框均显示服务回读值，待保存状态清除。销毁登记实例后查询页独立取值。测试由组件环境模拟输入，未做真实浏览器与服务验收。
 
-第 651 批（03-05-04-02、03，本地集成）。[工单发布入口](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L74)从蓝图记录与授权组装导航，经动态路由核节点版本指针、清单调用身份、工具文件摘要和模型绑定，用清单内的计划快照装配运行实例。登记页同名同版本但清单指向查询节点时，读取工具文件前拒绝，零业务请求。正确节点沿原登记、回读、独立查询及组件显示路径复验。蓝图、授权、文件和服务均为夹具，未证明真实企业启用、AI 候选来源或正式工单办理。
+第 652 批（03-05-04-03，本地集成）。[发布规则](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L81)声明新增与提交两个标准按钮。提交按钮显式绑定登记视图，保存范围仅含 Tickets.registration。[点击联验](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L147)无权时点新增和直接调用均零草稿、零写入。获准后先暂存，同轮两次点击提交只调用一次 DataSet 保存，核新增一条、更新删除失败均零、原键自动回读和独立查询渲染。按钮在组件测试环境中执行，新增标题来自配置，未验证真实录入、浏览器或实服。
 
-第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L74)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L35)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
+第 651 批（03-05-04-02、03，本地集成）。[工单发布入口](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L75)从蓝图记录与授权组装导航，经动态路由核节点版本指针、清单调用身份、工具文件摘要和模型绑定，用清单内的计划快照装配运行实例。登记页同名同版本但清单指向查询节点时，读取工具文件前拒绝，零业务请求。正确节点沿原登记、回读、独立查询及组件显示路径复验。蓝图、授权、文件和服务均为夹具，未证明真实企业启用、AI 候选来源或正式工单办理。
+
+第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L75)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L35)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
 
 第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L46)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 

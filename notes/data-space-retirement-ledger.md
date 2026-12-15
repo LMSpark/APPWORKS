@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第五百九十五批（03-02-04-02-01，1 批）。** [核对结构化签名](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 a1f6228badacbbb17bbc92c3be28e2ec86ac5a88。修正回调分组和剩余参数。改前后 typecheck、消费者 ESLint、verify:cross-layer 7+5、spark-ai test:run 326、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-02 核组合类型投影。
+
 **2026-12-15 第五百九十四批（03-02-04-01，1 批）。** [明确应用设计工作台合同](plan-tree/03-02-04-design-workbench.md#验收标准) main 上批三端回读 547ff4db261a7079a7ba622f6a08a3b355a3ea53。节点重建后隔离旧审查及发布准备。改前后 typecheck、修改文件 ESLint、13 文件 756 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-01 核对结构化签名。
 
 **2026-12-15 第五百九十三批（03-02-03-03，1 批）。** [验证实际使用](plan-tree/03-02-03-ai-kernel.md#验收标准) main 上批三端回读 99c3bbcea95cc758462e24d4c38e0574ff28c955。核局部生成与人工稿分别保存，发布回读对照原稿、候选和决定稿。改前后 typecheck、修改文件 ESLint、13 文件 756 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-04-01 明确应用设计工作台合同。

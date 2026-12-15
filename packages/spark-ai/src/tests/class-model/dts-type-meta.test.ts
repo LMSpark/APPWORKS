@@ -221,3 +221,15 @@ describe('DtsTypeMeta TypeDoc extensions (PR-1)', () => {
     expect(get).not.toHaveProperty(removedReturnTypeField)
   })
 })
+
+it('retains callback grouping and rest parameters in composite signatures', () => {
+  const value: DtsTypeMeta = {type:'intrinsic', name:'string'}
+  const callback: DtsTypeMeta = {type:'reflection', declaration:{signatures:[{parameters:[], type:value}]}}
+  const choice: DtsTypeMeta = {type:'union', types:[callback, value]}
+  expect(renderDtsTypeMeta(choice)).toBe('(() => string) | string')
+  expect(renderDtsTypeMeta({type:'optional', elementType:callback})).toBe('(() => string) | undefined')
+  expect(renderDtsTypeMeta({type:'array', elementType:callback})).toBe('(() => string)[]')
+  expect(renderDtsTypeMeta({type:'intersection', types:[choice, callback]})).toBe('((() => string) | string) & (() => string)')
+  expect(renderMethodParameter({name:'args', type:{type:'rest', elementType:{type:'tuple', elements:[value, callback]}}}))
+    .toBe('...args: [string, () => string]')
+})

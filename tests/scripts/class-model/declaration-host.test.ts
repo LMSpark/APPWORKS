@@ -102,4 +102,21 @@ describe('ClassModel in-memory declaration graph', () => {
     await expect(provider.attributeGuide({kind: 'Toolbar', attributeName: 'dataMember'})).resolves.toContain('"value"')
     await expect(provider.modelGuide({kind: 'Toolbar'})).resolves.toContain('@default 8')
   })
+  it('preserves callback alternatives and rest arguments when loading the method guide by URL', async () => {
+    const setup = fixture()
+    setup.files.set(setup.consumer, [
+      'export declare class Dispatch {',
+      '  /** Dispatch a work order. */',
+      '  send(select: (() => string) | string, ...labels: string[]): void;',
+      '}',
+    ].join('\n'))
+    const result = buildDtsClassModelBundle({repoRoot: setup.root, rootFiles: [...setup.files.keys()],
+      outputDir: join(setup.root, 'generated'), compilerHost: createInMemoryDeclarationCompilerHost(setup)})
+    const provider = createDtsBundleClassModelKnowledgeProvider({rootClassName: 'Dispatch',
+      dtsClassModelManifestUrl: pathToFileURL(result.manifestPath).href,
+      fetchJson: async url => JSON.parse(readFileSync(fileURLToPath(url), 'utf8')),
+    })
+    const guide = await provider.methodGuide({kind:'Dispatch',methodName:'send'})
+    expect(guide).toContain('send(select: (() => string) | string, ...labels: string[]): void')
+  })
 })

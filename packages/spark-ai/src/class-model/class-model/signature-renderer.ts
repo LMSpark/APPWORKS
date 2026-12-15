@@ -113,7 +113,7 @@ export function renderDtsTypeMeta(typeMeta: DtsTypeMeta): string {
   if (typeMeta.type === 'literal') return typeof typeMeta.value === 'string' ? JSON.stringify(typeMeta.value) : String(typeMeta.value)
   if (typeMeta.type === 'optional') {
     const elementText = renderDtsTypeMeta(typeMeta.elementType)
-    return typeMeta.elementType.type === 'union' || typeMeta.elementType.type === 'intersection'
+    return needsTypeParentheses(typeMeta.elementType)
       ? `(${elementText}) | undefined`
       : `${elementText} | undefined`
   }
@@ -132,11 +132,17 @@ export function renderDtsTypeMeta(typeMeta: DtsTypeMeta): string {
       ? `(${elementText})[]`
       : `${elementText}[]`
   }
-  if (typeMeta.type === 'union') return typeMeta.types.map(renderDtsTypeMeta).join(' | ')
-  return typeMeta.types.map(renderDtsTypeMeta).join(' & ')
+  // 箭头返回类型会吞入后续联合或交集成员，交集中的联合也必须保留分组。
+  return typeMeta.types.map(member => {
+    const text = renderDtsTypeMeta(member)
+    const grouped = member.type === 'reflection' ||
+      (typeMeta.type === 'intersection' && (member.type === 'union' || member.type === 'optional'))
+    return grouped ? `(${text})` : text
+  }).join(typeMeta.type === 'union' ? ' | ' : ' & ')
 }
 
 export function renderMethodParameter(parameter: MethodParameterMeta): string {
+  if (parameter.type.type === 'rest') return `...${parameter.name}: ${renderDtsTypeMeta(parameter.type.elementType)}`
   const optionalMark = parameter.flags?.isOptional === true ? '?' : ''
   return `${parameter.name}${optionalMark}: ${renderDtsTypeMeta(parameter.type)}`
 }
@@ -149,7 +155,7 @@ function renderReflectionTypeMeta(typeMeta: Extract<DtsTypeMeta, { type: 'reflec
 }
 
 function needsTypeParentheses(typeMeta: DtsTypeMeta): boolean {
-  return typeMeta.type === 'union' || typeMeta.type === 'intersection' || typeMeta.type === 'optional'
+  return typeMeta.type === 'union' || typeMeta.type === 'intersection' || typeMeta.type === 'optional' || typeMeta.type === 'reflection'
 }
 
 export function renderMethodSignature(

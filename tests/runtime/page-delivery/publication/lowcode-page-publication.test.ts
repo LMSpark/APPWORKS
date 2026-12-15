@@ -14,17 +14,18 @@ import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shar
 import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 
 function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT'): void {
+  const shortName = enterpriseId === 'TENANT' ? 'tenant' : `tenant-${enterpriseId}`
   lowcodeApi.session.save({
     accessToken: 'access', refreshToken: 'refresh',
     accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
     identity: {userId: 'USER', account: 'fixture', displayName: 'Fixture', enterpriseId,
-      enterpriseShortName: 'tenant', role: null, raw: {}},
-    enterprise: {id: enterpriseId, name: enterpriseId, code: enterpriseId, shortName: 'tenant',
-      shortCode: 'tenant', raw: {}},
+      enterpriseShortName: shortName, role: null, raw: {}},
+    enterprise: {id: enterpriseId, name: enterpriseId, code: enterpriseId, shortName,
+      shortCode: shortName, raw: {}},
   })
   lowcodeApi.application.save({
     application: {id: applicationId, code: applicationId, name: applicationId, description: '',
-      enterpriseId, enterpriseShortName: 'tenant', isDefault: false},
+      enterpriseId, enterpriseShortName: shortName, isDefault: false},
     navigationRootId: 'ROOT',
   })
 }
@@ -1195,7 +1196,7 @@ describe('a new production navigation receipt reads original snapshot bytes agai
   })
 })
 
-it.each(['B', 'A again'])('rejects the old tenant edit after switching to %s with the same application and row', async phase => {
+it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries for %s with the same application and row', async phase => {
   const projectId = 'WORK', scenarioId = 'TICKETS'
   saveExecutionScope(projectId, 'A')
   const model = {rowid: 'MODEL', Name: 'Tickets', MetaName: 'tickets_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
@@ -1210,20 +1211,33 @@ it.each(['B', 'A again'])('rejects the old tenant edit after switching to %s wit
   const request = vi.spyOn(lowcodeHttp, 'request').mockRejectedValue(new Error('Unexpected dispatch'))
   const response = (Result: unknown) => ({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result}})
   const instances: DataSet[] = []
+  const assignments = new Map([['A', 'A'], ['B', 'B']])
   const open = async (tenant: string) => {
+    const assignee = assignments.get(tenant)
+    const writable = tenant === 'B' || phase !== 'read-only A'
     const ds = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent: () => undefined})
     instances.push(ds)
     const view = ds.getView('Tickets')!
     request.mockResolvedValueOnce(response({primaryKeyField: 'id', data: {Count: 1, Items: [{
-      id: 'K', assignee: tenant, lingma_sys_key: `ROW-${tenant}`, lingma_sys_params: {r: ['id', 'assignee'], e: ['assignee']},
+      id: 'K', assignee, lingma_sys_key: `ROW-${tenant}`, lingma_sys_params: {r: ['id', 'assignee'], e: writable ? ['assignee'] : []},
     }]}}))
-    await view.loadFromServer()
-    expect(view.rows[0]).toMatchObject({id: 'K', assignee: tenant})
+    await view.loadFromServer({filter: {field: 'id', operator: 'eq', value: 'K'}})
+    expect(request.mock.calls.at(-1)?.[0]).toMatchObject({
+      headers: {'tenant-id': `tenant-${tenant}`, 'visit-tenant-id': `tenant-${tenant}`, 'X-AppId': projectId, 'x-FormKey': scenarioId},
+      data: {Table: [{Name: 'Tickets', Filter: {Field: 'id', Operator: 'equal', ValueFun: {Value: 'K'}}}]},
+    })
+    expect(view.rows[0]).toMatchObject({id: 'K', assignee})
     return view
   }
   try {
     const old = await open('A')
-    expect(await old.editRowById('K', {assignee: 'Stale'})).toBe(true)
+    if (phase === 'read-only A') {
+      expect(old.fieldAccess(old.rows[0]!, 'assignee').write).toBe('denied')
+      // Simulate a caller bypassing the disabled field and directly submitting a staged change.
+      await old.editRowById('K', {assignee: 'Forbidden'})
+      await expect(old.saveChanges()).rejects.toThrow('DATA_VIEW_SAVE_FIELD_DENIED: Tickets@default.assignee')
+      expect(request).toHaveBeenCalledOnce()
+    } else expect(await old.editRowById('K', {assignee: 'Stale'})).toBe(true)
     saveExecutionScope(projectId, 'B')
     const current = await open('B')
     const rejectOld = async () => {
@@ -1236,13 +1250,19 @@ it.each(['B', 'A again'])('rejects the old tenant edit after switching to %s wit
     request.mockResolvedValueOnce(response({maplistedit: [{tickets_physical: [{id: 'K', assignee: 'Assigned'}]}]}))
     await expect(current.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
     expect(current.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
-    saveExecutionScope(projectId, 'A')
-    if (phase === 'A again') await rejectOld()
-    await open('A')
-    expect(request).toHaveBeenCalledTimes(4)
-    expect(request.mock.calls[2]?.[0]).toMatchObject({headers: {'X-AppId': projectId, 'x-FormKey': scenarioId}})
+    expect(request.mock.calls[2]?.[0]).toMatchObject({headers: {'tenant-id': 'tenant-B', 'visit-tenant-id': 'tenant-B', 'X-AppId': projectId, 'x-FormKey': scenarioId}})
     expect(request.mock.calls[2]?.[0].data).toEqual([{TableName: 'Tickets', CrudModel: {
       Added: [], Deleted: [], Changed: [{id: 'K', assignee: 'Assigned', lingma_sys_key: 'ROW-B'}],
     }}])
+    assignments.set('B', 'Assigned')
+    const reopened = await open('B')
+    expect(reopened).not.toBe(current)
+    expect(reopened.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
+    saveExecutionScope(projectId, 'A')
+    if (phase === 'A again') await rejectOld()
+    const original = await open('A')
+    expect(original).not.toBe(old)
+    expect(original.rows[0]).toMatchObject({id: 'K', assignee: 'A'})
+    expect(request).toHaveBeenCalledTimes(5)
   } finally {instances.forEach(ds => ds.destroy())}
 })

@@ -104,7 +104,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
     scenarioId,
   )
   const viewKey: Ref<string> = ref(resolveViewKey())
-  const peers = options.peerScenarioIds ?? []
+
   const route = useRoute()
   const {sparkProvide, sparkRemove} = useSparkComponent({type: componentType})
   const session = new NativePageRuntimeSession({
@@ -170,6 +170,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (typeof actualScenario !== 'string' || actualScenario !== scenarioId) {
         throw new Error(`${title}主场景与正式导航入口不符：${nodeId} 需要 ${scenarioId}`)
       }
+      const {peers, optionModels, optionViews, modelName, viewId} = captureRequiredViews(options, scenarioId)
       if (peers.some(peer => !peer || peer === scenarioId) || new Set(peers).size !== peers.length) {
         throw new Error(`${title}伙伴数据空间身份无效或重复`)
       }
@@ -207,8 +208,8 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       currentBinding = binding
       await current.load()
       if (!isCurrent(current, own)) return
-      const modelName = toValue(options.modelName)
-      const viewId = toValue(options.viewId ?? 'default')
+      // 仅解析本次装配前声明的视图，宿主复用数组不改变当前入口。
+
       const view = current.resolveView(buildDataViewKey(modelName, viewId, scenarioId))
       if (!view) throw new Error(`${title}缺少正式${modelName}@${viewId}视图`)
       if (options.prepareView) {
@@ -224,11 +225,11 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         }
       }
       const runtime = current
-      const views = [...new Set([view, ...(options.optionModels ?? []).map(name => {
+      const views = [...new Set([view, ...optionModels.map(name => {
         const option = runtime.resolveView(buildDataViewKey(name, 'default', scenarioId))
         if (!option) throw new Error(`${title}缺少正式${name}选项视图`)
         return option
-      }), ...(options.optionViews ?? []).map(key => {
+      }), ...optionViews.map(key => {
         const option = runtime.resolveView(key)
         if (!option) throw new Error(`${title}缺少正式选项视图 ${key}`)
         return option
@@ -292,4 +293,18 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
   )
   onBeforeUnmount(() => {active = false; generation++; optionalResults.value = new Map(); session.dispose()})
   return {viewKey, session, optionalResults, ready, loading, error, reloadBlocked, loadCurrentRoute}
+}
+
+/** 固定一次调用所需的主视图、伙伴空间与选项，延后加载的可选空间不能替代必需来源。 */
+function captureRequiredViews(options: FeaturePageRuntimeOptions, scenarioId: string) {
+  const peers = [...(options.peerScenarioIds ?? [])]
+  const optionModels = [...(options.optionModels ?? [])]
+  const optionViews = [...(options.optionViews ?? [])]
+  for (const key of optionViews) {
+    const descriptor = parseDataViewKey(key)
+    if (!descriptor?.scope || descriptor.crossPage || (descriptor.scope !== scenarioId && !peers.includes(descriptor.scope))) {
+      throw new Error(`必需选项视图必须使用主场景或已声明伙伴场景的完整键：${key}`)
+    }
+  }
+  return {peers, optionModels, optionViews, modelName:toValue(options.modelName), viewId:toValue(options.viewId ?? 'default')}
 }

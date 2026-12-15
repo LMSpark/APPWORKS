@@ -244,3 +244,46 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
     expect(feature.optionalResults.value.size).toBe(0)
   }
 })
+
+it.each(['drop-view','drop-model','append','short','undeclared'])('uses the required declarations of the original native call (%s)',async mode=>{
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds} = connectedView(http)
+  const optionModels = mode === 'drop-model' ? ['MissingModel'] : []
+  const optionViews = mode === 'drop-view' ? ['FORM-1@Payroll@missing']
+    : mode === 'short' ? ['Payroll@list'] : mode === 'undeclared' ? ['OTHER@Payroll@list'] : []
+  nativeLoader.mockReset().mockImplementation(async () => {
+    optionModels.length = 0
+    optionViews.length = 0
+    if (mode === 'append') optionViews.push('FORM-1@Payroll@later')
+    return ds
+  })
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'native-required',title:'Payroll',optionModels,optionViews})
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/native-required'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    if (mode === 'append') {
+      await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
+      expect(http.queryRequests).toHaveLength(1)
+      return
+    }
+    expect(feature.ready.value).toBe(false)
+    expect(http.queryRequests).toHaveLength(0)
+    if (mode.startsWith('drop')) {
+      expect(feature.error.value).toContain(mode === 'drop-model' ? 'MissingModel' : 'Payroll@missing')
+      expect(ds.destroyed).toBe(true)
+    } else {
+      expect(feature.error.value).toContain('必需选项视图')
+      expect(nativeLoader).not.toHaveBeenCalled()
+    }
+  } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
+})

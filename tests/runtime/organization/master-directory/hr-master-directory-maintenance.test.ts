@@ -144,7 +144,7 @@ function personnelEditor(): HTMLElement | undefined {
     .find(item => item.getAttribute('aria-label') === '编辑人员资料' || item.querySelector('.el-dialog__title')?.textContent === '编辑人员资料')
 }
 
-it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'] as const)(
+it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch', 'changed-before', 'changed-after'] as const)(
   'maintains personal profile fields on the selected formal dossier (%s)', async outcome => {
     const f = await open()
     try {
@@ -155,6 +155,17 @@ it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'
       const listQuery = JSON.stringify(f.http.reads.at(-1)?.data)
       expect(listQuery).not.toMatch(/"Name":"(Address|memo)"/u)
       expect(f.wrapper.text()).not.toContain('隔离地址甲')
+      if (outcome === 'changed-before') {
+        const person = f.http.records[people.model]?.find(item => item['ID'] === 'P-KEY-A')
+        if (!person) throw Error('缺少人员档案')
+        person['rowid'] = 'U-NEW'
+        await openRowDetail(f.wrapper, '无任职人员甲')
+        await vi.waitFor(() => expect(document.body.textContent).toContain('人员主档与原查询范围不一致'))
+        expect(document.body.textContent).not.toContain('隔离地址甲')
+        expect(document.body.textContent).not.toContain('编辑人员资料')
+        expect(f.http.saves).toHaveLength(0)
+        return
+      }
       await openRowDetail(f.wrapper, '无任职人员甲')
       await vi.waitFor(() => expect(document.body.textContent).toContain('隔离地址甲'))
 
@@ -194,6 +205,9 @@ it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'
       if (outcome === 'unknown') f.http.failAfterWrite = true
       const recorded = f.http.records[people.model]?.find(row => row['ID'] === 'P-KEY-A')
       if (!recorded) throw Error('缺少隔离档案')
+      if (outcome === 'changed-after') f.http.beforeDefinitionRead = async table => {
+        if (table === people.model && f.http.saves.length === 1) recorded['rowid'] = 'U-NEW'
+      }
       if (outcome === 'readback-mismatch') f.http.beforeDefinitionRead = async table => {
         if (table === people.model && f.http.saves.length === 1) recorded['Address'] = '其它回读地址'
       }
@@ -213,10 +227,11 @@ it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'
         expect(f.http.saves).toHaveLength(1)
         return
       }
-      if (outcome === 'readback-mismatch') {
+      if (outcome === 'readback-mismatch' || outcome === 'changed-after') {
         await vi.waitFor(() => expect(personnelEditor()?.textContent).toContain('人员资料已保存，原档案回读未完成'))
         delete f.http.beforeDefinitionRead
-        recorded['Address'] = '本次样本地址'
+        if (outcome === 'changed-after') recorded['rowid'] = 'U-111'
+        else recorded['Address'] = '本次样本地址'
         const check = await departmentOrderButton('核对人员资料')
         check.click()
       }

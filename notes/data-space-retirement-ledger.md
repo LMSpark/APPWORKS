@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十三批（02-01-02-01，1 批）。** [人员主档原编号](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 174bd5d0b215c46cf09e30a3d05b32f80255afc0。改前两项换号反例失败，改后组织主档 2 文件 118 项通过。改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续核对部门、岗位与任职登记的原编号交接。
+
 **2026-12-15 第五百六十二批（02-01-01，1 批）。** [配置字段隔离](plan-tree/02-01-organization.md#验收标准) main 上批三端回读 39d5ec4eba1edfc7d13889ea8b6fb015648f8429。改前两个隐藏字段反例阻断合法提交。首次文件大小门禁失败，独立配置字段用例后，企业管理与默认应用 7 文件 275 项通过，改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 均退出 0。未验实服或重跑全仓，不改分母。接续 02-01-02 核人员、岗位与任职引用。
 
 **2026-12-15 第五百六十一批（02-01-01，1 批）。** [默认应用同值回读](plan-tree/02-01-organization.md#验收标准) main 上批三端回读 889cf16211dabb85ceb36c97c7cc91b0878213fc。改前 8 项误认成功，改后含清除、登录、导航守卫、应用管理和企业范围 5 文件 303 项通过。改前后 typecheck、定向 ESLint、arch、file-size 均退出 0。无原次终态时仅只读核验，未验实服或重跑阶段全量，不改分母。接续核查其他企业配置项保存与原次依据。

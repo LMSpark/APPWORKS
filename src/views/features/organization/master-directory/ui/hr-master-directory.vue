@@ -51,6 +51,8 @@ const props = defineProps<{
   primaryKey: string
   nameField: string
   codeField: string
+  /** 业务编号参与下游引用时，详情及保存回读同时核对原编号。 */
+  requireOriginalCode?: boolean
   /** 原模型的补充识别字段，用于列表、详情及正式查询筛选。 */
   additionalCode: DirectoryField
   parentField?: string
@@ -82,6 +84,15 @@ const detailKey = buildDataViewKey(props.modelName, 'byId', scenarioId)
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, openAlternateDetail, closeDetail} = useScopedRecordDetail({
   host, detailKey, keyParameter: 'masterRecordId', primaryKey: props.primaryKey, recordName: props.title,
   ...(treeKey ? {alternateSourceKey: treeKey} : {}),
+  ...(props.requireOriginalCode ? {
+    readScope(list, original) {
+      const field = props.codeField
+      if (list.fieldAccess(original, field).read !== 'visible') throw Error('原档案业务编号不可读')
+      const code = original[field]
+      if (typeof code !== 'string' || !code || code !== code.trim()) throw Error('原档案业务编号无效')
+      return {queryContext: {}, rowConditions: {[field]: code}}
+    },
+  } : {}),
 })
 const editorRecordId = ref<string | number>()
 const editableRecordId = computed(() => {

@@ -1,4 +1,6 @@
-import {expect, it} from 'vitest'
+import {expect, it, vi} from 'vitest'
+import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
+import {createPageService} from '../../../ui/component/zero-code-events.fixture'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataViewFilter, SparkData} from '@spark-appworks/spark-data'
 import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
@@ -229,7 +231,8 @@ it('同一工单页面在两企业独立装配，分派后接单人按原键重�
 })
 
 
-it('B 分派并按键回读后原待办列表按原条件刷新，A 的同键工单仍待办', async () => {
+it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
+  'B 分派后只在原键回读成功时刷新原待办，A 同键仍待办 (%s)', async outcome => {
   const http = new TicketHttp()
   const a = activeApi(http)
   const b = activeApi(http)
@@ -259,24 +262,54 @@ it('B 分派并按键回读后原待办列表按原条件刷新，A 的同键工
       expect(view.rows.map(row => view.getPkKey(row))).toEqual(['K'])
     }
     const runtime = b.dataSpace.runtime
-    const rowid = right.getPkKey(right.rows[0]!)
-    if (rowid === undefined) throw Error('待办行缺少正式键')
-    const exact = {filter: DataViewFilter.condition({field: 'rowid', operator: 'eq', value: rowid})}
-    const context = await runtime.query(model, exact)
-    const changes = {changed: [{rowid, assignee: 'worker'}]}
-    const receipt = await runtime.save({changes: [{identity: model, context, changes}]})
-    expect(receipt[0]?.context.rows).toEqual([{rowid, assignee: 'worker'}])
-    expect((await runtime.query(model, exact)).rows).toEqual([{rowid, assignee: 'worker'}])
-    expect(right.rows[0]?.['assignee']).toBe('')
-    for (const view of [right, left]) {
-      expect(await view.requestRefresh({defer: false})).toMatchObject({refreshStatus: 'read', success: true})
+    const service = createPageService()
+    const refresh = vi.spyOn(right, 'requestRefresh')
+    if (outcome === 'lost') http.saveError = Error('fixture lost receipt')
+    const failRead = () => {throw Error('fixture read failed')}
+    const invokeHostCommand = vi.fn(async (name: string, input: unknown) => {
+      if (name !== 'ticket.dispatch' || !isRecord(input) || typeof input['key'] !== 'string') throw Error('缺少工单键')
+      const rowid = input['key']
+      const exact = {filter: DataViewFilter.condition({field: 'rowid', operator: 'eq', value: rowid})}
+      const context = await runtime.query(model, exact)
+      const changes = {changed: [{rowid, assignee: 'worker'}]}
+      const receipt = await runtime.save({changes: [{identity: model, context, changes}]})
+      expect(receipt[0]?.context.rows).toEqual([{rowid, assignee: 'worker'}])
+      if (outcome === 'readback-error') http.queryStarted = failRead
+      expect((await runtime.query(model, exact)).rows).toEqual([{rowid, assignee: 'worker'}])
+      expect(right.rows[0]?.['assignee']).toBe('')
+      if (outcome === 'refresh-error') http.queryStarted = failRead
+    })
+    await executeActionDescriptor({
+      action: 'host-command', command: 'ticket.dispatch', input: {key: {$rowKey: true}},
+      then: {action: 'refresh', dataViewKey: key, then: {action: 'show-message', message: '待办已更新'}},
+    }, {
+      getDataSet: () => second.getDataSet(model.scenarioId) ?? null,
+      getDataSource: () => right, resolveView: binding => second.resolveView(binding) ?? null,
+      getRouter: () => null, getPageService: () => service, invokeHostCommand,
+    }, {scope: {row: right.rows[0]!}})
+    http.queryStarted = undefined
+    expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.dispatch', {key: 'K'})
+    const attempted = outcome === 'confirmed' || outcome === 'refresh-error'
+    const result = invokeHostCommand.mock.results[0]?.value
+    if (outcome === 'lost') await expect(result).rejects.toMatchObject({name: 'DataSpaceSaveUnconfirmedError'})
+    else if (outcome === 'readback-error') await expect(result).rejects.toThrow('fixture read failed')
+    else await expect(result).resolves.toBeUndefined()
+    expect(refresh).toHaveBeenCalledTimes(attempted ? 1 : 0)
+    if (outcome === 'confirmed') {
+      expect(service.showMessage).toHaveBeenCalledWith('待办已更新', expect.anything())
+      expect(right.rows).toHaveLength(0)
+    } else {
+      expect(service.showMessage).not.toHaveBeenCalledWith('待办已更新', expect.anything())
+      expect(service.showMessage).toHaveBeenCalledWith(expect.any(String), 'error')
+      if (!attempted) expect(right.rows[0]?.['assignee']).toBe('')
     }
-    expect(right.rows).toHaveLength(0)
+    expect(await left.requestRefresh({defer: false})).toMatchObject({refreshStatus: 'read', success: true})
     expect(left.rows.map(row => left.getPkKey(row))).toEqual(['K'])
     expect(http.saveRequests).toHaveLength(1)
-    expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test','second','second','second','second','test'])
+    const reads = outcome === 'lost' ? 2 : attempted ? 4 : 3
+    expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', ...Array(reads).fill('second'), 'test'])
     http.queryRequests.forEach((request, index) => {
-      const detail = index === 2 || index === 3
+      const detail = index === 2 || (index === 3 && outcome !== 'lost')
       expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: detail ? 'rowid' : 'assignee',
         Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: detail ? 'K' : ''}}}]})
     })

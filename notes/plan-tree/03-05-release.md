@@ -60,7 +60,7 @@
 | 需求到发布 | [策划审批](../../tests/app/dev/dev-state-project-planning.test.ts#L200)核原对话与需求变更，[页面候选](../../tests/app/services/page-design-ai-runner.test.ts#L296)区分待审编辑和文件回执 | 设计和发布方用同一原需求修订串起候选、逐项接受或修改或拒绝、预览、正式清单及企业采用。人工同名文件、独立 Agent 定义均不能替代 |
 | 发布到装载 | [原生入口](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1039)核跳转原键和拒绝续办，配置页核整组证明，构建复算 62 个来源和 422 个资源 | 运行方以同节点在两企业分别从正式入口重开，逐次核登记、实际加载版本与数据宿主，按原引用查业务结果。版本不适用时仅准备绑定，不启用 |
 
-2026-12-15 第 452 批（本地）。[版本解析](../../src/platform-adapters/application-access/lowcode-navigation.ts#L165)将非文本、重复段、越界及空段值归为身份冲突，拒绝读取清单和工具文件，不允许落地页跳过损坏节点。缺失和旧三文件指针仍按原合同处理。[五项反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1118)改前失败、改后通过。
+2026-12-15 第 452 批（本地）。[版本解析](../../src/platform-adapters/application-access/lowcode-navigation.ts#L165)将非文本、重复段、越界及空段值归为身份冲突，拒绝读取清单和工具文件，不允许落地页跳过损坏节点。缺失和旧三文件指针仍按原合同处理。[五项反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1150)改前失败、改后通过。
 
 2026-12-15 第 451 批（本地）。[节点发布读取](../../src/platform-adapters/application-access/lowcode-navigation.ts#L58)在首次读取和装载复核时检查 VersionId 与 versionId。同时存在且值不同（含正式字段清空、别名仍有值）即 IDENTITY_CONFLICT，首次冲突零文件读取。单字段兼容保留。[冲突反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L599)改前误报清单缺失，修复后通过。正式发布及启用待实服验收。
 

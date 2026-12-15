@@ -757,6 +757,26 @@ describe('lowcode page publication resolver', () => {
       expect(readFiles).not.toHaveBeenCalled()
     })
 
+    it.each([
+      {id:null, member:'TENANT', reason:'缺少企业主键'},
+      {id:' TENANT', member:' TENANT', reason:'企业主键格式无效'},
+      {id:'TENANT', member:'OTHER', reason:'登录人与当前企业身份不一致'},
+    ])('rejects conflicting runtime enterprise keys before resolving a published page: $reason', async ({id,member,reason}) => {
+      saveExecutionScope('APP-READY')
+      const session = lowcodeApi.session.get()!
+      lowcodeApi.session.save({...session, identity:{...session.identity, enterpriseId:member},
+        enterprise:{...session.enterprise, id}})
+      const record = vi.spyOn(runtimeSpace, 'readLowcodeSavedBlueprintNode').mockResolvedValue(undefined)
+      const grant = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+      const files = vi.spyOn(lowcodeApi.design, 'readFileBytes')
+      await expect(resolveLowcodePageNavigationReceipt({
+        projectId:'APP-READY', nodeId:'NODE', pageId:'TOOL', mainScenarioId:'SCENE', scenarioIds:['SCENE'],
+      }, async () => [])).rejects.toThrow(reason)
+      expect(record).not.toHaveBeenCalled()
+      expect(grant).not.toHaveBeenCalled()
+      expect(files).not.toHaveBeenCalled()
+    })
+
     it('returns READY only after the authorized manifest and every file proof match', async () => {
       saveExecutionScope('APP-READY')
       const files = {'rule.json': '[]', 'script.js': '', 'style.css': ''} as const
@@ -912,10 +932,11 @@ describe('lowcode page publication resolver', () => {
       } finally {dynamic.disposePageRuntimes()}
     })
 
-    it.each(['grant withdrawn', 'new publication', 'title edited', 'tenant switched'] as const)(
+    it.each(['grant withdrawn', 'new publication', 'title edited', 'tenant switched', 'tenant switched version'] as const)(
       'rechecks the original publication before exposing fully assembled shared scenarios when %s', async change => {
         const projectId = 'APP-SHARED-COLD', target = 'cfg:TOOL?additionalScenarioIds=COMPANION'
         const scenes = ['SCENE', 'COMPANION']
+        const switchTenant = change === 'tenant switched' || change === 'tenant switched version'
         saveExecutionScope(projectId)
         const initial = blueprintRecord(projectId, 'TOOL', 'r=1;s=1;t=1;m=1')
         const original = {...initial, navigation: {...initial.navigation!, target}}
@@ -926,15 +947,17 @@ describe('lowcode page publication resolver', () => {
           {fileName:'rule.json', version:1, text:'[]'}, {fileName:'script.js', version:1, text:''}, {fileName:'style.css', version:1, text:''},
         ] as const
         const navigationDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(target))
-        const manifest = await createPageToolDatasetPublicationManifest({pageId:'TOOL', files, snapshotPlan:true,
+        const publication = (version:number) => createPageToolDatasetPublicationManifest({pageId:'TOOL',
+          files:files.map(file => ({...file,version})), snapshotPlan:true,
           call: {version:1, projectId, nodeId:'NODE', mainScenarioId:'SCENE',
             navigationSha256: [...new Uint8Array(navigationDigest)].map(byte => byte.toString(16).padStart(2, '0')).join('')},
           dataset:scenes.map(scenarioId => {
-            const text = buildRuntimeDataSetPlanText({scenarioId, space:{rowid:scenarioId, Name:scenarioId, Type:'数据源'},
+            const text = buildRuntimeDataSetPlanText({scenarioId, space:{rowid:scenarioId, Name:scenarioId + version, Type:'数据源'},
               scenarioConfig:{scenarioId,tables:{}}, models:[], fields:[], relations:[]})
             return {scenarioId, text, sourceRevision:parseRuntimeDataSetPlanFile(text,scenarioId).contentHash,
               modelBindingSha256:'a'.repeat(64), modelBindingVersion:2}
           })})
+        let manifest = await publication(1)
         const download = vi.spyOn(lowcodeApi.design,'readFileBytes').mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
         const readFiles = vi.fn(async () => files.map(file => file.text))
         const navigation = assembleLowcodeRuntimeNavigation({projectId, applicationName:projectId, navigationRootId:'ROOT',
@@ -965,11 +988,11 @@ describe('lowcode page publication resolver', () => {
           await Promise.race([started, loading.then(() => {throw Error('应等待原共享场景装配')})])
           expect(runtime.isLoaded).toBe(false)
           if (change === 'grant withdrawn') grant.mockResolvedValue({items:[], contexts:[]})
-          if (change === 'tenant switched') {
+          if (switchTenant) {
             const session = lowcodeApi.session.get()
             if (!session) throw Error('缺少企业 A 会话')
             lowcodeApi.session.save({...session,
-              identity: {...session.identity, enterpriseId: 'B', enterpriseShortName: 'tenant-b'},
+              identity: {...session.identity, enterpriseId: change === 'tenant switched version' ? null : 'B', enterpriseShortName: 'tenant-b'},
               enterprise: {...session.enterprise, id: 'B', shortName: 'tenant-b', name: 'B', code: 'B', shortCode: 'B'}})
             expect(dynamic.getPageRuntime(router.currentRoute.value)).toBeUndefined()
           }
@@ -977,10 +1000,17 @@ describe('lowcode page publication resolver', () => {
           if (change === 'title edited') records.mockResolvedValue([{...original, navigation:{...original.navigation, title:'新标题'}}])
           release()
           const [result] = await settled
-          if (change === 'tenant switched') {
+          if (switchTenant) {
             expect(result?.status).toBe('rejected')
             expect(runtime.isLoaded).toBe(false)
             expect(assembled.map(data => data.destroyed)).toEqual([true, true])
+            const next = change === 'tenant switched version'
+            const ref = next ? 'r=2;s=2;t=2;m=2' : 'r=1;s=1;t=1;m=1'
+            if (next) {
+              manifest = await publication(2)
+              records.mockResolvedValue([{...original, source:{VersionId:ref}}])
+              download.mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+            }
             const selection = runtimeSpace.readLowcodeExecutionProject()
             dynamic.assertPageRuntimesClean()
             dynamic.resetSystemPageInstances()
@@ -991,6 +1021,8 @@ describe('lowcode page publication resolver', () => {
             if (!reopened) throw Error('缺少企业 B 页面实例')
             expect(reopened).not.toBe(runtime)
             await reopened.load()
+            expect(reopened.source.publicationRef).toBe(ref)
+            expect(download).toHaveBeenLastCalledWith(expect.objectContaining({fileName:next ? '2__publication-manifest.json' : '1__publication-manifest.json'}))
             expect(tenants).toEqual(['tenant', 'tenant', 'tenant-b', 'tenant-b'])
             expect(reopened.getDataSet('SCENE')).toBe(assembled[2])
             expect(reopened.getDataSet('COMPANION')).toBe(assembled[3])

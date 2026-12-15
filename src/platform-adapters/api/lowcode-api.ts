@@ -10,6 +10,7 @@
  */
 import type { HttpClientBase, RequestConfig } from '@spark-appworks/spark-utils'
 
+import { requireCurrentEnterpriseId } from '../tenant/enterprise-identity.js'
 import { LowcodeCatalogApi } from './catalog/lowcode-catalog-api.js'
 import { LowcodeApiError } from './core/lowcode-api-error.js'
 import { LowcodeDesignApi } from './design/lowcode-design-api.js'
@@ -152,10 +153,12 @@ export class LowcodeApi {
     const session = this.authenticatedSession()
     const context = this.application.get()
     if (context === null) throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求需要明确选中应用')
+    // 运行企业来自会话，跨企业复用时应用所属企业可以不同。
+    const enterpriseId = requireCurrentEnterpriseId(session)
     const tenant = session.enterprise.shortName.trim()
     if (!tenant) throw new Error('SPARK_EXECUTION_SCOPE_REQUIRED: 数据空间请求缺少租户身份')
     return {
-      token: JSON.stringify([tenant, session.enterprise.id, session.identity.userId,
+      token: JSON.stringify([tenant, enterpriseId, session.identity.userId,
         session.identity.enterpriseId, context.application.id, context.application.enterpriseId,
         context.application.enterpriseShortName, this.session.revision, this.application.revision]),
       headers: { 'tenant-id': tenant, 'visit-tenant-id': tenant, 'x-FirstFolder': tenant,

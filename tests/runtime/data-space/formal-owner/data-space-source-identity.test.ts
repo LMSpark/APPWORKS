@@ -418,3 +418,58 @@ it('禁用来源目录时同表双视图共享正式模型，详情分派及回�
     } finally {dataSet.destroy()}
   } finally {for (const spy of spies) spy.mockRestore()}
 })
+
+it('工单自动定位首行不触发分派，同键刷新后拒绝旧行，迟到查询不替换新选择', async () => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'Orders', tables: {
+    Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
+      columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'assignee', type: 'string'}],
+      views: {default: {autoLoad: false}, pending: {autoLoad: false, autoCurrentFirst: true, autoSelectFirst: false}}},
+  }})
+  const view = ds.getView('Orders', 'pending')!
+  view.bindQueryExecutor(api.dataSpace.runtime)
+  const service = createPageService()
+  const invokeHostCommand = vi.fn(async () => undefined)
+  const ctx = {getDataSet: () => ds, getDataSource: () => view, getRouter: () => null,
+    resolveView: (binding: string) => binding === 'SCENE@Orders@pending' ? view : null,
+    getPageService: () => service, invokeHostCommand}
+  const action = {action: 'host-command', command: 'ticket.dispatch', input: {key: {$rowKey: true}}} as const
+  let release = () => {}
+  let pending: Promise<unknown> | undefined
+  try {
+    await view.loadFromServer()
+    const old = view.rows[0]!
+    expect(view.currentRow).toBe(old)
+    expect(view.selectedRows).toEqual([])
+    await executeActionDescriptor(action, ctx, {})
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+    view.setSelectedRows([old])
+    expect(view.selectedRows).toEqual([old])
+    view.setSelectedRows([])
+    await executeActionDescriptor(action, ctx, {})
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+    http.queryGate = new Promise<void>(resolve => {release = resolve})
+    const started = new Promise<void>(resolve => {http.queryStarted = resolve})
+    pending = Promise.allSettled([view.loadFromServer()])
+    await Promise.race([started, pending.then(() => {throw Error('旧查询未启动')})])
+    http.queryGate = undefined
+    await view.setFilter({field: 'rowid', operator: 'eq', value: 'K'})
+    expect(http.queryRequests).toHaveLength(3)
+    const fresh = view.rows[0]!
+    expect(fresh).not.toBe(old)
+    expect(view.getPkKey(fresh)).toBe('K')
+    expect(view.selectedRows).toEqual([])
+    view.setSelectedRows([fresh])
+    release()
+    await pending
+    expect(view.rows[0]).toBe(fresh)
+    expect(view.selectedRows[0]).toBe(fresh)
+    await executeActionDescriptor(action, ctx, {scope: {row: old}})
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+    await executeActionDescriptor(action, ctx, {scope: {row: fresh}})
+    expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.dispatch', {key: 'K'})
+    expect(http.queryRequests).toHaveLength(3)
+  } finally {release(); await pending; ds.destroy()}
+})

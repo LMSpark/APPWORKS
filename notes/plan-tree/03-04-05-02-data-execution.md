@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+第 629 批（03-04-05-02-03，本地）。[工单行命令](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L422)开启自动定位、关闭自动勾选。初次查询及取消选择后，无触发行均零调用。旧查询在途时按 K 筛选，选择新结果，迟到响应未替换新行和选择。旧行被拒绝，新行触发一次模拟分派。[输入级联](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L269)另验旧响应和未存编辑。[统计视图](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L866)当前页金额 12，单独请求 SUM 得 15，清空本页后重新请求仍得 15。未验证实服聚合范围及分派写入。
+
 第 628 批（03-04-05-02-02，本地）。[装配器](../../src/platform-adapters/data-space/assembler.ts#L212)从已给定的模型绑定解析数据表。[工单双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L380)禁用来源目录的配置、取源和选取入口，pending、detail 各查询一次，共用同一张指向 physical_orders 的正式表。两视图分别编辑 K，只有 detail 提交一次并回读 worker，pending 保留 draft。目录调用为零。模型及服务响应来自夹具，未验证生产绑定来源或跨视图并发写入。
 
 第 627 批（03-04-05-02-01，本地）。[双会话同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L351)同时保留 A、B 同应用同场景同键 K 的查询。B 显式指定外部资源时拒绝查询和保存，传入 A 的查询时，无论单独提交还是放在混合批次首尾，[逐项核对原查询](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L626)均在发出前拒绝整批。随后 B 可凭原查询独立分派一次，两端分别重查，只有 B 更新。夹具按租户请求头分流，外部引用为模拟值。尚需服务方提供企业、应用、场景对应的正式引用、数据宿主、范围及版本，实服验证 B 持 A 正式引用时拒绝且不回落，再换版本复核已开和新开实例。

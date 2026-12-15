@@ -13,20 +13,21 @@ import {sha256} from '@/platform-adapters/sha256-shared'
 import {createPageToolDatasetPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {assembleLowcodeRuntimeNavigation,resolveLowcodePageNavigationReceipt} from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
-import {ElButton,ElForm} from 'element-plus'
-import {RendererButton, RendererForm, DisplayText, Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
+import ElementPlus from 'element-plus'
+import {FieldText, RendererButton, RendererForm, DisplayText, Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
 
 async function mountTicketPage(runtime:PageRuntime) {
   const registry = Spark.createRegistry()
   registry.register('r-text-display',DisplayText)
   registry.register('r-button',RendererButton)
   registry.register('r-form',RendererForm)
+  registry.register('r-text',FieldText)
   const router = createRouter({history:createMemoryHistory(),routes:[{path:'/',component:DisplayText}]})
   await router.push('/')
   const errors:unknown[] = []
   const wrapper = mount(SparkPageRenderer,{props:{pageRuntime:runtime,
     routeSnapshot:{...router.currentRoute.value,name:router.currentRoute.value.name ?? null},
-    onRuntimeError:error=>{errors.push(error)}},global:{components:{ElButton,ElForm},plugins:[Spark.createPlugin({registry}),router],
+    onRuntimeError:error=>{errors.push(error)}},global:{plugins:[ElementPlus,Spark.createPlugin({registry}),router],
       stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
   return {wrapper,errors}
 }
@@ -67,11 +68,12 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
     const readManifest = vi.spyOn(lowcodeApi.design,'readFileBytes')
     const open = async (pageId:string, foreign = false) => {
       const dataViewKey = `TICKETS@Tickets@${pageId}`
-      const rule = pageId === 'registration' ? {type:'r-form',props:{dataViewKey}}
+      const rule = pageId === 'registration' ? {type:'r-form',props:{dataViewKey,autoColumns:false},
+        children:[{type:'r-text',props:{field:'title',label:'工单标题'}}]}
         : {type:'r-text-display',props:{dataViewKey,dataMember:'currentRow',dataField:'title',textClass:'ticket-title'}}
       const rules = pageId === 'registration' ? [rule,
-        {type:'r-button',props:{label:'新增工单',action:'append-row',dataViewKey,appendPayload:{title:'恢复工单'},silent:true}},
-        {type:'r-button',props:{label:'提交工单',action:'save-dataset',dataViewKey,scenarioId,views:[{tableName:'Tickets',viewId:'registration'}],silent:true}},
+        {type:'r-button',props:{label:'新增工单',action:'append-row',dataViewKey,setCurrentRowOnSuccess:true,silent:true}},
+        {type:'r-button',props:{label:'提交工单',action:'save-dataset',dataViewKey,scenarioId,applyEditingRows:true,views:[{tableName:'Tickets',viewId:'registration'}],silent:true}},
       ] : [rule]
       const files = [{fileName:'rule.json',version:2,text:JSON.stringify(rules)},
         {fileName:'script.js',version:3,text:''},{fileName:'style.css',version:4,text:''}] as const
@@ -151,6 +153,16 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
           expect(request).toHaveBeenCalledOnce()
           return
         }
+        const field = wrapper.getComponent(FieldText)
+        expect(field.props('field')).toBe('title')
+        const input = field.get('input')
+        expect(input.attributes('disabled')).toBeUndefined()
+        await input.setValue('恢复工单')
+        await flushPromises()
+        const pendingId = view.currentRow?.['id']
+        if (typeof pendingId !== 'string') throw Error('缺少登记草稿键')
+        expect(view.getEditingRow(pendingId)?.['title']).toBe('恢复工单')
+        expect(request).toHaveBeenCalledOnce()
         request.mockResolvedValueOnce(reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]}))
         request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:1,Items:[
           {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:['title']}},
@@ -160,19 +172,24 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         await vi.waitFor(()=>expect(view.rows[0]?.['title']).toBe('登记回读'))
         expect(errors).toEqual([])
         expect(save).toHaveBeenCalledOnce()
-        expect(save).toHaveBeenCalledWith(expect.objectContaining({views:[{tableName:'Tickets',viewId:'registration'}]}))
+        expect(save).toHaveBeenCalledWith(expect.objectContaining({applyEditingRows:true,views:[{tableName:'Tickets',viewId:'registration'}]}))
         await expect(save.mock.results[0]?.value).resolves.toMatchObject({success:true,data:{createdCount:1,savedCount:0,deletedCount:0,failedCount:0}})
         expect(request.mock.calls[1]?.[0]).toMatchObject({headers})
         expect(request.mock.calls[1]?.[0].data).toEqual([{TableName:'Tickets',CrudModel:{
-          Added:[{id:expect.any(String),title:'恢复工单',lingma_sys_key:'ADD-B'}],Changed:[],Deleted:[],
+          Added:[{id:pendingId,title:'恢复工单',lingma_sys_key:'ADD-B'}],Changed:[],Deleted:[],
         }}])
         expect(request.mock.calls[2]?.[0]).toMatchObject({headers,data:{PageParam:{size:1},Table:[
           {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:['K']}}},
         ]}})
-        expect(view.rows[0]).toMatchObject({title:'登记回读'})
+        expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+        expect(view.currentRow).toMatchObject({id:'K',title:'登记回读'})
+        expect(wrapper.getComponent(FieldText).get('input').element.value).toBe('登记回读')
         key = view.rows[0]?.['id']
         if (key !== 'K') throw Error('新增回执缺少正式工单键')
       } finally { wrapper.unmount() }
+    } catch (error) {
+      registration.page.dispose()
+      throw error
     } finally { registration.dispose() }
     const reopened = await open('lookup')
     try {

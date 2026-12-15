@@ -36,13 +36,15 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
-第 652 批（03-05-04-03，本地集成）。[发布规则](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L73)声明新增与提交两个标准按钮。提交按钮显式绑定登记视图，保存范围仅含 Tickets.registration。[点击联验](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L139)无权时点新增和直接调用均零草稿、零写入。获准后先暂存，同轮两次点击提交只调用一次 DataSet 保存，核新增一条、更新删除失败均零、原键自动回读和独立查询渲染。按钮在组件测试环境中执行，新增标题来自配置，未验证真实录入、浏览器或实服。
+第 653 批（03-05-04-03，本地集成）。[工单标题](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L71)通过标准表单的 FieldText 绑定 title，获准新增后显式选中草稿。由[输入框录入](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L156)替代配置预填。核编辑行及提交行同键、录入期间无写入、提交合并编辑且只新增一次。正式键 K 回读后当前行与输入框均显示服务回读值，待保存状态清除。销毁登记实例后查询页独立取值。测试由组件环境模拟输入，未做真实浏览器与服务验收。
 
-第 651 批（03-05-04-02、03，本地集成）。[工单发布入口](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L68)从蓝图记录与授权组装导航，经动态路由核节点版本指针、清单调用身份、工具文件摘要和模型绑定，用清单内的计划快照装配运行实例。登记页同名同版本但清单指向查询节点时，读取工具文件前拒绝，零业务请求。正确节点沿原登记、回读、独立查询及组件显示路径复验。蓝图、授权、文件和服务均为夹具，未证明真实企业启用、AI 候选来源或正式工单办理。
+第 652 批（03-05-04-03，本地集成）。[发布规则](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L75)声明新增与提交两个标准按钮。提交按钮显式绑定登记视图，保存范围仅含 Tickets.registration。[点击联验](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L141)无权时点新增和直接调用均零草稿、零写入。获准后先暂存，同轮两次点击提交只调用一次 DataSet 保存，核新增一条、更新删除失败均零、原键自动回读和独立查询渲染。按钮在组件测试环境中执行，新增标题来自配置，未验证真实录入、浏览器或实服。
 
-第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L68)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L34)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
+第 651 批（03-05-04-02、03，本地集成）。[工单发布入口](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L69)从蓝图记录与授权组装导航，经动态路由核节点版本指针、清单调用身份、工具文件摘要和模型绑定，用清单内的计划快照装配运行实例。登记页同名同版本但清单指向查询节点时，读取工具文件前拒绝，零业务请求。正确节点沿原登记、回读、独立查询及组件显示路径复验。蓝图、授权、文件和服务均为夹具，未证明真实企业启用、AI 候选来源或正式工单办理。
 
-第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L45)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
+第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L69)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L35)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
+
+第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L46)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
 2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L399)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 

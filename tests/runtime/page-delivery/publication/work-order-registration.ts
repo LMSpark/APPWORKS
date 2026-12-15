@@ -32,18 +32,23 @@ async function mountTicketPage(runtime:PageRuntime) {
   return {wrapper,errors}
 }
 
-async function verifyLookup(runtime:PageRuntime) {
+async function verifyLookup(runtime:PageRuntime, expected:string) {
   const {wrapper,errors} = await mountTicketPage(runtime)
   try {
     await flushPromises()
     expect(errors).toEqual([])
-    await vi.waitFor(()=>expect(wrapper.get('.ticket-title').text()).toBe('已登记工单'))
+    await vi.waitFor(()=>expect(wrapper.get('.ticket-title').text()).toBe(expected))
   } finally { wrapper.unmount() }
 }
 
 /** 用同一份发布计划分别装配登记和查询实例，按新增回执的正式键重开。 */
 export function registerWorkOrderCases(saveScope: (app:string, tenant:string) => void) {
-  it.each([true,false])('ticket registration hands off only a confirmed key with allowAdd=%s', async allowAdd => {
+  it.each(['allowed','denied','edit pending','revoked'])('ticket registration hands off only a confirmed key for %s', async mode => {
+    const revoked = mode === 'revoked'
+    const allowAdd = mode !== 'denied', editPending = mode === 'edit pending' || revoked
+    const expected = editPending ? '补充工单' : '已登记工单'
+    const count = editPending && !revoked ? 5 : 4
+    const publishedTitle = revoked ? '登记回读' : expected
     const projectId = 'WORK', scenarioId = 'TICKETS'
     saveScope(projectId,'B')
     const model = {rowid:'MODEL',Name:'Tickets',MetaName:'tickets_physical',DbId:'DB',Type:'数据库表',PrimaryKeyFields:'id'}
@@ -163,12 +168,24 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         if (typeof pendingId !== 'string') throw Error('缺少登记草稿键')
         expect(view.getEditingRow(pendingId)?.['title']).toBe('恢复工单')
         expect(request).toHaveBeenCalledOnce()
-        request.mockResolvedValueOnce(reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]}))
+        let release = ():void => {}
+        const pending = new Promise<void>(resolve=>{release=resolve})
+        request.mockReturnValueOnce(pending.then(()=>reply({maplistadd:[{tickets_physical:[{id:'K',title:'已登记工单'}]}]})))
         request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:true,data:{Count:1,Items:[
-          {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:['title']}},
+          {id:'K',title:'登记回读',lingma_sys_key:'CREATED-B',lingma_sys_params:{r:['id','title'],e:revoked?[]:['title']}},
         ]}}))
         const save = vi.spyOn(registration.page.getDataSet(scenarioId)!,'saveChanges')
-        await Promise.all([buttons[1]!.trigger('click'), buttons[1]!.trigger('click')])
+        try {
+          await Promise.all([buttons[1]!.trigger('click'), buttons[1]!.trigger('click')])
+          await vi.waitFor(()=>expect(request).toHaveBeenCalledTimes(2))
+          if (editPending) {
+            const live = wrapper.getComponent(FieldText).get('input')
+            expect(live.attributes('disabled')).toBeUndefined()
+            await live.setValue(expected)
+            await flushPromises()
+            expect(view.getEditingRow(pendingId)?.['title']).toBe(expected)
+          }
+        } finally { release() }
         await vi.waitFor(()=>expect(view.rows[0]?.['title']).toBe('登记回读'))
         expect(errors).toEqual([])
         expect(save).toHaveBeenCalledOnce()
@@ -181,9 +198,35 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
         expect(request.mock.calls[2]?.[0]).toMatchObject({headers,data:{PageParam:{size:1},Table:[
           {Name:'Tickets',Filter:{Field:'id',Operator:'in',ValueFun:{Value:['K']}}},
         ]}})
-        expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
         expect(view.currentRow).toMatchObject({id:'K',title:'登记回读'})
-        expect(wrapper.getComponent(FieldText).get('input').element.value).toBe('登记回读')
+        expect(wrapper.getComponent(FieldText).get('input').element.value).toBe(editPending ? expected : '登记回读')
+        if (editPending) {
+          expect(view.getEditingRow('K')?.['title']).toBe(expected)
+          expect(()=>registration.page.assertCanLeave()).toThrow('PAGE_RUNTIME_DIRTY')
+          expect(request).toHaveBeenCalledTimes(3)
+          if (revoked) {
+            expect(view.fieldAccess(view.currentRow!,'title').write).toBe('denied')
+            await buttons[1]!.trigger('click')
+            await flushPromises()
+            expect(request).toHaveBeenCalledTimes(3)
+            expect(()=>registration.page.assertCanLeave()).toThrow('PAGE_RUNTIME_DIRTY')
+            await executeActionDescriptor({action:'discard-changes',dataViewKey,target:'all',silent:true},{
+              getDataSet:id=>registration.page.getDataSet(id) ?? null,getRouter:()=>null,getPageService:()=>null,
+              resolveView:id=>registration.page.resolveView(id) ?? null,
+            })
+            expect(view.currentRow).toMatchObject({id:'K',title:'登记回读'})
+          } else {
+            request.mockResolvedValueOnce(reply({maplistedit:[{tickets_physical:[{id:'K',title:expected}]}]}))
+            await buttons[1]!.trigger('click')
+            await vi.waitFor(()=>expect(save).toHaveBeenCalledTimes(2))
+            await expect(save.mock.results[1]?.value).resolves.toMatchObject({success:true,data:{createdCount:0,savedCount:1,failedCount:0}})
+            expect(request.mock.calls[3]?.[0]).toMatchObject({headers})
+            expect(request.mock.calls[3]?.[0].data).toEqual([{TableName:'Tickets',CrudModel:{
+              Added:[],Changed:[{id:'K',title:expected,lingma_sys_key:'CREATED-B'}],Deleted:[],
+            }}])
+          }
+        }
+        expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
         key = view.rows[0]?.['id']
         if (key !== 'K') throw Error('新增回执缺少正式工单键')
       } finally { wrapper.unmount() }
@@ -196,16 +239,16 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       expect(reopened.page.instanceId).not.toBe(registration.page.instanceId)
       const query = reopened.page.resolveView('TICKETS@Tickets@lookup')!
       request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:false,data:{Count:1,Items:[
-        {id:'K',title:'已登记工单',lingma_sys_key:'READ-B',lingma_sys_params:{r:['id','title'],e:[]}},
+        {id:'K',title:publishedTitle,lingma_sys_key:'READ-B',lingma_sys_params:{r:['id','title'],e:[]}},
       ]}}))
       await query.loadFromServer({filter:{field:'id',operator:'eq',value:key}})
-      expect(request).toHaveBeenCalledTimes(4)
-      expect(request.mock.calls[3]?.[0]).toMatchObject({headers,data:{Table:[{Name:'Tickets',Filter:{Field:'id',Operator:'equal',ValueFun:{Value:'K'}}}]}})
-      expect(query.rows[0]).toMatchObject({id:key,title:'已登记工单'})
+      expect(request).toHaveBeenCalledTimes(count)
+      expect(request.mock.calls[count-1]?.[0]).toMatchObject({headers,data:{Table:[{Name:'Tickets',Filter:{Field:'id',Operator:'equal',ValueFun:{Value:'K'}}}]}})
+      expect(query.rows[0]).toMatchObject({id:key,title:publishedTitle})
       expect(query.fieldAccess(query.rows[0]!,'title').write).toBe('denied')
       query.setCurrentRowById(key)
-      await verifyLookup(reopened.page)
-      expect(request).toHaveBeenCalledTimes(4)
+      await verifyLookup(reopened.page,publishedTitle)
+      expect(request).toHaveBeenCalledTimes(count)
     } finally { reopened.dispose() }
   })
 }

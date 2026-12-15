@@ -40,9 +40,11 @@
 
 ## 验收标准
 
-2026-12-15 第 520 批（03-04-05-02，本地）。[静默赋值](../../packages/spark-component/src/page/actions/action-data.ts#L704)复用单行编辑回调，仅允许原视图中原行或本次回调确认的替换行续办。[十二项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L260)验证继承和显式绑定下切行、同键替换、换视图、迟到失败和稳定结果。保留已发生的编辑，停止过期提示及后续赋值。
+2026-12-15 第 521 批（03-04-05-02，本地）。[新增继承](../../packages/spark-component/src/page/actions/action-data.ts#L118)用标准渲染镜像定位原查询行，继承正式可读字段，拒绝同键副本。确认期间换绑不派发，派发后换绑保留原操作，停止定位和提示。[同视图及跨视图对照](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L992)模拟新增返回。
 
-2026-12-15 第 519 批（03-04-05-02，本地）。[批量删除](../../packages/spark-component/src/page/actions/action-data.ts#L318)每次成功移除本项，失败保留本项，按其余原对象与顺序复核当前选择，异常同样核对。[九项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L222)覆盖正常缩减、部分成功、首末换选、同键替换和失败。已完成的删除保留，选择失效后停止提交及旧提示，稳定选区仍报告失败。仅本地视图及模拟失败。
+2026-12-15 第 520 批（03-04-05-02，本地）。[静默赋值](../../packages/spark-component/src/page/actions/action-data.ts#L705)复用单行编辑回调，仅允许原视图中原行或本次回调确认的替换行续办。[十二项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L260)验证继承和显式绑定下切行、同键替换、换视图、迟到失败和稳定结果。保留已发生的编辑，停止过期提示及后续赋值。
+
+2026-12-15 第 519 批（03-04-05-02，本地）。[批量删除](../../packages/spark-component/src/page/actions/action-data.ts#L319)每次成功移除本项，失败保留本项，按其余原对象与顺序复核当前选择，异常同样核对。[九项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L222)覆盖正常缩减、部分成功、首末换选、同键替换和失败。已完成的删除保留，选择失效后停止提交及旧提示，稳定选区仍报告失败。仅本地视图及模拟失败。
 
 2026-12-15 第 518 批（03-04-05-02，本地）。[批量修改](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L50)每行返回后核原视图与全部选中行对象、主键和顺序，仅允许本次编辑回调确认的替换。[十一项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L173)覆盖首行及末行换选区、换视图、同键替换、重排、等价选择、部分成功和失败。原编辑保留，过期时停止后续写入、提示及续办。仅模拟本地暂存及失败。
 
@@ -50,7 +52,7 @@
 
 2026-12-15 第 516 批（03-04-05-02，本地）。[移动结果处理](../../packages/spark-component/src/page/actions/move-dispatch.ts)复核原视图、触发来源与当前节点，允许本次移动返回的重建行。[七项树验证](../../tests/runtime/data-view/assignment-action-cases.ts#L91)以当前 K、触发父 P、替换目标 Q 验证确认期换节点或父行零派发；发出后换目标仍保留 K 到 P 的原移动结果，不显示旧提示或继续。稳定目标保留成功续办和失败原因。实际调用本地树管理器，未验远端持久化。
 
-2026-12-15 第 515 批（03-04-05-02，本地）。[删除](../../packages/spark-component/src/page/actions/action-data.ts#L280)以镜像所指原对象判定回执归属，[移动](../../packages/spark-component/src/page/actions/action-data.ts#L608)从本视图原行取节点键与父键字段。[确认期间换源](../../tests/runtime/data-view/assignment-action-cases.ts#L56)覆盖修改、删除、移至根、按字段移动。确认时换为外部同键行均不调用变更及后续动作，稳定时展示键和展示父值不参与执行。移动仅核调用参数，未验实服树变更。
+2026-12-15 第 515 批（03-04-05-02，本地）。[删除](../../packages/spark-component/src/page/actions/action-data.ts#L281)以镜像所指原对象判定回执归属，[移动](../../packages/spark-component/src/page/actions/action-data.ts#L609)从本视图原行取节点键与父键字段。[确认期间换源](../../tests/runtime/data-view/assignment-action-cases.ts#L56)覆盖修改、删除、移至根、按字段移动。确认时换为外部同键行均不调用变更及后续动作，稳定时展示键和展示父值不参与执行。移动仅核调用参数，未验实服树变更。
 
 2026-12-15 第 514 批（03-04-05-02，本地）。[标准动作](04-03-actions.md#验收标准)的[触发行解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L204)在预检及执行时按本视图原对象解析标准镜像。[分派反例](../../tests/runtime/data-view/assignment-action-cases.ts#L26)覆盖可改标题但不可改分派人、同键异源原行及镜像、普通副本，均在确认前取消，无编辑、脏状态及后续动作。本视图获准原行和镜像均可暂存。底层编辑及服务合同不变。
 

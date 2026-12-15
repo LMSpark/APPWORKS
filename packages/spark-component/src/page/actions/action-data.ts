@@ -115,7 +115,7 @@ export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionC
     ...Object.entries(desc.inheritFieldMap ?? {})]
   const source = () => ctx.getDataSource ? ctx.getDataSource() : view
   const parent = assignments.length ? source() : null
-  const row = scope?.row
+  const row = resolveDataViewRow(parent, scope?.row)
   const fields = [...new Set(assignments.map(([,field]) => field))]
   if (assignments.length && (!parent || !row || assignments.some(([target,field]) =>
     !target.trim() || !field.trim() || !Object.hasOwn(row,field) || row[field] === undefined))) {
@@ -128,7 +128,7 @@ export function captureAppendTarget(desc: AppendRowAction, ctx: ActionExecutionC
       || view.addActionState() !== 'enabled' || ctx.isCurrent?.() === false) return false
     query?.()
     view.dataSet?.formalQueryGuard?.()
-    if (parent && (source() !== parent || scope?.row !== row)) return false
+    if (parent && (source() !== parent || resolveDataViewRow(parent, scope?.row) !== row)) return false
     parent?.dataSet?.formalQueryGuard?.()
     proof?.()
     return true
@@ -171,7 +171,10 @@ export async function executeAppendRow(
     if (!matches(resolveActionDataCapabilities(desc.dataViewKey,ctx).dataSource)) throw Error('新增目标已变化')
   }
   const payload = deepClone(toRaw(desc.appendPayload ?? {}))
-  const row = scope?.row
+  const inherited = (desc.inheritFields?.length ?? 0) > 0 || Object.keys(desc.inheritFieldMap ?? {}).length > 0
+  const parent = inherited && ctx.getDataSource ? ctx.getDataSource() : view
+  const row = inherited ? resolveDataViewRow(parent, scope?.row) : null
+  if (inherited && !row) throw Error('新增父行已变化')
   if (row) {
     for (const field of desc.inheritFields ?? []) payload[field] = deepClone(toRaw(row[field]))
     for (const [field,source] of Object.entries(desc.inheritFieldMap ?? {})) payload[field] = deepClone(toRaw(row[source]))
@@ -179,17 +182,15 @@ export async function executeAppendRow(
   if (prompt) payload[prompt.field] = input
   // 已发新增仍由原视图结算。后续定位、提示与动作只交回原调用。
   const {dataViewKey} = desc
-  const inherited = (desc.inheritFields?.length ?? 0) > 0 || Object.keys(desc.inheritFieldMap ?? {}).length > 0
-  const parent = inherited && ctx.getDataSource ? ctx.getDataSource() : view
   const live = () => {
     try {
       if (ctx.isCurrent?.() === false || view.destroyed || desc.dataViewKey !== dataViewKey
         || resolveActionDataCapabilities(dataViewKey,ctx).dataSource !== view) return false
       view.dataSet?.formalQueryGuard?.()
       if (!inherited) return true
-      if (!parent || parent.destroyed || scope?.row !== row || (ctx.getDataSource && ctx.getDataSource() !== parent)) return false
+      if (!parent || parent.destroyed || (ctx.getDataSource && ctx.getDataSource() !== parent)) return false
       parent.dataSet?.formalQueryGuard?.()
-      return !!row && parent.rows.includes(row)
+      return !!row && resolveDataViewRow(parent, scope?.row) === row
     } catch {return false}
   }
   try {

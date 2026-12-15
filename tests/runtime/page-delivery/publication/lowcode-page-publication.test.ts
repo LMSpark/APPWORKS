@@ -13,18 +13,18 @@ import { assembleLowcodeRuntimeNavigation, resolveLowcodePageNavigationReceipt }
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import {createPageToolDatasetPublicationManifest, createPageToolPublicationManifest, parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 
-function saveExecutionScope(applicationId: string): void {
+function saveExecutionScope(applicationId: string, enterpriseId = 'TENANT'): void {
   lowcodeApi.session.save({
     accessToken: 'access', refreshToken: 'refresh',
     accessExpiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000,
-    identity: {userId: 'USER', account: 'fixture', displayName: 'Fixture', enterpriseId: 'TENANT',
+    identity: {userId: 'USER', account: 'fixture', displayName: 'Fixture', enterpriseId,
       enterpriseShortName: 'tenant', role: null, raw: {}},
-    enterprise: {id: 'TENANT', name: 'Tenant', code: 'TENANT', shortName: 'tenant',
+    enterprise: {id: enterpriseId, name: enterpriseId, code: enterpriseId, shortName: 'tenant',
       shortCode: 'tenant', raw: {}},
   })
   lowcodeApi.application.save({
     application: {id: applicationId, code: applicationId, name: applicationId, description: '',
-      enterpriseId: 'TENANT', enterpriseShortName: 'tenant', isDefault: false},
+      enterpriseId, enterpriseShortName: 'tenant', isDefault: false},
     navigationRootId: 'ROOT',
   })
 }
@@ -1193,4 +1193,56 @@ describe('a new production navigation receipt reads original snapshot bytes agai
     expect(owners).toHaveLength(variant==='same-person-new-session'?1:2)
     expect(owners.every(owner=>owner.destroyed)).toBe(true)
   })
+})
+
+it.each(['B', 'A again'])('rejects the old tenant edit after switching to %s with the same application and row', async phase => {
+  const projectId = 'WORK', scenarioId = 'TICKETS'
+  saveExecutionScope(projectId, 'A')
+  const model = {rowid: 'MODEL', Name: 'Tickets', MetaName: 'tickets_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
+  const fields = ['id', 'assignee'].map(name => ({rowid: `FIELD-${name}`, dataModelId: 'MODEL', type: 'dataModel',
+    Name: name, FieldType: 'varchar', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0}))
+  const text = buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Tickets'},
+    models: [model], fields, relations: [], scenarioConfig: {scenarioId, tables: {Tickets: {
+      modelBinding: {modelId: 'MODEL', modelName: 'Tickets'}, views: {default: {commitMode: 'staged'}},
+    }}}})
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readSpaceDefinition').mockResolvedValue({dataSpaceId: scenarioId, name: 'Tickets'})
+  vi.spyOn(lowcodeApi.dataSpace.design, 'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model, fields, 'id')])
+  const request = vi.spyOn(lowcodeHttp, 'request').mockRejectedValue(new Error('Unexpected dispatch'))
+  const response = (Result: unknown) => ({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result}})
+  const instances: DataSet[] = []
+  const open = async (tenant: string) => {
+    const ds = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent: () => undefined})
+    instances.push(ds)
+    const view = ds.getView('Tickets')!
+    request.mockResolvedValueOnce(response({primaryKeyField: 'id', data: {Count: 1, Items: [{
+      id: 'K', assignee: tenant, lingma_sys_key: `ROW-${tenant}`, lingma_sys_params: {r: ['id', 'assignee'], e: ['assignee']},
+    }]}}))
+    await view.loadFromServer()
+    expect(view.rows[0]).toMatchObject({id: 'K', assignee: tenant})
+    return view
+  }
+  try {
+    const old = await open('A')
+    expect(await old.editRowById('K', {assignee: 'Stale'})).toBe(true)
+    saveExecutionScope(projectId, 'B')
+    const current = await open('B')
+    const rejectOld = async () => {
+      const count = request.mock.calls.length
+      await expect(old.saveChanges()).rejects.toThrow('SPARK_QUERY_CONTEXT_STALE')
+      expect(request).toHaveBeenCalledTimes(count)
+    }
+    if (phase === 'B') await rejectOld()
+    expect(await current.editRowById('K', {assignee: 'Assigned'})).toBe(true)
+    request.mockResolvedValueOnce(response({maplistedit: [{tickets_physical: [{id: 'K', assignee: 'Assigned'}]}]}))
+    await expect(current.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
+    expect(current.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
+    saveExecutionScope(projectId, 'A')
+    if (phase === 'A again') await rejectOld()
+    await open('A')
+    expect(request).toHaveBeenCalledTimes(4)
+    expect(request.mock.calls[2]?.[0]).toMatchObject({headers: {'X-AppId': projectId, 'x-FormKey': scenarioId}})
+    expect(request.mock.calls[2]?.[0].data).toEqual([{TableName: 'Tickets', CrudModel: {
+      Added: [], Deleted: [], Changed: [{id: 'K', assignee: 'Assigned', lingma_sys_key: 'ROW-B'}],
+    }}])
+  } finally {instances.forEach(ds => ds.destroy())}
 })

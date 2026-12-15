@@ -491,7 +491,8 @@ export class ProjectNavigationGuard {
     if (dynamic === null) throw new Error('当前应用路由缺少动态路由宿主，无法装配目标应用。')
 
     try {
-      if (businessHomeOnly || selectedProject !== projectId || dynamic.getApplicationNavTree()?.projectId !== projectId) {
+      // 显式重选同一应用也要按当前目录和原来源重新确认。普通页内导航继续复用已装配的应用。
+      if (defaultLanding !== undefined || selectedProject !== projectId || dynamic.getApplicationNavTree()?.projectId !== projectId) {
         const prepared = await this.select(to, from, { projectId, dynamic, intent, defaultLanding })
         if (!isCurrent()) return false
         if (this.failureRecoveryController?.signal.aborted !== false) {
@@ -501,7 +502,6 @@ export class ProjectNavigationGuard {
         this.prepared.set(to, { ...prepared, isCurrent })
         return undefined
       }
-      defaultLanding?.assertSourceCurrent?.()
       const home = this.applicationHome(to, {projectId, dynamic})
       return home && replaceHistoryEntry ? {...home, replace: true} : home
     } catch (cause: unknown) {

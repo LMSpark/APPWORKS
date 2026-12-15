@@ -474,3 +474,37 @@ it.each(['default', 'directory', 'relation', 'direct'])('rejects stopped applica
   expect(lowcodeState.applicationId).toBe(mode === 'default' ? null : 'old')
   expect(router.currentRoute.value.fullPath).toBe(mode === 'default' ? '/apps/homepage/app-list' : origin)
 })
+
+it.each(['stopped', 'expired', 'revoked', 'active', 'same-address'])('rechecks explicit current application entry: %s', async mode => {
+  const {router, guard, dynamic} = await mountMixedNavigation(false)
+  guard.installRouteSubmission()
+  const refresh = vi.spyOn(dynamic, 'refreshRoutes')
+  if (mode !== 'same-address') await router.push('/apps/old/dashboard?view=one')
+  expect(refresh).not.toHaveBeenCalled()
+  const origin = router.currentRoute.value.fullPath
+  const committed = vi.fn()
+  let current = true
+  const assertSourceCurrent = () => { if (!current) throw Error('原目录行已失效') }
+  const verifyRelation = vi.fn(async () => { throw Error('原关系已撤销') })
+  vi.mocked(activateLowcodeApplication).mockImplementationOnce(async (id, _signal, beforeCommit) => {
+    if (mode === 'expired') current = false
+    await beforeCommit?.({id, appType: mode === 'stopped' ? '6' : '4'})
+    committed(id)
+    return {assertCurrent() {}}
+  })
+  const opening = mode === 'revoked'
+    ? pushApplicationBusinessHome(router, 'old', {assertSourceCurrent, verifyRelation})
+    : pushApplicationHome(router, 'old', assertSourceCurrent)
+  if (mode === 'active' || mode === 'same-address') {
+    await expect(opening).resolves.toBeUndefined()
+    expect(committed).toHaveBeenCalledExactlyOnceWith('old')
+    expect(refresh).toHaveBeenCalledOnce()
+    expect(router.currentRoute.value.fullPath).toBe('/apps/old/dashboard')
+  } else {
+    await expect(opening).rejects.toThrow(mode === 'revoked' ? '原关系已撤销' : mode === 'expired' ? '原目录行已失效' : '已停用')
+    expect(committed).not.toHaveBeenCalled()
+    expect(refresh).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe(origin)
+  }
+  expect(verifyRelation).toHaveBeenCalledTimes(mode === 'revoked' ? 1 : 0)
+})

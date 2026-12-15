@@ -14,9 +14,12 @@ type Decision=Scope&Readonly<{
  decisionRef:string;decisionEnterpriseId:string;decisionMakerId:string;authorityRef:string;intent:Intent
  effectiveAt:string;knownAt:string;uses:readonly Use[];assertCurrent:()=>void
 }>
-const time=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('RESOURCE_USE_DECISION_TIME')
+/** 先按来源时区的日历日期核实年月日，再比较绝对时刻，避免无效日期自动延至次月。 */
+export function parseResourceUseTime(value:string):number {
+ const error='RESOURCE_USE_DECISION_TIME'
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error(error)
+ const date=value.slice(0,10),parsed=Date.parse(value)
+ if(!Number.isFinite(parsed)||new Date(date).toISOString().slice(0,10)!==date)throw Error(error)
  return parsed
 }
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
@@ -35,13 +38,13 @@ export async function prepareResourceUseDecision(request:Scope&Readonly<{
   !['ALLOW','DENY','CHANGE','REVOKE'].includes(intent)||
   (intent==='CHANGE'||intent==='REVOKE'? !identity(expectedVersion):expectedVersion!==null))
   throw Error('RESOURCE_USE_DECISION_SCOPE')
- const effective=time(effectiveAt)
- time(knownAt)
+ const effective=parseResourceUseTime(effectiveAt)
+ parseResourceUseTime(knownAt)
  const keys=new Set<string>()
  const uses=source.uses.map(({purposeId,recipientId,fieldIds,expiresAt})=>{
   const key=useKey({purposeId,recipientId})
   if(![purposeId,recipientId,...fieldIds].every(identity)||keys.has(key)||!fieldIds.length||
-   new Set(fieldIds).size!==fieldIds.length||time(expiresAt)<=effective)throw Error('RESOURCE_USE_DECISION_USES')
+   new Set(fieldIds).size!==fieldIds.length||parseResourceUseTime(expiresAt)<=effective)throw Error('RESOURCE_USE_DECISION_USES')
   keys.add(key)
   return Object.freeze({purposeId,recipientId,fieldIds:Object.freeze([...fieldIds].sort()),expiresAt})
  })

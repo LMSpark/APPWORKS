@@ -2,17 +2,12 @@
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-coverage
  * 职责：第17项按当时用途和字段核原资料决定链。
  */
-import type {prepareResourceUseDecision} from './resource-use-decision'
+import {parseResourceUseTime as time,type prepareResourceUseDecision} from './resource-use-decision'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 type Decision=Awaited<ReturnType<typeof prepareResourceUseDecision>>['record']
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
 type Scope=Pick<Decision,(typeof scopeFields)[number]>
-const time=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('RESOURCE_USE_DECISION_TIME')
- return parsed
-}
 
 /** 字段须逐一有据，撤销只影响原决定具体列出的用途和字段。 */
 export function checkRegisteredResourceUse(input:Scope&Readonly<{

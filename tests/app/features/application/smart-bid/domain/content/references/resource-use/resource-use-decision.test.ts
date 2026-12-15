@@ -114,3 +114,24 @@ it('requires an original decision from the source enterprise for exact recipient
   expect(signal.aborted).toBe(false)
  }finally{ds.destroy()}
 })
+
+it('checks expiry against the source calendar and the same instant across time zones',async()=>{
+ const request={sourceEnterpriseId:'S',recipientEnterpriseId:'R',projectId:'P',applicationRef:'A',
+  resourceVersionId:'V',decisionChainId:'C',requestKey:'Q',decisionRef:'D',expectedVersion:null,intent:'ALLOW' as const}
+ const use={purposeId:'BID',recipientId:'U',fieldIds:['TITLE'],expiresAt:'2028-02-29T00:30:00+08:00'}
+ const source={...request,decisionEnterpriseId:'S',decisionMakerId:'M',authorityRef:'AUTH',
+  effectiveAt:'2026-11-01T00:00:00Z',knownAt:'2026-11-02T00:00:00Z',uses:[use],assertCurrent:()=>{}}
+ const version={...await prepareResourceUseDecision(request,source),versionId:'V1'}
+ const evidence={versions:[version],assertCurrent:()=>{}}
+ const input={...request,...use,useAt:'2028-02-28T16:29:59.999Z',knownAt:source.knownAt}
+ expect(checkRegisteredResourceUse(input,evidence).allowed).toBe(true)
+ expect(checkRegisteredResourceUse({...input,useAt:'2028-02-28T16:30:00Z'},evidence))
+  .toMatchObject({allowed:false,fields:[{state:'EXPIRED'}]})
+ for(const invalid of ['2026-11-31T00:30:00+08:00','2027-02-29T12:00:00Z','2027-01-01T24:00:00Z','2027-01-01T10:00:00']){
+  await expect.soft(prepareResourceUseDecision(request,{...source,uses:[{...use,expiresAt:invalid}]}))
+   .rejects.toThrow('RESOURCE_USE_DECISION_TIME')
+  expect.soft(()=>checkRegisteredResourceUse({...input,useAt:invalid},evidence)).toThrow('RESOURCE_USE_DECISION_TIME')
+  expect.soft(()=>checkApplicableResourceUse(input,evidence,{start:invalid,end:use.expiresAt,units:1,assertCurrent(){}}))
+   .toThrow('RESOURCE_USE_DECISION_TIME')
+ }
+})

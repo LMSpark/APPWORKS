@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第五百九十六批（03-02-04-02-02、03，1 批）。** [组合类型与成员来源](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 43c31a2fa9b053d4ba34bb4acad35a7d4476b8b1。修复加载先后改变已登记模型的来源。改前后 typecheck、消费者 ESLint、verify:cross-layer 5+9、生成脚本测试 33、spark-ai test:run 326、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-04 装载正式目录。
+
 **2026-12-16 第五百九十五批（03-02-04-02-01，1 批）。** [核对结构化签名](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 a1f6228badacbbb17bbc92c3be28e2ec86ac5a88。修正回调分组和剩余参数。改前后 typecheck、消费者 ESLint、verify:cross-layer 7+5、spark-ai test:run 326、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-02 核组合类型投影。
 
 **2026-12-15 第五百九十四批（03-02-04-01，1 批）。** [明确应用设计工作台合同](plan-tree/03-02-04-design-workbench.md#验收标准) main 上批三端回读 547ff4db261a7079a7ba622f6a08a3b355a3ea53。节点重建后隔离旧审查及发布准备。改前后 typecheck、修改文件 ESLint、13 文件 756 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-01 核对结构化签名。

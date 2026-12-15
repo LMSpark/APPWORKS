@@ -140,6 +140,9 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     if (projection.sourcePath !== sourcePath) throw new Error(`DTS shard sourcePath mismatch for ${sourcePath}`)
     this.loadedFilePaths.add(sourcePath)
     for (const [className, model] of Object.entries(projection.models)) {
+      // 已登记模型只取清单指定的分片。保留未登记的私有声明供运行时解析局部引用。
+      const owner = manifest.classIndex[className]
+      if (owner && (owner.sourcePath !== sourcePath || owner.file !== entry.file)) continue
       if (!this.loadedModels.has(className)) this.loadedModels.set(className, model)
     }
     return projection

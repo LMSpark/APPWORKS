@@ -128,6 +128,7 @@ export class DataSpaceQueryTable {
 
   /** 规范化并冻结场景和模型 Name；缺少任一身份直接失败。 */
   public constructor(identity: DataSpaceQueryIdentity) {
+    assertModelSource(identity)
     this.#identity = Object.freeze({
       scenarioId: requireIdentityText(identity.scenarioId, 'scenarioId'),
       metaName: requireIdentityText(identity.metaName, 'metaName'),
@@ -193,4 +194,9 @@ export class DataSpaceQueryTable {
       Filter: child.options.filter ?? null, inputParams: child.options.inputParams ?? [], DISTINCT: false,
       IsBusinessMain: 0, Fields: child.options.fields ?? [], ChildTables: this.childTables(child.options)}))
   }
+}
+
+/** 正式模型和显式资源使用不同 owner，规范化及接收结果前均不得丢弃显式资源身份。 */
+export function assertModelSource(identity: DataSpaceQueryIdentity): void {
+  if ('resource' in identity) throw new Error('SPARK_QUERY_CONTEXT_IDENTITY: 正式模型不能接收显式资源引用')
 }

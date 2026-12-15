@@ -146,3 +146,10 @@ it('keeps the replacement when a query view is removed and its name reused', asy
  expect(table.getView(replacement.viewId)).toBe(replacement)
  expect(replacement.destroyed).toBe(false)
 })
+
+it('rejects an explicit resource before reducing its identity to a formal model name', () => {
+  const model = {scenarioId: 'SPACE', metaName: 'Rows'}
+  const other = {...model, resource: {resourceType: 'service-query', resourceId: 'A'}}
+  expect(() => new DataSpaceQueryTable(other)).toThrow('SPARK_QUERY_CONTEXT_IDENTITY')
+  expect(new DataSpaceQueryTable(model).identity).toEqual(model)
+})

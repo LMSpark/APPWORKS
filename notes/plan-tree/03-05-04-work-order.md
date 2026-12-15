@@ -36,6 +36,10 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
+2026-12-15 第 455 批（本地）。[正式模型入口](../../packages/spark-data/src/query/formal-owner/query/query-table.ts#L131)在规范化前拒绝显式资源，[查询结果](../../packages/spark-data/src/query/formal-owner/query/query-context.ts#L404)按同一规则拒绝异类来源。[运行时反例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L7)覆盖零目标查询、不接收同名结果、零保存。此检查不能区分两家企业各自绑定的同类模型。
+
+尚未在宿主源码、页面配置与服务合同目录定位工单登记、查询、独立分派的正式登记及原资源引用合同。建设方需核原需求、已采用候选和发布清单，服务方需提供两域正式绑定、引用与条件分派合同。恢复时先核对同一应用两域的有效版本，B 持 A 引用须零目标查询，再用 B 自有引用查 K 并验证原键分派和接收。
+
 2026-12-15 第 454 批（本地）。[宿主动作](../../packages/spark-component/src/page/actions/action-executor.ts#L746)对正式查询的行键及整行参数，通过原 DataView 核验主键字段可读且与原查询一致。[同键反例](../../tests/ui/component/host-command-result.test.ts#L90)覆盖两个独立视图，异源同键行及点击前换键均零派发，本视图原行派发一次。此处验证的是派发前的来源，跨页正式引用和目标资源的服务核验仍待取证。
 
 2026-12-15 第 453 批（本地夹具）。[同一应用跨企业重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L865)固定应用、节点、页面、主场景、伴随场景和发布版本。A 装配伴随场景时切到 B，旧实例不可取，原装配拒绝并释放两个数据集。按应用选择流程刷新后，B 重读清单与工具文件，主场景和伴随场景均在 B 请求范围内重新装配。夹具只验证装载隔离，未证明企业启用记录、正式资源绑定及同键办理。

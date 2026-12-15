@@ -15,7 +15,7 @@ import {
   resolveFormalOutputFields,
   type FormalModelDescriptor,
 } from '../model/formal-model'
-import { DataSpaceQueryTable } from './query-table'
+import { assertModelSource, DataSpaceQueryTable } from './query-table'
 import { DataSpaceRowPermission, type DataSpaceFieldAccess, type DataSpaceMissingAuthPolicy } from '../model/row-permission'
 import { snapshotDataSpaceSaveActionOrder } from '../save/save-order'
 import type { readDataSpaceSaveReceipt } from '../save/save-result'
@@ -145,6 +145,7 @@ export class DataSpaceQueryContext {
     this.#nextPageAvailable = options.nextPageAvailable
     if (!options.scope.trim()) throw new Error('SPARK_QUERY_CONTEXT_STALE: scope 不能为空')
     this.#readChild = options.readChild
+    assertModelSource(options.identity)
     this.#identity = Object.freeze({ ...options.identity })
     this.#snapshot = options.snapshot
     this.#scope = options.scope
@@ -400,6 +401,7 @@ export class DataSpaceQueryContext {
   public invalidate(): void { this.#invalid = true }
 
   public assertIdentity(identity: DataSpaceQueryIdentity): void {
+    assertModelSource(identity)
     this.assertCurrent()
     if (identity.scenarioId !== this.#identity.scenarioId || identity.metaName !== this.#identity.metaName) {
       throw new Error('SPARK_QUERY_CONTEXT_IDENTITY: 查询上下文不属于目标场景模型')

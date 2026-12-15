@@ -107,6 +107,12 @@ function catalogApplicationId(view: DataView, row: DataRow): string {
   return id
 }
 
+/** 目录卡片与应用选择共用本次可见的系统状态，字段不可读时不推断状态。 */
+export function readCatalogApplicationStatus(view: DataView, row: DataRow): string | undefined {
+  const rawType = Object.hasOwn(row, 'AppType') && view.fieldAccess(row, 'AppType').read === 'visible' ? row['AppType'] : undefined
+  return typeof rawType === 'string' ? rawType.trim() : typeof rawType === 'number' && Number.isFinite(rawType) ? String(rawType) : undefined
+}
+
 /** Project one formal catalog row through its returned DataView field permissions. */
 export function projectLowcodeApplication(view: DataView, row: DataRow): LowcodeApplication {
   const id = catalogApplicationId(view, row)
@@ -119,8 +125,7 @@ export function projectLowcodeApplication(view: DataView, row: DataRow): Lowcode
     throw new Error('正式应用目录 DataView 返回了无效企业身份')
   }
   const enterpriseShortName = readableText(view, row, 'EntShortName')
-  const rawType = Object.hasOwn(row, 'AppType') && view.fieldAccess(row, 'AppType').read === 'visible' ? row['AppType'] : undefined
-  const appType = typeof rawType === 'string' ? rawType.trim() : typeof rawType === 'number' && Number.isFinite(rawType) ? String(rawType) : undefined
+  const appType = readCatalogApplicationStatus(view, row)
   const name = applicationName && applicationName.length > 0 ? applicationName : code && code.length > 0 ? code : id
   const isDefault = readableDefault(view, row)
   return {id, name, ...(code === undefined ? {} : {code}), ...(description === undefined ? {} : {description}),

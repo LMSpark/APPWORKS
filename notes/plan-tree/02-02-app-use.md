@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 486 批（02-02-01，本地）。[目录卡片](../../src/views/app/AppList.vue#L102)与单项选择共用[可读状态](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L111)。已确认停用时以刷新目录替换进入动作，恢复后由本人重新选择，仍经正式路由复核。[三项对照](../../tests/app/views/app/app-list-dataview.test.ts#L160)覆盖数字与文本停用、刷新不自动跳转、隐藏状态不展示。未证明实服启用和个人可用性。
+
 2026-12-15 第 470 批（本地）。[新增申请结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L93)以首次正式回读的可读来源企业核后续初始化结果，来源改指或不再可读时不显示替代状态，不开放入口。只对原回执重试，换回执重新核实。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L194)恢复原来源后可见已生效，申请只提交一次。
 
 2026-12-15 第 469 批（本地）。[当前应用重选](../../src/services/project/navigation/project-navigation-guard.ts#L494)重新核正式目录与原入口，即使首页地址相同也须重新装配。普通页内查询参数变化沿用当前应用。[五项对照](../../tests/app/services/project/application-switch.test.ts#L478)核停用、目录原行失效、原关系撤销时不提交、不刷新，正常选择与同址重入各提交一次。已开页面撤销后的实际访问另验。

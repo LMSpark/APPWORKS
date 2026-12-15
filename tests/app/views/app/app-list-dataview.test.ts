@@ -7,9 +7,10 @@ import {PAGE_SERVICE, useSparkComponent, type PageServiceCapability} from '@spar
 import AppList from '@/views/app/AppList.vue'
 
 const state = vi.hoisted(() => ({
-  rows: [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}] as Array<{rowid: string; AppName: string; AppDesc: string; IsSys?: number}>,
+  rows: [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}] as Array<{rowid: string; AppName: string; AppDesc: string; IsSys?: number; AppType?: string | number}>,
   dataViewLoad: vi.fn(async () => ({success: true, refreshStatus: 'read' as const})),
   applicationCatalogLoad: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
+  hideStatus: false,
   disposed: 0,
   allPages: true,
   distinct: true as boolean | undefined,
@@ -87,10 +88,11 @@ const RendererListStub = defineComponent({
   setup(props) {
     return () => {
       const row = state.rows[0]
-      const dataSource = {fieldAccess: () => ({read: 'visible'})}
+      const dataSource = {fieldAccess: (_row: unknown, field: string) => ({read: field === 'AppType' && state.hideStatus ? 'hidden' : 'visible'})}
       const children = props.children as Array<{id: string; type: string; props?: Record<string, unknown>; children?: Array<{id: string; props?: Record<string, unknown>}>}>
       const toolbar = children.find(child => child.type === 'r-toolbar')
       const switchAction = toolbar?.children?.find(child => child.id === 'app-switch')
+      const refresh = toolbar?.children?.find(child => child.id === 'app-stopped')?.props?.['onClick']
       const onSwitch = switchAction?.props?.['onClick']
       const visible = children.flatMap(child => child.type === 'r-toolbar' ? child.children ?? [] : [child]).filter(child => {
         const condition = child.props?.['onBeforeRender']
@@ -112,7 +114,9 @@ const RendererListStub = defineComponent({
         'data-switch-has-handler': String(typeof switchAction?.props?.['onClick'] === 'function'),
         'data-switch-view-key': String(switchAction?.props?.['dataViewKey'] ?? ''),
         'data-description-field': String(children.find(child => child.id === 'app-description')?.props?.['dataField'] ?? ''),
-      }, [state.rows.map(item => item.AppDesc).join(' '), typeof onSwitch === 'function' && row
+      }, [state.rows.map(item => item.AppDesc).join(' '),
+        typeof refresh === 'function' && visible.includes('app-stopped')
+          ? h('button', {'data-testid': 'refresh-stopped', onClick: () => refresh(row)}) : null, typeof onSwitch === 'function' && row
         ? h('button', {'data-testid':'enter-application', onClick:() => onSwitch(row)}, '进入应用') : null])
     }
   },
@@ -124,7 +128,7 @@ const RendererPageHeaderStub = defineComponent({
 const mounted: Array<{unmount: () => void}> = []
 afterEach(() => {
   mounted.splice(0).forEach(item => item.unmount())
-  Object.assign(state, {allPages:true, distinct:true, catalogTotal:undefined, projectId:'APP', loadedScenarioIds:[],
+  Object.assign(state, {hideStatus:false, allPages:true, distinct:true, catalogTotal:undefined, projectId:'APP', loadedScenarioIds:[],
     rows:[{rowid:'APP-1', AppName:'alpha', AppDesc:'Alpha', IsSys:0}], catalogCurrent:true, rowCurrent:true})
   state.openApplication.mockReset()
   vi.clearAllMocks()
@@ -153,6 +157,32 @@ async function mountAt(path: string) {
 }
 
 describe('AppList DataView routing', () => {
+  it.each(['6', 6])('offers a fresh directory for stopped status %s before switching', async status => {
+    state.rows[0]!.AppType = status
+    const {wrapper} = await mountAt('/app-list')
+    const actions = () => wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')
+    expect(actions()).toContain('app-stopped')
+    expect(actions()).not.toContain('app-switch')
+    state.rows[0]!.AppType = '4'
+    await wrapper.get('[data-testid="refresh-stopped"]').trigger('click')
+    await flushPromises()
+    expect(state.openApplication).not.toHaveBeenCalled()
+    expect(state.dataViewLoad).toHaveBeenCalledTimes(2)
+    expect(actions()).toContain('app-switch')
+    expect(actions()).not.toContain('app-stopped')
+    await wrapper.get('[data-testid="enter-application"]').trigger('click')
+    expect(state.openApplication).toHaveBeenCalledOnce()
+  })
+
+  it('does not disclose a hidden application status on the directory card', async () => {
+    state.rows[0]!.AppType = '6'
+    state.hideStatus = true
+    const {wrapper} = await mountAt('/app-list')
+    const actions = wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')
+    expect(actions).not.toContain('app-stopped')
+    expect(actions).toContain('app-switch')
+  })
+
   it('discards the assembled directory if another enterprise takes over before the first query', async () => {
     state.applicationCatalogLoad.mockImplementationOnce(async () => {
       queueMicrotask(() => { state.sessionRevision++ })
@@ -267,7 +297,7 @@ describe('AppList DataView routing', () => {
     expect(list.attributes('data-toolbar-wrap')).toBe('true')
     expect(list.attributes('data-toolbar-span')).toBe('24')
     expect(list.attributes('data-toolbar-has-explicit-binding')).toBe('false')
-    expect(list.attributes('data-toolbar-children')).toBe('app-home-tag,app-standard-tag,app-switch,app-current-tag')
+    expect(list.attributes('data-toolbar-children')).toBe('app-home-tag,app-standard-tag,app-stopped,app-switch,app-current-tag')
     expect(wrapper.text()).not.toContain('创建应用')
     expect(list.attributes('data-visible-children')).not.toContain('app-settings')
     expect(list.attributes('data-visible-children')).not.toContain('app-delete')

@@ -141,6 +141,8 @@ const apiSchema = computed<JsonSchemaObject>(() => ({type: 'object', properties:
 const strategySchema: JsonSchemaObject = {type: 'object', properties: {crudConfig: {type: 'object', title: '调用策略', properties: {
   timeout: {type: 'integer', title: '超时（毫秒）', minimum: 1},
   retryCount: {type: 'integer', title: '自动重试次数', enum: [0], description: '写入不自动重试；未知结果沿原提交核验。'},
+  requireOriginalReceipt: {title: '核验原提交回执', oneOf: [{const: true, title: '必须核验'}],
+    description: '提交结果未知时，须确认原请求的最终结果。仅回读到相同字段值时仍保留待核状态。'},
   validateData: {title: '提交校验', enum: [true], description: '保持数据校验，不能以配置跳过权限或校验。'},
 }}}}
 function changed(): void {if (active) {tick.value++; emit('changed')}}

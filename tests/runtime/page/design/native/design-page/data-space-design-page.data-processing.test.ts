@@ -1,6 +1,6 @@
 import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, type VueWrapper} from '@vue/test-utils'
-import {ElRadioGroup} from 'element-plus'
+import {ElRadioGroup, ElSelect} from 'element-plus'
 import {installDesignPageHooks, fixture, page, select, writes, boundNumber} from './data-space-design-page.fixtures'
 import {FieldJson, FieldText, FieldTextarea, RendererForm, RendererTabs} from '@spark-appworks/spark-component'
 import {DataSet, DataView, RequestState, resolveDataViewKey} from '@spark-appworks/spark-data'
@@ -176,6 +176,9 @@ describe('native DataTable data processing', () => {
     await member(editor, 'params', '{"purpose":"designer"}')
     await member(editor, 'headers', '{"x-query-purpose":"designer"}')
     await member(editor, 'timeout', '4500')
+    const receipt = editor.get('[data-json-member="requireOriginalReceipt"]').getComponent(ElSelect)
+    receipt.vm.$emit('update:modelValue', true)
+    await flushPromises()
     expect(instance.isDirty).toBe(true)
     const view = processView(editor, f.sessions[0]!)
     expect(view.tableName).toBe('DataTableBindingDefinition')
@@ -190,7 +193,7 @@ describe('native DataTable data processing', () => {
     expect(stored.tables.CustomersAlias).toEqual(original.tables.CustomersAlias)
     const reopened = await f.open('A'), table = reopened.definitionDataSet!.getTable('OrdersAlias')!
     expect(table.api?.list).toMatchObject({url: '/api/Orders/query', params: {purpose: 'designer'}, headers: {'x-query-purpose': 'designer'}})
-    expect(table.crudConfig).toEqual({timeout: 4500})
+    expect(table.crudConfig).toEqual({timeout: 4500, requireOriginalReceipt: true})
     expect(reopened.metadataDataSet.getView('Base_DataModel')!.getEditingRow('M1')?.['addApi']).toBe('LegacyWriteOrders')
     for (const id of ['default', 'shared']) {
       expect((await table.getView(id)!.loadFromServer()).success).toBe(true)

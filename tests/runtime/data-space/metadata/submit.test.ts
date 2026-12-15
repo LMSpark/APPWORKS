@@ -60,6 +60,23 @@ function fixture() {
 }
 
 describe('persisted DataTable submission configuration', () => {
+  it('requires the original receipt after reopening the saved model strategy even when the value matches', async () => {
+    const runtime = await fixture().save({crudConfig: {requireOriginalReceipt: true}})
+    try {
+      await runtime.view.loadFromServer()
+      await runtime.view.editRowById('A', {title: 'Changed'})
+      runtime.http.receipt = {}
+      await expect(runtime.view.saveChanges()).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+      runtime.http.query = {primaryKeyField: 'id', data: {Count: 1, Items: [{id: 'A', title: 'Changed',
+        lingma_sys_key: 'SIGNED', lingma_sys_params: {r: ['id', 'title'], e: ['title'], d: true}}]}}
+      await expect(runtime.view.saveChanges()).rejects.toThrow('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED')
+      expect(runtime.view.hasUnconfirmedSaveFor(['A'])).toBe(true)
+      expect(runtime.http.requests.filter(request => Array.isArray(request.data))).toHaveLength(1)
+      expect(runtime.http.requests.at(-1)?.data).toMatchObject({Table: [{Name: 'Orders',
+        Filter: {Field: 'id', Operator: 'in', ValueFun: {Type: 'GetConstValue', Value: ['A']}}}]})
+    } finally {runtime.dataSet.destroy()}
+  })
+
   it('saves only the changed row from one page without querying unopened views or deleting unloaded rows', async () => {
     const f = await fixture().save({})
     try {

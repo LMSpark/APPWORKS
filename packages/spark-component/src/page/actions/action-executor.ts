@@ -228,13 +228,17 @@ async function executeNavigate(input: NavigateExecutionInput): Promise<boolean> 
     throw Error('页面路径需要非空标量参数')
   })
   if (!path.trim() || /[{}]/.test(path)) throw Error('页面路径无效')
-  // Vue Router 取消、重复或中断导航会返回失败对象，不能触发成功分支。
-  if (await router.push(path) !== undefined || ctx.isCurrent?.() === false) return false
-  // 跳转已经派发，原入口或原行失效仅终止续办，不在新页面提示失败或重跳。
+  // 跳转派发后，成功续办和失败提示都只属于原入口与原记录。
+  const stillCurrent = () => {
+    try {return ctx.isCurrent?.() !== false && resolve() === row}
+    catch {return false}
+  }
   try {
-    return resolve() === row
-  } catch {
-    return false
+    // 取消、重复或中断导航返回失败对象，不触发成功分支。
+    return await router.push(path) === undefined && stillCurrent()
+  } catch (cause) {
+    if (!stillCurrent()) return false
+    throw cause
   }
 }
 

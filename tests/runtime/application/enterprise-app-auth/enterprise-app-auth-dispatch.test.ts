@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest'
 import {open, http, ReviewPage, MyPage} from './enterprise-app-auth-pages.fixture'
-import {MY, REVIEW, click, typeInput} from './enterprise-app-auth.fixture'
+import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
+import {api, MY, REVIEW, buttons, click, settle, typeInput} from './enterprise-app-auth.fixture'
 
 it.each([
   ['不通过', 'review_comment', '后来改写的意见'],
@@ -41,4 +42,60 @@ it.each([
     expect(http.saves, document.querySelector('[role="dialog"]')?.textContent ?? '').toHaveLength(1)
     expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', review_comment: value, auth_status: 'REJECTED'})])
   }
+})
+
+// 夹具指定第一笔被拒绝，检验两个页面各自消费回执。服务端的竞争裁决须单独验收。
+it.each([
+  ['通过', '不通过', 'REJECTED'],
+  ['不通过', '通过', 'INITIALIZING'],
+])('同一申请并发办理，%s 被拒绝时只由 %s 页面接纳回执', async (first, second, status) => {
+  const losing = await open(ReviewPage, REVIEW)
+  await click('审核')
+  // 两个页面各自持有执行方，避免同一执行方按资源串行调度而掩盖竞争。
+  api.state.runtime = new DataSpaceRuntimeApi({http, readScope: api.service.readRequestScope})
+  const winning = await open(ReviewPage, REVIEW)
+  await click('审核', 1)
+  const key = `${REVIEW}@enterprise_app_auth@audit`
+  const left = losing.runtime().resolveView(key)
+  const right = winning.runtime().resolveView(key)
+  if (!left?.dataSet || !right?.dataSet) throw Error('缺少独立审核视图')
+  expect(left.dataSet).not.toBe(right.dataSet)
+  for (const view of [left, right]) expect(view.currentRow?.['id']).toBe('R1')
+  const other = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R2')
+  if (!other) throw Error('缺少同企业同应用的另一笔申请')
+  const unchanged = {...other}
+  const firstSave = vi.spyOn(left.dataSet, 'saveRecord')
+  const secondSave = vi.spyOn(right.dataSet, 'saveRecord')
+  let release = () => {}
+  const held = new Promise<void>(resolve => {release = resolve})
+  const arrived = vi.fn(() => held)
+  http.beforeDeclinedWrite = arrived
+  const submit = buttons(first)[0]
+  const competing = buttons(second)[1]
+  if (!submit || !competing) throw Error('缺少两个审核入口')
+  try {
+    submit.click()
+    submit.click()
+    await vi.waitFor(() => expect(arrived).toHaveBeenCalledOnce())
+    competing.click()
+    await vi.waitFor(() => expect(winning.wrapper.get('.app-auth-submission-result').text()).toContain(`已收到「${second}」的保存回执`))
+    release()
+    await vi.waitFor(() => expect(document.body.textContent).toContain('保存失败'))
+    await settle()
+    expect(losing.wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(left.hasUnconfirmedSave).toBe(false)
+    expect(document.body.textContent).toContain('请关闭窗口后重新审核')
+    for (const label of ['通过', '不通过']) {
+      const action = buttons(label)[0]
+      expect(action?.disabled).toBe(true)
+      action?.click()
+    }
+    await click('取消')
+    expect(losing.rows(`${REVIEW}@enterprise_app_auth@default`)).not.toContain('R1')
+    expect(firstSave).toHaveBeenCalledOnce()
+    expect(secondSave).toHaveBeenCalledOnce()
+    expect(http.saves).toHaveLength(1)
+    expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: status})])
+    expect(other).toEqual(unchanged)
+  } finally {release()}
 })

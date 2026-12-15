@@ -215,7 +215,15 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       onConfirmed(confirmed)
       await reload.refresh(list, '审核决定保存已确认', () => isCurrent() && authenticationIsCurrent())
     } catch (cause) {
-      if (owns(record)) error.value = cause instanceof Error ? cause.message : String(cause)
+      if (!owns(record)) return
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      // 提交期间暂停了失效监听。明确失败后重核原查询，未知提交仍走原批次核验。
+      if (!audit.hasUnconfirmedSaveFor([record.id])) {
+        try {record.assertList(); read.assertCurrent()} catch {
+          ready.value = false
+          error.value += '。原审核记录已变化，请关闭窗口后重新审核'
+        }
+      }
     } finally {
       busy.value = false
     }

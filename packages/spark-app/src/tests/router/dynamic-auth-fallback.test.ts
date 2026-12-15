@@ -68,6 +68,23 @@ describe('DynamicRouter unauthorized fallback', () => {
     expect(dynamicRouter.getRegisteredRoutes()).toContain('/login')
   })
 
+  it('keeps a public login instance available by ID while the signed-in navigation is pending', async () => {
+    const router = createRouter({history: createMemoryHistory(), routes: []})
+    let active = false
+    const dynamic = createDynamicRouter({
+      router, pageComponent: DummyPage, componentMap: {'/login': DummyPage},
+      loadNavigation: vi.fn(), preAuthNavTree: PRE_AUTH_NAV, isAuthenticated: () => active,
+      readNavigationScope: () => active ? {projectId: 'project', scopeKey: 'next'} : undefined,
+    })
+    await dynamic.registerRoutes()
+    await router.push('/login')
+    const login = dynamic.getSystemPageInstance(router.currentRoute.value)
+    if (!login) throw Error('公开登录页未装配')
+    active = true
+    expect(dynamic.getSystemPageInstanceById(login.instanceId)?.view).toBe(login.view)
+    expect(dynamic.getSystemPageInstance(router.currentRoute.value)?.instanceId).toBe(login.instanceId)
+  })
+
   it('uses preAuthNavTree when not authenticated without calling loadNavigation', async () => {
     const router = createRouter({ history: createMemoryHistory(), routes: [] })
     const loadNavigation = vi.fn()

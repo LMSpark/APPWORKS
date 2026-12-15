@@ -668,6 +668,7 @@ describe('system page identity pool', () => {
       let active = true
       let scopeKey = 'initial-session'
       let fallbackExposedOldView = false
+      let exposedById = false
       let read: () => Promise<RuntimeNavigation> = async () => originalTree
       const dynamic = createDynamicRouter({router, pageComponent: editor, componentMap: {'/draft': editor},
         applicationPathPrefix: '/apps/:projectId', preAuthNavTree: publicTree, isAuthenticated: () => active,
@@ -686,6 +687,7 @@ describe('system page identity pool', () => {
 
       if (mode === 'same project new session') {
         scopeKey = 'new-session'
+        expect(dynamic.getSystemPageInstanceById(original.instanceId)).toBeUndefined()
         await dynamic.refreshRoutes()
       } else if (mode === 'owner removed') {
         read = async () => ({...originalTree, items: []})
@@ -701,15 +703,18 @@ describe('system page identity pool', () => {
           if (mode === 'lost session') active = false
           if (mode === 'new session during read') {
             scopeKey = 'new-session'
+            exposedById = dynamic.getSystemPageInstanceById(original.instanceId) !== undefined
             fallbackExposedOldView = SystemPageIdentityResolver.forRouter(router).resolveComponent(router.currentRoute.value) !== undefined
             return originalTree
           }
+          if (mode === 'lost session') exposedById = dynamic.getSystemPageInstanceById(original.instanceId) !== undefined
           throw failure
         }
         await expect(dynamic.refreshRoutes()).rejects.toThrow()
       }
       await flushPromises()
       expect(fallbackExposedOldView).toBe(false)
+      expect(exposedById).toBe(false)
 
       if (['read failure', 'old credential', 'other project response', 'registration failure'].includes(mode)) {
         expect(dynamic.getApplicationNavTree()).toBe(originalTree)

@@ -267,7 +267,8 @@ it('isolates pending table fields and blocks navigation release until the origin
     const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
     expect(() => pool.assertClean()).toThrow()
     expect(() => pool.close(originalId)).toThrow()
-    expect(pool.getById(originalId)?.isDirty).toBe(true)
+    expect(pool.getById(originalId, () => false)).toBeUndefined()
+    expect(pool.getById(originalId, () => true)?.isDirty).toBe(true)
     expect(wrapper.text()).toContain('恢复登记结果待核验')
     expect(button('恢复')!.attributes('disabled')).toBeDefined()
     expect(owner.verify).not.toHaveBeenCalled()
@@ -278,14 +279,14 @@ it('isolates pending table fields and blocks navigation release until the origin
     expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       batchId, receiptViews: [ds.getView('Base_TableData_Recovery')],
     }))
-    expect(pool.getById(originalId)?.isDirty).toBe(false)
+    expect(pool.getById(originalId, () => true)?.isDirty).toBe(false)
     expect(() => pool.assertClean()).not.toThrow()
     await selectTab('recovered')
     expect(columnsOf('Base_TableData_Recovery')?.map(props => props?.['field'])).toEqual(
       ['sys_id', 'db_id', 'data_id', 'recovery_date', 'table_id', 'recovery_userid'],
     )
     expect(pool.close(originalId)).toBe(true)
-    expect(pool.getById(originalId)).toBeUndefined()
+    expect(pool.getById(originalId, () => true)).toBeUndefined()
   } finally {
     wrapper.unmount()
     config.global.stubs = originalStubs

@@ -237,7 +237,7 @@ export class SystemPageIdentityResolver {
   }
 
   getInstanceById(instanceId: string): SystemPageInstance | undefined {
-    return this.#pool.getById(instanceId)
+    return this.#locked ? undefined : this.#pool.getById(instanceId, this.#isProtectedNavigationCurrent)
   }
 
   closeInstance(instanceId: string): void {

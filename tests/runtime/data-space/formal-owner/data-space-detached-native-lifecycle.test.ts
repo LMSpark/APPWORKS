@@ -50,7 +50,7 @@ it.each([
     expect(native.isDirty).toBe(true)
     expect(()=>pool.close(native.instanceId)).toThrow('待核验')
     expect(()=>pool.assertClean()).toThrow('待核验')
-    expect(pool.getById(native.instanceId)?.isDirty).toBe(true)
+    expect(pool.getById(native.instanceId, () => true)?.isDirty).toBe(true)
     awaitingReadback = false
     expect(native.isDirty).toBe(false)
     expect(()=>pool.assertClean()).not.toThrow()
@@ -96,7 +96,7 @@ it.each([
       expect(pool.close(native.instanceId)).toBe(true)
     } else {
       expect(pool.reset()).toBe(true)
-      expect(pool.getById(native.instanceId)).toBeUndefined()
+      expect(pool.getById(native.instanceId, () => true)).toBeUndefined()
       wrapper.unmount()
       originalUnmounted=true
       expect(runtime.destroyed).toBe(true)

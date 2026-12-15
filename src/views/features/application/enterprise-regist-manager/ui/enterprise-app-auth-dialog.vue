@@ -390,6 +390,18 @@ async function run(action: () => Promise<void>): Promise<void> {
   }
 }
 
+// 只刷新原企业的干净列表，保留尚未处理的编辑和回执。
+async function refreshAfterConflict(checked: DataView, enterpriseId: string): Promise<void> {
+  assertAuthorizationOwner(checked, enterpriseId)
+  if (!checked.hasEditingChanges() && !checked.dirtyTracking.hasPendingChanges() && !checked.hasUnconfirmedSave) {
+    const result = await checked.requestRefresh({defer: false}).catch(() => undefined)
+    if (!result?.success || result.refreshStatus !== 'read') {
+      if (active) ready.value = false
+      throw Error('授权复核及列表刷新失败，请重新打开核对')
+    }
+  }
+}
+
 function authorize(app: DataRow): Promise<void> {
   return run(async () => {
     const original = toRaw(app)
@@ -411,8 +423,14 @@ function authorize(app: DataRow): Promise<void> {
       assertAuthorizationOwner(auths, application.enterpriseId)
       if (authOf(original) !== record || !canAuthorize({row: original})) throw new Error('原应用授权关系已变化或不可写入')
     }
-    await readOriginalAppAuthorization(auths, {beforeGrant: true, enterpriseId: application.enterpriseId, appId,
-      ...(record ? {relationId: pk(auths, record)} : {})}, assertGrant)
+    try {
+      await readOriginalAppAuthorization(auths, {beforeGrant: true, enterpriseId: application.enterpriseId, appId,
+        ...(record ? {relationId: pk(auths, record)} : {})}, assertGrant)
+    } catch (cause) {
+      assertGrant()
+      await refreshAfterConflict(auths, application.enterpriseId)
+      throw cause
+    }
     assertGrant()
     const authorized = flag(record?.['authorized'], 1)
     const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: shortName, app_id: appId, authorized}
@@ -445,14 +463,25 @@ function beginRevoke(app: DataRow): Promise<void> {
     assertOriginal()
     auths.updateEditingValue(id, 'authorized', flag(record['authorized'], 0))
     const originalDescription = auths.fieldAccess(record, 'description').read === 'visible' ? record['description'] : undefined
+    refreshOnCancel = false
     revoke.value = {id, target, originalDescription, assertOriginal, assertQuery}
   })
 }
+// 撤销复核失败后先保留用户说明，主动取消该草稿时再读取最新关系。
+let refreshOnCancel = false
 function cancelRevoke(): void {
   if (busy.value || !revoke.value) return
+  const pending = revoke.value
   auths.discardPendingChanges([revokeId.value])
   revoke.value = undefined
   bump()
+  if (refreshOnCancel) {
+    refreshOnCancel = false
+    void run(async () => {
+      pending.assertQuery()
+      await refreshAfterConflict(auths, pending.target.enterpriseId)
+    })
+  }
 }
 function confirmRevoke(): Promise<void> {
   return run(async () => {
@@ -476,8 +505,13 @@ function confirmRevoke(): Promise<void> {
       assertOriginal()
       assertRevoke()
     }
-    await readOriginalAppAuthorization(auths, {enterpriseId: target.enterpriseId, appId: target.appId,
-      relationId: id, authorized: '1', beforeRevoke: true, ...(changedDescription ? {description: pending.originalDescription} : {})}, assertPending)
+    try {
+      await readOriginalAppAuthorization(auths, {enterpriseId: target.enterpriseId, appId: target.appId,
+        relationId: id, authorized: '1', beforeRevoke: true, ...(changedDescription ? {description: pending.originalDescription} : {})}, assertPending)
+    } catch (cause) {
+      if (revoke.value === pending) refreshOnCancel = true
+      throw cause
+    }
     assertPending()
     if (await commit(auths, {id, success: '已撤销应用授权', application}, assertRevoke) || auths.hasUnconfirmedSaveFor([id])) revoke.value = undefined
   })
@@ -524,16 +558,8 @@ function cancelModule(node: DataRow): Promise<void> {
       await verifyModuleRevocation(modules, {...module, phase: 'before', relationId: id,
         parentId: readText(navigation, original, 'prowid')}, assertOriginal)
     } catch (cause) {
-      // 原键复核失败后重新读取对应列表，避免旧授权和撤销按钮继续显示。不得覆盖后续编辑。
       assertOriginal()
-      assertAuthorizationOwner(checked, module.enterpriseId)
-      if (!checked.hasEditingChanges() && !checked.dirtyTracking.hasPendingChanges() && !checked.hasUnconfirmedSave) {
-        const result = await checked.requestRefresh({defer: false}).catch(() => undefined)
-        if (!result?.success || result.refreshStatus !== 'read') {
-          if (active) ready.value = false
-          throw Error('授权复核及列表刷新失败，请重新打开核对')
-        }
-      }
+      await refreshAfterConflict(checked, module.enterpriseId)
       throw cause
     }
     assertOriginal()

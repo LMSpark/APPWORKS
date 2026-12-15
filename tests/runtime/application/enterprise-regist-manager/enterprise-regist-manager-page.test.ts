@@ -1324,6 +1324,12 @@ it.each(['关系替换', '已撤销', '授权只读', '说明只读', '说明改
     expect(backend.saves).toHaveLength(0)
     expect(field.value).toBe('本次输入')
     expect(document.body.textContent).not.toContain('已撤销应用授权')
+    await clickDialogAction('取消')
+    expect(backend.saves).toHaveLength(0)
+    const app = authorizationTableRow('甲企业应用')
+    if (mode === '已撤销') expect(app?.textContent).toContain('未授权')
+    if (mode === '授权只读' || mode === '已撤销') expect(app?.textContent).not.toContain('撤销')
+    if (mode === '说明改写') expect(app?.textContent).toContain('另一人已保存')
   }
 })
 
@@ -1354,6 +1360,12 @@ it.each(['新增遇到已有关系', '新增被禁止', '恢复遇到替换', '�
       expect(backend.saves).toHaveLength(0)
       expect(runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)?.hasEditingChanges()).toBe(false)
       expect(document.body.textContent).not.toContain('应用授权成功')
+      const app = authorizationTableRow('甲企业应用')
+      if (mode === '恢复已生效') expect(app?.textContent).toContain('已授权')
+      if (mode === '恢复遇到重复') expect(app?.textContent).toContain('待确认')
+      if (mode === '恢复只读' || mode === '新增被禁止') {
+        expect([...app!.querySelectorAll('button')].some(button => button.textContent?.trim() === '授权' && !button.disabled)).toBe(false)
+      }
     }
   },
 )

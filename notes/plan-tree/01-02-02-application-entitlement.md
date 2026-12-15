@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 473 批（本地）。[应用授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L394)直授复核失败后重查原企业列表，撤销复核失败保留说明，主动取消草稿后再重查。与模块共用刷新逻辑，不覆盖未处理编辑及回执。[确认期间变化](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1303)核状态、说明及可用动作。
+
 2026-12-15 第 472 批（本地）。[模块撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L519)在父应用或模块原键复核失败后，只刷新对应且无待处理变更的列表。刷新失败收起授权列表，提示重开。[六种情形](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1260)核对原关系、显示及其他企业记录。
 
 2026-12-15 第 471 批（本地）。[新增直授](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L404)随原企业键保留本次提交的企业简称，[按回执关系键重查](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L65)还要核应用键、授权状态和原简称。简称不可读或不一致时只核原结果，[恢复可读后不重复写入](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1344)。恢复旧关系与撤销不要求未提交的简称。模块撤销另核原模块和同节点生效关系，初始化另取办理证据。

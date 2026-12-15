@@ -56,7 +56,7 @@
 
 | 交接 | 本地已核范围 | 正式签收还需要 |
 | --- | --- | --- |
-| 应用到版本 | [应用目录](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1451)换身份丢弃迟到结果，[发布指针](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1446)按原回执恢复 | 发布方与使用企业逐一回读旧版、新版、适用决定和生效结果，核老记录、在办及共享引用去向。缺处置决定不迁移或退役 |
+| 应用到版本 | [应用目录](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1447)换身份丢弃迟到结果，[发布指针](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1446)按原回执恢复 | 发布方与使用企业逐一回读旧版、新版、适用决定和生效结果，核老记录、在办及共享引用去向。缺处置决定不迁移或退役 |
 | 需求到发布 | [策划审批](../../tests/app/dev/dev-state-project-planning.test.ts#L200)核原对话与需求变更，[页面候选](../../tests/app/services/page-design-ai-runner.test.ts#L296)区分待审编辑和文件回执 | 设计和发布方用同一原需求修订串起候选、逐项接受或修改或拒绝、预览、正式清单及企业采用。人工同名文件、独立 Agent 定义均不能替代 |
 | 发布到装载 | [原生入口](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1039)核跳转原键和拒绝续办，配置页核整组证明，构建复算 62 个来源和 422 个资源 | 运行方以同节点在两企业分别从正式入口重开，逐次核登记、实际加载版本与数据宿主，按原引用查业务结果。版本不适用时仅准备绑定，不启用 |
 

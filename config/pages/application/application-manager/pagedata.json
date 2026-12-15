@@ -2,6 +2,7 @@
   "scenarioId": "0C70F74793F9E858B71E0DBDEC784D57",
   "tables": {
     "Base_AppSystemList": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "0C70F74793F9E858B71E0DBDEC784D57p000", "modelName": "Base_AppSystemList"},
       "views": {
         "default": {
@@ -31,6 +32,7 @@
       }
     },
     "Base_AppAndSource_Relation": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "0C70F74793F9E858B71E0DBDEC784D57p003", "modelName": "Base_AppAndSource_Relation"},
       "views": {
         "default": {
@@ -55,6 +57,7 @@
       }
     },
     "Base_MainBody_RoleUser": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "0C70F74793F9E858B71E0DBDEC784D57p007", "modelName": "Base_MainBody_RoleUser"},
       "views": {
         "default": {
@@ -70,6 +73,7 @@
       }
     },
     "Base_NavigationInfo": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "0C70F74793F9E858B71E0DBDEC784D57p008", "modelName": "Base_NavigationInfo"},
       "views": {
         "default": {

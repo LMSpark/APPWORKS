@@ -303,7 +303,14 @@ describe('application manager restored with standard components and formal DataV
       else person['ID'] = 'REPLACEMENT'
     }
     await click('保存')
-    if (mode === 'lost') await click('核验原提交')
+    if (mode === 'lost') {
+      await click('核验原提交')
+      expect(bodyText()).toContain('原请求终态')
+      expect(buttons('核验负责人')).toHaveLength(0)
+      expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功','success')
+      expect(http.saves).toHaveLength(1)
+      return
+    }
     expect(bodyText()).toContain('原关系回读未确认')
     expect(pageUi.showMessage).not.toHaveBeenCalledWith('保存成功', 'success')
     expect(http.saves).toHaveLength(1)
@@ -349,22 +356,16 @@ describe('application manager restored with standard components and formal DataV
     await click('保存')
     expect(http.saves).toHaveLength(1)
     expect(owner.hasUnconfirmedSave).toBe(true)
-    const ds = dataSet(), verify = ds.verifySaveJournalAndRead.bind(ds), batchId = ds.saveJournal.batchId
-    const read = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
-      expect(options.batchId).toBe(batchId)
-      const result = await verify(options)
-      expect(result.journal.views).toContainEqual(expect.objectContaining({ids: ['OWNER-1'], state: 'applied'}))
-      http.hiddenFields['Base_MainBody_RoleUser'] = ['UserIdField']
-      return result
-    })
+    const ds = dataSet(), batchId = ds.saveJournal.batchId
+    const read = vi.spyOn(ds, 'verifySaveJournalAndRead')
     await click('核验原提交')
-    expect(read).toHaveBeenCalledOnce()
-    expect(owner.hasUnconfirmedSave).toBe(false)
-    expect(bodyText()).toContain('原关系回读未确认')
-    delete http.hiddenFields['Base_MainBody_RoleUser']
-    await click('核验负责人')
+    expect(read).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({batchId,receiptViews:[owner]}))
+    expect(owner.hasUnconfirmedSaveFor(['OWNER-1'])).toBe(true)
+    expect(ds.saveJournal.views).toContainEqual(expect.objectContaining({ids: ['OWNER-1'], state: 'unknown'}))
+    expect(bodyText()).toContain('原请求终态')
+    expect(buttons('核验负责人')).toHaveLength(0)
     expect(http.saves).toHaveLength(1)
-    expect(bodyText()).not.toContain('编辑应用系统')
+    expect(bodyText()).toContain('编辑应用系统')
   })
 
 
@@ -467,7 +468,7 @@ describe('application manager restored with standard components and formal DataV
   })
 
   it.each(['changed-value','hidden-key','masked-key'] as const)
-  ('defers the portal after recovering a lost URL receipt with %s until the independent readback succeeds', async mode => {
+  ('keeps the portal blocked after losing the URL receipt even after correcting %s', async mode => {
     const {wrapper,view,dataSet}=await open()
     rowButtonFor(wrapper,'needle description','编辑').click()
     await settle()
@@ -481,29 +482,24 @@ describe('application manager restored with standard components and formal DataV
     expect(form.hasUnconfirmedSave).toBe(true)
     expect(http.saves).toHaveLength(1)
     const dataset=dataSet()
-    const verify=dataset.verifySaveJournalAndRead.bind(dataset)
+    const batchId=dataset.saveJournal.batchId
     const row=http.records['Base_AppSystemList']?.find(item=>item['rowid']==='APP-1')!
-    const reconcile=vi.spyOn(dataset,'verifySaveJournalAndRead').mockImplementationOnce(async options=>{
-      const result=await verify(options)
-      expect(result.journal.views).toContainEqual(expect.objectContaining({viewId:'form',ids:['APP-1'],state:'applied'}))
-      if(mode==='changed-value')row['WebUrl']='/changed-after-original-verification'
-      if(mode==='hidden-key')http.hiddenFieldsById={'Base_AppSystemList':{'APP-1':['rowid']}}
-      if(mode==='masked-key')http.maskedFields={'Base_AppSystemList':['rowid']}
-      return result
-    })
+    if(mode==='changed-value')row['WebUrl']='/changed-after-original-verification'
+    if(mode==='hidden-key')http.hiddenFieldsById={'Base_AppSystemList':{'APP-1':['rowid']}}
+    if(mode==='masked-key')http.maskedFields={'Base_AppSystemList':['rowid']}
     await click('核验原提交')
-    expect(reconcile).toHaveBeenCalledOnce()
-    expect(form.hasUnconfirmedSave).toBe(false)
-    expect(http.saves).toHaveLength(1)
+    expect(form.hasUnconfirmedSave).toBe(true)
     expect(defaultApp.save).not.toHaveBeenCalled()
-    expect(bodyText()).toContain('站点运行地址回读未确认')
     row['WebUrl']='/new-runtime-route'
     http.hiddenFieldsById={}
     http.maskedFields={}
-    await click('核验运行地址')
+    await click('核验原提交')
+    expect(bodyText()).toContain('原请求终态')
+    expect(dataset.saveJournal.batchId).toBe(batchId)
+    expect(form.hasUnconfirmedSaveFor(['APP-1'])).toBe(true)
     expect(http.saves).toHaveLength(1)
-    expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith('APP-1', '')
-    expect(bodyText()).not.toContain('编辑应用系统')
+    expect(defaultApp.save).not.toHaveBeenCalled()
+    expect(bodyText()).toContain('编辑应用系统')
   })
 
   it('retains the original address while the same edit retries a companion', async () => {
@@ -853,7 +849,7 @@ describe('application manager restored with standard components and formal DataV
     expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
   })
 
-  it.each([1, 2])('keeps later edits as a separate update after recovering create phase %s', async lostPhase => {
+  it.each([1, 2])('keeps later edits separate while awaiting the receipt for create phase %s', async lostPhase => {
     const {view} = await open()
     await fillCreate(view)
     const main = view('Base_AppSystemList', 'form'), appId = main.getPkKey(main.rows[0]!)!
@@ -866,17 +862,15 @@ describe('application manager restored with standard components and formal DataV
     await click('核验原提交')
     expect(http.saves).toHaveLength(savedBefore)
     expect(bodyText()).toContain('新增应用系统')
-    if (lostPhase === 1) await click('保存')
-    const savedRoot = () => http.records['Base_NavigationInfo']?.find(row => row['rowid'] === appId)
-    expect(savedRoot()?.['FunName']).toBe('d')
-    expect(http.saves.filter(save => save.table !== 'Base_AppSystemList')).toHaveLength(3)
+    expect(bodyText()).toContain('原请求终态')
+    expect(button('核验原提交')).toBeDefined()
+    expect(http.saves.filter(save => save.table !== 'Base_AppSystemList')).toHaveLength(lostPhase === 1 ? 0 : 3)
     expect(main.getEditingRow(appId)?.['AppDesc']).toBe('后来简称')
-    expect(bodyText()).toContain('仍有未提交的修改')
-    await click('保存')
-    expect(http.saves.filter(save => save.table !== 'Base_AppSystemList')).toHaveLength(3)
-    expect(http.saves.at(-1)?.changed).toEqual([expect.objectContaining({rowid: appId, AppDesc: '后来简称'})])
-    expect(savedRoot()?.['FunName']).toBe('d')
-    expect(bodyText()).not.toContain('新增应用系统')
+    await click('核验原提交')
+    expect(http.saves).toHaveLength(savedBefore)
+    expect(main.getEditingRow(appId)?.['AppDesc']).toBe('后来简称')
+    expect(http.records['Base_NavigationInfo']?.find(row => row['rowid'] === appId)?.['FunName'])
+      .toBe(lostPhase === 1 ? undefined : 'd')
   })
 
   it('offers delete only for stopped applications and removes companions before the main record', async () => {
@@ -1079,12 +1073,9 @@ describe('application manager restored with standard components and formal DataV
     await router.push('/apps/OTHER/unrelated')
     expect(router.currentRoute.value.fullPath).toBe(route)
     await click('核验原应用删除')
-    await vi.waitFor(() => expect(bodyText()).toContain('主记录尚未提交'))
+    expect(bodyText()).toContain('原请求终态')
     expect(dataSet().saveJournal.batchId).toBe(original)
-    expect(http.saves).toHaveLength(2)
-    await click('结束原删除办理')
-    await vi.waitFor(() => expect(buttons('结束原删除办理')).toHaveLength(0))
-    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(buttons('结束原删除办理')).toHaveLength(0)
     expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
     expect(http.saves).toHaveLength(2)
   })
@@ -1121,7 +1112,9 @@ describe('application manager restored with standard components and formal DataV
     expect(bodyText()).toContain('结果未知')
     const count = http.saves.length, batchId = dataSet().saveJournal.batchId
     await click('核验原应用删除')
-    await vi.waitFor(() => expect(bodyText()).toContain('原应用删除已确认并回读'))
+    expect(bodyText()).toContain('原请求终态')
+    expect(bodyText()).not.toContain('原应用删除已确认并回读')
+    expect(buttons('结束原删除办理')).toHaveLength(0)
     expect(dataSet().saveJournal.batchId).toBe(batchId)
     expect(http.saves).toHaveLength(count)
     expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(false)
@@ -1129,10 +1122,9 @@ describe('application manager restored with standard components and formal DataV
 
   it('preserves a newer same-key draft when the operator tries to end a settled partial deletion', async () => {
     const {wrapper, dataSet, view} = await open()
-    http.failAfterWrite = true
+    http.beforeSave = async () => {http.rejectNextSave = true}
     rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
-    await click('核验原应用删除')
-    await vi.waitFor(() => expect(bodyText()).toContain('主记录尚未提交'))
+    expect(bodyText()).toContain('已确认 2 组关联记录的删除回执')
     const batchId = dataSet().saveJournal.batchId, main = view('Base_AppSystemList', 'form')
     main.discardPendingChanges(['APP-6'])
     main.updateEditingValue('APP-6', 'AppDesc', '后来编辑的原应用')
@@ -1144,7 +1136,7 @@ describe('application manager restored with standard components and formal DataV
   })
 
   it('reports the confirmed companion receipts when the application record is explicitly rejected', async () => {
-    const {wrapper} = await open()
+    const {wrapper,dataSet} = await open()
     http.beforeSave = async () => {http.rejectNextSave = true}
     rowButtonFor(wrapper, 'fixture record 6', '删除').click(); await settle()
     expect(bodyText()).toContain('已确认 2 组关联记录的删除回执')
@@ -1152,6 +1144,10 @@ describe('application manager restored with standard components and formal DataV
     expect(pageUi.showMessage).not.toHaveBeenCalledWith('原应用删除已确认并回读', 'success')
     expect(http.records['Base_AppSystemList']?.some(row => row['rowid'] === 'APP-6')).toBe(true)
     expect(http.saves.map(item => item.table)).toEqual(['Base_AppAndSource_Relation', 'Base_NavigationInfo'])
+    await click('结束原删除办理')
+    await vi.waitFor(() => expect(buttons('结束原删除办理')).toHaveLength(0))
+    expect(dataSet().saveJournal.batchId).toBeNull()
+    expect(http.saves).toHaveLength(2)
   })
 
   it('opens the reused database relations content for the selected application in a dialog', async () => {

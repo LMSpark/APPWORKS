@@ -305,3 +305,40 @@ describe('staged design storage confirmation', () => {
     expect(write).toHaveBeenCalledTimes(1)
   })
 })
+
+it.each(['stable','before-second','after-first'])('rechecks both named views during definition recovery (%s)', async mode => {
+  const {dataSet, view, persist, scope} = await open()
+  const detail = view.createQueryView('detail')
+  detail.queryContext = {...view.queryContext}
+  await detail.refresh()
+  const batch: DataSpaceDefinitionCaptureBatch = {
+    targets: [view, detail].map(item => ({
+      tableName: 'Design', viewId: item.viewId, ids: ['A'], view: item,
+      queryContext: JSON.stringify(item.queryContext), createdCount: 0, savedCount: 1, deletedCount: 0,
+    })),
+    receiptInvalid: true, verified: false,
+  }
+  const firstRead = view.loadFromServer.bind(view)
+  vi.spyOn(view, 'loadFromServer').mockImplementationOnce(async options => {
+    const result = await firstRead(options)
+    if (mode === 'before-second') detail.queryContext = {targetId: 'B'}
+    return result
+  })
+  const secondRead = detail.loadFromServer.bind(detail)
+  const request = vi.spyOn(detail, 'loadFromServer').mockImplementationOnce(async options => {
+    const result = await secondRead(options)
+    if (mode === 'after-first') scope('B')
+    return result
+  })
+  const recovery = verifyDataSpaceDefinitionCapture(dataSet, batch, true)
+  if (mode === 'stable') {
+    await expect(recovery).resolves.toBe('accepted-current')
+    expect(batch.verified).toBe(true)
+  } else {
+    await expect(recovery).rejects.toThrow('查询上下文已变化')
+    expect(batch).toMatchObject({receiptInvalid: true, verified: false})
+    expect(batch.resolution).toBeUndefined()
+  }
+  expect(request).toHaveBeenCalledTimes(mode === 'before-second' ? 0 : 1)
+  expect(persist).not.toHaveBeenCalled()
+})

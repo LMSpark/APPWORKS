@@ -162,12 +162,15 @@ function assertDefinitionReceipt(result: Awaited<ReturnType<DataSet['saveChanges
 export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: DataSpaceDefinitionCaptureBatch, acceptCurrent = false): Promise<'already-confirmed' | 'confirmed' | 'not-applied' | 'accepted-current'> {
   const capture = batch.targets
   if (!capture.length) throw new Error('缺少原定义批次身份，不能核验未知结果')
-  for (const target of capture) {
-    const current = dataSet.getView(target.tableName, target.viewId)
-    if (current !== target.view || current.destroyed || JSON.stringify(current.queryContext) !== target.queryContext) {
-      throw new Error('原定义批次视图或查询上下文已变化，未知结果仍保留')
+  const assertOriginalViews = () => {
+    for (const target of capture) {
+      const current = dataSet.getView(target.tableName, target.viewId)
+      if (current !== target.view || current.destroyed || JSON.stringify(current.queryContext) !== target.queryContext) {
+        throw new Error('原定义批次视图或查询上下文已变化，未知结果仍保留')
+      }
     }
   }
+  assertOriginalViews()
   const hasCapture = () => capture.some(target => target.view.hasUnconfirmedSave)
   const watchEdits = () => {
     const edited = new Set<DataView>(), listeners = new Map<DataView, (event: unknown) => void>()
@@ -198,17 +201,15 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
       // An explicit accept-current action authorizes these original targets as a unit. Discard every
       // target synchronously before the first await so a later view cannot lose an intervening edit.
       for (const [view, ids] of byView) view.discardPendingChanges([...ids])
+      // 任一视图切域都使联合回读失效，包括已经读完和尚未发起查询的视图。
+      assertOriginalViews()
       for (const [view] of byView) {
         if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
         }
         const result = await view.loadFromServer({...(view.filterExpression ? {filter: view.filterExpression} : {}), allPages: true, maxRows: 50000})
         if (!result.success) throw new Error(result.message ?? '读取当前正式结果失败；定义核验状态仍保留')
-        const target = capture.find(item => item.view === view)
-        if (!target) throw new Error('读取期间原定义批次视图身份缺失；定义核验状态仍保留')
-        if (dataSet.getView(target.tableName, target.viewId) !== view || view.destroyed || JSON.stringify(view.queryContext) !== target.queryContext) {
-          throw new Error('读取期间原定义视图或查询上下文已变化；定义核验状态仍保留')
-        }
+        assertOriginalViews()
         if (guard.edited.size || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
         }

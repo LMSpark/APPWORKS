@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L204)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
+
 2026-12-16 第 612 批（03-04-01-01，本地）。[设计器打开目标空间](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L472)时先核原项目、目标和页面代次再接收蓝图数据集。元数据返回及运行时装配后复核原作用域，调用只加载原蓝图目录及元数据场景，目标 ID 单独传入。旧调用失败不释放后来接管的会话。[关闭后迟到及原项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1060)分别验证释放蓝图且不开元数据、销毁元数据且不写入。项目失效由夹具模拟，未验证真实服务切域。
 
 2026-12-14 第 325 批（03-04-01-03，本地验证）。[页面实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L630)固定第三版清单中的场景快照，装配前逐项核文件名、执行证明版本及摘要格式、正文摘要和来源修订。[主从场景对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L289)用生成计划重开两个独立数据集，伴随场景任一证明异常时加载器零调用。正式模型执行摘要仍由加载器结合当前元数据核验，未证明实服采用。

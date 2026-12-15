@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百一十三批（03-04-01-02，1 批）。** [命名视图联合回读](plan-tree/03-04-01-resource-design.md#验收标准) main 上批三端回读 f9fcd98fce8dddc5f7acd54389d6563175d85bdf。改前切域两例失败，稳定对照通过，改后三例均通过。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。受影响消费者 33 文件 1,250 例通过，含上述三例。未跑全仓全量或实服，不改分母。接续 03-04-01-03 解引用与版本生效。
+
 **2026-12-16 第六百一十二批（03-04-01-01，1 批）。** [设计会话](plan-tree/03-04-01-resource-design.md#验收标准) main 上批三端回读 b6e9e581782535e062a5cf9ebaff81d1a4706785。改前复现蓝图迟到未释放、原项目失效仍展示空间两例。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。设计器目录 10 文件 397 例通过。未跑全仓全量或实服，不改分母。接续 03-04-01-02 模型、字段和视图设计。
 
 **2026-12-16 第六百一十一批（03-03-03-03，1 批）。** [同页双节点](plan-tree/03-03-03-application-model.md#验收标准) main 上批三端回读 e9e5e6e6aac920395d8f0d8fcc6f7f5499d25a68。改前保留实例切换节点残留一个设备视图，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。定向 26 文件 588 例，跨层项目模型 82 例和原生页面 31 例通过，后者已计入定向。未跑全仓全量与实服，不改分母。接续 03-04-01-01 目标空间与设计会话。

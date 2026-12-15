@@ -1475,3 +1475,6 @@ it.each(['module','service','embedded','unknown'] as const)('withdraws the regis
   await expect(verifyLowcodeNativeApplicationPlan(command)).resolves.toBeUndefined()
   expect(grants).toHaveBeenCalledTimes(2)
 })
+
+import {registerWorkOrderCases} from './work-order-registration'
+registerWorkOrderCases(saveExecutionScope)

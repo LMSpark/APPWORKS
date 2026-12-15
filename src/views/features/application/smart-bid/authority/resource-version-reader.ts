@@ -7,8 +7,7 @@ import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey,type DataRow,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {assertRegistrationViewRefreshable,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
-import {hasContentScopeCondition} from '../authoring/model/content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
 const fields=['id','typeVersion','validFrom','validTo','sourceTerms','rights']
 const model='ResourceVersion',viewName='originalVersion'
@@ -30,7 +29,8 @@ export function resourceVersionHistoryView(primaryKey:string):ViewMetadata{
 
 function isHistoryView(view:DataView){
  return view.dataTable?.modelBinding?.modelName===model&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
-  view.queryConfig.allPages===true&&hasContentScopeCondition(view,'resourceId',{Type:'GetInputParam',ParamName:'resourceId'})
+  view.queryConfig.allPages===true&&(view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
+  matchesOriginalRegistrationScope(view,[['resourceId','resourceId']])
 }
 
 async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[0],resourceId:string,loaded = false){

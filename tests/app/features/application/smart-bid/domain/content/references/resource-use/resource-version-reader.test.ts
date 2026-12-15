@@ -88,11 +88,16 @@ it('shows only the requested original metadata and suppresses unauthorized prove
 
 
 
-it.each(['another-refresh','same-action'] as const)(
+it.each(['another-refresh','same-action','filtered','restricted','cached','loaded-filter'] as const)(
  'keeps Page05 history attached to its own query under %s', async mode=>{
   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
   const fields=['id','resourceId','version','typeVersion','createdAt']
   const views=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'id',ResourceUseDecision:'id'})
+  const config=views.ResourceVersion.versionHistory
+  if(mode==='restricted')config.scopeFilter={logic:'and',filters:[
+   {field:'resourceId',operator:'eq',value:{Type:'GetInputParam',ParamName:'resourceId'}},
+   {field:'version',operator:'eq',value:'V1'},
+  ]}
   const dataSet=DataSet.fromJson({scenarioId:'S',tables:{ResourceVersion:{
    modelBinding:{modelName:'ResourceVersion',modelId:'M'},
    columns:fields.map(name=>({name,isPrimaryKey:name==='id'})),
@@ -120,6 +125,19 @@ it.each(['another-refresh','same-action'] as const)(
   const signal=new AbortController().signal
   const read=()=>host.invoke('bid.resources.readHistory',{},signal)
   const settled=(result:ReturnType<typeof read>)=>result.then(value=>({value}),error=>({error}))
+  if(mode==='filtered'||mode==='restricted'||mode==='cached'||mode==='loaded-filter'){
+   release()
+   try{
+    if(mode==='loaded-filter')await expect(read()).resolves.toMatchObject({count:1})
+    if(mode==='filtered'||mode==='loaded-filter')view.filterExpression={field:'version',operator:'eq',value:'V1'}
+    if(mode==='cached')view.queryConfig={...view.queryConfig,cacheType:'page'}
+    const result=mode==='loaded-filter'?host.invoke('bid.resources.readHistory',{useLoadedResult:true},signal):read()
+    await expect(result).rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
+    expect(execute).toHaveBeenCalledTimes(mode==='loaded-filter'?1:0)
+    expect(save).not.toHaveBeenCalled()
+   }finally{dataSet.destroy()}
+   return
+  }
   const original=settled(read())
   try{
    await vi.waitFor(()=>expect(execute).toHaveBeenCalledTimes(1))

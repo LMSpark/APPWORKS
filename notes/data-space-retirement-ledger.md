@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百五十九批（03-05-05-02-01-02、03，1 批）。** [资料历史查询](plan-tree/03-05-05-02-01-bid-project.md#验收标准) main 上批三端回读 7d0be005108bc0b01a989799bbf7eeeb5a522d77。改前 3 例失败，改后引用目录 35 文件 135 例、类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。
+
 **2026-12-16 第六百五十八批（03-05-05-02-02，1 批）。** [资料用途时效](plan-tree/03-05-05-02-bid-delivery.md#验收标准) main 上批三端回读 4ea13723f15347df8b45d0314c233299eaa53d40。改前 9 处断言失败，改后定向 2 例及引用目录 35 文件 131 例通过（重叠），类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核现有原版资料读取器的版本与披露范围。
 
 **2026-12-16 第六百五十七批（03-05-05-02-01-02，1 批）。** [标书资源身份](plan-tree/03-05-05-02-01-bid-project.md#验收标准) main 上批三端回读 238a644b75176303e7a9c0310cf941ae3a19acfe。改前 6 例误收，改后 53 例和包含它们的 SmartBid 应用目录 139 文件 1055 例、类型检查、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核资料版本原件的授权有效期与实际消费。

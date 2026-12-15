@@ -4,7 +4,7 @@ import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-mo
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
-import {configurePublicationSources, designVersions, beforePublicationVersionRead, httpGet, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
+import {configurePublicationSources, designVersions, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
 
 type OpenPublication = (rule: string) => Promise<{
   page: ReturnType<typeof usePageDesign>
@@ -14,7 +14,7 @@ type OpenPublication = (rule: string) => Promise<{
 }>
 
 /** 在原发布套件中复用同一次页面挂载，核待审期间的快照留存和指针切换。 */
-export function registerPublicationAiReviewCases(openPublication: OpenPublication) {
+export function registerPublicationAiReviewCases(openPublication: OpenPublication, openReviewed: () => ReturnType<OpenPublication>) {
   it.each(['readback','unknown'])('keeps pointer recovery bound to the original review after %s failure', async phase => {
     configurePublicationSources('Dataset Plan')
     const {page,state,wrapper} = await openPublication('[]')
@@ -267,6 +267,54 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(report?.text).toMatch(/third · style.css .*发布正文与决定稿不同.*来源丙/)
     } finally { wrapper.unmount() }
     await checkIndependentPublication('',1)
+  })
+  it.each(['accept','modified','reject'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async decision => {
+    configurePublicationSources('Dataset Plan')
+    const app = await import('@spark-appworks/spark-app')
+    const bindings = await import('@/services/ai/agent-workflow-bindings')
+    const {readPageDesignRunContext} = await import('@/services/page-design/page-design-gates')
+    const {guardPageDesignEditor} = await import('@/services/page-design/page-design-operation-guard')
+    const adapter = app.createAiRunAdapter()
+    const factory = vi.spyOn(app,'createAiRunAdapter').mockReturnValueOnce(adapter)
+    const source = {directoryKey:'pages',workflowId:'page',designId:'orders',designSchema:1,sha256:await sha256('orders definition')}
+    const activation = vi.spyOn(bindings,'activatePageDesignAgentWorkflow').mockImplementation(async ({host}) => ({host,source}))
+    const {state,page,wrapper} = await openReviewed()
+    const script = 'function registerOrder() {}'
+    const expected = decision === 'reject' ? '' : decision === 'modified' ? 'function manuallyReviewed() {}' : script
+    const key = 'designfile:homepage/orders-page/script.js'
+    const read = httpGet.getMockImplementation()!
+    let stored = ''
+    httpGet.mockImplementation(async (url:string) => url === key ? {content:stored} : read(url))
+    httpPut.mockImplementation(async (url:string, body:{content:string}) => {
+      expect(url).toBe(key)
+      stored = body.content
+    })
+    vi.spyOn(adapter,'run').mockImplementationOnce(async () => {
+      const context = readPageDesignRunContext('orders-review')!
+      guardPageDesignEditor(state.editor,context.allowedOperations,context).project.writePageFile({fileName:'script.js',text:script})
+      return 'completed'
+    })
+    const status = () => state.statusMessages.value.map(item => item.text).join(' ')
+    try {
+      await state.runPageDesignAi({requestId:'orders-review',description:'登记工单'})
+      const [review] = state.pageAiReview.value
+      expect(review,status()).toMatchObject({name:'script.js',before:'',proposed:script})
+      if (decision === 'modified') state.project.openPageDesign('orders-page').setFileText('script.js',expected)
+      review!.decide(decision,decision === 'modified' ? expected : '')
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(httpPut).not.toHaveBeenCalled()
+      if (decision !== 'reject') await state.savePageToolFile({pageId:'orders-page',fileName:'script.js'})
+      expect(stored).toBe(expected)
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(status()).toContain('发布对照 orders-review · script.js')
+      const comparison = state.statusMessages.value.find(item => item.text.includes('发布对照 orders-review'))?.text
+      expect(comparison).toContain({accept:'采纳候选',modified:'人工修改',reject:'拒绝候选'}[decision])
+      expect(comparison).toContain(source.sha256)
+      expect(comparison).toContain(`发布稿 ${await sha256(expected)}`)
+      expect(httpPut).toHaveBeenCalledTimes(decision === 'reject' ? 0 : 1)
+    } finally { wrapper.unmount();factory.mockRestore();activation.mockRestore() }
+    await checkIndependentPublication(expected,1)
   })
 }
 

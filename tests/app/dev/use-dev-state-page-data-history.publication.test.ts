@@ -36,14 +36,15 @@ describe('tool and shared scenario editing owners',()=>{
    assemblePlan.mockReset()
    planModelBindings.clear()
   })
-
-  async function openPublication(rule: string, script = '', registry: ComponentRegistry | null = Spark.getRegistry()) {
+  type PublicationInput = string | {rule:string; planning:string}
+  async function openPublication(input: PublicationInput, script = '', registry: ComponentRegistry | null = Spark.getRegistry()) {
+   const rule = typeof input === 'string' ? input : input.rule
    httpGet.mockImplementation(async (url: string) => ({content: url.startsWith('scenario:')
     ? fixtureText(20).replaceAll('"scene"', JSON.stringify(url.slice('scenario:'.length)))
     : url.endsWith('/rule.json') ? rule : url.endsWith('/script.js') ? script : ''}))
-   const state = createDevStateWithConfigPages([], '')
-   const node = sceneNode()
+   const state = createDevStateWithConfigPages([], ''), node = sceneNode()
    node.navigation!.target = target
+   if (typeof input !== 'string') {node.capability.description=input.planning;node.source={implGate:'open',upstreamContractsSatisfied:true}}
    previewCalls.set(node.nodeId, {target, main:'scene', publish:true})
    state.project.replaceBlueprintChildren([node])
    await state.selectNode(node)
@@ -55,8 +56,7 @@ describe('tool and shared scenario editing owners',()=>{
      {global: {provide: registry ? {[SPARK_REGISTRY_KEY]: registry} : {}}})
    return {page, state, save, wrapper}
   }
-
-  registerPublicationAiReviewCases(openPublication)
+  registerPublicationAiReviewCases(openPublication, () => openPublication({rule:'[]',planning:'工单登记'}))
 
   it.each(['missing', 'stale'] as const)('blocks the pointer when the %s working manifest has no real save receipt', async kind => {
    configurePagedataAssembly()

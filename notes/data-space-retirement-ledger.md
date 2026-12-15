@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百四十八批（03-05-01-02，1 批）。** [人工决定到发布回读](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 eaa7d91724bde824fc1ea84cd7cd6fbc20236093。新增三条设计器集成用例，覆盖决定、保存、发布及独立读取。类型检查、设计器 740 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核工单登记、查询配置页对运行数据视图的实际消费。
+
 **2026-12-16 第六百四十七批（03-05-01-02，1 批）。** [多文件发布对照](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 b691f93f454ce6e5681cc82fc6a7aa73aebc932f。改前三条对照挤出发布确认。改后类型检查、设计器 737 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核人工审查到发布间的实际文件交接。
 
 **2026-12-16 第六百四十六批（03-05-01-02，1 批）。** [人工决定与发布来源](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 9238f63923fd9c240a4d2ee3141faa91432fd653。两个反例复现决定和发布对照缺原工作流来源。改后类型检查、设计器 736 例通过，修正测试模板字符串后发布套件重跑 252 例通过（重叠），ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量和实服，不改分母。接续核对多文件来源与实际采用。

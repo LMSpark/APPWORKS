@@ -1196,6 +1196,10 @@ describe('a new production navigation receipt reads original snapshot bytes agai
   })
 })
 
+import {isRecord} from '@spark-appworks/spark-utils'
+import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
+import {syncReactiveRow} from '../../../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync'
+
 it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries for %s with the same application and row', async phase => {
   const projectId = 'WORK', scenarioId = 'TICKETS'
   saveExecutionScope(projectId, 'A')
@@ -1212,9 +1216,8 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
   const response = (Result: unknown) => ({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result}})
   const instances: DataSet[] = []
   const assignments = new Map([['A', 'A'], ['B', 'B']])
-  const open = async (tenant: string) => {
+  const open = async (tenant: string, writable: boolean) => {
     const assignee = assignments.get(tenant)
-    const writable = tenant === 'B' || phase !== 'read-only A'
     const ds = await runtimeSpace.assembleLowcodeRuntimeDataSetPlan({projectId, scenarioId, text, assertCurrent: () => undefined})
     instances.push(ds)
     const view = ds.getView('Tickets')!
@@ -1230,8 +1233,20 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     return view
   }
   try {
-    const old = await open('A')
+    const old = await open('A', phase !== 'read-only A')
+    const dispatch = async (current: typeof old, source = current) => {
+      const row = {}, control = {cancel:false}
+      syncReactiveRow(row,{id:'K'}, {sourceRow:source.rows[0]!})
+      await executeActionDescriptor({action:'patch',target:'scope',dataViewKey:'TICKETS@Tickets@default',
+        field:'assignee',value:'Assigned',silent:true}, {
+        getDataSet:id=>id===scenarioId ? current.dataSet ?? null : null,getRouter:()=>null,getPageService:()=>null,
+        resolveView:key=>key==='TICKETS@Tickets@default'?current:null,
+      },{scope:{row},control})
+      return control.cancel
+    }
     if (phase === 'read-only A') {
+      expect(await dispatch(old)).toBe(true)
+      expect(old.dirtyTracking.hasPendingChanges()).toBe(false)
       expect(old.fieldAccess(old.rows[0]!, 'assignee').write).toBe('denied')
       // Simulate a caller bypassing the disabled field and directly submitting a staged change.
       await old.editRowById('K', {assignee: 'Forbidden'})
@@ -1239,14 +1254,20 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
       expect(request).toHaveBeenCalledOnce()
     } else expect(await old.editRowById('K', {assignee: 'Stale'})).toBe(true)
     saveExecutionScope(projectId, 'B')
-    const current = await open('B')
+    const current = await open('B', true)
     const rejectOld = async () => {
       const count = request.mock.calls.length
       await expect(old.saveChanges()).rejects.toThrow('SPARK_QUERY_CONTEXT_STALE')
       expect(request).toHaveBeenCalledTimes(count)
     }
     if (phase === 'B') await rejectOld()
-    expect(await current.editRowById('K', {assignee: 'Assigned'})).toBe(true)
+    const edit = vi.spyOn(current,'editRowById')
+    expect(await dispatch(current,old)).toBe(true)
+    expect(edit).not.toHaveBeenCalled()
+    expect(current.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(request).toHaveBeenCalledTimes(2)
+    expect(await dispatch(current)).toBe(false)
+    expect(edit).toHaveBeenCalledTimes(1)
     request.mockResolvedValueOnce(response({maplistedit: [{tickets_physical: [{id: 'K', assignee: 'Assigned'}]}]}))
     await expect(current.saveChanges()).resolves.toMatchObject({success: true, data: {savedCount: 1}})
     expect(current.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
@@ -1254,13 +1275,23 @@ it.each(['B', 'A again', 'read-only A'])('checks tenant assignment boundaries fo
     expect(request.mock.calls[2]?.[0].data).toEqual([{TableName: 'Tickets', CrudModel: {
       Added: [], Deleted: [], Changed: [{id: 'K', assignee: 'Assigned', lingma_sys_key: 'ROW-B'}],
     }}])
-    assignments.set('B', 'Assigned')
-    const reopened = await open('B')
+    const sent = request.mock.calls[2]![0]
+    const data: unknown = sent.data
+    const table: unknown = Array.isArray(data) ? data[0] : undefined
+    const crud = isRecord(table) ? table['CrudModel'] : undefined
+    const change: unknown = isRecord(crud) && Array.isArray(crud['Changed']) ? crud['Changed'][0] : undefined
+    if (sent.headers?.['tenant-id'] !== 'tenant-B' || !isRecord(change) || change['id'] !== 'K'
+      || typeof change['assignee'] !== 'string') throw Error('缺少 B 的工单分派')
+    assignments.set('B', change['assignee'])
+    const session = lowcodeApi.session.get()!
+    lowcodeApi.session.save({...session,identity:{...session.identity,userId:change['assignee']}})
+    const reopened = await open('B', false)
     expect(reopened).not.toBe(current)
+    expect(reopened.fieldAccess(reopened.rows[0]!, 'assignee').write).toBe('denied')
     expect(reopened.rows[0]).toMatchObject({id: 'K', assignee: 'Assigned'})
     saveExecutionScope(projectId, 'A')
     if (phase === 'A again') await rejectOld()
-    const original = await open('A')
+    const original = await open('A', phase !== 'read-only A')
     expect(original).not.toBe(old)
     expect(original.rows[0]).toMatchObject({id: 'K', assignee: 'A'})
     expect(request).toHaveBeenCalledTimes(5)

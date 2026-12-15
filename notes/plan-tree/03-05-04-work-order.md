@@ -36,6 +36,8 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
+2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1203)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1265)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1288)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
+
 2026-12-15 第 499 批（03-05-04-03，本地集成）。[双企业原待办动作链](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L234)以触发行键调用测试宿主，模拟 B 分派并核原键回读，改由声明式 refresh 刷新 B。丢回执时原次待核，回读失败时不刷新，刷新失败不显示待办更新，四种情况各只提交一次，A 重查仍有 K。此处由测试宿主抛错中止动作，尚未证明正式 Vue 宿主或接单人实际接收。
 
 2026-12-15 第 496 批（03-05-04-03，本地集成）。[两企业原待办列表](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L234)分别打开并命中 K。B 从原列表取键，分派一次、核回执及独立按键回读，原列表在刷新前未被详情覆盖。调用原视图 requestRefresh 后按未分派条件重查，B 清空，A 仍有 K。模拟服务以 assignee 为空表示待办，当批显式触发刷新，后由第 499 批扩展。页面间回送、正式待办条件及接单人确认仍待验证。

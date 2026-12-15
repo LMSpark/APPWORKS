@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 524 批（03-04-05-02，本地）。[页面保存](../../packages/spark-component/src/page/actions/action-data.ts#L936)在派发前记录核验状态。原提交经核验成功时默认说明未重复提交，保留自定义文案。[异键回执后的两种回读](../../tests/runtime/page/save-dataset-recovery.test.ts#L566)只在原键确认后续办，其他键仍待核验并保留草稿。两种模拟服务场景各仅一次保存。
+
 2026-12-15 第 523 批（03-04-05-02，本地）。[新增提示](../../packages/spark-component/src/page/actions/action-data.ts#L240)按待新增状态区分暂存和保存，保留显式文案。[显式主键贯通](../../tests/runtime/data-view/append-action-cases.ts#L138)从页面动作进入查询视图，暂存零保存请求，模拟回执异键时保留原草稿，按原键恢复后累计仅一次保存。
 
 2026-12-15 第 522 批（03-04-05-02，本地）。[新增后定位](../../packages/spark-component/src/page/actions/action-data.ts#L241)按原视图主键检查返回行、定位结果和当前行。已新增但未定位时提示核对，不重发，不在旧行续办。换视图停止旧提示。[九项对照](../../tests/runtime/data-view/append-action-cases.ts#L69)含缺键、空白、非有限数、零键、切域与可选定位。

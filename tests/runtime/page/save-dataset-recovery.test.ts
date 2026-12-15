@@ -562,3 +562,33 @@ it.each(['original','later-edit','switch-back'])('keeps the original receipt pen
     if(later)expect(view.getEditingPatch('ROW-1')).toEqual({salary:150})
   } finally {ds.destroy();f.dispose()}
 })
+
+it.each(['original','other'])('verifies a changed create receipt through the page action: %s', async mode => {
+  const http = new DataSpaceFixtureHttpClient(), {ds,view} = connectedView(http)
+  const f = await fixture()
+  const ctx = {...f.ctx,getDataSet:(id:string)=>id==='FORM-1'?ds:null}
+  const save = () => executeActionDescriptor({action:'save-dataset',scenarioId:'FORM-1',
+    views:[{tableName:'Payroll',viewId:'list'}],then:{action:'show-message',message:'continued'}},ctx)
+  try {
+    await view.loadFromServer()
+    await view.addRowWithIdentity({field:'rowid',value:'NEW'},{salary:200})
+    http.saveResult = {maplistadd:[{physical:[{rowid:'OTHER',salary:200}]}]}
+    await save()
+    expect(f.messages).toEqual([{type:'warning',message:expect.stringContaining('待核验')}])
+    expect(view.hasUnconfirmedSave).toBe(true)
+    http.queryResults = [{primaryKeyField:'rowid',data:{Count:1,Items:[
+      {rowid:mode==='original'?'NEW':'OTHER',salary:200,lingma_sys_key:'FRESH',lingma_sys_params:{e:['salary']}},
+    ]}}]
+    f.messages.length = 0
+    await save()
+    expect(http.saveRequests).toHaveLength(1)
+    expect(view.hasUnconfirmedSave).toBe(mode==='other')
+    if (mode==='other') {
+      expect(f.messages).toEqual([{type:'warning',message:expect.stringContaining('待核验')}])
+      expect(view.dirtyTracking.isPendingCreate('NEW')).toBe(true)
+    } else {
+      expect(f.messages.map(item=>item.message)).toEqual(['已核验原提交，本次未重复提交','continued'])
+      expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+  } finally {ds.destroy();f.dispose()}
+})

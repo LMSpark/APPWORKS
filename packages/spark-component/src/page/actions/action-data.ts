@@ -850,9 +850,9 @@ export async function executeSaveDataSet(
     }
   }
 
-  // 原 DataSet 仍负责结算。新页面或后继视图不得消费旧动作的成功、错误或续接。
   const originalViews = new Set(targets.map(({view}) => view))
   const hasUnconfirmed = () => targets.some(({view}) => view.hasUnconfirmedSave)
+  const recovering = hasUnconfirmed() // 原提交核验成功后标记会清除，须在派发前记录。
   const pendingMessage = '目标范围仍有提交结果待核验，请先核验原提交，勿重复提交'
   let scopeChanged = false
   const invalidateScope = () => {scopeChanged = true}
@@ -869,7 +869,7 @@ export async function executeSaveDataSet(
   try {
     // 已确认新增的恢复单位是原查询视图。只读回原权限，不重投新增，也不顺带提交后来的编辑。
     const pending = [...originalViews].filter(view => view.hasPendingSavedRowPermissions)
-    if (pending.length && !hasUnconfirmed()) {
+    if (pending.length && !recovering) {
       for (const view of pending) {
         if (!isOriginalOwner()) return false
         try {
@@ -933,7 +933,7 @@ export async function executeSaveDataSet(
       notifier.notify('warning', '本轮保存已确认，目标范围仍有修改待保存')
       return false
     }
-    notifier.notify('success', desc.successMessage ?? result.message ?? '保存成功')
+    notifier.notify('success', desc.successMessage ?? (recovering ? '已核验原提交，本次未重复提交' : result.message ?? '保存成功'))
     return true
   }
   const details = []

@@ -155,7 +155,7 @@ it('keeps responsibility with the original assignee until the current version is
    state:'REGISTERED',projectId:'P',headState:'NOT_FORMED',baselineState:'MISSING',
   })
   await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
-   .resolves.toMatchObject({items:[{state:'CHANGED',originalVersionRef:'V1',versionRef:'V2',acceptanceReceiptRef:'RECEIPT-2'}]})
+   .resolves.toMatchObject({items:[{state:'CHANGED',originalVersionRef:'V1',versionRef:'V2',acceptanceReceiptRef:'RECEIPT-2',trackingAssigneeId:'FINANCE',openIssueRefs:['REFUND']}]})
   const confirmed=await invoke()
   expect(confirmed).toMatchObject({...scope,handoffConfirmed:true})
   readReceipts.mockClear()
@@ -187,4 +187,26 @@ it('keeps responsibility with the original assignee until the current version is
   await expect.soft(invoke()).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
 
  }finally{ds.destroy()}
+})
+it('keeps open obligations and their tracker visible across return, removal and replacement',()=>{
+ const scope={projectId:'P',lotId:'L',roundId:'R',stageId:'S'}
+ const assertCurrent=()=>{}
+ const item={id:'DEPOSIT',versionRef:'V1',receiverId:'FINANCE',originalAssigneeId:'OWNER',
+  openIssueRefs:['REFUND'],followupRef:'BANK',nextDueAt:'2028-02-29T08:00:00+08:00'}
+ const receipt={...scope,itemId:item.id,versionRef:'V1',receiverId:'FINANCE',taskReceiptRef:'R1',state:'ACCEPTED' as const,assertCurrent}
+ const past=assessBidHandoff(scope,{items:[item],receipts:[receipt],assertCurrent})
+ const compare=(source:Omit<Parameters<typeof assessBidHandoff>[1],'assertCurrent'>)=>
+  compareBidHandoffVersions(past,assessBidHandoff(scope,{...source,assertCurrent}))
+ expect.soft(compare({items:[item],receipts:[]}).items).toMatchObject([{trackingAssigneeId:'FINANCE',
+  acceptanceReceiptRef:'R1',openIssueRefs:['REFUND'],nextDueAt:item.nextDueAt,followupRef:'BANK'}])
+ expect.soft(compare({items:[item],receipts:[{...receipt,state:'RETURNED',taskReceiptRef:'R2'}]}).items)
+  .toMatchObject([{trackingAssigneeId:'OWNER',acceptanceReceiptRef:null,requiresAcceptance:true,acceptanceState:'RETURNED'}])
+ expect.soft(compare({items:[],receipts:[]}).removed).toMatchObject([{taskReceiptRef:'R1',trackingAssigneeId:'FINANCE',openIssueRefs:['REFUND']}])
+ expect.soft(()=>compare({items:[{...item,id:'OTHER'}],receipts:[{...receipt,itemId:'OTHER'}]})).toThrow('BID_HANDOFF_VERSION_DRIFT')
+ for(const nextDueAt of ['2027-02-29T09:00:00Z','2028-02-29T24:00:00Z','2028-11-31T00:00:00+08:00']){
+  const changed={...item,versionRef:'V2',nextDueAt}
+  const result=compare({items:[changed],receipts:[{...receipt,versionRef:'V2',taskReceiptRef:'R2'}]})
+  expect.soft(result.items).toMatchObject([{state:'CHANGED',acceptanceState:'FOLLOWUP_REQUIRED',requiresAcceptance:true,
+   trackingAssigneeId:'OWNER',openIssueRefs:['REFUND'],acceptanceReceiptRef:null}])
+ }
 })

@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence
  * 职责：第59项核本轮实际签收，按固定事项版本交接后续责任。
  */
+import {readDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 type Scope=Readonly<{projectId:string;lotId:string;roundId:string;stageId:string}>
@@ -44,7 +45,7 @@ export function assessBidHandoff(scope:Scope,source:Readonly<{
   const receipt=byVersion.get(receiptKey(id,versionRef))
   if(receipt&&receipt.receiverId!==receiverId)throw Error(error)
   const hasFollowup=openIssueRefs.length===0||
-   identity(followupRef)&&nextDueAt!==null&&Number.isFinite(Date.parse(nextDueAt))&&/(?:Z|[+-]\d{2}:\d{2})$/u.test(nextDueAt)
+   identity(followupRef)&&nextDueAt!==null&&readDecisionTime(nextDueAt)!==undefined
   const state=!hasFollowup?'FOLLOWUP_REQUIRED':receipt?.state==='ACCEPTED'?'ACCEPTED':
    receipt?.state==='RETURNED'?'RETURNED':'AWAITING_ACCEPTANCE'
   return Object.freeze({id,versionRef,originalAssigneeId,receiverId,followupRef,nextDueAt,openIssueRefs,state,
@@ -61,25 +62,28 @@ export function compareBidHandoffVersions(previous:ReturnType<typeof assessBidHa
  const fields=['projectId','lotId','roundId','stageId'] as const
  if(fields.some(field=>previous[field]!==current[field]))throw Error('BID_HANDOFF_SCOPE')
  const originals=new Map(previous.items.map(item=>[item.id,item]))
+ const receiptOwners=new Map(previous.items.filter(item=>item.taskReceiptRef!==null).map(item=>[item.taskReceiptRef,item]))
  const items=current.items.map(item=>{
   const original=originals.get(item.id)
   originals.delete(item.id)
-  if(original&&original.versionRef!==item.versionRef&&item.taskReceiptRef!==null&&item.taskReceiptRef===original.taskReceiptRef)
-   throw Error('BID_HANDOFF_VERSION_DRIFT')
-  if(original?.versionRef!==item.versionRef)return Object.freeze({id:item.id,originalVersionRef:original?.versionRef??null,
-   versionRef:item.versionRef,state:original?'CHANGED':'ADDED',requiresAcceptance:item.state!=='ACCEPTED',
-   acceptanceReceiptRef:item.state==='ACCEPTED'?item.taskReceiptRef:null})
-  const originalIssues=[...original.openIssueRefs].sort(),currentIssues=[...item.openIssueRefs].sort()
-  if(original.originalAssigneeId!==item.originalAssigneeId||original.receiverId!==item.receiverId||
-   original.followupRef!==item.followupRef||original.nextDueAt!==item.nextDueAt||
-   JSON.stringify(originalIssues)!==JSON.stringify(currentIssues))throw Error('BID_HANDOFF_VERSION_DRIFT')
-  const acceptanceReceiptRef=item.state==='ACCEPTED'?item.taskReceiptRef:
-   item.state==='AWAITING_ACCEPTANCE'&&original.state==='ACCEPTED'?original.taskReceiptRef:null
-  return Object.freeze({id:item.id,originalVersionRef:original.versionRef,versionRef:item.versionRef,
-   state:'UNCHANGED',requiresAcceptance:acceptanceReceiptRef===null,acceptanceReceiptRef})
+  const owner=receiptOwners.get(item.taskReceiptRef)
+  if(owner&&(owner.id!==item.id||owner.versionRef!==item.versionRef))throw Error('BID_HANDOFF_VERSION_DRIFT')
+  const unchanged=original?.versionRef===item.versionRef
+  if(unchanged){
+   const originalIssues=[...original.openIssueRefs].sort(),currentIssues=[...item.openIssueRefs].sort()
+   if(original.originalAssigneeId!==item.originalAssigneeId||original.receiverId!==item.receiverId||
+    original.followupRef!==item.followupRef||original.nextDueAt!==item.nextDueAt||
+    JSON.stringify(originalIssues)!==JSON.stringify(currentIssues))throw Error('BID_HANDOFF_VERSION_DRIFT')
+  }
+  const evidence=unchanged&&item.state==='AWAITING_ACCEPTANCE'&&original.state==='ACCEPTED'?original:item
+  const state=unchanged?'UNCHANGED':original?'CHANGED':'ADDED'
+  return Object.freeze({id:item.id,originalVersionRef:original?.versionRef??null,versionRef:item.versionRef,state,
+   acceptanceState:evidence.state,requiresAcceptance:evidence.state!=='ACCEPTED',
+   acceptanceReceiptRef:evidence.state==='ACCEPTED'?evidence.taskReceiptRef:null,taskReceiptRef:evidence.taskReceiptRef,
+   trackingAssigneeId:evidence.trackingAssigneeId,openIssueRefs:item.openIssueRefs,followupRef:item.followupRef,nextDueAt:item.nextDueAt})
  })
  const removed=Object.freeze([...originals.values()].map(item=>Object.freeze({
-  id:item.id,versionRef:item.versionRef,openIssueRefs:item.openIssueRefs,trackingAssigneeId:item.trackingAssigneeId,
+  id:item.id,versionRef:item.versionRef,taskReceiptRef:item.taskReceiptRef,openIssueRefs:item.openIssueRefs,trackingAssigneeId:item.trackingAssigneeId,
   followupRef:item.followupRef,nextDueAt:item.nextDueAt,
  })))
  return Object.freeze({items:Object.freeze(items),removed,assertCurrent})

@@ -317,21 +317,22 @@ async function commit(view: DataView, operation: AuthorizationSave, assertTarget
       error.value = '保存失败：' + (cause instanceof Error ? cause.message : String(cause))
       // 首派检查可早于保存日志建立。只撤回本次删除，保留后来替换的草稿。
       if (deletion && view.dirtyTracking.getPendingDeleteSnapshot(id) === deletion) view.discardPendingChanges([id])
-      if (deletion && !view.hasEditingChanges() && !view.dirtyTracking.hasPendingChanges()) {
-        // 本地还原的删除快照不提供新的原行证明，下一次人工提交前先按原视图读取。
-        try {
-          assertAuthorizationOwner(view, (operation.application ?? operation.module).enterpriseId)
-          const readback = await view.requestRefresh({defer: false})
-          if (readback.refreshStatus !== 'read') throw new Error(readback.message ?? '查询未完成')
-        } catch (cause) {
-          error.value += `。授权列表尚未重新读取：${cause instanceof Error ? cause.message : String(cause)}`
-        }
-      }
+      await refreshRejectedAuthorization(view, operation)
     }
     return false
   }
   await completeAuthorizationSave(operation, receipt)
   return true
+}
+
+// 明确未生效只说明原次未写入。收起已被丢弃的撤销草稿，重读后才展示当前可办关系。
+async function refreshRejectedAuthorization(view: DataView, operation: AuthorizationSave): Promise<void> {
+  try {
+    const enterpriseId = (operation.application ?? operation.module).enterpriseId
+    await refreshAfterConflict(view, enterpriseId, operation.application?.authorized === '0' ? operation.id : undefined)
+  } catch (cause) {
+    error.value += `。授权列表尚未重新读取：${cause instanceof Error ? cause.message : String(cause)}`
+  }
 }
 
 async function refreshAuthorizationList(view: DataView): Promise<void> {
@@ -368,6 +369,7 @@ async function verifyOriginalReceipt(): Promise<void> {
     } else if (receipt?.state==='not-applied') {
       pendingReceipt.value = undefined
       error.value = '原授权提交未生效'
+      await refreshRejectedAuthorization(view, pending)
     } else error.value = receipt?.originalError?.message ?? '原授权结果仍未知'
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : String(cause)
@@ -393,13 +395,14 @@ async function run(action: () => Promise<void>): Promise<void> {
 }
 
 // 只刷新原企业的干净列表，保留尚未处理的编辑和回执。
-async function refreshAfterConflict(checked: DataView, enterpriseId: string): Promise<void> {
+async function refreshAfterConflict(checked: DataView, enterpriseId: string, rejectedRevokeId?: string | number): Promise<void> {
   assertAuthorizationOwner(checked, enterpriseId)
   if (!checked.hasEditingChanges() && !checked.dirtyTracking.hasPendingChanges() && !checked.hasUnconfirmedSave) {
+    if (rejectedRevokeId !== undefined && revoke.value?.id === rejectedRevokeId) revoke.value = undefined
     const result = await checked.requestRefresh({defer: false}).catch(() => undefined)
     if (!result?.success || result.refreshStatus !== 'read') {
       if (active) ready.value = false
-      throw Error('授权复核及列表刷新失败，请重新打开核对')
+      throw Error('授权列表刷新失败，请重新打开核对')
     }
   }
 }

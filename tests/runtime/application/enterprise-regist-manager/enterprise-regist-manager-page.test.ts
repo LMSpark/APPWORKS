@@ -633,6 +633,44 @@ it('discards only the staged module removal when parent authority changes before
   expect(backend.saves).toEqual([])
 })
 
+it.each(['授权', '撤销', '撤销后读取失败'] as const)('明确拒绝应用%s后读取原企业最新关系，不自动重发', async action => {
+  const revoke = action !== '授权'
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(revoke ? 'module' : undefined)
+  const auth = runtime.resolveView(`${scenarioId}@enterprise_app_auth@default`)!
+  const dataSet = auth.dataSet!
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await clickDialogAction(revoke ? '撤销' : '授权')
+  const saveRecord = dataSet.saveRecord.bind(dataSet)
+  const save = vi.spyOn(dataSet, 'saveRecord').mockImplementationOnce(async (...args) => {
+    try {return await saveRecord(...args)}
+    finally {
+      const relation = backend.records['enterprise_app_auth']![0]!
+      relation['authorized'] = revoke ? 0 : 1
+      relation['description'] = '其他人已办理'
+      if (action === '撤销后读取失败') backend.beforeDefinitionRead = async () => {throw Error('暂时无法读取')}
+    }
+  })
+  backend.rejectNextSave = true
+  await clickDialogAction(revoke ? '确定撤销' : '确定')
+  expect(save).toHaveBeenCalledOnce()
+  expect(backend.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('保存失败')
+  expect(auth.hasUnconfirmedSave).toBe(false)
+  expect(auth.hasEditingChanges()).toBe(false)
+  expect(auth.dirtyTracking.hasPendingChanges()).toBe(false)
+  const app = authorizationTableRow('甲企业应用')
+  if (action === '撤销后读取失败') {
+    expect(document.body.textContent).toContain('授权列表尚未重新读取')
+    expect(app).toBeUndefined()
+    expect(document.querySelector('textarea[placeholder="请输入撤销说明"]')).toBeNull()
+    return
+  }
+  expect(app?.textContent).toContain('其他人已办理')
+  expect(app?.textContent).toContain(revoke ? '未授权' : '已授权')
+  expect(app?.querySelector('button')?.textContent?.trim()).toBe(revoke ? '授权' : '撤销')
+  expect(document.querySelector('textarea[placeholder="请输入撤销说明"]')).toBeNull()
+})
+
 it('撤销结果未知时暂停应用和模块办理，核验失败后仍只核对原次', async () => {
   const fixture = await mountEnterpriseWorkspace('module')
   const {runtime, backend} = fixture

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 481 批（本地）。[未生效处理](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L329)明确拒绝或原次返回未生效后只刷新原企业无待处理变更的视图，收起已丢弃的撤销草稿。[直接拒绝反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L636)验证他人办理后的状态与按钮，重读失败保留失败提示并收起旧列表，不重发。
+
 2026-12-15 第 480 批（本地）。[应用授权弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L79)将未知回执与待回读的目标显示为待确认，暂停授权办理。应用撤销未知时收起模块操作。[原次核验](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L636)首次失败仍保留批次，再核按原键确认，回读后显示未授权，全程只写一次。
 
 2026-12-15 第 479 批（本地）。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L55)拒读后不显示旧行、选择计数、分页及操作。点击重试只读一次，按自动选择设置选中新行或保持空选，动作只传新键。[服务端汇总夹具](../../tests/runtime/data-space/formal-owner/results/data-space-view-aggregation.test.ts#L227)单独拒绝统计读取，旧快照不可用，明细仍可读，恢复后正确读取零。

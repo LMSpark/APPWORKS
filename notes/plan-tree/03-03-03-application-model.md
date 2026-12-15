@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 611 批（03-03-03-03，本地）。[两个节点调用同一 orders 工具](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)，各自取得固定模式和不同实例，页面模式不进入查询。切换节点时若需保留原实例，[撤下原可选视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L153)，解除保留后重新装配。原设备空间迟到时释放且不发起查询，新节点保留自己的来源错误。仅验证原生页面夹具，未取双企业实服证据。
+
 2026-12-16 第 606 批（03-03-03-01，本地）。[配置页面运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L626)按正式节点种类和项目模型的交付分类核对个人授权，未知种类不能创建配置调用。[工单节点变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1422)保留目标、场景、指针和授权，分别改为分组、服务、外链和未知种类。菜单撤下配置入口，原调用复核失效，再次直达无文件且不重复读取清单或快照。未验证实服、已运行组件主动卸载或 Vue 入口。
 
 供给核对见[应用蓝图管理](03-03-blueprint.md#03-03-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p04)分别留证。

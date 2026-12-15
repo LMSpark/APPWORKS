@@ -150,6 +150,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         generation++
         ready.value = false
         loading.value = false
+        optionalResults.value = new Map()
         sparkRemove(PAGE_RUNTIME)
       }
       reloadBlocked.value = true

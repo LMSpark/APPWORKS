@@ -2,6 +2,7 @@ import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {DataSet, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
+import {PageTool} from '@spark-appworks/spark-project-model'
 import {Spark} from '@spark-appworks/spark-component'
 import {SystemPageIdentityPool} from '../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
@@ -179,13 +180,17 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
   } finally {wrapper.unmount(); ds.destroy()}
 })
 
-it.each(['missing','late','required','available'])('isolates optional peer assembly from required native reads (%s)', async mode => {
+it.each(['missing','late','required','available','retained','pending'])('isolates optional peer assembly from required native reads (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   const key = 'DEVICE@Device@detail'
   let release = () => {}
   const delay = new Promise<void>(resolve => {release = resolve})
   const shared = {kind:'original'}
+  const switching = mode === 'retained' || mode === 'pending'
+  let retain = false
+  const next = switching ? connectedView(new DataSpaceFixtureHttpClient()) : undefined
+  let primaryLoaded = false
   const resource = {resourceType:'service-query',resourceId:'device'}
   const peer = DataSet.fromJson({scenarioId:'DEVICE',tables:{Device:{...resource,tableName:'Device',
     columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{}}}}})
@@ -193,22 +198,33 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
   const read = vi.fn(async () => [{id:'D1'}])
   bindDataSetReadonlyCommandQuery(device,{resource,guard:()=>{},loadRows:read})
   nativeLoader.mockReset().mockImplementation(async ({scenarioId}:{scenarioId:string}) => {
-    if (scenarioId === 'FORM-1') return ds
+    if (scenarioId === 'FORM-1') {
+      if (primaryLoaded && next) return next.ds
+      primaryLoaded = true
+      return ds
+    }
+    if (next && ds.destroyed) throw Error('新节点无设备来源')
     if (mode === 'missing') throw Error('设备来源不可用')
     if (mode === 'available') shared.kind = 'later'
-    if (mode === 'late') await delay
+    if (mode === 'late' || mode === 'pending') await delay
     return peer
   })
   let feature!:ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup() {
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
       componentType:'native-peer',title:'Payroll',optionalViews:[key],queryContext:()=>shared,
+      preserveRuntime:()=>retain,
+      tool:()=>{const tool = new PageTool({pageId:'orders'}); tool.markLoaded(); return tool},
+      nodeInputs:()=>({declarations:{mode:{type:'string',fixed:router.currentRoute.value.meta['nodeId']}},args:{}}),
       ...(mode === 'required' ? {optionViews:['FORM-1@Payroll@absent']} : {})})
     return () => h('main')
   }})
+  const other = '/apps/APP-A/dispatch'
   const path = '/apps/APP-A/native-peer'
   const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
     nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }},{path:other,component:page,meta:{
+    nodeId:'dispatch',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
   }}]})
   await router.push(path)
   const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
@@ -225,6 +241,36 @@ it.each(['missing','late','required','available'])('isolates optional peer assem
     expect(nativeLoader).toHaveBeenCalledTimes(2)
     expect(view.destroyed).toBe(false)
     expect(http.queryRequests).toHaveLength(1)
+    if (next) {
+      const first = feature.session.runtime!
+      expect(first.call.pageInputs).toEqual({mode:'formal-node'})
+      retain = mode === 'retained'
+      if (retain) await vi.waitFor(()=>expect(feature.optionalResults.value.get(key)).toBe(device))
+      await router.push(other)
+      await flushPromises()
+      if (retain) {
+        expect(feature.reloadBlocked.value).toBe(true)
+        expect(feature.ready.value).toBe(false)
+        expect(feature.session.runtime).toBe(first)
+        expect(view.destroyed).toBe(false)
+        expect(feature.optionalResults.value.size).toBe(0)
+        retain = false
+        await feature.loadCurrentRoute()
+      }
+      await vi.waitFor(()=>expect(feature.optionalResults.value.get(key)).toMatchObject({message:'新节点无设备来源'}))
+      const second = feature.session.runtime!
+      expect(second.call.instanceId).not.toBe(first.call.instanceId)
+      expect(second.call.pageInputs).toEqual({mode:'dispatch'})
+      expect(next.view.queryContext).not.toHaveProperty('mode')
+      release()
+      await flushPromises()
+      expect(peer.destroyed).toBe(true)
+      expect(view.destroyed).toBe(true)
+      expect(feature.ready.value).toBe(true)
+      expect(feature.optionalResults.value.get(key)).toMatchObject({message:'新节点无设备来源'})
+      expect(read).toHaveBeenCalledTimes(mode === 'pending' ? 0 : 1)
+      return
+    }
     if (mode === 'available') {
       await vi.waitFor(()=>expect(device.rows).toMatchObject([{id:'D1'}]))
       expect(feature.optionalResults.value.get(key)).toBe(device)

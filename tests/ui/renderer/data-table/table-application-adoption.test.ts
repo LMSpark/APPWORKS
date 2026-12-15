@@ -4,7 +4,7 @@ import {defineComponent, h} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {FieldText, PAGE_RUNTIME, RendererTable, Spark, SparkComponentRenderer, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
+import {FieldText, PAGE_RUNTIME, RendererButton, RendererToolbar, RendererTable, Spark, SparkComponentRenderer, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
 import type {RequestConfig} from '@spark-appworks/spark-utils'
 import {ApiBackend} from '../../../runtime/page/api-provider/api-provider.fixture'
 
@@ -20,7 +20,7 @@ const work = {app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key:
 const bid = {app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
 
 /** 两套宿主登记使用同一组件构建，版本号用来模拟独立采用和不兼容重开。 */
-async function openPage(consumer: typeof work, installed: string, requiredComponentVersion: string) {
+async function openPage(consumer: typeof work & {actions?: RTableProps['actions']}, installed: string, requiredComponentVersion: string) {
   const {app, model, list, label, key} = consumer
   const ds = DataSet.fromJson({scenarioId: 'SPACE', dataSetName: app, tables: {
     [model]: {tableName: model, modelBinding: {modelId: model, modelName: model},
@@ -57,11 +57,13 @@ async function openPage(consumer: typeof work, installed: string, requiredCompon
   const registry = Spark.createRegistry()
   registry.register('r-table', RendererTable, {componentVersion: installed})
   registry.register('r-text', FieldText)
+  registry.register('r-toolbar', RendererToolbar)
+  registry.register('r-button', RendererButton, {componentVersion: 'N'})
   const host = defineComponent({setup() {
     useSparkComponent({type: 'consumer'}).sparkProvide(PAGE_RUNTIME, runtime)
     return () => h(SparkComponentRenderer, {config: {type: 'r-table', props: {
       dataViewKey: `SPACE@${  model  }@${  list}`, requiredComponentVersion, autoColumns: true,
-      showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick,
+      showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick, actions: consumer.actions,
     }}})
   }})
   const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
@@ -70,11 +72,33 @@ async function openPage(consumer: typeof work, installed: string, requiredCompon
   return {wrapper, view, detail, http, requests}
 }
 
-it('reopens independent table consumers across an upgrade and reads only their own selected detail', async () => {
+function enableTable() {
   const stubs = {...original}
-  for (const name of ['el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
+  for (const name of ['el-table', 'el-table-column', 'el-button', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
   config.global.stubs = stubs
   vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
+}
+
+it.each(['left', 'right'] as const)('keeps component versions independent of row data in %s actions', async position => {
+  enableTable()
+  const allowed = vi.fn()
+  const blocked = vi.fn()
+  const actions = {position, children: [
+    {type: 'r-button', props: {label: '禁止', requiredComponentVersion: '$[ticketId]', onClick: blocked}},
+    {type: 'r-button', props: {label: '打开$[ticketId]', requiredComponentVersion: 'N', onClick: allowed}},
+  ]}
+  const {wrapper} = await openPage({...work, actions}, '1', '1')
+  const buttons = wrapper.findAll('.renderer-table-row-actions button')
+  expect(wrapper.text().match(/组件版本不匹配/g)).toHaveLength(2)
+  expect(buttons.map(button => button.text())).toEqual(['打开K', '打开N'])
+  await buttons[1]!.trigger('click')
+  await flushPromises()
+  expect(allowed).toHaveBeenCalledTimes(1)
+  expect(blocked).not.toHaveBeenCalled()
+})
+
+it('reopens independent table consumers across an upgrade and reads only their own selected detail', async () => {
+  enableTable()
   for (const [version, bidVersion] of [['1', '1'], ['2', '1'], ['2', '2']] as const) {
     const x = await openPage(work, version, version)
     const y = await openPage(bid, bidVersion, bidVersion)

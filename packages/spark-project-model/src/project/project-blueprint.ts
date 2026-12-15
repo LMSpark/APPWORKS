@@ -596,6 +596,14 @@ readDirtyProjection(): ProjectDirtyProjection {
   private publish(event: Parameters<ProjectBlueprintEventListener>[0]): void {
     for (const listener of this.listeners) listener(event)
   }
+
+  /** 按选中节点定位配置页。没有选中节点时，仅允许唯一的配置入口。 */
+  resolvePageDesignEntry(pageId: string): ProjectPageNodeSummary | undefined {
+    const { selectedNodeId, pageDeliveries } = this.readBlueprintProjection()
+    const entries = pageDeliveries.filter(item => item.pageId === pageId && item.designSurface === 'config-files'
+      && (selectedNodeId === null || item.nodeId === selectedNodeId))
+    return entries.length === 1 ? entries[0] : undefined
+  }
 }
 
 function toBlueprintTreeNodeData(root: ProjectBlueprintTreeData): ProjectBlueprintTreeNodeData { return root }

@@ -687,4 +687,28 @@ async listReferenceProjectPages(projectId: string): Promise<ProjectPageReference
     if (this.projectReferenceClient !== null) return this.projectReferenceClient
     throw new Error('ProjectReferenceClient 未配置，无法读取跨项目引用')
   }
+
+  /** 确认活动工具与当前蓝图配置入口唯一对应，不以同名页面推断节点。 */
+  public checkPageDesignEntry(): true | string {
+    if (this.disposed) return '工作区已释放'
+    const page = this.getActivePageTool()
+    if (!page?.isLoaded) return '请先加载当前配置页'
+    return this.project.resolvePageDesignEntry(page.pageId) ? true : '当前页面缺少唯一匹配的配置节点'
+  }
+
+  /** 仅核对本轮显式加载的元数据空间，未指定场景时不发起查询。 */
+  public checkPageDesignScenario(scenarioId?: string): true | string {
+    const entry = this.checkPageDesignEntry()
+    if (entry !== true || scenarioId === undefined) return entry
+    if (scenarioId.trim().length === 0 || scenarioId.trim() !== scenarioId) return '场景身份无效'
+    if (!this.scenarioGateway) return '当前工作区未装配场景网关'
+    return this.getScenarioDefinitions(scenarioId) ? true : '当前场景的元数据尚未装配'
+  }
+
+  /** agent_complete 仅确认当前配置页面候选可解析，不提交草稿，不代表正式发布。 */
+  public completePageDesign(): true | string {
+    const entry = this.checkPageDesignEntry()
+    if (entry !== true) return entry
+    return this.getActivePageTool()?.checkPageCandidate() ?? '页面工具已切换'
+  }
 }

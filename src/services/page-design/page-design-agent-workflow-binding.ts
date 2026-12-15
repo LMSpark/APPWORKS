@@ -56,13 +56,6 @@ export type ResolvePageDesignPlanningContextOptions = {
   fallbackDescription?: string
 }
 
-function resolvePageEntry(project: ProjectBlueprint, pageId: string) {
-  const { selectedNodeId, pageDeliveries } = project.readBlueprintProjection()
-  const entries = pageDeliveries.filter(item => item.pageId === pageId && item.designSurface === 'config-files'
-    && (selectedNodeId === null || item.nodeId === selectedNodeId))
-  return entries.length === 1 ? entries[0] : undefined
-}
-
 /** 固定页面到根的策划来源。无正文的父节点也可能持有版本或附件，不能只比对拼接后的提示词。 */
 export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: string) {
   const material = project.readProjectPlanningInput()
@@ -96,7 +89,7 @@ export function resolvePageDesignPlanningContext(
   pageId: string,
   options: ResolvePageDesignPlanningContextOptions = {},
 ) {
-  const summary = resolvePageEntry(project, pageId)
+  const summary = project.resolvePageDesignEntry(pageId)
   if (summary === undefined) {
     throw new Error(`PAGE_DESIGN_NODE_MISMATCH: no planning projection for pageId "${pageId}".`)
   }
@@ -205,7 +198,7 @@ export function evaluatePageDesignBeforeFunctionCall(
   try { runContext.assertCurrent?.() } catch (error) {
     return { status: 'reject', reason: String(error) }
   }
-  const summary = resolvePageEntry(editor.project, pageId)
+  const summary = editor.project.resolvePageDesignEntry(pageId)
   if (!summary || (runContext.nodeId !== undefined && runContext.nodeId !== summary.nodeId)) {
     return {
       status: 'reject',

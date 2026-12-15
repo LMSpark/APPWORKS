@@ -240,7 +240,7 @@
             "when": {
               "allowedOperations": "dataSetOnly"
             },
-            "template": "Only the explicitly supplied scenarioId may load/save ScenarioViewFile; do not modify page rule/script/style."
+            "template": "Only use loadScenarioDefinitions({scenarioId}) for the explicitly declared scenario and stage changes through its metadata DataViews. Do not edit page files or submit changes."
           }
         ]
       },
@@ -296,7 +296,8 @@
       "resolveInstance": {
         "editorSource": "pageDesign",
         "identityField": "requestId"
-      }
+      },
+      "agentCompleteMethodName": "completePageDesign"
     },
     "capabilities": [
       {
@@ -331,7 +332,11 @@
                 "id": "node.pageEntry.workspace",
                 "rootClassName": "ProjectWorkspace",
                 "className": "ProjectWorkspace",
-                "sourceRef": "$runtime"
+                "sourceRef": "$runtime",
+                "completion": {
+                  "memberName": "checkPageDesignEntry",
+                  "returnContract": "boolean-or-reason"
+                }
               }
             ],
             "inputs": {
@@ -354,7 +359,8 @@
                 "rootClassName": "ProjectWorkspace",
                 "className": "ProjectWorkspace",
                 "allowedActions": [
-                  "getActivePageTool"
+                  "getActivePageTool",
+                  "checkPageDesignEntry"
                 ]
               },
               "functionCalling": {
@@ -390,7 +396,11 @@
                 "id": "node.pageInventory.page",
                 "rootClassName": "ProjectWorkspace",
                 "className": "PageTool",
-                "sourceRef": "node.pageEntry.page"
+                "sourceRef": "node.pageEntry.page",
+                "completion": {
+                  "memberName": "checkPageFileInventory",
+                  "returnContract": "boolean-or-reason"
+                }
               }
             ],
             "inputs": {
@@ -416,7 +426,8 @@
                 "className": "PageTool",
                 "allowedActions": [
                   "getFileText",
-                  "getNodeTree"
+                  "getNodeTree",
+                  "checkPageFileInventory"
                 ]
               },
               "functionCalling": {
@@ -454,24 +465,28 @@
                 "id": "node.dataShape.workspace",
                 "rootClassName": "ProjectWorkspace",
                 "className": "ProjectWorkspace",
-                "sourceRef": "$runtime"
+                "sourceRef": "$runtime",
+                "completion": {
+                  "memberName": "checkPageDesignScenario",
+                  "returnContract": "boolean-or-reason"
+                }
               },
               {
                 "id": "node.dataShape.views",
                 "rootClassName": "ProjectWorkspace",
-                "className": "ScenarioViewFile",
-                "sourceRef": "node.dataShape.workspace.loadScenarioViews"
+                "className": "DataSet",
+                "sourceRef": "node.dataShape.workspace.loadScenarioDefinitions"
               }
             ],
             "inputs": {
               "scenarioId": "{{scenarioId}}"
             },
             "outputs": {
-              "views": "{{node.dataShape.views.value}}"
+              "views": "{{node.dataShape.workspace.checkPageDesignScenario}}"
             },
             "llm": {
               "task": {
-                "goal": "Only when explicit scenarioId is supplied and allowedOperations permits, loadScenarioViews({scenarioId}) then setText with validated ScenarioViewConfig; preserve formal physical model bindings and fields. Never infer scenarioId from pageId.",
+                "goal": "Only when scenarioId is explicit and allowedOperations permits, use loadScenarioDefinitions({scenarioId}) and stage changes via metadata DataViews. Do not submit or infer a scenario from pageId.",
                 "requirements": {
                   "scenarioId": "{{scenarioId}}"
                 },
@@ -483,8 +498,9 @@
                 "rootClassName": "ProjectWorkspace",
                 "className": "ProjectWorkspace",
                 "allowedActions": [
-                  "loadScenarioViews",
-                  "getScenarioViews"
+                  "loadScenarioDefinitions",
+                  "getScenarioDefinitions",
+                  "checkPageDesignScenario"
                 ]
               },
               "functionCalling": {
@@ -492,7 +508,7 @@
               },
               "output": {
                 "structuredResult": {
-                  "views": "{{node.dataShape.views.value}}"
+                  "views": "{{node.dataShape.workspace.checkPageDesignScenario}}"
                 }
               }
             },
@@ -520,7 +536,11 @@
                 "id": "node.ruleBehaviorAssets.page",
                 "rootClassName": "ProjectWorkspace",
                 "className": "PageTool",
-                "sourceRef": "node.pageEntry.page"
+                "sourceRef": "node.pageEntry.page",
+                "completion": {
+                  "memberName": "checkPageCandidate",
+                  "returnContract": "boolean-or-reason"
+                }
               }
             ],
             "inputs": {
@@ -550,7 +570,8 @@
                 "className": "PageTool",
                 "allowedActions": [
                   "setFileText",
-                  "editNodeTree"
+                  "editNodeTree",
+                  "checkPageCandidate"
                 ]
               },
               "functionCalling": {
@@ -586,7 +607,11 @@
                 "id": "node.renderCloseout.page",
                 "rootClassName": "ProjectWorkspace",
                 "className": "PageTool",
-                "sourceRef": "node.ruleBehaviorAssets.page"
+                "sourceRef": "node.ruleBehaviorAssets.page",
+                "completion": {
+                  "memberName": "checkPageCandidate",
+                  "returnContract": "boolean-or-reason"
+                }
               }
             ],
             "inputs": {
@@ -610,7 +635,8 @@
                 "rootClassName": "ProjectWorkspace",
                 "className": "PageTool",
                 "allowedActions": [
-                  "toDefinition"
+                  "toDefinition",
+                  "checkPageCandidate"
                 ]
               },
               "functionCalling": {
@@ -704,7 +730,7 @@
           "to": {
             "nodeId": "node.dataShape",
             "modelId": "node.dataShape.workspace",
-            "memberName": "loadScenarioViews"
+            "memberName": "loadScenarioDefinitions"
           },
           "type": "custom",
           "data": {
@@ -720,8 +746,8 @@
           "id": "line.3",
           "from": {
             "nodeId": "node.dataShape",
-            "modelId": "node.dataShape.views",
-            "memberName": "value"
+            "modelId": "node.dataShape.workspace",
+            "memberName": "checkPageDesignScenario"
           },
           "to": {
             "nodeId": "node.ruleBehaviorAssets",

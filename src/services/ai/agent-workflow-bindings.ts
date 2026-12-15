@@ -275,6 +275,10 @@ async function readTaskDefinition(task: typeof PAGE_DESIGN_EDITOR_SOURCE | typeo
   const {registration, resolveInstance, beforeFunctionCall} = result.definition.workflow.runtimeBinding
   // 内核允许无门禁的通用工作流。应用设计任务必须在注册前确认原任务的工具检查已挂接。
   const planning = task === PROJECT_PLANNING_EDITOR_SOURCE
+  const completion = planning ? 'completeProjectPlanning' : 'completePageDesign'
+  if (result.definition.x_spark.validation.status !== 'valid' || result.definition.workflow.runtimeBinding.agentCompleteMethodName !== completion) {
+    throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 未通过发布校验或未绑定 ${completion}`)
+  }
   const required = planning ? 'projectPlanningToolGate' : 'pageDesignMutationGate'
   const supported = planning ? PROJECT_PLANNING_GATE_RULE_KINDS : PAGE_DESIGN_GATE_RULE_KINDS
   const rules = beforeFunctionCall?.gateRules

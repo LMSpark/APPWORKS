@@ -603,3 +603,21 @@ it.each(['menu','modal','mobile','models','reorder','sibling'])('checks hidden d
     } finally {dataSet.destroy();editor.dispose()}
   }
 })
+
+it('页面完成只检查当前候选，未绑定或释放的工作文件阻断完成，试编结果不提交',async()=>{
+  const editor=createEditor()
+  const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(name=>bindScriptFile(editor,name)))
+  try{
+    const page=editor.getActivePageTool()!
+    expect(page.checkPageFileInventory()).toBe(true)
+    page.setFileText('script.js','const candidate = true')
+    const facade=guardPageDesignEditor(editor,undefined,{pageId:'orders',scenarioId:'declared'})
+    expect(()=>facade.checkPageDesignScenario('other')).toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+    expect(()=>facade.checkPageDesignScenario()).toThrow('PAGE_DESIGN_SCENARIO_SCOPE')
+    expect(guardPageDesignEditor(editor,undefined,{pageId:'orders'}).completePageDesign()).toBe(true)
+    expect(page.isDirty()).toBe(true)
+    expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+    files[1]!.dataSet.destroy()
+    expect(editor.completePageDesign()).not.toBe(true)
+  }finally{for(const file of files)file.dataSet.destroy()}
+})

@@ -58,7 +58,7 @@
 
 2026-12-16 第 602 批（03-02-04-02-09，本地）。[按回读版本移交](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L440)时明确应用、节点、页面和完整版本串。[提示](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L942)区分新发布、重开核验原发布和版本未变。[重开反例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1387)在工作稿已变化时仅核原指针，不取新稿或再次保存，缺权威回执时不显示确认版本。未单独触发同版本分支。运行入口另测，未证明企业实服启用和同次交付的独立消费。
 
-2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/page-design/page-design-agent-workflow-binding.ts#L252)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
+2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/page-design/page-design-agent-workflow-binding.ts#L245)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
 
 2026-12-16 第 600 批（03-02-04-02-07，本地）。[工单页面设计验证](../../tests/app/services/page-design-ai-runner.test.ts#L514)在独立工作区依次装入 A、B、B 撤下字段、A 四套配置。模型 ID、表键和来源字段可不同，页面只绑定 EXTRA@Orders@list 与 orderTitle。组件读取与赋值动作均逐次核输出，允许时保存同一正文，撤下输出后零保存且原文件不变。[正式装配](../../src/platform-adapters/data-space/assembler.ts#L212)另核模型和投影。夹具未切换真实租户，仍需服务方提供企业与来源的权威映射及缺映射样本，按企业独立核验。
 

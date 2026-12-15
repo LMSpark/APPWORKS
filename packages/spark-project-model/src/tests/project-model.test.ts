@@ -42,6 +42,22 @@ describe('ProjectBlueprint', () => {
   it('edits grouped navigation without changing capability or scenario',()=>{const workspace=createWorkspace();const item=node('a');item.dataSpace={scenarioId:'scene',models:[]};workspace.project.replaceBlueprintTree(createRoot([item]));workspace.project.selectNode('a');const draft=workspace.project.beginBlueprintDraft();draft.node.navigation!.title='new menu';workspace.project.applyBlueprintNodeEdit(draft);expect(workspace.project.findNodeById('a')?.toNodeData()).toMatchObject({capability:{name:'a'},navigation:{title:'new menu'},dataSpace:{scenarioId:'scene'}});expect(workspace.project.blueprintDirty).toBe(true)})
   it.each(['module','page','embedded','service','content'] as const)('completes formal planning kind %s',kind=>{const workspace=createWorkspace();workspace.project.replaceBlueprintTree(createRoot([]));workspace.project.replaceBlueprintChildren([{...node('a'),kind}]);expect(workspace.project.completeProjectPlanning()).toMatchObject({ok:true,blueprintKinds:[kind]})})
   it('rejects unresolved planning kind and duplicate node identities',()=>{const workspace=createWorkspace();workspace.project.replaceBlueprintTree(createRoot([]));workspace.project.replaceBlueprintChildren([{...node('a'),kind:'unknown'}]);expect(workspace.project.completeProjectPlanning()).toMatchObject({ok:false,code:'PROJECT_PLANNING_BLUEPRINT_KIND_UNRESOLVED'});expect(()=>workspace.project.replaceBlueprintTree(createRoot([node('a'),node('a')]))).toThrow('重复')})
+  it('同页多节点必须先明确入口，已加载的只读投影不能作为 AI 工作文件',()=>{
+    const editor=createWorkspace()
+    const first=node('first'),second=node('second')
+    first.navigation!.target=second.navigation!.target='cfg:orders'
+    editor.project.replaceBlueprintTree(createRoot([first,second]))
+    editor.project.openPageDesign('orders')
+    editor.project.setActivePage('orders')
+    expect(editor.checkPageDesignEntry()).not.toBe(true)
+    editor.project.markPageLoadedChanged('orders',true)
+    expect(editor.checkPageDesignEntry()).not.toBe(true)
+    editor.project.selectNode('second')
+    expect(editor.checkPageDesignEntry()).toBe(true)
+    expect(editor.checkPageDesignScenario()).toBe(true)
+    expect(editor.checkPageDesignScenario('missing')).toBe('当前工作区未装配场景网关')
+    expect(editor.completePageDesign()).not.toBe(true)
+  })
   it('uses only three tool files',()=>{expect(ProjectBlueprintApi.PAGE_TOOL_FILE_NAMES).toEqual(['rule.json','script.js','style.css']);const tool=createWorkspace().project.openPageDesign('orders');expect(tool).not.toHaveProperty('dataSet');expect(tool).not.toHaveProperty('toNodeData')})
 })
 function node(id:string):ProjectBlueprintTreeNodeData { return {nodeId:id,parentNodeId:'homepage_root',projectId:'crm',kind:'page',capability:{name:id,description:'需求'},navigation:{title:id,target:`cfg:${id}`,order:0,publishInMenu:true,showChildren:true,beginGroup:false},source:{}} }

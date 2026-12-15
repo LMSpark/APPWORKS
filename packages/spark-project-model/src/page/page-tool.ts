@@ -247,4 +247,25 @@ export class PageTool{
   private tryLocate(binding:FileBinding,name:PageToolFileName):{row:DataRow;id:string|number}|undefined{
     try{return this.locate(binding,name)}catch{return undefined}
   }
+
+  /** 校验 AI 工作文件仍可从本工具的三个正式视图读取。预览文本不能替代工作文件。 */
+  checkPageFileInventory():true|string{
+    if(!this.isLoaded)return '页面工具尚未加载'
+    for(const name of PAGE_TOOL_FILE_NAMES){
+      const binding=this.#bindings.get(name)
+      if(!binding||binding.view.destroyed)return `${name} 缺少有效工作文件视图`
+      if(binding.view.mutating||binding.view.hasUnconfirmedSave)return `${name} 仍有写入待确认`
+      binding.assertCurrent()
+      this.getFileText(name)
+    }
+    return true
+  }
+
+  /** 在当前三文件上解析候选，允许未提交编辑。引用核验、人工接受和正式发布由宿主分别办理。 */
+  checkPageCandidate():true|string{
+    const files=this.checkPageFileInventory()
+    if(files!==true)return files
+    this.toDefinition()
+    return true
+  }
 }

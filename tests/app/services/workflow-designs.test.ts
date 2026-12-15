@@ -518,13 +518,25 @@ describe('workflow design helpers', () => {
       await expect(activation).rejects.toThrow('AGENT_WORKFLOW_TASK_MISMATCH')
       expect(host.listRegistrations()).toHaveLength(0)
     }
+    for (const invalid of ['missing','different','invalid']) {
+      const text = JSON.stringify(definition, (key, value) => {
+        if (key === 'agentCompleteMethodName' && invalid !== 'invalid') {
+          return invalid === 'missing' ? undefined : task === 'pageDesign' ? 'completeProjectPlanning' : 'completePageDesign'
+        }
+        return key === 'x_spark' && invalid === 'invalid'
+          ? {...definition.x_spark,validation:{status:'invalid',issues:[]}} : value
+      })
+      const {host, activation} = start(text)
+      await expect(activation).rejects.toThrow('AGENT_WORKFLOW_TASK_MISMATCH')
+      expect(host.listRegistrations()).toHaveLength(0)
+    }
     binding.systemPrompt.template = '按更新后的工单需求生成候选。'
     const revised = JSON.stringify(definition, null, 2)
     const next = await start(revised).activation
     expect(next.source.sha256).toBe(createHash('sha256').update(revised).digest('hex'))
     expect(first.source.sha256).toBe(createHash('sha256').update(original).digest('hex'))
     expect(first.host.has(task)).toBe(true)
-    expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledTimes(5)
+    expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledTimes(8)
   })
   it.each(['','agent.workflow.pageDesign','unknown','../page',' key '])('拒绝不可定位的页面任务目录 %j，不读取其他任务',async key=>{
     vi.stubEnv('VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY',key)

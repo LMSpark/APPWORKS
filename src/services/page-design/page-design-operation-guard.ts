@@ -161,6 +161,9 @@ export function guardPageDesignEditor(editor: ProjectWorkspace, allowedOperation
   const assertScene: WrapEditorContext['assertScene'] = (target, property, args) => {
     if (!run || typeof run === 'function' || property === 'then') return
     const scope = run.scenarioId
+    if (target === editor && args && property === 'checkPageDesignScenario' && args[0] !== scope) {
+      throw Error('PAGE_DESIGN_SCENARIO_SCOPE: 只能核对本次声明的场景')
+    }
     if (target === editor && args && (property === 'loadScenarioDefinitions' || property === 'getScenarioDefinitions')) {
       const input = args[0]
       const requested = property === 'loadScenarioDefinitions' && typeof input === 'object' &&

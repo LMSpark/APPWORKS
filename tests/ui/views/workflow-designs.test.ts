@@ -863,13 +863,15 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     expect(owner.definitionView.hasUnconfirmedSave).toBe(true)
   })
 
-  it('项目策划定义从设计器首发到独立宿主激活，撤下后新宿主不沿用旧定义',async()=>{
+  it.each(['projectPlanning','pageDesign'] as const)('%s 定义从设计器首发到独立宿主激活，撤下后新宿主不沿用旧定义',async task=>{
     const {createHash}=await import('node:crypto')
     const {createAiAgentHost}=await import('@spark-appworks/spark-ai/agent')
-    const {activateProjectPlanningAgentWorkflow}=await import('@/services/ai/agent-workflow-bindings')
-    const {default:source}=await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/design.json')
-    const id='project-planning'
-    vi.stubEnv('VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY',id)
+    const {activateProjectPlanningAgentWorkflow,activatePageDesignAgentWorkflow}=await import('@/services/ai/agent-workflow-bindings')
+    const planning=task==='projectPlanning'
+    const {default:source}=planning?await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/design.json')
+      :await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/design.json')
+    const id=planning?'project-planning':'page-design'
+    vi.stubEnv(planning?'VITE_PROJECT_PLANNING_WORKFLOW_DIRECTORY':'VITE_PAGE_DESIGN_WORKFLOW_DIRECTORY',id)
     restore.push(()=>vi.unstubAllEnvs())
     const path=`${id}/definition.json`
     mocks.files.set(`${id}/design.json`,JSON.stringify(source))
@@ -881,20 +883,26 @@ describe('WorkflowDesigns on design projection DataViews', () => {
     const published=mocks.files.get(path)
     if(!published)throw Error('缺少首发原文')
     expect(mocks.creations()).toBe(1)
+    if(!planning){
+      const {default:expected}=await import('../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json')
+      expect(JSON.parse(published)).toEqual({...expected,x_spark:{...expected.x_spark,publishedAt:expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u)}})
+    }
     const start=()=>{
       const host=createAiAgentHost({turnCallbacks:{
         executeTurn:async()=>({text:'',toolCalls:[]}),appendMessages:async()=>{},
       }})
-      const activation=activateProjectPlanningAgentWorkflow({host,getProjectPlanningEditor:()=>{throw Error('不执行项目策划')},
-        knowledge:{query:()=>({rootClassName:'ProjectWorkspace',results:[]}),modelGuide:()=>'',attributeGuide:()=>'',methodGuide:()=>''}})
+      const knowledge={query:()=>({rootClassName:source.workflow.runtimeBinding.modelProjectionRef.rootClassName,results:[]}),modelGuide:()=>'',attributeGuide:()=>'',methodGuide:()=>''}
+      const editor=():never=>{throw Error('激活阶段不执行编辑')}
+      const activation=planning?activateProjectPlanningAgentWorkflow({host,getProjectPlanningEditor:editor,knowledge})
+        :activatePageDesignAgentWorkflow({host,getPageDesignEditor:editor,knowledge})
       return {host,activation}
     }
     const first=await start().activation
-    expect(first.host.has('projectPlanning')).toBe(true)
+    expect(first.host.has(task)).toBe(true)
     expect(first.source).toEqual({directoryKey:id,workflowId:source.workflow.id,designId:source.id,designSchema:1,sha256:createHash('sha256').update(published).digest('hex')})
     mocks.files.delete(path)
     const next=start()
-    await expect(next.activation).rejects.toThrow('AGENT_WORKFLOW_FILE_NOT_FOUND: project-planning/definition.json')
+    await expect(next.activation).rejects.toThrow(`AGENT_WORKFLOW_FILE_NOT_FOUND: ${path}`)
     expect(next.host.listRegistrations()).toHaveLength(0)
     expect(mocks.files.has(path)).toBe(false)
   })

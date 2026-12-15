@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百一十二批（03-04-01-01，1 批）。** [设计会话](plan-tree/03-04-01-resource-design.md#验收标准) main 上批三端回读 b6e9e581782535e062a5cf9ebaff81d1a4706785。改前复现蓝图迟到未释放、原项目失效仍展示空间两例。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。设计器目录 10 文件 397 例通过。未跑全仓全量或实服，不改分母。接续 03-04-01-02 模型、字段和视图设计。
+
 **2026-12-16 第六百一十一批（03-03-03-03，1 批）。** [同页双节点](plan-tree/03-03-03-application-model.md#验收标准) main 上批三端回读 e9e5e6e6aac920395d8f0d8fcc6f7f5499d25a68。改前保留实例切换节点残留一个设备视图，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。定向 26 文件 588 例，跨层项目模型 82 例和原生页面 31 例通过，后者已计入定向。未跑全仓全量与实服，不改分母。接续 03-04-01-01 目标空间与设计会话。
 
 **2026-12-16 第六百一十批（03-03-03-02-04，1 批）。** [调用与返回](plan-tree/03-03-03-02-node-invocation.md#验收标准) main 上批三端回读 8c38f83eea3753def972cbbfa6d750995ad84b56。修复装载期间提前捕获的调用随后生效。改前 2 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、项目模型包 typecheck 和 test:run 376 例通过。两次 pnpm exec 传递文件列表未收集，改用仓内 Vitest 逐文件传参，37 文件 317 例通过。verify:cross-layer 82 和 4 例分别已计入两组。未跑全仓全量与实服，不改分母。接续 03-03-03-03 验证实际使用。

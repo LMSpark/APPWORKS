@@ -5,6 +5,7 @@ import {DOMWrapper, flushPromises} from '@vue/test-utils'
 import {ElTree} from 'element-plus'
 import {getVuePageEntry} from '@/registries/vue-page-registry'
 import {installDesignPageHooks, fixture, sourceButton, editParameter, parameterCell, parameterEditor, page, treePath, select, writes, afterMetadataSave, writeBound, boundNumber} from './data-space-design-page.fixtures'
+import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {openLowcodeDataSpaceDesignSession} from '@/platform-adapters/data-space/design'
 import {FieldValueFunction, RendererButton, RendererForm, RendererDialog} from '@spark-appworks/spark-component'
 import {DataSet, DataView, RequestState, resolveDataViewKey} from '@spark-appworks/spark-data'
@@ -17,9 +18,10 @@ import {RendererGraph} from '@spark-appworks/spark-component'
 import {DataSpaceLayoutEdit} from '@/views/features/data-platform/data-set-management/design/graph/data-space-layout-edit'
 
 vi.mock('@/platform-adapters/data-space/design', () => ({openLowcodeDataSpaceDesignSession: vi.fn()}))
+const assertProject = vi.hoisted(() => vi.fn())
 vi.mock('@/platform-adapters/data-space/runtime', () => ({
   loadLowcodeRuntimeScenario: vi.fn(),
-  readLowcodeExecutionProject: () => ({projectId: 'APP', assertCurrent() {}}),
+  readLowcodeExecutionProject: () => ({projectId: 'APP', assertCurrent: assertProject}),
 }))
 vi.mock('@/platform-adapters/lowcode-http', async importOriginal => {
   const actual = await importOriginal<typeof import('@/platform-adapters/lowcode-http')>()
@@ -1053,4 +1055,33 @@ it('Runtime Dataset Plan follow-up stays actionable after a successful parameter
   expect(wrapper.find('[data-runtime-plan-status]').exists()).toBe(false)
   expect(writes(f)).toHaveLength(1)
   expect(instance.isDirty).toBe(false)
+})
+
+it('releases a late blueprint after closing the designer without opening target metadata', async () => {
+  const catalog = DataSet.fromJson({scenarioId:LOWCODE_APPLICATION_CATALOG_FORM_KEY,tables:{}})
+  let release!: () => void
+  vi.mocked(loadLowcodeRuntimeScenario).mockImplementationOnce(() => new Promise(resolve => {
+    release = () => resolve(catalog)
+  }))
+  const first = await page('?scenarioId=A')
+  first.wrapper.unmount()
+  release()
+  await flushPromises()
+  expect(openLowcodeDataSpaceDesignSession).not.toHaveBeenCalled()
+  expect(catalog.destroyed).toBe(true)
+})
+
+it('rejects metadata returned after the original project scope expires', async () => {
+  const f = fixture({missing:true})
+  const session = await f.open('A', {deferDefinition:true})
+  vi.mocked(openLowcodeDataSpaceDesignSession).mockImplementationOnce(async () => {
+    assertProject.mockImplementationOnce(() => {throw Error('设计项目已失效')})
+    return session
+  })
+  try {
+    const first = await page('?scenarioId=A')
+    expect(first.wrapper.text()).toContain('设计项目已失效')
+    expect(session.metadataDataSet.destroyed).toBe(true)
+    expect(writes(f)).toHaveLength(0)
+  } finally {assertProject.mockReset()}
 })

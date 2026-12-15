@@ -469,8 +469,9 @@ async function load(): Promise<void> {
       if (!active || generation !== blueprintGeneration || props.targetId !== id) throw new Error('蓝图 DataView 项目作用域已失效')
       execution.assertCurrent()
     }
-    blueprintDataSet = await loadLowcodeRuntimeScenario({projectId, scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY})
-    assertBlueprintCurrent()
+    const catalog = await loadLowcodeRuntimeScenario({projectId, scenarioId: LOWCODE_APPLICATION_CATALOG_FORM_KEY})
+    try {assertBlueprintCurrent()} catch (cause) {catalog.destroy(); throw cause}
+    blueprintDataSet = catalog
     blueprintWorkspace = new BlueprintWorkspaceDataView(blueprintDataSet, projectId, assertBlueprintCurrent)
     await blueprintWorkspace.loadProjectTree()
     assertBlueprintCurrent()
@@ -488,21 +489,28 @@ async function load(): Promise<void> {
     // 保留正式表实例身份，其按需创建的命名视图仍属于本次元数据定义。
     const definitionTables = new Set(Object.values(opened.metadataDataSet.tables))
     try {
+      assertBlueprintCurrent()
       const scenarioId = opened.metadataDataSet.scenarioId
       if (!scenarioId) throw new Error('元数据空间缺少正式场景身份')
       const runtime = runtimeSession.acquire({pageId: '/features/data-platform/data-set-management/design/ui/data-set-design-page', scenarioIds: [LOWCODE_APPLICATION_CATALOG_FORM_KEY, scenarioId], targetId: id,
         loadScenario: async requestedScenarioId => {
-          if (requestedScenarioId === LOWCODE_APPLICATION_CATALOG_FORM_KEY && blueprintDataSet) return blueprintDataSet
+          if (requestedScenarioId === LOWCODE_APPLICATION_CATALOG_FORM_KEY) return catalog
           if (requestedScenarioId === scenarioId) return opened.metadataDataSet
           throw new Error(`数据空间设计 PageRuntime 未声明场景 ${requestedScenarioId}`)
         }})
       await runtime.load()
       if (!active || generation !== ownGeneration || !runtimeSession.isCurrent(runtime)) {opened.dispose(); return}
+      assertBlueprintCurrent()
       if (!blueprintWorkspace || !isBlueprintViewAttachedToRuntime(runtime, LOWCODE_APPLICATION_CATALOG_FORM_KEY, blueprintWorkspace)) {
         throw new Error('PROJECT_TOOL_CATALOG_OWNER: PageRuntime 未接管原导航 DataView')
       }
       sparkProvide(PAGE_RUNTIME, runtime)
-    } catch (cause) {runtimeSession.dispose(); opened.dispose(); throw cause}
+    } catch (cause) {
+      // 旧调用失败时，新目标可能已占用同一个运行时会话。
+      if (active && generation === ownGeneration) runtimeSession.dispose()
+      opened.dispose()
+      throw cause
+    }
     const navigation = opened.metadataDataSet.addTable(`DesignNavigation_${crypto.randomUUID().replaceAll('-', '')}`,
       ['id', 'label', 'parentId'].map(name => ({name, type: 'string', isPrimaryKey: name === 'id'})))
     navigation.resourceType = 'static-data'

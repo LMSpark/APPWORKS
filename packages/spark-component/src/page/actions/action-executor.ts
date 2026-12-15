@@ -743,7 +743,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
   const fields = view?.effectivePkFields ?? []
   const values = fields.map(field => row?.[field])
   const key = row && view && !view.destroyed ? view.getPkKey(row) : undefined
-  const names = [...new Set(refs.filter((ref): ref is string => typeof ref === 'string'))]
+  const names = hostReadFields(refs, read ? fields : [])
   if (row && names.some(name => !Object.hasOwn(row, name))) throw Error('host-command 原行字段缺失')
   const checkFields = names.length && row && view ? view.captureReadRow(row, names) : undefined
   return () => {
@@ -864,4 +864,13 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
   }
   capture(root)
   return {targets,navigation,saves,hosts}
+}
+
+/** 正式行键及整行输入必须与原查询一致，避免点击前换键后误派发给同表另一对象。 */
+function hostReadFields(refs: ReturnType<typeof hostRowReferences>, keyFields: readonly string[]) {
+  const names = new Set(refs.filter((ref): ref is string => typeof ref === 'string'))
+  if (refs.includes(hostKey) || refs.includes(hostObject)) {
+    for (const field of keyFields) names.add(field)
+  }
+  return [...names]
 }

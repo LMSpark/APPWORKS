@@ -86,3 +86,20 @@ it.each(['command','method','alert','prompt'].flatMap(phase=>
       if(change==='newer'||change==='replaced')expect(view.rows[0]?.['name']).toBe('New')
     }finally{ds.destroy()}
   })
+
+it.each(['foreign', 'changed-before-click', 'whole-row', 'original'])('checks the original query before opening a same-key ticket (%s)', async mode => {
+  const a = await navigationFixture('A')
+  const b = await navigationFixture('B')
+  try {
+    const row = (mode === 'foreign' ? a : b).view.rows[1]!
+    if (mode === 'changed-before-click' || mode === 'whole-row') row['id'] = 1
+    const invokeHostCommand = vi.fn(async () => ({}))
+    await executeActionDescriptor({action: 'host-command', command: 'ticket.open', input: mode === 'whole-row' ? {record: {$row: true}} : {key: {$rowKey: true}}},
+      {...b.ctx, invokeHostCommand}, {scope: {row}})
+    if (mode === 'original') expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.open', {key: 42})
+    else expect(invokeHostCommand).not.toHaveBeenCalled()
+  } finally {
+    a.ds.destroy()
+    b.ds.destroy()
+  }
+})

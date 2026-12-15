@@ -88,7 +88,27 @@ export class QueryReadResultDelegate {
   /** 当前行同步切换时失效既有子结果证明，切回同一行也须重新读取。 */
   onCurrentRowChanged(): void {this.currentRowRevision++}
 
+  private checkSource: (() => void) | undefined
+
+  /** 绑定时固定本地装配身份。原查询凭据仍由执行方持有，换源须重新装配。 */
+  bindSource(): void {
+    this.queryIdentity()
+    const table = this.host.getDataTable()
+    if (!table) throw new Error('DATA_VIEW_QUERY_IDENTITY: 查询视图缺少原表')
+    const {dataSet, resourceType, resourceId} = table
+    this.checkSource = () => {
+      if (this.host.getDataTable() !== table || table.dataSet !== dataSet
+        || table.resourceType !== resourceType || table.resourceId !== resourceId) {
+        throw new Error('DATA_VIEW_QUERY_IDENTITY: 原数据空间、表或资源已变化，请重新装配')
+      }
+    }
+  }
+
+  /** 绑定失败和销毁时释放本次装配引用。 */
+  releaseSource(): void { this.checkSource = undefined }
+
   queryIdentity(resource: DataViewResourceIdentity | undefined = this.host.getResourceIdentity()): DataViewQueryIdentity {
+    this.checkSource?.()
     const scenarioId = this.host.getDataSet()?.scenarioId
     const table = this.host.getDataTable()
     if (resource) {

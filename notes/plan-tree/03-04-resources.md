@@ -59,7 +59,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 329 批（03-04-02，本地验证）。[正式模型更新](../../packages/spark-data/src/strategies/query-save/query-save-capture-delegate.ts#L54)按所选行实际变化字段复核原查询，未授权即拒绝本次捕获。[字段与动作](../../packages/spark-data/src/strategies/query/field-access-delegate.ts#L83)拒绝其他查询交付的原行对象。[双企工单](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L238)模拟同页同键、不同正式模型来源，A 直存零派发，B 拒用 A 行对象，仅一次提交分派字段，按键独立重开 B、A。[别名字段](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L311)分别验只读不发、服务拒绝保留修改。尚未证明序列化跨源引用、真实 Vue 分派入口与双企业实服验收。
 
-2026-12-14 第 328 批（03-04-02，本地验证）。[页面加载](../../src/platform-adapters/data-space/runtime.ts#L526)固定本次 Dataset 发布证明，[场景装配](../../src/platform-adapters/data-space/runtime.ts#L593)按登记核必需资源。[反例](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L361)验证文件读期间替换摘要、工作流缺整组布局和命令均在元数据读取前拒绝。未验实服。
+2026-12-14 第 328 批（03-04-02，本地验证）。[页面加载](../../src/platform-adapters/data-space/runtime.ts#L526)固定本次 Dataset 发布证明，[场景装配](../../src/platform-adapters/data-space/runtime.ts#L593)按登记核必需资源。[反例](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L385)验证文件读期间替换摘要、工作流缺整组布局和命令均在元数据读取前拒绝。未验实服。
 
 2026-12-14 第 327 批（03-04-02，本地验证）。[摘要与装配](../../src/platform-adapters/data-space/runtime.ts#L618)固定本次传入的证明和正式模型定义，摘要计算与后续装配共用模型快照。[异步变更](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L154)验证等待时更换来源不能改变已核资源，换预期摘要不能放行，独立重开重新核模型。未验实服。
 
@@ -71,7 +71,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1035)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
 
-2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L305)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
+2026-12-14 第 316 批（03-04-02，本地验证）。[同应用同键切企](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L329)用模拟服务加载 A、B、重开 A 三份独立场景，核对请求租户头和 K 的不同内容。A 的迟到读取被丢弃，原 A、B 视图失效后均不能再派发查询。仍需正式资源绑定、跨源引用拒绝、分派回执及原源回读证据。
 
 让 A、B 用相同逻辑视图读取各自的 K。核应用身份不变，两笔结果的资源、范围和许可各自成立。可选设备来自 C 时另核其正式引用。
 

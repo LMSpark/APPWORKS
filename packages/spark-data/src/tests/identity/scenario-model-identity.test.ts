@@ -246,3 +246,30 @@ describe('SPARK DataSet save preflight', () => {
     other.destroy()
   })
 })
+
+it.each(['table','dataset','resource','kind'])('pins a formal view to its original %s even with the same scenario and model name', mode => {
+  const open = (modelId:string) => DataSet.fromJson({scenarioId:'SCENE', tables:{
+    Orders:{...tableJson({modelId, modelName:'Orders'}),resourceType:'database-table',resourceId:'source'},
+  }})
+  const first = open('M1'), second = open('M2')
+  const table = first.getTable('Orders')!, view = table.getView('default')!
+  const executor = {executeQuery:vi.fn(async () => {throw Error('unexpected query')})}
+  view.bindQueryExecutor(executor)
+  try {
+    expect(() => view.assertCanBindQueryExecutor(executor)).not.toThrow()
+    if (mode === 'table') view.dataTable = second.getTable('Orders')!
+    if (mode === 'dataset') table.dataSet = second
+    if (mode === 'resource') table.resourceId = 'other'
+    if (mode === 'kind') table.resourceType = 'database-view'
+    expect(() => view.assertCanBindQueryExecutor(executor)).toThrow('DATA_VIEW_QUERY_IDENTITY')
+    expect(() => view.createQueryView('copy')).toThrow('DATA_VIEW_QUERY_IDENTITY')
+    expect(executor.executeQuery).not.toHaveBeenCalled()
+  } finally {
+    table.dataSet = first
+    table.resourceId = 'source'
+    table.resourceType = 'database-table'
+    view.dataTable = table
+    first.destroy()
+    second.destroy()
+  }
+})

@@ -30,11 +30,13 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 节点种类校验无法表达企业、应用和来源的复合身份 | 先核已有键类型，再补跨域引用约束，由模型和数据包拒绝异源同键 |
+| [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 数据包已核本地装配及原表来源，正式跨企业引用仍缺服务证据 | 按[原视图来源验证](#验收标准)复验重装前后同键隔离，再取双企业服务端原次拒绝和回读证据 |
 | [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 330](../../packages/spark-project-model/src/page/runtime-page.ts#L330) | 验证复用 | 缺值与显式空是否跨包保真尚需同组样本 | 让页面把缺失、空、零和 false 逐项传给视图，回读核原值 |
 | [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 269](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L269)、[action-data.ts 915](../../packages/spark-component/src/page/actions/action-data.ts#L915) | 验证复用 | 现有分项信息归数据包，通用层只需约定跨包语义 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
 ## 验收标准
+
+2026-12-16 第 617 批（03-04-03-02-01，本地）。[查询执行方绑定](../../packages/spark-data/src/data-view/data-view.ts#L289)时固定[原数据集、表、资源类型和资源 ID](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L94)，配合原有冻结模型绑定及执行域检查。绑定失败或销毁时释放。与原来源不符时拒绝沿用读取证明、操作状态和派生查询。[同场景同名模型](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)逐项更换实例和资源。[同应用双企业](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L290)把 B 表资源改为 A 来源后不能沿用同键工单结果，未增加请求。测试中复原原值以完成正常分派对照，正式换源须重新装配。未验证实服资源合同。
 
 两家企业使用同名对象、同键 K 和不同提交，核结果接收方能准确区分来源、对象及原次。
 

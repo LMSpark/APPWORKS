@@ -245,8 +245,6 @@ viewId: string
     /** 行数据集合。 */
 rows: DataRow[] = []
 
-  /** 与当前 rows 同一次查询登记的后端最终权限事实。 */
-
   #queryExecutor: DataViewQueryExecutor | undefined
   /**
    * 本次查询结果接纳前的业务校验，可异步补查必要关联；不替换查询owner、结果或权限。
@@ -256,6 +254,7 @@ rows: DataRow[] = []
   validateQueryResult: ((result: DataViewQueryResult) => void | Promise<void>) | undefined
   #resourceIdentity: DataViewResourceIdentity | undefined
   #parentResultGuard: (() => void) | undefined
+  /** 与当前 rows 同一次查询登记的后端最终权限事实。 */
   #queryResult: DataViewQueryResult | undefined
   #refreshingSavedRowPermissions = false
   #queryResultRefreshIdentity: string | undefined
@@ -263,10 +262,7 @@ rows: DataRow[] = []
   #queryOriginalRows = new WeakMap<DataRow, DataViewQueryRow>()
   #ingestingQueryResult = false
 
-  /**
-   * 仅预检当前实例能否绑定此查询/保存责任方及候选资源身份，不绑定、不查询、不改状态或发事件。
-   * 初始结果的内容、接纳回调及计算仍在正式绑定执行；预检通过不保留位置，正式绑定会重验。
-   */
+  /** 只预检查询执行方和资源身份，不保留绑定。正式绑定时复核身份并校验初始结果。 */
   assertCanBindQueryExecutor(executor: DataViewQueryExecutor, options?: DataViewQueryBindingOptions): void {
     this.checkDestroyed()
     if (this.#queryExecutor === executor) {
@@ -290,7 +286,7 @@ rows: DataRow[] = []
     if (this.#queryExecutor === executor) return
     this.#resourceIdentity = options ? {...options.resource} : undefined
     try {
-      this.queryIdentity()
+      this.queryReadResultDelegate.bindSource()
       this.#queryExecutor = executor
       if (options?.initialResult) {
         this.ingestQueryResult(options.initialResult, this.refreshIdentity())
@@ -298,15 +294,20 @@ rows: DataRow[] = []
       }
       if (this.rows.length) this.recomputeColumns()
       this.emitConfigChanged()
-    } catch (error) {this.#resourceIdentity = undefined; this.#queryExecutor = undefined; throw error}
+    } catch (error) {this.releaseQueryBinding(); throw error}
   }
 
   /** 当前视图是否已由 DataTable owner adapter 装配；派生视图不得重复改绑到源视图的实例。 */
-  hasQueryExecutorBinding(): boolean {
-    return this.#queryExecutor !== undefined
+  hasQueryExecutorBinding(): boolean {return this.#queryExecutor !== undefined}
+
+  private releaseQueryBinding(): void {
+    this._queryReadResultDelegate?.releaseSource()
+    this.#resourceIdentity = undefined
+    this.#queryExecutor = undefined
   }
 
   private assertDerivedQueryAllowed(use: 'named-view' | 'options'): void {
+    if (this.#queryExecutor) this.queryIdentity()
     if (this.#queryExecutor?.derivedQueries === 'bound-view-only') {
       throw new Error(`DATA_VIEW_DERIVED_QUERY_UNSUPPORTED: 本绑定来源不支持派生查询 ${use}`)
     }
@@ -2691,9 +2692,8 @@ protected logger = Logger('DataView')
     this._dataTable?.dataSet?._unsubscribeView(this)
     this.currentLoadRequestId++
     this.validateQueryResult = undefined
-    this.#queryExecutor = undefined
+    this.releaseQueryBinding()
     this._querySaveDelegate?.clearUnconfirmedSave()
-    this.#resourceIdentity = undefined
 
     this.logger.debug(`销毁 DataView: ${this.tableName}:${this.viewId}`)
 

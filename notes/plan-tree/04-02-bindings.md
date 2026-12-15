@@ -40,7 +40,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | [04-02-01](#04-02-01) 运行输入与视图接收 | [FR-C01](../../docs/architecture/appworks-functional-requirements.md#fr-c01) 入口与调用身份 <a id="fr-c01"></a> | 可追 | [runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[runtime-page.ts 342](../../packages/spark-project-model/src/page/runtime-page.ts#L342-L378)、[application-scope.ts 53](../../src/platform-adapters/application-access/application-scope.ts#L53) | 调用代次、显式视图和入口场景参数有对应实现 | 同页双节点分别验证固定参数、缺失、空值、零、可选视图与静态零请求，销毁后拒绝旧回调 | — |
 | [04-02-02](#04-02-02) 页面与组件组织 | 策划补充 | 可追 | [SparkPageRenderer.vue 361](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L361)、[register-renderers.ts 245](../../packages/spark-component/src/components/register-renderers.ts#L245-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 页面装载使用组件登记，绑定键单独解析 | 核标准表格、表单和字段子组件只消费当前实例的命名视图，缺失与歧义必须报错 | — |
-| [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1922](../../packages/spark-data/src/data-view/data-view.ts#L1922-L1923)、[cascade-delegate.ts 97](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L97)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
+| [04-02-03](#04-02-03) 数据查询与展示 | [NFR-02](../../docs/architecture/appworks-functional-requirements.md#nfr-02) 响应与一致性 <a id="nfr-02"></a> | 可追 | [data-view.ts 1913](../../packages/spark-data/src/data-view/data-view.ts#L1913-L1914)、[cascade-delegate.ts 97](../../packages/spark-data/src/strategies/cascade/cascade-delegate.ts#L97)、[RendererTable.vue 16](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L16) | 视图刷新、级联监听和表格行读取可追踪 | 乱序返回、分页和撤权后不得残留上次行或权限，空、无权、未完成分别显示 | — |
 
 ## 验收标准
 
@@ -58,7 +58,7 @@
 
 2026-12-15 第 459 批（生产构建）。[原生页面构建清单](../../tools/vite-plugin-vue-page-build.ts#L15)从同一登记解析页面路径、作用域、源码和产物脚本，随构建输出 dist/vue-page-build.json。按 pages[].fileName 关联 assets 的 SHA-256。对 schemaVersion、pages、assets 依次紧凑 JSON 编码后计算 buildSha256，涵盖共享脚本、Worker 及样式。[反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L13)核缺源、重复、同源多入口和共享依赖改变。配置页仍核原发布清单，Vue 页需另核部署实际文件与适用入口，不能用本地构建代签企业启用。
 
-2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L471)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1421)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
+2026-12-15 第 458 批（本地）。[原生工作来源](../../src/platform-adapters/data-space/runtime.ts#L471)保留入口守卫和来源，执行原守卫前后核对应用、节点、路径、主场景及来源版本。文件读取期间复用调用或替换守卫即停止，不让新守卫接管旧实例。[八种变化](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1445)均未读取正式模型元数据或发出业务请求。工作文件通过身份校验不证明原生页已正式发布。
 
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 

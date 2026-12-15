@@ -287,6 +287,16 @@ describe('loadLowcodeRuntimeScenario', () => {
       expect(b.view.editActionState(foreign)).toBe('disabled')
       expect(b.view.viewActionState(foreign)).toBe('disabled')
       expect(b.view.editActionState(b.view.rows[0]!)).toBe('enabled')
+      const source = b.view.dataTable!
+      const originalResource = source.resourceId!
+      const originalRead = b.view.captureReadResult()
+      source.resourceId = a.view.dataTable!.resourceId!
+      try {
+        expect(originalRead).toThrow()
+        expect(() => b.view.editActionState(b.view.rows[0]!)).toThrow('DATA_VIEW_QUERY_IDENTITY')
+        expect(() => b.view.createQueryView('borrowed')).toThrow('DATA_VIEW_QUERY_IDENTITY')
+        expect(mocks.request).toHaveBeenCalledTimes(2)
+      } finally {source.resourceId = originalResource}
       const previous = b.view.rows[0]!
       const assertRead = b.view.captureReadResult()
       mocks.request.mockResolvedValueOnce({status:200,statusText:'OK',headers:{},data:{Code:403,Message:'读取已拒绝',Result:null}})

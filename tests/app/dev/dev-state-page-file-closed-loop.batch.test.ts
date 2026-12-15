@@ -21,8 +21,8 @@ beforeEach(resetDevStatePageFileFixture)
 
 it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
   const entry = node('demo-node', 'Demo', 'cfg:demo?additionalScenarioIds=OTHER', 'APP-A', '工单页面')
-  entry.source = { implGate: 'open', upstreamContractsSatisfied: true }
-  const root = blueprintRoot([entry], 'APP-A')
+  entry.source = { implGate: 'open', upstreamContractsSatisfied: true, planningAttachmentRef: 'orders-v1.docx' }
+  const root = { ...blueprintRoot([entry], 'APP-A'), source: { planningAttachmentRef: 'project-v2.docx' } }
   mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A', root).dataSet)
   const scope = effectScope(), state = scope.run(() => useDevState())!
   try {
@@ -55,7 +55,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按�
       expect(page.getFileText('rule.json')).toBe('[]')
       if (mode === 'unused' || mode === 'stable') {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
-        expect(state.pageAiReview.value[0]!.planningText).toContain('工单页面')
+        expectPlanningEvidence(state.pageAiReview.value[0]!.planningText)
         state.pageAiReview.value[0]!.decide('accept')
         expect(page.getFileText('rule.json')).toBe(text)
       } else {
@@ -375,3 +375,11 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
     }
   } finally { scope.stop() }
 })
+
+function expectPlanningEvidence(text: string) {
+  expect(text).toContain('工单页面')
+  expect(text).toContain('项目需求')
+  expect(text).toContain('project-v2.docx')
+  expect(text).toContain('orders-v1.docx')
+  expect(text).toContain('附件正文版本未核验')
+}

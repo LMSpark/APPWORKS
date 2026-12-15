@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-15 第 582 批（03-02-03-02-02，本地）。[生成时的项目需求和路径材料](../../src/services/page-design/page-design-agent-workflow-binding.ts#L67)交给[工作台审查与发布比对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L262)，逐节点展示版本及附件引用，沿用原材料变更后的采纳拦截。[工单页](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L22)核对项目与页面各自引用。仅有引用时明确提示正文版本未核验，正式绑定和原次回读仍待文件责任方提供。
+
 2026-12-15 第 581 批（03-02-03-02-01，本地）。[页面提示词](../../src/services/ai/agent-workflow-bindings.ts#L172)与运行请求共用[操作域校验](../../src/services/page-design/page-design-gates.ts#L41)。缺省项保持原行为，显式 false 保留。未知域、错误类型、非法运行模式和非布尔交互保留标志在生成提示词前失败。[七项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L119)覆盖混合有效和非法限制。人工采用及发布另验。
 
 2026-12-15 第 441 批（需求与数据、03-02-03-02-05，本地验证）。[固定页面至根节点的版本、父链和附件引用](../../src/services/page-design/page-design-agent-workflow-binding.ts#L67-L91)，[自动交付与人工采纳前复核](../../src/services/page-design/page-design-ai-runner.ts#L177)，[审查时显示生成依据](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)。[工单页四个失效反例及稳定对照](../../tests/app/services/page-design-ai-runner.test.ts#L133-L166)通过。未验实服。

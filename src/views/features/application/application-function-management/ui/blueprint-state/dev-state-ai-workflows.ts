@@ -259,7 +259,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       // 只记原入口已加载的配置，不发起加载。生成期间换绑再撤销也不能冒用原修订。
       const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
       const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
-      const planningText = [origin.versions, effectiveDescription].join('\n\n')
+      const planningText = [origin.reviewSource, effectiveDescription].join('\n\n')
       const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
       const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
       const unavailable = new Map<string, unknown>()

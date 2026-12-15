@@ -68,7 +68,7 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
   const material = project.readProjectPlanningInput()
   const seen = new Set<string>()
   const checks: Array<() => boolean> = []
-  const versions: string[] = []
+  const path: string[] = []
   let id = nodeId
   while (id) {
     const node = project.findNodeById(id)
@@ -77,11 +77,11 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
     const {pid, version, planningAttachmentRef, description, name} = node
     checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && node.version === version
       && node.planningAttachmentRef === planningAttachmentRef && node.description === description && node.name === name)
-    versions.push(`${node.id} · ${name} · 版本 ${version?.trim() ? version.trim() : '未提供'}`)
+    path.push(`${node.id} · ${name} · 版本 ${version?.trim() ? version.trim() : '未提供'}${reviewAttachment(planningAttachmentRef)}`)
     id = pid
   }
   return {
-    versions: versions.reverse().join('\n'),
+    reviewSource: [`项目需求 · ${material.requirement}${reviewAttachment(material.planningAttachmentRef)}`, ...path.reverse()].join('\n'),
     assertCurrent() {
       const current = project.readProjectPlanningInput()
       if (current.requirement !== material.requirement || current.planningAttachmentRef !== material.planningAttachmentRef
@@ -241,3 +241,8 @@ export type {
   PageDesignGateState,
   PageDesignGateValidationResult,
 } from '@/services/page-design/page-design-gates'
+
+/** 仅供人工核对引用，不能据此认定已读取或固定了附件正文。 */
+function reviewAttachment(ref: string | undefined): string {
+  return ref?.trim() ? ` · 附件引用 ${JSON.stringify(ref)}（附件正文版本未核验）` : ''
+}

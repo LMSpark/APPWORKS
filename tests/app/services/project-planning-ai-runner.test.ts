@@ -14,7 +14,7 @@ import type {
   AiAgentTurnCallbacks,
 } from '@spark-appworks/spark-ai/agent'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
-import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
+import { runProjectPlanningAiSession, type ProjectPlanningAiRunCommand } from '@/services/project-planning/project-planning-ai-runner'
 import { createProjectPlanningSystemPrompt, resolveProjectPlanningDomainRoot } from '@/services/project-planning/project-planning-agent-workflow-binding'
 import { BLUEPRINT_NODE_FIELDS } from '@/platform-adapters/project/blueprint-node-read'
 
@@ -355,8 +355,9 @@ describe('runProjectPlanningAiSession', () => {
       return createRunResult()
     })
     const reviews: Array<{requestId:string; candidateId:string}> = []
-    const review = vi.fn(async (item: {requestId:string; candidateId:string}) => {
+    const review = vi.fn(async (item: Parameters<NonNullable<ProjectPlanningAiRunCommand['reviewBlueprintChanges']>>[0]) => {
       reviews.push(item)
+      if (change === 'declineThenAccept') checkReviewMaterial(item, reviews.length)
       expect(owner.load).not.toHaveBeenCalled()
       if (change === 'requeryDuringReview') owner.queryRevision++
       if (change === 'sameNameDuringReview') {
@@ -890,3 +891,19 @@ describe('runProjectPlanningAiSession', () => {
     } else await expect(run).rejects.toThrow('策划输入已过期')
   })
 })
+
+function checkReviewMaterial(item: Parameters<NonNullable<ProjectPlanningAiRunCommand['reviewBlueprintChanges']>>[0], attempt: number): void {
+  const {planningInput, definitionSource} = item
+  const orders = planningInput.blueprintNodes.find(node => node.nodeId === 'orders')
+  if (!orders) throw Error('缺少原订单需求')
+  if (attempt === 1) {
+    Reflect.set(planningInput, 'requirement', '拒绝后的替代需求')
+    Reflect.set(orders, 'requirement', '同名节点的替代需求')
+    Reflect.set(definitionSource, 'sha256', 'replaced')
+    Reflect.set(item, 'candidateId', 'replaced')
+  }
+  expect(planningInput.requirement).toBe('订单与库存管理')
+  expect(orders.requirement).toBe('订单页')
+  expect(definitionSource.sha256).toBe('planning-original')
+  expect(item.candidateId).not.toBe('replaced')
+}

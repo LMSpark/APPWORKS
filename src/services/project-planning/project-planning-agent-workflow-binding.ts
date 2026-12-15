@@ -683,7 +683,7 @@ function guardProjectPlanningBlueprint(
   })
 }
 
-function cloneFrozenPlanningValue<T>(value: T): T {
+export function cloneFrozenPlanningValue<T>(value: T): T {
   return freezePlanningValue(deepClone(value))
 }
 

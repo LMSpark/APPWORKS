@@ -24,7 +24,7 @@ import type { ProjectBlueprint, ProjectBlueprintTreeNodeData, ProjectWorkspace }
 import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {
   buildProjectPlanningAgentInput, filterBlueprintPlanningRunNodes,
-  createScopedPlanningFacade,
+  cloneFrozenPlanningValue, createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
   type PlanningReadback,
@@ -124,7 +124,7 @@ export async function runProjectPlanningAiSession(
     checkReview()
   }
   const input = buildProjectPlanningAgentInput(editor.project, command)
-  const planningInput = {...input, blueprintNodes: input.blueprintNodes.map(node => ({...node}))}
+  const planningInput = cloneFrozenPlanningValue(input)
   const userMessage = command.userMessage ?? input.requirement
   const project = editor.project
   const projectRevision = project.revision
@@ -173,14 +173,14 @@ export async function runProjectPlanningAiSession(
   }> | undefined
 
   let dataViewRepeatedWriteRejected = false
-  const {host: projectPlanningHost, source: definitionSource} = await activateProjectPlanningAgentWorkflow({
+  const {host: projectPlanningHost, source} = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost,
     assertPlanningInput,
     reviewBlueprintChanges: async change => {
       const candidateId = crypto.randomUUID()
-      const decision = await command.reviewBlueprintChanges?.({
+      const decision = await command.reviewBlueprintChanges?.(Object.freeze({
         ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
-      })
+      }))
       if (decision !== true) return false
       accepted.set(change.commands, candidateId)
       return true
@@ -231,7 +231,7 @@ export async function runProjectPlanningAiSession(
       }
     },
   })
-
+  const definitionSource = Object.freeze({...source})
   assertPlanningInput('start')
   let sawToolCall = false
   const adapter = command.adapter ?? createAiRunAdapter()
@@ -305,7 +305,7 @@ export async function runProjectPlanningAiSession(
     ...origin(),
     definitionSource,
     sawToolCall,
-    input,
+    input: planningInput,
     blueprintDirty,
     savedBlueprint: deliveryResult.status === 'saved',
   }

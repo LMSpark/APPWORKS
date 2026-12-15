@@ -191,8 +191,14 @@ const verifySave = () => guarded(async () => {
   const target = list()
   if (!target.hasUnconfirmedSave) throw new Error('没有待核验的原保存')
   const owner = target.dataSet
-  const batchId = owner?.saveJournal.batchId
+  const journal = owner?.saveJournal
+  const batchId = journal?.batchId
   if (!page || !owner || !batchId) throw new Error('脱敏规则缺少原保存批次')
+  const [original] = journal.views
+  if (journal.currentRecoverableAction !== 'verify-original-receipt' || journal.views.length !== 1
+    || !original || original.state !== 'unknown' || original.ids.length !== 1
+    || original.tableName !== target.tableName || original.viewId !== target.viewId) throw new Error('无法定位原脱敏规则提交')
+  const [id] = original.ids
   let result: Awaited<ReturnType<typeof owner.verifySaveJournalAndRead>>
   try {
     result = await owner.verifySaveJournalAndRead({batchId, receiptViews: [target], readbackViews: [target]})
@@ -201,16 +207,26 @@ const verifySave = () => guarded(async () => {
     return
   }
   if (!session.isCurrent(page)) return
+  const [receipt] = result.journal.views
+  if (result.journal.batchId !== batchId || result.journal.views.length !== 1 || !receipt
+    || receipt.tableName !== original.tableName || receipt.viewId !== original.viewId || receipt.owner !== original.owner
+    || receipt.ids.length !== 1 || receipt.ids[0] !== id) throw new Error('核验结果与原脱敏规则提交不一致')
   if (result.settlement !== 'confirmed') {
     const detail = result.journal.originalError?.message
     const original = result.settlement === 'not-applied' ? '原保存结果已确认未生效' : '原保存结果仍未确认'
     throw new Error(detail ? `${original}：${detail}` : original)
   }
-  const readback = result.readbacks[0]
-  if (readback?.success === false) {
+  if (!result.journal.completed || !receipt.completed || receipt.state !== 'applied' || receipt.confirmedCount !== 1) {
+    throw new Error('原脱敏规则提交尚未完整确认')
+  }
+  const [readback] = result.readbacks
+  if (result.readbacks.length !== 1 || readback?.view !== target || list() !== target) {
+    throw new Error('原保存结果已确认。脱敏规则目录回读失败：缺少原视图的唯一读取结果')
+  }
+  if (!readback.success || (readback.refreshStatus !== 'read' && readback.refreshStatus !== 'deferred')) {
     throw new Error(`原保存结果已确认。脱敏规则目录回读失败：${readback.message ?? '读取视图已失效'}`)
   }
-  pageService.showMessage(readback?.refreshStatus === 'deferred'
+  pageService.showMessage(readback.refreshStatus === 'deferred'
     ? '原保存结果已确认，目录读取已延期' : '原保存结果已确认', 'success')
 })
 </script>

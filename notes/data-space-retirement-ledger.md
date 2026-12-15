@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百七十一批（02-03-01，1 批）。** [脱敏规则核验](plan-tree/02-03-administration.md#验收标准) main 上批三端回读 5646a362a951958f556b28b3436fa58b0e12e161。四项反例改前失败，改后区分原提交确认与目录回读，保存始终一次。改前后 typecheck、修改文件 ESLint、规则及共用弹窗 25 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-03-02 进入平台管理应用。
+
 **2026-12-15 第五百七十批（02-02-03，1 批）。** [解除数据库关联](plan-tree/02-02-app-use.md#验收标准) main 上批三端回读 6cc8d5ff9f3f120387ef94d69d0ad8fd1c7c2ea8。异常文本 1e0 原误提交一次，修正后零提交，合法文本及数值对照通过。改前后 typecheck、修改文件 ESLint、应用管理 148 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-03-01 企业内部事务。
 
 **2026-12-15 第五百六十九批（02-02-02，1 批）。** [审核回执与当前关系](plan-tree/02-02-app-use.md#验收标准) main 上批三端回读 d3dd220e58ec63b3bd850ea9717494601a209107。反例复现刷新为待审批后仍显示拒绝意见一致，现撤下旧结论并允许原键补读。改前后 typecheck、修改文件 ESLint、企业授权与导航守卫 6 文件 259 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量及实服，不改分母。接续 02-02-03 企业资源管理与共享。

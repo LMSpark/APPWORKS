@@ -288,6 +288,31 @@ describe('脱敏规则页面', () => {
     expect(f.http.saves).toHaveLength(1)
   })
 
+  it.each(['错批次', '错规则', '缺回读', '错视图'])('核验原删除遇到%s时区分原提交与目录回读', async mode => {
+    const f = await open()
+    f.action('删除')(f.rules.rows[0]!)
+    await flushPromises()
+    f.http.failAfterWrite = true
+    await f.click('确定删除')
+    await vi.waitFor(() => expect(f.rules.hasUnconfirmedSave).toBe(true))
+    await f.click('关闭并保留修改')
+    const verify = f.dataSet.verifySaveJournalAndRead.bind(f.dataSet)
+    vi.spyOn(f.dataSet, 'verifySaveJournalAndRead').mockImplementationOnce(async options => {
+      const result = await verify(options)
+      const {journal, readbacks} = result
+      if (mode === '错批次') return {...result, journal: {...journal, batchId: 'OTHER'}}
+      if (mode === '错规则') return {...result, journal: {...journal, views: journal.views.map(item => ({...item, ids: ['OTHER']}))}}
+      if (mode === '缺回读') return {...result, readbacks: []}
+      return {...result, readbacks: readbacks.map(item => ({...item, view: f.dataSet.getView('脱敏分类')!}))}
+    })
+    await f.click('核验原保存结果')
+    if (mode === '错批次' || mode === '错规则') {
+      expect(f.wrapper.text()).toContain('核验结果与原脱敏规则提交不一致')
+      expect(f.wrapper.text()).not.toContain('原保存结果已确认')
+    } else expect(f.wrapper.text()).toContain('原保存结果已确认。脱敏规则目录回读失败')
+    expect(f.http.saves).toHaveLength(1)
+  })
+
   it('keeps a hidden original name out of the delete dialog and reports a rejected write', async () => {
     const f = await open()
     f.http.hiddenFields['Base_Desensitization_Rule'] = ['name']

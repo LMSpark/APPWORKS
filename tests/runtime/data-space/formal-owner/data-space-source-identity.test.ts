@@ -384,44 +384,80 @@ it('双企业同时持有同键工单时，B 拒绝 A 的引用和混合批次�
 
 it('禁用来源目录时同表双视图共享正式模型，详情分派及回读保留列表同键草稿', async () => {
   const http = new TicketHttp()
-  const api = activeApi(http)
-  enterSecondTenant(api)
   const unavailable = () => {throw Error('来源目录未启用')}
   const catalog = LowcodeDataSpaceSourceCatalog
+  const pages = new Set<PageRuntime>()
+  const views = {default: {autoLoad: false}, pending: {autoLoad: false, commitMode: 'staged', autoSelectFirst: false},
+    detail: {autoLoad: false, commitMode: 'staged', autoSelectFirst: false}}
+  const modelBinding = {modelId: 'MODEL', modelName: model.metaName}
+  const config = new ScenarioViewConfig('SCENE', JSON.stringify({scenarioId: 'SCENE', tables: {Orders: {modelBinding, views}}}))
+  const fields = ['rowid', 'assignee'].map((name, order) => ({id: name, name, canonicalName: name, modelId: 'MODEL',
+    type: 'string', primaryKey: order === 0, description: '', output: true, computed: false, order, orderType: '', raw: {}}))
+  const sourceA = {sourceName: 'orders_a', sourceId: 'DB-A'}
+  const sourceB = {sourceName: 'physical_orders', sourceId: 'DB-B'}
+  const open = async (api: ReturnType<typeof activeApi>, source: typeof sourceA) => {
+    const formal = {id: 'MODEL', metaName: model.metaName, name: '工单', ...source,
+      sourceType: '数据库表', primaryKey: 'rowid', businessMain: true, fields, raw: {}}
+    const page = new PageRuntime({pageId: 'order-detail', scenarioIds: ['SCENE'],
+      loadScenario: async () => new LowcodeDataSpaceAssembler(api.dataSpace.runtime, http).assemble({
+        space: {dataSpaceId: 'SCENE', name: '工单'}, config, models: [formal], relations: [],
+      }).dataSet})
+    pages.add(page)
+    await page.load()
+    const pending = page.resolveView('SCENE@Orders@pending')!
+    const detail = page.resolveView('SCENE@Orders@detail')!
+    expect(pending.dataTable).toBe(detail.dataTable)
+    expect(detail.dataTable).toMatchObject({modelBinding, resourceType: 'database-table', resourceId: source.sourceName})
+    for (const view of [pending, detail]) {
+      await view.loadFromServer()
+      expect(view.rows.map(row => view.getPkKey(row))).toEqual(['K'])
+      expect(view.selectedRows).toEqual([])
+      expect(view.hasEditingChanges()).toBe(false)
+    }
+    return {page, pending, detail}
+  }
   const spies = [vi.spyOn(catalog, 'config').mockImplementation(unavailable),
     vi.spyOn(catalog, 'source').mockImplementation(unavailable), vi.spyOn(catalog, 'selected').mockImplementation(unavailable)]
   try {
-    const views = {default: {autoLoad: false}, pending: {autoLoad: false, commitMode: 'staged'},
-      detail: {autoLoad: false, commitMode: 'staged'}}
-    const modelBinding = {modelId: 'MODEL', modelName: model.metaName}
-    const config = new ScenarioViewConfig('SCENE', JSON.stringify({scenarioId: 'SCENE', tables: {Orders: {modelBinding, views}}}))
-    const fields = ['rowid', 'assignee'].map((name, order) => ({id: name, name, canonicalName: name, modelId: 'MODEL',
-      type: 'string', primaryKey: order === 0, description: '', output: true, computed: false, order, orderType: '', raw: {}}))
-    const formal = {id: 'MODEL', metaName: model.metaName, name: '工单', sourceName: 'physical_orders', sourceId: 'DB',
-      sourceType: '数据库表', primaryKey: 'rowid', businessMain: true, fields, raw: {}}
-    const {dataSet} = new LowcodeDataSpaceAssembler(api.dataSpace.runtime, http).assemble({
-      space: {dataSpaceId: 'SCENE', name: '工单'}, config, models: [formal], relations: [],
-    })
-    try {
-      const pending = dataSet.getView('Orders', 'pending')!
-      const detail = dataSet.getView('Orders', 'detail')!
-      expect(pending.dataTable).toBe(detail.dataTable)
-      expect(detail.dataTable).toMatchObject({modelBinding, resourceType: 'database-table', resourceId: 'physical_orders'})
-      await pending.loadFromServer()
-      await detail.loadFromServer()
-      pending.updateEditingValue('K', 'assignee', 'draft')
-      expect(detail.rows[0]?.['assignee']).toBe('')
-      detail.updateEditingValue('K', 'assignee', 'worker')
-      expect(await dataSet.saveRecord(detail, 'K')).toMatchObject({savedCount: 1, failedCount: 0,
-        viewResults: [{viewId: 'detail', savedCount: 1}]})
-      await detail.loadFromServer()
-      expect(detail.rows[0]?.['assignee']).toBe('worker')
-      expect(pending.getEditingRow('K')?.['assignee']).toBe('draft')
-      expect(http.saveRequests).toHaveLength(1)
-      expect(http.queryRequests).toHaveLength(3)
-      for (const spy of spies) expect(spy).not.toHaveBeenCalled()
-    } finally {dataSet.destroy()}
-  } finally {for (const spy of spies) spy.mockRestore()}
+    const a = await open(activeApi(http), sourceA)
+    const api = activeApi(http)
+    enterSecondTenant(api)
+    const b = await open(api, sourceB)
+    expect(a.detail.dataTable).not.toBe(b.detail.dataTable)
+    a.detail.setSelectedRows([a.detail.rows[0]!])
+    b.pending.setSelectedRows([b.pending.rows[0]!])
+    b.pending.updateEditingValue('K', 'assignee', 'draft')
+    expect(b.detail.rows[0]?.['assignee']).toBe('')
+    expect(b.detail.selectedRows).toEqual([])
+    expect(a.pending.selectedRows).toEqual([])
+    expect(a.pending.hasEditingChanges()).toBe(false)
+    expect(a.detail.fieldAccess(a.detail.rows[0]!, 'assignee').write).toBe('denied')
+    b.detail.updateEditingValue('K', 'assignee', 'worker')
+    expect(await b.page.getDataSet('SCENE')!.saveRecord(b.detail, 'K')).toMatchObject({savedCount: 1, failedCount: 0,
+      viewResults: [{viewId: 'detail', savedCount: 1}]})
+    await b.detail.loadFromServer()
+    expect(b.detail.rows[0]?.['assignee']).toBe('worker')
+    expect(b.pending.getEditingRow('K')?.['assignee']).toBe('draft')
+    expect(b.pending.selectedRows[0]).toBe(b.pending.rows[0])
+    expect(a.detail.selectedRows[0]).toBe(a.detail.rows[0])
+    expect(a.detail.rows[0]?.['assignee']).toBe('')
+    b.page.dispose()
+    a.page.dispose()
+    const worker = activeApi(http)
+    enterSecondTenant(worker, 'worker')
+    const reopenedB = await open(worker, sourceB)
+    const reopenedA = await open(activeApi(http), sourceA)
+    for (const view of [reopenedB.pending, reopenedB.detail]) expect(view.rows[0]?.['assignee']).toBe('worker')
+    for (const view of [reopenedA.pending, reopenedA.detail]) expect(view.rows[0]?.['assignee']).toBe('')
+    expect(new Set([...pages].map(page => page.call.instanceId)).size).toBe(4)
+    expect(http.saveRequests).toHaveLength(1)
+    expect(http.queryRequests.map(request => request.headers?.['tenant-id']))
+      .toEqual(['test', 'test', 'second', 'second', 'second', 'second', 'second', 'test', 'test'])
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled()
+  } finally {
+    for (const spy of spies) spy.mockRestore()
+    for (const page of pages) page.dispose()
+  }
 })
 
 it('工单自动定位首行不触发分派，同键刷新后拒绝旧行，迟到查询不替换新选择', async () => {

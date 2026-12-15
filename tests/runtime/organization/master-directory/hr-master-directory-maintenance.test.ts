@@ -247,7 +247,7 @@ it.each(['confirmed', 'read-only', 'hidden-memo', 'unknown', 'readback-mismatch'
   },
 )
 
-it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid', 'rejected'] as const)(
+it.each(['confirmed', 'precise', 'changed-reference', 'lost', 'readback-mismatch', 'invalid', 'rejected'] as const)(
   'maintains department ordering through its original formal details (%s)', async outcome => {
     const f = await open()
     try {
@@ -257,11 +257,12 @@ it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid', 'reject
       await setEditorInput(input, outcome === 'invalid' ? '123xyz' : order)
       if (outcome === 'lost') f.http.failAfterWrite = true
       if (outcome === 'rejected') f.http.rejectNextSave = true
-      if (outcome === 'readback-mismatch') {
+      if (outcome === 'readback-mismatch' || outcome === 'changed-reference') {
         f.http.beforeDefinitionRead = async table => {
           if (table !== departments.model || f.http.saves.length !== 1) return
           const original = f.http.records[table]?.find(row => row['rowid'] === 'D-KEY-1')
-          if (original) original['DepCode'] = 29
+          if (original && outcome === 'changed-reference') original['DepID'] = 'D-NEW'
+          else if (original) original['DepCode'] = 29
         }
       }
       const save = await departmentOrderButton('保存部门排序')
@@ -296,12 +297,13 @@ it.each(['confirmed', 'precise', 'lost', 'readback-mismatch', 'invalid', 'reject
         expect(f.http.saves).toHaveLength(1)
         return
       }
-      if (outcome === 'readback-mismatch') {
+      if (outcome === 'readback-mismatch' || outcome === 'changed-reference') {
         await vi.waitFor(() => expect(document.body.textContent).toContain('排序已保存，原部门回读未完成'))
         delete f.http.beforeDefinitionRead
         const row = f.http.records[departments.model]?.find(record => record['rowid'] === 'D-KEY-1')
         if (!row) throw Error('Missing original department fixture')
-        row['DepCode'] = 30
+        if (outcome === 'changed-reference') row['DepID'] = 'D-101'
+        else row['DepCode'] = 30
         const readOnly = await departmentOrderButton('核对部门排序')
         readOnly.click()
       }

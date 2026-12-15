@@ -4,7 +4,7 @@
 -->
 <template>
   <HrMasterDirectory entry-path="/depmangement" title="机构主档" model-name="Base_DepartInfo"
-    primary-key="rowid" name-field="DepName" code-field="DepID" parent-field="Prowid" search-label="搜索机构名称、编号或代字"
+    primary-key="rowid" name-field="DepName" code-field="DepID" original-code-mode="when-visible" parent-field="Prowid" search-label="搜索机构名称、编号或代字"
     :additional-code="{name: 'DepShortName', label: '部门代字'}" :record-editor="departmentOrderEditor" department-tree>
     <template #detail="{detailKey, runtimeSession}">
       <DepartmentParentCheck :detail-key="detailKey" />

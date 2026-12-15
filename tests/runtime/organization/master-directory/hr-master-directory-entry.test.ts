@@ -518,7 +518,7 @@ it('lists exact-level dedicated and general positions without loading appointmen
     expect(departmentDialog()?.textContent).not.toMatch(/同级其他机构岗|同机构异级岗位|已删除本机构岗|删除标志空值岗位|研发通用岗/u)
     const positionRead = f.http.reads.at(-1)
     expect(positionRead?.data).toMatchObject({Table: [{Name: departmentPositionsModel,
-      Fields: [{Name: 'ID'}, {Name: 'JobCode'}, {Name: 'JobName'}, {Name: 'DepLevelCode'}, {Name: 'Depid'}]}], PageParam: {index: 1, size: 20}})
+      Fields: [{Name: 'ID'}, {Name: 'rowid'}, {Name: 'JobCode'}, {Name: 'JobName'}, {Name: 'DepLevelCode'}, {Name: 'Depid'}]}], PageParam: {index: 1, size: 20}})
     expect(JSON.stringify(positionRead?.data)).toContain('D-101')
     expect(JSON.stringify(positionRead?.data)).toContain('D-LVL-A')
     expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
@@ -1356,6 +1356,25 @@ it('shows an empty appointment register for the verified department', async () =
     const reads = f.http.reads.filter(read => read.table === departmentRosterModel)
     expect(reads).toHaveLength(1)
     expect(JSON.stringify(reads[0]?.data)).toContain('D-101')
+    expect(f.http.saves).toHaveLength(0)
+  } finally {f.wrapper.unmount()}
+})
+
+it('rejects a replaced job reference under the same applicable position ID', async () => {
+  const f = await open()
+  try {
+    await f.navigate(departments)
+    await openRowDetail(f.wrapper, '经营中心')
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('D-KEY-1'))
+    openDepartmentPositions()
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('机构专属岗'))
+    const job = f.http.records[departmentPositionsModel]?.find(item => item['ID'] === 'D-JOB-1')
+    if (!job) throw Error('缺少机构岗位')
+    job['rowid'] = 'P-REF-B'
+    openApplicablePosition('机构专属岗')
+    await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('适用岗位与原查询范围不一致'))
+    expect(positionDialog()?.textContent).not.toContain('查看岗位任职')
+    expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(0)
     expect(f.http.saves).toHaveLength(0)
   } finally {f.wrapper.unmount()}
 })

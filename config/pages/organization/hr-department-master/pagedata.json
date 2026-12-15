@@ -82,7 +82,7 @@
             {"field": "lingma_sys_is_delete", "operator": "ne", "value": 1}
           ]},
           "sortExpression": [{"field": "JobName", "direction": "asc"}, {"field": "ID", "direction": "asc"}],
-          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "JobCode", "JobName", "DepLevelCode", "Depid"]}
+          "queryConfig": {"pagination": "paged", "cacheType": "none", "fields": ["ID", "rowid", "JobCode", "JobName", "DepLevelCode", "Depid"]}
         },
         "byDepartmentAndId": {
           "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "page": 1, "pageSize": 2,

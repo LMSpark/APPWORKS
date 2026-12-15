@@ -204,13 +204,18 @@ const positionDetailKey = dataSet && props.kind === 'positions'
 const positionDetail = props.runtimeSession && positionDetailKey ? useScopedRecordDetail({
   host: {ready, session: props.runtimeSession, viewKey: computed(() => registerKey)},
   detailKey: positionDetailKey, keyParameter: 'jobRecordId', primaryKey, recordName: '适用岗位',
-  readScope(list) {
+  readScope(list, original) {
     assertDepartment()
     const level = department?.qualifierValue, code = department?.code
     if (!level || !code || !assertCodeCheck || list !== register || list.queryContext['departmentLevelCode'] !== level
       || list.queryContext['departmentCode'] !== code) throw Error('原适用岗位查询范围已失效')
     assertCodeCheck()
-    return {queryContext: {departmentCode: code, departmentLevelCode: level}, rowConditions: {DepLevelCode: level}}
+    const rowConditions: Record<string, string> = {DepLevelCode: level}
+    if (list.fieldAccess(original, 'rowid').read === 'visible') {
+      const reference = original['rowid']
+      if (typeof reference === 'string' && reference.trim()) rowConditions['rowid'] = reference
+    }
+    return {queryContext: {departmentCode: code, departmentLevelCode: level}, rowConditions}
   },
   validateDetail(result) {
     if (!department || result.rows.some(row => relation.resultScopeFields.some(field => result.readFieldAccess(row, field) !== 'visible')

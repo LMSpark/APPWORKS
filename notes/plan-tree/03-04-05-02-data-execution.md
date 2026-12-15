@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 506 批（03-04-05-02，本地）。[正式模型绑定](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L631)按模型 ID 与注册名收集表级接口和策略，拒绝同模型别名冲突。[计划解析](../../packages/spark-data/src/runtime-data-set-plan/parser.ts#L80)复用正式表校验，[装配](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L326)逐实例复制接口。保留查询、新增、修改、删除端点，超时、零重试、提交校验和原请求核验。[发布预检](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L867)拒绝不一致或非法配置。[模拟传输对照](../../tests/runtime/data-space/metadata/submit.test.ts#L523)核直接装配和计划装配的查询及更新请求地址、方法、请求头、固定参数、超时和更新内容。旧计划无这些字段时沿用默认值，需升级运行端后重新生成发布，未操作实服。
+
 2026-12-15 第 502 批（03-04-05-02，本地）。[模型通用运行策略](../../src/views/features/data-platform/data-set-management/design/ui/node-panel/configuration/DataSpaceTableConfiguration.vue#L144)通过标准 FieldJson 维护 crudConfig.requireOriginalReceipt，显式选择仅写 true，未配置的模型沿用原行为。[设计器挂载](../../tests/runtime/page/design/native/design-page/data-space-design-page.data-processing.test.ts#L166)验证保存、独立重开、超时及视图配置保留。[模型运行装配](../../tests/runtime/data-space/metadata/submit.test.ts#L63)验证重新加载场景后回执异常只按原键核验，同值不能结算，写入一次。未验实服终态。
 
 2026-12-14 第 233 批（03-04-05-02，本地验证）。[候选查询](../../packages/spark-data/src/strategies/query/option-query-delegate.ts#L62)按本次绑定检查读取与返回。[父视图等待结束](../../packages/spark-data/src/strategies/request/query-run-delegate.ts#L89)后重核再采用输入。[共用完成通知](../../packages/spark-data/src/strategies/request/query-scope-delegate.ts#L50)在定位、状态变化后复核有效性。[静态选项](../../packages/spark-data/src/tests/data-view/query/data-view-query-config.test.ts#L136)、[级联输入](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L37)和[发布路由](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L51)验证失效后不交付候选、不覆盖条件、旧行保留且不再发起查找。

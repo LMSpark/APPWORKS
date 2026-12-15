@@ -863,3 +863,21 @@ it('preserves the formal receipt policy through publication and rejects mismatch
   const invalid={...plan,models:plan.models.map(model=>({...model,crudConfig:{requireOriginalReceipt:false}}))}
   expect(()=>parseRuntimeDataSetPlanFile(JSON.stringify(invalid))).toThrow('requireOriginalReceipt')
 })
+
+it('checks model endpoint and policy parity before publishing a runtime plan', () => {
+  const input = treePlanInput({})
+  const table = input.scenarioConfig.tables.Orders
+  const configured = {...table, api:{create:{url:'/api/create'},delete:{url:'/api/delete'}}, crudConfig:{timeout:2100}}
+  const source = {...input,scenarioConfig:{...input.scenarioConfig,tables:{Orders:configured}}}
+  const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(source))
+  expect(plan.models[0]?.api).toMatchObject(configured.api)
+  expect(() => assertRuntimeDataSetPlanViewDefaults({...source,plan:buildRuntimeDataSetPlan(input)})).toThrow('请求配置')
+  expect(() => buildRuntimeDataSetPlan({...source,scenarioConfig:{...source.scenarioConfig,
+    tables:{Orders:configured,Alias:table}}})).toThrow('请求配置冲突')
+  for (const config of [{crudConfig:{retryCount:1}}, {crudConfig:{validateData:false}}, {api:{update:{method:'GET',url:'/api/edit'}}}]) {
+    expect(()=>parseRuntimeDataSetPlanFile(JSON.stringify({...plan,models:plan.models.map(model=>({...model,...config}))})))
+      .toThrow('SPARK_SAVE_CONFIG')
+    expect(()=>buildRuntimeDataSetPlan({...source,scenarioConfig:{...source.scenarioConfig,tables:{Orders:{...table,...config}}}}))
+      .toThrow('SPARK_SAVE_CONFIG')
+  }
+})

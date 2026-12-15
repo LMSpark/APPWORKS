@@ -9,7 +9,8 @@ import type {DataSet} from '../dataset/dataset'
 import {DEFAULT_DATA_VIEW_MAX_ROWS} from '../query/data-view-query'
 import type {DataViewFilterJsonValue} from '../query/filter/data-view-filter-contract'
 import type {DataViewFieldCascade} from '../types'
-import {parsePlanModelViewOptions, parseRuntimeDataSetPlanFile, parseRuntimeDataSetPlanResource} from './parser'
+import {sameQueryReplacementValue} from '../data-view/data-view-query-replacement'
+import {planExecutionConfig, parsePlanModelViewOptions, parseRuntimeDataSetPlanFile, parseRuntimeDataSetPlanResource} from './parser'
 import {planViewId, planViewTree, uniquePlanField} from './compiler'
 import {DataViewFieldCascadeDefinition} from '../strategies/cascade/field-cascade-definition'
 import {
@@ -624,24 +625,29 @@ function configuredFields(config: RuntimePlanRecord) {
   return fieldCascades
 }
 
-/** 运行计划按正式模型装配。只从匹配的场景绑定接收原提交核验约束。 */
-function receiptPolicies(config: RuntimePlanRecord): Map<string, string> {
-  const policies = new Map<string, string>()
+type BoundExecution = Readonly<{name:string; execution:ReturnType<typeof planExecutionConfig>}>
+
+/** 同一正式模型只生成一张运行表，别名不能静默覆盖彼此的请求合同。 */
+function modelExecutionConfigs(config: RuntimePlanRecord): Map<string, BoundExecution> {
+  const policies = new Map<string, BoundExecution>()
   const tables = config['tables']
   if (!isRecord(tables)) return policies
   for (const [name, table] of Object.entries(tables)) {
     if (!isRecord(table)) continue
-    const policy = table['crudConfig']
-    if (!isRecord(policy) || !Object.hasOwn(policy, 'requireOriginalReceipt')) continue
     const binding = table['modelBinding']
-    if (policy['requireOriginalReceipt'] !== true || !isRecord(binding)) {
-      throw Error(`RUNTIME_DATA_SET_PLAN_BUILD.${name}.crudConfig.requireOriginalReceipt 必须为正式模型声明 true`)
+    if (!isRecord(binding)) {
+      if ('api' in table || 'crudConfig' in table) throw Error(`RUNTIME_DATA_SET_PLAN_BUILD.${name}: 请求配置缺少正式模型绑定`)
+      continue
     }
     const id = identity(binding['modelId'], `${name}.modelBinding.modelId`)
-    const model = identity(binding['modelName'], `${name}.modelBinding.modelName`)
-    if (policies.has(id) && policies.get(id) !== model) throw Error('RUNTIME_DATA_SET_PLAN_BUILD: 原回执策略模型冲突')
-    policies.set(id, model)
+    const execution = planExecutionConfig(table, name)
+    const entry = {name: identity(binding['modelName'], `${name}.modelBinding.modelName`), execution}
+    if (policies.has(id) && !sameQueryReplacementValue(policies.get(id), entry)) {
+      throw Error(`RUNTIME_DATA_SET_PLAN_BUILD: ${id} 正式模型请求配置冲突`)
+    }
+    policies.set(id, entry)
   }
+  for (const [id, entry] of policies) if (!Object.keys(entry.execution).length) policies.delete(id)
   return policies
 }
 
@@ -663,15 +669,16 @@ export function assertRuntimeDataSetPlanViewDefaults(input: RuntimePlanPreflight
     }
   }
   if (plan) {
-    const policies = receiptPolicies(input.scenarioConfig)
+    const policies = modelExecutionConfigs(input.scenarioConfig)
     for (const model of plan.models) {
-      const name = policies.get(model.id)
-      if ((name !== undefined && name !== model.metaName) || (name !== undefined) !== (model.crudConfig?.requireOriginalReceipt === true)) {
-        throw Error(`RUNTIME_DATA_SET_PLAN_BUILD: ${model.id} 原回执策略不一致`)
+      const entry = policies.get(model.id)
+      if ((entry && entry.name !== model.metaName)
+        || !sameQueryReplacementValue(entry?.execution ?? {}, planExecutionConfig(model, model.id))) {
+        throw Error(`RUNTIME_DATA_SET_PLAN_BUILD: ${model.id} 请求配置或原回执策略不一致`)
       }
       policies.delete(model.id)
     }
-    if (policies.size) throw Error('RUNTIME_DATA_SET_PLAN_BUILD: 原回执策略模型缺失')
+    if (policies.size) throw Error('RUNTIME_DATA_SET_PLAN_BUILD: 请求配置模型缺失')
     const relations = configuredRelations(input.scenarioConfig, new Map(plan.models.map(model => [model.id, model])))
     if (relations && JSON.stringify(relations) !== JSON.stringify(plan.relations)) {
       throw new Error(`RUNTIME_DATA_SET_PLAN_BUILD.resourceRelations: ${input.scenarioId} 发布模型关系与工作场景不一致`)
@@ -780,9 +787,9 @@ export function buildRuntimeDataSetPlan(input: BuildRuntimeDataSetPlanInput): Ru
   const scenarioId = identity(input.scenarioId, 'scenarioId')
   if (input.space['rowid'] !== scenarioId) throw new Error('RUNTIME_DATA_SET_PLAN_BUILD.space: 目标空间身份不匹配')
   const bindings = nativePlanBindings(input.scenarioConfig)
-  const policies = receiptPolicies(input.scenarioConfig)
+  const policies = modelExecutionConfigs(input.scenarioConfig)
   const models = input.models.filter(row => !bindings || bindings.has(text(row['rowid']))).map(planModel)
-    .map(model => policies.has(model.id) ? {...model, crudConfig: {requireOriginalReceipt: true as const}} : model)
+    .map(model => ({...model, ...policies.get(model.id)?.execution}))
   const modelsById = new Map(models.map(model => [model.id, model]))
   const modelFields = input.fields.filter(row => !bindings || bindings.has(text(row['dataModelId'])))
     .map(planModelField).filter((item): item is RuntimeDataSetPlanModelField => item !== null)

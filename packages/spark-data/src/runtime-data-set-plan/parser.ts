@@ -4,6 +4,7 @@
  * 边界：只校验 Plan JSON、身份与引用完整性，不读取模型 rows、权限或文件。
  * AI用途：装配独立 Dataset 前，先用同一解析器确认 schemaVersion、scenarioId、views 与 dependencies。
  */
+import { FormalTableRequestConfig } from '../core/formal-table-request-config'
 import { DataViewFieldCascadeDefinition } from '../strategies/cascade/field-cascade-definition'
 import { DataViewFilter } from '../query/filter/data-view-filter'
 import type { SortField } from '../types'
@@ -66,18 +67,39 @@ function dependency(input: unknown, path: string): RuntimeDataSetPlanDependency 
   })
 }
 
+type PlanExecution = Pick<RuntimeDataSetPlanFile['models'][number], 'api' | 'crudConfig'>
+
+/** 端点由正式表合同校验并复制。嵌套固定参数不能与运行实例共享可变引用。 */
+function freezeOptions(value: unknown): void {
+  if (value === null || typeof value !== 'object') return
+  for (const item of Object.values(value)) freezeOptions(item)
+  Object.freeze(value)
+}
+
+/** 工作定义和独立计划使用相同的正式表校验及规范化规则。 */
+export function planExecutionConfig(value: Readonly<Record<string, unknown>>, path: string): PlanExecution {
+  const {endpoints, timeout} = FormalTableRequestConfig.parse({api:value['api'], crudConfig:value['crudConfig']},path)
+  const policy = value['crudConfig'] === undefined ? {} : object(value['crudConfig'], `${path}.crudConfig`)
+  const crudConfig = Object.freeze({
+    ...(timeout === undefined ? {} : {timeout}),
+    ...(policy['retryCount'] === 0 ? {retryCount: 0 as const} : {}),
+    ...(policy['validateData'] === true ? {validateData: true as const} : {}),
+    ...(policy['requireOriginalReceipt'] === true ? {requireOriginalReceipt: true as const} : {}),
+  })
+  freezeOptions(endpoints)
+  return {
+    ...(Object.keys(endpoints).length ? {api: endpoints} : {}),
+    ...(Object.keys(crudConfig).length ? {crudConfig} : {}),
+  }
+}
+
 function parsePlanModel(input: unknown, path: string): RuntimeDataSetPlanFile['models'][number] {
   const value = object(input, path)
   exactKeys(value, ['id', 'metaName', 'name', 'description', 'sourceType', 'isBusinessMain', 'isBusiness',
-    'outputType', 'filter', 'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType', 'join', 'crud', 'crudConfig'], path)
+    'outputType', 'filter', 'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType', 'join', 'crud', 'api', 'crudConfig'], path)
   const join = object(value['join'], `${path}.join`)
   exactKeys(join, ['joinType', 'foreignKeyFields', 'joinFilter', 'pId'], `${path}.join`)
   const crud = object(value['crud'], `${path}.crud`)
-  if (Object.hasOwn(value, 'crudConfig')) {
-    const policy = object(value['crudConfig'], `${path}.crudConfig`)
-    exactKeys(policy, ['requireOriginalReceipt'], `${path}.crudConfig`)
-    if (policy['requireOriginalReceipt'] !== true) throw Error(`${path}.crudConfig.requireOriginalReceipt 必须是 true`)
-  }
   exactKeys(crud, ['addApi', 'updateApi', 'deleteApi'], `${path}.crud`)
   return Object.freeze({
     id: identity(value['id'], `${path}.id`), metaName: identity(value['metaName'], `${path}.metaName`),
@@ -94,7 +116,7 @@ function parsePlanModel(input: unknown, path: string): RuntimeDataSetPlanFile['m
       foreignKeyFields: text(join['foreignKeyFields'], `${path}.join.foreignKeyFields`),
       joinFilter: text(join['joinFilter'], `${path}.join.joinFilter`), pId: text(join['pId'], `${path}.join.pId`),
     }),
-    ...(Object.hasOwn(value, 'crudConfig') ? {crudConfig: Object.freeze({requireOriginalReceipt: true as const})} : {}),
+    ...planExecutionConfig(value, path),
     crud: Object.freeze({
       addApi: text(crud['addApi'], `${path}.crud.addApi`), updateApi: text(crud['updateApi'], `${path}.crud.updateApi`),
       deleteApi: text(crud['deleteApi'], `${path}.crud.deleteApi`),

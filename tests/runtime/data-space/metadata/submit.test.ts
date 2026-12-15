@@ -1,5 +1,5 @@
 import {describe, expect, it, vi} from 'vitest'
-import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
+import { DataSpaceRuntimeApi, DataSet, buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, parseRuntimeDataSetPlanFile } from '@spark-appworks/spark-data'
 import type { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {ProjectWorkspace} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
@@ -518,4 +518,40 @@ describe('persisted DataTable submission configuration', () => {
       expect(runtime.http.requests).toHaveLength(0)
     } finally {runtime.dataSet.destroy()}
   })
+})
+
+it('uses identical query and update requests from a saved scenario and its published plan', async () => {
+  const source = fixture()
+  const config = {
+    api: {list: {url: '/api/orders/list', headers: {'X-Profile': 'orders'}, params: {scope: [0, false]}},
+      update: {url: '/api/orders/save', params: {revision: 2}}},
+    crudConfig: {timeout: 4600, retryCount: 0, validateData: true, requireOriginalReceipt: true},
+  }
+  const direct = await source.save(config)
+  const plan = parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText({
+    scenarioId: 'SPACE', space: {rowid: 'SPACE', Name: 'Orders'},
+    models: [{rowid: 'MODEL', Name: 'Orders', Type: '数据库表', PrimaryKeyFields: 'id'}],
+    fields: ['id','title'].map(name => ({rowid: name, dataModelId: 'MODEL', type: 'dataModel',
+      Name: name, FieldType: 'string', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0})),
+    relations: [], scenarioConfig: JSON.parse(source.text(config)),
+  }))
+  const published = DataSet.fromJson(compileRuntimeDataSetPlan(plan).metadata)
+  try {
+    const http = new SubmitHttp()
+    const view = published.getView('Orders', 'detail')!
+    view.bindQueryExecutor(new DataSpaceRuntimeApi({http, readScope: () => ({token:'SCOPE',headers:{'X-AppId':'APP'}})}))
+    for (const target of [direct.view, view]) {
+      await target.loadFromServer()
+      await target.editRowById('A', {title:'Changed'})
+      expect((await target.saveChanges()).success).toBe(true)
+    }
+    expect(http.requests).toMatchObject([
+      {url:'/api/orders/list',timeout:4600,headers:{'x-profile':'orders'},params:{scope:[0,false]}},
+      {url:'/api/orders/save',timeout:4600,params:{revision:2}},
+    ])
+    expect(http.requests.map(({url,method,headers,params,timeout})=>({url,method,headers,params,timeout})))
+      .toEqual(direct.http.requests.map(({url,method,headers,params,timeout})=>({url,method,headers,params,timeout})))
+    expect(http.requests[1]?.data).toEqual(direct.http.requests[1]?.data)
+    expect(published.getTable('Orders')?.crudConfig).toEqual(config.crudConfig)
+  } finally {published.destroy(); direct.dataSet.destroy()}
 })

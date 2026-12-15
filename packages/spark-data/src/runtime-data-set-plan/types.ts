@@ -4,7 +4,7 @@
  * 边界：文件只描述数据空间结构，不承载 rows、权限凭据、运行草稿或页面工具文件。
  * AI用途：生成或验证 `{scenarioId}.dataset.json` 时，沿此唯一文件合同读写。
  */
-import type { DataViewFieldCascade, ViewMetadata } from '../types'
+import type { DataViewFieldCascade, HttpEndpoint, ViewMetadata } from '../types'
 
 export const RUNTIME_DATA_SET_PLAN_SCHEMA_VERSION = 1 as const
 export const RUNTIME_DATA_SET_PLAN_RESOURCE_VERSION = 2 as const
@@ -97,8 +97,10 @@ export type RuntimeDataSetPlanModel = Readonly<{
     /** 连接主体 ID。 */
     pId: string
   }>
-  /** 原回执缺失时，同值回读不能确认本次写入。未声明时兼容既有计划。 */
-  crudConfig?: Readonly<{requireOriginalReceipt: true}>
+  /** 正式场景声明的请求端点，独立于后端模型的 CRUD 名称。 */
+  api?: Readonly<Partial<Record<'list' | 'create' | 'update' | 'delete', HttpEndpoint>>>
+  /** 原回执缺失时可要求原请求终态。正式写入不允许自动重试或关闭校验。 */
+  crudConfig?: Readonly<{timeout?: number; retryCount?: 0; validateData?: true; requireOriginalReceipt?: true}>
   /** 后端 CRUD API 名称。 */
   crud: Readonly<{
     /** 新增 API。 */

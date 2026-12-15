@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 525 批（03-04-05-02，本地）。[核验结果](../../packages/spark-component/src/page/actions/action-data.ts#L929)分别说明原提交已核验、其他修改待保存或后续处理失败。[双视图](../../tests/runtime/page/save-dataset-recovery.test.ts#L596)核验不写另一视图的编辑或暂存，不续办，下一次明确保存才写入。[后续失败](../../tests/runtime/page/save-dataset-recovery.test.ts#L621)保留原确认，无重复写入。
+
 2026-12-15 第 524 批（03-04-05-02，本地）。[页面保存](../../packages/spark-component/src/page/actions/action-data.ts#L936)在派发前记录核验状态。原提交经核验成功时默认说明未重复提交，保留自定义文案。[异键回执后的两种回读](../../tests/runtime/page/save-dataset-recovery.test.ts#L566)只在原键确认后续办，其他键仍待核验并保留草稿。两种模拟服务场景各仅一次保存。
 
 2026-12-15 第 523 批（03-04-05-02，本地）。[新增提示](../../packages/spark-component/src/page/actions/action-data.ts#L240)按待新增状态区分暂存和保存，保留显式文案。[显式主键贯通](../../tests/runtime/data-view/append-action-cases.ts#L138)从页面动作进入查询视图，暂存零保存请求，模拟回执异键时保留原草稿，按原键恢复后累计仅一次保存。

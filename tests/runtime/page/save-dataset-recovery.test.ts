@@ -592,3 +592,40 @@ it.each(['original','other'])('verifies a changed create receipt through the pag
     }
   } finally {ds.destroy();f.dispose()}
 })
+
+it.each(['editing','staged'])('keeps a selected sibling %s draft separate from read-only verification', async state => {
+  const f = await fixture()
+  try {
+    const other = f.dataSet.getView('DataViewDefinition','other')!
+    await other.refresh()
+    await f.loseFirstSave()
+    const id = f.key('two')
+    other.updateEditingValue(id,'pageSize',74)
+    if (state === 'staged') await other.applyEditingRows([id])
+    const action = {...f.desc,views:[{tableName:'DataViewDefinition',viewId:'other',ids:[id]},
+      {tableName:'DataViewDefinition',ids:[f.key('one')]}]}
+    await f.saveAndContinue(action)
+    expect(f.writes).toHaveLength(1)
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    expect(f.read().tables.Parents.views.two.pageSize).toBe(20)
+    expect(other.hasEditingChanges(id) || other.dirtyTracking.hasPendingChanges(id)).toBe(true)
+    expect(f.messages).toEqual([{type:'warning',message:'本次只核验了原提交，新修改仍待保存'}])
+    await f.saveAndContinue(action)
+    expect(f.writes).toHaveLength(2)
+    expect(f.read().tables.Parents.views.one.pageSize).toBe(43)
+    expect(f.read().tables.Parents.views.two.pageSize).toBe(74)
+    expect(f.messages.slice(1).map(item=>item.message)).toEqual(['全部保存成功','confirmed-only'])
+  } finally {f.dispose()}
+})
+
+it('reports a completion failure after verification without claiming a new write', async () => {
+  const f = await fixture()
+  try {
+    await f.loseFirstSave()
+    f.dataSet.setSaveCompletionHandler(() => {throw new Error('Plan unavailable')})
+    await f.saveAndContinue()
+    expect(f.writes).toHaveLength(1)
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    expect(f.messages).toEqual([{type:'warning',message:'已核验原提交，后续处理失败：Plan unavailable'}])
+  } finally {f.dispose()}
+})

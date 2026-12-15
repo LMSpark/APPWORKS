@@ -926,11 +926,11 @@ export async function executeSaveDataSet(
       return false
     }
     if (receipt.followUpError) {
-      notifier.notify('warning', `本轮保存已确认，后续处理失败：${receipt.followUpError.message}`)
+      notifier.notify('warning', `${recovering ? '已核验原提交' : '本轮保存已确认'}，后续处理失败：${receipt.followUpError.message}`)
       return false
     }
     if (hasRemainingChanges) {
-      notifier.notify('warning', '本轮保存已确认，目标范围仍有修改待保存')
+      notifier.notify('warning', recovering ? '本次只核验了原提交，新修改仍待保存' : '本轮保存已确认，目标范围仍有修改待保存')
       return false
     }
     notifier.notify('success', desc.successMessage ?? (recovering ? '已核验原提交，本次未重复提交' : result.message ?? '保存成功'))

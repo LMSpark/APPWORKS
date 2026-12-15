@@ -79,7 +79,7 @@ export function registerAssignmentCases({
           resolveView: key => key === base.dataViewKey ? view : null}, {scope: {row}})
         expect(confirm).toHaveBeenCalledOnce()
         expect(remove.mock.calls).toEqual(!replace && action === 'delete' ? [['K']] : [])
-        expect(edit.mock.calls).toEqual(!replace && action === 'patch' ? [['K', {assignee: 'Assigned'}]] : [])
+        expect(edit.mock.calls).toEqual(!replace && action === 'patch' ? [['K', {assignee: 'Assigned'}, expect.any(Function)]] : [])
         expect(move.mock.calls).toEqual(!replace && action.startsWith('move')
           ? [['K', action === 'move' ? null : 'Ticket', undefined]] : [])
         expect(vi.mocked(service.showMessage).mock.calls.some(([message]) => message === 'continued')).toBe(!replace)
@@ -128,5 +128,44 @@ export function registerAssignmentCases({
         if (mode.endsWith('after') || mode === 'parent failure') expect(messages).toEqual([])
         if (mode === 'stable failure') expect(messages).toEqual([expect.stringContaining('late failure')])
       } finally {dataSet.destroy()}
+    })
+
+  it.each(['static', 'prompt'].flatMap(input =>
+    ['stable', 'stable failure', 'current', 'scope', 'view', 'scope failure', 'view failure'].map(change => ({input, change}))))(
+    'keeps $input feedback on the original patch target ($change)', async ({input, change}) => {
+      const local = await open(['assignee'])
+      const other = await open(['assignee'])
+      const {view, dataSet} = local
+      try {
+        const row: DataRow = {}
+        const bind = (source: DataRow) => syncReactiveRow(row, source, {sourceRow: source})
+        bind(view.rows[0]!)
+        view.setCurrentRowById('K')
+        let active = view
+        const service = createPageService({showPrompt: vi.fn(async () => 'Assigned')})
+        const original = view.editRowById.bind(view)
+        const edit = vi.spyOn(view, 'editRowById').mockImplementation(async (...args) => {
+          const failed = change.endsWith('failure')
+          const result = failed ? false : await original(...args)
+          if (change.startsWith('scope')) bind(other.view.rows[0]!)
+          if (change.startsWith('view')) active = other.view
+          if (change === 'current') view.setCurrentRow(null)
+          if (failed) throw Error('assignment rejected')
+          return result
+        })
+        await executeActionDescriptor({action: 'patch', target: change === 'current' ? 'current' : 'scope',
+          dataViewKey: 'SCENE@Tickets@default', successMessage: 'assigned',
+          ...(input === 'prompt' ? {prompt: {field: 'assignee'}} : {patch: {assignee: 'Assigned'}}),
+          then: {action: 'show-message', message: 'continued'}},
+        {getDataSet: () => dataSet, getPageService: () => service, getRouter: () => null, resolveView: () => active},
+        {scope: {row}})
+        expect(edit).toHaveBeenCalledOnce()
+        expect(view.rows[0]?.['assignee']).toBe(change.endsWith('failure') ? 'Original' : 'Assigned')
+        expect(other.view.rows[0]?.['assignee']).toBe('Original')
+        const messages = vi.mocked(service.showMessage).mock.calls.map(([message]) => message)
+        if (change === 'stable') expect(messages).toEqual(['assigned', 'continued'])
+        else if (change === 'stable failure') expect(messages).toEqual([expect.stringContaining('assignment rejected')])
+        else expect(messages).toEqual([])
+      } finally {local.dataSet.destroy(); other.dataSet.destroy()}
     })
 }

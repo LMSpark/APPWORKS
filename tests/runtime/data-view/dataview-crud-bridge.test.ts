@@ -367,7 +367,7 @@ describe('DataView CRUD bridge', () => {
     await executeActionDescriptor(desc, createActionContext(dataSet, pageService), { scope })
     await flushAsync()
 
-    expect(editRowSpy).toHaveBeenCalledWith(1, { name: 'Bob' })
+    expect(editRowSpy).toHaveBeenCalledWith(1, { name: 'Bob' }, expect.any(Function))
     expect(updateRowSpy).not.toHaveBeenCalled()
   })
 

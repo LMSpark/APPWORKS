@@ -18,6 +18,7 @@
  * - UI 消息通过 `ActionNotifier` 统一发送，`silent=true` 时自动吞掉成功/警告消息
  * - `confirmIfNeeded` 实现统一确认弹窗，`confirmMessage=''` 表示有意跳过确认
  */
+import {dispatchSinglePatch, type PatchDispatch} from './patch-dispatch'
 import {moveForOriginalTarget} from './move-dispatch'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
@@ -63,16 +64,15 @@ type AppendOperation = {
   idField: string
   desc: AppendRowAction
   live: () => boolean
-  notifier: ActionNotifier}
+  notifier: ActionNotifier
+}
 
-type UpdateOperation = {
-  view: DataView
-  id: string | number
-  patch: Partial<DataRow>
-  decorator: ActionUiDecorator
+/** 仅在原目标仍有效时报告结果。 */
+type UpdateOperation = PatchDispatch & {
   notifier: ActionNotifier
   successFallback: string
-  failureFallback: string}
+  failureFallback: string
+}
 
 /** 当目标行为空时的标准警告文案（区分 selected 批量和单行场景）。 */
 function targetEmptyFallback(target: ActionRowTarget): string {
@@ -512,7 +512,7 @@ export async function executePatch(
     if (result === null) return false
     check()
     return doUpdate({
-      view,
+      view, ctx, scope, row,
       id,
       patch: { [desc.prompt.field]: result },
       decorator: desc,
@@ -564,7 +564,7 @@ export async function executePatch(
     return false
   }
   return doUpdate({
-    view,
+    view, ctx, scope, row,
     id,
     patch,
     decorator: desc,
@@ -574,10 +574,10 @@ export async function executePatch(
   })
 }
 
-/** doUpdate 内部实现：调用 editRowById 并统一处理成功/失败消息。 */
 async function doUpdate(operation: UpdateOperation): Promise<boolean> {
-  const { view, id, patch, decorator, notifier, successFallback, failureFallback } = operation
-  const result = await view.editRowById(id, patch)
+  const { decorator, notifier, successFallback, failureFallback } = operation
+  const result = await dispatchSinglePatch(operation)
+  if (result === undefined) return false
   if (isCrudSuccess(result)) {
     notifier.notify('success', decorator.successMessage ?? successFallback)
     return true

@@ -860,9 +860,9 @@ export async function executeSaveDataSet(
     if (scopeChanged || dataSet.destroyed || ctx.isCurrent?.() === false) return false
     for (const view of originalViews) {
       if (view.destroyed || dataSet.getView(view.tableName, view.viewId) !== view) return false
+      try {view.dataSet?.formalQueryGuard?.()} catch {return false}
     }
-    try {return ctx.getDataSet(scenarioId) === dataSet}
-    catch {return false}
+    try {return ctx.getDataSet(scenarioId) === dataSet} catch {return false}
   }
   for (const view of originalViews) view.events.on('configChanged', invalidateScope)
   let result

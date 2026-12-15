@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 526 批（03-04-05-02-05，本地）。[保存反馈](../../packages/spark-component/src/page/actions/action-data.ts#L863)复核[宿主调用](../../packages/spark-app/src/router/page-runtime-pool.ts#L714)。[五项模拟对照](../../tests/runtime/page/save-dataset-recovery.test.ts#L633)覆盖请求发出后切企业、丢回执、切回、仅调用失效及持续有效。每次仅向原企业发一次保存，失效页面不提示、不续办，原数据集保留批次。仅调用失效仍接纳有效回执。要求原请求终态时，[同值回读](../../tests/runtime/page/save-dataset-recovery.test.ts#L512)只能诊断，[通用接口](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L685)仍待核验。服务方须提供按原企业、原请求查终态与去重合同，复验原方独立重开、原键实际改项、真实接收方消费与另一企业同键未变后方可签收。
+
 2026-12-15 第 525 批（03-04-05-02，本地）。[核验结果](../../packages/spark-component/src/page/actions/action-data.ts#L929)分别说明原提交已核验、其他修改待保存或后续处理失败。[双视图](../../tests/runtime/page/save-dataset-recovery.test.ts#L596)核验不写另一视图的编辑或暂存，不续办，下一次明确保存才写入。[后续失败](../../tests/runtime/page/save-dataset-recovery.test.ts#L621)保留原确认，无重复写入。
 
 2026-12-15 第 524 批（03-04-05-02，本地）。[页面保存](../../packages/spark-component/src/page/actions/action-data.ts#L936)在派发前记录核验状态。原提交经核验成功时默认说明未重复提交，保留自定义文案。[异键回执后的两种回读](../../tests/runtime/page/save-dataset-recovery.test.ts#L566)只在原键确认后续办，其他键仍待核验并保留草稿。两种模拟服务场景各仅一次保存。

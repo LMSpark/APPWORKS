@@ -629,3 +629,37 @@ it('reports a completion failure after verification without claiming a new write
     expect(f.messages).toEqual([{type:'warning',message:'已核验原提交，后续处理失败：Plan unavailable'}])
   } finally {f.dispose()}
 })
+
+it.each(['receipt','unknown','return','retired','active'])('isolates feedback when the enterprise changes during a save: %s', async mode => {
+  const http = new DataSpaceFixtureHttpClient(), {ds,view,api} = connectedView(http)
+  const f = await fixture()
+  const session = api.session.get()!
+  let generation = 0
+  ds.bindFormalQueryGuard(() => {if (generation !== 0) throw Error('retired generation')})
+  const ctx = {...f.ctx,getDataSet:(id:string)=>id==='FORM-1'?ds:null}
+  let release = () => {}
+  http.saveGate = new Promise<void>(resolve => {release = resolve})
+  try {
+    ds.tables['Payroll']!.crudConfig = {requireOriginalReceipt:true}
+    await view.loadFromServer()
+    view.updateEditingValue('ROW-1','salary',120)
+    if (mode === 'unknown') http.saveError = Error('lost receipt')
+    const action = executeActionDescriptor({action:'save-dataset',scenarioId:'FORM-1',
+      views:[{tableName:'Payroll',viewId:'list'}],then:{action:'show-message',message:'continued'}},ctx)
+    await vi.waitFor(() => expect(http.saveRequests).toHaveLength(1))
+    if (mode !== 'active') generation++
+    if (mode !== 'retired' && mode !== 'active') {
+      api.session.save({...session,identity:{...session.identity,enterpriseId:'B',enterpriseShortName:'second'},
+        enterprise:{...session.enterprise,id:'B',shortName:'second',name:'B',code:'B',shortCode:'B'}})
+      if (mode === 'return') api.session.save(session)
+    }
+    release()
+    await action
+    expect(http.saveRequests).toHaveLength(1)
+    expect(http.saveRequests[0]?.headers).toMatchObject({'tenant-id':'test'})
+    expect(ds.saveJournal.batchId).toBeTruthy()
+    expect(view.hasUnconfirmedSave).toBe(mode !== 'retired' && mode !== 'active')
+    if (mode === 'active') expect(f.messages.at(-1)?.message).toBe('continued')
+    else expect(f.messages).toEqual([])
+  } finally {release();ds.destroy();f.dispose()}
+})

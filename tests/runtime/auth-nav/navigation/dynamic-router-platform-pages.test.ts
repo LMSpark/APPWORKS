@@ -982,3 +982,30 @@ it('leaves the initial URL to Vue Router when public root exists during first re
   expect(router.currentRoute.value.fullPath).toBe('/login?source=direct#login')
   expect(router.currentRoute.value.meta['nodeId']).toBe('login')
 })
+
+it.each([
+  ['/shared?view=one', '', false],
+  ['/shared?view=one&key=K', '', false],
+  ['/shared?view=one', '&__sparkNavigationId=view-one', true],
+  ['/shared?view=two', '', true],
+] as const)('rechecks refreshed owners for %s with marker %s', async (path, marker, retained) => {
+  const router = createRouter({ history: createMemoryHistory(), routes: [] })
+  let navigation: RuntimeNavigation = { id: 'root', projectId: 'APP', title: 'App', childPlacement: 'header', items: [
+    { id: 'view-one', title: 'One', itemKind: 'system-page', path: '/shared?view=one', tool: { projectId: 'APP', pageId: 'one' } },
+  ] }
+  const dynamic = createDynamicRouter({ router, pageComponent: DummyPage,
+    loadNavigation: async () => navigation, applicationPathPrefix: '/apps/:projectId',
+    componentMap: { '/shared': DummyPage } })
+  await dynamic.registerRoutes()
+  await router.push(`/apps/APP/shared?view=one&key=K${marker}`)
+  const current = router.currentRoute.value
+  const snapshot = { ...current, meta: { ...current.meta } }
+  const original = dynamic.getSystemPageInstance(current)
+  expect(original).toBeDefined()
+  navigation = { ...navigation, items: [...navigation.items,
+    { id: 'view-two', title: 'Two', itemKind: 'system-page', path, tool: { projectId: 'APP', pageId: 'two' } },
+  ] }
+  await dynamic.refreshRoutes()
+  expect(router.currentRoute.value.meta['nodeId']).toBe(retained ? 'view-one' : undefined)
+  expect(Boolean(dynamic.getSystemPageInstance(snapshot))).toBe(retained)
+})

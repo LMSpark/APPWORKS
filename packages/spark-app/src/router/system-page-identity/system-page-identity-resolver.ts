@@ -200,11 +200,8 @@ export class SystemPageIdentityResolver {
       const nodeId = current.meta['nodeId']
       if (typeof scope === 'string' && typeof path === 'string' && typeof nodeId === 'string') {
         const previous = previousOwners.find(owner => owner.scope === scope && owner.path === path && owner.nodeId === nodeId)
-        const selected = owners.filter(owner => owner.scope === scope && owner.path === path && owner.nodeId === nodeId
-          && (owner.scope !== 'application' || owner.projectId === undefined || current.params['projectId'] === owner.projectId))
-        const candidate = selected.length === 1 ? selected[0] : undefined
-        const owner = candidate && previous && sameOwnerBinding(previous, candidate)
-          && explicitQueryMatches(candidate, current.query) ? candidate : null
+        const candidate = this.#resolveExisting(current)
+        const owner = candidate && previous && sameOwnerBinding(previous, candidate) ? candidate : null
         applyResolvedOwner(current, owner ? { owner, error: null } : { owner: null, error: '原页面身份已失效，请从导航菜单重新选择。' })
       } else {
         applyResolvedOwner(current, { owner: null, error: '原页面身份已失效，请从导航菜单重新选择。' })
@@ -225,16 +222,18 @@ export class SystemPageIdentityResolver {
     const nodeId = route.meta['nodeId']
     if (typeof scope !== 'string' || typeof path !== 'string' || typeof nodeId !== 'string') return undefined
     if (scope !== 'public' && !this.#isProtectedNavigationCurrent()) return undefined
-    const marker = route.query[SYSTEM_PAGE_NAVIGATION_ID_QUERY]
-    if (marker !== undefined && marker !== nodeId) return undefined
-    const matching = this.#owners.filter(owner => (
-      owner.scope === scope && owner.path === path && owner.nodeId === nodeId
+    const owner = this.#resolveExisting(route)
+    return owner ? this.#pool.get(route, owner) : undefined
+  }
+
+  /** 导航刷新可能新增同路径候选。只有当前参数仍唯一指向原节点才可继续使用。 */
+  #resolveExisting(route: RouteLocationNormalizedLoaded): SystemPageIdentityOwner | undefined {
+    const candidates = this.#owners.filter(owner => (
+      owner.scope === route.meta['systemPageIdentityScope'] && owner.path === route.meta['systemPageIdentityPath']
       && (owner.scope !== 'application' || owner.projectId === undefined || route.params['projectId'] === owner.projectId)
-      && explicitQueryMatches(owner, route.query)
     ))
-    if (matching.length !== 1) return undefined
-    const owner = matching[0]
-    return owner === undefined ? undefined : this.#pool.get(route, owner)
+    const { owner } = resolveOwner(candidates, route.query)
+    return owner && owner.nodeId === route.meta['nodeId'] ? owner : undefined
   }
 
   getInstanceById(instanceId: string): SystemPageInstance | undefined {

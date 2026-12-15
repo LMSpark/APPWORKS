@@ -16,8 +16,8 @@ export function componentVersionMatches(node: SparkNode, registered: unknown): b
   return typeof required === 'string' && required.length > 0 && required.trim() === required && required === registered
 }
 
-/** 捕获本次交付的静态组件要求。每次新写入前调用返回的检查器，不参与原回执恢复。 */
-export function captureComponentVersionCheck(nodes: readonly SparkNode[], registry: ComponentRegistry = getGlobalRegistry()): () => void {
+/** 显式 null 表示宿主未提供登记，锁版节点不可发布。每次新写入前调用返回的检查器，不参与原回执恢复。 */
+export function captureComponentVersionCheck(nodes: readonly SparkNode[], registry: ComponentRegistry | null = getGlobalRegistry()): () => void {
   const pinned: SparkNode[] = []
   const visited = new Set<object>()
   function visit(value: unknown): void {
@@ -49,7 +49,7 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
   nodes.forEach(visit)
   return () => {
     for (const node of pinned) {
-      if (!componentVersionMatches(node, registry.get(node.type)?.meta?.['componentVersion'])) {
+      if (!componentVersionMatches(node, registry?.get(node.type)?.meta?.['componentVersion'])) {
         throw Error(`组件版本不匹配，无法发布 ${node.type}`)
       }
     }

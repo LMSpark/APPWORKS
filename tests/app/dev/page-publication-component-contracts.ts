@@ -3,13 +3,13 @@ import { defineComponent, h } from 'vue'
 import { mount } from '@vue/test-utils'
 import { usePageDesign } from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { createDevStateWithConfigPages, ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
-import { Spark } from '@spark-appworks/spark-component'
+import { Spark, type ComponentRegistry } from '@spark-appworks/spark-component'
 import {
   fixtureText, savedVersions, httpGet, httpPut, selectPreviewNode, scenarioCreateCalls, configurePublicationSources, designVersions, scenarioVersions, designWorking, beforePublicationVersionRead,
 } from './use-dev-state-page-data-history.fixtures'
 
 /** Reuse the designer suite's mounted page and publication owners. */
-type OpenPublication = (rule: string) => Promise<{
+type OpenPublication = (rule: string, script?: string, registry?: ComponentRegistry | null) => Promise<{
   page: { actions: { readonly value: { saveDelivery(): void } } }
   state: ReturnType<typeof createDevStateWithConfigPages>
   wrapper: { unmount(): void }
@@ -79,6 +79,38 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
     expect(status()).toContain('JSON_OPTION_VIEW: 选项必须使用完整数据视图键')
     expect([designVersions.size,scenarioVersions.size,designWorking.size,save.mock.calls.length]).toEqual([0,0,0,0])
    } finally {wrapper.unmount()}
+  })
+
+  it.each(['compatible', 'incompatible', 'absent', 'changed'])('checks the host registry when %s', async mode => {
+    configurePublicationSources('Dataset Plan')
+    const type = 'host-publication-fixture'
+    const global = Spark.getRegistry()
+    const local = Spark.createRegistry()
+    const rule = JSON.stringify([{type, props: {requiredComponentVersion: '1'}}])
+    const {page, state, save, wrapper} = await openPublication(rule, '', mode === 'absent' ? null : local)
+    try {
+      global.register(type, {}, {componentVersion: mode === 'compatible' ? '2' : '1'})
+      local.register(type, {}, {componentVersion: mode === 'incompatible' ? '2' : '1'})
+      if (mode === 'changed') beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'rule.json') local.unregister(type)
+      })
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      if (mode === 'compatible') {
+        expect(status()).toContain('发布指针已一次切换并读回')
+        expect(save).toHaveBeenCalledTimes(1)
+      } else {
+        expect(status()).toContain('组件版本不匹配')
+        expect(save).not.toHaveBeenCalled()
+        if (mode === 'changed') expect(designVersions.size).toBeGreaterThan(0)
+        else expect([designVersions.size, scenarioVersions.size, designWorking.size]).toEqual([0, 0, 0])
+      }
+    } finally {
+      beforePublicationVersionRead.mockReset()
+      global.unregister(type)
+      wrapper.unmount()
+    }
   })
 
   it('keeps confirmed snapshots but stops the pointer after a registered version changes', async () => {

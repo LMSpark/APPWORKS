@@ -1,5 +1,6 @@
 import {shallowMount, mount, flushPromises} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
+import {Spark, SPARK_REGISTRY_KEY, type ComponentRegistry} from '@spark-appworks/spark-component'
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -36,7 +37,7 @@ describe('tool and shared scenario editing owners',()=>{
    planModelBindings.clear()
   })
 
-  async function openPublication(rule: string, script = '') {
+  async function openPublication(rule: string, script = '', registry: ComponentRegistry | null = Spark.getRegistry()) {
    httpGet.mockImplementation(async (url: string) => ({content: url.startsWith('scenario:')
     ? fixtureText(20).replaceAll('"scene"', JSON.stringify(url.slice('scenario:'.length)))
     : url.endsWith('/rule.json') ? rule : url.endsWith('/script.js') ? script : ''}))
@@ -50,7 +51,8 @@ describe('tool and shared scenario editing owners',()=>{
    const owner = state.blueprintWorkspaceDataView.value!
    const save = vi.spyOn(owner, 'saveSelectedNode')
    let page!: ReturnType<typeof usePageDesign>
-   const wrapper = mount(defineComponent({setup() {page = usePageDesign(state); return () => h('div')}}))
+   const wrapper = mount(defineComponent({setup() {page = usePageDesign(state); return () => h('div')}}),
+     {global: {provide: registry ? {[SPARK_REGISTRY_KEY]: registry} : {}}})
    return {page, state, save, wrapper}
   }
 

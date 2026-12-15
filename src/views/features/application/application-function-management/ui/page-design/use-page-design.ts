@@ -6,12 +6,12 @@
  * AI用途：调整页面设计动作或交付发布 saga 时定位本模块。
  */
 import { comparePageAiPublication } from '../blueprint-state/page-ai-publication-comparison'
-import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { computed, inject, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
 import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
  type DataSet, type DataTable, type DataView } from '@spark-appworks/spark-data'
 import * as ProjectModel from '@spark-appworks/spark-project-model'
-import { captureComponentVersionCheck, validatePageScriptSyntax } from '@spark-appworks/spark-component'
+import { captureComponentVersionCheck, SPARK_REGISTRY_KEY, validatePageScriptSyntax } from '@spark-appworks/spark-component'
 import { toErrorMessage } from '@spark-appworks/spark-utils'
 import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
 import { buildConfigPageNavigationPath, readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
@@ -47,6 +47,7 @@ export type DevPreviewRequest = Readonly<{
 
 export function usePageDesign(state: DevState) {
   const navigation = useNav()
+  const componentRegistry = inject(SPARK_REGISTRY_KEY, undefined) ?? null
   const previewGuards = new Set<() => boolean>()
   const hasPendingPreview = (): boolean => [...previewGuards].some(guard => guard())
   function registerPreviewGuard(guard: () => boolean): () => void {
@@ -552,7 +553,7 @@ export function usePageDesign(state: DevState) {
       const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
         && !originalModelBindings && Object.keys(intent.snapshots).length === 0
       const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
-      const assertComponentVersions = captureComponentVersionCheck(tool.rule.children)
+      const assertComponentVersions = captureComponentVersionCheck(tool.rule.children, componentRegistry)
       const assertNewPublicationReady = () => {
         review.assertCurrent()
         assertComponentVersions()

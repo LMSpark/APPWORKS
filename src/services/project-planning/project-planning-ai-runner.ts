@@ -99,6 +99,8 @@ export type ProjectPlanningAiRunResult = Readonly<{
   blueprintDirty: boolean
   /** 是否已成功保存项目蓝图变更。 */
   savedBlueprint: boolean
+  /** 仅核对本次已回读蓝图的工作区来源，不授予页面发布或数据权限。 */
+  matchesConfirmedPlan?: (project: ProjectBlueprint, nodeId: string) => boolean
 }>
 
 export async function runProjectPlanningAiSession(
@@ -167,6 +169,7 @@ export async function runProjectPlanningAiSession(
     }
   }
   let dataViewBlueprintSaved: boolean | undefined
+  let confirmedPlan: ProjectPlanningAiRunResult['matchesConfirmedPlan']
   let dataViewCompletionSnapshot: Readonly<{
     projectId: string
     result: ReturnType<ProjectBlueprint['completeProjectPlanning']>
@@ -202,6 +205,7 @@ export async function runProjectPlanningAiSession(
       if (completionProjectId !== projectId) throw new Error('项目策划 DataView completion snapshot 项目身份不匹配')
       dataViewCompletionSnapshot = { projectId: completionProjectId, result }
       dataViewBlueprintSaved = true
+      if (result.ok && commandState.candidateId) confirmedPlan = captureConfirmedPlan(project)
     },
     tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
@@ -308,6 +312,7 @@ export async function runProjectPlanningAiSession(
     input: planningInput,
     blueprintDirty,
     savedBlueprint: deliveryResult.status === 'saved',
+    ...(deliveryResult.status === 'saved' && confirmedPlan ? { matchesConfirmedPlan: untilBlueprintChange(project, confirmedPlan) } : {}),
   }
 }
 
@@ -399,4 +404,34 @@ function matchesPlanningNodes(
     for (const child of node.children ?? []) nodes.push(child)
   }
   return pending.size === 0
+}
+
+/** 在正式回读装入编辑器时固定策划依据。之后切换页面可复用，替换同名节点则失效。 */
+function captureConfirmedPlan(project: ProjectBlueprint) {
+  const material = project.readProjectPlanningInput()
+  const nodes = project.flatRows.map(node => {
+    const { id, pid, kind, name, title, path, version, description, planningAttachmentRef } = node
+    const scenarioId = node.toNodeData().dataSpace?.scenarioId
+    return () => project.findNodeById(id) === node && node.pid === pid && node.kind === kind &&
+      node.name === name && node.title === title && node.path === path && node.version === version &&
+      node.description === description && node.planningAttachmentRef === planningAttachmentRef &&
+      node.toNodeData().dataSpace?.scenarioId === scenarioId
+  })
+  return (current: ProjectBlueprint, nodeId: string): boolean => {
+    if (current !== project || current.blueprintDirty || !current.findNodeById(nodeId)) return false
+    const input = current.readProjectPlanningInput()
+    return input.requirement === material.requirement && input.planningAttachmentRef === material.planningAttachmentRef &&
+      current.flatRows.length === nodes.length && nodes.every(matches => matches())
+  }
+}
+
+/** 同 ID 重载会复用节点对象。保存结束后首次蓝图变更即卸下来源，普通页面切换保留。 */
+function untilBlueprintChange(project: ProjectBlueprint, matches: NonNullable<ProjectPlanningAiRunResult['matchesConfirmedPlan']>) {
+  let active = true
+  const release = project.subscribe(event => {
+    if (event.type !== 'blueprint.changed') return
+    active = false
+    release()
+  })
+  return (current: ProjectBlueprint, nodeId: string) => active && matches(current, nodeId)
 }

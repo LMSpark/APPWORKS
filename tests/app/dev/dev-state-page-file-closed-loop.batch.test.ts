@@ -32,7 +32,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按�
     pageFiles.files.set('demo/rule.json', '[]')
     pageFiles.files.set('demo/script.js', 'original')
     pageFiles.files.set('demo/style.css', 'baseline')
-    await ensureDevStateActivePageLoaded(state)
+    await preparePlanningReview(state, mode)
     const page = state.project.getActivePage()!
     const source = (modelId: string) => JSON.stringify({scenarioId:'OTHER', tables:{
       Internal:{modelBinding:{modelId, modelName:'Orders'}, views:{default:{}}},
@@ -55,7 +55,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按�
       expect(page.getFileText('rule.json')).toBe('[]')
       if (mode === 'unused' || mode === 'stable') {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
-        expectPlanningEvidence(state.pageAiReview.value[0]!.planningText)
+        expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
         state.pageAiReview.value[0]!.decide('accept')
         expect(page.getFileText('rule.json')).toBe(text)
       } else {
@@ -376,10 +376,33 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
   } finally { scope.stop() }
 })
 
-function expectPlanningEvidence(text: string) {
+function expectPlanningEvidence(text: string, mode: string) {
+  for (const id of ['plan-request', 'plan-candidate', 'plan-definition']) {
+    expect(text.includes(id)).toBe(mode === 'stable')
+  }
   expect(text).toContain('工单页面')
   expect(text).toContain('项目需求')
   expect(text).toContain('project-v2.docx')
   expect(text).toContain('orders-v1.docx')
   expect(text).toContain('附件正文版本未核验')
+}
+
+async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode: string) {
+  await ensureDevStateActivePageLoaded(state)
+  if (mode !== 'stable' && mode !== 'unused') return
+  const runner = await import('@/services/project-planning/project-planning-ai-runner')
+  const { buildProjectPlanningAgentInput } = await import('@/services/project-planning/project-planning-agent-workflow-binding')
+  const run = vi.spyOn(runner, 'runProjectPlanningAiSession').mockImplementation(async command => ({
+    input: buildProjectPlanningAgentInput(command.editor.project, command),
+    requestId: 'plan-request', candidateId: 'plan-candidate',
+    definitionSource: { directoryKey: 'planning', workflowId: 'plan', designId: 'plan', designSchema: 1, sha256: 'plan-definition' },
+    savedBlueprint: true, sawToolCall: true, blueprintDirty: false,
+    matchesConfirmedPlan: (project, id) => mode === 'stable' && project === command.editor.project && id === 'demo-node',
+  }))
+  try {
+    state.openProjectPlanningDocumentImportDialog()
+    await state.runProjectPlanningDocumentImportAi()
+    expect(run).toHaveBeenCalledOnce()
+    expect(state.planningFeedback.value?.type, state.planningFeedback.value?.text).toBe('success')
+  } finally { run.mockRestore() }
 }

@@ -84,6 +84,10 @@ type PageFileReview = Readonly<{
 
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let disposed = false
+  let readPlanSource: ((nodeId: string) => string | undefined) | undefined
+  watch([options.currentEditor, options.currentScopeKey, () => options.ownerSession.generation], () => {
+    readPlanSource = undefined
+  }, { flush: 'sync' })
   type Digest = Awaited<ReturnType<typeof digestPageAiDecision>>
   const decisions = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, Map<string, Promise<Digest | undefined>>>()
   function decisionKey(nodeId: string, pageId: string, name: ProjectBlueprintDomain.PageToolFileName) {
@@ -259,7 +263,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       // 只记原入口已加载的配置，不发起加载。生成期间换绑再撤销也不能冒用原修订。
       const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
       const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
-      const planningText = [origin.reviewSource, effectiveDescription].join('\n\n')
+      const planSource = readPlanSource?.(summary.nodeId)
+      const planningText = [planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
       const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
       const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
       const unavailable = new Map<string, unknown>()
@@ -377,6 +382,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               if (decision !== 'reject' && isRequestCurrent && !isRequestCurrent()) {
                 options.addStatus('需求已变化，请核对本次需求原文，拒绝旧候选后重新生成', 'warning')
                 return
+              }
+              if (decision !== 'reject' && planSource && readPlanSource?.(nodeId) !== planSource) {
+                throw new Error('原蓝图候选来源已失效，请重新生成页面')
               }
               if (decision !== 'reject') result.assertReviewTarget(name, decision)
               const current = page.getFileText(name)
@@ -638,6 +646,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         reportResult('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
         return
       }
+      const matches = result.matchesConfirmedPlan
+      const source = result.candidateId && matches
+        ? `本工作区已回读蓝图 · 应用 ${project.projectId} · 请求 ${result.requestId} · 候选 ${result.candidateId} · ${describeWorkflowSource(result.definitionSource)}`
+        : undefined
+      readPlanSource = source && matches ? nodeId =>
+        options.currentEditor.value === workspace && options.currentScopeKey() === scope &&
+        options.ownerSession.generation === ownerGeneration && matches(workspace.project, nodeId) ? source : undefined
+        : undefined
       reportResult('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
     } catch (error) {

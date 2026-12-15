@@ -413,6 +413,13 @@ describe('runProjectPlanningAiSession', () => {
         expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
       }
       expect(editor.project.blueprintTree.children[0]?.capability).toMatchObject({ name, description })
+      const matches = result.matchesConfirmedPlan
+      editor.project.selectNode(node.nodeId)
+      expect(matches?.(editor.project, node.nodeId)).toBe(true)
+      expect(matches?.(editor.project, 'missing')).toBe(false)
+      const replacement = editor.project.blueprintTree
+      editor.project.replaceBlueprintTree(replacement)
+      expect(matches?.(editor.project, node.nodeId)).toBe(false)
     } else {
       await expect(run).rejects.toMatchObject({
         __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },

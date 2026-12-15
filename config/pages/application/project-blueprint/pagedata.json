@@ -2,6 +2,7 @@
   "scenarioId": "7AB874097A1E8711A42FD845939A6E05",
   "tables": {
     "Base_NavigationInfo": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelId": "7AB874097A1E8711A42FD845939A6E05p000",
         "modelName": "Base_NavigationInfo"
@@ -110,6 +111,7 @@
       }
     },
     "Base_Navigation_Desc_Version": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelId": "7AB874097A1E8711A42FD845939A6E05p007",
         "modelName": "Base_Navigation_Desc_Version"
@@ -121,6 +123,7 @@
       }
     },
     "Base_Navigation_DataRelation": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {
         "modelId": "6ab982ff-afa3-4d06-99ef-1c500b7587c6",
         "modelName": "Base_Navigation_DataRelation"
@@ -197,6 +200,7 @@
       }
     },
     "Base_Desktop_System": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "7AB874097A1E8711A42FD845939A6E05p008", "modelName": "Base_Desktop_System"},
       "views": {"default": {"autoLoad": false}, "byNode": {
         "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "commitMode": "staged", "pageSize": 2,

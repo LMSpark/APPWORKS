@@ -69,10 +69,15 @@ function dependency(input: unknown, path: string): RuntimeDataSetPlanDependency 
 function parsePlanModel(input: unknown, path: string): RuntimeDataSetPlanFile['models'][number] {
   const value = object(input, path)
   exactKeys(value, ['id', 'metaName', 'name', 'description', 'sourceType', 'isBusinessMain', 'isBusiness',
-    'outputType', 'filter', 'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType', 'join', 'crud'], path)
+    'outputType', 'filter', 'parentField', 'hasChildField', 'selfType', 'topValue', 'cacheType', 'join', 'crud', 'crudConfig'], path)
   const join = object(value['join'], `${path}.join`)
   exactKeys(join, ['joinType', 'foreignKeyFields', 'joinFilter', 'pId'], `${path}.join`)
   const crud = object(value['crud'], `${path}.crud`)
+  if (Object.hasOwn(value, 'crudConfig')) {
+    const policy = object(value['crudConfig'], `${path}.crudConfig`)
+    exactKeys(policy, ['requireOriginalReceipt'], `${path}.crudConfig`)
+    if (policy['requireOriginalReceipt'] !== true) throw Error(`${path}.crudConfig.requireOriginalReceipt 必须是 true`)
+  }
   exactKeys(crud, ['addApi', 'updateApi', 'deleteApi'], `${path}.crud`)
   return Object.freeze({
     id: identity(value['id'], `${path}.id`), metaName: identity(value['metaName'], `${path}.metaName`),
@@ -89,6 +94,7 @@ function parsePlanModel(input: unknown, path: string): RuntimeDataSetPlanFile['m
       foreignKeyFields: text(join['foreignKeyFields'], `${path}.join.foreignKeyFields`),
       joinFilter: text(join['joinFilter'], `${path}.join.joinFilter`), pId: text(join['pId'], `${path}.join.pId`),
     }),
+    ...(Object.hasOwn(value, 'crudConfig') ? {crudConfig: Object.freeze({requireOriginalReceipt: true as const})} : {}),
     crud: Object.freeze({
       addApi: text(crud['addApi'], `${path}.crud.addApi`), updateApi: text(crud['updateApi'], `${path}.crud.updateApi`),
       deleteApi: text(crud['deleteApi'], `${path}.crud.deleteApi`),

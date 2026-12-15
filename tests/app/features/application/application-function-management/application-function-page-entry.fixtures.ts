@@ -62,7 +62,7 @@ function matches(row: DataRow, filter: unknown, context: Readonly<Record<string,
 
 type PagedataColumn = Readonly<{name: string; type?: string; pattern?: string; patternMessage?: string; computeExpression?: string}>
 type PagedataView = Readonly<{autoLoad?: boolean; queryConfig?: {fields?: string[]}; filterExpression?: unknown; scopeFilter?: DataViewFilterTree}>
-type PagedataTable = Readonly<{modelBinding: {modelId: string; modelName: string}; columns?: PagedataColumn[]; views: Record<string, PagedataView>}>
+type PagedataTable = Readonly<{crudConfig?:{requireOriginalReceipt?:true}; modelBinding: {modelId: string; modelName: string}; columns?: PagedataColumn[]; views: Record<string, PagedataView>}>
 const readPagedata = (path: string): {tables: Record<string, PagedataTable>} => JSON.parse(readFileSync(resolve(process.cwd(), path), 'utf8'))
 const blueprintPagedata = readPagedata('config/pages/application/project-blueprint/pagedata.json')
 const applicationPagedata = readPagedata('config/pages/application/application-manager/pagedata.json')
@@ -76,7 +76,7 @@ function pagedataTable(table: PagedataTable) {
     view.queryConfig?.fields?.forEach(field => fields.add(field))
     for (const match of JSON.stringify(view.filterExpression ?? {}).matchAll(/"field":"([^"]+)"/g)) if (match[1]) fields.add(match[1])
   }
-  return {modelBinding: table.modelBinding, views: table.views, columns: [...[...fields].filter(name => !computed.some(column => column.name === name))
+  return {...(table.crudConfig ? {crudConfig: table.crudConfig} : {}), modelBinding: table.modelBinding, views: table.views, columns: [...[...fields].filter(name => !computed.some(column => column.name === name))
     .map(name => ({name, type: NUMBER_FIELDS.includes(name) ? 'number' : 'string', isPrimaryKey: name === 'rowid'})), ...computed]}
 }
 function bindAllViews(dataSet: DataSet, source: Record<string, PagedataTable>, table: string, rows: DataRow[]) {
@@ -95,7 +95,8 @@ export function catalogDataSet(numericFlags = false) {
     {model: 'Base_Navigation_Desc_Version', fields: VERSION_FIELDS},
   ].map(({model, fields}) => {
     const navigation = model === 'Base_NavigationInfo'
-    return [model, {modelBinding: {modelId: `${model}-ID`, modelName: model},
+    const crudConfig = blueprintPagedata.tables[model]?.crudConfig
+    return [model, {...(crudConfig ? {crudConfig} : {}), modelBinding: {modelId: `${model}-ID`, modelName: model},
       columns: fields.map(name => ({name, type: name === 'FunOrderValue' || numericFlags && ['IsShowAtNav','IsShowChildItem','BeginGroup'].includes(name) ? 'number' : 'string', isPrimaryKey: name === 'rowid',
         ...(navigation && name === 'NavigationUrl' ? NAVIGATION_URL_RULE : {})})),
       views: {default: {autoLoad: false, ...(navigation
@@ -139,10 +140,11 @@ export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hid
   })
   type Save = NonNullable<Parameters<DataView['bindQueryExecutor']>[0]['save']>
   let lostReply:Awaited<ReturnType<Save>>|undefined
+  let lostCommand:Parameters<Save>[0]|undefined
   let lostOnce=false
   const save = vi.fn(async (command: Parameters<Save>[0]) =>
     {
-    if(lostReply)return lostReply
+    if(lostReply)throw Error('不能重复派发原提交')
     const receipts=command.changes.map(change => {
       const changed = change.changes.changed ?? [], deleted = change.changes.deleted ?? []
       const added = (change.changes.added ?? []).map(row=>options.remapAdded?{...row,rowid:typeof options.remapAdded==='string'?options.remapAdded:'FORMAL-HOST'}:row)
@@ -163,7 +165,7 @@ export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hid
       return {metaName: change.identity.metaName, changed, added, deleted,
         changedFields: changed.map(row => Object.keys(row)), context: result(rows)}
     })
-     if(options.loseReply&&!lostOnce){lostOnce=true;lostReply=receipts;throw Error('回执中断')}
+     if(options.loseReply&&!lostOnce){lostOnce=true;lostReply=receipts;lostCommand=command;throw Error('回执中断')}
      return receipts
     })
   view.bindQueryExecutor({queryColumns: target => target.columns.filter(column => !options.omitOutput?.includes(column.name)),
@@ -174,8 +176,15 @@ export function bindRows(view: DataView, rows: DataRow[], options: Readonly<{hid
       const source = options.readRows ? await options.readRows() : rows
       return result(source.filter(row => matches(row, filter, params.context ?? {})))
     }, save,
+    // 仅模拟可取回原请求回执的来源，不从当前记录值推断原次成功。
+    verifyPendingSave:async command=>{
+      const original=lostCommand
+      if(!lostReply || !original || command.changes.length!==original.changes.length
+        || command.changes.some((change,index)=>change.context!==original.changes[index]?.context))throw Error('缺少原提交回执')
+      return lostReply
+    },
     hasUnconfirmedSave:()=>lostReply!==undefined,
-    acknowledgeSave:()=>{lostReply=undefined;return undefined},
+    acknowledgeSave:()=>{lostReply=undefined;lostCommand=undefined;return undefined},
     appendQueryResult: (base, addition) => {
       const keys = new Set(base.rows.map(row => row['rowid']))
       return result([...base.rows, ...addition.rows.filter(row => !keys.has(row['rowid']))].map(row => ({...row})))

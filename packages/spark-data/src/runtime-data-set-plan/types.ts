@@ -97,6 +97,8 @@ export type RuntimeDataSetPlanModel = Readonly<{
     /** 连接主体 ID。 */
     pId: string
   }>
+  /** 原回执缺失时，同值回读不能确认本次写入。未声明时兼容既有计划。 */
+  crudConfig?: Readonly<{requireOriginalReceipt: true}>
   /** 后端 CRUD API 名称。 */
   crud: Readonly<{
     /** 新增 API。 */

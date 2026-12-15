@@ -17,10 +17,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
 const {loadScenarioDataSet} = await import('@/platform-adapters/data-space/runtime')
 const {assembleLowcodeRuntimeDataSetPlan} = await import('@/platform-adapters/data-space/runtime')
 const model = 'Base_NavigationInfo', scenarioId = blueprint.scenarioId
-const {modelBinding, columns} = blueprint.tables.Base_NavigationInfo
+const {modelBinding, columns, crudConfig} = blueprint.tables.Base_NavigationInfo
 const fields = ['rowid', 'SysId', 'prowid', 'FunName', 'NavigationUrl', 'MobileUrl', 'VersionId', 'conid']
 const defaultView = {autoLoad: false, commitMode: 'staged' as const, queryConfig: {fields}}
-const scenarioConfig = {scenarioId, tables: {[model]: {modelBinding, columns, views: {default: defaultView}}}}
+const scenarioConfig = {scenarioId, tables: {[model]: {modelBinding, crudConfig, columns, views: {default: defaultView}}}}
 const scopeError = '蓝图导航地址不属于应用作用域'
 const appPage = 'vue:/features/data-platform/data-set-management/ui/data-set-list-page'
 const first = 'NODE-1', second = 'NODE-2'
@@ -53,7 +53,7 @@ async function openBlueprint(options: Readonly<{named?: boolean; plan?: boolean}
         models: [{rowid: modelBinding.modelId, Name: model, MetaName: model, DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'rowid'}],
         fields: fields.map(name => ({rowid: `${modelBinding.modelId}-${name}`, dataModelId: modelBinding.modelId, type: 'dataModel', Name: name,
           FieldType: 'string', IsOutput: 1, IsPKey: name === 'rowid' ? 1 : 0})),
-        relations: [], scenarioConfig: {scenarioId, tables: {[model]: {modelBinding, views: {default: {autoLoad: false}}}}},
+        relations: [], scenarioConfig: {scenarioId, tables: {[model]: {modelBinding, crudConfig, views: {default: {autoLoad: false}}}}},
       }),
     })
     : (await loadScenarioDataSet({scenarioId, config: new ScenarioViewConfig(scenarioId, configuration)})).dataSet
@@ -187,17 +187,19 @@ describe('formal blueprint navigation address save rule', () => {
     expect(api.state.http.saves[0]?.added).toMatchObject([{SysId: 'APP', prowid: 'ROOT', FunName: '新模块'}])
   })
 
-  it('only verifies the original save after the confirmed workspace loses a receipt', async () => {
-    const view = await openBlueprint()
-    view.updateEditingValue(first, 'NavigationUrl', appPage)
-    api.state.http.failAfterWrite = true
-    await expect(save(view, [first])).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
-    expect(view.hasUnconfirmedSave).toBe(true)
-    expect(api.state.http.saves).toHaveLength(1)
-    await expect(save(view, [first])).resolves.toMatchObject({success: true})
-    expect(view.hasUnconfirmedSave).toBe(false)
-    expect(api.state.http.saves).toHaveLength(1)
-  })
+  it.each([{named:false,plan:false},{named:true,plan:false},{named:true,plan:true}])(
+    'keeps a lost navigation receipt pending after reading the updated address (named $named, plan $plan)', async options => {
+      const view = await openBlueprint(options)
+      view.updateEditingValue(first, 'NavigationUrl', appPage)
+      api.state.http.failAfterWrite = true
+      await expect(save(view, [first])).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+      expect(view.hasUnconfirmedSave).toBe(true)
+      expect(api.state.http.saves).toHaveLength(1)
+      expect(api.state.http.records[model]?.[0]?.['NavigationUrl']).toBe(appPage)
+      await expect(save(view, [first])).rejects.toThrow('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED')
+      expect(view.hasUnconfirmedSaveFor([first])).toBe(true)
+      expect(api.state.http.saves).toHaveLength(1)
+    })
 
   it.each([appPage, 'cfg:tool', ''])('saves and reopens valid application navigation (%s)', async target => {
     const view = await openBlueprint()

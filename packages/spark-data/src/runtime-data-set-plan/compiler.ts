@@ -323,7 +323,7 @@ export function compileRuntimeDataSetPlan(
     const resource = options.resolveModelResource?.({modelId: model.id, metaName: model.metaName})
     tables[model.metaName] = {
       tableName: model.metaName, modelBinding: {modelId: model.id, modelName: model.metaName},
-      ...(resource ?? {}), columns, views,
+      ...(resource ?? {}), ...(model.crudConfig ? {crudConfig: {...model.crudConfig}} : {}), columns, views,
     }
     if (model.isBusinessMain) {
       for (const view of modelViews) {

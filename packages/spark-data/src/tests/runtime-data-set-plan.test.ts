@@ -851,3 +851,15 @@ describe('selection cascades in a reopened Dataset Plan',()=>{
     }finally{dataSet.destroy()}
   })
 })
+
+it('preserves the formal receipt policy through publication and rejects mismatched or weakened plans',()=>{
+  const input=treePlanInput({})
+  const table=input.scenarioConfig.tables.Orders
+  const source={...input,scenarioConfig:{...input.scenarioConfig,tables:{Alias:{...table,crudConfig:{requireOriginalReceipt:true}}}}}
+  const plan=parseRuntimeDataSetPlanFile(buildRuntimeDataSetPlanText(source))
+  expect(compileRuntimeDataSetPlan(plan).metadata.tables['Orders']?.crudConfig).toEqual({requireOriginalReceipt:true})
+  expect(()=>assertRuntimeDataSetPlanViewDefaults({...source,plan:buildRuntimeDataSetPlan(input)})).toThrow('原回执策略')
+  expect(()=>assertRuntimeDataSetPlanViewDefaults({...input,plan})).toThrow('原回执策略')
+  const invalid={...plan,models:plan.models.map(model=>({...model,crudConfig:{requireOriginalReceipt:false}}))}
+  expect(()=>parseRuntimeDataSetPlanFile(JSON.stringify(invalid))).toThrow('requireOriginalReceipt')
+})

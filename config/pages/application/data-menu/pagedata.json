@@ -4,6 +4,7 @@
   "resourceRelations": [],
   "tables": {
     "Base_DataMenu": {
+      "crudConfig": {"requireOriginalReceipt": true},
       "modelBinding": {"modelId": "e043a1d4-7b0a-4117-b37b-60049b319bb5", "modelName": "Base_DataMenu"},
       "views": {"default": {
         "autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "selectionDelimiter": "",

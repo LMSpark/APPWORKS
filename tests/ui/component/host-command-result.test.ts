@@ -103,3 +103,29 @@ it.each(['foreign', 'changed-before-click', 'whole-row', 'original'])('checks th
     b.ds.destroy()
   }
 })
+
+it.each([
+  {records:null, valid:false},
+  {records:false, valid:false},
+  {records:[{id:43}, null], valid:false},
+  {records:[[42]], valid:false},
+  {records:[], valid:true},
+  {records:[{id:43},{id:44}], valid:true},
+])('projects only a complete row set ($records)',async ({records,valid})=>{
+  const {ds,view,ctx,service}=await navigationFixture('Bob')
+  const original=[...view.rows]
+  const invokeHostCommand=vi.fn(async()=>({records}))
+  try {
+    await executeActionDescriptor({...command,resultPath:'records',then:{action:'show-message',message:'next'}},
+      {...ctx,invokeHostCommand})
+    expect(invokeHostCommand).toHaveBeenCalledTimes(1)
+    expect(valid ? view.rows.map(row=>({id:row['id']})) : view.rows).toEqual(valid?records:original)
+    if(valid){
+      expect(service.showMessage).toHaveBeenCalledWith('已读取','success')
+      expect(service.showMessage).toHaveBeenCalledWith('next',expect.anything())
+    }else{
+      expect(view.rows[0]).toBe(original[0])
+      expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('结果视图'),'error')
+    }
+  } finally {ds.destroy()}
+})

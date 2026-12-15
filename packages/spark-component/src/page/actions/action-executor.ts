@@ -612,7 +612,10 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        const json=parseJsonValue(serializeHostCommandResult(selected))
        const values=Array.isArray(json)?json:[json]
        const rows:DataRow[]=[]
-       for(const value of values)if(isRecord(value))rows.push({...value})
+       for(const value of values){
+        if(!isRecord(value))throw Error('host-command 结果视图需要单条记录或完整的记录数组')
+        rows.push({...value})
+       }
        assertResultView()
        resultView.replaceRows(rows)
        target.acceptProjection()

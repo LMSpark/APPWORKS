@@ -27,7 +27,7 @@
 
 ## 验收标准
 
-2026-12-15 第 443 批（04-02-01-01、02，本地验证）。[流程入口映射](../../src/views/features/workflow/flow-runtime/flow-monitor-inputs.ts#L14-L22)将原路由合同解析的实例键及对应模型键或对象键交给监控主视图。[办理](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L62)、[业务详情](../../src/views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page.vue#L70)用实例条件，[运行详情](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page.vue#L89)用模型条件，状态字典独立首读。[实际挂载](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L119-L123)核对视图快照、首读与换实例。未验实服及动态蓝图持久化。
+2026-12-15 第 443 批（04-02-01-01、02，本地验证）。[流程入口映射](../../src/views/features/workflow/flow-runtime/flow-monitor-inputs.ts#L14-L22)将原路由合同解析的实例键及对应模型键或对象键交给监控主视图。[办理](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L64)、[业务详情](../../src/views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page.vue#L70)用实例条件，[运行详情](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page.vue#L89)用模型条件，状态字典独立首读。[实际挂载](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L119-L123)核对视图快照、首读与换实例。未验实服及动态蓝图持久化。
 
 2026-12-15 第 442 批（04-02-01-01、02，本地验证）。[原生主视图首读](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L213-L224)在页面准备前后按节点声明核对字段存在性与查询值。改键、删键、嵌套修改或新增页面专用参数均终止装配，允许等值换序与追加独立条件。[原生宿主夹具](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L126-L174)核对失败零请求与合法首读。仍需核实业务入口如何从正式节点交接声明与实参。
 

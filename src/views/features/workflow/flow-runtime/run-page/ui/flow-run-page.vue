@@ -3,13 +3,13 @@
 职责：流程办理入口，向桌面与移动页面工具提供当前流程参数、动作和回执状态。
 -->
 <template>
-  <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />
+  <SparkPageRenderer v-if="runtime && host && routeSnapshot" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />
   <SparkComponent.RendererSection v-else title="流程办理" :bordered="false" :grid-columns="1"
     :status="shellStatus" :error="shellError" :retryable="!shellLoading" @retry="retryShell" />
 </template>
 
 <script setup lang="ts">
-import {computed, shallowRef} from 'vue'
+import {computed, shallowRef, toRaw} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {
@@ -36,6 +36,7 @@ const scenarioId = FLOW_MONITOR_SCENARIO_ID
 const route = useRoute()
 const router = useRouter()
 const routeQuery = () => readFlowRuntimeRouteQuery(route.query)
+const routeSnapshot = shallowRef<ReturnType<typeof captureRoute>>()
 const {
   session,
   ready: runtimeReady,
@@ -46,6 +47,7 @@ const {
 } = useFeaturePageRuntime({
   scenarioId,
   tool: pageId => {
+    routeSnapshot.value = captureRoute()
     const tool = new PageTool({pageId})
     tool.hydrateFileText('rule.json', rule)
     tool.hydrateFileText('script.js', script)
@@ -192,10 +194,11 @@ const host = computed(() => {
     return action.run()
   }}
 })
-const routeSnapshot = computed(() => {
+// 原办理待核时仍显示原工具，新的地址参数只能随下一次工具创建交给渲染器。
+function captureRoute() {
   const {path, fullPath, name, params, query, hash} = route
-  return {path, fullPath, name: name ?? null, params, query, hash}
-})
+  return {path, fullPath, name: name ?? null, params: structuredClone(toRaw(params)), query: structuredClone(toRaw(query)), hash}
+}
 const shellLoading = computed(() => runtimeLoading.value || pageLoading.value)
 const shellStatus = computed(() => shellLoading.value ? '正在加载办理页…'
   : reloadBlocked.value ? '当前仍显示原办理记录，请先处理原操作后重试。' : '')

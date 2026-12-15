@@ -2,7 +2,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {DOMWrapper,config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import {defineComponent, h, markRaw, reactive} from 'vue'
-import {PAGE_RUNTIME, RendererDialog, RendererForm, RendererTable, RendererTabs, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, SparkPageRenderer, RendererDialog, RendererForm, RendererTable, RendererTabs, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, ensureDataSetStaticInputTable, getSparkNodeChildren, parseDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {ensureFlowRunApprovalViews} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace'
@@ -338,6 +338,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(instanceReads).toBe(reads)
     expect(wrapper.text()).toContain('当前仍显示原办理记录')
+    expect(wrapper.getComponent(SparkPageRenderer).props('routeSnapshot')).toMatchObject({query: {wfid: 'WF-1'}})
     for (const label of ['流程图', '加签', '撤回', '办理']) {
       expect(wrapper.findAll('button').find(button => button.text() === label)?.attributes('disabled')).toBeDefined()
     }

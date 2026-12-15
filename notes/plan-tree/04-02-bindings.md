@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L50)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L341)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
+
 2026-12-15 第 460 批（本地生产构建）。[产物复验](../../tools/vite-plugin-vue-page-build.ts#L74)以构建内存清单为准，写入后核页面登记、清单原文及 index.html、脚本和样式实际字节。缺失、内容变化或混入额外脚本样式即阻断构建。[落盘反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L31)含 Worker、旧脚本和清单替换。部署后仍需按同一构建版本和实际页面访问分别核验。
 
 2026-12-15 第 459 批（生产构建）。[原生页面构建清单](../../tools/vite-plugin-vue-page-build.ts#L15)从同一登记解析页面路径、作用域、源码和产物脚本，随构建输出 dist/vue-page-build.json。按 pages[].fileName 关联 assets 的 SHA-256。对 schemaVersion、pages、assets 依次紧凑 JSON 编码后计算 buildSha256，涵盖共享脚本、Worker 及样式。[反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L13)核缺源、重复、同源多入口和共享依赖改变。配置页仍核原发布清单，Vue 页需另核部署实际文件与适用入口，不能用本地构建代签企业启用。

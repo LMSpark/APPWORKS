@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第四百六十一批（I-04，A-10，1 批）。** [办理路由](plan-tree/04-02-bindings.md#验收标准)改前保留 WF-1 时渲染器取得 WF-2，改后保留原参数。main 第 460 批三端回读 7555cfbaaf01af056ad7f72fcac54ab4cc0c0463。32 文件 199 项，改前后类型、定向 ESLint、架构、文件大小、薄页、生产构建通过。62 入口与 422 文件复算，企业办理页 js/flow-run-page-C4vn_Yhp.js，buildSha256 为 fd479ec037fa16db9cae0888ec95e3d8b4cf428e68e6300c220ae644a2b22cdc。薄页 103 条待审及 CodeMirror 动态导入警告保留。未跑阶段全量及实服，不改分母。接续核配置页主动导航至原生入口时的固定参数。
+
 **2026-12-15 第四百六十批（I-04，A-10，1 批）。** [构建复验](plan-tree/04-02-bindings.md#验收标准)main 第 459 批三端回读 4c1e6fa03515bf472386cc2768ee6b0fb4ded32f。pnpm run build 通过，独立复算 62 入口、422 文件含 index.html，buildSha256 为 0719059e08c834c59dc816003b38cd0676ea43782913fe41d327db14e09c451f。根定向 4 文件 194 项、改前后类型、定向 ESLint、架构和文件大小通过。保留 CodeMirror 动态导入警告，无阶段全量及实服结论，不改分母。接续核配置页向原生页交接时的目标路由及参数。
 
 **2026-12-15 第四百五十九批（I-04，A-10，1 批）。** [原生构建](plan-tree/04-02-bindings.md#验收标准)main 第 458 批三端回读 30b1652973be12928d25d740386031e2c33dfbc5。pnpm run build 通过，独立复算 62 入口、421 脚本及样式，无遗漏，buildSha256 为 3fd0fe0ec3e3ab156848cfacd54e73d7c49bf0cf62590e417a31c1a18c20eed6。根定向 4 文件 188 项、改前后类型、插件与用例 ESLint、架构和文件大小通过。vite.config.ts 不在 ESLint 类型项目内，通过构建验证加载，保留 CodeMirror 动态导入警告。无阶段全量或实服结论，不改分母。接续核对发布产物复验及两类页面交接。

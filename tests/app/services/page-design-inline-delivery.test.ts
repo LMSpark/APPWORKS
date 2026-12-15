@@ -397,7 +397,7 @@ describe('pageDesign inline delivery',()=>{
     } finally { owner.dispose() }
   })
 
-  it.each(['draft', 'target', 'guard', 'refresh', 'rebind'])('keeps a changed second file out of the original delivery after %s changes', async mode => {
+  it.each(['draft', 'target', 'guard', 'refresh', 'rebind', 'recreated', 'denied', 'readonly'])('keeps a changed second file out of the original delivery after %s changes', async mode => {
     const owner = createFileOwner()
     let release = () => {}
     try {
@@ -422,11 +422,17 @@ describe('pageDesign inline delivery',()=>{
       await entered
       if (mode === 'draft') changeDraft()
       if (mode === 'target') context.pageId = 'OTHER'
-      if (mode === 'refresh') {
+      if (mode === 'refresh' || mode === 'recreated') {
         style.discardEditingRows()
-        await style.refresh()
+        if (mode === 'refresh') await style.refresh()
         owner.page.setFileText('style.css', 'submitted style')
       }
+      if (mode === 'readonly') {
+        const access = style.fieldAccess.bind(style)
+        vi.spyOn(style,'fieldAccess').mockImplementation((row,field) =>
+          field === 'text' ? {...access(row,field),write:'denied'} : access(row,field))
+      }
+      if (mode === 'denied') vi.spyOn(style, 'editActionState').mockReturnValue('disabled')
       if (mode === 'rebind') owner.page.bindFileDataView('style.css', style)
       release()
       expect(await saving).toMatchObject({status: 'failed', message: expect.stringContaining('PAGE_DESIGN_FILE_CHANGED'),

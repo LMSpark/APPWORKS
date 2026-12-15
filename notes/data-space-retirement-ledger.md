@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百八十六批（03-02-03-02-06，1 批）。** [核交付授权](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 a71158ef5711dc57ceb683848cf89aebdaaf6b20。项目模型及工作台逐文件核原草稿和许可。首轮两项手工保存回归已修正。根及包 typecheck、项目模型 374 例、跨层 80/80 与 60/60、13 文件 736 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、ClassModel 生成与校验通过。未跑全仓全量及实服，不改分母。接续 03-02-03-02-07 按对象原次回读。
+
 **2026-12-15 第五百八十五批（03-02-03-02-05，1 批）。** [交付验证结论](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 f566f55fd36447587f85c562384f752a5266e9c3。发布对照分别保留原候选及决定稿的静态检查结论。四例先失败后通过。根 typecheck、修改文件 ESLint、11 文件 653 例、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-06 核交付授权。
 
 **2026-12-15 第五百八十四批（03-02-03-02-04，1 批）。** [接入验证规则](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 上批三端回读 2002b7f1afa54dfb56f9a4a0d736cd15f666e612。AI 工作台交付及决定共用组件登记与版本核验。首版预览误用全局登记，8 例失败，分离宿主后 11 文件 653 例通过。根及组件包 typecheck、组件包 30 文件 284 例、跨层 22/22 与 55/55、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、ClassModel 生成与校验通过。未跑全仓全量与实服，不改分母。接续 03-02-03-02-05 交付验证结论。

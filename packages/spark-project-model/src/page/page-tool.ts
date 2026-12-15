@@ -134,25 +134,37 @@ export class PageTool{
     const binding=this.#requireBinding(name),located=this.locate(binding,name)
     binding.assertCurrent()
     if(typeof located.row['text']!=='string')throw new Error('PAGE_TOOL_FILE_VIEW_TEXT: 正式文件行缺少文本字段')
-    const access=binding.view.fieldAccess(located.row,'text')
-    if(access.read!=='visible'||access.write!=='allowed'||binding.view.editActionState(located.row)!=='enabled')
-      throw new Error('PAGE_TOOL_FILE_FIELD_DENIED: 正式文件文本字段或编辑动作当前不可用')
+    this.assertFileEditable(binding.view,located.row)
     binding.view.updateEditingValue(located.id,'text',text)
     if(name==='rule.json')this.#ruleProjection=undefined
     binding.onChanged()
   }
 
-  /** 捕获待交付工作文件的原绑定和查询行。返回的复核函数不授予写权，同文重查也须重新交付。 */
-  captureFileDelivery(name:PageToolFileName):()=>void{
+  private assertFileEditable(view:DataView,row:DataRow):void{
+    const access=view.fieldAccess(row,'text')
+    if(access.read!=='visible'||access.write!=='allowed'||view.editActionState(row)!=='enabled')
+      throw new Error('PAGE_TOOL_FILE_FIELD_DENIED: 正式文件文本字段或编辑动作当前不可用')
+  }
+
+  /** 新提交固定原查询和待交付草稿，派发前复核写权。草稿撤回或替换返回 false，待核回执只核原次。 */
+  captureFileDelivery(name:PageToolFileName):()=>boolean{
     const binding=this.#requireBinding(name)
     const {row,id}=this.locate(binding,name)
     const assertQuery=binding.view.captureReadResult()
+    const view=binding.view
+    const pending=!view.hasUnconfirmedSave && (view.hasEditingChanges(id)||view.dirtyTracking.hasPendingChanges(id))
+    const matches=pending ? view.dataSet?.capturePendingRowDraft(view,id) : undefined
     return ()=>{
       binding.assertCurrent()
       assertQuery()
       const current=this.locate(binding,name)
       if(this.#bindings.get(name)!==binding||current.row!==row||current.id!==id)
         throw new Error('PAGE_TOOL_FILE_VIEW_IDENTITY: 交付文件绑定或原查询行已变化')
+      if(pending){
+        if(!matches?.())return false
+        this.assertFileEditable(view,row)
+      }
+      return true
     }
   }
 

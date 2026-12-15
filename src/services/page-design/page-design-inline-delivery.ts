@@ -128,8 +128,8 @@ function createPageDesignDeliveryPort(
           const assertFile = page.captureFileDelivery(name)
           fileSaves.push(async () => {
             assertCurrent?.()
-            try { assertFile() } catch (cause) {
-              throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的原查询或绑定已失效`, {cause})
+            try { if (!assertFile()) throw new Error('原草稿已撤回或替换') } catch (cause) {
+              throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的原查询、绑定、草稿或编辑许可已失效`, {cause})
             }
             if (!sameTarget() || editor.project.getActivePage() !== page || !page.isLoaded || page.getFileText(name) !== text) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的页面或草稿已变化，请另行保存`)

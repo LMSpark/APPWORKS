@@ -378,12 +378,17 @@ async function savePageToolFile(input:{pageId:string;fileName:ProjectBlueprintDo
   const {view,row,id,dirty,unconfirmed:recovering}=pageToolFileDataViewState(pageId,fileName)
   const candidate=submittedText!==undefined
   if(recovering&&candidate)throw new Error('PAGE_TOOL_FILE_SAVE_UNKNOWN: 请先独立核验原提交')
-  const assertDelivery=requireActive||candidate?page.captureFileDelivery(fileName):view.captureReadResult()
+  const assertDelivery=requireActive||candidate?page.captureFileDelivery(fileName):undefined
+  const assertQuery=assertDelivery?undefined:view.captureReadResult()
   const text=submittedText??(view.getEditingRow(id)??row)['text']
   if(typeof text!=='string'||typeof row['text']!=='string')throw new Error('PAGE_TOOL_FILE_SAVE_ROW: DataView目标文件文本无效')
   await loadBlueprintWorkspaceDataView()
   assertCurrent()
-  assertDelivery()
+  assertQuery?.()
+  if(assertDelivery?.()===false){
+    if(candidate)throw new Error('PAGE_TOOL_FILE_SAVE_DRAFT: 本次候选草稿已撤回或替换')
+    return {state:'not-submitted'}
+  }
   if(view!==loadedPageFileView(pageId,fileName)||view.currentRow!==row||view.getPkKey(row)!==id||
     row['pageId']!==pageId||row['fileName']!==fileName||view.hasUnconfirmedSave!==recovering){
     throw new Error('PAGE_TOOL_FILE_VIEW_IDENTITY: 文件视图、查询行或待核状态已变化')

@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-15 第 591 批（03-02-03-02-11，本地）。[工作台审批桥](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts#L24)为每次审批生成独立标识，保留桥内序号。[并行工作台](../../tests/app/dev/dev-state-project-planning.test.ts#L347)分别验证同应用和不同应用的脚本输入、错投批准和拒绝、单侧取消与另一侧正常批准。未验证实服并行调度。
+
 2026-12-15 第 590 批（03-02-03-02-10，本地）。[交付时](../../src/services/project-planning/project-planning-inline-delivery.ts#L51)记录原蓝图命令是否待核，[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L669)按本轮回执提示。只有工作区待核时不推定属于本轮。[两种相反状态](../../tests/app/dev/dev-state-project-planning.test.ts#L157)及[中断与回执未知](../../tests/app/services/project-planning-ai-runner.test.ts#L811)核验原请求、候选和调用次数。跨会话原次核验仍需正式服务证据。
 
 2026-12-15 第 589 批（03-02-03-02-09，本地）。[工具调用前](../../src/services/ai/agent-workflow-bindings.ts#L360)核对模块、应用、实例标识和工作区回调。[原输入复核](../../src/services/project-planning/project-planning-ai-runner.ts#L151)在保存前检查原查询，确认后仍检查会话。[五种门禁场景](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L523)覆盖缺回调、换应用、换模块、撤销及正常调用，核蓝图修订未变。未验实服权限。

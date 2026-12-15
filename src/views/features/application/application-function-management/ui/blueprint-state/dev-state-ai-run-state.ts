@@ -20,7 +20,10 @@ export function createDevStateAiRunState(options: DevStateAiRunStateOptions) {
   // ── SPARK AI tool approval bridge + pageDesign entry ──
   const pageDesignAiAdapter = createAiRunAdapter()
   const pageDesignAiRunning = ref(false)
-  const aiToolApprovals = createAiToolApprovalBridge()
+  // 同一应用可同时打开多个工作台，桥内序号只在当前工作台唯一。
+  const aiToolApprovals = createAiToolApprovalBridge({
+    idFactory: { createId: (_, sequence) => `tool-approval:${crypto.randomUUID()}:${sequence}` },
+  })
   const aiToolApprovalRevision = ref(0)
   const aiToolApprovalPending = computed<readonly ToolApprovalDisplayItem[]>(() => {
     void aiToolApprovalRevision.value

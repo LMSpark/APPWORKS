@@ -343,3 +343,29 @@ describe('项目策划附件与人工采纳', () => {
     }
   })
 })
+
+it.each(['APP-A', 'APP-B'])('isolates planning decisions across concurrent workspaces %s', async secondApp => {
+  const {createDevStateAiRunState} = await import('@/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state')
+  const left = createDevStateAiRunState({addStatus: vi.fn()})
+  const rightStatus = vi.fn()
+  const right = createDevStateAiRunState({addStatus: rightStatus})
+  const request = (moduleInstanceId: string, instanceId: string) => ({
+    moduleId: 'projectPlanning', moduleInstanceId, instanceId, toolName: 'model_script', args: {script: instanceId},
+  })
+  const first = left.aiToolApprovals.beforeFunctionCall(request('APP-A', 'first-run'))
+  const second = right.aiToolApprovals.beforeFunctionCall(request(secondApp, 'second-run'))
+  const a = left.aiToolApprovalPending.value[0]!
+  const b = right.aiToolApprovalPending.value[0]!
+  expect(a.argsPreview).toContain('first-run')
+  expect(b.argsPreview).toContain('second-run')
+  right.approveAiTool(a.id)
+  left.rejectAiTool(b.id, '其他工作区')
+  expect(rightStatus).not.toHaveBeenCalled()
+  expect(right.aiToolApprovalPending.value).toEqual([b])
+  expect(left.aiToolApprovals.cancelPending()).toBe(1)
+  expect((await first).status).toBe('abort')
+  right.approveAiTool(b.id)
+  expect((await second).status).toBe('allow')
+  expect(rightStatus).toHaveBeenCalledOnce()
+  expect(right.aiToolApprovalPending.value).toEqual([])
+})

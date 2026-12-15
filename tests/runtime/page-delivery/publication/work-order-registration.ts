@@ -1,13 +1,18 @@
 import {expect, it, vi} from 'vitest'
-import {buildRuntimeDataSetPlanText} from '@spark-appworks/spark-data'
+import {buildRuntimeDataSetPlanText,parseRuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import {DataSpaceDesignApi} from '@/platform-adapters/api'
-import {lowcodeApi, lowcodeHttp} from '@/platform-adapters/lowcode-http'
-import {assembleLowcodeRuntimeDataSetPlan} from '@/platform-adapters/data-space/runtime'
+import {lowcodeApi, lowcodeHttp,lowcodeBlueprintRecords} from '@/platform-adapters/lowcode-http'
+import {assembleLowcodeRuntimeDataSetPlan,loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {executeActionDescriptor} from '../../../../packages/spark-component/src/page/actions/action-executor'
 
 import {mount, flushPromises} from '@vue/test-utils'
 import {createMemoryHistory, createRouter} from 'vue-router'
-import {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
+import {createDynamicRouter} from '@spark-appworks/spark-app'
+import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {sha256} from '@/platform-adapters/sha256-shared'
+import {createPageToolDatasetPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {assembleLowcodeRuntimeNavigation,resolveLowcodePageNavigationReceipt} from '@/platform-adapters/application-access/lowcode-navigation'
+import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import {DisplayText, Spark, SparkPageRenderer} from '@spark-appworks/spark-component'
 
 async function verifyLookup(runtime:PageRuntime) {
@@ -43,38 +48,80 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
     vi.spyOn(lowcodeApi.dataSpace.design,'readModelBatch').mockResolvedValue([DataSpaceDesignApi.projectModel(model,fields,'id')])
     const request = vi.spyOn(lowcodeHttp,'request').mockRejectedValue(Error('Unexpected ticket request'))
     const reply = (Result:unknown) => ({status:200,statusText:'OK',headers:{},data:{Code:200,Result}})
-    const open = async (pageId:string) => {
-      const tool = new PageTool({pageId})
+    const capture = vi.fn<(hash:string)=>void>()
+    const design = await assembleLowcodeRuntimeDataSetPlan({projectId,scenarioId,text,assertCurrent:()=>undefined,
+      modelBinding:{version:2,capture}})
+    design.destroy()
+    const modelBindingSha256 = capture.mock.calls[0]?.[0]
+    if (!modelBindingSha256) throw Error('缺少工单模型绑定摘要')
+    const records = vi.spyOn(lowcodeBlueprintRecords,'readRecords')
+    const grants = vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization')
+    const readManifest = vi.spyOn(lowcodeApi.design,'readFileBytes')
+    const open = async (pageId:string, foreign = false) => {
       const dataViewKey = `TICKETS@Tickets@${pageId}`
       const rule = pageId === 'registration' ? {type:'r-form',props:{dataViewKey}}
         : {type:'r-text-display',props:{dataViewKey,dataMember:'currentRow',dataField:'title',textClass:'ticket-title'}}
-      tool.hydrateFileText('rule.json',JSON.stringify([rule]))
-      tool.hydrateFileText('script.js','')
-      tool.hydrateFileText('style.css','')
-      tool.markLoaded()
-      const page = new PageRuntime({tool,scenarioIds:[scenarioId],mainScenarioId:scenarioId,
-        loadScenario:()=>assembleLowcodeRuntimeDataSetPlan({projectId,scenarioId,text,assertCurrent:()=>undefined})})
-      await page.load()
-      return page
+      const files = [{fileName:'rule.json',version:2,text:JSON.stringify([rule])},
+        {fileName:'script.js',version:3,text:''},{fileName:'style.css',version:4,text:''}] as const
+      const nodeId = `node-${pageId}`, target = `cfg:${pageId}`, pointer = 'r=2;s=3;t=4;m=6'
+      const record = {nodeId,parentNodeId:'ROOT',projectId,kind:'page' as const,capability:{name:pageId},
+        navigation:{title:pageId,target,order:0,publishInMenu:true,showChildren:true,beginGroup:false},
+        dataSpace:{scenarioId,models:[]},source:{VersionId:pointer}}
+      const authorization = {items:[{id:nodeId,target,targetKind:'cfg' as const,formKey:scenarioId,children:[]}],contexts:[]}
+      records.mockResolvedValue([record])
+      grants.mockResolvedValue(authorization)
+      const manifest = await createPageToolDatasetPublicationManifest({pageId,files,snapshotPlan:true,
+        call:{version:1,projectId,nodeId:foreign?'node-lookup':nodeId,mainScenarioId:scenarioId,navigationSha256:await sha256(target)},
+        dataset:[{scenarioId,text,sourceRevision:parseRuntimeDataSetPlanFile(text,scenarioId).contentHash,modelBindingSha256,modelBindingVersion:2}]})
+      readManifest.mockResolvedValue(new TextEncoder().encode(JSON.stringify(manifest)))
+      const navigation = assembleLowcodeRuntimeNavigation({projectId,applicationName:'工单',navigationRootId:'ROOT',records:[record],authorization})
+      const router = createRouter({history:createMemoryHistory(),routes:[]})
+      const dynamic = createDynamicRouter({router,pageComponent:SparkPageRenderer,applicationPathPrefix:'/apps/:projectId',
+        loadNavigation:async()=>navigation,
+        resolvePageNavigationReceipt:command=>resolveLowcodePageNavigationReceipt(command,async commands=>{
+          expect(foreign).toBe(false)
+          return commands.map(item=>{
+            expect(item).toMatchObject({projectId,pageId,versionId:pointer})
+            const file = files.find(entry=>entry.fileName===item.fileName)
+            if (!file) throw Error('未发布的工具文件')
+            return file.text
+          })
+        }),
+        async loadScenario(command) {
+          expect(command.source).toMatchObject({mode:'published',publicationRef:pointer,sourceRevision:manifest.sourceRevision})
+          expect(command.dataset?.text).toBe(text)
+          return loadLowcodeRuntimeScenario(command)
+        },
+      })
+      try {
+        await dynamic.registerRoutes()
+        await router.push(`/apps/${projectId}${navigation.items.find(item=>item.id===nodeId)?.path}`)
+        const page = dynamic.getPageRuntime(router.currentRoute.value)
+        if (!page) throw Error('工单页面未装载')
+        await page.load()
+        return {page,dispose:()=>dynamic.disposePageRuntimes()}
+      } catch (error) { dynamic.disposePageRuntimes(); throw error }
     }
+    await expect(open('registration',true)).rejects.toThrow('发布清单的项目、节点或场景声明与当前蓝图不一致')
+    expect(request).not.toHaveBeenCalled()
     const missing = await open('missing')
     try {
-      expect(()=>missing.materialize()).toThrow('页面绑定的视图不存在: TICKETS@Tickets@missing')
+      expect(()=>missing.page.materialize()).toThrow('页面绑定的视图不存在: TICKETS@Tickets@missing')
       expect(request).not.toHaveBeenCalled()
     } finally { missing.dispose() }
     const registration = await open('registration')
     const headers = {'tenant-id':'tenant-B','visit-tenant-id':'tenant-B','X-AppId':projectId,'x-FormKey':scenarioId}
     let key: unknown
     try {
-      const dataViewKey = registration.materialize().rule[0]?.props?.['dataViewKey']
+      const dataViewKey = registration.page.materialize().rule[0]?.props?.['dataViewKey']
       if (dataViewKey !== 'TICKETS@Tickets@registration') throw Error('登记绑定错误')
-      const view = registration.resolveView(dataViewKey)!
+      const view = registration.page.resolveView(dataViewKey)!
       request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd,lingma_sys_key:'ADD-B',data:{Count:0,Items:[]}}))
       await view.loadFromServer()
       const control = {cancel:false}
       await executeActionDescriptor({action:'append-row',dataViewKey,appendPayload:{title:'恢复工单'},silent:true},{
-        getDataSet:id=>registration.getDataSet(id) ?? null,getRouter:()=>null,getPageService:()=>null,
-        resolveView:id=>registration.resolveView(id) ?? null,
+        getDataSet:id=>registration.page.getDataSet(id) ?? null,getRouter:()=>null,getPageService:()=>null,
+        resolveView:id=>registration.page.resolveView(id) ?? null,
       },{control})
       expect(request).toHaveBeenCalledOnce()
       expect(control.cancel).toBe(!allowAdd)
@@ -98,8 +145,8 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
     } finally { registration.dispose() }
     const reopened = await open('lookup')
     try {
-      expect(reopened.instanceId).not.toBe(registration.instanceId)
-      const query = reopened.resolveView('TICKETS@Tickets@lookup')!
+      expect(reopened.page.instanceId).not.toBe(registration.page.instanceId)
+      const query = reopened.page.resolveView('TICKETS@Tickets@lookup')!
       request.mockResolvedValueOnce(reply({primaryKeyField:'id',allowAdd:false,data:{Count:1,Items:[
         {id:'K',title:'已登记工单',lingma_sys_key:'READ-B',lingma_sys_params:{r:['id','title'],e:[]}},
       ]}}))
@@ -109,7 +156,7 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       expect(query.rows[0]).toMatchObject({id:key,title:'已登记工单'})
       expect(query.fieldAccess(query.rows[0]!,'title').write).toBe('denied')
       query.setCurrentRowById(key)
-      await verifyLookup(reopened)
+      await verifyLookup(reopened.page)
       expect(request).toHaveBeenCalledTimes(4)
     } finally { reopened.dispose() }
   })

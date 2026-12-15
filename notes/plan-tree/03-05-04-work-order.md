@@ -36,9 +36,11 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
-第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L46)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L13)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
+第 651 批（03-05-04-02、03，本地集成）。[工单发布入口](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L60)从蓝图记录与授权组装导航，经动态路由核节点版本指针、清单调用身份、工具文件摘要和模型绑定，用清单内的计划快照装配运行实例。登记页同名同版本但清单指向查询节点时，读取工具文件前拒绝，零业务请求。正确节点沿原登记、回读、独立查询及组件显示路径复验。蓝图、授权、文件和服务均为夹具，未证明真实企业启用、AI 候选来源或正式工单办理。
 
-第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L32)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
+第 650 批（03-05-04-03，本地集成）。[页面装配](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L60)以独立 PageTool 和 PageRuntime 打开登记与查询配置。缺少命名视图时规则物化报错，零业务请求。登记动作使用表单规则展开后的绑定，经本次实例解析。释放后查询实例按正式键读取，显式定位该行，[标准文本组件](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L18)通过 SparkPageRenderer 显示查询所得标题，未重复请求。配置和服务使用测试夹具，登记动作由测试触发，未验正式版本、浏览器操作及企业启用。
+
+第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L37)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
 2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L399)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 

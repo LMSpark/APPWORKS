@@ -279,15 +279,39 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
       expect(right.rows[0]?.['assignee']).toBe('')
       if (outcome === 'refresh-error') http.queryStarted = failRead
     })
-    await executeActionDescriptor({
+    const dispatch = {
       action: 'host-command', command: 'ticket.dispatch', input: {key: {$rowKey: true}},
       errorMessage: '办理失败',
       then: {action: 'refresh', dataViewKey: key, then: {action: 'show-message', message: '待办已更新'}},
-    }, {
-      getDataSet: () => second.getDataSet(model.scenarioId) ?? null,
-      getDataSource: () => right, resolveView: binding => second.resolveView(binding) ?? null,
+    } as const
+    let active = second
+    const context = {
+      getDataSet: () => active.getDataSet(model.scenarioId) ?? null,
+      getDataSource: () => active.resolveView(key) ?? null,
+      resolveView: (binding: string) => active.resolveView(binding) ?? null,
       getRouter: () => null, getPageService: () => service, invokeHostCommand,
-    }, {scope: {row: right.rows[0]!}})
+    }
+    if (outcome === 'confirmed') {
+      const foreign = left.rows[0]!
+      const restored: unknown = JSON.parse(JSON.stringify(foreign))
+      if (!isRecord(restored)) throw Error('工单序列化丢失')
+      expect(restored).toEqual(right.rows[0])
+      right.setCurrentRow(right.rows[0]!)
+      for (const row of [foreign, restored, {rowid:'K'}]) {
+        await executeActionDescriptor(dispatch, context, {scope:{row}})
+        expect(invokeHostCommand).not.toHaveBeenCalled()
+      }
+      vi.mocked(service.showConfirm).mockImplementationOnce(async () => {active = first; return true})
+      await executeActionDescriptor({action:'confirm',message:'确认分派',onConfirm:dispatch},context,{scope:{row:right.rows[0]!}})
+      expect(service.showConfirm).toHaveBeenCalledOnce()
+      expect(invokeHostCommand).not.toHaveBeenCalled()
+      expect(refresh).not.toHaveBeenCalled()
+      expect(http.queryRequests).toHaveLength(2)
+      expect(http.saveRequests).toHaveLength(0)
+      expect(service.showMessage).not.toHaveBeenCalledWith('待办已更新', expect.anything())
+      active = second
+    }
+    await executeActionDescriptor(dispatch, context, {scope:{row:right.rows[0]!}})
     http.queryStarted = undefined
     expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.dispatch', {key: 'K'})
     const attempted = outcome === 'confirmed' || outcome === 'refresh-error'

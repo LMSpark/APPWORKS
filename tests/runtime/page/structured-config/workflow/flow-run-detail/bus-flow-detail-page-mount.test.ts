@@ -46,10 +46,14 @@ it.each([
   {name: 'business detail', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'empty'},
   {name: 'business detail with forms', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'valid'},
   {name: 'business detail with mismatched form', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'foreign'},
+  ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open'].map(formMode => ({
+    name: `runtime detail ${formMode}`, component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID,
+    suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode,
+  })),
   {name: 'runtime detail with missing steps', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: 'partial'},
-  {name: 'runtime detail', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false},
-  {name: 'runtime detail with state dictionary denied', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: true},
-  {name: 'workflow run', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false},
+  {name: 'runtime detail', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: undefined},
+  {name: 'runtime detail with state dictionary denied', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: true, formMode: undefined},
+  {name: 'workflow run', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: undefined},
 ])('renders $name through the owned runtime and peer scenarios', async ({name, component, nodeId, suffix, denyDictionary, formMode}) => {
   const runtimeDetail = component === FlowRunDetailPage
   const monitor = DataSet.fromJson({scenarioId: FLOW_MONITOR_SCENARIO_ID, tables: {}})
@@ -79,7 +83,16 @@ it.each([
       return rows
     }})
   }
-  bind(monitor, 'View_FlowObjList', runtimeDetail ? instance : {...instance, rowid: 'WF-OTHER', TITLE: '另一流程', BusTblObjID: 'BUS-OTHER'})
+  const foreign = {...instance, rowid: 'WF-OTHER', TITLE: '另一流程', BusTblObjID: 'BUS-OTHER'}
+  const summary = formMode === 'other-instance' ? foreign : formMode === 'other-model'
+    ? {...instance, WFMID: 'FM-OTHER', TITLE: '另一流程'} : formMode === 'duplicate' ? [instance, foreign] : instance
+  bind(monitor, 'View_FlowObjList', runtimeDetail ? summary : foreign)
+  const summaryView = monitor.getView('View_FlowObjList')!
+  if (formMode === 'hidden-model') {
+    const access = summaryView.fieldAccess.bind(summaryView)
+    vi.spyOn(summaryView, 'fieldAccess').mockImplementation((row, field) => field === 'WFMID'
+      ? {...access(row, field), read: 'invisible'} : access(row, field))
+  }
   bind(monitor, 'WFOBJ_FLOW', instance)
   if (!runtimeDetail) bind(design, 'WFM_WORKFORM')
   bind(monitor, 'Dict_state')
@@ -122,11 +135,56 @@ it.each([
     const expected = runtimeDetail ? {rowid:'WF-1', WFMID:'FM-1'} : {rowid:'WF-1', WFOBJID:'WF-1'}
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
     if (runtimeDetail) expect(reads.get('Dict_state')).toEqual({})
+    if (runtimeDetail && formMode && formMode !== 'partial') {
+      if (formMode === 'changed-before-open') {
+        const button = wrapper.findAll('button').find(item => item.text() === '前往办理')
+        if (!button) throw Error('缺少办理入口')
+        const navigate = vi.spyOn(router, 'push')
+        const row = summaryView.rows[0]!
+        row['WFMID'] = 'FM-OTHER'
+        await button.trigger('click')
+        await flushPromises()
+        expect(navigate).not.toHaveBeenCalled()
+      } else if (formMode === 'stale') {
+        expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+        await summaryView.refresh()
+        await flushPromises()
+      } else {
+        expect(reads.has('WFOBJ_FLOW_RELATIONLINE_STEP')).toBe(false)
+        expect(reads.has('WFOBJ_FLOW_Waiting')).toBe(false)
+      }
+      expect(wrapper.text()).toContain('流程摘要')
+      expect(wrapper.text()).not.toContain('另一流程')
+      expect(wrapper.text()).not.toContain('前往办理')
+      expect(wrapper.findComponent(SparkPageRenderer).exists()).toBe(false)
+      expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)
+      return
+    }
     expect(wrapper.getComponent(SparkPageRenderer).props('pageRuntime')?.call.viewInputs).toEqual({[viewKey]:expected})
     if (runtimeDetail) {
       if (formMode === 'partial') {
         expect(wrapper.text()).toContain('步骤查询结果不完整')
         expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)
+        const freshMonitor = DataSet.fromJson({scenarioId: FLOW_MONITOR_SCENARIO_ID, tables: {}})
+        const freshWorkbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
+        bind(freshMonitor, 'View_FlowObjList', instance)
+        bind(freshMonitor, 'Dict_state')
+        bind(freshWorkbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', step)
+        bind(freshWorkbench, 'WFOBJ_FLOW_Waiting')
+        bind(freshWorkbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
+        scenarios.set(FLOW_MONITOR_SCENARIO_ID, freshMonitor)
+        scenarios.set(FLOW_WORKBENCH_SCENARIO_ID, freshWorkbench)
+        scenarios.set(FLOW_DESIGN_SCENARIO_ID, buildFlowDesignScenario().ds)
+        const steps = vi.spyOn(freshWorkbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'refresh')
+        const waiting = vi.spyOn(freshWorkbench.getView('WFOBJ_FLOW_Waiting')!, 'refresh')
+        const retry = wrapper.findAll('button').find(item => item.text() === '重试')
+        if (!retry) throw Error('流程图缺页后未提供重试入口')
+        await retry.trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).not.toContain('步骤查询结果不完整')
+        expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+        expect(steps).toHaveBeenCalledOnce()
+        expect(waiting).toHaveBeenCalledOnce()
         return
       }
       const pageRoot = wrapper.get('.spark-page-container')

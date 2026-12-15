@@ -24,6 +24,7 @@ export {
 } from './flow-append-user'
 export {
   buildAppendUserContext,
+  captureFlowWorkbenchInstance,
   createFlowRunPageClient,
   FlowRunPageClient,
   prepareFlowRunPage,

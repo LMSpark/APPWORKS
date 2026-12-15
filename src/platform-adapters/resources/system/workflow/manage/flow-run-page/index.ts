@@ -9,6 +9,7 @@ export {
 } from './flow-run-page-client'
 export {
   buildAppendUserContext,
+  captureFlowWorkbenchInstance,
   prepareFlowRunPage,
   type FlowRunFormRecord,
   type FlowRunPreparedPage,

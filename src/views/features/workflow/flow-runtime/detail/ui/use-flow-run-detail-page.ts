@@ -9,6 +9,7 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {
   FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
   prepareFlowRunDetailPage,
+  captureFlowWorkbenchInstance,
   type FlowRunDetailPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
 
@@ -18,6 +19,54 @@ const NODE_BADGE_RULES = [
   {field: FLOW_RUN_GRAPH_NODE_BADGE_FIELD, value: 'waiting', label: '待办', tone: 'warning' as const},
   {field: FLOW_RUN_GRAPH_NODE_BADGE_FIELD, value: 'completed', label: '已完成', tone: 'success' as const},
 ]
+
+/** 摘要、运行图与办理入口共用首次查询的实例和模型证明。同键重查后须重新装配。 */
+export function useFlowDetailSummary(source: () => PageRuntime | undefined, readQuery: () => FlowRunDetailRouteQuery, viewKey: () => string) {
+  const summaryError = ref('')
+  const runtime = shallowRef<PageRuntime>()
+  let check: (() => void) | undefined
+  watch(source, (current, _, cleanup) => {
+    runtime.value = undefined
+    summaryError.value = ''
+    if (!current) return
+    try {
+      const query = readQuery()
+      const view = current.resolveView(viewKey())
+      if (!view) throw Error('缺少流程监控视图')
+      const assertRow = captureFlowWorkbenchInstance(view, {objectId: query.wfid, modelId: query.flowid})
+      const assertSummary = () => {
+        const next = readQuery()
+        if (source() !== current || current.resolveView(viewKey()) !== view
+          || next.wfid !== query.wfid || next.flowid !== query.flowid) throw Error('流程目标已变化')
+        assertRow()
+      }
+      assertSummary()
+      const invalidate = () => {currentRuntime()}
+      const events = ['configChanged', 'requestStateChanged', 'rowsChanged', 'cleared'] as const
+      for (const event of events) view.events.on(event, invalidate)
+      cleanup(() => {
+        check = undefined
+        for (const event of events) view.events.off(event, invalidate)
+      })
+      check = assertSummary
+      runtime.value = current
+    } catch {
+      summaryError.value = '流程摘要与当前实例、模型不符或不可读，请重新查询'
+    }
+  }, {immediate: true, flush: 'sync'})
+  function currentRuntime(): PageRuntime | undefined {
+    if (!runtime.value || !check) return undefined
+    try {
+      check()
+      return runtime.value
+    } catch {
+      runtime.value = undefined
+      summaryError.value = '流程摘要已失效，请重新读取'
+      return undefined
+    }
+  }
+  return {runtime, summaryError, currentRuntime}
+}
 
 export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, getRuntime: () => PageRuntime | undefined) {
   const prepared = shallowRef<FlowRunDetailPreparedPage>()
@@ -72,7 +121,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   }
 
   function onGraphSelect(event: GraphSelection): void {
-    if (!prepared.value) return
+    if (!prepared.value || !getRuntime()) return
     if (event.kind === 'node') {
       const nodeId = String(event.id)
       nodeDialogTitle.value = `${resolveNodeTitle(nodeId)} - 步骤信息`
@@ -117,6 +166,5 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     edgeActiveTab,
     selectedNodeId, edgeSourceId, edgeTargetId,
     onGraphSelect,
-    reloadGraph: loadGraph,
   }
 }

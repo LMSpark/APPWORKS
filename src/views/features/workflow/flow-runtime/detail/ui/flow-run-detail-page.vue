@@ -6,7 +6,7 @@
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :host="host" :route-snapshot="routeSnapshot" :auto-load="false" />
   <RendererSection v-else title="流程运行详情" :bordered="false" :status="loading ? '正在读取运行详情…' : ''"
-    :error="error" :retryable="!loading" @retry="retryLoad" />
+    :error="error || summaryError" :retryable="!loading" @retry="loadCurrentRoute" />
 </template>
 
 <script setup lang="ts">
@@ -40,7 +40,7 @@ import {flowMonitorInputs} from '../../flow-monitor-inputs'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import FlowRunDetailStepTable from './flow-run-detail-step-table.vue'
-import {useFlowRunDetailPage} from './use-flow-run-detail-page'
+import {useFlowDetailSummary, useFlowRunDetailPage} from './use-flow-run-detail-page'
 
 const scenarioId = FLOW_MONITOR_SCENARIO_ID
 const route = useRoute()
@@ -52,16 +52,9 @@ const routeSnapshot = computed(() => {
 const {sparkConsume} = useSparkComponent({type: 'flow-run-detail-page'})
 const pageService = consumeRequiredPageService(sparkConsume, 'flow-run-detail-page')
 const routeQuery = computed(() => readFlowRuntimeRouteQuery(route.query))
-const canOpenRun = computed(() => {
-  try {
-    readFlowRuntimeRouteQuery(route.query)
-    return true
-  } catch {
-    return false
-  }
-})
 function openRunPage(): void {
   try {
+    if (!currentRuntime()) return
     const scope = parseApplicationPathScope(route.path)
     if (!scope) throw new Error('流程办理缺少应用路径作用域')
     void router.push(buildFlowRunPageRoute(route.query, scope))
@@ -70,7 +63,7 @@ function openRunPage(): void {
     void pageService.showMessage(message, 'warning')
   }
 }
-const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
+const {session, ready, loading, error, loadCurrentRoute, viewKey} = useFeaturePageRuntime({
   scenarioId,
   tool: pageId => {
     const tool = new PageTool({pageId})
@@ -88,13 +81,15 @@ const {session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime
   peerScenarioIds: [FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID],
   nodeInputs: () => flowMonitorInputs(routeQuery.value, 'model'),
 })
+const {runtime, summaryError, currentRuntime} = useFlowDetailSummary(
+  () => ready.value ? session.runtime : undefined, () => routeQuery.value, () => viewKey.value,
+)
 const {
   prepared, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,
   nodeShowVoided, edgeShowVoided, nodeDialogTitle, edgeDialogTitle, nodeActiveTab, edgeActiveTab,
-  selectedNodeId, edgeSourceId, edgeTargetId, onGraphSelect, reloadGraph,
-} = useFlowRunDetailPage(() => routeQuery.value, () => ready.value ? session.runtime : undefined)
+  selectedNodeId, edgeSourceId, edgeTargetId, onGraphSelect,
+} = useFlowRunDetailPage(() => routeQuery.value, currentRuntime)
 
-const runtime = computed(() => ready.value ? session.runtime : undefined)
 const host = computed(() => {
   const current = runtime.value
   if (!current) return undefined
@@ -104,15 +99,15 @@ const host = computed(() => {
   return {runtime: current, assertCurrent, invoke(command: string) {
     assertCurrent()
     if (command === 'workflow.openRun') {
-      if (canOpenRun.value) openRunPage()
+      openRunPage()
       return undefined
     }
-    if (command === 'workflow.retryDetail') return retryLoad()
+    if (command === 'workflow.retryDetail') return loadCurrentRoute()
     if (command === 'workflow.connectDetail') return {
       controls: {dialog: RendererDialog, checkbox: FieldCheckbox, tabs: RendererTabs, tabPane: RendererTabPane, stepTable: FlowRunDetailStepTable},
       status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value}),
       identity: () => `实例 ${routeQuery.value.wfid} · 模型 ${routeQuery.value.flowid}`,
-      canOpenRun: () => canOpenRun.value,
+      canOpenRun: () => runtime.value === current,
       graph: () => {
         const graph = graphReady.value ? prepared.value : undefined
         if (!graph) return undefined
@@ -143,9 +138,4 @@ const host = computed(() => {
     throw Error(`流程运行详情不支持命令 ${command}`)
   }}
 })
-
-async function retryLoad(): Promise<void> {
-  await loadCurrentRoute()
-  await reloadGraph()
-}
 </script>

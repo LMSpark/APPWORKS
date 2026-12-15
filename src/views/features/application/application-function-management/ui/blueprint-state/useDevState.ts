@@ -641,6 +641,7 @@ export function useDevState() {
 
   const {
     runPageDesignAi,
+    hasPendingPageReview,
     assertCandidateRecovery,
     pageAiReview,
     planningRequirement,
@@ -680,9 +681,7 @@ export function useDevState() {
   })
 
   function assertPageFileSaveAllowed(input?: Parameters<typeof saveBoundPageFile>[0]) {
-    const pending = input === undefined ? pageAiReview.value.length > 0
-      : input.pageId === activePageId.value && pageAiReview.value.some(item => item.name === input.fileName)
-    if (pageDesignAiRunning.value || pending) {
+    if (pageDesignAiRunning.value || hasPendingPageReview(input)) {
       throw new Error('PAGE_AI_REVIEW_PENDING: 请先完成页面 AI 编辑和文件审查')
     }
     assertCandidateRecovery(input)

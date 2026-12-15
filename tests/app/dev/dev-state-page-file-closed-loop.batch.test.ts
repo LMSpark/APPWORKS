@@ -114,7 +114,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -257,6 +257,31 @@ it.each(['failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','sw
     expect(review.sourceText).toContain('pages')
     expect(tool.getFileText('script.js')).toBe('original draft')
     await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+    if (mode.startsWith('hidden')) {
+      const target = {pageId:'demo',fileName:'script.js' as const}
+      const view = await state.loadPageToolFileDataView(target)
+      tool.setFileText('script.js',review.proposed)
+      const read = view.fieldAccess.bind(view)
+      const hide = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
+        field === 'text' ? {...read(row,field),read:mode === 'hiddenAll' ? 'masked' : 'invisible'} : read(row,field))
+      state.notifyExternalDataViewChanged()
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(review.readDraft()).toBeUndefined()
+      review.decide('accept',review.proposed)
+      hide.mockRestore()
+      // 权限恢复和界面刷新之间仍是原次待审稿。
+      if (mode === 'hiddenSingle') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      else if (mode === 'hiddenAll') await state.saveAll()
+      else await state.runPageDesignAi({requestId:'next',description:'重新派工'})
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      state.notifyExternalDataViewChanged()
+      expect(state.pageAiReview.value[0]).toBe(review)
+      review.decide('reject',review.proposed)
+      expect(tool.getFileText('script.js')).toBe('original draft')
+      await state.savePageToolFile(target)
+      expect(pageFiles.files.get('demo/script.js')).toBe('original draft')
+      return
+    }
     if (mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman') {
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)

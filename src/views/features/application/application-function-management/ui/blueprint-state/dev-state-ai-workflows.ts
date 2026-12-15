@@ -105,10 +105,17 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (restored) throw new Error(`PAGE_AI_REVIEW_PENDING: ${item.name} 已恢复原稿，请核对后再操作`)
     }
   }
+  // 字段可见性只决定能否展示和决定，暂时不可读不代表已经审查。
+  type ReviewTarget = { pageId: string; fileName: ProjectBlueprintDomain.PageToolFileName }
+  let reviewMatches: ((target?: ReviewTarget) => boolean) | undefined
+  function hasPendingPageReview(target?: ReviewTarget) {
+    return reviewMatches?.(target) ?? false
+  }
   let releaseReview: (() => void) | undefined
   function clearReviews() {
     releaseReview?.()
     releaseReview = undefined
+    reviewMatches = undefined
     reviews.value = []
   }
   let cancelActive: (() => void) | undefined
@@ -196,7 +203,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       assertWorkspace()
       if (isRequestCurrent && !isRequestCurrent()) throw new Error('需求已变化，请按当前需求重新生成')
     }
-    if (pageAiReview.value.length) {
+    if (hasPendingPageReview()) {
       options.addStatus('请先审查上一轮页面候选', 'warning')
       return
     }
@@ -373,6 +380,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           const unsubscribeReview = workspace.project.subscribe(event => {
             if (event.type === 'selection.changed' || event.type === 'blueprint.changed') clearReviews()
           })
+          reviewMatches = target => {
+            if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope) return false
+            if (target && target.pageId !== pageId) return false
+            return reviews.value.some(item => (!target || item.name === target.fileName) && !files.get(item.name)?.destroyed)
+          }
           releaseReview = () => {
             unsubscribeReview()
             // 只撤回尚未决定且正文仍等于候选的原文件，保留已采纳项及人工修改。
@@ -601,6 +613,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
+    hasPendingPageReview,
     assertCandidateRecovery,
     pageAiReview,
     planningRequirement,

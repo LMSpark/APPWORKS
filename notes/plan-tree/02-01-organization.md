@@ -51,7 +51,9 @@
 
 2026-12-14 第 356 批（02-01-01，本地验证）。[默认应用改绑和清除](../../tests/app/services/project/enterprise-landing.test.ts#L683)用原企业保存，保留登记审核显式关闭值。销毁配置实例后用独立会话和新 DataSet 读取夹具持久值。改绑进入新应用，清除回到目录，登录复核前再次变更则放弃原落点，均只写一次。导航守卫另见[业务入口验证](../../tests/runtime/auth-nav/navigation/project-navigation-guard.test.ts#L1057)。仍须实服核对原次回执、已开和新开效果以及另一企业不受影响。
 
-2026-12-14 第 351 批（02-01-01，本地验证）。[默认应用核验](../../src/services/tenant/enterprise-landing.ts#L199)先核原企业，按原批次、数据库视图和行键判定，错配不清待核，完整确认后独立回读。[切换反例](../../tests/app/services/project/enterprise-landing.test.ts#L740)切回同键仍缺原请求终态时保留待核，重复保存零新增写入。[新会话](../../tests/app/services/project/enterprise-landing.test.ts#L785)从同一夹具存储独立装配本企业配置，模拟个人目录可见时进入应用，隐藏时提示并进入列表。未验实服。
+2026-12-15 第 561 批（02-01-01，本地）。[默认应用原次核验](../../src/services/tenant/enterprise-landing.ts#L199)要求原请求终态，返回后复核企业。改设或清除丢失回执时，[连续两次同值回读](../../tests/app/services/project/enterprise-landing.test.ts#L780)均保留待核，重复保存无新写入。新登录按现行配置及本人可见目录独立进入，不认领旧提交。服务方仍须提供原请求终态，按原企业、原次及行键核实后再验独立回读。
+
+2026-12-14 第 351 批（02-01-01，本地验证）。[默认应用核验](../../src/services/tenant/enterprise-landing.ts#L199)先核原企业，按原批次、数据库视图和行键判定，错配不清待核，完整确认后独立回读。[切换反例](../../tests/app/services/project/enterprise-landing.test.ts#L740)切回同键仍缺原请求终态时保留待核，重复保存零新增写入。[新会话](../../tests/app/services/project/enterprise-landing.test.ts#L792)从同一夹具存储独立装配本企业配置，模拟个人目录可见时进入应用，隐藏时提示并进入列表。未验实服。
 
 2026-12-13 第 166 批（02-01-01，[本地反例](../../tests/app/services/project/enterprise-landing.test.ts#L180)已核）。[默认应用引用](../../src/services/tenant/enterprise-landing.ts#L128)关系到自动进入、改设、停用及删除。原配置中的异常键不能证明应用未被引用。保持原值可清除，清除后重新读取再办理。
 

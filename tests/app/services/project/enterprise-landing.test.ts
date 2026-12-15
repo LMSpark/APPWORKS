@@ -599,7 +599,7 @@ it('does not submit a default application when a newer navigation is still on th
 it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
-  'unknown-next-login','unknown-next-hidden','unknown-confirmed', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
+  'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
   'keeps actual enterprise default receipts distinct (%s)', async mode => {
   const {DataSet,DataSpaceRuntimeApi}=await import('@spark-appworks/spark-data')
   const {ApiBackend}=await import('../../../runtime/page/api-provider/api-provider.fixture')
@@ -607,7 +607,7 @@ it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-tar
   const {getFormalModelView}=await import('@/platform-adapters/data-space/catalog-dataview')
   const backend=new ApiBackend()
   const model='Base_Enterprise_Info', id='ENT-1'
-  const clearing = ['rebind-login', 'clear-login', 'rebind-during-login'].includes(mode) || mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
+  const clearing = ['unknown-same-clear', 'rebind-login', 'clear-login', 'rebind-during-login'].includes(mode) || mode === 'stale-dispatch-clear' || mode === 'clear-retired' || mode === 'clear-conflict' || mode === 'missing-config-after-clear'
   backend.records[model]=[{rowid:id,ent_config:clearing ? '{"defaultApplicationId":"APP-REMOVED","registerAudit":false}'
     : mode === 'explicit-empty-config' ? null : '{}'}]
   function bindCatalog() {
@@ -723,7 +723,7 @@ it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-tar
       }
     } else if (mode.startsWith('unknown-')) {
       backend.failAfterWrite = true
-      await expect(config.save('APP-A')).rejects.toThrow()
+      await expect(config.save(clearing ? null : 'APP-A')).rejects.toThrow()
       expect(config.recoveryAction).toBe('receipt')
       expect(config.blocksDeparture).toBe(true)
       expect(backend.saves).toHaveLength(1)
@@ -777,10 +777,17 @@ it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-tar
         expect(backend.saves).toHaveLength(1)
         backend.records[model] = [{rowid: id, ent_config: backend.saves[0]?.changed[0]?.['ent_config']}]
       }
-      await config.verifyOriginalSave()
-      expect(config.recoveryAction).toBeNull()
-      expect(config.blocksDeparture).toBe(false)
-      expect(config.applicationId).toBe('APP-A')
+      // 另一位经办人可以写入完全相同的值，当前配置不能证明原请求已应用。
+      const originalBatch = ds.saveJournal.batchId
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await expect(config.verifyOriginalSave()).rejects.toMatchObject({
+          cause: expect.objectContaining({message: expect.stringContaining('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED')}),
+        })
+        expect(ds.saveJournal.batchId).toBe(originalBatch)
+        expect(config.recoveryAction).toBe('receipt')
+        expect(config.blocksDeparture).toBe(true)
+      }
+      await expect(config.save('APP-A')).rejects.toThrow('上一次企业配置尚未保存或确认')
       expect(backend.saves).toHaveLength(1)
       if (mode === 'unknown-next-login' || mode === 'unknown-next-hidden') {
         state.sessionRevision++

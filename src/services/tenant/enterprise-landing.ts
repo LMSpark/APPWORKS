@@ -197,8 +197,8 @@ export class EnterpriseDefaultApplication {
       if (recovery.kind === 'receipt') {
         this.assertOriginalEnterprise()
         const result = await this.dataSet.verifySaveJournalAndRead({batchId: recovery.batchId,
-          receiptViews: [this.view], readbackViews: [], discardNotApplied: true})
-        this.assertCurrent()
+          receiptViews: [this.view], readbackViews: [], requireOriginalReceipt: true, discardNotApplied: true})
+        this.assertOriginalEnterprise()
         const original = this.originalJournalRow(result.journal)
         if (result.journal.batchId !== recovery.batchId || !original) {
           throw new Error('原默认项目提交仍未确认，回执与原批次或企业不符')

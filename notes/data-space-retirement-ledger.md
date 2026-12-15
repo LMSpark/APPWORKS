@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十一批（02-01-01，1 批）。** [默认应用同值回读](plan-tree/02-01-organization.md#验收标准) main 上批三端回读 889cf16211dabb85ceb36c97c7cc91b0878213fc。改前 8 项误认成功，改后含清除、登录、导航守卫、应用管理和企业范围 5 文件 303 项通过。改前后 typecheck、定向 ESLint、arch、file-size 均退出 0。无原次终态时仅只读核验，未验实服或重跑阶段全量，不改分母。接续核查其他企业配置项保存与原次依据。
+
 **2026-12-15 第五百六十批（01 合并出口，1 批）。** [平台三组验收](plan-tree/01-platform.md#验收标准) main 上批三端回读及本次源码候选 6f6fa267b4c3713ceb78b01a9a6af5c1c38c0c02。pnpm run test:all 根 875 文件 16749 项，7 包独立 169 文件 2984 项均通过，收集范围重叠不相加。pnpm run verify、build、verify:dist 均退出 0，保留薄页待审项和 CodeMirror 动态导入警告。dist 与 generated 的 dts-class-model/manifest.json SHA-256 均为 730ef28c95361b22edeb9c34c4132e2b96c484552f6e2cd6a8952dc6cc5d4134，清单 files 所指 1865 个不同分片逐一解析并核对字节一致。未验线上 URL、跨企业和实服原次恢复，不改分母。接续 02-01-01 企业配置的原版本与默认应用消费。
 
 **2026-12-15 第五百五十九批（01-04-01-03，1 批）。** [刷新失败后旧行保护](plan-tree/01-04-01-operations.md#验收标准) main 上批三端回读 09a93140061aaa1109cf57ec439ff068b2d99032。改前两个反例仍有可用行操作，改后授权与保存恢复 6 文件 231 项通过。改前后 typecheck、定向 ESLint、pages-config、page-thin、arch、file-size、ai-codegen 均退出 0。未跑全仓全量或实服，不改分母。接续核对中断接续条目剩余缺口和下一节点依赖。

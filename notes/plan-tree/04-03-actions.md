@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 492 批（04-03-02，本地）。[业务表单参数](../../src/views/features/workflow/flow-runtime/run-page/model/flow-run-business-tab.ts#L39)沿单值合同按解码后的名称判重，即使值相同也不按先后挑选。[嵌入入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue#L71)拒绝数组参数，不挂载歧义子页。[四例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-route-renderer.test.ts#L11)验证原键重复、编码重名、空值冲突及修正后路由和组件同取 A&B、备注显式空串。多值输入未定义，正式业务读取另验。
+
 2026-12-15 第 491 批（04-03-02、03，本地）。[嵌入表单](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue#L32)每次挂载独立提供业务路由。同一页签、同一缓存键切换对象后，[真实 Vue 子页](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-route-renderer.test.ts#L10)的原监听不再接收新键，卸载和迟到读取保留原键，新实例按新键读取并接管回调，外层流程路由不变。仅验证引用交接，未验实服查询。
 
 2026-12-15 第 490 批（04-03-01、02、03，本地）。[办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L306)在预检前固定业务表单实例。已声明但未挂载时等待，派发前替换时停办并保留意见。[命令](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource.ts#L126)派发后按原目标与资源证明接收结果，页面变化不调用过期表单；[未知结果](../../src/views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit.ts#L17)保留原次核验。[五项挂载验证](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L555)含重挂后人工提交、桌面和移动换表单、已确认和未知。未验实服。

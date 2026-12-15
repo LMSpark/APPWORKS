@@ -2,11 +2,45 @@ import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, onBeforeUnmount, watch} from 'vue'
 import {createMemoryHistory, createRouter, useRoute} from 'vue-router'
+import {createFlowBusinessTabBuilder} from '@/views/features/workflow/flow-runtime/run-page/model/flow-run-business-tab'
 import FlowRunRouteRenderer from '@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue'
 
-vi.mock('@spark-appworks/spark-component', () => ({DisplayAlert: defineComponent({template: '<div />'})}))
+vi.mock('@spark-appworks/spark-component', () => ({DisplayAlert: defineComponent({props: ['title'], template: '<div>{{ title }}</div>'})}))
 
 describe('embedded workflow business route', () => {
+  it.each(['rowid=A&rowid=B', 'rowid=A&%72owid=A', 'busRowid=&busRowid=B'])('拒绝重复业务参数 %s', queryString => {
+    const build = createFlowBusinessTabBuilder(() => new Set(['/business']))
+    const resolve = vi.fn()
+    const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString}, {resolve})
+    expect(tab.routeLocation).toBeNull()
+    expect(tab.routeError).toContain('业务表单参数重复')
+    expect(resolve).not.toHaveBeenCalled()
+  })
+
+  it('多值引用不挂载子页，修正后按同一正式键交给路由和组件', async () => {
+    const read = vi.fn()
+    const Child = defineComponent({props: ['rowid', 'note'], setup(props) {
+      read(useRoute().query['rowid'], props['rowid'], props['note'])
+      return () => h('p', '业务详情')
+    }})
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
+    const registry = {set: vi.fn()}
+    const wrapper = mount(FlowRunRouteRenderer, {props: {
+      route: router.resolve('/business?rowid=A&rowid=B'), cacheKey: 'bad', tabKey: 'form', registry,
+    }, global: {plugins: [router]}})
+    try {
+      await flushPromises()
+      expect(read).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain('业务表单参数重复')
+      expect(registry.set).toHaveBeenLastCalledWith('form', null)
+      const build = createFlowBusinessTabBuilder(() => new Set(['/business']))
+      const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString: 'rowid=A%26B&note='}, router)
+      await wrapper.setProps({route: tab.routeLocation!, cacheKey: tab.cacheKey})
+      await flushPromises()
+      expect(read).toHaveBeenCalledExactlyOnceWith('A&B', 'A&B', '')
+    } finally {wrapper.unmount()}
+  })
+
   it('同一表单切换对象时，原监听、卸载和迟到读取均保留原路由', async () => {
     const reads: string[] = [], exits: string[] = []
     const pending: Array<() => string> = []

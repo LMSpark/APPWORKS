@@ -35,23 +35,26 @@ function normalizeRoutePath(sourcePath: string): string {
   return withSlash.replace(/\.vue$/i, '').replace(/\\/g, '/')
 }
 
-function parseQueryString(queryString: string): Record<string, string> {
-  const result: Record<string, string> = {}
+// 业务表单按单值接收参数。重复键在解码后判定，不能用排列顺序决定办理对象。
+function parseQueryString(queryString: string): Record<string, string> | null {
+  const values = new Map<string, string>()
   for (const [key, value] of new URLSearchParams(normalizeText(queryString))) {
-    result[key] = value
+    if (values.has(key)) return null
+    values.set(key, value)
   }
-  return result
+  return Object.fromEntries(values)
 }
 
 export function createFlowBusinessTabBuilder(getRegisteredRoutePaths: () => ReadonlySet<string>) {
   return (seed: FlowRunBusinessTabSeed, router: {resolve: (to: {path: string; query?: Record<string, string>}) => RouteLocationResolved}): FlowRunBusinessTab => {
     const sourcePath = normalizeText(seed.sourcePath)
     const routePath = normalizeRoutePath(sourcePath)
-    const routeFound = Boolean(routePath && getRegisteredRoutePaths().has(routePath))
-  const routeError = routeFound ? '' : `${sourcePath || '（空）'} 未在当前应用注册`
-    const routeLocation = routeFound
-      ? router.resolve({path: routePath, query: parseQueryString(seed.queryString)})
-      : null
+    const registered = Boolean(routePath && getRegisteredRoutePaths().has(routePath))
+    const query = parseQueryString(seed.queryString)
+    const routeError = !registered ? `${sourcePath || '（空）'} 未在当前应用注册`
+      : query === null ? '业务表单参数重复，请核对表单配置' : ''
+    const routeFound = !routeError
+    const routeLocation = registered && query ? router.resolve({path: routePath, query}) : null
     return {
       tabKey: seed.tabKey,
       cacheKey: `${seed.tabKey}:${routePath || sourcePath}?${seed.queryString}`,

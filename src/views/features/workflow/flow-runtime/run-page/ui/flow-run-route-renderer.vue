@@ -57,7 +57,7 @@ const routeProps = computed(() => {
   const query = isRecord(props.route.query) ? props.route.query : {}
   const normalized: Record<string, string> = {}
   for (const [key, value] of Object.entries(query)) {
-    normalized[key] = Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
+    normalized[key] = String(value ?? '')
   }
   return {...(props.fallbackProps ?? {}), ...normalized}
 })
@@ -69,6 +69,8 @@ watch(() => [props.route, props.cacheKey, props.tabKey] as const, async ([route]
   if (previous && previous[2] !== props.tabKey) props.registry.set(previous[2], null)
   props.registry.set(props.tabKey, null)
   try {
+    // 已解析的路由也须满足表单单值合同，避免子页路由收到数组而组件只取首值。
+    if (Object.values(route.query).some(Array.isArray)) throw Error('业务表单参数重复，请核对表单配置')
     const loaded = await loadRouteLocation(route)
     if (version !== loadVersion) return
     const matched = loaded.matched.at(-1)

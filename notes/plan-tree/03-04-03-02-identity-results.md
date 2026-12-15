@@ -32,9 +32,11 @@
 | --- | --- | --- | --- | --- |
 | [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 数据包已核本地装配及原表来源，正式跨企业引用仍缺服务证据 | 按[原视图来源验证](#验收标准)复验重装前后同键隔离，再取双企业服务端原次拒绝和回读证据 |
 | [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 330](../../packages/spark-project-model/src/page/runtime-page.ts#L330) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
-| [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 269](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L269)、[action-data.ts 915](../../packages/spark-component/src/page/actions/action-data.ts#L915) | 验证复用 | 现有分项信息归数据包，通用层只需约定跨包语义 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
+| [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 269](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L269)、[action-data.ts 915](../../packages/spark-component/src/page/actions/action-data.ts#L915) | 验证复用 | 数据包保留分项，页面已核[成功回执一致性](#验收标准)，实服待验 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
 ## 验收标准
+
+2026-12-16 第 619 批（03-04-03-02-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L912)在执行成功后续动作前[核对分项](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L8)，接受未编辑视图无分项，拒绝目标外视图、重复视图、失败明细、非法计数和汇总不符。[本地保存后修改返回结果](../../tests/runtime/page/save-dataset-recovery.test.ts#L667)覆盖八个反例与正常对照。反例均只写一次，回读保留变更，页面提示核验原提交并停止续接。此检查无法单凭零汇总识别同时被抹掉的全部明细，不证明实服执行或回读。
 
 2026-12-16 第 618 批（03-04-03-02-02，本地）。[立即及延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L600)均区分节点传值与视图原配置。节点未传、无声明默认值时，调用快照不新增该键，目标视图有预置值则保留，另一个视图同名条件不变。声明默认零、显式 false、null 和空数组保留原类型。[原生页面请求](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L337)核实际载荷保留预置字符串、零、false、null，缺失键和页面专用参数不下传。与[原配置页回读](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)一致。未验证实服回读。
 

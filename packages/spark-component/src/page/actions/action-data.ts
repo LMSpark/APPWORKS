@@ -22,6 +22,7 @@ import {capturePatchSelection, dispatchSinglePatch, type PatchDispatch} from './
 import {moveForOriginalTarget} from './move-dispatch'
 import {resolveDataViewRow, resolveReactiveRow} from '../../components/containers/support/scope/row-mirror-sync'
 import { toRaw } from 'vue'
+import { matchesSuccessfulSave } from './action-save-receipt'
 import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
 import { deepClone, isRecord } from '@spark-appworks/spark-utils'
@@ -908,8 +909,8 @@ export async function executeSaveDataSet(
     notifier.notify('warning', prefix + pendingMessage + (detail ? `：${detail}` : ''))
     return false
   }
-  if (result.success && !receipt) {
-    notifier.notify('warning', `缺少保存明细回执，${pendingMessage}`)
+  if (result.success && (!receipt || !matchesSuccessfulSave(receipt, originalViews))) {
+    notifier.notify('warning', `${receipt ? '保存分项回执与目标或汇总不一致' : '缺少保存明细回执'}，${pendingMessage}`)
     return false
   }
   if (result.success && receipt?.failedCount === 0 && receipt.failedEditingRows === 0) {

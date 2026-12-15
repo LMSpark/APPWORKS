@@ -663,3 +663,37 @@ it.each(['receipt','unknown','return','retired','active'])('isolates feedback wh
     else expect(f.messages).toEqual([])
   } finally {release();ds.destroy();f.dispose()}
 })
+
+it.each(['missing','foreign','duplicate','failed-view','failed-row','editing','count','invalid','valid'])(
+  'checks individual receipts before continuing a successful batch (%s)', async mode => {
+    const f = await fixture()
+    try {
+      f.view.updateEditingValue(f.key('one'), 'pageSize', 43)
+      const save = f.dataSet.saveChanges.bind(f.dataSet)
+      vi.spyOn(f.dataSet,'saveChanges').mockImplementationOnce(async options => {
+        const result = await save(options)
+        const receipt = result.data!
+        const row = receipt.viewResults[0]!
+        if (mode === 'missing') receipt.viewResults = []
+        if (mode === 'foreign') row.viewId = 'other'
+        if (mode === 'duplicate') {
+          receipt.viewResults.push({...row})
+          receipt.viewCount++
+          receipt.savedCount += row.savedCount
+          receipt.appliedEditingRows += row.appliedEditingRows
+        }
+        if (mode === 'failed-view') receipt.failedViews.push({tableName:row.tableName,viewId:row.viewId})
+        if (mode === 'failed-row') row.failedIds.push(f.key('one'))
+        if (mode === 'editing') row.failedEditingRows++
+        if (mode === 'count') receipt.savedCount++
+        if (mode === 'invalid') receipt.savedCount = row.savedCount = -1
+        return result
+      })
+      await f.saveAndContinue()
+      expect(f.writes).toHaveLength(1)
+      expect(f.read().tables.Parents.views.one.pageSize).toBe(43)
+      if (mode === 'valid') expect(f.messages.map(item=>item.message)).toEqual(['全部保存成功','confirmed-only'])
+      else expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/回执.*核验原提交/)}])
+    } finally {f.dispose()}
+  },
+)

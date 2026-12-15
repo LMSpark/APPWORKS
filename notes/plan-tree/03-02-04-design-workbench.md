@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-15 第 594 批（03-02-04-01，本地）。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L96)按原工作区和节点对象保存逐文件人工决定，继续区分会话、页面及文件。[发布准备](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L109)捕获原决定，节点移除后即使按同 ID 重建也须重新核对，不能沿用原对照。[采纳、人工修改和拒绝](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L396)均验证相同节点刷新保留记录、重建后原发布检查失效且新节点无旧决定。仅验证本地对照，正式版本采用另验。
+
 供给核对见[需求收集与澄清](03-02-requirements.md#03-02-01)（[需求与数据](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-02) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)），接收复验见[页面组织与建设](03-05-release.md#03-05-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p11)分别留证。
 
 拒绝项未发布，新调用内容能对应正式采用记录。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。用同版清单和分片核对 AI 与人工选型。另验 URL 不可用、缺分片、版本冲突，禁止退回仓内生成副本。

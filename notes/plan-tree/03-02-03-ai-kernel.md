@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-2026-12-15 第 593 批（03-02-03-03，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L422)增加生成前原稿摘要。[脚本人工修订后仅生成样式](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L371)，核两轮请求和摘要分别保留、旧决定回调无效、两个文件按各自决定保存。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L45)区分偏离决定稿后与原稿或已拒绝候选一致的情形，[回读检查](../../tests/app/dev/page-publication-ai-review.ts#L222)保留人工决定。仅为当前工作区的正文比对，正式采用及跨会话溯源待验。
+2026-12-15 第 593 批（03-02-03-03，本地）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L437)增加生成前原稿摘要。[脚本人工修订后仅生成样式](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L371)，核两轮请求和摘要分别保留、旧决定回调无效、两个文件按各自决定保存。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L45)区分偏离决定稿后与原稿或已拒绝候选一致的情形，[回读检查](../../tests/app/dev/page-publication-ai-review.ts#L222)保留人工决定。仅为当前工作区的正文比对，正式采用及跨会话溯源待验。
 
 2026-12-15 第 580 批（03-02-03-01，宿主装配）。[策划定义](../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json#L109)按 projectScopeKey 定位实例。[生成提示词](../../src/services/ai/agent-workflow-bindings.ts#L192)前要求 projectId 与该键一致，显式范围还须匹配本轮建设应用与全部所选节点。[六项用例](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L495)拒绝异应用、带空格的身份、重复节点及未选节点，显式空范围仍可只用项目需求。未证明正式需求修订及跨会话采纳。
 

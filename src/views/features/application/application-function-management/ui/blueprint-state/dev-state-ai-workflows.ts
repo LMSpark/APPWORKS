@@ -89,20 +89,33 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     readPlanSource = undefined
   }, { flush: 'sync' })
   type Digest = Awaited<ReturnType<typeof digestPageAiDecision>>
-  const decisions = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, Map<string, Promise<Digest | undefined>>>()
+  type DecisionNode = NonNullable<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['findNodeById']>>
+  type Entries = Map<string, Promise<Digest | undefined>>
+  const decisions = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, WeakMap<DecisionNode, Entries>>()
+  // 正常刷新会复用节点，删除后重建的同名同 ID 节点不能继承原审查。
+  function decisionEntries(workspace: ProjectBlueprintDomain.ProjectWorkspace, nodeId: string) {
+    const node = workspace.project.findNodeById(nodeId)
+    if (!node) return
+    const nodes = decisions.get(workspace) ?? new WeakMap<DecisionNode, Entries>()
+    const entries = nodes.get(node) ?? new Map<string, Promise<Digest | undefined>>()
+    nodes.set(node, entries)
+    decisions.set(workspace, nodes)
+    return entries
+  }
   function decisionKey(nodeId: string, pageId: string, name: ProjectBlueprintDomain.PageToolFileName) {
     return JSON.stringify([options.currentScopeKey(), options.ownerSession.generation, nodeId, pageId, name])
   }
   /** 发起发布时固定本页逐文件决定。即使原先没有决定或新旧正文相同，也要识别新一轮审查。 */
   function capturePageAiDecisions(nodeId: string, pageId: string) {
     const workspace = options.currentEditor.value
+    const entries = decisionEntries(workspace, nodeId)
     const files = options.pageFileNames.map(name => {
       const key = decisionKey(nodeId, pageId, name)
-      return {name, key, digest:decisions.get(workspace)?.get(key)}
+      return {name, key, digest:entries?.get(key)}
     })
     function assertCurrent() {
-      if (disposed || options.currentEditor.value !== workspace || files.some(({name,key,digest}) =>
-        key !== decisionKey(nodeId, pageId, name) || decisions.get(workspace)?.get(key) !== digest)) {
+      if (disposed || options.currentEditor.value !== workspace || decisionEntries(workspace, nodeId) !== entries || files.some(({name,key,digest}) =>
+        key !== decisionKey(nodeId, pageId, name) || entries?.get(key) !== digest)) {
         throw new Error('页面人工决定已变化，请重新核对后发起发布')
       }
     }
@@ -413,9 +426,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                   },
                 })
               }
+              const entries = decisionEntries(workspace, nodeId)
+              if (!entries) throw new Error('原审查节点已移除')
+              const key = decisionKey(nodeId, pageId, name)
               if (decision === 'accept' && !copied) page.setFileText(name, proposed)
               if (decision === 'reject' && copied) restoreCandidate(candidate)
-              const entries = decisions.get(workspace) ?? new Map<string, Promise<Digest | undefined>>()
               const decided = decision === 'accept' ? proposed : copied ? before : current
               const digest = digestPageAiDecision({requestId:result.requestId, fileName:name, decision,
                 ...(name === 'rule.json' ? {validation: Object.freeze({...result.ruleCheck, decided: checkRule ? '通过' : '未执行'})} : {}),
@@ -425,8 +440,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 }
                 return undefined
               })
-              entries.set(decisionKey(nodeId, pageId, name), digest)
-              decisions.set(workspace, entries)
+              entries.set(key, digest)
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]

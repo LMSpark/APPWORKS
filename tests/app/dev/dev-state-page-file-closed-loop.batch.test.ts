@@ -393,6 +393,18 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       expect(pageFiles.upload).toHaveBeenCalledTimes(mode === 'modified' ? 2 : 1)
       if (mode === 'modified') expect(pageFiles.files.get('demo/style.css')).toBe('.orders {}')
       expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+      if (mode === 'accept' || mode === 'reject' || mode === 'modified') {
+        const prior = state.capturePageAiDecisions('demo-node','demo')
+        const records = await prior.read()
+        expect(records.length).toBe(mode === 'modified' ? 2 : 1)
+        state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+        expect(await prior.read()).toEqual(records)
+        state.project.replaceBlueprintTree(blueprintRoot([], 'APP-A'))
+        state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+        expect(prior.assertCurrent).toThrow('页面人工决定已变化')
+        await expect(prior.read()).rejects.toThrow('页面人工决定已变化')
+        expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
+      }
     }
   } finally { scope.stop() }
 })

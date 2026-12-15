@@ -4,10 +4,11 @@
  * 边界：列表只提供展示和原行读取证明，查询审核详情、编辑和提交全部沿独立审核 DataView。
  * AI用途：接入审核规则回调时复用这一能力，保持原记录、会话与操作结果的归属。
  */
+import {createAppAuthListRefresh} from './app-auth-list-refresh'
 import {ref, shallowRef, toRaw} from 'vue'
 import {isDataRow, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
-import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, captureAppAuthReceipt, refreshAppAuthList, type PendingAppAuthReceipt,
+import {type captureAppAuthSession, assertAppAuthUpdate, commitAppAuthRecord, formatRequestedAt, readAppAuthRelation, captureAppAuthReceipt, type PendingAppAuthReceipt,
   type ConfirmedAppAuthDecision} from '../model/enterprise-app-auth-application-model'
 
 /** Single-call bindings supplied by the native review entry after it resolves both formal views. */
@@ -50,13 +51,14 @@ function isPendingRequest(view: DataView, row: DataRow, publisher: unknown): pub
 
 /** Preserve the original list and audit query proofs through the user's review decision. */
 export function createAppAuthReview({list, audit, isCurrent, originalActor, onConfirmed}: ReviewOptions) {
+  const reload = createAppAuthListRefresh()
   const active = shallowRef<ReviewRecord>()
   const loading = ref(false), ready = ref(false), busy = ref(false), error = ref('')
   /** 回执未知的原审核决定，只用于核验确认后沿原成功路径呈现。 */
   let unconfirmedDecision: PendingAppAuthReceipt<ConfirmedAppAuthDecision> | undefined
 
   const canAudit = (row: unknown) => isDataRow(row) && listAccess(toRaw(row))
-  const listAccess = (row: DataRow) => list.fieldAccess(row, 'auth_status').write === 'allowed'
+  const listAccess = (row: DataRow) => !reload.blocked.value && list.fieldAccess(row, 'auth_status').write === 'allowed'
     && isPendingRequest(list, row, list.queryContext['entShortName'])
   const canWriteDecision = (view: DataView, row: DataRow) => view.fieldAccess(row, 'auth_status').write === 'allowed'
     && view.fieldAccess(row, 'operator').write === 'allowed'
@@ -71,7 +73,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
   }
 
   async function open(row: unknown): Promise<void> {
-    if (active.value || !isCurrent() || !isDataRow(row)) return
+    if (reload.blocked.value || active.value || !isCurrent() || !isDataRow(row)) return
     error.value = ''
     const original = toRaw(row)
     const id = list.getPkKey(original)
@@ -211,8 +213,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       if (result.viewResults[0]?.savedCount !== 1) throw Error('审核未返回原行更新的确认回执')
       reset()
       onConfirmed(confirmed)
-      const notice = await refreshAppAuthList(list, '原审核已生效')
-      if (isCurrent() && authenticationIsCurrent() && !active.value && notice) error.value = notice
+      await reload.refresh(list, '原审核已生效', () => isCurrent() && authenticationIsCurrent())
     } catch (cause) {
       if (owns(record)) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
@@ -234,9 +235,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
     if (record.read && !audit.hasUnconfirmedSaveFor([record.id])) audit.discardPendingChanges([record.id])
     reset()
     if (record.actor.authenticationIsCurrent()) {
-      void refreshAppAuthList(list, '审核窗口已关闭').then(notice => {
-        if (isCurrent() && record.actor.authenticationIsCurrent() && !active.value && notice) error.value = notice
-      })
+      void reload.refresh(list, '审核窗口已关闭', () => isCurrent() && record.actor.authenticationIsCurrent())
     }
   }
 
@@ -264,8 +263,8 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       reset()
       if (outcome.state === 'not-applied') error.value = '原审核提交未生效，可重新审核'
       else if (decision.relationId === outcome.id) onConfirmed(decision)
-      const notice = await refreshAppAuthList(list, outcome.state === 'applied' ? '原审核已生效' : '原审核未生效')
-      if (isCurrent() && decision.authenticationIsCurrent() && !active.value && notice) error.value = notice
+      await reload.refresh(list, outcome.state === 'applied' ? '原审核已生效' : '原审核未生效',
+        () => isCurrent() && decision.authenticationIsCurrent())
     } catch (cause) {
       if (isCurrent()) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {
@@ -275,7 +274,7 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
 
   return {formatRequestedAt, originalComment, canAudit, open, close, decide, verifyOriginalReceipt, state: () => ({
     recordId: active.value?.id, ready: ready.value, loading: loading.value, busy: busy.value,
-    commentEditable: active.value?.read?.editComment === true, error: error.value, unconfirmed: audit.hasUnconfirmedSave,
+    commentEditable: active.value?.read?.editComment === true, error: reload.message.value || error.value, unconfirmed: audit.hasUnconfirmedSave,
     verifyReceipt: audit.hasUnconfirmedSave,
   })}
 }

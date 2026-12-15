@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百五十九批（01-04-01-03，1 批）。** [刷新失败后旧行保护](plan-tree/01-04-01-operations.md#验收标准) main 上批三端回读 09a93140061aaa1109cf57ec439ff068b2d99032。改前两个反例仍有可用行操作，改后授权与保存恢复 6 文件 231 项通过。改前后 typecheck、定向 ESLint、pages-config、page-thin、arch、file-size、ai-codegen 均退出 0。未跑全仓全量或实服，不改分母。接续核对中断接续条目剩余缺口和下一节点依赖。
+
 **2026-12-15 第五百五十八批（01-04-01-03，1 批）。** [办理后刷新](plan-tree/01-04-01-operations.md#验收标准) main 上批三端回读 5f948924f6e9c497adcb7437f24ec520e1cf00de。改前两项反例失败，改后授权与恢复 6 文件 231 项通过，改前后 typecheck、定向 ESLint、pages-config、page-thin、arch、file-size、ai-codegen 退出 0。未跑全仓全量或实服，不改分母。接续检查列表读取失败后旧行续办条件。
 
 **2026-12-15 第五百五十七批（01-04-01-03，1 批）。** [草稿接续](plan-tree/01-04-01-operations.md#验收标准) main 上批三端回读 2781fbfe82989c2091f20a6446a1bbd08dc8a45d。三页保留草稿改前 3 项失败，改后授权与恢复 6 文件 229 项、数据包原回执 37 项通过。测试元组类型修正后复验 16 项。改前后 typecheck、定向 ESLint、pages-config、page-thin、arch、file-size、ai-codegen 均退出 0。未跑全仓全量或实服，不改分母。接续核查原操作确认后的下游刷新反馈。

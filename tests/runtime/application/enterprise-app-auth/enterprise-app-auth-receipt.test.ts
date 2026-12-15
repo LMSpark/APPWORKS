@@ -1,6 +1,6 @@
 import {expect, it, vi} from 'vitest'
 import {open, http, MyPage, ApplyPage, ReviewPage} from './enterprise-app-auth-pages.fixture'
-import {APPLY, MY, REVIEW, click} from './enterprise-app-auth.fixture'
+import {APPLY, MY, REVIEW, buttons, click, settle} from './enterprise-app-auth.fixture'
 
 const operations = [
   {page: ApplyPage, scope: MY, scenario: APPLY, viewId: 'default', start: '申请', submit: '提交申请', verify: '核验原申请'},
@@ -87,4 +87,11 @@ it.each([operations[1], operations[2]])('keeps confirmed $submit distinct from f
   expect(http.saves).toHaveLength(1)
   expect(document.body.textContent).toContain('已生效，列表刷新失败')
   expect(refresh).toHaveBeenCalledWith({defer: false})
+  const label = operation.scope === REVIEW ? '审核' : '重新申请'
+  expect(buttons(label).filter(button => !button.disabled)).toHaveLength(0)
+  expect((await list.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  await settle()
+  expect(document.body.textContent).not.toContain('列表刷新失败')
+  if (operation.scope === MY) expect(buttons(label).some(button => !button.disabled)).toBe(true)
+  expect(http.saves).toHaveLength(1)
 })

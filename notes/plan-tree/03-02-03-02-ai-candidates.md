@@ -56,11 +56,13 @@
 
 ## 验收标准
 
+2026-12-15 第 592 批（03-02-03-02-12，本地）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L267)要求页面设计、项目策划定义分别声明对应工具检查，拒绝不支持的规则。[两类新会话](../../tests/app/services/workflow-designs.test.ts#L491)从模拟文件来源读取仓内定义，核缺检查、缺主规则及混入未知规则均零注册，更新提示词后按原文分别比对新旧摘要。仍需分别取证正式发布、运行采用与人工采纳。
+
 2026-12-15 第 591 批（03-02-03-02-11，本地）。[工作台审批桥](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-run-state.ts#L24)为每次审批生成独立标识，保留桥内序号。[并行工作台](../../tests/app/dev/dev-state-project-planning.test.ts#L347)分别验证同应用和不同应用的脚本输入、错投批准和拒绝、单侧取消与另一侧正常批准。未验证实服并行调度。
 
 2026-12-15 第 590 批（03-02-03-02-10，本地）。[交付时](../../src/services/project-planning/project-planning-inline-delivery.ts#L51)记录原蓝图命令是否待核，[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L669)按本轮回执提示。只有工作区待核时不推定属于本轮。[两种相反状态](../../tests/app/dev/dev-state-project-planning.test.ts#L157)及[中断与回执未知](../../tests/app/services/project-planning-ai-runner.test.ts#L811)核验原请求、候选和调用次数。跨会话原次核验仍需正式服务证据。
 
-2026-12-15 第 589 批（03-02-03-02-09，本地）。[工具调用前](../../src/services/ai/agent-workflow-bindings.ts#L360)核对模块、应用、实例标识和工作区回调。[原输入复核](../../src/services/project-planning/project-planning-ai-runner.ts#L151)在保存前检查原查询，确认后仍检查会话。[五种门禁场景](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L523)覆盖缺回调、换应用、换模块、撤销及正常调用，核蓝图修订未变。未验实服权限。
+2026-12-15 第 589 批（03-02-03-02-09，本地）。[工具调用前](../../src/services/ai/agent-workflow-bindings.ts#L368)核对模块、应用、实例标识和工作区回调。[原输入复核](../../src/services/project-planning/project-planning-ai-runner.ts#L151)在保存前检查原查询，确认后仍检查会话。[五种门禁场景](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L523)覆盖缺回调、换应用、换模块、撤销及正常调用，核蓝图修订未变。未验实服权限。
 
 2026-12-15 第 588 批（03-02-03-02-08，本地）。[回读确认](../../src/services/project-planning/project-planning-ai-runner.ts#L214)时即开始[跟踪蓝图来源](../../src/services/project-planning/project-planning-ai-runner.ts#L435)，接收本次同步清洁通知，工作台交接前重载同 ID 蓝图也会使旧关联失效。[回读内嵌套重载、交付前重载及正常切页](../../tests/app/services/project-planning-ai-runner.test.ts#L350)分别核对原请求保存结果和来源有效性。未证明正式发布与企业启用。
 
@@ -118,7 +120,7 @@
 
 2026-12-14 第 299 批（03-02-03-02-12，本地验证）。内置两份定义均指定宿主插值。[页面提示词](../../src/services/page-design/page-design-agent-workflow-binding.ts#L152)沿用实际文件操作域，场景禁用时不再示范调用，不从请假关键词补写业务字段与静态选项。[五种范围](../../tests/runtime/page/design/page-design-sop.test.ts#L30)及[正式工具提醒](../../tests/runtime/page/design/page-design-sop.test.ts#L52)核原请求与重试提示，移除仅测试使用的重复提醒函数。未核实服实际请求。
 
-2026-12-14 第 298 批（03-02-03-02-12，本地验证）。[正式读取](../../src/services/workflow-designs.ts#L219)对未重排的 UTF-8 文本取 SHA-256，分别记录目录、工作流、设计 ID 与格式版本。[激活](../../src/services/ai/agent-workflow-bindings.ts#L267)核任务别名、模块、编辑器来源，[页面设计](../../src/services/page-design/page-design-ai-runner.ts#L353)和[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts#L316)运行结果返回同次来源。[宿主装配测试](../../tests/app/services/workflow-designs.test.ts#L449)以本地定义、注入知识和独立摘要核对。读取文本摘要不证明服务发布修订、实际下发的完整提示词或候选采纳。
+2026-12-14 第 298 批（03-02-03-02-12，本地验证）。[正式读取](../../src/services/workflow-designs.ts#L219)对未重排的 UTF-8 文本取 SHA-256，分别记录目录、工作流、设计 ID 与格式版本。[激活](../../src/services/ai/agent-workflow-bindings.ts#L267)核任务别名、模块、编辑器来源，[页面设计](../../src/services/page-design/page-design-ai-runner.ts#L353)和[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts#L316)运行结果返回同次来源。[宿主装配测试](../../tests/app/services/workflow-designs.test.ts#L450)以本地定义、注入知识和独立摘要核对。读取文本摘要不证明服务发布修订、实际下发的完整提示词或候选采纳。
 
 2026-12-14 第 297 批（03-02-03-02-12，本地验证）。[人工更新](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-file-resource.ts#L193)从同目录读取已保存设计，与首发共用[来源和结构校验](../../src/platform-adapters/resources/repository/agent-workflow/agent-workflow-shared.ts#L12)。[无效、错源、缺件和设计版本不符](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L243)均未上传，[界面保留草稿](../../tests/ui/views/workflow-designs.test.ts#L745)。[原基线重新出现](../../tests/runtime/agent-workflow/agent-workflow-file-resource.test.ts#L305)继续待核，不重传。原提交与同字节他次写入的区分仍待服务合同。
 

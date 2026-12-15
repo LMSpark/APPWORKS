@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
-import {activatePageDesignAgentWorkflow} from '@/services/ai/agent-workflow-bindings'
+import planningDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.projectPlanning/definition.json'
+import {activatePageDesignAgentWorkflow, activateProjectPlanningAgentWorkflow} from '@/services/ai/agent-workflow-bindings'
 import {createAiAgentHost} from '@spark-appworks/spark-ai/agent'
 import pageDefinition from '../../../config/agent-workflows/lmspark/homepage/agent.workflow.pageDesign/definition.json'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -486,5 +487,40 @@ describe('workflow design helpers', () => {
     expect(lowcodeRuntimeMock.createFileOwner).toHaveBeenCalledOnce()
     expect(lowcodeRuntimeMock.fileOwner.readDocument).toHaveBeenCalledWith('agent.workflow.test', 'definition.json')
     expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledOnce()
+  })
+  it.each(['pageDesign', 'projectPlanning'])('checks the actual tool gate on every new %s host', async task => {
+    const definition = structuredClone(task === 'pageDesign' ? pageDefinition : planningDefinition)
+    const binding = definition.workflow.runtimeBinding
+    const rules = binding.beforeFunctionCall.gateRules
+    const knowledge = {
+      query: () => ({rootClassName: binding.modelProjectionRef.rootClassName, results: []}),
+      modelGuide: () => '', attributeGuide: () => '', methodGuide: () => '',
+    }
+    const editor = (): never => { throw Error('not running') }
+    const start = (text: string) => {
+      lowcodeRuntimeMock.fileOwner.readDocument.mockResolvedValueOnce(text)
+      const host = createAiAgentHost({turnCallbacks: {
+        executeTurn: async () => ({text: '', toolCalls: []}), appendMessages: async () => {},
+      }})
+      const activation = task === 'pageDesign'
+        ? activatePageDesignAgentWorkflow({host, knowledge, getPageDesignEditor: editor})
+        : activateProjectPlanningAgentWorkflow({host, knowledge, getProjectPlanningEditor: editor})
+      return {host, activation}
+    }
+    const original = JSON.stringify(definition)
+    const first = await start(original).activation
+    for (const gate of [undefined, {gateRules: rules.slice(1)}, {gateRules: [...rules, {kind: 'otherTask'}]}]) {
+      const text = JSON.stringify(definition, (key, value) => key === 'beforeFunctionCall' ? gate : value)
+      const {host, activation} = start(text)
+      await expect(activation).rejects.toThrow('AGENT_WORKFLOW_TASK_MISMATCH')
+      expect(host.listRegistrations()).toHaveLength(0)
+    }
+    binding.systemPrompt.template = '按更新后的工单需求生成候选。'
+    const revised = JSON.stringify(definition, null, 2)
+    const next = await start(revised).activation
+    expect(next.source.sha256).toBe(createHash('sha256').update(revised).digest('hex'))
+    expect(first.source.sha256).toBe(createHash('sha256').update(original).digest('hex'))
+    expect(first.host.has(task)).toBe(true)
+    expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledTimes(5)
   })
 })

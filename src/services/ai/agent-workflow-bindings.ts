@@ -266,7 +266,15 @@ function isJsonRecord(value: JsonValue | undefined): value is JsonParams {
 
 async function readTaskDefinition(directoryKey: string, task: string) {
   const result = await readWorkflowDefinition(directoryKey)
-  const {registration, resolveInstance} = result.definition.workflow.runtimeBinding
+  const {registration, resolveInstance, beforeFunctionCall} = result.definition.workflow.runtimeBinding
+  // 内核允许无门禁的通用工作流。应用设计任务必须在注册前确认原任务的工具检查已挂接。
+  const planning = task === PROJECT_PLANNING_EDITOR_SOURCE
+  const required = planning ? 'projectPlanningToolGate' : 'pageDesignMutationGate'
+  const supported = planning ? PROJECT_PLANNING_GATE_RULE_KINDS : PAGE_DESIGN_GATE_RULE_KINDS
+  const rules = beforeFunctionCall?.gateRules
+  if (!rules?.some(rule => rule.kind === required) || rules.some(rule => !supported.has(rule.kind))) {
+    throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 缺少 ${required} 或包含不支持的工具检查`)
+  }
   if (registration.alias !== task || registration.moduleId !== task || resolveInstance.editorSource !== task) {
     throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 与宿主任务 ${task} 不一致`)
   }

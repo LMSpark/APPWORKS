@@ -37,10 +37,12 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 189](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L189-L199)、[application-create-main.ts 45](../../src/views/features/application/application-manager/model/application-create-main.ts#L45-L51)、[application-owner-relation.ts 26](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L26) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
+| [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 189](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L189-L199)、[application-create-main.ts 45](../../src/views/features/application/application-manager/model/application-create-main.ts#L45-L52)、[application-owner-relation.ts 26](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L26) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [03-01-02](#03-01-02) 应用配置 | 策划补充 | 部分 | [project-settings.ts 62](../../src/services/project/project-settings.ts#L62-L67)、[enterprise-config-readback.ts 106](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L106) | 能定位本地界面偏好和企业配置，尚不能证明应用共用配置与企业差异项的正式合成 | 按业务决定补作用范围、优先级及生效版本，验证未设、显式空、零和 false，禁止本地偏好冒充正式应用配置 | — |
 
 ## 验收标准
+
+2026-12-15 第 574 批（03-01-01，本地）。[主记录第一阶段](../../src/views/features/application/application-manager/model/application-create-main.ts#L43)仅接纳唯一已结算的原应用新增分项，核原视图、原键、确认数和正式键映射。混入更新、删除或失败明细时停止后继办理。[重复回执与混入删除](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L4)改前均误发默认数据库、负责人及导航根，改后均只登记主记录一次，再点保存也不重发。实服原次终态及重开补办仍待验。
 
 2026-12-15 第 504 批（03-01-01，本地）。[应用管理场景](../../config/pages/application/application-manager/pagedata.json#L5)的主表、数据库关联、负责人及导航表要求原请求终态，状态字典沿用只读配置。模拟丢回执后，[负责人](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L341)及[运行地址](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L463)不进入后继办理，[两阶段创建](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L844)保留后续草稿，不补发。[关联删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1057)与[主记录删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1099)缺原次终态时不放行结束；[主记录明确拒绝](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1115)允许结束部分办理，保护新草稿。原请求终态查询仍需服务方提供并实证。
 
@@ -50,7 +52,7 @@
 
 2026-12-14 第 304 批（03-01-01，本地验证）。[创建会话](../../src/views/features/application/application-manager/model/application-manager-model.ts#L221)在查询返回、暂存、提交和主记录核验时检查原创建人及企业。[三项切换](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L709)验证查询中换企业不留新增草稿，提交前换人及切回不写，主表回读时换企业不再提交依附项。已派发的原交易仍按原键结算。
 
-2026-12-14 第 303 批（03-01-01，本地验证）。[主记录回读](../../src/views/features/application/application-manager/model/application-create-main.ts#L67)按原提交核创建人、创建企业、状态和导航输入。[四项差异](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L744)分别阻止负责人、默认数据库与导航根写入，只读重核通过后再单独保存依附记录。登记状态不证明任一使用企业已启用该版本。
+2026-12-14 第 303 批（03-01-01，本地验证）。[主记录回读](../../src/views/features/application/application-manager/model/application-create-main.ts#L71)按原提交核创建人、创建企业、状态和导航输入。[四项差异](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L744)分别阻止负责人、默认数据库与导航根写入，只读重核通过后再单独保存依附记录。登记状态不证明任一使用企业已启用该版本。
 
 建设人按原登记取得正式应用。两家企业分别核版本、配置与可用性，按实际改变的定义说明旧记录、共享引用和在办事项怎样接续。
 

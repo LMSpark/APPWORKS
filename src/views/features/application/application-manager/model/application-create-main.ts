@@ -40,11 +40,15 @@ export function confirmsApplicationCreate(input: Readonly<{
   receipts: ReadonlyArray<Readonly<DataSetSaveChangesViewResult>>
 }>): boolean {
   const {main, appId, journal, receipts} = input
-  const original = journal.views.some(view => view.tableName === main.tableName && view.viewId === main.viewId && view.state === 'applied'
-    && view.ids.length === 1 && view.ids[0] === appId)
-  const receipt = receipts.find(item => item.tableName === main.tableName && item.viewId === main.viewId)
+  // 主记录独占第一阶段，必须只有一个已结算的新增分项，才可继续办理关联。
+  const [original] = journal.views, [receipt] = receipts
+  if (!journal.completed || journal.views.length !== 1 || !original?.completed || original.state !== 'applied'
+    || original.tableName !== main.tableName || original.viewId !== main.viewId || original.confirmedCount !== 1
+    || original.ids.length !== 1 || original.ids[0] !== appId) return false
   const identity = receipt?.createdIdentities?.[0]
-  return original && receipt?.createdCount === 1 && receipt.failedCount === 0 && receipt.failedEditingRows === 0
+  return receipts.length === 1 && receipt?.tableName === main.tableName && receipt.viewId === main.viewId
+    && receipt.createdCount === 1 && receipt.savedCount === 0 && receipt.deletedCount === 0
+    && receipt.failedCount === 0 && receipt.failedIds.length === 0 && receipt.failedEditingRows === 0
     && receipt.createdIdentities?.length === 1 && identity?.submittedId === appId && identity.savedId === appId
 }
 

@@ -741,3 +741,103 @@ it.each(['manifest', 'receipt'])('%s preserves the original page if a conflictin
     await expect(pool.checkPublishedPageConfiguration(route, 'TOOL')).resolves.toBe('current')
   } finally {draft.isDirty = false; wrapper.unmount(); pool.disposePageRuntimes()}
 })
+
+it('isolates validated inputs for two nodes sharing a published page and scene', async () => {
+  const page = defineComponent({render: () => h('div')})
+  const tool = {projectId:'APP',pageId:'TOOL'}
+  const items = ['pending','all'].map(id=>({id,title:id,path:`/${id}`,tool,blueprintScenarioId:'SCENE'}))
+  const router = createRouter({history:createMemoryHistory(),routes:items.map(item=>({
+    path:item.path,component:page,meta:{type:'config-page',nodeId:item.id,tool,blueprintScenarioId:'SCENE'},
+  }))})
+  const publication = await proof('same-release',()=>{})
+  const receipts:string[] = []
+  const loaded:DataSet[] = []
+  let supplied:Record<string,unknown> = {limit:0,expanded:false,note:null}
+  const pool = new PageRuntimePool({
+    pageComponent:page,readPageFile:undefined,refreshRoutes:async()=>undefined,
+    readCurrentRoute:()=>router.currentRoute.value,
+    readNavTree:()=>({title:'App',childPlacement:'header',items}),
+    preparePageCall:route=>{
+      const node = route.meta['nodeId']
+      const viewKey = node === 'pending' ? 'SCENE@Orders@default' : 'SCENE@Orders@archive'
+      return {scenarioInputs:{},assertCurrent(){},nodeInputs:{args:supplied,declarations:{
+        mode:{type:'string',fixed:node,viewKey},limit:{type:'number',required:true,viewKey},
+        note:{type:'string',nullable:true,viewKey},expanded:{type:'boolean',defaultValue:true},
+      }}}
+    },
+    resolvePageNavigationReceipt:async command=>{
+      receipts.push(command.nodeId)
+      return {state:'READY',publication,files,assertCurrent(){}}
+    },
+    loadScenario:async()=>{
+      const data=SparkData.createDataSet({dataSetName:'Scene',scenarioId:'SCENE',tables:{Orders:{
+        tableName:'Orders',columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'status',type:'string'}],
+        api:{list:{url:'/orders',method:'GET'}},views:{
+        default:{queryContext:{limit:12}},archive:{queryContext:{limit:21,note:'preset'}},
+      }}}})
+      loaded.push(data)
+      return data
+    },
+  })
+  const open=()=>pool.getPageRuntime(router.currentRoute.value)!
+  try {
+    await router.push('/pending')
+    const first=open()
+    await first.load()
+    const original=first.resolveView('SCENE@Orders@default')!
+    expect(first.call.pageInputs).toStrictEqual({expanded:false})
+    expect(original.queryContext).toStrictEqual({mode:'pending',limit:0,note:null})
+    expect(first.resolveView('SCENE@Orders@archive')?.queryContext).toStrictEqual({limit:21,note:'preset'})
+
+    const readFirst=vi.spyOn(original.crud,'list').mockResolvedValue({
+      success:true,data:{rows:[{id:'K',status:'pending'}],total:1},
+    })
+    await original.loadFromServer()
+    expect(original.rows[0]?.['status']).toBe('pending')
+    await router.push('/all')
+    supplied={limit:false}
+    expect(open).toThrow('nodeInputs.args["limit"]')
+    supplied={limit:0,mode:'pending'}
+    expect(open).toThrow('nodeInputs.args["mode"]')
+    expect(receipts).toEqual(['pending'])
+    expect(loaded).toHaveLength(1)
+    expect(pool.getPageRuntimeNames()).toHaveLength(1)
+
+    supplied={limit:5}
+    const second=open()
+    await second.load()
+    expect(second.instanceId).not.toBe(first.instanceId)
+    expect(second.source.publicationRef).toBe(first.source.publicationRef)
+    expect(second.call.pageInputs).toStrictEqual({expanded:true})
+    expect(second.resolveView('SCENE@Orders@archive')?.queryContext).toStrictEqual({mode:'all',limit:5,note:'preset'})
+    expect(second.resolveView('SCENE@Orders@default')?.queryContext).toStrictEqual({limit:12})
+    expect(loaded[1]).not.toBe(loaded[0])
+    const archive=second.resolveView('SCENE@Orders@archive')!
+    const readSecond=vi.spyOn(archive.crud,'list').mockResolvedValue({
+      success:true,data:{rows:[{id:'K',status:'closed'}],total:1},
+    })
+    await archive.loadFromServer()
+    expect(archive.rows[0]?.['status']).toBe('closed')
+    expect(original.rows[0]?.['status']).toBe('pending')
+    readSecond.mockImplementationOnce(async()=>{
+      pool.acceptApplicationNavigation({projectId:'APP',title:'App',childPlacement:'header',
+        items:items.filter(item=>item.id==='pending')})
+      return {success:true,data:{rows:[{id:'K',status:'late'}],total:1}}
+    })
+    await expect(archive.loadFromServer()).rejects.toThrow('蓝图工具绑定已改变')
+    expect(archive.rows[0]?.['status']).toBe('closed')
+    expect(open()).toBeUndefined()
+    pool.closePageRuntime(second.instanceId)
+    expect(loaded[1]?.destroyed).toBe(true)
+    await router.push('/pending')
+    expect(open()).toBe(first)
+    expect(first.resolveView('SCENE@Orders@default')).toBe(original)
+    expect(original.queryContext).toStrictEqual({mode:'pending',limit:0,note:null})
+    expect(original.rows[0]?.['status']).toBe('pending')
+    await original.loadFromServer()
+    expect(readFirst).toHaveBeenCalledTimes(2)
+    expect(readSecond).toHaveBeenCalledTimes(2)
+    expect(receipts).toEqual(['pending','all'])
+    expect(loaded).toHaveLength(2)
+  } finally {pool.invalidatePageRuntimes()}
+})

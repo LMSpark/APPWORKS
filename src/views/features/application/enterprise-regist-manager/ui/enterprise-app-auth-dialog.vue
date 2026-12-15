@@ -399,7 +399,9 @@ function authorize(app: DataRow): Promise<void> {
     const readRelations = auths.captureReadResult()
     const record = authOf(original)
     const readRelation = record && auths.captureReadRow(record, [auths.primaryKey, 'enterprise_id', 'app_id', 'authorized'])
-    const application = {enterpriseId: props.recordId, appId, authorized: '1', added: !record} as const
+    const shortName = props.shortName
+    const application = {enterpriseId: props.recordId, appId, authorized: '1', added: !record,
+      ...(record ? {} : {submittedShortName: shortName})} as const
     if (!await confirmed(`确定授权应用"${name || appId}"给本企业吗？`, '应用授权确认')) return
     const assertGrant = () => {
       props.assertEntry()
@@ -413,7 +415,7 @@ function authorize(app: DataRow): Promise<void> {
       ...(record ? {relationId: pk(auths, record)} : {})}, assertGrant)
     assertGrant()
     const authorized = flag(record?.['authorized'], 1)
-    const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: props.shortName, app_id: appId, authorized}
+    const values = record ? {authorized} : {enterprise_id: application.enterpriseId, ent_shortname: shortName, app_id: appId, authorized}
     let id: string | number
     if (record) {
       id = pk(auths, record)

@@ -12,6 +12,8 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
   enterpriseId: string
   appId: string
   authorized: '0' | '1'
+  /** 新增直授时与企业主键一起提交的原简称，恢复和撤销不写入。 */
+  submittedShortName?: string
   /** 只核本次提交的撤销说明，未改动时不要求该字段可读。 */
   description?: unknown
 }>
@@ -31,6 +33,8 @@ export async function readOriginalAppAuthorization(
   const fields = [key, 'enterprise_id', 'app_id', 'authorized']
   const granting = 'beforeGrant' in target
   const checkDescription = !granting && Object.hasOwn(target, 'description')
+  const submittedShortName = granting ? undefined : target.submittedShortName
+  if (submittedShortName !== undefined) fields.push('ent_shortname')
   if (checkDescription) fields.push('description')
   await withQueryView(source, 'enterpriseAppAuthorizationReadback', async probe => {
     probe.queryContext = {...source.queryContext}
@@ -58,6 +62,9 @@ export async function readOriginalAppAuthorization(
     probe.captureReadRow(row, fields)()
     if (probe.getPkKey(row) !== target.relationId || row[key] !== target.relationId || row['enterprise_id'] !== target.enterpriseId
       || row['app_id'] !== target.appId) throw Error('回读关系与本次原目标不一致')
+    if (submittedShortName !== undefined && row['ent_shortname'] !== submittedShortName) {
+      throw Error('原应用授权的企业简称与本次提交不一致')
+    }
     if (granting) {
       if ((row['authorized'] !== 0 && row['authorized'] !== '0') || probe.fieldAccess(row, 'authorized').write !== 'allowed') {
         throw Error('原授权已变化或当前不可恢复，请重新核对')

@@ -1340,3 +1340,28 @@ it.each(['新增遇到已有关系', '新增被禁止', '恢复遇到替换', '�
     }
   },
 )
+
+it.each(['changed', 'hidden'])('rechecks the submitted enterprise short name for a new grant: %s', async mode => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const model = 'enterprise_app_auth'
+  backend.records[model] = []
+  backend.assignNewRelationId = 'AUTH-SERVER'
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  backend.beforeDefinitionRead = async table => {
+    if (table !== model || !backend.saves.length) return
+    if (mode === 'changed') backend.records[model]![0]!['ent_shortname'] = 'FIRST'
+    else backend.hiddenFieldsById[model] = {'AUTH-SERVER':['ent_shortname']}
+  }
+  await clickDialogAction('授权')
+  await clickDialogAction('确定')
+  expect(backend.saves[0]?.added[0]).toMatchObject({enterprise_id:'E-SECOND', ent_shortname:'SECOND', app_id:'APP-FIRST'})
+  expect(document.body.textContent).not.toContain('应用授权成功')
+  expect(document.body.textContent).toContain('保存已确认，原应用授权回读未完成')
+  expect(authorizationTableRow('甲企业应用')?.textContent).toContain('待确认')
+  delete backend.beforeDefinitionRead
+  delete backend.hiddenFieldsById[model]
+  backend.records[model]![0]!['ent_shortname'] = 'SECOND'
+  await clickDialogAction('核验原授权结果')
+  expect(document.body.textContent).toContain('应用授权成功')
+  expect(backend.saves).toHaveLength(1)
+})

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-15 第 471 批（本地）。[新增直授](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L404)随原企业键保留本次提交的企业简称，[按回执关系键重查](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L65)还要核应用键、授权状态和原简称。简称不可读或不一致时只核原结果，[恢复可读后不重复写入](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1344)。恢复旧关系与撤销不要求未提交的简称。模块撤销另核原模块和同节点生效关系，初始化另取办理证据。
+
 2026-12-14 第 263 批（01-02-02-04，本地验证）。[撤销确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L465)只携带本次修改的说明供[原关系回读](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L32)核对。授权值仅接受对应数字或字符串。回读旧说明或数组状态时保留已保存事实，不报撤销成功；[恢复用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1148)核实重查后仅一次保存。
 
 2026-12-14 第 262 批（01-02-02-03，本地验证）。[申请结果入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L47)在缓存页停用时废止原点击，关系复核返回和导航实际提交均核对激活期。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L79)验证往返后旧选择零提交、旧错误不显示，新点击发现初始化中时停止进入，业务零写入。

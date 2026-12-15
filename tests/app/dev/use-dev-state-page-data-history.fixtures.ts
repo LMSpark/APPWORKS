@@ -310,3 +310,24 @@ export function configurePublicationSources(kind: string) {
  })
  return {assembled, sources}
 }
+
+/** 仅发布套件模拟运行入口的会话和已保存蓝图，不从设计工作稿推断版本。 */
+export const createPublicationRuntimeMock = async (importOriginal: ImportOriginal) => ({
+  ...await createRuntimeMock(importOriginal),
+  readLowcodeExecutionProject: () => ({projectId:'homepage',assertCurrent:()=>{}}),
+  readLowcodeSavedBlueprintNode: async ({nodeId}:{nodeId:string}) => {
+    const node = sceneNode()
+    if (node.nodeId !== nodeId) return undefined
+    node.navigation!.target = 'cfg:orders-page?additionalScenarioIds=extra'
+    node.source = {VersionId:savedVersions.get(nodeId)}
+    return node
+  },
+})
+
+export function createPublicationHttpMock() {
+  const http = createLowcodeHttpMock()
+  return {...http, lowcodeApi:{
+    ...http.lowcodeApi,session:{...http.lowcodeApi.session,isAuthenticated:()=>true},
+    application:{get:()=>({application:{id:'homepage'},navigationRootId:'homepage_root'})},
+  }}
+}

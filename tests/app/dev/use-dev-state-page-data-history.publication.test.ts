@@ -13,12 +13,12 @@ import {LowcodeApiError} from '@/platform-adapters/api'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
 vi.mock('@/services/sse-events', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createSseEventsMock(importOriginal))
-vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createRuntimeMock(importOriginal))
-vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./use-dev-state-page-data-history.fixtures')).createLowcodeHttpMock())
+vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./use-dev-state-page-data-history.fixtures')).createPublicationRuntimeMock(importOriginal))
+vi.mock('@/platform-adapters/lowcode-http', async () => (await import('./use-dev-state-page-data-history.fixtures')).createPublicationHttpMock())
 vi.mock('@/platform-adapters/project/project-gateways', async () => ({
   createLowcodeProjectGateways: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createLowcodeProjectGateways,
 }))
-vi.mock('@/platform-adapters/page-delivery/file-transport', async () => ({
+vi.mock('@/platform-adapters/page-delivery/file-transport', async importOriginal => ({ ...await importOriginal<typeof import('@/platform-adapters/page-delivery/file-transport')>(),
   createPageToolFilesIo: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createPageToolFilesIo,
 }))
 
@@ -1456,3 +1456,9 @@ describe('tool and shared scenario editing owners',()=>{
   } finally {wrapper.unmount()}
  })
 })
+
+vi.mock('@/platform-adapters/resources/shared/navigation-authorization-resource', () => ({
+  readNavigationAuthorizationDataView: async () => ({items:[{
+    id:'orders-page-node',target:'cfg:orders-page?additionalScenarioIds=extra',targetKind:'cfg',formKey:'scene',children:[],
+  }]}),
+}))

@@ -242,5 +242,37 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       for (const [key,text] of original) expect(designVersions.get(key)).toBe(text)
       if (!changed) expect(upload).not.toHaveBeenCalled()
     } finally {upload.mockRestore();pending.mockRestore();review.mockRestore();beforePublicationVersionRead.mockReset();wrapper.unmount()}
+    await checkIndependentPublication(changed ? 'function reviewed() {}' : '', changed ? 2 : 1)
   })
+}
+
+/** 设计器释放后只从节点指针和原版本文件重新进入，不使用工作台的清单对象。 */
+async function checkIndependentPublication(script: string, version: number) {
+  const {resolveLowcodePageNavigationReceipt} = await import('@/platform-adapters/application-access/lowcode-navigation')
+  const command = {projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page',mainScenarioId:'scene',scenarioIds:['scene','extra']}
+  const root = 'homepage/homepage/orders-page/versions/'
+  const open = () => resolveLowcodePageNavigationReceipt(command, async commands => commands.map(file => {
+    const versions = parsePageToolPublicationVersions(file.versionId ?? '')
+    const number = {'rule.json':versions.rule,'script.js':versions.script,'style.css':versions.style}[file.fileName]
+    const text = designVersions.get(`${root}${file.fileName}/${number}`)
+    if (text === undefined) throw Error('未找到发布快照')
+    return text
+  }))
+  const receipt = await open()
+  expect(receipt.state,receipt.reason).toBe('READY')
+  expect(receipt.publication?.publicationRef).toBe(savedVersions.get(command.nodeId))
+  expect(receipt.files?.find(file => file.fileName === 'script.js')).toMatchObject({version,text:script})
+  expect(receipt.files).toHaveLength(3)
+  const key = `${root}script.js/${version}`
+  designVersions.set(key,'function replacement() {}')
+  try {
+    const conflict = await open()
+    expect(conflict).toMatchObject({state:'IDENTITY_CONFLICT',reason:'script.js 发布 proof 冲突'})
+    expect(conflict.files).toBeUndefined()
+  } finally {designVersions.set(key,script)}
+  const pointer = savedVersions.get(command.nodeId)!
+  savedVersions.set(command.nodeId,'r=9;s=9;t=9;m=9')
+  try {
+    await expect(receipt.recheck?.()).resolves.toMatchObject({state:'IDENTITY_CONFLICT'})
+  } finally {savedVersions.set(command.nodeId,pointer)}
 }

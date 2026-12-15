@@ -544,9 +544,25 @@ describe('node input declarations', () => {
     {enabled:0},{enabled:true,limit:null},{enabled:true,limit:'0'}])('rejects conflicting node inputs %o', args => {
     expect(() => open(args)).toThrow(/nodeInputs/)
   })
+  it.each([
+    [{enabled:true, 'filter.limit':'private-value'}, 'nodeInputs.args["filter.limit"]', '未声明'],
+    [{}, 'nodeInputs.args["enabled"]', '缺少必填'],
+    [{enabled:0}, 'nodeInputs.args["enabled"]', 'boolean'],
+    [{enabled:true, limit:null}, 'nodeInputs.args["limit"]', 'number'],
+    [{enabled:true, mode:'pending'}, 'nodeInputs.args["mode"]', '固定值'],
+  ] as const)('locates rejected values at %s', (args, path, reason) => {
+    expect(() => open(args)).toThrow(path)
+    expect(() => open(args)).toThrow(reason)
+    expect(() => open(args)).not.toThrow('private-value')
+  })
+  it('locates invalid defaults even when a valid argument is given', () => {
+    expect(() => new PageRuntime({pageId:'orders', scenarioIds:[], loadScenario:async id=>data(id),
+      nodeInputs:{declarations:{limit:{type:'number',defaultValue:false}},args:{limit:0}}}))
+      .toThrow('nodeInputs.declarations["limit"].defaultValue')
+  })
   it('checks the target of an omitted optional input before loading', () => {
     expect(() => new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:async id=>data(id),
-      nodeInputs:{declarations:{limit:{type:'number',viewKey:'A@Orders@list'}},args:{}}})).toThrow(/viewInputs/)
+      nodeInputs:{declarations:{limit:{type:'number',viewKey:'A@Orders@list'}},args:{}}})).toThrow('nodeInputs.declarations["limit"].viewKey viewInputs')
   })
   it.each([true, false])('checks the declared target without an optional argument (deferred %s)', async deferred => {
     const main = data('A'), other = data('B')

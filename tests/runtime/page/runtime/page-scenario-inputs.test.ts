@@ -420,3 +420,35 @@ it.each([true,false])('isolates route object keys and re-queries the named targe
   expect(reopened.instanceId).not.toBe(first.instanceId)
   expect(http.requests).toHaveLength(6)
 })
+
+it('rejects invalid node fields before opening the shared tool and accepts a corrected call', async () => {
+  const {load, router, http} = fixture()
+  let args:Record<string,unknown> = {formid:'K', 'limit.value':'private-value'}
+  let loads = 0
+  const pool = new PageRuntimePool({
+    pageComponent:defineComponent({render:()=>h('div')}), readNavTree:()=>null, refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>fileName==='rule.json'?'[]':'',
+    loadScenario:({scenarioId})=>{loads++;return load(scenarioId)},
+    preparePageCall:()=>({scenarioInputs:{},nodeInputs:{declarations:{
+      formid:{type:'string',required:true,viewKey:'META@Records@detail'},
+      limit:{type:'number',required:true,viewKey:'META@Records@detail'},
+      enabled:{type:'boolean',defaultValue:true},note:{type:'string',nullable:true,defaultValue:'fallback'},
+    },args},assertCurrent:()=>{}}),
+  })
+  await router.push('/apps/APP/__tool/shared?scenarioId=META')
+  const open = () => pool.getPageRuntime(router.currentRoute.value)!
+  expect(open).toThrow('nodeInputs.args["limit.value"]')
+  args = {formid:'K',limit:false}
+  expect(open).toThrow('nodeInputs.args["limit"]')
+  expect(pool.getPageRuntimeNames()).toHaveLength(0)
+  expect(loads).toBe(0)
+  expect(http.requests).toHaveLength(0)
+  args = {formid:'K',limit:0,enabled:false,note:null}
+  const runtime = open()
+  calls.push(runtime)
+  await runtime.load()
+  expect(runtime.call.pageInputs).toEqual({enabled:false,note:null})
+  await runtime.resolveView('META@Records@detail')!.loadFromServer()
+  expect(http.requests).toHaveLength(1)
+  expect(wire(http.requests[0])['inputParams']).toContainEqual({Name:'limit',Value:0})
+})

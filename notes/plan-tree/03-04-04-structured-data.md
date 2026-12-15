@@ -38,6 +38,9 @@
 
 ## 验收标准
 
+2026-12-16 第 621 批（03-04-04-01，本地）。[节点输入合同](../../packages/spark-project-model/src/page/node-inputs.ts#L64)由项目模型接收宿主已选的声明。错误路径区分声明和调用参数，字段名按 JSON 字符串引用，值不写入诊断。[包内检查](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L547)覆盖未声明、必填缺失、类型冲突、固定值覆盖、无效默认值和省略实参时的无效视图。[同入口纠正后重开](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L424)证明前两次拒绝均未留实例、未装配场景、未发查询。纠正后页面收到 false 和 null，指定视图请求保留数字零。仅覆盖现行节点输入结构，未证明历史 Schema 兼容或实服回读。
+
+
 供给核对见[页面组织与建设](03-05-release.md#03-05-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p02)分别留证。
 
 合法值原样交付，类型冲突停在输入校验。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

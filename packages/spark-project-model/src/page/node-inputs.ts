@@ -46,10 +46,10 @@ function accepts(rule:NodeInputRule,value:unknown):boolean {
 }
 
 /** 校验声明目标，即使本次省略了该可选参数也不能引用未声明的空间。 */
-export function inputScenario(key:string, ids:readonly string[]):string {
+export function inputScenario(key:string, ids:readonly string[], source=''):string {
   const descriptor=parseDataViewKey(key)
   if(!descriptor?.scope || descriptor.crossPage || !ids.includes(descriptor.scope) || key.split('@').some(part=>part.trim()!==part)){
-    throw new Error(`viewInputs 必须使用已声明场景的完整视图键: ${key}`)
+    throw new Error(`${source}viewInputs 必须使用已声明场景的完整视图键: ${key}`)
   }
   return descriptor.scope
 }
@@ -64,30 +64,37 @@ type InputContexts = Readonly<{
 export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts:InputContexts) {
   if(!isRecord(input)||Object.keys(input).some(key=>key!=='declarations'&&key!=='args'))throw new Error('nodeInputs 必须是参数对象')
   const declarations=input['declarations'], args=input['args']
-  if(!isRecord(declarations)||!isRecord(args)||Object.keys(args).some(name=>!Object.hasOwn(declarations,name))){
-    throw new Error('nodeInputs 缺少声明或包含未声明的实参')
+  if(!isRecord(declarations))throw new Error('nodeInputs.declarations 必须是声明对象')
+  if(!isRecord(args))throw new Error('nodeInputs.args 必须是实参对象')
+  for(const name of Object.keys(args)){
+    if(!Object.hasOwn(declarations,name))throw new Error(`nodeInputs.args[${JSON.stringify(name)}] 未声明的实参`)
   }
   const page=new Map<string,unknown>()
   const targets=new Map(Object.entries(contexts.views??{}))
   for(const [name,rule] of Object.entries(declarations)){
-    const invalid=()=>new Error(`nodeInputs 声明或取值无效: ${name}`)
-    if(name.length===0||name.trim()!==name||!isRule(rule))throw invalid()
+    const field=JSON.stringify(name)
+    const declaration=`nodeInputs.declarations[${field}]`
+    const argument=`nodeInputs.args[${field}]`
+    if(name.length===0||name.trim()!==name||!isRule(rule))throw new Error(`${declaration} 声明无效`)
     const fixed=Object.hasOwn(rule,'fixed'), provided=Object.hasOwn(args,name), fallback=Object.hasOwn(rule,'defaultValue')
-    if((fixed&&(provided||fallback))||(fallback&&!accepts(rule,rule.defaultValue)))throw invalid()
+    if(fixed&&fallback)throw new Error(`${declaration} 不能同时声明固定值和默认值`)
+    if(fixed&&provided)throw new Error(`${argument} 不能覆盖节点固定值`)
+    const expected=rule.nullable ? `${rule.type} 或 null` : rule.type
+    if(fallback&&!accepts(rule,rule.defaultValue))throw new Error(`${declaration}.defaultValue 应为 ${expected}`)
     const key=rule.viewKey
     if(key!==undefined){
-      const scope=inputScenario(key,ids)
-      if(Object.hasOwn(contexts.shared?.[scope]??{},name))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
-      if(Object.hasOwn(targets.get(key)??{},name))throw invalid()
+      const scope=inputScenario(key,ids,`${declaration}.viewKey `)
+      if(Object.hasOwn(contexts.shared?.[scope]??{},name))throw new Error(`${declaration}.viewKey viewInputs 不能覆盖场景共用输入: ${key}`)
+      if(Object.hasOwn(targets.get(key)??{},name))throw new Error(`${declaration}.viewKey 与已有 viewInputs 重名`)
       // 可选的是实参。仍需在该场景实际装配时解析声明的目标，不填入缺省字段。
       if(!targets.has(key))targets.set(key,Object.freeze({}))
     }
     if(!fixed&&!provided&&!fallback){
-      if(rule.required)throw invalid()
+      if(rule.required)throw new Error(`${argument} 缺少必填参数`)
       continue
     }
     const value=fixed?rule.fixed:provided?args[name]:rule.defaultValue
-    if(!accepts(rule,value))throw invalid()
+    if(!accepts(rule,value))throw new Error(`${fixed?`${declaration}.fixed`:argument} 应为 ${expected}`)
     if(key===undefined)page.set(name,value)
     else targets.set(key,Object.freeze({...targets.get(key),[name]:value}))
   }

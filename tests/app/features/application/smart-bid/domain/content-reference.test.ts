@@ -16,6 +16,8 @@ describe('bidding typed content references', () => {
     expect(validateContentReference(reference)).toEqual([])
   })
   it.each([
+    {type:'resource',resourceVersionId:' R1'}, {type:'fact',factId:'PRICE\t'},
+    {type:'page',nodeId:'N '}, {type:'xref',nodeId:'\u3000N',show:'number'},
     null, false, {type: 'fact', factId: ''}, {type: 'fact', factId: 'F', version: 'invented'},
     {type: 'number', number: '1e3', unit: '元'}, {type: 'number', number: '1,000', unit: '元'},
     {type: 'number', number: 0, unit: '元'}, {type: 'bool', bool: 'false'},

@@ -1,5 +1,5 @@
 import {expect,it} from 'vitest'
-import {readContentNodeFactIds,readContentNodeLinkOccurrences,readContentNodeLinks} from '@/views/features/application/smart-bid/domain/content/content-node-links'
+import {readContentNodeResourceVersions,readContentNodeFactIds,readContentNodeLinkOccurrences,readContentNodeLinks} from '@/views/features/application/smart-bid/domain/content/content-node-links'
 import {hashCrossReferenceDisplays,projectContentCrossReferences} from '@/views/features/application/smart-bid/domain/content/projection/cross-reference-projection'
 
 const node=(type='paragraph',value='',data:Record<string,unknown>={})=>({nodeId:'N',parentId:'P',index:0,type,class:[],value,data})
@@ -93,4 +93,10 @@ it('retains a literal __proto__ field name without changing the reference record
 it('does not treat a nodeId nested in a sensitive owner as a content link',()=>{
  const result=readContentNodeLinks(node('paragraph','{{姓名}}',{姓名:{type:'sensitive',ownerRef:{nodeId:'PERSON'},field:'姓名'}}))
  expect(result.links).toEqual([])
+})
+
+it('requires exact resource versions before collecting original documents',()=>{
+ const source=(resourceVersionId:string)=>node('paragraph','{{原件}}',{原件:{type:'resource',resourceVersionId}})
+ expect(readContentNodeResourceVersions(source('卷 A-2'))).toEqual(['卷 A-2'])
+ expect(()=>readContentNodeResourceVersions(source('卷 A-2 '))).toThrow('CONTENT_LINK_REFERENCE:REFERENCE_TEXT:resourceVersionId')
 })

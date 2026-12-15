@@ -5,6 +5,7 @@
  */
 
 import {isRecord} from '@spark-appworks/spark-utils'
+import {identity} from './identity-shared'
 
 const fieldsByType: Readonly<Record<string, readonly string[]>> = {
   fact: ['factId'], number: ['number', 'unit'], date: ['date'], bool: ['bool'],
@@ -31,6 +32,8 @@ export function validateContentReference(value: unknown): string[] {
       if (typeof field !== 'boolean') errors.push('REFERENCE_BOOL')
     } else if (key === 'ownerRef') {
       if (field === null || field === undefined || field === '') errors.push('REFERENCE_OWNER')
+    } else if (key === 'factId' || key === 'nodeId' || key === 'resourceVersionId') {
+      if (!identity(field)) errors.push(`REFERENCE_TEXT:${key}`)
     } else if (typeof field !== 'string' || field.trim().length === 0) errors.push(`REFERENCE_TEXT:${key}`)
   }
   if (type === 'number' && (typeof record['number'] !== 'string' || !/^-?\d+(?:\.\d+)?$/u.test(record['number']))) errors.push('REFERENCE_NUMBER')

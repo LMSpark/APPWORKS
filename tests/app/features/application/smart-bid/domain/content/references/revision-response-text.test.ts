@@ -28,3 +28,8 @@ it('rejects missing independent text/data, invalid Unicode and getters without e
  const response={statement:'text'};Object.defineProperty(response,'data',{enumerable:true,get(){invoked=true;return {}}})
  expect(()=>assertRevisionResponseText([response],[])).toThrow();expect(invoked).toBe(false)
 })
+
+it('rejects a padded original version before accepting a response snapshot',()=>{
+ const response={statement:'见{{原件}}',data:{原件:{type:'resource',resourceVersionId:' R1'}}}
+ expect(()=>assertRevisionResponseText([response],[])).toThrow('SNAPSHOT_RESPONSE_REFERENCE:REFERENCE_TEXT:resourceVersionId')
+})

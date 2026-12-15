@@ -20,7 +20,7 @@
  * 9. BuiltinAction 元数据 — BUILTIN_ACTION_META / isBuiltinActionName 等
  * 10. ActionDescriptor 禁用判断 — isActionDescriptorDisabled
  */
-
+import {resolveDataViewRow} from '../../components/containers/support/scope/row-mirror-sync'
 import {
   hasDetachedCreateDrafts,
   isDataRow,
@@ -200,14 +200,14 @@ export type ActionTargetRows = Readonly<{
   primary: DataRow | null
 }>
 
-/** Resolve one target contract for action permission checks and execution. */
+/** 权限预检与实际变更只接受本视图原行或其标准镜像，禁止按同键回落。 */
 export function resolveActionTargetRows(
   view: DataView,
   target: ActionRowTarget,
   scope: ActionExecutionScope | undefined,
 ): ActionTargetRows {
   if (target === 'scope') {
-    const row = scope?.row ?? null
+    const row = resolveDataViewRow(view, scope?.row)
     return {rows: row ? [row] : [], primary: row}
   }
   if (target === 'current') {

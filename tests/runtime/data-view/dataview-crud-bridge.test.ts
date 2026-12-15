@@ -1465,3 +1465,6 @@ it.each(['patch','prompt','move','delete','form','invalid','batch-edit','batch-d
       expect(service.showMessage).not.toHaveBeenCalled()
     } finally {dataSet.destroy()}
   })
+
+import {registerAssignmentCases} from './assignment-action-cases'
+registerAssignmentCases({grantDataViewPermission, createPageService, executeActionDescriptor, syncReactiveRow})

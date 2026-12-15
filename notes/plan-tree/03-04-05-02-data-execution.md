@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-15 第 514 批（03-04-05-02，本地）。[标准动作](04-03-actions.md#验收标准)的[触发行解析](../../packages/spark-component/src/page/actions/executor-helpers.ts#L204)在预检及执行时按本视图原对象解析标准镜像。[分派反例](../../tests/runtime/data-view/assignment-action-cases.ts#L15)覆盖可改标题但不可改分派人、同键异源原行及镜像、普通副本，均在确认前取消，无编辑、脏状态及后续动作。本视图获准原行和镜像均可暂存。底层编辑及服务合同不变。
+
 2026-12-15 第 513 批（03-04-05-02，本地）。[双企业工单](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1199)修正上一批两企业共用简称的夹具，逐次核企业请求头、应用、空间、模型和 K 等值条件。只读 A 的底层编辑可暂存，直接保存被字段许可检查拒绝，零写入。B 按自身凭据只提交一次分派字段，模拟回执后分别重开 B、A，查询 B 已分派、A 原值。未验证独立 Vue 入口、正式资源引用或实服持久化。
 
 2026-12-15 第 512 批（03-04-05-02，本地）。[同应用双企业切换](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1199)同一用户、计划、空间、模型与行 K。A 可编辑时先暂存，进入 B 或返回 A 后旧查询失效，旧提交零请求。B 仅以自身行凭据提交一次分派字段，再回 A 新查询读到 A 的模拟值。只证明运行装配与请求边界，未验企业 A 只读时直接分派、正式两端回读或实服。
@@ -52,7 +54,7 @@
 
 2026-12-15 第 508 批（03-04-05-02，本地）。[冷启动](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L190)经发布清单、场景加载、模型装配和 DataView 查询。仅改接口或分页时旧文件引用拒绝加载。工作计划改址或删除后内嵌快照仍按原地址、超时、固定参数及当前应用头查询，核原回执策略装配及结果行。当前用户失去空间访问权时无额外业务查询。元数据与传输为模拟，未验证实服写入。
 
-2026-12-15 第 507 批（03-04-05-02，本地）。[页面设计器交付预检](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1366)在修改更新地址、单改超时、删除新增接口、旧计划缺原回执策略时均拒绝保存，无工作文件、快照及发布指针写入。超时一致时保存一次并读回指针。使用模拟文件及计划装配，未验证线上发布。
+2026-12-15 第 507 批（03-04-05-02，本地）。[页面设计器交付预检](../../tests/app/dev/page-publication-component-contracts.ts#L129)在修改更新地址、单改超时、删除新增接口、旧计划缺原回执策略时均拒绝保存，无工作文件、快照及发布指针写入。超时一致时保存一次并读回指针。使用模拟文件及计划装配，未验证线上发布。
 
 2026-12-15 第 506 批（03-04-05-02，本地）。[正式模型绑定](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L631)按模型 ID 与注册名收集表级接口和策略，拒绝同模型别名冲突。[计划解析](../../packages/spark-data/src/runtime-data-set-plan/parser.ts#L80)复用正式表校验，[装配](../../packages/spark-data/src/runtime-data-set-plan/compiler.ts#L326)逐实例复制接口。保留查询、新增、修改、删除端点，超时、零重试、提交校验和原请求核验。[发布预检](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L867)拒绝不一致或非法配置。[模拟传输对照](../../tests/runtime/data-space/metadata/submit.test.ts#L523)核直接装配和计划装配的查询及更新请求地址、方法、请求头、固定参数、超时和更新内容。旧计划无这些字段时沿用默认值，需升级运行端后重新生成发布，未操作实服。
 

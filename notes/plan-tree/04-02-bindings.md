@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L29)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L667)核重复实例不读业务行，纠正后重新加载。
+
 2026-12-15 第 464 批（本地）。[声明式动作跳转](../../packages/spark-component/src/page/services/providePageRuntimeServices.ts#L57)核原目标完整路径、重定向和原生页身份后才允许续办。[原行传参](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1039)核当前行 1、触发行 42，含分隔符字段作为单值接收，固定参数冲突与重定向到 1 均停止成功提示。路由接收不证明后页业务重查。
 
 2026-12-15 第 463 批（本地）。[配置路由进入原生页](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1018)保留本次 0 和 false，拒绝缺失、改写、同值或异值重复的固定参数及重复身份标记。[主场景准入](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L900)将模块加载移至用例外。仅验路由和实例，组件动作与实服另核。

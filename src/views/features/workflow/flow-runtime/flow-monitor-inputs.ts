@@ -20,3 +20,12 @@ export function flowMonitorInputs(query: FlowIdentity, mode: 'instance' | 'model
     args: {rowid: query.wfid, [field]: mode === 'model' ? query.flowid : query.wfid},
   }
 }
+
+/** 监听阶段只跟踪引用变化。无效输入仍由装配或加载过程重新解析并展示错误，不能在 Vue 监听源中抛出。 */
+export function flowRouteSignal(read: () => FlowIdentity) {
+  try {
+    return read()
+  } catch {
+    return undefined
+  }
+}

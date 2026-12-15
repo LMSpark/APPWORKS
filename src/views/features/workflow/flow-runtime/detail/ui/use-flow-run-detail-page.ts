@@ -2,6 +2,7 @@
  * @module app:views/features/workflow/flow-runtime/detail/ui/use-flow-run-detail-page
  * 职责：运行详情只读图加载与节点/连线步骤钻取弹窗状态。
  */
+import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import type {GraphSelection} from '@spark-appworks/spark-component'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -94,7 +95,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     edgeDialogOpen.value = true
   }
 
-  watch(() => [getRuntime(), routeQuery().wfid, routeQuery().flowid] as const, () => {
+  watch(() => [getRuntime(), flowRouteSignal(routeQuery)] as const, () => {
     if (getRuntime()) void loadGraph()
     else withdraw()
   }, {immediate: true})

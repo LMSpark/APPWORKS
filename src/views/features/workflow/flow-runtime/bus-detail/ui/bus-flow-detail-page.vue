@@ -26,7 +26,7 @@ import {
   readFlowRuntimeRouteQuery,
   type FlowRunPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
-import {flowMonitorInputs} from '../../flow-monitor-inputs'
+import {flowMonitorInputs, flowRouteSignal} from '../../flow-monitor-inputs'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import {
@@ -72,6 +72,7 @@ const {ready: runtimeReady, session, loading: runtimeLoading, error: runtimeErro
 
 const runtime = computed(() => runtimeReady.value ? session.runtime : undefined)
 const currentPrepared = computed(() => {
+  if (!runtime.value) return undefined
   const source = prepared.value
   const query = routeQuery()
   return source?.flowObjectId === query.wfid && source.flowModelId === query.flowid ? source : undefined
@@ -153,7 +154,7 @@ function openDetail(): void {
   void router.push(buildFlowRunDetailRoute(query, scope))
 }
 
-watch(() => [runtimeReady.value, routeQuery().wfid, routeQuery().flowid] as const, () => {
+watch(() => [runtime.value, flowRouteSignal(routeQuery)] as const, () => {
   if (runtimeReady.value) void loadPage()
 }, {immediate: true})
 </script>

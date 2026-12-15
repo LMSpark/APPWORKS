@@ -36,3 +36,18 @@ describe('readFlowRuntimeRouteQuery', () => {
     expect(buildFlowRunDetailRoute({wfid: 'W1', flowid: 'F1'}, scope).path).toContain('/apps/D99A1DCE9894698799101EFD70F8FC76/')
   })
 })
+
+it.each([
+  {wfid:['W1','W1']}, {wfid:['W1','W2']}, {flowid:['F1']}, {stepid:['S1','S2']},
+  {Wfid:'W2'}, {FlowID:'F1'}, {WFMID:'F2'}, {wfid:42}, {flowid:{}}, {stepid:null},
+])('rejects ambiguous workflow references %j', input => {
+  const query = {wfid:'W1', flowid:'F1', ...input}
+  for (const read of [readFlowRuntimeRouteQuery, buildFlowRunPageRoute, buildFlowRunDetailRoute]) {
+    expect(() => read(query)).toThrow(/wfid|flowid|stepid/)
+  }
+})
+
+it('accepts a single legacy spelling and preserves an omitted optional step', () => {
+  expect(readFlowRuntimeRouteQuery({Wfid:' W1 ', WFMID:'F1'})).toEqual({wfid:'W1', flowid:'F1'})
+  expect(readFlowRuntimeRouteQuery({Wfid:'W1', FlowID:'F1', stepid:''})).toEqual({wfid:'W1', flowid:'F1'})
+})

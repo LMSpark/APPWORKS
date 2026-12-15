@@ -2,6 +2,7 @@
  * @module app:views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page
  * 职责：办理页装配、办理侧栏与提交流程编排。
  */
+import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -404,7 +405,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     return forceBackNodeOptions.value.length > 0
   })
 
-  watch(() => [getRuntime(), routeQuery().wfid, routeQuery().flowid, routeQuery().stepid] as const, () => {
+  watch(() => [getRuntime(), flowRouteSignal(routeQuery)] as const, () => {
     if (getRuntime()) void loadPage()
   }, {immediate: true})
 

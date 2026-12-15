@@ -664,6 +664,19 @@ describe('flow run page mount', () => {
     expect(wrapper.text()).not.toContain('未查询到业务页签')
   })
 
+  it('rejects a duplicate instance reference before reading the instance', async () => {
+    const before = instanceReads
+    Object.assign(routeState.query, {wfid: ['WF-1', 'WF-2']})
+    const wrapper = mount(withTestPageService(Host), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+    wrappers.push(wrapper)
+    await flushPromises()
+    expect(wrapper.text()).toContain('wfid')
+    expect(instanceReads).toBe(before)
+    routeState.query.wfid = 'WF-1'
+    await flushPromises()
+    expect(wrapper.text()).toContain('流程图')
+  })
+
   it('loads instance title and header actions', async () => {
     const wrapper = mount(defineComponent({
       setup: () => () => h(withTestPageService(Host)),

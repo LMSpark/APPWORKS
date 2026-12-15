@@ -218,9 +218,15 @@ export class BlueprintWorkspaceSave {
         // 尚未发出提交。只还原原查询中本次暂存的指针，保留并发编辑覆盖。
         if (id !== undefined && pointer && pointer.to === patches.get(id)?.['VersionId']) {
           this.host.assertTarget(revision, targetNodeId)
-          const current = this.view.getDirtyChanges(id)['VersionId']
+          const changes = this.view.getDirtyChanges(id)
+          const current = changes['VersionId']
           if (current && current.from === pointer.from && current.to === pointer.to) {
-            this.view.updateRowById(id, {VersionId: pointer.from})
+            // 只写回旧值会留下空的待提交记录，阻止下一次发布。
+            const tracking = this.view.dirtyTracking
+            if (Object.keys(changes).length === 1 && !this.view.hasEditingChanges(id)
+              && !tracking.isPendingCreate(id) && !tracking.pendingDeleteIds.has(id)) {
+              this.view.discardPendingChanges([id])
+            } else this.view.updateRowById(id, {VersionId: pointer.from})
           }
         }
         throw error

@@ -335,6 +335,8 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'copyAccept' ? 'proposal' : 'original draft')
       return
     }
+    const beforeDecision = state.capturePageAiDecisions('demo-node','demo')
+    const other = state.capturePageAiDecisions('other-node','demo')
     if (mode === 'modified') tool.setFileText('script.js','human')
     if (mode === 'stale') state.project.selectNode(null)
     review.decide(mode === 'accept' ? 'accept' : 'reject')
@@ -354,9 +356,14 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
     const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'new draft' : 'original draft'
     expect(tool.getFileText('script.js')).toBe(expected)
     expect(pageFiles.upload).not.toHaveBeenCalled()
-    const basis = await state.readPageAiDecisions('demo-node','demo')
-    expect(await state.readPageAiDecisions('other-node','demo')).toEqual([])
-    expect(await state.readPageAiDecisions('demo-node','other')).toEqual([])
+    if (mode !== 'stale') {
+      expect(beforeDecision.assertCurrent).toThrow('人工决定已变化')
+      await expect(beforeDecision.read()).rejects.toThrow('人工决定已变化')
+      expect(other.assertCurrent).not.toThrow()
+    }
+    const basis = await state.capturePageAiDecisions('demo-node','demo').read()
+    expect(await state.capturePageAiDecisions('other-node','demo').read()).toEqual([])
+    expect(await state.capturePageAiDecisions('demo-node','other').read()).toEqual([])
     if (mode === 'stale') expect(basis).toEqual([])
     else expect(basis).toMatchObject([{requestId:'review',fileName:'script.js',decision:mode === 'accept' || mode === 'modified' ? mode : 'reject',
       candidateHash:await sha256('proposal'), decidedHash:await sha256(expected),

@@ -89,15 +89,26 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   function decisionKey(nodeId: string, pageId: string, name: ProjectBlueprintDomain.PageToolFileName) {
     return JSON.stringify([options.currentScopeKey(), options.ownerSession.generation, nodeId, pageId, name])
   }
-  async function readPageAiDecisions(nodeId: string, pageId: string) {
+  /** 发起发布时固定本页逐文件决定。即使原先没有决定或新旧正文相同，也要识别新一轮审查。 */
+  function capturePageAiDecisions(nodeId: string, pageId: string) {
     const workspace = options.currentEditor.value
-    const entries = decisions.get(workspace)
-    if (!entries) return []
-    const keys = options.pageFileNames.map(name => decisionKey(nodeId, pageId, name))
-    const pending = keys.map(key => entries.get(key))
-    const values = await Promise.all(pending.filter(item => item !== undefined))
-    if (disposed || options.currentEditor.value !== workspace || keys.some((key, index) => entries.get(key) !== pending[index])) return []
-    return values.filter((item): item is Digest => !!item && keys.includes(decisionKey(nodeId, pageId, item.fileName)))
+    const files = options.pageFileNames.map(name => {
+      const key = decisionKey(nodeId, pageId, name)
+      return {name, key, digest:decisions.get(workspace)?.get(key)}
+    })
+    function assertCurrent() {
+      if (disposed || options.currentEditor.value !== workspace || files.some(({name,key,digest}) =>
+        key !== decisionKey(nodeId, pageId, name) || decisions.get(workspace)?.get(key) !== digest)) {
+        throw new Error('页面人工决定已变化，请重新核对后发起发布')
+      }
+    }
+    async function read() {
+      assertCurrent()
+      const values = await Promise.all(files.flatMap(file => file.digest ? [file.digest] : []))
+      assertCurrent()
+      return values.filter((item): item is Digest => item !== undefined)
+    }
+    return {read, assertCurrent}
   }
   const reviews = shallowRef<readonly PageFileReview[]>([])
   const pageAiReview = computed(() => {
@@ -651,7 +662,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
-    readPageAiDecisions,
+    capturePageAiDecisions,
     hasUnresolvedPageAiFiles,
     hasPendingPageReview,
     assertCandidateRecovery,

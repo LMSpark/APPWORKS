@@ -15,6 +15,65 @@ type OpenPublication = (rule: string) => Promise<{
 
 /** 在原发布套件中复用同一次页面挂载，核待审期间的快照留存和指针切换。 */
 export function registerPublicationAiReviewCases(openPublication: OpenPublication) {
+  it.each(['start','manifest','staged','submitted'])('keeps the original publication when the decision changes at %s', async phase => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    const hash = await sha256('')
+    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+    let requestId = 'first'
+    const read = vi.spyOn(state,'capturePageAiDecisions').mockImplementation(() => {
+      const original = requestId
+      return {
+        assertCurrent() { if (original !== requestId) throw Error('人工决定已变化') },
+        read: async () => [{requestId:original, fileName:'script.js', decision:'accept',
+          requestHash:hash, candidateHash:hash, decidedHash:hash}],
+      }
+    })
+    const owner = state.blueprintWorkspaceDataView.value!
+    const update = owner.update.bind(owner)
+    const stage = vi.spyOn(owner,'update').mockImplementation((field,value) => {
+      update(field,value)
+      if (phase === 'staged' && field === 'VersionId') requestId = 'second'
+    })
+    const store = savedVersions.set.bind(savedVersions)
+    const pointer = vi.spyOn(savedVersions,'set').mockImplementation((key,value) => {
+      if (phase === 'submitted') requestId = 'second'
+      return store(key,value)
+    })
+    beforePublicationVersionRead.mockImplementation(async name => {
+      if (phase === 'manifest' && name === 'publication-manifest.json') requestId = 'second'
+    })
+    try {
+      page.actions.value.saveDelivery()
+      if (phase === 'start') requestId = 'second'
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(requestId).toBe('second')
+      if (phase === 'submitted') {
+        expect(status()).toContain('发布对照 first')
+        expect(status()).not.toContain('发布对照 second')
+      } else {
+        if (phase === 'staged') {
+          expect(owner.dirty).toBe(false)
+          expect(owner.value('VersionId')).toBe('')
+        } else expect(save).not.toHaveBeenCalled()
+        expect(pointer).not.toHaveBeenCalled()
+        expect(status()).toContain('人工决定已变化')
+        expect(status()).not.toContain('发布对照')
+        if (phase === 'start') expect(designVersions.size).toBe(0)
+        page.actions.value.saveDelivery()
+        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+        expect(status()).toContain('发布对照 second')
+      }
+      expect(pointer).toHaveBeenCalledOnce()
+    } finally {
+      stage.mockRestore()
+      pointer.mockRestore()
+      read.mockRestore()
+      beforePublicationVersionRead.mockReset()
+      wrapper.unmount()
+    }
+  })
+
   it('holds new publication before any snapshot when the file review is not visible', async () => {
     configurePublicationSources('Dataset Plan')
     const {page,state,save,wrapper} = await openPublication('[]')
@@ -53,11 +112,11 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const originalHash = await sha256('')
     const decision = scenario.decision ?? 'accept'
     const replacementHash = await sha256('function reviewed() {}')
-    const decisions = vi.spyOn(state,'readPageAiDecisions').mockResolvedValue([{
+    const decisions = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({assertCurrent:vi.fn(), read:async () => [{
       requestId:'review-1', fileName:'script.js', decision, requestHash:await sha256('request'),
       candidateHash:decision === 'reject' ? replacementHash : originalHash,
       decidedHash:decision === 'modified' ? replacementHash : originalHash,
-    }])
+    }]})
     const review = vi.spyOn(state.pageAiReview, 'value', 'get')
     const pending = vi.spyOn(state, 'hasUnresolvedPageAiFiles')
     beforePublicationVersionRead.mockImplementation(async name => {

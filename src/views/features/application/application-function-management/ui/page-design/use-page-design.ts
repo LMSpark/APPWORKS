@@ -319,10 +319,11 @@ export function usePageDesign(state: DevState) {
     delivering.value = true
     try {
       const scope = lowcodeApi.readRequestScope().token
+      const review = verifyOnly ? undefined : state.capturePageAiDecisions(captured.nodeId, captured.pageId)
       await withPageToolPublication(publicationOwner(captured), async journal => {
         if (!isCurrentScope(captured)) throw new Error('发布面板已离开或交付目标已变化')
         if (scope !== lowcodeApi.readRequestScope().token) throw new Error('发布请求所属会话已变化')
-        await publish(captured, journal, verifyOnly)
+        await publish(captured, journal, review)
       })
     } catch (error) {
       state.addStatus(`发布未完成：${String(error)}`, 'error')
@@ -332,7 +333,8 @@ export function usePageDesign(state: DevState) {
     }
   }
 
-  async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication, verifyOnly: boolean): Promise<void> {
+  async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication, review: ReturnType<DevState['capturePageAiDecisions']> | undefined): Promise<void> {
+    const verifyOnly = review === undefined
     const {owner:current,runtime,nodeId,pageId,projectId}=captured
     if (!pageId) {state.addStatus('交付工具身份必须与当前项目及页面一致', 'error'); return}
     if (!verifyOnly && (state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(pageId))) {
@@ -476,7 +478,7 @@ export function usePageDesign(state: DevState) {
         await finishPublication()
         return
       }
-      const decisions = await state.readPageAiDecisions(nodeId, pageId)
+      const decisions = await review.read()
       assertTarget()
       await Promise.all(DELIVERY_FILES.map(async fileName=>{
         const view=await state.loadPageToolFileDataView({pageId,fileName})
@@ -551,6 +553,7 @@ export function usePageDesign(state: DevState) {
       const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
       const assertComponentVersions = captureComponentVersionCheck(tool.rule.children)
       const assertNewPublicationReady = () => {
+        review.assertCurrent()
         assertComponentVersions()
         if (state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(pageId)) {
           throw new Error('请先完成页面 AI 编辑和文件审查')
@@ -824,6 +827,7 @@ export function usePageDesign(state: DevState) {
       versions = Object.freeze({...versions, manifest: manifestVersion})
       const nextVersionId = ProjectModel.encodePageToolPublicationVersions(versions)
       if(originalVersionId===nextVersionId){
+        assertNewPublicationReady()
         assertTarget()
         await finishPublication()
         return

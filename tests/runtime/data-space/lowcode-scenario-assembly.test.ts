@@ -71,6 +71,17 @@ describe('complete formal model schema and view output', () => {
   } finally { corrected.destroy() }
   const shadow = {...internal, canonicalName: 'rowid'}
   const assembler = new LowcodeDataSpaceAssembler(runtime,http)
+  const configureViews = vi.fn()
+  for (const [declared, sourceType] of [['数据库表', '接口'], ['接口', '平台接口'], ['平台接口', '接口'], ['数据库视图', '视图']] as const) {
+   const mismatch = {...plan, models: plan.models.map(entry => ({...entry, sourceType: declared}))}
+   expect(() => assembler.assembleRuntimePlan({plan: mismatch, space, models: [{...model, sourceType}], configureViews}))
+    .toThrow('RUNTIME_DATA_SET_PLAN_SOURCE')
+  }
+  expect(configureViews).not.toHaveBeenCalled()
+  const alias = assembler.assembleRuntimePlan({plan, space, models: [{...model, sourceType: '表'}]}).dataSet
+  try {
+   expect(alias.getTable('QueryOrders')).toMatchObject({resourceType: 'database-table', resourceId: 'physical_orders'})
+  } finally { alias.destroy() }
   for (const fields of [[shadow, ...formal.fields], [...formal.fields, shadow]]) {
    const models = [{...model, fields}]
    const exact = assembler.assembleRuntimePlan({plan, space, models}).dataSet

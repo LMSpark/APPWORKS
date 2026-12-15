@@ -323,6 +323,13 @@ export class LowcodeDataSpaceAssembler {
      if (!model) {
        throw new Error(`RUNTIME_DATA_SET_PLAN_MODEL: ${planned.metaName} 正式模型身份不匹配`)
      }
+     // 仅数据库表允许已登记的同义标签。接口与平台接口共享原生类型，但不能互换。
+     if (planned.sourceType !== model.sourceType) {
+       const declared = DataSpaceDesignApi.resolveTableResource({sourceName: model.sourceName, sourceType: planned.sourceType})
+       if (declared.resourceType !== 'database-table' || DataSpaceDesignApi.resolveTableResource(model).resourceType !== 'database-table') {
+         throw new Error(`RUNTIME_DATA_SET_PLAN_SOURCE: ${planned.metaName} 与正式模型来源类型不一致`)
+       }
+     }
      const formalFields = DataSpaceDesignApi.resolveFields(model)
      const planFields = plan.modelFields.filter(field => field.dataModelId === planned.id && field.type === 'dataModel')
      const fieldsById = new Map(formalFields.map(field => [field.id, field]))

@@ -1384,3 +1384,37 @@ it.each(['old instance','switched back','other database','other model'])(
       } finally {fresh.destroy()}
     } finally {old.destroy()}
   })
+
+it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad','scenarioInputs=%7B%7D&scenarioInputs=%7B%7D',
+  'additionalScenarioIds=EXTRA&additionalScenarioIds=EXTRA'])('isolates a broken shared-page declaration %s',async query=>{
+  const projectId = 'APP-DISPATCH'
+  saveExecutionScope(projectId)
+  const original = blueprintRecord(projectId,'TOOL','r=1;s=1;t=1;m=1')
+  const target = `cfg:TOOL?${query}`
+  const broken = {...original,navigation:{...original.navigation!,target}}
+  const noMain = query.startsWith('additionalScenarioIds=EXTRA')
+  if (noMain) Reflect.deleteProperty(broken,'dataSpace')
+  const inputs = JSON.stringify({SCENE:{offset:0,includeClosed:false}})
+  const validTarget = `cfg:TOOL?scenarioInputs=${encodeURIComponent(inputs)}`
+  const valid = {...original,nodeId:'QUERY',navigation:{...original.navigation!,target:validTarget}}
+  const records = [broken,valid]
+  const authorization = {items:[{...authorizedNode,target,formKey:noMain ? null : 'SCENE'},
+    {...authorizedNode,id:'QUERY',target:validTarget}],contexts:[]}
+  vi.spyOn(lowcodeBlueprintRecords,'readRecords').mockResolvedValue(records)
+  vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue(authorization)
+  const read = vi.spyOn(lowcodeApi.design,'readFileBytes')
+  const snapshots = vi.fn<() => Promise<string[]>>()
+  const navigation = assembleLowcodeRuntimeNavigation({projectId,applicationName:projectId,navigationRootId:'ROOT',records,authorization})
+  expect(navigation.items.some(item=>item.id==='NODE')).toBe(false)
+  const path = navigation.items.find(item=>item.id==='QUERY')?.path
+  expect(path).toBe(navigation.homePath)
+  expect(new URLSearchParams(path?.split('?')[1]).get('scenarioInputs')).toBe(inputs)
+  const result = await resolveLowcodePageNavigationReceipt({
+    projectId,nodeId:'NODE',pageId:'TOOL',...(noMain ? {scenarioIds:['EXTRA']} : {mainScenarioId:'SCENE',scenarioIds:['SCENE']}),
+  },snapshots)
+  expect(result.state).toBe('IDENTITY_CONFLICT')
+  expect(result.reason).toContain('场景声明无效')
+  expect(result.files).toBeUndefined()
+  expect(read).not.toHaveBeenCalled()
+  expect(snapshots).not.toHaveBeenCalled()
+})

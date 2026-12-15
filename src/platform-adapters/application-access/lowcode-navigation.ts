@@ -145,7 +145,8 @@ export async function resolveLowcodePageNavigationReceipt(
   if (!matchesConfigPageGrant(authorizedNode, target, blueprintScenarioId)) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式授权入口的工具或主场景与当前蓝图不一致'})
   }
-  const declaration = parseConfigPageScenarioCall(target, blueprintScenarioId)
+  const declaration = readRuntimeDeclaration(target, blueprintScenarioId)
+  if (!declaration) return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '正式蓝图的场景声明无效'})
   if (withoutMain && !declaration.scenarioIds.length
     && (command.scenarioIds.length || command.scenarioInputText !== undefined || declaration.inputText !== undefined)) {
     return receipt('SCENARIO_MISSING', {assertCurrent, reason: '静态页面未声明业务场景'})
@@ -429,9 +430,9 @@ function matchesBlueprintEntryAuthorization(
   const scenarioId = record.dataSpace?.scenarioId
   if (target?.startsWith('cfg:') || granted.targetKind === 'cfg') {
     if (!target?.startsWith('cfg:') || !matchesConfigPageGrant(granted, target, scenarioId)) return false
-    if (record.dataSpace !== undefined) return Boolean(scenarioId)
-    const call = parseConfigPageScenarioCall(target)
-    return call.scenarioIds.length > 0 || call.inputText === undefined
+    if (record.dataSpace !== undefined && !scenarioId) return false
+    const call = readRuntimeDeclaration(target, scenarioId)
+    return call !== undefined && (call.scenarioIds.length > 0 || call.inputText === undefined)
   }
   const pageScope = target === undefined ? undefined : readVuePageTargetScope(target)
   if (pageScope !== undefined && pageScope !== 'app') {
@@ -584,5 +585,14 @@ export async function readLowcodeRuntimeNavigation(projectId?: string): Promise<
   } catch (error) {
     assertExecutionScope()
     throw error
+  }
+}
+
+/** 运行时只隔离当前节点的声明错误，授权查询与正式文件读取错误仍由各自入口处理。 */
+function readRuntimeDeclaration(target: string, mainScenarioId?: string) {
+  try {
+    return parseConfigPageScenarioCall(target, mainScenarioId)
+  } catch {
+    return undefined
   }
 }

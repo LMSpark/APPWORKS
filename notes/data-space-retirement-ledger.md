@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第五百九十七批（03-02-04-02-04，1 批）。** [装载正式目录](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 06f084fb20ddc538fa55e4a6c481a96f21012054。工作台和 AI 读取目录时隔离刷新前后结果。改前后 typecheck、verify:cross-layer 6+10、spark-ai test:run 332、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-05 确认采用与使用。
+
 **2026-12-16 第五百九十六批（03-02-04-02-02、03，1 批）。** [组合类型与成员来源](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 43c31a2fa9b053d4ba34bb4acad35a7d4476b8b1。修复加载先后改变已登记模型的来源。改前后 typecheck、消费者 ESLint、verify:cross-layer 5+9、生成脚本测试 33、spark-ai test:run 326、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-04 装载正式目录。
 
 **2026-12-16 第五百九十五批（03-02-04-02-01，1 批）。** [核对结构化签名](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 a1f6228badacbbb17bbc92c3be28e2ec86ac5a88。修正回调分组和剩余参数。改前后 typecheck、消费者 ESLint、verify:cross-layer 7+5、spark-ai test:run 326、generate:class-model-surface、verify:class-model（含包 lint、类型检查及 59 例）、arch、file-size 通过。各组有重叠。未跑全仓全量与实服，不改分母。接续 03-02-04-02-02 核组合类型投影。

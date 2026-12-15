@@ -1,0 +1,101 @@
+import {expose} from 'comlink'
+import {afterEach, expect, it, vi} from 'vitest'
+import {createWorkerDtsClassModelKnowledgeProvider} from '../../class-model/knowledge/worker-knowledge-client'
+
+const channels: MessageChannel[] = []
+afterEach(() => {
+  vi.unstubAllGlobals()
+  for (const channel of channels.splice(0)) {
+    channel.port1.close()
+    channel.port2.close()
+  }
+})
+
+function connect(api: object) {
+  const channel = new MessageChannel()
+  channels.push(channel)
+  expose(api, channel.port2)
+  vi.stubGlobal('Worker', function () { return channel.port1 })
+  return createWorkerDtsClassModelKnowledgeProvider({
+    workerUrl: 'https://app.example/worker.js',
+    dtsClassModelManifestUrl: 'https://app.example/catalog/manifest.json',
+    rootClassName: 'Order',
+  })
+}
+
+function barrier() {
+  let release = () => {}
+  const promise = new Promise<void>(resolve => { release = resolve })
+  return {promise, release}
+}
+
+it('retries a failed manifest init only on explicit refresh', async () => {
+  const init = vi.fn().mockRejectedValueOnce(Error('missing manifest')).mockResolvedValue({initialized:true})
+  const provider = connect({init, query: () => 'ready'})
+  await expect(provider.query({includeMembers:true})).rejects.toThrow('missing manifest')
+  expect(init).toHaveBeenCalledOnce()
+  await provider.refresh()
+  expect(init).toHaveBeenCalledTimes(2)
+  expect(init.mock.calls[1]).toEqual(init.mock.calls[0])
+  await expect(provider.query({includeMembers:true})).resolves.toBe('ready')
+})
+
+it.each(['query', 'modelGuide', 'attributeGuide', 'methodGuide'] as const)('isolates %s across an in-flight refresh', async operation => {
+  const started = barrier(), release = barrier(), refreshing = barrier(), loaded = barrier()
+  let version = 'old'
+  const read = vi.fn(async () => {
+    const captured = version
+    started.release()
+    await release.promise
+    return captured
+  })
+  const provider = connect({
+    init: () => ({initialized:true}),
+    refresh: async () => {
+      refreshing.release()
+      await loaded.promise
+      version = 'new'
+      return {refreshed:true}
+    },
+    [operation]: read,
+  })
+  const request = () => provider[operation]({includeMembers:true, kind:'Order', attributeName:'name', methodName:'assign'})
+  const old = request()
+  await started.promise
+  const refresh = provider.refresh()
+  await refreshing.promise
+  const fresh = request()
+  const stale = expect(old).rejects.toThrow('Stale DTS')
+  release.release()
+  try {
+    await stale
+    expect(read).toHaveBeenCalledOnce()
+  } finally { loaded.release() }
+  await refresh
+  await expect(fresh).resolves.toBe('new')
+  expect(read).toHaveBeenCalledTimes(2)
+})
+
+it('blocks stale data after a failed reload and serializes explicit retries', async () => {
+  const started = barrier(), release = barrier()
+  const query = vi.fn(() => 'current')
+  const refresh = vi.fn().mockRejectedValueOnce(Error('missing version')).mockImplementationOnce(async () => {
+    started.release()
+    await release.promise
+    return {refreshed:true}
+  }).mockResolvedValue({refreshed:true})
+  const provider = connect({init: () => ({initialized:true}), query, refresh})
+  await expect(provider.refresh()).rejects.toThrow('missing version')
+  await expect(provider.query({includeMembers:true})).rejects.toThrow('missing version')
+  expect(query).not.toHaveBeenCalled()
+  const first = provider.refresh('Order')
+  await started.promise
+  const waiting = provider.query({includeMembers:true})
+  const second = provider.refresh('Dispatch')
+  const stale = expect(waiting).rejects.toThrow('Stale DTS')
+  release.release()
+  await Promise.all([first, second, stale])
+  expect(refresh.mock.calls).toEqual([[{}], [{requestedClassName:'Order'}], [{requestedClassName:'Dispatch'}]])
+  await expect(provider.query({includeMembers:true})).resolves.toBe('current')
+  expect(query).toHaveBeenCalledOnce()
+})

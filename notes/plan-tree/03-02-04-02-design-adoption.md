@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-16 第 597 批（03-02-04-02-04，本地）。[工作台与 AI 共用的 Worker 客户端](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L67)在首次清单失败后允许显式刷新重试。刷新排队即[撤下旧查询](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L82)，新请求等待本次目录可用。刷新失败不回落旧目录。[消息通道验证](../../packages/spark-ai/src/tests/class-model/worker-knowledge-refresh.test.ts#L32)覆盖初始化失败、查询和三类指南迟到、失败后连续刷新。正式生成后通过本地 Comlink 和 Worker 处理器模拟首次离线，显式刷新读取清单和 LoggerApi 分片，取得 debug 方法指南。未验浏览器实服或同 URL 下服务端混版。
+
 2026-12-16 第 596 批（03-02-04-02-02、03，本地）。[递归工单](../../tests/scripts/class-model/type-reference-identity.test.ts#L100)直接使用生成分片的定义池，按分支核必填、互斥字段、子项及本地办理人类型。[同名声明](../../tests/scripts/class-model/type-reference-identity.test.ts#L122)分别核字段、入参与返回引用。[加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L143)按清单的源码和分片路径选取已登记模型，保留运行时所需的私有声明。[正序、反序及并行加载](../../tests/scripts/class-model/type-reference-identity.test.ts#L147)核原分片可读且不冒用其他来源。正式生成后扫描 1867 份分片，38 处名称与其他来源的登记模型相同，逐次清缓存先读非登记来源，再按名称读取，38 处均与登记来源的对象一致。使用本地文件 URL，未验实服版本切换。
 
 2026-12-16 第 595 批（03-02-04-02-01，本地）。[签名渲染](../../packages/spark-ai/src/class-model/class-model/signature-renderer.ts#L138)保留联合和交集中的回调分组，剩余参数写作 ...args: T[]。[组合类型](../../packages/spark-ai/src/tests/class-model/dts-type-meta.test.ts#L225)覆盖可选回调、回调数组、联合交集和元组剩余参数。[声明到方法指南](../../tests/scripts/class-model/declaration-host.test.ts#L105)经清单 URL 及分片验证参数含义。正式生成后以本地文件 URL 读取 LoggerApi.debug，指南与源码签名一致。未核实服分发。

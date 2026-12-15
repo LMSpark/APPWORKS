@@ -53,42 +53,68 @@ export function createWorkerDtsClassModelKnowledgeProvider(
  */
 export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgeProvider {
   private readonly api: Remote<ClassModelKnowledgeWorkerApi>
-  private readonly initialized: Promise<{ initialized: true }>
+  private readonly input: ClassModelKnowledgeWorkerInitInput
+  private initialized = false
+  private ready: Promise<{error: unknown} | undefined>
 
-    /** 创建 Worker Class Model Knowledge Provider 实例。 */
-public constructor(worker: Worker, init: ClassModelKnowledgeWorkerInitInput) {
+  public constructor(worker: Worker, init: ClassModelKnowledgeWorkerInitInput) {
     this.api = wrap<ClassModelKnowledgeWorkerApi>(worker)
-    this.initialized = this.api.init(init)
+    this.input = {...init}
+    this.ready = this.load()
   }
 
-    /** 查询参数。 */
-public async query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
-    await this.initialized
-    return this.api.query(input)
+  /** 首次失败保留原错误供读取者核对。只有显式刷新才能再次初始化。 */
+  private async load(requestedClassName?: string): Promise<{error: unknown} | undefined> {
+    try {
+      if (!this.initialized) {
+        await this.api.init(this.input)
+        this.initialized = true
+      } else {
+        await this.api.refresh(requestedClassName === undefined ? {} : {requestedClassName})
+      }
+      return undefined
+    } catch (error) {
+      return {error}
+    }
   }
 
-    /** 显式刷新 worker 内 knowledge bundle，并让 worker 重新加载 manifest。 */
-public async refresh(requestedClassName?: string): Promise<void> {
-    await this.initialized
-    await this.api.refresh(requestedClassName === undefined ? {} : { requestedClassName })
+  /** 以本次加载任务标识目录代次，刷新排队时即撤下旧请求的返回资格。 */
+  private async read<T>(request: () => Promise<T>): Promise<T> {
+    const ready = this.ready
+    const assertCurrent = () => {
+      if (ready !== this.ready) throw new Error('Stale DTS knowledge request after refresh')
+    }
+    const failure = await ready
+    assertCurrent()
+    if (failure) throw failure.error
+    const result = await request().catch((error: unknown) => {
+      assertCurrent()
+      throw error
+    })
+    assertCurrent()
+    return result
   }
 
-    /** 执行 model Guide 操作。 */
-public async modelGuide(input: ClassModelModelGuideInput): Promise<string> {
-    await this.initialized
-    return this.api.modelGuide(input)
+  public async refresh(requestedClassName?: string): Promise<void> {
+    this.ready = this.ready.then(() => this.load(requestedClassName))
+    const failure = await this.ready
+    if (failure) throw failure.error
   }
 
-    /** 执行 attribute Guide 操作。 */
-public async attributeGuide(input: ClassModelAttributeGuideInput): Promise<string> {
-    await this.initialized
-    return this.api.attributeGuide(input)
+  public query(input: ClassModelKnowledgeQueryInput): Promise<JsonValue> {
+    return this.read<JsonValue>(() => this.api.query(input))
   }
 
-    /** 执行 method Guide 操作。 */
-public async methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
-    await this.initialized
-    return this.api.methodGuide(input)
+  public modelGuide(input: ClassModelModelGuideInput): Promise<string> {
+    return this.read(() => this.api.modelGuide(input))
+  }
+
+  public attributeGuide(input: ClassModelAttributeGuideInput): Promise<string> {
+    return this.read(() => this.api.attributeGuide(input))
+  }
+
+  public methodGuide(input: ClassModelMethodGuideInput): Promise<string> {
+    return this.read(() => this.api.methodGuide(input))
   }
 }
 

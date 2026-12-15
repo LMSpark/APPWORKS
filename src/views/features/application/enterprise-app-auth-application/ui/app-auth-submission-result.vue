@@ -38,7 +38,7 @@ const statusKey = buildDataViewKey('app_auth_status', 'default', scenarioId)
 const view = runtime?.resolveView(resultKey)
 const status = ref('已收到保存回执'), error = ref(''), ready = ref(false), loading = ref(false)
 const scopeExpired = ref(false)
-let generation = 0
+let generation = 0, receipt = ''
 // 新增回执只有关系键，首次正式回读确定来源，后续初始化或重试不得换源。
 let originalSource: string | undefined
 const baseFields: SparkNode[] = [
@@ -67,6 +67,7 @@ async function read(): Promise<void> {
   status.value = id === undefined ? '已收到保存回执，未取得可核对的关系键' : '已收到保存回执'
   if (decision) status.value = `已收到「${decision.decision === 'approve' ? '通过' : '不通过'}」的保存回执`
   if (requestUpdate.value) status.value = `已收到「${requestUpdate.value === 'CANCELLED' ? '取消申请' : '重新申请'}」的保存回执`
+  receipt = status.value
   const assertScope = () => {
     const {entShortName, userId} = readAppAuthSession()
     if (!submission.authenticationIsCurrent() || runtime?.destroyed || props.submission !== submission || Boolean(decision) !== review
@@ -113,9 +114,23 @@ async function read(): Promise<void> {
   } finally {if (own === generation) loading.value = false}
 }
 
+// 保存回执属于原提交，决定和详情只对本次读取有效。
+function expireResult(): void {
+  if (!ready.value) return
+  status.value = receipt
+  invalidateResult('原申请读取已失效，请重新核对关系')
+}
+view?.events.on('requestStateChanged', expireResult)
+view?.events.on('currentRowChanged', expireResult)
+
 watch(() => props.submission, () => {
   originalSource = undefined
   void read()
 }, {immediate: true})
-onBeforeUnmount(() => {generation++; if (view && !view.destroyed) view.resetState()})
+onBeforeUnmount(() => {
+  generation++
+  view?.events.off('requestStateChanged', expireResult)
+  view?.events.off('currentRowChanged', expireResult)
+  if (view && !view.destroyed) view.resetState()
+})
 </script>

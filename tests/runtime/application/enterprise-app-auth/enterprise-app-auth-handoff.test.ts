@@ -150,3 +150,23 @@ it('同一申请取消再重申，由来源企业拒绝后按原键重开，另�
   ])
   expect(relation('R2')).toEqual(other)
 })
+
+it('审核回执视图刷新为同键新申请时立即撤下原决定核对结论', async () => {
+  const {wrapper, runtime} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '本次拒绝说明')
+  await click('不通过')
+  const result = () => wrapper.get('.app-auth-submission-result').text()
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  const view = runtime().resolveView(`${REVIEW}@enterprise_app_auth@byDecisionId`)!
+  const record = http.records['enterprise_app_auth']!.find(item => item['id'] === 'R1')!
+  record['auth_status'] = 'PENDING'
+  expect((await view.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  await wrapper.vm.$nextTick()
+  expect(result()).not.toContain('当前拒绝意见与本次提交一致')
+  expect(result()).toContain('已收到「不通过」的保存回执')
+  await click('重新核对关系')
+  expect(result()).toContain('未能核对本次拒绝意见')
+  expect(result()).toContain('待审批')
+  expect(http.saves).toHaveLength(1)
+})

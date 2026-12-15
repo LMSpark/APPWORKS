@@ -380,7 +380,7 @@ describe('DevPreviewTab live refresh', () => {
       const saveDefinitions=vi.spyOn(state.editor,'saveDirtyScenarioDefinitions')
       await state.saveAll()
       expect(saveDefinitions).not.toHaveBeenCalled()
-      expect(state.statusMessages.value[0]?.text).toContain('预览业务修改')
+      expect(state.statusMessages.value[0]?.text).toContain('预览不能提交正式数据')
       await wrapper.setProps({refreshToken:1});await flushPromises()
       expect(runtime.destroyed).toBe(false)
       expect(content.draft).toBe('unsaved')
@@ -604,4 +604,17 @@ describe('DevPreviewTab live refresh', () => {
     }finally{fixture.dispose()}
   })
 
+  it('主场景与附加场景均可查询，预览实例拒绝视图和整组提交',async()=>{
+    const fixture=await mountFormalPreview()
+    try {
+      for(const id of [previewCall.main,previewCall.additional]){
+        const view=fixture.view(id)
+        if(!view?.dataSet)throw Error('缺少预览场景视图')
+        expect((await view.requestRefresh({defer:false})).refreshStatus).toBe('read')
+        await expect(view.dataSet.saveView(view)).rejects.toThrow('DATASET_PREVIEW')
+        await expect(view.dataSet.saveChanges()).rejects.toThrow('DATASET_PREVIEW')
+      }
+      expect(fixture.net.mock.calls.map(([request])=>request.url)).toEqual(['/api/DataOperation/GetData','/api/DataOperation/GetData'])
+    }finally{fixture.dispose()}
+  })
 })

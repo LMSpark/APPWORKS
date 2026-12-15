@@ -268,7 +268,7 @@ const previewConfigurationSources=[
 const unregisterPreviewGuard=props.registerPreviewGuard?.(hasPendingPreview)
 const unregisterExternalSession=props.state.registerExternalDataViewSession({
   isDirty:hasPendingPreview,
-  save:async()=>{throw new Error('预览业务修改必须在预览页面通过原数据视图提交或取消')},
+  save:async()=>{throw new Error('预览不能提交正式数据。请在预览中取消本地试填。如有待核验写入，请先核对原提交结果，勿重复提交。')},
   prepareContextChange:()=>{
     if (hasPendingPreview()) throw new Error('预览存在未保存业务数据或待核验写入')
     contextSuspensions++

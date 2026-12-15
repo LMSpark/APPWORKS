@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百三十九批（03-05-01-01，1 批）。** [预览隔离](plan-tree/03-05-01-page-production.md#验收标准) main 上批三端回读 96d5172f10a0a1b5cacf03df4b514fb0342d6cb3。改前提示误导提交，改后根 typecheck 与改前均通过，verify:cross-layer 数据包 58 例、设计器 21 例退出 0，ESLint、page-thin、pages-config、arch、file-size 通过。测试出现 Vue 无效监听源警告，待定位。未跑全仓全量或实服，不改分母。接续 03-05-01-01 预览监听与原生页来源。
+
 **2026-12-16 第六百三十八批（03-04-06-03，1 批）。** [竞争决定交接](plan-tree/03-04-06-service-contracts.md#验收标准) main 上批三端回读 be27664155a9191d6e038a19c818c5cbeebb4ac2。复用两方登录夹具，补申请人重开与意见范围检查。改前后根 typecheck、改后申请审核 5 文件 187 例、ESLint、file-size 通过。仅改测试及文档，未跑全仓全量及实服，不改分母。接续核对 03-04 分支交接及 03-05-01 页面生产前置。
 
 **2026-12-16 第六百三十七批（03-04-06-02-04，1 批）。** [原次查证](plan-tree/03-04-06-02-service-evidence.md#验收标准) main 上批三端回读 91e5ece1c67fad5204478ee00eab1ebdc46eb33c。修复错批与矛盾分项误确认。改前后根 typecheck、改后申请审核 5 文件 186 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 和合同库检查通过。不改分母，未跑全仓全量及实服。接续 03-04-06-03。

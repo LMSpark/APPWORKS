@@ -309,7 +309,7 @@ export function usePageDesign(state: DevState) {
   const canSaveDelivery = computed(() => {
     void state.externalDataViewRevision.value
     const owner=actionScope.value?.owner
-    return !state.pageDesignAiRunning.value && !state.pageAiReview.value.length && !!owner && !!actionScope.value.pageId && owner.canRead('NavigationUrl') && owner.canRead('VersionId') && owner.canWrite('VersionId')
+    return !state.pageDesignAiRunning.value && !!owner && !!actionScope.value.pageId && !state.hasUnresolvedPageAiFiles(actionScope.value.pageId) && owner.canRead('NavigationUrl') && owner.canRead('VersionId') && owner.canWrite('VersionId')
   })
 
   /** 四文件交付：工具、pagedata与发布说明均经原 DataView owner 生成不可覆盖快照，再切换 VersionId。 */
@@ -334,7 +334,7 @@ export function usePageDesign(state: DevState) {
   async function publish(captured:NonNullable<typeof actionScope.value>, journal:PageToolPublication, verifyOnly: boolean): Promise<void> {
     const {owner:current,runtime,nodeId,pageId,projectId}=captured
     if (!pageId) {state.addStatus('交付工具身份必须与当前项目及页面一致', 'error'); return}
-    if (!verifyOnly && (state.pageDesignAiRunning.value || state.pageAiReview.value.length)) {
+    if (!verifyOnly && (state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(pageId))) {
       state.addStatus('请先完成页面 AI 编辑和文件审查', 'warning')
       return
     }
@@ -547,7 +547,7 @@ export function usePageDesign(state: DevState) {
       const assertComponentVersions = captureComponentVersionCheck(tool.rule.children)
       const assertNewPublicationReady = () => {
         assertComponentVersions()
-        if (state.pageDesignAiRunning.value || state.pageAiReview.value.length) {
+        if (state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(pageId)) {
           throw new Error('请先完成页面 AI 编辑和文件审查')
         }
       }

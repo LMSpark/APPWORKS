@@ -7,7 +7,7 @@ import {buildRuntimeDataSetPlanText, compileRuntimeDataSetPlan, DataSet, parseRu
 import { registerPublicationComponentCases } from './page-publication-component-contracts'
 import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-model'
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
-import {sha256} from '@/platform-adapters/sha256-shared'
+import {registerPublicationAiReviewCases} from './page-publication-ai-review'
 import {LowcodeApiError} from '@/platform-adapters/api'
 import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config/dictionary/resource'
 
@@ -53,6 +53,8 @@ describe('tool and shared scenario editing owners',()=>{
    const wrapper = mount(defineComponent({setup() {page = usePageDesign(state); return () => h('div')}}))
    return {page, state, save, wrapper}
   }
+
+  registerPublicationAiReviewCases(openPublication)
 
   it.each(['missing', 'stale'] as const)('blocks the pointer when the %s working manifest has no real save receipt', async kind => {
    configurePagedataAssembly()
@@ -1189,69 +1191,6 @@ describe('tool and shared scenario editing owners',()=>{
     if (reopened) reopened.wrapper.unmount()
     else first.wrapper.unmount()
    }
-  })
-
-  it.each([
-    {outcome:'confirmed', changed:false}, {outcome:'unknown', changed:false},
-    {outcome:'confirmed', changed:true}, {outcome:'unknown', changed:true},
-  ])('keeps $outcome snapshots while AI review holds publication, changed=$changed', async ({outcome,changed}) => {
-    configurePublicationSources('Dataset Plan')
-    const {page,state,save,wrapper} = await openPublication('[]')
-    const status = () => state.statusMessages.value.map(message => message.text).join(' ')
-    const upload = vi.spyOn(designVersions, 'set')
-    const review = vi.spyOn(state.pageAiReview, 'value', 'get')
-    beforePublicationVersionRead.mockImplementation(async name => {
-      if (name !== 'publication-manifest.json') return
-      review.mockReturnValue([{sourceText:'测试定义',planningText:'工单策划',description:'工单',name:'script.js', nodeId:'orders-page-node', requestId:'review',
-        before:'', proposed:'return 1', validation:'未执行', available:()=>true, readDraft:()=>'', decide:vi.fn()}])
-      if (outcome === 'unknown') throw Error('lost manifest readback during review')
-    })
-    try {
-      page.actions.value.saveDelivery()
-      await vi.waitFor(() => expect(status()).toContain(outcome === 'unknown'
-        ? 'lost manifest readback during review' : '请先完成页面 AI 编辑和文件审查'))
-      beforePublicationVersionRead.mockReset()
-      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
-      const original = [...designVersions]
-      expect(original.some(([key]) => key.includes('/versions/publication-manifest.json/'))).toBe(true)
-      upload.mockClear()
-      if (outcome === 'unknown') {
-        page.verifyPendingWrites()
-        await vi.waitFor(() => expect(status()).toContain('原工具快照已核验'))
-        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
-      }
-      page.actions.value.saveDelivery()
-      await vi.waitFor(() => expect(status()).toContain('请先完成页面 AI 编辑和文件审查'))
-      expect(save).not.toHaveBeenCalled()
-      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
-      expect(state.pageAiReview.value).toHaveLength(1)
-      expect(upload).not.toHaveBeenCalled()
-      review.mockReturnValue([])
-      const script = changed ? 'function reviewed() {}' : ''
-      if (changed) {
-        const read = httpGet.getMockImplementation()
-        if (!read) throw Error('缺少工作文件读取')
-        httpGet.mockImplementation(async (url:string) => url === 'designfile:homepage/orders-page/script.js'
-          ? {content:script} : read(url))
-        const view = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
-        await view.refresh()
-        expect(view.currentRow?.['text']).toBe(script)
-      }
-      state.notifyExternalDataViewChanged()
-      expect(page.canSaveDelivery.value).toBe(true)
-      page.actions.value.saveDelivery()
-      await vi.waitFor(() => expect(status()).toContain('发布指针已一次切换并读回'))
-      expect(save).toHaveBeenCalledOnce()
-      const pointer = parsePageToolPublicationVersions(savedVersions.get('orders-page-node') ?? '')
-      const version = changed ? 2 : 1
-      expect(pointer).toMatchObject({script:version, manifest:version})
-      const root = 'homepage/homepage/orders-page/versions/'
-      expect(designVersions.get(`${root}script.js/${pointer.script}`)).toBe(script)
-      const manifest = await parsePageToolPublicationManifest(designVersions.get(`${root}publication-manifest.json/${pointer.manifest}`) ?? '')
-      expect(manifest.files.find(file => file.fileName === 'script.js')).toMatchObject({version, sha256:await sha256(script)})
-      for (const [key,text] of original) expect(designVersions.get(key)).toBe(text)
-      if (!changed) expect(upload).not.toHaveBeenCalled()
-    } finally {upload.mockRestore();review.mockRestore();beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
 
   it('resumes with the original manifest snapshot and preserves a newer working manifest', async () => {

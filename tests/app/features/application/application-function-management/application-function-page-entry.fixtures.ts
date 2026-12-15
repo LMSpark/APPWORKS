@@ -312,7 +312,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
     get projectId() {return editingProject.value},
     blueprintWorkspaceDataView: shallowRef(owner), blueprintPageRuntime: shallowRef(runtime),
     selectedNode, externalDataViewRevision: revision,
-    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: ref([]), pageDesignAiRunning: ref(false),
+    activePageId: ref(''), projectRevision: ref(0), aiToolApprovalPending: ref<Array<{id:string;moduleId:string;toolName:string;argsPreview:string}>>([]), pageAiReview: ref([]), hasUnresolvedPageAiFiles: () => false, pageDesignAiRunning: ref(false),
     hasPendingBlueprintWrite: () => false, hasUnconfirmedBlueprintWrite: () => false, allSaving: ref(false), pageIoBusy: ref(false),
     persistedDataSpaceId: computed(() => dataSpaceBinding.value?.persistedId ?? ''),
     sceneBindingPending: computed(() => dataSpaceBinding.value?.pending ?? false),

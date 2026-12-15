@@ -267,6 +267,8 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       state.notifyExternalDataViewChanged()
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(review.readDraft()).toBeUndefined()
+      expect(state.hasUnresolvedPageAiFiles('demo')).toBe(true)
+      expect(state.hasUnresolvedPageAiFiles('other')).toBe(false)
       review.decide('accept',review.proposed)
       hide.mockRestore()
       // 权限恢复和界面刷新之间仍是原次待审稿。
@@ -277,6 +279,7 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       state.notifyExternalDataViewChanged()
       expect(state.pageAiReview.value[0]).toBe(review)
       review.decide('reject',review.proposed)
+      expect(state.hasUnresolvedPageAiFiles('demo')).toBe(false)
       expect(tool.getFileText('script.js')).toBe('original draft')
       await state.savePageToolFile(target)
       expect(pageFiles.files.get('demo/script.js')).toBe('original draft')
@@ -294,12 +297,14 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       deny.mockRestore()
       expect(tool.getFileText('script.js')).toBe(review.proposed)
       expect(state.pageAiReview.value).toHaveLength(0)
+      expect(state.hasUnresolvedPageAiFiles('demo')).toBe(true)
       if (mode === 'failedSingle') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
       else if (mode === 'failedAll') await state.saveAll()
       expect(pageFiles.upload).not.toHaveBeenCalled()
       if (mode !== 'failedHuman') expect(tool.getFileText('script.js')).toBe('original draft')
       tool.setFileText('script.js','new human draft')
       await state.saveAll()
+      expect(state.hasUnresolvedPageAiFiles('demo')).toBe(false)
       expect(pageFiles.files.get('demo/script.js')).toBe('new human draft')
       return
     }

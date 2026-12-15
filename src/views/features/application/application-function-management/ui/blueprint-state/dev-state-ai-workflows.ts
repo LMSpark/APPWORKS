@@ -102,6 +102,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         throw new Error(`PAGE_AI_REVIEW_PENDING: ${item.name} 未撤回，请核对原文件及权限`)
       }
       pending.delete(view)
+      options.notifyExternalDataViewChanged()
       if (restored) throw new Error(`PAGE_AI_REVIEW_PENDING: ${item.name} 已恢复原稿，请核对后再操作`)
     }
   }
@@ -110,6 +111,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let reviewMatches: ((target?: ReviewTarget) => boolean) | undefined
   function hasPendingPageReview(target?: ReviewTarget) {
     return reviewMatches?.(target) ?? false
+  }
+  /** 发布只检查本页，不在发布操作中修改工作稿或代替人工决定。 */
+  function hasUnresolvedPageAiFiles(pageId: string): boolean {
+    if (reviews.value.length && options.pageFileNames.some(fileName => hasPendingPageReview({pageId, fileName}))) return true
+    const pending = recoveries.get(options.currentEditor.value)
+    if (!pending) return false
+    for (const [view, item] of pending) {
+      if (item.pageId === pageId && !view.destroyed) return true
+    }
+    return false
   }
   let releaseReview: (() => void) | undefined
   function clearReviews() {
@@ -613,6 +624,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
 
   return {
     runPageDesignAi,
+    hasUnresolvedPageAiFiles,
     hasPendingPageReview,
     assertCandidateRecovery,
     pageAiReview,

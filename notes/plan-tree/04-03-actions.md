@@ -38,11 +38,13 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-03-01](#04-03-01) 事件与动作配置 | [FR-C05](../../docs/architecture/appworks-functional-requirements.md#fr-c05) 原批次保存 <a id="fr-c05"></a> | 可追 | [action-executor.ts 532](../../packages/spark-component/src/page/actions/action-executor.ts#L532-L533)、[action-data.ts 884](../../packages/spark-component/src/page/actions/action-data.ts#L884-L908)、[data-view.ts 2280](../../packages/spark-data/src/data-view/data-view.ts#L2280) | 保存动作核总成功和视图分项 | 原触发行与当前行不同、确认后换目标、局部失败时只提交已捕获改项，原对象按键回读 | — |
-| [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 493](../../packages/spark-component/src/page/actions/action-executor.ts#L493)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 300](../../packages/spark-app/src/router/page-runtime-pool.ts#L300) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
+| [04-03-01](#04-03-01) 事件与动作配置 | [FR-C05](../../docs/architecture/appworks-functional-requirements.md#fr-c05) 原批次保存 <a id="fr-c05"></a> | 可追 | [action-executor.ts 547](../../packages/spark-component/src/page/actions/action-executor.ts#L547-L549)、[action-data.ts 884](../../packages/spark-component/src/page/actions/action-data.ts#L884-L908)、[data-view.ts 2280](../../packages/spark-data/src/data-view/data-view.ts#L2280) | 保存动作核总成功和视图分项 | 原触发行与当前行不同、确认后换目标、局部失败时只提交已捕获改项，原对象按键回读 | — |
+| [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 507](../../packages/spark-component/src/page/actions/action-executor.ts#L507-L508)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 300](../../packages/spark-app/src/router/page-runtime-pool.ts#L300) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
 | [04-03-03](#04-03-03) 退出、取消与恢复 | [FR-C06](../../docs/architecture/appworks-functional-requirements.md#fr-c06) 恢复与错误反馈 <a id="fr-c06"></a> | 可追 | [runtime-page.ts 384](../../packages/spark-project-model/src/page/runtime-page.ts#L384)、[native-page-runtime-session.ts 106](../../packages/spark-app/src/router/native-page-runtime-session.ts#L106-L108)、[action-data.ts 963](../../packages/spark-component/src/page/actions/action-data.ts#L963) | 运行时释放和本地取消有独立路径 | 已派发事项仍归原绑定，释放不撤销真实结果。回读失败与未知分别恢复，不重发 | — |
 
 ## 验收标准
+
+2026-12-15 第 500 批（04-03-03，本地）。[页面动作错误处理](../../packages/spark-component/src/page/actions/action-executor.ts#L474)收到 DataSpaceSaveUnconfirmedError 时优先提示核验原提交、避免重复提交，不拼接配置的办理失败文案和底层异常。[工单联测](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L234)核丢回执只提示一次，原列表不刷新，分派不重发。此处未证明正式服务终态或原入口核验能力。
 
 2026-12-15 第 498 批（04-03-02、03，本地）。[宿主命令直接接续刷新](../../packages/spark-component/src/page/actions/action-executor.ts#L336)在派发前记住原列表和查询范围，与确认分支复用同一检查。返回时列表已换绑或仅此时挂载均停止刷新及其下游。[四组用例](../../tests/ui/component/host-command-result.test.ts#L156)核原列表正常刷新一次、换绑、迟挂和命令抛错。路由跳转只证明导航结果，未验证正式工单回执和跨页返回。
 

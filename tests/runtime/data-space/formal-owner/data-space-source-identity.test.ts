@@ -281,6 +281,7 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
     })
     await executeActionDescriptor({
       action: 'host-command', command: 'ticket.dispatch', input: {key: {$rowKey: true}},
+      errorMessage: '办理失败',
       then: {action: 'refresh', dataViewKey: key, then: {action: 'show-message', message: '待办已更新'}},
     }, {
       getDataSet: () => second.getDataSet(model.scenarioId) ?? null,
@@ -300,7 +301,9 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
       expect(right.rows).toHaveLength(0)
     } else {
       expect(service.showMessage).not.toHaveBeenCalledWith('待办已更新', expect.anything())
-      expect(service.showMessage).toHaveBeenCalledWith(expect.any(String), 'error')
+      if (outcome === 'lost') {
+        expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('提交结果尚未确认，请在原提交入口核验，请勿重复提交。', 'error')
+      } else expect(service.showMessage).toHaveBeenCalledWith(expect.any(String), 'error')
       if (!attempted) expect(right.rows[0]?.['assignee']).toBe('')
     }
     expect(await left.requestRefresh({defer: false})).toMatchObject({refreshStatus: 'read', success: true})

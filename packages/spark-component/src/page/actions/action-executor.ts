@@ -40,7 +40,7 @@ import { isCancellableControl, type CancellableControl } from '../../components/
 import { toRaw } from 'vue'
 import { Logger,isRecord,deepClone } from '@spark-appworks/spark-utils'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
-import { sameQueryReplacementValue, type DataRow, type DataView } from '@spark-appworks/spark-data'
+import { DataSpaceSaveUnconfirmedError, sameQueryReplacementValue, type DataRow, type DataView } from '@spark-appworks/spark-data'
 import type { PageMessageType } from '../../components/internal'
 import {
   extractErrorMessage,
@@ -470,6 +470,11 @@ function handleTopLevelError(
   error: unknown,
 ): void {
   const decorator = decoratorOf(descriptor)
+  // 请求已经发出，通用失败文案可能诱导重复提交。只依据数据层的原次异常判定。
+  if (error instanceof DataSpaceSaveUnconfirmedError) {
+    createActionNotifier(ctx, decorator).notifyError('提交结果尚未确认，请在原提交入口核验，请勿重复提交。')
+    return
+  }
   const detail = extractErrorMessage(error)
   const fallback = decorator?.errorMessage
     ? interpolate(decorator.errorMessage, {}, null)

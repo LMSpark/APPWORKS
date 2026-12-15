@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十七批（02-01-02-02，1 批）。** [负责人应用归属](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 bcc8e68e3e3e624589c9185cfb929cb652794c97。改前创建、补办、回读三项反例失败，改后应用管理与报表反查 4 文件 150 项通过。补历史空值及冲突后单文件 8 项通过。改前后 typecheck、修正可选链后的定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续 02-02 企业应用使用与授权。
+
 **2026-12-15 第五百六十六批（02-01-02-02，1 批）。** [负责人选择](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 d2ba239a6598314c149f12db9a5f68e708078640。改前选定后同名换号误写一次，改后零写入，明确重选仅写一次。应用管理和报表反查 4 文件 146 项通过，改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续核查人员引用在应用创建与补办中的交接。
 
 **2026-12-15 第五百六十五批（02-01-02-01，1 批）。** [独立岗位主档](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 243fa0aed7f281a6d14da52a396d542a6764fef0。改前两项换号反例失败，改后组织主档 2 文件 123 项通过。改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服跨模型引用或重跑全仓，不改分母。接续 02-01-02-02 人员引用与跨应用选择。

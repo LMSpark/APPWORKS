@@ -12,7 +12,7 @@ import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
-import {readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
+import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
 import {ApplicationCreateCompanion} from './application-create-companion'
 import {databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from './application-database-selection'
@@ -134,7 +134,7 @@ type OwnerChange = Readonly<{relation: ApplicationOwnerRelation; personKey: stri
 type OwnerSaveIntent = Readonly<{change?: OwnerChange; assertCurrent: () => void; assertCandidate?: () => void}>
 type PlannedApplicationStop = Readonly<{checkDefaultReference: () => Promise<void>; assertCurrent: () => void}>
 type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
-type ConfirmedOwnerWrite = Readonly<{id: string | number | undefined; person: unknown; personKey: string | number}>
+type ConfirmedOwnerWrite = Readonly<{added: boolean; id: string | number | undefined; person: unknown; personKey: string | number}>
 type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
 type DatabaseSelection = Readonly<{proof: DataViewEntityPickerProof; values: Readonly<Partial<DataRow>>}>
 
@@ -480,12 +480,14 @@ export class ApplicationManagerRecord {
     const assertOriginal = changed ? owner.captureReadResult() : undefined
     const assertCurrent = () => {
       assertOriginal?.()
+      if (changed && id !== undefined) assertOwnerApplication(owner, id, this.appId)
       if (this.ownerId !== id || hasChange() !== changed || (changed && id !== undefined
         && (!Object.is(person, owner.getEditingRow(id)?.['UserIdField']) || owner.dirtyTracking.isPendingCreate(id) !== added))) {
         throw Error('本次负责人选择已变化，请核对后再保存')
       }
     }
     if (!changed || id === undefined) return {assertCurrent}
+    assertCurrent()
     const current = await refreshApplicationOwnerRelation({owner, appId: this.appId, requireWrite: true})
     assertCurrent()
     if (current?.id !== this.originalOwner?.id || !Object.is(current?.person, this.originalOwner?.person)) {
@@ -514,7 +516,7 @@ export class ApplicationManagerRecord {
       ? (receipt?.createdCount === 1 && identities?.length === 1 && identities[0]?.submittedId === id ? identities[0].savedId : undefined)
       : (receipt?.savedCount === 1 ? id : undefined)
     if (savedId !== undefined) this.ownerRecordId = savedId
-    this.confirmedOwner = {id: savedId, person: write.relation.person, personKey: write.personKey}
+    this.confirmedOwner = {added: write.added, id: savedId, person: write.relation.person, personKey: write.personKey}
   }
 
   private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], intent: OwnerSaveIntent, creatingCompanions = false) {
@@ -537,7 +539,7 @@ export class ApplicationManagerRecord {
       if (creatingCompanions) this.settleCreationCompanions(batchId, receipts)
       if (change) {
         this.acceptOwnerReceipt({...change, batchId}, receipts)
-        if (completed && !this.confirmedOwner) this.confirmedOwner = {id: undefined, person: change.relation.person, personKey: change.personKey}
+        if (completed && !this.confirmedOwner) this.confirmedOwner = {added: change.added, id: undefined, person: change.relation.person, personKey: change.personKey}
       }
     }
   }
@@ -547,7 +549,7 @@ export class ApplicationManagerRecord {
     if (confirmation) {
       try {
         if (confirmation.id === undefined) throw Error('回执缺少原负责人的正式关系键')
-        const current = await refreshApplicationOwnerRelation({owner: this.owner, appId: this.appId})
+        const current = await refreshApplicationOwnerRelation({owner: this.owner, appId: this.appId, requireSystem: confirmation.added})
         if (current?.id !== confirmation.id || !Object.is(current.person, confirmation.person)) {
           throw Error('原负责人关系或人员与本次提交不一致')
         }

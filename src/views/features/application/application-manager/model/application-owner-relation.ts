@@ -22,8 +22,22 @@ function scopedValue(owner: DataView, field: string): string | number {
   return value
 }
 
+function assertSystemReference(system: unknown, appId: string, required: boolean): void {
+  if (!required && (system === undefined || system === null || system === '')) return
+  if (system !== appId) throw Error('负责人关系与原应用不一致')
+}
+
+/** 新增关系必须带原应用，已有关系兼容未填写的 sysId，禁止显式跨应用。 */
+export function assertOwnerApplication(owner: DataView, id: string | number, appId: string): void {
+  const row = owner.getEditingRow(id)
+  if (owner.queryContext['appId'] !== appId || row?.['EntityPKValue'] !== appId) {
+    throw Error('负责人关系与原应用不一致')
+  }
+  assertSystemReference(row['sysId'], appId, owner.dirtyTracking.isPendingCreate(id))
+}
+
 /** 完整查询返回零或唯一关系。关系类型和身份字段均由这次结果核对。 */
-export function readApplicationOwnerRelation(owner: DataView, appId: string): ApplicationOwnerRelation | undefined {
+export function readApplicationOwnerRelation(owner: DataView, appId: string, requireSystem = false): ApplicationOwnerRelation | undefined {
   owner.captureReadResult()()
   if (owner.rows.length > 1) throw Error('当前应用存在多条负责人关系，请核对后再编辑')
   if (!owner.isCompleteResult()) {
@@ -36,7 +50,8 @@ export function readApplicationOwnerRelation(owner: DataView, appId: string): Ap
     || original[owner.primaryKey] !== id || original['EntityPKValue'] !== appId) {
     throw Error('未能确认当前应用的原负责人关系')
   }
-  owner.captureReadRow(original, [owner.primaryKey, 'EntityPKValue', ROLE, CATEGORY, PERSON])()
+  owner.captureReadRow(original, [owner.primaryKey, 'EntityPKValue', 'sysId', ROLE, CATEGORY, PERSON])()
+  assertSystemReference(original['sysId'], appId, requireSystem)
   if (original[ROLE] !== scopedValue(owner, ROLE) || original[CATEGORY] !== scopedValue(owner, CATEGORY)) {
     throw Error('原负责人关系的角色或分类与本次范围不一致')
   }
@@ -48,6 +63,7 @@ export async function refreshApplicationOwnerRelation(input: Readonly<{
   owner: DataView
   appId: string
   requireWrite?: boolean
+  requireSystem?: boolean
 }>): Promise<ApplicationOwnerRelation | undefined> {
   const {owner, appId, requireWrite} = input
   return await withQueryView(owner, 'ownerRelation', async verification => {
@@ -55,7 +71,7 @@ export async function refreshApplicationOwnerRelation(input: Readonly<{
     verification.queryContext = {...verification.queryContext, appId}
     const result = await verification.requestRefresh({defer: false})
     if (result.refreshStatus !== 'read') throw result.error ?? Error(result.message ?? '负责人关系未读取完成')
-    const relation = readApplicationOwnerRelation(verification, appId)
+    const relation = readApplicationOwnerRelation(verification, appId, input.requireSystem)
     if (requireWrite) {
       const row = verification.rows[0]
       if (row ? verification.fieldAccess(row, PERSON).write !== 'allowed' : verification.addActionState() !== 'enabled') {

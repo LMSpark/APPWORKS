@@ -86,3 +86,37 @@ it('资格核验错绑自有应用列表时保留原查询，恢复后只保存�
   await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
   expect(backend.saves).toHaveLength(1)
 })
+
+it('甲企业清除内部默认应用时保留乙企业配置草稿，分别提交后独立重开', async () => {
+  const {EnterpriseDefaultApplication} = await import('@/services/tenant/enterprise-landing')
+  const {runtime, row, backend} = await mountEnterpriseWorkspace()
+  const first = backend.records['Base_Enterprise_Info']!.find(item => item['rowid'] === 'E-FIRST')!
+  first['ent_config'] = JSON.stringify({defaultApplicationId: 'APP-FIRST', pwd_min_length: 8})
+  const internal = await EnterpriseDefaultApplication.load(() => {})
+  const openTarget = async () => {
+    await row.findAll('button').find(item => item.text() === '配置')!.trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('企业配置 - 乙企业')
+    return runtime.resolveView(configKey)!
+  }
+  const member = {field: 'ent_config', path: ['defaultApplicationId']}
+  try {
+    expect(internal.applicationId).toBe('APP-FIRST')
+    const target = await openTarget()
+    target.updateEditingMember('E-SECOND', {...member, value: 'APP-SECOND'})
+    await internal.save(null, 'APP-FIRST')
+    expect(internal.applicationId).toBe('')
+    expect(backend.saves.map(save => save.changed)).toEqual([[{rowid: 'E-FIRST', ent_config: expect.any(String)}]])
+    expect(JSON.parse(String(backend.saves[0]?.changed[0]?.['ent_config']))).toEqual({pwd_min_length: 8})
+    await clickDialogAction('保存配置')
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('企业配置 - 乙企业'))
+    expect(backend.saves[1]?.changed).toEqual([{rowid: 'E-SECOND', ent_config: expect.any(String)}])
+  } finally {internal.destroy()}
+  const reopened = await EnterpriseDefaultApplication.load(() => {})
+  try {
+    const managed = await openTarget()
+    expect(managed.readFieldMember(managed.rows[0]!, member)).toBe('APP-SECOND')
+    expect(reopened.applicationId).toBe('')
+    expect(backend.saves).toHaveLength(2)
+  } finally {reopened.destroy()}
+})

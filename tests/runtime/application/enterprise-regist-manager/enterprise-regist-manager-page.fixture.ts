@@ -17,9 +17,12 @@ const authentication = vi.hoisted(() => ({revision: 0}))
 
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
+  get lowcodeCatalogDataSpace() {return {design: api.service, runtime: api.state.runtime}},
   get lowcodeCatalogRuntimeDataSpace() {return {design: api.service, runtime: api.state.runtime}},
   readLowcodeCatalogRuntimeRequestScope: catalogScope,
-  lowcodeApi: {design: {}, dataSpace: {}, platform: {captureAuthenticationScope: () => {
+  lowcodeApi: {registerCatalogReaders: vi.fn(), readAuthenticatedRequestScope: catalogScope,
+    session: {get: () => ({enterprise: {id: 'E-FIRST', shortName: 'FIRST'}, identity: {enterpriseId: 'E-FIRST'}})},
+    design: {}, dataSpace: {}, platform: {captureAuthenticationScope: () => {
     const original = authentication.revision
     return () => authentication.revision === original
   }}},

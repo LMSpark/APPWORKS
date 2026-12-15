@@ -567,7 +567,10 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
         } catch { return false }
         throw error
       }
-      if (descriptor.prompt) assertInputsCurrent()
+      if (descriptor.prompt) {
+        assertInputsCurrent()
+        resultView?.assertResultReplacementAllowed()
+      }
       const pageService=ctx.getPageService()
       let promptValue: string | null | undefined
       if (descriptor.prompt) {
@@ -585,6 +588,8 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       const args=descriptor.resultMethod
         ? (descriptor.methodArgs??[]).map(value=>resolveHostCommandInput(value,inputContext)) : []
       assertResultView()
+      // 结果视图已有草稿时停止派发。派发后新增的草稿仍由 replaceRows 在回送时保护。
+      resultView?.assertResultReplacementAllowed()
       target.beginDispatch()
       let result: unknown
       try { result = await ctx.invokeHostCommand(descriptor.command,commandInput) }

@@ -129,3 +129,26 @@ it.each([
     }
   } finally {ds.destroy()}
 })
+
+it.each(['before','prompt','sent'])('protects draft rows in the host result view (%s)',async phase=>{
+  const {ds,view,ctx,service}=await navigationFixture('Bob')
+  const edit=()=>view.updateEditingValue(42,'name','draft')
+  const invokeHostCommand=vi.fn(async()=>{
+    if(phase==='sent')edit()
+    return {id:42,name:'replacement'}
+  })
+  service.showPrompt=vi.fn(async()=>{
+    if(phase==='prompt')edit()
+    return 'ok'
+  })
+  try{
+    if(phase==='before')edit()
+    await executeActionDescriptor({...command,prompt:{message:'确认'},then:{action:'show-message',message:'next'}},
+      {...ctx,invokeHostCommand})
+    expect(invokeHostCommand).toHaveBeenCalledTimes(phase==='sent'?1:0)
+    expect(service.showPrompt).toHaveBeenCalledTimes(phase==='before'?0:1)
+    expect(view.getEditingPatch(42)).toMatchObject({name:'draft'})
+    expect(view.rows[1]?.['name']).toBe('Bob')
+    expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.any(String),'error')
+  }finally{ds.destroy()}
+})

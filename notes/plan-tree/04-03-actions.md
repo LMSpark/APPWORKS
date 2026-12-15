@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 497 批（04-03-01、03，本地）。[指定结果视图的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L570)在输入提示前和派发前复核 DataView 的替换条件。[三个时间点](../../tests/ui/component/host-command-result.test.ts#L133)验证已有编辑不弹输入框、提示中新增编辑零派发、派发后新增编辑保留草稿且停止成功分支。后者仅拦截显示，原次业务结果仍需核验。未验正式跨页返回。
+
 2026-12-15 第 495 批（04-03-01、03，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L611)向结果视图回送单条记录或完整记录数组。部分行损坏、嵌套数组、空值及布尔值均保留原视图，提示结果格式错误并中止成功提示与后续动作。合法空数组可清空。[六组对照](../../tests/ui/component/host-command-result.test.ts#L107)只验证本地视图交接，正式业务结果仍需原次回执及回读。
 
 2026-12-15 第 494 批（04-03-02、03，本地）。[声明式跳转](../../packages/spark-component/src/page/actions/action-executor.ts#L231)成功续办与失败提示共用原入口及触发行核对。[五个对照](../../tests/ui/component/navigation-result.test.ts#L5)验证同键重查、路由替换或字段变化后不向新目标报旧错误，原行有效或仅移动当前行时提示一次。各次只跳转一次。正式跨企业资源引用仍待证。

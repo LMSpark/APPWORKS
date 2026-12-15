@@ -452,3 +452,33 @@ it('rejects invalid node fields before opening the shared tool and accepts a cor
   expect(http.requests).toHaveLength(1)
   expect(wire(http.requests[0])['inputParams']).toContainEqual({Name:'limit',Value:0})
 })
+
+it('loads only the corrected nested configuration delivered by a validated action', async () => {
+  const {executeAiApiAction} = await import('@spark-appworks/spark-ai/agent')
+  const {paramsSchema} = await import('@spark-appworks/spark-json-document')
+  const files:string[] = []
+  const target = {accept:(rule:unknown)=>{files.push(JSON.stringify(rule))}}
+  const action = {name:'accept',methodName:'accept',description:'Accept test configuration',takesContext:false,
+    paramsSchema:paramsSchema({rule:{type:'array',items:{type:'object',properties:{
+      props:{type:'object',properties:{
+        '0':{type:'object',properties:{'limit.value':{type:'number'}},required:['limit.value']},
+        enabled:{type:'boolean'},note:{type:['null','string']},optional:{type:'number',default:7},
+      },required:['0','enabled','note']},
+    },required:['props']}}},['rule'])}
+  const submit = (limit:number|boolean) => executeAiApiAction({target,action,ctx:{segments:[]},args:{
+    rule:[{id:'panel',type:'div',props:{'0':{'limit.value':limit},enabled:false,note:null}}],
+  }})
+  const invalid = await submit(false)
+  expect(invalid.ok).toBe(false)
+  expect(invalid.checks?.[0]?.message).toContain('$.rule[0].props["0"]["limit.value"]')
+  expect(files).toHaveLength(0)
+  expect((await submit(0)).ok).toBe(true)
+  expect(files).toHaveLength(1)
+  const tool = new PageTool({pageId:'panel'})
+  tool.hydrateFileText('rule.json',files[0]!)
+  tool.markLoaded()
+  const runtime = new PageRuntime({tool,scenarioIds:[],loadScenario:async()=>{throw new Error('unexpected scenario')}})
+  calls.push(runtime)
+  await runtime.load()
+  expect(runtime.materialize().rule[0]?.props).toStrictEqual({'0':{'limit.value':0},enabled:false,note:null})
+})

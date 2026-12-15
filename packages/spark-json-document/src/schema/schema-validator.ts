@@ -7,6 +7,7 @@
 
 import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js'
 import { isRecord } from '@spark-appworks/spark-utils'
+import { formatJsonPath, type JsonPath } from '../core/json-path'
 import { attachJsonSchemaDefs } from './schema-attach'
 import { ensureJsonSchema } from './schema-defs'
 import type { JsonSchema, JsonSchemaObject } from './schema-types'
@@ -190,7 +191,7 @@ export class JsonSchemaValidator {
     }
     return {
       ok: false,
-      issues: (validate.errors ?? []).map(JsonSchemaValidator.issueFromAjvError),
+      issues: (validate.errors ?? []).map(error => JsonSchemaValidator.issueFromAjvError(error, value)),
     }
   }
 
@@ -211,8 +212,8 @@ export class JsonSchemaValidator {
   // ── 私有：AJV error → JsonValidationIssue ──
 
   /** 将 AJV error 对象转换为 JsonValidationIssue */
-  private static issueFromAjvError(error: ErrorObject): JsonValidationIssue {
-    const path = JsonSchemaValidator.pathFromAjvError(error)
+  private static issueFromAjvError(error: ErrorObject, value: unknown): JsonValidationIssue {
+    const path = JsonSchemaValidator.pathFromAjvError(error, value)
     return {
       path,
       message: JsonSchemaValidator.messageFromAjvError(error),
@@ -221,40 +222,39 @@ export class JsonSchemaValidator {
 
   // ── 私有：JSON Pointer → $.a.b[0] 路径格式 ──
 
-  /**
-   * 从 AJV error 中提取最佳路径表达。
-   * - required 错误：在父路径后追加缺失属性名
-   * - additionalProperties 错误：在父路径后追加多余属性名
-   * - 其他错误：直接转换 instancePath
-   */
-  private static pathFromAjvError(error: ErrorObject): string {
-    if (error.keyword === 'required') {
-      const missingProperty = stringParam(error, 'missingProperty')
-      return missingProperty === undefined
-        ? JsonSchemaValidator.jsonPointerToPath(error.instancePath)
-        : `${JsonSchemaValidator.jsonPointerToPath(error.instancePath)}.${missingProperty}`
+  /** 仅数组下标转成数字。对象键按原文保留，缺失或额外字段从父对象错误的参数取得。 */
+  private static pathFromAjvError(error: ErrorObject, value: unknown): string {
+    const path: JsonPath = []
+    let current = value
+    for (const token of error.instancePath.split('/').slice(1)) {
+      const key = token.replace(/~1/gu, '/').replace(/~0/gu, '~')
+      if (Array.isArray(current)) {
+        const index = Number(key)
+        path.push(index)
+        current = current[index]
+      } else {
+        path.push(key)
+        current = isRecord(current) ? current[key] : undefined
+      }
     }
-    if (error.keyword === 'additionalProperties') {
-      const additionalProperty = stringParam(error, 'additionalProperty')
-      return additionalProperty === undefined
-        ? JsonSchemaValidator.jsonPointerToPath(error.instancePath)
-        : `${JsonSchemaValidator.jsonPointerToPath(error.instancePath)}.${additionalProperty}`
+    let field = error.propertyName
+    switch (error.keyword) {
+      case 'required':
+      case 'dependentRequired':
+        field = stringParam(error, 'missingProperty')
+        break
+      case 'additionalProperties':
+        field = stringParam(error, 'additionalProperty')
+        break
+      case 'unevaluatedProperties':
+        field = stringParam(error, 'unevaluatedProperty')
+        break
+      case 'propertyNames':
+        field = stringParam(error, 'propertyName')
+        break
     }
-    return JsonSchemaValidator.jsonPointerToPath(error.instancePath)
-  }
-
-  /**
-   * JSON Pointer (RFC 6901) → $.a.b[0] 格式。
-   * 处理 ~1 → /、~0 → ~ 转义，数字段用 [N] 表达。
-   */
-  private static jsonPointerToPath(pointer: string): string {
-    if (pointer.length === 0) return '$'
-    return `$${pointer
-      .split('/')
-      .slice(1)
-      .map((segment) => segment.replace(/~1/gu, '/').replace(/~0/gu, '~'))
-      .map((segment) => (/^\d+$/u.test(segment) ? `[${segment}]` : `.${segment}`))
-      .join('')}`
+    if (field !== undefined) path.push(field)
+    return formatJsonPath(path)
   }
 
   // ── 私有：AJV error keyword → 中文诊断消息 ──

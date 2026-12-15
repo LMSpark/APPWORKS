@@ -378,3 +378,22 @@ it('keeps native action definitions scoped to the current document and reports m
   expect(missing.checks?.[0]?.message).toContain('$.properties.limit.$ref')
   expect(apply).toHaveBeenCalledOnce()
 })
+
+it('locates an invalid nested configuration before dispatching a corrected native action', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+    paramsSchema:paramsSchema({rows:{type:'array',items:{type:'object',properties:{
+      '0':{type:'object',properties:{'limit.value':{type:'number'}},required:['limit.value']},
+      enabled:{type:'boolean'},note:{type:['null','string']},
+    },required:['0','enabled','note']}}},['rows'])}
+  const invoke = (limit:number|boolean) => executeAiApiAction({
+    target:{apply},action,ctx:{segments:[]},args:{rows:[{'0':{'limit.value':limit},enabled:false,note:null}]},
+  })
+  const invalid = await invoke(false)
+  expect(invalid.ok).toBe(false)
+  expect(invalid.checks?.[0]?.message).toContain('$.rows[0]["0"]["limit.value"]')
+  expect(apply).not.toHaveBeenCalled()
+  expect((await invoke(0)).ok).toBe(true)
+  expect(apply).toHaveBeenCalledOnce()
+  expect(apply).toHaveBeenCalledWith([{'0':{'limit.value':0},enabled:false,note:null}])
+})

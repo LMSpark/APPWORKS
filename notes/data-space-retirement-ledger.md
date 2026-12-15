@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百二十三批（03-04-04-02-02，1 批）。** [嵌套字段定位](plan-tree/03-04-04-02-schema-validation.md#验收标准) main 上批三端回读 7257431267975d4d649f3f890e7d3f00db1b3afc。改前后根 typecheck、结构化数据包及 AI 包 typecheck 和 test:run 分别 34、334 例通过。宿主 60 例通过，跨层以包内 4 例分别配对 AI 11 例及宿主 51 例。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。生成 ClassModel 后核清单、校验器分片及两个校验入口，verify:class-model 59 例通过。全仓生成报告仍有 9993 条语义缺口。未提交生成物，未跑全仓全量与实服，不改分母。接续 03-04-04-02-03 兼容与往返。
+
 **2026-12-16 第六百二十二批（03-04-04-02-01，1 批）。** [声明来源与引用](plan-tree/03-04-04-02-schema-validation.md#验收标准) main 上批三端回读 91d19d2a2a973933ba1eb4d784aa693d1b339d4f。改前后根 typecheck、结构化数据包及 AI 包 typecheck 和 test:run 分别 30、333 例通过，跨层各 10 例，宿主 59 例通过。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。生成 ClassModel 后核清单和三份来源分片，verify:class-model 59 例通过。生成器报告全仓语义缺口 9993 条，未计为已解决。未提交生成物，未跑全仓全量和实服，不改分母。接续 03-04-04-02-02 校验业务值。
 
 **2026-12-16 第六百二十一批（03-04-04-01，1 批）。** [结构化输入字段定位](plan-tree/03-04-04-structured-data.md#验收标准) main 上批三端回读 64cc79c1f7df4bad769d706881a8e5d7af2198ac。改前后根 typecheck、项目模型包 typecheck 和 test:run 390 例、宿主 8 文件 310 例通过，含跨层 96 例与 50 例。宿主首次路径未收集，按正斜杠重跑取证。ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量与实服，不改分母。接续 03-04-04-02-01 读取声明。

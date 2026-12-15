@@ -157,6 +157,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
     // 使用独立清单时，开发服务器和生产构建都不再附带本地 JSON。
     !isPreview && !manifestReference && classModelStaticPlugin(),
     repositoryScenarioPlugin({root, resources: listRepositoryScenarioResources()}),
+    command === 'build' && import('./tools/vite-plugin-vue-page-build').then(module => module.vuePageBuildPlugin(root)),
   ],
   build: {
     rollupOptions: {

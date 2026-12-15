@@ -212,6 +212,8 @@ export function useDataViewState(
   const revisions = useDataViewRuntimeRevisions(resolvedView)
   const queryMetadata = computed<{countReported:boolean|undefined;nextPageAvailable:boolean|undefined;error:Error|null}>(()=>{
     revisions.rowsRevision.value;revisions.requestRevision.value;revisions.configRevision.value;revisions.selectionRevision.value
+    const view = resolvedView.value
+    if (view?.readDenial) return {countReported:undefined, nextPageAvailable:undefined, error:view.loadingError ?? view.readDenial}
     try{return{countReported:resolvedView.value?.countReported,nextPageAvailable:resolvedView.value?.nextPageAvailable,error:null}}
     catch(cause){return{countReported:undefined,nextPageAvailable:undefined,error:cause instanceof Error?cause:new Error(String(cause))}}
   })

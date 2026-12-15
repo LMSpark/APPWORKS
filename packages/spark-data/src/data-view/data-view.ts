@@ -457,9 +457,9 @@ rows: DataRow[] = []
     return this.queryReadResultDelegate.queryIdentity(resource)
   }
 
-  private currentQueryResult(): DataViewQueryResult | undefined {
-    return this.queryReadResultDelegate.currentQueryResult()
-  }
+  private currentQueryResult(): DataViewQueryResult | undefined { return this.queryReadResultDelegate.currentQueryResult() }
+  /** 当前视图明确拒读的错误。非空时不展示旧行或操作，只有重新读取成功才清除。 */
+  get readDenial(): Error | null { return this.queryReadResultDelegate.readDenial }
 
   /** 从本次已加载结果读取当前父行的正式子结果；不按业务主键回找，不发起第二次查询。 */
   readChildResult(modelName: string): DataViewQueryResult {
@@ -1418,7 +1418,7 @@ treeManager?: TreeManager | undefined
   /** 获取查询字段访问委托（懒初始化） */
   private get queryFieldAccessDelegate(): QueryFieldAccessDelegate {
     this._queryFieldAccessDelegate ??= new QueryFieldAccessDelegate({
-      currentQueryResult: () => this.queryReadResultDelegate.fieldAccessResult(),
+      currentQueryResult: () => this.readDenial ? undefined : this.currentQueryResult(),
       isResultStale: () => this._resultStale,
       queryParentPendingCreate: () => this.queryParentPendingCreate(),
       getEffectivePkFields: () => this.effectivePkFields,

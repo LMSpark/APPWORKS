@@ -73,19 +73,17 @@ export class QueryReadResultDelegate {
   /** 绑定查询结果的只读入口，跟踪当前行变更对下游读取证明的影响。 */
   constructor(private readonly host: QueryReadResultHost) {}
 
-  private readDenied = false
+  private denial: Error | null = null
 
   /** 明确拒读后保留内部基线，但重试或网络失败不能恢复旧字段与行操作。 */
   recordReadState(state: RequestState, error: Error | null): void {
-    if (state === RequestState.Loaded) this.readDenied = false
+    if (state === RequestState.Loaded) this.denial = null
     if (state === RequestState.Failed && error
-      && (('code' in error && error.code === 403) || ('status' in error && error.status === 403))) this.readDenied = true
+      && (('code' in error && error.code === 403) || ('status' in error && error.status === 403))) this.denial = error
   }
 
-  /** 字段及动作只消费仍可展示的查询结果。 */
-  fieldAccessResult(): DataViewQueryResult | undefined {
-    return this.readDenied ? undefined : this.currentQueryResult()
-  }
+  /** 仅成功读取后清除；后续传输错误仍由 loadingError 单独报告。 */
+  get readDenial(): Error | null { return this.denial }
 
   /** 当前行同步切换时失效既有子结果证明，切回同一行也须重新读取。 */
   onCurrentRowChanged(): void {this.currentRowRevision++}

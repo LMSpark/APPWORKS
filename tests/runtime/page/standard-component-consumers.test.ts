@@ -35,10 +35,11 @@ async function openPage(kind: 'config' | 'vue') {
     {id: 'K', title: kind, lingma_sys_params: {r: ['title'], e: ['title'], h: [], m: [], d: false}},
     {id: 'R', title: '只读', lingma_sys_params: {r: [], e: [], h: [], m: [], d: false}},
   ]
-  const query = new DataSpaceQueryContext({identity: table.identity, scope: kind, readScope: () => kind,
+  const query = () => new DataSpaceQueryContext({identity: table.identity, scope: kind, readScope: () => kind,
     snapshot: table.applyResult({Result: {primaryKeyField: 'id', data: {Items: items, Count: items.length}}}),
   })
-  view.bindQueryExecutor({executeQuery: async () => query})
+  const executeQuery = vi.fn(async () => query())
+  view.bindQueryExecutor({executeQuery})
   const tool = new PageTool({pageId: kind})
   if (kind === 'config') {
     tool.hydrateFileText('rule.json', JSON.stringify([
@@ -71,14 +72,51 @@ async function openPage(kind: 'config' | 'vue') {
   }})
   const wrapper = mount(Host, {global: {plugins: [ElementPlus, Spark.createPlugin(), router]}})
   await flushPromises()
-  return {view, invoke, wrapper, close() {wrapper.unmount(); runtime.dispose()}}
+  return {view, invoke, wrapper, executeQuery, items, close() {wrapper.unmount(); runtime.dispose()}}
 }
 
-it('keeps validation, edit permissions and clicked row identity across config and Vue pages', async () => {
+function installRenderers() {
   const stubs = {...testConfig.global.stubs}
   for (const name of ['el-button', 'el-input', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
   testConfig.global.stubs = stubs
   registerAllRenderers()
+}
+
+it.each(['config', 'vue'] as const)('removes refused values and list actions until a new read on %s', async kind => {
+  installRenderers()
+  const {view, invoke, wrapper, executeQuery, items, close} = await openPage(kind)
+  try {
+    const values = () => wrapper.findAll<HTMLInputElement>('form input').map(input => input.element.value)
+    const detail = () => wrapper.getComponent(RendererDetail).text()
+    const buttons = () => wrapper.findAll('.renderer-list-cell button')
+    expect(values()).toContain(kind)
+    expect(detail()).toContain(kind)
+    expect(buttons()).toHaveLength(2)
+    for (const failure of [Object.assign(Error('读取拒绝'), {code: 403}), Error('重试失败')]) {
+      executeQuery.mockRejectedValueOnce(failure)
+      await view.refresh()
+      await flushPromises()
+      expect(view.loadingError).toBe(failure)
+      expect.soft(values()).not.toContain(kind)
+      expect.soft(detail()).not.toContain(kind)
+      expect.soft(buttons()).toHaveLength(0)
+      expect(invoke).not.toHaveBeenCalled()
+    }
+    items[0]!.title = '恢复工单'
+    await view.refresh()
+    view.setCurrentRowById('K')
+    await flushPromises()
+    expect(values()).toContain('恢复工单')
+    expect(detail()).toContain('恢复工单')
+    await buttons()[0]!.trigger('click')
+    await flushPromises()
+    expect(invoke).toHaveBeenCalledTimes(1)
+    expect(invoke.mock.calls[0]?.slice(0, 2)).toEqual(['ticket.open', {key: 'K'}])
+  } finally {close()}
+})
+
+it('keeps validation, edit permissions and clicked row identity across config and Vue pages', async () => {
+  installRenderers()
   const config = await openPage('config')
   try {
     const vue = await openPage('vue')

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第四百七十八批（I-05，A-05，1 批）。** [拒读界面重绘](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 477 批三端回读 a140527291b9268b0b20dea3f813a9bae64ab231。两类挂载页拒读仍显示两个列表按钮，修后 verify:cross-layer [数据包](../packages/spark-data/src/tests/data-view/data-view-editing-checkpoint.test.ts) 63/63、[宿主](../tests/runtime/page/standard-component-consumers.test.ts) 3/3，退出 0。数据包 1819/1819 含包定向、组件包 273/273，另宿主 128/128。根及两包类型、定向 ESLint、架构、文件大小通过。重新生成 ClassModel，核 manifest 与 DataView 分片 readDenial，verify:class-model 59/59。未跑全仓或实服，不改分母。接续核拒读后表格选择、汇总及操作恢复，实服撤销传播另验。
+
 **2026-12-15 第四百七十七批（I-05，A-05，1 批）。** [已开视图拒读](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 476 批三端回读 c36cacc9910a78f5191682f7411ff342c56e0d47。复现 403 后旧行详情仍可用。修后 verify:cross-layer [包](../packages/spark-data/src/tests/data-view/data-view-editing-checkpoint.test.ts) 63/63、[宿主](../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts) 91/91，退出 0。spark-data 1819/1819 含包定向，另正式 owner 与页面绑定 955/955。改前后根类型、包类型、定向 ESLint、架构通过；按工具收紧 DataView 存量 2891 到 2890 行后文件大小通过。未跑全仓或实服，不改分母。接续核标准组件收到拒绝后的实际重绘和恢复。
 
 **2026-12-15 第四百七十六批（I-05，A-05，1 批）。** [引用页装配](plan-tree/01-02-02-application-entitlement.md#验收标准) main 第 475 批三端回读 36784cf79d47f1c03fc27d346b9bfc2ef1052944。修复引用页使用旧元数据及未按显式项目选目标，复现 8 例。verify:cross-layer [包](../packages/spark-app/src/tests/navigation-reference.test.ts) 9/9 和[宿主](../tests/runtime/auth-nav/navigation/cross-project-ref-page.test.ts) 12/12，分别包含在 spark-app 104/104 及导航与页面绑定 384/384，退出 0。改前后根类型、包类型、ESLint、架构、文件大小通过。未跑全仓或实服，分母不变。数据查询现有拒绝测试分别验证失败清理和不重试，接续核已开视图先成功再拒绝及恢复的实际消费。

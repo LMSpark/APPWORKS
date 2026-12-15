@@ -149,10 +149,6 @@ async function submit(): Promise<void> {
   }
   const edited = row.value
   if (!current.value || !edited) return
-  const policy = edited['loginPolicy']
-  if (typeof policy !== 'string' || !policy.trim()) { hint.value = '请选择登录策略'; return }
-  const min = member('pwd_min_length'), max = member('pwd_max_length')
-  if (typeof min === 'number' && typeof max === 'number' && max <= min) { hint.value = '密码最大长度必须大于最小长度'; return }
   try {
     const enterpriseId = props.recordId
     // 原列表只约束首次派发。已发出的提交仍按原配置视图和会话核验。
@@ -164,7 +160,17 @@ async function submit(): Promise<void> {
     }
     assertDispatch()
     const submission = captureEnterpriseConfigSubmission(view, enterpriseId, {opening: originalRow, edited})
-    const applicationId = changedDefaultApplication()
+    // 只校验本次提交字段，未获读取许可的其他配置不能参与判断。
+    if (submission?.fields.some(item => item.field === 'loginPolicy')) {
+      const policy = edited['loginPolicy']
+      if (typeof policy !== 'string' || !policy.trim()) throw Error('请选择登录策略')
+    }
+    const changesConfig = submission?.fields.some(item => item.field === 'ent_config')
+    if (changesConfig) {
+      const min = member('pwd_min_length'), max = member('pwd_max_length')
+      if (typeof min === 'number' && typeof max === 'number' && max <= min) throw Error('密码最大长度必须大于最小长度')
+    }
+    const applicationId = changesConfig ? changedDefaultApplication() : null
     checking.value = true
     if (applicationId !== null) {
       const choices = runtime?.resolveView(props.applicationKey)

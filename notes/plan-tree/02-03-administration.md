@@ -48,7 +48,7 @@
 
 正式入口验收仍受阻。部署方按应用提供初始委派回读，服务方提供当前有效委派、运行租户与本人两类入口的独立结果。恢复时同租户换人逐测四种权限组合，分别从菜单、直链及已开实例下次操作核对。撤销委派后受托操作须零派发，仍有效的内部入口应继续可用，已派发结果按原目标核验。
 
-2026-12-13 第 161 批核[原候选与资格派发检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L159-L194)及[四个时序反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1035)。新设默认项目的首次派发持续核验候选列表与单项资格的原查询及企业参数。派发前换读保留草稿，派发后换读不撤销原提交的独立回读。
+2026-12-13 第 161 批核[原候选与资格派发检查](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L155-L200)及[四个时序反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1035)。新设默认项目的首次派发持续核验候选列表与单项资格的原查询及企业参数。派发前换读保留草稿，派发后换读不撤销原提交的独立回读。
 
 2026-12-13 第 160 批核[候选企业归属](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L12)、[打开](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1011)与[提交](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1021)。默认应用选项与提交前资格查询均保留服务端企业过滤，同时核返回的应用键和可读企业键。其他企业的同键或不可判定归属不得展示、提交。
 
@@ -56,7 +56,7 @@
 
 2026-12-13 第十四批（FR-19-02、FR-03-03，1 批）将原企业入口核验延续到应用授权、撤销和模块取消的首次派发，列表重查后旧窗口零写入。原提交的只读核验与新授权分别验证。[应用确认](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L722)及[模块派发](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L587)改前三项均发出写入。改后零写入，列表重查后原应用和模块回执仍可核验。
 
-2026-12-13 第十三批（FR-19-02、FR-03-02，1 批）核平台企业配置的原列表入口。打开后、资格读取中原企业列表重查均不得沿用旧入口派发。已经派发的配置仍归原提交核验。仅覆盖现有管理页面，正式委派和本人入口交集仍待上文运行绑定与初始委派合同核验。[列表刷新反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L152)两处旧入口均由一次写入改为零写入。[配置派发](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L159-L194)限定首次提交，已发原次仍可回读。
+2026-12-13 第十三批（FR-19-02、FR-03-02，1 批）核平台企业配置的原列表入口。打开后、资格读取中原企业列表重查均不得沿用旧入口派发。已经派发的配置仍归原提交核验。仅覆盖现有管理页面，正式委派和本人入口交集仍待上文运行绑定与初始委派合同核验。[列表刷新反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L152)两处旧入口均由一次写入改为零写入。[配置派发](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L155-L200)限定首次提交，已发原次仍可回读。
 
 2026-12-13 第十二批（FR-19-04，G-13，1 批）核内部脱敏规则样例。原文、正则、模板、分类、匹配方式或样例结果不可读时不使用隐藏或掩码值推算，不提交派生结果。当前查询可读且修改获准时验证保存和新实例消费。[样例维护反例](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L134)原六项不可读场景均发出保存。改后保留编辑、零提交，新增规则按首次匹配保存并在独立实例读取。样例通过不证明业务查询已应用该规则。
 

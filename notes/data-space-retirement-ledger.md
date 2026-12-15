@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十二批（02-01-01，1 批）。** [配置字段隔离](plan-tree/02-01-organization.md#验收标准) main 上批三端回读 39d5ec4eba1edfc7d13889ea8b6fb015648f8429。改前两个隐藏字段反例阻断合法提交。首次文件大小门禁失败，独立配置字段用例后，企业管理与默认应用 7 文件 275 项通过，改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 均退出 0。未验实服或重跑全仓，不改分母。接续 02-01-02 核人员、岗位与任职引用。
+
 **2026-12-15 第五百六十一批（02-01-01，1 批）。** [默认应用同值回读](plan-tree/02-01-organization.md#验收标准) main 上批三端回读 889cf16211dabb85ceb36c97c7cc91b0878213fc。改前 8 项误认成功，改后含清除、登录、导航守卫、应用管理和企业范围 5 文件 303 项通过。改前后 typecheck、定向 ESLint、arch、file-size 均退出 0。无原次终态时仅只读核验，未验实服或重跑阶段全量，不改分母。接续核查其他企业配置项保存与原次依据。
 
 **2026-12-15 第五百六十批（01 合并出口，1 批）。** [平台三组验收](plan-tree/01-platform.md#验收标准) main 上批三端回读及本次源码候选 6f6fa267b4c3713ceb78b01a9a6af5c1c38c0c02。pnpm run test:all 根 875 文件 16749 项，7 包独立 169 文件 2984 项均通过，收集范围重叠不相加。pnpm run verify、build、verify:dist 均退出 0，保留薄页待审项和 CodeMirror 动态导入警告。dist 与 generated 的 dts-class-model/manifest.json SHA-256 均为 730ef28c95361b22edeb9c34c4132e2b96c484552f6e2cd6a8952dc6cc5d4134，清单 files 所指 1865 个不同分片逐一解析并核对字节一致。未验线上 URL、跨企业和实服原次恢复，不改分母。接续 02-01-01 企业配置的原版本与默认应用消费。

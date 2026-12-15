@@ -166,6 +166,7 @@ export async function commitAppAuthRecord(view: DataView, id: string | number, a
 /** 原批次中本视图单条记录的核验结论。applied 附本次接纳的原回执；unknown 附仍未确认的原因。 */
 export type AppAuthReceiptVerification =
   | Readonly<{state: 'applied'; id: string | number; receipt?: DataSetSaveChangesViewResult}>
+  | Readonly<{state: 'draft-pending'; id: string | number; message: string}>
   | Readonly<{state: 'not-applied'; id: string | number}>
   | Readonly<{state: 'unknown'; id: string | number; message: string}>
 
@@ -195,7 +196,12 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
       const receipt = result.confirmedViewResults?.find(item => item.tableName === view.tableName && item.viewId === view.viewId)
       return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
     }
-    if (record?.state === 'not-applied') return {state: 'not-applied', id}
+    if (record?.state === 'not-applied') {
+      if (result.draftCleanup === 'discarded') return {state: 'not-applied', id}
+      const draft = result.draftCleanup === 'retained' ? '已保留后续修改' : '草稿尚未清理'
+      const next = result.journalReleased ? '请先核对草稿再办理' : '原批次尚未释放，请勿重复提交'
+      return {state: 'draft-pending', id, message: `原提交未生效，${draft}，${next}`}
+    }
     return {state: 'unknown', id, message: result.verificationError?.message ?? record?.originalError?.message ?? '原授权提交仍未确认'}
   }
   return {target, verify}

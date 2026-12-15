@@ -271,14 +271,25 @@ async function verifyOriginalReceipt(): Promise<void> {
     if (!update.authenticationIsCurrent()) throw Error('原申请会话已失效')
     const outcome = await pending.verify(view)
     if (!session.isCurrent(runtime) || listView.value !== view || !update.authenticationIsCurrent()) return
+    if (outcome.state === 'draft-pending') {
+      actionError.value = outcome.message
+      return
+    }
     if (outcome.state === 'unknown') {
       actionError.value = `原操作仍未确认：${outcome.message}`
       return
     }
     unconfirmedUpdate = undefined
-    if (outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
-    else if (update.relationId === outcome.id) confirmedSubmission.value = update
-    await view.refresh()
+    if (outcome.state === 'applied' && update.relationId === outcome.id) confirmedSubmission.value = update
+    const current = () => session.isCurrent(runtime) && listView.value === view && update.authenticationIsCurrent()
+    try {
+      await view.refresh()
+      if (current() && outcome.state === 'not-applied') actionError.value = '原操作未生效，可重新办理'
+    } catch (cause) {
+      if (!current()) return
+      const status = outcome.state === 'not-applied' ? '原操作未生效' : '原操作已生效'
+      actionError.value = `${status}，列表刷新失败，请先刷新再办理：${cause instanceof Error ? cause.message : String(cause)}`
+    }
   } catch (cause) {
     if (session.isCurrent(runtime)) actionError.value = cause instanceof Error ? cause.message : String(cause)
   } finally {

@@ -6,7 +6,7 @@ const operations = [
   {page: ApplyPage, scope: MY, scenario: APPLY, viewId: 'default', start: '申请', submit: '提交申请', verify: '核验原申请'},
   {page: MyPage, scope: MY, scenario: MY, viewId: 'default', start: '', submit: '取消申请', verify: '核验原申请'},
   {page: ReviewPage, scope: REVIEW, scenario: REVIEW, viewId: 'audit', start: '审核', submit: '不通过', verify: '核验原审核'},
-]
+] as const
 
 it.each(operations)('only verifies the captured $submit batch and record', async operation => {
   const {runtime, wrapper} = await open(operation.page, operation.scope)
@@ -41,3 +41,36 @@ it.each(operations)('only verifies the captured $submit batch and record', async
   expect(view.hasUnconfirmedSave).toBe(true)
   expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
 })
+
+const outcomes = [
+  {draftCleanup: 'retained', journalReleased: true, message: '已保留后续修改，请先核对草稿'},
+  {draftCleanup: 'retained', journalReleased: false, message: '已保留后续修改，原批次尚未释放'},
+  {draftCleanup: 'untouched', journalReleased: false, message: '草稿尚未清理，原批次尚未释放'},
+  {draftCleanup: 'discarded', journalReleased: false, message: '未生效，可重新'},
+] as const
+
+const cases = operations.flatMap(operation => outcomes.map(result => ({...operation, ...result, failRefresh: false})))
+it.each([...cases, {...operations[1], ...outcomes[3], failRefresh: true, message: '原操作未生效，列表刷新失败'}])(
+  'handles $submit with $draftCleanup and released=$journalReleased failure=$failRefresh', async operation => {
+    const {runtime, wrapper} = await open(operation.page, operation.scope)
+    if (operation.start) await click(operation.start)
+    http.failAfterWrite = true
+    await click(operation.submit)
+    http.failAfterWrite = false
+    const view = runtime().resolveView(`${operation.scenario}@enterprise_app_auth@${operation.viewId}`)
+    const dataSet = view?.dataSet
+    if (!view || !dataSet || !view.hasUnconfirmedSave) throw Error('原提交未保留待核回执')
+    const journal = dataSet.saveJournal
+    vi.spyOn(dataSet, 'verifySaveJournalAndRead').mockResolvedValueOnce({
+      journal: {...journal, views: journal.views.map(item => ({...item, state: 'not-applied' as const}))},
+      settlement: 'not-applied', draftCleanup: operation.draftCleanup, journalReleased: operation.journalReleased, readbacks: [],
+    })
+    const refresh = vi.spyOn(view, 'refresh')
+    if (operation.failRefresh) refresh.mockRejectedValueOnce(Error('网络异常'))
+    else refresh.mockResolvedValueOnce(undefined)
+    await click(operation.verify)
+    expect(document.body.textContent).toContain(operation.message)
+    if (operation.draftCleanup !== 'discarded') expect(refresh).not.toHaveBeenCalled()
+    expect(http.saves).toHaveLength(1)
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+  })

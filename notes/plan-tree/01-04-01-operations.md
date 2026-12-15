@@ -24,7 +24,9 @@
 
 ## 验收标准
 
-2026-12-15 第 556 批（01-04-01-03，本地）。[授权原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L179)将申请、我的申请和审核的待核目标绑定原视图、数据集、批次及唯一记录键。[三页反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts)覆盖同键换批、同批换键均零核验，恢复原日志后只读核验且不重发。冷重开与原请求终态仍待服务方提供正式合同和样本。
+2026-12-15 第 557 批（01-04-01-03，本地）。[原提交未生效](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L199)后，申请、我的申请和审核仅在原草稿清理成功后提示重新办理。保留或未清理时不重置、不刷新，区分批次释放情况。我的申请列表刷新失败仍展示核验结论。[三页模拟](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L45)与[数据层草稿验证](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L199)分开取证，实服终态与冷重开未验。
+
+2026-12-15 第 556 批（01-04-01-03，本地）。[授权原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)将申请、我的申请和审核的待核目标绑定原视图、数据集、批次及唯一记录键。[三页反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts)覆盖同键换批、同批换键均零核验，恢复原日志后只读核验且不重发。冷重开与原请求终态仍待服务方提供正式合同和样本。
 
 2026-12-15 第 555 批（01-04-01-02，本地）。[详情摘要](../../src/views/features/workflow/flow-runtime/detail/ui/use-flow-run-detail-page.ts#L24)复用工作台实例核验。原查询须完整、唯一，实例和模型均可读且与入口一致，才展示摘要并读取运行图。摘要同键重查撤下旧图和办理入口，[办理跳转](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page.vue#L57)再次核原查询，实际办理仍须单独核步骤和个人动作。[挂载反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L139)覆盖点击前改型、同键重查等，[缺页重试](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L168)由新实例各读一次步骤和待办。此为本地证据，G-12 独立日志合同仍缺。
 

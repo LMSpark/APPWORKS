@@ -247,6 +247,10 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       if (!decision.authenticationIsCurrent()) throw Error('原审核会话已失效')
       const outcome = await pending.verify(audit)
       if (!isCurrent() || !decision.authenticationIsCurrent()) return
+      if (outcome.state === 'draft-pending') {
+        error.value = outcome.message
+        return
+      }
       if (outcome.state === 'unknown') {
         error.value = `原审核仍未确认：${outcome.message}`
         return

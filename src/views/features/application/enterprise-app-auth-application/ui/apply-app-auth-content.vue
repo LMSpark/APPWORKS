@@ -209,7 +209,7 @@ async function confirmSubmission({view, target, id, receipt}: ConfirmedApply): P
   else confirmedSubmission.value = submission
   if (await refreshConfirmedForm(view, target.authenticationIsCurrent) && target.authenticationIsCurrent() && !props.embedded) await published.value?.refresh()
 }
-/** 回执未知时只核验原批次；已应用沿原成功路径呈现，明确未应用可重新申请。 */
+/** 回执未知时只核验原批次；已应用沿原成功路径呈现，明确未应用且原草稿已清理可重新申请。 */
 async function verifyOriginalReceipt(): Promise<void> {
   const runtime = session.runtime, view = auths.value, pending = unconfirmedTarget
   if (!runtime || !view || busy.value || !unconfirmed()) return
@@ -227,6 +227,10 @@ async function verifyOriginalReceipt(): Promise<void> {
     if (!login()) throw Error('原申请的会话范围已失效')
     const outcome = await pending.verify(view)
     if (!session.isCurrent(runtime) || auths.value !== view || !login()) return
+    if (outcome.state === 'draft-pending') {
+      report(outcome.message)
+      return
+    }
     if (outcome.state === 'unknown') {
       report(`原申请仍未确认：${outcome.message}`)
       return

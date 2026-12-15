@@ -508,3 +508,57 @@ describe('confirmed save-dataset scope', () => {
       } finally {f.dispose();replacement.dispose()}
     })
 })
+
+it.each(['original','later-edit','switch-back'])('keeps the original receipt pending when a same-value row is read back (%s)',async mode=>{
+  const later = mode !== 'original'
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,view,api} = connectedView(http)
+  const f = await fixture()
+  const ctx = {...f.ctx,getDataSet:(id:string)=>id==='FORM-1'?ds:null}
+  const save = () => executeActionDescriptor({action:'save-dataset',scenarioId:'FORM-1',
+    views:[{tableName:'Payroll',viewId:'list'}],then:{action:'show-message',message:'continued'}},ctx)
+  try {
+    ds.tables['Payroll']!.crudConfig = {requireOriginalReceipt:true}
+    await view.loadFromServer()
+    view.updateEditingValue('ROW-1','salary',120)
+    http.saveError = Error('lost receipt')
+    await save()
+    expect(view.hasUnconfirmedSave).toBe(true)
+    const original = ds.saveJournal.batchId
+    expect(original).toBeTruthy()
+    if(later)view.updateEditingValue('ROW-1','salary',150)
+    http.saveError = undefined
+    http.result = {primaryKeyField:'rowid',data:{Count:1,Items:[{rowid:'ROW-1',salary:120,
+      lingma_sys_key:'ROW-KEY',lingma_sys_params:{e:['salary'],d:true}}]}}
+    const before = http.queryRequests.length
+    if(mode==='switch-back'){
+      const originalSession = api.session.get()!
+      api.session.save({...originalSession, identity:{...originalSession.identity, enterpriseId:'B',enterpriseShortName:'second'},
+        enterprise:{...originalSession.enterprise,id:'B',shortName:'second',name:'B',code:'B',shortCode:'B'}})
+      await save()
+      expect(http.queryRequests).toHaveLength(before)
+      expect(http.saveRequests).toHaveLength(1)
+      expect(ds.saveJournal.batchId).toBe(original)
+      api.session.save(originalSession)
+      await save()
+      expect(http.queryRequests).toHaveLength(before)
+      expect(http.saveRequests).toHaveLength(1)
+      expect(ds.saveJournal.batchId).toBe(original)
+      expect(view.hasUnconfirmedSave).toBe(true)
+      expect(view.getEditingPatch('ROW-1')).toEqual({salary:150})
+      expect(f.messages.some(item=>item.message==='continued')).toBe(false)
+      return
+    }
+    await save()
+    expect(http.saveRequests).toHaveLength(1)
+    expect(http.queryRequests).toHaveLength(before+1)
+    expect(http.queryRequests.at(-1)).toMatchObject({headers:{'tenant-id':'test'},data:{Table:[{
+      Name:'Payroll',Filter:{Field:'rowid',Operator:'in',ValueFun:{Type:'GetConstValue',Value:['ROW-1']}},
+    }]}})
+    expect(view.hasUnconfirmedSave).toBe(true)
+    expect(ds.saveJournal.batchId).toBe(original)
+    expect(f.messages.at(-1)?.message).toContain('原请求终态')
+    expect(f.messages.some(item=>item.message==='continued')).toBe(false)
+    if(later)expect(view.getEditingPatch('ROW-1')).toEqual({salary:150})
+  } finally {ds.destroy();f.dispose()}
+})

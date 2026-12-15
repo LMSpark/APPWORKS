@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-15 第 501 批（04-03-03，本地）。[保存动作三组联测](../../tests/runtime/page/save-dataset-recovery.test.ts#L512)显式开启 DataTable 的 requireOriginalReceipt。丢回执后再保存只按原键读取一次，同值仍缺原请求终态，原批次保留、后来编辑未发。切换企业再切回，旧实例不再发起核验或写入，保留待核与草稿。使用模拟来源，未证明各应用已配置该策略或服务已提供原次终态。
+
 2026-12-15 第 500 批（04-03-03，本地）。[页面动作错误处理](../../packages/spark-component/src/page/actions/action-executor.ts#L474)收到 DataSpaceSaveUnconfirmedError 时优先提示核验原提交、避免重复提交，不拼接配置的办理失败文案和底层异常。[工单联测](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L234)核丢回执只提示一次，原列表不刷新，分派不重发。此处未证明正式服务终态或原入口核验能力。
 
 2026-12-15 第 498 批（04-03-02、03，本地）。[宿主命令直接接续刷新](../../packages/spark-component/src/page/actions/action-executor.ts#L336)在派发前记住原列表和查询范围，与确认分支复用同一检查。返回时列表已换绑或仅此时挂载均停止刷新及其下游。[四组用例](../../tests/ui/component/host-command-result.test.ts#L156)核原列表正常刷新一次、换绑、迟挂和命令抛错。路由跳转只证明导航结果，未验证正式工单回执和跨页返回。

@@ -235,20 +235,20 @@ async function doAppend(operation: AppendOperation): Promise<boolean> {
       : getCrudErrorMessage(result, '新增失败'))
     return false
   }
-
+  const created = resolveCreatedRow(result)
+  const id = created && primary && primary === view.primaryKey ? resolveRowId(created, primary) : null
+  const staged = id !== null && view.dirtyTracking.isPendingCreate(id)
   if (locate) {
-    // 新增已经完成。定位失败只能提示核对，不能重发或在旧行续办。
-    const created = resolveCreatedRow(result)
-    const id = created && primary && primary === view.primaryKey ? resolveRowId(created, primary) : null
     const valid = typeof id === 'string' ? id.trim().length > 0 : Number.isFinite(id)
     const selected = valid && id !== null && view.setCurrentRowById(id)
     if (!operation.live()) return false
     if (!selected || !view.currentRow || view.getPkKey(view.currentRow) !== id) {
-      notifier.notify('warning', '新增已完成，但未定位到新增行，请核对结果，勿重复新增')
+      notifier.notify('warning', '未定位到新增行，请核对结果，勿重复新增')
       return false
     }
   }
-  notifier.notify('success', desc.successMessage ?? '新增成功')
+  if (staged) notifier.notify('info', desc.successMessage ?? '新增行已暂存，尚未保存')
+  else notifier.notify('success', desc.successMessage ?? '新增成功')
   return true
 }
 

@@ -52,7 +52,7 @@
 
 2026-12-14 第 246 批（05-01-03-02-04，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L28)按[第 317 批来源约束](03-04-resources.md#验收标准)核原行身份，标准镜像不提供展示值或许可。确认分支复核原行、查询、模板和获准展示内容，变化时不展示原消息、不执行成功续接。[十四项场景](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L995)区分触发行和当前行，覆盖同键重查、换视图、字段变化、空来源及副本改值。
 
-2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L106)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/append-action-cases.ts#L14)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/append-action-cases.ts#L102)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
+2026-12-14 第 245 批（05-01-03-02-04，本地验证）。[新增目标](../../packages/spark-component/src/page/actions/action-data.ts#L106)在外层确认或输入前固定视图、配置与继承来源，派发前复核触发行、原查询、可读字段和新增许可。[继承反例](../../tests/runtime/data-view/append-action-cases.ts#L15)区分原触发行与当前行，输入或目标失效不得新增。[跨视图返回](../../tests/runtime/data-view/append-action-cases.ts#L103)已派发一次后，父视图、目标视图切换或页面释放不再定位、提示或续接。
 
 2026-12-14 第 244 批（05-01-03-02，本地验证）。[保存确认](../../packages/spark-component/src/page/actions/action-data.ts#L986)固定原空间、请求键策略和保存参数。[数据层](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L72)按实际保存范围核对视图、待提交行及草稿，不预建批次。指定表未指定视图时只核默认视图。[十五项用例](../../tests/runtime/page/save-dataset-recovery.test.ts#L462)核查改值、同值重写、增行、换空间、请求键与模式变化、取消和嵌套分支，保留未选行编辑及未选视图隔离。
 

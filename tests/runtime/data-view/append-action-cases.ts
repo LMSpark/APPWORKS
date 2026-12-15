@@ -1,3 +1,4 @@
+import {connectedView, DataSpaceFixtureHttpClient} from '../data-space/formal-owner/runtime-api.fixture'
 import {describe, it, expect, vi} from 'vitest'
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import type {PageServiceCapability} from '@spark-appworks/spark-component'
@@ -132,5 +133,30 @@ export function registerAppendCases({createDataView, createPageService, createAc
         }
       } finally {source.dataSet.destroy();destination.dataSet.destroy()}
     })
+  })
+
+  it('append-row stages an explicit key and recovers only the original save after a changed receipt', async () => {
+    const http = new DataSpaceFixtureHttpClient(), service = createPageService()
+    const {ds,view} = connectedView(http)
+    try {
+      await view.loadFromServer()
+      await executeActionDescriptor({action:'append-row',dataViewKey:'Payroll@list',
+        appendPayload:{rowid:'FIXED',salary:115},setCurrentRowOnSuccess:true},createActionContext(ds,service))
+      expect(view.currentRow?.['rowid']).toBe('FIXED')
+      expect(view.dirtyTracking.isPendingCreate('FIXED')).toBe(true)
+      expect(http.saveRequests).toHaveLength(0)
+      expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('新增行已暂存，尚未保存','info')
+      http.saveResult = {maplistadd:[{physical:[{rowid:'OTHER',salary:115}]}]}
+      await expect(view.saveChanges()).rejects.toThrow('SPARK_SAVE_RECEIPT_EXPLICIT_IDENTITY')
+      expect(view.hasUnconfirmedSave).toBe(true)
+      expect(view.dirtyTracking.isPendingCreate('FIXED')).toBe(true)
+      expect(view.rows.some(row => row['rowid'] === 'OTHER')).toBe(false)
+      http.queryResults.push({primaryKeyField:'rowid',data:{Count:1,Items:[
+        {rowid:'FIXED',salary:115,lingma_sys_key:'FRESH',lingma_sys_params:{e:['salary'],d:true}},
+      ]}})
+      await expect(view.saveChanges()).resolves.toMatchObject({success:true,data:{createdCount:1}})
+      expect(http.saveRequests).toHaveLength(1)
+      expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+    } finally {ds.destroy()}
   })
 }

@@ -40,9 +40,11 @@
 
 ## 验收标准
 
-2026-12-15 第 522 批（03-04-05-02，本地）。[新增后定位](../../packages/spark-component/src/page/actions/action-data.ts#L239)按原视图主键检查返回行、定位结果和当前行。已新增但未定位时提示核对，不重发，不在旧行续办。换视图停止旧提示。[九项对照](../../tests/runtime/data-view/append-action-cases.ts#L68)含缺键、空白、非有限数、零键、切域与可选定位。
+2026-12-15 第 523 批（03-04-05-02，本地）。[新增提示](../../packages/spark-component/src/page/actions/action-data.ts#L240)按待新增状态区分暂存和保存，保留显式文案。[显式主键贯通](../../tests/runtime/data-view/append-action-cases.ts#L138)从页面动作进入查询视图，暂存零保存请求，模拟回执异键时保留原草稿，按原键恢复后累计仅一次保存。
 
-2026-12-15 第 521 批（03-04-05-02，本地）。[新增继承](../../packages/spark-component/src/page/actions/action-data.ts#L118)用标准渲染镜像定位原查询行，继承正式可读字段，拒绝同键副本。确认期间换绑不派发，派发后换绑保留原操作，停止定位和提示。[同视图及跨视图对照](../../tests/runtime/data-view/append-action-cases.ts#L14)模拟新增返回。
+2026-12-15 第 522 批（03-04-05-02，本地）。[新增后定位](../../packages/spark-component/src/page/actions/action-data.ts#L241)按原视图主键检查返回行、定位结果和当前行。已新增但未定位时提示核对，不重发，不在旧行续办。换视图停止旧提示。[九项对照](../../tests/runtime/data-view/append-action-cases.ts#L69)含缺键、空白、非有限数、零键、切域与可选定位。
+
+2026-12-15 第 521 批（03-04-05-02，本地）。[新增继承](../../packages/spark-component/src/page/actions/action-data.ts#L118)用标准渲染镜像定位原查询行，继承正式可读字段，拒绝同键副本。确认期间换绑不派发，派发后换绑保留原操作，停止定位和提示。[同视图及跨视图对照](../../tests/runtime/data-view/append-action-cases.ts#L15)模拟新增返回。
 
 2026-12-15 第 520 批（03-04-05-02，本地）。[静默赋值](../../packages/spark-component/src/page/actions/action-data.ts#L712)复用单行编辑回调，仅允许原视图中原行或本次回调确认的替换行续办。[十二项对照](../../tests/runtime/data-view/assignment-action-cases.ts#L260)验证继承和显式绑定下切行、同键替换、换视图、迟到失败和稳定结果。保留已发生的编辑，停止过期提示及后续赋值。
 

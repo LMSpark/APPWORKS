@@ -1363,6 +1363,42 @@ describe('tool and shared scenario editing owners',()=>{
     expect(save).not.toHaveBeenCalled()
    } finally {wrapper.unmount()}
   })
+  it.each([
+   {change:'matching', stored:{crudConfig:{timeout:2100}}, current:{crudConfig:{timeout:2100}}},
+   {change:'endpoint', stored:{api:{update:{url:'/api/old'}}}, current:{api:{update:{url:'/api/current'}}}},
+   {change:'timeout', stored:{crudConfig:{timeout:2100}}, current:{crudConfig:{timeout:3100}}},
+   {change:'removed', stored:{api:{create:{url:'/api/create'}}}, current:{}},
+   {change:'legacy', stored:{}, current:{crudConfig:{requireOriginalReceipt:true}}},
+  ])('checks table execution before snapshots ($change)', async ({change,stored,current}) => {
+   const {sources} = configurePublicationSources('Dataset Plan')
+   const plan = JSON.parse(sources.get('scene')!)
+   Object.assign(plan.models[0], stored)
+   sources.set('scene', JSON.stringify(plan))
+   const working = JSON.parse(fixtureText(20))
+   Object.assign(working.tables.Orders, current)
+   const {page,state,save,wrapper} = await openPublication('[]')
+   try {
+    httpGet.mockImplementation(async (url:string) => ({content:url === 'scenario:scene'
+     ? JSON.stringify(working) : url.startsWith('scenario:') ? null : url.endsWith('/rule.json') ? '[]' : ''}))
+    await state.loadSelectedScenarioViews()
+    page.actions.value.saveDelivery()
+    if (change === 'matching') {
+     await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+      .toContain('发布指针已一次切换并读回'))
+     expect(save).toHaveBeenCalledOnce()
+     expect(savedVersions.has('orders-page-node')).toBe(true)
+     return
+    }
+    await vi.waitFor(() => expect(state.statusMessages.value.map(message => message.text).join(' '))
+     .toContain('orders-model 请求配置或原回执策略不一致'))
+    expect(save).not.toHaveBeenCalled()
+    expect(savedVersions.has('orders-page-node')).toBe(false)
+    expect(designVersions.size).toBe(0)
+    expect(designWorking.size).toBe(0)
+    expect(scenarioVersions.size).toBe(0)
+    expect(httpPut).not.toHaveBeenCalled()
+   } finally {wrapper.unmount()}
+  })
  })
  it.each(['same','cold','cold-missing','cold-mismatch','cold-recovered','cold-legacy'] as const)('resumes a partial publication with the original confirmed snapshot, %s workspace',async kind=>{
   httpGet.mockImplementation(async(url:string)=>({content:url.endsWith('/rule.json')?'[]':''}))

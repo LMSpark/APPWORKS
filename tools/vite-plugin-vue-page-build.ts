@@ -1,10 +1,10 @@
 import {createHash} from 'node:crypto'
-import {readFileSync} from 'node:fs'
+import {readdirSync, readFileSync} from 'node:fs'
 import {relative, resolve} from 'node:path'
 import type {Plugin} from 'vite'
 import {parseVuePagesConfig} from '../src/registries/vue-pages-config'
 
-/** 仅记录本次打包的脚本和样式，模块路径为相对仓根的真实来源。 */
+/** 记录本次打包的入口、脚本和样式，模块路径为相对仓根的真实来源。 */
 type BuildFile = Readonly<{fileName: string; content: string | Uint8Array; modules?: readonly string[]}>
 
 function digest(content: string | Uint8Array): string {
@@ -35,11 +35,13 @@ export function describeVuePageBuild(document: unknown, files: readonly BuildFil
 export function vuePageBuildPlugin(root: string): Plugin {
   const registry = resolve(root, 'config/navigation/vue-pages.json')
   let original = ''
+  let expected: ReturnType<typeof describeVuePageBuild> | undefined
   return {
     name: 'appworks-vue-page-build',
     apply: 'build',
     enforce: 'post',
     buildStart() {
+      expected = undefined
       this.addWatchFile(registry)
       original = readFileSync(registry, 'utf8')
     },
@@ -51,10 +53,44 @@ export function vuePageBuildPlugin(root: string): Plugin {
         if (output.type === 'chunk') {
           const modules = Object.keys(output.modules).map(id => relative(root, id).replaceAll('\\', '/'))
           files.push({fileName, content: output.code, modules})
-        } else if (/\.(?:css|m?js)$/.test(fileName)) files.push({fileName, content: output.source})
+        } else if (isPageAsset(fileName)) files.push({fileName, content: output.source})
       }
-      const manifest = describeVuePageBuild(JSON.parse(original), files)
-      this.emitFile({type: 'asset', fileName: 'vue-page-build.json', source: JSON.stringify(manifest)})
+      expected = describeVuePageBuild(JSON.parse(original), files)
+      this.emitFile({type: 'asset', fileName: 'vue-page-build.json', source: JSON.stringify(expected)})
+    }},
+    writeBundle: {order: 'post', sequential: true, handler(options) {
+      if (!options.dir || !expected) throw Error('未取得本次 Vue 构建目录和清单')
+      if (readFileSync(registry, 'utf8') !== original) throw Error('落盘期间 Vue 页面登记已变化')
+      verifyVuePageOutput(resolve(root, options.dir), expected)
     }},
   }
+}
+
+function isPageAsset(name: string): boolean {
+  return name === 'index.html' || /\.(?:css|m?js)$/i.test(name)
+}
+
+/** 按本次内存清单核验磁盘内容，不从待验清单取路径，也不跟随目录联接。 */
+export function verifyVuePageOutput(dir: string, expected: ReturnType<typeof describeVuePageBuild>): void {
+  const remaining = new Map(expected.assets.map(asset => [asset.fileName, asset.sha256]))
+  if (!remaining.has('index.html')) throw Error('本次构建缺少 index.html')
+  remaining.set('vue-page-build.json', digest(JSON.stringify(expected)))
+  function visit(folder: string): void {
+    for (const entry of readdirSync(folder, {withFileTypes: true})) {
+      const path = resolve(folder, entry.name)
+      const name = relative(dir, path).replaceAll('\\', '/')
+      if (entry.isSymbolicLink()) throw Error(`构建目录含链接 ${name}`)
+      if (entry.isDirectory()) {
+        visit(path)
+        continue
+      }
+      if (!isPageAsset(name) && name !== 'vue-page-build.json') continue
+      const hash = remaining.get(name)
+      if (!hash) throw Error(`构建目录含多余文件 ${name}`)
+      if (!entry.isFile() || digest(readFileSync(path)) !== hash) throw Error(`构建内容不一致 ${name}`)
+      remaining.delete(name)
+    }
+  }
+  visit(dir)
+  if (remaining.size) throw Error(`缺少构建文件 ${[...remaining.keys()].join(', ')}`)
 }

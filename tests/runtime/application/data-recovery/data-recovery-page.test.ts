@@ -9,7 +9,7 @@ import {RendererTable, Spark, registerAllRenderers} from '@spark-appworks/spark-
 import * as scenarioLoader from '@/platform-adapters/data-space/runtime'
 import DataRecoveryPage from '@/views/features/system/data-recovery/ui/data-recovery-page.vue'
 import {DataRecoverySession} from '@/views/features/system/data-recovery/ui/data-recovery-session'
-import {withTestPageService} from '../../../support/helpers/page-service-host'
+import {provideTestPageService} from '../../../support/helpers/page-service-host'
 
 vi.mock('@/views/features/system/data-recovery/ui/tool/style.css?raw', async () => {
   const {readFileSync} = await import('node:fs')
@@ -136,7 +136,7 @@ async function recoverySessionFixture(
   return {dataSet, session, source, target, application, database, table, confirmation, owner}
 }
 
-it('renders only the selected recovery table fields while the next field result is pending', async () => {
+it('isolates pending table fields and blocks navigation release until the original recovery receipt is verified', async () => {
   const scenarioId = '70D5D8FACCC201A822F64B16A441BE8F'
   const models = {
     Base_AppSystemList: ['rowid', 'AppDesc', 'AppName'],
@@ -169,7 +169,10 @@ it('renders only the selected recovery table fields while the next field result 
   bindDataSetReadonlyCommandQuery(databases, {resource: {resourceType: 'logical-view', resourceId: databases.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'D', conid: 'DB1', conName: '原库'}]})
   bindDataSetReadonlyCommandQuery(tables, {resource: {resourceType: 'logical-view', resourceId: tables.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'T1', tblname: 'First'}, {rowid: 'T2', tblname: 'Second'}]})
   await Promise.all([fields.refresh(), databases.refresh(), tables.refresh()])
-  await bindRecoveryRows(ds.getView('Base_AppSystemList')!, [])
+  const apps = ds.getView('Base_AppSystemList')!
+  await bindRecoveryRows(apps, [{rowid: 'APP'}])
+  await bindRecoveryRows(ds.getView('获取软删除的数据')!, [{rowid: 'DEL', after: '已删除'}])
+  const owner = await bindRecoveryRows(ds.getView('Base_TableData_Recovery')!, [], {allowAdd: true})
   databases.setCurrentRowById('D')
   tables.setCurrentRowById('T1')
   const loader = vi.spyOn(scenarioLoader, 'loadLowcodeRuntimeScenario').mockResolvedValue(ds)
@@ -177,20 +180,25 @@ it('renders only the selected recovery table fields while the next field result 
   const allRead = vi.spyOn(all, 'refresh').mockResolvedValue(undefined)
   const path = '/apps/APP/recovery'
   const pool = new SystemPageIdentityPool()
+  const confirmation = vi.fn(async () => true)
+  let originalId = ''
   const host = defineComponent({setup() {
+    vi.spyOn(provideTestPageService(router), 'showConfirm').mockImplementation(confirmation)
     const route = useRoute()
     const instance = pool.get(route, {scope: 'application', path, nodeId: 'RECOVERY', title: '数据恢复',
       pageId: 'RECOVERY', explicitQuery: {}, component: DataRecoveryPage})
+    originalId = instance.instanceId
     return () => h(instance.view)
   }})
   const router = createRouter({history: createMemoryHistory(), routes: [{path, component: host,
     meta: {nodeId: 'RECOVERY', blueprintScenarioId: scenarioId, systemPageIdentityState: 'resolved'}}]})
   await router.push(path)
   const originalStubs = config.global.stubs
+  // 全局列替身只传空行，恢复动作必须消费真实表格给出的业务行。
   const stubs = {...originalStubs}
-  for (const name of ['SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
+  for (const name of ['SparkComponentRenderer', 'spark-component-renderer', 'el-table', 'el-table-column', 'el-button']) delete stubs[name]
   config.global.stubs = stubs
-  const wrapper = mount(withTestPageService(RouterView, router), {global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
+  const wrapper = mount(RouterView, {global: {plugins: [router, ElementPlus, Spark.createPlugin()]}})
   try {
     const columnsOf = (modelName: string) => {
       const table = wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey') === `${scenarioId}@${modelName}@default`)
@@ -241,10 +249,43 @@ it('renders only the selected recovery table fields while the next field result 
     expect(columnsOf('获取表数据')).toEqual([
       expect.objectContaining({field: 'after', label: '新字段', readonly: true, sortable: false}),
     ])
+    await selectTab('deleted')
+    apps.setCurrentRowById('APP')
+    await flushPromises()
+    owner.loseNextReceipt()
+    const button = (label: string) => wrapper.findAll('button').find(item => item.text() === label)
+    await button('恢复')!.trigger('click')
+    await flushPromises()
+    expect(confirmation).toHaveBeenCalledOnce()
+    expect(owner.writes).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      changes: expect.objectContaining({added: [expect.objectContaining({
+        sys_id: 'APP', db_id: 'DB1', table_id: 'T2', data_id: 'DEL',
+      })]}),
+    }))
+    const {batchId} = ds.saveJournal
+    expect(batchId).toEqual(expect.any(String))
+    const verify = vi.spyOn(ds, 'verifySaveJournalAndRead')
+    expect(() => pool.assertClean()).toThrow()
+    expect(() => pool.close(originalId)).toThrow()
+    expect(pool.getById(originalId)?.isDirty).toBe(true)
+    expect(wrapper.text()).toContain('恢复登记结果待核验')
+    expect(button('恢复')!.attributes('disabled')).toBeDefined()
+    expect(owner.verify).not.toHaveBeenCalled()
+    await button('核验原保存结果')!.trigger('click')
+    await vi.waitFor(() => expect(owner.verify).toHaveBeenCalledOnce())
+    await flushPromises()
+    expect(owner.writes).toHaveBeenCalledOnce()
+    expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      batchId, receiptViews: [ds.getView('Base_TableData_Recovery')],
+    }))
+    expect(pool.getById(originalId)?.isDirty).toBe(false)
+    expect(() => pool.assertClean()).not.toThrow()
     await selectTab('recovered')
     expect(columnsOf('Base_TableData_Recovery')?.map(props => props?.['field'])).toEqual(
       ['sys_id', 'db_id', 'data_id', 'recovery_date', 'table_id', 'recovery_userid'],
     )
+    expect(pool.close(originalId)).toBe(true)
+    expect(pool.getById(originalId)).toBeUndefined()
   } finally {
     wrapper.unmount()
     config.global.stubs = originalStubs

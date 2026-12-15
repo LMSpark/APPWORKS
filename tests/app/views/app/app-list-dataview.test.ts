@@ -153,6 +153,23 @@ async function mountAt(path: string) {
 }
 
 describe('AppList DataView routing', () => {
+  it('discards the assembled directory if another enterprise takes over before the first query', async () => {
+    state.applicationCatalogLoad.mockImplementationOnce(async () => {
+      queueMicrotask(() => { state.sessionRevision++ })
+      return {scenarioId: '7AB874097A1E8711A42FD845939A6E05'}
+    })
+    const {wrapper} = await mountAt('/app-list')
+    expect(state.dataViewLoad).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="enter-application"]').exists()).toBe(false)
+    expect(wrapper.get('[role="alert"]').text()).toContain('登录')
+    state.rows = [{rowid:'APP-1', AppName:'alpha', AppDesc:'企业 B 的同一应用'}]
+    await wrapper.findAll('button').find(button => button.text() === '重试读取应用目录')?.trigger('click')
+    await flushPromises()
+    expect(state.applicationCatalogLoad).toHaveBeenCalledTimes(2)
+    expect(state.dataViewLoad).toHaveBeenCalledOnce()
+    expect(wrapper.get('[data-testid="scenario-list"]').text()).toContain('企业 B 的同一应用')
+  })
+
   it('expires a cached selection and rereads the current application on return', async () => {
     const {wrapper, visible, pageService} = await mountAt('/app-list')
     const actions = () => wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')

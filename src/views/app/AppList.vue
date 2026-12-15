@@ -117,13 +117,18 @@ async function loadProjects(): Promise<void> {
   unsubscribe?.(); unsubscribe = undefined
   session.dispose()
   try {
+    // 装配和查询必须沿用同一次登录，不能在两个异步阶段之间换企业后接用旧场景。
+    const originalLogin = lowcodeApi.platform.captureAuthenticationScope()
     const assertAttempt = () => {
+      if (!originalLogin()) throw new Error('应用目录所属登录已失效，请重新读取')
       if (!active || own !== generation) throw new Error('应用目录读取已失效')
     }
+    assertAttempt()
     const current = session.acquire({pageId: 'app-list', scenarioIds: [scenarioId], targetId: scenarioId,
       loadScenario: () => loadLowcodeApplicationCatalog(assertAttempt)})
     await current.load()
     if (!active || own !== generation || !session.isCurrent(current)) return
+    assertAttempt()
     const loaded = current.getDataSet(scenarioId)
     if (!loaded) throw new Error('缺少正式应用目录场景')
     const read = await readLowcodeApplicationCatalogView(loaded, () => {
@@ -176,8 +181,8 @@ async function handleSwitch(row: DataRow) {
     const assertRow = read.view.captureReadRow(original, ['rowid'])
     const project = projectLowcodeApplication(read.view, original)
     const failure = await pushApplicationHome(router, project.id, () => {
-      read.assertCurrent()
       if (!currentSelection()) throw new Error('原应用选择已失效')
+      read.assertCurrent()
       assertRow()
     })
     // 成功切换会卸载目录，按原登录和选择确认消息，不能仅检查页面是否仍在。

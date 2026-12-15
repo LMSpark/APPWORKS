@@ -1,6 +1,7 @@
 import {expect, it} from 'vitest'
-import {DataViewFilter} from '@spark-appworks/spark-data'
-import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
+import {PageRuntime} from '@spark-appworks/spark-project-model'
+import {DataViewFilter, SparkData} from '@spark-appworks/spark-data'
+import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {activeApi, DataSpaceFixtureHttpClient} from './runtime-api.fixture'
 
 const model = {scenarioId: 'SCENE', metaName: 'Orders'}
@@ -147,4 +148,77 @@ it.each(['late', 'lost'])('keeps a %s dispatch receipt out of the next tenant an
     }
     expect(http.saveRequests).toHaveLength(1)
   } finally {release(); await pending}
+})
+
+it('同一工单页面在两企业独立装配，分派后接单人按原键重查且甲重开未变', async () => {
+  const http = new TicketHttp()
+  const instances = new Set<string>()
+  const key = 'SCENE@Orders@detail'
+  const open = async (api: ReturnType<typeof activeApi>) => {
+    const page = new PageRuntime({
+      pageId: 'order-detail', scenarioIds: [model.scenarioId],
+      nodeInputs: {declarations: {orderKey: {type: 'string', required: true, viewKey: key}}, args: {orderKey: 'K'}},
+      loadScenario: async scenarioId => {
+        const ds = SparkData.createDataSet({scenarioId, dataSetName: 'Orders', tables: {
+          Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: model.metaName},
+            columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'assignee', type: 'string'}],
+            views: {default: {autoLoad: false}, detail: {autoLoad: false, commitMode: 'staged',
+              filterExpression: {field: 'rowid', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'orderKey'}}}}},
+        }})
+        ds.getView('Orders', 'detail')!.bindQueryExecutor(api.dataSpace.runtime)
+        return ds
+      },
+    })
+    try {
+      await page.load()
+      instances.add(page.call.instanceId)
+      const view = page.resolveView(key)!
+      expect(page.resolveView('SCENE@Orders@default')!.queryContext).not.toHaveProperty('orderKey')
+      await view.loadFromServer()
+      expect(view.rows.map(row => view.getPkKey(row))).toEqual(['K'])
+      return {page, view}
+    } catch (error) {page.dispose(); throw error}
+  }
+  const a = await open(activeApi(http))
+  try {
+    expect(a.view.fieldAccess(a.view.rows[0]!, 'assignee').write).toBe('denied')
+    expect(a.view.rows[0]?.['assignee']).toBe('')
+    a.view.updateEditingValue('K', 'assignee', 'worker')
+    await expect(a.page.getDataSet(model.scenarioId)!.saveRecord(a.view, 'K')).rejects.toThrow(/DATA_VIEW_SAVE_FIELD_DENIED/)
+    expect(http.saveRequests).toHaveLength(0)
+  } finally {a.page.dispose()}
+  const bApi = activeApi(http)
+  enterSecondTenant(bApi)
+  const b = await open(bApi)
+  try {
+    expect(b.view.rows[0]?.['assignee']).toBe('')
+    b.view.updateEditingValue('K', 'assignee', 'worker')
+    expect(await b.page.getDataSet(model.scenarioId)!.saveRecord(b.view, 'K')).toMatchObject({
+      savedCount: 1, failedCount: 0, createdCount: 0, deletedCount: 0,
+      viewResults: [{tableName: 'Orders', viewId: 'detail', savedCount: 1, failedCount: 0}],
+    })
+    await b.view.loadFromServer()
+    expect(b.view.rows[0]?.['assignee']).toBe('worker')
+  } finally {b.page.dispose()}
+  const worker = activeApi(http)
+  enterSecondTenant(worker, 'worker')
+  for (const api of [worker, activeApi(http)]) {
+    const {page, view} = await open(api)
+    try {expect(view.rows[0]?.['assignee']).toBe(api === worker ? 'worker' : '')}
+    finally {page.dispose()}
+  }
+  const body = http.saveRequests[0]?.data
+  expect(body).toHaveLength(1)
+  const group = Array.isArray(body) ? body[0] : undefined
+  const crud = isRecord(group) ? group['CrudModel'] : undefined
+  expect(isRecord(crud) ? crud['Changed'] : undefined).toEqual([
+    {rowid: 'K', assignee: 'worker', lingma_sys_key: 'fixture-b'},
+  ])
+  expect(instances.size).toBe(4)
+  expect(http.saveRequests).toHaveLength(1)
+  expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test','second','second','second','test'])
+  for (const request of http.queryRequests) {
+    expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: 'rowid',
+      Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: 'K'}}}]})
+  }
 })

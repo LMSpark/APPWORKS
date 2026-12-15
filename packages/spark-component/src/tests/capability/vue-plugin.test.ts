@@ -106,3 +106,20 @@ it.each(['r-table', 'r-list', 'r-tree', 'r-form', 'r-detail', 'r-graph', 'r-virt
   if (['r-table', 'r-list', 'r-tree'].includes(type)) expect(actions).toThrow('r-toolbar')
   else expect(actions).not.toThrow()
 })
+
+it('rechecks standard candidate slots without treating business values as components', () => {
+  const registry = Spark.createRegistry()
+  registry.register('r-table', {}, {componentVersion:'1'})
+  const child = {type:'r-text',props:{requiredComponentVersion:'2'}}
+  const check = captureComponentVersionCheck([{type:'div',children:[{type:'r-table',props:{
+    model:{type:'r-data-only'},toolbar:{children:[child]},
+  }}]}], registry, 'standard')
+  expect(check).toThrow('未登记的标准组件 r-text')
+  registry.register('r-text', {}, {componentVersion:'1'})
+  expect(check).toThrow('组件版本不匹配')
+  registry.unregister('r-text')
+  registry.register('r-text', {}, {componentVersion:'2'})
+  expect(check).not.toThrow()
+  registry.unregister('r-table')
+  expect(check).toThrow('未登记的标准组件 r-table')
+})

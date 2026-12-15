@@ -4,6 +4,8 @@ import {DataSet, DataViewSaveNotAppliedError, type DataRow} from '@spark-appwork
 import type {ProjectBlueprintTreeData, ProjectBlueprintTreeNodeData} from '@spark-appworks/spark-project-model'
 import {LOWCODE_APPLICATION_CATALOG_FORM_KEY} from '@/platform-adapters/api'
 import applicationPageData from '../../../config/pages/application/project-blueprint/pagedata.json'
+import { registerAllRenderers } from '@spark-appworks/spark-component'
+registerAllRenderers()
 
 // Shared fixture for the DevState workspace suites. Each test file registers its own hoisted mocks.
 type ImportOriginal = <T = unknown>() => Promise<T>

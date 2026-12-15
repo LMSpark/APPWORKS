@@ -58,7 +58,7 @@
 
 2026-12-15 第 422 批（05-01-01，本地验证）。[具名转发](../../scripts/lib/component-source-references.ts#L13)按文件和导出名追踪，[异步组件](../../scripts/lib/component-source-references.ts#L221)从实际使用位置连到本地组件。[同名、循环和未使用](../../tests/scripts/component-consumers.test.ts#L51)及[包导出别名](../../tests/scripts/component-consumers.test.ts#L162)通过。r-section 停用复核命中[蓝图弹窗](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-nav-host-dialog.vue#L55)异步加载的数据空间设计页。41 份配置、71 份直接源码、12 份间接源码，19 份动态待核。星号导出、复杂加载器和远端发布仍需另核。
 
-2026-12-15 第 421 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L39)收录实体、用户、部门及产品选择器的 serverCandidate.fields 和 filterFields。[四类选择器](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L70)核原配置被修改后仍按原要求复查登记，候选业务数据和非选择器同名配置不误判。[两种发布来源](../../tests/app/dev/page-publication-component-contracts.ts#L155)中任一候选列或筛选字段版本不匹配，均在首次快照和指针写入前阻断。未验正式发布清单和双应用实服消费。
+2026-12-15 第 421 批（05-01-01，本地验证）。[版本检查](../../packages/spark-component/src/components/component-version.ts#L42)收录实体、用户、部门及产品选择器的 serverCandidate.fields 和 filterFields。[四类选择器](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L70)核原配置被修改后仍按原要求复查登记，候选业务数据和非选择器同名配置不误判。[两种发布来源](../../tests/app/dev/page-publication-component-contracts.ts#L155)中任一候选列或筛选字段版本不匹配，均在首次快照和指针写入前阻断。未验正式发布清单和双应用实服消费。
 
 2026-12-14 第 339 批（05-01-01，本地验证）。[模板标签](../../scripts/lib/component-source-references.ts#L284)按本地默认导入及常量别名连接，[向上查找](../../scripts/component-consumers.ts#L145)按文件保留一条最短引用路径。[同名、循环及未使用导入](../../tests/scripts/component-consumers.test.ts#L39)复验通过。r-table 原 63 份直接源码候选外新增 18 份间接文件，含[设置页](../../src/views/app/Settings.vue#L43)经[缓存卡片](../../src/views/app/settings/local-page-cache-card.vue#L14)使用表格。动态加载、跨模块再导出和正式发布范围需另核。
 

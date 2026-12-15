@@ -19,7 +19,7 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
-import { PAGE_TOOL_REFERENCE_CHECK_VERSION, resolvePageToolCall, type ScenarioConfigReader } from './page-tool-call'
+import { PAGE_TOOL_REFERENCE_CHECK_VERSION, resolvePageCandidateCall, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
@@ -287,7 +287,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
         // 人工已还原或改写时仍按原候选捕获场景，不能用工作稿替代或覆盖它。
         const candidate = inEditor ? page : new PageTool({pageId})
         if (!inEditor) candidate.hydrateFileText('rule.json', rule)
-        resolvePageToolCall(candidate, node?.navigation?.target ?? '', {
+        resolvePageCandidateCall(candidate, node?.navigation?.target ?? '', {
           mainScenarioId: node?.dataSpace?.scenarioId,
           readScenarioConfig: id => {
             const config = command.readScenarioConfig?.(id)

@@ -14,7 +14,7 @@ import type { PageToolSaveOutcome } from './dev-state-workspace-runtime'
 import type { PageDesignAiRunOptions, PageDesignAiRunResult } from '@/services/page-design/page-design-ai-runner'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { capturePagePlanningSource, resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
-import { resolvePageToolCall } from '@/services/page-design/page-tool-call'
+import { resolvePageCandidateCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
 import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
 import {
@@ -403,7 +403,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 // 生成结束时人工可能已还原工作稿，采纳前独立校验本次决定的文本。
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
                 projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
-                resolvePageToolCall(projection, node?.navigation?.target ?? '', {
+                resolvePageCandidateCall(projection, node?.navigation?.target ?? '', {
                   mainScenarioId: node?.dataSpace?.scenarioId,
                   readScenarioConfig: id => {
                     const config = decision === 'accept' ? readScenarioConfig(id) : workspace.getScenarioViews(id)?.value

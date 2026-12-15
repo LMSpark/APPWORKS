@@ -8,6 +8,8 @@ import {readPageDesignRunContext} from '@/services/page-design/page-design-gates
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {runPageDesignAiSession} from '@/services/page-design/page-design-ai-runner'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
+import { registerAllRenderers } from '@spark-appworks/spark-component'
+registerAllRenderers()
 
 const storage=vi.hoisted(()=>({files:new Map<string,string>()}))
 vi.mock('@/platform-adapters/page-delivery/file-transport',()=>({
@@ -428,7 +430,7 @@ it.each(['absent', 'unloaded', 'excluded'])('checks unresolved scene before auto
     if (mode === 'excluded') {
       const result = await run
       expect(result.delivery.status).toBe('skipped')
-      expect(result.ruleValidation).toContain('page-tool-reference/v3')
+      expect(result.ruleValidation).toContain('page-tool-reference/v4')
       expect(result.ruleValidation).toContain('待核场景：EXTRA')
       expect(interrupted).not.toHaveBeenCalled()
     } else {
@@ -485,3 +487,26 @@ it.each(['OTHER@Orders@default', 'Orders@default', 'EXTRA@Orders@default',
     } finally { dataSet.destroy(); editor.dispose() }
   },
 )
+
+it.each(['children', 'toolbar'])('blocks unregistered standard components in %s before delivery', async slot => {
+  storage.files.clear()
+  const editor = createEditor()
+  const { dataSet, savePageFile } = await bindScriptFile(editor, 'rule.json')
+  const save = vi.fn(savePageFile)
+  const readScenarioConfig = vi.fn()
+  const children = [{ type: 'r-missing-order-status', id: 'status' }]
+  const text = JSON.stringify([{ type: 'r-table', id: 'orders',
+    ...(slot === 'children' ? { children } : { props: { toolbar: { children } } }),
+  }])
+  try {
+    await expect(runPageDesignAiSession({
+      editor, requestId:'source-test', pageId:'orders', description:'工单状态', readScenarioConfig,
+      adapter:createAdapter(async () => {
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }), saveDirtyFilesAfterRun:true, savePageFile:save,
+    })).rejects.toThrow('r-missing-order-status')
+    expect(readScenarioConfig).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+  } finally {dataSet.destroy();editor.dispose()}
+})

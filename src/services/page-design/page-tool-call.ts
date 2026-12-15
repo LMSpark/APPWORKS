@@ -1,7 +1,7 @@
 import { parseDataViewKey, visitSparkNodeDataViewBindings } from '@spark-appworks/spark-data'
 import { parseConfigToolPageId, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-
+import { captureComponentVersionCheck } from '@spark-appworks/spark-component'
 import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 只读本次设计工作区已有的场景文件，不触发业务查询。 */
@@ -55,7 +55,7 @@ function checkRowFields(table: Record<string, unknown>, view: unknown, binding: 
 }
 
 /** 本地静态引用规则的修订号。目标、绑定或视图判定语义变化时同步升级，独立于业务发布版本。 */
-export const PAGE_TOOL_REFERENCE_CHECK_VERSION = 'page-tool-reference/v3'
+export const PAGE_TOOL_REFERENCE_CHECK_VERSION = 'page-tool-reference/v4'
 
 /** 校验原节点的工具和场景声明，供 AI 候选交付、预览和正式发布共用。 */
 export function resolvePageToolCall(tool: PageTool, target: string, options: PageCallOptions) {
@@ -84,4 +84,11 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
     }
   }
   return call
+}
+
+/** AI 工作台使用应用启动时登记的标准渲染器。预览与正式发布仍由各自宿主决定登记来源。 */
+export function resolvePageCandidateCall(tool: PageTool, target: string, options: PageCallOptions) {
+  const check = captureComponentVersionCheck(tool.rule.children, undefined, 'standard')
+  check()
+  return resolvePageToolCall(tool, target, options)
 }

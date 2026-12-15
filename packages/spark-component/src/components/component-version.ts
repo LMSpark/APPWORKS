@@ -18,13 +18,16 @@ export function componentVersionMatches(node: SparkNode, registered: unknown): b
 }
 
 /** 显式 null 表示宿主未提供登记，锁版节点不可发布。每次新写入前调用返回的检查器，不参与原回执恢复。 */
-export function captureComponentVersionCheck(nodes: readonly SparkNode[], registry: ComponentRegistry | null = getGlobalRegistry()): () => void {
+export function captureComponentVersionCheck(nodes: readonly SparkNode[], registry: ComponentRegistry | null = getGlobalRegistry(), scope: 'pinned' | 'standard' = 'pinned'): () => void {
+  // 标准组件候选还须有实际登记；宿主自定义标签及原生标签仍按显式锁版处理。
+  const required = new Set<string>()
   const pinned: SparkNode[] = []
   const visited = new Set<object>()
   function visit(value: unknown): void {
     if (!isRecord(value) || visited.has(value)) return
     visited.add(value)
     visitConfig(value)
+    if (scope === 'standard' && isSparkNode(value) && value.type.startsWith('r-')) required.add(value.type)
     if (isSparkNode(value) && value.props && Object.hasOwn(value.props, 'requiredComponentVersion')) {
       pinned.push({ type: value.type, props: { requiredComponentVersion: value.props['requiredComponentVersion'] } })
     }
@@ -55,6 +58,8 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
   }
   nodes.forEach(visit)
   return () => {
+    const missing = [...required].filter(type => !registry?.has(type))
+    if (missing.length) throw Error(`页面引用未登记的标准组件 ${missing.join('、')}`)
     for (const node of pinned) {
       if (!componentVersionMatches(node, registry?.get(node.type)?.meta?.['componentVersion'])) {
         throw Error(`组件版本不匹配，无法发布 ${node.type}`)

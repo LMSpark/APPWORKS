@@ -340,6 +340,8 @@ it.each(['restore', 'undo'] as const)('verifies a lost %s receipt without replay
 
     await fixture.session[action](view.rows[0]!)
     expect(fixture.session.message).toContain('receipt lost')
+    expect(fixture.session.message).toContain(action === 'restore' ? '恢复登记结果待核验' : '撤销恢复登记结果待核验')
+    expect(fixture.session.message).not.toContain('失败')
     const {batchId} = fixture.dataSet.saveJournal
     expect(batchId).toEqual(expect.any(String))
     expect(fixture.session.pendingVerification).toBe(true)
@@ -646,4 +648,40 @@ it.each(['restore', 'undo'] as const)('rechecks the selected application at %s d
     expect(fixture.target.hasEditingChanges()).toBe(false)
     expect(fixture.target.dirtyTracking.hasPendingChanges()).toBe(false)
   } finally { fixture.dataSet.destroy() }
+})
+
+it.each(['restore', 'undo'] as const)('keeps a lost %s receipt on the original scope when selection changes', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    fixture.owner.loseNextReceipt()
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    const {batchId} = fixture.dataSet.saveJournal
+    fixture.application.setCurrentRowById('APP-2')
+    expect(fixture.session.message).not.toContain('receipt lost')
+    expect(fixture.session.message).toContain('原范围')
+    expect(fixture.session.locked).toBe(true)
+    const refresh = vi.spyOn(fixture.target, 'requestRefresh')
+    await fixture.session[action](view.rows[0]!)
+    await fixture.session.verify()
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.owner.verify).toHaveBeenCalledOnce()
+    expect(fixture.dataSet.saveJournal).toMatchObject({batchId, completed: true})
+    expect(refresh).not.toHaveBeenCalled()
+    expect(fixture.session.notice).toBe('')
+    expect(fixture.session.message).toBe('')
+  } finally {fixture.dataSet.destroy()}
+})
+
+it('keeps confirmed recovery diagnostics in the original scope after a database switch', async () => {
+  const fixture = await recoverySessionFixture()
+  try {
+    vi.spyOn(fixture.source, 'requestRefresh').mockRejectedValueOnce(Error('old database'))
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.session.notice).toContain('已确认')
+    expect(fixture.session.message).toContain('old database')
+    fixture.database.setCurrentRowById('DB-ROW-2')
+    expect(fixture.session.notice).toBe('')
+    expect(fixture.session.message).toBe('')
+  } finally {fixture.dataSet.destroy()}
 })

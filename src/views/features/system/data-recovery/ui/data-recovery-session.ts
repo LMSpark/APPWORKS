@@ -36,7 +36,7 @@ type RecoveryCommit = Readonly<{
   id: string | number
   scope: RecoveryScope
   discard: () => void
-  done: string
+  label: '恢复登记' | '撤销恢复登记'
 }>
 /** 仅按原保存批次核验的未确认操作。 */
 type PendingRecoveryReceipt = Readonly<{batchId: string; operation: RecoveryCommit}>
@@ -64,6 +64,7 @@ function visibleKey(view: DataView, row: DataRow, field: string): string {
 export class DataRecoverySession {
   private readonly busyState = ref(false)
   private readonly pendingState = shallowRef<PendingRecoveryReceipt>()
+  private readonly resultScope = shallowRef<RecoveryScope>()
   private readonly messageState = ref('')
   private readonly noticeState = ref('')
 
@@ -73,8 +74,19 @@ export class DataRecoverySession {
   }
 
   public get busy(): boolean { return this.busyState.value }
-  public get message(): string { return this.messageState.value }
-  public get notice(): string { return this.noticeState.value }
+  public get message(): string {
+    const pending = this.pendingState.value
+    const scope = pending?.operation.scope ?? this.resultScope.value
+    if (scope && !this.isCurrentScope(scope)) return pending ? '原范围有未确认登记，请核验原保存结果，不要重复提交' : ''
+    const detail = this.messageState.value
+    if (!pending) return detail
+    const status = `${pending.operation.label}结果待核验，请勿重复提交`
+    return detail ? `${status}：${detail}` : status
+  }
+  public get notice(): string {
+    const scope = this.resultScope.value
+    return scope && this.isCurrentScope(scope) ? this.noticeState.value : ''
+  }
   public get pendingVerification(): boolean { return this.pendingState.value !== undefined }
   public get locked(): boolean {
     return this.busy || this.pendingVerification || this.input.target.hasUnconfirmedSave
@@ -83,6 +95,7 @@ export class DataRecoverySession {
   public clearMessage(): void {
     this.messageState.value = ''
     this.noticeState.value = ''
+    this.resultScope.value = undefined
   }
 
   public restoreBlocker(row: DataRow | null | undefined): string {
@@ -149,7 +162,7 @@ export class DataRecoverySession {
       const id = this.input.target.getPkKey(created)
       if (id === undefined) throw new Error('恢复记录新增缺少正式行身份')
       await this.commit({
-        id, scope, discard: () => this.input.target.discardPendingChanges([id]), done: '恢复登记已确认',
+        id, scope, discard: () => this.input.target.discardPendingChanges([id]), label: '恢复登记',
       }, () => {
         assertSource()
         assertSelection()
@@ -197,7 +210,7 @@ export class DataRecoverySession {
       }
       target.updateEditingValue(id, 'status', 1)
       await this.commit({
-        id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), done: '撤销恢复登记已确认',
+        id, scope: selection.scope, discard: () => target.discardPendingChanges([id]), label: '撤销恢复登记',
       }, () => {assertRegistration(); assertSelection()})
     } catch (cause) {
       this.messageState.value = `撤销恢复失败：${toErrorMessage(cause)}`
@@ -211,6 +224,7 @@ export class DataRecoverySession {
     if (!pending || this.busy) return
     this.busyState.value = true
     this.messageState.value = ''
+    this.resultScope.value = pending.operation.scope
     try {
       this.input.assertCurrent()
       const {target} = this.input
@@ -312,12 +326,15 @@ export class DataRecoverySession {
         dispatchChecks.delete(target)
       }
     } catch (cause) {
+      this.resultScope.value = operation.scope
       const journal = dataSet?.saveJournal
       const original = journal?.views[0]
       if (journal?.batchId && journal.batchId !== previousBatch && journal.views.length === 1
         && original?.tableName === target.tableName && original.viewId === target.viewId
         && original.state === 'unknown' && original.ids.length === 1 && original.ids[0] === operation.id) {
         this.pendingState.value = {batchId: journal.batchId, operation}
+        this.messageState.value = toErrorMessage(cause)
+        return
       } else if (!target.destroyed && !target.hasUnconfirmedSaveFor([operation.id])) {
         operation.discard()
       }
@@ -328,7 +345,8 @@ export class DataRecoverySession {
 
   private async refreshAfterCommit(operation: RecoveryCommit, followUpError?: Error): Promise<void> {
     if (!this.isCurrentScope(operation.scope)) return
-    this.noticeState.value = operation.done
+    this.resultScope.value = operation.scope
+    this.noticeState.value = `${operation.label}已确认`
     const lists = [['待恢复数据', this.input.source], ['已恢复数据', this.input.target]] as const
     const diagnostics = await Promise.all(lists.map(async ([label, view]) => {
       if (!this.isCurrentScope(operation.scope)) return undefined

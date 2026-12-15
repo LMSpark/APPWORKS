@@ -24,9 +24,11 @@
 
 ## 验收标准
 
-2026-12-13 第六十二批（01-04-01-01，1 批）恢复与撤销从本地暂存到首次派发复核原业务行和原选择。改指、换应用均零写入，清理本次草稿，原批次核验仍不重发。[首次派发用例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L596)覆盖原数据改指、草稿被替换和应用切换，恢复与撤销共六例。
+2026-12-15 第 549 批（01-04-01-01，本地）。[原恢复批次](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L335)丢回执时保留登记或撤销操作，按原批次核验，明确拒绝仍按失败处理。[结果提示](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L77)仅在原应用、数据库和表展示详情。[同表换应用](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L653)后仅提示原范围待核，再次尝试不重发，确认不刷新新列表。[切库](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L676)后隐藏旧确认及回读错误。当前证据来自存活的原 DataSet 与模拟执行方，冷重开和跨发布版本仍须按原请求向正式执行方核终态及真实业务结果。
 
-2026-12-13 第六十一批（01-04-01-01，1 批）核软删除列表的表、库和库标识。非有限数字不得派发，读取中目标改变不得安装旧结果，按新目标重查可用。撤销恢复前核可读的原业务数据键，确认期间同登记改指时零提交。[撤销反例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L568)改前写入一次，改后零写入。[迟到与非法输入](../../tests/runtime/application/data-recovery/data-recovery-page-read-adapter.test.ts#L46)复核底层既有保护和新目标请求。
+2026-12-13 第六十二批（01-04-01-01，1 批）恢复与撤销从本地暂存到首次派发复核原业务行和原选择。改指、换应用均零写入，清理本次草稿，原批次核验仍不重发。[首次派发用例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L598)覆盖原数据改指、草稿被替换和应用切换，恢复与撤销共六例。
+
+2026-12-13 第六十一批（01-04-01-01，1 批）核软删除列表的表、库和库标识。非有限数字不得派发，读取中目标改变不得安装旧结果，按新目标重查可用。撤销恢复前核可读的原业务数据键，确认期间同登记改指时零提交。[撤销反例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L570)改前写入一次，改后零写入。[迟到与非法输入](../../tests/runtime/application/data-recovery/data-recovery-page-read-adapter.test.ts#L46)复核底层既有保护和新目标请求。
 
 2026-12-13 第六十批（01-04-01-01，1 批）核缓存删除原次回执。非标量状态不得确认，核验未知结果不重发。验证同实例来源绑定、分页、撤权和原页面。[两项数组回执反例](../../tests/runtime/data-space/cache/cache-delete-command.test.ts#L97)改前误判成功，改后重复核验累计一次删除。
 

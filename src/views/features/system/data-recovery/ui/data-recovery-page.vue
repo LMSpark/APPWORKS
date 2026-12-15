@@ -161,7 +161,10 @@ watch(ready, isReady => {
     isCurrentTable: tableId => !reloadBlocked.value && !target.destroyed
       && session.isCurrent(ownedRuntime) && ownedRuntime.resolveView(recoveredKey) === target && table.value?.rowid === tableId,
   })
-  listen(view(tableKey), ['currentRowChanged', 'rowsChanged', 'cleared'], syncTable)
+  // 应用或数据库变更后表键可能相同，仍需重新判定原登记的提示范围。
+  for (const owner of [appKey, dbKey, tableKey]) {
+    listen(view(owner), ['currentRowChanged', 'rowsChanged', 'cleared'], syncTable)
+  }
   listen(view(fieldKey), ['rowsChanged', 'cleared', 'requestStateChanged'], syncColumns)
   syncTable(); syncColumns()
 })

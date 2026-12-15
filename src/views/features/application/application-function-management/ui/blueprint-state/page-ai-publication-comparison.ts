@@ -15,6 +15,7 @@ type DecisionSource = Readonly<{
   description: string
   planningText: string
   sourceText: string
+  before: string
   proposed: string
   decided: string
   validation?: PageDesignAiRunResult['ruleCheck'] & Readonly<{decided: '通过' | '未执行'}>
@@ -22,12 +23,12 @@ type DecisionSource = Readonly<{
 
 /** 仅保留摘要，避免保留一份可独立读取或写回的工作稿。 */
 export async function digestPageAiDecision(input: DecisionSource) {
-  const [requestHash, candidateHash, decidedHash] = await Promise.all([
+  const [requestHash, beforeHash, candidateHash, decidedHash] = await Promise.all([
     sha256(JSON.stringify([input.description, input.planningText, input.sourceText])),
-    sha256(input.proposed), sha256(input.decided),
+    sha256(input.before), sha256(input.proposed), sha256(input.decided),
   ])
   return Object.freeze({requestId:input.requestId, fileName:input.fileName, decision:input.decision,
-    requestHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
+    requestHash, beforeHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
 }
 
 type DecisionDigest = Awaited<ReturnType<typeof digestPageAiDecision>>
@@ -41,11 +42,15 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
     const label = {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'}[item.decision]
     const result = changed ? '发布正文与决定稿不同'
       : item.decision === 'accept' ? '发布正文与采纳候选一致' : '发布正文与决定稿一致'
+    const match = changed && file.sha256 === item.beforeHash ? ' · 发布正文与生成前原稿一致'
+      : changed && file.sha256 === item.candidateHash
+        ? item.decision === 'reject' ? ' · 发布正文与已拒绝候选一致' : ' · 发布正文与原候选一致'
+        : ''
     const check = item.validation
     const validation = check
       ? `规则引用 ${check.version} · 原候选${check.candidate} · 决定稿${check.decided}`
       : '无规则引用检查记录'
-    return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}`
-      + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
+    return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}${match}`
+      + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，原稿 ${item.beforeHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
   })
 }

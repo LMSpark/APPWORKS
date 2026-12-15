@@ -28,7 +28,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const snapshots = vi.spyOn(designVersions,'set')
     const original = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({
       assertCurrent:vi.fn(), read:async () => [{requestId:'first', fileName:'script.js', decision:'accept',
-        requestHash:hash, candidateHash:hash, decidedHash:hash}],
+        requestHash:hash, beforeHash:hash, candidateHash:hash, decidedHash:hash}],
     })
     try {
       page.actions.value.saveDelivery()
@@ -73,7 +73,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       return {
         assertCurrent() { if (original !== requestId) throw Error('人工决定已变化') },
         read: async () => [{requestId:original, fileName:'script.js', decision:'accept',
-          requestHash:hash, candidateHash:hash, decidedHash:hash}],
+          requestHash:hash, beforeHash:hash, candidateHash:hash, decidedHash:hash}],
       }
     })
     const owner = state.blueprintWorkspaceDataView.value!
@@ -161,11 +161,11 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const replacementHash = await sha256('function reviewed() {}')
     const decisions = vi.spyOn(state,'capturePageAiDecisions').mockReturnValue({assertCurrent:vi.fn(), read:async () => [{
       requestId:'review-1', fileName:'script.js', decision, requestHash:await sha256('request'),
-      candidateHash:decision === 'reject' ? replacementHash : originalHash,
+      beforeHash:decision === 'reject' ? originalHash : replacementHash, candidateHash:decision === 'reject' ? replacementHash : originalHash,
       decidedHash:decision === 'modified' ? replacementHash : originalHash,
     }, {
       requestId:'review-rule', fileName:'rule.json', decision:'modified', requestHash:await sha256('rule'),
-      candidateHash:await sha256('invalid'), decidedHash:await sha256('[]'),
+      beforeHash:await sha256('prior rule'), candidateHash:await sha256('invalid'), decidedHash:await sha256('[]'),
       validation:{version:'page-tool-reference/v4', candidate:'失败', decided:'通过'},
     }]})
     const review = vi.spyOn(state.pageAiReview, 'value', 'get')
@@ -225,8 +225,11 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       if (decision === 'modified') expect(status()).toContain('人工修改 · 发布正文与决定稿一致')
       else if (decision === 'reject') {
         expect(status()).toContain('拒绝候选 · 发布正文与决定稿不同')
+        expect(status()).toContain('发布正文与已拒绝候选一致')
         expect(status()).not.toContain('发布正文与采纳候选一致')
       } else expect(status()).toContain(changed ? '发布正文与决定稿不同' : '发布正文与采纳候选一致')
+      expect(status()).toContain(`原稿 ${await sha256('prior rule')}`)
+      if (decision === 'accept' && changed) expect(status()).toContain('发布正文与生成前原稿一致')
       expect(status()).toContain(await sha256(script))
       const root = 'homepage/homepage/orders-page/versions/'
       expect(designVersions.get(`${root}script.js/${pointer.script}`)).toBe(script)

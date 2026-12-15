@@ -419,7 +419,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               const decided = decision === 'accept' ? proposed : copied ? before : current
               const digest = digestPageAiDecision({requestId:result.requestId, fileName:name, decision,
                 ...(name === 'rule.json' ? {validation: Object.freeze({...result.ruleCheck, decided: checkRule ? '通过' : '未执行'})} : {}),
-                description, planningText, sourceText, proposed, decided}).catch(() => {
+                description, planningText, sourceText, before, proposed, decided}).catch(() => {
                 if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
                   options.addStatus('本地决定摘要不可用，无法对照发布正文', 'warning')
                 }

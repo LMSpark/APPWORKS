@@ -366,11 +366,32 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
     expect(await state.capturePageAiDecisions('demo-node','other').read()).toEqual([])
     if (mode === 'stale') expect(basis).toEqual([])
     else expect(basis).toMatchObject([{requestId:'review',fileName:'script.js',decision:mode === 'accept' || mode === 'modified' ? mode : 'reject',
-      candidateHash:await sha256('proposal'), decidedHash:await sha256(expected),
+      beforeHash:await sha256('original draft'), candidateHash:await sha256('proposal'), decidedHash:await sha256(expected),
       requestHash:await sha256(JSON.stringify([review.description,review.planningText,review.sourceText]))}])
+    if (mode === 'modified') {
+      pageDesignAiRun.run.mockImplementationOnce(async () => {
+        const context = readPageDesignRunContext('style-only')
+        if (!context) throw new Error('缺少样式运行上下文')
+        guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'style.css',text:'.orders {}'})
+        return 'completed'
+      })
+      await state.runPageDesignAi({requestId:'style-only',description:'仅调整工单样式'})
+      const [style] = state.pageAiReview.value
+      expect(style?.name).toBe('style.css')
+      style?.decide('accept')
+      review.decide('accept', 'new draft')
+      expect(tool.getFileText('script.js')).toBe('new draft')
+      const actual = await state.capturePageAiDecisions('demo-node','demo').read()
+      expect(actual).toHaveLength(2)
+      expect(actual).toContainEqual(basis[0])
+      expect(actual).toContainEqual(expect.objectContaining({
+        requestId:'style-only',fileName:'style.css',beforeHash:await sha256(''),decidedHash:await sha256('.orders {}'),
+      }))
+    }
     if (mode !== 'stale') {
       await state.saveAll()
-      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.upload).toHaveBeenCalledTimes(mode === 'modified' ? 2 : 1)
+      if (mode === 'modified') expect(pageFiles.files.get('demo/style.css')).toBe('.orders {}')
       expect(pageFiles.files.get('demo/script.js')).toBe(expected)
     }
   } finally { scope.stop() }

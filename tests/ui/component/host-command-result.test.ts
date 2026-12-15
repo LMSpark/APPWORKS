@@ -152,3 +152,25 @@ it.each(['before','prompt','sent'])('protects draft rows in the host result view
     expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.any(String),'error')
   }finally{ds.destroy()}
 })
+
+it.each(['original','replaced','late','failed'])('refreshes only the calling list after a host command (%s)',async mode=>{
+  const a=await navigationFixture('A')
+  const b=await navigationFixture('B')
+  const original=vi.spyOn(a.view,'requestRefresh')
+  const replacement=vi.spyOn(b.view,'requestRefresh')
+  let current=mode==='late'?null:a.view
+  const invokeHostCommand=vi.fn(async()=>{
+    if(mode==='failed')throw Error('未确认')
+    if(mode!=='original')current=b.view
+  })
+  try{
+    await executeActionDescriptor({action:'host-command',command:'ticket.dispatch',
+      then:{action:'refresh',dataViewKey:command.resultDataViewKey,then:{action:'show-message',message:'已刷新'}}},
+      {...a.ctx,resolveView:()=>current,invokeHostCommand})
+    expect(invokeHostCommand).toHaveBeenCalledTimes(1)
+    expect(replacement).not.toHaveBeenCalled()
+    expect(original).toHaveBeenCalledTimes(mode==='original'?1:0)
+    if(mode==='original')expect(a.service.showMessage).toHaveBeenCalledWith('已刷新',expect.anything())
+    else expect(a.service.showMessage).not.toHaveBeenCalledWith('已刷新',expect.anything())
+  }finally{a.ds.destroy();b.ds.destroy()}
+})

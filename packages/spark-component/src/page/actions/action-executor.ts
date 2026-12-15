@@ -333,8 +333,14 @@ async function runActionDescriptor(
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
     }
+    // 宿主办理期间同名列表可能重新挂载。返回后只接续原调用声明的刷新。
+    const followUp = descriptor.action === 'host-command' ? descriptor.then : undefined
+    const refresh = followUp?.action === 'refresh' ? captureListRefresh(followUp, ctx) : undefined
     const completed = await dispatchAction({ descriptor, ctx, options: next })
     if (!completed || ctx.isCurrent?.() === false) return false
+    if (descriptor.action === 'host-command' && descriptor.then !== followUp) return false
+    if (refresh && (followUp?.action !== 'refresh'
+      || !refresh(resolveActionDataCapabilities(followUp.dataViewKey,ctx).dataSource ?? null))) return false
   } catch (error) {
     if (ctx.isCurrent?.() !== false) handleTopLevelError(descriptor, ctx, error)
     return false
@@ -773,6 +779,19 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
   }
 }
 
+// 缺失的查询不能在确认或办理结束后由新视图接管。
+function captureListRefresh(action: Extract<ActionDescriptor, {action:'refresh'}>, ctx: ActionExecutionContext) {
+  const {dataViewKey} = action
+  try {
+    const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
+    if (view) {
+      const matches = view.captureRefreshTarget()
+      return (current: DataView | null) => current === view && !view.destroyed && action.dataViewKey === dataViewKey && matches()
+    }
+  } catch { /* 未选分支允许缺失。 */ }
+  return () => false
+}
+
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
 function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
   const saves = new Map<ActionDescriptor, ReturnType<typeof captureSaveAction>>()
@@ -827,16 +846,7 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
         }
       } catch { /* 未选分支无需草稿，选中后不能接管新的修改。 */ }
     }
-    if (action.action === 'refresh') {
-      const {dataViewKey} = action
-      try {
-        const view = resolveActionDataCapabilities(dataViewKey,ctx).dataSource
-        if (view) {
-          const matches = view.captureRefreshTarget()
-          targets.set(action,current => current === view && !view.destroyed && action.dataViewKey === dataViewKey && matches())
-        }
-      } catch { /* 未选分支允许缺失，确认后不可改用新的查询。 */ }
-    }
+    if (action.action === 'refresh') targets.set(action, captureListRefresh(action, ctx))
     if (action.action === 'clear-rows') {
       try {
         const view = resolveActionDataCapabilities(action.dataViewKey,ctx).dataSource

@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { captureComponentVersionCheck, Spark } from '@spark-appworks/spark-component'
 import { componentSourceReferences, createComponentImportResolver } from '../../scripts/lib/component-source-references'
-import { inspectComponentConsumers } from '../../scripts/component-consumers'
+import { componentRuleReferences, inspectComponentConsumers } from '../../scripts/component-consumers'
 
 it('locates both workflow picker references and checks their generated component declaration', async () => {
   const report = await inspectComponentConsumers(process.cwd(), 'r-user-picker')
@@ -202,4 +202,32 @@ it('traces loader options and local exports while keeping ambiguous and cyclic u
     onLocalTag:file=>edges.push(file)})
   expect(edges).toEqual(['src/Card.vue','src/Card.vue','src/Card.vue'])
   expect(hits.map(item=>[item.kind,item.line])).toEqual(Array.from({length:5},()=>['dynamic',12]))
+})
+
+it('tracks implicit toolbar upgrades and retirement by the original application slot', () => {
+  const children = [{type: 'r-button', props: {label: 'private-value'}}]
+  const work = [{type: 'r-table', props: {
+    actions: {children, requiredComponentVersion: '1', onClick: 'private-value'},
+    toolbar: {tail: {children}, requiredComponentVersion: '2'},
+  }}]
+  const bid = [{type: 'r-list', props: {
+    toolbar: {type: 'r-toolbar', children, requiredComponentVersion: '2'},
+    actions: {children},
+  }}, {type: 'r-form', props: {actions: {children}, toolbar: {children: []}}},
+  {type: 'r-json', props: {toolbar: {children}}}]
+  const upgrade = {version: '2'}
+  const first = componentRuleReferences(work, 'r-toolbar', upgrade)
+  expect(first).toMatchObject([
+    {pointer: '/0/props/actions', impact: 'version-conflict', listeners: ['onClick']},
+    {pointer: '/0/props/toolbar', impact: 'version-match'},
+  ])
+  expect(JSON.stringify(first)).not.toContain('private-value')
+  expect(componentRuleReferences(bid, 'r-toolbar', upgrade)).toMatchObject([
+    {pointer: '/0/props/toolbar', impact: 'version-match'},
+    {pointer: '/0/props/actions', impact: 'unpinned'},
+  ])
+  for (const rule of [work, bid]) {
+    expect(componentRuleReferences(rule, 'r-toolbar', {retire: true}).map(hit => hit.impact))
+      .toEqual(['retirement', 'retirement'])
+  }
 })

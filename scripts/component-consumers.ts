@@ -4,6 +4,7 @@
  * 边界：只读工作区与生成清单，动态生成和线上发布需另验。
  * AI用途：用文件摘要和 JSON Pointer 回到原配置核对成员，不输出业务参数值。
  */
+import { projectsToolbar } from '@spark-appworks/spark-component/runtime'
 import { parseVuePagesConfig } from '../src/registries/vue-pages-config'
 import { componentSourceReferences, createComponentImportResolver } from './lib/component-source-references'
 import { createHash } from 'node:crypto'
@@ -38,12 +39,19 @@ type Reference = {
 }
 
 /** 自定义面板可在任意属性内嵌节点，匹配结果需结合位置复核。 */
-function references(rule: unknown, type: string, change?: Change): Reference[] {
+export function componentRuleReferences(rule: unknown, type: string, change?: Change): Reference[] {
   const found: Reference[] = []
+  const projected = new Set<string>()
   function visit(value: unknown, pointer: string): void {
     if (value === null || typeof value !== 'object') return
-    if (record(value) && value['type'] === type) {
-      const props = record(value['props']) ? value['props'] : {}
+    if (type === 'r-toolbar' && record(value) && typeof value['type'] === 'string' && record(value['props'])) {
+      for (const slot of ['toolbar', 'actions']) {
+        const area = value['props'][slot]
+        if (record(area) && projectsToolbar(value['type'], slot, area)) projected.add(`${pointer}/props/${slot}`)
+      }
+    }
+    if (record(value) && (projected.has(pointer) || value['type'] === type)) {
+      const props = projected.has(pointer) ? value : record(value['props']) ? value['props'] : {}
       const listeners = new Set<string>()
       for (const source of [value, props]) {
         if (record(source['on'])) {
@@ -95,7 +103,7 @@ export async function inspectComponentConsumers(root: string, type: string, chan
       throw Error(`无法解析页面配置 ${file}`)
     }
     if (!Array.isArray(rule) && !record(rule)) throw Error(`无效页面配置 ${file}`)
-    const matches = references(rule, type, change)
+    const matches = componentRuleReferences(rule, type, change)
     if (matches.length) pages.push({
       file: file.replaceAll('\\', '/'),
       sha256: createHash('sha256').update(bytes).digest('hex'),

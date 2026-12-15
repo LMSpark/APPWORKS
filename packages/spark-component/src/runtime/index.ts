@@ -35,3 +35,5 @@ export type {
   PageRoute,
   ScriptContext,
 } from './script-context-types'
+
+export { projectsToolbar } from './toolbar-projection.js'

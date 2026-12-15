@@ -554,3 +554,52 @@ it.each(['currentRow', 'set-field'])('keeps one work order rule across distinct 
     } finally { dataSet.destroy();editor.dispose() }
   }
 })
+
+it.each(['menu','modal','mobile','models','reorder','sibling'])('checks hidden dispatch call during generation and review (%s)', async mode => {
+  for (const stage of ['generate','review']) {
+    const editor = createEditor()
+    const root = editor.project.blueprintTree
+    const entry = root.children[0]!
+    const models = [{metaName:'Order'},{metaName:'Assignee'}]
+    editor.project.replaceBlueprintTree({...root,children:[entry,{
+      ...entry,nodeId:'dispatch',navigation:{...entry.navigation!,publishInMenu:false,openMode:'modal'},
+      dataSpace:{scenarioId:'work',models},
+    }]},{selectedNodeId:'dispatch'})
+    editor.project.setActivePage('orders')
+    editor.project.markPageLoadedChanged('orders',true)
+    const {dataSet,savePageFile} = await bindScriptFile(editor)
+    const save = vi.fn(savePageFile)
+    const change = () => {
+      const node = editor.project.findNodeById(mode === 'sibling' ? entry.nodeId : 'dispatch')!
+      const data = node.toNodeData()
+      if (mode === 'models' || mode === 'reorder') {
+        node.applyBlueprintPatch({...data,dataSpace:{scenarioId:'work',models:mode === 'models'
+          ? [models[0]!,{metaName:'Device'}] : [...models].reverse()}})
+      } else node.applyBlueprintPatch({...data,navigation:{...data.navigation!,
+        ...(mode === 'modal' ? {openMode:'current' as const} : mode === 'mobile' ? {mobileTarget:'cfg:other'} : {publishInMenu:!data.navigation!.publishInMenu}),
+      }})
+    }
+    try {
+      const stable = mode === 'sibling' || mode === 'reorder'
+      const run = runPageDesignAiSession({editor,requestId:'source-test',pageId:'orders',description:'隐藏派工任务',
+        adapter:createAdapter(async()=>{
+          scriptEditor(editor).project.writePageFile({fileName:'script.js',text:'candidate'})
+          if (stage === 'generate') change()
+          return 'completed'
+        }),saveDirtyFilesAfterRun:stage === 'generate',savePageFile:save})
+      if (stage === 'generate') {
+        if (stable) expect((await run).delivery.status).toBe('saved')
+        else await expect(run).rejects.toThrow('PAGE_DESIGN_NODE_CHANGED')
+      } else {
+        const result = await run
+        change()
+        for (const decision of ['accept','modified'] as const) {
+          const review = () => result.assertReviewTarget('script.js',decision)
+          if (stable) expect(review).not.toThrow()
+          else expect(review).toThrow('PAGE_DESIGN_NODE_CHANGED')
+        }
+      }
+      expect(save).toHaveBeenCalledTimes(stable && stage === 'generate' ? 1 : 0)
+    } finally {dataSet.destroy();editor.dispose()}
+  }
+})

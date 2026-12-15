@@ -74,6 +74,7 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
     const node = project.findNodeById(id)
     if (!node || seen.has(id)) throw Error('PAGE_DESIGN_NODE_CHANGED: 策划路径缺失或重复')
     seen.add(id)
+    if (id === nodeId) checks.push(capturePageInvocation(node))
     const {pid, version, planningAttachmentRef, description, name} = node
     checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && node.version === version
       && node.planningAttachmentRef === planningAttachmentRef && node.description === description && node.name === name)
@@ -245,4 +246,19 @@ export type {
 /** 仅供人工核对引用，不能据此认定已读取或固定了附件正文。 */
 function reviewAttachment(ref: string | undefined): string {
   return ref?.trim() ? ` · 附件引用 ${JSON.stringify(ref)}（附件正文版本未核验）` : ''
+}
+
+/** 同页不同任务独立核对调用方式与逻辑依赖，模型排列不影响引用。 */
+function capturePageInvocation(node: NonNullable<ReturnType<ProjectBlueprint['findNodeById']>>) {
+  const {navigation, dataSpace} = node.toNodeData()
+  const models = dataSpace?.models.map(item => item.metaName).sort() ?? []
+  return () => {
+    const current = node.toNodeData()
+    const target = current.navigation
+    const names = current.dataSpace?.models.map(item => item.metaName).sort() ?? []
+    return navigation?.target === target?.target && navigation?.mobileTarget === target?.mobileTarget &&
+      navigation?.publishInMenu === target?.publishInMenu && navigation?.openMode === target?.openMode &&
+      dataSpace?.scenarioId === current.dataSpace?.scenarioId && models.length === names.length &&
+      models.every((name,index) => name === names[index])
+  }
 }

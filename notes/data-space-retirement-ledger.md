@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百零一批（03-02-04-02-08，1 批）。** [编制蓝图与页面](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 cda8101eb36e554c7088603fb509e7eda9e16d6a。修复隐藏任务调用方式与模型变化仍可采纳旧稿的问题。改前 4 例复现，2 例对照通过。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、策划与页面 13 文件 765 例通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-09 移交生效版本。
+
 **2026-12-16 第六百批（03-02-04-02-07，1 批）。** [策划数据与引用](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 b3350fb134ad604da362b97b6217575da29dcfd8。核验同一工单规则的两套模型映射和输出变化，未改生产行为。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及运行发布等 14 文件 808 例通过。实服来源映射待核，未跑全仓全量，不改分母。接续 03-02-04-02-08 编制蓝图与页面。
 
 **2026-12-16 第五百九十九批（03-02-04-02-06，1 批）。** [明确建设范围](plan-tree/03-02-04-02-design-adoption.md#验收标准) main 上批三端回读 fcac0c8432a9befc3be1a48b9b48cf4d49a0fa59。策划启动前复核打开时的工作区及蓝图版本，过期窗口不交给运行器。改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、工作台及策划等 13 文件 757 例通过。未跑全仓全量与实服，不改分母。接续 03-02-04-02-07 策划数据与引用。

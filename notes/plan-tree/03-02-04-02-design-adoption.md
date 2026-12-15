@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-16 第 601 批（03-02-04-02-08，本地）。[固定原任务调用配置](../../src/services/page-design/page-design-agent-workflow-binding.ts#L252)，生成和审查均核对桌面与移动端目标、菜单发布、打开方式、主场景与依赖模型名称。[同页隐藏派工](../../tests/app/services/page-design-ai-runner.test.ts#L558)改为菜单任务、改弹窗方式、换移动端目标或替换同场景依赖时，禁止原候选自动保存、直接接受或修改后采纳。模型重排、同页其他节点变化仍可继续。未覆盖实服入口授权、Vue 登记及动作返回的跨页面验收。
+
 2026-12-16 第 600 批（03-02-04-02-07，本地）。[工单页面设计验证](../../tests/app/services/page-design-ai-runner.test.ts#L514)在独立工作区依次装入 A、B、B 撤下字段、A 四套配置。模型 ID、表键和来源字段可不同，页面只绑定 EXTRA@Orders@list 与 orderTitle。组件读取与赋值动作均逐次核输出，允许时保存同一正文，撤下输出后零保存且原文件不变。[正式装配](../../src/platform-adapters/data-space/assembler.ts#L212)另核模型和投影。夹具未切换真实租户，仍需服务方提供企业与来源的权威映射及缺映射样本，按企业独立核验。
 
 2026-12-16 第 599 批（03-02-04-02-06，本地）。[打开策划窗口](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L504)时固定工作区、项目对象、蓝图修订、执行域和 owner 会话代次。[启动前](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L579)如有变化须重新打开确认，需求正文和附件引用继续单独核对。[工单反例](../../tests/app/dev/dev-state-project-planning.test.ts#L276)在确认前手工新增模块，原窗口零调用，保留模块，重开后仅发起一次策划。此检查不授予创建、维护或查看权，未证明实服个人授权或附件正文版本。

@@ -80,7 +80,7 @@
 
 2026-12-15 第 581 批（03-02-03-02-01，本地）。[页面提示词](../../src/services/ai/agent-workflow-bindings.ts#L172)与运行请求共用[操作域校验](../../src/services/page-design/page-design-gates.ts#L41)。缺省项保持原行为，显式 false 保留。未知域、错误类型、非法运行模式和非布尔交互保留标志在生成提示词前失败。[七项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L119)覆盖混合有效和非法限制。人工采用及发布另验。
 
-2026-12-15 第 441 批（需求与数据、03-02-03-02-05，本地验证）。[固定页面至根节点的版本、父链和附件引用](../../src/services/page-design/page-design-agent-workflow-binding.ts#L67-L91)，[自动交付与人工采纳前复核](../../src/services/page-design/page-design-ai-runner.ts#L177)，[审查时显示生成依据](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)。[工单页四个失效反例及稳定对照](../../tests/app/services/page-design-ai-runner.test.ts#L135-L168)通过。未验实服。
+2026-12-15 第 441 批（需求与数据、03-02-03-02-05，本地验证）。[固定页面至根节点的版本、父链和附件引用](../../src/services/page-design/page-design-agent-workflow-binding.ts#L67-L92)，[自动交付与人工采纳前复核](../../src/services/page-design/page-design-ai-runner.ts#L177)，[审查时显示生成依据](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)。[工单页四个失效反例及稳定对照](../../tests/app/services/page-design-ai-runner.test.ts#L135-L168)通过。未验实服。
 
 2026-12-15 第 440 批（03-02-03-02-05，本地验证）。[工单规则生成](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L274-L297)在首次等待前记下原入口已加载的场景实例和修订号。[交付及采纳](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L422-L427)只核实际引用，原读取失败不能改用后来的配置，人工稿按当前配置独立复核。[生成期间反例](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L22-L71)同名模型换绑、改后撤销或读取失败均不进入可采纳列表，原稿恢复后全部保存零上传。稳定绑定和未引用场景变化可采纳。仅验工作台本地文件流程，未验正式发布与企业启用。
 
@@ -118,7 +118,7 @@
 
 2026-12-14 第 300 批（03-02-03-02-12，本地验证）。[页面审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L37)展示原定义来源，人工决定保留原请求和摘要。[策划反馈](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L660)关联应用、本地轮次与定义，过期结果不覆盖当前界面。定向 728 项通过，未验实服采用。
 
-2026-12-14 第 299 批（03-02-03-02-12，本地验证）。内置两份定义均指定宿主插值。[页面提示词](../../src/services/page-design/page-design-agent-workflow-binding.ts#L152)沿用实际文件操作域，场景禁用时不再示范调用，不从请假关键词补写业务字段与静态选项。[五种范围](../../tests/runtime/page/design/page-design-sop.test.ts#L30)及[正式工具提醒](../../tests/runtime/page/design/page-design-sop.test.ts#L52)核原请求与重试提示，移除仅测试使用的重复提醒函数。未核实服实际请求。
+2026-12-14 第 299 批（03-02-03-02-12，本地验证）。内置两份定义均指定宿主插值。[页面提示词](../../src/services/page-design/page-design-agent-workflow-binding.ts#L153)沿用实际文件操作域，场景禁用时不再示范调用，不从请假关键词补写业务字段与静态选项。[五种范围](../../tests/runtime/page/design/page-design-sop.test.ts#L30)及[正式工具提醒](../../tests/runtime/page/design/page-design-sop.test.ts#L52)核原请求与重试提示，移除仅测试使用的重复提醒函数。未核实服实际请求。
 
 2026-12-14 第 298 批（03-02-03-02-12，本地验证）。[正式读取](../../src/services/workflow-designs.ts#L219)对未重排的 UTF-8 文本取 SHA-256，分别记录目录、工作流、设计 ID 与格式版本。[激活](../../src/services/ai/agent-workflow-bindings.ts#L267)核任务别名、模块、编辑器来源，[页面设计](../../src/services/page-design/page-design-ai-runner.ts#L353)和[项目策划](../../src/services/project-planning/project-planning-ai-runner.ts#L316)运行结果返回同次来源。[宿主装配测试](../../tests/app/services/workflow-designs.test.ts#L450)以本地定义、注入知识和独立摘要核对。读取文本摘要不证明服务发布修订、实际下发的完整提示词或候选采纳。
 

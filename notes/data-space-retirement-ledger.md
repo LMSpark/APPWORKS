@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百三十批（03-04-05-02-04，1 批）。** [工单条件提交](plan-tree/03-04-05-02-data-execution.md#验收标准) main 上批三端回读 6a84f74b06baf29672b930bdd9b03d4e2df33dee。只补测试和证据。改前后根 typecheck、正式执行方 25 文件 954 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。普通实体缺载荷仍待服务方确认，不作正式授权依据。未跑全仓全量或实服，不改分母。接续 03-04-05-02-05 分项核验和释放。
+
 **2026-12-16 第六百二十九批（03-04-05-02-03，1 批）。** [选择与级联](plan-tree/03-04-05-02-data-execution.md#验收标准) main 上批三端回读 7cab3062d36a48a58ded38c8ec7f23e923b3ad64。仅补测试和记录。改前后根 typecheck、跨层输入级联 18 例与工单所在文件 14 例、统计与标准消费者 66 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量或实服，不改分母。接续 03-04-05-02-04 编辑与条件提交。
 
 **2026-12-16 第六百二十八批（03-04-05-02-02，1 批）。** [同表双视图](plan-tree/03-04-05-02-data-execution.md#验收标准) main 上批三端回读 57e6d1a503a2c90ebd16f3e4678be8e70b1bc0fb。补装配与编辑联测，校准用例行号。改前后根 typecheck、正式执行方与场景装配加载 27 文件 1090 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑全仓全量或实服，不改分母。接续 03-04-05-02-03 查询和级联。

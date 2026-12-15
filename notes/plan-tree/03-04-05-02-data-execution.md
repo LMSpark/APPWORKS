@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+第 630 批（03-04-05-02-04，本地）。[工单条件提交](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L477)在总数 4、仅加载 K 时只提交原键、分派列和原查询凭据，状态列未发，新增及删除为空。重新查询同键，缺少行权限载荷和系统键时，[普通实体默认策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L48)返回可写，本例不在此状态发起写入。再次查询明确撤权后，第二次保存被拒绝，实际仅发一次。服务方仍须明确有无系统键时缺载荷的读写含义，提供当前人获准、撤权及缺载荷样本，按同一正式键复验条件提交及独立回读。
+
 第 629 批（03-04-05-02-03，本地）。[工单行命令](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L422)开启自动定位、关闭自动勾选。初次查询及取消选择后，无触发行均零调用。旧查询在途时按 K 筛选，选择新结果，迟到响应未替换新行和选择。旧行被拒绝，新行触发一次模拟分派。[输入级联](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L269)另验旧响应和未存编辑。[统计视图](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L866)当前页金额 12，单独请求 SUM 得 15，清空本页后重新请求仍得 15。未验证实服聚合范围及分派写入。
 
 第 628 批（03-04-05-02-02，本地）。[装配器](../../src/platform-adapters/data-space/assembler.ts#L212)从已给定的模型绑定解析数据表。[工单双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L380)禁用来源目录的配置、取源和选取入口，pending、detail 各查询一次，共用同一张指向 physical_orders 的正式表。两视图分别编辑 K，只有 detail 提交一次并回读 worker，pending 保留 draft。目录调用为零。模型及服务响应来自夹具，未验证生产绑定来源或跨视图并发写入。

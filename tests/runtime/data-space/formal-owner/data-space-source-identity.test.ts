@@ -473,3 +473,48 @@ it('工单自动定位首行不触发分派，同键刷新后拒绝旧行，迟�
     expect(http.queryRequests).toHaveLength(3)
   } finally {release(); await pending; ds.destroy()}
 })
+
+it('同键工单只提交分派列，重查按新权限处理撤权和缺载荷，不推断未加载行删除', async () => {
+  const http = new DataSpaceFixtureHttpClient()
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const ds = SparkData.createDataSet({scenarioId: 'SCENE', dataSetName: 'Orders', tables: {
+    Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: 'Orders'},
+      columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'assignee', type: 'string'},
+        {name: 'status', type: 'string'}],
+      views: {default: {autoLoad: false}, detail: {autoLoad: false, commitMode: 'staged', pageSize: 1}}},
+  }})
+  const view = ds.getView('Orders', 'detail')!
+  view.bindQueryExecutor(api.dataSpace.runtime)
+  const result = (assignee: string, permission: Record<string, unknown>) => ({primaryKeyField: 'rowid',
+    data: {Count: 4, Items: [{rowid: 'K', status: 'open', assignee, ...permission}]}})
+  http.queryResults = [
+    result('', {lingma_sys_key: 'first', lingma_sys_params: {e: ['assignee'], d: false}}),
+    result('worker', {}),
+    result('worker', {lingma_sys_key: 'second', lingma_sys_params: {e: [], d: false}}),
+  ]
+  http.saveResult = {maplistedit: [{orders: [{rowid: 'K', assignee: 'worker'}]}]}
+  try {
+    await view.loadFromServer()
+    expect(view.total).toBe(4)
+    expect(view.rows).toHaveLength(1)
+    expect(view.fieldAccess(view.rows[0]!, 'status').write).toBe('denied')
+    view.updateEditingValue('K', 'assignee', 'worker')
+    expect(await ds.saveRecord(view, 'K')).toMatchObject({savedCount: 1, failedCount: 0, deletedCount: 0})
+    expect(http.saveRequests[0]?.data).toMatchObject([{TableName: 'Orders', CrudModel: {Added: [], Deleted: []}}])
+    const body = http.saveRequests[0]?.data
+    const table = Array.isArray(body) ? body[0] : undefined
+    const crud = isRecord(table) ? table['CrudModel'] : undefined
+    expect(isRecord(crud) ? crud['Changed'] : undefined).toEqual([{rowid: 'K', assignee: 'worker', lingma_sys_key: 'first'}])
+    await view.loadFromServer()
+    expect(view.rows[0]?.['assignee']).toBe('worker')
+    // 仅记录普通实体当前兼容行为。缺载荷的服务语义待核，不执行写入。
+    expect(view.fieldAccess(view.rows[0]!, 'assignee').write).toBe('allowed')
+    await view.loadFromServer()
+    expect(view.fieldAccess(view.rows[0]!, 'assignee').write).toBe('denied')
+    view.updateEditingValue('K', 'assignee', 'other')
+    await expect(ds.saveRecord(view, 'K')).rejects.toThrow('DATA_VIEW_SAVE_FIELD_DENIED')
+    expect(http.queryRequests).toHaveLength(3)
+    expect(http.saveRequests).toHaveLength(1)
+  } finally {ds.destroy()}
+})

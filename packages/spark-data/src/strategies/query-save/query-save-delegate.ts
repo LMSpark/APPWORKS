@@ -87,7 +87,9 @@ export class QuerySaveDelegate {
 
   /** 来源回执仍归原 owner 和原查询，结果过期只限制视图接纳。 */
   receiptProjectionIsDetached(capture: DataViewQuerySaveCapture): boolean {
-    if (this.host.isDestroyed() || this.host.getQueryResult() !== capture.context || this.host.getQueryExecutor() !== capture.executor) {
+    // 已派发的批次仍须按原捕获校验回执。视图销毁后只结算原日志，禁止投影到界面。
+    if (this.host.isDestroyed()) return true
+    if (this.host.getQueryResult() !== capture.context || this.host.getQueryExecutor() !== capture.executor) {
       throw Error('DATA_VIEW_SAVE_OWNER: 保存期间查询身份已变化')
     }
     if (this.host.isResultStale()) return true

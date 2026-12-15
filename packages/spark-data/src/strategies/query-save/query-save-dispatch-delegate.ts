@@ -356,7 +356,7 @@ export class QuerySaveDispatchDelegate {
             }
             resolution?.settle(view,{tableName:view.tableName,viewId:view.viewId,state:'confirmed'},accepted.data)
             if (detached) {
-              try {delegate.receipt.retireDetachedSaveDrafts(command, accepted.data)}
+              try {if (!delegate.host.isDestroyed()) delegate.receipt.retireDetachedSaveDrafts(command, accepted.data)}
               catch (cause) {detachedReceiptError ??= Error(`原保存已确认，原草稿处理失败：${toErrorMessage(cause)}`, {cause})}
               detachedReceiptError ??= Error('DATA_VIEW_RESULT_STALE: 原保存已确认，当前查询已失效')
             }

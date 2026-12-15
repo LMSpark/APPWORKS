@@ -40,7 +40,7 @@ it('does not submit a model row against a different source with the same name', 
 /** 按实际请求头隔离两份同键业务行。仅在收到 B 的精确变更后更新 B。 */
 class TicketHttp extends DataSpaceFixtureHttpClient {
   private assigned = false
-
+  receiptKey = 'K'
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     const tenant = config.headers?.['tenant-id']
     expect(config.headers).toMatchObject({'X-AppId': 'APP-A', 'visit-tenant-id': tenant, 'x-FormKey': model.scenarioId})
@@ -68,7 +68,7 @@ class TicketHttp extends DataSpaceFixtureHttpClient {
     this.saveStarted?.()
     await this.saveGate
     if (this.saveError) throw this.saveError
-    return this.response({maplistedit: [{orders: [{rowid: 'K', assignee: 'worker'}]}]})
+    return this.response({maplistedit: [{orders: [{rowid: this.receiptKey, assignee: 'worker'}]}]})
   }
 
   private response(result: unknown): HttpResponse<unknown> {
@@ -159,9 +159,7 @@ it.each(['late', 'lost'])('keeps a %s dispatch receipt out of the next tenant an
   } finally {release(); await pending}
 })
 
-it('同一工单页面在两企业独立装配，分派后接单人按原键重查且甲重开未变', async () => {
-  const http = new TicketHttp()
-  const instances = new Set<string>()
+function ticketPageLoader(instances: Set<string>) {
   const key = 'SCENE@Orders@detail'
   const open = async (api: ReturnType<typeof activeApi>) => {
     const page = new PageRuntime({
@@ -188,6 +186,13 @@ it('同一工单页面在两企业独立装配，分派后接单人按原键重�
       return {page, view}
     } catch (error) {page.dispose(); throw error}
   }
+  return open
+}
+
+it('同一工单页面在两企业独立装配，分派后接单人按原键重查且甲重开未变', async () => {
+  const http = new TicketHttp()
+  const instances = new Set<string>()
+  const open = ticketPageLoader(instances)
   const a = await open(activeApi(http))
   try {
     expect(a.view.fieldAccess(a.view.rows[0]!, 'assignee').write).toBe('denied')
@@ -517,4 +522,48 @@ it('同键工单只提交分派列，重查按新权限处理撤权和缺载荷�
     expect(http.queryRequests).toHaveLength(3)
     expect(http.saveRequests).toHaveLength(1)
   } finally {ds.destroy()}
+})
+
+it.each(['confirmed', 'lost', 'wrong-key'])('工单分派发出后释放页面，原批次独立结算且新企业同键不受影响 (%s)', async outcome => {
+  const http = new TicketHttp()
+  const instances = new Set<string>()
+  const open = ticketPageLoader(instances)
+  const b = activeApi(http)
+  enterSecondTenant(b)
+  const original = await open(b)
+  const ds = original.page.getDataSet('SCENE')!
+  original.view.updateEditingValue('K', 'assignee', 'worker')
+  let release = () => {}
+  http.saveGate = new Promise<void>(resolve => {release = resolve})
+  const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+  if (outcome === 'lost') http.saveError = Error('fixture receipt lost')
+  if (outcome === 'wrong-key') http.receiptKey = 'OTHER'
+  const pending = Promise.allSettled([ds.saveRecord(original.view, 'K')])
+  try {
+    await Promise.race([started, pending.then(() => {throw Error('未发出分派')})])
+    const batchId = ds.saveJournal.batchId
+    expect(batchId).toBeTruthy()
+    original.page.dispose()
+    expect(ds.destroyed).toBe(true)
+    const next = await open(activeApi(http))
+    try {
+      release()
+      const [result] = await pending
+      expect(ds.saveJournal.batchId).toBe(batchId)
+      expect(ds.saveJournal.views).toMatchObject([outcome !== 'confirmed'
+        ? {state: 'unknown', confirmedCount: 0} : {state: 'applied', confirmedCount: 1}])
+      expect(result.status).toBe('rejected')
+      if (outcome === 'confirmed') expect(result).toMatchObject({reason: {message: expect.stringContaining('DATA_VIEW_RESULT_STALE')}})
+      expect(next.page.getDataSet('SCENE')!.saveJournal.views).toEqual([])
+      expect(next.view.rows[0]?.['assignee']).toBe('')
+      const receiver = activeApi(http)
+      enterSecondTenant(receiver, 'worker')
+      const received = await open(receiver)
+      try {expect(received.view.rows[0]?.['assignee']).toBe('worker')}
+      finally {received.page.dispose()}
+      expect(instances.size).toBe(3)
+      expect(http.saveRequests).toHaveLength(1)
+      expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['second', 'test', 'second'])
+    } finally {next.page.dispose()}
+  } finally {release(); await pending; original.page.dispose()}
 })

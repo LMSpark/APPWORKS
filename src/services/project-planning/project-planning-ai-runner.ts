@@ -148,13 +148,19 @@ export async function runProjectPlanningAiSession(
   const commandState: { started: boolean; candidateId?: string } = { started: false }
   const origin = () => ({requestId, ...(commandState.candidateId ? {candidateId: commandState.candidateId} : {})})
   let deliveryConflict: Error | undefined
-  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback): void => {
+  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed' | 'tool', readback?: PlanningReadback): void => {
     if (deliveryConflict) throw deliveryConflict
     if (session.aborted && phase !== 'confirmed') throw new Error('项目策划已取消，禁止发起新的蓝图变更')
+    // 原命令确认后查询及蓝图修订已更新，后续状态工具仍须核对原会话。
+    if (phase === 'tool' && dataViewBlueprintSaved) {
+      checkReview()
+      if (editor.project !== project) throw new Error('策划工作区已变化')
+      return
+    }
     const material = project.readProjectPlanningInput()
     if (editor.project !== project || project.revision !== projectRevision || command.isPlanningCurrent?.() === false ||
       originalMaterial.requirement !== material.requirement || originalMaterial.planningAttachmentRef !== material.planningAttachmentRef ||
-      (phase === 'start' && dataViewOwner?.queryRevision !== queryRevision) ||
+      ((phase === 'start' || phase === 'tool') && dataViewOwner?.queryRevision !== queryRevision) ||
       (phase !== 'stage' && dataViewOwner && !matchesPlanningNodes(readback?.tree ?? dataViewOwner.treeProjection(), originalNodes, readback))) {
       if (phase === 'confirmed') {
         const message = '原蓝图命令已确认保存并回读，但工作区已变化。已保留当前编辑，请核对原命令结果，勿重复提交。'

@@ -121,7 +121,7 @@ export type ProjectPlanningAgentWorkflowBindingOptions = Readonly<{
   /** 仅在 DataView receipt 与正式树回读确认后记录本次 completion result。 */
   onDataViewCompletionConfirmed?: (projectId: string, result: ProjectPlanningCompletionResult) => void
   /** 命令开始前核对原查询，命令内部重查后只核对项目，查询代次由命令自身守卫。 */
-  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed', readback?: PlanningReadback) => void
+  assertPlanningInput?: (phase: 'start' | 'stage' | 'confirmed' | 'tool', readback?: PlanningReadback) => void
   /** AI 运行器提供逐批人工采纳入口。 */
   reviewBlueprintChanges?: ReviewBlueprintChanges
   /** 在本次 run 发出唯一 DataView 写命令前原子占用写入位。 */

@@ -302,7 +302,7 @@ function executeAgentWorkflowGate(
       ))
     case PROJECT_PLANNING_EDITOR_SOURCE:
       assertKnownGateRules(command, PROJECT_PLANNING_GATE_RULE_KINDS)
-      return beforeFunctionCallDirectiveToGateResult(evaluateProjectPlanningBeforeFunctionCall(command.options))
+      return checkPlanningTool(command, options.projectPlanning)
     default:
       throw new Error(`Agent workflow gate editorSource is not supported: ${command.editorSource}`)
   }
@@ -355,4 +355,24 @@ function requireProjectPlanningOptions(
 export {
   PAGE_DESIGN_MODULE_ID,
   PROJECT_PLANNING_MODULE_ID,
+}
+
+/** 工具审批后按本次应用和原工作区复核。只读检查不装配蓝图门面，也不重新装载正式树。 */
+function checkPlanningTool(command: AgentWorkflowRuntimeGateCommand, binding?: ProjectPlanningAgentWorkflowBindingOptions): AgentWorkflowRuntimeGateResult {
+  const {moduleId, moduleInstanceId, instanceId} = command.options
+  if (moduleId !== PROJECT_PLANNING_EDITOR_SOURCE || !moduleInstanceId.trim() || !instanceId.trim() || !binding?.assertPlanningInput) {
+    return {ok:false, reason:'缺少项目策划工具调用身份或工作区复核'}
+  }
+  try {
+    const editor = binding.getProjectPlanningEditor({moduleInstanceId})
+    if (editor.project.projectId !== moduleInstanceId ||
+      (binding.scopedPlanning && binding.scopedPlanning.projectId !== moduleInstanceId) ||
+      (binding.blueprintDataView && binding.blueprintDataView.projectId !== moduleInstanceId)) {
+      return {ok:false, reason:'项目策划工具与当前应用不一致'}
+    }
+    binding.assertPlanningInput('tool')
+  } catch (error) {
+    return {ok:false, reason:String(error)}
+  }
+  return beforeFunctionCallDirectiveToGateResult(evaluateProjectPlanningBeforeFunctionCall(command.options))
 }

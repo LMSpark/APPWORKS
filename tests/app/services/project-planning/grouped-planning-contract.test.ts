@@ -519,3 +519,29 @@ describe('projectPlanning formal node input', () => {
     ]}})).toThrow('策划任务身份')
   })
 })
+
+it.each(['missing', 'otherApp', 'otherModule', 'revoked', 'current'])('rechecks planning tools without changing the blueprint %s', mode => {
+  const editor = new ProjectWorkspace({projectId:'APP-A', blueprint:{}})
+  const revision = editor.project.revision
+  let current = true
+  const check = vi.fn(() => { if (!current) throw Error('策划工作区已失效') })
+  const gate = createAppAgentWorkflowRuntimeBindings({projectPlanning:{
+    getProjectPlanningEditor: () => editor,
+    ...(mode === 'missing' ? {} : {assertPlanningInput: check}),
+  }}).gateExecutor
+  const invoke = (toolName:string) => gate?.({
+    editorSource:'projectPlanning', rules:[{kind:'projectPlanningToolGate'}],
+    options:{moduleId:mode === 'otherModule' ? 'pageDesign' : 'projectPlanning',
+      moduleInstanceId:mode === 'otherApp' ? 'APP-B' : 'APP-A', instanceId:'run', toolName, args:{}},
+  })
+  try {
+    if (mode === 'revoked') {
+      expect(invoke('model_query')?.ok).toBe(true)
+      current = false
+    }
+    for (const tool of ['model_query', 'model_action_guide', 'model_script']) {
+      expect(invoke(tool)?.ok).toBe(mode === 'current')
+    }
+    expect(editor.project.revision).toBe(revision)
+  } finally { editor.dispose() }
+})

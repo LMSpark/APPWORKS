@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百三十五批（03-04-06-02-02，1 批）。** [查询与权限](plan-tree/03-04-06-02-service-evidence.md#验收标准) main 上批三端回读 c29a9a329200c34cf38ee275fb59b83d315f62b8。补六种载荷和四类结果对照，校正接口链接。改前后根 typecheck、正式执行方 25 文件 981 例通过。修正用例标题格式后复跑本文件 86 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 及合同库检查通过。未改默认策略、台账分母，未跑全仓全量和实服。接续 03-04-06-02-03 条件提交。
+
 **2026-12-16 第六百三十四批（03-04-06-02-01，1 批）。** [身份与入口](plan-tree/03-04-06-02-service-evidence.md#验收标准) main 上批三端回读 7d6ed62a76f62ae2b9de27d2b3cc29decab811c4。修正空目录、无根及多根提示，保留当前读取错误分类。改前后根 typecheck、目录与入口 155 例、列表及落点 106 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、合同库检查通过。未跑全仓全量及实服，不改分母。接续 03-04-06-02-02 查询与权限。
 
 **2026-12-16 第六百三十三批（03-04-06-01，1 批）。** [申请与审核结果判定](plan-tree/03-04-06-service-contracts.md#验收标准) main 上批三端回读 698c873a0f41aa1385984523d7c6dd6178ab1274。改前取消、拒绝、通过三例均将保存表述为生效。修正直接保存及原次核验后的刷新提示，改前后根 typecheck、申请与审核 5 文件 176 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen、合同库 611 端点及 238 消费者检查通过。未改接口与分母，未跑全仓全量和实服。接续 03-04-06-02-01 身份与入口。

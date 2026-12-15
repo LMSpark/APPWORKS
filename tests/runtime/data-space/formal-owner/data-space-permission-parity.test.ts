@@ -257,3 +257,47 @@ describe('SPARK sparse row permission parity', () => {
     expect(permission.allowDelete()).toBe(true)
   })
 })
+
+describe('同一行键在实体和只读结果中的查询权限', () => {
+  const samples = [
+    {label: '缺载荷', wire: {}, read: 'visible', write: 'allowed'},
+    {label: '空值', wire: {lingma_sys_params: null}, read: 'visible', write: 'allowed'},
+    {label: '空对象', wire: {lingma_sys_params: {}}, read: 'visible', write: 'denied'},
+    {label: '仅必填', wire: {lingma_sys_params: {r: ['name']}}, read: 'visible', write: 'denied'},
+    {label: '隐藏且可改', wire: {lingma_sys_params: {h: ['name'], e: ['name']}}, read: 'invisible', write: 'allowed'},
+    {label: '脱敏只读', wire: {lingma_sys_params: {m: ['name']}}, read: 'masked', write: 'denied'},
+  ] as const
+
+  // 记录当前实体兼容策略，不能据此认定服务方允许缺载荷写入。
+  it.each(samples)('实体 $label 有无系统键均按本次结果取值', ({wire, read, write}) => {
+    for (const key of [{}, {lingma_sys_key: 'fixture'}]) {
+      const context = queryContext([{id: 'K', name: null, ...key, ...wire}])
+      const row = context.rows[0]!
+      expect(row).toEqual({id: 'K', name: null})
+      expect(context.fieldAccess('K', 'name')).toMatchObject({read, write, required: false})
+      expect(context.readFieldAccess(row, 'name')).toBe(read)
+      expect(context.readFieldAccess({...row}, 'name')).toBe('invisible')
+      expect(context.createChildActionState('K')).toBe('hidden')
+      context.invalidate()
+      expect(() => context.fieldAccess('K', 'name')).toThrow('SPARK_QUERY_CONTEXT_STALE')
+    }
+  })
+
+  for (const resultKind of ['join', 'navigation', 'hierarchy'] as const) {
+    it.each(samples)(`${resultKind} 投影 $label 不产生实体动作`, ({wire, read}) => {
+      const table = new DataSpaceQueryTable({scenarioId: 'SCENE', metaName: 'Orders'})
+      const snapshot = table.applyResult({Result: {primaryKeyFields: 'id', allowAdd: true,
+        data: [{id: 'K', name: null, lingma_sys_key: 'fixture', ...wire}]}})
+      const context = new DataSpaceQueryContext({identity: table.identity, snapshot, resultKind,
+        scope: 'scope', readScope: () => 'scope'})
+      const row = context.rows[0]!
+      expect(context.readFieldAccess(row, 'name')).toBe(read)
+      expect(context.readFieldAccess({...row}, 'name')).toBe('invisible')
+      expect(context.addActionState()).toBe('hidden')
+      expect(context.editActionState('K')).toBe('hidden')
+      expect(context.deleteActionState('K')).toBe('hidden')
+      expect(context.fieldAccess('K', 'name').write).toBe('denied')
+      expect(() => context.buildSaveRequest({changed: [{id: 'K', name: 'new'}]})).toThrow(/RESULT_READONLY/)
+    })
+  }
+})

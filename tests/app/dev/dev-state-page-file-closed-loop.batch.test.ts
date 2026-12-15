@@ -6,7 +6,7 @@ import { useDevState } from '@/views/features/application/application-function-m
 import { ensureDevStateActivePageLoaded } from './dev-state-test-fixture'
 import { guardPageDesignEditor } from '@/services/page-design/page-design-operation-guard'
 import { readPageDesignRunContext } from '@/services/page-design/page-design-gates'
-import { pageDesignAiRun, blueprintRoot, node, createBlueprintRuntimeDataSet, mockBlueprintScenarioFixture, pageFiles, resetDevStatePageFileFixture } from './dev-state-page-file-closed-loop.fixtures'
+import { blueprintRuntimeTrees, pageDesignAiRun, blueprintRoot, node, createBlueprintRuntimeDataSet, mockBlueprintScenarioFixture, pageFiles, resetDevStatePageFileFixture } from './dev-state-page-file-closed-loop.fixtures'
 
 vi.mock('@/platform-adapters/data-space/runtime', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createDataSpaceRuntimeMock(importOriginal))
 vi.mock('@/services/ai/agent-workflow-bindings', async importOriginal => (await import('./dev-state-page-file-closed-loop.fixtures')).createPageDesignWorkflowMock(importOriginal))
@@ -111,5 +111,179 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
     await state.saveAll()
     expect(pageFiles.files.get('demo/style.css')).toBe('later')
     expect(pageFiles.upload).toHaveBeenCalledTimes(2)
+  } finally { scope.stop() }
+})
+
+it.each(['copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+  const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
+  pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
+  const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
+  blueprintRuntimeTrees.set('APP-A',root)
+  const fixture=createBlueprintRuntimeDataSet('APP-A',root)
+  mockBlueprintScenarioFixture(fixture.dataSet,()=>createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+  const scope=effectScope(),state=scope.run(()=>useDevState())!
+  try{
+    await state.openEditingProject({projectId:'APP-A'},{force:true})
+    await state.selectNode(state.treeData.value[0]!)
+    state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+    pageFiles.files.set('demo/rule.json','[]');pageFiles.files.set('demo/pagedata.json','{"dataSetName":"TestDS","tables":{}}')
+    pageFiles.files.set('demo/script.js','baseline');pageFiles.files.set('demo/style.css','')
+    await ensureDevStateActivePageLoaded(state)
+    const tool = state.project.openPageDesign('demo')
+    tool.setFileText('script.js','original draft')
+    let current = true
+    let wroteCandidate = false
+    const lateWrite = vi.fn()
+    pageDesignAiRun.run.mockImplementationOnce(async () => {
+      const context = readPageDesignRunContext('review')
+      if (!context) throw new Error('缺少运行上下文')
+      guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
+      wroteCandidate = true
+      if (mode === 'duringPrompt' || mode === 'duringHuman' || mode === 'latePrompt') {
+        if (mode === 'duringHuman') tool.setFileText('script.js','human')
+        if (mode === 'latePrompt') queueMicrotask(() => { current = false })
+        else {
+          current = false
+          guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
+            fileName:'style.css',text:'.stale {}',
+          })
+          lateWrite()
+        }
+      }
+      if (mode === 'multi') {
+        guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({
+          fileName:'style.css',text:'.candidate { color: red }',
+        })
+      }
+      if (mode === 'deniedDuringRun') await state.selectNode(state.treeData.value[1]!)
+      if (mode === 'humanAfterFailure') tool.setFileText('script.js','human')
+      if (mode === 'failed' || mode === 'humanAfterFailure') throw new Error('模型中断')
+      if (mode === 'aborted') return 'aborted'
+      return 'completed'
+    })
+    await state.runPageDesignAi({requestId:'review',description:'派工'}, () =>
+      current && !(mode === 'deliveryPrompt' && wroteCandidate && !readPageDesignRunContext('review')))
+    if (mode === 'duringPrompt' || mode === 'duringHuman' || mode === 'latePrompt' || mode === 'deliveryPrompt') {
+      expect(lateWrite).not.toHaveBeenCalled()
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(state.statusMessages.value.some(item=>item.text.includes('需求已变化'))).toBe(true)
+      const expected = mode === 'duringHuman' ? 'human' : 'original draft'
+      expect(tool.getFileText('script.js')).toBe(expected)
+      expect(tool.getFileText('style.css')).toBe('')
+      await state.saveAll()
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+      return
+    }
+    const promptChanged = mode === 'changedPrompt' || mode === 'modifiedPrompt'
+    if (promptChanged || ['modifiedNode', 'rebound', 'newVersion', 'newAttachment'].includes(mode)) {
+      const item = state.pageAiReview.value[0]!
+      const modified = mode === 'modifiedPrompt' || mode === 'modifiedNode'
+      if (modified) tool.setFileText('script.js', 'human')
+      if (promptChanged) current = false
+      else {
+        const entry = state.project.findNodeById('demo-node')!
+        const data = entry.toNodeData()
+        const key = mode === 'newAttachment' ? 'planningAttachmentRef' : 'VersionId'
+        entry.applyBlueprintPatch(mode === 'rebound'
+          ? { ...data, dataSpace: { scenarioId: 'other', models: [] } }
+          : { ...data, source: { ...data.source, [key]: 'changed' } })
+      }
+      if (modified) item.decide('modified', 'human')
+      else item.decide('accept')
+      expect(tool.getFileText('script.js')).toBe(modified ? 'human' : 'original draft')
+      expect(item.description).toBe('派工')
+      expect(item.validation).toContain('未执行')
+      expect(state.pageAiReview.value).toEqual([item])
+      const reason = promptChanged ? '需求已变化' : 'PAGE_DESIGN_NODE_CHANGED'
+      expect(state.statusMessages.value.some(message => message.text.includes(reason))).toBe(true)
+      if (modified) {
+        await expect(state.savePageToolFile({pageId:'demo', fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+        tool.setFileText('script.js', 'later draft')
+        item.decide('reject', 'human')
+        expect(state.pageAiReview.value).toEqual([item])
+        item.decide('reject', 'later draft')
+        expect(tool.getFileText('script.js')).toBe('later draft')
+        expect(state.statusMessages.value.some(message => message.text.includes('拒绝候选，保留人工稿'))).toBe(true)
+      } else item.decide('reject')
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      return
+    }
+    if (mode === 'failed' || mode === 'aborted' || mode === 'humanAfterFailure') {
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      await state.saveAll()
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'humanAfterFailure' ? 'human' : 'original draft')
+      return
+    }
+    if (mode === 'multi') {
+      const script = state.pageAiReview.value.find(item => item.name === 'script.js')!
+      const style = state.pageAiReview.value.find(item => item.name === 'style.css')!
+      expect(state.pageAiReview.value).toHaveLength(2)
+      script.decide('accept')
+      expect(state.pageAiReview.value).toEqual([style])
+      await state.savePageToolFile({pageId:'demo',fileName:'script.js'})
+      expect(pageFiles.files.get('demo/script.js')).toBe('proposal')
+      expect(pageFiles.files.get('demo/style.css')).toBe('')
+      await state.saveAll()
+      expect(state.pageAiReview.value).toEqual([style])
+      expect(await state.saveNodeChanges()).toBe(false)
+      expect(state.pageAiReview.value).toEqual([style])
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'style.css'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      style.decide('reject')
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(tool.getFileText('style.css')).toBe('')
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      return
+    }
+    if (mode === 'deniedDuringReview') await state.selectNode(state.treeData.value[1]!)
+    expect(state.project.readBlueprintProjection().selectedNodeId).toBe('demo-node')
+    expect(state.pageAiReview.value).toHaveLength(1)
+    const review = state.pageAiReview.value[0]!
+    expect(review).toMatchObject({requestId:'review',nodeId:'demo-node',name:'script.js',before:'original draft',proposed:'proposal'})
+    expect(review.sourceText).toContain('page-original')
+    expect(review.sourceText).toContain('pages')
+    expect(tool.getFileText('script.js')).toBe('original draft')
+    await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+    if (mode === 'copyAccept' || mode === 'copyReject') {
+      tool.setFileText('script.js', review.proposed)
+      review.decide('modified', review.proposed)
+      expect(state.pageAiReview.value).toEqual([review])
+      review.decide('reject', review.before)
+      expect(state.pageAiReview.value).toEqual([review])
+      await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      review.decide(mode === 'copyAccept' ? 'accept' : 'reject', review.proposed)
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      await state.saveAll()
+      expect(pageFiles.files.get('demo/script.js')).toBe(mode === 'copyAccept' ? 'proposal' : 'original draft')
+      return
+    }
+    if (mode === 'modified') tool.setFileText('script.js','human')
+    if (mode === 'stale') state.project.selectNode(null)
+    review.decide(mode === 'accept' ? 'accept' : 'reject')
+    if (mode === 'modified') {
+      expect(state.pageAiReview.value).toHaveLength(1)
+      tool.setFileText('script.js','new draft')
+      review.decide('modified', 'human')
+      expect(state.pageAiReview.value).toEqual([review])
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(review.readDraft()).toBe('new draft')
+      review.decide('modified', 'new draft')
+    }
+    expect(state.pageAiReview.value).toHaveLength(0)
+    review.decide('reject')
+    const decisions = state.statusMessages.value.filter(item => item.text.includes('请求 review') && item.text.includes('page-original'))
+    expect(decisions).toHaveLength(mode === 'stale' ? 0 : 1)
+    const expected = mode === 'accept' ? 'proposal' : mode === 'modified' ? 'new draft' : 'original draft'
+    expect(tool.getFileText('script.js')).toBe(expected)
+    expect(pageFiles.upload).not.toHaveBeenCalled()
+    if (mode !== 'stale') {
+      await state.saveAll()
+      expect(pageFiles.upload).toHaveBeenCalledOnce()
+      expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+    }
   } finally { scope.stop() }
 })

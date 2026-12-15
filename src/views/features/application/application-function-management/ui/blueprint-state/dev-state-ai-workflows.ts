@@ -302,12 +302,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               }
               if (decision !== 'reject') result.assertReviewTarget(name, decision)
               const current = page.getFileText(name)
-              const keepDraft = decision === 'reject' && current !== before
-              if ((decision === 'modified' || keepDraft || reviewedText !== undefined) && reviewedText !== current) {
+              const copied = current !== before && current === proposed
+              const keepDraft = decision === 'reject' && current !== before && !copied
+              if ((current !== before || reviewedText !== undefined) && reviewedText !== current) {
                 options.addStatus('当前工作稿已变化，请重新核对正文后再确认', 'warning')
                 return
               }
-              if (!keepDraft && (decision === 'modified') !== (current !== before)) {
+              if (decision !== 'reject' && (decision === 'modified') !== (current !== before && !copied)) {
                 options.addStatus('请核对当前稿与 AI 候选的差异后再决定', 'warning')
                 return
               }
@@ -325,7 +326,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                   },
                 })
               }
-              if (decision === 'accept') page.setFileText(name, proposed)
+              if (decision === 'accept' && !copied) page.setFileText(name, proposed)
+              if (decision === 'reject' && copied) restoreCandidate(candidate)
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]

@@ -87,13 +87,19 @@ export async function compareRegisteredOriginalForms(host:Parameters<typeof read
  ])
  const assertCurrent=()=>{before.assertCurrent();after.assertCurrent()}
  assertCurrent()
- if(before.state!=='MATCHED'||after.state!=='MATCHED')return Object.freeze({state:'UNKNOWN' as const,assertCurrent})
+ if(before.state!=='MATCHED'||after.state!=='MATCHED')return Object.freeze({state:'UNKNOWN' as const,summary:'缺少原表依据，无法比较。',assertCurrent})
  const changedFields=before.formRef===after.formRef?findChangedOriginalFormFields(before,after):
   Object.freeze(before.mappings.map(item=>item.fieldRef).sort())
  const oldFields=new Set(before.mappings.map(item=>item.fieldRef))
  const addedFields=Object.freeze(after.mappings.filter(item=>!oldFields.has(item.fieldRef)).map(item=>item.fieldRef).sort())
+ // 保留 changedFields 对全部旧映射的失效范围，展示时区分移除与改动。
+ const currentFields=new Set(after.mappings.map(item=>item.fieldRef))
+ const removedFields=Object.freeze(changedFields.filter(field=>!currentFields.has(field)))
+ const modifiedFields=Object.freeze(changedFields.filter(field=>currentFields.has(field)))
+ const list=(fields:readonly string[])=>fields.join('、')||'无'
+ const summary=`原表 ${before.formVersion} → ${after.formVersion}。移除映射 ${list(removedFields)}。变更映射 ${list(modifiedFields)}。新增映射 ${list(addedFields)}。`
  return Object.freeze({state:'COMPARED' as const,previousFormVersion:before.formVersion,currentFormVersion:after.formVersion,
-  changedFields,addedFields,assertCurrent})
+  changedFields,addedFields,removedFields,modifiedFields,summary,assertCurrent})
 }
 
 /** 行栏解释方消费原记录字段；正式原文位置与固定基线证明始终随结果。 */

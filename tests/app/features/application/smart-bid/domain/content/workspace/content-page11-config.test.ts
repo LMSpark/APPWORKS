@@ -171,3 +171,18 @@ it.each(['ordinary','single-addition','mapped-three-versions','partial-form','st
    expect(runtime.isDirty).toBe(false)
   }finally{auth.token=originalToken;runtime.dispose()}
  })
+it('displays the verified comparison summary for the two requested template versions',async()=>{
+ const router=createRouter({history:createMemoryHistory(),routes:[]})
+ const showAlert=vi.fn(async()=>{}),assertCurrent=vi.fn()
+ const summary='缺少原表依据，无法比较。'
+ const invokeHostCommand=vi.fn(async()=>({state:'UNKNOWN',summary,assertCurrent}))
+ await executeActionDescriptor(descriptor('核对换表差异'),context({
+  invokeHostCommand,getRouteQuery:()=>({formTemplateRef:'T',previousFormTemplateVersion:'V0',formTemplateVersion:'V1'}),
+  getPageService:()=>({...buildPageService(router),showAlert}),
+ }))
+ expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('content.authoring.compareOriginalForms',{
+  templateRef:'T',previousVersion:'V0',currentVersion:'V1',
+ })
+ expect(assertCurrent).toHaveBeenCalledOnce()
+ expect(showAlert).toHaveBeenCalledExactlyOnceWith(summary,'换表差异',{})
+})

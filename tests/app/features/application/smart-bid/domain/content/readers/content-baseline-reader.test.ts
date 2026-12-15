@@ -51,28 +51,40 @@ it('reads the original template mapping and checks exact form cells against the 
   const previousTenderRef={...requirementSource,recordVersion:'001'}
   const previousRows={
    DocumentTemplate:{id:'TM-OLD',projectId:'P',templateRef:'T',templateVersion:'V0',baselineId:'B-OLD',stageRef:input.stageRef,
-    tenderRecordRef:previousTenderRef,formRef:'FORM',fillerRef:'P',mappings:[{fieldRef:'F',cellRef:'CELL',meaningRef:'OLD-MEANING'}]},
+    tenderRecordRef:previousTenderRef,formRef:'FORM',fillerRef:'P',mappings:[{fieldRef:'F',cellRef:'CELL',meaningRef:'OLD-MEANING'},
+     {fieldRef:'LEGACY',cellRef:'OLD',meaningRef:'OLD-PRICE'}]},
    Baseline:{id:'B-OLD',projectId:'P',stageRef:input.stageRef,tenderRecords:[previousTenderRef]},
    TenderRecord:{id:'TR-OLD',projectId:'P',...previousTenderRef,sourceSpan:{page:1},parseQuality:'LOCATED',confirmStatus:'CONFIRMED',
     payload:{formRef:'FORM',cells:[
+     {cellRef:'OLD',rowRef:'2',columnRef:'COL',meaningRef:'OLD-PRICE',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
      {cellRef:'CELL',rowRef:'1',columnRef:'COL',meaningRef:'OLD-MEANING',fillerRef:'P',unit:'元',displayRef:'DECIMAL'},
     ]}},
   }
+  let missing=false
   for(const model of Object.keys(previous) as Array<keyof typeof previous>){
    const name=Object.keys(previous[model])[0]!
    const view=scoped.ds.getView(model,name)
    if(!view)throw Error('TEST_PREVIOUS_FORM_VIEW_REQUIRED')
    const table=new DataSpaceQueryTable({scenarioId:'S',metaName:model})
    view.bindQueryExecutor({save:scoped.save,executeQuery:async()=>new DataSpaceQueryContext({identity:table.identity,scope:'previous',
-    readScope:()=> 'previous',snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Count:1,Items:[
+    readScope:()=> 'previous',snapshot:table.applyResult({Result:{primaryKeyField:'id',data:missing&&model==='DocumentTemplate'?{Count:0,Items:[]}:{Count:1,Items:[
      {...previousRows[model],lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}},
     ]}}})})})
   }
   const comparison=await compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'})
-  expect(comparison).toMatchObject({state:'COMPARED',previousFormVersion:'001',currentFormVersion:'002',changedFields:['F'],addedFields:[]})
+  expect(comparison).toMatchObject({state:'COMPARED',previousFormVersion:'001',currentFormVersion:'002',changedFields:['F','LEGACY'],addedFields:[],
+   removedFields:['LEGACY'],modifiedFields:['F'],summary:'原表 001 → 002。移除映射 LEGACY。变更映射 F。新增映射 无。'})
   comparison.assertCurrent()
   await scoped.ds.getView('DocumentTemplate','originalFormMapping')?.refresh()
   expect(()=>comparison.assertCurrent()).toThrow()
+  previousRows.DocumentTemplate.mappings.shift()
+  const replacement=await compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'})
+  expect(replacement).toMatchObject({removedFields:['LEGACY'],modifiedFields:[],addedFields:['F']})
+  missing=true
+  const unknown=await compareRegisteredOriginalForms(scoped.host,{templateRef:'T',previousVersion:'V0',currentVersion:'V1'})
+  expect(unknown).toMatchObject({state:'UNKNOWN',summary:'缺少原表依据，无法比较。'})
+  expect(unknown).not.toHaveProperty('changedFields')
+  expect(scoped.save).not.toHaveBeenCalled()
   expect(()=>result.assertCurrent()).toThrow()
  }finally{scoped.ds.destroy()}
 })

@@ -191,15 +191,17 @@ describe('lowcode page publication resolver', () => {
     const projectId = 'APP', scenarioId = 'SCENE'
     saveExecutionScope(projectId)
     const model = {rowid: 'MODEL', Name: 'Orders', MetaName: 'orders_physical', DbId: 'DB', Type: '数据库表', PrimaryKeyFields: 'id'}
-    const fields = [{rowid: 'FIELD', dataModelId: 'MODEL', type: 'dataModel', Name: 'id', FieldType: 'varchar', IsOutput: 1, IsPKey: 1}]
-    const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue({status: 200, statusText: 'OK', headers: {}, data: {
-      Code: 200, Result: {primaryKeyField: 'id', allowAdd: false, data: {Items: [{id: 'A'}], Count: 1}},
-    }})
+    const fields = ['id', 'title'].map(name => ({rowid: `FIELD-${name}`, dataModelId: 'MODEL', type: 'dataModel',
+      Name: name, FieldType: 'varchar', IsOutput: 1, IsPKey: name === 'id' ? 1 : 0}))
+    const response = (Result: unknown) => ({status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result}})
+    const read = (title: string) => response({primaryKeyField: 'id', allowAdd: false, data: {Items: [{id: 'A', title,
+      lingma_sys_key: 'SIGNED', lingma_sys_params: {r: ['id', 'title'], e: ['title'], d: true}}], Count: 1}})
+    const query = vi.spyOn(lowcodeHttp, 'request').mockResolvedValue(read('Before'))
     const policy = {timeout: 4600, retryCount: 0, requireOriginalReceipt: true}
     const buildPlan = (pageSize: number, url = '/api/orders/released') => buildRuntimeDataSetPlanText({scenarioId, space: {rowid: scenarioId, Name: 'Orders', Type: '数据源'},
       models: [model], fields, relations: [], scenarioConfig: {scenarioId, tables: {Orders: {
-        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {pageSize}},
-        api: {list: {url, params: {scope: [0, false]}}}, crudConfig: policy,
+        modelBinding: {modelId: 'MODEL', modelName: 'Orders'}, views: {default: {pageSize, commitMode: 'staged'}},
+        api: {list: {url, params: {scope: [0, false]}}, update: {url: '/api/orders/update'}}, crudConfig: policy,
       }}}})
     const original = buildPlan(5)
     const working = vi.spyOn(lowcodeApi.design, 'readTextFile').mockResolvedValue(original)
@@ -219,7 +221,7 @@ describe('lowcode page publication resolver', () => {
     const legacy = await createPageToolDatasetPublicationManifest(input)
     const released = await createPageToolDatasetPublicationManifest({...input, snapshotPlan: true,
       call: {version: 1, projectId, nodeId: 'NODE', mainScenarioId: scenarioId, navigationSha256: 'a'.repeat(64)}})
-    async function coldOpen(manifest: typeof released) {
+    async function coldOpen(manifest: typeof released, submit = false) {
       const parsed = await parsePageToolPublicationManifest(JSON.stringify(manifest))
       const dataset = parsed.dataset?.[0]
       if (!dataset) throw Error('Missing released Dataset proof')
@@ -236,6 +238,24 @@ describe('lowcode page publication resolver', () => {
           url: '/api/orders/released', timeout: 4600, headers: {'X-AppId': projectId}, params: {scope: [0, false]},
         })
         expect(view.rows[0]).toMatchObject({id: 'A'})
+        if (submit) {
+          await view.editRowById('A', {title: 'Changed'})
+          query.mockResolvedValueOnce(response({})).mockResolvedValueOnce(read('Changed'))
+          await expect(view.saveChanges()).rejects.toThrow('SPARK_SAVE_UNCONFIRMED')
+          expect(query.mock.calls[previous + 1]?.[0]).toMatchObject({
+            url: '/api/orders/update', timeout: 4600, headers: {'X-AppId': projectId},
+          })
+          expect(query.mock.calls[previous + 1]?.[0].data).toEqual([{TableName: 'Orders', CrudModel: {
+            Added: [], Changed: [{id: 'A', title: 'Changed', lingma_sys_key: 'SIGNED'}], Deleted: [],
+          }}])
+          await expect(view.saveChanges()).rejects.toThrow('SPARK_SAVE_RECOVERY_OUTCOME_REQUIRED')
+          expect(view.hasUnconfirmedSaveFor(['A'])).toBe(true)
+          expect(query.mock.calls[previous + 2]?.[0]).toMatchObject({
+            url: '/api/orders/released', headers: {'X-AppId': projectId}, timeout: 4600,
+            data: {Table: [{Name: 'Orders', Filter: {Field: 'id', Operator: 'in', ValueFun: {Value: ['A']}}}]},
+          })
+          expect(query).toHaveBeenCalledTimes(previous + 3)
+        }
         return view.pageSize
       } finally {result.destroy()}
     }
@@ -247,10 +267,10 @@ describe('lowcode page publication resolver', () => {
     working.mockClear()
     await expect(coldOpen(released)).resolves.toBe(5)
     working.mockRejectedValue(new LowcodeApiError(404, 'working Plan removed'))
-    await expect(coldOpen(released)).resolves.toBe(5)
+    await expect(coldOpen(released, true)).resolves.toBe(5)
     space.mockRejectedValueOnce(new LowcodeApiError(403, 'current user denied'))
     await expect(coldOpen(released)).rejects.toThrow('current user denied')
-    expect(query).toHaveBeenCalledTimes(3)
+    expect(query).toHaveBeenCalledTimes(5)
     expect(working).not.toHaveBeenCalled()
     const snapshot = released.dataset?.[0]
     if (!snapshot) throw Error('Missing Dataset snapshot')

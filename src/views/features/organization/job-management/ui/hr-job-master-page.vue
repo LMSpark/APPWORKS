@@ -80,12 +80,18 @@ const {loadingError: typeError} = useDataViewState(types)
 const levelCode = ref(''), levelSelectionError = ref('')
 const {opening, selectionError, detailError, detailLoading, detailReady, openDetail, closeDetail} = useScopedRecordDetail({
   host: {...host, viewKey: computed(() => jobKey)}, detailKey, keyParameter: 'jobRecordId', primaryKey: 'ID', recordName: '岗位',
-  readScope(list) {
+  readScope(list, original) {
     const departmentLevelCode = levelCode.value
     if (!departmentLevelCode || list.queryContext['departmentLevelCode'] !== departmentLevelCode) {
       throw Error('原岗位列表的机构级别已变化')
     }
-    return {queryContext: {departmentLevelCode}, rowConditions: {DepLevelCode: departmentLevelCode}}
+    // 岗位编号可以重复，只核对原档案的可见编号，不用它定位任职。
+    const rowConditions: Record<string, string> = {DepLevelCode: departmentLevelCode}
+    if (list.fieldAccess(original, 'JobCode').read === 'visible') {
+      const code = original['JobCode']
+      if (typeof code === 'string') rowConditions['JobCode'] = code
+    }
+    return {queryContext: {departmentLevelCode}, rowConditions}
   },
 })
 const editing = ref(false)

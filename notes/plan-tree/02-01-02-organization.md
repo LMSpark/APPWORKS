@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-15 第 565 批（02-01-02-01，本地）。[独立岗位](../../src/views/features/organization/job-management/ui/hr-job-master-page.vue#L83)按档案 ID 与机构级别定位，另核原列表可读的文本 JobCode。[换号与隐藏编号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L443)分别验证详情拒绝、保存后只补读、其他获准字段仍可维护。JobCode 可重复，不能充当任职 JobID。[主档](../../config/pages/organization/hr-job-master/pagedata.json#L21)与[部门岗位](../../config/pages/organization/hr-department-master/pagedata.json#L70)登记的模型 ID 不同。夹具按同名共享记录，只能验证展示，须由服务方给出两模型正式映射，按原岗位独立核对任职引用及停用后历史记录。
+
 2026-12-15 第 564 批（02-01-02-01，本地）。部门主档按原行键及可读 DepID 核对，[排序保存后换号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L250)保留待核，恢复后只补读。部门入口的[适用岗位列表](../../config/pages/organization/hr-department-master/pagedata.json#L85)同时读取 ID 和 rowid，详情沿原级别、机构范围核对可读的原岗位引用。[同 ID 换引用](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L1363)不进入任职查询。编号隐藏时保留获准主档展示，任职入口另核详情权限。未验独立岗位主档及在服任职关系。
 
 2026-12-15 第 563 批（02-01-02-01，本地）。[人员主档](../../src/views/features/organization/master-directory/ui/personnel-master-page.vue#L7)启用[原业务编号核对](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L88)。按 ID 读取档案，另核原列表可读的人员编号 rowid，不以姓名判等。编号隐藏或无效时停止打开。保持档案键和姓名不变，[替换编号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L147)时首次详情不展示地址、不开放编辑；保存后换号保留待核，恢复原编号后只补读，独立重开核原档案，全程写一次。尚未核实服并发及任职有效期。

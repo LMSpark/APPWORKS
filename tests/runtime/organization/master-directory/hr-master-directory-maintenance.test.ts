@@ -440,17 +440,28 @@ function jobDefinitionDialog(): HTMLElement | undefined {
     .find(item => item.querySelector('.renderer-dialog-title')?.textContent === '编辑岗位说明')
 }
 
-it.each(['confirmed', 'readonly', 'hidden-qualifications', 'unknown', 'missing-cleared-field', 'readback-mismatch', 'invalid'] as const)(
+it.each(['confirmed', 'readonly', 'hidden-qualifications', 'hidden-code', 'changed-code', 'changed-after', 'unknown', 'missing-cleared-field', 'readback-mismatch', 'invalid'] as const)(
   'maintains the original job definition and exposes the committed fields to the department (%s)', async outcome => {
     const f = await open()
     try {
       f.http.records['pt_depRank']?.push({rowid: 'LEVEL-OPS', val: 'D-LVL-A', txt: '示例机构级', ordIdx: 3})
       if (outcome === 'readonly') f.http.readonlyFields[jobs.model] = ['JobDuty', 'JobQualifications']
       if (outcome === 'hidden-qualifications') f.http.hiddenFieldsById[jobs.model] = {'D-JOB-1': ['JobQualifications']}
+      if (outcome === 'hidden-code') f.http.hiddenFieldsById[jobs.model] = {'D-JOB-1': ['JobCode']}
       await f.navigate(jobs)
       await selectJobLevel(f.wrapper, '示例机构级')
       await vi.waitFor(() => expect(f.wrapper.text()).toContain('机构专属岗'))
       expect(f.wrapper.text()).not.toContain('专属岗位职责样本')
+      if (outcome === 'changed-code') {
+        const job = f.http.records[jobs.model]?.find(item => item['ID'] === 'D-JOB-1')
+        if (!job) throw Error('缺少原岗位')
+        job['JobCode'] = 'D-OTHER'
+        await openRowDetail(f.wrapper, '机构专属岗')
+        await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('岗位与原查询范围不一致'))
+        expect(positionDialog()?.textContent).not.toContain('编辑岗位说明')
+        expect(f.http.saves).toHaveLength(0)
+        return
+      }
       await openRowDetail(f.wrapper, '机构专属岗')
       await vi.waitFor(() => expect(positionDialog()?.textContent).toContain('专属岗位职责样本'))
       const assertOriginalRead = () => expect(f.http.reads.at(-1)?.data).toMatchObject({
@@ -489,9 +500,10 @@ it.each(['confirmed', 'readonly', 'hidden-qualifications', 'unknown', 'missing-c
       if (outcome === 'unknown') f.http.failAfterWrite = true
       const original = f.http.records[jobs.model]?.find(row => row['ID'] === 'D-JOB-1')
       if (!original) throw Error('缺少隔离岗位定义')
-      if (outcome === 'readback-mismatch' || outcome === 'missing-cleared-field') f.http.beforeDefinitionRead = async table => {
+      if (outcome === 'readback-mismatch' || outcome === 'changed-after' || outcome === 'missing-cleared-field') f.http.beforeDefinitionRead = async table => {
         if (table !== jobs.model || f.http.saves.length !== 1) return
         if (outcome === 'missing-cleared-field') delete original['JobDuty']
+        else if (outcome === 'changed-after') original['JobCode'] = 'D-OTHER'
         else original['JobDuty'] = '重查暂不匹配'
       }
       const save = await departmentOrderButton('保存岗位说明')
@@ -516,11 +528,12 @@ it.each(['confirmed', 'readonly', 'hidden-qualifications', 'unknown', 'missing-c
         expect(f.http.saves).toHaveLength(1)
         return
       }
-      if (outcome === 'readback-mismatch' || outcome === 'missing-cleared-field') {
+      if (outcome === 'readback-mismatch' || outcome === 'changed-after' || outcome === 'missing-cleared-field') {
         await vi.waitFor(() => expect(jobDefinitionDialog()?.textContent).toContain('岗位说明已保存，原岗位回读未完成'))
         delete f.http.beforeDefinitionRead
         if (!expectedDuty) expect(jobDefinitionDialog()?.textContent).toContain('原记录未返回全部提交字段')
-        original['JobDuty'] = expectedDuty
+        if (outcome === 'changed-after') original['JobCode'] = 'D-CODE'
+        else original['JobDuty'] = expectedDuty
         const verify = await departmentOrderButton('核对岗位说明')
         verify.click()
       }

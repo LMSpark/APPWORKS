@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-15 第五百六十五批（02-01-02-01，1 批）。** [独立岗位主档](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 243fa0aed7f281a6d14da52a396d542a6764fef0。改前两项换号反例失败，改后组织主档 2 文件 123 项通过。改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服跨模型引用或重跑全仓，不改分母。接续 02-01-02-02 人员引用与跨应用选择。
+
 **2026-12-15 第五百六十四批（02-01-02-01，1 批）。** [部门与适用岗位](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 16ae327a396c9934ae03383e3535db5bc88cff92。改前两项换号反例失败，改后组织主档 2 文件 120 项通过。改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 均退出 0。未验实服或重跑全仓，不改分母。接续独立岗位主档与任职引用。
 
 **2026-12-15 第五百六十三批（02-01-02-01，1 批）。** [人员主档原编号](plan-tree/02-01-02-organization.md#验收标准) main 上批三端回读 174bd5d0b215c46cf09e30a3d05b32f80255afc0。改前两项换号反例失败，改后组织主档 2 文件 118 项通过。改前后 typecheck、定向 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 退出 0。未验实服或重跑全仓，不改分母。接续核对部门、岗位与任职登记的原编号交接。

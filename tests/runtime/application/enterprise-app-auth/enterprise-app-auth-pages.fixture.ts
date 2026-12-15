@@ -108,3 +108,17 @@ async function open(component: Component, scenario: string) {
 export function replaceLogin(): void {authenticationGeneration++}
 
 export {open, http, MyPage, ApplyPage, ReviewPage, useFeaturePageRuntime, confirmBox, openBusinessHome}
+
+export function bindRequestScope(): void {
+  api.service.readRequestScope.mockImplementation(() => ({
+    token: session.identity.userId === 'U1' ? 'reviewer-fixture-scope' : 'applicant-fixture-scope',
+    headers: {'X-AppId': 'APP'},
+  }))
+}
+
+export function login(review: boolean): void {
+  replaceLogin()
+  session.enterprise.id = session.identity.enterpriseId = review ? 'E-ME' : 'E-OTHER'
+  session.enterprise.shortName = review ? 'ME' : 'OTHER'
+  session.identity.userId = review ? 'U1' : 'U-APPLICANT'
+}

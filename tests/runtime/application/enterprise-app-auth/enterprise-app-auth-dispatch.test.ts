@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {open, http, ReviewPage, MyPage} from './enterprise-app-auth-pages.fixture'
+import {open, http, ReviewPage, MyPage, bindRequestScope, login} from './enterprise-app-auth-pages.fixture'
 import {DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {api, MY, REVIEW, buttons, click, settle, typeInput} from './enterprise-app-auth.fixture'
 
@@ -46,15 +46,25 @@ it.each([
 
 // 夹具指定第一笔被拒绝，检验两个页面各自消费回执。服务端的竞争裁决须单独验收。
 it.each([
-  ['通过', '不通过', 'REJECTED'],
-  ['不通过', '通过', 'INITIALIZING'],
-])('同一申请并发办理，%s 被拒绝时只由 %s 页面接纳回执', async (first, second, status) => {
+  ['通过', '不通过', 'REJECTED', false],
+  ['通过', '不通过', 'REJECTED', true],
+  ['不通过', '通过', 'INITIALIZING', false],
+] as const)('同一申请并发办理，%s 被拒绝时只由 %s 页面接纳回执，状态 %s，隐藏意见 %s', async (first, second, status, hidden) => {
+  bindRequestScope()
   const losing = await open(ReviewPage, REVIEW)
   await click('审核')
+  if (first === '不通过') await typeInput('可选，拒绝时将写入审批意见', '落败方意见')
   // 两个页面各自持有执行方，避免同一执行方按资源串行调度而掩盖竞争。
   api.state.runtime = new DataSpaceRuntimeApi({http, readScope: api.service.readRequestScope})
   const winning = await open(ReviewPage, REVIEW)
   await click('审核', 1)
+  if (second === '不通过') {
+    const input = document.querySelectorAll<HTMLTextAreaElement>('[placeholder="可选，拒绝时将写入审批意见"]')[1]
+    if (!input) throw Error('缺少第二方意见框')
+    input.value = '有效拒绝意见'
+    input.dispatchEvent(new Event('input'))
+    await settle()
+  }
   const key = `${REVIEW}@enterprise_app_auth@audit`
   const left = losing.runtime().resolveView(key)
   const right = winning.runtime().resolveView(key)
@@ -98,4 +108,20 @@ it.each([
     expect(http.saves[0]?.changed).toEqual([expect.objectContaining({id: 'R1', auth_status: status})])
     expect(other).toEqual(unchanged)
   } finally {release()}
+  losing.wrapper.unmount()
+  winning.wrapper.unmount()
+  login(false)
+  if (hidden) http.hiddenFieldsById['enterprise_app_auth'] = {R1: ['review_comment']}
+  const applicant = await open(MyPage, MY)
+  await typeInput('输入申请关系键', 'R1')
+  await click('查询')
+  expect(applicant.rows(`${MY}@enterprise_app_auth@default`)).toEqual(['R1'])
+  await click('查看当前结果')
+  const detail = document.querySelector('[role="dialog"]')?.textContent ?? ''
+  expect(detail).toContain('R1')
+  expect(detail).toContain(status === 'REJECTED' ? '已拒绝' : '初始化中')
+  expect(detail).not.toContain('落败方意见')
+  expect(detail.includes('有效拒绝意见')).toBe(status === 'REJECTED' && !hidden)
+  expect(http.saves).toHaveLength(1)
+  expect(other).toEqual(unchanged)
 })

@@ -1,23 +1,9 @@
 import {expect, it} from 'vitest'
-import {open, http, MyPage, ReviewPage, replaceLogin} from './enterprise-app-auth-pages.fixture'
-import {api, click, MY, typeInput, REVIEW, session} from './enterprise-app-auth.fixture'
+import {open, http, MyPage, ReviewPage, bindRequestScope, login} from './enterprise-app-auth-pages.fixture'
+import {click, MY, typeInput, REVIEW} from './enterprise-app-auth.fixture'
 
 const decisionReads = () => http.reads.filter(read => read.table === 'enterprise_app_auth')
   .map(read => JSON.stringify(read.data)).filter(query => query.includes('"Name":"decisionRecordId"'))
-
-function bindRequestScope(): void {
-  api.service.readRequestScope.mockImplementation(() => ({
-    token: session.identity.userId === 'U1' ? 'reviewer-fixture-scope' : 'applicant-fixture-scope',
-    headers: {'X-AppId': 'APP'},
-  }))
-}
-
-function login(review: boolean): void {
-  replaceLogin()
-  session.enterprise.id = session.identity.enterpriseId = review ? 'E-ME' : 'E-OTHER'
-  session.enterprise.shortName = review ? 'ME' : 'OTHER'
-  session.identity.userId = review ? 'U1' : 'U-APPLICANT'
-}
 
 it('同企同应用两笔申请分别通过和拒绝，申请人逆序按原键独立重开', async () => {
   const first = http.records['enterprise_app_auth']?.find(row => row['id'] === 'R1')

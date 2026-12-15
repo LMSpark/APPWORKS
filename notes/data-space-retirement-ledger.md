@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百三十八批（03-04-06-03，1 批）。** [竞争决定交接](plan-tree/03-04-06-service-contracts.md#验收标准) main 上批三端回读 be27664155a9191d6e038a19c818c5cbeebb4ac2。复用两方登录夹具，补申请人重开与意见范围检查。改前后根 typecheck、改后申请审核 5 文件 187 例、ESLint、file-size 通过。仅改测试及文档，未跑全仓全量及实服，不改分母。接续核对 03-04 分支交接及 03-05-01 页面生产前置。
+
 **2026-12-16 第六百三十七批（03-04-06-02-04，1 批）。** [原次查证](plan-tree/03-04-06-02-service-evidence.md#验收标准) main 上批三端回读 91e5ece1c67fad5204478ee00eab1ebdc46eb33c。修复错批与矛盾分项误确认。改前后根 typecheck、改后申请审核 5 文件 186 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 和合同库检查通过。不改分母，未跑全仓全量及实服。接续 03-04-06-03。
 
 **2026-12-16 第六百三十六批（03-04-06-02-03，1 批）。** [条件提交](plan-tree/03-04-06-02-service-evidence.md#验收标准) main 上批三端回读 f0eef133ba729a910d4e71a44ba6e24e8cf73863。修复审核失败后原行已失效仍可点击的问题。改前后根 typecheck、申请审核 5 文件 178 例、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 和合同库检查通过。竞争结果由夹具指定，未验实服并发、未跑全仓全量，不改分母。接续 03-04-06-02-04 原次查证。

@@ -16,6 +16,7 @@ export type PageRuntimeCallTarget = Pick<PageRuntime, 'generation' | 'isLoaded' 
  * @returns 调用仍有效时返回true；实例已释放、未加载、已重载或调用已中止时返回false。
  */
 export function capturePageRuntimeCall(runtime: PageRuntimeCallTarget, signal?: AbortSignal): () => boolean {
+  if (runtime.destroyed || !runtime.isLoaded || signal?.aborted) return () => false
   const generation = runtime.generation
   return () => signal?.aborted !== true && !runtime.destroyed && runtime.isLoaded && runtime.generation === generation
 }

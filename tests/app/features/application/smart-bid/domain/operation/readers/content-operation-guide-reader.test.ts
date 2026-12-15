@@ -137,3 +137,43 @@ it('discovers only the complete scoped directory and retains the original public
   }finally{config.global.stubs=originalStubs;pool.disposePageRuntimes()}
  }finally{}
 })
+
+it.each(['closed','reloaded','aborted'])('returns the declared guide only to its original live page call (%s)',async mode=>{
+ const {PageRuntime,PageTool}=await import('@spark-appworks/spark-project-model')
+ const open=async()=>{
+  const tool=new PageTool({pageId:'catalog'})
+  tool.markLoaded()
+  const runtime=new PageRuntime({tool,scenarioIds:[],loadScenario:async()=>{throw Error('unexpected scenario')}})
+  await runtime.load()
+  return runtime
+ }
+ const first=await open(),second=await open()
+ const controller=new AbortController()
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ const catalog=(runtime:typeof first,text:string,signal:AbortSignal)=>createBidClassModelCatalogHost(runtime,{
+  async executeTool(name:string){
+   if(name==='model_action_guide'){
+    if(runtime===first)await pending
+    return {ok:true,data:text}
+   }
+   return {ok:true,data:{rootKind:'OperationRoute',models:[{kind:'OperationRoute',attributes:[],
+    methods:[{name:'verify',signature:'verify(): boolean'}]}]}}
+  },
+ },{rootKind:'OperationRoute',assertCurrent:()=>{}}).invoke('bid.models.readCatalog',{},signal)
+ try{
+  expect(first.call.instanceId).not.toBe(second.call.instanceId)
+  const original=await catalog(first,'original',controller.signal)
+  const current=await catalog(second,'current',new AbortController().signal)
+  const late=original.readGuide('OperationRoute','verify')
+  if(mode==='closed')first.dispose()
+  else if(mode==='reloaded')await first.reload()
+  else controller.abort()
+  const result=await current.readGuide('OperationRoute','verify')
+  expect(result.guide).toBe('current')
+  release()
+  await expect(late).rejects.toThrow('BID_CLASS_MODEL_CATALOG_STALE')
+  expect(()=>result.assertCurrent()).not.toThrow()
+  await expect(current.readGuide('OperationRoute','other')).rejects.toThrow('BID_CLASS_MODEL_CATALOG_SCOPE')
+ }finally{release();first.dispose();second.dispose()}
+})

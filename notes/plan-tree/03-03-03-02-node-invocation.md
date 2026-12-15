@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 610 批（03-03-03-02-04，本地）。[捕获调用](../../packages/spark-project-model/src/page/runtime-call.ts#L18)时页面须已装载且仍有效，[首次装载和重载期间](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L581)提前捕获的调用在装载完成后仍无效。[两个同名页面](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L141)同时读取已声明的动作指南。原实例关闭、重载或中止后拒绝迟到结果，另一实例仍取得自己的指南，未声明动作不返回。工具结果由夹具提供，未证明实服业务引用的权限与版本。
+
 2026-12-16 第 609 批（03-03-03-02-03，本地）。[准备主视图前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L217)记录[本次已装配的各视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L312)中节点声明键的存在性和值，准备后逐项核对，不额外加载可选空间。[同表第二视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L291)改写固定 false、默认 0、显式 null、补入缺失参数或注入页面专用参数均在首次查询前停止并释放实例。正常追加过滤条件保留原值，主视图和选项视图分别查询。仅核同步准备阶段，未验实服。
 
 2026-12-16 第 608 批（03-03-03-02-02，本地）。[原生页面装配前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L173)固定主模型、视图、伙伴空间和必需选项。[必需选项视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L298)只能以完整键引用主场景或已声明的伙伴场景。[五项反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L248)覆盖等待期间移除必需视图、移除必需模型、追加无关视图、使用短键或引用未声明场景。缺必需项时不发业务查询，声明无效时不加载场景。可选区块仍独立处理。未验实服页面版本和授权。

@@ -577,3 +577,16 @@ describe('node input declarations', () => {
     defaults.dispose()
   })
 })
+
+it.each(['initial','reload'])('never admits a call captured during %s assembly',async phase=>{
+  const runtime = new PageRuntime({tool:tool(),scenarioIds:['a'],loadScenario:async id=>data(id)})
+  try {
+    if (phase === 'reload') await runtime.load()
+    const loading = phase === 'reload' ? runtime.reload() : runtime.load()
+    const early = capturePageRuntimeCall(runtime)
+    expect(early()).toBe(false)
+    await loading
+    expect(capturePageRuntimeCall(runtime)()).toBe(true)
+    expect(early()).toBe(false)
+  } finally {runtime.dispose()}
+})

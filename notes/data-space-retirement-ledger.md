@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百一十批（03-03-03-02-04，1 批）。** [调用与返回](plan-tree/03-03-03-02-node-invocation.md#验收标准) main 上批三端回读 8c38f83eea3753def972cbbfa6d750995ad84b56。修复装载期间提前捕获的调用随后生效。改前 2 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、项目模型包 typecheck 和 test:run 376 例通过。两次 pnpm exec 传递文件列表未收集，改用仓内 Vitest 逐文件传参，37 文件 317 例通过。verify:cross-layer 82 和 4 例分别已计入两组。未跑全仓全量与实服，不改分母。接续 03-03-03-03 验证实际使用。
+
 **2026-12-16 第六百零九批（03-03-03-02-03，1 批）。** [绑定本次输入](plan-tree/03-03-03-02-node-invocation.md#验收标准) main 上批三端回读 d33c94ae4a37d7e97d65b3daf5b60aaebe81ebb0。补齐其他已装配视图的节点输入复核。改前 5 例复现、1 例对照通过，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、原生消费 26 文件 586 例通过。verify:cross-layer 模型 80 和原生页面 29 例通过，后者与 586 重叠。未跑全仓全量与实服，不改分母。接续 03-03-03-02-04 调用与返回。
 
 **2026-12-16 第六百零八批（03-03-03-02-02，1 批）。** [核对页面声明](plan-tree/03-03-03-02-node-invocation.md#验收标准) main 上批三端回读 12ab03c4e145dddb6b4fd2ffe14bb3ba260e1ba1。固定本次原生页面装配声明。改前 5 例复现，改前后 typecheck、改动文件 ESLint、page-thin、pages-config、arch、file-size、ai-codegen、页面及消费方 25 文件 569 例通过，另核小程序 1 文件 11 例通过。未跑全仓全量与实服，不改分母。接续 03-03-03-02-03 绑定本次输入。

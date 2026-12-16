@@ -138,9 +138,10 @@ export async function runProjectPlanningAiSession(
     scope: command.scopeNodeIds !== undefined ? 'explicit' : command.includeEmptyRequirement ? 'all' : 'material',
     root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
-    nodes: new Map(input.blueprintNodes.map(node => [node.nodeId, {
-      ...node, parentNodeId: project.findNodeById(node.nodeId)?.toNodeData().parentNodeId,
-    }])),
+    nodes: new Map(input.blueprintNodes.map(node => {
+      const original = project.findNodeById(node.nodeId)
+      return [node.nodeId, {...node, parentNodeId: original?.pid, capabilityName: original?.name}]
+    })),
   }
   const session = { aborted: false }
   const requestId = crypto.randomUUID()
@@ -353,7 +354,7 @@ type PlanningNodeSnapshot = Readonly<{
   scope: 'explicit' | 'all' | 'material'
   root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
   projectId: string
-  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & { readonly parentNodeId: string | undefined }>
+  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined}>>
 }>
 
 /** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
@@ -400,7 +401,7 @@ function matchesPlanningNodes(
       const expectedName = fields?.['name']
       const expectedMemo = fields?.['memo']
       const titleChanged = expectedName === undefined
-        ? input.title !== (node.navigation?.title ?? node.capability.name)
+        ? input.capabilityName !== node.capability.name || input.title !== (node.navigation?.title ?? node.capability.name)
         : expectedName !== node.capability.name
       const requirement = typeof expectedMemo === 'string' ? expectedMemo.trim() : input.requirement
       if (input.kind !== node.kind || titleChanged ||

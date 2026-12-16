@@ -887,23 +887,30 @@ describe('runProjectPlanningAiSession', () => {
     expect(hosts[0]).not.toBe(hosts[1])
   })
 
-  it.each(['补需求', '补附件', '新增空节点', '仅选订单', '空白无材料'])('策划期间材料入选范围变化：%s', async mode => {
+  it.each(['补需求', '补附件', '新增空节点', '仅选订单', '空白无材料', '能力改名', '仅排序变化'])('策划期间材料入选范围变化：%s', async mode => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
     const leaf = {nodeId: 'dispatch', parentNodeId: tree.nodeId, projectId: 'demo', kind: 'page' as const,
       capability: {name: '分派'}, source: {}}
-    let current = {...tree, children: mode === '新增空节点' ? tree.children : [...tree.children, leaf]}
+    const sameTitle = mode === '能力改名' || mode === '仅排序变化'
+    const navigation = {title: '工单中心', order: 1, publishInMenu: true, showChildren: true, beginGroup: false}
+    const selected = tree.children.map(node => ({...node, navigation}))
+    let current = {...tree, children: sameTitle ? selected : mode === '新增空节点' ? tree.children : [...tree.children, leaf]}
     const owner = {projectId: 'demo', hasTreeProjection: true, dirty: false, treeProjection: () => current}
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
       const description = mode === '补需求' || mode === '仅选订单' ? '按工单分派' : ' '
       const source = mode === '补附件' ? {planningAttachmentRef: 'dispatch.docx'} : {}
-      current = {...tree, children: [...tree.children, {...leaf, capability: {...leaf.capability, description}, source}]}
+      current = {...tree, children: sameTitle ? selected.map(node => mode === '能力改名'
+        ? {...node, capability: {...node.capability, name: '分派'}}
+        : {...node, navigation: {...navigation, order: 2}})
+        : [...tree.children, {...leaf, capability: {...leaf.capability, description}, source}]}
       return createRunResult()
     })
     const run = runProjectPlanningAiSession({editor, blueprintDataView: owner as never,
-      includeEmptyRequirement: mode === '新增空节点', ...(mode === '仅选订单' ? {scopeNodeIds: ['orders']} : {})})
-    if (mode === '仅选订单' || mode === '空白无材料') {
+      includeEmptyRequirement: mode === '新增空节点', ...(sameTitle || mode === '仅选订单' ? {scopeNodeIds: ['orders']} : {})})
+    if (mode === '仅排序变化') expect((await run).input.blueprintNodes[0]?.title).toBe('工单中心')
+    else if (mode === '仅选订单' || mode === '空白无材料') {
       expect((await run).input.blueprintNodes.map(node => node.nodeId)).not.toContain('dispatch')
     } else await expect(run).rejects.toThrow('策划输入已过期')
   })

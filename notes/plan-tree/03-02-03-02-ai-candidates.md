@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+第七百八十七批（03-02-03-02-09）。[策划工具会话](../../src/services/project-planning/project-planning-ai-runner.ts#L452)仅在本次适配器运行期间接收新工具和人工决定。审批返回时再次检查本轮是否仍然有效，原命令确认继续按原材料和工作区核对。[同应用下一轮](../../tests/app/services/project-planning-ai-runner.test.ts#L939)覆盖正常结束、取消、异步拒绝和同步抛错。旧工具、迟到审批和新写入均被拦截，新轮工具可用，蓝图修订未变。仅核本地运行期，未证明实服权限。
+
 第七百八十六批（03-02-03-02-08）。[运行时移交](../../src/platform-adapters/application-access/lowcode-navigation.ts#L214)要求含固定场景参数的入口有原节点调用证明。旧清单缺失证明时拒绝装载，需按当前蓝图重新发布。无固定入参沿用原判定。[同一工单应用在两个企业](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L305)各用两个获准节点引用同一页面，固定参数含 false 和 0。无证明、另一节点借用原清单均未读取三文件，原节点凭匹配证明可读取。仅核本地导航回执，企业正式启用及实际数据范围仍待实服验证。
 
 第七百八十五批（03-02-03-02-07）。[原场景结算](../../src/services/project/scenario-definition-save-receipt.ts#L102)核对办理范围和批次后，[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L164)按视图保留原选择键、状态及确认数量，独立于文件回执和后续草稿。[回执丢失后续核](../../tests/app/services/page-design-inline-delivery.test.ts#L686)同批次不重发，原待核记录保持不变。新编辑留待独立显式保存。[部分确认](../../tests/app/services/page-design-inline-delivery.test.ts#L810)同时保留已确认布局与零确认的视图定义，不能由选择顺序推断已写行。仅验证本地数据集和夹具，未证明实服逐行回读。

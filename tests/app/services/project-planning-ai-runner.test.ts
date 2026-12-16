@@ -935,3 +935,44 @@ function checkReviewMaterial(item: Parameters<NonNullable<ProjectPlanningAiRunCo
   expect(definitionSource.sha256).toBe('planning-original')
   expect(item.candidateId).not.toBe('replaced')
 }
+
+it.each(['completed','aborted','rejected','thrown'])('closes planning tool and review callbacks after adapter %s', async mode => {
+  const editor = createEditor()
+  const revision = editor.project.revision
+  const change = {projectId:'demo',rootNodeId:editor.project.blueprintTree.nodeId,commands:[]}
+  let approve = () => {}
+  const review = vi.fn(() => new Promise<boolean>(resolve => { approve = () => resolve(true) }))
+  let late: Promise<boolean> | undefined
+  const active = () => mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
+  const adapter: AiRunAdapterState = {
+    isRunning: () => false, abort: vi.fn(), snapshot: emptyAiRunSnapshot, subscribe: () => () => {},
+    run: () => {
+      active()?.assertPlanningInput?.('tool')
+      late = active()?.reviewBlueprintChanges?.(change)
+      if (mode === 'thrown') throw Error('adapter failed')
+      if (mode === 'rejected') return Promise.reject(Error('adapter failed'))
+      return Promise.resolve(mode === 'aborted' ? 'aborted' : 'completed')
+    },
+  }
+  try {
+    const run = runProjectPlanningAiSession({editor,adapter,reviewBlueprintChanges:review})
+    if (mode === 'completed') await run
+    else await expect(run).rejects.toThrow(mode === 'aborted' ? '已取消' : 'adapter failed')
+    const prior = active()
+    expect(review).toHaveBeenCalledOnce()
+    await runProjectPlanningAiSession({editor,adapter:{...adapter,run:async () => {
+      active()?.assertPlanningInput?.('tool')
+      approve()
+      expect(await late).toBe(false)
+      for (const phase of ['tool','start','stage'] as const) {
+        expect(() => prior?.assertPlanningInput?.(phase)).toThrow('策划工具会话已结束')
+      }
+      expect(() => prior?.assertPlanningInput?.('confirmed')).not.toThrow()
+      expect(() => prior?.tryBeginDataViewBlueprintWrite?.('demo',change.commands)).toThrow('策划工具会话已结束')
+      expect(await prior?.reviewBlueprintChanges?.(change)).toBe(false)
+      return 'completed'
+    }}})
+    expect(review).toHaveBeenCalledOnce()
+    expect(editor.project.revision).toBe(revision)
+  } finally { approve(); editor.dispose() }
+})

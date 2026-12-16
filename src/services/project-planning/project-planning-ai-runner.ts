@@ -27,7 +27,7 @@ import {
   cloneFrozenPlanningValue, createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
   synchronizeProjectPlanningTreeFromDataView,
-  type PlanningReadback,
+  type PlanningReadback, type ProjectPlanningAgentWorkflowBindingOptions,
   type ReviewBlueprintChanges,
   type ProjectPlanningAgentInput,
   type ResolveScopedProjectPlanningRunInputOptions,
@@ -143,13 +143,13 @@ export async function runProjectPlanningAiSession(
       return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
     })),
   }
-  const session = { aborted: false }
+  const session = new PlanningToolSession()
   const requestId = crypto.randomUUID()
   const accepted = new WeakMap<PlanningReview['commands'], string>()
   const commandState: { started: boolean; candidateId?: string } = { started: false }
   const origin = () => ({requestId, ...(commandState.candidateId ? {candidateId: commandState.candidateId} : {})})
   let deliveryConflict: Error | undefined
-  const assertPlanningInput = (phase: 'start' | 'stage' | 'confirmed' | 'tool', readback?: PlanningReadback): void => {
+  const assertPlanningInput: PlanningInputCheck = (phase, readback) => {
     if (deliveryConflict) throw deliveryConflict
     if (session.aborted && phase !== 'confirmed') throw new Error('项目策划已取消，禁止发起新的蓝图变更')
     // 原命令确认后查询及蓝图修订已更新，后续状态工具仍须核对原会话。
@@ -185,16 +185,16 @@ export async function runProjectPlanningAiSession(
   let dataViewRepeatedWriteRejected = false
   const {host: projectPlanningHost, source} = await activateProjectPlanningAgentWorkflow({
     host: aiAgentHost, planningInput,
-    assertPlanningInput,
-    reviewBlueprintChanges: async change => {
+    assertPlanningInput: session.guard(assertPlanningInput),
+    reviewBlueprintChanges: session.review(async change => {
       const candidateId = crypto.randomUUID()
       const decision = await command.reviewBlueprintChanges?.(Object.freeze({
         ...change, requestId, candidateId, definitionSource, planningInput, userMessage,
       }))
-      if (decision !== true) return false
+      if (decision !== true || !session.active) return false
       accepted.set(change.commands, candidateId)
       return true
-    },
+    }),
     ...(command.scopeNodeIds === undefined ? {} : { scopedPlanning: createScopedPlanningFacade(editor.project, input) }),
     getProjectPlanningEditor: (context) => {
       if (context.moduleInstanceId !== projectId) {
@@ -217,7 +217,7 @@ export async function runProjectPlanningAiSession(
     tryBeginDataViewBlueprintWrite: (writeProjectId, commands) => {
       if (writeProjectId !== projectId) throw new Error('项目策划 DataView 写入命令项目身份不匹配')
       if (commandState.started) return false
-      assertPlanningInput('stage')
+      session.guard(assertPlanningInput)('stage')
       const candidateId = accepted.get(commands)
       if (candidateId === undefined) throw new Error('本次蓝图命令缺少对应的人工采纳决定')
       accepted.delete(commands)
@@ -246,7 +246,7 @@ export async function runProjectPlanningAiSession(
   assertPlanningInput('start')
   let sawToolCall = false
   const adapter = command.adapter ?? createAiRunAdapter()
-  const outcome = await adapter.run({
+  const outcome = await session.run(() => adapter.run({
     host: projectPlanningHost,
     alias: PROJECT_PLANNING_MODULE_ID,
     runId: requestId,
@@ -265,7 +265,7 @@ export async function runProjectPlanningAiSession(
       },
     }),
     userMessage,
-  }).catch((cause: unknown) => ({cause}))
+  })).catch((cause: unknown) => ({cause}))
 
   // 即使脚本捕获异常，宿主仍须报告原命令已保存、工作区未同步。
   if (deliveryConflict) throw deliveryConflict
@@ -447,3 +447,28 @@ function untilBlueprintChange(project: ProjectBlueprint, matches: NonNullable<Pr
   })
   return (current: ProjectBlueprint, nodeId: string) => state === 'confirmed' && matches(current, nodeId)
 }
+
+/** 仅适配器运行期间接收新工具和审批。已派发命令的确认仍按原批次独立办理。 */
+class PlanningToolSession {
+  aborted = false
+  private running = false
+  get active() { return this.running && !this.aborted }
+
+  async run<T>(invoke: () => Promise<T>): Promise<T> {
+    this.running = true
+    try { return await invoke() } finally { this.running = false }
+  }
+
+  guard(check: PlanningInputCheck): PlanningInputCheck {
+    return (phase, readback) => {
+      if (!this.running && phase !== 'confirmed') throw Error('策划工具会话已结束')
+      check(phase, readback)
+    }
+  }
+
+  review(invoke: ReviewBlueprintChanges): ReviewBlueprintChanges {
+    return async change => this.active && await invoke(change)
+  }
+}
+
+type PlanningInputCheck = NonNullable<ProjectPlanningAgentWorkflowBindingOptions['assertPlanningInput']>

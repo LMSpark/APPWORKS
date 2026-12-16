@@ -167,7 +167,7 @@ it.each(['revoke','purpose','fields','expiry','release','units','unchanged'])('�
   effectiveAt:'2026-11-01T00:00:00Z',knownAt:'2026-11-02T00:00:00Z',uses:[use],assertCurrent}
  const version={...await prepareResourceUseDecision(request,source),versionId:'V1'}
  const evidence={versions:[version],assertCurrent}
- const input={...request,...use,useAt:source.knownAt,knownAt:source.knownAt}
+ const input={...request,...use,fieldIds:[...use.fieldIds],useAt:source.knownAt,knownAt:source.knownAt}
  const decision={enterpriseId:'R',projectId:'P',resourceVersionId:'V',allocationRef:'ALLOC',intent:'ASSIGN' as const,
   start:source.effectiveAt,end:use.expiresAt,effectiveAt:source.effectiveAt,knownAt:source.knownAt,units:1,assertCurrent}
  const allocation={start:source.knownAt,end:use.expiresAt,units:1,decision,assertCurrent}
@@ -194,4 +194,26 @@ it.each(['revoke','purpose','fields','expiry','release','units','unchanged'])('�
   expect.soft(result.assertCurrent).toThrow(/RESOURCE_USE_/)
   expect(checkApplicableResourceUse(input,evidence,allocation).allowed).toBe(false)
  }
+})
+
+it.each(['key','fields','recipient','reorder','pending'])('登记摘要只适用于原请求与原用途 %s',async mode=>{
+ const request={sourceEnterpriseId:'S',recipientEnterpriseId:'R',projectId:'P',applicationRef:'A',
+  resourceVersionId:'V',decisionChainId:'C',requestKey:'Q',decisionRef:'D',expectedVersion:null,intent:'ALLOW' as const}
+ const use={purposeId:'BID',recipientId:'U',fieldIds:['TITLE','ID'],expiresAt:'2027-01-01T00:00:00Z'}
+ const source={...request,decisionEnterpriseId:'S',decisionMakerId:'M',authorityRef:'AUTH',
+  effectiveAt:'2026-11-01T00:00:00Z',knownAt:'2026-11-02T00:00:00Z',uses:[use],assertCurrent(){}}
+ const pending=prepareResourceUseDecision(request,source)
+ if(mode==='pending'){
+  use.fieldIds.push('COST')
+  await expect(pending).rejects.toThrow('RESOURCE_USE_DECISION_SCOPE')
+  return
+ }
+ const prepared=await pending
+ if(mode==='key')request.requestKey='Q2'
+ if(mode==='fields')use.fieldIds.push('COST')
+ if(mode==='recipient')use.recipientId='OTHER'
+ if(mode==='reorder'){
+  use.fieldIds.reverse()
+  expect(prepared.assertCurrent).not.toThrow()
+ }else expect(prepared.assertCurrent).toThrow('RESOURCE_USE_DECISION_SCOPE')
 })

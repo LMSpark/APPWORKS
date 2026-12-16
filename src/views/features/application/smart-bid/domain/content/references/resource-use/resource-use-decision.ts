@@ -58,9 +58,15 @@ export function buildResourceUseRecord(request:DecisionRequest,source:Omit<Decis
 export async function prepareResourceUseDecision(request:DecisionRequest,source:Decision){
  source.assertCurrent()
  const record=buildResourceUseRecord(request,source)
+ const original=canonicalSnapshotValue(record)
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  if(canonicalSnapshotValue(buildResourceUseRecord(request,source))!==original)
+   throw Error('RESOURCE_USE_DECISION_SCOPE')
+ }
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.resource-use-decision/1',record]))
- source.assertCurrent()
- return Object.freeze({record,requestDigest,assertCurrent:()=>source.assertCurrent()})
+ assertCurrent()
+ return Object.freeze({record,requestDigest,assertCurrent})
 }
 
 type Prepared=Awaited<ReturnType<typeof prepareResourceUseDecision>>

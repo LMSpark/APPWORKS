@@ -370,7 +370,8 @@ function collectFromSchema(
 }
 
 async function defaultFetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url)
+  // 清单和分片可以原址发布，重新读取时要求浏览器先验证缓存版本。
+  const response = await fetch(url, {cache: 'no-cache'})
   if (!response.ok) {
     throw new Error(`Failed to load DTS class-model JSON: ${url} ${String(response.status)}`)
   }

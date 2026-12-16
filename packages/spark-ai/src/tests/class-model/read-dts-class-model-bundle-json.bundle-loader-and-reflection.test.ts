@@ -2,12 +2,12 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, relative, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { DTS_CLASS_MODEL_BUNDLE_VERSION, DTS_FILE_PROJECTION_VERSION } from '../../class-model/class-model/bundle/dts-bundle-types'
 import { buildDtsClassModelBundle } from '../../class-model/class-model/bundle/build-dts-class-model-bundle'
 import { DtsClassModelBundleLoader } from '../../class-model/class-model/bundle/dts-class-model-bundle-loader'
 import { projectDtsFileProjection } from '../../class-model/class-model/declaration/project-from-declarations'
-import { createDtsBundleClassModelKnowledgeProvider } from '../../class-model/knowledge'
+import { createDtsBundleClassModelKnowledgeProvider, createClassModelKnowledgeWorkerApi } from '../../class-model/knowledge'
 import { readDtsClassModelBundleManifest, readDtsFileProjectionDocument } from '../../class-model/class-model/bundle/read-dts-class-model-bundle-json'
 import { removedReturnTypeField, removedReturnTypeRefsField, removedReturnTextField, bundleSourcePath, expectClassModel, expectTypeAliasModel } from './read-dts-class-model-bundle-json.fixtures'
 
@@ -370,7 +370,7 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
-  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry'])('isolates refreshed component consumers across %s', async mode => {
+  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry', 'browser-cache'])('isolates refreshed component consumers across %s', async mode => {
     const tempRoot = resolve(tmpdir(), `spark-component-refresh-${String(process.pid)}-${mode}`)
     const path = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts')
     const build = (version: string) => {
@@ -388,6 +388,32 @@ describe('readDtsClassModelBundleJson', () => {
     try {
       const old = build('previous')
       const current = build('current')
+      if (mode === 'browser-cache') {
+        const manifestUrl = 'https://example.test/catalog/manifest.json'
+        const worker = createClassModelKnowledgeWorkerApi()
+        const loader = new DtsClassModelBundleLoader({manifestUrl})
+        let published = old
+        const fetchJson = vi.fn(async (url: string, options?: RequestInit) => {
+          const bundle = options?.cache === 'no-cache' ? published : old
+          const document = url === manifestUrl ? bundle.manifest : bundle.shard
+          return {ok: true, json: async () => document}
+        })
+        vi.stubGlobal('fetch', fetchJson)
+        try {
+          const kind = 'RTextProps'
+          await worker.init({dtsClassModelManifestUrl: manifestUrl, rootClassName: kind})
+          expect(await worker.modelGuide({kind})).toContain('previous')
+          expect((await loader.ensureClassName(kind)).jsdoc).toContain('previous')
+          published = current
+          await worker.refresh()
+          await loader.reload()
+          expect(await worker.modelGuide({kind})).toContain('current')
+          expect((await loader.ensureClassName(kind)).jsdoc).toContain('current')
+          expect(fetchJson).toHaveBeenCalledTimes(8)
+          expect(fetchJson.mock.calls.every(([, options]) => options?.cache === 'no-cache')).toBe(true)
+        } finally {vi.unstubAllGlobals()}
+        return
+      }
       let release = () => {}
       let started = () => {}
       const pending = new Promise<void>(resolve => { release = resolve })

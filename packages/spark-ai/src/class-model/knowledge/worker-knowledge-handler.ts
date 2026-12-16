@@ -32,16 +32,12 @@ export type CreateClassModelKnowledgeWorkerApiOptions = Readonly<{
 export function createClassModelKnowledgeWorkerApi(
   options: CreateClassModelKnowledgeWorkerApiOptions = {},
 ): ClassModelKnowledgeWorkerApi {
-  const fetchJson = options.fetchJson ?? defaultFetchJson
+
   let statePromise: Promise<ClassModelKnowledgeWorkerState> | undefined
 
   return {
     async init(input) {
-      statePromise = createWorkerStateFromInitInput(input, {
-        fetchJson,
-        ...(options.refreshBundle === undefined ? {} : { refreshBundle: options.refreshBundle }),
-        ...(options.refreshPolicy === undefined ? {} : { refreshPolicy: options.refreshPolicy }),
-      })
+      statePromise = createWorkerStateFromInitInput(input, options)
       await statePromise
       return { initialized: true }
     },
@@ -97,11 +93,7 @@ class ClassModelKnowledgeWorkerState {
 
 async function createWorkerStateFromInitInput(
   input: ClassModelKnowledgeWorkerInitInput,
-  options: Readonly<{
-    fetchJson: (url: string) => Promise<unknown>
-    refreshBundle?: DtsBundleClassModelKnowledgeRefreshFunction
-    refreshPolicy?: DtsBundleClassModelKnowledgeRefreshPolicy
-  }>,
+  options: CreateClassModelKnowledgeWorkerApiOptions,
 ): Promise<ClassModelKnowledgeWorkerState> {
   if (input.dtsClassModelManifestUrl.length === 0) {
     throw new Error('DTS class-model worker init requires dtsClassModelManifestUrl.')
@@ -112,7 +104,7 @@ async function createWorkerStateFromInitInput(
   const provider = createDtsBundleClassModelKnowledgeProvider({
     dtsClassModelManifestUrl: input.dtsClassModelManifestUrl,
     rootClassName: input.rootClassName,
-    fetchJson: options.fetchJson,
+    ...(options.fetchJson === undefined ? {} : { fetchJson: options.fetchJson }),
     ...(options.refreshBundle === undefined ? {} : { refreshBundle: options.refreshBundle }),
     ...(options.refreshPolicy === undefined ? {} : { refreshPolicy: options.refreshPolicy }),
   })
@@ -120,12 +112,4 @@ async function createWorkerStateFromInitInput(
   return new ClassModelKnowledgeWorkerState({
     baseProvider: provider,
   })
-}
-
-async function defaultFetchJson(url: string): Promise<unknown> {
-  const response = await fetch(url)
-  if (!response.ok) {
-    throw new Error(`Failed to load DtsTypeDeclarationModel knowledge JSON: ${url} ${String(response.status)}`)
-  }
-  return response.json()
 }

@@ -4,6 +4,7 @@
  */
 import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {mergeTenderFollowupNoticeReads,projectTenderFollowupNotices} from '@/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice'
+import {parseDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
 
@@ -33,9 +34,7 @@ function valid(view:DataView){
 }
 
 function instant(value:string){
- const time=Date.parse(value)
- if(!Number.isFinite(time)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('TENDER_FOLLOWUP_READ_TIME')
- return time
+ return parseDecisionTime(value,'TENDER_FOLLOWUP_READ_TIME')
 }
 
 /** 只归并截至查询时点已经获知的读取证据，并在使用前复核原视图身份。 */

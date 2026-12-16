@@ -1,6 +1,7 @@
 /** @module app:views/features/application/smart-bid/followup/tender-addendum-reader
  * 职责：动作14回读本标段本轮次的正式变动及新旧原件位置，供动作23继续取证。
  */
+import {readDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
  from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
@@ -46,7 +47,7 @@ export async function readTenderAddendum(host:Parameters<typeof readOriginalRegi
  const {issuerRef,publicationRef,applicableScopeRef,effectiveAt,changes}=read.row
  assertCurrent()
  if(!identity(issuerRef)||!identity(publicationRef)||!identity(applicableScopeRef)||!identity(effectiveAt)
-  ||!Number.isFinite(Date.parse(effectiveAt)))throw Error(error)
+  ||readDecisionTime(effectiveAt)===undefined)throw Error(error)
  const items:Array<ReturnType<typeof change>>=[],ids=new Set<string>()
  visitSnapshotReferences(changes,value=>{
   const item=change(value)

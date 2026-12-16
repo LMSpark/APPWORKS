@@ -171,6 +171,25 @@ it('reads the original addendum locations for the current project, lot and round
   const impactQuery={revisionId:'ORIGINAL',previousFrozenBaselineId:'OLD',addendumId:'A',
    runId:'RUN',attemptRef:'ATTEMPT',requestKey:'REQUEST'}
   expect(impactQuery.addendumId).toBe('A')
+  readDeadline.mockClear()
+  const refresh=vi.spyOn(view,'requestRefresh')
+  for(const invalid of ['2026-02-30T08:00:00+08:00','2026-11-18T08:00:00']){
+   refresh.mockClear()
+   await expect.soft(page.invoke('tender.followup.traceOutboundBatches',{knownAt:invalid,addendumId:'A'},signal))
+    .rejects.toThrow('TENDER_FOLLOWUP_PAGE_REQUEST')
+   expect.soft(refresh).not.toHaveBeenCalled()
+   row.effectiveAt=invalid
+   await expect.soft(page.invoke('tender.followup.readAddendum',{addendumId:'A'},signal)).rejects.toThrow('TENDER_ADDENDUM_EVIDENCE')
+  }
+  expect.soft(readDeadline).not.toHaveBeenCalled()
+  row.effectiveAt=knownAt
+  for(const field of ['knownAt','cutoffAt'] as const){
+   readDeadline.mockResolvedValueOnce({...deadline,[field]:'2026-02-30T00:00:00Z'})
+   await expect(page.invoke('tender.followup.traceOutboundBatches',{knownAt,addendumId:'A'},signal))
+    .rejects.toThrow('TENDER_FOLLOWUP_DEADLINE_SCOPE')
+  }
+  row.effectiveAt='2024-02-29T00:01:00+08:00'
+  await expect(page.invoke('tender.followup.readAddendum',{addendumId:'A'},signal)).resolves.toMatchObject({effectiveAt:row.effectiveAt})
 }finally{ds.destroy()}
 })
 
@@ -233,6 +252,9 @@ it('retains a formal notice and deadline while the historical package and scope 
     data:{Count:2,Items:[row,future].map(item=>({...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))}}}),
   })})
   const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@TenderFollowup@officialNotices'?view:undefined},assertCurrent}
+  const refresh=vi.spyOn(view,'refresh')
+  await expect.soft(readRegisteredTenderFollowupNotices(host,scope,'2026-02-30T11:00:00Z')).rejects.toThrow('TENDER_FOLLOWUP_READ_TIME')
+  expect.soft(refresh).not.toHaveBeenCalled()
   const earlier=await readRegisteredTenderFollowupNotices(host,scope,line.knownAt)
   expect(earlier.items).toMatchObject([{event:{noticeId:'NOTICE',replyDueAt:line.replyDueAt},origins:[{sourceRef:line.sourceRef}]}])
   expect(view.queryContext).toMatchObject(scope)

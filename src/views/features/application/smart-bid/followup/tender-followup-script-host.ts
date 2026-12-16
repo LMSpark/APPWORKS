@@ -5,6 +5,7 @@
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {parseDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredTenderFollowupNotices} from './tender-followup-notice-reader'
 import {readTenderChangeChapterPins} from './tender-change-chapter-reader'
@@ -86,18 +87,17 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
   }
   if(name==='tender.followup.traceOutboundBatches'){
    const {addendumId,knownAt}=input
-   if(Object.keys(input).length!==2||!identity(addendumId)||!identity(knownAt)||
-    !Number.isFinite(Date.parse(knownAt))||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(knownAt))
-    throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
+   if(Object.keys(input).length!==2||!identity(addendumId)||!identity(knownAt))throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
+   const known=parseDecisionTime(knownAt,'TENDER_FOLLOWUP_PAGE_REQUEST')
    const addendum=await readTenderAddendum({...host,runtime,assertCurrent},{projectId,lotId:scope.lotId,roundId:scope.roundId,id:addendumId})
    if(addendum.state!=='REGISTERED')return addendum
    const delivery=await readDeadline?.(Object.freeze({...scope,projectId,knownAt}),signal)
    addendum.assertCurrent()
    if(!delivery)return Object.freeze({state:'UNKNOWN' as const,assertCurrent:addendum.assertCurrent})
    const {lotId,subjectId}=delivery.scope
-   const known=Date.parse(knownAt),bounds=[Date.parse(delivery.knownAt),Date.parse(delivery.cutoffAt)]
+   const bounds=[delivery.knownAt,delivery.cutoffAt].map(value=>parseDecisionTime(value,'TENDER_FOLLOWUP_DEADLINE_SCOPE'))
    if(delivery.scope.projectId!==projectId||lotId!==scope.lotId||subjectId!==scope.subjectId||delivery.roundId!==scope.roundId||
-    bounds.some(bound=>!Number.isFinite(bound)||bound>known))throw Error('TENDER_FOLLOWUP_DEADLINE_SCOPE')
+    bounds.some(bound=>bound>known))throw Error('TENDER_FOLLOWUP_DEADLINE_SCOPE')
    const assertBatches=()=>{addendum.assertCurrent();delivery.assertCurrent()}
    assertBatches()
    const evidence=delivery.evidence.map(item=>Object.freeze({
@@ -163,8 +163,8 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
    const delivery=await readDeadline(Object.freeze({...scope,projectId:host.projectId,knownAt}),signal)
    timeline.assertCurrent()
    if(delivery===null)return timeline
-   const known=Date.parse(knownAt),deliveryKnown=Date.parse(delivery.knownAt),cutoff=Date.parse(delivery.cutoffAt)
-   if(!Number.isFinite(deliveryKnown)||!Number.isFinite(cutoff)||deliveryKnown>known||cutoff>known)
+   const known=parseDecisionTime(knownAt,'TENDER_FOLLOWUP_READ_TIME')
+   if([delivery.knownAt,delivery.cutoffAt].some(value=>parseDecisionTime(value,'TENDER_FOLLOWUP_DEADLINE_SCOPE')>known))
     throw Error('TENDER_FOLLOWUP_DEADLINE_SCOPE')
    const items=timeline.items.map(item=>{
     const match=matchFollowupNoticeToDeadlinePackage({record:item.event,assertCurrent:timeline.assertCurrent},delivery)

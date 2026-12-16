@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-16 第 762 批（01-04-01-02）。[流程监控入口](../../src/views/features/system/flow-monitor/ui/flow-monitor-page.vue#L52)在原查询行上核可见的实例和模型键，拒绝首尾空白及非有限数字，不把裁剪后的键传给详情或办理页。[四个挂载反例](../../tests/runtime/application/flow-monitor/flow-monitor-page.test.ts#L46)先核第二行原值再点击，均停留在监控页，零跳转、零保存。旧链接的单值别名及空白兼容仍按原路由合同处理。独立日志查询仍待平台服务方提供正式入口、本人可查范围、分页和追踪合同，按原实例复验缺页及跨应用隔离。
+
 2026-12-16 第 761 批（01-04-01-01）。[恢复与撤销](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L54)要求范围和业务键非空、文本无首尾空白、数值有限，拒绝裁剪后匹配。恢复按钮也先核当前应用、数据库及表。[原行变化](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L731)及[模拟查询直接返回异常键](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L757)时禁用对应操作，不确认、不派发。数字零仍能撤销一次。登记确认与原用户重开业务对象分开验，本批未验证实服结果。
 
 2026-12-15 第 559 批（01-04-01-03，本地）。[授权列表刷新期间](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-list-refresh.ts#L10)暂停该视图旧行办理，失败后保留提示，原列表重新取得有效查询结果后按当前行权限恢复。[取消和审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)模拟首次刷新失败、再次读取成功，各只写一次。实服跨会话结果待验。

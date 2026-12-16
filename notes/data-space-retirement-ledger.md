@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百六十二批（01-04-01-02，1 批）。** [流程监控与日志查询](plan-tree/01-04-01-operations.md#验收标准) main 从三端一致的 b3e6d7ef5b988c7f5ab6338a6b054a0d86456502 接续。改前四例按裁剪后的键误跳转，修后监控、详情及路由 7 文件 81/81，办理 27 文件 160/160，改前后 typecheck、定向 ESLint、verify:arch、verify:page-thin、verify:file-size 通过。独立日志 G-12 未签收，未改分母，未跑阶段全量或实服。接续 01-04-01-03 中断接续和反馈。
+
 **2026-12-16 第七百六十一批（01-04-01-01，1 批）。** [问题、缓存与业务恢复](plan-tree/01-04-01-operations.md#验收标准) main 从三端一致的 c1f4ff74507eec5f312ce4d551e7c3b4fb3afd69 接续。改前五例原行变化后仍显示可办，原查询保护已阻止写入。改后补直接查询异常与数字零对照，恢复和缓存 6 文件 93/93，改前后 typecheck、定向 ESLint、verify:arch、verify:page-thin、verify:file-size 通过。未改分母，未跑阶段全量或实服。接续 01-04-01-02 流程监控与日志查询。
 
 **2026-12-16 第七百六十批（01-03-02-04，1 批）。** [变更与退役](plan-tree/01-03-02-capability-adoption.md#验收标准) main 从三端一致的 1f0dba200c2e306aba451b5f52cac3e4827a76ba 接续。脚本对象漏列隐式组件，两例改前返回空，修后消费者清单 11/11。改前后 typecheck、显式纳入扫描脚本的 ESLint、verify:file-size 通过。r-filter 与 r-toolbar 的 --retire 各两次返回 2，有引用需核，未删除组件。未改分母，未跑阶段全量或实服。接续 01-04-01-01 问题、缓存与业务恢复。

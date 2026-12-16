@@ -55,10 +55,10 @@ function openRun(row: DataRow, detail: boolean): void {
     void pageService.showMessage('无法读取当前流程记录的正式身份，请重新查询', 'warning')
     return
   }
-  const wfid = textValue(row, 'rowid')
-  const flowid = textValue(row, 'WFMID')
+  const wfid = flowIdentityText(row, 'rowid')
+  const flowid = flowIdentityText(row, 'WFMID')
   if (!wfid || !flowid) {
-    void pageService.showMessage('流程记录缺少 wfid 或 flowid', 'warning')
+    void pageService.showMessage('流程实例或模型标识缺失或格式异常，请核对原记录', 'warning')
     return
   }
   try {
@@ -69,9 +69,11 @@ function openRun(row: DataRow, detail: boolean): void {
     void pageService.showMessage('当前流程记录已失效，请重新查询', 'warning')
   }
 }
-function textValue(row: DataRow, field: string): string {
+function flowIdentityText(row: DataRow, field: string): string {
   const value = row[field]
-  return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : ''
+  // 旧链接可规范化空白，正式查询键不能被改成另一条流程的标识。
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  return typeof value === 'string' && value.trim() === value ? value : ''
 }
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 

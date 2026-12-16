@@ -43,6 +43,10 @@ it.each([
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'retry'},
   {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'retry'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'host-retry'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'padded-instance'},
+  {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'padded-instance'},
+  {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'padded-model'},
+  {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'padded-model'},
 ])('checks original process identities for $label (hidden definition: $hidden, creator: $lookup)', async ({label, buildRoute, hidden, lookup}) => {
   const scene = 'E328FBBF518141973C575D612CD75151'
   const path = '/apps/APP/monitor'
@@ -66,10 +70,12 @@ it.each([
   const creatorId = exactCreator?.rowid ?? (lookup === 'no-creator' ? '' : lookup === 'blank-creator' ? '  '
     : lookup === 'unmapped-creator' ? 'UNMAPPED-CREATOR' : 'CREATOR-ON-PAGE')
   const secondCreatorId = lookup === 'retry' ? 'NEXT-CREATOR' : lookup === 'readable-subset' ? 'NO-READABLE-CREATOR' : creatorId
+  const instance = lookup === 'padded-instance' ? ' WF2' : 'WF2'
+  const modelId = lookup === 'padded-model' ? 'DEF2 ' : 'DEF2'
   http.records = {
     View_FlowObjList: [
       {rowid: 'WF1', WFMID: 'DEF1', TITLE: '第一条', CrtUserID: creatorId},
-      {rowid: 'WF2', WFMID: 'DEF2', TITLE: '第二条', CrtUserID: secondCreatorId},
+      {rowid: instance, WFMID: modelId, TITLE: '第二条', CrtUserID: secondCreatorId},
     ],
     Base_UserInfo: [
       {rowid:'UNRELATED-USER',UserName:'其他人员'},
@@ -261,10 +267,12 @@ it.each([
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['rowid'])).toEqual(['CREATOR-ON-PAGE'])
       expect(ds.getView('Base_UserInfo')?.rows.map(row=>row['ID'])).toEqual(['PERSON-1'])
     }
+    const invalidIdentity = lookup === 'padded-instance' || lookup === 'padded-model'
+    if (invalidIdentity) expect(ds.getView('View_FlowObjList')?.rows[1]).toMatchObject({rowid: instance, WFMID: modelId})
     const navigate = vi.spyOn(router, 'push')
     await buttons()[lookup==='retry'?0:1]!.trigger('click')
     await flushPromises()
-    if (hidden) {
+    if (hidden || invalidIdentity) {
       expect(navigate).not.toHaveBeenCalled()
       expect(router.currentRoute.value.path).toBe(path)
     } else {

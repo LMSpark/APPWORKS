@@ -300,7 +300,7 @@ async function loadNavigationDictionaryOptions():Promise<void>{
     if(view.loadingError)throw view.loadingError
   }
 }
-async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:string;customPath:string;fileName:ProjectBlueprintDomain.PageToolFileName;version:number;assertCurrent:()=>void}>):Promise<string|undefined>{
+async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:string;customPath:string;fileName:ProjectBlueprintDomain.PageToolFileName;version:number;assertCurrent:()=>void;assertVersion?:()=>void}>):Promise<string|undefined>{
   const workspace=ctx.currentEditor.value,scope=ctx.currentScopeKey()
   await loadBlueprintWorkspaceDataView()
   const page=workspace.project.findPageTool(input.pageId)
@@ -308,6 +308,7 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
     ||!page||workspace.project.getActivePage()!==page) {
     throw new Error('PAGE_TOOL_RESTORE_SCOPE: 活跃项目或页面 DataView 身份不匹配')
   }
+  const assertBeforeRestore=()=>{assertCurrent();input.assertVersion?.()}
   const assertCurrent=()=>{
     input.assertCurrent()
     if(ctx.currentEditor.value!==workspace||ctx.currentScopeKey()!==scope||ctx.projectId.value!==input.projectId
@@ -315,10 +316,10 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
       throw new Error('PAGE_TOOL_RESTORE_STALE: 工作区、页面或本地文件目标已改变')
     }
   }
-  assertCurrent()
+  assertBeforeRestore()
   ctx.assertPageFileSaveAllowed(input)
   const sourceView=await loadPageToolFileDataView({pageId:input.pageId,fileName:input.fileName})
-  assertCurrent()
+  assertBeforeRestore()
   const sourceRow=sourceView.currentRow
   if(!sourceRow)throw new Error('PAGE_TOOL_RESTORE_LOCAL_PENDING: 当前文件 DataView 没有目标行')
   const sourceId=sourceView.getPkKey(sourceRow)
@@ -335,20 +336,20 @@ async function restorePageToolVersion(input:Readonly<{projectId:string;pageId:st
   assertOriginalFile()
   const assertRead = sourceView.captureReadResult()
   const versions=await sourceView.listSourceVersions()
-  assertCurrent()
+  assertBeforeRestore()
   assertOriginalFile()
   assertRead()
   const versionedFileName=formatFileSnapshotName(input.version,input.fileName)
   if(!versions.some(item=>item.version===input.version&&item.label===versionedFileName))throw new Error('PAGE_TOOL_RESTORE_VERSION_MISSING: 目标版本不存在')
   const sourceText=await sourceView.previewSourceVersion(input.version)
-  assertCurrent()
+  assertBeforeRestore()
   if(typeof sourceText!=='string')throw new Error('PAGE_TOOL_RESTORE_VERSION_UNREADABLE: 目标版本不是有效文本')
   assertOriginalFile()
   assertRead()
   if(sourceText===baselineText)return undefined
   ctx.assertPageFileSaveAllowed(input)
   await sourceView.editRowById(sourceId,{text:sourceText})
-  assertCurrent()
+  assertBeforeRestore()
   if(sourceView.getEditingRow(sourceId)?.['text']!==sourceText) {
     throw new Error('PAGE_TOOL_RESTORE_LOCAL_PENDING: 历史正文暂存后已有其他修改')
   }

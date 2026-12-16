@@ -1362,4 +1362,31 @@ describe('DevState 页面文件闭环', () => {
       expect(view.hasEditingChanges(id)).toBe(true)
     }finally{scope.stop()}
   })
+  it('读取历史正文后版本目录失效不暂存也不上传', async () => {
+    const root=blueprintRoot([node('demo-node','Demo','cfg:demo','APP-A')],'APP-A')
+    mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try {
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value[0]!)
+      pageFiles.files.set('demo/rule.json','[]')
+      pageFiles.files.set('demo/script.js','working baseline')
+      pageFiles.files.set('demo/style.css','')
+      pageFiles.files.set('demo/4__script.js','restored text')
+      await ensureDevStateActivePageLoaded(state)
+      const view=await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
+      const read=view.previewSourceVersion.bind(view)
+      let stale=false
+      vi.spyOn(view,'previewSourceVersion').mockImplementation(async version=>{
+        const text=await read(version)
+        stale=true
+        return text
+      })
+      await expect(state.restorePageToolVersion({projectId:'APP-A',pageId:'demo',customPath:'APP-A/demo',fileName:'script.js',
+        version:4,assertCurrent:()=>{},assertVersion:()=>{if(stale)throw Error('原版本目录已失效')}})).rejects.toThrow('原版本目录已失效')
+      expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(pageFiles.files.get('demo/script.js')).toBe('working baseline')
+    } finally {scope.stop()}
+  })
 })

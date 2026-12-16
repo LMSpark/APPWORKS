@@ -345,8 +345,9 @@ async function restoreVersion(row: DataRow) {
   try {
     const view = runtime?.resolveView(versionViewKey)
     if (!runtime?.isLoaded || !view) throw new Error('正式工具版本 DataView 未装载')
-    view.captureReadRow(originalRow, ['versionKey', 'pageId', 'fileName', 'version', 'snapshotFileName'])()
-    const restoredText=await props.state.restorePageToolVersion({projectId,pageId,customPath,fileName,version,assertCurrent})
+    const assertVersion = view.captureReadRow(originalRow, ['versionKey', 'pageId', 'fileName', 'version', 'snapshotFileName'])
+    assertVersion()
+    const restoredText=await props.state.restorePageToolVersion({projectId,pageId,customPath,fileName,version,assertCurrent,assertVersion})
     assertCurrent()
     if(restoredText===undefined){
       props.state.addStatus(`工作文件 ${fileName} 已与快照 v${version} 一致，本轮未提交`,'info')

@@ -374,3 +374,26 @@ describe('DevFileEditor snapshot identity', () => {
     wrapper.unmount()
   })
 })
+
+it.each(['refresh', 'changed', 'current'])('恢复提交前复核点击时版本行 %s', async mode => {
+  const {state, wrapper, click, view} = setup()
+  const dispatch = vi.fn()
+  try {
+    await click('版本')
+    await flushPromises()
+    const original = view.rows[0]!
+    state.restorePageToolVersion.mockImplementationOnce(async (input: {assertCurrent():void; assertVersion?():void}) => {
+      if (mode === 'refresh') await view.refresh()
+      if (mode === 'changed') original['snapshotFileName'] = '3__script.js'
+      input.assertCurrent()
+      input.assertVersion?.()
+      dispatch()
+      return undefined
+    })
+    await click('恢复')
+    await flushPromises()
+    expect(state.restorePageToolVersion).toHaveBeenCalledOnce()
+    expect(dispatch).toHaveBeenCalledTimes(mode === 'current' ? 1 : 0)
+    if (mode !== 'current') expect(state.addStatus).toHaveBeenCalledWith(expect.stringContaining('DATA_VIEW_READ_ROW'), 'error')
+  } finally { wrapper.unmount() }
+})

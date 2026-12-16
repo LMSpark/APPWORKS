@@ -338,15 +338,23 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
      for(const item of attachments)item.assertCurrent()
     }})
    }
+   // 两段查询共用原定位。切换对象后，旧回执不能触发候选查询或交给新对象。
+   const fields=name==='content.submission.readReceipt'?['receiptRef']:['attemptRef','requestKey','requestDigest']
+   const values=fields.map(field=>input[field])
+   const readHost={...host,assertCurrent:()=>{
+    assertCurrent()
+    if(scope.projectId!==projectId||scope.scenarioId!==host.scenarioId||
+     fields.some((field,index)=>input[field]!==values[index]))throw Error('SUBMISSION_PAGE_STALE')
+   }}
    if(name==='content.submission.readReceipt'&&identity(input['receiptRef']))
-    return readRegisteredChannelReceiptPairing(host,input['receiptRef'],(original,receipt)=>
+    return readRegisteredChannelReceiptPairing(readHost,input['receiptRef'],(original,receipt)=>
      receipt.operationRef===null&&receipt.objectRef===null?Promise.resolve({attempts:[],assertCurrent}):
-      readRegisteredReceiptCandidates(host,original))
+      readRegisteredReceiptCandidates(readHost,original))
    if(name!=='content.submission.readOriginal')throw Error('SUBMISSION_PAGE_COMMAND_REQUIRED')
    const {attemptRef,requestKey,requestDigest}=input
    if(!identity(attemptRef)||!identity(requestKey)||!identity(requestDigest)||!/^[a-f0-9]{64}$/u.test(requestDigest))
     throw Error('SUBMISSION_PAGE_REQUEST_REQUIRED')
-   const original=await readRegisteredSubmissionRequest(host,{projectId,attemptRef,requestKey,requestDigest})
+   const original=await readRegisteredSubmissionRequest(readHost,{projectId,attemptRef,requestKey,requestDigest})
    original.assertCurrent()
    if(original.state==='UNKNOWN')return Object.freeze({status:'UNKNOWN' as const,registered:false,assertCurrent:original.assertCurrent})
    const {lotId,subjectId,channelId,combinedWithdrawalTarget}=original

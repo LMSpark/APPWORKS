@@ -115,3 +115,24 @@ it('withdraws a deadline finding when its time, receipt pairing or effect eviden
  expect.soft(proof.assertCurrent).toThrow('SUBMISSION_RECEIPT_EFFECT_STALE')
  expect(reconcileSubmissionReceiptEffects(input,source).items[0]?.state).toBe('PENDING_DELIVERY')
 })
+
+it('撤回被拒后保留所指原批次，不撤销原接收效力',()=>{
+ const scope={projectId:'P',lotId:'L',subjectId:'ORG',channelId:'PORTAL'}
+ const time='2026-11-18T09:00:00Z',assertCurrent=()=>{}
+ const read={...scope,eventRef:'EVENT',kind:'RECEIVED' as const,eventAt:time,knownAt:time,
+  operationRef:'OP',objectRef:'FILE',sourceRef:'CHANNEL'}
+ const original={...scope,attemptRef:'A',operationRef:'OP',objectRef:'FILE'}
+ const withdrawal={...original,attemptRef:'W',operationRef:'CANCEL',withdrawalTargetRef:'A'}
+ const attempts=[original,withdrawal]
+ const received=pairOriginalChannelReceipt(scope,[read],attempts)
+ const rejected={...read,eventRef:'REJECT',kind:'REJECTED' as const,operationRef:'CANCEL'}
+ const refused=pairOriginalChannelReceipt(scope,[rejected],attempts)
+ const ambiguous=pairOriginalChannelReceipt(scope,[{...rejected,operationRef:null}],attempts)
+ expect(ambiguous).toMatchObject({state:'PENDING_PAIR',attemptRef:null,withdrawalTargetRef:null})
+ const decision={kind:'RECEIVED' as const,eventRef:'EVENT',obligationId:'O',attemptRef:'A',effectiveAt:time,
+  knownAt:time,ruleRef:'RULE',assertCurrent}
+ const result=reconcileSubmissionReceiptEffects({cutoffAt:time,knownAt:time,obligationIds:['O']},
+  {scope,receipts:[received,refused],decisions:[decision],assertCurrent})
+ expect(result.items[0]).toMatchObject({state:'EFFECTIVE_ATTEMPT',attemptRef:'A'})
+ expect(result.receiptReview[1]).toMatchObject({status:'REJECTED',attemptRef:'W',withdrawalTargetRef:'A',obligationIds:[]})
+})

@@ -109,6 +109,21 @@ it('reads a fixed original request and rejects payload drift despite an unchange
   await expect(readCombined()).resolves.toMatchObject({status:'NOT_EXECUTED',evidenceRef:'TERM'})
   expect(save).not.toHaveBeenCalled()
   for(const script of [page13,page14])expect(script.trim()).toBe('')
+  for(const field of ['attemptRef','requestKey','requestDigest'] as const){
+   const input={...original,requestDigest:combinedDigest}
+   const invoke=()=>page.invoke('content.submission.readOriginal',input,signal)
+   const prior=await invoke()
+   const previous=input[field]
+   input[field]='OTHER'
+   expect.soft(prior.assertCurrent).toThrow('SUBMISSION_PAGE_STALE')
+   input[field]=previous
+   executeEvents.mockClear()
+   const pending=invoke()
+   input[field]='OTHER'
+   await expect.soft(pending).rejects.toThrow('SUBMISSION_PAGE_STALE')
+   expect.soft(executeEvents).not.toHaveBeenCalled()
+  }
+  expect(save).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
 

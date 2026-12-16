@@ -6,7 +6,7 @@ import {createContentSubmissionScriptHost} from '@/views/features/application/sm
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
-it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','ambiguous'] as const)('pairs only readable receipt evidence with one exact original operation: %s',async mode=>{
+it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','ambiguous','switch-project','switch-scenario','switch-receipt'] as const)('pairs only readable receipt evidence with one exact original operation: %s',async mode=>{
  const scope={projectId:'P',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
  const time='2026-11-18T12:00:00+08:00'
  const row={...scope,id:'REC',eventRef:'EVENT',eventKind:'RECEIVED',eventAt:time,operationRef:mode==='ambiguous'||mode==='filtered-attempts'?null:'OP',objectRef:'PACKAGE',
@@ -82,6 +82,28 @@ it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','a
    expect(()=>pending.assertCurrent()).toThrow()
    candidateView.filterExpression={field:'id',operator:'eq',value:'A'}
    expect(()=>paired.assertCurrent()).toThrow('CHANNEL_RECEIPT_CANDIDATE_STALE')
+   expect(save).not.toHaveBeenCalled()
+   return
+  }
+  if(mode.startsWith('switch-')){
+   const input={receiptRef:'REC'}
+   const invoke=()=>page.invoke('content.submission.readReceipt',input,signal)
+   const change=()=>{
+    if(mode==='switch-project')host.projectId='OTHER'
+    if(mode==='switch-scenario')host.scenarioId='OTHER'
+    if(mode==='switch-receipt')input.receiptRef='OTHER'
+   }
+   const result=await invoke()
+   change()
+   expect.soft(result.assertCurrent).toThrow('SUBMISSION_PAGE_STALE')
+   host.projectId='P'
+   host.scenarioId='S'
+   input.receiptRef='REC'
+   const refresh=vi.spyOn(candidateView,'requestRefresh')
+   const pending=invoke()
+   change()
+   await expect.soft(pending).rejects.toThrow('SUBMISSION_PAGE_STALE')
+   expect.soft(refresh).not.toHaveBeenCalled()
    expect(save).not.toHaveBeenCalled()
    return
   }

@@ -146,12 +146,14 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
 
 const applicationId='D8490EC99436A8B9AFDE205BE3153802'
 
-it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-retry'] as const)(
+it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-retry','self-prior','withdraw-prior'] as const)(
  'reads the original request from the real published Page13 button for %s',async mode=>{
   registerAllRenderers()
   const scenarioId='SPACE',pageId=mode==='wrong-tool'?'other-submission-tool':'smart-bid-authoring-page13'
   const projectId='PROJECT',attemptRef='ATTEMPT',requestKey='REQUEST'
-  const payload={projectId,attemptRef,requestKey,channelId:'PORTAL',enterpriseId:'ENT',objectRef:'LOT',priorAttemptRef:null}
+  const payload={projectId,attemptRef,requestKey,channelId:'PORTAL',enterpriseId:'ENT',objectRef:'LOT',
+   priorAttemptRef:mode==='self-prior'?attemptRef:mode==='withdraw-prior'?'OLD':null,
+   ...(mode==='withdraw-prior'?{combinedWithdrawalTarget:'OLD'}:{})}
   const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.submission-request/1',payload]))
   const exact={projectId,attemptRef,requestDigest,lotId:'LOT',subjectId:'ENT',channelId:'PORTAL'}
   const requestRows=mode==='empty'?[]:[{id:attemptRef,projectId:mode==='wrong-project'?'OTHER':projectId,

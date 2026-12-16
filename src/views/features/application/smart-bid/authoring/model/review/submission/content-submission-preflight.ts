@@ -71,7 +71,13 @@ export function checkSubmissionStart(represented:Awaited<ReturnType<typeof check
   prior!==null&&(prior.status!=='NOT_EXECUTED'||prior.attemptRef===attemptRef)?'ORIGINAL_ALREADY_RECORDED':
    action<open||action>close||action===close&&!includesClose?'OUTSIDE_WINDOW':
     represented.authorizedContentsReady&&(!combinedWithdrawal||withdrawal?.record)?'READY':'NOT_READY'
- const assertReady=()=>{assertCurrent();withdrawal?.assertCurrent()}
+ const assertReady=()=>{
+  assertCurrent();withdrawal?.assertCurrent()
+  if(source.projectId!==projectId||source.objectRef!==objectRef||source.channelId!==channelId||
+   source.attemptRef!==attemptRef||source.openedAt!==openedAt||source.closesAt!==closesAt||
+   source.includesClose!==includesClose||source.windowEvidenceRef!==windowEvidenceRef||
+   source.prior!==prior||source.combinedWithdrawal!==combinedWithdrawal)throw Error('SUBMISSION_START_CHANGED')
+ }
  assertReady()
  return Object.freeze({state,represented,channelId,windowEvidenceRef,priorAttemptRef:prior?.attemptRef??null,
   withdrawal:withdrawal?.record??null,assertCurrent:assertReady})
@@ -81,7 +87,7 @@ function checkCombinedWithdrawal(represented:Awaited<ReturnType<typeof checkRepr
  projectId:string;objectRef:string;channelId:string;attemptRef:string;prior:AttemptProof|null
 }>,source:CombinedWithdrawal){
  const {enterpriseId,representativeId,actionAt}=represented
- const {target,ruleRef,grantId,knownAt}=source
+ const {target,ruleRef,grantId,knownAt,allowed,authority}=source
  const {projectId,objectRef,channelId,attemptRef,prior}=scope
  if(target.projectId!==projectId||target.lotId!==objectRef||target.channelId!==channelId||target.subjectId!==enterpriseId||
   target.attemptRef===attemptRef||target.attemptRef===prior?.attemptRef||!identity(ruleRef))
@@ -93,7 +99,11 @@ function checkCombinedWithdrawal(represented:Awaited<ReturnType<typeof checkRepr
   combinedWithdrawalTarget:target.attemptRef,withdrawalEvidenceRef:target.evidenceRef,withdrawalRuleRef:ruleRef,
   withdrawalAuthorityVersionId:grant.versionId,withdrawalAuthorityDecisionRef:grant.decisionRef,
  }):null
- return {record,assertCurrent:grant.assertCurrent}
+ return {record,assertCurrent:()=>{
+  grant.assertCurrent()
+  if(source.target!==target||source.ruleRef!==ruleRef||source.grantId!==grantId||source.knownAt!==knownAt||
+   source.allowed!==allowed||source.authority!==authority)throw Error('SUBMISSION_START_CHANGED')
+ }}
 }
 
 /** 交付内容和经办人的代表权按同一待递交事项核准。 */
@@ -107,10 +117,11 @@ export async function checkRepresentedSubmission(input:Parameters<typeof checkSu
  const {enterpriseId,grantId,representativeId,objectRef,actionAt,knownAt}=operation
  const scope={enterpriseId,grantId,representativeId,objectRef,actionAt,knownAt}
  const active=checkRegisteredAuthorityGrant({...scope,projectId:input.projectId,action:'SUBMIT'},authority)
- const contents=await checkSubmissionContents(input,sources.contents)
+ const contentSources=sources.contents
+ const contents=await checkSubmissionContents(input,contentSources)
  const assertCurrent=()=>{
   operation.assertCurrent();active.assertCurrent();contents.assertCurrent()
-  if(sources.operation!==operation||sources.authority!==authority||input.projectId!==contents.projectId||
+  if(sources.contents!==contentSources||sources.operation!==operation||sources.authority!==authority||input.projectId!==contents.projectId||
    operation.enterpriseId!==enterpriseId||operation.grantId!==grantId||operation.representativeId!==representativeId||
    operation.objectRef!==objectRef||operation.actionAt!==actionAt||operation.knownAt!==knownAt)throw Error('SUBMISSION_OPERATION_CHANGED')
  }
@@ -152,6 +163,23 @@ export async function checkSubmissionContents(input:Readonly<{
   approved.some(item=>!required.has(fieldKey(item))||item.projectId!==projectId||item.revisionId!==revisionId)||
   observations.some(item=>!required.get(fieldKey(item))?.savedReadbackRequired||
    item.projectId!==projectId||item.revisionId!==revisionId||item.attemptRef!==attemptRef))throw Error(error)
+ // 只固定实际用于放行的业务值，不序列化视图、授权凭据或回调。
+ const capture=()=>canonicalSnapshotValue([
+  input.projectId,input.revisionId,input.attemptRef,
+  input.package&&[input.package.packageId,input.package.packageHash,input.package.selectionHash],
+  input.fields.map(item=>[item.assignmentId,item.fieldId,item.versionHash,item.savedReadbackRequired]),
+  release&&[release.projectId,release.packageId,release.packageHash,release.selectionHash,release.deliverable],
+  approved.map(item=>[item.projectId,item.revisionId,item.assignmentId,item.fieldId,item.versionHash,item.valueHash]),
+  observations.map(item=>[item.projectId,item.revisionId,item.assignmentId,item.fieldId,item.attemptRef,
+   item.stage,item.observationRef,item.value,item.unit]),
+ ])
+ const original=capture()
+ const assertContents=()=>{
+  assertCurrent()
+  if(sources.release!==release||sources.fields.length!==approved.length||sources.observations.length!==observations.length||
+   approved.some((item,i)=>sources.fields[i]!==item)||observations.some((item,i)=>sources.observations[i]!==item)||
+   capture()!==original)throw Error('SUBMISSION_CONTENTS_CHANGED')
+ }
  const results=[]
  for(const requirement of fields){
   const id=fieldKey(requirement),version=versions.get(id),observation=saved.get(id)
@@ -160,8 +188,8 @@ export async function checkSubmissionContents(input:Readonly<{
     !observation?'SAVED_READBACK_REQUIRED':(await comparePlatformFieldObservation(version,{stage:'SAVED',attemptRef},observation)).state
   results.push(Object.freeze({...requirement,state}))
  }
- assertCurrent()
+ assertContents()
  const packageReady=expectedPack===null||release?.deliverable===true
  return Object.freeze({projectId,revisionId,attemptRef,package:expectedPack,packageReady,fields:Object.freeze(results),
-  contentsReady:packageReady&&results.every(item=>item.state==='MATCHED'||item.state==='POST_SUBMISSION_REQUIRED'),assertCurrent})
+  contentsReady:packageReady&&results.every(item=>item.state==='MATCHED'||item.state==='POST_SUBMISSION_REQUIRED'),assertCurrent:assertContents})
 }

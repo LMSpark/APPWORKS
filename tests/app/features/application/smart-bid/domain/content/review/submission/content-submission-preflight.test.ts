@@ -1,7 +1,7 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {createContentSubmissionScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host'
-import script from '@/views/features/application/smart-bid/authoring/page13/script.js?raw'
+
 import {checkRepresentedSubmission,checkSubmissionContents,checkSubmissionStart,prepareSubmissionRequest} from '@/views/features/application/smart-bid/authoring/model/review/submission/content-submission-preflight'
 import {prepareAuthorityGrantDecision} from '@/views/features/application/smart-bid/domain/content/review/submission/authority-grant-decision'
 import {recoverSubmissionAttempt} from '@/views/features/application/smart-bid/domain/content/review/submission-attempt-recovery'
@@ -135,6 +135,24 @@ it('holds a mixed submission until the original package and same-attempt saved f
   withdrawalEvidenceRef:'OLD_DISPATCH',withdrawalAuthorityVersionId:'W1',withdrawalRuleRef:'COMBINED_RULE'})
  expect(combined.requestDigest).not.toBe(prepared.requestDigest)
  await verifyPreparedRequestReadback(combined)
+ const changedWindow={...combinedChannel}
+ const preflight=checkSubmissionStart(checked,changedWindow)
+ const sealing=prepareSubmissionRequest(preflight,'WINDOW-CHANGE')
+ changedWindow.includesClose=false
+ await expect.soft(sealing).rejects.toThrow('SUBMISSION_START_CHANGED')
+ combinedWithdrawal.allowed=false
+ expect.soft(combined.assertCurrent).toThrow('SUBMISSION_START_CHANGED')
+ combinedWithdrawal.allowed=true
+ combinedWithdrawal.ruleRef='OTHER'
+ expect.soft(combined.assertCurrent).toThrow('SUBMISSION_START_CHANGED')
+ combinedWithdrawal.ruleRef='COMBINED_RULE'
+ pack.deliverable=false
+ expect.soft(combined.assertCurrent).toThrow('SUBMISSION_CONTENTS_CHANGED')
+ pack.deliverable=true
+ observed.value=17
+ expect.soft(combined.assertCurrent).toThrow('SUBMISSION_CONTENTS_CHANGED')
+ observed.value=16
+ combined.assertCurrent()
  expect(checkSubmissionStart(checked,{...combinedChannel,combinedWithdrawal:{...combinedWithdrawal,authority:representation.authority}})
   .state).toBe('NOT_READY')
  expect(()=>checkSubmissionStart(checked,{...combinedChannel,combinedWithdrawal:{...combinedWithdrawal,target:terminated}}))

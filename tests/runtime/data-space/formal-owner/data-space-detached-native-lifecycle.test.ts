@@ -180,10 +180,12 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
   } finally {wrapper.unmount(); ds.destroy()}
 })
 
-it.each(['missing','late','required','available','retained','pending'])('isolates optional peer assembly from required native reads (%s)', async mode => {
+it.each(['missing','late','required','available','edit-first','detail-first','retained','pending'])('isolates optional peer assembly from required native reads (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   const key = 'DEVICE@Device@detail'
+  const edit = 'DEVICE@Device@edit'
+  const optionalViews = mode === 'edit-first' ? [edit,key] : mode === 'detail-first' ? [key,edit] : [key]
   let release = () => {}
   const delay = new Promise<void>(resolve => {release = resolve})
   const shared = {kind:'original'}
@@ -212,7 +214,7 @@ it.each(['missing','late','required','available','retained','pending'])('isolate
   let feature!:ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup() {
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
-      componentType:'native-peer',title:'Payroll',optionalViews:[key],queryContext:()=>shared,
+      componentType:'native-peer',title:'Payroll',optionalViews,queryContext:()=>shared,
       preserveRuntime:()=>retain,
       tool:()=>{const tool = new PageTool({pageId:'orders'}); tool.markLoaded(); return tool},
       nodeInputs:()=>({declarations:{mode:{type:'string',fixed:router.currentRoute.value.meta['nodeId']}},args:{}}),
@@ -271,7 +273,15 @@ it.each(['missing','late','required','available','retained','pending'])('isolate
       expect(read).toHaveBeenCalledTimes(mode === 'pending' ? 0 : 1)
       return
     }
-    if (mode === 'available') {
+    if (optionalViews.includes(edit)) {
+      await vi.waitFor(()=>expect(feature.optionalResults.value.get(edit)).toBeInstanceOf(Error))
+      expect(feature.session.runtime?.resolveView(edit)).toBeFalsy()
+      expect(feature.session.runtime?.resolveView(key)).toBe(device)
+      expect(feature.ready.value).toBe(true)
+      expect(peer.destroyed).toBe(false)
+      expect(http.saveRequests).toHaveLength(0)
+    }
+    if (mode === 'available' || optionalViews.includes(edit)) {
       await vi.waitFor(()=>expect(device.rows).toMatchObject([{id:'D1'}]))
       expect(feature.optionalResults.value.get(key)).toBe(device)
       expect(view.queryContext['kind']).toBe('original')
@@ -285,7 +295,9 @@ it.each(['missing','late','required','available','retained','pending'])('isolate
     await flushPromises()
     if (mode === 'required' || mode === 'missing') peer.destroy()
   }
-  if (mode === 'late' || mode === 'available') {
+  if (mode === 'late' || mode === 'available' || optionalViews.includes(edit)) {
+    expect(view.destroyed).toBe(true)
+    expect(device.destroyed).toBe(true)
     expect(peer.destroyed).toBe(true)
     expect(feature.optionalResults.value.size).toBe(0)
   }

@@ -326,7 +326,7 @@ describe('loadLowcodeRuntimeScenario', () => {
     }
   })
 
-  it('isolates same-key views across enterprise changes within one application', async () => {
+  it('同页同键在甲 X、乙 X、甲 Y 之间切换后只读取各自资源', async () => {
     const {models} = relationFixture('rowid')
     for (const model of models) {
       model.primaryKey = 'rowid'
@@ -334,50 +334,71 @@ describe('loadLowcodeRuntimeScenario', () => {
       model.fields.push({...model.fields[0]!, id: `${model.id}-label`, name: 'label', canonicalName: 'label', primaryKey: false})
     }
     mocks.readRelations.mockResolvedValue([])
-    const open = async (tenant: string, revision: number) => {
-      mocks.readRequestScope.mockReturnValue({token: JSON.stringify([tenant, revision]),
-        headers: {'X-AppId': 'APP', 'tenant-id': tenant, 'visit-tenant-id': tenant, 'x-FirstFolder': tenant}})
-      return loadLowcodeRuntimeScenario({projectId: 'APP', scenarioId: 'SCENE'})
+    const pages: PageRuntime[] = []
+    const open = async (tenant: string, projectId: string) => {
+      const source = tenant + projectId
+      mocks.readRequestScope.mockReturnValue({token: JSON.stringify([tenant, projectId, pages.length]),
+        headers: {'X-AppId': projectId, 'tenant-id': tenant, 'visit-tenant-id': tenant, 'x-FirstFolder': tenant}})
+      mocks.readModelBatch.mockResolvedValue(models.map(model => ({...model, sourceId: source, sourceName: `${source}_${model.name}`})))
+      const page = new PageRuntime({pageId: 'dispatch', scenarioIds: ['SCENE'],
+        loadScenario: () => loadLowcodeRuntimeScenario({projectId, scenarioId: 'SCENE'})})
+      pages.push(page)
+      await page.load()
+      const ds = page.getDataSet('SCENE')!
+      expect(ds.getTable('PARENT')?.resourceId).toBe(`${source}_PARENT`)
+      return ds
     }
     const response = (label: string) => ({status: 200, statusText: 'OK', headers: {},
       data: {Code: 200, Result: {primaryKeyField: 'rowid', allowAdd: false, lingma_sys_key: 'table',
         data: {Items: [{rowid: 'K', label, lingma_sys_key: 'row', lingma_sys_params: {r: [], e: [], h: [], m: [], d: false}}], Count: 1}}}})
     let release = () => {}
     const delayed = new Promise<void>(resolve => {release = resolve})
-    mocks.request.mockResolvedValueOnce(response('A')).mockImplementationOnce(async () => {
-      await delayed
-      return response('late A')
-    }).mockResolvedValueOnce(response('B')).mockResolvedValueOnce(response('A'))
-    const first = await open('A', 1)
-    const opened = [first]
+    let reads = 0
+    mocks.request.mockImplementation(async (request: RequestConfig) => {
+      const source = String(request.headers?.['tenant-id']) + String(request.headers?.['X-AppId'])
+      if (++reads === 2) {
+        await delayed
+        return response(`late ${source}`)
+      }
+      return response(source)
+    })
     try {
+      const first = await open('A', 'X')
       const a = first.getView('PARENT')!
       await a.refresh()
-      expect(a.rows[0]).toMatchObject({rowid: 'K', label: 'A'})
+      expect(a.rows[0]).toMatchObject({rowid: 'K', label: 'AX'})
       const pending = a.refresh()
       await vi.waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2))
-      const second = await open('B', 2)
-      opened.push(second)
+      const second = await open('B', 'X')
+      expect(second).not.toBe(first)
       const b = second.getView('PARENT')!
       await b.refresh()
       release()
       await pending
-      expect(b.rows[0]).toMatchObject({rowid: 'K', label: 'B'})
-      expect(a.rows[0]?.['label']).not.toBe('late A')
+      expect(b.rows[0]).toMatchObject({rowid: 'K', label: 'BX'})
+      expect(a.rows[0]?.['label']).not.toBe('late AX')
       await a.refresh()
       expect(mocks.request).toHaveBeenCalledTimes(3)
-      const reopened = await open('A', 3)
-      opened.push(reopened)
+      const other = await open('A', 'Y')
+      const y = other.getView('PARENT')!
+      await y.refresh()
+      expect(y.rows[0]).toMatchObject({rowid: 'K', label: 'AY'})
+      const metadataReads = mocks.readModelBatch.mock.calls.length
+      await expect(loadLowcodeRuntimeScenario({projectId: 'X', scenarioId: 'SCENE'})).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+      expect(mocks.readModelBatch).toHaveBeenCalledTimes(metadataReads)
+      const reopened = await open('A', 'X')
       await a.refresh()
       await b.refresh()
-      expect(mocks.request).toHaveBeenCalledTimes(3)
+      await y.refresh()
+      expect(mocks.request).toHaveBeenCalledTimes(4)
       const current = reopened.getView('PARENT')!
       await current.refresh()
-      expect(current.rows[0]).toMatchObject({rowid: 'K', label: 'A'})
-      expect(mocks.request.mock.calls.map(([request]) => request.headers['tenant-id'])).toEqual(['A', 'A', 'B', 'A'])
+      expect(current.rows[0]).toMatchObject({rowid: 'K', label: 'AX'})
+      expect(mocks.request.mock.calls.map(([request]) => [request.headers['tenant-id'], request.headers['X-AppId']]))
+        .toEqual([['A','X'],['A','X'],['B','X'],['A','Y'],['A','X']])
     } finally {
       release()
-      for (const dataSet of opened) dataSet.destroy()
+      for (const page of pages) page.dispose()
       mocks.request.mockReset()
     }
   })

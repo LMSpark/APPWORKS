@@ -122,6 +122,25 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     if(!current())throw Error('SUBMISSION_PAGE_STALE')
    }
    const host={...scope,runtime,assertCurrent}
+   const {submitAction}=sources
+   const {selectionRef:originalSelection,attemptRef:originalAttempt,requestKey:originalKey,combinedWithdrawalTarget:originalTarget}=input
+   // 提交前撤销阻止派发。已发请求仍由原办理方结算，失效页面不得消费回执。
+   const submit=async <T extends {assertCurrent:()=>void}>(prepared:T,action:Parameters<SmartBidPageActionSubmit>[0],check?:()=>void)=>{
+    const assertSubmission=()=>{
+     assertCurrent()
+     if(scope.projectId!==projectId||scope.scenarioId!==host.scenarioId||sources.submitAction!==submitAction||
+      input['selectionRef']!==originalSelection||input['attemptRef']!==originalAttempt||
+      input['requestKey']!==originalKey||input['combinedWithdrawalTarget']!==originalTarget)
+      throw Error('SUBMISSION_PAGE_STALE')
+     check?.()
+     prepared.assertCurrent()
+    }
+    if(!submitAction)throw Error('SUBMISSION_PAGE_COMMAND_REQUIRED')
+    assertSubmission()
+    const receipt=await submitAction(action,signal)
+    assertSubmission()
+    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:assertSubmission})
+   }
    if(name==='content.submission.recoverSignature'&&sources.readOriginalSignatureSelection){
     const {selectionRef}=input
     if(!identity(selectionRef))throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
@@ -153,10 +172,11 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     if(selected.selectionRef!==selectionRef||selected.request.projectId!==projectId)
      throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
     const prepared=await prepareSignatureRequest(selected.request,selected.basis,selected.authority)
-    const receipt=await sources.submitAction({operationId:'46',requestKey:selected.request.requestKey,
-     prompt:'办理签署',inputs:{record:prepared.record}})
-    prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
+    return submit(prepared,{operationId:'46',requestKey:prepared.record.requestKey,
+     prompt:'办理签署',inputs:{record:prepared.record}},()=>{
+     if(selected.selectionRef!==selectionRef||selected.request.requestKey!==prepared.record.requestKey)
+      throw Error('SUBMISSION_PAGE_SIGNATURE_SCOPE')
+    })
    }
    if(name==='content.submission.preparePaperPacking'&&sources.readPaperPackingSelection){
     const {selectionRef}=input
@@ -198,13 +218,16 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     assertSelection()
     if(selected.selectionRef!==selectionRef||selected.request.groupScope.projectId!==projectId||selected.state!=='PREPARE')
      throw Error('SUBMISSION_PAGE_PACKING_SCOPE')
+    const {requestKey,requestDigest}=selected.request
     const prepared=await prepareRegisteredDeliveryZipPackage({...host,assertCurrent:assertSelection},
      selected.request,selected.options)
     if(prepared.status!=='PREPARED')return prepared
-    const receipt=await sources.submitAction({operationId:'49',requestKey:selected.request.requestKey,
-     prompt:'封装递交文件',inputs:{record:prepared.candidate,requestDigest:selected.request.requestDigest}})
-    prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
+    return submit(prepared,{operationId:'49',requestKey,prompt:'封装递交文件',
+     inputs:{record:prepared.candidate,requestDigest}},()=>{
+     selected.assertCurrent()
+     if(selected.selectionRef!==selectionRef||selected.request.requestKey!==requestKey||
+      selected.request.requestDigest!==requestDigest)throw Error('SUBMISSION_PAGE_PACKING_SCOPE')
+    })
    }
    if(name==='content.submission.prepareFreeze'&&sources.readFreezeSelection){
     const {selectionRef}=input
@@ -229,10 +252,12 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     if(selected.selectionRef!==selectionRef||selected.selection.groupScope.projectId!==projectId)
      throw Error('SUBMISSION_PAGE_FREEZE_SCOPE')
     const prepared=await prepareDeliveryFreezeSelection(selected.selection,selected.uses)
-    const receipt=await sources.submitAction({operationId:'48',requestKey:selected.selection.requestKey,
-     prompt:'冻结交付清单',inputs:{record:prepared.record,requestDigest:prepared.record.requestDigest}})
-    prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
+    return submit(prepared,{operationId:'48',requestKey:prepared.record.requestKey,
+     prompt:'冻结交付清单',inputs:{record:prepared.record,requestDigest:prepared.record.requestDigest}},()=>{
+     selected.assertCurrent()
+     if(selected.selectionRef!==selectionRef||selected.selection.requestKey!==prepared.record.requestKey||
+      selected.selection.requestDigest!==prepared.record.requestDigest)throw Error('SUBMISSION_PAGE_FREEZE_SCOPE')
+    })
    }
    if(name==='content.submission.prepareRequest'&&sources.readSubmissionPreparation){
     const {attemptRef,requestKey,combinedWithdrawalTarget=null}=input
@@ -272,11 +297,8 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     const start=checkSubmissionStart(represented,channel)
     if(start.state!=='READY')return Object.freeze({state:start.state,assertCurrent:start.assertCurrent})
     const prepared=await prepareSubmissionRequest(start,requestKey)
-    prepared.assertCurrent()
-    const receipt=await sources.submitAction({operationId:'51',requestKey,prompt:'办理递交或撤回',
+    return submit(prepared,{operationId:'51',requestKey,prompt:'办理递交或撤回',
      inputs:{record:prepared.record,requestDigest:prepared.requestDigest}})
-    prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
    }
    if(name==='content.submission.reviewPaperPackage'&&sources.paperEvidence){
     const {packageId,packingRequestRef}=input

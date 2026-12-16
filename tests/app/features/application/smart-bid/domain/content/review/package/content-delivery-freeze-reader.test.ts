@@ -203,5 +203,28 @@ it('preserves unknown on a complete empty original read and requires readable te
   expect(openOriginal).toHaveBeenCalledTimes(2)
   await expect(verifyRegisteredPackingCandidate(host,registered,{candidate:latest.candidate,openAuthorized}))
    .rejects.toThrow('SUBMISSION_ORIGINAL_PACKAGE_HASH')
+  const submitAction=vi.fn(async()=>({receiptRef:'REGISTERED'}))
+  const runtime={...host.runtime,generation:1,isLoaded:true,destroyed:false}
+  const operations=createContentSubmissionScriptHost(runtime,host,{
+   submitAction,
+   readPackingSelection:async()=>({selectionRef:'PACK',request,state:'PREPARE',assertCurrent:host.assertCurrent,
+    options:{...options,readCurrentUse:async()=>use}}),
+   readFreezeSelection:async()=>({selectionRef:'FIXED',selection:frozen,assertCurrent:host.assertCurrent,
+    uses:[{...member,projectId:'P',evidenceRef:'APPROVAL',usage:null,allowed:true,assertCurrent:host.assertCurrent}]}),
+  })
+  for(const [name,selectionRef,operationId] of [['submitFreeze','FIXED','48'],['submitPacking','PACK','49']] as const){
+   submitAction.mockClear()
+   const input={selectionRef:String(selectionRef)}
+   const invoke=()=>operations.invoke(`content.submission.${name}`,input,signal)
+   const stale=invoke()
+   input.selectionRef='OTHER'
+   await expect.soft(stale).rejects.toThrow('SUBMISSION_PAGE_STALE')
+   expect.soft(submitAction).not.toHaveBeenCalled()
+   input.selectionRef=selectionRef
+   const result=await invoke()
+   expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId,requestKey:'Q'}),signal)
+   runtime.generation++
+   expect.soft(result.assertCurrent).toThrow('SUBMISSION_PAGE_STALE')
+  }
  }finally{ds.destroy()}
 })

@@ -173,10 +173,21 @@ it('holds a mixed submission until the original package and same-attempt saved f
  expect(submitAction).not.toHaveBeenCalled()
  change.mockRestore()
  operation.representativeId='REP'
+ const signal=new AbortController().signal
+ const switched={attemptRef,requestKey:'OLD',combinedWithdrawalTarget:null}
+ const stale=page.invoke('content.submission.submitRequest',switched,signal)
+ switched.requestKey='OTHER'
+ await expect.soft(stale).rejects.toThrow('SUBMISSION_PAGE_STALE')
+ expect.soft(submitAction).not.toHaveBeenCalled()
  await expect(page.invoke('content.submission.submitRequest',
-  {attemptRef,requestKey:'REQUEST',combinedWithdrawalTarget:null},new AbortController().signal))
+  {attemptRef,requestKey:'REQUEST',combinedWithdrawalTarget:null},signal))
   .resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'SUBMITTED'}})
- expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'51',requestKey:'REQUEST'}))
+ expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'51',requestKey:'REQUEST'}),signal)
+ submitAction.mockClear()
+ submitAction.mockImplementationOnce(async()=>{runtime.generation++;return {receiptRef:'LATE'}})
+ await expect(page.invoke('content.submission.submitRequest',{attemptRef,requestKey:'LATE'},signal))
+  .rejects.toThrow('SUBMISSION_PAGE_STALE')
+ expect(submitAction).toHaveBeenCalledOnce()
  readSubmissionPreparation.mockClear()
  const query={plannedAttemptRef:attemptRef,plannedRequestKey:'REQUEST',plannedWithdrawalTarget:undefined as string|undefined}
  expect(query.plannedAttemptRef).toBe(attemptRef)

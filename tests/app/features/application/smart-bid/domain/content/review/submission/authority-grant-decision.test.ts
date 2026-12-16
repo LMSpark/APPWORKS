@@ -253,6 +253,28 @@ it.each(['revoke','replace','scope','unchanged','actionText','objectText'])('签
  if(mode==='unchanged'){
   const prepared=await pending
   expect(prepared.record.authorityVersionId).toBe('V1')
+  const submitAction=vi.fn(async()=>({receiptRef:'SIGNED'}))
+  const runtime={resolveView:()=>undefined,generation:1,isLoaded:true,destroyed:false}
+  const page=createContentSubmissionScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent},{
+   readSignatureSelection:async()=>({selectionRef:'SIGN',request:input,basis,authority:evidence}),submitAction,
+  })
+  const invoke=(signal:AbortSignal)=>page.invoke('content.submission.submitSignature',{selectionRef:'SIGN'},signal)
+  const cancelled=new AbortController()
+  const stale=invoke(cancelled.signal)
+  await Promise.resolve()
+  cancelled.abort()
+  await expect.soft(stale).rejects.toThrow('SUBMISSION_PAGE_STALE')
+  const signal=new AbortController().signal
+  const replaced=invoke(signal)
+  await Promise.resolve()
+  input.requestKey='REPLACED'
+  await expect.soft(replaced).rejects.toThrow()
+  expect.soft(submitAction).not.toHaveBeenCalled()
+  input.requestKey='SIGN-1'
+  const signed=await invoke(signal)
+  expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'46',requestKey:'SIGN-1'}),signal)
+  runtime.generation++
+  expect.soft(signed.assertCurrent).toThrow('SUBMISSION_PAGE_STALE')
   evidence.versions.length=0
   expect(prepared.assertCurrent).toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
  }else await expect(pending).rejects.toThrow('AUTHORITY_GRANT_VERSION_CHAIN')

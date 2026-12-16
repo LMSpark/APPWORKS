@@ -70,7 +70,8 @@ async function readOriginalBaseline(host:ContentRevisionReadHost,input:Readonly<
  view.queryContext={...view.queryContext,projectId,baselineId}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(baselineDataViewKey)!==view||!valid(view)||view.hasEditingChanges()
+  if(input.baselineId!==baselineId||stage(input.stageRef)!==expectedStage||
+   runtime.resolveView(baselineDataViewKey)!==view||!valid(view)||view.hasEditingChanges()
    ||view.queryContext['projectId']!==projectId||view.queryContext['baselineId']!==baselineId)throw Error('CONTENT_BASELINE_STALE')
  }
  const read=await view.requestRefresh({defer:false});assertScope()
@@ -124,7 +125,13 @@ async function readBaselineMemberSource(host:ContentRevisionReadHost,baseline:Aw
 
 /** 原基线和事实证明组合；后续任何重查、编辑或宿主替换都会撤销该绑定。 */
 export async function readContentBaselineFact(host:ContentRevisionReadHost,input:ContentBaselineFactSelection):Promise<ContentBaselineFactBinding>{
- const baseline=await readOriginalBaseline(host,input,'factVersions')
+ const {factId,version}=input,hasVersion=Object.hasOwn(input,'version')
+ const assertSelection=()=>{
+  host.assertCurrent()
+  if(input.factId!==factId||input.version!==version||Object.hasOwn(input,'version')!==hasVersion)
+   throw Error('CONTENT_BASELINE_STALE')
+ }
+ const baseline=await readOriginalBaseline({...host,assertCurrent:assertSelection},input,'factVersions')
  const member=selectBaselineFactMember(baseline.row['factVersions'],{factId:input.factId,...(Object.hasOwn(input,'version')?{version:input.version}:{})})
  const fact=await readContentFactVersion({...host,assertCurrent:baseline.assertCurrent},member)
  const source=await readBaselineMemberSource(host,baseline,fact)
@@ -141,7 +148,12 @@ export async function readContentBaselineFactUse(
  readUse:(target:Parameters<typeof checkFixedFactUse>[0],fact:Parameters<typeof checkFixedFactUse>[1])=>
   Promise<Parameters<typeof checkFixedFactUse>[2]>,
 ){
- const binding=await readContentBaselineFact(host,input)
+ const {purposeRef,useAt}=input,scope=stage(input.scopeRef)
+ const assertPurpose=()=>{
+  host.assertCurrent()
+  if(input.purposeRef!==purposeRef||input.useAt!==useAt||stage(input.scopeRef)!==scope)throw Error('BID_FACT_USE_SCOPE')
+ }
+ const binding=await readContentBaselineFact({...host,assertCurrent:assertPurpose},input)
  binding.assertCurrent()
  const row=host.runtime.resolveView(binding.factDataViewKey)?.rows[0]
  const version=row?.['version'],decisionRefs=row?.['decisionRefs'],factRowId=row?.['id']

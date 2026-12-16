@@ -21,11 +21,17 @@ function validScope(view:DataView):boolean{
 export async function readEffectiveFactDependencies(host:ContentRevisionReadHost,input:Readonly<{
  baselineId:string;stageRef:unknown;usedFactIds:readonly string[]
 }>){
- if(!input.usedFactIds.every(snapshotReferenceIdentity))throw Error('EFFECTIVE_FACT_SCOPE')
- const baseline=await readContentBaselineFactIndex(host,{baselineId:input.baselineId,stageRef:input.stageRef,role:'candidate'})
+ const {baselineId}=input,selected=[...input.usedFactIds]
+ if(!selected.every(snapshotReferenceIdentity))throw Error('EFFECTIVE_FACT_SCOPE')
+ const assertSelection=()=>{
+  host.assertCurrent()
+  if(input.baselineId!==baselineId||input.usedFactIds.length!==selected.length||
+   selected.some((id,index)=>input.usedFactIds[index]!==id))throw Error('EFFECTIVE_FACT_SCOPE')
+ }
+ const baseline=await readContentBaselineFactIndex({...host,assertCurrent:assertSelection},{baselineId,stageRef:input.stageRef,role:'candidate'})
  baseline.assertCurrent()
  const factVersions=host.runtime.resolveView(baseline.dataViewKey)?.rows[0]?.['factVersions']
- return readEffectiveFactsFromBaseline(host,input.usedFactIds,{factVersions,assertCurrent:baseline.assertCurrent})
+ return readEffectiveFactsFromBaseline(host,selected,{factVersions,assertCurrent:baseline.assertCurrent})
 }
 
 /** 复用本次审核已对证的原基线，不覆写其读取代次。 */
@@ -56,7 +62,9 @@ export async function readEffectiveFactsFromBaseline(host:ContentRevisionReadHos
   if(runtime.resolveView(key)!==view||!validScope(view)||view.hasEditingChanges()||view.queryContext['projectId']!==projectId||
    JSON.stringify(view.filterExpression)!==scopeSignature||view.queryConfig.maxRows!==usedFactIds.length+1)throw Error('EFFECTIVE_FACT_VIEW_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('EFFECTIVE_FACT_VIEW_STALE')
+ if(read.refreshStatus!=='read')throw Error('EFFECTIVE_FACT_RESULT_INCOMPLETE')
  const assertResult=view.captureReadResult()
  if(!view.isCompleteResult(usedFactIds.length))
   throw Error('EFFECTIVE_FACT_RESULT_INCOMPLETE')

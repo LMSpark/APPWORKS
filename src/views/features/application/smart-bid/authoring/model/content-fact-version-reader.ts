@@ -38,7 +38,9 @@ export async function readContentFactVersion(host:ContentRevisionReadHost,input:
    ||view.queryContext['projectId']!==projectId||view.queryContext['key']!==factId||view.queryContext['version']!==version)
    throw Error('CONTENT_FACT_VERSION_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_FACT_VERSION_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_FACT_VERSION_UNAVAILABLE')
  const assertResult=view.captureReadResult()
  if(!hasCompleteSingleContentResult(view))throw Error('CONTENT_FACT_VERSION_NOT_UNIQUE')
  const row=view.rows[0]

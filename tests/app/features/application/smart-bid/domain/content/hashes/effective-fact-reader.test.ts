@@ -28,3 +28,17 @@ it('skips the facts query when the supplied scope has no used facts',async()=>{
   expect(f.query).toHaveBeenCalledTimes(1)
  }finally{f.ds.destroy()}
 })
+it('rejects a changed fact list during baseline lookup and after hashing',async()=>{
+ const f=await createCandidateReadFixture('populated')
+ try{
+  const usedFactIds=['PRICE']
+  const pending=readEffectiveFactDependencies(f.host,{...scope,usedFactIds})
+  usedFactIds.length=0
+  await expect.soft(pending).rejects.toThrow('EFFECTIVE_FACT_SCOPE')
+  usedFactIds.push('PRICE')
+  const proof=await readEffectiveFactDependencies(f.host,{...scope,usedFactIds})
+  usedFactIds[0]='OTHER'
+  expect.soft(proof.assertCurrent).toThrow('EFFECTIVE_FACT_SCOPE')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

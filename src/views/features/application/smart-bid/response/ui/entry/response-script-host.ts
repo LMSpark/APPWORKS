@@ -114,14 +114,19 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    if(!fixedFacts||!isRecord(input)||Object.keys(input).length!==1||!identity(input['factId']))
     throw Error('BID_RESPONSE_FACT_REQUEST')
    const current=capturePageRuntimeCall(runtime,signal)
+   const {projectId,basis,readUse}=fixedFacts,{baselineId,stageRef,scopeRef}=basis
+   const {scenarioId,purposeRef,asOf:useAt}=scope,factId=input['factId']
    const assertCurrent=()=>{
     assertOwner()
     fixedFacts.assertCurrent()
-    if(!current())
+    if(!current()||sources.fixedFacts!==fixedFacts||fixedFacts.projectId!==projectId||
+     fixedFacts.readUse!==readUse||fixedFacts.basis!==basis||basis.baselineId!==baselineId||
+     basis.stageRef!==stageRef||basis.scopeRef!==scopeRef||input['factId']!==factId||
+     scope.scenarioId!==scenarioId||scope.purposeRef!==purposeRef||scope.asOf!==useAt)
      throw Error('BID_RESPONSE_FACT_STALE')
    }
-   return readContentBaselineFactUse({runtime,scenarioId:scope.scenarioId,projectId:fixedFacts.projectId,assertCurrent},
-    {...fixedFacts.basis,factId:input['factId'],purposeRef:scope.purposeRef,useAt:scope.asOf},fixedFacts.readUse)
+   return readContentBaselineFactUse({runtime,scenarioId,projectId,assertCurrent},
+    {baselineId,stageRef,scopeRef,factId,purposeRef,useAt},readUse)
   }
   return price.invoke(name,input,signal)
  }}

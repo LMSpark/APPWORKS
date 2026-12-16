@@ -117,13 +117,24 @@ it('checks current use against the fixed fact row and its original decision refe
   await expect(readContentBaselineFactUse(scoped.host,{...request,scopeRef:{lot:'OTHER'}},readUse)).rejects.toThrow('BID_FACT_USE_SCOPE')
   expect(readUse).toHaveBeenCalledTimes(1)
   expect(()=>result.assertCurrent()).toThrow()
+  const basis={baselineId:input.baselineId,stageRef:input.stageRef,scopeRef:request.scopeRef}
   const page=createBidResponseScriptHost({...scoped.host.runtime,generation:1,isLoaded:true,destroyed:false},
    {scenarioId:'S',scopeRef:'LOT',purposeRef:'SUBMIT',asOf:10,rateOnly:false,assertCurrent:scoped.host.assertCurrent},{
     readPriceEvidence:async()=>{throw Error('NO_PRICE')},readSecurityReceipts:async()=>{throw Error('NO_SECURITY')},
-    fixedFacts:{projectId:'P',basis:{baselineId:input.baselineId,stageRef:input.stageRef,scopeRef:request.scopeRef},
+    fixedFacts:{projectId:'P',basis,
      assertCurrent:scoped.host.assertCurrent,readUse},
    })
-  const signal=new AbortController().signal,showAlert=vi.fn()
+  const signal=new AbortController().signal
+  const read=()=>page.invoke('bid.response.readFixedFact',{factId:'PRICE'},signal)
+  const pending=read()
+  basis.baselineId='OTHER'
+  await expect.soft(pending).rejects.toThrow('BID_RESPONSE_FACT_STALE')
+  expect.soft(readUse).toHaveBeenCalledTimes(1)
+  basis.baselineId=input.baselineId
+  const bound=await read()
+  expect(bound).toMatchObject({use:{state:'RESTRICTED',factId:'PRICE',version:2}})
+  basis.baselineId='OTHER'
+  expect.soft(bound.assertCurrent).toThrow('BID_RESPONSE_FACT_STALE')
   expect(()=>page.invoke('bid.response.readFixedFact',{factId:'PRICE',version:1},signal)).toThrow('BID_RESPONSE_FACT_REQUEST')
  }finally{scoped.ds.destroy()}
 })
@@ -257,10 +268,12 @@ it('rejects weakened baseline scope without dispatch',async()=>{
   expect(f.queries[0]).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
-it.each(['Baseline','Requirement','TenderRecord'])('rejects a late %s query even when another refresh reads the same version',async model=>{
+it.each(['Baseline','Requirement','TenderRecord','FactVersion'])('rejects a late %s query even when another refresh reads the same version',async model=>{
  const f=fixture({requirementSource,baseline:{tenderRecords:[requirementSource]}})
+ const read=()=>model==='FactVersion'?readContentBaselineFact(f.host,input):
+  readContentBaselineRequirement(f.host,{baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'})
  const baseline=model==='Baseline'
- const query=f.queries[baseline?0:model==='Requirement'?2:3]!
+ const query=f.queries[baseline?0:model==='FactVersion'?1:model==='Requirement'?2:3]!
  const execute=query.getMockImplementation()!
  let release=()=>{}
  const pending=new Promise<void>(resolve=>{release=resolve})
@@ -270,17 +283,40 @@ it.each(['Baseline','Requirement','TenderRecord'])('rejects a late %s query even
   return result
  })
  try{
-  const first=readContentBaselineRequirement(f.host,{baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'}).catch(error=>error)
+  const first=read().catch(error=>error)
   await vi.waitFor(()=>expect(query).toHaveBeenCalledTimes(1))
   const view=f.ds.getView(model,`selected${model}`)!
   await view.refresh()
   expect(query).toHaveBeenCalledTimes(2)
   release()
-  const stale=baseline?'CONTENT_BASELINE_STALE':model==='Requirement'?'CONTENT_REQUIREMENT_STALE':'CONTENT_TENDER_RECORD_STALE'
+  const stale=baseline?'CONTENT_BASELINE_STALE':model==='FactVersion'?'CONTENT_FACT_VERSION_STALE':
+   model==='Requirement'?'CONTENT_REQUIREMENT_STALE':'CONTENT_TENDER_RECORD_STALE'
   expect(await first).toMatchObject({message:stale})
   if(model!=='TenderRecord')expect(f.queries[3]).not.toHaveBeenCalled()
-  const retry=await readContentBaselineRequirement(f.host,{baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'})
+  const retry=await read()
   retry.assertCurrent()
   expect(f.save).not.toHaveBeenCalled()
  }finally{release();f.ds.destroy()}
+})
+it('keeps the selected baseline, version and use fixed until the consumer finishes',async()=>{
+ const f=fixture({fact:{scopeRef:'LOT',decisionRefs:['APPROVED']}})
+ const readUse=vi.fn<Parameters<typeof readContentBaselineFactUse>[2]>(async(target,fact)=>({
+  ...target,state:'RESTRICTED',useCheckRef:'U',decisionRefs:fact.decisionRefs,assertCurrent:()=>{},
+ }))
+ try{
+  const request={...input,scopeRef:'LOT',purposeRef:'SUBMIT',useAt:10}
+  const pending=readContentBaselineFactUse(f.host,request,readUse)
+  request.baselineId='OTHER'
+  await expect.soft(pending).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect.soft(readUse).not.toHaveBeenCalled()
+  request.baselineId=input.baselineId
+  const proof=await readContentBaselineFactUse(f.host,request,readUse)
+  request.purposeRef='AI'
+  expect.soft(proof.assertCurrent).toThrow('BID_FACT_USE_SCOPE')
+  const selection={...input}
+  const original=await readContentBaselineFact(f.host,selection)
+  selection.version=3
+  expect.soft(original.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
 })

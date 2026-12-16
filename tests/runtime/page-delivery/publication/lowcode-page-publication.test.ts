@@ -1385,14 +1385,14 @@ it.each(['old instance','switched back','other database','other model'])(
     } finally {old.destroy()}
   })
 
-it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad',
+it.each(['cfg:PROJECT-1/TOOL','cfg:TOOL?scenarioId=OTHER','cfg:TOOL?','additionalScenarioIds=SCENE','scenarioInputs=bad',
   `scenarioInputs=${encodeURIComponent('{"SCENE":{"offset":0,"offset":2}}')}`,
   `scenarioInputs=${encodeURIComponent('{"SCENE":{},"\\u0053CENE":{"includeClosed":true}}')}`,'scenarioInputs=%7B%7D&scenarioInputs=%7B%7D',
   'additionalScenarioIds=EXTRA&additionalScenarioIds=EXTRA'])('isolates a broken shared-page declaration %s',async query=>{
   const projectId = 'APP-DISPATCH'
   saveExecutionScope(projectId)
   const original = blueprintRecord(projectId,'TOOL','r=1;s=1;t=1;m=1')
-  const target = `cfg:TOOL?${query}`
+  const target = query.startsWith('cfg:') ? query : `cfg:TOOL?${query}`
   const broken = {...original,navigation:{...original.navigation!,target}}
   const noMain = query.startsWith('additionalScenarioIds=EXTRA')
   if (noMain) Reflect.deleteProperty(broken,'dataSpace')
@@ -1410,12 +1410,20 @@ it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad',
   expect(navigation.items.some(item=>item.id==='NODE')).toBe(false)
   const path = navigation.items.find(item=>item.id==='QUERY')?.path
   expect(path).toBe(navigation.homePath)
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const dynamic = createDynamicRouter({router,pageComponent:defineComponent({}),applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async()=>navigation})
+  try {
+    await dynamic.registerRoutes()
+    expect(router.resolve(`/apps/${projectId}${path}`).matched).toHaveLength(1)
+    expect(router.resolve(`/apps/${projectId}/__page/NODE?scenarioId=SCENE`).matched).toHaveLength(0)
+  } finally {dynamic.disposePageRuntimes()}
   expect(new URLSearchParams(path?.split('?')[1]).get('scenarioInputs')).toBe(inputs)
   const result = await resolveLowcodePageNavigationReceipt({
     projectId,nodeId:'NODE',pageId:'TOOL',...(noMain ? {scenarioIds:['EXTRA']} : {mainScenarioId:'SCENE',scenarioIds:['SCENE']}),
   },snapshots)
   expect(result.state).toBe('IDENTITY_CONFLICT')
-  expect(result.reason).toContain('场景声明无效')
+  expect(result.reason).toContain(query.startsWith('cfg:') ? '工具身份' : '场景声明无效')
   expect(result.files).toBeUndefined()
   expect(read).not.toHaveBeenCalled()
   expect(snapshots).not.toHaveBeenCalled()

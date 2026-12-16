@@ -1228,13 +1228,13 @@ describe('lowcode project navigation projection', () => {
   })
 
   it('rejects cfg navigation targets that cannot name one tool file directory', () => {
-    const tool = record({ nodeId: 'NODE-1', name: 'Orders.Query', title: '订单查询',
-      target: 'cfg:PROJECT-1/orders', scenarioId: 'SCENE-1' })
-    expect(() => assembleLowcodeRuntimeNavigation({
-      applicationName: '测试应用', projectId: 'PROJECT-1', navigationRootId: 'ROOT-1',
-      records: [tool], authorization: { items: [{ id: 'NODE-1', target: 'cfg:PROJECT-1/orders',
-        targetKind: 'cfg', formKey: 'SCENE-1', children: [] }], contexts: [] },
-    })).toThrow('配置工具目标无效')
+    const target = 'cfg:PROJECT-1/orders'
+    const menu = assembleLowcodeRuntimeNavigation({applicationName:'测试应用', projectId:'PROJECT-1', navigationRootId:'ROOT-1',
+      records: [record({nodeId:'NODE-1', name:'Orders.Query', title:'订单查询', target, scenarioId:'SCENE-1'})],
+      authorization: {items:[{id:'NODE-1', target, targetKind:'cfg', formKey:'SCENE-1', children:[]}], contexts:[]},
+    })
+    expect(menu.items.some(item => item.id === 'NODE-1')).toBe(false)
+    expect(menu.homePath).not.toContain('NODE-1')
   })
 
   it('preserves native scene call parameters and hash while projecting the Vue resource', () => {

@@ -432,7 +432,7 @@ function matchesBlueprintEntryAuthorization(
   const target = record.navigation?.target
   const scenarioId = record.dataSpace?.scenarioId
   if (target?.startsWith('cfg:') || granted.targetKind === 'cfg') {
-    if (!target?.startsWith('cfg:') || !matchesPageCall(record, granted, target)) return false
+    if (!target || !ProjectModel.parseConfigToolPageId(target) || !matchesPageCall(record, granted, target)) return false
     if (record.dataSpace !== undefined && !scenarioId) return false
     const call = readRuntimeDeclaration(target, scenarioId)
     return call !== undefined && (call.scenarioIds.length > 0 || call.inputText === undefined)

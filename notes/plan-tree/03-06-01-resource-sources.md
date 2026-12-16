@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+第 880 批（03-06-01-01，预览并发）。物理表与数据库视图按[本次刷新回执](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L314)确认预览。新请求接管在途读取后，[页面](../../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts#L85)不因旧请求迟回清空新结果或误报失败。[同页重复刷新](../../tests/runtime/page/database/catalog/preview/preview-binding.test.ts#L280)核旧调用不得借用新结果，[跨页迟回](../../tests/runtime/page/database/catalog/preview-view-ops.test.ts#L282)核保留新页且只发两次查询。目录测试采用本地服务夹具。待资源服务方提供同键不同库、隐藏目录和受限分页的正式样本，再由设计人对照原库、对象、可见字段及总数，正式登记权限另验。
+
 对同名不同来源的对象分别执行预览和正式登记核对，再由使用页面独立读取目标。
 
 ## 异常与恢复

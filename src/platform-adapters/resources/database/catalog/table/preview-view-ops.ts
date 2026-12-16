@@ -309,10 +309,13 @@ async function refreshPreview(options: Readonly<{dataSet: SparkData.DataSet; vie
   requirePreviewBinding(dataSet, kind, view)
   const binding = writePreviewInput({dataSet, kind, params}), operation = binding.operation
   const page = view.page, pageSize = view.pageSize
-  await view.refresh()
-  if (operation !== binding.operation || view.page !== page || view.pageSize !== pageSize || view.requestState === SparkData.RequestState.Loading) throw new Error('PREVIEW_REQUEST_SUPERSEDED: 预览请求已被替代')
+  // 只读预览允许新翻页接管在途查询。先撤销旧读取，再按本次刷新回执判定结果。
+  if (view.requestState === SparkData.RequestState.Loading || view.requestState === SparkData.RequestState.Preparing) view.resetState()
+  const result = await view.requestRefresh({defer: false})
+  if (result.refreshStatus === 'invalidated' || operation !== binding.operation || view.page !== page || view.pageSize !== pageSize || view.requestState === SparkData.RequestState.Loading) throw new PreviewSupersededError('PREVIEW_REQUEST_SUPERSEDED: 预览请求已被替代')
   if (view.loadingError) throw view.loadingError
-  if (view.requestState !== SparkData.RequestState.Loaded) throw new Error('PREVIEW_REQUEST_SUPERSEDED: 预览请求已被替代')
+  if (!result.success || result.refreshStatus !== 'read') throw new Error(result.message)
+  if (view.requestState !== SparkData.RequestState.Loaded) throw new PreviewSupersededError('PREVIEW_REQUEST_SUPERSEDED: 预览请求已被替代')
   assertPreviewBinding(binding)
 }
 
@@ -330,7 +333,7 @@ async function queryPreview(options: Readonly<{
     assertPreviewBinding(binding, target)
     if (binding.operation !== operation || row['commandId'] !== id
       || target.page !== configuredPage || target.pageSize !== configuredSize || fields.some((field, index) => scalar(row[field]) !== values[index])) {
-      throw new Error('PREVIEW_REQUEST_SUPERSEDED: 预览查询输入或页码已变化')
+      throw new PreviewSupersededError('PREVIEW_REQUEST_SUPERSEDED: 预览查询输入或页码已变化')
     }
   }
   const page = binding.kind === 'table'
@@ -399,3 +402,6 @@ export function databaseCatalogViewPreviewRefresh(dataSet: SparkData.DataSet, vi
 /** 幂等装配公开分页预览；无查询旁路，运行实例释放后才可重新装配。 */
 export function attachDatabaseCatalogTablePreviewView(dataSet: SparkData.DataSet, http: HttpClientBase, guard: SparkData.DataSetCommandScopeGuard): void {attachPreview({dataSet, http, guard, kind: 'table'})}
 export function attachDatabaseCatalogViewPreviewView(dataSet: SparkData.DataSet, http: HttpClientBase, guard: SparkData.DataSetCommandScopeGuard): void {attachPreview({dataSet, http, guard, kind: 'view'})}
+
+/** 另一笔预览已接管显示，旧请求不得清空新结果或替它提示失败。 */
+export class PreviewSupersededError extends Error {}

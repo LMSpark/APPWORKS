@@ -1,4 +1,9 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {computed} from 'vue'
+import {useTableAndViewState} from '@/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-state'
+import {useTableAndViewAction} from '@/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-action'
+import {useTableAndViewProjection} from '@/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-projection'
+import {useTableAndViewRefresh} from '@/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh'
 import {DataSet, RequestState} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import {DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW, DATABASE_CATALOG_TABLE_MODEL, LowcodeDatabaseTableView} from '@/platform-adapters/resources/database/catalog/table-view'
@@ -272,4 +277,39 @@ describe('database/catalog/table/preview-view-ops', () => {
     })).rejects.toThrow()
     expect(preview.rows).toEqual([])
   })
+})
+
+it('keeps the newer displayed table page when an earlier request returns last', async () => {
+  const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  const databases = ds.getView(DATABASE_CATALOG_DB_MODEL)!
+  databases.setSelectedRows([databases.rows[0]!])
+  const tables = ds.getView(DATABASE_CATALOG_TABLE_MODEL)!
+  await tables.refresh()
+  tables.setSelectedRows([tables.rows.find(row => tables.getPkKey(row) === 'T1')!])
+  const state = useTableAndViewState({scenarioId: computed(() => DATABASE_TABLE_VIEW_SCENARIO_ID)})
+  const display = requireDatabaseCatalogPreviewView(ds)
+  state.dataSet.value = ds
+  state.tableView.value = tables
+  state.previewView.value = display
+  const page = useTableAndViewRefresh({state, action: useTableAndViewAction({state}), projection: useTableAndViewProjection({state})})
+  const replies: Array<(value: unknown) => void> = []
+  const post = vi.spyOn(http, 'post').mockImplementation(() => new Promise(resolve => {replies.push(resolve)}))
+  try {
+    display.configure({page: 1, pageSize: 1})
+    const first = page.refreshTablePreview()
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    display.configure({page: 2})
+    const second = page.refreshTablePreview()
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    const response = (Id: string) => ({Code: 200, Result: {primaryKeyField: 'Id', data: {Items: [{Id}], Count: 2}}})
+    replies[1]!(response('new'))
+    await second
+    expect(display.rows).toMatchObject([{Id: 'new'}])
+    replies[0]!(response('old'))
+    await first
+    expect(state.previewFailure.value).toBe('')
+    expect(display.rows).toMatchObject([{Id: 'new'}])
+    expect(post).toHaveBeenCalledTimes(2)
+  } finally {post.mockRestore()}
 })

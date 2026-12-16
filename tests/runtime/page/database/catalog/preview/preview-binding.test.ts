@@ -276,3 +276,17 @@ describe.each(['table', 'view'] as const)('%s preview binding', kind => {
     expect(view.rows).toMatchObject([{rowid: 'B'}])
   })
 })
+
+it.each(['table', 'view'] as const)('rejects a superseded %s read after a newer identical request completes', async kind => {
+  const {dataSet, resultName, http, attach, refresh} = setup(kind)
+  attach()
+  const view = dataSet.getView(resultName)!
+  let release: (response: unknown) => void = () => {}
+  const post = vi.spyOn(http, 'post').mockReturnValueOnce(new Promise(resolve => {release = resolve}))
+  const first = refresh(view).catch(error => error)
+  await vi.waitFor(() => expect(post).toHaveBeenCalledOnce())
+  await view.refresh()
+  release({Code: 200, Result: {primaryKeyField: 'rowid', data: {Items: [{rowid: 'old'}], Count: 2}}})
+  expect(await first).toHaveProperty('message', expect.stringContaining('替代'))
+  expect(post).toHaveBeenCalledTimes(2)
+})

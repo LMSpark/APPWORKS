@@ -11,6 +11,7 @@ import {
   applyDatabaseCatalogPreviewColumns,
   databaseCatalogPreviewColumns,
   databaseCatalogPreviewRefresh,
+  PreviewSupersededError,
   databaseCatalogViewPreviewRefresh,
 } from '@/platform-adapters/resources/database/catalog/table/preview-view-ops'
 import {databaseCatalogWorkflowRefreshForTable} from '@/platform-adapters/resources/database/catalog/workflow/view-ops'
@@ -52,12 +53,11 @@ export function useTableAndViewRefresh(options: TableAndViewRefreshOptions) {
     const dbId = typeof row?.['dbid'] === 'string' ? row['dbid'] : ''
     const viewName = typeof row?.['vewname'] === 'string' ? row['vewname'] : ''
     if (!dbId || !viewName) throw new Error('当前视图缺少 dbid 或视图名，无法预览数据')
-    await databaseCatalogViewPreviewRefresh(ds, preview, {
-      dbId,
-      viewName,
-      pageIndex: preview.page,
-      pageSize: preview.pageSize,
-    })
+    try {
+      await databaseCatalogViewPreviewRefresh(ds, preview, {dbId, viewName, pageIndex: preview.page, pageSize: preview.pageSize})
+    } catch (cause) {
+      if (!(cause instanceof PreviewSupersededError)) throw cause
+    }
   }
   async function refreshTablePreview(): Promise<void> {
     const ds = dataSet.value
@@ -81,7 +81,8 @@ export function useTableAndViewRefresh(options: TableAndViewRefreshOptions) {
         pageIndex: preview.page,
         pageSize: preview.pageSize,
       })
-    } catch {
+    } catch (cause) {
+      if (cause instanceof PreviewSupersededError || ds !== dataSet.value || preview !== previewView.value) return
       previewFailure.value = '加载数据预览失败'
       preview.loadingError = null
       preview.replaceRows([])

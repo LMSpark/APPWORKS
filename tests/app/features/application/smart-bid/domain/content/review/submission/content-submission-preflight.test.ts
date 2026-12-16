@@ -90,6 +90,13 @@ it('holds a mixed submission until the original package and same-attempt saved f
  const unknown=recoverSubmissionAttempt(originalScope,{events:[],assertCurrent})
  expect(checkSubmissionStart(checked,{...channel,includesClose:true,prior:unknown}).state)
   .toBe('ORIGINAL_PENDING')
+ const conflict=recoverSubmissionAttempt(originalScope,{combinedWithdrawalTarget:'EARLIER',assertCurrent,events:[
+  {...originalScope,eventRef:'TERM',kind:'NOT_EXECUTED',assertCurrent},
+  {...originalScope,eventRef:'SENT',kind:'DISPATCHED',actualObjectRef:'PACK',assertCurrent},
+ ]})
+ const pendingStart=checkSubmissionStart(checked,{...channel,includesClose:true,prior:conflict})
+ expect(pendingStart.state).toBe('ORIGINAL_PENDING')
+ await expect(prepareSubmissionRequest(pendingStart,'RETRY')).rejects.toThrow('SUBMISSION_REQUEST_NOT_READY')
  const terminated=recoverSubmissionAttempt(originalScope,{events:[{...originalScope,
   eventRef:'TERM',kind:'NOT_EXECUTED',assertCurrent}],assertCurrent})
  expect(checkSubmissionStart(checked,{...channel,includesClose:true,prior:terminated}).state).toBe('READY')

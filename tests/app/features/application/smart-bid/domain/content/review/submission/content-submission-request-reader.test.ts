@@ -15,7 +15,7 @@ it('reads a fixed original request and rejects payload drift despite an unchange
  const row={id:'A',projectId:'P',requestKey:'Q',requestDigest,requestPayload:payload}
  const exact={projectId:'P',attemptRef:'A',lotId:'LOT',subjectId:'ENT',channelId:'PORTAL',requestDigest}
  const event={...exact,kind:'DISPATCHED',eventRef:'EVENT',actualObjectRef:'PACKAGE'}
- const originalEvents={...exact,id:'A',events:[event],combinedWithdrawalTarget:null as string|null}
+ const originalEvents={...exact,id:'A',events:Array.of<Record<string,unknown>>(event),combinedWithdrawalTarget:null as string|null}
  const pageViews=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
  const ds=DataSet.fromJson({scenarioId:'S',tables:{SubmissionAttempt:{
   modelBinding:{modelId:'M',modelName:'SubmissionAttempt'},columns:Object.keys({...row,...originalEvents}).map(name=>({name,isPrimaryKey:name==='id'})),
@@ -86,6 +86,11 @@ it('reads a fixed original request and rejects payload drift despite an unchange
   await expect(readCombined()).rejects.toThrow('SUBMISSION_PAGE_WITHDRAWAL_SCOPE')
   originalEvents.combinedWithdrawalTarget=combinedPayload.combinedWithdrawalTarget
   await expect(readCombined()).resolves.toMatchObject({status:'PARTIAL',newDelivery:{evidenceRef:'EVENT'},oldWithdrawal:null})
+  expect(save).not.toHaveBeenCalled()
+  originalEvents.events.push({...exact,requestDigest:combinedDigest,kind:'NOT_EXECUTED',eventRef:'TERM'})
+  await expect(readCombined()).resolves.toMatchObject({registered:true,status:'UNKNOWN',observations:[
+   {kind:'DISPATCHED',actualObjectRef:'PACKAGE'},{kind:'NOT_EXECUTED',eventRef:'TERM'},
+  ]})
   expect(save).not.toHaveBeenCalled()
   for(const script of [page13,page14])expect(script.trim()).toBe('')
  }finally{ds.destroy()}

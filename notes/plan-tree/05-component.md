@@ -33,7 +33,7 @@
 
 2026-12-14 第 348 批（05 本地合并回归通过，正式验收待证）。[来源切换](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts#L42)在同一设计会话完成替换和查询，再独立打开同一空间，按 M1 核对新数据库和视图，验证独立业务视图读取预期行，累计一次元数据写入、零文件写入。沿用原 10 秒时限，先全量再静态，两项均通过。第 347 批超时本轮未复现，原因未确定。此处为夹具验证，正式发布、责任方确认及跨应用和双企业实服证据仍待补。
 
-2026-12-14 第 347 批（05 阶段出口，未签收）。策划 §7.2 的组件能力管理与实例隔离由 [05-01](05-01-catalog.md#验收标准)承接，展示、输入、选择、动作由 [05-02](05-02-interaction.md#验收标准)承接。首轮全量发现展示失败提示吞掉远程汇总诊断，属意外丢失。[展示来源](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L141)只对两类已知聚合错误显示固定迁移说明，普通查询或未知异常仍显示读取失败。[展示反例](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L68)核不泄露原文、不补零、改回普通公式恢复。修复后跨层 92＋16 通过。根全量仍有[来源切换](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts#L42)超时，见[本地记录](../data-space-retirement-ledger.md#g2-本地工作令队列)。仍需正式发布消费者清单、受影响页面确认、两个应用独立采用及双企业运行证据。
+2026-12-14 第 347 批（05 阶段出口，未签收）。策划 §7.2 的组件能力管理与实例隔离由 [05-01](05-01-catalog.md#验收标准)承接，展示、输入、选择、动作由 [05-02](05-02-interaction.md#验收标准)承接。首轮全量发现展示失败提示吞掉远程汇总诊断，属意外丢失。[展示来源](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L141)只对两类已知聚合错误显示固定迁移说明，普通查询或未知异常仍显示读取失败。[展示反例](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L140)核不泄露原文、不补零、改回普通公式恢复。修复后跨层 92＋16 通过。根全量仍有[来源切换](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-source-binding.test.ts#L42)超时，见[本地记录](../data-space-retirement-ledger.md#g2-本地工作令队列)。仍需正式发布消费者清单、受影响页面确认、两个应用独立采用及双企业运行证据。
 
 同一绑定在本次调用内一致，多次调用相互独立。两个应用实际采用同一能力时另核版本变化。
 

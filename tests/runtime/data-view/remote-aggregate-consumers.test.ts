@@ -17,7 +17,7 @@ afterEach(() => {
   sets.splice(0).forEach(set => set.destroy())
 })
 
-async function setup(childFormula = false) {
+async function setup(childFormula = false, beforeReply?: (read: number) => Promise<void>) {
   const formal = DataSpaceDesignApi.projectModel({rowid: 'MODEL', Name: 'Orders', Type: '数据库表', MetaName: 'OrderSource'}, [
     {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', FieldType: 'string', IsOutput: 1, IsPKey: 1},
     {rowid: 'AMOUNT', dataModelId: 'MODEL', Name: 'amount', AsName: 'revenue', FieldType: 'number', IsOutput: 1},
@@ -25,11 +25,13 @@ async function setup(childFormula = false) {
   const response = {code: 200, key: 'ROW', total: 300, reads: 0}
   class QueryHttp extends HttpClientBase {
     protected override async executeRequest(_config: RequestConfig): Promise<HttpResponse<unknown>> {
+      const {code, key, total} = response
       response.reads++
-      if (response.code !== 200) return {status: 200, statusText: 'OK', headers: {},
-        data: {Code: response.code, Message: '订单读取被拒绝', Result: null}}
+      await beforeReply?.(response.reads)
+      if (code !== 200) return {status: 200, statusText: 'OK', headers: {},
+        data: {Code: code, Message: '订单读取被拒绝', Result: null}}
       return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {
-        primaryKeyField: 'rowid', data: {Items: [{rowid: response.key, revenue: 3}], Count: response.total},
+        primaryKeyField: 'rowid', data: {Items: [{rowid: key, revenue: 3}], Count: total},
       }}}
     }
   }
@@ -54,7 +56,11 @@ async function setup(childFormula = false) {
 describe('formal remote aggregate diagnostics in standard consumers', () => {
   it.each([true, false])('removes refused table rows until retry with autoSelectFirst=%s', async autoSelectFirst => {
     const {ElButton} = await vi.importActual<typeof import('element-plus')>('element-plus/dist/index.full.mjs')
-    const {view, runtime, response} = await setup()
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const {view, runtime, response} = await setup(false, async read => {
+      if (read === 2) await gate
+    })
     view.autoSelectFirst = autoSelectFirst
     const invoke = vi.fn(async () => ({}))
     registerAllRenderers()
@@ -77,6 +83,11 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     expect(wrapper.get(meta).text()).toContain('总数 300')
     expect(wrapper.text()).toContain('ROW')
     expect(wrapper.text()).toContain('查看订单')
+    Object.assign(response, {key: 'STALE', total: 888})
+    const late = view.loadFromServer()
+    await flushPromises()
+    expect(response.reads).toBe(2)
+    view.queryContext = {active: false, offset: 0}
     response.code = 403
     await view.refresh()
     await flushPromises()
@@ -86,11 +97,17 @@ describe('formal remote aggregate diagnostics in standard consumers', () => {
     expect(wrapper.text()).not.toContain('查看订单')
     expect(wrapper.find('.renderer-table-pagination').exists()).toBe(false)
     expect(invoke).not.toHaveBeenCalled()
-    expect(response.reads).toBe(2)
+    expect(response.reads).toBe(3)
     Object.assign(response, {code: 200, key: 'NEXT', total: 12})
     await wrapper.get('[data-view-error] button').trigger('click')
     await flushPromises()
-    expect(response.reads).toBe(3)
+    expect(response.reads).toBe(4)
+    expect(wrapper.text()).toContain('NEXT')
+    expect(wrapper.get(meta).text()).toContain('总数 12')
+    release()
+    await late
+    await flushPromises()
+    expect(wrapper.text()).not.toMatch(/STALE|总数 888/)
     expect(wrapper.find('[data-view-error]').exists()).toBe(false)
     expect(wrapper.get(meta).text()).toContain('总数 12')
     expect(wrapper.get(meta).text().includes('已选 1')).toBe(autoSelectFirst)

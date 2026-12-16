@@ -399,6 +399,15 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
         expect(records.length).toBe(mode === 'modified' ? 2 : 1)
         state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
         expect(await prior.read()).toEqual(records)
+        const entry = state.project.findNodeById('demo-node')!
+        const data = entry.toNodeData()
+        const field = mode === 'accept' ? 'planningAttachmentRef' : 'VersionId'
+        entry.applyBlueprintPatch({...data, source: {...data.source, [field]: 'changed-after-review'}})
+        expect(prior.assertCurrent).toThrow('页面人工决定已变化')
+        await expect(prior.read()).rejects.toThrow('页面人工决定已变化')
+        expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
+        entry.applyBlueprintPatch(data)
+        expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
         state.project.replaceBlueprintTree(blueprintRoot([], 'APP-A'))
         state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
         expect(prior.assertCurrent).toThrow('页面人工决定已变化')

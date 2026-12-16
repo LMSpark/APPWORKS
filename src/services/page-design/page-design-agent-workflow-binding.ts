@@ -69,7 +69,7 @@ export function capturePagePlanningSource(project: ProjectBlueprint, nodeId: str
     seen.add(id)
     if (id === nodeId) checks.push(capturePageInvocation(node))
     const {pid, version, planningAttachmentRef, description, name} = node
-    checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && node.version === version
+    checks.push(() => project.findNodeById(node.id) === node && node.pid === pid && (node.version ?? '') === (version ?? '')
       && node.planningAttachmentRef === planningAttachmentRef && node.description === description && node.name === name)
     path.push(`${node.id} · ${name} · 版本 ${version?.trim() ? version.trim() : '未提供'}${reviewAttachment(planningAttachmentRef)}`)
     id = pid

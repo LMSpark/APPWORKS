@@ -90,14 +90,14 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   }, { flush: 'sync' })
   type Digest = Awaited<ReturnType<typeof digestPageAiDecision>>
   type DecisionNode = NonNullable<ReturnType<ProjectBlueprintDomain.ProjectBlueprint['findNodeById']>>
-  type Entries = Map<string, Promise<Digest | undefined>>
+  type Entries = Map<string, () => Promise<Digest | undefined> | undefined>
   const decisions = new WeakMap<ProjectBlueprintDomain.ProjectWorkspace, WeakMap<DecisionNode, Entries>>()
   // 正常刷新会复用节点，删除后重建的同名同 ID 节点不能继承原审查。
   function decisionEntries(workspace: ProjectBlueprintDomain.ProjectWorkspace, nodeId: string) {
     const node = workspace.project.findNodeById(nodeId)
     if (!node) return
     const nodes = decisions.get(workspace) ?? new WeakMap<DecisionNode, Entries>()
-    const entries = nodes.get(node) ?? new Map<string, Promise<Digest | undefined>>()
+    const entries = nodes.get(node) ?? new Map<string, () => Promise<Digest | undefined> | undefined>()
     nodes.set(node, entries)
     decisions.set(workspace, nodes)
     return entries
@@ -111,11 +111,11 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const entries = decisionEntries(workspace, nodeId)
     const files = options.pageFileNames.map(name => {
       const key = decisionKey(nodeId, pageId, name)
-      return {name, key, digest:entries?.get(key)}
+      return {name, key, digest:entries?.get(key)?.()}
     })
     function assertCurrent() {
       if (disposed || options.currentEditor.value !== workspace || decisionEntries(workspace, nodeId) !== entries || files.some(({name,key,digest}) =>
-        key !== decisionKey(nodeId, pageId, name) || entries?.get(key) !== digest)) {
+        key !== decisionKey(nodeId, pageId, name) || entries?.get(key)?.() !== digest)) {
         throw new Error('页面人工决定已变化，请重新核对后发起发布')
       }
     }
@@ -440,7 +440,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 }
                 return undefined
               })
-              entries.set(key, digest)
+              entries.set(key, bindDecisionSource(digest, origin.assertCurrent))
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]
@@ -722,5 +722,19 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     closeProjectPlanningDocumentImportDialog,
     handleProjectPlanningDocumentFileSelected,
     runProjectPlanningDocumentImportAi,
+  }
+}
+/** 发布只对照原策划材料下的决定。发现换版后即使恢复同名引用，也不能重新认领原决定。 */
+function bindDecisionSource<T>(digest: Promise<T>, assertSource: () => void) {
+  let expired = false
+  return () => {
+    if (expired) return undefined
+    try {
+      assertSource()
+      return digest
+    } catch {
+      expired = true
+      return undefined
+    }
   }
 }

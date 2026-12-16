@@ -131,6 +131,11 @@ export function useApplicationFunctionDataSpace(input: ApplicationFunctionDataSp
       input.notice.value = '数据空间绑定已暂存；当前节点还有其他未保存修改或待核验命令，请通过“保存”一并提交'
       return
     }
+    if (!input.isLive(context, nodeId) || context.owner.nodeId !== nodeId
+      || context.owner.view.getEditingRow(nodeId)?.['conid'] !== scenarioId) {
+      input.error.value = '数据空间选择已变化，请核对当前节点和待保存的绑定'
+      return
+    }
     bindingSaving.value = true
     try {
       if (!await input.saveOwner()) return

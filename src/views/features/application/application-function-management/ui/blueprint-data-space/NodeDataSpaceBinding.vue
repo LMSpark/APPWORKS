@@ -33,7 +33,7 @@ AI用途：调整数据空间绑定选择时定位本组件。
   </div>
 </template>
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
+import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {RequestState, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import * as SparkComponent from '@spark-appworks/spark-component'
@@ -128,9 +128,12 @@ function chooseScene():void {
   if(!canChooseScene.value || view.requestState!==RequestState.Loaded || view.loadingError){catalogError.value='当前 conid 编辑权限或目录查询状态不允许选择';return}
   const row=view.currentRow
   if(!row){catalogError.value='请先在数据空间目录中选择一行';return}
-  const rowid=String(row['rowid']??'').trim()
-  const candidate=view.rows.find(item=>String(item['rowid']??'').trim()===rowid)
-  if(!candidate || !rowid){catalogError.value='选择项缺少当前目录中的正式场景 ID';return}
+  if(target.runtime.destroyed || target.runtime.resolveView(catalogViewKey)!==view){catalogError.value='数据空间目录已变化，请重新选择';return}
+  const rowid=row['rowid']
+  if(typeof rowid!=='string' || !rowid || rowid.trim()!==rowid){catalogError.value='选择项缺少当前目录中的正式场景 ID';return}
+  const matches=view.rows.filter(item=>item['rowid']===rowid)
+  const candidate=matches[0]
+  if(!candidate || matches.length!==1 || toRaw(candidate)!==toRaw(row)){catalogError.value='目录项已变化或场景 ID 不唯一，请重新选择';return}
   if(view.fieldAccess(candidate,'rowid').read!=='visible' || view.fieldAccess(candidate,'Name').read!=='visible'){
     catalogError.value='当前查询未授权读取该场景的 ID 和名称';return
   }

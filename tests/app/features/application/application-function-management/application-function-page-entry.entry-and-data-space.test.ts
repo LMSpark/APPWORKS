@@ -353,6 +353,15 @@ describe('application function page data space', () => {
     return ctx
   }
 
+  it('旧选择事件不能触发另一份数据空间草稿的保存', async () => {
+    const {page, view, save} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
+    view.updateEditingValue('NODE-1', 'conid', 'SPACE-B')
+    await page.dataSpace.bindDataSpace('SPACE-A')
+    expect(save).not.toHaveBeenCalled()
+    expect(view.getEditingRow('NODE-1')?.['conid']).toBe('SPACE-B')
+    expect(page.error.value).toContain('数据空间选择已变化')
+  })
+
   it('saves a chosen data space alone and verifies the formal readback', async () => {
     const {page, wrapper, rows, save, state} = await setup({nodeId: 'NODE-1', blueprintTab: 'dataSpace'})
     expect(page.error.value).toBe('')

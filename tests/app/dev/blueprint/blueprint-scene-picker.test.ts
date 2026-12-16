@@ -183,6 +183,20 @@ describe('development blueprint scene picker', () => {
     expect(wrapper!.findComponent(TableStub).exists()).toBe(true)
   })
 
+  it.each(['目录换绑','同键替换','重复键','边界空白','数字键'])('确认场景选择时拒绝%s，保留原绑定', async mode => {
+    const {state, view, runtime} = makeState()
+    await openPicker()
+    if (mode === '边界空白') candidate['rowid'] = ' SCENE-NEW '
+    if (mode === '数字键') candidate['rowid'] = 7
+    await wrapper!.get('[data-testid="candidate-row"]').trigger('click')
+    if (mode === '目录换绑') runtime.resolveView.mockReturnValue(undefined)
+    if (mode === '同键替换') view.rows = [{...candidate, Name: 'Other'}]
+    if (mode === '重复键') view.rows.push({...candidate, Name: 'Other'})
+    await wrapper!.findAll('button').find(button => button.text() === '确定')!.trigger('click')
+    expect(state.blueprintDraft.dataSpace.scenarioId).toBe('SCENE-OLD')
+    expect(wrapper!.findComponent(NodeDataSpaceBinding).emitted('sceneChosen')).toBeUndefined()
+  })
+
   it('writes the clicked catalog row ID through the blueprinted conid current row only after access checks', async () => {
     const {state, view} = makeState()
     await openPicker()

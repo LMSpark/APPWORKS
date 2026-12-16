@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 833 批（03-04-06-02-01，本地）。[正式选择](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L637)读取应用和导航根后，须等宿主复核完毕，再检查本次选择与登录是否仍有效。[异步复核四例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1449)在等待期间分别换企业、换登录人、返回目录及同登录续期。前三者均拒绝旧选择且不保存，返回目录的新凭据仍有效。仅续期时保存一次，应用与导航根一致。夹具未证明实服个人入口或委派范围。
+
 第 637 批（03-04-06-02-04，本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)返回后重新核对当前日志、原批次、原视图及唯一对象分项。[审核八例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L107)覆盖换批、重复、结论冲突、日志替换、零确认、错视图、错动作及原次成功。明确未生效且日志已释放时保留后续草稿。夹具模拟查证结果，服务方仍须提供按原提交键核验及独立回读证据。
 
 第 636 批（03-04-06-02-03，本地）。[两个审核页面](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L48)使用同一办理人、两个独立执行方和同一申请 R1。第一方连续点击两次，提交送达后暂停，第二方作相反决定。夹具确认第二笔并明确拒绝第一笔，双向互换通过与拒绝。每页仅调用一次保存，只有第二方显示回执，同企业同应用的 R2 未变。[失败方](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L218)在原查询失效后停用决定按钮，关闭重读时 R1 已退出待审。结果未知仍按原键核验。[批量输入](../../backend-api-contracts/common.ts#L563)未证明服务端条件裁决。服务方仍须用两个独立会话、同一预期版本及不同请求键复验竞争和重复请求，并分别按原键回读每笔决定。

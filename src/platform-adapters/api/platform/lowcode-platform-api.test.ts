@@ -1445,3 +1445,34 @@ describe('LowcodePlatformApi', () => {
     expect(result).toStrictEqual({ raw: { rowid: 'E2', ROWID: 'R2', userId: 'U2', id: 'I2' } })
   })
 })
+
+it.each(['tenant', 'person', 'catalog', 'renew'])('宿主复核期间变更身份或入口，按原选择决定是否提交 %s', async mode => {
+  const api = authenticatedFileApi(new FixtureHttpClient({}))
+  const session = api.session.get()!
+  const save = vi.spyOn(api.application, 'save')
+  const gate = deferred<void>()
+  const checking = deferred<void>()
+  const pending = api.platform.activateApplication('APP-B', undefined, async () => {
+    checking.resolve()
+    await gate.promise
+  })
+  await Promise.race([checking.promise, pending.then(() => {throw Error('未等待宿主复核')})])
+  const catalog = mode === 'catalog' ? api.platform.enterApplicationCatalog() : undefined
+  if (mode === 'tenant') api.session.save({...session,
+    enterprise: {...session.enterprise, id: 'E2', shortName: 'Second', shortCode: 'Second'},
+    identity: {...session.identity, enterpriseId: 'E2', enterpriseShortName: 'Second'}})
+  if (mode === 'person') api.session.save({...session, identity: {...session.identity, userId: 'U2'}})
+  if (mode === 'renew') api.session.save({...session, accessToken: 'renewed-fixture'})
+  gate.resolve()
+  if (mode === 'renew') {
+    const receipt = await pending
+    receipt.assertCurrent()
+    expect(save).toHaveBeenCalledOnce()
+    expect(api.application.get()).toMatchObject({application: {id: 'APP-B'}, navigationRootId: 'ROOT-APP-B'})
+  } else {
+    await expect(pending).rejects.toThrow('LOWCODE_APPLICATION_SELECTION_STALE')
+    expect(save).not.toHaveBeenCalled()
+    catalog?.assertCurrent()
+    if (catalog) expect(api.application.get()).toBeNull()
+  }
+})

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-16 第 723 批（01-01-01-01，反向审核企业接入，正式受理待取证）。[账号](../../src/views/platform/login/user-registration-drawer.vue#L20)与[租户](../../src/views/platform/login/tenant-registration-drawer.vue#L20)注册共用[发送按钮](../../src/views/platform/login/verification-code-button.vue#L23)，按[命令视图](../../config/pages/platform/login/pagedata.json#L63)的原行经[公开适配器](../../src/platform-adapters/api/platform/resources/auth/platform-auth-resource.ts#L147)发送。命令创建期间退出或更换目标，撤掉本次未派发行。已发后变更目标，提示原账号的结果，成功保留重发等待。[五项反例](../../tests/app/views/platform/login-view.test.ts#L383)覆盖关闭、换号、换回、迟到成功与失败。发送回执只证明该命令结果。企业受理去重与申请人查原决定仍依赖第 164 批所列正式合同和样本。
+
 2026-12-14 第 349 批（01-01-01-03，企业接入本地验证）。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L92)打开或提交后固定本企业待核命令与批次。核验前只接受原视图唯一待核项，返回时复核原批次、命令、完成状态、确认数与结算结果。[七项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-approval-recovery.test.ts#L22)覆盖换批、换命令、多项、回执异批、零确认、部分完成及批次未完成。异常保留原核验入口，恢复后初始化累计只发一次。仅证明夹具中的原命令受理与入驻观察，开通终态、本人登录与实服防重仍待独立证明。
 
 2026-12-14 第 255 批（01-01-01-02、03，本地验证）。[原命令视图](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource.ts#L27)按企业键保留已受理且已入驻的观察结果。[审核窗口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L128)重开与确认时核对该结果，阻止滞后列表再通过或拒绝。[反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1210)确认初始化只发一次、拒绝零写入。跨实例并发和实际开通仍须服务方证明。

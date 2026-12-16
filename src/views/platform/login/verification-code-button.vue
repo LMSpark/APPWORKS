@@ -7,7 +7,7 @@
   <RendererButton :data-view-key="dataViewKey" :label="label" :disabled="disabled || sending || remaining > 0" @click="send" />
 </template>
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref} from 'vue'
+import {computed, onBeforeUnmount, ref, watch} from 'vue'
 import {PAGE_RUNTIME, RendererButton, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 
 /** request 为本次发送的企业、验证方式、验证账号与场景；dataViewKey 为发送验证码命令视图。 */
@@ -19,17 +19,28 @@ const sending = ref(false), remaining = ref(0)
 let timer: ReturnType<typeof setInterval> | undefined, active = true
 const label = computed(() => remaining.value > 0 ? `${remaining.value} 秒后重发` : '发送验证码')
 
+// 父表单重绘会创建新请求对象，只按实际发送目标换代。改回原值也不能恢复旧点击。
+let revision = 0
+watch([() => props.dataViewKey, () => props.request.enterpriseName, () => props.request.channel,
+  () => props.request.account, () => props.request.scene], () => {revision++}, {flush: 'sync'})
+
 async function send(): Promise<void> {
+  const original = revision
   const view = sparkConsume(PAGE_RUNTIME)?.resolveView(props.dataViewKey), dataSet = view?.dataSet
-  if (!view || !dataSet || sending.value || remaining.value > 0) return
+  if (!active || props.disabled || !view || !dataSet || sending.value || remaining.value > 0) return
   sending.value = true
   let id: string | number | undefined
   try {
     id = view.getPkKey(await view.addRow({...props.request}))
     if (id === undefined) throw new Error('发送验证码命令未生成记录身份')
+    if (!active || props.disabled || original !== revision || view.destroyed || sparkConsume(PAGE_RUNTIME)?.resolveView(props.dataViewKey) !== view) {
+      if (!view.destroyed && view.dirtyTracking.isPendingCreate(id)) view.discardPendingChanges([id])
+      return
+    }
     await dataSet.saveRecord(view, id)
     if (!active) return
-    pageService.showMessage('验证码已发送', 'success')
+    if (original === revision) pageService.showMessage('验证码已发送', 'success')
+    else pageService.showMessage('验证码已发往原验证账号，请核对当前注册信息。', 'warning')
     remaining.value = 60
     timer = setInterval(() => {
       remaining.value -= 1
@@ -37,7 +48,9 @@ async function send(): Promise<void> {
     }, 1000)
   } catch (cause) {
     if (id !== undefined && !view.destroyed && view.dirtyTracking.isPendingCreate(id)) view.discardPendingChanges([id])
-    if (active) pageService.showMessage(cause instanceof Error ? cause.message : String(cause), 'error')
+    if (!active) return
+    if (original !== revision) pageService.showMessage('原验证账号的验证码发送失败，请核对当前注册信息。', 'warning')
+    else pageService.showMessage(cause instanceof Error ? cause.message : String(cause), 'error')
   } finally {
     if (active) sending.value = false
   }

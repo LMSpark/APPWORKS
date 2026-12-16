@@ -379,3 +379,57 @@ describe('enterprise preference and current directory', () => {
     expect(state.login).not.toHaveBeenCalled()
   })
 })
+
+describe('registration request identity', () => {
+  it.each(['close', 'replace', 'roundtrip', 'late', 'late-error'])('keeps code delivery on the original registration (%s)', async mode => {
+    const late = mode.startsWith('late')
+    const tenant = mode !== 'close'
+    sessionStorage.setItem('spark_login_tab', tenant ? 'register-tenant' : 'register')
+    const f = await open()
+    await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(1))
+    await f.type(tenant ? '如 NewApp' : '企业英文简称', 'NewApp', '.el-drawer')
+    const field = tenant ? '管理员手机号' : '验证邮箱'
+    const original = tenant ? '13800000000' : 'first@example.com'
+    await f.type(field, original, '.el-drawer')
+    const view = [...state.dataSets][0]?.getView('VerificationCodeRequest')
+    if (!view) throw Error('Missing code view')
+    let resume!: () => void
+    const pending = new Promise<void>(resolve => {resume = resolve})
+    const add = view.addRow.bind(view)
+    const spy = vi.spyOn(view, 'addRow').mockImplementationOnce(async input => {
+      const row = await add(input)
+      if (!late) await pending
+      return row
+    })
+    if (late) state.sendVerificationCode.mockImplementationOnce(async () => {
+      await pending
+      if (mode === 'late-error') throw new LowcodeApiError(400, '原请求被拒绝')
+      return undefined
+    })
+    try {
+      await f.click('发送验证码')
+      await vi.waitFor(() => expect(view.rows).toHaveLength(1))
+      if (late) await vi.waitFor(() => expect(state.sendVerificationCode).toHaveBeenCalledOnce())
+      if (mode === 'close') {
+        await f.click('取消', '注册账号')
+        await vi.waitFor(() => expect(f.wrapper.findAllComponents(RendererDrawer)).toHaveLength(0))
+      } else {
+        await f.type(field, '13900000000', '.el-drawer')
+        if (mode === 'roundtrip') await f.type(field, original, '.el-drawer')
+      }
+    } finally {resume(); spy.mockRestore(); await flushPromises()}
+    expect(f.pageService.showMessage).not.toHaveBeenCalledWith('验证码已发送', 'success')
+    if (late) {
+      expect(state.sendVerificationCode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({account: original}))
+      expect(f.pageService.showMessage).toHaveBeenCalledWith(expect.stringContaining('原验证账号'), 'warning')
+      expect(f.wrapper.findAllComponents(RendererButton).some(button => button.props('label')?.includes('秒后重发'))).toBe(mode === 'late')
+    } else {
+      expect(state.sendVerificationCode).not.toHaveBeenCalled()
+      expect(view.rows).toHaveLength(0)
+      if (mode === 'replace') {
+        await f.click('发送验证码')
+        await vi.waitFor(() => expect(state.sendVerificationCode).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({account: '13900000000'})))
+      }
+    }
+  })
+})

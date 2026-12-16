@@ -161,10 +161,10 @@ it.each(['late', 'lost'])('keeps a %s dispatch receipt out of the next tenant an
 
 function ticketPageLoader(instances: Set<string>) {
   const key = 'SCENE@Orders@detail'
-  const open = async (api: ReturnType<typeof activeApi>) => {
+  const open = async (api: ReturnType<typeof activeApi>, orderKey = 'K') => {
     const page = new PageRuntime({
       pageId: 'order-detail', scenarioIds: [model.scenarioId],
-      nodeInputs: {declarations: {orderKey: {type: 'string', required: true, viewKey: key}}, args: {orderKey: 'K'}},
+      nodeInputs: {declarations: {orderKey: {type: 'string', required: true, viewKey: key}}, args: {orderKey}},
       loadScenario: async scenarioId => {
         const ds = SparkData.createDataSet({scenarioId, dataSetName: 'Orders', tables: {
           Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: model.metaName},
@@ -602,4 +602,47 @@ it.each(['confirmed', 'lost', 'wrong-key'])('工单分派发出后释放页面�
       expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['second', 'test', 'second'])
     } finally {next.page.dispose()}
   } finally {release(); await pending; original.page.dispose()}
+})
+
+it('B 已选同键工单时，A 的行和副本均不能触发跳转或目标查询', async () => {
+  const http = new TicketHttp()
+  const instances = new Set<string>()
+  const open = ticketPageLoader(instances)
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const a = await open(activeApi(http))
+  try {
+    const b = await open(api)
+    try {
+      b.view.setCurrentRowById('K')
+      const local = b.view.currentRow!
+      const foreignRow = a.view.rows[0]!
+      expect(local).toEqual(foreignRow)
+      const service = createPageService()
+      const router = {push: vi.fn(async (path: string) => {
+        const target = await open(api, path.slice('/dispatch/'.length))
+        target.page.dispose()
+      })}
+      const ctx = {
+        getDataSet: () => b.page.getDataSet(model.scenarioId) ?? null,
+        getDataSource: () => b.view,
+        resolveView: (binding: string) => b.page.resolveView(binding) ?? null,
+        getRouter: () => router, getPageService: () => service,
+      }
+      const navigate = (row: unknown) => executeActionDescriptor({
+        action: 'navigate', path: '/dispatch/{rowid}', dataViewKey: 'SCENE@Orders@detail',
+      }, ctx, {eventArgs: [row]})
+      for (const row of [foreignRow, {...foreignRow}]) {
+        await navigate(row)
+        expect(router.push).not.toHaveBeenCalled()
+        expect(http.queryRequests).toHaveLength(2)
+      }
+      expect(service.showMessage).toHaveBeenCalledTimes(2)
+      await navigate(local)
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/dispatch/K')
+      expect(instances.size).toBe(3)
+      expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', 'second', 'second'])
+      expect(http.saveRequests).toHaveLength(0)
+    } finally {b.page.dispose()}
+  } finally {a.page.dispose()}
 })

@@ -549,18 +549,27 @@ function tableEventsAvailable() {
     && state !== RequestState.Loading && state !== RequestState.Failed
 }
 
-function captureTableEvent(selection: boolean) {
+function captureTableEvent(selection: boolean, targets: readonly DataRow[]) {
   const view = dataState.resolvedView.value
   if (!view || view.destroyed || !tableEventsAvailable()) return null
   const visible = presented.value
   const event = selection ? ++selectionEvent : ++currentEvent
   const generation = viewGeneration.value
   const previous = selection ? [...view.selectedRows] : [view.currentRow]
+  // 原对象可能被原地改键，缓存的计算键不能证明业务主键仍然相同。
+  const fields = [...view.effectivePkFields]
+  const keys = [...previous, ...targets].filter(SparkData.isDataRow)
+    .map(row => ({row, values: fields.map(field => row[field])}))
+  const sameKeys = () => {
+    const activeFields = view.effectivePkFields
+    return fields.length === activeFields.length && fields.every((field, index) => field === activeFields[index])
+      && keys.every(({row, values}) => fields.every((field, index) => Object.is(row[field], values[index])))
+  }
   const unchanged = () => {
     const active = selection ? view.selectedRows : [view.currentRow]
     return previous.length === active.length && previous.every((row, index) => row === active[index])
   }
-  return {view, current: () => event === (selection ? selectionEvent : currentEvent)
+  return {view, sameKeys, current: () => event === (selection ? selectionEvent : currentEvent)
     && generation === viewGeneration.value && dataState.resolvedView.value === view
     && !view.destroyed && tableEventsAvailable() && presented.value === visible && unchanged()}
 }
@@ -572,19 +581,23 @@ async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: D
   const view = dataState.resolvedView.value, held = view?.currentRow
   if (!currentRow && held && view.rows.includes(held)) return
   if (currentRow && !presented.value.has(toRaw(currentRow))) return
-  const origin = captureTableEvent(false)
+  const origin = captureTableEvent(false, currentRow ? [currentRow] : [])
   if (!origin) return
   const control = await dispatch('current-change', currentRow ?? null, oldCurrentRow)
-  if (!control.cancel) {
-    if (origin.current()) origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(currentRow)))
+  if (!origin.current()) return
+  if (!control.cancel && origin.sameKeys()) {
+    origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(currentRow)))
     return
   }
+  await restoreCurrentHighlight(origin.current)
+}
 
+async function restoreCurrentHighlight(current: () => boolean) {
   // Element Plus commits its native highlight before emitting current-change.
   // On cancellation, restore from the DataView that is bound after the async
   // business handler completes; a binding switch must not restore an old view.
   await nextTick()
-  if (!dataState.resolvedView.value) return
+  if (!current() || !dataState.resolvedView.value) return
   _isRestoringCurrentRow = true
   try {
     nativeTableRef.value?.setCurrentRow?.(dataState.resolvedView.value.currentRow ?? null)
@@ -596,17 +609,19 @@ async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: D
 /** 行点击事件桥接。 */
 async function handleRowClick(row: DataRow, column?: unknown, event?: Event) {
   if (!row || !presented.value.has(toRaw(row))) return
-  const origin = captureTableEvent(false)
+  const origin = captureTableEvent(false, [row])
   if (!origin) return
   const control = await dispatch('row-click', row, column, event)
-  if (!control.cancel && origin.current()) origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(row)))
+  if (!origin.current()) return
+  if (control.cancel || !origin.sameKeys()) await restoreCurrentHighlight(origin.current)
+  else origin.view.selection.setCurrentRow(toRaw(resolveReactiveRow(row)))
 }
 
 /** 多选变更事件桥接。 */
 async function handleSelectionChange(selection: DataRow[]) {
   if (_isSyncingSelection||dataState.queryUnavailable.value) return
   if (!Array.isArray(selection) || selection.some(row => !presented.value.has(toRaw(row)))) return
-  const origin = captureTableEvent(true)
+  const origin = captureTableEvent(true, selection)
   if (!origin) return
   const hidden = props.currentPageSearch && pageSearch.value.trim() && isMultiSelect.value
     ? selectedRows.value.filter(row => !presented.value.has(toRaw(row))) : []
@@ -616,7 +631,7 @@ async function handleSelectionChange(selection: DataRow[]) {
   const control = await dispatch('selection-change', selected)
   if (!origin.current()) return
   // 原生复选框已先变化。取消时视图没有选择事件，需主动恢复当前展示范围内的勾选。
-  if (control.cancel) await syncNativeSelection()
+  if (control.cancel || !origin.sameKeys()) await syncNativeSelection()
   else origin.view.selection.setSelectedRows(targets)
 }
 

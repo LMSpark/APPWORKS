@@ -141,3 +141,53 @@ it('preserves keyless hidden selections through real visible table checkboxes',a
  await f.wrapper.get('tbody input[type="checkbox"]').setValue(false);await flushPromises()
  expect(f.view.selectedRows).toEqual([rows[1]])
 })
+
+it.each(['row-click', 'current-change', 'selection-change'])('ignores %s when the target key changes during dispatch', async event => {
+  let finish = () => {}
+  const wait = new Promise<void>(resolve => {finish = resolve})
+  const change = vi.fn(() => wait)
+  const f = await fixture(false, false, {
+    onRowClick: change, onCurrentChange: change, onSelectionChange: change,
+  })
+  const first = f.view.rows[0]!, target = f.view.rows[1]!
+  f.view.configure({selectionDelimiter: ','})
+  f.view.setCurrentRow(first)
+  f.view.setSelectedRows([first])
+  await flushPromises()
+  change.mockClear()
+  const table = f.wrapper.getComponent({name: 'ElTable'})
+  table.vm.$emit(event, event === 'selection-change' ? [first, target] : target)
+  expect(change).toHaveBeenCalledOnce()
+  target['id'] = 'changed'
+  finish()
+  await flushPromises()
+  expect(f.view.currentRow).toBe(first)
+  expect(f.view.selectedRows).toEqual([first])
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it.each(['highlight', 'checkbox'])('restores the native %s when a pending target changes key', async mode => {
+  let finish = () => {}
+  const wait = new Promise<void>(resolve => {finish = resolve})
+  const change = vi.fn(() => wait)
+  const f = await fixture(false, false, {
+    onRowClick: change, onCurrentChange: change, onSelectionChange: change,
+  })
+  f.view.configure({selectionDelimiter: ','})
+  f.view.setCurrentRow(f.view.rows[0]!)
+  await flushPromises()
+  change.mockClear()
+  const row = () => f.wrapper.findAll('tbody tr')[1]!
+  const checkbox = () => row().get<HTMLInputElement>('input[type="checkbox"]')
+  if (mode === 'highlight') await row().trigger('click')
+  else await checkbox().setValue(true)
+  expect(change).toHaveBeenCalled()
+  if (mode === 'checkbox') expect(checkbox().element.checked).toBe(true)
+  f.view.rows[1]!['id'] = 'changed'
+  finish()
+  await flushPromises()
+  expect(f.view.currentRow).toBe(f.view.rows[0])
+  expect(f.view.selectedRows).toHaveLength(0)
+  if (mode === 'checkbox') expect(checkbox().element.checked).toBe(false)
+  else expect(row().classes()).not.toContain('current-row')
+})

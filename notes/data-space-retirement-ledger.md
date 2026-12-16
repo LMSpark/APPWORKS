@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百九十四批（04-01-02，1 批）。** [预览装配释放](plan-tree/04-01-design.md#验收标准) main 从 d5f2f115f 接续。改前反例未释放，修正后预览 25 例通过，tests/app/dev 和 page-runtime-publication-generation 联跑 19 文件 791 例通过，类型、定向 ESLint、page-thin 通过。未跑全仓及实服，未改分母。接续 04-01-03-01 页面装载合同。
+
 **2026-12-16 第六百九十三批（04-01-01，1 批）。** [Vue 构建依赖](plan-tree/04-01-design.md#验收标准) main 从 42b3ad1c5 接续。改前类型通过，加入新资源后旧校验失败 10 例，修正后定向 12 例及 tests/scripts 19 文件 156 例通过。pnpm run build、pnpm run verify:dist 通过，另核成品。未跑全仓及实服，未改分母。接续 04-01-02 预览与发布。
 
 **2026-12-16 第六百九十二批（03-05-05-03-09，1 批）。** [发布复核](plan-tree/03-05-05-03-bid-acceptance.md#验收标准) main 三端均回读 3eff03bcc2467d08b44a77655ca954e27a03d365。pnpm run build 和 pnpm run verify:dist 通过，另核 1870 份分片。沿用同版 17111 例。未签实服，未改分母。接续 04-01-01 页面设计与形式选择。

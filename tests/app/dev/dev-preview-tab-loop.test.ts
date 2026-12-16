@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import { createDevStateWithConfigPages, isolateAppProjectWorkspaceForTest } from './dev-state-test-fixture'
 import { DataSet, type DataRow } from '@spark-appworks/spark-data'
+import {NativePageRuntimeSession} from '@spark-appworks/spark-app'
 import { PageRuntime, ProjectWorkspace, ScenarioDefinitionResource } from '@spark-appworks/spark-project-model'
 import { LOWCODE_APPLICATION_CATALOG_FORM_KEY as SCENARIO } from '@/platform-adapters/api'
 import { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
@@ -448,6 +449,36 @@ describe('DevPreviewTab live refresh', () => {
       await vi.advanceTimersByTimeAsync(600);await flushPromises()
       expect(wrapper.findComponent(RendererStub).exists()).toBe(true)
     }finally{wrapper.unmount()}
+  })
+
+  it('配置变化立即释放装配中的预览，迟到结果不替换新实例',async()=>{
+    const fixture=await mountFormalPreview()
+    const acquire=vi.spyOn(NativePageRuntimeSession.prototype,'acquire')
+    let resume=()=>{}
+    const wait=new Promise<void>(resolve=>{resume=resolve})
+    const read=vi.mocked(lowcodeApi.dataSpace.design.readSpaceDefinition)
+    read.mockImplementationOnce(async ({dataSpaceId})=>{
+      await wait
+      return {dataSpaceId,name:'Preview',raw:{}}
+    })
+    try{
+      await fixture.reopen()
+      const pending=acquire.mock.results.at(-1)?.value
+      if(!(pending instanceof PageRuntime))throw Error('未取得预览装配实例')
+      expect(pending.destroyed).toBe(false)
+      expect(pending.isLoaded).toBe(false)
+      fixture.state.notifyExternalDataViewChanged()
+      expect(pending.destroyed).toBe(true)
+      await vi.advanceTimersByTimeAsync(501)
+      await flushPromises()
+      const successor=fixture.runtime()
+      expect(successor).not.toBe(pending)
+      resume()
+      await flushPromises()
+      expect(fixture.runtime()).toBe(successor)
+      expect(successor.isLoaded).toBe(true)
+      expect(fixture.net).not.toHaveBeenCalled()
+    }finally{resume();await flushPromises();acquire.mockRestore();fixture.dispose()}
   })
 
   it.each(['main','additional'] as const)('tracks the actual %s definition in the preview revision',async key=>{

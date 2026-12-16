@@ -390,6 +390,8 @@ function scheduleLiveRefresh() {
 // 相同工具文本及场景视图不会因其它编辑事件重建运行实例。
 function invalidatePendingPreview():void {
   generation++
+  // 未挂载的装配实例不持有用户试填，配置失效时立即释放，无需等待场景返回。
+  if (!previewRuntime.value) previewSession.dispose()
   if(_liveTimer!==null){clearTimeout(_liveTimer);_liveTimer=null}
   loading.value=false
 }
@@ -398,7 +400,6 @@ function invalidatePendingPreview():void {
 watch(awaitingReview, pending => {
   if (pending) {
     invalidatePendingPreview()
-    if (!previewRuntime.value) releasePreviewRuntime()
   } else {
     scheduleLiveRefresh()
   }

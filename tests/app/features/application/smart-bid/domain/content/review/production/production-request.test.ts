@@ -188,3 +188,29 @@ it('withdraws production proof when the adopted root or original evidence change
  revision.rootHash='b'.repeat(64)
  expect.soft(prepared.assertCurrent).toThrow('BID_PRODUCTION_REQUEST_CHANGED')
 })
+
+it('keeps the native total bound to the selected approval, original lines and verified bytes',async()=>{
+ const assertCurrent=()=>{}
+ const bytes=new TextEncoder().encode('1234.51').buffer
+ const fileHash=await hashContentBytes(bytes)
+ const source={projectId:'P',scopeRef:'LOT',pricingVersion:'V1',importRef:'I',resourceVersionId:'FILE',fileHash,assertCurrent}
+ const approval={scopeRef:'LOT',pricingVersion:'V1',approvalRef:'A',version:'1',detailRef:'DETAIL',value:'1234.51',unit:'元',assertCurrent}
+ const line={lineRef:'1',unit:'项',sourceRef:'I',quantity:'1',unitPrice:'1234.51',reportedAmount:'1234.51'}
+ const calculation=recalculatePriceLines({pricingVersion:'V1',currency:'元',precision:2,rounding:'HALF_UP',lines:[line],assertCurrent})
+ const resource={projectId:'P',resourceVersionId:'FILE',bytes,assertCurrent}
+ const basis={approval,calculation,open:async()=>resource}
+ const pending=prepareNativePriceRegistration(source,basis)
+ approval.version='2'
+ await expect.soft(pending).rejects.toThrow('BID_PRICE_APPROVED_DETAIL_VERSION')
+ approval.version='1'
+ const proof=await prepareNativePriceRegistration(source,basis)
+ expect(proof.record.approvalVersion).toBe('1')
+ line.sourceRef='OTHER'
+ expect.soft(proof.assertCurrent).toThrow('BID_PRICE_RECALCULATION_STALE')
+ line.sourceRef='I'
+ basis.approval={...approval,approvalRef:'OTHER'}
+ expect.soft(proof.assertCurrent).toThrow('BID_NATIVE_PRICE_REGISTRATION_SCOPE')
+ basis.approval=approval
+ new Uint8Array(bytes)[0]=50
+ expect.soft(proof.assertCurrent).toThrow('BID_NATIVE_PRICE_REGISTRATION_HASH')
+})

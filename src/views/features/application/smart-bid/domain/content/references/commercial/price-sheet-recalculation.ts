@@ -39,7 +39,18 @@ export function recalculatePriceLines(input:Readonly<{
   !['HALF_UP','TRUNCATE'].includes(rounding)||!lines.length||new Set(lines.map(line=>line.lineRef)).size!==lines.length)
   throw Error('BID_PRICE_RECALCULATION_SCOPE')
  let total=0n
- const results=Object.freeze(lines.map(line=>{
+ const originalLines=lines.map(({lineRef,sourceRef,unit,quantity,unitPrice,reportedAmount})=>
+  ({lineRef,sourceRef,unit,quantity,unitPrice,reportedAmount}))
+ const assertCurrent=()=>{
+  input.assertCurrent()
+  if(input.pricingVersion!==pricingVersion||input.currency!==currency||input.precision!==precision||
+   input.rounding!==rounding||input.lines.length!==originalLines.length||originalLines.some((item,index)=>{
+    const line=input.lines[index]
+    return line?.lineRef!==item.lineRef||line.sourceRef!==item.sourceRef||line.unit!==item.unit||
+     line.quantity!==item.quantity||line.unitPrice!==item.unitPrice||line.reportedAmount!==item.reportedAmount
+   }))throw Error('BID_PRICE_RECALCULATION_STALE')
+ }
+ const results=Object.freeze(originalLines.map(line=>{
   const {lineRef,unit,sourceRef}=line
   if(![lineRef,unit,sourceRef].every(identity))throw Error('BID_PRICE_RECALCULATION_SCOPE')
   const quantity=decimal(line.quantity),price=decimal(line.unitPrice),reported=decimal(line.reportedAmount)
@@ -50,8 +61,8 @@ export function recalculatePriceLines(input:Readonly<{
   return Object.freeze({lineRef,unit,sourceRef,amount:format(amount,precision),
    difference:format(difference,Math.max(precision,reported.scale))})
  }))
- input.assertCurrent()
- return Object.freeze({pricingVersion,currency,total:format(total,precision),lines:results,assertCurrent:input.assertCurrent})
+ assertCurrent()
+ return Object.freeze({pricingVersion,currency,total:format(total,precision),lines:results,assertCurrent})
 }
 
 /** 用原批准所指计价版核对复算结果。明细有差异时，总额相同也不算匹配。 */
@@ -60,9 +71,16 @@ export function matchApprovedPriceDetail(
   value:string;unit:string;assertCurrent:()=>void}>,
  result:ReturnType<typeof recalculatePriceLines>,
 ){
- const assertCurrent=()=>{approval.assertCurrent();result.assertCurrent()}
- assertCurrent()
  const {scopeRef,approvalRef,version,detailRef,pricingVersion,value,unit}=approval
+ const assertCurrent=()=>{
+  approval.assertCurrent()
+  result.assertCurrent()
+  if(approval.scopeRef!==scopeRef||approval.approvalRef!==approvalRef||approval.version!==version||
+   approval.detailRef!==detailRef||approval.pricingVersion!==pricingVersion||approval.value!==value||approval.unit!==unit)
+   throw Error('BID_PRICE_APPROVED_DETAIL_VERSION')
+ }
+ assertCurrent()
+
  if(![scopeRef,approvalRef,version,detailRef,pricingVersion,unit].every(identity)||result.pricingVersion!==pricingVersion)
   throw Error('BID_PRICE_APPROVED_DETAIL_VERSION')
  const approved=decimal(value),calculated=decimal(result.total)

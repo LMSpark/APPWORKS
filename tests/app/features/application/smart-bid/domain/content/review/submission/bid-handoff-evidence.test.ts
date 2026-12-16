@@ -67,7 +67,7 @@ it('keeps responsibility with the original assignee until the current version is
   const view=ds.getView('BidHandoff','originalHandoff')
   if(!view)throw Error('TEST_HANDOFF_VIEW_REQUIRED')
   const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'BidHandoff'})
-  const hidden=false
+  let hidden=false
   let receiptCurrent=true
   view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
    identity:table.identity,scope:'handoff',readScope:()=> 'handoff',snapshot:table.applyResult({Result:{primaryKeyField:'id',
@@ -180,6 +180,32 @@ it('keeps responsibility with the original assignee until the current version is
   await expect(invoke()).rejects.toThrow('ORIGINAL_REGISTRATION_VIEW_REQUIRED')
   expect.soft(readReceipts).not.toHaveBeenCalled()
   view.queryConfig={...view.queryConfig,cacheType:'none'}
+  hidden=true
+  await expect(invoke()).rejects.toThrow()
+  expect(readReceipts).not.toHaveBeenCalled()
+  hidden=false
+  const refresh=previousView.requestRefresh.bind(previousView)
+  vi.spyOn(previousView,'requestRefresh').mockImplementationOnce(async options=>{
+   const result=await refresh(options)
+   receiptCurrent=false
+   return result
+  })
+  await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
+   .rejects.toThrow('RECEIPT_STALE')
+  expect(readReceipts).toHaveBeenCalledOnce()
+  receiptCurrent=true
+  readReceipts.mockClear()
+  vi.spyOn(previousView,'requestRefresh').mockImplementationOnce(async options=>{
+   const result=await refresh(options)
+   hidden=true
+   await view.requestRefresh({defer:false})
+   return result
+  })
+  await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
+   .rejects.toThrow()
+  expect(view.fieldAccess(view.rows[0]!,'items').read).toBe('invisible')
+  expect(readReceipts).toHaveBeenCalledOnce()
+  hidden=false
   readReceipts.mockImplementationOnce(async()=>{
    selection.roundId='R2'
    return {receipts:[current],assertCurrent}

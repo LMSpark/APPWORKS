@@ -50,11 +50,12 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
   const compare=name==='bid.handoff.compareVersions'
   if(compare?Object.keys(input).length!==2||!identity(previousHandoffId)||previousHandoffId===handoffId:
    name!=='bid.handoff.readOriginal'||Object.keys(input).length!==1)throw Error(error)
-  const read=(id:string,role:'current'|'previous')=>readRegisteredBidHandoff({...host,runtime,assertCurrent},
+  // 读取前版期间继续核对当前清单和签收，失效后不再请求前版签收。
+  const read=(id:string,role:'current'|'previous',check:()=>void)=>readRegisteredBidHandoff({...host,runtime,assertCurrent:check},
    {...scope,handoffId:id,role},(selected,items)=>readReceipts(selected,items,signal,role))
-  const current=await read(handoffId,'current')
+  const current=await read(handoffId,'current',assertCurrent)
   if(!compare||!identity(previousHandoffId))return current
-  const previous=await read(previousHandoffId,'previous')
+  const previous=await read(previousHandoffId,'previous',current.assertCurrent)
   const comparison=compareBidHandoffVersions(previous,current)
   return Object.freeze({...comparison,handoffId:current.handoffId,previousHandoffId:previous.handoffId})
  }}

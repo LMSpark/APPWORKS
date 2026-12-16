@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 835 批（03-04-06-02-03，本地）。[单记录提交](../../packages/spark-data/src/strategies/dataset/dataset-save-execution-delegate.ts#L67)派发前捕获原操作，回执必须与该操作及唯一视图一致，批次和分项的增改删计数必须相符。失败视图、失败行或错误明细与成功结论冲突时拒绝确认。若有新增键映射，须唯一并对应原新增键。[六个矛盾反例和正常对照](../../packages/spark-data/src/tests/crud/validation/single-record-receipt.test.ts#L4)在执行方已保存后检查结果，均只派发一次。回执不一致不能推断原写入未发生。服务端原子竞争及重复请求裁决仍待独立证明。
+
 2026-12-17 第 834 批（03-04-06-02-02，本地）。[行权限解析](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L46)拒绝标量和数组，避免异常格式被当作缺载荷或空集合。[四种缺载荷策略](../../packages/spark-data/src/tests/identity/formal-row-permission.test.ts#L4)均拒绝异常格式。[混合结果](../../tests/runtime/data-space/formal-owner/data-space-permission-parity.test.ts#L305)中前一行正常，后一行格式错误，整个上下文构造失败。缺失、null、空对象以及对象内各权限通道的既有语义保持不变，实服缺载荷含义仍待核定。
 
 2026-12-17 第 833 批（03-04-06-02-01，本地）。[正式选择](../../src/platform-adapters/api/platform/lowcode-platform-api.ts#L637)读取应用和导航根后，须等宿主复核完毕，再检查本次选择与登录是否仍有效。[异步复核四例](../../src/platform-adapters/api/platform/lowcode-platform-api.test.ts#L1449)在等待期间分别换企业、换登录人、返回目录及同登录续期。前三者均拒绝旧选择且不保存，返回目录的新凭据仍有效。仅续期时保存一次，应用与导航根一致。夹具未证明实服个人入口或委派范围。

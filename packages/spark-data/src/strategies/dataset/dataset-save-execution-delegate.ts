@@ -66,6 +66,7 @@ export class DataSetSaveExecutionDelegate {
     }
     const selection = {views: [{tableName:view.tableName, viewId:view.viewId, ids:[id]}]}
     const deleting = view.dirtyTracking.isPendingDelete(id)
+    const creating = !deleting && view.dirtyTracking.isPendingCreate(id)
     const prepared = this.host.prepareSaveJournal(selection)
     try {
       const result = await this.host.saveChanges(selection)
@@ -75,7 +76,12 @@ export class DataSetSaveExecutionDelegate {
         throw Error(receipt?.failedErrors[String(id)] ?? result.message ?? result.error?.message ?? '原记录保存失败')
       }
       if (batch?.viewCount !== 1 || batch.viewResults.length !== 1 || receipt?.tableName !== view.tableName || receipt.viewId !== view.viewId
-        || receipt.deletedCount !== (deleting ? 1 : 0) || receipt.createdCount + receipt.savedCount !== (deleting ? 0 : 1)) {
+        || batch.failedCount !== 0 || batch.failedEditingRows !== 0 || batch.failedViews.length !== 0
+        || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
+        || batch.createdCount !== receipt.createdCount || batch.savedCount !== receipt.savedCount || batch.deletedCount !== receipt.deletedCount
+        || receipt.deletedCount !== (deleting ? 1 : 0) || receipt.createdCount !== (creating ? 1 : 0)
+        || receipt.savedCount !== (deleting || creating ? 0 : 1)
+        || (receipt.createdIdentities?.length && (!creating || receipt.createdIdentities.length !== 1 || receipt.createdIdentities[0]?.submittedId !== id))) {
         throw Error('原记录没有已确认的保存回执')
       }
       return batch

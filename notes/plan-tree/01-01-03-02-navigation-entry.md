@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 730 批（01-01-03-02-02，本地反向审核）。[同名工单任务](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L42)在同一路由器依次装配获准、撤权和恢复三次投影。当前应用同组只出现获准节点，隐藏、同名未获准、跨应用同键和外应用独有节点均不能增加入口。撤权后原任务路由消失，首页转到仍获准的 READY；恢复后 ORDER 重新成为首页且只有一条对应路由。授权结果使用夹具，未证明实服授权变更。
+
 2026-12-16 第 729 批（01-01-03-02-01，本地反向审核）。[工作区不匹配](../../src/App.vue#L302)时只提供一个恢复入口，[点击时重核](../../src/App.vue#L327)登录与当前应用，分别返回登录页、应用目录或当前应用根路径。禁止将原任务路径、参数或片段拼入其他应用。[路径反例](../../tests/app/services/project/application-switch.test.ts#L513)和[提示后切域](../../tests/app/services/project/application-switch.test.ts#L532)核对实际路由替换目标。个人平台入口仍待正式合同和实服验证。
 
 2026-12-15 第 439 批（企业接入、01-01-03-02-04，本地验证）。[页面入口](../../packages/spark-app/src/router/dynamic.ts#L274-L290)和[实例查找](../../packages/spark-app/src/router/dynamic.ts#L321-L327)复核已提交导航所属范围。换会话且导航尚未刷新时，旧实例不可按 ID 找回，缓存名单为空，旧加载不得读取工具或装配场景。[同应用同节点同场景](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L506-L531)刷新后释放旧实例，新会话可独立打开。未验实服。

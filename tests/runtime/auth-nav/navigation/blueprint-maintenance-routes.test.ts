@@ -38,3 +38,37 @@ it.each(['broken','hidden','ungranted'])('keeps a promoted child under its maint
     expect(menu.homePath).toBe(`/__page/${paused ? 'READY' : 'CHILD'}?scenarioId=WORK`)
   }
 })
+
+it('reprojects same-title tasks from the current project after revocation and restoration', async () => {
+  const group: ProjectBlueprintRecord = {nodeId:'GROUP', parentNodeId:'', projectId:'PROJECT-1', kind:'module',
+    capability:{name:'任务'}, navigation:{title:'任务', order:0, publishInMenu:true, showChildren:true, beginGroup:false}, source:{}}
+  const task = (id: string, publishInMenu = true) => {
+    const node = page(id, 0, 'GROUP')
+    return {...node, navigation:{...node.navigation!, title:'工单', publishInMenu}}
+  }
+  const records = [group, {...task('ORDER'), projectId:'PROJECT-2'}, task('ORDER'), task('HIDDEN', false),
+    task('OTHER'), {...task('FOREIGN'), projectId:'PROJECT-2'}, page('READY', 2, '')]
+  const grant = (id: string) => ({id, target:'cfg:orders', targetKind:'cfg' as const, formKey:'WORK', children:[]})
+  const project = (allowed: boolean) => assembleLowcodeRuntimeNavigation({
+    applicationName:'工单', projectId:'PROJECT-1', navigationRootId:'ROOT', records,
+    authorization:{items:[{id:'GROUP', target:'', targetKind:'empty', formKey:null,
+      children:[grant('HIDDEN'), grant('FOREIGN'), ...(allowed ? [grant('ORDER')] : [])]}, grant('READY')], contexts:[]},
+  })
+  let menu = project(true)
+  const router = createRouter({history:createMemoryHistory(), routes:[]})
+  const dynamic = createDynamicRouter({router, pageComponent:defineComponent({}), applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async () => menu})
+  await dynamic.registerRoutes()
+  const check = (allowed: boolean) => {
+    expect(menu.items.find(item => item.id === 'GROUP')?.children?.map(item => item.id)).toEqual(allowed ? ['ORDER'] : [])
+    expect(menu.homePath).toBe(allowed ? '/__page/ORDER?scenarioId=WORK' : '/__page/READY?scenarioId=WORK')
+    const routes = router.getRoutes().filter(route => route.path.includes('/__page/')).map(route => route.path.split('/').pop())
+    expect(routes.sort()).toEqual(allowed ? ['ORDER', 'READY'] : ['READY'])
+  }
+  check(true)
+  for (const allowed of [false, true]) {
+    menu = project(allowed)
+    await dynamic.refreshRoutes()
+    check(allowed)
+  }
+})

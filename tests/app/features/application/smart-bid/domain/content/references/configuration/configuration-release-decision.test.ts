@@ -274,6 +274,28 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
    kind:scope.kind,key:scope.key,versionId:version.versionId,requestKey:request.requestKey,
   },signal)).rejects.toThrow('CONFIGURATION_RELEASE_CANDIDATE_SCOPE')
   channelRow.hash=version.digest
+  const refresh=versionView.requestRefresh.bind(versionView)
+  const replacement={...disableDecision}
+  readDisableDecision.mockResolvedValueOnce({decision:replacement})
+  const versionRead=vi.spyOn(versionView,'requestRefresh')
+  versionRead.mockImplementationOnce(options=>{
+   replacement.decisionRef='OTHER'
+   return refresh(options)
+  })
+  await expect.soft(page.invoke('configuration.release.submitDisable',disableInput,signal))
+   .rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  channelRow.hash=oldVersion.digest
+  const candidateChange={...enable,candidate:{...version}}
+  readCandidate.mockResolvedValueOnce({decision:candidateChange,pointer})
+  versionRead.mockImplementationOnce(options=>{
+   candidateChange.candidate.versionId='V2'
+   return refresh(options)
+  })
+  await expect.soft(page.invoke('configuration.release.submitEnable',{
+   kind:scope.kind,key:scope.key,versionId:version.versionId,requestKey:request.requestKey,
+  },signal)).rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  versionRead.mockRestore()
+  channelRow.hash=version.digest
   expect(submitDisable).not.toHaveBeenCalled()
   expect(submitEnable).not.toHaveBeenCalled()
   await page.invoke('configuration.release.prepareDisable',{
@@ -335,12 +357,24 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
   const candidate=await page.invoke('configuration.release.prepareEnable',{kind:scope.kind,key:scope.key,versionId:'V1',requestKey:'Q'},signal)
   expect(candidate).toMatchObject({record:{expectedPointerVersion:'P1',typeCheckRef:'TYPE',closureCheckRef:'LINKS',reviewRef:'REVIEW'},
    requestDigest:prepared.requestDigest})
+  oldVersion.versionId='CHANGED'
+  expect(()=>candidate.assertCurrent()).toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  oldVersion.versionId='V0'
   await page.invoke('configuration.release.submitEnable',{kind:scope.kind,key:scope.key,versionId:'V1',requestKey:'Q'},signal)
   expect(submitEnable).toHaveBeenCalledWith(expect.objectContaining({requestDigest:prepared.requestDigest}),signal)
   channelRow.hash=version.digest
   await page.invoke('configuration.release.submitDisable',{kind:scope.kind,key:scope.key,versionId:version.versionId,
    requestKey:request.requestKey,decisionRef:source.decisionRef},signal)
   expect(submitDisable).toHaveBeenCalledWith(expect.objectContaining({requestDigest:disabled.requestDigest}),signal)
+  const late={...disableDecision}
+  readDisableDecision.mockResolvedValueOnce({decision:late})
+  submitDisable.mockImplementationOnce(async()=>{
+   late.authorityRef='OTHER'
+   return {releaseRef:'LATE'}
+  })
+  await expect(page.invoke('configuration.release.submitDisable',{...disableInput,requestKey:'LATE'},signal))
+   .rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  expect(submitDisable).toHaveBeenCalledTimes(2)
   channelRow.hash=oldVersion.digest
   channelRow.version='P2'
   await expect(page.invoke('configuration.release.prepareEnable',{kind:scope.kind,key:scope.key,versionId:'V1',requestKey:'Q'},signal))

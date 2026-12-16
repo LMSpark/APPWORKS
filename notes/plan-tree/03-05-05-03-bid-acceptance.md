@@ -45,6 +45,10 @@
 
 ## 验收标准
 
+第 690 批（03-05-05-03-07，配置启停）。[页 17](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L156)供目录与指南读取，[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L169)另由本次实例装配执行者。[页 19](../../src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts#L152)固定原决定、授权依据、版本与摘要，启用还核候选审核凭据和原指针，停用还核生效时点和范围。[版本查询中换决定或候选](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L280)时零提交。[已发后依据改变](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L369)不把迟回结果交给新上下文，不重发，须按原请求回查。
+
+[实际入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L68)已绑定项目范围和提交函数，候选、停用决定及停用影响的读取仍缺正式注入。[发布测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L887)由夹具补齐决定。待配置服务提供正式来源、版本和权限回读，按原键确认启停、独立重开核指针，并检查页 18 新试次和原试次各自的版本与返回。目录、模拟执行及配置实际采用分别验收。
+
 第 689 批（03-05-05-03-06，问题登记和复验回查）。[页 15](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L5)用[标准按钮](05-01-03-02-component-interactions.md#验收标准)区分新办与回查。带登记摘要时不提供登记准备和提交，带复验摘要时同样收起对应动作。[宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L145)按打开时的原入口阻止直调对应的 43 或 44。[发布页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L442)核原项目、原问题及版本、请求键、摘要、缺证和未知，只读查询不派发。
 
 仍待正式任务来源提供覆盖、登记准备与复验证据，签署方提供原选件及回执，渠道方提供接收凭据及截止结果。须在已发布版本独立重开，从问题与复验追到原操作及实件，并由服务验证跨实例防重。

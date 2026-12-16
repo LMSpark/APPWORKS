@@ -75,13 +75,15 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
     if(!matchesReleaseAction(decision,'DISABLE')||pointer.state!=='ACTIVE'||decision.decisionRef!==decisionRef||decision.original.versionId!==versionId||
      pointer.versionDigest!==decision.original.digest)
      throw Error('CONFIGURATION_RELEASE_DISABLE_SCOPE')
+    const assertSelection=captureReleaseSelection(decision)
     const assertVersion=await readRegisteredConfigurationVersion({...host,runtime,assertCurrent},
      {kind,key,hash:pointer.versionDigest},versionId)
     const prepared=await prepareConfigurationRelease(selection,{requestKey,expectedPointerVersion:pointer.pointerVersion},
-     {...decision,assertCurrent:()=>{assertEvidence();assertVersion()}})
+     {...decision,assertCurrent:()=>{assertEvidence();assertVersion();assertSelection()}})
     if(name==='configuration.release.submitDisable'){
+     prepared.assertCurrent()
      const outcome=await submitDisable?.(prepared,signal)
-     assertEvidence()
+     prepared.assertCurrent()
      if(outcome===undefined)throw Error('CONFIGURATION_RELEASE_COMMAND_REQUIRED')
      return Object.freeze({release:prepared,outcome,assertCurrent:prepared.assertCurrent})
     }
@@ -105,14 +107,16 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
      pointer.pointerVersion!==expectedPointerVersion||(channel.state==='ACTIVE'?
       !pointer.version||!identity(pointer.version.versionId)||pointer.version.digest!==channel.versionDigest:
       pointer.version!==null))throw Error('CONFIGURATION_RELEASE_CANDIDATE_SCOPE')
+    const assertSelection=captureReleaseSelection(decision,pointer)
     const assertVersion=await readRegisteredConfigurationVersion({...host,runtime,assertCurrent},
      {kind,key,hash:decision.candidate.digest},versionId)
     const currentVersion=pointer.version===null?null:Object.freeze({...pointer.version})
     const prepared=await prepareConfigurationRelease(selection,{requestKey,expectedPointerVersion},
-      {...decision,assertCurrent:()=>{assertEvidence();assertVersion()}})
+      {...decision,assertCurrent:()=>{assertEvidence();assertVersion();assertSelection()}})
     if(name==='configuration.release.submitEnable'){
+     prepared.assertCurrent()
      const outcome=await submitEnable?.(prepared,signal)
-     assertEvidence()
+     prepared.assertCurrent()
      if(outcome===undefined)throw Error('CONFIGURATION_RELEASE_COMMAND_REQUIRED')
      return Object.freeze({release:prepared,currentVersion,outcome,assertCurrent:prepared.assertCurrent})
     }
@@ -142,4 +146,24 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
    }
   })
  }}
+}
+
+/** 版本回读和摘要计算期间，原编审决定、原版及指针不得被同一宿主改写。 */
+function captureReleaseSelection(decision:Prepare[2],pointer?:Pointer){
+ const action=decision.action
+ const values=()=>{
+  if(decision.action!==action)throw Error('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  const version=decision.action==='ENABLE'?decision.candidate:decision.original
+  const evidence=decision.action==='ENABLE'?[decision.typeCheckRef,decision.closureCheckRef,decision.reviewRef]:
+   [decision.effectiveAt,decision.stopScope]
+  return [decision.action,decision.scopeId,decision.key,decision.kind,decision.decisionRef,decision.authorityRef,
+   version,version.versionId,version.digest,pointer?.kind,pointer?.key,pointer?.scopeId,pointer?.pointerVersion,
+   pointer?.version,pointer?.version?.versionId,pointer?.version?.digest,...evidence]
+ }
+ const original=values()
+ return ()=>{
+  const current=values()
+  if(current.length!==original.length||original.some((value,index)=>current[index]!==value))
+   throw Error('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+ }
 }

@@ -54,6 +54,7 @@ import {
 } from '../../../../internal'
 import { PAGE_HOST_COMMAND_READY, PAGE_INPUTS } from '../../../../../core/capability-keys'
 import { resolveButtonStyle } from '../../../../../page/actions/index'
+import { matchesButtonRoute } from './button-route-visibility'
 import type { RButtonProps } from './RendererButton.props'
 import { usePermission } from '../../../../../permission'
 import { type SparkNode, type DataView, type DataRow, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
@@ -265,20 +266,5 @@ async function dispatchClick(event: MouseEvent): Promise<void> {
   await onClick(event)
 }
 
-function hasRouteValue(query: Readonly<Record<string, unknown>>, key: string): boolean {
-  const value = query[key]
-  return typeof value === 'string' ? value.trim().length > 0 && value.trim() === value
-    : value !== undefined && value !== null
-}
-
-const routeQueryVisible = computed(() => {
-  const getQuery = sparkConsume(PAGE_ROUTE_QUERY)
-  if (!getQuery) return props.routeQueryRequired === undefined
-    && props.routeQueryAny === undefined
-    && props.routeQueryMatches === undefined
-  const query = getQuery()
-  if (props.routeQueryRequired?.some(key => !hasRouteValue(query, key))) return false
-  if (props.routeQueryAny !== undefined && !props.routeQueryAny.some(key => hasRouteValue(query, key))) return false
-  return Object.entries(props.routeQueryMatches ?? {}).every(([key, expected]) => query[key] === expected)
-})
+const routeQueryVisible = computed(() => matchesButtonRoute(props, sparkConsume(PAGE_ROUTE_QUERY)?.()))
 </script>

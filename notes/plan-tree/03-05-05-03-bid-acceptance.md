@@ -45,6 +45,10 @@
 
 ## 验收标准
 
+第 689 批（03-05-05-03-06，问题登记和复验回查）。[页 15](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L5)用[标准按钮](05-01-03-02-component-interactions.md#验收标准)区分新办与回查。带登记摘要时不提供登记准备和提交，带复验摘要时同样收起对应动作。[宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L145)按打开时的原入口阻止直调对应的 43 或 44。[发布页](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L442)核原项目、原问题及版本、请求键、摘要、缺证和未知，只读查询不派发。
+
+仍待正式任务来源提供覆盖、登记准备与复验证据，签署方提供原选件及回执，渠道方提供接收凭据及截止结果。须在已发布版本独立重开，从问题与复验追到原操作及实件，并由服务验证跨实例防重。
+
 第 688 批（03-05-05-03-05，编制实例隔离）。[共用会话](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L76)从认证信息取得企业并在后续调用复核，页 11 原生和发布入口、页 12 制件及其他标书页共同消费。企业不经页面参数传入。[原生实例](../../src/views/features/application/smart-bid/authoring/model/content-authoring-host.ts#L126)按企业区分同一作者、应用、项目和草稿键。未保存输入先由原上下文处理，失效回调不能撤销保护。切换后新实例独立读项目与个人草稿。
 
 [两企业同键测试](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L528)另验加载中换企业不发业务查询、无企业不开草稿。[发布通知](../../tests/runtime/page-delivery/publication/project-publication-notices.test.ts#L193)复验不同应用的同键工具及版本指针。真实企业仍需各自证明正式草稿、候选、三版比对、采用回执和两册实件按原版本反查，隔离测试不代替正式采用。
@@ -57,13 +61,13 @@
 
 [应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)尚未接入上述四个准备函数。发布方须提供正式节点与工具、场景和版本证明，资源方提供当前选择、占用及释放凭据。按原版、用途决定、调配版分别查正式引用，重开核占用与释放，不能用宿主测试代替实际入口及服务验收。
 
-第 685 批（03-05-05-03-02，平台未决事项返回原办理）。按[平台分工](../../docs/smart-bid/delivery/pages-scenarios.md#bid-page-03)，移交只带原操作线索。经办人独立重开[页 13](../../src/views/features/application/smart-bid/authoring/page13/rule.json#L4)，须具备项目、试次、请求键和摘要才显示原请求查询。原请求未查到仍为未知，事件失败可重查。[本次入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L140)禁止操作 51 沿用回查链接中的原键或原试次提交。[渲染验证](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L149)覆盖缺项目、错项目、原请求为空、事件失败重查、换键或换试次。跨实例防重仍须服务按正式记录核验。
+第 685 批（03-05-05-03-02，平台未决事项返回原办理）。按[平台分工](../../docs/smart-bid/delivery/pages-scenarios.md#bid-page-03)，移交只带原操作线索。经办人独立重开[页 13](../../src/views/features/application/smart-bid/authoring/page13/rule.json#L4)，须具备项目、试次、请求键和摘要才显示原请求查询。原请求未查到仍为未知，事件失败可重查。[本次入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L142)禁止操作 51 沿用回查链接中的原键或原试次提交。[渲染验证](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L149)覆盖缺项目、错项目、原请求为空、事件失败重查、换键或换试次。跨实例防重仍须服务按正式记录核验。
 
 - 页 01 的[入驻管理](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L61)可审核、配置及授权。待平台运营提供服务生效历史、停复用、退出未决签收和交接后独立回查。
 - 页 02 由发布方提供来源版本、分发许可、目标企业范围及撤下凭据，须由接收方在撤下前后复验。应用使用授权不能证明公共资源分发。
 - 页 03 由运维方提供正式故障记录、原操作索引、当前人查询范围和接手记录。按原业务回查页 13、14 或 18，断线后独立重开，核无新增派发并由接手人签收。缺原标识时只登记故障，保留业务未知。
 
-第 684 批（03-05-05-03-01，入口与业务项目）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L470)和[启动接线](../../src/main.ts#L337)按已发布节点装载。页 11 另核草稿与固定场景。[页 12–19](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)分开普通菜单与显式工作区。页 13 无项目可开菜单，场景只带当前人，原请求回查与派发均须先选项目。[项目工作区](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L252)和[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-target.ts#L25)不从应用路径补投标项目。[反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L948)核缺项目回查和指定场景，[页 19](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L327)当前启停绑定 PROJECT，单有应用入口不能指定项目。
+第 684 批（03-05-05-03-01，入口与业务项目）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L470)和[启动接线](../../src/main.ts#L337)按已发布节点装载。页 11 另核草稿与固定场景。[页 12–19](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)分开普通菜单与显式工作区。页 13 无项目可开菜单，场景只带当前人，原请求回查与派发均须先选项目。[项目工作区](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L252)和[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-target.ts#L25)不从应用路径补投标项目。[反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L956)核缺项目回查和指定场景，[页 19](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L327)当前启停绑定 PROJECT，单有应用入口不能指定项目。
 
 待发布方提供 D849 六模块、21 能力的正式节点、PageId、NavigationUrl、VersionId 和成组发布证明。由实施人与当前人授权导航逐项比对，核普通菜单、明确项目、错版及无权直达，独立重开复验。源码分派通过不能冻结实服清单。
 

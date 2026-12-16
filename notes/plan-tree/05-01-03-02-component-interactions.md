@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 689 批（05-01-03-02-04）。[标准按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.props.ts#L177)可配置 routeQueryAbsent，列出的任一参数出现即隐藏，即使显式传空值、false 或 0。未取得查询上下文时不展示受该条件约束的入口。[组合条件](../../packages/spark-component/src/tests/runtime/button-route-visibility.test.ts#L4)核缺失、空值及与必需、任一、精确匹配条件共同使用。[页 15](03-05-05-03-bid-acceptance.md#验收标准)另验宿主直调。展示条件不提供业务授权。
+
 2026-12-15 第 432 批（05-01-03-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L229-L243)当批按挂载时的 PageRuntime 校验，迟到实例的处理已由[第 438 批](05-component.md#验收标准)修正，点击和内置动作续接均受约束。[双实例](../../tests/ui/renderer/layout/button-row-callback.test.ts#L92)释放一页后另一页当前行 B，点击 A 仍收到原 A。[命令](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114)原先页面销毁后仍显示成功，本地行监听也仍可触发；修后旧点击零派发，已发命令仍仅一次，返回后仅存活页面反馈。模拟宿主回执，未验证实服写入。
 
 2026-12-15 第 431 批（05-01-03-02-03，本地验证）。[富文本输入](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L57)向宿主发送更新前核字段可写和原绑定，回调后只允许原绑定继续，由字段层重核写入。只读时恢复可展示内容，停止保留未完成源码。[必填只读与锁定](../../tests/ui/renderer/renderer-field-advanced.test.ts#L229)先复现只读仍派发和残留草稿，修后均通过。[同值两行](../../tests/ui/renderer/renderer-form-detail.test.ts#L508)宿主回调切行未复现误写，保留回归。权限使用查询夹具，缺授权与显式空授权的正式服务行为仍待确认。

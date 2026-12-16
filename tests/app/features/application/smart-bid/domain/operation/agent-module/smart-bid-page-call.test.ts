@@ -506,7 +506,8 @@ it.each([
  const feedback=new Promise<void>(resolve=>{report=resolve})
  const alert=vi.fn(async(_text:string,_title?:string)=>{report()})
  const error=vi.fn((_message:string)=>{report()})
- const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host:entry.createHost(runtime),
+ const host=entry.createHost(runtime)
+ const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host,
   messageService:{success:vi.fn(),error,warning:vi.fn(),info:vi.fn()},confirmService:{alert,confirm:async()=>true},
   routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''}},
   global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
@@ -514,6 +515,13 @@ it.each([
   await flushPromises()
   const button=wrapper.findAll('button').find(el=>el.text()===(registration?'回查原问题登记':'回查原复验结果'))
   if(!button)throw Error('MISSING_PAGE15_ORIGINAL_RESULT_BUTTON')
+  expect.soft(wrapper.findAll('button').map(el=>el.text())).not.toContain(registration?'提交问题或检查覆盖登记':'提交问题复验')
+  if(outcome==='empty'){
+   if(!('invoke' in host))throw Error('MISSING_FINDINGS_COMMAND')
+   await expect.soft(host.invoke('smart-bid.dispatch',{operationId:registration?'43':'44',requestKey:'REQUEST',
+    prompt:'办理',inputs:registration?{checkRef:'CHECK'}:{findingId:'FINDING',expectedFindingVersion:'VERSION'}},
+    new AbortController().signal)).rejects.toThrow('原问题办理仅可回查')
+  }
   await button.trigger('click')
   await feedback
   expect(alert.mock.calls.length+error.mock.calls.length).toBe(1)

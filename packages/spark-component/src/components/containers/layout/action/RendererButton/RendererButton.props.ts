@@ -173,6 +173,8 @@ export type RButtonProps = SparkNodeProps & {
   routeQueryRequired?: string[]
   /** 仅当路由查询包含任一非空字符串键时显示；未配置不限制。 */
   routeQueryAny?: string[]
+  /** 仅在路由查询不含所列任一键时显示。显式空值也算存在，适用于区分新办与原请求回查。 */
+  routeQueryAbsent?: string[]
   /** 路由查询中的指定键必须严格匹配，显示前不做类型转换。 */
   routeQueryMatches?: Record<string, unknown>
 

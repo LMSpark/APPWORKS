@@ -101,6 +101,8 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
  const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
  if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
   throw Error('SMART_BID_PAGE_ACTION_PUBLICATION_REQUIRED')
+ const recoveringRegistration=Object.hasOwn(route.query,'findingRegistrationDigest')
+ const recoveringRecheck=Object.hasOwn(route.query,'recheckRequestDigest')
  const session=captureContentAuthoringSession({applicationId,scenarioId,...(projectId===undefined?{}:{projectId})})
  return bindPublishedPageRuntime({entry,session,additionalScenarioIds:companions,
   runtimeConflictError:'SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT',
@@ -140,6 +142,8 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
     if(submission&&command.operationId==='51'&&(command.requestKey===originalKey||
      originalAttempt!==undefined&&command.inputs['attemptRef']===originalAttempt))
      throw Error('原递交请求仅可回查，请核实原办理结果')
+    if(findings&&(command.operationId==='43'&&recoveringRegistration||command.operationId==='44'&&recoveringRecheck))
+     throw Error('原问题办理仅可回查，请核实原登记或复验结果')
     const result=await submit({operationId:command.operationId,requestKey:command.requestKey,
      prompt:command.prompt,inputs:command.inputs},signal)
     assertCurrent()

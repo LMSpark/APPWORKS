@@ -1,4 +1,5 @@
 import {expect,it,vi} from 'vitest'
+import {createBidResponseScriptHost} from '@/views/features/application/smart-bid/response/ui/entry/response-script-host'
 import {responseScenarioViews} from '@/views/features/application/smart-bid/response/model/response-scenario-views'
 import {DataSet} from '@spark-appworks/spark-data'
 import {readRegisteredApprovedPrice} from '@/views/features/application/smart-bid/response/model/approved-price-reader'
@@ -65,5 +66,20 @@ it('reads only the scoped original approval and rejects mismatched or concealed 
   await expect(readRegisteredApprovedPrice(host,target,evidence)).rejects.toThrow()
   expect(evidence).toHaveBeenCalledTimes(1)
   hidden=[]
-}finally{ds.destroy()}
+  const scope={...host,purposeRef:'BID',rateOnly:true}
+  const decisions={assertCurrent:host.assertCurrent,use:{...target,scopeRef:'LOT',decisionRef:'U',state:'USABLE' as const,assertCurrent:host.assertCurrent}}
+  const reader=createApprovedPriceScriptHost(host.runtime,scope,async()=>decisions)
+  const read=()=>reader.invoke('bid.response.readApprovedPrice',{approvalRef:'A',version:'V1'},new AbortController().signal)
+  const first=await read()
+  decisions.use={...decisions.use,decisionRef:'U2'}
+  expect.soft(first.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+  const pending=read()
+  scope.purposeRef='OTHER'
+  await expect.soft(pending).rejects.toThrow('BID_APPROVED_PRICE_PAGE_STALE')
+  const sources={readPriceEvidence:async()=>decisions,readSecurityReceipts:async()=>[]}
+  const response=createBidResponseScriptHost(host.runtime,{...scope,purposeRef:'BID',asOf:10},sources)
+  const late=response.invoke('bid.response.readApprovedPrice',{approvalRef:'A',version:'V1'},new AbortController().signal)
+  sources.readPriceEvidence=async()=>({...decisions})
+  await expect(late).rejects.toThrow('BID_APPROVED_PRICE_PAGE_STALE')
+ }finally{ds.destroy()}
 })

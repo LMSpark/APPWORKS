@@ -37,3 +37,25 @@ it('retains the original approval while a confirmed finding blocks this use',()=
  expect(()=>reviewApprovedPrice(request,{...source,findings:[{...finding,targetRef:'OTHER'}]}))
   .toThrow('BID_APPROVED_PRICE_FINDING')
 })
+
+it('withdraws usable pricing when the original approval, calculation, use or findings change',()=>{
+ const finding={...request,findingRef:'F',evidenceRef:'E',targetRef:'DETAIL',blocksUse:false,assertCurrent}
+ const current={approval:{...approval},detail:{...detail},use:{...use},findings:[finding],assertCurrent}
+ const selected={...request}
+ const proof=reviewApprovedPrice(selected,current)
+ current.approval.version='V2'
+ expect.soft(proof.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+ current.approval.version='V1'
+ current.detail.matchesApproval=false
+ expect.soft(proof.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+ current.detail.matchesApproval=true
+ current.use.decisionRef='REPLACED'
+ expect.soft(proof.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+ current.use.decisionRef='USE'
+ finding.blocksUse=true
+ expect.soft(proof.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+ finding.blocksUse=false
+ selected.scopeRef='ANOTHER-ROUND'
+ expect.soft(proof.assertCurrent).toThrow('BID_APPROVED_PRICE_STALE')
+ expect(proof.original).toBe('APPROVED')
+})

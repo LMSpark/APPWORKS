@@ -21,10 +21,12 @@ export function createApprovedPriceScriptHost<Runtime extends Pick<PageRuntime,'
    throw Error('BID_APPROVED_PRICE_PAGE_REQUEST')
   const {approvalRef,version}=input
   if(!identity(approvalRef)||!identity(version))throw Error('BID_APPROVED_PRICE_PAGE_REQUEST')
+  const {scenarioId,scopeRef}=scope
   const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(!current())
+   if(!current()||scope.scenarioId!==scenarioId||scope.scopeRef!==scopeRef||scope.purposeRef!==purposeRef||
+    scope.rateOnly!==rateOnly||input['approvalRef']!==approvalRef||input['version']!==version)
     throw Error('BID_APPROVED_PRICE_PAGE_STALE')
   }
   const {purposeRef,rateOnly}=scope

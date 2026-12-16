@@ -57,7 +57,12 @@ export async function readRegisteredApprovedPrice(
    assertOriginal()
   }
  }
- const assertCurrent=()=>{assertOriginal();evidence?.assertCurrent();detailRead?.assertCurrent()}
+ const assertCurrent=()=>{
+  assertOriginal()
+  evidence?.assertCurrent()
+  detailRead?.assertCurrent()
+  if(evidence?.use!==use||evidence?.findings!==findings)throw Error('BID_APPROVED_PRICE_STALE')
+ }
  const detail=detailRead?.state==='READ'?detailRead.detail:undefined
  const use=evidence?.use,findings=evidence?.findings
  return reviewApprovedPrice(request,{approval,assertCurrent,...(detail?{detail}:{}),...(use?{use}:{}),...(findings?{findings}:{})})

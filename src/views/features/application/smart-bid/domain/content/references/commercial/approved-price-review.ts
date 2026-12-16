@@ -12,15 +12,31 @@ type Use=Target&Proof&Readonly<{purposeRef:string;decisionRef:string;state:'USAB
 type Finding=Target&Proof&Readonly<{findingRef:string;evidenceRef:string;targetRef:string;blocksUse:boolean}>
 const targetFields=['scopeRef','approvalRef','version'] as const
 
+/** 仅固定本次核价消费的字段，避免同额换版或覆盖原准用决定。 */
+function captureFields<T extends object>(record:T,fields:ReadonlyArray<keyof T>){
+ const values=fields.map(field=>record[field])
+ return ()=>fields.every((field,index)=>record[field]===values[index])
+}
+
 /** 原单或标段要求分项核价时，必须查同版复算，保留原批准状态。 */
 export function reviewApprovedPrice(request:Target&Readonly<{purposeRef:string;rateOnly:boolean}>,source:Proof&Readonly<{
  approval?:Price;detail?:Detail;use?:Use;findings?:readonly Finding[]
 }>){
  const {approval,detail,use}=source
  const findings=[...(source.findings??[])]
+ const sameRequest=captureFields(request,[...targetFields,'purposeRef','rateOnly'])
+ const sameApproval=approval&&captureFields(approval,[...targetFields,'approverRef','value','unit','detailRef','rateOnly'])
+ const sameDetail=detail&&captureFields(detail,[...targetFields,'detailRef','matchesApproval'])
+ const sameUse=use&&captureFields(use,[...targetFields,'purposeRef','decisionRef','state'])
+ const sameFindings=findings.map(item=>captureFields(item,[...targetFields,'findingRef','evidenceRef','targetRef','blocksUse']))
  const assertCurrent=()=>{
   source.assertCurrent();approval?.assertCurrent();detail?.assertCurrent();use?.assertCurrent()
   for(const finding of findings)finding.assertCurrent()
+  if(!sameRequest()||approval!==source.approval||detail!==source.detail||use!==source.use||
+   sameApproval?.()===false||sameDetail?.()===false||sameUse?.()===false||
+   findings.length!==(source.findings?.length??0)||
+   sameFindings.some((same,index)=>!same()||source.findings?.[index]!==findings[index]))
+   throw Error('BID_APPROVED_PRICE_STALE')
  }
  assertCurrent()
  if(![...targetFields.map(field=>request[field]),request.purposeRef].every(identity)||

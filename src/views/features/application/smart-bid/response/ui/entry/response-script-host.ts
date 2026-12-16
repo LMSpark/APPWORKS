@@ -45,7 +45,7 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
 ){
  const assertOwner=()=>{scope.assertCurrent();sources.assertCurrent?.()}
  const ownedScope={...scope,assertCurrent:assertOwner}
- const price=createApprovedPriceScriptHost(runtime,ownedScope,sources.readPriceEvidence)
+ const {readPriceEvidence}=sources
  const security=createBidSecurityScriptHost(runtime,ownedScope,sources.readSecurityReceipts)
  return {runtime,assertCurrent:assertOwner,invoke(name:string,input:unknown,signal:AbortSignal){
   if(name==='bid.response.reviewCommitment'){
@@ -134,6 +134,13 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    return readContentBaselineFactUse({runtime,scenarioId,projectId,assertCurrent},
     {baselineId,stageRef,scopeRef,factId,purposeRef,useAt},readUse)
   }
+  const assertPrice=()=>{
+   assertOwner()
+   if(sources.readPriceEvidence!==readPriceEvidence||scope.scopeRef!==ownedScope.scopeRef||
+    scope.scenarioId!==ownedScope.scenarioId||scope.purposeRef!==ownedScope.purposeRef||
+    scope.rateOnly!==ownedScope.rateOnly)throw Error('BID_APPROVED_PRICE_PAGE_STALE')
+  }
+  const price=createApprovedPriceScriptHost(runtime,{...ownedScope,assertCurrent:assertPrice},readPriceEvidence)
   return price.invoke(name,input,signal)
  }}
 }

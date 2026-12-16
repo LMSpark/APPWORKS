@@ -4,7 +4,7 @@
  * 边界：数据、权限及请求状态由原 DataView 持有，不复制数据、不参与保存。
  * AI用途：设计器首屏读取空间和模型目录，其他工作区经设计会话按需读取字段或关系。
  */
-import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 
 /** 设计器元数据的按需读取；数据、权限及查询状态始终由原 DataView 持有。 */
@@ -58,8 +58,8 @@ export class LowcodeDataSpaceMetadata {
 
   private validate(view: DataView, result?: Parameters<NonNullable<DataView['validateQueryResult']>>[0]): void {
     this.assertScope(view)
-    const rows = result?.rows ?? view.rows, total = result?.total ?? view.total
-    if (!result && (view.requestState !== RequestState.Loaded || rows.length !== total)) {
+    const rows = result?.rows ?? view.rows
+    if (!result && !view.isCompleteResult()) {
       throw new Error(`DATA_SPACE_METADATA_QUERY: ${view.tableName} 未完整读取`)
     }
     const ownerField = view.tableName === 'Base_DataSet' ? 'rowid' : 'dataSetId'
@@ -76,11 +76,11 @@ export class LowcodeDataSpaceMetadata {
     this.assertCurrent()
     const view = this.dataSet.getView(name, 'default')
     this.assertScope(view)
-    if (view.requestState === RequestState.Loaded && view.rows.length === view.total) {this.validate(view); return}
-    const context = JSON.stringify(view.queryContext)
+    if (view.isCompleteResult()) {this.validate(view); return}
+    const context = queryContextIdentity(view.queryContext)
     const result = await view.loadFromServer({allPages: true})
     this.assertCurrent()
-    if (JSON.stringify(view.queryContext) !== context) throw new Error('DATA_SPACE_METADATA_SCOPE: 元数据查询参数已变化')
+    if (queryContextIdentity(view.queryContext) !== context) throw new Error('DATA_SPACE_METADATA_SCOPE: 元数据查询参数已变化')
     if (!result.success) throw new Error(`DATA_SPACE_METADATA_QUERY: ${name} 未完整读取`)
     this.validate(view)
   }

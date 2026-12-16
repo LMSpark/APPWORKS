@@ -683,6 +683,30 @@ describe('data-space metadata DataSet', () => {
     expect(saveRequests()).toEqual([])
   })
 
+  it.each(['missing', 'reordered', 'partial', 'cached-partial'])('checks the complete field directory against its original inputs (%s)', async mode => {
+    const dataSet = await loadLowcodeDataSpaceMetadata('SPACE')
+    try {
+      const metadata = new LowcodeDataSpaceMetadata(dataSet, 'SPACE', () => {})
+      const fields = dataSet.getView('Base_DataModel_Field')!
+      fields.queryContext = {dataSpaceId:'SPACE', includeHidden:false}
+      if (mode === 'cached-partial') await metadata.load(['Base_DataModel_Field'])
+      if (mode.endsWith('partial')) vi.spyOn(fields, 'isCompleteResult').mockReturnValue(false)
+      const load = fields.loadFromServer.bind(fields)
+      const read = vi.spyOn(fields, 'loadFromServer').mockImplementation(async options => {
+        const result = await load(options)
+        if (mode === 'missing') fields.queryContext = {...fields.queryContext, modelId:undefined}
+        if (mode === 'reordered') fields.queryContext = {includeHidden:false, dataSpaceId:'SPACE'}
+        return result
+      })
+
+      const pending = metadata.load(['Base_DataModel_Field'])
+      if (mode === 'reordered') await expect(pending).resolves.toBeUndefined()
+      else await expect(pending).rejects.toThrow(/DATA_SPACE_METADATA_/)
+      expect(read).toHaveBeenCalledOnce()
+      expect(saveRequests()).toEqual([])
+    } finally { dataSet.destroy() }
+  })
+
   it('rejects invalid input before I/O and destroys candidates after an out-of-scope row', async () => {
     await expect(loadCompleteMetadata('')).rejects.toThrow()
     await expect(loadCompleteMetadata('../OTHER')).rejects.toThrow()

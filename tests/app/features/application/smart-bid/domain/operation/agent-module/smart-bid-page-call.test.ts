@@ -61,6 +61,9 @@ function captureActionFeedback() {
 }
 
 const cases=[
+ {title:'签署与递交',directory:'authoring/page13',pageId:'smart-bid-authoring-page13',action:'提交递交或撤回',success:'递交请求已提交',operationId:'51',
+  prompt:'办理递交或撤回',inputs:{attemptRef:'SEND',combinedWithdrawalTarget:'PREVIOUS'},
+  query:{plannedRequestKey:'ORIGINAL',plannedAttemptRef:'SEND',plannedWithdrawalTarget:'PREVIOUS'}},
  {title:'制件与审定',directory:'authoring/page12',pageId:'smart-bid-authoring-page12',action:'提交签后件登记',success:'签后件登记已提交',operationId:'41',
   prompt:'登记制作完成的文件',inputs:{record:{selectionRef:'ORIGINAL'}},query:{signedRegistrationRef:'ORIGINAL'}},
  {title:'签署与递交',directory:'authoring/page13',pageId:'smart-bid-authoring-page13',action:'提交冻结',success:'交付选件冻结已提交',operationId:'48',
@@ -127,6 +130,16 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
    await flushPromises()
    expect(errors).not.toHaveBeenCalled()
    await view.refresh()
+   if(page.operationId==='51'&&mode==='confirmed'){
+    if(!('invoke' in host))throw Error('Missing submission host')
+    for(const [requestKey,attemptRef,combinedWithdrawalTarget] of [
+     ['OTHER','SEND','PREVIOUS'],['ORIGINAL','OTHER','PREVIOUS'],['ORIGINAL','SEND','SEND'],['ORIGINAL','SEND',null],
+    ]){
+     await expect.soft(host.invoke('smart-bid.dispatch',{operationId:'51',requestKey,prompt:page.prompt,
+      inputs:{attemptRef,combinedWithdrawalTarget}},new AbortController().signal)).rejects.toThrow('递交请求与本次办理计划不符')
+    }
+    expect.soft(submit).not.toHaveBeenCalled()
+   }
    const button=wrapper.findAll('button').find(item=>item.text()===page.action)
    if(!button)throw Error('The actual published action button was not rendered')
    await button.trigger('click')
@@ -549,7 +562,9 @@ it.each([
 
 it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,false].map(during=>({page,change,during})))))(
  'limits the $page.title receipt to its original page call on $change during submit: $during',async({page,change,during})=>{
- const prepared=preparePublishedSmartBidPageCall(toolRoute(page.pageId,page.title))
+ const prepare=(key:string)=>preparePublishedSmartBidPageCall({...toolRoute(page.pageId,page.title),
+  query:{...route.query,...page.query,...(page.operationId==='51'?{plannedRequestKey:key}:{})}})
+ const prepared=prepare('FIRST')
  if(!prepared)throw Error('Missing standard action host')
  const tool=new PageTool({pageId:page.pageId})
  for(const filename of ['rule.json','script.js','style.css'] as const){
@@ -572,7 +587,7 @@ it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,f
  try{
   await runtime.load()
   const host=prepared.createHost(runtime)
-  const invoke=(requestKey:string,signal:AbortSignal)=>host.invoke('smart-bid.dispatch',{
+  const invoke=(requestKey:string,signal:AbortSignal,active=host)=>active.invoke('smart-bid.dispatch',{
    operationId:page.operationId,registrationId:'SmartBidOperationModule',businessInstanceId:'PROJECT',
    runtimeInstanceId:runtime.instanceId,requestKey,prompt:page.prompt,inputs:page.inputs,
   },signal)
@@ -588,7 +603,14 @@ it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,f
   }
   expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({requestKey:'FIRST'}),controller.signal)
   if(change==='reload'){
-   await expect(invoke('SECOND',new AbortController().signal)).resolves.toMatchObject({requestKey:'SECOND'})
+   let nextHost=host
+   if(page.operationId==='51'){
+    await expect(invoke('SECOND',new AbortController().signal)).rejects.toThrow('递交请求与本次办理计划不符')
+    const next=prepare('SECOND')
+    if(!next)throw Error('Missing new submission plan')
+    nextHost=next.createHost(runtime)
+   }
+   await expect(invoke('SECOND',new AbortController().signal,nextHost)).resolves.toMatchObject({requestKey:'SECOND'})
    expect(submit).toHaveBeenCalledTimes(2)
   }
  }finally{source.mockRestore();runtime.dispose()}

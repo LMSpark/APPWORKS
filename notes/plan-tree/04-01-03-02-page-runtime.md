@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-16 第 696 批（04-01-03-02-01，本地验证）。[运行来源](../../packages/spark-project-model/src/page/runtime-page.ts#L390)在静态传入及异步解析后均拒绝把 preview: 临时版本、working 或 working: 工作稿当成页面发布版本，预览标记后须有实际修订。[原生页](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L640)即使有发布引用也须核对版本。[配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L845)在三文件批读与场景装配前拒绝临时版本，二者调用次数均为零。共享场景快照仍按发布清单独立核验。此检查不能证明部署版本或企业采用。
+
 2026-12-14 第 410 批（04-01-03-02-04、05，本地验证）。表单校验完成时复核原视图和行，[列表及卡片](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L56)点击只向原视图交付选择，[树展开](../../packages/spark-component/src/components/containers/data-views/RendererTree/zero-code.ts#L292)逐次核验原视图与选择。表单、详情、列表、卡片、树的独立 API 在组件释放后停止操作。[五类容器](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L145)验证同键换视图和有效调用，[列表挂载](../../tests/ui/renderer/renderer-list-section.test.ts#L501)验证卸载后旧读取失效。
 
 2026-12-14 第 409 批（04-01-03-02-04、05，本地验证）。[容器方法](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L33)随组件作用域失效，共享视图由原宿主持有。[增删改](../../packages/spark-component/src/components/containers/support/crud/base-crud-methods.ts#L35)在业务回调返回后重核原视图，[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/zero-code.ts#L113)树展开不再选中替代视图同键行。[切换与释放](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L127)验证未派发增删改；[真实表格重挂](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L442)保留活视图，旧方法零查询、不能改行，新表格正常选择。已发操作仍归原视图，未验实服。

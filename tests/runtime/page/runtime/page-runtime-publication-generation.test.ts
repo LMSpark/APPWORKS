@@ -841,3 +841,20 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     expect(loaded).toHaveLength(2)
   } finally {pool.invalidatePageRuntimes()}
 })
+
+it.each(['preview:temporary','working:APP:TOOL:1'])('stops %s before reading published files or scenarios',async revision=>{
+  const initial=await proof(revision,()=>{})
+  const readPageFiles=vi.fn<NonNullable<PageRuntimePoolOptions['readPageFiles']>>(async commands=>
+    commands.map(command=>command.fileName==='rule.json'?'[]':''))
+  const loadScenario=vi.fn<NonNullable<PageRuntimePoolOptions['loadScenario']>>(async({scenarioId})=>
+    SparkData.createDataSet({scenarioId,dataSetName:scenarioId,tables:{}}))
+  const {runtime,pool}=await openTool({
+    resolvePagePublication:async()=>({...initial,publicationRef:'release-1'}),readPageFiles,loadScenario,
+  })
+  try{
+    await expect(runtime.load()).rejects.toThrow('PAGE_RUNTIME_SOURCE_CONFLICT')
+    expect(readPageFiles).not.toHaveBeenCalled()
+    expect(loadScenario).not.toHaveBeenCalled()
+    expect(runtime.isLoaded).toBe(false)
+  }finally{pool.invalidatePageRuntimes()}
+})

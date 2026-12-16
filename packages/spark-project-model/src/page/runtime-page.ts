@@ -88,7 +88,7 @@ export class PageRuntime {
       if(typeof source.publicationRef!=='string'||!source.publicationRef.trim()
         ||source.publicationRef!==source.publicationRef.trim())throw new Error('PAGE_RUNTIME_PUBLICATION_REQUIRED: 发布运行缺少 publicationRef')
     }else if(source.publicationRef!==null)throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: 非发布运行不能携带 publicationRef')
-    if(source.mode==='preview'&&!source.sourceRevision.startsWith('preview:'))throw new Error('PAGE_RUNTIME_PREVIEW_SOURCE: 预览必须使用明确临时 sourceRevision')
+    assertSourceRevision(source)
     return Object.freeze({mode:source.mode,sourceRevision:source.sourceRevision,publicationRef:source.publicationRef,
       scenarioIds:Object.freeze([...source.scenarioIds])})
   }
@@ -384,4 +384,15 @@ export class PageRuntime {
   dispose():void { if(this.#destroyed)return;this.#destroyed=true;this.#loaded=false;this.#generation++;this.#scenarioLoading.clear();this.#scenarioLoadedListeners.clear();this.#clearExternalDirtySources();for(const content of this.#content.values())content.dispose();this.#content.clear();this.#contentListeners.clear();for(const ds of this.#dataSets.values())ds.destroy();this.#dataSets.clear() }
   #assertAlive():void { if(this.#destroyed)throw new Error('PAGE_RUNTIME_DESTROYED: 页面调用已销毁') }
   #assertGeneration(generation:number):void { this.#assertAlive();if(generation!==this.#generation)throw new Error('PAGE_RUNTIME_STALE: 页面调用代次已失效') }
+}
+
+/** 页面级工作稿和预览修订不能替代发布版本。共享场景的独立修订由发布清单核验。 */
+function assertSourceRevision({mode,sourceRevision}:PageRuntimeSource):void {
+  const revision=sourceRevision.trim()
+  if(mode==='preview'&&(!sourceRevision.startsWith('preview:')||!sourceRevision.slice('preview:'.length).trim())){
+    throw new Error('PAGE_RUNTIME_PREVIEW_SOURCE: 预览必须使用明确临时 sourceRevision')
+  }
+  if(mode==='published'&&(revision.startsWith('preview:')||revision==='working'||revision.startsWith('working:'))){
+    throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: 发布运行不能使用预览或工作稿版本')
+  }
 }

@@ -635,3 +635,16 @@ it.each(['immediate','deferred'])('keeps omitted inputs separate from configured
     expect(runtime.resolveView('A@Orders@default')?.queryContext).toStrictEqual({keyword:'other view'})
   } finally {runtime.dispose()}
 })
+
+it.each(['preview:temporary','working','working:APP:TOOL:1',' preview:temporary'])(
+  'rejects a temporary revision %s even with a native publication reference',sourceRevision=>{
+    expect(()=>new PageRuntime({pageId:'dispatch',scenarioIds:[],loadScenario:async id=>data(id),
+      source:{mode:'published',sourceRevision,publicationRef:'release-1',scenarioIds:[]}}))
+      .toThrow('PAGE_RUNTIME_SOURCE_CONFLICT')
+  })
+
+it.each(['preview:', 'preview:   '])('requires a revision after the preview marker (%s)',sourceRevision=>{
+  expect(()=>new PageRuntime({pageId:'dispatch',scenarioIds:[],loadScenario:async id=>data(id),
+    source:{mode:'preview',sourceRevision,publicationRef:null,scenarioIds:[]}}))
+    .toThrow('PAGE_RUNTIME_PREVIEW_SOURCE')
+})

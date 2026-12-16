@@ -1366,6 +1366,14 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
       const runtime=open(null)
       await runtime.load()
       expect(()=>open(NaN)).toThrow('scenarioInputs')
+      const view=runtime.getDataSet(scenarioId)?.getView(modelName,'default')
+      if(!view)throw Error('缺少原生主视图')
+      view.mutating=true
+      try {
+        expect(()=>open(1)).toThrow('正在提交')
+        expect(native.isCurrent(runtime)).toBe(true)
+        expect(view.destroyed).toBe(false)
+      } finally {view.mutating=false}
       expect(open(null)).toBe(runtime)
       expect(runtime.getDataSet(scenarioId)?.getView(modelName,'default')?.queryContext).toMatchObject({amount:null,enabled:false})
       expect(runtime.getDataSet(scenarioId)?.getTable(modelName)?.modelBinding?.modelId).toBe(modelId)

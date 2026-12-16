@@ -85,11 +85,11 @@ export class NativePageRuntimeSession {
     // 只有来源固定的原生页可留下复用键，避免同名工具被下一次原生调用接收。
     const key = tool === undefined && input.resolveSource === undefined ? identityKey(input, checked?.call) : undefined
     const current = this.#runtime
-    if (key !== undefined && current
-      && !current.destroyed && this.#key === key) {
+    if (key !== undefined && current && !current.destroyed && this.#key === key) {
       checked?.dispose()
       return current
     }
+    try { current?.assertCanLeave() } catch (error) { checked?.dispose(); throw error }
     const runtime = checked ?? create()
     this.release()
     this.#runtime = runtime

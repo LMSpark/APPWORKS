@@ -585,6 +585,14 @@ describe('page call tabs and retained renderer instances', () => {
     await expect(controls.closeTab(first.instanceId)).rejects.toThrow('未保存')
     content.discardDraft()
     expect(first.isDirty).toBe(false)
+    const write=vi.fn(async()=>{throw Error('回执缺失')})
+    await expect(content.startWrite({kind:'save',submitted:'updated',expectedContent:'{}',run:write})).rejects.toThrow('回执缺失')
+    await expect(controls.closeTab(first.instanceId)).rejects.toThrow('核验原提交')
+    expect(first.destroyed).toBe(false)
+    expect(content.snapshot().submitted).toBe('updated')
+    content.adoptRemote(content.offerRemote('updated',content.revision),content.revision)
+    expect(first.isDirty).toBe(false)
+    expect(write).toHaveBeenCalledOnce()
     // A tool can own draft state outside its DataSet, while the router owns its lifetime.
     let externalDirty = true
     first.setExternalDirtySource('working-draft', {get isDirty() { return externalDirty }, subscribe: () => () => {}})

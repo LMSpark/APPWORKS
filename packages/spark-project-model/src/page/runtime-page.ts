@@ -211,11 +211,11 @@ export class PageRuntime {
     const reason = this.#exitBlock()
     if (reason) throw new Error(`PAGE_RUNTIME_DIRTY: ${reason}`)
   }
-
   #exitBlock(): string | undefined {
-    let draft = [...this.#externalDirtySources.values()].some(entry => entry.source.isDirty)
-      || [...this.#content.values()].some(content => content.isDirty)
-    let submitting = false, readback = false
+    const contents = [...this.#content.values()]
+    if (contents.some(item => item.status === 'unknown')) return '内容保存结果待确认，请先核验原提交，勿重复提交'
+    let draft = contents.some(item => item.isDirty) || [...this.#externalDirtySources.values()].some(entry => entry.source.isDirty)
+    let submitting = contents.some(item => item.status === 'pending'), readback = false
     for (const dataSet of this.#dataSets.values()) {
       for (const table of Object.values(dataSet.tables)) {
         for (const view of Object.values(table.views)) {

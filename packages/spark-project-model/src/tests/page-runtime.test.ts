@@ -648,3 +648,22 @@ it.each(['preview:', 'preview:   '])('requires a revision after the preview mark
     source:{mode:'preview',sourceRevision,publicationRef:null,scenarioIds:[]}}))
     .toThrow('PAGE_RUNTIME_PREVIEW_SOURCE')
 })
+
+it('distinguishes pending content and unknown receipts from discardable drafts on exit',async()=>{
+  const runtime=new PageRuntime({tool:tool(),scenarioIds:[],loadScenario:async id=>data(id)})
+  try{
+    await runtime.load()
+    const content=runtime.getContent('layout')
+    content.acceptRead('old')
+    const run=vi.fn(async()=>{throw Error('lost receipt')})
+    const result=content.startWrite({kind:'save',submitted:'new',expectedContent:'old',run}).catch(()=>undefined)
+    expect(()=>runtime.assertCanLeave()).toThrow('正在提交')
+    await result
+    expect(()=>runtime.assertCanLeave()).toThrow('核验原提交')
+    expect(()=>content.discardDraft()).toThrow('PAGE_CONTENT_BUSY')
+    expect(content.snapshot().submitted).toBe('new')
+    content.adoptRemote(content.offerRemote('new',content.revision),content.revision)
+    runtime.assertCanLeave()
+    expect(run).toHaveBeenCalledOnce()
+  }finally{runtime.dispose()}
+})

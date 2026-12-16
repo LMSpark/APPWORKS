@@ -70,6 +70,7 @@ it('verifies the sealed bytes before enumerating and compares independently read
   {contents:combinedSource,proofs:{packages:[extra],batches:[]}})
  expect(checked.items[0]).toMatchObject({attemptRef:'SEND',contentState:'MATCHED'})
  expect(checked.evidence).toMatchObject([{eventRef:'REC',ruleRef:'RULE'}])
+ expect(checked.receiptReview).toMatchObject([{eventRef:'REC',operationRef:'OP',objectRef:'PKG',obligationIds:['O']}])
  expect(checked.packageChecks).toEqual(actual.packageChecks)
  const followupScope={...scope,roundId:'R',stageId:'FOLLOWUP'}
  const notice={...followupScope,noticeId:'NOTICE',documentVersionId:'DOC',sourceRef:'SOURCE',issuerRef:'ISSUER',

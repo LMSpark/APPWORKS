@@ -75,7 +75,7 @@ it.each(['exact','receipt','candidate','filtered-receipt','filtered-attempts','a
   }
   if(mode==='ambiguous'){
    const pending=await read()
-   expect(pending).toMatchObject({state:'PENDING_PAIR',attemptRef:null})
+   expect(pending).toMatchObject({state:'PENDING_PAIR',attemptRef:null,operationRef:null,objectRef:'PACKAGE'})
    row.operationRef='OTHER'
    const paired=await read()
    expect(paired).toMatchObject({state:'PAIRED',attemptRef:'B',receiptRef:'REC'})

@@ -57,7 +57,7 @@ export function reconcileDeadlineDelivery(input:Parameters<typeof reconcileSubmi
  const deadline=reconcileSubmissionReceiptEffects(input,receipts)
  const assertCurrent=()=>{contents.assertCurrent();deadline.assertCurrent()}
  const result=reconcileDeadlineContents({...contents,deadline,assertCurrent},proofs)
- return Object.freeze({...result,scope:deadline.scope,roundId:input.roundId,evidence:deadline.evidence})
+ return Object.freeze({...result,scope:deadline.scope,roundId:input.roundId,evidence:deadline.evidence,receiptReview:deadline.receiptReview})
 }
 
 /** 文件或平台栏任一应交落点未核实，整项内容仍待核。 */

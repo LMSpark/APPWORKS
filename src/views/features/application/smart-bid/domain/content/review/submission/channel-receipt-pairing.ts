@@ -46,7 +46,7 @@ export function pairOriginalChannelReceipt(scope:Scope,receiptReads:readonly Rec
  const paired=compatible.length===1?compatible[0]:undefined
  const attemptRef=paired?.attemptRef??null
  return Object.freeze({projectId:first.projectId,lotId:first.lotId,subjectId:first.subjectId,channelId:first.channelId,
-  eventRef:first.eventRef,kind:first.kind,eventAt:first.eventAt,attemptRef,
+  eventRef:first.eventRef,kind:first.kind,eventAt:first.eventAt,attemptRef,operationRef:first.operationRef,objectRef:first.objectRef,
   withdrawalTargetRef:first.kind==='WITHDRAWAL_CONFIRMED'?paired?.withdrawalTargetRef??null:null,
   state:attemptRef===null?'PENDING_PAIR':'PAIRED',
   sources:Object.freeze([...sources].map(([sourceRef,knownAt])=>Object.freeze({sourceRef,knownAt})))})

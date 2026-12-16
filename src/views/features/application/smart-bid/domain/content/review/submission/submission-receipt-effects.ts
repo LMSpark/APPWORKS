@@ -13,6 +13,32 @@ type Decision=Omit<Effect,'knownAt'|'kind'>&Readonly<{
  knownAt:string;ruleRef:string;assertCurrent:()=>void
 }>&(Readonly<{kind:'RECEIVED'|'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)
 
+/** 交接当时已知的渠道事件。已判定仅覆盖列出的义务，截止效力仍由逐项对账给出。 */
+function reviewReceipts(receipts:readonly Receipt[],effects:readonly Effect[],known:number){
+ const obligations=new Map<string,string[]>()
+ for(const effect of effects){
+  if(time(effect.knownAt)>known)continue
+  const list=obligations.get(effect.eventRef)??[]
+  list.push(effect.obligationId)
+  obligations.set(effect.eventRef,list)
+ }
+ return Object.freeze(receipts.flatMap(receipt=>{
+  const {eventRef,eventAt,kind,operationRef,objectRef,attemptRef,withdrawalTargetRef}=receipt
+  const occurred=time(eventAt)
+  const sources=receipt.sources.filter(item=>{
+   const acquired=time(item.knownAt)
+   if(acquired<occurred)throw Error('SUBMISSION_RECONCILIATION_TIME')
+   return acquired<=known
+  })
+  if(!sources.length)return []
+  const obligationIds=Object.freeze(obligations.get(eventRef)??[])
+  const status=receipt.state==='PENDING_PAIR'?'PENDING_PAIR':kind==='REJECTED'?'REJECTED':
+   obligationIds.length?'ADJUDICATED':'PENDING_EFFECT'
+  return [Object.freeze({eventRef,eventAt,kind,operationRef,objectRef,attemptRef,withdrawalTargetRef,
+   status,obligationIds,sources:Object.freeze(sources)})]
+ }))
+}
+
 /** 回执配对与效力判定同时具备后入账，补证按实际获知时点重核。 */
 export function reconcileSubmissionReceiptEffects(input:Omit<DeadlineInput,'effects'>,source:Readonly<{
  scope:Pick<Receipt,'projectId'|'lotId'|'subjectId'|'channelId'>
@@ -43,12 +69,14 @@ export function reconcileSubmissionReceiptEffects(input:Omit<DeadlineInput,'effe
   const effect:Effect=decision.kind==='REPLACED'?{...base,kind:decision.kind,priorAttemptRef:decision.priorAttemptRef}:{...base,kind:decision.kind}
   return {effect,receipt,ruleRef:decision.ruleRef}
  })
- const result=reconcileSubmissionDeadline({...input,effects:adjudicated.map(item=>item.effect)})
+ const effects=adjudicated.map(item=>item.effect)
+ const result=reconcileSubmissionDeadline({...input,effects})
  const known=time(result.knownAt),cutoff=time(result.cutoffAt)
+ const receiptReview=reviewReceipts(source.receipts,effects,known)
  const evidence=adjudicated.filter(({effect})=>time(effect.knownAt)<=known&&time(effect.effectiveAt)<=cutoff)
   .map(({effect,receipt,ruleRef})=>Object.freeze({...effect,ruleRef,receiptEventAt:receipt.eventAt,
    receiptAttemptRef:receipt.attemptRef,
    sources:Object.freeze(receipt.sources.filter(item=>time(item.knownAt)<=known))}))
  assertCurrent()
- return Object.freeze({...result,scope:Object.freeze({...source.scope}),evidence:Object.freeze(evidence),assertCurrent})
+ return Object.freeze({...result,receiptReview,scope:Object.freeze({...source.scope}),evidence:Object.freeze(evidence),assertCurrent})
 }

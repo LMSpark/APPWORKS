@@ -51,6 +51,10 @@
 
 ## 验收标准
 
+第 683 批（03-05-05-02-04，渠道对账和在途交接）。[原渠道事件](../../src/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.ts#L49)保留操作及对象引用。[按获知时间列出](../../src/views/features/application/smart-bid/domain/content/review/submission/submission-receipt-effects.ts#L17)待配对、已拒收、待判定及已有判定的事件，保留撤回操作和所指旧批。已判定仅指列出的义务，是否计入截止结果另按生效时点核定。[交接结果](../../src/views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-reconciliation.ts#L60)与逐义务截止证据并列。[对照](../../tests/app/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing.test.ts#L52)核同一包两批、拒收、撤回决定迟到及后取得来源。
+
+[页 14 启动装配](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L62)尚未注入整组履行凭据。渠道方交原事件、实发对象及规则裁决，项目负责人另列尚无回执的在途操作、接手人和下次查询。企业退出仍需运营方提供停派、导出范围及摘要、签收、迟回处理和到期处置记录。交接人须从独立会话逐笔回查，不能以回执清单为空推定没有在途操作。
+
 第 682 批（03-05-05-02-04，制件登记）。[纸件](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host.ts#L80)和[签后件](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host.ts#L99)的预查与提交共用原登记读取。已有记录时返回原登记，核纸件份次、页序及见证，签后件按登记资源重开并核摘要。[签署回查](../../src/views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader.ts#L14)限原签署视图、项目、请求键和摘要，拒绝附加筛选、缓存和在途覆盖。[纸件反例](../../tests/app/features/application/smart-bid/domain/content/review/production/production-request.test.ts#L56)及[签后件反例](../../tests/app/features/application/smart-bid/domain/content/review/submission/authority-grant-decision.test.ts#L138)验证首次提交一次，已有登记或证据冲突零追加。
 
 仅核宿主注入选件与本地视图。空查询不能证明原办理未发生。正式接入由制作服务方提供选件、动作 41 原子去重和结果合同，签署方提供动作 46 终态与签后实件。须复验并发登记、未知回执只查原次、新实例按键读取、独立验签以及实际递交包的引用。

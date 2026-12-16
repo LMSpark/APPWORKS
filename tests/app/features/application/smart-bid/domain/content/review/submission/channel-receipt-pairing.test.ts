@@ -49,6 +49,19 @@ it('keeps an ambiguous receipt pending and retains sources when exact evidence p
  const withdrawal=pairOriginalChannelReceipt(scope,[withdrawalRead],[...attempts,withdrawalOperation])
  const withdrawalSource={...source,receipts:[matched,withdrawal],decisions:[decision,
   {...decision,kind:'WITHDRAWN' as const,eventRef:'WITHDRAW',effectiveAt:withdrawAt,knownAt:withdrawAt}]}
+ const rejected=pairOriginalChannelReceipt(scope,[{...exact,eventRef:'REJECT',kind:'REJECTED',operationRef:'OP-A'}],attempts)
+ const pending=pairOriginalChannelReceipt(scope,[{...first,eventRef:'PAPER'}],attempts)
+ const receipts=[matched,rejected,pending,withdrawal]
+ const laterDecision={...withdrawalSource.decisions[1]!,knownAt:late.knownAt}
+ const before=reconcileSubmissionReceiptEffects({...deadline,knownAt:withdrawAt},{...source,receipts,decisions:[decision,laterDecision]})
+ expect(before.items[0]).toMatchObject({state:'EFFECTIVE_ATTEMPT',attemptRef:'B'})
+ expect(before.receiptReview).toMatchObject([
+  {eventRef:'EVENT',status:'ADJUDICATED',obligationIds:['O'],sources:[{sourceRef:'PORTAL-COPY'}]},
+  {eventRef:'REJECT',status:'REJECTED',attemptRef:'A',operationRef:'OP-A'},
+  {eventRef:'PAPER',status:'PENDING_PAIR',attemptRef:null,objectRef:'SAME-PKG'},
+  {eventRef:'WITHDRAW',status:'PENDING_EFFECT',attemptRef:'W',withdrawalTargetRef:'B'},
+ ])
+ expect(reconcileSubmissionReceiptEffects(deadline,{...source,receipts}).receiptReview).toEqual([])
  const revoked=reconcileSubmissionReceiptEffects({...deadline,knownAt:withdrawAt},withdrawalSource)
  expect(revoked.items[0]?.state).toBe('WITHDRAWN')
  expect(revoked.evidence[1]).toMatchObject({attemptRef:'B',receiptAttemptRef:'W'})

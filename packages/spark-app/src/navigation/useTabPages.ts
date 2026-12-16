@@ -134,14 +134,15 @@ export function useTabPages(options?: UseTabPagesOptions) {
     })
   }
 
-  async function close(candidates: readonly TabPage[]): Promise<void> {
+  async function close(candidates: readonly TabPage[], retained?: TabPage): Promise<void> {
     assertClean(candidates)
     const removing = new Set(candidates.map(tab => tab.id))
     if (removing.has(activeTab.value)) {
-      const target = tabs.value.find(tab => !removing.has(tab.id))
+      const target = retained ?? tabs.value.find(tab => !removing.has(tab.id))
       if (!target) throw new Error('请先打开另一个页面再关闭当前唯一页面')
       await navigate(target.fullPath)
-      if (removing.has(activeTab.value)) throw new Error('页面导航未完成，原实例保留')
+      if (activeTab.value !== target.id || router.currentRoute.value.fullPath !== target.fullPath
+        || candidates.some(tab => !tabs.value.includes(tab))) throw new Error('页面导航未完成，原实例保留')
       // 导航等待中任一页都可能产生编辑或开始提交，先复核整组再释放第一个实例。
       assertClean(candidates)
     }
@@ -151,7 +152,11 @@ export function useTabPages(options?: UseTabPagesOptions) {
     const tab = tabs.value.find(item => item.id === id)
     if (tab?.closable) await close([tab])
   }
-  async function closeOthers(id: string): Promise<void> { await close(tabs.value.filter(tab => tab.id !== id && tab.closable)) }
+  async function closeOthers(id: string): Promise<void> {
+    const retained = tabs.value.find(tab => tab.id === id)
+    if (!retained) return
+    await close(tabs.value.filter(tab => tab.id !== id && tab.closable), retained)
+  }
   async function closeAll(): Promise<void> { await close(tabs.value.filter(tab => tab.closable)) }
   async function switchTo(id: string): Promise<void> {
     const tab = tabs.value.find(item => item.id === id)

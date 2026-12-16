@@ -84,22 +84,25 @@ function onContextMenu(e: MouseEvent, tab: TabPage) {
 
 function doCtxAction(action: 'close' | 'closeOthers' | 'closeAll') {
   ctxVisible.value = false
-  if (!ctxTarget) return
+  const target = ctxTarget
+  ctxTarget = null
+  // 同路径参数变化也会替换标签，旧菜单不能操作后一次调用。
+  if (!target || !tabs.value.includes(target)) return
   switch (action) {
     case 'close':
-      perform(() => closeTab(ctxTarget?.id ?? ''))
+      perform(() => closeTab(target.id))
       break
     case 'closeOthers':
-      perform(() => closeOthers(ctxTarget?.id ?? ''))
+      perform(() => closeOthers(target.id))
       break
     case 'closeAll':
       perform(closeAll)
       break
   }
-  ctxTarget = null
 }
 
 function hideCtxMenu() {
+  ctxTarget = null
   ctxVisible.value = false
 }
 

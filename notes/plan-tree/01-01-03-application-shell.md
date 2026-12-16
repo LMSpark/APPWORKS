@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-16 第 728 批（01-01-03-01，本地反向审核）。[应用壳关闭其他标签](../../packages/spark-app/src/navigation/useTabPages.ts#L155)先定位用户指定的保留项，目标已失效时不执行。须离开当前页时按目标完整地址导航，核对到达的实例、参数、候选标签及未保存状态后才释放。[标签栏](../../src/layout/AppTabBar.vue#L85)禁止旧菜单操作同路径换参后的标签。[包内反例](../../packages/spark-app/src/tests/tab-navigation.test.ts#L7)覆盖固定首页、目标消失、导航重定向；[实际菜单](../../tests/runtime/app/app-tab-bar.test.ts#L9)核旧菜单不能关闭替换后的调用，新菜单可保留指定页及首页。沿用十二实例草稿和提交中回归。未验实服个人入口。
+
 供给核对见[人员认证与会话](01-01-access.md#01-01-02)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [企业接入及会话](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-01)），接收复验见[应用导航](03-03-blueprint.md#03-03-02)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p07)分别留证。
 
 仅目标入口有效时才进入，目录不伪造业务应用。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

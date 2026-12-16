@@ -760,6 +760,26 @@ describe('table-and-view-page', () => {
     expect(wrapper.text()).toContain('RawView')
   })
 
+  it('rejects registration after the original database query is replaced under the same key', async () => {
+    const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
+    http.unregisteredByDb = {DB1: ['StagingOrders']}
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    await selectDatabase(wrapper)
+    await pageButton(wrapper, '注册').trigger('click')
+    await flushPromises()
+    await flushPromises()
+    const dialog = new DOMWrapper(document.body).findAll('.el-dialog').at(-1)!
+    await dialog.get('.el-table__body-wrapper tbody tr').trigger('click')
+    await flushPromises()
+    const ds = await load.mock.results[0]!.value
+    const databases = ds.getView(DATABASE_CATALOG_DB_MODEL, 'default')!
+    await databases.refresh()
+    databases.setSelectedRows([databases.rows[0]!])
+    await dialog.findAll('button').find(button => button.text() === '确认')!.trigger('click')
+    await flushPromises()
+    expect(http.requests.filter(request => request.url?.startsWith('/api/Table/registerTable/'))).toHaveLength(0)
+  })
+
   it('registers selected unregistered table through register dialog confirm', async () => {
     http.unregisteredByDb = {DB1: ['StagingOrders']}
     const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)

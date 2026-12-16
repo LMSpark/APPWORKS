@@ -10,6 +10,7 @@ import {
   DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '@/platform-adapters/resources/database/catalog/table-view'
 import {
+  assertRegistrationSource,
   databaseCatalogDbSelectedId,
   databaseCatalogQueryUnregisteredTableNames,
 } from '@/platform-adapters/resources/database/catalog/table/view-ops'
@@ -88,6 +89,7 @@ export function useTableAndViewRegister(options: TableAndViewRegisterOptions) {
       const viewKey = DATABASE_UNREGISTERED_VIEW_NAMES_TABLE
       const listView = ds.getView(type === 'table' ? tableKey : viewKey, 'default')
       if (!listView) throw new Error('未注册列表视图缺失')
+      assertRegistrationSource(listView)
       const selected = listView.selectedRows
       const names = selected.map(row => {
         const name = row['name']

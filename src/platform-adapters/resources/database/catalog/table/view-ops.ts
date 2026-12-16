@@ -8,6 +8,7 @@ import {
   DATABASE_CATALOG_DB_MODEL,
   DATABASE_CATALOG_TABLE_MODEL,
   DATABASE_UNREGISTERED_TABLE_NAMES_TABLE,
+  type DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
 import {row, singleSelectedStringId} from '../../database-shared'
 
@@ -169,12 +170,50 @@ export async function databaseCatalogTableSaveEdit(
 }
 
 export async function databaseCatalogQueryUnregisteredTableNames(dataSet: DataSet, dbId: string): Promise<readonly string[]> {
+  return queryRegistrationNames(dataSet, dbId, DATABASE_UNREGISTERED_TABLE_NAMES_TABLE)
+}
+
+/** 名单仅供原数据库查询内的登记使用，刷新失败后旧名单不能继续提交。 */
+const registrationSources = new WeakMap<DataView, () => void>()
+
+export function assertRegistrationSource(view: DataView): void {
+  const check = registrationSources.get(view)
+  if (!check) throw new Error('请刷新未登记名单')
+  check()
+}
+
+type RegistrationTable = typeof DATABASE_UNREGISTERED_TABLE_NAMES_TABLE | typeof DATABASE_UNREGISTERED_VIEW_NAMES_TABLE
+
+export async function queryRegistrationNames(dataSet: DataSet, dbId: string, table: RegistrationTable): Promise<readonly string[]> {
+  const databases = requireDatabaseCatalogDbViewForTable(dataSet)
+  const id = dbId.trim()
+  const checkDatabase = databases.captureReadResult()
+  const assertTarget = () => {
+    checkDatabase()
+    if (!id || databaseCatalogDbSelectedId(databases) !== id || requireDatabaseCatalogDbViewForTable(dataSet) !== databases) {
+      throw new Error('数据库选择已变化，请刷新未登记名单')
+    }
+  }
+  assertTarget()
   const inputRow = dataSet.getTable(DATABASE_CATALOG_COMMAND_INPUT_TABLE)?.rows[0]
   if (!inputRow) throw new Error('目录命令输入未就绪')
-  inputRow['dbId'] = dbId.trim()
-  const view = dataSet.getView(DATABASE_UNREGISTERED_TABLE_NAMES_TABLE, 'default')
-  if (!view) throw new Error('未登记表查询视图缺失')
-  await view.refresh()
+  const view = dataSet.getView(table, 'default')
+  if (!view) throw new Error('未登记名单查询视图缺失')
+  registrationSources.delete(view)
+  inputRow['dbId'] = id
+  const result = await view.requestRefresh({defer: false})
+  assertTarget()
   if (view.loadingError) throw view.loadingError
-  return view.rows.map(item => scalar(item['name'])).filter(Boolean)
+  if (!result.success || result.refreshStatus !== 'read') throw new Error('未登记名单查询未完成，请刷新')
+  const checkList = view.captureReadResult()
+  const names = view.rows.map(item => {
+    const name = item['name']
+    if (typeof name !== 'string' || name.length === 0 || name.trim() !== name) throw new Error('未登记名单名称无效')
+    return name
+  })
+  registrationSources.set(view, () => {
+    assertTarget()
+    checkList()
+  })
+  return names
 }

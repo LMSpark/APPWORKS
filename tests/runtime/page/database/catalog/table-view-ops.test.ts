@@ -1054,3 +1054,16 @@ it.each(['database','table','fields','before','after','concurrent'] as const)('k
   expect.soft(tables.getSelectedValues()).toEqual([mode==='after'||mode==='before'?'T3':'T1'])
   expect(http.requests.filter(item=>item.url?.startsWith('/api/Table/SyncMetaData/'))).toHaveLength(mode==='after'?1:0)
 })
+
+it.each([databaseCatalogQueryUnregisteredTableNames, databaseCatalogQueryUnregisteredViewNames])(
+  'rejects unregistered names outside the selected database (%s)', async query => {
+    const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    sets.push(ds)
+    const databases = requireDatabaseCatalogDbViewForTable(ds)
+    databases.setSelectedRows([databases.rows[0]!])
+    await expect(query(ds, 'DB2')).rejects.toThrow('数据库')
+    const pending = query(ds, 'DB1')
+    databases.clearSelectedRows()
+    await expect(pending).rejects.toThrow('数据库')
+  },
+)

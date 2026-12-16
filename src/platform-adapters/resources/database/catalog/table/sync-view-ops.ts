@@ -4,7 +4,6 @@
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {
-  DATABASE_CATALOG_COMMAND_INPUT_TABLE,
   DATABASE_CATALOG_DB_MODEL,
   DATABASE_CATALOG_FIELD_MODEL,
   DATABASE_CATALOG_FIELD_TABLE_VIEW,
@@ -12,6 +11,7 @@ import {
   DATABASE_TABLE_SYNC_META_TABLE,
   DATABASE_UNREGISTERED_VIEW_NAMES_TABLE,
 } from '../table-view'
+import {queryRegistrationNames} from './view-ops'
 import {scalar, singleSelectedStringId} from '../../database-shared'
 
 export function requireDatabaseTableSyncMetaView(dataSet: DataSet): DataView {
@@ -21,14 +21,7 @@ export function requireDatabaseTableSyncMetaView(dataSet: DataSet): DataView {
 }
 
 export async function databaseCatalogQueryUnregisteredViewNames(dataSet: DataSet, dbId: string): Promise<readonly string[]> {
-  const inputRow = dataSet.getTable(DATABASE_CATALOG_COMMAND_INPUT_TABLE)?.rows[0]
-  if (!inputRow) throw new Error('目录命令输入未就绪')
-  inputRow['dbId'] = dbId.trim()
-  const view = dataSet.getView(DATABASE_UNREGISTERED_VIEW_NAMES_TABLE, 'default')
-  if (!view) throw new Error('未登记视图查询视图缺失')
-  await view.refresh()
-  if (view.loadingError) throw view.loadingError
-  return view.rows.map(row => scalar(row['name'])).filter(Boolean)
+  return queryRegistrationNames(dataSet, dbId, DATABASE_UNREGISTERED_VIEW_NAMES_TABLE)
 }
 
 async function commitSync(dataSet: DataSet, syncView: DataView, id: string): Promise<void> {

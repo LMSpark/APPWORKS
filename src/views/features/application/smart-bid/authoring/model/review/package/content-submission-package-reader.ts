@@ -4,7 +4,8 @@
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
+import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../../content-revision-reader'
 import type {readFrozenDeliveryZipPackageMembers} from './content-package-review'
 import type {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
@@ -20,7 +21,7 @@ const error='SUBMISSION_ORIGINAL_PACKAGE_SCOPE'
 function valid(view:DataView){
  return view.dataTable?.modelBinding?.modelName==='SubmissionPackage'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  scopeFields.every(([field,ParamName])=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
+  matchesOriginalRegistrationScope(view,scopeFields)
 }
 
 /** 按原装封请求找唯一登记；空查保留未知。 */
@@ -32,16 +33,19 @@ export async function readPackingRegistrationIdentity(host:ContentRevisionReadHo
  const view=runtime.resolveView(key),context={projectId,packingRequestRef,format}
  const isRequestView=(target:DataView)=>target.dataTable?.modelBinding?.modelName==='SubmissionPackage'&&
   target.commitMode==='staged'&&target.queryConfig.autoQuery===false&&
-  (target.queryConfig.cacheType===undefined||target.queryConfig.cacheType==='none')&&Object.keys(context).every(field=>
-   hasContentScopeCondition(target,field,{Type:'GetInputParam',ParamName:field}))
+  (target.queryConfig.cacheType===undefined||target.queryConfig.cacheType==='none')&&
+  matchesOriginalRegistrationScope(target,Object.keys(context).map(field=>[field,field]))
  if(!view||!isRequestView(view)||view.hasEditingChanges())throw Error('SUBMISSION_ORIGINAL_PACKAGE_VIEW')
+ assertRegistrationViewRefreshable(view,'SUBMISSION_ORIGINAL_PACKAGE_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(key)!==view||!isRequestView(view)||view.loadingError||view.hasEditingChanges()||
+  if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId||
+   runtime.resolveView(key)!==view||!isRequestView(view)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('SUBMISSION_ORIGINAL_PACKAGE_STALE')
  }
- await view.refresh()
+ const refreshed=await view.requestRefresh({defer:false})
+ if(!refreshed.success||refreshed.refreshStatus!=='read')throw Error('SUBMISSION_ORIGINAL_PACKAGE_STALE')
  assertScope()
  if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('SUBMISSION_ORIGINAL_PACKAGE_NOT_UNIQUE')
@@ -108,13 +112,16 @@ export async function readRegisteredSubmissionZipSource(host:ContentRevisionRead
  const key=buildDataViewKey('SubmissionPackage','originalPackedZip',scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('SUBMISSION_ORIGINAL_PACKAGE_VIEW')
  const context={projectId,packageId,packingRequestRef}
+ assertRegistrationViewRefreshable(view,'SUBMISSION_ORIGINAL_PACKAGE_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
+  if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId||
+   runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('SUBMISSION_ORIGINAL_PACKAGE_STALE')
  }
- await view.refresh()
+ const refreshed=await view.requestRefresh({defer:false})
+ if(!refreshed.success||refreshed.refreshStatus!=='read')throw Error('SUBMISSION_ORIGINAL_PACKAGE_STALE')
  assertScope()
  if(!hasCompleteSingleContentResult(view))throw Error('SUBMISSION_ORIGINAL_PACKAGE_NOT_UNIQUE')
  const row=view.rows[0]

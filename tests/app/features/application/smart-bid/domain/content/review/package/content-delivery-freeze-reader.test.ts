@@ -1,4 +1,6 @@
 import {expect,it,vi} from 'vitest'
+import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
+import type {SmartBidPageActionSubmit} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-action-source'
 import {DataSet} from '@spark-appworks/spark-data'
 import {BlobWriter,TextReader,ZipWriter} from '@zip.js/zip.js'
 import {createHash} from 'node:crypto'
@@ -203,7 +205,17 @@ it('preserves unknown on a complete empty original read and requires readable te
   expect(openOriginal).toHaveBeenCalledTimes(2)
   await expect(verifyRegisteredPackingCandidate(host,registered,{candidate:latest.candidate,openAuthorized}))
    .rejects.toThrow('SUBMISSION_ORIGINAL_PACKAGE_HASH')
-  const submitAction=vi.fn(async()=>({receiptRef:'REGISTERED'}))
+  registrationMode='FOUND'
+  for(const target of [packageRequestView,packageView]){
+   target.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+   const refresh=vi.spyOn(target,'requestRefresh')
+   await expect.soft(registeredPage.invoke('content.submission.preparePacking',{selectionRef:'PACK'},signal))
+    .rejects.toThrow('SUBMISSION_ORIGINAL_PACKAGE_VIEW')
+   expect.soft(refresh).not.toHaveBeenCalled()
+   refresh.mockRestore()
+   target.filterExpression=undefined
+  }
+  const submitAction=vi.fn<SmartBidPageActionSubmit>(async()=>({receiptRef:'REGISTERED'}))
   const runtime={...host.runtime,generation:1,isLoaded:true,destroyed:false}
   const operations=createContentSubmissionScriptHost(runtime,host,{
    submitAction,
@@ -222,7 +234,15 @@ it('preserves unknown on a complete empty original read and requires readable te
    expect.soft(submitAction).not.toHaveBeenCalled()
    input.selectionRef=selectionRef
    const result=await invoke()
-   expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId,requestKey:'Q'}),signal)
+   const requestKey=operationId==='49'?selectionRef:'Q'
+   expect.soft(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId,requestKey}),signal)
+   if(operationId==='49'){
+    const command=createSmartBidCommand(submitAction.mock.calls[0]?.[0],{
+     registrationId:'SmartBidOperationModule',businessInstanceId:'P',runtimeInstanceId:'INSTANCE',
+    })
+    expect(command.inputs).toEqual({selectionRef:'PACK'})
+    expect(command.requestKey).not.toBe(request.requestKey)
+   }
    runtime.generation++
    expect.soft(result.assertCurrent).toThrow('SUBMISSION_PAGE_STALE')
   }

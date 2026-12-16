@@ -222,8 +222,8 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
     const prepared=await prepareRegisteredDeliveryZipPackage({...host,assertCurrent:assertSelection},
      selected.request,selected.options)
     if(prepared.status!=='PREPARED')return prepared
-    return submit(prepared,{operationId:'49',requestKey,prompt:'封装递交文件',
-     inputs:{record:prepared.candidate,requestDigest}},()=>{
+    return submit(prepared,{operationId:'49',requestKey:selectionRef,prompt:'封装递交文件',
+     inputs:{selectionRef}},()=>{
      selected.assertCurrent()
      if(selected.selectionRef!==selectionRef||selected.request.requestKey!==requestKey||
       selected.request.requestDigest!==requestDigest)throw Error('SUBMISSION_PAGE_PACKING_SCOPE')

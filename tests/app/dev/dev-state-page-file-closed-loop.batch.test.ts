@@ -486,3 +486,19 @@ function reviewTarget(mode: string) {
   const inputs = {OTHER:{limit:0,editable:false,title:'',owner:null,note:'内部工单内容'}}
   return mode === 'stable' ? `${base}&scenarioInputs=${encodeURIComponent(JSON.stringify(inputs))}` : base
 }
+
+it('保留待识别节点但只向隐藏工单任务交付同一工具',async()=>{
+  const draft = {...node('draft','未识别','cfg:demo','APP-A'),kind:'unknown' as const}
+  const hidden = node('real','隐藏工单','cfg:demo','APP-A')
+  hidden.navigation = {...hidden.navigation!,publishInMenu:false}
+  const root = blueprintRoot([draft,hidden],'APP-A')
+  mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+  const scope = effectScope(), state = scope.run(()=>useDevState())!
+  try {
+    await state.openEditingProject({projectId:'APP-A'},{force:true})
+    state.project.replaceBlueprintTree(root,{selectedNodeId:'draft'})
+    expect(state.selectedNode.value?.kind).toBe('unknown')
+    expect(state.pageList.value.map(item=>item.nodeId)).toEqual(['real'])
+    expect(state.project.getActivePage()).toBeFalsy()
+  } finally {scope.stop()}
+})

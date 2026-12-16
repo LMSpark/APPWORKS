@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 806 批（03-03-03-02-01，本地）。[待识别节点](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L26)保留草稿和下级任务，不按残留地址生成页面交付项。[配置、旧页面路径及 Vue 地址](../../packages/spark-project-model/src/tests/project-model.test.ts#L65)均不占用页面身份。[工作台](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L490)仍可选中草稿，同工具隐藏工单保持可设计。[工具目录](../../tests/runtime/data-space/view-design/project-tool-resource.test.ts#L137)只收正式子页版本，不混入未知父节点的版本。未验证真实保存重开、运行授权或已开实例卸载。
+
 2026-12-16 第 610 批（03-03-03-02-04，本地）。[捕获调用](../../packages/spark-project-model/src/page/runtime-call.ts#L18)时页面须已装载且仍有效，[首次装载和重载期间](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L581)提前捕获的调用在装载完成后仍无效。[两个同名页面](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-guide-reader.test.ts#L141)同时读取已声明的动作指南。原实例关闭、重载或中止后拒绝迟到结果，另一实例仍取得自己的指南，未声明动作不返回。工具结果由夹具提供，未证明实服业务引用的权限与版本。
 
 2026-12-16 第 609 批（03-03-03-02-03，本地）。[准备主视图前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L218)记录[本次已装配的各视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L313)中节点声明键的存在性和值，准备后逐项核对，不额外加载可选空间。[同表第二视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L337)改写固定 false、默认 0、显式 null、补入缺失参数或注入页面专用参数均在首次查询前停止并释放实例。正常追加过滤条件保留原值，主视图和选项视图分别查询。仅核同步准备阶段，未验实服。

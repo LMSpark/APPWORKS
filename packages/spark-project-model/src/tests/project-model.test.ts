@@ -61,3 +61,17 @@ describe('ProjectBlueprint', () => {
   it('uses only three tool files',()=>{expect(ProjectBlueprintApi.PAGE_TOOL_FILE_NAMES).toEqual(['rule.json','script.js','style.css']);const tool=createWorkspace().project.openPageDesign('orders');expect(tool).not.toHaveProperty('dataSet');expect(tool).not.toHaveProperty('toNodeData')})
 })
 function node(id:string):ProjectBlueprintTreeNodeData { return {nodeId:id,parentNodeId:'homepage_root',projectId:'crm',kind:'page',capability:{name:id,description:'需求'},navigation:{title:id,target:`cfg:${id}`,order:0,publishInMenu:true,showChildren:true,beginGroup:false},source:{}} }
+
+it.each(['cfg:orders','/__page/orders','vue:orders'])('keeps unresolved %s out of page discovery',async target=>{
+  const {buildProjectPageSummaries,resolveProjectPageSurface}=await import('../blueprint/project-blueprint-tree')
+  const draft=node('draft'), hidden=node('orders')
+  draft.kind='unknown'
+  draft.navigation={...draft.navigation!,target}
+  hidden.navigation={...hidden.navigation!,publishInMenu:false}
+  draft.children=[hidden]
+  hidden.parentNodeId=draft.nodeId
+  expect(resolveProjectPageSurface(draft)).toBe('none')
+  expect(ProjectBlueprintApi.resolvePageNodePageId(draft)).toBe('')
+  expect(ProjectBlueprintApi.findPageNodeByPageId([draft],'orders')).toBe(hidden)
+  expect(buildProjectPageSummaries([draft]).map(item=>item.nodeId)).toEqual(['orders'])
+})

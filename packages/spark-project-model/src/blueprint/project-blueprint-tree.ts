@@ -23,7 +23,7 @@ export function parseConfigToolPageId(target: string | undefined | null): string
 }
 export function isConfigNodeKind(kind: RuntimeNavigationItemKind | undefined | null): boolean { return kind === 'page' }
 export function resolveProjectPageSurface(node: ProjectBlueprintTreeNodeData): ProjectPageSurface {
-  const kind = projectNodeDeliveryKind(node)
+  const kind = node.kind === 'unknown' ? undefined : projectNodeDeliveryKind(node)
   return kind === 'page' ? 'config-files' : kind === 'system-page' ? 'system-page' : kind === 'link' ? 'link' : 'none'
 }
 export function isConfigFilesPageSurface(surface: ProjectPageSurface): boolean { return surface === 'config-files' }
@@ -47,11 +47,11 @@ export function findNodeLocation(nodes: readonly ProjectBlueprintTreeNodeData[],
   return null
 }
 export function resolvePageNodePageId(node: ProjectBlueprintTreeNodeData | null | undefined): string {
-  if (!node || projectNodeDeliveryKind(node) !== 'page') return ''
+  if (!node || resolveProjectPageSurface(node) !== 'config-files') return ''
   const target = node.navigation?.target
   return target?.startsWith('cfg:') === true ? parseConfigToolPageId(target) : target?.startsWith('/__page/') === true ? normalizePageIdFromPath(target.slice('/__page/'.length)) : ''
 }
-export function resolveNavPageSummaryId(node: ProjectBlueprintTreeNodeData): string { return resolvePageNodePageId(node) || (projectNodeDeliveryKind(node) === 'system-page' ? normalizePageIdFromPath(node.navigation?.target) : '') }
+export function resolveNavPageSummaryId(node: ProjectBlueprintTreeNodeData): string { return resolvePageNodePageId(node) || (resolveProjectPageSurface(node) === 'system-page' ? normalizePageIdFromPath(node.navigation?.target) : '') }
 export function findPageNodeByPageId(nodes: readonly ProjectBlueprintTreeNodeData[], pageId: string): ProjectBlueprintTreeNodeData | null {
   for (const node of nodes) { if (resolvePageNodePageId(node) === pageId) return node; const found = findPageNodeByPageId(node.children ?? [], pageId); if (found) return found }
   return null

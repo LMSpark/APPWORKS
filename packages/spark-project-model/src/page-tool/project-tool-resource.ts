@@ -6,8 +6,8 @@
  */
 import type {BindReadonlyCommandQueryOptions, DataColumn, DataRow, DataView} from '@spark-appworks/spark-data'
 import type {ProjectWorkspace} from '../project/project-workspace'
-import {projectNodeDeliveryKind, type ProjectBlueprintTreeData} from '../blueprint/project-blueprint-node'
-import {resolvePageNodePageId} from '../blueprint/project-blueprint-tree'
+import type {ProjectBlueprintTreeData} from '../blueprint/project-blueprint-node'
+import {resolvePageNodePageId, resolveProjectPageSurface} from '../blueprint/project-blueprint-tree'
 
 
 /** 本次注入的已加载蓝图视图树（含编辑覆盖）的只读工具投影；不证明后台工具或发布依赖全集。工具文件是独立 FileResource。 */
@@ -69,7 +69,7 @@ export class ProjectToolResource {
     const visit = (node: (typeof root.children)[number]): void => {
       if (node.projectId !== this.#projectId) throw new Error('PROJECT_TOOL_IDENTITY: 蓝图树不属于本次应用')
       const id = resolvePageNodePageId(node)
-      if (projectNodeDeliveryKind(node) === 'page' && !id) throw new Error(`蓝图工具 ${node.nodeId} 缺少可解析的正式文件身份`)
+      if (resolveProjectPageSurface(node) === 'config-files' && !id) throw new Error(`蓝图工具 ${node.nodeId} 缺少可解析的正式文件身份`)
       if (id) {
         const versions = ids.get(id) ?? new Set<string>(), version = node.source['VersionId']
         if (typeof version === 'string' && version.trim()) versions.add(version)

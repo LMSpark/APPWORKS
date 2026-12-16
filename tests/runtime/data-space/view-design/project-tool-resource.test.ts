@@ -133,3 +133,14 @@ describe('ProjectToolResource catalog projection', () => {
     expect(f.workspace).not.toHaveProperty('unconfirmedPageFiles')
   })
 })
+
+it('excludes an unresolved parent pointer while retaining its hidden child tool',async()=>{
+  const navigation = {target:'cfg:ONE',title:'工单',order:0,publishInMenu:false,showChildren:true,beginGroup:false}
+  const f = fixture(()=>({nodeId:'ROOT',parentNodeId:'',projectId:'APP',kind:'module',capability:{name:'App'},source:{},children:[
+    {nodeId:'DRAFT',parentNodeId:'ROOT',projectId:'APP',kind:'unknown',capability:{name:'待识别'},source:{VersionId:'draft'},navigation,children:[
+      {nodeId:'ONE',parentNodeId:'DRAFT',projectId:'APP',kind:'page',capability:{name:'工单'},source:{VersionId:'v1'},navigation,children:[]},
+    ]},
+  ]}))
+  await f.catalog.loadFromServer()
+  expect(f.catalog.rows).toMatchObject([{pageId:'ONE',versions:['v1']}])
+})

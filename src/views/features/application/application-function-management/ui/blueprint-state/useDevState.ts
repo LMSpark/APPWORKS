@@ -490,7 +490,7 @@ export function useDevState() {
 
   function syncActivePageContextByPath(path: string): void {
     const pageId = normalizePageIdFromPath(path)
-    if (pageId && selectedNode.value && isConfigNodeKind(ProjectBlueprintDomain.projectNodeDeliveryKind(selectedNode.value))) {
+    if (pageId && selectedNode.value && selectedNode.value.kind !== 'unknown' && isConfigNodeKind(ProjectBlueprintDomain.projectNodeDeliveryKind(selectedNode.value))) {
       setActivePageContext(pageId, activePageId.value !== pageId)
       return
     }

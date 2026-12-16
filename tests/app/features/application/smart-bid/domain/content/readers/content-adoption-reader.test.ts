@@ -1,4 +1,7 @@
 import {expect,it,vi} from 'vitest'
+import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
+import {hashContentNode} from '@/views/features/application/smart-bid/domain/content-node-hash'
+import {createCandidateReadFixture} from '../../../../../../../support/fixtures/smart-bid/content-candidate-fixture'
 import {DataSet} from '@spark-appworks/spark-data'
 import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {hashRevisionContentRoot} from '@/views/features/application/smart-bid/domain/content/hashes/revision-content-root'
@@ -67,9 +70,9 @@ it('rejects a different original merge even when its adoption and commit referen
   expect(f.revisionQuery).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
-function fixture(options:{count?:number;requestDigest?:string;withRoot?:boolean;registeredRoot?:string;commitCheckRef?:string}={}){
+function fixture(options:{count?:number;requestDigest?:string;withRoot?:boolean;registeredRoot?:string;commitCheckRef?:string;members?:Array<{nodeId:string;nodeHash:string;payload:typeof document}>}={}){
  const manifest={hashContract:'spark-bid.revision-snapshot/1',projectId:'P',stageRef:{id:'ST'},baselineId:'B',
-  templateRefs:[],nodes:[],requirementPins:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
+  templateRefs:[],nodes:options.members?.map(({nodeId,nodeHash})=>({nodeId,nodeHash}))??[],requirementPins:[],responseAssignments:[],responses:[],qualificationReviews:[],sensitiveRefs:[]}
  const hash=hashRevisionSnapshot(manifest)
  const baseline={id:'B',projectId:'P',stageRef:manifest.stageRef,factVersions:[]}
  const root=options.withRoot?hashRevisionContentRoot({manifest,baseline}):null
@@ -88,6 +91,13 @@ function fixture(options:{count?:number;requestDigest?:string;withRoot?:boolean;
   RevisionSnapshot:{modelBinding:{modelId:'SM',modelName:'RevisionSnapshot'},columns:['id','projectId','snapshotHash','manifest'].map(name=>({name,isPrimaryKey:name==='id'})),
    views:{default:{},selectedAdoptionSnapshot:{commitMode:'staged',scopeFilter:{logic:'and',filters:['projectId','snapshotHash'].map(field=>({
     field,operator:'eq',value:{Type:'GetInputParam',ParamName:field}}))}}}},
+  ContentNodeVersion:{modelBinding:{modelId:'NM',modelName:'ContentNodeVersion'},
+   columns:['id','projectId','nodeId','nodeHash','payload'].map(name=>({name,isPrimaryKey:name==='id'})),
+   views:{default:{},adoptionSnapshotMembers:{commitMode:'staged',queryConfig:{allPages:true,pagination:'paged'},
+    scopeFilter:{logic:'and',filters:[
+     {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
+     {field:'nodeHash',operator:'in',value:{Type:'GetInputParam',ParamName:'nodeHashes'}},
+    ]}}}},
   Baseline:{modelBinding:{modelId:'BM',modelName:'Baseline'},columns:Object.keys(baseline).map(name=>({name,isPrimaryKey:name==='id'})),
    views:{default:{},selectedBaseline:{commitMode:'staged',scopeFilter:{logic:'and',filters:[
     {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
@@ -120,9 +130,17 @@ function fixture(options:{count?:number;requestDigest?:string;withRoot?:boolean;
    {...baseline,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}},
   ]}}})}))
  baselineView.bindQueryExecutor({executeQuery:baselineQuery,save})
+ const nodes=ds.getView('ContentNodeVersion','adoptionSnapshotMembers')!
+ const nodeTable=new DataSpaceQueryTable({scenarioId:'S',metaName:'ContentNodeVersion'})
+ nodes.bindQueryExecutor({save,executeQuery:async()=>new DataSpaceQueryContext({
+  identity:nodeTable.identity,scope:'q',readScope:()=> 'q',snapshot:nodeTable.applyResult({Result:{primaryKeyField:'id',
+   data:{Count:options.members?.length??0,Items:options.members?.map(item=>({...item,id:item.nodeId,projectId:'P',
+    lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))??[]}}}),
+ })})
  const host={scenarioId:'S',projectId:'P',assertCurrent:()=>{},runtime:{resolveView:(key:string)=>
   key==='S@ContentAdoption@selectedAdoption'?view:key==='S@ContentRevision@selectedAdoptionRevision'?revision:
-   key==='S@RevisionSnapshot@selectedAdoptionSnapshot'?snapshot:key==='S@Baseline@selectedBaseline'?baselineView:undefined}}
+   key==='S@RevisionSnapshot@selectedAdoptionSnapshot'?snapshot:key==='S@Baseline@selectedBaseline'?baselineView:
+   key==='S@ContentNodeVersion@adoptionSnapshotMembers'?nodes:undefined}}
  return {host,view,ds,query,revision,revisionQuery,snapshotQuery,baselineView,baselineQuery,root,save}
 }
 it('keeps the recovered snapshot visible when its registered root contradicts the recomputation',async()=>{
@@ -180,4 +198,49 @@ it('distinguishes a complete empty result from a mismatched request or incomplet
   await expect(readContentAdoption(wrong.host,request)).rejects.toThrow('CONTENT_ADOPTION_REQUEST_MISMATCH')
   await expect(readContentAdoption(multiple.host,request)).rejects.toThrow('CONTENT_ADOPTION_NOT_UNIQUE')
  }finally{empty.ds.destroy();wrong.ds.destroy();multiple.ds.destroy()}
+})
+
+const document={nodeId:'D',parentId:'P',index:0,type:'document',class:[],value:'',data:{}}
+it.each(['REVIEW','FORMAL'] as const)('page 12 submits only the verified %s manufacturing request',async purpose=>{
+ const f=purpose==='REVIEW'?await createCandidateReadFixture('populated',{computeRoot:true}):
+  fixture({withRoot:true,commitCheckRef:'CHECK',members:await Promise.all([
+   {...document,nodeId:'C',parentId:'D',type:'chapter'},document,
+   {...document,nodeId:'H',parentId:'C',type:'heading',value:'报价'},
+  ].map(async payload=>({nodeId:payload.nodeId,nodeHash:await hashContentNode(payload),payload})))})
+ try{
+  const unused=async()=>{throw Error('UNEXPECTED_READ')}
+  const submitAction=vi.fn(async()=>({receiptRef:'ACK'}))
+  const original={...request,projectId:'P'}
+  const revisionId=purpose==='REVIEW'?'C':'R'
+  const production={projectId:'P',documentId:'D',revisionId,baselineId:'B',requestKey:'MAKE',
+   toolVersionRef:'TOOL',outputOptions:{format:'PDF'}}
+  const readEvidence:Parameters<typeof prepareAdoptedProduction>[2]['readEvidence']=async version=>({
+   ...version,templateVersionRef:'T',ruleVersionRef:'RULE',factRefs:['F1'],formRequired:false,
+   formVersionRef:null,requiredAttachmentRefs:[],attachmentRefs:[],
+  })
+  let active=true
+  const shared={selectionRef:'SELECT',request:production,assertCurrent:()=>{if(!active)throw Error('SELECTION_CHANGED')},
+   readEvidence}
+  const page=createContentReviewScriptHost({...f.host.runtime,generation:1,isLoaded:true,destroyed:false},f.host,{
+   readSelection:unused,readField:unused,readDecision:unused,readCompleted:unused,openFile:unused,submitAction,
+   readProductionInstruction:async()=>purpose==='REVIEW'?{...shared,purpose,selection:{candidateRevisionId:'C',expectedHead:null}}:
+    {...shared,purpose,adoption:[original,{...original,effect:'COMMITTED',resultEvidenceRef:'RESULT'},
+     {...original,kind:'COMMITTED',resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}]},
+  })
+  const command=purpose==='REVIEW'?'content.review.submitReviewProduction':'content.review.submitFormalProduction'
+  const signal=new AbortController().signal
+  const input={selectionRef:'SELECT'}
+  await expect(page.invoke(command,{...input,revisionId},signal)).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  await expect(page.invoke(purpose==='REVIEW'?'content.review.submitFormalProduction':'content.review.submitReviewProduction',
+   input,signal)).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  const pending=page.invoke(command,input,signal)
+  active=false
+  await expect(pending).rejects.toThrow('SELECTION_CHANGED')
+  active=true
+  expect(submitAction).not.toHaveBeenCalled()
+  await expect(page.invoke(command,input,signal)).resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'ACK'}})
+  expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'40',requestKey:'MAKE',
+   inputs:expect.objectContaining({purpose,revisionId,documentId:'D',factRefs:['F1'],inputDigest:expect.stringMatching(/^[a-f0-9]{64}$/u)})}),signal)
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
 })

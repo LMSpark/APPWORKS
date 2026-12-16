@@ -12,6 +12,8 @@ import {readContentReviewWorkspace} from '../../model/review/content-review-work
 import {readPlatformFieldObservation} from '../../model/review/content-platform-field-review'
 import {compareApprovedFileAnswer,readRegisteredFileAnswer,verifyOriginalFormFileAnswer} from '../../model/review/content-file-answer-reader'
 import {readPaperRegistration,readRegisteredPaperAnswer} from '../../model/review/content-paper-answer-reader'
+import {prepareAdoptedProduction} from '../../model/adoption/adopted-production-reader'
+import {prepareCandidateProduction} from '../../model/review/production/candidate-production-reader'
 import {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 import {readCompletedProductionFiles} from '../../model/review/content-produced-file-review'
 import {readOriginalExportRegistration,readOriginalSignedRegistration} from '../../model/review/production/production-registration-reader'
@@ -25,6 +27,12 @@ type Review=Parameters<typeof readContentReviewWorkspace>
 /** 平台实填观察和原批准依据的读取合同。 */
 type Observation=Parameters<typeof readPlatformFieldObservation>
 type FormVerification=Parameters<typeof verifyOriginalFormFileAnswer>
+type FormalProduction=Parameters<typeof prepareAdoptedProduction>
+/** 制作指令来自正式选件。供审取候选，正式取原采用及提交证明，页面不能指定版本。 */
+type ProductionInstruction=Readonly<{
+ selectionRef:string;request:FormalProduction[1];assertCurrent:()=>void;readEvidence:FormalProduction[2]['readEvidence']
+}>&(Readonly<{purpose:'REVIEW';selection:Parameters<typeof prepareCandidateProduction>[1]['selection']}>|
+ Readonly<{purpose:'FORMAL';adoption:FormalProduction[2]['adoption']}>)
 type ProductionRecovery=Parameters<typeof recoverProductionRequest>
 type SignedRegistration=Parameters<typeof prepareSignedOutputRegistration>
 type PaperRegistration=Parameters<typeof preparePaperOutputRegistration>
@@ -34,6 +42,7 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
  runtime:Runtime,scope:Omit<Review[0],'runtime'>,sources:Review[2]&Readonly<{
   assertCurrent?:()=>void
   readSelection:(selectionRef:string,signal:AbortSignal)=>Promise<Review[1]&Readonly<{selectionRef:string}>>
+  readProductionInstruction?:(selectionRef:string,signal:AbortSignal)=>Promise<ProductionInstruction>
   readProductionSelection?:(selectionRef:string,signal:AbortSignal)=>Promise<Readonly<{
    selectionRef:string;request:ProductionRecovery[0];source:ProductionRecovery[1]
   }>>
@@ -132,6 +141,31 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     if(selection.selectionRef!==selectionRef||selection.prepared.record.projectId!==scope.projectId)
      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
     return readOriginalExportRegistration({...scope,runtime,assertCurrent},selection.prepared)
+   }
+   if(name==='content.review.submitReviewProduction'||name==='content.review.submitFormalProduction'){
+    const {readProductionInstruction,submitAction}=sources
+    const purpose=name==='content.review.submitReviewProduction'?'REVIEW':'FORMAL'
+    const {projectId,scenarioId}=scope
+    const error='CONTENT_REVIEW_PAGE_SELECTION_SCOPE'
+    if(Object.keys(input).length!==1||!readProductionInstruction||!submitAction)throw Error(error)
+    const instruction=await readProductionInstruction(selectionRef,signal)
+    const assertInstruction=()=>{
+     assertCurrent()
+     instruction.assertCurrent()
+     if(instruction.selectionRef!==selectionRef||instruction.purpose!==purpose||instruction.request.projectId!==projectId||
+      scope.projectId!==projectId||scope.scenarioId!==scenarioId||sources.readProductionInstruction!==readProductionInstruction||
+      sources.submitAction!==submitAction)throw Error(error)
+    }
+    assertInstruction()
+    const host={runtime,projectId,scenarioId,assertCurrent:assertInstruction}
+    const prepared=instruction.purpose==='REVIEW'
+     ?await prepareCandidateProduction(host,instruction,instruction.readEvidence)
+     :await prepareAdoptedProduction(host,instruction.request,instruction)
+    prepared.assertCurrent()
+    assertInstruction()
+    const receipt=await submitAction({operationId:'40',requestKey:prepared.request.requestKey,
+     prompt:'生成待核件',inputs:prepared.request},signal)
+    return Object.freeze({state:'SUBMITTED' as const,request:prepared.request,receipt,assertCurrent:prepared.assertCurrent})
    }
    if(name==='content.review.recoverProduction'&&sources.readProductionSelection){
     const selection=await sources.readProductionSelection(selectionRef,signal)

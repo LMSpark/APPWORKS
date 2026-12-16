@@ -20,7 +20,7 @@ import type {AiAgentTurnCallbacks} from '@spark-appworks/spark-ai/agent'
 import * as page19Target from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-target'
 import * as page19ActionSource from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-action-source'
 import {prepareConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision'
-
+import {buildApplicationPath,buildConfigPageNavigationPath} from '@/platform-adapters/application-access/application-scope'
 const app = 'D8490EC99436A8B9AFDE205BE3153802'
 const state=vi.hoisted(()=>({script:'',sent:false,mode:'',forwarded:vi.fn()}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
@@ -361,15 +361,15 @@ const ordinaryPublishedTools=[
  ['smart-bid-configuration-page19','configuration/page19'],
 ] as const
 
-it.each(ordinaryPublishedTools)('opens the ordinary published menu for %s with the blueprint scenario',async(pageId,directory)=>{
+it.each(ordinaryPublishedTools.flatMap(([pageId,directory])=>[false,true].map(generated=>({pageId,directory,generated}))))('opens the ordinary published menu for $pageId generated=$generated',async({pageId,directory,generated})=>{
  const scenarioId='D3BBA1F0780056C837AC35E9825CAD5A',nodeId='AUTHORIZED-NODE'
  const tool={projectId:applicationId,pageId}
  const path=`/apps/${applicationId}/__page/${nodeId}`
- const item={id:nodeId,title:'正式工具',itemKind:'page' as const,path,tool,blueprintScenarioId:scenarioId}
+ const item={id:nodeId,title:'正式工具',itemKind:'page' as const,path:generated?buildApplicationPath({projectId:applicationId},buildConfigPageNavigationPath(nodeId,scenarioId)):path,tool,blueprintScenarioId:scenarioId}
  const router=createRouter({history:createMemoryHistory(),routes:[{path,component:SparkPageRenderer,
   meta:{type:'config-page',nodeId,pageId,tool,blueprintScenarioId:scenarioId,title:item.title},
  }]})
- await router.push(path)
+ await router.push(item.path)
  const files=await Promise.all((['rule.json','script.js','style.css'] as const).map(async fileName=>({
   fileName,version:1,text:await readFile(resolve('src/views/features/application/smart-bid',directory,fileName),'utf8'),
  })))
@@ -1025,4 +1025,19 @@ it.each([
   await expect(invoke(id,'K',inputs)).resolves.toMatchObject({operationId:id,requestKey:'K'})
   expect(submit).toHaveBeenCalledOnce()
  }finally{mock.mockRestore();runtime.dispose()}
+})
+
+it.each(ordinaryPublishedTools)('keeps the generated %s menu separate from a business call',pageId=>{
+ const published=toolRoute(pageId,'正式工具')
+ const nodeId='NODE'
+ const path=buildApplicationPath({projectId:applicationId},buildConfigPageNavigationPath(nodeId))
+ const entry={...published,path,meta:{...published.meta,nodeId}}
+ const scenario={scenarioId:'SPACE'}
+ expect(preparePublishedSmartBidPageCall({...entry,query:scenario})).toBeUndefined()
+ for(const query of [{...scenario,requestKey:'K'},{...scenario,projectId:''},{scenarioId:'OTHER'}]){
+  expect(()=>preparePublishedSmartBidPageCall({...entry,query})).toThrow()
+ }
+ expect(()=>preparePublishedSmartBidPageCall({...entry,meta:{...entry.meta,nodeId:'OTHER'},query:scenario})).toThrow()
+ expect(preparePublishedSmartBidPageCall({...entry,query:{...scenario,projectId:'P'}}))
+  .toMatchObject({scenarioInputs:{SPACE:{projectId:'P'}}})
 })

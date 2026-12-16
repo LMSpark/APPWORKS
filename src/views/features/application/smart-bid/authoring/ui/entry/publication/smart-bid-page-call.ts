@@ -7,7 +7,7 @@ import {capturePageRuntimeCall,type PageRuntime} from '@spark-appworks/spark-pro
 import {isRecord} from '@spark-appworks/spark-utils'
 import {ClassModelRuntime,createDtsBundleClassModelKnowledgeProvider} from '@spark-appworks/spark-ai/class-model'
 import {getDtsClassModelManifestUrl} from '@/services/class-model-artifacts/artifact-urls'
-import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
+import {buildApplicationPath,buildConfigPageNavigationPath,resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredPaperAnswer} from '../../../model/review/content-paper-answer-reader'
 import {captureContentAuthoringSession} from '../../../model/content-authoring-host'
@@ -51,7 +51,7 @@ export function preparePublishedSmartBidPageCall(route:ContentAuthoringRoute){
  if(standardActionPages.has(normalizedPageId))return preparePublishedSmartBidActionCall(route)
  const entry={applicationId,nodeId:typeof nodeId==='string'?nodeId:'',
   pageId:normalizedPageId,scenarioId:typeof scenarioId==='string'?scenarioId:''}
- const ordinaryMenu=Object.keys(route.query).length===0
+ const ordinaryMenu=isOrdinaryMenu(route,entry)
  if(!matchesPublishedPageBinding(route,entry,{
   identityError:'SMART_BID_PUBLICATION_IDENTITY_REQUIRED',
   conflictError:'SMART_BID_PUBLICATION_IDENTITY_CONFLICT',
@@ -207,4 +207,13 @@ function assertPublishedAction(pageId:string,query:ContentAuthoringRoute['query'
    inputs['expectedFindingVersion']===expectedFindingVersion)return
  }
  throw Error('SMART_BID_PAGE_ACTION_SCOPE')
+}
+
+/** 蓝图菜单自动携带主场景。仅原节点地址可按该声明打开无项目菜单。 */
+function isOrdinaryMenu(route:ContentAuthoringRoute,entry:Readonly<{nodeId:string;scenarioId:string}>){
+ const keys=Object.keys(route.query)
+ if(!keys.length)return true
+ if(keys.length!==1||keys[0]!=='scenarioId'||route.query['scenarioId']!==entry.scenarioId||!identity(entry.nodeId))return false
+ const path=buildConfigPageNavigationPath(entry.nodeId)
+ return route.path===buildApplicationPath({projectId:applicationId},path)
 }

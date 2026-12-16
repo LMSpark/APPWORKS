@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-16 第 803 批（03-03-01，本地）。[调用参数解析](../../packages/spark-project-model/src/page/runtime-page.ts#L402)先核 JSON 语法，再逐对象检查原文中解码后的键，拒绝后值覆盖前值。[模型反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L683)含重复场景、转义字段、数组内对象；不同对象同名、值中带引号或花括号保持有效。[同页双节点](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1389)中错误声明不进菜单，直达也不取清单和文件，另一节点保持首页、零和假值。仅对原始 JSON 文本生效，已物化对象无法追溯被覆盖的键。未验实服。
+
 2026-12-16 第 605 批（03-03-02，本地）。[投影顶层入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L604)前按本应用正式蓝图回查祖先的维护状态。中间节点未获授权、隐藏或场景声明无效时，不能把维护组下仍有个人入口的子页提升为可用首页或直链。[工单路由验证](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L14)覆盖三种缺口、独立同级可用及维护解除后重新装配。只核导航装配和路由注册，不替代服务端授权及已开实例下一次访问核验。
 
 2026-12-16 第 604 批（03-03-01，本地）。[菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L437)逐个核对获准节点的场景声明，声明无效仅排除该入口。[直达](../../src/platform-adapters/application-access/lowcode-navigation.ts#L148)返回 IDENTITY_CONFLICT，不读取清单和三文件。[同页双节点反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1388)覆盖主附场景冲突、错误 JSON、重复参数及无主场景时重复附加场景。另一节点保持首页位置，原参数 false 和 0 不变。未改变设计期校验或个人授权条件，未验实服。

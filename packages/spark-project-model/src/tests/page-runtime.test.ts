@@ -675,3 +675,16 @@ it.each(['shared','view'])('keeps page-only declarations out of %s inputs even w
     ...(mode==='shared'?{scenarioInputs:{A:values}}:{viewInputs:{'A@Orders@list':values}})})
   expect(open).toThrow('nodeInputs.declarations["expanded"]')
 })
+
+it.each([
+  '{"A":{"open":false},"A":{"open":true}}',
+  '{"A":{"offset":0,"\\u006fffset":1}}',
+  '{"A":{"items":[{"id":null,"id":1}]}}',
+])('rejects duplicate decoded scenario input keys in %s', text => {
+  expect(() => PageRuntime.parseScenarioInputs(text)).toThrow('scenarioInputs 存在重复键')
+})
+
+it('keeps sibling input names independent and ignores key-like string content', () => {
+  const value = {A:{items:[{id:0},{id:false}],note:'} "note":{ \\ "'},B:{items:null,note:''}}
+  expect(PageRuntime.parseScenarioInputs(JSON.stringify(value))).toEqual(value)
+})

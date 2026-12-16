@@ -1385,7 +1385,9 @@ it.each(['old instance','switched back','other database','other model'])(
     } finally {old.destroy()}
   })
 
-it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad','scenarioInputs=%7B%7D&scenarioInputs=%7B%7D',
+it.each(['additionalScenarioIds=SCENE','scenarioInputs=bad',
+  `scenarioInputs=${encodeURIComponent('{"SCENE":{"offset":0,"offset":2}}')}`,
+  `scenarioInputs=${encodeURIComponent('{"SCENE":{},"\\u0053CENE":{"includeClosed":true}}')}`,'scenarioInputs=%7B%7D&scenarioInputs=%7B%7D',
   'additionalScenarioIds=EXTRA&additionalScenarioIds=EXTRA'])('isolates a broken shared-page declaration %s',async query=>{
   const projectId = 'APP-DISPATCH'
   saveExecutionScope(projectId)

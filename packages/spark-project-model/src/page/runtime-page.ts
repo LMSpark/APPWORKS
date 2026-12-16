@@ -144,6 +144,7 @@ export class PageRuntime {
   static parseScenarioInputs(text:string):PageScenarioInputs {
     let value:unknown
     try { value=JSON.parse(text) } catch { throw new TypeError('scenarioInputs 必须是有效 JSON 对象') }
+    assertUniqueScenarioInputKeys(text)
     return PageRuntime.#snapshotInputs(value)
   }
   static #snapshotInputs(value:unknown):PageScenarioInputs {
@@ -394,5 +395,21 @@ function assertSourceRevision({mode,sourceRevision}:PageRuntimeSource):void {
   }
   if(mode==='published'&&(revision.startsWith('preview:')||revision==='working'||revision.startsWith('working:'))){
     throw new Error('PAGE_RUNTIME_SOURCE_CONFLICT: 发布运行不能使用预览或工作稿版本')
+  }
+}
+
+/** 仅扫描已通过 JSON.parse 的原文。整段跳过字符串值，按对象分别核对解码后的键，避免后值覆盖前值。 */
+function assertUniqueScenarioInputKeys(text:string):void {
+  const objects:Array<Set<string>>=[]
+  for (const match of text.matchAll(/[{}]|("(?:[^"\\]|\\.)*")\s*(:)?/gu)) {
+    if (match[0]==='{') objects.push(new Set())
+    else if (match[0]==='}') objects.pop()
+    else if (match[1] && match[2]) {
+      const keys=objects.at(-1)
+      const key:unknown=JSON.parse(match[1])
+      if (typeof key!=='string') throw new TypeError('scenarioInputs 键必须为字符串')
+      if (keys?.has(key)) throw new TypeError('scenarioInputs 存在重复键')
+      keys?.add(key)
+    }
   }
 }

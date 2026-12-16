@@ -526,7 +526,7 @@ export async function loadLowcodeRuntimeScenario(command: Readonly<{
  const dataset = command.dataset && {...command.dataset}
  if (dataset) {
   if (dataset.scenarioId !== scenarioId || dataset.fileName !== `${scenarioId}.dataset.json`
-   || (dataset.modelBindingVersion !== undefined && dataset.modelBindingSha256 === undefined)
+   || (!supportsBindingVersion(dataset.modelBindingVersion) || (dataset.modelBindingVersion !== undefined && dataset.modelBindingSha256 === undefined))
    || (dataset.text !== undefined && (typeof dataset.text !== 'string' || dataset.modelBindingVersion !== 2))) {
    throw new Error('PAGE_PUBLICATION_MANIFEST_CONFLICT: Dataset Plan 身份不一致')
   }
@@ -576,6 +576,7 @@ export async function assembleLowcodeRuntimeDataSetPlan(input: Readonly<{
  getPage?: ApiModelRuleHost['getPage']
 }>): Promise<DataSet> {
  const binding = input.modelBinding && {...input.modelBinding}
+ if (!supportsBindingVersion(binding?.version)) throw new Error('PAGE_PUBLICATION_MODEL_BINDING: 不支持的模型绑定证明版本')
  const plan = parseRuntimeDataSetPlanFile(input.text, input.scenarioId)
  input.assertCurrent()
  const {dataSpace, readScope} = executionScopeOf(input.projectId)
@@ -755,4 +756,9 @@ export async function loadLowcodeScenarioDefinitions(workspace: ProjectWorkspace
  }
  const dataSet = await loadLowcodeDataSpaceMetadata(scenarioId, undefined, {workspace})
  try {assertCurrent(); return dataSet} catch (error) {dataSet.destroy(); throw error}
+}
+
+/** 运行时入口也接收反序列化的证明。只有省略版本才按历史摘要解释。 */
+function supportsBindingVersion(version: unknown): boolean {
+ return version === undefined || version === 2
 }

@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L529)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L579)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
+
 第 631 批（03-04-05-02-05，本地）。[已释放视图](../../packages/spark-data/src/strategies/query-save/query-save-delegate.ts#L89)不再接纳界面结果，[原派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L338)仍按捕获的身份、行键及分项核回执，跳过已销毁视图的草稿清理。[工单分派三例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L567)在 B 发出后销毁页面并打开 A 同键。完整回执在原批次确认一项，旧调用报结果失效。丢回执或错键维持未知，均只派发一次。A 无旧日志且数据未变，B 接单人独立回读。夹具保留原数据集引用以观察日志，未证明刷新浏览器后的持久恢复，原次终态仍待服务合同。
 
 第 630 批（03-04-05-02-04，本地）。[工单条件提交](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L522)在总数 4、仅加载 K 时只提交原键、分派列和原查询凭据，状态列未发，新增及删除为空。重新查询同键，缺少行权限载荷和系统键时，[普通实体默认策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L48)返回可写，本例不在此状态发起写入。再次查询明确撤权后，第二次保存被拒绝，实际仅发一次。服务方仍须明确有无系统键时缺载荷的读写含义，提供当前人获准、撤权及缺载荷样本，按同一正式键复验条件提交及独立回读。

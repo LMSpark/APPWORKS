@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-16 第 745 批（01-01-05-02-05）。[缓存删除后的列表恢复](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L81)分开处理命令与列表。已确认删除但读取失败时，显示两项结果，阻止旧行再次删除，只允许[重读列表](../../tests/ui/cache/cache-management-page.test.ts#L100)。回执未知时仍在原弹窗核验，不以键缺席或列表可用认定结果。等待服务方提供按原命令核验的合同和样本，再验证跨实例恢复与下游消费。
+
 2026-12-16 第 744 批（01-01-05-02-04）。[管理目标切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)分别延迟甲企业配置和应用候选，乙弹窗打开后释放甲响应。配置及候选仅显示乙，保存一次只含乙原键和登录策略，重新加载内部默认应用仍为甲。夹具固定甲会话，仅证本地目标隔离。正式验收还须独立核对创建宿主、指定运行租户、有效委派、当前人入口，切换两个管理目标后分别查其数据宿主，核运行租户与操作者未变。
 
 2026-12-16 第 743 批（01-01-05-02-03，正式组合 blocked）。[目录条目](../../src/platform-adapters/api/platform/lowcode-application.ts#L11)描述登记信息，[运行地址](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L17)可独立回读，[企业配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L5)按字段核对。以上均未给出企业启用的应用版本。业务方须确认配置适用、冲突和生效时点；服务方须提供企业与应用启用关系、发布版本、可用模块及选配能力、逐项配置与逐模型绑定的可核对来源。取得后按[三处配置对照](02-01-organization.md#验收标准)核实际采用，乙缺必需绑定时仅停止受影响任务，不借甲的来源。未取得依据前不增加前端默认覆盖规则。

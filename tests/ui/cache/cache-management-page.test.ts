@@ -97,6 +97,23 @@ it('confirms the original staged command through the shared record helper exactl
   expect(f.wrapper.text()).not.toContain('确定删除以下缓存键吗？')
  })
 })
+it('删除已确认但列表读取失败时阻止旧行再次删除，只重读列表',async()=>{
+ const f=await fixture(),actions=f.wrapper.findAllComponents(RendererTable)[1]!.props('actions')
+ const row=f.list.rows[0]
+ await activateDelete(actions,row);await flushPromises()
+ const read=vi.spyOn(f.list,'refresh').mockRejectedValueOnce(Error('列表暂不可用'))
+ await f.wrapper.findAll('button').find(button=>button.text()==='确定删除')!.trigger('click');await flushPromises()
+ expect(f.wrapper.text()).toContain('删除已确认，缓存列表刷新失败')
+ expect(f.wrapper.text()).toContain('列表暂不可用')
+ await activateDelete(actions,row);await flushPromises()
+ expect(f.wrapper.text()).not.toContain('确定删除以下缓存键吗？')
+ await f.wrapper.findAll('button').find(button=>button.text()==='重新读取缓存列表')!.trigger('click');await flushPromises()
+ expect(read).toHaveBeenCalledTimes(2)
+ expect(f.wrapper.text()).not.toContain('列表暂不可用')
+ expect(f.wrapper.text()).not.toContain('重新读取缓存列表')
+ expect(f.submit).toHaveBeenCalledTimes(1)
+ expect(f.verify).not.toHaveBeenCalled()
+})
 it('keeps a lost receipt in the original dialog and verifies without a second dispatch',async()=>{
  const f=await fixture();f.submit.mockRejectedValueOnce(Error('UNKNOWN'))
  await activateDelete(f.wrapper.findAllComponents(RendererTable)[1]!.props('actions'),f.list.rows[0]);await flushPromises()

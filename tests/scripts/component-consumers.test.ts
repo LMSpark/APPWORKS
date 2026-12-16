@@ -299,3 +299,30 @@ it('tracks table filter versions at the projected slot and reports bound Vue con
     {line:8,kind:'dynamic',members:['filter']},
   ])
 })
+
+it.each(['Page.ts', 'Page.vue'])('flags projected dependencies in scripted nodes for review in %s', file => {
+  const script = [
+    "const table = {type:'r-table', props:{filter, actions: privateActions, toolbar}}",
+    "const form = {type:'r-form', props:{filter, actions}}",
+    "const spread = {type:'r-list', props:{...options}}",
+    "const indirect = {type:'r-table', props}",
+    "const json = {type:'r-json', props:{mode:'rows', toolbar}}",
+    "const plain = {type:'div', props:{...options}}",
+    "const unrelated = {type:'r-table', props:{title:'private'}}",
+    "const computed = {type:('r-table' as const), props:{[slot]: options}}",
+  ].join('\n')
+  const text = file.endsWith('.vue') ? `<script setup lang="ts">${script}</script>` : script
+  const review = (type: string) => componentSourceReferences(file, text, {type, names: []})
+  expect(review('r-filter')).toEqual([
+    {line: 1, kind: 'dynamic', members: ['filter']},
+    {line: 4, kind: 'dynamic', members: ['bind']},
+    {line: 8, kind: 'dynamic', members: ['bind']},
+  ])
+  expect(review('r-toolbar')).toEqual([
+    {line: 1, kind: 'dynamic', members: ['actions', 'toolbar']},
+    {line: 3, kind: 'dynamic', members: ['bind']},
+    {line: 4, kind: 'dynamic', members: ['bind']},
+    {line: 5, kind: 'dynamic', members: ['toolbar']},
+    {line: 8, kind: 'dynamic', members: ['bind']},
+  ])
+})

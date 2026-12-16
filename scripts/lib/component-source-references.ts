@@ -166,12 +166,18 @@ export function componentSourceReferences(file: string, text: string, query: Que
     const name = entry ? entry.source === '@spark-appworks/spark-component' ? entry.member
       : query.resolveImport?.(file, entry.source, entry.member)?.exportName
       : prefix && namespaces.has(prefix) && !nested ? member : undefined
-    if (query.type === 'r-filter') return name === 'RendererTable'
-      ? members.filter(slot => slot === 'filter' || slot === 'bind') : []
-    // FieldJson 的 rows 模式经 JsonArrayRows 直接挂载 RendererToolbar，运行模式需单独核实。
-    if (name === 'FieldJson') return members.filter(slot => slot === 'toolbar' || slot === 'bind')
+    if (name === 'FieldJson') return projectedSlots('r-json', members)
     if (!name?.startsWith('Renderer')) return []
     const host = name.replace(/^Renderer/u, 'r').replace(/[A-Z]/gu, letter => `-${letter.toLowerCase()}`)
+    return projectedSlots(host, members)
+  }
+
+  function projectedSlots(host: string, members: string[]): string[] {
+    if (query.type === 'r-filter') return host === 'r-table'
+      ? members.filter(slot => slot === 'filter' || slot === 'bind') : []
+    if (query.type !== 'r-toolbar') return []
+    // JSON 的运行模式及区域内容由消费者复核。
+    if (host === 'r-json') return members.filter(slot => slot === 'toolbar' || slot === 'bind')
     return members.filter(slot => supportsToolbarSlot(host, slot === 'bind' ? 'toolbar' : slot))
   }
 
@@ -249,6 +255,19 @@ export function componentSourceReferences(file: string, text: string, query: Que
         const members = node.properties.flatMap(item => item.name ? [key(item.name)] : [])
         for (const prop of node.properties) {
           if (!ts.isPropertyAssignment(prop) || key(prop.name) !== 'type') continue
+          // 脚本声明的容器也会生成隐式子组件。只提取属性名，展开与动态键留给运行时复核。
+          let host = prop.initializer
+          while (ts.isParenthesizedExpression(host) || ts.isAsExpression(host) || ts.isSatisfiesExpression(host)) host = host.expression
+          if (ts.isStringLiteralLike(host) && (query.type === 'r-filter' || query.type === 'r-toolbar')) {
+            const keys = node.properties.flatMap(item => {
+              if (!item.name || ts.isComputedPropertyName(item.name)) return ['bind']
+              if (key(item.name) !== 'props') return []
+              if (!ts.isPropertyAssignment(item) || !ts.isObjectLiteralExpression(item.initializer)) return ['bind']
+              return item.initializer.properties.map(field => !field.name || ts.isComputedPropertyName(field.name) ? 'bind' : key(field.name))
+            })
+            const slots = projectedSlots(host.text, [...new Set(keys)])
+            if (slots.length) locations.push({line: line(), kind: 'dynamic', members: slots})
+          }
           const kind = classify(prop.initializer)
           if (!kind || (kind === 'dynamic' && !members.some(k => ['props', 'children', 'on'].includes(k)))) continue
           const props = node.properties.find(item => item.name && key(item.name) === 'props')

@@ -1,6 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {DataSet,parseDataViewKey} from '@spark-appworks/spark-data'
-import {readContentBaselineTenderRecord} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
+import {readContentBaselineFactIndex,readContentBaselineTenderRecord} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
 import {compareRegisteredOriginalForms,originalFormMappingScenarioView,previousFormMappingScenarioViews,readBaselineOriginalForm,readRegisteredOriginalForm} from '@/views/features/application/smart-bid/response/model/original-form-reader'
 import {readContentBaselineFact,readContentBaselineFactUse,readContentBaselineRequirementPins,readContentBaselineRequirement} from '@/views/features/application/smart-bid/authoring/model/content-baseline-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -333,5 +333,46 @@ it('withdraws the requirement proof when the requested lineage or revision chang
   const proof=await readContentBaselineRequirement(f.host,selection)
   selection.lineageId='OTHER'
   expect(proof.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
+ }finally{f.ds.destroy()}
+})
+
+it('preserves an in-flight baseline and rejects extra scope before changing its selection',async()=>{
+ const f=fixture(),view=f.ds.getView('Baseline','selectedBaseline')!
+ const query=f.queries[0]!,execute=query.getMockImplementation()!
+ let release=()=>{}
+ const pending=new Promise<void>(resolve=>{release=resolve})
+ query.mockImplementationOnce(async()=>{await pending;return execute()})
+ try{
+  const first=readContentBaselineFact(f.host,input).catch(error=>error)
+  await vi.waitFor(()=>expect(query).toHaveBeenCalledOnce())
+  await expect.soft(readContentBaselineFact(f.host,{...input,baselineId:'OTHER'})).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect.soft(view.queryContext['baselineId']).toBe('B')
+  release()
+  expect.soft(await first).toMatchObject({baselineMembershipVerified:true})
+  const original=view.scopeFilter!
+  view.configure({scopeFilter:{logic:'and',filters:[original,{field:'projectId',operator:'eq',value:'P'}]}})
+  await expect.soft(readContentBaselineFact(f.host,input)).rejects.toThrow('CONTENT_BASELINE_SCOPE_REQUIRED')
+  expect(query).toHaveBeenCalledOnce()
+ }finally{release();f.ds.destroy()}
+})
+
+it('binds a revision index to its original project, role and baseline',async()=>{
+ const f=fixture()
+ const request:Parameters<typeof readContentBaselineFactIndex>[1]={...input,role:'candidate'}
+ const selection={...request}
+ try{
+  const read=()=>readContentBaselineFactIndex(f.host,selection)
+  const first=read()
+  selection.baselineId='OTHER'
+  await expect.soft(first).rejects.toThrow('CONTENT_BASELINE_STALE')
+  selection.baselineId='B'
+  const proof=await read()
+  selection.role='adoption'
+  expect.soft(proof.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
+  selection.role='candidate'
+  const current=await read()
+  f.host.projectId='OTHER'
+  expect.soft(current.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
+  expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })

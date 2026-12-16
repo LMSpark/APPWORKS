@@ -4,8 +4,9 @@
  * 边界：不冻结、不选择活动基线或最新事实，不证明当前用途许可，不写数据。
  * AI用途：目标修订提供固定baselineId和stageRef，正文绑定沿原查询证明消费。
  */
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../authority/original-registration-view'
 import type {ContentRevisionReadHost} from './content-revision-reader'
-import {hasCompleteSingleContentResult,hasContentScopeCondition} from './content-revision-reader'
+import {hasCompleteSingleContentResult} from './content-revision-reader'
 import {readContentFactVersion} from './content-fact-version-reader'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {selectBaselineFactMember} from '@/views/features/application/smart-bid/domain/content/references/baseline/baseline-fact-members'
@@ -53,8 +54,8 @@ function stage(value:unknown,ancestors=new Set<object>()):string {
 }
 function valid(view:DataView):boolean {
  return view.dataTable?.modelBinding?.modelName==='Baseline'&&view.commitMode==='staged'
-  &&hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
-  &&hasContentScopeCondition(view,'id',{Type:'GetInputParam',ParamName:'baselineId'})
+  &&matchesOriginalRegistrationScope(view,[['projectId','projectId'],['id','baselineId']])
+
 }
 /** 两种成员消费共用原查询、阶段和字段证明，不复制查询/保存责任。 */
 async function readOriginalBaseline(host:ContentRevisionReadHost,input:Readonly<{baselineId:string;stageRef:unknown;viewName?:string}>,
@@ -63,14 +64,16 @@ async function readOriginalBaseline(host:ContentRevisionReadHost,input:Readonly<
  host.assertCurrent()
  if(!snapshotReferenceIdentity(scenarioId)||!snapshotReferenceIdentity(projectId)||!snapshotReferenceIdentity(baselineId)
   ||input.stageRef===null||typeof input.stageRef!=='string'&&typeof input.stageRef!=='object')throw Error('CONTENT_BASELINE_IDENTITY_REQUIRED')
- const expectedStage=stage(input.stageRef),baselineDataViewKey=buildDataViewKey('Baseline',input.viewName??'selectedBaseline',scenarioId)
+ const {viewName}=input,expectedStage=stage(input.stageRef),baselineDataViewKey=buildDataViewKey('Baseline',input.viewName??'selectedBaseline',scenarioId)
  const view=runtime.resolveView(baselineDataViewKey)
  if(!view||!valid(view))throw Error('CONTENT_BASELINE_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_BASELINE_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_BASELINE_STALE')
  view.queryContext={...view.queryContext,projectId,baselineId}
  const assertScope=()=>{
   host.assertCurrent()
-  if(input.baselineId!==baselineId||stage(input.stageRef)!==expectedStage||
+  if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId||input.viewName!==viewName||
+   input.baselineId!==baselineId||stage(input.stageRef)!==expectedStage||
    runtime.resolveView(baselineDataViewKey)!==view||!valid(view)||view.hasEditingChanges()
    ||view.queryContext['projectId']!==projectId||view.queryContext['baselineId']!==baselineId)throw Error('CONTENT_BASELINE_STALE')
  }
@@ -99,7 +102,12 @@ export async function readContentReviewBaseline(host:ContentRevisionReadHost,inp
 /** 为固定修订根摘要提供原基线事实成员绑定。 */
 export async function readContentBaselineFactIndex(host:ContentRevisionReadHost,input:Readonly<{baselineId:string;stageRef:unknown;role:'candidate'|'basis'|'head'|'adoption'}>){
  const viewName=input.role==='basis'?'selectedBasisBaseline':input.role==='head'?'selectedHeadBaseline':'selectedBaseline'
- const baseline=await readOriginalBaseline(host,{baselineId:input.baselineId,stageRef:input.stageRef,viewName},'factVersions')
+ const {role,baselineId,stageRef}=input,expectedStage=stage(stageRef)
+ const scoped=bindBaselineHost(host,()=>{
+  if(input.role!==role||input.baselineId!==baselineId||stage(input.stageRef)!==expectedStage)
+   throw Error('CONTENT_BASELINE_STALE')
+ })
+ const baseline=await readOriginalBaseline(scoped,{baselineId,stageRef,viewName},'factVersions')
  return Object.freeze({dataViewKey:baseline.key,assertCurrent:baseline.assertCurrent})
 }
 /** 证明原基线固定了这条完整来源引用，原核定记录内容和准用另核。 */
@@ -127,11 +135,10 @@ async function readBaselineMemberSource(host:ContentRevisionReadHost,baseline:Aw
 export async function readContentBaselineFact(host:ContentRevisionReadHost,input:ContentBaselineFactSelection):Promise<ContentBaselineFactBinding>{
  const {factId,version}=input,hasVersion=Object.hasOwn(input,'version')
  const assertSelection=()=>{
-  host.assertCurrent()
   if(input.factId!==factId||input.version!==version||Object.hasOwn(input,'version')!==hasVersion)
    throw Error('CONTENT_BASELINE_STALE')
  }
- const baseline=await readOriginalBaseline({...host,assertCurrent:assertSelection},input,'factVersions')
+ const baseline=await readOriginalBaseline(bindBaselineHost(host,assertSelection),input,'factVersions')
  const member=selectBaselineFactMember(baseline.row['factVersions'],{factId:input.factId,...(Object.hasOwn(input,'version')?{version:input.version}:{})})
  const fact=await readContentFactVersion({...host,assertCurrent:baseline.assertCurrent},member)
  const source=await readBaselineMemberSource(host,baseline,fact)
@@ -150,10 +157,9 @@ export async function readContentBaselineFactUse(
 ){
  const {purposeRef,useAt}=input,scope=stage(input.scopeRef)
  const assertPurpose=()=>{
-  host.assertCurrent()
   if(input.purposeRef!==purposeRef||input.useAt!==useAt||stage(input.scopeRef)!==scope)throw Error('BID_FACT_USE_SCOPE')
  }
- const binding=await readContentBaselineFact({...host,assertCurrent:assertPurpose},input)
+ const binding=await readContentBaselineFact(bindBaselineHost(host,assertPurpose),input)
  binding.assertCurrent()
  const row=host.runtime.resolveView(binding.factDataViewKey)?.rows[0]
  const version=row?.['version'],decisionRefs=row?.['decisionRefs'],factRowId=row?.['id']
@@ -182,7 +188,7 @@ export async function readContentBaselineRequirement(
   host.assertCurrent()
   if(input.lineageId!==lineageId||input.version!==version)throw Error('CONTENT_BASELINE_STALE')
  }
- const baseline=await readOriginalBaseline({...host,assertCurrent:assertSelection},input,'requirementVersions')
+ const baseline=await readOriginalBaseline(bindBaselineHost(host,assertSelection),input,'requirementVersions')
  const member=selectBaselineRequirementMember(baseline.row['requirementVersions'],{lineageId,version})
  const requirement=await readContentRequirement({...host,assertCurrent:baseline.assertCurrent},member)
  const source=await readBaselineMemberSource(host,baseline,requirement)
@@ -191,4 +197,14 @@ export async function readContentBaselineRequirement(
  return Object.freeze({baselineDataViewKey:baseline.key,requirementDataViewKey:requirement.dataViewKey,
   requirementContentHash:requirement.requirementContentHash,
   ...(source?{sourceDataViewKey:source.dataViewKey}:{}),baselineMembershipVerified:true,requiresRevisionMatchCheck:true,requiresUseCheck:true,assertCurrent})
+}
+
+/** 附加选版校验时仍核对调用方的原宿主，防止复制的项目标识掩盖切域。 */
+function bindBaselineHost(host:ContentRevisionReadHost,assertSelection:()=>void):ContentRevisionReadHost{
+ const {runtime,projectId,scenarioId}=host
+ return {runtime,projectId,scenarioId,assertCurrent:()=>{
+  host.assertCurrent()
+  if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId)throw Error('CONTENT_BASELINE_STALE')
+  assertSelection()
+ }}
 }

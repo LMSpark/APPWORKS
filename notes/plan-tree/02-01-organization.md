@@ -37,11 +37,21 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [02-01-01](#02-01-01) 企业资料和配置 | [FR-03-02](../../docs/architecture/appworks-functional-requirements.md#fr-03-02) 企业配置与默认应用 <a id="fr-03-02"></a> | 可追 | [enterprise-config-dialog.vue 121](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L121-L146)、[enterprise-config-readback.ts 106](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L106)、[enterprise-landing.ts 248](../../src/services/tenant/enterprise-landing.ts#L248-L299) | 配置提交后按原企业回读，默认入口在登录后另行处理 | 配置人复验清空、改绑、默认应用失权及新会话，不自动改变另一企业 | — |
+| [02-01-01](#02-01-01) 企业资料和配置 | [FR-03-02](../../docs/architecture/appworks-functional-requirements.md#fr-03-02) 企业配置与默认应用 <a id="fr-03-02"></a> | 可追 | [enterprise-config-dialog.vue 121](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L121-L146)、[enterprise-config-readback.ts 109](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L109)、[enterprise-landing.ts 248](../../src/services/tenant/enterprise-landing.ts#L248-L299) | 配置提交后按原企业回读，默认入口在登录后另行处理 | 配置人复验清空、改绑、默认应用失权及新会话，不自动改变另一企业 | — |
 | [02-01-02-01](02-01-02-organization.md#02-01-02-01) 主数据和任职 | [FR-17-01](../../docs/architecture/appworks-functional-requirements.md#fr-17-01) 企业主数据 <a id="fr-17-01"></a> | 可追 | [hr-master-directory.vue 11](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L11)、[organization-record-save.ts 22](../../src/platform-adapters/resources/system/organization/organization-record-save.ts#L22-L34)、[appointment-record-detail.vue 26](../../src/views/features/organization/master-directory/ui/appointment-record-detail.vue#L26) | 主数据目录按场景和应用建上下文，任职编辑与保存由记录工具承接 | 组织维护人核机构、岗位、人员与任职原键，异企同名和撤权后重开须隔离 | — |
 | [02-01-02-02](02-01-02-organization.md#02-01-02-02) 人员引用与跨应用选择 | [FR-17-02](../../docs/architecture/appworks-functional-requirements.md#fr-17-02) 候选与跨应用消费 <a id="fr-17-02"></a> | 部分 | [application-owner-candidates.ts 37](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L37-L58)、[application-owner-relation.ts 62](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L62)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 负责人候选复查、关联刷新和范围字段读取有路径 | 使用应用以正式人员引用复验停用、调岗、跨应用来源和原任职历史，不能借目录权限 | [G-07](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 
 ## 验收标准
+
+2026-12-16 第 743 批（配置生效验收，正式组合 blocked）。按[配置生效用例](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-03)先记录三处原值、版本与来源。每轮仅变更表中一项，取得本次回执后，由另一会话按原项重读，再对照已开页面与新实例在规定生效时点实际消费的值。下表为待验条件。
+
+| 独立变更 | 甲用 X | 乙用 X | 甲用 Y |
+| --- | --- | --- | --- |
+| 甲的企业项，明确适用于 X 和 Y | 读取甲的新值 | 保留乙的原值 | 读取甲的新值 |
+| X 的共同项，两企业均适用且无差异项 | 采用 X 的新值 | 采用 X 的新值 | 保留 Y 的原值 |
+| X 仅适用乙的差异项，须有正式适用规则 | 甲的 X 不变 | 按规则核实际值与来源 | Y 不变 |
+
+每轮核其他配置原记录未被改写。并发同值仍按原请求核对，不能仅凭值相同认定本次成功。缺失、显式空、零、false、无权、读取失败分别取证。冲突无裁决时停用依赖该项的任务。默认应用无权时回目录重选。由[应用配置](03-01-identity.md#03-01-02)提供应用侧依据，交[组合宿主](01-01-05-02-platform-assembly.md#01-01-05-02-03)核版本及[实际页面](04-02-bindings.md#04-02-01)采用。
 
 2026-12-15 第 562 批（02-01-01，本地）。[企业配置弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L162)按实际修改字段校验登录策略和企业 JSON 配置。[字段隔离](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L5)核隐藏登录策略时单改用户注册审核、隐藏配置时单改登录策略，分别只写和回读目标字段。直接清空策略或提交错误长度范围均零写入。仅证明现有管理入口，内部办理资格、策略服务实际执行和新旧会话效果待正式验收。
 

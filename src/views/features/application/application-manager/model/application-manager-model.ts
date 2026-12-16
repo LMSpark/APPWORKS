@@ -83,9 +83,9 @@ function formatNow(): string {
 /** 新增主表时由会话提供创建人与企业身份，缺失即失败，不猜默认值。 */
 function readCreatorSession(): Readonly<{userId: string; entId: string}> {
   const session = lowcodeApi.session.get()
-  const userId = session?.identity.userId.trim() ?? ''
-  const entId = (session?.enterprise.id ?? session?.identity.enterpriseId ?? '').trim()
-  if (!userId || !entId) throw new Error('当前会话缺少用户或企业身份，无法新增应用系统')
+  const userId = session?.identity.userId ?? ''
+  const entId = session?.enterprise.id ?? session?.identity.enterpriseId ?? ''
+  if (!userId || !entId || userId.trim() !== userId || entId.trim() !== entId) throw new Error('当前会话用户或企业身份无效，无法新增应用系统')
   return {userId, entId}
 }
 
@@ -518,6 +518,7 @@ export class ApplicationManagerRecord {
   private async dispatchSave(phases: readonly DataSetSaveChangesOptions[], intent: OwnerSaveIntent, creatingCompanions = false) {
     this.assertCreator?.()
     const {change, assertCandidate} = intent
+    if (!creatingCompanions) assertCreationUnchanged(this.main, this.appId)
     if (!change && !creatingCompanions) return this.dataSet.saveChangesInPhases(phases)
     const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
     if (!batchId) throw Error('未能取得原保存批次')
@@ -606,6 +607,8 @@ export class ApplicationManagerRecord {
     if (this.missingCreateMainIdentity || !main.dirtyTracking.isPendingCreate(appId)) throw Error('应用主记录缺少可提交的原新增记录')
     main.updateEditingValue(appId, 'CreateTime', formatNow())
     const expected = applicationCreateMain(main.getEditingRow(appId))
+    const creator = readCreatorSession()
+    if (expected.EntId !== creator.entId || expected.CreateUser !== creator.userId) throw Error('应用创建归属不可更改')
     const phases = [{views: [{tableName: main.tableName, viewId: main.viewId, ids: [appId]}]}]
     const {batchId} = this.dataSet.prepareSaveJournalPhases(phases)
     if (!batchId) throw Error('未能取得应用主记录批次')
@@ -941,5 +944,14 @@ function assertApplicationRecovery(original: DataSetSaveJournal, result: DataSet
   if (!matches(result) || !matches(current) || result.views.some((item, index) =>
     item.state !== current.views[index]?.state || item.confirmedCount !== current.views[index].confirmedCount)) {
     throw Error('原保存批次或办理对象已变化')
+  }
+}
+
+/** 应用维护只允许改业务字段，创建企业和创建人不随使用或负责人变更。 */
+function assertCreationUnchanged(main: DataView, appId: string): void {
+  const staged = main.getEditingPatch(appId) ?? {}
+  const changes = main.getDirtyChanges(appId)
+  if (['EntId', 'CreateUser'].some(field => Object.hasOwn(staged, field) || Object.hasOwn(changes, field))) {
+    throw Error('应用创建归属不可更改')
   }
 }

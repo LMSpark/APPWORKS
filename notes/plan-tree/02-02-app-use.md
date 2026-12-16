@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-16 第 768 批（02-02-01）。[新增应用](../../src/views/features/application/application-manager/model/application-manager-model.ts#L611)核对原创建会话和草稿中的企业、创建人。[维护](../../src/views/features/application/application-manager/model/application-manager-model.ts#L951)禁止把创建归属混入暂存或已改字段。[主记录回读](../../src/views/features/application/application-manager/model/application-create-main.ts#L31)按创建身份原值比较。[替换创建归属](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L99)及[会话身份异常](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L140)均在首次写入前停止，修复草稿可正常保存。回读身份带空白时不写依附记录，核验只读原应用。企业使用授权、其他应用及正式服务端执行范围仍须独立核验。
+
 2026-12-15 第 570 批（02-02-03，本地）。[解除数据库关联](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L377)只接受数值 1 或文本 1。按钮、办理原行、独立回读与待删除快照均核同一标记。[确认期间变更标记](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L238)为 1e0 文本时不得提交或遗留待删记录，合法文本及数值仍可删除。FR-19-03 共享范围、版本及撤销后两种访问仍需服务方合同与实服证据。
 
 2026-12-15 第 569 批（02-02-02，本地）。[提交结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L118)在请求状态或当前行变化时撤下先前核对的详情、意见结论和入口，保留原提交回执。[审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L140)同键重新申请后按原键补读待审批状态，不能沿用旧拒绝意见比对结果，审核只提交一次。双方独立实服回读与并发决定仍待验。

@@ -1,5 +1,6 @@
 import {expect, it, vi} from 'vitest'
-import {bodyText, click, fillCreate, http, open, pageUi} from './application-manager-page-test-setup'
+import {bodyText, click, fillCreate, http, open, pageUi, rowButtonFor, session} from './application-manager-page-test-setup'
+import {settle} from './application-manager-page-harness'
 
 it.each(['重复回执', '混入删除'])('应用主记录新增遇到%s时不派发后继操作，也不重复创建', async mode => {
   const {view, dataSet} = await open()
@@ -93,4 +94,61 @@ it('原次核验缺少批次时不调用保存，恢复批次后只核验原主�
   await click('核验原提交')
   expect(verify).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({batchId: original.batchId}))
   expect(http.saves).toHaveLength(1)
+})
+
+it.each(['EntId', 'CreateUser'].flatMap(field => ['create', 'edit', 'readback'].map(mode => ({field, mode}))))(
+  'keeps creation identity fixed for $field during $mode', async ({field, mode}) => {
+    const {wrapper, view} = await open()
+    if (mode === 'edit') {
+      rowButtonFor(wrapper, 'needle description', '编辑').click()
+      await settle()
+    } else await fillCreate(view)
+    const main = view('Base_AppSystemList', 'form')
+    const id = main.getPkKey(main.rows[0]!)!
+    const prior = main.getEditingRow(id)?.[field]
+    expect(prior).toEqual(expect.any(String))
+    if (mode === 'readback') {
+      http.amendReadResult = (table, response) => {
+        if (table === 'Base_AppSystemList' && http.saves.length === 1 && Array.isArray(response['Items'])) {
+          Object.assign(response['Items'][0], {[field]: ` ${prior}`})
+        }
+      }
+      try {
+        await click('保存')
+        expect(http.saves.map(save => save.table)).toEqual(['Base_AppSystemList'])
+        expect(bodyText()).toContain('应用主记录回读未确认')
+      } finally {delete http.amendReadResult}
+      await click('核验应用主记录')
+      expect(http.saves).toHaveLength(1)
+      expect(bodyText()).toContain('仍有依附记录待提交')
+      return
+    }
+    main.updateEditingValue(id, field, 'OTHER')
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('应用创建归属不可更改')
+    main.updateEditingValue(id, field, prior)
+    main.updateEditingValue(id, 'AppDesc', '正常维护')
+    await click('保存')
+    const writes = http.saves.filter(save => save.table === 'Base_AppSystemList')
+    expect(writes).toHaveLength(1)
+    if (mode === 'edit') expect(writes[0]?.changed).toEqual([{rowid: id, AppDesc: '正常维护'}])
+    else expect(writes[0]?.added[0]).toMatchObject({EntId: 'ENT-1', CreateUser: 'USER-1'})
+  },
+)
+
+it.each(['user', 'enterprise'])('rejects padded %s identity before application creation', async mode => {
+  const {view} = await open()
+  await fillCreate(view)
+  const {userId} = session.identity, {id} = session.enterprise
+  try {
+    if (mode === 'user') session.identity.userId = ` ${userId}`
+    else session.enterprise.id = `${id} `
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('无法新增应用系统')
+  } finally {
+    session.identity.userId = userId
+    session.enterprise.id = id
+  }
 })

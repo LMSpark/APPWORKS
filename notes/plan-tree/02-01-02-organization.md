@@ -37,7 +37,7 @@
 
 2026-12-15 第 563 批（02-01-02-01，本地）。[人员主档](../../src/views/features/organization/master-directory/ui/personnel-master-page.vue#L7)启用[原业务编号核对](../../src/views/features/organization/master-directory/ui/hr-master-directory.vue#L88)。按 ID 读取档案，另核原列表可读的人员编号 rowid，不以姓名判等。编号隐藏或无效时停止打开。保持档案键和姓名不变，[替换编号](../../tests/runtime/organization/master-directory/hr-master-directory-maintenance.test.ts#L147)时首次详情不展示地址、不开放编辑；保存后换号保留待核，恢复原编号后只补读，独立重开核原档案，全程写一次。尚未核实服并发及任职有效期。
 
-2026-12-14 第 353 批（02-01-02-02，本地验证）。[负责人关系回读](../../src/views/features/application/application-manager/model/application-manager-model.ts#L553)按原关系键、应用及人员编号核对，再经正式人员视图复核保存时的档案 ID。仅提交人员编号，原档案键限本次核验。[同名改指、姓名不可见和回执丢失](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L282)不误报成功，恢复后只补读，累计一次写入。跨应用正式授权及撤销仍待实服验证。
+2026-12-14 第 353 批（02-01-02-02，本地验证）。[负责人关系回读](../../src/views/features/application/application-manager/model/application-manager-model.ts#L554)按原关系键、应用及人员编号核对，再经正式人员视图复核保存时的档案 ID。仅提交人员编号，原档案键限本次核验。[同名改指、姓名不可见和回执丢失](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L282)不误报成功，恢复后只补读，累计一次写入。跨应用正式授权及撤销仍待实服验证。
 
 2026-12-14 第 352 批（02-01-02-01，本地验证）。[任职身份](../../src/views/features/organization/master-directory/ui/hr-record-maintenance.ts#L19)由原行键及人员、部门、岗位正式编号共同核对。[场景](../../config/pages/organization/hr-department-master/pagedata.json#L120)补齐列表和详情的原编号投影，部门列表仍可跨岗。人员、部门、岗位入口沿原查询检查详情与回读。[同名换人、换部门或换岗](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L655)不得核对成功，恢复原关系后只补读。关键字段隐藏时保留可见列表，不发详情查询。[撤销部门入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L699)后关闭任职编辑，保留原人员档案，旧按钮零提交。未核实服并发及有效期。
 

@@ -27,7 +27,8 @@ export type ApplicationCreateMain = Readonly<{
 export function applicationCreateMain(row: Readonly<DataRow> | null | undefined): ApplicationCreateMain {
   function text(field: typeof fields[number]): string {
     const value = row?.[field]
-    return typeof value === 'string' ? value.trim() : ''
+    if (typeof value !== 'string') return ''
+    return field === 'EntId' || field === 'CreateUser' ? value : value.trim()
   }
   return {AppName: text('AppName'), AppDesc: text('AppDesc'), Memo: text('Memo'), WebUrl: text('WebUrl'), EntId: text('EntId'),
     CreateUser: text('CreateUser'), AppType: text('AppType')}

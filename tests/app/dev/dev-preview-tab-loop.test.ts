@@ -666,4 +666,50 @@ describe('DevPreviewTab live refresh', () => {
       }finally{wrapper.unmount()}
     },
   )
+
+  it.each(['rule.json', 'script.js', 'style.css'] as const)('预览刷新时 %s 正文不可读，不再挂载旧页面', async fileName => {
+    const {state} = await createPreviewState()
+    const file = await state.loadPageToolFileDataView({pageId: 'cascade-demo', fileName})
+    const access = file.fieldAccess.bind(file)
+    const wrapper = mount(DevPreviewTab, {
+      props: {state, refreshToken: 0},
+      global: {stubs: {DisplayAlert: true, ElButton: ButtonStub, ElEmpty: true, ElIcon: true, ElSwitch: SwitchStub,
+        Loading: true, DisplayIcon: true, SparkPageRenderer: RendererStub}},
+    })
+    try {
+      await flushPromises()
+      expect(wrapper.findComponent(RendererStub).exists()).toBe(true)
+      for (const read of ['masked', 'invisible'] as const) {
+        vi.spyOn(file, 'fieldAccess').mockImplementation((row, field) =>
+          field === 'text' ? {...access(row, field), read} : access(row, field))
+        await wrapper.setProps({refreshToken: read === 'masked' ? 1 : 2})
+        await flushPromises()
+        expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
+        expect(wrapper.html()).toContain('PAGE_PREVIEW_FILE_ACCESS')
+      }
+    } finally {wrapper.unmount()}
+  })
+
+  it('读取主场景定义期间脚本失去读取许可，停止附加场景和页面装配', async () => {
+    const {state} = await createPreviewState(previewCall)
+    const file = await state.loadPageToolFileDataView({pageId: 'cascade-demo', fileName: 'script.js'})
+    const access = file.fieldAccess.bind(file)
+    const source = makePreviewDefinitions(previewCall.main)
+    const read = vi.spyOn(state.editor, 'loadScenarioDefinitions').mockImplementation(async () => {
+      vi.spyOn(file, 'fieldAccess').mockImplementation((row, field) =>
+        field === 'text' ? {...access(row, field), read: 'invisible'} : access(row, field))
+      return source.definitions
+    })
+    const wrapper = mount(DevPreviewTab, {
+      props: {state, refreshToken: 0},
+      global: {stubs: {DisplayAlert: true, ElButton: ButtonStub, ElEmpty: true, ElIcon: true, ElSwitch: SwitchStub,
+        Loading: true, DisplayIcon: true, SparkPageRenderer: RendererStub}},
+    })
+    try {
+      await flushPromises()
+      expect(read).toHaveBeenCalledExactlyOnceWith({scenarioId: previewCall.main})
+      expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
+      expect(wrapper.html()).toContain('PAGE_PREVIEW_FILE_ACCESS')
+    } finally {wrapper.unmount(); source.dispose()}
+  })
 })

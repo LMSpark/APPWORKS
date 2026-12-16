@@ -302,9 +302,11 @@ async function refresh():Promise<void> {
     const {pageId,workspace,projectId,mainScenarioId,navigationTarget} = target
     const execution = readLowcodeExecutionProject()
     if (execution.projectId !== projectId) throw Error('场景预览需要当前运行应用与编辑项目一致')
+    const fileChecks: Array<() => void> = []
     const assertScope = () => {
       assertTargetCurrent(target,current)
       execution.assertCurrent()
+      for (const check of fileChecks) check()
     }
     const active = props.state.project.getActivePage()
     if (!active || active.pageId !== pageId) throw new Error('请先选择一个配置页面')
@@ -314,7 +316,17 @@ async function refresh():Promise<void> {
     const tool = new PageTool({pageId})
     for(let index=0;index<props.state.pageFileNames.length;index++){
       const fileName=props.state.pageFileNames[index]!
-      const view=fileViews[index]!,row=view.currentRow,id=row&&view.getPkKey(row),edited=id===null||id===undefined?row:view.getEditingRow(id)??row
+      const view = fileViews[index]!, row = view.currentRow
+      const assertReadable = () => {
+        if (view.destroyed || view.loadingError || !row || view.currentRow !== row
+          || ['pageId', 'fileName', 'text'].some(field => view.fieldAccess(row, field).read !== 'visible')) {
+          throw Error(`PAGE_PREVIEW_FILE_ACCESS: ${fileName} 的原文件已失效或不可读`)
+        }
+      }
+      assertReadable()
+      fileChecks.push(assertReadable)
+      const id = row && view.getPkKey(row)
+      const edited = id === null || id === undefined ? row : view.getEditingRow(id) ?? row
       if(!edited||edited['pageId']!==pageId||edited['fileName']!==fileName||typeof edited['text']!=='string')throw new Error(`PAGE_PREVIEW_FILE: ${fileName} 的 DataView 行身份或文本无效`)
       if(view.hasUnconfirmedSave)throw new Error(`PAGE_PREVIEW_FILE_UNKNOWN: ${fileName} 的保存回执仍待核验`)
       tool.hydrateFileText(fileName,edited['text'])

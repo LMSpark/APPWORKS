@@ -166,3 +166,17 @@ describe('document-scoped schema references', () => {
     expect(check(0,schema).ok).toBe(true)
   })
 })
+
+it('recompiles an anonymous document after in-place revision and repair', () => {
+  const check = JsonSchemaValidator.validateJsonValue
+  const limit: {type:'number'|'boolean'} = {type:'number'}
+  const schema = {type:'object' as const, properties:{limit}}
+  expect(check({limit:0},schema).ok).toBe(true)
+  limit.type = 'boolean'
+  expect(check({limit:0},schema).ok).toBe(false)
+  expect(check({limit:false},schema).ok).toBe(true)
+  Object.assign(schema.properties,{limit:{$ref:'#/$defs/Missing'}})
+  expect(check({limit:false},schema).issues[0]?.path).toBe('$.properties.limit.$ref')
+  schema.properties.limit = limit
+  expect(check({limit:false},schema).ok).toBe(true)
+})

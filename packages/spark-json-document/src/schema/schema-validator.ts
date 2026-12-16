@@ -5,7 +5,7 @@
  * AI用途：校验或标准化配置 schema 时，用本模块确认 JSON 文档层的规则来源。
  */
 
-import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js'
+import Ajv2020, { type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js'
 import { isRecord } from '@spark-appworks/spark-utils'
 import { formatJsonPath, type JsonPath } from '../core/json-path'
 import { attachJsonSchemaDefs } from './schema-attach'
@@ -56,8 +56,8 @@ const anonymousValidator = createValidator()
 
 /** AJV 会登记根和嵌套资源的标识。具名文档独立编译，不向下次校验提供隐式外部定义。 */
 function compileDocument(schema: JsonSchema) {
-  const named = /"\$(?:id|anchor|dynamicAnchor)":/u.test(JSON.stringify(schema))
-  return (named ? createValidator() : anonymousValidator).compile(schema)
+  const revision = JSON.stringify(schema)
+  return /"\$(?:id|anchor|dynamicAnchor)":/u.test(revision) ? createValidator().compile(schema) : compileAnonymous(schema, revision)
 }
 
 /** 只在编译失败时沿 Schema 关键字定位引用，不把 const、示例或默认值当成定义。 */
@@ -296,5 +296,21 @@ export class JsonSchemaValidator {
 
     // 兜底：使用 AJV 原始消息
     return error.message ?? '不满足 JSON Schema'
+  }
+}
+
+// AJV 按对象身份缓存。设计器可原地更新声明，只有同一份 JSON 内容才能复用编译结果。
+const anonymousRevisions = new WeakMap<JsonSchemaObject, {revision: string; validate: ValidateFunction}>()
+
+function compileAnonymous(schema: JsonSchema, revision: string) {
+  if (typeof schema === 'boolean') return anonymousValidator.compile(schema)
+  const previous = anonymousRevisions.get(schema)
+  if (previous?.revision === revision) return previous.validate
+  try {
+    const validate = anonymousValidator.compile(schema)
+    anonymousRevisions.set(schema, {revision, validate})
+    return validate
+  } finally {
+    anonymousValidator.removeSchema(schema)
   }
 }

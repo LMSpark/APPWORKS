@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+2026-12-17 第 821 批（03-04-04-02-01，本地）。[匿名声明编译](../../packages/spark-json-document/src/schema/schema-validator.ts#L303)按同一对象的当前 JSON 内容复用校验器，编译结束移除 AJV 按对象身份的缓存。具名声明仍独立编译。[包内换版](../../packages/spark-json-document/src/tests/json-schema-defs.test.ts#L170)核原位更新、缺引用及修复。[AI 原生动作](../../packages/spark-ai/src/tests/script-runtime/ai-api-script-context.test.ts#L401)在数字版接受零，切换布尔版后拒绝零、接受 false，缺引用时报告字段路径，不调用接收方法。未验证远程发布与企业采用。
+
 2026-12-16 第 624 批（03-04-04-02-03，本地）。[树导出](../../packages/spark-json-document/src/tree/tree-utils.ts#L135)和[平铺还原](../../packages/spark-json-document/src/tree/tree-flatten.ts#L21)按[对象自身字段](../../packages/spark-json-document/src/core/json-types.ts#L49)保留未知键、原类型和容器结构。平铺行标识重复、同一对象键重复、父项缺失、标量带子项或行不可达时拒绝还原。[显式补缺](../../packages/spark-json-document/src/tree/tree-mutation.ts#L225)先核整组默认值并复制，只补缺少的字段，保留旧版本和原有零、false、null。[包内样本](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L7)核版本 1 的文档在候选默认版本 2 下仍保留版本 1。版本号为样本业务字段，不能据此认定正式版本可互换。
 
 [JSON 页面](../../tests/runtime/page/semi-structured/json-data-page.test.ts#L523)用本地文件与目录夹具打开旧样本，实际树控件仅修改标题，上传一次，不写目录。独立页面重新查询原文件后核对版本、空键、数字键、带点键、与内置属性同名的键及嵌套数组。验收限于解析后的 JSON 值，未验证原文字节一致、历史发布版本全集或实服写入。

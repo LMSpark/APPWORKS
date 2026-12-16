@@ -397,3 +397,19 @@ it('locates an invalid nested configuration before dispatching a corrected nativ
   expect(apply).toHaveBeenCalledOnce()
   expect(apply).toHaveBeenCalledWith([{'0':{'limit.value':0},enabled:false,note:null}])
 })
+
+it('dispatches only values accepted by the current anonymous action declaration', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+    paramsSchema:paramsSchema({limit:{type:'number'}},['limit'])}
+  const invoke = (limit:number|boolean) => executeAiApiAction({target:{apply},action,args:{limit},ctx:{segments:[]}})
+  expect((await invoke(0)).ok).toBe(true)
+  Object.assign(action.paramsSchema,{properties:{limit:{type:'boolean'}}})
+  expect((await invoke(0)).ok).toBe(false)
+  expect((await invoke(false)).ok).toBe(true)
+  Object.assign(action.paramsSchema,{properties:{limit:{$ref:'#/$defs/Missing'}}})
+  const missing = await invoke(false)
+  expect(missing.ok).toBe(false)
+  expect(missing.checks?.[0]?.message).toContain('$.properties.limit.$ref')
+  expect(apply.mock.calls).toEqual([[0],[false]])
+})

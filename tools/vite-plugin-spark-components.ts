@@ -266,12 +266,17 @@ class ComponentAnalyzer {
 
     logger.info('🔍 开始扫描组件...')
 
+    // 无目录的 Vue 文件规则适用于各级目录，带路径的规则仍由 glob 按原范围匹配。
+    const ignore = this.config.exclude.map(pattern =>
+      pattern.endsWith('.vue') && !pattern.includes('/') ? `**/${pattern}` : pattern)
+    const excludedNames = this.config.exclude.filter(pattern => !pattern.includes('/') && !pattern.endsWith('.vue'))
+
     // 扫描所有匹配的文件
     for (const pattern of this.config.patterns) {
       const files = globSync(pattern, {
         cwd: root,
         absolute: false,
-        ignore: this.config.exclude
+        ignore
       })
 
       if (this.config.verbose) {
@@ -291,7 +296,7 @@ class ComponentAnalyzer {
         const componentName = toKebabCase(fileName)
 
         // 检查是否排除
-        if (matchAnyPattern(fileName, this.config.exclude)) {
+        if (matchAnyPattern(fileName, excludedNames)) {
           continue
         }
 
@@ -471,7 +476,7 @@ export default registerComponents
     return `import type { App } from 'vue'
 import type { ComponentDefinition } from '@spark-appworks/spark-component'
 
-export type ComponentName = ${componentNames || 'string'}
+export type ComponentName = ${componentNames || 'never'}
 
 export type ComponentStats = {
   total: number

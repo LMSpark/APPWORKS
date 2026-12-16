@@ -14,6 +14,37 @@ afterEach(async () => {
 })
 
 describe('SPARK component loading strategy', () => {
+  it.each(['empty', 'excluded'])('keeps %s scans closed until a public component appears', async mode => {
+    const root = await mkdtemp(join(tmpdir(), 'spark-components-loading-'))
+    temporaryRoots.push(root)
+    const directory = join(root, 'src', 'components', 'nested')
+    await mkdir(directory, {recursive: true})
+    const source = '<template><div /></template>'
+    if (mode === 'excluded') await writeFile(join(directory, 'App.vue'), source)
+    const server = await createServer({
+      configFile: false, root, logLevel: 'silent',
+      server: {middlewareMode: true, watch: null},
+      plugins: [sparkComponentsPlugin({})],
+    })
+    try {
+      const load = async (suffix = '') => {
+        const resolved = await server.pluginContainer.resolveId(`virtual:spark-components${suffix}`)
+        if (!resolved) throw new Error('missing virtual module')
+        return server.pluginContainer.load(resolved.id)
+      }
+      expect(await load()).toContain('total: 0')
+      expect(await load('.d.ts')).toContain('type ComponentName = never\n')
+      await writeFile(join(directory, 'AppCard.vue'), source)
+      expect(await load()).toContain("registry.register('app-card', appCard)")
+      expect(await load('.d.ts')).toContain("type ComponentName = 'app-card'\n")
+      await rm(join(directory, 'AppCard.vue'))
+      expect(await load()).toContain('total: 0')
+      expect(await load('.d.ts')).toContain('type ComponentName = never\n')
+    } finally {
+      await server.close()
+    }
+  })
+
   it('deduplicates overlapping scans and rejects competing sources before emitting code or types', async () => {
     const root = await mkdtemp(join(tmpdir(), 'spark-components-loading-'))
     temporaryRoots.push(root)

@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L680)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L548)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
+
 2026-12-17 第 828 批（03-04-05-02-03，本地）。[多父输入](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L93)按最新输入查询。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L57)先挂起旧查询，切换条件后拒读撤下行、分页和操作。重试取得 NEXT 和总数 12，旧响应随后返回 STALE 和总数 888，不能替换新行、总数和选择。自动选中开关两种情况下均只在点击新行操作时发出一次 NEXT。[远程汇总缺失](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L207)显示诊断，不能把当前页金额当跨页合计。实服汇总值仍待独立核验。
 
 2026-12-17 第 827 批（03-04-05-02-02，本地）。[同表双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L389)在禁用来源目录后，甲的空间拒绝乙的详情视图。乙详情分派尚未返回时列表不能提交同键草稿，丢失回执时列表也不能接管原批次。按原批回读确认后，乙只发生一次分派，列表草稿保留，办理人独立重开读到变更，甲同键未变。夹具未验证实服隔离。

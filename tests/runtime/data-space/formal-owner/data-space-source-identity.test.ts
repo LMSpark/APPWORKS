@@ -676,3 +676,30 @@ it('B 已选同键工单时，A 的行和副本均不能触发跳转或目标查
     } finally {b.page.dispose()}
   } finally {a.page.dispose()}
 })
+
+it.each(['other', ''])('分派发出后再修改同字段为 "%s"，回执只确认原值', async later => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  enterSecondTenant(api)
+  const open = ticketPageLoader(new Set())
+  const {page, view} = await open(api)
+  const ds = page.getDataSet('SCENE')!
+  let release!: () => void
+  http.saveGate = new Promise<void>(resolve => {release = resolve})
+  const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+  try {
+    view.updateEditingValue('K', 'assignee', 'worker')
+    const pending = ds.saveRecord(view, 'K')
+    await Promise.race([started, pending.then(() => {throw Error('未发出分派')})])
+    view.updateEditingValue('K', 'assignee', later)
+    release()
+    expect(await pending).toMatchObject({savedCount: 1, failedCount: 0})
+    expect(view.getEditingPatch('K')).toEqual({assignee: later})
+    const reopened = await open(api)
+    try {expect(reopened.view.rows[0]?.['assignee']).toBe('worker')}
+    finally {reopened.page.dispose()}
+    expect(view.discardEditingRows(['K'])).toBe(1)
+    expect(view.rows[0]?.['assignee']).toBe('worker')
+    expect(http.saveRequests).toHaveLength(1)
+  } finally {release(); page.dispose()}
+})

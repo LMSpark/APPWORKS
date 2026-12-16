@@ -133,3 +133,32 @@ it('never reuses a tool as the same-name native page, even with identical inputs
   expect(()=>native.tool).toThrow('原生系统页没有三文件工具')
   expect(open()).toBe(native)
 })
+
+it('validates scenario values before matching a retained explicit null',async()=>{
+  const session=new NativePageRuntimeSession()
+  sessions.push(session)
+  const open=(amount:number|null)=>session.acquire({...identity(),scenarioInputs:{META:{amount,enabled:false}},
+    loadScenario:async id=>data(id)})
+  const original=open(null)
+  await original.load()
+  for(const invalid of [NaN,Infinity,-Infinity]){
+    expect(()=>open(invalid)).toThrow('scenarioInputs')
+    expect(session.isCurrent(original)).toBe(true)
+  }
+  expect(open(null)).toBe(original)
+  const next=open(0)
+  expect(original.destroyed).toBe(true)
+  expect(next.call.scenarioInputs?.['META']).toEqual({amount:0,enabled:false})
+})
+
+it('keeps a static page free of scenario loads even after a rejected extra input',async()=>{
+  const session=new NativePageRuntimeSession()
+  sessions.push(session)
+  const calls:string[]=[]
+  const options={pageId:'help',scenarioIds:[],loadScenario:async(id:string)=>{calls.push(id);return data(id)}}
+  const runtime=session.acquire(options)
+  await runtime.load()
+  expect(()=>session.acquire({...options,scenarioInputs:{META:{amount:0}}})).toThrow('未声明')
+  expect(session.acquire(options)).toBe(runtime)
+  expect(calls).toEqual([])
+})

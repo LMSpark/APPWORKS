@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-16 第 697 批（04-01-03-02-02，本地验证）。[原生会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L84)先由调用模型核验并冻结场景参数，再据此判断复用。[参数反例](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L137)拒绝非有限数，不让序列化结果命中已有的显式 null，保留原实例，改为 0 则换实例。[场景加载器](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1368)核命名视图实收 null 与 false，原定义只读一次。[静态页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L154)拒绝未声明输入且场景装配数为零。[原生区块](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)复验可选设备缺失时主查询保留，必需选项缺失时首读为零。上述夹具不证明正式企业绑定。
+
 2026-12-16 第 696 批（04-01-03-02-01，本地验证）。[运行来源](../../packages/spark-project-model/src/page/runtime-page.ts#L390)在静态传入及异步解析后均拒绝把 preview: 临时版本、working 或 working: 工作稿当成页面发布版本，预览标记后须有实际修订。[原生页](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L640)即使有发布引用也须核对版本。[配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L845)在三文件批读与场景装配前拒绝临时版本，二者调用次数均为零。共享场景快照仍按发布清单独立核验。此检查不能证明部署版本或企业采用。
 
 2026-12-14 第 410 批（04-01-03-02-04、05，本地验证）。表单校验完成时复核原视图和行，[列表及卡片](../../packages/spark-component/src/components/containers/data-views/zero-code-shared.ts#L56)点击只向原视图交付选择，[树展开](../../packages/spark-component/src/components/containers/data-views/RendererTree/zero-code.ts#L292)逐次核验原视图与选择。表单、详情、列表、卡片、树的独立 API 在组件释放后停止操作。[五类容器](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L145)验证同键换视图和有效调用，[列表挂载](../../tests/ui/renderer/renderer-list-section.test.ts#L501)验证卸载后旧读取失效。

@@ -1358,12 +1358,16 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
 
   it('binds the one historical model through its current scoped working file and formal metadata', async () => {
     const native = new NativePageRuntimeSession()
-    const runtime = native.acquire({
-      pageId: scenarioId, scenarioIds: [scenarioId], targetId: `${projectId}:${scenarioId}`,
+    const open = (amount:number|null) => native.acquire({
+      pageId: scenarioId, scenarioIds: [scenarioId], scenarioInputs:{[scenarioId]:{amount,enabled:false}}, targetId: `${projectId}:${scenarioId}`,
       loadScenario: id => loadLowcodeRuntimeScenario({...command, scenarioId: id}),
     })
     try {
+      const runtime=open(null)
       await runtime.load()
+      expect(()=>open(NaN)).toThrow('scenarioInputs')
+      expect(open(null)).toBe(runtime)
+      expect(runtime.getDataSet(scenarioId)?.getView(modelName,'default')?.queryContext).toMatchObject({amount:null,enabled:false})
       expect(runtime.getDataSet(scenarioId)?.getTable(modelName)?.modelBinding?.modelId).toBe(modelId)
       expect(runtime.resolveView(`${scenarioId}@${modelName}@default`)?.primaryKey).toBe('id')
       expect(mocks.readTextFile).toHaveBeenCalledExactlyOnceWith({

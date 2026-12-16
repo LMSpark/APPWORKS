@@ -53,7 +53,7 @@ export class DictionaryWorkspace {
   #busy = false
   #unconfirmed: DictionarySaveCapture[] = []
   #entriesLoaded = false
-  #checkCompleteEntries: (() => void) | undefined
+  #entryQuery: Readonly<{check: () => void; complete: boolean}> | undefined
   #creating: boolean
 
   /** 接受正式模型装配的DataSet；业务过滤进入视图配置，分页重查也保留同一范围。 */
@@ -202,7 +202,14 @@ export class DictionaryWorkspace {
   canRemoveEntry(id: string | number): boolean {
     if (this.#busy || this.requiresVerification) return false
     const row = this.entries.rows.find(item => this.entries.getPkKey(item) === id)
-    return !!row && (this.entries.dirtyTracking.pendingCreateIds.has(id) || this.entries.deleteActionState(row) === 'enabled')
+    if (!row) return false
+    if (this.entries.dirtyTracking.pendingCreateIds.has(id)) return true
+    try {
+      this.assertEntryQuery()
+      this.entries.captureReadRow(row, ['typeid'])()
+      this.assertEntry(row)
+      return this.entries.deleteActionState(row) === 'enabled'
+    } catch {return false}
   }
 
   /** 仅提交设计定义；数据更改不能混入设计保存。删除资源另按完整性规则提交。 */
@@ -274,6 +281,7 @@ export class DictionaryWorkspace {
 
   private async save(target: DataView): Promise<void> {
     if (this.#busy || this.requiresVerification) throw new Error('字典提交或结果核验尚未结束')
+    if (target === this.entries && target.dirtyTracking.pendingDeleteIds.size) this.assertEntryQuery()
     const other = target === this.definition ? this.entries : this.definition
     if (other.hasEditingChanges() || other.dirtyTracking.hasPendingChanges()) throw new Error('设计配置与业务数据必须分别维护和保存，请先取消另一类修改')
     const row = this.definition.getEditingRow(this.#input.dictionaryId)
@@ -343,12 +351,26 @@ export class DictionaryWorkspace {
   }
 
   private async loadEntries(requireComplete: boolean): Promise<void> {
+    this.#entryQuery = undefined
+    const definition = this.definition.rows[0]
+    const checkDefinition = definition ? this.definition.captureReadRow(definition, ['AppId']) : this.definition.captureReadResult()
     const result = await this.entries.loadFromServer({singleFlight: false})
+    checkDefinition()
     if (!result.success) throw new Error(result.message ?? '字典条目读取失败')
     if (requireComplete) this.assertEntriesComplete()
     // 在新增和移除草稿改变行数前捕获完整性，只对这次正式查询有效。
-    this.#checkCompleteEntries = this.entries.isCompleteResult() ? this.entries.captureReadResult() : undefined
+    const checkEntries = this.entries.captureReadResult()
+    this.#entryQuery = {
+      complete: this.entries.isCompleteResult(),
+      check: () => {checkDefinition(); checkEntries()},
+    }
     this.#entriesLoaded = true
+  }
+
+  /** 条目暂存移除后行已退出显示，正式提交仍须核原定义与原条目查询。 */
+  private assertEntryQuery(): void {
+    if (!this.#entryQuery) throw new Error('字典条目查询已失效，请重新读取')
+    this.#entryQuery.check()
   }
 
   private assertEntriesComplete(): void {
@@ -430,8 +452,8 @@ export class DictionaryWorkspace {
 
   /** 按最终编辑值比较。未改编码的历史行只占位，不因存量重复阻断独立维护。 */
   private entryCodes(changed?: ReadonlySet<string | number>): Set<string> {
-    if (!this.#checkCompleteEntries) throw new Error('字典条目未完整读取，不能核验编码重复')
-    this.#checkCompleteEntries()
+    if (!this.#entryQuery?.complete) throw new Error('字典条目未完整读取，不能核验编码重复')
+    this.assertEntryQuery()
     if (!this.entries.readSnapshot().fields.includes('val')) throw new Error('条目编码不可读，不能核验重复')
     const seen = new Set<string>(), pending: unknown[] = []
     for (const row of this.entries.rows) {

@@ -1404,3 +1404,51 @@ it('requires the original complete entry query for both candidate and edited cod
     expect(workspace.entryAppendError([{val: '01', txt: '白'}])).toBeUndefined()
   } finally {dataSet.destroy()}
 })
+
+describe('dictionary entry removal scope', () => {
+  it.each(['definition', 'entries', 'application'] as const)('does not stage a removal after an independent %s refresh', async mode => {
+    const {workspace, http, dataSet} = fixture()
+    try {
+      await workspace.load()
+      expect(workspace.canRemoveEntry('E1')).toBe(true)
+      if (mode === 'application') http.records['_Base_DictType']![0]!['AppId'] = 'OTHER'
+      const target = mode === 'entries' ? workspace.entries : workspace.definition
+      await target.refresh()
+      expect(target.loadingError).toBeNull()
+      expect.soft(workspace.canRemoveEntry('E1')).toBe(false)
+      await expect(workspace.removeEntry('E1')).rejects.toThrow(/不允许|失效|变化/)
+      expect(workspace.pending).toBe(false)
+      expect(http.saves).toHaveLength(0)
+    } finally {dataSet.destroy()}
+  })
+
+  it('retains the staged deletion without dispatch after the definition moves to another application', async () => {
+    const {workspace, http, dataSet} = fixture()
+    try {
+      await workspace.load()
+      await workspace.removeEntry('E1')
+      http.records['_Base_DictType']![0]!['AppId'] = 'OTHER'
+      await workspace.definition.refresh()
+      expect(workspace.definition.rows[0]?.['AppId']).toBe('OTHER')
+      await expect(workspace.saveData()).rejects.toThrow(/失效|变化/)
+      expect(http.saves).toHaveLength(0)
+      expect(workspace.entries.dirtyTracking.pendingDeleteIds.has('E1')).toBe(true)
+      await workspace.load(true)
+      expect(workspace.pending).toBe(false)
+      expect(workspace.canRemoveEntry('E1')).toBe(true)
+      expect(http.records['_Base_DictData']).toHaveLength(1)
+    } finally {dataSet.destroy()}
+  })
+
+  it('does not accept the old entry query if its parent refreshes while entries load', async () => {
+    const {workspace, http, dataSet} = fixture()
+    try {
+      http.beforeRead = async () => {
+        if (http.reads.length === 2) await workspace.definition.refresh()
+      }
+      await expect(workspace.load()).rejects.toThrow(/失效|变化/)
+      expect(workspace.canRemoveEntry('E1')).toBe(false)
+      expect(http.saves).toHaveLength(0)
+    } finally {dataSet.destroy()}
+  })
+})

@@ -411,15 +411,18 @@ async function modelCreateReadback(host: ModelCreateHost): Promise<boolean> {
   }
   try {
     assertClean(host, false, true)
-  for (const view of modelCreateViews(host)) {
-    if (view === host.fields) await view.refresh()
-    else await view.loadFromServer({allPages: true, maxRows: 50000})
+    const reads: Array<() => void> = []
+    for (const view of modelCreateViews(host)) {
+      if (view === host.fields) await view.refresh()
+      else await view.loadFromServer({allPages: true, maxRows: 50000})
+      assertReadbackUnchanged()
+      if (!view.isCompleteResult() || view.loadingError) throw new Error('新增模型或字段回读失败')
+      reads.push(view.captureReadResult())
+      assertClean(host, false, true)
+    }
     assertReadbackUnchanged()
-    if (view.requestState !== RequestState.Loaded || view.loadingError) throw new Error('新增模型或字段回读失败')
-    assertClean(host, false, true)
-  }
-  assertReadbackUnchanged()
-  assertClean(host)
+    assertClean(host)
+    for (const assertCurrent of reads) assertCurrent()
   host.flow.verification = host.flow.staged.map(item => {
     const rows = item.view.rows.filter(row => item.view.getPkKey(row) === item.id)
     const row = rows[0]

@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+2026-12-17 第 818 批（03-04-03-02-03，本地）。[新增模型联合回读](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L414)逐视图检查完整结果，汇总前复核各次读取证明。[已确认写入后的三组补读](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L732)模拟模型或字段结果不完整、读字段期间模型同条件重查，均保持原模型键和待回读状态。首份不完整时不读字段，恢复后按原键确认，整程仅写一次。未验证实服分项回执或并发更新。
+
 2026-12-17 第 817 批（03-04-03-02-02，本地）。[新增模型保存](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L254)将来源副本传给读取方，按原生值复核返回结果，核对通过后使用原预览创建。[来源路由六组对照](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L706)在原先缺失的位置新增显式 undefined、null、零或 false 均拒绝写入，读取方改写输入不改变原预览。仅重排已有零和 false 的属性时提交一次。测试使用模拟来源，未验证服务往返。
 
 2026-12-17 第 816 批（03-04-03-02-01，本地）。[模型新增会话](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L104)在模型目录、独立字段视图、原模型复制和提交前暂存核对中统一按数据包查询标识比较输入。[重新加载对照](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L673)在原查询上新增显式 undefined 参数并重查，原模型预览和在途字段准备均不能沿用新范围提交。仅重排字段查询属性时一次写入并核对生成键。参数用于模拟范围差异，未证明实服绑定版本或跨企业引用。

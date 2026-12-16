@@ -728,3 +728,23 @@ it.each(['missing','null','zero','false','reordered','changed-input'])('compares
     expect(owner.getState().preview?.prepared.source).toEqual(original.source)
   }
 })
+
+it.each(['partial-model','partial-fields','replaced-model'])('keeps confirmed creation pending when joint readback is invalid (%s)', async mode => {
+  const {owner, session, writes} = await confirmedCreateAwaitingReadback()
+  const modelId = owner.getState().modelId!
+  const models = session.metadataDataSet.getView('Base_DataModel')!
+  const fields = session.metadataDataSet.getView('Base_DataModel_Field', `createModel:${modelId}`)!
+  const refresh = fields.refresh.bind(fields)
+  const read = vi.spyOn(fields,'refresh').mockImplementationOnce(async () => {
+    const result = await refresh()
+    if (mode === 'replaced-model') await models.loadFromServer({allPages:true, maxRows:50000})
+    return result
+  })
+  if (mode !== 'replaced-model') vi.spyOn(mode === 'partial-model' ? models : fields,'isCompleteResult').mockReturnValueOnce(false)
+  await expect(owner.verify()).rejects.toThrow()
+  expect(read).toHaveBeenCalledTimes(mode === 'partial-model' ? 0 : 1)
+  expect(owner.getState()).toMatchObject({status:'readback', pending:true, modelId})
+  expect(writes()).toHaveLength(1)
+  await expect(owner.verify()).resolves.toEqual({confirmed:true, modelId})
+  expect(writes()).toHaveLength(1)
+})

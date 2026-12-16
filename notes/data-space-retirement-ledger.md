@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百七十九批（03-02-03-02-01，1 批）。** [限定建设意图](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 从三端一致的 cbb281fb1254d1db61eb8d5748e2a273e804f9cf 接续。页面任务约束被替换改前十二例均未拒绝，修后页面设计、工作台与工作流 67 文件 2156/2156 通过。改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:workflow-designs 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-02-02 固定人工决定。
+
 **2026-12-16 第七百七十八批（03-02-03-01，1 批）。** [AI 建设合同](plan-tree/03-02-03-ai-kernel.md#验收标准) main 从三端一致的 9ef00a7134a5ba9bd6b1253e01cf24df647492b6 接续。提示词与审批材料不一致改前八例均未拒绝，修后策划、工作台和工作流 7 文件 302/302，改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:workflow-designs 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-02-01 限定建设意图。
 
 **2026-12-16 第七百七十七批（03-02-02，1 批）。** [AI 辅助蓝图生成](plan-tree/03-02-requirements.md#验收标准) main 从三端一致的 5acea947110d8be836ca9620df68207be88d0ea6 接续。改前能力改名时误认同期菜单改名，改后策划、工作台与页面交接 5 文件 224/224，改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:project-blueprint-ssot 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-01 明确 AI 建设合同。

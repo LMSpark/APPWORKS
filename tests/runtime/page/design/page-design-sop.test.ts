@@ -131,3 +131,18 @@ describe('pageDesign prompt scope', () => {
     })).toThrow(/PAGE_DESIGN_OPERATION_INVALID|prompt input (mode|preserveExistingInteractions)/)
   })
 })
+
+it.each([
+  {requestId: 'request-B'}, {pageId: 'other'}, {projectId: 'other'}, {scenarioId: 'SCENE-B'},
+  {mode: 'create'}, {preserveExistingInteractions: false}, {description: '重新生成'},
+  {effectiveDescription: '替代需求'}, {planningTitle: '另一页面'}, {planningPath: '其他路径'},
+  {allowedOperations: {...SCENARIO_ONLY_OPERATIONS, script: true}}, {allowedOperations: {dataSet: true}},
+])('页面提示词拒绝替换本轮办理范围 %j', change => {
+  const pageInput = {...baseInput, mode: 'update' as const, scenarioId: 'SCENE-A',
+    preserveExistingInteractions: true, allowedOperations: SCENARIO_ONLY_OPERATIONS}
+  const binding = {pageInput, getPageDesignEditor: (): never => {throw Error('提示词不应打开编辑器')}}
+  const {systemPromptInterpolator} = createAppAgentWorkflowRuntimeBindings({pageDesign: binding})
+  const task = {editorSource: 'pageDesign', template: '', hints: [], input: pageInput}
+  expect(systemPromptInterpolator(task)).toContain('SCENE-A')
+  expect(() => systemPromptInterpolator({...task, input: {...pageInput, ...change}})).toThrow('本轮页面设计')
+})

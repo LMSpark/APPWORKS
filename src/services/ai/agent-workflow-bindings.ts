@@ -62,7 +62,7 @@ const PROJECT_PLANNING_GATE_RULE_KINDS = new Set([
 
 /** 激活页面设计工作流所需的宿主输入和页面设计绑定。 */
 export type ActivatePageDesignAgentWorkflowOptions =
-  PageDesignAgentWorkflowBindingOptions & Readonly<{
+  PageTaskBinding & Readonly<{
     host: AiAgentHost
   }>
 
@@ -74,7 +74,7 @@ export type ActivateProjectPlanningAgentWorkflowOptions =
 
 /** 为页面设计与项目策划分别提供实例和能力来源的组合参数。 */
 export type CreateAppAgentWorkflowRuntimeBindingsOptions = Readonly<{
-  pageDesign?: PageDesignAgentWorkflowBindingOptions
+  pageDesign?: PageTaskBinding
   projectPlanning?: PlanningTaskBinding
 }>
 
@@ -147,7 +147,7 @@ export function createAppAgentWorkflowRuntimeBindings(
     systemPromptInterpolator: command => {
       switch (command.editorSource) {
         case PAGE_DESIGN_EDITOR_SOURCE:
-          return formatPageDesignSystemPrompt(createPageDesignPromptInput(command.input))
+          return pageTaskPrompt(command.input, options.pageDesign?.pageInput)
         case PROJECT_PLANNING_EDITOR_SOURCE:
           return planningTaskPrompt(command.input, options.projectPlanning)
         default:
@@ -413,4 +413,22 @@ function planningTaskPrompt(input: JsonParams, binding?: PlanningTaskBinding): s
       })) throw Error('提示词输入与本轮策划材料不一致，请重新核对需求和节点')
   }
   return createProjectPlanningSystemPrompt(original ?? parsed, binding?.scopedPlanning !== undefined)
+}
+
+/** 正式运行时使用宿主选定的页面任务，定义预览仍可独立校验输入。 */
+type PageTaskBinding = PageDesignAgentWorkflowBindingOptions & Readonly<{pageInput?: PageDesignRunInput}>
+
+function pageTaskPrompt(input: JsonParams, original?: PageDesignRunInput): string {
+  const parsed = createPageDesignPromptInput(input)
+  if (!original) return formatPageDesignSystemPrompt(parsed)
+  const fields = ['requestId', 'projectId', 'pageId', 'scenarioId', 'mode', 'preserveExistingInteractions',
+    'description', 'effectiveDescription', 'planningTitle', 'planningPath'] as const
+  const expected = original.allowedOperations, actual = parsed.allowedOperations
+  const operationsMatch = expected === undefined || actual === undefined ? expected === actual
+    : Object.keys(expected).length === Object.keys(actual).length &&
+      Object.entries(expected).every(([key, value]) => Object.hasOwn(actual, key) && Reflect.get(actual, key) === value)
+  if (!operationsMatch || fields.some(field => input[field] !== original[field])) {
+    throw Error('提示词输入与本轮页面设计任务不一致，请核对原需求、目标和操作范围')
+  }
+  return formatPageDesignSystemPrompt(original)
 }

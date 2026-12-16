@@ -43,7 +43,7 @@
 | --- | --- | --- | --- | --- |
 | [03-02-03-02-01](#03-02-03-02-01) 限定建设意图 | 宿主分别限定可用节点和页面设计模式。[project-planning-agent-workflow-binding.ts 228](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L228)、[page-design-ai-runner.ts 198](../../src/services/page-design/page-design-ai-runner.ts#L198) | 验证复用 | 建设意图属宿主，模型会话不能自行扩展范围 | 取同一输入分别进入澄清、建议和交付，核实际工具清单 |
 | [03-02-03-02-02](#03-02-03-02-02) 固定人工决定 | 建设入口能识别项目，附件提交函数明确拒绝上传。[project-planning-attachments.ts 31](../../src/services/project-planning/project-planning-attachments.ts#L31)、[application-manager-page.vue 433](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L433) | 解除限制 | 原需求附件版本、正式绑定和可恢复写入仍受阻 | 先向文件责任方取得原次回读条件，再由工作台传入已确认的材料版本与决定 |
-| [03-02-03-02-03](#03-02-03-02-03) 生成蓝图与页面 | 蓝图与页面各有宿主接入 AI 会话。[project-planning-ai-runner.ts 117](../../src/services/project-planning/project-planning-ai-runner.ts#L117)、[page-design-ai-runner.ts 210](../../src/services/page-design/page-design-ai-runner.ts#L210) | 补齐功能 | 两次调用缺同一原需求下的联合来源证明 | 为蓝图、登记及查询配置分别保留原候选和会话引用，交人工审查 |
+| [03-02-03-02-03](#03-02-03-02-03) 生成蓝图与页面 | 蓝图与页面各有宿主接入 AI 会话。[project-planning-ai-runner.ts 117](../../src/services/project-planning/project-planning-ai-runner.ts#L117)、[page-design-ai-runner.ts 214](../../src/services/page-design/page-design-ai-runner.ts#L214) | 补齐功能 | 两次调用缺同一原需求下的联合来源证明 | 为蓝图、登记及查询配置分别保留原候选和会话引用，交人工审查 |
 | [03-02-03-02-04](#03-02-03-02-04) 接入验证规则 | 设计运行前有校验与放行检查。[page-design-gates.ts 166](../../src/services/page-design/page-design-gates.ts#L166)、[page-design-ai-runner.ts 198](../../src/services/page-design/page-design-ai-runner.ts#L198) | 验证复用 | 页面校验不代表蓝图引用及数据范围都已有效 | 用失效引用、缺组件及越域视图核逐项拒绝，校验期间不写业务 |
 | [03-02-03-02-05](#03-02-03-02-05) 交付验证结论 | 可读取校验状态并格式化失败信息。[page-design-gates.ts 151](../../src/services/page-design/page-design-gates.ts#L151)、[page-design-gates.ts 324](../../src/services/page-design/page-design-gates.ts#L324) | 补齐功能 | 需区分未执行、未通过与本次通过 | 按原候选关联规则版本和结论，工作台不沿用同名旧结果 |
 | [03-02-03-02-06](#03-02-03-02-06) 核交付授权 | 工作流限制蓝图命令，工具有调用前指令。[project-planning-agent-workflow-binding.ts 366](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L366)、[tool-call-executor.ts 167](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L167) | 核定合同 | 工具获准不等同于当前人有正式写入权 | 由宿主核实际对象、人员、版本及许可，未获准只保留候选 |
@@ -55,6 +55,8 @@
 | [03-02-03-02-12](#03-02-03-02-12) 核 Agent 定义的正式来源 | 定义页有发布和原定义核对路径。[WorkflowDesigns.vue 927](../../src/views/app/WorkflowDesigns.vue#L927)、[publication.ts 103](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L103) | 验证复用 | 定义发布、运行采用及应用候选采纳是三份证据 | 新会话按实际定义版核执行，再以原候选核工作台采纳，分别签收 |
 
 ## 验收标准
+
+第七百七十九批（03-02-03-02-01）。[页面设计任务](../../src/services/page-design/page-design-ai-runner.ts#L210)在激活前固定本轮输入，交给工作流及实际调用。[提示词](../../src/services/ai/agent-workflow-bindings.ts#L421)核请求、项目、页面、场景、设计模式、交互保留、需求和操作范围。逐域保留显式禁止与未设置的区别。[十二项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L140)覆盖替换同轮材料、改目标、改变操作范围。此项仅核页面设计意图，工具实际执行、采纳与发布分别验收。
 
 2026-12-15 第 592 批（03-02-03-02-12，本地）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L267)要求页面设计、项目策划定义分别声明对应工具检查，拒绝不支持的规则。[两类新会话](../../tests/app/services/workflow-designs.test.ts#L493)从模拟文件来源读取仓内定义，核缺检查、缺主规则及混入未知规则均零注册，更新提示词后按原文分别比对新旧摘要。仍需分别取证正式发布、运行采用与人工采纳。
 

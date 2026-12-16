@@ -207,7 +207,12 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     : await command.editor.loadScenarioDefinitions({ scenarioId: command.scenarioId })
   assertTarget()
   const drafts = scene ? { definitionDrafts: createDefinitionDrafts(scene) } : {}
+  const pageInput = Object.freeze(buildPageDesignRunInput({
+    requestId, pageId, projectId: command.editor.project.projectId,
+    options: command, planning,
+  }))
   const {host: pageDesignHost, source: definitionSource} = await activatePageDesignAgentWorkflow({
+    pageInput,
     host: createAiAgentHost({ turnCallbacks: createAiAgentTurnCallbacks(), maxToolRounds: 16 }),
     getPageDesignEditor: (context) => {
       if (context.moduleInstanceId !== requestId) {
@@ -256,12 +261,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     const outcome = await adapter.run({
     host: pageDesignHost,
     alias: PAGE_DESIGN_MODULE_ID,
-    input: buildPageDesignRunInput({
-      requestId, pageId,
-      projectId: command.editor.project.projectId,
-      options: command,
-      planning,
-    }),
+    input: pageInput,
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
     onAbort: reason => {
       session.aborted = true

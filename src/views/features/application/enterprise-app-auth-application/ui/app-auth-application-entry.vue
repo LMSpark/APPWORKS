@@ -12,8 +12,8 @@ AI用途：只从当前企业获准读取的有效申请进入，导航提交前
 <script setup lang="ts">
 import {onActivated, onBeforeUnmount, onDeactivated, ref} from 'vue'
 import {isNavigationFailure, NavigationFailureType, useRouter} from 'vue-router'
-import type {DataView} from '@spark-appworks/spark-data'
-import {RendererButton} from '@spark-appworks/spark-component'
+import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {PAGE_RUNTIME, RendererButton, useSparkComponent} from '@spark-appworks/spark-component'
 import {isCommittedApplicationPage} from '@/platform-adapters/project/project-shell'
 import {pushApplicationBusinessHome} from '@/services/project/navigation/project-navigation-guard'
 import {isAppAuthRelationId, isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
@@ -22,6 +22,7 @@ import {APP_AUTH_SCENARIOS, readAppAuthRelation, readAppAuthSession} from '../mo
 const props = defineProps<{view: DataView; authenticationIsCurrent: () => boolean}>()
 const emit = defineEmits<{inactive: [message: string]}>()
 const router = useRouter()
+const {sparkConsume} = useSparkComponent({type: 'app-auth-application-entry'})
 const opening = ref(false), error = ref('')
 let active = true, activation = 0
 
@@ -32,6 +33,14 @@ function captureEntry(view: DataView) {
   if (!row || view.primaryKey !== 'id' || view.dataTable?.modelBinding?.modelName !== 'enterprise_app_auth'
     || view.getDataSet()?.scenarioId !== APP_AUTH_SCENARIOS.myRequests
     || (view.viewId !== 'byId' && view.viewId !== 'bySubmittedId')) throw Error('缺少正式申请关系')
+  const runtime = sparkConsume(PAGE_RUNTIME)
+  const key = buildDataViewKey('enterprise_app_auth', view.viewId, APP_AUTH_SCENARIOS.myRequests)
+  const assertBinding = () => {
+    if (!runtime || runtime.destroyed || sparkConsume(PAGE_RUNTIME) !== runtime || runtime.resolveView(key) !== view) {
+      throw Error('原申请读取已失效，请重新核对关系')
+    }
+  }
+  assertBinding()
   const assertRow = view.captureReadRow(row, ['id', 'enterprise_id', 'ent_shortname', 'request_type', 'auth_status', 'app_id', 'source_ent'])
   const current = readAppAuthSession(), appId = row['app_id'], id = row['id'], source = row['source_ent']
   if (row['enterprise_id'] !== current.enterpriseId || row['ent_shortname'] !== current.entShortName || row['request_type'] !== 'REQUEST' || row['auth_status'] !== 'ACTIVE'
@@ -44,6 +53,7 @@ function captureEntry(view: DataView) {
   return {appId, query, assertCurrent() {
     if (!login() || login !== props.authenticationIsCurrent) throw Error('原申请的会话范围已失效')
     if (!active || props.view !== view || view.currentRow !== row) throw Error('原申请读取已失效')
+    assertBinding()
     const session = readAppAuthSession()
     if (session.enterpriseId !== current.enterpriseId || session.entShortName !== current.entShortName || session.userId !== current.userId) throw Error('原申请会话已失效')
     assertRow()
@@ -63,11 +73,10 @@ async function enter(): Promise<void> {
   try {
     const assertSourceCurrent = () => {
       if (activation !== originalActivation) throw Error('原申请读取已失效')
-      entry.assertCurrent()
-    }
-    try {assertSourceCurrent()} catch (cause) {
-      emit('inactive', cause instanceof Error ? cause.message : '原申请读取已失效')
-      return
+      try {entry.assertCurrent()} catch (cause) {
+        emit('inactive', cause instanceof Error ? cause.message : '原申请读取已失效')
+        throw cause
+      }
     }
     // 先拦截已失效的入口，目录加载后在原会话仍有效时再次核对。
     const verifyRelation = async () => {

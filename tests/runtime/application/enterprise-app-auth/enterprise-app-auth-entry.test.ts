@@ -242,3 +242,38 @@ it('回执视图同键换源后旧入口不得发起核验，重新核对原关�
   expect(openBusinessHome).toHaveBeenCalledTimes(1)
   expect(http.saves).toHaveLength(1)
 })
+
+it.each([
+  ['详情', '点击前'], ['回执', '点击前'], ['详情', '目录加载期间'], ['回执', '目录加载期间'],
+])('%s 在%s换绑后旧入口不再读取或提交导航', async (surface, phase) => {
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  row['auth_status'] = 'ACTIVE'
+  const detail = surface === '详情'
+  const {runtime} = await open(detail ? MyPage : ApplyPage, MY)
+  if (detail) await click('查看当前结果')
+  else {
+    await click('申请')
+    http.confirmRequest = () => ({...row})
+    await click('提交申请')
+  }
+  const page = runtime()
+  const key = `${MY}@enterprise_app_auth@${detail ? 'byId' : 'bySubmittedId'}`
+  const resolve = page.resolveView.bind(page)
+  const other = resolve(`${MY}@enterprise_app_auth@default`)!
+  expect(other).toBeDefined()
+  const before = reads().length
+  let changed = phase === '点击前'
+  const binding = vi.spyOn(page, 'resolveView').mockImplementation(name => changed && name === key ? other : resolve(name))
+  const commit = vi.fn()
+  openBusinessHome.mockImplementationOnce(async (_router, _appId, source: {verifyRelation: () => Promise<void>}) => {
+    changed = true
+    await source.verifyRelation()
+    commit()
+  })
+  try {await click('进入应用')} finally {binding.mockRestore()}
+  expect(commit).not.toHaveBeenCalled()
+  expect(openBusinessHome).toHaveBeenCalledTimes(phase === '点击前' ? 0 : 1)
+  expect(reads()).toHaveLength(before + (phase === '点击前' ? 0 : 1))
+  expect(buttons('进入应用')).toHaveLength(0)
+  expect(http.saves).toHaveLength(detail ? 0 : 1)
+})

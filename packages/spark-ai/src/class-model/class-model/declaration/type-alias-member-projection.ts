@@ -11,7 +11,7 @@ import { normalizeRepoPath, sourceFileFromEmitPath, readMemberName } from './dts
 import { projectCommonObjectProperties } from '../schema/class-model-schema-projection'
 import { createProvenance } from './component-provenance'
 import {
-  isFunctionPropertySignature,
+  functionPropertyType,
   projectFunctionPropertySignature,
   projectMethodSignature,
   projectPropertySignature,
@@ -123,6 +123,7 @@ export function typeNodeAttributes(command: TypeNodeAttributesCommand): Attribut
 }
 
 export function methodsFromTypeNode(command: TypeNodeMethodsCommand): MethodMeta[] {
+  if (ts.isParenthesizedTypeNode(command.typeNode)) return methodsFromTypeNode({site: command.site, typeNode: command.typeNode.type})
   const { site, typeNode } = command
   if (ts.isTypeLiteralNode(typeNode)) {
     return typeLiteralMethods({ site, typeNode })
@@ -151,7 +152,7 @@ function typeLiteralAttributes(command: TypeLiteralAttributesCommand): Attribute
   const attributes: AttributeMeta[] = []
   for (const member of typeNode.members) {
     if (!ts.isPropertySignature(member)) continue
-    if (isFunctionPropertySignature(member)) continue
+    if (functionPropertyType(member)) continue
     const memberName = readMemberName(member.name)
     if (memberName === undefined) continue
     attributes.push(projectPropertySignature({
@@ -177,14 +178,16 @@ function typeLiteralMethods(command: TypeLiteralMethodsCommand): MethodMeta[] {
       }))
       continue
     }
-    if (ts.isPropertySignature(member) && isFunctionPropertySignature(member)) {
+    if (ts.isPropertySignature(member)) {
+      const callable = functionPropertyType(member)
+      if (!callable) continue
       const memberName = readMemberName(member.name)
       if (memberName === undefined) continue
       methods.push(projectFunctionPropertySignature({
         site,
         memberName,
         member,
-        typeNode: member.type,
+        typeNode: callable,
       }))
     }
   }

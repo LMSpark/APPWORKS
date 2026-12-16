@@ -19,7 +19,7 @@ import { enumMemberConstSchema } from './dts-enum-schema'
 import { createProvenance, readComponentNameFromPropsFile } from './component-provenance'
 import { classLikeDeclarationRelations, typeAliasDeclarationRelations } from './declaration-relations'
 import {
-  isFunctionPropertySignature,
+  functionPropertyType,
   projectAccessorMember,
   projectConstructor,
   projectDefaultConstructor,
@@ -147,12 +147,13 @@ export function projectInterfaceDeclaration(command: InterfaceDeclarationProject
     if (ts.isPropertySignature(member)) {
       const memberName = readMemberName(member.name)
       if (memberName === undefined) continue
-      if (isFunctionPropertySignature(member)) {
+      const callable = functionPropertyType(member)
+      if (callable) {
         methods.push(projectFunctionPropertySignature({
           site: siteWithName,
           memberName,
           member,
-          typeNode: member.type,
+          typeNode: callable,
         }))
         continue
       }

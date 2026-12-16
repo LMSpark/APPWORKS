@@ -1,7 +1,7 @@
 import {JsonSchemaValidator} from '@spark-appworks/spark-json-document'
 import {readDtsFileProjectionDocument} from '../../../packages/spark-ai/src/class-model/class-model/bundle/read-dts-class-model-bundle-json'
 import type {DtsFileProjectionBundleJson} from '../../../packages/spark-ai/src/class-model/class-model/bundle/dts-bundle-types'
-import {mkdtempSync, readFileSync, rmSync} from 'node:fs'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {afterEach, beforeEach, describe, expect, it} from 'vitest'
@@ -170,5 +170,46 @@ describe('schema model links follow the declaration visible at the type use', ()
     expect(loader.buildLoadedSurface().models['Worker']).toBe(expected)
     expect(await loader.ensureClassName('Ticket')).toBeDefined()
     expect(await loader.ensureClassName('Order')).toBeDefined()
+  })
+
+  it.each(['type', 'interface'])('retains grouped callable members and their original Worker sources in %s', async kind => {
+    const body = [
+      'local: Worker;',
+      'assign(input: Worker): External;',
+      'receive: (((input: External) => Worker));',
+      'fallback: ((() => Worker) | string);',
+    ].join('\n')
+    const shard = project(new Map([
+      [provider, 'export type Worker = { externalId: number };'],
+      [barrel, 'export { Worker } from "./provider.js";'],
+      [entry, [
+        'import type { Worker as External } from "@domain/api";',
+        'export type Worker = { code: string };',
+        kind === 'type' ? `export type Dispatch = Readonly<(({ ${body} }))>;` : `export interface Dispatch { ${body} }`,
+      ].join('\n')],
+    ]))
+    const model = readDtsFileProjectionDocument(shard).models['Dispatch']
+    const members = model?.declarationKind === 'typeAlias' ? model.typeAlias.members
+      : model?.declarationKind === 'interface' ? model.interfaceDecl.members : undefined
+    expect(members?.methods.map(item => item.name)).toEqual(['assign','receive'])
+    expect(members?.attributes.map(item => item.name)).toEqual(['local','fallback'])
+    const {projectDtsFileProjection} = await import('../../../packages/spark-ai/src/class-model/class-model/declaration/project-from-declarations')
+    const absolutePath = join(root, 'dispatch.d.ts')
+    writeFileSync(absolutePath, [
+      'type Worker = { code: string }; type External = { externalId: number };',
+      kind === 'type' ? `export type Dispatch = Readonly<(({ ${body} }))>;` : `export interface Dispatch { ${body} }`,
+    ].join('\n'))
+    const original = projectDtsFileProjection({repoRoot:root, absolutePath}).models['Dispatch']
+    const source = original?.declarationKind === 'typeAlias' ? original.typeAlias.members
+      : original?.declarationKind === 'interface' ? original.interfaceDecl.members : undefined
+    if (!source) throw Error('Missing original Dispatch')
+    for (const member of [...source.attributes, ...source.methods]) {
+      expect(member.provenance).toMatchObject({file:'dispatch.ts', className:'Dispatch', memberName:member.name,
+        declarationKind:kind === 'type' ? 'typeAlias' : 'interface'})
+    }
+    const local = expect.objectContaining({$ref:'#/$defs/Worker'})
+    const remote = expect.objectContaining({$ref:'../packages/domain/provider.ts.json#/$defs/Worker'})
+    expect(members?.methods[0]).toMatchObject({paramsSchema:{properties:{input:local}}, returnSchema:remote})
+    expect(members?.methods[1]).toMatchObject({paramsSchema:{properties:{input:remote}}, returnSchema:local})
   })
 })

@@ -94,7 +94,7 @@ export function projectPropertySignature(command: PropertySignatureCommand): Att
       line,
       className,
       memberName,
-      declarationKind: 'interface',
+      declarationKind: ts.isInterfaceDeclaration(member.parent) ? 'interface' : 'typeAlias',
     }),
   }
 }
@@ -117,7 +117,7 @@ export function projectFunctionPropertySignature(command: FunctionPropertySignat
       line,
       className,
       memberName,
-      declarationKind: 'typeAlias',
+      declarationKind: ts.isInterfaceDeclaration(member.parent) ? 'interface' : 'typeAlias',
     }),
   }
 }
@@ -165,7 +165,7 @@ export function projectMethodSignature(command: MethodSignatureCommand): MethodM
       line,
       className,
       memberName,
-      declarationKind: 'interface',
+      declarationKind: ts.isInterfaceDeclaration(member.parent) ? 'interface' : 'typeAlias',
     }),
   }
 }
@@ -217,6 +217,9 @@ export function projectDefaultConstructor(command: Readonly<{
   }
 }
 
-export function isFunctionPropertySignature(member: ts.PropertySignature): member is ts.PropertySignature & Readonly<{ type: ts.FunctionTypeNode }> {
-  return member.type !== undefined && ts.isFunctionTypeNode(member.type)
+/** 只去除类型分组，联合中的函数分支不能把整个字段变成可调用方法。 */
+export function functionPropertyType(member: ts.PropertySignature): ts.FunctionTypeNode | undefined {
+  let node = member.type
+  while (node && ts.isParenthesizedTypeNode(node)) node = node.type
+  return node && ts.isFunctionTypeNode(node) ? node : undefined
 }

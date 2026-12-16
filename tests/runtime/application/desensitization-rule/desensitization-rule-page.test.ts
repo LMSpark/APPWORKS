@@ -334,3 +334,26 @@ describe('脱敏样例', () => {
     expect(buildRuleSample({regex: 'z', template: '*', original: 'abc', global: false}).error).toContain('原文不合法')
   })
 })
+
+it.each(['脱敏分类', '脱敏全局替换'])('%s 缺少有效名称时保留原草稿，字典恢复后仅保存一次', async model => {
+  const f = await open()
+  const record = f.http.records[model]![0]!
+  const label = record['txt']
+  const options = f.dataSet.getView(model)!
+  f.action('编辑')(f.rules.rows[0]!)
+  await flushPromises()
+  f.rules.updateEditingValue('R1', 'template', '#')
+  for (const invalid of ['  ', null]) {
+    record['txt'] = invalid
+    await options.refresh()
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.rules.getEditingRow('R1')).toMatchObject({template: '#', desensitized_sample: '*ba'})
+    expect(document.body.textContent).toContain(model === '脱敏分类' ? '请选择有效的分类' : '请选择有效的全局匹配方式')
+  }
+  record['txt'] = label
+  await options.refresh()
+  await f.click('确定')
+  await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#ba'))
+  expect(f.http.saves).toHaveLength(1)
+})

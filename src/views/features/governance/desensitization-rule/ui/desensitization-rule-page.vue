@@ -124,10 +124,10 @@ function selectedOption(key: string, value: unknown): boolean {
   const options = view(key)
   options.captureReadResult()()
   const matches = options.rows.filter(row => options.fieldAccess(row, 'val').read === 'visible'
-    && options.fieldAccess(row, 'txt').read === 'visible'
     && (typeof row['val'] === 'string' || typeof row['val'] === 'number') && String(row['val']) === String(value))
   if (matches.length > 1) throw new Error('字典选项编码不唯一')
-  return matches.length === 1
+  const option = matches[0]
+  return !!option && options.fieldAccess(option, 'txt').read === 'visible' && typeof option['txt'] === 'string' && !!option['txt'].trim()
 }
 function validateRule(current: Extract<Dialog, {kind: 'edit'}>, row: Readonly<DataRow>): string | undefined {
   try {

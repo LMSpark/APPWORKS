@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-16 第 742 批（01-01-05-02-02，本地反向审核）。[启动入口](../../src/main.ts#L336)注入页面发布、调用准备与场景加载，复验[换人后的节点入口](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)和[同键工单视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L238)。[设计工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L245)按原编辑器、作用范围、页面实例和文件执行方代次约束 AI 操作。[同应用同页重开](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1171)时让旧组件树编辑迟到，分别检查新规则原文与人工草稿。规则文件视图和页面正文均未被替换，脚本不变，无新候选或上传。AI 执行使用夹具，未验证实服模型与企业启用。
+
 2026-12-16 第 741 批（01-01-05-02-01，本地生产构建）。main 的 add4d988c966a52288944f394b70644cf3adeaf5，Node 24.18.0、pnpm 11.8.0。按包清单核 spark-utils 0.4.4、spark-json-document 0.2.0、spark-data 0.5.4、spark-project-model 0.1.0、spark-component 0.4.5，spark-ai、spark-app 和源码插件 vite-plugin-spark-catalog 均为 0.3.7。构建扫描 302 个组件（119 同步、183 异步）。保留构建分块大小与静态、动态导入重叠警告。
 
 Edge 新上下文从本机临时 HTTP 静态站点打开构建后的公共首页，无页面异常。浏览器按[清单 URL](../../src/services/class-model-artifacts/artifact-urls.ts#L14)解析相对路径，1,870 个分片的响应类型、JSON 解析及逐文件 SHA-256 与生成数据核对通过。构建后的[知识 Worker](../../src/services/class-model-artifacts/class-model-knowledge.worker.ts)依次初始化 ProjectBlueprint、PageTool、DataSet、DataTable、DataView，五次 modelGuide 均包含目标类型名。入口 HTML SHA-256 为 44C085FB486727ACF297A6688B4269D2DBA40E02491DA5A200B410F92F0E70EE，清单为 41D5EF1E05F5C76337DEF377D46B7541C9AC7334600827CD8311C4EEC7D1F6F2。已关闭临时站点。未验证实际部署、企业启用或移除选配能力后的启动。

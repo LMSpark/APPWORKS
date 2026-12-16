@@ -1168,7 +1168,7 @@ describe('DevState 页面文件闭环', () => {
     } finally { scope.stop() }
   })
 
-  it('退出再回到相同 app/page 后，旧 AI 运行不能借新绑定写入',async()=>{
+  it.each(['baseline','manual'])('退出再回到相同 app/page 后，旧 AI 运行不能借新绑定写入 %s',async mode=>{
     const root = createAiPageBlueprint()
     const scope=effectScope(),state=scope.run(()=>useDevState())!
     let getRunEditor:((context:{moduleInstanceId:string})=>ProjectWorkspace)|undefined
@@ -1204,6 +1204,16 @@ describe('DevState 页面文件闭环', () => {
       await runReached
       await state.openEditingProject({projectId:'APP-A'},{force:true})
       state.project.setActivePage('demo')
+      await ensureDevStateActivePageLoaded(state)
+      const rule = await state.loadPageToolFileDataView({pageId:'demo', fileName:'rule.json'})
+      const ruleId = rule.currentRow && rule.getPkKey(rule.currentRow)
+      if (ruleId === null || ruleId === undefined) throw Error('重开后缺少规则行')
+      const page = state.project.openPageDesign('demo')
+      if (mode === 'manual') page.setFileText('rule.json', '{"type":"r-text","id":"manual","props":{"label":"人工稿"}}')
+      const expected = page.getFileText('rule.json')
+      if (mode === 'manual') expect(expected).toContain('人工稿')
+      else expect(expected).toBe('[]')
+      expect(rule.getEditingRow(ruleId)?.['text']).toBe(expected)
       const currentView=await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
       const currentRow=currentView.currentRow,currentId=currentRow&&currentView.getPkKey(currentRow)
       if(currentId===null||currentId===undefined)throw new Error('reopened script row has no DataView identity')
@@ -1212,6 +1222,12 @@ describe('DevState 页面文件闭环', () => {
 
       expect(runError).toBeInstanceOf(Error)
       expect(String(runError)).toMatch(/PAGE_TOOL_FILE_VIEW_STALE/)
+      expect(rule.hasEditingChanges(ruleId)).toBe(mode === 'manual')
+      expect(rule.getEditingRow(ruleId)?.['text']).toBe(expected)
+      expect(page.getFileText('rule.json')).toBe(expected)
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(pageFiles.files.get('demo/rule.json')).toBe('[]')
       expect(currentView.hasEditingChanges(currentId)).toBe(false)
       expect(currentView.getEditingRow(currentId)?.['text']).toBe('baseline')
     }finally{releaseRun();scope.stop()}

@@ -156,3 +156,24 @@ it('审核回执视图刷新为同键新申请时立即撤下原决定核对结�
   expect(result()).toContain('待审批')
   expect(http.saves).toHaveLength(1)
 })
+
+it.each(['REVOKED', 'PENDING'])('申请方详情同键刷新为 %s 后撤下原入口，重开按新状态展示', async status => {
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  row['auth_status'] = 'ACTIVE'
+  const {wrapper, runtime} = await open(MyPage, MY)
+  await click('查看当前结果')
+  const text = () => document.querySelector('[role="dialog"]')?.textContent ?? ''
+  expect(text()).toContain('进入应用')
+  const view = runtime().resolveView(`${MY}@enterprise_app_auth@byId`)!
+  row['auth_status'] = status
+  expect((await view.requestRefresh({defer: false})).refreshStatus).toBe('read')
+  await wrapper.vm.$nextTick()
+  expect(text()).not.toContain('进入应用')
+  expect(text()).not.toContain('已生效')
+  expect(text()).toContain('原申请读取已失效')
+  await click('关闭')
+  await click('查看当前结果')
+  expect(text()).toContain(status === 'PENDING' ? '待审批' : '已撤销')
+  expect(text()).not.toContain('进入应用')
+  expect(http.saves).toHaveLength(0)
+})

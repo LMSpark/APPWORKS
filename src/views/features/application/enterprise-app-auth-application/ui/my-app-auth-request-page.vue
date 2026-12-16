@@ -307,4 +307,20 @@ function finishApply(submission?: ConfirmedAppAuthSubmission): void {
   void reload.refresh(view, submission ? '申请已提交' : '申请窗口已关闭',
     () => session.isCurrent(runtime) && listView.value === view && login())
 }
+
+// 详情和进入按钮只属于打开时核对的原行。同键重查也必须重新打开核验。
+watch(detailReady, (shown, _, onCleanup) => {
+  const current = opening.value
+  if (!shown || !current) return
+  const events = current.view.events
+  const expire = () => {
+    if (opening.value === current) invalidateDetail('原申请读取已失效，请关闭后重新查询')
+  }
+  events.on('requestStateChanged', expire)
+  events.on('currentRowChanged', expire)
+  onCleanup(() => {
+    events.off('requestStateChanged', expire)
+    events.off('currentRowChanged', expire)
+  })
+}, {flush: 'sync'})
 </script>

@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 837 批（03-04-06-03，本地）。[申请方详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L312)仅在已核对的本次读取期间展示决定及入口。重新查询或当前行变化时撤下原详情和进入按钮，提示关闭后重新查询。[同键重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L160)分别从已生效改为已撤销和待审批，刷新后不保留旧入口，重新打开显示新状态，全程零写入。[双方交接](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L8)另验同企同应用两笔决定按原键逆序重开。夹具未证明实服撤销强制、并发裁决和跨模型键映射。
+
 第 638 批（03-04-06-03，本地）。[竞争办理与申请人重开](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L48)在两个审核实例先后提交相反决定后，关闭两页，切换至申请企业的申请人，按 R1 查询并打开当前结果。拒绝胜出时分别验证意见可读与隐藏，通过胜出时仅见初始化中，落败意见不得显示。全过程只有一笔被夹具接纳的写入，R2 未变。两页使用同一办理人，夹具指定竞争结果并共用记录。正式验收仍需独立会话及服务方的条件裁决、原次回执、跨场景键映射和字段范围证据。
 
 ### 03-04-06-01 申请和审核的结果判定

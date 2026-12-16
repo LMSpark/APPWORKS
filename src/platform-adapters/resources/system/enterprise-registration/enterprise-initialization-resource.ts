@@ -85,12 +85,11 @@ export class EnterpriseInitializationResource{
   const verifyAdmission=async(intent:Intent)=>{
    let state: string
    try {
-    state=await readEnterpriseAuditState(readback,intent.enterpriseId,guard)
-    guard()
-    const observed=readback.rows[0]
-    if(!observed||readback.getPkKey(observed)!==intent.enterpriseId)throw Error('原企业回读目标已变化')
-    readback.captureReadRow(observed,['rowid','ShortName','CheckState'])()
-    const name=observed['ShortName']
+    const readState=await readEnterpriseAuditState(readback,intent.enterpriseId,guard)
+    const observed=readState()
+    state=observed.state
+    readback.captureReadRow(observed.row,['ShortName'])()
+    const name=observed.row['ShortName']
     if(name!==intent.shortName)throw Error('原企业英文简称与初始化目标不一致')
    } catch (cause) {
     throw new EnterpriseInitializationUnknown(`原结果待核：${cause instanceof Error?cause.message:String(cause)}`,{cause})

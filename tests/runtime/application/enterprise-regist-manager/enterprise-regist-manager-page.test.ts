@@ -1044,7 +1044,7 @@ it.each(['submit','verify'])('does not refresh a replacement enterprise list on 
   expect(document.body.textContent).not.toContain('企业开通仍待核验')
 })
 
-it.each(['count','context','list'])('rechecks the original rejection without writing twice after %s drift',async mode=>{
+it.each(['count','context','list','handoff'])('rechecks the original rejection without writing twice after %s drift',async mode=>{
   const {row,runtime,backend}=await mountEnterpriseWorkspace()
   const list=runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)
   const readback=runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@rejectionReadback`)
@@ -1057,6 +1057,14 @@ it.each(['count','context','list'])('rechecks the original rejection without wri
     if(mode==='context')readback.queryContext={...readback.queryContext,enterpriseId:'E-FIRST'}
     return result
   })
+  if(mode==='handoff'){
+    const capture=readback.captureReadRow.bind(readback)
+    vi.spyOn(readback,'captureReadRow').mockImplementationOnce((row,fields)=>{
+      const proof=capture(row,fields)
+      queueMicrotask(()=>{readback.rows.push({...row})})
+      return proof
+    })
+  }
   backend.omitAuditCount=mode==='count'
   await audit.trigger('click')
   await clickDialogAction('不通过')

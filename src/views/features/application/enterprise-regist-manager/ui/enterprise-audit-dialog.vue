@@ -224,15 +224,14 @@ async function verifyRejection(): Promise<void> {
       throw Error('原企业审核回读入口已失效')
     }
     const assertList = view.captureReadResult()
-    const state = await readEnterpriseAuditState(rejectionReadback, reviewedEnterpriseId, () => {
+    const readState = await readEnterpriseAuditState(rejectionReadback, reviewedEnterpriseId, () => {
       if (!sameReview() || owner?.resolveView(props.rejectionReadbackKey) !== rejectionReadback) {
         throw Error('原企业审核回读入口已失效')
       }
       assertList()
     })
     if (!sameReview()) return
-    assertList()
-    if (state !== String(rejectedState)) throw Error('原企业当前状态尚未确认为未通过')
+    if (readState().state !== String(rejectedState)) throw Error('原企业当前状态尚未确认为未通过')
     pageService.showMessage('已核实该企业审核状态为未通过', 'success')
     emit('close', 'saved')
   } catch (cause) {

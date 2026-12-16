@@ -13,8 +13,8 @@ export function uniqueEnterpriseRow(view: DataView, enterpriseId: string): DataR
   return matches[0]
 }
 
-/** 通过本次审核的具名视图，读取同一企业可见且完整的审核状态。 */
-export async function readEnterpriseAuditState(view: DataView, enterpriseId: string, assertCurrent: () => void): Promise<string> {
+/** 捕获本次审核回读，调用方在使用结果时复核查询、原行、字段与完整性。 */
+export async function readEnterpriseAuditState(view: DataView, enterpriseId: string, assertCurrent: () => void): Promise<() => {state: string; row: DataRow}> {
   assertCurrent()
   if (view.primaryKey !== 'rowid' || view.dataTable?.modelBinding?.modelName !== 'Base_Enterprise_Info') {
     throw Error('原企业审核回读视图身份不匹配')
@@ -26,12 +26,19 @@ export async function readEnterpriseAuditState(view: DataView, enterpriseId: str
     throw Error('暂无法回读原企业状态', {cause: result.error ?? view.loadingError})
   }
   const row = view.rows[0]
-  if (!row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
-    || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
-    throw Error('未查到唯一的原企业记录')
+  if (!row) throw Error('未查到唯一的原企业记录')
+  const checkResult = view.captureReadResult()
+  const checkRow = view.captureReadRow(row, ['rowid', 'CheckState'])
+  return () => {
+    assertCurrent()
+    checkResult()
+    checkRow()
+    if (view.rows[0] !== row || view.queryContext['enterpriseId'] !== enterpriseId || !view.isCompleteResult(1)
+      || row['rowid'] !== enterpriseId || view.getPkKey(row) !== enterpriseId) {
+      throw Error('未查到唯一的原企业记录')
+    }
+    const state = row['CheckState']
+    if (typeof state !== 'string' && typeof state !== 'number') throw Error('原企业审核状态不可读')
+    return {state: String(state), row}
   }
-  view.captureReadRow(row, ['rowid', 'CheckState'])()
-  const state = row['CheckState']
-  if (typeof state !== 'string' && typeof state !== 'number') throw Error('原企业审核状态不可读')
-  return String(state)
 }

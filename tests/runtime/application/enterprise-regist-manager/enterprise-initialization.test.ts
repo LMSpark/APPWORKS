@@ -1,5 +1,5 @@
 // @vitest-environment node
-import {afterEach,expect,it} from 'vitest'
+import {afterEach,expect,it,vi} from 'vitest'
 import {DataSpaceRuntimeApi,DataSet,bindDataSetCommandSubmit} from '@spark-appworks/spark-data'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import {EnterpriseInitializationResource} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
@@ -57,7 +57,7 @@ async function fixture(configure:(http:EnterpriseHttp)=>void=()=>undefined){
  }}).binding(command)
  bindDataSetCommandSubmit(command,binding)
  await list.refresh();await command.refresh()
- return{list,command,http,binding,save:()=>ds.saveChanges({views:[{tableName:'EnterpriseInitializationRequest',viewId:'default'}]})}
+ return{list,readback,command,http,binding,save:()=>ds.saveChanges({views:[{tableName:'EnterpriseInitializationRequest',viewId:'default'}]})}
 }
 
 it('records acceptance and the observed admission of the original enterprise without a readiness claim',async()=>{
@@ -235,4 +235,24 @@ it.each(['prepare', 'dispatch'])('refuses ambiguous enterprise keys at %s even w
  const action = phase === 'dispatch' ? f.save() : f.command.addRow({enterpriseId:'E1'})
  await expect(action).rejects.toThrow('企业记录身份不唯一')
  expect(f.http.posts).toEqual([])
+})
+
+it.each(['duplicate','context'])('rechecks admission at handoff after %s drift without reposting',async mode=>{
+ const f=await fixture()
+ await f.command.addRow({enterpriseId:'E1'})
+ const read=f.readback.captureReadRow.bind(f.readback)
+ vi.spyOn(f.readback,'captureReadRow').mockImplementationOnce((row,fields)=>{
+  const proof=read(row,fields)
+  queueMicrotask(()=>{
+   if(mode==='duplicate')f.readback.rows.push({...row})
+   else f.readback.queryContext={...f.readback.queryContext,enterpriseId:'E2'}
+  })
+  return proof
+ })
+ await expect(f.save()).rejects.toThrow('原结果待核')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.http.posts).toHaveLength(1)
+ await f.save()
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ expect(f.http.posts).toHaveLength(1)
 })

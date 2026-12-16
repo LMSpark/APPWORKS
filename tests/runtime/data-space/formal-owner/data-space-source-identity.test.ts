@@ -724,3 +724,49 @@ it.each(['other', ''])('分派发出后再修改同字段为 "%s"，回执只确
     expect(http.saveRequests).toHaveLength(1)
   } finally {release(); page.dispose()}
 })
+
+it.each(['switch','independent'])('同企业接单人重开同键工单与原分派批次独立核验 %s', async mode => {
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  const open = ticketPageLoader(new Set())
+  enterSecondTenant(api)
+  const sender = api.session.get()!
+  const original = await open(api)
+  const ds = original.page.getDataSet('SCENE')!
+  try {
+    original.view.updateEditingValue('K', 'assignee', 'worker')
+    http.saveError = Error('fixture receipt lost')
+    await expect(ds.saveRecord(original.view, 'K')).rejects.toThrow()
+    const batchId = ds.saveJournal.batchId
+    expect(batchId).toBeTruthy()
+    expect(ds.saveJournal.views).toMatchObject([{state:'unknown', confirmedCount:0}])
+    const receiver = mode === 'switch' ? api : activeApi(http)
+    enterSecondTenant(receiver, 'worker')
+    const received = await open(receiver)
+    try {
+      expect(received.view.rows[0]?.['assignee']).toBe('worker')
+      expect(received.page.getDataSet('SCENE')!.saveJournal.views).toEqual([])
+      expect(ds.saveJournal).toMatchObject({batchId, completed:false, views:[{state:'unknown', confirmedCount:0}]})
+    } finally { received.page.dispose() }
+    const reads = http.queryRequests.length
+    if (mode === 'switch') {
+      // 身份切回也不能恢复旧会话的原查询许可。
+      for (const actor of ['worker', 'sender']) {
+        if (actor === 'sender') api.session.save(sender)
+        expect(await ds.verifySaveJournal()).toMatchObject({batchId, completed:false, views:[{state:'unknown', confirmedCount:0}]})
+        expect(http.queryRequests).toHaveLength(reads)
+      }
+      const reopened = await open(api)
+      try { expect(reopened.view.rows[0]?.['assignee']).toBe('worker') }
+      finally { reopened.page.dispose() }
+      expect(ds.saveJournal.completed).toBe(false)
+    } else {
+      expect(await ds.verifySaveJournal()).toMatchObject({batchId, completed:true, views:[{confirmedCount:1}]})
+      expect(http.queryRequests.length).toBeGreaterThan(reads)
+    }
+    const a = await open(activeApi(http))
+    try { expect(a.view.rows[0]?.['assignee']).toBe('') }
+    finally { a.page.dispose() }
+    expect(http.saveRequests).toHaveLength(1)
+  } finally { original.page.dispose() }
+})

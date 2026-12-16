@@ -306,10 +306,13 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
 it.each(['drop-view','drop-model','append','short','undeclared'])('uses the required declarations of the original native call (%s)',async mode=>{
   const http = new DataSpaceFixtureHttpClient()
   const {ds} = connectedView(http)
+  const prepare = vi.fn(), replacement = vi.fn()
+  const hooks = {prepareView:prepare}
   const optionModels = mode === 'drop-model' ? ['MissingModel'] : []
   const optionViews = mode === 'drop-view' ? ['FORM-1@Payroll@missing']
     : mode === 'short' ? ['Payroll@list'] : mode === 'undeclared' ? ['OTHER@Payroll@list'] : []
   nativeLoader.mockReset().mockImplementation(async () => {
+    if (mode === 'append') hooks.prepareView = replacement
     optionModels.length = 0
     optionViews.length = 0
     if (mode === 'append') optionViews.push('FORM-1@Payroll@later')
@@ -318,7 +321,7 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
   let feature!:ReturnType<typeof useFeaturePageRuntime>
   const page = defineComponent({setup(){
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
-      componentType:'native-required',title:'Payroll',optionModels,optionViews})
+      componentType:'native-required',title:'Payroll',optionModels,optionViews,get prepareView(){return hooks.prepareView}})
     return () => h('main')
   }})
   const path = '/apps/APP-A/native-required'
@@ -329,6 +332,8 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
   const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
   try {
     await flushPromises()
+    expect(replacement).not.toHaveBeenCalled()
+    expect(prepare).toHaveBeenCalledTimes(mode === 'append' ? 1 : 0)
     if (mode === 'append') {
       await vi.waitFor(()=>expect(feature.ready.value,feature.error.value).toBe(true))
       expect(http.queryRequests).toHaveLength(1)
@@ -346,7 +351,7 @@ it.each(['drop-view','drop-model','append','short','undeclared'])('uses the requ
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
 
-it.each(['fixed','default','null','absent','page','preset','stable'])('protects named view inputs during native preparation (%s)', async mode => {
+it.each(['fixed','default','null','absent','page','preset','stable','release-main','release-option'])('protects named view inputs during native preparation (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,executor} = connectedView(http)
   const other = ds.getView('Payroll','default')!
@@ -365,6 +370,8 @@ it.each(['fixed','default','null','absent','page','preset','stable'])('protects 
       },args:{note:null}}),
       prepareView(main){
         const target = main.getDataSet()!.getView('Payroll','default')!
+        if (mode === 'release-main') return main.destroy()
+        if (mode === 'release-option') return target.destroy()
         const patch = mode === 'fixed' ? {active:true} : mode === 'default' ? {limit:1}
           : mode === 'null' ? {note:'fallback'} : mode === 'absent' ? {missing:''}
             : mode === 'page' ? {expanded:true} : {filter:'open'}
@@ -395,7 +402,8 @@ it.each(['fixed','default','null','absent','page','preset','stable'])('protects 
       expect(JSON.stringify(http.queryRequests.map(request => request.data))).not.toMatch(/"Name":"(expanded|missing)"/)
       expect(http.queryRequests).toHaveLength(2)
     } else {
-      expect(feature.error.value).toContain('不允许页面准备视图时覆盖参数')
+      expect(feature.error.value).toContain(mode === 'release-main' ? '必需视图已变化'
+        : mode === 'release-option' ? '缺少正式选项视图' : '不允许页面准备视图时覆盖参数')
       expect(feature.ready.value).toBe(false)
       expect(http.queryRequests).toHaveLength(0)
       expect(ds.destroyed).toBe(true)

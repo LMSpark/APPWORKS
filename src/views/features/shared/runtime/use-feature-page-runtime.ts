@@ -171,6 +171,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       if (typeof actualScenario !== 'string' || actualScenario !== scenarioId) {
         throw new Error(`${title}主场景与正式导航入口不符：${nodeId} 需要 ${scenarioId}`)
       }
+      const {prepareView, independentInitialReads} = options
       const {peers, optionModels, optionViews, modelName, viewId} = captureRequiredViews(options, scenarioId)
       if (peers.some(peer => !peer || peer === scenarioId) || new Set(peers).size !== peers.length) {
         throw new Error(`${title}伙伴数据空间身份无效或重复`)
@@ -213,19 +214,8 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
 
       const view = current.resolveView(buildDataViewKey(modelName, viewId, scenarioId))
       if (!view) throw new Error(`${title}缺少正式${modelName}@${viewId}视图`)
-      if (options.prepareView) {
-        // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
-        const original = captureViewInputs(current, reserved)
-        options.prepareView(view)
-        for (const {target: inputView, name, present, value} of original) {
-          const prepared = inputView.queryContext
-          if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
-            throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
-          }
-        }
-      }
       const runtime = current
-      const views = [...new Set([view, ...optionModels.map(name => {
+      const requiredOptions = () => [ ...optionModels.map(name => {
         const option = runtime.resolveView(buildDataViewKey(name, 'default', scenarioId))
         if (!option) throw new Error(`${title}缺少正式${name}选项视图`)
         return option
@@ -233,7 +223,24 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         const option = runtime.resolveView(key)
         if (!option) throw new Error(`${title}缺少正式选项视图 ${key}`)
         return option
-      })])]
+      })]
+      const required = requiredOptions()
+      const views = [...new Set([view, ...required])]
+      if (prepareView) {
+        // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
+        const original = captureViewInputs(current, reserved)
+        prepareView(view)
+        if (runtime.resolveView(buildDataViewKey(modelName, viewId, scenarioId)) !== view
+          || requiredOptions().some((item,index) => item !== required[index])) {
+          throw new Error(`${title}准备期间必需视图已变化`)
+        }
+        for (const {target: inputView, name, present, value} of original) {
+          const prepared = inputView.queryContext
+          if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
+            throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
+          }
+        }
+      }
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
       const live = () => isCurrent(runtime, own) && target.value === binding && ready.value
       async function readOptional({key, scope}: typeof optional[number]) {
@@ -252,7 +259,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           optionalResults.value = new Map(optionalResults.value).set(key, cause instanceof Error ? cause : new Error(String(cause)))
         }
       }
-      if (options.independentInitialReads) {
+      if (independentInitialReads) {
         const reads = Promise.all(views.map(item => item.refresh()))
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true

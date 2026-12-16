@@ -301,3 +301,10 @@ describe('同一行键在实体和只读结果中的查询权限', () => {
     })
   }
 })
+
+it.each([false, 0, '', '{}', []].map(raw => ({raw})))('同批次有非法权限载荷时拒绝整次查询 $raw', ({raw}) => {
+  expect(() => queryContext([
+    {id: 'first', lingma_sys_params: {e: ['name']}},
+    {id: 'second', lingma_sys_key: 'fixture', lingma_sys_params: raw},
+  ])).toThrow('SPARK_ROW_PERMISSION_FORMAT')
+})

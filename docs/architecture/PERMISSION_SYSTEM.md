@@ -20,7 +20,7 @@ E/R/h/m 是后端返回的稀疏字段名单，各自只作用于命中的字段
 
 读取结合实际返回值与 h/m；最终载荷同时包含 h/m 时前端投影为不可见。写入与读状态独立，h/m 不撤销 E。R 不是可读名单，不能据此把正常字段设为只读。
 
-本仓 `DataSpaceRowPermission.fieldAccess` 按 E 判定 write，按 `E && R` 判定 required；参考 sparkproject `DataRowAuth.fieldAccess` 按 `R || E` 判定 write，按 R 判定 required。对于后端正常的 `R ⊆ E` 输出两者等价；不能将参考实现描述成只有 E 命中，也不能自行补齐异常载荷。缺权限载荷时遵循具体查询入口的 missingAuthPolicy；本仓当前模型查询默认 `allow`。缺少原查询上下文、未返回行、空或重复主键，不适用该缺载荷策略，不能借此补权。
+本仓 `DataSpaceRowPermission.fieldAccess` 按 E 判定 write，按 `E && R` 判定 required；参考 sparkproject `DataRowAuth.fieldAccess` 按 `R || E` 判定 write，按 R 判定 required。对于后端正常的 `R ⊆ E` 输出两者等价；不能将参考实现描述成只有 E 命中，也不能自行补齐异常载荷。行权限 lingma_sys_params 缺失或为 null 时遵循具体查询入口的 missingAuthPolicy。若该值为布尔值、数字、字符串或数组，正式查询上下文拒绝整批结果并报告 SPARK_ROW_PERMISSION_FORMAT。空对象仍按显式权限集合处理，不授予编辑和删除。本仓当前模型查询的缺载荷策略默认 `allow`。缺少原查询上下文、未返回行、空或重复主键，不适用该缺载荷策略，不能借此补权。
 
 隐藏或脱敏但允许写时使用只写交互：旧值不回显，输入初值使用组件 fallback，只有用户明确输入的新值进入变更。未输入、取消、失活和上下文失效都不应把空值或遮罩自动提交。显示遮罩 `••••` 是前端呈现，不是可写业务值。
 

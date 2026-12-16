@@ -43,6 +43,9 @@ export class DataSpaceRowPermission {
   /** 从原行提取本次权限集合，并保留缺失权限时的显式策略。 */
   public constructor(options: FormalRowPermissionOptions) {
     const raw = options.row?.['lingma_sys_params']
+    if (raw !== undefined && raw !== null && (!isRecord(raw) || Array.isArray(raw))) {
+      throw Error('SPARK_ROW_PERMISSION_FORMAT: 行权限载荷格式无效')
+    }
     this.#auth = isRecord(raw) ? Object.freeze({ r: stringArray(raw['r']), e: stringArray(raw['e']),
       h: stringArray(raw['h']), m: stringArray(raw['m']), d: raw['d'] === true, c: raw['c'] === true }) : null
     this.#policy = options.missingAuthPolicy ?? 'allow'

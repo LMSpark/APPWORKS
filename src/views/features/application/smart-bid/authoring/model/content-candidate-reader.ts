@@ -211,7 +211,12 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const baselineId=row['baselineId']
   if(typeof baselineId!=='string')throw Error('CONTENT_CANDIDATE_BASELINE_REQUIRED')
   const submitted=structuredClone(destinations)
-  const source=await readBaselineSubmissionObligations({...host,assertCurrent},baselineId)
+  const volumeSelection=canonicalSnapshotValue(submitted)
+  const assertSelection=()=>{
+   assertCurrent()
+   if(canonicalSnapshotValue(destinations)!==volumeSelection)throw Error('BID_VOLUME_PLAN_STALE')
+  }
+  const source=await readBaselineSubmissionObligations({...host,assertCurrent:assertSelection},baselineId)
   const plan=prepareBidVolumePlan({projectId:host.projectId,baselineId,destinations:submitted},source)
   const proof=verifyVolumePlan(plan)
   const sourceRefs=new Map(source.obligations.map(item=>[item.obligationRef,item.sourceRef]))

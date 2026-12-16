@@ -181,7 +181,15 @@ it('checks the planned volume against the actual candidate tree and revokes the 
    matches:false,issues:[{owner:'BidVolume',code:'SCOPE_EVIDENCE_CHANGED'}],
   })
   expect(()=>candidate.verifyVolumePlan(wrong)).toThrow('BID_VOLUME_PLAN_PLACEMENT')
-  const registeredProof=await candidate.verifyVolumePlanFromBaseline([{...targets,documentId:'D'}])
+  const selected={...targets,documentId:'D'}
+  const reading=candidate.verifyVolumePlanFromBaseline([selected])
+  selected.targetRef='H'
+  await expect.soft(reading).rejects.toThrow('BID_VOLUME_PLAN_STALE')
+  selected.targetRef='C'
+  const registeredProof=await candidate.verifyVolumePlanFromBaseline([selected])
+  selected.documentId='OTHER'
+  expect.soft(registeredProof.assertCurrent).toThrow('BID_VOLUME_PLAN_STALE')
+  selected.documentId='D'
   expect(registeredProof.basisCheck.recordRefs).toMatchObject([{obligationRef:'DOC',sourceRef:'SOURCE-V1',documentId:'D'}])
   await f.ds.getView('SubmissionObligation','originalBaselineObligations')?.refresh()
   expect(()=>registeredProof.assertCurrent()).toThrow()

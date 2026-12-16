@@ -32,3 +32,24 @@ it('verifies the actual candidate placement and rejects the same chapter under a
   node.nodeId==='SECTION'?{...node,parentId:'OTHER',index:1}:node.nodeId==='STAY'?{...node,index:0}:node)}))
   .toThrow('BID_VOLUME_PLAN_PLACEMENT')
 })
+
+it('withdraws a three-field placement when a paragraph moves or disclosure is withdrawn',()=>{
+ const cells=['UPPER','LOWER','TOTAL']
+ const destinations=cells.map((targetRef,index)=>({...volume,obligationRef:targetRef,targetRef,documentId:index===2?'PRICE':'LETTER'}))
+ const obligations=cells.map(obligationRef=>({kind:'DOCUMENT' as const,obligationRef,required:true,allowedDisclosureRefs:['PUBLIC']}))
+ const plan=prepareBidVolumePlan({...scope,destinations},{...source,obligations})
+ const nodes=['LETTER','PRICE'].flatMap((nodeId,index)=>[
+  {nodeId,parentId:'P',type:'document',index},
+  {nodeId:`${nodeId}-C`,parentId:nodeId,type:'chapter',index:0},
+  {nodeId:`${nodeId}-H`,parentId:`${nodeId}-C`,type:'heading',index:0},
+  ...(index===0?['NOTE','UPPER','LOWER']:['TOTAL']).map((id,i)=>({nodeId:id,parentId:`${nodeId}-C`,type:'paragraph',index:i+1})),
+ ])
+ const proof=verifyBidVolumePlanPlacement(plan,{...scope,nodes,assertCurrent:()=>{}})
+ expect(proof.documentIds).toEqual(['LETTER','PRICE'])
+ const note=nodes.find(node=>node.nodeId==='NOTE')!
+ note.index=2
+ nodes.find(node=>node.nodeId==='UPPER')!.index=1
+ expect.soft(proof.assertCurrent).toThrow('BID_VOLUME_PLAN_TREE')
+ obligations[2]!.allowedDisclosureRefs=[]
+ expect(plan.assertCurrent).toThrow('BID_VOLUME_PLAN_STALE')
+})

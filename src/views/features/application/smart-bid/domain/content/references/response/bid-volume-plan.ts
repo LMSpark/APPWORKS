@@ -19,6 +19,11 @@ export function prepareBidVolumePlan(input:Scope&Readonly<{destinations:readonly
  const {projectId,baselineId}=input
  if(![projectId,baselineId].every(identity)||projectId!==source.projectId||
   baselineId!==source.baselineId)throw Error('BID_VOLUME_PLAN_SCOPE')
+ const scopeKey=()=>JSON.stringify([input.projectId,input.baselineId,source.projectId,source.baselineId,
+  input.destinations.map(item=>[item.kind,item.obligationRef,item.targetRef,item.kind==='DOCUMENT'?item.documentId:null,
+   [...item.disclosureRefs].sort()]),
+  source.obligations.map(item=>[item.kind,item.obligationRef,item.required,[...item.allowedDisclosureRefs].sort()])])
+ const originalScope=scopeKey()
  const obligations=new Map(source.obligations.map(item=>[item.obligationRef,item]))
  if(!obligations.size||obligations.size!==source.obligations.length||
   source.obligations.some(item=>!identity(item.obligationRef)||!['DOCUMENT','INDEPENDENT'].includes(item.kind)||
@@ -40,17 +45,30 @@ export function prepareBidVolumePlan(input:Scope&Readonly<{destinations:readonly
  if(source.obligations.some(item=>item.required&&!selected.has(item.obligationRef)))throw Error('BID_VOLUME_PLAN_INCOMPLETE')
  source.assertCurrent()
  return Object.freeze({projectId,baselineId,destinations,documentIds:Object.freeze([...volumes].sort()),
-  assertCurrent:source.assertCurrent})
+  assertCurrent:()=>{
+   source.assertCurrent()
+   if(scopeKey()!==originalScope)throw Error('BID_VOLUME_PLAN_STALE')
+  }})
 }
 
 /** 首次采用时从同项目、同基线的拟采用树核实分册和章节归属。 */
 export function verifyBidVolumePlanPlacement(plan:ReturnType<typeof prepareBidVolumePlan>,tree:Scope&Readonly<{
  nodes:readonly ContentStructureNode[];assertCurrent:()=>void
 }>){
- const assertCurrent=()=>{plan.assertCurrent();tree.assertCurrent()}
- assertCurrent()
+ plan.assertCurrent()
+ tree.assertCurrent()
  if(tree.projectId!==plan.projectId||tree.baselineId!==plan.baselineId||
   validateContentTreeStructure(tree).length)throw Error('BID_VOLUME_PLAN_TREE')
+ const structure=tree.nodes.map(({nodeId,type,parentId,index})=>({nodeId,type,parentId,index}))
+ const assertCurrent=()=>{
+  plan.assertCurrent()
+  tree.assertCurrent()
+  if(tree.projectId!==plan.projectId||tree.baselineId!==plan.baselineId||tree.nodes.length!==structure.length||
+   structure.some((original,i)=>{
+    const node=tree.nodes[i]
+    return node?.nodeId!==original.nodeId||node.type!==original.type||node.parentId!==original.parentId||node.index!==original.index
+   }))throw Error('BID_VOLUME_PLAN_TREE')
+ }
  const byId=new Map(tree.nodes.map(node=>[node.nodeId,node]))
  for(const destination of plan.destinations){
   if(destination.kind!=='DOCUMENT')continue

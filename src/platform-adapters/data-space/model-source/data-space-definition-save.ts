@@ -196,6 +196,7 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
         throw new Error('回执无效；原视图存在范围外草稿或请求，不能刷新覆盖，请先处理后重新读取当前正式结果')
       }
     }
+    const readOrder = definitionReadOrder(dataSet, byView.keys())
     const guard = watchEdits()
     try {
       // An explicit accept-current action authorizes these original targets as a unit. Discard every
@@ -204,7 +205,7 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
       // 任一视图切域都使联合回读失效，包括已经读完和尚未发起查询的视图。
       assertOriginalViews()
       const reads: Array<() => void> = []
-      for (const [view] of byView) {
+      for (const view of readOrder) {
         if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
         }
@@ -446,4 +447,20 @@ export async function verifyDesignMetadataSave(gate: DesignSessionCommandGate, i
       throw result.verificationError ?? result.journal.originalError ?? new Error('原元数据提交仍未确认')
     }
     gate.metadataSave = undefined
+}
+
+/** 父查询刷新会使子视图的旧证明失效。仅排序本批回读，不改变保存顺序或扩大读取范围。 */
+function definitionReadOrder(dataSet: DataSet, targets: Iterable<DataView>): DataView[] {
+  const pending = new Set(targets)
+  const ordered: DataView[] = []
+  while (pending.size) {
+    const next = [...pending].find(view => dataSet.getParentCascades(view.tableName, view.viewId).every(link => {
+      const parent = dataSet.getView(link.parentTable, link.parentViewId)
+      return !parent || !pending.has(parent)
+    }))
+    if (!next) throw new Error('定义视图查询级联成环，不能采用当前结果')
+    ordered.push(next)
+    pending.delete(next)
+  }
+  return ordered
 }

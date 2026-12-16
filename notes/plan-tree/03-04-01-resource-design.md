@@ -24,15 +24,17 @@
 
 ## 验收标准
 
+2026-12-17 第 879 批（03-04-01-02，合并回归）。第 812 批增加的整批证明复核暴露 Excel 换源按提交次序先读字段、再读父配置时，级联使刚取得的字段证明失效。[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L453)在丢弃本批草稿前按查询级联排出父子次序，成环即拒绝。仅重排本批读取，保留提交次序、完整性和逐视图原次证明。[换源恢复](../../tests/runtime/page/semi-structured/excel-import/excel-import-target.test.ts#L189)验证显式采用时父配置先于字段读取，无新增写入，不据此确认原命令成功。编辑器、换源和设计客户端三文件 81 例通过。
+
 2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L113)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1025)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
 
-2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L214)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
+2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L216)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
 
 2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L493)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。
 
 2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L214)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L970)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L268)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L374)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
 
-2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L204)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
+2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L205)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
 
 2026-12-16 第 612 批（03-04-01-01，本地）。[设计器打开目标空间](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L472)时先核原项目、目标和页面代次再接收蓝图数据集。元数据返回及运行时装配后复核原作用域，调用只加载原蓝图目录及元数据场景，目标 ID 单独传入。旧调用失败不释放后来接管的会话。[关闭后迟到及原项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1060)分别验证释放蓝图且不开元数据、销毁元数据且不写入。项目失效由夹具模拟，未验证真实服务切域。
 

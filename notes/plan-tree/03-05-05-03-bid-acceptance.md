@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+第 879 批（03-05-05-03-09，最终完整性复核）。从 e599c9c7c 至 7755317b9 的 36 次提交含标书源码 51 份、测试 33 份、记录 8 份。唯一新增源码为[实件字节核验](../../src/views/features/application/smart-bid/domain/content/review/production/verified-output-bytes.ts#L8)，由原制件、签后件、原生报价及制件复核消费。差异检查通过，只有主工作树，未见需删除的本批残项。根回归检出的[定义联合回读问题](03-04-01-resource-design.md#验收标准)已在原节点修复，复验 893 文件 17,710 例通过。构建清单及 1,870 份相对路径 JSON 全部可解析且与生成源字节一致，未跟踪生成数据。此处仅验本地候选，正式入口、服务合同、实件、渠道结果及接收人签收仍按各项待验。
+
 第 878 批（03-05-05-03-08，联合验收）。现行[验收定义](../../docs/smart-bid/contracts/acceptance-actions.md#bid-lifecycle-acceptance)逐行核得 201 项，含带小数编号的 25 项及生命周期 LC1–LC18。历史 188 项不作当前分母。页 04–19 的 16 份规则共 84 处命令声明，逐页数与下表相符。声明数量不证明已接线。
 
 - LC6、LC8 的本地移交部分沿[页 08](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L36)读取[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L52)，按事项版和接收人核原任务签收。[前后清单变化](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L216)时，当前清单换号不查签收，前版换号不再追加前版签收，已对照的旧结果失效。原签收和未决退款仍须从原清单追查。

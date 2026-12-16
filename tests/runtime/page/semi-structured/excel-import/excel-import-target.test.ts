@@ -197,8 +197,11 @@ it('explicitly accepts a current formal result after an incomplete receipt witho
   const writes = f.http.saves.length
   await expect(command.save()).rejects.toThrow('回执无效')
   expect(command.getState()).toMatchObject({canAcceptCurrent: true, done: false})
+  const parentRead = vi.spyOn(f.nodes, 'loadFromServer')
+  const childRead = vi.spyOn(f.fields, 'loadFromServer')
   await command.acceptCurrent()
   expect(command.getState()).toMatchObject({done: true, acceptedCurrent: true})
+  expect(parentRead).toHaveBeenCalledBefore(childRead)
   expect(f.http.saves).toHaveLength(writes)
 })
 

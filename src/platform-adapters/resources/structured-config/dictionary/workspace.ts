@@ -53,6 +53,7 @@ export class DictionaryWorkspace {
   #busy = false
   #unconfirmed: DictionarySaveCapture[] = []
   #entriesLoaded = false
+  #checkCompleteEntries: (() => void) | undefined
   #creating: boolean
 
   /** 接受正式模型装配的DataSet；业务过滤进入视图配置，分页重查也保留同一范围。 */
@@ -293,6 +294,7 @@ export class DictionaryWorkspace {
       throw new Error('新建字典必须选择所属应用')
     }
     DictionarySchema.validateDefinition(row, definitionChanges)
+    const changedCodes = new Set<string | number>()
     for (const entry of this.entries.rows) {
       const id = this.entries.getPkKey(entry)
       if (id === undefined) throw new Error('字典条目缺少主键')
@@ -303,11 +305,13 @@ export class DictionaryWorkspace {
         fields.push('val')
       }
       if ((!fields || fields.includes('val')) && (!this.definition.getColumn('dictionaryType')
-        || row['dictionaryType'] === undefined || this.definition.fieldAccess(row, 'dictionaryType').read !== 'visible')) {
+        || row['dictionaryType'] !== '0' && row['dictionaryType'] !== '1' || this.definition.fieldAccess(row, 'dictionaryType').read !== 'visible')) {
         throw new Error('字典编码类型缺失或不可读，无法核验条目编码')
       }
       if (edited) DictionarySchema.validateEntry(edited, row, fields)
+      if (!fields || fields.includes('val')) changedCodes.add(id)
     }
+    if (changedCodes.size) this.entryCodes(changedCodes)
     if (this.#purpose === 'design') this.#entriesLoaded = false
     await this.commit(target)
     this.#creating = false
@@ -342,6 +346,8 @@ export class DictionaryWorkspace {
     const result = await this.entries.loadFromServer({singleFlight: false})
     if (!result.success) throw new Error(result.message ?? '字典条目读取失败')
     if (requireComplete) this.assertEntriesComplete()
+    // 在新增和移除草稿改变行数前捕获完整性，只对这次正式查询有效。
+    this.#checkCompleteEntries = this.entries.isCompleteResult() ? this.entries.captureReadResult() : undefined
     this.#entriesLoaded = true
   }
 
@@ -381,21 +387,8 @@ export class DictionaryWorkspace {
     const aiFields = new Set(deriveAiDataEntryFields(this.entries).map(field => field.name))
     const schemaFields = new Set(DictionarySchema.fields.map(field => field.name))
     const output: Array<Record<string, unknown>> = []
-    const seenCodes = new Set<string>()
     const candidateCodes = values.some(value => isPlainRecord(value) && Object.hasOwn(value, 'val') && value['val'] !== undefined)
-    if (candidateCodes) {
-      const snapshot = this.entries.readSnapshot()
-      if (!snapshot.fields.includes('val')) throw new Error('当前已加载条目编码不可读，不能核验候选重复')
-      for (const row of this.entries.rows) {
-        if (this.entries.fieldAccess(row, 'val').read !== 'visible') throw new Error('当前已加载条目编码不可读，不能核验候选重复')
-        const id = this.entries.getPkKey(row)
-        const current = id === undefined ? row : this.entries.getEditingRow(id) ?? row
-        const value = current['val']
-        if (typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value)) {
-          seenCodes.add(String(value).trim().toLowerCase())
-        }
-      }
-    }
+    const seenCodes = candidateCodes ? this.entryCodes() : new Set<string>()
     for (const value of values) {
       if (!isPlainRecord(value)) {
         throw new Error('候选条目必须是普通对象')
@@ -422,9 +415,7 @@ export class DictionaryWorkspace {
           || definition['dictionaryType'] !== '0' && definition['dictionaryType'] !== '1') {
           throw new Error('字典编码类型不可读或无效，不能确认候选')
         }
-        const code = String(normalized['val']).trim().toLowerCase()
-        if (seenCodes.has(code)) throw new Error(`字典条目编码重复: ${String(normalized['val'])}`)
-        seenCodes.add(code)
+        this.reserveCode(seenCodes, normalized['val'])
       }
       const suppliedSchemaFields = stringKeys.filter(field => schemaFields.has(field))
       DictionarySchema.validateEntry(normalized, definition, suppliedSchemaFields)
@@ -435,6 +426,31 @@ export class DictionaryWorkspace {
     }
     this.assertEntryAppendContext()
     return output
+  }
+
+  /** 按最终编辑值比较。未改编码的历史行只占位，不因存量重复阻断独立维护。 */
+  private entryCodes(changed?: ReadonlySet<string | number>): Set<string> {
+    if (!this.#checkCompleteEntries) throw new Error('字典条目未完整读取，不能核验编码重复')
+    this.#checkCompleteEntries()
+    if (!this.entries.readSnapshot().fields.includes('val')) throw new Error('条目编码不可读，不能核验重复')
+    const seen = new Set<string>(), pending: unknown[] = []
+    for (const row of this.entries.rows) {
+      const id = this.entries.getPkKey(row)
+      if (id === undefined) throw new Error('字典条目缺少主键')
+      if (this.entries.fieldAccess(row, 'val').read !== 'visible') throw new Error('条目编码不可读，不能核验重复')
+      const value = (this.entries.getEditingRow(id) ?? row)['val']
+      if (changed?.has(id)) pending.push(value)
+      else this.reserveCode(seen, value, false)
+    }
+    for (const value of pending) this.reserveCode(seen, value)
+    return seen
+  }
+
+  private reserveCode(seen: Set<string>, value: unknown, rejectDuplicate = true): void {
+    if (!(typeof value === 'string' && value.trim() || typeof value === 'number' && Number.isFinite(value))) return
+    const code = String(value).trim().toLowerCase()
+    if (rejectDuplicate && seen.has(code)) throw new Error(`字典条目编码重复: ${String(value)}`)
+    seen.add(code)
   }
 
   private assertEntryAppendContext(): void {

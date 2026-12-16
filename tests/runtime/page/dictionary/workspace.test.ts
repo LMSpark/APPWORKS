@@ -1332,3 +1332,75 @@ it('verifies the dictionary capture without consuming a separate pending definit
       views: [{tableName: '_Base_DictData', state: 'applied'}]})
   } finally {dataSet.destroy()}
 })
+
+describe('dictionary code uniqueness at save', () => {
+  it.each(['edit', 'add', 'candidate', 'two-edits'] as const)('keeps %s duplicates in the original draft without dispatch', async mode => {
+    const {http, workspace, dataSet} = fixture()
+    http.records['_Base_DictData']!.push({...initialEntry, rowid: 'E2', val: 'Blue'})
+    try {
+      await workspace.load()
+      const entries = workspace.entries
+      let id: string | number = 'E1'
+      if (mode === 'add' || mode === 'candidate') {
+        if (mode === 'add') await workspace.addEntry()
+        else await workspace.appendEntries([{val: 'green', txt: '新选项'}])
+        id = entries.getPkKey(entries.currentRow!)!
+        entries.updateEditingValue(id, 'txt', '新选项')
+      }
+      if (mode === 'two-edits') entries.updateEditingValue('E2', 'val', 'red')
+      const code = mode === 'two-edits' ? ' RED ' : ' blue '
+      entries.updateEditingValue(id, 'val', code)
+      await expect(workspace.saveData()).rejects.toThrow(/编码重复/)
+      expect(http.saves).toHaveLength(0)
+      expect(entries.getEditingRow(id)?.['val']).toBe(code)
+      entries.updateEditingValue(id, 'val', 'Ready')
+      await workspace.saveData()
+      expect(http.saves).toHaveLength(1)
+      expect(http.records['_Base_DictData']!.some(row => row['val'] === 'Ready')).toBe(true)
+    } finally {dataSet.destroy()}
+  })
+
+  it('compares final codes rather than original rows when swapping codes with identical labels', async () => {
+    const {http, workspace, dataSet} = fixture()
+    http.records['_Base_DictData']!.push({...initialEntry, rowid: 'E2', val: 'Blue'})
+    try {
+      await workspace.load()
+      workspace.entries.updateEditingValue('E1', 'val', 'Blue')
+      workspace.entries.updateEditingValue('E2', 'val', '00')
+      await workspace.saveData()
+      expect(http.records['_Base_DictData']!.map(row => row['val'])).toEqual(['Blue', '00'])
+    } finally {dataSet.destroy()}
+  })
+
+  it('refuses code changes and candidates against partial results but preserves label-only maintenance', async () => {
+    const {http, workspace, dataSet} = fixture()
+    http.records['_Base_DictData']!.push({...initialEntry, rowid: 'E2', val: 'Blue'})
+    http.responseLimit = 1
+    workspace.entries.queryConfig = {...workspace.entries.queryConfig, allPages: false}
+    try {
+      await workspace.load()
+      expect.soft(workspace.entryAppendError([{val: 'Blue', txt: '新选项'}])).toMatch(/完整/)
+      workspace.entries.updateEditingValue('E1', 'val', 'Blue')
+      await expect(workspace.saveData()).rejects.toThrow(/完整/)
+      expect(http.saves).toHaveLength(0)
+      workspace.entries.discardPendingChanges()
+      workspace.entries.updateEditingValue('E1', 'txt', '新名称')
+      await workspace.saveData()
+      expect(http.saves).toHaveLength(1)
+    } finally {dataSet.destroy()}
+  })
+})
+
+it('requires the original complete entry query for both candidate and edited codes', async () => {
+  const {http, workspace, dataSet} = fixture()
+  try {
+    await workspace.load()
+    await workspace.entries.refresh()
+    expect(workspace.entryAppendError([{val: '01', txt: '白'}])).toMatch(/失效/)
+    workspace.entries.updateEditingValue('E1', 'val', '01')
+    await expect(workspace.saveData()).rejects.toThrow(/失效/)
+    expect(http.saves).toHaveLength(0)
+    await workspace.load(true)
+    expect(workspace.entryAppendError([{val: '01', txt: '白'}])).toBeUndefined()
+  } finally {dataSet.destroy()}
+})

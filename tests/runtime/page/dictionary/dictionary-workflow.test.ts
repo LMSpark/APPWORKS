@@ -741,3 +741,18 @@ describe('Dictionary independent design and data pages', () => {
     expect(http.records['_Base_DictData']).toHaveLength(1)
   })
 })
+
+it('retains duplicate input in the dictionary form and submits only the corrected code', async () => {
+  const data = await open('data')
+  await button(data, '新增条目').trigger('click'); await flushPromises()
+  await field(data, '代码').get('input').setValue('00')
+  await field(data, '名称').get('input').setValue('白')
+  await button(data, '保存数据').trigger('click'); await flushPromises()
+  expect(data.text()).toContain('编码重复')
+  expect(http.saves).toHaveLength(0)
+  expect(field(data, '代码').get('input').element.value).toBe('00')
+  await field(data, '代码').get('input').setValue('01')
+  await button(data, '保存数据').trigger('click'); await flushPromises()
+  expect(http.saves).toHaveLength(1)
+  expect(http.saves[0]!.data).toMatchObject([{TableName: '_Base_DictData', CrudModel: {Added: [{val: '01', txt: '白'}]}}])
+})

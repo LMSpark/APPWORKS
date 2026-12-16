@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 884 批（03-06-02-01，定义及条目维护）。[保存](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L314)和[候选](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L391)按[原查询及最终编辑值](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L432)比较编码。沿用候选的去首尾空白、忽略大小写规则，仅用于查重。未读全、不可读或原查询失效时拒绝核准新编码。标签、排序与扩展字段的独立修改不要求重写历史编码。[工作区](../../tests/runtime/page/dictionary/workspace.test.ts#L1336)核重复、互换、未读全及恢复，[同键重查](../../tests/runtime/page/dictionary/workspace.test.ts#L1394)须重新载入，[表单](../../tests/runtime/page/dictionary/dictionary-workflow.test.ts#L745)保留重复草稿，修正后只提交一次，允许同名不同码。待服务方明确并发唯一性、版本、停用与有效期合同，再由使用应用独立重开核新选及历史显示。
+
 新增和候选追加走相同重复校验，停用后新表单不可选，历史行仍能解释。
 
 ## 异常与恢复

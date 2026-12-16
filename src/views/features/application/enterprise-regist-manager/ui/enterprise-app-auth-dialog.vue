@@ -251,6 +251,14 @@ async function confirmed(message: string, title: string): Promise<boolean> {
   if (accepted) props.assertEntry()
   return accepted
 }
+/** 首派前确认应用仍来自原目录。已发操作沿原关系回读，不依赖当前目录。 */
+function captureApplication(row: DataRow): () => void {
+  const read = apps.captureReadRow(row, ['rowid'])
+  return () => {
+    if (originalRuntime?.resolveView(appKey) !== apps) throw Error('应用目录已变化，请重新办理')
+    read()
+  }
+}
 function assertAuthorizationOwner(view: DataView, enterpriseId: string): void {
   if (!authenticationIsCurrent()) throw Error('原企业授权会话已失效')
   if (!active || !originalRuntime || originalRuntime.destroyed || sparkConsume(PAGE_RUNTIME) !== originalRuntime
@@ -412,7 +420,7 @@ function authorize(app: DataRow): Promise<void> {
     const original = toRaw(app)
     const appId = readText(apps, original, 'rowid'), name = displayText(apps, original, 'displayName')
     if (!appId) throw new Error('应用身份不可读')
-    const readApp = apps.captureReadRow(original, ['rowid'])
+    const readApp = captureApplication(original)
     const readRelations = auths.captureReadResult()
     const record = authOf(original)
     const readRelation = record && auths.captureReadRow(record, [auths.primaryKey, 'enterprise_id', 'app_id', 'authorized'])
@@ -456,7 +464,7 @@ function authorize(app: DataRow): Promise<void> {
 function beginRevoke(app: DataRow): Promise<void> {
   return run(async () => {
     const original = toRaw(app)
-    const assertApp = apps.captureReadRow(original, ['rowid'])
+    const assertApp = captureApplication(original)
     const readRelations = auths.captureReadResult()
     const record = authOf(original)
     if (!record || !canRevoke({row: original})) throw new Error('原应用授权关系未生效或不可撤销')
@@ -529,13 +537,15 @@ function cancelModule(node: DataRow): Promise<void> {
     if (!authority || modules.deleteActionState(authority.relation) !== 'enabled') throw new Error('原模块授权状态待确认或不可取消')
     const {app, appId, applicationGrant, relation} = authority
     const module = {enterpriseId: props.recordId, navId: readText(navigation, original, 'rowid')}
-    const readApp = apps.captureReadRow(app, ['rowid'])
+    const readApp = captureApplication(app)
     const readParent = auths.captureReadRow(applicationGrant, [auths.primaryKey, 'enterprise_id', 'app_id', 'authorized'])
     const readNode = navigation.captureReadRow(original, ['rowid', 'SysId', 'prowid'])
     const readModules = modules.captureReadResult()
     const readRelation = modules.captureReadRow(relation, [modules.primaryKey, 'enterprise_id', 'nav_id', 'parent_nav_id', 'authorized'])
     const assertParent = () => {
       props.assertEntry()
+      assertAuthorizationOwner(auths, module.enterpriseId)
+      if (originalRuntime?.resolveView(navigationKey) !== navigation) throw Error('模块导航已变化，请重新办理')
       if (currentApp.value !== app || navigation.queryContext['applicationId'] !== appId || modules.queryContext['enterpriseId'] !== props.recordId
         || authOf(app) !== applicationGrant) throw new Error('原企业或父应用授权已变化')
       readApp()

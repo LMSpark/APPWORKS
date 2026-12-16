@@ -170,3 +170,30 @@ it.each(['配置', '授权', '撤销'])('企业记录同键冲突时不提交已
   expect(backend.saves).toEqual([])
   expect(document.body.textContent).toContain('企业记录身份不唯一')
 })
+
+it.each([
+  ['授权', 'Base_AppSystemList'], ['撤销', 'Base_AppSystemList'],
+  ['取消授权', 'Base_AppSystemList'], ['取消授权', 'enterprise_app_auth'], ['取消授权', 'Base_NavigationInfo'],
+])('%s 首派前 %s 换绑时不写入原关系', async (action, model) => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '授权' ? undefined : 'module')
+  const resolve = runtime.resolveView.bind(runtime)
+  const apps = resolve(`${scenarioId}@Base_AppSystemList@default`)!
+  const ds = apps.dataSet!
+  await row.findAll('button').find(button => button.text() === '应用授权')!.trigger('click')
+  await vi.waitFor(() => expect(document.body.textContent).toContain('甲企业应用'))
+  if (action === '取消授权') {
+    apps.setCurrentRow(apps.rows.find(item => item['rowid'] === 'APP-FIRST')!)
+    await vi.waitFor(() => expect(document.body.textContent).toContain('夹具子模块'))
+  }
+  await clickDialogAction(action)
+  const save = ds.saveChanges.bind(ds)
+  const saving = vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+    const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key =>
+      key === `${scenarioId}@${model}@default` ? resolve(candidateKey) : resolve(key))
+    try {return await save(options)} finally {binding.mockRestore()}
+  })
+  await clickDialogAction(action === '撤销' ? '确定撤销' : '确定')
+  expect(saving).toHaveBeenCalledOnce()
+  expect(backend.saves).toEqual([])
+  expect(document.body.textContent).not.toContain('保存结果未知')
+})

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-16 第 751 批（01-02-02-04）。[应用授权与撤销](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L255)提交前重新解析原应用目录，[取消模块授权](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L547)还要核父应用授权与模块导航。[五项换绑反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L174)在确认后首次派发前替换来源，均未写入，也未转入结果未知。已发送的操作仍由原关系核验。服务方另须按撤销范围证明已开实例下次访问、新会话直达均受约束，未撤销范围仍可用。
+
 2026-12-16 第 750 批（01-02-02-03）。[申请入口](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-application-entry.vue#L38)从原页面实例按场景、模型和具名视图核对绑定。申请详情和提交回执分别在[点击前或目录加载期间换绑](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L248)，旧入口立即撤下，换绑后不再查询或提交导航。夹具只验证到导航交接。实服仍须按正式开通版本、模块、初始化结果、个人入口与资源绑定完成实际业务查询。
 
 2026-12-16 第 749 批（01-02-02-02）。[审核入口](../../src/views/features/application/enterprise-app-auth-application/ui/enterprise-app-auth-application-page.vue#L68)分别核列表和办理视图，[决定提交](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L97)要求本页原请求键仍唯一命中原行。[通过与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L129)在复核后、首次派发前分别加入同键异企行、替换列表或替换办理视图，六种情况均未写入，未进入结果未知。已发决定仍沿原批次核验。服务方须以双方原请求键和预期状态验证并发仅一个决定生效，并由申请人重开核决定及可见原因。

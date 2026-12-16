@@ -174,3 +174,20 @@ it.each(['original','replaced','late','failed'])('refreshes only the calling lis
     else expect(a.service.showMessage).not.toHaveBeenCalledWith('已刷新',expect.anything())
   }finally{a.ds.destroy();b.ds.destroy()}
 })
+
+it.each([true,false])('never dispatches a host command reassigned to the opposite choice (%s)',async confirmed=>{
+  const {ds,service,ctx}=await navigationFixture('Bob')
+  const decision={action:'confirm' as const,message:'继续',
+    onConfirm:{...command,command:'ticket.dispatch'},onCancel:{...command,command:'ticket.cancel'}}
+  service.showConfirm=async()=>{
+    const original=decision.onConfirm
+    decision.onConfirm=decision.onCancel
+    decision.onCancel=original
+    return confirmed
+  }
+  const invokeHostCommand=vi.fn(async()=>({id:42,name:'unexpected'}))
+  try{
+    await executeActionDescriptor(decision,{...ctx,invokeHostCommand})
+    expect(invokeHostCommand).not.toHaveBeenCalled()
+  }finally{ds.destroy()}
+})

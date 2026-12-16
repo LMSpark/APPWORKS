@@ -172,9 +172,9 @@ async function executeConfirm(input: ConfirmExecutionInput): Promise<boolean> {
   if (desc.confirmType) opts.type = desc.confirmType
 
   const confirmed = await ps.showConfirm(desc.message, desc.title ?? '确认', opts)
-  if (confirmed) {
-    return desc.onConfirm ? runActionDescriptor(desc.onConfirm, ctx, options) : true
-  }
+  if (!options.confirmedLinks?.get(desc)?.(confirmed)) return false
+  if (confirmed) return desc.onConfirm ? runActionDescriptor(desc.onConfirm, ctx, options) : true
+
   if (desc.onCancel) await runActionDescriptor(desc.onCancel, ctx, options)
   return false
 }
@@ -269,8 +269,8 @@ type ChainOptions = ActionExecutionOptions & {
   confirmedNavigation?: ReadonlyMap<NavigateAction, () => DataRow | null>
   confirmedHosts?: ReadonlyMap<HostCommandAction, ReturnType<typeof captureHostTarget>>
   confirmedQuery?: Readonly<Record<string, unknown>>
+  confirmedLinks?: ReadonlyMap<ActionDescriptor, (confirmed?: boolean) => boolean>
 }
-
 type ConfirmExecutionInput = {
   desc: ShowConfirmAction
   ctx: ActionExecutionContext
@@ -319,9 +319,8 @@ async function runActionDescriptor(
       ctx.getPageService()?.showMessage(`后端权限不允许执行 ${descriptor.action}`, 'warning')
       return false
     }
-
     if (descriptor.cancelDefault && control) control.cancel = true
-
+    if (next.confirmedLinks && !next.confirmedLinks.get(descriptor)?.()) return false
     if (control) next.control = control
     if (descriptor.action === 'confirm' && !next.confirmedTargets) {
       const captured = captureConfirmedTargets(descriptor, ctx, next)
@@ -329,6 +328,7 @@ async function runActionDescriptor(
       next.confirmedNavigation = captured.navigation
       next.confirmedSaves = captured.saves
       next.confirmedHosts = captured.hosts
+      next.confirmedLinks = captured.links
     }
     if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
@@ -345,7 +345,7 @@ async function runActionDescriptor(
     if (ctx.isCurrent?.() !== false) handleTopLevelError(descriptor, ctx, error)
     return false
   }
-
+  if (next.confirmedLinks && !next.confirmedLinks.get(descriptor)?.()) return false
   return descriptor.then
     ? runActionDescriptor(descriptor.then, ctx, next)
     : true
@@ -804,10 +804,10 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
   const navigation = new Map<NavigateAction, () => DataRow | null>()
   const {scope} = options
   const targets = new Map<ActionDescriptor, (view: DataView | null) => boolean>()
-  const visited = new Set<ActionDescriptor>()
+  const links = new Map<ActionDescriptor, (confirmed?: boolean) => boolean>()
   function capture(action: ActionDescriptor | undefined): void {
-    if (!action || visited.has(action)) return
-    visited.add(action)
+    if (!action || links.has(action)) return
+    links.set(action, captureActionLinks(action))
     if (action.action === 'confirm') {
       capture(action.onConfirm)
       capture(action.onCancel)
@@ -890,7 +890,7 @@ function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionCo
     capture(action.then)
   }
   capture(root)
-  return {targets,navigation,saves,hosts}
+  return {targets,navigation,saves,hosts,links}
 }
 
 /** 正式行键及整行输入必须与原查询一致，避免点击前换键后误派发给同表另一对象。 */
@@ -900,4 +900,15 @@ function hostReadFields(refs: ReturnType<typeof hostRowReferences>, keyFields: r
     for (const field of keyFields) names.add(field)
   }
   return [...names]
+}
+
+/** 首次确认时固定动作的去向，未选择分支的变动不影响本次决定。 */
+function captureActionLinks(action: ActionDescriptor) {
+  const {action:kind,then} = action
+  const matches = () => action.action === kind && action.then === then
+  if (action.action !== 'confirm') return matches
+  const {message,title,confirmType,onConfirm,onCancel} = action
+  return (confirmed?: boolean) => matches() && action.message === message && action.title === title
+    && action.confirmType === confirmType && (confirmed === undefined
+      || (confirmed ? action.onConfirm === onConfirm : action.onCancel === onCancel))
 }

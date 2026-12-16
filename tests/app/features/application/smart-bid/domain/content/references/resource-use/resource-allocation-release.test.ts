@@ -39,3 +39,24 @@ it('keeps the release check bound to the exact termination evidence originally r
  expect(()=>ready.assertCurrent()).toThrow('END_STALE')
  await expect(check()).resolves.toMatchObject({state:'KEEP_OCCUPIED',pending:['OB']})
 })
+it('withdraws release readiness after a changed selection, obligation or termination time',async()=>{
+ const selection={allocationRef:'A'}
+ const proof={...evidence}
+ const source={...input,obligationRefs:['OB'],evidence:[proof],complete:true}
+ const host=createResourceAllocationScriptHost({generation:1,isLoaded:true,destroyed:false},
+  {...allocation,assertCurrent:()=>{}},{readSnapshot:async()=>{throw Error('NO_SNAPSHOT')},readRelease:async()=>source})
+ const check=()=>host.invoke('bid.resources.checkRelease',selection,new AbortController().signal)
+ const pending=check()
+ selection.allocationRef='B'
+ await expect.soft(pending).rejects.toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ selection.allocationRef='A'
+ const ready=await check()
+ expect(ready.state).toBe('READY_FOR_RELEASE_DECISION')
+ proof.endedAt=11
+ expect.soft(()=>ready.assertCurrent()).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ expect((await check()).state).toBe('KEEP_OCCUPIED')
+ proof.endedAt=10
+ source.obligationRefs.push('NEW')
+ expect.soft(()=>ready.assertCurrent()).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ expect(await check()).toMatchObject({state:'KEEP_OCCUPIED',pending:['NEW']})
+})

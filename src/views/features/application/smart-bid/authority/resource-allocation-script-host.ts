@@ -32,9 +32,12 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
   const error='BID_RESOURCE_ALLOCATION_PAGE_SCOPE'
   if(!isRecord(input)||!identity(scope.enterpriseId)||!identity(scope.projectId))throw Error(error)
   const current=capturePageRuntimeCall(runtime,signal)
+  const {enterpriseId,projectId}=scope
+  const keys=Object.keys(input),values=keys.map(key=>input[key])
   const assertCurrent=()=>{
    scope.assertCurrent()
-   if(!current())
+   if(!current()||enterpriseId!==scope.enterpriseId||projectId!==scope.projectId||
+    keys.length!==Object.keys(input).length||keys.some((key,index)=>input[key]!==values[index]))
     throw Error('BID_RESOURCE_ALLOCATION_PAGE_STALE')
   }
   assertCurrent()
@@ -43,10 +46,17 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
    const allocation=Object.freeze({enterpriseId:scope.enterpriseId,projectId:scope.projectId,allocationRef:input['allocationRef']})
    const original=await readRelease(allocation,signal)
    const evidence=[...original.evidence]
+   const checkBasis=captureAllocationBasis(()=>[
+    original.complete,original.effectiveAt,original.allocation.enterpriseId,original.allocation.projectId,
+    original.allocation.allocationRef,original.obligationRefs.length,...original.obligationRefs,
+    ...original.evidence.flatMap(item=>[item,item.enterpriseId,item.projectId,item.allocationRef,
+     item.obligationRef,item.evidenceRef,item.endedAt]),
+   ])
    const assertRelease=()=>{
     assertCurrent()
     original.assertCurrent()
     for(const item of evidence)item.assertCurrent()
+    checkBasis()
    }
    assertRelease()
    if((['enterpriseId','projectId','allocationRef'] as const).some(field=>original.allocation[field]!==allocation[field]))throw Error(error)
@@ -59,7 +69,14 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
    resourceVersionId:input['resourceVersionId'],requestRef:input['requestRef']}
   const snapshot=await readSnapshot(Object.freeze(selection),signal)
   const previous=snapshot.previous
-  const assertSnapshot=()=>{assertCurrent();snapshot.assertCurrent();previous?.assertCurrent()}
+  const checkBasis=captureAllocationBasis(()=>[
+   snapshot.complete,snapshot.enterpriseId,snapshot.projectId,snapshot.resourceVersionId,snapshot.requestRef,
+   snapshot.previous,previous?.enterpriseId,previous?.projectId,previous?.resourceVersionId,previous?.requestRef,
+   previous?.allocationRef,previous?.revisionRef,snapshot.limit,snapshot.requested.start,snapshot.requested.end,
+   snapshot.requested.units,snapshot.requested.exclusive,
+   ...snapshot.occupancies.flatMap(item=>[item.allocationRef,item.revisionRef,item.start,item.end,item.units,item.exclusive]),
+  ])
+  const assertSnapshot=()=>{assertCurrent();snapshot.assertCurrent();previous?.assertCurrent();checkBasis()}
   assertSnapshot()
   if((['enterpriseId','projectId','resourceVersionId','requestRef'] as const).some(field=>snapshot[field]!==selection[field]))throw Error(error)
   if(snapshot.complete!==true)return Object.freeze({state:'PENDING' as const,assertCurrent:assertSnapshot})
@@ -71,4 +88,14 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
    replacesRevisionRef:previous?.revisionRef??null,
    requested:Object.freeze({...snapshot.requested}),replacesAllocationRef:previous?.allocationRef??null,assertCurrent:assertSnapshot})
  }}
+}
+
+/** 占用与释放均以原次读取的依据为准，原对象就地变化也须重新核算。 */
+function captureAllocationBasis(read:()=>readonly unknown[]){
+ const initial=read()
+ return ()=>{
+  const now=read()
+  if(initial.length!==now.length||initial.some((value,index)=>value!==now[index]))
+   throw Error('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ }
 }

@@ -48,3 +48,24 @@ it('excludes only the verified prior allocation when checking an adjustment',asy
  snapshot={...snapshot,occupancies:[own],previous:{...previous,projectId:'OTHER'}}
  await expect(check()).rejects.toThrow('BID_RESOURCE_ALLOCATION_PAGE_SCOPE')
 })
+
+it('invalidates a capacity check when the request changes in flight or occupancy changes after reading',async()=>{
+ const owner={enterpriseId:'ORG',projectId:'P',assertCurrent:()=>{}}
+ const request={resourceVersionId:'V',requestRef:'R'}
+ const snapshot={...owner,...request,requested:{...requested},limit:3,complete:true,occupancies:[{...first}]}
+ const host=createResourceAllocationScriptHost({generation:1,isLoaded:true,destroyed:false},owner,{readSnapshot:async()=>snapshot})
+ const check=()=>host.invoke('bid.resources.checkAllocation',request,new AbortController().signal)
+ const pending=check()
+ request.resourceVersionId='V2'
+ await expect.soft(pending).rejects.toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ request.resourceVersionId='V'
+ const clear=await check()
+ expect(clear.state).toBe('CLEAR')
+ snapshot.occupancies[0]!.units=3
+ expect.soft(()=>clear.assertCurrent()).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ expect((await check()).state).toBe('CONFLICT')
+ snapshot.occupancies[0]!.units=2
+ snapshot.complete=false
+ expect.soft(()=>clear.assertCurrent()).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ expect((await check()).state).toBe('PENDING')
+})

@@ -143,3 +143,30 @@ it('管理列表换绑内部视图后拒绝保存，恢复原入口后只提交�
   expect(backend.saves).toHaveLength(1)
   expect(backend.saves[0]?.changed).toEqual([expect.objectContaining({rowid: 'E-SECOND', loginPolicy: 'CLOSED'})])
 })
+
+it.each(['配置', '应用授权'])('企业记录同键冲突时不读取目标%s', async action => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)!
+  const reads = backend.reads.length
+  list.rows.push({rowid: 'E-SECOND', ShortName: 'OTHER'})
+  await row.findAll('button').find(button => button.text() === action)!.trigger('click')
+  await flushPromises()
+  expect(document.body.textContent).toContain('企业记录身份不唯一')
+  expect(backend.reads).toHaveLength(reads)
+  expect(backend.saves).toEqual([])
+})
+
+it.each(['配置', '授权', '撤销'])('企业记录同键冲突时不提交已打开的%s', async action => {
+  const {row, runtime, backend} = await mountEnterpriseWorkspace(action === '撤销' ? 'module' : undefined)
+  if (action === '授权') backend.records['enterprise_app_auth'] = []
+  const list = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@default`)!
+  const label = action === '配置' ? '配置' : '应用授权'
+  await row.findAll('button').find(button => button.text() === label)!.trigger('click')
+  await flushPromises()
+  if (action === '配置') runtime.resolveView(configKey)!.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
+  else await clickDialogAction(action)
+  list.rows.push({rowid: 'E-SECOND', ShortName: 'OTHER'})
+  await clickDialogAction(action === '配置' ? '保存配置' : action === '授权' ? '确定' : '确定撤销')
+  expect(backend.saves).toEqual([])
+  expect(document.body.textContent).toContain('企业记录身份不唯一')
+})

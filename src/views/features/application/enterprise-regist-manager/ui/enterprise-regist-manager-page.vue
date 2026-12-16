@@ -120,13 +120,17 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     const row = view?.rows.find(item => toRaw(item) === toRaw(candidate))
     if (!runtime || !view || !row || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
     const recordId = readIdentity(row, view), name = displayName(row)
-    if (kind === 'audit' && uniqueEnterpriseRow(view, recordId) !== row) throw Error('原企业审核入口已失效')
+    const assertTarget = () => {
+      if (uniqueEnterpriseRow(view, recordId) !== row) throw Error('企业列表查询已更新，请重新选择企业')
+    }
+    assertTarget()
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
     const shortName = kind === 'auth' ? readShortName(row) : ''
     const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])
     let assertConfig: (() => void) | undefined
     const assertEntry = () => {
       if (resolveManagementList() !== view || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
+      assertTarget()
       assertConfig?.()
       try {assertOriginalQuery()} catch {throw Error('企业列表查询已更新，请重新选择企业')}
     }

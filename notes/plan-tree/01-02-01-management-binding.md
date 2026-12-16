@@ -29,11 +29,15 @@
 
 ### 现有入口与受托验收的边界
 
-2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L151-L162)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
+2026-12-16 第 747 批。01-02-01-01 至 03 尚缺正式绑定、部署初始委派与后续关系变更依据。服务方须按原应用、运行租户和版本提供绑定及转移、解除前后的双方回读，部署方另提供逐应用初始委派结果。未取得前不启用相应受托能力。
+
+01-02-01-04 先核现有[企业目标入口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L123)。当同一企业键出现两行且简称不同，[配置及应用授权](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L147)均不发目标查询。若打开后出现冲突，保存配置、授权及撤销均不提交。只约束尚未发出的操作，已发结果仍按原次核验。该检查不能证明管理应用已绑定。
+
+2026-12-13 第八十八批核对。[页面登记](../../config/navigation/vue-pages.json#L205-L209)中仅企业审核页声明 platform。[企业配置](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L164-L190)把所选企业键交给配置和应用候选两个视图，核对原实例、目标及配置行。[迟到候选用例](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)验证后选企业仍生效。这里的企业键只证明查询目标，不能据此认定运行租户、创建归属或数据宿主。
 
 恢复 01-02-01-01、04 时，服务方需提供同一管理应用及正式版本的绑定回读、本人入口和两项目标各自的正式资源引用。先固定创建归属与运行租户，再按 A → B 切换并逐次核对引用及回执。若只拿到企业列表、候选应用或菜单，受托入口继续待验。01-02-01-02 另向部署方核逐应用初始委派。
 
-第八十九批补验[同一企业重复打开配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L895)。第二次已读到应用候选后，第一次才返回空集或报错。检查第二次的查询凭据仍有效、候选行保留、无旧错误和保存。仅覆盖企业审核页的本地查询次序。
+第八十九批补验[同一企业重复打开配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L984)。第二次已读到应用候选后，第一次才返回空集或报错。检查第二次的查询凭据仍有效、候选行保留、无旧错误和保存。仅覆盖企业审核页的本地查询次序。
 
 ## 异常与恢复
 

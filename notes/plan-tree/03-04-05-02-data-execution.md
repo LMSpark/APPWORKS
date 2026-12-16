@@ -40,9 +40,9 @@
 
 ## 验收标准
 
-2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L193)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L593)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
+2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L193)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L600)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
 
-2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L694)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L548)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
+2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L701)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L555)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
 
 2026-12-17 第 828 批（03-04-05-02-03，本地）。[多父输入](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L93)按最新输入查询。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L57)先挂起旧查询，切换条件后拒读撤下行、分页和操作。重试取得 NEXT 和总数 12，旧响应随后返回 STALE 和总数 888，不能替换新行、总数和选择。自动选中开关两种情况下均只在点击新行操作时发出一次 NEXT。[远程汇总缺失](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L207)显示诊断，不能把当前页金额当跨页合计。实服汇总值仍待独立核验。
 
@@ -50,11 +50,11 @@
 
 2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L529)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L579)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
 
-第 631 批（03-04-05-02-05，本地）。[已释放视图](../../packages/spark-data/src/strategies/query-save/query-save-delegate.ts#L89)不再接纳界面结果，[原派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L338)仍按捕获的身份、行键及分项核回执，跳过已销毁视图的草稿清理。[工单分派三例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L593)在 B 发出后销毁页面并打开 A 同键。完整回执在原批次确认一项，旧调用报结果失效。丢回执或错键维持未知，均只派发一次。A 无旧日志且数据未变，B 接单人独立回读。夹具保留原数据集引用以观察日志，未证明刷新浏览器后的持久恢复，原次终态仍待服务合同。
+第 631 批（03-04-05-02-05，本地）。[已释放视图](../../packages/spark-data/src/strategies/query-save/query-save-delegate.ts#L89)不再接纳界面结果，[原派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L338)仍按捕获的身份、行键及分项核回执，跳过已销毁视图的草稿清理。[工单分派三例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L600)在 B 发出后销毁页面并打开 A 同键。完整回执在原批次确认一项，旧调用报结果失效。丢回执或错键维持未知，均只派发一次。A 无旧日志且数据未变，B 接单人独立回读。夹具保留原数据集引用以观察日志，未证明刷新浏览器后的持久恢复，原次终态仍待服务合同。
 
-第 630 批（03-04-05-02-04，本地）。[工单条件提交](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L548)在总数 4、仅加载 K 时只提交原键、分派列和原查询凭据，状态列未发，新增及删除为空。重新查询同键，缺少行权限载荷和系统键时，[普通实体默认策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L48)返回可写，本例不在此状态发起写入。再次查询明确撤权后，第二次保存被拒绝，实际仅发一次。服务方仍须明确有无系统键时缺载荷的读写含义，提供当前人获准、撤权及缺载荷样本，按同一正式键复验条件提交及独立回读。
+第 630 批（03-04-05-02-04，本地）。[工单条件提交](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L555)在总数 4、仅加载 K 时只提交原键、分派列和原查询凭据，状态列未发，新增及删除为空。重新查询同键，缺少行权限载荷和系统键时，[普通实体默认策略](../../packages/spark-data/src/query/formal-owner/model/row-permission.ts#L48)返回可写，本例不在此状态发起写入。再次查询明确撤权后，第二次保存被拒绝，实际仅发一次。服务方仍须明确有无系统键时缺载荷的读写含义，提供当前人获准、撤权及缺载荷样本，按同一正式键复验条件提交及独立回读。
 
-第 629 批（03-04-05-02-03，本地）。[工单行命令](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L493)开启自动定位、关闭自动勾选。初次查询及取消选择后，无触发行均零调用。旧查询在途时按 K 筛选，选择新结果，迟到响应未替换新行和选择。旧行被拒绝，新行触发一次模拟分派。[输入级联](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L269)另验旧响应和未存编辑。[统计视图](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L866)当前页金额 12，单独请求 SUM 得 15，清空本页后重新请求仍得 15。未验证实服聚合范围及分派写入。
+第 629 批（03-04-05-02-03，本地）。[工单行命令](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L500)开启自动定位、关闭自动勾选。初次查询及取消选择后，无触发行均零调用。旧查询在途时按 K 筛选，选择新结果，迟到响应未替换新行和选择。旧行被拒绝，新行触发一次模拟分派。[输入级联](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L269)另验旧响应和未存编辑。[统计视图](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L866)当前页金额 12，单独请求 SUM 得 15，清空本页后重新请求仍得 15。未验证实服聚合范围及分派写入。
 
 第 628 批（03-04-05-02-02，本地）。[装配器](../../src/platform-adapters/data-space/assembler.ts#L212)从已给定的模型绑定解析数据表。[工单双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L389)禁用来源目录的配置、取源和选取入口，pending、detail 各查询一次，共用同一张指向 physical_orders 的正式表。两视图分别编辑 K，只有 detail 提交一次并回读 worker，pending 保留 draft。目录调用为零。模型及服务响应来自夹具，未验证生产绑定来源或跨视图并发写入。
 

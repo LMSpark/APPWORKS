@@ -480,6 +480,13 @@ it.each(['confirmed','lost'])('禁用来源目录时同表双视图共享正式�
     for (const view of [reopenedB.pending, reopenedB.detail]) expect(view.rows[0]?.['assignee']).toBe('worker')
     for (const view of [reopenedA.pending, reopenedA.detail]) expect(view.rows[0]?.['assignee']).toBe('')
     expect(new Set([...pages].map(page => page.call.instanceId)).size).toBe(4)
+    const reopened = reopenedB.page.getDataSet('SCENE')!
+    reopenedB.detail.updateEditingValue('K', 'assignee', 'other')
+    reopenedB.detail.dataTable!.resourceId = sourceA.sourceName
+    await expect(reopened.saveRecord(reopenedB.detail, 'K')).rejects.toThrow('DATA_VIEW_QUERY_IDENTITY')
+    expect(reopenedB.detail.getEditingPatch('K')).toEqual({assignee: 'other'})
+    await expect(reopenedB.pending.loadFromServer()).rejects.toThrow('DATA_VIEW_QUERY_IDENTITY')
+    expect(reopenedA.detail.rows[0]?.['assignee']).toBe('')
     expect(http.saveRequests).toHaveLength(1)
     expect(http.queryRequests.map(request => request.headers?.['tenant-id']))
       .toEqual(['test', 'test', ...Array(outcome === 'lost' ? 6 : 5).fill('second'), 'test', 'test'])

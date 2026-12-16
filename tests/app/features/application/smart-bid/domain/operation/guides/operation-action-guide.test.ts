@@ -42,3 +42,28 @@ it('matches the ClassModelRuntime method projection under the registered root',a
  await expect(readDiscoveredOperationGuide(runtime,discovery,{...entry,actionName:'missing'})).rejects.toThrow('OPERATION_GUIDE_SELECTION_UNAVAILABLE')
  expect(execute).not.toHaveBeenCalled()
 })
+
+it('pins the selected directory evidence and refuses ambiguous or withdrawn bindings',async()=>{
+ const text='核原件',guideDigest=await hashCanonicalSnapshotText(text)
+ let current=true
+ const entry={guideRef:'G',versionRef:'V1',guideDigest,kind:'Route',actionName:'verify',
+  pathRefs:['DIR'],materialRefs:['DOC'],assertCurrent:()=>{if(!current)throw Error('ENTRY_WITHDRAWN')}}
+ const executeTool=vi.fn(async(name:string)=>name==='model_query'?
+  {ok:true,data:{rootKind:'Route',models:[{kind:'Route',methods:[{name:'verify'}]}]}}:{ok:true,data:text})
+ const discover=(entries:typeof entry[])=>discoverOperationGuides({executeTool},{
+  rootKind:'Route',directoryRef:'DIR',entries,assertCurrent:()=>{},
+ })
+ await expect(discover([entry,{...entry,materialRefs:['OTHER']}])).rejects.toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+ await expect(discover([{...entry,pathRefs:['OTHER']}])).rejects.toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+ const directory=await discover([entry])
+ entry.materialRefs[0]='CHANGED'
+ entry.pathRefs[0]='OTHER'
+ const read=()=>readDiscoveredOperationGuide({executeTool},directory,entry)
+ const guide=await read()
+ expect(guide).toMatchObject({pathRefs:['DIR'],materialRefs:['DOC']})
+ current=false
+ expect(()=>guide.assertCurrent()).toThrow('ENTRY_WITHDRAWN')
+ const count=executeTool.mock.calls.length
+ await expect(read()).rejects.toThrow('ENTRY_WITHDRAWN')
+ expect(executeTool).toHaveBeenCalledTimes(count)
+})

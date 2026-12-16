@@ -2,7 +2,7 @@
   {
     "id": "knowledge-guide-directory",
     "type": "r-section",
-    "props": {"title": "知识目录与指南"},
+    "props": {"title": "ClassModel 技术动作指南"},
     "children": [
       {
         "type": "r-toolbar",
@@ -11,11 +11,11 @@
           {
             "type": "r-button",
             "props": {
-              "label": "读取知识目录",
+              "label": "读取可达动作",
               "action": "host-command",
               "command": "knowledge.directory.read",
               "input": {"directoryRef": {"$route": "directoryRef"}},
-              "resultAlertTitle": "知识目录"
+              "resultAlertTitle": "技术动作目录"
             }
           }
         ]

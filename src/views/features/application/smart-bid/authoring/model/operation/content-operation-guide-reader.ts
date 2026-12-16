@@ -1,7 +1,7 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/operation/content-operation-guide-reader
  * 职责：页18第01项沿当前 ClassModel 发现当前根可达指南。
- * 边界：ClassModel 是知识真源，不建立 KnowledgeGuide 数据视图。
+ * 边界：只读取技术动作指南。业务目录、编审版本及材料使用许可须由对应发布与授权记录提供。
  * AI用途：核对目录和指南是否来自同一 ClassModel 版本。
  */
 import {discoverOperationGuides} from '@/views/features/application/smart-bid/domain/operation/guides/operation-guide-discovery'

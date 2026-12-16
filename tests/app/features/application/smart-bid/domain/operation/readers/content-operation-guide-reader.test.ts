@@ -23,10 +23,10 @@ vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
  session:{get:()=>({identity:{userId:'USER'}})},readRequestScope:()=>({token:'TOKEN',headers:{'X-AppId':'APP'}}),
 }}))
 
-it('discovers only the complete scoped directory and retains the original publication and permission proof',async()=>{
+it('keeps technical action discovery separate from business material references',async()=>{
  const guideText='### 核路线候选',guideDigest=await hashCanonicalSnapshotText(guideText)
  const row={guideRef:'OperationRoute.verify',versionRef:guideDigest,guideDigest,kind:'OperationRoute',
-  actionName:'verify',pathRefs:['DIR'],materialRefs:['OperationRoute.verify']}
+  actionName:'verify',pathRefs:['DIR'],materialRefs:[]}
  const host={runtime:{resolveView:()=>undefined},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
  const executeTool=vi.fn(async(name:string,_input?:unknown)=>name==='model_action_guide'?{ok:true,data:guideText}:
   {ok:true,data:{rootKind:'OperationRoute',models:[{kind:'OperationRoute',attributes:[{name:'status',typeText:'string'}],
@@ -35,7 +35,7 @@ it('discovers only the complete scoped directory and retains the original public
  try{
   const result=await discover()
   expect(result.items).toMatchObject([{state:'REACHABLE',guideRef:'OperationRoute.verify',
-   versionRef:guideDigest,materialRefs:['OperationRoute.verify']}])
+   versionRef:guideDigest,materialRefs:[]}])
   expect(executeTool).toHaveBeenCalledWith('model_query',{includeMembers:true})
   expect(executeTool).toHaveBeenCalledWith('model_action_guide',{kind:'OperationRoute',actionName:'verify'})
   const controller=new AbortController()
@@ -45,7 +45,7 @@ it('discovers only the complete scoped directory and retains the original public
    tools,{...host,rootKind:'OperationRoute'})
   const directory=await scriptHost.invoke('content.operation.discover',{directoryRef:'DIR'},controller.signal)
   if(!('readGuide' in directory)||typeof directory.readGuide!=='function')throw Error('TEST_DIRECTORY_REQUIRED')
-  expect(directory).toMatchObject({count:1,reachable:1})
+  expect(directory).toMatchObject({count:1,reachable:1,origin:{source:'CLASSMODEL'}})
   await expect(directory.readGuide(row)).resolves.toMatchObject({versionRef:guideDigest,guide:guideText,origin:{source:'CLASSMODEL'}})
   await expect(directory.readGuide({...row,guideRef:'UNKNOWN'})).rejects.toThrow('OPERATION_PAGE_GUIDE_ROW_REQUIRED')
   const beforeStaleRow=executeTool.mock.calls.length
@@ -58,7 +58,7 @@ it('discovers only the complete scoped directory and retains the original public
   if(!('readGuide' in knowledgeDirectory)||typeof knowledgeDirectory.readGuide!=='function')
    throw Error('TEST_KNOWLEDGE_DIRECTORY_REQUIRED')
   await expect(knowledgeDirectory.readGuide(row)).resolves.toMatchObject({
-   guide:guideText,guideRef:'OperationRoute.verify',versionRef:guideDigest,origin:{source:'CLASSMODEL'},
+   guide:guideText,guideRef:'OperationRoute.verify',versionRef:guideDigest,materialRefs:[],origin:{source:'CLASSMODEL'},
   })
   expect(knowledgeScript.trim()).toBe('')
   const runtime={generation:1,isLoaded:true,destroyed:false}

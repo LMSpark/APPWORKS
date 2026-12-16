@@ -10,7 +10,7 @@ import {snapshotReferenceIdentity as identity} from '../../content/references/sn
 import {hashCanonicalSnapshotText} from '../../content/revision-snapshot-hash'
 import {readOperationActionGuide} from './operation-action-guide'
 
-/** ClassModel 方法即指南正式定义；引用和版本由模型、动作及指南文本确定。 */
+/** 技术动作由 ClassModel 定义，材料引用只取已核目录条目。 */
 type Entry=Readonly<{guideRef:string;versionRef:string;guideDigest:string;kind:string;actionName:string;pathRefs:readonly string[];
  materialRefs:readonly string[];state:'REACHABLE';assertCurrent:()=>void}>
 type EntryInput=Readonly<Omit<Entry,'state'>>
@@ -19,11 +19,24 @@ type EntryInput=Readonly<Omit<Entry,'state'>>
 export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'executeTool'>,source:Readonly<{
  rootKind:string;directoryRef?:string;entries?:readonly EntryInput[];assertCurrent:()=>void
 }>){
- const {rootKind}=source
+ const {rootKind,directoryRef}=source
  const assertCurrent=()=>source.assertCurrent()
  assertCurrent()
  const error='OPERATION_GUIDE_DISCOVERY_SCOPE'
- if(!identity(rootKind))throw Error(error)
+ if(!identity(rootKind)||directoryRef!==undefined&&!identity(directoryRef))throw Error(error)
+ const seen=new Set<string>()
+ const declared=source.entries?.map(entry=>{
+  entry.assertCurrent()
+  const {guideRef,versionRef,guideDigest,kind,actionName}=entry
+  const key=JSON.stringify([guideRef,versionRef,kind,actionName])
+  const pathRefs=Object.freeze([...entry.pathRefs]),materialRefs=Object.freeze([...entry.materialRefs])
+  if(![guideRef,versionRef,kind,actionName,...pathRefs,...materialRefs].every(identity)||
+   !/^[a-f0-9]{64}$/u.test(guideDigest)||seen.has(key)||directoryRef!==undefined&&!pathRefs.includes(directoryRef))
+   throw Error(error)
+  seen.add(key)
+  return Object.freeze({guideRef,versionRef,guideDigest,kind,actionName,pathRefs,materialRefs,
+   assertCurrent:()=>{assertCurrent();entry.assertCurrent()}})
+ })
  const query=await runtime.executeTool(CLASS_MODEL_TOOL_NAMES.query,{includeMembers:true})
  assertCurrent()
  const models=isRecord(query.data)?query.data['models']:undefined
@@ -40,7 +53,7 @@ export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'ex
   }
   methods.set(model['kind'],names)
  }
- const declared=source.entries
+ for(const entry of declared??[])entry.assertCurrent()
  if(declared){
   const items=declared.map(entry=>Object.freeze({
    ...entry,state:methods.get(entry.kind)?.has(entry.actionName)===true?'REACHABLE' as const:'DEFINITION_REQUIRED' as const,
@@ -55,11 +68,12 @@ export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'ex
    assertCurrent()
    if(!guide.ok||typeof guide.data!=='string'||!guide.data.trim())throw Error(error)
    const guideDigest=await hashCanonicalSnapshotText(guide.data)
+   assertCurrent()
    const guideRef=`${kind}.${actionName}`
    items.push(Object.freeze({
     guideRef,versionRef:guideDigest,guideDigest,kind,actionName,
-    pathRefs:Object.freeze(source.directoryRef?[source.directoryRef]:[]),
-    materialRefs:Object.freeze([guideRef]),state:'REACHABLE',assertCurrent,
+    pathRefs:Object.freeze(directoryRef?[directoryRef]:[]),
+    materialRefs:Object.freeze([]),state:'REACHABLE',assertCurrent,
    }))
   }
  }
@@ -75,7 +89,7 @@ export async function readDiscoveredOperationGuide(runtime:Pick<ClassModelRuntim
  if(item?.state!=='REACHABLE')throw Error('OPERATION_GUIDE_SELECTION_UNAVAILABLE')
  const {guideRef,guideDigest,kind,actionName}=item
  const action=await readOperationActionGuide(runtime,{
-  rootKind:discovery.rootKind,guideRef,guideDigest,kind,actionName,assertCurrent:discovery.assertCurrent,
+  rootKind:discovery.rootKind,guideRef,guideDigest,kind,actionName,assertCurrent:item.assertCurrent,
  })
  return Object.freeze({...action,versionRef:item.versionRef,pathRefs:item.pathRefs,materialRefs:item.materialRefs})
 }

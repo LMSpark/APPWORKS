@@ -81,7 +81,7 @@ export function createContentOperationScriptHost<Runtime extends Open[0]>(runtim
    const discovery=await workspace.discover(input['directoryRef'])
    discovery.assertCurrent()
    return Object.freeze({
-    count:discovery.items.length,reachable:discovery.items.filter(item=>item.state==='REACHABLE').length,
+    origin:Object.freeze({source:'CLASSMODEL'}),count:discovery.items.length,reachable:discovery.items.filter(item=>item.state==='REACHABLE').length,
     assertCurrent:discovery.assertCurrent,
     async readGuide(selection:unknown){
      discovery.assertCurrent()

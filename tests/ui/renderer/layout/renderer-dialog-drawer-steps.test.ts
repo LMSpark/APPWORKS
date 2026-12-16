@@ -138,6 +138,25 @@ const ElStepStub = defineComponent({
 })
 
 describe('RendererDialog, RendererDrawer and RendererSteps integration', () => {
+  it.each([RendererDialog, RendererDrawer])('delivers lifecycle events only to the current callbacks', async component => {
+    const old = vi.fn()
+    const events: string[] = []
+    const wrapper = mount(component, {
+      props: {onOpen: old, onOpened: old, onClose: old, onClosed: old},
+      global: {stubs: {'el-dialog': ElDialogStub, 'el-drawer': ElDrawerStub}},
+    })
+    try {
+      await wrapper.setProps({
+        onOpen: () => events.push('open'), onOpened: () => events.push('opened'),
+        onClose: () => events.push('close'), onClosed: () => events.push('closed'),
+      })
+      const panel = wrapper.getComponent(component === RendererDialog ? ElDialogStub : ElDrawerStub)
+      for (const event of ['open', 'opened', 'close', 'closed']) panel.vm.$emit(event)
+      expect(old).not.toHaveBeenCalled()
+      expect(events).toEqual(['open', 'opened', 'close', 'closed'])
+    } finally {wrapper.unmount()}
+  })
+
   it.each([RendererDialog, RendererDrawer])('forwards another close after its controlled owner reopens it', async component => {
     let close: (() => void) | undefined
     const wrapper = mount(component, {
@@ -400,6 +419,11 @@ describe('RendererDialog, RendererDrawer and RendererSteps integration', () => {
     await wrapper.findAll('.el-step-stub')[1]?.trigger('click')
     expect(onStepChange).toHaveBeenCalledWith('step2', expect.objectContaining({ type: 'r-step' }), 1)
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['step2'])
+    const next = vi.fn()
+    await wrapper.setProps({onStepChange: next})
+    await wrapper.findAll('.el-step-stub')[0]?.trigger('click')
+    expect(onStepChange).toHaveBeenCalledTimes(1)
+    expect(next).toHaveBeenCalledWith('step1', expect.objectContaining({type: 'r-step'}), 0)
   })
 
   it('should resolve step fields from props only', async () => {

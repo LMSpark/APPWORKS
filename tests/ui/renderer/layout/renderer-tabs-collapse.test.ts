@@ -119,6 +119,27 @@ const ElCollapseItemStub = defineComponent({
 })
 
 describe('RendererTabs and RendererCollapse integration', () => {
+  it('routes tab changes through the current configuration on a reused renderer', async () => {
+    const registry = Spark.createRegistry()
+    registry.register('r-tabs', RendererTabs)
+    const original = vi.fn(), current = vi.fn()
+    const wrapper = mount(SparkComponentRenderer, {
+      props: {config: {type: 'r-tabs', props: {onTabChange: original}}},
+      global: {plugins: [Spark.createPlugin({registry})], stubs: {'el-tabs': ElTabsStub}},
+    })
+    try {
+      const tabs = wrapper.getComponent(ElTabsStub).vm
+      await wrapper.setProps({config: {type: 'r-tabs', props: {onTabChange: current}}})
+      expect(wrapper.getComponent(ElTabsStub).vm).toBe(tabs)
+      tabs.$emit('tab-change', 0)
+      expect(original).not.toHaveBeenCalled()
+      expect(current.mock.calls).toEqual([[0]])
+      await wrapper.setProps({config: {type: 'r-tabs', props: {}}})
+      tabs.$emit('tab-change', 'removed')
+      expect(current).toHaveBeenCalledTimes(1)
+    } finally {wrapper.unmount()}
+  })
+
   it('keeps tab pane identity on SparkNode.id through the real renderer pipeline', () => {
     const registry = Spark.createRegistry()
     registry.register('r-tabs', RendererTabs)

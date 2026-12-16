@@ -117,7 +117,7 @@ const {
   activeStepName,
   activeStepIndex,
   getStepName,
-  onStepChange: props.onStepChange,
+  onStepChange: (value, step, index) => props.onStepChange?.(value, step, index),
 })
 
 registerApi(stepsApi)

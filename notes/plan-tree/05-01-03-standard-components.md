@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 712 批（05-01-03-01，本地验证）。同一实例替换事件配置后，标签页、步骤条、对话框和抽屉在事件触发时读取当前回调。[配置渲染](../../tests/ui/renderer/layout/renderer-tabs-collapse.test.ts#L122)保留标签实例，值 0 只通知新接收方，移除回调后不再通知。[Vue 挂载](../../tests/ui/renderer/layout/renderer-dialog-drawer-steps.test.ts#L141)逐个核对两个浮层的打开、打开完成、关闭、关闭完成，[步骤切换](../../tests/ui/renderer/layout/renderer-dialog-drawer-steps.test.ts#L423)核对步骤名、原节点及索引 0。正式应用版本采用另验。
+
 2026-12-15 第 433 批（05-01-03-03，本地验证）。[两类页面](../../tests/runtime/page/standard-component-consumers.test.ts#L25)分别通过 PageTool 与 SparkPageRenderer、Vue 直接组合表单和详情，加载独立 PageRuntime 与查询夹具。[交错操作](../../tests/runtime/page/standard-component-consumers.test.ts#L77)在同一视图键和行 K 上清空标题，字段与表单均拒绝，修正后校验通过，详情同步本页草稿，原值与另页不变。切到只读 R 后直发输入不改行，点击 K 仅回送一次 K；关闭 Vue 页仍保留配置页的编辑。使用 Element Plus 官方 Web 发行包和 DOM 模拟环境。未验正式发布、实服或双企业工单。
 
 2026-12-15 第 428 批（05-01-03-01，本地验证）。[包根入口](../../packages/spark-component/src/index.ts#L210)补齐 RendererEditor、RendererHeader、RendererFooter、RendererTail。沿既有包入口供 Vue 使用，不增子路径。[逐项对账](../../tests/ui/component/sparknode-runtime-contract.test.ts#L130)检查 113 个登记的身份、重名与版本，112 个对外组件与 Vue 导出同对象，内部 r-field-scope 保留登记。四项在构建 JS 和声明入口均可定位，ClassModel 清单和分片同名。[编辑区双路径](../../tests/ui/component/sparknode-runtime-contract.test.ts#L158)各显示工单并按点击回传一次，区域及筛选消费者改用包入口。本地测试未替代正式应用验收。

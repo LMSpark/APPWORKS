@@ -133,10 +133,10 @@ const {
 } = createVisibilityContainerZeroCode({
   visibleValue,
   commitVisibleValue: commitAllowedVisibility,
-  onOpen: props.onOpen,
-  onClose: props.onClose,
-  onOpened: props.onOpened,
-  onClosed: props.onClosed,
+  onOpen: () => props.onOpen?.(),
+  onClose: () => props.onClose?.(),
+  onOpened: () => props.onOpened?.(),
+  onClosed: () => props.onClosed?.(),
 })
 
 registerApi(drawerApi)

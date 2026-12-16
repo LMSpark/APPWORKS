@@ -91,7 +91,7 @@ const {
   currentActiveName,
   paneConfigs,
   getPaneName,
-  onTabChange: props.onTabChange,
+  onTabChange: name => props.onTabChange?.(name),
 })
 
 registerApi(tabsApi)

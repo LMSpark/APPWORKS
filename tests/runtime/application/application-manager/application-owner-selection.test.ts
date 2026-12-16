@@ -91,3 +91,28 @@ it.each(['', 'OTHER-APP'])('checks an existing owner system reference (%s)', asy
   }
   expect(http.saves).toHaveLength(0)
 })
+
+it.each(['RoleIdField', 'CategoryID'].flatMap(field => ['edit', 'create'].map(mode => ({field, mode}))))(
+  'rejects a substituted owner scope $field before $mode dispatch', async ({field, mode}) => {
+    const {wrapper, view} = await open()
+    if (mode === 'create') await fillCreate(view)
+    else {
+      rowButtonFor(wrapper, 'needle description', '编辑').click()
+      await settle()
+      await click('选择负责人')
+      await pickReference('李四')
+    }
+    const owner = view('Base_MainBody_RoleUser')
+    const id = mode === 'create' ? owner.getPkKey(owner.currentRow!)! : 'OWNER-1'
+    const prior = owner.getEditingRow(id)?.[field]
+    expect(prior).toEqual(expect.any(String))
+    owner.updateEditingValue(id, field, 'OTHER')
+    expect(owner.getEditingRow(id)?.[field]).toBe('OTHER')
+    await click('保存')
+    expect(http.saves).toHaveLength(0)
+    expect(bodyText()).toContain('负责人关系的角色或分类与本次范围不一致')
+    owner.updateEditingValue(id, field, prior)
+    await click('保存')
+    expect(http.saves.filter(save => save.table === 'Base_MainBody_RoleUser')).toHaveLength(1)
+  },
+)

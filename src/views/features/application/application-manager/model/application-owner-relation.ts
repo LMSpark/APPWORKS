@@ -34,6 +34,7 @@ export function assertOwnerApplication(owner: DataView, id: string | number, app
     throw Error('负责人关系与原应用不一致')
   }
   assertSystemReference(row['sysId'], appId, owner.dirtyTracking.isPendingCreate(id))
+  assertRelationScope(owner, row)
 }
 
 /** 完整查询返回零或唯一关系。关系类型和身份字段均由这次结果核对。 */
@@ -52,9 +53,7 @@ export function readApplicationOwnerRelation(owner: DataView, appId: string, req
   }
   owner.captureReadRow(original, [owner.primaryKey, 'EntityPKValue', 'sysId', ROLE, CATEGORY, PERSON])()
   assertSystemReference(original['sysId'], appId, requireSystem)
-  if (original[ROLE] !== scopedValue(owner, ROLE) || original[CATEGORY] !== scopedValue(owner, CATEGORY)) {
-    throw Error('原负责人关系的角色或分类与本次范围不一致')
-  }
+  assertRelationScope(owner, original)
   return {id, person: original[PERSON]}
 }
 
@@ -80,4 +79,11 @@ export async function refreshApplicationOwnerRelation(input: Readonly<{
     }
     return relation
   })
+}
+
+/** 原关系和待提交的关系必须满足同一正式视图的角色及分类条件。 */
+function assertRelationScope(owner: DataView, row: Readonly<Record<string, unknown>>): void {
+  if (row[ROLE] !== scopedValue(owner, ROLE) || row[CATEGORY] !== scopedValue(owner, CATEGORY)) {
+    throw Error('原负责人关系的角色或分类与本次范围不一致')
+  }
 }

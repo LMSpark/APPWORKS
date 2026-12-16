@@ -19,7 +19,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await i
 
 beforeEach(resetDevStatePageFileFixture)
 
-it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
+it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
   const entry = node('demo-node', 'Demo', 'cfg:demo?additionalScenarioIds=OTHER', 'APP-A', '工单页面')
   entry.source = { implGate: 'open', upstreamContractsSatisfied: true, planningAttachmentRef: 'orders-v1.docx' }
   const root = { ...blueprintRoot([entry], 'APP-A'), source: { planningAttachmentRef: 'project-v2.docx' } }
@@ -47,13 +47,13 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'unavailable'])('生成期间按�
         const context = readPageDesignRunContext('orders')
         if (!context) throw Error('缺少本次工作流上下文')
         guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'rule.json', text})
-        if (mode !== 'stable') file.setText(source('replacement'))
+        if (!['stable', 'freshNode', 'foreignPlan'].includes(mode)) file.setText(source('replacement'))
         if (mode === 'undo') expect(file.undo()).toBe(true)
         return 'completed'
       })
       await state.runPageDesignAi({requestId:'orders', description:'工单查询'})
       expect(page.getFileText('rule.json')).toBe('[]')
-      if (mode === 'unused' || mode === 'stable') {
+      if (['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
         expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
         state.pageAiReview.value[0]!.decide('accept')
@@ -419,8 +419,13 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
 })
 
 function expectPlanningEvidence(text: string, mode: string) {
-  for (const id of ['plan-request', 'plan-candidate', 'plan-definition']) {
-    expect(text.includes(id)).toBe(mode === 'stable')
+  for (const id of ['plan-request', 'plan-candidate', 'plan-definition', '原工单需求', 'initial-project.docx']) {
+    expect(text.includes(id)).toBe(mode === 'stable' || mode === 'freshNode')
+  }
+  expect(text).not.toContain('其他材料')
+  expect(text.includes('本轮策划输入未包含该节点')).toBe(mode === 'freshNode')
+  for (const item of ['原工单查询', 'initial-orders.docx', '原节点标题', '原场景 desk']) {
+    expect(text.includes(item)).toBe(mode === 'stable')
   }
   expect(text).toContain('工单页面')
   expect(text).toContain('项目需求')
@@ -431,15 +436,24 @@ function expectPlanningEvidence(text: string, mode: string) {
 
 async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode: string) {
   await ensureDevStateActivePageLoaded(state)
-  if (mode !== 'stable' && mode !== 'unused') return
+  if (!['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) return
   const runner = await import('@/services/project-planning/project-planning-ai-runner')
   const { buildProjectPlanningAgentInput } = await import('@/services/project-planning/project-planning-agent-workflow-binding')
   const run = vi.spyOn(runner, 'runProjectPlanningAiSession').mockImplementation(async command => ({
-    input: buildProjectPlanningAgentInput(command.editor.project, command),
+    input: {
+      ...buildProjectPlanningAgentInput(command.editor.project, command),
+      ...(mode === 'foreignPlan' ? { projectScopeKey: 'other' } : {}),
+      requirement: '原工单需求', planningAttachmentRef: 'initial-project.docx',
+      blueprintNodes: [
+        { nodeId: mode === 'freshNode' ? 'prior' : 'demo-node', title: '原节点标题', kind: 'page',
+          requirement: '原工单查询', scenarioId: 'desk', planningAttachmentRef: 'initial-orders.docx' },
+        { nodeId: 'other', title: 'other', kind: 'page', requirement: '其他材料' },
+      ],
+    },
     requestId: 'plan-request', candidateId: 'plan-candidate',
     definitionSource: { directoryKey: 'planning', workflowId: 'plan', designId: 'plan', designSchema: 1, sha256: 'plan-definition' },
     savedBlueprint: true, sawToolCall: true, blueprintDirty: false,
-    matchesConfirmedPlan: (project, id) => mode === 'stable' && project === command.editor.project && id === 'demo-node',
+    matchesConfirmedPlan: (project, id) => mode !== 'unused' && project === command.editor.project && id === 'demo-node',
   }))
   try {
     state.openProjectPlanningDocumentImportDialog()

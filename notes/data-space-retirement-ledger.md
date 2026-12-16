@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百八十一批（03-02-03-02-03，1 批）。** [生成蓝图与页面](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 从三端一致的 ddab9ea5a2d5e63eaa60fc8540f9e58e11426490 接续。改前来源核对 3 例失败，修后页面文件、发布及策划 8 文件 621/621 通过，格式修正后定向 7/7 通过。改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:page-thin 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-02-04 接入验证规则。
+
 **2026-12-16 第七百八十批（03-02-03-02-02，1 批）。** [固定人工决定](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 从三端一致的 defa349fab16e4fa5301fe7a84d8203dfacf8b11 接续。改前三种决定均沿用过期材料。首轮回归误拦正常保存，修正空版本投影后页面文件、发布、策划及工作流 6 文件 496/496 通过。改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:page-thin 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-02-03 生成蓝图与页面。
 
 **2026-12-16 第七百七十九批（03-02-03-02-01，1 批）。** [限定建设意图](plan-tree/03-02-03-02-ai-candidates.md#验收标准) main 从三端一致的 cbb281fb1254d1db61eb8d5748e2a273e804f9cf 接续。页面任务约束被替换改前十二例均未拒绝，修后页面设计、工作台与工作流 67 文件 2156/2156 通过。改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:workflow-designs 通过。未改分母，未跑阶段全量或实服。接续 03-02-03-02-02 固定人工决定。

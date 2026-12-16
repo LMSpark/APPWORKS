@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+第七百八十一批（03-02-03-02-03）。[页面生成审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L686)核对工作区、应用及策划输入归属，从已回读蓝图对应的[原始输入](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L743)展示项目需求、目标节点标题、类型、需求、场景和附件引用，与当前材料分列。[来源复核](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L421)覆盖未入选节点、其他应用及无关节点。未入选只说明输入缺项，不推断节点新建。附件正文版本与正式服务履历待核。
+
 第七百八十批（03-02-03-02-02）。[逐文件决定](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L443)绑定生成时的策划依据。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L728)复核发现材料变化后，已取得的对照失效，重新取得时不挂接旧决定。原文件和人工稿保留。[版本核对](../../src/services/page-design/page-design-agent-workflow-binding.ts#L72)把未提供版本和正常保存后返回的空版本视为同一未设状态。[采纳、拒绝及人工修改](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L405)均验同内容重载、换版或更换附件引用及恢复原值。此项只核本地决定对照，附件正文版本、正式绑定与持久审批仍待服务证据。
 
 第七百七十九批（03-02-03-02-01）。[页面设计任务](../../src/services/page-design/page-design-ai-runner.ts#L210)在激活前固定本轮输入，交给工作流及实际调用。[提示词](../../src/services/ai/agent-workflow-bindings.ts#L421)核请求、项目、页面、场景、设计模式、交互保留、需求和操作范围。逐域保留显式禁止与未设置的区别。[十二项反例](../../tests/runtime/page/design/page-design-sop.test.ts#L140)覆盖替换同轮材料、改目标、改变操作范围。此项仅核页面设计意图，工具实际执行、采纳与发布分别验收。

@@ -16,7 +16,7 @@ import { readConfigPageScenarioCall } from '@/platform-adapters/application-acce
 import { capturePagePlanningSource, resolvePageDesignPlanningContext } from '@/services/page-design/page-design-agent-workflow-binding'
 import { resolvePageCandidateCall } from '@/services/page-design/page-tool-call'
 import { runPageDesignAiSession } from '@/services/page-design/page-design-ai-runner'
-import { runProjectPlanningAiSession } from '@/services/project-planning/project-planning-ai-runner'
+import { runProjectPlanningAiSession, type ProjectPlanningAiRunResult } from '@/services/project-planning/project-planning-ai-runner'
 import {
   isProjectPlanningDocumentFile,
   uploadProjectPlanningAttachment,
@@ -677,13 +677,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         reportResult('本轮未确认保存项目蓝图，请核对策划结果和提交状态。', 'warning')
         return
       }
-      const matches = result.matchesConfirmedPlan
-      const source = result.candidateId && matches
+      const { matchesConfirmedPlan: matches, input } = result
+      const source = result.candidateId && matches && input.projectId === project.projectId && input.projectScopeKey === project.projectId
         ? `本工作区已回读蓝图 · 应用 ${project.projectId} · 请求 ${result.requestId} · 候选 ${result.candidateId} · ${describeWorkflowSource(result.definitionSource)}`
         : undefined
       readPlanSource = source && matches ? nodeId =>
         options.currentEditor.value === workspace && options.currentScopeKey() === scope &&
-        options.ownerSession.generation === ownerGeneration && matches(workspace.project, nodeId) ? source : undefined
+        options.ownerSession.generation === ownerGeneration && matches(workspace.project, nodeId) ? describePlanningOrigin(source, input, nodeId) : undefined
         : undefined
       reportResult('项目策划完成，项目蓝图已保存', 'success')
       closeProjectPlanningDocumentImportDialog()
@@ -737,4 +737,21 @@ function bindDecisionSource<T>(digest: Promise<T>, assertSource: () => void) {
       return undefined
     }
   }
+}
+
+/** 只展示本次策划收到的项目与目标节点材料，未入选的节点不能借用当前描述。 */
+function describePlanningOrigin(source: string, input: ProjectPlanningAiRunResult['input'], nodeId: string) {
+  const nodes = input.blueprintNodes.filter(node => node.nodeId === nodeId)
+  if (nodes.length > 1) return undefined
+  const [node] = nodes
+  const lines = [source, `原项目需求：${input.requirement}`]
+  if (input.planningAttachmentRef) lines.push(`原项目附件引用（附件正文版本未核验）${input.planningAttachmentRef}`)
+  if (node) {
+    lines.push(`原节点 ${node.nodeId} · ${node.title} · ${node.kind}`, `原节点需求：${node.requirement}`)
+    if (node.scenarioId) lines.push(`原场景 ${node.scenarioId}`)
+    if (node.planningAttachmentRef) lines.push(`原节点附件引用（附件正文版本未核验）${node.planningAttachmentRef}`)
+  } else {
+    lines.push('本轮策划输入未包含该节点')
+  }
+  return lines.join('\n')
 }

@@ -139,8 +139,8 @@ export async function runProjectPlanningAiSession(
     root: project.readBlueprintNodePlanningInput(root.nodeId),
     projectId,
     nodes: new Map(input.blueprintNodes.map(node => {
-      const original = project.findNodeById(node.nodeId)
-      return [node.nodeId, {...node, parentNodeId: original?.pid, capabilityName: original?.name}]
+      const original = project.findNodeById(node.nodeId)?.toNodeData()
+      return [node.nodeId, {...node, parentNodeId: original?.parentNodeId, capabilityName: original?.capability.name, menuTitle: original?.navigation?.title}]
     })),
   }
   const session = { aborted: false }
@@ -354,7 +354,7 @@ type PlanningNodeSnapshot = Readonly<{
   scope: 'explicit' | 'all' | 'material'
   root: ReturnType<ProjectBlueprint['readBlueprintNodePlanningInput']>
   projectId: string
-  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined}>>
+  nodes: ReadonlyMap<string, ProjectPlanningAgentInput['blueprintNodes'][number] & Readonly<{parentNodeId: string | undefined; capabilityName: string | undefined; menuTitle: string | undefined}>>
 }>
 
 /** 以原入选节点为准，命令中间态可能只装载单行，完整树仅在派发前和正式回读后核对。 */
@@ -400,9 +400,9 @@ function matchesPlanningNodes(
       const attachment = node.source['planningAttachmentRef']
       const expectedName = fields?.['name']
       const expectedMemo = fields?.['memo']
-      const titleChanged = expectedName === undefined
-        ? input.capabilityName !== node.capability.name || input.title !== (node.navigation?.title ?? node.capability.name)
-        : expectedName !== node.capability.name
+      // 采纳能力改名只影响未另设标题的展示名，不授权替换独立菜单标题。
+      const titleChanged = (expectedName ?? input.capabilityName) !== node.capability.name ||
+        input.menuTitle !== node.navigation?.title
       const requirement = typeof expectedMemo === 'string' ? expectedMemo.trim() : input.requirement
       if (input.kind !== node.kind || titleChanged ||
         requirement !== (node.capability.description?.trim() ?? '') ||

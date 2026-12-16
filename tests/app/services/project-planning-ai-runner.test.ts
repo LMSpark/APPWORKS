@@ -312,16 +312,17 @@ describe('runProjectPlanningAiSession', () => {
     expect(editor.project.blueprintDirty).toBe(true)
   })
 
-  it.each(['nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo'])('checks updated leaf projection (%s)', async change => {
+  it.each(['nestedReload', 'reloadBeforeDelivery', 'selectBeforeDelivery', 'declineThenAccept', 'sourceDuringLoad', 'queryDuringLoad', 'sameNameDuringReview', 'sourceDuringReview', 'equivalentReview', 'missingReview', 'declined', 'requeryDuringReview', 'name', 'memo', 'staleName', 'staleMemo', 'otherName', 'otherMemo', 'menuChanged', 'menuKept'])('checks updated leaf projection (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     const tree = editor.project.blueprintTree
     const node = tree.children[0]!
     const source = { rowid: 'orders', SysId: 'demo', prowid: tree.nodeId, name: '订单', memo: '订单页', conType: 'Navitem' }
     let readGeneration = 1
-    const original = { ...node, source }
+    const menu = {title: '订单中心', order: 1, publishInMenu: true, showChildren: true, beginGroup: false}
+    const original = { ...node, source, ...(change.startsWith('menu') ? {navigation: menu} : {}) }
     let current = { ...tree, children: [original] }
-    const rename = ['name', 'staleName', 'otherMemo'].includes(change)
+    const rename = change.startsWith('menu') || ['name', 'staleName', 'otherMemo'].includes(change)
     const name = rename ? '工单' : source.name
     const description = rename ? source.memo : '工单页'
     const owner = {
@@ -340,7 +341,8 @@ describe('runProjectPlanningAiSession', () => {
           name: change === 'staleName' ? source.name : change === 'otherName' ? '并发改名' : name,
           description: change === 'staleMemo' ? source.memo : change === 'otherMemo' ? '并发修改' : description,
         }
-        current = { ...tree, children: [{ ...original, capability, source: { ...source, name, memo: description } }] }
+        current = { ...tree, children: [{ ...original, capability, source: { ...source, name, memo: description },
+          ...(change === 'menuChanged' ? {navigation: {...menu, title: '人工调整'}} : {}) }] }
       }),
     }
     mocks.projectPlanningRun.mockImplementationOnce(async () => {
@@ -408,7 +410,7 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.saveSelectedNode).not.toHaveBeenCalled()
       return
     }
-    if (change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
+    if (change === 'nestedReload' || change === 'reloadBeforeDelivery' || change === 'selectBeforeDelivery' || change === 'menuKept' || change === 'name' || change === 'memo' || change === 'equivalentReview' || change === 'declineThenAccept') {
       const result = await run
       expect(result.requestId).toBeTruthy()
       expect(result.candidateId).toBeTruthy()

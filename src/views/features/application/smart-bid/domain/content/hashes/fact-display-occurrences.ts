@@ -16,12 +16,39 @@ function displayLookup(facts:DisplayFacts){
  }
 }
 
-export function projectFactDisplayOccurrences(nodes:readonly unknown[],facts:DisplayFacts){
- const displayHash=displayLookup(facts)
- return Object.freeze(nodes.flatMap(node=>readContentFactOccurrences(node).map(({nodeId,factId,occurrence})=>
-  Object.freeze({nodeId,occurrence,displayHash:displayHash(factId)}))))
-}
+type Position=Readonly<{nodeId:string;occurrence:number;name:string}>
+type FixedFact=Readonly<{factId:string;version:number}>
 
+/** 用原基线版本逐处核对模板指定的共用事实，显示摘要仍只用于显示比较。 */
+export function projectFactDisplayOccurrences(nodes:readonly unknown[],facts:Readonly<{
+ displayHashes:DisplayFacts;fixedVersions:readonly FixedFact[];assertCurrent:()=>void
+}>){
+ facts.assertCurrent()
+ const displayHash=displayLookup(facts.displayHashes)
+ const versions=new Map(facts.fixedVersions.map(item=>[item.factId,item.version]))
+ const bindings=Object.freeze(nodes.flatMap(node=>readContentFactOccurrences(node).map(item=>{
+  const version=versions.get(item.factId)
+  if(version===undefined)throw Error('CONTENT_FACT_DISPLAY_MISSING')
+  return Object.freeze({...item,version})
+ })))
+ const nodeDisplayRefs=Object.freeze(bindings.map(({nodeId,factId,occurrence})=>
+  Object.freeze({nodeId,occurrence,displayHash:displayHash(factId)})))
+ const key=(item:Position)=>JSON.stringify([item.nodeId,item.occurrence])
+ const byPosition=new Map(bindings.map(item=>[key(item),item]))
+ const verifySharedFact=(selection:FixedFact&Readonly<{positions:readonly Position[]}>)=>{
+  facts.assertCurrent()
+  const {positions,factId,version}=selection
+  const error='CONTENT_FACT_BINDING_MISMATCH'
+  if(!positions.length||new Set(positions.map(key)).size!==positions.length||byPosition.size!==bindings.length||
+   Object.keys(positions).length!==positions.length)throw Error(error)
+  return Object.freeze(positions.map(position=>{
+   const binding=byPosition.get(key(position))
+   if(binding?.name!==position.name||binding.factId!==factId||binding.version!==version)throw Error(error)
+   return binding
+  }))
+ }
+ return Object.freeze({nodeDisplayRefs,nodeFactBindings:bindings,verifySharedFact})
+}
 export function projectResponseFactDisplayOccurrences(occurrences:readonly IndependentResponseFactOccurrence[],facts:DisplayFacts){
  const displayHash=displayLookup(facts)
  return Object.freeze(occurrences.map(({responseId,assignmentId,factId,occurrence})=>

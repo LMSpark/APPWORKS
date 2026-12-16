@@ -488,8 +488,11 @@ it('queries fixed facts from selected original candidate nodes only',async()=>{
   const heading=await candidate.readNodeEffectiveFacts(['H'])
   expect(heading.displayHashes.map(item=>item.factId)).toEqual(['PRICE'])
   expect(heading.nodeDisplayRefs).toEqual([{nodeId:'H',occurrence:0,displayHash:heading.displayHashes[0]?.displayHash}])
+  const selected={factId:'PRICE',version:2,positions:heading.nodeFactBindings}
+  expect(heading.verifySharedFact(selected)).toMatchObject([{nodeId:'H',factId:'PRICE',version:2}])
   await f.ds.getView('ContentNodeVersion','snapshotMembers')!.refresh()
   expect(()=>heading.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')
+  expect(()=>heading.verifySharedFact(selected)).toThrow('DATA_VIEW_READ_RESULT')
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })

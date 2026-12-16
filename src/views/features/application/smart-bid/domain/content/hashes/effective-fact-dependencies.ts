@@ -37,5 +37,10 @@ export async function hashEffectiveFactDependencies(input:unknown){
   return Object.freeze({factId,displayHash})
  })
  const [factDependencyHash,displayHashes]=await Promise.all([hashCanonicalSnapshotText(dependencies),Promise.all(displayJobs)])
- return Object.freeze({factDependencyHash,displayHashes:Object.freeze(displayHashes),requiresUseCheck:true})
+ const fixedVersions=Object.freeze(ordered.map(([factId])=>{
+  const version=versions.get(factId)
+  if(version===undefined)throw Error('EFFECTIVE_FACT_SCOPE')
+  return Object.freeze({factId,version})
+ }))
+ return Object.freeze({factDependencyHash,displayHashes:Object.freeze(displayHashes),fixedVersions,requiresUseCheck:true})
 }

@@ -61,8 +61,8 @@ type CalculationSources=Readonly<{
  assertInputsCurrent:()=>void
 }>
 type ComputedTable=ReturnType<typeof expandBuiltInCalculationTable>
-type EffectiveFactsWithDisplays=Awaited<ReturnType<typeof readEffectiveFactDependencies>>&Readonly<{
- nodeDisplayRefs:ReturnType<typeof projectFactDisplayOccurrences>
+type EffectiveFactsWithDisplays=Awaited<ReturnType<typeof readEffectiveFactDependencies>>&
+ ReturnType<typeof projectFactDisplayOccurrences>&Readonly<{
  responseDisplayRefs:ReturnType<typeof projectResponseFactDisplayOccurrences>
 }>
 type ReviewBaseline=Awaited<ReturnType<typeof readContentReviewBaseline>>
@@ -372,9 +372,9 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   const result=baseline?await readEffectiveFactsFromBaseline(readHost,usedFactIds,baseline):
    await readEffectiveFactDependencies(readHost,{baselineId,stageRef:row['stageRef'],usedFactIds})
   result.assertCurrent()
-  const nodeDisplayRefs=projectFactDisplayOccurrences(payloads.filter(node=>selectedNodeIds.has(node.nodeId)),result.displayHashes)
+  const projection=projectFactDisplayOccurrences(payloads.filter(node=>selectedNodeIds.has(node.nodeId)),result)
   const responseDisplayRefs=projectResponseFactDisplayOccurrences(responseOccurrences,result.displayHashes)
-  return Object.freeze({...result,nodeDisplayRefs,responseDisplayRefs})
+  return Object.freeze({...result,...projection,responseDisplayRefs})
  }
  const readFixedFact=async(factSelection:Readonly<{factId:string;version?:number}>,assertConsumer?:()=>void):Promise<ContentCandidateFactBinding>=>{
   const assertContext=()=>{assertCurrent();assertConsumer?.()}

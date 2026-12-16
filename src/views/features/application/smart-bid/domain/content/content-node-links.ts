@@ -24,7 +24,7 @@ export type ContentTableData=Readonly<{
 }>
 /** 位置按原文 UTF-16 左闭右开区间，表格位置由 path 中的行列标识。 */
 export type ContentNodeLinkOccurrence=ContentNodeLink&Readonly<{occurrence:number;start:number;end:number;show?:'title'|'number'}>
-export type ContentFactOccurrence=Readonly<{nodeId:string;factId:string;occurrence:number}>
+export type ContentFactOccurrence=Readonly<{nodeId:string;factId:string;occurrence:number;name:string;path:readonly string[]}>
 type NodeReferences={links:ContentNodeLink[];factIds:Set<string>;resourceVersionIds:Set<string>;
  linkOccurrences:ContentNodeLinkOccurrence[];factOccurrences:ContentFactOccurrence[];supplementalDisplayPositions:number[];occurrenceCount:number}
 const containers=new Set(['document','toc','chapter','list','item','figure','quote'])
@@ -61,7 +61,7 @@ function checkFields(input:Readonly<{value:string;data:Record<string,unknown>;ow
  for(const {name,start,end} of parsed.occurrences){
   const occurrence=references.occurrenceCount++
   const reference=record(data[name]),factId=reference['factId']
-  if(reference['type']==='fact'&&typeof factId==='string')references.factOccurrences.push({nodeId:ownerNodeId,factId,occurrence})
+  if(reference['type']==='fact'&&typeof factId==='string')references.factOccurrences.push({nodeId:ownerNodeId,factId,occurrence,name,path:Object.freeze([...path,name])})
   if(reference['type']!=='page'&&reference['type']!=='fact')references.supplementalDisplayPositions.push(occurrence)
   const link=fieldLinks.get(name)
   if(link){

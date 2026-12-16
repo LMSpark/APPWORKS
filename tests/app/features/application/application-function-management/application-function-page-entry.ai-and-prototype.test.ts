@@ -1402,4 +1402,21 @@ describe('application function page AI and prototype', () => {
     expect(rows.filter(row=>row['rowid']===id)).toHaveLength(1)
     expect(rows.some(row=>row['name']==='Second')).toBe(false)
   })
+
+  it.each(['replace','extra','originalValue','suggestedValue'])('rejects stale form proof %s',async change=>{
+    const {page,state,view,save}=await setup({nodeId:'NODE-1'})
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify(aiDraft('Suggested','module')))
+    await page.ai.generateFormAi()
+    const candidate=state.blueprintPageRuntime.value.resolveView(page.ai.aiCandidateViewKey.value)!
+    const row=candidate.rows.find(item=>item['field']==='capabilityName')!
+    expect(row['value']).toBe('Suggested')
+    if(change==='replace')candidate.replaceRows(candidate.rows.map(item=>item===row?{...item,candidateLabel:'Other',value:'Other'}:item))
+    else if(change==='extra')candidate.appendRow({...row,candidateId:'extra',field:'extra'})
+    else row[change]='Other'
+    page.ai.confirmFormAi()
+    expect(view.hasEditingChanges('NODE-1')).toBe(false)
+    expect(page.error.value).toContain('候选')
+    expect(page.ai.formAiPreview.value).toBeUndefined()
+    expect(save).not.toHaveBeenCalled()
+  })
 })

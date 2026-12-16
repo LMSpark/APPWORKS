@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-16 第 756 批（01-03-01-04）。[表单回填审查](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L529)按生成时的视图、字段键、顺序标识、标签、原值和原建议核对完整候选集，允许单改拟采用值。[同键改标签、额外行和对照值变化](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L1406)均停止回填。仅改拟采用值的同键替换与人工更新在此视图中无法区分。回填只进入编辑态，正式保存、版本回读与独立采用另验。
+
 2026-12-16 第 755 批（01-03-01-03）。[节点选择数据空间](../../src/views/features/application/application-function-management/ui/blueprint-data-space/NodeDataSpaceBinding.vue#L131)只接受当前目录中唯一命中的原行及未转换的正式文本键。[目录换绑、同键替换、重复键、边界空白与数字键](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L186)均保留原绑定，不发选择事件。[单独保存](../../src/views/features/application/application-function-management/ui/use-application-function-data-space.ts#L134)前核对当前节点和 conid 编辑值。[旧事件指定甲、当前草稿选乙](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L356)时不保存并保留乙，正常选择仍按正式回读开放内容设计。此处只验证设计绑定，运行数据来源和当前人的访问许可另验。
 
 2026-12-16 第 754 批（01-03-01-02）。[Worker](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-handler.ts#L35)和直接查询共用[清单及分片读取](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L374)，保留按需加载和本次内存复用，重新请求时先验证浏览器缓存。[同址更新](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L391)模拟旧缓存，刷新后指南和直接查询都读到新声明。用本地构建在 Edge 设置一天缓存，初始化并读取 PageTool 指南，再刷新重读。清单共三次请求含两次条件请求，PageTool 分片两次含一次条件请求，指南一致。该检查不证明部署端跨文件原子发布，正式交付仍需核同一发布版本。

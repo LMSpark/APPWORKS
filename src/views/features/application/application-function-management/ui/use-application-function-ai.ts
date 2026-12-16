@@ -15,7 +15,7 @@ import {
 } from './application-function-page-contract'
 
 type TreeAiPreviewMeta = Readonly<{kind:'tree'; requirement:string; requirementRevision:number; candidateIds:readonly string[]; contextKey:string; parentNodeId:string|null; parentLabel:string; sourceCurrent:()=>boolean; renewQuery:()=>void}>
-type FormAiPreviewMeta = Readonly<{kind:'form'; contextKey:string; nodeId:string; sourceCurrent:()=>boolean}>
+type FormAiPreviewMeta = Readonly<{kind:'form'; contextKey:string; nodeId:string; sourceCurrent:()=>boolean; candidatesCurrent:(view:DataView)=>boolean}>
 type AiViewResource = Readonly<{
   context:BlueprintTreeContext
   dataSet:DataSet
@@ -524,7 +524,19 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
           field,label,originalValue:original[field],suggestedValue:draft[field],value:draft[field]})
       }
       retainedFields.value.clear()
-      formAiPreview.value={kind:'form',contextKey:context.key,nodeId,sourceCurrent}
+      // 审查只允许调整拟采用值，按字段身份和对照值核验，允许按键更新产生新行对象。
+      const candidateView=current.candidate
+      const candidatesCurrent=(view:DataView)=>view===candidateView&&view.rows.length===BLUEPRINT_AI_FORM_LABELS.length&&
+        BLUEPRINT_AI_FORM_LABELS.every(([field,label],index)=>{
+          const row=view.rows.find(item=>item['field']===field)
+          const id=`FORM:${nodeId}:${field}`
+          if(!row)return false
+          const matches=(item:DataRow)=>item['field']===field&&item['candidateId']===id&&
+            item['candidateOrder']===index+1&&item['candidateLabel']===label&&item['label']===label&&
+            item['originalValue']===original[field]&&item['suggestedValue']===draft[field]
+          return matches(row)&&matches(view.getEditingRow(id)??row)
+        })
+      formAiPreview.value={kind:'form',contextKey:context.key,nodeId,sourceCurrent,candidatesCurrent}
       viewRevision.value++
       input.error.value=''
     }catch(cause){
@@ -594,6 +606,11 @@ export function useApplicationFunctionAi(input:ApplicationFunctionAiInput){
     if(!preview.sourceCurrent()){
       clearViews()
       input.error.value='蓝图表单已变化，请重新生成候选'
+      return
+    }
+    if(!preview.candidatesCurrent(current.candidate)){
+      clearViews()
+      input.error.value='AI 回填候选或原始对照已变化，请重新生成候选'
       return
     }
     const values:Record<string,unknown>={}

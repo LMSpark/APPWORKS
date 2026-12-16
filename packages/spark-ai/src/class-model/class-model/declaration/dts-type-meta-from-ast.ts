@@ -108,6 +108,10 @@ export function dtsTypeMetaFromTypeNode(
 ): DtsTypeMeta {
   if (typeNode === undefined) return { type: 'unknown', name: 'unknown' }
   if (ts.isParenthesizedTypeNode(typeNode)) return dtsTypeMetaFromTypeNode(repoRoot, typeNode.type, sourceFile)
+  if (ts.isTypeOperatorNode(typeNode) && typeNode.operator === ts.SyntaxKind.ReadonlyKeyword) {
+    const target = dtsTypeMetaFromTypeNode(repoRoot, typeNode.type, sourceFile)
+    if (target.type === 'array' || target.type === 'tuple') return {...target, isReadonly: true}
+  }
   if (ts.isRestTypeNode(typeNode)) {
     return normalizeDtsTypeMeta({
       type: 'rest',
@@ -143,6 +147,7 @@ export function dtsTypeMetaFromTypeNode(
     if ((typeName === 'Array' || typeName === 'ReadonlyArray') && typeNode.typeArguments?.[0] !== undefined) {
       return normalizeDtsTypeMeta({
         type: 'array',
+        ...(typeName === 'ReadonlyArray' ? {isReadonly: true} : {}),
         elementType: dtsTypeMetaFromTypeNode(repoRoot, typeNode.typeArguments[0], sourceFile),
       })
     }

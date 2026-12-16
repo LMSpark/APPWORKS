@@ -278,13 +278,13 @@ export type MethodParameterStyle = 'positional' | 'named'
 export type DtsTypeMeta =
   | Readonly<{ type: 'intrinsic'; name: string }>
   | Readonly<{ type: 'reference'; name: string; sourcePath?: string; refersToTypeParameter?: boolean; typeArguments?: readonly DtsTypeMeta[] }>
-  | Readonly<{ type: 'array'; elementType: DtsTypeMeta }>
+  | Readonly<{ type: 'array'; elementType: DtsTypeMeta; isReadonly?: boolean }>
   | Readonly<{ type: 'union'; types: readonly DtsTypeMeta[] }>
   | Readonly<{ type: 'intersection'; types: readonly DtsTypeMeta[] }>
   | Readonly<{ type: 'literal'; value: string | number | boolean | null }>
   | Readonly<{ type: 'optional'; elementType: DtsTypeMeta }>
   | Readonly<{ type: 'rest'; elementType: DtsTypeMeta }>
-  | Readonly<{ type: 'tuple'; elements: readonly DtsTypeMeta[] }>
+  | Readonly<{ type: 'tuple'; elements: readonly DtsTypeMeta[]; isReadonly?: boolean }>
   | DtsReflectionTypeMeta
   | Readonly<{ type: 'unknown'; name: string }>
 

@@ -108,6 +108,8 @@ describe('ClassModel in-memory declaration graph', () => {
       'export declare class Dispatch {',
       '  /** Dispatch a work order. */',
       '  send(select: (() => string) | string, ...labels: string[]): void;',
+      '  /** Read immutable results. */',
+      '  review(rows?: readonly (string | number)[]): ReadonlyArray<readonly [string, () => void]>;',
       '}',
     ].join('\n'))
     const result = buildDtsClassModelBundle({repoRoot: setup.root, rootFiles: [...setup.files.keys()],
@@ -118,5 +120,7 @@ describe('ClassModel in-memory declaration graph', () => {
     })
     const guide = await provider.methodGuide({kind:'Dispatch',methodName:'send'})
     expect(guide).toContain('send(select: (() => string) | string, ...labels: string[]): void')
+    const review = await provider.methodGuide({kind:'Dispatch',methodName:'review'})
+    expect(review).toContain('review(rows?: ReadonlyArray<string | number>): ReadonlyArray<readonly [string, () => void]>')
   })
 })

@@ -80,8 +80,10 @@ function parseDtsTypeMeta(value: unknown, path: string): DtsTypeMeta {
       ...(typeArguments === undefined ? {} : { typeArguments }),
     }
   }
+  const readonlyFlag = (type === 'array' || type === 'tuple') && readOptionalBoolean(record, 'isReadonly', `${path}.isReadonly`) === true
+    ? {isReadonly: true} : {}
   if (type === 'array') {
-    return { type, elementType: readRequiredDtsTypeMeta(record, 'elementType', `${path}.elementType`) }
+    return { type, ...readonlyFlag, elementType: readRequiredDtsTypeMeta(record, 'elementType', `${path}.elementType`) }
   }
   if (type === 'union' || type === 'intersection') {
     return {
@@ -105,7 +107,7 @@ function parseDtsTypeMeta(value: unknown, path: string): DtsTypeMeta {
   }
   if (type === 'tuple') {
     return {
-      type,
+      type, ...readonlyFlag,
       elements: readRequiredArray({
         record,
         field: 'elements',

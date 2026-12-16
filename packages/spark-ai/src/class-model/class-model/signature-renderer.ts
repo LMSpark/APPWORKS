@@ -118,7 +118,7 @@ export function renderDtsTypeMeta(typeMeta: DtsTypeMeta): string {
       : `${elementText} | undefined`
   }
   if (typeMeta.type === 'rest') return `...${renderDtsTypeMeta(typeMeta.elementType)}`
-  if (typeMeta.type === 'tuple') return `[${typeMeta.elements.map(renderDtsTypeMeta).join(', ')}]`
+  if (typeMeta.type === 'tuple') return `${typeMeta.isReadonly ? 'readonly ' : ''}[${typeMeta.elements.map(renderDtsTypeMeta).join(', ')}]`
   if (typeMeta.type === 'reflection') return renderReflectionTypeMeta(typeMeta)
   if (typeMeta.type === 'reference') {
     const typeArguments = typeMeta.typeArguments?.map(renderDtsTypeMeta).join(', ')
@@ -127,6 +127,7 @@ export function renderDtsTypeMeta(typeMeta: DtsTypeMeta): string {
       : `${typeMeta.name}<${typeArguments}>`
   }
   if (typeMeta.type === 'array') {
+    if (typeMeta.isReadonly) return `ReadonlyArray<${renderDtsTypeMeta(typeMeta.elementType)}>`
     const elementText = renderDtsTypeMeta(typeMeta.elementType)
     return needsTypeParentheses(typeMeta.elementType)
       ? `(${elementText})[]`
@@ -155,7 +156,7 @@ function renderReflectionTypeMeta(typeMeta: Extract<DtsTypeMeta, { type: 'reflec
 }
 
 function needsTypeParentheses(typeMeta: DtsTypeMeta): boolean {
-  return typeMeta.type === 'union' || typeMeta.type === 'intersection' || typeMeta.type === 'optional' || typeMeta.type === 'reflection'
+  return (typeMeta.type === 'tuple' && typeMeta.isReadonly === true) || typeMeta.type === 'union' || typeMeta.type === 'intersection' || typeMeta.type === 'optional' || typeMeta.type === 'reflection'
 }
 
 export function renderMethodSignature(

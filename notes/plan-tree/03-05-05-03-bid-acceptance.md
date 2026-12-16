@@ -59,7 +59,7 @@
 | 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L92)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
 | 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
 | 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
-| 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L311)。 |
+| 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L318)。 |
 | 15 | 7 | 登记和复验各有回查与派发。原检查覆盖、登记准备和复验准备三项待任务来源。 |
 | 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L45)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
 | 19 | 6 | 指针与原结果可查，四项启停准备和提交仍需真实决定，见第 690 批。 |

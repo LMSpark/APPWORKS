@@ -45,7 +45,24 @@ export function reconcileSubmissionReceiptEffects(input:Omit<DeadlineInput,'effe
  receipts:readonly Receipt[];decisions:readonly Decision[];assertCurrent:()=>void
 }>){
  const decisions=[...source.decisions]
- const assertCurrent=()=>{source.assertCurrent();for(const decision of decisions)decision.assertCurrent()}
+ const receipts=[...source.receipts]
+ const evidenceKey=()=>JSON.stringify([
+  input.cutoffAt,input.knownAt,input.obligationIds,
+  [source.scope.projectId,source.scope.lotId,source.scope.subjectId,source.scope.channelId],
+  receipts.map(item=>[item.projectId,item.lotId,item.subjectId,item.channelId,item.eventRef,item.eventAt,item.kind,
+   item.operationRef,item.objectRef,item.attemptRef,item.withdrawalTargetRef,item.state,
+   item.sources.map(origin=>[origin.sourceRef,origin.knownAt])]),
+  decisions.map(item=>[item.kind,item.eventRef,item.obligationId,item.attemptRef,item.effectiveAt,item.knownAt,
+   item.ruleRef,item.kind==='REPLACED'?item.priorAttemptRef:null]),
+ ])
+ const original=evidenceKey()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const decision of decisions)decision.assertCurrent()
+  if(source.receipts.length!==receipts.length||receipts.some((item,index)=>source.receipts[index]!==item)||
+   source.decisions.length!==decisions.length||decisions.some((item,index)=>source.decisions[index]!==item)||
+   evidenceKey()!==original)throw Error('SUBMISSION_RECEIPT_EFFECT_STALE')
+ }
  assertCurrent()
  const byEvent=new Map(source.receipts.map(receipt=>[receipt.eventRef,receipt]))
  const error='SUBMISSION_RECEIPT_EFFECT_SCOPE'

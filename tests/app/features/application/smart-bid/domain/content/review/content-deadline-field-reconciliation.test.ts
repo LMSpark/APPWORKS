@@ -86,4 +86,13 @@ it('shows the deadline batch separately from pending content and retains receipt
   scope,roundId:'R',cutoffAt:time,knownAt:time,
   items:[{obligationId:'O',state:'EFFECTIVE_ATTEMPT',attemptRef:'A',contentState:'PENDING'}],
  })
+ const selection={deadlineRef:'DL'}
+ const pending=page.invoke('content.submission.readDeadline',selection,signal)
+ selection.deadlineRef='OTHER'
+ await expect.soft(pending).rejects.toThrow('SUBMISSION_PAGE_DEADLINE_SCOPE')
+ selection.deadlineRef='DL'
+ const result=await page.invoke('content.submission.readDeadline',selection,signal)
+ selection.deadlineRef='NEXT'
+ expect.soft(result.assertCurrent).toThrow('SUBMISSION_PAGE_DEADLINE_SCOPE')
+ ds.destroy()
 })

@@ -307,19 +307,29 @@ export function createContentSubmissionScriptHost<Runtime extends Pick<PageRunti
    }
    if(name==='content.submission.readDeadline'&&identity(input['deadlineRef'])){
     assertCurrent()
-    const record=await readRegisteredDeadlineRecord(host,input['deadlineRef'])
-    if(!sources.readDeadline)return Object.freeze({status:'UNKNOWN' as const,deadlineRef:record.deadlineRef,
+    const deadlineRef=input['deadlineRef'],{readDeadline}=sources
+    const assertDeadline=()=>{
+     assertCurrent()
+     if(scope.projectId!==projectId||scope.scenarioId!==host.scenarioId||input['deadlineRef']!==deadlineRef||
+      sources.readDeadline!==readDeadline)throw Error('SUBMISSION_PAGE_DEADLINE_SCOPE')
+    }
+    const record=await readRegisteredDeadlineRecord({...host,assertCurrent:assertDeadline},deadlineRef)
+    record.assertCurrent()
+    if(!readDeadline)return Object.freeze({status:'UNKNOWN' as const,deadlineRef:record.deadlineRef,
      scope:record.scope,roundId:record.roundId,stageId:record.stageId,...record.input,
      reason:'已回读原截止记录，渠道回执与义务履行证据待核',assertCurrent:record.assertCurrent})
-    const selected=await sources.readDeadline(record,signal)
+    const selected=await readDeadline(record,signal)
     record.assertCurrent()
     const {scope:receiptScope}=selected.receipts
     if(record.scope.projectId!==receiptScope.projectId||record.scope.lotId!==receiptScope.lotId||
      record.scope.subjectId!==receiptScope.subjectId||record.scope.channelId!==receiptScope.channelId)
      throw Error('SUBMISSION_PAGE_DEADLINE_SCOPE')
-    const receipts=[...selected.receipts.receipts]
-    const delivery=reconcileDeadlineDelivery({...record.input,roundId:record.roundId},{...selected.receipts,receipts,assertCurrent:()=>{
-     record.assertCurrent();selected.receipts.assertCurrent()
+    const evidence=selected.receipts,receipts=[...evidence.receipts]
+    const delivery=reconcileDeadlineDelivery({...record.input,roundId:record.roundId},{get scope(){return evidence.scope},get decisions(){return evidence.decisions},receipts,assertCurrent:()=>{
+     record.assertCurrent()
+     evidence.assertCurrent()
+     if(selected.receipts!==evidence||evidence.receipts.length!==receipts.length||
+      receipts.some((receipt,index)=>evidence.receipts[index]!==receipt))throw Error('SUBMISSION_PAGE_DEADLINE_SCOPE')
      for(const receipt of receipts)receipt.assertCurrent()
     }},selected.options)
     const attachments=(selected.dispositions??[]).map(({binding,source})=>attachDeadlinePackageDisposition(delivery,binding,source))

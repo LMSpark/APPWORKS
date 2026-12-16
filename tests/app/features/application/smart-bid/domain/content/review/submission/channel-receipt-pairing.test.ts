@@ -93,3 +93,25 @@ it('rejects calendar rollover and unrecognized effects before applying a receipt
  const malformed=Object.assign({},decision,{kind:'UNRECOGNIZED'})
  expect.soft(()=>reconcileSubmissionReceiptEffects(input,{...source,decisions:[malformed]})).toThrow('SUBMISSION_RECEIPT_EFFECT_SCOPE')
 })
+it('withdraws a deadline finding when its time, receipt pairing or effect evidence changes',()=>{
+ const scope={projectId:'P',lotId:'L',subjectId:'ORG',channelId:'PORTAL'}
+ const time='2026-11-18T09:00:00+08:00',assertCurrent=()=>{}
+ const event={...scope,kind:'RECEIVED' as const,eventRef:'EVENT',sourceRef:'SOURCE',eventAt:time,knownAt:time,
+  operationRef:'OP',objectRef:'FILE'}
+ const receipt=pairOriginalChannelReceipt(scope,[event],[{...scope,attemptRef:'A',operationRef:'OP',objectRef:'FILE'}])
+ const decision={kind:'RECEIVED' as const,eventRef:'EVENT',obligationId:'O',attemptRef:'A',effectiveAt:time,knownAt:time,
+  ruleRef:'RULE',assertCurrent}
+ const input={cutoffAt:time,knownAt:time,obligationIds:['O']}
+ const source={scope,receipts:[receipt],decisions:[decision],assertCurrent}
+ const proof=reconcileSubmissionReceiptEffects(input,source)
+ expect(proof.items[0]?.state).toBe('EFFECTIVE_ATTEMPT')
+ decision.ruleRef='OTHER'
+ expect.soft(proof.assertCurrent).toThrow('SUBMISSION_RECEIPT_EFFECT_STALE')
+ decision.ruleRef='RULE'
+ source.receipts[0]={...receipt,attemptRef:'B'}
+ expect.soft(proof.assertCurrent).toThrow('SUBMISSION_RECEIPT_EFFECT_STALE')
+ source.receipts[0]=receipt
+ input.knownAt='2026-11-18T08:59:59+08:00'
+ expect.soft(proof.assertCurrent).toThrow('SUBMISSION_RECEIPT_EFFECT_STALE')
+ expect(reconcileSubmissionReceiptEffects(input,source).items[0]?.state).toBe('PENDING_DELIVERY')
+})

@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
-import {defineComponent, h} from 'vue'
+import {defineComponent, h, type Component} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -19,8 +19,8 @@ afterEach(() => {
 const work = {session: 'A', hideInternal: true, app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key: 'ticketId'}
 const bid = {session: 'A', hideInternal: false, app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
 
-/** 两套宿主登记使用同一组件构建，版本号用来模拟独立采用和不兼容重开。 */
-async function openPage(consumer: typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}, installed: string, requiredComponentVersion: string) {
+/** 单传版本沿用标准表格，也可给当前宿主单独指定待装载实现。 */
+async function openPage(consumer: typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}, installed: string | {version: string; component: Component}, requiredComponentVersion: string) {
   const {app, model, list, label, key} = consumer
   const ds = DataSet.fromJson({scenarioId: 'SPACE', dataSetName: app, tables: {
     [model]: {tableName: model, modelBinding: {modelId: model, modelName: model},
@@ -43,7 +43,7 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
   const detail = ds.getView(model, 'detail')!
   for (const source of [view, detail]) source.bindQueryExecutor(api)
   const runtime = new PageRuntime({pageId: list, scenarioIds: ['SPACE'], loadScenario: async () => ds})
-  cleanup.push(() => runtime.dispose())
+  const dispose = () => runtime.dispose(); cleanup.push(dispose)
   await runtime.load()
   await view.refresh()
   if (view.loadingError) throw view.loadingError
@@ -55,7 +55,8 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
     await detail.refresh()
   }
   const registry = Spark.createRegistry()
-  registry.register('r-table', RendererTable, {componentVersion: installed})
+  const entry = typeof installed === 'string' ? {component: RendererTable, version: installed} : installed
+  registry.register('r-table', entry.component, {componentVersion: entry.version})
   registry.register('r-text', FieldText)
   registry.register('r-toolbar', RendererToolbar, {componentVersion: '1'})
   registry.register('r-button', RendererButton, {componentVersion: 'N'})
@@ -67,9 +68,15 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
     }}})
   }})
   const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
-  cleanup.push(() => wrapper.unmount())
+  const unmount = () => wrapper.unmount(); cleanup.push(unmount)
   await flushPromises()
-  return {wrapper, view, detail, http, requests}
+  function close() {
+    for (const release of [unmount, dispose]) {
+      const index = cleanup.indexOf(release)
+      if (index >= 0) cleanup.splice(index, 1)[0]!()
+    }
+  }
+  return {wrapper, view, detail, http, requests, close}
 }
 
 function enableTable() {
@@ -189,4 +196,46 @@ it('keeps query visibility and detail routing local across two applications in t
   expect(pages[2]!.wrapper.text()).toContain('内部乙工单')
   expect(pages.map(page => page.requests.length)).toEqual([2, 3, 2, 2])
   for (const {scope, detail} of pages) expect(detail.rows.map(row => row['status'])).toEqual([`${scope.label}N`])
+})
+
+it('adopts searchable tables per host while the other application stays open', async () => {
+  enableTable()
+  const searchable = defineComponent({
+    inheritAttrs: false,
+    setup(_, {attrs}) {
+      return () => h(RendererTable, {...attrs, currentPageSearch: {fields: ['status']}})
+    },
+  })
+  const upgrade = {version: '2', component: searchable}
+  const input = 'input[aria-label="搜索当前页"]'
+  const oldWork = await openPage(work, '1', '1')
+  const oldBid = await openPage(bid, '1', '1')
+  expect(oldWork.wrapper.find(input).exists()).toBe(false)
+  oldWork.close()
+  const x = await openPage(work, upgrade, '2')
+  await x.wrapper.get(input).setValue('工单N')
+  await flushPromises()
+  expect(x.wrapper.findAll('tbody tr')).toHaveLength(1)
+  expect(x.requests).toHaveLength(1)
+  await x.wrapper.get('tbody tr').trigger('click')
+  await flushPromises()
+  expect(x.detail.rows.map(row => row['status'])).toEqual(['工单N'])
+  expect(oldBid.wrapper.find(input).exists()).toBe(false)
+  expect(oldBid.wrapper.findAll('tbody tr')).toHaveLength(2)
+  expect(oldBid.view.currentRow?.['packageRef']).toBe('K')
+  await oldBid.wrapper.findAll('tbody tr')[1]!.trigger('click')
+  await flushPromises()
+  expect(oldBid.detail.rows.map(row => row['status'])).toEqual(['标包N'])
+  oldBid.close()
+  const y = await openPage(bid, upgrade, '2')
+  await y.wrapper.get(input).setValue('标包K')
+  await flushPromises()
+  expect(y.wrapper.findAll('tbody tr')).toHaveLength(1)
+  await y.wrapper.get('tbody tr').trigger('click')
+  await flushPromises()
+  expect(y.detail.rows.map(row => row['status'])).toEqual(['标包K'])
+  expect(x.view.currentRow?.['ticketId']).toBe('N')
+  expect(x.wrapper.get('tbody tr').text()).toContain('工单N')
+  expect(x.requests.map(request => request.headers?.['X-AppId'])).toEqual(['WORK', 'WORK'])
+  for (const page of [oldBid, y]) expect(page.requests.map(request => request.headers?.['X-AppId'])).toEqual(['BID', 'BID'])
 })

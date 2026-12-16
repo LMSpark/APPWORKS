@@ -27,21 +27,23 @@
 
 ## 验收标准
 
+2026-12-16 第 759 批（01-03-02-03）。[两应用分别重开](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L201)时，初版直接登记标准表格，新版测试组件在相同表格上启用状态字段当前页搜索。仅重开工单后，搜索工单 N 不增加请求，点击结果仅查工单详情。原标包页仍无搜索框，保留两行与当前 K，点击 N 仍可办理详情查询。标包随后独立重开，搜索并点击 K，工单仍选中 N。逐页核列表、详情请求次数及应用头。使用本地独立登记和模拟查询，未证明正式构建分发、企业选版授权和实服采用。
+
 2026-12-16 第 758 批（01-03-02-02）。表格声明无子字段的手动筛选区时，仍依赖宿主登记的 r-filter。[设计发布](../../tests/app/dev/page-publication-component-contracts.ts#L248)和[表格运行](../../tests/ui/renderer/data-table/renderer-table-filter.test.ts#L184)均登记版本 1。要求版本 2 时，工具和场景快照、工作副本、发布指针均无新增写入，运行时列表首读两行，筛选器未挂载。要求版本 1 时，发布指针切换一次并回读，编辑条件不请求，点击搜索后新增一次查询并仅返回匹配行。两处独立构造同一筛选配置，未验证跨环境分发和正式目录同步。
 
-2026-12-16 第 757 批（01-03-02-01）。表格包负责按本次视图渲染、选行和派发。应用指定视图、业务键和详情过滤，企业会话由宿主提供，字段显示取当次查询结果。[四页交叉验证](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L160)让甲乙两个模拟会话各开工单和标包，刻意共用场景、模型、视图、行键与组件版本。甲工单和乙标包隐藏内部字段，另两页可见。甲标包重新查询改为隐藏后，仅该页增加一次请求，乙工单仍显示内部字段，四页各保留原详情。列表和详情均核应用请求头。独立模拟服务未验证正式企业配置装载、真实会话隔离及正式版本分发。
+2026-12-16 第 757 批（01-03-02-01）。表格包负责按本次视图渲染、选行和派发。应用指定视图、业务键和详情过滤，企业会话由宿主提供，字段显示取当次查询结果。[四页交叉验证](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L167)让甲乙两个模拟会话各开工单和标包，刻意共用场景、模型、视图、行键与组件版本。甲工单和乙标包隐藏内部字段，另两页可见。甲标包重新查询改为隐藏后，仅该页增加一次请求，乙工单仍显示内部字段，四页各保留原详情。列表和详情均核应用请求头。独立模拟服务未验证正式企业配置装载、真实会话隔离及正式版本分发。
 
 工单 X 和标书 Y 分别按自己的视图使用同一表格。升级 X，保持 Y 原版本。分别重开两页验证选择、权限和下游，随后再核 Y 的采用决定。
 
 2026-12-15 第 541 批（01-03-02-04，本地）。[表格卸载](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L531)使原渲染代次失效，覆盖在途事件和卸载后才到达的旧选行回调。[双表复核](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L469)在两个独立页面运行时使用相同键。第一个表格重挂后，原点击回调不得派发或切行，新点击派发一次，第二个表格保持自己的选中对象。两页使用同一构建和模拟查询。仍需按两个应用的正式登记分别核版本、字段许可与详情接收。
 
-2026-12-15 第 542 批（01-03-02-03、04，本地）。[两个独立登记](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L100)按双方初版、仅工单改版、标包随后采用三种组合逐轮释放重开。两个页面分别装配 Ticket.queue 和 Task.tasks，经配置渲染同一 r-table。两边使用相同键值，工单隐藏内部字段，标包展示。点击第二行后按 ticketId 或 packageRef 过滤各自的 detail 视图，列表和详情请求均核 X-AppId，另一页不跟随切行。标包要求旧版而登记新版时，已有列表首读，表格不挂载，详情零请求。使用同一构建模拟版本登记及服务响应，未证明正式版本分发、不同构建的选择行为差异或两应用实服采用。
+2026-12-15 第 542 批（01-03-02-03、04，本地）。[两个独立登记](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L107)按双方初版、仅工单改版、标包随后采用三种组合逐轮释放重开。两个页面分别装配 Ticket.queue 和 Task.tasks，经配置渲染同一 r-table。两边使用相同键值，工单隐藏内部字段，标包展示。点击第二行后按 ticketId 或 packageRef 过滤各自的 detail 视图，列表和详情请求均核 X-AppId，另一页不跟随切行。标包要求旧版而登记新版时，已有列表首读，表格不挂载，详情零请求。使用同一构建模拟版本登记及服务响应，未证明正式版本分发、不同构建的选择行为差异或两应用实服采用。
 
 2026-12-15 第 543 批（01-03-02-02、03，本地）。[设计器发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L558)与[配置渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L541)均按所在宿主注入的登记检查组件版本。[四项对照](../../tests/app/dev/page-publication-component-contracts.ts#L84)核全局登记冲突时只认宿主。宿主未注入或版本不匹配时锁版节点零写入，快照确认后撤销登记则保留已确认快照、停止切换指针。设计宿主与目标运行宿主仍须分别核实际装载版本。
 
-2026-12-15 第 544 批（01-03-02-03，本地）。[表格左侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L81)及[右侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L126)行操作向行上下文传递原节点，由渲染器先核版本、再解析业务属性。[行键与版本相同](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L82)时，行键占位符不能替代显式版本要求。两行均提示不匹配，合法按钮按各自行键显示，点击第二行仅派发一次。
+2026-12-15 第 544 批（01-03-02-03，本地）。[表格左侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L81)及[右侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L126)行操作向行上下文传递原节点，由渲染器先核版本、再解析业务属性。[行键与版本相同](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L89)时，行键占位符不能替代显式版本要求。两行均提示不匹配，合法按钮按各自行键显示，点击第二行仅派发一次。
 
-2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L35)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L129)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L41)能否定位没有显式 type 的区域。
+2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L35)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L155)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L41)能否定位没有显式 type 的区域。
 
 2026-12-15 第 546 批（01-03-02-04，本地）。[消费者清单](../../scripts/component-consumers.ts#L42)与发布共用[工具栏识别规则](../../packages/spark-component/src/runtime/toolbar-projection.ts#L20)。[双应用样本](../../tests/scripts/component-consumers.test.ts#L207)核平铺版本冲突、匹配、未锁版本、尾区、重复声明及停用。仓内 r-toolbar 从 17 份配置 36 处增至 34 份配置 62 处，新增表格项操作 23 处、表格工具栏 2 处、列表工具栏 1 处。按文件和 JSON Pointer 独立对账均唯一。停用涉及全部 62 处，对 0.4.5 均未锁版。以上只含源码配置，需另核实际发布与采用。
 

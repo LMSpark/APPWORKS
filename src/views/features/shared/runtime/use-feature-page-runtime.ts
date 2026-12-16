@@ -225,6 +225,9 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         return option
       })]
       const required = requiredOptions()
+      // 已装配的节点参数只属于原视图。延后场景在首次加载时才装配输入。
+      const inputViews = new Map(optional.filter(({key,scope}) => !deferred.includes(scope)
+        && Object.hasOwn(runtime.call.viewInputs ?? {}, key)).map(({key}) => [key, runtime.resolveView(key)]))
       const views = [...new Set([view, ...required])]
       if (prepareView) {
         // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
@@ -249,6 +252,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           if (!live()) return
           const item = runtime.resolveView(key)
           if (!item) throw new Error(`${title}缺少可选视图 ${key}`)
+          if (inputViews.has(key) && inputViews.get(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
           if (!views.includes(item) && context) item.queryContext = {...item.queryContext, ...context}
           optionalResults.value = new Map(optionalResults.value).set(key, item)
           if (!views.includes(item) && live()) await item.refresh()

@@ -437,3 +437,57 @@ it.each([undefined,null,false,0,''])('stops before scenario loading when the dec
     expect(feature.error.value).toContain('nodeInputs')
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
+
+it.each(['stable','replace','late'])('keeps optional native node inputs on the original view (%s)', async mode => {
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,view,executor} = connectedView(http)
+  const table = ds.getTable('Payroll')!
+  const original = table.addView('options')
+  original.bindQueryExecutor(executor)
+  const viewKey = 'FORM-1@Payroll@options'
+  const replace = () => {
+    table.destroyView('options')
+    table.addView('options').bindQueryExecutor(executor)
+  }
+  if (mode === 'late') {
+    const refresh = view.requestRefresh.bind(view)
+    vi.spyOn(view,'requestRefresh').mockImplementationOnce(async (...args) => {
+      const result = await refresh(...args)
+      replace()
+      return result
+    })
+  }
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'optional-input',title:'Payroll',optionalViews:[viewKey],
+      nodeInputs:()=>({declarations:{
+        active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',fixed:0,viewKey},
+        note:{type:'string',nullable:true,viewKey},
+      },args:{note:null}}),
+      prepareView(){if(mode==='replace') replace()},
+    })
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/optional-input'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(feature.ready.value,feature.error.value).toBe(true)
+    const option = feature.optionalResults.value.get(viewKey)
+    if (mode === 'stable') {
+      expect(option).toBe(original)
+      expect(original.queryContext).toMatchObject({active:false,limit:0,note:null})
+      expect(http.queryRequests).toHaveLength(2)
+    } else {
+      expect(original.destroyed).toBe(true)
+      expect(option).toBeInstanceOf(Error)
+      expect(http.queryRequests).toHaveLength(1)
+    }
+  } finally {wrapper.unmount();ds.destroy()}
+})

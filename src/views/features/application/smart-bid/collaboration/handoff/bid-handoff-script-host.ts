@@ -33,9 +33,11 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
   const error='BID_HANDOFF_PAGE_REQUEST'
   if(!isRecord(input))throw Error(error)
   const currentCall=capturePageRuntimeCall(runtime,signal)
+  const originalFields=Object.entries(input)
   const assertCurrent=()=>{
    assertOwner()
-   if(!currentCall())throw Error('BID_HANDOFF_PAGE_STALE')
+   if(!currentCall()||Object.keys(input).length!==originalFields.length||
+    originalFields.some(([key,value])=>input[key]!==value))throw Error('BID_HANDOFF_PAGE_STALE')
   }
   if(name==='bid.project.readFrozenBaseline'&&Object.keys(input).length===1&&identity(input['baselineId']))
    return readBidFrozenBaseline({...host,runtime,assertCurrent},input['baselineId'])

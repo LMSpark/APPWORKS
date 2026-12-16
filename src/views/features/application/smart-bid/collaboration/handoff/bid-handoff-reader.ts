@@ -49,7 +49,12 @@ export async function readRegisteredBidHandoff(host:ContentRevisionReadHost,
  const read=await readOriginalRegistrationView(host,{model:'BidHandoff',viewName,scopeError:error},query)
  const {row}=read
  if(!row||!Array.isArray(row['items']))throw Error(error)
- const assertCurrent=read.captureFields(['items'])
+ const assertItems=read.captureFields(['items'])
+ const assertCurrent=()=>{
+  assertItems()
+  if(selection.handoffId!==handoffId||selection.lotId!==lotId||selection.roundId!==roundId||
+   selection.stageId!==stageId||(selection.role??'current')!==role)throw Error(error)
+ }
  assertCurrent()
  const items=Object.freeze(Array.from<unknown>(row['items']).map(readItem))
  const selected=await readReceipts(scope,items)

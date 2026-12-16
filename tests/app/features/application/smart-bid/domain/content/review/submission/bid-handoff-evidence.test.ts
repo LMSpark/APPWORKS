@@ -212,6 +212,30 @@ it('keeps responsibility with the original assignee until the current version is
   loaded.assertCurrent()
   live.receipts=[]
   expect(loaded.assertCurrent).toThrow('BID_HANDOFF_SCOPE')
+  readReceipts.mockClear()
+  const pair={handoffId:'H',previousHandoffId:'H1'}
+  const compare=()=>page.invoke('bid.handoff.compareVersions',pair,signal)
+  const changed=compare()
+  pair.handoffId='OTHER'
+  await expect.soft(changed).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
+  expect.soft(readReceipts).not.toHaveBeenCalled()
+  pair.handoffId='H'
+  readReceipts.mockClear()
+  readReceipts.mockImplementationOnce(async()=>{
+   pair.previousHandoffId='OTHER'
+   return {receipts:[current],assertCurrent}
+  })
+  await expect.soft(compare()).rejects.toThrow('BID_HANDOFF_PAGE_STALE')
+  expect.soft(readReceipts).toHaveBeenCalledOnce()
+  pair.previousHandoffId='H1'
+  const verified=await compare()
+  verified.assertCurrent()
+  pair.previousHandoffId='OTHER'
+  expect.soft(verified.assertCurrent).toThrow('BID_HANDOFF_PAGE_STALE')
+  const direct={...selection}
+  const original=await readRegisteredBidHandoff(host,direct,readReceipts)
+  direct.handoffId='OTHER'
+  expect.soft(original.assertCurrent).toThrow('BID_HANDOFF_REGISTERED_READ')
   readReceipts.mockImplementationOnce(async()=>{
    selection.roundId='R2'
    return {receipts:[current],assertCurrent}

@@ -45,6 +45,11 @@
 
 ## 验收标准
 
+第 878 批（03-05-05-03-08，联合验收）。现行[验收定义](../../docs/smart-bid/contracts/acceptance-actions.md#bid-lifecycle-acceptance)逐行核得 201 项，含带小数编号的 25 项及生命周期 LC1–LC18。历史 188 项不作当前分母。页 04–19 的 16 份规则共 84 处命令声明，逐页数与下表相符。声明数量不证明已接线。
+
+- LC6、LC8 的本地移交部分沿[页 08](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L36)读取[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L52)，按事项版和接收人核原任务签收。[前后清单变化](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L216)时，当前清单换号不查签收，前版换号不再追加前版签收，已对照的旧结果失效。原签收和未决退款仍须从原清单追查。
+- 联合签收待补。平台及企业方交授权版本、原件和用途，项目与内容方交固定基线、批准、采用和两册制件，渠道方交实收包与撤回终态，任务方交更正前后每项签收及未决跟踪。联合验收人沿同一项目、标段、轮次和阶段从原件逐项查接收人，再从回执反查实包、制件、修订和批准。知识复用另核用途。分段夹具不能证明同一笔跨服务交接。
+
 第 877 批（03-05-05-03-07，配置历史回查）。[页 19 宿主](../../src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts#L57)在读取和消费时核本次输入，[原结果](../../src/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-recovery.ts#L30)核作用域、操作、请求键与摘要、目标版本和预期指针。[换键反例](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L324)验证迟到回执不追加停用影响查询。[三种结果](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L451)在换请求或换版本后均失效，历史回执不证明当前生效。待配置服务方交真实启停原键、版本及指针记录，由实际消费者重开核生效范围。AI 试用与采用仍须分别核原执行及返回。
 
 第 876 批（03-05-05-03-06，原问题与复验）。页 15 的[登记](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L6)和[复验](../../src/views/features/application/smart-bid/collaboration/tasks/page15/rule.json#L9)回查都要求业务项目。[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L222)按打开时的入口分别核原检查引用、原问题与预期版本，以及各自的请求键和摘要。[本地装配验证](../../tests/runtime/page/smart-bid/finding-original-scope.test.ts#L104)覆盖缺项目隐藏按钮、逐项改值零查询、原参数查询一次且无保存。正式验收待协作服务方提供原登记、问题版本、复验依据和结果，由经办人与接收人独立重开核同一问题及后续处理。
@@ -61,7 +66,7 @@
 
 第 692 批（03-05-05-03-09）。第 684–691 批共 35 个差异文件，git diff --check 通过。候选 3eff03bcc 的全仓用例见第 691 批记录。构建后逐个解析 dist/dts-class-model/manifest.json 的相对文件路径，1870 条指向 1870 份不同 JSON，清单和所有分片与生成源逐字节一致。此项只证明本地发布文件完整，不证明线上 URL 可达或企业已启用。仅主工作树，构建后 Git 状态干净，未写服务数据。正式入口、七组合同、接收人独立签收和原渠道结果仍待对应服务及业务方，留在原项待验。
 
-第 691 批（03-05-05-03-08，联合验收，LC6、LC8）。[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L56)返回本次查询的清单号。[页 08 对照](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L61)同时交前后两份清单号、项目、标段、轮次及阶段。[按事项对比](../../src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts#L90)保留原接收人、原签收和未决事项，新版须按新接收人和版本独立签收。未签收时仍由原经办人跟踪。[签收反查](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L157)及[迟到更正](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L245)验证改派、原凭据失效和未决退款。没有任务签收或复用途径的正式凭据时，不能从移交推定完成或知识授权。
+第 691 批（03-05-05-03-08，联合验收，LC6、LC8）。[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L61)返回本次查询的清单号。[页 08 对照](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L63)同时交前后两份清单号、项目、标段、轮次及阶段。[按事项对比](../../src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts#L90)保留原接收人、原签收和未决事项，新版须按新接收人和版本独立签收。未签收时仍由原经办人跟踪。[签收反查](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L157)及[迟到更正](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L269)验证改派、原凭据失效和未决退款。没有任务签收或复用途径的正式凭据时，不能从移交推定完成或知识授权。
 
 本批按 [标书 19 页](../../docs/smart-bid/delivery/pages-scenarios.md#page-design)核本地规则、[启动装配](../../src/main.ts#L337)及[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)。下表按 rule.json 内命令按钮出现次数统计，同一命令的不同输入保留各自入口。该数不计入验收分母。
 

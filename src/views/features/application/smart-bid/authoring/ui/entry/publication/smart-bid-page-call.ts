@@ -97,7 +97,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
  }))return undefined
  if(requestedProjectId===undefined&&entry.pageId!==submissionPageId)return undefined
  const projectId=requestedProjectId,{requestKey:originalKey,attemptRef:originalAttempt}=route.query
- const {plannedRequestKey,plannedAttemptRef,plannedWithdrawalTarget=null}=route.query
+ const actionQuery=Object.freeze({...route.query})
  const additional=route.query['additionalScenarioIds']
  const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
  if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
@@ -143,7 +143,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
     if(submission&&command.operationId==='51'&&(command.requestKey===originalKey||
      originalAttempt!==undefined&&command.inputs['attemptRef']===originalAttempt))
      throw Error('原递交请求仅可回查，请核实原办理结果')
-    // 页 13 的路由只定位本次办理，权限及实际接收仍须由办理方核实。
+    const {plannedRequestKey,plannedAttemptRef,plannedWithdrawalTarget=null}=actionQuery
     if(submission&&command.operationId==='51'&&(
      !identity(plannedRequestKey)||!identity(plannedAttemptRef)||
      plannedWithdrawalTarget!==null&&(!identity(plannedWithdrawalTarget)||plannedWithdrawalTarget===plannedAttemptRef)||
@@ -153,6 +153,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      throw Error('递交请求与本次办理计划不符')
     if(findings&&(command.operationId==='43'&&recoveringRegistration||command.operationId==='44'&&recoveringRecheck))
      throw Error('原问题办理仅可回查，请核实原登记或复验结果')
+    assertPublishedAction(entry.pageId,actionQuery,command)
     const result=await submit({operationId:command.operationId,requestKey:command.requestKey,
      prompt:command.prompt,inputs:command.inputs},signal)
     assertCurrent()
@@ -180,4 +181,30 @@ function bindOperationRoot(runtime:PageRuntime,target:Readonly<{scenarioId:strin
   assertCurrent:()=>{if(runtime.destroyed||!runtime.isLoaded)throw Error('SMART_BID_AGENT_RUNTIME_STALE')}})
  return Object.freeze({...agent,dispatchOperation:({input,signal}:Readonly<{input:Parameters<typeof agent.dispatch>[0];signal:AbortSignal}>)=>
   agent.dispatch(input,signal)})
+}
+
+/** 只分派本次页面声明的动作和对象，办理权限仍由执行方核实。 */
+function assertPublishedAction(pageId:string,query:ContentAuthoringRoute['query'],command:ReturnType<typeof createSmartBidCommand>){
+ const {operationId,requestKey,inputs}=command
+ const count=Object.keys(inputs).length
+ if(pageId===productionPageId&&operationId==='41'){
+  const record=inputs['record']
+  if((requestKey===query['signedRegistrationRef']||requestKey===query['paperRegistrationRef'])&&
+   count===1&&isRecord(record)&&Object.keys(record).length===1&&record['selectionRef']===requestKey)return
+ }
+ if(pageId===submissionPageId){
+  if(operationId==='51')return // 递交及撤回已单独核对原请求和办理计划。
+  const selection=operationId==='46'?query['signatureSelectionRef']:operationId==='48'?query['freezeSelectionRef']:
+   operationId==='49'?query['packingSelectionRef']:undefined
+  if(requestKey===selection&&count===1&&inputs['selectionRef']===requestKey)return
+ }
+ if(pageId===findingsPageId){
+  const {findingCheckRef,findingId,expectedFindingVersion}=query
+  if(operationId==='43'&&requestKey===query['findingRegistrationKey']&&count===1&&
+   identity(findingCheckRef)&&inputs['checkRef']===findingCheckRef)return
+  if(operationId==='44'&&requestKey===query['recheckRequestKey']&&count===2&&
+   identity(findingId)&&inputs['findingId']===findingId&&identity(expectedFindingVersion)&&
+   inputs['expectedFindingVersion']===expectedFindingVersion)return
+ }
+ throw Error('SMART_BID_PAGE_ACTION_SCOPE')
 }

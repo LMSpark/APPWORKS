@@ -563,7 +563,7 @@ it.each([
 it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,false].map(during=>({page,change,during})))))(
  'limits the $page.title receipt to its original page call on $change during submit: $during',async({page,change,during})=>{
  const prepare=(key:string)=>preparePublishedSmartBidPageCall({...toolRoute(page.pageId,page.title),
-  query:{...route.query,...page.query,...(page.operationId==='51'?{plannedRequestKey:key}:{})}})
+  query:{...route.query,...Object.fromEntries(Object.entries(page.query).map(([name,value])=>[name,value==='ORIGINAL'?key:value]))}})
  const prepared=prepare('FIRST')
  if(!prepared)throw Error('Missing standard action host')
  const tool=new PageTool({pageId:page.pageId})
@@ -589,7 +589,7 @@ it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,f
   const host=prepared.createHost(runtime)
   const invoke=(requestKey:string,signal:AbortSignal,active=host)=>active.invoke('smart-bid.dispatch',{
    operationId:page.operationId,registrationId:'SmartBidOperationModule',businessInstanceId:'PROJECT',
-   runtimeInstanceId:runtime.instanceId,requestKey,prompt:page.prompt,inputs:page.inputs,
+   runtimeInstanceId:runtime.instanceId,requestKey,prompt:page.prompt,inputs:page.operationId==='41'?{record:{selectionRef:requestKey}}:page.operationId==='48'?{selectionRef:requestKey}:page.inputs,
   },signal)
   const pending=invoke('FIRST',controller.signal)
   if(during)await expect(pending).rejects.toThrow('SMART_BID_PAGE_ACTION_STALE')
@@ -603,13 +603,13 @@ it.each(cases.flatMap(page=>['reload','dispose','abort'].flatMap(change=>[true,f
   }
   expect(submit).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({requestKey:'FIRST'}),controller.signal)
   if(change==='reload'){
-   let nextHost=host
-   if(page.operationId==='51'){
-    await expect(invoke('SECOND',new AbortController().signal)).rejects.toThrow('递交请求与本次办理计划不符')
-    const next=prepare('SECOND')
-    if(!next)throw Error('Missing new submission plan')
-    nextHost=next.createHost(runtime)
-   }
+   const error=page.operationId==='51'?'递交请求与本次办理计划不符':'SMART_BID_PAGE_ACTION_SCOPE'
+   await expect(invoke('SECOND',new AbortController().signal)).rejects.toThrow(error)
+   expect(submit).toHaveBeenCalledOnce()
+   const next=prepare('SECOND')
+   if(!next)throw Error('Missing new action plan')
+   const nextHost=next.createHost(runtime)
+   // 新请求使用新入口捕获的目标。
    await expect(invoke('SECOND',new AbortController().signal,nextHost)).resolves.toMatchObject({requestKey:'SECOND'})
    expect(submit).toHaveBeenCalledTimes(2)
   }
@@ -992,4 +992,37 @@ it('does not use the application as the project for page 13 recovery or explicit
  for(const toolId of ['smart-bid-authoring-page14','smart-bid-knowledge-page16','smart-bid-knowledge-page17','smart-bid-authoring-page18']){
   expect.soft(()=>preparePublishedSmartBidPageCall({...toolRoute(toolId,'项目办理'),query:{scenarioId:'SPACE'}})).toThrow()
  }
+})
+
+it.each([
+ {page:'authoring-page12',id:'41',query:{signedRegistrationRef:'K'},inputs:{record:{selectionRef:'K'}}},
+ {page:'authoring-page12',id:'41',query:{paperRegistrationRef:'K'},inputs:{record:{selectionRef:'K'}}},
+ {page:'authoring-page13',id:'46',query:{signatureSelectionRef:'K'},inputs:{selectionRef:'K'}},
+ {page:'authoring-page13',id:'48',query:{freezeSelectionRef:'K'},inputs:{selectionRef:'K'}},
+ {page:'authoring-page13',id:'49',query:{packingSelectionRef:'K'},inputs:{selectionRef:'K'}},
+ {page:'collaboration-page15',id:'43',query:{findingRegistrationKey:'K',findingCheckRef:'C'},inputs:{checkRef:'C'}},
+ {page:'collaboration-page15',id:'44',query:{recheckRequestKey:'K',findingId:'F',expectedFindingVersion:'V'},
+  inputs:{findingId:'F',expectedFindingVersion:'V'}},
+])('dispatches only the bound $id action and target of $page',async({page,id,query,inputs})=>{
+ const pageId=`smart-bid-${page}`
+ const entry=preparePublishedSmartBidPageCall({...toolRoute(pageId,'业务办理'),query:{...route.query,...query}})
+ if(!entry)throw Error('Missing action entry')
+ const runtime=new PageRuntime({pageId,mainScenarioId:'SPACE',scenarioIds:['SPACE'],scenarioInputs:entry.scenarioInputs,
+  loadScenario:async()=>DataSet.fromJson({scenarioId:'SPACE',tables:{}})})
+ const submit=vi.fn<page19ActionSource.SmartBidPageActionSubmit>(async action=>({state:'ACTION_APPLIED',requestKey:action.requestKey}))
+ const mock=vi.spyOn(page19ActionSource,'createSmartBidPageActionSubmit').mockReturnValue(submit)
+ try{
+  await runtime.load()
+  const host=entry.createHost(runtime)
+  const invoke=(operationId:string,requestKey:string,values:Record<string,unknown>)=>host.invoke('smart-bid.dispatch',
+   {operationId,requestKey,prompt:'办理',inputs:values,registrationId:'SmartBidOperationModule',
+    businessInstanceId:'PROJECT',runtimeInstanceId:runtime.instanceId},new AbortController().signal)
+  for(const call of [()=>invoke(id,'OTHER',inputs),()=>invoke(id,'K',{...inputs,extra:'OTHER'}),
+   ()=>invoke(id,'K',{}),()=>invoke('51','K',{attemptRef:'SEND'})]){
+   await expect.soft(call()).rejects.toThrow()
+  }
+  expect.soft(submit).not.toHaveBeenCalled()
+  await expect(invoke(id,'K',inputs)).resolves.toMatchObject({operationId:id,requestKey:'K'})
+  expect(submit).toHaveBeenCalledOnce()
+ }finally{mock.mockRestore();runtime.dispose()}
 })

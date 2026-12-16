@@ -363,7 +363,7 @@ async function checkIndependentPublication(script: string, version: number) {
   const {resolveLowcodePageNavigationReceipt} = await import('@/platform-adapters/application-access/lowcode-navigation')
   const command = {projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page',mainScenarioId:'scene',scenarioIds:['scene','extra']}
   const root = 'homepage/homepage/orders-page/versions/'
-  const open = () => resolveLowcodePageNavigationReceipt(command, async commands => commands.map(file => {
+  const open = (input: Parameters<typeof resolveLowcodePageNavigationReceipt>[0] = command) => resolveLowcodePageNavigationReceipt(input, async commands => commands.map(file => {
     const versions = parsePageToolPublicationVersions(file.versionId ?? '')
     const number = {'rule.json':versions.rule,'script.js':versions.script,'style.css':versions.style}[file.fileName]
     const text = designVersions.get(`${root}${file.fileName}/${number}`)
@@ -375,16 +375,69 @@ async function checkIndependentPublication(script: string, version: number) {
   expect(receipt.publication?.publicationRef).toBe(savedVersions.get(command.nodeId))
   expect(receipt.files?.find(file => file.fileName === 'script.js')).toMatchObject({version,text:script})
   expect(receipt.files).toHaveLength(3)
+  await checkRuntimeConsumption(open,script)
   const key = `${root}script.js/${version}`
   designVersions.set(key,'function replacement() {}')
   try {
     const conflict = await open()
     expect(conflict).toMatchObject({state:'IDENTITY_CONFLICT',reason:'script.js 发布 proof 冲突'})
     expect(conflict.files).toBeUndefined()
+    await checkRuntimeConsumption(open,undefined)
   } finally {designVersions.set(key,script)}
   const pointer = savedVersions.get(command.nodeId)!
   savedVersions.set(command.nodeId,'r=9;s=9;t=9;m=9')
   try {
     await expect(receipt.recheck?.()).resolves.toMatchObject({state:'IDENTITY_CONFLICT'})
   } finally {savedVersions.set(command.nodeId,pointer)}
+}
+
+/** 从保存后的节点重新装配路由，运行实例只消费发布快照。 */
+async function checkRuntimeConsumption(
+  open: typeof import('@/platform-adapters/application-access/lowcode-navigation').resolveLowcodePageNavigationReceipt,
+  script: string | undefined,
+) {
+  const {createDynamicRouter} = await import('@spark-appworks/spark-app')
+  const {createMemoryHistory,createRouter} = await import('vue-router')
+  const {defineComponent} = await import('vue')
+  const {DataSet} = await import('@spark-appworks/spark-data')
+  const {assembleLowcodeRuntimeNavigation} = await import('@/platform-adapters/application-access/lowcode-navigation')
+  const {readLowcodeSavedBlueprintNode} = await import('@/platform-adapters/data-space/runtime')
+  const {readNavigationAuthorizationDataView} = await import('@/platform-adapters/resources/shared/navigation-authorization-resource')
+  const projectId = 'homepage', nodeId = 'orders-page-node', navigationRootId = 'homepage_root'
+  const assertCurrent = () => {}
+  const record = await readLowcodeSavedBlueprintNode({projectId,nodeId,assertCurrent,includePublication:true})
+  if (!record) throw Error('未回读原发布节点')
+  const authorization = await readNavigationAuthorizationDataView({applicationId:projectId,navigationRootId,assertCurrent})
+  const navigation = assembleLowcodeRuntimeNavigation({projectId,applicationName:projectId,navigationRootId,records:[record],authorization})
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  const dynamic = createDynamicRouter({router,pageComponent:defineComponent({render:()=>null}),applicationPathPrefix:'/apps/:projectId',
+    loadNavigation:async()=>navigation,resolvePageNavigationReceipt:open,
+    readNavigationScope:()=>({projectId,scopeKey:'orders-review'}),
+    async loadScenario({scenarioId,dataset}) {
+      expect(dataset?.scenarioId).toBe(scenarioId)
+      if (!dataset?.text) throw Error('未取得发布场景快照')
+      expect(await sha256(dataset.text)).toBe(dataset.sha256)
+      return DataSet.fromJson({scenarioId,tables:{}})
+    }})
+  try {
+    await dynamic.registerRoutes()
+    const item = navigation.items.find(entry => entry.id === nodeId)
+    if (!item) throw Error('缺少原发布路由')
+    await router.push(`/apps/${projectId}${item.path}`)
+    const runtime = dynamic.getPageRuntime(router.currentRoute.value)
+    if (!runtime) throw Error('未创建发布实例')
+    if (script === undefined) {
+      await expect(runtime.load()).rejects.toThrow('PAGE_NAVIGATION_RECEIPT_IDENTITY_CONFLICT')
+      expect(runtime.isLoaded).toBe(false)
+      expect(runtime.getDataSet('scene')).toBeUndefined()
+      expect(runtime.getDataSet('extra')).toBeUndefined()
+      return
+    }
+    await runtime.load()
+    expect(runtime.tool.getFileText('script.js')).toBe(script)
+    expect(runtime.getDataSet('scene')?.scenarioId).toBe('scene')
+    expect(runtime.getDataSet('extra')?.scenarioId).toBe('extra')
+    dynamic.disposePageRuntimes()
+    expect(runtime.destroyed).toBe(true)
+  } finally {dynamic.disposePageRuntimes()}
 }

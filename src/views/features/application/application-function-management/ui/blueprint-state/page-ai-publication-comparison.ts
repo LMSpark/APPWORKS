@@ -22,7 +22,7 @@ type DecisionSource = Readonly<{
 }>
 
 /** 保留工作流来源，需求和文件正文仅保留摘要，避免保留一份可独立读取或写回的工作稿。 */
-export async function digestPageAiDecision(input: DecisionSource) {
+async function digestDecision(input: DecisionSource) {
   const [requestHash, beforeHash, candidateHash, decidedHash] = await Promise.all([
     sha256(JSON.stringify([input.description, input.planningText, input.sourceText])),
     sha256(input.before), sha256(input.proposed), sha256(input.decided),
@@ -31,7 +31,7 @@ export async function digestPageAiDecision(input: DecisionSource) {
     requestHash, beforeHash, candidateHash, decidedHash, ...(input.validation ? {validation:input.validation} : {})})
 }
 
-type DecisionDigest = Awaited<ReturnType<typeof digestPageAiDecision>>
+type DecisionDigest = DecisionRecord & Readonly<{retained?: DecisionRecord}>
 
 /** 只在原发布指针已精确回读时调用。拒绝后重新复制候选也不能改写决定。 */
 export function comparePageAiPublication(manifest: PageToolPublicationManifest, decisions: readonly DecisionDigest[], version: number) {
@@ -52,7 +52,26 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
       check.conflicts?.length ? `原候选冲突：${check.conflicts.join('；')}` : '',
       check.pendingScenes?.length ? `原候选待核场景：${check.pendingScenes.join('、')}` : '',
     ].filter(Boolean).join(' · ') : '无规则引用检查记录'
-    return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}${match}`
+    return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}${match}${retainedSource(item, file.sha256)}`
       + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${item.sourceText} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，原稿 ${item.beforeHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
   })
+}
+
+type DecisionRecord = Awaited<ReturnType<typeof digestDecision>>
+
+/** 连续拒绝只保留一份有效的原决定。改稿或更换工作稿后，不能借用旧候选的来源。 */
+export async function digestPageAiDecision(input: DecisionSource, previous?: Promise<DecisionDigest | undefined>): Promise<DecisionDigest> {
+  const current = await digestDecision(input)
+  if (current.decision !== 'reject' || current.beforeHash !== current.decidedHash) return current
+  const prior = await previous
+  const retained = prior?.decision === 'reject' ? prior.retained : prior
+  if (retained?.fileName !== current.fileName || retained.decidedHash !== current.beforeHash) return current
+  return Object.freeze({...current, retained})
+}
+
+function retainedSource(item: DecisionDigest, publishedHash: string): string {
+  const prior = item.retained
+  if (prior?.decidedHash !== publishedHash || prior.decision === 'reject') return ''
+  const label = prior.decision === 'accept' ? '采纳候选' : '人工修改'
+  return ` · 保留稿来源 ${prior.requestId} · ${label} · ${prior.sourceText} · SHA-256 需求及来源 ${prior.requestHash}，候选 ${prior.candidateHash}，决定稿 ${prior.decidedHash}`
 }

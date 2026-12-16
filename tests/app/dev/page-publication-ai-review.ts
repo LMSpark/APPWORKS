@@ -268,7 +268,8 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     } finally { wrapper.unmount() }
     await checkIndependentPublication('',1)
   })
-  it.each(['accept','modified','reject'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async decision => {
+  it.each(['accept','modified','reject','keepAccepted','keepModified','manualReplacement'] as const)('publishes the reviewed script from guarded candidate through independent reopen %s', async mode => {
+    const decision = mode === 'keepModified' ? 'modified' : mode === 'keepAccepted' || mode === 'manualReplacement' ? 'accept' : mode
     configurePublicationSources('Dataset Plan')
     const app = await import('@spark-appworks/spark-app')
     const bindings = await import('@/services/ai/agent-workflow-bindings')
@@ -280,7 +281,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const activation = vi.spyOn(bindings,'activatePageDesignAgentWorkflow').mockImplementation(async ({host}) => ({host,source}))
     const {state,page,wrapper} = await openReviewed()
     const script = 'function registerOrder() {}'
-    const expected = decision === 'reject' ? '' : decision === 'modified' ? 'function manuallyReviewed() {}' : script
+    const expected = mode === 'manualReplacement' ? 'function independent() {}' : decision === 'reject' ? '' : decision === 'modified' ? 'function manuallyReviewed() {}' : script
     const key = 'designfile:homepage/orders-page/script.js'
     const read = httpGet.getMockImplementation()!
     let stored = ''
@@ -303,14 +304,39 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       review!.decide(decision,decision === 'modified' ? expected : '')
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(httpPut).not.toHaveBeenCalled()
+      if (mode !== decision) {
+        if (mode === 'manualReplacement') state.project.openPageDesign('orders-page').setFileText('script.js','function independent() {}')
+        const revised = {...source,sha256:await sha256('revised definition')}
+        activation.mockImplementation(async ({host}) => ({host,source:revised}))
+        for (const requestId of ['retry-one','retry-two']) {
+          vi.mocked(adapter.run).mockImplementationOnce(async () => {
+            const context = readPageDesignRunContext(requestId)!
+            guardPageDesignEditor(state.editor,context.allowedOperations,context).project.writePageFile({fileName:'script.js',text:`// ${requestId}`})
+            return 'completed'
+          })
+          await state.runPageDesignAi({requestId,description:'重新生成工单登记'})
+          const [retry] = state.pageAiReview.value
+          expect(retry?.requestId,status()).toBe(requestId)
+          retry!.decide('reject')
+          expect(state.pageAiReview.value).toHaveLength(0)
+        }
+      }
       if (decision !== 'reject') await state.savePageToolFile({pageId:'orders-page',fileName:'script.js'})
       expect(stored).toBe(expected)
       page.actions.value.saveDelivery()
       await vi.waitFor(() => expect(page.delivering.value).toBe(false))
-      expect(status()).toContain('发布对照 orders-review · script.js')
-      const comparison = state.statusMessages.value.find(item => item.text.includes('发布对照 orders-review'))?.text
-      expect(comparison).toContain({accept:'采纳候选',modified:'人工修改',reject:'拒绝候选'}[decision])
-      expect(comparison).toContain(source.sha256)
+      if (mode !== decision) {
+        expect(status()).toContain('发布对照 retry-two · script.js')
+        expect(status()).toContain('拒绝候选 · 发布正文与决定稿一致')
+        expect(status().includes('保留稿来源 orders-review')).toBe(mode !== 'manualReplacement')
+      }
+      if (mode === decision) expect(status()).toContain('发布对照 orders-review · script.js')
+      const comparison = state.statusMessages.value.find(item => item.text.includes(mode === decision ? '发布对照 orders-review' : '发布对照 retry-two'))?.text
+      if (mode !== 'manualReplacement') expect(comparison).toContain({accept:'采纳候选',modified:'人工修改',reject:'拒绝候选'}[decision])
+      const originalRequest = await sha256(JSON.stringify([review!.description,review!.planningText,review!.sourceText]))
+      expect(comparison?.includes(originalRequest)).toBe(mode !== 'manualReplacement')
+      expect(comparison?.includes(source.sha256)).toBe(mode !== 'manualReplacement')
+      if (mode !== decision) expect(comparison).toContain(await sha256('revised definition'))
       expect(comparison).toContain(`发布稿 ${await sha256(expected)}`)
       expect(httpPut).toHaveBeenCalledTimes(decision === 'reject' ? 0 : 1)
     } finally { wrapper.unmount();factory.mockRestore();activation.mockRestore() }

@@ -620,3 +620,25 @@ describe('原查询字段双通道呈现', () => {
     view.destroy()
   })
 })
+
+it.each(['name', 'assignee', 'both'])('checks mention text and companion write permissions separately (%s)', async mode => {
+  const view = await createCurrentRowDataView({name: 'text', assignee: 'old',
+    lingma_sys_params: {e: mode === 'both' ? ['name', 'assignee'] : [mode], r: ['name'], d: false}})
+  const onSearch = vi.fn(), onSelect = vi.fn()
+  const option = {value: 'Alice', persistedValue: 'U1'}
+  const wrapper = mountFieldInContext({component: FieldMention, type: 'r-mention', model: view.currentRow!,
+    fieldName: 'name', dataSource: view, componentProps: {onSearch, onSelect, options: [option],
+      mentionTriggers: [{prefix: '@', split: ' ', writebackField: 'assignee'}]},
+    global: {stubs: {'el-form-item': ElFormItemStub, 'el-mention': ElMentionStub}},
+  })
+  try {
+    const mention = wrapper.getComponent(ElMentionStub)
+    mention.vm.$emit('search', 'Al', '@')
+    mention.vm.$emit('select', option, '@')
+    await flushPromises()
+    expect(view.getEditingRow('current')?.['assignee']).toBe(mode === 'both' ? 'U1' : 'old')
+    expect(onSearch).toHaveBeenCalledTimes(mode === 'assignee' ? 0 : 1)
+    expect(onSelect).toHaveBeenCalledTimes(mode === 'assignee' ? 0 : 1)
+    expect(view.currentRow?.['assignee']).toBe('old')
+  } finally {wrapper.unmount(); view.destroy()}
+})

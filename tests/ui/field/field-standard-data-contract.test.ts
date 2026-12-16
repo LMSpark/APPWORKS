@@ -106,3 +106,31 @@ describe('standard data contract of field and display components', () => {
     await expect(fixture(props => h(DisplayPagination, props), {dataViewKey: 'T@Models@missing'})).rejects.toThrow(/DATA_VIEW_MISSING/)
   })
 })
+
+it.each(['row', 'prefix', 'disabled', 'removed', 'ambiguous', 'destination'])('rejects an invalid mention selection after %s changes', async mode => {
+  const onSelect = vi.fn()
+  const option = {value: 'Alice', persistedValue: 'U1'}
+  const {wrapper, view, input} = await fixture(props => h(FieldMention, {...props, onSelect,
+    mentionTriggers: [{prefix: '@', split: ' ', writebackField: props['destination'] === 'name' ? 'name' : 'ownerId'}]}),
+  {dataViewKey: 'T@Models@default', dataField: 'name', options: [option]})
+  const mention = wrapper.getComponent(Mention)
+  mention.vm.$emit('search', 'Al', '@')
+  if (mode === 'row') view.setCurrentRowById('B')
+  if (mode === 'destination') input['destination'] = 'name'
+  if (mode === 'disabled') input['options'] = [{...option, disabled: true}]
+  if (mode === 'removed') input['options'] = []
+  if (mode === 'ambiguous') input['options'] = [option, {...option, persistedValue: 'U2'}]
+  await flushPromises()
+  mention.vm.$emit('select', option, mode === 'prefix' ? '#' : '@')
+  await flushPromises()
+  expect(view.hasEditingChanges()).toBe(false)
+  expect(onSelect).not.toHaveBeenCalled()
+  if (mode === 'row') {
+    mention.vm.$emit('search', 'Al', '@')
+    mention.vm.$emit('select', option, '@')
+    await flushPromises()
+    expect(view.getEditingPatch('B')).toEqual({ownerId: 'U1'})
+    expect(view.getEditingRow('A')?.['ownerId']).toBe('')
+    expect(onSelect).toHaveBeenCalledOnce()
+  }
+})

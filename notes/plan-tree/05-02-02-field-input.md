@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-16 第 719 批（05-02-02-01，本地验证）。[提及选择](../../packages/spark-component/src/components/fields/data-components/text/FieldMention/FieldMention.vue#L193)要求正文可编辑、前缀匹配、候选唯一可用且持久化值相符。搜索后复核原绑定与回写字段。附加字段仍由原视图独立判断写许可。[原查询夹具](../../tests/ui/field/value/field-basic-value-controls.test.ts#L624)验证仅正文可写、仅附加字段可写和两者均可写，正文必填不扩大写许可。[交互复验](../../tests/ui/field/field-standard-data-contract.test.ts#L110)覆盖切行、前缀不符、禁用、移除、同名、改回写字段和新行重新搜索。未验实服。
+
 2026-12-15 第 435 批（05-02-02-01、05-02-02-02，本地验证）。混合许可表单保留可写字段的显式清空，只读及未改字段不随交。[表单校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64-L82)在响应式草稿变化或重新发起校验后使旧结果失效，结束时解除监听。[延迟校验](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1236-L1263)复现同一行改值、改后恢复和后发先返，修复后旧调用均返回 false，稳定草稿及重新校验通过。未验实服。
 
 2026-12-14 第 342 批（05-02-02-02，本地验证）。[表单规则](../../packages/spark-component/src/components/fields/columnFormRules.ts#L58)按列的 reject 提示首尾空白，normalize 先转换校验副本，再核长度、格式和原查询必填；实际写回仍由 DataView 保存处理。[真实表单](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1309)验证未配置、拒绝及规范化三种输入，错误留原字段且不应用，修正后同一请求仅提交名称与 false 改项及原键、凭据。模拟传输前停止，未验实服。

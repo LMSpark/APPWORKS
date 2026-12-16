@@ -187,15 +187,28 @@ async function handleTextInput(value: string): Promise<void> {
   await handleControlledChange(value)
 }
 
-function handleSelect(option: MentionRuntimeOption, prefix: string) {
-  activePrefix.value = prefix
-  const writebackField = activeTrigger.value.writebackField
-  if (writebackField) writeField(writebackField, option.persistedValue ?? option.value)
-  emit('select', option, prefix)
+// 搜索后的选择只属于发起搜索的原行和前缀。候选集可以在搜索期间刷新。
+let searchCurrent: (() => boolean) | undefined
+
+function handleSelect(option: MentionRuntimeOption | undefined, prefix: string) {
+  if (!option || !isCurrentFieldEditable.value || (searchCurrent && !searchCurrent())) return
+  const trigger = activeTrigger.value
+  if (prefix !== trigger.prefix || option.disabled) return
+  // el-mention 以展示值找回原选项。同名候选无法唯一定位回写目标。
+  const matches = resolvedOptions.value.filter(item => item.value === option.value)
+  const candidate = matches[0]
+  if (matches.length !== 1 || !candidate || candidate.disabled
+    || candidate.persistedValue !== (option.persistedValue ?? option.value)) return
+  if (trigger.writebackField) writeField(trigger.writebackField, candidate.persistedValue ?? candidate.value)
+  emit('select', candidate, prefix)
 }
 
 function handleSearch(pattern: string, prefix: string) {
+  if (!isCurrentFieldEditable.value || !resolvedPrefixes.value.includes(prefix)) return
   activePrefix.value = prefix
+  const valid = permission.captureWriteGuard()
+  const destination = activeTrigger.value.writebackField
+  searchCurrent = () => valid() && activeTrigger.value.writebackField === destination
   emit('search', pattern, prefix)
 }
 </script>

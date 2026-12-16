@@ -333,6 +333,8 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       if (mode === decision) expect(status()).toContain('发布对照 orders-review · script.js')
       const comparison = state.statusMessages.value.find(item => item.text.includes(mode === decision ? '发布对照 orders-review' : '发布对照 retry-two'))?.text
       if (mode !== 'manualReplacement') expect(comparison).toContain({accept:'采纳候选',modified:'人工修改',reject:'拒绝候选'}[decision])
+      expect(review!.planningText).toContain('应用 homepage · 页面工具 orders-page')
+      expect(review!.planningText).toContain('主场景 scene · 附加场景 extra')
       const originalRequest = await sha256(JSON.stringify([review!.description,review!.planningText,review!.sourceText]))
       expect(comparison?.includes(originalRequest)).toBe(mode !== 'manualReplacement')
       expect(comparison?.includes(source.sha256)).toBe(mode !== 'manualReplacement')

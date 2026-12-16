@@ -273,12 +273,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     })
     try {
       assertAiTarget()
-      // 只记原入口已加载的配置，不发起加载。生成期间换绑再撤销也不能冒用原修订。
       const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
       const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
       const planSource = readPlanSource?.(summary.nodeId)
-      const planningText = [planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
       const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
+      const scenarioCall = readConfigPageScenarioCall(summary.path, main)
+      const planningText = [describePageScope({projectId: workspace.project.projectId, pageId, main, call: scenarioCall}), planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
       const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
       const unavailable = new Map<string, unknown>()
       const captureScene = (id: string) => {
@@ -291,7 +291,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         if (file && !original) scenes.set(id, {file, revision: file.revision})
         return file
       }
-      for (const id of readConfigPageScenarioCall(summary.path, main).scenarioIds) {
+      for (const id of scenarioCall.scenarioIds) {
         // 声明但未使用的附加场景不阻塞静态规则。实际引用时保留读取失败的原因。
         try { captureScene(id) } catch (cause) { unavailable.set(id, cause) }
       }
@@ -769,4 +769,19 @@ function describePlanningOrigin(source: string, input: ProjectPlanningAiRunResul
     lines.push('本轮策划输入未包含该节点')
   }
   return lines.join('\n')
+}
+
+/** 留下生成时声明的范围，审查时不读取当前选中节点或业务行。 */
+type PageScopeEvidence = {
+  projectId: string
+  pageId: string
+  main: string | undefined
+  call: ReturnType<typeof readConfigPageScenarioCall>
+}
+
+function describePageScope({projectId, pageId, main, call}: PageScopeEvidence) {
+  const scope = call.scenarioIds.length
+    ? `主场景 ${main ?? '未声明'} · 附加场景 ${call.additionalIds.join('、') || '无'}（声明范围不代表数据授权）`
+    : '静态页面，未声明数据场景'
+  return `应用 ${projectId} · 页面工具 ${pageId}\n${scope}`
 }

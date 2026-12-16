@@ -427,6 +427,8 @@ function expectPlanningEvidence(text: string, mode: string) {
   for (const item of ['原工单查询', 'initial-orders.docx', '原节点标题', '原场景 desk']) {
     expect(text.includes(item)).toBe(mode === 'stable')
   }
+  expect(text).toContain('应用 APP-A · 页面工具 demo')
+  expect(text).toContain('主场景 未声明 · 附加场景 OTHER')
   expect(text).toContain('工单页面')
   expect(text).toContain('项目需求')
   expect(text).toContain('project-v2.docx')

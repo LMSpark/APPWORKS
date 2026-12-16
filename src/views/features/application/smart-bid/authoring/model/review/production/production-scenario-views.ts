@@ -26,8 +26,8 @@ export function producedFileScenarioViews(){
    ['id','projectId','documentId','revisionId','fileHash','resourceVersionId','signatureOperationRef','signedObjectRef',
     'signatureRecordId','originalFileId','originalHash','signing']),
   selectedReviewFile:view([['projectId','projectId'],['id','producedFileId'],['productionRequestRef','productionRequestRef']],
-   originalFileFields),
-  selectedObservedReviewFile:view([['projectId','projectId'],['id','producedFileId']],originalFileFields),
+   [...originalFileFields,'usage']),
+  selectedObservedReviewFile:view([['projectId','projectId'],['id','producedFileId']],[...originalFileFields,'usage']),
   selectedReviewFiles:view([['projectId','projectId']],[...originalFileFields,'usage'],true),
  }
 }

@@ -6,7 +6,8 @@
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,matchesRegistrationBindings} from '../../../authority/original-registration-view'
+import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../content-revision-reader'
 import type {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 
 type FileSelection=Readonly<{projectId:string;producedFileId:string;productionRequestRef:string}>
@@ -38,13 +39,21 @@ export async function readProducedFileReviewVersion(selection:FileSelection,read
   assertCurrent:()=>record.assertCurrent()})
 }
 
-const fields=['id','projectId','productionRequestRef','revisionId','documentId','fileHash','resourceVersionId']
+const fields=['id','projectId','productionRequestRef','revisionId','documentId','fileHash','resourceVersionId','usage']
 const scopeFields=[['projectId','projectId'],['id','producedFileId'],['productionRequestRef','productionRequestRef']] as const
-function valid(view:DataView,requireRequest:boolean):boolean{
- return view.dataTable?.modelBinding?.modelName==='ProducedFile'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
-  (requireRequest?scopeFields:scopeFields.slice(0,2)).every(([field,param])=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:param}))
+function valid(view:DataView,name:string):boolean{
+ if(view.viewId!==name||view.dataTable?.modelBinding?.modelName!=='ProducedFile'||view.commitMode!=='staged'||
+  view.queryConfig.autoQuery!==false||(view.queryConfig.cacheType??'none')!=='none')return false
+ if(name==='selectedReviewFiles')return view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
+  matchesRegistrationBindings(view,[['projectId','projectId']])
+ return matchesOriginalRegistrationScope(view,name==='selectedReviewFile'?scopeFields:scopeFields.slice(0,2))
 }
 
+/** 必须取得本次查询结果，禁止借用另一次刷新留下的登记。 */
+async function refreshRegistration(view:DataView){
+ const result=await view.requestRefresh({defer:false})
+ if(result.refreshStatus!=='read'||view.loadingError)throw Error('CONTENT_PRODUCED_FILE_STALE')
+}
 /** 读取原 ProducedFile 记录及资源版本后，由原附件读取能力重开电子实件。 */
 export async function readRegisteredProducedFileReviewVersion(host:ContentRevisionReadHost,
  input:Readonly<{producedFileId:string;productionRequestRef?:string}>,openAuthorized:OpenAuthorized){
@@ -55,15 +64,16 @@ export async function readRegisteredProducedFileReviewVersion(host:ContentRevisi
   throw Error('CONTENT_PRODUCED_FILE_SCOPE')
  const viewName=requireRequest?'selectedReviewFile':'selectedObservedReviewFile'
  const dataViewKey=buildDataViewKey('ProducedFile',viewName,scenarioId),view=runtime.resolveView(dataViewKey)
- if(!view||!valid(view,requireRequest)||view.hasEditingChanges())throw Error('CONTENT_PRODUCED_FILE_VIEW_REQUIRED')
+ if(!view||!valid(view,viewName)||view.hasEditingChanges())throw Error('CONTENT_PRODUCED_FILE_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_PRODUCED_FILE_STALE')
  const context={projectId,producedFileId,...(requireRequest?{productionRequestRef}:{})}
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(dataViewKey)!==view||!valid(view,requireRequest)||view.loadingError||view.hasEditingChanges()||
+  if(runtime.resolveView(dataViewKey)!==view||!valid(view,viewName)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('CONTENT_PRODUCED_FILE_STALE')
  }
- await view.refresh();assertScope()
+ await refreshRegistration(view);assertScope()
  const row=view.rows[0]
  if(!row||!hasCompleteSingleContentResult(view))throw Error('CONTENT_PRODUCED_FILE_NOT_UNIQUE')
  const requestRef=row['productionRequestRef']
@@ -111,6 +121,9 @@ function bindRegisteredFile(input:Readonly<{view:DataView;row:DataView['rows'][n
   const {revisionId,documentId,fileHash,resourceVersionId}=row
   if(!identity(revisionId)||!identity(documentId)||!identity(fileHash)||!identity(resourceVersionId))throw Error('CONTENT_PRODUCED_FILE_SCOPE')
   const assertRow=view.captureReadRow(row,fields)
+  assertRow()
+  if(row['usage']!==null&&!identity(row['usage']))throw Error('CONTENT_PRODUCED_FILE_SCOPE')
+  if(row['usage']==='READ_ONLY')throw Error('CONTENT_PRODUCED_FILE_READ_ONLY')
   let assertResource:(()=>void)|undefined
   const assertCurrent=()=>{assertScope();assertResult();assertRow();assertResource?.()}
   return Object.freeze({...selection,revisionId,documentId,fileHash,assertCurrent,reopen:async()=>{
@@ -136,10 +149,9 @@ export async function readRegisteredProducedFileReviewVersions(host:ContentRevis
   throw Error('CONTENT_PRODUCED_FILE_SCOPE')
  if(!targets.length)return Object.freeze([])
  const key=buildDataViewKey('ProducedFile','selectedReviewFiles',scenarioId),view=runtime.resolveView(key)
- const validBatch=()=>view?.dataTable?.modelBinding?.modelName==='ProducedFile'&&view.commitMode==='staged'&&
-  view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
-  hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
+ const validBatch=()=>view&&valid(view,'selectedReviewFiles')
  if(!view||!validBatch()||view.hasEditingChanges())throw Error('CONTENT_PRODUCED_FILE_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_PRODUCED_FILE_STALE')
  view.queryContext={...view.queryContext,projectId}
  view.filterExpression={logic:'or',filters:targets.map(({producedFileId,productionRequestRef})=>({logic:'and',filters:[
   {field:'id',operator:'eq',value:producedFileId},{field:'productionRequestRef',operator:'eq',value:productionRequestRef},
@@ -150,7 +162,7 @@ export async function readRegisteredProducedFileReviewVersions(host:ContentRevis
   if(runtime.resolveView(key)!==view||!validBatch()||view.hasEditingChanges()||view.queryContext['projectId']!==projectId||
    JSON.stringify(view.filterExpression)!==signature)throw Error('CONTENT_PRODUCED_FILE_STALE')
  }
- await view.refresh();assertScope()
+ await refreshRegistration(view);assertScope()
  if(!view.isCompleteResult(targets.length))
   throw Error('CONTENT_PRODUCED_FILE_NOT_UNIQUE')
  const assertResult=view.captureReadResult()
@@ -158,10 +170,8 @@ export async function readRegisteredProducedFileReviewVersions(host:ContentRevis
  for(const row of view.rows){
   const id=row['id'],target=identity(id)?byId.get(id):undefined
   if(!target||records.has(target.producedFileId))throw Error('CONTENT_PRODUCED_FILE_SCOPE')
-  const assertUsage=view.captureReadRow(row,['usage'])
-  if(row['usage']==='READ_ONLY')throw Error('CONTENT_PRODUCED_FILE_READ_ONLY')
   records.set(target.producedFileId,bindRegisteredFile({view,row,selection:target,assertScope,
-   assertResult:()=>{assertResult();assertUsage()},openAuthorized}))
+   assertResult,openAuthorized}))
  }
  const versions=[]
  for(const target of targets){

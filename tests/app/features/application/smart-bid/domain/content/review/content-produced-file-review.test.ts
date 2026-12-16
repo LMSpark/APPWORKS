@@ -7,7 +7,7 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {compareApprovedFileAnswer,readRegisteredFileAnswer,verifyOriginalFormFileAnswer} from '@/views/features/application/smart-bid/authoring/model/review/content-file-answer-reader'
 import {mapOriginalForm} from '@/views/features/application/smart-bid/domain/content/references/response/original-form-mapping'
-import script from '@/views/features/application/smart-bid/authoring/page12/script.js?raw'
+
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -43,7 +43,7 @@ it('keeps both original file versions current from one complete read and rejects
  const view=ds.getView('ProducedFile','selectedReviewFiles')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
  const executeQuery=vi.fn(async()=>new DataSpaceQueryContext({
   identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
-   data:{Count:2,Items:rows}}}),
+   data:{Count:rows.length,Items:rows}}}),
  }))
  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery})
  const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
@@ -71,6 +71,19 @@ it('keeps both original file versions current from one complete read and rejects
   if(!('items' in review))throw Error('TEST_REVIEW_COVERAGE_REQUIRED')
   expect(review.items.map(item=>item.state)).toEqual(['CHECK_REQUIRED','CHECK_REQUIRED'])
   expect(review.items).toHaveLength(2)
+  const audit=()=>page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal)
+  const before=open.mock.calls.length
+  const removed=rows.pop()!
+  await expect(audit()).rejects.toThrow('CONTENT_PRODUCED_FILE_NOT_UNIQUE')
+  expect(review.assertCurrent).toThrow()
+  rows.push({...removed,productionRequestRef:'OTHER'})
+  await expect(audit()).rejects.toThrow('CONTENT_PRODUCED_FILE_SCOPE')
+  rows[1]={...removed,usage:'READ_ONLY'}
+  await expect(audit()).rejects.toThrow('CONTENT_PRODUCED_FILE_READ_ONLY')
+  rows[1]=removed
+  view.queryConfig={...view.queryConfig,cacheType:'page'}
+  await expect.soft(audit()).rejects.toThrow('CONTENT_PRODUCED_FILE_VIEW_REQUIRED')
+  expect.soft(open).toHaveBeenCalledTimes(before)
  }finally{ds.destroy()}
 })
 
@@ -78,7 +91,7 @@ it('opens only the original registered resource version read through SPARK data'
  const bytes=new TextEncoder().encode('registered file')
  const selection={producedFileId:'F',productionRequestRef:'REQUEST'}
  const row={id:'F',projectId:'P',productionRequestRef:'REQUEST',revisionId:'R',documentId:'D',
-  fileHash:createHash('sha256').update(bytes).digest('hex'),resourceVersionId:'RESOURCE-V1'}
+  fileHash:createHash('sha256').update(bytes).digest('hex'),resourceVersionId:'RESOURCE-V1',usage:null as string|null}
  const answer={id:'OBS',projectId:'P',producedFileId:'F',revisionId:'R',documentId:'D',fileHash:row.fileHash,
   locationRef:'PAGE-1-TOTAL',value:'0.00',unit:'元',originalFormPlacement:null as Record<string,unknown>|null}
  const {ProducedFile,AnswerLocation}=contentProductionReviewScenarioViews()
@@ -91,9 +104,10 @@ it('opens only the original registered resource version read through SPARK data'
   views:{default:{},selectedFileObservation:AnswerLocation.selectedFileObservation},
  }}})
  const view=ds.getView('ProducedFile','selectedReviewFile')!,table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ProducedFile'})
+ let hideUsage=false
  for(const name of ['selectedReviewFile','selectedObservedReviewFile'])ds.getView('ProducedFile',name)!.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
   identity:table.identity,scope:'q',readScope:()=> 'q',snapshot:table.applyResult({Result:{primaryKeyField:'id',
-   data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]}}}),
+   data:{Count:1,Items:[{...row,lingma_sys_params:{r:[],e:[],h:hideUsage?['usage']:[],m:[],d:false}}]}}}),
  })})
  const answers=ds.getView('AnswerLocation','selectedFileObservation')
  if(!answers)throw Error('TEST_FILE_ANSWER_VIEW_REQUIRED')
@@ -192,6 +206,20 @@ it('opens only the original registered resource version read through SPARK data'
   expect(()=>observed.assertCurrent()).toThrow()
   expect(()=>verified.assertCurrent()).toThrow()
   answer.fileHash=row.fileHash
+  const opened=open.mock.calls.length
+  row.usage='READ_ONLY'
+  await expect.soft(readCompletedProductionFiles(host,completed,open)).rejects.toThrow('CONTENT_PRODUCED_FILE_READ_ONLY')
+  await expect.soft(readRegisteredFileAnswer(host,'OBS',open)).rejects.toThrow('CONTENT_PRODUCED_FILE_READ_ONLY')
+  row.usage=''
+  await expect(readCompletedProductionFiles(host,completed,open)).rejects.toThrow('CONTENT_PRODUCED_FILE_SCOPE')
+  row.usage=null
+  hideUsage=true
+  await expect(readCompletedProductionFiles(host,completed,open)).rejects.toThrow('DATA_VIEW_READ_ROW')
+  hideUsage=false
+  view.filterExpression={field:'id',operator:'eq',value:'F'}
+  await expect.soft(readCompletedProductionFiles(host,completed,open)).rejects.toThrow('CONTENT_PRODUCED_FILE_VIEW_REQUIRED')
+  view.filterExpression=undefined
+  expect.soft(open).toHaveBeenCalledTimes(opened)
   hidden=true
   await expect(readRegisteredFileAnswer(host,'OBS',open)).rejects.toThrow('DATA_VIEW_READ_ROW')
  }finally{ds.destroy()}

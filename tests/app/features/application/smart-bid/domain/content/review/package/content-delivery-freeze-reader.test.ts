@@ -115,7 +115,7 @@ it('preserves unknown on a complete empty original read and requires readable te
   const openOriginal=vi.fn(async()=>({projectId:'P',fileVersionId:'FILE1',bytes:new TextEncoder().encode(text).buffer,
    assertCurrent:()=>{}}))
   const options={positions:[position],maxMemberBytes:128,openOriginal}
-  const memberUse={position,fileVersionId:'FILE1',usage:null}
+  const memberUse:{position:string;fileVersionId:string;usage:string|null}={position,fileVersionId:'FILE1',usage:null}
   const use={allowed:true,selectionHash:hashes.selectionHash,positions:[position],members:[memberUse],assertCurrent:()=>{}}
   await expect(prepareRegisteredDeliveryZipPackage(host,request,{...options,readCurrentUse:async()=>({...use,allowed:false})}))
    .rejects.toThrow('DELIVERY_PACK_CURRENT_USE_REQUIRED')
@@ -136,12 +136,24 @@ it('preserves unknown on a complete empty original read and requires readable te
   expect(latest).toMatchObject({status:'PREPARED',candidate:{selectionHash:hashes.selectionHash,packed:[member]}})
   expect(openOriginal).toHaveBeenCalledTimes(2)
   if(!('candidate' in latest))throw Error('TEST_PACKING_REQUIRED')
+  memberUse.usage='READ_ONLY'
+  expect.soft(latest.candidate.assertCurrent).toThrow('DELIVERY_PACK_MEMBER_USE_REQUIRED')
+  memberUse.usage=null
+  use.allowed=false
+  expect.soft(latest.assertCurrent).toThrow('DELIVERY_PACK_CURRENT_USE_REQUIRED')
+  use.allowed=true
+  memberUse.fileVersionId='OTHER'
+  expect.soft(latest.candidate.assertCurrent).toThrow('DELIVERY_PACK_MEMBER_USE_REQUIRED')
+  memberUse.fileVersionId='FILE1'
   const registered={packageId:pack.id,packingRequestRef:pack.packingRequestRef}
   await expect(verifyRegisteredPackingCandidate(host,registered,{candidate:latest.candidate,openAuthorized}))
    .rejects.toThrow('SUBMISSION_ORIGINAL_PACKAGE_SCOPE')
   pack.packageHash=latest.candidate.packageHash
   const openRegistered=async()=>({...await openAuthorized(),bytes:latest.candidate.bytes})
   const verified=await verifyRegisteredPackingCandidate(host,registered,{candidate:latest.candidate,openAuthorized:openRegistered})
+  use.positions[0]='OTHER'
+  expect.soft(verified.assertCurrent).toThrow('DELIVERY_PACK_CURRENT_USE_REQUIRED')
+  use.positions[0]=position
   expect(verified).toMatchObject({packageId:pack.id,packageHash:pack.packageHash,selectionHash:hashes.selectionHash})
   const candidateMember=latest.candidate.packed[0]
   if(!candidateMember)throw Error('TEST_PACKING_MEMBER_REQUIRED')

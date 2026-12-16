@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-delivery-package-preparation
  * 职责：第49项在获得本次用途和封装范围证明后，从原冻结读回制待核包。
  */
+import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
 import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 
@@ -27,19 +28,25 @@ export async function prepareRegisteredDeliveryZipPackage(host:Host,request:Requ
  const proof=await readCurrentUse(Object.freeze({
   request:Object.freeze({groupScope,requestKey,requestDigest}),selectionId,selectionVersion,selectionHash,positions,
  }))
- const assertCurrent=()=>{original.assertCurrent();proof.assertCurrent()}
- assertCurrent()
- const approved=new Set(proof.positions)
- if(!proof.allowed||proof.selectionHash!==selectionHash||approved.size!==proof.positions.length||
-  positions.length!==approved.size||new Set(positions).size!==positions.length||positions.some(position=>!approved.has(position)))
-  throw Error('DELIVERY_PACK_CURRENT_USE_REQUIRED')
- const currentMembers=new Map(proof.members.map(member=>[member.position,member]))
  const frozenMembers=new Map(record.members.map(member=>[member.position,member]))
- if(currentMembers.size!==positions.length||currentMembers.size!==proof.members.length||positions.some(position=>{
-  const member=currentMembers.get(position),frozen=frozenMembers.get(position)
-  return !member||member.fileVersionId!==frozen?.fileVersionId||
-   member.usage==='READ_ONLY'||(member.usage!==null&&typeof member.usage!=='string')
- }))throw Error('DELIVERY_PACK_MEMBER_USE_REQUIRED')
+ const requested=new Set(positions)
+ // 原件读取、封包完成及登记回查都要复核当前许可和每个位置的用途。
+ const assertCurrent=()=>{
+  original.assertCurrent()
+  proof.assertCurrent()
+  const approved=new Set(proof.positions)
+  if(proof.allowed!==true||proof.selectionHash!==selectionHash||approved.size!==proof.positions.length||
+   positions.length!==approved.size||requested.size!==positions.length||positions.some(position=>!approved.has(position)))
+   throw Error('DELIVERY_PACK_CURRENT_USE_REQUIRED')
+  const currentMembers=new Map(proof.members.map(member=>[member.position,member]))
+  if(currentMembers.size!==positions.length||currentMembers.size!==proof.members.length||positions.some(position=>{
+   const member=currentMembers.get(position),frozen=frozenMembers.get(position)
+   if(!member||!frozen)return true
+   return member.fileVersionId!==frozen.fileVersionId||
+    member.usage==='READ_ONLY'||(member.usage!==null&&!identity(member.usage))
+  }))throw Error('DELIVERY_PACK_MEMBER_USE_REQUIRED')
+ }
+ assertCurrent()
  const candidate=await packFrozenDeliveryZip({record,positions,maxMemberBytes,openOriginal,assertCurrent})
  return Object.freeze({status:'PREPARED' as const,candidate,assertCurrent:candidate.assertCurrent})
 }

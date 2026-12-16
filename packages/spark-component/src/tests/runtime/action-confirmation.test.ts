@@ -1,5 +1,6 @@
 import {expect,it,vi} from 'vitest'
 import {SparkData} from '@spark-appworks/spark-data'
+import {nodeToActionDescriptor} from '../../page/actions/node-to-descriptor'
 import {capturePatchSelection,dispatchSinglePatch} from '../../page/actions/patch-dispatch'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {executeActionDescriptor} from '../../page/actions/action-executor'
@@ -85,3 +86,8 @@ it.each(['missing','removed','replaced','unrelated','stable'])('requires the ori
   if(mode==='stable'||mode==='unrelated')expect(result).toBeUndefined()
   else expect(result).toBe(false)
 })
+
+it.each([{target:'selected'},{target:''},{target:null},{confirmMessage:true},{dataViewKey:' '},{dataViewKey:42}])(
+  'never widens malformed discard settings to the whole inherited view (%j)',props=>{
+    expect(()=>nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',...props}})).toThrow('discard-changes')
+  })

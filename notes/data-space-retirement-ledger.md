@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百零九批（04-03-03，1 批）。** [退出、取消与恢复](plan-tree/04-03-actions.md#验收标准) main 从 9a5c9976d 接续。改前五项无效配置和九项按钮确认用例失败，修复后 verify:cross-layer 22/22、243/243，spark-component 类型及全包 318/318、定向 ESLint 通过。页面阶段 pnpm run verify、pnpm run test:run --maxWorkers=6（886 文件 17186 例）、pnpm run build、pnpm run verify:dist 均退出 0。构建有混合导入提示，页面规则有待审提示。未部署、未验实服、未改分母，双企业正式联验仍依赖第 411 批外部合同。接续 05-01-01 组件能力管理。
+
 **2026-12-16 第七百零八批（04-03-02，1 批）。** [页面入口与交接](plan-tree/04-03-actions.md#验收标准) main 从 012e4526d 接续。修复原目标未登记或失效仍续办，改前包内三例、消费者一例复现。verify:cross-layer 16/16、7/7，spark-component 全包 312/312，动态路由、零代码事件及工单来源 Vitest 283/283，根与包 typecheck、定向 ESLint、verify:arch 通过。未跑全仓测试及实服，未改分母。接续 04-03-03 退出、取消与恢复。
 
 **2026-12-16 第七百零七批（04-03-01，1 批）。** [事件与动作配置](plan-tree/04-03-actions.md#验收标准) main 从 9008aecaa 接续。修复编辑后原行换键仍交付旧结果，补核批量复合键。verify:cross-layer 11/11、196/196，spark-component 全包 307/307，根与包 typecheck、定向 ESLint、verify:arch 通过。未跑全仓测试及实服，未改分母。接续 04-03-02 页面入口与交接。

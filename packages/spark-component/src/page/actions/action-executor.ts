@@ -46,6 +46,7 @@ import {
   extractErrorMessage,
   interpolate,
   createActionNotifier,
+  confirmIfNeeded,
   createDataViewSavePermissionInput,
   isActionDescriptorPermitted,
   isDataViewSavePermitted,
@@ -322,7 +323,15 @@ async function runActionDescriptor(
     if (descriptor.cancelDefault && control) control.cancel = true
     if (next.confirmedLinks && !next.confirmedLinks.get(descriptor)?.()) return false
     if (control) next.control = control
-    if (descriptor.action === 'confirm' && !next.confirmedTargets) {
+    // 按钮内置确认与独立确认共用原草稿范围，避免弹窗期间的新编辑被一并撤销。
+    const discard = descriptor.action === 'discard-changes' ? descriptor : undefined
+    // 脚本或事件直接传入的配置不一定经过按钮翻译器。
+    const discardTarget: unknown = discard?.target
+    if (discardTarget !== undefined && discardTarget !== 'current' && discardTarget !== 'all') {
+      throw Error('discard-changes 撤销范围无效')
+    }
+    const needsConfirmation = descriptor.action === 'confirm' || !!discard?.confirmMessage?.trim()
+    if (needsConfirmation && !next.confirmedTargets) {
       const captured = captureConfirmedTargets(descriptor, ctx, next)
       next.confirmedTargets = captured.targets
       next.confirmedNavigation = captured.navigation
@@ -330,8 +339,12 @@ async function runActionDescriptor(
       next.confirmedHosts = captured.hosts
       next.confirmedLinks = captured.links
     }
-    if (descriptor.action === 'confirm' && !next.confirmedQuery && ctx.getRouteQuery) {
+    if (needsConfirmation && !next.confirmedQuery && ctx.getRouteQuery) {
       next.confirmedQuery = snapshotRouteQuery(ctx)
+    }
+    if (discard && needsConfirmation) {
+      if (!await confirmIfNeeded(ctx, discard, {fallbackMessage:'', fallbackTitle:'取消修改'})) return false
+      if (ctx.isCurrent?.() === false || !next.confirmedLinks?.get(discard)?.()) return false
     }
     // 宿主办理期间同名列表可能重新挂载。返回后只接续原调用声明的刷新。
     const followUp = descriptor.action === 'host-command' ? descriptor.then : undefined
@@ -798,7 +811,7 @@ function captureListRefresh(action: Extract<ActionDescriptor, {action:'refresh'}
 }
 
 /** 首次确认前保存各分支的变更目标。只在实际执行的分支复核，不发起查询或重选当前行。 */
-function captureConfirmedTargets(root: ShowConfirmAction, ctx: ActionExecutionContext, options: ChainOptions) {
+function captureConfirmedTargets(root: ActionDescriptor, ctx: ActionExecutionContext, options: ChainOptions) {
   const saves = new Map<ActionDescriptor, ReturnType<typeof captureSaveAction>>()
   const hosts = new Map<HostCommandAction, ReturnType<typeof captureHostTarget>>()
   const navigation = new Map<NavigateAction, () => DataRow | null>()
@@ -906,6 +919,11 @@ function hostReadFields(refs: ReturnType<typeof hostRowReferences>, keyFields: r
 function captureActionLinks(action: ActionDescriptor) {
   const {action:kind,then} = action
   const matches = () => action.action === kind && action.then === then
+  if (action.action === 'discard-changes') {
+    const {confirmMessage,confirmTitle,confirmType} = action
+    return () => matches() && action.confirmMessage === confirmMessage
+      && action.confirmTitle === confirmTitle && action.confirmType === confirmType
+  }
   if (action.action !== 'confirm') return matches
   const {message,title,confirmType,onConfirm,onCancel} = action
   return (confirmed?: boolean) => matches() && action.message === message && action.title === title

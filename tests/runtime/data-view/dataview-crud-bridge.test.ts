@@ -950,6 +950,53 @@ it('does not submit a disposed form after native validation returns', async () =
 })
 
 describe('confirmed discard targets', () => {
+  it('rejects an invalid runtime discard scope without touching either row',async()=>{
+    const {dataSet,view}=await createDataView({},true)
+    try {
+      view.updateEditingValue(1,'name','first')
+      view.updateEditingValue(2,'name','second')
+      const discard={action:'discard-changes' as const,dataViewKey:'Users@default',target:'current' as const}
+      Object.assign(discard,{target:'selected'})
+      const service=createPageService()
+      await executeActionDescriptor(discard,createActionContext(dataSet,service))
+      expect(view.hasEditingChanges(1)).toBe(true)
+      expect(view.hasEditingChanges(2)).toBe(true)
+      expect(service.showMessage).toHaveBeenCalledWith(expect.stringContaining('撤销范围无效'),'error')
+    }finally{dataSet.destroy()}
+  })
+  it.each(['decline','changed','switch','released','branch','accept','all','more','missing-service'])(
+    'checks the original draft before a button discards changes (%s)',async mode=>{
+      const {dataSet,view}=await createDataView({},true)
+      try {
+        view.setCurrentRow(view.rows[0]!)
+        view.updateEditingValue(1,'name','first')
+        if(mode!=='more')view.updateEditingValue(2,'name','second')
+        const action=nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',
+          dataViewKey:'Users@default',target:['all','more'].includes(mode)?'all':'current',
+          confirmMessage:'放弃修改？',confirmTitle:'取消编辑',then:{action:'show-message',message:'done'}}})
+        if(!action)throw Error('Missing discard descriptor')
+        let live=true
+        const service=createPageService({showConfirm:vi.fn(async()=>{
+          if(mode==='released')live=false
+          if(mode==='switch')view.setCurrentRow(view.rows[1]!)
+          if(mode==='changed')view.updateEditingValue(1,'name','later')
+          if(mode==='more')view.updateEditingValue(2,'name','second')
+          if(mode==='branch')action.then={action:'show-message',message:'replacement'}
+          return mode!=='decline'
+        })})
+        const ctx=createActionContext(dataSet,service)
+        if(mode==='missing-service')ctx.getPageService=()=>null
+        await executeActionDescriptor(action,{...ctx,isCurrent:()=>live})
+        if(mode!=='missing-service')expect(service.showConfirm).toHaveBeenCalledExactlyOnceWith('放弃修改？','取消编辑',{})
+        const accepted=mode==='accept'||mode==='all'
+        expect(view.hasEditingChanges(1)).toBe(!accepted)
+        expect(view.hasEditingChanges(2)).toBe(mode!=='all')
+        if(mode==='changed')expect(view.getEditingRow(1)?.['name']).toBe('later')
+        if(accepted)expect(service.showMessage).toHaveBeenCalledWith('done','info')
+        else expect(service.showMessage).not.toHaveBeenCalledWith('done','info')
+        expect(service.showMessage).not.toHaveBeenCalledWith('replacement','info')
+      }finally{dataSet.destroy()}
+    })
   it.each(['current','all','switch','more','other','rewrite','value','outer','cancel','nested','binding','target'])(
     'preserves drafts after %s', async mode => {
       const {dataSet,view} = await createDataView({},true)

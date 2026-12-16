@@ -23,11 +23,11 @@
 
 ## 验收标准
 
-2026-12-15 第 435 批（05-02-02-01、05-02-02-02，本地验证）。混合许可表单保留可写字段的显式清空，只读及未改字段不随交。[表单校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64-L82)在响应式草稿变化或重新发起校验后使旧结果失效，结束时解除监听。[延迟校验](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1189-L1216)复现同一行改值、改后恢复和后发先返，修复后旧调用均返回 false，稳定草稿及重新校验通过。未验实服。
+2026-12-15 第 435 批（05-02-02-01、05-02-02-02，本地验证）。混合许可表单保留可写字段的显式清空，只读及未改字段不随交。[表单校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64-L82)在响应式草稿变化或重新发起校验后使旧结果失效，结束时解除监听。[延迟校验](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1236-L1263)复现同一行改值、改后恢复和后发先返，修复后旧调用均返回 false，稳定草稿及重新校验通过。未验实服。
 
-2026-12-14 第 342 批（05-02-02-02，本地验证）。[表单规则](../../packages/spark-component/src/components/fields/columnFormRules.ts#L58)按列的 reject 提示首尾空白，normalize 先转换校验副本，再核长度、格式和原查询必填；实际写回仍由 DataView 保存处理。[真实表单](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1262)验证未配置、拒绝及规范化三种输入，错误留原字段且不应用，修正后同一请求仅提交名称与 false 改项及原键、凭据。模拟传输前停止，未验实服。
+2026-12-14 第 342 批（05-02-02-02，本地验证）。[表单规则](../../packages/spark-component/src/components/fields/columnFormRules.ts#L58)按列的 reject 提示首尾空白，normalize 先转换校验副本，再核长度、格式和原查询必填；实际写回仍由 DataView 保存处理。[真实表单](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1309)验证未配置、拒绝及规范化三种输入，错误留原字段且不应用，修正后同一请求仅提交名称与 false 改项及原键、凭据。模拟传输前停止，未验实服。
 
-2026-12-14 第 251 批（05-02-02，本地验证）。[原生表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L77)缺校验器、返回后表单已换、字段仍在校验或已有错误时不应用改项。[验证](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1188)按原查询分别核默认缺载荷、拒绝、带系统键拒绝、可见只读及显式空授权。内嵌 Web 校验器下，清空必填名称显示原字段错误，保留 false 草稿，修正名称后两项进入同一原键请求。测试在模拟传输前停止，不代表实服回读。
+2026-12-14 第 251 批（05-02-02，本地验证）。[原生表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L77)缺校验器、返回后表单已换、字段仍在校验或已有错误时不应用改项。[验证](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1235)按原查询分别核默认缺载荷、拒绝、带系统键拒绝、可见只读及显式空授权。内嵌 Web 校验器下，清空必填名称显示原字段错误，保留 false 草稿，修正名称后两项进入同一原键请求。测试在模拟传输前停止，不代表实服回读。
 
 [四类字段同表验证](05-02-interaction.md#验收标准)覆盖表单显示到保存请求，缺载荷策略及实服回读分别验收。
 

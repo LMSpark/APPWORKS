@@ -263,7 +263,11 @@ function mapBuiltinAction(name: BuiltinActionName, props: Record<string, unknown
     case 'discard-changes': {
       const desc: DiscardChangesAction = { action: 'discard-changes', ...decorator }
       if (dataViewKey) desc.dataViewKey = dataViewKey
-      if (props['target'] === 'current' || props['target'] === 'all') desc.target = props['target']
+      if (props['dataViewKey'] !== undefined && !dataViewKey) throw Error('discard-changes 视图键无效')
+      if (props['confirmMessage'] !== undefined && typeof props['confirmMessage'] !== 'string') throw Error('discard-changes 确认消息无效')
+      const target = props['target']
+      if (target === 'current' || target === 'all') desc.target = target
+      else if (target !== undefined) throw Error('discard-changes 撤销范围无效')
       return withThen(desc, props)
     }
 

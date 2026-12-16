@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-17 第八百八十九批（03-06-03-02，1 批）。** [来源提交策略事实与版本](plan-tree/03-06-03-dimension.md#03-06-03-02) main 从三端一致的 fd76973b55b28bcee16e2f166a5e5a67883db357 接续。改前 26 例中 2 例复现旧表错换、派发后版本竞争未区分。修正后 pnpm exec vitest run tests/runtime/application/dimension tests/app/features/application/application-function-management --maxWorkers=2 --silent 共 11 文件 386 例通过。追加并发选版后 pnpm exec vitest run tests/runtime/application/dimension/dimension-source-commit-policy-editor.test.ts --silent 27 例通过。改前后 pnpm run typecheck、定向 ESLint、verify:arch、verify:file-size、verify:page-thin 退出 0。未改分母，未跑全仓或实服。接续 03-06-04 业务编号定义、正式领号及删除依赖。
+
 **2026-12-17 第八百八十八批（03-06-03-02，1 批）。** [来源绑定台账范围及回读](plan-tree/03-06-03-dimension.md#03-06-03-02) main 从三端一致的 036a4f953b8dcd540e439df03d68d859a42511c6 接续。改前两例复现错误放行，45 例通过。修正后 pnpm exec vitest run tests/runtime/application/dimension tests/app/features/application/application-function-management --maxWorkers=2 --silent 共 11 文件 383 例 通过。改前后 pnpm run typecheck、定向 ESLint、verify:arch、verify:file-size、verify:page-thin 退出 0。未改分母，未跑全仓或实服。接续 03-06-03-02 提交策略事实表与版本。
 
 **2026-12-17 第八百八十七批（03-06-03-01、03-06-03-02，1 批）。** [维度规则账套及启用重试](plan-tree/03-06-03-dimension.md#03-06-03-02) main 从三端一致的 02f163e6ebc5e10495347c021ec066d0df2d2ada 接续。改前十例中九例复现错账套或过期条件仍写入。首轮修正后发现撤回新增条件再补录误拒绝，补验又发现等待中取消仍准备新批次。修正后维度 7 文件 193 例通过。改前后根类型、定向 ESLint、架构、文件大小及页面薄层通过。未改分母，未跑全仓或实服。接续 03-06-03-02 来源绑定的台账查询范围与迟到结果。

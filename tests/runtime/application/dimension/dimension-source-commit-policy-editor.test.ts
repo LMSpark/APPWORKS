@@ -3,6 +3,7 @@ import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import type {DimensionSourceSavedBinding} from '@/platform-adapters/resources/structured-config/dimension-source/binding-editor'
 import {DimensionSourceCommitPolicyEditor} from '@/platform-adapters/resources/structured-config/dimension-source/commit-policy-editor'
+import {viewKey} from '@/platform-adapters/resources/structured-config/dimension-source/view-support'
 import {catalogField, createDimensionSourceRuntime} from './dimension.fixture'
 
 type FormalModel = Awaited<ReturnType<DataSpaceDesignApi['readModels']>>[number]
@@ -229,6 +230,81 @@ describe('维度来源提交协议草稿编辑 owner', () => {
     await expect(voucher.editor.load()).rejects.toThrow('来源提交只允许 business-result 来源绑定')
     const drift = await open([], {...bindingRow, binding_version: 3})
     await expect(drift.editor.load()).rejects.toThrow('来源提交请求绑定版本与正式绑定不一致')
+  })
+
+  it('keeps the selected facts until a complete replacement has been checked', async () => {
+    const policy = {id: 'P1', binding_id: 'B1', status: 0, protocol_version: 1, binding_version: 2, policy_version: 1, field_count: 1}
+    const f = await open([policy, {...policy, id: 'P2', policy_version: 2, field_count: 2}])
+    const fact = {id: 'F1', policy_id: 'P1', field_id: 'amount', source_field: 'amount', source_path: '', value_type: 'number', required_flag: true}
+    const rows = f.http.records['Bil_Dimension_Source_Commit_Field'] = [fact, {...fact, id: 'F2', policy_id: 'P2'}]
+    await f.editor.load()
+    await f.editor.selectVersion('P1')
+    const first = f.editor.fields
+    const prove = first.captureReadResult()
+    await expect(f.editor.selectVersion('P2')).rejects.toThrow('field_count')
+    expect(f.editor.fields).toBe(first)
+    expect(first.queryContext).toEqual({policyId: 'P1'})
+    expect(first.rows.map(row => row['id'])).toEqual(['F1'])
+    prove()
+    rows.push({...fact, id: 'F3', policy_id: 'P2', field_id: 'other'})
+    await f.editor.selectVersion('P2')
+    const second = f.editor.fields
+    expect(second.rows.map(row => row['id']).sort()).toEqual(['F2', 'F3'])
+    expect(f.dataSet.getView(second.tableName, second.viewId)).toBe(second)
+    expect(first.destroyed).toBe(true)
+    f.editor.discard()
+    expect(second.destroyed).toBe(true)
+  })
+
+  it.each(['preflight', 'dispatch'] as const)('distinguishes a newer policy arriving at %s', async timing => {
+    const f = await open()
+    await f.editor.load()
+    fillDraft(f)
+    await amountFact(f)
+    const policyId = f.editor.draftId
+    const publish = () => f.http.records['Bil_Dimension_Source_Commit_Policy']!.push({
+      id: 'P2', binding_id: 'B1', status: 0, protocol_version: 1, binding_version: 2, policy_version: 2, field_count: 1})
+    if (timing === 'preflight') {
+      publish()
+      await expect(f.editor.saveDraft()).rejects.toThrow('必须大于当前正式版本')
+      expect(f.http.saves).toHaveLength(0)
+      return
+    }
+    const dispatch = vi.fn(async () => {publish()})
+    f.http.beforeSave = dispatch
+    await expect(f.editor.saveDraft()).resolves.toEqual({policyId, savedVersion: 1, newerVersion: 2})
+    expect(f.editor.fields.rows.map(row => row['policy_id'])).toEqual([policyId])
+    expect(f.editor.needsReadback).toBe(false)
+    await f.editor.startNextDraft()
+    expect(Number(f.editor.draft.getEditingRow(f.editor.draftId!)?.['policy_version'])).toBe(3)
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the runtime bound to the last selection after an earlier response arrives', async () => {
+    const policy = {id: 'P1', binding_id: 'B1', status: 0, protocol_version: 1, binding_version: 2, policy_version: 1, field_count: 1}
+    const f = await open([policy, {...policy, id: 'P2', policy_version: 2}])
+    const fact = {id: 'F1', policy_id: 'P1', field_id: 'amount', source_field: 'amount', source_path: '', value_type: 'number', required_flag: true}
+    f.http.records['Bil_Dimension_Source_Commit_Field'] = [fact, {...fact, id: 'F2', policy_id: 'P2'}]
+    await f.editor.load()
+    let resume: () => void = () => undefined
+    const waiting = new Promise<void>(resolve => {resume = resolve})
+    const started = vi.fn()
+    f.http.beforeDefinitionRead = async name => {
+      if (name !== 'Bil_Dimension_Source_Commit_Field') return
+      delete f.http.beforeDefinitionRead
+      started()
+      await waiting
+    }
+    const earlier = f.editor.selectVersion('P1')
+    try {
+      await vi.waitFor(() => expect(started).toHaveBeenCalledOnce())
+      await f.editor.selectVersion('P2')
+    } finally {resume()}
+    await expect(earlier).rejects.toThrow('选择已变化')
+    const key = viewKey(f.editor.fields)
+    expect(f.runtime.resolveView(key)?.rows.map(row => row['policy_id'])).toEqual(['P2'])
+    f.editor.discard()
+    expect(f.runtime.resolveView(key)).toBeUndefined()
   })
 
   it('shows a saved version only when its facts match field_count', async () => {

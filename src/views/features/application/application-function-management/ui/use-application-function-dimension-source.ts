@@ -535,7 +535,13 @@ export function useApplicationFunctionDimensionSource(input: ApplicationFunction
   const addFact = () => withCommit(current => current.addFact())
   const removeFact = (row: Readonly<DataRow>) => withCommit(current => current.removeFact(rowId(current.facts, row, '来源事实草稿行')))
   const saveCommitDraft = () => withCommit(async current => {
-    selectedPolicyId.value = await current.saveDraft()
+    const result = await current.saveDraft()
+    if (typeof result !== 'string') {
+      selectedPolicyId.value = result.policyId
+      commitError.value = `草稿版本 ${result.savedVersion} 已保存，回读时已有更新版本 ${result.newerVersion}。当前仅展示原草稿事实，请核对版本冲突及实际采用情况。`
+      return
+    }
+    selectedPolicyId.value = result
     commitNotice.value = '来源提交协议草稿已保存并回读确认'
   })
 

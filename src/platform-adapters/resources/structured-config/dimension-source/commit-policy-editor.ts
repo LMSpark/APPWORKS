@@ -20,7 +20,8 @@ const POLICY_KINDS: Readonly<Partial<Record<string, FieldKind>>> = {status: 'int
   binding_version: 'integer', policy_version: 'integer', field_count: 'integer'}
 const FACT_KINDS: Readonly<Partial<Record<string, FieldKind>>> = {required_flag: 'bit'}
 const FACT_COMPARISONS = {source_path: samePath}
-type PendingPolicy = Readonly<{targets: readonly DimensionSourceSaveTarget[]; verify: () => Promise<void>}>
+type SavedPolicy = string | Readonly<{policyId: string; savedVersion: number; newerVersion: number}>
+type PendingPolicy = Readonly<{targets: readonly DimensionSourceSaveTarget[]; verify: () => Promise<SavedPolicy>}>
 
 const META_FIELDS = ['source_meta_name', 'root_meta_name', 'intent_meta_name', 'successor_meta_name', 'fact_meta_name', 'head_meta_name'] as const
 const ENTITY_COLUMNS = {
@@ -147,7 +148,10 @@ export class DimensionSourceCommitPolicyEditor {
   /** 绑定的来源提交协议版本 DataView（byBinding，只读列表）。 */
   readonly policies: DataView
   /** 选中已有版本的事实字段 DataView（byPolicy，只读）。 */
-  readonly fields: DataView
+  get fields(): DataView { return this.#selectedFields ?? this.#byPolicy }
+  readonly #byPolicy: DataView
+  #selectedFields: DataView | undefined
+  #selection = 0
   /** 新版本草稿所在的协议视图（draftByBinding）；草稿是其待新增行。 */
   readonly draft: DataView
   /** 新版本来源事实所在的字段视图（draftByPolicy）；事实是其待新增行。 */
@@ -168,7 +172,7 @@ export class DimensionSourceCommitPolicyEditor {
     this.#input = input
     const {dataSet} = input
     this.policies = requireView(dataSet, POLICY_TABLE, 'byBinding')
-    this.fields = requireView(dataSet, FIELD_TABLE, 'byPolicy')
+    this.#byPolicy = requireView(dataSet, FIELD_TABLE, 'byPolicy')
     this.draft = requireView(dataSet, POLICY_TABLE, 'draftByBinding')
     this.facts = requireView(dataSet, FIELD_TABLE, 'draftByPolicy')
     this.#bindingById = requireView(dataSet, 'Bil_Dimension_Source_Binding', 'byId')
@@ -222,23 +226,39 @@ export class DimensionSourceCommitPolicyEditor {
     if (this.unknown || this.needsReadback || this.partlySaved) throw Error('请先核对本次来源提交协议')
     const policy = this.policies.rows.find(row => this.policies.getPkKey(row) === policyId)
     if (!policy) throw new Error(`来源提交协议版本不存在：${String(policyId)}`)
-    const provePolicy = this.policies.captureReadRow(policy, ['id', 'binding_id', 'field_count'])
-    this.fields.queryContext = {policyId: String(policyId)}
-    const prove = await readCompleteSourceView(this.fields, this.#input.target.assertCurrent)
-    provePolicy()
-    prove()
-    this.#inspectFacts(policy)
+    const provePolicy = this.policies.captureReadRow(policy, ['id', 'binding_id', 'policy_version', 'field_count'])
+    const selection = ++this.#selection
+    const candidate = this.#byPolicy.createQueryView(`policyFacts_${crypto.randomUUID()}`)
+    try {
+      candidate.queryContext = {policyId: String(policyId)}
+      const prove = await readCompleteSourceView(candidate, this.#input.target.assertCurrent)
+      provePolicy()
+      prove()
+      if (selection !== this.#selection) throw Error('来源提交协议选择已变化')
+      this.#inspectFacts(policy, candidate)
+      this.#releaseSelection()
+      this.#selectedFields = candidate
+    } finally {
+      if (this.#selectedFields !== candidate) candidate.dataTable?.destroyView(candidate.viewId)
+    }
   }
 
-  #inspectFacts(policy: DataRow): Map<Id, DataRow> {
+  #releaseSelection(): void {
+    this.#selection++
+    const previous = this.#selectedFields
+    this.#selectedFields = undefined
+    if (previous) previous.dataTable?.destroyView(previous.viewId)
+  }
+
+  #inspectFacts(policy: DataRow, fields: DataView): Map<Id, DataRow> {
     const policyId = this.policies.getPkKey(policy)
     this.policies.captureReadRow(policy, ['id', 'binding_id', 'field_count'])()
     const count = positiveInteger(policy['field_count'], '来源提交完整字段数')
-    if (this.fields.rows.length !== count) throw Error(`来源提交字段集合与 field_count 不一致：${this.fields.rows.length} / ${count}`)
+    if (fields.rows.length !== count) throw Error(`来源提交字段集合与 field_count 不一致：${fields.rows.length} / ${count}`)
     const facts = new Map<Id, DataRow>(), keys = new Set<string>()
-    for (const row of this.fields.rows) {
-      this.fields.captureReadRow(row, ['id', 'policy_id', 'field_id', 'source_field', 'source_path', 'value_type', 'required_flag'])()
-      const id = this.fields.getPkKey(row), key = text(row['field_id'])
+    for (const row of fields.rows) {
+      fields.captureReadRow(row, ['id', 'policy_id', 'field_id', 'source_field', 'source_path', 'value_type', 'required_flag'])()
+      const id = fields.getPkKey(row), key = text(row['field_id'])
       if (id === undefined || row['id'] !== id || row['policy_id'] !== policyId || !key || facts.has(id) || keys.has(key)) {
         throw Error('回读的来源提交事实字段身份、归属或字段标识不唯一')
       }
@@ -292,9 +312,10 @@ export class DimensionSourceCommitPolicyEditor {
   }
 
   /** 一次提交原协议行和事实行，确认后由已有版本与事实视图消费。 */
-  async saveDraft(): Promise<string> {
+  async saveDraft(): Promise<SavedPolicy> {
     const {dataSet, target} = this.#input
     const draftId = this.#requireDraft(true)
+    let result: SavedPolicy
     if (this.partlySaved && !this.unknown) throw Error('来源提交协议部分已保存，请核对本次记录')
     if (!this.#readbackPending) {
       if (!this.unknown) {
@@ -319,7 +340,7 @@ export class DimensionSourceCommitPolicyEditor {
     }
     try {
       if (!this.#pending) throw Error('缺少原来源提交协议的提交证明')
-      await this.#pending.verify()
+      result = await this.#pending.verify()
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : String(cause)
       throw Error(`来源提交协议已保存，原协议和事实回读待确认：${message}`, {cause})
@@ -327,32 +348,36 @@ export class DimensionSourceCommitPolicyEditor {
     this.#readbackPending = false
     this.#pending = undefined
     this.#draftId = undefined
-    return draftId
+    return result
   }
 
-  #captureReadback(id: string, factIds: readonly Id[]): () => Promise<void> {
+  #captureReadback(id: string, factIds: readonly Id[]): () => Promise<SavedPolicy> {
     const policy = captureSourceRow(this.draft, id)
     const facts = factIds.map(factId => captureSourceRow(this.facts, factId))
-    this.fields.queryContext = {policyId: id}
-    const assertPolicies = captureSourceReadScope(this.policies), assertFields = captureSourceReadScope(this.fields)
+    this.#releaseSelection()
+    const fields = this.#byPolicy
+    fields.queryContext = {policyId: id}
+    const assertPolicies = captureSourceReadScope(this.policies), assertFields = captureSourceReadScope(fields)
     const {assertCurrent} = this.#input.target
     return async () => {
       await this.#verifyBinding()
       const provePolicies = await readCompleteSourceView(this.policies, () => {assertCurrent(); assertPolicies()})
-      const proveFields = await readCompleteSourceView(this.fields, () => {assertCurrent(); assertFields()})
+      const proveFields = await readCompleteSourceView(fields, () => {assertCurrent(); assertFields()})
       provePolicies()
       proveFields()
       this.#inspectPolicies()
       const row = this.policies.rows.find(item => this.policies.getPkKey(item) === id)
       if (!row) throw Error('未能读回原来源提交协议版本')
       assertSourceRow({view: this.policies, row, expected: policy, kinds: POLICY_KINDS})
-      const readFacts = this.#inspectFacts(row)
+      const readFacts = this.#inspectFacts(row, fields)
       if (readFacts.size !== facts.length) throw Error('原来源提交协议事实字段集合不完整')
       for (const fact of facts) {
         const read = readFacts.get(fact.id)
         if (!read) throw Error('未能读回原来源提交事实字段')
-        assertSourceRow({view: this.fields, row: read, expected: fact, kinds: FACT_KINDS, compare: FACT_COMPARISONS})
+        assertSourceRow({view: fields, row: read, expected: fact, kinds: FACT_KINDS, compare: FACT_COMPARISONS})
       }
+      const savedVersion = positiveInteger(row['policy_version'], '来源提交配置版本')
+      return savedVersion < this.#latestVersion ? {policyId: id, savedVersion, newerVersion: this.#latestVersion} : id
     }
   }
 
@@ -360,6 +385,7 @@ export class DimensionSourceCommitPolicyEditor {
   discard(): void {
     if (this.unknown || this.partlySaved) throw Error('来源提交协议还有原提交待核对')
     if (this.needsReadback) throw Error('原协议和事实回读待确认')
+    this.#releaseSelection()
     const facts = this.factIds()
     if (facts.length) this.facts.discardPendingChanges([...facts])
     if (this.#draftId !== undefined) this.draft.discardPendingChanges([this.#draftId])

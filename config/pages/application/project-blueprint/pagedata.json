@@ -176,7 +176,7 @@
       "views": {
         "default": {"autoLoad": false},
         "navHostResources": {"autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 1000, "valueField": "MetaName", "labelField": "Name", "filterExpression": {"field": "dataSetId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "dataSetId"}}, "queryConfig": {"allPages": true, "fields": ["rowid", "dataSetId", "Name", "MetaName", "Type"]}},
-        "navHostResource": {"autoLoad": false, "autoCurrentFirst": true, "autoSelectFirst": false, "pageSize": 2, "valueField": "rowid", "labelField": "Name", "queryConfig": {"maxRows": 2, "fields": ["rowid", "dataSetId", "Name", "MetaName", "Type"]}},
+        "navHostResource": {"autoLoad": false, "autoCurrentFirst": true, "autoSelectFirst": false, "pageSize": 2, "valueField": "rowid", "labelField": "Name", "queryConfig": {"allPages": true, "maxRows": 1, "fields": ["rowid", "dataSetId", "Name", "MetaName", "Type"]}},
         "dimensionSourceModels": {"autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 1000, "valueField": "rowid", "labelField": "Name", "filterExpression": {"field": "dataSetId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "dataSetId"}}, "queryConfig": {"allPages": true, "fields": ["rowid", "dataSetId", "Name", "MetaName", "Type"]}},
         "dimensionSourceModelNames": {"autoLoad": false, "autoCurrentFirst": false, "autoSelectFirst": false, "pageSize": 1000, "valueField": "Name", "labelField": "Name", "filterExpression": {"field": "dataSetId", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "dataSetId"}}, "queryConfig": {"allPages": true, "fields": ["rowid", "dataSetId", "Name", "MetaName", "Type"]}}
       }

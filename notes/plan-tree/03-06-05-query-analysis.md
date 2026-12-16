@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+第 892 批（03-06-05-01，蓝图导航宿主）。[原空间和模型名查询](../../config/pages/application/project-blueprint/pagedata.json#L179)按完整集合校验，最多一行。仅[唯一模型](../../tests/runtime/application/project-blueprint/navigation-host-fields.test.ts#L57)供文本、值与父字段取候选。[同名换序和跨页](../../tests/runtime/application/project-blueprint/navigation-host-fields.test.ts#L97)、[缺少总数](../../tests/runtime/application/project-blueprint/navigation-host-fields.test.ts#L84)或[仅其他空间有同名模型](../../tests/runtime/application/project-blueprint/navigation-host-fields.test.ts#L90)均无字段请求。[已载后重查冲突](../../tests/runtime/application/project-blueprint/navigation-host-fields.test.ts#L64)保留原映射，恢复唯一后可重验。沿用当前行指针且不自动选中。通用首项策略仍待产品与架构确认，未签收正式服务结果。
+
 2026-12-14 第 234 批（03-06-05-01，本地验证）。[选项回填](../../packages/spark-data/src/strategies/cascade/option-fill-runtime.ts#L68)逐字段复核目标及原候选来源。第一项通知触发切域时保留已写字段，停止后续回填。[字段级联](../../packages/spark-data/src/strategies/cascade/field-cascade-runtime.ts#L205)在取候选、处理返回、发布及缓存重读时核对原绑定。[跨空间反例](../../packages/spark-data/src/tests/crud/save-rules/save-rule-validation.test.ts#L343)分别使来源或目标失效，保留用户草稿。[表单消费](../../tests/runtime/data-space/metadata/chain/data-space-chain.main.test.ts#L889)验证正常保存、回读、失效后拒绝旧候选及再次刷新零派发。
 
 对同一逻辑查询改变筛选并乱序返回。跨页汇总按服务授权口径独立核对。

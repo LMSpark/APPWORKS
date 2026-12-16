@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-17 第八百九十二批（03-06-05-01，1 批）。** [蓝图导航宿主字段级联](plan-tree/03-06-05-query-analysis.md#03-06-05-01) main 从三端一致的 44b5841c8b01c66fa2a54fd2edf03e96fe7f3477 接续。补齐夹具场景与字段说明后改前 5 例中 4 例复现错误取候选。增加跨空间对照后修正夹具按首行构造冲突的误差。定版 pnpm exec vitest run tests/runtime/application/project-blueprint tests/app/features/application/application-function-management tests/runtime/application/dimension --maxWorkers=2 --silent 共 13 文件 398 例通过。verify:pages-config 和 verify:page-design（19 文件 832 例）、改前后 pnpm run typecheck、定向 ESLint、verify:arch、verify:file-size 退出 0。未改分母，未跑全仓或实服。接续 03-06-05-01 Excel 父节点字段级联与空选择。
+
 **2026-12-17 第八百九十一批（03-06-04-02，1 批）。** [编码删除确认](plan-tree/03-06-04-identifiers.md#03-06-04-02) main 从三端一致的 451fd3bbdb20e07557fdfc076611daa936d12b26 接续。改前 86 例中 3 例复现同键刷新或撤选后旧确认仍暂存，暂存后切域两例已有拦截。修正数组类型写法并限制无确认时仅可撤销新增后，pnpm exec vitest run tests/runtime/page/structured-config/data-code --maxWorkers=2 --silent 共 17 文件 203 例通过。改前后 pnpm run typecheck、定版定向 ESLint、verify:arch、verify:file-size、verify:page-thin 退出 0。未改分母，未跑全仓或实服。接续 03-06-05-01 查询、级联与汇总。
 
 **2026-12-17 第八百九十批（03-06-04-01，1 批）。** [正式领号的传输前复核](plan-tree/03-06-04-identifiers.md#03-06-04-01) main 从三端一致的 1b997c69805167c01a9ebccee699b78059c75e38 接续。改前 37 例中 5 例复现零派发误判或失效后仍发。首修 256 例通过，ESLint 两处控制流判断待修。统一检查并补两对象验证后 pnpm exec vitest run src/platform-adapters/api/platform/resources/structured-config/data-code/tests tests/runtime/page/structured-config/catalog/excel tests/runtime/page/structured-config/data-code --maxWorkers=2 --silent 共 21 文件 257 例通过。改前后 pnpm run typecheck、定版定向 ESLint、verify:arch、verify:file-size、verify:page-thin 退出 0。未改分母，未跑全仓或实服。接续 03-06-04-02 规则子项与整方案删除依赖。

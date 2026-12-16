@@ -34,14 +34,14 @@ export type NativePageRuntimeBinder = Readonly<{
 
 function identityKey(input: NativePageRuntimeIdentity, call?: PageRuntime['call']): string {
   return JSON.stringify([
-    input.tool?.pageId ?? input.pageId ?? null,
+    input.pageId,
     [...input.scenarioIds],
     input.mainScenarioId ?? null,
     input.deferredScenarioIds ? [...input.deferredScenarioIds] : null,
     input.targetId ?? null,
     input.scenarioInputs ?? null,
     call?.pageInputs ?? null, call?.viewInputs ?? null,
-    input.source ?? (input.resolveSource ? 'resolved-source' : null),
+    input.source ?? null,
   ])
 }
 
@@ -82,9 +82,10 @@ export class NativePageRuntimeSession {
       : new PageRuntime({...options, pageId: pageId ?? ''})
     // 实参先由 PageRuntime 校验并冻结，非法覆盖不能借已有实例跳过校验。
     const checked = input.nodeInputs === undefined ? undefined : create()
-    const key = identityKey(input, checked?.call)
+    // 只有来源固定的原生页可留下复用键，避免同名工具被下一次原生调用接收。
+    const key = tool === undefined && input.resolveSource === undefined ? identityKey(input, checked?.call) : undefined
     const current = this.#runtime
-    if (tool === undefined && input.resolveSource === undefined && current
+    if (key !== undefined && current
       && !current.destroyed && this.#key === key) {
       checked?.dispose()
       return current

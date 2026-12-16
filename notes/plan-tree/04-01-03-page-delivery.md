@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 695 批（04-01-03-01，本地跨层验证）。[会话复用](../../packages/spark-app/src/router/native-page-runtime-session.ts#L85)仅给无需动态解析来源的原生页保留复用键。即使页面、目标、场景和输入完全相同，[配置工具切原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L120)仍须释放原实例，原生页不可取得旧工具，后续同身份原生调用可复用。[标书编制宿主](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L568)核原数据集销毁，另用新数据集查询项目和个人草稿，重复打开不重复装配，两侧零保存。服务端发布、企业采用及真实办理仍按各自来源验收。
+
 2026-12-15 第 411 批（04-01-03-03，正式联验 blocked）。现行 src、config 与服务合同未定位工单 X 的正式查询、Vue 分派登记和双企业绑定。已核[原生输入交接](04-02-01-runtime-inputs.md#验收标准)，仅有参数与本地首读证据。由[工单业务负责人](03-05-04-work-order.md#业务样本的实施边界)提供 X、两页适用版本与两家企业启用依据，服务方提供原资源、模型、范围、绑定版本、正式键与原次回执合同。恢复时核配置页触发行与分派页独立查询，B 持 A 引用查询前拒绝，A 只读零派发，B 一次办理按原键回读，核返回原调用和接单人独立接收。
 
 供给核对见[页面设计与形式选择](04-01-design.md#04-01-01)（[定义发布](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-04) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)），接收复验见[页面入口与交接](04-03-actions.md#04-03-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p06)分别留证。

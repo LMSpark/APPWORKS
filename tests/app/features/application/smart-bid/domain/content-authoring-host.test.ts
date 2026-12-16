@@ -564,3 +564,21 @@ it('requires an authenticated enterprise before loading the draft',async()=>{
  await expect(new ContentAuthoringHost().open(target)).rejects.toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_REQUIRED')
  expect(load).not.toHaveBeenCalled()
 })
+
+it('同一编制目标从配置工具切到原生页时重新装配并独立查询',async()=>{
+ const first=fixture(),second=fixture(),host=new ContentAuthoringHost()
+ const tool=new PageTool({pageId:target.pageId})
+ tool.markLoaded()
+ try{
+  const original=await host.open(target,tool)
+  const native=await host.open(target)
+  expect(original.runtime.destroyed).toBe(true)
+  expect(first.ds.destroyed).toBe(true)
+  expect(native.runtime.getDataSet(target.scenarioId)).toBe(second.ds)
+  expect(second.queries).toHaveBeenCalledTimes(2)
+  expect(await host.open(target)).toBe(native)
+  expect(load).toHaveBeenCalledTimes(2)
+  expect(first.save).not.toHaveBeenCalled()
+  expect(second.save).not.toHaveBeenCalled()
+ }finally{host.close()}
+})

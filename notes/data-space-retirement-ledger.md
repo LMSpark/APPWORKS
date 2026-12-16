@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百九十五批（04-01-03-01，1 批）。** [同名页面切换](plan-tree/04-01-03-page-delivery.md#验收标准) main 从 30da14e4c 接续。改前包与宿主各失败一例。修正后 verify:cross-layer 7/7、33/33，spark-app 全包 109 例，预览、分阶段设计与发布装载联跑 90 例通过。根及包类型、定向 ESLint、verify:arch 通过。未跑全仓及实服，未改分母。接续 04-01-03-02 装载两类页面。
+
 **2026-12-16 第六百九十四批（04-01-02，1 批）。** [预览装配释放](plan-tree/04-01-design.md#验收标准) main 从 d5f2f115f 接续。改前反例未释放，修正后预览 25 例通过，tests/app/dev 和 page-runtime-publication-generation 联跑 19 文件 791 例通过，类型、定向 ESLint、page-thin 通过。未跑全仓及实服，未改分母。接续 04-01-03-01 页面装载合同。
 
 **2026-12-16 第六百九十三批（04-01-01，1 批）。** [Vue 构建依赖](plan-tree/04-01-design.md#验收标准) main 从 42b3ad1c5 接续。改前类型通过，加入新资源后旧校验失败 10 例，修正后定向 12 例及 tests/scripts 19 文件 156 例通过。pnpm run build、pnpm run verify:dist 通过，另核成品。未跑全仓及实服，未改分母。接续 04-01-02 预览与发布。

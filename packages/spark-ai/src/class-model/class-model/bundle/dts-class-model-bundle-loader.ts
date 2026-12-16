@@ -66,9 +66,9 @@ export class DtsClassModelBundleLoader {
   private readonly shardModels = new WeakMap<DtsTypeDeclarationModel, DtsFileProjectionDocument['models']>()
   private readonly loadedFilePaths = new Set<string>()
   private readonly fetchJson: (url: string) => Promise<unknown>
-
-    /** 创建 Dts Class Model Bundle Loader 实例。 */
-public constructor(private readonly options: DtsClassModelBundleLoaderOptions) {
+  private readonly manifestUrl: string
+  public constructor(options: DtsClassModelBundleLoaderOptions) {
+    this.manifestUrl = options.manifestUrl
     this.fetchJson = options.fetchJson ?? defaultFetchJson
   }
 
@@ -138,7 +138,7 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     if (entry === undefined) {
       throw new Error(`DTS class-model bundle has no sourcePath "${sourcePath}".`)
     }
-    const projection = await this.loadFile(resolveDtsBundleRelativeUrl(this.options.manifestUrl, entry.file))
+    const projection = await this.loadFile(resolveDtsBundleRelativeUrl(this.manifestUrl, entry.file))
     this.assertCurrent(generation)
     if (projection.sourcePath !== sourcePath) throw new Error(`DTS shard sourcePath mismatch for ${sourcePath}`)
     this.loadedFilePaths.add(sourcePath)
@@ -223,7 +223,7 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
   }
 
   private async loadManifest(): Promise<DtsClassModelBundleManifest> {
-    this.manifestPromise ??= this.fetchJson(this.options.manifestUrl).then(readDtsClassModelBundleManifest)
+    this.manifestPromise ??= this.fetchJson(this.manifestUrl).then(readDtsClassModelBundleManifest)
     const pending = this.manifestPromise
     try {
       const manifest = await pending

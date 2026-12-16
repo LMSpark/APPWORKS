@@ -13,5 +13,11 @@ export function dtsSourcePathToBundleRelativeJson(sourcePath: string): string {
 }
 
 export function resolveDtsBundleRelativeUrl(manifestUrl: string, relativePath: string): string {
-  return new URL(relativePath.replace(/\\/g, '/'), new URL(manifestUrl)).href
+  // 版本由清单所在目录标识。先解析相对路径，再核对浏览器实际请求的目录。
+  const directory = new URL('.', manifestUrl)
+  const shard = new URL(relativePath.replace(/\\/g, '/'), directory)
+  if (!shard.href.startsWith(directory.href) || shard.pathname === directory.pathname) {
+    throw new Error('DTS shard must stay in the manifest directory')
+  }
+  return shard.href
 }

@@ -370,7 +370,7 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
-  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry', 'browser-cache'])('isolates refreshed component consumers across %s', async mode => {
+  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry', 'version-directory', 'browser-cache'])('isolates refreshed component consumers across %s', async mode => {
     const tempRoot = resolve(tmpdir(), `spark-component-refresh-${String(process.pid)}-${mode}`)
     const path = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts')
     const build = (version: string) => {
@@ -388,6 +388,32 @@ describe('readDtsClassModelBundleJson', () => {
     try {
       const old = build('previous')
       const current = build('current')
+      if (mode === 'version-directory') {
+        const manifestUrl = 'https://example.test/catalog/current/manifest.json?check=1'
+        const entry = current.manifest.classIndex['RTextProps']
+        if (!entry) throw Error('missing field')
+        const file = `../previous/${entry.file}`
+        const mixed = {...current.manifest,
+          classIndex:{RTextProps:{...entry, file}},
+          files:{[entry.sourcePath]:{...current.manifest.files[entry.sourcePath], file}}}
+        const requests: string[] = []
+        let published: unknown = mixed
+        const options = {manifestUrl, fetchJson: async (url: string) => {
+          requests.push(url)
+          if (url === manifestUrl) return published
+          return url.includes('/previous/') ? old.shard : current.shard
+        }}
+        const loader = new DtsClassModelBundleLoader(options)
+        await expect(loader.ensureClassName('RTextProps')).rejects.toThrow(/directory/i)
+        expect(requests).toEqual([manifestUrl])
+        published = current.manifest
+        options.manifestUrl = 'https://example.test/catalog/previous/manifest.json'
+        expect(loader.buildLoadedSurface().models).toEqual({})
+        await loader.reload()
+        expect((await loader.ensureClassName('RTextProps')).jsdoc).toContain('current')
+        expect(requests).toEqual([manifestUrl, manifestUrl, new URL(entry.file, manifestUrl).href])
+        return
+      }
       if (mode === 'browser-cache') {
         const manifestUrl = 'https://example.test/catalog/manifest.json'
         const worker = createClassModelKnowledgeWorkerApi()

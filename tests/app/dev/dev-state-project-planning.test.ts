@@ -277,6 +277,7 @@ describe('项目策划附件与人工采纳', () => {
         project.addRootModule(() => 'manual-module')
         await state.runProjectPlanningDocumentImportAi()
         expect(state.planningFeedback.value?.text).toContain('蓝图版本已变化')
+        expect(state.planningFeedback.value?.requiresReopen).toBe(true)
         expect(runner).not.toHaveBeenCalled()
         expect(project.findNodeById('manual-module')).toBeTruthy()
         state.closeProjectPlanningDocumentImportDialog()
@@ -330,6 +331,13 @@ describe('项目策划附件与人工采纳', () => {
         expect(state.aiToolApprovalPending.value).toHaveLength(0)
       }
       expect(runner).toHaveBeenCalledTimes(mode === 'attachmentBefore' || mode === 'unbound' || mode === 'pageBusy' || mode === 'requirementChanged' ? 0 : 1)
+      if (['unbound','requirementChanged','attachmentBefore','attachmentPending','treeChanged','unsavedAfterChange'].includes(mode)) {
+        expect(state.planningFeedback.value?.requiresReopen).toBe(true)
+        const attempts = runner.mock.calls.length
+        state.projectPlanningAttachmentRef.value = 'original.docx'
+        await state.runProjectPlanningDocumentImportAi()
+        expect(runner).toHaveBeenCalledTimes(attempts)
+      }
       if (mode === 'requirementChanged') {
         expect(project.readProjectPlanningInput().requirement).toBe('改为派单后复核')
         expect(state.statusMessages.value.some(message => message.text.includes('重新确认'))).toBe(true)

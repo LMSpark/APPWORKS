@@ -489,8 +489,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
   const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'> & {requiresReopen?: boolean}>()
-  function reportPlanning(text: string, type: StatusMessage['type']): void {
-    planningFeedback.value = { text, type, ...(type === 'warning' && !matchesOpenedPlan ? {requiresReopen:true} : {}) }
+  function reportPlanning(text: string, type: StatusMessage['type'], invalidate = false): void {
+    if (invalidate) matchesOpenedPlan = undefined
+    const reopen = !matchesOpenedPlan && (type === 'warning' || type === 'error')
+    planningFeedback.value = { text, type, ...(reopen ? {requiresReopen:true} : {}) }
     options.addStatus(text, type)
   }
   watch([options.currentEditor, options.currentScopeKey, options.nodeSelectionRevision], () => {
@@ -500,7 +502,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     planningRequirement.value = ''
   }, { flush: 'sync' })
   if (getCurrentScope()) onScopeDispose(() => { disposed = true; clearReviews(); cancelActive?.(); planningDialogRevision.value++ })
-
   function openProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
     const workspace = options.currentEditor.value
@@ -516,7 +517,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     options.projectPlanningAttachmentRef.value = material.planningAttachmentRef ?? ''
     options.projectPlanningDocumentImportDialogVisible.value = true
   }
-
   function closeProjectPlanningDocumentImportDialog(): void {
     planningDialogRevision.value++
     matchesOpenedPlan = undefined
@@ -580,7 +580,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     if (!canStartPlanning()) return
     if (!matchesOpenedPlan) return
     if (!matchesOpenedPlan()) {
-      reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning')
+      reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning', true)
       return
     }
     const workspace = options.currentEditor.value
@@ -593,7 +593,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const ownerGeneration = options.ownerSession.generation
     if ((!attachmentRef && !material.requirement.trim()) || (attachmentRef ?? '') !== options.projectPlanningAttachmentRef.value.trim() ||
       planningRequirement.value !== material.requirement) {
-      reportPlanning('请重新打开策划窗口，核对当前项目需求和附件', 'warning')
+      reportPlanning('请重新打开策划窗口，核对当前项目需求和附件', 'warning', true)
       return
     }
     const isPlanningCurrent = (): boolean => dialog === planningDialogRevision.value &&
@@ -611,7 +611,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const canPrepare = (): boolean => {
       if (!isPlanningCurrent() || !canStartPlanning()) return false
       if (project.revision === revision && matchesRequest()) return true
-      reportPlanning('需求、附件或蓝图已变化，请重新打开策划窗口并重新确认', 'warning')
+      reportPlanning('需求、附件或蓝图已变化，请重新打开策划窗口并重新确认', 'warning', true)
       return false
     }
 
@@ -675,6 +675,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         }
       }
       if (!matchesRequest()) {
+        matchesOpenedPlan = undefined
         const change = project.readProjectPlanningInput().requirement !== material.requirement
           ? '当前需求已变化' : '当前附件已变化'
         reportResult(result.savedBlueprint
@@ -707,7 +708,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const request = failure?.requestId ? ` · 请求 ${failure.requestId}` : ''
       const candidate = request && failure?.candidateId ? ` · 候选 ${failure.candidateId}` : ''
       const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}`
-      if (failure?.saved || failure?.blueprintPending) matchesOpenedPlan = undefined
+      if (failure?.saved || failure?.blueprintPending || !matchesRequest() || !matchesOpenedPlan?.()) matchesOpenedPlan = undefined
       if (failure?.saved) {
         reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
       } else if (failure?.blueprintPending) {

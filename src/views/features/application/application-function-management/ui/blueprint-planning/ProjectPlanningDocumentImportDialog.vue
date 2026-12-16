@@ -17,6 +17,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
     <div class="project-planning-import">
       <DisplayAlert v-if="state.planningFeedback.value" :alert-type="state.planningFeedback.value.type"
         :description="state.planningFeedback.value.text" />
+      <p v-if="state.planningFeedback.value?.requiresReopen && !pendingWrite">本次确认已失效。请关闭窗口，核对当前需求与蓝图后重新打开。</p>
       <DisplayAlert v-if="pendingWrite" alert-type="warning" description="请关闭策划窗口，在工作台核验原提交后再开始策划。" />
       <section v-if="state.planningRequirement.value">
         <h3>项目需求</h3>

@@ -124,6 +124,7 @@ describe('application function page AI and prototype', () => {
       state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning', requiresReopen:true }
       await flushPromises()
       expect(dialog?.textContent).toContain('请先核对原提交状态')
+      expect(dialog?.textContent).toContain('本次确认已失效')
       expect(start?.disabled).toBe(true)
       start?.click()
       expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledOnce()

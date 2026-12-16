@@ -430,6 +430,7 @@ describe('runProjectPlanningAiSession', () => {
       editor.project.selectNode(node.nodeId)
       expect(result.savedBlueprint).toBe(true)
       expect(matches?.(editor.project, node.nodeId)).toBe(change !== 'reloadBeforeDelivery' && change !== 'nestedReload')
+      expect(matches?.(editor.project, editor.project.blueprintTree.nodeId)).toBe(change !== 'reloadBeforeDelivery' && change !== 'nestedReload')
       expect(matches?.(editor.project, 'missing')).toBe(false)
       const replacement = editor.project.blueprintTree
       editor.project.replaceBlueprintTree(replacement)

@@ -303,7 +303,7 @@ export async function setup(query: Record<string, string | string[] | undefined>
   const projectPlanningDocumentImportDialogVisible = ref(false)
   const state = {
     projectPlanningDocumentImportDialogVisible,
-    planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning' }>(),
+    planningRequirement: ref(''), planningFeedback: ref<{ text: string; type: 'warning'; requiresReopen?: boolean }>(),
     projectPlanningAttachmentRef: ref('orders.docx'), projectPlanningAiTimeline: ref([]),
     projectPlanningAiRunning: ref(false), projectPlanningDocumentUploading: ref(false),
     openProjectPlanningDocumentImportDialog: vi.fn(() => { projectPlanningDocumentImportDialogVisible.value = true }),

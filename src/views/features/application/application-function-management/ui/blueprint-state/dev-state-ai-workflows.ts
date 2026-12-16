@@ -488,9 +488,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   let matchesOpenedPlan: (() => boolean) | undefined
   const planningDialogRevision = ref(0)
   const planningRequirement = ref('')
-  const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'>>()
+  const planningFeedback = shallowRef<Pick<StatusMessage, 'type' | 'text'> & {requiresReopen?: boolean}>()
   function reportPlanning(text: string, type: StatusMessage['type']): void {
-    planningFeedback.value = { text, type }
+    planningFeedback.value = { text, type, ...(type === 'warning' && !matchesOpenedPlan ? {requiresReopen:true} : {}) }
     options.addStatus(text, type)
   }
   watch([options.currentEditor, options.currentScopeKey, options.nodeSelectionRevision], () => {
@@ -578,7 +578,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     if (hasActiveWorkflow() ||
       options.projectPlanningDocumentUploading.value || !options.projectPlanningDocumentImportDialogVisible.value) return
     if (!canStartPlanning()) return
-    if (!matchesOpenedPlan?.()) {
+    if (!matchesOpenedPlan) return
+    if (!matchesOpenedPlan()) {
       reportPlanning('工作区或蓝图版本已变化，请重新打开策划窗口并重新确认', 'warning')
       return
     }
@@ -664,7 +665,15 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         const candidate = result.candidateId ? ` · 候选 ${result.candidateId}` : ''
         reportPlanning(`${message} · 应用 ${project.projectId} · 本地策划轮次 ${runRevision} · 请求 ${result.requestId}${candidate} · ${source}`, type)
       }
-      // 已发命令仍归原需求。交付回执到达时，不能把新需求标为已完成。
+      // 保存已确认后本窗口只保留结论，须重新打开才能启动另一轮。
+      if (result.savedBlueprint) {
+        matchesOpenedPlan = undefined
+        readPlanSource = undefined
+        if (result.input.projectId !== project.projectId || result.input.projectScopeKey !== project.projectId) {
+          reportResult('回执应用归属不一致，请核对原请求，勿重复提交。', 'warning')
+          return
+        }
+      }
       if (!matchesRequest()) {
         const change = project.readProjectPlanningInput().requirement !== material.requirement
           ? '当前需求已变化' : '当前附件已变化'
@@ -678,7 +687,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         return
       }
       const { matchesConfirmedPlan: matches, input } = result
-      const source = result.candidateId && matches && input.projectId === project.projectId && input.projectScopeKey === project.projectId
+      const root = project.rootNode
+      if (result.candidateId && (!root || !matches?.(project, root.id))) {
+        reportResult('原蓝图已确认保存，当前工作区与原回读版本无法对应。请核对当前蓝图，勿重复提交。', 'warning')
+        return
+      }
+      const source = result.candidateId && matches
         ? `本工作区已回读蓝图 · 应用 ${project.projectId} · 请求 ${result.requestId} · 候选 ${result.candidateId} · ${describeWorkflowSource(result.definitionSource)}`
         : undefined
       readPlanSource = source && matches ? nodeId =>
@@ -693,6 +707,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const request = failure?.requestId ? ` · 请求 ${failure.requestId}` : ''
       const candidate = request && failure?.candidateId ? ` · 候选 ${failure.candidateId}` : ''
       const origin = `应用 ${project.projectId} · 本地策划轮次 ${runRevision}${request}${candidate}`
+      if (failure?.saved || failure?.blueprintPending) matchesOpenedPlan = undefined
       if (failure?.saved) {
         reportPlanning(`蓝图已确认保存，本轮策划未完整结束。请核对已保存内容，勿重复提交。· ${origin} · ${String(error)}`, 'warning')
       } else if (failure?.blueprintPending) {

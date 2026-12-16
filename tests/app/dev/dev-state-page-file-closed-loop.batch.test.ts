@@ -453,12 +453,23 @@ async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode
     requestId: 'plan-request', candidateId: 'plan-candidate',
     definitionSource: { directoryKey: 'planning', workflowId: 'plan', designId: 'plan', designSchema: 1, sha256: 'plan-definition' },
     savedBlueprint: true, sawToolCall: true, blueprintDirty: false,
-    matchesConfirmedPlan: (project, id) => mode !== 'unused' && project === command.editor.project && id === 'demo-node',
+    matchesConfirmedPlan: (project, id) => mode !== 'unused' && project === command.editor.project && (id === 'demo-node' || id === project.rootNode?.id),
   }))
   try {
     state.openProjectPlanningDocumentImportDialog()
     await state.runProjectPlanningDocumentImportAi()
     expect(run).toHaveBeenCalledOnce()
-    expect(state.planningFeedback.value?.type, state.planningFeedback.value?.text).toBe('success')
+    const feedback = state.planningFeedback.value
+    if (mode === 'unused' || mode === 'foreignPlan') {
+      expect(feedback).toMatchObject({type:'warning',requiresReopen:true})
+      expect(feedback?.text).toContain('请求 plan-request · 候选 plan-candidate')
+      expect(feedback?.text).toContain(mode === 'unused' ? '原蓝图已确认保存' : '应用归属不一致')
+      expect(feedback?.text).toContain('勿重复提交')
+      expect(state.projectPlanningDocumentImportDialogVisible.value).toBe(true)
+      await state.runProjectPlanningDocumentImportAi()
+      expect(run).toHaveBeenCalledOnce()
+      expect(state.planningFeedback.value).toBe(feedback)
+      state.closeProjectPlanningDocumentImportDialog()
+    } else expect(feedback?.type, feedback?.text).toBe('success')
   } finally { run.mockRestore() }
 }

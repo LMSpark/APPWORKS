@@ -60,7 +60,7 @@ AI用途：排查需求文档到 projectPlanning 的导入链路时，用本模�
         :label="state.projectPlanningAiRunning.value ? 'AI 正在策划...' : '开始项目策划'"
         button-type="primary"
         :loading="state.projectPlanningAiRunning.value"
-        :disabled="pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
+        :disabled="state.planningFeedback.value?.requiresReopen || pendingWrite || state.allSaving.value || state.blueprintSaving.value || state.pageIoBusy.value || (!state.projectPlanningAttachmentRef.value && !state.planningRequirement.value.trim()) || state.projectPlanningDocumentUploading.value"
         @click="dialogActions.runImport"
       />
     </template>

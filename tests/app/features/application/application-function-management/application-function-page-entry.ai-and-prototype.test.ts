@@ -121,9 +121,12 @@ describe('application function page AI and prototype', () => {
     }
     if (mode === 'textOnly') {
       expect(dialog?.textContent).toContain('仅按工单需求策划')
-      state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning' }
+      state.planningFeedback.value = { text: '请先核对原提交状态', type: 'warning', requiresReopen:true }
       await flushPromises()
       expect(dialog?.textContent).toContain('请先核对原提交状态')
+      expect(start?.disabled).toBe(true)
+      start?.click()
+      expect(state.runProjectPlanningDocumentImportAi).toHaveBeenCalledOnce()
       return
     }
     if (mode === 'missing') {

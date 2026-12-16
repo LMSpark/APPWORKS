@@ -155,3 +155,30 @@ it('registers only bytes independently reopened from the original export resourc
  current=false
  expect(()=>result.assertCurrent()).toThrow('TEST_EXPORT_STALE')
 })
+
+it('withdraws production proof when the adopted root or original evidence changes',async()=>{
+ const revision={...version}
+ const basis={...evidence,factRefs:['F1','F0'],requiredAttachmentRefs:['ATT-V1'],attachmentRefs:['ATT-V1']}
+ const pending=prepareProductionRequest(input,revision,basis)
+ basis.templateVersionRef='T2'
+ await expect.soft(pending).rejects.toThrow('BID_PRODUCTION_REQUEST_CHANGED')
+ basis.templateVersionRef='T1'
+ const prepared=await prepareProductionRequest(input,revision,basis)
+ const bytes=new TextEncoder().encode('original').buffer
+ const receipt={...prepared.request,productionRequestRef:'RUN',outputRef:'DOCX',resourceVersionId:'V1',
+  fileHash:await hashContentBytes(bytes),assertCurrent:()=>{}}
+ const reopen=vi.fn(async()=>({projectId:'P',resourceVersionId:'V1',bytes,assertCurrent:()=>{}}))
+ const registration=await prepareExportRegistration(prepared,receipt,reopen)
+ basis.factRefs.reverse()
+ registration.assertCurrent()
+ basis.factRefs.reverse()
+ basis.factRefs[0]='F2'
+ expect.soft(registration.assertCurrent).toThrow('BID_PRODUCTION_REQUEST_CHANGED')
+ basis.factRefs[0]='F1'
+ basis.requiredAttachmentRefs.push('ATT-V2')
+ await expect.soft(prepareExportRegistration(prepared,receipt,reopen)).rejects.toThrow('BID_PRODUCTION_REQUEST_CHANGED')
+ expect.soft(reopen).toHaveBeenCalledOnce()
+ basis.requiredAttachmentRefs.pop()
+ revision.rootHash='b'.repeat(64)
+ expect.soft(prepared.assertCurrent).toThrow('BID_PRODUCTION_REQUEST_CHANGED')
+})

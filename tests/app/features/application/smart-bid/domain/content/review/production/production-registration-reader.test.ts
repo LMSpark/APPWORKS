@@ -1,9 +1,9 @@
-import {expect,it,vi} from 'vitest'
+import {expect,it} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
 import {readOriginalExportRegistration,readOriginalSignedRegistration} from '@/views/features/application/smart-bid/authoring/model/review/production/production-registration-reader'
 import {producedFileScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/production/production-scenario-views'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
-import script from '@/views/features/application/smart-bid/authoring/page12/script.js?raw'
+
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -76,5 +76,18 @@ it('reads the original registration, rejects a different hash and keeps an empty
   await expect(page.invoke('content.review.readExportRegistration',{selectionRef:'EXPORT'},signal))
    .resolves.toMatchObject({state:'REGISTERED',producedFileId:'ORIGINAL'})
   expect(signal.aborted).toBe(false)
+  const reread=()=>page.invoke('content.review.readExportRegistration',{selectionRef:'EXPORT'},signal)
+  row.fileHash='c'.repeat(64)
+  await expect(reread()).rejects.toThrow('BID_EXPORT_REGISTRATION_HASH_CONFLICT')
+  rows.pop()
+  const missing=await reread()
+  expect(missing).toMatchObject({state:'UNKNOWN'})
+  view.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  expect.soft(missing.assertCurrent).toThrow('BID_EXPORT_REGISTRATION_STALE')
+  await expect.soft(reread()).rejects.toThrow('BID_EXPORT_REGISTRATION_VIEW_REQUIRED')
+  view.filterExpression=undefined
+  row.fileHash=record.fileHash
+  rows.push(row)
+  await expect(reread()).resolves.toMatchObject({state:'REGISTERED',resourceVersionId:'V1'})
  }finally{ds.destroy()}
 })

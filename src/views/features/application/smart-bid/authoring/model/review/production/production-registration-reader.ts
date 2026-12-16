@@ -7,7 +7,8 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import type {prepareExportRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/production-output-registration'
 import type {prepareSignedOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/signed-output-registration'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
+import type {ContentRevisionReadHost} from '../../content-revision-reader'
 
 /** 空查只表示未读到原登记，写入仍需独立的正式办理命令处理并发。 */
 export function readOriginalExportRegistration(host:ContentRevisionReadHost,
@@ -38,18 +39,20 @@ async function readRegistration(host:ContentRevisionReadHost,
  if(!identity(scenarioId)||context['projectId']!==projectId)throw Error('BID_EXPORT_REGISTRATION_SCOPE')
  const keys=Object.keys(context),fields=[...keys,...Object.keys(match),'id','fileHash','resourceVersionId',...(signing?['signing']:[])]
  const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='ProducedFile'&&
-  view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
+  view.viewId===viewName&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+  matchesOriginalRegistrationScope(view,keys.map(field=>[field,field]))
  const key=buildDataViewKey('ProducedFile',viewName,scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('BID_EXPORT_REGISTRATION_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'BID_EXPORT_REGISTRATION_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent();prepared.assertCurrent()
   if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
    keys.some(field=>view.queryContext[field]!==context[field]))throw Error('BID_EXPORT_REGISTRATION_STALE')
  }
- await view.refresh()
+ const refreshed=await view.requestRefresh({defer:false})
+ if(refreshed.refreshStatus!=='read')throw Error('BID_EXPORT_REGISTRATION_STALE')
  assertScope()
  if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('BID_EXPORT_REGISTRATION_INCOMPLETE')

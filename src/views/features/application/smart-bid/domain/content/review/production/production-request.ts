@@ -14,6 +14,13 @@ type Evidence=Scope&Readonly<{
 }>
 const scopeFields=['projectId','documentId','revisionId','baselineId'] as const
 
+/** 引用以集合参与制作，换序不改变依据，增删、替换或重复均须重核。 */
+function sameReferences(current:readonly string[],original:readonly string[]){
+ if(current.length!==original.length)return false
+ const ordered=[...current].sort()
+ return original.every((ref,index)=>ordered[index]===ref)
+}
+
 /** 正式出件只接受已采用修订，规定的表与附件分别核齐。 */
 export async function prepareProductionRequest(input:Scope&Readonly<{
  requestKey:string;purpose:'REVIEW'|'FORMAL';toolVersionRef:string;outputOptions:Readonly<Record<string,unknown>>
@@ -36,10 +43,18 @@ export async function prepareProductionRequest(input:Scope&Readonly<{
   templateVersionRef:evidence.templateVersionRef,ruleVersionRef:evidence.ruleVersionRef,formVersionRef,
   factRefs:Object.freeze([...factRefs].sort()),attachmentRefs:Object.freeze([...attachmentRefs].sort())}
  const inputText=canonicalSnapshotValue(payload)
- const inputDigest=await hashCanonicalSnapshotText(inputText)
- assertCurrent()
- return Object.freeze({request:Object.freeze({...payload,inputDigest}),assertCurrent:()=>{
+ const required=[...requiredAttachmentRefs].sort(),formRequired=evidence.formRequired,state=version.state
+ const assertPrepared=()=>{
   assertCurrent()
-  if(canonicalSnapshotValue(payload)!==inputText)throw Error('BID_PRODUCTION_REQUEST_CHANGED')
- }})
+  if(scopeFields.some(key=>version[key]!==payload[key]||evidence[key]!==payload[key])||
+   version.state!==state||version.rootHash!==payload.rootHash||
+   evidence.templateVersionRef!==payload.templateVersionRef||evidence.ruleVersionRef!==payload.ruleVersionRef||
+   evidence.formRequired!==formRequired||evidence.formVersionRef!==formVersionRef||
+   !sameReferences(evidence.requiredAttachmentRefs,required)||!sameReferences(evidence.attachmentRefs,payload.attachmentRefs)||
+   !sameReferences(evidence.factRefs,payload.factRefs)||canonicalSnapshotValue(payload)!==inputText)
+   throw Error('BID_PRODUCTION_REQUEST_CHANGED')
+ }
+ const inputDigest=await hashCanonicalSnapshotText(inputText)
+ assertPrepared()
+ return Object.freeze({request:Object.freeze({...payload,inputDigest}),assertCurrent:assertPrepared})
 }

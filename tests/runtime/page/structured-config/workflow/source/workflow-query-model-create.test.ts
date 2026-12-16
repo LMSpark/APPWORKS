@@ -1000,3 +1000,35 @@ it.each(['edge','output','consumer','definition','late-target','late-refresh'] a
  expect(http.saves).toHaveLength(0);expect(nodes.rows[1]?.['dataOperateModId']).toBe('M1');expect(edges.rows).toHaveLength(change==='late-refresh'?0:1)
  context.dispose()
 })
+
+it.each(['createModel:', 'queryNodeFields:', 'queryNodeVerify:', 'catalog-reloaded'])('resumes the original workflow node after invalid proof at %s', async stage => {
+ const {ds,http,reader}=await fixture()
+ const nodes=ds.getView('Base_WorkflowNodeDefinition')!
+ await nodes.refresh()
+ const owner=await newNodeBinding('query',{dataSet:ds,workflowId:'W1',sources:reader,assertCurrent(){}})
+ const nodeId=owner.nodeId
+ await owner.model.preview(source)
+ const refresh=DataView.prototype.refresh
+ let interrupted=false
+ vi.spyOn(DataView.prototype,'refresh').mockImplementation(async function(this:DataView,...args){
+  const result=await refresh.apply(this,args)
+  if(!interrupted && http.saves.length>=2 && this.viewId.startsWith(stage==='catalog-reloaded'?'queryNodeFields:':stage)){
+   interrupted=true
+   if(stage==='catalog-reloaded')await ds.getView('Base_DataModel','modelCatalog')!.refresh()
+   else vi.spyOn(this,'isCompleteResult').mockReturnValueOnce(false)
+  }
+  return result
+ })
+ await expect(owner.save()).rejects.toThrow()
+ expect(interrupted).toBe(true)
+ expect(owner.pending).toBe(true)
+ const modelId=owner.modelId || owner.model.getState().modelId
+ expect(modelId).toBeTruthy()
+ expect(http.saves).toHaveLength(stage==='queryNodeVerify:'?3:2)
+ expect(await owner.save()).toBe(nodeId)
+ expect(owner.modelId).toBe(modelId)
+ expect(owner.pending).toBe(false)
+ expect(http.saves).toHaveLength(3)
+ await nodes.refresh()
+ expect(nodes.rows.find(row=>nodes.getPkKey(row)===nodeId)?.['node_config']).toBe(modelId)
+})

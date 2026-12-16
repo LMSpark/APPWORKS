@@ -152,16 +152,20 @@ export class WorkflowNodeModelBinding {
   const template=dataSet.getView('Base_DataModel_Field','modelInputFields')
   if(!modelId||!models||!model||!template||read(models,model,'dataSetId')!==workflowId||read(models,model,'requestType')!==this.operation)throw Error('查询模型尚未独立确认或归属不符')
   const modelName=read(models,model,'Name');if(typeof modelName!=='string'||modelName.length===0)throw Error('查询模型名称缺失')
+  const assertModel=models.captureReadResult()
   const fields=template.createQueryView(`queryNodeFields:${modelId}`)
   let output:Array<Record<string,unknown>>
   try{
    fields.queryContext={...template.queryContext,dataSpaceId:workflowId,modelIds:[modelId]}
    await fields.refresh();this.guard()
-   if(fields.loadingError||fields.requestState!==RequestState.Loaded||fields.rows.length!==fields.total)throw Error('查询模型字段未完整读取')
+   if(fields.loadingError||!fields.isCompleteResult())throw Error('查询模型字段未完整读取')
+   assertModel()
+   const assertFields=fields.captureReadResult()
    const formalFields=fields.rows.map(row=>Object.fromEntries(['rowid','dataSetId','dataModelId','type','IsOutput','IsPKey','AsName','Name','FieldType','description'].map(field=>[field,read(fields,row,field)])))
    const operation=this.operation
    if(operation==='query'||operation==='copy')output=buildWorkflowQueryOutput({workflowId,modelId,fields:formalFields})
    else{const formalModel=Object.fromEntries(['rowid','dataSetId','Type','requestType','DbId','DbName','MetaName'].map(key=>[key,read(models,model,key)])),target={workflowId,modelId,operation,model:formalModel};this.#operationTarget=JSON.stringify(workflowOperationOutputTarget(target));output=await resolveWorkflowOperationOutput({...target,dataSet,fields:formalFields,assertCurrent:()=>this.preflightNode()})}
+   assertModel();assertFields()
   }finally{fields.dataTable?.destroyView(fields.viewId)}
   this.preflightNode()
   const patch:Record<string,unknown>=this.sourceModel?{node_config:modelId,output_mapping:JSON.stringify(output)}:{dataOperateModId:modelId,output_mapping:JSON.stringify(output)}
@@ -178,7 +182,7 @@ export class WorkflowNodeModelBinding {
    view.filterExpression={logic:'and',filters:[{field:'workflow_id',operator:'eq',value:this.input.workflowId},{field:'rowid',operator:'eq',value:nodeId}]}
    await view.refresh();this.guard()
    const row=view.rows[0]
-   if(view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==1||view.total!==1||!row||read(view,row,'rowid')!==nodeId
+   if(view.loadingError||!view.isCompleteResult(1)||!row||read(view,row,'rowid')!==nodeId
     ||Object.entries(values).some(([field,value])=>!Object.is(read(view,row,field),value)))throw Error('查询节点独立回读与原创建意图不一致')
    this.#complete=true
   }finally{view.dataTable?.destroyView(view.viewId)}

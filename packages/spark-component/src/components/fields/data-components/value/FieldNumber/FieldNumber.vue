@@ -17,7 +17,8 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
       <div v-if="isRangeFilter" class="field-number-range">
         <el-input-number
           :key="`start-${isCurrentFieldEditable}`"
-          :model-value="rangeStart"
+          :model-value="rangeStart.input"
+          :placeholder="rangeStart.hint"
           :min="min"
           :max="max"
           :precision="precision"
@@ -29,7 +30,8 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
         <span class="field-number-range-separator">至</span>
         <el-input-number
           :key="`end-${isCurrentFieldEditable}`"
-          :model-value="rangeEnd"
+          :model-value="rangeEnd.input"
+          :placeholder="rangeEnd.hint"
           :min="min"
           :max="max"
           :precision="precision"
@@ -42,19 +44,19 @@ AI用途：需要理解 field number 的实际渲染结构、slot/toolbar/状态
       <el-input-number
         v-else
         :key="isCurrentFieldEditable ? 'editable' : 'locked'"
-        :model-value="numberInputValue"
+        :model-value="scalar.input"
         :min="min"
         :max="max"
         :precision="precision"
         :step="step"
         :controls-position="controlsPosition"
         :disabled="!isCurrentFieldEditable"
-        :placeholder="memberInputHint ?? placeholder"
-        :title="memberInputHint"
+        :placeholder="scalar.hint ?? placeholder"
+        :title="scalar.hint"
         @update:model-value="handleInputUpdate"
         @change="handleMemberChange"
       />
-      <el-button v-if="memberInputHint !== undefined && isCurrentFieldEditable" text @click="handleMemberChange(undefined)">
+      <el-button v-if="hasMember && scalar.hint !== undefined && isCurrentFieldEditable" text @click="handleMemberChange(undefined)">
         恢复默认
       </el-button>
     </template>
@@ -92,7 +94,7 @@ function formatNumberValue(value: unknown): string {
   if (hasMember.value && value === null) return '空值'
   if (Array.isArray(value)) return value.map(item => formatNumberValue(item)).join(' ~ ')
   if (typeof value === 'number') return String(value)
-  if (value === null || value === undefined || value === '') return '0'
+  if (value === null || value === undefined || value === '') return props.placeholder ?? ''
   return String(value)
 }
 
@@ -103,33 +105,28 @@ const hasMember = computed(() => member() !== undefined)
 const { permission, fieldCtx, handleControlledChange } = useBasicFieldState<NumberValue>({
   props,
   fieldType: 'r-number',
-  fallbackValue: hasMember.value ? undefined : 0,
+  fallbackValue: undefined,
   formatDisplay: formatNumberValue,
-  coerce: value => hasMember.value && (value === null || value === undefined) ? value : coerceNumberRangeValue(value),
+  coerce: value => value == null ? value : value === '' ? undefined : coerceNumberRangeValue(value),
   member,
   emitUpdate: value => emitFieldValueUpdate(emit, value),
 })
 
 const { fieldValue, isCurrentFieldEditable, syncValue } = permission
 
-const memberInputHint = computed(() => {
-  const value = fieldValue.value
-  if (!hasMember.value) return undefined
-  if (value === null) return '已保存空值'
-  if (typeof value !== 'number') return undefined
-  if (value < (props.min ?? -Infinity) || value > (props.max ?? Infinity)) return `已保存 ${value}，超出输入范围`
-  return undefined
-})
-const numberInputValue = computed(() => {
-  const value = fieldValue.value
-  if (hasMember.value && (value === undefined || memberInputHint.value !== undefined)) return null
-  return typeof value === 'number' ? value : value == null ? 0 : Number(value)
-})
+// 原生控件会把越界的传入值钳制到边界并发出更新。保留原端点，仅展示提示。
+function projectNumber(value: number | null | undefined) {
+  const outside = typeof value === 'number' && (value < (props.min ?? -Infinity) || value > (props.max ?? Infinity))
+  const hint = outside ? `已保存 ${value}，超出输入范围` : hasMember.value && value === null ? '已保存空值' : undefined
+  return {original: value ?? undefined, input: outside ? null : value ?? null, hint}
+}
 
-const rangeStart = computed(() => Array.isArray(fieldValue.value) ? fieldValue.value[0] : undefined)
-const rangeEnd = computed(() => Array.isArray(fieldValue.value) ? fieldValue.value[1] : undefined)
+const scalar = computed(() => projectNumber(Array.isArray(fieldValue.value) ? undefined : fieldValue.value))
+const rangeStart = computed(() => projectNumber(Array.isArray(fieldValue.value) ? fieldValue.value[0] : undefined))
+const rangeEnd = computed(() => projectNumber(Array.isArray(fieldValue.value) ? fieldValue.value[1] : undefined))
 
 function updateValue(value: NumberValue): void {
+  if (!isCurrentFieldEditable.value) return
   emitFieldValueUpdate(emit, value)
   syncValue(value)
 }
@@ -143,12 +140,12 @@ async function handleMemberChange(value: number | null | undefined): Promise<voi
   if (hasMember.value) await handleControlledChange(value ?? undefined)
 }
 
-function handleRangeStartChange(value: number | undefined): void {
-  updateValue([value, rangeEnd.value])
+function handleRangeStartChange(value: number | null | undefined): void {
+  updateValue([value ?? undefined, rangeEnd.value.original])
 }
 
-function handleRangeEndChange(value: number | undefined): void {
-  updateValue([rangeStart.value, value])
+function handleRangeEndChange(value: number | null | undefined): void {
+  updateValue([rangeStart.value.original, value ?? undefined])
 }
 </script>
 

@@ -642,3 +642,53 @@ it.each(['name', 'assignee', 'both'])('checks mention text and companion write p
     expect(view.currentRow?.['assignee']).toBe('old')
   } finally {wrapper.unmount(); view.destroy()}
 })
+it.each([null, undefined, '', 0])('preserves an incoming numeric value of %s until the user edits', async amount => {
+  const model = reactive({amount})
+  const update = vi.fn()
+  const wrapper = mountFieldInContext({component: FieldNumber, type: 'r-number', model, fieldName: 'amount',
+    componentProps: {min: 0, 'onUpdate:modelValue': update},
+    global: {plugins: [ElementPlus], components: {'el-input-number': ElInputNumber}, stubs: {'el-form-item': ElFormItemStub}}})
+  try {
+    await flushPromises()
+    expect(wrapper.get('input').element.value).toBe(amount === 0 ? '0' : '')
+    expect(model.amount).toBe(amount)
+    expect(update).not.toHaveBeenCalled()
+    wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', null)
+    await flushPromises()
+    expect(model.amount).toBeNull()
+    expect(wrapper.get('input').element.value).toBe('')
+    expect(update.mock.calls).toEqual([[null]])
+  } finally {wrapper.unmount()}
+})
+
+it.each([false, true])('does not clamp incoming values into an edit or emit a locked change (range=%s)', async range => {
+  const model = reactive({amount: range ? [2, 8] : 2})
+  const update = vi.fn()
+  const props = reactive({min: 1, max: 10, readonly: false, 'onUpdate:modelValue': update,
+    ...(range ? {filterMode: 'range'} : {})})
+  const wrapper = mountFieldInContext({component: FieldNumber, type: 'r-number', model, fieldName: 'amount',
+    componentProps: props, global: {plugins: [ElementPlus], components: {'el-input-number': ElInputNumber},
+      stubs: {'el-form-item': ElFormItemStub}}})
+  try {
+    model.amount = range ? [0, 12] : 12
+    await flushPromises()
+    expect(model.amount).toEqual(range ? [0, 12] : 12)
+    expect(update).not.toHaveBeenCalled()
+    const inputs = wrapper.findAll<HTMLInputElement>('input')
+    expect(inputs.map(input => input.element.value)).toEqual(range ? ['', ''] : [''])
+    expect(inputs.map(input => input.attributes('placeholder'))).toEqual(
+      (range ? [0, 12] : [12]).map(value => expect.stringContaining(String(value))))
+    props.readonly = true
+    await flushPromises()
+    wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', 6)
+    await flushPromises()
+    expect(update).not.toHaveBeenCalled()
+    expect(model.amount).toEqual(range ? [0, 12] : 12)
+    props.readonly = false
+    await flushPromises()
+    wrapper.getComponent(ElInputNumber).vm.$emit('update:modelValue', 6)
+    await flushPromises()
+    expect(model.amount).toEqual(range ? [6, 12] : 6)
+    expect(update.mock.calls).toEqual([[range ? [6, 12] : 6]])
+  } finally {wrapper.unmount()}
+})

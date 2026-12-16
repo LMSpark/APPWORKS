@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-16 第 720 批（05-02-02-02，本地验证）。[数字字段](../../packages/spark-component/src/components/fields/data-components/value/FieldNumber/FieldNumber.vue#L118)将传入空值与有效零分开，超限时以占位提示原值，不把原生控件的边界修正写成编辑。范围两端分别显示，修改一端保留另一端原值。[真实控件](../../tests/ui/field/value/field-basic-value-controls.test.ts#L645)验证 null、未定义、空串、零和清空；[单值与范围](../../tests/ui/field/value/field-basic-value-controls.test.ts#L664)验证接收超限值不发更新、只读不回传、解锁后修改起点保留超限终点。DOM 模拟，未验实服。
+
 2026-12-16 第 719 批（05-02-02-01，本地验证）。[提及选择](../../packages/spark-component/src/components/fields/data-components/text/FieldMention/FieldMention.vue#L193)要求正文可编辑、前缀匹配、候选唯一可用且持久化值相符。搜索后复核原绑定与回写字段。附加字段仍由原视图独立判断写许可。[原查询夹具](../../tests/ui/field/value/field-basic-value-controls.test.ts#L624)验证仅正文可写、仅附加字段可写和两者均可写，正文必填不扩大写许可。[交互复验](../../tests/ui/field/field-standard-data-contract.test.ts#L110)覆盖切行、前缀不符、禁用、移除、同名、改回写字段和新行重新搜索。未验实服。
 
 2026-12-15 第 435 批（05-02-02-01、05-02-02-02，本地验证）。混合许可表单保留可写字段的显式清空，只读及未改字段不随交。[表单校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64-L82)在响应式草稿变化或重新发起校验后使旧结果失效，结束时解除监听。[延迟校验](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1236-L1263)复现同一行改值、改后恢复和后发先返，修复后旧调用均返回 false，稳定草稿及重新校验通过。未验实服。

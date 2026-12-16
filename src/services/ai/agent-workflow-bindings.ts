@@ -68,14 +68,14 @@ export type ActivatePageDesignAgentWorkflowOptions =
 
 /** 激活项目策划工作流时使用的宿主输入与策划绑定。 */
 export type ActivateProjectPlanningAgentWorkflowOptions =
-  ProjectPlanningAgentWorkflowBindingOptions & Readonly<{
+  PlanningTaskBinding & Readonly<{
     host: AiAgentHost
   }>
 
 /** 为页面设计与项目策划分别提供实例和能力来源的组合参数。 */
 export type CreateAppAgentWorkflowRuntimeBindingsOptions = Readonly<{
   pageDesign?: PageDesignAgentWorkflowBindingOptions
-  projectPlanning?: ProjectPlanningAgentWorkflowBindingOptions
+  projectPlanning?: PlanningTaskBinding
 }>
 
 /** 已注册宿主和它实际装配的定义来源，共同交给本轮运行器。 */
@@ -149,7 +149,7 @@ export function createAppAgentWorkflowRuntimeBindings(
         case PAGE_DESIGN_EDITOR_SOURCE:
           return formatPageDesignSystemPrompt(createPageDesignPromptInput(command.input))
         case PROJECT_PLANNING_EDITOR_SOURCE:
-          return createProjectPlanningSystemPrompt(createProjectPlanningPromptInput(command.input, options.projectPlanning?.scopedPlanning), options.projectPlanning?.scopedPlanning !== undefined)
+          return planningTaskPrompt(command.input, options.projectPlanning)
         default:
           throw new Error(`Agent workflow system prompt editorSource is not supported: ${command.editorSource}`)
       }
@@ -393,4 +393,24 @@ function checkPlanningTool(command: AgentWorkflowRuntimeGateCommand, binding?: P
     return {ok:false, reason:String(error)}
   }
   return beforeFunctionCallDirectiveToGateResult(evaluateProjectPlanningBeforeFunctionCall(command.options))
+}
+
+/** 正式运行器传入与人工审批共用的冻结材料，定义预览可单独校验输入。 */
+type PlanningTaskBinding = ProjectPlanningAgentWorkflowBindingOptions & Readonly<{planningInput?: ProjectPlanningAgentInput}>
+
+function planningTaskPrompt(input: JsonParams, binding?: PlanningTaskBinding): string {
+  const parsed = createProjectPlanningPromptInput(input, binding?.scopedPlanning)
+  const original = binding?.planningInput
+  if (original) {
+    const nodes = input['blueprintNodes']
+    const fields = ['nodeId', 'kind', 'title', 'requirement', 'scenarioId', 'planningAttachmentRef'] as const
+    if (parsed.projectId !== original.projectId || input['requirement'] !== original.requirement
+      || input['planningAttachmentRef'] !== original.planningAttachmentRef
+      || !Array.isArray(nodes) || nodes.length !== original.blueprintNodes.length
+      || original.blueprintNodes.some((node, index) => {
+        const item = nodes[index]
+        return !isJsonRecord(item) || fields.some(field => item[field] !== node[field])
+      })) throw Error('提示词输入与本轮策划材料不一致，请重新核对需求和节点')
+  }
+  return createProjectPlanningSystemPrompt(original ?? parsed, binding?.scopedPlanning !== undefined)
 }

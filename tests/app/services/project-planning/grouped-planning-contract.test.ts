@@ -545,3 +545,26 @@ it.each(['missing', 'otherApp', 'otherModule', 'revoked', 'current'])('rechecks 
     expect(editor.project.revision).toBe(revision)
   } finally { editor.dispose() }
 })
+
+it.each(['项目需求', '项目附件', '节点需求', '节点附件', '场景', '标题', '类型', '遗漏节点'])('提示词不可替换同一任务的%s', mode => {
+  const editor = new ProjectWorkspace({projectId: 'APP-A', blueprint: {}})
+  const node = {nodeId: 'orders', title: '登记', kind: 'page', requirement: '登记工单', scenarioId: 'desk', planningAttachmentRef: 'order.docx'}
+  const input = {projectScopeKey: 'APP-A', projectId: 'APP-A', requirement: '工单', planningAttachmentRef: 'work.docx', blueprintNodes: [node]}
+  const binding = {getProjectPlanningEditor: () => editor, planningInput: input}
+  const bindings = createAppAgentWorkflowRuntimeBindings({projectPlanning: binding})
+  const task = {editorSource: 'projectPlanning', template: '', hints: [], input}
+  const changed = {...input, blueprintNodes: [{...node}]}
+  const leaf = changed.blueprintNodes[0]!
+  if (mode === '项目需求') changed.requirement = '另一份需求'
+  if (mode === '项目附件') changed.planningAttachmentRef = 'other.docx'
+  if (mode === '节点需求') leaf.requirement = '直接分派'
+  if (mode === '节点附件') leaf.planningAttachmentRef = 'other.docx'
+  if (mode === '场景') leaf.scenarioId = 'another'
+  if (mode === '标题') leaf.title = '分派'
+  if (mode === '类型') leaf.kind = 'module'
+  if (mode === '遗漏节点') changed.blueprintNodes = []
+  try {
+    expect(bindings.systemPromptInterpolator(task)).toContain('登记工单')
+    expect(() => bindings.systemPromptInterpolator({...task, input: changed})).toThrow('本轮策划材料')
+  } finally {editor.dispose()}
+})

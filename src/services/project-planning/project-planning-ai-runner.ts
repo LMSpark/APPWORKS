@@ -184,7 +184,7 @@ export async function runProjectPlanningAiSession(
 
   let dataViewRepeatedWriteRejected = false
   const {host: projectPlanningHost, source} = await activateProjectPlanningAgentWorkflow({
-    host: aiAgentHost,
+    host: aiAgentHost, planningInput,
     assertPlanningInput,
     reviewBlueprintChanges: async change => {
       const candidateId = crypto.randomUUID()
@@ -250,7 +250,7 @@ export async function runProjectPlanningAiSession(
     host: projectPlanningHost,
     alias: PROJECT_PLANNING_MODULE_ID,
     runId: requestId,
-    input,
+    input: planningInput,
     ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
     onAbort: reason => {
       session.aborted = true

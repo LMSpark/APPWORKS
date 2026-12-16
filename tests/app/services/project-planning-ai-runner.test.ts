@@ -164,6 +164,8 @@ describe('runProjectPlanningAiSession', () => {
     expect(prompt.includes('订单页')).toBe(ids.length > 0)
     expect(result.input.blueprintNodes.map(node => node.nodeId)).toEqual(ids)
     expect(mocks.projectPlanningRun).toHaveBeenCalledWith('projectPlanning', result.input, expect.any(Object))
+    expect(mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]).toHaveProperty('planningInput', result.input)
+    expect(mocks.projectPlanningRun.mock.calls.at(-1)?.[1]).toBe(result.input)
     scopeNodeIds.push('homepage_root')
     const activation = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0]
     if (!activation) {

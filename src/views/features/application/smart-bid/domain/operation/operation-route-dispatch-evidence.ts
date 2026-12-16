@@ -25,6 +25,7 @@ export async function verifyOriginalOperationRouteDispatch(scope:Scope,receipt:R
  const digest=(value:unknown)=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value)
  if(fields.some(key=>!identity(fixedScope[key])||fixedScope[key]!==receipt[key])||
   ![fixedScope.targetDigest,fixedScope.configurationLockHash,expectedInputDigest].every(digest))throw Error(error)
+ if(!['UNKNOWN','DISPATCH_RECORDED'].includes(receipt.state))throw Error(error)
  if(receipt.state==='UNKNOWN')return Object.freeze({state:'UNKNOWN' as const,assertCurrent})
  const {dispatchRef,actualInputDigest}=receipt
  if(!identity(dispatchRef)||!digest(actualInputDigest))throw Error(error)

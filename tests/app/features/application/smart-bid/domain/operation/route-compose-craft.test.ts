@@ -37,6 +37,8 @@ it('accepts only the original complete attempt and the JSON candidate that fits 
  await expect(freezeOperationRouteContext(scope,{...manifestGuide,slots:manifestGuide.slots.map(slot=>({
   ...slot,required:undefined as unknown as boolean,
  }))},provenance)).rejects.toThrow('OPERATION_ROUTE_CONTEXT_SCOPE')
+ await expect(freezeOperationRouteContext(scope,{...manifestGuide,createdAt:'2026-02-29T00:00:00Z'},provenance))
+  .rejects.toThrow('OPERATION_ROUTE_CONTEXT_SCOPE')
  const manifest=await freezeOperationRouteContext(scope,manifestGuide,provenance)
  expect(manifest).toMatchObject({usable:true,inputDigest:actualInputDigest})
  const selected=provenance.map((item,index)=>index===0?{...item,requirementRead:{lineageId:'CLAUSE',version:'V1'}}:item)
@@ -56,6 +58,8 @@ it('accepts only the original complete attempt and the JSON candidate that fits 
  await expect(verifyOriginalOperationRouteDispatch(scope,{...sent,input:{other:true}},evidence))
   .rejects.toThrow('OPERATION_ROUTE_DISPATCH_DIGEST')
  await expect(verifyOriginalOperationRouteDispatch(scope,{...sent,configurationLockHash:'0'.repeat(64)},evidence))
+  .rejects.toThrow('OPERATION_ROUTE_DISPATCH_SCOPE')
+ await expect(verifyOriginalOperationRouteDispatch(scope,{...sent,state:'FAILED' as 'DISPATCH_RECORDED'},evidence))
   .rejects.toThrow('OPERATION_ROUTE_DISPATCH_SCOPE')
  const changingScope={...scope}
  const changingEvidence={...evidence}
@@ -98,6 +102,24 @@ it('accepts only the original complete attempt and the JSON candidate that fits 
  expect(await recoverOperationRouteAttempt(manifest,recovery)).toMatchObject({state:'DISPATCH_EVIDENCE_REQUIRED',dispatch:{dispatchRef:'SENT'}})
  expect(await recoverOperationRouteAttempt(withRequirement,recovery)).toMatchObject({state:'DISPATCH_EVIDENCE_REQUIRED'})
  const verifiedDispatch={...recovery,readDispatch:async()=>({...sent,input:craft.inputExample})}
+ for(const substitution of [{lineageId:'OTHER'},{version:'V2'}]){
+  const requirementReads=withRequirement.requirementReads.map(item=>({...item,...substitution}))
+  expect(await recoverOperationRouteAttempt({...withRequirement,requirementReads},verifiedDispatch))
+   .toMatchObject({state:'VERIFIED_CANDIDATE',actualRequirementReads:null})
+ }
+ const readWrongDispatch=vi.fn(verifiedDispatch.readDispatch)
+ for(const replacement of [{manifestDigest:'0'.repeat(64)},{scope:{...scope,attemptRef:'OTHER'}},{inputDigest:'0'.repeat(64)}]){
+  await expect(recoverOperationRouteAttempt({...withRequirement,...replacement},{...verifiedDispatch,readDispatch:readWrongDispatch}))
+   .rejects.toThrow('OPERATION_ROUTE_RECOVERY_CONTEXT_REQUIRED')
+ }
+ expect(readWrongDispatch).not.toHaveBeenCalled()
+ const changingGuide={...guide}
+ const readChangedResult=vi.fn(async()=>response)
+ await expect(recoverOperationRouteAttempt(withRequirement,{...verifiedDispatch,guide:changingGuide,
+  readDispatch:async()=>{changingGuide.guideVersionRef='GV2';return verifiedDispatch.readDispatch()},
+  readResult:readChangedResult,
+ })).rejects.toThrow('OPERATION_ROUTE_RETURN_GUIDE_SCOPE')
+ expect(readChangedResult).not.toHaveBeenCalled()
  expect(await recoverOperationRouteAttempt(withRequirement,verifiedDispatch)).toMatchObject({state:'VERIFIED_CANDIDATE',
   actualRequirementReads:[{lineageId:'CLAUSE',version:'V1',fieldPath:provenance[0]?.slotId,callRef:'SENT',resultRef:'RESULT'}]})
  expect(await recoverOperationRouteAttempt({...withRequirement,requirementReads:[{

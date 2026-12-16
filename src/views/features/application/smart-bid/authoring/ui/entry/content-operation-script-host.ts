@@ -57,7 +57,13 @@ export function createContentOperationScriptHost<Runtime extends Open[0]>(runtim
      scopeError:'OPERATION_PAGE_DISPATCH_SCOPE_REQUIRED',
     })
     if(scope.dispatchOperation){
-     const result=await scope.dispatchOperation({workspace,input:command,signal})
+     const commandText=canonicalSnapshotValue(command)
+     const inputsText=canonicalSnapshotValue(command.inputs)
+     const result=structuredClone(await scope.dispatchOperation({workspace,input:command,signal}))
+     assertCurrent()
+     if(result.operationId!==command.operationId||result.requestKey!==command.requestKey||
+      canonicalSnapshotValue(result.parameters)!==commandText||result.inputDigest!==await hashCanonicalSnapshotText(inputsText))
+      throw Error('OPERATION_PAGE_DISPATCH_MISMATCH')
      const digest=await hashCanonicalSnapshotText(canonicalSnapshotValue(result))
      assertCurrent()
      issued.add(digest)

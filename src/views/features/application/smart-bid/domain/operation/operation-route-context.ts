@@ -6,6 +6,7 @@
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../content/references/snapshot-reference-values'
+import {readDecisionTime} from '../content/decision-time'
 import type {verifyOperationRouteReturn} from './operation-route-return'
 import type {readOperationActionGuide} from './guides/operation-action-guide'
 
@@ -34,7 +35,7 @@ export async function freezeOperationRouteContext(scope:Scope,guide:Readonly<{
  const error='OPERATION_ROUTE_CONTEXT_SCOPE'
  if(![runId,attemptRef,requestKey,projectId,guideRef,guideVersionRef].every(identity)||
   ![targetDigest,configurationLockHash,guideDigest].every(value=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value))||
-  !Number.isFinite(Date.parse(createdAt))||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(createdAt))throw Error(error)
+  readDecisionTime(createdAt)===undefined)throw Error(error)
  const slots=new Set(guide.slots.map(slot=>slot.slotId))
  const bySlot=new Map(evidence.map(item=>[item.slotId,item]))
  if(slots.size!==guide.slots.length||bySlot.size!==evidence.length||

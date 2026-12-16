@@ -10,6 +10,7 @@ import type {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {readPublishedEnterpriseOwner} from '../../authority/published-enterprise-owner'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {hasCompleteSingleContentResult,readContentRevisions,type ContentRevisionSelection,type ContentRevisionReadBinding} from './content-revision-reader'
 import {readContentNodeVersion,type ContentNodeVersionSelection,type ContentNodeVersionBinding} from './content-node-version-reader'
@@ -79,16 +80,16 @@ export function captureContentAuthoringSession(target: Pick<ContentAuthoringTarg
   throw Error('CONTENT_AUTHORING_IDENTITY_REQUIRED: 当前作者或应用与目标不符')
  }
  const applicationId = target.applicationId
+ const owner=readPublishedEnterpriseOwner(()=>{
+  const current = lowcodeApi.readRequestScope()
+  if (current.token !== scope.token || current.headers['X-AppId'] !== applicationId
+   || lowcodeApi.session.get()?.identity.userId !== actorUserId) {
+   throw Error('CONTENT_AUTHORING_STALE: 正文编制的会话或目标已失效')
+  }
+ })
  return {
-  actorUserId,
+  actorUserId,enterpriseId:owner.enterpriseId,assertCurrent:owner.assertCurrent,
   scenarioInputs: Object.freeze({[target.scenarioId]: Object.freeze({...(target.projectId===undefined?{}:{projectId:target.projectId}),currentUserId:actorUserId})}),
-  assertCurrent() {
-   const current = lowcodeApi.readRequestScope()
-   if (current.token !== scope.token || current.headers['X-AppId'] !== applicationId
-    || lowcodeApi.session.get()?.identity.userId !== actorUserId) {
-    throw Error('CONTENT_AUTHORING_STALE: 正文编制的会话或目标已失效')
-   }
-  },
  }
 }
 
@@ -122,7 +123,7 @@ export class ContentAuthoringHost {
    ||borrowedInputs?.['projectId']!==target.projectId||borrowedInputs['currentUserId']!==actorUserId
    ||tool!==undefined&&borrowed.tool!==tool))
    throw Error('CONTENT_AUTHORING_RUNTIME_IDENTITY_REQUIRED')
-  const key=JSON.stringify([target.applicationId,target.pageId,target.scenarioId,target.projectId,target.draftId,lowcodeApi.readRequestScope().token,actorUserId])
+  const key=JSON.stringify([target.applicationId,target.pageId,target.scenarioId,target.projectId,target.draftId,session.enterpriseId,lowcodeApi.readRequestScope().token,actorUserId])
   if(this.#key===key && this.#binding&&this.#tool===tool){this.#binding.assertCurrent();return this.#binding}
   if(this.hasPending)throw Error('CONTENT_AUTHORING_PENDING: 请先处理原项目的未保存编辑')
   const own=++this.#generation

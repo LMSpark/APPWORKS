@@ -25,10 +25,10 @@ function isAuthoringSession(value:unknown):value is ContentAuthoringScriptSessio
   typeof value['readOriginalSave']==='function'
 }
 
-const auth = vi.hoisted(() => ({token:'session-1', userId:'U', appId:'APP'}))
+const auth = vi.hoisted(() => ({token:'session-1', userId:'U', appId:'APP',enterpriseId:'A'}))
 const load = vi.hoisted(() => vi.fn())
 vi.mock('@/platform-adapters/lowcode-http', () => ({lowcodeApi:{
- session:{get:()=>auth.userId ? {identity:{userId:auth.userId}} : null},
+ session:{get:()=>auth.userId ? {identity:{userId:auth.userId},enterprise:{id:auth.enterpriseId}} : null},
  readRequestScope:()=>({token:auth.token,headers:{'X-AppId':auth.appId}}),
 }}))
 vi.mock('@/platform-adapters/data-space/runtime', () => ({loadLowcodeRuntimeScenario:load}))
@@ -39,7 +39,7 @@ const projectScope:DataViewFilterTree = {field:'projectId',operator:'eq',value:p
 const draftScope:DataViewFilterTree = {logic:'and',filters:[projectScope,{field:'userId',operator:'eq',value:param('currentUserId')}]}
 const originalStubs={...config.global.stubs}
 let wrapper:VueWrapper|undefined
-beforeEach(()=>{auth.token='session-1';auth.userId='U';auth.appId='APP';load.mockReset()})
+beforeEach(()=>{auth.enterpriseId='A';auth.token='session-1';auth.userId='U';auth.appId='APP';load.mockReset()})
 afterEach(()=>{wrapper?.unmount();wrapper=undefined;config.global.stubs=originalStubs})
 function fixture(scoped=true,hiddenProject:boolean|(()=>boolean)=false,draftKey='draftId',scenarioId='SPACE',projectCount=1,
  readDraftAuthor?:(actor:unknown)=>unknown,receipt?:Readonly<Record<string,string>>) {
@@ -523,4 +523,44 @@ it('keeps the real Page19 configuration host when production dispatch receives a
     new AbortController().signal))).rejects.toThrow('CONFIGURATION_RELEASE_PAGE_REQUEST')
   expect(readScenario).not.toHaveBeenCalled()
  }finally{runtime.dispose()}
+})
+
+it('isolates the same author, project and draft keys across two enterprises and preserves pending edits',async()=>{
+ const first=fixture(),host=new ContentAuthoringHost(),original=await host.open(target)
+ original.setPending(true)
+ auth.enterpriseId='B'
+ expect.soft(original.assertCurrent).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+ original.setPending(false)
+ expect.soft(host.hasPending).toBe(true)
+ await expect.soft(host.open(target)).rejects.toThrow('CONTENT_AUTHORING_PENDING')
+ expect(first.save).not.toHaveBeenCalled()
+ expect(load).toHaveBeenCalledTimes(1)
+ auth.enterpriseId='A'
+ original.setPending(false)
+ const second=fixture()
+ auth.enterpriseId='B'
+ const reopened=await host.open(target)
+ expect(reopened.runtime).not.toBe(original.runtime)
+ expect(original.runtime.destroyed).toBe(true)
+ expect(reopened.runtime.getDataSet('SPACE')).toBe(second.ds)
+ expect(second.queries).toHaveBeenCalledTimes(2)
+ expect(second.save).not.toHaveBeenCalled()
+ reopened.assertCurrent()
+ host.close()
+})
+
+it('does not read the draft when the enterprise changes while the scenario loads',async()=>{
+ const host=new ContentAuthoringHost()
+ const {ds,queries,save}=fixture()
+ load.mockReset().mockImplementationOnce(async()=>{auth.enterpriseId='B';return ds})
+ await expect(host.open(target)).rejects.toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+ expect(queries).not.toHaveBeenCalled()
+ expect(save).not.toHaveBeenCalled()
+ expect(host.binding).toBeUndefined()
+})
+
+it('requires an authenticated enterprise before loading the draft',async()=>{
+ auth.enterpriseId=''
+ await expect(new ContentAuthoringHost().open(target)).rejects.toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_REQUIRED')
+ expect(load).not.toHaveBeenCalled()
 })

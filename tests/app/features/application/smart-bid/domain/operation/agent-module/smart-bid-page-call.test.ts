@@ -24,7 +24,7 @@ import {prepareConfigurationRelease} from '@/views/features/application/smart-bi
 const app = 'D8490EC99436A8B9AFDE205BE3153802'
 const state=vi.hoisted(()=>({script:'',sent:false,mode:'',forwarded:vi.fn()}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
- session:{get:()=>({identity:{userId:'FIXTURE_USER'}})},readRequestScope:()=>({
+ session:{get:()=>({identity:{userId:'FIXTURE_USER'},enterprise:{id:'ORG'}})},readRequestScope:()=>({
   token:'FIXTURE_SESSION',headers:{'X-AppId':'D8490EC99436A8B9AFDE205BE3153802'},
  }),
 }}))

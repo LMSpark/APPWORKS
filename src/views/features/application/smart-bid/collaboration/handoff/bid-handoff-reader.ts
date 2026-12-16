@@ -53,6 +53,6 @@ export async function readRegisteredBidHandoff(host:ContentRevisionReadHost,
  assertCurrent()
  const items=Object.freeze(Array.from<unknown>(row['items']).map(readItem))
  const selected=await readReceipts(scope,items)
- const result=assessBidHandoff(scope,{items,receipts:selected.receipts,assertCurrent:()=>{assertCurrent();selected.assertCurrent()}})
+ const result=assessBidHandoff(scope,{items,get receipts(){return selected.receipts},assertCurrent:()=>{assertCurrent();selected.assertCurrent()}})
  return Object.freeze({...result,handoffId})
 }

@@ -19,9 +19,18 @@ type Receipt=Scope&Readonly<{
 export function assessBidHandoff(scope:Scope,source:Readonly<{
  items:readonly Item[];receipts:readonly Receipt[];assertCurrent:()=>void
 }>){
+ source.assertCurrent()
  const receipts=[...source.receipts]
- const assertCurrent=()=>{source.assertCurrent();for(const receipt of receipts)receipt.assertCurrent()}
- assertCurrent()
+ for(const receipt of receipts)receipt.assertCurrent()
+ const fields=['projectId','lotId','roundId','stageId','itemId','versionRef','receiverId','taskReceiptRef','state'] as const
+ const original=receipts.map(receipt=>fields.map(field=>receipt[field]))
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const receipt of receipts)receipt.assertCurrent()
+  const current=source.receipts
+  if(current.length!==receipts.length||receipts.some((receipt,index)=>current[index]!==receipt||
+   fields.some((field,position)=>receipt[field]!==original[index]?.[position])))throw Error('BID_HANDOFF_SCOPE')
+ }
  const keys=['projectId','lotId','roundId','stageId'] as const
  const itemIds=new Set(source.items.map(item=>item.id))
  const error='BID_HANDOFF_SCOPE'
@@ -31,7 +40,7 @@ export function assessBidHandoff(scope:Scope,source:Readonly<{
  const receiptRefs=new Set<string>()
  for(const receipt of receipts){
   const key=receiptKey(receipt.itemId,receipt.versionRef)
-  if(keys.some(field=>scope[field]!==receipt[field])||!itemIds.has(receipt.itemId)||
+  if(!['ACCEPTED','RETURNED'].includes(receipt.state)||keys.some(field=>scope[field]!==receipt[field])||!itemIds.has(receipt.itemId)||
    ![receipt.taskReceiptRef,receipt.versionRef,receipt.receiverId].every(identity)||byVersion.has(key)||
    receiptRefs.has(receipt.taskReceiptRef))throw Error(error)
   byVersion.set(key,receipt)

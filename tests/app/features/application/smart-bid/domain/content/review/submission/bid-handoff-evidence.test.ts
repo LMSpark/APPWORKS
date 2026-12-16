@@ -206,6 +206,12 @@ it('keeps responsibility with the original assignee until the current version is
   expect(view.fieldAccess(view.rows[0]!,'items').read).toBe('invisible')
   expect(readReceipts).toHaveBeenCalledOnce()
   hidden=false
+  const live={receipts:[current],assertCurrent}
+  readReceipts.mockResolvedValueOnce(live)
+  const loaded=await invoke()
+  loaded.assertCurrent()
+  live.receipts=[]
+  expect(loaded.assertCurrent).toThrow('BID_HANDOFF_SCOPE')
   readReceipts.mockImplementationOnce(async()=>{
    selection.roundId='R2'
    return {receipts:[current],assertCurrent}
@@ -251,4 +257,32 @@ it('keeps the original receiver and outstanding work when a late correction chan
   receiverId:'NEW',acceptanceReceiptRef:null,requiresAcceptance:true,trackingAssigneeId:'OWNER',openIssueRefs:['BANK','LATE']}]})
  current=false
  expect(diff.assertCurrent).toThrow('ORIGINAL_RECEIPT_WITHDRAWN')
+})
+
+it.each(['unknown','returned','removed','receiver','version','unchanged'])('移交复核保留原签收边界 %s',mode=>{
+ const scope={projectId:'P',lotId:'LOT',roundId:'R',stageId:'RESULT'}
+ const assertCurrent=()=>{}
+ const item={id:'REFUND',versionRef:'V1',receiverId:'FINANCE',originalAssigneeId:'OWNER',
+  openIssueRefs:['BANK'],followupRef:'QUERY',nextDueAt:'2028-02-29T10:00:00Z'}
+ const receipt={...scope,itemId:item.id,versionRef:item.versionRef,receiverId:item.receiverId,
+  taskReceiptRef:'R1',state:'ACCEPTED' as const,assertCurrent}
+ const previous=assessBidHandoff(scope,{items:[item],receipts:[receipt],assertCurrent})
+ const latest={...receipt,taskReceiptRef:'R2'}
+ const source={items:[item],receipts:[latest],assertCurrent}
+ const compare=()=>compareBidHandoffVersions(previous,assessBidHandoff(scope,source))
+ if(mode==='unknown'){
+  Reflect.set(latest,'state','UNKNOWN')
+  expect(compare).toThrow('BID_HANDOFF_SCOPE')
+  return
+ }
+ const result=compare()
+ expect(result.items[0]).toMatchObject({acceptanceReceiptRef:'R2',trackingAssigneeId:'FINANCE'})
+ if(mode==='returned')Reflect.set(latest,'state','RETURNED')
+ if(mode==='removed')source.receipts.length=0
+ if(mode==='receiver')latest.receiverId='OTHER'
+ if(mode==='version')latest.versionRef='V2'
+ if(mode==='unchanged')expect(result.assertCurrent).not.toThrow()
+ else expect(result.assertCurrent).toThrow('BID_HANDOFF_SCOPE')
+ if(mode==='returned')expect(compare().items[0]).toMatchObject({acceptanceState:'RETURNED',requiresAcceptance:true,
+  acceptanceReceiptRef:null,trackingAssigneeId:'OWNER',openIssueRefs:['BANK']})
 })

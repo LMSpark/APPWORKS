@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineComponent, h, nextTick, reactive } from 'vue'
 import { FieldText, FieldTextarea, FieldCheckbox, FieldSlider, FieldRate, FieldColor, FieldMention, FieldNumber } from '@spark-appworks/spark-component'
 import { DATA_ROW, DATA_SOURCE, SPARK_REGISTRY_KEY, Spark, useSparkComponent } from '@spark-appworks/spark-component'
 import { SUBTREE_FIELD_POLICY } from '../../../../packages/spark-component/src/permission'
 import { SparkData, type DataView } from '@spark-appworks/spark-data'
 import { mountFieldInContext } from '../../../support/helpers/mount-field-in-context'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus, { ElForm, ElInputNumber } from 'element-plus'
 import { DataSpaceQueryTable } from '@spark-appworks/spark-data'
 import { DataSpaceQueryContext } from '@spark-appworks/spark-data'
@@ -456,12 +456,13 @@ describe('原查询字段双通道呈现', () => {
       lingma_sys_params: { e: editable ? ['name'] : [], d: false },
     })
     const state = reactive({ disabled: true })
+    const onChange = vi.fn(), onUpdate = vi.fn()
     const { registry, rootContext } = Spark.createSystem()
     const Provider = defineComponent({ setup() {
       const { sparkProvide } = useSparkComponent({ type: 'r-form' }, { parentContext: rootContext })
       sparkProvide(DATA_SOURCE, view)
       return () => h(ElForm, { disabled: state.disabled }, {
-        default: () => h(FieldText, { type: 'r-text', field: 'name' }),
+        default: () => h(FieldText, { type: 'r-text', field: 'name', onChange, 'onUpdate:modelValue': onUpdate }),
       })
     } })
     const wrapper = mount(Provider, { global: {
@@ -475,18 +476,24 @@ describe('原查询字段双通道呈现', () => {
       await nextTick()
       expect(view.hasEditingChanges()).toBe(false)
       expect(view.fieldAccess(view.currentRow, 'name').write === 'allowed').toBe(editable)
+      expect(onChange).not.toHaveBeenCalled()
+      expect(onUpdate).not.toHaveBeenCalled()
 
       state.disabled = false
       await nextTick()
       expect(input.props('disabled')).toBe(!editable)
       input.vm.$emit('update:modelValue', 'explicit edit')
-      await nextTick()
+      await flushPromises()
+      expect(onChange).toHaveBeenCalledTimes(editable ? 1 : 0)
+      expect(onUpdate.mock.calls).toEqual(editable ? [['explicit edit']] : [])
       expect(readCurrentFieldValue(view, 'name')).toBe(editable ? 'explicit edit' : 'original')
 
       state.disabled = true
       await nextTick()
       input.vm.$emit('update:modelValue', 'blocked again')
-      await nextTick()
+      await flushPromises()
+      expect(onChange).toHaveBeenCalledTimes(editable ? 1 : 0)
+      expect(onUpdate.mock.calls).toEqual(editable ? [['explicit edit']] : [])
       expect(readCurrentFieldValue(view, 'name')).toBe(editable ? 'explicit edit' : 'original')
       expect(view.currentRow?.['name']).toBe('original')
     } finally {

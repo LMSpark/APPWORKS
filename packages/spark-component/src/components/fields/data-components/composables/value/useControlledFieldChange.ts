@@ -51,6 +51,8 @@ export function useControlledFieldChange<TValue>(options: UseControlledFieldChan
   /** @param nextValue 新字段值；@param isCurrentIntent 取消/新动作时失效的操作守卫。 */
   async function handleControlledChange(nextValue: TValue, isCurrentIntent: () => boolean = () => true): Promise<boolean> {
     const valid = options.captureWriteGuard?.() ?? (() => true)
+    // 业务回调也能触发页面动作，分派前和异步返回后分别核对。
+    if (!valid() || !isCurrentIntent()) return false
     const previousValue = options.getValue()
     let applied = false
     const {dispatch} = useEventDefaults<{change: [nextValue: TValue, previousValue: TValue]}>({

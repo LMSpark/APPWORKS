@@ -220,3 +220,60 @@ it.each(['original','changed','released','replaced-proof'])('rechecks the origin
     expect(vi.mocked(service.showMessage).mock.calls.some(([text])=>text==='next')).toBe(valid)
   }finally{ds.destroy()}
 })
+
+it.each(['open','closed','reloaded'])('returns same-key orders only to their original node invocation (%s)',async mode=>{
+  const {PageRuntime,PageTool,capturePageRuntimeCall}=await import('@spark-appworks/spark-project-model')
+  const tool=new PageTool({pageId:'orders'})
+  tool.markLoaded()
+  let started=()=>{},release=()=>{}
+  const waiting=new Promise<void>(resolve=>{started=resolve})
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const open=async (node:string)=>{
+    const fixture=await navigationFixture(node)
+    const runtime=new PageRuntime({tool,scenarioIds:['NAV','DEVICE'],mainScenarioId:'NAV',deferredScenarioIds:['DEVICE'],
+      nodeInputs:{declarations:{mode:{type:'string',fixed:node}},args:{}},
+      loadScenario:async id=>{
+        if(id==='DEVICE')return SparkData.createDataSet({dataSetName:'Device',scenarioId:id,tables:{
+          Device:{tableName:'Device',columns:[{name:'id',type:'number',isPrimaryKey:true}],views:{default:{},detail:{rows:[{id:42}]}}}}})
+        return fixture.ds.destroyed ? (await navigationFixture('reopened')).ds : fixture.ds
+      }})
+    await runtime.load()
+    const invokeHostCommand=vi.fn(async()=>({async detail(){
+      if(node==='query'){started();await gate}
+      return {id:42,name:`${node}-result`}
+    }}))
+    const run=()=>executeActionDescriptor({...command,resultMethod:'detail',input:{mode:{$pageInput:'mode'}},
+      then:{action:'show-message',message:'next'}},{...fixture.ctx,invokeHostCommand,
+      isCurrent:capturePageRuntimeCall(runtime),
+      getPageInputs:()=>{
+        const inputs=runtime.call.pageInputs
+        if(!inputs)throw Error('缺少工单节点固定模式')
+        return inputs
+      },
+      resolveView:key=>runtime.resolveView(key)??null})
+    return {runtime,run,invokeHostCommand,service:fixture.service}
+  }
+  const a=await open('query'), b=await open('dispatch')
+  try{
+    expect(a.runtime.instanceId).not.toBe(b.runtime.instanceId)
+    const pending=a.run()
+    await Promise.race([waiting,pending.then(()=>{throw Error('原调用未等待详情')})])
+    if(mode==='closed')a.runtime.dispose()
+    if(mode==='reloaded')await a.runtime.reload()
+    await b.runtime.ensureScenarioLoaded('DEVICE')
+    expect(b.runtime.resolveView('DEVICE@Device@detail')?.rows[0]?.['id']).toBe(42)
+    await b.run()
+    release()
+    await pending
+    for(const [entry,node] of [[a,'query'],[b,'dispatch']] as const){
+      expect(entry.invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.read',{mode:node})
+      const delivered=entry===b||mode==='open'
+      expect(vi.mocked(entry.service.showMessage).mock.calls.some(([text])=>text==='next')).toBe(delivered)
+      if(entry.runtime.destroyed)continue
+      const view=entry.runtime.resolveView('NAV@Users@default')!
+      expect(view.queryContext).not.toHaveProperty('mode')
+      expect(view.rows.find(row=>row['id']===42)?.['name']).toBe(delivered?`${node}-result`:'reopened')
+    }
+    if(!a.runtime.destroyed)expect(a.runtime.getDataSet('DEVICE')).toBeUndefined()
+  }finally{release();a.runtime.dispose();b.runtime.dispose()}
+})

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百七十四批（03-01-01，1 批）。** [应用创建与维护](plan-tree/03-01-identity.md#验收标准) main 从三端一致的 61e048041180c18b0ade349fea7e8c13a5d8b6b3 接续。主记录地址回读多首空格或尾空格，改前两例均提前派发三项关联，修后应用管理 5 文件 180/180，改前后 typecheck、定向 ESLint、verify:arch、verify:file-size 通过。未改分母，未跑阶段全量或实服。接续 03-01-02 应用配置。
+
 **2026-12-16 第七百七十三批（02 企业反向审核合并，1 批）。** [企业验收](plan-tree/02-tenant.md#验收标准) main 从 0a01d63166ea3d6aad612fa7f0c9feb66a662f66 后 8 次提交至三端一致的 723bbe6a64c45b11c2f552efcb9fb083ba828c47。验前验后干净。pnpm run verify、pnpm run test:run --maxWorkers=6（890 文件 17382 项）、pnpm run build、pnpm run verify:dist 均退出 0。首次并发 pnpm run test:packages:run --maxWorkers=3 退出 1，spark-component 的 filter-json-native-editor 和 spark-json-editor-native 各一例超时 5000ms，另见 getClientRects 不可用，未确定因果。两个文件单独 6/6，未改候选或超时设置，pnpm run test:packages:run --maxWorkers=1 七包 176 文件 3089 项全部通过。按 test:all 两部分计数，不重复累加。并发稳定性待观察，保留混合导入及页面序列化用途提示。未操作实服，未改分母。接续 03-01-01 应用创建与维护。
 
 **2026-12-16 第七百七十二批（02-03-02，1 批）。** [进入平台管理应用](plan-tree/02-03-administration.md#验收标准) main 从三端一致的 836c7d04e2cbfb14beab85678b4f9a386b93fde1 接续。改名前后确认不一致时原实现仍调用保存，换绑后拒绝操作仍暂存状态。修后入驻管理 6 文件 221/221，改前后 typecheck、定向 ESLint、verify:arch、verify:file-size、verify:page-thin 通过。未改分母，未跑阶段全量或实服。接续 02 企业阶段合并回归。

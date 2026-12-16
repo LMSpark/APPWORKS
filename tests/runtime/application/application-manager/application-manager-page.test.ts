@@ -748,7 +748,7 @@ describe('application manager restored with standard components and formal DataV
     ['AppDesc', '另一个主记录简称'],
     ['EntId', 'ENT-2'],
     ['CreateUser', 'USER-2'],
-    ['AppType', '6'],
+    ['AppType', '6'], ['WebUrl', ' /n'], ['WebUrl', '/n '],
   ])('keeps companion writes closed when the original application key returns a different %s', async (field, value) => {
     const {view} = await open()
     await fillCreate(view)

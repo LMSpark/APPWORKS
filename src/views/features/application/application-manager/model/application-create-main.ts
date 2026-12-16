@@ -14,7 +14,7 @@ export type ApplicationCreateMain = Readonly<{
   AppDesc: string
   /** 创建时提交的备注，保留空值。 */
   Memo: string
-  /** 新应用的站点运行路径。 */
+  /** 提交前已规范化的站点路径，回读时按原值核对。 */
   WebUrl: string
   /** 创建应用的企业，不能据此推断使用企业或生产数据归属。 */
   EntId: string
@@ -28,7 +28,7 @@ export function applicationCreateMain(row: Readonly<DataRow> | null | undefined)
   function text(field: typeof fields[number]): string {
     const value = row?.[field]
     if (typeof value !== 'string') return ''
-    return field === 'EntId' || field === 'CreateUser' ? value : value.trim()
+    return field === 'EntId' || field === 'CreateUser' || field === 'WebUrl' ? value : value.trim()
   }
   return {AppName: text('AppName'), AppDesc: text('AppDesc'), Memo: text('Memo'), WebUrl: text('WebUrl'), EntId: text('EntId'),
     CreateUser: text('CreateUser'), AppType: text('AppType')}

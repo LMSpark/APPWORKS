@@ -386,7 +386,7 @@ it('双企业同时持有同键工单时，B 拒绝 A 的引用和混合批次�
   expect(http.saveRequests).toHaveLength(1)
 })
 
-it('禁用来源目录时同表双视图共享正式模型，详情分派及回读保留列表同键草稿', async () => {
+it.each(['confirmed','lost'])('禁用来源目录时同表双视图共享正式模型，详情分派及回读保留列表同键草稿 (%s)', async outcome => {
   const http = new TicketHttp()
   const unavailable = () => {throw Error('来源目录未启用')}
   const catalog = LowcodeDataSpaceSourceCatalog
@@ -437,8 +437,34 @@ it('禁用来源目录时同表双视图共享正式模型，详情分派及回�
     expect(a.pending.hasEditingChanges()).toBe(false)
     expect(a.detail.fieldAccess(a.detail.rows[0]!, 'assignee').write).toBe('denied')
     b.detail.updateEditingValue('K', 'assignee', 'worker')
-    expect(await b.page.getDataSet('SCENE')!.saveRecord(b.detail, 'K')).toMatchObject({savedCount: 1, failedCount: 0,
-      viewResults: [{viewId: 'detail', savedCount: 1}]})
+    const ds = b.page.getDataSet('SCENE')!
+    await expect(a.page.getDataSet('SCENE')!.saveRecord(b.detail,'K')).rejects.toThrow('DATA_SET_SAVE_IDENTITY')
+    let release = () => {}
+    http.saveGate = new Promise<void>(resolve => {release = resolve})
+    const started = new Promise<void>(resolve => {http.saveStarted = resolve})
+    if (outcome === 'lost') http.saveError = Error('lost detail receipt')
+    const pending = Promise.allSettled([ds.saveRecord(b.detail,'K')])
+    try {
+      await Promise.race([started,pending.then(()=>{throw Error('未发出详情分派')})])
+      const batchId = ds.saveJournal.batchId
+      expect(batchId).toBeTruthy()
+      await expect(ds.saveRecord(b.pending,'K')).rejects.toThrow('DATA_SET_SAVE_JOURNAL_ACTIVE')
+      expect(ds.saveJournal.batchId).toBe(batchId)
+      expect(b.pending.getEditingRow('K')?.['assignee']).toBe('draft')
+      release()
+      const [result] = await pending
+      if (outcome === 'lost') {
+        expect(result.status).toBe('rejected')
+        expect(ds.saveJournal.views).toMatchObject([{viewId:'detail',state:'unknown'}])
+        await expect(ds.saveRecord(b.pending,'K')).rejects.toThrow('DATA_SET_SAVE_JOURNAL_CONFLICT')
+        expect(ds.saveJournal.batchId).toBe(batchId)
+        expect(await ds.verifySaveJournal()).toMatchObject({batchId,completed:true})
+      } else {
+        expect(result).toMatchObject({status:'fulfilled',value:{savedCount:1,failedCount:0,
+          viewResults:[{viewId:'detail',savedCount:1}]}})
+      }
+      expect(ds.saveJournal.views).toMatchObject([{viewId:'detail',confirmedCount:1}])
+    } finally {release()}
     await b.detail.loadFromServer()
     expect(b.detail.rows[0]?.['assignee']).toBe('worker')
     expect(b.pending.getEditingRow('K')?.['assignee']).toBe('draft')
@@ -456,7 +482,7 @@ it('禁用来源目录时同表双视图共享正式模型，详情分派及回�
     expect(new Set([...pages].map(page => page.call.instanceId)).size).toBe(4)
     expect(http.saveRequests).toHaveLength(1)
     expect(http.queryRequests.map(request => request.headers?.['tenant-id']))
-      .toEqual(['test', 'test', 'second', 'second', 'second', 'second', 'second', 'test', 'test'])
+      .toEqual(['test', 'test', ...Array(outcome === 'lost' ? 6 : 5).fill('second'), 'test', 'test'])
     for (const spy of spies) expect(spy).not.toHaveBeenCalled()
   } finally {
     for (const spy of spies) spy.mockRestore()

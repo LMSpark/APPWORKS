@@ -12,6 +12,7 @@
 
 import { defineJsonField, type JsonValue, type JsonObject, type JsonDocument } from '../core/json-types'
 import type { JsonTreeNode, FlatJsonTreeDocument } from './tree-types'
+import { readTreeScalar } from './tree-utils'
 
 /**
  * 从平铺行还原 JsonDocument。按 `order` 字段排序同级子节点。
@@ -57,7 +58,7 @@ export function restoreJsonDocumentFromFlat(flat: FlatJsonTreeDocument): JsonDoc
     if (row.type === 'array') return children.map(buildValue)
     if (row.type === 'object') return buildObject(children)
     if (children.length) throw new Error(`restoreJsonDocumentFromFlat: scalar parent "${row.id}"`)
-    return row.value
+    return readTreeScalar(row)
   }
 
   const roots = childrenMap.get(null) ?? []

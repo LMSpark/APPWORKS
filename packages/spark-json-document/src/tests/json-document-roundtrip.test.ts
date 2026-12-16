@@ -63,3 +63,21 @@ it('rejects ambiguous or unreachable rows instead of dropping historical content
   expect(()=>restore({parentId:'a'})).toThrow(/parent.*a/)
   expect(restoreJsonDocumentFromFlat({rootType:'array',rows:[{...row,segment:0}]})).toStrictEqual([0])
 })
+
+it.each([Infinity,-Infinity,NaN])('rejects %s before construction or editing can turn it into null', value => {
+  const model = buildTreeModel({limit:0})
+  const limit = Array.from(model.values()).find(row=>row.segment==='limit')!
+  expect(()=>buildTreeModel({limits:[value]})).toThrow(/finite/)
+  expect(()=>updateNodeValue(model,limit.id,value)).toThrow(/finite/)
+  expect(()=>updateNodeValue(model,limit.id,{values:[value]})).toThrow(/finite/)
+  expect(exportJsonDocument(model)).toStrictEqual({limit:0})
+})
+
+it.each([null,false,'0',Infinity,NaN])('rejects incompatible numeric rows in both document formats (%s)', value => {
+  const model = new Map(buildTreeModel({limit:0}))
+  const limit = Array.from(model.values()).find(row=>row.segment==='limit')!
+  const invalid = {...limit,value}
+  model.set(limit.id,invalid)
+  expect(()=>exportJsonDocument(model)).toThrow(limit.id)
+  expect(()=>restoreJsonDocumentFromFlat({rootType:'object',rows:[{...invalid,parentId:null}]})).toThrow(limit.id)
+})

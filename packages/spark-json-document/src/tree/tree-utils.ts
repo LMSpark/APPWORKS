@@ -39,7 +39,10 @@ export function inferNodeType(value: JsonValue): JsonNodeType {
   if (Array.isArray(value)) return 'array'
   if (isJsonObject(value)) return 'object'
   if (typeof value === 'string') return 'string'
-  if (typeof value === 'number') return 'number'
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('JSON numbers must be finite')
+    return 'number'
+  }
   if (typeof value === 'boolean') return 'boolean'
   return 'null'
 }
@@ -145,7 +148,7 @@ export function toJsonValue(nodes: ReadonlyMap<string, JsonTreeNode>, uid: strin
     }
     return obj
   }
-  return n.value
+  return readTreeScalar(n)
 }
 
 // ── 公共工具 ──────────────────────────────────────────────────
@@ -170,4 +173,12 @@ export function ensureUniqueObjectKey(
   let index = 1
   while (Object.hasOwn(target, `${baseKey}${index}`)) index += 1
   return `${baseKey}${index}`
+}
+
+/** 旧树与平铺记录共用相同的标量合同，拒绝将损坏的数值作为空值重新保存。 */
+export function readTreeScalar(row: JsonTreeNode): JsonTreeNode['value'] {
+  const {type, value} = row
+  if (type === 'null' && value === null || type === 'boolean' && typeof value === 'boolean'
+    || type === 'string' && typeof value === 'string' || type === 'number' && typeof value === 'number' && Number.isFinite(value)) return value
+  throw new Error(`JSON tree row "${row.id}" has an invalid ${type} value`)
 }

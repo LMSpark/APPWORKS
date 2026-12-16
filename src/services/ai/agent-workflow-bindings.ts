@@ -272,7 +272,7 @@ async function readTaskDefinition(task: typeof PAGE_DESIGN_EDITOR_SOURCE | typeo
   if (typeof raw !== 'string' || raw === '') throw new Error(`AGENT_WORKFLOW_DIRECTORY_MISSING: 未配置 ${task} 的工作流目录键`)
   const directoryKey = agentWorkflowId(raw)
   const result = await readWorkflowDefinition(directoryKey)
-  const {registration, resolveInstance, beforeFunctionCall} = result.definition.workflow.runtimeBinding
+  const {beforeFunctionCall} = result.definition.workflow.runtimeBinding
   // 内核允许无门禁的通用工作流。应用设计任务必须在注册前确认原任务的工具检查已挂接。
   const planning = task === PROJECT_PLANNING_EDITOR_SOURCE
   const completion = planning ? 'completeProjectPlanning' : 'completePageDesign'
@@ -285,7 +285,7 @@ async function readTaskDefinition(task: typeof PAGE_DESIGN_EDITOR_SOURCE | typeo
   if (!rules?.some(rule => rule.kind === required) || rules.some(rule => !supported.has(rule.kind))) {
     throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 缺少 ${required} 或包含不支持的工具检查`)
   }
-  if (registration.alias !== task || registration.moduleId !== task || resolveInstance.editorSource !== task) {
+  if (!matchesTaskHost(task, result.definition.workflow.runtimeBinding)) {
     throw new Error(`AGENT_WORKFLOW_TASK_MISMATCH: ${directoryKey} 与宿主任务 ${task} 不一致`)
   }
   return result
@@ -431,4 +431,22 @@ function pageTaskPrompt(input: JsonParams, original?: PageDesignRunInput): strin
     throw Error('提示词输入与本轮页面设计任务不一致，请核对原需求、目标和操作范围')
   }
   return formatPageDesignSystemPrompt(original)
+}
+
+/** 宿主按任务提供编辑器和输入。即使两处声明一起改成另一任务的值，也不能复用其调用合同。 */
+const taskHostContracts = {
+  [PAGE_DESIGN_EDITOR_SOURCE]: {identity:'requestId', message:'description', root:'ProjectWorkspace'},
+  [PROJECT_PLANNING_EDITOR_SOURCE]: {identity:'projectScopeKey', message:'requirement', root:'ProjectBlueprint'},
+} as const
+
+type TaskRuntimeBinding = Awaited<ReturnType<typeof readWorkflowDefinition>>['definition']['workflow']['runtimeBinding']
+
+function matchesTaskHost(task: keyof typeof taskHostContracts, binding: TaskRuntimeBinding): boolean {
+  const {registration, inputContract, resolveInstance, modelProjectionRef, executableRef} = binding
+  const {identity, message, root} = taskHostContracts[task]
+  return registration.alias === task && registration.moduleId === task && registration.businessId === task &&
+    resolveInstance.editorSource === task && resolveInstance.identityField === identity &&
+    inputContract.identityField === identity && inputContract.messageField === message &&
+    modelProjectionRef.rootClassName === root && executableRef.exportName === root &&
+    executableRef.moduleSpecifier === PROJECT_MODEL_MODULE_SPECIFIER
 }

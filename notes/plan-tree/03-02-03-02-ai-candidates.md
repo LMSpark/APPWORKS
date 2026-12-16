@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+第七百九十批（03-02-03-02-12）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L444)核业务标识、输入与实例定位字段、消息字段、模型根类及执行类。页面设计由请求号定位工作区，项目策划由应用范围定位蓝图。[双任务反例](../../tests/app/services/workflow-designs.test.ts#L554)交换任一声明或成对替换，均在注册前拒绝并释放定义读取方。定义来源摘要仍按读取原文产生，应用候选须另行审批。仅核仓内定义与模拟文件读取，正式发布和部署采用待实证。
+
 第七百八十九批（03-02-03-02-11）。[工具审批](../../src/services/project-planning/project-planning-ai-runner.ts#L476)交付冻结副本，等待前后核会话、模块与应用，返回时比对原实例、工具和参数。取消只通知一次，结束后[工具结果和重置](../../src/services/project-planning/project-planning-ai-runner.ts#L342)不再传给外部记录。[并行策划](../../tests/app/services/project-planning-ai-runner.test.ts#L981)覆盖两个应用独立通过、跨应用误调、换实例、换工具、改嵌套参数、单侧取消和退出后迟回。仅验本地注入适配器，不证明服务端鉴权或跨设备调度。
 
 第七百八十八批（03-02-03-02-10）。[交付反馈](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L669)先核原应用和策划范围，带候选的保存结果再按[根节点](../../tests/app/services/project-planning-ai-runner.test.ts#L432)核对本次确认的蓝图。工作区重载时保留原保存结论，应用归属冲突时不宣称本应用已保存。[原窗口](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L463)保留请求和候选，阻止同窗再次启动，[开始按钮](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L127)同步禁用。新窗口仍须核验待处理的原提交。此项只核本地工作区，实服原次恢复待验。

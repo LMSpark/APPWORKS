@@ -548,6 +548,37 @@ describe('workflow design helpers', () => {
     expect(lowcodeRuntimeMock.createFileOwner).not.toHaveBeenCalled()
     expect(host.listRegistrations()).toHaveLength(0)
   })
+
+  for (const task of ['pageDesign','projectPlanning'] as const) {
+    it.each(['business','input','instance','both','message','model','executable','paired'])(
+      `rejects mismatched ${task} host binding before registration (%s)`, async field => {
+        const definition = structuredClone(task === 'pageDesign' ? pageDefinition : planningDefinition)
+        const binding = definition.workflow.runtimeBinding
+        const other = (task === 'pageDesign' ? planningDefinition : pageDefinition).workflow.runtimeBinding
+        if (field === 'business') binding.registration.businessId = other.registration.businessId
+        if (field === 'input' || field === 'both') binding.inputContract.identityField = other.inputContract.identityField
+        if (field === 'instance' || field === 'both') binding.resolveInstance.identityField = other.resolveInstance.identityField
+        if (field === 'message') binding.inputContract.messageField = other.inputContract.messageField
+        if (field === 'model' || field === 'paired') binding.modelProjectionRef.rootClassName = other.modelProjectionRef.rootClassName
+        if (field === 'executable' || field === 'paired') binding.executableRef.exportName = other.executableRef.exportName
+        lowcodeRuntimeMock.fileOwner.readDocument.mockResolvedValueOnce(JSON.stringify(definition))
+        const host = createAiAgentHost({turnCallbacks:{
+          executeTurn:async () => ({text:'',toolCalls:[]}),appendMessages:async () => {},
+        }})
+        const editor = ():never => { throw Error('unexpected editor lookup') }
+        const knowledge = {
+          query: () => ({rootClassName:binding.modelProjectionRef.rootClassName,results:[]}),
+          modelGuide: () => '', attributeGuide: () => '', methodGuide: () => '',
+        }
+        const run = task === 'pageDesign'
+          ? activatePageDesignAgentWorkflow({host,knowledge,getPageDesignEditor:editor})
+          : activateProjectPlanningAgentWorkflow({host,knowledge,getProjectPlanningEditor:editor})
+        await expect(run).rejects.toThrow('AGENT_WORKFLOW_TASK_MISMATCH')
+        expect(host.listRegistrations()).toHaveLength(0)
+        expect(lowcodeRuntimeMock.fileOwner.dispose).toHaveBeenCalledOnce()
+      },
+    )
+  }
 })
 
 afterEach(()=>{vi.unstubAllEnvs()})

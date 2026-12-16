@@ -98,7 +98,7 @@ export function preparePublishedConfigurationReleaseCall(route:ContentAuthoringR
 ){
  const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
   const binding=bindScope(runtime,scope)
-  const assertCurrent=()=>{scope.assertCurrent();binding.assertCurrent()}
+  const assertCurrent=captureConfigurationBinding(scope,binding)
   assertCurrent()
   if(!identity(binding.scopeId))throw Error('CONFIGURATION_RELEASE_PAGE_SCOPE')
   return createConfigurationReleaseScriptHost(runtime,{scenarioId:scope.scenarioId,scopeId:binding.scopeId,assertCurrent,
@@ -299,5 +299,16 @@ function captureResponseScope(scope:Scope,binding:ResponseBinding){
    facts?.baselineId!==factBaseline||facts?.stageRef!==stage||facts?.scopeRef!==factScope||
    [appointmentBasis,commitmentBasis,assignmentBasis,fixedFacts].some(source=>source&&source.projectId!==scope.projectId))
    throw Error('BID_RESPONSE_PUBLICATION_SCOPE')
+ }
+}
+
+/** 发布入口复制作用域后仍须从原绑定复核管理目标。 */
+function captureConfigurationBinding(scope:Scope,binding:Pick<ConfigurationHost[1],'scopeId'|'configurationScope'|'assertCurrent'>){
+ const {scopeId,configurationScope}=binding
+ return ()=>{
+  scope.assertCurrent()
+  binding.assertCurrent()
+  if(binding.scopeId!==scopeId||binding.configurationScope!==configurationScope)
+   throw Error('CONFIGURATION_RELEASE_PAGE_STALE')
  }
 }

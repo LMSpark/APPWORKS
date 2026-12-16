@@ -20,9 +20,20 @@ export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'ex
  rootKind:string;directoryRef?:string;entries?:readonly EntryInput[];assertCurrent:()=>void
 }>){
  const {rootKind,directoryRef}=source
- const assertCurrent=()=>source.assertCurrent()
- assertCurrent()
+ const entries=source.entries?.map(entry=>({entry,guideRef:entry.guideRef,versionRef:entry.versionRef,
+  guideDigest:entry.guideDigest,kind:entry.kind,actionName:entry.actionName}))
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  if(source.rootKind!==rootKind||source.directoryRef!==directoryRef||source.entries?.length!==entries?.length)
+   throw Error(error)
+  entries?.forEach(({entry,guideRef,versionRef,guideDigest,kind,actionName},index)=>{
+   entry.assertCurrent()
+   if(source.entries?.[index]!==entry||entry.guideRef!==guideRef||entry.versionRef!==versionRef||
+    entry.guideDigest!==guideDigest||entry.kind!==kind||entry.actionName!==actionName)throw Error(error)
+  })
+ }
  const error='OPERATION_GUIDE_DISCOVERY_SCOPE'
+ assertCurrent()
  if(!identity(rootKind)||directoryRef!==undefined&&!identity(directoryRef))throw Error(error)
  const seen=new Set<string>()
  const declared=source.entries?.map(entry=>{
@@ -35,7 +46,7 @@ export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'ex
    throw Error(error)
   seen.add(key)
   return Object.freeze({guideRef,versionRef,guideDigest,kind,actionName,pathRefs,materialRefs,
-   assertCurrent:()=>{assertCurrent();entry.assertCurrent()}})
+   assertCurrent})
  })
  const query=await runtime.executeTool(CLASS_MODEL_TOOL_NAMES.query,{includeMembers:true})
  assertCurrent()
@@ -53,7 +64,7 @@ export async function discoverOperationGuides(runtime:Pick<ClassModelRuntime,'ex
   }
   methods.set(model['kind'],names)
  }
- for(const entry of declared??[])entry.assertCurrent()
+ assertCurrent()
  if(declared){
   const items=declared.map(entry=>Object.freeze({
    ...entry,state:methods.get(entry.kind)?.has(entry.actionName)===true?'REACHABLE' as const:'DEFINITION_REQUIRED' as const,

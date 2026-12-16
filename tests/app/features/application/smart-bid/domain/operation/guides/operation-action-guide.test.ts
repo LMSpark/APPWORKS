@@ -67,3 +67,30 @@ it('pins the selected directory evidence and refuses ambiguous or withdrawn bind
  await expect(read()).rejects.toThrow('ENTRY_WITHDRAWN')
  expect(executeTool).toHaveBeenCalledTimes(count)
 })
+it.each(['remove','replace','version','directory','root','pending'])('指南按原目录与版本重开 %s',async mode=>{
+ const text='核原件',guideDigest=await hashCanonicalSnapshotText(text)
+ const entry={guideRef:'G',versionRef:'V1',guideDigest,kind:'Route',actionName:'verify',
+  pathRefs:['DIR'],materialRefs:['DOC'],assertCurrent(){}}
+ const source={rootKind:'Route',directoryRef:'DIR',entries:[entry],assertCurrent(){}}
+ const executeTool=vi.fn(async(name:string)=>name==='model_query'?
+  {ok:true,data:{rootKind:'Route',models:[{kind:'Route',methods:[{name:'verify'}]}]}}:{ok:true,data:text})
+ const pending=discoverOperationGuides({executeTool},source)
+ if(mode==='pending'){
+  source.entries.pop()
+  await expect(pending).rejects.toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+  return
+ }
+ const directory=await pending
+ const selection={...entry}
+ const guide=await readDiscoveredOperationGuide({executeTool},directory,selection)
+ if(mode==='remove')source.entries.pop()
+ if(mode==='replace')source.entries[0]={...entry,materialRefs:['OTHER']}
+ if(mode==='version')entry.versionRef='V2'
+ if(mode==='directory')source.directoryRef='OTHER'
+ if(mode==='root')source.rootKind='OTHER'
+ const calls=executeTool.mock.calls.length
+ expect.soft(directory.assertCurrent).toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+ expect.soft(guide.assertCurrent).toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+ await expect.soft(readDiscoveredOperationGuide({executeTool},directory,selection)).rejects.toThrow('OPERATION_GUIDE_DISCOVERY_SCOPE')
+ expect.soft(executeTool).toHaveBeenCalledTimes(calls)
+})

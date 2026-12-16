@@ -395,5 +395,49 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
   hidden=true
   await expect(readRegisteredConfigurationRelease(host,original)).rejects.toThrow('DATA_VIEW_READ_ROW')
   expect(()=>proved.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')
+  hidden=false
+  versionExists=true
+  channelRow.hash=version.digest
+  const switching=page.invoke('configuration.release.submitDisable',disableInput,signal)
+  host.scopeId='OTHER'
+  await expect.soft(switching).rejects.toThrow('CONFIGURATION_RELEASE_PAGE_STALE')
+  expect.soft(submitDisable).toHaveBeenCalledTimes(2)
+  expect.soft(()=>page.assertCurrent()).toThrow('CONFIGURATION_RELEASE_PAGE_STALE')
  }finally{ds.destroy()}
+})
+
+it('invalidates inherited and missing choices when the enterprise disables a configuration',()=>{
+ const scope={kind:'TEMPLATE',key:'BID'}
+ const parent={...scope,scopeId:'GLOBAL',state:'ACTIVE' as const,pointerVersion:'G1',version:{versionId:'V',digest:'a'.repeat(64)}}
+ const local={...scope,scopeId:'ORG',state:'DISABLED' as const,pointerVersion:'P2'}
+ const source={scopeIds:['ORG','GLOBAL'],pointers:new Array<typeof parent|typeof local>(),assertCurrent(){}}
+ const missing=resolveActiveConfiguration(scope,source)
+ source.pointers.push(parent)
+ const inherited=resolveActiveConfiguration(scope,source)
+ expect.soft(missing.assertCurrent).toThrow('CONFIGURATION_POINTER_SCOPE')
+ source.pointers.push(local)
+ expect.soft(inherited.assertCurrent).toThrow('CONFIGURATION_POINTER_SCOPE')
+ const disabled=resolveActiveConfiguration(scope,source)
+ expect(disabled.state).toBe('DISABLED')
+ source.scopeIds.reverse()
+ expect.soft(disabled.assertCurrent).toThrow('CONFIGURATION_POINTER_SCOPE')
+ expect(resolveActiveConfiguration(scope,source).state).toBe('ACTIVE')
+})
+
+it.each(['permission','release','lock','owner','sent','removed','complete'])('停用后的可继续结论须复核 %s',mode=>{
+ const scope={kind:'TEMPLATE',key:'BID',scopeId:'ORG',versionId:'V1',digest:'a'.repeat(64)}
+ const stop={...scope,releaseRef:'STOP',stopScope:'NEW_SELECTION' as const,assertCurrent(){}}
+ const use={...scope,operationRef:'O',lockRef:'L',ownerId:'U',state:'UNEXECUTED' as const,
+  permission:'ALLOWED' as const,permissionRef:'AUTH',assertCurrent(){}}
+ const source={complete:true,uses:[use],assertCurrent(){}}
+ const result=assessConfigurationDisableImpact(stop,source)
+ expect(result.items[0]?.action).toBe('MAY_CONTINUE')
+ if(mode==='permission')Reflect.set(use,'permission','DENIED')
+ if(mode==='release')stop.releaseRef='OTHER'
+ if(mode==='lock')use.lockRef='NEW'
+ if(mode==='owner')use.ownerId='OTHER'
+ if(mode==='sent')Reflect.set(use,'state','EXECUTED')
+ if(mode==='removed')source.uses.pop()
+ if(mode==='complete')source.complete=false
+ expect(result.assertCurrent).toThrow('CONFIGURATION_DISABLE_IMPACT_SCOPE')
 })

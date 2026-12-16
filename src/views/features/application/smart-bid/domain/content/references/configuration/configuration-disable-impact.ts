@@ -16,7 +16,17 @@ export function assessConfigurationDisableImpact(stop:Stop,source:Readonly<{
  uses:readonly Use[];complete:boolean;assertCurrent:()=>void
 }>){
  const uses=[...source.uses]
- const assertCurrent=()=>{stop.assertCurrent();source.assertCurrent();for(const record of uses)record.assertCurrent()}
+ const capture=()=>JSON.stringify([stop.kind,stop.key,stop.scopeId,stop.versionId,stop.digest,stop.releaseRef,
+  stop.stopScope,source.complete,uses.map(use=>[use.kind,use.key,use.scopeId,use.versionId,use.digest,
+   use.operationRef,use.lockRef,use.ownerId,use.state,use.permission,use.permissionRef])])
+ const original=capture()
+ const assertCurrent=()=>{
+  stop.assertCurrent()
+  source.assertCurrent()
+  for(const record of uses)record.assertCurrent()
+  if(source.uses.length!==uses.length||uses.some((use,index)=>source.uses[index]!==use)||capture()!==original)
+   throw Error('CONFIGURATION_DISABLE_IMPACT_SCOPE')
+ }
  assertCurrent()
  const fields=['kind','key','scopeId','versionId','digest'] as const
  const seen=new Set<string>(),error='CONFIGURATION_DISABLE_IMPACT_SCOPE'

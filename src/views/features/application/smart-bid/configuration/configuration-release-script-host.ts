@@ -44,16 +44,22 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
  {readDisableImpact,readCandidate,readDisableDecision,submitEnable,submitDisable}:Readonly<{
   readDisableImpact?:ImpactReader;readCandidate?:CandidateReader;readDisableDecision?:DisableReader
  }>&ReleaseOwner={}){
- return {runtime,assertCurrent:host.assertCurrent,invoke(name:string,input:unknown,signal:AbortSignal){
+ const {scopeId,scenarioId,configurationScope}=host
+ const assertBinding=()=>{
+  host.assertCurrent()
+  if(host.scopeId!==scopeId||host.scenarioId!==scenarioId||host.configurationScope!==configurationScope)
+   throw Error('CONFIGURATION_RELEASE_PAGE_STALE')
+ }
+ return {runtime,assertCurrent:assertBinding,invoke(name:string,input:unknown,signal:AbortSignal){
   const error='CONFIGURATION_RELEASE_PAGE_REQUEST'
   if(!isRecord(input)||Object.hasOwn(input,'scopeId'))throw Error(error)
   const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
-   host.assertCurrent()
+   assertBinding()
    if(!current())
     throw Error('CONFIGURATION_RELEASE_PAGE_STALE')
   }
-  const {scopeId}=host
+  assertBinding()
   if(name==='configuration.release.readCurrentChannel'&&host.configurationScope){
    const {kind,key}=input
    if(Object.keys(input).length!==2||!identity(kind)||!identity(key))throw Error(error)
@@ -139,7 +145,7 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
     if(stop.kind!==kind||stop.key!==key||stop.scopeId!==scopeId||stop.versionId!==versionId||stop.digest!==digest||
      stop.releaseRef!==releaseRef)throw Error('CONFIGURATION_DISABLE_IMPACT_SCOPE')
     const impact=assessConfigurationDisableImpact(stop,uses)
-    return Object.freeze({...result,impact})
+    return Object.freeze({...result,impact,assertCurrent:()=>{result.assertCurrent();impact.assertCurrent()}})
    }catch{
     result.assertCurrent()
     return Object.freeze({...result,impactState:'UNVERIFIED' as const})

@@ -23,6 +23,15 @@ export function resolveActiveConfiguration(scope:Pick<Scope,'kind'|'key'>,source
  source.assertCurrent()
  const scopeIds=[...source.scopeIds],scopes=new Set(scopeIds),byScope=new Map<string,(typeof source.pointers)[number]>()
  const error='CONFIGURATION_POINTER_SCOPE'
+ const capture=()=>canonicalSnapshotValue([scope.kind,scope.key,source.scopeIds,source.pointers.map(pointer=>[
+  pointer.kind,pointer.key,pointer.scopeId,pointer.pointerVersion,pointer.state,
+  pointer.state==='ACTIVE'?[pointer.version.versionId,pointer.version.digest]:null,
+ ])])
+ const original=capture()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  if(capture()!==original)throw Error(error)
+ }
  if(![scope.kind,scope.key,...scopeIds].every(identity)||scopeIds.length!==scopes.size)throw Error(error)
  for(const pointer of source.pointers){
   if(pointer.kind!==scope.kind||pointer.key!==scope.key||!scopes.has(pointer.scopeId)||
@@ -34,9 +43,9 @@ export function resolveActiveConfiguration(scope:Pick<Scope,'kind'|'key'>,source
  for(const scopeId of scopeIds){
   const pointer=byScope.get(scopeId)
   if(pointer)return Object.freeze({...pointer,...(pointer.state==='ACTIVE'?{version:Object.freeze({...pointer.version})}:{}),
-   assertCurrent:()=>source.assertCurrent()})
+   assertCurrent})
  }
- return Object.freeze({state:'MISSING' as const,assertCurrent:()=>source.assertCurrent()})
+ return Object.freeze({state:'MISSING' as const,assertCurrent})
 }
 
 /** 预备同次提交的期望指针，权威保存负责比较更新和固定原结果。 */

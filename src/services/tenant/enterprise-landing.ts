@@ -244,11 +244,11 @@ async function resolveEnterpriseLanding(config: EnterpriseDefaultApplication, as
   return issue ? {level: 'warning', message: issue.landing} : {applicationId, config}
 }
 
-/** 登录后的统一落点：进入企业默认应用首页，否则提示原因并进入应用列表。 */
+/** 进入默认应用或目录。原页导航未完成时返回重试前须复核的上下文检查，不重复认证。 */
 export async function enterEnterpriseLanding(input: Readonly<{
   router: Pick<Router, 'replace' | 'currentRoute'>
   ui: Pick<PageServiceCapability, 'showMessage'>
-}>): Promise<void> {
+}>): Promise<void | (() => boolean)> {
   const {router, ui} = input
   const source = router.currentRoute.value
   const authenticationIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
@@ -278,7 +278,7 @@ export async function enterEnterpriseLanding(input: Readonly<{
         if (!isCurrent()) return
         ui.showMessage(`企业默认应用进入失败：${error instanceof Error ? error.message : String(error)}`, 'warning')
       }
-      return
+      return isCurrent
     }
     const path = buildApplicationPath({projectId: APPLICATION_CATALOG_PROJECT_ID}, '/app-list')
     const catalogIsCurrent = captureEnterpriseLandingNavigation(router, 'catalog-replace')
@@ -295,6 +295,7 @@ export async function enterEnterpriseLanding(input: Readonly<{
       ui.showMessage(`${landing.message}，已进入应用列表`, landing.level)
     } else if (!isNavigationFailure(failure, NavigationFailureType.cancelled)) {
       ui.showMessage(`${landing.message}，应用列表导航未完成`, 'warning')
+      if (current === source) return () => router.currentRoute.value === source && authenticationIsCurrent() && catalogIsCurrent()
     }
   } finally {
     config?.destroy()

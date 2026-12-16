@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({
   registerEnterprise: vi.fn(async (_input: unknown) => ({})),
   sendVerificationCode: vi.fn(async (_request: unknown) => undefined),
   reload: vi.fn(async () => undefined),
-  landing: vi.fn(async () => undefined),
+  landing: vi.fn(async (): Promise<void | (() => boolean)> => undefined),
   dataSets: new Set<DataSet>(),
 }))
 
@@ -432,4 +432,25 @@ describe('registration request identity', () => {
       }
     }
   })
+})
+
+it.each(['current','stale'])('retries only the confirmed landing with a %s navigation',async mode=>{
+  localStorage.setItem('spark_login_enterprise','lingma')
+  let current=true
+  state.landing.mockResolvedValueOnce(()=>current)
+  const f=await open()
+  await f.type('登录账号','alice')
+  await f.type('密码','secret1')
+  await f.click('登 录')
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('重新进入企业'))
+  current=mode==='current'
+  await f.click('重新进入企业')
+  await flushPromises()
+  expect(state.login).toHaveBeenCalledOnce()
+  expect(state.landing).toHaveBeenCalledTimes(current?2:1)
+  if(!current){
+    expect(f.input('密码').value).toBe('')
+    expect(f.input('登录账号').value).toBe('')
+    expect(f.pageService.showMessage).toHaveBeenCalledWith(expect.stringContaining('请重新登录'),'warning')
+  }
 })

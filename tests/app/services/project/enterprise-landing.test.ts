@@ -867,3 +867,19 @@ it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-tar
     }
   }finally{config.destroy()}
 })
+
+it.each(['catalog','default','error'])('offers a current-only retry after a stopped %s landing', async mode=>{
+  const router=routerProbe()
+  await router.push('/login')
+  if(mode!=='catalog')state.config['defaultApplicationId']='APP-A'
+  if(mode==='error')router.replace.mockRejectedValueOnce(new Error('dirty page'))
+  else router.beforeEach(()=>false)
+  const retry=await enterEnterpriseLanding({router,ui})
+  expect(retry).toBeTypeOf('function')
+  if(typeof retry!=='function')throw Error('missing landing guard')
+  expect(retry()).toBe(true)
+  if(mode==='catalog')state.sessionRevision++
+  else navigationState.revision++
+  expect(retry()).toBe(false)
+  expect(router.replace).toHaveBeenCalledOnce()
+})

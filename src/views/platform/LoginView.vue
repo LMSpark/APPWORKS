@@ -14,9 +14,13 @@ AI用途：需要理解未登录时如何经 SPARK data 命令视图登录、注
       <p v-else-if="!ready" class="login-status" role="status">正在准备登录…</p>
       <template v-else>
         <p v-if="catalogError" class="login-status" role="status">企业目录暂不可用（{{ catalogError }}），请直接输入企业英文简称。</p>
-        <LoginForm v-if="loginId !== undefined" :key="loginId" :data-view-key="keys.login" :record-id="loginId" :rejection="loginRejection"
+        <div v-if="retryLanding" class="login-links">
+          <RendererButton label="重新进入企业" button-type="primary" :disabled="entering" @click="retryEntry" />
+          <RendererButton label="返回首页" :disabled="entering" @click="goHome" />
+        </div>
+        <LoginForm v-else-if="loginId !== undefined" :key="loginId" :data-view-key="keys.login" :record-id="loginId" :rejection="loginRejection"
           v-bind="catalogError ? {} : {catalogKey: keys.catalog}" :disabled="entering" @finish="finishLogin" @rejected="rejectLogin" @leave="goHome" />
-        <div class="login-links">
+        <div v-if="!retryLanding" class="login-links">
           <RendererButton label="注册账号" :link="true" button-type="primary" :disabled="entering || (userId !== undefined && !userHidden)" @click="openUserRegistration" />
           <RendererButton label="注册租户" :link="true" button-type="primary" :disabled="entering || (tenantId !== undefined && !tenantHidden)" @click="openTenantRegistration" />
         </div>
@@ -188,15 +192,35 @@ async function load(): Promise<void> {
   }
 }
 
-async function enter(identity: Readonly<{enterpriseName: string; account: string}>): Promise<void> {
+const retryLanding = ref<() => boolean>()
+
+async function retryEntry(): Promise<void> {
+  if (!active || entering.value || !retryLanding.value) return
+  if (!retryLanding.value()) {
+    pageService.showMessage('企业入口已变化，请重新登录', 'warning')
+    await openLogin({enterpriseName: '', account: ''})
+    retryLanding.value = undefined
+    return
+  }
+  await enter()
+}
+
+async function enter(identity?: Readonly<{enterpriseName: string; account: string}>): Promise<void> {
   entering.value = true
   try {
-    try {localStorage.setItem(ENTERPRISE_KEY, identity.enterpriseName)} catch { /* 偏好写入失败不影响已确认的登录。 */ }
-    if (active) await enterEnterpriseLanding({router, ui: pageService})
+    if (identity) {
+      try {localStorage.setItem(ENTERPRISE_KEY, identity.enterpriseName)} catch { /* 偏好写入失败不影响已确认的登录。 */ }
+    }
+    if (!active) return
+    const retry = await enterEnterpriseLanding({router, ui: pageService})
+    if (active && retry) retryLanding.value = retry
   } catch (cause) {
     // 应用范围切换会卸载本页，失败只能经全局提示呈现，不得因本页已关闭而吞掉。
     pageService.showMessage(toErrorMessage(cause), 'error')
-    if (active) await openLogin(identity)
+    if (active) {
+      await openLogin(identity ?? {enterpriseName: '', account: ''})
+      retryLanding.value = undefined
+    }
   } finally {
     if (active) entering.value = false
   }

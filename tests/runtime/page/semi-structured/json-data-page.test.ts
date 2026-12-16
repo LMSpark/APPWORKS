@@ -549,3 +549,68 @@ it('retains the original version and unknown fields after a tree edit and indepe
  expect(state.uploads).toHaveLength(1)
  expect(state.http.saves).toEqual([])
 })
+
+it.each(['create','import'] as const)('keeps the original JSON locator pending across missing and redirected catalog rereads for %s',async mode=>{
+ const f=await open()
+ const rows=state.http.records['Base_JsonData']!
+ let original:typeof rows[number]|undefined
+ state.http.beforeDefinitionRead=async table=>{
+  if(table!=='Base_JsonData'||!state.http.saves.length||original)return
+  original=rows.find(row=>row['rowid']===state.http.saves[0]?.added[0]?.['rowid'])
+  if(!original)throw new Error('missing fixture record')
+  state.http.records['Base_JsonData']=rows.filter(row=>row!==original)
+ }
+ if(mode==='create'){
+  await f.click('新增')
+  await setNewName(f.wrapper,'原文件')
+  await f.click('创建JSON')
+ }else{
+  pickJson('原文件.json','[null,0,false]')
+  await f.click('导入JSON')
+ }
+ expect(f.wrapper.text()).toContain('正文和目录已保存，但目录回读失败')
+ if(!original)throw new Error('missing original JSON record')
+ state.http.records['Base_JsonData']!.push({...original,path:'/NewApp/data.json'})
+ await f.click('重新读取目录')
+ expect(f.wrapper.text()).toContain('目录回读失败')
+ expect(state.reads).not.toContain('data.json')
+ state.http.records['Base_JsonData']=rows
+ await f.click('重新读取目录')
+ expect(f.wrapper.text()).not.toContain('目录回读失败')
+ expect(state.uploads).toHaveLength(1)
+ expect(state.http.saves).toHaveLength(1)
+})
+
+it('never binds a replacement file when the first JSON catalog reread redirects the same key',async()=>{
+ const f=await open()
+ await f.click('新增')
+ await setNewName(f.wrapper,'改指')
+ state.http.beforeDefinitionRead=async table=>{
+  if(table!=='Base_JsonData'||!state.http.saves.length)return
+  const added=state.http.records[table]?.find(row=>row['rowid']===state.http.saves[0]?.added[0]?.['rowid'])
+  if(added)added['path']='/NewApp/data.json'
+ }
+ await f.click('创建JSON')
+ expect(state.reads).not.toContain('data.json')
+ expect(f.wrapper.findComponent(FieldJson).exists()).toBe(false)
+ expect(f.wrapper.text()).toContain('正文和目录已保存，但目录回读失败')
+ expect(state.http.saves).toHaveLength(1)
+ expect(state.uploads).toHaveLength(1)
+})
+
+it.each(['','  \n\t'])('distinguishes blank stored JSON from an empty object and array (%j)',async raw=>{
+ state.files.set('data.json',raw)
+ const f=await open()
+ await f.choose()
+ expect(f.wrapper.text()).toContain('JSON 文件正文为空')
+ expect(f.wrapper.findComponent(FieldJson).exists()).toBe(false)
+ expect(f.wrapper.findAll('button').find(button=>button.text()==='保存内容')?.attributes('disabled')).toBeDefined()
+ for(const valid of ['{}','[]']){
+  await f.click('关闭')
+  state.files.set('data.json',valid)
+  await f.choose()
+  expect(documentValue(f.wrapper)).toStrictEqual(JSON.parse(valid))
+ }
+ expect(state.uploads).toEqual([])
+ expect(state.http.saves).toEqual([])
+})

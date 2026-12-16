@@ -1,6 +1,7 @@
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
+import {assertCreatedJsonDocument} from '@/platform-adapters/resources/semi-structured/json-data/document-resource'
 import {LowcodeJsonData} from '@/platform-adapters/resources/semi-structured/json-data/resource'
 import {settleSemiStructuredSave} from '@/platform-adapters/resources/semi-structured/save-receipt'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -19,6 +20,11 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
  let inputPending=false
  let pickingFile=false
  let imported=false
+ const pendingReadbacks=new Set<string>()
+ const verifyCatalog=(catalog:DataView,id:string)=>{
+  assertCreatedJsonDocument(catalog,id)
+  pendingReadbacks.delete(id)
+ }
  const binding=(view:DataView,id:string)=>({
   visible:true,dataViewKey:buildDataViewKey(view.tableName,view.viewId,scenarioId),
   contextRowId:id,editable,loadError:view.loadingError?.message,
@@ -82,6 +88,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
     const readback=await catalog.requestRefresh({defer:false})
     assertActive()
     if(readback.refreshStatus!=='read')throw new Error(readback.message??'本次读取未完成',{cause:readback.error})
+    for(const key of pendingReadbacks)verifyCatalog(catalog,key)
     return
    }
    if(command==='jsonData.saveCatalog'||command==='jsonData.cancelCatalog'){
@@ -148,13 +155,19 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
       document=undefined
       creating=undefined
       fileConfirmed=false
-      if(result.followUpError)return {closed:true,readError:`正文和目录已保存，但后续处理失败。${result.followUpError.message}`}
+      pendingReadbacks.add(id)
+      if(result.followUpError)return {closed:true,directoryReadPending:true,readError:`正文和目录已保存，但后续处理失败。${result.followUpError.message}`}
+      try{
+       const readback=await catalog.requestRefresh({defer:false})
+       assertActive()
+       if(readback.refreshStatus!=='read')throw new Error(readback.message??'本次读取未完成',{cause:readback.error})
+       verifyCatalog(catalog,id)
+      }catch(error){
+       assertActive()
+       return {closed:true,directoryReadPending:true,
+        readError:`正文和目录已保存，但目录回读失败。${error instanceof Error?error.message:String(error)}`}
+      }
       if(imported)return {closed:true}
-      const readback=await catalog.requestRefresh({defer:false})
-      assertActive()
-      if(readback.refreshStatus!=='read')return {closed:true,directoryReadPending:true,
-       readError:`正文和目录已保存，但目录回读失败。${readback.message??'本次读取未完成'}`}
-      if(!catalog.rows.some(row=>catalog.getPkKey(row)===id))return {closed:true}
       const saved=LowcodeJsonData.openDocument(dataSet,id)
       document=saved
       await saved.refresh()
@@ -167,6 +180,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
     return
    }
    if(command!=='jsonData.openDocument'||!editable||inputPending||runtime.isDirty)throw new Error('JSON_DOCUMENT_REQUEST')
+   if(catalog&&pendingReadbacks.has(id))assertCreatedJsonDocument(catalog,id)
    const next=LowcodeJsonData.openDocument(dataSet,id)
    if(document!==undefined&&document!==next)document.dataTable?.destroyView(document.viewId)
    document=next

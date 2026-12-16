@@ -58,9 +58,29 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
   assertCurrent:target=>{if(target)context(target);else options.assertCurrent()},canCreate:pendingCreate,canDelete:()=>false,
   canWrite:target=>{const catalog=context(target),row=catalog.rows.find(candidate=>catalog.getPkKey(candidate)===target.key);return pendingCreate(target)||!!row&&catalog.editActionState(row)==='enabled'},
   transport:{
-   read:async target=>{context(target);try{const text=await options.api.readTextFile({appType:'jsondatapath',customPath:'',fileName:String(target.fields['fileName'])});context(target);if(pendingCreate(target)&&!creationAttempts.has(target.key))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 待新增目录的文件名已被占用');return {text,revision:null}}catch(error){context(target);if(pendingCreate(target)&&error instanceof LowcodeApiError&&error.code===404)return null;throw error}},
+   read:async target=>{
+    context(target)
+    try{
+     const text=await options.api.readTextFile({appType:'jsondatapath',customPath:'',fileName:String(target.fields['fileName'])})
+     context(target)
+     if(pendingCreate(target)&&!creationAttempts.has(target.key))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 待新增目录的文件名已被占用')
+     if(!text.trim())throw new Error('JSON 文件正文为空，请核实原文件')
+     return {text,revision:null}
+    }catch(error){
+     context(target)
+     if(pendingCreate(target)&&error instanceof LowcodeApiError&&error.code===404)return null
+     throw error
+    }
+   },
    write:async({target,text,baseline})=>{context(target);try{parseJsonDocument(text)}catch(error){throw new SyntaxError(error instanceof Error?error.message:String(error))}const command={appType:'jsondatapath' as const,customPath:'',fileName:String(target.fields['fileName']),text};if(baseline===null){creationAttempts.add(target.key);await options.fileUpload.uploadTextVersion(command)}else{if(pendingCreate(target))throw new SyntaxError('JSON_DOCUMENT_CREATE_CONFLICT: 新增目录确认前不能覆盖文件');await options.fileUpload.uploadWorkingText(command)}context(target)},
    isUnknown:error=>!(error instanceof SyntaxError)&&!(error instanceof LowcodeApiError&&error.code>=400&&error.code<500&&error.code!==408),
   },
  })
+}
+
+/** 新增只写自身 ID 文件。后置目录必须仍指向该文件，不能拿同键替代文件接续编辑。 */
+export function assertCreatedJsonDocument(catalog:DataView,id:string):void{
+ if(catalog.dirtyTracking.isPendingCreate(id)||locate(catalog,id)!==`${id}.json`){
+  throw new Error('JSON_DOCUMENT_TARGET: 新增目录未指向原文件，请核实登记')
+ }
 }

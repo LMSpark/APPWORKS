@@ -8,9 +8,9 @@ import {executeActionDescriptor} from '../../../../packages/spark-component/src/
 import {mount, flushPromises} from '@vue/test-utils'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
-import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import type {PageRuntime,ProjectBlueprintRecord} from '@spark-appworks/spark-project-model'
 import {sha256} from '@/platform-adapters/sha256-shared'
-import {createPageToolDatasetPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
+import {createPageToolDatasetPublicationManifest,createPageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {assembleLowcodeRuntimeNavigation,resolveLowcodePageNavigationReceipt} from '@/platform-adapters/application-access/lowcode-navigation'
 import {lowcodeNavigationAuthorization} from '@/platform-adapters/resources/shared/navigation-authorization-resource'
 import ElementPlus from 'element-plus'
@@ -49,7 +49,7 @@ async function verifyLookup(runtime:PageRuntime, expected:string, readable:boole
 }
 
 /** 用同一份发布计划分别装配登记和查询实例，按新增回执的正式键重开。 */
-export function registerWorkOrderCases(saveScope: (app:string, tenant:string) => void) {
+export function registerWorkOrderCases(saveScope: (app:string, tenant:string) => void, blueprintRecord: (app:string,page:string,version:string) => ProjectBlueprintRecord) {
   it.each(['allowed','denied','edit pending','revoked','lost receipt','lost readback','hidden reference','masked reference'])('ticket registration hands off only a confirmed key for %s', async mode => {
     const revoked = mode === 'revoked'
     const allowAdd = mode !== 'denied', editPending = mode === 'edit pending' || revoked
@@ -300,5 +300,39 @@ export function registerWorkOrderCases(saveScope: (app:string, tenant:string) =>
       await verifyLookup(reopened.page,publishedTitle,access==='visible')
       expect(request).toHaveBeenCalledTimes(count)
     } finally { reopened.dispose() }
+  })
+
+  it.each(['A','B'])('requires the original published call for fixed scenario inputs on a shared tool in tenant %s', async tenant => {
+    const projectId = 'APP-WORK-ORDERS'
+    saveScope(projectId, tenant)
+    const scenarioInputText = JSON.stringify({SCENE:{showClosed:false,offset:0}})
+    const target = `cfg:TOOL?scenarioInputs=${encodeURIComponent(scenarioInputText)}`
+    const base = blueprintRecord(projectId,'TOOL','r=1;s=1;t=1;m=1')
+    const ids = ['NODE','SECOND']
+    vi.spyOn(lowcodeBlueprintRecords,'readRecords').mockResolvedValue(ids.map(nodeId => ({
+      ...base,nodeId,navigation:{...base.navigation!,target},
+    })))
+    vi.spyOn(lowcodeNavigationAuthorization,'readNavigationAuthorization').mockResolvedValue({
+      items:ids.map(id => ({id,target,targetKind:'cfg' as const,formKey:'SCENE',children:[]})),contexts:[],
+    })
+    const files = [{fileName:'rule.json',version:1,text:'[]'}, {fileName:'script.js',version:1,text:''},
+      {fileName:'style.css',version:1,text:''}] as const
+    const pagedata = [{scenarioId:'SCENE',version:1,sourceRevision:'proof',text:'{"scenarioId":"SCENE","tables":{}}'}]
+    const manifest = (nodeId?: string) => createPageToolPublicationManifest({
+      pageId:'TOOL',files,pagedata,...(nodeId ? {call:{version:1 as const,projectId,nodeId,mainScenarioId:'SCENE',navigationSha256}} : {}),
+    })
+    const navigationSha256 = await sha256(target)
+    const read = vi.spyOn(lowcodeApi.design,'readFileBytes')
+    const readFiles = vi.fn(async () => ['[]','',''])
+    const open = (nodeId:string) => resolveLowcodePageNavigationReceipt({
+      projectId,nodeId,pageId:'TOOL',mainScenarioId:'SCENE',scenarioIds:['SCENE'],scenarioInputText,
+    },readFiles)
+    read.mockResolvedValue(new TextEncoder().encode(JSON.stringify(await manifest())))
+    expect((await open('NODE')).state).toBe('IDENTITY_CONFLICT')
+    read.mockResolvedValue(new TextEncoder().encode(JSON.stringify(await manifest('NODE'))))
+    expect((await open('SECOND')).state).toBe('IDENTITY_CONFLICT')
+    expect(readFiles).not.toHaveBeenCalled()
+    expect((await open('NODE')).state).toBe('READY')
+    expect(readFiles).toHaveBeenCalledOnce()
   })
 }

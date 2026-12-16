@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+第七百八十六批（03-02-03-02-08）。[运行时移交](../../src/platform-adapters/application-access/lowcode-navigation.ts#L214)要求含固定场景参数的入口有原节点调用证明。旧清单缺失证明时拒绝装载，需按当前蓝图重新发布。无固定入参沿用原判定。[同一工单应用在两个企业](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L305)各用两个获准节点引用同一页面，固定参数含 false 和 0。无证明、另一节点借用原清单均未读取三文件，原节点凭匹配证明可读取。仅核本地导航回执，企业正式启用及实际数据范围仍待实服验证。
+
 第七百八十五批（03-02-03-02-07）。[原场景结算](../../src/services/project/scenario-definition-save-receipt.ts#L102)核对办理范围和批次后，[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L164)按视图保留原选择键、状态及确认数量，独立于文件回执和后续草稿。[回执丢失后续核](../../tests/app/services/page-design-inline-delivery.test.ts#L686)同批次不重发，原待核记录保持不变。新编辑留待独立显式保存。[部分确认](../../tests/app/services/page-design-inline-delivery.test.ts#L810)同时保留已确认布局与零确认的视图定义，不能由选择顺序推断已写行。仅验证本地数据集和夹具，未证明实服逐行回读。
 
 第七百八十四批（03-02-03-02-06）。[生成检查](../../src/services/page-design/page-design-ai-runner.ts#L299)保留原候选的标准组件及锁定版本要求。[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L131)在整批预检和规则文件实际派发前复核登记，后一次在宿主复核之后。原文件编辑许可、草稿及目标检查仍各自执行。[宿主复核时撤销筛选组件](../../tests/app/services/page-design-ai-runner.test.ts#L756)后，规则列为未调用保存，原文件不变，候选仍可处理。此检查不授予正式写入权，服务端许可仍待实证。
@@ -100,7 +102,7 @@
 
 2026-12-14 第 387 批（本地验证）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L548)复核发布 pagedata 的原场景、快照编号、文件名、修订及正文摘要，再核执行域后读取模型。缺正文或 Dataset 显式空正文不回退工作稿。[跨企业切换](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L590)验证摘要等待期间旧调用止于模型读取前。
 
-2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L94)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L283)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1171)重新取当次授权与原版本文件，撤权或缺失不交付。
+2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L94)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L286)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1171)重新取当次授权与原版本文件，撤权或缺失不交付。
 
 2026-12-14 第 385 批（本地验证）。[单文件保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L369)从点击起固定工作区租约、文件绑定、查询行、待核状态及工作稿，提交前后改或撤回不派发，已派发后新编辑留待下次。原次核验不顺带保存新稿。[六种时序](../../tests/app/dev/page-design-file-notices.test.ts#L183)覆盖无修改后新增、改稿、撤回、重绑、正常提交和上传期间编辑。
 

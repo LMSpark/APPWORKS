@@ -1477,4 +1477,4 @@ it.each(['module','service','embedded','unknown'] as const)('withdraws the regis
 })
 
 import {registerWorkOrderCases} from './work-order-registration'
-registerWorkOrderCases(saveExecutionScope)
+registerWorkOrderCases(saveExecutionScope, blueprintRecord)

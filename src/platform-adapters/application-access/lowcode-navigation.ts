@@ -211,6 +211,9 @@ export async function resolveLowcodePageNavigationReceipt(
     })
   }
   const publishedCall = manifest.call
+  if (!publishedCall && declaration.inputText !== undefined) {
+    return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '旧发布缺少原节点固定场景参数的证明，请按当前蓝图重新发布'})
+  }
   const publishedMain = publishedCall ? publishedCall.mainScenarioId : manifest.scenarioIds[0]
   if (withoutMain ? publishedCall?.mainScenarioId !== null : publishedMain !== blueprintScenarioId) {
     return receipt('IDENTITY_CONFLICT', {assertCurrent, reason: '发布清单的主场景与当前蓝图不一致'})

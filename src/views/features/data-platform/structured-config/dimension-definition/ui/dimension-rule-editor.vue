@@ -75,19 +75,25 @@ const views = [rule, condition, result, events, bindings]
 const editedViews = [rule, condition, result]
 const contexts = views.map(item => JSON.stringify(item.queryContext))
 const owned = new Map<DataView, Set<Id>>([[rule, new Set([props.ruleId])], [condition, new Set()], [result, new Set()]])
+const existingChildren = new Map<DataView, Set<Id>>()
 const binding = {...props}
-const ruleFields = ruleSpecs(props.eventKey), conditionFields = conditionSpecs(props.resultKey)
+const ruleFields = ruleSpecs(props.eventKey).map(spec =>
+  !binding.created && spec.field === 'account_set_id' ? {...spec, readonly: true} : spec)
+const conditionFields = conditionSpecs(props.resultKey)
+let originalEventId: Id | undefined
 const busy = ref(false), hint = ref(''), revision = ref(0), accepted = ref(false)
 const proof = shallowRef<readonly SaveGroup[]>(), originalBatchId = shallowRef<string>()
 let active = true
 
 for (const child of [condition, result]) {
+  existingChildren.set(child, new Set())
   for (const row of child.rows) {
     const id = child.getPkKey(row)
     if (id === undefined || owned.get(child)?.has(id) || text(row, 'rule_id') !== String(props.ruleId)) {
       throw new Error('规则子项缺少唯一身份或不属于当前规则')
     }
     owned.get(child)?.add(id)
+    existingChildren.get(child)?.add(id)
   }
 }
 if (!rule.getEditingRow(props.ruleId)) throw new Error('规则编辑器缺少当前规则')
@@ -237,10 +243,78 @@ function normalizeOrder(target: DataView, currentIds: readonly Id[]): void {
     if (Number(row['sort_no']) !== index + 1) target.updateEditingValue(id, 'sort_no', index + 1)
   }
 }
+/** 既有规则未取得迁移合同。原规则和存量子项不可通过普通保存改挂账套。 */
+function ruleAccount(header: Readonly<DataRow>): string {
+  const account = header['account_set_id']
+  if (typeof account !== 'string' || !account || account.trim() !== account) throw new Error('规则账套无效')
+  if (!binding.created) {
+    const original = rule.rows.find(row => rule.getPkKey(row) === binding.ruleId)
+    if (!original || original['account_set_id'] !== account) throw new Error('已有规则不允许直接更换账套')
+    rule.captureReadRow(original, [rule.primaryKey, 'account_set_id'])()
+  }
+  for (const child of [condition, result]) for (const id of owned.get(child) ?? []) {
+    if (!existingChildren.get(child)?.has(id)) {
+      if (child.dirtyTracking.isPendingCreate(id) && child.getEditingRow(id)?.['rule_id'] !== String(binding.ruleId)) {
+        throw new Error('新增子项所属规则已变化')
+      }
+      continue
+    }
+    const deleted = child.dirtyTracking.getPendingDeleteSnapshot(id)
+    const row = deleted ?? child.getEditingRow(id)
+    if (!row || row['account_set_id'] !== account || row['rule_id'] !== String(binding.ruleId)) {
+      throw new Error('规则子项账套或所属规则不一致')
+    }
+    if (deleted) continue
+    const source = child.rows.find(item => child.getPkKey(item) === id)
+    if (!source || source['account_set_id'] !== account) throw new Error('存量子项账套与原规则不一致')
+    child.captureReadRow(source, [child.primaryKey, 'rule_id', 'account_set_id'])()
+  }
+  return account
+}
+
+async function validateActivation(header: Readonly<DataRow>, retry: boolean): Promise<void> {
+  const eventMatches = events.rows.filter(item => text(item, 'event_code') === text(header, 'event_code') && enabled(item, 'status'))
+  if (eventMatches.length !== 1) throw new Error('启用规则须绑定唯一已启用的事件合同')
+  const event = eventMatches[0]
+  if (!event || ['event_code', 'biz_category', 'status'].some(field => events.fieldAccess(event, field).read !== 'visible')) {
+    throw new Error('事件合同字段不可读取，无法校验规则')
+  }
+  if (!text(event, 'biz_category') || text(header, 'biz_category') !== text(event, 'biz_category')) {
+    throw new Error('启用规则的业务分类须与事件合同一致')
+  }
+  const eventId = events.getPkKey(event)
+  if (eventId === undefined) throw new Error('事件合同缺少正式身份')
+  const observed = revision.value
+  if (retry) {
+    const code = text(header, 'event_code')
+    const fresh = await events.queryOptionRows({
+      fields: [events.primaryKey, 'event_code', 'biz_category', 'status'],
+      filter: DataViewFilter.condition({field: 'event_code', operator: 'eq', value: code}).toJSON(),
+    })
+    const matches = fresh.filter(item => text(item, 'event_code') === code && enabled(item, 'status'))
+    const currentEvent = matches[0]
+    if (!isCurrent() || !preflightRetry.value || !currentEvent || matches.length !== 1 || eventId !== originalEventId
+      || events.getPkKey(currentEvent) !== eventId || text(currentEvent, 'biz_category') !== text(header, 'biz_category')) {
+      throw new Error('原保存批次或正式事件合同已变化，不能启用规则')
+    }
+  } else originalEventId = eventId
+  let rows: DataRow[]
+  try {
+    rows = await bindings.queryOptionRows({fields: anchorFields, context: {eventCode: text(header, 'event_code')}})
+  } catch (cause) {
+    throw new Error(`无法完整读取正式来源锚点：${cause instanceof Error ? cause.message : String(cause)}`)
+  }
+  if (!isCurrent()) throw new Error('规则编辑身份已变化')
+  if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
+  if (!rows.some(row => validAnchor(row, text(header, 'event_code'), Date.now()))) {
+    throw new Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
+  }
+}
 async function validate(): Promise<void> {
   const header = rule.getEditingRow(binding.ruleId)
   if (!header) throw new Error('规则已不存在')
   validateFields(ruleFields, header, '规则')
+  const account = ruleAccount(header)
   const activeRule = enabled(header, 'status')
   if (rule.rows.some(other => rule.getPkKey(other) !== binding.ruleId
     && text(other, 'rule_code') === text(header, 'rule_code') && text(other, 'account_set_id') === text(header, 'account_set_id'))) {
@@ -274,32 +348,10 @@ async function validate(): Promise<void> {
     const invalid = validateResult(row)
     if (invalid) throw new Error(`结果 ${index + 1}：${invalid}`)
   }
-  if (activeRule) {
-    const eventMatches = events.rows.filter(item => text(item, 'event_code') === text(header, 'event_code') && enabled(item, 'status'))
-    if (eventMatches.length !== 1) throw new Error('启用规则须绑定唯一已启用的事件合同')
-    const event = eventMatches[0]
-    if (!event || ['event_code', 'biz_category', 'status'].some(field => events.fieldAccess(event, field).read !== 'visible')) {
-      throw new Error('事件合同字段不可读取，无法校验规则')
-    }
-    if (!text(event, 'biz_category') || text(header, 'biz_category') !== text(event, 'biz_category')) {
-      throw new Error('启用规则的业务分类须与事件合同一致')
-    }
-    const observed = revision.value
-    let rows: DataRow[]
-    try {
-      rows = await bindings.queryOptionRows({fields: anchorFields, context: {eventCode: text(header, 'event_code')}})
-    } catch (cause) {
-      throw new Error(`无法完整读取正式来源锚点：${cause instanceof Error ? cause.message : String(cause)}`)
-    }
-    if (!isCurrent()) throw new Error('规则编辑身份已变化')
-    if (revision.value !== observed) throw new Error('规则或事件合同在核验期间已变化，请重新保存')
-    if (!rows.some(row => validAnchor(row, text(header, 'event_code'), Date.now()))) {
-      throw new Error('启用规则须存在身份完整且在有效期内的已启用来源锚点')
-    }
-  }
-  const account = text(rule.getEditingRow(binding.ruleId) ?? undefined, 'account_set_id')
+  if (activeRule) await validateActivation(header, false)
+  if (ruleAccount(header) !== account) throw new Error('规则账套已变化')
   for (const child of [condition, result]) for (const id of owned.get(child) ?? []) {
-    if (child.dirtyTracking.isPendingCreate(id) && text(child.getEditingRow(id) ?? undefined, 'account_set_id') !== account) {
+    if (child.dirtyTracking.isPendingCreate(id) && child.getEditingRow(id)?.['account_set_id'] !== account) {
       child.updateEditingValue(id, 'account_set_id', account)
     }
   }
@@ -332,6 +384,14 @@ function groupSaveOptions(groups: readonly SaveGroup[]) {
 }
 function bindOriginalJournal(groups: readonly SaveGroup[]): void {
   if (proof.value === undefined) return
+  // 等待事件和锚点期间，其他入口可能已解除原批次。先读取实时日志，避免准备出替代批次。
+  if (originalBatchId.value !== undefined) {
+    const original = dataSet.saveJournal
+    if (original.batchId !== originalBatchId.value || original.currentRecoverableAction !== 'discard-not-applied'
+      || !(original.originalError instanceof DataSetSavePreflightError) || original.phases.some(phase => phase.dispatched)) {
+      throw new Error('原 DataSet 保存批次已变化，不能重新派发')
+    }
+  }
   const journal = dataSet.prepareSaveJournal(groupSaveOptions(groups))
   if (journal.batchId === null) throw new Error('规则保存缺少原 DataSet 批次身份')
   if (originalBatchId.value !== undefined && originalBatchId.value !== journal.batchId) {
@@ -509,6 +569,12 @@ async function submit(): Promise<void> {
       if (!isCurrent()) throw new Error('规则编辑身份已变化')
       proof.value = capture()
       if (!proof.value.length) {emit('close'); return}
+    } else if (preflightRetry.value) {
+      const header = rule.getEditingRow(binding.ruleId)
+      if (!header || !matchesCaptured(proof.value)) throw new Error('原规则保存目标或修改已变化，不能重新派发')
+      ruleAccount(header)
+      if (enabled(header, 'status')) await validateActivation(header, true)
+      if (!preflightRetry.value || !isCurrent()) throw new Error('原保存批次或规则编辑身份已变化')
     } else if (!isCurrent()) {
       throw new Error('规则编辑身份已变化')
     }

@@ -623,3 +623,80 @@ describe('维度规则整组编辑', () => {
     expect(f.closed).not.toHaveBeenCalled()
   })
 })
+
+it.each(['existing', 'mixed', 'replaced'] as const)('已有规则改账套不能跨范围保存 %s 子项', async mode => {
+  const f = await open(true)
+  if (mode === 'replaced') {
+    await f.click('删除条件')
+    await f.click('删除结果')
+  }
+  const added = mode === 'existing' ? undefined : await f.addResult()
+  f.rule.updateEditingValue('R1', 'account_set_id', 'SET-B')
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('账套')
+  expect(f.closed).not.toHaveBeenCalled()
+  if (added) expect(f.result.getEditingRow(added)?.['account_set_id']).toBe('GLOBAL')
+  f.rule.updateEditingValue('R1', 'account_set_id', 'GLOBAL')
+  f.rule.updateEditingValue('R1', 'rule_name', '原账套规则')
+  await f.click('保存规则')
+  await vi.waitFor(() => expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认'))
+  expect(f.http.records['Bil_Dimension_Rule']![0]).toMatchObject({account_set_id: 'GLOBAL', rule_name: '原账套规则'})
+})
+
+it.each(['condition', 'result'] as const)('拒绝把存量 %s 子项改挂到其他账套', async kind => {
+  const f = await open(true)
+  const child = f[kind], id = child.getPkKey(child.rows[0]!)!
+  child.updateEditingValue(id, 'account_set_id', 'OTHER')
+  await f.click('保存规则')
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('账套')
+  expect(child.getEditingRow(id)?.['account_set_id']).toBe('OTHER')
+})
+
+it.each(['expired', 'disabled', 'event', 'replaced', 'valid'] as const)('零派发重试重新核验事件及来源锚点 %s', async mode => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1', 'status', true)
+  vi.spyOn(f.rule, 'prepareQuerySave').mockImplementationOnce(() => {throw new Error('临时预检失败')})
+  await f.click('保存规则')
+  expect(document.body.textContent).toContain('临时预检失败')
+  const batch = f.dataSet.saveJournal.batchId
+  expect(batch).toBeTruthy()
+  if (mode === 'expired') f.http.records['Bil_Dimension_Source_Binding'] = [anchor({effective_to: '2000-01-01T00:00:00Z'})]
+  if (mode === 'disabled') f.http.records['Bil_Dimension_Source_Binding'] = [anchor({status: false})]
+  if (mode === 'event') f.http.records['Bil_Dimension_Rule_Template']![0]!['status'] = false
+  if (mode === 'replaced') f.http.records['Bil_Dimension_Rule_Template']![0]!['rowid'] = 'OTHER'
+  const reads = f.http.reads.length
+  await f.click('重试原保存')
+  expect(f.dataSet.saveJournal.batchId).toBe(batch)
+  expect(f.http.saves).toHaveLength(mode === 'valid' ? 1 : 0)
+  expect(f.http.reads.length).toBeGreaterThan(reads)
+  if (mode === 'valid') expect(f.closed).toHaveBeenCalledWith('规则已保存并回读确认')
+  else {
+    expect(f.closed).not.toHaveBeenCalled()
+    expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+    expect(f.button('放弃原批次').props('disabled')).toBe(false)
+  }
+})
+
+it('启用重试等待锚点时原批次被取消，不得新建批次派发', async () => {
+  const f = await open(true)
+  f.http.records['Bil_Dimension_Source_Binding'] = [anchor()]
+  f.rule.updateEditingValue('R1', 'status', true)
+  vi.spyOn(f.rule, 'prepareQuerySave').mockImplementationOnce(() => {throw new Error('临时预检失败')})
+  await f.click('保存规则')
+  const batchId = f.dataSet.saveJournal.batchId
+  expect(batchId).toBeTruthy()
+  f.http.beforeDefinitionRead = async table => {
+    if (table !== 'Bil_Dimension_Source_Binding') return
+    f.dataSet.cancelPreparedSaveJournal({
+      views: [{tableName: f.rule.tableName, viewId: f.rule.viewId, ids: ['R1']}], requireCompletePhase: true,
+    }, batchId)
+  }
+  await f.click('重试原保存')
+  expect(f.dataSet.saveJournal.batchId).toBeNull()
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.closed).not.toHaveBeenCalled()
+  expect(f.rule.getEditingRow('R1')?.['status']).toBe(true)
+})

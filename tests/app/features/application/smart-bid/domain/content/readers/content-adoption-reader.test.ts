@@ -253,13 +253,19 @@ it.each(['REVIEW','FORMAL'] as const)('page 12 submits only the verified %s manu
    formVersionRef:null,requiredAttachmentRefs:[],attachmentRefs:[],
   })
   let active=true
+  const committed={...original,kind:'COMMITTED' as const,resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}
+  let replaceCheck=false
   const shared={selectionRef:'SELECT',request:production,assertCurrent:()=>{if(!active)throw Error('SELECTION_CHANGED')},
-   readEvidence}
+   readEvidence:async(version:Parameters<typeof readEvidence>[0])=>{
+    const result=await readEvidence(version)
+    if(replaceCheck)committed.commitCheckRef='OTHER'
+    return result
+   }}
   const page=createContentReviewScriptHost({...f.host.runtime,generation:1,isLoaded:true,destroyed:false},f.host,{
    readSelection:unused,readField:unused,readDecision:unused,readCompleted:unused,openFile:unused,submitAction,
    readProductionInstruction:async()=>purpose==='REVIEW'?{...shared,purpose,selection:{candidateRevisionId:'C',expectedHead:null}}:
     {...shared,purpose,adoption:[original,{...original,effect:'COMMITTED',resultEvidenceRef:'RESULT'},
-     {...original,kind:'COMMITTED',resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}]},
+     committed]},
   })
   const command=purpose==='REVIEW'?'content.review.submitReviewProduction':'content.review.submitFormalProduction'
   const signal=new AbortController().signal
@@ -271,10 +277,34 @@ it.each(['REVIEW','FORMAL'] as const)('page 12 submits only the verified %s manu
   active=false
   await expect(pending).rejects.toThrow('SELECTION_CHANGED')
   active=true
+  if(purpose==='FORMAL'){
+   replaceCheck=true
+   await expect.soft(page.invoke(command,input,signal)).rejects.toThrow('BID_PRODUCTION_ADOPTION_REQUIRED')
+   replaceCheck=false
+   committed.commitCheckRef='CHECK'
+  }
   expect(submitAction).not.toHaveBeenCalled()
   await expect(page.invoke(command,input,signal)).resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'ACK'}})
   expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'40',requestKey:'MAKE',
    inputs:expect.objectContaining({purpose,revisionId,documentId:'D',factRefs:['F1'],inputDigest:expect.stringMatching(/^[a-f0-9]{64}$/u)})}),signal)
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})
+
+it.each([0,1])('keeps adoption evidence with its exact request even for %i returned rows',async count=>{
+ const f=fixture({count})
+ try{
+  const selection={...request}
+  const pending=readContentAdoption(f.host,selection)
+  selection.requestDigest='OTHER'
+  await expect.soft(pending).rejects.toThrow('CONTENT_ADOPTION_STALE')
+  selection.requestDigest=request.requestDigest
+  const result=await readContentAdoption(f.host,selection)
+  selection.previewRef='OTHER'
+  expect.soft(result.assertCurrent).toThrow('CONTENT_ADOPTION_STALE')
+  selection.previewRef=request.previewRef
+  f.host.projectId='OTHER'
+  expect.soft(result.assertCurrent).toThrow('CONTENT_ADOPTION_STALE')
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })

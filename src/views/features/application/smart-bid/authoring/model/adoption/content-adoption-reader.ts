@@ -33,7 +33,10 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
  view.queryContext={...view.queryContext,...expected}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(dataViewKey)!==view||!validScope(view)||view.loadingError||view.hasEditingChanges()||
+  if(host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||
+   input.candidateRevisionId!==candidateRevisionId||input.requestKey!==requestKey||
+   input.requestDigest!==requestDigest||input.previewRef!==previewRef||
+   runtime.resolveView(dataViewKey)!==view||!validScope(view)||view.loadingError||view.hasEditingChanges()||
    parameters.some(field=>view.queryContext[field]!==expected[field]))throw Error('CONTENT_ADOPTION_STALE')
  }
  assertScope()

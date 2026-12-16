@@ -24,7 +24,20 @@ export async function prepareAdoptedProduction(
  const error='BID_PRODUCTION_ADOPTION_REQUIRED'
  if(result.effect!=='COMMITTED'||!result.commitCheckRef||adoptionRequest.projectId!==host.projectId||
   request.projectId!==host.projectId||result.mergeRevisionId!==request.revisionId)throw Error(error)
- const scopedHost={...host,assertCurrent:()=>{host.assertCurrent();source.assertCurrent()}}
+ const {runtime,projectId,scenarioId}=host
+ const {readEvidence}=source
+ // 旧采用可以在新头产生后回读，制件仍须匹配原次提交实核和合并修订。
+ const assertAdoption=()=>{
+  host.assertCurrent()
+  source.assertCurrent()
+  if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId||
+   source.adoption[0]!==adoptionRequest||source.readEvidence!==readEvidence)throw Error(error)
+  const current=inspectAdoptionRecovery(...source.adoption)
+  if(current.effect!=='COMMITTED'||current.resultEvidenceRef!==result.resultEvidenceRef||
+   current.adoptionRef!==result.adoptionRef||current.mergeRevisionId!==result.mergeRevisionId||
+   current.commitCheckRef!==result.commitCheckRef)throw Error(error)
+ }
+ const scopedHost={...host,assertCurrent:assertAdoption}
  const original=await readContentAdoption(scopedHost,adoptionRequest)
  if(!original.recordFound)throw Error(error)
  original.assertCurrent()
@@ -40,6 +53,8 @@ export async function prepareAdoptedProduction(
  const root=await snapshot.verifyRootHash(CONTENT_ROOT_HASH_CONTRACT)
  const version=Object.freeze({projectId:host.projectId,documentId:request.documentId,revisionId:result.mergeRevisionId,
   baselineId:snapshot.snapshot.index.baselineId,state:'ADOPTED' as const,rootHash:root.rootHash,assertCurrent:root.assertCurrent})
- const evidence=await source.readEvidence(version)
+ assertAdoption()
+ const evidence=await readEvidence(version)
+ assertAdoption()
  return prepareProductionRequest({...request,purpose:'FORMAL'},version,evidence)
 }

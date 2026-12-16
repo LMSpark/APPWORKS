@@ -1,10 +1,10 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
 import {flushPromises,mount,type VueWrapper} from '@vue/test-utils'
 import {defineComponent,effectScope,h,onBeforeUnmount,shallowRef} from 'vue'
-import ElementPlus from 'element-plus'
-import {DataSet,RequestState} from '@spark-appworks/spark-data'
+import ElementPlus,{ElTable,ElTableColumn} from 'element-plus'
+import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable,RequestState} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {PAGE_RUNTIME,RendererTable,Spark,useSparkComponent} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME,RendererList,RendererTable,RendererVirtualCard,Spark,useSparkComponent} from '@spark-appworks/spark-component'
 import {useDataViewState} from '../../../packages/spark-component/src/components/containers/data-views/view-runtime-state'
 import DataViewMetaBar from '../../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue'
 
@@ -28,7 +28,8 @@ it('does not clear the original selection or draft when an unavailable table emi
  const reported=vi.spyOn(view,'countReported','get').mockReturnValue(true)
  const runtime=new PageRuntime({pageId:'expired-table',scenarioIds:['EXPIRED'],loadScenario:async()=>ds});await runtime.load()
  const Host=defineComponent({setup(){useSparkComponent({type:'expired-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'EXPIRED@Records@default',autoColumns:false,showPagination:false})}})
- const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],stubs:{'el-table':false,'el-table-column':false}}});wrappers.push(wrapper);await flushPromises()
+ const components={'el-table':ElTable,'el-table-column':ElTableColumn}
+ const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}});wrappers.push(wrapper);await flushPromises()
  reported.mockImplementation(()=>{throw Error('Original query expired')});view.events.emit('requestStateChanged',RequestState.Loaded);await flushPromises()
  const table=wrapper.getComponent({name:'ElTable'})
  table.vm.$emit('selection-change',[]);table.vm.$emit('current-change',null);await flushPromises()
@@ -46,7 +47,8 @@ describe('data errors without diagnostic metadata',()=>{
   await view.refresh();expect(view.requestState).toBe(RequestState.Failed)
   const runtime=new PageRuntime({pageId:'error-table',scenarioIds:['ERRORS'],loadScenario:async()=>dataSet});await runtime.load()
   const Host=defineComponent({setup(){useSparkComponent({type:'error-table-host'}).sparkProvide(PAGE_RUNTIME,runtime);onBeforeUnmount(()=>runtime.dispose());return()=>h(RendererTable,{dataViewKey:'ERRORS@Records@default',autoColumns:false,showPagination:false,showDataViewMeta:false})}})
-  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],stubs:{'el-table':false,'el-table-column':false}}});wrappers.push(wrapper);await flushPromises()
+  const components={'el-table':ElTable,'el-table-column':ElTableColumn}
+ const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}});wrappers.push(wrapper);await flushPromises()
   expect(wrapper.get('[role="alert"]').text()).toBe(message)
   expect(wrapper.find('[data-testid="data-view-meta"]').exists()).toBe(false)
   expect(view.rows).toEqual([]);expect(view.addActionState()).not.toBe('enabled')
@@ -121,4 +123,48 @@ it('withdraws stale summaries on read failure and restores the actual page indep
  expect(wrapper.text()).not.toContain('第 3 页')
  expect(wrapper.text()).toContain('总数 0')
  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+})
+
+it.each(['list','table','card'])('distinguishes denied, partial and confirmed empty reads in the %s',async kind=>{
+ const ds=DataSet.fromJson({scenarioId:'ORDERS',tables:{Orders:{modelBinding:{modelId:'M',modelName:'Orders'},
+  columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
+ const view=ds.getView('Orders')!
+ let result='denied'
+ view.bindQueryExecutor({executeQuery:async()=>{
+  if(result==='denied')throw Error('无权读取工单')
+  const table=new DataSpaceQueryTable({scenarioId:'ORDERS',metaName:'Orders'})
+  return new DataSpaceQueryContext({identity:table.identity,scope:'orders',readScope:()=> 'orders',
+   snapshot:table.applyResult({Result:{primaryKeyField:'id',data:{Items:[],Count:result==='partial'?3:0}}})})
+ }})
+ const runtime=new PageRuntime({pageId:'orders',scenarioIds:['ORDERS'],loadScenario:async()=>ds})
+ await runtime.load()
+ const props={dataViewKey:'ORDERS@Orders@default',showDataViewMeta:false}
+ const Host=defineComponent({setup(){
+  useSparkComponent({type:'orders-host'}).sparkProvide(PAGE_RUNTIME,runtime)
+  onBeforeUnmount(()=>runtime.dispose())
+  return()=>kind==='list'?h(RendererList,{...props,emptyText:'没有工单'})
+   :kind==='card'?h(RendererVirtualCard,{...props,emptyText:'没有工单'})
+    :h(RendererTable,{...props,autoColumns:false,showRowIndex:true})
+ }})
+ await view.refresh()
+ const components={'el-table':ElTable,'el-table-column':ElTableColumn}
+ const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()],components,stubs:components}})
+ wrappers.push(wrapper)
+ await flushPromises()
+ if(kind==='table')await vi.waitFor(()=>expect(wrapper.find('.el-table').exists()).toBe(true))
+ expect(wrapper.get('[role="alert"]').text()).toContain('无权读取工单')
+ expect(wrapper.text()).not.toContain('停稳后填充')
+ expect(wrapper.text()).not.toMatch(/没有工单|暂无数据|No Data/i)
+ result='partial'
+ await view.refresh()
+ await flushPromises()
+ expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+ await vi.waitFor(()=>expect(wrapper.text()).toContain('当前页没有记录'))
+ expect(wrapper.text()).not.toMatch(/没有工单|暂无数据|No Data/i)
+ result='empty'
+ await view.refresh()
+ await flushPromises()
+ if(kind==='table')expect(wrapper.get('.el-table__empty-text').text()).toMatch(/暂无数据|No Data/i)
+ else expect(wrapper.text()).toContain('没有工单')
+ expect(wrapper.text()).not.toContain('当前页没有记录')
 })

@@ -32,7 +32,7 @@ AI用途：需要理解 renderer virtual card 的实际渲染结构、slot/toolb
       :show-selection-summary="props.showSelectionSummary !== false"
     />
 
-    <section class="renderer-virtual-card-main">
+    <section v-if="emptyState !== 'failed'" class="renderer-virtual-card-main">
       <div v-if="props.showHeader !== false" class="renderer-virtual-card-head">
         <strong>虚拟卡片</strong>
         <span>
@@ -63,7 +63,7 @@ AI用途：需要理解 renderer virtual card 的实际渲染结构、slot/toolb
           <div class="renderer-virtual-card-spacer" :style="{ height: `${paging.scrollSpacerHeight.value}px` }"></div>
 
           <section
-            v-for="page in paging.visiblePages.value"
+            v-for="page in visibleResultPages"
             :key="page"
             class="renderer-virtual-card-page"
             :style="getPageStyle(page)"
@@ -125,7 +125,8 @@ AI用途：需要理解 renderer virtual card 的实际渲染结构、slot/toolb
         </div>
       </div>
 
-      <div v-if="showEmpty" class="renderer-virtual-card-empty">{{ props.emptyText }}</div>
+      <div v-if="emptyState === 'page'" class="renderer-virtual-card-empty">当前页没有记录</div>
+      <div v-else-if="showEmpty" class="renderer-virtual-card-empty">{{ props.emptyText }}</div>
       <div v-if="paging.notice.value" class="renderer-virtual-card-notice">{{ paging.notice.value }}</div>
     </section>
   </div>
@@ -148,6 +149,7 @@ import {
 import { type DataRow, type DataView, getSparkNodeChildren, nodeId } from '@spark-appworks/spark-data'
 import type { RVirtualCardProps } from './RendererVirtualCard.props'
 import { useContainerDataSource } from '../view-data-source'
+import { resolveEmptyState } from '../view-runtime-state'
 import { useContainerToolbar, useContainerModuleContext } from '../../runtime/container-ui'
 import { useContainerGrid } from '../../runtime/container-layout'
 import { createListScopes, createToolbarScope } from '../../support/scope/scopeFactories'
@@ -228,6 +230,7 @@ const viewportExpose = {
   },
 }
 
+const emptyState = computed(() => resolveEmptyState(dataState))
 const paging = useVirtualCardPaging({
   viewportRef: computed(() => viewportExpose),
   resolvedView: dataState.resolvedView,
@@ -295,11 +298,9 @@ const cardGridStyle = computed<Record<string, string>>(() => {
     minHeight: '0',
   }
 })
-const showEmpty = computed(() =>
-  dataState.resolvedView.value !== null
-  && paging.totalItems.value === 0
-  && dataState.rows.value.length === 0
-)
+const visibleResultPages = computed(() =>
+  emptyState.value === 'empty' || emptyState.value === 'page' ? [] : paging.visiblePages.value)
+const showEmpty = computed(() => emptyState.value === 'empty' && dataState.resolvedView.value !== null)
 
 function normalizeGap(value: number | string | undefined): string {
   if (typeof value === 'number') return `${value}px`

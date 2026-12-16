@@ -10,7 +10,7 @@ import { createRendererListZeroCode } from '../../components/containers/data-vie
 import { createRendererVirtualCardZeroCode } from '../../components/containers/data-views/RendererVirtualCard/zero-code'
 import { createRendererTreeZeroCode } from '../../components/containers/data-views/RendererTree/zero-code'
 import { createContainerCrudContext } from '../../components/containers/data-views/zero-code-shared'
-import { useDataViewState } from '../../components/containers/data-views/view-runtime-state'
+import { resolveEmptyState, useDataViewState } from '../../components/containers/data-views/view-runtime-state'
 
 function createView(): DataView {
   const ds = SparkData.createDataSet({
@@ -246,4 +246,25 @@ it.each(['view','native','row'])('invalidates pending form validation after a ro
     await expect(pending).resolves.toBe(false)
     await expect(formApi.validate()).resolves.toBe(true)
   } finally {scope.stop();first.dataSet?.destroy();other.dataSet?.destroy()}
+})
+
+it('distinguishes an empty page from a complete empty query when the count is unavailable',()=>{
+  const view=createView(), scope=effectScope()
+  view.updateFromServer([])
+  const count=vi.spyOn(view,'countReported','get').mockReturnValue(false)
+  const next=vi.spyOn(view,'nextPageAvailable','get').mockReturnValue(false)
+  const state=scope.run(()=>useDataViewState(shallowRef(view)))!
+  try {
+    expect(resolveEmptyState(state)).toBe('page')
+    count.mockReturnValue(true)
+    next.mockReturnValue(true)
+    view.events.emit('rowsChanged')
+    expect(resolveEmptyState(state)).toBe('page')
+    next.mockReturnValue(false)
+    view.events.emit('rowsChanged')
+    expect(resolveEmptyState(state)).toBe('empty')
+    count.mockImplementation(()=>{throw Error('expired')})
+    view.events.emit('rowsChanged')
+    expect(resolveEmptyState(state)).toBe('failed')
+  } finally {scope.stop();view.dataSet?.destroy()}
 })

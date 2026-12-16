@@ -117,6 +117,16 @@ export type ContainerDataViewContextState = {
 /** 五类容器共享顶层视图态。 */
 export type DataViewState = DataViewRuntimeState & ContainerDataViewContextState
 
+/** 空页不能代表整个查询为空。读取异常由状态栏反馈，避免同时显示正常空态。 */
+export function resolveEmptyState(state: DataViewRuntimeState) {
+  const request = state.requestState.value
+  if (state.queryUnavailable.value || state.loadingError.value || request === RequestState.Failed) return 'failed'
+  if (state.rows.value.length) return 'rows'
+  if (request === RequestState.Loading || request === RequestState.Preparing) return 'pending'
+  if (state.total.value > 0 || state.countReported.value === false || state.nextPageAvailable.value === true) return 'page'
+  return 'empty'
+}
+
 /** 聚合结果运行时类型（key -> 聚合值）。 */
 export type AggregateResultState = {
   readonly [key: string]: unknown}

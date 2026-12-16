@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-16 第 706 批（04-02-03，本地验证）。[空结果判断](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L121)由标准列表、表格、虚拟卡片共享。拒读或读取失败保留错误，停止正常空态。返回零行但总数大于零、明确未报告总数或还有下一页时，仅提示当前页没有记录。[计数与失效](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L251)核查询依据变化。[三种组件挂载](../../tests/ui/renderer/data-view-errors.test.ts#L128)从拒读恢复到总数 3 的空页，再读取总数 0，核表格原生提示、列表和卡片自定义文案。未验证实服权限。
+
 2026-12-16 第 705 批（04-02-02，本地验证）。[标准表单异步校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)期间跟踪视图、原生表单和镜像原行身份。任一切换后再恢复，原校验结果失效，新校验独立执行。结束时移除监听。[包内三种往返](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L223)在改前均误报成功，改后均拒绝旧结果。[同键同值工单挂载](../../tests/ui/renderer/renderer-form-detail.test.ts#L1121)覆盖两个命名视图往返、延迟回调及重验，改前后均通过。校验结果不授予保存权限。
 
 2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L29)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L667)核重复实例不读业务行，纠正后重新加载。

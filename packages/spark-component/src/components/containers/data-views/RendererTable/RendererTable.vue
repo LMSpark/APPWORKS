@@ -51,6 +51,7 @@ AI用途：需要理解 renderer table 的实际渲染结构、slot/toolbar/状�
       v-on="tableEvents"
       @sort-change="handleSortChange"
     >
+
         <!-- 列区必须直接是 el-table 的子级，不可引入透明包装层 -->
         <el-table-column
           v-if="isMultiSelect"
@@ -164,6 +165,7 @@ import type { SparkNode, DataRow, DataView } from '@spark-appworks/spark-data'
 import { createRendererTableZeroCode, type NativeTableLike } from './zero-code'
 import { toSortDirection, type ElementPlusTableSortOrder } from './types'
 import { useContainerDataSource } from '../view-data-source'
+import { resolveEmptyState } from '../view-runtime-state'
 import { buildTreeTableRows, isAlreadyNested } from '../view-tree-state'
 import { useContainerToolbar } from '../../runtime/container-ui'
 import { sparkColumnToAutoFieldNode } from '../../runtime/column-auto-field.js'
@@ -196,6 +198,7 @@ const dataState = useContainerDataSource({
   logPrefix: 'RendererTable',
 })
 
+const emptyState = computed(() => resolveEmptyState(dataState))
 const viewQueryFailed = computed(() => dataState.resolvedView.value !== null
   && dataState.requestState.value === RequestState.Failed)
 const canRetryViewQuery = computed(() => viewQueryFailed.value && !props.disabled
@@ -414,7 +417,9 @@ const tableTreePropsValue = computed<Record<string, unknown> | undefined>(() => 
 })
 
 const elTableProps = computed<Record<string, unknown>>(() => {
-  const result = { ...baseElTableProps.value }
+  const result: Record<string, unknown> = { ...baseElTableProps.value }
+  if (emptyState.value === 'page') result['emptyText'] = '当前页没有记录'
+  if (emptyState.value === 'failed' || emptyState.value === 'pending') result['emptyText'] = ''
 
   if (!dataState.treeConfig.value) return result
 

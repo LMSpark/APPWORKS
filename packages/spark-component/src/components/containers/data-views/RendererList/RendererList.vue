@@ -86,8 +86,9 @@ AI用途：需要理解 renderer list 的实际渲染结构、slot/toolbar/状�
             </div>
           </div>
         </template>
-        <div v-else-if="emptyText" class="renderer-list-empty">{{ emptyText }}</div>
-        <slot v-else v-bind="getDefaultScope()" />
+        <div v-else-if="emptyState === 'page'" class="renderer-list-empty">当前页没有记录</div>
+        <div v-else-if="emptyState === 'empty' && emptyText" class="renderer-list-empty">{{ emptyText }}</div>
+        <slot v-else-if="emptyState === 'empty'" v-bind="getDefaultScope()" />
       </div>
     <el-pagination
       v-if="showPagination"
@@ -123,6 +124,7 @@ import { type DataView, type DataRow, getSparkNodeChildren, nodeId } from '@spar
 import type { RendererListApi } from './types'
 import { useContainerToolbar, useContainerModuleContext } from '../../runtime/container-ui'
 import { useContainerDataSource } from '../view-data-source'
+import { resolveEmptyState } from '../view-runtime-state'
 import { useContainerGrid } from '../../runtime/container-layout'
 import { createListScopes, createToolbarScope } from '../../support/scope/scopeFactories'
 import { createRendererListZeroCode } from './zero-code'
@@ -160,6 +162,7 @@ const dataState = useContainerDataSource({
   logger,
   logPrefix: 'RendererList',
 })
+const emptyState = computed(() => resolveEmptyState(dataState))
 const { rows } = dataState
 const showPagination = computed(() => props.showPagination !== false && dataState.paginated.value && dataState.total.value > 0)
 

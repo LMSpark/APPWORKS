@@ -44,7 +44,8 @@ export type JsonSchemaValidateOptions = Readonly<{
 
 const createValidator = () => new Ajv2020({
   allErrors: true,        // 收集所有错误，不只是第一个
-  strict: false,          // 放宽严格模式，允许非标准关键字
+  strict: false,          // 允许非标准关键字
+  strictNumbers: true,    // 数字和整数声明均拒绝 NaN 与正负无穷
   validateSchema: true,   // 编译时校验 schema 自身合法性
 })
 

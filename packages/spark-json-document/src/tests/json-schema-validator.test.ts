@@ -55,3 +55,16 @@ describe('business value paths', () => {
     expect(input).toStrictEqual(original)
   })
 })
+
+it.each(['number','integer','nullable'] as const)('rejects non-finite values in %s fields without rewriting them', kind => {
+  const type = kind === 'nullable' ? ['number','null'] as const : kind
+  const schema = {type:'object',properties:{rows:{type:'array',items:{type}}}} as const
+  const input = {rows:[0,NaN,Infinity,-Infinity]}
+  for (const validate of [JsonSchemaValidator.validateJsonValue,JsonSchemaValidator.validateDeserializedParams]) {
+    const result = validate(input,schema)
+    expect(result.ok).toBe(false)
+    expect(result.issues.map(issue=>issue.path)).toEqual(['$.rows[1]','$.rows[2]','$.rows[3]'])
+    expect(input.rows).toEqual([0,NaN,Infinity,-Infinity])
+    expect(validate({rows:[0,-1,kind === 'nullable' ? null : 1]},schema).ok).toBe(true)
+  }
+})

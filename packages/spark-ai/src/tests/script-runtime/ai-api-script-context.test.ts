@@ -413,3 +413,18 @@ it('dispatches only values accepted by the current anonymous action declaration'
   expect(missing.checks?.[0]?.message).toContain('$.properties.limit.$ref')
   expect(apply.mock.calls).toEqual([[0],[false]])
 })
+
+it('blocks non-finite action arguments before dispatch and preserves explicit null and zero', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+    paramsSchema:paramsSchema({limits:{type:'array',items:{type:['number','null']}}},['limits'])}
+  const invoke = (value:number|null) => executeAiApiAction({target:{apply},action,args:{limits:[0,value]},ctx:{segments:[]}})
+  for (const value of [NaN,Infinity,-Infinity]) {
+    const result = await invoke(value)
+    expect(result.ok).toBe(false)
+    expect(result.checks?.[0]?.message).toContain('$.limits[1]')
+  }
+  expect(apply).not.toHaveBeenCalled()
+  expect((await invoke(null)).ok).toBe(true)
+  expect(apply).toHaveBeenCalledExactlyOnceWith([0,null])
+})

@@ -31,16 +31,21 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
  assertRegistrationViewRefreshable(view,'CONTENT_ADOPTION_STALE')
  const expected={projectId,candidateRevisionId,requestKey}
  view.queryContext={...view.queryContext,...expected}
- const assertScope=()=>{
+ const assertSelection=()=>{
   host.assertCurrent()
   if(host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||
    input.candidateRevisionId!==candidateRevisionId||input.requestKey!==requestKey||
    input.requestDigest!==requestDigest||input.previewRef!==previewRef||
-   runtime.resolveView(dataViewKey)!==view||!validScope(view)||view.loadingError||view.hasEditingChanges()||
+   runtime.resolveView(dataViewKey)!==view||!validScope(view)||view.hasEditingChanges()||
    parameters.some(field=>view.queryContext[field]!==expected[field]))throw Error('CONTENT_ADOPTION_STALE')
  }
- assertScope()
+ // 上一次失败撤销旧证明，允许本次在原选择上重新查询。
+ assertSelection()
  const read=await view.requestRefresh({defer:false})
+ const assertScope=()=>{
+  assertSelection()
+  if(view.loadingError)throw Error('CONTENT_ADOPTION_STALE')
+ }
  assertScope()
  if(!read.success||read.refreshStatus!=='read')throw Error('CONTENT_ADOPTION_STALE')
  const assertResult=view.captureReadResult()

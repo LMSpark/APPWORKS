@@ -332,3 +332,25 @@ it('原请求与凭据同时换项目后不读取同名合并修订',async()=>{
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+
+it.each([0,1])('allows explicit original adoption recovery after a failed refresh with %i prior rows',async count=>{
+ const f=fixture({count,withRoot:true})
+ try{
+  const read=()=>inspectRegisteredAdoption(f.host,request)
+  const prior=await read()
+  prior.assertCurrent()
+  f.query.mockRejectedValueOnce(Error('ADOPTION_UNAVAILABLE'))
+  await expect(read()).rejects.toThrow()
+  expect(()=>prior.assertCurrent()).toThrow()
+  expect(f.query).toHaveBeenCalledTimes(2)
+  expect(f.revisionQuery).toHaveBeenCalledTimes(count)
+  const recovered=await read()
+  recovered.assertCurrent()
+  expect(recovered).toMatchObject(count?{recordFound:true,adoptionRef:'A',rootHashVerified:true}:
+   {recordFound:false,requiresOriginalResultEvidence:true})
+  expect(f.view.queryContext).toMatchObject({projectId:'P',candidateRevisionId:'C',requestKey:'K'})
+  expect(f.query).toHaveBeenCalledTimes(3)
+  expect(f.revisionQuery).toHaveBeenCalledTimes(count*2)
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

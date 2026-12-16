@@ -26,15 +26,15 @@ async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolea
  const mirror=shallowReactive<DataRow>({});syncReactiveRow(mirror,options.empty?null:nativeRow,options.local?{}:{sourceRow:options.empty?null:nativeRow})
  const itemRow=options.local?mirror:options.empty?undefined:nativeRow
  const runtime=new PageRuntime({pageId:'callback',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
- const active=ref(true),click=vi.fn(),warn=vi.fn(),Host=defineComponent({setup(){
+ const active=ref(true),click=vi.fn(),handler=ref(click),warn=vi.fn(),Host=defineComponent({setup(){
   const {sparkProvide}=useSparkComponent({type:'callback-host'})
   sparkProvide(PAGE_RUNTIME,runtime);if(!options.local)sparkProvide(DATA_SOURCE,view);sparkProvide(DATA_ROW,mirror)
   sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
-  const button=()=>h(RendererButton,{label:'Run',onClick:click,...(options.state?{[options.state]:true}:{}),...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
+  const button=()=>h(RendererButton,{label:'Run',onClick:handler.value,...(options.state?{[options.state]:true}:{}),...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
   return()=>h(KeepAlive,null,()=>active.value?(options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)):null)
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
- return{runtime,active,wrapper,view,other,mirror,click,warn,nativeRow}
+ return{runtime,active,wrapper,view,other,mirror,click,handler,warn,nativeRow}
 }
 it.each([false,true])('passes the native row rather than its render mirror, keyless=%s',async keyless=>{
  const f=await fixture({keyless});await f.wrapper.get('button').trigger('click')
@@ -185,4 +185,18 @@ it.each(['disabled','loading'] as const)('checks %s even on direct component dis
  f.wrapper.getComponent({name:'ElButton'}).vm.$emit('click',new MouseEvent('click'))
  await flushPromises()
  expect(f.click).not.toHaveBeenCalled()
+})
+
+it.each([false,true])('retires retained custom listeners when the row handler changes, roundtrip=%s',async roundtrip=>{
+ const f=await fixture(),replacement=vi.fn()
+ const stale:unknown=f.wrapper.getComponent({name:'ElButton'}).vm.$.vnode.props?.['onClick']
+ if(typeof stale!=='function')throw Error('missing listener')
+ f.handler.value=replacement
+ await flushPromises()
+ if(roundtrip){f.handler.value=f.click;await flushPromises()}
+ await stale(new MouseEvent('click'))
+ expect(f.click).not.toHaveBeenCalled()
+ expect(replacement).not.toHaveBeenCalled()
+ await f.wrapper.get('button').trigger('click')
+ expect(f.handler.value).toHaveBeenCalledExactlyOnceWith(f.nativeRow,expect.any(MouseEvent))
 })

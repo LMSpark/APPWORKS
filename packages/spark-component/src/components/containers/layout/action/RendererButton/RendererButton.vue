@@ -227,11 +227,14 @@ const resolvedOnClick = computed<((...args: unknown[]) => unknown) | null>(() =>
 
 // ── 七、点击执行流 ─────────────────────────────────────────────────────
 // 能力表不是响应式数据。每次渲染绑定当时的页面，首次迟到的实例可在点击时接入。
+// 自定义动作换回同一函数也属于新绑定。文案、忙碌态和内置动作不参与回调身份。
+const callbackBinding = computed(() => hasBuiltinAction.value ? null : {handler: resolvedOnClick.value})
 function createClickListener() {
+  const binding = callbackBinding.value
   const original = activation.value
   let owner = sparkConsume(PAGE_RUNTIME)
   return (event: MouseEvent) => {
-    if (!original || original !== activation.value) return
+    if (!original || original !== activation.value || binding !== callbackBinding.value) return
     const current = sparkConsume(PAGE_RUNTIME)
     owner ??= current
     if (owner !== current || owner?.destroyed) return

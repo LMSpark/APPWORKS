@@ -12,9 +12,10 @@ import {checkResourceAllocationRelease} from '@/views/features/application/smart
 
 type Allocation=Parameters<typeof checkResourceAllocationConflict>[0]
 type Selection=Readonly<{enterpriseId:string;projectId:string;resourceVersionId:string;requestRef:string}>
-type Snapshot=Selection&Omit<Allocation,'replacesAllocationRef'>&Readonly<{
+type Snapshot=Selection&Omit<Allocation,'replacement'>&Readonly<{
  complete:boolean
- previous?:Pick<Selection,'enterpriseId'|'projectId'|'resourceVersionId'>&Readonly<{allocationRef:string;assertCurrent:()=>void}>
+ /** 由本次调整申请给出的原占用和修订，须与当前占用快照分别对账。 */
+ previous?:Selection&NonNullable<Allocation['replacement']>&Readonly<{assertCurrent:()=>void}>
 }>
 type Release=Parameters<typeof checkResourceAllocationRelease>[0]
 type ReleaseReader=(allocation:Release['allocation'],signal:AbortSignal)=>Promise<Release&Readonly<{complete:boolean}>>
@@ -41,15 +42,16 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
    if(Object.keys(input).length!==1||!identity(input['allocationRef']))throw Error(error)
    const allocation=Object.freeze({enterpriseId:scope.enterpriseId,projectId:scope.projectId,allocationRef:input['allocationRef']})
    const original=await readRelease(allocation,signal)
+   const evidence=[...original.evidence]
    const assertRelease=()=>{
     assertCurrent()
     original.assertCurrent()
-    for(const item of original.evidence)item.assertCurrent()
+    for(const item of evidence)item.assertCurrent()
    }
    assertRelease()
    if((['enterpriseId','projectId','allocationRef'] as const).some(field=>original.allocation[field]!==allocation[field]))throw Error(error)
    if(original.complete!==true)return Object.freeze({state:'PENDING' as const,assertCurrent:assertRelease})
-   return Object.freeze({...checkResourceAllocationRelease({...original,assertCurrent:assertRelease}),assertCurrent:assertRelease})
+   return Object.freeze({...checkResourceAllocationRelease({...original,evidence,assertCurrent:assertRelease}),assertCurrent:assertRelease})
   }
   if(name!=='bid.resources.checkAllocation'||Object.keys(input).length!==2||
    !identity(input['resourceVersionId'])||!identity(input['requestRef']))throw Error(error)
@@ -61,11 +63,12 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
   assertSnapshot()
   if((['enterpriseId','projectId','resourceVersionId','requestRef'] as const).some(field=>snapshot[field]!==selection[field]))throw Error(error)
   if(snapshot.complete!==true)return Object.freeze({state:'PENDING' as const,assertCurrent:assertSnapshot})
-  if(previous&&(['enterpriseId','projectId','resourceVersionId'] as const).some(field=>previous[field]!==selection[field]))throw Error(error)
+  if(previous&&(['enterpriseId','projectId','resourceVersionId','requestRef'] as const).some(field=>previous[field]!==selection[field]))throw Error(error)
   const {limit,requested,occupancies}=snapshot
-  const checked=checkResourceAllocationConflict({limit,requested,occupancies,...(previous?{replacesAllocationRef:previous.allocationRef}:{}),
+  const checked=checkResourceAllocationConflict({limit,requested,occupancies,...(previous?{replacement:previous}:{}),
    assertCurrent:assertSnapshot})
-  return Object.freeze({...checked,resourceVersionId:selection.resourceVersionId,limit:snapshot.limit,
+  return Object.freeze({...checked,requestRef:selection.requestRef,resourceVersionId:selection.resourceVersionId,limit,
+   replacesRevisionRef:previous?.revisionRef??null,
    requested:Object.freeze({...snapshot.requested}),replacesAllocationRef:previous?.allocationRef??null,assertCurrent:assertSnapshot})
  }}
 }

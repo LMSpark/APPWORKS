@@ -1,3 +1,4 @@
+import {createResourceAllocationScriptHost} from '@/views/features/application/smart-bid/authority/resource-allocation-script-host'
 import {expect,it} from 'vitest'
 import {checkResourceAllocationRelease} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-release'
 
@@ -20,4 +21,21 @@ it('rejects evidence from another project or an obsolete query',()=>{
   .toThrow('BID_RESOURCE_RELEASE_SCOPE')
  expect(()=>checkResourceAllocationRelease({...input,evidence:[{...evidence,assertCurrent:()=>{throw Error('STALE')}}]}))
   .toThrow('STALE')
+})
+
+it('keeps the release check bound to the exact termination evidence originally read',async()=>{
+ let current=true
+ const items=[{...evidence,assertCurrent:()=>{if(!current)throw Error('END_STALE')}}]
+ const original={...input,evidence:items,complete:false}
+ const host=createResourceAllocationScriptHost({generation:1,isLoaded:true,destroyed:false},
+  {...allocation,assertCurrent:()=>{}},{readSnapshot:async()=>{throw Error('NO_SNAPSHOT')},readRelease:async()=>original})
+ const check=()=>host.invoke('bid.resources.checkRelease',{allocationRef:'A'},new AbortController().signal)
+ await expect(check()).resolves.toMatchObject({state:'PENDING'})
+ original.complete=true
+ const ready=await check()
+ expect(ready).toMatchObject({state:'READY_FOR_RELEASE_DECISION',evidenceRefs:['END']})
+ items.splice(0)
+ current=false
+ expect(()=>ready.assertCurrent()).toThrow('END_STALE')
+ await expect(check()).resolves.toMatchObject({state:'KEEP_OCCUPIED',pending:['OB']})
 })

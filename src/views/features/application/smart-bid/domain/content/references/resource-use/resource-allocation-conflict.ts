@@ -5,7 +5,7 @@
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 type Occupancy=Readonly<{start:number;end:number;units:number;exclusive:boolean}>
-type RegisteredOccupancy=Occupancy&Readonly<{allocationRef:string}>
+type RegisteredOccupancy=Occupancy&Readonly<{allocationRef:string;revisionRef?:string}>
 
 function validOccupancy(item:Occupancy){
  return Number.isSafeInteger(item.start)&&Number.isSafeInteger(item.end)&&item.start<item.end&&
@@ -15,16 +15,17 @@ function validOccupancy(item:Occupancy){
 /** 输入为经核实的单资源完整占用快照；时段包含起点，结束时释放占用。 */
 export function checkResourceAllocationConflict(input:Readonly<{
  limit:number;requested:Occupancy;occupancies:readonly RegisteredOccupancy[];assertCurrent:()=>void
- replacesAllocationRef?:string
+ replacement?:Readonly<{allocationRef:string;revisionRef:string}>
 }>){
  input.assertCurrent()
- const {limit,requested,occupancies,replacesAllocationRef}=input
+ const {limit,requested,occupancies,replacement}=input
  if(!Number.isSafeInteger(limit)||limit<1||!validOccupancy(requested)||
   occupancies.some(item=>!identity(item.allocationRef)||!validOccupancy(item))||
   new Set(occupancies.map(item=>item.allocationRef)).size!==occupancies.length||
-  (replacesAllocationRef!==undefined&&(!identity(replacesAllocationRef)||!occupancies.some(item=>item.allocationRef===replacesAllocationRef))))
+  (replacement!==undefined&&(!identity(replacement.allocationRef)||!identity(replacement.revisionRef)||
+   !occupancies.some(item=>item.allocationRef===replacement.allocationRef&&item.revisionRef===replacement.revisionRef))))
   throw Error('BID_RESOURCE_ALLOCATION_SCOPE')
- const activeWindow=occupancies.filter(item=>item.allocationRef!==replacesAllocationRef&&item.start<requested.end&&item.end>requested.start)
+ const activeWindow=occupancies.filter(item=>item.allocationRef!==replacement?.allocationRef&&item.start<requested.end&&item.end>requested.start)
  const boundaries=[...new Set([requested.start,...activeWindow.map(item=>Math.max(item.start,requested.start))])]
   .sort((left,right)=>left-right)
  const capacity=BigInt(limit)

@@ -308,3 +308,27 @@ it.each([0,1])('keeps adoption evidence with its exact request even for %i retur
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+
+it('原请求与凭据同时换项目后不读取同名合并修订',async()=>{
+ const f=fixture({commitCheckRef:'CHECK'})
+ try{
+  const original={...request,projectId:'P'}
+  const observation={...original,effect:'COMMITTED' as const,resultEvidenceRef:'RESULT'}
+  const evidence={...original,kind:'COMMITTED' as const,resultEvidenceRef:'RESULT',adoptionRef:'A',mergeRevisionId:'R',commitCheckRef:'CHECK'}
+  const query=f.query.getMockImplementation()!
+  f.query.mockImplementationOnce(async()=>{
+   original.projectId=observation.projectId=evidence.projectId='OTHER'
+   return query()
+  })
+  const readEvidence=vi.fn(async()=>{throw Error('UNEXPECTED_PRODUCTION_EVIDENCE')})
+  const pending=prepareAdoptedProduction(f.host,{projectId:'P',documentId:'DOC',revisionId:'R',baselineId:'B',
+   requestKey:'MAKE',toolVersionRef:'TOOL',outputOptions:{format:'PDF'}},{
+   adoption:[original,observation,evidence],readEvidence,assertCurrent:()=>{},
+  })
+  await expect.soft(pending).rejects.toThrow('BID_PRODUCTION_ADOPTION_REQUIRED')
+  expect(f.query).toHaveBeenCalledOnce()
+  expect.soft(f.revisionQuery).not.toHaveBeenCalled()
+  expect(readEvidence).not.toHaveBeenCalled()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})

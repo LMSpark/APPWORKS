@@ -35,3 +35,28 @@ it('rejects a request if original preview evidence expires while its digest is c
  fresh=false
  expect(()=>result.assertCurrent()).toThrow('PREVIEW_STALE')
 })
+
+it.each(['pending','request','selection','stage','baseline','head','basis','both','diagnosis'])(
+ '采用准备须保留原预演、请求及实核依据 %s',async mode=>{
+ const fixed={...structuredClone({selection,stageRef:preview.stageRef,baselineId:'B',basisChecks:[check]}),assertCurrent}
+ const observed={...current,stageRef:{...current.stageRef},basisChecks:structuredClone([check])}
+ const input=structuredClone(request)
+ if(mode==='diagnosis')observed.headRevisionId='H2'
+ const pending=prepareCheckedAdoption({request:input,preview:fixed,current:observed})
+ if(mode==='pending'){
+  observed.headRevisionId='H2'
+  await expect(pending).rejects.toThrow('ADOPTION_PREFLIGHT_STALE')
+  return
+ }
+ const result=await pending
+ expect(result.status).toBe(mode==='diagnosis'?'REPREVIEW_REQUIRED':'PREPARED')
+ if(mode==='request')input.decisionTraceRef='OTHER'
+ if(mode==='selection')fixed.selection.nodeIds.push('OTHER')
+ if(mode==='stage')observed.stageRef.version='02'
+ if(mode==='baseline')fixed.baselineId='B2'
+ if(mode==='head')observed.headRevisionId='H2'
+ if(mode==='diagnosis')observed.headRevisionId='H'
+ if(mode==='basis'||mode==='both')observed.basisChecks[0]!.recordRefs.push('OTHER')
+ if(mode==='both')fixed.basisChecks[0]!.recordRefs.push('OTHER')
+ expect(result.assertCurrent).toThrow('ADOPTION_PREFLIGHT_STALE')
+})

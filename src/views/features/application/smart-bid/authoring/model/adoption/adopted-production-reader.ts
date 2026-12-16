@@ -31,7 +31,7 @@ export async function prepareAdoptedProduction(
   host.assertCurrent()
   source.assertCurrent()
   if(host.runtime!==runtime||host.projectId!==projectId||host.scenarioId!==scenarioId||
-   source.adoption[0]!==adoptionRequest||source.readEvidence!==readEvidence)throw Error(error)
+   source.adoption[0]!==adoptionRequest||adoptionRequest.projectId!==projectId||source.readEvidence!==readEvidence)throw Error(error)
   const current=inspectAdoptionRecovery(...source.adoption)
   if(current.effect!=='COMMITTED'||current.resultEvidenceRef!==result.resultEvidenceRef||
    current.adoptionRef!==result.adoptionRef||current.mergeRevisionId!==result.mergeRevisionId||

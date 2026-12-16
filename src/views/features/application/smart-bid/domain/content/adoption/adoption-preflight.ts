@@ -18,8 +18,8 @@ type RepreviewReason='HEAD_CHANGED'|'STAGE_CHANGED'|'BASELINE_CHANGED'|'BASIS_CH
 
 /** 当前依据变化时只报告重做条件，不签发可执行证明。 */
 export async function prepareCheckedAdoption({request,preview,current}:AdoptionPreflight){
- const assertCurrent=()=>{preview.assertCurrent();current.assertCurrent()}
- assertCurrent()
+ const assertSources=()=>{preview.assertCurrent();current.assertCurrent()}
+ assertSources()
  const selection=snapshotReferenceRecord(preview.selection,'ADOPTION_PREVIEW_REQUIRED')
  if(!snapshotReferenceIdentity(current.projectId)||selection['projectId']!==current.projectId)
   throw Error('ADOPTION_PREFLIGHT_PROJECT')
@@ -27,16 +27,30 @@ export async function prepareCheckedAdoption({request,preview,current}:AdoptionP
   (current.headRevisionId!==null&&!snapshotReferenceIdentity(current.headRevisionId))||
   current.stageRef===null||preview.stageRef===null)throw Error('ADOPTION_PREFLIGHT_BASIS_REQUIRED')
  const basis=compareAdoptionBasisChecks(preview.basisChecks,current.basisChecks)
+ // 两侧同时换版仍可能彼此一致，必须分别与此次预演和实核原值比较。
+ const capture=()=>canonicalSnapshotValue([
+  preview.selection,preview.stageRef,preview.baselineId,preview.basisChecks,
+  current.projectId,current.headRevisionId,current.stageRef,current.baselineId,current.basisChecks,
+ ])
+ const original=capture()
+ const assertBasis=()=>{
+  assertSources()
+  if(capture()!==original)throw Error('ADOPTION_PREFLIGHT_STALE')
+ }
  const reasons:RepreviewReason[]=[]
  if(selection['expectedHead']!==current.headRevisionId)reasons.push('HEAD_CHANGED')
  if(canonicalSnapshotValue(preview.stageRef)!==canonicalSnapshotValue(current.stageRef))reasons.push('STAGE_CHANGED')
  if(preview.baselineId!==current.baselineId)reasons.push('BASELINE_CHANGED')
  if(!basis.matches)reasons.push('BASIS_CHECKS_CHANGED')
  if(reasons.length){
-  assertCurrent()
-  return Object.freeze({status:'REPREVIEW_REQUIRED' as const,reasons:Object.freeze(reasons),basisIssues:basis.issues,assertCurrent})
+  assertBasis()
+  return Object.freeze({status:'REPREVIEW_REQUIRED' as const,reasons:Object.freeze(reasons),basisIssues:basis.issues,assertCurrent:assertBasis})
  }
  const prepared=await prepareAdoptionFromApprovedPreview(request,selection)
+ const assertCurrent=()=>{
+  assertBasis()
+  if(canonicalSnapshotValue(request)!==prepared.canonicalInput)throw Error('ADOPTION_PREFLIGHT_STALE')
+ }
  assertCurrent()
  return Object.freeze({status:'PREPARED' as const,request:prepared,requiresAtomicCommitChecks:basis.requiresAtomicCommitChecks,assertCurrent})
 }

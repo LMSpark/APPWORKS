@@ -4,7 +4,7 @@ import {relative, resolve} from 'node:path'
 import type {Plugin} from 'vite'
 import {parseVuePagesConfig} from '../src/registries/vue-pages-config'
 
-/** 记录本次打包的入口、脚本和样式，模块路径为相对仓根的真实来源。 */
+/** 记录本次打包的入口、脚本、样式及外部资源，模块路径为相对仓根的真实来源。 */
 type BuildFile = Readonly<{fileName: string; content: string | Uint8Array; modules?: readonly string[]}>
 
 function digest(content: string | Uint8Array): string {
@@ -67,7 +67,7 @@ export function vuePageBuildPlugin(root: string): Plugin {
 }
 
 function isPageAsset(name: string): boolean {
-  return name === 'index.html' || /\.(?:css|m?js)$/i.test(name)
+  return name === 'index.html' || /^(?:fonts|images|assets)\//.test(name) || /\.(?:css|m?js)$/i.test(name)
 }
 
 /** 按本次内存清单核验磁盘内容，不从待验清单取路径，也不跟随目录联接。 */

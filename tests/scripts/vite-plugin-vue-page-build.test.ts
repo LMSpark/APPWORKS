@@ -27,24 +27,29 @@ it('rejects missing and ambiguous source chunks even when the same basename exis
   expect(() => describeVuePageBuild(registry, [page, {...page, fileName: 'js/second.js'}])).toThrow('重复打包')
 })
 
-it.each(['index.html', 'js/page.js', 'js/task.worker.js', 'style.css', 'vue-page-build.json', 'js/old.js'])(
+const media = ['fonts/page.woff', 'images/page.svg', 'assets/module.wasm']
+
+it.each(['index.html', 'js/page.js', 'js/task.worker.js', 'style.css', ...media,
+  'fonts/old.ttf', 'vue-page-build.json', 'js/old.js'])(
   'checks written bytes, missing and extra files against the original bundle (%s)', name => {
     const dir = mkdtempSync(join(tmpdir(), 'appworks-route-'))
-    const files = [page, {fileName: 'index.html', content: '<script src="js/page.js"></script>'},
+    const files = [page, ...media.map(fileName => ({fileName, content: 'asset'})),
+      {fileName: 'index.html', content: '<script src="js/page.js"></script>'},
       {fileName: 'js/task.worker.js', content: 'worker'}, {fileName: 'style.css', content: '.page{}'}]
     const expected = describeVuePageBuild(registry, files)
     const output = [...files, {fileName: 'vue-page-build.json', content: JSON.stringify(expected)}]
-    mkdirSync(join(dir, 'js'))
+    const folders = ['js', 'fonts', 'images', 'assets']
+    for (const folder of folders) mkdirSync(join(dir, folder))
     try {
       for (const file of output) writeFileSync(join(dir, file.fileName), file.content)
       verifyVuePageOutput(dir, expected)
       writeFileSync(join(dir, name), 'previous release')
       expect(() => verifyVuePageOutput(dir, expected)).toThrow(name)
       rmSync(join(dir, name))
-      if (name !== 'js/old.js') expect(() => verifyVuePageOutput(dir, expected)).toThrow(name)
+      if (output.some(file => file.fileName === name)) expect(() => verifyVuePageOutput(dir, expected)).toThrow(name)
     } finally {
-      for (const file of [...output, {fileName: 'js/old.js'}]) rmSync(join(dir, file.fileName), {force: true})
-      rmdirSync(join(dir, 'js'))
+      for (const file of [...output, {fileName: name}]) rmSync(join(dir, file.fileName), {force: true})
+      for (const folder of folders) rmdirSync(join(dir, folder))
       rmdirSync(dir)
     }
   })

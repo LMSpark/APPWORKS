@@ -667,3 +667,11 @@ it('distinguishes pending content and unknown receipts from discardable drafts o
     expect(run).toHaveBeenCalledOnce()
   }finally{runtime.dispose()}
 })
+
+it.each(['shared','view'])('keeps page-only declarations out of %s inputs even when omitted',mode=>{
+  const values={expanded:false}
+  const open=()=>new PageRuntime({pageId:'orders',scenarioIds:['A'],loadScenario:async id=>data(id),
+    nodeInputs:{declarations:{expanded:{type:'boolean'}},args:{}},
+    ...(mode==='shared'?{scenarioInputs:{A:values}}:{viewInputs:{'A@Orders@list':values}})})
+  expect(open).toThrow('nodeInputs.declarations["expanded"]')
+})

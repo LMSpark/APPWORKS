@@ -58,7 +58,7 @@
 
 2026-12-14 第 389 批（本地验证）。[正式导航模型](../../src/platform-adapters/resources/system/project-blueprint/model-rules.ts#L47)按桌面、移动地址分别核对配置工具声明。改变主场景时核对受影响地址，声明依赖必须可读。[共同修改](../../tests/runtime/data-space/blueprint-navigation-model-rules.test.ts#L123)验证原地址冲突保留草稿，修正后仅交原键、conid 和对应地址并重开。[批量新增](../../tests/app/services/project/blueprint-workspace-dataview.test.ts#L206)重复附加场景整批零暂存。仅适用于已有 scenarioInputs 和 additionalScenarioIds，未将通用 nodeInputs 写入地址。
 
-2026-12-14 第 388 批（本地验证）。[命名视图输入](../../packages/spark-project-model/src/page/node-inputs.ts#L80)即使省略可选值，也拒绝同场景共用参数占用该名称。声明指向的视图在[实际装配时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L551)核验，延迟场景失败独立释放。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)核准省略时保留详情原配置，显式传入 K 仅影响详情，列表保持自身范围。业务节点正式声明来源仍待核。
+2026-12-14 第 388 批（本地验证）。[命名视图输入](../../packages/spark-project-model/src/page/node-inputs.ts#L89)即使省略可选值，也拒绝同场景共用参数占用该名称。声明指向的视图在[实际装配时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L567)核验，延迟场景失败独立释放。[宿主联测](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)核准省略时保留详情原配置，显式传入 K 仅影响详情，列表保持自身范围。业务节点正式声明来源仍待核。
 
 2026-12-13 第一百一十批贯通[无主场景的显式附加场景](../../src/platform-adapters/application-access/lowcode-navigation.ts#L141)。蓝图节点未指定主场景时，当前人的授权目标必须与完整配置目标相同且 FormKey 为空。发布证明须显式声明主场景为空，核项目、节点、目标摘要、场景集合和原场景入参。[联测](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L644)验证 EXTRA@Orders@default 收到 pending、false、0，拒绝局部键、擅设主场景、换场景、替换原输入和无调用证明。这里只验证已有场景输入合同，页面级 nodeInputs 的正式保存来源仍待核实。
 

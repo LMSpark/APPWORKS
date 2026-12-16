@@ -71,6 +71,8 @@ export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts
   }
   const page=new Map<string,unknown>()
   const targets=new Map(Object.entries(contexts.views??{}))
+  // 只核本次调用显式传入的查询条件，视图自身配置的默认条件仍由视图维护。
+  const queryNames=new Set([...Object.values(contexts.shared??{}),...targets.values()].flatMap(values=>Object.keys(values)))
   for(const [name,rule] of Object.entries(declarations)){
     const field=JSON.stringify(name)
     const declaration=`nodeInputs.declarations[${field}]`
@@ -88,6 +90,8 @@ export function resolveNodeInputs(input:unknown, ids:readonly string[], contexts
       if(Object.hasOwn(targets.get(key)??{},name))throw new Error(`${declaration}.viewKey 与已有 viewInputs 重名`)
       // 可选的是实参。仍需在该场景实际装配时解析声明的目标，不填入缺省字段。
       if(!targets.has(key))targets.set(key,Object.freeze({}))
+    }else if(queryNames.has(name)){
+      throw new Error(`${declaration} 页面专用参数不能同时作为场景或视图查询输入`)
     }
     if(!fixed&&!provided&&!fallback){
       if(rule.required)throw new Error(`${argument} 缺少必填参数`)

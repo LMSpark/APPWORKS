@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-16 第 701 批（04-02-01-01，本地验证）。[页面专用声明](../../packages/spark-project-model/src/page/node-inputs.ts#L93)不允许宿主在同一次调用的场景共用条件或视图输入中再传同名参数。[可选值未传](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L671)仍保留声明的用途。[配置页接收](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L486)核固定参数冲突时零文件读取、零业务查询。独立输入时页面收到 expanded=false，详情视图收到 limit=0、formid=K 并按 K 查询一次。视图本身的默认条件保留。未验证正式节点持久化和双企业实际绑定。
+
 2026-12-15 第 488 批（04-02-01-01、02、04，本地）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L189)在核对节点声明前复制本次共用字符串参数。宿主复用输入对象时，[主视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L127)仍按 ROW-1 首读，后加的页面专用参数不进查询；[延后设备视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)沿用与主视图相同的原条件。动态节点持久化和双企业正式引用另验。
 
 2026-12-15 第 443 批（04-02-01-01、02，本地验证）。[流程入口映射](../../src/views/features/workflow/flow-runtime/flow-monitor-inputs.ts#L14-L22)将原路由合同解析的实例键及对应模型键或对象键交给监控主视图。[办理](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L64)、[业务详情](../../src/views/features/workflow/flow-runtime/bus-detail/ui/bus-flow-detail-page.vue#L70)用实例条件，[运行详情](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-page.vue#L82)用模型条件，状态字典独立首读。[实际挂载](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L134-L163)核对视图快照、首读与换实例。未验实服及动态蓝图持久化。

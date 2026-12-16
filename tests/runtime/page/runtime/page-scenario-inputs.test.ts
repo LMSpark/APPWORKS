@@ -482,3 +482,37 @@ it('loads only the corrected nested configuration delivered by a validated actio
   await runtime.load()
   expect(runtime.materialize().rule[0]?.props).toStrictEqual({'0':{'limit.value':0},enabled:false,note:null})
 })
+
+it.each(['shared','view','independent'])('protects fixed page-only inputs before a configured query (%s)',async mode=>{
+  const {load,router,http}=fixture()
+  let reads=0
+  const pool=new PageRuntimePool({
+    pageComponent:defineComponent({render:()=>h('div')}),readNavTree:()=>null,refreshRoutes:async()=>undefined,
+    readPageFile:async ({fileName})=>{reads++;return fileName==='rule.json'?'[]':''},
+    loadScenario:({scenarioId})=>load(scenarioId),
+    preparePageCall:()=>({
+      scenarioInputs:{META:mode==='shared'?{expanded:true}:{limit:0}},
+      viewInputs:{'META@Records@detail':mode==='view'?{expanded:true}:{formid:'K'}},
+      nodeInputs:{declarations:{expanded:{type:'boolean',fixed:false}},args:{}},
+      assertCurrent:()=>{},
+    }),
+  })
+  await router.push('/apps/APP/__tool/shared?scenarioId=META')
+  const open=()=>pool.getPageRuntime(router.currentRoute.value)!
+  try{
+    if(mode!=='independent'){
+      expect(open).toThrow('nodeInputs.declarations["expanded"]')
+      expect(reads).toBe(0)
+      expect(http.requests).toHaveLength(0)
+      return
+    }
+    const runtime=open()
+    await runtime.load()
+    expect(runtime.call.pageInputs).toEqual({expanded:false})
+    const detail=runtime.resolveView('META@Records@detail')!
+    expect(detail.queryContext).toEqual({fixed:'detail',formid:'K',limit:0})
+    await detail.loadFromServer()
+    expect(detail.rows[0]?.['id']).toBe('K')
+    expect(http.requests).toHaveLength(1)
+  }finally{pool.invalidatePageRuntimes()}
+})

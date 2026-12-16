@@ -216,6 +216,19 @@ it('prepares recheck only for the expected finding version and matching target e
   new AbortController().signal)).rejects.toThrow()
  expect(submitAction).toHaveBeenCalledOnce()
  decision.findingVersionRef='F1'
+ for(const key of ['decision','evidence'] as const){
+  const current={decision,evidence}
+  readRecheck.mockImplementationOnce(async()=>{
+   queueMicrotask(()=>queueMicrotask(()=>{
+    if(key==='decision')current.decision={...decision,reviewerId:'OTHER'}
+    else current.evidence={...evidence,evidenceRef:'OTHER'}
+   }))
+   return current
+  })
+  await expect.soft(page.invoke('bid.tasks.registerRecheck',{findingId:'F',expectedFindingVersion:'F1',requestKey:key},
+   new AbortController().signal)).rejects.toThrow('REVIEW_FINDING_RECHECK_STALE')
+ }
+ expect(submitAction).toHaveBeenCalledOnce()
  const second=prepareReviewFindingRecheck(request,source)
  evidence.evidenceRef='OTHER'
  await expect.soft(second).rejects.toThrow('REVIEW_FINDING_RECHECK_STALE')

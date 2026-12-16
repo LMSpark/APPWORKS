@@ -38,7 +38,12 @@ export async function prepareRegisteredBidFindingRecheck(
  const target=Object.freeze({kind,targetId,versionRef:targetVersionRef,effectiveHash})
  const finding=Object.freeze({projectId,findingId,versionRef:expectedFindingVersion,target,remediatorId,assertCurrent})
  const evidence=await readEvidence(finding)
- return prepareReviewFindingRecheck(request,{...evidence,finding})
+ // 摘要计算和提交前均须能察觉来源整体替换。
+ return prepareReviewFindingRecheck(request,{
+  finding,
+  get decision(){return evidence.decision},
+  get evidence(){return evidence.evidence},
+ })
 }
 
 const resultKeys=['projectId','findingId','expectedFindingVersion','requestKey']

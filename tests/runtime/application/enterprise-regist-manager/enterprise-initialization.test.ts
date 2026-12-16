@@ -227,3 +227,12 @@ it('prevents a second initialization from the stale list while allowing another 
  await f.save()
  expect(f.http.posts).toEqual([{entShortName:'acme'},{entShortName:'beta'}])
 })
+
+it.each(['prepare', 'dispatch'])('refuses ambiguous enterprise keys at %s even with distinct names', async phase => {
+ const f = await fixture()
+ if (phase === 'dispatch') await f.command.addRow({enterpriseId:'E1'})
+ f.list.rows.push({rowid:'E1',ShortName:'other',CheckState:'0'})
+ const action = phase === 'dispatch' ? f.save() : f.command.addRow({enterpriseId:'E1'})
+ await expect(action).rejects.toThrow('企业记录身份不唯一')
+ expect(f.http.posts).toEqual([])
+})

@@ -57,7 +57,7 @@
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, toRaw} from 'vue'
 import {hasObservedAdmission} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-initialization-resource'
-import {readEnterpriseAuditState} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
+import {readEnterpriseAuditState, uniqueEnterpriseRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
 import {submitDataSetCommand, type DataSetSaveJournal} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
@@ -129,7 +129,8 @@ async function confirmAudit(message: string, title: string): Promise<(() => void
       admissionObserved.value = true
       throw Error('原企业已入驻，不能重复审核')
     }
-    if (!current.value || !actionable.value) throw new Error('原企业审核入口已失效')
+    if (!sameReview() || !current.value || !actionable.value || toRaw(uniqueEnterpriseRow(view, reviewedEnterpriseId)) !== toRaw(originalRow)
+      || view.fieldAccess(originalRow, 'CheckState').write !== 'allowed') throw new Error('原企业审核入口已失效')
     read()
   }
   assertCurrent()
@@ -245,7 +246,9 @@ async function reject(): Promise<void> {
   hint.value = ''
   approving.value = true
   try {
-    if (!await confirmAudit(`确定要审核不通过"${displayName.value}"吗？`, '审核不通过确认')) return
+    const assertOriginal = await confirmAudit(`确定要审核不通过"${displayName.value}"吗？`, '审核不通过确认')
+    if (!assertOriginal) return
+    assertOriginal()
     const original = originalRow['CheckState']
     view.updateEditingValue(props.recordId, 'CheckState', typeof original === 'number' ? rejectedState : String(rejectedState))
     await save()

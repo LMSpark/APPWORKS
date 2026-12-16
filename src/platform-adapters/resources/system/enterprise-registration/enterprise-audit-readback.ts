@@ -4,7 +4,14 @@
  * 边界：消费本次 DataView 的完整结果。任务回执和开通就绪由各自的服务合同确认。
  * AI用途：办理结果需要复核企业状态时，使用当前审核实例的具名视图和原企业主键。
  */
-import type {DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
+
+/** 一个企业键在本次列表中只允许命中一行。英文简称不能消解同键冲突。 */
+export function uniqueEnterpriseRow(view: DataView, enterpriseId: string): DataRow | undefined {
+  const matches = view.rows.filter(row => view.getPkKey(row) === enterpriseId)
+  if (matches.length > 1) throw Error('企业记录身份不唯一，请刷新列表核对')
+  return matches[0]
+}
 
 /** 通过本次审核的具名视图，读取同一企业可见且完整的审核状态。 */
 export async function readEnterpriseAuditState(view: DataView, enterpriseId: string, assertCurrent: () => void): Promise<string> {

@@ -8,7 +8,7 @@ import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type Da
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeApiError} from '@/platform-adapters/api/core/lowcode-api-error'
 import {EnterpriseInitializationApi} from '@/platform-adapters/api/platform/resources/system/enterprise-initialization-api'
-import {readEnterpriseAuditState} from './enterprise-audit-readback'
+import {readEnterpriseAuditState, uniqueEnterpriseRow} from './enterprise-audit-readback'
 
 /** list为审核列表视图，readback为按enterpriseId输入参数过滤的同模型回读视图，二者与命令视图须属同一DataSet。 */
 type EnterpriseInitializationOptions=Readonly<{
@@ -56,7 +56,7 @@ export class EnterpriseInitializationResource{
   }
   const source=(enterpriseId:string)=>{
    if(observedAdmissions.has(enterpriseId))throw Error('ENTERPRISE_INIT_STATE: 原企业已入驻，请刷新列表核对开通状态')
-   const row=list.rows.find(candidate=>list.getPkKey(candidate)===enterpriseId)
+   const row=uniqueEnterpriseRow(list,enterpriseId)
    if(!row||list.hasEditingChanges()||list.dirtyTracking.hasPendingChanges()||list.hasUnconfirmedSave)throw Error('ENTERPRISE_INIT_SOURCE: 企业不在当前列表或列表有待提交修改')
    const state=list.fieldAccess(row,'CheckState')
    if(state.read!=='visible'||state.write!=='allowed'||list.fieldAccess(row,'ShortName').read!=='visible')throw Error('ENTERPRISE_INIT_PERMISSION: 当前企业审核状态不可写或英文简称不可读')

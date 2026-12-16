@@ -36,6 +36,7 @@ import {DisplayAlert, RendererButton, RendererSection, RendererTable, useSparkCo
 const {sparkConsume} = useSparkComponent({type: 'enterprise-regist-manager-page'})
 consumeRequiredPageService(sparkConsume, 'enterprise-regist-manager-page')
 import {isAppAuthTextKey} from '@/platform-adapters/resources/system/application-authorization/authorization-identity'
+import {uniqueEnterpriseRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-audit-readback'
 import {readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {assertEnterpriseCandidates} from '../model/enterprise-default-candidate'
@@ -119,6 +120,7 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     const row = view?.rows.find(item => toRaw(item) === toRaw(candidate))
     if (!runtime || !view || !row || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
     const recordId = readIdentity(row, view), name = displayName(row)
+    if (kind === 'audit' && uniqueEnterpriseRow(view, recordId) !== row) throw Error('原企业审核入口已失效')
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]
     const shortName = kind === 'auth' ? readShortName(row) : ''
     const assertOriginalQuery = view.captureReadRow(row, kind === 'auth' ? ['rowid', 'ShortName'] : ['rowid'])

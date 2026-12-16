@@ -62,7 +62,7 @@ import {submitDataSetCommand, type DataSetSaveJournal} from '@spark-appworks/spa
 import * as Components from '@spark-appworks/spark-component'
 import type {DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererSection, RendererForm, RendererButton, FieldText, FieldImage, useSparkComponent, useDataViewRecordEditing, consumeRequiredPageService} = Components
-const props = defineProps<{listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
+const props = defineProps<{assertEntry: () => void; listKey: string; commandKey: string; rejectionReadbackKey: string; recordId: string; title: string}>()
 const emit = defineEmits<{close: [result: DataViewRecordEditingFinish]}>()
 const {sparkConsume} = useSparkComponent({type: 'enterprise-audit-dialog'})
 const pageService = consumeRequiredPageService(sparkConsume, 'enterprise-audit-dialog')
@@ -131,7 +131,7 @@ async function confirmAudit(message: string, title: string): Promise<(() => void
     }
     if (!sameReview() || !current.value || !actionable.value || toRaw(uniqueEnterpriseRow(view, reviewedEnterpriseId)) !== toRaw(originalRow)
       || view.fieldAccess(originalRow, 'CheckState').write !== 'allowed') throw new Error('原企业审核入口已失效')
-    read()
+    read(); props.assertEntry()
   }
   assertCurrent()
   if (!await confirmed(message, title)) return undefined

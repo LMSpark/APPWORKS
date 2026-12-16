@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+第七百七十二批（02-03-02）。[管理入口](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L124)核对原企业唯一行及弹窗显示名称。[审核确认](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog.vue#L134)在决定前后复核原入口，避免管理列表换绑或企业改名后继续初始化或暂存拒绝。[四项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L201)均未触发保存，原审核状态未改。运行租户、有效委派、本人正式入口及切换管理目标的实服证据仍待补齐。
+
 第七百七十一批（02-03-01）。[脱敏规则校验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L122)先按可读编码核唯一选项，再核本次可读名称。分类或全局替换方式的名称为空白或缺失时，不暂存计算样例、不提交。[字典恢复](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L338)后沿用原草稿并只保存一次。个人内部入口、规则引用及业务查询实际脱敏仍需实服核验。
 
 2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L200)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L124)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。

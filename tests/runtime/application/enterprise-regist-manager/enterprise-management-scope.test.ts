@@ -197,3 +197,23 @@ it.each([
   expect(backend.saves).toEqual([])
   expect(document.body.textContent).not.toContain('保存结果未知')
 })
+
+it.each([['通过', '换绑'], ['不通过', '换绑'], ['通过', '改名'], ['不通过', '改名']])(
+  '审核确认期间停止%s（%s）', async (action, mode) => {
+    const {row, runtime, backend} = await mountEnterpriseWorkspace()
+    const resolve = runtime.resolveView.bind(runtime)
+    const key = `${scenarioId}@Base_Enterprise_Info@default`
+    const list = resolve(key)!
+    const target = list.rows.find(item => item['rowid'] === 'E-SECOND')!
+    const internal = resolve(internalKey)!
+    const save = vi.spyOn(list.dataSet!, 'saveChanges')
+    await row.findAll('button').find(button => button.text() === '审核')!.trigger('click')
+    await clickDialogAction(action)
+    if (mode === '改名') target['CName'] = '变更后的企业'
+    const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(id => mode === '换绑' && id === key ? internal : resolve(id))
+    try {await clickDialogAction('确定')} finally {binding.mockRestore()}
+    expect(save).not.toHaveBeenCalled()
+    expect(backend.saves).toEqual([])
+    expect(list.getEditingRow('E-SECOND')?.['CheckState']).toBe('0')
+    expect(document.body.textContent).toContain('企业列表查询已更新')
+  })

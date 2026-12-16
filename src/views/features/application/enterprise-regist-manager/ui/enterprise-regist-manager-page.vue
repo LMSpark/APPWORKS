@@ -20,7 +20,7 @@
     </template>
     <EnterpriseAppAuthDialog v-if="dialog?.kind === 'auth'" :assert-entry="dialog.assertEntry" :scenario-id="scenarioId" :record-id="dialog.recordId"
       :short-name="dialog.shortName" :title="dialog.title" @close="closeDialog" />
-    <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :list-key="viewKey" :command-key="commandKey"
+    <EnterpriseAuditDialog v-if="dialog?.kind === 'audit'" :assert-entry="dialog.assertEntry" :list-key="viewKey" :command-key="commandKey"
       :rejection-readback-key="rejectionReadbackKey" :record-id="dialog.recordId"
       :title="dialog.title" @close="closeDialog" />
     <EnterpriseConfigDialog :assert-entry="dialog.assertEntry" v-if="dialog?.kind === 'config'" :key="dialog.recordId" :data-view-key="configKey" :policy-key="policyKey"
@@ -121,7 +121,7 @@ async function openDialog(kind: DialogKind, candidate: DataRow): Promise<void> {
     if (!runtime || !view || !row || !session.isCurrent(runtime)) throw Error('企业列表查询已更新，请重新选择企业')
     const recordId = readIdentity(row, view), name = displayName(row)
     const assertTarget = () => {
-      if (uniqueEnterpriseRow(view, recordId) !== row) throw Error('企业列表查询已更新，请重新选择企业')
+      if (uniqueEnterpriseRow(view, recordId) !== row || displayName(row) !== name) throw Error('企业列表查询已更新，请重新选择企业')
     }
     assertTarget()
     const title = name ? `${titles[kind]} - ${name}` : titles[kind]

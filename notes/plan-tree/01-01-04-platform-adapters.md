@@ -24,6 +24,12 @@
 
 ## 交付与接收
 
+**入口读取与导航投影。** 当前[组合宿主](../../src/main.ts#L336)分别注入发布回执、场景加载和导航读取。[一次性授权视图](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L36)分开记录执行应用和目标应用及导航根，复核原范围后返回本人入口结果，释放临时数据集。无权、读取失败和确认空菜单须分别交付。平台系统菜单来自[本地登记](../../src/platform-adapters/application-access/system-navigation.ts#L67)，个人治理入口仍待服务方确认。
+
+[当前适配层](../../src/platform-adapters/application-access/lowcode-navigation.ts#L576)读取正式蓝图和授权后，直接[求交并构造导航树](../../src/platform-adapters/application-access/lowcode-navigation.ts#L452)。[应用壳](../../packages/spark-app/src/router/dynamic.ts#L454)接收的是已投影结果。按项目合同移交时，平台适配保留服务读写、范围核对和服务字段转换，组合宿主将同次蓝图候选和本人入口结果交应用壳统一投影。由[生成菜单并核直达](01-01-03-02-navigation-entry.md#01-01-03-02-02)接收，核同名节点、隐藏任务、维护祖先、换人及撤权后的菜单、首页和路由。切换时删除旧投影路径，禁止应用壳反向导入平台适配器。
+
+**执行与原次结果。** [装配器](../../src/platform-adapters/data-space/assembler.ts#L275)按表资源和模型策略绑定执行能力。页面只消费本次视图，查询失败即停用旧结果。保存只交本次已捕获的行和字段，文件和命令独立确认。结果未知由原执行方按原次查证，缺正式查证合同的操作保持待核，不向新企业同键重发。
+
 实现分工见[项目合同 · platform-adapters](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#p10)。本包负责公开合同和版本，宿主仅装配已选能力。
 
 应用壳获得本人入口，数据空间获得正式执行与查询结果。由[03-04 数据空间与来源绑定](03-04-resources.md)复验。
@@ -37,6 +43,8 @@
 参与的数据交接见[企业接入、审核与开通](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-01)、[认证前入口与人员会话](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-02)、[平台管理应用绑定租户](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-03)、[企业资料和配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-04)、[企业组织、岗位、人员和任职](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-05)、[企业发现及使用应用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-06)、[企业资源引用和使用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-07)、[应用配置](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-09)、[数据、文件与命令的原次结果](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-23)、[外部业务能力](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-30)、[运行、问题定位和恢复](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-31)、[同一非投标应用的端到端交付](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-32)、[应用创建宿主与数据宿主分离](../../docs/architecture/appworks-project-planning/requirements-traceability.md#t-33)。
 
 ## 验收标准
+
+2026-12-16 第 734 批（01-01-04-01，本地合同复核）。[目标与执行范围分离](../../tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts#L31)、[同页换人](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)、[工单同键保存及两端重开](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L238)、[文件视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L81)、[命令绑定](../../tests/runtime/data-space/command-resource-assembly.test.ts#L20)及[未知命令不重复提交](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-resource.test.ts#L7)均由本地夹具验证。未证明投影职责已移交、实服双企业隔离或未知结果可正式查证。
 
 供给核对见[平台管理应用与租户绑定](01-02-governance.md#01-02-01)（[企业接入](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-01) · [特殊管理应用](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-02)），接收复验见[应用数据宿主与来源绑定](03-04-resources.md#03-04-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [双企业同键隔离](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-17)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p10)分别留证。
 

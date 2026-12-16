@@ -22,6 +22,7 @@ vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
 }}))
 
 const scenarios = [
+  {action:'registration',mode:'missing-project'}, {action:'recheck',mode:'missing-project'},
   {action:'registration',mode:'mutable'}, {action:'registration',mode:'declared'},
   {action:'registration',mode:'query-context'}, {action:'registration',mode:'original'},
   {action:'recheck',mode:'cascade'}, {action:'recheck',mode:'original'},
@@ -78,6 +79,7 @@ it.each(scenarios)('reads the Page15 $action only by its original request ($mode
   const runtime=new PageRuntime({tool,scenarioIds:[scenarioId],mainScenarioId:scenarioId,
     scenarioInputs:entry.scenarioInputs,loadScenario:async()=>dataSet})
   const router=createRouter({history:createMemoryHistory(),routes:[{path,component:defineComponent({render:()=>h('div')})}]})
+  if(mode==='missing-project')Reflect.deleteProperty(query,'projectId')
   await router.push({path,query})
   await router.isReady()
   await runtime.load()
@@ -90,15 +92,32 @@ it.each(scenarios)('reads the Page15 $action only by its original request ($mode
   for(const key of ['SparkComponentRenderer','spark-component-renderer','el-button'])delete stubs[key]
   config.global.stubs=stubs
   const error=vi.fn(),alert=vi.fn(async()=>undefined)
+  const host=entry.createHost(runtime)
   const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,
-    host:entry.createHost(runtime),routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''},
+    host,routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''},
     messageService:{success:vi.fn(),error,warning:vi.fn(),info:vi.fn()},confirmService:{alert,confirm:async()=>true}},
     global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
   try{
     await flushPromises()
     const label=registration?'回查原问题登记':'回查原复验结果'
     const button=wrapper.findAll('button').find(item=>item.text()===label)
+    if(mode==='missing-project'){
+      expect(button).toBeUndefined()
+      expect(http.reads).toHaveLength(0)
+      return
+    }
     if(!button)throw Error('Missing deployed tool result button')
+    if(mode==='original'){
+      const command=registration?'bid.tasks.readFindingRegistration':'bid.tasks.readRecheckResult'
+      const original={requestKey:row.requestKey,requestDigest:row.requestDigest,...(registration?
+        {checkRef:row.checkRef}:{findingId:row.findingId,expectedFindingVersion:row.expectedFindingVersion})}
+      for(const field of Object.keys(original)){
+        const changed={...original,[field]:field==='requestDigest'?'b'.repeat(64):'OTHER'}
+        await expect.soft(host.invoke(command,changed,new AbortController().signal))
+          .rejects.toThrow('SMART_BID_ORIGINAL_REQUEST_SCOPE')
+      }
+      expect(http.reads).toHaveLength(0)
+    }
     if(mode==='query-context'){
       const narrowRead=()=>{
         view.events.off('configChanged',narrowRead)

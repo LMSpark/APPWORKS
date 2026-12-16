@@ -127,58 +127,59 @@ function isRenderEventProp(key: string, value: unknown): boolean {
 
 function wrapRenderEventHandler(
   handler: (...args: unknown[]) => unknown,
-  invalidate: () => void,
+  alive: () => boolean,
 ): (...args: unknown[]) => unknown {
   return function wrappedRenderEvent(this: unknown, ...args: unknown[]) {
+    const owner = activation
+    if (!owner || !alive()) return undefined
+    const refresh = () => { if (owner === activation && alive()) invalidate() }
     try {
       const result = handler.apply(this, args)
-      if (isPromiseLike(result)) {
-        return Promise.resolve(result).finally(invalidate)
-      }
-      invalidate()
+      if (isPromiseLike(result)) return Promise.resolve(result).finally(refresh)
+      refresh()
       return result
     } catch (error) {
-      invalidate()
+      refresh()
       throw error
     }
   }
 }
 
-function wrapRenderEventProp(value: unknown, invalidate: () => void): unknown {
+function wrapRenderEventProp(value: unknown, alive: () => boolean): unknown {
   if (isCallable(value)) {
-    return wrapRenderEventHandler(value, invalidate)
+    return wrapRenderEventHandler(value, alive)
   }
   if (Array.isArray(value)) {
     return value.map(item => isCallable(item)
-      ? wrapRenderEventHandler(item, invalidate)
+      ? wrapRenderEventHandler(item, alive)
       : item)
   }
   return value
 }
 
-function wrapVNodeChildren(childrenValue: VNode['children'], invalidate: () => void): VNode['children'] {
+function wrapVNodeChildren(childrenValue: VNode['children'], alive: () => boolean): VNode['children'] {
   if (!Array.isArray(childrenValue)) return childrenValue
-  return childrenValue.map(item => wrapVNodeArrayChild(item, invalidate))
+  return childrenValue.map(item => wrapVNodeArrayChild(item, alive))
 }
 
-function wrapVNodeArrayChild(child: VNodeArrayChildren[number], invalidate: () => void): VNodeArrayChildren[number] {
+function wrapVNodeArrayChild(child: VNodeArrayChildren[number], alive: () => boolean): VNodeArrayChildren[number] {
   if (Array.isArray(child)) {
-    return child.map(item => wrapVNodeArrayChild(item, invalidate))
+    return child.map(item => wrapVNodeArrayChild(item, alive))
   }
   if (!isVNode(child)) return child
-  return wrapScriptVNode(child, invalidate)
+  return wrapScriptVNode(child, alive)
 }
 
-function wrapScriptRenderOutput(output: unknown, invalidate: () => void): unknown {
+function wrapScriptRenderOutput(output: unknown, alive: () => boolean): unknown {
   if (Array.isArray(output)) {
-    return output.map(item => wrapScriptRenderOutput(item, invalidate))
+    return output.map(item => wrapScriptRenderOutput(item, alive))
   }
   if (!isVNode(output)) return output
 
-  return wrapScriptVNode(output, invalidate)
+  return wrapScriptVNode(output, alive)
 }
 
-function wrapScriptVNode(vnode: VNode, invalidate: () => void): VNode {
+function wrapScriptVNode(vnode: VNode, alive: () => boolean): VNode {
   const cloned = cloneVNode(vnode)
   const props = cloned.props
   if (props) {
@@ -186,7 +187,7 @@ function wrapScriptVNode(vnode: VNode, invalidate: () => void): VNode {
     const nextProps: Record<string, unknown> = { ...props }
     for (const [key, value] of Object.entries(props)) {
       if (!isRenderEventProp(key, value)) continue
-      nextProps[key] = wrapRenderEventProp(value, invalidate)
+      nextProps[key] = wrapRenderEventProp(value, alive)
       hasWrappedEvent = true
     }
     if (hasWrappedEvent) {
@@ -194,11 +195,10 @@ function wrapScriptVNode(vnode: VNode, invalidate: () => void): VNode {
     }
   }
 
-  cloned.children = wrapVNodeChildren(cloned.children, invalidate)
+  cloned.children = wrapVNodeChildren(cloned.children, alive)
 
   return cloned
 }
-
 
 function report(phase:PageRuntimeErrorPhase,runtime:PageRuntime,errorLike:unknown):void {
  const message=errorLike instanceof Error ? errorLike.stack ?? errorLike.message : String(errorLike)
@@ -211,7 +211,7 @@ function registerRenders(current:Record<string,(...args:unknown[])=>unknown>,ali
   const component=markRaw(defineComponent({name,setup:(_, {attrs})=>()=>{
    renderRevision.value
    if(!alive())return null
-   return wrapScriptRenderOutput(fn({...attrs}),()=>{if(alive())invalidate()})
+   return wrapScriptRenderOutput(fn({...attrs}),alive)
   }}))
   componentRegistry.registerRender(name,component)
   componentRegistry.registerRender(name.charAt(0).toLowerCase()+name.slice(1),component)

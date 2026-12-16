@@ -208,7 +208,8 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
       if (record.confirmedCount !== 1 || receipts.length > 1 || receipt && (receipt.tableName !== tableName
         || receipt.viewId !== viewId || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
         || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
-        || (!creating && receipt.createdIdentities?.length)
+        || (receipt.createdIdentities?.length && (!creating || receipt.createdIdentities.length !== 1
+          || receipt.createdIdentities[0]?.submittedId !== id || !isAppAuthRelationId(receipt.createdIdentities[0].savedId)))
         || receipt.deletedCount !== 0 || receipt.createdCount !== (creating ? 1 : 0)
         || receipt.savedCount !== (creating ? 0 : 1))) throw Error(changed)
       return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}

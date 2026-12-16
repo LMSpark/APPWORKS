@@ -144,3 +144,40 @@ it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view
     expect(http.reads).toHaveLength(reads)
   }
 })
+
+it.each(['foreign', 'duplicate', 'invalid', 'missing', 'original'])('申请原次查证只接受对应的新增键映射 %s', async mode => {
+  const {runtime, wrapper} = await open(ApplyPage, MY)
+  await click('申请')
+  http.failAfterWrite = true
+  await click('提交申请')
+  http.failAfterWrite = false
+  const view = runtime().resolveView(`${APPLY}@enterprise_app_auth@default`)
+  const ds = view?.dataSet
+  if (!view || !ds || !view.hasUnconfirmedSave) throw Error('原申请未保留待核批次')
+  const journal = ds.saveJournal
+  const id = journal.views[0]?.ids[0]
+  if (id === undefined) throw Error('缺少原提交键')
+  const identity = {submittedId: mode === 'foreign' ? 'another-request' : id, savedId: mode === 'invalid' ? ' A1 ' : 'A1'}
+  const reads = http.reads.length
+  vi.spyOn(ds, 'verifySaveJournalAndRead').mockResolvedValueOnce({
+    journal: {...journal, views: journal.views.map(item => ({...item, state: 'applied', confirmedCount: 1}))},
+    settlement: 'confirmed', draftCleanup: 'untouched', journalReleased: false, readbacks: [],
+    confirmedViewResults: [{tableName: view.tableName, viewId: view.viewId, createdCount: 1, savedCount: 0,
+      deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {}, appliedEditingRows: 0, failedEditingRows: 0,
+      ...(mode === 'missing' ? {} : {createdIdentities: mode === 'duplicate' ? [identity, identity] : [identity]})}],
+  })
+  await click('核验原申请')
+  expect(http.saves).toHaveLength(1)
+  if (mode === 'original' || mode === 'missing') {
+    const card = wrapper.get('.app-auth-submission-result').text()
+    expect(card).toContain(mode === 'missing' ? '未取得可核对的关系键' : '已收到保存回执')
+    const probes = http.reads.slice(reads).filter(read => read.table === 'enterprise_app_auth'
+      && JSON.stringify(read.data).includes('"Name":"recordId","Value":"A1"'))
+    expect(probes).toHaveLength(mode === 'original' ? 1 : 0)
+  } else {
+    expect(wrapper.find('.app-auth-submission-result').exists()).toBe(false)
+    expect(document.body.textContent).toContain('原授权提交范围已变化')
+    expect(buttons('核验原申请')).toHaveLength(1)
+    expect(http.reads).toHaveLength(reads)
+  }
+})

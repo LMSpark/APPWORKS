@@ -86,9 +86,9 @@ export class LowcodeDataSpaceViewFields {
     for (const input of projection) {
      if (!isRecord(input)) throw new Error(`${path}.fieldProjection 必须是对象`)
      const field = input
-     const matches = model.fields.filter(candidate => candidate.id === field['fieldId'] && candidate.output)
+     const matches = model.fields.filter(candidate => candidate.id === field['resourceFieldId'] && candidate.output)
      const formal = matches[0]
-     if (!formal || matches.length !== 1 || formal.canonicalName !== field['resourceField'] || formal.canonicalName !== field['viewField']
+     if (field['source'] !== 'resource' || !formal || matches.length !== 1 || formal.canonicalName !== field['resourceField'] || formal.canonicalName !== field['viewField']
        || formal.primaryKey !== field['primaryKey'] || (formal.type || 'string') !== field['type']
        || field['expression'] !== '' || field['value'] !== ''
        || field['distinct'] !== false || seen.has(formal.canonicalName)) {

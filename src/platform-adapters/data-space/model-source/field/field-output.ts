@@ -202,7 +202,7 @@ export class LowcodeDataSpaceFieldOutput {
         for (const [viewId, view] of Object.entries(table['views'])) {
           if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
           view['fieldProjection'].forEach((column, index) => {
-            if (isRecord(column) && column['fieldId'] === field.id && column['type'] !== patch['FieldType']) {
+            if (isRecord(column) && column['resourceFieldId'] === field.id && column['type'] !== patch['FieldType']) {
               issues.push(`tables.${tableName}.views.${viewId}.fieldProjection[${index}].type`)
             }
           })

@@ -486,11 +486,11 @@ describe('formal field configuration maintenance', () => {
     expect(writes()).toHaveLength(0)
   })
 
-  it('rejects a type change conflicting with an explicit projection definition', async () => {
+  it.each(['AMOUNT','VIEW-AMOUNT'])('rejects a type change conflicting with projection %s', async fieldId => {
     const f = fixture({editableFieldProperties: ['FieldType']})
     f.stored.set('A', JSON.stringify({scenarioId: 'A', tables: {OrdersAlias: {
       modelBinding: {modelId: 'M1', modelName: 'Orders'},
-      views: {default: {fieldProjection: [{fieldId: 'AMOUNT', resourceField: 'amount', viewField: 'amount',
+      views: {default: {fieldProjection: [{fieldId, resourceField: 'amount', viewField: 'amount',
         source: 'resource', resourceFieldId: 'AMOUNT', type: 'number', primaryKey: false,
         label: '金额', output: true, sortOrder: 0, sortDirection: null,
         expression: '', valueFunction: '', value: '', group: 0, distinct: false}]}},

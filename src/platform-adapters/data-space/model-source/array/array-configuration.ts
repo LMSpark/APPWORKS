@@ -92,14 +92,14 @@ export class LowcodeDataSpaceArrayConfiguration {
           if(next!==(aggregate['field']??key))aggregate['field']=next
         }
         if(bound.has(tableName)&&Array.isArray(view['fieldProjection']))for(const projection of view['fieldProjection'])if(isRecord(projection)){
-          const before=change.original.fields.find(field=>field.id===projection['fieldId']),after=change.candidate.fields.find(field=>field.id===projection['fieldId'])
+          const before=change.original.fields.find(field=>field.id===projection['resourceFieldId']),after=change.candidate.fields.find(field=>field.id===projection['resourceFieldId'])
           if(!before||!after)throw new Error('数组字段投影身份已删除或不能确认')
           if(projection['resourceField']!==before.name||projection['viewField']!==before.canonicalName)throw new Error('数组字段投影与正式定义不一致')
           projection['resourceField']=after.name;projection['viewField']=after.canonicalName;projection['primaryKey']=after.primaryKey
           if(after.primaryKey)projection['output']=true
         }
         if(bound.has(tableName)&&Array.isArray(view['fieldProjection'])){
-          const projected=new Set(view['fieldProjection'].flatMap(item=>isRecord(item)&&typeof item['fieldId']==='string'?[item['fieldId']]:[]))
+          const projected=new Set(view['fieldProjection'].flatMap(item=>isRecord(item)&&typeof item['resourceFieldId']==='string'?[item['resourceFieldId']]:[]))
           const primary=change.candidate.fields.find(field=>field.primaryKey&&!projected.has(field.id))
           if(primary)view['fieldProjection'].push({
             fieldId:primary.id,resourceFieldId:primary.id,resourceField:primary.name,

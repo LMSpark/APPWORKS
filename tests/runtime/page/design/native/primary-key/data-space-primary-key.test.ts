@@ -245,7 +245,7 @@ describe('formal primary key configuration', () => {
     fields.queryContext = {...fields.queryContext, anotherInput: 'changed'}
     expect(() => plan.assertCurrent()).toThrow('查询已变化'); expect(writes()).toHaveLength(0)
   })
-  it.each(['fieldProjection', 'remote'])('preserves conflicting %s configuration instead of overwriting it', async mode => {
+  it.each(['fieldProjection', 'distinctId', 'remote'])('preserves conflicting %s configuration instead of overwriting it', async mode => {
     const {f, owner, session, writes} = await setup()
     if (mode === 'remote') {
       f.stored.set('A', JSON.stringify({scenarioId: 'A', tables: {}}))
@@ -253,7 +253,7 @@ describe('formal primary key configuration', () => {
       await expect(owner.save()).rejects.toThrow('远端视图配置已变化')
     } else {
       f.stored.set('A', JSON.stringify({scenarioId: 'A', tables: {OrdersAlias: {modelBinding: {modelId: 'M1', modelName: 'Orders'},
-        views: {default: {fieldProjection: [{fieldId: 'F1', resourceField: 'rowid', viewField: 'rowid', source: 'resource',
+        views: {default: {fieldProjection: [{fieldId: mode === 'distinctId' ? 'VIEW-ID' : 'F1', resourceField: 'rowid', viewField: 'rowid', source: 'resource',
           resourceFieldId: 'F1', type: 'string', primaryKey: true, label: 'ID', output: true, sortOrder: 0, sortDirection: null,
           expression: '', valueFunction: '', value: '', group: 0, distinct: false}]}}}}}))
       const reopened = await f.open('A'), next = reopened.getModelEdit('M1')

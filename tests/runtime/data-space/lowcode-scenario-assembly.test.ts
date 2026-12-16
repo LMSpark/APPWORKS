@@ -452,9 +452,33 @@ it('permits a view output selection only when it matches its formal field identi
  expect(result.dataSet.getView('Orders','default')?.fieldProjection[0]?.viewField).toBe('orderId')
  result.dataSet.destroy()
 })
+it('resolves the same order view by each resource field and refuses a stale binding before owner creation',()=>{
+ const http = new NoRequest()
+ const runtime = new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
+ const bind = vi.spyOn(runtime,'bindModelTable')
+ for (const [id,resourceFieldId] of [['A','A'],['B','B'],['B','A'],['A','A']] as const) {
+  const model = {...formal, fields:formal.fields.map(field=>({...field,id}))}
+  const field = {...projection,fieldId:'A',resourceFieldId}
+  const config = new ScenarioViewConfig('SCENE',JSON.stringify({scenarioId:'SCENE',tables:{
+   Orders:{modelBinding:{modelId:'MODEL',modelName:'QueryOrders'},views:{default:{fieldProjection:[field]}}},
+  }}))
+  const assemble = ()=>new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space,models:[model],relations:[]})
+  bind.mockClear()
+  if (id !== resourceFieldId) {
+   expect(assemble).toThrow(/正式模型/)
+   expect(bind).not.toHaveBeenCalled()
+   continue
+  }
+  const {dataSet} = assemble()
+  try {
+   expect(dataSet.getView('Orders','default')?.fieldProjection[0]).toMatchObject({fieldId:'A',resourceFieldId:id})
+   expect(bind).toHaveBeenCalledOnce()
+  } finally {dataSet.destroy()}
+ }
+})
 it('rejects a projection that invents a new output alias or computed definition',()=>{
  const http = new NoRequest(); const runtime = new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})})
- for(const field of [{...projection,viewField:'renamed'}, {...projection,expression:'arbitrary()'}]) {
+ for(const field of [{...projection,resourceFieldId:'OTHER'}, {...projection,source:'derived',resourceFieldId:null}, {...projection,viewField:'renamed'}, {...projection,expression:'arbitrary()'}]) {
   const config = new ScenarioViewConfig('SCENE',JSON.stringify({scenarioId:'SCENE',tables:{Orders:{modelBinding:{modelId:'MODEL',modelName:'QueryOrders'},views:{default:{fieldProjection:[field]}}}}}))
   expect(()=>new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space,models:[formal],relations:[]})).toThrow(/正式模型/)
  }
@@ -497,6 +521,12 @@ it('saves a named aggregate through the definition DataView, reopens and consume
  try {
   await editing.view.refresh()
   const row = editing.view.rows.find(row => row['viewId'] === 'statistics')!, key = editing.view.getPkKey(row)!
+  const stale = {...projection,resourceFieldId:'OTHER'}
+  editing.view.updateEditingValue(key, 'fieldProjection', [stale])
+  await expect(editing.dataSet.saveChanges()).rejects.toThrow(/正式模型/)
+  expect(writes).toHaveLength(0)
+  expect(http.requests).toHaveLength(0)
+  expect(editing.view.getEditingRow(key)?.['fieldProjection']).toEqual([stale])
   editing.view.updateEditingValue(key, 'fieldProjection', [{...projection, valueFunction: '{"Type":"Count"}'}])
   expect((await editing.dataSet.saveChanges()).success).toBe(true)
   expect(writes).toHaveLength(1)

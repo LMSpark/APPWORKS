@@ -217,12 +217,12 @@ describe('explicit source field contract synchronization', () => {
     expect(view.rows[0]?.['newKey']).toBe(73)
   })
 
-  async function projectedSync(nextType = 'int') {
+  async function projectedSync(nextType = 'int', viewFieldId = 'F1') {
     const originalType = nextType === '' ? '' : 'varchar'
     const result = await contractSync('databaseView', originalType), {f, owner, session, reader} = result
     owner.discard(); session.dispose()
     const config = JSON.parse(f.stored.get('A')!)
-    config.tables.OrdersAlias.views.shared.fieldProjection = [{fieldId: 'F1', source: 'resource', resourceFieldId: 'F1', resourceField: 'rowid', viewField: 'rowid', type: originalType || 'string',
+    config.tables.OrdersAlias.views.shared.fieldProjection = [{fieldId: viewFieldId, source: 'resource', resourceFieldId: 'F1', resourceField: 'rowid', viewField: 'rowid', type: originalType || 'string',
       label: 'ID', output: true, primaryKey: true, expression: '', value: '', valueFunction: '', group: 0, distinct: false, sortOrder: 0, sortDirection: null}]
     config.tables.OrdersAlias.views.shared.pageSize = 7
     f.stored.set('A', JSON.stringify(config))
@@ -444,8 +444,8 @@ describe('explicit source field contract synchronization', () => {
     expect(f.fileWrites).toHaveLength(0)
   })
 
-  it.each(['int', ''])('coordinates the confirmed source contract with fixed named projections and independently reopens the saved design (type=%s)', async nextType => {
-    const {f, session, owner, config, writes} = await projectedSync(nextType)
+  it.each([['int','F1'],['','F1'],['int','VIEW-ID'],['','VIEW-ID']])('coordinates the confirmed source contract and reopens the saved projection (type=%s, field=%s)', async (nextType, viewFieldId) => {
+    const {f, session, owner, config, writes} = await projectedSync(nextType, viewFieldId)
     expect(owner.getState().preview?.viewChanges).toContainEqual(expect.objectContaining({tableName: 'OrdersAlias', viewId: 'shared', fieldId: 'F1'}))
     await expect(owner.save()).resolves.toBe('M1')
     expect(writes()).toHaveLength(1); expect(f.fileWrites).toHaveLength(1)
@@ -456,7 +456,7 @@ describe('explicit source field contract synchronization', () => {
     const reopened = await f.open('A', {deferDefinition: true}); await reopened.loadDefinition()
     const view = reopened.definitionDataSet!.getView('OrdersAlias', 'shared')!
     expect(view.primaryKey).toBe('businessCode'); expect(view.pageSize).toBe(7)
-    expect(view.fieldProjection[0]).toMatchObject({fieldId: 'F1', type: nextType || 'string', primaryKey: false})
+    expect(view.fieldProjection[0]).toMatchObject({fieldId: viewFieldId, resourceFieldId: 'F1', type: nextType || 'string', primaryKey: false})
     expect((await view.loadFromServer()).success).toBe(true)
     expect(view.rows[0]?.['businessCode']).toBe(41)
   })

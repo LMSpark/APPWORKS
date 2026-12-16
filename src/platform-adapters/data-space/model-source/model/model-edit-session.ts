@@ -561,7 +561,7 @@ export async function validateDesignModelViewConfiguration(gate: DesignSessionCo
         if (!isRecord(view) || !Array.isArray(view['fieldProjection'])) continue
         view['fieldProjection'].forEach((field, index) => {
           if (!isRecord(field)) return
-          const formal = model.fields.find(item => item.id === field['fieldId'])
+          const formal = model.fields.find(item => item.id === field['resourceFieldId'])
           if (!formal || formal.primaryKey !== field['primaryKey']) throw new Error(`tables.${tableName}.views.${viewId}.fieldProjection[${index}].primaryKey 仍固定旧主键，请先处理配置`)
         })
       }

@@ -189,7 +189,7 @@ describe('array field references follow formal field identity',()=>{
       {rowid:'F1',dataModelId:'M1',Name:'code',IsPKey:1,IsOutput:1,type:'dataModel',FieldType:'string'},
       {rowid:'F2',dataModelId:'M1',Name:'name',IsPKey:0,IsOutput:1,type:'dataModel',FieldType:'string'},
     ],original=DataSpaceDesignApi.projectModel(model,rows,''),candidate=DataSpaceDesignApi.projectModel({...model,PrimaryKeyFields:'id'},rows.map(row=>({...row,Name:row.rowid==='F1'?'id':'label'})),'')
-    const projection={fieldId:'F1',resourceFieldId:'F1',resourceField:'code',viewField:'code',source:'resource',type:'string',label:'code',primaryKey:true,output:true,distinct:false,
+    const projection={fieldId:'VIEW-ID',resourceFieldId:'F1',resourceField:'code',viewField:'code',source:'resource',type:'string',label:'code',primaryKey:true,output:true,distinct:false,
       sortOrder:0,sortDirection:null,group:0,value:'code',valueFunction:'',expression:''}
     const config=new ScenarioViewConfig('A',JSON.stringify({scenarioId:'A',...(imported?{schemaVersion:2}:{}),tables:{
       OrdersAlias:{modelBinding:{modelId:'M1',modelName:'Orders'},columns:[{name:'code',required:true}],views:{default:{valueField:'code',treeConfig:{idField:'code',parentIdField:'name',textField:'name'},
@@ -201,7 +201,7 @@ describe('array field references follow formal field identity',()=>{
       {kind:'field',cascadeId:'F',tableName:'OrdersAlias',viewId:'default',targetField:'name',valueFormat:'native',parents:[{tableName:'OrdersAlias',viewId:'default',field:'code',parameter:'code'}],optionsView:{tableName:'Other',viewId:'default'},valuePolicy:{mode:'retain'}}]}))
     const actual=LowcodeDataSpaceArrayConfiguration.rewrite(config,{original,candidate,changes:[],removals:[],references:[]}).toJSON()
     expect(actual).toMatchObject({tables:{OrdersAlias:{columns:[{name:'id'}],views:{default:{valueField:'id',treeConfig:{idField:'id',parentIdField:'label',textField:'label'},
-      queryConfig:{fields:['id','label'],tree:{keyField:'id',parentField:'label',nodeId:'code'}},fieldProjection:[{resourceField:'id',viewField:'id',label:'code',value:'code'}]}}},Other:{views:{default:{valueField:'code',queryConfig:{filterLookups:[{field:'code',sourceViewKey:'A@Orders@default',matchField:'label',valueField:'id'}]}}}}},
+      queryConfig:{fields:['id','label'],tree:{keyField:'id',parentField:'label',nodeId:'code'}},fieldProjection:[{fieldId:'VIEW-ID',resourceFieldId:'F1',resourceField:'id',viewField:'id',label:'code',value:'code'}]}}},Other:{views:{default:{valueField:'code',queryConfig:{filterLookups:[{field:'code',sourceViewKey:'A@Orders@default',matchField:'label',valueField:'id'}]}}}}},
       resourceRelations:[{filterExpression:{field:'code',value:{Field:'OrdersAlias.id'}}}],viewCascades:[{when:[{field:'label',equals:'code'}],filterBindings:[{sourceField:'id',targetField:'code'}],inputBindings:[{sourceField:'label',when:{field:'id',equals:'name'}}]},
         {targetField:'label',parents:[{field:'id',parameter:'code'}]}]})
     expect(JSON.stringify(actual)).toContain('GetConstValue');expect(JSON.stringify(actual)).toContain('\\"field\\":\\"code\\"')

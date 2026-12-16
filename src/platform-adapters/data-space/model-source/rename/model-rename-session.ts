@@ -451,7 +451,7 @@ export async function prepareDesignModelConfigurationChange(gate: DesignSessionC
           LowcodeDataSpaceViewFields.validateProjection(view, original, `${name}@${viewId}`)
           for (const column of view['fieldProjection']) {
             if (!isRecord(column)) continue
-            const field = sourceChange.after.fields.find(candidateField => candidateField.id === column['fieldId'])
+            const field = sourceChange.after.fields.find(candidateField => candidateField.id === column['resourceFieldId'])
             if (!field || field.canonicalName !== column['resourceField'] || !field.output) throw new Error(`${name}@${viewId} 字段身份或输出发生变化，不能套用类型/主键迁移`)
             const type = field.type || 'string'
             if (column['type'] === type && column['primaryKey'] === field.primaryKey) continue

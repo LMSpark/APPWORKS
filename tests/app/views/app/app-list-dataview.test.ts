@@ -393,3 +393,42 @@ it('keeps a replacement catalog when a previous selection settles after the retr
   expect(state.openApplication).toHaveBeenCalledOnce()
   expect(pageService.showMessage).not.toHaveBeenCalledWith('旧选择','error')
 })
+
+it.each(['success', 'failure'])('keeps the reactivated directory usable after a late %s from the previous enterprise', async outcome => {
+  let finish!: () => void
+  const pending = new Promise<void>(resolve => { finish = resolve })
+  state.dataViewLoad.mockImplementationOnce(async () => {
+    await pending
+    if (outcome === 'failure') throw Error('企业 A 的旧目录查询失败')
+    return {success: true, refreshStatus: 'read'}
+  })
+  const {wrapper, visible, pageService} = await mountAt('/app-list')
+  expect(state.dataViewLoad).toHaveBeenCalledOnce()
+  expect(wrapper.find('[data-testid="enter-application"]').exists()).toBe(false)
+  visible.value = false
+  await flushPromises()
+  state.sessionRevision++
+  const current = {rowid: 'APP-1', AppName: 'beta', AppDesc: '企业 B 的同键应用'}
+  state.rows = [current]
+  visible.value = true
+  await flushPromises()
+  const list = () => wrapper.get('[data-testid="scenario-list"]')
+  expect(list().text()).toContain(current.AppDesc)
+  const released = state.disposed
+  finish()
+  await flushPromises()
+  expect(state.disposed).toBe(released)
+  expect(state.dataViewLoad).toHaveBeenCalledTimes(2)
+  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+  expect(list().text()).toContain(current.AppDesc)
+  expect(state.openApplication).not.toHaveBeenCalled()
+  await wrapper.get('[data-testid="enter-application"]').trigger('click')
+  await flushPromises()
+  expect(state.captureReadRow.mock.calls[0]?.[0]).toBe(current)
+  expect(state.openApplication).toHaveBeenCalledOnce()
+  expect(state.openApplication.mock.calls[0]?.[1]).toBe(current.rowid)
+  const check = state.openApplication.mock.calls[0]?.[2]
+  if (!check) throw Error('缺少当前目录选择核验')
+  expect(check).not.toThrow()
+  expect(pageService.showMessage).not.toHaveBeenCalled()
+})

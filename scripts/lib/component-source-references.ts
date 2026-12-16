@@ -159,13 +159,15 @@ export function componentSourceReferences(file: string, text: string, query: Que
   }
 
   // 绑定的值可能为空。只报告声明区域，不把动态内容当作已装载组件。
-  function toolbarBindings(tag: string, members: string[]): string[] {
-    if (query.type !== 'r-toolbar') return []
+  function projectedBindings(tag: string, members: string[]): string[] {
+    if (query.type !== 'r-toolbar' && query.type !== 'r-filter') return []
     const entry = bindings.get(tag)
     const [prefix, member, nested] = tag.split('.')
     const name = entry ? entry.source === '@spark-appworks/spark-component' ? entry.member
       : query.resolveImport?.(file, entry.source, entry.member)?.exportName
       : prefix && namespaces.has(prefix) && !nested ? member : undefined
+    if (query.type === 'r-filter') return name === 'RendererTable'
+      ? members.filter(slot => slot === 'filter' || slot === 'bind') : []
     // FieldJson 的 rows 模式经 JsonArrayRows 直接挂载 RendererToolbar，运行模式需单独核实。
     if (name === 'FieldJson') return members.filter(slot => slot === 'toolbar' || slot === 'bind')
     if (!name?.startsWith('Renderer')) return []
@@ -264,7 +266,7 @@ export function componentSourceReferences(file: string, text: string, query: Que
           const props = node.arguments[1]
           const keys = props && ts.isObjectLiteralExpression(props)
             ? props.properties.map(item => item.name ? key(item.name) : 'bind') : props ? ['bind'] : []
-          locations.push({line: line(), kind, members: toolbarBindings(target.getText(tree), keys)})
+          locations.push({line: line(), kind, members: projectedBindings(target.getText(tree), keys)})
         }
       }
       ts.forEachChild(node, visit)
@@ -286,10 +288,10 @@ export function componentSourceReferences(file: string, text: string, query: Que
     else if (matches(child.tag) || (child.tag.includes('-') && names.has(pascal)) || child.tag === query.type) {
       locations.push({ line, kind: 'template', members })
     }
-    else if (query.type === 'r-toolbar') {
+    else if (query.type === 'r-toolbar' || query.type === 'r-filter') {
       const slots = child.props.flatMap(prop => prop.type === 7 && prop.name === 'bind'
         ? [prop.arg?.type === 4 && prop.arg.isStatic ? prop.arg.content : 'bind'] : [])
-      const areas = toolbarBindings(child.tag.includes('-') ? pascal : child.tag, slots)
+      const areas = projectedBindings(child.tag.includes('-') ? pascal : child.tag, slots)
       if (areas.length) locations.push({line, kind: 'dynamic', members: areas})
     }
     if (child.tag === 'component') {

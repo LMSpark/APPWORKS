@@ -110,6 +110,7 @@ it.each(['r-table', 'r-list', 'r-tree', 'r-form', 'r-detail', 'r-graph', 'r-virt
 it('rechecks standard candidate slots without treating business values as components', () => {
   const registry = Spark.createRegistry()
   registry.register('r-table', {}, {componentVersion:'1'})
+  registry.register('r-toolbar', {})
   const child = {type:'r-text',props:{requiredComponentVersion:'2'}}
   const check = captureComponentVersionCheck([{type:'div',children:[{type:'r-table',props:{
     model:{type:'r-data-only'},toolbar:{children:[child]},
@@ -122,4 +123,27 @@ it('rechecks standard candidate slots without treating business values as compon
   expect(check).not.toThrow()
   registry.unregister('r-table')
   expect(check).toThrow('未登记的标准组件 r-table')
+})
+
+it.each(['toolbar','actions','filter'])('checks the actual table projection for %s without an explicit type',slot=>{
+  const registry=Spark.createRegistry()
+  registry.register('r-table',{})
+  registry.register('r-button',{})
+  const type=slot==='filter'?'r-filter':'r-toolbar'
+  const area=slot==='filter'?{}:{tail:{children:[{type:'r-button'}]}}
+  const rule=[{type:'r-table',props:{[slot]:area}}]
+  const check=captureComponentVersionCheck(rule,registry,'standard')
+  expect(check).toThrow(type)
+  registry.register(type,{},{componentVersion:'1'})
+  expect(check).not.toThrow()
+  const pinned=captureComponentVersionCheck([{type:'r-table',props:{[slot]:{...area,requiredComponentVersion:'1'}}}],registry)
+  expect(pinned).not.toThrow()
+  registry.unregister(type)
+  expect(check).toThrow(type)
+  registry.register(type,{},{componentVersion:'2'})
+  expect(pinned).toThrow(type)
+  expect(check).not.toThrow()
+  registry.unregister(type)
+  expect(captureComponentVersionCheck([{type:'r-table',props:{toolbar:{children:[]}}},
+    {type:'div',props:{filter:{requiredComponentVersion:'business'}}}],registry,'standard')).not.toThrow()
 })

@@ -8,7 +8,7 @@ import {readPageDesignRunContext} from '@/services/page-design/page-design-gates
 import {guardPageDesignEditor} from '@/services/page-design/page-design-operation-guard'
 import {runPageDesignAiSession} from '@/services/page-design/page-design-ai-runner'
 import {createPageFileResourceView} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
-import { registerAllRenderers } from '@spark-appworks/spark-component'
+import { Spark, registerAllRenderers } from '@spark-appworks/spark-component'
 registerAllRenderers()
 
 const storage=vi.hoisted(()=>({files:new Map<string,string>()}))
@@ -683,3 +683,32 @@ it('页面设计正式定义经工具轮次交出原稿和候选，人工审查�
     editor.dispose()
   }
 },60000)
+
+it.each(['r-filter','r-toolbar'])('retains the AI candidate when the projected %s is missing',async type=>{
+  storage.files.clear()
+  const editor=createEditor()
+  const {dataSet,savePageFile}=await bindScriptFile(editor,'rule.json')
+  const registry=Spark.getRegistry()
+  const original=registry.get(type)!
+  const save=vi.fn(savePageFile), interrupted=vi.fn()
+  const props=type==='r-filter'?{filter:{}}:{toolbar:{children:[{type:'r-button',id:'assign'}]}}
+  const text=JSON.stringify([{type:'r-table',id:'orders',props}])
+  try{
+    expect(registry.unregister(type)).toBe(true)
+    await expect(runPageDesignAiSession({
+      editor,requestId:'source-test',pageId:'orders',description:'工单操作',readScenarioConfig:vi.fn(),
+      adapter:createAdapter(async()=>{
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }),events:{onInterruptedFiles:interrupted},saveDirtyFilesAfterRun:true,savePageFile:save,
+    })).rejects.toThrow(type)
+    expect(save).not.toHaveBeenCalled()
+    expect(interrupted).toHaveBeenCalledWith([expect.objectContaining({name:'rule.json',proposed:text})])
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
+  }finally{
+    if(original.meta)registry.register(type,original.component,original.meta)
+    else registry.register(type,original.component)
+    dataSet.destroy()
+    editor.dispose()
+  }
+})

@@ -276,3 +276,26 @@ it('tracks a JSON row toolbar independently of other JSON modes', () => {
     {pointer: '/1/props/toolbar', impact: 'version-conflict'},
   ])
 })
+
+it('tracks table filter versions at the projected slot and reports bound Vue consumers',()=>{
+  const filter={requiredComponentVersion:'1'}
+  const rule=[{type:'r-table',props:{filter}},{type:'r-form',props:{filter}}]
+  const check=captureComponentVersionCheck(rule,Spark.createRegistry())
+  expect(check).toThrow('r-filter')
+  expect(componentRuleReferences(rule,'r-filter',{version:'2'})).toMatchObject([
+    {pointer:'/0/props/filter',impact:'version-conflict'},
+  ])
+  expect(componentRuleReferences(rule,'r-filter',{retire:true})).toMatchObject([
+    {pointer:'/0/props/filter',impact:'retirement'},
+  ])
+  const text=[
+    '<template>','<Grid :filter="criteria"/>','<Grid v-bind="options"/>','<Form :filter="other"/>','</template>',
+    '<script setup lang="ts">',
+    "import { RendererTable as Grid, RendererForm as Form } from '@spark-appworks/spark-component'",
+    'const view = h(Grid, {filter: criteria})','</script>',
+  ].join('\n')
+  expect(componentSourceReferences('Page.vue',text,{type:'r-filter',names:['RendererFilter']})).toEqual([
+    {line:2,kind:'dynamic',members:['filter']},{line:3,kind:'dynamic',members:['bind']},
+    {line:8,kind:'dynamic',members:['filter']},
+  ])
+})

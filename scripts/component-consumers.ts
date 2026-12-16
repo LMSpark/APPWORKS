@@ -44,6 +44,8 @@ export function componentRuleReferences(rule: unknown, type: string, change?: Ch
   const projected = new Set<string>()
   function visit(value: unknown, pointer: string): void {
     if (value === null || typeof value !== 'object') return
+    if (type === 'r-filter' && record(value) && value['type'] === 'r-table'
+      && record(value['props']) && record(value['props']['filter'])) projected.add(`${pointer}/props/filter`)
     if (type === 'r-toolbar' && record(value) && typeof value['type'] === 'string' && record(value['props'])) {
       for (const slot of ['toolbar', 'actions']) {
         const area = value['props'][slot]

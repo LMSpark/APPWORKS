@@ -32,10 +32,15 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
       pinned.push({ type: value.type, props: { requiredComponentVersion: value.props['requiredComponentVersion'] } })
     }
     if (!isSparkNode(value) || !isRecord(value.props)) return
-    for (const slot of ['toolbar', 'actions']) {
+    for (const slot of ['toolbar', 'actions', 'filter']) {
       const area = value.props[slot]
-      if (isRecord(area) && Object.hasOwn(area, 'requiredComponentVersion') && projectsToolbar(value, slot, area)) {
-        pinned.push({type: 'r-toolbar', props: {requiredComponentVersion: area['requiredComponentVersion']}})
+      if (!isRecord(area)) continue
+      // 表格只要声明筛选区就会挂载 r-filter，工具栏需有主区或尾区内容。
+      if (slot === 'filter' ? value.type !== 'r-table' : !projectsToolbar(value, slot, area)) continue
+      const type = slot === 'filter' ? 'r-filter' : 'r-toolbar'
+      if (scope === 'standard') required.add(type)
+      if (Object.hasOwn(area, 'requiredComponentVersion')) {
+        pinned.push({type, props: {requiredComponentVersion: area['requiredComponentVersion']}})
       }
     }
     visitConfig(value.props)

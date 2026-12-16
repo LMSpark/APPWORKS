@@ -409,3 +409,20 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     expect(http.requests.filter(request => request.url.endsWith('/BatchTableOperateRequestByCRUD'))).toHaveLength(2)
   } finally { wrapper.unmount(); pool.disposePageRuntimes() }
 })
+
+it('stops binding a disposed detail without falling back to a same-name table or the list',async()=>{
+  const call=await callWithModels({InternalOrders:'Orders',Orders:'OtherModel'})
+  const key='SPACE@Orders@detail'
+  const list=call.resolveView('Orders@default')!
+  const detail=call.resolveView(key)!
+  call.tool.hydrateFileText('rule.json',JSON.stringify([{type:'r-form',props:{dataViewKey:key}}]))
+  expect(call.materialize().rule).toHaveLength(1)
+  detail.destroy()
+  for(const binding of [key,'Orders@detail','#SPACE@Orders@detail']){
+    expect(call.resolveView(binding)).toBeUndefined()
+  }
+  expect(()=>call.materialize()).toThrow('页面绑定的视图不存在')
+  expect(call.resolveView('SPACE@Orders@default')).toBe(list)
+  expect(list.destroyed).toBe(false)
+  expect(call.resolveView('SPACE@OtherModel@detail')?.destroyed).toBe(false)
+})

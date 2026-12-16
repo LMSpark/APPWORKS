@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-16 第 702 批（04-02-01-02，本地验证）。[运行绑定](../../packages/spark-data/src/core/data-view-key.ts#L266)核对视图身份和存活状态。表内保留的已释放引用不能再交给组件。[成员与能力](../../packages/spark-data/src/tests/data-view/data-view-key.test.ts#L331)不返回旧行或旧来源，显式读取 Value 保持 DATA_VIEW_VALUE_SOURCE 错误，诊断报告不可用。[订单详情失效](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L413)后完整键、短键和旧格式均不回落到其他表或列表，依赖该视图的表单停止装载。原模型的列表和另一模型的详情仍可用。未验正式企业资源和授权。
+
 2026-12-16 第 701 批（04-02-01-01，本地验证）。[页面专用声明](../../packages/spark-project-model/src/page/node-inputs.ts#L93)不允许宿主在同一次调用的场景共用条件或视图输入中再传同名参数。[可选值未传](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L671)仍保留声明的用途。[配置页接收](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L486)核固定参数冲突时零文件读取、零业务查询。独立输入时页面收到 expanded=false，详情视图收到 limit=0、formid=K 并按 K 查询一次。视图本身的默认条件保留。未验证正式节点持久化和双企业实际绑定。
 
 2026-12-15 第 488 批（04-02-01-01、02、04，本地）。[原生宿主](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L189)在核对节点声明前复制本次共用字符串参数。宿主复用输入对象时，[主视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L127)仍按 ROW-1 首读，后加的页面专用参数不进查询；[延后设备视图](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)沿用与主视图相同的原条件。动态节点持久化和双企业正式引用另验。

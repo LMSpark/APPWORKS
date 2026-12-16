@@ -262,6 +262,14 @@ function resolveBindingTable(descriptor: DataViewKeyDescriptor, dataSet: DataSet
   return tables[0]
 }
 
+/** 表可保留已释放视图供清理，运行绑定只接收当前仍可使用的命名视图。 */
+function resolveActiveView(descriptor: DataViewKeyDescriptor, dataSet: DataSetContract, member?: DataMember): DataView | undefined {
+  const view = resolveBindingTable(descriptor, dataSet)?.getView(descriptor.viewId)
+  if (view?.viewId !== descriptor.viewId) return undefined
+  if (view.destroyed && member === DataMember.Value) throw new Error('DATA_VIEW_VALUE_SOURCE: 视图已销毁')
+  return view.destroyed ? undefined : view
+}
+
 export function resolveDataViewKey(
   dataViewKey: string | undefined,
   dataSet: DataSetContract | null | undefined,
@@ -269,7 +277,7 @@ export function resolveDataViewKey(
   if (!dataViewKey || !dataSet) return undefined
   const descriptor = parseDataViewKey(dataViewKey)
   if (!descriptor) return undefined
-  return resolveBindingTable(descriptor, dataSet)?.getView(descriptor.viewId)
+  return resolveActiveView(descriptor, dataSet)
 }
 
 function parseDataViewMemberDescriptor(input: DataViewMemberInput): DataViewMemberDescriptor | null {
@@ -293,7 +301,7 @@ export function resolveDataViewMember(
   if (!dataSet) return undefined
   const descriptor = parseDataViewMemberDescriptor(input)
   if (!descriptor) return undefined
-  const view = resolveBindingTable(descriptor, dataSet)?.getView(descriptor.viewId)
+  const view = resolveActiveView(descriptor, dataSet, descriptor.dataMember)
   if (!view) return undefined
   return resolveValueWithField(
     getDataViewMemberValue(view, descriptor.dataMember, descriptor.dataField),
@@ -320,7 +328,7 @@ export function resolveDataViewMemberBinding(
   if (!dataSet) return null
   const descriptor = parseDataViewMemberDescriptor(input)
   if (!descriptor) return null
-  const view = resolveBindingTable(descriptor, dataSet)?.getView(descriptor.viewId)
+  const view = resolveActiveView(descriptor, dataSet, descriptor.dataMember)
   if (!view) return null
   const value = resolveValueWithField(
     getDataViewMemberValue(view, descriptor.dataMember, descriptor.dataField),
@@ -432,9 +440,10 @@ export function diagnoseDataViewKey(
     return dataViewKeyDiagnostic({ status: 'missing-table', rawKey, descriptor, message: `DataViewKey 表不存在: ${descriptor.tableName}` })
   }
   const view = table.getView(descriptor.viewId)
-  if (!view) {
+  if (view?.viewId !== descriptor.viewId) {
     return dataViewKeyDiagnostic({ status: 'missing-view', rawKey, descriptor, message: `DataViewKey 视图不存在: ${descriptor.tableName}@${descriptor.viewId}` })
   }
+  if (view.destroyed) return dataViewKeyDiagnostic({status:'missing-view',rawKey,descriptor,message:`DataViewKey 视图已释放: ${rawKey}`})
   return dataViewKeyDiagnostic({ status: 'ok', rawKey, descriptor, message: `DataViewKey 可解析: ${rawKey}` })
 }
 
@@ -471,10 +480,11 @@ export function diagnoseDataViewMember(
   }
 
   const view = table.getView(descriptor.viewId)
-  if (!view) {
+  if (view?.viewId !== descriptor.viewId) {
     return dataViewMemberDiagnostic({ status: 'missing-view', rawKey, descriptor, message: `DataViewKey 视图不存在: ${descriptor.tableName}@${descriptor.viewId}` })
   }
 
+  if (view.destroyed) return dataViewMemberDiagnostic({status:'value-unavailable',rawKey,descriptor,message:`绑定视图已释放: ${rawKey}`})
   if (descriptor.dataMember === DataMember.Value) {
     const field = descriptor.dataField
     if (field !== undefined && !view.columns.some(column => column.name === field)) {
@@ -538,7 +548,9 @@ export function resolveDataViewCapabilities(
   const empty: ResolvedDataViewCapabilities = { dataSource: null, dataRow: null }
   if (!input.dataViewKey || !dataSet) return empty
 
-  const view = resolveDataViewKey(input.dataViewKey, dataSet)
+  const descriptor = parseDataViewKey(input.dataViewKey)
+  if (!descriptor) return empty
+  const view = resolveActiveView(descriptor, dataSet, parseDataMember(input.dataMember) ?? undefined)
   if (!view) return empty
 
   if (input.dataMember === undefined) {

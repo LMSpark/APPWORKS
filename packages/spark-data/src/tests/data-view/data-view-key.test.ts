@@ -327,3 +327,24 @@ describe('native value binding and persisted selection format', () => {
     } finally { dataSet.destroy() }
   })
 })
+
+it('does not expose a disposed named view through key, member or capability bindings',()=>{
+  const ds=createFixtureDataSet()
+  try{
+    const grid=ds.getView('Users','grid')!
+    const input={dataViewKey:'Users@grid',dataMember:DataMember.Rows} as const
+    expect(resolveDataViewMemberBinding(input,ds)?.source).toBe(grid)
+    grid.destroy()
+    const value={...input,dataMember:DataMember.Value} as const
+    expect(()=>resolveDataViewMember(value,ds)).toThrow('DATA_VIEW_VALUE_SOURCE')
+    expect(()=>resolveDataViewMemberBinding(value,ds)).toThrow('DATA_VIEW_VALUE_SOURCE')
+    expect(()=>resolveDataViewCapabilities(value,ds)).toThrow('DATA_VIEW_VALUE_SOURCE')
+    expect(resolveDataViewKey(input.dataViewKey,ds)).toBeUndefined()
+    expect(resolveDataViewMember(input,ds)).toBeUndefined()
+    expect(resolveDataViewMemberBinding(input,ds)).toBeNull()
+    expect(resolveDataViewCapabilities(input,ds)).toEqual({dataSource:null,dataRow:null})
+    expect(diagnoseDataViewKey(input.dataViewKey,ds).ok).toBe(false)
+    expect(diagnoseDataViewMember(input,ds).status).toBe('value-unavailable')
+    expect(resolveDataViewKey('Users@default',ds)).toBe(ds.getView('Users','default'))
+  }finally{ds.destroy()}
+})

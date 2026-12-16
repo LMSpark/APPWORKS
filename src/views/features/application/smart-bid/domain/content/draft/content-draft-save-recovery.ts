@@ -68,7 +68,8 @@ export async function reconcileSavedContentDraft(
  const snapshot=canonicalSnapshotValue(current.draft)
  const assertSnapshot=()=>{
   assertCurrent()
-  if(current.draftVersion!==currentVersion||canonicalSnapshotValue(current.draft)!==snapshot)throw Error('CONTENT_DRAFT_SAVE_STALE')
+  if(current.projectId!==saved.projectId||current.draftId!==saved.draftId||current.authorId!==saved.authorId||
+   current.draftVersion!==currentVersion||canonicalSnapshotValue(current.draft)!==snapshot)throw Error('CONTENT_DRAFT_SAVE_STALE')
  }
  const contentDigest=await hashCanonicalSnapshotText(snapshot)
  assertSnapshot()

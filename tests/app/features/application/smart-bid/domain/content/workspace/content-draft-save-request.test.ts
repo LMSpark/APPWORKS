@@ -31,6 +31,14 @@ it('seals the original content and distinguishes saves against different draft v
  const edit={projectId:'P',draftId:'D',authorId:'U',draftVersion:'V2',draft:{nodes:[],responseChanges:[] as string[]},assertCurrent}
  const matched=await reconcileSavedContentDraft(receipt,edit)
  expect(matched).toMatchObject({currentVersion:'V2',currentState:'MATCHED'})
+ const pending=reconcileSavedContentDraft(receipt,edit)
+ edit.authorId='OTHER'
+ await expect.soft(pending).rejects.toThrow('CONTENT_DRAFT_SAVE_STALE')
+ edit.authorId='U'
+ edit.draftId='NEXT'
+ expect.soft(matched.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_STALE')
+ edit.draftId='D'
+ receipt.assertCurrent()
  edit.draftVersion='V3'
  expect(()=>matched.assertCurrent()).toThrow('CONTENT_DRAFT_SAVE_STALE')
  expect(await reconcileSavedContentDraft(receipt,edit)).toMatchObject({

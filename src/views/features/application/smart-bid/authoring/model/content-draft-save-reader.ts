@@ -5,10 +5,10 @@
  * AI用途：检查保存结果未知时是否可以从原办理视图确认结果。
  */
 import {parseDataViewKey,type DataView} from '@spark-appworks/spark-data'
-import {assertRegistrationViewRefreshable} from '../../authority/original-registration-view'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../authority/original-registration-view'
 import {readOriginalContentDraftSave} from '@/views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from './content-revision-reader'
+import type {ContentRevisionReadHost} from './content-revision-reader'
 
 /** 独立于当前草稿内容的原保存回查请求。 */
 type Request=Parameters<typeof readOriginalContentDraftSave>[0]
@@ -21,15 +21,20 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
 }>,input:Omit<Request,'projectId'|'draftId'|'authorId'>){
  const {runtime,scenarioId,projectId,draftId,actorUserId,receiptDataViewKey:key}=host
  const error='CONTENT_DRAFT_SAVE_RECEIPT_SCOPE'
- host.assertCurrent()
+ const assertHost=()=>{
+  host.assertCurrent()
+  if(host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||host.draftId!==draftId||
+   host.actorUserId!==actorUserId||host.receiptDataViewKey!==key)throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+ }
+ assertHost()
  const parsed=parseDataViewKey(key)
  if(!identity(scenarioId)||parsed?.scope!==scenarioId||parsed.tableName==='WorkingDraft')throw Error(error)
  const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName===parsed.tableName&&view.viewId===parsed.viewId&&
   view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+  matchesOriginalRegistrationScope(view,keys.map(field=>[field,field]))
  return readOriginalContentDraftSave({...input,projectId,draftId,authorId:actorUserId},{
-  assertCurrent:()=>host.assertCurrent(),
+  assertCurrent:assertHost,
   async lookup(request){
    const {authorId,requestKey,requestDigest}=request,context={projectId,draftId,authorId,requestKey,requestDigest}
    const view=runtime.resolveView(key)
@@ -37,7 +42,7 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
    assertRegistrationViewRefreshable(view,'CONTENT_DRAFT_SAVE_RECEIPT_STALE')
    view.queryContext={...view.queryContext,...context}
    const assertScope=()=>{
-    host.assertCurrent()
+    assertHost()
     if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
      keys.some(field=>view.queryContext[field]!==context[field]))throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
    }

@@ -28,6 +28,12 @@ it('reads only the original authorized save result and keeps a missing result un
   const saved=await readRegisteredOriginalContentDraftSave(host,input)
   expect(saved).toMatchObject({state:'SAVED',draftVersion:'V2',receiptRef:'RC'})
   expect(view.queryContext).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest:input.requestDigest})
+  host.actorUserId='OTHER'
+  expect.soft(saved.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+  host.actorUserId='U'
+  view.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  await expect.soft(readRegisteredOriginalContentDraftSave(host,input)).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_VIEW_REQUIRED')
+  view.filterExpression=undefined
   hidden=['receiptRef']
   await expect(readRegisteredOriginalContentDraftSave(host,input)).rejects.toThrow('DATA_VIEW_READ_ROW')
   expect(()=>saved.assertCurrent()).toThrow('DATA_VIEW_READ_RESULT')

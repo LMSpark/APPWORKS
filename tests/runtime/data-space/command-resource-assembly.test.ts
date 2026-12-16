@@ -1,7 +1,7 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import type {DataSet,DataView,DataRow} from '@spark-appworks/spark-data'
+import type {DataSet,DataView,DataRow,BindCommandSubmitOptions} from '@spark-appworks/spark-data'
 import {HttpClientBase,type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-space/assembler'
 const sets:DataSet[]=[]
@@ -102,4 +102,52 @@ it.each(['commandId', 'missing'])('releases already bound views when the next co
   expect(bound.map(view => view.viewId)).toEqual(['default', 'dispatch'])
   expect(bound.map(view => view.destroyed)).toEqual([true, true])
   expect(command.submit).not.toHaveBeenCalled()
+})
+
+it('verifies the original lost receipt without submitting the same-key draft in another view', async () => {
+  const draft = options()
+  let originalAvailable = true
+  const lost = Error('回执未返回')
+  const submit = vi.fn<BindCommandSubmitOptions['submit']>().mockRejectedValue(lost)
+  const verify = vi.fn<BindCommandSubmitOptions['verify']>()
+    .mockRejectedValueOnce(Error('原次结果仍未知'))
+    .mockImplementationOnce(async row => ({...row, receipt: 'confirmed'}))
+  const dispatch: BindCommandSubmitOptions = {
+    ...options(), submit, verify, isUnconfirmed: error => error === lost,
+    guard: () => { if (!originalAvailable) throw Error('原范围不可用') },
+  }
+  const {dataSet} = fixture().assemble({
+    config: config(['default', 'dispatch']), space: {dataSpaceId: 'SPACE', name: 'Commands'}, models: [], relations: [],
+    commandBindings: {'test-command': view => view.viewId === 'dispatch' ? dispatch : draft},
+  })
+  sets.push(dataSet)
+  const other = dataSet.getView('Run', 'default')!, original = dataSet.getView('Run', 'dispatch')!
+  await other.refresh()
+  await original.refresh()
+  await other.addRow({key: 'DRAFT'})
+  await original.addRow({key: 'ORIGINAL'})
+  const settle = () => dataSet.saveChanges({views: [{tableName: 'Run', viewId: 'dispatch', ids: ['cmd1']}]})
+  await expect(settle()).rejects.toThrow('回执未返回')
+  expect(original.hasUnconfirmedSaveFor(['cmd1'])).toBe(true)
+  originalAvailable = false
+  await expect(settle()).rejects.toThrow('原范围不可用')
+  expect(verify).not.toHaveBeenCalled()
+  originalAvailable = true
+  await expect(settle()).rejects.toThrow('原次结果仍未知')
+  expect(original.hasUnconfirmedSaveFor(['cmd1'])).toBe(true)
+  expect((await settle()).success).toBe(true)
+  expect(submit).toHaveBeenCalledOnce()
+  expect(verify).toHaveBeenCalledTimes(2)
+  const proof = submit.mock.calls[0]?.[1]
+  expect(proof).toMatchObject({requestKey: 'cmd1', requestDigest: expect.stringMatching(/^[0-9a-f]{64}$/)})
+  for (const [row, captured] of verify.mock.calls) {
+    expect(captured).toBe(proof)
+    expect(row).toMatchObject({commandId: 'cmd1', key: 'ORIGINAL'})
+  }
+  expect(original.hasUnconfirmedSave).toBe(false)
+  expect(original.rows[0]).toMatchObject({commandId: 'cmd1', key: 'ORIGINAL', receipt: 'confirmed'})
+  expect(other.rows[0]).toMatchObject({commandId: 'cmd1', key: 'DRAFT'})
+  expect(other.dirtyTracking.hasPendingChanges()).toBe(true)
+  expect(draft.submit).not.toHaveBeenCalled()
+  expect(draft.verify).not.toHaveBeenCalled()
 })

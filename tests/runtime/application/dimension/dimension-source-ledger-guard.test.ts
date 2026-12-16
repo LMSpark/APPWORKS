@@ -36,6 +36,13 @@ describe('维度来源台账引用守卫', () => {
     await expect(hasDimensionLedgerRecords(dataSet, 'B3', () => undefined)).resolves.toBe(false)
   })
 
+  it('rejects a narrowed result even when its row count is complete', async () => {
+    const {dataSet} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: 0}])
+    const view = dataSet.getView('Bil_Dimension_Set', 'bySourceBinding')!
+    view.filterExpression = {logic: 'and', filters: [view.filterExpression!, {field: 'rowid', operator: 'eq', value: 'S2'}]}
+    await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).rejects.toThrow('台账查询范围')
+  })
+
   it('ignores soft-deleted ledger records', async () => {
     const {dataSet} = ledgerWith([{rowid: 'S1', source_binding_id: 'B1', lingma_sys_is_delete: 1}])
     await expect(hasDimensionLedgerRecords(dataSet, 'B1', () => undefined)).resolves.toBe(false)

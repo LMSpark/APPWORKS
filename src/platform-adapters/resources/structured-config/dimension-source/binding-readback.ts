@@ -4,6 +4,7 @@ import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteS
 import {liveIds, type FieldKind, type Id} from './view-support'
 
 type ReadbackInput = Readonly<{
+  checkLedger: ((id: string, assertCurrent: () => void) => Promise<boolean>) | undefined
   binding: DataView; bindingId: Id; mapping: DataView; collection: DataView; collectionParents: DataView
 }>
 
@@ -24,7 +25,7 @@ function inspectChildren(view: DataView, expected: readonly ExpectedSourceRow[],
 }
 
 /** 只保留原提交证明，回读过程中必须核对同一目标、字段与子项。 */
-export function captureDimensionBindingReadback({binding, bindingId, mapping, collection, collectionParents}: ReadbackInput) {
+export function captureDimensionBindingReadback({binding, bindingId, mapping, collection, collectionParents, checkLedger}: ReadbackInput) {
   const header = captureSourceRow(binding, bindingId), mappings = liveIds(mapping).map(id => captureSourceRow(mapping, id))
   const collections = liveIds(collection).map(id => captureSourceRow(collection, id))
   const parents = collections.map(row => ({id: row.id, fields: []}))
@@ -34,6 +35,10 @@ export function captureDimensionBindingReadback({binding, bindingId, mapping, co
     for (const {view, assertScope} of reads) {
       proofs.push(await readCompleteSourceView(view, () => {assertCurrent(); assertScope()}))
     }
+    if (checkLedger && await checkLedger(String(bindingId), assertCurrent)) {
+      throw Error('台账已存在原绑定的活动结果，需核对引用与实际生效版本')
+    }
+    assertCurrent()
     for (const prove of proofs) prove()
     const [row, duplicate] = binding.rows.filter(item => binding.getPkKey(item) === bindingId)
     if (!row || duplicate) throw Error('未能唯一读回原来源绑定')

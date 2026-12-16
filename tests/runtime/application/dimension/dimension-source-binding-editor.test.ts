@@ -226,6 +226,21 @@ describe('维度来源绑定编辑 owner：账套字段、投影角色与版本'
     expect(f.hasLedgerRecords).toHaveBeenCalledWith('B1', expect.any(Function))
   })
 
+  it('keeps a confirmed write pending when an active ledger record arrives after preflight', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3'})
+    f.hasLedgerRecords.mockResolvedValueOnce(false).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await expect(f.editor.save()).rejects.toThrow(/已保存.*台账/)
+    expect(f.editor.needsReadback).toBe(true)
+    expect(f.editor.savedBinding()).toBeUndefined()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.editor.savedBinding()?.bindingVersion).toBe(3)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.hasLedgerRecords.mock.calls.map(args => Array.from(args))).toEqual(
+      Array.from({length: 3}, () => ['B1', expect.any(Function)]))
+  })
+
   it('refuses protected changes when the ledger cannot be verified', async () => {
     const f = await open({bindings: [binding()], mappings: [savedMapping], ledger: async () => { throw new Error('台账查询失败') }})
     await f.editor.selectSource('data-model', 'MODEL')

@@ -325,11 +325,12 @@ export class DimensionSourceBindingEditor {
       if (this.unknown) {
         target.assertCurrent()
       } else {
-        const assertDraft = await this.#validateDraft()
+        const {assertDraft, protectedChanged} = await this.#validateDraft()
         assertDraft()
         if (!this.hasDraft()) return false
         this.#verifyReadback = captureDimensionBindingReadback({binding: this.binding, bindingId: this.#requireBinding(),
-          mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents})
+          mapping: this.mapping, collection: this.collection, collectionParents: this.collectionParents,
+          checkLedger: protectedChanged ? this.#input.hasLedgerRecords : undefined})
       }
       if (!this.#verifyReadback) throw Error('缺少原来源绑定的提交证明')
       if (!await saveDimensionSourcePhase({dataSet, targets, label: '来源绑定', assertCurrent: target.assertCurrent})) return false
@@ -369,7 +370,7 @@ export class DimensionSourceBindingEditor {
     await this.#validateDraft()
   }
 
-  async #validateDraft(): Promise<() => void> {
+  async #validateDraft(): Promise<{assertDraft: () => void; protectedChanged: boolean}> {
     const bindingId = this.#requireBinding()
     const {target} = this.#input
     const header = this.binding.getEditingRow(bindingId)
@@ -410,7 +411,7 @@ export class DimensionSourceBindingEditor {
       throw new Error('已有正式维度结果使用此来源绑定，不能变更角色、模型、关联字段或绑定版本，也不能变更维度映射')
     }
     assertDraft()
-    return assertDraft
+    return {assertDraft, protectedChanged}
   }
 
   /** 丢弃本编辑器持有的绑定、映射与集合草稿，不写入任何数据；保存结果未知时拒绝。 */

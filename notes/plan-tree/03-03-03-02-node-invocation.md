@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 808 批（03-03-03-02-03，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L333)区分未配置输入函数与本次函数返回无效合同。已配置时只读取一次，必须取得声明和实参对象。[五种无效返回](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L414)均在场景装配前停止，零业务查询。合同内各参数仍按节点声明处理，[合法空值、假值和零](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L354)保持原值，页面专用字段不进入查询。未验实服流程及权限。
+
 2026-12-17 第 807 批（03-03-03-02-02，本地）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L174)在装配前固定准备函数和并列首读方式。[先解析必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L218)，缺项不调用页面准备函数。准备后重新核对原主视图及所有必需选项实例。[装配期间替换函数](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L306)不改变原调用，[准备期间释放主视图或必需选项](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L354)停止首读并释放实例。可选区块仍独立加载。未验实服页面版本及真实数据权限。
 
 2026-12-17 第 806 批（03-03-03-02-01，本地）。[待识别节点](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L26)保留草稿和下级任务，不按残留地址生成页面交付项。[配置、旧页面路径及 Vue 地址](../../packages/spark-project-model/src/tests/project-model.test.ts#L65)均不占用页面身份。[工作台](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L490)仍可选中草稿，同工具隐藏工单保持可设计。[工具目录](../../tests/runtime/data-space/view-design/project-tool-resource.test.ts#L137)只收正式子页版本，不混入未知父节点的版本。未验证真实保存重开、运行授权或已开实例卸载。

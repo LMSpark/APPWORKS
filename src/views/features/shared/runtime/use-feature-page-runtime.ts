@@ -8,7 +8,7 @@ import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRe
 import {useRoute} from 'vue-router'
 import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
-import {deepClone} from '@spark-appworks/spark-utils'
+import {deepClone, isRecord} from '@spark-appworks/spark-utils'
 import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
@@ -189,7 +189,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       }
       // 主视图与延后装配的可选视图共用本次校验的字符串参数，宿主可在下一次调用复用原对象。
       const context = options.queryContext ? {...options.queryContext()} : undefined
-      const nodeInputs = options.nodeInputs?.()
+      const nodeInputs = readNodeInputs(options)
       if (nodeInputs && context && Object.keys(context).some(name => Object.hasOwn(nodeInputs.declarations, name))) {
         throw new Error('共有查询参数不能覆盖节点声明')
       }
@@ -199,7 +199,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         ...(tool ? {tool} : {pageId:nodeId}),
         scenarioIds: [scenarioId, ...peers, ...deferred],
         ...(deferred.length ? {deferredScenarioIds: deferred} : {}),
-        ...(nodeInputs ? {nodeInputs} : {}),
+        ...(nodeInputs === undefined ? {} : {nodeInputs}),
         ...(peers.length + deferred.length > 0 ? {mainScenarioId: scenarioId} : {}),
         targetId: `${projectId}:${nodeId}`,
         loadScenario: id => loadLowcodeRuntimeScenario({projectId, scenarioId: id,
@@ -327,4 +327,16 @@ function captureViewInputs(runtime: PageRuntime, reserved: readonly string[]) {
         target, name, present: Object.hasOwn(target.queryContext, name), value: deepClone(target.queryContext[name]),
       }))))
   })
+}
+
+/** 只有未选用节点输入的页面可省略合同。声明内部的空值、类型与固定值仍由 PageRuntime 校验。 */
+function readNodeInputs(options: FeaturePageRuntimeOptions) {
+  const provider = options.nodeInputs
+  if (provider === undefined) return undefined
+  if (typeof provider !== 'function') throw new Error('nodeInputs 必须由本次入口提供')
+  const input = provider.call(options)
+  if (!isRecord(input) || !isRecord(input.declarations) || !isRecord(input.args)) {
+    throw new Error('nodeInputs 必须提供本次声明和实参对象')
+  }
+  return input
 }

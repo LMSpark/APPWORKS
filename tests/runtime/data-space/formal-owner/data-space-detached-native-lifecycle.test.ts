@@ -410,3 +410,30 @@ it.each(['fixed','default','null','absent','page','preset','stable','release-mai
     }
   } finally {wrapper.unmount();ds.destroy()}
 })
+
+it.each([undefined,null,false,0,''])('stops before scenario loading when the declared input provider returns %s', async value=>{
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds} = connectedView(http)
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  const nodeInputs = vi.fn().mockReturnValue(value)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'native-input',title:'Payroll',nodeInputs})
+    return ()=>h('main')
+  }})
+  const path = '/apps/APP-A/native-input'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(nodeInputs).toHaveBeenCalledOnce()
+    expect(nativeLoader).not.toHaveBeenCalled()
+    expect(http.queryRequests).toHaveLength(0)
+    expect(feature.ready.value).toBe(false)
+    expect(feature.error.value).toContain('nodeInputs')
+  } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
+})

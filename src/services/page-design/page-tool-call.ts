@@ -89,7 +89,7 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
       conflicts.push(`页面绑定 ${binding} 在场景 ${scenarioId} 中找不到唯一的模型或命名视图`)
     }
   }
-  if (conflicts.length) throw new Error(conflicts.join('\n'))
+  if (conflicts.length) throw new PageBindingConflictError(conflicts)
   return call
 }
 
@@ -98,4 +98,14 @@ export function resolvePageCandidateCall(tool: PageTool, target: string, options
   const check = captureComponentVersionCheck(tool.rule.children, undefined, 'standard')
   check()
   return resolvePageToolCall(tool, target, options)
+}
+
+/** 仅传递本地绑定检查产生的冲突，不将其他异常正文作为候选证据。 */
+export class PageBindingConflictError extends Error {
+  readonly conflicts: readonly string[]
+
+  constructor(conflicts: readonly string[]) {
+    super(conflicts.join('\n'))
+    this.conflicts = Object.freeze([...conflicts])
+  }
 }

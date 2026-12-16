@@ -1036,7 +1036,7 @@ describe('DevState 页面文件闭环', () => {
             expect(tool.getFileText('rule.json')).toBe(proposal)
             const [record] = await state.capturePageAiDecisions('demo-node','demo').read()
             expect(record).toMatchObject({ requestId:'review-rule', validation: {
-              version:'page-tool-reference/v4', candidate:mode === 'sceneMissing' ? '待核' : '通过', decided:'通过',
+              version:'page-tool-reference/v4', candidate:mode === 'sceneMissing' ? '待核' : '通过', decided:'通过', pendingScenes:mode === 'sceneMissing' ? ['OTHER'] : [],
             } })
           }
           else {
@@ -1122,7 +1122,7 @@ describe('DevState 页面文件闭环', () => {
       expect(pageFiles.files.get('demo/rule.json')).toBe(corrected)
       if (mode === 'revertedCandidate') {
         const [record] = await state.capturePageAiDecisions('demo-node','demo').read()
-        expect(record).toMatchObject({decision:'modified', validation:{candidate:'失败', decided:'通过'}})
+        expect(record).toMatchObject({decision:'modified', validation:{candidate:'失败', decided:'通过', conflicts:[expect.stringContaining('OTHER@Orders@default')]}})
       }
     } finally { scope.stop() }
   })

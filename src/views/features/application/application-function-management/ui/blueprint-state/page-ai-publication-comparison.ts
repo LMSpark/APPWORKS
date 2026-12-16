@@ -47,9 +47,11 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
         ? item.decision === 'reject' ? ' · 发布正文与已拒绝候选一致' : ' · 发布正文与原候选一致'
         : ''
     const check = item.validation
-    const validation = check
-      ? `规则引用 ${check.version} · 原候选${check.candidate} · 决定稿${check.decided}`
-      : '无规则引用检查记录'
+    const validation = check ? [
+      `规则引用 ${check.version} · 原候选${check.candidate} · 决定稿${check.decided}`,
+      check.conflicts?.length ? `原候选冲突：${check.conflicts.join('；')}` : '',
+      check.pendingScenes?.length ? `原候选待核场景：${check.pendingScenes.join('、')}` : '',
+    ].filter(Boolean).join(' · ') : '无规则引用检查记录'
     return [{changed, text:`发布对照 ${item.requestId} · ${file.fileName} v${file.version} · 清单 v${version} · ${label} · ${result}${match}`
       + ` · ${manifest.call?.projectId}/${manifest.call?.nodeId}/${manifest.pageId} · ${item.sourceText} · ${validation} · 生成与决定阶段运行验证未执行 · SHA-256 需求及来源 ${item.requestHash}，原稿 ${item.beforeHash}，候选 ${item.candidateHash}，决定稿 ${item.decidedHash}，发布稿 ${file.sha256}（仅本地正文对照）`}]
   })

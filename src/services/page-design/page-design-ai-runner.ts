@@ -19,7 +19,7 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
-import { PAGE_TOOL_REFERENCE_CHECK_VERSION, resolvePageCandidateCall, type ScenarioConfigReader } from './page-tool-call'
+import { PAGE_TOOL_REFERENCE_CHECK_VERSION, PageBindingConflictError, resolvePageCandidateCall, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
@@ -116,7 +116,7 @@ export type PageDesignAiRunResult = {
   requestId: string
   scenarioId?: string
   delivery: AiDeliveryResult
-  ruleCheck: Readonly<{version: string; candidate: '未执行' | '通过' | '待核' | '失败'}>
+  ruleCheck: CandidateRuleCheck
   sawToolCall: boolean
     /** files 字段。 */
 files: ProjectActivePageProjection
@@ -302,7 +302,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
         // 脱离工作稿的候选不会自动保存。保留拒绝和人工修正，不放行原规则。
         candidateCheck = '失败'
         ruleFailure = error instanceof Error ? error : new Error(String(error))
-        ruleValidation = `规则引用检查失败：${ruleFailure.message}`
+        ruleValidation = `规则引用检查失败：${ruleFailure.message}${missingScenes.size ? `，待核场景：${[...missingScenes].join('、')}` : ''}`
       }
     }
   } catch (error) {
@@ -352,7 +352,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
     return {
       definitionSource,
       ruleValidation,
-      ruleCheck: Object.freeze({ version: PAGE_TOOL_REFERENCE_CHECK_VERSION, candidate: candidateCheck }),
+      ruleCheck: captureRuleCheck(candidateCheck, missingScenes, ruleFailure),
       assertReviewTarget(name, decision) {
         assertReviewTarget()
         if (decision === 'accept' && name === 'rule.json' && ruleFailure) throw ruleFailure
@@ -453,4 +453,20 @@ function buildPageDesignRunInput(command: BuildPageDesignRunInputCommand): PageD
     input.preserveExistingInteractions = options.preserveExistingInteractions
   }
   return input
+}
+
+type CandidateRuleCheck = Readonly<{
+  version: string
+  candidate: '未执行' | '通过' | '待核' | '失败'
+  pendingScenes?: readonly string[]
+  conflicts?: readonly string[]
+}>
+
+/** 固定原候选的检查范围。后续加载场景或修改决定稿不得重写本次结论。 */
+function captureRuleCheck(candidate: CandidateRuleCheck['candidate'], scenes: ReadonlySet<string>, failure: Error | undefined): CandidateRuleCheck {
+  return Object.freeze({
+    version: PAGE_TOOL_REFERENCE_CHECK_VERSION, candidate,
+    pendingScenes: Object.freeze([...scenes]),
+    ...(failure instanceof PageBindingConflictError ? {conflicts: failure.conflicts} : {}),
+  })
 }

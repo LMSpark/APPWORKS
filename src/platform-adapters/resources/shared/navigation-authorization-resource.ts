@@ -43,9 +43,12 @@ export async function readNavigationAuthorizationDataView(input: Readonly<{
   try {
     const view = dataSet.getView(TABLE_NAME, 'default')
     if (!view) throw new Error('NAVIGATION_AUTHORIZATION_VIEW_MISSING: 授权 DataView 未登记')
-    await view.refresh()
+    try {
+      await view.refresh()
+    } finally {
+      assertExecutionCurrent(identity)
+    }
     assertIdentity(identity, view)
-    input.assertCurrent()
     if (view.loadingError) throw view.loadingError
     const row = view.rows.find(candidate => candidate['id'] === identity.resourceId)
     if (!row || typeof row['payload'] !== 'string') throw new Error('NAVIGATION_AUTHORIZATION_RESULT_MISSING: 授权响应不可读')
@@ -85,24 +88,26 @@ function createAuthorizationDataSet(identity: AuthorizationResourceIdentity): Da
   return dataSet
 }
 
+/** 旧范围的拒绝和读取失败不能触发当前应用的入口恢复。 */
+function assertExecutionCurrent(identity: AuthorizationResourceIdentity): void {
+  identity.assertCallerCurrent()
+  const current = lowcodeApi.readRequestScope()
+  const active = lowcodeApi.application.get()
+  if (current.token !== identity.executionToken || active?.application.id !== identity.executionApplicationId
+    || active.navigationRootId !== identity.executionRootId) {
+    throw new Error('NAVIGATION_AUTHORIZATION_SCOPE_STALE: 菜单授权读取期间应用身份已变化')
+  }
+}
+
 async function query(
   identity: AuthorizationResourceIdentity,
   view: DataView,
   params: QueryParams,
 ): Promise<QueryResult> {
   assertIdentity(identity, view)
-  const assertCurrent = (): void => {
-    identity.assertCallerCurrent()
-    const current = lowcodeApi.readRequestScope()
-    const active = lowcodeApi.application.get()
-    if (current.token !== identity.executionToken || active?.application.id !== identity.executionApplicationId
-      || active.navigationRootId !== identity.executionRootId) {
-      throw new Error('NAVIGATION_AUTHORIZATION_SCOPE_STALE: 菜单授权读取期间应用身份已变化')
-    }
-  }
-  assertCurrent()
+  assertExecutionCurrent(identity)
   const evidence = await lowcodeNavigationAuthorization.readNavigationAuthorization(identity.applicationId, identity.navigationRootId)
-  assertCurrent()
+  assertExecutionCurrent(identity)
   const payload = JSON.stringify(evidence)
   const selected = DataViewLocalQuery.select({rows: [{id: identity.resourceId, payload}],
     fields: new Set(COLUMNS), primaryKeys: ['id'], params})

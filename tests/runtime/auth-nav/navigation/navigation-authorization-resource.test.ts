@@ -103,3 +103,24 @@ describe('navigation authorization semantic resource', () => {
     await expect(request).rejects.toThrow('NAVIGATION_AUTHORIZATION_SCOPE_STALE')
   })
 })
+
+it.each(['denied', 'transport'])('discards a late %s result from the previous navigation root', async kind => {
+  selectExecutionApplication()
+  const failure = kind === 'denied'
+    ? Object.assign(Error('原入口不可用'), {deniedNavigationProjectId: targetAppId})
+    : Error('原入口读取失败')
+  const read = vi.spyOn(lowcodeNavigationAuthorization, 'readNavigationAuthorization')
+    .mockImplementationOnce(async () => {
+      lowcodeApi.application.save({application: {id: executionAppId, name: 'Execution app'}, navigationRootId: 'NEW-ROOT'})
+      throw failure
+    })
+    .mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce({items: [], contexts: []})
+  const request = () => readNavigationAuthorizationDataView({
+    applicationId: targetAppId, navigationRootId: targetRootId, assertCurrent: () => undefined,
+  })
+  await expect(request()).rejects.toThrow('NAVIGATION_AUTHORIZATION_SCOPE_STALE')
+  await expect(request()).rejects.toBe(failure)
+  await expect(request()).resolves.toEqual({items: [], contexts: []})
+  expect(read).toHaveBeenCalledTimes(3)
+})

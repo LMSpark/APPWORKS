@@ -77,7 +77,9 @@ export function compareBidHandoffVersions(previous:ReturnType<typeof assessBidHa
   }
   const evidence=unchanged&&item.state==='AWAITING_ACCEPTANCE'&&original.state==='ACCEPTED'?original:item
   const state=unchanged?'UNCHANGED':original?'CHANGED':'ADDED'
+  // 原接收方按旧签收追查更正，新版接收方仍须独立签收。
   return Object.freeze({id:item.id,originalVersionRef:original?.versionRef??null,versionRef:item.versionRef,state,
+   previous:original??null,receiverId:item.receiverId,
    acceptanceState:evidence.state,requiresAcceptance:evidence.state!=='ACCEPTED',
    acceptanceReceiptRef:evidence.state==='ACCEPTED'?evidence.taskReceiptRef:null,taskReceiptRef:evidence.taskReceiptRef,
    trackingAssigneeId:evidence.trackingAssigneeId,openIssueRefs:item.openIssueRefs,followupRef:item.followupRef,nextDueAt:item.nextDueAt})
@@ -86,5 +88,6 @@ export function compareBidHandoffVersions(previous:ReturnType<typeof assessBidHa
   id:item.id,versionRef:item.versionRef,taskReceiptRef:item.taskReceiptRef,openIssueRefs:item.openIssueRefs,trackingAssigneeId:item.trackingAssigneeId,
   followupRef:item.followupRef,nextDueAt:item.nextDueAt,
  })))
- return Object.freeze({items:Object.freeze(items),removed,assertCurrent})
+ const {projectId,lotId,roundId,stageId}=current
+ return Object.freeze({projectId,lotId,roundId,stageId,items:Object.freeze(items),removed,assertCurrent})
 }

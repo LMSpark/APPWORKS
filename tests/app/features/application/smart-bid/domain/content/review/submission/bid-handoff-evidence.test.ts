@@ -155,9 +155,9 @@ it('keeps responsibility with the original assignee until the current version is
    state:'REGISTERED',projectId:'P',headState:'NOT_FORMED',baselineState:'MISSING',
   })
   await expect(page.invoke('bid.handoff.compareVersions',{handoffId:'H',previousHandoffId:'H1'},signal))
-   .resolves.toMatchObject({items:[{state:'CHANGED',originalVersionRef:'V1',versionRef:'V2',acceptanceReceiptRef:'RECEIPT-2',trackingAssigneeId:'FINANCE',openIssueRefs:['REFUND']}]})
+   .resolves.toMatchObject({...scope,handoffId:'H',previousHandoffId:'H1',items:[{state:'CHANGED',originalVersionRef:'V1',versionRef:'V2',previous:{taskReceiptRef:'RECEIPT-1',receiverId:'FINANCE'},acceptanceReceiptRef:'RECEIPT-2',trackingAssigneeId:'FINANCE',openIssueRefs:['REFUND']}]})
   const confirmed=await invoke()
-  expect(confirmed).toMatchObject({...scope,handoffConfirmed:true})
+  expect(confirmed).toMatchObject({...scope,handoffId:'H',handoffConfirmed:true})
   readReceipts.mockClear()
   for(const key of ['lotId','roundId','stageId'] as const){
    selection[key]='OTHER'
@@ -209,4 +209,20 @@ it('keeps open obligations and their tracker visible across return, removal and 
   expect.soft(result.items).toMatchObject([{state:'CHANGED',acceptanceState:'FOLLOWUP_REQUIRED',requiresAcceptance:true,
    trackingAssigneeId:'OWNER',openIssueRefs:['REFUND'],acceptanceReceiptRef:null}])
  }
+})
+it('keeps the original receiver and outstanding work when a late correction changes the recipient',()=>{
+ const scope={projectId:'P',lotId:'LOT',roundId:'R',stageId:'RESULT'}
+ let current=true
+ const assertCurrent=()=>{if(!current)throw Error('ORIGINAL_RECEIPT_WITHDRAWN')}
+ const item={id:'REFUND',versionRef:'V1',receiverId:'FINANCE',originalAssigneeId:'OWNER',
+  openIssueRefs:['BANK'],followupRef:'QUERY',nextDueAt:'2028-02-29T10:00:00Z'}
+ const receipt={...scope,itemId:item.id,versionRef:'V1',receiverId:'FINANCE',taskReceiptRef:'R1',state:'ACCEPTED' as const,assertCurrent}
+ const original=assessBidHandoff(scope,{items:[item],receipts:[receipt],assertCurrent:()=>{}})
+ const revised=assessBidHandoff(scope,{items:[{...item,versionRef:'V2',receiverId:'NEW',openIssueRefs:['BANK','LATE']}],
+  receipts:[receipt],assertCurrent:()=>{}})
+ const diff=compareBidHandoffVersions(original,revised)
+ expect(diff).toMatchObject({...scope,items:[{state:'CHANGED',previous:{...item,taskReceiptRef:'R1',state:'ACCEPTED'},
+  receiverId:'NEW',acceptanceReceiptRef:null,requiresAcceptance:true,trackingAssigneeId:'OWNER',openIssueRefs:['BANK','LATE']}]})
+ current=false
+ expect(diff.assertCurrent).toThrow('ORIGINAL_RECEIPT_WITHDRAWN')
 })

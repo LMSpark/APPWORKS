@@ -55,6 +55,7 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
   const current=await read(handoffId,'current')
   if(!compare||!identity(previousHandoffId))return current
   const previous=await read(previousHandoffId,'previous')
-  return compareBidHandoffVersions(previous,current)
+  const comparison=compareBidHandoffVersions(previous,current)
+  return Object.freeze({...comparison,handoffId:current.handoffId,previousHandoffId:previous.handoffId})
  }}
 }

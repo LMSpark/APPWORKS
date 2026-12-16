@@ -45,6 +45,25 @@
 
 ## 验收标准
 
+第 691 批（03-05-05-03-08，联合验收，LC6、LC8）。[原清单](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader.ts#L56)返回本次查询的清单号。[页 08 对照](../../src/views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host.ts#L58)同时交前后两份清单号、项目、标段、轮次及阶段。[按事项对比](../../src/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.ts#L80)保留原接收人、原签收和未决事项，新版须按新接收人和版本独立签收。未签收时仍由原经办人跟踪。[签收反查](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L157)及[迟到更正](../../tests/app/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence.test.ts#L213)验证改派、原凭据失效和未决退款。没有任务签收或复用途径的正式凭据时，不能从移交推定完成或知识授权。
+
+本批按 [标书 19 页](../../docs/smart-bid/delivery/pages-scenarios.md#page-design)核本地规则、[启动装配](../../src/main.ts#L337)及[发布宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)。下表按 rule.json 内命令按钮出现次数统计，同一命令的不同输入保留各自入口。该数不计入验收分母。
+
+| 页面 | 命令按钮 | 从入口追到的消费者及未决事项 |
+|---|---:|---|
+| 01–03 | 平台承接 | 见第 685 批。须从服务、分发和故障原记录返回应用核结果。 |
+| 04–07 | 1、3、1、2 | 已见独立宿主和原引用查询，缺正式入口绑定，见第 686 批。 |
+| 08–10 | 5、7、6 | 项目、补遗、响应及移交共用原作用域，待正式入口接入和独立签收。 |
+| 11 | 9 | [正文命令](../../src/views/features/application/smart-bid/authoring/ui/entry/content-authoring-script-host.ts#L92)接草稿、原表、候选和采用查询。制件仍须按正式采用版反查。 |
+| 12 | 10 | 发布分派直接处理纸件观察和两项 41 登记。覆盖、平台和文件实填、制作恢复、导出登记、签后和纸件准备七项仍需原来源接入。 |
+| 13 | 13 | 原请求回查与 48、49、46、51 派发有入口。冻结、封装、签署、原签署、待发、包内、纸包准备及清点八项仍缺正式来源。 |
+| 14 | 4 | 原办理、接收凭据、阶段结果及截止记录可查。缺渠道和履行来源时[截止结果保持未知](../../src/views/features/application/smart-bid/authoring/ui/entry/content-submission-script-host.ts#L311)。 |
+| 15 | 7 | 登记和复验各有回查与派发。原检查覆盖、登记准备和复验准备三项待任务来源。 |
+| 16–18 | 1、3、6 | 目录、指南和派发分别装配。[本次派发记录](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L45)不能证明独立重开后的原试次，须由执行方补原结果查询。 |
+| 19 | 6 | 指针与原结果可查，四项启停准备和提交仍需真实决定，见第 690 批。 |
+
+按模型源码逐个核对生成清单、分片源路径、类名、方法参数引用和返回定义，47 类、01–61 各一次。该检查仅证明声明可定位。业务定义 BP 6、H 16、AI 41、D 45、K 6、LC 18、OP 51、P 11、S 7 共 201 项，另有 14 项页面和 4 项编译验收。七组合同与逐变体实服取证仍待各原责任方，不能以本地测试或编号完整代签。
+
 第 690 批（03-05-05-03-07，配置启停）。[页 17](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L156)供目录与指南读取，[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L169)另由本次实例装配执行者。[页 19](../../src/views/features/application/smart-bid/configuration/configuration-release-script-host.ts#L152)固定原决定、授权依据、版本与摘要，启用还核候选审核凭据和原指针，停用还核生效时点和范围。[版本查询中换决定或候选](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L280)时零提交。[已发后依据改变](../../tests/app/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision.test.ts#L369)不把迟回结果交给新上下文，不重发，须按原请求回查。
 
 [实际入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L68)已绑定项目范围和提交函数，候选、停用决定及停用影响的读取仍缺正式注入。[发布测试](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L887)由夹具补齐决定。待配置服务提供正式来源、版本和权限回读，按原键确认启停、独立重开核指针，并检查页 18 新试次和原试次各自的版本与返回。目录、模拟执行及配置实际采用分别验收。

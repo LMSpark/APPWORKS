@@ -26,7 +26,7 @@ import type { BlueprintWorkspaceDataView } from '@/platform-adapters/project/blu
 import type { DataView } from '@spark-appworks/spark-data'
 import * as ProjectBlueprintDomain from '@spark-appworks/spark-project-model'
 import type { StatusMessage } from './dev-state-shared'
-
+import {sha256} from '@/platform-adapters/sha256-shared'
 /**
  * 蓝图宿主为策划与页面编辑注入的工作区、运行状态、审批桥和正式文件操作。
  * 当前编辑器和节点代次共同限定一次调用，异步结果不能借用后续会话的租约。
@@ -252,7 +252,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (options.activePageId.value !== pageId || options.nodeSelectionRevision.value !== selectionRevision
         || workspace.project.getActivePage() !== page) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑目标或工作区已切换')
     }
-
     const assertAiTarget = () => {
       if (runEnded) throw new Error('PAGE_TOOL_FILE_VIEW_STALE: 本轮编辑已结束')
       assertWorkspace()
@@ -276,9 +275,9 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       const {summary, effectiveDescription} = resolvePageDesignPlanningContext(workspace.project, pageId)
       const origin = capturePagePlanningSource(workspace.project, summary.nodeId)
       const planSource = readPlanSource?.(summary.nodeId)
-      const main = workspace.project.findNodeById(summary.nodeId)?.toNodeData().dataSpace?.scenarioId
-      const scenarioCall = readConfigPageScenarioCall(summary.path, main)
-      const planningText = [describePageScope({projectId: workspace.project.projectId, pageId, main, call: scenarioCall}), planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
+      const nodeData = workspace.project.findNodeById(summary.nodeId)?.toNodeData()
+      const scenarioCall = readConfigPageScenarioCall(summary.path, nodeData?.dataSpace?.scenarioId)
+      const evidence = {projectId: workspace.project.projectId, pageId, nodeData, call: scenarioCall}
       const scenes = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
       const unavailable = new Map<string, unknown>()
       const captureScene = (id: string) => {
@@ -295,7 +294,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         // 声明但未使用的附加场景不阻塞静态规则。实际引用时保留读取失败的原因。
         try { captureScene(id) } catch (cause) { unavailable.set(id, cause) }
       }
-      await nextTick()
+      const [address] = await Promise.all([sha256(summary.path), nextTick()])
+      const planningText = [describePageScope(evidence, address), planSource, origin.reviewSource, effectiveDescription].filter(Boolean).join('\n\n')
       assertAiTarget()
       options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
       const files = await hydrateActivePageToolFromDataViews(pageId, assertAiTarget)
@@ -776,13 +776,30 @@ function describePlanningOrigin(source: string, input: ProjectPlanningAiRunResul
 type PageScopeEvidence = {
   projectId: string
   pageId: string
-  main: string | undefined
+  nodeData: ProjectBlueprintDomain.ProjectBlueprintTreeNodeData | undefined
   call: ReturnType<typeof readConfigPageScenarioCall>
 }
 
-function describePageScope({projectId, pageId, main, call}: PageScopeEvidence) {
+function describePageScope({projectId, pageId, nodeData, call}: PageScopeEvidence, address: string) {
+  const main = nodeData?.dataSpace?.scenarioId
+  const navigation = nodeData?.navigation
+  const task = navigation?.publishInMenu ? '菜单候选' : '隐藏任务'
   const scope = call.scenarioIds.length
     ? `主场景 ${main ?? '未声明'} · 附加场景 ${call.additionalIds.join('、') || '无'}（声明范围不代表数据授权）`
     : '静态页面，未声明数据场景'
-  return `应用 ${projectId} · 页面工具 ${pageId}\n${scope}`
+  const inputs = Object.entries(call.scenarioInputs ?? {}).map(([id, values]) => {
+    const fields = Object.entries(values).map(([key, value]) => `${key}=${describeInput(value)}`)
+    return `${id} · ${fields.join('，') || '空参数对象'}`
+  })
+  return [`应用 ${projectId} · 页面工具 ${pageId}`, `${task} · 打开方式 ${navigation?.openMode ?? '未声明'}`, scope,
+    call.scenarioInputs === undefined ? '未声明场景参数' : `场景参数概况（隐藏正文） ${inputs.join('；') || '空对象'}`,
+    `节点调用 SHA-256 ${address}`].join('\n')
+}
+
+/** 区分显式空值和缺参，不复制文本、非零数值或嵌套业务数据。 */
+function describeInput(value: unknown): string {
+  if (value === null || typeof value === 'boolean' || value === 0) return String(value)
+  if (typeof value === 'string') return value ? '文本' : '空字符串'
+  if (typeof value === 'number') return '数值'
+  return Array.isArray(value) ? '数组' : '对象'
 }

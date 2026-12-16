@@ -20,7 +20,8 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', async () => (await i
 beforeEach(resetDevStatePageFileFixture)
 
 it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unavailable'])('生成期间按原场景复核工单规则 %s', async mode => {
-  const entry = node('demo-node', 'Demo', 'cfg:demo?additionalScenarioIds=OTHER', 'APP-A', '工单页面')
+  const entry = node('demo-node', 'Demo', reviewTarget(mode), 'APP-A', '工单页面')
+  if (mode === 'stable' && entry.navigation) entry.navigation = {...entry.navigation, publishInMenu:false, openMode:'modal'}
   entry.source = { implGate: 'open', upstreamContractsSatisfied: true, planningAttachmentRef: 'orders-v1.docx' }
   const root = { ...blueprintRoot([entry], 'APP-A'), source: { planningAttachmentRef: 'project-v2.docx' } }
   mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A', root).dataSet)
@@ -55,7 +56,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unav
       expect(page.getFileText('rule.json')).toBe('[]')
       if (['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
-        expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
+        await expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
         state.pageAiReview.value[0]!.decide('accept')
         expect(page.getFileText('rule.json')).toBe(text)
       } else {
@@ -418,7 +419,7 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
   } finally { scope.stop() }
 })
 
-function expectPlanningEvidence(text: string, mode: string) {
+async function expectPlanningEvidence(text: string, mode: string) {
   for (const id of ['plan-request', 'plan-candidate', 'plan-definition', '原工单需求', 'initial-project.docx']) {
     expect(text.includes(id)).toBe(mode === 'stable' || mode === 'freshNode')
   }
@@ -431,6 +432,10 @@ function expectPlanningEvidence(text: string, mode: string) {
   expect(text).toContain('主场景 未声明 · 附加场景 OTHER')
   expect(text).toContain('工单页面')
   expect(text).toContain('项目需求')
+  expect(text).toContain(`节点调用 SHA-256 ${await sha256(reviewTarget(mode))}`)
+  expect(text).toContain(mode === 'stable' ? '隐藏任务 · 打开方式 modal' : '菜单候选')
+  expect(text).toContain(mode === 'stable' ? 'OTHER · limit=0，editable=false，title=空字符串，owner=null，note=文本' : '未声明场景参数')
+  expect(text).not.toContain('内部工单内容')
   expect(text).toContain('project-v2.docx')
   expect(text).toContain('orders-v1.docx')
   expect(text).toContain('附件正文版本未核验')
@@ -474,4 +479,10 @@ async function preparePlanningReview(state: ReturnType<typeof useDevState>, mode
       state.closeProjectPlanningDocumentImportDialog()
     } else expect(feedback?.type, feedback?.text).toBe('success')
   } finally { run.mockRestore() }
+}
+
+function reviewTarget(mode: string) {
+  const base = 'cfg:demo?additionalScenarioIds=OTHER'
+  const inputs = {OTHER:{limit:0,editable:false,title:'',owner:null,note:'内部工单内容'}}
+  return mode === 'stable' ? `${base}&scenarioInputs=${encodeURIComponent(JSON.stringify(inputs))}` : base
 }

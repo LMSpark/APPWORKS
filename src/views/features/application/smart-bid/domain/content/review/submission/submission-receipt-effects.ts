@@ -4,7 +4,7 @@
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import type {pairOriginalChannelReceipt} from './channel-receipt-pairing'
-import {reconcileSubmissionDeadline} from '../submission-reconciliation'
+import {reconcileSubmissionDeadline,parseSubmissionReconciliationTime as time} from '../submission-reconciliation'
 
 type Receipt=ReturnType<typeof pairOriginalChannelReceipt>
 type DeadlineInput=Parameters<typeof reconcileSubmissionDeadline>[0]
@@ -12,11 +12,6 @@ type Effect=DeadlineInput['effects'][number]
 type Decision=Omit<Effect,'knownAt'|'kind'>&Readonly<{
  knownAt:string;ruleRef:string;assertCurrent:()=>void
 }>&(Readonly<{kind:'RECEIVED'|'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)
-const time=(value:string)=>{
- const instant=Date.parse(value)
- if(!Number.isFinite(instant)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('SUBMISSION_RECONCILIATION_TIME')
- return instant
-}
 
 /** 回执配对与效力判定同时具备后入账，补证按实际获知时点重核。 */
 export function reconcileSubmissionReceiptEffects(input:Omit<DeadlineInput,'effects'>,source:Readonly<{
@@ -34,7 +29,7 @@ export function reconcileSubmissionReceiptEffects(input:Omit<DeadlineInput,'effe
  const adjudicated=decisions.map(decision=>{
   const receipt=byEvent.get(decision.eventRef)
   const kind=decision.kind==='WITHDRAWN'?'WITHDRAWAL_CONFIRMED':'RECEIVED'
-  if(receipt?.state!=='PAIRED'||receipt.kind!==kind||
+  if(!['RECEIVED','WITHDRAWN','REPLACED'].includes(decision.kind)||receipt?.state!=='PAIRED'||receipt.kind!==kind||
    (decision.kind==='WITHDRAWN'?receipt.withdrawalTargetRef:receipt.attemptRef)!==decision.attemptRef||
    !identity(decision.ruleRef))throw Error(error)
   const earliest=receipt.sources[0]

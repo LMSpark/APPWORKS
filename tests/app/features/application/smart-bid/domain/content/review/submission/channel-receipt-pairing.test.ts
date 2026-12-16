@@ -56,3 +56,27 @@ it('keeps an ambiguous receipt pending and retains sources when exact evidence p
  expect(()=>reconcileSubmissionReceiptEffects({...deadline,knownAt:withdrawAt},{...withdrawalSource,receipts:[matched,wrongTarget]}))
   .toThrow('SUBMISSION_RECEIPT_EFFECT_SCOPE')
 })
+
+it('rejects calendar rollover and unrecognized effects before applying a receipt',()=>{
+ const scope={projectId:'P',lotId:'L',subjectId:'ORG',channelId:'PORTAL'}
+ const valid='2026-12-01T00:00:00+08:00',invalid='2026-11-31T00:00:00+08:00'
+ const event={...scope,kind:'RECEIVED' as const,eventRef:'EVENT',sourceRef:'S',operationRef:'OP',objectRef:'PKG',
+  eventAt:'2026-11-30T16:00:00Z',knownAt:valid}
+ const attempts=[{...scope,attemptRef:'A',operationRef:'OP',objectRef:'PKG'}]
+ const receipt=pairOriginalChannelReceipt(scope,[event],attempts)
+ const assertCurrent=()=>{}
+ const input={cutoffAt:valid,knownAt:valid,obligationIds:['O']}
+ const decision={kind:'RECEIVED' as const,eventRef:'EVENT',attemptRef:'A',obligationId:'O',
+  effectiveAt:valid,knownAt:valid,ruleRef:'RULE',assertCurrent}
+ const source={scope,receipts:[receipt],decisions:[decision],assertCurrent}
+ expect(reconcileSubmissionReceiptEffects(input,source).items[0]?.state).toBe('EFFECTIVE_ATTEMPT')
+ for(const key of ['eventAt','knownAt']){
+  expect.soft(()=>pairOriginalChannelReceipt(scope,[{...event,[key]:invalid}],attempts)).toThrow('CHANNEL_RECEIPT_TIME')
+ }
+ for(const key of ['effectiveAt','knownAt']){
+  expect.soft(()=>reconcileSubmissionReceiptEffects(input,{...source,decisions:[{...decision,[key]:invalid}]}))
+   .toThrow('SUBMISSION_RECONCILIATION_TIME')
+ }
+ const malformed=Object.assign({},decision,{kind:'UNRECOGNIZED'})
+ expect.soft(()=>reconcileSubmissionReceiptEffects(input,{...source,decisions:[malformed]})).toThrow('SUBMISSION_RECEIPT_EFFECT_SCOPE')
+})

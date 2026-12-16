@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission/submission-opening-disposition
  * 职责：第54项按可识别原包分别展示开启和准入的正式处置。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 type ObjectScope=Readonly<{projectId:string;lotId:string;roundId:string;attemptRef:string;objectRef:string}>
@@ -13,11 +14,7 @@ const stageStates={
  OPENING:['OPENED','OPEN_FAILED'],
  ADMISSIBILITY:['ADMITTED','EXCLUDED'],
 } satisfies Record<Disposition['stage'],readonly string[]>
-const time=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('SUBMISSION_DISPOSITION_TIME')
- return parsed
-}
+const time=(value:string)=>parseDecisionTime(value,'SUBMISSION_DISPOSITION_TIME')
 
 /** 各阶段独立核证，相反记录交原出具方确认，不按到达时间覆盖。 */
 export function projectSubmissionOpeningDisposition(scope:ObjectScope,source:Readonly<{

@@ -3,6 +3,7 @@
  * 职责：按动作54指定截止与获知时点，逐项归并已经核定效力的渠道事件。
  * 边界：事件的生效条件由原规则和渠道证据核定；本函数不认定开启、准入或审批值相符。
  */
+import {parseDecisionTime} from '../decision-time'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 
 type Effect=Readonly<{
@@ -10,9 +11,7 @@ type Effect=Readonly<{
 }> & (Readonly<{kind:'RECEIVED'}>|Readonly<{kind:'WITHDRAWN'}>|Readonly<{kind:'REPLACED';priorAttemptRef:string}>)
 /** 截止、获知和生效时点必须带时区，避免按浏览器本地时间解释。 */
 export function parseSubmissionReconciliationTime(value:string):number{
- const result=Date.parse(value)
- if(!Number.isFinite(result)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('SUBMISSION_RECONCILIATION_TIME')
- return result
+ return parseDecisionTime(value,'SUBMISSION_RECONCILIATION_TIME')
 }
 
 function sameEffect(left:Effect,right:Effect):boolean{
@@ -30,10 +29,12 @@ export function reconcileSubmissionDeadline(input:Readonly<{
  const seen=new Set<string>(),byObligation=new Map<string,Array<{event:Effect;effective:number}>>()
  for(const event of input.effects){
   const {eventRef,obligationId,attemptRef}=event,key=JSON.stringify([obligationId,eventRef])
-  if(!obligations.has(obligationId)||!identity(eventRef)||!identity(attemptRef)||seen.has(key))throw Error('SUBMISSION_RECONCILIATION_SCOPE')
+  if(!['RECEIVED','WITHDRAWN','REPLACED'].includes(event.kind)||
+   !obligations.has(obligationId)||!identity(eventRef)||!identity(attemptRef)||seen.has(key))throw Error('SUBMISSION_RECONCILIATION_SCOPE')
   seen.add(key)
   const effective=parseSubmissionReconciliationTime(event.effectiveAt)
-  if(effective>cutoff||parseSubmissionReconciliationTime(event.knownAt)>known)continue
+  const acquired=parseSubmissionReconciliationTime(event.knownAt)
+  if(effective>cutoff||acquired>known)continue
   const list=byObligation.get(obligationId)??[]
   list.push({event,effective});byObligation.set(obligationId,list)
  }

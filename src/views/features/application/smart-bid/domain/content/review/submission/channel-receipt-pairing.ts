@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing
  * 职责：第53项将接收方回执配回原办理，保留原事件与各取得来源。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 
 type Scope=Readonly<{projectId:string;lotId:string;subjectId:string;channelId:string}>
@@ -10,11 +11,7 @@ type Receipt=Scope&Readonly<{
  eventAt:string;knownAt:string;operationRef:string|null;objectRef:string|null
 }>
 type Candidate=Scope&Readonly<{attemptRef:string;operationRef:string|null;objectRef:string|null;withdrawalTargetRef?:string}>
-const time=(value:string)=>{
- const instant=Date.parse(value)
- if(!Number.isFinite(instant)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('CHANNEL_RECEIPT_TIME')
- return instant
-}
+const time=(value:string)=>parseDecisionTime(value,'CHANNEL_RECEIPT_TIME')
 
 /** 候选由原渠道记录提供；项目、主体或相同报价不足以配批。 */
 export function pairOriginalChannelReceipt(scope:Scope,receiptReads:readonly Receipt[],attempts:readonly Candidate[]){

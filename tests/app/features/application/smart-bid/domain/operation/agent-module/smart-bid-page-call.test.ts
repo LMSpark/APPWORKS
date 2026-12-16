@@ -649,11 +649,11 @@ it('does not give a different published tool the Page14 deadline host by title',
  }})).toBeUndefined()
 })
 
-it.each(['exact','wrong-project','invalid-time','cached-view','same-key-successor'] as const)('checks the published Page14 original deadline for %s',async outcome=>{
+it.each(['exact','wrong-project','invalid-time','invalid-day','cached-view','same-key-successor'] as const)('checks the published Page14 original deadline for %s',async outcome=>{
   const scenarioId='DEADLINE_SPACE',pageId='smart-bid-authoring-page14',projectId='PROJECT',deadlineRef='DEADLINE'
   const time='2026-11-18T10:00:00+08:00'
   const row={id:deadlineRef,projectId:outcome==='wrong-project'?'OTHER':projectId,lotId:'LOT',roundId:'ROUND',
-   stageId:'STAGE',subjectId:'ENT',channelId:'PORTAL',cutoffAt:time,
+   stageId:'STAGE',subjectId:'ENT',channelId:'PORTAL',cutoffAt:outcome==='invalid-day'?'2026-11-31T10:00:00+08:00':time,
    knownAt:outcome==='invalid-time'?'2026-11-18T10:00:00':time,obligationIds:['O']}
   const named=contentSubmissionScenarioViews({SubmissionAttempt:'id',ChannelReceipt:'id',SubmissionReconciliation:'id',TenderOutcome:'id'})
   const dataSet=DataSet.fromJson({scenarioId,tables:{SubmissionReconciliation:{
@@ -748,13 +748,14 @@ it.each(['exact','wrong-project','invalid-time','cached-view','same-key-successo
      const code={
       'wrong-project':'SUBMISSION_DEADLINE_READ_SCOPE',
       'invalid-time':'SUBMISSION_RECONCILIATION_TIME',
+      'invalid-day':'SUBMISSION_RECONCILIATION_TIME',
       'cached-view':'SUBMISSION_DEADLINE_VIEW_REQUIRED',
      }[outcome]
      expect(error).toHaveBeenCalledExactlyOnceWith(expect.stringContaining(code))
     }
    }finally{wrapper.unmount();config.global.stubs=previous}
    if(outcome!=='cached-view')expect(view.queryContext).toMatchObject({projectId,deadlineRef})
-   const expectedReads={'cached-view':0,'same-key-successor':3,exact:1,'wrong-project':1,'invalid-time':1}
+   const expectedReads={'cached-view':0,'same-key-successor':3,exact:1,'wrong-project':1,'invalid-time':1,'invalid-day':1}
    expect(read).toHaveBeenCalledTimes(expectedReads[outcome])
    expect(save).not.toHaveBeenCalled()
   }finally{runtime.dispose()}

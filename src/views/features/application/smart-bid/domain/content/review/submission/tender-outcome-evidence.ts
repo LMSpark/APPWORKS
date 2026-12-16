@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/review/submission/tender-outcome-evidence
  * 职责：第58项按主体和轮次固定可证的正式阶段结果，保留更正前的原记录。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import type {projectTenderFollowupNotices} from '../../references/followup/tender-followup-notice'
 
@@ -11,11 +12,7 @@ type Event=Omit<Scope,'subjectId'>&Readonly<{
  eventRef:string;issuerRef:string;documentVersionId:string;eventAt:string;knownAt:string
  supersedesRef:string|null;assertCurrent:()=>void
 }>&(Readonly<{subjectId:string;kind:SubjectOutcome}>|Readonly<{subjectId:null;kind:'ROUND_TERMINATED'}>)
-const time=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('TENDER_OUTCOME_TIME')
- return parsed
-}
+const time=(value:string)=>parseDecisionTime(value,'TENDER_OUTCOME_TIME')
 
 /** 仅按正式原件确定结果，公告日期或总价不用于反推递交事实。 */
 export function projectTenderOutcome(scope:Scope,source:Readonly<{

@@ -7,6 +7,8 @@ it('keeps opening and admissibility independent and binds each to the original o
  const assertCurrent=()=>{}
  const opening={...scope,issuerRef:'RECEIVER',eventRef:'OPEN',stage:'OPENING' as const,state:'OPENED' as const,
   eventAt:at('10'),knownAt:at('11'),assertCurrent}
+ expect(()=>projectSubmissionOpeningDisposition(scope,{knownAt:'2026-11-31T12:00:00+08:00',records:[opening],assertCurrent}))
+  .toThrow('SUBMISSION_DISPOSITION_TIME')
  const excluded={...opening,eventRef:'REJECT',stage:'ADMISSIBILITY' as const,state:'EXCLUDED' as const,knownAt:at('13')}
  expect(projectSubmissionOpeningDisposition(scope,{knownAt:at('11'),records:[opening,excluded],assertCurrent}))
   .toMatchObject({opening:{state:'OPENED'},admissibility:{state:'PENDING'}})

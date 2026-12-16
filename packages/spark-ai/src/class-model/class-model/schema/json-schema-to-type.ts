@@ -18,40 +18,27 @@ export function jsonSchemaToTypeText(schema: JsonSchema | undefined): string {
   const title = schema['title']
   if (typeof title === 'string' && title.length > 0) return title
 
-  const ref = schema['$ref']
-  if (typeof ref === 'string') return refName(ref)
-
-  if (Object.hasOwn(schema, 'const')) return JSON.stringify(schema['const'])
-
-  const enumValues = schema['enum']
-  if (Array.isArray(enumValues) && enumValues.length > 0) {
-    return enumValues.map(value => JSON.stringify(value)).join(' | ')
+  // 同级的引用、对象成员和组合关键字同时生效。只显示引用名，避免递归展开。
+  const clauses: string[] = []
+  if (typeof schema.$ref === 'string') clauses.push(refName(schema.$ref))
+  if (Object.hasOwn(schema, 'const')) clauses.push(JSON.stringify(schema.const))
+  if (schema.enum?.length) clauses.push(schema.enum.map(value => JSON.stringify(value)).join(' | '))
+  for (const item of schema.allOf ?? []) clauses.push(jsonSchemaToTypeText(item))
+  for (const alternatives of [schema.anyOf, schema.oneOf]) {
+    if (alternatives?.length) clauses.push(unique(alternatives.map(jsonSchemaToTypeText)).join(' | '))
   }
-
-  const anyOf = schema['anyOf']
-  if (Array.isArray(anyOf) && anyOf.length > 0) {
-    return unique(anyOf.map(item => jsonSchemaToTypeText(readJsonSchema(item)))).join(' | ')
+  if (clauses.length > 0) {
+    if (isRecord(schema.properties)) clauses.push(objectTypeText(schema))
+    const parts = unique(clauses)
+    return parts.map(text => parts.length > 1 && text.includes(' | ') ? `(${text})` : text).join(' & ')
   }
-
-  const oneOf = schema['oneOf']
-  if (Array.isArray(oneOf) && oneOf.length > 0) {
-    return unique(oneOf.map(item => jsonSchemaToTypeText(readJsonSchema(item)))).join(' | ')
-  }
-
-  const allOf = schema['allOf']
-  if (Array.isArray(allOf) && allOf.length > 0) {
-    return unique(allOf.map(item => {
-      const text = jsonSchemaToTypeText(readJsonSchema(item))
-      return text.includes(' | ') ? `(${text})` : text
-    })).join(' & ')
-  }
-
   const type = schema['type']
   if (Array.isArray(type)) return type.map(schemaTypeToText).join(' | ')
   if (typeof type === 'string') {
     if (type === 'array') {
       const items = schema['items']
-      return `${jsonSchemaToTypeText(items)}[]`
+      const element = jsonSchemaToTypeText(items)
+      return element.includes(' | ') || element.includes(' & ') ? `(${element})[]` : `${element}[]`
     }
     if (type === 'object') return objectTypeText(schema)
     return schemaTypeToText(type)

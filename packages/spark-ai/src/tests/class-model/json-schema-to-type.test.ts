@@ -17,6 +17,16 @@ describe('JSON Schema guide type text', () => {
       .toBe('Record<string, Value>')
   })
 
+  it('retains recursive references and all simultaneous constraints on array elements', () => {
+    const order = {$ref:'#/$defs/WorkOrder'}
+    const scope = {$ref:'#/$defs/Scope'}
+    const state = {oneOf:[{$ref:"#/$defs/Open"},{$ref:"#/$defs/Assigned"}]}
+    expect(jsonSchemaToTypeText({type:'array', items:{...order, allOf:[scope], ...state}}))
+      .toBe('(WorkOrder & Scope & (Open | Assigned))[]')
+    expect(jsonSchemaToTypeText({type:'array', items:{anyOf:[order, scope]}})).toBe('(WorkOrder | Scope)[]')
+    expect(jsonSchemaToTypeText({type:'array', items:order})).toBe('WorkOrder[]')
+  })
+
   it('keeps intersected member constraints grouped around a union', () => {
     expect(jsonSchemaToTypeText({allOf: [{type: 'string'}, {anyOf: [{const: 'a'}, {const: 'b'}]}]}))
       .toBe('string & ("a" | "b")')

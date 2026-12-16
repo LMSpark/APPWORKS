@@ -85,6 +85,8 @@ describe('ClassModel in-memory declaration graph', () => {
       'export type Toolbar = {',
       '  /** Current DataView member. */',
       '  dataMember?: DataMember;',
+      '  /** Members to display. */',
+      '  visible?: DataMember[];',
       '  /** Gap in pixels or CSS length.\n   * @default 8\n   */',
       '  gap?: number | string;',
       '}',
@@ -101,6 +103,8 @@ describe('ClassModel in-memory declaration graph', () => {
     expect(guide).toContain('string | number')
     await expect(provider.attributeGuide({kind: 'Toolbar', attributeName: 'dataMember'})).resolves.toContain('"value"')
     await expect(provider.modelGuide({kind: 'Toolbar'})).resolves.toContain('@default 8')
+    await expect(provider.attributeGuide({kind:'Toolbar',attributeName:'visible'})).resolves.toContain('("value" | "rows")[]')
+    await expect(provider.modelGuide({kind:'Toolbar'})).resolves.toContain('("value" | "rows")[]')
   })
   it('preserves callback alternatives and rest arguments when loading the method guide by URL', async () => {
     const setup = fixture()

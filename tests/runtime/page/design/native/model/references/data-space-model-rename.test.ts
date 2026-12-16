@@ -1021,3 +1021,23 @@ it.each(['remove','rename'])('blocks %s when a popover still consumes an unmigra
     expect(t.saves).toEqual([])
   } finally {session.dispose()}
 })
+
+it.each(['ProjectToolCatalog','ProjectToolFile'])('rejects incomplete %s before removing or renaming a model', async name => {
+  const t = toolFixture()
+  for (const id of t.pages) t.files.set(`${id}/rule.json`,JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared'}}))
+  const session = await t.f.open('A')
+  const original = DataView.prototype.loadFromServer
+  const reads = vi.spyOn(DataView.prototype,'loadFromServer').mockImplementation(async function(this: DataView, options) {
+    const result = await original.call(this, options)
+    if (this.tableName === name) vi.spyOn(this,'nextPageAvailable','get').mockReturnValue(true)
+    return result
+  })
+  try {
+    await expect(session.removeModelBinding({tableName:'OrdersAlias',modelId:'M1',modelName:'Orders',expectedText:session.viewState!.text})).rejects.toThrow('工具资源未完整读取')
+    const operation = session.getModelRename('M1')
+    operation.input.updateEditingValue('rename','name','SalesOrders')
+    await expect(operation.preview()).rejects.toThrow('工具资源未完整读取')
+    expect(writes(t.f)).toHaveLength(0)
+    expect(t.saves).toEqual([])
+  } finally {reads.mockRestore(); session.dispose()}
+})

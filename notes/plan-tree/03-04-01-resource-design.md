@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L113)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1025)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
+
 2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L214)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
 
 2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L493)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。

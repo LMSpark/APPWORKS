@@ -110,7 +110,7 @@ export class LowcodeDataSpaceModelRenameTools {
     try {
       view.configure({queryContext: context, commitMode: 'staged', filterExpression: {logic: 'and', filters: []}, fieldProjection: [], queryConfig: {allPages: true, maxRows: 50000}})
       const loaded = await view.loadFromServer({singleFlight: false}); this.assertLive()
-      if (!loaded.success || view.total !== view.rows.length) throw new Error(loaded.message ?? '工具资源未完整读取')
+      if (!loaded.success || view.nextPageAvailable === true || view.total !== view.rows.length) throw new Error(loaded.message ?? '工具资源未完整读取')
       for (const row of view.rows) for (const field of Object.keys(row).filter(key => key !== '_pk')) {
         if (view.fieldAccess(row, field).read !== 'visible') throw new Error('工具依赖字段不可读')
       }

@@ -33,10 +33,14 @@
 | --- | --- | --- | --- | --- |
 | [01-01-03-02-01](#01-01-03-02-01) 公共与企业入口 | 可解析应用路径，系统菜单按登记构造。[application-scope.ts 21](../../src/platform-adapters/application-access/application-scope.ts#L21)、[system-navigation.ts 37](../../src/platform-adapters/application-access/system-navigation.ts#L37) | 核定合同 | 无应用目录的本人正式入口合同未由菜单证明 | 核匿名入口、企业目录和指定租户管理入口，目录请求不伪造应用身份 |
 | [01-01-03-02-02](#01-01-03-02-02) 投影应用导航 | 读取授权并按节点键匹配蓝图记录。[blueprint-navigation-authorization.ts 85](../../src/platform-adapters/application-access/blueprint-navigation-authorization.ts#L85)、[lowcode-navigation.ts 458](../../src/platform-adapters/application-access/lowcode-navigation.ts#L458) | 验证复用 | 隐藏节点和跨应用同名入口须联验 | 保留设计节点，按当前人交集生成导航，分别核隐藏与撤权 |
-| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和页面准备路径。[project-navigation-guard.ts 238](../../src/services/project/navigation/project-navigation-guard.ts#L238)、[page-runtime-pool.ts 300](../../packages/spark-app/src/router/page-runtime-pool.ts#L300) | 验证复用 | 菜单点击、弹窗、嵌入和收藏地址均需同域复核 | 以同一未获准节点从四种入口尝试进入，核未建立业务调用 |
+| [01-01-03-02-03](#01-01-03-02-03) 核验直达 | 有导航守卫和配置首页准备路径。[project-navigation-guard.ts 238](../../src/services/project/navigation/project-navigation-guard.ts#L238)、[page-runtime-pool.ts 300](../../packages/spark-app/src/router/page-runtime-pool.ts#L300) | 核定合同 | 菜单与收藏核当前节点。非导航弹窗和嵌入缺发起入口与正式引用的适用结果 | 服务合同包定义引用适用条件，平台适配读取正式结果，宿主注入应用壳后交页面独立装配。分验四种入口 |
 | [01-01-03-02-04](#01-01-03-02-04) 刷新与退出 | 守卫捕获认证有效性，运行池可销毁旧实例。[project-navigation-guard.ts 238](../../src/services/project/navigation/project-navigation-guard.ts#L238)、[page-runtime-pool.ts 819](../../packages/spark-app/src/router/page-runtime-pool.ts#L819) | 验证复用 | 退出、切企与旧授权迟到需要同组复测 | 切换主体后再返回旧结果，检查旧菜单、路由和实例均未重现 |
 
 ## 验收标准
+
+2026-12-16 第 731 批（01-01-03-02-03，部分已验，非导航入口 blocked）。[蓝图读写](../../packages/spark-project-model/src/io/project-blueprint-record-codec.ts#L65)支持 modal 和 embedded，但[菜单装配](../../src/platform-adapters/application-access/lowcode-navigation.ts#L352)到[运行导航项](../../packages/spark-app/src/navigation/runtime-navigation.ts#L33)未传递 openMode。[发布文件读取期间撤权](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L840)后不交付文件。[流程页专用嵌入](04-02-bindings.md#验收标准)仅证明该宿主，不覆盖通用弹窗或嵌入。配置首页预装也不能证明收藏地址已实际打开。
+
+按[入口合同](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md)恢复时，由平台服务方给出当前人、企业、应用绑定下发起节点与目标页面正式引用、允许的调用方式、版本及失效结果的合同和脱敏样本。宿主按当前调用重核，不能由打开方式推导许可，也不能用菜单隐藏判定内部引用失效。缺结果时不建立目标业务调用。
 
 2026-12-16 第 730 批（01-01-03-02-02，本地反向审核）。[同名工单任务](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L42)在同一路由器依次装配获准、撤权和恢复三次投影。当前应用同组只出现获准节点，隐藏、同名未获准、跨应用同键和外应用独有节点均不能增加入口。撤权后原任务路由消失，首页转到仍获准的 READY；恢复后 ORDER 重新成为首页且只有一条对应路由。授权结果使用夹具，未证明实服授权变更。
 
@@ -62,7 +66,7 @@
 
 2026-12-13 第七十三批（1 批）正式导航读取须区分缺失菜单集合与正常空集合。关系中的流程状态保留数值零，空白和非数值类型不得伪造有效状态。[导航响应反例](../../tests/runtime/auth-nav/navigation/navigation-authorization-wire.test.ts#L36)分别核顶部、左侧显式空数组与两者均缺失，实服空菜单格式待复核。
 
-从导航、收藏地址和弹窗分别访问同一节点，撤权后重试，并让前一会话的入口结果迟到。
+向 [页面绑定与动作](04-02-bindings.md#w-14) 交付 [导航和两类页面](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-10) 证据。同一任务先用菜单和收藏地址核本人节点，再用弹窗和嵌入核发起入口及原引用。分别撤销菜单入口、内部引用，未撤销的一侧按自身条件重核。四路均失效时均无目标业务请求，旧会话迟到不得恢复。恢复后分别记录配置页和 Vue 页的正式来源、版本、新实例和按原引用重查结果。
 
 ## 异常与恢复
 

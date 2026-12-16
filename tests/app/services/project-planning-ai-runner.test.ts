@@ -977,3 +977,54 @@ it.each(['completed','aborted','rejected','thrown'])('closes planning tool and r
     expect(editor.project.revision).toBe(revision)
   } finally { approve(); editor.dispose() }
 })
+
+it.each(['foreign','arguments','instance','tool','cancel','late','stable'])('isolates parallel planning approvals and results on %s', async mode => {
+  const first = createEditor('APP-A'), second = createEditor('APP-B')
+  const trace = createTraceSink(), events = {onToolCall:vi.fn()}, onAbort = vi.fn()
+  const input = {moduleId:'projectPlanning',moduleInstanceId:'APP-A',instanceId:'a',toolName:'model_query',args:{node:{id:'orders'}}}
+  let release = () => {}
+  const wait = new Promise<void>(resolve => {release = resolve})
+  const approve = vi.fn<AiRunBeforeFunctionCall>(async () => {await wait; return {status:'allow'}})
+  let original: Parameters<AiRunAdapterState['run']>[0] | undefined
+  let pending: ReturnType<AiRunBeforeFunctionCall> | undefined
+  const adapter: AiRunAdapterState = {
+    isRunning:() => false, abort:vi.fn(), snapshot:emptyAiRunSnapshot, subscribe:() => () => {},
+    run:async command => {
+      original = command
+      pending = command.beforeFunctionCall?.(mode === 'foreign' ? {...input,moduleInstanceId:'APP-B'} : input)
+      if (mode !== 'late') await pending
+      return 'completed'
+    },
+  }
+  try {
+    const run = runProjectPlanningAiSession({editor:first,adapter,trace,events,onAbort,beforeFunctionCall:approve})
+    await vi.waitFor(() => expect(original).toBeDefined())
+    if (mode === 'late') await run
+    const other = await runProjectPlanningAiSession({editor:second,beforeFunctionCall:() => ({status:'allow'}),
+      adapter:{...adapter,run:async command => {
+        if (mode === 'arguments') input.args.node.id = 'dispatch'
+        if (mode === 'instance') input.instanceId = 'b'
+        if (mode === 'tool') input.toolName = 'model_script'
+        if (mode === 'cancel') original?.onAbort?.('cancel A')
+        if (mode === 'late' || mode === 'cancel') {
+          original?.trace?.appendToolCall(createToolCallRecord())
+          original?.trace?.reset()
+          original?.onAbort?.('late')
+        }
+        release()
+        const decision = await command.beforeFunctionCall?.({...input,moduleInstanceId:'APP-B',instanceId:'b'})
+        expect(decision?.status).toBe('allow')
+        command.trace?.appendToolCall(createToolCallRecord())
+        return 'completed'
+      }}})
+    if (mode === 'cancel') await expect(run).rejects.toThrow('已取消')
+    else await run
+    expect(other.sawToolCall).toBe(true)
+    expect((await pending)?.status).toBe(mode === 'stable' ? 'allow' : 'abort')
+    expect(approve).toHaveBeenCalledTimes(mode === 'foreign' ? 0 : 1)
+    if (mode === 'arguments') expect(approve.mock.calls[0]?.[0].args).toEqual({node:{id:'orders'}})
+    expect(events.onToolCall).not.toHaveBeenCalled()
+    expect(trace.reset).not.toHaveBeenCalled()
+    expect(onAbort).toHaveBeenCalledTimes(mode === 'cancel' ? 1 : 0)
+  } finally {release();first.dispose();second.dispose()}
+})

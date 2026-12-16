@@ -251,14 +251,14 @@ export async function runProjectPlanningAiSession(
     alias: PROJECT_PLANNING_MODULE_ID,
     runId: requestId,
     input: planningInput,
-    ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: command.beforeFunctionCall }),
+    ...(command.beforeFunctionCall === undefined ? {} : { beforeFunctionCall: session.approval(projectId, command.beforeFunctionCall) }),
     onAbort: reason => {
-      session.aborted = true
+      if (!session.cancel()) return
       command.onAbort?.(reason)
     },
     trace: createProjectPlanningTraceSink({
       trace: command.trace,
-      events: command.events,
+      session,
       onToolCall: (record) => {
         sawToolCall = true
         command.events?.onToolCall?.(record)
@@ -325,27 +325,27 @@ export async function runProjectPlanningAiSession(
 
 type CreateProjectPlanningTraceSinkOptions = Readonly<{
   trace: AiRunTraceSink | undefined
-  events: ProjectPlanningAiRunEvents | undefined
+  session: PlanningToolSession
   onToolCall(record: AiAgentToolCallRecord): void
 }>
 
 function createProjectPlanningTraceSink(
   options: CreateProjectPlanningTraceSinkOptions,
 ): AiRunTraceSink {
-  const trace = options.trace ?? noopTraceSink
+  const trace = () => options.session.active ? options.trace ?? noopTraceSink : noopTraceSink
   return {
-    appendUserMessage: (content) => trace.appendUserMessage(content),
-    appendEvent: (event) => trace.appendEvent(event),
-    appendDelta: (delta) => trace.appendDelta(delta),
-    appendReasoning: (reasoning) => trace.appendReasoning(reasoning),
+    appendUserMessage: (content) => trace().appendUserMessage(content),
+    appendEvent: (event) => trace().appendEvent(event),
+    appendDelta: (delta) => trace().appendDelta(delta),
+    appendReasoning: (reasoning) => trace().appendReasoning(reasoning),
     appendToolCall: (record) => {
-      trace.appendToolCall(record)
-      options.onToolCall(record)
+      if (options.session.active) trace().appendToolCall(record)
+      if (options.session.active) options.onToolCall(record)
     },
-    appendError: (message) => trace.appendError(message),
-    markAborted: (message) => trace.markAborted(message),
-    finish: () => trace.finish(),
-    reset: () => trace.reset(),
+    appendError: (message) => trace().appendError(message),
+    markAborted: (message) => { if (options.session.running) options.trace?.markAborted(message) },
+    finish: () => { if (options.session.running) options.trace?.finish() },
+    reset: () => trace().reset(),
   }
 }
 
@@ -451,7 +451,7 @@ function untilBlueprintChange(project: ProjectBlueprint, matches: NonNullable<Pr
 /** 仅适配器运行期间接收新工具和审批。已派发命令的确认仍按原批次独立办理。 */
 class PlanningToolSession {
   aborted = false
-  private running = false
+  running = false
   get active() { return this.running && !this.aborted }
 
   async run<T>(invoke: () => Promise<T>): Promise<T> {
@@ -463,6 +463,27 @@ class PlanningToolSession {
     return (phase, readback) => {
       if (!this.running && phase !== 'confirmed') throw Error('策划工具会话已结束')
       check(phase, readback)
+    }
+  }
+
+  cancel(): boolean {
+    if (!this.active) return false
+    this.aborted = true
+    return true
+  }
+
+  /** 审批者只读本次副本。等待期间换应用、实例、工具或参数均不能沿用原决定。 */
+  approval(projectId: string, approve: AiRunBeforeFunctionCall): AiRunBeforeFunctionCall {
+    return async call => {
+      const current = () => this.active && call.moduleId === PROJECT_PLANNING_MODULE_ID &&
+        call.moduleInstanceId === projectId && call.instanceId.trim().length > 0
+      if (!current()) return {status:'abort'}
+      const original = cloneFrozenPlanningValue(call)
+      const decision = await approve(original)
+      if (!current() ||
+        original.instanceId !== call.instanceId || original.toolName !== call.toolName ||
+        JSON.stringify(original.args) !== JSON.stringify(call.args)) return {status:'abort'}
+      return decision
     }
   }
 

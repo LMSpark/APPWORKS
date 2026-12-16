@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+第七百八十九批（03-02-03-02-11）。[工具审批](../../src/services/project-planning/project-planning-ai-runner.ts#L476)交付冻结副本，等待前后核会话、模块与应用，返回时比对原实例、工具和参数。取消只通知一次，结束后[工具结果和重置](../../src/services/project-planning/project-planning-ai-runner.ts#L342)不再传给外部记录。[并行策划](../../tests/app/services/project-planning-ai-runner.test.ts#L981)覆盖两个应用独立通过、跨应用误调、换实例、换工具、改嵌套参数、单侧取消和退出后迟回。仅验本地注入适配器，不证明服务端鉴权或跨设备调度。
+
 第七百八十八批（03-02-03-02-10）。[交付反馈](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L669)先核原应用和策划范围，带候选的保存结果再按[根节点](../../tests/app/services/project-planning-ai-runner.test.ts#L432)核对本次确认的蓝图。工作区重载时保留原保存结论，应用归属冲突时不宣称本应用已保存。[原窗口](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L463)保留请求和候选，阻止同窗再次启动，[开始按钮](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L127)同步禁用。新窗口仍须核验待处理的原提交。此项只核本地工作区，实服原次恢复待验。
 
 第七百八十七批（03-02-03-02-09）。[策划工具会话](../../src/services/project-planning/project-planning-ai-runner.ts#L452)仅在本次适配器运行期间接收新工具和人工决定。审批返回时再次检查本轮是否仍然有效，原命令确认继续按原材料和工作区核对。[同应用下一轮](../../tests/app/services/project-planning-ai-runner.test.ts#L940)覆盖正常结束、取消、异步拒绝和同步抛错。旧工具、迟到审批和新写入均被拦截，新轮工具可用，蓝图修订未变。仅核本地运行期，未证明实服权限。

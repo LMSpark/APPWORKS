@@ -330,3 +330,17 @@ describe('application database pickers through original routes', () => {
       .toEqual([expect.objectContaining({rowid: 'RELATION-1', conid: 'DATABASE-1'})])
   })
 })
+
+it.each(['近似引用', '地址不可读', '身份不可读', '正常'])('关联库详情只显示原键且可读的字段（%s）', async mode => {
+  const table = '_base_dbInfo'
+  if (mode === '近似引用') http.records['Base_AppAndSource_Relation']![0]!['conid'] = ' DATABASE-1 '
+  if (mode === '地址不可读') http.hiddenFieldsById[table] = {'DATABASE-1': ['ServerName']}
+  if (mode === '身份不可读') http.hiddenFieldsById[table] = {'DATABASE-1': ['Id']}
+  await open(true, 'relations')
+  await vi.waitFor(() => expect(bodyText()).toContain('数据库 1'))
+  await settle()
+  if (mode === '正常') expect(bodyText()).toContain('server 1')
+  else expect(bodyText()).not.toContain('server 1')
+  if (mode === '地址不可读') expect(bodyText()).toContain('3306')
+  expect(http.saves).toEqual([])
+})

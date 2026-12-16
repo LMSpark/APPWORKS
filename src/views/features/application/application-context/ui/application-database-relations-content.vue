@@ -47,13 +47,19 @@ const text = (row: DataRow | null | undefined, field: string) => {
 }
 const failure = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 /** 关联记录只保存数据库Id，服务器、端口等信息按conid取自正式数据库视图。 */
-const database = (conid: unknown) => {
+const databaseDetail = (conid: unknown, field: string) => {
   revision.value
-  return view(databaseKey).rows.find(row => text(row, 'Id') === String(conid ?? '').trim())
+  const databases = view(databaseKey)
+  if (typeof conid === 'string' ? !conid.trim() : typeof conid !== 'number' || !Number.isFinite(conid)) return ''
+  const matches = databases.rows.filter(row => row['Id'] === conid)
+  const row = matches[0]
+  if (!row || matches.length !== 1 || databases.fieldAccess(row, 'Id').read !== 'visible'
+    || databases.fieldAccess(row, field).read !== 'visible') return ''
+  return text(row, field)
 }
 const fromDatabase = (field: string, label: string, minWidth = 120): SparkNode => ({type: 'r-text', props: {
   field: 'conid', label, readonly: true, minWidth, sortable: false, showOverflowTooltip: true,
-  displayFormatter: (conid: unknown) => text(database(conid), field)}})
+  displayFormatter: (conid: unknown) => databaseDetail(conid, field)}})
 const relationFields: SparkNode[] = [
   {type: 'r-checkbox', props: {field: 'isRef', label: '是否引用', readonly: true, width: 90, trueValue: 1, falseValue: 0}},
   {type: 'r-text', props: {field: 'conName', label: '数据库名', readonly: true, minWidth: 160, showOverflowTooltip: true}},

@@ -1228,7 +1228,7 @@ describe('patch delivery targets', () => {
     } finally {ds.destroy()}
   })
 
-  it.each(['current','replace','scope','field','key','denied','wrong-id','outer','cancel','confirmed','stable','batch','batch-change'])(
+  it.each(['current','replace','scope','field','key','denied','wrong-id','outer','cancel','confirmed','stable','batch','batch-change','late-key'])(
     'rechecks the original patch after %s', async change => {
       const ds = createInlineDataSet('Ticket', [{id:0,name:'A',other:1},{id:1,name:'B',other:0}])
       try {
@@ -1238,6 +1238,7 @@ describe('patch delivery targets', () => {
         const batch = change.startsWith('batch')
         if (batch) view.setSelectedRows([...view.rows])
         const edit = vi.spyOn(view,'editRowById').mockImplementation(async () => {
+          if (change === 'late-key') scope.row['id'] = 9
           if (change === 'batch-change') view.setSelectedRows([])
           return true
         })
@@ -1273,10 +1274,10 @@ describe('patch delivery targets', () => {
         await executeActionDescriptor(change === 'outer' ? {action:'confirm',message:'确认',onConfirm:patch} : patch,ctx,{scope})
         if (decorated) expect(service.showConfirm).toHaveBeenCalledOnce()
         if (change === 'stable') expect(service.showPrompt).toHaveBeenCalledWith(expect.anything(), expect.anything(), {defaultValue:''})
-        if (change === 'batch-change') expect(service.showMessage).not.toHaveBeenCalled()
-        if (batch || change === 'stable') expect(edit).toHaveBeenNthCalledWith(1,0,{name:'new'},expect.any(Function))
+        if (change === 'batch-change' || change === 'late-key') expect(service.showMessage).not.toHaveBeenCalled()
+        if (batch || change === 'stable' || change === 'late-key') expect(edit).toHaveBeenNthCalledWith(1,0,{name:'new'},expect.any(Function))
         if (change === 'batch') expect(edit).toHaveBeenNthCalledWith(2,1,{name:'new'},expect.any(Function))
-        expect(edit).toHaveBeenCalledTimes(change === 'batch' ? 2 : batch || change === 'stable' ? 1 : 0)
+        expect(edit).toHaveBeenCalledTimes(change === 'batch' ? 2 : batch || change === 'stable' || change === 'late-key' ? 1 : 0)
         if (['batch','stable'].includes(change)) expect(service.showMessage).toHaveBeenCalledWith('done',expect.anything())
         else expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
       } finally {ds.destroy()}

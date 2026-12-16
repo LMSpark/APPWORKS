@@ -1,4 +1,6 @@
 import {expect,it,vi} from 'vitest'
+import {SparkData} from '@spark-appworks/spark-data'
+import {capturePatchSelection,dispatchSinglePatch} from '../../page/actions/patch-dispatch'
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {executeActionDescriptor} from '../../page/actions/action-executor'
 import {buildPageService} from '../../page/services/buildPageService'
@@ -25,3 +27,46 @@ it.each(['confirm','cancel','nested','follow-up','unchanged','unselected'])(
     })
     expect(show.mock.calls.map(([text])=>text)).toEqual(mode==='unchanged'||mode==='unselected'?['办理']:[])
   })
+
+it.each(['changed','rejected','replacement','stable'])('checks the original row key after a single edit (%s)',async mode=>{
+  const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
+    columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'name',type:'string'}],
+    views:{default:{rows:[{id:0,name:'original'}]}}}}})
+  const view=ds.getView('Ticket','default')!,row=view.rows[0]!
+  view.setCurrentRow(row)
+  const edit=vi.spyOn(view,'editRowById').mockImplementation(async (_id,_patch,applied)=>{
+    if(mode==='changed'||mode==='rejected')row['id']=9
+    if(mode==='rejected')throw Error('original failure')
+    if(mode==='replacement'){
+      view.replaceRows([{id:0,name:'applied'}])
+      view.setCurrentRow(view.rows[0]!)
+      applied?.(view.rows[0]!)
+    }
+    return true
+  })
+  try{
+    const result=await dispatchSinglePatch({
+      ctx:{getDataSource:()=>view,getDataSet:()=>ds,resolveView:()=>view,getRouter:()=>null,getPageService:()=>null},
+      view,row,id:0,scope:undefined,patch:{name:'applied'},decorator:{action:'set-field',field:'name',value:'applied'},
+    })
+    expect(edit).toHaveBeenCalledExactlyOnceWith(0,{name:'applied'},expect.any(Function))
+    expect(result).toBe(mode==='stable'||mode==='replacement'?true:undefined)
+  }finally{ds.destroy()}
+})
+
+it('stops the selected batch when the first item changes a key field but retains its computed key',()=>{
+  const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
+    columns:[{name:'group',type:'string',isPrimaryKey:true},{name:'id',type:'number',isPrimaryKey:true}],
+    views:{default:{rows:[{group:'A',id:1},{group:'B',id:1}]}}}}})
+  try{
+    const view=ds.getView('Ticket','default')!,row=view.rows[0]!
+    view.setSelectedRows([...view.rows])
+    const batch=capturePatchSelection({view,rows:view.selectedRows,decorator:{action:'patch',target:'selected'},
+      ctx:{getDataSource:()=>view,getDataSet:()=>ds,resolveView:()=>view,getRouter:()=>null,getPageService:()=>null}})
+    expect(batch.live()).toBe(true)
+    const key=view.getPkKey(row)
+    row['group']='C'
+    expect(view.getPkKey(row)).toBe(key)
+    expect(batch.live()).toBe(false)
+  }finally{ds.destroy()}
+})

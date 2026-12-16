@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-16 第 707 批（04-03-01，本地验证）。[单行及批量更新](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L24)在派发前记录主键定义、实际键和各组成字段值。编辑返回后，原行换键或复合键字段变化时停止旧提示与后续动作，批量也停止派发下一行。[同键替换对照](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L31)允许原次应用回调确认的新行，覆盖原行换键后成功与异常。[复合键](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L57)验证计算值未刷新时仍能检出变化。[声明式动作](../../tests/ui/component/zero-code-events.test.ts#L1231)核原键 0 仅派发一次，改键后不显示成功或续办。原次写入仍由数据方核验，未运行实服。
+
 2026-12-15 第 501 批（04-03-03，本地）。[保存动作三组联测](../../tests/runtime/page/save-dataset-recovery.test.ts#L512)显式开启 DataTable 的 requireOriginalReceipt。丢回执后再保存只按原键读取一次，同值仍缺原请求终态，原批次保留、后来编辑未发。切换企业再切回，旧实例不再发起核验或写入，保留待核与草稿。使用模拟来源，未证明各应用已配置该策略或服务已提供原次终态。
 
 2026-12-15 第 500 批（04-03-03，本地）。[页面动作错误处理](../../packages/spark-component/src/page/actions/action-executor.ts#L474)收到 DataSpaceSaveUnconfirmedError 时优先提示核验原提交、避免重复提交，不拼接配置的办理失败文案和底层异常。[工单联测](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L241)核丢回执只提示一次，原列表不刷新，分派不重发。此处未证明正式服务终态或原入口核验能力。

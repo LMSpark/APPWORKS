@@ -20,10 +20,24 @@ export type PatchDispatch<T extends PatchAction | SetFieldAction = PatchAction> 
   patch: Partial<DataRow>
 }>
 
+/** 原行可原地变更，计算键也可能尚未刷新。逐项核对派发时的主键定义和原值。 */
+function capturePatchKey(view: DataView, row: DataRow) {
+  const primary = view.primaryKey
+  const key = view.getPkKey(row)
+  const fields = view.effectivePkFields.map(field => ({field, value: row[field]}))
+  return (candidate: DataRow) => {
+    const current = view.effectivePkFields
+    return key !== undefined && view.primaryKey === primary && view.getPkKey(candidate) === key
+      && current.length === fields.length
+      && fields.every(({field, value}, index) => current[index] === field && candidate[field] === value)
+  }
+}
+
 /** 编辑可能替换行对象，只认原行或本次编辑回调确认的新行。 */
 export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, decorator}: PatchDispatch<PatchAction | SetFieldAction>) {
   const {dataViewKey} = decorator
   const target = decorator.action === 'set-field' ? 'current' : decorator.target
+  const matchesKey = capturePatchKey(view, row)
   let applied: DataRow | undefined
   const live = () => {
     if (ctx.isCurrent?.() === false || view.destroyed || decorator.dataViewKey !== dataViewKey
@@ -34,6 +48,7 @@ export async function dispatchSinglePatch({view, id, patch, ctx, scope, row, dec
     const source = target === 'scope' ? resolveReactiveRow(scope?.row) : view.currentRow
     return (toRaw(source) === toRaw(row) || toRaw(source) === toRaw(expected))
       && resolveDataViewRow(view, expected) === expected
+      && matchesKey(expected)
   }
   try {
     const result = await view.editRowById(id, patch, value => {applied = value})
@@ -49,14 +64,14 @@ type SelectionDispatch = Pick<PatchDispatch, 'ctx' | 'view' | 'decorator'> & Rea
 
 export function capturePatchSelection({ctx, view, decorator, rows}: SelectionDispatch) {
   const {dataViewKey} = decorator
-  const expected = rows.map(row => ({row, key: view.getPkKey(row)}))
+  const expected = rows.map(row => ({row, matchesKey: capturePatchKey(view, row)}))
   const live = () => {
     if (ctx.isCurrent?.() === false || view.destroyed || decorator.target !== 'selected' || decorator.dataViewKey !== dataViewKey) return false
     const current = dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
     if (current !== view) return false
     const selected = view.selectedRows
-    return selected.length === expected.length && expected.every(({row, key}, i) =>
-      selected[i] === row && key !== undefined && view.getPkKey(row) === key)
+    return selected.length === expected.length && expected.every(({row, matchesKey}, i) =>
+      selected[i] === row && matchesKey(row))
   }
   const applied = (index: number) => (row: DataRow) => {
     const entry = expected[index]

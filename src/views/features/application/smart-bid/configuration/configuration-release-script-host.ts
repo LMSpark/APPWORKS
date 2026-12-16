@@ -19,6 +19,11 @@ type ImpactReader=(original:Readonly<Pick<Impact[0],'kind'|'key'|'scopeId'|'vers
  Promise<Readonly<{stop:Impact[0];uses:Impact[1]}>>
 
 type Prepare=Parameters<typeof prepareConfigurationRelease>
+
+/** 外部读取结果必须与当前按钮对应，不能把另一种决定交给本次提交。 */
+function matchesReleaseAction(decision:Prepare[2],expected:Prepare[2]['action']){
+ return decision.action===expected
+}
 type Pointer=Prepare[0]&Readonly<{pointerVersion:string|null;version:Readonly<{versionId:string;digest:string}>|null;assertCurrent:()=>void}>
 type CandidateReader=(selection:Prepare[0]&Readonly<{versionId:string}>,signal:AbortSignal)=>Promise<Readonly<{
  decision:Extract<Prepare[2],{action:'ENABLE'}>
@@ -67,7 +72,7 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
    ]).then(async ([{decision},pointer])=>{
     const assertEvidence=()=>{assertCurrent();pointer.assertCurrent();decision.assertCurrent()}
     assertEvidence()
-    if(pointer.state!=='ACTIVE'||decision.decisionRef!==decisionRef||decision.original.versionId!==versionId||
+    if(!matchesReleaseAction(decision,'DISABLE')||pointer.state!=='ACTIVE'||decision.decisionRef!==decisionRef||decision.original.versionId!==versionId||
      pointer.versionDigest!==decision.original.digest)
      throw Error('CONFIGURATION_RELEASE_DISABLE_SCOPE')
     const assertVersion=await readRegisteredConfigurationVersion({...host,runtime,assertCurrent},
@@ -96,7 +101,7 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
     const assertEvidence=()=>{assertCurrent();pointer.assertCurrent();decision.assertCurrent();channel.assertCurrent()}
     assertEvidence()
     const expectedPointerVersion=channel.state==='MISSING'?null:channel.pointerVersion
-    if(pointer.kind!==kind||pointer.key!==key||pointer.scopeId!==scopeId||decision.candidate.versionId!==versionId||
+    if(!matchesReleaseAction(decision,'ENABLE')||pointer.kind!==kind||pointer.key!==key||pointer.scopeId!==scopeId||decision.candidate.versionId!==versionId||
      pointer.pointerVersion!==expectedPointerVersion||(channel.state==='ACTIVE'?
       !pointer.version||!identity(pointer.version.versionId)||pointer.version.digest!==channel.versionDigest:
       pointer.version!==null))throw Error('CONFIGURATION_RELEASE_CANDIDATE_SCOPE')

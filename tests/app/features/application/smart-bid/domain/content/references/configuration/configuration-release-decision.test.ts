@@ -258,6 +258,24 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
    {readDisableImpact,readCandidate,readDisableDecision,submitEnable,submitDisable})
   const signal=new AbortController().signal
   expect(script.trim()).toBe('')
+  const disableInput={kind:scope.kind,key:scope.key,requestKey:request.requestKey,versionId:version.versionId,
+   decisionRef:source.decisionRef}
+  for(const effectiveAt of ['2026-02-29T10:00:00+08:00','2026-11-30T24:00:00Z','2026-12-01T09:00:00']){
+   readDisableDecision.mockResolvedValueOnce({decision:{...disableDecision,effectiveAt}})
+   await expect(page.invoke('configuration.release.submitDisable',disableInput,signal))
+    .rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE')
+  }
+  readDisableDecision.mockResolvedValueOnce({decision:Object.assign({},disableDecision,enable)})
+  await expect(page.invoke('configuration.release.submitDisable',disableInput,signal))
+   .rejects.toThrow('CONFIGURATION_RELEASE_DISABLE_SCOPE')
+  channelRow.hash=oldVersion.digest
+  readCandidate.mockResolvedValueOnce({decision:Object.assign({},enable,disableDecision),pointer})
+  await expect(page.invoke('configuration.release.submitEnable',{
+   kind:scope.kind,key:scope.key,versionId:version.versionId,requestKey:request.requestKey,
+  },signal)).rejects.toThrow('CONFIGURATION_RELEASE_CANDIDATE_SCOPE')
+  channelRow.hash=version.digest
+  expect(submitDisable).not.toHaveBeenCalled()
+  expect(submitEnable).not.toHaveBeenCalled()
   await page.invoke('configuration.release.prepareDisable',{
    kind:scope.kind,key:scope.key,requestKey:request.requestKey,versionId:version.versionId,decisionRef:source.decisionRef,
   },signal)

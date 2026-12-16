@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision
  * 职责：第60、61项固定配置启停决定和预期指针。
  */
+import {readDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
@@ -45,15 +46,15 @@ export async function prepareConfigurationRelease(scope:Scope,input:Readonly<{
  decision.assertCurrent()
  const {kind,key,scopeId}=scope
  const {requestKey,expectedPointerVersion}=input,{action,decisionRef,authorityRef}=decision
- if(![kind,key,scopeId,requestKey,decisionRef,authorityRef].every(identity)||scopeId!==decision.scopeId||
+ if(!['ENABLE','DISABLE'].includes(action)||![kind,key,scopeId,requestKey,decisionRef,authorityRef].every(identity)||scopeId!==decision.scopeId||
   kind!==decision.kind||key!==decision.key||expectedPointerVersion!==null&&!identity(expectedPointerVersion))
   throw Error('CONFIGURATION_RELEASE_SCOPE')
  const version=action==='ENABLE'?decision.candidate:decision.original
  if(!identity(version.versionId)||!digest(version.digest))throw Error('CONFIGURATION_RELEASE_VERSION')
  if(action==='ENABLE'&&![decision.typeCheckRef,decision.closureCheckRef,decision.reviewRef].every(identity))
   throw Error('CONFIGURATION_RELEASE_EVIDENCE')
- if(action==='DISABLE'&&(expectedPointerVersion===null||!Number.isFinite(Date.parse(decision.effectiveAt))||
-  !/(?:Z|[+-]\d{2}:\d{2})$/u.test(decision.effectiveAt)||!['NEW_SELECTION','UNEXECUTED'].includes(decision.stopScope)))
+ if(action==='DISABLE'&&(expectedPointerVersion===null||readDecisionTime(decision.effectiveAt)===undefined||
+  !['NEW_SELECTION','UNEXECUTED'].includes(decision.stopScope)))
   throw Error('CONFIGURATION_RELEASE_EVIDENCE')
  const change=action==='ENABLE'?{targetState:'ENABLED' as const,typeCheckRef:decision.typeCheckRef,
   closureCheckRef:decision.closureCheckRef,reviewRef:decision.reviewRef}:

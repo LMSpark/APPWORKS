@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 890 批（03-06-04-01，正式领号派发）。[请求准备完成后](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L73)同步复核原业务目标、规则和执行域。仅有明确未进入传输的证明才允许重新提交原命令。[中断、换目标及切域](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts#L46)验证零派发，[Excel 新增](../../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L60)保留已建行，条件恢复后只领一次或明确结束。[两原对象并行](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts#L67)对照一笔失联、一笔确认，失联不重发。服务方须提供[原领号核验](../../src/platform-adapters/api/platform/resources/structured-config/data-code/assignment-resource.ts#L90)的关联键、账本及唯一性范围，恢复后按原分配分别查两笔结果、实际规则版本和业务行编码。工作流建行顺序仍待核定。
+
 两次并发领号及一次丢回执，查原分配结果。再用未结事项验证停用或删除。
 
 ## 异常与恢复

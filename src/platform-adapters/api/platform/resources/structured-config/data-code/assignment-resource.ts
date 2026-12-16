@@ -59,14 +59,33 @@ export class BusinessCodeAssignmentResource{
     this.#targets.set(target,intent);this.#intents.set(id,intent)
    },
    submit:async row=>{
-    const intent=intentFor(row);if(intent.dispatched)throw new CodeAssignmentUnconfirmed('原领码已经派发，禁止重复分配')
-    const scope=this.input.readScope(),headers={...scope.headers,'X-FormKey':intent.prepared.scenarioId};intent.dispatched=true
+    const check=()=>{
+     const current=intentFor(row)
+     if(current.dispatched)throw new CodeAssignmentUnconfirmed('原领码已经派发，禁止重复分配')
+     return current
+    }
+    const intent=check()
+    const scope=this.input.readScope(),headers={...scope.headers,'X-FormKey':intent.prepared.scenarioId}
+    let attempted:boolean|undefined
     try{
-     const body=await this.input.http.get<unknown>(`/api/Codeing/GetCodeString/${encodeURIComponent(intent.prepared.rowId)}/${encodeURIComponent(intent.prepared.ruleId)}`,{}, {headers,retry:0,cache:false,meta:{rawEnvelope:true}})
+     const body=await this.input.http.get<unknown>(`/api/Codeing/GetCodeString/${encodeURIComponent(intent.prepared.rowId)}/${encodeURIComponent(intent.prepared.ruleId)}`,{}, {
+      headers,retry:0,cache:false,meta:{rawEnvelope:true},
+      onTransportAttempt:started=>{
+       if(started){
+        check().dispatched=true
+       }
+       attempted=started
+      },
+     })
+     if(attempted!==true)throw Error('缺少本次领码的传输证明')
      intentFor(row)
      if(!isRecord(body)||body['Code']!==200||typeof body['Result']!=='string'||!body['Result'].trim())throw Error(isRecord(body)&&typeof body['Message']==='string'?body['Message']:'领码回执不是成功信封中的非空编码')
      return{commandId:intent.id,rowId:intent.prepared.rowId,ruleId:intent.prepared.ruleId,code:body['Result'].trim()}
-    }catch(error){throw new CodeAssignmentUnconfirmed(`领码结果未确认，不能重复分配：${error instanceof Error?error.message:String(error)}`)}
+    }catch(error){
+     // 只有传输层明确尚未进入适配器，才允许原命令在条件恢复后重新提交。
+     if(attempted===false&&!intent.dispatched)throw error
+     intent.dispatched=true
+     throw new CodeAssignmentUnconfirmed(`领码结果未确认，不能重复分配：${error instanceof Error?error.message:String(error)}`)}
    },
    verify:row=>{intentFor(row);return Promise.reject(new CodeAssignmentUnconfirmed('服务尚无已确认的原领码查询合同，保留原意图，禁止以再次领码核验'))},
    isUnconfirmed:error=>error instanceof CodeAssignmentUnconfirmed,

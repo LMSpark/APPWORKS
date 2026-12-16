@@ -57,6 +57,32 @@ describe('Excel scheme creation through declared native views',()=>{
   await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow();await f.command.refresh();expect(readExcelSchemeCreation(f.ds)?.id).toBe(id)
   await saveExcelSchemeCreation(f.ds);expect(f.http.allocations).toHaveLength(1);expect(f.http.records['Base_Import_solution']!.find(row=>row['rowid']===id)?.['coding']).toBe('EXCEL-002')
  })
+ it.each(['interrupted','changed-target'] as const)('retains the Added receipt when allocation never reaches transport: %s',async mode=>{
+  const f=await fixture(),id=await f.start()
+  let first=true
+  f.http.interceptors.request.use({onRequest:async config=>{
+   if(first&&config.url.startsWith('/api/Codeing/GetCodeString/')){
+    first=false
+    if(mode==='interrupted')throw Error('request preparation interrupted')
+    f.target.queryContext={importConfigId:'OTHER'}
+   }
+   return config
+  }})
+  await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+  expect(f.http.allocations).toHaveLength(0)
+  expect(f.http.saves).toHaveLength(1)
+  expect(readExcelSchemeCreation(f.ds)).toMatchObject({phase:'allocation',id,unconfirmed:false})
+  if(mode==='interrupted'){
+   await saveExcelSchemeCreation(f.ds)
+   expect(f.http.allocations).toHaveLength(1)
+   expect(f.http.saves).toHaveLength(2)
+   expect(f.http.saves[1]?.changed).toEqual([{rowid:id,coding:'EXCEL-002'}])
+  }else{
+   await endExcelSchemeCreation(f.ds)
+   expect(readExcelSchemeCreation(f.ds)?.phase).toBe('retained')
+   expect(f.http.allocations).toHaveLength(0)
+  }
+ })
  it('keeps malformed allocation unknown and forbids cancel or a second allocation',async()=>{
   const f=await fixture();await f.start();f.http.allocationBody={Code:500,Message:'failed'};await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
   const save=vi.spyOn(f.ds,'saveChanges'),verify=vi.spyOn(f.ds,'verifySaveJournalAndRead'),batchId=f.ds.saveJournal.batchId

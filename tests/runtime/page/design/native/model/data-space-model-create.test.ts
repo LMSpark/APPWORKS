@@ -669,3 +669,36 @@ describe('native model creation with formal metadata ownership', () => {
     await expect(owner.save()).rejects.toThrow('先预览'); expect(writes()).toHaveLength(0)
   })
 })
+
+it.each(['model', 'field', 'reordered'])('checks the model creation query before dispatch (%s)', async mode => {
+  const {session, owner, writes} = await setup({overviewOnly:true})
+  const models = session.metadataDataSet.getView('Base_DataModel')!
+  if (mode === 'model') {
+    models.queryContext = {...models.queryContext, sourceVersion:undefined}
+    await models.refresh()
+    await expect(owner.save()).rejects.toThrow('模型新增查询或目标已变化')
+    expect(writes()).toHaveLength(0)
+    return
+  }
+  const refresh = DataView.prototype.refresh
+  let changed = false
+  vi.spyOn(DataView.prototype, 'refresh').mockImplementation(async function(this: DataView, ...args) {
+    const result = await refresh.apply(this,args)
+    if (!changed && this.viewId.startsWith('createModel:')) {
+      changed = true
+      this.queryContext = mode === 'field' ? {...this.queryContext, sourceVersion:undefined}
+        : Object.fromEntries(Object.entries(this.queryContext).reverse())
+      if (mode === 'field') await refresh.apply(this,args)
+    }
+    return result
+  })
+  if (mode === 'field') {
+    await expect(owner.save()).rejects.toThrow('新增字段查询范围已变化')
+    expect(writes()).toHaveLength(0)
+  } else {
+    const id = await owner.save()
+    expect(models.rows.some(row => row['rowid'] === id)).toBe(true)
+    expect(writes()).toHaveLength(1)
+  }
+  expect(changed).toBe(true)
+})

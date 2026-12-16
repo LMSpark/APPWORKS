@@ -72,7 +72,7 @@ export function createModelCreateHost(input: ModelCreateHostInput): ModelCreateH
   const fields = dataSet.getView('Base_DataModel_Field', input.views?.fields ?? 'modelInputFields')
   if (!models || !fields) throw new Error('缺少正式模型或所属字段视图配置 modelInputFields')
   const host: ModelCreateHost = {
-    models, fieldSource: fields, fields: undefined, fieldContext: '', modelContext: JSON.stringify(models.queryContext),
+    models, fieldSource: fields, fields: undefined, fieldContext: '', modelContext: queryContextIdentity(models.queryContext),
     dataSet, targetId, sources,
     flow: {fork:null,status: 'idle', generation: 0, preview: null, staged: [], capture: null, captureSignatures: null,
       readbackSignatures: null, unresolved: false, verification: []},
@@ -101,10 +101,10 @@ function assertOwner(host: ModelCreateHost): void {
     const name = index === 0 ? 'Base_DataModel' : 'Base_DataModel_Field'
     if (view.destroyed || host.dataSet.getView(name, view.viewId) !== view || view.dataTable?.modelBinding?.modelName !== name
       || index === 0 && (view.queryContext['dataSpaceId'] !== host.targetId
-        || JSON.stringify(view.queryContext) !== host.modelContext)) throw new Error('模型新增查询或目标已变化')
+        || queryContextIdentity(view.queryContext) !== host.modelContext)) throw new Error('模型新增查询或目标已变化')
   }
   if (host.fields && (host.fields.destroyed || host.dataSet.getView(host.fields.tableName, host.fields.viewId) !== host.fields
-    || JSON.stringify(host.fields.queryContext) !== host.fieldContext)) throw new Error('新增字段查询范围已变化')
+    || queryContextIdentity(host.fields.queryContext) !== host.fieldContext)) throw new Error('新增字段查询范围已变化')
 }
 
 function modelCreateViews(host: ModelCreateHost): DataView[] {return host.fields ? [host.models, host.fields] : [host.models]}
@@ -122,7 +122,7 @@ async function loadFields(host: ModelCreateHost, modelId: string, members: reado
   host.fields = fields
   fields.queryContext = {...host.fieldSource.queryContext, dataSpaceId: host.targetId, modelId, modelIds: [modelId]}
   if (fields.queryConfig.fields) fields.queryConfig = {...fields.queryConfig, fields: [...new Set([...fields.queryConfig.fields, 'dataSetId', 'dataModelId', ...members])]}
-  host.fieldContext = JSON.stringify(fields.queryContext)
+  host.fieldContext = queryContextIdentity(fields.queryContext)
   await fields.refresh()
   assertOwner(host)
   if (fields.requestState !== RequestState.Loaded || fields.loadingError) throw new Error('新增模型所属字段查询失败')
@@ -271,12 +271,12 @@ export async function modelCreateFork(host:ModelCreateHost,input:Readonly<{model
   if(host.flow.preview||host.flow.status==='previewing')throw Error('请先取消当前来源预览')
   const generation=++host.flow.generation;host.flow.status='previewing';host.flow.fork=null
   try{
-  const fields=input.fields,context=JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]),modelContext=JSON.stringify([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])
+  const fields=input.fields,context=queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig]),modelContext=queryContextIdentity([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])
   const guard=()=>{
     assertOwner(host)
     if(host.flow.generation!==generation||fields.dataSet!==host.dataSet||fields.dataTable!==host.fieldSource.dataTable||host.dataSet.getView(fields.tableName,fields.viewId)!==fields||fields.destroyed||fields.hasUnconfirmedSave||fields.hasEditingChanges()||fields.dirtyTracking.hasPendingChanges()||fields.mutating
-      ||JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig])!==context||JSON.stringify([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])!==modelContext
-      ||fields.queryContext['dataSpaceId']!==host.targetId||JSON.stringify(fields.queryContext['modelIds'])!==JSON.stringify([input.modelId])||JSON.stringify(fields.filterExpression)!==JSON.stringify(host.fieldSource.filterExpression))throw Error('原模型fork字段视图、归属或查询已变化')
+      ||queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig])!==context||queryContextIdentity([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])!==modelContext
+      ||fields.queryContext['dataSpaceId']!==host.targetId||queryContextIdentity(fields.queryContext['modelIds'])!==queryContextIdentity([input.modelId])||queryContextIdentity(fields.filterExpression)!==queryContextIdentity(host.fieldSource.filterExpression))throw Error('原模型fork字段视图、归属或查询已变化')
   }
   guard();await host.models.refresh();guard();await fields.refresh();guard();assertClean(host)
   const readable=(view:DataView)=>{
@@ -375,7 +375,7 @@ function assertStaged(host: ModelCreateHost): void {
   for (const item of host.flow.staged) {
     if (host.dataSet.getView(item.view.tableName, item.view.viewId) !== item.view || item.view.destroyed
       || item.view.hasUnconfirmedSave || item.view.mutating || item.view.requestState === RequestState.Loading
-      || JSON.stringify(item.view.queryContext) !== (item.view === host.models ? host.modelContext : host.fieldContext)) {
+      || queryContextIdentity(item.view.queryContext) !== (item.view === host.models ? host.modelContext : host.fieldContext)) {
       throw new Error('模型新增原视图或查询范围已变化，不能派发')
     }
     const row = item.view.rows.find(current => item.view.getPkKey(current) === item.id)

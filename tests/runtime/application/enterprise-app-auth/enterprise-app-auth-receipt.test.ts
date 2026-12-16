@@ -104,7 +104,8 @@ it.each([operations[1], operations[2], {...operations[2], submit: '通过'}])('k
   expect(http.saves).toHaveLength(1)
 })
 
-it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view', 'wrong-action', 'original'])('原审核核验返回时重新核对批次及唯一分项 %s', async mode => {
+it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view', 'wrong-action',
+  'failed-id', 'failed-error', 'extra-create', 'conflicting-receipt', 'original'])('原审核核验返回时重新核对批次及唯一分项 %s', async mode => {
   const {runtime, wrapper} = await open(ReviewPage, REVIEW)
   await click('审核')
   http.failAfterWrite = true
@@ -114,7 +115,8 @@ it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view
   const ds = view?.dataSet
   if (!view || !ds || !view.hasUnconfirmedSave) throw Error('原审核未保留待核批次')
   const journal = ds.saveJournal
-  const applied = journal.views.map(item => ({...item, state: 'applied' as const, confirmedCount: mode === 'no-count' ? 0 : 1}))
+  const applied = journal.views.map(item => ({...item, state: mode === 'conflicting-receipt' ? 'not-applied' as const : 'applied' as const,
+    confirmedCount: mode === 'no-count' || mode === 'conflicting-receipt' ? 0 : 1}))
   const reads = http.reads.length
   const verify = vi.spyOn(ds, 'verifySaveJournalAndRead').mockImplementationOnce(async () => {
     await Promise.resolve()
@@ -122,11 +124,13 @@ it.each(['batch', 'duplicate', 'settlement', 'replaced', 'no-count', 'other-view
     return {
       journal: {...journal, batchId: mode === 'batch' ? 'other' : journal.batchId,
         views: mode === 'duplicate' ? [...applied, ...applied] : applied},
-      settlement: mode === 'settlement' ? 'unknown' : 'confirmed',
+      settlement: mode === 'settlement' ? 'unknown' : mode === 'conflicting-receipt' ? 'not-applied' : 'confirmed',
       confirmedViewResults: [{tableName: view.tableName, viewId: mode === 'other-view' ? 'other' : view.viewId,
         createdCount: mode === 'wrong-action' ? 1 : 0, savedCount: mode === 'wrong-action' ? 0 : 1,
-        deletedCount: 0, failedCount: 0, failedIds: [], failedErrors: {}, appliedEditingRows: 0, failedEditingRows: 0}],
-      draftCleanup: 'untouched', journalReleased: false, readbacks: [],
+        deletedCount: 0, failedCount: 0, failedIds: mode === 'failed-id' ? ['R1'] : [],
+        failedErrors: mode === 'failed-error' ? {R1: '拒绝'} : {},
+        createdIdentities: mode === 'extra-create' ? [{submittedId: 'R1', savedId: 'R2'}] : [], appliedEditingRows: 0, failedEditingRows: 0}],
+      draftCleanup: mode === 'conflicting-receipt' ? 'discarded' : 'untouched', journalReleased: false, readbacks: [],
     }
   })
   await click('核验原审核')

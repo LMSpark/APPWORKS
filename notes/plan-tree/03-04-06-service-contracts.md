@@ -42,6 +42,8 @@
 
 ### 03-04-06-01 申请和审核的结果判定
 
+2026-12-17 第 832 批（本地）。[原次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L204)同时核对单条申请的结论和分项。即使失败计数为零，只要有失败行或错误明细，就不能报告已确认。更新回执带有新增键映射也须拒绝。未生效或未知与已确认分项同时出现时，保留原核验入口，不提示重新办理。[审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L107)在核验返回处注入矛盾分项，不展示成功卡，不额外查询或重发。服务方仍需提供实际逐项裁决及原请求终态合同。
+
 | 操作 | 本地已有依据及显示范围 | 服务方须补证的条件 |
 | --- | --- | --- |
 | 查询待审关系 | [通用查询](../../backend-api-contracts/endpoints.ts#L432)按当前人及执行域请求。[审核前复查](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L181)核原键、发布企业、申请企业、应用、类型、待审状态和字段许可。查询失败保留错误，空结果不推断撤销或拒绝 | 分别提供无权、未开通、空结果及临时失败的判定与脱敏样本，给出申请方和审核方跨模型的原键映射 |

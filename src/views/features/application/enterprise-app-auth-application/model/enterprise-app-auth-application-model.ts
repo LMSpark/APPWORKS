@@ -207,10 +207,14 @@ export function captureAppAuthReceipt<T>(view: DataView, id: string | number, ta
       const creating = dataSet.scenarioId === APP_AUTH_SCENARIOS.apply
       if (record.confirmedCount !== 1 || receipts.length > 1 || receipt && (receipt.tableName !== tableName
         || receipt.viewId !== viewId || receipt.failedCount !== 0 || receipt.failedEditingRows !== 0
+        || receipt.failedIds.length !== 0 || Object.keys(receipt.failedErrors).length !== 0
+        || (!creating && receipt.createdIdentities?.length)
         || receipt.deletedCount !== 0 || receipt.createdCount !== (creating ? 1 : 0)
         || receipt.savedCount !== (creating ? 0 : 1))) throw Error(changed)
       return receipt ? {state: 'applied', id, receipt} : {state: 'applied', id}
     }
+    // 本次只有一条申请。未生效或未知时不能同时存在已确认分项，否则不得提示重新办理。
+    if (record.confirmedCount !== 0 || result.confirmedViewResults?.length) throw Error(changed)
     if (record.state === 'not-applied') {
       if (result.draftCleanup === 'discarded') return {state: 'not-applied', id}
       const draft = result.draftCleanup === 'retained' ? '已保留后续修改' : '草稿尚未清理'

@@ -4,7 +4,7 @@
  * 边界：文件和登记读取方核原授权；不登记、签署、保存或代纸件验收。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {captureOutputBytes} from '@/views/features/application/smart-bid/domain/content/review/production/verified-output-bytes'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,matchesRegistrationBindings} from '../../../authority/original-registration-view'
 import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../content-revision-reader'
@@ -32,11 +32,14 @@ export async function readProducedFileReviewVersion(selection:FileSelection,read
  const bytes=await record.reopen()
  record.assertCurrent()
  if(bytes.byteLength===0)throw Error('CONTENT_PRODUCED_FILE_EMPTY')
- const versionHash=await hashContentBytes(bytes)
- record.assertCurrent()
- if(versionHash!==fileHash)throw Error('CONTENT_PRODUCED_FILE_HASH_MISMATCH')
- return Object.freeze({projectId,producedFileId,productionRequestRef,revisionId,documentId,versionHash,
-  assertCurrent:()=>record.assertCurrent()})
+ const assertResource=()=>{
+  record.assertCurrent()
+  if(selection.projectId!==projectId||selection.producedFileId!==producedFileId||selection.productionRequestRef!==productionRequestRef||
+   record.projectId!==projectId||record.producedFileId!==producedFileId||record.productionRequestRef!==productionRequestRef||
+   record.revisionId!==revisionId||record.documentId!==documentId||record.fileHash!==fileHash)throw Error('CONTENT_PRODUCED_FILE_SCOPE')
+ }
+ const assertCurrent=await captureOutputBytes({bytes},fileHash,{assertResource,error:'CONTENT_PRODUCED_FILE_HASH_MISMATCH'})
+ return Object.freeze({projectId,producedFileId,productionRequestRef,revisionId,documentId,versionHash:fileHash,assertCurrent})
 }
 
 const fields=['id','projectId','productionRequestRef','revisionId','documentId','fileHash','resourceVersionId','usage']
@@ -132,8 +135,13 @@ function bindRegisteredFile(input:Readonly<{view:DataView;row:DataView['rows'][n
    assertCurrent()
    if(resource.projectId!==projectId||resource.resourceVersionId!==resourceVersionId)throw Error('CONTENT_PRODUCED_FILE_RESOURCE_MISMATCH')
    resource.assertCurrent()
-   assertResource=()=>resource.assertCurrent()
-   return resource.bytes
+   const {bytes}=resource
+   assertResource=()=>{
+    resource.assertCurrent()
+    if(resource.projectId!==projectId||resource.resourceVersionId!==resourceVersionId||resource.bytes!==bytes)
+     throw Error('CONTENT_PRODUCED_FILE_RESOURCE_MISMATCH')
+   }
+   return bytes
   }})
 }
 

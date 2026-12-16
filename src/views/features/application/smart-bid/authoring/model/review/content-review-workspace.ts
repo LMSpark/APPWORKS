@@ -22,11 +22,27 @@ export async function readContentReviewWorkspace(host:ContentRevisionReadHost,se
  readDecision:Parameters<typeof readApprovalCoverageEvidence>[1]
  readCompleted:Parameters<typeof readContentReviewCoverageFromFindings>[2]['readCompleted']
 }>){
- const assertCurrent=()=>{host.assertCurrent();selection.assertCurrent()}
- assertCurrent()
+ const assertOwner=()=>{host.assertCurrent();selection.assertCurrent()}
+ assertOwner()
  const {projectId,revisionId}=selection
  if(projectId!==host.projectId)throw Error('CONTENT_REVIEW_COVERAGE_SCOPE')
  const targets=structuredClone(selection.targets),files=structuredClone(selection.files),approvalIds=[...selection.approvalIds]
+ const {scenarioId,runtime}=host
+ const {openFile,readField,readDecision,readCompleted}=sources
+ const assertCurrent=()=>{
+  assertOwner()
+  if(host.projectId!==projectId||host.runtime!==runtime||host.scenarioId!==scenarioId||
+   selection.projectId!==projectId||selection.revisionId!==revisionId||
+   sources.openFile!==openFile||sources.readField!==readField||sources.readDecision!==readDecision||sources.readCompleted!==readCompleted||
+   selection.approvalIds.length!==approvalIds.length||approvalIds.some((id,i)=>selection.approvalIds[i]!==id)||
+   selection.files.length!==files.length||files.some((file,i)=>file.producedFileId!==selection.files[i]?.producedFileId||
+    file.productionRequestRef!==selection.files[i].productionRequestRef)||
+   selection.targets.length!==targets.length||targets.some((target,i)=>{
+    const current=selection.targets[i]
+    return current?.kind!==target.kind||current.targetId!==target.targetId||current.effectiveHash!==target.effectiveHash||
+     current.requiredUseIds.length!==target.requiredUseIds.length||target.requiredUseIds.some((id,j)=>current.requiredUseIds[j]!==id)
+   }))throw Error('CONTENT_REVIEW_VERSION_SCOPE')
+ }
  const fileIds=new Set(files.map(file=>file.producedFileId))
  const requestedFiles=targets.filter(target=>target.kind==='FILE')
  if(requestedFiles.length!==files.length||fileIds.size!==files.length||

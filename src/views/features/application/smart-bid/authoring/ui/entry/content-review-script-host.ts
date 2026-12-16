@@ -203,10 +203,16 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     return readPlatformFieldObservation({...scope,runtime,assertCurrent:assertSelection},selection.approved,selection.input)
    }
    if(name!=='content.review.readCoverage')throw Error('CONTENT_REVIEW_PAGE_COMMAND_REQUIRED')
-   const selection=await sources.readSelection(selectionRef,signal)
-   assertCurrent()
-   if(selection.selectionRef!==selectionRef||selection.projectId!==scope.projectId)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
-   return readContentReviewWorkspace({...scope,runtime,assertCurrent},selection,sources)
+   const {readSelection}=sources
+   const {projectId,scenarioId}=scope
+   const selection=await readSelection(selectionRef,signal)
+   const assertReview=()=>{
+    assertCurrent()
+    if(sources.readSelection!==readSelection||scope.projectId!==projectId||scope.scenarioId!==scenarioId||
+     input['selectionRef']!==selectionRef||selection.selectionRef!==selectionRef||selection.projectId!==projectId)
+     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+   }
+   return readContentReviewWorkspace({...scope,runtime,assertCurrent:assertReview},selection,sources)
   },
  }
 }

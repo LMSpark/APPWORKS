@@ -54,10 +54,10 @@ it('keeps both original file versions current from one complete read and rejects
   expect(versions.map(item=>item.producedFileId)).toEqual(['F1','F2'])
   expect(executeQuery).toHaveBeenCalledOnce()
   for(const version of versions)expect(()=>version.assertCurrent()).not.toThrow()
-  const scope={projectId:'P',revisionId:'R',files:targets,approvalIds:[],assertCurrent:()=>{},
+  const scope={selectionRef:'FIXED',projectId:'P',revisionId:'R',files:targets,approvalIds:[],assertCurrent:()=>{},
    targets:targets.map(({producedFileId})=>({kind:'FILE' as const,targetId:producedFileId,effectiveHash:fileHash,requiredUseIds:[]}))}
   const page=createContentReviewScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{
-   readSelection:async()=>({...scope,selectionRef:'FIXED'}),
+   readSelection:async()=>scope,
    openFile:open,readField:async()=>{throw Error('UNEXPECTED_FIELD')},
    readDecision:async()=>{throw Error('UNEXPECTED_APPROVAL')},
    readCompleted:async input=>{
@@ -72,6 +72,19 @@ it('keeps both original file versions current from one complete read and rejects
   expect(review.items.map(item=>item.state)).toEqual(['CHECK_REQUIRED','CHECK_REQUIRED'])
   expect(review.items).toHaveLength(2)
   const audit=()=>page.invoke('content.review.readCoverage',{selectionRef:'FIXED'},signal)
+  targets[1]!.productionRequestRef='REPLACED'
+  expect.soft(review.assertCurrent).toThrow('CONTENT_REVIEW_VERSION_SCOPE')
+  targets[1]!.productionRequestRef='REQ2'
+  scope.revisionId='R2'
+  expect.soft(review.assertCurrent).toThrow('CONTENT_REVIEW_VERSION_SCOPE')
+  scope.revisionId='R'
+  scope.selectionRef='NEXT'
+  expect.soft(review.assertCurrent).toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  scope.selectionRef='FIXED'
+  const originalByte=bytes[0]!
+  bytes[0]=0
+  expect.soft(review.assertCurrent).toThrow('CONTENT_PRODUCED_FILE_HASH_MISMATCH')
+  bytes[0]=originalByte
   const before=open.mock.calls.length
   const removed=rows.pop()!
   await expect(audit()).rejects.toThrow('CONTENT_PRODUCED_FILE_NOT_UNIQUE')

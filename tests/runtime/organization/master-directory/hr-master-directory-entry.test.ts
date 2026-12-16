@@ -627,14 +627,15 @@ it('reads department appointment records by the visible original number and name
   } finally {f.wrapper.unmount()}
 })
 
-async function openRosterAppointment(f: Awaited<ReturnType<typeof open>>, entry: 'department' | 'personnel'): Promise<void> {
+async function openRosterAppointment(f: Awaited<ReturnType<typeof open>>, entry: 'department' | 'personnel', jobReference?: string): Promise<void> {
   const fromDepartment = entry === 'department'
   await f.navigate(fromDepartment ? departments : people)
   await openRowDetail(f.wrapper, fromDepartment ? '经营中心' : '人员乙')
   await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('查看任职登记'))
   openDepartmentRoster()
   await vi.waitFor(() => {
-    const row = Array.from(departmentDialog()?.querySelectorAll('tr') ?? []).find(item => item.textContent?.includes('跨入口验收岗'))
+    const row = Array.from(departmentDialog()?.querySelectorAll('tr') ?? []).find(item =>
+      item.textContent?.includes('跨入口验收岗') && (!jobReference || item.textContent.includes(jobReference)))
     const action = Array.from(row?.querySelectorAll('button') ?? []).find(item => item.textContent?.trim() === '查看任职详情')
     if (!action) throw Error('当前任职登记缺少详情入口')
     action.click()
@@ -688,6 +689,7 @@ it.each(appointmentEntryKeys)('keeps the list but refuses appointment detail fro
     await openRosterAppointment(f, entry)
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain('当前查询的原任职键不可读取或已失效'))
     expect(departmentDialog()?.textContent).toContain('跨入口验收岗')
+    if (field === 'JobID') expect(departmentDialog()?.textContent).not.toContain('JOB-X')
     expect(appointmentDialog()).toBeUndefined()
     expect(f.http.reads.filter(read => read.table === departmentRosterModel)).toHaveLength(1)
     expect(f.http.saves).toEqual([])
@@ -718,7 +720,12 @@ it.each(['department', 'personnel'] as const)('opens, maintains and independentl
   const f = await open()
   try {
     seedSharedRosterAppointment(f.http)
-    await openRosterAppointment(f, entry)
+    const roster = f.http.records[departmentRosterModel]!
+    const original = roster.find(record => record['rowid'] === 'ROSTER-ORIGINAL')!
+    const other = {...original, rowid: 'ROSTER-OTHER', JobID: 'JOB-Y', JobRespon: '同名另一岗职责'}
+    const before = structuredClone(other)
+    roster.splice(roster.indexOf(original), 0, other)
+    await openRosterAppointment(f, entry, 'JOB-X')
     const duty = await vi.waitFor(() => {
       const field = appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')
       if (!field) throw Error('缺少可以维护的原任职职责')
@@ -743,7 +750,10 @@ it.each(['department', 'personnel'] as const)('opens, maintains and independentl
       changed: [{rowid: 'ROSTER-ORIGINAL', JobRespon: '跨入口更新的职责'}], deleted: []}])
     ;(await appointmentButton('关闭')).click()
     await vi.waitFor(() => expect(appointmentDialog()).toBeUndefined())
-    await openRosterAppointment(f, entry === 'department' ? 'personnel' : 'department')
+    const persisted = f.http.records[departmentRosterModel]!
+    expect(persisted.find(record => record['rowid'] === 'ROSTER-OTHER')).toEqual(before)
+    persisted.reverse()
+    await openRosterAppointment(f, entry === 'department' ? 'personnel' : 'department', 'JOB-X')
     await vi.waitFor(() => expect(appointmentDialog()?.querySelector<HTMLTextAreaElement>('textarea[placeholder="填写任职职责"]')?.value)
       .toBe('跨入口更新的职责'))
     expect(f.http.saves).toHaveLength(1)
@@ -790,7 +800,7 @@ it('stops before reading appointments when two visible institutions use the same
   } finally {f.wrapper.unmount()}
 })
 
-type HrRelationPageFault = 'empty' | 'partial' | 'past-end'
+type HrRelationPageFault = 'empty' | 'partial' | 'past-end' | 'missing-count'
 
 class HrRelationPageBackend extends ApiBackend {
   faultEnabled = true
@@ -809,6 +819,11 @@ class HrRelationPageBackend extends ApiBackend {
     if (!isRecord(envelope) || !isRecord(result) || !isRecord(page) || typeof page['Count'] !== 'number' || page['Count'] < 1) {
       throw Error('Expected a populated relationship response')
     }
+    if (this.fault === 'missing-count') {
+      const incomplete = {...page}
+      delete incomplete['Count']
+      return {...response, data: {...envelope, Result: {...result, data: incomplete}}}
+    }
     const faultyPage = this.fault === 'empty' ? {...page, Items: []}
       : {...page, Count: this.fault === 'partial' ? page['Count'] + 1 : 20}
     return {...response, data: {...envelope, Result: {...result, data: faultyPage}}}
@@ -821,7 +836,7 @@ const hrRelationshipEntries = [
   {view: '任职登记', mode: 'personnel', expected: '核验后恢复的岗位'},
 ] as const
 
-it.each(hrRelationshipEntries.flatMap(entry => (['empty', 'partial'] as const).map(fault => ({...entry, fault}))))(
+it.each(hrRelationshipEntries.flatMap(entry => (['empty', 'partial', 'missing-count'] as const).map(fault => ({...entry, fault}))))(
   'preserves the original detail and rejects incomplete relationship page $mode ($fault)', async ({view, mode, expected, fault}) => {
   const relation = mode === 'positions' ? jobs.model : departmentRosterModel
     const http = new HrRelationPageBackend(relation, fault)
@@ -837,7 +852,8 @@ it.each(hrRelationshipEntries.flatMap(entry => (['empty', 'partial'] as const).m
     await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(key))
     const read = mode === 'positions' ? openDepartmentPositions : openDepartmentRoster
     read()
-    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(`无法确认${view}的分页结果`))
+    const issue = fault === 'missing-count' ? `数据资源分页缺少后端总数: ${relation}` : `无法确认${view}的分页结果`
+    await vi.waitFor(() => expect(departmentDialog()?.textContent).toContain(issue))
     expect(departmentDialog()?.textContent).toContain(key)
     expect(departmentDialog()?.textContent).not.toContain(expected)
 

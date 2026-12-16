@@ -56,6 +56,7 @@ type DepartmentRegister = Readonly<{
 
 const appointmentFields: SparkNode[] = [
   {type: 'r-text', props: {field: 'JobName', label: '登记岗位', readonly: true}},
+  {type: 'r-text', props: {field: 'JobID', label: '岗位引用键', readonly: true}},
   {type: 'r-text', props: {field: 'UserName', label: '登记人员', readonly: true}},
 ]
 const appointmentDepartment = {field: 'DepName', label: '名称', param: 'departmentName'}

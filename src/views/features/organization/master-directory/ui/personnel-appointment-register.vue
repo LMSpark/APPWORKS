@@ -43,6 +43,7 @@ const ready = ref(false), loading = ref(false), error = ref(''), message = ref('
 const fields: SparkNode[] = [
   {type: 'r-text', props: {field: 'DepName', label: '登记机构', readonly: true}},
   {type: 'r-text', props: {field: 'JobName', label: '登记岗位', readonly: true}},
+  {type: 'r-text', props: {field: 'JobID', label: '岗位引用键', readonly: true}},
 ]
 let active = true, generation = 0, numberUsed = false
 let assertCurrentRead: (() => void) | undefined

@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百六十六批（02-01-02-01，1 批）。** [主数据和任职](plan-tree/02-01-02-organization.md#验收标准) main 从三端一致的 08e1656e0c45547ea95850a868c6e6f6e547280f 接续。改前两入口无法按岗位引用区分同名任职。缺总数已有数据层拦截，调整断言及模拟服务保存后换序对象。定向 9/9，组织管理 5 文件 174/174，改前后 typecheck、定向 ESLint、verify:arch、verify:page-thin、verify:file-size 通过。未改分母，未跑阶段全量或实服。接续 02-01-02-02 人员引用与跨应用选择。
+
 **2026-12-16 第七百六十五批（02-01-01，1 批）。** [企业资料和配置](plan-tree/02-01-organization.md#验收标准) main 从三端一致的 0a01d63166ea3d6aad612fa7f0c9feb66a662f66 接续。四种空值形态变化改前各误写一次，修后均零写入，三种对照正常。入驻管理、默认应用与应用管理 12 文件 467/467，改前后 typecheck、定向 ESLint、verify:arch、verify:file-size 通过。未改分母，未跑阶段全量或实服。接续 02-01-02-01 主数据和任职。
 
 **2026-12-16 第七百六十四批（01 平台反向审核合并，1 批）。** [平台验收](plan-tree/01-platform.md#验收标准) main 自 975aa72aedbd0f0d46557be9267ce3d51190d0be 后 41 个提交，三端一致的源码候选 c8282bc913810038b317deaeb9c4a5fe0ce68df3。工作区验前验后干净。pnpm run verify、pnpm run test:run --maxWorkers=6（890 文件 17348 项）、pnpm run test:packages:run --maxWorkers=3（7 个包串行，176 文件 3089 项）、pnpm run build、pnpm run verify:dist 各退出 0。按 test:all 两部分各执行一次，不重复累加门禁内用例。混合导入和页面序列化用途待审提示保留。无实服操作，未改分母，正式缺口仍按原台账追踪。接续 02-01-01 企业资料和配置。

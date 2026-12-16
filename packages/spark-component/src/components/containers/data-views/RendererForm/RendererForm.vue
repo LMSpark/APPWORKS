@@ -32,7 +32,7 @@ AI用途：需要理解 renderer form 的实际渲染结构、slot/toolbar/状�
       :show-selection-summary="props.showSelectionSummary !== false"
     />
 
-    <el-form ref="nativeFormRef" class="renderer-form-main" :model="formModel" :label-width="labelWidth" v-bind="formPropsValue" @submit.prevent @keydown.enter="handleEnter">
+    <el-form :key="formGeneration" ref="nativeFormRef" class="renderer-form-main" :model="formModel" :label-width="labelWidth" v-bind="formPropsValue" @submit.prevent @keydown.enter="handleEnter">
         <div class="renderer-form-grid" :style="gridStyle">
           <div
             v-for="(child, index) in gridChildren"
@@ -63,9 +63,10 @@ AI用途：需要理解 renderer form 的实际渲染结构、slot/toolbar/状�
 /**
  * RendererForm - 表单容器组件
  */
-import { computed, onBeforeUnmount, provide, ref } from 'vue'
+import { computed, onBeforeUnmount, provide, ref, watch } from 'vue'
+import type { FormInstance } from 'element-plus'
 import { FORM_ACTION_API } from './types'
-import { resolveDataViewRow } from '../../support/scope/row-mirror-sync'
+import { resolveDataViewRow, resolveReactiveRow } from '../../support/scope/row-mirror-sync'
 import { nodeId } from '@spark-appworks/spark-data'
 import {
   SparkComponentRenderer,
@@ -117,7 +118,14 @@ const {
   'r-form',
 )
 
-const nativeFormRef = ref<unknown>(null)
+// 保留已挂载的控件和提交动作。只有尚未结束的原生校验可能把迟到结果写回新行。
+const formGeneration = ref(0)
+const nativeFormRef = ref<FormInstance>()
+watch(() => resolveReactiveRow(formModel), () => {
+  const form = nativeFormRef.value
+  if (form?.fields?.some(field => field.validateState === 'validating')) formGeneration.value++
+  else form?.clearValidate?.()
+}, {flush: 'sync'})
 const {
   formApi,
 } = createRendererFormZeroCode({

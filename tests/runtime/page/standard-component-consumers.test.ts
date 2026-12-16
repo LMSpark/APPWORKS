@@ -165,3 +165,77 @@ it('keeps validation, edit permissions and clicked row identity across config an
     expect(config.invoke).toHaveBeenCalledTimes(1)
   } finally {config.close()}
 })
+
+it.each(['config', 'vue'] as const)('isolates validation feedback while retaining the original draft on %s', async kind => {
+  installRenderers()
+  const {view, wrapper, close, invoke} = await openPage(kind)
+  try {
+    const form = () => wrapper.getComponent(ElForm).vm
+    const originalInput = wrapper.get('form input').element
+    const input = () => wrapper.get<HTMLInputElement>('form input')
+    await input().setValue('')
+    await flushPromises()
+    await expect(form().validate()).rejects.toHaveProperty('title')
+    await flushPromises()
+    expect(wrapper.find('form .is-error').exists()).toBe(true)
+    expect(input().element).toBe(originalInput)
+    view.setCurrentRowById('R')
+    await flushPromises()
+    expect(input().element.disabled).toBe(true)
+    expect(input().element.value).toBe('只读')
+    expect(wrapper.find('form .is-error').exists()).toBe(false)
+    expect(view.getEditingPatch('K')).toEqual({title: ''})
+    await expect(form().validate()).resolves.toBe(true)
+    view.setCurrentRowById('K')
+    await flushPromises()
+    expect(input().element.value).toBe('')
+    await expect(form().validate()).rejects.toHaveProperty('title')
+    expect(invoke).not.toHaveBeenCalled()
+  } finally {close()}
+})
+it.each(['config', 'vue'] as const)('replaces validation and write state on a same-key query on %s', async kind => {
+  installRenderers()
+  const {view, wrapper, items, close} = await openPage(kind)
+  try {
+    const reload = async () => {
+      await view.refresh()
+      view.setCurrentRowById('K')
+      await flushPromises()
+    }
+    items[0]!.title = ''
+    await reload()
+    const previous = view.currentRow
+    await expect(wrapper.getComponent(ElForm).vm.validate()).rejects.toHaveProperty('title')
+    await flushPromises()
+    expect(wrapper.find('form .is-error').exists()).toBe(true)
+    items[0]!.lingma_sys_params.e = []
+    items[0]!.lingma_sys_params.r = []
+    items[0]!.title = '已复核'
+    await reload()
+    expect(view.currentRow).not.toBe(previous)
+    expect(wrapper.find('form .is-error').exists()).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('form input').element.disabled).toBe(true)
+    wrapper.getComponent({name: 'ElInput'}).vm.$emit('update:modelValue', '过期输入')
+    await flushPromises()
+    expect(view.hasEditingChanges()).toBe(false)
+    expect(wrapper.getComponent(RendererDetail).text()).toContain('已复核')
+  } finally {close()}
+})
+it.each(['config', 'vue'] as const)('keeps a pending title error on its original row on %s', async kind => {
+  installRenderers()
+  const {view, wrapper, close} = await openPage(kind)
+  try {
+    await wrapper.get('form input').setValue('')
+    await flushPromises()
+    const original = wrapper.getComponent(ElForm).vm.fields[0]!
+    const pending = expect(original.validate('blur')).rejects.toHaveProperty('title')
+    expect(original.validateState).toBe('validating')
+    view.setCurrentRowById('R')
+    await pending
+    await flushPromises()
+    expect(wrapper.getComponent(ElForm).vm.fields[0]).not.toBe(original)
+    expect(wrapper.find('form .is-error').exists()).toBe(false)
+    expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('只读')
+    expect(view.getEditingPatch('K')).toEqual({title: ''})
+  } finally {close()}
+})

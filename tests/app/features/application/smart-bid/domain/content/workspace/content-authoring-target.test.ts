@@ -413,6 +413,13 @@ it.each(['08','09','10'])('invalidates project page %s after a tenant switch or 
     assignmentBasis.baselineId='BASE'
    }
   }else{
+   for(const field of ['lotId','roundId','stageId','subjectId'] as const){
+    if(field==='subjectId'&&number==='08')continue
+    const original=selection[field]
+    selection[field]=field==='roundId'?' R ':''
+    expect.soft(()=>prepared.createHost(runtime)).toThrow('BID_TENDER_PUBLICATION_SCOPE')
+    selection[field]=original
+   }
    selection.roundId='NEXT'
    expect.soft(host.assertCurrent).toThrow(number==='08'?'BID_HANDOFF_PAGE_STALE':'TENDER_FOLLOWUP_PAGE_STALE')
   }

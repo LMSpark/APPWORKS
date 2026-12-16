@@ -39,6 +39,7 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
  }>){
  const {selection,readDeadline}=options
  const scope=Object.freeze({...selection})
+ if(![scope.lotId,scope.roundId,scope.stageId,scope.subjectId].every(identity))throw Error('BID_TENDER_PUBLICATION_SCOPE')
  const {projectId,scenarioId}=host
  const assertOwner=()=>{
   host.assertCurrent();options.assertCurrent?.()

@@ -20,6 +20,7 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
  }>){
  const {selection,readReceipts}=options
  const scope=Object.freeze({...selection})
+ if(![scope.lotId,scope.roundId,scope.stageId].every(identity))throw Error('BID_TENDER_PUBLICATION_SCOPE')
  const {projectId,scenarioId}=host
  const assertOwner=()=>{
   host.assertCurrent();options.assertCurrent?.()

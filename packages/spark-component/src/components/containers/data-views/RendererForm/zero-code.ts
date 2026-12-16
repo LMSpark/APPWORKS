@@ -7,7 +7,7 @@
 import { watch } from 'vue'
 import type { DataView } from '@spark-appworks/spark-data'
 import { isRecord, type LoggerApi } from '@spark-appworks/spark-utils'
-import { resolveDataViewRow } from '../../support/scope/row-mirror-sync.js'
+import { resolveDataViewRow, resolveReactiveRow } from '../../support/scope/row-mirror-sync.js'
 import {
   createContainerCrudContext,
   getNativeRefValue,
@@ -69,7 +69,12 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
       const row = view?.currentRow
       const sequence = ++validationSequence
       // 同一行也可能在等待期间改动后又恢复。只监听本次校验，避免保存字段副本。
-      const stop = watch(() => formModel, () => { validationSequence++ }, { deep: true, flush: 'sync', once: true })
+      const invalidate = () => { if (sequence === validationSequence) validationSequence++ }
+      const stop = watch(() => formModel, invalidate, { deep: true, flush: 'sync', once: true })
+      // 非枚举的原行身份不参与深度监听。同值换行、切换视图或原生表单后切回也要作废原校验。
+      const stopBinding = watch([
+        () => resolvedView.value, () => nativeFormRef.value, () => resolveReactiveRow(formModel),
+      ], invalidate, { flush: 'sync', once: true })
       try {
         if (await form.validate() !== true || sequence !== validationSequence
           || nativeFormRef.value !== form
@@ -78,6 +83,7 @@ export function createRendererFormZeroCode(options: RendererFormZeroCodeOptions)
       } catch {
         return false
       } finally {
+        stopBinding()
         stop()
       }
     },

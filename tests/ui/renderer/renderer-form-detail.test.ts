@@ -1,4 +1,4 @@
-import { afterEach, describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { config, flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
@@ -1116,4 +1116,40 @@ it('shares scripted form edits with detail only for the bound view and original 
     expect(() => form.setFieldValue('name','late')).toThrow('FORM_FIELD')
     expect(view.hasEditingChanges()).toBe(false)
   } finally {wrapper.vm.$.appContext.app.unmount(); ds.destroy()}
+})
+
+it('rejects a delayed native validation after switching away and back between identical orders', async () => {
+  const records = () => ({rows:[{id:'K',name:'same'}]})
+  const ds = SparkData.createDataSet({scenarioId:'ORDERS',dataSetName:'Orders',tables:{Items:{
+    tableName:'Items',columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'name',type:'string'}],
+    views:{default:records(),other:records()},
+  }}})
+  for (const id of ['default','other']) ds.getView('Items',id)!.setCurrentRowById('K')
+  const key = ref('ORDERS@Items@default')
+  const Group = defineComponent({setup:()=>()=>h(RendererForm,{dataViewKey:key.value,autoColumns:false})})
+  const wrapper = mountWithPageDataSet(Group,{dataSet:ds,global:{plugins:[ElementPlus,Spark.createPlugin()]}})
+  let release = () => {}
+  try {
+    await flushPromises()
+    const form = getMountedComponentApi<{
+      validate():Promise<boolean>
+      getDataSource():DataView
+      getNativeForm():{validate():Promise<boolean>}
+    }>(wrapper,'r-form')
+    const native = form.getNativeForm()
+    const validate = vi.spyOn(native,'validate').mockImplementationOnce(()=>new Promise<boolean>(resolve=>{
+      release = ()=>resolve(true)
+    }))
+    const pending = form.validate()
+    expect(validate).toHaveBeenCalledOnce()
+    for (const id of ['other','default']) {
+      key.value = `ORDERS@Items@${id}`
+      await flushPromises()
+      expect(form.getDataSource()).toBe(ds.getView('Items',id))
+    }
+    release()
+    await expect(pending).resolves.toBe(false)
+    validate.mockRestore()
+    await expect(form.validate()).resolves.toBe(true)
+  } finally {release();wrapper.vm.$.appContext.app.unmount();ds.destroy()}
 })

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, shallowRef } from 'vue'
+import { effectScope, reactive, shallowRef } from 'vue'
+import { syncReactiveRow } from '../../components/containers/support/scope/row-mirror-sync'
 import { SparkData, type DataView } from '@spark-appworks/spark-data'
 import { captureMutationTarget } from '../../page/actions/action-data'
 import { Logger } from '@spark-appworks/spark-utils'
@@ -217,4 +218,32 @@ it('compares the effective patch including explicit field overrides and falsy va
     desc.value=3
     expect(matches(view)).toBe(false)
   } finally {view.dataSet?.destroy()}
+})
+
+it.each(['view','native','row'])('invalidates pending form validation after a round trip of the %s binding', async mode => {
+  const first = createView(), other = createView(), scope = effectScope()
+  const resolvedView = shallowRef(first)
+  const native = {validate:async()=>true}
+  const nativeFormRef = shallowRef(native)
+  const formModel = reactive({})
+  const row = first.rows[0]!
+  syncReactiveRow(formModel,row,{sourceRow:row})
+  const {formApi} = scope.run(()=>createRendererFormZeroCode({
+    props:{},resolvedView,formModel,nativeFormRef,logger:Logger('round-trip'),
+  }))!
+  try {
+    const pending = formApi.validate()
+    if (mode === 'view') {
+      resolvedView.value = other
+      resolvedView.value = first
+    } else if (mode === 'native') {
+      nativeFormRef.value = {...native}
+      nativeFormRef.value = native
+    } else {
+      syncReactiveRow(formModel,other.rows[0],{sourceRow:other.rows[0]!})
+      syncReactiveRow(formModel,row,{sourceRow:row})
+    }
+    await expect(pending).resolves.toBe(false)
+    await expect(formApi.validate()).resolves.toBe(true)
+  } finally {scope.stop();first.dataSet?.destroy();other.dataSet?.destroy()}
 })

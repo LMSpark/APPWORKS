@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-16 第 705 批（04-02-02，本地验证）。[标准表单异步校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)期间跟踪视图、原生表单和镜像原行身份。任一切换后再恢复，原校验结果失效，新校验独立执行。结束时移除监听。[包内三种往返](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L223)在改前均误报成功，改后均拒绝旧结果。[同键同值工单挂载](../../tests/ui/renderer/renderer-form-detail.test.ts#L1121)覆盖两个命名视图往返、延迟回调及重验，改前后均通过。校验结果不授予保存权限。
+
 2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L29)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L667)核重复实例不读业务行，纠正后重新加载。
 
 2026-12-15 第 464 批（本地）。[声明式动作跳转](../../packages/spark-component/src/page/services/providePageRuntimeServices.ts#L57)核原目标完整路径、重定向和原生页身份后才允许续办。[原行传参](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1100)核当前行 1、触发行 42，含分隔符字段作为单值接收，固定参数冲突与重定向到 1 均停止成功提示。路由接收不证明后页业务重查。
@@ -62,7 +64,7 @@
 
 2026-12-15 第 414 批（04-02-03，本地验证）。[六类容器共享状态栏](../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue#L97)在读取失败、拒读或查询失效时撤下计数、选区与汇总，读写失败可同时反馈。单独保存失败保留有效查询。分页未报告总数时仍显示页码与页容量。[失败与恢复](../../tests/ui/renderer/data-view-errors.test.ts#L107)验证恢复、非分页和已报告零条。未据此签收实服权限或跨企业运行。
 
-2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L100)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L194)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
+2026-12-15 第 413 批（04-02-02，本地验证）。[表单脚本赋值](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L106)按原视图原行及字段写许可更新草稿。[拒写](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L195)覆盖同键副本及无许可行。[挂载验证](../../tests/ui/renderer/renderer-form-detail.test.ts#L1073)固定 K 时游标移到 L，改动只进入 K，切回后同视图详情可见，另一命名视图同键未变。丢弃后恢复，重查后旧固定行拒写。
 
 2026-12-14 第 390 批（本地验证）。预览、发布和正式运行在[页面装配](../../packages/spark-project-model/src/page/runtime-page.ts#L353)统一核对显式、继承和动作字段；[失效首页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L483)在接管前释放。保留动态模型仅有系统键时的延迟判定。[JSON 数组项](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L78)不继承外层行字段，外层字段和显式视图仍校验。静态检查升至 v2。实服待验。
 

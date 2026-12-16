@@ -39,10 +39,11 @@ it('matches numbered paper copies and page order against independent observation
    identity:table.identity,scope:'p',readScope:()=> 'p',snapshot:table.applyResult({Result:{primaryKeyField:'id',
     data:{Count:found?1:0,Items:found?[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]:[]}}}),
   })})
+  const submitAction=vi.fn(async()=>({receiptRef:'PAPER-REGISTERED'}))
   const host=createContentReviewScriptHost({resolveView:()=>view,generation:1,isLoaded:true,destroyed:false},
    {scenarioId:'S',projectId:'P',assertCurrent:()=>{}},{readSelection:unused,readField:unused,readDecision:unused,
     readCompleted:unused,openFile:unused,readPaperRegistrationSelection:async()=>({selectionRef:'PAPER-REF',prepared,paper,observed}),
-    submitAction:vi.fn(async()=>({receiptRef:'PAPER-REGISTERED'}))})
+    submitAction})
   const controller=new AbortController()
   const command='content.review.preparePaperRegistration'
   await expect(host.invoke(command,{selectionRef:'OTHER'},controller.signal)).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
@@ -52,7 +53,12 @@ it('matches numbered paper copies and page order against independent observation
    .resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'PAPER-REGISTERED'}})
   found=true
   await expect(host.invoke(command,{selectionRef:'PAPER-REF'},controller.signal)).resolves.toMatchObject({registrationRef:'REG'})
+  const register=()=>host.invoke('content.review.registerPaper',{selectionRef:'PAPER-REF'},controller.signal)
+  await expect(register()).resolves.toMatchObject({state:'REGISTERED',registrationRef:'REG'})
+  expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'41'}),controller.signal)
   row.witnessRef='OTHER'
+  await expect(register()).rejects.toThrow('CONTENT_PAPER_REGISTRATION_CONFLICT')
+  expect(submitAction).toHaveBeenCalledOnce()
   await expect(host.invoke(command,{selectionRef:'PAPER-REF'},controller.signal)).rejects.toThrow('CONTENT_PAPER_REGISTRATION_CONFLICT')
   controller.abort()
   expect(()=>result.assertCurrent()).toThrow('CONTENT_REVIEW_PAGE_STALE')

@@ -116,10 +116,11 @@ it('binds a revocation to its authority, affected scope and original version',as
    bytes:invalidRegisteredBytes&&resourceVersionId==='REGISTERED-RESOURCE'?new ArrayBuffer(1):bytes,
    assertCurrent:evidence.assertCurrent}))
   const unused=async()=>{throw Error('UNEXPECTED_REVIEW_CALL')}
+  const submitAction=vi.fn(async()=>({receiptRef:'SIGNED-REG'}))
   const review=createContentReviewScriptHost({resolveView:key=>key==='S@ProducedFile@originalSignedRegistration'?registrationView:signatureView,
    generation:1,isLoaded:true,destroyed:false},
    {scenarioId:'S',projectId:'P',assertCurrent:evidence.assertCurrent},{readSelection:unused,readField:unused,
-    readDecision:unused,readCompleted:unused,openFile:unused,readSignedRegistrationSelection:async()=>({
+    readDecision:unused,readCompleted:unused,openFile:unused,submitAction,readSignedRegistrationSelection:async()=>({
      selectionRef:'FILE',request:fileRequest,assertCurrent:evidence.assertCurrent,open,
      original:{...fileScope,producedFileId:fileRequest.objectRef,objectVersion:fileRequest.objectVersion,
       versionHash:fileRequest.objectHash,assertCurrent:evidence.assertCurrent},
@@ -134,15 +135,25 @@ it('binds a revocation to its authority, affected scope and original version',as
   await expect(review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},reviewSignal))
    .resolves.toMatchObject({state:'PREPARED',record:{signedObjectRef:'SIGNED-FILE',fileHash}})
   expect(open).toHaveBeenCalledOnce()
+  const register=()=>review.invoke('content.review.registerSigned',{selectionRef:'FILE'},reviewSignal)
+  await expect(register()).resolves.toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'SIGNED-REG'}})
   registered=true
+  await expect(register()).resolves.toMatchObject({state:'SIGNED_REGISTERED',producedFileId:'REGISTERED'})
+  expect(submitAction).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({operationId:'41'}),reviewSignal)
   await expect(review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},reviewSignal))
    .resolves.toMatchObject({state:'SIGNED_REGISTERED',producedFileId:'REGISTERED',resourceVersionId:'REGISTERED-RESOURCE'})
   expect(open).toHaveBeenLastCalledWith({projectId:'P',resourceVersionId:'REGISTERED-RESOURCE'})
   registeredSigner='OTHER'
+  await expect(register()).rejects.toThrow('BID_SIGNED_REGISTRATION_REQUEST_MISMATCH')
   await expect(review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},reviewSignal))
    .rejects.toThrow('BID_SIGNED_REGISTRATION_REQUEST_MISMATCH')
   registeredSigner=fileRequest.signerRef
   invalidRegisteredBytes=true
+  await expect(register()).rejects.toThrow('BID_SIGNED_OUTPUT_HASH')
+  signatureView.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  await expect(register()).rejects.toThrow('BID_SIGNATURE_RECOVERY_VIEW')
+  signatureView.filterExpression=undefined
+  expect(submitAction).toHaveBeenCalledOnce()
   await expect(review.invoke('content.review.prepareSignedRegistration',{selectionRef:'FILE'},reviewSignal))
    .rejects.toThrow('BID_SIGNED_OUTPUT_HASH')
  }finally{signatures.destroy()}

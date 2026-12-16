@@ -5,14 +5,16 @@
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {recoverSignatureRequest} from '@/views/features/application/smart-bid/domain/content/review/submission/signature-request'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
+import type {ContentRevisionReadHost} from '../../content-revision-reader'
 
 type Request=Parameters<typeof recoverSignatureRequest>[0]
 const keys=['projectId','requestKey','requestDigest'] as const
 const fields=[...keys,'objectKind','objectRef','objectVersion','objectHash','positionRef','signerRef','state'] as const
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='SignatureRecord'&&
- view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&keys.every(field=>
-  hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+ view.viewId==='originalSignatureRequest'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
+ (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
+ matchesOriginalRegistrationScope(view,keys.map(field=>[field,field]))
 
 /** 空查保留未知；只使用当前代次可读的原始办理字段。 */
 export function readOriginalSignatureRequest(host:ContentRevisionReadHost,input:Request){
@@ -24,13 +26,16 @@ export function readOriginalSignatureRequest(host:ContentRevisionReadHost,input:
   const context={projectId,requestKey,requestDigest}
   const key=buildDataViewKey('SignatureRecord','originalSignatureRequest',scenarioId),view=runtime.resolveView(key)
   if(!view||!valid(view)||view.hasEditingChanges())throw Error('BID_SIGNATURE_RECOVERY_VIEW')
+  assertRegistrationViewRefreshable(view,'BID_SIGNATURE_RECOVERY_STALE')
   view.queryContext={...view.queryContext,...context}
   const assertScope=()=>{
    host.assertCurrent()
    if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
     keys.some(field=>view.queryContext[field]!==context[field]))throw Error('BID_SIGNATURE_RECOVERY_STALE')
   }
-  await view.refresh()
+  assertScope()
+  const read=await view.requestRefresh({defer:false})
+  if(!read.success||read.refreshStatus!=='read')throw Error('BID_SIGNATURE_RECOVERY_STALE')
   assertScope()
   if(!view.isCompleteResult()||view.rows.length>1)
    throw Error('BID_SIGNATURE_RECOVERY_INCOMPLETE')

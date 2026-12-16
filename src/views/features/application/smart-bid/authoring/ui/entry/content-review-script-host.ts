@@ -77,28 +77,27 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
      throw Error('CONTENT_REVIEW_PAGE_STALE')
    }
    assertCurrent()
-   if(name==='content.review.preparePaperRegistration'&&sources.readPaperRegistrationSelection){
+   if((name==='content.review.preparePaperRegistration'||name==='content.review.registerPaper')&&sources.readPaperRegistrationSelection){
+    const {submitAction}=sources
     const selection=await sources.readPaperRegistrationSelection(selectionRef,signal)
     assertCurrent()
     if(selection.selectionRef!==selectionRef||selection.prepared.request.projectId!==scope.projectId)
      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
     const prepared=preparePaperOutputRegistration(selection.prepared,selection.paper,selection.observed)
     const original=await readPaperRegistration({...scope,runtime,assertCurrent},prepared.record,prepared)
-    return Object.freeze({...prepared,registrationRef:original.state==='REGISTERED'?original.registrationRef:null,
-     assertCurrent:original.assertCurrent})
+    original.assertCurrent()
+    if(name==='content.review.preparePaperRegistration')
+     return Object.freeze({...prepared,registrationRef:original.state==='REGISTERED'?original.registrationRef:null,
+      assertCurrent:original.assertCurrent})
+    if(original.state==='REGISTERED')return original
+    if(!submitAction||sources.submitAction!==submitAction)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    const receipt=await submitAction({operationId:'41',requestKey:selection.prepared.request.requestKey,
+     prompt:'登记制作完成的纸件',inputs:{record:prepared.record}},signal)
+    assertCurrent();prepared.assertCurrent()
+    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:()=>{assertCurrent();prepared.assertCurrent()}})
    }
-   if(name==='content.review.registerPaper'&&sources.readPaperRegistrationSelection){
-    const selection=await sources.readPaperRegistrationSelection(selectionRef,signal)
-    assertCurrent()
-    if(selection.selectionRef!==selectionRef||selection.prepared.request.projectId!==scope.projectId||!sources.submitAction)
-     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
-    const prepared=preparePaperOutputRegistration(selection.prepared,selection.paper,selection.observed)
-    const receipt=await sources.submitAction({operationId:'41',requestKey:selection.prepared.request.requestKey,
-     prompt:'登记制作完成的纸件',inputs:{record:prepared.record}})
-    prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
-   }
-   if(name==='content.review.prepareSignedRegistration'&&sources.readSignedRegistrationSelection){
+   if((name==='content.review.prepareSignedRegistration'||name==='content.review.registerSigned')&&sources.readSignedRegistrationSelection){
+    const {submitAction}=sources
     const selection=await sources.readSignedRegistrationSelection(selectionRef,signal)
     const assertSelection=()=>{assertCurrent();selection.assertCurrent()}
     assertSelection()
@@ -118,20 +117,12 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
      assertRegistered()
      return Object.freeze({...registration,state:'SIGNED_REGISTERED' as const,assertCurrent:assertRegistered})
     }
-    return Object.freeze({state:'PREPARED' as const,...prepared,assertCurrent:registration.assertCurrent})
-   }
-   if(name==='content.review.registerSigned'&&sources.readSignedRegistrationSelection){
-    const selection=await sources.readSignedRegistrationSelection(selectionRef,signal)
-    const assertSelection=()=>{assertCurrent();selection.assertCurrent()}
-    assertSelection()
-    if(selection.selectionRef!==selectionRef||selection.request.projectId!==scope.projectId||!sources.submitAction)
-     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
-    const recovered=await readOriginalSignatureRequest({...scope,runtime,assertCurrent:assertSelection},selection.request)
-    if(recovered.state!=='SIGNED')return recovered
-    const prepared=await prepareSignedOutputRegistration(selection.original,selection.receipt,{recovered,open:selection.open})
-    prepared.assertCurrent()
-    const receipt=await sources.submitAction({operationId:'41',requestKey:selection.request.requestKey,
-     prompt:'登记制作完成的签后件',inputs:{record:prepared.record}})
+    registration.assertCurrent()
+    if(name==='content.review.prepareSignedRegistration')
+     return Object.freeze({state:'PREPARED' as const,...prepared,assertCurrent:registration.assertCurrent})
+    if(!submitAction||sources.submitAction!==submitAction)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    const receipt=await submitAction({operationId:'41',requestKey:prepared.record.signing.requestKey,
+     prompt:'登记制作完成的签后件',inputs:{record:prepared.record}},signal)
     prepared.assertCurrent()
     return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
    }

@@ -795,6 +795,8 @@ it('isolates validated inputs for two nodes sharing a published page and scene',
     await original.loadFromServer()
     expect(original.rows[0]?.['status']).toBe('pending')
     await router.push('/all')
+    supplied={limit:Infinity}
+    expect(open).toThrow('nodeInputs.args["limit"]')
     supplied={limit:false}
     expect(open).toThrow('nodeInputs.args["limit"]')
     supplied={limit:0,mode:'pending'}

@@ -128,9 +128,9 @@ export class PageRuntime {
     this.#bindScenarioGuard=options.bindScenarioGuard
     this.#tool=options.tool;this.#loadScenario=options.loadScenario;this.#loadTool=options.loadTool
     this.#resolveSource=options.resolveSource;this.#verifyLoad=options.verifyLoad ?? options.verifyLoadedSource
-    const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs)
+    const direct=options.viewInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.viewInputs,'viewInputs')
     const inputs=options.nodeInputs
-    const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set()),ids,{shared:scenarioInputs,views:direct})
+    const resolved=inputs===undefined ? undefined : resolveNodeInputs(PageRuntime.#copyInput(inputs,new Set(),'nodeInputs'),ids,{shared:scenarioInputs,views:direct})
     const viewInputs=resolved?.views??direct
     for(const [key,values] of Object.entries(viewInputs??{})){
       const scope=inputScenario(key,ids)
@@ -147,35 +147,35 @@ export class PageRuntime {
     assertUniqueScenarioInputKeys(text)
     return PageRuntime.#snapshotInputs(value)
   }
-  static #snapshotInputs(value:unknown):PageScenarioInputs {
-    const copy=PageRuntime.#copyInput(value,new Set())
-    if(!isRecord(copy))throw new TypeError('scenarioInputs 必须按场景 ID 提供参数对象')
+  static #snapshotInputs(value:unknown,source='scenarioInputs'):PageScenarioInputs {
+    const copy=PageRuntime.#copyInput(value,new Set(),source)
+    if(!isRecord(copy))throw new TypeError(`${source} 必须提供参数对象`)
     return Object.freeze(Object.fromEntries(Object.entries(copy).map(([id,context])=>{
-      if(!isRecord(context) || Object.keys(context).some(name=>!name.trim()))throw new TypeError(`scenarioInputs.${id} 必须是具名参数对象`)
+      if(!isRecord(context) || Object.keys(context).some(name=>!name.trim()))throw new TypeError(`${source}[${JSON.stringify(id)}] 必须是具名参数对象`)
       return [id,context]
     })))
   }
-  static #copyInput(value:unknown,ancestors:Set<object>):unknown {
+  static #copyInput(value:unknown,ancestors:Set<object>,path:string):unknown {
     if(value===null || typeof value==='string' || typeof value==='boolean')return value
     if(typeof value==='number' && Number.isFinite(value))return value
-    if(typeof value!=='object' || ancestors.has(value))throw new TypeError('scenarioInputs 只支持无循环的 JSON 值')
+    if(typeof value!=='object' || ancestors.has(value))throw new TypeError(`${path} 只支持无循环的 JSON 值`)
     const array=Array.isArray(value)
     const prototype:unknown=Object.getPrototypeOf(value)
-    if(!array && prototype!==Object.prototype && prototype!==null)throw new TypeError('scenarioInputs 只支持普通 JSON 对象')
+    if(!array && prototype!==Object.prototype && prototype!==null)throw new TypeError(`${path} 只支持普通 JSON 对象`)
     const descriptors=Object.getOwnPropertyDescriptors(value)
     const keys=Reflect.ownKeys(value)
     if(keys.some(key=>typeof key!=='string' || (!array || key!=='length')
-      && (!descriptors[key]?.enumerable || !Object.hasOwn(descriptors[key] ?? {},'value'))))throw new TypeError('scenarioInputs 不支持访问器或非 JSON 属性')
+      && (!descriptors[key]?.enumerable || !Object.hasOwn(descriptors[key] ?? {},'value'))))throw new TypeError(`${path} 不支持访问器或非 JSON 属性`)
     ancestors.add(value)
     try {
       if(array){
-        if(keys.length!==value.length+1)throw new TypeError('scenarioInputs 数组必须连续且无额外属性')
+        if(keys.length!==value.length+1)throw new TypeError(`${path} 数组必须连续且无额外属性`)
         return Object.freeze(Array.from({length:value.length},(_,index)=>{
-          if(!Object.hasOwn(value,index))throw new TypeError('scenarioInputs 数组不能有空洞')
-          return PageRuntime.#copyInput(value[index],ancestors)
+          if(!Object.hasOwn(value,index))throw new TypeError(`${path} 数组不能有空洞`)
+          return PageRuntime.#copyInput(value[index],ancestors,`${path}[${index}]`)
         }))
       }
-      return Object.freeze(Object.fromEntries(Object.entries(descriptors).map(([name,descriptor])=>[name,PageRuntime.#copyInput(descriptor.value,ancestors)])))
+      return Object.freeze(Object.fromEntries(Object.entries(descriptors).map(([name,descriptor])=>[name,PageRuntime.#copyInput(descriptor.value,ancestors,inputMemberPath(path,name))])))
     } finally { ancestors.delete(value) }
   }
   get instanceId():string { return this.call.instanceId }
@@ -412,4 +412,10 @@ function assertUniqueScenarioInputKeys(text:string):void {
       keys?.add(key)
     }
   }
+}
+
+/** 节点合同入口沿用声明和实参的诊断前缀，业务键按 JSON 字符串原样引用。 */
+function inputMemberPath(path:string,name:string):string {
+  if(path==='nodeInputs' && (name==='args'||name==='declarations'))return `${path}.${name}`
+  return `${path}[${JSON.stringify(name)}]`
 }

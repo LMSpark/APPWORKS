@@ -688,3 +688,18 @@ it('keeps sibling input names independent and ignores key-like string content', 
   const value = {A:{items:[{id:0},{id:false}],note:'} "note":{ \\ "'},B:{items:null,note:''}}
   expect(PageRuntime.parseScenarioInputs(JSON.stringify(value))).toEqual(value)
 })
+
+it('locates invalid JSON leaves before loading either a page or view', () => {
+  const loadScenario = vi.fn(async (id:string)=>data(id))
+  const options = {pageId:'orders',scenarioIds:['A'],loadScenario}
+  const values = {'a.b':[{limit:Infinity}]}
+  expect(()=>new PageRuntime({...options,nodeInputs:{declarations:{'a.b':{type:'array'}},args:values}}))
+    .toThrow('nodeInputs.args["a.b"][0]["limit"]')
+  expect(()=>new PageRuntime({...options,nodeInputs:{declarations:{limit:{type:'number',fixed:NaN}},args:{}}}))
+    .toThrow('nodeInputs.declarations["limit"]["fixed"]')
+  expect(()=>new PageRuntime({...options,viewInputs:{'A@Orders@list':values}}))
+    .toThrow('viewInputs["A@Orders@list"]["a.b"][0]["limit"]')
+  expect(()=>new PageRuntime({...options,scenarioInputs:{A:values}}))
+    .toThrow('scenarioInputs["A"]["a.b"][0]["limit"]')
+  expect(loadScenario).not.toHaveBeenCalled()
+})

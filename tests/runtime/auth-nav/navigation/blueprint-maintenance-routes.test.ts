@@ -72,3 +72,35 @@ it('reprojects same-title tasks from the current project after revocation and re
     check(allowed)
   }
 })
+
+it.each(['module','service','embedded','unknown'] as const)(
+  'withdraws a stale local route after a page becomes %s without dropping an independent call',async kind=>{
+    const target = '/orders/dispatch'
+    const original = page('DISPATCH',0,'',target)
+    const ready = page('READY',1,'')
+    const project = (record:ProjectBlueprintRecord) => assembleLowcodeRuntimeNavigation({
+      projectId:'PROJECT-1',applicationName:'工单',navigationRootId:'ROOT',records:[record,ready],
+      authorization:{items:[
+        {id:'DISPATCH',target,targetKind:'route',formKey:'WORK',children:[]},
+        {id:'READY',target:'cfg:orders',targetKind:'cfg',formKey:'WORK',children:[]},
+      ],contexts:[]},
+    })
+    let menu = project(original)
+    const router = createRouter({history:createMemoryHistory(),routes:[]})
+    const dynamic = createDynamicRouter({router,pageComponent:defineComponent({}),applicationPathPrefix:'/apps/:projectId',
+      loadNavigation:async()=>menu})
+    const registered = () => router.getRoutes().some(route=>route.path.endsWith(target))
+    try {
+      await dynamic.registerRoutes()
+      expect(menu.homePath).toBe(target)
+      expect(registered()).toBe(true)
+      menu = project({...original,kind})
+      await dynamic.refreshRoutes()
+      expect(registered()).toBe(false)
+      expect(menu.homePath).toBe('/__page/READY?scenarioId=WORK')
+      expect(router.resolve('/apps/PROJECT-1/__page/READY?scenarioId=WORK').matched).toHaveLength(1)
+      menu = project(original)
+      await dynamic.refreshRoutes()
+      expect(registered()).toBe(true)
+    } finally {dynamic.disposePageRuntimes()}
+  })

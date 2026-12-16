@@ -448,7 +448,7 @@ function matchesBlueprintEntryAuthorization(
   if (target?.startsWith('vue:')) return isVuePageNode(record) && matchesVuePageGrant(granted, target, scenarioId)
   const {targetKind} = runtimeTargetProjection(record)
   return granted.targetKind === targetKind && granted.target === (target ?? '')
-    && (targetKind !== 'route' || granted.formKey === (scenarioId ?? null))
+    && (targetKind !== 'route' || (isLocalPageNode(record) && granted.formKey === (scenarioId ?? null)))
 }
 
 /** 将 lowcode 记录和后端授权证据直接装配为应用壳唯一运行导航合同。 */
@@ -629,4 +629,11 @@ function businessNavigationRoots(input: LowcodeRuntimeNavigationAssemblyInput, c
 function matchesPageCall(record: ProjectModel.ProjectBlueprintRecord, grant: LowcodeNavigationAuthorizationItem, target: string): boolean {
   return record.kind !== 'unknown' && ProjectModel.projectNodeDeliveryKind(record) === 'page' &&
     matchesConfigPageGrant(grant, target, record.dataSpace?.scenarioId)
+}
+
+/** 普通本地地址也可能残留在已改种类的节点上，只有正式页面交付类型可注册为页面路由。 */
+function isLocalPageNode(record: ProjectModel.ProjectBlueprintRecord): boolean {
+  if (record.kind === 'unknown') return false
+  const delivery = ProjectModel.projectNodeDeliveryKind(record)
+  return delivery === 'page' || delivery === 'system-page'
 }

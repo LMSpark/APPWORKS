@@ -1,8 +1,9 @@
 import {DataViewSaveNotAppliedError, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {toErrorMessage} from '@spark-appworks/spark-utils'
+import {readFormalRecordAbsence} from '@/platform-adapters/data-space/formal-record-absence'
 
 type Id = string | number
-type Target = Readonly<{view: DataView; ids: readonly Id[]; context: string}>
+type Target = Readonly<{view: DataView; ids: readonly Id[]; context: string; drafts: Map<Id, object>}>
 type DeleteCommand = Readonly<{rule: DataView; children: readonly DataView[]; id: Id}>
 
 export type DimensionRuleDeletion = {
@@ -32,6 +33,11 @@ function assertOwned(state: DimensionRuleDeletion): void {
   assertCurrent(state)
   for (const target of state.targets) {
     const tracking = target.view.dirtyTracking
+    for (const [id, original] of target.drafts) {
+      if (tracking.isPendingDelete(id) && tracking.getPendingDeleteSnapshot(id) !== original) {
+        throw new Error('规则删除草稿已变化，请重新确认，原命令不能接管')
+      }
+    }
     if (target.view.hasEditingChanges() || tracking.pendingCreateIds.size || tracking.dirtyRowIds.size
       || [...tracking.pendingDeleteIds].some(id => !target.ids.includes(id))) {
       throw new Error('规则删除视图还有其他待处理修改，不能自动丢弃')
@@ -42,42 +48,69 @@ function assertOwned(state: DimensionRuleDeletion): void {
 export async function stageRuleDeletion({rule, children, id}: DeleteCommand): Promise<DimensionRuleDeletion> {
   const dataSet = rule.dataSet
   if (!dataSet || children.some(child => child.dataSet !== dataSet)) throw new Error('规则删除缺少同一DataSet')
-  const targets: Target[] = children.map(view => ({view, ids: view.rows.map(row => {
+  const header = rule.rows.find(row => rule.getPkKey(row) === id)
+  if (!header || dataSet.getView('Bil_Dimension_Rule', 'default') !== rule) throw new Error('规则原目标已失效')
+  const account = header['account_set_id']
+  if (typeof account !== 'string' || !account.trim()) throw new Error('规则账套不可确认')
+  rule.captureReadRow(header, [rule.primaryKey, 'account_set_id'])()
+  const sources = ['Bil_Dimension_Rule_Condition', 'Bil_Dimension_Rule_Result'].map(model => dataSet.getView(model, 'byRule'))
+  if (children.length !== sources.length || children.some((child, index) =>
+    sources[index] !== child || child.queryContext['ruleId'] !== String(id)
+    || !child.isCompleteResult())) throw new Error('规则子项来源错误或未完整读取')
+  const targets: Target[] = children.map(view => ({view, drafts: new Map(), ids: view.rows.map(row => {
+    view.captureReadRow(row, [view.primaryKey, 'rule_id', 'account_set_id'])()
+    if (row['account_set_id'] !== account) throw new Error('规则子项账套不匹配')
     const childId = view.getPkKey(row)
     if (childId === undefined || String(row['rule_id'] ?? '') !== String(id)) throw new Error('规则子项缺少原生身份或归属不匹配')
     return childId
   }), context: JSON.stringify(view.queryContext)}))
-  targets.push({view: rule, ids: [id], context: JSON.stringify(rule.queryContext)})
+  targets.push({view: rule, drafts: new Map(), ids: [id], context: JSON.stringify(rule.queryContext)})
   if (targets.some(target => new Set(target.ids).size !== target.ids.length)) throw new Error('规则删除目标身份不唯一')
   const state: DimensionRuleDeletion = {id, dataSet, targets, phase: 'continue', message: ''}
   for (const target of targets) target.view.assertResultReplacementAllowed()
   try {
+    const checks = targets.map(target => target.view.captureReadResult())
     for (const target of targets) for (const rowId of target.ids) {
+      for (const check of checks) check()
       assertCurrent(state)
       if (await target.view.removeRow(rowId) !== true) throw new Error(`记录 ${String(rowId)} 删除准备失败`)
+      const draft = target.view.dirtyTracking.getPendingDeleteSnapshot(rowId)
+      if (!draft) throw new Error('规则删除缺少原暂存身份')
+      target.drafts.set(rowId, draft)
     }
     assertCurrent(state)
     return state
   } catch (cause) {
     assertCurrent(state)
-    for (const target of targets) target.view.discardPendingChanges(target.ids)
+    for (const target of targets) {
+      for (const [rowId, original] of target.drafts) {
+        if (target.view.dirtyTracking.getPendingDeleteSnapshot(rowId) === original) target.view.discardPendingChanges([rowId])
+      }
+    }
     throw cause
   }
 }
 
 async function reload(state: DimensionRuleDeletion, requireDeleted: boolean): Promise<void> {
   state.phase = 'reload'
+  const reads: Array<() => void> = []
   for (const target of state.targets) {
     assertCurrent(state)
-    const result = await target.view.requestRefresh()
+    const result = await target.view.requestRefresh({defer: false})
     if (result.refreshStatus !== 'read') throw new Error(result.message ?? '删除回读未完成')
+    reads.push(target.view.captureReadResult())
+    if (requireDeleted && target.ids.length) {
+      await readFormalRecordAbsence({view: target.view, ids: target.ids, queryContext: {...target.view.queryContext},
+        assertCurrent: () => assertCurrent(state)})
+    }
   }
   assertCurrent(state)
+  for (const check of reads) check()
   if (requireDeleted) {
     const rule = state.targets.at(-1)
     if (!rule || rule.view.rows.some(row => rule.view.getPkKey(row) === state.id)
-      || state.targets.slice(0, -1).some(target => target.view.rows.length > 0)) {
-      throw new Error('正式回读仍存在规则或子项')
+      || state.targets.slice(0, -1).some(target => !target.view.isCompleteResult(0))) {
+      throw new Error('正式回读未确认规则和全部子项已删除')
     }
   }
   state.phase = 'done'

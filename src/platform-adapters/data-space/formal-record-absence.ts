@@ -25,6 +25,8 @@ export async function readFormalRecordAbsence(input: FormalRecordAbsence): Promi
   }
   await withQueryView(view, 'deletedRecord', async probe => {
     probe.queryContext = queryContext
+    // 原键存在性查询不投影列表排序列，也不改变原视图的顺序。
+    probe.sortExpression = []
     probe.queryConfig = {...probe.queryConfig, allPages: false, pagination: 'paged', cacheType: 'none', fields: [field]}
     const result = await probe.loadFromServer({page: 1, pageSize: 1, filter: {field, operator: 'in', value: [...ids]}})
     assertCurrent()

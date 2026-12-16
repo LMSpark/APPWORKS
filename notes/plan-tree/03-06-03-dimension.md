@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+第 886 批（03-06-03-01，规则和子项删除）。[页面确认](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L442)后及子项加载后复核原行。按原规则键核[条件、结果两组](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-deletion.ts#L56)完整性及账套，逐行暂存。[原草稿](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-deletion.ts#L38)撤回后同键重建，旧命令不得提交或丢弃新草稿。分阶段确认后[按原键回读](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-deletion.ts#L103)，子项需完整零行。[临时查询](../../src/platform-adapters/data-space/formal-record-absence.ts#L28)不继承列表排序。[同键换行](../../tests/runtime/application/dimension/dimension-design-page.test.ts#L367)、[重建和续办](../../tests/runtime/application/dimension/dimension-rule-deletion.test.ts#L215)、[错属与未读全](../../tests/runtime/application/dimension/dimension-rule-deletion.test.ts#L238)、[仅重读](../../tests/runtime/application/dimension/dimension-rule-deletion.test.ts#L253)均以本地夹具复核。账套不能代替企业或应用归属。待服务方提供正式版本、并发裁决及分项回执后，由配置管理人独立重开原规则和子项。
+
 两处建立同名维度，其中一处改版，在两个消费者核原引用、版本和历史台账。
 
 ## 异常与恢复

@@ -346,7 +346,7 @@ describe('维度规则页面入口与生命周期', () => {
   })
 
 
-  async function beginRuleDeletion(f: Awaited<ReturnType<typeof open>>) {
+  async function beginRuleDeletion(f: Awaited<ReturnType<typeof open>>, beforeConfirm?: () => Promise<void>) {
     const table = f.wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey') === keys.rule)
     const row = f.rule.rows.find(item => item['rowid'] === 'R1')
     const action = table?.props('actions')?.children?.find(item =>
@@ -359,9 +359,21 @@ describe('维度规则页面入口与生命周期', () => {
     const confirm = Array.from(document.querySelectorAll<HTMLButtonElement>('.el-message-box__btns button')).reverse()
       .find(button => button.textContent?.trim() === '确定')
     if (!confirm) throw new Error('缺少删除确认按钮')
+    await beforeConfirm?.()
     confirm.click()
     await flushPromises()
   }
+
+  it('规则同键重查后旧确认不能删除新目标', async () => {
+    const f = await open({existing: true})
+    await beginRuleDeletion(f, async () => {
+      f.http.records['Bil_Dimension_Rule']![0]!['rule_name'] = '替代规则'
+      await f.rule.refresh()
+    })
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.rule.rows[0]?.['rule_name']).toBe('替代规则')
+    expect(f.instance.isDirty).toBe(false)
+  })
 
   it('allows original child receipt with another rule draft', async () => {
     const f = await open({existing: true, prepare: fixture => {

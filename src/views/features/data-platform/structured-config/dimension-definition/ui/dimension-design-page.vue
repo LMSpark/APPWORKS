@@ -439,8 +439,11 @@ const removeRule = (row: DataRow) => guarded(async () => {
   const rule = view(ruleKey), id = rule.getPkKey(row)
   if (id === undefined) throw new Error('规则缺少原生身份')
   for (const target of [rule, view(conditionKey), view(resultKey)]) target.assertResultReplacementAllowed()
+  const checkRule = rule.captureReadRow(row, [rule.primaryKey, 'rule_name', 'account_set_id'])
   if (!await confirmDelete(text(row, 'rule_name') || String(id))) return
+  checkRule()
   await loadRule(id)
+  checkRule()
   const state = await stageRuleDeletion({rule, children: [view(conditionKey), view(resultKey)], id})
   deletion.value = state
   await submitRuleDeletion(state)

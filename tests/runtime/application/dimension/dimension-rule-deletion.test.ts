@@ -50,14 +50,14 @@ describe('维度规则删除回执', () => {
       expect(f.state.phase).toBe('continue')
       await submitRuleDeletion(f.state)
     }
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.http.saves.map(item=>item.table)).toEqual(['Bil_Dimension_Rule_Condition','Bil_Dimension_Rule_Result','Bil_Dimension_Rule'])
   })
 
   it('按子项、规则顺序提交，并精确回读确认删除', async () => {
     const f = await prepare()
     await submitRuleDeletion(f.state)
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.state.message).toBe('规则已删除并回读确认')
     expect(f.http.saves.map(item => item.table)).toEqual([
       'Bil_Dimension_Rule_Condition', 'Bil_Dimension_Rule_Result', 'Bil_Dimension_Rule',
@@ -85,7 +85,7 @@ describe('维度规则删除回执', () => {
     expect(f.http.records['Bil_Dimension_Rule_Condition']).toEqual([])
     expect(f.http.records['Bil_Dimension_Rule_Result']).toEqual([])
     expect(f.http.records['Bil_Dimension_Rule']).toEqual([])
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
   })
 
   it('子项仍在且原请求没有回执时保持待核，不能重新提交', async () => {
@@ -116,7 +116,7 @@ describe('维度规则删除回执', () => {
     expect(f.http.saves).toHaveLength(3)
     expect(f.http.records['Bil_Dimension_Rule']).toHaveLength(0)
     await verifyRuleDeletion(f.state)
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.rule.hasUnconfirmedSave).toBe(false)
     expect(f.condition.hasUnconfirmedSave).toBe(false)
     expect(f.result.hasUnconfirmedSave).toBe(false)
@@ -152,7 +152,7 @@ describe('维度规则删除回执', () => {
     expect(f.http.records['Bil_Dimension_Rule_Condition']).toHaveLength(0)
     expect(f.http.records['Bil_Dimension_Rule_Result']).toHaveLength(0)
     await settleRuleDeletion(f.state)
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.state.message).toContain('请核对规则 R1 的实际结果')
     expect(f.rule.rows).toHaveLength(1)
     expect(f.condition.rows).toHaveLength(0)
@@ -175,7 +175,7 @@ describe('维度规则删除回执', () => {
     expect(f.result.hasUnconfirmedSave).toBe(true)
     expect(f.http.saves).toHaveLength(2)
     await abandonRuleDeletion(f.state)
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.state.message).toContain('请核对规则 R1 的实际结果')
     expect(f.rule.rows).toHaveLength(1)
     expect(f.condition.rows).toHaveLength(1)
@@ -207,7 +207,59 @@ describe('维度规则删除回执', () => {
     expect(f.http.saves).toHaveLength(3)
     fail = false
     await retryRuleDeletionReadback(f.state)
-    expect(f.state.phase).toBe('done')
+    expect(f.state.phase, f.state.message).toBe('done')
     expect(f.http.saves).toHaveLength(3)
   })
+})
+
+it.each(['child', 'rule', 'continued'] as const)('旧命令不能提交或清除同键重建的 %s 删除草稿', async mode => {
+  const f = await prepare()
+  if (mode === 'continued') {
+    f.http.failAfterWrite = true
+    await submitRuleDeletion(f.state)
+    await verifyRuleDeletion(f.state)
+    expect(f.state.phase).toBe('continue')
+  }
+  const [view, id] = mode === 'child' ? [f.condition, 'COND1'] as const : [f.rule, 'R1'] as const
+  const count = f.http.saves.length
+  const previous = view.dirtyTracking.getPendingDeleteSnapshot(id)
+  view.discardPendingChanges([id])
+  expect(await view.removeRow(id)).toBe(true)
+  const next = view.dirtyTracking.getPendingDeleteSnapshot(id)
+  expect(next).toBeDefined()
+  expect(next).not.toBe(previous)
+  await expect(submitRuleDeletion(f.state)).rejects.toThrow(/删除草稿已变化/)
+  await expect(settleRuleDeletion(f.state)).rejects.toThrow(/删除草稿已变化/)
+  expect(view.dirtyTracking.getPendingDeleteSnapshot(id)).toBe(next)
+  expect(f.http.saves).toHaveLength(count)
+  expect(f.http.records['Bil_Dimension_Rule']).toHaveLength(1)
+})
+
+it.each(['missing', 'wrong-account', 'incomplete'] as const)('规则删除不能使用不完整或错属的子项 %s', async mode => {
+  const f = await createDimensionRuntime()
+  runtimes.push(f.runtime)
+  await seedDimensionRule(f)
+  if (mode === 'wrong-account') {
+    f.http.records['Bil_Dimension_Rule_Result']![0]!['account_set_id'] = 'OTHER'
+    await f.result.refresh()
+  }
+  if (mode === 'incomplete') vi.spyOn(f.condition, 'isCompleteResult').mockReturnValue(false)
+  const children = mode === 'missing' ? [f.condition] : [f.condition, f.result]
+  await expect(stageRuleDeletion({rule: f.rule, children, id: 'R1'})).rejects.toThrow(/子项/)
+  for (const view of [f.rule, f.condition, f.result]) expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it('子项回读未读全时不能确认删除，恢复只重读原键', async () => {
+  const f = await prepare()
+  const complete = vi.spyOn(f.result, 'isCompleteResult').mockReturnValue(false)
+  await submitRuleDeletion(f.state)
+  expect(f.state.phase).toBe('reload')
+  expect(f.http.saves).toHaveLength(3)
+  complete.mockRestore()
+  const probe = vi.spyOn(f.rule, 'createQueryView')
+  await retryRuleDeletionReadback(f.state)
+  expect(probe).toHaveBeenCalled()
+  expect(f.state.phase).toBe('done')
+  expect(f.http.saves).toHaveLength(3)
 })

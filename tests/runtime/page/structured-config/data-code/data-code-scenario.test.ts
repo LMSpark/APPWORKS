@@ -209,6 +209,15 @@ describe('formal code-design scenario', () => {
     expect(await addCodeSegment(ds)).toMatchObject({CodeDesignID:'NEW'})
     expect(http.records['Base_CodeDesign']!.filter(row=>row['rowid']==='NEW')).toHaveLength(1)
   })
+  it.each(['applicationId','codeDesignId'])('refuses a staged segment deletion after switching %s', async field => {
+    const {ds,http}=await open(),nodes=ds.getView('Base_CodeNodeDesign')!,main=ds.getView('Base_CodeDesign')!
+    await nodes.removeRow('N1')
+    main.queryContext={...main.queryContext,[field]:'OTHER'}
+    await expect(saveDataCodeDesign(ds)).rejects.toThrow()
+    expect(http.saves).toEqual([])
+    expect(main.hasEditingChanges()).toBe(false)
+    expect(nodes.dirtyTracking.pendingDeleteIds.has('N1')).toBe(true)
+  })
   it('saves an explicitly confirmed last-segment deletion without imposing the example-generation precondition', async () => {
     const {ds,http}=await open(),nodes=ds.getView('Base_CodeNodeDesign')!
     await nodes.removeRow('N1')

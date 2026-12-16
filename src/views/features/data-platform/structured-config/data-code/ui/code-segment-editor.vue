@@ -15,7 +15,7 @@ AI用途：编码编辑器内的窄分段区域，传入完整节点绑定及宿
       <p>确定删除所选分段？</p>
       <template #footer>
         <RendererButton label="取消删除分段" :disabled="acting" @click="removing = undefined" />
-        <RendererButton label="确定删除分段" :disabled="acting" @click="remove(removing)" />
+        <RendererButton label="确定删除分段" :disabled="acting" @click="remove(selectedIds)" />
       </template>
     </RendererDialog>
   </section>
@@ -24,12 +24,12 @@ AI用途：编码编辑器内的窄分段区域，传入完整节点绑定及宿
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef} from 'vue'
 import {buildDataViewKey, parseDataViewKey, type DataRow, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
-import {isFixedCodeNode} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
+import {captureCodeRemoval, isFixedCodeNode} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {addCodeSegment, changeCodeSegmentType, removeCodeSegments} from '@/platform-adapters/resources/structured-config/data-code/segment-ops'
 const props = defineProps<{dataViewKey: string; interactionLocked: boolean}>()
 const emit = defineEmits<{select: [row: DataRow]}>()
 const {sparkConsume} = useSparkComponent({type: 'code-segment-editor'}), runtime = sparkConsume(PAGE_RUNTIME)
-const acting = ref(false), error = ref(''), revision = ref(0), removing = shallowRef<Array<string | number>>()
+const acting = ref(false), error = ref(''), revision = ref(0), removing = shallowRef<ReturnType<typeof captureCodeRemoval>>()
 let unsubscribe: (() => void) | undefined
 const busy = computed(() => acting.value || removing.value !== undefined)
 defineExpose({busy})
@@ -80,12 +80,20 @@ function beginRemove(): void {
   if (!canRemove.value) return
   const ids = [...selectedIds.value]
   if (ids.every(id => view.value?.dirtyTracking.pendingCreateIds.has(id))) {void remove(ids); return}
-  removing.value = ids
+  try {
+    if (view.value) removing.value = captureCodeRemoval(view.value, ids)
+  } catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }
 async function remove(ids: readonly (string | number)[]): Promise<void> {
   if (acting.value || props.interactionLocked) return
   acting.value = true; error.value = ''
-  try {await removeCodeSegments(dataSet(), ids)}
+  try {
+    const nodes = runtime?.resolveView(props.dataViewKey)
+    if (!nodes || nodes !== view.value) throw Error('编码分段目标已改变')
+    if (removing.value) removing.value(nodes, ids)
+    else if (!ids.every(id => nodes.dirtyTracking.isPendingCreate(id))) throw Error('请重新确认删除分段')
+    await removeCodeSegments(dataSet(), ids)
+  }
   catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {removing.value = undefined; acting.value = false; revision.value++}
 }

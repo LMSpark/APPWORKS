@@ -36,7 +36,7 @@ AI用途：恢复分类编码段的来源选择时复用此弹窗，并提供完
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererButton, RendererDialog, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
-import {codeNodeTypeLabel, saveCodeClasses, selectCodeClass} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
+import {captureCodeRemoval, codeNodeTypeLabel, saveCodeClasses, selectCodeClass} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 import CodeClassEditDialog from './code-class-edit-dialog.vue'
 const props = defineProps<{dataViewKey: string; nodeId: string | number}>()
@@ -46,7 +46,7 @@ const target = {...props}, parsed = parseDataViewKey(target.dataViewKey)
 const catalogKey = parsed?.scope ? buildDataViewKey('Base_CodeClassTable', 'default', parsed.scope) : ''
 const catalog = shallowRef<DataView>(), ready = ref(false), loading = ref(true), acting = ref(false), error = ref(''), revision = ref(0)
 const editing = shallowRef<{classId: string | number; busTableRowid: string; created?: boolean}>()
-const removing = shallowRef<{id: string | number}>()
+const removing = shallowRef<ReturnType<typeof captureCodeRemoval>>()
 let active = true, nodes: DataView | undefined, original: DataRow | null = null, unsubscribe: (() => void) | undefined
 const selected = computed(() => {revision.value; return catalog.value?.currentRow})
 const busy = computed(() => {revision.value; return loading.value || acting.value || !!editing.value || !!removing.value || catalog.value?.mutating === true})
@@ -114,17 +114,19 @@ function removeClass(): void {
   try {
     const view = assertTarget(), row = view.currentRow, id = row ? view.getPkKey(row) : undefined
     if (id === undefined) throw new Error('请选择要删除的分类规则')
-    removing.value = {id}
+    removing.value = captureCodeRemoval(view, [id])
   } catch (cause) {error.value = cause instanceof Error ? cause.message : String(cause)}
 }
 function cancelRemoveClass(): void {if (!acting.value) removing.value = undefined}
 async function confirmRemoveClass(): Promise<void> {
   if (!ready.value || loading.value || acting.value || unconfirmed.value || !removing.value) return
-  const id = removing.value.id
+  const check = removing.value
   acting.value = true; error.value = ''
   try {
     const view = assertTarget(), row = view.currentRow
-    if (!row || view.getPkKey(row) !== id) throw new Error('分类删除目标已改变，请重新选择')
+    const id = row ? view.getPkKey(row) : undefined
+    if (id === undefined) throw new Error('分类删除目标已改变，请重新选择')
+    check(view, [id])
     const result = await view.removeRow(id)
     if (result === false || typeof result === 'object' && !result.success) throw new Error(typeof result === 'object' ? result.message ?? '删除未完成' : '删除未完成')
   } catch (cause) {if (active) error.value = cause instanceof Error ? cause.message : String(cause)}

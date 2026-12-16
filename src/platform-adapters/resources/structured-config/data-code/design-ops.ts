@@ -248,3 +248,25 @@ export async function saveDataCodeDesign(dataSet: DataSet) {
   }
   return settleCodeSave(dataSet, views)
 }
+
+/** 删除确认仅适用于打开对话框时选中的原查询行或原新增草稿，不能跨刷新复用同键。 */
+export function captureCodeRemoval(view: DataView, ids: ReadonlyArray<string | number>) {
+  const checks = ids.map(id => {
+    const row = view.rows.find(item => view.getPkKey(item) === id)
+    if (!row) throw Error('待删除记录已变化，请重新选择')
+    const added = view.dirtyTracking.isPendingCreate(id)
+    const check = added ? undefined : view.captureReadRow(row, [view.primaryKey])
+    return () => {
+      if (!view.rows.includes(row) || view.getPkKey(row) !== id || added !== view.dirtyTracking.isPendingCreate(id)) {
+        throw Error('待删除记录已变化，请重新选择')
+      }
+      check?.()
+    }
+  })
+  return (current: DataView, selected: ReadonlyArray<string | number>) => {
+    if (current !== view || current.destroyed || ids.length !== selected.length || ids.some(id => !selected.includes(id))) {
+      throw Error('删除目标已改变，请重新选择')
+    }
+    for (const check of checks) check()
+  }
+}

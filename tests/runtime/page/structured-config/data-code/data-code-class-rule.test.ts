@@ -210,6 +210,17 @@ describe('classification selection through original views', () => {
     expect(f.catalog.getEditingRow('K1') ?? f.catalog.currentRow).toMatchObject({TableName: '分类表', TextFieldName: 'code', ValueFieldName: 'id', description: '原说明'})
     expect(f.service.http.saves).toEqual([])
   })
+  it('does not delete a reloaded classification with the same key using an old confirmation', async () => {
+    const f = await fixture()
+    await vi.waitFor(() => expect(f.catalog.requestState).toBe(RequestState.Loaded))
+    f.catalog.setCurrentRowById('K1'); await flushPromises(); await f.click('删除', false)
+    await f.catalog.refresh()
+    f.catalog.setCurrentRowById('K1'); await flushPromises()
+    await f.click('确定删除')
+    expect(f.catalog.dirtyTracking.pendingDeleteIds.size).toBe(0)
+    expect(f.catalog.rows[0]?.['rowid']).toBe('K1')
+    expect(f.service.http.saves).toEqual([])
+  })
   it('requires deletion confirmation and leaves every draft unchanged when the confirmation is cancelled', async () => {
     const f = await fixture()
     await vi.waitFor(() => expect(f.catalog.requestState).toBe(RequestState.Loaded))

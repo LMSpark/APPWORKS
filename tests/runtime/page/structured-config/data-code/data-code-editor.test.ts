@@ -260,6 +260,24 @@ describe('code editor formal main and node views', () => {
     expect(main.getEditingRow('C1')?.['Name']).toBe('此前草稿')
     expect(state.current.http.saves).toEqual([])
   })
+  it.each(['refresh', 'deselect'])('refuses stale segment confirmation after %s', async mode => {
+    const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor'), {wrapper} = await open()
+    await vi.waitFor(() => expect(wrapper.findAllComponents(RendererButton).some(button => button.props('label') === '删除分段')).toBe(true))
+    const ds = await loaded.mock.results[0]!.value, nodes = ds.getView('Base_CodeNodeDesign')!
+    nodes.setCurrentRowById('N1'); nodes.setSelectedRows([nodes.currentRow!]); await flushPromises()
+    const click = async (label: string) => {await wrapper.findAllComponents(RendererButton).find(button => button.props('label') === label)!.get('button').trigger('click'); await flushPromises()}
+    await click('删除分段')
+    if (mode === 'refresh') {
+      await nodes.refresh()
+      nodes.setCurrentRowById('N1')
+      nodes.setSelectedRows([nodes.currentRow!])
+    } else nodes.setSelectedRows([])
+    await flushPromises()
+    await click('确定删除分段')
+    expect(nodes.dirtyTracking.pendingDeleteIds.size).toBe(0)
+    expect(nodes.rows[0]?.['rowid']).toBe('N1')
+    expect(state.current.http.saves).toEqual([])
+  })
   it('requires confirmation before staging a persisted segment deletion and restores it on design cancel', async () => {
     const loaded = vi.spyOn(LowcodeDataCode, 'loadEditor'), {wrapper} = await open()
     await vi.waitFor(() => expect(wrapper.findAllComponents(RendererButton).some(button => button.props('label') === '删除分段')).toBe(true))

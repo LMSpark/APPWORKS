@@ -54,9 +54,10 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
   const error='CONFIGURATION_RELEASE_PAGE_REQUEST'
   if(!isRecord(input)||Object.hasOwn(input,'scopeId'))throw Error(error)
   const current=capturePageRuntimeCall(runtime,signal)
+  const originalFields=Object.entries(input)
   const assertCurrent=()=>{
    assertBinding()
-   if(!current())
+   if(!current()||Object.keys(input).length!==originalFields.length||originalFields.some(([field,value])=>input[field]!==value))
     throw Error('CONFIGURATION_RELEASE_PAGE_STALE')
   }
   assertBinding()

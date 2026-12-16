@@ -27,10 +27,16 @@ export async function readOriginalConfigurationRelease(input:Request,source:Read
   expectedPointerVersion!==null&&!identity(expectedPointerVersion))throw Error(error)
  const request=Object.freeze({kind,key,scopeId,requestKey,requestDigest,action,expectedPointerVersion,version})
  const receipt=await source.lookup(request)
- const assertCurrent=()=>{source.assertCurrent();receipt?.assertCurrent()}
+ const fields=['kind','key','scopeId','requestKey','requestDigest','action','expectedPointerVersion'] as const
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  receipt?.assertCurrent()
+  if(fields.some(field=>input[field]!==request[field])||input.version.versionId!==version.versionId||
+   input.version.digest!==version.digest)throw Error(error)
+ }
  assertCurrent()
  if(!receipt)return Object.freeze({status:'UNKNOWN' as const,assertCurrent})
- const fields=['kind','key','scopeId','requestKey','requestDigest','action','expectedPointerVersion'] as const
+
  if(fields.some(field=>receipt[field]!==request[field])||receipt.version.versionId!==version.versionId||receipt.version.digest!==version.digest)
   throw Error(error)
  if(receipt.status==='UNKNOWN')return Object.freeze({status:receipt.status,assertCurrent})

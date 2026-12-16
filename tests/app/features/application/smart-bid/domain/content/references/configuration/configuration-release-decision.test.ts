@@ -321,6 +321,12 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
    impact:{assessmentComplete:false},
   })
   expect(readDisableImpact).toHaveBeenCalledExactlyOnceWith({...scope,...version,releaseRef:'STOP'},signal)
+  const recovery={kind:scope.kind,key:scope.key,requestKey:request.requestKey,requestDigest:disabled.requestDigest,
+   versionId:version.versionId,versionDigest:version.digest,action:'DISABLE',expectedPointerVersion:'P1'}
+  const lateRecovery=page.invoke('configuration.release.readOriginal',recovery,signal)
+  recovery.requestKey='OTHER'
+  await expect.soft(lateRecovery).rejects.toThrow('CONFIGURATION_RELEASE_PAGE_STALE')
+  expect.soft(readDisableImpact).toHaveBeenCalledTimes(1)
   row.status='NOT_APPLIED'
   await expect(page.invoke('configuration.release.readOriginal',{
    kind:scope.kind,key:scope.key,requestKey:request.requestKey,requestDigest:disabled.requestDigest,
@@ -440,4 +446,22 @@ it.each(['permission','release','lock','owner','sent','removed','complete'])('å
  if(mode==='removed')source.uses.pop()
  if(mode==='complete')source.complete=false
  expect(result.assertCurrent).toThrow('CONFIGURATION_DISABLE_IMPACT_SCOPE')
+})
+
+it.each(['UNKNOWN','NOT_APPLIED','APPLIED'] as const)('withdraws %s when the original release selection changes',async status=>{
+ const input={kind:'TEMPLATE',key:'BID',scopeId:'P',requestKey:'Q',requestDigest:'a'.repeat(64),
+  version:{versionId:'V',digest:'b'.repeat(64)},action:'ENABLE' as const,expectedPointerVersion:null}
+ const read=()=>readOriginalConfigurationRelease(input,{assertCurrent(){},lookup:async request=>{
+  if(status==='UNKNOWN')return undefined
+  if(status==='NOT_APPLIED')return {...request,status,terminalRef:'T',assertCurrent(){}}
+  return {...request,status,state:'ENABLED',releaseRef:'R',resultPointerVersion:'P1',assertCurrent(){}}
+ }})
+ const pending=read()
+ input.requestKey='OTHER'
+ await expect.soft(pending).rejects.toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+ input.requestKey='Q'
+ const proof=await read()
+ expect(proof.status).toBe(status)
+ input.version.versionId='V2'
+ expect(proof.assertCurrent).toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
 })

@@ -12,7 +12,7 @@ import type {DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/
 import {
   toError,
   type AiDeliveryArtifact,
-  type AiDeliveryMode,
+  type AiDeliveryMode, type AiDeliveryResult,
   type AiDeliveryPort,
 } from '@/services/ai/ai-delivery-port'
 import {
@@ -153,6 +153,7 @@ function createPageDesignDeliveryPort(
       }
       if (targetNames.includes('rule.json')) context.assertRuleReady?.()
       let scenarioBatchId: string | undefined
+      let scenarioSettlement: AiDeliveryResult['scenarioSettlement']
       let submitScene: ReturnType<typeof prepareScenarioDefinitionSave> | undefined
       if (scene && shouldSaveScene && scenarioId !== undefined) {
         try {
@@ -160,6 +161,10 @@ function createPageDesignDeliveryPort(
             throw Error('场景定义存在其他批次待核回执，请先独立核验原次')
           }
           submitScene = prepareScenarioDefinitionSave({dataSet: scene, scenarioId,
+            onJournal: journal => {
+              scenarioSettlement = Object.freeze(journal.views.map(({tableName, viewId, ids, state, confirmedCount}) =>
+                Object.freeze({tableName, viewId, ids: Object.freeze([...ids]), state, confirmedCount})))
+            },
             views: selection ?? sceneViews.map(({tableName, viewId}) => ({tableName, viewId})),
             assertCurrent: () => {
               assertCurrent?.()
@@ -220,7 +225,9 @@ function createPageDesignDeliveryPort(
       return {
         mode: options.mode,
         status: errors.length === 0 ? 'saved' : 'failed',
+        ...(scenarioId === undefined ? {} : {scenarioId}),
         ...(scenarioBatchId === undefined ? {} : { scenarioBatchId }),
+        ...(scenarioSettlement === undefined ? {} : {scenarioSettlement}),
         ...(requestId === undefined ? {} : { requestId }),
         ...(targetNames.length ? { fileSettlement: { confirmed, unresolved, notDispatched } } : {}),
         artifacts,

@@ -47,7 +47,7 @@
 | [03-02-03-02-04](#03-02-03-02-04) 接入验证规则 | 设计运行前有校验与放行检查。[page-design-gates.ts 166](../../src/services/page-design/page-design-gates.ts#L166)、[page-design-ai-runner.ts 198](../../src/services/page-design/page-design-ai-runner.ts#L198) | 验证复用 | 页面校验不代表蓝图引用及数据范围都已有效 | 用失效引用、缺组件及越域视图核逐项拒绝，校验期间不写业务 |
 | [03-02-03-02-05](#03-02-03-02-05) 交付验证结论 | 可读取校验状态并格式化失败信息。[page-design-gates.ts 151](../../src/services/page-design/page-design-gates.ts#L151)、[page-design-gates.ts 324](../../src/services/page-design/page-design-gates.ts#L324) | 补齐功能 | 需区分未执行、未通过与本次通过 | 按原候选关联规则版本和结论，工作台不沿用同名旧结果 |
 | [03-02-03-02-06](#03-02-03-02-06) 核交付授权 | 工作流限制蓝图命令，工具有调用前指令。[project-planning-agent-workflow-binding.ts 366](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L366)、[tool-call-executor.ts 167](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L167) | 核定合同 | 工具获准不等同于当前人有正式写入权 | 由宿主核实际对象、人员、版本及许可，未获准只保留候选 |
-| [03-02-03-02-07](#03-02-03-02-07) 按对象原次回读 | 交付端分开汇集文件和场景结果，识别确认后失败。[page-design-inline-delivery.ts 188](../../src/services/page-design/page-design-inline-delivery.ts#L188)、[page-design-inline-delivery.ts 194](../../src/services/page-design/page-design-inline-delivery.ts#L194) | 验证复用 | 需将每项正式回读绑定回准确的工具调用 | 文件成功而场景失败时只接续未决项，内核不另写业务 |
+| [03-02-03-02-07](#03-02-03-02-07) 按对象原次回读 | 交付端分开汇集文件和场景结果，识别确认后失败。[page-design-inline-delivery.ts 193](../../src/services/page-design/page-design-inline-delivery.ts#L193)、[page-design-inline-delivery.ts 199](../../src/services/page-design/page-design-inline-delivery.ts#L199) | 验证复用 | 需将每项正式回读绑定回准确的工具调用 | 文件成功而场景失败时只接续未决项，内核不另写业务 |
 | [03-02-03-02-08](#03-02-03-02-08) 移交应用蓝图 | 有蓝图替换差异、批量节点移动和保存后刷新。[project-planning-blueprint-diff.ts 56](../../src/services/project-planning/project-planning-blueprint-diff.ts#L56)、[project-planning-agent-workflow-binding.ts 413](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L413)、[blueprint-node-save.ts 107](../../src/views/features/application/application-function-management/ui/blueprint-navigation/blueprint-node-save.ts#L107) | 补齐功能 | 位置变更不能覆盖整份蓝图采纳与启用 | 由工作台核逐项差异和发布版本，内核接收采用记录并保留未采纳项 |
 | [03-02-03-02-09](#03-02-03-02-09) 限制治理工具 | 正式工具执行前可按指令拦截。[tool-call-executor.ts 154](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L154)、[tool-call-executor.ts 190](../../packages/spark-ai/src/agent/tool-loop/tool-call-executor.ts#L190) | 验证复用 | 须区分只读查询、校验与产生副作用的工具 | 模拟换人、撤权及缺回调，核禁用工具未执行、只读工具未产生写入 |
 | [03-02-03-02-10](#03-02-03-02-10) 中断后恢复 | 设计上下文能清理，内核有会话存储。[page-design-gates.ts 99](../../src/services/page-design/page-design-gates.ts#L99)、[default-session-store.ts 50](../../packages/spark-ai/src/agent/conversation/session/default-session-store.ts#L50) | 补齐功能 | 清理本地会话无法判断已发工具的终态 | 关联原调用和未结分项，恢复只查原次，迟到结果不得覆盖人工修改 |
@@ -55,6 +55,8 @@
 | [03-02-03-02-12](#03-02-03-02-12) 核 Agent 定义的正式来源 | 定义页有发布和原定义核对路径。[WorkflowDesigns.vue 927](../../src/views/app/WorkflowDesigns.vue#L927)、[publication.ts 103](../../src/platform-adapters/resources/repository/agent-workflow/publication.ts#L103) | 验证复用 | 定义发布、运行采用及应用候选采纳是三份证据 | 新会话按实际定义版核执行，再以原候选核工作台采纳，分别签收 |
 
 ## 验收标准
+
+第七百八十五批（03-02-03-02-07）。[原场景结算](../../src/services/project/scenario-definition-save-receipt.ts#L102)核对办理范围和批次后，[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L164)按视图保留原选择键、状态及确认数量，独立于文件回执和后续草稿。[回执丢失后续核](../../tests/app/services/page-design-inline-delivery.test.ts#L686)同批次不重发，原待核记录保持不变。新编辑留待独立显式保存。[部分确认](../../tests/app/services/page-design-inline-delivery.test.ts#L810)同时保留已确认布局与零确认的视图定义，不能由选择顺序推断已写行。仅验证本地数据集和夹具，未证明实服逐行回读。
 
 第七百八十四批（03-02-03-02-06）。[生成检查](../../src/services/page-design/page-design-ai-runner.ts#L299)保留原候选的标准组件及锁定版本要求。[交付端](../../src/services/page-design/page-design-inline-delivery.ts#L131)在整批预检和规则文件实际派发前复核登记，后一次在宿主复核之后。原文件编辑许可、草稿及目标检查仍各自执行。[宿主复核时撤销筛选组件](../../tests/app/services/page-design-ai-runner.test.ts#L756)后，规则列为未调用保存，原文件不变，候选仍可处理。此检查不授予正式写入权，服务端许可仍待实证。
 
@@ -78,7 +80,7 @@
 
 2026-12-15 第 588 批（03-02-03-02-08，本地）。[回读确认](../../src/services/project-planning/project-planning-ai-runner.ts#L215)时即开始[跟踪蓝图来源](../../src/services/project-planning/project-planning-ai-runner.ts#L436)，接收本次同步清洁通知，工作台交接前重载同 ID 蓝图也会使旧关联失效。[回读内嵌套重载、交付前重载及正常切页](../../tests/app/services/project-planning-ai-runner.test.ts#L354)分别核对原请求保存结果和来源有效性。未证明正式发布与企业启用。
 
-2026-12-15 第 587 批（03-02-03-02-07，本地）。[原次文件回执](../../src/services/page-design/page-design-inline-delivery.ts#L297)要求唯一文件视图与汇总的新增、更新和编辑行数对应，失败视图、行键和错误明细均为空。[六项反例](../../tests/app/services/page-design-inline-delivery.test.ts#L810)在实际夹具上传后改变回执，核原请求、待核文件及单次上传。保留其他文件独立结算和已确认后的处理失败。未验证正式服务回读。
+2026-12-15 第 587 批（03-02-03-02-07，本地）。[原次文件回执](../../src/services/page-design/page-design-inline-delivery.ts#L304)要求唯一文件视图与汇总的新增、更新和编辑行数对应，失败视图、行键和错误明细均为空。[六项反例](../../tests/app/services/page-design-inline-delivery.test.ts#L821)在实际夹具上传后改变回执，核原请求、待核文件及单次上传。保留其他文件独立结算和已确认后的处理失败。未验证正式服务回读。
 
 2026-12-15 第 586 批（03-02-03-02-06，本地）。[文件交付](../../packages/spark-project-model/src/page/page-tool.ts#L150)在原绑定、原查询行之外固定 DataSet 待提交草稿，派发前复核正文读写和编辑动作。[后续文件](../../tests/app/services/page-design-inline-delivery.test.ts#L400)同文重建或许可撤销均不派发，前项回执保留。[手工保存](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L388)遇草稿撤回或替换返回未提交，[候选](../../tests/app/dev/page-design-file-notices.test.ts#L159)失效则拒绝。原次待核仍走独立恢复，未验证实服强校验。
 
@@ -144,7 +146,7 @@
 
 2026-12-14 第 293 批（03-02-03-02-10，本地验证）。[页面设计](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L360)和[项目策划](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L655)显示工具结果前复核原审批会话，失效或释放后停止通知，不更改原执行记录。[前次回调](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L956)、[策划结束](../../tests/app/dev/dev-state-project-planning.test.ts#L296)核验旧通知隔离。跨会话原次核验仍待实服证据。
 
-2026-12-14 第 292 批（03-02-03-02-10，本地验证）。[原次回执](../../src/services/ai/ai-delivery-port.ts#L38)按[宿主保存调用](../../src/services/page-design/page-design-inline-delivery.ts#L210)区分已确认、已调用而无有效回执、未调用，失败消息附原请求及分项。待核先查原次，不能推断服务已收到。[部分成功](../../tests/app/services/page-design-inline-delivery.test.ts#L192)、[后来改稿](../../tests/app/services/page-design-inline-delivery.test.ts#L369)、[第二文件失效](../../tests/app/services/page-design-inline-delivery.test.ts#L439)保留原确认及独立草稿。尚未核实跨会话实服恢复。
+2026-12-14 第 292 批（03-02-03-02-10，本地验证）。[原次回执](../../src/services/ai/ai-delivery-port.ts#L42)按[宿主保存调用](../../src/services/page-design/page-design-inline-delivery.ts#L215)区分已确认、已调用而无有效回执、未调用，失败消息附原请求及分项。待核先查原次，不能推断服务已收到。[部分成功](../../tests/app/services/page-design-inline-delivery.test.ts#L192)、[后来改稿](../../tests/app/services/page-design-inline-delivery.test.ts#L369)、[第二文件失效](../../tests/app/services/page-design-inline-delivery.test.ts#L439)保留原确认及独立草稿。尚未核实跨会话实服恢复。
 
 2026-12-14 第 291 批（03-02-03-02-09，本地验证）。[脚本门面](../../src/services/page-design/page-design-operation-guard.ts#L119)在异步查询返回前复核本轮操作与原定义视图。[查询测试](../../tests/app/services/page-design-inline-delivery.test.ts#L557)模拟换人、撤权、场景变化均拒绝继续，正常查询读到一行，四种情况均未调用视图保存或文件写入。范围限脚本消费，未证实实服通知或底层查询撤销。
 

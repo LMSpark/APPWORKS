@@ -5,6 +5,8 @@
  * AI用途：排查 Agent Run 结束后如何落盘、如何回执或失败时如何记录交付状态时，用本模块定位统一协议。
  */
 
+import type {DataSetSaveJournalView} from '@spark-appworks/spark-data'
+
 export type AiDeliveryMode = 'manual' | 'auto'
 
 /** 单次交付涉及的页面文件或项目蓝图变更摘要。 */
@@ -28,6 +30,8 @@ export type AiDeliveryResult = Readonly<{
   scenarioId?: string
   /** 原场景 DataSet 实际准备的批次，供原次核对，不能据此判断已保存。 */
   scenarioBatchId?: string
+  /** 原场景批次的视图快照。ids 仅表示原选择范围，部分确认时不能按顺序推断成功行。 */
+  scenarioSettlement?: ReadonlyArray<Pick<DataSetSaveJournalView, 'tableName' | 'viewId' | 'ids' | 'state' | 'confirmedCount'>>
   /** 交付模式（手动或自动）。 */
   mode: AiDeliveryMode
   /** 交付最终状态。 */

@@ -683,10 +683,15 @@ describe('pageDesign inline delivery',()=>{
       await view.refresh();const id=view.getPkKey(view.rows[0]!)!
       view.updateEditingValue(id,'modelPositions',{Model:{x:25,y:30}})
       const port=createPageDesignInlineDeliveryPort({autoSave:true,allowedOperations:{nodeTree:false,dataSet:true,script:false,style:false,blueprint:false}})
-      expect((await port.save({editor:workspace,pageId:'PAGE',scenarioId:'SCENE-A'})).status).toBe('failed')
+      const first = await port.save({editor:workspace,pageId:'PAGE',scenarioId:'SCENE-A'})
+      expect(first.status).toBe('failed')
+      const target = {tableName:view.tableName,viewId:view.viewId,ids:[id]}
+      expect(first).toMatchObject({scenarioId:'SCENE-A',scenarioSettlement:[{...target,state:'unknown',confirmedCount:0}]})
       view.updateEditingValue(id,'modelPositions',{Model:{x:55,y:60}})
       const recovered=await port.save({editor:workspace,pageId:'PAGE',scenarioId:'SCENE-A'})
       expect(recovered.status).toBe('failed')
+      expect(recovered).toMatchObject({scenarioBatchId:first.scenarioBatchId,scenarioSettlement:[{...target,state:'applied',confirmedCount:1}]})
+      expect(first).toMatchObject({scenarioSettlement:[{state:'unknown',confirmedCount:0}]})
       expect(recovered.artifacts).toEqual([{kind:'scenario-view',name:'SCENE-A',status:'dirty'}])
       expect(writes).toBe(1)
       expect(JSON.parse(remote).layout.modelPositions.Model.x).toBe(25)
@@ -797,6 +802,12 @@ describe('pageDesign inline delivery',()=>{
         await definition.refresh()
         expect(definition.rows[0]?.['pageSize']).toBe(20)
       }
+      if (!withdrawn) {
+        expect(result).toMatchObject({scenarioSettlement:expect.arrayContaining([
+          expect.objectContaining({tableName:view.tableName,viewId:view.viewId,ids:[id],state:'applied',confirmedCount:1}),
+        ])})
+      }
+      if (partial) expect(result.scenarioSettlement).toContainEqual(expect.objectContaining({tableName:'DataViewDefinition',confirmedCount:0}))
       const message = withdrawn ? '场景定义未提交' : partial ? '场景定义保存仅部分确认' : '工作 Plan 后续处理失败'
       expect(result).toMatchObject({status: 'failed', message: expect.stringContaining(message),
         artifacts: [

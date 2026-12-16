@@ -16,6 +16,8 @@ type ScenarioDefinitionSaveInput = Readonly<{
   scenarioId: string
   views: readonly DefinitionSelector[]
   assertCurrent?: () => void
+  /** 本地接收原次快照，在失败批次释放前保留分项。 */
+  onJournal?: (journal: DataSetSaveJournal) => void
 }>
 /** 区分已确认与未提交，并单独记录确认后的后续处理错误。 */
 type ScenarioDefinitionSaveResult = Readonly<{
@@ -60,6 +62,8 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
   if (!batchId || prepared.phases.length !== 1) throw Error('场景定义缺少可用的原保存批次')
 
   return async () => {
+    let scopeChecked = false
+    let failedJournal: DataSetSaveJournal | undefined
     const assertCurrent = () => {
       input.assertCurrent?.()
       if (dataSet.saveJournal.batchId !== batchId) throw Error('场景定义原保存批次已变化')
@@ -71,6 +75,7 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
         if (!allowed.some(candidate => candidate.view === view)) throw Error('场景定义回执不属于本次办理范围')
         return {target, view}
       })
+      scopeChecked = true
       if (recovering) {
         const receiptViews = originalViews.filter(({target}) => target.state === 'unknown').map(({view}) => view)
         const verified = await dataSet.verifySaveJournalAndRead({batchId, receiptViews, readbackViews: []})
@@ -85,6 +90,7 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
         result.data?.followUpError)
     } catch (cause) {
       const current = dataSet.saveJournal
+      failedJournal = current
       if (current.batchId === batchId && !current.completed
         && current.views.every(view => view.state !== 'unknown' && allowed.some(candidate =>
           candidate.target.tableName === view.tableName && candidate.target.viewId === view.viewId))) {
@@ -92,6 +98,11 @@ export function prepareScenarioDefinitionSave(input: ScenarioDefinitionSaveInput
         try {dataSet.abandonPreparedSaveJournal(batchId)} catch { /* 在途批次仍由原执行者持有。 */ }
       }
       throw cause
+    } finally {
+      if (scopeChecked && input.onJournal) {
+        const journal = failedJournal ?? dataSet.saveJournal
+        if (journal.batchId === batchId) input.onJournal(journal)
+      }
     }
   }
 }

@@ -1021,3 +1021,36 @@ describe('database/catalog/table/view-ops', () => {
     await expect(databaseCatalogQueryUnregisteredTableNames(ds, dbId)).rejects.toThrow("Unknown database 'sync_test'")
   })
 })
+
+it.each(['database','table','fields','before','after','concurrent'] as const)('keeps metadata sync with the original catalog selection (%s)',async mode=>{
+  const ds=await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  const databases=requireDatabaseCatalogDbViewForTable(ds),tables=requireDatabaseCatalogTableView(ds)
+  databases.setSelectedRows([databases.rows[0]!])
+  await tables.refresh()
+  const select=(key:string)=>tables.setSelectedRows([tables.rows.find(row=>row['rowid']===key)!])
+  select('T1')
+  const fields=ds.getView(DATABASE_CATALOG_FIELD_MODEL,DATABASE_CATALOG_FIELD_TABLE_VIEW)!
+  await fields.refresh()
+  if(mode==='after'){
+    const save=ds.saveChanges.bind(ds)
+    vi.spyOn(ds,'saveChanges').mockImplementationOnce(async options=>{
+      const result=await save(options)
+      select('T3')
+      return result
+    })
+  }
+  const sync=databaseCatalogSyncTableMetadata({dataSet:ds,dbId:mode==='database'?'DB2':'DB1',
+    tableId:mode==='table'?'T3':'T1',fieldView:mode==='fields'?tables:fields})
+  if(mode==='concurrent'){
+    await expect(databaseCatalogSyncTableMetadata({dataSet:ds,dbId:'DB1',tableId:'T1',fieldView:fields}))
+      .rejects.toThrow('同步进行中')
+    await sync
+    expect(http.requests.filter(item=>item.url==='/api/Table/SyncMetaData/DB1/T1')).toHaveLength(1)
+    return
+  }
+  if(mode==='before')select('T3')
+  await expect.soft(sync).rejects.toThrow(mode==='after'?'同步已确认':'同步目标')
+  expect.soft(tables.getSelectedValues()).toEqual([mode==='after'||mode==='before'?'T3':'T1'])
+  expect(http.requests.filter(item=>item.url?.startsWith('/api/Table/SyncMetaData/'))).toHaveLength(mode==='after'?1:0)
+})

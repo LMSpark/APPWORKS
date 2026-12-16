@@ -151,6 +151,10 @@ describe('container unified DataView filter', () => {
     expect(view.rows.map(row => row['id'])).toEqual([1, 2])
   })
 
+  it('rejects an empty filter binding instead of querying the table view', async () => {
+    await expect(fixture({dataViewKey: ''})).rejects.toThrow('视图绑定必须')
+  })
+
   it('uses the explicit filter view and switches without overwriting the previous view filter', async () => {
     const {wrapper, filterConfig, view, other} = await fixture({dataViewKey: 'SPACE@Orders@other', class: 'custom-filter'})
     await applyName(wrapper, 'kept')

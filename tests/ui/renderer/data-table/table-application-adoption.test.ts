@@ -126,6 +126,25 @@ it('reopens independent table consumers across an upgrade and reads only their o
   expect(incompatible.http.reads).toHaveLength(1)
 })
 
+it('rejects an empty toolbar binding instead of using the table row', async () => {
+  enableTable()
+  const toolbar = {dataViewKey: '', children: [{type: 'r-button', props: {label: '办理'}}]}
+  await expect(openPage({...work, toolbar}, '1', '1')).rejects.toThrow('视图绑定必须')
+})
+
+it('keeps identical view keys and business keys independent in concurrent calls', async () => {
+  enableTable()
+  const first = await openPage(work, '1', '1')
+  const second = await openPage(work, '1', '1')
+  expect(first.view).not.toBe(second.view)
+  await first.wrapper.findAll('tbody tr')[1]!.trigger('click')
+  await flushPromises()
+  expect(first.detail.rows.map(row => row['ticketId'])).toEqual(['N'])
+  expect(second.view.currentRow?.['ticketId']).toBe('K')
+  expect(second.detail.rows).toHaveLength(0)
+  expect(second.http.reads).toHaveLength(1)
+})
+
 it.each(['toolbar', 'actions'])('renders only the compatible projected toolbar in %s', async slot => {
   enableTable()
   const children = [{type: 'r-button', props: {label: '办理'}}]

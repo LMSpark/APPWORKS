@@ -250,7 +250,7 @@ const {toolbarConfig: toolbarNode, toolbarPositionValue} = useContainerToolbar({
   toolbarNode: () => {
     const toolbar = props.toolbar
     if (!toolbar) return undefined
-    const dataViewKey = toolbar.dataViewKey || props.dataViewKey
+    const {dataViewKey = props.dataViewKey} = toolbar
     return {...toolbar, ...(dataViewKey !== undefined ? {dataViewKey} : {}),
       dataMember: toolbar.dataMember ?? DataMember.CurrentRow}
   },
@@ -272,10 +272,7 @@ const hasRightActions = computed(
 const filterSparkNode = computed<SparkNode | undefined>(() => {
   const filter = props.filter
   if (filter === undefined) return undefined
-  const { type: _type, id, children, class: userClass, dataViewKey: existingDataViewKey, ...rest } = filter
-  const resolvedDataViewKey = (existingDataViewKey !== undefined && existingDataViewKey !== '')
-    ? existingDataViewKey
-    : props.dataViewKey
+  const { type: _type, id, children, class: userClass, dataViewKey: resolvedDataViewKey = props.dataViewKey, ...rest } = filter
   return {
     type: 'r-filter',
     ...(id !== undefined ? { id } : {}),

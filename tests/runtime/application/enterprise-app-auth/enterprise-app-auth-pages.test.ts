@@ -623,6 +623,33 @@ describe('申请应用授权', () => {
   })
 
 
+  it.each(['打开前同键', '提交前同键', '目录换绑', '表单换绑'])('申请目标不再唯一或原视图失效时零派发：%s', async mode => {
+    const {runtime} = await open(ApplyPage, MY)
+    const page = runtime()
+    const source = page.resolveView(publishedKey)!
+    const form = page.resolveView(applyKey)!
+    const add = vi.spyOn(form, 'addRow')
+    const duplicate = () => source.rows.push({...source.rows[0]!, publisher_ent: 'THIRD'})
+    if (mode === '打开前同键') duplicate()
+    await click('申请')
+    if (mode === '打开前同键') {
+      expect(add).not.toHaveBeenCalled()
+      expect(buttons('提交申请')).toHaveLength(0)
+    } else {
+      expect(add).toHaveBeenCalledOnce()
+      if (mode === '提交前同键') duplicate()
+      const resolve = page.resolveView.bind(page)
+      const binding = vi.spyOn(page, 'resolveView').mockImplementation(key => {
+        if (mode === '目录换绑' && key === publishedKey) return form
+        if (mode === '表单换绑' && key === applyKey) return source
+        return resolve(key)
+      })
+      try {await click('提交申请')} finally {binding.mockRestore()}
+      expect(form.dirtyTracking.hasPendingChanges()).toBe(true)
+    }
+    expect(http.saves).toHaveLength(0)
+  })
+
   it.each([' APP-X ', 42])('已发布应用键 %s 不得转成另一个申请目标', async key => {
     const app = http.records['Base_AppSystemList']!.find(item => item['rowid'] === 'APP-X')!
     app['rowid'] = key

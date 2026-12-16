@@ -127,6 +127,17 @@ async function open(row: unknown): Promise<void> {
     const assertForm = view.captureReadResult()
     const appId = publishedApplicationId(source, original)
     if (!appId || !canApply(original)) throw new Error('当前应用不可申请')
+    // 目录分页只证明本次可见的目标，提交前仍需核对两端的原视图。
+    const assertSource = () => {
+      if (runtime.resolveView(publishedKey) !== source || runtime.resolveView(authKey) !== view) {
+        throw Error('应用目录或申请表单已变化，请重新打开申请')
+      }
+      assertPublished()
+      assertForm()
+      const matches = source.rows.filter(item => source.getPkKey(item) === appId)
+      if (matches.length !== 1 || toRaw(matches[0]) !== original) throw Error('申请目标不唯一，请刷新应用目录')
+    }
+    assertSource()
     const actor = listScope.current()
     const name = original['displayName']
     const label = source.fieldAccess(original, 'displayName').read === 'visible' && typeof name === 'string' && name.trim() ? name.trim() : appId
@@ -135,7 +146,7 @@ async function open(row: unknown): Promise<void> {
     const id = view.getPkKey(added)
     if (id === undefined || id === '') throw new Error('新增申请缺少原生身份')
     appName.value = label
-    applicationTarget = {submission: {appId, ...actor}, assertSource() {assertPublished(); assertForm()}}
+    applicationTarget = {submission: {appId, ...actor}, assertSource}
     applyId.value = id
   } catch (cause) {
     if (session.isCurrent(runtime)) error.value = `申请无法打开：${cause instanceof Error ? cause.message : String(cause)}`

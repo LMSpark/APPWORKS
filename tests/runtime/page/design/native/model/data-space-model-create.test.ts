@@ -702,3 +702,29 @@ it.each(['model', 'field', 'reordered'])('checks the model creation query before
   }
   expect(changed).toBe(true)
 })
+
+it.each(['missing','null','zero','false','reordered','changed-input'])('compares the original source route before model creation (%s)', async mode => {
+  const {reader, owner, writes} = await setup()
+  const route = (routeSpec: unknown) => ({...structuredClone(prepared), source:{...source, routeSpec}})
+  const original = route({enabled:false, limit:0})
+  reader.prepare.mockResolvedValueOnce(original)
+  await owner.preview(original.source)
+  const next = route(mode === 'reordered' ? {limit:0, enabled:false} : {
+    enabled:false, limit:0, extra: mode === 'null' ? null : mode === 'zero' ? 0 : mode === 'false' ? false : undefined,
+  })
+  if (mode === 'changed-input') {
+    reader.prepare.mockImplementationOnce(async (...args: unknown[]) => {
+      if (!args[0] || typeof args[0] !== 'object') throw Error('missing source')
+      Object.assign(args[0], {routeSpec:{enabled:true, limit:0}})
+      return route({enabled:true, limit:0})
+    })
+  } else reader.prepare.mockResolvedValueOnce(next)
+  if (mode === 'reordered') {
+    await owner.save()
+    expect(writes()).toHaveLength(1)
+  } else {
+    await expect(owner.save()).rejects.toThrow('来源已变化')
+    expect(writes()).toHaveLength(0)
+    expect(owner.getState().preview?.prepared.source).toEqual(original.source)
+  }
+})

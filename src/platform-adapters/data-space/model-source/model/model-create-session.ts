@@ -4,7 +4,7 @@
  * 边界：只提交本次创建范围，来源定义与业务数据分离。
  * AI用途：选定来源后先核验输出和入参，再给候选分配注册名，未知回执按原提交恢复。
  */
-import {queryContextIdentity, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, sameQueryReplacementValue, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader as SourceReader} from '../source-catalog'
 import {LowcodeDataSpaceArrayDraft, type ArrayDefinition} from '../array/array-draft'
 import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember} from './model-fork-definition'
@@ -251,9 +251,9 @@ export async function modelCreateSave(host: ModelCreateHost): Promise<string> {
   host.flow.fork=null
   return modelCreateSaveDefinition({host,name:candidate.name,prepare:async () => {
     if (!host.sources) throw new Error('模型来源读取能力不可用')
-    const prepared = await host.sources.prepare(candidate.prepared.source, host.dataSet)
-    if (JSON.stringify(prepared) !== JSON.stringify(candidate.prepared)) throw new Error('来源已变化，请重新预览')
-    return prepared
+    const prepared = await host.sources.prepare(structuredClone(candidate.prepared.source), host.dataSet)
+    if (!sameQueryReplacementValue(prepared, candidate.prepared)) throw new Error('来源已变化，请重新预览')
+    return candidate.prepared
   }})
 }
 

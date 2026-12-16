@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第六百七十六批（03-05-05-02-01，1 批）。** [五组合同与纸件回查](plan-tree/03-05-05-02-01-bid-project.md#验收标准) main 上批三端回读 d5d260300bcf0c976c6bb55e7333983086219aed。改前页 12 按钮报 SMART_BID_PAGE_ACTION_COMMAND_REQUIRED，定向 120 例、标书应用 139 文件 1080 例、类型通过。调整测试路径字符串后纸件用例及 ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。全仓 pnpm run verify 退出 0，pnpm run test:run 退出 1（17078/17079，page-design-ai-runner.test.ts:625 超过 60 秒），同候选原超时单跑该文件 65/65 通过，未认定全量通过。未跑实服，不改分母。接续核正式工具绑定与可独立推进的资源、知识和配置工作。
+
 **2026-12-16 第六百七十五批（03-05-05-02-01-15，1 批）。** [渠道与截止对账](plan-tree/03-05-05-02-01-bid-project.md#验收标准) main 上批三端回读 3c67b0a2b9046b0c9e2f43ad078010695fa2ff99。改前 4 例失败，定向 126 例、标书应用 139 文件 1080 例、类型、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。未跑实服或全仓全量，不改分母。接续 03-05-05-02-01 父节点五组合同和实际发布入口反查。
 
 **2026-12-16 第六百七十四批（03-05-05-02-01-14，1 批）。** [发前核验与办理回查](plan-tree/03-05-05-02-01-bid-project.md#验收标准) main 上批三端回读 a084c918c398db62f93bf93a25d519f8381b3e19。改前 3 例 7 处断言失败，定向 115 例、标书应用 139 文件 1078 例、类型、ESLint、page-thin、pages-config、arch、file-size、ai-codegen 通过。实际发送接入待服务合同，未跑实服或全仓全量，不改分母。接续 15 渠道凭据配对及截止对账。

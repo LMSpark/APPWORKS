@@ -3,7 +3,18 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {createContentReviewScriptHost} from '@/views/features/application/smart-bid/authoring/ui/entry/content-review-script-host'
 import {readRegisteredPaperAnswer} from '@/views/features/application/smart-bid/authoring/model/review/content-paper-answer-reader'
 import {contentProductionReviewScenarioViews} from '@/views/features/application/smart-bid/authoring/model/review/production/production-scenario-views'
-import script from '@/views/features/application/smart-bid/authoring/page12/script.js?raw'
+import rule from '@/views/features/application/smart-bid/authoring/page12/rule.json?raw'
+import {PageRuntime,PageTool} from '@spark-appworks/spark-project-model'
+import {Spark,SparkPageRenderer,registerAllRenderers} from '@spark-appworks/spark-component'
+import {config,flushPromises,mount} from '@vue/test-utils'
+import {createMemoryHistory,createRouter} from 'vue-router'
+import ElementPlus from 'element-plus'
+import {preparePublishedSmartBidPageCall} from '@/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call'
+
+vi.mock('@/platform-adapters/lowcode-http',()=>({lowcodeApi:{
+ session:{get:()=>({identity:{userId:'REVIEWER'}})},
+ readRequestScope:()=>({token:'FIXTURE_SESSION',headers:{'X-AppId':'D8490EC99436A8B9AFDE205BE3153802'}}),
+}}))
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -33,7 +44,7 @@ it('requires the exact registered copy and page before returning the original ob
   }]}}}),
  })})
  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'AnswerLocation'})
- const copyRef='COPY',pageRef='P01',hidden=false,producedFileId='REG'
+ let copyRef='COPY',pageRef='P01',hidden=false,producedFileId='REG'
  view.bindQueryExecutor({save:async()=>{throw Error('NO_WRITE')},executeQuery:async()=>new DataSpaceQueryContext({
   identity:table.identity,scope:'p',readScope:()=> 'p',snapshot:table.applyResult({Result:{primaryKeyField:'id',
    data:{Count:1,Items:[{...row,copyRef,pageRef,producedFileId,lingma_sys_params:{r:[],e:[],h:hidden?['value']:[],m:[],d:false}}]}}}),
@@ -56,7 +67,56 @@ it('requires the exact registered copy and page before returning the original ob
   expect(()=>observed.assertCurrent()).toThrow('CONTENT_PAPER_REGISTRATION_STALE')
   await expect(readRegisteredPaperAnswer(host,'OBS')).rejects.toThrow('CONTENT_PAPER_REGISTRATION_VIEW_REQUIRED')
   paperView.queryConfig=registrationQueryConfig
-  const invokeHostCommand=vi.fn((name:string,params:unknown)=>page.invoke(name,params,controller.signal))
-  expect(invokeHostCommand).toBeTypeOf('function')
+  const applicationId='D8490EC99436A8B9AFDE205BE3153802',pageId='smart-bid-authoring-page12'
+  const path=`/apps/${applicationId}/review`,query={projectId:'P',scenarioId:'S',paperObservationRef:'OBS'}
+  const entry=preparePublishedSmartBidPageCall({path,query,meta:{type:'config-page',nodeId:'NODE',pageId,
+   blueprintScenarioId:'S',tool:{projectId:applicationId,pageId}}})
+  if(!entry)throw Error('Missing published review host')
+  registerAllRenderers()
+  const tool=new PageTool({pageId})
+  tool.hydrateFileText('rule.json',rule)
+  tool.markLoaded()
+  const runtime=new PageRuntime({tool,scenarioIds:['S'],mainScenarioId:'S',scenarioInputs:entry.scenarioInputs,loadScenario:async()=>ds})
+  await runtime.load()
+  const published=entry.createHost(runtime)
+  const router=createRouter({history:createMemoryHistory(),routes:[{path,component:{render:()=>null}}]})
+  await router.push({path,query})
+  await router.isReady()
+  const previous=config.global.stubs,stubs={...previous}
+  for(const key of ['SparkComponentRenderer','spark-component-renderer','el-button'])delete stubs[key]
+  config.global.stubs=stubs
+  const alert=vi.fn(async()=>undefined),error=vi.fn()
+  const wrapper=mount(SparkPageRenderer,{attachTo:document.body,props:{pageRuntime:runtime,host:published,
+   messageService:{success:vi.fn(),error,warning:vi.fn(),info:vi.fn()},confirmService:{alert,confirm:async()=>true},
+   routeSnapshot:{path,fullPath:router.currentRoute.value.fullPath,name:null,params:{},query,hash:''}},
+   global:{plugins:[router,ElementPlus,Spark.createPlugin()]}})
+  try{
+   await flushPromises()
+   const button=wrapper.findAll('button').find(item=>item.text()==='回读纸件实填值')
+   if(!button)throw Error('Missing paper observation button')
+   await button.trigger('click')
+   await vi.waitFor(()=>expect(alert.mock.calls.length+error.mock.calls.length).toBe(1))
+   expect(error).not.toHaveBeenCalled()
+   expect(alert).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('0.00'),'纸件实填回读')
+   const read=()=>published.invoke('content.review.readPaperObservation',{selectionRef:'OBS'},controller.signal)
+   copyRef='SECOND'
+   await expect(read()).rejects.toThrow('CONTENT_PAPER_ANSWER_SCOPE')
+   pageRef='P02'
+   producedFileId='DIFFERENT'
+   await expect(read()).rejects.toThrow('CONTENT_PAPER_ANSWER_SCOPE')
+   producedFileId='REG'
+   hidden=true
+   const queryRegistration=vi.spyOn(paperView,'requestRefresh')
+   await expect(read()).rejects.toThrow('DATA_VIEW_READ_ROW')
+   expect(queryRegistration).not.toHaveBeenCalled()
+   hidden=false
+   paperView.filterExpression={field:'id',operator:'eq',value:'REG'}
+   await expect(read()).rejects.toThrow('CONTENT_PAPER_REGISTRATION_VIEW_REQUIRED')
+   paperView.filterExpression=undefined
+   const proof=await read()
+   expect(proof).toMatchObject({copyRef:'SECOND',pageRef:'P02'})
+   controller.abort()
+   expect(()=>proof.assertCurrent()).toThrow()
+  }finally{wrapper.unmount();config.global.stubs=previous;runtime.dispose()}
  }finally{ds.destroy()}
 })

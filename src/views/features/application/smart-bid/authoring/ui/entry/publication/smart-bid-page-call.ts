@@ -9,6 +9,7 @@ import {ClassModelRuntime,createDtsBundleClassModelKnowledgeProvider} from '@spa
 import {getDtsClassModelManifestUrl} from '@/services/class-model-artifacts/artifact-urls'
 import {resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {readRegisteredPaperAnswer} from '../../../model/review/content-paper-answer-reader'
 import {captureContentAuthoringSession} from '../../../model/content-authoring-host'
 import type {ContentAuthoringRoute} from '../content-authoring-target'
 import {createContentSubmissionScriptHost} from '../content-submission-script-host'
@@ -117,6 +118,17 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
     if(findings&&(name==='bid.tasks.readFindingRegistration'||name==='bid.tasks.readRecheckResult'))
      return findings.invoke(name,input,signal)
     if(name==='content.submission.readOriginal'&&submission)return submission.invoke(name,input,signal)
+    // 宿主可跨重载复用，回执只能由发起本次命令的页面代次消费。
+    const current=capturePageRuntimeCall(runtime,signal)
+    const assertCurrent=()=>{
+     session.assertCurrent()
+     if(!current())throw Error('SMART_BID_PAGE_ACTION_STALE')
+    }
+    if(entry.pageId===productionPageId&&name==='content.review.readPaperObservation'){
+     if(!isRecord(input)||Object.keys(input).length!==1||!identity(input['selectionRef']))
+      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+     return readRegisteredPaperAnswer({runtime,scenarioId,projectId,assertCurrent},input['selectionRef'])
+    }
     if(name!=='smart-bid.dispatch')throw Error('SMART_BID_PAGE_ACTION_COMMAND_REQUIRED')
     if(!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
     const command=createSmartBidCommand(input,{
@@ -124,12 +136,6 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      inputError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',scopeError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',
      requireIdentity:true,
     })
-    // 宿主可跨重载复用，回执只能由发起本次命令的页面代次消费。
-    const current=capturePageRuntimeCall(runtime,signal)
-    const assertCurrent=()=>{
-     session.assertCurrent()
-     if(!current())throw Error('SMART_BID_PAGE_ACTION_STALE')
-    }
     assertCurrent()
     const result=await submit({operationId:command.operationId,requestKey:command.requestKey,
      prompt:command.prompt,inputs:command.inputs},signal)

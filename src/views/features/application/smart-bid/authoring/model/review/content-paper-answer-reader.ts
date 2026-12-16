@@ -9,7 +9,8 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import type {preparePaperOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/paper-output-registration'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../authority/original-registration-view'
+import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../content-revision-reader'
 
 /** 原纸件登记的项目、纸件、份次和修订身份。 */
 type PaperScope=Readonly<{projectId:string;paperRef:string;copyRef:string;revisionId:string}>
@@ -27,8 +28,8 @@ export function paperObservationView():ViewMetadata{
   }))}}
 }
 const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='AnswerLocation'&&
- view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&view.queryConfig.cacheType==='none'&&keys.every(([field,ParamName])=>
-  hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName}))
+ view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&view.queryConfig.cacheType==='none'&&view.viewId==='selectedPaperObservation'&&
+ matchesOriginalRegistrationScope(view,keys)
 
 /** 从正式纸件登记中取观察指定的份次和页标识。 */
 export async function readPaperRegistration(host:ContentRevisionReadHost,scope:Omit<PaperScope,'copyRef'>,
@@ -42,9 +43,10 @@ export async function readPaperRegistration(host:ContentRevisionReadHost,scope:O
  const key=buildDataViewKey('ProducedFile','selectedPaperRegistration',host.scenarioId)
  const view=host.runtime.resolveView(key)
  const validRegistration=(target:DataView)=>target.dataTable?.modelBinding?.modelName==='ProducedFile'&&
-  target.commitMode==='staged'&&target.queryConfig.autoQuery===false&&target.queryConfig.cacheType==='none'&&Object.keys(context).every(field=>
-   hasContentScopeCondition(target,field,{Type:'GetInputParam',ParamName:field}))
+  target.commitMode==='staged'&&target.queryConfig.autoQuery===false&&target.queryConfig.cacheType==='none'&&target.viewId==='selectedPaperRegistration'&&
+  matchesOriginalRegistrationScope(target,Object.keys(context).map(field=>[field,field]))
  if(!view||!validRegistration(view)||view.hasEditingChanges())throw Error('CONTENT_PAPER_REGISTRATION_VIEW_REQUIRED')
+ assertRegistrationViewRefreshable(view,'CONTENT_PAPER_REGISTRATION_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
@@ -52,7 +54,8 @@ export async function readPaperRegistration(host:ContentRevisionReadHost,scope:O
   if(host.runtime.resolveView(key)!==view||!validRegistration(view)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('CONTENT_PAPER_REGISTRATION_STALE')
  }
- await view.refresh()
+ const refreshed=await view.requestRefresh({defer:false})
+ if(refreshed.refreshStatus!=='read')throw Error('CONTENT_PAPER_REGISTRATION_STALE')
  assertScope()
  const row=view.rows[0]
  if(!view.isCompleteResult()||view.rows.length>1)
@@ -98,13 +101,15 @@ export async function readRegisteredPaperAnswer(host:ContentRevisionReadHost,obs
  const key=buildDataViewKey('AnswerLocation','selectedPaperObservation',scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('CONTENT_PAPER_ANSWER_VIEW_REQUIRED')
  const context={projectId,observationId}
+ assertRegistrationViewRefreshable(view,'CONTENT_PAPER_ANSWER_STALE')
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
   if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('CONTENT_PAPER_ANSWER_STALE')
  }
- await view.refresh()
+ const refreshed=await view.requestRefresh({defer:false})
+ if(refreshed.refreshStatus!=='read')throw Error('CONTENT_PAPER_ANSWER_STALE')
  assertScope()
  const row=view.rows[0]
  if(!row||!hasCompleteSingleContentResult(view))throw Error('CONTENT_PAPER_ANSWER_NOT_UNIQUE')
@@ -115,8 +120,10 @@ export async function readRegisteredPaperAnswer(host:ContentRevisionReadHost,obs
   !identity(locationRef)||!identity(producedFileId)||!identity(evidenceRef)||
   (unit!==null&&!identity(unit))||!Object.hasOwn(row,'value'))throw Error(error)
  const scope={projectId,paperRef,copyRef,revisionId}
- const paper=await readRegisteredPaperCopy(host,scope)
- const assertCurrent=()=>{assertScope();assertRead();assertRow();paper.assertCurrent()}
+ const assertObservation=()=>{assertScope();assertRead();assertRow()}
+ assertObservation()
+ const paper=await readRegisteredPaperCopy({...host,assertCurrent:assertObservation},scope)
+ const assertCurrent=paper.assertCurrent
  assertCurrent()
  if(paper.registrationRef!==producedFileId||!paper.pageRefs.includes(pageRef))throw Error(error)
  const observedValueJson=canonicalSnapshotValue(value)

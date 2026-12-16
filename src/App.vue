@@ -72,16 +72,10 @@ AI用途：需要理解应用入口、平台视图或业务服务接线时，用
           <p>{{ contextGuard.message }}</p>
           <div class="app-context-guard__meta">
             <span>当前路径：{{ route.path }}</span>
-            <span v-if="contextGuard.expectedPath">建议路径：{{ contextGuard.expectedPath }}</span>
+            <span>建议路径：{{ contextGuard.expectedPath }}</span>
           </div>
           <div class="app-context-guard__actions">
             <RendererButton class="app-context-guard__primary" :label="contextGuard.primaryActionLabel" @click="handleContextGuardPrimary" />
-            <RendererButton
-              v-if="contextGuard.expectedPath"
-              class="app-context-guard__secondary"
-              label="跳转到作用域路径"
-              @click="jumpToExpectedContext"
-            />
           </div>
         </div>
         <div v-if="(configPending || configIssueMessage) && !contextGuard" role="status">
@@ -158,7 +152,7 @@ import NavContextSelector from '@/layout/NavContextSelector.vue'
 import ThemeConfigurator from '@/layout/ThemeConfigurator.vue'
 import { onPageConfigChange, type FileChangeEvent } from '@/services/sse-events'
 import { loadProjectUiSettings, saveProjectUiSettings } from '@/services/project/project-settings'
-import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope, stripApplicationPath } from '@/platform-adapters/application-access/application-scope'
+import { APPLICATION_CATALOG_PROJECT_ID, PLATFORM_PATH_PREFIX, buildApplicationPath, buildApplicationRootPath, parseApplicationPathScope } from '@/platform-adapters/application-access/application-scope'
 import { lowcodePlatformNavigation } from '@/platform-adapters/application-access/system-navigation'
 import { getPublicPaths } from '@/registries/vue-page-registry'
 
@@ -300,69 +294,44 @@ type AppContextGuardState = {
   title: string
   message: string
   primaryActionLabel: string
-  expectedPath?: string}
+  expectedPath: string}
 
-const contextGuard = computed<AppContextGuardState | null>(() => {
-  if (isLoginPage.value) return null
+const contextGuard = computed(resolveContextGuard)
 
-  const currentPath = route.path
-  const scoped = parseApplicationPathScope(currentPath)
-  const authenticated = hasLowcodeSession()
+/** 只从当前工作区入口恢复，未能确定归属的页面路径和任务参数不能移到另一应用。 */
+function resolveContextGuard(): AppContextGuardState | null {
+  const path = route.path
+  const scope = parseApplicationPathScope(path)
+  if (isLoginPage.value || (!scope && publicPaths.has(path))) return null
   const principal = readLowcodePrincipal()
-
-  if (scoped === null) {
-    if (publicPaths.has(currentPath)) return null
-    if (isPlatformWorkspacePath(currentPath) && authenticated && principal?.applicationId === null) return null
-    const projectId = principal?.applicationId ?? APPLICATION_CATALOG_PROJECT_ID
-    const expectedPath = principal
-      ? buildApplicationPath({ projectId }, currentPath)
-      : undefined
+  if (!hasLowcodeSession() || !principal) {
     return {
-      title: '当前页面缺少应用路径',
-      message: '这个业务页需要在 /apps/{projectId}/... 作用域下运行。外部浏览器有数据而内嵌浏览器没数据，通常是当前浏览器上下文未进入正确应用路径或未完成登录。',
-      primaryActionLabel: principal ? '进入当前应用首页' : '前往登录页',
-      ...(expectedPath !== undefined ? { expectedPath } : {}),
-    }
-  }
-
-  if (!authenticated || !principal) {
-    return {
-      title: '当前浏览器上下文未登录',
-      message: '该页面依赖当前浏览器中的 lowcode 会话。内嵌浏览器与外部浏览器不共享登录态，所以这里需要单独登录。',
+      title: '请先登录',
+      message: '当前浏览器尚未登录，请登录后从企业入口重新选择任务。',
       primaryActionLabel: '前往登录页',
       expectedPath: '/login',
     }
   }
 
-  const applicationId = principal.applicationId ?? APPLICATION_CATALOG_PROJECT_ID
-  if (scoped.projectId !== applicationId) {
-    const restPath = stripApplicationPath(currentPath)
-    const expectedPath = restPath
-      ? buildApplicationPath({ projectId: applicationId }, restPath)
-      : buildApplicationRootPath({ projectId: applicationId })
-    return {
-      title: 'URL 作用域与本地上下文不一致',
-      message: '当前 URL 应用与 lowcode 会话上下文不一致。继续渲染会导致场景身份错位。',
-      primaryActionLabel: '切回当前应用',
-      expectedPath,
-    }
+  const projectId = principal.applicationId ?? APPLICATION_CATALOG_PROJECT_ID
+  if (scope?.projectId === projectId || (isPlatformWorkspacePath(path) && principal.applicationId === null)) return null
+  const catalog = projectId === APPLICATION_CATALOG_PROJECT_ID
+  return {
+    title: !scope && !isPlatformWorkspacePath(path) ? '当前页面缺少应用路径' : '页面与当前工作区不一致',
+    message: '请从当前工作区重新选择任务，原页面的参数不会带入。',
+    primaryActionLabel: catalog ? '进入应用列表' : '进入当前应用首页',
+    expectedPath: catalog ? buildApplicationPath({projectId}, '/app-list') : buildApplicationRootPath({projectId}),
   }
-
-  return null
-})
-
-async function handleContextGuardPrimary(): Promise<void> {
-  if (contextGuard.value?.primaryActionLabel === '前往登录页') {
-    await router.replace('/login')
-    return
-  }
-  jumpToExpectedContext()
 }
 
-function jumpToExpectedContext(): void {
-  const expectedPath = contextGuard.value?.expectedPath
-  if (!expectedPath) return
-  void router.replace(expectedPath)
+async function handleContextGuardPrimary(): Promise<void> {
+  const target = resolveContextGuard()
+  if (!target) return
+  try {
+    await router.replace(target.expectedPath)
+  } catch (error) {
+    pageService.showMessage(error instanceof Error ? error.message : '工作区入口暂不可用', 'error')
+  }
 }
 
 const navigationActionRegistry = createNavigationActionRegistry()
@@ -766,8 +735,7 @@ async function handleCrossAppNavigate(projectIdOrFullPath: string, pathArg?: str
   margin-top: 20px;
 }
 
-.app-context-guard__primary.el-button,
-.app-context-guard__secondary.el-button {
+.app-context-guard__primary.el-button {
   min-height: 38px;
   margin: 0;
   padding: 0 16px;
@@ -785,17 +753,6 @@ async function handleCrossAppNavigate(projectIdOrFullPath: string, pathArg?: str
   background: #a66b1a;
   border-color: #a66b1a;
   color: #fff;
-}
-
-.app-context-guard__secondary.el-button {
-  border: 1px solid #d5b489;
-  background: #fff;
-  color: #8a5617;
-}
-
-.app-context-guard__secondary.el-button:hover {
-  background: #fff7eb;
-  border-color: #bc7a1e;
 }
 
 </style>

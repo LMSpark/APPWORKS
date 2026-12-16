@@ -52,7 +52,7 @@
 
 2026-12-15 第 504 批（03-01-01，本地）。[应用管理场景](../../config/pages/application/application-manager/pagedata.json#L5)的主表、数据库关联、负责人及导航表要求原请求终态，状态字典沿用只读配置。模拟丢回执后，[负责人](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L341)及[运行地址](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L466)不进入后继办理，[两阶段创建](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L847)保留后续草稿，不补发。[关联删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1060)与[主记录删除](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1102)缺原次终态时不放行结束；[主记录明确拒绝](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L1118)允许结束部分办理，保护新草稿。原请求终态查询仍需服务方提供并实证。
 
-2026-12-14 第 306 批（03-01-02，本地验证）。[应用壳](../../src/App.vue#L260)用会话企业 ID 与应用 ID 隔离布局、主题和配色，平台另分范围，不从旧的应用单键迁移无归属偏好。[两企业同名联测](../../tests/app/services/project/application-switch.test.ts#L240)核 A、B、重开 A 的布局与切换后迟到写入。此项只覆盖本机外观。企业 ent_config.defaultApplicationId 仅提供登录落点，应用登记状态也不能充当启用版本。
+2026-12-14 第 306 批（03-01-02，本地验证）。[应用壳](../../src/App.vue#L254)用会话企业 ID 与应用 ID 隔离布局、主题和配色，平台另分范围，不从旧的应用单键迁移无归属偏好。[两企业同名联测](../../tests/app/services/project/application-switch.test.ts#L241)核 A、B、重开 A 的布局与切换后迟到写入。此项只覆盖本机外观。企业 ent_config.defaultApplicationId 仅提供登录落点，应用登记状态也不能充当启用版本。
 
 2026-12-14 第 305 批（03-01-01，本地验证）。[创建检查](../../src/views/features/application/application-manager/model/application-manager-model.ts#L220)复用[宿主登录代次](../../src/platform-adapters/api/platform/lowcode-session-store.ts#L122)。[主表回读期间](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L691)同身份重新登录后旧记录禁止继续写入；关闭原页面释放数据集，迟到结果不触发依附提交。
 

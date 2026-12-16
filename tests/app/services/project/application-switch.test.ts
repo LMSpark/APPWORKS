@@ -12,7 +12,7 @@ import type { RuntimeNavigation } from '@spark-appworks/spark-app'
 import App from '@/App.vue'
 import AppList from '@/views/app/AppList.vue'
 
-type LowcodeState = { enterpriseId: string; applicationId: string | null; ownerIntent: number }
+type LowcodeState = { signedOut?: boolean; enterpriseId: string; applicationId: string | null; ownerIntent: number }
 const lowcodeState = vi.hoisted((): LowcodeState => ({ enterpriseId: 'A', applicationId: 'old', ownerIntent: 0 }))
 const shellState = vi.hoisted(() => ({ reload: vi.fn(async (_receipt?: { assertCurrent(): void }) => null), resetWorkspace: vi.fn() }))
 const mixedNavigation: { rejectB?: (cause: unknown) => void; finishB?: (nav: RuntimeNavigation) => void; revokeOld?: boolean } = {}
@@ -40,7 +40,7 @@ vi.mock('@/platform-adapters/application-access/lowcode-application-entry', () =
 })
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   lowcodeHttp: {},
-  hasLowcodeSession: () => true,
+  hasLowcodeSession: () => !lowcodeState.signedOut,
   lowcodeApi: {
     application: { get: () => lowcodeState.applicationId ? ({ application: { id: lowcodeState.applicationId } }) : null },
     session: { get: () => ({ enterprise: { id: lowcodeState.enterpriseId, shortName: 'acme' }, identity: { account: 'admin' } }) },
@@ -220,6 +220,7 @@ afterEach(() => {
   delete mixedNavigation.finishB
   delete mixedNavigation.revokeOld
   lowcodeState.applicationId = 'old'
+  lowcodeState.signedOut = false
   lowcodeState.ownerIntent = 0
   vi.mocked(activateLowcodeApplication).mockReset().mockImplementation(async (applicationId) => {
     const intent = ++lowcodeState.ownerIntent
@@ -507,4 +508,37 @@ it.each(['stopped', 'expired', 'revoked', 'active', 'same-address'])('rechecks e
     expect(router.currentRoute.value.fullPath).toBe(origin)
   }
   expect(verifyRelation).toHaveBeenCalledTimes(mode === 'revoked' ? 1 : 0)
+})
+
+it.each([
+  {path:'/platform/audit', current:'old', expected:'/apps/old'},
+  {path:'/apps/another/dashboard', current:'old', expected:'/apps/old'},
+  {path:'/apps/another/dashboard', current:null, expected:'/apps/homepage/app-list'},
+  {path:'/missing-scope', current:'old', expected:'/apps/old'},
+])('recovers $path only through the current workspace entry $expected',async ({path,current,expected})=>{
+  const {router,wrapper}=await mountRealApp()
+  if(!wrapper)throw Error('missing shell')
+  lowcodeState.applicationId=current
+  router.addRoute({path,component:page})
+  await router.push({path,query:{task:'previous'},hash:'#details'})
+  await flushPromises()
+  const guard=wrapper.get('.app-context-guard')
+  const replace=vi.spyOn(router,'replace').mockResolvedValue(undefined)
+  await guard.get('.app-context-guard__primary').trigger('click')
+  await flushPromises()
+  expect(replace).toHaveBeenCalledExactlyOnceWith(expected)
+  expect(guard.findAll('.app-context-guard__actions button')).toHaveLength(1)
+})
+it.each(['catalog','signed-out'])('rechecks the workspace on recovery after changing to %s',async mode=>{
+  const {router,wrapper}=await mountRealApp()
+  if(!wrapper)throw Error('missing shell')
+  await router.push('/apps/another/dashboard')
+  await flushPromises()
+  const action=wrapper.get('.app-context-guard__primary')
+  const replace=vi.spyOn(router,'replace').mockResolvedValue(undefined)
+  if(mode==='catalog')lowcodeState.applicationId=null
+  else lowcodeState.signedOut=true
+  await action.trigger('click')
+  await flushPromises()
+  expect(replace).toHaveBeenCalledExactlyOnceWith(mode==='catalog'?'/apps/homepage/app-list':'/login')
 })

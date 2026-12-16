@@ -54,9 +54,9 @@
 
 2026-12-15 第 470 批（本地）。[新增申请结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L94)以首次正式回读的可读来源企业核后续初始化结果，来源改指或不再可读时不显示替代状态，不开放入口。只对原回执重试，换回执重新核实。[两项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L194)恢复原来源后可见已生效，申请只提交一次。
 
-2026-12-15 第 469 批（本地）。[当前应用重选](../../src/services/project/navigation/project-navigation-guard.ts#L501)重新核正式目录与原入口，即使首页地址相同也须重新装配。普通页内查询参数变化沿用当前应用。[五项对照](../../tests/app/services/project/application-switch.test.ts#L478)核停用、目录原行失效、原关系撤销时不提交、不刷新，正常选择与同址重入各提交一次。已开页面撤销后的实际访问另验。
+2026-12-15 第 469 批（本地）。[当前应用重选](../../src/services/project/navigation/project-navigation-guard.ts#L501)重新核正式目录与原入口，即使首页地址相同也须重新装配。普通页内查询参数变化沿用当前应用。[五项对照](../../tests/app/services/project/application-switch.test.ts#L479)核停用、目录原行失效、原关系撤销时不提交、不刷新，正常选择与同址重入各提交一次。已开页面撤销后的实际访问另验。
 
-2026-12-15 第 468 批（本地）。[应用选择](../../src/services/project/navigation/project-navigation-guard.ts#L605)以正式目录可读的停用值拒绝目标，先于关系复核和会话提交。[四入口复验](../../tests/app/services/project/application-switch.test.ts#L453)核默认应用退回目录，目录显式选择、业务关系入口和跨应用直达保持原应用与原路径。此项不裁定已开页面处置或状态不可读时的业务许可。
+2026-12-15 第 468 批（本地）。[应用选择](../../src/services/project/navigation/project-navigation-guard.ts#L605)以正式目录可读的停用值拒绝目标，先于关系复核和会话提交。[四入口复验](../../tests/app/services/project/application-switch.test.ts#L454)核默认应用退回目录，目录显式选择、业务关系入口和跨应用直达保持原应用与原路径。此项不裁定已开页面处置或状态不可读时的业务许可。
 
 2026-12-15 第 467 批（本地）。[应用目录](../../src/views/app/AppList.vue#L138)从装配开始沿用原登录范围。若两企业都有同键应用，装配后换企业不能用旧场景发起查询。[切换与重试](../../tests/app/views/app/app-list-dataview.test.ts#L186)核旧查询零派发、新企业重新装配和读取。目录可见仅供发现，正式启用另核[适用版本与各数据宿主](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)。
 

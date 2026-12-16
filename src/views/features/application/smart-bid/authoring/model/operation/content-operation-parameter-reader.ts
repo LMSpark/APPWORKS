@@ -9,7 +9,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {SmartBidAgentDispatchResult} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
-import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
+import {conflictingReceiptField,createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 
 type Scope=Readonly<{
  projectId:string;assertCurrent:()=>void
@@ -23,12 +23,13 @@ function requiredTurnState(value:unknown):TurnState{
  throw Error('OPERATION_PARAMETER_TURN_STATE')
 }
 
-function readDispatch(value:unknown,scope:Scope):SmartBidAgentDispatchResult{
+/** 首次派发和原次回查共用回执校验。仅冻结已复制的 JSON，不修改调用方对象。 */
+export function readDispatch(value:unknown,scope:Scope,registrationId='SmartBidOperationModule'):SmartBidAgentDispatchResult{
  scope.assertCurrent()
  if(!isRecord(value)||!isRecord(value['parameters'])||!isRecord(value['outcome']))throw Error('OPERATION_PARAMETER_REQUIRED')
  const {parameters,outcome}=value
  const command=createSmartBidCommand(parameters,{
-  businessInstanceId:scope.projectId,registrationId:'SmartBidOperationModule',requireIdentity:true,
+  businessInstanceId:scope.projectId,registrationId,requireIdentity:true,
   inputError:'OPERATION_PARAMETER_REQUIRED',scopeError:'OPERATION_PARAMETER_SCOPE',
  })
  const actionReceipt=outcome['actionReceipt']
@@ -41,7 +42,10 @@ function readDispatch(value:unknown,scope:Scope):SmartBidAgentDispatchResult{
   (state==='ACTION_APPLIED')!==Object.hasOwn(outcome,'actionReceipt')||
   state==='ACTION_APPLIED'&&outcome['dispatched']!==true||
   state!=='ACTION_APPLIED'&&outcome['dispatched']!==false||
-  actionReceipt!==undefined&&normalizedActionReceipt===undefined)throw Error('OPERATION_PARAMETER_SCOPE')
+  state==='ACTION_APPLIED'&&(!isRecord(normalizedActionReceipt)||conflictingReceiptField(normalizedActionReceipt,command)!==undefined))
+  throw Error('OPERATION_PARAMETER_SCOPE')
+ freezeEvidence(command.inputs)
+ freezeEvidence(normalizedActionReceipt)
  return Object.freeze({
   operationId:command.operationId,requestKey:command.requestKey,
   parameters:command,
@@ -104,8 +108,15 @@ export async function prepareOperationReworkParameter(scope:Scope,value:unknown,
  })
  const inputs=coerceStrictJsonValue(JSON.parse(dispatch.readActualInput()))
  if(!isRecord(inputs))throw Error('OPERATION_PARAMETER_INPUT_REQUIRED')
+ freezeEvidence(inputs)
  return Object.freeze({
   ...base,state:'REWORK_PARAMETERS_READY' as const,inputs,
   ...('actionReceipt' in dispatch?{actionReceipt:dispatch.actionReceipt}:{}),
  })
+}
+
+function freezeEvidence(value:unknown):void{
+ if(value===null||typeof value!=='object')return
+ for(const child of Object.values(value))freezeEvidence(child)
+ Object.freeze(value)
 }

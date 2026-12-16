@@ -6,12 +6,9 @@
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RequestState,submitDataSetCommand} from '@spark-appworks/spark-data'
 import {coerceStrictJsonValue} from '@spark-appworks/spark-json-document'
-import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
+import {commandFields,conflictingReceiptField} from './smart-bid-command'
 import type {SmartBidActionExecutor} from './smart-bid-action-module'
 
-const commandFields=[
- 'operationId','registrationId','businessInstanceId','runtimeInstanceId','requestKey','prompt','inputs',
-] as const
 type RuntimeOwner=Readonly<{runtime:Pick<PageRuntime,'getDataSet'|'destroyed'|'isLoaded'>;scenarioId:string;assertCurrent:()=>void}>
 
 function resolveActionView(source:RuntimeOwner){
@@ -54,8 +51,7 @@ export function prepareSmartBidRuntimeAction(
     ...(onOwnerAdmitted===undefined?{}:{onOwnerAdmitted}),
    })
    source.assertCurrent()
-   const mismatch=commandFields.find(field=>Object.hasOwn(receipt,field)
-    &&canonicalSnapshotValue(receipt[field])!==canonicalSnapshotValue(submitted[field]))
+   const mismatch=conflictingReceiptField(receipt,submitted)
    if(mismatch)throw Error(`SMART_BID_ACTION_RECEIPT_CONFLICT: ${mismatch}`)
    const outcome=coerceStrictJsonValue(Object.fromEntries(Object.entries(receipt).filter(([field])=>field!=='_pk')))
    if(outcome===undefined)throw Error('SMART_BID_ACTION_RECEIPT_INVALID')

@@ -6,6 +6,7 @@
 import {coerceStrictJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
+import {canonicalSnapshotValue} from '../../content/revision-snapshot-hash'
 import type {SmartBidOperationCommand} from './smart-bid-operation-module'
 
 type SmartBidCommandScope=Readonly<{
@@ -37,4 +38,14 @@ export function createSmartBidCommand(value:unknown,scope:SmartBidCommandScope):
   operationId:value['operationId'],registrationId,businessInstanceId,runtimeInstanceId,
   requestKey:value['requestKey'],prompt:value['prompt'],inputs,
  })
+}
+
+export const commandFields=[
+ 'operationId','registrationId','businessInstanceId','runtimeInstanceId','requestKey','prompt','inputs',
+] as const
+
+/** 办理方回显的命令字段必须与原提交一致，未回显的字段不补造。 */
+export function conflictingReceiptField(receipt:Readonly<Record<string,unknown>>,command:SmartBidOperationCommand){
+ return commandFields.find(field=>Object.hasOwn(receipt,field)&&
+  canonicalSnapshotValue(receipt[field])!==canonicalSnapshotValue(command[field]))
 }

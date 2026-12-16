@@ -57,3 +57,30 @@ it.each(['SSE_UNKNOWN','NO_ACTION_RECEIPT'] as const)('keeps %s available for in
  await expect(readOperationDispatchParameter(scope,{...value,outcome:{...value.outcome,actionReceipt:{ref:'OTHER'}}}))
   .rejects.toThrow('OPERATION_PARAMETER_SCOPE')
 })
+it.each([null,undefined,[],false,{requestKey:'OTHER'},{businessInstanceId:'OTHER'},{inputs:{revisionId:'OTHER'}}])(
+ '拒绝与原操作不符的返工回执 %j',async actionReceipt=>{
+ const value=await dispatch()
+ const scope={projectId:'PROJECT',assertCurrent(){},verifyOriginal:async()=>true}
+ await expect(prepareOperationReworkParameter(scope,{...value,outcome:{...value.outcome,actionReceipt}},'复核'))
+  .rejects.toThrow('OPERATION_PARAMETER_SCOPE')
+})
+
+it('核验后的返工输入与嵌套回执保持原值',async()=>{
+ const value=await dispatch()
+ const receipt={items:[{revisionId:'REVISION'}]}
+ const original={...value,outcome:{...value.outcome,actionReceipt:receipt}}
+ const scope={projectId:'PROJECT',assertCurrent(){},verifyOriginal:async()=>true}
+ const read=await readOperationDispatchParameter(scope,original)
+ const rework=await prepareOperationReworkParameter(scope,original,'复核')
+ if(!('inputs' in rework))throw Error('Missing rework inputs')
+ expect.soft(Reflect.set(rework.inputs,'revisionId','OTHER')).toBe(false)
+ for(const result of [read.readActionReceipt(),rework.actionReceipt]){
+  if(!result||typeof result!=='object'||!('items' in result)||!Array.isArray(result['items']))throw Error('Missing items')
+  const item=result['items'][0]
+  if(!item||typeof item!=='object')throw Error('Missing receipt item')
+  expect.soft(Reflect.set(item,'revisionId','OTHER')).toBe(false)
+  expect.soft(Reflect.set(result['items'],'length',0)).toBe(false)
+ }
+ receipt.items.length=0
+ expect(read.readActionReceipt()).toEqual({items:[{revisionId:'REVISION'}]})
+})

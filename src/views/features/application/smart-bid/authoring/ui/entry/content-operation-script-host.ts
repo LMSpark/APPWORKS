@@ -12,7 +12,7 @@ import type {SmartBidOperationModule,SmartBidOperationCommand} from '@/views/fea
 import {createSmartBidCommand} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command'
 import type {SmartBidAgentDispatchResult} from '@/views/features/application/smart-bid/domain/operation/agent-module/smart-bid-agent-dispatch'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
-import {prepareOperationReworkParameter,readOperationDispatchParameter} from '../../model/operation/content-operation-parameter-reader'
+import {prepareOperationReworkParameter,readDispatch,readOperationDispatchParameter} from '../../model/operation/content-operation-parameter-reader'
 
 /** 工艺页面连接命令的输入形状。 */
 type Open=Parameters<typeof openContentOperationWorkspace>
@@ -64,10 +64,11 @@ export function createContentOperationScriptHost<Runtime extends Open[0]>(runtim
      if(result.operationId!==command.operationId||result.requestKey!==command.requestKey||
       canonicalSnapshotValue(result.parameters)!==commandText||result.inputDigest!==await hashCanonicalSnapshotText(inputsText))
       throw Error('OPERATION_PAGE_DISPATCH_MISMATCH')
-     const digest=await hashCanonicalSnapshotText(canonicalSnapshotValue(result))
+     const checked=readDispatch(result,parameterScope,command.registrationId)
+     const digest=await hashCanonicalSnapshotText(canonicalSnapshotValue(checked))
      assertCurrent()
      issued.add(digest)
-     return withCurrent(result)
+     return withCurrent(checked)
     }else if(scope.operationModule){
      return withCurrent(await scope.operationModule.dispatchOperation(command))
     }else throw Error('OPERATION_PAGE_AGENT_DISPATCH_UNAVAILABLE')

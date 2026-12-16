@@ -19,11 +19,12 @@ export const parseResourceUseTime=(value:string)=>parseDecisionTime(value,'RESOU
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
 const useKey=({purposeId,recipientId}:Pick<Use,'purposeId'|'recipientId'>)=>JSON.stringify([purposeId,recipientId])
 
-/** 生成正式登记所需载荷，原件身份固定并由来源企业的有权人决定。 */
-export async function prepareResourceUseDecision(request:Scope&Readonly<{
+type DecisionRequest=Scope&Readonly<{
  decisionRef:string;requestKey:string;expectedVersion:string|null;intent:Intent
-}>,source:Decision){
- source.assertCurrent()
+}>
+
+/** 登记和使用均核对决定来源、链首或前版、用途和字段范围。 */
+export function buildResourceUseRecord(request:DecisionRequest,source:Omit<Decision,'assertCurrent'>){
  const {decisionRef,requestKey,expectedVersion,intent}=request
  const {decisionEnterpriseId,decisionMakerId,authorityRef,effectiveAt,knownAt}=source
  if(scopeFields.some(field=>!identity(request[field])||request[field]!==source[field])||
@@ -48,9 +49,15 @@ export async function prepareResourceUseDecision(request:Scope&Readonly<{
   return a<b?-1:a>b?1:0
  })
  const {sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId}=request
- const record=Object.freeze({sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId,
+ return Object.freeze({sourceEnterpriseId,recipientEnterpriseId,projectId,applicationRef,resourceVersionId,decisionChainId,
   decisionRef,requestKey,expectedVersion,intent,decisionEnterpriseId,decisionMakerId,
   authorityRef,effectiveAt,knownAt,uses:Object.freeze(uses)})
+}
+
+/** 正式登记只对已核的原版决定计算请求摘要。 */
+export async function prepareResourceUseDecision(request:DecisionRequest,source:Decision){
+ source.assertCurrent()
+ const record=buildResourceUseRecord(request,source)
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.resource-use-decision/1',record]))
  source.assertCurrent()
  return Object.freeze({record,requestDigest,assertCurrent:()=>source.assertCurrent()})

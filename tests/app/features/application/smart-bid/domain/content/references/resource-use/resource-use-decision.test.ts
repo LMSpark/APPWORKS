@@ -5,7 +5,6 @@ import {prepareResourceUseDecision,readOriginalResourceUseRegistration} from '@/
 import {checkApplicableResourceUse,checkRegisteredResourceUse} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-coverage'
 import {readRegisteredResourceUseRegistration} from '@/views/features/application/smart-bid/authority/resource-use-registration-reader'
 import {createResourceUseScriptHost} from '@/views/features/application/smart-bid/authority/resource-use-script-host'
-import script from '@/views/features/application/smart-bid/authority/page06/script.js?raw'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
@@ -44,6 +43,17 @@ it('requires an original decision from the source enterprise for exact recipient
  expect(checkRegisteredResourceUse({...coverage,fieldIds:['TITLE']},evidence).allowed).toBe(true)
  const validUse={...coverage,useAt:source.knownAt,knownAt:source.knownAt}
  const requirement={start:source.knownAt,end:later,units:1,assertCurrent:()=>{}}
+ const firstOnly={...evidence,versions:[versions[0]!]}
+ const inconsistent=(record:typeof prepared.record)=>({...evidence,versions:[{...prepared,versionId:'V1',record}]})
+ expect.soft(()=>checkRegisteredResourceUse(validUse,inconsistent({...prepared.record,decisionEnterpriseId:'RECIPIENT'})))
+  .toThrow('RESOURCE_USE_DECISION_SCOPE')
+ expect.soft(()=>checkRegisteredResourceUse(validUse,inconsistent({...prepared.record,uses:[use,use]})))
+  .toThrow('RESOURCE_USE_DECISION_USES')
+ expect.soft(()=>checkRegisteredResourceUse(validUse,inconsistent({...prepared.record,intent:'CHANGE'})))
+  .toThrow('RESOURCE_USE_DECISION_SCOPE')
+ const restricted={...requirement,unrestricted:false as const}
+ expect.soft(checkApplicableResourceUse(validUse,firstOnly,restricted).allowed).toBe(false)
+ expect(checkApplicableResourceUse(validUse,firstOnly,{unrestricted:true,assertCurrent:()=>{}}).allowed).toBe(true)
  const allocation={...requirement,enterpriseId:'RECIPIENT',projectId:'P',resourceVersionId:'FILE-V1',
   allocationRef:'ALLOC',intent:'ASSIGN' as const,effectiveAt:source.effectiveAt,knownAt:source.knownAt}
  expect(checkApplicableResourceUse(validUse,evidence,requirement).allowed).toBe(false)
@@ -111,7 +121,19 @@ it('requires an original decision from the source enterprise for exact recipient
   const runtime={...host.runtime,generation:1,isLoaded:true,destroyed:false}
   const page=createResourceUseScriptHost(runtime,host)
   const signal=new AbortController().signal
-  expect(signal.aborted).toBe(false)
+  const query={sourceEnterpriseId,recipientEnterpriseId,applicationRef,resourceVersionId,decisionChainId,requestKey,
+   requestDigest:original.requestDigest}
+  const read=()=>page.invoke('authority.resourceUse.readRegistration',query,signal)
+  const result=await read()
+  if(result.status!=='REGISTERED')throw Error('TEST_REGISTERED_DECISION_REQUIRED')
+  const applied=checkRegisteredResourceUse(validUse,{versions:[result],assertCurrent:result.assertCurrent})
+  expect(applied).toMatchObject({allowed:false,fields:[{state:'DENIED'},{state:'DENIED'}]})
+  host.enterpriseId=sourceEnterpriseId
+  expect.soft(applied.assertCurrent).toThrow('RESOURCE_USE_PAGE_STALE')
+  await expect.soft(Promise.resolve().then(read)).rejects.toThrow('RESOURCE_USE_PAGE_STALE')
+  const reopened=createResourceUseScriptHost(runtime,host)
+  await expect(reopened.invoke('authority.resourceUse.readRegistration',query,signal))
+   .resolves.toMatchObject({status:'REGISTERED',record:{intent:'DENY'}})
  }finally{ds.destroy()}
 })
 

@@ -213,6 +213,21 @@ it.each([
   expect(()=>host?.assertCurrent()).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
  }finally{auth.enterpriseId='ORG';runtime.dispose()}
 })
+it('withdraws the page 06 owner when the enterprise binding changes inside the same session',()=>{
+ const entry={applicationId:app,scenarioId:space,nodeId:'NAV06',pageId:'TOOL06'}
+ const route={path:`/apps/${app}/page06`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
+  blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{scenarioId:space,projectId:'P'}}
+ const binding={enterpriseId:'ORG',assertCurrent:()=>{}}
+ const prepared=preparePublishedResourceUseCall(route,entry,()=>binding)
+ if(!prepared)throw Error('TEST_RESOURCE_USE_CALL_REQUIRED')
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ try{
+  const host=prepared.createHost(runtime)
+  host.assertCurrent()
+  binding.enterpriseId='OTHER'
+  expect(host.assertCurrent).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_CONFLICT')
+ }finally{runtime.dispose()}
+})
 it('rejects an authority binding for a different authenticated enterprise',()=>{
  const entry={applicationId:app,scenarioId:space,nodeId:'NAV04',pageId:'TOOL04'}
  const publishedRoute={path:`/apps/${app}/page04`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,

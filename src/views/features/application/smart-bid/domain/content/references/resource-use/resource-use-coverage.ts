@@ -2,7 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-coverage
  * 职责：第17项按当时用途和字段核原资料决定链。
  */
-import {parseResourceUseTime as time,type prepareResourceUseDecision} from './resource-use-decision'
+import {buildResourceUseRecord,parseResourceUseTime as time,type prepareResourceUseDecision} from './resource-use-decision'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
 type Decision=Awaited<ReturnType<typeof prepareResourceUseDecision>>['record']
@@ -26,7 +26,8 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
  const useAt=time(input.useAt),knownAt=time(input.knownAt)
  const decisions=new Map<string,Readonly<{state:'ALLOWED'|'DENIED'|'REVOKED'|'EXPIRED';versionId:string;decisionRef:string}>>()
  let previous:string|null=null
- for(const {versionId,record} of versions){
+ for(const {versionId,record:original} of versions){
+  const record=buildResourceUseRecord(original,original)
   if(!identity(versionId)||seen.has(versionId)||record.expectedVersion!==previous||
    scopeFields.some(field=>record[field]!==input[field]))throw Error('RESOURCE_USE_VERSION_CHAIN')
   seen.add(versionId)
@@ -50,6 +51,7 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
 }
 
 type AllocationRequirement=Readonly<{
+ unrestricted?:false
  start:string;end:string;units:number;assertCurrent:()=>void
  decision?:Readonly<{
   enterpriseId:string;projectId:string;resourceVersionId:string;allocationRef:string
@@ -65,7 +67,7 @@ export function checkApplicableResourceUse(input:Parameters<typeof checkRegister
  }>){
  const coverage=checkRegisteredResourceUse(input,source)
  allocation.assertCurrent()
- if('unrestricted' in allocation)return Object.freeze({...coverage,allocationRef:null,
+ if(allocation.unrestricted===true)return Object.freeze({...coverage,allocationRef:null,
   assertCurrent:()=>{coverage.assertCurrent();allocation.assertCurrent()}})
  const {decision,units}=allocation
  const start=time(allocation.start),end=time(allocation.end)

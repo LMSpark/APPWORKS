@@ -24,12 +24,14 @@ export function readPublishedEnterpriseOwner(assertCurrent:()=>void):PublishedEn
 export function verifyPublishedEnterpriseOwner(assertCurrent:()=>void,binding?:PublishedEnterpriseBinding)
 :PublishedEnterpriseBinding{
  const owner=readPublishedEnterpriseOwner(assertCurrent)
- if(binding){
+ const assertBinding=()=>{
+  if(!binding)return
   binding.assertCurrent()
   if(binding.enterpriseId!==owner.enterpriseId)throw Error('BID_AUTHORITY_ENTERPRISE_OWNER_CONFLICT')
  }
+ assertBinding()
  return Object.freeze({enterpriseId:owner.enterpriseId,assertCurrent:()=>{
   owner.assertCurrent()
-  binding?.assertCurrent()
+  assertBinding()
  }})
 }

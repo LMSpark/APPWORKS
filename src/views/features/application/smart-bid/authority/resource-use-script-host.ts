@@ -11,7 +11,13 @@ import {readRegisteredResourceUseRegistration} from './resource-use-registration
 /** 当前项目和企业由正式宿主提供，页面只提交原决定引用。 */
 export function createResourceUseScriptHost<Runtime extends Pick<PageRuntime,'resolveView'|'generation'|'isLoaded'|'destroyed'>>(
  runtime:Runtime,scope:Omit<Parameters<typeof readRegisteredResourceUseRegistration>[0],'runtime'>){
- return {runtime,assertCurrent:scope.assertCurrent,invoke(name:string,input:unknown,signal:AbortSignal){
+ const {projectId,scenarioId,enterpriseId}=scope
+ const assertOwner=()=>{
+  scope.assertCurrent()
+  if(scope.projectId!==projectId||scope.scenarioId!==scenarioId||scope.enterpriseId!==enterpriseId)
+   throw Error('RESOURCE_USE_PAGE_STALE')
+ }
+ return {runtime,assertCurrent:assertOwner,invoke(name:string,input:unknown,signal:AbortSignal){
   if(name==='authority.resourceUse.register')throw Error('RESOURCE_USE_COMMAND_CONTRACT_UNAVAILABLE')
   if(name!=='authority.resourceUse.readRegistration'||!isRecord(input))throw Error('RESOURCE_USE_PAGE_REQUEST')
   const {sourceEnterpriseId,recipientEnterpriseId,applicationRef,resourceVersionId,decisionChainId,requestKey,requestDigest}=input
@@ -20,9 +26,10 @@ export function createResourceUseScriptHost<Runtime extends Pick<PageRuntime,'re
    throw Error('RESOURCE_USE_PAGE_REQUEST')
   const current=capturePageRuntimeCall(runtime,signal)
   const assertCurrent=()=>{
-   scope.assertCurrent()
+   assertOwner()
    if(!current())throw Error('RESOURCE_USE_PAGE_STALE')
   }
+  assertCurrent()
   return readRegisteredResourceUseRegistration({...scope,runtime,assertCurrent},{
    projectId:scope.projectId,sourceEnterpriseId,recipientEnterpriseId,applicationRef,resourceVersionId,decisionChainId,requestKey,requestDigest,
   })

@@ -3,7 +3,7 @@
  * 职责：动作41核验工具导出实件，固定原制作及输出的待登记数据。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
-import {hashContentBytes} from '../../revision-snapshot-hash'
+import {captureOutputBytes} from './verified-output-bytes'
 import type {prepareProductionRequest} from './production-request'
 
 type Prepared=Awaited<ReturnType<typeof prepareProductionRequest>>
@@ -31,16 +31,13 @@ export async function prepareExportRegistration(prepared:Prepared,receipt:Export
  if(![productionRequestRef,outputRef,resourceVersionId].every(identity)||!/^[a-f0-9]{64}$/u.test(fileHash))
   throw Error('BID_EXPORT_REGISTRATION_SCOPE')
  const resource=await reopen(Object.freeze({projectId:request.projectId,resourceVersionId}))
- const assertCurrent=()=>{
+ const assertResource=()=>{
   assertOrigin()
   resource.assertCurrent()
   if(resource.projectId!==request.projectId||resource.resourceVersionId!==resourceVersionId)
    throw Error('BID_EXPORT_REGISTRATION_RESOURCE')
  }
- assertCurrent()
- if(resource.bytes.byteLength===0||await hashContentBytes(resource.bytes)!==fileHash)
-  throw Error('BID_EXPORT_REGISTRATION_HASH')
- assertCurrent()
+ const assertCurrent=await captureOutputBytes(resource,fileHash,{assertResource,error:'BID_EXPORT_REGISTRATION_HASH'})
  const {projectId,documentId,revisionId,requestKey,inputDigest,templateVersionRef,ruleVersionRef,formVersionRef}=request
  return Object.freeze({record:Object.freeze({projectId,documentId,revisionId,requestKey,inputDigest,productionRequestRef,
   outputRef,resourceVersionId,fileHash,templateVersionRef,ruleVersionRef,formVersionRef}),assertCurrent})

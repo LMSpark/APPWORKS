@@ -3,7 +3,7 @@
  * 职责：动作41按原签署回执关联签前件与实际签后文件。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
-import {hashContentBytes} from '../../revision-snapshot-hash'
+import {captureOutputBytes} from './verified-output-bytes'
 import type {recoverSignatureRequest} from '../submission/signature-request'
 
 type FileScope=Readonly<{projectId:string;documentId:string;revisionId:string}>
@@ -51,13 +51,11 @@ export async function prepareSignedOutputRegistration(
   ![originalHash,fileHash].every(hash=>/^[a-f0-9]{64}$/u.test(hash))||fileHash===originalHash)
   throw Error('BID_SIGNED_OUTPUT_SCOPE')
  const resource=await open(Object.freeze({projectId,resourceVersionId}))
- const assertCurrent=()=>{
+ const assertResource=()=>{
   assertOrigin()
   resource.assertCurrent()
   if(resource.projectId!==projectId||resource.resourceVersionId!==resourceVersionId)throw Error('BID_SIGNED_OUTPUT_RESOURCE')
  }
- assertCurrent()
- if(resource.bytes.byteLength===0||await hashContentBytes(resource.bytes)!==fileHash)throw Error('BID_SIGNED_OUTPUT_HASH')
- assertCurrent()
+ const assertCurrent=await captureOutputBytes(resource,fileHash,{assertResource,error:'BID_SIGNED_OUTPUT_HASH'})
  return Object.freeze({record:Object.freeze({...record,signing}),assertCurrent})
 }

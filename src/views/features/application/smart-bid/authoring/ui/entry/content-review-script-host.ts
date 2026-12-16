@@ -127,11 +127,18 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:prepared.assertCurrent})
    }
    if(name==='content.review.readExportRegistration'&&sources.readExportRegistrationSelection){
-    const selection=await sources.readExportRegistrationSelection(selectionRef,signal)
-    assertCurrent()
-    if(selection.selectionRef!==selectionRef||selection.prepared.record.projectId!==scope.projectId)
-     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
-    return readOriginalExportRegistration({...scope,runtime,assertCurrent},selection.prepared)
+    const {projectId,scenarioId}=scope
+    const read=sources.readExportRegistrationSelection
+    const selection=await read(selectionRef,signal)
+    const {prepared}=selection
+    const assertSelection=()=>{
+     assertCurrent()
+     if(scope.projectId!==projectId||scope.scenarioId!==scenarioId||input['selectionRef']!==selectionRef||
+      sources.readExportRegistrationSelection!==read||selection.selectionRef!==selectionRef||
+      selection.prepared!==prepared||prepared.record.projectId!==projectId)
+      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    }
+    return readOriginalExportRegistration({...scope,runtime,assertCurrent:assertSelection},prepared)
    }
    if(name==='content.review.submitReviewProduction'||name==='content.review.submitFormalProduction'){
     const {readProductionInstruction,submitAction}=sources

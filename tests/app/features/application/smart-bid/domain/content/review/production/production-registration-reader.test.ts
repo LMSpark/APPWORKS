@@ -89,5 +89,12 @@ it('reads the original registration, rejects a different hash and keeps an empty
   row.fileHash=record.fileHash
   rows.push(row)
   await expect(reread()).resolves.toMatchObject({state:'REGISTERED',resourceVersionId:'V1'})
+  const selection={selectionRef:'EXPORT'}
+  const pending=page.invoke('content.review.readExportRegistration',selection,signal)
+  selection.selectionRef='NEXT'
+  await expect.soft(pending).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  const registered=await reread()
+  host.projectId='OTHER'
+  expect.soft(registered.assertCurrent).toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
  }finally{ds.destroy()}
 })

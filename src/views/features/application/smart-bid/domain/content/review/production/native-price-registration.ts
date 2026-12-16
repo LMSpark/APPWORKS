@@ -3,7 +3,7 @@
  * 职责：动作41按商务原导入及批准明细准备原生计价件登记。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
-import {hashContentBytes} from '../../revision-snapshot-hash'
+import {captureOutputBytes} from './verified-output-bytes'
 import {matchApprovedPriceDetail} from '../../references/commercial/price-sheet-recalculation'
 
 type NativeImport=Readonly<{
@@ -41,17 +41,7 @@ export async function prepareNativePriceRegistration(source:NativeImport,basis:R
   if(resource.projectId!==projectId||resource.resourceVersionId!==resourceVersionId)
    throw Error('BID_NATIVE_PRICE_REGISTRATION_RESOURCE')
  }
- assertResource()
- const verified=resource.bytes.slice(0)
- if(verified.byteLength===0||await hashContentBytes(verified)!==fileHash)
-  throw Error('BID_NATIVE_PRICE_REGISTRATION_HASH')
- const assertCurrent=()=>{
-  assertResource()
-  const current=new Uint8Array(resource.bytes)
-  if(current.byteLength!==verified.byteLength||new Uint8Array(verified).some((value,index)=>value!==current[index]))
-   throw Error('BID_NATIVE_PRICE_REGISTRATION_HASH')
- }
- assertCurrent()
+ const assertCurrent=await captureOutputBytes(resource,fileHash,{assertResource,error:'BID_NATIVE_PRICE_REGISTRATION_HASH'})
  return Object.freeze({record:Object.freeze({...origin,approvalRef:approved.approvalRef,
   approvalVersion:approved.version,detailRef:approved.detailRef}),assertCurrent})
 }

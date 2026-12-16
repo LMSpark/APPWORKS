@@ -132,6 +132,8 @@ it('keeps a signed file attached to its original file and signing operation',asy
   .rejects.toThrow('BID_SIGNED_OUTPUT_SCOPE')
  await expect(prepareSignedOutputRegistration(original,receipt,{recovered,open:async()=>({...await open(),bytes:new ArrayBuffer(1)})}))
   .rejects.toThrow('BID_SIGNED_OUTPUT_HASH')
+ new Uint8Array(bytes)[0]=0
+ expect(signed.assertCurrent).toThrow('BID_SIGNED_OUTPUT_HASH')
 })
 
 it('fixes production inputs and checks a required original form and attachment independently',async()=>{
@@ -158,6 +160,8 @@ it('registers only bytes independently reopened from the original export resourc
   revisionId:'R',fileHash,templateVersionRef:'T1',formVersionRef:'FORM-V1'})
  await expect(prepareExportRegistration(prepared,{...receipt,requestKey:'OTHER'},reopen)).rejects.toThrow('BID_EXPORT_REGISTRATION_SCOPE')
  await expect(prepareExportRegistration(prepared,{...receipt,fileHash:'b'.repeat(64)},reopen)).rejects.toThrow('BID_EXPORT_REGISTRATION_HASH')
+ new Uint8Array(bytes)[0]=0
+ expect.soft(result.assertCurrent).toThrow('BID_EXPORT_REGISTRATION_HASH')
  current=false
  expect(()=>result.assertCurrent()).toThrow('TEST_EXPORT_STALE')
 })

@@ -46,7 +46,7 @@
 | --- | --- | --- |
 | 查询待审关系 | [通用查询](../../backend-api-contracts/endpoints.ts#L432)按当前人及执行域请求。[审核前复查](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L181)核原键、发布企业、申请企业、应用、类型、待审状态和字段许可。查询失败保留错误，空结果不推断撤销或拒绝 | 分别提供无权、未开通、空结果及临时失败的判定与脱敏样本，给出申请方和审核方跨模型的原键映射 |
 | 取消、重新申请、审核决定 | [批量提交](../../backend-api-contracts/endpoints.ts#L418)返回 AjaxResult<unknown>。[审核](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L213)与[申请变更](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L255)只在原行确认后报告保存。仅受理时仍待裁决，传输失败不能推断未写入 | 提供服务版本、原请求键、预期状态或版本、原子竞争条件及逐项裁决。让同笔通过与拒绝竞争，核对仅一次生效，再核重复提交和另一笔同企业同应用申请不受影响 |
-| 丢回执与独立回读 | [本次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)固定原视图、批次及行键。未知只查原提交。[结果卡](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L64)分别显示保存回执和当前关系。初始化中、初始化失败和可用须区分 | 按原请求查终态，再由双方独立按原关系键重开，核决定、本人可读理由、撤销及应用实际可用范围。当前同值、步骤历史或本地批次号均不能代替服务端原次裁决 |
+| 丢回执与独立回读 | [本次核验](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L180)固定原视图、批次及行键。未知只查原提交。[结果卡](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L69)分别显示保存回执和当前关系。初始化中、初始化失败和可用须区分 | 按原请求查终态，再由双方独立按原关系键重开，核决定、本人可读理由、撤销及应用实际可用范围。当前同值、步骤历史或本地批次号均不能代替服务端原次裁决 |
 
 [刷新失败反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)覆盖取消、拒绝和通过。保存确认后列表刷新失败时暂停行操作，重新读取不再提交。通过后的关系仍可处于初始化中。以上为夹具证据，未确认实服条件提交或跨企业终态。
 

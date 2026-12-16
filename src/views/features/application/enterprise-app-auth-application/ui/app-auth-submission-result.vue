@@ -50,7 +50,12 @@ const baseFields: SparkNode[] = [
 // 申请方只展示本次失败关系中获准读取的原因，后续状态不沿用旧错误。
 const fields = computed<SparkNode[]>(() => {
   const row = ready.value ? view?.currentRow : undefined
-  if (review || !view || !row || row['auth_status'] !== 'FAILED'
+  if (review || !view || !row) return baseFields
+  // 申请说明和审核意见共用字段，不能仅凭拒绝状态断言备注作者。
+  if (row['auth_status'] === 'REJECTED' && view.fieldAccess(row, 'review_comment').read === 'visible') {
+    return [...baseFields, {type: 'r-text', props: {field: 'review_comment', label: '记录备注', readonly: true}}]
+  }
+  if (row['auth_status'] !== 'FAILED'
     || view.fieldAccess(row, 'init_error').read !== 'visible') return baseFields
   return [...baseFields, {type: 'r-text', props: {field: 'init_error', label: '初始化失败信息', readonly: true}}]
 })

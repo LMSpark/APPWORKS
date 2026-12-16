@@ -296,3 +296,31 @@ describe('功能页运行实例的伙伴空间', () => {
     expect(document.body.textContent).toContain(`探针缺少正式选项视图 ${APPLY}@Base_Enterprise_Info@missing`)
   })
 })
+
+it.each(['独立', '内嵌'])('%s申请回读拒绝记录只展示原键本次可见的记录备注', async surface => {
+  const embedded = surface === '内嵌'
+  const {wrapper} = await open(embedded ? MyPage : ApplyPage, MY)
+  if (embedded) await click('申请应用授权')
+  await click('申请')
+  http.confirmRequest = () => ({id: 'NOTE-1', enterprise_id: 'E-ME', ent_shortname: 'ME', app_id: 'APP-X',
+    source_ent: 'OTHER', request_type: 'REQUEST', auth_status: 'PENDING', operator: null})
+  await click('提交申请')
+  const card = () => wrapper.get('.app-auth-submission-result').text()
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'NOTE-1')!
+  Object.assign(row, {auth_status: 'REJECTED', review_comment: '需补齐材料'})
+  http.records['enterprise_app_auth']!.push({...row, id: 'NOTE-2', review_comment: '其他记录'})
+  await click('重新核对关系')
+  expect(card()).toContain('已拒绝')
+  expect(card()).toContain('记录备注')
+  expect(card()).toContain('需补齐材料')
+  expect(card()).not.toContain('其他记录')
+  http.hiddenFieldsById['enterprise_app_auth'] = {'NOTE-1': ['review_comment']}
+  await click('重新核对关系')
+  expect(card()).not.toContain('记录备注')
+  expect(card()).not.toContain('需补齐材料')
+  delete http.hiddenFieldsById['enterprise_app_auth']
+  row['auth_status'] = 'PENDING'
+  await click('重新核对关系')
+  expect(card()).not.toContain('需补齐材料')
+  expect(http.saves).toHaveLength(1)
+})

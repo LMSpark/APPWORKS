@@ -204,6 +204,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     const workspace = options.currentEditor.value, scope = options.currentScopeKey(), page = workspace.project.getActivePage()
     if (page?.pageId !== pageId || options.activePageId.value !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑页面已切换')
     const files = new Map<ProjectBlueprintDomain.PageToolFileName, DataView>()
+    const checks: Array<() => void> = []
     for (const fileName of options.pageFileNames) {
       assertCurrent()
       const view = await options.loadPageToolFileDataView({ pageId, fileName })
@@ -211,10 +212,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || options.activePageId.value !== pageId || workspace.project.getActivePage() !== page)
         throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑期间页面或项目已切换')
       files.set(fileName, view)
-      const row = view.currentRow
-      if (row?.['pageId'] !== pageId || row['fileName'] !== fileName)
-        throw new Error(`PAGE_TOOL_FILE_VIEW_ROW: ${fileName} 的 DataView 身份或文本无效`)
+      const original = view.currentRow
+      const check = () => {
+        if (view.currentRow !== original || !canReadPageInput(view, pageId, fileName))
+          throw new Error(`PAGE_TOOL_FILE_VIEW_ROW: ${fileName} 的 DataView 身份或文本无效`)
+      }
+      check()
+      checks.push(check)
     }
+    // 读取后续文件时，先前的文件行及其许可可能已经变化。
+    for (const check of checks) check()
     page.markLoaded()
     return files
   }
@@ -382,8 +389,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           const available = () => {
             try {
               assertWorkspace()
-              return !view.destroyed && !view.hasUnconfirmedSave && view.currentRow === row &&
-                view.fieldAccess(row, 'text').read === 'visible'
+              return view.currentRow === row &&
+                canReadPageInput(view, pageId, name)
             } catch { return false }
           }
           const item: PageFileReview = { ...candidate, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
@@ -802,4 +809,12 @@ function describeInput(value: unknown): string {
   if (typeof value === 'string') return value ? '文本' : '空字符串'
   if (typeof value === 'number') return '数值'
   return Array.isArray(value) ? '数组' : '对象'
+}
+
+/** 生成和审查共用原文件的身份与正文读取条件，不从仍在内存中的字段值推断许可。 */
+function canReadPageInput(view: DataView, pageId: string, name: ProjectBlueprintDomain.PageToolFileName): boolean {
+  if (view.destroyed || view.loadingError || view.hasUnconfirmedSave) return false
+  const row = view.currentRow
+  return !!row && ['pageId', 'fileName', 'text'].every(field => view.fieldAccess(row, field).read === 'visible')
+    && row['pageId'] === pageId && row['fileName'] === name
 }

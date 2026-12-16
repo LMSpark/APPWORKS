@@ -116,7 +116,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -263,9 +263,9 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','failedHuman','failedSingle','fa
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)
       tool.setFileText('script.js',review.proposed)
-      const read = view.fieldAccess.bind(view)
+      const read = view.fieldAccess.bind(view), hiddenField = mode === 'hiddenPage' ? 'pageId' : mode === 'hiddenName' ? 'fileName' : 'text'
       const hide = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
-        field === 'text' ? {...read(row,field),read:mode === 'hiddenAll' ? 'masked' : 'invisible'} : read(row,field))
+        field === hiddenField ? {...read(row,field),read:mode === 'hiddenAll' ? 'masked' : 'invisible'} : read(row,field))
       state.notifyExternalDataViewChanged()
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(review.readDraft()).toBeUndefined()
@@ -500,5 +500,40 @@ it('保留待识别节点但只向隐藏工单任务交付同一工具',async()=
     expect(state.selectedNode.value?.kind).toBe('unknown')
     expect(state.pageList.value.map(item=>item.nodeId)).toEqual(['real'])
     expect(state.project.getActivePage()).toBeFalsy()
+  } finally {scope.stop()}
+})
+
+it.each(['pageId', 'fileName', 'duringStyle'])('AI 生成前原文件 %s 被脱敏时不启动模型', async hidden => {
+  const entry = node('demo-node', 'Demo', 'cfg:demo', 'APP-A', '工单页面')
+  entry.source = {implGate: 'open', upstreamContractsSatisfied: true}
+  const root = blueprintRoot([entry], 'APP-A')
+  mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A', root).dataSet)
+  const scope = effectScope(), state = scope.run(() => useDevState())!
+  try {
+    await state.openEditingProject({projectId: 'APP-A'}, {force: true})
+    await state.selectNode(state.treeData.value[0]!)
+    state.project.replaceBlueprintTree(root, {selectedNodeId: 'demo-node'})
+    pageFiles.files.set('demo/rule.json', '[]')
+    pageFiles.files.set('demo/script.js', 'baseline')
+    pageFiles.files.set('demo/style.css', '')
+    await ensureDevStateActivePageLoaded(state)
+    let revoked = false
+    if (hidden === 'duringStyle') {
+      const style = await state.loadPageToolFileDataView({pageId: 'demo', fileName: 'style.css'})
+      const access = style.fieldAccess.bind(style)
+      vi.spyOn(style, 'fieldAccess').mockImplementation((row, field) => {
+        if (field === 'pageId') revoked = true
+        return access(row, field)
+      })
+    }
+    const view = await state.loadPageToolFileDataView({pageId: 'demo', fileName: 'script.js'})
+    const read = view.fieldAccess.bind(view)
+    vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) =>
+      field === hidden || (revoked && field === 'pageId') ? {...read(row, field), read: 'masked'} : read(row, field))
+    await state.runPageDesignAi({requestId: 'masked-input', description: '生成工单页面'})
+    expect(pageDesignAiRun.run).not.toHaveBeenCalled()
+    expect(state.pageAiReview.value).toHaveLength(0)
+    expect(pageFiles.upload).not.toHaveBeenCalled()
+    expect(state.statusMessages.value.some(item => item.text.includes('PAGE_TOOL_FILE_VIEW_ROW'))).toBe(true)
   } finally {scope.stop()}
 })

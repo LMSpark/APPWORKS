@@ -212,6 +212,11 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     {type: 'r-badge', props: binding},
     {type: 'r-text-display', props: {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'main-title'}},
     {type: 'r-text-display', props: {dataViewKey: '#LOOKUP@Orders@detail', dataMember: 'currentRow', dataField: 'title', textClass: 'lookup-title'}},
+    {type: 'r-text-display', props: {dataViewKey: 'LOOKUP@Orders@detail', dataMember: 'currentRow', field: 'title', textClass: 'lookup-field'}},
+    ...[0, 1, 2].map(precision => ({type: 'r-text-display', props: {
+      dataViewKey: 'LOOKUP@Orders@detail', dataMember: 'currentRow', dataField: 'title',
+      format: 'currency', precision, textClass: 'lookup-money',
+    }})),
     ...['r-progress', 'r-statistic'].flatMap(type => [
       {type, props: {dataViewKey: 'Orders@detail', dataMember: 'currentRow', dataField: 'title'}},
       {type, props: {value: 0}},
@@ -382,11 +387,18 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
     expect(wrapper.get('.el-tag').classes()).toContain('el-tag--warning')
     expect(wrapper.get('.el-badge').text()).toContain('B accepted')
     const additional = second.resolveView('#LOOKUP@Orders@detail')!
+    http.titles.set('LOOKUP', 12.34)
+    await additional.loadFromServer()
+    await flushPromises()
+    expect.soft(wrapper.get('.lookup-field').text()).toBe('12.34')
+    expect.soft(wrapper.findAll('.lookup-money').map(node => node.text())).toEqual(['¥12', '¥12.3', '¥12.34'])
+    expect(additional.currentRow?.['title']).toBe(12.34)
     for (const [value, expected] of [[0, '0'], [false, 'false'], ['', '-'], [null, '-'], ['恢复', '恢复']] as const) {
       http.titles.set('LOOKUP', value)
       await additional.loadFromServer()
       await flushPromises()
       expect(wrapper.get('.lookup-title').text()).toBe(expected)
+      expect.soft(wrapper.get('.lookup-field').text()).toBe(expected)
       expect(wrapper.get('.main-title').text()).toBe('B accepted')
     }
     for (const [restricted, expected] of [[http.maskedTitles, '••••'], [http.hiddenTitles, '-']] as const) {
@@ -394,6 +406,8 @@ it.each([true, false])('reuses one tool through URL spaces, rendering, queries a
       await additional.loadFromServer()
       await flushPromises()
       expect(wrapper.get('.lookup-title').text()).toBe(expected)
+      expect.soft(wrapper.get('.lookup-field').text()).toBe(expected)
+      expect(wrapper.findAll('.lookup-money').map(node => node.text())).toEqual([expected, expected, expected])
       expect(wrapper.html()).not.toContain('恢复')
       expect(wrapper.get('.main-title').text()).toBe('B accepted')
       restricted.delete('LOOKUP')

@@ -123,7 +123,7 @@ export function useDisplayDataSource(props: DisplayDataProps): UseDisplayDataSou
       return resolveDataViewMember({
         dataViewKey: `${view.tableName}@${view.viewId}`,
         dataMember: props.dataMember,
-        dataField: props.dataField,
+        dataField: props.dataMember === 'currentRow' ? field : props.dataField,
       }, view.dataSet)
     }
 

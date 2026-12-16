@@ -46,7 +46,7 @@ const formattedValue = computed(() => {
     return v.toLocaleString('zh-CN', { minimumFractionDigits: props.precision, maximumFractionDigits: props.precision })
   }
   if (props.format === 'currency' && typeof v === 'number') {
-    return v.toLocaleString('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: props.precision })
+    return v.toLocaleString('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: props.precision, maximumFractionDigits: props.precision })
   }
   if (props.format === 'percent' && typeof v === 'number') {
     return `${(v * 100).toFixed(props.precision)}%`

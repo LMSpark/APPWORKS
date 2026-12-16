@@ -18,8 +18,8 @@
 
 | 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
 | --- | --- | --- | --- | --- | --- |
-| [01-02-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-01-02-01) <a id="01-02-01"></a> | [平台管理应用与租户绑定](01-02-01-management-binding.md) | 管理应用、绑定租户、本人入口、目标关系 | 登记特殊管理应用的创建归属、指定运行租户、本人及目标关系 | 管理应用对当前目标解析其数据宿主，换目标保持运行租户 | 受托管理须先逐平台应用核向领码科技的初始委派及独立回读。委派不能代替个人许可，目标关系失效即停该事项 |
-| [01-02-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-01-02-02) <a id="01-02-02"></a> | [应用使用授权](01-02-02-application-entitlement.md) | 申请或直授、应用及模块范围 | 核企业和应用，按直授或申请决定分别办理模块、初始化和撤销 | 企业查正式使用关系，个人从入口进入已开通范围 | 并发决定按原申请核最终结果，拒绝或撤销后直达不得继续使用 |
+| [01-02-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-01-02-01) <a id="01-02-01"></a> | [平台管理应用与租户绑定](01-02-01-management-binding.md) | 管理应用、绑定租户、本人入口、目标关系 | 登记特殊管理应用的创建归属、指定运行租户、本人及目标关系 | 管理应用对当前目标解析其数据宿主，换目标保持运行租户 | 未逐应用回读向领码科技的初始委派就启用受托管理，凭委派放行个人，或目标关系失效后仍能办理 |
+| [01-02-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-01-02-02) <a id="01-02-02"></a> | [应用使用授权](01-02-02-application-entitlement.md) | 申请或直授、应用及模块范围 | 核企业和应用，按直授或申请决定分别办理模块、初始化和撤销 | 企业查正式使用关系，个人从入口进入已开通范围 | 同笔申请出现两个生效决定，或拒绝、撤销后仍能凭该关系直达使用 |
 
 | 直属节点 | 交付结果 |
 | --- | --- |

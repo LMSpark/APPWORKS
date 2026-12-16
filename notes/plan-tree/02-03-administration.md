@@ -18,8 +18,8 @@
 
 | 编号 | 功能 | 输入 | 办理 | 输出与接收方 | 失败判定 |
 | --- | --- | --- | --- | --- | --- |
-| [02-03-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-01) <a id="02-03-01"></a> | 企业内部事务 | 企业内部入口、人员与目标事项 | 按本人内部入口分别办理组织、资料、配置和应用使用事项 | 本企业按原对象查办理结果，内部列表只反映内部事务 | 只有受托入口时不得办理内部事项，无管理权的成员也不得办理 |
-| [02-03-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-02) <a id="02-03-02"></a> | 进入平台管理应用 | 绑定租户、管理目标、委派和本人入口 | 核指定租户、特殊应用、本人入口与当前管理目标，受托时再核委派 | 经办人按目标的正式来源办理并在原范围重读结果 | 同租户换人重核。绑定过期停管理入口，内部业务独立判断 |
+| [02-03-01](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-01) <a id="02-03-01"></a> | 企业内部事务 | 企业内部入口、人员与目标事项 | 按本人内部入口分别办理组织、资料、配置和应用使用事项 | 本企业按原对象查办理结果，内部列表只反映内部事务 | 只有受托入口或没有内部管理许可的成员仍能办理内部事项 |
+| [02-03-02](../../docs/architecture/appworks-project-planning/requirements-traceability.md#f-02-03-02) <a id="02-03-02"></a> | 进入平台管理应用 | 绑定租户、管理目标、委派和本人入口 | 核指定租户、特殊应用、本人入口与当前管理目标，受托时再核委派 | 经办人按目标的正式来源办理并在原范围重读结果 | 同租户换人沿用原许可，绑定过期仍能受托办理，或连带阻断已获准的内部事务 |
 
 ## 交付与接收
 
@@ -40,7 +40,7 @@
 
 ## 验收标准
 
-2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L194)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L124)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。
+2026-12-15 第 572 批（02-03-02，本地）。[管理列表解析](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L200)在进入和复核时均按当前运行实例与正式场景核对列表。[管理列表改绑内部视图](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L124)后保存被拒，内部查询未变，乙企业草稿保留。恢复原入口后仅提交乙一次。本人正式入口、运行租户绑定及委派有效性仍待服务方证明。
 
 2026-12-15 第 571 批（02-03-01，本地）。[脱敏规则原保存核验](../../src/views/features/governance/desensitization-rule/ui/desensitization-rule-page.vue#L189)按原批次、视图、来源与唯一规则键核对分项，完整确认后独立判断目录读取。[错批次、错规则、缺回读与错视图](../../tests/runtime/application/desensitization-rule/desensitization-rule-page.test.ts#L291)分别拦截错误确认或报告已确认但目录回读失败，均不重发。仍待实服核个人内部入口、规则引用及业务查询实际脱敏。
 

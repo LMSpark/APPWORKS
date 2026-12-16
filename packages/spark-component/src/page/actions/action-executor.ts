@@ -648,7 +648,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        assertResultView()
        resultView.replaceRows(rows)
        target.acceptProjection()
-       if (ctx.isCurrent?.() === false) return false
+       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertInputsCurrent()
        assertResultView()
       }
@@ -657,7 +657,7 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        const text=typeof selected==='string'?selected:serializeHostCommandResult(selected)
        try { await ctx.getPageService()?.showAlert(text,descriptor.resultAlertTitle,{}) }
        catch (error) { return reportFailure(error) }
-       if (ctx.isCurrent?.() === false) return false
+       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertInputsCurrent()
        assertResultView()
       }
@@ -729,7 +729,7 @@ const latestDispatch = new WeakMap<DataView, symbol>()
 
 // 确认、提示与异步返回共用同一目标。只保存动作配置，不复制业务结果行。
 function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContext, scope: ActionExecutionScope | undefined) {
-  const checkRow = captureHostRow(action,ctx,scope)
+  const {checkRow, ownsSource} = captureHostRow(action,ctx,scope)
   const pageInputs = ctx.getPageInputs?.()
   const invoke = ctx.invokeHostCommand
   const config = () => [action.command,action.input,action.resultMethod,action.methodArgs,action.prompt,
@@ -742,7 +742,7 @@ function captureHostTarget(action: HostCommandAction, ctx: ActionExecutionContex
   let rows = resultView?.rows
   const state = resultView?.requestState
   let read = resultView?.resultKind === undefined ? undefined : resultView.captureReadResult()
-  const isLatest = () => !resultView || latestDispatch.get(resultView) === dispatch
+  const isLatest = () => ownsSource() && (!resultView || latestDispatch.get(resultView) === dispatch)
   function beginDispatch() {
     if (!resultView) return
     dispatch = Symbol()
@@ -771,7 +771,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     const current = hostRowReferences(action)
     if (refs.length !== current.length || refs.some((ref, i) => ref !== current[i])) throw Error('host-command 行参数已变化')
   }
-  if (!refs.length) return checkReferences
+  if (!refs.length) return {checkRow: checkReferences, ownsSource: () => true}
   const row = scope?.row
   const view = ctx.getDataSource?.()
   const query = view?.captureRefreshTarget()
@@ -782,7 +782,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
   const names = hostReadFields(refs, read ? fields : [])
   if (row && names.some(name => !Object.hasOwn(row, name))) throw Error('host-command 原行字段缺失')
   const checkFields = names.length && row && view ? view.captureReadRow(row, names) : undefined
-  return () => {
+  const checkRow = () => {
     checkReferences()
     if (!query?.()) throw Error('host-command 原行已失效')
     read?.()
@@ -795,6 +795,7 @@ function captureHostRow(action: HostCommandAction, ctx: ActionExecutionContext, 
     if (!membership.present || fields.length !== current.length
       || fields.some((field, index) => field !== current[index] || row[field] !== values[index])) throw Error('host-command 原行已失效')
   }
+  return {checkRow, ownsSource: () => !!view && !view.destroyed && ctx.getDataSource?.() === view}
 }
 
 // 缺失的查询不能在确认或办理结束后由新视图接管。

@@ -238,7 +238,7 @@ it('同一工单页面在两企业独立装配，分派后接单人按原键重�
 })
 
 
-it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
+it.each(['confirmed', 'lost', 'readback-error', 'refresh-error', 'switch', 'switch-lost'])(
   'B 分派后只在原键回读成功时刷新原待办，A 同键仍待办 (%s)', async outcome => {
   const http = new TicketHttp()
   const a = activeApi(http)
@@ -271,7 +271,8 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
     const runtime = b.dataSpace.runtime
     const service = createPageService()
     const refresh = vi.spyOn(right, 'requestRefresh')
-    if (outcome === 'lost') http.saveError = Error('fixture lost receipt')
+    const lost = outcome === 'lost' || outcome === 'switch-lost'
+    if (lost) http.saveError = Error('fixture lost receipt')
     const failRead = () => {throw Error('fixture read failed')}
     const invokeHostCommand = vi.fn(async (name: string, input: unknown) => {
       if (name !== 'ticket.dispatch' || !isRecord(input) || typeof input['key'] !== 'string') throw Error('缺少工单键')
@@ -292,6 +293,8 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
       then: {action: 'refresh', dataViewKey: key, then: {action: 'show-message', message: '待办已更新'}},
     } as const
     let active = second
+    const switched = outcome === 'switch' || outcome === 'switch-lost'
+    if (switched) http.saveStarted = () => {active = first}
     const context = {
       getDataSet: () => active.getDataSet(model.scenarioId) ?? null,
       getDataSource: () => active.resolveView(key) ?? null,
@@ -323,7 +326,7 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
     expect(invokeHostCommand).toHaveBeenCalledExactlyOnceWith('ticket.dispatch', {key: 'K'})
     const attempted = outcome === 'confirmed' || outcome === 'refresh-error'
     const result = invokeHostCommand.mock.results[0]?.value
-    if (outcome === 'lost') await expect(result).rejects.toMatchObject({name: 'DataSpaceSaveUnconfirmedError'})
+    if (lost) await expect(result).rejects.toMatchObject({name: 'DataSpaceSaveUnconfirmedError'})
     else if (outcome === 'readback-error') await expect(result).rejects.toThrow('fixture read failed')
     else await expect(result).resolves.toBeUndefined()
     expect(refresh).toHaveBeenCalledTimes(attempted ? 1 : 0)
@@ -332,7 +335,8 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
       expect(right.rows).toHaveLength(0)
     } else {
       expect(service.showMessage).not.toHaveBeenCalledWith('待办已更新', expect.anything())
-      if (outcome === 'lost') {
+      if (switched) expect(service.showMessage).not.toHaveBeenCalled()
+      else if (outcome === 'lost') {
         expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('提交结果尚未确认，请在原提交入口核验，请勿重复提交。', 'error')
       } else expect(service.showMessage).toHaveBeenCalledWith(expect.any(String), 'error')
       if (!attempted) expect(right.rows[0]?.['assignee']).toBe('')
@@ -340,10 +344,10 @@ it.each(['confirmed', 'lost', 'readback-error', 'refresh-error'])(
     expect(await left.requestRefresh({defer: false})).toMatchObject({refreshStatus: 'read', success: true})
     expect(left.rows.map(row => left.getPkKey(row))).toEqual(['K'])
     expect(http.saveRequests).toHaveLength(1)
-    const reads = outcome === 'lost' ? 2 : attempted ? 4 : 3
+    const reads = lost ? 2 : attempted ? 4 : 3
     expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['test', ...Array(reads).fill('second'), 'test'])
     http.queryRequests.forEach((request, index) => {
-      const detail = index === 2 || (index === 3 && outcome !== 'lost')
+      const detail = index === 2 || (index === 3 && !lost)
       expect(request.data).toMatchObject({Table: [{Name: model.metaName, Filter: {Field: detail ? 'rowid' : 'assignee',
         Operator: 'equal', ValueFun: {Type: 'GetConstValue', Value: detail ? 'K' : ''}}}]})
     })

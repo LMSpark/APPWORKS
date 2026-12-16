@@ -86,7 +86,7 @@
 
 2026-12-15 第 416 批（04-03-02，本地验证）。[导航](../../packages/spark-component/src/page/actions/action-executor.ts#L190)固定发起路由器，确认后不向替换入口派发。[返回后](../../packages/spark-component/src/page/actions/action-executor.ts#L234)复核原调用、路径和原行读取依据，失效只停续办，不重跳。[九项用例](../../tests/ui/component/zero-code-events.test.ts#L426)覆盖重查、字段改变、释放、原事件行与游标独立及静态跳转。另查 open 仅派发 spark:open，仓内未见接收方，待核同页弹窗和抽屉的实例匹配与实际打开结果。未验实服。
 
-2026-12-15 第 415 批（04-03-01，本地验证）。[set-field](../../packages/spark-component/src/page/actions/action-executor.ts#L858)和[静态 patch](../../packages/spark-component/src/page/actions/action-data.ts#L401)复核最终生效的字段与值，确认期间同字段换值或修改嵌套对象时停发。[页面动作](../../tests/ui/component/zero-code-events.test.ts#L1201)核外层与直接确认、触发行 0 与当前行 1、批中变值只保留首笔原参数且不续办。[覆盖规则](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L209)核显式 0 覆盖同名默认值。未验实服。
+2026-12-15 第 415 批（04-03-01，本地验证）。[set-field](../../packages/spark-component/src/page/actions/action-executor.ts#L859)和[静态 patch](../../packages/spark-component/src/page/actions/action-data.ts#L401)复核最终生效的字段与值，确认期间同字段换值或修改嵌套对象时停发。[页面动作](../../tests/ui/component/zero-code-events.test.ts#L1201)核外层与直接确认、触发行 0 与当前行 1、批中变值只保留首笔原参数且不续办。[覆盖规则](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L209)核显式 0 覆盖同名默认值。未验实服。
 
 2026-12-14 第 391 批（04-03-01，本地验证）。[清空目标](../../packages/spark-component/src/page/actions/action-clear-rows.ts#L13)覆盖所有已加载的标准 children。直接或外层确认期间子行同键替换、改键、追加或许可失效时保留列表并停止续接。[子行用例](../../tests/ui/component/zero-code-events.test.ts#L1471)同时验证稳定列表可清空。只清本地，不查询未加载分支。
 

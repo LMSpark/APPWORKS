@@ -21,6 +21,8 @@ type ReviewOptions = {
   audit: DataView
   /** Confirm that this review tool still belongs to the authorized page invocation. */
   isCurrent: () => boolean
+  /** 首次派发前核实原列表和办理视图，不干预已发决定的原次核验。 */
+  hasOriginalViews: () => boolean
   /** Continue from the confirmed original audit row into the independent result read. */
   onConfirmed: (decision: ConfirmedAppAuthDecision) => void
 }
@@ -50,7 +52,7 @@ function isPendingRequest(view: DataView, row: DataRow, publisher: unknown): pub
 }
 
 /** Preserve the original list and audit query proofs through the user's review decision. */
-export function createAppAuthReview({list, audit, isCurrent, originalActor, onConfirmed}: ReviewOptions) {
+export function createAppAuthReview({list, audit, isCurrent, hasOriginalViews, originalActor, onConfirmed}: ReviewOptions) {
   const reload = createAppAuthListRefresh()
   const active = shallowRef<ReviewRecord>()
   const loading = ref(false), ready = ref(false), busy = ref(false), error = ref('')
@@ -91,8 +93,17 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       const listDetails = readableDetails(list, original)
       const actor = originalActor()
       if (actor.entShortName !== publisher) throw Error('原审核来源范围已失效')
+      const assertRead = list.captureReadRow(original, [list.primaryKey, ...reviewFields, ...listDetails])
+      const assertList = () => {
+        const matches = list.rows.filter(item => list.getPkKey(item) === id)
+        if (!hasOriginalViews() || matches.length !== 1 || toRaw(matches[0]) !== original) {
+          throw Error('原审核记录已变化，请关闭窗口后重新审核')
+        }
+        assertRead()
+      }
+      assertList()
       record = {id, publisher, actor, target: {targetEnterpriseId, targetEntShortName, appId}, listRow: original,
-        assertList: list.captureReadRow(original, [list.primaryKey, ...reviewFields, ...listDetails])}
+        assertList}
       active.value = record
       loading.value = true
       if (audit.hasEditingChanges() || audit.dirtyTracking.hasPendingChanges() || audit.hasUnconfirmedSave) {
@@ -221,7 +232,8 @@ export function createAppAuthReview({list, audit, isCurrent, originalActor, onCo
       if (!audit.hasUnconfirmedSaveFor([record.id])) {
         try {record.assertList(); read.assertCurrent()} catch {
           ready.value = false
-          error.value += '。原审核记录已变化，请关闭窗口后重新审核'
+          const hint = '原审核记录已变化，请关闭窗口后重新审核'
+          if (!error.value.includes(hint)) error.value += `。${hint}`
         }
       }
     } finally {

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-16 第 749 批（01-02-02-02）。[审核入口](../../src/views/features/application/enterprise-app-auth-application/ui/enterprise-app-auth-application-page.vue#L68)分别核列表和办理视图，[决定提交](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L97)要求本页原请求键仍唯一命中原行。[通过与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-dispatch.test.ts#L129)在复核后、首次派发前分别加入同键异企行、替换列表或替换办理视图，六种情况均未写入，未进入结果未知。已发决定仍沿原批次核验。服务方须以双方原请求键和预期状态验证并发仅一个决定生效，并由申请人重开核决定及可见原因。
+
 2026-12-16 第 748 批（01-02-02-01）。[发起申请](../../src/views/features/application/enterprise-app-auth-application/ui/apply-app-auth-content.vue#L131)在新增草稿及首次派发前核对目录与表单仍为原实例的原视图，目录本页的应用键只命中原行。[四项反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L626)覆盖打开前和提交前同键异发布方、目录换绑、表单换绑。打开前冲突不新增，打开后冲突保留待处理申请，均无写入。分页结果不能证明全目录唯一性，服务方仍须按正式应用与申请企业核受理，双方以同一请求键独立回读。
 
 2026-12-15 第 503 批（01-02-02-01、02、04，本地）。[申请](../../config/pages/application/enterprise-app-auth/apply/pagedata.json#L7)、[我的申请](../../config/pages/application/enterprise-app-auth/my-requests/pagedata.json#L7)、[审核](../../config/pages/application/enterprise-app-auth/review/pagedata.json#L7)分别对本场景 enterprise_app_auth 要求原请求终态。模拟写入后丢回执，[取消](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L394)、[新增](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L942)、[审核](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1306)即使读到同值或已离开待审列表也保留待核，不显示成功卡片或重发。不同场景模型身份保持独立。跨企业原键映射、并发条件和原请求终态查询仍待服务方提供并实证。

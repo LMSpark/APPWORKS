@@ -57,14 +57,16 @@ watch(ready, value => {if (!value) confirmedDecision.value = undefined})
 const rendererHost = computed(() => {
   const runtime = ready.value ? session.runtime : undefined
   if (!runtime) return undefined
-  const list = runtime.resolveView(viewKey.value)
+  const listKey = viewKey.value
+  const list = runtime.resolveView(listKey)
   const audit = runtime.resolveView(auditKey)
   if (!list || !audit) throw new Error('申请审核缺少正式视图')
   const isCurrent = () => ready.value && session.isCurrent(runtime)
   const assertCurrent = () => {
     if (!isCurrent()) throw new Error('申请审核运行实例已失效')
   }
-  const review = createAppAuthReview({list, audit, isCurrent, originalActor: listScope.current, onConfirmed: decision => {confirmedDecision.value = decision}})
+  const hasOriginalViews = () => viewKey.value === listKey && runtime.resolveView(listKey) === list && runtime.resolveView(auditKey) === audit
+  const review = createAppAuthReview({list, audit, isCurrent, hasOriginalViews, originalActor: listScope.current, onConfirmed: decision => {confirmedDecision.value = decision}})
   return {runtime, assertCurrent, invoke(command: string) {
     assertCurrent()
     return command === 'review.connect' ? review : undefined

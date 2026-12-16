@@ -125,3 +125,32 @@ it.each([
   expect(http.saves).toHaveLength(1)
   expect(other).toEqual(unchanged)
 })
+
+it.each([
+  ['通过', '同键'], ['不通过', '同键'], ['通过', '列表'], ['不通过', '列表'], ['通过', '审核'], ['不通过', '审核'],
+])('%s 前待审列表同键或视图换绑时不派发原决定：%s', async (action, change) => {
+  const {runtime} = await open(ReviewPage, REVIEW)
+  const page = runtime()
+  const listKey = `${REVIEW}@enterprise_app_auth@default`
+  const auditKey = `${REVIEW}@enterprise_app_auth@audit`
+  const list = page.resolveView(listKey)!
+  const audit = page.resolveView(auditKey)!
+  const ds = audit.dataSet!
+  await click('审核')
+  const save = ds.saveRecord.bind(ds)
+  const dispatch = vi.spyOn(ds, 'saveRecord').mockImplementationOnce(async (...args) => {
+    const resolve = page.resolveView.bind(page)
+    const binding = vi.spyOn(page, 'resolveView').mockImplementation(key => {
+      if (change === '审核' && key === auditKey) return list
+      if (change === '列表' && key === listKey) return audit
+      return resolve(key)
+    })
+    if (change === '同键') list.rows.push({...list.rows.find(row => row['id'] === 'R1'), enterprise_id: 'THIRD'})
+    try {return await save(...args)} finally {binding.mockRestore()}
+  })
+  await click(action)
+  expect(dispatch).toHaveBeenCalledOnce()
+  expect(http.saves).toHaveLength(0)
+  expect(audit.hasUnconfirmedSave).toBe(false)
+  expect(document.body.textContent).toContain('原审核记录已变化')
+})

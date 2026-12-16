@@ -40,7 +40,9 @@
 
 ## 验收标准
 
-2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L680)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L548)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
+2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L193)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L593)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。
+
+2026-12-17 第 829 批（03-04-05-02-04，本地）。[保存前捕获](../../packages/spark-data/src/tests/crud/validation/query-save-validation.test.ts#L199)与[分派后再次编辑](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L694)配对。乙提交工单 K 的办理人 worker，等待回执时改为 other 或改回空串，两者均保留为新草稿。独立重开只见 worker，撤销后原页回到 worker，全程一次写入。[字段与分页](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L548)核原行键与实际改列，撤权拒写，未加载行不删除。普通实体缺权限载荷的正式含义仍待服务方确认。
 
 2026-12-17 第 828 批（03-04-05-02-03，本地）。[多父输入](../../packages/spark-data/src/tests/query-input-cascade.test.ts#L93)按最新输入查询。[标准表格](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L57)先挂起旧查询，切换条件后拒读撤下行、分页和操作。重试取得 NEXT 和总数 12，旧响应随后返回 STALE 和总数 888，不能替换新行、总数和选择。自动选中开关两种情况下均只在点击新行操作时发出一次 NEXT。[远程汇总缺失](../../tests/runtime/data-view/remote-aggregate-consumers.test.ts#L207)显示诊断，不能把当前页金额当跨页合计。实服汇总值仍待独立核验。
 

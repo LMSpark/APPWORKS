@@ -627,6 +627,20 @@ it.each(['confirmed', 'lost', 'wrong-key'])('工单分派发出后释放页面�
       const received = await open(receiver)
       try {expect(received.view.rows[0]?.['assignee']).toBe('worker')}
       finally {received.page.dispose()}
+      if (!batchId) throw Error('缺少原分派批次')
+      await expect(ds.verifySaveJournalAndRead({
+        batchId, receiptViews: [original.view], readbackViews: [next.view],
+      })).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+      if (outcome !== 'confirmed') {
+        expect(() => ds.releaseSettledSaveJournal(batchId)).toThrow('DATA_SET_SAVE_JOURNAL_ACTIVE')
+        await expect(ds.verifySaveJournal()).rejects.toThrow('DATA_SET_SAVE_JOURNAL_SCOPE')
+        expect(ds.saveJournal).toMatchObject({batchId, completed: false,
+          views: [{viewId: 'detail', state: 'unknown', confirmedCount: 0}]})
+      } else {
+        expect(ds.releaseSettledSaveJournal(batchId).views).toEqual([])
+      }
+      expect(next.page.getDataSet('SCENE')!.saveJournal.views).toEqual([])
+      expect(next.view.rows[0]?.['assignee']).toBe('')
       expect(instances.size).toBe(3)
       expect(http.saveRequests).toHaveLength(1)
       expect(http.queryRequests.map(request => request.headers?.['tenant-id'])).toEqual(['second', 'test', 'second'])

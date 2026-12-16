@@ -38,7 +38,7 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [02-02-01](#02-02-01) 企业应用管理 | [FR-01-02](../../docs/architecture/appworks-functional-requirements.md#fr-01-02) 应用目录与运行导航 <a id="fr-01-02"></a> | 可追 | [AppList.vue 111](../../src/views/app/AppList.vue#L111)、[AppList.vue 165](../../src/views/app/AppList.vue#L165)、[lowcode-navigation.ts 458](../../src/platform-adapters/application-access/lowcode-navigation.ts#L458-L462) | 目录加载、进入应用、节点授权匹配分别执行 | 目标人独立核可用目录、导航与业务查询，尝试未启用应用及过期直链 | — |
+| [02-02-01](#02-02-01) 企业应用管理 | [FR-01-02](../../docs/architecture/appworks-functional-requirements.md#fr-01-02) 应用目录与运行导航 <a id="fr-01-02"></a> | 可追 | [AppList.vue 127](../../src/views/app/AppList.vue#L127)、[AppList.vue 181](../../src/views/app/AppList.vue#L181)、[lowcode-navigation.ts 458](../../src/platform-adapters/application-access/lowcode-navigation.ts#L458-L462) | 目录加载、进入应用、节点授权匹配分别执行 | 目标人独立核可用目录、导航与业务查询，尝试未启用应用及过期直链 | — |
 | [02-02-02](#02-02-02) 申请、开通与撤销 | [FR-03-04](../../docs/architecture/appworks-functional-requirements.md#fr-03-04) 申请、我的申请与审核 <a id="fr-03-04"></a> | 部分 | [enterprise-app-auth-application-model.ts 15](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L15-L19)、[app-auth-review.ts 181](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-review.ts#L181-L203)、[my-app-auth-request-page.vue 55](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L55-L60) | 申请、审核与本人查询使用不同场景，审核复读关系和状态 | 双方独立会话对同一正式申请键查决定、拒因与撤销。服务方补键映射、并发条件和原次结果 | [G-04](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
 | [02-02-03](#02-02-03) 企业资源管理与共享 | [FR-19-03](../../docs/architecture/appworks-functional-requirements.md#fr-19-03) 跨应用共享和撤销 <a id="fr-19-03"></a> | 待接 | [application-database-relations-content.vue 321](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L321-L361)、[master-data-relationship-page.ts 42](../../src/views/features/shared/runtime/master-data-relationship-page.ts#L42) | 能定位数据库关联与受限主数据读取，未证通用共享决定、授权范围和运行强制 | 资源方提供带版本的正式引用。按消费应用复测撤销后已开下一次访问和新开访问，禁止借源应用身份 | — |
 
@@ -58,7 +58,7 @@
 
 2026-12-15 第 468 批（本地）。[应用选择](../../src/services/project/navigation/project-navigation-guard.ts#L605)以正式目录可读的停用值拒绝目标，先于关系复核和会话提交。[四入口复验](../../tests/app/services/project/application-switch.test.ts#L453)核默认应用退回目录，目录显式选择、业务关系入口和跨应用直达保持原应用与原路径。此项不裁定已开页面处置或状态不可读时的业务许可。
 
-2026-12-15 第 467 批（本地）。[应用目录](../../src/views/app/AppList.vue#L121)从装配开始沿用原登录范围。若两企业都有同键应用，装配后换企业不能用旧场景发起查询。[切换与重试](../../tests/app/views/app/app-list-dataview.test.ts#L156)核旧查询零派发、新企业重新装配和读取。目录可见仅供发现，正式启用另核[适用版本与各数据宿主](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)。
+2026-12-15 第 467 批（本地）。[应用目录](../../src/views/app/AppList.vue#L138)从装配开始沿用原登录范围。若两企业都有同键应用，装配后换企业不能用旧场景发起查询。[切换与重试](../../tests/app/views/app/app-list-dataview.test.ts#L186)核旧查询零派发、新企业重新装配和读取。目录可见仅供发现，正式启用另核[适用版本与各数据宿主](../../docs/architecture/appworks-project-planning/project-governance-contracts.md#c-07)。
 
 2026-12-14 第 366 批（02-02-02，本地验证）。[直授确认后](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-app-auth-dialog.vue#L404)按企业和应用独立重查关系，保留原查询范围。[新增](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L48)须完整空结果及新增许可，[恢复](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L61)须唯一原键、未生效且可写。[六类冲突及两个对照](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L1314)验证冲突不提交、不留编辑，正常办理各一次。跨企业实服唯一性及并发控制另验。
 
@@ -86,7 +86,7 @@
 
 2026-12-13 第八十六批（1 批）实服只读核应用目录进入、刷新和返回。两次独立浏览器会话均从目录进入含“工单”的卡片后返回。正式导航请求的应用标识与首次落点一致，实际为应用设计页。刷新保留路径和节点参数，重新取得正式授权仍待复验。此项只覆盖应用选择，不签收工单办理。
 
-2026-12-13 第八十五批（1 批）企业应用目录切换须以本次登录与最新选择为准。换人或后发操作完成后不显示前次迟到消息，当前选择的原行失效仍须提示。[目录点击联测](../../tests/app/views/app/app-list-dataview.test.ts#L184)核对原选择校验回调和提示次数。
+2026-12-13 第八十五批（1 批）企业应用目录切换须以本次登录与最新选择为准。换人或后发操作完成后不显示前次迟到消息，当前选择的原行失效仍须提示。[目录点击联测](../../tests/app/views/app/app-list-dataview.test.ts#L231)核对原选择校验回调和提示次数。
 
 2026-12-13 第五十七批（授权列表原登录，1 批）从列表加载时保留原登录，重新登录后不得使用旧列表发起申请、撤销或审核。 [enterprise-app-auth-application-model.ts 111](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L111) 在各页装配时捕获身份，操作前复核。[enterprise-app-auth-pages.test.ts 1367](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-pages.test.ts#L1367) 三例改前失败，改后旧列表不再打开申请草稿、读取审核关系或提交取消，联测 232 项通过。实服双会话核验待办。
 

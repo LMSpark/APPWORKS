@@ -66,6 +66,7 @@ const session = new NativePageRuntimeSession({
 })
 let active = true
 let generation = 0
+let switchAttempt = 0
 let unsubscribe: (() => void) | undefined
 
 const scenarioId = getSystemScenarioResource('projectBlueprint').scenarioId
@@ -112,8 +113,20 @@ const scenarioRowChildren = computed<SparkNode[]>(() => {
 
 const currentProjectId = ref(APPLICATION_CATALOG_PROJECT_ID)
 
+/** 目录事件和应用选择结束时都复核原读取，旧操作不能撤下新企业的目录。 */
+function retireInvalidCatalog(read: typeof catalog.value): void {
+  if (!read || catalog.value !== read) return
+  try {read.assertCurrent()} catch (cause) {
+    catalog.value = undefined
+    runtimeError.value = cause instanceof Error ? cause.message : String(cause)
+    unsubscribe?.(); unsubscribe = undefined
+    session.dispose()
+  }
+}
+
 async function loadProjects(): Promise<void> {
   if (!active || loading.value) return
+  switchAttempt++
   const own = ++generation
   loading.value = true
   runtimeError.value = ''
@@ -140,13 +153,7 @@ async function loadProjects(): Promise<void> {
       if (!session.isCurrent(current)) throw new Error('应用目录运行实例已失效')
     })
     read.assertCurrent()
-    const invalidate = () => {
-      if (catalog.value !== read) return
-      try {read.assertCurrent()} catch (cause) {
-        catalog.value = undefined
-        runtimeError.value = cause instanceof Error ? cause.message : String(cause)
-      }
-    }
+    const invalidate = () => retireInvalidCatalog(read)
     const {view} = read
     view.events.on('configChanged', invalidate)
     view.events.on('requestStateChanged', invalidate)
@@ -170,15 +177,15 @@ async function loadProjects(): Promise<void> {
   }
 }
 
-let switchAttempt = 0
+
 async function handleSwitch(row: DataRow) {
+  const read = catalog.value
   const attempt = ++switchAttempt
   const currentLogin = lowcodeApi.platform.captureAuthenticationScope()
   const currentSelection = () => attempt === switchAttempt && currentLogin()
   try {
     const principal = readLowcodePrincipal()
     if (!principal) throw new Error('未登录，无法切换应用')
-    const read = catalog.value
     if (!read) throw new Error('应用目录已失效，请重试读取')
     read.assertCurrent()
     const original = toRaw(row)
@@ -199,6 +206,8 @@ async function handleSwitch(row: DataRow) {
     pageService.showMessage(`已切换到「${project.name}」`, 'success')
   } catch (error: unknown) {
     if (active && currentSelection()) pageService.showMessage(error instanceof Error ? error.message : '切换应用失败', 'error')
+  } finally {
+    retireInvalidCatalog(read)
   }
 }
 
@@ -220,7 +229,6 @@ onBeforeUnmount(releaseCatalog)
 onActivated(() => {
   if (active) return
   active = true
-  switchAttempt++
   void loadProjects()
 })
 </script>

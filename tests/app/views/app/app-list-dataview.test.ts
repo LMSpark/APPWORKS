@@ -350,3 +350,46 @@ describe('AppList DataView routing', () => {
     expect(wrapper.get('[role="alert"]').text()).toMatch(/重复|不完整/)
   })
 })
+
+it.each(['before','pending','pending-error'])('retires visible cards when the login changes %s selection',async mode=>{
+  const {wrapper,pageService}=await mountAt('/app-list')
+  expect(wrapper.text()).toContain('Alpha')
+  const previous=state.disposed
+  if(mode==='before') state.sessionRevision++
+  else state.openApplication.mockImplementationOnce(async()=>{
+    state.sessionRevision++
+    if(mode==='pending-error') throw Error('企业 A 的迟到错误')
+  })
+  await wrapper.get('[data-testid="enter-application"]').trigger('click')
+  await flushPromises()
+  expect(state.openApplication).toHaveBeenCalledTimes(mode==='before'?0:1)
+  expect(wrapper.find('[data-testid="scenario-list"]').exists()).toBe(false)
+  expect(wrapper.get('[role="alert"]').text()).toContain('登录')
+  expect(state.disposed).toBe(previous+1)
+  expect(pageService.showMessage).not.toHaveBeenCalledWith('企业 A 的迟到错误','error')
+  state.rows=[{rowid:'APP-1',AppName:'beta',AppDesc:'企业 B 的同键应用'}]
+  await wrapper.findAll('button').find(button=>button.text()==='重试读取应用目录')?.trigger('click')
+  await flushPromises()
+  expect(wrapper.get('[data-testid="scenario-list"]').text()).toContain('企业 B 的同键应用')
+  expect(state.dataViewLoad).toHaveBeenCalledTimes(2)
+})
+
+it('keeps a replacement catalog when a previous selection settles after the retry',async()=>{
+  const {wrapper,pageService}=await mountAt('/app-list')
+  let finish!:()=>void
+  const pending=new Promise<void>(resolve=>{finish=resolve})
+  state.openApplication.mockImplementationOnce(async()=>{await pending;throw Error('旧选择')})
+  const enter=wrapper.get('[data-testid="enter-application"]')
+  await enter.trigger('click')
+  state.sessionRevision++
+  await enter.trigger('click')
+  await flushPromises()
+  state.rows=[{rowid:'APP-1',AppName:'beta',AppDesc:'新企业目录'}]
+  await wrapper.findAll('button').find(button=>button.text()==='重试读取应用目录')?.trigger('click')
+  await flushPromises()
+  finish()
+  await flushPromises()
+  expect(wrapper.get('[data-testid="scenario-list"]').text()).toContain('新企业目录')
+  expect(state.openApplication).toHaveBeenCalledOnce()
+  expect(pageService.showMessage).not.toHaveBeenCalledWith('旧选择','error')
+})

@@ -43,3 +43,17 @@ it('keeps interrupted turns unknown and prepares rework only from explicit param
   inputs:{revisionId:'REVISION'},actionReceipt:{receiptRef:'RECEIPT'},
  })
 })
+
+it.each(['SSE_UNKNOWN','NO_ACTION_RECEIPT'] as const)('keeps %s available for inquiry without handing out rework inputs',async state=>{
+ const scope={projectId:'PROJECT',assertCurrent:()=>{},verifyOriginal:async()=>true}
+ const value=await dispatch(state)
+ const original=await readOperationDispatchParameter(scope,value)
+ expect(original.readActualInput()).toBe(canonicalSnapshotValue(value.parameters.inputs))
+ const handoff=await prepareOperationReworkParameter(scope,value,'查原结果')
+ expect(handoff).toMatchObject({state:'REWORK_EVIDENCE_REQUIRED',dispatchState:state,
+  requestKey:'REQUEST',sessionId:'SESSION',turnId:'TURN'})
+ expect(handoff).not.toHaveProperty('inputs')
+ expect(handoff).not.toHaveProperty('actionReceipt')
+ await expect(readOperationDispatchParameter(scope,{...value,outcome:{...value.outcome,actionReceipt:{ref:'OTHER'}}}))
+  .rejects.toThrow('OPERATION_PARAMETER_SCOPE')
+})

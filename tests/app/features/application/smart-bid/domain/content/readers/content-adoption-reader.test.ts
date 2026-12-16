@@ -174,6 +174,40 @@ it('reads the adopted merge revision by the original record and invalidates it w
   expect(f.revisionQuery).toHaveBeenCalledTimes(1)
  }finally{f.ds.destroy()}
 })
+it('rejects filtered adoption reads before treating an incomplete scope as an empty registration',async()=>{
+ const f=fixture({count:0})
+ try{
+  f.view.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  await expect(readContentAdoption(f.host,request)).rejects.toThrow('CONTENT_ADOPTION_SCOPE_REQUIRED')
+  expect(f.query).not.toHaveBeenCalled()
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{f.ds.destroy()}
+})
+
+it('keeps the original adoption query bound to its own request while a second read is attempted',async()=>{
+ const f=fixture()
+ let release!:()=>void
+ const waiting=new Promise<void>(resolve=>{release=resolve})
+ let started!:()=>void
+ const entered=new Promise<void>(resolve=>{started=resolve})
+ const query=f.query.getMockImplementation()!
+ f.query.mockImplementationOnce(async()=>{started();await waiting;return query()})
+ try{
+  const first=readContentAdoption(f.host,request)
+  void first.catch(()=>undefined)
+  await Promise.race([first,entered])
+  const second=readContentAdoption(f.host,{...request,requestKey:'OTHER'})
+  void second.catch(()=>undefined)
+  release()
+  await expect(second).rejects.toThrow('CONTENT_ADOPTION_STALE')
+  await expect(first).resolves.toMatchObject({recordFound:true,adoptionRef:'A'})
+  expect(f.view.queryContext['requestKey']).toBe('K')
+  expect(f.query).toHaveBeenCalledOnce()
+  expect(f.view.refreshPending).toBe(false)
+  expect(f.save).not.toHaveBeenCalled()
+ }finally{release();f.ds.destroy()}
+})
+
 it('binds the original record without claiming the request outcome',async()=>{
  const f=fixture()
  try{

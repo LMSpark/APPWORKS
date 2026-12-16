@@ -51,6 +51,10 @@
 
 ## 验收标准
 
+第 681 批（03-05-05-02-03，采用与返工）。[原采用登记](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L31)只按项目、候选修订和原请求键查询，先保护在途读取，再核[本次刷新确实返回结果](../../src/views/features/application/smart-bid/authoring/model/adoption/content-adoption-reader.ts#L40)。[附加筛选](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L177)不得把登记变成空结果，[第二请求](../../tests/app/features/application/smart-bid/domain/content/readers/content-adoption-reader.test.ts#L187)不得改写原查询或排队重读。原登记仍须另核提交检查、合并修订和正式终态。
+
+[页 18 返工交接](../../src/views/features/application/smart-bid/authoring/model/operation/content-operation-parameter-reader.ts#L102)遇到 SSE 中断或缺动作回执时只交原操作定位信息和补证要求，[原输入仍可查](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-parameter-reader.test.ts#L47)，不凭交接重发。发现动作回执与未办理状态矛盾时拒绝。[动作 06](../../src/views/features/application/smart-bid/domain/operation/agent-module/models/knowledge-action-modules.ts#L30)可定位调用入口。验证负责人仍须按原试次交逐字段独立依据、判据版本及适用用途，采用责任方核同次授权、原子检查、采用回执与新实例消费。纠正涉及对外效果时交原经办人逐笔查证。未据本地查询认定自动采用或正式纠正已完成。
+
 第 680 批（03-05-05-02-03，受控 AI）。[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-script-host.ts#L60)在调用前固定命令，返回后核动作、原请求、运行实例、完整参数和输入摘要，再登记当前实例可回查的凭据。[错配反例](../../tests/app/features/application/smart-bid/domain/operation/readers/content-operation-sse-dispatch.test.ts#L66)要求零补发，错配结果不能作为返工原件。
 
 路线试次另核[冻结时刻](../../src/views/features/application/smart-bid/domain/operation/operation-route-context.ts#L38)、[清单原文及输入摘要](../../src/views/features/application/smart-bid/domain/operation/operation-route-recovery.ts#L23)、[实发记录状态](../../src/views/features/application/smart-bid/domain/operation/operation-route-dispatch-evidence.ts#L28)和[回查期间的指南版本](../../src/views/features/application/smart-bid/domain/operation/operation-route-recovery.ts#L47)。同名字段的条款或版本与原清单不符时，不交实际取材证明。[试次反例](../../tests/app/features/application/smart-bid/domain/operation/route-compose-craft.test.ts#L105)覆盖换条款、换试次、错误摘要及指南中途换版。当前只在测试中找到路线恢复函数的调用。服务方需给原试次清单、实发明细、原返回及读权合同，运行负责人对接正式来源并在新实例按原键复核。当前实例的 SSE 交接与路线候选均不能代替独立验证及正式采用凭据。

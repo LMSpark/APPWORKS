@@ -6,7 +6,8 @@
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
-import {hasCompleteSingleContentResult,hasContentScopeCondition,readAdoptedContentRevision,type ContentRevisionReadHost} from '../content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../authority/original-registration-view'
+import {hasCompleteSingleContentResult,readAdoptedContentRevision,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readAdoptionSnapshot} from './content-adoption-snapshot-reader'
 
 export type ContentAdoptionSelection=Readonly<{candidateRevisionId:string;requestKey:string;requestDigest:string;previewRef:string}>
@@ -15,7 +16,7 @@ const fields=['id',...parameters,'requestDigest','previewRef','mergeRevisionId',
 function validScope(view:DataView):boolean{
  return view.dataTable?.modelBinding?.modelName==='ContentAdoption'&&view.commitMode==='staged'&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  parameters.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+  matchesOriginalRegistrationScope(view,parameters.map(field=>[field,field]))
 }
 
 /** 读取精确原请求；空结果只证明当前查询未返回该记录。 */
@@ -27,6 +28,7 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
  const dataViewKey=buildDataViewKey('ContentAdoption','selectedAdoption',scenarioId),view=runtime.resolveView(dataViewKey)
  if(!view||!validScope(view))throw Error('CONTENT_ADOPTION_SCOPE_REQUIRED')
  if(view.hasEditingChanges())throw Error('CONTENT_ADOPTION_EDITING')
+ assertRegistrationViewRefreshable(view,'CONTENT_ADOPTION_STALE')
  const expected={projectId,candidateRevisionId,requestKey}
  view.queryContext={...view.queryContext,...expected}
  const assertScope=()=>{
@@ -34,7 +36,10 @@ export async function readContentAdoption(host:ContentRevisionReadHost,input:Con
   if(runtime.resolveView(dataViewKey)!==view||!validScope(view)||view.loadingError||view.hasEditingChanges()||
    parameters.some(field=>view.queryContext[field]!==expected[field]))throw Error('CONTENT_ADOPTION_STALE')
  }
- await view.refresh();assertScope()
+ assertScope()
+ const read=await view.requestRefresh({defer:false})
+ assertScope()
+ if(!read.success||read.refreshStatus!=='read')throw Error('CONTENT_ADOPTION_STALE')
  const assertResult=view.captureReadResult()
  const completeEmpty=view.isCompleteResult(0)
  if(completeEmpty)return Object.freeze({dataViewKey,recordFound:false,requiresOriginalResultEvidence:true,assertCurrent:()=>{assertScope();assertResult()}})

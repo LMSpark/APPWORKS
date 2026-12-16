@@ -38,7 +38,7 @@ function readDispatch(value:unknown,scope:Scope):SmartBidAgentDispatchResult{
   !identity(outcome['sessionId'])||!identity(outcome['turnId'])||outcome['transport']!=='SSE'||
   typeof outcome['dispatched']!=='boolean'||typeof value['inputDigest']!=='string'||
   !/^[a-f0-9]{64}$/u.test(value['inputDigest'])||
-  state==='ACTION_APPLIED'&&!Object.hasOwn(outcome,'actionReceipt')||
+  (state==='ACTION_APPLIED')!==Object.hasOwn(outcome,'actionReceipt')||
   state==='ACTION_APPLIED'&&outcome['dispatched']!==true||
   state!=='ACTION_APPLIED'&&outcome['dispatched']!==false||
   actionReceipt!==undefined&&normalizedActionReceipt===undefined)throw Error('OPERATION_PARAMETER_SCOPE')
@@ -98,6 +98,9 @@ export async function prepareOperationReworkParameter(scope:Scope,value:unknown,
  }
  if(dispatch.state==='HANDOFF_UNVERIFIED')return Object.freeze({...base,
   state:'REWORK_EVIDENCE_REQUIRED' as const,message:dispatch.message,
+ })
+ if(dispatch.dispatchState!=='ACTION_APPLIED')return Object.freeze({...base,
+  state:'REWORK_EVIDENCE_REQUIRED' as const,message:'请按原请求和会话核对办理结果，确认前请勿重发。',
  })
  const inputs=coerceStrictJsonValue(JSON.parse(dispatch.readActualInput()))
  if(!isRecord(inputs))throw Error('OPERATION_PARAMETER_INPUT_REQUIRED')

@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-16 第 744 批（01-01-05-02-04）。[管理目标切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)分别延迟甲企业配置和应用候选，乙弹窗打开后释放甲响应。配置及候选仅显示乙，保存一次只含乙原键和登录策略，重新加载内部默认应用仍为甲。夹具固定甲会话，仅证本地目标隔离。正式验收还须独立核对创建宿主、指定运行租户、有效委派、当前人入口，切换两个管理目标后分别查其数据宿主，核运行租户与操作者未变。
+
 2026-12-16 第 743 批（01-01-05-02-03，正式组合 blocked）。[目录条目](../../src/platform-adapters/api/platform/lowcode-application.ts#L11)描述登记信息，[运行地址](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L17)可独立回读，[企业配置](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L5)按字段核对。以上均未给出企业启用的应用版本。业务方须确认配置适用、冲突和生效时点；服务方须提供企业与应用启用关系、发布版本、可用模块及选配能力、逐项配置与逐模型绑定的可核对来源。取得后按[三处配置对照](02-01-organization.md#验收标准)核实际采用，乙缺必需绑定时仅停止受影响任务，不借甲的来源。未取得依据前不增加前端默认覆盖规则。
 
 2026-12-16 第 742 批（01-01-05-02-02，本地反向审核）。[启动入口](../../src/main.ts#L336)注入页面发布、调用准备与场景加载，复验[换人后的节点入口](../../tests/runtime/auth-nav/navigation/navigation-refresh-lifecycle.test.ts#L69)和[同键工单视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L238)。[设计工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L245)按原编辑器、作用范围、页面实例和文件执行方代次约束 AI 操作。[同应用同页重开](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1171)时让旧组件树编辑迟到，分别检查新规则原文与人工草稿。规则文件视图和页面正文均未被替换，脚本不变，无新候选或上传。AI 执行使用夹具，未验证实服模型与企业启用。

@@ -323,21 +323,24 @@ it.each(['reused', 'hidden', 'no-owned-projects'] as const)('uses the original e
   expect(backend.saves).toHaveLength(0)
 })
 
-it('keeps the newer enterprise configuration and candidate scope when an older candidate read arrives late', async () => {
+it.each(['Base_Enterprise_Info', 'Base_AppSystemList'])('甲企业 %s 迟到后只保存乙企业，内部配置仍读甲企业', async delayed => {
+  const {EnterpriseDefaultApplication} = await import('@/services/tenant/enterprise-landing')
   const {row, runtime, backend} = await mountEnterpriseWorkspace()
+  const first = backend.records['Base_Enterprise_Info']!.find(item => item['rowid'] === 'E-FIRST')!
+  first['ent_config'] = JSON.stringify({defaultApplicationId: 'APP-FIRST'})
   const rowA = wrapper?.findAll('.el-table__body tr').find(item => item.text().includes('甲企业'))
   const oldAction = rowA?.findAll('button').find(item => item.text() === '配置')
   const newAction = row.findAll('button').find(item => item.text() === '配置')
   if (!oldAction || !newAction) throw new Error('缺少两个企业的配置入口')
   let release = (): void => undefined
   const old = new Promise<void>(resolve => {release = resolve})
-  let candidatesStarted = 0
+  let readsStarted = 0
   backend.beforeDefinitionRead = async table => {
-    if (table === 'Base_AppSystemList' && ++candidatesStarted === 1) await old
+    if (table === delayed && ++readsStarted === 1) await old
   }
   try {
     await oldAction.trigger('click')
-    await vi.waitFor(() => expect(candidatesStarted).toBe(1))
+    await vi.waitFor(() => expect(readsStarted).toBe(1))
     await newAction.trigger('click')
     await vi.waitFor(() => expect(document.body.textContent).toContain('企业配置 - 乙企业'))
     release()
@@ -345,8 +348,15 @@ it('keeps the newer enterprise configuration and candidate scope when an older c
     const candidates = runtime.resolveView(`${scenarioId}@Base_AppSystemList@enterpriseApplications`)
     expect(candidates?.queryContext['enterpriseId']).toBe('E-SECOND')
     expect(candidates?.rows.map(item => item['rowid'])).toEqual(['APP-SECOND'])
+    const target = runtime.resolveView(`${scenarioId}@Base_Enterprise_Info@currentEnterprise`)!
+    expect(target.rows.map(item => item['rowid'])).toEqual(['E-SECOND'])
+    target.updateEditingValue('E-SECOND', 'loginPolicy', 'CLOSED')
+    await clickDialogAction('保存配置')
+    expect(backend.saves.map(save => save.changed)).toEqual([[{rowid: 'E-SECOND', loginPolicy: 'CLOSED'}]])
+    const internal = await EnterpriseDefaultApplication.load(() => {})
+    try {expect(internal.applicationId).toBe('APP-FIRST')} finally {internal.destroy()}
     expect(document.body.textContent).not.toContain('企业配置 - 甲企业')
-    expect(backend.saves).toHaveLength(0)
+    expect(backend.saves).toHaveLength(1)
   } finally {release()}
 })
 

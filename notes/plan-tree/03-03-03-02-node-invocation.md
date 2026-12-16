@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-17 第 809 批（03-03-03-02-04，本地）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L624)固定原结果提供的校验函数及接收对象。异步结果方法返回后，[先复核原引用再核方法结果](../../packages/spark-component/src/page/actions/action-executor.ts#L635)。[工单详情](../../tests/ui/component/host-command-result.test.ts#L195)核原引用有效、换版、释放和换版后替换校验函数。失效时不覆盖结果视图、不弹详情、不提示成功、不串接后续动作。仅核宿主已提供的同步证明，未替代正式服务的个人权限、版本和对象证明。
+
 2026-12-17 第 808 批（03-03-03-02-03，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L333)区分未配置输入函数与本次函数返回无效合同。已配置时只读取一次，必须取得声明和实参对象。[五种无效返回](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L414)均在场景装配前停止，零业务查询。合同内各参数仍按节点声明处理，[合法空值、假值和零](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L354)保持原值，页面专用字段不进入查询。未验实服流程及权限。
 
 2026-12-17 第 807 批（03-03-03-02-02，本地）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L174)在装配前固定准备函数和并列首读方式。[先解析必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L218)，缺项不调用页面准备函数。准备后重新核对原主视图及所有必需选项实例。[装配期间替换函数](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L306)不改变原调用，[准备期间释放主视图或必需选项](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L354)停止首读并释放实例。可选区块仍独立加载。未验实服页面版本及真实数据权限。

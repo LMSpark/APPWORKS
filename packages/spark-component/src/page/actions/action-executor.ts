@@ -621,9 +621,9 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
       if (ctx.isCurrent?.() === false || !target.isLatest()) return false
       assertInputsCurrent()
       assertResultView()
-      const assertCurrent = result !== null && typeof result === 'object' && 'assertCurrent' in result
-        ? result['assertCurrent'] : undefined
-      if(typeof assertCurrent==='function')Reflect.apply(assertCurrent,result,[])
+      // 捕获原证明和接收者，异步期间不能改用替换后的校验方法。
+      const assertOriginal = captureHostResultCheck(result)
+      assertOriginal()
       if(descriptor.resultMethod) {
        assertInputsCurrent()
        assertResultView()
@@ -631,9 +631,9 @@ async function dispatchAction(input: DispatchActionInput): Promise<boolean> {
        catch (error) { return reportFailure(error) }
        if (ctx.isCurrent?.() === false || !target.isLatest()) return false
        assertInputsCurrent()
-       const methodAssert=result !== null && typeof result === 'object' && 'assertCurrent' in result
-        ? result['assertCurrent'] : undefined
-       if(typeof methodAssert==='function')Reflect.apply(methodAssert,result,[])
+       // 新结果有效仍须核对原调用返回的引用，避免等待期间换版或释放。
+       assertOriginal()
+       captureHostResultCheck(result)()
       }
       if (resultView) {
        assertResultView()
@@ -929,4 +929,11 @@ function captureActionLinks(action: ActionDescriptor) {
   return (confirmed?: boolean) => matches() && action.message === message && action.title === title
     && action.confirmType === confirmType && (confirmed === undefined
       || (confirmed ? action.onConfirm === onConfirm : action.onCancel === onCancel))
+}
+
+/** 仅按宿主提供的结果证明复核，保持方法接收者为生成该证明的对象。 */
+function captureHostResultCheck(result:unknown):()=>void {
+  const check = result !== null && typeof result === 'object' && 'assertCurrent' in result
+    ? result.assertCurrent : undefined
+  return () => {if (typeof check === 'function') Reflect.apply(check,result,[])}
 }

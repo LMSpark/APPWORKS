@@ -191,3 +191,32 @@ it.each([true,false])('never dispatches a host command reassigned to the opposit
     expect(invokeHostCommand).not.toHaveBeenCalled()
   }finally{ds.destroy()}
 })
+
+it.each(['original','changed','released','replaced-proof'])('rechecks the original ticket reference after awaiting a result method (%s)',async mode=>{
+  const {ds,view,ctx,service}=await navigationFixture('Bob')
+  let revision=1, active=true
+  const reference={
+    version:1,
+    assertCurrent(){
+      if(!active || this.version!==revision)throw Error('原工单引用已失效')
+    },
+    async detail(){
+      await Promise.resolve()
+      if(mode==='changed')revision++
+      if(mode==='released')active=false
+      if(mode==='replaced-proof'){revision++;this.assertCurrent=()=>{}}
+      return {record:{id:42,name:'Detail'},assertCurrent:()=>{}}
+    },
+  }
+  const alert=vi.fn(async()=>{})
+  service.showAlert=alert
+  try{
+    await executeActionDescriptor({...command,resultMethod:'detail',resultPath:'record',resultAlertTitle:'详情',
+      resultAlertPath:'record.name',then:{action:'show-message',message:'next'}},{...ctx,invokeHostCommand:async()=>reference})
+    const valid=mode==='original'
+    expect(view.rows.find(row=>row['id']===42)?.['name']).toBe(valid?'Detail':'Bob')
+    expect(alert).toHaveBeenCalledTimes(valid?1:0)
+    expect(vi.mocked(service.showMessage).mock.calls.some(([text])=>text==='已读取')).toBe(valid)
+    expect(vi.mocked(service.showMessage).mock.calls.some(([text])=>text==='next')).toBe(valid)
+  }finally{ds.destroy()}
+})

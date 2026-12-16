@@ -49,7 +49,7 @@ export type PageDesignDeliveryContext = Readonly<{
   /** 运行器只移交本次发生变化的文件，直接人工交付沿用显式保存范围。 */
   changedFileNames?: readonly PageToolFileName[]
   definitionDrafts?: DefinitionDrafts
-  /** 仅当本次确实要提交规则时，在启动任何文件或场景写入前检查候选。 */
+  /** 选中规则时先做整批预检，规则实际派发前在宿主复核之后再次检查。 */
   assertRuleReady?: () => void
   assertCurrent?: () => void
   requestId?: string
@@ -128,6 +128,7 @@ function createPageDesignDeliveryPort(
           const assertFile = page.captureFileDelivery(name)
           fileSaves.push(async () => {
             assertCurrent?.()
+            if (name === 'rule.json') context.assertRuleReady?.()
             try { if (!assertFile()) throw new Error('原草稿已撤回或替换') } catch (cause) {
               throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 的原查询、绑定、草稿或编辑许可已失效`, {cause})
             }

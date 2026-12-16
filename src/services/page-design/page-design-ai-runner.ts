@@ -251,6 +251,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
   let ruleFailure: Error | undefined
   let ruleValidation = '规则引用检查未执行'
   const missingScenes = new Set<string>()
+  let assertComponents: (() => void) | undefined
   const captureCandidates = () => Object.freeze(Array.from(before).flatMap(([name, original]) => {
       const proposed = written.get(name)
       return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
@@ -287,7 +288,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
         // 人工已还原或改写时仍按原候选捕获场景，不能用工作稿替代或覆盖它。
         const candidate = inEditor ? page : new PageTool({pageId})
         if (!inEditor) candidate.hydrateFileText('rule.json', rule)
-        resolvePageCandidateCall(candidate, node?.navigation?.target ?? '', {
+        const resolved = resolvePageCandidateCall(candidate, node?.navigation?.target ?? '', {
           mainScenarioId: node?.dataSpace?.scenarioId,
           readScenarioConfig: id => {
             const config = command.readScenarioConfig?.(id)
@@ -295,6 +296,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
             return config
           },
         })
+        assertComponents = resolved.assertComponents
         candidateCheck = missingScenes.size ? '待核' : '通过'
         ruleValidation = missingScenes.size ? `规则引用检查未完成，待核场景：${[...missingScenes].join('、')}` : '规则引用检查通过'
       } catch (error) {
@@ -316,7 +318,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand): Promise
 
   ruleValidation = `${PAGE_TOOL_REFERENCE_CHECK_VERSION} · ${ruleValidation}`
   const assertRuleReady = () => {
-    if (!missingScenes.size) return
+    if (!missingScenes.size) return assertComponents?.()
     command.events?.onInterruptedFiles?.(captureCandidates())
     throw new Error(`PAGE_DESIGN_RULE_INCOMPLETE: ${ruleValidation}`)
   }

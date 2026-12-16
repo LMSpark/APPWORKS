@@ -752,3 +752,46 @@ it('reports all independent rule conflicts without reading undeclared scenarios 
     expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
   } finally {dataSet.destroy();editor.dispose()}
 })
+
+it('rechecks projected registration after the final host guard before rule dispatch', async () => {
+  storage.files.clear()
+  const editor = createEditor()
+  const root = editor.project.blueprintTree
+  const entry = root.children[0]!
+  editor.project.replaceBlueprintTree({...root,children:[
+    {...entry,navigation:{...entry.navigation!,target:'cfg:orders?additionalScenarioIds=EXTRA'}},
+  ]},{selectedNodeId:entry.nodeId})
+  editor.project.setActivePage('orders')
+  editor.project.markPageLoadedChanged('orders',true)
+  const {dataSet,savePageFile} = await bindScriptFile(editor,'rule.json')
+  const registry = Spark.getRegistry()
+  const original = registry.get('r-filter')!
+  const save = vi.fn(savePageFile)
+  const readScenarioConfig = vi.fn(() => new ScenarioViewConfig('EXTRA',JSON.stringify({
+    scenarioId:'EXTRA',tables:{Orders:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{}}}},
+  })))
+  const text = JSON.stringify([{type:'r-table',id:'list',props:{filter:{},dataViewKey:'EXTRA@Orders@default'}}])
+  try {
+    const run = runPageDesignAiSession({
+      editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'工单过滤',
+      assertCurrent:() => {
+        if (readScenarioConfig.mock.calls.length && registry.has('r-filter')) registry.unregister('r-filter')
+      },
+      adapter:createAdapter(async () => {
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }),saveDirtyFilesAfterRun:true,savePageFile:save,
+    })
+    await expect(run).rejects.toThrow('r-filter')
+    await expect(run).rejects.toThrow('未调用保存：rule.json')
+    expect(readScenarioConfig).toHaveBeenCalledExactlyOnceWith('EXTRA')
+    expect(save).not.toHaveBeenCalled()
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
+    expect(editor.project.getActivePage()?.getFileText('rule.json')).toBe(text)
+  } finally {
+    if (original.meta) registry.register('r-filter',original.component,original.meta)
+    else registry.register('r-filter',original.component)
+    dataSet.destroy()
+    editor.dispose()
+  }
+})

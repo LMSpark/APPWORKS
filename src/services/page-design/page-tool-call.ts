@@ -97,7 +97,7 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
 export function resolvePageCandidateCall(tool: PageTool, target: string, options: PageCallOptions) {
   const check = captureComponentVersionCheck(tool.rule.children, undefined, 'standard')
   check()
-  return resolvePageToolCall(tool, target, options)
+  return {...resolvePageToolCall(tool, target, options), assertComponents: check}
 }
 
 /** 仅传递本地绑定检查产生的冲突，不将其他异常正文作为候选证据。 */

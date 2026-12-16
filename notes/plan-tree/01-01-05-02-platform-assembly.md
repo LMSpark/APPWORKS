@@ -40,6 +40,10 @@
 
 ## 验收标准
 
+2026-12-16 第 741 批（01-01-05-02-01，本地生产构建）。main 的 add4d988c966a52288944f394b70644cf3adeaf5，Node 24.18.0、pnpm 11.8.0。按包清单核 spark-utils 0.4.4、spark-json-document 0.2.0、spark-data 0.5.4、spark-project-model 0.1.0、spark-component 0.4.5，spark-ai、spark-app 和源码插件 vite-plugin-spark-catalog 均为 0.3.7。构建扫描 302 个组件（119 同步、183 异步）。保留构建分块大小与静态、动态导入重叠警告。
+
+Edge 新上下文从本机临时 HTTP 静态站点打开构建后的公共首页，无页面异常。浏览器按[清单 URL](../../src/services/class-model-artifacts/artifact-urls.ts#L14)解析相对路径，1,870 个分片的响应类型、JSON 解析及逐文件 SHA-256 与生成数据核对通过。构建后的[知识 Worker](../../src/services/class-model-artifacts/class-model-knowledge.worker.ts)依次初始化 ProjectBlueprint、PageTool、DataSet、DataTable、DataView，五次 modelGuide 均包含目标类型名。入口 HTML SHA-256 为 44C085FB486727ACF297A6688B4269D2DBA40E02491DA5A200B410F92F0E70EE，清单为 41D5EF1E05F5C76337DEF377D46B7541C9AC7334600827CD8311C4EEC7D1F6F2。已关闭临时站点。未验证实际部署、企业启用或移除选配能力后的启动。
+
 2026-12-16 第 740 批（01-01-05-01，组合合同复核）。[启动配置](../../src/main.ts#L81)面向前端宿主。[同应用换企业](../../tests/app/services/project/application-switch.test.ts#L241)验证本机布局隔离，[企业默认应用](../../tests/app/services/project/enterprise-landing.test.ts#L156)验证内部配置与管理目标分离，[发布复核](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L840)验证原节点和发布来源。三者均未证明企业启用组合。待服务方提供应用发布与企业启用对应关系、逐项配置适用规则及模型绑定版本后，按[三组接收对照](01-01-05-platform-host.md#交付与接收)记录实际消费。
 
 2026-12-14 第 259 批（01-01-05-02-01，生产构建本地预览）。主仓 `dcecd1d27579318707baedaa61d5c3688118d872` 运行 `pnpm run build`，扫描 302 个组件，119 个同步、183 个异步。Edge 通过[清单 URL](../../src/services/class-model-artifacts/artifact-urls.ts#L14)读取清单及全部 1,859 个相对 JSON 分片，核对媒体类型、解析及逐文件 SHA-256，与生成数据一致。使用构建后的[知识 Worker](../../src/services/class-model-artifacts/class-model-knowledge.worker.ts)分别初始化 ProjectBlueprint、PageTool、DataSet、DataTable 和 DataView，五次 modelGuide 均返回含原类型名的指南。单企业接配置服务冷登录、应用列表刷新、退出后公共首页刷新通过。未验证线上版本、双企业启用或 AI 全程生成。

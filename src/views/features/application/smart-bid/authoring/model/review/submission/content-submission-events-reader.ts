@@ -34,6 +34,11 @@ function readEvent(scope:Scope,value:unknown,assertCurrent:()=>void):Event{
  if(!isRecord(value)||Object.entries(scope).some(([field,expected])=>value[field]!==expected)||!identity(value['eventRef']))
   throw Error(error)
  const {eventRef,kind,fileVersionId,actualObjectRef,uploadEventRef,targetAttemptRef}=value
+ // 一条事件只能证明一种效果，不能在投影时丢掉与该结论冲突的办理依据。
+ const present=(field:unknown)=>field!==undefined&&field!==null
+ if((kind!=='UPLOADED'&&present(fileVersionId))||
+  (kind!=='DISPATCHED'&&(present(actualObjectRef)||present(uploadEventRef)))||
+  (kind!=='WITHDRAWAL_SENT'&&present(targetAttemptRef)))throw Error(error)
  const base={...scope,eventRef,assertCurrent}
  if(kind==='UPLOADED'&&identity(fileVersionId))return {...base,kind,fileVersionId}
  if(kind==='DISPATCHED'&&identity(actualObjectRef)&&(uploadEventRef===undefined||identity(uploadEventRef)))

@@ -92,6 +92,22 @@ it('reads a fixed original request and rejects payload drift despite an unchange
    {kind:'DISPATCHED',actualObjectRef:'PACKAGE'},{kind:'NOT_EXECUTED',eventRef:'TERM'},
   ]})
   expect(save).not.toHaveBeenCalled()
+  const base={...exact,requestDigest:combinedDigest,eventRef:'TERM'}
+  for(const conflict of [
+   {kind:'NOT_EXECUTED',actualObjectRef:'PACKAGE'},
+   {kind:'NOT_EXECUTED',targetAttemptRef:'WITHDRAW_TARGET'},
+   {kind:'NOT_EXECUTED',fileVersionId:'FILE'},
+   {kind:'NOT_EXECUTED',uploadEventRef:'UPLOAD'},
+   {kind:'UPLOADED',fileVersionId:'FILE',actualObjectRef:'PACKAGE'},
+   {kind:'DISPATCHED',actualObjectRef:'PACKAGE',targetAttemptRef:'WITHDRAW_TARGET'},
+   {kind:'WITHDRAWAL_SENT',targetAttemptRef:'WITHDRAW_TARGET',actualObjectRef:'PACKAGE'},
+  ]){
+   originalEvents.events=[{...base,...conflict}]
+   await expect.soft(readCombined()).rejects.toThrow('SUBMISSION_EVENTS_EVIDENCE')
+  }
+  originalEvents.events=[{...base,kind:'NOT_EXECUTED'}]
+  await expect(readCombined()).resolves.toMatchObject({status:'NOT_EXECUTED',evidenceRef:'TERM'})
+  expect(save).not.toHaveBeenCalled()
   for(const script of [page13,page14])expect(script.trim()).toBe('')
  }finally{ds.destroy()}
 })

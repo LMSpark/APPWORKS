@@ -42,11 +42,13 @@
 
 ## 验收标准
 
+第七百七十五批（03-01-02）。[地址保存](../../src/views/features/application/application-manager/model/application-manager-model.ts#L741)和[原次核验](../../src/views/features/application/application-manager/model/application-manager-model.ts#L687)核原应用、批次、视图与唯一更新分项。已结算回执[重复或混入新增、删除](../../tests\runtime\application\application-manager/application-address-settings.test.ts#L31)时，提示关闭后重新核对，同窗再保存不重发、不继续租户门户。仅覆盖登记地址，应用配置版本和适用企业差异的正式合成仍待合同。
+
 第七百七十四批（03-01-01）。创建时[规范化站点地址](../../src/views/features/application/application-manager/model/application-manager-model.ts#L419)后提交，[主记录回读](../../src/views/features/application/application-manager/model/application-create-main.ts#L31)逐字核对已提交路径。[首尾空格反例](../../tests\runtime\application\application-manager/application-manager-page.test.ts#L751)均仅写主记录。原键重新核验一致后不重建主记录，由经办人继续保存负责人、默认库及导航根各一次。应用发布、使用企业启用与在服路由仍须独立验证。
 
 2026-12-15 第 577 批（03-01-02，本地）。[运行地址](../../src/views/features/application/application-manager/model/application-manager-model.ts#L418)只校验新增或本次修改项，已有地址允许显式空串清除。[非文本、空白及首尾空格](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L5)分别核零提交、保留编辑和按规范化路径提交，另一应用不变。[回读缺总数](../../tests/runtime/application/application-manager/application-manager-page.test.ts#L398)不得继续修改企业默认应用，恢复后只补读。此项限应用登记的 WebUrl，共用配置及差异项的优先级、版本、适用企业和生效时点仍待业务方确认及服务方提供合同。
 
-2026-12-15 第 576 批（03-01-01，本地）。[原提交恢复](../../src/views/features/application/application-manager/model/application-manager-model.ts#L668)只按原批次发起核验，接纳前[比对原始、返回和当前日志](../../src/views/features/application/application-manager/model/application-manager-model.ts#L936)的分项来源、视图及原键，并核返回结算状态和确认数。[错批次、错主键、少分项](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L51)不接纳，下一次仍核原请求。[缺批次](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L78)不调用保存，恢复批次后仅核验原主记录。未取得服务方原次终态时继续待核验。
+2026-12-15 第 576 批（03-01-01，本地）。[原提交恢复](../../src/views/features/application/application-manager/model/application-manager-model.ts#L668)只按原批次发起核验，接纳前[比对原始、返回和当前日志](../../src/views/features/application/application-manager/model/application-manager-model.ts#L945)的分项来源、视图及原键，并核返回结算状态和确认数。[错批次、错主键、少分项](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L51)不接纳，下一次仍核原请求。[缺批次](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L78)不调用保存，恢复批次后仅核验原主记录。未取得服务方原次终态时继续待核验。
 
 2026-12-15 第 575 批（03-01-01，本地）。[开通关联回执](../../src/views/features/application/application-manager/model/application-create-companion.ts#L66)按视图分别核对唯一原键、已结算数量、操作种类和正式键映射。[负责人](../../src/views/features/application/application-manager/model/application-manager-model.ts#L513)新增与变更分别核对，默认数据库允许正式键映射，导航根保留原键。[三项反例](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L26)分别在新增回执混入删除，均不得以回读相同认领成功，再次核验不重复提交。缺原次正式回执仍待服务方补证。
 

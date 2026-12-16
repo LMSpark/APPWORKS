@@ -684,6 +684,8 @@ export class ApplicationManagerRecord {
         if (address) {
           this.pendingAddress = undefined
           if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
+          if (companionReceiptKey({journal: result.journal, receipts: result.confirmedViewResults ?? [], view: main,
+            submittedId: this.appId, added: false}) !== this.appId) return this.rejectAddressReceipt()
           this.confirmedAddress = {value: address.value, readyForReadback: false}
         }
         if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
@@ -699,6 +701,7 @@ export class ApplicationManagerRecord {
         return {success: false, mainSaved: this.mainConfirmed, message: `原提交核验：${failure(cause)}`}
       }
     }
+    if (this.invalidAddressReceipt) return this.rejectAddressReceipt()
     if (this.needsCreationReadback) {
       try {
         await this.confirmCreatedMain()
@@ -735,12 +738,11 @@ export class ApplicationManagerRecord {
           }
         })
         if (typeof expectedAddress === 'string') {
-          const receipt = result.results[0]?.data?.viewResults.find(item => item.tableName === main.tableName && item.viewId === main.viewId)
-          if (receipt?.savedCount === 1 && receipt.failedCount === 0 && receipt.failedEditingRows === 0) {
+          const journal = this.dataSet.saveJournal
+          const receipts = result.results.flatMap(item => item.data?.viewResults ?? [])
+          if (batchId && journal.batchId === batchId && companionReceiptKey({journal, receipts, view: main, submittedId: this.appId, added: false}) === this.appId) {
             this.confirmedAddress = {value: expectedAddress, readyForReadback: false}
-          } else if (result.success && this.confirmedAddress === undefined) {
-            return {success: false, mainSaved: false, message: '运行地址没有原应用保存回执'}
-          }
+          } else if (result.success) return this.rejectAddressReceipt()
         }
         if (result.success) return this.verifyConfirmedSave('保存成功')
         const failureDetail = result.results.at(-1)?.error?.message ?? result.results.at(-1)?.message ?? '请刷新核验'
@@ -782,6 +784,13 @@ export class ApplicationManagerRecord {
         ? `应用系统已创建，默认数据库、负责人或导航根保存结果未确认：${failure(cause)}；请核验原提交`
         : `应用系统已创建，默认数据库、负责人或导航根未写入：${failure(cause)}；可再次保存补写`}
     }
+  }
+
+  // 已结算但回执矛盾时，空保存不能替代本次地址更新证明或继续修改租户门户。
+  private invalidAddressReceipt = false
+  private rejectAddressReceipt(): ApplicationManagerSaveOutcome {
+    this.invalidAddressReceipt = true
+    return {success: false, mainSaved: false, message: '运行地址没有原应用保存回执，请关闭后重新核对'}
   }
 
   /** 放弃本窗未提交的修改；已确认的主表不回滚，未确认保存原样保留由原保存入口核验。 */

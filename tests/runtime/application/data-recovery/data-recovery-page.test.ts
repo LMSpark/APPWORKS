@@ -775,3 +775,31 @@ it('keeps numeric zero as a valid recovery data identity', async () => {
     expect(fixture.session.notice).toBe('撤销恢复登记已确认')
   } finally {fixture.dataSet.destroy()}
 })
+
+it.each(['restore', 'undo'] as const)('retains all follow-up failures after a confirmed %s without resubmitting', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const followUp = vi.fn(() => {throw Error('completion unavailable')})
+    fixture.dataSet.setSaveCompletionHandler(followUp)
+    const source = vi.spyOn(fixture.source, 'requestRefresh').mockRejectedValueOnce(Error('source unavailable'))
+    const target = vi.spyOn(fixture.target, 'requestRefresh').mockResolvedValueOnce({
+      success: false, refreshStatus: 'failed', message: 'registration unavailable',
+    })
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(fixture.session.notice).toBe(action === 'restore' ? '恢复登记已确认' : '撤销恢复登记已确认')
+    expect(fixture.session.message).toContain('待恢复数据（source unavailable）')
+    expect(fixture.session.message).toContain('已恢复数据（registration unavailable）')
+    expect(fixture.session.message).toContain('后续处理失败：completion unavailable')
+    expect(fixture.session.pendingVerification).toBe(false)
+    await fixture.session.verify()
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.owner.verify).not.toHaveBeenCalled()
+    expect(followUp).toHaveBeenCalledOnce()
+    expect(source).toHaveBeenCalledOnce()
+    expect(target).toHaveBeenCalledOnce()
+    fixture.application.setCurrentRowById('APP-2')
+    expect(fixture.session.message).toBe('')
+    expect(fixture.session.notice).toBe('')
+  } finally {fixture.dataSet.destroy()}
+})

@@ -366,10 +366,9 @@ export class DataRecoverySession {
       return
     }
     const failures = diagnostics.filter(message => message !== undefined)
-    if (failures.length > 0) {
-      this.messageState.value = `恢复记录已确认，列表回读失败：${failures.join('、')}`
-    } else if (followUpError) {
-      this.messageState.value = `恢复记录已确认，后续处理失败：${followUpError.message}`
-    }
+    const issues: string[] = []
+    if (failures.length) issues.push(`列表回读失败：${failures.join('、')}`)
+    if (followUpError) issues.push(`后续处理失败：${followUpError.message}`)
+    if (issues.length) this.messageState.value = `恢复记录已确认，${issues.join('。')}`
   }
 }

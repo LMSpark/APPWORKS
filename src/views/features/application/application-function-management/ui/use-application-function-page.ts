@@ -686,21 +686,30 @@ export function useApplicationFunctionPage() {
       if (application && applications.fieldAccess(application, 'rowid').read !== 'visible') {
         throw new Error('当前租户正式应用目录的应用标识不可读')
       }
-      if (applications.total !== 1 || applications.rows.length !== 1 || !application
-        || readText(application, 'rowid') !== projectId) {
+      if (applications.total !== 1 || applications.rows.length !== 1
+        || application?.['rowid'] !== projectId || applications.getPkKey(application) !== projectId) {
         throw new Error('当前租户正式应用目录未确认蓝图目标')
       }
-      applicationLabel.value = readText(application, 'AppName')
+      const nameVisible = applications.fieldAccess(application, 'AppName').read === 'visible'
+      const assertRow = applications.captureReadRow(application, nameVisible ? ['rowid', 'AppName'] : ['rowid'])
+      // 只在入口装配期间保留目录读取证明，节点候选加载有独立的运行实例。
+      const assertCatalog = () => {
+        assertCurrent()
+        try { assertRow() } catch (cause) {
+          throw new Error('应用目录已变化，请重新打开蓝图', {cause})
+        }
+      }
+      applicationLabel.value = nameVisible ? readText(application, 'AppName') : ''
       assertNoPendingChanges()
       if (!await state.openEditingProject({projectId})) throw new Error('当前工作区尚不能切换到被设计应用')
-      assertCurrent()
+      assertCatalog()
       targetProjectId.value = projectId
       const owner = await state.loadBlueprintWorkspaceDataView()
-      assertCurrent()
+      assertCatalog()
       if (owner.projectId !== projectId) throw new Error('蓝图 DataView 与宿主指定目标不匹配')
       activeTab.value = readTab(route.query['blueprintTab'])
       if (!owner.hasTreeProjection) await state.loadBlueprintLazyTreeFromDataView()
-      assertCurrent()
+      assertCatalog()
       treeGeneration.value++
       expandedKeys.value = owner.view.rows.filter(row => isRootParent(row['prowid'])).map(row => readText(row, 'rowid'))
       const optionRuntime = state.blueprintPageRuntime.value
@@ -725,7 +734,7 @@ export function useApplicationFunctionPage() {
       }
       requestedNodeId.value = nodeId
       const path = await state.locateBlueprintNodeFromDataView(nodeId)
-      assertCurrent()
+      assertCatalog()
       expandedKeys.value = [...new Set([...expandedKeys.value, ...path.slice(0, -1)])]
       if (owner.dirty || owner.hasUnconfirmedSave) {
         if (owner.nodeId !== nodeId || state.selectedNode.value?.nodeId !== nodeId) {
@@ -734,7 +743,7 @@ export function useApplicationFunctionPage() {
       } else {
         await state.selectNodeById(nodeId)
       }
-      assertCurrent()
+      assertCatalog()
       if (state.selectedNode.value?.nodeId !== nodeId) {
         throw new Error('蓝图 DataView 未能定位到查询参数指定的 nodeId')
       }

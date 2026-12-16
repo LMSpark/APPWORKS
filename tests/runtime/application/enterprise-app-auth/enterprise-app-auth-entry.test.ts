@@ -1,8 +1,8 @@
-import {expect, it, vi} from 'vitest'
+import {describe, expect, it, vi} from 'vitest'
 import {defineComponent, h, KeepAlive, nextTick, ref} from 'vue'
 import {flushPromises} from '@vue/test-utils'
-import {open, http, MyPage, ApplyPage, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
-import {MY, click, buttons, typeInput} from './enterprise-app-auth.fixture'
+import {open, http, MyPage, ApplyPage, openBusinessHome, replaceLogin, useFeaturePageRuntime} from './enterprise-app-auth-pages.fixture'
+import {APPLY, MY, click, buttons, typeInput} from './enterprise-app-auth.fixture'
 
 async function showActiveRequest(surface: '详情' | '回执') {
   const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
@@ -276,4 +276,23 @@ it.each([
   expect(reads()).toHaveLength(before + (phase === '点击前' ? 0 : 1))
   expect(buttons('进入应用')).toHaveLength(0)
   expect(http.saves).toHaveLength(detail ? 0 : 1)
+})
+
+describe('功能页运行实例的伙伴空间', () => {
+  const probe = (options: Partial<Parameters<typeof useFeaturePageRuntime>[0]>) => defineComponent({setup() {
+    const state = useFeaturePageRuntime({scenarioId: MY, modelName: 'enterprise_app_auth', componentType: 'probe', title: '探针',
+      queryContext: () => ({enterpriseId: 'E-ME', entShortName: 'ME'}), ...options})
+    return () => h('p', state.error.value || (state.ready.value ? 'ready' : ''))
+  }})
+
+  it.each([[[MY]], [[APPLY, APPLY]], [['']]])('拒绝与主空间相同、重复或空的伙伴空间 %j', async peers => {
+    await open(probe({peerScenarioIds: peers}), MY)
+    expect(document.body.textContent).toContain('探针伙伴数据空间身份无效或重复')
+    expect(reads()).toHaveLength(0)
+  })
+
+  it('选项视图缺失时入口失败，不提供运行实例', async () => {
+    await open(probe({peerScenarioIds: [APPLY], optionViews: [`${APPLY}@Base_Enterprise_Info@missing`]}), MY)
+    expect(document.body.textContent).toContain(`探针缺少正式选项视图 ${APPLY}@Base_Enterprise_Info@missing`)
+  })
 })

@@ -40,7 +40,7 @@
 
 ## 验收标准
 
-2026-12-16 第 700 批（04-01-03-02-05，本地验证）。[原生会话换目标](../../packages/spark-app/src/router/native-page-runtime-session.ts#L92)先核原调用能否退出，阻断时保留原实例和绑定。同身份仍可重用，[明确放弃草稿](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L166)后才更换目标。[原视图正在提交](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1371)时不得替换。[页面内容退出检查](../../packages/spark-project-model/src/page/runtime-page.ts#L216)分别提示等待提交、核验原提交或处理未保存编辑。[内容回执](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L652)与[关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L588)验证结果未知时保留原提交文本，不能按本地草稿取消，采用原次回读后解除限制，写入只调用一次。强制切域仍释放原实例。模拟回读不代表正式业务验收。
+2026-12-16 第 700 批（04-01-03-02-05，本地验证）。[原生会话换目标](../../packages/spark-app/src/router/native-page-runtime-session.ts#L92)先核原调用能否退出，阻断时保留原实例和绑定。同身份仍可重用，[明确放弃草稿](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L166)后才更换目标。[原视图正在提交](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1376)时不得替换。[页面内容退出检查](../../packages/spark-project-model/src/page/runtime-page.ts#L216)分别提示等待提交、核验原提交或处理未保存编辑。[内容回执](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L652)与[关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L588)验证结果未知时保留原提交文本，不能按本地草稿取消，采用原次回读后解除限制，写入只调用一次。强制切域仍释放原实例。模拟回读不代表正式业务验收。
 
 2026-12-16 第 699 批（04-01-03-02-04，本地验证）。[确认前固定分支](../../packages/spark-component/src/page/actions/action-executor.ts#L919)记录动作类型、成功续接及确认提示，返回后按实际选择核对原分支。即使另一分支已通过原目标核验，也不能在等待期间换到当前选择。[嵌套确认与续接](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L5)验证调换、未变及仅未选分支变化。[宿主命令](../../tests/ui/component/host-command-result.test.ts#L178)在确认和取消分支互换后分别验证零派发。已发业务结果仍归原次，未验证实服回执。
 

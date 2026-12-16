@@ -1,7 +1,7 @@
 import {describe, expect, it, vi} from 'vitest'
-import {open, http, MyPage, ApplyPage, ReviewPage, useFeaturePageRuntime, confirmBox, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
+import {open, http, MyPage, ApplyPage, ReviewPage, confirmBox, openBusinessHome, replaceLogin} from './enterprise-app-auth-pages.fixture'
 import type {VueWrapper} from '@vue/test-utils'
-import {defineComponent, h} from 'vue'
+
 import {ElDialog} from 'element-plus'
 import {SparkNodeTree, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDetail, RendererDialog, RendererForm, RendererTable, SparkPageRenderer} from '@spark-appworks/spark-component'
@@ -1479,24 +1479,5 @@ describe('授权操作的原登录', () => {
     await click('重新核对关系')
     expect(result.text()).not.toContain('已拒绝')
     expect(http.saves).toHaveLength(1)
-  })
-})
-
-describe('功能页运行实例的伙伴空间', () => {
-  const probe = (options: Partial<Parameters<typeof useFeaturePageRuntime>[0]>) => defineComponent({setup() {
-    const state = useFeaturePageRuntime({scenarioId: MY, modelName: 'enterprise_app_auth', componentType: 'probe', title: '探针',
-      queryContext: () => ({enterpriseId: 'E-ME', entShortName: 'ME'}), ...options})
-    return () => h('p', state.error.value || (state.ready.value ? 'ready' : ''))
-  }})
-
-  it.each([[[MY]], [[APPLY, APPLY]], [['']]])('拒绝与主空间相同、重复或空的伙伴空间 %j', async peers => {
-    await open(probe({peerScenarioIds: peers}), MY)
-    expect(document.body.textContent).toContain('探针伙伴数据空间身份无效或重复')
-    expect(authReads()).toHaveLength(0)
-  })
-
-  it('选项视图缺失时入口失败，不提供运行实例', async () => {
-    await open(probe({peerScenarioIds: [APPLY], optionViews: [`${APPLY}@Base_Enterprise_Info@missing`]}), MY)
-    expect(document.body.textContent).toContain(`探针缺少正式选项视图 ${APPLY}@Base_Enterprise_Info@missing`)
   })
 })

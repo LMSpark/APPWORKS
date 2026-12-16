@@ -246,6 +246,7 @@ describe('application function page entry', () => {
   it.each([
     {name: 'missing', rows: []},
     {name: 'another application', rows: [{rowid: 'ANOTHER-APP', AppName: 'Other'}]},
+    {name: 'padded application key', rows: [{rowid: ` ${TARGET} `, AppName: 'Other'}]},
     {name: 'ambiguous', rows: [{rowid: TARGET, AppName: 'A'}, {rowid: TARGET, AppName: 'B'}]},
   ])('refuses to design when the catalog does not confirm exactly the execution application: $name', async ({rows}) => {
     fixtureState.applications = rows
@@ -253,6 +254,22 @@ describe('application function page entry', () => {
     expect(page.error.value).toContain('未确认蓝图目标')
     expect(state.openEditingProject).not.toHaveBeenCalled()
     expect(page.treeContext.value).toBeUndefined()
+  })
+
+  it('工作区切换期间目录同键重查后不再装配原蓝图', async () => {
+    const {page, state} = await setup({}, [], async dataSet => {
+      const current = fixtureState.current
+      if (!current || typeof current !== 'object' || !('openEditingProject' in current)
+        || !vi.isMockFunction(current.openEditingProject)) throw Error('缺少工作区切换入口')
+      current.openEditingProject.mockImplementationOnce(async () => {
+        await dataSet.getView('Base_AppSystemList')!.refresh()
+        return true
+      })
+    })
+    expect(state.openEditingProject).toHaveBeenCalledOnce()
+    expect(state.loadBlueprintWorkspaceDataView).not.toHaveBeenCalled()
+    expect(page.treeContext.value).toBeUndefined()
+    expect(page.error.value).toContain('应用目录已变化')
   })
 
   it('refuses a catalog application whose identity cannot be read', async () => {

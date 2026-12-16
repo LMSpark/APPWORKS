@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-16 第 753 批（01-03-01-01）。[蓝图工作台](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L689)按正式应用键和原行确认设计对象，在切换工作区、装配蓝图及定位节点后核对本次目录读取。[同键重查](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L259)使原入口失效，不再按旧结果装配蓝图。[AI 生成](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L208)仅在本次目录允许读取时采用应用名称。此处核对设计对象和字段消费，创建范围、隔离预览、正式发布资格与生产数据许可仍须分别按本人实际入口取证。
+
 2026-12-13 第四十六批（公共开发能力，1 批）核对平台会话、目录、应用激活、导航、权限与服务命令的声明，区分入口、发布及运行时授权。延伸核对工具文件和场景发布恢复，明确原浏览器记录含场景原文。47 个文件的 113 项说明已补齐，全仓三类缺口剩 1580 项。
 
 2026-12-13 第四十五批（公共开发能力，1 批）核对宿主服务、场景登记、页面装载、请求及工作流设计声明。策划附件保留未接通状态，文件识别不作为上传证明。21 个分片对应的 69 项缺口清零。全仓三类缺口剩页面 927 项和平台适配 766 项。

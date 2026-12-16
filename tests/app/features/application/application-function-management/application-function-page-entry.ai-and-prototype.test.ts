@@ -205,6 +205,17 @@ describe('application function page AI and prototype', () => {
     expect(rows.find(row => row['name'] === 'AiPage')).toMatchObject({prowid: 'NODE-1', FunName: 'AI Page', memo: 'desc', status: 'plan', conType: 'Navitem'})
   })
 
+  it.each([true, false])('蓝图生成只采用目录中可读的应用名称，隐藏=%s', async hidden => {
+    const ctx = await setup({nodeId: 'NODE-1'}, hidden ? ['AppName'] : [])
+    ctx.page.ai.openTreeAi()
+    await flushPromises()
+    typeInput(ctx, 'requirement', 'build pages')
+    aiRunner.run.mockResolvedValueOnce(JSON.stringify({rows: [aiDraft('PageA')]}))
+    await ctx.page.ai.generateTreeAi()
+    expect(aiRunner.run).toHaveBeenCalledOnce()
+    expect(aiRunner.run.mock.calls[0]?.[0].includes('Designed application')).toBe(!hidden)
+  })
+
   it('rejects invalid tree output and writes nothing on reject or cancel', async () => {
     const ctx = await setup({nodeId: 'NODE-1'})
     const {page, state} = ctx

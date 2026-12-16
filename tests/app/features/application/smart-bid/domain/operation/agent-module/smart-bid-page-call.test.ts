@@ -146,7 +146,7 @@ it.each(cases.flatMap(page=>['empty','interrupted','mismatched','confirmed'].map
 
 const applicationId='D8490EC99436A8B9AFDE205BE3153802'
 
-it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-retry','self-prior','withdraw-prior'] as const)(
+it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-retry','self-prior','withdraw-prior','missing-project'] as const)(
  'reads the original request from the real published Page13 button for %s',async mode=>{
   registerAllRenderers()
   const scenarioId='SPACE',pageId=mode==='wrong-tool'?'other-submission-tool':'smart-bid-authoring-page13'
@@ -186,7 +186,7 @@ it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-re
   }
   tool.markLoaded()
   const path=`/apps/${applicationId}/submission`
-  const query={projectId,scenarioId,attemptRef,requestKey,requestDigest:mode==='wrong-digest'?'0'.repeat(64):requestDigest}
+  const query={...(mode==='missing-project'?{}:{projectId}),scenarioId,attemptRef,requestKey,requestDigest:mode==='wrong-digest'?'0'.repeat(64):requestDigest}
   const entry=preparePublishedSmartBidPageCall({path,query,meta:{
    title:mode==='matched'?'递交跟踪':'签署与递交',type:'config-page',nodeId:'NODE',pageId,blueprintScenarioId:scenarioId,
    tool:{projectId:applicationId,pageId},
@@ -220,7 +220,20 @@ it.each(['empty','matched','wrong-digest','wrong-project','wrong-tool','event-re
    await flushPromises()
    expect(onError).not.toHaveBeenCalled()
    const button=wrapper.findAll('button').find(item=>item.text()==='回查原递交请求')
+   if(mode==='missing-project'){
+    expect(button).toBeUndefined()
+    expect(original.executeQuery).not.toHaveBeenCalled()
+    expect(state.forwarded).not.toHaveBeenCalled()
+    return
+   }
    if(!button)throw Error('The published original-request button was not rendered')
+   if(mode==='empty'){
+    if(!('invoke' in host))throw Error('Missing submission host')
+    for(const [key,attempt] of [['REQUEST','NEW'],['NEW','ATTEMPT']]){
+     await expect(host.invoke('smart-bid.dispatch',{operationId:'51',requestKey:key,prompt:'办理递交或撤回',
+      inputs:{attemptRef:attempt}},new AbortController().signal)).rejects.toThrow('原递交请求仅可回查')
+    }
+   }
    await button.trigger('click')
    await vi.waitFor(()=>expect(alert.mock.calls.length+error.mock.calls.length).toBe(1))
    if(mode==='event-retry'){

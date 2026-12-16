@@ -96,7 +96,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
   requireScenarioQuery:requestedProjectId!==undefined,
  }))return undefined
  if(requestedProjectId===undefined&&entry.pageId!==submissionPageId)return undefined
- const projectId=requestedProjectId
+ const projectId=requestedProjectId,{requestKey:originalKey,attemptRef:originalAttempt}=route.query
  const additional=route.query['additionalScenarioIds']
  const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
  if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
@@ -137,6 +137,9 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      requireIdentity:true,
     })
     assertCurrent()
+    if(submission&&command.operationId==='51'&&(command.requestKey===originalKey||
+     originalAttempt!==undefined&&command.inputs['attemptRef']===originalAttempt))
+     throw Error('原递交请求仅可回查，请核实原办理结果')
     const result=await submit({operationId:command.operationId,requestKey:command.requestKey,
      prompt:command.prompt,inputs:command.inputs},signal)
     assertCurrent()

@@ -32,13 +32,35 @@ export function personCommitmentApproval(key:string,review:ReturnType<typeof rev
   decisionRefs:Object.freeze(allocationDecisionRef?[appointmentDecisionRef,allocationDecisionRef]:[appointmentDecisionRef])})
 }
 
+function sameField(original:Field,current:Field|undefined){
+ return current?.key===original.key&&current.kind===original.kind&&
+  current.value===original.value&&current.unit===original.unit
+}
+
+function sameRefs(original:readonly string[],current:readonly string[]){
+ return original.length===current.length&&original.every((ref,i)=>current[i]===ref)
+}
+
 /** 金额和人选分别核据。有任一待核字段时整项承诺不进入登记。 */
 export function checkCommitmentApprovalCoverage(input:Readonly<{
  projectId:string;scopeRef:string;purposeRef:string;fields:readonly Field[];approvals:readonly Approval[];assertCurrent:()=>void
 }>){
  const {projectId,scopeRef,purposeRef,fields}=input
  const approvals=[...input.approvals]
- const assertCurrent=()=>{input.assertCurrent();for(const item of approvals)item.assertCurrent()}
+ const originalFields=fields.map(field=>({...field}))
+ const originalApprovals=approvals.map(item=>({...item,decisionRefs:[...item.decisionRefs]}))
+ const assertCurrent=()=>{
+  input.assertCurrent()
+  for(const item of approvals)item.assertCurrent()
+  if(input.projectId!==projectId||input.scopeRef!==scopeRef||input.purposeRef!==purposeRef||
+   input.fields.length!==originalFields.length||originalFields.some((field,i)=>!sameField(field,input.fields[i]))||
+   input.approvals.length!==approvals.length||originalApprovals.some((original,i)=>{
+    const item=input.approvals[i]
+    return !item||item!==approvals[i]||!sameField(original,item)||item.scopeRef!==original.scopeRef||item.purposeRef!==original.purposeRef||
+     (item.kind==='PERSON'&&original.kind==='PERSON'&&item.projectId!==original.projectId)||item.sourceVersion!==original.sourceVersion||
+     item.usable!==original.usable||!sameRefs(original.decisionRefs,item.decisionRefs)
+   }))throw Error('BID_COMMITMENT_STALE')
+ }
  assertCurrent()
  const expected=new Map(fields.map(item=>[item.key,item]))
  if(!identity(projectId)||!identity(scopeRef)||!identity(purposeRef)||!fields.length||expected.size!==fields.length||
@@ -71,7 +93,13 @@ export function prepareApprovedCommitmentFacts(
   projectId:string;scopeRef:string;sourceIds:readonly string[];claimId:string|null;assertCurrent:()=>void
  }>,
 ){
- const assertCurrent=()=>{coverage.assertCurrent();source.assertCurrent()}
+ const originalIds=[...source.sourceIds],originalClaim=source.claimId
+ const assertCurrent=()=>{
+  coverage.assertCurrent()
+  source.assertCurrent()
+  if(source.projectId!==coverage.projectId||source.scopeRef!==coverage.scopeRef||
+   source.claimId!==originalClaim||!sameRefs(originalIds,source.sourceIds))throw Error('BID_COMMITMENT_FACT_SOURCE')
+ }
  assertCurrent()
  if(!coverage.ready)throw Error('BID_COMMITMENT_FACT_PENDING')
  const {projectId,sourceIds,claimId}=source

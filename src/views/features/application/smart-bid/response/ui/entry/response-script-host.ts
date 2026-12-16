@@ -53,10 +53,13 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    if(!basis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['commitmentRef']))
     throw Error('BID_RESPONSE_COMMITMENT_REQUEST')
    const {commitmentRef}=input,current=capturePageRuntimeCall(runtime,signal)
+   const {projectId,read}=basis,{scenarioId,scopeRef,purposeRef,asOf}=scope
    const assertCurrent=()=>{
     assertOwner()
     basis.assertCurrent()
-    if(!current())
+    if(!current()||sources.commitmentBasis!==basis||basis.projectId!==projectId||basis.read!==read||
+     input['commitmentRef']!==commitmentRef||scope.scenarioId!==scenarioId||scope.scopeRef!==scopeRef||
+     scope.purposeRef!==purposeRef||scope.asOf!==asOf)
      throw Error('BID_RESPONSE_COMMITMENT_STALE')
    }
    assertCurrent()
@@ -67,7 +70,10 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
      coverage.scopeRef!==scope.scopeRef||source.scopeRef!==scope.scopeRef||coverage.purposeRef!==scope.purposeRef)
      throw Error('BID_RESPONSE_COMMITMENT_REQUEST')
     const reviewed=checkCommitmentApprovalCoverage({...coverage,assertCurrent:()=>{
-     assertCurrent();coverage.assertCurrent();source.assertCurrent()
+     coverage.assertCurrent();source.assertCurrent();assertCurrent()
+     if(selected.commitmentRef!==commitmentRef||selected.coverage!==coverage||selected.source!==source||
+      coverage.projectId!==projectId||coverage.scopeRef!==scopeRef||coverage.purposeRef!==purposeRef||
+      source.projectId!==projectId||source.scopeRef!==scopeRef)throw Error('BID_RESPONSE_COMMITMENT_STALE')
     }})
     if(!reviewed.ready)return reviewed
     const prepared=prepareApprovedCommitmentFacts(reviewed,source)

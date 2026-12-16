@@ -618,6 +618,7 @@ export class PageToolPublication {
       if (acknowledge) fileView.acknowledgeSourceHistoryAttempt()
     } else {
       const shaValue = await sha256(text)
+      assertTarget()
       let capturedVersion: number | undefined
       const history = await fileView.createSourceVersion(attempt => {
         assertTarget()
@@ -648,6 +649,7 @@ export class PageToolPublication {
       if (capturedVersion === undefined && await fileView.previewSourceVersion(history.version) !== text) {
         throw new Error(`${scenarioId} 待读取的原场景快照不属于本次内容`)
       }
+      assertTarget()
       snapshot = {version: history.version, state: 'confirmed', sha256: shaValue, sourceRevision, text}
       intent.scenarioSnapshots[scenarioId] = snapshot
       this.write(intent)

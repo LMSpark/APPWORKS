@@ -1,3 +1,4 @@
+import {DataSet} from '@spark-appworks/spark-data'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {
   createPageToolPublicationManifest,
@@ -223,4 +224,36 @@ it('keeps the original pending scenario protected by caller and authenticated wo
     expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('pending')
   })
   expect(resolveView).not.toHaveBeenCalled()
+})
+
+it.each(['hash', 'preview', 'current'])('场景快照恢复按原发布目标确认 %s', async phase => {
+  const fileView = DataSet.fromJson({scenarioId:'orders', tables:{Files:{columns:[{name:'text', type:'string'}],
+    views:{default:{commitMode:'staged'}}}}}).getView('Files')!
+  const create = vi.spyOn(fileView, 'createSourceVersion').mockResolvedValue({
+    state:'confirmed', version:7, fileName:'7__pagedata.json', message:null,
+  })
+  let current = true
+  const preview = vi.spyOn(fileView, 'previewSourceVersion').mockImplementation(async () => {
+    if (phase === 'preview') current = false
+    return '{}'
+  })
+  const acknowledge = vi.spyOn(fileView, 'acknowledgeSourceHistoryAttempt').mockImplementation(() => undefined)
+  await withPageToolPublication(owner, async journal => {
+    const intent = journal.open(call, digest, '')
+    const result = journal.scenarioSnapshot({intent, fileView, scenarioId:'orders', text:'{}', sourceRevision:'v1',
+      assertTarget: () => { if (!current) throw Error('发布目标已改变') }, onAttempt:vi.fn()})
+    if (phase === 'hash') current = false
+    if (phase === 'current') {
+      await expect(result).resolves.toMatchObject({version:7})
+      expect(acknowledge).toHaveBeenCalledOnce()
+      expect(journal.open(call, digest, '').scenarioSnapshots['orders']?.state).toBe('confirmed')
+    } else {
+      await expect(result).rejects.toThrow('发布目标已改变')
+      expect(acknowledge).not.toHaveBeenCalled()
+      expect(intent.scenarioSnapshots['orders']).toBeUndefined()
+      expect(journal.open(call, digest, '').scenarioSnapshots['orders']).toBeUndefined()
+    }
+    expect(create).toHaveBeenCalledTimes(phase === 'hash' ? 0 : 1)
+    expect(preview).toHaveBeenCalledTimes(phase === 'hash' ? 0 : 1)
+  })
 })

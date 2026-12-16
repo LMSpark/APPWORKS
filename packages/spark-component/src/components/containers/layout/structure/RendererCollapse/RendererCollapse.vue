@@ -34,7 +34,7 @@ AI用途：需要理解 renderer collapse 的实际渲染结构、slot/toolbar/�
  * @category container
  * @notes children 内放 r-collapse-item
  */
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { SparkComponentRenderer } from '../../../../internal'
 
 import { useContainerToolbar } from '../../../runtime/container-ui'
@@ -68,6 +68,11 @@ const {
   emitValue: value => emit('update:modelValue', value),
 })
 
+// 视图换代时从当前输入重新展开，切换同一视图的行不重置面板。
+watch(scopeKey, () => {
+  commitCollapseValue(props.modelValue ?? [], { emit: false })
+})
+
 // ── r-collapse 包装 API ──────────────────────────────────────────────────
 
 const {
@@ -83,7 +88,7 @@ const {
   commitCollapseValue,
   itemConfigs,
   getItemName,
-  onChange: props.onChange,
+  onChange: value => props.onChange?.(value),
 })
 
 registerApi(collapseApi)

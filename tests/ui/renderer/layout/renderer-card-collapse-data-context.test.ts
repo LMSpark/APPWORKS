@@ -24,6 +24,7 @@ async function fixture(layout: 'card' | 'collapse' | 'steps', includeExplicitCol
   const requestOther = vi.spyOn(other, 'requestData')
   const input = reactive({key: 'T@Models@default', step: 'one'})
   const children = [{type: 'r-text', props: {field: 'name', label: '名称'}}]
+  const expanded = includeExplicitCollapseItem ? ['main', 'override'] : ['main']
   const collapseItems = [
     {type: 'r-collapse-item', props: {name: 'main'}, children},
     ...(includeExplicitCollapseItem
@@ -42,7 +43,7 @@ async function fixture(layout: 'card' | 'collapse' | 'steps', includeExplicitCol
       : layout === 'collapse'
         ? h(SparkComponentRenderer, {config: {
           type: 'r-collapse',
-          props: {modelValue: includeExplicitCollapseItem ? ['main', 'override'] : ['main'], dataViewKey: input.key},
+          props: {modelValue: expanded, dataViewKey: input.key},
           children: collapseItems,
         }})
         : h(RendererSteps, {dataViewKey: input.key, modelValue: input.step, children: steps})
@@ -68,6 +69,17 @@ describe('layout containers provide the standard DataView context', () => {
     expect(view.getEditingPatch('A')).toEqual({name: 'draft A'})
     expect(requestDefault).not.toHaveBeenCalled()
     expect(requestOther).not.toHaveBeenCalled()
+  })
+
+  it('resets local expansion on a new view even with an unchanged model input', async () => {
+    const {wrapper, input} = await fixture('collapse')
+    const panel = () => wrapper.getComponent({name: 'ElCollapse'})
+    panel().vm.$emit('change', [])
+    await flushPromises()
+    expect(panel().props('modelValue')).toEqual([])
+    input.key = 'T@Models@other'
+    await flushPromises()
+    expect(panel().props('modelValue')).toEqual(['main'])
   })
 
   it('a step dataViewKey replaces only that step', async () => {

@@ -263,6 +263,26 @@ describe('RendererTabs and RendererCollapse integration', () => {
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['a'])
   })
 
+  it('keeps change callbacks local when one mounted instance is rebound and released', async () => {
+    const old = vi.fn(), current = vi.fn(), sibling = vi.fn()
+    const global = {stubs: {'el-collapse': ElCollapseStub}}
+    const a = mount(RendererCollapse, {props: {onChange: old}, global})
+    const b = mount(RendererCollapse, {props: {onChange: sibling}, global})
+    try {
+      await a.setProps({onChange: current})
+      a.getComponent(ElCollapseStub).vm.$emit('change', ['one'])
+      expect(old).not.toHaveBeenCalled()
+      expect(current.mock.calls).toEqual([[['one']]])
+      expect(sibling).not.toHaveBeenCalled()
+    } finally {
+      a.unmount()
+      b.getComponent(ElCollapseStub).vm.$emit('change', ['two'])
+      b.unmount()
+    }
+    expect(sibling.mock.calls).toEqual([[['two']]])
+    expect(current).toHaveBeenCalledTimes(1)
+  })
+
   it('should render collapse items with toolbar children and item grid body', () => {
     const onChange = vi.fn()
     const wrapper = mount(RendererCollapse, {

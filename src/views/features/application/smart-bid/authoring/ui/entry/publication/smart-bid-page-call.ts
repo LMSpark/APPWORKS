@@ -96,25 +96,26 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
   requireScenarioQuery:requestedProjectId!==undefined,
  }))return undefined
  if(requestedProjectId===undefined&&entry.pageId!==submissionPageId)return undefined
- const projectId=requestedProjectId??applicationId
+ const projectId=requestedProjectId
  const additional=route.query['additionalScenarioIds']
  const companions:unknown[]=additional===undefined?[]:Array.isArray(additional)?additional:[additional]
  if(!companions.every(identity)||companions.includes(scenarioId)||new Set(companions).size!==companions.length)
   throw Error('SMART_BID_PAGE_ACTION_PUBLICATION_REQUIRED')
- const session=captureContentAuthoringSession({applicationId,scenarioId,projectId})
+ const session=captureContentAuthoringSession({applicationId,scenarioId,...(projectId===undefined?{}:{projectId})})
  return bindPublishedPageRuntime({entry,session,additionalScenarioIds:companions,
   runtimeConflictError:'SMART_BID_PAGE_ACTION_RUNTIME_CONFLICT',
   requireMainScenario:true,
   createHost(runtime:PageRuntime){
    session.assertCurrent()
    const submit=requestedProjectId===undefined?undefined:createSmartBidPageActionSubmit(runtime,requestedProjectId,session.assertCurrent)
-   const submission=entry.pageId===submissionPageId
+   const submission=projectId!==undefined&&entry.pageId===submissionPageId
     ?createContentSubmissionScriptHost(runtime,{projectId,scenarioId,assertCurrent:session.assertCurrent})
     :undefined
-   const findings=entry.pageId===findingsPageId
+   const findings=projectId!==undefined&&entry.pageId===findingsPageId
     ?createBidFindingsScriptHost(runtime,{projectId,scenarioId,assertCurrent:session.assertCurrent},{})
     :undefined
    return Object.freeze({runtime,assertCurrent:session.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
+    if(projectId===undefined||!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
     if(findings&&(name==='bid.tasks.readFindingRegistration'||name==='bid.tasks.readRecheckResult'))
      return findings.invoke(name,input,signal)
     if(name==='content.submission.readOriginal'&&submission)return submission.invoke(name,input,signal)
@@ -130,7 +131,6 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
      return readRegisteredPaperAnswer({runtime,scenarioId,projectId,assertCurrent},input['selectionRef'])
     }
     if(name!=='smart-bid.dispatch')throw Error('SMART_BID_PAGE_ACTION_COMMAND_REQUIRED')
-    if(!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
     const command=createSmartBidCommand(input,{
      registrationId:operationRegistrationId,businessInstanceId:projectId,runtimeInstanceId:runtime.call.instanceId,
      inputError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',scopeError:'SMART_BID_PAGE_ACTION_COMMAND_REQUIRED',

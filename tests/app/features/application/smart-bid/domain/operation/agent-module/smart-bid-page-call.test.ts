@@ -311,12 +311,11 @@ it('keeps ordinary menus reachable and requires an explicit project before stand
  }finally{runtime.dispose()}
 })
 
-it('derives the configuration scope from the authorized route without a project query',()=>{
- const prepared=preparePublishedSmartBidPageCall({
+it('requires a selected project for project configuration',()=>{
+ expect(()=>preparePublishedSmartBidPageCall({
   ...toolRoute('smart-bid-configuration-page19','配置编审与启用'),
   query:{scenarioId:'SPACE'},
- })
- expect(prepared).toMatchObject({scenarioInputs:{SPACE:{projectId:applicationId}}})
+ })).toThrow('CONTENT_REVIEW_PUBLICATION_IDENTITY_CONFLICT')
 })
 
 it('binds reused page 18 navigation by page identity instead of node title',()=>{
@@ -932,3 +931,22 @@ it.each((['ENABLE','DISABLE'] as const).flatMap(action =>
    }
   }finally{returnReceipt();cleanupMount?.();runtime?.dispose();binding.mockRestore();config.global.stubs=previous}
  })
+
+it('does not use the application as the project for page 13 recovery or explicit workspace calls',async()=>{
+ const pageId='smart-bid-authoring-page13'
+ const prepared=preparePublishedSmartBidPageCall({...toolRoute(pageId,'普通菜单'),query:{}})
+ if(!prepared)throw Error('Missing ordinary Page13 host')
+ expect.soft(prepared.scenarioInputs['SPACE']).not.toHaveProperty('projectId')
+ const runtime=new PageRuntime({pageId,scenarioIds:['SPACE'],mainScenarioId:'SPACE',scenarioInputs:prepared.scenarioInputs,
+  loadScenario:async()=>{throw Error('UNEXPECTED_LOAD')}})
+ try{
+  const host=prepared.createHost(runtime)
+  if(!('invoke' in host))throw Error('Missing Page13 invocation')
+  await expect.soft(host.invoke('content.submission.readOriginal',{
+   requestKey:'REQUEST',attemptRef:'ATTEMPT',requestDigest:'a'.repeat(64),
+  },new AbortController().signal)).rejects.toThrow('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
+ }finally{runtime.dispose()}
+ for(const toolId of ['smart-bid-authoring-page14','smart-bid-knowledge-page16','smart-bid-knowledge-page17','smart-bid-authoring-page18']){
+  expect.soft(()=>preparePublishedSmartBidPageCall({...toolRoute(toolId,'项目办理'),query:{scenarioId:'SPACE'}})).toThrow()
+ }
+})

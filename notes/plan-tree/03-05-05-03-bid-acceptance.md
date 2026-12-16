@@ -45,6 +45,10 @@
 
 ## 验收标准
 
+第 684 批（03-05-05-03-01，入口与业务项目）。[运行池](../../packages/spark-app/src/router/page-runtime-pool.ts#L470)和[启动接线](../../src/main.ts#L337)按已发布节点装载。页 11 另核草稿与固定场景。[页 12–19](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L42)分开普通菜单与显式工作区。页 13 无项目可开菜单，场景只带当前人，原请求回查与派发均须先选项目。[项目工作区](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L242)和[页 18](../../src/views/features/application/smart-bid/authoring/ui/entry/content-operation-target.ts#L25)不从应用路径补投标项目。[反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L935)核缺项目回查和指定场景，[页 19](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L314)当前启停绑定 PROJECT，单有应用入口不能指定项目。
+
+待发布方提供 D849 六模块、21 能力的正式节点、PageId、NavigationUrl、VersionId 和成组发布证明。由实施人与当前人授权导航逐项比对，核普通菜单、明确项目、错版及无权直达，独立重开复验。源码分派通过不能冻结实服清单。
+
 同一候选先从系统蓝图、模块、页面、模型、函数查到原输出，再从实件、渠道确认和移交记录反向追踪。分别核平台保证、应用实现及消费者，复验旧问题时不得减少分母。缺平台正式绑定、未实测或材料不足按项待验。
 
 #### 固定验收范围

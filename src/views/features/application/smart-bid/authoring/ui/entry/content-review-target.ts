@@ -114,16 +114,21 @@ export function preparePublishedResourceAllocationCall(route:ContentAuthoringRou
   bindSources:(runtime:PageRuntime,scope:Scope)=>Parameters<typeof createResourceAllocationScriptHost>[2]&
   Partial<PublishedEnterpriseBinding>&Readonly<{assertCurrent:()=>void}>,
 ){
- const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
+ const prepared=preparePublishedCall(route,entry,{enterpriseHost:(runtime,scope)=>{
    const sources=bindSources(runtime,scope)
    if(sources.enterpriseId!==undefined&&!identity(sources.enterpriseId))throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
-   const binding=verifyPublishedEnterpriseOwner(scope.assertCurrent,
-    sources.enterpriseId===undefined?undefined:{enterpriseId:sources.enterpriseId,assertCurrent:sources.assertCurrent})
-   const assertCurrent=()=>{binding.assertCurrent();sources.assertCurrent()}
+  const binding=verifyPublishedEnterpriseOwner(scope.assertCurrent)
+  const sourceEnterprise=sources.enterpriseId
+  const assertCurrent=()=>{
+   sources.assertCurrent()
+   binding.assertCurrent()
+   if(sources.enterpriseId!==sourceEnterprise||sourceEnterprise!==undefined&&sourceEnterprise!==binding.enterpriseId)
+    throw Error('BID_AUTHORITY_ENTERPRISE_OWNER_CONFLICT')
+  }
   assertCurrent()
   return createResourceAllocationScriptHost(runtime,{enterpriseId:binding.enterpriseId,projectId:scope.projectId,assertCurrent},
     sources)
- })
+ }})
  if(prepared&&Object.hasOwn(route.query,'enterpriseId'))throw Error('BID_RESOURCE_ALLOCATION_PAGE_SCOPE')
  return prepared
 }
@@ -207,9 +212,15 @@ export function preparePublishedResourceVersionCall(route:ContentAuthoringRoute,
 ){
  return preparePublishedEnterpriseCall(route,entry,{forbidden:['resourceId','enterpriseId'],createHost:(runtime,scope)=>{
   const binding=bindResource(runtime,scope)
-  if(!identity(binding.resourceId))throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
-  return createBidResourceVersionHost(runtime,{...scope,resourceId:binding.resourceId,
-   assertCurrent:()=>{scope.assertCurrent();binding.assertCurrent()}})
+  const {resourceId}=binding
+  if(!identity(resourceId))throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
+  const assertCurrent=()=>{
+   binding.assertCurrent()
+   scope.assertCurrent()
+   if(binding.resourceId!==resourceId)throw Error('BID_RESOURCE_VERSION_STALE')
+  }
+  assertCurrent()
+  return createBidResourceVersionHost(runtime,{...scope,resourceId,assertCurrent})
  }})
 }
 
@@ -217,13 +228,13 @@ export function preparePublishedResourceVersionCall(route:ContentAuthoringRoute,
 export function preparePublishedResourceUseCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,
  bindEnterprise?:(runtime:PageRuntime,scope:Scope)=>EnterpriseBinding,
 ){
- const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
+ const prepared=preparePublishedCall(route,entry,{enterpriseHost:(runtime,scope)=>{
   const bound=bindEnterprise?.(runtime,scope)
   const binding=verifyPublishedEnterpriseOwner(scope.assertCurrent,bound)
   if(!identity(binding.enterpriseId))throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
   return createResourceUseScriptHost(runtime,{...scope,enterpriseId:binding.enterpriseId,
    assertCurrent:()=>{scope.assertCurrent();binding.assertCurrent()}})
- })
+ }})
  if(prepared&&Object.hasOwn(route.query,'enterpriseId'))throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
  return prepared
 }
@@ -235,16 +246,27 @@ function preparePublishedEnterpriseCall<Host>(route:ContentAuthoringRoute,entry:
  if(forbidden.some(key=>Object.hasOwn(route.query,key))||Object.hasOwn(route.query,'projectId'))
   throw Error('BID_AUTHORITY_PUBLICATION_SCOPE')
  const {applicationId,scenarioId}=entry
- const session=captureContentAuthoringSession({applicationId,scenarioId})
+ const session=bindEnterpriseSession(captureContentAuthoringSession({applicationId,scenarioId}))
  return bindPublishedRuntime(entry,session,runtime=>createHost(runtime,{scenarioId,assertCurrent:session.assertCurrent}))
 }
 
-function preparePublishedCall<Host>(route:ContentAuthoringRoute,entry:PublishedPageEntry,createHost:(runtime:PageRuntime,scope:Scope)=>Host){
+/** 在准备调用时固定企业，避免加载期间同一登录人切换企业后接收原调用。 */
+function bindEnterpriseSession(session:ReturnType<typeof captureContentAuthoringSession>){
+ const owner=verifyPublishedEnterpriseOwner(session.assertCurrent)
+ return {...session,assertCurrent:owner.assertCurrent}
+}
+
+type ProjectHost<Host>=(runtime:PageRuntime,scope:Scope)=>Host
+
+function preparePublishedCall<Host>(route:ContentAuthoringRoute,entry:PublishedPageEntry,
+ factory:ProjectHost<Host>|Readonly<{enterpriseHost:ProjectHost<Host>}>){
  if(!matchesPublishedNavigation(route,entry))return undefined
  const projectId=route.query['projectId']
  if(!identity(projectId))throw Error('CONTENT_REVIEW_PUBLICATION_IDENTITY_CONFLICT')
  const {applicationId,scenarioId}=entry
- const session=captureContentAuthoringSession({applicationId,scenarioId,projectId})
+ const captured=captureContentAuthoringSession({applicationId,scenarioId,projectId})
+ const session=typeof factory==='function'?captured:bindEnterpriseSession(captured)
+ const createHost=typeof factory==='function'?factory:factory.enterpriseHost
  const scope=Object.freeze({projectId,scenarioId,assertCurrent:session.assertCurrent})
  return bindPublishedRuntime(entry,session,runtime=>createHost(runtime,scope))
 }

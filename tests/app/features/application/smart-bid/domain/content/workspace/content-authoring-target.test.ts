@@ -211,6 +211,7 @@ it.each([
   expect(host?.assertCurrent).toBeTypeOf('function')
   auth.enterpriseId='OTHER'
   expect(()=>host?.assertCurrent()).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+  expect(()=>prepared?.createHost(runtime)).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
  }finally{auth.enterpriseId='ORG';runtime.dispose()}
 })
 it('withdraws the page 06 owner when the enterprise binding changes inside the same session',()=>{
@@ -326,4 +327,48 @@ it.each([undefined,'OTHER'])('requires scene %s to come from the authorized prod
  const original=productionAuthoringRoute()
  const candidate={...original,meta:{...original.meta,blueprintScenarioId}}
  expect(()=>preparePublishedContentAuthoringCall(candidate)).toThrow(/CONTENT_AUTHORING_(?:PUBLICATION|ENTRY)_IDENTITY_CONFLICT/)
+})
+
+it.each(['resource','enterprise','before-open'])('invalidates the original page 05 binding on %s change',mode=>{
+ const entry={applicationId:app,scenarioId:space,nodeId:'NAV05',pageId:'TOOL05'}
+ const published={path:`/apps/${app}/page05`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
+  blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{scenarioId:space}}
+ const binding={resourceId:'RESOURCE',assertCurrent:()=>{}}
+ const prepared=preparePublishedResourceVersionCall(published,entry,()=>binding)
+ if(!prepared)throw Error('TEST_RESOURCE_CALL_REQUIRED')
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ try{
+  if(mode==='before-open'){
+   auth.enterpriseId='OTHER'
+   expect(()=>prepared.createHost(runtime)).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+   return
+  }
+  const host=prepared.createHost(runtime)
+  host.assertCurrent()
+  if(mode==='resource')binding.resourceId='OTHER'
+  else auth.enterpriseId='OTHER'
+  expect(host.assertCurrent).toThrow(mode==='resource'?'BID_RESOURCE_VERSION_STALE':'BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+ }finally{auth.enterpriseId='ORG';runtime.dispose()}
+})
+
+it.each(['ORG',undefined])('rejects page 07 source reassignment from %s before the next lookup',async enterpriseId=>{
+ const entry={applicationId:app,scenarioId:space,nodeId:'NAV07',pageId:'TOOL07'}
+ const published={path:`/apps/${app}/page07`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
+  blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{scenarioId:space,projectId:'P'}}
+ const source:{enterpriseId?:string;assertCurrent:()=>void;readSnapshot:()=>Promise<never>}={
+  ...(enterpriseId?{enterpriseId}:{}),assertCurrent:()=>{},readSnapshot:vi.fn(async()=>{throw Error('UNEXPECTED')})}
+ const prepared=preparePublishedResourceAllocationCall(published,entry,()=>source)
+ if(!prepared)throw Error('TEST_ALLOCATION_REQUIRED')
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared.scenarioInputs,loadScenario:async()=>{throw Error('UNEXPECTED')}})
+ try{
+  const host=prepared.createHost(runtime)
+  host.assertCurrent()
+  source.enterpriseId='OTHER'
+  await expect(host.invoke('bid.resources.checkAllocation',{resourceVersionId:'VERSION',requestRef:'ORIGINAL'},new AbortController().signal))
+   .rejects.toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_CONFLICT')
+  expect(source.readSnapshot).not.toHaveBeenCalled()
+  auth.enterpriseId='OTHER'
+  try{expect(()=>prepared.createHost(runtime)).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')}
+  finally{auth.enterpriseId='ORG'}
+ }finally{runtime.dispose()}
 })

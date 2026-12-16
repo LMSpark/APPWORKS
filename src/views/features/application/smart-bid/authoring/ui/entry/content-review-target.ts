@@ -134,22 +134,21 @@ export function preparePublishedResourceAllocationCall(route:ContentAuthoringRou
 }
 
 type ResponseHost=Parameters<typeof createBidResponseScriptHost>
+type ResponseBinding=Readonly<{
+  context:Omit<ResponseHost[1],'scenarioId'>;sources:ResponseHost[2]
+ }>
 
 /** 页10绑定已发布项目及本轮响应范围，原证据由同一实例读取。 */
 export function preparePublishedBidResponseCall(route:ContentAuthoringRoute,entry:PublishedPageEntry,
- bindResponse:(runtime:PageRuntime,scope:Scope)=>Readonly<{
-  context:Omit<ResponseHost[1],'scenarioId'>;sources:ResponseHost[2]
- }>,
+ bindResponse:(runtime:PageRuntime,scope:Scope)=>ResponseBinding,
 ){
- const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
-  const {context,sources}=bindResponse(runtime,scope)
-  const assertCurrent=()=>{scope.assertCurrent();context.assertCurrent()}
+ const prepared=preparePublishedCall(route,entry,{enterpriseHost:(runtime,scope)=>{
+  const binding=bindResponse(runtime,scope)
+  const {context,sources}=binding
+  const assertCurrent=captureResponseScope(scope,binding)
   assertCurrent()
-  const {appointmentBasis,commitmentBasis,assignmentBasis,fixedFacts}=sources
-  if([appointmentBasis,commitmentBasis,assignmentBasis,fixedFacts].some(source=>source&&source.projectId!==scope.projectId))
-   throw Error('BID_RESPONSE_PUBLICATION_SCOPE')
   return createBidResponseScriptHost(runtime,{...context,scenarioId:scope.scenarioId,assertCurrent},sources)
- })
+ }})
  if(prepared&&['scopeRef','purposeRef','asOf','rateOnly'].some(key=>Object.hasOwn(route.query,key)))
   throw Error('BID_RESPONSE_PUBLICATION_SCOPE')
  return prepared
@@ -176,7 +175,7 @@ function preparePublishedTenderScopeCall<Options,Host>(
  {bind,createHost}:Readonly<{bind:(runtime:PageRuntime,scope:Scope)=>PublishedScopeBinding<Options>
   createHost:(runtime:PageRuntime,scope:Scope,options:Options)=>Host}>,
 ){
- const prepared=preparePublishedCall(route,entry,(runtime,scope)=>{
+ const prepared=preparePublishedCall(route,entry,{enterpriseHost:(runtime,scope)=>{
   const binding=bind(runtime,scope),options=binding.options
   const assertCurrent=()=>{
    scope.assertCurrent();binding.assertCurrent()
@@ -184,7 +183,7 @@ function preparePublishedTenderScopeCall<Options,Host>(
   }
   assertCurrent()
   return createHost(runtime,{...scope,assertCurrent},options)
- })
+ }})
  if(prepared&&['lotId','roundId','stageId','subjectId'].some(key=>Object.hasOwn(route.query,key)))
   throw Error('BID_TENDER_PUBLICATION_SCOPE')
  return prepared
@@ -286,4 +285,29 @@ function bindPublishedRuntime<Host>(entry:PublishedPageEntry,session:ReturnType<
  return bindPublishedPageRuntime({
   entry,session,createHost,runtimeConflictError:'CONTENT_REVIEW_PUBLICATION_RUNTIME_CONFLICT',
  })
+}
+
+/** 保留本次响应的用途、时点和证据来源，换版后必须重新打开。 */
+function captureResponseScope(scope:Scope,binding:ResponseBinding){
+ const {context,sources}=binding
+ const {scopeRef,purposeRef,asOf,rateOnly}=context
+ const {appointmentBasis,commitmentBasis,assignmentBasis,fixedFacts,readPriceEvidence,readSecurityReceipts}=sources
+ const baselineId=assignmentBasis?.baselineId,enterpriseId=appointmentBasis?.enterpriseId
+ const readAppointment=appointmentBasis?.read,readCommitment=commitmentBasis?.read,readUse=fixedFacts?.readUse
+ const facts=fixedFacts?.basis
+ const factBaseline=facts?.baselineId,stage=facts?.stageRef,factScope=facts?.scopeRef
+ return ()=>{
+  context.assertCurrent()
+  scope.assertCurrent()
+  if(binding.context!==context||binding.sources!==sources||context.scopeRef!==scopeRef||
+   context.purposeRef!==purposeRef||context.asOf!==asOf||context.rateOnly!==rateOnly||
+   sources.readPriceEvidence!==readPriceEvidence||sources.readSecurityReceipts!==readSecurityReceipts||
+   appointmentBasis?.read!==readAppointment||commitmentBasis?.read!==readCommitment||fixedFacts?.readUse!==readUse||
+   sources.appointmentBasis!==appointmentBasis||appointmentBasis?.enterpriseId!==enterpriseId||
+   sources.commitmentBasis!==commitmentBasis||sources.assignmentBasis!==assignmentBasis||
+   assignmentBasis?.baselineId!==baselineId||sources.fixedFacts!==fixedFacts||fixedFacts?.basis!==facts||
+   facts?.baselineId!==factBaseline||facts?.stageRef!==stage||facts?.scopeRef!==factScope||
+   [appointmentBasis,commitmentBasis,assignmentBasis,fixedFacts].some(source=>source&&source.projectId!==scope.projectId))
+   throw Error('BID_RESPONSE_PUBLICATION_SCOPE')
+ }
 }

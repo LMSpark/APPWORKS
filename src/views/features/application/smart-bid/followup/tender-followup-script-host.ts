@@ -38,7 +38,14 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
  }>){
  const {selection,readDeadline}=options
  const scope=Object.freeze({...selection})
- const assertOwner=()=>{host.assertCurrent();options.assertCurrent?.()}
+ const {projectId,scenarioId}=host
+ const assertOwner=()=>{
+  host.assertCurrent();options.assertCurrent?.()
+  const active=options.selection
+  if(host.projectId!==projectId||host.scenarioId!==scenarioId||active.lotId!==scope.lotId||
+   active.roundId!==scope.roundId||active.subjectId!==scope.subjectId||active.stageId!==scope.stageId||
+   options.readDeadline!==readDeadline)throw Error('TENDER_FOLLOWUP_PAGE_STALE')
+ }
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input))throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
   const currentCall=capturePageRuntimeCall(runtime,signal)
@@ -82,7 +89,6 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
    if(Object.keys(input).length!==2||!identity(addendumId)||!identity(knownAt)||
     !Number.isFinite(Date.parse(knownAt))||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(knownAt))
     throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
-   const projectId=host.projectId
    const addendum=await readTenderAddendum({...host,runtime,assertCurrent},{projectId,lotId:scope.lotId,roundId:scope.roundId,id:addendumId})
    if(addendum.state!=='REGISTERED')return addendum
    const delivery=await readDeadline?.(Object.freeze({...scope,projectId,knownAt}),signal)
@@ -113,7 +119,7 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
    const {addendumId,runId,attemptRef,requestKey,operationEvidence}=input
    if(Object.keys(input).length!==5||!identity(addendumId)||!identity(runId)||!identity(attemptRef)||!identity(requestKey))
     throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
-   const readHost={...host,runtime,assertCurrent},projectId=host.projectId
+   const readHost={...host,runtime,assertCurrent}
    const addendum=await readTenderAddendum(readHost,{projectId,lotId:scope.lotId,roundId:scope.roundId,id:addendumId})
    if(addendum.state!=='REGISTERED')return addendum
    const calls=readTenderChangeCallReferences({...readHost,assertCurrent:addendum.assertCurrent},

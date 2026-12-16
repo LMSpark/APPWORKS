@@ -372,3 +372,50 @@ it.each(['ORG',undefined])('rejects page 07 source reassignment from %s before t
   finally{auth.enterpriseId='ORG'}
  }finally{runtime.dispose()}
 })
+
+it.each(['08','09','10'])('invalidates project page %s after a tenant switch or an in-place binding change',number=>{
+ const entry={applicationId:app,scenarioId:space,nodeId:`NAV${number}`,pageId:`TOOL${number}`}
+ const published={path:`/apps/${app}/page${number}`,meta:{type:'config-page',nodeId:entry.nodeId,pageId:entry.pageId,
+  blueprintScenarioId:space,tool:{projectId:app,pageId:entry.pageId}},query:{projectId:'P',scenarioId:space}}
+ const selection={lotId:'L',roundId:'R',subjectId:'ORG',stageId:'STAGE'}
+ const read=vi.fn(async()=>{throw Error('UNEXPECTED_READ')})
+ const binding={projectId:'P',assertCurrent:()=>{},options:{selection,readReceipts:read}}
+ const context={scopeRef:'L',purposeRef:'USE',rateOnly:false,asOf:10,assertCurrent:()=>{}}
+ const assignmentBasis={projectId:'P',baselineId:'BASE',assertCurrent:()=>{}}
+ const sources={assignmentBasis,readPriceEvidence:read,readSecurityReceipts:async()=>[]}
+ const prepared=number==='08'?preparePublishedBidHandoffCall(published,entry,()=>binding)
+  :number==='09'?preparePublishedTenderFollowupCall(published,entry,()=>binding)
+  :preparePublishedBidResponseCall(published,entry,()=>({context,sources}))
+ if(!prepared)throw Error('TEST_PROJECT_CALL_REQUIRED')
+ const runtime=new PageRuntime({pageId:entry.pageId,scenarioIds:[space],scenarioInputs:prepared.scenarioInputs,loadScenario:read})
+ try{
+  const host=prepared.createHost(runtime)
+  host.assertCurrent()
+  auth.enterpriseId='OTHER'
+  expect.soft(host.assertCurrent).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+  expect.soft(()=>prepared.createHost(runtime)).toThrow('BID_AUTHORITY_ENTERPRISE_OWNER_STALE')
+  auth.enterpriseId='ORG'
+  if(number==='10'){
+   for(const change of [
+    ()=>{context.asOf=11},
+    ()=>{context.scopeRef='CHANGED'},
+    ()=>{context.rateOnly=true},
+    ()=>{context.purposeRef='OTHER'},
+    ()=>{assignmentBasis.projectId='OTHER'},
+    ()=>{assignmentBasis.baselineId='NEXT'},
+    ()=>{sources.assignmentBasis={...assignmentBasis}},
+   ]){
+    const original=prepared.createHost(runtime)
+    change()
+    expect.soft(original.assertCurrent).toThrow('BID_RESPONSE_PUBLICATION_SCOPE')
+    context.purposeRef='USE'
+    assignmentBasis.projectId='P'
+    assignmentBasis.baselineId='BASE'
+   }
+  }else{
+   selection.roundId='NEXT'
+   expect.soft(host.assertCurrent).toThrow(number==='08'?'BID_HANDOFF_PAGE_STALE':'TENDER_FOLLOWUP_PAGE_STALE')
+  }
+  expect(read).not.toHaveBeenCalled()
+ }finally{auth.enterpriseId='ORG';runtime.dispose()}
+})

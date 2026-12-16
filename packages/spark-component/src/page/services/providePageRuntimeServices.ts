@@ -57,11 +57,17 @@ export function buildPageRuntimeServices(
 export function buildActionRouter(router: Router): RouterLike {
   return {
     async push(to) {
-      const expected = router.resolve(to).fullPath
+      const expected = router.resolve(to)
       const failure = await router.push(to)
       if (failure !== undefined) return failure
       const actual = router.currentRoute.value
-      if (actual.fullPath !== expected || actual.redirectedFrom !== undefined) return false
+      if (actual.fullPath !== expected.fullPath || actual.redirectedFrom !== undefined) return false
+      // 守卫执行期间可以撤下或重挂同路径页面。成功续办仅属于派发时的完整路由记录链。
+      const records = expected.matched
+      if (!records.length || actual.matched.length !== records.length) return false
+      const registered = router.resolve(expected.fullPath).matched
+      if (registered.length !== records.length || records.some((record, index) =>
+        actual.matched[index] !== record || registered[index] !== record)) return false
       if (actual.meta['systemPageIdentityHost'] === true && actual.meta['systemPageIdentityState'] !== 'resolved') return false
       return undefined
     },

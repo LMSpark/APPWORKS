@@ -4,6 +4,7 @@ import {capturePatchSelection,dispatchSinglePatch} from '../../page/actions/patc
 import {createMemoryHistory,createRouter} from 'vue-router'
 import {executeActionDescriptor} from '../../page/actions/action-executor'
 import {buildPageService} from '../../page/services/buildPageService'
+import {buildActionRouter} from '../../page/services/providePageRuntimeServices'
 
 it.each(['confirm','cancel','nested','follow-up','unchanged','unselected'])(
   'keeps the chosen branch attached to its original confirmation (%s)',async mode=>{
@@ -69,4 +70,18 @@ it('stops the selected batch when the first item changes a key field but retains
     expect(view.getPkKey(row)).toBe(key)
     expect(batch.live()).toBe(false)
   }finally{ds.destroy()}
+})
+
+it.each(['missing','removed','replaced','unrelated','stable'])('requires the original route registration after navigation (%s)',async mode=>{
+  const router=createRouter({history:createMemoryHistory(),routes:[]})
+  const route={path:'/ticket/:key',name:'ticket',component:{render:()=>null}}
+  if(mode!=='missing')router.addRoute(route)
+  router.beforeResolve(()=>{
+    if(mode==='removed')router.removeRoute('ticket')
+    if(mode==='replaced')router.addRoute({...route})
+    if(mode==='unrelated')router.addRoute({path:'/other',component:route.component})
+  })
+  const result=await buildActionRouter(router).push('/ticket/K')
+  if(mode==='stable'||mode==='unrelated')expect(result).toBeUndefined()
+  else expect(result).toBe(false)
 })

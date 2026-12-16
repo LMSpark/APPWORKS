@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-16 第 708 批（04-03-02，本地验证）。[声明式导航](../../packages/spark-component/src/page/services/providePageRuntimeServices.ts#L57)在路由完成后比对派发时、实际到达及当前登记的完整匹配记录。地址相同但[没有匹配、移除或重挂原页面](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L75)均停止成功分支。无关路由变更不影响原目标。[工单入口](../../tests/ui/component/navigation-result.test.ts#L27)验证点击 42 后即使路径仍为 /ticket/42，原登记失效时也不提示详情已打开。此检查只控制后续动作，不撤销已完成的跳转，也不证明目标页面已加载数据或取得业务授权。
+
 2026-12-16 第 707 批（04-03-01，本地验证）。[单行及批量更新](../../packages/spark-component/src/page/actions/patch-dispatch.ts#L24)在派发前记录主键定义、实际键和各组成字段值。编辑返回后，原行换键或复合键字段变化时停止旧提示与后续动作，批量也停止派发下一行。[同键替换对照](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L31)允许原次应用回调确认的新行，覆盖原行换键后成功与异常。[复合键](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L57)验证计算值未刷新时仍能检出变化。[声明式动作](../../tests/ui/component/zero-code-events.test.ts#L1231)核原键 0 仅派发一次，改键后不显示成功或续办。原次写入仍由数据方核验，未运行实服。
 
 2026-12-15 第 501 批（04-03-03，本地）。[保存动作三组联测](../../tests/runtime/page/save-dataset-recovery.test.ts#L512)显式开启 DataTable 的 requireOriginalReceipt。丢回执后再保存只按原键读取一次，同值仍缺原请求终态，原批次保留、后来编辑未发。切换企业再切回，旧实例不再发起核验或写入，保留待核与草稿。使用模拟来源，未证明各应用已配置该策略或服务已提供原次终态。

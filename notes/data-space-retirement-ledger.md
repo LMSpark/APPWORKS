@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-16 第七百零八批（04-03-02，1 批）。** [页面入口与交接](plan-tree/04-03-actions.md#验收标准) main 从 012e4526d 接续。修复原目标未登记或失效仍续办，改前包内三例、消费者一例复现。verify:cross-layer 16/16、7/7，spark-component 全包 312/312，动态路由、零代码事件及工单来源 Vitest 283/283，根与包 typecheck、定向 ESLint、verify:arch 通过。未跑全仓测试及实服，未改分母。接续 04-03-03 退出、取消与恢复。
+
 **2026-12-16 第七百零七批（04-03-01，1 批）。** [事件与动作配置](plan-tree/04-03-actions.md#验收标准) main 从 9008aecaa 接续。修复编辑后原行换键仍交付旧结果，补核批量复合键。verify:cross-layer 11/11、196/196，spark-component 全包 307/307，根与包 typecheck、定向 ESLint、verify:arch 通过。未跑全仓测试及实服，未改分母。接续 04-03-02 页面入口与交接。
 
 **2026-12-16 第七百零六批（04-02-03，1 批）。** [数据查询与展示](plan-tree/04-02-bindings.md#验收标准) main 从 2f2c1c9b6 接续。修复拒读时列表和卡片误报无记录，区分三个容器的空页与空结果。verify:cross-layer 13/13、13/13，spark-component 全包 302/302，表格及列表消费者 Vitest 111/111，根与包 typecheck、定向 ESLint、verify:arch 通过。未跑全仓测试及实服，未改分母。接续 04-03-01 事件与动作配置。

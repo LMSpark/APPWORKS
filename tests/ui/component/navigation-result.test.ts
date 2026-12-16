@@ -1,6 +1,8 @@
 import {expect, it, vi} from 'vitest'
 import {executeActionDescriptor} from '../../../packages/spark-component/src/page/actions/action-executor'
 import {navigationFixture} from './zero-code-events.fixture'
+import {createMemoryHistory,createRouter} from 'vue-router'
+import {buildActionRouter} from '../../../packages/spark-component/src/page/services/providePageRuntimeServices'
 
 it.each(['original', 'query', 'router', 'field', 'cursor'])('reports a navigation rejection only to its original target (%s)', async mode => {
   const {ds, view, router, ctx, service} = await navigationFixture('Bob')
@@ -19,5 +21,25 @@ it.each(['original', 'query', 'router', 'field', 'cursor'])('reports a navigatio
     if (mode === 'original' || mode === 'cursor') {
       expect(service.showMessage).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('无法打开原详情'), 'error')
     } else expect(service.showMessage).not.toHaveBeenCalled()
+  } finally {ds.destroy()}
+})
+
+it.each(['replaced','stable'])('only continues the selected order on its original page registration (%s)',async mode=>{
+  const {ds,view,ctx,service}=await navigationFixture('Bob')
+  const router=createRouter({history:createMemoryHistory(),routes:[]})
+  const route={name:'detail',path:'/ticket/:key',component:{render:()=>null}}
+  router.addRoute(route)
+  const original=router.resolve('/ticket/42').matched[0]
+  router.beforeResolve(()=>{if(mode==='replaced')router.addRoute({...route})})
+  const adapter=buildActionRouter(router)
+  ctx.getRouter=()=>adapter
+  try {
+    await executeActionDescriptor({action:'navigate',path:'/ticket/{id}',
+      then:{action:'show-message',message:'详情已打开'}},ctx,{eventArgs:[view.rows[1]]})
+    expect(router.currentRoute.value.fullPath).toBe('/ticket/42')
+    expect(router.currentRoute.value.matched[0]).toBe(original)
+    expect(router.resolve('/ticket/42').matched[0]===original).toBe(mode==='stable')
+    if(mode==='stable')expect(service.showMessage).toHaveBeenCalledExactlyOnceWith('详情已打开','info')
+    else expect(service.showMessage).not.toHaveBeenCalled()
   } finally {ds.destroy()}
 })

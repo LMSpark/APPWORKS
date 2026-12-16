@@ -34,6 +34,25 @@ it('requires verification of the exact AI-assisted position separately from the 
  const another=await readReviewedResponseForCandidate(scope,draft,anotherReview)
  expect(another.draftHash).toBe(reviewed.draftHash)
  expect(another.reviewHash).not.toBe(reviewed.reviewHash)
+ const approval={...check,aiVerificationRef:'AI'}
+ const current={...source,checks:[approval]}
+ const original=await reviewResponseDraft(draft,current)
+ const candidate=await readReviewedResponseForCandidate(scope,draft,original)
+ approval.accepted=false
+ expect.soft(candidate.assertCurrent).toThrow('BID_RESPONSE_REVIEW_STALE')
+ await expect.soft(readReviewedResponseForCandidate(scope,draft,original)).rejects.toThrow('BID_RESPONSE_REVIEW_STALE')
+ approval.accepted=true
+ current.checks[0]={...approval,aiVerificationRef:'REPLACED'}
+ expect.soft(original.assertCurrent).toThrow('BID_RESPONSE_REVIEW_STALE')
+ const changed=reviewResponseDraft(draft,current)
+ current.deferredPositionRefs=['OTHER']
+ await expect.soft(changed).rejects.toThrow('BID_RESPONSE_REVIEW_STALE')
+ const destination={...scope}
+ const reading=readReviewedResponseForCandidate(destination,draft,verified)
+ destination.targetRef='OTHER'
+ await expect.soft(reading).rejects.toThrow('BID_RESPONSE_CANDIDATE_SCOPE')
+ await expect.soft(reviewResponseDraft(draft,{...source,checks:[approval],deferredPositionRefs:['FIELD']}))
+  .rejects.toThrow('BID_RESPONSE_REVIEW_POSITIONS')
  const additional={...position,positionRef:'ADDITIONAL',requiresAiVerification:false}
  const checks=[{...check,aiVerificationRef:'AI'},{...check,...additional}]
  const ordered=await reviewResponseDraft(draft,{...source,checks,positions:[additional,position],deferredPositionRefs:['A','B']})

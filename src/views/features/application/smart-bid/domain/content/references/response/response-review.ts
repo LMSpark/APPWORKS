@@ -41,7 +41,7 @@ export async function reviewResponseDraft(draft:Draft,source:Readonly<{
  const positions=new Map(positionsInput.map(item=>[item.positionRef,item]))
  if(!positions.size||positions.size!==positionsInput.length||positionsInput.some(item=>
   !identity(item.positionRef)||!/^[a-f0-9]{64}$/u.test(item.contentHash)||typeof item.requiresAiVerification!=='boolean')||
-  !deferredPositionRefs.every(identity)||new Set(deferredPositionRefs).size!==deferredPositionRefs.length)
+  deferredPositionRefs.some(ref=>positions.has(ref))||!deferredPositionRefs.every(identity)||new Set(deferredPositionRefs).size!==deferredPositionRefs.length)
   throw Error('BID_RESPONSE_REVIEW_POSITIONS')
  if(bodyHash!==null&&positions.get(draft.targetRef)?.contentHash!==bodyHash)throw Error('BID_RESPONSE_REVIEW_VERSION')
  const byPosition=new Map<string,Check>()
@@ -59,9 +59,31 @@ export async function reviewResponseDraft(draft:Draft,source:Readonly<{
   return Object.freeze({positionRef:position.positionRef,contentHash:position.contentHash,verified,reviewRef:check?.reviewRef??null,
    aiVerificationRef:check?.aiVerificationRef??null})
  }))
+ const verified=results.every(item=>item.verified)
+ // 待核快照不随迟到决定升级。已核快照交给编制时，原决定和待核范围必须仍有效。
+ const assertReview=()=>{
+  assertCurrent()
+  if(!verified)return
+  if(source.draftHash!==expectedDraftHash||source.reviewerRef!==reviewerRef||source.ruleVersionRef!==ruleVersionRef||
+   source.deviation!==deviation||source.deviationAllowed!==deviationAllowed||
+   source.positions.length!==positions.size||source.checks.length!==byPosition.size||
+   new Set(source.positions.map(item=>item.positionRef)).size!==positions.size||
+   new Set(source.checks.map(item=>item.positionRef)).size!==byPosition.size||
+   source.positions.some(item=>{
+    const original=positions.get(item.positionRef)
+    return original?.contentHash!==item.contentHash||item.requiresAiVerification!==original.requiresAiVerification
+   })||source.checks.some(item=>{
+    const original=byPosition.get(item.positionRef)
+    return original?.assertCurrent!==item.assertCurrent||item.accepted!==original.accepted||
+     item.contentHash!==original.contentHash||item.reviewRef!==original.reviewRef||item.aiVerificationRef!==original.aiVerificationRef
+   })||source.deferredPositionRefs.length!==deferredPositionRefs.length||
+   [...source.deferredPositionRefs].sort().some((ref,index)=>ref!==deferredPositionRefs[index]))
+   throw Error('BID_RESPONSE_REVIEW_STALE')
+ }
+ assertReview()
  return Object.freeze({draftHash,assignmentId:draft.assignmentId,targetRef:draft.targetRef,
-  reviewerRef,ruleVersionRef,verified:results.every(item=>item.verified),deviation,positions:results,
-  deferredPositionRefs,assertCurrent})
+  reviewerRef,ruleVersionRef,verified,deviation,positions:results,
+  deferredPositionRefs,assertCurrent:assertReview})
 }
 
 /** 候选只取同分工、同落点的已核拟答，仍携带制件后待核位置。 */
@@ -69,7 +91,13 @@ export async function readReviewedResponseForCandidate(
  target:Readonly<{projectId:string;baselineId:string;assignmentId:string;targetRef:string}>,
  draft:Draft,review:Awaited<ReturnType<typeof reviewResponseDraft>>,
 ){
- const assertCurrent=()=>{draft.assertCurrent();review.assertCurrent()}
+ const {projectId,baselineId,assignmentId,targetRef}=target
+ const assertCurrent=()=>{
+  draft.assertCurrent()
+  review.assertCurrent()
+  if(target.projectId!==projectId||target.baselineId!==baselineId||target.assignmentId!==assignmentId||target.targetRef!==targetRef)
+   throw Error('BID_RESPONSE_CANDIDATE_SCOPE')
+ }
  assertCurrent()
  if(draft.projectId!==target.projectId||draft.baselineId!==target.baselineId||
   draft.assignmentId!==target.assignmentId||draft.targetRef!==target.targetRef||

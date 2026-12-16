@@ -5,7 +5,8 @@
  */
 import {buildDataViewKey,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
+import {matchesRegistrationBindings} from '../../../authority/original-registration-view'
+import type {ContentRevisionReadHost} from '../content-revision-reader'
 import type {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
 
 type FindingSelection=Readonly<{targetHash:string;checkerHash:string}>
@@ -32,7 +33,7 @@ export async function readContentReviewFindings(host:ContentRevisionReadHost,sel
  const dataViewKey=buildDataViewKey('CheckFinding','selectedReviewFindings',scenarioId),view=runtime.resolveView(dataViewKey)
  const valid=()=>view?.dataTable?.modelBinding?.modelName==='CheckFinding'&&view.commitMode==='staged'&&
   view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&view.queryConfig.pagination==='paged'&&
-  hasContentScopeCondition(view,'projectId',{Type:'GetInputParam',ParamName:'projectId'})
+  (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&matchesRegistrationBindings(view,[['projectId','projectId']])
  if(!view||!valid()||view.hasEditingChanges())throw Error('CONTENT_REVIEW_FINDINGS_VIEW_REQUIRED')
  const filter:DataViewFilterTree={logic:'or',filters:[...pairs.values()].map(({targetHash,checkerHash})=>({logic:'and',filters:[
   {field:'targetHash',operator:'eq',value:targetHash},{field:'checkerHash',operator:'eq',value:checkerHash},
@@ -44,7 +45,9 @@ export async function readContentReviewFindings(host:ContentRevisionReadHost,sel
   if(!valid()||runtime.resolveView(dataViewKey)!==view||view.hasEditingChanges()||view.queryContext['projectId']!==projectId||
    JSON.stringify(view.filterExpression)!==signature)throw Error('CONTENT_REVIEW_FINDINGS_STALE')
  }
- await view.refresh();assertScope()
+ const read=await view.requestRefresh({defer:false});assertScope()
+ if(read.refreshStatus==='invalidated')throw Error('CONTENT_REVIEW_FINDINGS_STALE')
+ if(read.refreshStatus!=='read')throw Error('CONTENT_REVIEW_FINDINGS_INCOMPLETE')
  const assertResult=view.captureReadResult()
  if(!view.isCompleteResult())throw Error('CONTENT_REVIEW_FINDINGS_INCOMPLETE')
  const seen=new Set<string>(),proofs:Array<()=>void>=[]

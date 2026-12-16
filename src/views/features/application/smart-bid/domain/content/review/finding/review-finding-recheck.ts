@@ -27,8 +27,8 @@ const matchesTarget=(a:ReviewFindingTarget,b:ReviewFindingTarget)=>
 export async function prepareReviewFindingRecheck(request:Scope&Readonly<{expectedFindingVersion:string;requestKey:string}>,
  source:Readonly<{finding:Finding;decision:Decision;evidence:Evidence}>){
  const {finding,decision,evidence}=source,{projectId,findingId,expectedFindingVersion,requestKey}=request
- const assertCurrent=()=>{finding.assertCurrent();decision.assertCurrent();evidence.assertCurrent()}
- assertCurrent()
+ const assertSources=()=>{finding.assertCurrent();decision.assertCurrent();evidence.assertCurrent()}
+ assertSources()
  if(![projectId,findingId,expectedFindingVersion,requestKey,finding.remediatorId,decision.reviewerId,decision.authorityRef,
   decision.ruleRef,evidence.evidenceRef].every(identity)||
   [finding,decision,evidence].some(item=>item.projectId!==projectId||item.findingId!==findingId)||
@@ -46,6 +46,20 @@ export async function prepareReviewFindingRecheck(request:Scope&Readonly<{expect
  const record=Object.freeze({projectId,findingId,expectedFindingVersion,requestKey,originalTarget:Object.freeze({...original}),
   checkedTarget:Object.freeze({...checked}),outcome,waiverRef,independenceRequired,evidenceRef:evidence.evidenceRef,
   reviewerId:decision.reviewerId,authorityRef:decision.authorityRef,ruleRef:decision.ruleRef})
+ const {remediatorId}=finding
+ const assertCurrent=()=>{
+  assertSources()
+  if(source.finding!==finding||source.decision!==decision||source.evidence!==evidence||
+   request.requestKey!==requestKey||request.expectedFindingVersion!==expectedFindingVersion||
+   [request,finding,decision,evidence].some(item=>item.projectId!==projectId||item.findingId!==findingId)||
+   finding.versionRef!==expectedFindingVersion||finding.remediatorId!==remediatorId||
+   decision.findingVersionRef!==expectedFindingVersion||evidence.findingVersionRef!==expectedFindingVersion||
+   !matchesTarget(finding.target,record.originalTarget)||!matchesTarget(decision.target,record.checkedTarget)||
+   !matchesTarget(evidence.target,record.checkedTarget)||evidence.evidenceRef!==record.evidenceRef||
+   decision.reviewerId!==record.reviewerId||decision.authorityRef!==record.authorityRef||decision.ruleRef!==record.ruleRef||
+   decision.outcome!==outcome||decision.waiverRef!==waiverRef||decision.independenceRequired!==independenceRequired)
+   throw Error('REVIEW_FINDING_RECHECK_STALE')
+ }
  const requestDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.review-finding-recheck/1',record]))
  assertCurrent()
  return Object.freeze({record,requestDigest,assertCurrent})

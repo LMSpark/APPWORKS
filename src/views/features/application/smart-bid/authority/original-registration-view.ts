@@ -33,6 +33,11 @@ export function assertRegistrationViewRefreshable(view:DataView,message:string):
 
 /** 原次回读只允许约定的字段到参数映射，避免页面筛选或父行条件把已登记记录变成查空。 */
 export function matchesOriginalRegistrationScope(view:DataView,bindings:ReadonlyArray<readonly [string,string]>):boolean{
+ return view.filterExpression===undefined&&matchesRegistrationBindings(view,bindings)
+}
+
+/** 批量回读者单独核对本次动态筛选，这里只核固定参数与父级约束。 */
+export function matchesRegistrationBindings(view:DataView,bindings:ReadonlyArray<readonly [string,string]>):boolean{
  const pending=new Map(bindings)
  const matches=(node:DataViewFilterTree):boolean=>{
   if('logic' in node)return node.logic==='and'&&node.filters.length>0&&node.filters.every(matches)
@@ -43,7 +48,7 @@ export function matchesOriginalRegistrationScope(view:DataView,bindings:Readonly
  }
  const scope=view.scopeFilter
  return bindings.length>0&&pending.size===bindings.length&&!!scope&&matches(scope)&&pending.size===0&&
-  view.filterExpression===undefined&&view.queryConfig.parentResult===undefined&&
+  view.queryConfig.parentResult===undefined&&
   !view.dataSet?.getParentCascades(view.tableName,view.viewId).length
 }
 

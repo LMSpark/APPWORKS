@@ -3,7 +3,6 @@ import {DataSet} from '@spark-appworks/spark-data'
 import {readContentReviewFindings,readFindingsForCompletedCoverage} from '@/views/features/application/smart-bid/authoring/model/review/content-review-findings-reader'
 import {readContentReviewCoverageFromFindings} from '@/views/features/application/smart-bid/authoring/model/review/content-review-coverage-reader'
 import {createBidFindingsScriptHost} from '@/views/features/application/smart-bid/collaboration/tasks/bid-findings-script-host'
-import script from '@/views/features/application/smart-bid/collaboration/tasks/page15/script.js?raw'
 import {prepareReviewFindingRecheck} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck'
 import {prepareReviewFindingRegistration} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-registration'
 import {bidFindingsScenarioViews} from '@/views/features/application/smart-bid/collaboration/tasks/bid-findings-scenario-views'
@@ -50,7 +49,30 @@ it('accepts complete zero findings and rejects findings from a different checker
   const review=await readContentReviewCoverageFromFindings(host,request,{approvals:[],readCompleted:async()=>coverage})
   expect(review.items[0]?.state).toBe('BLOCKED')
   const page=createBidFindingsScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{readCoverage:async()=>coverage})
-  expect(page.runtime.resolveView).toBe(host.runtime.resolveView)
+  const read=()=>page.invoke('bid.tasks.readFindings',{},new AbortController().signal)
+  await expect(read()).resolves.toMatchObject({findings:[{id:'F',status:'OPEN'}]})
+  rows=[{...row,checkerHash:'c'.repeat(64)}]
+  await expect(read()).rejects.toThrow('CONTENT_REVIEW_FINDINGS_SCOPE')
+  rows=[]
+  view.queryConfig={...view.queryConfig,cacheType:'page'}
+  await expect.soft(read()).rejects.toThrow('CONTENT_REVIEW_FINDINGS_VIEW_REQUIRED')
+  view.queryConfig={...view.queryConfig,cacheType:'none'}
+  const execute=executeQuery.getMockImplementation()!
+  let release=()=>{}
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  executeQuery.mockImplementationOnce(async()=>{
+   const old=await execute()
+   await pending
+   return old
+  })
+  executeQuery.mockClear()
+  const first=read().catch(error=>error)
+  try{
+   await vi.waitFor(()=>expect(executeQuery).toHaveBeenCalledTimes(1))
+   await view.refresh()
+  }finally{release()}
+  expect.soft(await first).toMatchObject({message:'CONTENT_REVIEW_FINDINGS_STALE'})
+  expect(save).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })
 
@@ -142,7 +164,7 @@ it('prepares recheck only for the expected finding version and matching target e
   .rejects.toThrow('REVIEW_FINDING_RECHECK_DECISION')
  const row={id:'F1',...scope,versionRef:'F1',targetKind:original.kind,targetId:original.targetId,
   targetVersionRef:original.versionRef,effectiveHash:original.effectiveHash,remediatorId:'AUTHOR'}
- const registered=false
+ let registered=false
  const resultRow={...request,id:'RECHECK',requestDigest:prepared.requestDigest,outcome:'CORRECTED',evidenceRef:'RESOURCE-V2'}
  const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
   modelBinding:{modelName:'CheckFinding',modelId:'M'},columns:Object.keys({...row,...resultRow}).map(name=>({name,isPrimaryKey:name==='id'})),
@@ -178,7 +200,44 @@ it('prepares recheck only for the expected finding version and matching target e
  expect(submitted).toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'RECHECKED'}})
  expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'44',requestKey:'Q'}))
  readRecheck.mockClear()
- const query:{findingId:string;expectedFindingVersion:string;recheckRequestKey:string;recheckRequestDigest?:string}={findingId:request.findingId,expectedFindingVersion:request.expectedFindingVersion,recheckRequestKey:request.requestKey}
- expect(query.recheckRequestKey).toBe('Q')
+ const query={findingId:'F',expectedFindingVersion:'F1',requestKey:'Q',requestDigest:prepared.requestDigest}
+ const lookup=()=>page.invoke('bid.tasks.readRecheckResult',query,new AbortController().signal)
+ await expect(lookup()).resolves.toMatchObject({state:'UNKNOWN'})
+ registered=true
+ await expect(lookup()).resolves.toMatchObject({state:'REGISTERED',outcome:'CORRECTED',evidenceRef:'RESOURCE-V2'})
+ resultRow.requestDigest='c'.repeat(64)
+ await expect(lookup()).rejects.toThrow('REVIEW_FINDING_RECHECK_RESULT_SCOPE')
+ expect(readRecheck).not.toHaveBeenCalled()
+ readRecheck.mockImplementationOnce(async()=>{
+  queueMicrotask(()=>{decision.findingVersionRef='F2'})
+  return {decision,evidence}
+ })
+ await expect(page.invoke('bid.tasks.registerRecheck',{findingId:'F',expectedFindingVersion:'F1',requestKey:'Q2'},
+  new AbortController().signal)).rejects.toThrow()
+ expect(submitAction).toHaveBeenCalledOnce()
+ decision.findingVersionRef='F1'
+ const second=prepareReviewFindingRecheck(request,source)
+ evidence.evidenceRef='OTHER'
+ await expect.soft(second).rejects.toThrow('REVIEW_FINDING_RECHECK_STALE')
+ expect.soft(prepared.assertCurrent).toThrow('REVIEW_FINDING_RECHECK_STALE')
+ }finally{ds.destroy()}
+})
+it('does not report a filtered subset of resolved findings as complete coverage',async()=>{
+ const config=bidFindingsScenarioViews('id').selectedReviewFindings
+ config.scopeFilter={logic:'and',filters:[
+  {field:'projectId',operator:'eq',value:{Type:'GetInputParam',ParamName:'projectId'}},
+  {field:'status',operator:'eq',value:'RESOLVED'},
+ ]}
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
+  modelBinding:{modelId:'M',modelName:'CheckFinding'},columns:['id','projectId','status'].map(name=>({name,isPrimaryKey:name==='id'})),
+  views:{default:{},selectedReviewFindings:config},
+ }}})
+ try{
+  const view=ds.getView('CheckFinding','selectedReviewFindings')!
+  const query=vi.spyOn(view,'requestRefresh')
+  const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
+  await expect(readContentReviewFindings(host,[{targetHash:'a'.repeat(64),checkerHash:'b'.repeat(64)}]))
+   .rejects.toThrow('CONTENT_REVIEW_FINDINGS_VIEW_REQUIRED')
+  expect(query).not.toHaveBeenCalled()
  }finally{ds.destroy()}
 })

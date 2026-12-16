@@ -7,7 +7,17 @@ import {LowcodeDataSpaceAssembler} from '../../../src/platform-adapters/data-spa
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
 class NoNetwork extends HttpClientBase{protected override async executeRequest(_request:RequestConfig):Promise<never>{throw Error('Unexpected network')}}
-const config=()=>new ScenarioViewConfig('SPACE',JSON.stringify({scenarioId:'SPACE',tables:{Run:{resourceType:'command',resourceId:'test-command',columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'key',type:'string'},{name:'receipt',type:'string'}],views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}}))
+function config(viewIds: readonly string[] = ['default']) {
+  const views = Object.fromEntries(viewIds.map(id => [id, {
+    autoLoad: false, commitMode: 'staged', queryConfig: {pagination: 'none'},
+  }]))
+  return new ScenarioViewConfig('SPACE', JSON.stringify({scenarioId: 'SPACE', tables: {
+    Run: {resourceType: 'command', resourceId: 'test-command', views, columns: [
+      {name: 'commandId', type: 'string', isPrimaryKey: true},
+      {name: 'key', type: 'string'}, {name: 'receipt', type: 'string'},
+    ]},
+  }}))
+}
 function fixture(){const http=new NoNetwork(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{}})});return new LowcodeDataSpaceAssembler(runtime,http)}
 function options(resourceId='test-command'){
  const submit=vi.fn(async(row:DataRow)=>({...row,receipt:'accepted'})),verify=vi.fn(async(_row:DataRow):Promise<DataRow|undefined>=>undefined)
@@ -53,4 +63,43 @@ it('rejects registrations using a table key instead of the declared resource',()
  const input={config:config(),space:{dataSpaceId:'SPACE',name:'Commands'},models:[],relations:[],commandBindings:{Run:factory}}
  expect(()=>fixture().assemble(input)).toThrow('SCENARIO_COMMAND_BINDING')
  expect(factory).not.toHaveBeenCalled()
+})
+
+it('submits only the chosen named view and returns its receipt to the original command row', async () => {
+  const primary = options(), secondary = options()
+  const {dataSet} = fixture().assemble({
+    config: config(['default', 'dispatch']), space: {dataSpaceId: 'SPACE', name: 'Commands'}, models: [], relations: [],
+    commandBindings: {'test-command': view => view.viewId === 'dispatch' ? secondary : primary},
+  })
+  sets.push(dataSet)
+  const first = dataSet.getView('Run', 'default')!, second = dataSet.getView('Run', 'dispatch')!
+  await first.refresh()
+  await second.refresh()
+  await first.addRow({key: 'FIRST'})
+  await second.addRow({key: 'SECOND'})
+  const save = (viewId: string) => dataSet.saveChanges({views: [{tableName: 'Run', viewId, ids: ['cmd1']}]})
+  expect((await save('dispatch')).success).toBe(true)
+  expect(secondary.submit).toHaveBeenCalledOnce()
+  expect(primary.submit).not.toHaveBeenCalled()
+  expect(second.rows[0]).toMatchObject({commandId: 'cmd1', key: 'SECOND', receipt: 'accepted'})
+  expect(first.rows[0]?.['receipt']).not.toBe('accepted')
+  expect((await save('default')).success).toBe(true)
+  expect(primary.submit).toHaveBeenCalledOnce()
+  expect(first.rows[0]).toMatchObject({commandId: 'cmd1', key: 'FIRST', receipt: 'accepted'})
+  expect(secondary.submit).toHaveBeenCalledOnce()
+})
+
+it.each(['commandId', 'missing'])('releases already bound views when the next command input is %s', field => {
+  const bound: DataView[] = []
+  const command = options()
+  expect(() => fixture().assemble({
+    config: config(['default', 'dispatch']), space: {dataSpaceId: 'SPACE', name: 'Commands'}, models: [], relations: [],
+    commandBindings: {'test-command': view => {
+      bound.push(view)
+      return view.viewId === 'dispatch' ? {...command, inputFields: [field]} : command
+    }},
+  })).toThrow('SCENARIO_COMMAND_INPUT')
+  expect(bound.map(view => view.viewId)).toEqual(['default', 'dispatch'])
+  expect(bound.map(view => view.destroyed)).toEqual([true, true])
+  expect(command.submit).not.toHaveBeenCalled()
 })

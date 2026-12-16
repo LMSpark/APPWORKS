@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-16 第 737 批（01-01-04-02-03，本地反向审核）。[执行端口装配](../../src/platform-adapters/data-space/assembler.ts#L275)按正式资源定位命令工厂，逐命名视图绑定。[同表同键](../../tests/runtime/data-space/command-resource-assembly.test.ts#L68)在 default 和 dispatch 各建一行，先保存 dispatch 再保存 default，每次只派发所选视图，回执归原行。[部分装配失败](../../tests/runtime/data-space/command-resource-assembly.test.ts#L92)时第二个视图将命令键或未声明字段用作输入，整组释放且零提交。同批复验[文件视图](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L81)、[工单查询与保存](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L238)和[流程命令查证](../../tests/runtime/page/structured-config/workflow/flow-run-page/command/flow-run-command-resource.test.ts#L7)。使用本地执行器与传输夹具，未验实服。
+
 2026-12-16 第 736 批（01-01-04-02-02，本地反向审核）。[授权视图刷新结束](../../src/platform-adapters/resources/shared/navigation-authorization-resource.ts#L46)时统一复核原调用、执行范围、应用和导航根。读取失败也须先核范围，避免把原入口的拒绝交给当前应用处理。[换根反例](../../tests/runtime/auth-nav/navigation/navigation-authorization-resource.test.ts#L107)分别验证旧拒绝与旧传输失败均报范围失效，同一新范围内原始错误保留，随后明确空菜单可正常读取。此项只覆盖业务应用入口，平台治理本人入口仍待正式合同。
 
 2026-12-16 第 735 批（01-01-04-02-01，本地反向审核）。[恢复标签页会话](../../src/services/tenant/enterprise-session-startup.ts#L17)后，[应用发现](../../src/platform-adapters/lowcode-http.ts#L45)可在已选应用时按认证范围查询，不带业务应用头；无应用系统页还须核应用选择代次。[续期与换人](../../tests/runtime/auth-nav/navigation/auth-state-guard.test.ts#L274)分别核原视图继续可用和失效，[目录全量查询](../../tests/app/lowcode/resources/application/lowcode-application-catalog.test.ts#L332)核换登录后迟到成功与失败均释放旧数据集。[缓存目录重返](../../tests/app/views/app/app-list-dataview.test.ts#L397)在企业甲查询未返回时离开，换企业乙重开同键应用目录，甲的迟到成功或失败均不释放乙的实例、不显示旧错误。点击时只捕获乙的原行并发起一次选择。页面使用模拟视图与切换回调，未验实服跨企进入。

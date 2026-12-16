@@ -14,28 +14,28 @@ type PageCallOptions = Readonly<{
 
 /** 按配置中的正式模型名称定位，只有本地资源使用表键。 */
 type ViewReference = Readonly<{tableName: string; viewId: string}>
-function hasNamedView(config: ScenarioViewConfig, reference: ViewReference, fields: Set<string>): boolean {
+function findNamedView(config: ScenarioViewConfig, reference: ViewReference) {
   const {tableName: modelName, viewId} = reference
   const tables = config.toJSON()['tables']
-  if (!isRecord(tables)) return false
-  let found = false
+  if (!isRecord(tables)) return undefined
+  let found: {table: Record<string, unknown>; view: unknown} | undefined
   for (const [key, table] of Object.entries(tables)) {
     if (!isRecord(table)) continue
     const model = table['modelBinding']
     if ((isRecord(model) ? model['modelName'] : key) !== modelName) continue
     const views = table['views']
-    if (found || !isRecord(views) || !Object.hasOwn(views, viewId)) return false
-    checkRowFields(table, views[viewId], {fields, modelName, viewId})
-    found = true
+    if (found || !isRecord(views) || !Object.hasOwn(views, viewId)) return undefined
+    found = {table, view: views[viewId]}
   }
   return found
 }
 
-type RowBinding = Readonly<{fields: ReadonlySet<string>; modelName: string; viewId: string}>
+/** 按完整绑定键报告字段冲突，避免不同场景下的同名模型混淆。 */
+type RowBinding = Readonly<{fields: ReadonlySet<string>; key: string; conflicts: string[]}>
 
 /** 显式投影以输出别名为准。正式表未投影时字段随模型装配，不能拿本地补充列作完整清单。 */
 function checkRowFields(table: Record<string, unknown>, view: unknown, binding: RowBinding): void {
-  const {fields, modelName, viewId} = binding
+  const {fields, key, conflicts} = binding
   if (!fields.size || !isRecord(view)) return
   const projection = view['fieldProjection']
   const projected = Array.isArray(projection) && projection.length > 0
@@ -50,7 +50,7 @@ function checkRowFields(table: Record<string, unknown>, view: unknown, binding: 
     if (!projected || typeof column['computeExpression'] === 'string' || column['name'] === '_pk') names.add(column['name'])
   }
   for (const field of fields) {
-    if (!names.has(field.split('.')[0] ?? '')) throw new Error(`${modelName}@${viewId} 找不到视图输出字段 ${field}`)
+    if (!names.has(field.split('.')[0] ?? '')) conflicts.push(`${key} 找不到视图输出字段 ${field}`)
   }
 }
 
@@ -70,19 +70,26 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
     bindings.set(key, fields)
   }
   visitSparkNodeDataViewBindings([tool.getNodeTree().root], (key, _replace, field) => collect(key, field), collect)
+  const conflicts: string[] = []
   for (const [binding, fields] of bindings) {
     const descriptor = parseDataViewKey(binding)
     const scenarioId = descriptor?.scope ?? mainScenarioId
     if (!descriptor || !scenarioId || !call.scenarioIds.includes(scenarioId)) {
-      throw new Error(`页面绑定 ${binding} 引用了未声明的数据空间，请先配置导航地址`)
+      conflicts.push(`页面绑定 ${binding} 引用了未声明的数据空间，请先配置导航地址`)
+      continue
     }
     if (!readScenarioConfig) continue
     if (!configs.has(scenarioId)) configs.set(scenarioId, readScenarioConfig(scenarioId))
     const config = configs.get(scenarioId)
-    if (config && (config.scenarioId !== scenarioId || !hasNamedView(config, descriptor, fields))) {
-      throw new Error(`页面绑定 ${binding} 在场景 ${scenarioId} 中找不到唯一的模型或命名视图`)
+    if (!config) continue
+    const match = config.scenarioId === scenarioId ? findNamedView(config, descriptor) : undefined
+    if (match) {
+      checkRowFields(match.table, match.view, {fields, key: binding, conflicts})
+    } else {
+      conflicts.push(`页面绑定 ${binding} 在场景 ${scenarioId} 中找不到唯一的模型或命名视图`)
     }
   }
+  if (conflicts.length) throw new Error(conflicts.join('\n'))
   return call
 }
 

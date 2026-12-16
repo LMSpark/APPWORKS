@@ -712,3 +712,43 @@ it.each(['r-filter','r-toolbar'])('retains the AI candidate when the projected %
     editor.dispose()
   }
 })
+
+it('reports all independent rule conflicts without reading undeclared scenarios or saving', async () => {
+  storage.files.clear()
+  const editor = createEditor()
+  const root = editor.project.blueprintTree
+  const entry = root.children[0]!
+  editor.project.replaceBlueprintTree({...root, children:[
+    {...entry,navigation:{...entry.navigation!,target:'cfg:orders?additionalScenarioIds=EXTRA'}},
+  ]}, {selectedNodeId:entry.nodeId})
+  editor.project.setActivePage('orders')
+  editor.project.markPageLoadedChanged('orders', true)
+  const {dataSet,savePageFile} = await bindScriptFile(editor,'rule.json')
+  const save = vi.fn(savePageFile)
+  const readScenarioConfig = vi.fn(() => new ScenarioViewConfig('EXTRA',JSON.stringify({
+    scenarioId:'EXTRA',tables:{Orders:{modelBinding:{modelId:'1',modelName:'Orders'},views:{default:{fieldProjection:[{
+      fieldId:'1',source:'resource',resourceFieldId:'1',resourceField:'subject',viewField:'title',
+      type:'string',label:'',output:true,sortOrder:0,sortDirection:null,group:0,distinct:false,primaryKey:false,
+      value:'',valueFunction:'',expression:'',
+    }]}}}},
+  })))
+  const text = JSON.stringify([
+    {id:'foreign',type:'r-table',props:{dataViewKey:'OTHER@Orders@default'}},
+    {id:'missing',type:'r-table',props:{dataViewKey:'EXTRA@Orders@retired'}},
+    ...['oldTitle','oldStatus'].map(dataField => ({id:dataField,type:'r-text',
+      props:{dataViewKey:'EXTRA@Orders@default',dataMember:'currentRow',dataField}})),
+  ])
+  try {
+    const run = runPageDesignAiSession({editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'审查工单',
+      adapter:createAdapter(async () => {
+        scriptEditor(editor).project.writePageFile({fileName:'rule.json',text})
+        return 'completed'
+      }),saveDirtyFilesAfterRun:true,savePageFile:save})
+    for (const item of ['OTHER@Orders@default','EXTRA@Orders@retired','EXTRA@Orders@default 找不到视图输出字段 oldTitle','找不到视图输出字段 oldStatus']) {
+      await expect(run).rejects.toThrow(item)
+    }
+    expect(readScenarioConfig).toHaveBeenCalledExactlyOnceWith('EXTRA')
+    expect(save).not.toHaveBeenCalled()
+    expect(storage.files.get('demo/orders/rule.json')).toBe('[]')
+  } finally {dataSet.destroy();editor.dispose()}
+})

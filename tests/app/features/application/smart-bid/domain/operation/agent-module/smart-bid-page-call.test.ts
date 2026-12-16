@@ -1041,3 +1041,24 @@ it.each(ordinaryPublishedTools)('keeps the generated %s menu separate from a bus
  expect(preparePublishedSmartBidPageCall({...entry,query:{...scenario,projectId:'P'}}))
   .toMatchObject({scenarioInputs:{SPACE:{projectId:'P'}}})
 })
+
+it('rejects a changed Page13 handoff before resolving any request view',async()=>{
+ const pageId='smart-bid-authoring-page13'
+ const original={attemptRef:'ATTEMPT',requestKey:'REQUEST',requestDigest:'a'.repeat(64)}
+ const query={...route.query,...original}
+ const entry=preparePublishedSmartBidPageCall({...toolRoute(pageId,'原办理'),query})
+ if(!entry)throw Error('Missing recovery entry')
+ const runtime=new PageRuntime({pageId,mainScenarioId:'SPACE',scenarioIds:['SPACE'],scenarioInputs:entry.scenarioInputs,
+  loadScenario:async()=>DataSet.fromJson({scenarioId:'SPACE',tables:{}})})
+ try{
+  await runtime.load()
+  const host=entry.createHost(runtime)
+  const resolveView=vi.spyOn(runtime,'resolveView')
+  query.requestKey='OTHER'
+  for(const change of [{requestKey:'OTHER'},{attemptRef:'OTHER'},{requestDigest:'b'.repeat(64)},{projectId:'OTHER'}]){
+   await expect.soft(host.invoke('content.submission.readOriginal',{...original,...change},
+    new AbortController().signal)).rejects.toThrow('SMART_BID_ORIGINAL_REQUEST_SCOPE')
+  }
+  expect(resolveView).not.toHaveBeenCalled()
+ }finally{runtime.dispose()}
+})

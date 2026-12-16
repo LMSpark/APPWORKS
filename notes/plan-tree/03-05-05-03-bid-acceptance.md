@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+第 872 批（03-05-05-03-02，平台移交原办理）。[页 03 移交](../../docs/smart-bid/delivery/pages-scenarios.md#bid-page-03)后，[页 13 宿主](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L222)按入口快照逐项核试次、请求键和摘要，项目只取本次宿主绑定。[错配反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1045)验证修改入口对象后换键、换试次、换摘要及夹带另一项目均未解析视图。[按钮回归](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L162)仍按原请求查事件，查无登记保持未知。待平台方提供企业状态、分发版本及原故障移交记录，办理服务方提供个人查询授权、原次回执及防重结果，再独立重开核同一原次和跨实例未重发。
+
 第 871 批（03-05-05-03-01，入口与蓝图冻结）。[导航生成](../../src/platform-adapters/application-access/application-scope.ts#L86)会附主场景。页 14、16–19 原先把该菜单误判为缺业务项目的办理请求。[菜单识别](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L213)保留无查询入口，仅对原应用节点路径且唯一参数等于蓝图主场景的地址补认普通菜单。[两种入口](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L364)均经路由和发布夹具打开，[办理反例](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L1030)核错节点、错场景、空项目及夹带请求键，显式项目仍传入场景。待发布方和企业授权方交正式版本、个人入口清单及同次查询结果后逐节点重开核验。
 
 第 692 批（03-05-05-03-09）。第 684–691 批共 35 个差异文件，git diff --check 通过。候选 3eff03bcc 的全仓用例见第 691 批记录。构建后逐个解析 dist/dts-class-model/manifest.json 的相对文件路径，1870 条指向 1870 份不同 JSON，清单和所有分片与生成源逐字节一致。此项只证明本地发布文件完整，不证明线上 URL 可达或企业已启用。仅主工作树，构建后 Git 状态干净，未写服务数据。正式入口、七组合同、接收人独立签收和原渠道结果仍待对应服务及业务方，留在原项待验。

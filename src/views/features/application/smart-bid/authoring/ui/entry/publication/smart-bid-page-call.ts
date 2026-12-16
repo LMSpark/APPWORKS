@@ -121,7 +121,7 @@ function preparePublishedSmartBidActionCall(route:ContentAuthoringRoute){
     if(projectId===undefined||!submit)throw Error('SMART_BID_PAGE_ACTION_PROJECT_REQUIRED')
     if(findings&&(name==='bid.tasks.readFindingRegistration'||name==='bid.tasks.readRecheckResult'))
      return findings.invoke(name,input,signal)
-    if(name==='content.submission.readOriginal'&&submission)return submission.invoke(name,input,signal)
+    if(name==='content.submission.readOriginal'&&submission)return submission.invoke(name,originalRequestInput(input,actionQuery),signal)
     // 宿主可跨重载复用，回执只能由发起本次命令的页面代次消费。
     const current=capturePageRuntimeCall(runtime,signal)
     const assertCurrent=()=>{
@@ -216,4 +216,13 @@ function isOrdinaryMenu(route:ContentAuthoringRoute,entry:Readonly<{nodeId:strin
  if(keys.length!==1||keys[0]!=='scenarioId'||route.query['scenarioId']!==entry.scenarioId||!identity(entry.nodeId))return false
  const path=buildConfigPageNavigationPath(entry.nodeId)
  return route.path===buildApplicationPath({projectId:applicationId},path)
+}
+
+/** 平台移交的原办理只按本次入口定位，项目由宿主提供，查询权限仍由原视图核定。 */
+function originalRequestInput(input:unknown,query:ContentAuthoringRoute['query']){
+ const fields=['attemptRef','requestKey','requestDigest']
+ if(!isRecord(input)||Object.keys(input).length!==fields.length||
+  !fields.every(field=>Object.hasOwn(input,field)&&identity(input[field])&&input[field]===query[field]))
+  throw Error('SMART_BID_ORIGINAL_REQUEST_SCOPE')
+ return input
 }

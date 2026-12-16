@@ -37,3 +37,28 @@ it.each(['hidden-policy', 'empty-edit', 'hidden-rules', 'invalid-range'])('isola
     Table: [{Fields: [{Name: 'rowid'}, {Name: editsConfig ? 'ent_config' : 'loginPolicy'}]}],
   })
 })
+
+it.each([
+  {before: '{}', concurrent: null, conflict: true},
+  {before: '{}', concurrent: '', conflict: true},
+  {before: null, concurrent: '', conflict: true},
+  {before: '', concurrent: '{}', conflict: true},
+  {before: null, concurrent: null, conflict: false},
+  {before: '', concurrent: '', conflict: false},
+  {before: '{}', concurrent: '{ }', conflict: false},
+])('checks the enterprise configuration before saving ($before to $concurrent)', async ({before, concurrent, conflict}) => {
+  const {row, backend} = await mountEnterpriseWorkspace()
+  const records = backend.records['Base_Enterprise_Info']
+  const target = records?.find(item => item['rowid'] === 'E-SECOND')
+  if (!target) throw Error('缺少原企业记录')
+  target['ent_config'] = before
+  await row.findAll('button').find(button => button.text() === '配置')?.trigger('click')
+  await flushPromises()
+  await clickDialogAction('无需审核')
+  target['ent_config'] = concurrent
+  await clickDialogAction('保存配置')
+  expect(backend.saves).toHaveLength(conflict ? 0 : 1)
+  expect(target['ent_config']).toBe(conflict ? concurrent : '{"user_audit":false}')
+  expect(records?.find(item => item['rowid'] === 'E-FIRST')?.['ent_config']).toBe('{}')
+  if (conflict) expect(document.body.textContent).toContain('原企业配置已在其他操作中更新')
+})

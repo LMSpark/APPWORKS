@@ -60,7 +60,9 @@ function changedConfigFields(view: DataView, enterpriseId: string): ConfigField[
 function configValueMatch(field: ConfigField, value: unknown): ConfigValueMatch {
   if (field !== 'ent_config') return actual => Object.is(actual, value)
   DataFieldMember.root(value)
-  return actual => DataFieldMember.equivalent(value, actual)
+  // 编辑成员时可从空值起步，保存核对必须保留服务返回的空值形态。
+  if (value === null || value === undefined || value === '') return actual => Object.is(value, actual)
+  return actual => typeof actual === 'string' && actual !== '' && DataFieldMember.equivalent(value, actual)
 }
 
 /** 捕获本次实际修改的字段，兼容已暂存后继续保存的原行。 */

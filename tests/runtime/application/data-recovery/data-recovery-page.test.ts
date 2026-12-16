@@ -89,7 +89,7 @@ async function bindRecoveryRows(view: DataView, rows: readonly DataRow[], option
 async function recoverySessionFixture(
   confirm: (message:string)=>Promise<boolean> = async () => true,
   rejectTargetSave = false,
-  recoveredScope: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>>> = {},
+  recoveredScope: Readonly<Partial<Record<'sys_id' | 'db_id' | 'table_id', string>> & {data_id?: string | number}> = {},
 ) {
   const models = {
     Base_AppSystemList: ['rowid'],
@@ -725,5 +725,53 @@ it('keeps confirmed recovery diagnostics in the original scope after a database 
     fixture.database.setCurrentRowById('DB-ROW-2')
     expect(fixture.session.notice).toBe('')
     expect(fixture.session.message).toBe('')
+  } finally {fixture.dataSet.destroy()}
+})
+
+it.each(['restore', 'undo'] as const)('rejects padded database selection before %s confirmation', async action => {
+  const fixture = await recoverySessionFixture()
+  try {
+    fixture.database.currentRow!['conid'] = ' DB-1'
+    const view = action === 'restore' ? fixture.source : fixture.target
+    await fixture.session[action](view.rows[0]!)
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.confirmation).not.toHaveBeenCalled()
+    expect(fixture.session.canRestore(fixture.source.rows[0])).toBe(false)
+    expect(fixture.session.canUndo(fixture.target.rows[0])).toBe(false)
+  } finally {fixture.dataSet.destroy()}
+})
+
+it.each(['DATA-2 ', Number.NaN, Number.POSITIVE_INFINITY])('rejects invalid original data identity %s for undo', async value => {
+  const fixture = await recoverySessionFixture()
+  try {
+    const row = fixture.target.rows[0]!
+    row['data_id'] = value
+    await fixture.session.undo(row)
+    expect(fixture.owner.writes).not.toHaveBeenCalled()
+    expect(fixture.confirmation).not.toHaveBeenCalled()
+    expect(fixture.session.canUndo(row)).toBe(false)
+  } finally {fixture.dataSet.destroy()}
+})
+
+it.each([{db_id: 'DB-1 '}, {table_id: ' T-1'}, {sys_id: 'APP-1 '}, {data_id: ' DATA-2'}, {data_id: Infinity}])(
+  'blocks invalid keys supplied directly by the recovery query %j', async fields => {
+    const fixture = await recoverySessionFixture(undefined, false, fields)
+    try {
+      const row = fixture.target.rows[0]!
+      expect(row).toMatchObject(fields)
+      await fixture.session.undo(row)
+      expect(fixture.owner.writes).not.toHaveBeenCalled()
+      expect(fixture.confirmation).not.toHaveBeenCalled()
+      expect(fixture.session.canUndo(row)).toBe(false)
+    } finally {fixture.dataSet.destroy()}
+  },
+)
+
+it('keeps numeric zero as a valid recovery data identity', async () => {
+  const fixture = await recoverySessionFixture(undefined, false, {data_id: 0})
+  try {
+    await fixture.session.undo(fixture.target.rows[0]!)
+    expect(fixture.owner.writes).toHaveBeenCalledOnce()
+    expect(fixture.session.notice).toBe('撤销恢复登记已确认')
   } finally {fixture.dataSet.destroy()}
 })

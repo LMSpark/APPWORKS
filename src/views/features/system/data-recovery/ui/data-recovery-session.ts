@@ -51,13 +51,15 @@ export type DataRecoverySessionInput = Readonly<{
   isCurrentTable: (tableId: string) => boolean
 }>
 
-function text(row: DataRow | null | undefined, field: string): string {
-  const raw = row?.[field]
-  return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : ''
+function validIdentity(raw: unknown): raw is string | number {
+  if (typeof raw === 'number') return Number.isFinite(raw)
+  return typeof raw === 'string' && raw.length > 0 && raw.trim() === raw
 }
 
 function visibleKey(view: DataView, row: DataRow, field: string): string {
-  return view.fieldAccess(row, field).read === 'visible' ? text(row, field) : ''
+  if (view.fieldAccess(row, field).read !== 'visible') return ''
+  const raw = row[field]
+  return validIdentity(raw) ? String(raw) : ''
 }
 
 /** 数据恢复提交会话：记录变更仍只由绑定的恢复记录DataView暂存、提交和核验。 */
@@ -100,6 +102,7 @@ export class DataRecoverySession {
 
   public restoreBlocker(row: DataRow | null | undefined): string {
     if (!row || this.dataIdentity(row) === undefined) return '正式查询未返回可读取的唯一来源主键'
+    if (!this.readSelection()) return '恢复缺少当前应用、数据库或数据表身份'
     const {target} = this.input
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
@@ -110,7 +113,7 @@ export class DataRecoverySession {
 
   public undoBlocker(row: DataRow | null | undefined): string {
     const {target} = this.input
-    if (!row || !target.rows.includes(row) || target.getPkKey(row) === undefined) return '恢复记录身份已失效'
+    if (!row || !target.rows.includes(row) || !validIdentity(target.getPkKey(row))) return '恢复记录身份已失效'
     const pending = this.pendingTargetBlocker()
     if (pending) return pending
     if (!visibleKey(target, row, 'data_id')) return '无法确认恢复记录对应的原数据'
@@ -260,7 +263,7 @@ export class DataRecoverySession {
     if (!source.requiresExplicitIdentitySubmission || source.effectivePkFields.length !== 1 || !field
       || !source.rows.includes(row) || source.fieldAccess(row, field).read !== 'visible') return undefined
     const id = source.getPkKey(row)
-    if (id === undefined || id === '') return undefined
+    if (!validIdentity(id)) return undefined
     return {field, id}
   }
 

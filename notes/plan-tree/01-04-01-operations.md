@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-16 第 761 批（01-04-01-01）。[恢复与撤销](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L54)要求范围和业务键非空、文本无首尾空白、数值有限，拒绝裁剪后匹配。恢复按钮也先核当前应用、数据库及表。[原行变化](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L731)及[模拟查询直接返回异常键](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L757)时禁用对应操作，不确认、不派发。数字零仍能撤销一次。登记确认与原用户重开业务对象分开验，本批未验证实服结果。
+
 2026-12-15 第 559 批（01-04-01-03，本地）。[授权列表刷新期间](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-list-refresh.ts#L10)暂停该视图旧行办理，失败后保留提示，原列表重新取得有效查询结果后按当前行权限恢复。[取消和审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)模拟首次刷新失败、再次读取成功，各只写一次。实服跨会话结果待验。
 
 2026-12-15 第 558 批（01-04-01-03，本地）。[列表刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L226)按原申请或审核结论独立报告读取失败，关闭窗口不推断提交结果，刷新不重发操作。[模拟取消与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)确认各写一次，现行失败提示仅保留保存确认，关系状态另查。列表刷新不证明双方原键回读，仍需实服取证。
@@ -44,7 +46,7 @@
 
 2026-12-15 第 550 批（01-04-01-01，本地）。[恢复页行操作](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L255)用真实表格和按钮提交 APP / DB1 / T2 下的 DEL。模拟回执丢失时，原系统页实例仍在，主动切换所用的全池检查和单页关闭均拒绝，恢复按钮禁用。点击核验只查原登记视图及原批次，业务写入共一次，[确认后可关闭](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L288)。路由由实例池快照提供。本例不证明身份撤销后可保留旧页面，也未验证跨版本重建或实服恢复。
 
-2026-12-15 第 549 批（01-04-01-01，本地）。[原恢复批次](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L335)丢回执时保留登记或撤销操作，按原批次核验，明确拒绝仍按失败处理。[结果提示](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L77)仅在原应用、数据库和表展示详情。[同表换应用](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L695)后仅提示原范围待核，再次尝试不重发，确认不刷新新列表。[切库](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L718)后隐藏旧确认及回读错误。当前证据来自存活的原 DataSet 与模拟执行方，冷重开和跨发布版本仍须按原请求向正式执行方核终态及真实业务结果。
+2026-12-15 第 549 批（01-04-01-01，本地）。[原恢复批次](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L335)丢回执时保留登记或撤销操作，按原批次核验，明确拒绝仍按失败处理。[结果提示](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L79)仅在原应用、数据库和表展示详情。[同表换应用](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L695)后仅提示原范围待核，再次尝试不重发，确认不刷新新列表。[切库](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L718)后隐藏旧确认及回读错误。当前证据来自存活的原 DataSet 与模拟执行方，冷重开和跨发布版本仍须按原请求向正式执行方核终态及真实业务结果。
 
 2026-12-13 第六十二批（01-04-01-01，1 批）恢复与撤销从本地暂存到首次派发复核原业务行和原选择。改指、换应用均零写入，清理本次草稿，原批次核验仍不重发。[首次派发用例](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L640)覆盖原数据改指、草稿被替换和应用切换，恢复与撤销共六例。
 

@@ -39,7 +39,7 @@ export function comparePageAiPublication(manifest: PageToolPublicationManifest, 
     const file = manifest.files.find(entry => entry.fileName === item.fileName)
     if (!file) return []
     const changed = file.sha256 !== item.decidedHash
-    const label = {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'}[item.decision]
+    const label = decisionLabel(item)
     const result = changed ? '发布正文与决定稿不同'
       : item.decision === 'accept' ? '发布正文与采纳候选一致' : '发布正文与决定稿一致'
     const match = changed && file.sha256 === item.beforeHash ? ' · 发布正文与生成前原稿一致'
@@ -64,14 +64,24 @@ export async function digestPageAiDecision(input: DecisionSource, previous?: Pro
   const current = await digestDecision(input)
   if (current.decision !== 'reject' || current.beforeHash !== current.decidedHash) return current
   const prior = await previous
-  const retained = prior?.decision === 'reject' ? prior.retained : prior
+  const retained = prior?.decision === 'reject' && !keptManualDraft(prior) ? prior.retained : prior
   if (retained?.fileName !== current.fileName || retained.decidedHash !== current.beforeHash) return current
   return Object.freeze({...current, retained})
 }
 
 function retainedSource(item: DecisionDigest, publishedHash: string): string {
   const prior = item.retained
-  if (prior?.decidedHash !== publishedHash || prior.decision === 'reject') return ''
-  const label = prior.decision === 'accept' ? '采纳候选' : '人工修改'
+  if (prior?.decidedHash !== publishedHash) return ''
+  const label = decisionLabel(prior)
   return ` · 保留稿来源 ${prior.requestId} · ${label} · ${prior.sourceText} · SHA-256 需求及来源 ${prior.requestHash}，候选 ${prior.candidateHash}，决定稿 ${prior.decidedHash}`
+}
+
+/** 拒绝时仅与生成前原稿及候选都不同的正文可作为独立人工稿追溯。 */
+function keptManualDraft(item: DecisionRecord): boolean {
+  return item.decision === 'reject' && item.decidedHash !== item.beforeHash && item.decidedHash !== item.candidateHash
+}
+
+function decisionLabel(item: DecisionRecord): string {
+  if (keptManualDraft(item)) return '拒绝候选，保留人工稿'
+  return {accept:'采纳候选', modified:'人工修改', reject:'拒绝候选'}[item.decision]
 }

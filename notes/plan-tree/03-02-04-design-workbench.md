@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-第七百九十二批（03-02-04-01）。[生成时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L280)用同一次解析结果记录应用、页面工具、主场景与附加场景，随节点路径、材料及需求进入[人工审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)和决定摘要。声明范围不授予数据权限。[只声明附加场景](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L430)时主场景明确未声明，[工单脚本](../../tests/app/dev/page-publication-ai-review.ts#L336)同时声明两类场景时分别核名。当前证据限本地工作台，正式交付另验。
+第七百九十二批（03-02-04-01）。[生成时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L280)用同一次解析结果记录应用、页面工具、主场景与附加场景，随节点路径、材料及需求进入[人工审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)和决定摘要。声明范围不授予数据权限。[只声明附加场景](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L430)时主场景明确未声明，[工单脚本](../../tests/app/dev/page-publication-ai-review.ts#L340)同时声明两类场景时分别核名。当前证据限本地工作台，正式交付另验。
 
 2026-12-16 第 603 批（03-02-04-03，本地）。[发布工作台关闭后](../../tests/app/dev/page-publication-ai-review.ts#L245)，由[运行入口](../../src/platform-adapters/application-access/lowcode-navigation.ts#L82)重新解析同一节点保存的指针、清单及三文件，核实脚本版本和正文。[八组审查场景](../../tests/app/dev/page-publication-ai-review.ts#L146)保留接受、修改、拒绝的原判定。人工稿与已拒绝候选相同仍不得标为接受。原版本脚本被替换时不交付文件，节点切换指针后旧证明复核失效。本地模拟决定、会话、授权、服务和版本存储，未证明真实企业启用、组件执行或跨会话正式采纳记录。
 

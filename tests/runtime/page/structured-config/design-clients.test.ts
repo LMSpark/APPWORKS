@@ -306,7 +306,7 @@ describe('staged design storage confirmation', () => {
   })
 })
 
-it.each(['stable','before-second','after-first'])('rechecks both named views during definition recovery (%s)', async mode => {
+it.each(['stable','before-second','after-first','reread-first','partial-first'])('rechecks both named views during definition recovery (%s)', async mode => {
   const {dataSet, view, persist, scope} = await open()
   const detail = view.createQueryView('detail')
   detail.queryContext = {...view.queryContext}
@@ -328,18 +328,20 @@ it.each(['stable','before-second','after-first'])('rechecks both named views dur
   const request = vi.spyOn(detail, 'loadFromServer').mockImplementationOnce(async options => {
     const result = await secondRead(options)
     if (mode === 'after-first') scope('B')
+    if (mode === 'reread-first') await view.refresh()
     return result
   })
+  if (mode === 'partial-first') vi.spyOn(view,'nextPageAvailable','get').mockReturnValue(true)
   const recovery = verifyDataSpaceDefinitionCapture(dataSet, batch, true)
   if (mode === 'stable') {
     await expect(recovery).resolves.toBe('accepted-current')
     expect(batch.verified).toBe(true)
   } else {
-    await expect(recovery).rejects.toThrow('查询上下文已变化')
+    await expect(recovery).rejects.toThrow(mode === 'reread-first' ? 'DATA_VIEW_READ_RESULT' : mode === 'partial-first' ? '回读不完整' : '查询上下文已变化')
     expect(batch).toMatchObject({receiptInvalid: true, verified: false})
     expect(batch.resolution).toBeUndefined()
   }
-  expect(request).toHaveBeenCalledTimes(mode === 'before-second' ? 0 : 1)
+  expect(request).toHaveBeenCalledTimes(mode === 'before-second' || mode === 'partial-first' ? 0 : 1)
   expect(persist).not.toHaveBeenCalled()
 })
 

@@ -203,6 +203,7 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
       for (const [view, ids] of byView) view.discardPendingChanges([...ids])
       // 任一视图切域都使联合回读失效，包括已经读完和尚未发起查询的视图。
       assertOriginalViews()
+      const reads: Array<() => void> = []
       for (const [view] of byView) {
         if (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
@@ -210,10 +211,18 @@ export async function verifyDataSpaceDefinitionCapture(dataSet: DataSet, batch: 
         const result = await view.loadFromServer({...(view.filterExpression ? {filter: view.filterExpression} : {}), allPages: true, maxRows: 50000})
         if (!result.success) throw new Error(result.message ?? '读取当前正式结果失败；定义核验状态仍保留')
         assertOriginalViews()
+        // 文件按完整快照投影，可能包含多个定义或删除后为空。数据库仍须服务端报告总数。
+        const complete = view.dataTable?.resourceType === 'file'
+          ? view.nextPageAvailable !== true && view.total === view.rows.length
+          : view.isCompleteResult()
+        if (!complete) throw new Error('定义视图回读不完整，不能采用当前结果')
+        reads.push(view.captureReadResult())
         if (guard.edited.size || view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()) {
           throw new Error('读取当前正式结果期间出现新草稿；已保留修改，请重新明确选择采用当前结果')
         }
       }
+      // 同条件重查也会替换先前结果，确认整批前逐一核对原查询。
+      for (const assertCurrent of reads) assertCurrent()
     } finally {guard.dispose()}
     batch.acceptedCurrent = true
     batch.discarded = true

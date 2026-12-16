@@ -78,6 +78,14 @@ describe('complete formal model schema and view output', () => {
     .toThrow('RUNTIME_DATA_SET_PLAN_SOURCE')
   }
   expect(configureViews).not.toHaveBeenCalled()
+  for (const patch of [{resourceId:'other_orders'}, {resourceType:'third-party-api'}] as const) {
+   let candidate:DataSet|undefined
+   expect(()=>assembler.assembleRuntimePlan({plan,space,models:[model],configureViews(dataSet){
+    candidate=dataSet
+    Object.assign(dataSet.getTable('QueryOrders')!,patch)
+   }})).toThrow(/SOURCE|RESOURCE/)
+   expect(candidate?.destroyed).toBe(true)
+  }
   const alias = assembler.assembleRuntimePlan({plan, space, models: [{...model, sourceType: '表'}]}).dataSet
   try {
    expect(alias.getTable('QueryOrders')).toMatchObject({resourceType: 'database-table', resourceId: 'physical_orders'})

@@ -360,7 +360,7 @@ export class LowcodeDataSpaceAssembler {
    const dataSet = DataSet.fromJson(compiled.metadata)
    try {
      dataSet.setSharedHttpClient(this.http)
-     input.configureViews?.(dataSet)
+     if (input.configureViews) configureRuntimeViews(dataSet, input.configureViews)
      for (const model of input.models) {
        const table = dataSet.getTable(model.metaName)
        if (!table) continue
@@ -372,5 +372,17 @@ export class LowcodeDataSpaceAssembler {
      dataSet.destroy()
      throw error
    }
+ }
+}
+
+/** 入口可补充命名视图，不能替换已按正式计划解析的表或资源。 */
+function configureRuntimeViews(dataSet: DataSet, configure: (dataSet: DataSet) => void): void {
+ const tables = Object.entries(dataSet.tables).map(([name, table]) => ({
+  name, table, resourceId: table.resourceId, resourceType: table.resourceType,
+ }))
+ configure(dataSet)
+ if (Object.keys(dataSet.tables).length !== tables.length || tables.some(({name, table, resourceId, resourceType}) =>
+  dataSet.getTable(name) !== table || table.resourceId !== resourceId || table.resourceType !== resourceType)) {
+  throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE: 配置视图时改变了正式计划的表或资源身份')
  }
 }

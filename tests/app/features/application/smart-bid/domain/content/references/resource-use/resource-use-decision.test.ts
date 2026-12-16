@@ -157,3 +157,41 @@ it('checks expiry against the source calendar and the same instant across time z
    .toThrow('RESOURCE_USE_DECISION_TIME')
  }
 })
+
+it.each(['revoke','purpose','fields','expiry','release','units','unchanged'])('资料使用前复核原决定与调配 %s',async mode=>{
+ const request={sourceEnterpriseId:'S',recipientEnterpriseId:'R',projectId:'P',applicationRef:'A',
+  resourceVersionId:'V',decisionChainId:'C',requestKey:'Q',decisionRef:'D',expectedVersion:null,intent:'ALLOW' as const}
+ const use={purposeId:'BID',recipientId:'U',fieldIds:['TITLE'],expiresAt:'2027-01-01T00:00:00Z'}
+ const assertCurrent=()=>{}
+ const source={...request,decisionEnterpriseId:'S',decisionMakerId:'M',authorityRef:'AUTH',
+  effectiveAt:'2026-11-01T00:00:00Z',knownAt:'2026-11-02T00:00:00Z',uses:[use],assertCurrent}
+ const version={...await prepareResourceUseDecision(request,source),versionId:'V1'}
+ const evidence={versions:[version],assertCurrent}
+ const input={...request,...use,useAt:source.knownAt,knownAt:source.knownAt}
+ const decision={enterpriseId:'R',projectId:'P',resourceVersionId:'V',allocationRef:'ALLOC',intent:'ASSIGN' as const,
+  start:source.effectiveAt,end:use.expiresAt,effectiveAt:source.effectiveAt,knownAt:source.knownAt,units:1,assertCurrent}
+ const allocation={start:source.knownAt,end:use.expiresAt,units:1,decision,assertCurrent}
+ const result=checkApplicableResourceUse(input,evidence,allocation)
+ expect(result.allowed).toBe(true)
+ if(mode==='revoke'){
+  const revoke={...request,expectedVersion:'V1',intent:'REVOKE' as const,requestKey:'Q2',decisionRef:'D2'}
+  evidence.versions.push({...await prepareResourceUseDecision(revoke,{...source,...revoke}),versionId:'V2'})
+ }
+ if(mode==='purpose')input.purposeId='AI'
+ if(mode==='fields')input.fieldIds.push('PRIVATE')
+ if(mode==='expiry')input.useAt=use.expiresAt
+ if(mode==='release')Reflect.set(decision,'intent','RELEASE')
+ if(mode==='units')allocation.units=2
+ if(mode==='unchanged'){
+  expect(result.assertCurrent).not.toThrow()
+  const free={unrestricted:true as const,assertCurrent}
+  const prior=checkApplicableResourceUse(input,evidence,free)
+  expect(prior.allowed).toBe(true)
+  Reflect.set(free,'unrestricted',false)
+  expect(prior.assertCurrent).toThrow('RESOURCE_USE_ALLOCATION_SCOPE')
+ }
+ else{
+  expect.soft(result.assertCurrent).toThrow(/RESOURCE_USE_/)
+  expect(checkApplicableResourceUse(input,evidence,allocation).allowed).toBe(false)
+ }
+})

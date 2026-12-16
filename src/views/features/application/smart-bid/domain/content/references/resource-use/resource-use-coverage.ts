@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-coverage
  * 职责：第17项按当时用途和字段核原资料决定链。
  */
+import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import {buildResourceUseRecord,parseResourceUseTime as time,type prepareResourceUseDecision} from './resource-use-decision'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
@@ -16,8 +17,21 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
  versions:ReadonlyArray<Readonly<{versionId:string;record:Decision;assertCurrent:()=>void}>>
  assertCurrent:()=>void
 }>){
+ source.assertCurrent()
  const versions=[...source.versions]
- const assertCurrent=()=>{source.assertCurrent();for(const version of versions)version.assertCurrent()}
+ // 使用结论只覆盖原字段、用途和时点，追加撤销或替换决定后须重新核定。
+ const capture=()=>{
+  for(const version of versions)version.assertCurrent()
+  if(source.versions.length!==versions.length||versions.some((entry,index)=>source.versions[index]!==entry))
+   throw Error('RESOURCE_USE_VERSION_CHAIN')
+  return canonicalSnapshotValue([scopeFields.map(field=>input[field]),input.purposeId,input.recipientId,
+   input.fieldIds,input.useAt,input.knownAt,versions.map(({versionId,record})=>[versionId,record])])
+ }
+ const originalScope=capture()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  if(capture()!==originalScope)throw Error('RESOURCE_USE_COVERAGE_SCOPE')
+ }
  assertCurrent()
  const {purposeId,recipientId,fieldIds}=input
  const seen=new Set<string>(),requested=new Set(fieldIds)
@@ -66,13 +80,28 @@ export function checkApplicableResourceUse(input:Parameters<typeof checkRegister
   unrestricted:true;assertCurrent:()=>void
  }>){
  const coverage=checkRegisteredResourceUse(input,source)
- allocation.assertCurrent()
- if(allocation.unrestricted===true)return Object.freeze({...coverage,allocationRef:null,
-  assertCurrent:()=>{coverage.assertCurrent();allocation.assertCurrent()}})
+ const unrestricted=allocation.unrestricted
+ const assertRequirement=()=>{
+  coverage.assertCurrent();allocation.assertCurrent()
+  if(allocation.unrestricted!==unrestricted)throw Error('RESOURCE_USE_ALLOCATION_SCOPE')
+ }
+ assertRequirement()
+ if(allocation.unrestricted===true)return Object.freeze({...coverage,allocationRef:null,assertCurrent:assertRequirement})
  const {decision,units}=allocation
  const start=time(allocation.start),end=time(allocation.end)
  if(start>=end||!Number.isSafeInteger(units)||units<1)throw Error('RESOURCE_USE_ALLOCATION_SCOPE')
- const assertCurrent=()=>{coverage.assertCurrent();allocation.assertCurrent();decision?.assertCurrent()}
+ const captureAllocation=()=>{
+  decision?.assertCurrent()
+  if(allocation.decision!==decision)throw Error('RESOURCE_USE_ALLOCATION_SCOPE')
+  return canonicalSnapshotValue([allocation.start,allocation.end,allocation.units,decision?
+   [decision.enterpriseId,decision.projectId,decision.resourceVersionId,decision.allocationRef,decision.intent,
+    decision.start,decision.end,decision.effectiveAt,decision.knownAt,decision.units]:null])
+ }
+ const originalAllocation=captureAllocation()
+ const assertCurrent=()=>{
+  assertRequirement()
+  if(captureAllocation()!==originalAllocation)throw Error('RESOURCE_USE_ALLOCATION_SCOPE')
+ }
  assertCurrent()
  if(decision&&(decision.enterpriseId!==input.recipientEnterpriseId||decision.projectId!==input.projectId||
   decision.resourceVersionId!==input.resourceVersionId||!identity(decision.allocationRef)||

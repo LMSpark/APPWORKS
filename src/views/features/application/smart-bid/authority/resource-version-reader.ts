@@ -50,15 +50,16 @@ async function readHistory(host:Parameters<typeof readOriginalRegistrationView>[
  }
  assertScope()
  if(!view.isCompleteResult())throw Error('BID_RESOURCE_HISTORY_INCOMPLETE')
- const assertResult=view.captureReadResult(),knownVersions=new Set<string>()
+ const assertResult=view.captureReadResult(),knownVersions=new Set<string>(),knownIds=new Set<string>()
  const entries=new Map<string|number,Readonly<{row:DataRow;version:string;id:string;typeVersion:string}>>()
  const proofs=view.rows.map(row=>{
   const proof=view.captureReadRow(row,historyFields)
   const {id,version,typeVersion,createdAt}=row
   const rowKey=view.getPkKey(row)
   if(row['resourceId']!==resourceId||!identity(id)||!identity(version)||!identity(typeVersion)||!identity(createdAt)||
-   !(identity(rowKey)||(typeof rowKey==='number'&&Number.isSafeInteger(rowKey)))||knownVersions.has(version)||entries.has(rowKey))throw Error(error)
+   !(identity(rowKey)||(typeof rowKey==='number'&&Number.isSafeInteger(rowKey)))||knownVersions.has(version)||knownIds.has(id)||entries.has(rowKey))throw Error(error)
   knownVersions.add(version)
+  knownIds.add(id)
   entries.set(rowKey,Object.freeze({row,version,id,typeVersion}))
   return proof
  })

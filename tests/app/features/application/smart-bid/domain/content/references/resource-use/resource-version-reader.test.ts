@@ -158,3 +158,31 @@ it.each(['another-refresh','same-action','filtered','restricted','cached','loade
    expect(save).not.toHaveBeenCalled()
   }finally{release();await original;dataSet.destroy()}
  })
+
+it.each(['duplicate-id','duplicate-version','distinct'])('页05 独立表主键下核对版本编号和业务身份 %s',async mode=>{
+ const views=authorityScenarioViews({AuthorityGrant:'id',ResourceVersion:'rowid',ResourceUseDecision:'id'})
+ const columns=['rowid','id','resourceId','version','typeVersion','createdAt'].map(name=>({name,isPrimaryKey:name==='rowid'}))
+ const ds=DataSet.fromJson({scenarioId:'S',tables:{ResourceVersion:{
+  modelBinding:{modelName:'ResourceVersion',modelId:'M'},columns,views:{default:{},...views.ResourceVersion},
+ }}})
+ try{
+  const view=ds.getView('ResourceVersion','versionHistory')!
+  const table=new DataSpaceQueryTable({scenarioId:'S',metaName:'ResourceVersion'})
+  const row={rowid:'K1',id:'FIRST',resourceId:'RESOURCE',version:'V1',typeVersion:'LICENSE',createdAt:'2026-11-27T08:00:00Z',
+   lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}
+  const rows=[row,{...row,rowid:'K2',id:mode==='duplicate-id'?row.id:'SECOND',version:mode==='duplicate-version'?row.version:'V2'}]
+  const executeQuery=vi.fn(async()=>new DataSpaceQueryContext({identity:table.identity,scope:'history',readScope:()=> 'history',
+   snapshot:table.applyResult({Result:{primaryKeyField:'rowid',data:{Count:2,Items:rows}}})}))
+  const save=vi.fn(async()=>{throw Error('UNEXPECTED_HISTORY_WRITE')})
+  view.bindQueryExecutor({executeQuery,save})
+  const runtime={resolveView:(key:string)=>key==='S@ResourceVersion@versionHistory'?view:undefined,generation:1,isLoaded:true,destroyed:false}
+  const host=createBidResourceVersionHost(runtime,{scenarioId:'S',resourceId:'RESOURCE',assertCurrent:()=>{}})
+  for(const input of [{},{useLoadedResult:true}]){
+   const result=host.invoke('bid.resources.readHistory',input,new AbortController().signal)
+   if(mode==='distinct')await expect(result).resolves.toMatchObject({count:2})
+   else await expect(result).rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
+  }
+  expect(executeQuery).toHaveBeenCalledOnce()
+  expect(save).not.toHaveBeenCalled()
+ }finally{ds.destroy()}
+})

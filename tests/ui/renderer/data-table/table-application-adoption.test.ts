@@ -16,8 +16,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const work = {app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key: 'ticketId'}
-const bid = {app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
+const work = {session: 'A', hideInternal: true, app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key: 'ticketId'}
+const bid = {session: 'A', hideInternal: false, app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
 
 /** 两套宿主登记使用同一组件构建，版本号用来模拟独立采用和不兼容重开。 */
 async function openPage(consumer: typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}, installed: string, requiredComponentVersion: string) {
@@ -37,8 +37,8 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
   const http = new ConsumerBackend()
   http.primaryKeys[model] = key
   http.records[model] = ['K', 'N'].map(id => ({[key]: id, status: label + id, internal: `内部${  label}`}))
-  http.hiddenFields[model] = app === 'WORK' ? ['internal'] : []
-  const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: app, headers: {'X-AppId': app}})})
+  http.hiddenFields[model] = consumer.hideInternal ? ['internal'] : []
+  const api = new DataSpaceRuntimeApi({http, readScope: () => ({token: consumer.session, headers: {'X-AppId': app}})})
   const view = ds.getView(model, list)!
   const detail = ds.getView(model, 'detail')!
   for (const source of [view, detail]) source.bindQueryExecutor(api)
@@ -155,4 +155,38 @@ it.each(['toolbar', 'actions'])('renders only the compatible projected toolbar i
   expect(blocked.wrapper.text()).not.toContain('办理')
   const allowed = await open('1')
   expect(allowed.wrapper.text()).toContain('办理')
+})
+
+it('keeps query visibility and detail routing local across two applications in two sessions', async () => {
+  enableTable()
+  // 故意共用同一场景、模型、视图、行键与组件版本，按各自查询结果显示字段。
+  const scopes = [
+    {...work, label: '甲工单'},
+    {...work, app: bid.app, label: '甲标包', hideInternal: false},
+    {...work, session: 'B', label: '乙工单', hideInternal: false},
+    {...work, session: 'B', app: bid.app, label: '乙标包'},
+  ]
+  const pages = []
+  for (const scope of scopes) pages.push({...await openPage(scope, '1', '1'), scope})
+  for (const page of pages) {
+    const {scope, wrapper, detail, requests} = page
+    expect(wrapper.text()).toContain(`${scope.label}N`)
+    expect(wrapper.text().includes(`内部${scope.label}`)).toBe(!scope.hideInternal)
+    for (const other of scopes) {
+      if (other !== scope) expect(wrapper.text()).not.toContain(other.label)
+    }
+    await wrapper.findAll('tbody tr')[1]!.trigger('click')
+    await flushPromises()
+    expect(detail.rows.map(row => row['status'])).toEqual([`${scope.label}N`])
+    expect(requests.map(request => request.headers?.['X-AppId'])).toEqual([scope.app, scope.app])
+  }
+  const target = pages[1]!
+  target.http.hiddenFields[work.model] = ['internal']
+  await target.view.refresh()
+  await flushPromises()
+  expect(target.wrapper.text()).toContain('甲标包N')
+  expect(target.wrapper.text()).not.toContain('内部甲标包')
+  expect(pages[2]!.wrapper.text()).toContain('内部乙工单')
+  expect(pages.map(page => page.requests.length)).toEqual([2, 3, 2, 2])
+  for (const {scope, detail} of pages) expect(detail.rows.map(row => row['status'])).toEqual([`${scope.label}N`])
 })

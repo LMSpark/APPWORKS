@@ -342,6 +342,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       const pointer = parsePageToolPublicationVersions(savedVersions.get('orders-page-node') ?? '')
       const manifest = await parsePageToolPublicationManifest(designVersions.get(`homepage/homepage/orders-page/versions/publication-manifest.json/${pointer.manifest}`) ?? '')
       expect(review!.planningText).toContain(`节点调用 SHA-256 ${manifest.call?.navigationSha256}`)
+      expect(status()).toContain(`版本 ${savedVersions.get('orders-page-node')} · 主场景 scene · 调用场景 scene、extra · 节点调用 SHA-256 ${manifest.call?.navigationSha256} · 企业启用及运行消费待核验`)
       const originalRequest = await sha256(JSON.stringify([review!.description,review!.planningText,review!.sourceText]))
       expect(comparison?.includes(originalRequest)).toBe(!replacement)
       expect(comparison?.includes(source.sha256)).toBe(!replacement)

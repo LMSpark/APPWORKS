@@ -424,6 +424,7 @@ export function usePageDesign(state: DevState) {
       }
     }
     let comparisons: ReturnType<typeof comparePageAiPublication> = []
+    let handoff = '仅核原指针，未复核调用清单'
     const finishPublication = async (result: 'published' | 'verified' | 'unchanged') => {
       assertTarget()
       const readbackVersions = String(current.value('VersionId') ?? '').trim()
@@ -437,7 +438,7 @@ export function usePageDesign(state: DevState) {
       try {state.refreshBlueprintTreeProjection()} catch (error) {
         state.addStatus(`发布已确认，蓝图树刷新失败：${String(error)}`, 'warning')
       }
-      state.addStatus(`${publicationOutcome[result]} · 应用 ${projectId} · 节点 ${nodeId} · 页面 ${pageId} · 版本 ${readbackVersions}`, 'success')
+      state.addStatus(`${publicationOutcome[result]} · 应用 ${projectId} · 节点 ${nodeId} · 页面 ${pageId} · 版本 ${readbackVersions} · ${handoff} · 企业启用及运行消费待核验`, 'success')
       if (comparisons.length) state.addStatus(comparisons.map(item => item.text).join('\n'), comparisons.some(item => item.changed) ? 'warning' : 'info')
       try {await reloadAndSyncNavigation()} catch (error) {
         state.addStatus(`发布已确认，运行菜单刷新失败：${String(error)}`, 'warning')
@@ -779,6 +780,9 @@ export function usePageDesign(state: DevState) {
           }),
         })
         : await createPageToolPublicationManifest({...manifestSource, pagedata: pagedataSources})
+      handoff = callProof
+        ? `主场景 ${callProof.mainScenarioId ?? '未指定'} · 调用场景 ${declaredScenarios.join('、') || '无'} · 节点调用 SHA-256 ${callProof.navigationSha256}`
+        : '清单缺少节点调用证明'
       const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
       assertTarget()
       const manifestView = state.getPagePublicationManifestDataView(pageId)

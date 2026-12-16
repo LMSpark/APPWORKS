@@ -490,6 +490,7 @@ async function load(): Promise<void> {
     const definitionTables = new Set(Object.values(opened.metadataDataSet.tables))
     try {
       assertBlueprintCurrent()
+      if (opened.targetId !== id) throw new Error('设计会话目标与目录选择不符')
       const scenarioId = opened.metadataDataSet.scenarioId
       if (!scenarioId) throw new Error('元数据空间缺少正式场景身份')
       const runtime = runtimeSession.acquire({pageId: '/features/data-platform/data-set-management/design/ui/data-set-design-page', scenarioIds: [LOWCODE_APPLICATION_CATALOG_FORM_KEY, scenarioId], targetId: id,
@@ -520,11 +521,13 @@ async function load(): Promise<void> {
     workbench.value = new DataSpaceWorkbench(opened.metadataDataSet, opened.targetId)
     loading.value = false; definitionLoading.value = true; changed()
     await nextTick()
+    assertBlueprintCurrent()
     try {await opened.loadGraphRelations()} catch (cause) {
       if (!active || generation !== ownGeneration) return
       error.value = readError(cause)
     }
     if (!active || generation !== ownGeneration) return
+    assertBlueprintCurrent()
     definitionLoading.value = false; changed()
     const layout = new DataSpaceLayoutEdit(opened)
     layoutEdit.value = layout
@@ -532,6 +535,7 @@ async function load(): Promise<void> {
       if (active && generation === ownGeneration) layoutError.value = readError(cause)
     }
     if (!active || generation !== ownGeneration) {layout.dispose(); return}
+    assertBlueprintCurrent()
     const metadataChanged = (tableName: string): void => {
       const table = opened.metadataDataSet.getTable(tableName)
       if (session.value === opened && table && definitionTables.has(table)) changed()
@@ -542,7 +546,10 @@ async function load(): Promise<void> {
   } catch (cause) {
     if (active && generation === ownGeneration) {
       error.value = readError(cause)
+      if (session.value && (isPending() || parameterOpen.value || runtimePlanState.value.status !== 'idle')) return
       runtimeSession.dispose()
+      layoutEdit.value?.dispose(); layoutEdit.value = undefined
+      navigationView.value = undefined; workbench.value = undefined
       session.value?.dispose(); session.value = null
       blueprintWorkspace?.dispose(); blueprintWorkspace = undefined
       if (blueprintDataSet && !blueprintDataSet.destroyed) blueprintDataSet.destroy()

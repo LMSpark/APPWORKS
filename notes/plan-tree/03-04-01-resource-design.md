@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L493)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。
+
 2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L214)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L970)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L268)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L374)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
 
 2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L204)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。

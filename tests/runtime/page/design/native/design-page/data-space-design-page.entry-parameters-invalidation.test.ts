@@ -1085,3 +1085,26 @@ it('rejects metadata returned after the original project scope expires', async (
     expect(writes(f)).toHaveLength(0)
   } finally {assertProject.mockReset()}
 })
+
+it.each(['wrong-target','graph','layout','pending'])('rejects a mismatched design session before accepting %s',async phase=>{
+  const f=fixture({missing:true})
+  const session=await f.open('A',{deferDefinition:true})
+  vi.mocked(openLowcodeDataSpaceDesignSession).mockResolvedValueOnce(session)
+  const expire=()=>assertProject.mockImplementation(()=>{throw Error('原设计项目已失效')})
+  const graph=vi.spyOn(session,'loadGraphRelations')
+  const layout=vi.spyOn(DataSpaceLayoutEdit.prototype,'initialize')
+  if(phase==='graph'||phase==='pending')graph.mockImplementationOnce(async()=>{
+    if(phase==='pending')vi.spyOn(session,'hasPendingFieldEdits').mockReturnValue(true)
+    expire()
+  })
+  if(phase==='layout')layout.mockImplementationOnce(async()=>{expire()})
+  try{
+    const {wrapper}=await page(phase==='wrong-target'?'?scenarioId=B':'?scenarioId=A')
+    await flushPromises()
+    expect(wrapper.text()).toContain(phase==='wrong-target'?'设计会话目标与目录选择不符':'原设计项目已失效')
+    expect(graph).toHaveBeenCalledTimes(phase==='wrong-target'?0:1)
+    expect(layout).toHaveBeenCalledTimes(phase==='layout'?1:0)
+    expect(session.metadataDataSet.destroyed).toBe(phase!=='pending')
+    expect(writes(f)).toHaveLength(0)
+  }finally{assertProject.mockReset()}
+})

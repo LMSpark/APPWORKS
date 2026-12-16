@@ -244,4 +244,25 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
       }finally{wrapper.unmount();tree.mockRestore();files.mockRestore()}
     },
   )
+
+  it.each(['1', '2'])('checks a fieldless filter against required version %s before publication', async version => {
+    configurePublicationSources('Dataset Plan')
+    const registry = Spark.createRegistry()
+    registry.register('r-filter', {}, {componentVersion: '1'})
+    const filter = {requiredComponentVersion: version, autoQuery: false}
+    const rule = JSON.stringify([{type: 'r-table', props: {filter}}])
+    const {page, state, save, wrapper} = await openPublication(rule, '', registry)
+    try {
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      if (version === '1') {
+        expect(status()).toContain('发布指针已一次切换并读回')
+        expect(save).toHaveBeenCalledTimes(1)
+      } else {
+        expect(status()).toContain('组件版本不匹配，无法发布 r-filter')
+        expect([designVersions.size, scenarioVersions.size, designWorking.size, save.mock.calls.length]).toEqual([0, 0, 0, 0])
+      }
+    } finally {wrapper.unmount()}
+  })
 }

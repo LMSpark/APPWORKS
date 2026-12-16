@@ -36,7 +36,7 @@ async function fixture(filter?: RFilterProps,remote=false) {
   await runtime.load()
   cleanups.push(() => runtime.dispose())
   const registry = Spark.createRegistry()
-  registry.register({type: 'r-filter', component: RendererFilter})
+  registry.register('r-filter', RendererFilter, {componentVersion: '1'})
   registry.register({type: 'r-text', component: FieldText})
   registry.register({type: 'r-field-scope', component: RendererFieldScope})
   const filterConfig = shallowRef(filter)
@@ -179,5 +179,23 @@ describe('container unified DataView filter', () => {
     await flushPromises()
     expect(wrapper.findComponent(RendererFilter).exists()).toBe(false)
     expect(view.rows).toHaveLength(2)
+  })
+
+  it.each(['1', '2'])('checks a fieldless filter against required version %s before allowing search', async version => {
+    const filter = {requiredComponentVersion: version, autoQuery: false}
+    const {wrapper, http, view} = await fixture(filter, true)
+    expect(http.reads).toHaveLength(1)
+    expect(view.rows.map(row => row['id'])).toEqual([1, 2])
+    if (version === '2') {
+      expect(wrapper.text()).toContain('组件版本不匹配')
+      expect(wrapper.findComponent(RendererFilter).exists()).toBe(false)
+      return
+    }
+    await applyName(wrapper, 'kept')
+    expect(http.reads).toHaveLength(1)
+    await wrapper.getComponent(RendererFilter).vm.search()
+    await flushPromises()
+    expect(http.reads).toHaveLength(2)
+    expect(view.rows.map(row => row['id'])).toEqual([2])
   })
 })

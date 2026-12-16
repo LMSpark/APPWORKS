@@ -644,7 +644,14 @@ it('opens the original requirement only for an exact chapter pin in the candidat
   const before=f.query.mock.calls.length
   await expect(candidate.readFixedRequirement({...pin,chapterId:'H'})).rejects.toThrow('CONTENT_CANDIDATE_REQUIREMENT_PIN')
   expect(f.query).toHaveBeenCalledTimes(before)
+  const pending=candidate.readFixedRequirement(pin)
+  pin.chapterId='H'
+  await expect.soft(pending).rejects.toThrow('CONTENT_CANDIDATE_REQUIREMENT_PIN')
+  pin.chapterId='C'
   const result=await candidate.readFixedRequirement(pin)
+  pin.version='R3'
+  expect.soft(result.assertCurrent).toThrow('CONTENT_CANDIDATE_REQUIREMENT_PIN')
+  pin.version='R2'
   expect(result.requirementDataViewKey).toBe('S@Requirement@selectedRequirement')
   expect(result.requiresRevisionMatchCheck).toBe(false)
   expect(result.requiresUseCheck).toBe(true)

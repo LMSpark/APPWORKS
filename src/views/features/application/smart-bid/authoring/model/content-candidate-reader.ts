@@ -500,11 +500,16 @@ export async function readCandidateContent(host:ContentRevisionReadHost,selectio
   return Object.freeze({effectiveHash,requiresUseCheck:true,assertCurrent:assertEffective})
  }
  const readFixedRequirement=async(pin:RevisionRequirementPin,assertConsumer?:()=>void):Promise<ContentCandidateRequirementBinding>=>{
-  const assertContext=()=>{assertCurrent();assertConsumer?.()}
+  const {chapterId,lineageId,version}=pin
+  const assertContext=()=>{
+   assertCurrent()
+   assertConsumer?.()
+   if(pin.chapterId!==chapterId||pin.lineageId!==lineageId||pin.version!==version)
+    throw Error('CONTENT_CANDIDATE_REQUIREMENT_PIN')
+  }
   assertContext()
   const baselineId=row['baselineId']
   if(typeof baselineId!=='string')throw Error('CONTENT_CANDIDATE_BASELINE_REQUIRED')
-  const {chapterId,lineageId,version}=pin
   const matched=Array.isArray(requirementPins)&&requirementPins.some((item:unknown)=>{
    const originalPin=snapshotReferenceFields(item,['chapterId','lineageId','version'],'CONTENT_CANDIDATE_REQUIREMENT_PIN')
    return originalPin['chapterId']===chapterId&&originalPin['lineageId']===lineageId&&originalPin['version']===version

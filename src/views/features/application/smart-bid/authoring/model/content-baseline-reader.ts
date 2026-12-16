@@ -178,7 +178,11 @@ export async function readContentBaselineRequirement(
  requiresRevisionMatchCheck:true;requiresUseCheck:true;assertCurrent:()=>void
 }>>{
  const {lineageId,version}=input
- const baseline=await readOriginalBaseline(host,input,'requirementVersions')
+ const assertSelection=()=>{
+  host.assertCurrent()
+  if(input.lineageId!==lineageId||input.version!==version)throw Error('CONTENT_BASELINE_STALE')
+ }
+ const baseline=await readOriginalBaseline({...host,assertCurrent:assertSelection},input,'requirementVersions')
  const member=selectBaselineRequirementMember(baseline.row['requirementVersions'],{lineageId,version})
  const requirement=await readContentRequirement({...host,assertCurrent:baseline.assertCurrent},member)
  const source=await readBaselineMemberSource(host,baseline,requirement)

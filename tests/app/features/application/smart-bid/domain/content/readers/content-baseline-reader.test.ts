@@ -320,3 +320,18 @@ it('keeps the selected baseline, version and use fixed until the consumer finish
   expect(f.save).not.toHaveBeenCalled()
  }finally{f.ds.destroy()}
 })
+
+it('withdraws the requirement proof when the requested lineage or revision changes',async()=>{
+ const f=fixture()
+ try{
+  const selection={baselineId:'B',stageRef:input.stageRef,lineageId:'L',version:'R2'}
+  const pending=readContentBaselineRequirement(f.host,selection)
+  selection.version='R3'
+  await expect.soft(pending).rejects.toThrow('CONTENT_BASELINE_STALE')
+  expect.soft(f.queries[2]).not.toHaveBeenCalled()
+  selection.version='R2'
+  const proof=await readContentBaselineRequirement(f.host,selection)
+  selection.lineageId='OTHER'
+  expect(proof.assertCurrent).toThrow('CONTENT_BASELINE_STALE')
+ }finally{f.ds.destroy()}
+})

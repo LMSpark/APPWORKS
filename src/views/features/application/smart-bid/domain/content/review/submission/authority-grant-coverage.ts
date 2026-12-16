@@ -3,6 +3,7 @@
  * 职责：第27项按办理和获知时点核已有登记委托链的代表权。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
+import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import {parseGrantTime as time,type prepareAuthorityGrantDecision} from './authority-grant-decision'
 
 type Grant=Awaited<ReturnType<typeof prepareAuthorityGrantDecision>>['record']
@@ -12,9 +13,20 @@ export function checkRegisteredAuthorityGrant(input:Readonly<{
  enterpriseId:string;grantId:string;representativeId:string;projectId:string|null;action:string;objectRef:string
  actionAt:string;knownAt:string
 }>,source:Readonly<{versions:readonly Version[];assertCurrent:()=>void}>){
+ source.assertCurrent()
  const versions=[...source.versions]
- const assertCurrent=()=>{source.assertCurrent();for(const version of versions)version.assertCurrent()}
- assertCurrent()
+ // 下游生成签署摘要或核对递交件期间，原委托可能被换版或追加撤销。
+ const chain=()=>{
+  for(const version of versions)version.assertCurrent()
+  if(source.versions.length!==versions.length||versions.some((version,index)=>source.versions[index]!==version))
+   throw Error('AUTHORITY_GRANT_VERSION_CHAIN')
+  return canonicalSnapshotValue(versions.map(({versionId,record})=>[versionId,record]))
+ }
+ const original=chain()
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  if(chain()!==original)throw Error('AUTHORITY_GRANT_VERSION_CHAIN')
+ }
  const {enterpriseId,grantId,representativeId,projectId,action,objectRef}=input
  if(![enterpriseId,grantId,representativeId,action,objectRef].every(identity)||projectId!==null&&!identity(projectId))
   throw Error('AUTHORITY_GRANT_SCOPE')
@@ -24,6 +36,8 @@ export function checkRegisteredAuthorityGrant(input:Readonly<{
  for(const version of versions){
   const {record,versionId}=version
   if(!identity(versionId)||seen.has(versionId)||record.enterpriseId!==enterpriseId||record.grantId!==grantId||
+   !['REGISTER','CHANGE','REVOKE'].includes(record.intent)||
+   [record.actions,record.objectRefs].some(values=>!Array.isArray(values)||!values.every(identity))||
    record.expectedVersion!==prior||(prior===null)!==(record.intent==='REGISTER'))
    throw Error('AUTHORITY_GRANT_VERSION_CHAIN')
   seen.add(versionId)

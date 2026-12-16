@@ -228,3 +228,32 @@ it('checks source calendar dates before applying offsets to grant registration, 
  await expect.soft(prepareSignatureRequest(signature,basis,evidence)).rejects.toThrow('AUTHORITY_GRANT_TIME')
  expect.soft(()=>checkRegisteredAuthorityGrant({...scope,knownAt:'2027-02-29T10:00:00Z'},evidence)).toThrow('AUTHORITY_GRANT_TIME')
 })
+
+it.each(['revoke','replace','scope','unchanged','actionText','objectText'])('签署请求摘要期间复核代表委托原版 %s',async mode=>{
+ const assertCurrent=()=>{}
+ const actionAt='2026-11-19T09:00:00Z'
+ const request={enterpriseId:'ORG',grantId:'G',requestKey:'Q',expectedVersion:null,intent:'REGISTER' as const,decisionRef:'D'}
+ const source={...request,decisionMakerId:'ISSUER',decisionAuthorityRef:'AUTH',representativeId:'REP',projectId:'P',
+  actions:['SIGN'],objectRefs:['LOT'],effectiveAt:'2026-11-18T08:00:00Z',knownAt:'2026-11-18T08:00:00Z',
+  expiresAt:'2026-11-20T08:00:00Z',assertCurrent}
+ const first=await prepareAuthorityGrantDecision(request,source)
+ const record=structuredClone(first.record)
+ const version={record,versionId:'V1',assertCurrent}
+ const evidence={versions:[version],assertCurrent}
+ const input={projectId:'P',enterpriseId:'ORG',grantId:'G',signerRef:'REP',actionAt,knownAt:actionAt,objectRef:'LOT',
+  requestKey:'SIGN-1',objectKind:'PACKAGE' as const,objectVersion:'V1',positionRef:'SEAL',objectHash:'a'.repeat(64)}
+ const basis={...input,requirementRef:'RULE',coverageRef:'CHECK',approved:true,assertCurrent}
+ if(mode==='actionText')Reflect.set(record,'actions','DESIGN')
+ if(mode==='objectText')Reflect.set(record,'objectRefs','OTHER-LOT')
+ const pending=prepareSignatureRequest(input,basis,evidence)
+ if(mode==='revoke')evidence.versions.push({versionId:'V2',assertCurrent,record:{...record,intent:'REVOKE',
+  expectedVersion:'V1',requestKey:'Q2',decisionRef:'D2',effectiveAt:actionAt,knownAt:actionAt}})
+ if(mode==='replace')evidence.versions=[{...version,versionId:'OTHER'}]
+ if(mode==='scope')Reflect.set(record,'objectRefs',['OTHER'])
+ if(mode==='unchanged'){
+  const prepared=await pending
+  expect(prepared.record.authorityVersionId).toBe('V1')
+  evidence.versions.length=0
+  expect(prepared.assertCurrent).toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
+ }else await expect(pending).rejects.toThrow('AUTHORITY_GRANT_VERSION_CHAIN')
+})

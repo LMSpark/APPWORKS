@@ -113,6 +113,14 @@ const controlIntent = computed(() => {
     if (binding() && option()) await handleChange(value,enforce?()=>key===controlIntent.value.key&&binding()&&option():()=>true)
   }}
 })
+/** 空串表示清空。其余值必须同时命中可用选项和目标视图内唯一的正式行。 */
+function selectionTarget(value: string | number): DataRow | null | undefined {
+  if (value === '') return null
+  const view = permission.dataSource.value
+  if (!view || !options.value.some(option => option.value === value && !option.disabled)) return undefined
+  const rows = view.rows.filter(record => view.getPkKey(record) === String(value))
+  return rows.length === 1 ? rows[0] : undefined
+}
 const {handleControlledChange: changeSelection} = useControlledFieldChange<string | number>({
   getValue: () => fieldValue.value,
   emitUpdate: value => emitFieldValueUpdate(emit, value),
@@ -126,9 +134,9 @@ const {handleControlledChange: changeSelection} = useControlledFieldChange<strin
     if (!view || !selectionMember.value || !isCurrentFieldEditable.value) return
     // 单值控件同时移动当前行，使下游按字段取值的级联获得同一记录。
     const select = (row: DataRow | null) => {view.setSelectedRows(row ? [row] : []); view.setCurrentRow(row)}
-    if (value === '') {select(null); return}
-    const row = view.rows.find(record => view.getPkKey(record) === String(value))
-    if (row && options.value.some(option => option.value === value && !option.disabled)) select(row)
+    const row = selectionTarget(value)
+
+    if (row !== undefined) select(row)
   },
 })
 function cellTagType(row: DataRow): TagType | undefined {
@@ -159,7 +167,8 @@ async function handleChange(value: string | number, isCurrentControl: () => bool
     if (!isCurrentIntent()) return
   }
   if (selectionMember.value) {
-    if (permission.captureOptionsGuard()()) await changeSelection(value)
+    const target = selectionTarget(value)
+    if (target !== undefined) await changeSelection(value, () => selectionTarget(value) === target)
   }
   else await handleControlledChange(value, () => isCurrentControl() && isCurrentIntent())
 }

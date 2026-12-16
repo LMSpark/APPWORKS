@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-16 第 721 批（05-02-03，本地验证）。[单选定位](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L117)在页面动作分派前要求候选可用且正式键唯一命中目标视图，异步返回后仍须命中原行才同步选择和当前行。空串保留清空语义。[页面反例](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L368)覆盖候选缺失、禁用及来源有候选但目标空间无该行，均不触发页面处理。仅验证本地运行实例。
+
 2026-12-16 第 718 批（05-02-01，本地验证）。[显式当前行](../../packages/spark-component/src/components/display/useDisplayDataSource.ts#L115)取值和许可检查使用同一字段，优先 dataField，省略时用 field。[货币展示](../../packages/spark-component/src/components/display/data-components/value/DisplayText/DisplayText.vue#L49)按指定精度同时限定最少和最多小数位。[附加视图](../../tests/runtime/page/runtime/page-model-view-binding.test.ts#L389)的 12.34 分别呈现 ¥12、¥12.3、¥12.34，原值不变。内部表名相同与不同两种情况下均验证零值、false、空值、脱敏、隐藏和主视图独立。查询使用夹具，未验实服。
 
 2026-12-15 第 437 批（05-02-04，本地验证）。[按钮动作绑定](../../packages/spark-component/src/components/containers/layout/action/RendererButton/useActionButtonRuntime.ts#L85-L93)更换动作、视图键、命令、结果方法或结果视图键时使旧监听及原次界面反馈失效。[宿主命令验证](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114-L166)切换命令及切换后恢复原名，已发命令各执行一次，旧结果不提示成功，旧监听不能重发，新点击可办理。只改文案仍接收原次反馈。未验实服。

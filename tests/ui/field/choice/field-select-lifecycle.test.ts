@@ -364,3 +364,17 @@ describe('FieldSelect native option lifecycle', () => {
   })
 
 })
+
+it.each(['missing', 'disabled', 'unmatched'])('rejects %s record selection before page dispatch', async mode => {
+  const f = await fixture('first', true)
+  const changed = vi.fn()
+  f.onChange.value = changed
+  if (mode === 'unmatched') f.selectionKey.value = 'PEER@Choices@default'
+  if (mode === 'disabled') f.staticOptions.value = [{label: '第一项', value: 'first', disabled: true}]
+  await flushPromises()
+  f.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', mode === 'missing' ? 'gone' : 'first')
+  await flushPromises()
+  expect(changed).not.toHaveBeenCalled()
+  expect(f.choices.getSelectedValues()).toEqual([])
+  expect(f.peer.getView('Choices')!.getSelectedValues()).toEqual([])
+})

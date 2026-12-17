@@ -67,10 +67,22 @@ export class LowcodeLogicView {
   const node:unknown=Array.isArray(design)&&design.length===1?design[0]:undefined
   if(!isRecord(node)||typeof node['Type']!=='string'||typeof node['DbId']!=='string'||typeof node['MetaName']!=='string')throw Error('输出发布尚未确认该设计来源形态')
   const dataSet=await this.ensureOutputFields(page);input.assertCurrent()
-  const source=await new LogicViewSourceViews(dataSet).prepareStored({Type:node['Type'],DbId:node['DbId'],MetaName:node['MetaName']});input.assertCurrent()
+  const reader=new LogicViewSourceViews(dataSet),target={Type:node['Type'],DbId:node['DbId'],MetaName:node['MetaName']}
+  const source=await reader.prepareStored(target);input.assertCurrent()
+  // 来源按正式键和成员语义对账，忽略行返回次序及展示标题变化。
+  const signature=(current:typeof source)=>JSON.stringify([current.source.id,current.model.Type,current.model.DbId,
+   current.model.DbName,current.model.MetaName,current.memberKeys?.map(key=>JSON.stringify(key)).sort(),
+   current.fields.map(field=>JSON.stringify([field.type,field.Name,field.FieldType,field.IsPKey])).sort()])
+  const original=signature(source)
+  const verifySource=async()=>{
+   input.assertCurrent()
+   const latest=await reader.prepareStored(target)
+   input.assertCurrent()
+   if(signature(latest)!==original)throw Error('逻辑视图正式来源已变化，请重新核对字段与参数')
+  }
   const viewId=page.call.scenarioInputs?.[this.parameterScenarioId]?.['viewId']
   if(typeof viewId!=='string'||!viewId)throw Error('输出发布缺少正式目标')
-  return new LogicViewOutputEdit({dataSet,viewId,fields:compileLogicViewOutputFields({design,source}),assertCurrent:input.assertCurrent})
+  return new LogicViewOutputEdit({dataSet,viewId,fields:compileLogicViewOutputFields({design,source}),verifySource,assertCurrent:input.assertCurrent})
  }
  private static async ensureMetadataView(page:PageRuntime,spec:Readonly<{modelName:string;viewId:string;primaryKey:string;targetField:string}>):Promise<DataSet>{
   const {assertCurrent}=readStructuredConfigScope('逻辑视图元数据'),dataSet=await page.ensureScenarioLoaded(this.parameterScenarioId)

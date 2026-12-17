@@ -16,6 +16,8 @@ type Input=Readonly<{
  fields:readonly LogicViewOutputField[]
  /** 调用方捕获的原页面、设计版本及来源身份守卫。 */
  assertCurrent:()=>void
+ /** 正式发布在派发前复读原来源，纯暂存命令只核自身草稿。 */
+ verifySource?:()=>Promise<void>
 }>
 type Change=Readonly<{row:DataRow;values:Partial<LogicViewOutputField>}>
 const members=['enname','cnname','description','DataType','IsPKey'] as const
@@ -196,7 +198,10 @@ export class LogicViewOutputEdit{
  async verify():Promise<void>{
   this.guardOwned();if(this.#busy||!this.#staged)throw Error('原输出暂存尚未完成')
   this.#busy=true
-  try{if(this.#requiresReferences)await this.checkConsumers();this.guardOwned()}finally{this.#busy=false}
+  try{
+   if(this.#requiresReferences)await this.checkConsumers()
+   this.guardOwned();await this.input.verifySource?.();this.guardOwned()
+  }finally{this.#busy=false}
  }
  /** 仅应用原暂存覆盖；原生合法转换更新归属签名，晚到编辑仍留在原视图并阻止继续。 */
  async apply():Promise<void>{

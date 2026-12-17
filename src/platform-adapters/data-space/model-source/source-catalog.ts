@@ -32,12 +32,14 @@ export type PageDataSpaceModelSourcePrepared = Readonly<{
   model: Readonly<{ Type: string; MetaName: string; description: string; DbId: string; DbName: string;
     JoinType: string; ForeignKeyFields: string; JoinFilter: string; PId: string }>
   fields: readonly PageDataSpaceModelSourceField[]
+  /** 仅供发布复核的正式来源成员身份，不写入待建模型字段。 */
+  memberKeys?: ReadonlyArray<readonly [kind: 'dataModel'|'inputParams', name: string, id: string]>
 }>
 /** 在原元数据空间查询候选并复核选中项，使用方负责后续提交。 */
 export type PageDataSpaceModelSourceReader = Readonly<{
   query(input: PageDataSpaceModelSourceQuery, dataSet: DataSet): Promise<Readonly<{rows: readonly PageDataSpaceModelSource[]; total: number}>>
   /** 模型创建沿既有字符串缺省；逻辑视图及工作流输入定义可显式保留未发布的类型。两者均不把隐藏/脱敏值当默认值。 */
-  prepare(source: PageDataSpaceModelSource, dataSet: DataSet, options?:Readonly<{missingInputType?:'string-default'|'preserve';purpose?:'operation-target'}>): Promise<PageDataSpaceModelSourcePrepared>
+  prepare(source: PageDataSpaceModelSource, dataSet: DataSet, options?:Readonly<{missingInputType?:'string-default'|'preserve';purpose?:'operation-target';includeMemberKeys?:boolean}>): Promise<PageDataSpaceModelSourcePrepared>
 }>
 /** 正式来源的输出字段映射，不重新定义来源模型。 */
 type SourceConfig = Readonly<{

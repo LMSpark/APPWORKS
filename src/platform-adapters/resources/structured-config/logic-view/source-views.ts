@@ -30,11 +30,11 @@ export class LogicViewSourceViews {
   /** 复用已有正式详情视图，参数草稿和选中行仍由各自命名视图持有。 */
   public async details(name:string):Promise<DataView>{const view=await this.view(name,'sourceDetails');this.assertCurrent();return view}
   /** 候选确认后精确回读来源、字段与输入定义；不执行来源接口或保存节点。 */
-  public async prepare(source:PageDataSpaceModelSource){
+  public async prepare(source:PageDataSpaceModelSource,includeMemberKeys=false){
     await this.details(LowcodeDataSpaceSourceCatalog.config(source.type).metaName)
     if(source.type==='table'||source.type==='interface')await this.details('Base_TblField')
     if(source.type==='interface')await this.details('_Base_ParamList')
-    this.assertCurrent();const prepared=await this.#reader.prepare(source,this.dataSet,{missingInputType:'preserve'});this.assertCurrent()
+    this.assertCurrent();const prepared=await this.#reader.prepare(source,this.dataSet,{missingInputType:'preserve',includeMemberKeys});this.assertCurrent()
     return prepared
   }
   /** 已存普通节点按其类型、资源身份及名称精确恢复；不借候选选择或旧字段缓存。 */
@@ -58,7 +58,7 @@ export class LogicViewSourceViews {
       const source=LowcodeDataSpaceSourceCatalog.source(type,view,row)
       const identity=spec.dbid?source.dbid:spec.providerId?source.providerId:source.id
       if(identity!==input.DbId||source.name!==input.MetaName)throw Error('输出发布来源身份不一致')
-      return this.prepare(source)
+      return this.prepare(source,true)
     })
   }
 }

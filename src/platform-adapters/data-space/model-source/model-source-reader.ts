@@ -36,7 +36,8 @@ function field(values: Partial<PageDataSpaceModelSourceField> & Pick<PageDataSpa
     OrderType: '', Order: 0, Group: 0, ...values })
 }
 
-function sourceFields(context:DataView,id:string):PageDataSpaceModelSourceField[]{
+type MemberKeys = Array<NonNullable<PageDataSpaceModelSourcePrepared['memberKeys']>[number]>
+function sourceFields(context:DataView,id:string,keys?:MemberKeys):PageDataSpaceModelSourceField[]{
  const ids=new Set<string>(),names=new Set<string>()
  return context.rows.map(row=>{
   const get=(fieldName:string,optionalPresentation=false)=>visible({context,row,fieldName,optionalPresentation})
@@ -44,7 +45,7 @@ function sourceFields(context:DataView,id:string):PageDataSpaceModelSourceField[
   if(!fieldId||ids.has(fieldId)||context.getPkKey(row)!==fieldId||get('tblid')!==id)throw Error('来源字段身份或归属不唯一')
   if(!name||!fieldType||names.has(name.toLowerCase()))throw Error('来源字段名称或类型缺失、重复')
   if(!['0','1','true','false'].includes(pkey))throw Error('来源字段主键标记无效')
-  ids.add(fieldId);names.add(name.toLowerCase())
+  ids.add(fieldId);names.add(name.toLowerCase());keys?.push(['dataModel',name,fieldId])
   const primary=pkey==='1'||pkey==='true'?1:0
   return field({Name:name,description:get('cnname',true)||get('description',true),FieldType:fieldType,IsPKey:primary,IsOutput:primary})
  })
@@ -299,13 +300,14 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
       if(!sameSource(current,verified.source))throw Error('操作目标目录身份已变化，请重新选择')
       return verified
     })():undefined
+    const memberKeys:MemberKeys|undefined=options.includeMemberKeys?[]:undefined
     const fields: PageDataSpaceModelSourceField[] = [...(target?target.fields:source.type === 'dict'
       ? await this.dictionaryFields(current) : staticFields[source.type] ?? [])]
     if (!target && source.type !== 'dict' && !staticFields[source.type]) {
       const fieldContext = await this.read({metaName: 'Base_TblField',
         dataSet,
         filter: DataViewFilter.condition({field: 'tblid', operator: 'eq', value: id})})
-      fields.push(...sourceFields(fieldContext,id))
+      fields.push(...sourceFields(fieldContext,id,memberKeys))
     }
     if (source.type === 'interface' || source.type === 'logicView') {
       const params = await this.read({metaName: '_Base_ParamList', dataSet,
@@ -318,7 +320,7 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
         ids.add(paramId)
         const name = visible({context: params, row, fieldName: 'parname'})
         if (!name || names.has(name)) throw new Error('来源参数名缺失或重复')
-        names.add(name)
+        names.add(name);memberKeys?.push(['inputParams',name,paramId])
         let fieldType=''
         if(params.getColumn('parzdtype')&&(options.missingInputType!=='preserve'||params.fieldAccess(row,'parzdtype').read!=='invisible'))
           fieldType=visible({context:params,row,fieldName:'parzdtype'})
@@ -333,6 +335,6 @@ export class LowcodeDataSpaceModelSourceReader implements PageDataSpaceModelSour
     return Object.freeze({ source: current, model: Object.freeze({ Type: spec.label, MetaName: current.name,
       description: current.description, DbId: spec.dbid ? current.dbid : source.type === 'interface' ? current.providerId || id : id,
       DbName: current.databaseName, JoinType: '', ForeignKeyFields: '', JoinFilter: '', PId: '' }),
-    fields: Object.freeze(fields) })
+    fields: Object.freeze(fields), ...(memberKeys?{memberKeys:Object.freeze(memberKeys)}:{}) })
   }
 }

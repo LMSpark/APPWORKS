@@ -43,7 +43,7 @@ export function compileLogicViewOutputFields(input:Readonly<{design:unknown;sour
   if(!original||!type||type!==original.FieldType.trim())throw Error('输出字段类型与正式来源不一致')
   if(!empty(field['ValueFun'])||!empty(field['Expression'])||!empty(field['Value']))throw Error('输出发布尚未确认计算字段的结果类型')
   const isPrimary=flag(field['IsPKey'])
-  if(isPrimary&&(primary.length!==1||original.IsPKey!==1||text(node['PrimaryKeyFields'])!==original.Name))throw Error('输出主键尚未由正式单表唯一身份确认')
+  if(isPrimary&&(result.some(output=>output.IsPKey===1)||primary.length!==1||original.IsPKey!==1||text(node['PrimaryKeyFields'])!==original.Name))throw Error('输出主键尚未由正式单表唯一身份确认')
   names.add(alias.toLowerCase())
   const description=text(field['Description'])||text(field['description'])
   result.push(Object.freeze({enname:alias,cnname:description,description,DataType:type,IsPKey:isPrimary?1:0}))

@@ -128,7 +128,11 @@ export class LogicViewPublication{
     if(!result.success)throw Error(result.message??'设计原生编辑应用失败')
     this.checkDesign();if(this.#file.hasEditingChanges(this.input.viewId))throw Error('设计仍有未应用输入')
    },
-   check:async()=>{this.checkDesign(!input.file);this.checkOutputs();if(!input.file){await this.#output?.verify();this.checkDesign(true);this.checkOutputs()}},
+   check:async()=>{
+    this.checkDesign(!input.file);this.checkOutputs()
+    await this.#output?.verify()
+    this.checkDesign(!input.file);this.checkOutputs()
+   },
    targets:()=>[{tableName:input.tableName,viewId:input.viewId,ids:[...input.ids]}],
    dispatched:capture=>{if(input.file)this.#fileCapture=capture;else this.#outputCapture=capture},
    confirm:()=>{
@@ -159,7 +163,7 @@ export class LogicViewPublication{
     this.checkDesign()
     this.#outputView.events.on('editingFieldChanged',this.#onOutputInput)
     await this.#output.apply();this.checkDesign();this.checkOutputs()
-    await this.#output.verify();this.checkDesign();this.checkOutputs();this.#phase='prepared'
+    this.#phase='prepared'
    }
    if(this.#phase==='prepared'){
     this.checkDesign();this.checkOutputs()
@@ -171,7 +175,7 @@ export class LogicViewPublication{
     this.checkDesign(true);this.checkOutputs()
     const metadata=this.#metadata,output=this.#output
     if(!metadata||!output)throw Error('原输出发布意图缺失')
-    if(!output.ids.length){this.finish();return}
+    if(!output.ids.length){await output.verify();this.checkDesign(true);this.checkOutputs();this.finish();return}
     await DataSpaceDefinitionSave.run([this.part({dataSet:metadata,tableName:'Base_TblField',viewId:LowcodeLogicView.outputFieldViewId,ids:output.ids,file:false})])
    }
   }finally{this.#busy=false}

@@ -301,6 +301,75 @@ describe('logic view two-source publication through original DataSets',()=>{
   await command.verify()
   expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1);expect(http.saves).toHaveLength(0)
  })
+ it('rechecks the source after applying the local file draft and before SaveView',async()=>{
+  const {file,command}=await workspace()
+  const apply=file.applyEditingRows.bind(file)
+  vi.spyOn(file,'applyEditingRows').mockImplementationOnce(async ids=>{
+   const result=await apply(ids)
+   http.records['Base_TblField']![0]!['DataType']='varchar'
+   return result
+  })
+  await expect(command.save()).rejects.toThrow('来源')
+  expect(command.fileConfirmed).toBe(false)
+  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  expect(http.saves).toHaveLength(0)
+  command.cancelBeforeDispatch()
+  expect(file.getEditingRow('V1')?.['designJson']).toContain('新编号')
+  expect(file.dirtyTracking.hasPendingChanges('V1')).toBe(true)
+ })
+ it('rejects a replaced interface input even if its name and type are unchanged',async()=>{
+  http.records['Base_DataServiceInterface']=[{rowid:'IF',Name:'Orders',Desc:'接口',ProviderID:'PROVIDER'}]
+  http.records['Base_TblField']![0]!['tblid']='IF'
+  http.records['_Base_ParamList']!.push({parid:'ARG',pid:'IF',parname:'query',pardesc:'输入',parzdtype:'varchar'})
+  const input={...design('new')[0],Type:'接口',DbId:'PROVIDER',DbName:'',inputParams:[{Name:'query',FieldType:'varchar'}]}
+  const {command}=await workspace([input])
+  http.onFile=()=>{http.records['_Base_ParamList']![1]!['parid']='REPLACED'}
+  await expect(command.save()).rejects.toThrow('来源')
+  expect(command.fileConfirmed).toBe(true)
+  expect(http.saves).toHaveLength(0)
+ })
+ it('accepts a reordered source with unchanged member identities and types',async()=>{
+  http.records['Base_TblField']!.push({rowid:'OTHER',tblid:'T',enname:'title',cnname:'名称',DataType:'varchar',IsPKey:0})
+  const {command}=await workspace()
+  http.onFile=()=>{http.records['Base_TblField']!.reverse()}
+  await command.save()
+  expect(command.published).toBe(true)
+  expect(http.saves.map(save=>save.table)).toEqual(['Base_TblField'])
+ })
+ it('rejects two primary aliases of the same source before saving either part',async()=>{
+  const input=design('new')[0]!
+  const {command}=await workspace([{...input,Fields:[...input.Fields,{...input.Fields[0],AsName:'otherKey'}]}])
+  await expect(command.save()).rejects.toThrow('主键')
+  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  expect(http.saves).toHaveLength(0)
+ })
+ it.each(['type','primary','table-key','field-key','unchanged-output'])('stops publication on source drift after file confirmation: %s',async change=>{
+  if(change==='unchanged-output'){
+   http.records['Base_TblField']=http.records['Base_TblField']!.filter(row=>row['rowid']!=='OLD')
+   Object.assign(http.records['Base_TblField'][1]!,{cnname:'新编号',description:'新编号'})
+  }
+  const {command}=await workspace()
+  const outputs=()=>http.records['Base_TblField']!.filter(row=>row['tblid']==='V1')
+  const before=structuredClone(outputs())
+  http.onFile=()=>{
+   const field=http.records['Base_TblField']![0]!
+   if(change==='table-key'){
+    http.records['View_TblList']![0]!['rowid']='OTHER'
+    field['tblid']='OTHER'
+   }else if(change==='field-key')field['rowid']='OTHER'
+   else if(change==='primary')field['IsPKey']=0
+   else field['DataType']='varchar'
+  }
+  await expect(command.save()).rejects.toThrow('来源')
+  expect(command.fileConfirmed).toBe(true)
+  expect(command.pending).toBe(true)
+  expect(command.published).toBe(false)
+  expect(http.saves).toHaveLength(0)
+  expect(outputs()).toEqual(before)
+  expect(http.logicDesigns['V1']).toEqual(design('新编号'))
+  expect(()=>command.cancelBeforeDispatch()).not.toThrow()
+  expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ })
  it('rechecks consumers after confirmed file save and keeps the partial publication dirty',async()=>{
   const {command}=await workspace()
   http.onFile=()=>{http.records['Base_DataModel']=[{rowid:'LATE',dataSetId:'OTHER',Type:'视图',DbId:'V1',MetaName:'drifted'}]}

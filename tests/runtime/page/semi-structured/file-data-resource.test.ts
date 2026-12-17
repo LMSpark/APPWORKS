@@ -372,3 +372,64 @@ it('does not retry deletion when only its follow-up listing was refused',async()
     expect(api.removeFile).toHaveBeenCalledOnce()
   }finally{dataSet.destroy()}
 })
+
+it.each(['removed','relisted','denied'] as const)('expires the download snapshot with the original directory result (%s)',async mode=>{
+  const {api,fileUpload,dataSet,view}=fixture()
+  try{
+    await view.refresh()
+    const download=dataSet.getView(FILE_DATA_TABLE,'download')!
+    download.queryContext={fileName:'a.txt'}
+    const bytes=()=>{
+      const value=download.readSnapshot().rows[0]?.['content']
+      if(!ArrayBuffer.isView(value))throw new Error('missing bytes')
+      return Array.from(new Uint8Array(value.buffer,value.byteOffset,value.byteLength))
+    }
+    for(let pass=0;pass<2;pass++){
+      await download.refresh()
+      expect(bytes()).toEqual([0,255,42])
+    }
+    if(mode==='removed')api.listFiles.mockResolvedValueOnce([])
+    if(mode==='denied')api.listFiles.mockRejectedValueOnce(new LowcodeApiError(403,'directory denied'))
+    await view.refresh()
+    expect(()=>download.readSnapshot()).toThrow()
+    if(mode!=='relisted'){
+      await download.refresh()
+      expect(download.loadingError).toBeTruthy()
+      expect(api.readFileBytes).toHaveBeenCalledTimes(2)
+      await view.refresh()
+    }
+    api.readFileBytes.mockResolvedValueOnce(new Uint8Array([3]))
+    await download.refresh()
+    expect(bytes()).toEqual([3])
+    expect(api.readFileBytes).toHaveBeenCalledTimes(3)
+    expect(fileUpload.uploadBinaryVersion).not.toHaveBeenCalled()
+    expect(api.removeFile).not.toHaveBeenCalled()
+  }finally{dataSet.destroy()}
+})
+
+it('downloads twice through the catalog page and refuses a third read after access is revoked',async()=>{
+  const f=await mountFormalFileManager()
+  const createObjectURL=vi.fn(()=>'blob:original')
+  const clicked=vi.spyOn(HTMLAnchorElement.prototype,'click').mockImplementation(()=>undefined)
+  const browserURL=URL
+  vi.stubGlobal('URL',class extends browserURL {
+    static override createObjectURL=createObjectURL
+    static override revokeObjectURL=vi.fn()
+  })
+  try{
+    const open=()=>f.wrapper.getComponent(RendererTable).get('tbody tr').findAll('button').find(button=>button.text()==='下载')!.trigger('click')
+    for(let pass=1;pass<=2;pass++){
+      await open()
+      await vi.waitFor(()=>expect(clicked).toHaveBeenCalledTimes(pass))
+      expect(()=>f.dataSet.getView(FILE_DATA_TABLE,'download')!.readSnapshot()).toThrow()
+    }
+    f.api.readFileBytes.mockRejectedValueOnce(new LowcodeApiError(403,'file denied'))
+    await open()
+    await vi.waitFor(()=>expect(f.messages).toHaveBeenCalledWith(expect.stringContaining('file denied'),'error'))
+    expect(f.api.readFileBytes).toHaveBeenCalledTimes(3)
+    expect(createObjectURL).toHaveBeenCalledTimes(2)
+    expect(clicked).toHaveBeenCalledTimes(2)
+    expect(f.fileUpload.uploadBinaryVersion).not.toHaveBeenCalled()
+    expect(f.api.removeFile).not.toHaveBeenCalled()
+  }finally{clicked.mockRestore();f.close()}
+})

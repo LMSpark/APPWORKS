@@ -33,6 +33,7 @@ const OUTPUT: ReadonlySet<string> = new Set(['fileName', 'path', 'lastModified']
 
 type Executor = Parameters<DataView['bindQueryExecutor']>[0]
 type QueryResult = Awaited<ReturnType<Executor['executeQuery']>>
+type FileResult = Readonly<{rows: readonly DataRow[]; total: number; assertSource?: () => void}>
 type SaveCommand = Parameters<NonNullable<Executor['save']>>[0]
 type SaveReceipt = Awaited<ReturnType<NonNullable<Executor['save']>>>[number]
 /** 文件区执行器依赖：目录/删除接口、二进制上传核验链及会话校验。 */
@@ -68,7 +69,7 @@ export class FileDataResource {
     const rows = await this.readDirectory()
     this.assertView(view)
     const selected = DataViewLocalQuery.select({rows, fields: OUTPUT, primaryKeys: ['fileName'], params})
-    return this.result(view, selected.rows, selected.total)
+    return this.result(view, selected)
   }
 
   async save(command: SaveCommand): Promise<SaveReceipt[]> {
@@ -133,7 +134,7 @@ export class FileDataResource {
       throw fileDataError(`${uploaded} 上传后未出现在目录中`)
     }
     return [{metaName: FILE_DATA_TABLE, added: accepted, changed: [], deleted: [...deleted], changedFields: [],
-      context: this.result(view, rows, rows.length)}]
+      context: this.result(view, {rows, total: rows.length})}]
   }
 
   hasUnconfirmedSave(context: QueryResult): boolean {return this.#pending.has(context)}
@@ -152,9 +153,12 @@ export class FileDataResource {
     const assertOriginal = directory.captureReadRow(row, ['fileName', 'path'])
     const bytes = await this.#input.api.readFileBytes({...AREA, fileName})
     this.assertView(view)
-    assertOriginal()
-    if (view.queryContext['fileName'] !== fileName) throw new Error('文件下载目标已变化')
-    return this.result(view, [{fileName, path: row['path'], content: bytes}], 1)
+    const assertSource = () => {
+      assertOriginal()
+      if (view.queryContext['fileName'] !== fileName) throw new Error('文件下载目标已变化')
+    }
+    assertSource()
+    return this.result(view, {rows: [{fileName, path: row['path'], content: bytes}], total: 1, assertSource})
   }
 
   private async readDirectory(): Promise<DataRow[]> {
@@ -164,9 +168,9 @@ export class FileDataResource {
     return entries.map(entry => ({fileName: entry.name, path: `${AREA.appType}/${entry.name}`, lastModified: uploadTime(entry.lastModified)}))
   }
 
-  private result(view: DataView, rows: readonly DataRow[], total: number): QueryResult {
+  private result(view: DataView, {rows, total, assertSource}: FileResult): QueryResult {
     const keys = new Set(rows.map(row => String(row['fileName'])))
-    const check = () => this.assertView(view)
+    const check = () => {this.assertView(view); assertSource?.()}
     const download = view.viewId === 'download'
     const readable = (field: string) => OUTPUT.has(field) || download && field === 'content'
     const result: QueryResult = {

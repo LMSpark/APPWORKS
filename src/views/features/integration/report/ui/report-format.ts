@@ -26,3 +26,18 @@ export function syncAppName({info, apps, id, row}: AppNameSync): string | undefi
   if (textOf(row, 'modname') !== textOf(app, 'AppDesc')) info.updateEditingValue(id, 'modname', textOf(app, 'AppDesc'))
   return undefined
 }
+
+/** 正式引用不得以去除空格后的显示值替代。 */
+export function reference(value: unknown): string {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value !== 'string' || value.trim() !== value) throw Error('报表头与启用版本不一致，请核对原引用')
+  return value
+}
+
+/** 未知状态不能按停用处理。 */
+export function activeVersion(value: unknown): boolean {
+  if (isOn(value)) return true
+  if (value === false || value === 0 || value === '0' || value === 'false') return false
+  throw Error('报表版本状态无效')
+}

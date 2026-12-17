@@ -831,3 +831,61 @@ describe('版本与报表头', () => {
     expect(reopened.versions.rows.filter(row => row['State'] === '1')).toMatchObject([{rowid:'V2'}])
   })
 })
+
+describe('模型绑定原目标', () => {
+  async function selectModel() {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '模型', infoRow(f))
+    const picker = f.runtime.resolveView(`${scenario}@Base_DataSet@picker`)!
+    await vi.waitFor(() => expect(picker.rows).toHaveLength(2))
+    const choose = f.wrapper.findAllComponents(RendererTable).at(1)?.props('onRowClick')
+    const target = picker.rows.find(row => row['rowid'] === 'D2')
+    if (!target || !choose) throw Error('缺少候选模型')
+    await choose(target, undefined, undefined, {cancel:false})
+    await flushPromises()
+    return {f, picker}
+  }
+
+  it.each(['重复启用','版本键重复','候选键重复','版本范围不全','头草稿','版本草稿'])('选择后%s不派发也不丢草稿', async mode => {
+    const {f, picker} = await selectModel()
+    const other = f.report.rows.find(row => row['rowid'] === 'V2')!
+    if (mode === '重复启用') other['State'] = '1'
+    if (mode === '版本键重复') other['rowid'] = 'V1'
+    if (mode === '候选键重复') picker.rows.find(row => row['rowid'] === 'D1')!['rowid'] = 'D2'
+    if (mode === '头草稿') f.info.updateEditingValue('R1', 'RptDesc', '原草稿')
+    if (mode === '版本草稿') f.report.updateEditingValue('V1', 'Version', '原草稿')
+    const spy = mode === '版本范围不全' ? vi.spyOn(f.report, 'countReported', 'get').mockReturnValue(false) : undefined
+    try {
+      await f.click('确定')
+      expect(f.http.saves).toHaveLength(0)
+      if (mode === '头草稿') expect(f.info.getEditingPatch('R1')).toMatchObject({RptDesc:'原草稿'})
+      else if (mode === '版本草稿') expect(f.report.getEditingPatch('V1')).toMatchObject({Version:'原草稿'})
+      else expect(f.instance.isDirty).toBe(false)
+    } finally {spy?.mockRestore()}
+  })
+
+  it.each(['头','版本','两表','启用切换'])('已确认但%s回读偏离原模型时提示复核且不重发', async mode => {
+    const {f} = await selectModel()
+    f.http.beforeDefinitionRead = async () => {
+      if (f.http.saves.length !== 2) return
+      const head = f.http.records['Base_ReportInfo']![0]!
+      const rows = f.http.records['Base_Report']!
+      if (mode === '头' || mode === '两表') head['version_dataid'] = 'D1'
+      if (mode === '版本' || mode === '两表') rows[0]!['DataFormID'] = 'D1'
+      if (mode === '启用切换') {
+        head['version_id'] = 'V2'
+        rows[0]!['State'] = '0'
+        rows[1]!['State'] = '1'
+      }
+    }
+    try {
+      await f.click('确定')
+      await flushPromises()
+      expect(f.http.saves).toHaveLength(2)
+      expect(f.wrapper.text()).toContain('绑定模型已确认')
+      expect(f.wrapper.text()).toContain('回读与原目标不一致')
+      expect(f.instance.isDirty).toBe(false)
+    } finally {delete f.http.beforeDefinitionRead}
+  })
+})

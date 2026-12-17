@@ -21,7 +21,11 @@
 
 实现分工见[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](03-07-business-options.md#需求与源码覆盖)。
 
-第 975 批（03-07-03-01，单版本操作）。[新增、删除、启动共用核对](../../src/views/features/integration/report/ui/report-version-dialog.vue#L109)要求同一报表头、完整版本查询、唯一版本键和可读状态。已启用时核版本及模型引用，未启用时允许首次启动。[新增](../../src/views/features/integration/report/ui/report-version-dialog.vue#L147)和[删除](../../src/views/features/integration/report/ui/report-version-dialog.vue#L173)在本地标记后重新核原查询，失效时不提交。[启动](../../src/views/features/integration/report/ui/report-version-dialog.vue#L195)只停用原启用行，同批提交新启用行与报表头。已结算后双表回读，明确拒绝后恢复查询，结果未知保留原批次。已确认但当前版本或模型已变化，提示核对原记录，禁止自动重发。
+第 976 批（03-07-03-01，报表模型绑定）。[打开和提交](../../src/views/features/integration/report/ui/report-model-dialog.vue#L51)以原报表头、启用版本和模型字段为准，在完整版本查询中核唯一启用行。[正式引用和版本状态](../../src/views/features/integration/report/ui/report-format.ts#L31)与历史版本窗共用。[模型候选](../../src/views/features/integration/report/ui/report-model-dialog.vue#L104)须来自当前页原查询，核正式主键字段与唯一行。目标已有修改则保留草稿，重新选择一致模型时仅提交有差异的一侧。[已确认后双表回读](../../src/views/features/integration/report/ui/report-model-dialog.vue#L149)逐项核报表、启用版本及两侧模型，偏离时提示复核，不重发。
+
+[绑定前反例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L850)核重复键、双启用、不完整结果及已有草稿。[绑定后反例](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L868)分别核报表头、版本、两表改写和切换启用版本。正式模板消费、生成及交付仍归 03-07-03-02。
+
+第 975 批（03-07-03-01，单版本操作）。[新增、删除、启动共用核对](../../src/views/features/integration/report/ui/report-version-dialog.vue#L103)要求同一报表头、完整版本查询、唯一版本键和可读状态。已启用时核版本及模型引用，未启用时允许首次启动。[新增](../../src/views/features/integration/report/ui/report-version-dialog.vue#L141)和[删除](../../src/views/features/integration/report/ui/report-version-dialog.vue#L167)在本地标记后重新核原查询，失效时不提交。[启动](../../src/views/features/integration/report/ui/report-version-dialog.vue#L189)只停用原启用行，同批提交新启用行与报表头。已结算后双表回读，明确拒绝后恢复查询，结果未知保留原批次。已确认但当前版本或模型已变化，提示核对原记录，禁止自动重发。
 
 [头与版本冲突](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L721)、[删除标记](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L749)、[新增期间重查](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L772)、[回读目标改变](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L798)、[首次启用后独立重开](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L818)已本地验证。服务端并发更新、权限及正式使用方读取仍待验。
 

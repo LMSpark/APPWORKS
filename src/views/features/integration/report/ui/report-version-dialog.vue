@@ -23,7 +23,7 @@ import {computed, onMounted, ref, shallowRef} from 'vue'
 import {buildDataViewKey, getSparkNodeChildren, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
-import {isOn, textOf} from './report-format'
+import {activeVersion, isOn, reference, textOf} from './report-format'
 import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
 import {useCreatorReferenceLookup} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
@@ -94,12 +94,6 @@ function idOf(target: DataView, row: DataRow): string | number {
   if (id === undefined) throw new Error('版本缺少原生身份')
   return id
 }
-function reference(value: unknown): string {
-  if (value === null || value === undefined || value === '') return ''
-  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
-  if (typeof value !== 'string' || value.trim() !== value) throw Error('报表头与启用版本不一致，请核对原引用')
-  return value
-}
 function captureVersion(versions: DataView, row: DataRow, fields: readonly string[] = []): string | number {
   versions.captureReadRow(row, [...versions.effectivePkFields, 'RptID', ...fields])()
   if (reference(row['RptID']) !== String(props.infoId)) throw new Error('版本与当前报表不一致')
@@ -131,10 +125,10 @@ function captureVersionSet(versions: DataView) {
     const key = reference(captureVersion(versions, item, ['State']))
     if (!key.trim() || keys.has(key)) throw Error('报表版本键缺失或重复')
     keys.add(key)
-    if (isOn(item['State'])) {
+    if (activeVersion(item['State'])) {
       if (active) throw Error('报表头与启用版本不一致')
       active = item
-    } else if (![false, 0, '0', 'false'].some(value => item['State'] === value)) throw Error('报表版本状态无效')
+    }
   }
   if (active) captureVersion(versions, active, ['DataFormID'])
   if ((active ? String(idOf(versions, active)) : '') !== reference(head['version_id'])

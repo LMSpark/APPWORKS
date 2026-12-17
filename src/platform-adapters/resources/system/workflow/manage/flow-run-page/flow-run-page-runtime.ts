@@ -170,18 +170,33 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   }
   const title = titleVisible && typeof instance['TITLE'] === 'string' ? instance['TITLE'].trim() : ''
   const objectFormView = requireView(workbench.getView(OBJ_FORM_MODEL, 'default'), OBJ_FORM_MODEL)
-  objectFormView.queryContext = {...objectFormView.queryContext, WFOBJID: wfid, wfid}
   const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
-  stepView.queryContext = {...stepView.queryContext, WFOBJID: wfid}
   const commandInstanceView = requireView(workbench.getView(FLOW_OBJ_MODEL, 'default'), FLOW_OBJ_MODEL)
+  const assertViews = () => {
+    command.assertCurrent?.()
+    assertInstance()
+    const current = command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
+    if (command.runtime.getDataSet(FLOW_MONITOR_SCENARIO_ID)?.getView(FLOW_OBJ_MODEL, 'default') !== flowView ||
+      current?.getView(FLOW_OBJ_MODEL, 'default') !== commandInstanceView ||
+      current.getView(OBJ_FORM_MODEL, 'default') !== objectFormView ||
+      current.getView(STEP_MODEL, 'default') !== stepView) throw Error('流程办理原查询已变化')
+  }
+  assertViews()
   commandInstanceView.queryContext = {...commandInstanceView.queryContext, rowid: wfid, wfid}
   commandInstanceView.page = 1
-  command.assertCurrent?.()
-  await Promise.all([objectFormView.refresh(), stepView.refresh(), commandInstanceView.refresh()])
-  command.assertCurrent?.()
-  assertInstance()
-  const failed = [objectFormView, commandInstanceView].find(item => item.loadingError)
-  if (failed?.loadingError) throw failed.loadingError
+  await commandInstanceView.refresh()
+  assertViews()
+  if (commandInstanceView.loadingError) throw commandInstanceView.loadingError
+  const assertWorkbench = captureFlowWorkbenchInstance(commandInstanceView, {
+    objectId: wfid, modelId: flowid, businessRowId: businessKey ?? '',
+  })
+  assertWorkbench()
+  objectFormView.queryContext = {...objectFormView.queryContext, WFOBJID: wfid, wfid}
+  stepView.queryContext = {...stepView.queryContext, WFOBJID: wfid}
+  await Promise.all([objectFormView.refresh(), stepView.refresh()])
+  assertViews()
+  assertWorkbench()
+  if (objectFormView.loadingError) throw objectFormView.loadingError
   if (stepView.loadingError) throw stepView.loadingError
   const stepId = command.stepId?.trim() ?? ''
   const steps = stepId ? stepView.rows.filter(row => row['rowid'] === stepId) : []
@@ -200,12 +215,11 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     const formView = requireView(design.getView(FORM_MODEL, 'default'), FORM_MODEL)
     formView.queryContext = {...formView.queryContext, FlowID: flowid, WFMID: flowid, FLOWID: flowid}
     await formView.refresh()
-    command.assertCurrent?.()
-    assertInstance()
+    assertViews()
+    assertWorkbench()
     assertStep?.()
     assertEmpty()
     if (objectFormView.rows.length || objectFormView.total !== 0 ||
-      command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)?.getView(OBJ_FORM_MODEL,'default') !== objectFormView ||
       command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)?.getView(FORM_MODEL,'default') !== formView) {
       throw Error('流程表单原查询已变化')
     }

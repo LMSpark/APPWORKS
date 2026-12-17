@@ -35,7 +35,7 @@ function fixture() {
     WFM_WORKFORM: createView([{rowid: 'D1', FORMID: 'F1', FormName: '表单1', URL: '/demo/form', mobileUrl: '', FlowID: 'FM-1'}]),
   }
   const workbench = {
-    WFOBJ_FLOW: createView([{rowid: 'WF-1', WFMID: 'FM-1'}]),
+    WFOBJ_FLOW: createView([{rowid: 'WF-1', WFMID: 'FM-1', BusTblObjID: 'BUS-9'}]),
     WFOBJ_FLOW_FORM: createView([]),
     WFOBJ_FLOW_RELATIONLINE_STEP: createView([{rowid: 'S1', WFOBJID: 'WF-1'}]),
   }
@@ -180,8 +180,9 @@ describe('prepareFlowRunPage', () => {
   })
 
   it('keeps a readable empty business identity and uses the object key for a hidden title', async () => {
-    const {runtime, monitor} = fixture()
+    const {runtime, monitor, workbench} = fixture()
     const view = monitor.WFOBJ_FLOW
+    workbench.WFOBJ_FLOW.rows[0]!['BusTblObjID'] = null
     view.rows[0]!['BusTblObjID'] = null
     view.fieldAccess.mockReturnValue({read:'denied'})
     await expect(prepareFlowRunPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).resolves.toMatchObject({instanceTitle: 'WF-1', busRowId: ''})
@@ -193,6 +194,42 @@ describe('prepareFlowRunPage', () => {
     monitor.WFOBJ_FLOW.captureReadRow.mockReturnValue(() => {if (!current) throw Error('原正式实例已失效')})
     design.WFM_WORKFORM.refresh.mockImplementation(async () => {current = false})
     await expect(prepareFlowRunPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow('原正式实例已失效')
+  })
+
+  it.each(['object','model','business','missing','hidden','multiple','unreported','absent'])('rejects workbench %s before forms and steps', async issue => {
+    const {runtime, workbench, design} = fixture()
+    const view = workbench.WFOBJ_FLOW
+    const row = view.rows[0]!
+    if (issue === 'object') row['rowid'] = 'WF-2'
+    if (issue === 'model') row['WFMID'] = 'FM-2'
+    if (issue === 'business') row['BusTblObjID'] = 'BUS-2'
+    if (issue === 'missing') delete row['BusTblObjID']
+    if (issue === 'hidden') view.captureReadRow.mockImplementation((_row, fields: string[]) => {
+      if (fields.includes('BusTblObjID')) throw Error('原正式字段不可读')
+      return () => {}
+    })
+    if (issue === 'multiple') view.total = 2
+    if (issue === 'unreported') view.countReported = false
+    if (issue === 'absent') {view.rows = []; view.total = 0}
+    await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1'})).rejects.toThrow(/正式/)
+    expect(workbench.WFOBJ_FLOW_FORM.refresh).not.toHaveBeenCalled()
+    expect(workbench.WFOBJ_FLOW_RELATIONLINE_STEP.refresh).not.toHaveBeenCalled()
+    expect(design.WFM_WORKFORM.refresh).not.toHaveBeenCalled()
+  })
+
+  it.each(['monitor','workbench','steps','proof'])('rejects stale %s during design lookup', async issue => {
+    const {runtime, monitor, workbench, design} = fixture()
+    let current = true
+    if (issue === 'proof') workbench.WFOBJ_FLOW.captureReadRow.mockReturnValue(() => {
+      if (!current) throw Error('原查询已变化')
+    })
+    design.WFM_WORKFORM.refresh.mockImplementation(async () => {
+      current = false
+      if (issue === 'monitor') monitor.WFOBJ_FLOW = createView(monitor.WFOBJ_FLOW.rows)
+      if (issue === 'workbench') workbench.WFOBJ_FLOW = createView(workbench.WFOBJ_FLOW.rows)
+      if (issue === 'steps') workbench.WFOBJ_FLOW_RELATIONLINE_STEP = createView(workbench.WFOBJ_FLOW_RELATIONLINE_STEP.rows)
+    })
+    await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId:'S1'})).rejects.toThrow('原查询已变化')
   })
 
   it('rejects missing wfid', async () => {

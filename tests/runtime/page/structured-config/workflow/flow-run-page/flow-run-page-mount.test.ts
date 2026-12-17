@@ -137,7 +137,7 @@ function createRuntime(): PageRuntime {
   const workbench = {
     ApprovalOptions: originalOptionsView,
     ApprovalCommand: originalCommandView ?? approvalState,
-    WFOBJ_FLOW: createView([{rowid: 'WF-1', WFMID: 'FM-1'}]),
+    WFOBJ_FLOW: createView([{rowid: 'WF-1', WFMID: 'FM-1', BusTblObjID: 'BUS-1'}]),
     WFOBJ_FLOW_FORM: createView(emptyInstanceForms ? [] : [
       {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/business', FormParams: 'rowid=BUS-9', FormName: ''},
       {rowid: 'OF2', WFOBJID: 'WF-1', FORMID: 'F2', FormPath: '/business', FormParams: 'rowid=BUS-10', FormName: ''},

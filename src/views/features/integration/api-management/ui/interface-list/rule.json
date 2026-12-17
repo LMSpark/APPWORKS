@@ -111,7 +111,8 @@
                   {"type":"r-button","props":{"colSpan":1,"label":"调用","buttonType":"primary","onBeforeRender":"bindInvoke","onClick":"invokeInterface"}},
                   {"type":"r-button","props":{"colSpan":1,"label":"放弃未知结果","onBeforeRender":"bindAbandon","onClick":"abandonInterface"}}
                 ]},
-                {"type":"r-alert","props":{"alertType":"warning","closable":false,"title":"上次调用结果未知，不会重新发送；如需再次调用请先放弃该结果","onBeforeRender":"bindUnknown"}},
+                {"type":"r-alert","props":{"alertType":"warning","closable":false,"title":"上次调用结果未知，请先核对原请求，勿重复调用。放弃不会撤销外部操作。","onBeforeRender":"bindUnknown"}},
+                {"type":"r-alert","props":{"alertType":"info","closable":false,"title":"已收到本次接口返回。外部处理和接收情况仍需核对。","onBeforeRender":"bindResult"}},
                 {"type":"r-form","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@InterfaceCallRequest@default","gridColumns":1,"labelPosition":"top","showDataViewMeta":false,"autoColumns":false,"onBeforeRender":"bindResult"},"children":[
                   {"type":"r-json","props":{"field":"result","label":"调用结果","mode":"tree","readonly":true,"height":420}}
                 ]},
@@ -135,7 +136,7 @@
                   {"type":"r-button","props":{"colSpan":1,"label":"撤销输出修改","onBeforeRender":"bindOutputCancel","onClick":"cancelOutput"}},
                   {"type":"r-button","props":{"colSpan":1,"label":"保存","buttonType":"primary","onBeforeRender":"bindOutputSave","onClick":"saveOutput"}}
                 ]},
-                {"type":"r-alert","props":{"alertType":"warning","closable":false,"title":"上次调用结果未知，请在“调用输出”中放弃该结果后再重新设置","onBeforeRender":"bindOutputUnknown"}},
+                {"type":"r-alert","props":{"alertType":"warning","closable":false,"title":"调用输出中放弃该结果后再重新设置“调用输出”中放弃该结果后再重新设置","onBeforeRender":"bindOutputUnknown"}},
                 {"type":"r-table","props":{"dataViewKey":"EC84BD89BDBDF46B1FE5132DD53836E5@Base_TblField@default","showPagination":false,"showDataViewMeta":false,"maxHeight":460,
                   "actionColumn":{"label":"公共参数","width":140},"actions":{"children":[
                     {"type":"r-button","props":{"label":"设置公共参数","buttonType":"primary","link":true,"onBeforeRender":"bindOutputBinding","onClick":"bindOutput"}}

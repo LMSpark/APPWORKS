@@ -42,6 +42,12 @@
 
 原结果只关联原企业和调用，实际使用独立取证。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
 
+第 1015 批（03-07-09-01，接口定义与原请求）。登记接口的[调用命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L147)在核对提供方及名称后，从原数据空间按接口键 pid [独立重查全部输入定义](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L240)。仅投影 parid、pid、parname、parzdtype，核总数、可读性、唯一键和逐项一致性。原查询即使为空也要重查，不能按旧参数键过滤。行顺序及其他接口的变动不影响本次调用，测试值只取本次编辑，不用新查询覆盖。读取期间换域、权限不足、定义变化或输入变化均不派发。已发后原键变化不展示迟到结果，不重发。
+
+[参数竞争及恢复](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L325)、[输入乱序与草稿](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L349)、[切域及迟到](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L365)、[页面调用和重新设置输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L906)、[字段不可读](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L928)均为本地验证。实际服务仍须在执行时核定义版本和本次授权，前置检查无法排除最后一次查询后的竞争。
+
+[调用输出](../../src/views/features/integration/api-management/ui/interface-list/rule.json#L114)和[挂载用例](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L945)区分本次接口返回、结果未知和外部终态。放弃本地等待不撤销外部操作，后续明确新调用会产生新请求。现行 [FormData](../../backend-api-contracts/endpoints.ts#L321) 与 [Body](../../backend-api-contracts/endpoints.ts#L335) 返回未约定外部终态，不能从任意业务字段推导已完成。服务方补原请求、外部操作和接收记录的正式关联后，再按原域核查实际次数、终态及下游使用。
+
 ## 异常与恢复
 
 缺终态先交服务方查原请求，禁止自动重发。外部服务负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

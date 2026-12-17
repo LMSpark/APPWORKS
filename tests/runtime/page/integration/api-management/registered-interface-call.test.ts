@@ -321,3 +321,65 @@ it('调用寻址查询结果不完整时不派发',async()=>{
  expect(f.http.calls).toEqual([])
  expect(f.command.hasUnconfirmedSave).toBe(false)
 })
+
+it.each(['新增','移走','换键','重名','改名','类型','缺页','读取失败','等待改值','本地参数键','本地接口键'])('P19 参数复查拦截%s且不占用未知命令',async change=>{
+ for(const RequestType of ['Body','FormData']){
+  const f=await fixture(http=>{http.interfaces[0]!['RequestType']=RequestType})
+  const original=f.parameters.rows[0]!
+  await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+  const first=f.http.params[0]!
+  if(change==='新增')f.http.params.push({...first,parid:'D',parname:'new'})
+  if(change==='移走')first['pid']='I2'
+  if(change==='换键')first['parid']='Z'
+  if(change==='重名')first['parname']='opts'
+  if(change==='改名')first['parname']='new'
+  if(change==='类型')first['parzdtype']='array'
+  if(change==='缺页')f.http.parameterCount=3
+  if(change==='读取失败')f.http.parameterRead=async()=>{throw Error('读取失败')}
+  if(change==='等待改值')f.http.parameterRead=async()=>{f.parameters.updateEditingValue('A','testvalue','changed')}
+  if(change==='本地参数键')original['parid']='Z'
+  if(change==='本地接口键')f.interfaces.currentRow!['rowid']='I2'
+  await expect(f.save()).rejects.toThrow()
+  expect(f.http.calls).toHaveLength(0)
+  expect(f.command.hasUnconfirmedSave).toBe(false)
+  expect(f.parameters.rows[0]).toBe(original)
+ }
+})
+
+it('P19 参数复查按键对账，保留本次测试值，允许无关接口变化和乱序',async()=>{
+ const f=await fixture()
+ const first=f.parameters.rows[0]
+ f.parameters.updateEditingValue('A','testvalue','本次输入')
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ f.http.params[0]!['testvalue']='其他会话测试值'
+ f.http.params[2]!['parname']='city'
+ f.http.params.reverse()
+ const read=vi.fn(async()=>{})
+ f.http.parameterRead=read
+ await f.save()
+ expect(read).toHaveBeenCalledOnce()
+ expect(f.parameters.rows[0]).toBe(first)
+ expect(f.http.calls).toHaveLength(1)
+ expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{city:'本次输入'}})
+})
+it('P19 参数复查期间切换执行域不调用',async()=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1'})
+ f.http.parameterRead=async()=>{f.headers['X-AppId']='app-B'}
+ await expect(f.save()).rejects.toThrow()
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ expect(f.http.calls).toEqual([])
+})
+it.each(['参数','接口'])('P19 参数复查后已派发但%s键变化时不展示也不重发',async source=>{
+ const f=await fixture()
+ f.http.callRead=async()=>{
+  if(source==='参数')f.parameters.rows[0]!['parid']='Z'
+  else f.interfaces.currentRow!['rowid']='I2'
+ }
+ await f.command.addRow({interfaceId:'I1'})
+ await expect(f.save()).rejects.toThrow('结果未知')
+ await expect(f.save()).rejects.toThrow('结果未知')
+ expect(f.command.rows[0]?.['result']).toBeFalsy()
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.http.calls).toHaveLength(1)
+})

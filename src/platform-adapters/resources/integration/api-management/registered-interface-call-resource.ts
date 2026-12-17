@@ -17,8 +17,8 @@ type RegisteredInterfaceCallOptions=Readonly<{
 }>
 type Intent={interfaceId:string;request:RegisteredInterfaceCallRequest;assertRead:()=>void;attempt:DataSetCommandAttempt;result?:string}
 class RegisteredInterfaceCallUnknown extends Error{}
-const identity=['ProviderID','Name','RequestType','LinkUrl','request'] as const
-const parameterIdentity=['pid','parname','parzdtype'] as const
+const identity=['rowid','ProviderID','Name','RequestType','LinkUrl','request'] as const
+const parameterIdentity=['parid','pid','parname','parzdtype'] as const
 const parameterFields=[...parameterIdentity,'testvalue'] as const
 const text=(value:unknown)=>value===undefined||value===null?'':String(value)
 
@@ -44,7 +44,7 @@ function captureParameters(parameters:DataView,interfaces:DataView,interfaceId:s
  return()=>{assertResult();assertScope()}
 }
 
-/** 命令行ID只标识本次本地捕获；结果未知时可放弃该命令，再由用户重新调用。 */
+/** 命令行ID只标识本次本地捕获；放弃未知结果只结束本地等待，不撤销外部操作。 */
 export class RegisteredInterfaceCallResource{
  static readonly resourceId='integration:registered-interface-call'
  readonly #api:RegisteredInterfaceCallApi
@@ -98,7 +98,7 @@ export class RegisteredInterfaceCallResource{
      const current=parameters.getEditingPatch(key)
      if(parameterFields.some(field=>parameters.fieldAccess(source,field).read!=='visible')
       ||(current&&parameterIdentity.some(field=>Object.hasOwn(current,field)))||readValue()!==value){
-      throw Error('INTERFACE_CALL_PARAMETERS: 输入参数已变化，请核对后重新调用')
+      throw Error('INTERFACE_CALL_PARAMETERS: 输入参数已变化，请核对原请求')
      }
     })
     const paramName=text(source['parname']).trim(),value=readValue(),type=text(source['parzdtype'])
@@ -114,7 +114,7 @@ export class RegisteredInterfaceCallResource{
     if(interfaces.hasUnconfirmedSave||interfaces.dirtyTracking.hasPendingChanges()
      ||interfaceFields.some(field=>interfaces.fieldAccess(row,field).read!=='visible')
      ||(current&&identity.some(field=>Object.hasOwn(current,field)))||readFilter()!==originalFilter){
-     throw Error('INTERFACE_CALL_SOURCE: 接口定义或结果过滤已变化，请核对后重新调用')
+     throw Error('INTERFACE_CALL_SOURCE: 接口定义或结果过滤已变化，请核对原请求')
     }
     assertParameters()
     for(const read of parameterReads)read()
@@ -143,8 +143,9 @@ export class RegisteredInterfaceCallResource{
    submit:async row=>{
     guard();const intent=capture(row)
     if(intent.attempt.isConfirmed())return receipt(row,intent)
-    if(!intent.attempt.isPrepared())throw new RegisteredInterfaceCallUnknown('接口调用结果未知；不重新发送，可放弃后重新调用')
+    if(!intent.attempt.isPrepared())throw new RegisteredInterfaceCallUnknown('接口调用结果未知，不重新发送，请核对原请求')
     await verifyCallAddress(interfaces,intent,guard)
+    await verifyParameterDefinitions(parameters,intent,guard)
     try{
      const value=await this.#api.call({request:intent.request,headers:readScope().headers,beforeDispatch:()=>{
        guard()
@@ -179,7 +180,7 @@ export class RegisteredInterfaceCallResource{
    verify:row=>Promise.resolve().then(()=>{
     guard();const intent=capture(row)
     if(intent.attempt.isConfirmed())return receipt(row,intent)
-    throw new RegisteredInterfaceCallUnknown('接口调用结果未知；不重新发送，可放弃后重新调用')
+    throw new RegisteredInterfaceCallUnknown('接口调用结果未知，不重新发送，请核对原请求')
    }),
    isUnconfirmed:failure=>failure instanceof RegisteredInterfaceCallUnknown,
   }
@@ -226,11 +227,32 @@ async function verifyCallAddress(interfaces:DataView,intent:Intent,guard:()=>voi
  if(!dataSet||!source||interfaces.queryContext['providerId']!==provider||source['ProviderID']!==provider||source['Name']!==name){
   throw Error('INTERFACE_CALL_ADDRESS: 接口寻址与当前提供方或原名称不一致')
  }
- const rows=await readApiDefinitionRows({dataSet,modelName:'Base_DataServiceInterface',fields:['rowid',...identity],
+ const rows=await readApiDefinitionRows({dataSet,modelName:'Base_DataServiceInterface',fields:identity,
   filter:apiAnd(apiEqual('ProviderID',provider),apiEqual('Name',name)),check})
  check()
  const row=rows[0]
  if(rows.length!==1||row?.['rowid']!==intent.interfaceId||identity.some(field=>row[field]!==source[field])){
   throw Error('INTERFACE_CALL_ADDRESS: 接口寻址不唯一或定义已变化，请重新读取后核对')
+ }
+}
+
+/** 独立查询原接口全部参数定义。不能用旧参数键筛掉新增行，也不以另一会话保存的测试值替换本次输入。 */
+async function verifyParameterDefinitions(parameters:DataView,intent:Intent,guard:()=>void):Promise<void>{
+ const check=()=>{guard();intent.assertRead()}
+ check()
+ const dataSet=parameters.dataSet
+ if(!dataSet)throw Error('INTERFACE_CALL_PARAMETERS: 输入参数视图已释放')
+ const rows=await readApiDefinitionRows({dataSet,modelName:'_Base_ParamList',fields:parameterIdentity,
+  filter:apiEqual('pid',intent.interfaceId),check})
+ check()
+ const expected=new Map(parameters.rows.map(row=>[row['parid'],row] as const))
+ const conflict='INTERFACE_CALL_PARAMETERS: 输入参数定义已变化或身份不唯一，请重新读取后核对'
+ if(expected.size!==parameters.rows.length||rows.length!==expected.size)throw Error(conflict)
+ for(const row of rows){
+  const key=row['parid'],original=expected.get(key)
+  if(!original||parameters.getPkKey(original)!==key||parameterIdentity.some(field=>row[field]!==original[field])){
+   throw Error(conflict)
+  }
+  expected.delete(key)
  }
 }

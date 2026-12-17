@@ -902,3 +902,65 @@ it('输出采样复用原回执不重发，输入失效后只能明确重新调�
   expect(f.http.invocations).toHaveLength(2)
   expect(f.http.saves).toEqual([])
 })
+
+it.each([['调用输出','调用'],['输出内容','重新设置输出']])('P19 参数复查在%s的%s前拒绝新增定义，保留草稿并允许重新核对',async(tab,action)=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  const inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  await f.tab(tab)
+  if(tab==='输出内容')await vi.waitFor(()=>expect(f.ds.getView('Base_TblField')!.rows).toHaveLength(1))
+  inputs.updateEditingValue('A1','testvalue','本次测试')
+  const source=records('_Base_ParamList')
+  source.push({...source.find(row=>row['parid']==='A1')!,parid:'A9',parname:'other'})
+  await button(f.wrapper,action)!.trigger('click')
+  await flushPromises()
+  expect(f.http.invocations).toHaveLength(0)
+  expect(calls.rows).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(inputs.getEditingRow('A1')?.['testvalue']).toBe('本次测试')
+  expect(f.wrapper.text()).toContain('输入参数')
+  source.pop()
+  await button(f.wrapper,action)!.trigger('click')
+  await vi.waitFor(()=>expect(f.http.invocations).toHaveLength(1))
+  expect(f.http.saves).toHaveLength(0)
+})
+it.each(['parname','parzdtype','pid','parid'])('P19 参数复查期间撤回 %s 读取权限不调用',async field=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  const inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  await f.tab('调用输出')
+  const original=inputs.rows[0]
+  f.http.hiddenFieldsById['_Base_ParamList']={A1:[field]}
+  await button(f.wrapper,'调用')!.trigger('click')
+  await flushPromises()
+  expect(f.http.invocations).toEqual([])
+  expect(calls.rows).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(inputs.rows[0]).toBe(original)
+  expect(f.http.saves).toEqual([])
+})
+
+it.each(['受理','未知'])('P19 调用输出区分%s与外部终态',async outcome=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  await f.tab('调用输出')
+  const inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  f.http.invocationResult=outcome==='受理'?{accepted:true}:new Error('lost response')
+  await button(f.wrapper,'调用')!.trigger('click')
+  await vi.waitFor(()=>expect(f.http.invocations).toHaveLength(1))
+  await flushPromises()
+  if(outcome==='受理'){
+    expect(calls.currentRow?.['result']).toContain('accepted')
+    expect(f.wrapper.text()).toContain('外部处理和接收情况仍需核对')
+    inputs.updateEditingValue('A1','testvalue','change')
+    await vi.waitFor(()=>expect(f.wrapper.text()).not.toContain('外部处理和接收情况仍需核对'))
+  }else{
+    expect(calls.hasUnconfirmedSave).toBe(true)
+    expect(f.wrapper.text()).toContain('放弃不会撤销外部操作')
+    expect(f.wrapper.text()).not.toContain('外部处理和接收情况仍需核对')
+  }
+  expect(f.http.invocations).toHaveLength(1)
+})

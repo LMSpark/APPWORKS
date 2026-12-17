@@ -49,7 +49,7 @@ const unconfirmed = (view: DataView) => view.hasUnconfirmedSave
 /** 经调用命令资源对当前接口发起一次真实调用；明确失败时移除本次命令行，结果未知时保留待放弃，从不重新发送。 */
 export async function invokeApi(input: InterfaceCallViews): Promise<InterfaceReceipt> {
   const {calls, interfaces} = input
-  if (calls.hasUnconfirmedSave) throw new Error('上次调用结果未知，请先放弃该结果再重新调用')
+  if (calls.hasUnconfirmedSave) throw new Error('上次调用结果未知，请核对原请求，勿重复调用')
   const row = interfaces.currentRow, interfaceId = row ? interfaces.getPkKey(row) : undefined
   if (!row || interfaceId === undefined) throw new Error('请先选择接口')
   const resultFilter = String(interfaces.getEditingRow(interfaceId)?.['resultPath'] ?? '').trim() || '$'

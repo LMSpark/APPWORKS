@@ -112,7 +112,7 @@ export function fixture(http = new DictionaryHttp(), create = false, scenarioId 
   }]))})
   for (const model of models) runtime.bindModelView(dataSet.getView(model.metaName, 'default')!, model)
   const workspace = new DictionaryWorkspace({dataSet, dictionaryId: 'D1', purpose: 'data', create})
-  return {dataSet, workspace, http}
+  return {dataSet, workspace, http, models, runtime}
 }
 
 /** Separate application option space with real DataView query permissions for page integration tests. */

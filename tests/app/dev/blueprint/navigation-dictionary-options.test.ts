@@ -3,6 +3,9 @@ import {resolve} from 'node:path'
 import {describe, expect, it} from 'vitest'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 
+import {DataSet} from '@spark-appworks/spark-data'
+import {fixture} from '@/platform-adapters/api/platform/resources/structured-config/dictionary/tests/workspace.fixture'
+
 const pagedata = JSON.parse(readFileSync(resolve(process.cwd(), 'config/pages/data-platform/data-dictionary/pagedata.json'), 'utf8')) as {
   scenarioId: string
   tables: Record<string, {views: Record<string, {valueField?: string; labelField?: string; filterExpression?: unknown; queryConfig?: {fields?: string[]}}> }>
@@ -15,10 +18,43 @@ describe('blueprint navigation dictionary options', () => {
     const showType=table.views['NavigationShowType_Content']!
     const alignment=table.views['Navigationposition']!
     expect(pagedata.scenarioId).toBe('69B79AB779DF4C12A5595DACDF3283F1')
-    expect(showType).toMatchObject({valueField: 'val', labelField: 'txt', queryConfig: {fields: ['rowid', 'typeid', 'val', 'txt']}})
-    expect(alignment).toMatchObject({valueField: 'val', labelField: 'txt', queryConfig: {fields: ['rowid', 'typeid', 'val', 'txt']}})
+    expect(showType).toMatchObject({valueField: 'val', labelField: 'txt', queryConfig: {fields: ['rowid', 'typeid', 'val', 'txt', 'ordIdx']}})
+    expect(alignment).toMatchObject({valueField: 'val', labelField: 'txt', queryConfig: {fields: ['rowid', 'typeid', 'val', 'txt', 'ordIdx']}})
     expect(JSON.stringify(showType.filterExpression)).toContain('6AC2214E0E68E3D0C642A23F7224B666')
     expect(JSON.stringify(alignment.filterExpression)).toContain('5BFAFA09FE5D58B02F9994D6712B7098')
     expect(showType.filterExpression).not.toEqual(alignment.filterExpression)
   })
+})
+
+it('queries every navigation option view in maintained order with a stable entry key', async () => {
+  const {dataSet, models, runtime, http} = fixture()
+  dataSet.destroy()
+  const model = models.find(item => item.metaName === '_Base_DictData')!
+  const table = pagedata.tables[model.metaName]!
+  const consumer = DataSet.fromJson({scenarioId: pagedata.scenarioId, tables: {
+    [model.metaName]: {...table, modelBinding: {modelId: model.id, modelName: model.metaName},
+      columns: model.fields.map(field => ({name: field.name, type: field.type, isPrimaryKey: field.primaryKey}))},
+  }})
+  try {
+    const options = Object.keys(table.views).filter(key => key !== 'default')
+    expect(options).toHaveLength(8)
+    for (const key of options) {
+      const view = consumer.getView(model.metaName, key)!
+      runtime.bindModelView(view, model)
+      const filter = view.filterExpression
+      const typeid = filter && 'value' in filter ? filter.value : undefined
+      expect(typeid).toEqual(expect.any(String))
+      http.records[model.metaName] = [
+        {rowid: 'B', typeid, ordIdx: 2, val: '2', txt: '同名'},
+        {rowid: 'C', typeid, ordIdx: 1, val: '0', txt: '首项'},
+        {rowid: 'A', typeid, ordIdx: 2, val: '1', txt: '同名'},
+      ]
+      await view.refresh()
+      expect(view.loadingError).toBeNull()
+      expect(JSON.stringify(http.reads.at(-1)?.data)).toContain(String(typeid))
+      expect(view.rows.map(row => [row['rowid'], row['val'], row['txt']]), key).toEqual([
+        ['C', '0', '首项'], ['A', '1', '同名'], ['B', '2', '同名'],
+      ])
+    }
+  } finally { consumer.destroy() }
 })

@@ -6,17 +6,18 @@
     <RendererButton v-if="error && !loading" label="重试" @click="loadCurrentRoute" />
     <RendererTable v-if="ready" :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions" :auto-columns="false"
       :pagination="{pageSizes: [10, 20, 50], showJumper: true}" />
-    <RendererDialog v-if="ready && detailKey !== null" :key="detailKey" :model-value="true" :append-to-body="true"
-      title="申请详情" @update:model-value="closeDetail">
-      <ApplicationDetail :application-key="detailKey" />
+    <RendererDialog v-if="ready && selected" :key="selected.epoch" :model-value="true" :append-to-body="true"
+      title="申请详情" @update:model-value="selected.close">
+      <ApplicationDetail :application-key="selected.key.id" :expected="selected.key.expected" />
     </RendererDialog>
   </RendererSection>
 </template>
 
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed, watch} from 'vue'
 import {buildDataViewKey, ensureDataSetStaticInputTable, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererSection, RendererTable, type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
+import {useDirectorySelection} from './use-directory-selection'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {applicationPageScope, listFields} from './application-fields'
 import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
@@ -58,8 +59,10 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     if (catalog.rows.length === 0) catalog.addRows(applicationStates.map(state => ({...state})))
   },
 })
-const detailKey = ref<number | null>(null)
-const selectionError = ref('')
+const {selected,selectionError,select}=useDirectorySelection<{
+  id:number
+  expected:Readonly<Record<string,unknown>>
+}>('申请列表已变化，请重新选择申请')
 const columns = readonlyTextFields(listFields)
 const actions = computed<RToolbarProps>(() => ({children: [{
   type: 'r-button',
@@ -73,18 +76,19 @@ function openDetail(row: DataRow): void {
     if (!source || typeof key !== 'number' || !Number.isSafeInteger(key) || source.primaryKey !== 'id') {
       throw new Error('当前申请缺少可读的正式记录键')
     }
-    source.captureReadRow(row, ['id'])()
-    detailKey.value = key
+    const fields=['authorizer_appid','user_version'].filter(field=>source.fieldAccess(row,field).read==='visible')
+    const assertRead=source.captureReadRow(row,['id',...fields])
+    assertRead()
+    const expected=Object.fromEntries(fields.map(field=>[field,row[field]]))
+    select({id:key,expected},source,assertRead)
   } catch (cause) {
     selectionError.value = cause instanceof Error ? cause.message : '无法读取当前申请'
   }
 }
-function closeDetail(open: boolean): void {
-  if (!open) detailKey.value = null
-}
+
 watch(ready, value => {
   if (!value) {
-    detailKey.value = null
+    selected.value = null
     selectionError.value = ''
   }
 })

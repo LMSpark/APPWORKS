@@ -23,7 +23,11 @@
 
 ## 验收标准
 
-第 979 批（03-07-04-02）。[我的小程序](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L80)用账号目录原行的正式键及账号类型打开关联窗口。[查询变化时](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L91)复核原行，失效即关闭原实例并提示重新选择。每次开窗单独标识，原关闭回调不影响新窗口。[安装申请、渠道部署和生效绑定](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L47)各自使用[正式命名视图](../../src/platform-adapters/data-space/runtime.ts#L284)并限定本次账号，绑定另限 RUNTIME 和 ACTIVE。
+第 980 批（03-07-04-02）。[安装申请列表](../../src/views/features/integration/mp-open/ui/application-page.vue#L80)按触发行正式键打开独立详情，与账号目录共用[原查询失效处理](../../src/views/features/integration/mp-open/ui/use-directory-selection.ts#L29)。[申请详情](../../src/views/features/integration/mp-open/ui/application-detail.vue#L43)初读及重查都要求完整唯一的原申请，双方均可读的授权 AppId、版本号须一致，审批状态可推进。未获可读结果的字段不参与比对，也不能为相应账号、版本签收。
+
+[同账号同版本两笔申请](../../tests/runtime/application/mp-open/application-detail.test.ts#L70)核当前行与触发行不同。[独立重查](../../tests/runtime/application/mp-open/application-detail.test.ts#L57)、[错键、账号及版本冲突](../../tests/runtime/application/mp-open/application-detail.test.ts#L78)、[列表重查后迟到详情](../../tests/runtime/application/mp-open/application-detail.test.ts#L85)均不展示错误详情。申请的外部模板号与部署编号仅按原记录读取，精确部署及运行绑定仍待独立核验。
+
+第 979 批（03-07-04-02）。[我的小程序](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L71)用账号目录原行的正式键及账号类型打开关联窗口。[查询变化时](../../src/views/features/integration/mp-open/ui/use-directory-selection.ts#L29)复核原行，失效即关闭原实例并提示重新选择。每次开窗单独标识，原关闭回调不影响新窗口。[安装申请、渠道部署和生效绑定](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L47)各自使用[正式命名视图](../../src/platform-adapters/data-space/runtime.ts#L284)并限定本次账号，绑定另限 RUNTIME 和 ACTIVE。
 
 [翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L125)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L163)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
 

@@ -1,7 +1,7 @@
 <template>
   <p v-if="loading" role="status">正在读取申请详情…</p>
   <p v-if="error || proofError" role="alert">{{ error || proofError }}</p>
-  <RendererButton v-if="error && !loading" label="重试" @click="loadCurrentRoute" />
+  <RendererButton v-if="(error || proofError) && !loading" label="重试" @click="loadCurrentRoute" />
   <RendererForm v-if="ready && !proofError" :data-view-key="viewKey" :children="fields" :auto-columns="false"
     :show-data-view-meta="false" />
 </template>
@@ -14,7 +14,7 @@ import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature
 import {applicationPageScope, detailFields} from './application-fields'
 import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
-const props = defineProps<{applicationKey: number}>()
+const props = defineProps<{applicationKey: number; expected: Readonly<Record<string,unknown>>}>()
 const fields = readonlyTextFields(detailFields)
 const proofError = ref('')
 const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePageRuntime({
@@ -28,20 +28,32 @@ const {viewKey, session, ready, loading, error, loadCurrentRoute} = useFeaturePa
     view.filterExpression = DataViewFilter.condition({field: 'id', operator: 'eq', value: props.applicationKey}).toJSON()
   },
 })
-watch(ready, value => {
+watch(ready, (value, _, onCleanup) => {
   proofError.value = ''
   if (!value) return
   const source = session.runtime?.resolveView(viewKey.value)
-  const row = source?.rows[0]
+  if (!source) {proofError.value='缺少本次申请详情视图';return}
+  const verify=()=>verifyDetail(source)
+  const events=['requestStateChanged','rowsChanged','cleared','configChanged'] as const
+  for(const event of events)source.events.on(event,verify)
+  onCleanup(()=>{for(const event of events)source.events.off(event,verify)})
+  verify()
+}, {flush: 'sync'})
+
+function verifyDetail(source: DataView): void {
+  const row = source.rows[0]
   try {
-    if (!source || !row || source.primaryKey !== 'id' || !source.isCompleteResult(1) ||
+    if (!row || source.primaryKey !== 'id' || !source.isCompleteResult(1) ||
       row['id'] !== props.applicationKey) {
       throw new Error('无法按原申请键确认唯一详情')
     }
-    source.captureReadRow(row, ['id'])()
-    source.setCurrentRow(row)
+    const fields=Object.keys(props.expected).filter(field=>source.fieldAccess(row,field).read==='visible')
+    source.captureReadRow(row, ['id',...fields])()
+    if(fields.some(field=>row[field]!==props.expected[field]))throw Error('无法按原申请键确认唯一详情，账号或版本已变化')
+    if(source.currentRow!==row)source.setCurrentRow(row)
+    proofError.value=''
   } catch (cause) {
     proofError.value = cause instanceof Error ? cause.message : '无法读取当前申请详情'
   }
-}, {flush: 'sync'})
+}
 </script>

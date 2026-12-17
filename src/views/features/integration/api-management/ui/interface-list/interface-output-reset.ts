@@ -6,6 +6,7 @@
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {apiAnd, apiEqual, readApiDefinitionRows} from '@/platform-adapters/resources/integration/api-management/queries'
+import {stageInterfaceOutputs} from '@/platform-adapters/resources/integration/api-management/model-rules'
 import {invokeApi, outputFieldsOf, type InterfaceCallViews} from './interface-list-workspace'
 
 /** 当前接口命令、输出视图及原页面实例校验。 */
@@ -117,17 +118,34 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     try {receipt.assertCurrent()}
     catch (cause) {throw Error('原调用结果已失效，请核对已暂存的输出修改', {cause})}
   }
-  for (const item of changed) {
+  await stageInterfaceOutputs(outputs, interfaceId, async () => {
+    for (const item of changed) {
+      checkStaging()
+      outputs.updateEditingValue(item.id, 'DataType', item.type)
+    }
+    for (const [, item] of removed) {
+      checkStaging()
+      await outputs.removeRow(item.id)
+    }
+    for (const field of added) {
+      checkStaging()
+      await outputs.addRow({...addedFields, ...field})
+    }
     checkStaging()
-    outputs.updateEditingValue(item.id, 'DataType', item.type)
+  })
+}
+
+/** 仅撤销本视图的本地编辑。预检失败后先按原日志核对草稿，其他视图的批次不在此处处理。 */
+export function cancelInterfaceOutputs(outputs: DataView): void {
+  const dataSet = outputs.dataSet
+  if (!dataSet || outputs.mutating || outputs.hasUnconfirmedSave) throw Error('请先核验原输出保存结果')
+  const journal = dataSet.saveJournal
+  if (!journal.completed && journal.batchId) {
+    const [target] = journal.views
+    if (journal.views.length !== 1 || target?.tableName !== outputs.tableName || target.viewId !== outputs.viewId
+      || journal.currentRecoverableAction !== 'discard-not-applied') throw Error('请先处理原保存批次')
+    dataSet.discardSaveJournalNotApplied()
+    return
   }
-  for (const [, item] of removed) {
-    checkStaging()
-    await outputs.removeRow(item.id)
-  }
-  for (const field of added) {
-    checkStaging()
-    await outputs.addRow({...addedFields, ...field})
-  }
-  checkStaging()
+  outputs.discardPendingChanges()
 }

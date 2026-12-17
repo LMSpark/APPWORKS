@@ -62,9 +62,14 @@ function bindOutputReset() {
   const state=interfaces?.output()
   return {disabled:!state || state.locked || state.pendingCreate || state.unknown}
 }
-function bindOutputSave() {
+function bindOutputCancel() {
   const state=interfaces?.output()
   return {disabled:!state || state.locked || !state.pending}
+}
+async function cancelOutput() { await $page.invokeHostCommand('interfaces.cancelOutput') }
+function bindOutputSave() {
+  const state=interfaces?.output()
+  return {disabled:!state || state.locked || state.incomplete || !state.pending}
 }
 function bindOutputBinding() {
   const state=interfaces?.output()

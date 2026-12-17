@@ -23,7 +23,11 @@
 
 ## 验收标准
 
-第 986 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)暂存前按去除首尾空白的参数名核对[传输字段](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L38)。FormData 的 qy_is_filter 只传一次，业务参数占用该名时提示冲突。[调用及重新设置输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L727)均零派发，不留命令或待确认结果，不修改输出。[Body 对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L243)证明同名业务值仍可在 qy_client_param 内独立传递。
+第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L121)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L177)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L95)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L139)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
+
+[页面挂载](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)对照直接撤销和先经保存预检再撤销。两者均保留输入草稿，用户重新采样后一次保存两项新增。[未知结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L701)禁用撤销，仍按原批次回读。仅夹具验证。
+
+第 986 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)暂存前按去除首尾空白的参数名核对[传输字段](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L38)。FormData 的 qy_is_filter 只传一次，业务参数占用该名时提示冲突。[调用及重新设置输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L746)均零派发，不留命令或待确认结果，不修改输出。[Body 对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L243)证明同名业务值仍可在 qy_client_param 内独立传递。
 
 03-07-04-02 挂载及渠道概览受阻。[挂载命令及指南](../../backend-api-contracts/lowcode-endpoint-ledger.json#L5004)仅有源码路径证据。[页面登记](../../config/navigation/vue-pages.json#L64)与[场景装配](../../src/platform-adapters/data-space/runtime.ts#L242)未提供独立渠道概览合同。渠道服务方需提供当前人对原账号及目标小程序的动作许可、请求与回执键、挂载关系精确读取及各渠道状态来源、阶段含义和覆盖范围。恢复时分验无权零派发、获准一次提交、结果未知只核原次、独立重开同一关系及概览与实际状态一致。不得从指南或账号列表推断挂载成功。
 
@@ -55,9 +59,9 @@
 
 [翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L132)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L170)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
 
-第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L159)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L114)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
+第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L159)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L136)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L115)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
 
-[展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L369)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L411)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。
+[展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L369)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L429)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。
 
 第 977 批（03-07-04-01）。登记接口命令同时核[原执行域与应用](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L66)、[参数原查询和编辑值](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L94)、[接口身份、字段可读性与过滤条件](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L110)。[实际派发前及返回后](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L149)各检查一次。发送前变化拒绝派发，已发后变化保留原命令待核，不将迟到结果挂到新输入，核验不重发。
 

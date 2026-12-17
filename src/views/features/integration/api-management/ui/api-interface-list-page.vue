@@ -20,7 +20,8 @@ import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import type {ApiInterfaceListPageProps} from './api-interface-list-page.props'
 import {INTERFACE_KEYS, INTERFACE_SCENARIO_ID as scenarioId, syncPathParameters, invokeApi, abandonInterfaceCall} from './interface-list/interface-list-workspace'
-import {resetInterfaceOutputs} from './interface-list/interface-output-reset'
+import {incompleteOutputReset} from '@/platform-adapters/resources/integration/api-management/model-rules'
+import {cancelInterfaceOutputs, resetInterfaceOutputs} from './interface-list/interface-output-reset'
 import InterfaceJsonImportDialog from './interface-list/interface-json-import-dialog.vue'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './interface-list/rule.json?raw'
@@ -141,7 +142,7 @@ const listHost=computed(()=>{
       output:()=>{
         const outputs=view('Base_TblField')
         return {locked:locked.value,unknown:callUnconfirmed.value,pendingCreate:pendingCreate.value,
-          pending:!!outputs&&(outputs.hasEditingChanges()||outputs.dirtyTracking.hasPendingChanges())}
+          incomplete:!!dataSet&&!!incompleteOutputReset(dataSet),pending:!!outputs&&(outputs.hasEditingChanges()||outputs.dirtyTracking.hasPendingChanges())}
       },
       actions:()=>{
         const interfaces=view('Base_DataServiceInterface'),row=selected.value,id=selectedId.value
@@ -173,7 +174,11 @@ const listHost=computed(()=>{
         outputs: requireView('Base_TblField'), assertCurrent})
       pageService.showMessage('输出内容已重置，保存后生效', 'success')
     })
-    if(command==='interfaces.saveOutput')await act(()=>runFeatureTableAction(requireView('Base_TblField'),'save',{ui:pageService}))
+    if(command==='interfaces.cancelOutput')await act(()=>cancelInterfaceOutputs(requireView('Base_TblField')))
+    if(command==='interfaces.saveOutput')await act(()=>{
+      if(dataSet&&incompleteOutputReset(dataSet))throw Error('输出重设未完成，请先撤销输出修改')
+      return runFeatureTableAction(requireView('Base_TblField'),'save',{ui:pageService})
+    })
     if(command==='interfaces.bindOutput'){
       const outputs=view('Base_TblField')
       const row=outputs?.rows.find(item=>outputs.getPkKey(item)===input)

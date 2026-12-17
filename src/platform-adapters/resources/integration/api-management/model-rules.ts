@@ -3,7 +3,7 @@
  * 职责：在正式场景装配时注册API输出与公共参数领域约束，所有命名视图和保存入口共用。
  * 边界：不保存、不持有草稿、不装配第二数据空间；跨空间引用只沿原PageRuntime按需加载。
  */
-import type {DataSet,DataRow,DataTableQueryReferenceChange,DataTableQuerySaveReferences,DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
+import type {DataSet,DataView,DataRow,DataTableQueryReferenceChange,DataTableQuerySaveReferences,DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {apiAnd,apiEqual,apiDefinitionTable,readApiDefinitionRows} from './queries'
 const API='EC84BD89BDBDF46B1FE5132DD53836E5',CONFIG='446B5D94A71587E9BD4D325A4DF5F6F8',METADATA='8D1AB14DD8277F3E7017CD38F77B09FD'
@@ -66,8 +66,34 @@ async function readEndpointDefinition(input:Readonly<{dataSet:DataSet;id:string;
  if(rows.length!==1||row?.['rowid'] !== id||row['ProviderID']!==providerId)throw Error('API_REFERENCE_INTERFACE: 所属接口不存在或不属于当前服务')
  return row
 }
+/** 只跟踪原视图的重设是否完整。草稿、取消和提交仍由 DataView 承接。 */
+const interruptedOutputs=new WeakMap<DataSet,{view:DataView;interfaceId:string;staging:boolean}>()
+
+/** 整组暂存完成前禁止提交已经写入视图的前缀，失败后留给用户核对并撤销。 */
+export async function stageInterfaceOutputs(view:DataView,interfaceId:string,stage:()=>Promise<void>):Promise<void>{
+ const dataSet=view.dataSet
+ if(!dataSet||incompleteOutputReset(dataSet))throw Error('输出重设未完成，请先撤销输出修改')
+ const state={view,interfaceId,staging:true}
+ interruptedOutputs.set(dataSet,state)
+ try{
+  await stage()
+  interruptedOutputs.delete(dataSet)
+ }finally{state.staging=false}
+}
+
+/** 返回尚未完成重设的原接口键。撤销全部输出编辑后即可重新采样。 */
+export function incompleteOutputReset(dataSet:DataSet):string|undefined{
+ const state=interruptedOutputs.get(dataSet)
+ if(!state)return undefined
+ if(state.staging||state.view.hasEditingChanges()||state.view.dirtyTracking.hasPendingChanges())return state.interfaceId
+ interruptedOutputs.delete(dataSet)
+ return undefined
+}
+
 function outputReferences(dataSet:DataSet,host:ApiModelRuleHost):DataTableQuerySaveReferences{
  return{fields:outputFields,triggerFields:outputFields,validate:async({changes})=>{
+  const interrupted=incompleteOutputReset(dataSet)
+  if(interrupted&&changes.some(change=>change.values['tblid']===interrupted))throw Error('输出重设未完成，请先撤销输出修改')
   const check=scope(dataSet,host),providerId=provider(dataSet),destructive=changes.some(change=>change.kind!=='create')
   const page=destructive?host.getPage?.():undefined
   const scenarioId=text(dataSet.scenarioId,'scenarioId')

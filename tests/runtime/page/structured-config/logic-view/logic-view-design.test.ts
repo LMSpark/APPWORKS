@@ -592,6 +592,16 @@ describe('logic-view design page', () => {
     expect(params.hasUnconfirmedSave).toBe(false)
     expect(params.hasEditingChanges()).toBe(false)
   })
+  it('checks the stored design again when a parameter deletion is confirmed', async () => {
+    const {wrapper} = await openDesigner()
+    await wrapper.find('.el-table__body-wrapper tbody tr').trigger('click'); await flushPromises()
+    await wrapper.findAll('button').find(button => button.text() === '删除参数')!.trigger('click'); await flushPromises()
+    http.logicDesigns['V1']=[{Fields:[{ValueFun:{Type:'GetObjectArray',arrParamName:'first'}}]}]
+    await wrapper.findAll('button').find(button => button.text() === '确认删除')!.trigger('click'); await flushPromises()
+    expect(http.saves).toHaveLength(0)
+    expect(wrapper.text()).toContain('正式设计仍引用参数')
+    expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  })
   it('confirms deletion using parid and leaves the other target unchanged', async () => {
     const {wrapper} = await openDesigner()
     await wrapper.find('.el-table__body-wrapper tbody tr').trigger('click'); await flushPromises()

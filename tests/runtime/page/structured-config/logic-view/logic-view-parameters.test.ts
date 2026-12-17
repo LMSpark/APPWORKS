@@ -1,14 +1,14 @@
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {configureLogicFixture} from './logic-view.fixture'
+import {configureLogicFixture, LogicViewHttp} from './logic-view.fixture'
 import {afterEach,beforeEach, describe, expect, it, vi} from 'vitest'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {LowcodeLogicView} from '@/platform-adapters/resources/structured-config/logic-view/resource'
 import {buildFormalModels} from '../catalog/structured-config-catalog.fixture'
-import {ApiBackend} from '../../api-provider/api-provider.fixture'
+
 
 const service = vi.hoisted(() => ({readSpaceDefinition: vi.fn(), readModel: vi.fn(), readRequestScope: vi.fn(),readModelBatch:vi.fn(),readRelations:vi.fn(),createGateways:vi.fn()}))
-let http: ApiBackend, runtime: DataSpaceRuntimeApi
+let http: LogicViewHttp, runtime: DataSpaceRuntimeApi
 vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return http},
   lowcodeDesignFileUpload:undefined,
@@ -24,7 +24,7 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
 }))
 beforeEach(() => {
   vi.clearAllMocks()
-  http = new ApiBackend(); http.primaryKeys['_Base_ParamList'] = 'parid'
+  http = new LogicViewHttp(); http.primaryKeys['_Base_ParamList'] = 'parid'
   http.records = {_Base_ParamList: [{parid: 'P1', pid: 'V1', parname: 'first', pardesc: '原描述', testvalue: '1'},
     {parid: 'P2', pid: 'V2', parname: 'other', pardesc: '其它目标', testvalue: '2'}]}
   service.readRequestScope.mockReturnValue({token: 'scope', headers: {'X-AppId': 'APP'}})
@@ -111,4 +111,28 @@ describe('logical-view formal parameter resource', () => {
     expect(service.readModelBatch).not.toHaveBeenCalled();expect(service.createGateways).not.toHaveBeenCalled();expect(http.reads).toHaveLength(0)
     expect(service.readModel).not.toHaveBeenCalled()
   })
+})
+
+it.each(['rename','delete','missing','replaced','duplicate'])('blocks unsafe parameter changes before dispatch (%s)',async mode=>{
+  const ds=await parameters('V1'),view=ds.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+  if(mode==='missing')http.missingDesigns.add('V1')
+  else if(mode==='replaced')http.records['_Base_ParamList']![0]!['parname']='changed'
+  else if(mode==='duplicate')http.records['_Base_ParamList']!.push({pid:'V1',parid:'P3',parname:'renamed'})
+  else http.logicDesigns['V1']=[{Filter:{Filters:[{ValueFun:{Type:'GetInputParam',ParamName:'first'}}]}}]
+  if(mode==='delete')await view.removeRow('P1')
+  else view.updateEditingValue('P1','parname','renamed')
+  const result=await ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:['P1']}]}).catch(()=>({success:false}))
+  expect(http.saves).toHaveLength(0)
+  expect(result.success).toBe(false)
+  if(mode==='delete')expect(view.dirtyTracking.pendingDeleteIds.has('P1')).toBe(true)
+  else expect(view.getEditingRow('P1')?.['parname']).toBe('renamed')
+})
+
+it('allows editing test values without reading or modifying the design',async()=>{
+  const ds=await parameters('V1'),view=ds.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+  http.missingDesigns.add('V1')
+  view.updateEditingValue('P1','testvalue','updated')
+  expect((await ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:['P1']}]})).success).toBe(true)
+  expect(http.posts).toHaveLength(0)
+  expect(http.saves).toHaveLength(1)
 })

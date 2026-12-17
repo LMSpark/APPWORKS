@@ -10,6 +10,8 @@ import type {PageRuntime,PageRuntimeOptions} from '@spark-appworks/spark-project
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {readStructuredConfigScope} from '../catalog'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {bindParameterRules} from './output/parameter-rules'
+import {LOGIC_VIEW_DESIGN_VIEW} from './design-ops'
 import {LogicViewSourceViews} from './source-views'
 import {LogicViewOutputEdit} from './output/publication-edit'
 import {checkInterfaceInputs,logicViewParameterReferences,readParameterBindings} from './output/publication-inputs'
@@ -107,6 +109,13 @@ export class LowcodeLogicView {
    if(!result.countReported||result.rows.length!==result.total)throw Error('逻辑视图元数据尚未完整读取')
    if(page.getDataSet(this.parameterScenarioId)!==dataSet||view.queryContext['viewId']!==target||result.rows.some(row=>row[spec.targetField]!==target||result.fieldAccess(result.rowKey(row),spec.targetField).read!=='visible'))throw Error('逻辑视图元数据返回目标之外的记录')
   }
+  if(spec.viewId===this.parameterViewId)bindParameterRules(view,target,()=>{
+   assertCurrent()
+   const file=page.getDataSet(this.navigationScenarioId)?.getView(LOGIC_VIEW_DESIGN_VIEW)
+   if(!file||page.getDataSet(this.parameterScenarioId)!==dataSet||view.destroyed||view.queryContext['viewId']!==target
+    ||file.queryContext['viewId']!==target)throw Error('逻辑视图参数工作区已变化')
+   return file
+  })
   if(view.requestState!==RequestState.Loaded){await view.refresh();assertCurrent();if(view.loadingError)throw view.loadingError}
   // 从原正式结果取声明，同时由查询owner核对已缓存结果的原应用/登录scope；不比较含草稿的本地行数。
   if(!view.countReported)throw Error('逻辑视图元数据尚未完整读取')

@@ -3,12 +3,13 @@
  * 职责：按设计文件、正式输出两个独立提交边界编排一次逻辑视图发布。
  * 边界：仅持原运行实例、原捕获及只读证明；草稿、查询、提交与未知核验仍归SPARK data。
  */
-import {RequestState,withQueryView,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
+import {RequestState,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch,type DataSpaceDefinitionSavePart} from '../../../../data-space/model-source/data-space-definition-save'
 import {readStructuredConfigScope} from '../../catalog'
 import {LOGIC_VIEW_DESIGN_VIEW} from '../design-ops'
 import {LowcodeLogicView} from '../resource'
+import {readStoredDesign} from './publication-inputs'
 import type {LogicViewOutputEdit} from './publication-edit'
 
 type Input=Readonly<{page:PageRuntime;viewId:string;assertCurrent:()=>void}>
@@ -100,16 +101,8 @@ export class LogicViewPublication{
   this.checkDesign(!file);this.checkOutputs()
   await output.verify()
   this.checkDesign(!file);this.checkOutputs()
-  await withQueryView(this.#file,'logicPublicationDesign',async view=>{
-   if(view.queryContext['viewId']!==id)throw Error('正式设计查询目标已变化')
-   await view.refresh()
-   this.checkDesign(!file);this.checkOutputs()
-   if(view.loadingError)throw view.loadingError
-   const row=view.rows[0]
-   if(view.requestState!==RequestState.Loaded||view.rows.length!==1||!row||view.getPkKey(row)!==id
-    ||row['viewId']!==id||view.fieldAccess(row,'designJson').read!=='visible'
-    ||designProof(row['designJson'])!==(file?this.#baseline:this.#proof))throw Error('正式设计已变化，请重新打开核对后再发布')
-  })
+  const stored=await readStoredDesign(this.#file,id)
+  if(designProof(stored)!==(file?this.#baseline:this.#proof))throw Error('正式设计已变化，请重新打开核对后再发布')
   this.checkDesign(!file);this.checkOutputs();output.assertUnchanged()
   if(!file)this.#fileConfirmed=true
  }

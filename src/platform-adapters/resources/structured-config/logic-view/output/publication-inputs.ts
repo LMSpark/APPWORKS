@@ -48,7 +48,7 @@ export function logicViewParameterReferences(design: unknown): ReadonlySet<strin
 }
 
 /** 每次以原参数视图的独立查询核实 pid、parid 和引用名称，保留编辑器草稿。 */
-export async function readParameterBindings(template: DataView, viewId: string, names: ReadonlySet<string>): Promise<string> {
+export async function readParameterNames(template: DataView, viewId: string): Promise<ReadonlyMap<string,string>> {
   const filter = DataViewFilter.condition({field:'pid',operator:'eq',value:{Type:'GetInputParam',ParamName:'viewId'}}).toJSON()
   const check = (view: DataView) => {
     if (view.destroyed || view.primaryKey !== 'parid' || view.queryContext['viewId'] !== viewId
@@ -72,10 +72,31 @@ export async function readParameterBindings(template: DataView, viewId: string, 
       }
       ids.add(id); bindings.set(name,id)
     }
-    return JSON.stringify([...names].map(name => {
-      const id = bindings.get(name)
-      if (!id) throw Error('视图参数引用没有对应的正式名称')
-      return [name,id]
-    }))
+    return bindings
+  })
+}
+
+/** 发布只比较本次实际引用的正式参数键。 */
+export async function readParameterBindings(template: DataView, viewId: string, names: ReadonlySet<string>): Promise<string> {
+  const bindings = await readParameterNames(template, viewId)
+  return JSON.stringify([...names].map(name => {
+    const id = bindings.get(name)
+    if (!id) throw Error('视图参数引用没有对应的正式名称')
+    return [name,id]
+  }))
+}
+
+/** 发布和参数变更独立读取正式文件，不替换设计器的编辑内容。 */
+export async function readStoredDesign(file: DataView, id: string): Promise<string> {
+  return withQueryView(file,'logicPublicationDesign',async view=>{
+    if(view.queryContext['viewId']!==id)throw Error('正式设计查询目标已变化')
+    await view.refresh()
+    if(view.loadingError)throw view.loadingError
+    const row=view.rows[0]
+    if(file.destroyed||file.queryContext['viewId']!==id||view.queryContext['viewId']!==id
+      ||view.requestState!==RequestState.Loaded||view.rows.length!==1||!row||view.getPkKey(row)!==id
+      ||row['viewId']!==id||view.fieldAccess(row,'designJson').read!=='visible'
+      ||typeof row['designJson']!=='string')throw Error('正式设计已变化，请重新打开核对后再发布')
+    return row['designJson']
   })
 }

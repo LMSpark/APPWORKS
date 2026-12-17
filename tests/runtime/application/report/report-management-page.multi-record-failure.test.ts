@@ -325,8 +325,7 @@ describe('报表多记录修改的失败收敛', () => {
     const paging = mode === 'partial' ? vi.spyOn(versions, 'nextPageAvailable', 'get').mockReturnValue(true) : undefined
     try {
       await rowAction(f, '删除', infoRow(f))
-      if (mode === 'refreshed') await f.info.refresh()
-      await confirmBox(true)
+      if (mode === 'refreshed') {await f.info.refresh(); await confirmBox(true)}
       await vi.waitFor(() => expect(document.body.textContent).toContain(
         mode === 'refreshed' ? '原查询身份或行已变化' : '报表版本未完整读取'))
       expect(f.http.saves).toHaveLength(0)
@@ -626,5 +625,95 @@ describe('报表多记录修改的失败收敛', () => {
       expect(persisted.info.rows).toMatchObject([{rowid: 'R1', version_dataid: 'D2', RptDesc: ''}])
       expect(persisted.versions.rows.find(row => row['rowid'] === 'V1')?.['DataFormID']).toBe('D2')
     } finally {release?.()}
+  })
+})
+
+describe('报表删除范围', () => {
+  it.each(['新增', '减少', '同数换键', '查询替换', '切换导航', '总数未知', '截断'])('确认期间%s不提交', async mode => {
+    const f = await open()
+    await seed(f)
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    const rows = f.http.records['Base_Report']!
+    await rowAction(f, '删除', infoRow(f))
+    const original = {...rows[1], rowid: 'V3'}
+    if (mode === '新增') rows.push(original)
+    if (mode === '减少') rows.pop()
+    if (mode === '同数换键') rows[1] = original
+    if (mode === '查询替换') await versions.refresh()
+    if (mode === '切换导航') state.setReloadBlocked?.(true)
+    const spy = mode === '总数未知' ? vi.spyOn(versions, 'countReported', 'get').mockReturnValue(false)
+      : mode === '截断' ? vi.spyOn(versions, 'nextPageAvailable', 'get').mockReturnValue(true) : undefined
+    try {
+      await confirmBox(true)
+      await flushPromises()
+      expect(f.http.saves).toHaveLength(0)
+      expect(f.info.rows).toHaveLength(1)
+      expect(f.instance.isDirty).toBe(false)
+      expect(f.wrapper.text()).toMatch(/版本范围已变化|原正式查询结果已失效|未完整读取|原报表已失效/)
+    } finally {spy?.mockRestore()}
+  })
+
+  it.each(['版本未标记', '报表未标记', '标记后切换', '标记被撤销', '版本归属改变'])('本地%s时不派发部分删除', async mode => {
+    const f = await open()
+    await seed(f)
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    const target = mode === '报表未标记' ? f.info : versions
+    const remove = target.removeRow.bind(target)
+    const spy = vi.spyOn(target, 'removeRow').mockImplementationOnce(async id => {
+      if (mode === '版本未标记' || mode === '报表未标记') return false
+      const result = await remove(id)
+      if (mode === '标记后切换') state.setReloadBlocked?.(true)
+      else if (mode === '版本归属改变') versions.rows.find(row => row['rowid'] !== id)!['RptID'] = 'R2'
+      else versions.discardPendingChanges([id])
+      return result
+    })
+    try {
+      await rowAction(f, '删除', infoRow(f))
+      await confirmBox(true)
+      expect(spy).toHaveBeenCalled()
+      expect(f.http.saves).toHaveLength(0)
+      expect(f.info.rows).toHaveLength(1)
+      expect(versions.rows).toHaveLength(2)
+      expect(f.instance.isDirty).toBe(false)
+      expect(f.wrapper.text()).toMatch(/未完整标记|原报表已失效|原正式字段已变化/)
+    } finally {spy.mockRestore()}
+  })
+
+  it('无版本且未启用时只删除确认的同名报表', async () => {
+    const f = await open()
+    await seed(f)
+    f.http.records['Base_ReportInfo']!.push({rowid:'R2', RptName:'报表一', version_id:'', version_dataid:''})
+    await f.info.refresh()
+    await rowAction(f, '删除', f.info.rows.find(row => row['rowid'] === 'R2')!)
+    const prompt = document.body.textContent
+    await confirmBox(true)
+    expect(prompt).toContain('报表编号 R2')
+    expect(prompt).toContain('0 个版本')
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.http.records['Base_ReportInfo']).toMatchObject([{rowid:'R1'}])
+    expect(f.http.records['Base_Report']).toHaveLength(2)
+  })
+
+  it('报表头引用的版本未读到时不允许删除', async () => {
+    const f = await open()
+    await seed(f)
+    f.http.records['Base_Report'] = []
+    await rowAction(f, '删除', infoRow(f))
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.wrapper.text()).toContain('未读到启用版本')
+  })
+
+  it('显示原报表键和版本数，排序变化不改变已确认集合', async () => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '删除', infoRow(f))
+    const prompt = document.body.textContent
+    f.http.records['Base_Report']!.reverse()
+    await confirmBox(true)
+    await vi.waitFor(() => expect(f.http.saves).toHaveLength(2))
+    expect(prompt).toContain('报表编号 R1')
+    expect(prompt).toContain('2 个版本')
+    expect(f.http.records['Base_ReportInfo']).toHaveLength(0)
+    expect(f.http.records['Base_Report']).toHaveLength(0)
   })
 })

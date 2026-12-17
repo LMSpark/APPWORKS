@@ -240,32 +240,80 @@ const remove = (row: DataRow) => guarded(async () => {
   const info = view(viewKey.value), id = idOf(info, row)
   assertSettled()
   const nameReadable = info.fieldAccess(row, 'RptName').read === 'visible'
-  const assertReport = info.captureReadRow(row, [...info.effectivePkFields, ...(nameReadable ? ['RptName'] : [])])
-  const label = nameReadable ? textOf(row, 'RptName') || String(id) : String(id)
-  if (!await pageService.showConfirm(`确定删除报表"${label}"及其全部版本吗？`, '删除确认', {type: 'warning'})) return
-  assertReport()
-  assertSettled()
-  const versions = view(versionsKey)
-  const reports = view(reportKey)
-  versions.queryContext = {reportId: String(id)}
-  await versions.refresh()
-  if (versions.loadingError) throw versions.loadingError
-  assertReport()
-  versions.captureReadResult()()
-  if (versions.nextPageAvailable === true || versions.countReported === true && versions.total !== versions.rows.length) {
-    throw new Error('报表版本未完整读取，不能删除报表')
+  const assertReport = info.captureReadRow(row, [...info.effectivePkFields, 'version_id', ...(nameReadable ? ['RptName'] : [])])
+  const page = session.runtime, versions = view(versionsKey), reports = view(reportKey)
+  const assertScope = () => {
+    if (info.commitMode !== 'staged' || versions.commitMode !== 'staged'
+      || reloadBlocked.value || !page || !session.isCurrent(page) || view(viewKey.value) !== info
+      || view(versionsKey) !== versions || view(reportKey) !== reports || versions.queryContext['reportId'] !== String(id)) {
+      throw Error('原报表已失效，请重新查询')
+    }
   }
-  const versionIds = versions.rows.map(version => {
-    versions.captureReadRow(version, [...versions.effectivePkFields, 'RptID'])()
-    if (textOf(version, 'RptID') !== String(id)) throw new Error('版本与当前报表不一致')
-    return idOf(versions, version)
-  })
+  // 确认前列明范围，确认后重新查询。仅比较原生键集合，排序不能改变删除目标。
+  const readVersions = async () => {
+    assertReport()
+    assertScope()
+    assertSettled()
+    await versions.refresh()
+    if (versions.loadingError) throw versions.loadingError
+    assertReport()
+    assertScope()
+    assertSettled()
+    const current = versions.captureReadResult()
+    current()
+    if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
+      || versions.countReported !== true || versions.nextPageAvailable === true || versions.total !== versions.rows.length) {
+      throw Error('报表版本未完整读取，不能删除报表')
+    }
+    const proofs = new Map<string | number, () => void>()
+    for (const version of versions.rows) {
+      const check = versions.captureReadRow(version, [...versions.effectivePkFields, 'RptID'])
+      const owner = version['RptID'], versionId = idOf(versions, version)
+      if ((typeof owner !== 'string' && typeof owner !== 'number') || String(owner) !== String(id)) throw Error('版本与当前报表不一致')
+      if (proofs.has(versionId)) throw Error('报表版本键重复，不能删除报表')
+      proofs.set(versionId, check)
+    }
+    const ids = [...proofs.keys()]
+    const active = row['version_id']
+    if (active !== null && active !== '' && ids.filter(key => String(key) === String(active)).length !== 1) {
+      throw Error('未读到启用版本，不能删除报表')
+    }
+    return {proofs, current}
+  }
+  versions.queryContext = {reportId: String(id)}
+  const original = await readVersions()
+  const label = nameReadable ? textOf(row, 'RptName') : ''
+  if (!await pageService.showConfirm(`确定删除报表${label ? `“${label}”` : ''}（报表编号 ${id}）及其 ${original.proofs.size} 个版本吗？`, '删除确认', {type: 'warning'})) return
+  original.current()
+  const latest = await readVersions()
+  const versionIds = [...latest.proofs.keys()]
+  const staged: Array<{target: DataView; key: string | number; snapshot: DataRow}> = []
+  const stage = async (target: DataView, key: string | number) => {
+    assertScope()
+    latest.current()
+    if (target.dirtyTracking.hasPendingChanges(key) || target.hasEditingChanges(key)) throw Error('原删除目标已有其他修改')
+    const removed = await target.removeRow(key)
+    const snapshot = target.dirtyTracking.getPendingDeleteSnapshot(key)
+    if (removed !== true || !snapshot) throw Error('报表及版本未完整标记，已停止删除')
+    staged.push({target, key, snapshot})
+  }
+  if (original.proofs.size !== latest.proofs.size || versionIds.some(key => !original.proofs.has(key))) {
+    throw Error('报表版本范围已变化，请重新核对后再删除')
+  }
   let dispatched = false
   let readback: string | undefined
   try {
-    for (const versionId of versionIds) await versions.removeRow(versionId)
+    for (const [versionId, check] of latest.proofs) {
+      check()
+      await stage(versions, versionId)
+    }
     assertReport()
-    await info.removeRow(id)
+    await stage(info, id)
+    assertScope()
+    latest.current()
+    if (staged.some(({target, key, snapshot}) => target.dirtyTracking.getPendingDeleteSnapshot(key) !== snapshot)) {
+      throw Error('报表及版本未完整标记，已停止删除')
+    }
     dispatched = true
     readback = await commitReportChangesAndRead(
       {label: '删除报表', kind: 'delete', targets: [{view: versions, ids: versionIds}, {view: info, ids: [id]}]},
@@ -273,8 +321,9 @@ const remove = (row: DataRow) => guarded(async () => {
     )
   } catch (cause) {
     if (!dispatched) {
-      if (info.dirtyTracking.hasPendingChanges()) info.discardPendingChanges([id])
-      if (versions.dirtyTracking.hasPendingChanges()) versions.discardPendingChanges(versionIds)
+      for (const {target, key, snapshot} of staged) {
+        if (!target.destroyed && target.dirtyTracking.getPendingDeleteSnapshot(key) === snapshot) target.discardPendingChanges([key])
+      }
     }
     throw cause
   }

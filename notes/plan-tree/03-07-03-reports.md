@@ -21,6 +21,10 @@
 
 实现分工见[03-07-08 报表与导出包](03-07-08-capability-reporting.md)、[03-06-09 文件与引用包](03-06-09-capability-files.md)。各项的正式要求、源码位置和待验条件按本表编号回查[上级的需求与源码覆盖](03-07-business-options.md#需求与源码覆盖)。
 
+第 974 批（03-07-03-01，删除整份报表）。[版本范围](../../src/views/features/integration/report/ui/report-management-page.vue#L253)按报表正式键查全部授权版本，核总数、是否截断、版本键、归属及启用版本引用。[确认框](../../src/views/features/integration/report/ui/report-management-page.vue#L286)显示可读名称、编号和版本数。确认后重读同一范围，新增、减少或同数换键须重新确认，排序变化不影响目标。[逐行标记](../../src/views/features/integration/report/ui/report-management-page.vue#L306)复核原行和执行域，报表头与各版本的删除快照全部保留才提交。派发前失效只撤销本次仍匹配的标记，已发结果沿原批次处理。
+
+[范围变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L631)、[标记失败与归属变更](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L656)、[同名且无版本](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L682)、[缺启用版本](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L697)及[排序变化](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L706)已做本地挂载验证。服务端仍须按正式引用、权限和并发条件核定删除，双会话验证最后读取后新增版本不能被误删或残留为孤立记录。
+
 ## 验收标准
 
 改变过滤条件、模板或权限后重开历史输出，确认内容对应原次范围，撤权后不能继续访问。

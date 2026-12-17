@@ -2,7 +2,7 @@ import {createFlowRunCandidatesBinding} from '@/platform-adapters/resources/syst
 import {handlingFixture} from './handling-waiting.fixture'
 import {readFileSync} from 'node:fs'
 import {expect, it, vi} from 'vitest'
-import {DataSpaceRuntimeApi, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceRuntimeApi, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
 import {createApprovalCommandBindings} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/runtime-bindings'
@@ -537,5 +537,85 @@ it.each(['options', 'submit', 'revoke', 'sent'])('rechecks step uniqueness durin
     if (mode === 'sent') await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/未知/)
     else expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
     expect(http.calls).toHaveLength(mode === 'sent' ? 1 : 0)
+  } finally {ds.destroy()}
+})
+
+it('P16 keeps a plain application independent of workbench projections and commands', async () => {
+  const http = new Http(), scenarioId = 'plain-application'
+  const config = new ScenarioViewConfig(scenarioId, JSON.stringify({scenarioId, tables:{
+    ApprovalOptions:{modelBinding:{modelName:'ApprovalOptions',modelId:'plain-model'},views:{default:{autoLoad:false,queryConfig:{fields:['rowid','name']}}}},
+  }}))
+  const input = {config, http, readScope:vi.fn(() => ({token:'t',headers:{}})), assertCurrent:vi.fn()}
+  expect(createApprovalOptionsBindings(input)).toEqual({})
+  expect(createApprovalCommandBindings(input)).toEqual({})
+  expect(input.readScope).not.toHaveBeenCalled()
+  const api = new DataSpaceRuntimeApi({http,readScope:()=>({token:'t',headers:{'X-AppId':'APP'}})})
+  http.records={ApprovalOptions:[{rowid:'BUS1',name:'普通事项'}]}
+  const ds = new LowcodeDataSpaceAssembler(api,http).assemble({config,space:{dataSpaceId:scenarioId,name:'普通应用'},
+    models:buildFormalModels({ApprovalOptions:['rowid','name']},()=> 'plain-model'),relations:[],
+    ...createApprovalOptionsBindings(input),...createApprovalCommandBindings(input)}).dataSet
+  try {
+    const ordinary=ds.getView('ApprovalOptions')!
+    await ordinary.refresh()
+    expect(ordinary.loadingError).toBeNull()
+    expect(ordinary.rows).toMatchObject([{rowid:'BUS1',name:'普通事项'}])
+    expect(ds.getView('ApprovalCommand')).toBeUndefined()
+  } finally {ds.destroy()}
+  expect(http.calls).toHaveLength(0)
+})
+
+it.each(['ApprovalOptions','ApprovalCandidates','AppendOptions','AppendCandidates','ApprovalContinuation','AppendStepStates','AppendHandleStates'])('P16 refuses %s on a same-name plain application view', name => {
+  const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
+  const config = new ScenarioViewConfig(scene, readFileSync('config/pages/workflow/flow-workbench/pagedata.json','utf8'))
+  const http = new Http(), readScope = vi.fn(() => ({token:'t',headers:{}}))
+  const factory = createApprovalOptionsBindings({config,http,readScope,assertCurrent:()=>{}}).projectionBindings?.[name]
+  if (!factory) throw Error('missing projection')
+  const ds = new DataSet({dataSetName:'ordinary',scenarioId:'plain-application',tables:{}})
+  try {
+    for (const tableName of new Set(['ApprovalOptions','AppendOptions','WFOBJ_FLOW_RELATIONLINE_STEP',name])) {
+      ensureDataSetResourceView({dataSet:ds,tableName,resource:{resourceType:'logical-view',resourceId:tableName},columns:[{name:'id',primary:true}]})
+    }
+    expect(() => factory(ds.getView(name)!)).toThrow(/审批工作台/)
+    expect(readScope).not.toHaveBeenCalled()
+    expect(http.calls).toHaveLength(0)
+  } finally {ds.destroy()}
+})
+
+it('P16 drops late options when the same business object changes steps and reads the new step independently', async () => {
+  const {ds,http,optionsView}=await fixture([{rowid:'S1',WFOBJID:'WF1'},{rowid:'S2',WFOBJID:'WF1'}],false)
+  try {
+    const context={modelId:'FM1',stepId:'S1',busRowId:'BUS1',formid:'F1'}
+    optionsView.queryContext=context
+    http.beforeOptions=async()=>{optionsView.queryContext={...context,stepId:'S2'}}
+    await optionsView.refresh()
+    expect(optionsView.rows).toHaveLength(0)
+    delete http.beforeOptions
+    http.options={curNode:{rowid:'NEW'}}
+    await optionsView.refresh()
+    expect(optionsView.loadingError).toBeNull()
+    expect(optionsView.rows[0]?.['payload']).toEqual(http.options)
+    expect(http.calls.map(call=>call.params)).toEqual([context,{...context,stepId:'S2'}])
+  } finally {ds.destroy()}
+})
+it.each(['ApprovalOptions','ApprovalContinuation'])('P16 rejects replaced %s before consulting the successor', async name => {
+  const {ds,config,http}=await fixture()
+  try {
+    const continuation=ensureDataSetResourceView({dataSet:ds,tableName:'ApprovalContinuation',resource:{resourceType:'logical-view',resourceId:'workflow:approval-continuation'},columns:[{name:'id',primary:true},{name:'enableNext',type:'boolean'}]})
+    const factory=createApprovalOptionsBindings({config,http,readScope:()=>({token:'t',headers:{}}),assertCurrent:()=>{}}).projectionBindings?.['ApprovalContinuation']
+    if (!factory) throw Error('missing continuation')
+    bindDataSetReadonlyCommandQuery(continuation,factory(continuation))
+    continuation.queryContext={stepId:'S1'}
+    const get=ds.getView.bind(ds)
+    const lookup=vi.spyOn(ds,'getView').mockImplementation((table,id)=>table===name?undefined:get(table,id))
+    try {
+      await continuation.refresh()
+      expect(continuation.loadingError).toBeTruthy()
+      expect(continuation.rows).toHaveLength(0)
+      expect(http.calls).toHaveLength(0)
+    } finally {lookup.mockRestore()}
+    await continuation.refresh()
+    expect(continuation.loadingError).toBeNull()
+    expect(continuation.rows[0]?.['enableNext']).toBe(true)
+    expect(http.calls).toMatchObject([{url:'/api/Flow/CanAutoSubmitAfter',data:{curStepId:'S1'}}])
   } finally {ds.destroy()}
 })

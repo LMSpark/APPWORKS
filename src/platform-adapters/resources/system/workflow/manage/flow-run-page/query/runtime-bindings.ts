@@ -23,7 +23,7 @@ export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpa
   if (!isRecord(declared) || declared['resourceType'] !== 'logical-view' || declared['resourceId'] !== 'workflow:approval-options' || Object.hasOwn(declared, 'modelBinding')) throw Error('审批选项投影声明无效')
   const candidates = isRecord(tables) ? tables['ApprovalCandidates'] : undefined
   if (!isRecord(candidates) || candidates['resourceType'] !== 'logical-view' || candidates['resourceId'] !== 'workflow:approval-candidates' || Object.hasOwn(candidates, 'modelBinding')) throw Error('审批候选投影声明无效')
-  return {projectionBindings: {...createFlowAppendDictionaryBindings(input), ApprovalOptions: view => {
+  const projections: ProjectionBindings = {...createFlowAppendDictionaryBindings(input), ApprovalOptions: view => {
     const ds = view.dataSet
     const guard = () => {input.assertCurrent(); if (!ds || ds.destroyed || view.destroyed || ds.getView('ApprovalOptions') !== view) throw Error('审批选项空间已失效')}
     const client = createFlowRunPageClient({http: input.http, readScope: input.readScope, scenarioId: FLOW_MONITOR_SCENARIO_ID, assertCurrent: guard})
@@ -70,5 +70,28 @@ export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpa
     const guard = () => {input.assertCurrent(); if (ds?.destroyed || view.destroyed) throw Error('自动后继空间已失效')}
     const client = createFlowRunPageClient({http: input.http, readScope: input.readScope, scenarioId: FLOW_MONITOR_SCENARIO_ID, assertCurrent: guard})
     return createFlowRunContinuationBinding({view, source, client, guard})
-  }}}
+  }}
+  return {projectionBindings: bindWorkbenchViews(projections)}
+}
+
+type ProjectionBindings = NonNullable<LowcodeDataSpaceAssemblerInput['projectionBindings']>
+
+/** 仅向原工作台的登记视图装配。普通场景可有同名表，不能借用工作台投影。 */
+function bindWorkbenchViews(projections: ProjectionBindings): ProjectionBindings {
+  const bindings: Record<string, ProjectionBindings[string]> = {}
+  for (const [name, factory] of Object.entries(projections)) {
+    bindings[name] = view => {
+      const ds = view.dataSet
+      const assertView = () => {
+        if (ds?.scenarioId !== FLOW_WORKBENCH_SCENARIO_ID || ds.destroyed || view.destroyed ||
+          view.dataSet !== ds || view.tableName !== name || view.viewId !== 'default' || ds.getView(name) !== view) {
+          throw Error('审批工作台投影与原登记视图不符')
+        }
+      }
+      assertView()
+      const options = factory(view)
+      return {...options, guard: () => {assertView(); options.guard()}}
+    }
+  }
+  return bindings
 }

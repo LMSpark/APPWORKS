@@ -11,7 +11,8 @@ import {ApiBackend} from '../../../../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixture'
 
 class Http extends ApiBackend {
-  result = true
+  result: unknown = true
+  httpFailure = false
   afterDispatch?: () => void
   calls: RequestConfig[] = []
   beforeOptions?: () => Promise<void>
@@ -19,6 +20,9 @@ class Http extends ApiBackend {
     if (config.url === '/api/DataOperation/GetData') return super.executeRequest(config)
     this.calls.push(config)
     this.afterDispatch?.()
+    if (this.httpFailure) throw Object.assign(Error('transport rejected'), {
+      name:'RequestError', config, status:503, response:{Code:200, Result:true},
+    })
     if (config.url === '/api/Flow/GetOptionButtonHandleUserOptionData') {
       await this.beforeOptions?.()
       return {data: {Code: 200, Result: {nextNodes: [{rowid: 'N1'}], execUser: [{nodeId: 'N1', userList: []}]}}, status: 200, statusText: 'OK', headers: {}}
@@ -250,3 +254,26 @@ it('does not submit a form address or apply submission parameters to a return', 
     expect(http.calls).toHaveLength(0)
   } finally {ds.destroy()}
 })
+
+it.each(['submit','back','forceBack','toCreator'])('preserves original opinion text for %s', async action => {
+  const {ds, http} = await fixture()
+  try {
+    const idea = '  意见一\n意见二  '
+    await submitApprovalCommand(ds, {...submission, action, nodeId:'N1', idea})
+    expect(http.calls[0]?.data).toMatchObject({Idea:idea})
+    expect(http.calls[0]?.retry).toBe(0)
+  } finally {ds.destroy()}
+})
+
+it.each([undefined, null, '', 'true', 1, 0, {}, {success:false}, {stepId:'other'}, false, 'http-error'])
+  ('retains the original command on unproven write result %j', async result => {
+    const {ds, http, command} = await fixture()
+    try {
+      http.httpFailure = result === 'http-error'
+      http.result = result
+      await expect(submitApprovalCommand(ds, submission)).rejects.toThrow('结果未知')
+      expect(command.hasUnconfirmedSave).toBe(true)
+      await expect(submitApprovalCommand(ds, submission)).rejects.toThrow('禁止重新提交')
+      expect(http.calls).toHaveLength(1)
+    } finally {ds.destroy()}
+  })

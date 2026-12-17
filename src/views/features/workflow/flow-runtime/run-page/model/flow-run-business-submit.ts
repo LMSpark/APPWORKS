@@ -9,7 +9,7 @@ export async function submitFlowBusinessPage({page, payload, submit, assertCurre
   const gate = await page?.flowSubmit?.()
   assertCurrent()
   if (gate === false || (typeof gate === 'string' && gate.toLowerCase() === 'cancel')) return false
-  const end = await page?.flowSubmitEnd?.(payload)
+  const end = await page?.flowSubmitEnd?.(structuredClone(payload))
   assertCurrent()
   if (end === false || (typeof end === 'string' && end.toLowerCase() === 'cancel')) return false
   try {
@@ -17,12 +17,12 @@ export async function submitFlowBusinessPage({page, payload, submit, assertCurre
   } catch (cause) {
     if (isUnconfirmed()) throw cause
     assertCurrent()
-    page?.flowSubmitFailed?.(payload)
+    page?.flowSubmitFailed?.(structuredClone(payload))
     throw cause
   }
   assertCurrent()
   try {
-    await page?.flowSubmitSucceeded?.(payload)
+    await page?.flowSubmitSucceeded?.(structuredClone(payload))
   } catch (cause) {
     throw new Error('审批提交已确认，但业务页面成功回调失败；请核对页面结果，不重复办理', {cause})
   }

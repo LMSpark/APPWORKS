@@ -4,7 +4,7 @@ import {createFlowAppendUserClient} from '@/platform-adapters/resources/system/w
 
 class FlowHttpStub extends HttpClientBase {
   readonly calls: RequestConfig[] = []
-  postResult = true
+  postResult: unknown = true
 
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     this.calls.push(config)
@@ -46,6 +46,13 @@ describe('flow append user client', () => {
     const post = http.calls.find(call => call.url === '/api/Flow/FlowAddReceiveUser')
     expect(post?.params).toEqual({stepId: 'STEP', wfId: 'WF'})
     expect(post?.data).toEqual(['U1:甲'])
+  })
+  it.each([null, {}, 'ok'])('does not confirm unproven append result %j', async result => {
+    const http = new FlowHttpStub()
+    http.postResult = result
+    const client = createFlowAppendUserClient({http, scenarioId:'E328', readScope:() => scope})
+    await expect(client.addReceiveUsers(context, ['U1:甲'])).rejects.toThrow(/未确认/)
+    expect(http.calls).toHaveLength(1)
   })
   it('does not confirm an explicit negative operation result', async () => {
     const http = new FlowHttpStub(); http.postResult = false

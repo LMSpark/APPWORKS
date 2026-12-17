@@ -29,3 +29,26 @@ it.each(['cancel', 'CANCEL', 'Cancel'])('honors cancellation token %s before dis
   expect(await submitFlowBusinessPage({page: {flowSubmitEnd: () => token}, payload: {}, submit, assertCurrent: () => {}, isUnconfirmed: () => false})).toBe(false)
   expect(submit).not.toHaveBeenCalled()
 })
+
+it.each(['confirmed','failed'])('isolates callback edits from the original %s opinion and recipients', async outcome => {
+  const payload = {opinionText:'  同意  ', action:{nodes:[{nodeId:'N1', selectedUsers:['U1']}]}}
+  const original = structuredClone(payload)
+  const notify = vi.fn()
+  const page = {
+    flowSubmitEnd(value: unknown) {
+      if (typeof value !== 'object' || value === null) throw Error('missing payload')
+      Reflect.set(value, 'opinionText', '改写')
+      const action = Reflect.get(value, 'action')
+      action.nodes[0].selectedUsers.push('U2')
+      return true
+    },
+    flowSubmitSucceeded: notify, flowSubmitFailed: notify,
+  }
+  const submit = vi.fn(async () => {if (outcome === 'failed') throw Error('not applied')})
+  const pending = submitFlowBusinessPage({page, payload, submit, assertCurrent:() => {}, isUnconfirmed:() => false})
+  if (outcome === 'confirmed') await expect(pending).resolves.toBe(true)
+  else await expect(pending).rejects.toThrow('not applied')
+  expect(submit).toHaveBeenCalledOnce()
+  expect(notify).toHaveBeenCalledExactlyOnceWith(original)
+  expect(payload).toEqual(original)
+})

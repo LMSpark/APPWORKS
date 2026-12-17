@@ -130,7 +130,7 @@ export class FlowRunPageClient {
         curStepId: normalizeText(params.curStepId),
         flowObjId: normalizeText(params.flowObjId),
         isReturn: params.isReturn === true,
-        Idea: normalizeText(params.idea),
+        Idea: params.idea ?? '',
         notifyType: normalizeText(params.notifyType),
       },
       headers: this.#headers(scope),
@@ -146,7 +146,7 @@ export class FlowRunPageClient {
       data: {
         flowObjId: normalizeText(params.flowObjId),
         curStepId: normalizeText(params.curStepId),
-        Idea: normalizeText(params.idea),
+        Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
     })
@@ -164,7 +164,7 @@ export class FlowRunPageClient {
         flowObjId: normalizeText(params.flowObjId),
         curStepId: normalizeText(params.curStepId),
         nodeId,
-        Idea: normalizeText(params.idea),
+        Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
     })
@@ -179,7 +179,7 @@ export class FlowRunPageClient {
       data: {
         flowObjId: normalizeText(params.flowObjId),
         curStepId: normalizeText(params.curStepId),
-        Idea: normalizeText(params.idea),
+        Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
     })

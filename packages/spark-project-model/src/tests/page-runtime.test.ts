@@ -824,3 +824,38 @@ it.each(['dispose','reload'])('rejects a deferred result after an observer initi
     if(mode==='reload')expect(runtime.getDataSet('a')?.destroyed).toBe(false)
   }finally{await reloading;runtime.dispose()}
 })
+
+it.each([true,false])('keeps declared inputs on their original optional view until a new assembly (deferred %s)',async deferred=>{
+  const edit='A@Orders@edit',detail='A@Orders@detail'
+  const optionalViewKeys=[edit]
+  const load=(available:boolean)=>DataSet.fromJson({scenarioId:'A',tables:{Orders:{
+    columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{},...(available?{edit:{}}:{})},
+  }}})
+  let available=false
+  const runtime=new PageRuntime({tool:tool(),scenarioIds:['A'],mainScenarioId:'A',optionalViewKeys,
+    deferredScenarioIds:deferred?['A']:[],loadScenario:async()=>load(available),
+    nodeInputs:{declarations:{orderKey:{type:'string',fixed:'K',viewKey:edit},active:{type:'boolean',fixed:false,viewKey:detail}},args:{}}})
+  optionalViewKeys.length=0
+  try{
+    const first=await runtime.ensureScenarioLoaded('A')
+    expect(runtime.resolveView(detail)?.queryContext).toEqual({active:false})
+    expect(runtime.resolveView(edit)).toBeUndefined()
+    first.getTable('Orders')!.addView('edit')
+    for(const key of [edit,'Orders@edit',`#${edit}`])expect(runtime.resolveView(key)).toBeUndefined()
+    available=true
+    await runtime.reload()
+    const next=await runtime.ensureScenarioLoaded('A')
+    expect(first.destroyed).toBe(true)
+    expect(runtime.resolveView(edit)?.queryContext).toEqual({orderKey:'K'})
+    const table=next.getTable('Orders')!
+    table.destroyView('edit')
+    table.addView('edit')
+    expect(runtime.resolveView(edit)).toBeUndefined()
+    expect(runtime.resolveView(detail)?.queryContext).toEqual({active:false})
+  }finally{runtime.dispose()}
+})
+
+it.each([['Orders@edit'],['B@Orders@edit'],['#A@Orders@edit'],['A@Orders@edit','A@Orders@edit']])(
+  'rejects invalid optional input scopes %s',(...keys)=>{
+    expect(()=>new PageRuntime({pageId:'orders',scenarioIds:['A'],optionalViewKeys:keys,loadScenario:async id=>data(id)})).toThrow('optionalViewKeys')
+  })

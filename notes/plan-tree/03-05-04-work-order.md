@@ -36,7 +36,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 ## 验收标准
 
-2026-12-17 第 842 批（03-05-04-03，本地集成）。[分派回执丢失后换人与独立登录对照](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L728)中，B 接单人新开同键 K 读到分派结果，自己的保存日志为空。原分派会话有效时，原批次可查询核验并确认一笔。同会话换人再切回时，两次核验均无新增查询，原批次保持未知，重新打开 K 能读到分派结果仍不结清旧批次。两组均只提交一次，A 重开 K 未变。模拟会话和服务仅验证客户端行为。跨会话核销待服务方提供按原提交定位的正式合同，恢复后需以原次回执和接单人的独立办理记录分别核验。
+2026-12-17 第 842 批（03-05-04-03，本地集成）。[分派回执丢失后换人与独立登录对照](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L732)中，B 接单人新开同键 K 读到分派结果，自己的保存日志为空。原分派会话有效时，原批次可查询核验并确认一笔。同会话换人再切回时，两次核验均无新增查询，原批次保持未知，重新打开 K 能读到分派结果仍不结清旧批次。两组均只提交一次，A 重开 K 未变。模拟会话和服务仅验证客户端行为。跨会话核销待服务方提供按原提交定位的正式合同，恢复后需以原次回执和接单人的独立办理记录分别核验。
 
 第 656 批（03-05-04-03，本地集成）。[查询页按钮](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L90)从原查询读取行键和夹具业务引用。[宿主接收检查](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L36)核对可读时只交出 K 与引用一次，未传整行、标题或行凭据。字段隐藏或脱敏时仍能查看标题，点击不调用宿主。ticket.open 和 ticketRef 仅用于演练。正式交接仍受阻，建设方需交独立 Vue 入口登记和版本，服务方需交两企业绑定、正式引用及条件分派合同。恢复后先核跨源引用零目标查询，再验本源 K 单次分派和接单。
 
@@ -58,11 +58,11 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1235)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1297)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
 
-2026-12-15 第 499 批（03-05-04-03，本地集成）。[双企业原待办动作链](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L241)以触发行键调用测试宿主，模拟 B 分派并核原键回读，改由声明式 refresh 刷新 B。丢回执时原次待核，回读失败时不刷新，刷新失败不显示待办更新，四种情况各只提交一次，A 重查仍有 K。此处由测试宿主抛错中止动作，尚未证明正式 Vue 宿主或接单人实际接收。
+2026-12-15 第 499 批（03-05-04-03，本地集成）。[双企业原待办动作链](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)以触发行键调用测试宿主，模拟 B 分派并核原键回读，改由声明式 refresh 刷新 B。丢回执时原次待核，回读失败时不刷新，刷新失败不显示待办更新，四种情况各只提交一次，A 重查仍有 K。此处由测试宿主抛错中止动作，尚未证明正式 Vue 宿主或接单人实际接收。
 
-2026-12-15 第 496 批（03-05-04-03，本地集成）。[两企业原待办列表](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L241)分别打开并命中 K。B 从原列表取键，分派一次、核回执及独立按键回读，原列表在刷新前未被详情覆盖。调用原视图 requestRefresh 后按未分派条件重查，B 清空，A 仍有 K。模拟服务以 assignee 为空表示待办，当批显式触发刷新，后由第 499 批扩展。页面间回送、正式待办条件及接单人确认仍待验证。
+2026-12-15 第 496 批（03-05-04-03，本地集成）。[两企业原待办列表](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)分别打开并命中 K。B 从原列表取键，分派一次、核回执及独立按键回读，原列表在刷新前未被详情覆盖。调用原视图 requestRefresh 后按未分派条件重查，B 清空，A 仍有 K。模拟服务以 assignee 为空表示待办，当批显式触发刷新，后由第 499 批扩展。页面间回送、正式待办条件及接单人确认仍待验证。
 
-2026-12-15 第 493 批（03-05-04-03，本地集成）。[四个页面实例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L192)在相同应用、页面和逻辑场景下把节点参数 K 只交给详情视图，五次查询均核原键等值过滤。A 只读直提零派发，B 按记录保存一笔且变更行只有原键、分派字段与原查询凭据，原页和独立接单人重查已分派，A 重开未变。测试直接注入节点参数并模拟请求响应，未证明正式蓝图、跨源引用拒绝、Vue 分派入口或实际接单。
+2026-12-15 第 493 批（03-05-04-03，本地集成）。[四个页面实例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)在相同应用、页面和逻辑场景下把节点参数 K 只交给详情视图，五次查询均核原键等值过滤。A 只读直提零派发，B 按记录保存一笔且变更行只有原键、分派字段与原查询凭据，原页和独立接单人重查已分派，A 重开未变。测试直接注入节点参数并模拟请求响应，未证明正式蓝图、跨源引用拒绝、Vue 分派入口或实际接单。
 
 2026-12-15 第 457 批（请求层夹具）。[分派后切换企业](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L125)分别模拟 B 的写入生效后回执迟到、丢失。原请求保留待核状态，切到 A 后不能核验 B 的提交，A 的同键工单仍未分派。B 独立接单会话以原键等值查询读到分派结果。每例只有一次写入。此回读仅证明模拟业务状态，正式请求终态与接单动作需分别取证。
 

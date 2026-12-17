@@ -13,6 +13,8 @@ export type NativePageRuntimeIdentity = Readonly<{
   scenarioIds: readonly string[]
   mainScenarioId?: string
   deferredScenarioIds?: readonly string[]
+  /** 由页面指定的可选视图完整键，缺失只阻断对应区块。 */
+  optionalViewKeys?: readonly string[]
   targetId?: string
   scenarioInputs?: PageRuntimeOptions['scenarioInputs']
   /** 宿主核定的节点声明与实参，按声明分别交给页面和命名视图。 */
@@ -38,6 +40,7 @@ function identityKey(input: NativePageRuntimeIdentity, call?: PageRuntime['call'
     [...input.scenarioIds],
     input.mainScenarioId ?? null,
     input.deferredScenarioIds ? [...input.deferredScenarioIds] : null,
+    call?.optionalViewKeys ?? null,
     input.targetId ?? null,
     call?.scenarioInputs ?? null,
     call?.pageInputs ?? null, call?.viewInputs ?? null,
@@ -70,6 +73,7 @@ export class NativePageRuntimeSession {
     const options = {
       ...(input.nodeInputs === undefined ? {} : {nodeInputs: input.nodeInputs}),
       scenarioIds: input.scenarioIds,
+      ...(input.optionalViewKeys === undefined ? {} : {optionalViewKeys:input.optionalViewKeys}),
       loadScenario: input.loadScenario,
       ...(input.mainScenarioId === undefined ? {} : {mainScenarioId: input.mainScenarioId}),
       ...(input.deferredScenarioIds === undefined ? {} : {deferredScenarioIds: input.deferredScenarioIds}),
@@ -81,7 +85,7 @@ export class NativePageRuntimeSession {
       ? new PageRuntime({...options, tool})
       : new PageRuntime({...options, pageId: pageId ?? ''})
     // 实参先由 PageRuntime 校验并冻结，非法覆盖不能借已有实例跳过校验。
-    const checked = options.nodeInputs === undefined && options.scenarioInputs === undefined ? undefined : create()
+    const checked = options.nodeInputs === undefined && options.scenarioInputs === undefined && options.optionalViewKeys === undefined ? undefined : create()
     // 只有来源固定的原生页可留下复用键，避免同名工具被下一次原生调用接收。
     const key = tool === undefined && input.resolveSource === undefined ? identityKey(input, checked?.call) : undefined
     const current = this.#runtime

@@ -42,7 +42,7 @@
 
 2026-12-17 第 815 批（03-04-03-01，本地）。[设计元数据目录](../../src/platform-adapters/data-space/metadata.ts#L79)按数据包的原生查询标识比较读取前后输入，复用缓存与接受整目录均要求原视图确认结果完整。分页浏览仍可用。[字段目录对照](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L686)覆盖属性重排、补入显式 undefined、首次和缓存结果不完整。缓存失去完整证明后重读一次，仍不完整则拒绝。完整性反例模拟视图判定，不代表实服行为。
 
-2026-12-16 第 620 批（03-04-03-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L857)在调用前读取 DataSet 日志，返回后按批次与原表、视图[比对新增确认数](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L8)。[同键双视图](../../tests/runtime/page/save-dataset-recovery.test.ts#L701)验证明细和汇总一起归零、改报其他视图、同时虚增分项和汇总、多报旁支视图均不触发成功动作，原写入仅一次。空保存、派发前撤销、选择范围外的编辑及正常成功分开验证。另核[部分完成](../../tests/runtime/page/save-dataset-recovery.test.ts#L187)及[两企业同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L192)。
+2026-12-16 第 620 批（03-04-03-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L857)在调用前读取 DataSet 日志，返回后按批次与原表、视图[比对新增确认数](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L8)。[同键双视图](../../tests/runtime/page/save-dataset-recovery.test.ts#L701)验证明细和汇总一起归零、改报其他视图、同时虚增分项和汇总、多报旁支视图均不触发成功动作，原写入仅一次。空保存、派发前撤销、选择范围外的编辑及正常成功分开验证。另核[部分完成](../../tests/runtime/page/save-dataset-recovery.test.ts#L187)及[两企业同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)。
 
 [未结批次占用公开日志](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L139)时，独立提交可能没有可比的日志增量。核验原提交只认可原待核视图，未投影的确认数无法独立核对。独立提交无日志增量或仅提供 DataSetContract 时仍核原目标、分项和汇总，无法仅据此证明实际写入。正式结果仍需按原次和原键回读。
 

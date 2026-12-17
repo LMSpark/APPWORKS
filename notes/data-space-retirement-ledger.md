@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十五批（04-02-01 合并复验，1 批）。** [四项交接](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 7e91a435251e809f83abceb7ccf6068d23af4217。原第 704 批缺少编辑区有独立输入的组合。两种顺序均复现整空间退回。原生宿主、spark-app、spark-project-model 贯通 optionalViewKeys，按原视图保留输入归属。修正类型收窄、测试表默认视图、字段权限原行取值和模板字符串问题。生成并核对 ClassModel 清单和两份分片中的字符串数组，生成物未提交。
+
+改前后 pnpm run typecheck、显式 ESLint、verify:arch、包内 typecheck 和 test:run（项目模型 8 文件 423 项、应用壳 16 文件 120 项）通过。pnpm run verify:cross-layer 配对 page-runtime 125/125、data-space-detached-native-lifecycle 57/57。pnpm run generate:class-model-surface、verify:class-model（5 文件 62 项）通过。pnpm exec vitest run 合并回归覆盖两类页面、实参、命名视图、独立区块、组织目录、工单来源、命令和退出，15 文件 720 项，定版均退出 0。未改分母或操作实服，第 411 批前置不变。接续[页面与组件组织](plan-tree/04-02-bindings.md#04-02-02)。
+
 **2026-12-18 第一千零三十四批（04-02-01-04 缺失与释放，1 批）。** [页面装配资源](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 fff7750306755224aeea0303b2c5ff485c46ea2d。改前等待全部装配结束才清理，延后通知也可返回失效实例，共七例失败。spark-project-model 按本次装配登记未交付资源，任一必需装配失败即可退回并重试，保留原调用独占校验。首次类型检查发现数据集场景标识可缺失，改用原声明键与返回对象成对核验。未改后端请求、保存与回执处理。
 
 改前与定版 pnpm run typecheck、显式 ESLint、spark-project-model 和 spark-app 的 typecheck、test:run 通过（分别 8 文件 417 项、16 文件 119 项）。pnpm run verify:cross-layer 配对 page-runtime 119/119 和 native-page-runtime-session 14/14。pnpm exec vitest run 覆盖原生装配、账号独立读取、发布代次、标签、场景输入、工单来源、编制宿主及渲染查询完成，8 文件 303 项，定版均退出 0。未改分母，未操作实服。接续[运行输入与视图接收](plan-tree/04-02-01-runtime-inputs.md#验收标准)四项合并复验，正式企业绑定待外部依据。

@@ -180,12 +180,12 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
   } finally {wrapper.unmount(); ds.destroy()}
 })
 
-it.each(['missing','late','required','available','edit-first','detail-first','retained','pending','changed-input'])('isolates optional peer assembly from required native reads (%s)', async mode => {
+it.each(['missing','late','required','available','edit-first','detail-first','edit-input','detail-input','retained','pending','changed-input'])('isolates optional peer assembly from required native reads (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   const key = 'DEVICE@Device@detail'
   const edit = 'DEVICE@Device@edit'
-  const optionalViews = mode === 'edit-first' ? [edit,key] : mode === 'detail-first' ? [key,edit] : [key]
+  const optionalViews = ['edit-first','edit-input'].includes(mode) ? [edit,key] : ['detail-first','detail-input'].includes(mode) ? [key,edit] : [key]
   let release = () => {}
   const delay = new Promise<void>(resolve => {release = resolve})
   const shared = {kind:'original'}
@@ -218,6 +218,7 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
       preserveRuntime:()=>retain,
       tool:()=>{const tool = new PageTool({pageId:'orders'}); tool.markLoaded(); return tool},
       nodeInputs:()=>({declarations:{mode:{type:'string',fixed:router.currentRoute.value.meta['nodeId']},
+        ...(mode.endsWith('-input') && mode !== 'changed-input' ? {editKey:{type:'string' as const,fixed:'K',viewKey:edit},active:{type:'boolean' as const,fixed:false,viewKey:key}} : {}),
         ...(mode === 'changed-input' ? {limit:{type:'number' as const,fixed:0,viewKey:key}} : {})},args:{}}),
       ...(mode === 'required' ? {optionViews:['FORM-1@Payroll@absent']} : {})})
     return () => h('main')
@@ -296,6 +297,11 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
       expect(feature.optionalResults.value.get(key)).toBe(device)
       expect(view.queryContext['kind']).toBe('original')
       expect(device.queryContext['kind']).toBe('original')
+      if (mode.endsWith('-input')) {
+        expect(device.queryContext['active']).toBe(false)
+        expect(device.queryContext).not.toHaveProperty('editKey')
+        expect(view.queryContext).not.toHaveProperty('editKey')
+      }
       expect(read).toHaveBeenCalledOnce()
     } else expect(read).not.toHaveBeenCalled()
     if (mode === 'missing') expect(feature.optionalResults.value.get(key)).toMatchObject({message:'设备来源不可用'})

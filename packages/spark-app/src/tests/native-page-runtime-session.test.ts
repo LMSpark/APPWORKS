@@ -265,3 +265,19 @@ it('releases staged scenarios on target switch before the old lookup resolves',a
   expect(late.destroyed).toBe(true)
   expect(next.getDataSet('META')?.destroyed).toBe(false)
 })
+
+it('does not reuse an optional binding as a required binding on the same target',async()=>{
+  const session=new NativePageRuntimeSession()
+  sessions.push(session)
+  const edit='META@Orders@edit'
+  const options={...identity(),loadScenario:async(id:string)=>data(id),
+    nodeInputs:{declarations:{orderKey:{type:'string' as const,fixed:'K',viewKey:edit}},args:{}}}
+  const optional=session.acquire({...options,optionalViewKeys:[edit]})
+  await optional.load()
+  expect(optional.resolveView(edit)).toBeUndefined()
+  expect(session.acquire({...options,optionalViewKeys:[edit]})).toBe(optional)
+  const required=session.acquire(options)
+  expect(required).not.toBe(optional)
+  expect(optional.destroyed).toBe(true)
+  await expect(required.load()).rejects.toThrow(edit)
+})

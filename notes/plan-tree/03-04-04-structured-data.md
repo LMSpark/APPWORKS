@@ -38,9 +38,9 @@
 
 ## 验收标准
 
-2026-12-17 第 824 批（03-04-04-03，本地）。[输入快照](../../packages/spark-project-model/src/page/runtime-page.ts#L164)按节点声明、节点实参、场景或指定视图区分 JSON 诊断来源，递归保留字段名与数组下标。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L744)检查带点键、嵌套数组和无效固定值。[同页双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L798)中第二个入口传入无穷时定位 limit 实参，不增加发布回执、场景装配或缓存实例。纠正后两入口分别读取同键行，撤下第二入口不影响第一入口。未验实服发布与企业启用。
+2026-12-17 第 824 批（03-04-04-03，本地）。[输入快照](../../packages/spark-project-model/src/page/runtime-page.ts#L170)按节点声明、节点实参、场景或指定视图区分 JSON 诊断来源，递归保留字段名与数组下标。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L744)检查带点键、嵌套数组和无效固定值。[同页双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L798)中第二个入口传入无穷时定位 limit 实参，不增加发布回执、场景装配或缓存实例。纠正后两入口分别读取同键行，撤下第二入口不影响第一入口。未验实服发布与企业启用。
 
-2026-12-17 第 820 批（03-04-04-01，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L229)在准备前固定已装配且接收节点参数的可选视图，向可选视图发起查询前复核实例。延后场景仍在首次加载时装配。[同名替换及稳定对照](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L451)覆盖准备阶段及主查询返回时替换。旧视图已销毁时仅主查询发出，页面可用，可选项单独报错。稳定时两次查询，原视图保留 false、零和 null。使用挂载组件与模拟服务，未验证实服。
+2026-12-17 第 820 批（03-04-04-01，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L230)在准备前固定已装配且接收节点参数的可选视图，向可选视图发起查询前复核实例。延后场景仍在首次加载时装配。[同名替换及稳定对照](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L457)覆盖准备阶段及主查询返回时替换。旧视图已销毁时仅主查询发出，页面可用，可选项单独报错。稳定时两次查询，原视图保留 false、零和 null。使用挂载组件与模拟服务，未验证实服。
 
 2026-12-16 第 625 批（03-04-04-03，本地）。[同一发布版本双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L745)共用 APP、TOOL 和 SCENE。pending 将固定模式、数字零和显式 null 交给默认视图，页面状态保留 false。all 传入错误类型或覆盖固定值时，错误定位到实参，未取第二份发布回执、未装配第二场景，也未增加缓存实例。纠正后 all 只改变 archive 视图，省略项保留预置值。两次调用独立装配，分别显示键 K 的不同结果。撤下 all 时拒绝迟到结果，关闭只释放第二个实例，返回 pending 仍能用原视图查询。
 

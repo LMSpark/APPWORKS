@@ -40,7 +40,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | [04-03-01](#04-03-01) 事件与动作配置 | [FR-C05](../../docs/architecture/appworks-functional-requirements.md#fr-c05) 原批次保存 <a id="fr-c05"></a> | 可追 | [action-executor.ts 560](../../packages/spark-component/src/page/actions/action-executor.ts#L560-L562)、[action-data.ts 891](../../packages/spark-component/src/page/actions/action-data.ts#L891-L915)、[data-view.ts 2280](../../packages/spark-data/src/data-view/data-view.ts#L2280) | 保存动作核总成功和视图分项 | 原触发行与当前行不同、确认后换目标、局部失败时只提交已捕获改项，原对象按键回读 | — |
 | [04-03-02](#04-03-02) 页面入口与交接 | 策划补充 | 可追 | [action-executor.ts 520](../../packages/spark-component/src/page/actions/action-executor.ts#L520-L521)、[application-scope.ts 46](../../src/platform-adapters/application-access/application-scope.ts#L46-L49)、[page-runtime-pool.ts 300](../../packages/spark-app/src/router/page-runtime-pool.ts#L300) | 有导航动作、应用路径和页面运行准备 | 按声明传业务参数与正式引用，目标重新核授权。返回值只由原调用接收 | — |
-| [04-03-03](#04-03-03) 退出、取消与恢复 | [FR-C06](../../docs/architecture/appworks-functional-requirements.md#fr-c06) 恢复与错误反馈 <a id="fr-c06"></a> | 可追 | [runtime-page.ts 421](../../packages/spark-project-model/src/page/runtime-page.ts#L421)、[native-page-runtime-session.ts 107](../../packages/spark-app/src/router/native-page-runtime-session.ts#L107-L109)、[action-data.ts 970](../../packages/spark-component/src/page/actions/action-data.ts#L970) | 运行时释放和本地取消有独立路径 | 已派发事项仍归原绑定，释放不撤销真实结果。回读失败与未知分别恢复，不重发 | — |
+| [04-03-03](#04-03-03) 退出、取消与恢复 | [FR-C06](../../docs/architecture/appworks-functional-requirements.md#fr-c06) 恢复与错误反馈 <a id="fr-c06"></a> | 可追 | [runtime-page.ts 438](../../packages/spark-project-model/src/page/runtime-page.ts#L438)、[native-page-runtime-session.ts 111](../../packages/spark-app/src/router/native-page-runtime-session.ts#L111-L113)、[action-data.ts 970](../../packages/spark-component/src/page/actions/action-data.ts#L970) | 运行时释放和本地取消有独立路径 | 已派发事项仍归原绑定，释放不撤销真实结果。回读失败与未知分别恢复，不重发 | — |
 
 ## 验收标准
 
@@ -52,7 +52,7 @@
 
 2026-12-15 第 501 批（04-03-03，本地）。[保存动作三组联测](../../tests/runtime/page/save-dataset-recovery.test.ts#L512)显式开启 DataTable 的 requireOriginalReceipt。丢回执后再保存只按原键读取一次，同值仍缺原请求终态，原批次保留、后来编辑未发。切换企业再切回，旧实例不再发起核验或写入，保留待核与草稿。使用模拟来源，未证明各应用已配置该策略或服务已提供原次终态。
 
-2026-12-15 第 500 批（04-03-03，本地）。[页面动作错误处理](../../packages/spark-component/src/page/actions/action-executor.ts#L487)收到 DataSpaceSaveUnconfirmedError 时优先提示核验原提交、避免重复提交，不拼接配置的办理失败文案和底层异常。[工单联测](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L241)核丢回执只提示一次，原列表不刷新，分派不重发。此处未证明正式服务终态或原入口核验能力。
+2026-12-15 第 500 批（04-03-03，本地）。[页面动作错误处理](../../packages/spark-component/src/page/actions/action-executor.ts#L487)收到 DataSpaceSaveUnconfirmedError 时优先提示核验原提交、避免重复提交，不拼接配置的办理失败文案和底层异常。[工单联测](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)核丢回执只提示一次，原列表不刷新，分派不重发。此处未证明正式服务终态或原入口核验能力。
 
 2026-12-15 第 498 批（04-03-02、03，本地）。[宿主命令直接接续刷新](../../packages/spark-component/src/page/actions/action-executor.ts#L349)在派发前记住原列表和查询范围，与确认分支复用同一检查。返回时列表已换绑或仅此时挂载均停止刷新及其下游。[四组用例](../../tests/ui/component/host-command-result.test.ts#L156)核原列表正常刷新一次、换绑、迟挂和命令抛错。路由跳转只证明导航结果，未验证正式工单回执和跨页返回。
 
@@ -120,7 +120,7 @@
 
 2026-12-13 第 215 批（04-03-03，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L114)重载与退出共用运行实例及页面独立保留条件。[实例池](../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool.ts#L164)优先核原调用阻断原因，页面额外待办仍阻止关闭。单标签只查本实例，切域查全部，强制撤销仍释放。[原生保存联测](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L47)核独立回读标志、提交中与后续编辑、撤销重开不重发。[标签联测](../../tests/runtime/page/runtime/system-page-dirty.test.ts#L91)核不同参数下关闭干净实例不影响原待办。
 
-2026-12-13 第 214 批（04-03-03，本地验证）。[页面运行实例](../../packages/spark-project-model/src/page/runtime-page.ts#L217)统一判定退出阻断原因。[标签](../../packages/spark-app/src/navigation/useTabPages.ts#L81)、[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L802)和[渲染重载](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L226)按原调用区分草稿、提交中、结果未知和新增行权限待回读。[回执丢失联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L398)由本地数据源保留原变更，核验通过后另验权限回读，原查询上下文匹配、仅一次模拟写入，恢复后允许关闭。
+2026-12-13 第 214 批（04-03-03，本地验证）。[页面运行实例](../../packages/spark-project-model/src/page/runtime-page.ts#L223)统一判定退出阻断原因。[标签](../../packages/spark-app/src/navigation/useTabPages.ts#L81)、[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L802)和[渲染重载](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L226)按原调用区分草稿、提交中、结果未知和新增行权限待回读。[回执丢失联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L398)由本地数据源保留原变更，核验通过后另验权限回读，原查询上下文匹配、仅一次模拟写入，恢复后允许关闭。
 
 2026-12-13 第 213 批（04-03-03，本地验证）。[批量关闭](../../packages/spark-app/src/navigation/useTabPages.ts#L145)导航后先复核整组再释放首个实例。[十二标签联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L603)在导航等待期间给第二页新增编辑或置为提交中，关闭受阻后仍保留全部十二个实例、第二页状态和第一页交互状态。导航已完成时保留落点，用户仍可切回。提交中使用本地状态模拟。
 

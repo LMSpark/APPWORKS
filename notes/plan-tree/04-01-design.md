@@ -41,7 +41,7 @@
 
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
-| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 69](../../packages/spark-app/src/router/native-page-runtime-session.ts#L69)、[SparkPageRenderer.vue 390](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L390-L391) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
+| [04-01-01](#04-01-01) 页面设计与形式选择 | 策划补充 | 可追 | [native-page-runtime-session.ts 72](../../packages/spark-app/src/router/native-page-runtime-session.ts#L72)、[SparkPageRenderer.vue 390](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L390-L391) | 原生实例和配置渲染分别装载 | 两类页面按各自正式来源核工具标识、输入输出、样式范围和版本，避免整页包装冒签 | — |
 | [04-01-02](#04-01-02) 预览与发布 | [FR-20-03](../../docs/architecture/appworks-functional-requirements.md#fr-20-03) 运行物化与兼容 <a id="fr-20-03"></a> | 可追 | [runtime-read.ts 14](../../src/platform-adapters/page-delivery/runtime-read.ts#L14)、[page-runtime-pool.ts 493](../../packages/spark-app/src/router/page-runtime-pool.ts#L493)、[page-runtime-pool.ts 587](../../packages/spark-app/src/router/page-runtime-pool.ts#L587) | 读取页面文件和检查最近发布证明有路径 | 预览不写生产。清单错版、场景缺件和历史配置在新调用逐项复核，不能回退随意快照 | — |
 
 ## 验收标准

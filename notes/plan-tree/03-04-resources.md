@@ -53,11 +53,11 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 ## 验收标准
 
-2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L241)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
+2026-12-17 第 814 批（03-04-02，本地）。[引用行的宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)在异步返回时核对原数据视图。派发后换源或视图释放，旧调用不向新来源提示失败或刷新待办。[同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L245)在乙提交时切到甲，乙成功仍按乙的原键回读，丢回执保留原调用未确认结果且不重发。两种情况均只写乙一次，甲重查仍待办。使用独立运行实例和模拟服务，未证实正式数据宿主、绑定版本及跨企业引用的服务端校验。
 
 2026-12-16 第 739 批（03-04-02 接收复核）。[平台适配证据](01-01-04-platform-adapters.md#验收标准)覆盖原行、原查询和保存批次。待服务方给出两企业逐模型绑定版本、数据宿主、引用归属和失效结果，建设方交付[独立工单入口](03-05-04-work-order.md#验收标准)后，用同一应用、节点、页面和逻辑场景复验。乙带甲正式引用时在查目标前拒绝，记录目标查询零次；乙自有引用只查乙的 K。撤销后分别复测已开实例下次访问和新实例。仅有模型摘要或同名同键均不得改用乙当前来源。
 
-2026-12-16 第 615 批（03-04-02，本地验证）。[同页双企业工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L290)在 B 已选中 K 时，分别传入 A 原行、序列化后与 B 行内容相同的副本、仅含 K 的对象，再从 B 原行发起并在确认期间切到 A。四者均未调用宿主命令、未增读写或刷新。恢复 B 后从 B 原查询行分派一次，按原键回读后刷新待办，A 重查仍待办。覆盖声明式动作接收行的边界。未证明 Vue 页面入口、服务端接收正式跨源引用时的拒绝或真实企业资源绑定。
+2026-12-16 第 615 批（03-04-02，本地验证）。[同页双企业工单分派](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L294)在 B 已选中 K 时，分别传入 A 原行、序列化后与 B 行内容相同的副本、仅含 K 的对象，再从 B 原行发起并在确认期间切到 A。四者均未调用宿主命令、未增读写或刷新。恢复 B 后从 B 原查询行分派一次，按原键回读后刷新待办，A 重查仍待办。覆盖声明式动作接收行的边界。未证明 Vue 页面入口、服务端接收正式跨源引用时的拒绝或真实企业资源绑定。
 
 2026-12-14 第 330 批（03-04-02，阶段本地回归）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L367)按实际绑定视图换代重建，切换后展示新视图同键行，释放旧编辑器。[声明保存](../../tests/runtime/data-space/metadata/metadata.declarations.test.ts#L549)区分只读与换域零派发、服务拒绝一次派发，均保留修改。根回归 860 文件 15911 项通过。按[双企交接](../../docs/architecture/appworks-project-planning/host-contract-and-data-transfer.md#53-同一工单应用的双企业页面复核)，还需正式来源引用及独立 Vue 入口跨源拒绝证据。
 

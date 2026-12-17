@@ -42,7 +42,7 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [05-01-01](#05-01-01) 组件能力管理 | [NFR-03](../../docs/architecture/appworks-functional-requirements.md#nfr-03) 合同与向后兼容 <a id="nfr-03"></a> | 可追 | [artifact-urls.ts 17](../../src/services/class-model-artifacts/artifact-urls.ts#L17-L23)、[register-renderers.ts 245](../../packages/spark-component/src/components/register-renderers.ts#L245-L253)、[data-view-key.ts 230](../../packages/spark-data/src/core/data-view-key.ts#L230) | 目录 URL、登记和绑定解析可定位 | 核公开接口、清单兼容版本、新旧绑定边界与实际消费。生成 JSON 与源码分离 | — |
-| [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 446](../../packages/spark-app/src/router/page-runtime-pool.ts#L446)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 107](../../packages/spark-app/src/router/native-page-runtime-session.ts#L107-L109) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
+| [05-01-02](#05-01-02) 复用与实例隔离 | 策划补充 | 可追 | [page-runtime-pool.ts 446](../../packages/spark-app/src/router/page-runtime-pool.ts#L446)、[runtime-call.ts 18](../../packages/spark-project-model/src/page/runtime-call.ts#L18)、[native-page-runtime-session.ts 111](../../packages/spark-app/src/router/native-page-runtime-session.ts#L111-L113) | 调用代次和实例释放有守卫 | 同一组件多实例交错切企、重复开关和迟回复验，不能共享编辑与许可 | — |
 
 ## 验收标准
 

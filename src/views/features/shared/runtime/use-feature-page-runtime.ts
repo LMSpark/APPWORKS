@@ -198,6 +198,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
         scenarioIds: [scenarioId, ...peers, ...deferred],
+        ...(optional.length ? {optionalViewKeys:optional.map(item=>item.key)} : {}),
         ...(deferred.length ? {deferredScenarioIds: deferred} : {}),
         ...(nodeInputs === undefined ? {} : {nodeInputs}),
         ...(peers.length + deferred.length > 0 ? {mainScenarioId: scenarioId} : {}),

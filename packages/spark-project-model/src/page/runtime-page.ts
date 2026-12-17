@@ -43,6 +43,8 @@ export type PageRuntimeOptions = {
   scenarioInputs?: PageScenarioInputs
   /** 宿主按 scenarioId@modelName@viewId 定向传入的查询条件，禁止覆盖场景共用参数。 */
   viewInputs?: PageScenarioInputs
+  /** 页面显式声明的可选区块完整视图键。仅允许目标缺失，不放宽实参和场景校验。 */
+  optionalViewKeys?: readonly string[]
   /** 当前节点的输入声明及宿主传递的调用实参。 */
   nodeInputs?: NodeInputs
   instanceId?: string
@@ -65,6 +67,8 @@ export type PageRuntimeCall = Readonly<{ instanceId: string; pageId: string; sce
   deferredScenarioIds?: readonly string[];
   /** 深冻结的调用输入快照；不包含数据权限，reload 保持原值。 */
   scenarioInputs?: PageScenarioInputs
+  /** 本次装配允许独立缺失的视图，不由参数是否必填推断。 */
+  optionalViewKeys?: readonly string[]
   /** 本次调用的不可变命名视图条件，按需装配及重载沿用同一快照。 */
   viewInputs?: PageScenarioInputs
   /** 按节点声明核对后的页面参数，不自动广播给数据视图。 */
@@ -124,6 +128,7 @@ export class PageRuntime {
     const ids=options.scenarioIds.map(id=>id.trim())
     if(ids.some(id=>!id || id.includes('@') || id.startsWith('#')) || new Set(ids).size!==ids.length)throw new Error('页面调用场景身份非法或重复')
     if(options.mainScenarioId && !ids.includes(options.mainScenarioId))throw new Error('主场景不属于本次调用')
+    const optional=options.optionalViewKeys===undefined ? undefined : snapshotOptionalViews(options.optionalViewKeys,ids)
     const deferred=options.deferredScenarioIds
     if(deferred && (new Set(deferred).size!==deferred.length || deferred.some(id=>!ids.includes(id))))throw new Error('延后装配空间身份未声明或重复')
     const scenarioInputs=options.scenarioInputs===undefined ? undefined : PageRuntime.#snapshotInputs(options.scenarioInputs)
@@ -144,6 +149,7 @@ export class PageRuntime {
       if(shared && Object.keys(values).some(field=>Object.hasOwn(shared,field)))throw new Error(`viewInputs 不能覆盖场景共用输入: ${key}`)
     }
     this.call=Object.freeze({instanceId:options.instanceId ?? crypto.randomUUID(),pageId,scenarioIds:Object.freeze(ids),...(deferred===undefined ? {} : {deferredScenarioIds:Object.freeze([...deferred])}),...(options.mainScenarioId ? {mainScenarioId:options.mainScenarioId} : {}),...(scenarioInputs===undefined ? {} : {scenarioInputs}),
+      ...(optional===undefined ? {} : {optionalViewKeys:optional}),
       ...(viewInputs===undefined ? {} : {viewInputs}),...(resolved ? {pageInputs:resolved.page} : {})})
   }
   /** 解析 URL 的单个 scenarioInputs JSON；场景归属由构造本次调用时校验。 */
@@ -362,6 +368,8 @@ export class PageRuntime {
   #bindPeers(ds:DataSet):void {
     ds.bindPeerDataSets(id=>!this.#destroyed && this.call.scenarioIds.includes(id) ? this.#dataSets.get(id) : undefined)
   }
+  // 可选视图按本次数据集固定。晚到的同名视图未接收原参数，不能替代原区块。
+  readonly #optionalTargets=new WeakMap<DataSet,Map<string,DataView|undefined>>()
   #applyScenarioInputs(id:string,ds:DataSet):void {
     const inputs=this.call.scenarioInputs
     if(inputs && Object.hasOwn(inputs,id))for(const table of Object.values(ds.tables))for(const view of Object.values(table.views)){
@@ -370,6 +378,12 @@ export class PageRuntime {
     for(const [key,values] of Object.entries(this.call.viewInputs??{})){
       if(parseDataViewKey(key)?.scope!==id)continue
       const view=resolveDataViewKey(key,ds)
+      if(this.call.optionalViewKeys?.includes(key)){
+        const targets=this.#optionalTargets.get(ds) ?? new Map<string,DataView|undefined>()
+        targets.set(key,view)
+        this.#optionalTargets.set(ds,targets)
+        if(!view)continue
+      }
       if(!view)throw new Error(`viewInputs 引用的视图不存在: ${key}`)
       if(Object.keys(values).length)view.queryContext=deepClone({...view.queryContext,...values})
     }
@@ -384,7 +398,10 @@ export class PageRuntime {
     if(!this.call.scenarioIds.includes(scenarioId))throw new Error(`视图场景未声明: ${scenarioId}`)
     const dataSet=this.#dataSets.get(scenarioId)
     if(!dataSet)return undefined
-    return resolveDataViewKey(buildDataViewKey(descriptor.tableName,descriptor.viewId,scenarioId),dataSet)
+    const key=buildDataViewKey(descriptor.tableName,descriptor.viewId,scenarioId)
+    const view=resolveDataViewKey(key,dataSet)
+    const targets=this.#optionalTargets.get(dataSet)
+    return targets?.has(key) && targets.get(key)!==view ? undefined : view
   }
   /** 复制工具规则并展开局部绑定，引用不存在的视图时失败，不修改原工具。 */
   materialize():PageToolDefinition {
@@ -454,4 +471,16 @@ function assertUniqueScenarioInputKeys(text:string):void {
 function inputMemberPath(path:string,name:string):string {
   if(path==='nodeInputs' && (name==='args'||name==='declarations'))return `${path}.${name}`
   return `${path}[${JSON.stringify(name)}]`
+}
+
+/** 可选区块只使用本次已声明的完整视图键。 */
+function snapshotOptionalViews(value:unknown,ids:readonly string[]):readonly string[] {
+  if(!Array.isArray(value))throw new Error('optionalViewKeys 必须是完整视图键数组')
+  const keys=new Set<string>()
+  for(const key of value){
+    if(typeof key!=='string'||keys.has(key))throw new Error('optionalViewKeys 视图键无效或重复')
+    inputScenario(key,ids,'optionalViewKeys ')
+    keys.add(key)
+  }
+  return Object.freeze([...keys])
 }

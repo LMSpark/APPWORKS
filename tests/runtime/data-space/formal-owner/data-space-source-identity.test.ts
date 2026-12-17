@@ -4,7 +4,7 @@ import {createPageService} from '../../../ui/component/zero-code-events.fixture'
 import {LowcodeDataSpaceAssembler} from '../../../../src/platform-adapters/data-space/assembler'
 import {LowcodeDataSpaceSourceCatalog} from '../../../../src/platform-adapters/data-space/model-source/source-catalog'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {DataViewFilter, SparkData} from '@spark-appworks/spark-data'
+import {DataViewFilter, SparkData, type DataSet} from '@spark-appworks/spark-data'
 import {isRecord, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {activeApi, DataSpaceFixtureHttpClient} from './runtime-api.fixture'
 
@@ -159,13 +159,17 @@ it.each(['late', 'lost'])('keeps a %s dispatch receipt out of the next tenant an
   } finally {release(); await pending}
 })
 
-function ticketPageLoader(instances: Set<string>) {
+function ticketPageLoader(instances: Set<string>, device?:()=>Promise<DataSet>) {
   const key = 'SCENE@Orders@detail'
   const open = async (api: ReturnType<typeof activeApi>, orderKey = 'K') => {
     const page = new PageRuntime({
-      pageId: 'order-detail', scenarioIds: [model.scenarioId],
-      nodeInputs: {declarations: {orderKey: {type: 'string', required: true, viewKey: key}}, args: {orderKey}},
+      pageId: 'order-detail', scenarioIds: device ? [model.scenarioId,'DEVICE'] : [model.scenarioId],
+      ...(device ? {deferredScenarioIds:['DEVICE'],optionalViewKeys:['DEVICE@Device@edit','DEVICE@Device@detail']} : {}),
+      nodeInputs: {declarations: {orderKey: {type: 'string', required: true, viewKey: key},
+        ...(device ? {editKey:{type:'string' as const,fixed:orderKey,viewKey:'DEVICE@Device@edit'},
+          active:{type:'boolean' as const,fixed:false,viewKey:'DEVICE@Device@detail'}} : {})}, args: {orderKey}},
       loadScenario: async scenarioId => {
+        if (scenarioId==='DEVICE' && device) return device()
         const ds = SparkData.createDataSet({scenarioId, dataSetName: 'Orders', tables: {
           Orders: {tableName: 'Orders', modelBinding: {modelId: 'MODEL', modelName: model.metaName},
             columns: [{name: 'rowid', type: 'string', isPrimaryKey: true}, {name: 'assignee', type: 'string'}],
@@ -811,4 +815,45 @@ it.each(['tenant','actor','null','undefined','removed','cleared','event-removed'
     }
     expect(http.saveRequests).toHaveLength(0)
   } finally {page.dispose()}
+})
+
+it('切企重开同键工单，缺设备编辑视图仍可用详情，旧装配迟到只释放自身',async()=>{
+  const http=new TicketHttp(),api=activeApi(http)
+  const device=()=>SparkData.createDataSet({scenarioId:'DEVICE',dataSetName:'Device',tables:{
+    Device:{tableName:'Device',columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},detail:{}}},
+  }})
+  const first=device(),second=device(),instances=new Set<string>()
+  let start=()=>{},release=()=>{}
+  const started=new Promise<void>(resolve=>{start=resolve})
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  const load=vi.fn<()=>Promise<DataSet>>().mockImplementationOnce(async()=>{start();await pending;return first})
+    .mockResolvedValueOnce(second)
+  const open=ticketPageLoader(instances,load)
+  const a=await open(api)
+  const old=Promise.allSettled([a.page.ensureScenarioLoaded('DEVICE')])
+  try{
+    await started
+    expect(a.view.fieldAccess(a.view.rows[0]!,'assignee').write).toBe('denied')
+    a.page.dispose()
+    enterSecondTenant(api)
+    const b=await open(api)
+    try{
+      await b.page.ensureScenarioLoaded('DEVICE')
+      const detail=b.page.resolveView('DEVICE@Device@detail')!
+      expect(detail.queryContext).toEqual({active:false})
+      expect(b.page.resolveView('DEVICE@Device@edit')).toBeUndefined()
+      expect(b.view.queryContext).toEqual({orderKey:'K'})
+      release()
+      expect((await old)[0]?.status).toBe('rejected')
+      expect(first.destroyed).toBe(true)
+      expect(b.page.resolveView('DEVICE@Device@detail')).toBe(detail)
+      expect(b.page.resolveView('SCENE@Orders@detail')).toBe(b.view)
+      expect(b.view.getPkKey(b.view.rows[0]!)).toBe('K')
+      expect(instances.size).toBe(2)
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(http.queryRequests.map(r=>r.headers?.['tenant-id'])).toEqual(['test','second'])
+      expect(http.saveRequests).toHaveLength(0)
+    }finally{b.page.dispose()}
+    expect(second.destroyed).toBe(true)
+  }finally{release();await old;a.page.dispose()}
 })

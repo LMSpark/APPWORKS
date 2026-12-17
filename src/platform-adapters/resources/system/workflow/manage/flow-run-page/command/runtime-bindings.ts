@@ -6,6 +6,7 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
+import {captureHandlingOptions} from './handling-options'
 import {captureHandlingWaiting} from './handling-waiting'
 import {FlowRunCommandResource} from './flow-run-command-resource'
 import {createFlowRunPageClient, readFlowFormParams, type FlowRunPageClientOptions} from '../flow-run-page-client'
@@ -54,12 +55,13 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
           ? {modelId: String(row['flowId'] ?? ''), businessRowId: String(row['busRowid'] ?? '')} : {})})
         const assertWaiting = row['action'] === 'append' || row['action'] === 'revoke' ? undefined
           : captureHandlingWaiting(ds, step, instances?.rows[0]?.['WFMID'])
+        const assertOptions = assertWaiting ? captureHandlingOptions(ds, step, row) : undefined
         const appendConfig = row['action'] === 'append' ? captureAppendConfiguration(ds, row) : undefined
         if (appendConfig && appendConfig.nodeId !== step['ReceiveNodeModelId']) throw Error('追加配置不是原接收节点')
         return () => {
           guard(); assertStep(); assertObject()
           appendConfig?.assertCurrent()
-          assertWaiting?.()
+          assertWaiting?.(); assertOptions?.()
           if (resolveSteps() !== steps || ds.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
         }
       },

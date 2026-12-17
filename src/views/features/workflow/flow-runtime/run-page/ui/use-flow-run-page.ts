@@ -22,8 +22,8 @@ import {
   type FlowRunPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
 import {
-  parseFlowRunHandleNodeOptions,
-  readFlowRunAllowForceBack,
+  assertFlowRunCurrentNode, readFlowRunBackTargets,
+  readFlowRunAllowCreator, readFlowRunForceTargets,
 } from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options'
 import {FlowRunApprovalInputWorkspace} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace'
 import {submitFlowBusinessPage} from '../model/flow-run-business-submit'
@@ -270,7 +270,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const assertWaiting = await queryHandlingWaiting(ds, step, prep.flowModelId)
       const assertTarget = () => {assertSource(); assertWaiting()}
       assertTarget()
-      await queryHandleOptions(own)
+      assertFlowRunCurrentNode(await queryHandleOptions(own), step['ReceiveNodeModelId'])
       assertTarget()
       let workspace = approvalWorkspace.value
       if (workspace?.inputs.dataSet !== ds) {
@@ -437,19 +437,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     }
   }
 
-  const backNodeOptions = computed(() => parseFlowRunHandleNodeOptions(optionData.value, [
-    'allowToBackSteps', 'BackNodeList', 'backNodeList', 'historyNodes', 'BackNodes',
-  ]))
-
-  const forceBackNodeOptions = computed(() => parseFlowRunHandleNodeOptions(optionData.value, [
-    'forceBackNodes', 'ForceBackNodeList', 'forceBackNodeList', 'ForceBackNodes',
-  ]))
-
-  const allowForceBack = computed(() => {
-    if (readFlowRunAllowForceBack(optionData.value)) return true
-    return forceBackNodeOptions.value.length > 0
-  })
-
+  const backNodeOptions = computed(() => readFlowRunBackTargets(optionData.value))
+  const forceBackNodeOptions = computed(() => readFlowRunForceTargets(optionData.value))
+  const allowCreator = computed(() => readFlowRunAllowCreator(optionData.value))
   watch(() => [getRuntime(), flowRouteSignal(routeQuery)] as const, () => {
     if (getRuntime()) void loadPage()
   }, {immediate: true})
@@ -465,7 +455,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     inputLocked,
     backNodeOptions,
     forceBackNodeOptions,
-    allowForceBack,
+    allowCreator,
     businessTabs,
     activeFormId,
     selectBusinessForm,

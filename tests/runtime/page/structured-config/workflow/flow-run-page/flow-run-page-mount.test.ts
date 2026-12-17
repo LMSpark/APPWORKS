@@ -395,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -444,10 +444,10 @@ describe('flow run page mount', () => {
     const readDirectory = vi.fn(async () => [{rowid: 'U1', UserName: '张三'}, {rowid: 'U2', UserName: '李四'}])
     bindDataSetReadonlyCommandQuery(directory, {resource: {resourceType: 'logical-view', resourceId: 'directory'}, guard: () => {}, loadRows: readDirectory})
     if (outcome === 'directory') originalDirectoryView = directory
-    const payload = {curNode: {rowid: 'CUR', TYPEID: '1', TITLE: '当前'}, nextNodes: [{rowid: 'NEXT-1', title: '正式后续节点', direction: 'forward'}],
+    const payload = {curNode: {rowid: outcome === 'wrong-current' ? 'OTHER' : 'N2', ...(outcome === 'to-creator' ? {AllowToCreator:true} : {}), TYPEID: '1', TITLE: '当前'}, nextNodes: [{rowid: 'NEXT-1', title: '正式后续节点', direction: 'forward'}],
       execUser: outcome === 'directory' ? [{nodeId: 'NEXT-1', minNum: 1, maxNum: 1, allowChange: '1', userList: [{UserId: 'U1', UserName: '张三'}]}] : [],
       ...(outcome === 'back' ? {allowToBackSteps: [{rowid: 'PRIOR', title: '可退回步骤'}]} : {}),
-      ...(outcome === 'force-back' ? {AllowToForceBack: true, forceBackNodes: [{rowid: 'TARGET', title: '指定退回目标'}]} : {})}
+      ...(outcome === 'force-back' || outcome === 'deny-returns' ? {AllowToForceBack: outcome === 'force-back', forceBackNodes: [{rowid: 'TARGET', title: '指定退回目标'}]} : {})}
     const query = vi.fn(async () => payload)
     if (outcome === 'step-refresh-options') query.mockImplementationOnce(async () => {
       await steps.refresh()
@@ -566,6 +566,13 @@ describe('flow run page mount', () => {
         expect(dispatch).not.toHaveBeenCalled()
         return
       }
+      if (outcome === 'wrong-current') {
+        await button.trigger('click'); await flushPromises()
+        expect(wrapper.text()).toContain('接收节点')
+        expect(ds.getView('ApprovalInput')?.rows).toEqual([])
+        expect(dispatch).not.toHaveBeenCalled()
+        return
+      }
       if (outcome === 'waiting-missing') {
         await button.trigger('click'); await flushPromises()
         expect(query).not.toHaveBeenCalled()
@@ -630,6 +637,14 @@ describe('flow run page mount', () => {
         return
       }
       await approval().get('textarea').setValue('同意')
+      if (outcome === 'deny-returns') {
+        const labels = approval().findAll('button').map(item => item.text())
+        expect(labels).not.toContain('强制退回')
+        expect(labels).not.toContain('退回发起人')
+        expect(ds.getView('ApprovalForceTargets')?.rows).toEqual([])
+        expect(dispatch).not.toHaveBeenCalled()
+        return
+      }
       const returnActions = {
         back: {label: '普通退回', action: 'back', payload: {name: '返回'}, nodeId: ''},
         'force-back': {label: '强制退回', action: 'forceBack', payload: {name: '强退', targetNode: {rowid: 'TARGET', TITLE: '指定退回目标'}}, nodeId: 'TARGET'},
@@ -830,7 +845,7 @@ describe('flow run page mount', () => {
       expect(callbacks.succeeded).toHaveBeenCalledTimes(1)
       if (mobile) expect(dialog()?.props('modelValue') ?? false).toBe(false)
       expect(callbacks.failed).not.toHaveBeenCalled()
-      expect(callbacks.end).toHaveBeenCalledWith(expect.objectContaining({action: {name: '提交', nodes: [{nodeId: 'NEXT-1', title: '正式后续节点', direction: 'forward', selectedUsers: outcome === 'directory' ? ['U2:李四'] : []}]}, currentNode: expect.objectContaining({rowid: 'CUR'}), opinionText: '同意'}))
+      expect(callbacks.end).toHaveBeenCalledWith(expect.objectContaining({action: {name: '提交', nodes: [{nodeId: 'NEXT-1', title: '正式后续节点', direction: 'forward', selectedUsers: outcome === 'directory' ? ['U2:李四'] : []}]}, currentNode: expect.objectContaining({rowid: 'N2'}), opinionText: '同意'}))
       expect(wrapper.findAll('button').find(item => item.text() === '办理')!.attributes('disabled')).toBeUndefined()
     } finally {wrapper.unmount(); originalOptionsView = undefined; originalDirectoryView = undefined; config.global.stubs = originalStubs; ds.destroy(); directorySet.destroy()}
   })

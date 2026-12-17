@@ -5,16 +5,13 @@
  */
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {parseFlowRunHandleNodeOptions} from '../flow-run-handle-options'
+import {assertFlowRunReturn, parseFlowRunHandleNodeOptions, readFlowRunForceTargets} from '../flow-run-handle-options'
 import {parseFlowRunExecUsers} from '../flow-run-exec-users'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
 type Target = Readonly<{flowObjectId: string; modelId: string; stepId: string; busRowId: string; formid: string}>
 export type ApprovalInputCapture = Readonly<{input: Readonly<DataRow>; payload: Readonly<DataRow>; assertCurrent: () => void}>
 const nextKeys = ['nextNodes', 'NextNodeList', 'nextNodeList', 'nodes']
-const backKeys = ['allowToBackSteps', 'BackNodeList', 'backNodeList', 'historyNodes', 'BackNodes']
-const forceKeys = ['forceBackNodes', 'ForceBackNodeList', 'forceBackNodeList', 'ForceBackNodes']
-
 const forceTargetResource = {resourceType: 'logical-view', resourceId: 'workflow:ApprovalForceTargets'}
 
 /** Register empty, instance-owned views without reading approval options. */
@@ -96,14 +93,14 @@ export class FlowRunApprovalInputWorkspace {
       if (!this.bound.has(view)) {
         bindDataSetReadonlyCommandQuery(view, {resource: forceTargetResource, guard: this.options.assertCurrent,
           captureQueryInputs: () => {const original = source.rows[0]; if (!original || source.rows.length !== 1) throw Error('退回目标缺少原选项'); return source.captureReadRow(original, ['payload'])},
-          loadRows: () => {const current = source.rows[0]?.['payload']; if (!isRecord(current)) throw Error('退回目标来源失效'); return Promise.resolve(parseFlowRunHandleNodeOptions(current, forceKeys).map(node => ({id: node.id, title: node.title})))}})
+          loadRows: () => {const current = source.rows[0]?.['payload']; if (!isRecord(current)) throw Error('退回目标来源失效'); return Promise.resolve(readFlowRunForceTargets(current).map(node => ({id: node.id, title: node.title})))}})
         this.bound.add(view)
       }
       await view.refresh(); assertInputCurrent(); assertSource()
       if (view.loadingError) throw view.loadingError
     }
     this.nodes.replaceRows(rows)
-    this.inputs.replaceRows([{inputId: 'current', idea: '', forceNodeId: parseFlowRunHandleNodeOptions(data, forceKeys)[0]?.id ?? '', notifySms: false, notifyQywx: false, notifyDingTalk: false, notifyWechat: false}])
+    this.inputs.replaceRows([{inputId: 'current', idea: '', forceNodeId: readFlowRunForceTargets(data)[0]?.id ?? '', notifySms: false, notifyQywx: false, notifyDingTalk: false, notifyWechat: false}])
     this.inputs.setCurrentRowById('current')
     this.source = row; this.sourceGuard = () => {assertInputCurrent(); assertSource()}; this.target = Object.freeze({...target})
   }
@@ -173,13 +170,13 @@ export class FlowRunApprovalInputWorkspace {
       nodes = selected.map(node => ({NodeId: node.nodeId, ExecUserList: node.selectedUsers}))
     } else if (action === 'forceBack') {
       nodeId = String(parameters['forceNodeId'] ?? '')
-      if (!parseFlowRunHandleNodeOptions(data, forceKeys).some(node => node.id === nodeId)) throw Error('强制退回目标不在原选项中')
-    } else if (action === 'back' && !parseFlowRunHandleNodeOptions(data, backKeys).length) throw Error('原选项未开放普通退回')
+    }
+    assertFlowRunReturn(data, action, nodeId)
     const flags = ['notifySms', 'notifyQywx', 'notifyDingTalk', 'notifyWechat']
     const input: Readonly<DataRow> = Object.freeze({action, flowObjectId: target.flowObjectId, stepId: target.stepId, flowId: target.modelId, busRowid: target.busRowId, formKey: target.formid,
       idea: parameters['idea'], nodeId, nextNode: nodes, isReturn: returnState.value, type: returnState.value ? '10' : '0', notifyType: flags.flatMap((field, index) => parameters[field] === true ? [String(index)] : []).join(',')})
     const continuation = action === 'submit' ? this.continuation() : undefined
-    const payload = structuredClone({action: action === 'submit' ? {name: '提交', nodes: selected} : action === 'forceBack' ? {name: '强退', targetNode: {rowid: nodeId, TITLE: parseFlowRunHandleNodeOptions(data, forceKeys).find(node => node.id === nodeId)?.title ?? ''}} : {name: action === 'back' ? '返回' : '驳回'}, currentNode: {rowid: String(current['rowid'] ?? current['ROWID'] ?? ''), TITLE: String(current['TITLE'] ?? ''), MEMO: String(current['MEMO'] ?? ''), TYPEID: String(current['TYPEID'] ?? '')}, opinionText: input['idea'], isStart: false, ...(continuation ? {enableNext: continuation.enableNext} : {})})
+    const payload = structuredClone({action: action === 'submit' ? {name: '提交', nodes: selected} : action === 'forceBack' ? {name: '强退', targetNode: {rowid: nodeId, TITLE: readFlowRunForceTargets(data).find(node => node.id === nodeId)?.title ?? ''}} : {name: action === 'back' ? '返回' : '驳回'}, currentNode: {rowid: String(current['rowid'] ?? current['ROWID'] ?? ''), TITLE: String(current['TITLE'] ?? ''), MEMO: String(current['MEMO'] ?? ''), TYPEID: String(current['TYPEID'] ?? '')}, opinionText: input['idea'], isStart: false, ...(continuation ? {enableNext: continuation.enableNext} : {})})
     const signature = JSON.stringify(input)
     const sourceGuard = this.sourceGuard
     return {input, payload, assertCurrent: () => {

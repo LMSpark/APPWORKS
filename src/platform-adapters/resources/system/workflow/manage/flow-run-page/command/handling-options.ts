@@ -1,0 +1,24 @@
+/**
+ * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/handling-options
+ * 职责：普通办理命令仅消费原步骤、模型、业务行和表单的可读选项。
+ */
+import type {DataRow, DataSet} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
+import {assertFlowRunCurrentNode, assertFlowRunReturn} from '../flow-run-handle-options'
+
+export function captureHandlingOptions(ds: DataSet, step: DataRow, input: Readonly<DataRow>): () => void {
+  const view = ds.getView('ApprovalOptions'), row = view?.rows[0]
+  if (!view || view.loadingError || view.dataTable?.resourceId !== 'workflow:approval-options'
+    || view.rows.length !== 1 || !row || !isRecord(row['payload'])) throw Error('办理命令缺少原办理选项')
+  const assertResult = view.captureReadResult(), assertRow = view.captureReadRow(row, ['payload'])
+  const payload = row['payload']
+  return () => {
+    assertResult(); assertRow()
+    const context = view.queryContext
+    if (ds.getView('ApprovalOptions') !== view || context['stepId'] !== input['stepId']
+      || context['modelId'] !== input['flowId'] || context['busRowId'] !== (input['busRowid'] ?? '')
+      || context['formid'] !== (input['formKey'] ?? '')) throw Error('命令与原办理选项目标不符')
+    assertFlowRunCurrentNode(payload, step['ReceiveNodeModelId'])
+    assertFlowRunReturn(payload, input['action'], input['nodeId'])
+  }
+}

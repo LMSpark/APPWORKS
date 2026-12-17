@@ -13,6 +13,8 @@ import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixt
 
 class Http extends ApiBackend {
   result: unknown = true
+  options: Record<string, unknown> = {curNode:{rowid:'N2', AllowToCreator:true}, AllowToForceBack:true,
+    forceBackNodes:[{rowid:'N1'}], allowToBackSteps:[{rowid:'N1'}], nextNodes:[{rowid:'N1'}], execUser:[{nodeId:'N1', userList:[]}]}
   httpFailure = false; token = 't'; appId = 'APP'
   afterDispatch?: () => void
   calls: RequestConfig[] = []
@@ -26,12 +28,12 @@ class Http extends ApiBackend {
     })
     if (config.url === '/api/Flow/GetOptionButtonHandleUserOptionData') {
       await this.beforeOptions?.()
-      return {data: {Code: 200, Result: {nextNodes: [{rowid: 'N1'}], execUser: [{nodeId: 'N1', userList: []}]}}, status: 200, statusText: 'OK', headers: {}}
+      return {data: {Code: 200, Result: this.options}, status: 200, statusText: 'OK', headers: {}}
     }
     return {data: {Code: 200, Result: this.result}, status: 200, statusText: 'OK', headers: {}}
   }
 }
-async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
+async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}], primeOptions = true) {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
   const text = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8')
   const config = new ScenarioViewConfig(scene, text)
@@ -62,7 +64,16 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   bindDataSetReadonlyCommandQuery(optionsView, optionFactory(optionsView))
   const pending = handlingFixture(ds, 'WF1', 'FM1')
   await pending.waiting.refresh()
-  return {ds, http, config, target, objects, steps, command, optionsView, ...pending}
+  async function readOptions() {
+    const before = http.calls.length
+    optionsView.queryContext = {modelId:'FM1', stepId:'S1', busRowId:'BUS1', formid:'F1'}
+    await optionsView.refresh()
+    expect(optionsView.loadingError).toBeNull()
+    expect(http.calls).toHaveLength(before + 1)
+    expect(http.calls.pop()?.url).toBe('/api/Flow/GetOptionButtonHandleUserOptionData')
+  }
+  if (primeOptions && stepRows.length === 1) await readOptions()
+  return {ds, http, config, target, objects, steps, command, optionsView, readOptions, ...pending}
 }
 
 it('refuses ambiguous step ownership before dispatch', async () => {
@@ -75,8 +86,8 @@ it('refuses ambiguous step ownership before dispatch', async () => {
 })
 
 async function replaceableTarget(name: string) {
-  const current = await fixture()
-  const replacement = await fixture()
+  const current = await fixture(undefined, false)
+  const replacement = await fixture(undefined, false)
   const original = current.ds.getView.bind(current.ds)
   let replaced = false
   const lookup = vi.spyOn(current.ds, 'getView').mockImplementation((model, id) =>
@@ -125,7 +136,7 @@ it.each(['WFOBJ_FLOW', 'WFOBJ_FLOW_RELATIONLINE_STEP'])('rejects replaced %s dur
 })
 
 it('submits the captured instance and step through the original command view', async () => {
-  const {ds, http, config, target, objects, steps, command, optionsView} = await fixture()
+  const {ds, http, config, target, objects, steps, command, optionsView, readOptions} = await fixture()
   try {
     expect(objects.loadingError).toBeNull()
     expect(objects.rows.map(row => row['rowid'])).toEqual(['WF1'])
@@ -133,12 +144,13 @@ it('submits the captured instance and step through the original command view', a
     await expect(submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'FM1', busRowid: 'BUS-OTHER', nextNode: []})).rejects.toThrow(/业务行/)
     await expect(submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'wrong', nextNode: []})).rejects.toThrow(/模型/)
     expect(http.calls).toHaveLength(0)
-    await submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'FM1', busRowid: 'BUS1', idea: '同意', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
+    await submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'FM1', busRowid: 'BUS1', formKey:'F1', idea: '同意', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
     expect(http.calls[0]?.url).toBe('/api/Flow/FlowSubmitOrStart')
     expect(http.calls[0]?.data).toMatchObject({flowObjId: 'WF1', curStepId: 'S1', busRowid: 'BUS1', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
     for (const [action, endpoint] of [['back', 'FlowBack'], ['forceBack', 'FlowForceBack'], ['toCreator', 'FlowToCreator'], ['revoke', 'FlowRevoke']]) {
       await steps.refresh()
-      await submitApprovalCommand(ds, {action, flowObjectId: 'WF1', stepId: 'S1', nodeId: 'N1', idea: '退回'})
+      await readOptions()
+      await submitApprovalCommand(ds, {...submission, action, nodeId: 'N1', idea: '退回'})
       expect(http.calls.at(-1)?.url).toBe(`/api/Flow/${endpoint}`)
     }
 
@@ -329,18 +341,22 @@ it('rejects missing forceBack target before transport without locking the origin
 it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('requires a new step query after confirmed %s before switching action', async action => {
   const target = {rowid:'S1', WFOBJID:'WF1'}
   const rows = [target]
-  const {ds, http, command, objects, steps} = await fixture(rows)
+  const {ds, http, command, objects, steps, readOptions} = await fixture(rows)
   const next = {...submission, action: action === 'submit' ? 'back' : 'submit', nodeId:'N1'}
   try {
     await submitApprovalCommand(ds, {...submission, action, nodeId:'N1'})
     await command.refresh()
     await expect(submitApprovalCommand(ds, next)).rejects.toThrow('已确认')
     await objects.refresh()
+    await expect(submitApprovalCommand(ds, next)).rejects.toThrow()
+    await readOptions()
     await expect(submitApprovalCommand(ds, next)).rejects.toThrow('已确认')
     expect(command.hasUnconfirmedSave).toBe(false)
     expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
     expect(http.calls).toHaveLength(1)
     await steps.refresh()
+    await expect(submitApprovalCommand(ds, next)).rejects.toThrow()
+    await readOptions()
     await submitApprovalCommand(ds, next)
     expect(http.calls).toHaveLength(2)
     expect(http.calls[1]?.url).toBe(action === 'submit' ? '/api/Flow/FlowBack' : '/api/Flow/FlowSubmitOrStart')
@@ -378,4 +394,37 @@ it.each(['missing', 'other-user', 'wrong-step', 'wrong-node', 'wrong-model', 'co
       expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
     }
   } finally {actor.userId = 'U1'; ds.destroy()}
+})
+
+it.each(['wrong-node','missing-node','alias-conflict','creator-missing','creator-denied','force-missing','force-denied',
+  'force-conflict','force-target','force-duplicate','force-mixed-id','creator-conflict','back-denied','back-empty','other-form','options-refresh'])('rejects %s in original handling options', async mode => {
+  const {ds, http, optionsView, command} = await fixture()
+  try {
+    const options = http.options
+    if (mode === 'wrong-node') options['curNode'] = {rowid:'OTHER'}
+    if (mode === 'missing-node') delete options['curNode']
+    if (mode === 'alias-conflict') options['curNode'] = {rowid:'N2', ROWID:'N3'}
+    if (mode === 'creator-missing') options['curNode'] = {rowid:'N2'}
+    if (mode === 'creator-denied') options['curNode'] = {rowid:'N2', AllowToCreator:false}
+    if (mode === 'force-missing') delete options['AllowToForceBack']
+    if (mode === 'force-denied') options['AllowToForceBack'] = false
+    if (mode === 'force-conflict') options['allowToForceBack'] = false
+    if (mode === 'force-target') options['forceBackNodes'] = [{rowid:'OTHER'}]
+    if (mode === 'force-duplicate') options['forceBackNodes'] = [{rowid:'N1'},{rowid:'N1'}]
+    if (mode === 'force-mixed-id') options['forceBackNodes'] = [{NodeId:'N1', rowid:'N2'}]
+    if (mode === 'creator-conflict') options['allowToCreator'] = false
+    if (mode === 'back-denied') options['allowToBack'] = false
+    if (mode === 'back-empty') options['allowToBackSteps'] = []
+    await optionsView.refresh()
+    expect(optionsView.loadingError).toBeNull()
+    if (mode === 'options-refresh') http.interceptors.request.use({onRequest: async config => {
+      if (config.method === 'POST') await optionsView.refresh()
+      return config
+    }})
+    const action = mode.startsWith('creator') ? 'toCreator' : mode.startsWith('force') ? 'forceBack' : mode.startsWith('back-') ? 'back' : 'submit'
+    await expect(submitApprovalCommand(ds, {...submission, action, nodeId:'N1', formKey:mode === 'other-form' ? 'OTHER' : 'F1'})).rejects.toThrow()
+    expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally {ds.destroy()}
 })

@@ -80,7 +80,7 @@ const {
   inputLocked,
   backNodeOptions,
   forceBackNodeOptions,
-  allowForceBack,
+  allowCreator,
   businessTabs,
   activeFormId,
   selectBusinessForm,
@@ -116,8 +116,8 @@ const actions: Record<string, {run: () => void | Promise<void>; loading?: true; 
   verify: {run: verifyOriginalApproval, loading: true},
   submit: {run: submitFlow, loading: true},
   back: {run: backByHistory, loading: true, visible: () => backNodeOptions.value.length > 0},
-  forceBack: {run: forceBack, loading: true, visible: () => allowForceBack.value && forceBackNodeOptions.value.length > 0},
-  backToCreator: {run: backToCreator, loading: true},
+  forceBack: {run: forceBack, loading: true, visible: () => forceBackNodeOptions.value.length > 0},
+  backToCreator: {run: backToCreator, loading: true, visible: () => allowCreator.value},
   close: {run: closeHandlePanel},
   mobileReturn: {run: () => {
     if (hasPendingWork()) {handleError.value = '请先处理原办理操作再返回'; return}
@@ -164,7 +164,7 @@ const host = computed(() => {
       business: () => ({source: prepared.value, error: handleError.value, tabs: businessTabs.value, mobile: props.mobile === true,
         active: activeFormId.value, registry: businessRegistry, select: selectBusinessForm}),
       approval: () => ({open: handleOpen.value, locked: inputLocked.value,
-        showForceTarget: allowForceBack.value && forceBackNodeOptions.value.length > 0,
+        showForceTarget: forceBackNodeOptions.value.length > 0,
         close: () => {if (runtime.value === current && session.isCurrent(current) && !inputLocked.value) closeHandlePanel()}}),
       mobileHistory: () => ({open: !!prepared.value && mobileHistorySource.value === prepared.value,
         close: () => {if (runtime.value === current && session.isCurrent(current)) mobileHistorySource.value = undefined}}),

@@ -94,37 +94,70 @@ function idOf(target: DataView, row: DataRow): string | number {
   if (id === undefined) throw new Error('版本缺少原生身份')
   return id
 }
+function reference(value: unknown): string {
+  if (value === null || value === undefined || value === '') return ''
+  if (typeof value === 'number' && Number.isFinite(value)) return String(value)
+  if (typeof value !== 'string' || value.trim() !== value) throw Error('报表头与启用版本不一致，请核对原引用')
+  return value
+}
 function captureVersion(versions: DataView, row: DataRow, fields: readonly string[] = []): string | number {
   versions.captureReadRow(row, [...versions.effectivePkFields, 'RptID', ...fields])()
-  if (textOf(row, 'RptID') !== String(props.infoId)) throw new Error('版本与当前报表不一致')
+  if (reference(row['RptID']) !== String(props.infoId)) throw new Error('版本与当前报表不一致')
   return idOf(versions, row)
 }
-function assertCompleteVersions(versions: DataView): void {
-  versions.captureReadResult()()
-  if (versions.nextPageAvailable === true || versions.countReported === true && versions.total !== versions.rows.length) {
-    throw new Error('报表版本未完整读取')
+/** 报表头、唯一启用行及其模型必须来自同一报表。未启用时允许首次启动。 */
+function captureVersionSet(versions: DataView) {
+  const info = view(props.infoKey)
+  const heads = info.rows.filter(item => info.getPkKey(item) === props.infoId)
+  const head = heads[0]
+  if (!head || heads.length !== 1) throw Error('该报表缺少唯一正式记录')
+  const assertHead = info.captureReadRow(head, [...info.effectivePkFields, 'version_id', 'version_dataid'])
+  const assertVersions = versions.captureReadResult()
+  const assertCurrent = () => {
+    assertHead()
+    assertVersions()
+    if (view(props.infoKey) !== info || view(versionKey) !== versions || versions.dataSet !== info.dataSet
+      || versions.queryContext['reportId'] !== String(props.infoId) || versions.commitMode !== 'staged'
+      || info.commitMode !== 'staged') throw Error('原报表或版本视图已变化')
   }
+  assertCurrent()
+  if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
+    || versions.nextPageAvailable === true || versions.countReported !== true || versions.total !== versions.rows.length) {
+    throw Error('报表版本未完整读取')
+  }
+  const keys = new Set<string>()
+  let active: DataRow | undefined
+  for (const item of versions.rows) {
+    const key = reference(captureVersion(versions, item, ['State']))
+    if (!key.trim() || keys.has(key)) throw Error('报表版本键缺失或重复')
+    keys.add(key)
+    if (isOn(item['State'])) {
+      if (active) throw Error('报表头与启用版本不一致')
+      active = item
+    } else if (![false, 0, '0', 'false'].some(value => item['State'] === value)) throw Error('报表版本状态无效')
+  }
+  if (active) captureVersion(versions, active, ['DataFormID'])
+  if ((active ? String(idOf(versions, active)) : '') !== reference(head['version_id'])
+    || reference(active?.['DataFormID']) !== reference(head['version_dataid'])) throw Error('报表头与启用版本不一致')
+  return {head, info, active, assertCurrent}
 }
 const add = () => guarded(async () => {
   assertSettled()
-  const versions = view(versionKey), info = view(props.infoKey)
-  const head = info.rows.find(row => info.getPkKey(row) === props.infoId)
-  if (!head) throw new Error('该报表缺少当前正式记录')
-  info.captureReadRow(head, ['version_id'])()
-  assertCompleteVersions(versions)
-  const activeId = textOf(head, 'version_id')
-  const activeRows = versions.rows.filter(row => {
-    captureVersion(versions, row, ['State'])
-    return isOn(row['State'])
-  })
-  const active = activeRows[0]
-  if (activeRows.length > 1 || (active ? String(idOf(versions, active)) : '') !== activeId) {
-    throw new Error('报表头与启用版本不一致')
-  }
+  const versions = view(versionKey)
+  const {active, assertCurrent} = captureVersionSet(versions)
   if (active) captureVersion(versions, active, ['isMerg', 'isDashboards'])
   const created = await versions.addRow({RptID: String(props.infoId), Version: '', State: '0',
     isMerg: isOn(active?.['isMerg']) ? '1' : '0', isDashboards: isOn(active?.['isDashboards']) ? '1' : '0'})
-  editor.value = {id: idOf(versions, created), created: true, epoch: ++epoch}
+  const id = idOf(versions, created)
+  try {
+    assertCurrent()
+    editor.value = {id, created: true, epoch: ++epoch}
+  } catch (cause) {
+    if (!versions.destroyed && versions.dirtyTracking.isPendingCreate(id) && versions.rows.includes(created)) {
+      versions.discardPendingChanges([id])
+    }
+    throw cause
+  }
 })
 function edit(row: DataRow): void {
   if (busy.value || editor.value) return
@@ -140,11 +173,14 @@ async function closeEditor(): Promise<void> {
 const remove = (row: DataRow) => guarded(async () => {
   assertSettled()
   const versions = view(versionKey), id = captureVersion(versions, row, ['State'])
+  const {assertCurrent} = captureVersionSet(versions)
   if (isOn(row['State'])) throw new Error('启用中的版本不能删除，请先启动其他版本')
   let dispatched = false
   let readback: string | undefined
   try {
-    await versions.removeRow(id)
+    const removed = await versions.removeRow(id)
+    if (removed !== true || !versions.dirtyTracking.isPendingDelete(id)) throw Error('版本未标记删除，请重新查询')
+    assertCurrent()
     dispatched = true
     readback = await commitReportChangesAndRead(
       {label: '删除版本', kind: 'delete', targets: [{view: versions, ids: [id]}]},
@@ -158,25 +194,18 @@ const remove = (row: DataRow) => guarded(async () => {
 })
 const activate = (row: DataRow) => guarded(async () => {
   assertSettled()
-  const versions = view(versionKey), info = view(props.infoKey)
-  assertCompleteVersions(versions)
+  const versions = view(versionKey)
+  const {head, info, active} = captureVersionSet(versions)
   const id = captureVersion(versions, row, ['State', 'DataFormID'])
-  for (const version of versions.rows) captureVersion(versions, version, ['State'])
+  const model = reference(row['DataFormID'])
   const label = versions.fieldAccess(row, 'Version').read === 'visible' ? textOf(row, 'Version') : ''
-  const head = info.rows.find(row => info.getPkKey(row) === props.infoId)
-  if (!head) throw new Error('该报表缺少当前正式记录')
   const ids: Array<string | number> = []
   let dispatched = false
   let readback: string | undefined
   try {
-    for (const other of versions.rows) {
-      const otherId = versions.getPkKey(other)
-      if (otherId !== undefined && otherId !== id && isOn(other['State'])) {
-        if (stageReportUpdate(versions, other, {State: '0'})) ids.push(otherId)
-      }
-    }
+    if (active && active !== row && stageReportUpdate(versions, active, {State: '0'})) ids.push(idOf(versions, active))
     if (stageReportUpdate(versions, row, {State: '1'})) ids.push(id)
-    const headChanged = stageReportUpdate(info, head, {version_id: String(id), version_dataid: textOf(row, 'DataFormID')})
+    const headChanged = stageReportUpdate(info, head, {version_id: String(id), version_dataid: model})
     if (!ids.length && !headChanged) {
       message.value = '当前版本已启动，无需修改'
       return
@@ -184,13 +213,25 @@ const activate = (row: DataRow) => guarded(async () => {
     dispatched = true
     readback = await commitReportChangesAndRead({label: '启动版本', kind: 'update', targets: [
       {view: versions, ids}, {view: info, ids: headChanged ? [props.infoId] : []},
-    ]}, {views: [versions], scope: '版本'})
+    ]}, {views: [versions, info], scope: '版本'})
   } catch (cause) {
     if (!dispatched) {
       if (versions.hasEditingChanges() || versions.dirtyTracking.hasPendingChanges()) versions.discardPendingChanges(ids)
       if (info.hasEditingChanges(props.infoId) || info.dirtyTracking.hasPendingChanges(props.infoId)) info.discardPendingChanges([props.infoId])
     }
     throw cause
+  }
+  if (!readback) {
+    try {
+      const current = captureVersionSet(versions).active
+      if (!current || idOf(versions, current) !== id || reference(current['DataFormID']) !== model) {
+        message.value = '启动版本已确认，回读与本次目标不一致，请核对当前版本及模型，勿重复提交'
+        return
+      }
+    } catch (cause) {
+      message.value = `启动版本已确认，版本回读失败，请核对原记录，勿重复提交。${failure(cause)}`
+      return
+    }
   }
   const confirmed = label ? `已启动版本 ${label}` : '已启动版本'
   message.value = readback ? confirmed + '。' + readback : confirmed

@@ -717,3 +717,117 @@ describe('报表删除范围', () => {
     expect(f.http.records['Base_Report']).toHaveLength(0)
   })
 })
+
+describe('版本与报表头', () => {
+  it.each(['删除', '启动'])('%s拒绝不一致或不可核对的启用关系', async action => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '历史版本', infoRow(f))
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+    const header = f.http.records['Base_ReportInfo']![0]!
+    const first = f.http.records['Base_Report']![0]!
+    for (const mode of ['头指向停用版本', '模型不一致', '缺失引用', '未知状态', '未报总数', '头字段不可读', '双启用', '引用带空格']) {
+      header['version_id'] = mode === '头指向停用版本' ? 'V2' : mode === '缺失引用' ? 'MISSING' : mode === '引用带空格' ? ' V1 ' : 'V1'
+      header['version_dataid'] = mode === '模型不一致' ? 'D9' : 'D1'
+      first['State'] = mode === '未知状态' ? '?' : '1'
+      f.http.records['Base_Report']![1]!['State'] = mode === '双启用' ? '1' : '0'
+      await Promise.all([f.info.refresh(), versions.refresh()])
+      const access = f.info.fieldAccess.bind(f.info)
+      const spy = mode === '未报总数' ? vi.spyOn(versions, 'countReported', 'get').mockReturnValue(false)
+        : mode === '头字段不可读' ? vi.spyOn(f.info, 'fieldAccess').mockImplementation((row, field) =>
+          field === 'version_id' ? {...access(row, field), read:'invisible'} : access(row, field)) : undefined
+      try {
+        await rowAction(f, action, versions.rows.find(row => row['rowid'] === 'V2')!, 1)
+        expect(f.http.saves, mode).toHaveLength(0)
+        expect(f.instance.isDirty, mode).toBe(false)
+        expect(document.body.textContent, mode).toMatch(/报表头与启用版本不一致|版本状态无效|未完整读取|原正式字段不可读/)
+      } finally {spy?.mockRestore()}
+    }
+  })
+
+  it.each(['标记失败', '报表重查'])('单版本删除期间%s不提交', async mode => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '历史版本', infoRow(f))
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+    const remove = versions.removeRow.bind(versions)
+    const spy = vi.spyOn(versions, 'removeRow').mockImplementationOnce(async id => {
+      if (mode === '标记失败') return false
+      const result = await remove(id)
+      await f.info.refresh()
+      return result
+    })
+    try {
+      await rowAction(f, '删除', versions.rows.find(row => row['rowid'] === 'V2')!, 1)
+      expect(spy).toHaveBeenCalledOnce()
+      expect(f.http.saves).toHaveLength(0)
+      expect(versions.rows).toHaveLength(2)
+      expect(f.instance.isDirty).toBe(false)
+      expect(document.body.textContent).toMatch(/未标记|原查询身份或行已变化/)
+    } finally {spy.mockRestore()}
+  })
+
+  it('新增期间报表头同键重查时只清除原新增草稿', async () => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '历史版本', infoRow(f))
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+    const dialog = [...document.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('报表设计'))
+    const button = [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '新增')
+    if (!button) throw Error('缺少新增版本入口')
+    const add = versions.addRow.bind(versions)
+    const spy = vi.spyOn(versions, 'addRow').mockImplementationOnce(async input => {
+      const row = await add(input)
+      await f.info.refresh()
+      return row
+    })
+    try {
+      button.click()
+      await flushPromises()
+      expect(spy).toHaveBeenCalledOnce()
+      expect(versions.dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(versions.rows).toHaveLength(2)
+      expect(f.http.saves).toHaveLength(0)
+      expect(dialog?.textContent).toContain('原查询身份或行已变化')
+    } finally {spy.mockRestore()}
+  })
+
+  it('双表回读一致但已被另一版本取代时保留原回执并提示复核', async () => {
+    const f = await open()
+    await seed(f)
+    await rowAction(f, '历史版本', infoRow(f))
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+    f.http.beforeDefinitionRead = async () => {
+      if (f.http.saves.length !== 2) return
+      Object.assign(f.http.records['Base_ReportInfo']![0]!, {version_id:'V1', version_dataid:'D1'})
+      for (const row of f.http.records['Base_Report']!) row['State'] = row['rowid'] === 'V1' ? '1' : '0'
+    }
+    try {
+      await rowAction(f, '启动', versions.rows.find(row => row['rowid'] === 'V2')!, 1)
+      await vi.waitFor(() => expect(document.body.textContent).toContain('启动版本已确认，回读与本次目标不一致'))
+      expect(f.http.saves).toHaveLength(2)
+      expect(infoRow(f)['version_id']).toBe('V1')
+      expect(versions.hasUnconfirmedSave).toBe(false)
+    } finally {delete f.http.beforeDefinitionRead}
+  })
+
+  it('没有启用版本时可首次启动指定版本', async () => {
+    const f = await open()
+    await seed(f)
+    Object.assign(f.http.records['Base_ReportInfo']![0]!, {version_id:'', version_dataid:''})
+    f.http.records['Base_Report']![0]!['State'] = '0'
+    await f.info.refresh()
+    await rowAction(f, '历史版本', infoRow(f))
+    const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+    await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
+    await rowAction(f, '启动', versions.rows.find(row => row['rowid'] === 'V2')!, 1)
+    await vi.waitFor(() => expect(f.http.saves).toHaveLength(2))
+    const reopened = await readPersistedReport(scenario, f.http)
+    expect(reopened.info.rows).toMatchObject([{rowid:'R1', version_id:'V2', version_dataid:'D2'}])
+    expect(reopened.versions.rows.filter(row => row['State'] === '1')).toMatchObject([{rowid:'V2'}])
+  })
+})

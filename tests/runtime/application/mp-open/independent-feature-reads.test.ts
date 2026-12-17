@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
-import { RendererTable, Spark, registerAllRenderers } from '@spark-appworks/spark-component'
+import { RendererForm, RendererTable, Spark, registerAllRenderers } from '@spark-appworks/spark-component'
 import { bindDataSetReadonlyCommandQuery, DataSet, RequestState, type DataRow, type DataView } from '@spark-appworks/spark-data'
 import Channels from '@/views/features/integration/mp-open/ui/channels-page.vue'
 import Relations from '@/views/features/integration/mp-open/ui/my-miniapp-relations.vue'
@@ -45,7 +45,7 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
     resourceId: tableName,
     columns: [
       {name: 'id', type: 'string', isPrimaryKey: true},
-      {name: 'channel_account_id', type: 'string'},
+      {name: 'channel_account_id', type: 'string'}, {name:'deployment_id',type:'string'},
       {name: 'usage_code', type: 'string'}, {name: 'status', type: 'string'},
     ],
     views: {default: {}, [viewId]: {}},
@@ -395,4 +395,113 @@ it.each([
     f.settle([])
     await flushPromises()
   }
+})
+
+describe('原申请部署',()=>{
+  const exact={id:'D2',channel_account_id:'ACCOUNT',status:'READY'}
+  async function setup(){
+    const f=await openFeature('relations')
+    f.settle([{...exact,id:'D1'}])
+    try{
+      await vi.waitFor(()=>expect(f.views.every(view=>view.requestState===RequestState.Loaded)).toBe(true))
+      f.pages.set('applications',[
+        {id:'A1',channel_account_id:'ACCOUNT',deployment_id:'D1'},
+        {id:'A2',channel_account_id:'ACCOUNT',deployment_id:'D2'},
+        {id:'A3',channel_account_id:'ACCOUNT',deployment_id:null},
+      ])
+      await f.fast.refresh()
+      f.fast.setCurrentRow(f.fast.rows[0]!)
+      await flushPromises()
+      const table=f.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.endsWith('@applications'))
+      const node=table?.props('actions')?.children?.[0]
+      const action=typeof node==='object'?node.props?.['onClick']:undefined
+      if(typeof action!=='function')throw Error('申请缺少查看部署入口')
+      const query=(loadPage:()=>Promise<{rows:DataRow[];total:number}>,index=1)=>{
+        const ds=DataSet.fromJson({scenarioId:cases.relations.scenarioId,tables:f.tables})
+        const [name,id]=cases.relations.members[1]
+        const view=ds.getView(name,id)!
+        bindDataSetReadonlyCommandQuery(view,{resource:{resourceType:'service-query',resourceId:name},guard:()=>{},loadPage})
+        f.loadScenario.mockResolvedValueOnce(ds)
+        if(index>=0)action(f.fast.rows[index])
+        return view
+      }
+      return {...f,action,query}
+    }catch(error){f.wrapper.unmount();throw error}
+  }
+  it('按触发行账号和部署键读取本页之外的部署，不改列表',async()=>{
+    const f=await setup()
+    try{
+      const original=f.slow.captureReadResult()
+      const view=f.query(async()=>({rows:[exact],total:1}))
+      await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererForm).exists()).toBe(true))
+      expect(view.scopeFilter).toEqual({logic:'and',filters:[
+        {field:'channel_account_id',operator:'eq',value:'ACCOUNT'},{field:'id',operator:'eq',value:'D2'},
+      ]})
+      expect(view.currentRow).toMatchObject(exact)
+      expect(f.slow.rows).toMatchObject([{id:'D1'}])
+      original()
+    }finally{f.wrapper.unmount()}
+  })
+  it.each([
+    {rows:[],total:0},{rows:[exact],total:2},{rows:[{...exact,id:'D1'}],total:1},
+    {rows:[{...exact,channel_account_id:'OTHER'}],total:1},
+    {rows:[exact,{...exact,id:'D3'}],total:2},
+  ])('拒绝未唯一匹配的部署 %o',async page=>{
+    const f=await setup()
+    try{
+      f.query(async()=>page)
+      await vi.waitFor(()=>expect(f.wrapper.find('[aria-label="原申请部署"] [role="alert"]').exists()).toBe(true))
+      expect(f.wrapper.findComponent(RendererForm).exists()).toBe(false)
+      expect(f.slow.rows).toMatchObject([{id:'D1'}])
+    }finally{f.wrapper.unmount()}
+  })
+  it('切换申请不接受前一次迟到的部署',async()=>{
+    const f=await setup()
+    let release=()=>{}
+    try{
+      const old=f.query(()=>new Promise(resolve=>{release=()=>resolve({rows:[exact],total:1})}))
+      await vi.waitFor(()=>expect(old.requestState).toBe(RequestState.Loading))
+      const current=f.query(async()=>({rows:[{...exact,id:'D1'}],total:1}),0)
+      await vi.waitFor(()=>expect(current.currentRow?.['id']).toBe('D1'))
+      expect(old.destroyed).toBe(true)
+      release()
+      await flushPromises()
+      expect(current.currentRow?.['id']).toBe('D1')
+      expect(f.wrapper.get('[aria-label="原申请部署"] h4').text()).toContain('A1')
+      expect(f.loadScenario).toHaveBeenCalledTimes(3)
+    }finally{release();f.wrapper.unmount()}
+  })
+  it('部署重试只重读原申请引用，不刷新关联列表',async()=>{
+    const f=await setup()
+    try{
+      const originals=f.views.map(view=>view.captureReadResult())
+      const first=f.query(async()=>({rows:[],total:0}))
+      await vi.waitFor(()=>expect(f.wrapper.text()).toContain('未能按原申请确认唯一部署'))
+      const second=f.query(async()=>({rows:[exact],total:1}),-1)
+      const retry=f.wrapper.get('[aria-label="原申请部署"]').findAll('button').find(button=>button.text()==='重试')
+      expect(retry).toBeDefined()
+      await retry!.trigger('click')
+      await vi.waitFor(()=>expect(second.currentRow?.['id']).toBe('D2'))
+      expect(first.destroyed).toBe(true)
+      for(const check of originals)check()
+    }finally{f.wrapper.unmount()}
+  })
+  it('缺部署引用时不发请求，原申请重查使迟到详情失效',async()=>{
+    const f=await setup()
+    let release=()=>{}
+    try{
+      f.action(f.fast.rows[2])
+      await flushPromises()
+      expect(f.wrapper.text()).toContain('缺少可用的部署编号')
+      expect(f.loadScenario).toHaveBeenCalledOnce()
+      const view=f.query(()=>new Promise(resolve=>{release=()=>resolve({rows:[exact],total:1})}))
+      await vi.waitFor(()=>expect(view.requestState).toBe(RequestState.Loading))
+      await f.fast.refresh()
+      await flushPromises()
+      expect(view.destroyed).toBe(true)
+      release()
+      await flushPromises()
+      expect(f.wrapper.find('[aria-label="原申请部署"]').exists()).toBe(false)
+    }finally{release();f.wrapper.unmount()}
+  })
 })

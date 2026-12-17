@@ -1,4 +1,5 @@
 import {afterEach,describe,expect,it,vi} from 'vitest'
+import {FileMutationNotDispatchedError} from '@/platform-adapters/api/design/file-mutation-state'
 import {DataSet} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
@@ -69,4 +70,50 @@ it('does not adopt or overwrite a file already occupying the new catalog identit
 it('recovers an unknown create on the same named view without replaying or committing catalog metadata',async()=>{
  const f=await fixture();await f.catalog.addRow({name:'new',path:''});const row=f.catalog.dirtyTracking.pendingCreateRows[0];if(!row)throw new Error('Pending catalog row missing');const id=String(f.catalog.getPkKey(row)),view=f.open(id,true);await view.refresh();await view.addRow({content:'{"created":true}'});f.lose();const save=()=>f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
  await expect(save()).rejects.toThrow('lost response');expect(view.hasUnconfirmedSave).toBe(true);expect(f.open(id,true)).toBe(view);await save();expect(f.upload).toHaveBeenCalledTimes(1);expect(f.catalog.dirtyTracking.isPendingCreate(id)).toBe(true)
+})
+
+it('keeps invalid JSON and a proven pre-dispatch failure editable without claiming a write',async()=>{
+ const f=await fixture(),view=f.open()
+ await view.refresh()
+ const save=()=>f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+ view.updateEditingValue('J1','content','{')
+ await expect(save()).rejects.toThrow()
+ expect(f.upload).not.toHaveBeenCalled()
+ expect(view.hasUnconfirmedSave).toBe(false)
+ view.updateEditingValue('J1','content','{}')
+ f.upload.mockRejectedValueOnce(new FileMutationNotDispatchedError(new Error('before transport')))
+ await expect(save()).rejects.toThrow('before transport')
+ expect(view.hasUnconfirmedSave).toBe(false)
+ expect(view.dirtyTracking.hasPendingChanges('J1')).toBe(true)
+ expect((await save()).success).toBe(true)
+ expect(f.files.get('data.json')).toBe('{}')
+})
+
+it.each([new SyntaxError('response parse failed'),Object.assign(new LowcodeApiError(403,'readback denied'),{fileResourceMutationMayHaveApplied:true})])('keeps transmitted JSON pending after %s',async error=>{
+ const f=await fixture(),view=f.open()
+ await view.refresh()
+ const save=()=>f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+ view.updateEditingValue('J1','content','{}')
+ f.upload.mockImplementationOnce(async input=>{f.files.set(input.fileName,input.text);throw error})
+ await expect(save()).rejects.toThrow(error.message)
+ expect(view.hasUnconfirmedSave).toBe(true)
+ expect((await save()).success).toBe(true)
+ expect(f.upload).toHaveBeenCalledOnce()
+})
+
+it('rejects a foreign file after a refused creation at the same name',async()=>{
+ const f=await fixture()
+ await f.catalog.addRow({name:'new',path:''})
+ const id=String(f.catalog.getPkKey(f.catalog.dirtyTracking.pendingCreateRows[0]!)),view=f.open(id,true)
+ await view.refresh()
+ await view.addRow({content:'{}'})
+ f.createUpload.mockRejectedValueOnce(new LowcodeApiError(403,'denied'))
+ await expect(f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})).rejects.toThrow('denied')
+ expect(view.hasUnconfirmedSave).toBe(false)
+ view.discardPendingChanges()
+ f.files.set(`${id}.json`,'{}')
+ await view.refresh()
+ expect(view.loadingError?.message).toContain('JSON_DOCUMENT_CREATE_CONFLICT')
+ expect(f.createUpload).toHaveBeenCalledOnce()
+ expect(f.catalog.dirtyTracking.isPendingCreate(id)).toBe(true)
 })

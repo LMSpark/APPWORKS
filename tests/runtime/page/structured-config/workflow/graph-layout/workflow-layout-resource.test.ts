@@ -61,3 +61,17 @@ describe('workflow layout semantic file resource',()=>{
   f.view.queryContext={workflowId:'W2'};await expect(f.view.loadFromServer({singleFlight:false})).rejects.toThrow('IDENTITY')
  })
 })
+
+it('distinguishes local layout validation from parsing failure after upload',async()=>{
+ const f=await fixture()
+ f.view.updateEditingValue('W1','content','{')
+ await expect(f.save()).rejects.toThrow()
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ expect(f.upload).not.toHaveBeenCalled()
+ f.view.updateEditingValue('W1','content','{"nodes":[],"edges":[]}')
+ f.upload.mockImplementationOnce(async input=>{f.setText(input.text);throw new SyntaxError('bad receipt')})
+ await expect(f.save()).rejects.toThrow('bad receipt')
+ expect(f.view.hasUnconfirmedSave).toBe(true)
+ expect((await f.save()).success).toBe(true)
+ expect(f.upload).toHaveBeenCalledOnce()
+})

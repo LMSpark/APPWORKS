@@ -4,6 +4,7 @@
  * 边界：只在具有派发前证据时认定未发送，不能据网络异常重发。
  * AI用途：排查文件操作应保留原次核验还是修正后重新准备。
  */
+import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { isRequestError } from '@spark-appworks/spark-utils'
 
 /** 本次文件请求在进入传输适配器前失败。保留原错误供调用方诊断。 */
@@ -27,4 +28,11 @@ export function hasFileMutationMayHaveApplied(error: unknown): boolean {
 
 export function isFileMutationUnconfirmed(error: unknown): boolean {
   return isRequestError(error) && error.response === undefined || hasFileMutationMayHaveApplied(error)
+}
+
+/** 文档传输保留无明确裁决的异常。写后回读失败优先于表面的拒绝码。 */
+export function isDocumentMutationUnknown(error: unknown): boolean {
+  if (hasFileMutationMayHaveApplied(error)) return true
+  if (error instanceof FileMutationNotDispatchedError) return false
+  return !(error instanceof LowcodeApiError && error.code >= 400 && error.code < 500 && error.code !== 408)
 }

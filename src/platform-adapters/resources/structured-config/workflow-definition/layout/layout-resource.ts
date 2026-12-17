@@ -4,6 +4,7 @@
  * 边界：固定SysForm及本次workflowId，不保存数据库节点、连线或模型；不吞权限/协议错误。
  * AI用途：配置WorkflowLayout命名视图，输入workflowId，经DataSet提交布局文本。
  */
+import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import {WorkflowLayoutDocument} from './layout-document'
@@ -35,14 +36,14 @@ export function createWorkflowLayoutExecutor(options:LayoutResourceOptions):Para
    },
    write:async({target,text})=>{
     options.assertCurrent()
-    WorkflowLayoutDocument.read(text)
+    try{WorkflowLayoutDocument.read(text)}catch(error){throw new FileMutationNotDispatchedError(error)}
     await options.fileUpload.uploadWorkingText({customPath:'SysForm',fileName:`${identity(target.key)}.json`,text});options.assertCurrent()
    },
    remove:async({target})=>{
     options.assertCurrent()
     await options.api.removeFile({appType:'designfile',customPath:'SysForm',fileName:`${identity(target.key)}.json`});options.assertCurrent()
    },
-   isUnknown:error=>!(error instanceof SyntaxError)&&!(error instanceof LowcodeApiError&&error.code>=400&&error.code<500&&error.code!==408),
+   isUnknown:isDocumentMutationUnknown,
   },
  })
 }

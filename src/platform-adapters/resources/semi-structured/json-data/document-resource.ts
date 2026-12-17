@@ -3,6 +3,7 @@
  * 职责：把正式JSON目录定位的原文件接入已声明的文件资源DataView。
  * 边界：正文、草稿、冲突及未知回执由公共文件适配器持有，不创建第二份表或提交入口。
  */
+import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataSet,type DataView,type FileResourceTarget} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
@@ -72,8 +73,24 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
      throw error
     }
    },
-   write:async({target,text,baseline})=>{context(target);try{parseJsonDocument(text)}catch(error){throw new SyntaxError(error instanceof Error?error.message:String(error))}const command={appType:'jsondatapath' as const,customPath:'',fileName:String(target.fields['fileName']),text};if(baseline===null){creationAttempts.add(target.key);await options.fileUpload.uploadTextVersion(command)}else{if(pendingCreate(target))throw new SyntaxError('JSON_DOCUMENT_CREATE_CONFLICT: 新增目录确认前不能覆盖文件');await options.fileUpload.uploadWorkingText(command)}context(target)},
-   isUnknown:error=>!(error instanceof SyntaxError)&&!(error instanceof LowcodeApiError&&error.code>=400&&error.code<500&&error.code!==408),
+   write:async({target,text,baseline})=>{
+    try{
+     context(target)
+     parseJsonDocument(text)
+     if(baseline!==null&&pendingCreate(target))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 新增目录确认前不能覆盖文件')
+    }catch(error){throw new FileMutationNotDispatchedError(error)}
+    const command={appType:'jsondatapath' as const,customPath:'',fileName:String(target.fields['fileName']),text}
+    if(baseline===null){
+     try{await options.fileUpload.uploadTextVersion(command)}
+     catch(error){
+      if(isDocumentMutationUnknown(error))creationAttempts.add(target.key)
+      throw error
+     }
+     creationAttempts.add(target.key)
+    }else await options.fileUpload.uploadWorkingText(command)
+    context(target)
+   },
+   isUnknown:isDocumentMutationUnknown,
   },
  })
 }

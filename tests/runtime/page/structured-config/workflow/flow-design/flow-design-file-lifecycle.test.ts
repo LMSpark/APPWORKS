@@ -1,6 +1,6 @@
-import {describe,expect,it} from 'vitest'
+import {describe,expect,it,vi} from 'vitest'
 import {fixture,storage} from './flow-design-data.fixture'
-import {lowcodeApi} from '@/platform-adapters/lowcode-http'
+import {lowcodeApi,lowcodeDesignFileUpload} from '@/platform-adapters/lowcode-http'
 import {cancelFlowDesignChanges,prepareFlowDesignViews,stageFlowDesignGraph,saveFlowDesignInfo} from '@/platform-adapters/resources/system/workflow/manage'
 
 describe('flow document deletion through its original file DataView',()=>{
@@ -70,4 +70,20 @@ describe('flow document deletion through its original file DataView',()=>{
   await expect(ds.saveChanges({views:[{tableName:document.tableName,viewId:document.viewId}]})).rejects.toThrow('FLOW_DESIGN_TARGET')
   expect(storage.removes).toBe(0);expect(storage.exists).toBe(true)
  })
+})
+
+it('retains the original flow file after a transport parse error and only rereads it',async()=>{
+ const {ds}=await fixture(),view=ds.getView('FlowDesignDocument','document-FM-1')!
+ const save=()=>ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+ const upload=vi.spyOn(lowcodeDesignFileUpload,'uploadWorkingText').mockImplementationOnce(async input=>{
+  storage.text=input.text
+  throw new SyntaxError('receipt invalid')
+ })
+ try{
+  view.updateEditingValue(view.getPkKey(view.rows[0]!)!,'content','{"nodes":[],"edges":[]}')
+  await expect(save()).rejects.toThrow('receipt invalid')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect((await save()).success).toBe(true)
+  expect(upload).toHaveBeenCalledOnce()
+ }finally{upload.mockRestore()}
 })

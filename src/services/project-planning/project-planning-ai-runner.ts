@@ -26,7 +26,7 @@ import {
   buildProjectPlanningAgentInput, filterBlueprintPlanningRunNodes,
   cloneFrozenPlanningValue, createScopedPlanningFacade,
   PROJECT_PLANNING_MODULE_ID,
-  synchronizeProjectPlanningTreeFromDataView,
+  synchronizeProjectPlanningTreeFromDataView, validPlanningAttachment, requirePlanningAttachments,
   type PlanningReadback, type ProjectPlanningAgentWorkflowBindingOptions,
   type ReviewBlueprintChanges,
   type ProjectPlanningAgentInput,
@@ -124,7 +124,7 @@ export async function runProjectPlanningAiSession(
   if (dataViewOwner) {
     synchronizeProjectPlanningTreeFromDataView(editor.project, dataViewOwner)
     checkReview()
-  }
+  } else requirePlanningAttachments(editor.project.blueprintTree)
   const input = buildProjectPlanningAgentInput(editor.project, command)
   const planningInput = cloneFrozenPlanningValue(input)
   const userMessage = command.userMessage ?? input.requirement
@@ -380,7 +380,7 @@ function matchesPlanningNodes(
   const pending = new Map(original.nodes)
   const nodes: ProjectBlueprintTreeNodeData[] = [tree]
   for (const node of nodes) {
-    if (node.projectId !== original.projectId) return false
+    if (node.projectId !== original.projectId || !validPlanningAttachment(node, created.has(node.nodeId))) return false
     const input = original.nodes.get(node.nodeId)
     // 自动范围还要发现新入选的材料。本轮已核验的新增和需求更新属于输出。
     if (!input && original.scope !== 'explicit' && !created.has(node.nodeId)) {

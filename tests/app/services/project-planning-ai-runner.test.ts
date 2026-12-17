@@ -444,7 +444,7 @@ describe('runProjectPlanningAiSession', () => {
     expect(owner.saveSelectedNode).toHaveBeenCalledOnce()
   })
 
-  it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'nodeProject', 'projectAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
+  it.each(['writeFailed', 'hostAfterSave', 'cancelWithDraft', 'cancelAfterCreate', 'cancelDuringBinding', 'changedDuringBinding', 'materialBefore', 'materialAfter', 'fileBefore', 'fileAfter', 'nodeMoved', 'movedAfter', 'nodeParent', 'parentAfter', 'rootForeign', 'childForeign', 'invalidRootRef', 'nodeProject', 'projectAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter', 'nodeRequirement', 'nodeTitle', 'nodeAttachment', 'nodeInvalidRef', 'nodeKind', 'sceneBefore', 'sceneReplaced', 'sceneRemoved', 'sceneAfter', 'unchanged', 'cancelBefore', 'cancelAfter', 'savedEdit', 'requery', 'closedDialog', 'changedAttachment', 'caughtStale', 'beforeScript', 'afterDispatch', 'caughtConflict'])('binds DataView dispatch to the original planning run (%s)', async change => {
     const editor = createEditor('demo')
     editor.project.markBlueprintClean('root')
     expect('saveAll' in editor).toBe(false)
@@ -468,6 +468,7 @@ describe('runProjectPlanningAiSession', () => {
       ]}
     }
     const initial = current
+    if (change === 'invalidRootRef') current = {...current, source: {...current.source, planningAttachmentRef: {name: 'orders.docx'}}}
     if (change === 'rootForeign') current = {...current, projectId: 'other'}
     if (change === 'childForeign') current = {...current, children: current.children.map(node => ({...node, projectId: 'other'}))}
     if (change === 'sceneReplaced' || change === 'sceneRemoved') {
@@ -492,7 +493,7 @@ describe('runProjectPlanningAiSession', () => {
         await Promise.resolve()
         if (change === 'cancelAfterCreate') adapter.abort()
         target.afterCreate()
-        current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo' } }] }
+        current = { ...current, children: [...current.children, { nodeId: id!, parentNodeId: current.nodeId, projectId: 'demo', kind: 'page', capability: { name: 'Planned' }, source: { ...fields, rowid: id!, prowid: parentId, SysId: 'demo', ...(change === 'createdAttachment' ? {planningAttachmentRef: 'unreviewed.docx'} : change === 'createdInvalidRef' ? {planningAttachmentRef: 17} : {}) } }] }
         if (change === 'materialAfter' || change === 'fileAfter') changeRoot()
         if (change === 'movedAfter') moveOrders()
         if (change === 'sceneAfter') rebind()
@@ -514,8 +515,8 @@ describe('runProjectPlanningAiSession', () => {
       }),
     }
     const start = () => runProjectPlanningAiSession({ adapter, editor, reviewBlueprintChanges: async () => true, blueprintDataView: owner as never, saveBlueprintAfterRun: true, isPlanningCurrent: () => dialogOpen })
-    if (change === 'rootForeign' || change === 'childForeign') {
-      await expect(start()).rejects.toThrow('属于其他项目')
+    if (change === 'rootForeign' || change === 'childForeign' || change === 'invalidRootRef') {
+      await expect(start()).rejects.toThrow(change === 'invalidRootRef' ? '策划附件引用无效' : '属于其他项目')
       expect(mocks.activateProjectPlanningAgentWorkflow).not.toHaveBeenCalled()
       expect(owner.addChildNode).not.toHaveBeenCalled()
       expect(editor.project.blueprintTree).toEqual(initial)
@@ -542,7 +543,7 @@ describe('runProjectPlanningAiSession', () => {
           if (node.nodeId !== 'orders') return node
           if (change === 'nodeParent') return {...node, parentNodeId: 'different'}
           if (change === 'nodeProject') return {...node, projectId: 'other'}
-          if (change === 'nodeAttachment') return {...node, source: {...node.source, planningAttachmentRef: 'new.docx'}}
+          if (change === 'nodeAttachment' || change === 'nodeInvalidRef') return {...node, source: {...node.source, planningAttachmentRef: change === 'nodeInvalidRef' ? 17 : 'new.docx'}}
           if (change === 'nodeTitle') return {...node, capability: {...node.capability, name: '新标题'}}
           if (change === 'nodeKind') return {...node, kind: 'module'}
           return {...node, capability: {...node.capability, description: '新需求'}}
@@ -586,9 +587,8 @@ describe('runProjectPlanningAiSession', () => {
       expect(owner.addChildNode).toHaveBeenCalledOnce()
       return createRunResult()
     })
-
     const run = start()
-    if (['materialAfter', 'fileAfter', 'movedAfter', 'parentAfter', 'projectAfter', 'sceneAfter', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
+    if (['materialAfter', 'fileAfter', 'movedAfter', 'parentAfter', 'projectAfter', 'sceneAfter', 'createdAttachment', 'createdInvalidRef', 'requirementAfter', 'attachmentAfter', 'titleAfter', 'kindAfter'].includes(change)) {
       await expect(run).rejects.toThrow('已确认保存')
       await expect(run).rejects.toMatchObject({
         __sparkAiDeliveryExtras: { delivery: { status: 'failed', artifacts: [{ status: 'saved' }] } },
@@ -1027,4 +1027,18 @@ it.each(['foreign','arguments','instance','tool','cancel','late','stable'])('iso
     expect(trace.reset).not.toHaveBeenCalled()
     expect(onAbort).toHaveBeenCalledTimes(mode === 'cancel' ? 1 : 0)
   } finally {release();first.dispose();second.dispose()}
+})
+
+it.each(['root', 'child'])('rejects a malformed %s reference before local planning can fall back to another file', async location => {
+  const editor = createEditor()
+  try {
+    const tree = editor.project.blueprintTree
+    const source = {planningAttachmentRef: {name: 'unbound.docx'}}
+    editor.project.replaceProjectInfo({planningAttachmentRef: 'fallback.docx'})
+    editor.project.replaceBlueprintTree(location === 'root' ? {...tree, source}
+      : {...tree, children: tree.children.map(node => ({...node, source}))})
+    const before = mocks.activateProjectPlanningAgentWorkflow.mock.calls.length
+    await expect(runProjectPlanningAiSession({editor})).rejects.toThrow('策划附件引用无效')
+    expect(mocks.activateProjectPlanningAgentWorkflow).toHaveBeenCalledTimes(before)
+  } finally {editor.dispose()}
 })

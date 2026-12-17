@@ -314,7 +314,7 @@ export function resolveProjectPlanningDomainRoot(
 
 /** Make the already-authorized DataView row set the planning input source for this run. */
 export function synchronizeProjectPlanningTreeFromDataView(project: ProjectBlueprint, owner: BlueprintWorkspaceDataView): void {
-  const authoritativeTree = readPlanningTree(project, owner)
+  const authoritativeTree = requirePlanningAttachments(readPlanningTree(project, owner))
   project.replaceBlueprintTree(authoritativeTree)
   project.markBlueprintClean('root')
 }
@@ -894,4 +894,19 @@ export function createScopedPlanningFacade(project: ProjectBlueprint, input: Pro
     replaceBlueprintChildren: unavailable,
   }
   return Object.freeze(facade)
+}
+
+/** 新增命令不承接附件绑定。已有节点只接受可识别的引用或空值。 */
+export function validPlanningAttachment(node: ProjectBlueprintTreeNodeData, created = false): boolean {
+  const ref = node.source['planningAttachmentRef']
+  return ref === undefined || ref === null || (typeof ref === 'string' && (!created || !ref.trim()))
+}
+
+export function requirePlanningAttachments(tree: ProjectBlueprint['blueprintTree']): ProjectBlueprint['blueprintTree'] {
+  const nodes: ProjectBlueprintTreeNodeData[] = [tree]
+  for (const node of nodes) {
+    if (!validPlanningAttachment(node)) throw new Error('策划附件引用无效，请核对原节点材料')
+    for (const child of node.children ?? []) nodes.push(child)
+  }
+  return tree
 }

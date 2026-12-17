@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 920 批（03-06-09-01，策划附件只读引用）。[正式树同步](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L317)与[本地策划](../../src/services/project-planning/project-planning-ai-runner.ts#L127)先核根及子节点的引用类型。对象或数值不能当成空引用再选用项目附件。[新增节点命令不写来源字段](../../src/services/project-planning/project-planning-blueprint-diff.ts#L211)，[原次回读](../../src/services/project-planning/project-planning-ai-runner.ts#L383)发现新增节点带入非空附件引用时，保留已保存事实，拒绝装入当前工作区。[派发前及回读冲突](../../tests/app/services/project-planning-ai-runner.test.ts#L447)和[本地回落反例](../../tests/app/services/project-planning-ai-runner.test.ts#L1032)均按原会话核验。字符串只代表已有引用，正文、正式版本、访问授权及新上传绑定仍须分别取证。
+
 供给核对见[文件与附件](03-06-data-options.md#03-06-06)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [数据能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-13)），接收复验见[事件与动作配置](04-03-actions.md#04-03-01)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [原次操作及恢复](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-12)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p14)分别留证。
 
 上传、关联及独立打开逐项可查。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

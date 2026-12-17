@@ -4,6 +4,8 @@
  * 边界：只在具有派发前证据时认定未发送，不能据网络异常重发。
  * AI用途：排查文件操作应保留原次核验还是修正后重新准备。
  */
+import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
+import { fingerprint } from '../request-input-shared.js'
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { isRequestError } from '@spark-appworks/spark-utils'
 
@@ -35,4 +37,16 @@ export function isDocumentMutationUnknown(error: unknown): boolean {
   if (hasFileMutationMayHaveApplied(error)) return true
   if (error instanceof FileMutationNotDispatchedError) return false
   return !(error instanceof LowcodeApiError && error.code >= 400 && error.code < 500 && error.code !== 408)
+}
+
+/** 在首次异步操作前固定请求身份。宿主可能原地修改 headers，不能留用可变引用作比较。 */
+export function captureFileScope(readScope: () => DataSpaceRequestScope) {
+  const original = readScope()
+  const identity = fingerprint(original)
+  const assertCurrent = () => {
+    if (fingerprint(readScope()) !== identity) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 文件请求所属执行域已失效')
+  }
+  const onTransportAttempt = (started: boolean) => { if (started) assertCurrent() }
+  const checkFailure = (error: unknown): never => { assertCurrent(); throw error }
+  return {headers: {...original.headers}, assertCurrent, onTransportAttempt, checkFailure}
 }

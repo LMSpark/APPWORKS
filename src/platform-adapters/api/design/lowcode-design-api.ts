@@ -6,6 +6,7 @@
  */
 import { isRecord, isRequestError, type HttpClientBase } from '@spark-appworks/spark-utils'
 
+import { captureFileScope, FileMutationNotDispatchedError } from './file-mutation-state.js'
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { requiredText } from '../request-input-shared.js'
 import { LowcodeClient } from '../core/lowcode-client.js'
@@ -131,13 +132,13 @@ export class LowcodeDesignApi {
 
   /** 下载原始文件字节；接受 ArrayBuffer 或保留偏移/长度的字节视图，不解包 AjaxResult 或转换文本。 */
   public async readFileBytes(locator: LowcodeFileLocator): Promise<Uint8Array> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const response = await this.http.request<unknown>({
       url: '/api/File/DownFile', method: 'POST', data: fileInfo(locator),
-      headers: { ...scope.headers },
+      headers: scope.headers, onTransportAttempt: scope.onTransportAttempt,
       responseType: 'arraybuffer', cache: false, meta: { rawEnvelope: true },
-    })
-    this.assertScope(scope)
+    }).catch(scope.checkFailure)
+    scope.assertCurrent()
     if (response instanceof ArrayBuffer) return new Uint8Array(response)
     if (ArrayBuffer.isView(response)) return new Uint8Array(response.buffer, response.byteOffset, response.byteLength).slice()
     throw new LowcodeApiError(0, '文件下载响应不是 ArrayBuffer 或字节视图')
@@ -145,14 +146,14 @@ export class LowcodeDesignApi {
 
   /** 读取 UTF-8 文本文件全文；Result 非 string 视为协议错误。 */
   public async readTextFile(locator: LowcodeFileLocator): Promise<string> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const result = await this.client.requestResult({
       path: '/api/File/content/text',
       method: 'POST',
       data: fileInfo(locator),
-      headers: scope.headers,
-    })
-    this.assertScope(scope)
+      headers: scope.headers, onTransportAttempt: scope.onTransportAttempt,
+    }).catch(scope.checkFailure)
+    scope.assertCurrent()
     if (typeof result !== 'string') {
       throw new LowcodeApiError(0, '文件内容 Result 不是字符串')
     }
@@ -161,11 +162,11 @@ export class LowcodeDesignApi {
 
   /** 优先读取 File V2 单文件元数据；V2 不可用或只返回非哈希 etag 时由调用方选择 V1 证明。 */
   public async statFileV2(locator: LowcodeFileLocator): Promise<LowcodeFileStat> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const result = await this.client.requestResult({
-      path: '/api/File/v2/stat', method: 'POST', data: fileInfo(locator), headers: scope.headers,
-    })
-    this.assertScope(scope)
+      path: '/api/File/v2/stat', method: 'POST', data: fileInfo(locator), headers: scope.headers, onTransportAttempt: scope.onTransportAttempt,
+    }).catch(scope.checkFailure)
+    scope.assertCurrent()
     return decodeFileStat(result)
   }
 
@@ -174,33 +175,33 @@ export class LowcodeDesignApi {
    * 读取失败不创建 mutation attempt，也不会因为时间戳相同而确认文件。
    */
   public async readFileHash(locator: LowcodeFileLocator): Promise<string> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     try {
       const stat = await this.statFileV2(locator)
-      this.assertScope(scope)
+      scope.assertCurrent()
       const hash = sha256Etag(stat.etag)
       if (hash !== null) return hash
     } catch (error) {
       if (!(error instanceof LowcodeApiError) || (error.code !== 404 && error.code !== 405)) throw error
-      this.assertScope(scope)
+      scope.assertCurrent()
     }
     const bytes = await this.readFileBytes(locator)
-    this.assertScope(scope)
+    scope.assertCurrent()
     const digest = await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer)
-    this.assertScope(scope)
+    scope.assertCurrent()
     return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join('')
   }
 
   /** 读取正式文件最后修改时间；该时间仅作为文件缓存版本，不是业务记录版本。 */
   public async readFileLastModified(locator: LowcodeFileLocator): Promise<string> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const result = await this.client.requestResult({
       path: '/api/File/lastModifiedTime',
       method: 'POST',
       data: fileInfo(locator),
-      headers: scope.headers,
-    })
-    this.assertScope(scope)
+      headers: scope.headers, onTransportAttempt: scope.onTransportAttempt,
+    }).catch(scope.checkFailure)
+    scope.assertCurrent()
     if (typeof result !== 'string'
       || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} \d{3}$/.test(result)) {
       throw new LowcodeApiError(0, '文件修改时间 Result 不是 yyyy-MM-dd HH:mm:ss SSS 字符串')
@@ -210,25 +211,19 @@ export class LowcodeDesignApi {
 
   /** 列出正式目录快照；整批校验名称、唯一性及安全整数时间，异常不伪装为空目录。 */
   public async listFiles(directory: LowcodeFileDirectory): Promise<readonly LowcodeFileEntry[]> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const result = await this.client.requestResult({
       path: '/api/File/list',
       method: 'POST',
-      headers: scope.headers,
+      headers: scope.headers, onTransportAttempt: scope.onTransportAttempt,
       data: {
         folderPath: exactFileDirectoryPath(directory.folderPath),
         appType: requiredText(directory.appType, 'appType'),
       },
-    })
-    this.assertScope(scope)
+    }).catch(scope.checkFailure)
+    scope.assertCurrent()
     if (!Array.isArray(result)) throw new LowcodeApiError(0, '文件列表 Result 不是数组')
     return decodeFileEntries(result)
-  }
-
-  private assertScope(scope: DataSpaceRequestScope): void {
-    if (this.readScope().token !== scope.token) {
-      throw new Error('SPARK_EXECUTION_SCOPE_STALE: 文件请求所属执行域已失效')
-    }
   }
 
   /** 仅返回目录实际存在的规范编号快照；裸工作文件不代表任何版本。 */
@@ -248,20 +243,27 @@ export class LowcodeDesignApi {
 
   /** 正式后端删除端点以请求参数定位；不重试，成功后回列确认文件消失，后续核验失败携带既有fileResourceMutationMayHaveApplied标记，交原文件链只读核验。 */
   public async removeFile(locator: LowcodeFileLocator): Promise<void> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const fileName = exactFileName(locator.fileName), customPath = exactFileContentPath(locator.customPath), appType = requiredText(locator.appType, 'appType')
     let response: unknown
+    let dispatched: boolean | undefined
     try {
       response = await this.http.request<unknown>({
         url: '/api/File/RemoveFile', method: 'POST',
         params: { customPath, fileName, appType },
-        headers: { ...scope.headers }, retry: 0, cache: false, meta: { rawEnvelope: true },
+        headers: scope.headers,
+        onTransportAttempt: started => {
+          scope.onTransportAttempt(started)
+          dispatched = started
+        },
+        retry: 0, cache: false, meta: { rawEnvelope: true },
       })
     } catch (error) {
+      if (dispatched === false) throw new FileMutationNotDispatchedError(error)
       if (!isRequestError(error) || error.response === undefined) throw error
       response = error.response
     }
-    try {this.assertScope(scope)} catch (error) {throw deletionUnconfirmed(error)}
+    try {scope.assertCurrent()} catch (error) {throw deletionUnconfirmed(error)}
     if (!isRecord(response) || typeof response['Code'] !== 'number') throw deletionUnconfirmed(new LowcodeApiError(0, '文件删除响应不是 AjaxResult 对象'))
     if (response['Code'] !== 200) {
       const error = new LowcodeApiError(response['Code'], typeof response['Message'] === 'string' ? response['Message'] : '文件删除失败')
@@ -270,7 +272,7 @@ export class LowcodeDesignApi {
     }
     try {
       const entries = await this.listFiles({ appType, folderPath: customPath })
-      this.assertScope(scope)
+      scope.assertCurrent()
       if (entries.some(entry => entry.name === fileName)) throw new LowcodeApiError(0, `${fileName} 删除后仍存在，不能确认删除`)
     } catch (error) {
       throw deletionUnconfirmed(error)

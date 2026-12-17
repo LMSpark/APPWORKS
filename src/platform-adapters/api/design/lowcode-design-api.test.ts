@@ -84,7 +84,7 @@ describe('LowcodeDesignApi', () => {
     let token = 'scope-A'
     let requests = 0
     const http = new FixtureHttpClient({ Code: 200, Result: [] })
-    http.interceptors.request.use({ onRequest: config => {
+    http.interceptors.response.use({ onResponse: config => {
       if (++requests === stage) token = 'scope-B'
       return config
     } })
@@ -118,7 +118,7 @@ describe('LowcodeDesignApi', () => {
     const response = kind === 'bytes' ? new Uint8Array([1]).buffer
       : { Code: 200, Result: kind === 'text' ? '{}' : [] }
     const http = new FixtureHttpClient(response)
-    http.interceptors.request.use({ onRequest: config => {
+    http.interceptors.response.use({ onResponse: config => {
       token = 'scope-B'
       return config
     } })
@@ -229,7 +229,7 @@ describe('LowcodeDesignApi', () => {
   it('does not fall back after V2 stat responds in a stale scope', async () => {
     let token='scope-A'
     const http=new FixtureHttpClient({Code:200,Result:{etag:'ab'.repeat(32)}})
-    http.interceptors.request.use({onRequest:config=>{token='scope-B';return config}})
+    http.interceptors.response.use({onResponse:config=>{token='scope-B';return config}})
     await expect(new LowcodeDesignApi({http,readScope:()=>({...fixtureScope(),token})}).readFileHash({
       appType:'designfile',customPath:'APP-A/page',fileName:'rule.json',
     })).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
@@ -316,4 +316,42 @@ describe('LowcodeDesignApi', () => {
     expect(http.requests).toEqual([])
   })
 
+})
+
+describe('file operations keep their original request identity',()=>{
+  const locator={appType:'filedata',customPath:'',fileName:'report.txt'}
+  it.each(['X-AppId','tenant-id'] as const)('blocks deletion before transport on an in-place %s change',async key=>{
+    const scope=fixtureScope(),http=new FixtureHttpClient({Code:200,Result:[]})
+    http.interceptors.request.use({onRequest:config=>{scope.headers[key]='OTHER';return config}})
+    await expect(new LowcodeDesignApi({http,readScope:()=>scope}).removeFile(locator))
+      .rejects.toMatchObject({name:'FileMutationNotDispatchedError',message:expect.stringContaining('SPARK_EXECUTION_SCOPE_STALE')})
+    expect(http.requests).toHaveLength(0)
+  })
+  it.each([1,2])('keeps a dispatched delete pending after a tenant change at response %i',async stage=>{
+    const scope=fixtureScope(),http=new FixtureHttpClient({Code:200,Result:[]})
+    http.interceptors.response.use({onResponse:response=>{
+      if(http.requests.length===stage)scope.headers['tenant-id']='OTHER'
+      return response
+    }})
+    await expect(new LowcodeDesignApi({http,readScope:()=>scope}).removeFile(locator))
+      .rejects.toMatchObject({fileResourceMutationMayHaveApplied:true})
+    expect(http.requests).toHaveLength(stage)
+  })
+  it.each(['readTextFile','statFileV2','readFileLastModified','readFileBytes'] as const)('stops %s before transport after application change',async operation=>{
+    const scope=fixtureScope(),http=new FixtureHttpClient({Code:200,Result:'ok'})
+    http.interceptors.request.use({onRequest:config=>{scope.headers['X-AppId']='OTHER';return config}})
+    await expect(new LowcodeDesignApi({http,readScope:()=>scope})[operation](locator)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+    expect(http.requests).toHaveLength(0)
+  })
+  it('does not interpret a late 404 as missing in another tenant',async()=>{
+    const scope=fixtureScope(),http=new FixtureHttpClient({Code:404,Message:'missing'})
+    http.interceptors.response.use({onResponse:response=>{scope.headers['tenant-id']='OTHER';return response}})
+    await expect(new LowcodeDesignApi({http,readScope:()=>scope}).readTextFile(locator)).rejects.toThrow('SPARK_EXECUTION_SCOPE_STALE')
+  })
+  it('does not dispatch the confirmation list in a replacement application',async()=>{
+    const scope=fixtureScope(),http=new FixtureHttpClient({Code:200,Result:[]})
+    http.interceptors.request.use({onRequest:config=>{if(config.url==='/api/File/list')scope.headers['X-AppId']='OTHER';return config}})
+    await expect(new LowcodeDesignApi({http,readScope:()=>scope}).removeFile(locator)).rejects.toMatchObject({fileResourceMutationMayHaveApplied:true})
+    expect(http.requests.map(item=>item.url)).toEqual(['/api/File/RemoveFile'])
+  })
 })

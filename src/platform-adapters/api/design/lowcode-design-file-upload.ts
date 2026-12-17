@@ -8,7 +8,7 @@ import { isRecord, isRequestError, type HttpClientBase, type RequestConfig } fro
 
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { fingerprint, requiredText } from '../request-input-shared.js'
-import { FileMutationNotDispatchedError, isDocumentMutationUnknown, markFileMutationMayHaveApplied } from './file-mutation-state.js'
+import { captureFileScope, FileMutationNotDispatchedError, isDocumentMutationUnknown, markFileMutationMayHaveApplied } from './file-mutation-state.js'
 import { LowcodeDesignApi,type LowcodeFileLocator } from './lowcode-design-api.js'
 import { assertExactTextUpload, exactFileContentPath, exactFileName, matchesFileUploadPath } from './lowcode-file-identity.js'
 import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
@@ -147,7 +147,7 @@ export class LowcodeDesignFileUpload {
     command: LowcodeDesignFileUploadCommand,
     replace: boolean,
   ): Promise<LowcodeDesignFileUploadResult> {
-    const scope = this.readScope()
+    const scope = captureFileScope(this.readScope)
     const appType = command.appType ?? 'designfile'
     const customPath = exactFileContentPath(command.customPath)
     if (appType === 'designfile' && customPath.length === 0) throw new LowcodeApiError(0, 'customPath 不能为空')
@@ -161,18 +161,23 @@ export class LowcodeDesignFileUpload {
     data.append('newName', fileName)
     data.append('isCrossEnt', 'false')
     data.append('file', new Blob([bytes]), fileName)
+    const assertReady = () => {
+      scope.assertCurrent()
+      command.assertReady?.()
+      scope.assertCurrent()
+    }
     let uploadAccepted = false
     try {
       let result: unknown
       try{
-        result=await this.requestUpload({url:'/api/File/v2/UploadFile',method:'POST',data,headers:{...scope.headers}}, command.assertReady)
+        result=await this.requestUpload({url:'/api/File/v2/UploadFile',method:'POST',data,headers:{...scope.headers}}, assertReady)
       }catch(error){
         if(!v2UploadUnavailable(error))throw error
-        this.assertScope(scope)
-        result=await this.requestUpload({url:'/api/File/UploadFile',method:'POST',data,headers:{...scope.headers}}, command.assertReady)
+        try {scope.assertCurrent()} catch (cause) {throw new FileMutationNotDispatchedError(cause)}
+        result=await this.requestUpload({url:'/api/File/UploadFile',method:'POST',data,headers:{...scope.headers}}, assertReady)
       }
       uploadAccepted = true
-      this.assertScope(scope)
+      scope.assertCurrent()
       if (!Array.isArray(result) || result.length !== 1 || !isRecord(result[0])) {
         throw new LowcodeApiError(0, '文件上传 Result 不是单文件信息数组')
       }
@@ -184,15 +189,16 @@ export class LowcodeDesignFileUpload {
       }
       const expectedHash = [...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer))]
         .map(value => value.toString(16).padStart(2, '0')).join('')
+      scope.assertCurrent()
       const receiptHash = uploadSha256(receipt)
       if(receiptHash!==null&&receiptHash!==expectedHash)throw new LowcodeApiError(0,`${fileName} 上传摘要与原字节不一致`)
       const readbackHash = receiptHash===null?null:await this.design.readFileHash({ appType, customPath, fileName })
-      this.assertScope(scope)
+      scope.assertCurrent()
       if(readbackHash!==null){
         if(readbackHash!==expectedHash)throw new LowcodeApiError(0,`${fileName} 写入后文件摘要不一致`)
       }else{
         const readback = await this.design.readFileBytes({ appType, customPath, fileName })
-        this.assertScope(scope)
+        scope.assertCurrent()
         if (readback.length !== bytes.length || bytes.some((value, index) => readback[index] !== value)) {
           throw new LowcodeApiError(0, `${fileName} 写入后回读不一致`)
         }
@@ -202,12 +208,6 @@ export class LowcodeDesignFileUpload {
       if (!uploadAccepted && (cause instanceof FileMutationNotDispatchedError
         || cause instanceof LowcodeApiError && cause.code !== 0)) throw cause
       throw markFileMutationMayHaveApplied(cause)
-    }
-  }
-
-  private assertScope(scope: DataSpaceRequestScope): void {
-    if (this.readScope().token !== scope.token) {
-      throw new Error('SPARK_EXECUTION_SCOPE_STALE: 文件写入所属执行域已失效，不能确认保存')
     }
   }
 

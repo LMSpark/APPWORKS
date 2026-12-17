@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+第 907 批（03-06-06，文件请求切域）。[请求身份](../../src/platform-adapters/api/design/file-mutation-state.ts#L43)固定令牌和请求头，拦截后及回读时比对。[删除](../../src/platform-adapters/api/design/lowcode-design-api.ts#L255)派发前切域零发送，派发后切域保留原次，禁止在新域回列确认。[读取和删除反例](../../src/platform-adapters/api/design/lowcode-design-api.test.ts#L321)覆盖同令牌切企业、切应用和迟到的缺失响应。[文本写入](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L164)覆盖上传与回退，主接口明确不可用后[未发送的回退](../../src/platform-adapters/api/design/lowcode-design-file-upload.test.ts#L389)不登记为可能写入。服务侧条件删除和正式登记仍待合同。
+
 第 906 批（03-06-06，二进制上传与目录裁决）。[上传派发](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L112)在异步请求拦截后核原执行域与[原次写入条件](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L105)。[切应用或权限变化](../../src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts#L81)时零发送。上传或删除[明确拒绝](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L337)后只重读目录现态，不得据后来出现或消失的同名文件认领成功。超时、服务异常、回执不完整或删除后回列被拒时保留原次。上传已有定位只核原字节，需求附件登记仍待正式合同。
 
 第 905 批（03-06-06，文档上传异常）。[JSON 正文](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L76)、[流程图](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-document-resource.ts#L57)与[工作流布局](../../src/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource.ts#L46)共用[异常判定](../../src/platform-adapters/api/design/file-mutation-state.ts#L34)。本地校验未通过、已证实未派发可修正后再提交。上传后解析失败或带可能生效标记的回读拒绝保留原次，只核验原件。[新建明确被拒后](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L104)，即使同名同文也不得接纳后来出现的文件或代办目录登记。原服务无版本时仍须单验原对象归属。

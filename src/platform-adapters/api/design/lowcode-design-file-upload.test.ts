@@ -9,6 +9,7 @@ function fixtureScope() {
 }
 
 class FixtureHttpClient extends HttpClientBase {
+  public afterDispatch?: (config: RequestConfig) => void
   public requestConfig: RequestConfig | null = null
   public readonly requests: RequestConfig[] = []
 
@@ -19,6 +20,7 @@ class FixtureHttpClient extends HttpClientBase {
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     this.requestConfig = config
     this.requests.push(config)
+    this.afterDispatch?.(config)
     if (this.fixture instanceof Error) throw this.fixture
     const data = config.url === '/api/File/DownFile'
       ? (typeof this.readback === 'string' ? new TextEncoder().encode(this.readback).buffer : this.readback)
@@ -159,10 +161,9 @@ describe('LowcodeDesignFileUpload', () => {
   ])('does not confirm or retry a $kind when identity changes during $stage', async ({ kind, stage }) => {
     let token = 'scope-A'
     const http = new FixtureHttpClient({ Code: 200, Result: [{ state: 'success', filePath: '/DesignFilePaths_publisher/APP-A/SysForm/scene/1__pagedata.json' }] }, 'source')
-    http.interceptors.request.use({ onRequest: config => {
+    http.afterDispatch = config => {
       if (config.url === (stage === 'write' ? '/api/File/v2/UploadFile' : '/api/File/DownFile')) token = 'scope-B'
-      return config
-    } })
+    }
     const upload = new LowcodeDesignFileUpload({ http, readScope: () => ({ ...fixtureScope(), token }) })
     const command = { customPath: 'APP-A/SysForm/scene', fileName: '1__pagedata.json', text: 'source' }
     const pending = kind === 'working' ? upload.uploadWorkingText(command) : upload.uploadTextVersion(command)
@@ -282,7 +283,7 @@ describe('LowcodeDesignFileUpload', () => {
   it('keeps a V2 upload response unknown when scope expires without replaying through V1',async()=>{
     let token='scope-A'
     const http=new FixtureHttpClient({Code:200,Result:[{state:'success',filePath:'/DesignFilePaths_publisher/APP-A/page/rule.json'}]},'body')
-    http.interceptors.request.use({onRequest:config=>{if(config.url==='/api/File/v2/UploadFile')token='scope-B';return config}})
+    http.afterDispatch=config=>{if(config.url==='/api/File/v2/UploadFile')token='scope-B'}
     await expect(new LowcodeDesignFileUpload({http,readScope:()=>({...fixtureScope(),token})}).uploadWorkingText({
       customPath:'APP-A/page',fileName:'rule.json',text:'body',
     })).rejects.toMatchObject({fileResourceMutationMayHaveApplied:true,message:expect.stringContaining('SPARK_EXECUTION_SCOPE_STALE')})
@@ -373,4 +374,22 @@ describe('LowcodeDesignFileUpload', () => {
     expect(http.requests).toHaveLength(2)
   })
 
+})
+
+it.each(['before','after'])('guards text upload when the same token changes application %s dispatch',async phase=>{
+ const scope=fixtureScope(),http=new FixtureHttpClient({Code:200,Result:[{state:'success',filePath:'/DesignFilePaths_publisher/APP-A/page/rule.json'}]},'body')
+ const switchApp=()=>{scope.headers['X-AppId']='OTHER'}
+ if(phase==='before')http.interceptors.request.use({onRequest:config=>{switchApp();return config}})
+ else http.afterDispatch=switchApp
+ const pending=new LowcodeDesignFileUpload({http,readScope:()=>scope}).uploadWorkingText({customPath:'APP-A/page',fileName:'rule.json',text:'body'})
+ await expect(pending).rejects.toMatchObject(phase==='before'?{name:'FileMutationNotDispatchedError'}:{fileResourceMutationMayHaveApplied:true})
+ expect(http.requests).toHaveLength(phase==='before'?0:1)
+})
+
+it('does not mark a skipped V1 fallback as a possible write after V2 was unavailable',async()=>{
+ const scope=fixtureScope(),http=new FixtureHttpClient({Code:404,Message:'unavailable'})
+ http.afterDispatch=()=>{scope.headers['tenant-id']='OTHER'}
+ const pending=new LowcodeDesignFileUpload({http,readScope:()=>scope}).uploadWorkingText({customPath:'APP-A/page',fileName:'rule.json',text:'body'})
+ await expect(pending).rejects.toMatchObject({name:'FileMutationNotDispatchedError',message:expect.stringContaining('SPARK_EXECUTION_SCOPE_STALE')})
+ expect(http.requests.map(item=>item.url)).toEqual(['/api/File/v2/UploadFile'])
 })

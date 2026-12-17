@@ -15,7 +15,7 @@ import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-a
 
 const SCENARIO_ID = FLOW_WORKBENCH_SCENARIO_ID
 
-export function useFlowWorkbenchTodo(tool: (navigationId: string) => PageTool) {
+export function useFlowWorkbenchTodo(tool: (navigationId: string) => PageTool, mobile = false) {
   const activeTab = ref<FlowWorkbenchTab>('pending')
   function selectTab(value: string | number): void {
     if (value !== 'pending' && value !== 'processed' && value !== 'shared' && value !== 'started') {
@@ -28,7 +28,7 @@ export function useFlowWorkbenchTodo(tool: (navigationId: string) => PageTool) {
   const runtime = useFeaturePageRuntime({
     scenarioId: SCENARIO_ID,
     tool,
-    navigationId: FLOW_MONITOR_SCENARIO_ID,
+    ...(mobile ? {} : {navigationId: FLOW_MONITOR_SCENARIO_ID}),
     modelName: () => binding.value.modelName,
     viewId: () => binding.value.viewId,
     componentType: 'flow-workbench-todo-panel',

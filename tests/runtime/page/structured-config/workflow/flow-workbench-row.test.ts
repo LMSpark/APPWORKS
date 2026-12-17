@@ -21,3 +21,9 @@ describe('readFlowWorkbenchRowRoute', () => {
     expect(readFlowWorkbenchRowRoute({wfid: 'WF-1'}, 'pending')).toBeNull()
   })
 })
+it('distinguishes waiting record identity from its step and requires consistent instance aliases', () => {
+  const row = {rowid:'WAIT', WFOBJID:'WF', FlowID:'MODEL'}
+  expect(readFlowWorkbenchRowRoute(row)).toEqual({wfid:'WF', flowid:'MODEL', stepId:''})
+  expect(readFlowWorkbenchRowRoute({...row, wfid:'WF', StepID:'STEP'})?.stepId).toBe('STEP')
+  expect(readFlowWorkbenchRowRoute({...row, wfid:'OTHER', StepID:'STEP'})).toBeNull()
+})

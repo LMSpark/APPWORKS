@@ -51,3 +51,13 @@ it('accepts a single legacy spelling and preserves an omitted optional step', ()
   expect(readFlowRuntimeRouteQuery({Wfid:' W1 ', WFMID:'F1'})).toEqual({wfid:'W1', flowid:'F1'})
   expect(readFlowRuntimeRouteQuery({Wfid:'W1', FlowID:'F1', stepid:''})).toEqual({wfid:'W1', flowid:'F1'})
 })
+
+it('requires an application and step and leaves mobile identity to the target navigation', () => {
+  const input = {wfid:'W', flowid:'F', stepid:'S', [SYSTEM_PAGE_NAVIGATION_ID_QUERY]:'FOREIGN'}
+  expect(buildFlowRunPageRoute(input, {projectId:'APP'}, 'mobile')).toEqual({
+    path:'/apps/APP/features/workflow/flow-runtime/run-page/ui/flow-run-page-mobile',
+    query:{wfid:'W', flowid:'F', stepid:'S'},
+  })
+  expect(() => buildFlowRunPageRoute(input, undefined, 'mobile')).toThrow('应用')
+  expect(() => buildFlowRunPageRoute({...input, stepid:''}, {projectId:'APP'}, 'mobile')).toThrow('步骤')
+})

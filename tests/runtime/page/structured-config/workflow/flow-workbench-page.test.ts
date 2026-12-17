@@ -1,5 +1,5 @@
 import {expect, it, vi} from 'vitest'
-import {config, mount} from '@vue/test-utils'
+import {config, flushPromises, mount} from '@vue/test-utils'
 import {createMemoryHistory, createRouter, RouterView} from 'vue-router'
 import ElementPlus from 'element-plus'
 import {DataSet, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
@@ -9,15 +9,20 @@ import {getSystemPageIdentityCompanions} from '@/registries/vue-page-registry'
 import * as scenarioLoader from '@/platform-adapters/data-space/runtime'
 import * as lowcode from '@/platform-adapters/lowcode-http'
 import {buildFlowRunDetailRoute, buildFlowRunPageRoute, FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '@/platform-adapters/resources/system/workflow/manage'
+import MobileTodo from '@/views/features/workflow/flow-workbench/ui/flow-workbench-todo-mobile.vue'
 import FlowWorkbenchTodoPanel from '@/views/features/workflow/flow-workbench/ui/flow-workbench-todo-panel.vue'
 import {withTestPageService} from '../../../../support/helpers/page-service-host'
 
-it.each(['pending', 'processed', 'shared', 'started'] as const)('opens the original process from the configured %s tab', async tab => {
+it.each(['pending', 'processed', 'shared', 'started', 'mobile', 'mobile-missing', 'mobile-ambiguous', 'mobile-companion', 'conflict'] as const)('opens the original process from the configured %s tab', async tab => {
   const scene = FLOW_WORKBENCH_SCENARIO_ID
+  const mobile = tab.startsWith('mobile')
+  const ownNode = mobile && tab !== 'mobile-companion'
+  const todoPath = '/features/workflow/flow-workbench/ui/flow-workbench-todo-mobile'
+  const runPath = '/features/workflow/flow-runtime/run-page/ui/flow-run-page-mobile'
   const assemble = () => {
     const ds = DataSet.fromJson({scenarioId: scene, tables: {
       WFOBJ_FLOW_Waiting: {resourceId: 'waiting', resourceType: 'logical-view',
-        columns: ['rowid', 'wfid', 'FlowID', 'StepID', 'NodeName', 'UserName'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
+        columns: ['rowid', 'wfid', 'WFOBJID', 'FlowID', 'StepID', 'NodeName', 'UserName'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
         views: {default: {autoLoad: false}, workbenchPending: {autoLoad: false, queryConfig: {pagination: 'none', autoQuery: false}}}},
       WFOBJ_FLOW_RELATIONLINE_STEP: {resourceId: 'steps', resourceType: 'logical-view',
         columns: ['rowid', 'WFOBJID', 'FlowID', 'description'].map(name => ({name, type: 'string', isPrimaryKey: name === 'rowid'})),
@@ -27,7 +32,7 @@ it.each(['pending', 'processed', 'shared', 'started'] as const)('opens the origi
         views: {default: {autoLoad: false}, workbenchStarted: {autoLoad: false}}},
     }})
     const bindings = [
-      ['WFOBJ_FLOW_Waiting', 'workbenchPending', 'waiting', {rowid: 'R1', wfid: 'WF1', FlowID: 'DEF1', StepID: 'STEP1', NodeName: '办理节点'}],
+      ['WFOBJ_FLOW_Waiting', 'workbenchPending', 'waiting', {rowid: 'R1', wfid: 'WF1', WFOBJID: tab === 'conflict' ? 'WF2' : 'WF1', FlowID: 'DEF1', StepID: 'STEP1', NodeName: '办理节点'}],
       ['WFOBJ_FLOW_RELATIONLINE_STEP', 'workbenchProcessed', 'steps', {rowid: 'R2', WFOBJID: 'WF2', FlowID: 'DEF2', description: '已处理流程'}],
       ['WFOBJ_FLOW_RELATIONLINE_STEP', 'workbenchShared', 'steps', {rowid: 'R3', WFOBJID: 'WF3', FlowID: 'DEF3', description: '传阅流程'}],
       ['WFOBJ_FLOW', 'workbenchStarted', 'started', {rowid: 'WF4', WFMID: 'DEF4', TITLE: '发起流程'}],
@@ -46,26 +51,32 @@ it.each(['pending', 'processed', 'shared', 'started'] as const)('opens the origi
   const principal = vi.spyOn(lowcode, 'readLowcodePrincipal').mockReturnValue({userId: 'U1'} as ReturnType<typeof lowcode.readLowcodePrincipal>)
   const companion = getSystemPageIdentityCompanions().find(item => item.path.endsWith('/flow-workbench-todo-panel'))
   if (!companion) throw new Error('缺少流程待办伴随登记')
-  const path = `/apps/APP${companion.path}`
+  const path = `/apps/APP${mobile ? todoPath : companion.path}`
   const index = ['pending', 'processed', 'shared', 'started'].indexOf(tab) + 1
-  const target = tab === 'pending'
+  const target = tab === 'pending' || mobile || tab === 'conflict'
     ? buildFlowRunPageRoute({wfid: 'WF1', flowid: 'DEF1', stepid: 'STEP1'}, {projectId: 'APP'})
     : buildFlowRunDetailRoute({wfid: `WF${index}`, flowid: `DEF${index}`}, {projectId: 'APP'})
   const router = createRouter({history: createMemoryHistory(), routes: [
     {path: target.path, component: {template: '<div>办理目标</div>'}},
   ]})
+  const push = vi.spyOn(router, 'push')
   const monitor = {template: '<main>监控宿主</main>'}
   const dynamic = createDynamicRouter({
     router, pageComponent: monitor, applicationPathPrefix: '/apps/:projectId',
-    componentMap: {[companion.path]: FlowWorkbenchTodoPanel, [companion.hostPath]: monitor},
-    systemPageIdentityCompanions: [companion],
+    componentMap: {[companion.path]: FlowWorkbenchTodoPanel, [companion.hostPath]: monitor, [todoPath]: MobileTodo, [runPath]: monitor},
+    systemPageIdentityCompanions: [tab === 'mobile-companion' ? {...companion, path: todoPath} : companion],
     loadNavigation: async () => ({id: 'ROOT', projectId: 'APP', title: 'APP', childPlacement: 'header',
       items: [{id: FLOW_MONITOR_SCENARIO_ID, title: '流程监控', itemKind: 'system-page',
-        path: companion.hostPath, blueprintScenarioId: FLOW_MONITOR_SCENARIO_ID}]}),
+        path: companion.hostPath, blueprintScenarioId: FLOW_MONITOR_SCENARIO_ID},
+        ...(ownNode ? [{id:'TODO', title:'移动待办', itemKind:'system-page' as const, path:todoPath, blueprintScenarioId:scene}] : []),
+        ...(mobile && tab !== 'mobile-missing' ? (tab === 'mobile-ambiguous' ? ['RUN','RUN2'] : ['RUN']).map(id => ({
+          id, title:'移动办理', itemKind:'system-page' as const, path:runPath, blueprintScenarioId:FLOW_MONITOR_SCENARIO_ID,
+        })) : [])]}),
   })
   await dynamic.registerRoutes()
   await router.push(path)
-  expect(router.currentRoute.value.meta).toMatchObject({
+  push.mockClear()
+  expect(router.currentRoute.value.meta).toMatchObject(ownNode ? {nodeId:'TODO', blueprintScenarioId:scene} : {
     nodeId: FLOW_MONITOR_SCENARIO_ID, blueprintScenarioId: FLOW_MONITOR_SCENARIO_ID, companionScenarioId: scene,
   })
   registerAllRenderers()
@@ -78,6 +89,24 @@ it.each(['pending', 'processed', 'shared', 'started'] as const)('opens the origi
     const run = () => wrapper.findAll('button').find(button => button.text() === '办理')
     await vi.waitFor(() => expect(run(), wrapper.text()).toBeDefined())
     expect(loaded[0]?.getView('WFOBJ_FLOW_Waiting', 'workbenchPending')?.queryContext['currentUserId']).toBe('U1')
+    if (mobile || tab === 'conflict') {
+      await run()!.trigger('click')
+      await flushPromises()
+      if (tab === 'mobile-missing' || tab === 'conflict') {
+        expect(push).not.toHaveBeenCalled()
+        expect(router.currentRoute.value.path).toBe(path)
+        return
+      }
+      expect(router.currentRoute.value.path).toBe(`/apps/APP${runPath}`)
+      expect(router.currentRoute.value.query).toEqual({wfid:'WF1', flowid:'DEF1', stepid:'STEP1'})
+      if (tab === 'mobile-ambiguous') {
+        expect(router.currentRoute.value.meta['systemPageIdentityState']).toBe('error')
+        expect(router.currentRoute.value.meta['nodeId']).toBeUndefined()
+      } else {
+        expect(router.currentRoute.value.meta).toMatchObject({nodeId:'RUN', systemPageIdentityState:'resolved', blueprintScenarioId:FLOW_MONITOR_SCENARIO_ID})
+      }
+      return
+    }
     if (tab === 'pending') await run()!.trigger('click')
     else {
       await wrapper.get(`#tab-${tab}`).trigger('click')

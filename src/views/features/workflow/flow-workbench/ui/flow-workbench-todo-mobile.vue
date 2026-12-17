@@ -1,9 +1,9 @@
 <!--
 @module app:views/features/workflow/flow-workbench/ui/flow-workbench-todo-mobile
-职责：工作台待办移动端面板占位。
+职责：使用当前导航节点装配移动待办，办理时进入移动办理页。
 -->
 <template>
-  <FlowWorkbenchTodoPanel class="flow-workbench-todo-mobile" />
+  <FlowWorkbenchTodoPanel mobile class="flow-workbench-todo-mobile" />
 </template>
 
 <script setup lang="ts">

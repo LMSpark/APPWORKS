@@ -36,6 +36,7 @@ import rules from './tool/rule.json'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
 
+const props = defineProps<{mobile?: boolean}>()
 const {sparkConsume} = useSparkComponent({type: 'flow-workbench-todo-panel'})
 const pageService = consumeRequiredPageService(sparkConsume, 'flow-workbench-todo-panel')
 const router = useRouter()
@@ -56,7 +57,7 @@ const {activeTab, selectTab, viewKey, session, ready, loading, error, loadCurren
   tool.hydrateFileText('style.css', style)
   tool.markLoaded()
   return tool
-})
+}, props.mobile)
 const runtime = computed(() => ready.value ? session.runtime : undefined)
 const routeSnapshot = computed(() => {
   const {path, fullPath, name, params, query, hash} = route
@@ -99,7 +100,16 @@ function openRoute(source: DataView, row: DataRow, detail: boolean): void {
     if (!routeIds || (!detail && !routeIds.stepId)) throw new Error('流程身份缺失')
     const {wfid, flowid, stepId} = routeIds
     const scope = appScope()
-    void router.push(detail ? buildFlowRunDetailRoute({wfid, flowid}, scope) : buildFlowRunPageRoute({wfid, flowid, stepid: stepId}, scope))
+    const target = detail ? buildFlowRunDetailRoute({wfid, flowid}, scope)
+      : buildFlowRunPageRoute({wfid, flowid, stepid: stepId}, scope, props.mobile ? 'mobile' : 'desktop')
+    if (props.mobile && !detail) {
+      const {meta} = router.resolve(target)
+      if (meta['systemPageIdentityHost'] !== true || meta['systemPageIdentityScope'] !== 'application') {
+        void pageService.showMessage('当前应用没有可用的移动办理入口，请核对导航配置', 'warning')
+        return
+      }
+    }
+    void router.push(target)
   } catch {
     void pageService.showMessage('当前流程身份不可读或查询已失效，请重新查询', 'warning')
   }

@@ -30,9 +30,11 @@ export function readFlowWorkbenchRowRoute(row: DataRow, tab: FlowWorkbenchTab = 
     return {wfid, flowid, stepId: ''}
   }
   if (tab === 'pending') {
-    const wfid = textValue(row, ['wfid', 'WFOBJID', 'WfObjId'])
+    const keys = ['wfid', 'WFOBJID', 'WfObjId']
+    const wfid = textValue(row, keys)
+    if (keys.some(key => Object.hasOwn(row, key) && row[key] !== wfid)) return null
     const flowid = textValue(row, ['FlowID', 'FLOWID', 'WFMID', 'flowid'])
-    const stepId = textValue(row, ['StepID', 'rowid'])
+    const stepId = textValue(row, ['StepID'])
     if (!wfid || !flowid) return null
     return {wfid, flowid, stepId}
   }

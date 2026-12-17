@@ -1,7 +1,7 @@
 /**
  * @module app:lowcode/resources/system/workflow/manage/flow-runtime-client
- * 职责：流程运行、运行详情、加签等运行态操作的 lowcode 入口占位。
- * 边界：运行命令与查询统一由此导出，Vue 不直接调用 HTTP 或 lowcodeApi。
+ * 职责：解析流程运行身份，组装桌面、移动办理及运行详情路由。
+ * 边界：路由只传递原对象标识，入口身份和查询权限由各自宿主核验。
  */
 import {SYSTEM_PAGE_NAVIGATION_ID_QUERY} from '@spark-appworks/spark-app'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -52,8 +52,13 @@ export type FlowRunPageRoute = Readonly<{
 }>
 
 /** 组装办理页路由（监控/详情/工作台共用 wfid+flowid 合同）。 */
-export function buildFlowRunPageRoute(query: unknown, scope?: ApplicationPathScope): FlowRunPageRoute {
+export function buildFlowRunPageRoute(query: unknown, scope?: ApplicationPathScope, entry: 'desktop' | 'mobile' = 'desktop'): FlowRunPageRoute {
   const parsed = readFlowRuntimeRouteQuery(query)
+  // 移动办理由当前应用的目标路径和显式参数解析导航节点，不沿用待办节点或监控空间键。
+  if (entry === 'mobile') {
+    if (!scope?.projectId || !parsed.stepid) throw Error('移动办理缺少应用或原待办步骤')
+    return {path: buildApplicationPath(scope, '/features/workflow/flow-runtime/run-page/ui/flow-run-page-mobile'), query: parsed}
+  }
   const path = scope ? buildApplicationPath(scope, FLOW_RUN_PAGE_PATH) : FLOW_RUN_PAGE_PATH
   return {
     path,

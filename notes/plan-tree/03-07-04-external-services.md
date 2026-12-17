@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 977 批（03-07-04-01）。登记接口命令同时核[原执行域与应用](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L66)、[参数原查询和编辑值](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L94)、[接口身份、字段可读性与过滤条件](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L110)。[实际派发前及返回后](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L148)各检查一次。发送前变化拒绝派发，已发后变化保留原命令待核，不将迟到结果挂到新输入，核验不重发。
+
+[定向反例](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L215)覆盖同一执行标识切应用、接口改名、修改参数定义、测试值和过滤，以及发送后编辑。仍须验证页面对已显示旧输出的处理。外部终态待服务方提供原请求关联及完成查询，按[外部结果](03-07-09-02-external-outcomes.md#03-07-09-02-04)独立验收。
+
 同名账号跨企业切换，换参数重试，核采样、真实调用、安装和渠道状态各自生效。
 
 ## 异常与恢复

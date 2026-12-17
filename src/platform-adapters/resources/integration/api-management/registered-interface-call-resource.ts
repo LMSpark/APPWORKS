@@ -49,8 +49,11 @@ export class RegisteredInterfaceCallResource{
  static readonly resourceId='integration:registered-interface-call'
  readonly #api:RegisteredInterfaceCallApi
  readonly #scope:string
+ readonly #applicationId:string|undefined
  constructor(private readonly input:RegisteredInterfaceCallOptions){
-  this.#scope=input.readScope().token
+  const scope=input.readScope()
+  this.#scope=scope.token
+  this.#applicationId=scope.headers['X-AppId']
   if(!this.#scope.trim())throw Error('接口调用scope缺失')
   this.#api=new RegisteredInterfaceCallApi(input.http)
  }
@@ -59,7 +62,8 @@ export class RegisteredInterfaceCallResource{
   const guard=()=>{
    assertCurrent()
    const ds=command.dataSet
-   if(readScope().token!==this.#scope||command.destroyed||interfaces.destroyed||parameters.destroyed||!ds||ds.destroyed
+   const scope=readScope()
+   if(scope.token!==this.#scope||scope.headers['X-AppId']!==this.#applicationId||command.destroyed||interfaces.destroyed||parameters.destroyed||!ds||ds.destroyed
     ||interfaces.dataSet!==ds||parameters.dataSet!==ds||command.dataTable?.resourceType!=='command'
     ||command.dataTable.resourceId!==RegisteredInterfaceCallResource.resourceId||command.primaryKey!=='commandId'
     ||interfaces.tableName!=='Base_DataServiceInterface'||parameters.tableName!=='_Base_ParamList'
@@ -73,7 +77,11 @@ export class RegisteredInterfaceCallResource{
    if(identity.some(field=>interfaces.fieldAccess(row,field).read!=='visible'))throw Error('INTERFACE_CALL_PERMISSION: 接口身份字段不可读')
    const provider=text(row['ProviderID']).trim(),name=text(row['Name']).trim(),form=text(row['RequestType'])==='FormData'
    if(!provider||!name)throw Error('INTERFACE_CALL_SOURCE: 接口缺少提供商或名称')
-   const assertInterface=interfaces.captureReadRow(row,[...identity]),assertParameters=captureParameters(parameters,interfaces,interfaceId)
+   const interfaceFields=[...identity,'resultPath']
+   if(interfaces.fieldAccess(row,'resultPath').read!=='visible')throw Error('INTERFACE_CALL_PERMISSION: 结果过滤不可读')
+   const readFilter=()=>text(interfaces.getEditingRow(interfaceId)?.['resultPath']).trim()||'$'
+   const originalFilter=readFilter()
+   const assertInterface=interfaces.captureReadRow(row,interfaceFields),assertParameters=captureParameters(parameters,interfaces,interfaceId)
    const parameterReads:Array<()=>void>=[]
    const values:Record<string,unknown>={}
    for(const source of parameters.rows){
@@ -83,8 +91,17 @@ export class RegisteredInterfaceCallResource{
     if(key===undefined)throw Error('INTERFACE_CALL_PARAMETERS: 输入参数缺少原行身份')
     const parameterPatch=parameters.getEditingPatch(key)
     if(parameterPatch&&parameterIdentity.some(field=>Object.hasOwn(parameterPatch,field)))throw Error('INTERFACE_CALL_PARAMETERS: 请先保存参数定义')
-    parameterReads.push(parameters.captureReadRow(source,parameterFields))
-    const paramName=text(source['parname']).trim(),value=text((parameters.getEditingRow(key)??source)['testvalue']).trim(),type=text(source['parzdtype'])
+    const assertParameter=parameters.captureReadRow(source,parameterFields)
+    const readValue=()=>text((parameters.getEditingRow(key)??source)['testvalue']).trim()
+    parameterReads.push(()=>{
+     assertParameter()
+     const current=parameters.getEditingPatch(key)
+     if(parameterFields.some(field=>parameters.fieldAccess(source,field).read!=='visible')
+      ||(current&&parameterIdentity.some(field=>Object.hasOwn(current,field)))||readValue()!==value){
+      throw Error('INTERFACE_CALL_PARAMETERS: 输入参数已变化，请核对后重新调用')
+     }
+    })
+    const paramName=text(source['parname']).trim(),value=readValue(),type=text(source['parzdtype'])
     if(!paramName)throw Error('INTERFACE_CALL_SOURCE: 输入参数名称为空')
     if(Object.hasOwn(values,paramName))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”重复`)
     try{values[paramName]=!form&&(type==='object'||type==='array')?JSON.parse(value):value}
@@ -93,6 +110,12 @@ export class RegisteredInterfaceCallResource{
    const assertRead=()=>{
     if(interfaces.currentRow!==row)throw Error('INTERFACE_CALL_SOURCE: 当前接口已切换')
     assertInterface()
+    const current=interfaces.getEditingPatch(interfaceId)
+    if(interfaces.hasUnconfirmedSave||interfaces.dirtyTracking.hasPendingChanges()
+     ||interfaceFields.some(field=>interfaces.fieldAccess(row,field).read!=='visible')
+     ||(current&&identity.some(field=>Object.hasOwn(current,field)))||readFilter()!==originalFilter){
+     throw Error('INTERFACE_CALL_SOURCE: 接口定义或结果过滤已变化，请核对后重新调用')
+    }
     assertParameters()
     for(const read of parameterReads)read()
    }

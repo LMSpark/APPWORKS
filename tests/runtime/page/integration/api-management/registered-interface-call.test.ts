@@ -53,7 +53,7 @@ async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assert
    childTable:'_Base_ParamList',childViewId:'default',autoLoad:true,filterBindings:[{targetField:'pid',operator:'in'}]}]})
  sets.push(ds)
  const http=new InterfaceHttp();configure(http)
- const readScope=()=>({token:'scope',headers:{}}),runtime=new DataSpaceRuntimeApi({http,readScope})
+ const headers={'X-AppId':'app-A'},readScope=()=>({token:'scope',headers}),runtime=new DataSpaceRuntimeApi({http,readScope})
  const interfaces=ds.getView('Base_DataServiceInterface')!,parameters=ds.getView('_Base_ParamList')!,command=ds.getView('InterfaceCallRequest')!
  runtime.bindModelView(interfaces,formal('I','Base_DataServiceInterface','rowid',ifields));runtime.bindModelView(parameters,formal('P','_Base_ParamList','parid',pfields))
  const binding=new RegisteredInterfaceCallResource({interfaces,parameters,http,readScope,assertCurrent}).binding(command)
@@ -67,7 +67,7 @@ async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assert
  }
  select('I1')
  await vi.waitFor(()=>expect(parameters.requestState).toBe(RequestState.Loaded))
- return{interfaces,parameters,command,http,binding,select,save:()=>ds.saveChanges({views:[{tableName:'InterfaceCallRequest',viewId:'default'}]})}
+ return{interfaces,parameters,command,http,binding,headers,select,save:()=>ds.saveChanges({views:[{tableName:'InterfaceCallRequest',viewId:'default'}]})}
 }
 
 it('calls a json interface once with current test values and keeps the output text as the receipt',async()=>{
@@ -210,4 +210,32 @@ it('rechecks the original scope at the registered interface dispatch',async()=>{
  } finally {
   remove()
  }
+})
+
+it.each(['应用','名称','参数定义','测试值','过滤'] as const)('派发前变更%s时不发送原调用',async change=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ const remove=f.http.interceptors.request.use({beforeDispatch:()=>{
+  if(change==='应用')f.headers['X-AppId']='app-B'
+  if(change==='名称')f.interfaces.updateEditingValue('I1','Name','other')
+  if(change==='参数定义')f.parameters.updateEditingValue('A','parname','other')
+  if(change==='测试值')f.parameters.updateEditingValue('A','testvalue','shanghai')
+  if(change==='过滤')f.interfaces.updateEditingValue('I1','resultPath','$.other')
+ }})
+ try{
+  await expect(f.save()).rejects.toThrow('INTERFACE_CALL_')
+  expect(f.http.calls).toHaveLength(0)
+  expect(f.command.hasUnconfirmedSave).toBe(false)
+ }finally{remove()}
+})
+
+it('派发后编辑测试值不把原次结果附到新输入，也不重发',async()=>{
+ const f=await fixture()
+ f.http.callRead=async()=>{f.parameters.updateEditingValue('A','testvalue','new')}
+ await f.command.addRow({interfaceId:'I1'})
+ await expect(f.save()).rejects.toThrow('结果未知')
+ await expect(f.save()).rejects.toThrow('结果未知')
+ expect(f.http.calls).toHaveLength(1)
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.command.rows[0]?.['result']).toBeFalsy()
 })

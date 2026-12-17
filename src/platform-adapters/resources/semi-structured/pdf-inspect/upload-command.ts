@@ -19,7 +19,7 @@ type UploadBinding = {
   readonly resource: PdfInspectionUploadResource
   readonly view: DataView
   staging: boolean
-  pending?: Readonly<{file: File; assertReady: () => void}>
+  pending?: Readonly<{file: File; assertReady: () => void; assertBatch?: () => void}>
 }
 
 const bindings = new WeakMap<DataSet, UploadBinding>()
@@ -61,15 +61,18 @@ function bindPdfInspectionUpload(view: DataView, input: ConstructorParameters<ty
   return options
 }
 
-/** 只暂存单个原文件。业务调用须在同一数据集验证规则及本批服务限制。 */
-export async function stagePdfInspectionFile(dataSet: DataSet, file: File, assertReady: () => void): Promise<string> {
+type UploadPermission = (() => void) | Readonly<{assertReady: () => void; assertBatch: () => void}>
+
+/** 只暂存单个原文件。多文件选择在派发时另核原批次完整性。 */
+export async function stagePdfInspectionFile(dataSet: DataSet, file: File, permission: UploadPermission): Promise<string> {
   const binding = bindings.get(dataSet)
   if (!binding || binding.staging || binding.view.mutating || binding.view.hasUnconfirmedSave) {
     throw Error('PDF_UPLOAD_CAPTURE: 上传命令未就绪或仍有未确认操作')
   }
-  assertReady()
+  const checks = typeof permission === 'function' ? {assertReady: permission} : permission
+  checks.assertReady()
   binding.staging = true
-  binding.pending = {file, assertReady}
+  binding.pending = {file, ...checks}
   try {
     const row = await binding.view.addRow({originalName: file.name, size: file.size})
     const id = binding.view.getPkKey(row)

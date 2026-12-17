@@ -21,14 +21,16 @@ export type PdfInspectionExecutionInput=Readonly<{
   dataSet:DataSet
   configId:string
   assertReady:()=>void
-  limits:Readonly<{maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number}>
+  limits:Readonly<{maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number;maxZipBytes:number}>
   resolveRecoveryUrl:(requestId:string)=>string
   onChange?:()=>void
 }>
 
 /** One SPARK Data command session for the UI-selected files and task init row. */
 export class PdfInspectionExecutionSession{
-  readonly uploadIds:string[]=[]
+  private readonly stagedIds:string[]=[]
+  /** 调用方只读取本次已暂存的文件编号，不能替换或删减待提交清单。 */
+  get uploadIds():readonly string[]{return [...this.stagedIds]}
   requestId?:string
   dispatched=false
   accepted=false
@@ -38,35 +40,50 @@ export class PdfInspectionExecutionSession{
   constructor(private readonly input:PdfInspectionExecutionInput){}
   get limits():PdfInspectionExecutionInput['limits']{return this.input.limits}
   assertReady():void{this.input.assertReady()}
-  get pending():boolean{return this.busy||this.uploadIds.length>0}
+  get pending():boolean{return this.busy||this.stagedIds.length>0}
   async stageAll(files:readonly File[]):Promise<void>{
     this.assertReady()
-    if(this.busy||this.cancellationPending||this.uploadIds.length>0)throw new Error('PDF_INSPECTION_EXECUTION: 原批次仍待处理')
-    const {maxFiles,maxFileBytes,maxTotalFileBytes}=this.input.limits
-    if(files.length>maxFiles||files.some(file=>!/\.(pdf|zip)$/iu.test(file.name)||file.size<1||file.size>maxFileBytes)
-      ||files.reduce((total,file)=>total+file.size,0)>maxTotalFileBytes){
+    if(this.busy||this.cancellationPending||this.stagedIds.length>0)throw new Error('PDF_INSPECTION_EXECUTION: 原批次仍待处理')
+    const selection=[...files]
+    let complete=false
+    const assertBatch=()=>{
+      if(!complete||this.cancellationPending||this.stagedIds.length!==selection.length)throw Error('PDF_INSPECTION_EXECUTION: 批次未完整暂存')
+    }
+    const {maxFiles,maxFileBytes,maxTotalFileBytes,maxZipBytes}=this.input.limits
+    if(!selection.length||selection.length>maxFiles||selection.some(file=>!(file instanceof File)||!/\.(pdf|zip)$/iu.test(file.name)||file.size<1||file.size>maxFileBytes||(/\.zip$/iu.test(file.name)&&file.size>maxZipBytes))
+      ||selection.reduce((total,file)=>total+file.size,0)>maxTotalFileBytes){
       throw new Error('所选文件不符合当前服务限制')
     }
-    for(const file of files){
-      this.uploadIds.push(await stagePdfInspectionFile(this.input.dataSet,file,this.input.assertReady))
+    this.busy=true
+    try{
+      for(const file of selection){
+        this.stagedIds.push(await stagePdfInspectionFile(this.input.dataSet,file,{assertReady:this.input.assertReady,assertBatch}))
+      }
+      this.assertReady()
+      complete=true
+    }catch(error){
+      this.cancellationPending=this.stagedIds.length>0
+      throw error
+    }finally{
+      this.busy=false
       this.input.onChange?.()
     }
   }
   cancel():void{
     if(this.dispatched||this.busy)return
     this.cancellationPending=true
-    while(this.uploadIds.length){
-      const id=this.uploadIds[this.uploadIds.length-1]
+    while(this.stagedIds.length){
+      const id=this.stagedIds[this.stagedIds.length-1]
       if(id===undefined)break
       cancelPdfInspectionFile(this.input.dataSet,id)
-      this.uploadIds.pop()
+      this.stagedIds.pop()
     }
     this.cancellationPending=false
     this.input.onChange?.()
   }
   /** 核验上传后等待用户继续。仅初始化已确认并结算恢复定位时返回原请求编号。 */
   async submit():Promise<string|undefined>{
-    if(this.busy||this.cancellationPending||!this.uploadIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
+    if(this.busy||this.cancellationPending||!this.stagedIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
     this.busy=true;this.dispatched=true;this.input.onChange?.()
     try{
       const {dataSet}=this.input,upload=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
@@ -75,19 +92,19 @@ export class PdfInspectionExecutionSession{
       if(upload.hasUnconfirmedSave){
         const original=dataSet.saveJournal.views.find(item=>item.state==='unknown'&&item.tableName===upload.tableName&&item.viewId===upload.viewId)
         const id=original?.ids[0]
-        if(typeof id!=='string'||!this.uploadIds.includes(id))throw new Error('原上传批次不属于本次文件选择')
+        if(typeof id!=='string'||!this.stagedIds.includes(id))throw new Error('原上传批次不属于本次文件选择')
         await settleSemiStructuredSave(upload,{id,operation:'create'})
-        this.submitLabel=this.uploadIds.some(fileId=>upload.dirtyTracking.isPendingCreate(fileId))?'继续上传文件':'继续初始化任务'
+        this.submitLabel=this.stagedIds.some(fileId=>upload.dirtyTracking.isPendingCreate(fileId))?'继续上传文件':'继续初始化任务'
         return undefined
       }
       const visibleKeys=new Set(upload.rows.map(row=>upload.getPkKey(row)))
-      if(this.uploadIds.some(id=>!visibleKeys.has(id)))throw new Error('原文件缺少暂存记录或上传回执')
-      const pending=this.uploadIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
+      if(this.stagedIds.some(id=>!visibleKeys.has(id)))throw new Error('原文件缺少暂存记录或上传回执')
+      const pending=this.stagedIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
       for(const id of pending){
         const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'})
         if(receipt.followUpError)throw receipt.followUpError
       }
-      this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.uploadIds,
+      this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.stagedIds,
         assertRule:this.input.assertReady,resolveRecoveryUrl:this.input.resolveRecoveryUrl})
       this.input.onChange?.()
       if(!this.accepted){
@@ -106,7 +123,7 @@ export class PdfInspectionExecutionSession{
       return this.requestId
     }catch(error){
       const upload=this.input.dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
-      if(!this.requestId&&upload&&!upload.hasUnconfirmedSave&&this.uploadIds.every(id=>upload.dirtyTracking.isPendingCreate(id)))this.dispatched=false
+      if(!this.requestId&&upload&&!upload.hasUnconfirmedSave&&this.stagedIds.every(id=>upload.dirtyTracking.isPendingCreate(id)))this.dispatched=false
       this.submitLabel=this.accepted?'重试清理恢复定位':this.dispatched?'继续核验原操作':'开始核验'
       throw error
     }finally{this.busy=false;this.input.onChange?.()}

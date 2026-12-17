@@ -6,7 +6,7 @@
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
 import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../api/design/lowcode-design-file-upload'
 import type {PdfInspectionFileInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
-type Prepared=Readonly<{scenarioId:string;file:File;assertReady:()=>void}>
+type Prepared=Readonly<{scenarioId:string;file:File;assertReady:()=>void;assertBatch?:()=>void}>
 type Intent={prepared:Prepared;ack?:LowcodeBinaryFileUploadReceipt;attempted:boolean;confirmed:boolean}
 class UploadUnknown extends Error{}
 /** 原宿主提供用户选择的File及限制/原配置证明，不在这里读取第二份业务数据。 */
@@ -34,9 +34,9 @@ export class PdfInspectionUploadResource{
    },
    submit:async row=>{
     const intent=original(row);if(intent.attempted)throw new UploadUnknown('原文件已派发，禁止重传')
-    intent.prepared.assertReady();guard()
+    intent.prepared.assertReady();intent.prepared.assertBatch?.();guard()
     try{
-     intent.ack=await this.input.upload.uploadBinaryVersion({file:intent.prepared.file,scenarioId:intent.prepared.scenarioId,appType:'filedata',customPath:'',fieldName:'files',assertReady:()=>{intent.prepared.assertReady();guard()}})
+     intent.ack=await this.input.upload.uploadBinaryVersion({file:intent.prepared.file,scenarioId:intent.prepared.scenarioId,appType:'filedata',customPath:'',fieldName:'files',assertReady:()=>{intent.prepared.assertReady();intent.prepared.assertBatch?.();guard()}})
      intent.attempted=true;await this.input.upload.verifyBinaryVersion({receipt:intent.ack,file:intent.prepared.file});guard();intent.confirmed=true;return receipt(row,intent)
     }catch(error){
      if(intent.ack||typeof error==='object'&&error!==null&&'fileResourceMutationMayHaveApplied'in error&&error.fileResourceMutationMayHaveApplied===true){intent.attempted=true;throw new UploadUnknown('PDF上传未确认，保留原File及ACK')}

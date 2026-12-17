@@ -180,7 +180,7 @@ it('stages an original File through the configured PDF command and saves that ro
 it('rejects an invalid PDF execution batch before staging upload rows',async()=>{
  const dataSet=assemble(PDF_INSPECTION_UPLOAD_TABLE,new HistoryHttp())
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxFiles:1,maxFileBytes:5,maxTotalFileBytes:5},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
+  limits:{maxZipBytes:5,maxFiles:1,maxFileBytes:5,maxTotalFileBytes:5},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
  try{
   const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
   await view.refresh()
@@ -189,10 +189,45 @@ it('rejects an invalid PDF execution batch before staging upload rows',async()=>
  }finally{dataSet.destroy()}
 })
 
+it.each(['selection','zip','partial','empty'] as const)('protects the original PDF batch during staging (%s)',async mode=>{
+ const dataSet=assemble(PDF_INSPECTION_UPLOAD_TABLE,new HistoryHttp())
+ const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
+ const files=[new File(['1234'],'one.pdf'),new File(['12'],'two.ZIP')]
+ const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
+  limits:{maxFiles:2,maxFileBytes:5,maxTotalFileBytes:6,maxZipBytes:2},assertReady:()=>{},resolveRecoveryUrl:id=>id})
+ try{
+  await view.refresh()
+  if(mode==='selection'){
+   const staging=session.stageAll(files)
+   files.splice(1,1,new File(['123456'],'replaced.txt'))
+   await staging
+   expect(view.rows.map(row=>row['originalName'])).toEqual(['one.pdf','two.ZIP'])
+   expect(session.uploadIds).toHaveLength(2)
+  }else if(mode==='partial'){
+   const add=view.addRow.bind(view)
+   vi.spyOn(view,'addRow').mockImplementationOnce(row=>add(row)).mockRejectedValueOnce(Error('staging failed'))
+   await expect(session.stageAll(files)).rejects.toThrow('staging failed')
+   await expect(session.submit()).rejects.toThrow('原文件命令未就绪')
+   expect(session.dispatched).toBe(false)
+   const upload=vi.spyOn(LowcodeDesignFileUpload.prototype,'uploadBinaryVersion').mockRejectedValue(Error('unexpected upload'))
+   try{
+    await expect(dataSet.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[...session.uploadIds]}]})).rejects.toThrow('批次未完整暂存')
+    expect(upload).not.toHaveBeenCalled()
+   }finally{upload.mockRestore()}
+   session.cancel()
+   expect(session.pending).toBe(false)
+   expect(view.rows).toEqual([])
+  }else{
+   await expect(session.stageAll(mode==='zip'?[new File(['123'],'one.ZIP')]:[])).rejects.toThrow('服务限制')
+   expect(view.rows).toEqual([])
+  }
+ }finally{dataSet.destroy()}
+})
+
 it('blocks dispatch of the remaining batch when cancellation fails partway',async()=>{
  const dataSet=assemble(PDF_INSPECTION_UPLOAD_TABLE,new HistoryHttp())
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxFiles:2,maxFileBytes:5,maxTotalFileBytes:10},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
+  limits:{maxZipBytes:5,maxFiles:2,maxFileBytes:5,maxTotalFileBytes:10},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
  try{
   const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
   await view.refresh()
@@ -223,7 +258,7 @@ it.each(['multiple','upload-recovery','withdrawn-init','replaced-file','rule-cha
  if(mode==='upload-recovery')bytes.mockRejectedValueOnce(Error('Uploaded bytes temporarily unavailable'))
  let ready=true
  const dataSet=assemble(undefined,http)
- const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64},
+ const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxZipBytes:5,maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64},
   assertReady:()=>{if(!ready)throw Error('rule changed')},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
  const uploadView=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!,init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)!
  try{

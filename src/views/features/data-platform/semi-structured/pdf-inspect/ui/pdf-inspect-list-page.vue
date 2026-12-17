@@ -171,9 +171,11 @@ async function prepareInspection(): Promise<void> {
     assertRule()
     const row = limits.rows[0]
     if (limits.loadingError || limits.rows.length !== 1 || !row) throw Error('未读取到服务限制')
-    const assertLimits = limits.captureReadRow(row, ['id', 'maxFiles', 'maxFileBytes', 'maxTotalFileBytes'])
-    const {maxFiles, maxFileBytes, maxTotalFileBytes} = row
-    if (typeof maxFiles !== 'number' || typeof maxFileBytes !== 'number' || typeof maxTotalFileBytes !== 'number') throw Error('服务限制不可读')
+    const assertResult = limits.captureReadResult()
+    const assertRow = limits.captureReadRow(row, ['id', 'maxFiles', 'maxFileBytes', 'maxTotalFileBytes', 'maxZipBytes'])
+    const assertLimits = () => {assertResult(); assertRow()}
+    const {maxFiles, maxFileBytes, maxTotalFileBytes, maxZipBytes} = row
+    if (typeof maxFiles !== 'number' || typeof maxFileBytes !== 'number' || typeof maxTotalFileBytes !== 'number' || typeof maxZipBytes !== 'number') throw Error('服务限制不可读')
     limits.setCurrentRowById('limits')
     const upload = dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE), init = dataSet.getView(PDF_INSPECTION_INIT_TABLE)
     if (upload && init) {
@@ -181,7 +183,7 @@ async function prepareInspection(): Promise<void> {
       assertRule(); assertLimits()
       if (upload.loadingError || init.loadingError) throw Error('核验命令尚未就绪')
       execution.value=new PdfInspectionExecutionSession({
-        dataSet,limits:{maxFiles,maxFileBytes,maxTotalFileBytes},configId:ruleId,
+        dataSet,limits:{maxFiles,maxFileBytes,maxTotalFileBytes,maxZipBytes},configId:ruleId,
         assertReady:()=>{assertRule();assertLimits()},resolveRecoveryUrl:resolveInspectionRecoveryUrl,
         onChange:()=>{executionRevision.value++}})
     }

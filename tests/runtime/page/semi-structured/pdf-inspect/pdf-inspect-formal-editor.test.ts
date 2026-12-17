@@ -244,7 +244,7 @@ describe('formal PDF rule editor', () => {
         if (request.url !== '/api/File/inspect/limits') return super.executeRequest(request)
         this.limitsCalls++
         return {data: {Code: 200, Result: {protocolVersion: '2.0', maxFiles: 4, maxFileBytes: 1024,
-          maxTotalFileBytes: 4096, maxTotalSourceBytes: 8192, maxZipBytes: 4096, maxZipEntries: 16,
+          maxTotalFileBytes: 4096, maxTotalSourceBytes: 8192, maxZipBytes: 2, maxZipEntries: 16,
           maxPages: 32, maxTextCharsPerPage: 512, maxRenderedPixels: 4096}}, status: 200, statusText: 'OK', headers: {}}
       }
     }()
@@ -253,7 +253,7 @@ describe('formal PDF rule editor', () => {
     state.http = backend
     state.runtime = new DataSpaceRuntimeApi({http: backend, readScope: () => ({token: 'scope', headers: {'X-AppId': 'D99A1DCE9894698799101EFD70F8FC76'}})})
     const load = vi.spyOn(LowcodePdfInspect, 'loadCatalog')
-    const f = await open('P1', true)
+    const f = await open('P1', true, undefined, new File(['123'], 'input.ZIP'))
     const dataSet = await load.mock.results[0]!.value
     load.mockRestore()
     const catalog = dataSet.getView('Base_FileInspectConfig')!
@@ -261,6 +261,12 @@ describe('formal PDF rule editor', () => {
     await flushPromises()
     await f.click('核验准备')
     expect(backend.limitsCalls).toBe(enabled)
+    if (enabled) {
+      expect(f.wrapper.text()).toContain('ZIP 字节上限')
+      await f.click('选择 PDF 或 ZIP')
+      expect(f.wrapper.text()).toContain('所选文件不符合当前服务限制')
+      expect(dataSet.getView('PdfInspectionUpload')?.rows).toEqual([])
+    }
     expect(f.wrapper.text()).toContain(enabled ? '最多文件数' : '规则未启用')
     expect(backend.saves).toHaveLength(0)
   })

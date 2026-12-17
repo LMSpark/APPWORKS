@@ -155,3 +155,18 @@ it.each(['original','draft','other','read','stable'])('binds confirmation to the
     expect(current(view)).toBe(mode === 'stable' || mode === 'other')
   } finally {ds.destroy()}
 })
+
+it.each(['saving','unknown','local'])('checks pending submissions before offering discard (%s)',async mode=>{
+  const {isActionDescriptorDisabled} = await import('../../page/actions/executor-helpers')
+  const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
+    columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'name',type:'string'}],
+    views:{default:{rows:[{id:0,name:'original'}]}}}}})
+  try {
+    const view=ds.getView('Ticket','default')!
+    view.updateEditingValue(0,'name','later')
+    vi.spyOn(view,'hasUnconfirmedSave','get').mockReturnValue(mode==='unknown')
+    view.mutating = mode==='saving'
+    const action={action:'discard-changes' as const, target:'all' as const,confirmMessage:'取消？'}
+    expect(isActionDescriptorDisabled(action,view)).toBe(mode!=='local')
+  } finally {ds.destroy()}
+})

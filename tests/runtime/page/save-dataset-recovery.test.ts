@@ -735,3 +735,61 @@ it.each(['erased','misdirected','inflated','extra','valid','empty'])('checks sel
     else expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/回执.*核验原提交/)}])
   } finally {f.dispose()}
 })
+
+it.each(['direct','confirm','during-confirm','current'])('retains later edits until the original receipt is checked (%s)',async mode=>{
+  const f=await fixture()
+  try {
+    const id=f.key('one')
+    const lose=async()=>{
+      await f.loseFirstSave()
+      f.view.updateEditingValue(id,'pageSize',58)
+      f.view.setCurrentRowById(id)
+      return f.dataSet.saveJournal.batchId
+    }
+    let batch:string|null=null
+    if(mode==='during-confirm'){
+      f.view.updateEditingValue(id,'pageSize',43)
+      f.pageService.showConfirm.mockImplementationOnce(async()=>{batch=await lose();return true})
+    }else batch=await lose()
+    const ctx={...f.ctx,getDataSource:()=>f.view}
+    await executeActionDescriptor({action:'discard-changes',target:mode==='current'?'current':'all',
+      ...(mode.includes('confirm')?{confirmMessage:'取消本地修改？'}:{}),
+      then:{action:'show-message',message:'discarded'}},ctx)
+    expect(f.pageService.showConfirm).toHaveBeenCalledTimes(mode==='during-confirm'?1:0)
+    expect(f.view.getEditingPatch(id)).toEqual({pageSize:58})
+    expect(f.view.hasUnconfirmedSave).toBe(true)
+    expect(f.dataSet.saveJournal.batchId).toBe(batch)
+    expect(f.messages).toEqual([{type:'warning',message:expect.stringMatching(/核验原提交/)}])
+    await f.saveAndContinue()
+    expect(f.writes).toHaveLength(1)
+    expect(f.view.hasUnconfirmedSave).toBe(false)
+    expect(f.view.getEditingPatch(id)).toEqual({pageSize:58})
+  } finally {f.dispose()}
+})
+
+it('blocks discard while saving, then allows cancellation of only the remaining local edit',async()=>{
+  const f=await fixture()
+  const id=f.key('one')
+  let release!:()=>void
+  f.gate(new Promise<void>(resolve=>{release=resolve}))
+  const discard=()=>executeActionDescriptor({action:'discard-changes',target:'all',confirmMessage:'取消本地修改？'},
+    {...f.ctx,getDataSource:()=>f.view})
+  try {
+    f.view.updateEditingValue(id,'pageSize',43)
+    const saving=executeSaveDataSet(f.desc,f.ctx)
+    await vi.waitFor(()=>expect(f.writes).toHaveLength(1))
+    f.view.updateEditingValue(id,'pageSize',58)
+    await discard()
+    expect(f.pageService.showConfirm).not.toHaveBeenCalled()
+    expect(f.messages).toEqual([{type:'warning',message:expect.stringContaining('正在保存')}])
+    expect(f.view.getEditingPatch(id)).toEqual({pageSize:58})
+    release()
+    await saving
+    await discard()
+    expect(f.pageService.showConfirm).toHaveBeenCalledOnce()
+    expect(f.view.hasEditingChanges()).toBe(false)
+    expect(f.view.getEditingRow(id)?.['pageSize']).toBe(43)
+    expect(f.read().tables.Parents.views.one.pageSize).toBe(43)
+    expect(f.writes).toHaveLength(1)
+  } finally {release();f.dispose()}
+})

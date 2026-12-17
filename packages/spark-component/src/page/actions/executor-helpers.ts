@@ -685,7 +685,7 @@ export function isActionDescriptorDisabled(
     case 'host-command':
       return false
     case 'discard-changes':
-      return false
+      return discardBlockReason(view) !== undefined
 
     case 'clear-rows':
       return view.rows.length === 0
@@ -711,4 +711,11 @@ export function isActionDescriptorDisabled(
     default:
       return false
   }
+}
+
+/** 通用取消动作只针对尚未提交的草稿。待核操作仍由原提交入口处理。 */
+export function discardBlockReason(view: DataView): string | undefined {
+  if (view.hasUnconfirmedSave) return '提交结果待确认，请先核验原提交，请勿重复提交。'
+  if (view.mutating) return '正在保存，请等待本次操作结束后再取消修改。'
+  return undefined
 }

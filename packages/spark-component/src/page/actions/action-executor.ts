@@ -48,7 +48,7 @@ import {
   createActionNotifier,
   confirmIfNeeded,
   createDataViewSavePermissionInput,
-  isActionDescriptorPermitted,
+  isActionDescriptorPermitted, discardBlockReason,
   isDataViewSavePermitted,
   isRowLike,
   resolveActionDataCapabilities,
@@ -313,11 +313,11 @@ async function runActionDescriptor(
   const next: ChainOptions = { ...options }
   const { eventArgs, scope } = options
   const control = options.control ?? extractActionExecutionControl(eventArgs)
-
   try {
-    if (!isActionExecutionPermitted(descriptor, ctx, scope)) {
+    const blocked = actionExecutionBlock(descriptor, ctx, scope)
+    if (blocked) {
       if (control) control.cancel = true
-      ctx.getPageService()?.showMessage(`后端权限不允许执行 ${descriptor.action}`, 'warning')
+      ctx.getPageService()?.showMessage(blocked, 'warning')
       return false
     }
     if (descriptor.cancelDefault && control) control.cancel = true
@@ -364,16 +364,16 @@ async function runActionDescriptor(
     : true
 }
 
-function isActionExecutionPermitted(
+function actionExecutionBlock(
   descriptor: ActionDescriptor,
   ctx: ActionExecutionContext,
   scope: ActionExecutionScope | undefined,
-): boolean {
-  if (descriptor.action === 'save-dataset') {
-    return isDataSetSavePermitted(descriptor, ctx)
-  }
+): string | undefined {
+  const denied = `后端权限不允许执行 ${descriptor.action}`
+  if (descriptor.action === 'save-dataset') return isDataSetSavePermitted(descriptor, ctx) ? undefined : denied
   const { dataSource } = resolveActionDataCapabilitiesForGuard(descriptor, ctx)
-  return isActionDescriptorPermitted(descriptor, dataSource, scope)
+  const pending = descriptor.action === 'discard-changes' && dataSource ? discardBlockReason(dataSource) : undefined
+  return pending ?? (isActionDescriptorPermitted(descriptor, dataSource, scope) ? undefined : denied)
 }
 
 type ActionGuardDataSource = Readonly<{

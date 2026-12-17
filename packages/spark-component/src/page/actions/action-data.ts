@@ -44,7 +44,7 @@ import type {
 } from './action-types'
 import {
   inferNextRowId,
-  isActionDescriptorPermitted,
+  isActionDescriptorPermitted, discardBlockReason,
   resolveRowId,
   resolveSetFieldRowId,
   resolveRowLabel,
@@ -955,8 +955,9 @@ export function executeDiscardChanges(
 ): boolean {
   const notifier = createActionNotifier(ctx, desc)
   const { dataSource } = resolveActionDataCapabilities(desc.dataViewKey, ctx)
-  if (!dataSource) {
-    notifier.notify('warning', desc.emptyMessage ?? '数据视图未就绪')
+  const blocked = dataSource && discardBlockReason(dataSource)
+  if (!dataSource || blocked) {
+    notifier.notify('warning', blocked ?? desc.emptyMessage ?? '数据视图未就绪')
     return false
   }
   if (confirmed && !confirmed(dataSource)) throw Error('原撤销范围已变化，请重新确认')
@@ -966,9 +967,8 @@ export function executeDiscardChanges(
     notifier.notify('warning', desc.emptyMessage ?? '请先选择当前行')
     return false
   }
-  const discarded = currentKey === undefined
-    ? dataSource.discardPendingChanges()
-    : dataSource.discardPendingChanges([currentKey])
+  // 当前行缺键已在上方拒绝，只有全视图撤销可省略键集。
+  const discarded = dataSource.discardPendingChanges(currentKey === undefined ? undefined : [currentKey])
   notifier.notify('success', desc.successMessage ?? (discarded > 0 ? '已取消本次修改' : '当前没有待取消修改'))
   return discarded > 0
 }

@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零四十批（04-03-03 退出、取消与恢复，1 批）。** [取消与原次核验](plan-tree/04-03-actions.md#验收标准) main 改前 bdbf3cc2814b03cec38fea92e647fce0bf120dcb。改前包内 2 项和页面 4 项失败。无确认的通用取消可能清除后续编辑，带确认的路径未准确提示核验原提交。spark-component 统一按钮判定及确认前与实际撤销前的检查，未更改专用恢复接口。补验保存等待和恢复后主动取消。计划核验发现两处撤销链接落在注释，已改指实际调用。
+
+改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 357 项）、verify:cross-layer 的 action-confirmation 48/48 和 save-dataset-recovery 78/78、dataview-crud-bridge、zero-code-events 和 scenario-definition-resource 共 525/525 均退出 0。模拟文件来源，未改分母或写实服。跨会话原次定位、正式回执和双企业回读待服务方提供样本。接续[页面阶段合并复验](plan-tree/04-page.md)。
+
 **2026-12-18 第一千零三十九批（04-03-02 页面入口与交接，1 批）。** [脚本交接](plan-tree/04-03-actions.md#验收标准) main 改前 a8f3402730e479b1da248eb368f410aa1a0ba03f。复制和上传仅检查页面代次，缓存页重新激活时旧脚本仍能跳转。改前包内两项、挂载两项失败。spark-component 用原交互检查约束派发和结果交付。保留已发操作归属及预览禁传。
 
 修正测试脚本字符串拼接后复验。改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 354 项）、verify:cross-layer 的 page-context-inputs 8/8 和 page-dialog-navigation 24/24、脚本生命周期、预览上传、组件访问与高级字段 4 文件 55/55 均退出 0。使用模拟宿主，未操作实际剪贴板或上传文件，未改分母。正式资源归属和回执待服务方提供样本后联验。接续[退出、取消与恢复](plan-tree/04-03-actions.md#04-03-03)。

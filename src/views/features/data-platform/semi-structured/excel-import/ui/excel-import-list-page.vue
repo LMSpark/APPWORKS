@@ -105,6 +105,12 @@ function editRow(row:DataRow):void{
   if(!target||id===undefined||locked.value||target.editActionState(row)!=='enabled')return
   editingId.value=id;error.value=''
 }
+const catalogReadError=ref('')
+async function refreshCreationCatalog(target:DataView,outcome:string):Promise<void>{
+  const readback=await target.requestRefresh({defer:false})
+  if(!active||view.value!==target)return
+  catalogReadError.value=readback.refreshStatus==='read'?'':outcome+'，但目录回读失败：'+(readback.message??'本次读取未完成')
+}
 async function saveEdit():Promise<void>{
   const target=view.value,id=editingId.value,current=session.runtime?.getDataSet(scenarioId.value),own=generation
   if(!target||id===undefined||!current||acting.value)return
@@ -114,8 +120,7 @@ async function saveEdit():Promise<void>{
     await saveExcelSchemeCreation(current)
     if(!active||own!==generation||view.value!==target||readExcelSchemeCreation(current)?.phase!=='complete')return
     if(!templatePending.value){cancelExcelTemplate(current);editingId.value=undefined}
-    const readback=await target.requestRefresh({defer:false})
-    if(readback.refreshStatus!=='read')throw new Error(`Excel方案和编码已确认，但目录回读失败：${readback.message??'本次读取未完成'}`,{cause:readback.error})
+    await refreshCreationCatalog(target,'Excel方案和编码已确认')
     return
    }
    if(target.dataSet!==current)throw Error('方案保存上下文已变化')
@@ -165,7 +170,14 @@ async function retainTemplate():Promise<void>{
 async function endCreation():Promise<void>{
  const ds=view.value?.dataSet,own=generation;if(!ds||acting.value||unconfirmed.value)return
  acting.value=true;error.value=''
- try{await endExcelSchemeCreation(ds);if(active&&own===generation&&!templatePending.value){const ds=view.value?.dataSet;if(ds)cancelExcelTemplate(ds);editingId.value=undefined}}
+ try{
+  await endExcelSchemeCreation(ds)
+  const target=view.value
+  if(!active||own!==generation||target?.dataSet!==ds)return
+  if(!templatePending.value){cancelExcelTemplate(ds);editingId.value=undefined}
+  const outcome=readExcelSchemeCreation(ds)?.retained
+  if(outcome==='assigned'||outcome==='written')await refreshCreationCatalog(target,'Excel方案已保留')
+ }
  catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
  finally{if(active&&own===generation){acting.value=false;revision.value++}}
 }
@@ -190,7 +202,7 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
     assertCurrent()
     if(command==='excel.catalog.connect')return {
       editable, locked:()=>locked.value, selected:()=>!!designId(selected.value), canDesign:(row:DataRow|null|undefined)=>!!designId(row), canCopy:()=>!!pageService?.copyText,
-      error:()=>error.value,
+      error:()=>error.value||catalogReadError.value,
       retainedOutcome:()=>creation.value?.retained,
       editState:()=>({
         id:editingId.value, creating:creating.value, acting:acting.value, pending:pending.value,
@@ -226,7 +238,7 @@ const catalogHost=shallowRef<ReturnType<typeof makeCatalogHost>>()
 
 watch([scenarioId, projectId], async ([id, project]) => {
   const own = ++generation
-  ready.value = false; loading.value = true; error.value = ''
+  ready.value = false; loading.value = true; error.value = ''; catalogReadError.value=''
   editingId.value=undefined;acting.value=false;designTarget.value=''
   unsubscribe?.(); view.value = undefined
   catalogToolRuntime.value=undefined
@@ -254,7 +266,10 @@ watch([scenarioId, projectId], async ([id, project]) => {
     if(!dataSet)throw new Error('Excel 正式目录场景缺失')
     view.value = dataSet.getView(LowcodeExcelImport.catalogMetaName, 'default')
     const changed=()=>revision.value++
-    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged:changed,rowsChanged:changed,editingChanged:changed,mutatingChanged:changed,requestStateChanged:changed})
+    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged:changed,rowsChanged:changed,editingChanged:changed,mutatingChanged:changed,requestStateChanged:(table,id,state)=>{
+      changed()
+      if(state===RequestState.Loaded&&table===view.value?.tableName&&id===view.value.viewId)catalogReadError.value=''
+    }})
     if (active && own === generation && session.isCurrent(current)) {sparkProvide(PAGE_RUNTIME, current); catalogHost.value=makeCatalogHost(current,true); catalogToolRuntime.value=current; ready.value = true}
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) loading.value = false}

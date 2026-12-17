@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十三批（04-02-01-03 双企业对象引用，1 批）。** [原查询与跳转](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 a5f652391689eb371eda3149c7da8031fe0d4086。改前包内两例和工单五例失败，显式空行或确认期间失去事件行、宿主行会借当前选择跳转。spark-component 固定动态路径的取行来源并复核。切企、换人原有守卫继续生效。原本无行参数的工具栏仍可用当前行，静态路径不读视图。
+
+改前后 pnpm run typecheck、显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 345 项）通过。pnpm run verify:cross-layer 核 action-confirmation 40/40 和 data-space-source-identity 35/35，pnpm exec vitest run 核 zero-code-events、host-command-result、page-dialog-navigation 共 3 文件 267 项，定版均退出 0。未改分母，未操作实服。待应用和服务方提供正式入口、企业绑定与原资源引用后恢复目标端联验。接续[缺失与释放](plan-tree/04-02-01-runtime-inputs.md#04-02-01-04)。
+
 **2026-12-18 第一千零三十二批（04-02-01-02 场景和视图解析，1 批）。** [必需视图首读](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 de9aaf1ca02e976f3c2366753251a3bbb17f8480。原生宿主提前展示时未在首读后确认视图仍属原次，改前两项真实页面挂载和两项保留条件用例失败。首修后增加伙伴请求悬而未决的反例，确认等待所有请求会延误失效处理。改为独立首读逐次返回时核对，清除过期界面绑定，保留有草稿或待核事项的实例。未修改查询合同与写入渠道。
 
 改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:arch 和 verify:page-thin 通过，后者有既有 JSON 序列化待审提示。pnpm exec vitest run 覆盖 data-space-detached-native-lifecycle、independent-feature-reads、page-model-view-binding、组织主目录和 page-scenario-inputs，定版 6 文件 293 项通过，命令均退出 0。未改分母，未操作实服。接续[双企业对象引用](plan-tree/04-02-01-runtime-inputs.md#04-02-01-03)本地范围，第 411 批正式联验前置不变。

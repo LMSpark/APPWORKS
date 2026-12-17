@@ -115,3 +115,22 @@ it.each([{target:'selected'},{target:''},{target:null},{confirmMessage:true},{da
   'never widens malformed discard settings to the whole inherited view (%j)',props=>{
     expect(()=>nodeToActionDescriptor({type:'r-button',props:{action:'discard-changes',...props}})).toThrow('discard-changes')
   })
+it.each([null,undefined])('does not capture the current row for an explicitly empty navigation scope (%s)',async value=>{
+  const ds=SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
+    columns:[{name:'id',type:'number',isPrimaryKey:true}],views:{default:{rows:[{id:0}]}}}}})
+  try{
+    const view=ds.getView('Ticket','default')!
+    view.setCurrentRow(view.rows[0]!)
+    const service=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))
+    vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+    const capture=vi.spyOn(view,'captureReadRow')
+    const router={push:vi.fn()}
+    const scope={row:view.rows[0]!}
+    Reflect.set(scope,'row',value)
+    await executeActionDescriptor({action:'navigate',path:'/ticket/{id}'},{
+      getDataSet:()=>ds,getDataSource:()=>view,resolveView:()=>view,getRouter:()=>router,getPageService:()=>service,
+    },{scope})
+    expect(capture).not.toHaveBeenCalled()
+    expect(router.push).not.toHaveBeenCalled()
+  }finally{ds.destroy()}
+})

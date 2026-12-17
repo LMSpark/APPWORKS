@@ -770,3 +770,45 @@ it.each(['switch','independent'])('同企业接单人重开同键工单与原分
     expect(http.saveRequests).toHaveLength(1)
   } finally { original.page.dispose() }
 })
+
+it.each(['tenant','actor','null','undefined','removed','cleared','event-removed','current','original'])('核对同键工单的原调用和显式行范围 %s',async mode=>{
+  const http = new TicketHttp()
+  const api = activeApi(http)
+  const first = api.session.get()!
+  enterSecondTenant(api)
+  const open = ticketPageLoader(new Set())
+  const {page,view} = await open(api)
+  try {
+    view.setCurrentRowById('K')
+    const row = view.currentRow!
+    const scope = {row}
+    const eventArgs = mode === 'event-removed' ? [row] : []
+    if (mode === 'null' || mode === 'undefined') Reflect.set(scope,'row',mode === 'null' ? null : undefined)
+    const service = createPageService()
+    vi.mocked(service.showConfirm).mockImplementationOnce(async()=>{
+      if (mode === 'tenant') api.session.save(first)
+      if (mode === 'actor') enterSecondTenant(api,'another')
+      if (mode === 'removed') Reflect.deleteProperty(scope,'row')
+      if (mode === 'cleared') Reflect.set(scope,'row',null)
+      if (mode === 'event-removed') eventArgs.length = 0
+      return true
+    })
+    const router = {push:vi.fn(async (path:string)=>{
+      const target = await open(api,path.slice('/dispatch/'.length))
+      target.page.dispose()
+    })}
+    const action = {action:'navigate',path:'/dispatch/{rowid}',dataViewKey:'SCENE@Orders@detail'} as const
+    await executeActionDescriptor({action:'confirm',message:'打开工单',onConfirm:action},{
+      getDataSet:()=>page.getDataSet(model.scenarioId) ?? null,getDataSource:()=>view,
+      resolveView:binding=>page.resolveView(binding) ?? null,getRouter:()=>router,getPageService:()=>service,
+    },mode === 'current' ? {} : {scope,eventArgs})
+    if (mode === 'current' || mode === 'original') {
+      expect(router.push).toHaveBeenCalledExactlyOnceWith('/dispatch/K')
+      expect(http.queryRequests.map(request=>request.headers?.['tenant-id'])).toEqual(['second','second'])
+    } else {
+      expect(router.push).not.toHaveBeenCalled()
+      expect(http.queryRequests).toHaveLength(1)
+    }
+    expect(http.saveRequests).toHaveLength(0)
+  } finally {page.dispose()}
+})

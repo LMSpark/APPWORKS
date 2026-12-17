@@ -199,15 +199,15 @@ function captureNavigation({desc,ctx,options}: NavigateExecutionInput) {
   const source = () => dataViewKey === undefined ? ctx.getDataSource?.() : ctx.resolveView(dataViewKey)
   const view = source()
   if (!view) throw Error('页面路径缺少来源视图')
-  // 只有无参数调用才允许使用宿主行或当前行。清空选择时显式传入的空值没有跳转目标。
-  const target = () => options.eventArgs?.length
-    ? options.eventArgs[0]
-    : options.scope?.row ?? view.currentRow
+  // 确认期间即使仍指向同一行，也不能改用其他来源补齐已撤回的引用。
+  const origin = navigationRowSource(options)
+  const target = () => origin === 'event' ? options.eventArgs?.[0]
+    : origin === 'scope' ? options.scope?.row : view.currentRow
   const row = target()
   if (!isRowLike(row)) throw Error('页面路径缺少原记录')
   const check = view.captureReadRow(row,fields)
   return () => {
-    if (!matches() || source() !== view || target() !== row) throw Error('页面跳转原目标已失效')
+    if (!matches() || source() !== view || navigationRowSource(options) !== origin || target() !== row) throw Error('页面跳转原目标已失效')
     check()
     return row
   }
@@ -937,4 +937,10 @@ function captureHostResultCheck(result:unknown):()=>void {
   const check = result !== null && typeof result === 'object' && 'assertCurrent' in result
     ? result.assertCurrent : undefined
   return () => {if (typeof check === 'function') Reflect.apply(check,result,[])}
+}
+
+/** 显式空值表示没有目标，只有事件和宿主都未提供行时才使用当前行。 */
+function navigationRowSource(options: ActionExecutionOptions): 'event' | 'scope' | 'current' {
+  if (options.eventArgs?.length) return 'event'
+  return options.scope && Object.hasOwn(options.scope, 'row') ? 'scope' : 'current'
 }

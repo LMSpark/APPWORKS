@@ -20,7 +20,7 @@ import {LowcodePdfInspect} from '@/platform-adapters/resources/semi-structured/p
 import {PDF_INSPECTION_HISTORY_TABLE} from '@/platform-adapters/resources/semi-structured/pdf-inspect/runtime-bindings'
 import {readPdfExecutionRule} from '@/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule'
 import {PDF_INSPECTION_UPLOAD_TABLE} from '@/platform-adapters/resources/semi-structured/pdf-inspect/upload-command'
-import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionExecutionSession, PdfInspectionRecoveryProofError, pendingPdfInspectionRequests, recoverPdfInspectionTask} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'
+import {PDF_INSPECTION_INIT_TABLE, PDF_INSPECTION_RECOVERY_TABLE, PdfInspectionExecutionSession, PdfInspectionRecoveryProofError, pendingPdfInspectionRequests, recoverPdfInspectionTask, pdfInspectionFileEvidence} from '@/platform-adapters/resources/semi-structured/pdf-inspect/init-command'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath, parseApplicationPathScope, resolveExecutionProjectId} from '@/platform-adapters/application-access/application-scope'
 import FeatureRecordDialog from '@/views/features/shared/record/feature-record-dialog.vue'
 import type {FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
@@ -90,6 +90,7 @@ const recoveryRequest = computed(() => route.query['pdfInspectionRequestId'])
 const historyAvailable = ref(false), historyOpen = ref(false), historyLoading = ref(false), historyError = ref('')
 const resultOpen = ref(false), resultLoading = ref(false), resultReady = ref(false), resultError = ref('')
 const recovering = ref(false)
+const fileEvidence=ref('')
 let resultGeneration = 0
 const executionAvailable = ref(false), preparationOpen = ref(false), preparing = ref(false)
 const preparationReady = ref(false), preparationError = ref('')
@@ -236,6 +237,8 @@ async function readHistoryResult(row: DataRow): Promise<void> {
       throw Error('服务返回的原任务与历史记录不一致')
     }
     const assertRow = result.captureReadRow(original, ['inspectJobId','requestId','configId','status','total','finished','files'])
+    if(!result.dataSet)throw Error('原核验结果已失效')
+    fileEvidence.value=pdfInspectionFileEvidence(result.dataSet,{...original,configId:row['configId']})
     result.setCurrentRowById(inspectJobId)
     assertDisplayed = () => {
       assertHistory(); assertOriginal(); assertResult(); assertRow()
@@ -263,6 +266,7 @@ async function recoverOriginal(): Promise<void> {
       assertCurrent:()=>{if(!active||own!==resultGeneration||recoveryRequest.value!==requestId)throw new Error('PDF 恢复目标已变化')}})
     if (!active || own !== resultGeneration) return
     recovered.assertCurrent()
+    fileEvidence.value=recovered.fileEvidence
     assertDisplayed = recovered.assertCurrent
     resultReady.value = true
     if (recovered.journal.state === 'failed') {
@@ -324,7 +328,7 @@ function makeCatalogHost(runtime:PageRuntime){
        dispatched:execution.value?.dispatched===true,hasRequest:!!execution.value?.requestId,submitLabel:execution.value?.submitLabel}},
       history:()=>({open:ready.value&&historyOpen.value,error:historyError.value,key:historyKey.value}),
       result:()=>({open:resultOpen.value,recovering:recovering.value,loading:resultLoading.value,ready:resultReady.value,
-        error:resultError.value,key:recovering.value?recoveryKey.value:resultKey.value}),
+        error:resultError.value,fileEvidence:resultReady.value?fileEvidence.value:undefined,key:recovering.value?recoveryKey.value:resultKey.value}),
     }
     if(command==='pdf.catalog.openResult'){
       const row=runtime.resolveView(historyKey.value)?.rows.find(item=>toRaw(item)===toRaw(input))

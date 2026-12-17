@@ -4,10 +4,11 @@
  * 边界：不上传、不查询配置、不保留第二草稿；恢复不重新要求原规则仍启用。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
 class Unconfirmed extends Error{}
-type Prepared=Readonly<{input:PdfInspectionInitInput;assertReady:()=>void;verifyFiles:()=>Promise<void>}>
+type Prepared=Readonly<{input:PdfInspectionInitInput;hasArchive:boolean;assertReady:()=>void;verifyFiles:()=>Promise<void>}>
 type Intent={prepared:Prepared;pointer:PdfInspectionRecoveryPointer;mayHaveDispatched:boolean;receipt?:DataRow}
 type Binding={guard:()=>void;intents:Map<string,Intent>}
 /** prepare只同步核原配置/上传ACK；恢复定位由原命令适配捕获，不改活实例路由。 */
@@ -37,7 +38,7 @@ export class PdfInspectionInitResource{
     guard();const prepared=this.input.prepare(view,row),key=row['requestId']
     if(typeof key!=='string'||key!==prepared.input.requestId||intents.has(key)||row['configId']!==prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 缺少唯一原请求')
     prepared.assertReady()
-    const captured={input:structuredClone(prepared.input),assertReady:prepared.assertReady,verifyFiles:prepared.verifyFiles}
+    const captured={hasArchive:prepared.hasArchive,input:structuredClone(prepared.input),assertReady:prepared.assertReady,verifyFiles:prepared.verifyFiles}
     // begin写后读失败仍返回同一捕获，原生pending行必须接纳；submit只读核验屏障。
     const pointer=this.input.recovery.begin(key)
     intents.set(key,{prepared:captured,pointer,mayHaveDispatched:false})
@@ -55,10 +56,29 @@ export class PdfInspectionInitResource{
    verify:async row=>{
     const captured=intent(row)
     // 恢复返回的是处理进度，不能用展开后的总数补写初始化接纳数。
-    try{const recovered=await this.input.api.recover(captured.prepared.input.requestId);guard();if(recovered.requestId!==captured.prepared.input.requestId||(recovered.configId!==undefined&&recovered.configId!==captured.prepared.input.configId))throw Error('原请求回执不匹配');return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})}catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
+    try{
+     const recovered=await this.input.api.recover(captured.prepared.input.requestId)
+     guard()
+     assertOriginalFiles(captured,recovered)
+     return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})
+    }catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
    },
    isUnconfirmed:error=>error instanceof Unconfirmed,
   }
+ }
+ /** 只使用当前实例捕获的命令核对文件，不从持久定位或展示路径重建清单。 */
+ fileEvidence(view:DataView,row:Readonly<DataRow>):string{
+  const binding=this.bindings.get(view)
+  if(!binding)throw Error('原任务视图未绑定')
+  binding.guard()
+  const requestId=row['requestId']
+  if(typeof requestId!=='string')throw Error('缺少原请求编号')
+  const captured=binding.intents.get(requestId)
+  if(captured)return assertOriginalFiles(captured,row)
+  for(const other of binding.intents.values()){
+   if(other.receipt?.['inspectJobId']===row['inspectJobId'])throw Error('任务编号与原请求不符')
+  }
+  return '本次未保留原上传清单，仅展示服务返回的任务明细。'
  }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
  settleConfirmed(view:DataView,requestId:string):string{
@@ -79,4 +99,20 @@ export class PdfInspectionInitResource{
    ||view.getEditingPatch(requestId)!==undefined||view.rows.some(row=>view.getPkKey(row)===requestId))throw Error('PDF_INSPECTION_CANCEL: 原请求未取消或已可能派发')
   this.input.recovery.settle(captured.pointer);binding?.intents.delete(requestId)
  }
+}
+
+/** 普通 PDF 按文件键核对，完成时要求集合相等。ZIP 展开关系待服务方提供。 */
+function assertOriginalFiles(captured:Intent,row:Readonly<DataRow>):string{
+ const {input,hasArchive}=captured.prepared
+ if(!captured.mayHaveDispatched||row['requestId']!==input.requestId||
+   (row['configId']!==null&&row['configId']!==undefined&&row['configId']!==input.configId)||
+   (captured.receipt&&row['inspectJobId']!==captured.receipt['inspectJobId']))throw Error('任务与原请求回执不匹配')
+ if(hasArchive)return '本批含 ZIP，尚未核对展开成员与原上传清单的对应关系。'
+ const files=row['files'],remaining=new Set(input.files.map(file=>file.fileId))
+ if(!Array.isArray(files))throw Error('任务缺少文件明细')
+ for(const file of files){
+  if(!isRecord(file)||typeof file['fileId']!=='string'||!remaining.delete(file['fileId']))throw Error('文件明细重复或不属于原上传清单')
+ }
+ if(row['status']==='COMPLETED'&&remaining.size)throw Error('已完成任务缺少原上传文件明细')
+ return `按原上传清单已核对 ${files.length} 项文件编号，剩余 ${remaining.size} 项。`
 }

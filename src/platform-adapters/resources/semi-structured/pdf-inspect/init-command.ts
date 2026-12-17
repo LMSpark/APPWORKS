@@ -181,6 +181,7 @@ type InitInput = Readonly<{configId: string; uploadIds: readonly string[]; asser
 /** 初始化适配与当前命令视图，只暂存一次原输入许可。 */
 type Binding = {view: DataView; resource: PdfInspectionInitResource; openJournal: (resolveUrl: InitInput['resolveRecoveryUrl']) => PdfInspectionRecoveryJournal; pending?: InitInput; activeId?: string; staging: boolean}
 export type PdfInspectionRecoveryResult = Readonly<{
+  fileEvidence:string
   requestId: string
   inspectJobId: string
   assertCurrent: () => void
@@ -192,6 +193,7 @@ export class PdfInspectionRecoveryProofError extends Error {
   }
 }
 type RecoveryProof = Readonly<{
+  fileEvidence:string
   binding: Binding
   requestId: string
   inspectJobId: string
@@ -257,7 +259,7 @@ function bindInit(view: DataView, input: Options) {
         }
         await pending.verifyRule()
       }
-      return {input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
+      return {hasArchive:uploads.some(upload=>upload.archive),input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
     },
   })
   const binding: Binding = {resource, view, openJournal, staging: false}
@@ -344,7 +346,7 @@ async function provePdfInspectionRecovery(input:RecoverPdfInspectionInput):Promi
     }
     view.setCurrentRowById(inspectJobId)
     assertCurrent()
-    return {binding, requestId, inspectJobId, assertCurrent}
+    return {binding, requestId, inspectJobId, assertCurrent, fileEvidence:binding.resource.fileEvidence(binding.view,row)}
   } catch (cause) {
     if (cause instanceof PdfInspectionRecoveryProofError) throw cause
     input.assertCurrent()
@@ -380,6 +382,13 @@ export async function recoverPdfInspectionTask(
   return {
     requestId: proof.requestId,
     inspectJobId: proof.inspectJobId,
-    journal, assertCurrent:proof.assertCurrent,
+    journal, assertCurrent:proof.assertCurrent, fileEvidence:proof.fileEvidence,
   }
+}
+
+/** 仅在读取原历史行和结果行后核对本实例的任务与文件身份。 */
+export function pdfInspectionFileEvidence(dataSet:DataSet, row:Readonly<Record<string,unknown>>):string{
+  const binding=bindings.get(dataSet)
+  if(!binding)throw Error('原任务命令视图未绑定')
+  return binding.resource.fileEvidence(binding.view,row)
 }

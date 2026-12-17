@@ -10,7 +10,7 @@ async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
  const ds=DataSet.fromJson({scenarioId:'PDF',tables:{InspectionInit:{resourceType:'command',resourceId:PdfInspectionInitResource.resourceId,
   columns:[{name:'requestId',type:'string',isPrimaryKey:true},{name:'configId',type:'string'},{name:'files',type:'array'},{name:'inspectJobId',type:'string'},{name:'status',type:'string'},{name:'fileCount',type:'number'}],views:{default:{commitMode:'staged',autoLoad:false}}}}});sets.push(ds)
  const view=ds.getView('InspectionInit')!,state={ready:true},files=[{fileId:'F',appType:'filedata',filePath:'exact/ack.pdf'}]
- const api={init:vi.fn(async(_input:PdfInspectionInitInput)=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',status:'PENDING',fileCount:1})),recover:vi.fn(async()=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',requestId:'REQ',status:'COMPLETED',progress:{total:1,finished:1},files:[]}))}
+ const api={init:vi.fn(async(_input:PdfInspectionInitInput)=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',status:'PENDING',fileCount:1})),recover:vi.fn(async()=>({protocolVersion:'2.0' as const,inspectJobId:'JOB',requestId:'REQ',status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'F'}]}))}
  const stored=new Map<string,string>(),storageState={failRead:false,failRemoveRead:false,writes:0}
  const storage={get length(){return stored.size},key:(index:number)=>[...stored.keys()][index]??null,
   getItem:(key:string)=>{if(storageState.failRead)throw Error('pointer read unavailable');return stored.get(key)??null},
@@ -19,7 +19,7 @@ async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
  const recovery=new PdfInspectionRecoveryJournal({storage,owner:{enterpriseId:'TENANT',enterpriseShortName:'tenant',actorId:'ACTOR',applicationId:'APP',scenarioId:'PDF'},resolveUrl:requestId=>`/pdf?pdfInspectionRequestId=${requestId}`})
  const resource=new PdfInspectionInitResource({api,recovery,assertCurrent:()=>{},prepare:(_view,row)=>{
   if(typeof row['requestId']!=='string')throw Error('missing requestId')
-  return{input:{requestId:row['requestId'],configId:'RULE',files},verifyFiles:async()=>{},assertReady:()=>{if(!state.ready)throw Error('rule no longer ready')}}
+  return{hasArchive:false,input:{requestId:row['requestId'],configId:'RULE',files},verifyFiles:async()=>{},assertReady:()=>{if(!state.ready)throw Error('rule no longer ready')}}
  }})
  bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh();await view.addRow({requestId:'REQ',configId:'RULE',files})
  return{ds,view,state,api,resource,recovery,storageState,stored,save:()=>ds.saveChanges({views:[{tableName:'InspectionInit',viewId:'default',ids:['REQ']}]})}

@@ -61,6 +61,12 @@ beforeEach(() => {
   state.catalogRuntime = new DataSpaceRuntimeApi({http:state.http,readScope:()=>({token:'scope',headers:{}})})
 })
 afterEach(() => wrappers.splice(0).forEach(wrapper => wrapper.unmount()))
+function useRealTable(){
+  const stubs={...config.global.stubs}
+  delete stubs['el-table']
+  delete stubs['el-table-column']
+  config.global.stubs=stubs
+}
 function pdfEditorRoute() {
   const pool = new SystemPageIdentityPool()
   const getInstance = (route: ReturnType<typeof useRoute>) => pool.get(route, {
@@ -161,8 +167,10 @@ describe('formal PDF rule editor', () => {
   })
   it.each(['accepted','retry','cold','rejected','between-files','middle-unknown','middle-no-ack','middle-failed','changed-before-upload','changed-before-init','disabled-before-init'] as const)('selects without writes and dispatches only once (%s)', async mode => {
     const multiple=mode==='between-files'||mode==='middle-unknown'||mode==='middle-no-ack'||mode==='middle-failed'
+    if(mode==='middle-unknown'||mode==='middle-failed')useRealTable()
     const lostReply = mode === 'retry' || mode === 'cold'
     const backend = new class extends ApiBackend {
+      reportIds:string[]=[]
       initCalls: RequestConfig[] = []
       recoverCalls: RequestConfig[] = []
       protected override async executeRequest(request: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -170,6 +178,11 @@ describe('formal PDF rule editor', () => {
         if (request.url === '/api/File/inspect/limits') {
           result = {protocolVersion:'2.0',maxFiles:4,maxFileBytes:1024,maxTotalFileBytes:4096,maxTotalSourceBytes:8192,
             maxZipBytes:4096,maxZipEntries:16,maxPages:32,maxTextCharsPerPage:512,maxRenderedPixels:4096}
+        } else if (multiple && request.url === '/api/File/inspect/history') {
+          result={page:1,pageSize:20,total:1,items:[{inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),configId:'P1',status:'COMPLETED'}]}
+        } else if (multiple && request.url === '/api/File/inspect/result') {
+          result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(this.initCalls[0]?.data),'requestId'),
+            status:'COMPLETED',progress:{total:3,finished:3},files:this.reportIds.map(fileId=>({fileId}))}
         } else if (request.url === '/api/File/inspect/init') {
           this.initCalls.push(request)
           if (lostReply) throw Error('reply lost')
@@ -259,6 +272,22 @@ describe('formal PDF rule editor', () => {
         expect(sent()).toEqual(mode==='middle-unknown'?['one.pdf','two.pdf','three.pdf']:['one.pdf','two.pdf','two.pdf','three.pdf'])
         expect(backend.initCalls).toHaveLength(1)
         expect(backend.initCalls[0]?.data).toMatchObject({files:files.map(file=>({filePath:`/tenant/filedata/${file.name}`}))})
+        const dataSet=await load.mock.results[0]!.value
+        const original=dataSet.getView('PdfInspectionUpload')!.rows.map((row:Readonly<Record<string,unknown>>)=>String(row['uploadId']))
+        await f.click('核验历史')
+        expect(dataSet.getView('PdfInspectionHistory')?.rows,f.wrapper.text()).toHaveLength(1)
+        const table=f.wrapper.findAllComponents(RendererTable).find(item=>item.props('dataViewKey')?.includes('@PdfInspectionHistory@'))!
+        await vi.waitFor(()=>expect(table.find('.el-table__body .el-table__row').exists(),f.wrapper.text()).toBe(true))
+        const target=table.get('.el-table__body .el-table__row')
+        backend.reportIds=[...original.slice(1),'FOREIGN']
+        await target.trigger('click')
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('不属于原上传清单'))
+        expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+        backend.reportIds=original.reverse()
+        await target.trigger('click')
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('已核对 3 项文件编号'))
+        expect(f.wrapper.text()).toContain('文件与规则核验明细')
+        expect(backend.initCalls).toHaveLength(1)
         return
       }
       if(mode==='changed-before-upload'||mode==='changed-before-init'||mode==='disabled-before-init'){
@@ -383,12 +412,7 @@ describe('formal PDF rule editor', () => {
     expect(state.http.saves).toHaveLength(0)
   })
   it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection', 'stale-click', 'copy-click', 'table-click'])('checks history request identity before rendering the original task (%s)', async mode => {
-    if (mode === 'table-click') {
-      const stubs = {...config.global.stubs}
-      delete stubs['el-table']
-      delete stubs['el-table-column']
-      config.global.stubs = stubs
-    }
+    if(mode==='table-click')useRealTable()
     const requestId = mode === 'OTHER' ? 'OTHER' : 'REQ'
     const files = [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
     const backend = new class extends ApiBackend {
@@ -457,6 +481,7 @@ describe('formal PDF rule editor', () => {
       expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
     } else if (mode === 'REQ' || mode === 'table-click') {
       const field = f.wrapper.getComponent(FieldJson)
+      expect(f.wrapper.text()).toContain('本次未保留原上传清单')
       expect(field.props('field')).toBe('files')
       const editor = field.getComponent(SparkJsonEditor)
       expect(editor.props('readOnly')).toBe(true)

@@ -425,3 +425,47 @@ it('reads limits from the service without sending a task identity',async()=>{
   expect(view.rows).toMatchObject([{id:'limits',...limits}])
  }finally{dataSet.destroy()}
 })
+
+it.each(['foreign','missing','partial','archive'] as const)('checks file evidence against the original request for %s',async mode=>{
+ let requestId='',ids:readonly string[]=[],correct=false,job='JOB'
+ const http=new class extends HttpClientBase{
+  starts=0
+  protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
+   if(config.url.endsWith('/init')){this.starts++;throw Error('reply lost')}
+   expect(config.url).toBe('/api/File/inspect/recover')
+   expect(config.data).toEqual({requestId})
+   const keys=correct?[...ids].reverse():mode==='foreign'?['OTHER',ids[1]]:mode==='archive'?['ENTRY']:[ids[0]]
+   const files=keys.map(fileId=>({fileId}))
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:job,requestId,configId:'RULE',
+    status:mode==='partial'?'RUNNING':'COMPLETED',progress:{total:mode==='partial'?2:files.length,finished:files.length},files}},status:200,statusText:'OK',headers:{}}
+  }
+ }()
+ const upload=vi.spyOn(LowcodeDesignFileUpload.prototype,'uploadBinaryVersion').mockImplementation(async({file})=>({
+  templatePath:`/tenant/filedata/${file.name}`,locator:{appType:'filedata',customPath:'',fileName:file.name},
+ }))
+ const verify=vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
+ const dataSet=assemble(undefined,http),resolveUrl=(id:string)=>`/pdf?pdfInspectionRequestId=${id}`
+ const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64,maxZipBytes:32},
+  assertReady:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:resolveUrl})
+ try{
+  await dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!.refresh()
+  await dataSet.getView(PDF_INSPECTION_INIT_TABLE)!.refresh()
+  await session.stageAll(mode==='archive'?[new File(['1'],'one.ZIP')]:[new File(['1'],'one.pdf'),new File(['2'],'two.pdf')])
+  ids=session.uploadIds
+  await expect(session.submit()).rejects.toThrow()
+  requestId=session.requestId!
+  const read=()=>recoverPdfInspectionTask({dataSet,requestId,resolveUrl,assertCurrent:()=>{}})
+  if(mode==='foreign'||mode==='missing'){
+   await expect(session.submit()).rejects.toThrow('原请求仍未核定')
+   await expect(read()).rejects.toMatchObject({reason:'unavailable'})
+   expect(Object.values(window.localStorage).some(value=>value.includes(requestId))).toBe(true)
+   correct=true
+  }
+  expect(await session.submit()).toBe(requestId)
+  expect((await read()).fileEvidence).toContain(mode==='archive'?'ZIP':mode==='partial'?'已核对 1 项':'已核对 2 项')
+  job='OTHER'
+  await expect(read()).rejects.toMatchObject({reason:'unavailable'})
+  expect(http.starts).toBe(1)
+  expect(upload).toHaveBeenCalledTimes(ids.length)
+ }finally{upload.mockRestore();verify.mockRestore();dataSet.destroy()}
+})

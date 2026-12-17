@@ -23,7 +23,7 @@ function bindHistoryTable() { return {dataViewKey:catalog?.history().key} }
 function bindResult() {
   const result = catalog?.result()
   return {visible:result?.open === true,title:result?.recovering ? '恢复原核验请求' : '原任务结果',
-    status:result?.loading ? '正在读取原任务…' : '',error:result?.error || ''}
+    status:result?.loading ? '正在读取原任务…' : result?.fileEvidence || '',error:result?.error || ''}
 }
 
 function bindRecover() {

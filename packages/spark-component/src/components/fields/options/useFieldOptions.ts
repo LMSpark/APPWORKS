@@ -147,13 +147,13 @@ export function useFieldOptions(props: FieldOptionProps, binding = useActiveFiel
   const refreshOptions = () => {optionRevision.value++}
   const invalidateOptions = () => {optionIntentRevision.value++;refreshOptions()}
   const refreshPointer = () => {if(resolvedOptionDataMember.value===DataMember.Rows)refreshOptions();else invalidateOptions()}
-  watch([() => props.optionValueTrim, () => props.optionNumericText, () => props.optionValueField, () => props.optionChildrenField],
-    ([active, numeric], [previous, previousNumeric]) => {if (active || previous || numeric || previousNumeric) invalidateOptions()}, {flush: 'sync'})
-  watch([() => Array.isArray(props.optionLabelFields) ? props.optionLabelFields.join('\u0000') : props.optionLabelFields,
-    () => props.optionLabelJoiner], invalidateOptions, {flush: 'sync'})
-  // Pre-flush lets the parent unmount stale fields before a removed option view is resolved.
-  watch(() => props.optionValueTrim ? optionDataView.value : undefined,
-    (view, previous) => {if (view !== previous) invalidateOptions()})
+  // 来源或取值规则切走再切回，也不能让原操作写入。同步阶段只读声明，避免提前解析已移除的视图。
+  watch([resolvedOptionDataViewKey, resolvedOptionDataMember, () => props.optionDataField,
+    () => props.optionValueTrim, () => props.optionNumericText, () => props.optionValueField,
+    () => props.optionChildrenField, () => props.optionDisabledField, () => props.optionLabelField,
+    () => JSON.stringify(props.optionLabelFields), () => props.optionLabelJoiner], invalidateOptions, {flush: 'sync'})
+  // 父组件卸载旧字段后再核对同键视图实例的替换。
+  watch(optionDataView, invalidateOptions)
   useDataViewEventBridge({resolvedView: optionDataView, onRowsChanged: invalidateOptions, onCleared: invalidateOptions,
     onRequestStateChanged: invalidateOptions, onConfigChanged: invalidateOptions,
     onCurrentRowChanged: refreshPointer, onSelectedRowsChanged: refreshPointer, onEditingChanged: refreshOptions})

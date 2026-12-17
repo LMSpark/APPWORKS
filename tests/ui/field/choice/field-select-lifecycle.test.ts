@@ -35,7 +35,7 @@ async function fixture(value: string | number = 'first', selection = false, inhe
   const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false)
   const selectionKey = ref('S@Choices@default'), optionKey = ref('S@Choices@default')
   const formKey=ref(inherited?'S@Choices@default':'S@Inputs@default')
-  const allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false)
+  const allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false), optionValueField = ref<string>()
   const onChange = ref<((...args: unknown[]) => unknown) | undefined>()
   view.setCurrentRowById('a')
   const stubs = {...originalStubs}
@@ -47,12 +47,12 @@ async function fixture(value: string | number = 'first', selection = false, inhe
     return () => h(RendererForm, {dataViewKey: formKey.value, children: [{type: 'r-select', props: {
       ...(selection ? {...(inherited?{}:{dataViewKey: selectionKey.value}), dataMember: 'value'} : {field: 'choice'}),
       ...(staticOptions.value?{options:staticOptions.value}:{optionDataViewKey:optionKey.value}), optionDisabledField:'disabled', filterable: filterable.value, allowCreate:allowCreate.value, readonly: readonly.value,
-      ...(optionValueTrim.value ? {optionValueTrim: true, optionValueField: 'id'} : {}),
+      ...(optionValueTrim.value ? {optionValueTrim: true, optionValueField: 'id'} : {optionValueField: optionValueField.value}),
       onChange: onChange.value,
     }}]})
   }}), {global: {stubs: {transition: false}, plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper); await flushPromises()
-  return {wrapper, view, choices, peer, readonly, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim}
+  return {wrapper, view, choices, peer, readonly, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim,optionValueField}
 }
 
 describe('FieldSelect native option lifecycle', () => {
@@ -377,4 +377,49 @@ it.each(['missing', 'disabled', 'unmatched'])('rejects %s record selection befor
   expect(changed).not.toHaveBeenCalled()
   expect(f.choices.getSelectedValues()).toEqual([])
   expect(f.peer.getView('Choices')!.getSelectedValues()).toEqual([])
+})
+
+it.each([false, true])('retires only the rebound page choice after an option source round trip, record mode %s', async selection => {
+  const first = await fixture('first', selection), second = await fixture('first', selection)
+  const original = first.choices.currentRow
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const started = vi.fn(() => pending)
+  first.onChange.value = second.onChange.value = started
+  await flushPromises()
+  for (const page of [first, second]) page.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'second')
+  await flushPromises()
+  expect(started).toHaveBeenCalledTimes(2)
+  first.optionKey.value = 'PEER@Choices@default'
+  await flushPromises()
+  first.optionKey.value = 'S@Choices@default'
+  await flushPromises()
+  release()
+  await flushPromises()
+  expect(first.view.hasEditingChanges()).toBe(false)
+  expect(first.choices.getSelectedValues()).toEqual([])
+  expect(first.choices.currentRow).toBe(original)
+  expect(first.peer.getView('Choices')!.getSelectedValues()).toEqual([])
+  expect(second.choices.getSelectedValues()).toEqual(selection ? ['second'] : [])
+  expect(second.view.getEditingPatch('a')).toEqual(selection ? undefined : {choice: 'second'})
+  first.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'second')
+  await flushPromises()
+  expect(first.choices.getSelectedValues()).toEqual(selection ? ['second'] : [])
+  expect(first.view.getEditingPatch('a')).toEqual(selection ? undefined : {choice: 'second'})
+})
+
+it('rejects the original field choice when the option value mapping changes back', async () => {
+  const page = await fixture()
+  let release!: () => void
+  page.onChange.value = () => new Promise<void>(resolve => {release = resolve})
+  await flushPromises()
+  page.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'second')
+  await flushPromises()
+  page.optionValueField.value = 'title'
+  await flushPromises()
+  page.optionValueField.value = undefined
+  await flushPromises()
+  release()
+  await flushPromises()
+  expect(page.view.hasEditingChanges()).toBe(false)
 })

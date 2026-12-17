@@ -395,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -411,6 +411,7 @@ describe('flow run page mount', () => {
     const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'].map(name => ({name}))]})
     const {waiting, rows: waitingRows} = handlingFixture(ds, 'WF-1', 'FM-1')
     if (outcome === 'waiting-missing') waitingRows.splice(0)
+    let failReadback = false
     const step = {rowid: 'S1', WFOBJID: 'WF-1', description: '原步骤标题', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'S0'}
     if (['append-hidden-title', 'append-masked-title', 'append-hidden-parent'].includes(outcome)) {
       const readAccess = (field: string) => {
@@ -427,7 +428,10 @@ describe('flow run page mount', () => {
         addActionState: () => 'hidden', editActionState: () => 'hidden', deleteActionState: () => 'hidden',
         createChildActionState: () => 'hidden', viewActionState: () => 'enabled',
       })}, {resource: {resourceType: 'service-query', resourceId: 'steps'}})
-    } else bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => [step]})
+    } else bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => {
+      if (failReadback && outcome === 'readback-failure') throw Error('步骤查询失败')
+      return failReadback && outcome !== 'readback-business' ? [{...step, rowid:'S2'}] : [step]
+    }})
     if (outcome === 'append-input') {
       const list = steps.dataTable?.addView('appendParticipants')
       if (!list) throw Error('加签列表未装配')
@@ -471,6 +475,59 @@ describe('flow run page mount', () => {
     const wrapper = mount(withTestPageService(mobile ? mobileInstance().view : Host), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
     try {
       await flushPromises()
+      const setBusinessKey = (key: string) => {
+        for (const id of [FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID]) {
+          const row = fixturePageRuntime?.getDataSet(id)?.getView('WFOBJ_FLOW')?.rows[0]
+          if (!row) throw Error('流程原实例未装配')
+          row['BusTblObjID'] = key
+        }
+      }
+      const verifyReadback = async () => {
+        const label = outcome.startsWith('revoke-') ? '撤回已确认' : '审批提交已确认'
+        await vi.waitFor(() => expect(wrapper.text()).toContain(label))
+        expect(wrapper.text()).toContain('原步骤回读失败')
+        expect(wrapper.text()).toContain(outcome === 'readback-business' ? '业务行或步骤已变化' : outcome === 'readback-failure' ? '步骤查询失败' : '指定办理步骤')
+        expect(command.hasUnconfirmedSave).toBe(false)
+        expect(dispatch).toHaveBeenCalledOnce()
+        const callbackCount = callbacks.end.mock.calls.length
+        if (outcome === 'readback-switch') {
+          routeState.query.stepid = 'S2'
+          await flushPromises()
+          expect(wrapper.text()).not.toContain(label)
+          expect(wrapper.text()).not.toContain('原步骤回读失败')
+        } else {
+          const retry = async () => {
+            wrapper.findComponent({name:'RendererSection'}).vm.$emit('retry')
+            await flushPromises()
+          }
+          await retry()
+          expect(wrapper.text()).toContain('原步骤回读失败')
+          failReadback = false
+          if (outcome === 'readback-business') setBusinessKey('BUS-1')
+          await retry()
+          expect(wrapper.text()).toContain(label)
+          expect(wrapper.text()).toContain('已回读原步骤')
+          expect(wrapper.text()).not.toContain('原步骤回读失败')
+          expect(steps.rows.map(row => row['rowid'])).toEqual(['S1'])
+          expect(reloadRuntime).not.toHaveBeenCalled()
+          if (outcome === 'readback') {
+            const previous = fixturePageRuntime
+            originalOptionsView = undefined
+            const reopened = mount(withTestPageService(Host), {global:{plugins:[ElementPlus, Spark.createPlugin()]}})
+            try {
+              await flushPromises()
+              const fresh = fixturePageRuntime?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
+              expect(fixturePageRuntime).not.toBe(previous)
+              expect(fresh).not.toBe(ds)
+              expect(fresh?.getView(model)?.rows).toMatchObject([{rowid:'S1', WFOBJID:'WF-1'}])
+              expect(reopened.text()).not.toContain(label)
+              expect(reopened.text()).not.toContain('原步骤回读失败')
+            } finally {reopened.unmount()}
+          }
+        }
+        expect(callbacks.end).toHaveBeenCalledTimes(callbackCount)
+        expect(dispatch).toHaveBeenCalledOnce()
+      }
       if (outcome.startsWith('revoke-')) {
         const revoke = wrapper.findAll('button').find(item => item.text() === '撤回')
         if (!revoke) throw Error('撤回入口缺失')
@@ -491,6 +548,7 @@ describe('flow run page mount', () => {
           }
           attempt(true)
           sent(row)
+          if (outcome === 'revoke-readback') failReadback = true
           if (outcome === 'revoke-late') routeState.reloadBlocked = true
           if (outcome === 'revoke-unknown') throw Error('lost receipt')
         })
@@ -503,6 +561,7 @@ describe('flow run page mount', () => {
         } else {
           expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({action:'revoke', flowObjectId:'WF-1', stepId:'S1'}))
           expect(command.hasUnconfirmedSave).toBe(outcome === 'revoke-unknown')
+          if (outcome === 'revoke-readback') await verifyReadback()
           if (outcome === 'revoke-late') expect(wrapper.text()).toContain('撤回已确认')
           if (outcome === 'revoke-unknown') {
             expect(wrapper.text()).toContain('审批结果未知')
@@ -804,12 +863,17 @@ describe('flow run page mount', () => {
         expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
         expect(wrapper.text()).toContain('business validation failed')
       }
+      if (outcome.startsWith('readback')) dispatch.mockImplementationOnce(async () => {
+        failReadback = true
+        if (outcome === 'readback-business') setBusinessKey('BUS-2')
+      })
       callbacks.end.mockResolvedValue(true)
       await vi.waitFor(() => expect(submit()?.attributes('disabled')).toBeUndefined())
       await submit().trigger('click')
       await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
       expect(dispatch).toHaveBeenCalledTimes(1)
       expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({idea: '同意', notifyType: '0', nextNode: [{NodeId: 'NEXT-1', ExecUserList: outcome === 'directory' ? ['U2:李四'] : []}]}), expect.any(Function))
+      if (outcome.startsWith('readback')) {await verifyReadback(); return}
       if (outcome === 'unknown') {
         expect(command.hasUnconfirmedSave).toBe(true)
         expect(runtimeOptions.mock.lastCall?.[0].preserveRuntime()).toBe(true)

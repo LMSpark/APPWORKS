@@ -74,6 +74,7 @@ const {
   prepared,
   pageLoading,
   pageError,
+  readbackStatus,
   handleOpen,
   handleLoading,
   handleError,
@@ -201,7 +202,7 @@ function captureRoute() {
 }
 const shellLoading = computed(() => runtimeLoading.value || pageLoading.value)
 const shellStatus = computed(() => shellLoading.value ? '正在加载办理页…'
-  : reloadBlocked.value ? '当前仍显示原办理记录，请先处理原操作后重试。' : '')
+  : reloadBlocked.value ? '当前仍显示原办理记录，请先处理原操作后重试。' : readbackStatus.value)
 const shellError = computed(() => runtimeError.value || pageError.value)
 
 function retryShell(): void {

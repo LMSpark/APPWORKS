@@ -189,12 +189,24 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     }
   }
 
+  const readbackStatus = ref('')
+  // 只保留本实例已确认动作的原键，重试不创建命令，也不把新实例当作原次回读。
+  let pendingReadback: Readonly<{runtime: PageRuntime; objectId: string; modelId: string; stepId: string; businessKey: string; label: string}> | undefined
+
+  async function readConfirmedStep(runtime: PageRuntime, source: FlowRunPreparedPage, label: string): Promise<void> {
+    if (navigationBlocked() || getRuntime() !== runtime || prepared.value !== source) throw Error(`${label}，原办理目标已变化，请核对原步骤，勿重复操作`)
+    pendingReadback = {runtime, objectId: source.flowObjectId, modelId: source.flowModelId, stepId: source.stepId, businessKey: source.busRowId, label}
+    await loadPage()
+  }
+
   async function loadPage(): Promise<void> {
     if (navigationBlocked()) return
     if (hasPendingApproval() || hasPendingAppendInput()) {handleError.value = '原审批命令尚有待提交或待核验状态，请先处理原命令'; return}
     if (approvalWorkspace.value?.dirty) {handleError.value = '请先确认或取消原办理参数'; return}
     if (approvalWorkspace.value?.active) approvalWorkspace.value.close()
     const own = ++generation
+    readbackStatus.value = ''
+    let receipt = pendingReadback
     handleOpen.value = false
     appendOpen.value = false
     appendContext.value = null
@@ -209,6 +221,11 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const runtime = getRuntime()
       if (!runtime) throw new Error('办理页场景尚未就绪')
       const query = routeQuery()
+      if (receipt && (receipt.runtime !== runtime || receipt.objectId !== query.wfid ||
+        receipt.modelId !== query.flowid || receipt.stepId !== query.stepid)) {
+        pendingReadback = undefined
+        receipt = undefined
+      }
       const result = await prepareFlowRunPage({
         runtime,
         wfid: query.wfid,
@@ -218,10 +235,19 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         assertCurrent: () => assertGeneration(own),
       })
       if (own !== generation) return
+      if (receipt) {
+        result.assertStepCurrent()
+        if (result.flowObjectId !== receipt.objectId || result.flowModelId !== receipt.modelId ||
+          result.busRowId !== receipt.businessKey || result.stepId !== receipt.stepId) throw Error('原流程、业务行或步骤已变化')
+        readbackStatus.value = `${receipt.label}，已回读原步骤。后继办理结果请在工作台核对。`
+        pendingReadback = undefined
+      }
       prepared.value = result
       activeFormId.value = prepared.value.formTabs[0]?.tabKey ?? ''
     } catch (error) {
-      if (own === generation) pageError.value = error instanceof Error ? error.message : '加载办理页失败'
+      if (own !== generation) return
+      const message = error instanceof Error ? error.message : '加载办理页失败'
+      pageError.value = receipt ? `${receipt.label}，原步骤回读失败。重试只重新查询，请勿重复操作。${message}` : message
     } finally {
       if (own === generation) pageLoading.value = false
     }
@@ -231,6 +257,10 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     if (handleLoading.value) return
     if (hasPendingApproval() || hasPendingAppendInput()) {handleError.value = '原审批命令尚有待提交或待核验状态，不能重建运行实例'; return}
     if (approvalWorkspace.value?.dirty) {handleError.value = '请先确认或取消原办理参数，不能重建运行实例'; return}
+    if (pendingReadback && !navigationBlocked()) {
+      if (!pageLoading.value) await loadPage()
+      return
+    }
     await reload()
     await loadPage()
   }
@@ -305,10 +335,12 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     const own = generation
     handleLoading.value = true
     handleError.value = ''
+    readbackStatus.value = ''
     const workspace = approvalWorkspace.value
     const submission = {confirmed: false}
     try {
-      if (!workspace) throw Error('请先打开办理参数')
+      const source = prepared.value, runtime = getRuntime()
+      if (!workspace || !source || !runtime) throw Error('请先打开办理参数')
       // 异步预检前固定本次业务表单。无表单流程可直接办理，已声明的表单须等待挂载。
       const formKey = activeTab.value?.tabKey
       const activePage = formKey ? businessRegistry.get(formKey) : null
@@ -340,7 +372,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       assertGeneration(own)
       if (!submitted) return
       workspace.close(); handleOpen.value = false; handleLoading.value = false
-      await loadPage()
+      await readConfirmedStep(runtime, source, '审批提交已确认')
     } catch (error) {
       if (own === generation) {
         if (submission.confirmed && workspace) {workspace.close(); handleOpen.value = false}
@@ -380,6 +412,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     handleError.value = ''
     try {
       if (approvalWorkspace.value?.active) throw Error('请先确认或取消原办理参数后再撤回')
+      readbackStatus.value = ''
       const step = readCurrentStep()
       const prep = prepared.value
       if (!prep || !step) throw new Error('未定位到当前办理步骤')
@@ -403,7 +436,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       catch (cause) {throw Error('撤回已确认，原目标已变化，请核对原步骤，不重复撤回', {cause})}
       handleOpen.value = false
       handleLoading.value = false
-      await loadPage()
+      await readConfirmedStep(runtime, prep, '撤回已确认')
     } catch (error) {
       if (own === generation) handleError.value = error instanceof Error ? error.message : '撤回失败'
     } finally {
@@ -449,6 +482,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     prepared,
     pageLoading,
     pageError,
+    readbackStatus,
     handleOpen,
     handleLoading,
     handleError,

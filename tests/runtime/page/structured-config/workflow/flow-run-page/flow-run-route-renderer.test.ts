@@ -8,10 +8,11 @@ import FlowRunRouteRenderer from '@/views/features/workflow/flow-runtime/run-pag
 vi.mock('@spark-appworks/spark-component', () => ({DisplayAlert: defineComponent({props: ['title'], template: '<div>{{ title }}</div>'})}))
 
 describe('embedded workflow business route', () => {
+  const source = {flowObjectId:'instance', flowModelId:'model', stepId:'step', busRowId:'fallback'}
   it.each(['rowid=A&rowid=B', 'rowid=A&%72owid=A', 'busRowid=&busRowid=B'])('拒绝重复业务参数 %s', queryString => {
     const build = createFlowBusinessTabBuilder(() => new Set(['/business']))
     const resolve = vi.fn()
-    const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString}, {resolve})
+    const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString}, {resolve}, source)
     expect(tab.routeLocation).toBeNull()
     expect(tab.routeError).toContain('业务表单参数重复')
     expect(resolve).not.toHaveBeenCalled()
@@ -34,7 +35,7 @@ describe('embedded workflow business route', () => {
       expect(wrapper.text()).toContain('业务表单参数重复')
       expect(registry.set).toHaveBeenLastCalledWith('form', null)
       const build = createFlowBusinessTabBuilder(() => new Set(['/business']))
-      const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString: 'rowid=A%26B&note='}, router)
+      const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString: 'rowid=A%26B&note='}, router, source)
       await wrapper.setProps({route: tab.routeLocation!, cacheKey: tab.cacheKey})
       await flushPromises()
       expect(read).toHaveBeenCalledExactlyOnceWith('A&B', 'A&B', '')
@@ -74,20 +75,44 @@ describe('embedded workflow business route', () => {
     } finally {wrapper.unmount()}
   })
 
-  it('passes fallback workflow context and lets explicit business query values override it', async () => {
+  it.each(['flowobjid=other', 'flowid=other', 'stepid=', 'busRowid=explicit', 'bus-rowid=other',
+    'work-form-id=other', 'formkey=other', 'pageParam=other', '%66lowobjid=other'])('blocks a conflicting host identity %s before mounting', async query => {
+    const read = vi.fn()
+    const Child = defineComponent({setup() {read(useRoute().query); return () => h('p', '业务详情')}})
+    const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
+    const registry = {set: vi.fn()}
+    const wrapper = mount(FlowRunRouteRenderer, {props: {
+      route: router.resolve(`/business?${query}`), cacheKey:'context', tabKey:'form', registry,
+      fallbackProps: {flowid:'model', flowobjid:'instance', stepid:'step', workFormId:'form', pageParam:'saved', busRowid:'fallback'},
+    }, global: {plugins:[router]}})
+    try {
+      await flushPromises()
+      expect(read).not.toHaveBeenCalled()
+      expect(wrapper.text()).toContain('宿主')
+      expect(registry.set).toHaveBeenLastCalledWith('form', null)
+    } finally {wrapper.unmount()}
+  })
+
+  it('keeps matching workflow identity and independent business filters', async () => {
     const Child = defineComponent({
       props: ['flowid', 'flowobjid', 'stepid', 'workFormId', 'pageParam', 'busRowid'],
-      setup(props) {return () => h('p', JSON.stringify(props))},
+      setup(props) {const route = useRoute(); return () => h('p', JSON.stringify({props, query:route.query}))},
     })
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
     await router.push('/business')
     const wrapper = mount(FlowRunRouteRenderer, {props: {
-      route: router.resolve('/business?busRowid=explicit'), cacheKey: 'context', tabKey: 'form', registry: {set: vi.fn()},
+      route: router.resolve('/business?busRowid=fallback&flowobjid=instance&formkey=form&rowid=explicit&filter=0'), cacheKey: 'context', tabKey: 'form', registry: {set: vi.fn()},
       fallbackProps: {flowid: 'model', flowobjid: 'instance', stepid: 'step', workFormId: 'form', pageParam: 'saved', busRowid: 'fallback'},
     }, global: {plugins: [router]}})
     try {
       await flushPromises()
-      expect(JSON.parse(wrapper.text())).toEqual({flowid: 'model', flowobjid: 'instance', stepid: 'step', workFormId: 'form', pageParam: 'saved', busRowid: 'explicit'})
+      expect(JSON.parse(wrapper.text())).toEqual({
+        props: {flowid: 'model', flowobjid: 'instance', stepid: 'step', workFormId: 'form', pageParam: 'saved', busRowid: 'fallback'},
+        query: {busRowid:'fallback', flowobjid:'instance', formkey:'form', rowid:'explicit', filter:'0'},
+      })
+      await wrapper.setProps({fallbackProps: {flowid:'model', flowobjid:'next', stepid:'step', workFormId:'form', pageParam:'saved', busRowid:'fallback'}})
+      await flushPromises()
+      expect(wrapper.text()).toContain('宿主')
     } finally {wrapper.unmount()}
   })
 

@@ -44,6 +44,8 @@ afterEach(() => {config.global.stubs = defaultStubs; vi.unstubAllGlobals()})
 
 it.each([
   {name: 'business detail', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'empty'},
+  {name: 'business detail with conflicting identity', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'conflict'},
+  {name: 'workflow run with conflicting identity', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: 'conflict'},
   {name: 'business detail with forms', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'valid'},
   {name: 'business detail with mismatched form', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'foreign'},
   ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open'].map(formMode => ({
@@ -100,7 +102,7 @@ it.each([
     {rowid: 'W2', wfid: 'WF-OTHER', StepID: 'S2', NodeID: 'N1'}])
   const form = {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/fixture/business-form', FormParams: 'rowid=BUS-1', FormName: '原业务表单'}
   bind(workbench, 'WFOBJ_FLOW_FORM', formMode === 'valid' ? [form, {...form, rowid: 'OF2', FORMID: 'F2', FormPath: '/fixture/unregistered-form', FormName: '未登记表单'}]
-    : formMode === 'foreign' ? {...form, WFOBJID: 'WF-OTHER', FormParams: 'rowid=BUS-OTHER'} : undefined)
+    : formMode === 'conflict' ? {...form, FormParams:'flowobjid=WF-OTHER&rowid=BUS-1'} : formMode === 'foreign' ? {...form, WFOBJID: 'WF-OTHER', FormParams: 'rowid=BUS-OTHER'} : undefined)
   const step = {rowid: 'S1', WFOBJID: 'WF-1', StepState: '0', description: '待处理的正式步骤',
     STARTTIME: '2026-11-26 08:00:00', ReceiveNodeModelId: 'N1', SendNodeModelId: 'N2'}
   bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, {...step, rowid: 'S2', description: '仅另一实例待办'}])
@@ -112,7 +114,7 @@ it.each([
   const path = `/apps/APP-1/features/workflow/flow-runtime/${suffix}`
   const router = createRouter({history: createMemoryHistory(), routes: [{path, component,
     meta: {nodeId, blueprintScenarioId: FLOW_MONITOR_SCENARIO_ID, systemPageIdentityState: 'resolved'}}]})
-  if (formMode === 'valid' || formMode === 'foreign') router.addRoute({path: '/fixture/business-form', component: defineComponent({setup() {
+  if (formMode === 'valid' || formMode === 'foreign' || formMode === 'conflict') router.addRoute({path: '/fixture/business-form', component: defineComponent({setup() {
     const embedded = useRoute()
     return () => h('div', {class: 'fixture-embedded-form'}, `表单当前业务行 ${embedded.query['rowid']}`)
   }})})
@@ -134,6 +136,11 @@ it.each([
     const viewKey = `${FLOW_MONITOR_SCENARIO_ID}@View_FlowObjList@default`
     const expected = runtimeDetail ? {rowid:'WF-1', WFMID:'FM-1'} : {rowid:'WF-1', WFOBJID:'WF-1'}
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
+    if (formMode === 'conflict') {
+      expect(wrapper.text()).toContain('宿主')
+      expect(wrapper.find('.fixture-embedded-form').exists()).toBe(false)
+      return
+    }
     if (runtimeDetail) expect(reads.get('Dict_state')).toEqual({})
     if (runtimeDetail && formMode && formMode !== 'partial') {
       if (formMode === 'changed-before-open') {

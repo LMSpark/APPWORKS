@@ -24,7 +24,7 @@ function RenderBusinessDetailForms({empty, tabs, pane}) {
     forms.items.map((tab, index) => h(controls.pane, {...pane, key: tab.tabKey, label: tab.label, name: tab.tabKey, index}, () => {
       if (!tab.routeFound) return h(controls.empty, {description: tab.routeError})
       if (!tab.routeLocation) return null
-      return h(controls.route, {route: tab.routeLocation, cacheKey: tab.cacheKey, tabKey: tab.tabKey, registry: detail.registry})
+      return h(controls.route, {route: tab.routeLocation, cacheKey: tab.cacheKey, tabKey: tab.tabKey, registry: detail.registry, fallbackProps: tab.hostProps})
     })))
 }
 

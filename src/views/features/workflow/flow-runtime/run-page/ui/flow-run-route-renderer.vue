@@ -17,7 +17,7 @@ import {computed, defineComponent, onBeforeUnmount, provide, ref, shallowRef, wa
 import {DisplayAlert} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {loadRouteLocation, routeLocationKey, type RouteLocationResolved} from 'vue-router'
-import type {FlowRunBusinessPageExpose} from '../model/flow-run-business-tab'
+import {conflictsWithFlowHost, type FlowRunBusinessPageExpose} from '../model/flow-run-business-tab'
 
 const props = defineProps<{
   route: RouteLocationResolved
@@ -62,7 +62,7 @@ const routeProps = computed(() => {
   return {...(props.fallbackProps ?? {}), ...normalized}
 })
 
-watch(() => [props.route, props.cacheKey, props.tabKey] as const, async ([route], previous) => {
+watch(() => [props.route, props.cacheKey, props.tabKey, props.fallbackProps] as const, async ([route], previous) => {
   const version = ++loadVersion
   businessComponent.value = null
   renderError.value = ''
@@ -71,6 +71,9 @@ watch(() => [props.route, props.cacheKey, props.tabKey] as const, async ([route]
   try {
     // 已解析的路由也须满足表单单值合同，避免子页路由收到数组而组件只取首值。
     if (Object.values(route.query).some(Array.isArray)) throw Error('业务表单参数重复，请核对表单配置')
+    if (props.fallbackProps && (props.fallbackProps['workFormId'] !== props.tabKey || conflictsWithFlowHost(route.query, props.fallbackProps))) {
+      throw Error('业务表单参数与流程宿主不符')
+    }
     const loaded = await loadRouteLocation(route)
     if (version !== loadVersion) return
     const matched = loaded.matched.at(-1)

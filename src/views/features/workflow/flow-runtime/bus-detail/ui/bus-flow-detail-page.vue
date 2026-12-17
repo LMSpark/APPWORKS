@@ -105,12 +105,10 @@ const host = computed(() => {
     throw Error(`业务流程详情不支持命令 ${command}`)
   }}
 })
-const businessTabs = computed(() => (currentPrepared.value?.formTabs ?? []).map(tab => buildTab({
-  tabKey: tab.tabKey,
-  label: tab.label,
-  sourcePath: tab.sourcePath,
-  queryString: tab.queryString,
-}, router)))
+const businessTabs = computed(() => {
+  const source = currentPrepared.value
+  return source ? source.formTabs.map(tab => buildTab(tab, router, source)) : []
+})
 
 async function loadPage(): Promise<void> {
   const own = ++generation

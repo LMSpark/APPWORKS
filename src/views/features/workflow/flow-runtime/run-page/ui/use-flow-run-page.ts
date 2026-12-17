@@ -114,12 +114,10 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     businessRegistry.clear()
   })
 
-  const businessTabs = computed(() => (prepared.value?.formTabs ?? []).map(tab => buildTab({
-    tabKey: tab.tabKey,
-    label: tab.label,
-    sourcePath: tab.sourcePath,
-    queryString: tab.queryString,
-  }, router)))
+  const businessTabs = computed(() => {
+    const source = prepared.value
+    return source ? source.formTabs.map(tab => buildTab(tab, router, source)) : []
+  })
 
   function selectBusinessForm(value: string | number): void {
     const key = String(value)
@@ -252,6 +250,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const history = getRuntime()?.resolveView(stepViewKey.value)
       if (!history) throw Error('未定位到原办理步骤视图')
       const checkStep = history.captureReadRow(step, ['rowid', 'WFOBJID'])
+      if (activeTab.value?.routeError) throw Error(activeTab.value.routeError)
       const formid = activeTab.value?.tabKey ?? ''
       const originalQuery = routeQuery()
       const assertTarget = () => {

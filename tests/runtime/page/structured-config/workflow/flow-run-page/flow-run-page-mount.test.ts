@@ -127,6 +127,7 @@ function createView(rows: MockView['rows']): MockView {
 let designDataSet:DataSet
 let emptyInstanceForms = false
 let formRevision = 0
+let formParams = 'rowid=BUS-9'
 let historyFixtureDataSet:DataSet | undefined
 function createRuntime(): PageRuntime {
   const monitor = {
@@ -140,7 +141,7 @@ function createRuntime(): PageRuntime {
     ApprovalCommand: originalCommandView ?? approvalState,
     WFOBJ_FLOW: createView([{rowid: 'WF-1', WFMID: 'FM-1', BusTblObjID: 'BUS-1'}]),
     WFOBJ_FLOW_FORM: createView(emptyInstanceForms ? [] : [
-      {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/business', FormParams: 'rowid=BUS-9', FormName: ''},
+      {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/business', FormParams: formParams, FormName: ''},
       {rowid: 'OF2', WFOBJID: 'WF-1', FORMID: 'F2', FormPath: '/business', FormParams: 'rowid=BUS-10', FormName: ''},
     ]),
     WFOBJ_FLOW_Waiting: createView([]),
@@ -216,6 +217,7 @@ beforeEach(async () => {
   originalOptionsView = undefined
   originalDirectoryView = undefined
   emptyInstanceForms = false
+  formParams = 'rowid=BUS-9'
   historyFixtureDataSet = undefined
   config.global.stubs = {...baselineStubs}
   delete config.global.stubs['SparkPageRenderer']
@@ -383,11 +385,12 @@ describe('flow run page mount', () => {
   })
   it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
-    'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
+    'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
     const outcome = mobile ? variant.slice('mobile-'.length) : variant
+    if (outcome === 'identity-conflict') formParams = 'rowid=BUS-9&busRowid=BUS-OTHER'
     const ds = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: outcome === 'append-input' ? {AppendCandidates: workbenchScenario.tables.AppendCandidates} : {}})
     const view = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
     ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCandidates', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-candidates'}, columns: [{name: 'id', primary: true}, {name: 'name'}, {name: 'value'}, {name: 'nodeId'}]})
@@ -497,6 +500,15 @@ describe('flow run page mount', () => {
         return
       }
       const button = wrapper.findAll('button').find(item => item.text() === '办理')!
+      if (outcome === 'identity-conflict') {
+        await button.trigger('click')
+        await flushPromises()
+        expect(wrapper.text()).toContain('宿主')
+        expect(query).not.toHaveBeenCalled()
+        expect(callbacks.end).not.toHaveBeenCalled()
+        expect(dispatch).not.toHaveBeenCalled()
+        return
+      }
       if (outcome === 'form-proof-open') {
         formRevision++
         await button.trigger('click')

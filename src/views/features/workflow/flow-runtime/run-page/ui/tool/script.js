@@ -32,10 +32,8 @@ function workflowFormTabs(controls, rule, state) {
     state.tabs.map((tab, index) => h(controls.pane, {...pane.props, key: tab.tabKey, index, label: tab.label, name: tab.tabKey}, () => {
       if (!tab.routeFound) return h(controls.empty, {description: tab.routeError})
       if (!tab.routeLocation) return null
-      const source = state.source
       return h(controls.route, {route: tab.routeLocation, cacheKey: tab.cacheKey, tabKey: tab.tabKey, registry: state.registry,
-        fallbackProps: {flowid: source.flowModelId, flowobjid: source.flowObjectId, stepid: source.stepId,
-          workFormId: tab.tabKey, pageParam: source.formTabs.find(form => form.tabKey === tab.tabKey)?.queryString ?? '', busRowid: source.busRowId}})
+        fallbackProps: tab.hostProps})
     })))
 }
 

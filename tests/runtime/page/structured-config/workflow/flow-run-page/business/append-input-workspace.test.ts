@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs'
 import {expect, it} from 'vitest'
-import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
+import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {FlowAppendInputWorkspace} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/input-workspace'
@@ -19,7 +19,7 @@ class AppendHttp extends HttpClientBase {
   }
 }
 
-it.each(['restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participants'])('keeps original selection and command proof for %s', async mode => {
+it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id', 'compound-id', 'same-name', 'registered', 'wrong-node', 'wrong-list', 'restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participants'])('keeps original selection and command proof for %s', async mode => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6', text = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), json = JSON.parse(text)
   const ds = DataSet.fromJson({scenarioId: scene, tables: {AppendOptions: json.tables.AppendOptions, AppendCandidates: json.tables.AppendCandidates, ApprovalCommand: json.tables.ApprovalCommand}}), directorySet = DataSet.fromJson({scenarioId: 'D', tables: {}})
   const target = {rowid: 'P', WFOBJID: 'WF', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L', TITLE: '原节点'}
@@ -27,15 +27,17 @@ it.each(['restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participan
   const assigned = source.dataTable!.addView('appendParticipants')
   assigned.configure(json.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.appendParticipants)
   assigned.queryContext = {WFOBJID: 'WF', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L'}
+  const invalid: Record<string, unknown> = {'missing-id':undefined, 'null-id':null, 'empty-id':'', 'blank-id':'  ', 'padded-id':' EXIST ', 'compound-id':'EXIST:已有'}
+  const participant = Object.hasOwn(invalid, mode) ? invalid[mode] : 'EXIST'
   for (const view of [source, assigned]) {
-    bindDataSetReadonlyCommandQuery(view, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => [{...target, ReceiveUserId: 'EXIST', ReceiveUserName: '已有', StepState: '0', STATUS: '0'}]})
+    bindDataSetReadonlyCommandQuery(view, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => [{...target, ReceiveUserId: participant, ReceiveUserName: mode === 'same-name' ? '甲' : '已有', StepState: '0', STATUS: '0'}]})
     await view.refresh()
   }
   const objects = ensureDataSetResourceView({dataSet: ds, tableName: 'WFOBJ_FLOW', resource: {resourceType: 'service-query', resourceId: 'objects'}, columns: [{name: 'rowid', primary: true}, {name: 'WFMID'}]})
   bindDataSetReadonlyCommandQuery(objects, {resource: {resourceType: 'service-query', resourceId: 'objects'}, guard: () => {}, loadRows: async () => [{rowid: 'WF', WFMID: 'M'}]}); await objects.refresh()
   const directory = ensureDataSetResourceView({dataSet: directorySet, tableName: 'Users', resource: {resourceType: 'service-query', resourceId: 'users'}, columns: [{name: 'rowid', primary: true}, {name: 'UserName'}]})
   directory.queryConfig = {allPages: true}; let directoryQueries = 0
-  bindDataSetReadonlyCommandQuery(directory, {resource: {resourceType: 'service-query', resourceId: 'users'}, guard: () => {}, loadRows: async () => {directoryQueries++; return [{rowid: 'U2', UserName: '乙'}, {rowid: 'U3', UserName: '丙'}]}})
+  bindDataSetReadonlyCommandQuery(directory, {resource: {resourceType: 'service-query', resourceId: 'users'}, guard: () => {}, loadRows: async () => {directoryQueries++; return [{rowid:'EXIST', UserName:'已有'}, {rowid:'U1', UserName:'甲'}, {rowid: 'U2', UserName: '乙'}, {rowid: 'U3', UserName: '甲'}]}})
   const http = new AppendHttp(); http.mode = mode
   const config = new ScenarioViewConfig(scene, text), input = {config, http, readScope: () => ({token: 'fixture', headers: {'X-AppId': 'APP'}}), assertCurrent: () => {}}
   const optionFactory = createApprovalOptionsBindings(input).projectionBindings?.['AppendOptions'], commandFactory = createApprovalCommandBindings(input).commandBindings?.['workflow:approval']
@@ -44,6 +46,46 @@ it.each(['restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participan
   bindDataSetReadonlyCommandQuery(options, optionFactory(options)); bindDataSetCommandSubmit(command, commandFactory(command))
   const workspace = new FlowAppendInputWorkspace({dataSet: ds, stepView: () => source, listView: () => assigned, context: () => target, userDirectory: () => directory, assertCurrent: () => {}})
   try {
+    if (mode === 'limited') {
+      assigned.queryConfig = {...assigned.queryConfig, allPages:false, maxRows:1}
+      await assigned.refresh()
+      await expect(workspace.open(() => {})).rejects.toThrow(/已有办理人查询结果不完整/)
+      expect(workspace.parameters.rows).toEqual([])
+      expect(http.calls.filter(call => call.method === 'POST')).toEqual([])
+      return
+    }
+    if (Object.hasOwn(invalid, mode)) {
+      await expect(workspace.open(() => {})).rejects.toThrow(/已有办理人身份/)
+      expect(workspace.parameters.rows).toEqual([])
+      expect(workspace.active).toBe(false)
+      expect(http.calls.filter(call => call.method === 'POST')).toEqual([])
+      return
+    }
+    if (['registered', 'wrong-node', 'wrong-list'].includes(mode)) {
+      options.queryContext = {stepId:'P', flowObjectId:'WF', upNodeId:'N1', nodeId:'N2', lastStepId:'L'}
+      await options.refresh()
+      const view = ds.getView('AppendCandidates')!
+      const factory = createApprovalOptionsBindings(input).projectionBindings?.['AppendCandidates']
+      if (!factory) throw Error('missing registered append candidates')
+      bindDataSetReadonlyCommandQuery(view, factory(view))
+      view.queryContext = {nodeId:mode === 'wrong-node' ? 'OTHER' : 'N2'}
+      if (mode === 'wrong-list') {
+        assigned.queryContext = {...assigned.queryContext, LastStepID:'other'}
+        await assigned.refresh()
+      }
+      await view.refresh()
+      if (mode === 'registered') {
+        expect(view.loadingError).toBeNull()
+        expect(view.rows.map(row => row['value'])).toEqual(['U1:甲'])
+        const proof = view.captureReadResult()
+        await assigned.refresh()
+        expect(() => proof()).toThrow()
+      } else {
+        expect(view.loadingError?.message).toContain('原追加')
+        expect(() => view.captureReadResult()).toThrow()
+      }
+      return
+    }
     if (mode === 'zero') {
       await expect(workspace.open(() => {})).rejects.toThrow(/不可追加/)
       expect(directoryQueries).toBe(0); expect(workspace.parameters.rows).toEqual([]); return
@@ -51,7 +93,13 @@ it.each(['restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participan
     await workspace.open(() => {})
     expect(directoryQueries).toBe(mode === 'expanded' ? 1 : 0)
     expect(workspace.parameters.rows[0]?.['receiveUsers']).toEqual(['U1:甲'])
-    if (mode === 'expanded') workspace.parameters.updateEditingValue('current', 'receiveUsers', ['U2:乙'])
+    if (mode === 'expanded') {
+      const view = resolveDataViewKey(workspace.candidateKey, ds)
+      expect(view?.rows.map(row => row['value'])).toEqual(['U1:甲', 'U2:乙', 'U3:甲'])
+      workspace.parameters.updateEditingValue('current', 'receiveUsers', ['EXIST:已有'])
+      expect(() => workspace.capture()).toThrow('不在原候选范围')
+      workspace.parameters.updateEditingValue('current', 'receiveUsers', ['U2:乙'])
+    }
     const captured = workspace.capture()
     if (mode === 'stale-participants') {
       await assigned.refresh()

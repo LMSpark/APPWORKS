@@ -40,7 +40,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   }
 }
 
-it.each(['stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
+it.each(['missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
   const pageText = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), pageTables = JSON.parse(pageText).tables
@@ -49,6 +49,7 @@ it.each(['stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reloa
   const source = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, list = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP', 'appendParticipants')!
   const context = ref({rowid: 'T', WFOBJID: 'WF', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L', TITLE: '节点'})
   const rows = [{...context.value, ReceiveUserId: 'U1', ReceiveUserName: '张三', StepState: '0', STATUS: '0'}, {...context.value, rowid: 'A', ReceiveUserId: 'U2', ReceiveUserName: '李四', StepState: '1', STATUS: '1'}, {...context.value, rowid: 'OTHER', LastStepID: 'L2', ReceiveUserName: '其他关系', StepState: '0', STATUS: '0'}]
+  if (outcome === 'missing-participant') Reflect.deleteProperty(rows[0]!, 'ReceiveUserId')
   const readList = vi.fn(async () => rows)
   bindDataSetReadonlyCommandQuery(source, {resource: {resourceType: 'logical-view', resourceId: 'steps'}, guard: () => {}, loadRows: async () => rows})
   bindDataSetReadonlyCommandQuery(list, {resource: {resourceType: 'logical-view', resourceId: 'steps'}, guard: () => {}, loadRows: readList})
@@ -143,6 +144,14 @@ it.each(['stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reloa
     const buttons = wrapper.findAll('button').filter(button => button.text() === '撤回')
     expect(buttons).toHaveLength(2)
     expect(buttons[0]!.attributes('disabled')).toBeUndefined(); expect(buttons[1]!.attributes('disabled')).toBeDefined()
+    if (outcome === 'missing-participant') {
+      await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
+      expect(wrapper.text()).toContain('已有办理人身份')
+      expect(ds.getView('AppendInput')?.rows).toEqual([])
+      expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(0)
+      expect(save).not.toHaveBeenCalled()
+      return
+    }
     if (outcome.startsWith('stale-')) {
       await (outcome === 'stale-list' ? list : source).refresh()
       await buttons[0]!.trigger('click'); await revoke; await flushPromises()

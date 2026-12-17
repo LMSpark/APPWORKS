@@ -25,7 +25,7 @@ describe('embedded workflow business route', () => {
       return () => h('p', '业务详情')
     }})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
-    const registry = {set: vi.fn()}
+    const registry = createFlowBusinessPageRegistry()
     const wrapper = mount(FlowRunRouteRenderer, {props: {
       route: router.resolve('/business?rowid=A&rowid=B'), cacheKey: 'bad', tabKey: 'form', registry,
     }, global: {plugins: [router]}})
@@ -33,7 +33,7 @@ describe('embedded workflow business route', () => {
       await flushPromises()
       expect(read).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain('业务表单参数重复')
-      expect(registry.set).toHaveBeenLastCalledWith('form', null)
+      expect(registry.get('form')).toBeNull()
       const build = createFlowBusinessTabBuilder(() => new Set(['/business']))
       const tab = build({tabKey: 'form', label: '业务', sourcePath: '/business', queryString: 'rowid=A%26B&note='}, router, source)
       await wrapper.setProps({route: tab.routeLocation!, cacheKey: tab.cacheKey})
@@ -45,7 +45,7 @@ describe('embedded workflow business route', () => {
   it('同一表单切换对象时，原监听、卸载和迟到读取均保留原路由', async () => {
     const reads: string[] = [], exits: string[] = []
     const pending: Array<() => string> = []
-    const registry = {set: vi.fn()}
+    const registry = createFlowBusinessPageRegistry()
     const Child = defineComponent({props: ['rowid'], setup(props, {expose}) {
       const route = useRoute()
       const key = () => String(route.query['rowid'])
@@ -63,11 +63,11 @@ describe('embedded workflow business route', () => {
     try {
       await flushPromises()
       expect(wrapper.text()).toBe('first/first')
-      expect(registry.set).toHaveBeenLastCalledWith('form', expect.objectContaining({flowSubmit: pending[0]}))
+      expect(registry.get('form')?.flowSubmit?.()).toBe(pending[0]!())
       await wrapper.setProps({route: router.resolve('/business?rowid=second')})
       await flushPromises()
       expect(wrapper.text()).toBe('second/second')
-      expect(registry.set).toHaveBeenLastCalledWith('form', expect.objectContaining({flowSubmit: pending[1]}))
+      expect(registry.get('form')?.flowSubmit?.()).toBe(pending[1]!())
       expect.soft(reads).toEqual(['first', 'second'])
       expect.soft(exits).toEqual(['first'])
       expect.soft(pending.map(read => read())).toEqual(['first', 'second'])
@@ -80,7 +80,7 @@ describe('embedded workflow business route', () => {
     const read = vi.fn()
     const Child = defineComponent({setup() {read(useRoute().query); return () => h('p', '业务详情')}})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
-    const registry = {set: vi.fn()}
+    const registry = createFlowBusinessPageRegistry()
     const wrapper = mount(FlowRunRouteRenderer, {props: {
       route: router.resolve(`/business?${query}`), cacheKey:'context', tabKey:'form', registry,
       fallbackProps: {flowid:'model', flowobjid:'instance', stepid:'step', workFormId:'form', pageParam:'saved', busRowid:'fallback'},
@@ -89,7 +89,7 @@ describe('embedded workflow business route', () => {
       await flushPromises()
       expect(read).not.toHaveBeenCalled()
       expect(wrapper.text()).toContain('宿主')
-      expect(registry.set).toHaveBeenLastCalledWith('form', null)
+      expect(registry.get('form')).toBeNull()
     } finally {wrapper.unmount()}
   })
 
@@ -101,7 +101,7 @@ describe('embedded workflow business route', () => {
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
     await router.push('/business')
     const wrapper = mount(FlowRunRouteRenderer, {props: {
-      route: router.resolve('/business?busRowid=fallback&flowobjid=instance&formkey=form&rowid=explicit&filter=0'), cacheKey: 'context', tabKey: 'form', registry: {set: vi.fn()},
+      route: router.resolve('/business?busRowid=fallback&flowobjid=instance&formkey=form&rowid=explicit&filter=0'), cacheKey: 'context', tabKey: 'form', registry: createFlowBusinessPageRegistry(),
       fallbackProps: {flowid: 'model', flowobjid: 'instance', stepid: 'step', workFormId: 'form', pageParam: 'saved', busRowid: 'fallback'},
     }, global: {plugins: [router]}})
     try {
@@ -140,11 +140,11 @@ describe('embedded workflow business route', () => {
 
   it('rejects a malformed callback without making absent optional callbacks mandatory', () => {
     const registry = createFlowBusinessPageRegistry()
-    registry.set('F1', {})
+    registry.begin('F1').mount({})
     expect(registry.get('F1')).toEqual({})
     const invalid = {}
     Reflect.set(invalid, 'flowSubmitEnd', 'not callable')
-    registry.set('F1', invalid)
+    registry.begin('F1').mount(invalid)
     expect(() => registry.get('F1')).toThrow('业务表单回调')
     registry.clear()
     expect(registry.get('F1')).toBeNull()
@@ -155,16 +155,16 @@ describe('embedded workflow business route', () => {
     const Child = defineComponent({setup(_props, {expose}) {expose({flowSubmit}); return () => h('p', 'business')}})
     const router = createRouter({history: createMemoryHistory(), routes: [{path: '/business', component: Child}]})
     await router.push('/business')
-    const registry = {set: vi.fn()}
+    const registry = createFlowBusinessPageRegistry()
     const wrapper = mount(FlowRunRouteRenderer, {props: {route: router.resolve('/business'), cacheKey: 'business', tabKey: 'form', registry}, global: {plugins: [router]}})
     await flushPromises()
-    expect(registry.set).toHaveBeenLastCalledWith('form', expect.objectContaining({flowSubmit}))
+    expect(registry.get('form')?.flowSubmit?.()).toBe(true)
     await wrapper.setProps({tabKey: 'next-form', cacheKey: 'next-context'})
     await flushPromises()
-    expect(registry.set).toHaveBeenCalledWith('form', null)
-    expect(registry.set).toHaveBeenLastCalledWith('next-form', expect.objectContaining({flowSubmit}))
+    expect(registry.get('form')).toBeNull()
+    expect(registry.get('next-form')?.flowSubmit?.()).toBe(true)
     wrapper.unmount()
-    expect(registry.set).toHaveBeenLastCalledWith('next-form', null)
+    expect(registry.get('next-form')).toBeNull()
   })
 
   it('provides the business route to a real child and updates it when the target changes', async () => {
@@ -176,7 +176,7 @@ describe('embedded workflow business route', () => {
     await router.push('/run?rowid=outer')
     await router.isReady()
     const wrapper = mount(FlowRunRouteRenderer, {props: {
-      route: router.resolve('/business?rowid=first'), cacheKey: 'first', tabKey: 'form', registry: {set: vi.fn()},
+      route: router.resolve('/business?rowid=first'), cacheKey: 'first', tabKey: 'form', registry: createFlowBusinessPageRegistry(),
     }, global: {plugins: [router]}})
     try {
       await flushPromises()
@@ -189,5 +189,65 @@ describe('embedded workflow business route', () => {
       expect(wrapper.text()).toBe('/business:undefined')
       expect(router.currentRoute.value.fullPath).toBe('/run?rowid=outer')
     } finally {wrapper.unmount()}
+  })
+})
+
+describe('P17 business form ownership', () => {
+  const Child = defineComponent({props:['stepid'], setup(props,{expose}){
+    const step = props['stepid']
+    expose({flowSubmit:()=>step})
+    return ()=>h('p', step)
+  }})
+  const host = (stepid:string) => ({flowid:'model',flowobjid:'instance',stepid,workFormId:'shared',busRowid:'BUS1'})
+
+  it.each(['old-release','late-load','clear','current-load'])('isolates the same form across steps after %s',async mode=>{
+    let finish!: (child:typeof Child)=>void
+    const pending = new Promise<typeof Child>(resolve=>{finish=resolve})
+    const router=createRouter({history:createMemoryHistory(),routes:[
+      {path:'/slow',component:()=>pending},{path:'/business',component:Child},
+    ]})
+    const registry=createFlowBusinessPageRegistry()
+    const show=(step:string,path:string)=>mount(FlowRunRouteRenderer,{props:{
+      route:router.resolve(path),tabKey:'shared',cacheKey:'same',fallbackProps:host(step),registry,
+    },global:{plugins:[router]}})
+    const old=show('S1',mode==='old-release'?'/business':'/slow')
+    await flushPromises()
+    if(mode==='current-load'){
+      expect(old.text()).toContain('业务页面加载中')
+      finish(Child);await flushPromises()
+      try{expect(registry.get('shared')?.flowSubmit?.(),old.text()).toBe('S1')}finally{old.unmount()}
+      return
+    }
+    if(mode==='clear'){
+      registry.clear()
+      finish(Child);await flushPromises()
+      try{expect(registry.get('shared')).toBeNull()}finally{old.unmount()}
+      return
+    }
+    const current=show('S2','/business')
+    try{
+      await flushPromises()
+      const active=registry.get('shared')
+      expect(active?.flowSubmit?.()).toBe('S2')
+      finish(Child);await flushPromises()
+      expect.soft(registry.get('shared')).toBe(active)
+      old.unmount()
+      expect(registry.get('shared')).toBe(active)
+    }finally{current.unmount()}
+    expect(registry.get('shared')).toBeNull()
+  })
+
+  it('moves a mounted form only to its new registry and releases the original owner',async()=>{
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/business',component:Child}]})
+    const first=createFlowBusinessPageRegistry(),second=createFlowBusinessPageRegistry()
+    const wrapper=mount(FlowRunRouteRenderer,{props:{route:router.resolve('/business'),cacheKey:'same',tabKey:'shared',fallbackProps:host('S1'),registry:first},global:{plugins:[router]}})
+    try{
+      await flushPromises()
+      expect(first.get('shared')?.flowSubmit?.()).toBe('S1')
+      await wrapper.setProps({registry:second});await flushPromises()
+      expect(first.get('shared')).toBeNull()
+      expect(second.get('shared')?.flowSubmit?.()).toBe('S1')
+    }finally{wrapper.unmount()}
+    expect(second.get('shared')).toBeNull()
   })
 })

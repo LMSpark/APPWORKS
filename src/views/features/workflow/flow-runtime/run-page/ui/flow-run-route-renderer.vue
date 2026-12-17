@@ -13,17 +13,17 @@
 </template>
 
 <script setup lang="ts">
-import {computed, defineComponent, onBeforeUnmount, provide, ref, shallowRef, watch, type Component} from 'vue'
+import {computed, defineComponent, provide, ref, shallowRef, toRaw, watch, type Component} from 'vue'
 import {DisplayAlert} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {loadRouteLocation, routeLocationKey, type RouteLocationResolved} from 'vue-router'
-import {conflictsWithFlowHost, type FlowRunBusinessPageExpose} from '../model/flow-run-business-tab'
+import {conflictsWithFlowHost, type createFlowBusinessPageRegistry, type FlowRunBusinessPageExpose} from '../model/flow-run-business-tab'
 
 const props = defineProps<{
   route: RouteLocationResolved
   cacheKey: string
   tabKey: string
-  registry: {set: (key: string, value: FlowRunBusinessPageExpose | null) => void}
+  registry: Pick<ReturnType<typeof createFlowBusinessPageRegistry>, 'begin'>
   fallbackProps?: Readonly<Record<string, unknown>>
 }>()
 
@@ -48,10 +48,7 @@ function readExposeCarrier(instance: unknown): FlowRunBusinessPageExpose | null 
   return null
 }
 
-function syncExpose(instance: unknown): void {
-  const component = isRecord(instance) ? instance['component'] : null
-  props.registry.set(props.tabKey, readExposeCarrier(component))
-}
+const syncExpose = shallowRef<(instance: unknown) => void>()
 
 const routeProps = computed(() => {
   const query = isRecord(props.route.query) ? props.route.query : {}
@@ -62,37 +59,38 @@ const routeProps = computed(() => {
   return {...(props.fallbackProps ?? {}), ...normalized}
 })
 
-watch(() => [props.route, props.cacheKey, props.tabKey, props.fallbackProps] as const, async ([route], previous) => {
-  const version = ++loadVersion
+watch(() => [props.route, props.cacheKey, props.tabKey, props.fallbackProps, props.registry] as const, async ([route, , key, , registry], _, onCleanup) => {
+  loadVersion += 1
   businessComponent.value = null
   renderError.value = ''
-  if (previous && previous[2] !== props.tabKey) props.registry.set(previous[2], null)
-  props.registry.set(props.tabKey, null)
+  const registration = registry.begin(key)
+  onCleanup(registration.release)
   try {
     // 已解析的路由也须满足表单单值合同，避免子页路由收到数组而组件只取首值。
     if (Object.values(route.query).some(Array.isArray)) throw Error('业务表单参数重复，请核对表单配置')
     if (props.fallbackProps && (props.fallbackProps['workFormId'] !== props.tabKey || conflictsWithFlowHost(route.query, props.fallbackProps))) {
       throw Error('业务表单参数与流程宿主不符')
     }
-    const loaded = await loadRouteLocation(route)
-    if (version !== loadVersion) return
+    const loaded = await loadRouteLocation(toRaw(route))
+    if (!registration.current()) return
     const matched = loaded.matched.at(-1)
     const record = matched?.components?.['default']
     if (!record) {
       renderError.value = '业务页面组件解析失败'
       return
     }
+    syncExpose.value = instance => {
+      const carrier = readExposeCarrier(isRecord(instance) ? instance['component'] : null)
+      if (carrier) registration.mount(carrier)
+    }
     businessComponent.value = record
   } catch (error) {
-    if (version !== loadVersion) return
+    if (!registration.current()) return
     renderError.value = error instanceof Error ? error.message : '加载业务页面失败'
   }
 }, {immediate: true})
 
-onBeforeUnmount(() => {
-  loadVersion += 1
-  props.registry.set(props.tabKey, null)
-})
+
 </script>
 
 <style scoped>

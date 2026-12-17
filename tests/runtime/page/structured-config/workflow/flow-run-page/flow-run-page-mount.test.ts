@@ -64,22 +64,22 @@ vi.mock('vue-router', async importOriginal => {
 vi.mock('@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue', async () => {
   const {defineComponent, h, onMounted, onBeforeUnmount} = await import('vue')
   return {default: defineComponent({name: 'FlowRunRouteRenderer', props: ['fallbackProps', 'registry', 'tabKey', 'route'], setup(props) {
+    let release = () => { /* 尚未挂载 */ }
     onMounted(() => {
-      const mountForm = () => {
-        const receiver = {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}
-        props['registry'].set(props['tabKey'], receiver)
+      const mountForm = (receiver = {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}) => {
+        const registration = props['registry'].begin(props['tabKey'])
+        release = registration.release
+        registration.mount(receiver)
         if (props['tabKey'] === 'F1') changeReceiver = (change, replacement) => {
-          if (change === 'receiver-remount') {
-            props['registry'].set('F1', null)
-            props['registry'].set('F1', receiver)
-          } else if (change === 'receiver-delete') Reflect.deleteProperty(receiver, 'flowSubmitEnd')
+          if (change === 'receiver-remount') mountForm(receiver)
+          else if (change === 'receiver-delete') Reflect.deleteProperty(receiver, 'flowSubmitEnd')
           else Reflect.set(receiver, 'flowSubmitSucceeded', replacement)
         }
       }
-      if (props['tabKey'] === 'F1') replaceForm = unmount => unmount ? props['registry'].set('F1', null) : mountForm()
+      if (props['tabKey'] === 'F1') replaceForm = unmount => unmount ? release() : mountForm()
       mountForm()
     })
-    onBeforeUnmount(() => props['registry'].set(props['tabKey'], null))
+    onBeforeUnmount(() => release())
     return () => h('div', {'data-testid': 'biz-route', 'data-form-route': props['route'].path}, JSON.stringify(props['fallbackProps']))
   }})}
 })

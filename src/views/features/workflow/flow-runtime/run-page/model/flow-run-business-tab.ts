@@ -115,13 +115,24 @@ function registerBusinessPage(instance: FlowRunBusinessPageExpose) {
   }
 }
 
+/** 装载开始时占用页签。只有该次装载能登记或释放回调，关闭宿主后迟到的子页不能重新登记。 */
 export function createFlowBusinessPageRegistry() {
-  const instances = new Map<string, () => FlowRunBusinessPageExpose>()
+  const instances = new Map<string, {read?: () => FlowRunBusinessPageExpose}>()
   return {
-    get: (key: string) => instances.get(key)?.() ?? null,
-    set: (key: string, instance: FlowRunBusinessPageExpose | null) => {
-      if (instance) instances.set(key, registerBusinessPage(instance))
-      else instances.delete(key)
+    get: (key: string) => instances.get(key)?.read?.() ?? null,
+    begin(key: string) {
+      const entry: {read?: () => FlowRunBusinessPageExpose} = {}
+      instances.set(key, entry)
+      const current = () => instances.get(key) === entry
+      return {
+        current,
+        mount(instance: FlowRunBusinessPageExpose) {
+          if (current()) entry.read = registerBusinessPage(instance)
+        },
+        release() {
+          if (current()) instances.delete(key)
+        },
+      }
     },
     clear: () => instances.clear(),
   }

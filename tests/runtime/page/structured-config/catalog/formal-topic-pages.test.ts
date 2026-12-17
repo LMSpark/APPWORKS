@@ -399,6 +399,7 @@ describe('formal topic catalog pages', () => {
     if(outcome==='cancel'){await click('取消定义修改');expect(state.http.saves).toEqual([]);expect(state.http.records['Base_WorkflowDefinition']![0]!['filter']).toBe(originalFilter)}
     else{
       await click('保存定义');expect(state.http.saves).toHaveLength(1)
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
       const stored=state.http.records['Base_WorkflowDefinition']![0]!['filter'];expect(typeof stored).toBe('string')
       expect(DataViewFilterCodec.parseStored(typeof stored==='string'?stored:undefined)?.toJSON()).toEqual({field:'Count',operator:'eq',value:2})
       expect(state.http.saves[0]?.table).toBe('Base_WorkflowDefinition')
@@ -438,6 +439,7 @@ describe('formal topic catalog pages', () => {
       expect(run).toHaveBeenCalledWith(expect.stringContaining('每天九点'),expect.any(AbortSignal))
       if(outcome==='manual-edit')await cron.get('input').setValue('0 0 10 * * ?')
       if(outcome==='close'){
+        expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
         await click('关闭定义')
         expect(run.mock.calls[0]?.[1]?.aborted).toBe(true)
       }
@@ -457,6 +459,7 @@ describe('formal topic catalog pages', () => {
       if(outcome==='adopt'){
         await click('保存定义')
         expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',timeExp:'0 0 9 * * ?'})])
+        expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
         await click('关闭定义')
         await wrapper.getComponent(RendererTable).get('tbody tr').trigger('click');await flushPromises()
         await click('编辑定义')
@@ -465,7 +468,7 @@ describe('formal topic catalog pages', () => {
       }
     }finally{run.mockRestore();vi.unstubAllEnvs()}
   })
-  it.each(['save','cancel'])('edits trigger type and Cron through standard bound fields and %s',async outcome=>{
+  it.each(['save','cancel','wrong-key','wrong-version','wrong-cron','hidden-cron','wrong-filter'])('edits trigger type and Cron through standard bound fields and %s',async outcome=>{
     Object.assign(state.http.records['Base_WorkflowDefinition']![0]!,{version:'1',activeType:'table',timeExp:'original-expression',tblid:'KEEP_TABLE',filter:'keep-filter',tableOperate:'add,edit'})
     const path=`/apps/${state.appId}/catalog`
     const router=createRouter({history:createMemoryHistory(),routes:[{path,component:Workflow,meta:{blueprintScenarioId:WORKFLOW}}]})
@@ -491,7 +494,30 @@ describe('formal topic catalog pages', () => {
       await click('取消定义修改');expect(cron.get('input').element.value).toBe('original-expression');expect(state.http.saves).toEqual([])
       expect(operations.findAllComponents({name:'ElCheckbox'}).find(c=>c.props('label')==='delete')!.get('input').element.checked).toBe(false)
     }else{
+      const table='Base_WorkflowDefinition',original=state.http.records[table]![0]!
+      if(outcome!=='save')state.http.beforeSave=async()=>{
+        state.http.beforeDefinitionRead=async name=>{
+          if(name!==table)return
+          if(outcome==='hidden-cron')state.http.hiddenFields[table]=['timeExp']
+          const overrides=outcome==='wrong-key'?{rowid:'W2'}:outcome==='wrong-version'?{version:'2'}:
+            outcome==='wrong-cron'?{timeExp:'0 0 10 * * ?'}:outcome==='wrong-filter'?{filter:''}:{}
+          state.http.records[table]=[{...original,...overrides}]
+        }
+      }
       await click('保存定义');expect(state.http.saves).toHaveLength(1)
+      if(outcome!=='save'){
+        expect(wrapper.text()).toContain('定义保存已确认，目录刷新失败')
+        state.http.beforeDefinitionRead=async()=>{}
+        state.http.hiddenFields[table]=[]
+        state.http.records[table]=[original]
+        await cron.get('input').setValue('0 0 11 * * ?');await flushPromises()
+        await click('重读定义目录')
+        expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+        expect(cron.get('input').element.value).toBe('0 0 11 * * ?')
+        expect(state.http.saves).toHaveLength(1)
+      }
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+      expect(wrapper.findAllComponents(RendererButton).some(item=>item.props('label')==='重读定义目录')).toBe(false)
       expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',activeType:'time',timeExp:'0 0 9 * * ?',tableOperate:'add,edit,delete'})])
     }
     expect(state.http.records['Base_WorkflowDefinition']![0]).toMatchObject({tblid:'KEEP_TABLE',filter:'keep-filter',tableOperate:outcome==='cancel'?'add,edit':'add,edit,delete'})
@@ -544,6 +570,7 @@ describe('formal topic catalog pages', () => {
     }
     if(outcome==='confirm-save'||outcome==='separate-table-keys'){
       await click('保存定义');expect(state.http.saves.map(save=>save.table)).toEqual(['Base_WorkflowDefinition'])
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
       expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',dbName:'physical_db',tblName:'Orders',tblid:'T1',filter:''})])
     }else{await click('取消定义修改');expect(targetName()).toBe('OldTable');expect(state.http.saves).toEqual([])}
   })
@@ -586,6 +613,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves).toHaveLength(1)
       await field().get('input').setValue('稍后提交的新草稿');await flushPromises()
       await click('重读定义目录');expect(state.http.saves).toHaveLength(1)
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
       expect(field().get('input').element.value).toBe('稍后提交的新草稿')
     }
     if(outcome==='lost-receipt'){
@@ -602,7 +630,8 @@ describe('formal topic catalog pages', () => {
     expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',name:'正式修改'})])
     expect(state.http.records['Base_WorkflowDefinition']!.find(row=>row['rowid']==='W2')?.['name']).toBe('另一个流程')
     expect(state.http.records['Base_WorkflowDefinition']!.find(row=>row['rowid']==='W1')?.['status']).toBe(outcome==='status-selection'?'1':2)
-    if(outcome!=='lost-receipt')expect(wrapper.getComponent(RendererTable).text()).toContain('正式修改')
+    expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+    expect(wrapper.getComponent(RendererTable).text()).toContain('正式修改')
   })
   it('does not open a nonexistent workflow or allocate a random identity for unsupported creation',async()=>{
     const path=`/apps/${state.appId}/catalog`

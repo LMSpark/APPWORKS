@@ -177,9 +177,9 @@ async function assistCron(): Promise<void> {
     if (cronRequest.value === request) cronRequest.value = undefined
   }
 }
-function closeDefinition(open:boolean):void{if(!open&&!definitionPending.value){cancelCronRequest();triggerOpen.value=false;editTarget.value='';editReady.value=false}}
+function closeDefinition(open:boolean):void{if(!open&&!definitionPending.value){cancelCronRequest();pendingCatalogRead.value=undefined;triggerOpen.value=false;editTarget.value='';editReady.value=false}}
 function cancelDefinition():void{if(definitionLocked.value)return;cancelCronRequest();try{editor()?.discardPendingChanges([editTarget.value]);error.value='';revision.value++}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}
-const pendingCatalogRead=shallowRef<Readonly<{view:DataView;id:string}>>()
+const pendingCatalogRead=shallowRef<Readonly<{view:DataView;id:string;confirmed:DataRow|undefined}>>()
 async function saveDefinition():Promise<void>{
  if(conditionEditing.value){error.value='请先应用或取消触发条件编辑';return}
  const target=editor(),ds=session.runtime?.getDataSet(scenarioId.value),catalog=view.value,id=editTarget.value,own=generation
@@ -193,15 +193,17 @@ async function saveDefinition():Promise<void>{
   if(!rereading){
    if(!target.hasUnconfirmedSave&&!target.hasEditingChanges(id)&&!target.dirtyTracking.hasPendingChanges(id))
     throw Error('本次未提交定义变更')
-   await settleWorkflowSave(target,id)
-   pendingCatalogRead.value={view:target,id}
+   if(await settleWorkflowSave(target,id)==='not-submitted')throw Error('本次未提交定义变更')
+   if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
+   pendingCatalogRead.value={view:target,id,confirmed:target.rows[0]}
   }
   saved=true
-  if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
-  if(catalog){
-   const readback=await catalog.requestRefresh({defer:false})
-   if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'目录未完成本次读取')
-  }
+  const confirmed=pendingCatalogRead.value?.confirmed
+  if(!catalog||!confirmed)throw Error('缺少工作流目录或原定义')
+  const readback=await catalog.requestRefresh({defer:false})
+  if(!active||own!==generation||target!==editor()||id!==editTarget.value||catalog!==view.value)return
+  if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'目录未完成本次读取')
+  LowcodeWorkflowDefinition.assertCatalogReadback(catalog,target,confirmed)
   if(pendingCatalogRead.value?.view===target&&pendingCatalogRead.value.id===id)pendingCatalogRead.value=undefined
  }
  catch(cause){if(active&&own===generation)error.value=(saved?'定义保存已确认，目录刷新失败：':'')+(cause instanceof Error?cause.message:String(cause))}
@@ -214,7 +216,7 @@ watch([scenarioId, projectId], async ([id, project]) => {
   cancelCronRequest()
   ready.value = false; loading.value = true; error.value = ''
   designTarget.value=''; editTarget.value=''; editReady.value=false; editBusy.value=false
-  triggerOpen.value=false; conditionEditing.value=false
+  pendingCatalogRead.value=undefined; triggerOpen.value=false; conditionEditing.value=false
   unsubscribe?.(); view.value = undefined; session.dispose()
   try {
     if (!id) throw new Error('数据工作流入口缺少导航绑定的数据空间ID')

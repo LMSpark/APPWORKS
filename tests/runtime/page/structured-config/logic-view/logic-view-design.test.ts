@@ -688,3 +688,24 @@ describe('logic-view design page', () => {
     wrapper.unmount()
   })
 })
+
+it('exits an unknown output registration without resending or discarding parameter drafts',async()=>{
+ const {wrapper,page}=await publishingPage(),metadata=await LowcodeLogicView.ensureParameters(page)
+ const params=metadata.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+ params.updateEditingValue('P1','testvalue','retain')
+ const click=async(label:string)=>{await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()}
+ http.failAfterWrite=true
+ await click('保存设计')
+ await click('核验发布结果')
+ expect(wrapper.text()).toContain('原请求终态')
+ expect(wrapper.text()).toContain('输出登记结果未知')
+ await click('退出本次核验');await click('确认退出并重读')
+ expect(wrapper.text()).toContain('本次发布已结束')
+ expect(wrapper.text()).not.toContain('输出登记已核对')
+ expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ expect(http.saves).toHaveLength(1)
+ expect(params.getEditingRow('P1')?.['testvalue']).toBe('retain')
+ const outputs=metadata.getView('Base_TblField',LowcodeLogicView.outputFieldViewId)!
+ expect(outputs.hasUnconfirmedSave).toBe(false)
+ expect(outputs.rows.map(row=>row['cnname'])).toEqual(['新编号'])
+})

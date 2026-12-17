@@ -8,6 +8,7 @@ import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch,type DataSpaceDefinitionSavePart} from '../../../../data-space/model-source/data-space-definition-save'
 import {readStructuredConfigScope} from '../../catalog'
 import {LOGIC_VIEW_DESIGN_VIEW} from '../design-ops'
+import {captureLogicViewExit} from '../verification'
 import {LowcodeLogicView} from '../resource'
 import {readStoredDesign} from './publication-inputs'
 import type {LogicViewOutputEdit} from './publication-edit'
@@ -41,6 +42,7 @@ export class LogicViewPublication{
  #outputEdited=false
  #fileConfirmed=false
  #pendingFileBatch:string|null=null
+ #exitOutputs:(()=>void)|undefined
  #output:LogicViewOutputEdit|undefined
  #metadata:DataSet|undefined
  #outputView:DataView|undefined
@@ -153,7 +155,9 @@ export class LogicViewPublication{
     else{this.finish();if(this.#fileEdited||this.#outputEdited)throw Error('原发布已确认，新修改已保留')}
     return Promise.resolve()
    },failed:stage=>{if(stage==='dispatched'){const capture=input.file?this.#fileCapture:this.#outputCapture;if(capture)this.captureRecoveryProof(capture)
-    if(input.file&&this.#file.hasUnconfirmedSave)this.#pendingFileBatch=this.#dataSet.saveJournal.batchId}},
+    if(input.file&&this.#file.hasUnconfirmedSave)this.#pendingFileBatch=this.#dataSet.saveJournal.batchId
+    if(!input.file&&this.#outputView?.hasUnconfirmedSave)this.#exitOutputs=captureLogicViewExit(this.#outputView,input.ids)
+   }},
   }
  }
  /** 预检、原生应用、文件确认、输出确认；任何失败保留实际阶段，不伪造跨来源回滚。 */
@@ -222,6 +226,22 @@ export class LogicViewPublication{
   this.#dataSet.abandonPreparedSaveJournal(journal.batchId)
   this.#output?.cancel()
   this.#phase='cancelled';this.removeListeners()
+ }
+ /** 输出仍待核时允许明确退出，不声明原操作失败或成功。 */
+ get canExitOutputs():boolean{return !this.finished&&!this.#busy&&!!this.#exitOutputs&&this.#outputView?.hasUnconfirmedSave===true}
+ /** 只清理原输出批次并刷新登记，不丢弃设计文件或其他视图的草稿。 */
+ async abandonOutputVerification():Promise<void>{
+  this.scope();this.checkOutputs()
+  const view=this.#outputView
+  if(!view||!this.canExitOutputs||!this.#exitOutputs||!this.#outputCapture||this.#outputCapture.verified)throw Error('缺少原输出待核批次')
+  this.#busy=true
+  try{
+   this.#exitOutputs()
+   this.#phase='cancelled';this.removeListeners()
+   await view.refresh();this.scope()
+   if(view.loadingError)throw view.loadingError
+   if(view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('输出核验已退出，当前登记未完整读取')
+  }finally{this.#busy=false}
  }
  /** 仅撤销尚未派发的本次输出暂存；已确认文件和文件新输入均保留。 */
  cancelBeforeDispatch():void{

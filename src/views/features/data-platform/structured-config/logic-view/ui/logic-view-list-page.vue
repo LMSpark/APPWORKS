@@ -12,6 +12,14 @@
         <RendererForm :data-view-key="catalogKey" :children="editorFields" :grid-columns="1" label-width="110px" :show-data-view-meta="false" />
         <template #footer>
           <RendererButton :data-view-key="catalogKey" :label="unconfirmed ? '核验目录保存结果' : '保存目录'" :disabled="busy" @click="saveCatalog" />
+          <template v-if="unconfirmed && exitOriginal">
+            <RendererButton v-if="!confirmExit" :data-view-key="catalogKey" label="退出目录核验" :disabled="busy" @click="confirmExit=true" />
+            <template v-else>
+              <p>退出将丢弃本次目录草稿并重读。原请求结果仍未知，服务端操作不会撤销。</p>
+              <RendererButton :data-view-key="catalogKey" label="确认退出并重读" :disabled="busy" @click="exitCatalog" />
+              <RendererButton :data-view-key="catalogKey" label="保留原核验" :disabled="busy" @click="confirmExit=false" />
+            </template>
+          </template>
           <RendererButton :data-view-key="catalogKey" label="取消" :disabled="busy || unconfirmed" @click="cancelEditor" />
         </template>
       </RendererDialog>
@@ -26,6 +34,7 @@ import {buildDataViewKey, isDataRow, type DataView, type SparkNode} from '@spark
 import * as SparkComponent from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import {PageTool} from '@spark-appworks/spark-project-model'
+import {captureLogicViewExit} from '@/platform-adapters/resources/structured-config/logic-view/verification'
 import {LowcodeLogicView} from '@/platform-adapters/resources/structured-config/logic-view/resource'
 import {buildApplicationPath, parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
 import rule from './catalog-tool/rule.json?raw'
@@ -41,6 +50,7 @@ const session = new NativePageRuntimeSession({
   remove: () => sparkRemove(PAGE_RUNTIME),
 })
 const view = shallowRef<DataView>(), loading = ref(false), ready = ref(false), error = ref(''), revision = ref(0)
+const confirmExit=ref(false),exitOriginal=shallowRef<()=>void>()
 const busy = ref(false), editing = ref<{id: string | number; create: boolean}>()
 const pending = computed(() => {revision.value; return view.value?.hasEditingChanges() === true || view.value?.dirtyTracking.hasPendingChanges() === true})
 const unconfirmed = computed(() => {revision.value; return view.value?.hasUnconfirmedSave === true})
@@ -99,9 +109,9 @@ async function refreshCatalog(): Promise<void> {
   catch (cause) {if (view.value === target) error.value = cause instanceof Error ? cause.message : String(cause)}
 }
 const editorFields = computed<SparkNode[]>(() => [
-  {type: 'r-select', props: {field: 'sysid', label: '应用系统', readonly: !editing.value?.create, optionDataViewKey: buildDataViewKey('Base_AppSystemList', 'default', scenarioId.value)}},
-  {type: 'r-text', props: {field: 'name', label: '视图名称', readonly: !editing.value?.create}},
-  {type: 'r-text', props: {field: 'description', label: '描述'}},
+  {type: 'r-select', props: {field: 'sysid', label: '应用系统', readonly: busy.value || unconfirmed.value || !editing.value?.create, optionDataViewKey: buildDataViewKey('Base_AppSystemList', 'default', scenarioId.value)}},
+  {type: 'r-text', props: {field: 'name', label: '视图名称', readonly: busy.value || unconfirmed.value || !editing.value?.create}},
+  {type: 'r-text', props: {field: 'description', label: '描述', readonly: busy.value || unconfirmed.value}},
 ])
 async function createView(): Promise<void> {
   const target = view.value, own = generation
@@ -126,12 +136,13 @@ async function saveCatalog(): Promise<void> {
   if (!target || !edit || !current || busy.value) return
   busy.value = true; error.value = ''
   try {
+    confirmExit.value=false
     if (target.dataSet !== current) throw new Error('目录原保存视图已失效')
     if (target.hasUnconfirmedSave) {
       const {batchId, views} = current.saveJournal
-      if (!batchId || !views.some(item => item.state === 'unknown' && item.tableName === target.tableName && item.viewId === target.viewId
+      if (!batchId || views.length !== 1 || !views.some(item => item.state === 'unknown' && item.tableName === target.tableName && item.viewId === target.viewId
         && item.ids.length === 1 && item.ids[0] === edit.id)) throw new Error('请从原目录记录核验保存结果')
-      const result = await current.verifySaveJournalAndRead({batchId, receiptViews: [target], readbackViews: []})
+      const result = await current.verifySaveJournalAndRead({batchId, receiptViews: [target], readbackViews: [], requireOriginalReceipt:true})
       if (result.settlement !== 'confirmed') {
         const cause = result.verificationError ?? result.journal.originalError
         if (result.settlement === 'not-applied') {
@@ -141,13 +152,29 @@ async function saveCatalog(): Promise<void> {
         throw cause ?? new Error('原目录保存未完整确认')
       }
     } else {
-      const result = await current.saveRecord(target, edit.id)
+      exitOriginal.value=undefined
+      const result = await current.saveRecord(target, edit.id).catch((cause:unknown)=>{
+        if(active&&own===generation&&target.hasUnconfirmedSave)exitOriginal.value=captureLogicViewExit(target,[edit.id])
+        throw cause
+      })
       if ((edit.create ? result.createdCount : result.savedCount) !== 1) throw new Error('原记录没有已确认的保存回执')
       if (result.followUpError && active && own === generation) error.value = `目录已确认，但后续处理失败：${result.followUpError.message}`
     }
     if (active && own === generation && !target.hasUnconfirmedSave && !target.hasEditingChanges(edit.id) && !target.dirtyTracking.hasPendingChanges()) editing.value = undefined
   } catch (cause) {if (active && own ===generation) error.value = cause instanceof Error ? cause.message : String(cause)}
   finally {if (active && own === generation) {busy.value = false; revision.value++}}
+}
+async function exitCatalog():Promise<void>{
+ const target=view.value,exit=exitOriginal.value,own=generation
+ if(!target||!exit||busy.value||!confirmExit.value||!editing.value)return
+ busy.value=true;confirmExit.value=false
+ try{
+  exit()
+  exitOriginal.value=undefined;editing.value=undefined;error.value=''
+  await target.refresh()
+  if(target.loadingError)throw target.loadingError
+ }catch(cause){if(active&&own===generation)error.value=cause instanceof Error?cause.message:String(cause)}
+ finally{if(active&&own===generation){busy.value=false;revision.value++}}
 }
 function cancelEditor(): void {
   if (busy.value || unconfirmed.value || !editing.value) return
@@ -170,6 +197,7 @@ function designTarget(viewId: string) {
   return {path, query: {viewId, [SYSTEM_PAGE_NAVIGATION_ID_QUERY]: nodeId}}
 }
 watch(scenarioId, async id => {
+  confirmExit.value=false;exitOriginal.value=undefined
   const own = ++generation
   ready.value = false; loading.value = true; busy.value = false; editing.value = undefined; error.value = ''
   unsubscribe?.(); view.value = undefined; session.dispose()

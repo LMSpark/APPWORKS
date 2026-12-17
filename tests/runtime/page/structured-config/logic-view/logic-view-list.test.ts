@@ -139,7 +139,7 @@ describe('logic-view list page', () => {
     } finally {wrapper.unmount()}
   })
 
-  it('confirms an interrupted catalog insert without replaying it', async () => {
+  it('keeps a matching catalog insert pending until explicit exit without replaying it', async () => {
     const {wrapper} = await openList()
     try {
       await wrapper.findAll('button').find(b => b.text() === '新增视图')!.trigger('click'); await flushPromises()
@@ -157,8 +157,18 @@ describe('logic-view list page', () => {
       expect(verify).toHaveBeenCalledOnce()
       expect(http.saves).toHaveLength(1)
       expect(http.records['Base_DataViewList']).toHaveLength(2)
+      expect(wrapper.findComponent(RendererForm).exists()).toBe(true)
+      expect(ds.getView('Base_DataViewList')?.hasUnconfirmedSave).toBe(true)
+      expect(document.body.textContent).toContain('原请求终态')
+      const click=async(label:string)=>{await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()}
+      await click('退出目录核验');await click('保留原核验')
+      await click('核验目录保存结果')
+      expect(verify).toHaveBeenCalledTimes(2)
+      await click('退出目录核验');await click('确认退出并重读')
+      expect(http.saves).toHaveLength(1)
       expect(wrapper.findComponent(RendererForm).exists()).toBe(false)
       expect(wrapper.findAll('button').find(b => b.text() === '核验目录保存结果')).toBeUndefined()
+      expect(wrapper.getComponent(RendererTable).text()).toContain('待核验视图')
     } finally {wrapper.unmount()}
   })
 
@@ -248,4 +258,29 @@ describe('logic-view list page', () => {
     expect(btn.attributes('disabled')).toBeDefined()
     wrapper.unmount()
   })
+})
+
+it('keeps a catalog edit pending on a different current value and protects later local edits',async()=>{
+ const {wrapper}=await openList()
+ try{
+  const click=async(label:string)=>{await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()}
+  await wrapper.getComponent(RendererTable).get('.el-table__body .el-table__row').trigger('click');await flushPromises()
+  await click('编辑视图')
+  const form=wrapper.getComponent(RendererForm)
+  await form.findAllComponents(FieldText).find(f=>f.props('field')==='description')!.get('input').setValue('本次描述')
+  http.failAfterWrite=true
+  await click('保存目录')
+  http.records['Base_DataViewList']![0]!['description']='后续正式值'
+  await click('核验目录保存结果')
+  const ds=wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(LowcodeLogicView.navigationScenarioId)!
+  const view=ds.getView('Base_DataViewList')!
+  expect(view.hasUnconfirmedSave).toBe(true)
+  await click('退出目录核验')
+  view.updateEditingValue('V1','description','新草稿')
+  await click('确认退出并重读')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect(view.getEditingRow('V1')?.['description']).toBe('新草稿')
+  expect(http.saves).toHaveLength(1)
+  expect(http.records['Base_DataViewList']![0]!['description']).toBe('后续正式值')
+ }finally{wrapper.unmount()}
 })

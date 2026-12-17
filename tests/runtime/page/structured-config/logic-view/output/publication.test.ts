@@ -216,6 +216,7 @@ describe('logic view two-source publication through original DataSets',()=>{
   await expect(command.verify()).rejects.toThrow('SPARK_SAVE_UNVERIFIABLE')
   const outputs=page.getDataSet(LowcodeLogicView.parameterScenarioId)!.getView('Base_TblField',LowcodeLogicView.outputFieldViewId)!
   outputs.updateEditingValue('F1','cnname','later output')
+  await expect(command.abandonOutputVerification()).rejects.toThrow('新修改')
   await expect(command.retireNotAppliedOutputs()).rejects.toThrow()
   expect(outputs.getEditingRow('F1')?.['cnname']).toBe('later output')
   expect(command.finished).toBe(false);expect(http.saves).toHaveLength(0)
@@ -455,14 +456,15 @@ describe('logic view two-source publication through original DataSets',()=>{
   expect(command.fileConfirmed).toBe(true);expect(command.finished).toBe(true)
   expect(file.getEditingRow('V1')?.['designJson']).toContain('later input')
  })
- it('confirms the original output capture by exact readback without replaying SaveView',async()=>{
+ it('retains the original output capture after matching readback without replaying SaveView',async()=>{
   const {command}=await workspace();http.onFile=()=>{http.failAfterWrite=true}
   await expect(command.save()).rejects.toThrow()
   expect(command.needsVerification).toBe(true);expect(command.fileConfirmed).toBe(true)
   const dispatched=http.saves.length;http.failAfterWrite=false
-  await expect(command.verify()).resolves.toBeUndefined()
-  expect(command.finished).toBe(true);expect(http.saves).toHaveLength(dispatched)
-  expect(command.needsVerification).toBe(false);expect(command.fileConfirmed).toBe(true)
+  await expect(command.verify()).rejects.toThrow('原请求终态')
+  expect(command.finished).toBe(false);expect(http.saves).toHaveLength(dispatched)
+  expect(command.needsVerification).toBe(true);expect(command.fileConfirmed).toBe(true)
+  await expect(command.save()).rejects.toThrow('原发布结果尚未确认')
   expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
  })
 })

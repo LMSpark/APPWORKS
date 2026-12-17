@@ -31,7 +31,10 @@ export class LowcodeLogicView {
  static async loadCatalog(scenarioId:string):Promise<DataSet>{
   if(scenarioId!==this.navigationScenarioId)throw Error('逻辑视图目录场景身份不匹配')
   const projectId=lowcodeApi.readRequestScope().headers['X-AppId'];if(!projectId)throw Error('请先选择执行应用')
-  return loadLowcodeRuntimeScenario({projectId,scenarioId})
+  const dataSet=await loadLowcodeRuntimeScenario({projectId,scenarioId})
+  const catalog=dataSet.getView(this.catalogMetaName)?.dataTable
+  catalog?.setCrudConfig({...catalog.crudConfig,requireOriginalReceipt:true})
+  return dataSet
  }
  /** 声明同一次工具调用的两个正式空间；元数据空间延后到实际显示参数或来源时装配。 */
  static editorRuntimeOptions(input:Readonly<{scenarioId:string;viewId:string}>):PageRuntimeOptions{
@@ -44,7 +47,14 @@ export class LowcodeLogicView {
     assertCurrent()
     if(id!==scenarioId&&id!==this.parameterScenarioId)throw Error('逻辑视图工作区未声明该空间')
     const dataSet=await (id===scenarioId?this.loadCatalog(id):loadLowcodeRuntimeScenario({projectId,scenarioId:id}))
-    try{assertCurrent();return dataSet}catch(cause){dataSet.destroy();throw cause}
+    try{
+     assertCurrent()
+     if(id===this.parameterScenarioId){
+      const outputs=dataSet.getView('Base_TblField',this.outputFieldViewId)?.dataTable
+      outputs?.setCrudConfig({...outputs.crudConfig,requireOriginalReceipt:true})
+     }
+     return dataSet
+    }catch(cause){dataSet.destroy();throw cause}
    }}
  }
  /** 只查询本次正式编辑目标，不查询目录全集，不自动加载其它工作区。 */

@@ -28,11 +28,13 @@
       <p v-else-if="publicationState.published" role="status">已回读当前设计，输出登记已核对。</p>
       <p v-else-if="publicationState.finished" role="status">本次发布已结束；已确认的设计不会回滚。</p>
       <RendererButton :data-view-key="designKey" :label="publicationState.needsVerification ? '核验发布结果' : publicationState.pending && publicationState.fileConfirmed ? '继续保存输出' : '保存设计'" button-type="primary" :disabled="busy || nodeEditing || completeEditing || !publicationState.canSave && !publicationState.needsVerification" @click="save" />
-      <template v-if="publicationState.needsVerification && designView.hasUnconfirmedSave">
-        <p role="status">原设计保存结果未知。读取当前内容不能确认原请求，输出尚未提交。</p>
+      <template v-if="publicationState.needsVerification && (designView.hasUnconfirmedSave || publicationState.canExitOutputs)">
+        <p v-if="publicationState.canExitOutputs" role="status">输出登记结果未知。当前值不能确认原请求。</p>
+        <p v-else role="status">原设计保存结果未知。读取当前内容不能确认原请求，输出尚未提交。</p>
         <RendererButton v-if="!confirmExit" :data-view-key="designKey" label="退出本次核验" :disabled="busy" @click="confirmExit=true" />
         <template v-else>
-          <p>退出将丢弃本次设计和输出草稿，重新读取当前设计，不会撤销服务端操作。</p>
+          <p v-if="publicationState.canExitOutputs">退出将丢弃本次输出草稿并重读登记。服务端操作不会撤销。</p>
+          <p v-else>退出将丢弃本次设计和输出草稿，重新读取当前设计，不会撤销服务端操作。</p>
           <RendererButton :data-view-key="designKey" label="确认退出并重读" :disabled="busy" @click="exitVerification" />
           <RendererButton :data-view-key="designKey" label="保留原核验" :disabled="busy" @click="confirmExit=false" />
         </template>
@@ -79,7 +81,7 @@ const publicationState=computed(()=>{
  const command=publication.value
  return{pending:command?.pending===true,finished:command?.finished===true,published:command?.published===true,
   fileConfirmed:command?.fileConfirmed===true,needsVerification:command?.needsVerification===true,
-  canAcceptCurrent:command?.canAcceptCurrent===true,canRetireNotAppliedOutputs:command?.canRetireNotAppliedOutputs===true,
+  canExitOutputs:command?.canExitOutputs===true,canAcceptCurrent:command?.canAcceptCurrent===true,canRetireNotAppliedOutputs:command?.canRetireNotAppliedOutputs===true,
   canCancelBeforeDispatch:command?.canCancelBeforeDispatch===true,canSave:!command?.pending||command.canSave}
 })
 useSystemPageDirtySource({get isDirty(){return nodeEditing.value||completeEditing.value||publication.value?.pending===true}})
@@ -149,6 +151,7 @@ async function exitVerification():Promise<void>{
  const command=publication.value
  if(!command||!confirmExit.value)return
  confirmExit.value=false
+ if(command.canExitOutputs){await runPublication(()=>command.abandonOutputVerification());return}
  await runPublication(()=>command.abandonFileVerification())
  if(command===publication.value&&command.finished)await reload()
 }

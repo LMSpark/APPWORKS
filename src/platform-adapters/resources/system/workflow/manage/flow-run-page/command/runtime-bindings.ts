@@ -36,11 +36,12 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         const descriptor = typeof key === 'string' ? parseDataViewKey(key) : null
         if (explicit && (row['action'] !== 'revoke' || !descriptor || descriptor.scope !== ds?.scenarioId
           || descriptor.tableName !== 'WFOBJ_FLOW_RELATIONLINE_STEP' || descriptor.viewId !== 'appendParticipants')) throw Error('撤回追加行缺少本空间原步骤完整视图键')
-        const steps = explicit && typeof key === 'string' ? resolveDataViewKey(key, ds) : ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
+        const resolveSteps = () => explicit && typeof key === 'string' ? resolveDataViewKey(key, ds) : ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
+        const steps = resolveSteps()
         const instances = ds?.getView('WFOBJ_FLOW')
-        const targets = steps?.rows.filter(item => item['rowid'] === row['stepId'] && item['WFOBJID'] === row['flowObjectId']) ?? []
+        const targets = steps?.rows.filter(item => item['rowid'] === row['stepId']) ?? []
         const step = targets[0]
-        if (!steps || targets.length !== 1 || !step) throw Error('审批命令缺少唯一正式步骤')
+        if (!steps || targets.length !== 1 || !step || step['WFOBJID'] !== row['flowObjectId']) throw Error('审批命令缺少唯一正式步骤')
         const assertStep = steps.captureReadRow(step, explicit || row['action'] === 'append' ? ['rowid', 'WFOBJID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] : ['rowid', 'WFOBJID'])
         if (explicit && !canRevokeFlowAppendRecord({STATUS: step['STATUS'], StepState: step['StepState']})) throw Error('原追加步骤当前不可撤回')
         const assertObject = captureFlowWorkbenchInstance(instances, {objectId: row['flowObjectId'], ...(row['action'] === 'submit'
@@ -50,7 +51,7 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         return () => {
           guard(); assertStep(); assertObject()
           appendConfig?.assertCurrent()
-          if (explicit && typeof key === 'string' && resolveDataViewKey(key, ds) !== steps) throw Error('原追加步骤视图已变化')
+          if (resolveSteps() !== steps || ds?.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
         }
       },
       dispatch: async row => {

@@ -34,7 +34,14 @@ export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpa
       if (!steps || matches.length !== 1 || !step) throw Error('审批选项缺少唯一正式步骤')
       const assertStep = steps.captureReadRow(step, ['rowid', 'WFOBJID'])
       const assertObject = captureFlowWorkbenchInstance(objects, {objectId: step['WFOBJID'], modelId: params.modelId ?? '', businessRowId: params.busRowId ?? ''})
-      return () => {guard(); assertStep(); assertObject()}
+      return () => {
+        guard()
+        assertStep()
+        assertObject()
+        if (ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP') !== steps || ds.getView('WFOBJ_FLOW') !== objects) {
+          throw Error('审批选项原步骤或实例视图已变化')
+        }
+      }
     }})
   }, ApprovalCandidates: view => {
     const ds = view.dataSet, source = ds?.getView('ApprovalOptions', 'default')

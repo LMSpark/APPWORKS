@@ -12,11 +12,13 @@ import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixt
 
 class Http extends ApiBackend {
   result = true
+  afterDispatch?: () => void
   calls: RequestConfig[] = []
   beforeOptions?: () => Promise<void>
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
     if (config.url === '/api/DataOperation/GetData') return super.executeRequest(config)
     this.calls.push(config)
+    this.afterDispatch?.()
     if (config.url === '/api/Flow/GetOptionButtonHandleUserOptionData') {
       await this.beforeOptions?.()
       return {data: {Code: 200, Result: {nextNodes: [{rowid: 'N1'}], execUser: [{nodeId: 'N1', userList: []}]}}, status: 200, statusText: 'OK', headers: {}}
@@ -24,7 +26,7 @@ class Http extends ApiBackend {
     return {data: {Code: 200, Result: this.result}, status: 200, statusText: 'OK', headers: {}}
   }
 }
-it('submits the captured instance and step through the original command view', async () => {
+async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
   const text = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8')
   const config = new ScenarioViewConfig(scene, text)
@@ -43,12 +45,80 @@ it('submits the captured instance and step through the original command view', a
   const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}})
   const command = ds.getView('ApprovalCommand'), steps = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP'), objects = ds.getView('WFOBJ_FLOW')
   if (!command || !steps || !objects) throw Error('fixture views missing')
-  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => [{rowid: 'S1', WFOBJID: 'WF1'}]})
+  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => stepRows})
   objects.queryContext = {...objects.queryContext, rowid: 'WF1'}
   await Promise.all([steps.refresh(), objects.refresh()])
   const factory = bindings.commandBindings?.['workflow:approval']
   if (!factory) throw Error('binding missing')
   bindDataSetCommandSubmit(command, factory(command))
+  const optionsView = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
+  const optionFactory = createApprovalOptionsBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}}).projectionBindings?.['ApprovalOptions']
+  if (!optionFactory) throw Error('option factory missing')
+  bindDataSetReadonlyCommandQuery(optionsView, optionFactory(optionsView))
+  return {ds, http, config, target, objects, steps, command, optionsView}
+}
+
+it('refuses ambiguous step ownership before dispatch', async () => {
+  const {ds, http, steps} = await fixture([{rowid:'S1',WFOBJID:'WF1'}, {rowid:'S1',WFOBJID:'WF2'}])
+  try {
+    expect(steps.rows).toHaveLength(2)
+    await expect(submitApprovalCommand(ds, {action:'revoke', flowObjectId:'WF1', stepId:'S1'})).rejects.toThrow(/唯一正式步骤/)
+    expect(http.calls).toHaveLength(0)
+  } finally {ds.destroy()}
+})
+
+async function replaceableTarget(name: string) {
+  const current = await fixture()
+  const replacement = await fixture()
+  const original = current.ds.getView.bind(current.ds)
+  let replaced = false
+  const lookup = vi.spyOn(current.ds, 'getView').mockImplementation((model, id) =>
+    replaced && model === name ? replacement.ds.getView(model, id) : original(model, id))
+  return {...current, replace: () => {replaced = true}, dispose: () => {
+    lookup.mockRestore()
+    current.ds.destroy()
+    replacement.ds.destroy()
+  }}
+}
+
+it.each(['WFOBJ_FLOW', 'WFOBJ_FLOW_RELATIONLINE_STEP'])('rejects replaced %s before dispatch', async name => {
+  const {ds, http, command, replace, dispose} = await replaceableTarget(name)
+  try {
+    await command.refresh()
+    await command.addRow({rowid:'C1', action:'revoke', flowObjectId:'WF1', stepId:'S1', nextNode:[], isReturn:false})
+    replace()
+    await expect(ds.saveRecord(command, 'C1')).rejects.toThrow(/视图已变化/)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+  } finally {dispose()}
+})
+
+it.each(['WFOBJ_FLOW', 'WFOBJ_FLOW_RELATIONLINE_STEP'])('preserves an unresolved command after dispatch despite replaced %s', async name => {
+  const {ds, http, command, replace, dispose} = await replaceableTarget(name)
+  try {
+    http.afterDispatch = replace
+    const input = {action:'revoke', flowObjectId:'WF1', stepId:'S1'}
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/结果未知/)
+    expect(command.hasUnconfirmedSave).toBe(true)
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/禁止重新提交/)
+    expect(http.calls).toHaveLength(1)
+  } finally {dispose()}
+})
+
+it.each(['WFOBJ_FLOW', 'WFOBJ_FLOW_RELATIONLINE_STEP'])('rejects replaced %s during option lookup', async name => {
+  const {http, optionsView, replace, dispose} = await replaceableTarget(name)
+  try {
+    optionsView.queryContext = {modelId:'FM1', stepId:'S1', busRowId:'BUS1', formid:''}
+    http.beforeOptions = async () => replace()
+    await optionsView.refresh()
+    expect(optionsView.loadingError?.message).toMatch(/视图已变化/)
+    expect(optionsView.rows).toHaveLength(0)
+    expect(http.calls).toHaveLength(1)
+  } finally {dispose()}
+})
+
+it('submits the captured instance and step through the original command view', async () => {
+  const {ds, http, config, target, objects, steps, command, optionsView} = await fixture()
   try {
     expect(objects.loadingError).toBeNull()
     expect(objects.rows.map(row => row['rowid'])).toEqual(['WF1'])
@@ -63,10 +133,7 @@ it('submits the captured instance and step through the original command view', a
       await submitApprovalCommand(ds, {action, flowObjectId: 'WF1', stepId: 'S1', nodeId: 'N1', idea: '退回'})
       expect(http.calls.at(-1)?.url).toBe(`/api/Flow/${endpoint}`)
     }
-    const optionsView = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
-    const optionFactory = createApprovalOptionsBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}}).projectionBindings?.['ApprovalOptions']
-    if (!optionFactory) throw Error('option factory missing')
-    bindDataSetReadonlyCommandQuery(optionsView, optionFactory(optionsView))
+
     optionsView.queryContext = {modelId: 'FM1', stepId: 'S1', busRowId: 'BUS-OTHER', formid: ''}
     const beforeOptions = http.calls.length
     await optionsView.refresh()

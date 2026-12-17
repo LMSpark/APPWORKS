@@ -71,7 +71,12 @@ export function readFlowRunBackTargets(data: Record<string, unknown>): readonly 
 /** 候选只能缩小已开放的强退范围，重复键不能作为唯一目标。 */
 export function readFlowRunForceTargets(data: Record<string, unknown>): readonly FlowRunHandleNodeOption[] {
   if (!readFlowRunAllowForceBack(data)) return []
-  const keys = ['forceBackNodes', 'ForceBackNodeList', 'forceBackNodeList', 'ForceBackNodes'].filter(key => Object.hasOwn(data, key))
+  return uniqueTargets(data, ['forceBackNodes', 'ForceBackNodeList', 'forceBackNodeList', 'ForceBackNodes'])
+}
+
+/** 同一个目标只能有一组原始候选和一个可辨认的正式键。 */
+function uniqueTargets(data: Record<string, unknown>, aliases: readonly string[]): readonly FlowRunHandleNodeOption[] {
+  const keys = aliases.filter(key => Object.hasOwn(data, key))
   if (keys.length !== 1 || !keys[0]) return []
   const raw = data[keys[0]]
   if (!Array.isArray(raw)) return []
@@ -86,4 +91,41 @@ export function assertFlowRunReturn(data: Record<string, unknown>, action: unkno
   if (action === 'forceBack' && !readFlowRunForceTargets(data).some(node => node.id === nodeId)) throw Error('强制退回目标不在获准选项中')
   if (action === 'back' && !readFlowRunBackTargets(data).length) throw Error('原选项未开放普通退回')
   if (action === 'toCreator' && !readFlowRunAllowCreator(data)) throw Error('当前节点未开放退回发起人')
+}
+
+/** 保留无后继的退回入口。候选或方向冲突时不投影可提交分支。 */
+export function readFlowRunNextTargets(data: Record<string, unknown>): readonly FlowRunHandleNodeOption[] {
+  const aliases = ['nextNodes', 'NextNodeList', 'nextNodeList', 'nodes']
+  const keys = aliases.filter(name => Object.hasOwn(data, name))
+  if (!keys.length) return []
+  const key = keys[0]
+  if (keys.length !== 1 || !key) throw Error('办理下一节点列表冲突')
+  const rows = data[key], targets = uniqueTargets(data, keys)
+  if (!Array.isArray(rows) || targets.length !== rows.length) throw Error('办理下一节点身份重复或无效')
+  if (rows.some((row: unknown, index) => !isRecord(row)
+    || ['direction', 'Direction'].some(name => Object.hasOwn(row, name) && row[name] !== targets[index]?.direction)
+    || ['isTurnBack', 'IsTurnBack'].some(name => Object.hasOwn(row, name)
+      && (!['string', 'number', 'boolean'].includes(typeof row[name]) || readTruthyFlag(row[name]) !== targets[index]?.isTurnBack)))) {
+    throw Error('办理下一节点方向或返回标志冲突')
+  }
+  return targets
+}
+
+/** 页面与命令共用原选项。返回标志只有一个，不能扩大到不允许返回的分支。 */
+export function assertFlowRunBranches(data: Record<string, unknown>, nodes: unknown, returning: boolean): void {
+  if (!Array.isArray(nodes) || !nodes.length) throw Error('请至少选择一个提交节点')
+  const current = data['curNode']
+  if (nodes.length > 1 && (!isRecord(current) || (current['TYPEID'] !== '20' && current['TYPEID'] !== 20))) throw Error('当前节点一次只能提交一个节点')
+  const targets = readFlowRunNextTargets(data)
+  const seen = new Set<string>(), directions = new Set<string>()
+  for (const item of nodes) {
+    if (!isRecord(item)) throw Error('审批下一节点身份无效')
+    const target = targets.find(node => node.id === item['NodeId'])
+    if (!target || seen.has(target.id)) throw Error('提交节点不在原候选内或重复')
+    seen.add(target.id)
+    if (target.direction !== 'forward' && target.direction !== 'backward') throw Error('办理节点方向尚未确认')
+    directions.add(target.direction)
+    if (returning && (target.direction !== 'backward' || target.isTurnBack !== true)) throw Error('该节点不允许返回原办理人')
+  }
+  if (directions.size > 1) throw Error('不允许同时提交向前和向后节点')
 }

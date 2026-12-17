@@ -4,7 +4,7 @@
  */
 import type {DataRow, DataSet} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertFlowRunCurrentNode, assertFlowRunReturn} from '../flow-run-handle-options'
+import {assertFlowRunBranches, assertFlowRunCurrentNode, assertFlowRunReturn} from '../flow-run-handle-options'
 
 export function captureHandlingOptions(ds: DataSet, step: DataRow, input: Readonly<DataRow>): () => void {
   const view = ds.getView('ApprovalOptions'), row = view?.rows[0]
@@ -19,6 +19,7 @@ export function captureHandlingOptions(ds: DataSet, step: DataRow, input: Readon
       || context['modelId'] !== input['flowId'] || context['busRowId'] !== (input['busRowid'] ?? '')
       || context['formid'] !== (input['formKey'] ?? '')) throw Error('命令与原办理选项目标不符')
     assertFlowRunCurrentNode(payload, step['ReceiveNodeModelId'])
+    if (input['action'] === 'submit') assertFlowRunBranches(payload, input['nextNode'], input['isReturn'] === true)
     assertFlowRunReturn(payload, input['action'], input['nodeId'])
   }
 }

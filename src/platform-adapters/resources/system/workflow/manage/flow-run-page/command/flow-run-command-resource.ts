@@ -31,7 +31,7 @@ export function formSignature(value: unknown): string | undefined {
 function receiverSignature(value: unknown): string {
   return JSON.stringify(readFlowAppendReceivers(value))
 }
-function nodeSignature(value: unknown): string {
+export function nodeSignature(value: unknown): string {
   if (value === undefined) return '[]'
   if (!Array.isArray(value)) throw Error('审批下一节点须为数组')
   const nodes = value.map((node: unknown) => {

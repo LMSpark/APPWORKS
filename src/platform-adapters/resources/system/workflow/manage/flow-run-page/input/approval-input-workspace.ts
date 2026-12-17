@@ -5,13 +5,12 @@
  */
 import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResourceView, ensureDataSetStaticInputTable, type DataSet, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {assertFlowRunReturn, parseFlowRunHandleNodeOptions, readFlowRunForceTargets} from '../flow-run-handle-options'
+import {assertFlowRunBranches, assertFlowRunReturn, readFlowRunNextTargets, readFlowRunForceTargets} from '../flow-run-handle-options'
 import {parseFlowRunExecUsers} from '../flow-run-exec-users'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
 type Target = Readonly<{flowObjectId: string; modelId: string; stepId: string; busRowId: string; formid: string}>
 export type ApprovalInputCapture = Readonly<{input: Readonly<DataRow>; payload: Readonly<DataRow>; assertCurrent: () => void}>
-const nextKeys = ['nextNodes', 'NextNodeList', 'nextNodeList', 'nodes']
 const forceTargetResource = {resourceType: 'logical-view', resourceId: 'workflow:ApprovalForceTargets'}
 
 /** Register empty, instance-owned views without reading approval options. */
@@ -61,8 +60,7 @@ export class FlowRunApprovalInputWorkspace {
     const assertSource = source.captureReadRow(row, ['payload'])
     assertSource()
     if (!isRecord(row['payload'])) throw Error('办理选项结构无效')
-    const data = row['payload'], next = parseFlowRunHandleNodeOptions(data, nextKeys), configs = parseFlowRunExecUsers(data)
-    if (new Set(next.map(node => node.id)).size !== next.length) throw Error('办理下一节点身份重复')
+    const data = row['payload'], next = readFlowRunNextTargets(data), configs = parseFlowRunExecUsers(data)
     if (next.some(node => configs.some(config => config.nodeId === node.id && config.allowChange === true && (config.maxNum ?? 0) > 0))) {
       const directory = this.options.userDirectory?.()
       if (!directory) throw Error('允许扩选的节点缺少正式人员目录')
@@ -134,7 +132,7 @@ export class FlowRunApprovalInputWorkspace {
     let selected: Array<Readonly<{nodeId: string; title: string; direction: string; selectedUsers: string[]}>> = []
     let nodeId = ''
     if (action === 'submit') {
-      const definitions = parseFlowRunHandleNodeOptions(data, nextKeys), configs = parseFlowRunExecUsers(data)
+      const definitions = readFlowRunNextTargets(data), configs = parseFlowRunExecUsers(data)
       if (this.nodes.rows.length !== definitions.length) throw Error('办理节点参数与原选项不符')
       selected = this.nodes.rows.flatMap(row => {
         const id = this.nodes.getPkKey(row), value = id === undefined ? undefined : this.nodes.getEditingRow(id) ?? row
@@ -164,10 +162,8 @@ export class FlowRunApprovalInputWorkspace {
         }
         return [{nodeId: node.id, title: node.title, direction: node.direction, selectedUsers: users.map(String)}]
       })
-      if (!selected.length) throw Error('请至少选择一个提交节点')
-      if (selected.length > 1 && String(current['TYPEID'] ?? '') !== '20') throw Error('当前节点一次只能提交一个节点')
-      if (new Set(selected.map(node => node.direction)).size > 1) throw Error('不允许同时提交向前和向后节点')
       nodes = selected.map(node => ({NodeId: node.nodeId, ExecUserList: node.selectedUsers}))
+      assertFlowRunBranches(data, nodes, returnState.value)
     } else if (action === 'forceBack') {
       nodeId = String(parameters['forceNodeId'] ?? '')
     }

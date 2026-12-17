@@ -14,7 +14,7 @@ import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixt
 class Http extends ApiBackend {
   result: unknown = true
   options: Record<string, unknown> = {curNode:{rowid:'N2', AllowToCreator:true}, AllowToForceBack:true,
-    forceBackNodes:[{rowid:'N1'}], allowToBackSteps:[{rowid:'N1'}], nextNodes:[{rowid:'N1'}], execUser:[{nodeId:'N1', userList:[]}]}
+    forceBackNodes:[{rowid:'N1'}], allowToBackSteps:[{rowid:'N1'}], nextNodes:[{rowid:'N1', direction:'backward', isTurnBack:true}], execUser:[{nodeId:'N1', userList:[]}]}
   httpFailure = false; token = 't'; appId = 'APP'
   afterDispatch?: () => void
   calls: RequestConfig[] = []
@@ -207,7 +207,7 @@ it('submits the captured instance and step through the original command view', a
   } finally {ds.destroy()}
 })
 
-const submission = {action:'submit', flowObjectId:'WF1', stepId:'S1', flowId:'FM1', busRowid:'BUS1', formKey:'F1'}
+const submission = {action:'submit', nextNode:[{NodeId:'N1', ExecUserList:[]}], flowObjectId:'WF1', stepId:'S1', flowId:'FM1', busRowid:'BUS1', formKey:'F1'}
 
 it('omits absent form parameters and does not send a synthetic form URL', async () => {
   const {ds, http} = await fixture()
@@ -242,7 +242,7 @@ it('refuses changed nested form parameters between capture and dispatch', async 
   const {ds, command, http} = await fixture()
   try {
     await command.refresh()
-    await command.addRow({...submission, rowid:'C1', nextNode:[], isReturn:false, formParams:{flag:[false]}})
+    await command.addRow({...submission, rowid:'C1', isReturn:false, formParams:{flag:[false]}})
     command.updateEditingValue('C1', 'formParams', {flag:[true]})
     await expect(ds.saveRecord(command, 'C1')).rejects.toThrow(/捕获目标/)
     expect(http.calls).toHaveLength(0)
@@ -426,5 +426,38 @@ it.each(['wrong-node','missing-node','alias-conflict','creator-missing','creator
     expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(0)
     expect(command.hasUnconfirmedSave).toBe(false)
     expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  } finally {ds.destroy()}
+})
+
+it.each(['missing','empty','other','duplicate','ambiguous','conflict','two-lists','direction','unknown','mixed','single','return','denied','switched','parallel'])('checks original submit branches for %s', async mode => {
+  const {ds, http, command, readOptions} = await fixture()
+  try {
+    const first = {rowid:'N1', direction:'forward'}
+    const second = {rowid:'N2-next', direction: mode === 'mixed' ? 'backward' : 'forward'}
+    http.options['curNode'] = {rowid:'N2', TYPEID: mode === 'single' ? '1' : '20'}
+    http.options['nextNodes'] = [first, second]
+    if (mode === 'ambiguous') http.options['nextNodes'] = [first, first]
+    if (mode === 'conflict') http.options['nextNodes'] = [{...first, NodeId:'OTHER'}]
+    if (mode === 'two-lists') http.options['nodes'] = [second]
+    if (mode === 'direction') http.options['nextNodes'] = [{...first, Direction:'backward'}]
+    if (mode === 'unknown') http.options['nextNodes'] = [{rowid:'N1'}]
+    if (mode === 'denied') http.options['nextNodes'] = [{rowid:'N1', direction:'backward', isTurnBack:false}]
+    if (mode === 'missing') delete http.options['nextNodes']
+    await readOptions()
+    const ids = mode === 'empty' ? [] : mode === 'other' ? ['OTHER'] : mode === 'duplicate' ? ['N1','N1']
+      : ['parallel','mixed','single'].includes(mode) ? ['N2-next','N1'] : ['N1']
+    const nextNode = ids.map(NodeId => ({NodeId, ExecUserList:[]}))
+    const pending = submitApprovalCommand(ds, {...submission, nextNode, isReturn:mode === 'return' || mode === 'denied'})
+    if (mode === 'switched') nextNode.splice(0, 1, {NodeId:'N2-next', ExecUserList:[]})
+    if (mode === 'parallel') {
+      await pending
+      expect(http.calls).toHaveLength(1)
+      expect(http.calls[0]?.data).toMatchObject({nextNode})
+    } else {
+      await expect(pending).rejects.toThrow()
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
   } finally {ds.destroy()}
 })

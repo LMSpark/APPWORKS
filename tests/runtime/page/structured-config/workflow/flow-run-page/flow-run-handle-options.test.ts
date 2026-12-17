@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest'
 import {
   parseFlowRunHandleNodeOptions,
   readFlowRunAllowForceBack,
+  readFlowRunNextTargets,
 } from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-handle-options'
 
 describe('flow-run-handle-options', () => {
@@ -23,4 +24,15 @@ describe('flow-run-handle-options', () => {
     expect(parseFlowRunHandleNodeOptions(source, ['ForceBackNodeList'])).toEqual([{id: 'N0', title: '发起'}])
     expect(readFlowRunAllowForceBack(source)).toBe(true)
   })
+})
+
+it('distinguishes empty branches from conflicting or malformed options', () => {
+  const node = {rowid:'N', direction:'backward', isTurnBack:true}
+  expect(readFlowRunNextTargets({})).toEqual([])
+  expect(readFlowRunNextTargets({nextNodes:[]})).toEqual([])
+  expect(readFlowRunNextTargets({NextNodeList:[node]})).toMatchObject([{id:'N', isTurnBack:true}])
+  for (const nextNodes of [[node,node], [null], [{...node, IsTurnBack:false}], [{...node, isTurnBack:['true']}], 'N']) {
+    expect(() => readFlowRunNextTargets({nextNodes})).toThrow()
+  }
+  expect(() => readFlowRunNextTargets({nextNodes:[], nodes:[node]})).toThrow()
 })

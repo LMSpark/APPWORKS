@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1037 批（04-02-03，本地验证）。[标准树](../../packages/spark-component/src/components/containers/data-views/RendererTree/RendererTree.vue#L138)忽略原生选项 treeProps.data，只显示绑定视图的节点。[投影](../../packages/spark-component/src/components/containers/data-views/view-tree-state.ts#L267)遇到读取失败立即撤下旧节点，保留视图原行。读取中与失败时不报正常空树。总数为 3 的空页提示当前页没有记录，确认零条后恢复自定义空提示。[包内状态切换](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L279)与[工单挂载](../../tests/ui/renderer/data-view-errors.test.ts#L128)覆盖失败、恢复及传入额外行的反例。
+
 2026-12-18 第 1036 批（04-02-02，本地验证）。[字段容器](../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue#L98)切换同键模型时，[展示镜像](../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync.ts#L54)只保留当前模型的可枚举字段。[包内反例](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L272)区分未声明字段与显式 undefined，保留 false 和 0。[挂载往返](../../tests/ui/renderer/renderer-form-detail.test.ts#L1157)由子组件枚举字段，第二个模型看不到前一个的 internalNote，切回后原草稿仍在，换入时未回写新模型。仅展示镜像移除旧键，业务模型不据此删字段。
 
 2026-12-18 第 1035 批接收[运行输入与视图接收](04-02-01-runtime-inputs.md#验收标准)的本地结果。组件按当前调用取得已核视图。可选区块缺失时展示其错误，不借用同名替代视图，不把该区块的参数传给详情。正式版本、租户绑定和原资源引用仍由工单联验核查。

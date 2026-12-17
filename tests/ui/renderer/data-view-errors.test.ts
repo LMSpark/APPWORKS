@@ -4,7 +4,7 @@ import {defineComponent,effectScope,h,onBeforeUnmount,shallowRef} from 'vue'
 import ElementPlus,{ElTable,ElTableColumn} from 'element-plus'
 import {DataSet,DataSpaceQueryContext,DataSpaceQueryTable,RequestState} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {PAGE_RUNTIME,RendererList,RendererTable,RendererVirtualCard,Spark,useSparkComponent} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME,RendererList,RendererTable,RendererTree,RendererVirtualCard,Spark,useSparkComponent} from '@spark-appworks/spark-component'
 import {useDataViewState} from '../../../packages/spark-component/src/components/containers/data-views/view-runtime-state'
 import DataViewMetaBar from '../../../packages/spark-component/src/components/containers/data-views/DataViewMetaBar.vue'
 
@@ -125,7 +125,7 @@ it('withdraws stale summaries on read failure and restores the actual page indep
  expect(wrapper.find('[role="alert"]').exists()).toBe(false)
 })
 
-it.each(['list','table','card'])('distinguishes denied, partial and confirmed empty reads in the %s',async kind=>{
+it.each(['list','table','card','tree','tree-with-data'])('distinguishes denied, partial and confirmed empty reads in the %s',async kind=>{
  const ds=DataSet.fromJson({scenarioId:'ORDERS',tables:{Orders:{modelBinding:{modelId:'M',modelName:'Orders'},
   columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{autoLoad:false}}}}})
  const view=ds.getView('Orders')!
@@ -144,6 +144,8 @@ it.each(['list','table','card'])('distinguishes denied, partial and confirmed em
   onBeforeUnmount(()=>runtime.dispose())
   return()=>kind==='list'?h(RendererList,{...props,emptyText:'没有工单'})
    :kind==='card'?h(RendererVirtualCard,{...props,emptyText:'没有工单'})
+   :kind==='tree'||kind==='tree-with-data'?h(RendererTree,{...props,treeProps:{emptyText:'没有工单',
+     ...(kind==='tree-with-data'?{data:[{id:'K',label:'旁路工单'}]}:{})}})
     :h(RendererTable,{...props,autoColumns:false,showRowIndex:true})
  }})
  await view.refresh()
@@ -153,6 +155,7 @@ it.each(['list','table','card'])('distinguishes denied, partial and confirmed em
  await flushPromises()
  if(kind==='table')await vi.waitFor(()=>expect(wrapper.find('.el-table').exists()).toBe(true))
  expect(wrapper.get('[role="alert"]').text()).toContain('无权读取工单')
+ expect(wrapper.text()).not.toContain('旁路工单')
  expect(wrapper.text()).not.toContain('停稳后填充')
  expect(wrapper.text()).not.toMatch(/没有工单|暂无数据|No Data/i)
  result='partial'

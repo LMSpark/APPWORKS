@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { effectScope, reactive, shallowRef } from 'vue'
+import { computed, effectScope, reactive, shallowRef } from 'vue'
 import { syncReactiveRow } from '../../components/containers/support/scope/row-mirror-sync'
-import { SparkData, type DataView } from '@spark-appworks/spark-data'
+import { useRendererTreeViewState } from '../../components/containers/data-views/view-tree-state'
+import { SparkData, RequestState, type DataView } from '@spark-appworks/spark-data'
 import { captureMutationTarget } from '../../page/actions/action-data'
 import { Logger } from '@spark-appworks/spark-utils'
 import { createRendererFormZeroCode } from '../../components/containers/data-views/RendererForm/zero-code'
@@ -11,7 +12,6 @@ import { createRendererVirtualCardZeroCode } from '../../components/containers/d
 import { createRendererTreeZeroCode } from '../../components/containers/data-views/RendererTree/zero-code'
 import { createContainerCrudContext } from '../../components/containers/data-views/zero-code-shared'
 import { resolveEmptyState, useDataViewState } from '../../components/containers/data-views/view-runtime-state'
-
 function createView(): DataView {
   const ds = SparkData.createDataSet({
     dataSetName: 'ViewRuntimeStateDS',
@@ -274,4 +274,22 @@ it('mirrors only the current field set and preserves explicitly undefined member
   const next = {id: 'K', newField: undefined, active: false, count: 0}
   syncReactiveRow(mirror, next, {sourceRow: next, exactFields: true})
   expect(mirror).toStrictEqual(next)
+})
+
+it('withdraws projected tree nodes on a failed read without deleting the original rows', () => {
+  const view = createView(), scope = effectScope()
+  const resolvedView = computed(() => view)
+  const tree = scope.run(() => useRendererTreeViewState({dataState: {
+    ...useDataViewState(resolvedView), resolvedView, resolvedDataRow: computed(() => null),
+  }}))!
+  try {
+    expect(tree.treeData.value).toHaveLength(2)
+    view.requestState = RequestState.Failed
+    view.events.emit('requestStateChanged', view.requestState)
+    expect(tree.treeData.value).toHaveLength(0)
+    expect(view.rows).toHaveLength(2)
+    view.requestState = RequestState.Loaded
+    view.events.emit('requestStateChanged', view.requestState)
+    expect(tree.treeData.value).toHaveLength(2)
+  } finally {scope.stop();view.dataSet?.destroy()}
 })

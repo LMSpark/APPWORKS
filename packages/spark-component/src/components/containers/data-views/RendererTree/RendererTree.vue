@@ -134,6 +134,10 @@ const dropPending = shallowRef(false)
 const filterText = ref('')
 const treePropsValue = computed<Record<string, unknown>>(() => {
   const treeProps = { ...(props.treeProps ?? {}) }
+  // 原生选项只配置展示和交互，不能替换视图行或把读取失败显示成正常空树。
+  delete treeProps['data']
+  if (emptyState.value === 'page') treeProps['emptyText'] = '当前页没有记录'
+  if (emptyState.value === 'failed' || emptyState.value === 'pending') treeProps['emptyText'] = ''
   const allowDrag = treeProps['allowDrag']
   const allowDrop = treeProps['allowDrop']
   return {
@@ -182,6 +186,7 @@ const {
   treeIdField,
   currentRow,
   refreshTreeData,
+  emptyState,
 } = useRendererTreeViewState({dataState})
 
 const labelField = computed(() => dataState.treeConfig.value?.textField ?? 'label')

@@ -16,7 +16,7 @@ import {
   sortDataRowsByExpression,
 } from '@spark-appworks/spark-data'
 import type { RendererTreeNode } from './RendererTree/zero-code'
-import type { DataViewState } from './view-runtime-state.js'
+import { resolveEmptyState, type DataViewState } from './view-runtime-state.js'
 import {syncReactiveRow, resolveReactiveRow, resolveDataViewRow} from '../support/scope/row-mirror-sync'
 import {
   toDataRecord,
@@ -27,6 +27,8 @@ import {
 export type RendererTreeViewState = DataViewState & {
     /** 树形节点数组（已嵌套 children），供 RendererTree 组件直接渲染。 */
     treeData: ComputedRef<RendererTreeNode[]>
+    /** 空提示与节点投影共用本次查询结论。 */
+    emptyState: ComputedRef<ReturnType<typeof resolveEmptyState>>
     /** 从当前 DataView 重新构建树显示投影。 */
     refreshTreeData: () => void
     /** 树 ID 字段名（默认 'id'），用于节点寻址和选中态标识。 */
@@ -262,7 +264,9 @@ export function useRendererTreeViewState(options: RendererTreeViewStateOptions):
 
   const treeIdField = computed<string>(() => treeConfig.value?.idField ?? 'id')
 
+  const emptyState = computed(() => resolveEmptyState(options.dataState))
   const treeData = computed<RendererTreeNode[]>(() => {
+    if (emptyState.value === 'failed') return []
     projectionRevision.value
     const view = options.dataState.resolvedView.value
     const primaryKey = view?.primaryKey
@@ -309,6 +313,7 @@ export function useRendererTreeViewState(options: RendererTreeViewStateOptions):
 
   return {
     ...options.dataState,
+    emptyState,
     treeData,
     refreshTreeData,
     treeIdField,

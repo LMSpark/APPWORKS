@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十七批（04-02-03 数据查询与展示，1 批）。** [标准树读取状态](plan-tree/04-02-bindings.md#验收标准) main 改前 028b6631e1bee4b9e094f4d4bffcaf56c53b7b55。包内一例复现失败后仍展示旧节点，挂载两例复现空页误报和额外数据覆盖。spark-component 树投影与空提示统一消费本次查询状态，原生选项不能传入替代数据。保留原行与正常查询后的树交互。
+
+首轮根类型检查及关联测试在组件未取出 emptyState 时启动，类型检查失败，关联 27 项失败。补齐后复验。改前及定版根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 347 项）、verify:cross-layer 的 view-runtime-state 15/15 和 data-view-errors 15/15、tree-identity、renderer-toolbar 与 standard-component-consumers 合计 64/64 均退出 0。未更改分母或操作实服。正式拒读与重查仍待服务方提供双企业样本。接续[事件与动作配置](plan-tree/04-03-actions.md#04-03-01)。
+
 **2026-12-18 第一千零三十六批（04-02-02 页面与组件组织，1 批）。** [字段绑定](plan-tree/04-02-bindings.md#验收标准) main 改前 ced9fe265a818fd24ab96be70515af4671f40ddb。改前仅查模型写入通过，包内和挂载各一例复现镜像残留旧键，另有显式 undefined 键缺失。spark-component 仅对字段容器的展示同步启用精确字段集。保留模型回写和原行身份规则。
 
 初次根类型检查发现新增测试代理类型过宽，显式指定模型类型后复验。改前及定版根 typecheck、定版显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 346 项）、verify:cross-layer 的 view-runtime-state 14/14 和 renderer-form-detail 38/38、另三份镜像与字段过滤用例 38/38 均退出 0。未更改分母，未操作实服。双企业正式资源与权限待服务方提供可核验样本后联验。接续[数据查询与展示](plan-tree/04-02-bindings.md#04-02-03)。

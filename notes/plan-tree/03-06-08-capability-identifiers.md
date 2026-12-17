@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 915 批（03-06-08-01，编号分配与业务写回）。Excel 新增按[原建行及写回](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L62)分别要求[原请求终态](../../src/platform-adapters/resources/semi-structured/save-receipt.ts#L37)。[领码后的写入](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L193)与[确认后回读](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/creation.ts#L56)均对照本次方案内容。[同值、换方案及恢复](../../tests/runtime/page/structured-config/catalog/excel-creation.test.ts#L183)验证现态已有同码时不能冒认原写回，明确结束仅保留，已确认的写入重试只读取。服务仍需按分配关联键核原规则版本、业务对象、账本和原写入结果。
+
 供给核对见[业务编号](03-06-data-options.md#03-06-04)（[能力选配与复用](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-07) · [数据能力](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-13)），接收复验见[交付、使用与版本](03-05-release.md#03-05-02)（[工单办理](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-06) · [工单建设至接单](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-16)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p13)分别留证。
 
 按原分配事项核编号及去向，未再次领号。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。

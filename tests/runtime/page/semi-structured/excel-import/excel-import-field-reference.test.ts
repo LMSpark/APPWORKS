@@ -280,7 +280,7 @@ it('rejects a different same-scenario source instance before reading or editing 
  await expect(f.command.select({check:()=>{},scope:'browse',kind:'Table',source:other.dataSet})).rejects.toThrow('原页面运行实例')
  expect(f.target.fields.hasEditingChanges()).toBe(false)
 })
-it('rejects a retained physical view when a nonautomatic database cascade has changed its parent selection',async()=>{
+it('clears a manual view after a database change and rejects an old database returned on explicit refresh',async()=>{
  const f=await fixture(),databases=f.source.dataSet.getView('Base_AppAndSource_Relation')!,views=f.source.dataSet.getView('_Base_ViewList')!
  f.source.http.records['Base_AppAndSource_Relation']!.push({rowid:'R3',sysid:'A1',conid:'D3',conName:'数据库三'})
  await databases.refresh();f.choose('Base_AppAndSource_Relation','R1')
@@ -289,7 +289,22 @@ it('rejects a retained physical view when a nonautomatic database cascade has ch
  await views.refresh();f.choose('_Base_ViewList','V1')
  await vi.waitFor(()=>expect(f.source.dataSet.getView('Base_TblField','viewTextFields')!.requestState).toBe(RequestState.Loaded))
  f.choose('Base_TblField','VF1','viewTextFields');f.choose('Base_TblField','VF1','viewValueFields')
+ expect(views.getSelectedValues()).toEqual(['V1'])
  f.choose('Base_AppAndSource_Relation','R3')
+ expect(views.getSelectedValues()).toEqual([])
+ expect(views.rows).toEqual([])
+ await expect(f.command.select({check:()=>{},scope:'browse',kind:'View',source:f.source.dataSet})).rejects.toThrow(/引用来源查询未就绪|请选择唯一引用来源/)
+ expect(f.target.fields.hasEditingChanges()).toBe(false)
+ f.source.http.records['_Base_ViewList']=[{rowid:'V1',dbid:'D3',vewname:'view_one',vewdesc:'视图一'}]
+ const record=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value)
+ f.source.http.interceptors.response.use({onResponse:response=>{
+  const body:unknown=response.data
+  if(record(body)&&record(body['Result'])&&record(body['Result']['data'])&&Array.isArray(body['Result']['data']['Items'])){
+   for(const row of body['Result']['data']['Items'])if(record(row)&&row['rowid']==='V1')row['dbid']='D1'
+  }
+  return response
+ }})
+ await views.refresh();f.choose('_Base_ViewList','V1')
  expect(views.getSelectedValues()).toEqual(['V1'])
  await expect(f.command.select({check:()=>{},scope:'browse',kind:'View',source:f.source.dataSet})).rejects.toThrow('数据库')
  expect(f.target.fields.hasEditingChanges()).toBe(false)

@@ -19,6 +19,8 @@ type SaveRecordTarget = Readonly<{
   id: string | number
   /** 预期新增、更新或删除。回执须确认对应的实际操作。 */
   operation: 'create' | 'update' | 'delete'
+  /** 与正式分配关联的业务保存，不能用同值现态代替原请求终态。 */
+  requireOriginalReceipt?: true
 }>
 
 /** 接纳本视图或指定行操作的回执，结果未知时只核验原 DataSet 批次。 */
@@ -31,7 +33,8 @@ export async function settleSemiStructuredSave(view: DataView, record?: SaveReco
     if (!batchId || !original || record && (original.ids.length !== 1 || original.ids[0] !== record.id)) {
       throw new Error('请通过原保存入口核验结果')
     }
-    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
+    const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: [],
+      ...(record?.requireOriginalReceipt ? {requireOriginalReceipt: true} : {})})
     if (result.settlement === 'confirmed') return {verified: true}
     const cause = result.verificationError ?? result.journal.originalError
     if (result.settlement === 'not-applied') {

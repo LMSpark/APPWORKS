@@ -52,11 +52,14 @@ async function readTarget(state:State,intent:Intent):Promise<DataRow>{
 }
 async function readConfirmedCoding(state:State,intent:Intent,code:string):Promise<void>{
  try{
-  if((await readTarget(state,intent))['coding']!==code)throw Error('当前编码与原回执不一致')
+  const row=await readTarget(state,intent)
+  if(signature(row)!==intent.signature)throw Error('原方案内容已变化')
+  if(row['coding']!==code)throw Error('当前编码与原回执不一致')
  }catch(cause){throw new Error(`Excel编码写回已确认，但原方案回读失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
 }
 async function saveView(state:State,view:DataView,id:string){
- const receipt=await settleSemiStructuredSave(view,{id,operation:view===state.target?'update':'create'})
+ const receipt=await settleSemiStructuredSave(view,{id,operation:view===state.target?'update':'create',
+  ...(view===state.command?{}:{requireOriginalReceipt:true})})
  state.scope()
  return receipt
 }
@@ -187,15 +190,15 @@ export async function saveExcelSchemeCreation(ds:DataSet):Promise<void>{
     state.target.discardPendingChanges([intent.id])
    }
    const row=await readTarget(state,intent)
-   if(row['coding']!==code){
-    if(row['coding']!==null&&row['coding']!==undefined&&row['coding']!=='')throw Error('Excel原行编码与已分配回执冲突')
-    if(state.target.fieldAccess(row,'coding').write!=='allowed')throw Error('Excel原行编码当前不可写')
-    state.target.updateEditingValue(intent.id,'coding',code);assertOnlyCoding(state,intent,code)
-    const receipt=await saveView(state,state.target,intent.id)
-    intent.codingConfirmed=true
-    if(receipt.followUpError)throw new Error(`Excel编码写回已确认，但后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
-    await readConfirmedCoding(state,intent,code)
-   }
+   if(signature(row)!==intent.signature)throw Error('Excel原方案内容已变化，不能回写已分配编码')
+   if(row['coding']===code)throw Error('Excel当前编码与领码相同，但缺少原回写确认，请核对原方案')
+   if(row['coding']!==null&&row['coding']!==undefined&&row['coding']!=='')throw Error('Excel原行编码与已分配回执冲突')
+   if(state.target.fieldAccess(row,'coding').write!=='allowed')throw Error('Excel原行编码当前不可写')
+   state.target.updateEditingValue(intent.id,'coding',code);assertOnlyCoding(state,intent,code)
+   const receipt=await saveView(state,state.target,intent.id)
+   intent.codingConfirmed=true
+   if(receipt.followUpError)throw new Error(`Excel编码写回已确认，但后续处理失败：${receipt.followUpError.message}`,{cause:receipt.followUpError})
+   await readConfirmedCoding(state,intent,code)
    intent.phase='complete'
   }
  }finally{state.busy=false}

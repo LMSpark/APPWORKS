@@ -125,3 +125,30 @@ it('rejects a node identity added to the original whole-workflow command before 
  await expect(f.save(id)).rejects.toThrow('整流测试不能指定节点')
  expect(f.http.executions).toHaveLength(0)
 })
+
+it.each(['changed','added','removed','lost'] as const)('guards the original conditional workflow when a filter or receipt is %s',async change=>{
+ const f=await workflowExecutionFixture(pages)
+ const relation=(value:boolean|number)=>({rowid:'R',dataSetId:'W1',parentModId:'START',childModId:'N1',
+  filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'enabled',operator:'eq',value}))})
+ const table='Base_DataModel_Relation'
+ f.http.records[table]=change==='added'?[]:[relation(false)]
+ const {id,presentation}=await f.stage('workflow')
+ expect(presentation.blockedReason).toBeUndefined()
+ if(change==='lost'){
+  f.http.loseReceipt=true
+  await expect(f.save(id)).rejects.toThrow('未知')
+  f.http.records[table]=[]
+  await expect(f.save(id)).rejects.toThrow('服务未提供')
+  expect(f.view.hasUnconfirmedSaveFor([id])).toBe(true)
+  expect(f.http.executions).toHaveLength(1)
+  return
+ }
+ f.http.records[table]=change==='removed'?[]:[relation(0)]
+ await expect(f.save(id)).rejects.toThrow('workflow:conditions')
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ expect(f.http.executions).toHaveLength(0)
+ f.http.records[table]=change==='added'?[]:[relation(false)]
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.view.rows[0]).toMatchObject({commandId:id,outcome:change==='added'?'success':'unverified'})
+ expect(f.http.executions).toHaveLength(1)
+})

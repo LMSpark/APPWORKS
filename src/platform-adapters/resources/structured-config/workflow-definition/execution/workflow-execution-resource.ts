@@ -104,8 +104,9 @@ export class WorkflowExecutionResource{
     ids.add(id)
    }
    const missingRequired=mode==='workflow'&&graph?.requiredNodeIds.some(id=>!ids.has(id))
-   const allReported=mode==='node'||graph?.nodeIds.every(id=>ids.has(id))===true
-   const completeness=missingRequired?'partial':allReported&&outputsReconciled?'complete':'unverified'
+   // 当前回执只列节点，不能证明条件连线的实际选择。单节点测试不裁决整流分支。
+   const coverageVerified=mode==='node'||graph?.conditional===false&&graph.nodeIds.every(id=>ids.has(id))
+   const completeness=missingRequired?'partial':coverageVerified&&outputsReconciled?'complete':'unverified'
    const outcome=items.some(item=>item['status']==='FAILED')?'failed':completeness==='complete'?'success':completeness
    const presented=JSON.stringify(result,(key,value:unknown)=>key==='lingma_sys_key'||key==='lingma_sys_params'?undefined:value)
    return {...row,outcome,completeness,result:presented}

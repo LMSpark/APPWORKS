@@ -81,6 +81,18 @@ describe('native data workflow execution resource',()=>{
   await view.addRow({mode:'workflow',nodeId:'',input:'[]'});expect((await save()).success).toBe(true)
   expect(view.rows[0]?.['outcome']).toBe(expected);expect(view.hasUnconfirmedSave).toBe(false)
  })
+ it.each(['all','failed','missing-required'])('keeps conditional branch evidence separate from returned nodes (%s)',async mode=>{
+  const {http,view,save}=await fixture(()=>({workflowId:'W',nodeIds:['START','N','END'],requiredNodeIds:['START'],conditional:true}))
+  const results=(mode==='missing-required'?['N','END']:['START','N','END']).map(nodeId=>({
+   workflowId:'W',nodeId,status:nodeId==='N'&&mode==='failed'?'FAILED':'SUCCESS',count:0,output:[]}))
+  http.response={Code:200,Result:results}
+  await view.addRow({mode:'workflow',nodeId:'',input:'[]'})
+  expect((await save()).success).toBe(true)
+  const completeness=mode==='missing-required'?'partial':'unverified'
+  expect(view.rows[0]).toMatchObject({outcome:mode==='failed'?'failed':completeness,completeness})
+  expect(JSON.parse(String(view.rows[0]?.['result']))).toEqual(results)
+  expect(view.hasUnconfirmedSave).toBe(false);expect(http.requests).toHaveLength(1)
+ })
  it('rejects a same-workflow result for a node outside the captured graph',async()=>{
   const {http,view,save}=await fixture(()=>({workflowId:'W',nodeIds:['N'],requiredNodeIds:['N'],conditional:false}))
   http.response={Code:200,Result:[{workflowId:'W',nodeId:'FOREIGN',status:'SUCCESS',count:0,output:[]}]}

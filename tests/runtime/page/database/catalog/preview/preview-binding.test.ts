@@ -186,7 +186,7 @@ describe.each(['table', 'view'] as const)('%s preview binding', kind => {
     const item = key ? {[key]: 'one', Name: 'Readable'} : {Name: 'Readable'}
     http.physicalPreviewResponseOverride = {Code: 200, Result: {primaryKeyField: key, data: {Items: [item], Count: 1}}}
     const view = dataSet.getView(resultName)!
-    await refresh(view)
+    await refresh(view, {...initial, pageIndex: 1})
     expect(view.primaryKey).toBe(key ?? '')
     expect(view.fieldAccess(view.rows[0]!, 'Name').read).toBe('visible')
     expect(view.fieldAccess(view.rows[0]!, 'Name').write).toBe('denied')
@@ -252,7 +252,7 @@ describe.each(['table', 'view'] as const)('%s preview binding', kind => {
     attach()
     vi.spyOn(http, 'post').mockResolvedValue({Code: 200, Result: {primaryKeyField: 'Id', data: {Items: [{Id: 'undefined', Name: 'Literal'}, {Id: 'null', Name: 'Other'}], Count: 2}}})
     const view = dataSet.getView(resultName)!
-    await refresh(view, {...initial, pageIndex: 1})
+    await refresh(view, {...initial, pageIndex: 1, pageSize: 2})
     expect(view.viewActionState(view.rows[0]!)).toBe('enabled')
     expect(view.viewActionState({})).toBe('hidden')
     expect(view.viewActionState({Id: null})).toBe('hidden')
@@ -289,4 +289,74 @@ it.each(['table', 'view'] as const)('rejects a superseded %s read after a newer 
   release({Code: 200, Result: {primaryKeyField: 'rowid', data: {Items: [{rowid: 'old'}], Count: 2}}})
   expect(await first).toHaveProperty('message', expect.stringContaining('替代'))
   expect(post).toHaveBeenCalledTimes(2)
+})
+
+describe.each(['table','view'] as const)('%s preview page evidence',kind=>{
+  it('does not promote a locally unique value to a record key across pages',async()=>{
+    const {dataSet,http,resultName,attach,refresh}=setup(kind)
+    attach()
+    const view=dataSet.getView(resultName)!
+    for(const pageIndex of [1,2]){
+      http.physicalPreviewResponseOverride={Code:200,Result:{primaryKeyField:'Id',data:{Items:[{Id:'same',Name:String(pageIndex)}],Count:2}}}
+      await refresh(view,{...initial,pageIndex})
+      const row=view.rows[0]!
+      expect(view.reportedPrimaryKey).toBe('Id')
+      expect(view.primaryKey).toBe('')
+      expect(view.getPkKey(row)).toBeUndefined()
+      expect(view.viewActionState(row)).toBe('hidden')
+      expect(view.fieldAccess(row,'Name').read).toBe('visible')
+      expect(row['Name']).toBe(String(pageIndex))
+      expect(view.total).toBe(2)
+    }
+    expect(http.requests).toHaveLength(2)
+  })
+
+  it.each([
+    {pageIndex:1,pageSize:1,count:2,returned:2},
+    {pageIndex:1,pageSize:2,count:3,returned:1},
+    {pageIndex:2,pageSize:2,count:3,returned:2},
+    {pageIndex:2,pageSize:1,count:1,returned:1},
+    {pageIndex:2,pageSize:1,count:2,returned:0},
+  ])('rejects an inconsistent preview page %j',async({pageIndex,pageSize,count,returned})=>{
+    const {dataSet,http,resultName,attach,refresh}=setup(kind)
+    attach()
+    const view=dataSet.getView(resultName)!
+    const items=Array.from({length:returned},(_,Id)=>({Id,Unexpected:true}))
+    http.physicalPreviewResponseOverride={Code:200,Result:{primaryKeyField:'Id',data:{Items:items,Count:count}}}
+    await expect(refresh(view,{...initial,pageIndex,pageSize})).rejects.toThrow('分页')
+    expect(view.rows).toHaveLength(0)
+    expect(view.columns.some(column=>column.name==='Unexpected')).toBe(false)
+    expect(http.requests).toHaveLength(1)
+  })
+
+  it('preserves the total on a genuinely empty page past the end',async()=>{
+    const {dataSet,http,resultName,attach,refresh}=setup(kind)
+    attach()
+    const view=dataSet.getView(resultName)!
+    http.physicalPreviewResponseOverride={Code:200,Result:{primaryKeyField:'Id',data:{Items:[],Count:1}}}
+    await refresh(view)
+    expect(view.total).toBe(1)
+    expect(view.rows).toEqual([])
+    expect(view.primaryKey).toBe('')
+  })
+})
+
+describe.each(['table','view'] as const)('%s preview key evidence',kind=>{
+  it.each([
+    {field:'_pk',value:'local',expected:undefined},
+    {field:'lingma_sys_key',value:'metadata',expected:undefined},
+    {field:'Id',value:Number.MAX_SAFE_INTEGER+1,expected:undefined},
+    {field:'Id',value:0,expected:'0'},
+  ])('uses only an exact visible key for $field=$value',async({field,value,expected})=>{
+    const {dataSet,http,resultName,attach,refresh}=setup(kind)
+    attach()
+    const view=dataSet.getView(resultName)!
+    http.physicalPreviewResponseOverride={Code:200,Result:{primaryKeyField:field,data:{Items:[{[field]:value,Name:'Visible'}],Count:1}}}
+    await refresh(view,{...initial,pageIndex:1})
+    const row=view.rows[0]!
+    expect(view.primaryKey).toBe(expected===undefined?'':field)
+    expect(view.getPkKey(row)).toBe(expected)
+    expect(view.fieldAccess(row,'Name').read).toBe('visible')
+    expect(view.viewActionState(row)).toBe(expected===undefined?'hidden':'enabled')
+  })
 })

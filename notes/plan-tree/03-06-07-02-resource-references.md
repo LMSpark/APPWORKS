@@ -31,12 +31,14 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 已有物理来源预览和登记命令。[preview-view-ops.ts 166](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L166)、[register-view-ops.ts 44](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L44) | 补齐功能 | 单页预览无法确证跨页唯一性和同名目标 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
+| [03-06-07-02-01](#03-06-07-02-01) 发现来源 | 已有物理来源预览和登记命令。[preview-view-ops.ts 167](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L167)、[register-view-ops.ts 44](../../src/platform-adapters/resources/database/catalog/table/register-view-ops.ts#L44) | 补齐功能 | 部分结果不开放行定位，原目录归属、同名目标及跨页稳定键仍须核实 | 按正式库、表、视图及来源核键，隐藏或未读全时禁止替代绑定 |
 | [03-06-07-02-02](#03-06-07-02-02) 维护字典值 | 字典维护可定位，候选追加按视图筛选 AI 可录字段。[workspace.ts 409](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L409)、[dictionary-setting.vue 52](../../src/views/features/data-platform/structured-config/data-dictionary/ui/dictionary-setting.vue#L52)、[workspace.ts 211](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L211) | 验证复用 | 编辑、候选追加和整组删除的依赖范围要分别复验 | 按原字典键查重复、并发引用和未加载条目，消费页核原值与显示名 |
 | [03-06-07-02-03](#03-06-07-02-03) 提供分类维度 | 维度有保存日志复核和草案维护。[dimension-design-page.vue 424](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L424)、[use-application-function-dimension-source.ts 538](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L538) | 核定合同 | 企业公共与应用私有的正式归属、生效版本待确认 | 双方用同名不同键试选，保存后查各自原引用与版本 |
 | [03-06-07-02-04](#03-06-07-02-04) 核引用变更 | 有删除后重查、选用编辑和资源关系入口。[dimension-design-page.vue 493](../../src/views/features/data-platform/structured-config/dimension-definition/ui/dimension-design-page.vue#L493)、[use-application-function-dimension-source.ts 393](../../src/views/features/application/application-function-management/ui/use-application-function-dimension-source.ts#L393)、[application-database-relations-content.vue 327](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L327) | 核定合同 | 跨应用撤销的强制时点与历史解释范围待定 | 生产方解除原引用，消费方分别从已开页和新页重查 |
 
 ## 验收标准
+
+第 908 批（03-06-07-02-01，发现来源）。物理表和视图按[请求页与总数](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L345)核应返行数，矛盾回包不发布行或列，越页空结果保留服务总数。[定位](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L133)只在完整非空结果内使用已输出、有效且唯一的来源键。[跨页同键](../../tests/runtime/page/database/catalog/preview/preview-binding.test.ts#L294)保留只读值和服务声明，不生成可操作行键，不为判重追加查询。[内部字段和不安全数字](../../tests/runtime/page/database/catalog/preview/preview-binding.test.ts#L344)不作键，保留合法数字零。实体绑定、共享及生产授权仍由各自合同证明。
 
 在 A、B 分别提供同名不同源的选项，核两个应用取得原引用、实际保存值及停用后历史显示。另验不启用此包时正式绑定仍可读。
 

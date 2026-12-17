@@ -31,7 +31,7 @@
 
 第 881 批（03-06-01-02，设计、复制和同步）。[复制分项](../../src/platform-adapters/resources/database/catalog/table/copy-view-ops.ts#L426)按表头和字段分别核回执，[部分复制](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L924)不按整批成功处理。[同步入口](../../src/platform-adapters/resources/database/catalog/table/sync-view-ops.ts#L44)核原库、原表、字段视图和原查询，准备期间重复触发只派发一次。[回读](../../src/platform-adapters/resources/database/catalog/table/sync-view-ops.ts#L98)不再强行选回原表，已确认后换表提示独立刷新原表字段。[六项对照](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L1025)覆盖错库、错表、错字段视图、派发前后切换和并发点击。超时保留未知，待服务方提供原次标识、源目标版本、字段及关系分项结果，再由目标管理员按原引用重开验收。
 
-第 880 批（03-06-01-01，预览并发）。物理表与数据库视图按[本次刷新回执](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L314)确认预览。新请求接管在途读取后，[页面](../../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts#L85)不因旧请求迟回清空新结果或误报失败。[同页重复刷新](../../tests/runtime/page/database/catalog/preview/preview-binding.test.ts#L280)核旧调用不得借用新结果，[跨页迟回](../../tests/runtime/page/database/catalog/preview-view-ops.test.ts#L282)核保留新页且只发两次查询。目录测试采用本地服务夹具。待资源服务方提供同键不同库、隐藏目录和受限分页的正式样本，再由设计人对照原库、对象、可见字段及总数，正式登记权限另验。
+第 880 批（03-06-01-01，预览并发）。物理表与数据库视图按[本次刷新回执](../../src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts#L315)确认预览。新请求接管在途读取后，[页面](../../src/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh.ts#L85)不因旧请求迟回清空新结果或误报失败。[同页重复刷新](../../tests/runtime/page/database/catalog/preview/preview-binding.test.ts#L280)核旧调用不得借用新结果，[跨页迟回](../../tests/runtime/page/database/catalog/preview-view-ops.test.ts#L282)核保留新页且只发两次查询。目录测试采用本地服务夹具。待资源服务方提供同键不同库、隐藏目录和受限分页的正式样本，再由设计人对照原库、对象、可见字段及总数，正式登记权限另验。
 
 对同名不同来源的对象分别执行预览和正式登记核对，再由使用页面独立读取目标。
 

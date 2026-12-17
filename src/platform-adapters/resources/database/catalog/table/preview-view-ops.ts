@@ -128,10 +128,11 @@ function readonlyQueryResult(input: ReadonlyQueryResultInput) {
   input.guard()
   const {items, total, primaryKey} = input.page
   const values = primaryKey === null ? [] : items.map(row => row[primaryKey])
-  const validKeys = values.every(value => (typeof value === 'string' || typeof value === 'number') && String(value).trim() !== '')
-  const key = primaryKey !== null && validKeys && new Set(values.map(String)).size === items.length ? primaryKey : ''
-  const metadata = [...(input.page.columns ?? []), ...(input.view.dataTable?.columns ?? [])]
+  const validKeys = values.every(value => typeof value === 'string' ? value.trim() !== '' : Number.isSafeInteger(value))
   const names = new Set(items.flatMap(row => Object.keys(row).filter(name => name !== '_pk' && !name.startsWith('lingma_'))))
+  const key = primaryKey !== null && names.has(primaryKey)
+    && total === items.length && total > 0 && validKeys && new Set(values.map(String)).size === total ? primaryKey : ''
+  const metadata = [...(input.page.columns ?? []), ...(input.view.dataTable?.columns ?? [])]
   const columns: SparkData.DataColumn[] = [...names].map(name => ({name, type: 'string', label: metadata.find(column => column.name === name)?.label ?? name}))
   const fields = new Set(columns.map(column => column.name))
   const {rows: outputRows, output} = SparkData.DataViewLocalQuery.select({rows: [...items], fields,
@@ -340,6 +341,9 @@ async function queryPreview(options: Readonly<{
     ? await fetchPhysicalPreviewPage({http, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), tableName: scalar(row['tableName']), tblid: scalar(row['tblid'])}, pageIndex, pageSize})
     : await fetchViewPreviewPage({http, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), viewName: scalar(row['viewName'])}, pageIndex, pageSize})
   assertCurrent()
+  const offset = (pageIndex - 1) * pageSize
+  const expected = Math.min(pageSize, Math.max(0, page.total - offset))
+  if (page.items.length !== expected) throw new Error('预览分页与服务端总数、页码或页大小不一致')
   return readonlyQueryResult({view: target, page, guard: assertCurrent})
 }
 

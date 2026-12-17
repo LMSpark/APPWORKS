@@ -15,7 +15,8 @@ import {bindExcelTemplate} from './template'
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
 const fields=['solutionName','description','dataSetId','templatePath'] as const
 type Phase='input'|'created'|'allocation'|'writeback'|'complete'|'retained'
-type Intent={id:string;phase:Phase;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
+type RetainedOutcome='not-dispatched'|'assigned'|'written'
+type Intent={id:string;phase:Phase;retained?:RetainedOutcome;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
 type State={ds:DataSet;catalog:DataView;target:DataView;command:DataView;scope:()=>void;intent:Intent|undefined;busy:boolean;permit:boolean}
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];assertCurrent:()=>void}>
 const states=new WeakMap<DataSet,State>()
@@ -100,9 +101,9 @@ export async function startExcelSchemeCreation(ds:DataSet):Promise<string>{
  }finally{state.busy=false}
 }
 /** 只返回流程身份，不复制表单字段或已分配编码。 */
-export function readExcelSchemeCreation(ds:DataSet):Readonly<{id:string;phase:Phase;busy:boolean;unconfirmed:boolean}>|undefined{
+export function readExcelSchemeCreation(ds:DataSet):Readonly<{id:string;phase:Phase;retained:RetainedOutcome|undefined;busy:boolean;unconfirmed:boolean}>|undefined{
  const state=states.get(ds),intent=state?.intent
- return state&&intent?{id:intent.id,phase:intent.phase,busy:state.busy,unconfirmed:[state.catalog,state.target,state.command].some(view=>view.hasUnconfirmedSave)}:undefined
+ return state&&intent?{id:intent.id,phase:intent.phase,retained:intent.retained,busy:state.busy,unconfirmed:[state.catalog,state.target,state.command].some(view=>view.hasUnconfirmedSave)}:undefined
 }
 /** 显式结束已知未完成处理，保留正式方案和已知领码回执；不取消已保存行，不解除未知派发。 */
 export async function endExcelSchemeCreation(ds:DataSet):Promise<void>{
@@ -111,7 +112,7 @@ export async function endExcelSchemeCreation(ds:DataSet):Promise<void>{
  // Added已明确确认且从未准备领码：这里只结束原本地窗口，不读取新执行域或推断远端当前值。
  if(intent.phase==='created'){
   if(intent.commandId!==undefined||intent.signature===undefined||state.permit||![state.catalog,state.target,state.command].every(clean))throw Error('原新增事实或未派发状态不符')
-  intent.phase='retained';return
+  intent.retained='not-dispatched';intent.phase='retained';return
  }
  state.scope()
  state.busy=true
@@ -120,12 +121,16 @@ export async function endExcelSchemeCreation(ds:DataSet):Promise<void>{
    if(intent.phase!=='writeback'||intent.codingConfirmed)throw Error('原方案尚有其他修改')
    assertOnlyCoding(state,intent,assignedCode(state,intent));state.target.discardPendingChanges([intent.id])
   }
-  await readTarget(state,intent)
+  if(signature(await readTarget(state,intent))!==intent.signature)throw Error('Excel原方案内容已变化，不能结束原编码处理')
   if(![state.catalog,state.target].every(clean)||state.command.hasUnconfirmedSave||state.command.mutating||intent.phase!=='allocation'&&!clean(state.command))throw Error('原方案仍有未处理修改')
   if(intent.phase==='allocation'){
    const row=state.command.rows.find(item=>state.command.getPkKey(item)===intent.commandId)
    if(!intent.commandId||state.command.dirtyTracking.pendingCreateIds.size!==1||!state.command.dirtyTracking.isPendingCreate(intent.commandId)||state.command.hasEditingChanges()||row?.['rowId']!==intent.id||row['ruleId']!==rule)throw Error('原领码输入已变化或未确认，不能结束')
    state.command.discardPendingChanges([intent.commandId])
+   intent.retained='not-dispatched'
+  }else{
+   assignedCode(state,intent)
+   intent.retained=intent.codingConfirmed?'written':'assigned'
   }
   intent.phase='retained'
  }finally{state.busy=false}

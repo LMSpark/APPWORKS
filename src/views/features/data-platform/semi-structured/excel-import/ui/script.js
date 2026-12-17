@@ -14,7 +14,12 @@ function bindCatalogSection() {
 }
 
 function bindRetainedScheme() {
-  return {visible:catalog?.creationRetained() === true}
+  const outcome = catalog?.retainedOutcome()
+  if (!outcome) return {visible:false}
+  const detail = outcome === 'written' ? '编码回写已确认，请核对原方案的当前编码。'
+    : outcome === 'assigned' ? '已领码，未确认回写，请核对原分配记录，勿重复领码。'
+      : '本次未派发领码请求。'
+  return {visible:true, status:'方案已保留；编码处理未标记完成。' + detail}
 }
 
 function bindMaintenanceAction() {

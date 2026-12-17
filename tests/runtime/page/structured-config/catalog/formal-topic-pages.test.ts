@@ -248,17 +248,31 @@ describe('formal topic catalog pages', () => {
     else{await click('确认上传模板');await vi.waitFor(()=>expect(wrapper.text()).toContain('已保存'));expect(state.http.saves).toHaveLength(1);expect(state.http.saves[0]).toMatchObject({changed:[{rowid:'E1',templatePath:'/tenant/xlsxtemp/actual.xlsx'}]});await click('关闭');expect((state.http as TopicBackend).templateRequests).toHaveLength(2)}
     expect(wrapper.findComponent(RendererForm).exists()).toBe(false);await click('编辑');expect(wrapper.getComponent(RendererForm).props('contextRowId')).toBe('E1');expect(wrapper.text()).not.toContain('chosen.xlsx')
   })
-  it.each(['cancel','save','unknown-code','conflict-end','read-failure-end'] as const)('creates an Excel scheme through the standard pinned form with %s',async outcome=>{
+  it.each(['cancel','save','unknown-code','conflict-end','read-failure-end','written-end'] as const)('creates an Excel scheme through the standard pinned form with %s',async outcome=>{
     const router=createRouter({history:createMemoryHistory(),routes:[{path:'/catalog',component:Excel,meta:{blueprintScenarioId:EXCEL}},{path:'/other',component:{template:'<div>other</div>'}}]});await router.push('/catalog');await router.isReady()
     const wrapper=mount(withTestPageService(RouterView,router),{attachTo:document.body,global:{plugins:[router,ElementPlus,Spark.createPlugin()]}});wrappers.push(wrapper);await vi.waitFor(()=>expect(wrapper.text()).toContain('订单导入'))
     const click=async(label:string)=>{const button=wrapper.findAll('button').find(item=>item.text()===label);expect(button,label).toBeDefined();await button!.trigger('click');await flushPromises()}
     await click('新增方案');const form=wrapper.getComponent(RendererForm),id=form.props('contextRowId');expect(id).toBeTruthy();expect(id).not.toBe('E1')
     const name=form.findAllComponents(FieldText).find(field=>field.props('field')==='solutionName')!;await name.get('input').setValue('新增目录方案');await flushPromises()
     if(outcome==='cancel'){await click('取消修改');expect(state.http.saves).toHaveLength(0);expect((state.http as TopicBackend).allocations).toBe(0);expect(wrapper.findComponent(RendererForm).exists()).toBe(false)}
-    else{if(outcome==='unknown-code')(state.http as TopicBackend).allocationBody={Code:500,Message:'unknown'};if(outcome==='conflict-end')(state.http as TopicBackend).conflictCode=true;if(outcome==='read-failure-end')state.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&state.http.saves.length)throw Error('offline')};await click('保存方案')
+    else{
+      if(outcome==='written-end')state.http.beforeDefinitionRead=async table=>{
+        if(table==='Base_Import_solution'&&state.http.saves.length===2)throw Error('offline after writeback')
+      }
+      if(outcome==='unknown-code')(state.http as TopicBackend).allocationBody={Code:500,Message:'unknown'};if(outcome==='conflict-end')(state.http as TopicBackend).conflictCode=true;if(outcome==='read-failure-end')state.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&state.http.saves.length)throw Error('offline')};await click('保存方案')
       if(outcome==='unknown-code'){expect(wrapper.findComponent(RendererForm).exists()).toBe(true);expect(wrapper.findAll('button').find(button=>button.text()==='取消修改')?.attributes('disabled')).toBeDefined();await click('核验保存结果');expect(state.http.saves).toHaveLength(1);await router.push('/other');expect(router.currentRoute.value.path).toBe('/catalog')}
-      else if(outcome==='conflict-end'){expect(wrapper.text()).toContain('冲突');await click('保留方案并结束');expect(wrapper.text()).toContain('方案已保留；编码处理未标记完成');expect(wrapper.findComponent(RendererForm).exists()).toBe(false);expect(state.http.saves).toHaveLength(1);expect(state.http.records['Base_Import_solution']!.find(row=>row['rowid']===id)?.['coding']).toBe('EXTERNAL');await router.push('/other');expect(router.currentRoute.value.path).toBe('/other')}
-      else if(outcome==='read-failure-end'){const reads=state.http.reads.length;await click('保留方案并结束');expect(wrapper.text()).toContain('方案已保留；编码处理未标记完成');expect(wrapper.findComponent(RendererForm).exists()).toBe(false);expect(state.http.reads).toHaveLength(reads);expect(state.http.saves).toHaveLength(1);expect((state.http as TopicBackend).allocations).toBe(0);await router.push('/other');expect(router.currentRoute.value.path).toBe('/other')}
+      else if(outcome==='written-end'){
+        expect(wrapper.text()).toContain('编码写回已确认')
+        delete state.http.beforeDefinitionRead
+        await click('保留方案并结束')
+        expect(wrapper.findComponent(RendererForm).exists()).toBe(false)
+        expect(wrapper.text()).toContain('编码回写已确认')
+        expect(wrapper.text()).not.toContain('未确认回写')
+        expect(state.http.saves).toHaveLength(2)
+        expect(state.http.records['Base_Import_solution']!.find(row=>row['rowid']===id)?.['coding']).toBe('EXCEL-NEW')
+      }
+      else if(outcome==='conflict-end'){expect(wrapper.text()).toContain('冲突');await click('保留方案并结束');expect(wrapper.text()).toContain('已领码，未确认回写');expect(wrapper.text()).toContain('方案已保留；编码处理未标记完成');expect(wrapper.findComponent(RendererForm).exists()).toBe(false);expect(state.http.saves).toHaveLength(1);expect(state.http.records['Base_Import_solution']!.find(row=>row['rowid']===id)?.['coding']).toBe('EXTERNAL');await router.push('/other');expect(router.currentRoute.value.path).toBe('/other')}
+      else if(outcome==='read-failure-end'){const reads=state.http.reads.length;await click('保留方案并结束');expect(wrapper.text()).toContain('本次未派发领码请求');expect(wrapper.text()).toContain('方案已保留；编码处理未标记完成');expect(wrapper.findComponent(RendererForm).exists()).toBe(false);expect(state.http.reads).toHaveLength(reads);expect(state.http.saves).toHaveLength(1);expect((state.http as TopicBackend).allocations).toBe(0);await router.push('/other');expect(router.currentRoute.value.path).toBe('/other')}
       else{expect(wrapper.findComponent(RendererForm).exists()).toBe(false);expect(state.http.saves).toHaveLength(2);expect(state.http.records['Base_Import_solution']!.find(row=>row['rowid']===id)).toMatchObject({solutionName:'新增目录方案',coding:'EXCEL-NEW'})}
       expect((state.http as TopicBackend).allocations).toBe(outcome==='read-failure-end'?0:1)
     }

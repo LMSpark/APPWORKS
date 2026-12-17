@@ -209,3 +209,30 @@ it.each(['same-code', 'changed-scheme', 'changed-after-write'] as const)(
   }
   expect(f.http.allocations).toHaveLength(1)
  })
+
+it.each(['pending','assigned','written'] as const)('checks the original scheme before retaining its allocation outcome (%s)',async mode=>{
+ const f=await fixture(),id=await f.start()
+ if(mode==='pending'){
+  f.http.interceptors.request.use({onRequest:async request=>{
+   if(request.url.startsWith('/api/Codeing/GetCodeString/'))throw Error('offline before allocation')
+   return request
+  }})
+ }else if(mode==='assigned')f.http.rejectWriteback=true
+ else f.http.beforeDefinitionRead=async table=>{if(table==='Base_Import_solution'&&f.http.saves.length===2)throw Error('after write')}
+ await expect(saveExcelSchemeCreation(f.ds)).rejects.toThrow()
+ delete f.http.beforeDefinitionRead
+ const row=f.http.records['Base_Import_solution']!.find(item=>item['rowid']===id)!
+ const command=f.command.rows[0]?.['commandId']
+ expect(command).toBeTruthy()
+ row['dataSetId']='OTHER'
+ await expect(endExcelSchemeCreation(f.ds)).rejects.toThrow('原方案内容已变化')
+ expect(readExcelSchemeCreation(f.ds)).toMatchObject({id,phase:mode==='pending'?'allocation':'writeback'})
+ expect(f.command.rows[0]).toMatchObject({commandId:command,rowId:id})
+ row['dataSetId']='SPACE'
+ await endExcelSchemeCreation(f.ds)
+ expect(readExcelSchemeCreation(f.ds)).toMatchObject({id,phase:'retained',retained:mode==='pending'?'not-dispatched':mode})
+ if(mode==='pending')expect(f.command.rows).toHaveLength(0)
+ else expect(f.command.rows[0]).toMatchObject({commandId:command,rowId:id,code:'EXCEL-002'})
+ expect(f.http.allocations).toHaveLength(mode==='pending'?0:1)
+ expect(f.http.saves).toHaveLength(mode==='written'?2:1)
+})

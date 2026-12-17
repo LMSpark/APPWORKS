@@ -191,7 +191,7 @@ function makeCatalogHost(runtime:PageRuntime,editable:boolean){
     if(command==='excel.catalog.connect')return {
       editable, locked:()=>locked.value, selected:()=>!!designId(selected.value), canDesign:(row:DataRow|null|undefined)=>!!designId(row), canCopy:()=>!!pageService?.copyText,
       error:()=>error.value,
-      creationRetained:()=>creation.value?.phase==='retained',
+      retainedOutcome:()=>creation.value?.retained,
       editState:()=>({
         id:editingId.value, creating:creating.value, acting:acting.value, pending:pending.value,
         unconfirmed:unconfirmed.value, creationSaved:creationSaved.value, templatePending:templatePending.value,

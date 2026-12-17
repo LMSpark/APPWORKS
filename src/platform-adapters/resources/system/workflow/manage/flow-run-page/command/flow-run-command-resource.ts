@@ -4,7 +4,7 @@
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {readFlowAppendReceivers} from '../../flow-append-user/command-input'
+import {flowAppendReceiverIds, readFlowAppendReceivers} from '../../flow-append-user/command-input'
 import {readFlowFormParams} from '../flow-run-page-client'
 
 type Options = Readonly<{
@@ -85,14 +85,14 @@ export class FlowRunCommandResource {
       preflights.set(view, {assertAvailable, registerInputProof})
     }
     const assertDistinct = (row: Readonly<DataRow>) => {
-      const receivers = row['action'] === 'append' ? new Set(receiverIds(row)) : undefined
+      const receivers = row['action'] === 'append' ? new Set(flowAppendReceiverIds(row)) : undefined
       for (const [key, receipt] of confirmed) {
         if (receipt['action'] !== row['action'] || receipt['flowObjectId'] !== row['flowObjectId'] || receipt['stepId'] !== row['stepId']) continue
         const original = captures.get(key)
         if (!original) throw Error('已确认审批命令缺少原目标证明')
         // 刷新候选或名单不能证明旧加签已解除，也不能证明同一步骤可再次撤回。
         if (receivers) {
-          if (receiverIds(original.row).some(id => receivers.has(id))) throw Error('部分或全部人员的加签已确认，请核对原步骤并重新选择')
+          if (flowAppendReceiverIds(original.row).some(id => receivers.has(id))) throw Error('部分或全部人员的加签已确认，请核对原步骤并重新选择')
           continue
         }
         if (row['action'] === 'revoke' && (Boolean(original.row['targetStepViewKey']) || Boolean(row['targetStepViewKey']))) {
@@ -200,8 +200,4 @@ export class FlowRunCommandResource {
       isUnconfirmed: error => error instanceof FlowRunCommandUnknown,
     }
   }
-}
-
-function receiverIds(row: Readonly<DataRow>): string[] {
-  return readFlowAppendReceivers(row['receiveUsers']).map(value => value.slice(0, value.indexOf(':')))
 }

@@ -8,7 +8,8 @@ import {PAGE_RUNTIME, useDataViewState, useSparkComponent} from '@spark-appworks
 import {normalizeFlowAppendUserContext, type FlowAppendUserContext} from '@/platform-adapters/resources/system/workflow/manage'
 import {FlowAppendInputWorkspace} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/input-workspace'
 import {canRevokeFlowAppendRecord} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-records'
-import {captureFlowAppendStep, queryFlowAppendParticipants} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-list'
+import {flowAppendReceiverIds} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/command-input'
+import {captureFlowAppendStep, describeParticipantReadback, queryFlowAppendParticipants} from '@/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-list'
 import {submitApprovalCommand, verifyApprovalCommand} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/submit'
 const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 
@@ -40,6 +41,9 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   let generation = 0
   let assertListSource: (() => void) | undefined
   let active = true
+  const listStatus = ref('')
+  // 仅在同一宿主步骤的名单刷新失败时保留核对目标，重试不再发命令。
+  let pendingRead: {source: DataView; confirmed: string; target?: readonly string[] | string} | undefined
   const addDialog = reactive({visible: false, loading: false, submitting: false})
   const parameterView = computed(() => workspace.value?.parameters ?? null)
   const parameterState = useDataViewState(parameterView)
@@ -74,9 +78,10 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
     await readParticipants()
   }
 
-  async function readParticipants(confirmed = ''): Promise<void> {
+  async function readParticipants(): Promise<void> {
     if (commandLocked.value || workspace.value?.active || addDialog.loading) {pageError.value = '请先处理或核验原追加/撤回操作'; return}
     const own = ++generation
+    listStatus.value = ''
     pageLoading.value = true
     pageError.value = ''
     listView.value = undefined
@@ -85,6 +90,7 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
       const context = normalizeFlowAppendUserContext(options.context())
       const view = stepView()
       if (!view) throw Error('追加参与人原步骤视图未装配')
+      if (pendingRead?.source !== view) pendingRead = undefined
       const assertStep = captureFlowAppendStep(view, context)
       const sourceKey = options.stepViewKey()
       const assertTarget = () => {
@@ -109,10 +115,16 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
         if (view.dataTable?.getView('appendParticipants') !== result) throw Error('原追加列表已替换')
       }
       assertSource()
+      if (pendingRead) {
+        const {confirmed, target} = pendingRead
+        listStatus.value = target === undefined ? confirmed : `${confirmed}，${describeParticipantReadback(result, target)}`
+        pendingRead = undefined
+      }
       assertListSource = assertSource
       listView.value = result
     } catch (error) {
       if (own !== generation) return
+      const confirmed = pendingRead?.confirmed
       const reason = error instanceof Error ? error.message : '加载追加办理页失败'
       pageError.value = confirmed ? `${confirmed}，列表刷新失败，请重新查询，勿重复提交。${reason}` : reason
     } finally {
@@ -120,20 +132,26 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
     }
   }
 
-  async function refreshConfirmed(confirmed: string, owner?: FlowAppendInputWorkspace): Promise<void> {
+  async function refreshConfirmed(confirmed: string, owner?: FlowAppendInputWorkspace, target?: string | readonly string[]): Promise<void> {
     if (!active) return
     if (owner) {
       try {owner.close(); addDialog.visible = false}
       catch (cause) {throw Error(`${confirmed}，原参数清理失败，请核对结果，勿重复提交`, {cause})}
     }
-    try {assertListCurrent()}
+    listStatus.value = ''
+    try {
+      assertListCurrent()
+      const source = stepView()
+      if (!source) throw Error('原步骤已释放')
+      pendingRead = {source, confirmed, ...(target === undefined ? {} : {target})}
+    }
     catch {
       listView.value = undefined
       assertListSource = undefined
       pageError.value = `${confirmed}，原目标已变化，请重新查询，勿重复提交`
       return
     }
-    await readParticipants(confirmed)
+    await readParticipants()
   }
 
   function resetAddDialog(): void {
@@ -177,8 +195,9 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
       const owner = workspace.value, ds = owner?.parameters.dataSet
       if (!owner || !ds) throw Error('原追加参数未装配')
       const captured = owner.capture()
+      const receivers = flowAppendReceiverIds(captured.input)
       await submitApprovalCommand(ds, captured.input, captured.assertCurrent)
-      await refreshConfirmed('加签已确认', owner)
+      await refreshConfirmed('加签已确认', owner, receivers)
     } catch (error) {pageError.value = error instanceof Error ? error.message : '添加办理人失败'}
     finally {addDialog.submitting = false}
   }
@@ -201,8 +220,10 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
           || normalizeFlowAppendUserContext(options.context()).rowid !== context.rowid) throw Error('原撤回追加目标已变化')
         assertListCurrent(); assertParent(); assertList(); assertRow()
       }
-      await submitApprovalCommand(dataSet, {action: 'revoke', flowObjectId: original['WFOBJID'], stepId: original['rowid'], targetStepViewKey: listViewKey.value}, assertInput)
-      await refreshConfirmed('撤回已确认')
+      const stepId = original['rowid']
+      if (typeof stepId !== 'string' || !stepId.trim()) throw Error('原追加记录缺少步骤键')
+      await submitApprovalCommand(dataSet, {action: 'revoke', flowObjectId: original['WFOBJID'], stepId, targetStepViewKey: listViewKey.value}, assertInput)
+      await refreshConfirmed('撤回已确认', undefined, stepId)
     } catch (error) {
       pageError.value = error instanceof Error ? error.message : '撤回失败'
     } finally {
@@ -223,6 +244,8 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   }
 
   watch(() => {const value = normalizeFlowAppendUserContext(options.context()); return [options.stepViewKey(), value.rowid, value.WFOBJID, value.SendNodeModelId, value.ReceiveNodeModelId, value.LastStepID]}, () => {
+    pendingRead = undefined
+    listStatus.value = ''
     if (!workspace.value?.active && !addDialog.loading && !addDialog.submitting) void loadPageData()
   }, {immediate: true})
   onBeforeUnmount(() => {active = false; generation++; if (!commandLocked.value && !addDialog.loading) workspace.value?.close(); listView.value = undefined})
@@ -232,6 +255,7 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
     contextTitle,
     pageLoading,
     pageError,
+    listStatus,
     listViewKey,
     stepStateViewKey,
     handleStateViewKey,

@@ -10,7 +10,7 @@
     title="追加参与人"
     :bordered="!embedded"
     :grid-columns="1"
-    :status="pageLoading ? '正在加载…' : ''"
+    :status="pageLoading ? '正在加载…' : pageError ? '' : listStatus"
     :error="pageError"
     :retryable="!!pageError && !pageLoading && !commandLocked"
     @retry="loadPageData"
@@ -69,6 +69,7 @@ const {
   contextTitle,
   pageLoading,
   pageError,
+  listStatus,
   listViewKey,
   stepStateViewKey,
   handleStateViewKey,

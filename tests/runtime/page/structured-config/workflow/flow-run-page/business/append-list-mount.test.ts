@@ -40,7 +40,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   }
 }
 
-it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
+it.each(['readback-access', 'add-found', 'revoke-absent', 'add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
   const pageText = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), pageTables = JSON.parse(pageText).tables
@@ -144,6 +144,22 @@ it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'st
     const buttons = wrapper.findAll('button').filter(button => button.text() === '撤回')
     expect(buttons).toHaveLength(2)
     expect(buttons[0]!.attributes('disabled')).toBeUndefined(); expect(buttons[1]!.attributes('disabled')).toBeDefined()
+    if (outcome === 'readback-access') {
+      const {describeParticipantReadback} = await import('@/platform-adapters/resources/system/workflow/manage/flow-append-user/flow-append-user-list')
+      expect(describeParticipantReadback(list, ['U1', 'U2'])).toContain('已显示全部')
+      expect(describeParticipantReadback(list, ['U1', 'U3'])).toContain('尚未显示全部')
+      const access = list.fieldAccess.bind(list)
+      const spy = vi.spyOn(list, 'fieldAccess').mockImplementation((row, field) => ({...access(row, field), read: 'masked'}))
+      expect(describeParticipantReadback(list, ['U1'])).toContain('尚未显示全部')
+      expect(describeParticipantReadback(list, 'T')).toContain('无法核对')
+      spy.mockImplementation((row, field) => field === 'STATUS' ? {...access(row, field), read: 'masked'} : access(row, field))
+      expect(describeParticipantReadback(list, 'T')).toContain('状态不可读')
+      spy.mockRestore()
+      expect(http.calls).toHaveLength(0)
+      return
+    }
+    if (outcome === 'add-found') readList.mockResolvedValueOnce([...rows, {...rows[0]!, rowid: 'X', ReceiveUserId: 'U3', ReceiveUserName: '已更名'}])
+    if (outcome === 'revoke-absent') readList.mockResolvedValueOnce(rows.slice(1))
     if (outcome === 'missing-participant') {
       await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
       expect(wrapper.text()).toContain('已有办理人身份')
@@ -187,6 +203,8 @@ it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'st
       wrapper.findComponent(RendererSection).vm.$emit('retry'); await flushPromises()
       expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
       expect(readList).toHaveBeenCalledTimes(switched ? 2 : 3)
+      if (switched) expect(wrapper.text()).not.toContain('已确认')
+      else expect(wrapper.text()).toContain(adding ? '名单尚未显示全部所选人员' : '名单仍显示原步骤待办理')
       expect(http.calls.filter(item => item.method === 'POST')).toHaveLength(1)
       return
     }
@@ -241,6 +259,10 @@ it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'st
           expect(wrapper.text()).toContain('没有已确认的保存回执')
         } else {expect(command.hasUnconfirmedSave).toBe(false); expect(input.rows).toEqual([]); expect(readList).toHaveBeenCalledTimes(2)}
       }
+      if (outcome === 'add-repeat' || outcome === 'add-found') {
+        expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+        expect(wrapper.text()).toContain(outcome === 'add-found' ? '加签已确认，当前名单已显示全部所选人员' : '加签已确认，当前名单尚未显示全部所选人员')
+      }
       if (outcome === 'add-repeat') {
         await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
         await click('确认'); await confirmation; await flushPromises()
@@ -279,6 +301,11 @@ it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'st
         expect(command.hasUnconfirmedSave).toBe(false)
         expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
         return
+      }
+      if (outcome === 'revoke-repeat' || outcome === 'revoke-absent') {
+        expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+        expect(wrapper.text()).toContain(outcome === 'revoke-absent' ? '撤回已确认，当前名单未显示原步骤' : '撤回已确认，当前名单仍显示原步骤待办理')
+        expect(wrapper.text()).not.toContain('撤回已生效')
       }
       if (outcome === 'revoke-repeat') {
         await wrapper.findAll('button').find(button => button.text() === '撤回')!.trigger('click'); await revoke; await flushPromises()

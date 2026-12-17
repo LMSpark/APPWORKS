@@ -41,3 +41,7 @@ export function captureAppendSelection(dataSet: DataSet | undefined, input: Read
     if (resolveDataViewKey(key, dataSet) !== view) throw Error('原追加候选实例已变化')
   }
 }
+
+export function flowAppendReceiverIds(row: Readonly<DataRow>): string[] {
+  return readFlowAppendReceivers(row['receiveUsers']).map(value => value.slice(0, value.indexOf(':')))
+}

@@ -4,7 +4,7 @@
  * 边界：由同一查询owner执行关系过滤；不替换历史视图、不复制列表或授予写权限。
  */
 import {buildDataViewKey, resolveDataViewKey, type DataView} from '@spark-appworks/spark-data'
-import {normalizeFlowAppendUserContext, type FlowAppendUserContext} from './flow-append-user-records'
+import {canRevokeFlowAppendRecord, normalizeFlowAppendUserContext, type FlowAppendUserContext} from './flow-append-user-records'
 
 /** 捕获宿主原步骤及关系的只读证明；查询和命令共用，不复制权限或可编辑数据。 */
 export function captureFlowAppendStep(source: DataView, input: Partial<FlowAppendUserContext>): () => void {
@@ -35,4 +35,22 @@ export async function queryFlowAppendParticipants(source: DataView, input: Parti
   if (view.loadingError) throw view.loadingError
   view.captureReadResult()()
   return view
+}
+
+/** 只描述本次可见名单。步骤过滤可排除终态行，不能用行消失判定撤回生效。 */
+export function describeParticipantReadback(view: DataView, target: readonly string[] | string): string {
+  const rows = view.rows
+  if (view.queryConfig.allPages !== true || view.queryConfig.maxRows !== undefined || view.nextPageAvailable === true
+    || (view.countReported === true && view.total !== rows.length)) return '名单不完整，请核对原步骤，勿重复提交'
+  if (typeof target !== 'string') {
+    const visible = new Set(rows.filter(row => view.fieldAccess(row, 'ReceiveUserId').read === 'visible').map(row => row['ReceiveUserId']))
+    return target.every(id => visible.has(id)) ? '当前名单已显示全部所选人员' : '当前名单尚未显示全部所选人员，请核对原步骤，勿重复提交'
+  }
+  if (rows.some(row => view.fieldAccess(row, 'rowid').read !== 'visible')) return '无法核对原步骤，请核对办理结果，勿重复提交'
+  const original = rows.find(row => row['rowid'] === target)
+  if (!original) return '当前名单未显示原步骤，请核对办理结果'
+  if (['STATUS', 'StepState'].some(field => view.fieldAccess(original, field).read !== 'visible')) return '原步骤状态不可读，请核对办理结果，勿重复提交'
+  return canRevokeFlowAppendRecord({STATUS: original['STATUS'], StepState: original['StepState']})
+    ? '当前名单仍显示原步骤待办理，请核对办理结果，勿重复提交'
+    : '当前名单仍显示原步骤，请核对办理结果'
 }

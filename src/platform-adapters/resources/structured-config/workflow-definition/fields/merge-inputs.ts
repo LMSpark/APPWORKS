@@ -125,10 +125,16 @@ function assertOutputOrigin(context:ReturnType<typeof scope>,row:Record<string,u
 }
 
 function outputPlan(input:Target){
- const context=scope(input),{nodes,node,effective}=context
+ const context=scope(input)
  const state=()=>{const current=scope(input);return JSON.stringify([signature(current),current.effective['output_mapping'],definitionState(input.dataSet)])}
  const baseline=state()
  const assertCurrent=()=>{if(state()!==baseline)throw Error('合并输出生成目标、草稿或查询已变化；保留当前修改')}
+ return {context,...projectMergeOutput(context),assertCurrent}
+}
+
+/** 设计和试跑共用来源字段与输出身份校验。调用方决定读取草稿还是正式节点。 */
+function projectMergeOutput(context:ReturnType<typeof scope>){
+ const {nodes,node,effective}=context
  const original=read(nodes,node,'output_mapping')
  const document=(value:unknown):Array<Record<string,unknown>>=>{
   const parsed:unknown=value===null||value===undefined||value===''?[]:typeof value==='string'?parseJsonDocument(value):value
@@ -170,7 +176,33 @@ function outputPlan(input:Target){
   return {...existing,rowid:id,pid:null,Name:name,Description:typeof field['Description']==='string'?field['Description']:'',FieldType:field['FieldType'],isParent:false}
  })
  for(const row of before)if(!used.has(row))assertOutputOrigin(context,row)
- return {context,formal,before,output,assertCurrent}
+ return {formal,before,output,selectedFields}
+}
+
+/** 试跑表单仅投影每个来源已映射的字段键，包括仅参与连接的字段。 */
+export function workflowMergeTestFields(target:Target):ReadonlyMap<string,ReadonlySet<string>>{
+ const result=new Map<string,ReadonlySet<string>>()
+ for(const [sourceId,item] of scope(target,true).items){
+  const declared=item['Fields']
+  if(!Array.isArray(declared)||!declared.every(isRecord))throw Error('合并输入字段必须是对象数组')
+  result.set(sourceId,new Set(declared.map(field=>String(field['rowid']))))
+ }
+ return result
+}
+
+/** 整流由服务产生中间行。单节点使用原来源键及原字段名，空结果与没有提供来源分开处理。 */
+export function assertWorkflowMergeExecution(target:Target,input:unknown):void{
+ const context=scope(target,true)
+ if(!context.items.size)throw Error('合并输入尚未配置，不能执行未完成节点')
+ const {before,output,selectedFields}=projectMergeOutput(context)
+ if(before.length&&JSON.stringify(before)!==JSON.stringify(output))throw Error('合并输出与当前输入不一致，请重新生成输出模型')
+ if(input===undefined)return
+ for(const sourceId of context.items.keys()){
+  const rows=isRecord(input)&&Object.hasOwn(input,sourceId)?input[sourceId]:undefined
+  if(!Array.isArray(rows))throw Error('合并测试缺少正式来源行数组')
+  const required=selectedFields.filter(item=>item.sourceId===sourceId).map(item=>String(item.field['Name']))
+  if(rows.some(row=>!isRecord(row)||required.some(name=>!Object.hasOwn(row,name))))throw Error('合并测试行缺少选中的来源字段')
+ }
 }
 /** 从本次输入生成配置目录；只暂存原字段，不发布未经服务验证的合并运行合同。 */
 export async function generateWorkflowMergeOutput(input:Target):Promise<void>{

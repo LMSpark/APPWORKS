@@ -8,6 +8,7 @@ import {RequestState,type DataSet,type DataRow,type DataView} from '@spark-appwo
 import {parseJsonDocument,type JsonPath} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowQueryAncestors} from '../fields/query-inputs'
+import {workflowMergeTestFields} from '../fields/merge-inputs'
 import {workflowOutputFields,assertWorkflowOutputUnpublished} from '../output/output-fields'
 /** 输入字段描述；不持有可编辑测试值。 */
 export type WorkflowTestField=Readonly<{
@@ -81,11 +82,18 @@ export function workflowExecutionInputs(input:Input):WorkflowTestInputPresentati
  }
  const nodeId=input.nodeId;if(!nodeId)throw Error('缺少单节点测试目标')
  const nodes=complete(input,'Base_WorkflowNodeDefinition'),edges=complete(input,'Base_WorkflowConnectors'),graph=workflowQueryAncestors({nodes,edges,workflowId:input.workflowId,nodeId}),groups:WorkflowTestInputGroup[]=[]
+ const target=graph.byId.get(nodeId)
+ const sources=target&&read(nodes,target,'node_type')==='merge'
+  ?workflowMergeTestFields({dataSet:input.dataSet,workflowId:input.workflowId,nodeId})
+  :undefined
  for(const id of graph.ancestors){
+  if(sources&&!sources.has(id))continue
   const row=graph.byId.get(id);if(!row)throw Error('祖先节点身份缺失')
   const position=read(nodes,row,'position_type'),nodeType=read(nodes,row,'node_type'),mapping=read(nodes,row,'output_mapping')
   if(nodeType==='merge'){assertWorkflowOutputUnpublished(mapping);continue}
-  const columns=fields(workflowOutputFields({nodeId:id,position,nodeType,mapping}))
+  const mapped=sources?.get(id)
+  const published=fields(workflowOutputFields({nodeId:id,position,nodeType,mapping}))
+  const columns=mapped?published.filter(field=>mapped.has(field.id)):published
   if(!columns.length)continue
   const label=nodes.fieldAccess(row,'name').read==='visible'&&typeof row['name']==='string'&&row['name']?row['name']:id
   groups.push({id,label,path:[id],fields:columns})

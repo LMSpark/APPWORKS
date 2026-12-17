@@ -11,7 +11,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {validateWorkflowConditionFilter} from '../connector-condition'
 import {validateWorkflowQueryInputChanges} from '../fields/query-inputs'
 import {readWorkflowCopyTarget} from '../source/copy-target'
-import {workflowMergeFormalInputs} from '../fields/merge-inputs'
+import {assertWorkflowMergeExecution} from '../fields/merge-inputs'
 import {WorkflowExecutionContract,type WorkflowExecutionPass} from './execution-contract'
 type PhysicalSource=Awaited<ReturnType<typeof LowcodeDataSpaceModelSourceReader.readTableTarget>>
 type WorkflowFormalModelProof=Readonly<{models:DataView;fields:DataView}>
@@ -175,7 +175,7 @@ export class WorkflowExecutionContext{
   await this.checkFormal(nodes,nodeId)
   const operation=read(nodes,this.node(nodes,nodeId),'node_type')
   if(operation==='merge'){
-   if(workflowMergeFormalInputs({dataSet:this.ds,workflowId:this.workflowId,nodeId}).length===0)throw Error('合并输入尚未配置，不能执行未完成节点')
+   assertWorkflowMergeExecution({dataSet:this.ds,workflowId:this.workflowId,nodeId},input)
    return
   }
   if(operation==='query'&&String(read(nodes,this.node(nodes,nodeId),'position_type'))==='1'){

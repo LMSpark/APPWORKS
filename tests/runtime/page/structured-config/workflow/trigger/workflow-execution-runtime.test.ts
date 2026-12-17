@@ -233,3 +233,63 @@ it('stops when the enterprise changes during asynchronous node preparation',asyn
  expect(f.http.executions).toHaveLength(0)
  expect(f.view.hasUnconfirmedSave).toBe(false)
 })
+
+async function mergeExecutionFixture(fault=''){
+ const f=await workflowExecutionFixture(pages)
+ const source=(id:string)=>({rowid:id,workflow_id:'W1',node_type:'query',position_type:1,node_config:'M1',output_mapping:JSON.stringify([
+  {rowid:'ROOT',pid:null,Name:'items',FieldType:'Array',isParent:true},
+  {rowid:'COUNT',pid:null,Name:'Count',FieldType:'int',isParent:false},
+  {rowid:'F',pid:'ROOT',Name:'code',FieldType:'int',isParent:false},
+  {rowid:'UNMAPPED',pid:'ROOT',Name:'unmapped',FieldType:'int',isParent:false},
+ ])})
+ const field={rowid:'F',Name:'code',FieldType:'int',IsOutput:1}
+ const mapping=[{rowid:'A',pid:null,Fields:[{...field,AsName:'left'}]},
+  {rowid:'B',pid:'A',Fields:[{...field,AsName:'right',...fault?{[fault]:fault==='IsOutput'?2:'changed'}:{}}]}]
+ const output=['A','B'].map(id=>({rowid:`${id}:F`,pid:null,Name:id==='A'?'left':fault==='output'?'old':'right',FieldType:'int',Description:'',isParent:false}))
+ const nodes=f.http.records['Base_WorkflowNodeDefinition']!
+ Object.assign(nodes[1]!,{node_type:'merge',input_mapping:JSON.stringify(mapping),output_mapping:JSON.stringify(output)})
+ nodes.push(source('A'),source('B'),source('OTHER'))
+ f.http.records['Base_WorkflowConnectors']=['START','OTHER','A','B','N1'].map((sourceID,index)=>({
+  rowid:`E${index}`,workflow_id:'W1',sourceID,targetID:['OTHER','A','B','N1','END'][index],params:'[]',
+ }))
+ f.http.returnedNodes=['START','OTHER','A','B','N1','END']
+ await f.ds.getView('Base_WorkflowNodeDefinition')!.refresh()
+ await f.ds.getView('Base_WorkflowConnectors')!.refresh()
+ return f
+}
+
+it.each(['rowid','Name','FieldType','IsOutput','output'])('rejects a stale merge declaration before node and workflow dispatch (%s)',async fault=>{
+ const f=await mergeExecutionFixture(fault)
+ for(const mode of ['node','workflow'] as const){
+  const {id,presentation}=await f.stage(mode)
+  expect(presentation.blockedReason).toMatch(/合并来源字段|合并字段输出标志|合并输出与当前输入/)
+  await expect(f.save(id)).rejects.toThrow(/合并/)
+  expect(f.view.hasUnconfirmedSave).toBe(false)
+  f.view.discardPendingChanges([id])
+ }
+ expect(f.http.executions).toEqual([])
+})
+
+it('binds only selected merge sources and checks each actual row without confusing aliases or empty results',async()=>{
+ const f=await mergeExecutionFixture(),{id,presentation}=await f.stage()
+ expect(presentation.blockedReason).toBeUndefined()
+ expect(presentation.groups.map(group=>group.id)).toEqual(['A','B'])
+ expect(presentation.groups.map(group=>group.fields.map(field=>field.name))).toEqual([['code'],['code']])
+ for(const invalid of [{A:[]},{A:[],B:[{code:1},{}]},{A:[],B:[],OTHER:[]},{A:[{code:1,unmapped:0}],B:[]}]){
+  f.view.updateEditingValue(id,'input',JSON.stringify(invalid))
+  await expect(f.save(id)).rejects.toThrow(/合并|未声明/)
+  expect(f.http.executions).toEqual([])
+ }
+ const valid={A:[],B:[{code:0},{code:null}]}
+ f.view.updateEditingValue(id,'input',JSON.stringify(valid))
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.http.executions[0]?.data).toEqual({workflowId:'W1',nodeId:'N1',inputParams:valid})
+ expect(f.http.executions).toHaveLength(1)
+})
+
+it('keeps merge rows service-produced for a complete workflow test',async()=>{
+ const f=await mergeExecutionFixture(),{id,presentation}=await f.stage('workflow')
+ expect(presentation.blockedReason).toBeUndefined()
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.http.executions[0]?.data).toEqual({workflowId:'W1',startParams:[]})
+})

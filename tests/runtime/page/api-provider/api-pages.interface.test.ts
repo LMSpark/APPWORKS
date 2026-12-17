@@ -804,3 +804,48 @@ it.each([
   expect(f.http.saves).toEqual([])
   expect(f.wrapper.text()).toContain(message)
 })
+
+it.each([['调用输出','调用'],['输出内容','重新设置输出']])('调用寻址同提供方后到重名时停止%s的%s，消除重名后可手动重试',async(tab,action)=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  const calls=f.ds.getView('InterfaceCallRequest')!,outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(f.ds.getView('_Base_ParamList')!.rows).toHaveLength(1))
+  await f.tab(tab)
+  if(tab==='输出内容')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  const rows=records('Base_DataServiceInterface')
+  rows.push({...rows.find(row=>row['rowid']==='I1')!,rowid:'I9'})
+  await button(f.wrapper,action)!.trigger('click')
+  await flushPromises()
+  expect(f.http.invocations).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(calls.rows).toEqual([])
+  expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.wrapper.text()).toContain('接口寻址')
+  rows.pop()
+  await button(f.wrapper,action)!.trigger('click')
+  await vi.waitFor(()=>expect(f.http.invocations).toHaveLength(1))
+  expect(f.http.saves).toEqual([])
+})
+
+it.each(['切换提供方','路径不可读','输入变化'])('调用寻址复查期间%s时原命令不派发',async change=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  const calls=f.ds.getView('InterfaceCallRequest')!,inputs=f.ds.getView('_Base_ParamList')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  await f.tab('调用输出')
+  let checked=false
+  f.http.beforeDefinitionRead=async table=>{
+    if(table!=='Base_DataServiceInterface')return
+    checked=true
+    if(change==='切换提供方')f.interfaces.queryContext={...f.interfaces.queryContext,providerId:'P2'}
+    if(change==='路径不可读')f.http.hiddenFields[table]=['LinkUrl']
+    if(change==='输入变化')inputs.updateEditingValue('A1','testvalue','changed')
+  }
+  await button(f.wrapper,'调用')!.trigger('click')
+  await vi.waitFor(()=>expect(checked).toBe(true))
+  await flushPromises()
+  expect(f.http.invocations).toEqual([])
+  expect(calls.rows).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(f.http.saves).toEqual([])
+})

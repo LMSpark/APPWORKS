@@ -6,7 +6,7 @@
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {RegisteredInterfaceCallApi,type RegisteredInterfaceCallRequest} from '@/platform-adapters/api/platform/resources/integration/registered-interface-call-api'
-
+import {apiAnd,apiEqual,readApiDefinitionRows} from './queries'
 /** interfaces为接口列表视图，parameters为按所选接口级联的输入参数视图，二者与命令视图须属同一DataSet。 */
 type RegisteredInterfaceCallOptions=Readonly<{
  interfaces:DataView
@@ -17,7 +17,7 @@ type RegisteredInterfaceCallOptions=Readonly<{
 }>
 type Intent={interfaceId:string;request:RegisteredInterfaceCallRequest;assertRead:()=>void;attempt:DataSetCommandAttempt;result?:string}
 class RegisteredInterfaceCallUnknown extends Error{}
-const identity=['ProviderID','Name','RequestType'] as const
+const identity=['ProviderID','Name','RequestType','LinkUrl','request'] as const
 const parameterIdentity=['pid','parname','parzdtype'] as const
 const parameterFields=[...parameterIdentity,'testvalue'] as const
 const text=(value:unknown)=>value===undefined||value===null?'':String(value)
@@ -144,7 +144,7 @@ export class RegisteredInterfaceCallResource{
     guard();const intent=capture(row)
     if(intent.attempt.isConfirmed())return receipt(row,intent)
     if(!intent.attempt.isPrepared())throw new RegisteredInterfaceCallUnknown('接口调用结果未知；不重新发送，可放弃后重新调用')
-    intent.assertRead()
+    await verifyCallAddress(interfaces,intent,guard)
     try{
      const value=await this.#api.call({request:intent.request,headers:readScope().headers,beforeDispatch:()=>{
        guard()
@@ -215,4 +215,22 @@ function parseParameterValue(name:string,type:string,value:string):unknown{
   throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”须为 JSON 对象`)
  }
  return parsed
+}
+
+/** 调用服务仅接收提供方和名称。按相同条件独立查询，不能用原键过滤掉同名的其他接口。 */
+async function verifyCallAddress(interfaces:DataView,intent:Intent,guard:()=>void):Promise<void>{
+ const {provider,name}=intent.request
+ const check=()=>{guard();intent.assertRead()}
+ check()
+ const dataSet=interfaces.dataSet,source=interfaces.currentRow
+ if(!dataSet||!source||interfaces.queryContext['providerId']!==provider||source['ProviderID']!==provider||source['Name']!==name){
+  throw Error('INTERFACE_CALL_ADDRESS: 接口寻址与当前提供方或原名称不一致')
+ }
+ const rows=await readApiDefinitionRows({dataSet,modelName:'Base_DataServiceInterface',fields:['rowid',...identity],
+  filter:apiAnd(apiEqual('ProviderID',provider),apiEqual('Name',name)),check})
+ check()
+ const row=rows[0]
+ if(rows.length!==1||row?.['rowid']!==intent.interfaceId||identity.some(field=>row[field]!==source[field])){
+  throw Error('INTERFACE_CALL_ADDRESS: 接口寻址不唯一或定义已变化，请重新读取后核对')
+ }
 }

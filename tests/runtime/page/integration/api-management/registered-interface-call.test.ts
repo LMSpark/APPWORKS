@@ -7,13 +7,13 @@ import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spa
 
 type Row=Record<string,string>
 class InterfaceHttp extends HttpClientBase{
- interfaces:Row[]=[{rowid:'I1',ProviderID:'P1',Name:'weather',RequestType:'Body',resultPath:'$.data'},{rowid:'I2',ProviderID:'P1',Name:'upload',RequestType:'FormData',resultPath:''}]
+ interfaces:Row[]=[{rowid:'I1',ProviderID:'P1',Name:'weather',LinkUrl:'/weather',request:'GET',RequestType:'Body',resultPath:'$.data'},{rowid:'I2',ProviderID:'P1',Name:'upload',LinkUrl:'/upload',request:'POST',RequestType:'FormData',resultPath:''}]
  params:Row[]=[{parid:'A',pid:'I1',parname:'city',parzdtype:'string',testvalue:'wuhan'},{parid:'B',pid:'I1',parname:'opts',parzdtype:'object',testvalue:'{"unit":"c"}'},
   {parid:'C',pid:'I2',parname:'name',parzdtype:'string',testvalue:'a.txt'}]
  calls:RequestConfig[]=[];failure:'none'|'rejected'|'lost'='none'
  callRead?: () => Promise<void>
  parameterRead?: () => Promise<void>
- parameterCount?: number
+ parameterCount?: number;interfaceCount?:number
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(request.url?.startsWith('/api/dataInterface/callApi/')){
    this.calls.push(request)
@@ -29,7 +29,7 @@ class InterfaceHttp extends HttpClientBase{
   const filter=table['Filter']?new DataViewFilterLocal(DataViewFilterCodec.decode(table['Filter'])):undefined
   const source=filter?all.filter(row=>filter.matches(row)):all
   const rows=source.map(item=>({...item,lingma_sys_params:{r:[],e:Object.keys(item),h:[],m:[],d:false}}))
-  const count=isInterface?rows.length:this.parameterCount??rows.length
+  const count=isInterface?this.interfaceCount??rows.length:this.parameterCount??rows.length
   return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:isInterface?'rowid':'parid',allowAdd:true,data:{Items:rows,Count:count}}}}
  }
 }
@@ -41,9 +41,9 @@ const formal=(id:string,name:string,primaryKey:string,fields:string[]):Awaited<R
   description:field,output:true,computed:false,order:0,orderType:'',raw:{}}))})
 async function fixture(configure:(http:InterfaceHttp)=>void=()=>undefined,assertCurrent=()=>undefined){
  const view={autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}
- const ifields=['rowid','ProviderID','Name','RequestType','resultPath'],pfields=['parid','pid','parname','parzdtype','testvalue']
+ const ifields=['rowid','ProviderID','Name','LinkUrl','request','RequestType','resultPath'],pfields=['parid','pid','parname','parzdtype','testvalue']
  const ds=DataSet.fromJson({scenarioId:'EC84',tables:{
-  Base_DataServiceInterface:{modelBinding:{modelId:'I',modelName:'Base_DataServiceInterface'},columns:ifields.map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),views:{default:view}},
+  Base_DataServiceInterface:{modelBinding:{modelId:'I',modelName:'Base_DataServiceInterface'},columns:ifields.map(name=>({name,type:'string',isPrimaryKey:name==='rowid'})),views:{default:{...view,queryContext:{providerId:'P1'}}}},
   _Base_ParamList:{modelBinding:{modelId:'P',modelName:'_Base_ParamList'},columns:pfields.map(name=>({name,type:'string',isPrimaryKey:name==='parid'})),
    views:{default:{...view,queryConfig:{allPages:true}}}},
   InterfaceCallRequest:{resourceType:'command',resourceId:RegisteredInterfaceCallResource.resourceId,
@@ -180,7 +180,7 @@ it('treats a lost receipt as unknown, never resends it and allows abandoning it'
 it('keeps a request interceptor rejection outside the registered interface dispatch',async()=>{
  const f=await fixture()
  await f.command.addRow({interfaceId:'I1'})
- const remove=f.http.interceptors.request.use({beforeDispatch:()=>{
+ const remove=f.http.interceptors.request.use({beforeDispatch:config=>{if(!config.url?.startsWith('/api/dataInterface/callApi/'))return undefined;
   throw Error('interface request blocked before transport')
  }})
  try {
@@ -200,7 +200,7 @@ it('rechecks the original scope at the registered interface dispatch',async()=>{
   if(!current)throw Error('interface scope changed before transport')
  })
  await f.command.addRow({interfaceId:'I1'})
- const remove=f.http.interceptors.request.use({beforeDispatch:()=>{
+ const remove=f.http.interceptors.request.use({beforeDispatch:config=>{if(!config.url?.startsWith('/api/dataInterface/callApi/'))return undefined;
   current=false
  }})
  try {
@@ -215,7 +215,7 @@ it('rechecks the original scope at the registered interface dispatch',async()=>{
 it.each(['应用','名称','参数定义','测试值','过滤'] as const)('派发前变更%s时不发送原调用',async change=>{
  const f=await fixture()
  await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
- const remove=f.http.interceptors.request.use({beforeDispatch:()=>{
+ const remove=f.http.interceptors.request.use({beforeDispatch:config=>{if(!config.url?.startsWith('/api/dataInterface/callApi/'))return undefined;
   if(change==='应用')f.headers['X-AppId']='app-B'
   if(change==='名称')f.interfaces.updateEditingValue('I1','Name','other')
   if(change==='参数定义')f.parameters.updateEditingValue('A','parname','other')
@@ -287,4 +287,37 @@ it('调用合同捕获后仅文字空格变化也不得派发',async()=>{
  await expect(f.save()).rejects.toThrow('输入参数已变化')
  expect(f.command.hasUnconfirmedSave).toBe(false)
  expect(f.http.calls).toEqual([])
+})
+
+it.each(['同名','换键','改名','路径','方法','正文','换提供方'])('调用寻址拒绝暂存后变化 %s',async change=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1'})
+ const source=f.http.interfaces[0]!
+ if(change==='同名')f.http.interfaces.push({...source,rowid:'I9'})
+ if(change==='换键')source['rowid']='I9'
+ if(change==='改名')source['Name']='other'
+ if(change==='路径')source['LinkUrl']='/other'
+ if(change==='方法')source['request']='POST'
+ if(change==='正文')source['RequestType']='FormData'
+ if(change==='换提供方')source['ProviderID']='P9'
+ await expect(f.save()).rejects.toThrow('INTERFACE_CALL_ADDRESS')
+ expect(f.http.calls).toEqual([])
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+})
+it('调用寻址允许不同提供方同名并仅发送原请求',async()=>{
+ const f=await fixture()
+ f.http.interfaces.push({...f.http.interfaces[0]!,ProviderID:'P2',rowid:'I9'})
+ await f.command.addRow({interfaceId:'I1'})
+ await f.save()
+ expect(f.http.calls).toHaveLength(1)
+ expect(f.http.calls[0]?.params).toEqual({qy_provider:'P1',qy_api:'weather'})
+})
+
+it('调用寻址查询结果不完整时不派发',async()=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1'})
+ f.http.interfaceCount=2
+ await expect(f.save()).rejects.toThrow()
+ expect(f.http.calls).toEqual([])
+ expect(f.command.hasUnconfirmedSave).toBe(false)
 })

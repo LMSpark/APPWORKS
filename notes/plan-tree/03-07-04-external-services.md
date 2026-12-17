@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 990 批（03-07-04-01）。[调用传输](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L57)只按提供方和名称寻址。[命令提交](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L147)在实际派发前经原空间的[独立定义查询](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L221)按这两个条件核完整结果，不能先用原键过滤其他同名接口。核对原提供方、唯一正式行键、名称、路径、请求方法与正文类型，等待期间仍须原执行域、接口及输入有效。查询失败或不一致时不发业务请求，已发送的未知结果仍只核原次。
+
+[资源验证](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L292)含同名换键、改名、换提供方及路径、方法、正文变更。其他提供方同名不影响原请求。[页面调用及重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L808)遇到后到重名均停止，消除后由用户手动重新调用。[等待期间切域、权限与输入变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L830)及[不完整查询](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L316)均未发业务请求。夹具只证明当前可读范围内的前置检查。服务端仍须在执行时核唯一目标、原版本与当前人许可，提供请求关联及独立终态回读。
+
 第 989 批（03-07-04-01）。[命令准备](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L78)按[实际请求类型](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L201)分派 Body 或 FormData。[类型选项](../../tests/runtime/page/api-provider/api-provider.fixture.ts#L158)中 Body/Json 与 Body/FormData 为显示文字，已修正旧资源夹具。空值、显示文字和未知类型不进入命令行。声明为 object 或 array 的测试值均须[验证 JSON 结构](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L208)，对象不接受 null 或数组。Body 使用解析值，FormData 使用原文。普通测试文字保留首尾空格，[派发前复核](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L95)沿用相同取值规则。
 
 [资源对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L251)验证无效类型、错形、[正文实参](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L269)与仅空格变化。[页面调用和重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L787)拒绝时无调用、无待确认命令、无输出修改。仅验证本地传输夹具，服务实际类型字典、执行许可和请求关联仍待核实。

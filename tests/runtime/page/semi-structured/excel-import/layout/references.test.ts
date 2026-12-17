@@ -75,3 +75,50 @@ describe('layout validation along the original model save capture',()=>{
  it('protects a detail referenced by a saved layout without reading its own masked layout or sorting',async()=>{const f=await fixture(true),access=f.nodes.fieldAccess.bind(f.nodes),spy=vi.spyOn(f.nodes,'fieldAccess').mockImplementation((row,field)=>row?.['rowid']==='C2'&&['sorted','sheet_layout_json'].includes(field)?{...access(row,field),read:'masked'}:access(row,field));try{await f.nodes.removeRow('C2');await expect(f.save('C2')).rejects.toThrow(/版式|布局/);expect(f.http.saves).toEqual([])}finally{spy.mockRestore();f.dispose()}})
  it('does not read unrelated layout dependencies when saving a plain name change',async()=>{const f=await fixture();try{f.nodes.updateEditingValue('C1','sheetName','只改名称');expect((await f.save()).success).toBe(true);expect(f.httpSource.reads).toEqual([])}finally{f.dispose()}})
 })
+
+describe('explicit layout configuration identity',()=>{
+ it.each(['root','detail','swapped','replacement','invalid'] as const)('rejects %s even when the physical routes still match',async mode=>{
+  const f=await fixture()
+  try{
+   const layout=readSingleExportLayout(f.text)!
+   layout.rootTable['configId']=mode==='root'?'OTHER':mode==='swapped'?'C2':'C1'
+   layout.detailTable['configId']=mode==='detail'?'OTHER':mode==='swapped'?'C1':mode==='invalid'?null:'C2'
+   if(mode==='replacement')f.http.records['Base_ImportData_Config']![1]!['rowid']='C3'
+   const raw=JSON.stringify(layout.document)
+   f.nodes.updateEditingValue('C1','sheet_layout_json',raw)
+   await expect(f.save()).rejects.toThrow(/版式.*配置身份/)
+   expect(f.http.saves).toEqual([])
+   expect(f.httpSource.reads).toEqual([])
+   expect(f.nodes.getEditingRow('C1')?.['sheet_layout_json']).toBe(raw)
+  }finally{f.dispose()}
+ })
+ it('preserves matching references and extension fields without rewriting the document',async()=>{
+  const f=await fixture()
+  try{
+   const layout=readSingleExportLayout(f.text)!
+   layout.rootTable['configId']='C1'
+   layout.detailTable['configId']='C2'
+   layout.detailTable['extension']={enabled:false,offset:0}
+   const raw=JSON.stringify(layout.document,null,2)
+   f.nodes.updateEditingValue('C1','sheet_layout_json',raw)
+   expect((await f.save()).success).toBe(true)
+   await f.nodes.refresh()
+   expect(f.nodes.rows.find(row=>row['rowid']==='C1')?.['sheet_layout_json']).toBe(raw)
+   expect(f.http.saves).toHaveLength(1)
+  }finally{f.dispose()}
+ })
+})
+
+it('preserves the layout draft when a second detail would move the dynamic footer onto a fixed cell',async()=>{
+ const f=await fixture()
+ try{
+  const p=readSingleExportLayout(f.text)!
+  p.form['bounds']={sheet:0,from:'B7',to:'B7'}
+  p.form['fields']=[{name:'name',locate:{mode:'cell',cell:'B7'}}]
+  const raw=JSON.stringify(p.document)
+  f.nodes.updateEditingValue('C1','sheet_layout_json',raw)
+  await expect(f.save()).rejects.toThrow(/固定格/)
+  expect(f.http.saves).toEqual([])
+  expect(f.nodes.getEditingRow('C1')?.['sheet_layout_json']).toBe(raw)
+ }finally{f.dispose()}
+})

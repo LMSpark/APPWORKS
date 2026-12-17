@@ -35,3 +35,19 @@ describe('single-group formal export layout',()=>{
   const missing=readSingleExportLayout(JSON.stringify(complete()))!;missing.list['link']={};expect(()=>validateSingleExportLayout(JSON.stringify(missing.document))).toThrow()
  })
 })
+
+it.each(['A5','A6','B6','B7'])('refuses a fixed cell at %s occupied by a detail or relative footer',position=>{
+ const p=readSingleExportLayout(JSON.stringify(complete()))!
+ p.form['bounds']={sheet:0,from:position,to:position}
+ p.form['fields']=[{name:'name',locate:{mode:'cell',cell:position}}]
+ expect(()=>validateSingleExportLayout(JSON.stringify(p.document))).toThrow(/固定格/)
+})
+
+it('allows adjacent fixed cells and a dynamic footer in the detail column',()=>{
+ const p=readSingleExportLayout(JSON.stringify(complete()))!
+ p.form['bounds']={sheet:0,from:'A3',to:'B8'}
+ p.form['fields']=['A3','B5','A8'].map((cell,index)=>({name:`field${index}`,locate:{mode:'cell',cell}}))
+ p.block['bounds']={sheet:0,from:'A6',to:'A7'}
+ p.block['fields']=[{name:'code',locate:{mode:'afterList',rowOffset:1,column:'A'}}]
+ expect(validateSingleExportLayout(JSON.stringify(p.document))).toBeUndefined()
+})

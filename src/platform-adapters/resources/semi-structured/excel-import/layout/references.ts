@@ -62,19 +62,28 @@ export function createExcelLayoutReferences(context:ExcelLayoutContext):DataTabl
    if(!planned.has(id))root=await exact(id)
    validateSingleExportLayout(root['sheet_layout_json']);const layout=readSingleExportLayout(root['sheet_layout_json'])
    if(!layout)throw Error('版式定义缺失')
+   if(Object.hasOwn(layout.rootTable,'configId')&&layout.rootTable['configId']!==id)throw Error('版式主表配置身份与当前根节点不符')
    const rootRoute=excelLayoutTableKey(layout.rootTable['table']),detailRoute=excelLayoutTableKey(layout.detailTable['table'])
    if(!rootRoute||!detailRoute||rootRoute===detailRoute||root['pid']!==scheme||root['exportType']!=='default'||excelLayoutTableKey(root['table'])!==rootRoute)throw Error('版式主表须匹配当前default根配置的正式来源')
    const subtree=new Map<string,DataRow>([[id,root]]);let frontier=[id]
    for(let depth=0;frontier.length;depth++){
     if(depth>=64)throw Error('版式子树层级无法核定')
-    const originals=await read({logic:'and',filters:[{field:'schemeid',operator:'eq',value:scheme},{field:'pid',operator:'in',value:frontier}]},['rowid','schemeid','pid','table']),children=new Map(originals.map(row=>[String(row['rowid']),row]))
+    const originals=await read({logic:'and',filters:[{field:'schemeid',operator:'eq',value:scheme},{field:'pid',operator:'in',value:frontier}]},['rowid','schemeid','pid','table'])
+    const children=new Map<string,DataRow>()
+    for(const row of originals){
+     const key=row['rowid'],parent=row['pid']
+     if(typeof key!=='string'||!key||children.has(key)||row['schemeid']!==scheme||typeof parent!=='string'||!frontier.includes(parent))throw Error('版式子树配置身份重复或归属不符')
+     children.set(key,row)
+    }
     for(const [key,row]of planned){if(frontier.includes(String(row['pid'])))children.set(key,row);else children.delete(key)}
     frontier=[]
     for(const [key,row]of children){if(!key||subtree.has(key))throw Error('版式子树身份重复或成环');subtree.set(key,row);frontier.push(key)}
    }
    const rootMatches=[...subtree.values()].filter(row=>excelLayoutTableKey(row['table'])===rootRoute),matches=[...subtree.values()].filter(row=>excelLayoutTableKey(row['table'])===detailRoute),matched=matches[0]
    if(rootMatches.length!==1||rootMatches[0]?.['rowid']!==id||matches.length!==1||matched?.['pid']!==id)throw Error('版式物理来源须在整棵配置子树中唯一，明细须为直接子配置')
-   const detailId=String(matched['rowid']),detail=planned.get(detailId)??await exact(detailId,['rowid','schemeid','pid','table','relatedappid','exportType'])
+   const detailId=matched['rowid']
+   if(typeof detailId!=='string'||!detailId||Object.hasOwn(layout.detailTable,'configId')&&layout.detailTable['configId']!==detailId)throw Error('版式明细配置身份与当前直接子节点不符')
+   const detail=planned.get(detailId)??await exact(detailId,['rowid','schemeid','pid','table','relatedappid','exportType'])
    if(detail['schemeid']!==scheme||detail['pid']!==id||excelLayoutTableKey(detail['table'])!==detailRoute||detail['exportType']!=='default')throw Error('版式明细正式归属或来源已变化，须为直接default子配置')
    const page=current.page;if(!page)throw Error('版式物理引用缺少原页面宿主')
    await page.ensureScenarioLoaded(sourceId);check();const source=page.getDataSet(sourceId)

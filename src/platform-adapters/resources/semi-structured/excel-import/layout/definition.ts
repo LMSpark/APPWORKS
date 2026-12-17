@@ -79,15 +79,34 @@ export function validateSingleExportLayout(raw:unknown):undefined{
  if(!listBounds||!text(link['parentField'])||!text(link['foreignKeyField']))throw Error('请填写主键与明细外键')
  const header=integer(scan['headerRow'],'表头行'),offset=integer(scan['dataStartOffset'],'数据偏移')
  if(header<listBounds.from.row||header+offset>listBounds.to.row)throw Error('表头及数据起点须在明细范围内')
- const positions=new Set<string>()
+ const positions=new Set<string>(),fixed=new Map<number,number[]>()
+ // 明细与相对表尾随同一次明细行数变化。仅与固定格比较各自可能占用的行区间。
+ const checkFixed=(col:number,after:number)=>{
+  if(fixed.get(col)?.some(row=>row>=header+offset+after&&row<=listBounds.to.row+after))throw Error('主表固定格与明细或相对表尾位置冲突')
+ }
  for(const region of [part.form,part.list,part.block])for(const field of objects(region['fields'],'区域字段')){
   if(!text(field['name']))throw Error('请选择真实字段')
   const locate=object(field['locate'],'字段定位'),box=bounds.get(region)
   if(!box)throw Error('缺少区域范围')
   let target:string
-  if(region===part.form){const position=cell(locate['cell']);if(position.row<box.from.row||position.row>box.to.row||position.column<box.from.column||position.column>box.to.column)throw Error('主表单元格不在区域范围');target=`cell:${locate['cell']}`}
-  else if(region===part.list){const col=column(locate['column']);if(col<box.from.column||col>box.to.column)throw Error('明细列不在区域范围');target=`list:${locate['column']}`}
-  else{const col=column(locate['column']),after=integer(locate['rowOffset'],'表尾偏移');if(col<box.from.column||col>box.to.column||header+offset+after<box.from.row||listBounds.to.row+after>box.to.row)throw Error('相对表尾须覆盖明细变化后的定位范围');target=`tail:${after}:${locate['column']}`}
+  if(region===part.form){
+   const position=cell(locate['cell'])
+   if(position.row<box.from.row||position.row>box.to.row||position.column<box.from.column||position.column>box.to.column)throw Error('主表单元格不在区域范围')
+   const rows=fixed.get(position.column)??[]
+   rows.push(position.row)
+   fixed.set(position.column,rows)
+   target=`cell:${locate['cell']}`
+  }else if(region===part.list){
+   const col=column(locate['column'])
+   if(col<box.from.column||col>box.to.column)throw Error('明细列不在区域范围')
+   checkFixed(col,0)
+   target=`list:${locate['column']}`
+  }else{
+   const col=column(locate['column']),after=integer(locate['rowOffset'],'表尾偏移')
+   if(col<box.from.column||col>box.to.column||header+offset+after<box.from.row||listBounds.to.row+after>box.to.row)throw Error('相对表尾须覆盖明细变化后的定位范围')
+   checkFixed(col,after)
+   target=`tail:${after}:${locate['column']}`
+  }
   if(positions.has(target))throw Error('字段位置重复');positions.add(target)
  }
  return undefined

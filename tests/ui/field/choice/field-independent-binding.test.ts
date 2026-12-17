@@ -9,7 +9,7 @@ import {PageTool} from '../../../../packages/spark-project-model/src/page/page-t
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
-const Input = defineComponent({
+const Input = defineComponent({name: 'BindingTestInput',
   props: ['modelValue', 'disabled'], emits: ['update:modelValue'],
   setup(props, {slots}) {return () => h('div', {class: 'input', 'data-value': String(props.modelValue ?? ''),
     'data-disabled': String(props.disabled)}, slots['default']?.())},
@@ -213,4 +213,32 @@ it.each(['invisible', 'masked'] as const)('does not diagnose unreadable JSON in 
     expect(wrapper.find('[data-computed-error]').exists()).toBe(false)
     expect(f.b.hasEditingChanges()).toBe(false)
   } finally {wrapper.unmount(); f.runtime.dispose()}
+})
+
+it('detaches a pending text change without cancelling the same field on a second page', async () => {
+  const first = await fixture(), second = await fixture()
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const onChange = vi.fn(() => pending)
+  const props = {dataViewKey: 'B@Input@default', dataField: 'name', onChange}
+  const a = render(first, props), b = render(second, props)
+  try {
+    const oldField = a.wrapper.getComponent(FieldText)
+    a.wrapper.getComponent({name: 'BindingTestInput'}).vm.$emit('update:modelValue', 'old')
+    b.wrapper.getComponent({name: 'BindingTestInput'}).vm.$emit('update:modelValue', 'other')
+    b.wrapper.getComponent({name: 'BindingTestInput'}).vm.$emit('update:modelValue', 'latest')
+    expect(onChange).toHaveBeenCalledTimes(3)
+    a.wrapper.unmount()
+    release()
+    await flushPromises()
+    expect(first.b.hasEditingChanges()).toBe(false)
+    expect(oldField.emitted('update:modelValue')).toBeUndefined()
+    expect(second.b.getEditingPatch('one')).toEqual({name: 'latest'})
+    expect(b.wrapper.getComponent(FieldText).emitted('update:modelValue')).toEqual([['latest']])
+  } finally {
+    if (a.wrapper.exists()) a.wrapper.unmount()
+    b.wrapper.unmount()
+    first.runtime.dispose()
+    second.runtime.dispose()
+  }
 })

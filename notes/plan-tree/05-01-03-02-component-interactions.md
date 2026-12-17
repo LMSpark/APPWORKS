@@ -38,6 +38,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1048 批（05-01-03-02-04，本地验证）。[标准字段变更](../../packages/spark-component/src/components/fields/data-components/composables/value/useControlledFieldChange.ts#L50)在同一控件内按通过入口检查的操作顺序执行默认写入。后一次操作通过检查后，旧回调不能再写草稿或发更新。业务取消后一次操作也不恢复旧写入。未通过入口检查的事件不影响有效操作。已经发出的业务动作仍归原次。
+
+[包内测试](../../packages/spark-component/src/tests/runtime/controlled-field-change.test.ts#L28)核对写入、更新通知及后续回调。[选择后清空](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L427)分别保留字段空值及空选择集，记录模式当前行保持为空。[同页双开](../../tests/ui/field/choice/field-independent-binding.test.ts#L218)等待期间卸载一侧，另一侧连续输入只应用最后一次，已卸载侧没有草稿。
+
 2026-12-18 第 1047 批（05-01-03-02-03，本地验证）。[备用展示字段](../../packages/spark-component/src/components/fields/context/field-display-fallback.ts#L10)逐项核可读性。源字段配置了成员路径时，重复列入候选也只展示该成员。空串、空值或缺失的叶可继续找获准候选，0 与 false 保留。可见来源格式错误单独提示。[隐藏或脱敏的只读来源](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L128)不解析成员做展示诊断。
 
 [表单、详情与表格](../../tests/ui/field/field-value-path-member.test.ts#L148)共用一行。编辑标题、清空回退、撤销时，格式化函数始终收不到同一 JSON 的备注，备注仍保存在原数据中。[包内用例](../../packages/spark-component/src/tests/runtime/field-display-fallback.test.ts#L62)覆盖原生与文本格式、禁止读取的候选和损坏来源。[查询夹具](../../tests/ui/field/choice/field-independent-binding.test.ts#L205)复核不可见与脱敏均不显示原值格式错误。
@@ -56,7 +60,7 @@
 
 2026-12-16 第 716 批（05-01-03-02-04，本地验证）。[表格事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L552)按本次视图的主键字段捕获原选择和触发目标，等待后逐项核对。对象相同但键变化时不切行、不改选择。取消或改键后由仍有效的事件恢复高亮或勾选，无键视图继续核原对象。[三个事件反例](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L145)核对行点击、当前行和多选，另用实际点击及复选框验证原生状态恢复。组件不发保存，已派发业务操作的结果仍归原调用。
 
-2026-12-16 第 715 批（05-01-03-02-03，本地验证）。[字段变更](../../packages/spark-component/src/components/fields/data-components/composables/value/useControlledFieldChange.ts#L53)在读取旧值及分派业务回调前核对当前绑定、可写状态和操作意图，异步返回后再次核对。[原查询字段](../../tests/ui/field/value/field-basic-value-controls.test.ts#L454)在表单锁定时不回调、不发更新、不写草稿，解锁后仅原许可可写的字段响应一次，再锁定不追加事件。[包内反例](../../packages/spark-component/src/tests/runtime/controlled-field-change.test.ts#L4)覆盖绑定或意图在回调前及等待期间失效。缺失与显式空授权的正式合同仍待服务方确认。
+2026-12-16 第 715 批（05-01-03-02-03，本地验证）。[字段变更](../../packages/spark-component/src/components/fields/data-components/composables/value/useControlledFieldChange.ts#L55)在读取旧值及分派业务回调前核对当前绑定、可写状态和操作意图，异步返回后再次核对。[原查询字段](../../tests/ui/field/value/field-basic-value-controls.test.ts#L454)在表单锁定时不回调、不发更新、不写草稿，解锁后仅原许可可写的字段响应一次，再锁定不追加事件。[包内反例](../../packages/spark-component/src/tests/runtime/controlled-field-change.test.ts#L4)覆盖绑定或意图在回调前及等待期间失效。缺失与显式空授权的正式合同仍待服务方确认。
 
 2026-12-16 第 714 批（05-01-03-02-02，本地验证）。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L253)仅在子区域未指定视图键时继承表格绑定。[筛选区](../../tests/ui/renderer/data-table/renderer-table-filter.test.ts#L154)和[工具栏](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L136)显式空键均由本次页面拒绝。两次调用同一工单页，视图键、业务键相同，第一处选 N 查详情，第二处仍选 K、无详情和额外请求。[表单与详情](../../tests/ui/renderer/renderer-form-detail.test.ts#L242)复核同键编辑隔离、跨实例拒绝、缺视图拒绝及集合成员不借当前行。未覆盖实服。
 

@@ -48,16 +48,19 @@ handlerSource?: Readonly<Record<string, unknown>>}
  * @returns 在最终字段同步前同时校验绑定身份和可选的异步动作意图。
  */
 export function useControlledFieldChange<TValue>(options: UseControlledFieldChangeOptions<TValue>) {
+  // 每个控件独立排序。新操作通过入口检查后即取代旧操作，业务取消也不恢复旧默认写入。
+  let revision = 0
   /** @param nextValue 新字段值；@param isCurrentIntent 取消/新动作时失效的操作守卫。 */
   async function handleControlledChange(nextValue: TValue, isCurrentIntent: () => boolean = () => true): Promise<boolean> {
     const valid = options.captureWriteGuard?.() ?? (() => true)
     // 业务回调也能触发页面动作，分派前和异步返回后分别核对。
     if (!valid() || !isCurrentIntent()) return false
+    const intent = ++revision
     const previousValue = options.getValue()
     let applied = false
     const {dispatch} = useEventDefaults<{change: [nextValue: TValue, previousValue: TValue]}>({
       change: {systemDefault: async (next, previous) => {
-        if (!valid() || !isCurrentIntent()) return
+        if (intent !== revision || !valid() || !isCurrentIntent()) return
         options.syncValue(next)
         options.emitUpdate(next)
         applied = true

@@ -423,3 +423,32 @@ it('rejects the original field choice when the option value mapping changes back
   await flushPromises()
   expect(page.view.hasEditingChanges()).toBe(false)
 })
+
+it.each([false, true])('keeps a newer clear after a delayed choice completes, record mode %s', async selection => {
+  const page = await fixture('first', selection)
+  if (selection) {
+    page.choices.setCurrentRowById('first')
+    page.choices.setSelectedRows([page.choices.currentRow!])
+  }
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const changed = vi.fn(async (value: unknown) => {if (value === 'second') await pending})
+  page.onChange.value = changed
+  await flushPromises()
+  const choose = async (value: string) => {
+    page.wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', value)
+    await flushPromises()
+  }
+  await choose('second')
+  await choose('')
+  expect(changed.mock.calls.map(([value]) => value)).toEqual(['second', ''])
+  const checkClear = () => {
+    expect(page.view.getEditingPatch('a')).toEqual(selection ? undefined : {choice: ''})
+    expect(page.choices.getSelectedValues()).toEqual([])
+    if (selection) expect(page.choices.currentRow).toBeNull()
+  }
+  checkClear()
+  release()
+  await flushPromises()
+  checkClear()
+})

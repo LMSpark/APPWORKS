@@ -4,6 +4,7 @@
  * 边界：不执行CRUD、不推导未核定输出，不改字段结构或共享模型归属。
  * AI用途：操作字段工作区沿原绑定视图调用保存或取消，不另设运行数据入口。
  */
+import {saveWorkflowBatch,verifyWorkflowBatch} from '../save-receipt'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {workflowOperationFieldScope,readWorkflowFieldValue as read,workflowFieldChanges as changes} from './query-field-context'
 import {validateWorkflowQueryInputChanges} from './query-inputs'
@@ -16,7 +17,8 @@ function scope(dataSet:DataSet,workflowId:string,nodeId:string){
 /** 保存实际修改的输入函数、说明与模型条件；保留节点输出和其他视图草稿。 */
 export async function saveWorkflowOperationFields(dataSet:DataSet,workflowId:string,nodeId:string){
  const {models,fields,model,modelId}=scope(dataSet,workflowId,nodeId)
- if(models.hasUnconfirmedSave||fields.hasUnconfirmedSave)return dataSet.saveChanges({views:[fields,models].map(view=>({tableName:view.tableName,viewId:view.viewId}))})
+ const owner={kind:'operation',dataSet,workflowId,nodeId,modelId,views:[fields,models]} as const
+ if(models.hasUnconfirmedSave||fields.hasUnconfirmedSave)return verifyWorkflowBatch(owner)
  if(fields.dirtyTracking.pendingCreateIds.size||fields.dirtyTracking.pendingDeleteIds.size)throw Error('操作字段不支持在此入口新增或删除')
  const selected=fields.rows.flatMap(row=>{const id=fields.getPkKey(row);if(typeof id!=='string')throw Error('操作字段身份无效');const patch=changes(fields,row,id)
   for(const key of Object.keys(patch))if(!['ValueFun','description'].includes(key))throw Error(`操作字段不支持修改: ${key}`)
@@ -27,7 +29,7 @@ export async function saveWorkflowOperationFields(dataSet:DataSet,workflowId:str
  if(Object.hasOwn(patch,'Filter')&&read(models,model,'requestType')==='add')throw Error('新增操作不使用过滤条件；不能保存无执行效果的条件修改')
  const values=selected.filter(item=>Object.hasOwn(item.patch,'ValueFun')).map(item=>item.value)
  if(values.length||Object.hasOwn(patch,'Filter'))validateWorkflowQueryInputChanges({dataSet,workflowId,nodeId,input:{values,...Object.hasOwn(patch,'Filter')?{filter:models.getEditingRow(modelId)?.['Filter']}:{}}})
- return dataSet.saveChanges({views:[{tableName:fields.tableName,viewId:fields.viewId,ids:selected.map(item=>item.id)},
+ return saveWorkflowBatch(owner,{views:[{tableName:fields.tableName,viewId:fields.viewId,ids:selected.map(item=>item.id)},
   {tableName:models.tableName,viewId:models.viewId,ids:Object.keys(patch).length?[modelId]:[]}]})
 }
 /** 全部取消本目标的输入与条件；未知结果仍由原批次核验，不视为可取消草稿。 */

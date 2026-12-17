@@ -490,7 +490,7 @@ describe('workflow formal design page',()=>{
   expect(state.http.records['Base_WorkflowNodeDefinition']![0]).toMatchObject({node_type:type,position_type:position,node_config:'M1',dataOperateModId:''})
   expect(state.http.saves).toEqual([])
  })
- it('persists non-output field descriptions independently of pending node edits and leaves other models unchanged',async()=>{
+ it.each([false,true])('persists non-output field descriptions independently of pending node edits and leaves other models unchanged (lost %s)',async lost=>{
   Object.assign(state.http.records['Base_DataModel_Field']![0]!,{type:'dataModel',IsOutput:0,FieldType:'varchar',AsName:''})
   state.http.records['Base_WorkflowNodeDefinition']![0]!['output_mapping']=JSON.stringify([
    {rowid:'ITEMS',pid:null,Name:'items',Description:'数据项',FieldType:'Array',isParent:true},
@@ -504,7 +504,14 @@ describe('workflow formal design page',()=>{
   const nodeName=f.wrapper.findAllComponents(FieldText).find(field=>field.props('dataViewKey')?.includes('@Base_WorkflowNodeDefinition@')&&field.props('field')==='name')!
   await nodeName.get('input').setValue('未保存节点名称');await flushPromises()
   const description=fields.findAllComponents(FieldText).find(field=>field.props('field')==='description'&&field.find('input').exists())!
-  await description.get('input').setValue('正式字段说明');await flushPromises();await f.click('保存查询配置')
+  await description.get('input').setValue('正式字段说明');await flushPromises()
+  state.http.failAfterWrite=lost;await f.click('保存查询配置')
+  if(lost){
+   const ordinary=vi.spyOn(DataSet.prototype,'saveChanges')
+   try{await f.click('核验查询配置保存结果');expect(ordinary).not.toHaveBeenCalled()}
+   finally{ordinary.mockRestore()}
+   expect(nodeName.get('input').element.value).toBe('未保存节点名称')
+  }
   expect(state.http.saves.map(s=>s.table)).toEqual(['Base_DataModel_Field'])
   expect(state.http.records['Base_DataModel_Field']?.find(row=>row['rowid']==='F2')?.['Name']).toBe('target')
   expect(state.http.records['Base_WorkflowNodeDefinition']?.find(row=>row['rowid']==='N1')?.['name']).toBe('查询订单')

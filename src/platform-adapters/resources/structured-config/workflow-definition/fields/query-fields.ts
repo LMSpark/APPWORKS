@@ -3,6 +3,7 @@
  * 职责：查询字段显示与输出配置和引用同一模型的节点输出目录沿原DataSet同步提交。
  * 边界：不持有草稿、不查询全空间、不执行流程；尚未核定的下游输出引用明确阻断结构变更。
  */
+import {saveWorkflowBatch,verifyWorkflowBatch} from '../save-receipt'
 import type {DataSet} from '@spark-appworks/spark-data'
 import {buildWorkflowQueryOutput} from '../output/query-output'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
@@ -25,9 +26,10 @@ async function updateWorkflowQueryFields(parameters:Readonly<{dataSet:DataSet;wo
  const {dataSet,workflowId,nodeId,action}=parameters
 
  const {nodes,fields,models,edges,model,modelId}=workflowQueryFieldScope(dataSet,workflowId,nodeId)
- if([fields,nodes,models].some(view=>view.hasUnconfirmedSave)){
+ const owner={kind:'query',dataSet,workflowId,nodeId,modelId,views:[fields,nodes,models]} as const
+ if(owner.views.some(view=>view.hasUnconfirmedSave)){
   if(action==='cancel')throw Error('请先核验查询配置原提交')
-  return dataSet.saveChanges({views:[fields,nodes,models].map(view=>({tableName:view.tableName,viewId:view.viewId}))})
+  return verifyWorkflowBatch(owner)
  }
  const modelPatch=changes(models,model,modelId),modelChanged=Object.keys(modelPatch).length>0
  if(Object.keys(modelPatch).some(field=>!['Filter','description'].includes(field)))throw Error('请先处理查询模型的其他定义修改')
@@ -64,7 +66,7 @@ async function updateWorkflowQueryFields(parameters:Readonly<{dataSet:DataSet;wo
   {tableName:nodes.tableName,viewId:nodes.viewId,ids:nodeIds},{tableName:models.tableName,viewId:models.viewId,ids:modelChanged?[modelId]:[]}]}
  const pendingOutputs=affected.some(row=>Object.hasOwn(changes(nodes,row,String(nodes.getPkKey(row))),'output_mapping'))
  if(action==='cancel'&&!pendingOutputs){fields.discardPendingChanges(projected.map(item=>item.id));models.discardPendingChanges([modelId]);return}
- if(!selected.length&&!pendingOutputs&&!modelChanged)return dataSet.saveChanges({views:[{tableName:fields.tableName,viewId:fields.viewId,ids:[]}]})
+ if(!selected.length&&!pendingOutputs&&!modelChanged)return saveWorkflowBatch(owner,{views:[{tableName:fields.tableName,viewId:fields.viewId,ids:[]}]})
  const values=selected.filter(item=>Object.hasOwn(item.patch,'ValueFun')).map(item=>item.effective['ValueFun'])
  if(action==='save'&&(values.length||Object.hasOwn(modelPatch,'Filter')))validateWorkflowQueryInputChanges({dataSet,workflowId,nodeId,input:{values,...Object.hasOwn(modelPatch,'Filter')?{filter:models.getEditingRow(modelId)?.['Filter']}: {}}})
  const draft=workflowQueryDraftSignature([fields,nodes,models,edges])
@@ -89,6 +91,6 @@ async function updateWorkflowQueryFields(parameters:Readonly<{dataSet:DataSet;wo
  fields.assertQuerySaveColumns({ids:selected.map(item=>item.id),includeEditingRows:true})
  if(modelChanged)models.assertQuerySaveColumns({ids:[modelId],includeEditingRows:true})
  for(const item of outputs)nodes.updateEditingValue(item.id,'output_mapping',item.output)
- return dataSet.saveChanges({views:[{tableName:fields.tableName,viewId:fields.viewId,ids:selected.map(item=>item.id)},
+ return saveWorkflowBatch(owner,{views:[{tableName:fields.tableName,viewId:fields.viewId,ids:selected.map(item=>item.id)},
   {tableName:nodes.tableName,viewId:nodes.viewId,ids:outputs.map(item=>item.id)},targets.views[2]??{tableName:models.tableName,viewId:models.viewId,ids:[]}]})
 }

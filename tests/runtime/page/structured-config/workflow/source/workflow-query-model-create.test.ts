@@ -614,6 +614,8 @@ describe('workflow query model creation in the original DataSet',()=>{
   http.failAfterWrite=true
   await expect(saveWorkflowQueryFields(ds,'W1','N1')).rejects.toThrow()
   const dispatched=http.saves.length
+  await expect(saveWorkflowQueryFields(ds,'W1','N2')).rejects.toThrow('原工作流操作')
+  expect(fields.hasUnconfirmedSave).toBe(true)
   http.failAfterWrite=false
   http.records['Base_DataModel_Field']![0]!['description']='名称'
   await expect(saveWorkflowQueryFields(ds,'W1','N1')).rejects.toThrow('SPARK_SAVE_UNVERIFIABLE')
@@ -964,7 +966,9 @@ it('confirms a lost operation save before preserving the changed ancestor state'
  fields.updateEditingValue('F1','ValueFun',JSON.stringify({Type:'GetInputParam',ParamName:'START.code'}))
  http.failAfterWrite=true;await expect(saveWorkflowOperationFields(ds,'W1','N1')).rejects.toThrow()
  const writes=http.saves.length;http.failAfterWrite=false;edges.replaceRows([]);edges.total=0
- expect((await saveWorkflowOperationFields(ds,'W1','N1')).success).toBe(true)
+ const ordinary=vi.spyOn(ds,'saveChanges')
+ try{expect((await saveWorkflowOperationFields(ds,'W1','N1')).success).toBe(true);expect(ordinary).not.toHaveBeenCalled()}
+ finally{ordinary.mockRestore()}
  expect(http.saves).toHaveLength(writes);expect(fields.hasUnconfirmedSave).toBe(false)
 })
 
@@ -1031,4 +1035,22 @@ it.each(['createModel:', 'queryNodeFields:', 'queryNodeVerify:', 'catalog-reload
  expect(http.saves).toHaveLength(3)
  await nodes.refresh()
  expect(nodes.rows.find(row=>nodes.getPkKey(row)===nodeId)?.['node_config']).toBe(modelId)
+})
+
+it.each(['query','edit'])('rejects a foreign model receipt in the %s field editor',async kind=>{
+ const {ds,http}=await fixture(),nodes=ds.getView('Base_WorkflowNodeDefinition')!,edges=ds.getView('Base_WorkflowConnectors')!,models=ds.getView('Base_DataModel')!,fields=ds.getView('Base_DataModel_Field')!
+ http.records[nodes.tableName]=[{rowid:'N1',workflow_id:'W1',node_type:kind,node_config:'M1',dataOperateModId:'M1',output_mapping:'[]'}]
+ http.records[models.tableName]=[{rowid:'M1',dataSetId:'W1',Name:'Target',Type:'数据库表',requestType:kind}]
+ models.queryContext={workflowId:'W1',modelId:'M1'};await models.refresh();await Promise.all([nodes.refresh(),edges.refresh(),fields.refresh()])
+ models.updateEditingValue('M1','description','外部操作')
+ http.failAfterWrite=true
+ await expect(ds.saveChanges({views:[{tableName:models.tableName,viewId:models.viewId,ids:['M1']}]})).rejects.toThrow()
+ const {batchId}=ds.saveJournal
+ if(!batchId)throw Error('缺少原批次')
+ const save=kind==='edit'?saveWorkflowOperationFields:saveWorkflowQueryFields
+ await expect(save(ds,'W1','N1')).rejects.toThrow('原工作流操作')
+ expect(models.hasUnconfirmedSave).toBe(true)
+ expect(ds.saveJournal.batchId).toBe(batchId)
+ expect((await ds.verifySaveJournalAndRead({batchId,receiptViews:[models],readbackViews:[]})).settlement).toBe('confirmed')
+ expect(http.saves).toHaveLength(1)
 })

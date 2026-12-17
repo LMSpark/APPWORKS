@@ -304,7 +304,7 @@ describe('workflow formal design page',()=>{
   expect(state.http.records['Base_DataModel_Relation']).toEqual([{rowid:'R1',dataSetId:'W1',parentModId:'M1',childModId:'M2',description:'模型关系'}])
   expect(state.http.records['Base_WorkflowConnectors']).toHaveLength(1);expect(state.http.saves[1]?.deleted).toEqual([expect.objectContaining({rowid:'RC'})])
  })
- it('lazily binds start parameters, preserves metadata and saves their derived output through original views',async()=>{
+ it.each([false,true])('lazily binds start parameters, preserves metadata and saves their derived output through original views (lost receipt %s)',async lost=>{
   const param={rowid:'P1',Name:'code',Value:'old',FieldType:'string',Description:'原说明',ValueFun:{value:false},extra:0}
   state.http.records['Base_DataSet']=[{rowid:'W1',Type:'workflow',inputParams:JSON.stringify([param])},{rowid:'W2',Type:'workflow',inputParams:'[]'}]
   Object.assign(state.http.records['Base_WorkflowNodeDefinition']![0]!,{position_type:'0',output_mapping:'[]'})
@@ -317,7 +317,16 @@ describe('workflow formal design page',()=>{
   await json.get('tbody tr').trigger('click');await json.get('[data-json-edit]').trigger('click');await flushPromises()
   await json.findAll('tbody input')[2]!.setValue('changed');await flushPromises()
   expect(f.buttons().find(button=>button.text()==='保存开始参数')?.attributes('disabled')).toBeDefined()
-  await json.get('[data-json-save-row]').trigger('click');await flushPromises();await f.click('保存开始参数')
+  await json.get('[data-json-save-row]').trigger('click');await flushPromises()
+  state.http.failAfterWrite=lost
+  await f.click('保存开始参数')
+  if(lost){
+   expect(state.dirty[0]?.isDirty).toBe(true)
+   expect(f.buttons().find(button=>button.text()==='取消开始参数修改')?.attributes('disabled')).toBeDefined()
+   const ordinary=vi.spyOn(DataSet.prototype,'saveChanges')
+   try{await f.click('核验开始参数保存结果');expect(ordinary).not.toHaveBeenCalled()}
+   finally{ordinary.mockRestore()}
+  }
   expect(state.http.saves.map(save=>save.table)).toEqual(['Base_DataSet','Base_WorkflowNodeDefinition'])
   expect(JSON.parse(String(state.http.records['Base_DataSet']![0]!['inputParams']))).toEqual([{...param,Value:'changed'}])
   expect(JSON.parse(String(state.http.records['Base_WorkflowNodeDefinition']![0]!['output_mapping']))).toEqual([expect.objectContaining({rowid:'P1',Name:'code',Description:'原说明'})])

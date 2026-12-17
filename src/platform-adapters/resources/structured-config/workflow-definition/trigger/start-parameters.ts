@@ -1,7 +1,7 @@
 /**
  * @module app:lowcode/resources/structured-config/workflow-definition/trigger/start-parameters
  * 职责：保留开始参数元数据，校验参数身份并派生开始输出；提交原DataSet中的两份正式记录。
- * 边界：不查询、不持有草稿、不推导权限、不重放未知提交，也不执行工作流。
+ * 边界：结构变化时核正式引用，只保留原批次归属，不持有草稿、不重放未知提交。
  */
 import type {DataSet,DataRow,DataView} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
@@ -48,7 +48,8 @@ export async function saveWorkflowStartParameters(dataSet:DataSet,workflowId:str
  if(definition['Type']!=='workflow'||node['workflow_id']!==workflowId||String(node['position_type'])!=='0')throw Error('开始参数归属不匹配')
  const nodeId=start.getPkKey(node);if(typeof nodeId!=='string'||!nodeId)throw Error('开始节点身份缺失')
  const targets={views:[{tableName:'Base_DataSet',viewId:'default',ids:[workflowId]},{tableName:'Base_WorkflowNodeDefinition',viewId:'start',ids:[nodeId]}]}
- if(params.hasUnconfirmedSave||start.hasUnconfirmedSave)return dataSet.saveChanges(targets)
+ if(params.hasUnconfirmedSave||start.hasUnconfirmedSave)return verifyStartSave(dataSet,params,start)
+ if(!dataSet.saveJournal.completed&&dataSet.saveJournal.batchId)throw Error('请先处理原工作流保存批次')
  if(params.fieldAccess(definition,'inputParams').write!=='allowed'||start.fieldAccess(node,'output_mapping').write!=='allowed')throw Error('当前查询不允许保存开始参数及输出')
  const input=rows(params.getEditingRow(workflowId)?.['inputParams']),names=new Set<string>(),ids=new Set<string>()
  for(const param of input){
@@ -71,5 +72,36 @@ export async function saveWorkflowStartParameters(dataSet:DataSet,workflowId:str
  assertCurrent()
  if(normalized.some((param,index)=>param!==input[index]))params.updateEditingValue(workflowId,'inputParams',JSON.stringify(normalized))
  if(JSON.stringify(output)!==JSON.stringify(previous))start.updateEditingValue(nodeId,'output_mapping',JSON.stringify(output))
- return dataSet.saveChanges(targets)
+ const previousBatch=dataSet.saveJournal.batchId
+ const saving=dataSet.saveChanges(targets)
+ const batchId=dataSet.saveJournal.batchId
+ try{
+  const result=await saving
+  if(result.data?.followUpError)throw Error('开始参数已确认，后续处理失败',{cause:result.data.followUpError})
+  return result
+ }finally{
+  const journal=dataSet.saveJournal
+  if(batchId&&batchId!==previousBatch&&journal.batchId===batchId){
+   if(journal.views.some(item=>item.state==='unknown'))startBatches.set(dataSet,{batchId,params,start,workflowId,nodeId})
+   else if(journal.currentRecoverableAction==='discard-not-applied')dataSet.releaseSettledSaveJournal(batchId)
+  }
+ }
+}
+
+/** 仅关联本入口发起的原视图和目标。实际提交内容与分项结果始终由 DataSet 保存日志持有。 */
+const startBatches=new WeakMap<DataSet,{batchId:string,params:DataView,start:DataView,workflowId:string,nodeId:string}>()
+
+async function verifyStartSave(dataSet:DataSet,params:DataView,start:DataView){
+ const owned=startBatches.get(dataSet),journal=dataSet.saveJournal
+ if(!journal.batchId||owned?.batchId!==journal.batchId||owned.params!==params||owned.start!==start||
+    !params.rows[0]||!start.rows[0]||params.getPkKey(params.rows[0])!==owned.workflowId||start.getPkKey(start.rows[0])!==owned.nodeId)
+  throw Error('请通过原工作流操作核验保存结果')
+ const result=await dataSet.verifySaveJournalAndRead({batchId:owned.batchId,receiptViews:[params,start],readbackViews:[]})
+ if(result.settlement==='unknown')throw result.verificationError??Error('开始参数或输出仍待核验')
+ startBatches.delete(dataSet)
+ if(result.settlement==='confirmed')return {success:true,message:'开始参数保存结果已核验'}
+ if(result.settlement==='pending')throw Error('原回执已核验，仍有未提交项，请重新确认')
+ dataSet.releaseSettledSaveJournal(owned.batchId)
+ const summary=result.journal.views.map(item=>(item.tableName===params.tableName?'开始参数':'开始输出')+(item.state==='applied'?'已确认':'未生效'))
+ throw Error(`${summary.join('，')}，已保留未生效草稿，请重新确认`,{cause:result.journal.originalError})
 }

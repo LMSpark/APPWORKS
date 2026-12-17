@@ -56,6 +56,18 @@ describe('workflow start parameter contract',()=>{
   const f=await fixture();f.params.updateEditingValue('W1','inputParams',text)
   await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow();expect(f.http.saves).toEqual([]);expect(f.start.hasEditingChanges()).toBe(false)
  })
+ it.each(['inputParams','output_mapping'])('does not settle a foreign %s receipt on the same workflow',async field=>{
+  const f=await fixture(),params=field==='inputParams',view=params?f.params:f.start,key=params?'W1':'N1'
+  view.updateEditingValue(key,field,'[]');f.http.failAfterWrite=true
+  await expect(f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[key]}]})).rejects.toThrow()
+  const {batchId}=f.ds.saveJournal
+  if(!batchId)throw Error('缺少原批次')
+  await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow('原工作流操作')
+  expect(view.hasUnconfirmedSave).toBe(true)
+  expect(f.ds.saveJournal.batchId).toBe(batchId)
+  expect((await f.ds.verifySaveJournalAndRead({batchId,receiptViews:[view],readbackViews:[]})).settlement).toBe('confirmed')
+  expect(f.http.saves).toHaveLength(1)
+ })
  it('cancels edits and leaves both persisted records unchanged',async()=>{
   const f=await fixture();f.params.updateEditingValue('W1','inputParams','[]');f.params.discardPendingChanges()
   expect(JSON.parse(String(f.params.rows[0]!['inputParams']))).toEqual([original]);expect(f.http.saves).toEqual([])
@@ -73,6 +85,25 @@ describe('workflow start parameter contract',()=>{
   await Promise.all([f.params.refresh(),f.start.refresh()])
   expect(JSON.parse(String(f.params.rows[0]?.['inputParams']))).toEqual([{...original,Value:'changed'}])
   expect(JSON.parse(String(f.start.rows[0]?.['output_mapping']))[0]).toMatchObject({rowid:'P1',Name:'code'})
+ })
+ it.each(['inputParams','output_mapping'])('retains the original batch when %s alone fails readback',async field=>{
+  const f=await fixture(),row=f.http.records[field==='inputParams'?'Base_DataSet':'Base_WorkflowNodeDefinition']![0]!
+  const before=row[field]
+  f.params.updateEditingValue('W1','inputParams',JSON.stringify([{...original,Value:0}]))
+  f.http.failAfterWrite=true
+  await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow()
+  expect(f.http.saves.map(item=>item.table)).toEqual(['Base_DataSet','Base_WorkflowNodeDefinition'])
+  const {batchId}=f.ds.saveJournal,after=row[field]
+  expect(after).not.toEqual(before)
+  row[field]=before
+  await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow()
+  expect(f.ds.saveJournal.batchId).toBe(batchId)
+  expect(f.ds.saveJournal.views.some(item=>item.state==='unknown')).toBe(true)
+  expect(f.http.saves).toHaveLength(2)
+  row[field]=after
+  expect((await saveWorkflowStartParameters(f.ds,'W1')).success).toBe(true)
+  expect(f.params.hasUnconfirmedSave||f.start.hasUnconfirmedSave).toBe(false)
+  expect(f.http.saves).toHaveLength(2)
  })
  it('rejects mismatched targets and multiple start nodes without writes',async()=>{
   const f=await fixture();await expect(saveWorkflowStartParameters(f.ds,'W2')).rejects.toThrow();expect(f.http.saves).toEqual([])

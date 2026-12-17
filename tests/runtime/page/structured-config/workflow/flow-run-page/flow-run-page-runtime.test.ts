@@ -232,6 +232,37 @@ describe('prepareFlowRunPage', () => {
     await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId:'S1'})).rejects.toThrow('原查询已变化')
   })
 
+  it.each(['rowid','FlowID','mobileUrl','URL','FORMID','design result','instance result','view'])('guards the original design form %s through handling', async issue => {
+    const {runtime, design, workbench} = fixture()
+    const form = design.WFM_WORKFORM
+    let valid = true
+    const check = () => {if (!valid) throw Error('原查询失效')}
+    if (issue === 'design result') form.captureReadResult.mockReturnValue(check)
+    if (issue === 'instance result') workbench.WFOBJ_FLOW_FORM.captureReadResult.mockReturnValue(check)
+    form.captureReadRow.mockImplementation((_row, fields: string[]) => fields.includes(issue) ? check : () => {})
+    const page = await prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',preferMobileForm:true})
+    page.assertFormCurrent('F1')
+    expect(() => page.assertFormCurrent('')).toThrow('原业务表单')
+    expect(() => page.assertFormCurrent('F2')).toThrow('原业务表单')
+    valid = false
+    if (issue === 'view') design.WFM_WORKFORM = createView(form.rows)
+    expect(() => page.assertFormCurrent('F1')).toThrow('原业务表单')
+  })
+
+  it('accepts no form only while the original empty design paths remain proven', async () => {
+    const {runtime, design} = fixture()
+    const form = design.WFM_WORKFORM
+    form.rows[0]!['URL'] = ''
+    let valid = true
+    form.captureReadRow.mockImplementation((_row, fields: string[]) => () => {
+      if (!valid && fields.includes('mobileUrl')) throw Error('原地址失效')
+    })
+    const page = await prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1'})
+    page.assertFormCurrent('')
+    valid = false
+    expect(() => page.assertFormCurrent('')).toThrow('原业务表单')
+  })
+
   it('rejects missing wfid', async () => {
     const runtime = {getDataSet: () => ({getView: () => createView([])})} as unknown as PageRuntime
     await expect(prepareFlowRunPage({runtime, wfid: '', flowid: 'FM-1'})).rejects.toThrow(/wfid/)

@@ -263,7 +263,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
           checkStep()
           if (getRuntime()?.resolveView(stepViewKey.value) !== history || readCurrentStep() !== step) throw Error('步骤视图或原行已替换')
         } catch (cause) {throw Error('原办理步骤查询已变化，请关闭后重新办理', {cause})}
+        prep.assertFormCurrent(formid)
       }
+      assertTarget()
       await queryHandleOptions(own)
       assertTarget()
       let workspace = approvalWorkspace.value

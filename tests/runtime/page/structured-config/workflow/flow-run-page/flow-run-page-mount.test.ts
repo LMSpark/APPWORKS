@@ -126,6 +126,7 @@ function createView(rows: MockView['rows']): MockView {
 
 let designDataSet:DataSet
 let emptyInstanceForms = false
+let formRevision = 0
 let historyFixtureDataSet:DataSet | undefined
 function createRuntime(): PageRuntime {
   const monitor = {
@@ -144,6 +145,12 @@ function createRuntime(): PageRuntime {
     ]),
     WFOBJ_FLOW_Waiting: createView([]),
   }
+  workbench.WFOBJ_FLOW_FORM.captureReadRow.mockImplementation((_row, fields: string[]) => {
+    const revision = formRevision
+    return () => {
+      if (fields.includes('FormParams') && revision !== formRevision) throw Error('原表单参数已变化')
+    }
+  })
   const instanceRows = monitor.WFOBJ_FLOW.rows
   const actualWorkbench = historyFixtureDataSet ?? originalOptionsView?.dataSet ?? DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
   if (!actualWorkbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')) {
@@ -376,6 +383,7 @@ describe('flow run page mount', () => {
   })
   it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
+    'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
@@ -489,6 +497,14 @@ describe('flow run page mount', () => {
         return
       }
       const button = wrapper.findAll('button').find(item => item.text() === '办理')!
+      if (outcome === 'form-proof-open') {
+        formRevision++
+        await button.trigger('click')
+        await flushPromises()
+        expect(query).not.toHaveBeenCalled()
+        expect(wrapper.text()).toContain('原业务表单')
+        return
+      }
       if (outcome === 'step-refresh-options') {
         await button.trigger('click')
         await flushPromises()
@@ -552,6 +568,21 @@ describe('flow run page mount', () => {
         return
       }
       ds.getView('ApprovalInput')!.updateEditingValue('current', 'notifySms', true)
+      if (outcome === 'form-proof-gate' || outcome === 'form-proof-sent') {
+        const sent = outcome === 'form-proof-sent'
+        if (sent) dispatch.mockImplementationOnce(async () => {formRevision++})
+        else callbacks.end.mockImplementationOnce(async () => {formRevision++; return true})
+        await submit().trigger('click')
+        await flushPromises()
+        expect(callbacks.end).toHaveBeenCalledOnce()
+        expect(dispatch).toHaveBeenCalledTimes(sent ? 1 : 0)
+        expect(callbacks.succeeded).not.toHaveBeenCalled()
+        expect(callbacks.failed).not.toHaveBeenCalled()
+        expect(command.hasUnconfirmedSave).toBe(false)
+        expect(approval().text()).toContain(sent ? '审批提交已确认' : '原业务表单')
+        if (!sent) expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        return
+      }
       if (outcome.startsWith('form-instance-')) {
         if (outcome === 'form-instance-missing') {
           replaceForm(true)

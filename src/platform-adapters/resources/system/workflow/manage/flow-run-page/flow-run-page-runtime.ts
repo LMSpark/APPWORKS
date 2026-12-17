@@ -30,6 +30,8 @@ export type FlowRunPreparedPage = Readonly<{
   busRowId: string
   stepId: string
   formTabs: readonly FlowRunFormRecord[]
+  /** 办理时重核原表单来源与可读字段。空键仅适用于原查询确无可用表单。 */
+  assertFormCurrent: (key: string) => void
   userDirectoryViewKey: string
   stepHistoryViewKey: string
 }>
@@ -71,7 +73,6 @@ export function captureFlowWorkbenchInstance(view: DataView | undefined, target:
 }
 
 function assertCompleteForms(view: DataView): void {
-  view.captureReadResult()()
   if (view.total !== view.rows.length || view.countReported === false || view.nextPageAvailable === true) {
     throw Error('流程表单查询结果不完整')
   }
@@ -94,41 +95,53 @@ function assertUniqueFormKeys(tabs: readonly FlowRunFormRecord[]): void {
   if (new Set(tabs.map(tab => tab.formKey)).size !== tabs.length) throw Error('正式流程表单身份重复')
 }
 
-function readInstanceForms(view: DataView, objectId: string): FlowRunFormRecord[] {
+function readInstanceForms(view: DataView, objectId: string, proofs: Map<string, () => void>): FlowRunFormRecord[] {
   assertCompleteForms(view)
   const tabs = view.rows.map((row, index) => {
-    view.captureReadRow(row, ['WFOBJID', 'FORMID', 'FormPath', 'FormParams'])()
+    const assertRow = view.captureReadRow(row, ['rowid', 'WFOBJID', 'FORMID', 'FormPath', 'FormParams'])
+    assertRow()
     if (row['WFOBJID'] !== objectId) throw Error('业务表单与当前流程实例不符')
     const key = formText(row['FORMID'])
     const sourcePath = formText(row['FormPath'])
     const params = row['FormParams']
     if (!key || key !== row['FORMID'] || !sourcePath || (params !== null && typeof params !== 'string')) throw Error('正式业务表单身份、路径或参数无效')
+    proofs.set(key, assertRow)
     return {tabKey: key, formKey: key, sourcePath, queryString: formText(params), label: formLabel(view, row, `业务页 ${index + 1}`)}
   })
   assertUniqueFormKeys(tabs)
   return tabs
 }
 
-function readDesignForms(view: DataView, instance: {objectId: string; modelId: string}, preferMobile: boolean): FlowRunFormRecord[] {
+type DesignFormSource = Readonly<{objectId: string; modelId: string; preferMobile: boolean}>
+function readDesignForms(view: DataView, instance: DesignFormSource, proofs: Map<string, () => void>): FlowRunFormRecord[] {
   assertCompleteForms(view)
   const tabs: FlowRunFormRecord[] = []
-  const [preferredPath, alternatePath] = preferMobile ? ['mobileUrl', 'URL'] as const : ['URL', 'mobileUrl'] as const
+  const emptyPaths: Array<() => void> = []
+  const [preferredPath, alternatePath] = instance.preferMobile ? ['mobileUrl', 'URL'] as const : ['URL', 'mobileUrl'] as const
   for (const [index, row] of view.rows.entries()) {
-    view.captureReadRow(row, ['FlowID', preferredPath])()
+    const assertPath = view.captureReadRow(row, ['rowid', 'FlowID', preferredPath])
+    assertPath()
     if (row['FlowID'] !== instance.modelId) throw Error('设计表单与当前流程模型不符')
     let sourcePath = formText(row[preferredPath])
-    if (!sourcePath) {
-      view.captureReadRow(row, [alternatePath])()
+    const assertAlternate = sourcePath ? undefined : view.captureReadRow(row, [alternatePath])
+    if (assertAlternate) {
+      assertAlternate()
       sourcePath = formText(row[alternatePath])
     }
-    if (!sourcePath) continue
-    view.captureReadRow(row, ['FORMID'])()
+    if (!sourcePath) {
+      emptyPaths.push(() => {assertPath(); assertAlternate?.()})
+      continue
+    }
+    const assertKey = view.captureReadRow(row, ['FORMID'])
+    assertKey()
     const key = formText(row['FORMID'])
     if (!key || key !== row['FORMID']) throw Error('正式设计表单身份无效')
+    proofs.set(key, () => {assertPath(); assertAlternate?.(); assertKey()})
     const queryString = `flowobjid=${encodeURIComponent(instance.objectId)}&formkey=${encodeURIComponent(key)}`
     tabs.push({tabKey: key, formKey: key, sourcePath, queryString, label: formLabel(view, row, `表单 ${index + 1}`)})
   }
   assertUniqueFormKeys(tabs)
+  if (!tabs.length) proofs.set('', () => emptyPaths.forEach(check => check()))
   return tabs
 }
 
@@ -206,10 +219,13 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   }
   const assertStep = step && stepView.captureReadRow(step, ['rowid','WFOBJID'])
   assertStep?.()
-  let formTabs = readInstanceForms(objectFormView, wfid)
+  const proofs = new Map<string, () => void>()
+  const assertForms = objectFormView.captureReadResult()
+  assertForms()
+  let assertDesign: (() => void) | undefined
+  let formTabs = readInstanceForms(objectFormView, wfid, proofs)
   if (!formTabs.length) {
     // 仅原实例正式空结果允许使用设计表单。等待伙伴查询期间不得沿用已替换的空结果。
-    const assertEmpty = objectFormView.captureReadResult()
     const design = command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
     if (!design) throw new Error('流程办理缺少设计场景伙伴')
     const formView = requireView(design.getView(FORM_MODEL, 'default'), FORM_MODEL)
@@ -218,13 +234,19 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     assertViews()
     assertWorkbench()
     assertStep?.()
-    assertEmpty()
+    assertForms()
     if (objectFormView.rows.length || objectFormView.total !== 0 ||
       command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)?.getView(FORM_MODEL,'default') !== formView) {
       throw Error('流程表单原查询已变化')
     }
     if (formView.loadingError) throw formView.loadingError
-    formTabs = readDesignForms(formView, {objectId: wfid, modelId: flowid}, command.preferMobileForm === true)
+    const assertResult = formView.captureReadResult()
+    assertResult()
+    assertDesign = () => {
+      if (command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)?.getView(FORM_MODEL, 'default') !== formView) throw Error('设计表单视图已变化')
+      assertResult()
+    }
+    formTabs = readDesignForms(formView, {objectId: wfid, modelId: flowid, preferMobile: command.preferMobileForm === true}, proofs)
   }
   return {
     instanceTitle: title || wfid,
@@ -233,6 +255,19 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     busRowId: businessKey ?? '',
     stepId,
     formTabs,
+    assertFormCurrent: key => {
+      try {
+        assertViews()
+        assertWorkbench()
+        assertForms()
+        assertDesign?.()
+        const assertRow = proofs.get(key)
+        if (!assertRow) throw Error('未找到原表单行')
+        assertRow()
+      } catch (cause) {
+        throw Error('原业务表单或实例已变化，请重新加载后办理', {cause})
+      }
+    },
     userDirectoryViewKey: buildDataViewKey('Base_UserInfo', 'default', FLOW_MONITOR_SCENARIO_ID),
     stepHistoryViewKey: buildDataViewKey(STEP_MODEL, 'default', FLOW_WORKBENCH_SCENARIO_ID),
   }

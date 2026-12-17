@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {describe, expect, it} from 'vitest'
-import {flowWorkbenchTabBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-filters'
+import {buildFlowWorkbenchTabFilterExpression, flowWorkbenchTabBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-filters'
 
 const FLOW_WORKBENCH_SCENARIO = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
@@ -12,6 +12,19 @@ describe('flow-workbench pagedata contract', () => {
     scenarioId: string
     tables?: Record<string, {views?: Record<string, unknown>}>
   }
+
+  it('narrows the processed tab to the original instance and previous step without paging the tab', () => {
+    const filter = buildFlowWorkbenchTabFilterExpression('processed')
+    if (!('filters' in filter)) throw Error('本人已办过滤缺失')
+    expect(doc.tables?.['WFOBJ_FLOW_RELATIONLINE_STEP']?.views?.['handlingProcessed']).toMatchObject({
+      autoLoad:false, autoCurrentFirst:false, autoSelectFirst:false, queryConfig:{allPages:true},
+      filterExpression:{logic:'and', filters:[
+        {field:'WFOBJID', operator:'eq', value:{Type:'GetInputParam', ParamName:'wfid'}},
+        {field:'LastStepID', operator:'eq', value:{Type:'GetInputParam', ParamName:'stepId'}},
+        ...filter.filters,
+      ]},
+    })
+  })
 
   it('registers four workbench named views', () => {
     expect(doc.scenarioId).toBe(FLOW_WORKBENCH_SCENARIO)

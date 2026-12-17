@@ -2,6 +2,7 @@
  * @module app:views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page
  * 职责：办理页装配、办理侧栏与提交流程编排。
  */
+import {captureHandlingReadback} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/handling-readback'
 import {queryHandlingWaiting} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/handling-waiting'
 import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
@@ -191,11 +192,12 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
 
   const readbackStatus = ref('')
   // 只保留本实例已确认动作的原键，重试不创建命令，也不把新实例当作原次回读。
-  let pendingReadback: Readonly<{runtime: PageRuntime; objectId: string; modelId: string; stepId: string; businessKey: string; label: string}> | undefined
+  let pendingReadback: Readonly<{runtime: PageRuntime; objectId: string; modelId: string; stepId: string; businessKey: string; label: string; readHandoff?: () => Promise<string>}> | undefined
 
-  async function readConfirmedStep(runtime: PageRuntime, source: FlowRunPreparedPage, label: string): Promise<void> {
+  async function readConfirmedStep(runtime: PageRuntime, source: FlowRunPreparedPage, receipt: Readonly<{label: string; readHandoff?: () => Promise<string>}>): Promise<void> {
+    const {label} = receipt
     if (navigationBlocked() || getRuntime() !== runtime || prepared.value !== source) throw Error(`${label}，原办理目标已变化，请核对原步骤，勿重复操作`)
-    pendingReadback = {runtime, objectId: source.flowObjectId, modelId: source.flowModelId, stepId: source.stepId, businessKey: source.busRowId, label}
+    pendingReadback = {runtime, objectId: source.flowObjectId, modelId: source.flowModelId, stepId: source.stepId, businessKey: source.busRowId, ...receipt}
     await loadPage()
   }
 
@@ -239,7 +241,10 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         result.assertStepCurrent()
         if (result.flowObjectId !== receipt.objectId || result.flowModelId !== receipt.modelId ||
           result.busRowId !== receipt.businessKey || result.stepId !== receipt.stepId) throw Error('原流程、业务行或步骤已变化')
-        readbackStatus.value = `${receipt.label}，已回读原步骤。后继办理结果请在工作台核对。`
+        const handoff = receipt.readHandoff ? await receipt.readHandoff() : '后继办理结果请在工作台核对。'
+        if (own !== generation) return
+        result.assertStepCurrent()
+        readbackStatus.value = `${receipt.label}，已回读原步骤。${handoff}`
         pendingReadback = undefined
       }
       prepared.value = result
@@ -351,6 +356,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       if (!ds) throw Error('原办理参数空间已失效')
       const command = ds.getView('ApprovalCommand', 'default')
       if (!command) throw Error('原审批命令视图未装配')
+      const readHandoff = captureHandlingReadback(ds, source, () => getRuntime()?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID))
       await assertApprovalCommandAvailable(ds, captured.input)
       const assertCurrent = () => {
         assertGeneration(own)
@@ -372,7 +378,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       assertGeneration(own)
       if (!submitted) return
       workspace.close(); handleOpen.value = false; handleLoading.value = false
-      await readConfirmedStep(runtime, source, '审批提交已确认')
+      await readConfirmedStep(runtime, source, {label:'审批提交已确认', readHandoff})
     } catch (error) {
       if (own === generation) {
         if (submission.confirmed && workspace) {workspace.close(); handleOpen.value = false}
@@ -436,7 +442,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       catch (cause) {throw Error('撤回已确认，原目标已变化，请核对原步骤，不重复撤回', {cause})}
       handleOpen.value = false
       handleLoading.value = false
-      await readConfirmedStep(runtime, prep, '撤回已确认')
+      await readConfirmedStep(runtime, prep, {label:'撤回已确认'})
     } catch (error) {
       if (own === generation) handleError.value = error instanceof Error ? error.message : '撤回失败'
     } finally {

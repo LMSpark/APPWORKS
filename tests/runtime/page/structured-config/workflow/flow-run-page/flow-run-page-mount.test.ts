@@ -4,7 +4,7 @@ import ElementPlus from 'element-plus'
 import {defineComponent, h, markRaw, reactive} from 'vue'
 import {PAGE_RUNTIME, SparkPageRenderer, RendererDialog, RendererForm, RendererTable, RendererTabs, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
-import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, ensureDataSetStaticInputTable, getSparkNodeChildren, parseDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {DataSet, DataViewFilter, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, ensureDataSetStaticInputTable, getSparkNodeChildren, parseDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {ensureFlowRunApprovalViews} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/input/approval-input-workspace'
 import {createFlowRunOptionsBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/options-binding'
 import {FlowRunCommandResource} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/flow-run-command-resource'
@@ -395,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['handoff', 'mobile-handoff', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -408,9 +408,37 @@ describe('flow run page mount', () => {
     const view = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
     ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCandidates', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-candidates'}, columns: [{name: 'id', primary: true}, {name: 'name'}, {name: 'value'}, {name: 'nodeId'}]})
     const model = 'WFOBJ_FLOW_RELATIONLINE_STEP'
-    const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'].map(name => ({name}))]})
+    const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID', 'SendUserId', 'STEPTYPE', 'FlowID', 'WFMID'].map(name => ({name}))]})
     const {waiting, rows: waitingRows} = handlingFixture(ds, 'WF-1', 'FM-1')
     if (outcome === 'waiting-missing') waitingRows.splice(0)
+    const processed = steps.dataTable?.addView('handlingProcessed')
+    if (!processed) throw Error('缺少回读视图')
+    const definition = workbenchScenario.tables.WFOBJ_FLOW_RELATIONLINE_STEP.views.handlingProcessed
+    const filter = DataViewFilter.parse(definition.filterExpression)
+    if (!filter.ok) throw Error('本人已办过滤声明无效')
+    processed.configure({...definition, filterExpression:filter.value.toJSON()})
+    const successor = {rowid:'S2', WFOBJID:'WF-1', FlowID:'FM-1', WFMID:'FM-1', SendUserId:'U1', LastStepID:'S1',
+      SendNodeModelId:'N2', ReceiveNodeModelId:'NEXT-1', STEPTYPE:'0', StepState:'1'}
+    let mismatch = true
+    const readProcessed = vi.fn(async () => {
+      if (mismatch && outcome === 'handoff-self') return [{...successor, rowid:'S1'}]
+      if (outcome === 'handoff-empty') return []
+      if (mismatch) {
+        if (outcome === 'handoff-state') return [{...successor, StepState:['1']}]
+        if (outcome === 'handoff-kind') return [{...successor, STEPTYPE:['3']}]
+        if (outcome === 'handoff-error') throw Error('已办查询失败')
+        if (outcome === 'handoff-other') return [{...successor, SendUserId:'U2'}]
+        if (outcome === 'handoff-parent') return [{...successor, LastStepID:'OTHER'}]
+        if (outcome === 'handoff-node') return [{...successor, SendNodeModelId:'OTHER'}]
+        if (outcome === 'handoff-model') return [{...successor, WFMID:'OTHER'}]
+        if (outcome === 'handoff-duplicate') return [successor, {...successor}]
+      }
+      return [successor, {...successor, rowid:'S3'}]
+    })
+    bindDataSetReadonlyCommandQuery(processed, {resource:{resourceType:'service-query', resourceId:'steps'}, guard:() => {}, loadPage:async () => {
+      const rows = await readProcessed()
+      return {rows, total:rows.length + (outcome === 'handoff-partial' && mismatch ? 1 : 0)}
+    }})
     let failReadback = false
     const step = {rowid: 'S1', WFOBJID: 'WF-1', description: '原步骤标题', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'S0'}
     if (['append-hidden-title', 'append-masked-title', 'append-hidden-parent'].includes(outcome)) {
@@ -867,6 +895,11 @@ describe('flow run page mount', () => {
         failReadback = true
         if (outcome === 'readback-business') setBusinessKey('BUS-2')
       })
+      const priorChecks = callbacks.end.mock.calls.length
+      if (outcome.startsWith('handoff')) dispatch.mockImplementationOnce(async () => {
+        if (outcome === 'handoff-changed') waitingRows[0] = {...waitingRows[0]!, rowid:'OTHER'}
+        else if (outcome !== 'handoff-pending') waitingRows.splice(0)
+      })
       callbacks.end.mockResolvedValue(true)
       await vi.waitFor(() => expect(submit()?.attributes('disabled')).toBeUndefined())
       await submit().trigger('click')
@@ -874,6 +907,27 @@ describe('flow run page mount', () => {
       expect(dispatch).toHaveBeenCalledTimes(1)
       expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({idea: '同意', notifyType: '0', nextNode: [{NodeId: 'NEXT-1', ExecUserList: outcome === 'directory' ? ['U2:李四'] : []}]}), expect.any(Function))
       if (outcome.startsWith('readback')) {await verifyReadback(); return}
+      if (outcome.startsWith('handoff')) {
+        await flushPromises()
+        expect(readProcessed).toHaveBeenCalledOnce()
+        expect(processed.queryContext).toMatchObject({wfid:'WF-1', stepId:'S1', currentUserId:'U1'})
+        if (!['handoff','handoff-empty','handoff-pending'].includes(outcome)) {
+          expect(wrapper.text()).toContain('审批提交已确认')
+          expect(wrapper.text()).toContain('原步骤回读失败')
+          expect(wrapper.text()).not.toContain('本人已办中可见')
+          mismatch = false
+          waitingRows.splice(0)
+          wrapper.findComponent({name:'RendererSection'}).vm.$emit('retry')
+          await flushPromises()
+          expect(readProcessed).toHaveBeenCalledTimes(2)
+        }
+        expect(wrapper.text()).toContain(outcome === 'handoff-pending' ? '本人原待办仍可见' : '本次未查到本人原待办')
+        expect(wrapper.text()).toContain(outcome === 'handoff-empty' ? '本次未查到关联已办' : '本人已办中可见 2 条关联后继步骤')
+        expect(wrapper.text()).not.toContain('已接收')
+        expect(dispatch).toHaveBeenCalledOnce()
+        expect(callbacks.end).toHaveBeenCalledTimes(priorChecks + 1)
+        return
+      }
       if (outcome === 'unknown') {
         expect(command.hasUnconfirmedSave).toBe(true)
         expect(runtimeOptions.mock.lastCall?.[0].preserveRuntime()).toBe(true)

@@ -1,0 +1,78 @@
+/**
+ * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/handling-readback
+ * 职责：确认后按原办理人的待办和已办范围核对可见记录，不据此推断命令归属或实际接收。
+ */
+import type {DataSet, DataView} from '@spark-appworks/spark-data'
+import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
+import {captureHandlingWaiting} from '../command/handling-waiting'
+import {FLOW_WORKBENCH_PROCESSED_META, FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
+import type {FlowRunPreparedPage} from '../flow-run-page-runtime'
+
+function key(value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0 || value.trim() !== value) throw Error('办理回读缺少正式键')
+  return value
+}
+
+function matchesCode(value: unknown, allowed: readonly string[]): boolean {
+  return (typeof value === 'string' || typeof value === 'number') && allowed.includes(String(value))
+}
+
+function checkResult(view: DataView, context: Record<string,string>): void {
+  if (view.loadingError) throw view.loadingError
+  view.captureReadResult()()
+  if (Object.entries(context).some(([field, value]) => view.queryContext[field] !== value)
+    || view.queryConfig.allPages !== true || view.queryConfig.maxRows !== undefined || view.nextPageAvailable === true
+    || view.total !== view.rows.length) throw Error('办理回读范围已变化或结果不完整')
+}
+
+/** 只保留原次正式键。重试复用同一目标，不能从当前待办或工作台页码另选。 */
+export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, current: () => DataSet | undefined): () => Promise<string> {
+  const waiting = ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting')
+  const original = waiting?.rows[0]
+  if (!waiting || !original) throw Error('缺少原待办')
+  waiting.captureReadRow(original, ['rowid','UserID','NodeID'])()
+  const waitingId = key(original['rowid']), currentUserId = key(original['UserID']), nodeId = key(original['NodeID'])
+  const {flowObjectId:wfid, stepId, flowModelId} = page
+  const context = {wfid, stepId, currentUserId}
+  return async () => {
+    const processed = ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed')
+    const history = ds.getView(FLOW_WORKBENCH_PROCESSED_META)
+    const step = history?.rows.find(row => row['rowid'] === stepId)
+    if (!processed || !history || !step) throw Error('缺少原步骤或已办回读视图')
+    const assertStep = history.captureReadRow(step, ['rowid','WFOBJID','ReceiveNodeModelId'])
+    const guard = () => {
+      assertStep()
+      if (current() !== ds || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId
+        || ds.getView(FLOW_WORKBENCH_PROCESSED_META) !== history || ds.getView(FLOW_WORKBENCH_PROCESSED_META, 'handlingProcessed') !== processed
+        || ds.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting') !== waiting) throw Error('原办理人、节点或回读视图已变化')
+    }
+    guard()
+    waiting.queryContext = {...context}
+    processed.queryContext = {...context}
+    await Promise.all([waiting.refresh(), processed.refresh()])
+    guard()
+    checkResult(waiting, context)
+    checkResult(processed, context)
+    if (waiting.rows.length) {
+      captureHandlingWaiting(ds, step, flowModelId)()
+      if (waiting.rows[0]?.['rowid'] !== waitingId) throw Error('同一步骤的待办键已变化')
+    }
+    const seen = new Set<string>()
+    for (const row of processed.rows) {
+      const models = ['FlowID','WFMID'].filter(field => Object.hasOwn(row, field))
+      processed.captureReadRow(row, ['rowid','WFOBJID','LastStepID','SendUserId','SendNodeModelId','ReceiveNodeModelId','StepState','STEPTYPE', ...models])()
+      const id = key(row['rowid'])
+      key(row['ReceiveNodeModelId'])
+      if (seen.has(id) || id === stepId || row['WFOBJID'] !== wfid || row['LastStepID'] !== stepId
+        || row['SendUserId'] !== currentUserId || row['SendNodeModelId'] !== nodeId
+        || !models.length || models.some(field => row[field] !== flowModelId)
+        || !matchesCode(row['STEPTYPE'], ['0','3','9']) || !matchesCode(row['StepState'], ['0','1','9'])) {
+        throw Error('本人已办与原流程步骤不符')
+      }
+      seen.add(id)
+    }
+    const pending = waiting.rows.length ? '本人原待办仍可见' : '本次未查到本人原待办'
+    const sent = seen.size ? `本人已办中可见 ${seen.size} 条关联后继步骤` : '本次未查到关联已办'
+    return `${pending}。${sent}。实际接收情况待核对。`
+  }
+}

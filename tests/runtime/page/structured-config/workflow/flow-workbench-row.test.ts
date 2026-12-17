@@ -27,3 +27,7 @@ it('distinguishes waiting record identity from its step and requires consistent 
   expect(readFlowWorkbenchRowRoute({...row, wfid:'WF', StepID:'STEP'})?.stepId).toBe('STEP')
   expect(readFlowWorkbenchRowRoute({...row, wfid:'OTHER', StepID:'STEP'})).toBeNull()
 })
+
+it.each([{FlowID:' DEF '}, {FlowID:42}, {WFMID:'OTHER'}, {wfid:'OTHER'}, {StepID:'OTHER'}, {rowid:' S1'}])('rejects conflicting or malformed processed keys %j', override => {
+  expect(readFlowWorkbenchRowRoute({rowid:'S1', WFOBJID:'WF', FlowID:'DEF', ...override}, 'processed')).toBeNull()
+})

@@ -29,7 +29,7 @@ import {
   useSparkComponent,
 } from '@spark-appworks/spark-component'
 import {buildFlowRunDetailRoute, buildFlowRunPageRoute} from '@/platform-adapters/resources/system/workflow/manage'
-import {readFlowWorkbenchRowRoute} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row'
+import {captureFlowWorkbenchRoute} from '@/platform-adapters/resources/system/workflow/manage/flow-workbench/flow-workbench-row'
 import {useFlowWorkbenchTodo} from '../model/use-flow-workbench-todo'
 
 import rules from './tool/rule.json'
@@ -91,16 +91,11 @@ const host = computed(() => {
 
 function openRoute(source: DataView, row: DataRow, detail: boolean): void {
   const tab = activeTab.value
-  const fields = tab === 'pending' ? ['wfid', 'WFOBJID', 'FlowID', 'StepID']
-    : tab === 'started' ? ['rowid', 'WFMID'] : ['WFOBJID', 'FlowID', 'WFMID', 'rowid']
   try {
-    const available = fields.filter(field => source.fieldAccess(row, field).read === 'visible' && Object.hasOwn(row, field))
-    source.captureReadRow(row, available)()
-    const routeIds = readFlowWorkbenchRowRoute(Object.fromEntries(available.map(field => [field, row[field]])), tab)
-    if (!routeIds || (!detail && !routeIds.stepId)) throw new Error('流程身份缺失')
-    const {wfid, flowid, stepId} = routeIds
+    const {route: {wfid, flowid, stepId}, assertCurrent} = captureFlowWorkbenchRoute(source, row, tab)
+    if (!detail && !stepId) throw Error('流程办理缺少步骤')
     const scope = appScope()
-    const target = detail ? buildFlowRunDetailRoute({wfid, flowid}, scope)
+    const target = detail ? buildFlowRunDetailRoute({wfid, flowid, ...(stepId ? {stepid:stepId} : {})}, scope)
       : buildFlowRunPageRoute({wfid, flowid, stepid: stepId}, scope, props.mobile ? 'mobile' : 'desktop')
     if (props.mobile && !detail) {
       const {meta} = router.resolve(target)
@@ -109,6 +104,7 @@ function openRoute(source: DataView, row: DataRow, detail: boolean): void {
         return
       }
     }
+    assertCurrent()
     void router.push(target)
   } catch {
     void pageService.showMessage('当前流程身份不可读或查询已失效，请重新查询', 'warning')

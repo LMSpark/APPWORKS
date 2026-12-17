@@ -26,6 +26,14 @@ describe('flow-workbench pagedata contract', () => {
     })
   })
 
+  it('projects the current person and original key for each workbench entry', () => {
+    for (const tab of ['pending','processed','shared','started'] as const) {
+      const {modelName,viewId} = flowWorkbenchTabBinding(tab)
+      const owner = {pending:'UserID', processed:'SendUserId', shared:'ReceiveUserId', started:'createuser'}[tab]
+      expect(doc.tables?.[modelName]?.views?.[viewId]).toMatchObject({queryConfig:{fields:expect.arrayContaining(['rowid', owner])}})
+    }
+  })
+
   it('registers four workbench named views', () => {
     expect(doc.scenarioId).toBe(FLOW_WORKBENCH_SCENARIO)
     for (const tab of ['pending', 'processed', 'shared', 'started'] as const) {

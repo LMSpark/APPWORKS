@@ -62,6 +62,8 @@ export type DimensionSourceBindingEditorInput = Readonly<{
   hasLedgerRecords: (bindingId: string, assertCurrent: () => void) => Promise<boolean>
 }>
 
+type DefinitionSelection = Readonly<{id: Id; mapping: Readonly<DataRow>; index: number}>
+
 type Snapshot = Readonly<{
   header: Readonly<Record<string, string | number>>
   mappings: string
@@ -387,11 +389,12 @@ export class DimensionSourceBindingEditor {
         throw new Error(contractChanged ? '平台事件合同或载荷版本变化时必须增加绑定版本' : '绑定版本不能倒退')
       }
     }
-    const mappings = this.#renumber(this.mapping).map(id => this.mapping.getEditingRow(id) ?? {})
+    const mappingIds = this.#renumber(this.mapping)
+    const mappings: DefinitionSelection[] = mappingIds.map((id, index) => ({id, index, mapping: this.mapping.getEditingRow(id) ?? {}}))
     const enabled = bit(header['status']) === 1
     if (enabled && mappings.length === 0) throw new Error('启用来源绑定前至少配置一个正式字段映射')
     const pairs = new Set<string>()
-    for (const [index, mapping] of mappings.entries()) {
+    for (const {index, mapping} of mappings) {
       const pair = `${text(mapping['source_field_id'])}\u0000${text(mapping['target_definition_id'])}`
       if (pairs.has(pair)) throw new Error(`第 ${index + 1} 行与已有字段维度映射重复`)
       pairs.add(pair)
@@ -403,8 +406,15 @@ export class DimensionSourceBindingEditor {
     checkDraft()
     const effectiveWindowChanged = persisted !== undefined && (text(header['effective_from']) !== persisted.effectiveFrom
       || text(header['effective_to']) !== persisted.effectiveTo)
-    const checkSelection = enabled && (!persisted?.enabled || protectedChanged || effectiveWindowChanged)
-      ? await this.#assertDefinitionsEnabled(mappings) : undefined
+    const checkAll = enabled && (!persisted?.enabled || protectedChanged || effectiveWindowChanged)
+    // 未启用的绑定也不能新增失效引用。保留未改选的历史映射及其原行号。
+    const selections = mappings.filter(({id}) => {
+      if (checkAll || this.mapping.dirtyTracking.isPendingCreate(id)) return true
+      if (!changed(this.mapping, id)) return false
+      const changes = {...this.mapping.getDirtyChanges(id), ...this.mapping.getEditingPatch(id)}
+      return Object.hasOwn(changes, 'target_definition_id')
+    })
+    const checkSelection = selections.length ? await this.#assertDefinitionsEnabled(selections) : undefined
     const assertDraft = () => { checkDraft(); checkSelection?.() }
     assertDraft()
     if (collections.length) await this.#assertCollectionModels(collections)
@@ -498,8 +508,8 @@ export class DimensionSourceBindingEditor {
   }
 
   /** 独立核对本次引用的正式定义行，保留候选视图的编辑回填。 */
-  async #assertDefinitionsEnabled(mappings: ReadonlyArray<Readonly<DataRow>>): Promise<() => void> {
-    const keys = new Set(mappings.flatMap(mapping => {
+  async #assertDefinitionsEnabled(selections: readonly DefinitionSelection[]): Promise<() => void> {
+    const keys = new Set(selections.flatMap(({mapping}) => {
       const id = text(mapping['target_definition_id'])
       return id ? [id] : []
     }))
@@ -526,13 +536,13 @@ export class DimensionSourceBindingEditor {
       if (!keys.has(id) || byId.has(id)) throw new Error('目标维度查询返回了无法确认的定义身份')
       byId.set(id, definition)
     }
-    for (const [index, mapping] of mappings.entries()) {
+    for (const {index, mapping} of selections) {
       const label = `第 ${index + 1} 行目标维度`
       const definition = byId.get(text(mapping['target_definition_id']))
       if (!definition) throw new Error(`${label} target_definition_id 不在当前可选范围内或不唯一`)
       const code = text(definition['definition_code'])
       if (formalBit(definition['status']) !== 1) throw new Error(`${label}未启用：${code}`)
-      if (!code || code !== text(mapping['target_definition_code'])) throw new Error(`${label}身份与编码不一致`)
+      if (!code || code !== text(mapping['target_definition_code'])) throw new Error(`${label}身份与编码不一致，不在当前可选范围内或不唯一`)
       const candidate = selected.get(text(mapping['target_definition_id']))
       if (!candidate || candidate['id'] !== definition['id'] || candidate['definition_code'] !== definition['definition_code']
         || formalBit(candidate['status']) !== 1) throw Error(`${label}候选已变化，请重新打开来源设计`)

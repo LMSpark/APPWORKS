@@ -454,3 +454,17 @@ describe('来源绑定启用时保留原定义选择', () => {
     expect(f.editor.hasDraft()).toBe(true)
   })
 })
+
+it('checks a replacement on an inactive binding without reselecting the unchanged historical reference', async () => {
+  const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+  await f.editor.selectSource('data-model', 'MODEL')
+  await editMapping(f, 'M1', {target_definition_id: 'D2'})
+  await expect(f.editor.save()).rejects.toThrow(/目标维度.*未启用/)
+  expect(f.http.saves).toEqual([])
+  f.editor.discard()
+  await f.editor.selectSource('data-model', 'MODEL')
+  f.http.records['Bil_Dimension_Definition'] = []
+  edit(f, {description: '保留历史映射'})
+  await expect(f.editor.save()).resolves.toBe(true)
+  expect(f.http.records['Bil_Dimension_Source_Mapping']).toEqual([savedMapping])
+})

@@ -204,6 +204,40 @@ describe('application function page dimension source design', () => {
     expect(f.http.saves).toHaveLength(saves)
   })
 
+  it.each(['already open', 'new instance', 'removed'] as const)('checks newly selected definitions even before activation (%s)', async mode => {
+    const f = await dimension()
+    const definitions = f.http.records['Bil_Dimension_Definition']!
+    definitions.push({...definitions[0], id: 'D-OTHER', version_no: 3})
+    if (mode === 'new instance') definitions[0]!['status'] = false
+    const {page, state} = await bound()
+    const source = page.dimensionSource
+    await source.openEditor()
+    await source.selectModel({rowid: 'MODEL'})
+    const runtime = state.blueprintPageRuntime.value
+    const binding = runtime.resolveView(source.bindingViewKey.value)!
+    binding.updateEditingValue(source.bindingId.value!, 'binding_code', 'expense-source')
+    binding.updateEditingValue(source.bindingId.value!, 'event_code', 'expense')
+    await source.addMapping()
+    const mapping = runtime.resolveView(source.mappingViewKey.value)!
+    const id = mapping.getPkKey(mapping.rows[0]!)!
+    mapping.updateEditingValue(id, 'source_field_id', 'F-AMOUNT')
+    mapping.updateEditingValue(id, 'target_definition_id', 'D1')
+    await vi.waitFor(() => expect(mapping.getEditingRow(id)?.['target_definition_code']).toBe('cost'))
+    if (mode === 'already open') definitions[0]!['status'] = false
+    if (mode === 'removed') definitions.splice(0, 1)
+    await source.save()
+    expect(f.http.saves).toHaveLength(0)
+    expect(source.dialogError.value).toMatch(/目标维度|target_definition_id/)
+    expect(mapping.getEditingRow(id)?.['target_definition_id']).toBe('D1')
+    mapping.updateEditingValue(id, 'target_definition_id', 'D-OTHER')
+    await flushPromises()
+    await source.save()
+    expect(source.dialogError.value).toBe('')
+    expect(f.http.records['Bil_Dimension_Source_Mapping']).toEqual([expect.objectContaining({
+      target_definition_id: 'D-OTHER', target_definition_code: 'cost',
+    })])
+  })
+
   it('selects a registered platform event contract and forces its event code', async () => {
     await dimension()
     fixtureState.catalogModels = []

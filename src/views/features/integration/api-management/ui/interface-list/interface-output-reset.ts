@@ -4,7 +4,7 @@
  * 边界：沿现有接口命令和原输出 DataView 暂存，保存与跨空间引用仍由原模型负责。
  * AI用途：处理重新设置输出时，先核当前接口的完整结果，再检查公共参数引用和本次可写范围。
  */
-import {currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
+import {captureInterfaceSample, currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import type {DataView} from '@spark-appworks/spark-data'
 import {apiAnd, apiEqual, readApiDefinitionRows} from '@/platform-adapters/resources/integration/api-management/queries'
 import {stageInterfaceOutputs} from '@/platform-adapters/resources/integration/api-management/model-rules'
@@ -15,7 +15,7 @@ type InterfaceOutputResetInput = InterfaceCallViews & Readonly<{
   /** 当前已读完整的原输出定义视图，与命令及接口视图属于同一运行空间。 */
   outputs: DataView
   /** 复用仅接受仍有效的原命令回执。只有明确要求新样本时才执行接口。 */
-  sample: 'current' | 'new'
+  sample: 'current' | ((message: string) => Promise<boolean>)
   /** 原宿主切换或释放时拒绝迟到的样本和引用。 */
   assertCurrent(): void
 }>
@@ -24,7 +24,7 @@ const outputFields = ['tblid', 'enname', 'DataType'] as const
 const addedFields = {tblname: 'api_output_info', IsPKey: 0, Memo: ''} as const
 
 /** 只在已证明的原接口上按命令回执暂存输出差异。 */
-export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): Promise<void> {
+export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): Promise<boolean> {
   const {interfaces, outputs, calls} = input
   const source = interfaces.currentRow, dataSet = interfaces.dataSet
   const interfaceId = source && interfaces.getPkKey(source)
@@ -81,7 +81,14 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     if (outputs.refreshPending) throw Error('输出定义等待刷新，请重新读取')
     for (const item of originals.values()) item.assertRead()
   }
-  const receipt = input.sample === 'new' ? await invokeApi({calls, interfaces}) : currentInterfaceReceipt(calls)
+  if (input.sample !== 'current') {
+    const target = captureInterfaceSample(interfaces, interfaceId)
+    const names = target.fields.join('、') || '无'
+    if (!await input.sample(`将真实调用服务商 ${target.provider} 的接口“${target.name}”（${interfaceId}），使用当前参数（${names}）生成输出草稿。调用可能产生业务变更，撤销草稿无法撤销外部操作。确认已获准执行并继续？`)) return false
+    check()
+    target.assertRead()
+  }
+  const receipt = input.sample === 'current' ? currentInterfaceReceipt(calls) : await invokeApi({calls, interfaces})
   if (!receipt) throw Error('上次调用结果已失效，请核对输入，未再次调用接口')
   receipt.assertCurrent()
   const fields = outputFieldsOf(receipt.result)
@@ -134,6 +141,7 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     }
     checkStaging()
   })
+  return true
 }
 
 /** 仅撤销本视图的本地编辑。预检失败后先按原日志核对草稿，其他视图的批次不在此处处理。 */

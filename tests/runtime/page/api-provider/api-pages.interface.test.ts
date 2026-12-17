@@ -10,7 +10,7 @@ import {createApiService, API, META, pagedata} from './api-provider.fixture'
 import {createApiPagesHarness} from './api-pages.fixtures'
 
 const api = vi.hoisted(() => ({current: undefined as unknown as ReturnType<typeof import('./api-provider.fixture')['createApiService']>}))
-const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string, _options?: unknown) => Promise<string>>())
+const confirmBox = vi.hoisted(() => vi.fn<(message: string, title: string, _options?: unknown) => Promise<string>>().mockResolvedValue('confirm'))
 // Vitest strips CSS imports by default. Use the actual tool stylesheet.
 vi.mock('@/views/features/integration/api-management/ui/interface-list/style.css?raw', async () => {
   const {readFileSync} = await import('node:fs')
@@ -885,9 +885,11 @@ it('输出采样复用原回执不重发，输入失效后只能明确重新调�
   await f.tab('输出内容')
   await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
   expect(f.wrapper.text()).toContain('会再次调用接口')
+  confirmBox.mockClear()
   await button(f.wrapper,'采用上次结果')!.trigger('click')
   await vi.waitFor(()=>expect(outputs.rows.map(row=>row['enname'])).toEqual(['token','expires','ratio']))
   await vi.waitFor(()=>expect(button(f.wrapper,'撤销输出修改')!.attributes('disabled')).toBeUndefined())
+  expect(confirmBox).not.toHaveBeenCalled()
   expect(calls.currentRow).toBe(original)
   expect(f.http.invocations).toHaveLength(1)
   await button(f.wrapper,'撤销输出修改')!.trigger('click')
@@ -960,7 +962,39 @@ it.each(['受理','未知'])('P19 调用输出区分%s与外部终态',async out
   }else{
     expect(calls.hasUnconfirmedSave).toBe(true)
     expect(f.wrapper.text()).toContain('放弃不会撤销外部操作')
+    await f.tab('输出内容')
+    expect(f.wrapper.text()).toContain('勿重复调用')
     expect(f.wrapper.text()).not.toContain('外部处理和接收情况仍需核对')
   }
   expect(f.http.invocations).toHaveLength(1)
+})
+
+it.each(['取消','接口','参数','过滤','确认'])('P19 输出取样确认期间%s仅允许原目标和输入',async mode=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  await f.tab('输出内容')
+  const inputs=f.ds.getView('_Base_ParamList')!,outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  inputs.updateEditingValue('A1','testvalue','private-input')
+  let dispatched=-1
+  confirmBox.mockClear().mockImplementationOnce(async()=>{
+    dispatched=f.http.invocations.length
+    if(mode==='取消')throw Error('cancel')
+    if(mode==='接口')f.select('I2')
+    if(mode==='参数')inputs.updateEditingValue('A1','testvalue','other')
+    if(mode==='过滤')f.interfaces.updateEditingValue('I1','resultPath','$.new')
+    return 'confirm'
+  })
+  await button(f.wrapper,'重新设置输出')!.trigger('click')
+  await flushPromises()
+  expect(confirmBox).toHaveBeenCalledTimes(1)
+  expect(dispatched).toBe(0)
+  const message=confirmBox.mock.calls[0]?.[0]
+  for(const value of ['P1','取令牌','I1','user','真实调用','业务变更'])expect(message).toContain(value)
+  expect(message).not.toContain('private-input')
+  if(mode==='确认')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(3))
+  else expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.http.invocations).toHaveLength(mode==='确认'?1:0)
+  expect(f.http.saves).toEqual([])
 })

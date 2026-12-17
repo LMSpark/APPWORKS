@@ -31,16 +31,20 @@
 
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
-| [03-07-09-02-01](#03-07-09-02-01) 登记能力 | 登记接口核参数行身份，调用记录可刷新。[registered-interface-call-resource.ts 90](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L90)、[api-interface-list-page.vue 354](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L354) | 验证复用 | 同名参数、不可读字段及采样副作用仍需复验 | 切换输入后只允许获准字段，采样不能触发正式外部动作 |
+| [03-07-09-02-01](#03-07-09-02-01) 登记能力 | 登记接口核参数行身份，调用记录可刷新。[registered-interface-call-resource.ts 169](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L169)、[api-interface-list-page.vue 355](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L355) | 验证复用 | 本地已核同名参数、不可读字段和取样确认，实服操作许可与副作用范围待验 | 样本复用零派发，另行确认的正式调用只执行获准目标和输入，切换输入后原确认失效 |
 | [03-07-09-02-02](#03-07-09-02-02) 核渠道范围 | 有渠道账号读取及小程序关系过滤。[channels-accounts-resource.ts 70](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L70)、[my-miniapp-relations.vue 59](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L59) | 补齐功能 | 账号、安装、申请和模板入口的映射需逐个闭合 | 分别按企业、应用、渠道和外部对象重开，核分页和实际安装版本 |
-| [03-07-09-02-03](#03-07-09-02-03) 派发与跟踪 | 已发调用结果未知时阻止直接重发。[registered-interface-call-resource.ts 146](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L146)、[registered-interface-call-resource.ts 150](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L150) | 核定合同 | 原请求与外部终态缺完整对账条件 | 服务方明确原请求、外部操作键和结果查询，超时后只查原次 |
-| [03-07-09-02-04](#03-07-09-02-04) 交付外部结果 | 有调用记录刷新入口。核验只复用已确认的本次回执，未知时仍报待核。[registered-interface-call-resource.ts 176](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L176)、[api-interface-list-page.vue 354](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L354)、[registered-interface-call-resource.ts 182](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L182)、[registered-interface-call-resource.ts 183](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L183) | 验证复用 | 本地刷新不能替代外部执行完成和真实接收 | 按原对象分别查终态、失败残项及下游消费，不跨账号代查 |
+| [03-07-09-02-03](#03-07-09-02-03) 派发与跟踪 | 已发调用结果未知时阻止直接重发。[registered-interface-call-resource.ts 94](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L94)、[registered-interface-call-resource.ts 98](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L98) | 核定合同 | 原请求与外部终态缺完整对账条件 | 服务方明确原请求、外部操作键和结果查询，超时后只查原次 |
+| [03-07-09-02-04](#03-07-09-02-04) 交付外部结果 | 有调用记录刷新入口。核验只复用已确认的本次回执，未知时仍报待核。[registered-interface-call-resource.ts 124](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L124)、[api-interface-list-page.vue 355](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L355)、[registered-interface-call-resource.ts 130](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L130)、[registered-interface-call-resource.ts 131](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L131) | 验证复用 | 本地刷新不能替代外部执行完成和真实接收 | 按原对象分别查终态、失败残项及下游消费，不跨账号代查 |
 
 ## 验收标准
 
 同名渠道分属两个企业。A 受理后超时，切 B 查另一对象，再回 A 取原结果。核正式调用次数和下游状态。
 
 先验本次回执可复用、未知时不自动重发。放弃界面等待不能抹除已派发事实。渠道方给出原请求与外部操作的对应依据后，由获准人员重新查询，区分已受理、外部完成、接收方已使用三种结果。
+
+第 1016 批（03-07-09-02-01）。在输出内容页，[采用上次结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L875)只用当前有效回执，失效就停止。需要新样本时，[重新设置输出](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L175)先列出原服务商、接口名、接口键及参数名，提示真实调用可能改变业务，撤销草稿也无法撤销外部操作。仅在已获准执行时确认，无法确认副作用范围时取消。确认框不展示参数值。结果未知时先核原请求，勿重复调用。
+
+[取样前后检查](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L85)与[命令捕获](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L150)共用输入合同。[挂载验证](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L972)覆盖取消、换接口、修改参数、修改结果过滤均零派发，原目标确认仅派发一次，不保存输出定义。人工确认只表明操作意愿。服务方仍须按原版本、本人、目标和参数范围核执行权限及允许的副作用，提供原次执行与外部结果证据。
 
 ## 异常与恢复
 

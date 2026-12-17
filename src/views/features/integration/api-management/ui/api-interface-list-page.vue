@@ -170,9 +170,10 @@ const listHost=computed(()=>{
       await act(()=>invokeApi({calls:requireView('InterfaceCallRequest'),interfaces:requireView('Base_DataServiceInterface')}))
     }
     if((command==='interfaces.resetOutput'||command==='interfaces.reuseOutput')&&!pendingCreate.value)await act(async () => {
-      await resetInterfaceOutputs({calls: requireView('InterfaceCallRequest'), interfaces: requireView('Base_DataServiceInterface'),
-        outputs: requireView('Base_TblField'), sample:command==='interfaces.reuseOutput'?'current':'new', assertCurrent})
-      pageService.showMessage('输出内容已重置，保存后生效', 'success')
+      const staged = await resetInterfaceOutputs({calls: requireView('InterfaceCallRequest'), interfaces: requireView('Base_DataServiceInterface'),
+        outputs: requireView('Base_TblField'), assertCurrent,
+        sample:command==='interfaces.reuseOutput'?'current':message=>pageService.showConfirm(message,'确认真实调用',{type:'warning'})})
+      if(staged)pageService.showMessage('输出内容已重置，保存后生效', 'success')
     })
     if(command==='interfaces.cancelOutput')await act(()=>cancelInterfaceOutputs(requireView('Base_TblField')))
     if(command==='interfaces.saveOutput')await act(()=>{

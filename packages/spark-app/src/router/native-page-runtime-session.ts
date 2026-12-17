@@ -91,10 +91,20 @@ export class NativePageRuntimeSession {
     }
     try { current?.assertCanLeave() } catch (error) { checked?.dispose(); throw error }
     const runtime = checked ?? create()
-    this.release()
+    try { this.release() } catch (error) { runtime.dispose(); throw error }
     this.#runtime = runtime
     this.#key = key
-    this.#binder?.provide(runtime)
+    try {
+      this.#binder?.provide(runtime)
+    } catch (error) {
+      // 宿主可能已部分提供实例。先撤销本次绑定，不让重试命中失败的实例。
+      if (this.#runtime === runtime) {
+        try { this.release() } catch (cleanup) {
+          throw new AggregateError([error, cleanup], '页面实例提供与撤销均失败')
+        }
+      }
+      throw error
+    }
     return runtime
   }
 
@@ -110,7 +120,7 @@ export class NativePageRuntimeSession {
     const current = this.#runtime
     this.#runtime = undefined
     this.#key = undefined
-    this.#binder?.remove()
-    current?.dispose()
+    try { this.#binder?.remove() }
+    finally { current?.dispose() }
   }
 }

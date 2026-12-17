@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十四批（04-01-03-01 页面装载合同，1 批）。** [页面交付包](plan-tree/04-01-03-page-delivery.md#04-01-03-01) main 改前与三端一致 e1f7e70de8f47d4ff28d2a7dd6beeaec126a472c。宿主提供失败后会话留有可复用实例，切目标撤销失败后旧数据集仍存活，两例改前均失败。spark-app 清除失败绑定与复用键，释放旧实例和未交付候选。提供与撤销同时失败保留两项错误。不改变原页面来源、编辑离开检查或已发请求归属。
+
+改前后 pnpm run typecheck、显式 ESLint、spark-app 的 typecheck 与 test:run（16 文件 118 项）通过。pnpm run verify:cross-layer 配对 native-page-runtime-session 13/13 和 app-list-dataview 23/23，包内注入宿主故障，应用目录验原查询失败、重试及换企业。pnpm exec vitest run 覆盖 content-authoring-host、dev-preview-tab-loop、cache-management-page、app-list-dataview-binding 共 4 文件 81 项通过，以上定版命令均退出 0。未改分母，未验实服，待发布方和企业提供版本及独立采用记录后按正式入口核验。接续 [04-01-03-02-01 解析正式来源](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-01)。
+
 **2026-12-18 第一千零二十三批（04-01-02 预览与发布，1 批）。** [预览交付](plan-tree/04-01-design.md#04-01-02) main 改前与三端一致 64da21e91f211f4f324f925d0c966388138ec61a。原装配只在首次读取时核正文和回执。主场景等待期间脚本原文变化、视图替换或出现待核回执，改前 3 项均继续读附加场景。复用工作台原文件状态核对，停止过期装配与已打开预览的旧查询。未新增保存、查询或发布通道。修后首轮 353/354，视图替换夹具递归，改为捕获原实现。一次 Vitest 参数顺序错误未收集，改用显式布尔值。
 
 改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:page-design（19 文件 860 项）通过。末次补充已开实例重开用例后 pnpm exec vitest run 覆盖 dev-preview-tab-loop、use-dev-state-page-data-history 的 scene-history-and-preview 与 publication、page-runtime-publication-generation，4 文件 407 项通过。旧 PDF 限制查询零请求，重开核新稿、原实例释放及一次查询。未改包和分母，未验真实服务和企业采用。待发布方提供正式版本与适用企业后独立重开核内容和业务动作。接续 [04-01-03-01 页面装载合同](plan-tree/04-01-03-page-delivery.md#04-01-03-01)。

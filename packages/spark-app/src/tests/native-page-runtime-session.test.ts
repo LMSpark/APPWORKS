@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest'
 import {DataSet} from '@spark-appworks/spark-data'
-import {PageTool} from '@spark-appworks/spark-project-model'
+import {type PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession} from '../router/native-page-runtime-session'
 
 const sessions: NativePageRuntimeSession[] = []
@@ -51,6 +51,67 @@ describe('native PageRuntime session host', () => {
     expect(() => first.getDataSet('META')).toThrow('DESTROYED')
     expect(provided).toEqual([next])
     expect(session.isCurrent(next)).toBe(true)
+  })
+
+  it('retracts a failed provision and binds a fresh instance on same-page retry', async () => {
+    const attempts: PageRuntime[] = []
+    let visible: NativePageRuntimeSession['runtime']
+    const session = new NativePageRuntimeSession({
+      provide(runtime) {
+        attempts.push(runtime)
+        visible = runtime
+        if (attempts.length === 1) throw Error('binding failed')
+      },
+      remove() { visible = undefined },
+    })
+    sessions.push(session)
+    const open = () => session.acquire({...identity(), loadScenario: async id => data(id)})
+    expect(open).toThrow('binding failed')
+    expect(session.runtime).toBeUndefined()
+    expect(visible).toBeUndefined()
+    expect(attempts[0]?.destroyed).toBe(true)
+    const fresh = open()
+    await fresh.load()
+    expect(attempts).toHaveLength(2)
+    expect(visible).toBe(fresh)
+    expect(session.isCurrent(fresh)).toBe(true)
+    expect(open()).toBe(fresh)
+  })
+
+  it('destroys the old dataset even if the host fails to remove its binding during replacement', async () => {
+    let fail = false
+    const session = new NativePageRuntimeSession({
+      provide: () => undefined,
+      remove() { if (fail) { fail = false; throw Error('remove failed') } },
+    })
+    sessions.push(session)
+    const open = (target: string) => session.acquire({...identity(target), loadScenario: async id => data(id)})
+    const first = open('A')
+    await first.load()
+    const previous = first.getDataSet('META')
+    fail = true
+    expect(() => open('B')).toThrow('remove failed')
+    expect(session.runtime).toBeUndefined()
+    expect(first.destroyed).toBe(true)
+    expect(previous?.destroyed).toBe(true)
+    const retry = open('B')
+    await retry.load()
+    expect(retry.getDataSet('META')).not.toBe(previous)
+    expect(session.isCurrent(retry)).toBe(true)
+  })
+
+  it('reports both host failures and invalidates a partially provided instance', () => {
+    const provision = Error('provide')
+    const cleanup = Error('remove')
+    let partial: PageRuntime | undefined
+    const session = new NativePageRuntimeSession({
+      provide(runtime) { partial = runtime; throw provision },
+      remove() { if (partial) throw cleanup },
+    })
+    expect(() => session.acquire({...identity(), loadScenario: async id => data(id)}))
+      .toThrow(expect.objectContaining({errors: [provision, cleanup]}))
+    expect(session.runtime).toBeUndefined()
+    expect(partial?.destroyed).toBe(true)
   })
 
   it('destroys a late dataset after the session is released', async () => {

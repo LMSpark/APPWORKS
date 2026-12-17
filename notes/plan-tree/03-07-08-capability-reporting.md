@@ -42,6 +42,10 @@
 
 区分零值与未知总数，样本与授权范围相符。保留本次输入、实际版本、作用范围和接收人核验记录。包内定向检查和跨包消费分别取证，涉及服务时另核正式结果。
 
+第 1013 批（03-07-08-01，目录版本与正式输出边界）。[历史版本](../../src/views/features/integration/report/ui/report-version-dialog.vue#L7)只维护目录。打开、编辑前核[原报表版本列表](../../src/views/features/integration/report/ui/report-version-dialog.vue#L74)，要求报表头仍有效、原 RptID 可读、版本键唯一且查询覆盖完整。目录允许尚未启用的记录。目录启动不授予预览权，也不交付模板、文件或任务。[启动](../../src/views/features/integration/report/ui/report-version-dialog.vue#L258)与[单版本删除](../../src/views/features/integration/report/ui/report-version-dialog.vue#L234)在收到原批次回执后重查报表头及版本。按[原目标](../../src/views/features/integration/report/ui/report-version-dialog.vue#L91)比对启用版本、关联模型和原兄弟版本，删除另核原键已不在本次范围。并发新增停用版本不能抵销原兄弟版本缺失。已确认但读回不符时隐藏操作，仅可重读，未知提交仍由目录核验原保存。
+
+[列表异常](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L893)、[删除后原键仍在](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L924)及[漏读与恢复](../../tests/runtime/application/report/report-management-page.multi-record-failure.test.ts#L949)为本地验证。正式预览、模板适用性、获准过滤、服务执行及产物引用沿用[报表服务缺口](03-07-03-reports.md#验收标准)。服务方交付合同后，同一模板版本、数据空间和权限范围下分别核预览限制、原请求任务、全量授权统计和产物版本，独立重开后再验撤权。通用 Excel 端点不能证明 ReportHost 已接入。
+
 ## 异常与恢复
 
 生成已确认时只恢复读取，缺产物另查原任务。报表交付负责人记录受影响对象和原版本，补齐依据后从原消费入口复验。

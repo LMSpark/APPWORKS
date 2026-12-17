@@ -356,7 +356,7 @@ describe('报表多记录修改的失败收敛', () => {
     await rowAction(f, '历史版本', infoRow(f))
     const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
     await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
-    const dialog = [...document.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('报表设计'))
+    const dialog = [...document.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('报表历史版本'))
     const add = [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '新增')
     if (!add) throw new Error('缺少新增版本入口')
     add.click()
@@ -453,7 +453,7 @@ describe('报表多记录修改的失败收敛', () => {
     await seed(f)
     await rowAction(f, '历史版本', infoRow(f))
     const dialog = () => {
-      const found = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog')).find(item => item.textContent?.includes('报表设计'))
+      const found = Array.from(document.querySelectorAll<HTMLElement>('.el-dialog')).find(item => item.textContent?.includes('报表历史版本'))
       if (!found) throw new Error('版本窗缺失')
       return found
     }
@@ -495,7 +495,7 @@ describe('报表多记录修改的失败收敛', () => {
     await rowAction(f, '删除', second(), 1)
     expect(f.http.saves).toHaveLength(saves)
     expect(dialog().textContent).toContain('结果未确认')
-    const close = f.wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '报表设计')
+    const close = f.wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '报表历史版本')
     if (!close) throw new Error('版本窗组件缺失')
     close.vm.$emit('update:model-value', false)
     await flushPromises()
@@ -775,7 +775,7 @@ describe('版本与报表头', () => {
     await rowAction(f, '历史版本', infoRow(f))
     const versions = f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
     await vi.waitFor(() => expect(versions.rows).toHaveLength(2))
-    const dialog = [...document.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('报表设计'))
+    const dialog = [...document.querySelectorAll('.el-dialog')].find(item => item.textContent?.includes('报表历史版本'))
     const button = [...dialog?.querySelectorAll('button') ?? []].find(item => item.textContent?.trim() === '新增')
     if (!button) throw Error('缺少新增版本入口')
     const add = versions.addRow.bind(versions)
@@ -888,4 +888,95 @@ describe('模型绑定原目标', () => {
       expect(f.instance.isDirty).toBe(false)
     } finally {delete f.http.beforeDefinitionRead}
   })
+})
+
+it.each(['缺页','未报总数','换报表','同键重查','归属不可读'])('P18 历史版本在%s时不展示并允许只读恢复',async mode=>{
+  const f=await open()
+  await seed(f)
+  const versions=f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+  const refresh=versions.refresh.bind(versions)
+  const access=versions.fieldAccess.bind(versions)
+  const hidden=vi.spyOn(versions,'fieldAccess').mockImplementation((row,key)=>mode==='归属不可读' && key==='RptID'
+    ? {...access(row,key),read:'invisible'} : access(row,key))
+  const count=mode==='未报总数'?vi.spyOn(versions,'countReported','get').mockReturnValue(false)
+    :mode==='缺页'?vi.spyOn(versions,'total','get').mockReturnValue(3):undefined
+  const spy=vi.spyOn(versions,'refresh').mockImplementationOnce(async()=>{
+    const result=await refresh()
+    if(mode==='同键重查')await f.info.refresh()
+    if(mode==='换报表')versions.queryContext={reportId:'R2'}
+    return result
+  })
+  try{
+    await rowAction(f,'历史版本',infoRow(f))
+    await vi.waitFor(()=>expect(spy).toHaveBeenCalledOnce())
+    await flushPromises()
+    expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(1)
+    expect(document.body.textContent).toContain('重读版本')
+    hidden.mockRestore()
+    count?.mockRestore()
+    await f.click('重读版本')
+    await vi.waitFor(()=>expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(2))
+    expect(versions.queryContext['reportId']).toBe('R1')
+    expect(f.http.saves).toHaveLength(0)
+  }finally{hidden.mockRestore();count?.mockRestore();spy.mockRestore()}
+})
+
+it('P18 删除已确认但原版本仍在时只重读不再次删除',async()=>{
+  const f=await open()
+  await seed(f)
+  const original={...f.http.records['Base_Report']![1]!}
+  await rowAction(f,'历史版本',infoRow(f))
+  const versions=f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+  await vi.waitFor(()=>expect(versions.rows).toHaveLength(2))
+  f.http.beforeDefinitionRead=async table=>{
+    if(table==='Base_Report' && f.http.saves.length===1)f.http.records['Base_Report']=[f.http.records['Base_Report']![0]!,original]
+  }
+  try{
+    await rowAction(f,'删除',versions.rows.find(row=>row['rowid']==='V2')!,1)
+    await flushPromises()
+    expect(document.body.textContent).toContain('删除版本已确认')
+    expect(document.body.textContent).toContain('原版本仍可见')
+    expect(document.body.textContent).not.toContain('删除成功')
+    expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(1)
+    delete f.http.beforeDefinitionRead
+    f.http.records['Base_Report']!.splice(1)
+    await f.click('重读版本')
+    await vi.waitFor(()=>expect(versions.rows).toHaveLength(1))
+    expect(f.http.saves).toHaveLength(1)
+  }finally{delete f.http.beforeDefinitionRead}
+})
+
+it.each(['删除','启动'])('P18 %s后漏读兄弟版本时保留原回执，只重查两表',async action=>{
+  const f=await open()
+  await seed(f)
+  const sibling={rowid:'V3',RptID:'R1',Version:'三',State:'0',DataFormID:'D3'}
+  f.http.records['Base_Report']!.push(sibling)
+  await rowAction(f,'历史版本',infoRow(f))
+  const versions=f.runtime.resolveView(`${scenario}@Base_Report@byReport`)!
+  await vi.waitFor(()=>expect(versions.rows).toHaveLength(3))
+  const saves=action==='启动'?2:1
+  f.http.beforeDefinitionRead=async table=>{
+    if(table==='Base_Report' && f.http.saves.length===saves){
+      f.http.records['Base_Report']=f.http.records['Base_Report']!.filter(item=>item['rowid']!=='V3')
+    }
+  }
+  try{
+    await rowAction(f,action,versions.rows.find(row=>row['rowid']==='V2')!,1)
+    await flushPromises()
+    expect(document.body.textContent).toContain(`${action}版本已确认`)
+    expect(document.body.textContent).toContain('缺少原兄弟版本')
+    expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(1)
+    delete f.http.beforeDefinitionRead
+    const head=vi.spyOn(f.info,'refresh').mockRejectedValueOnce(Error('暂时无法读取报表头'))
+    await f.click('重读版本')
+    expect(document.body.textContent).toContain(`${action}版本已确认，暂时无法读取报表头`)
+    await f.click('重读版本')
+    expect(document.body.textContent).toContain('缺少原兄弟版本')
+    f.http.records['Base_Report']!.push(sibling)
+    await f.click('重读版本')
+    await vi.waitFor(()=>expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(2))
+    expect(head).toHaveBeenCalledTimes(3)
+    expect(f.http.saves).toHaveLength(saves)
+    head.mockRestore()
+  }finally{delete f.http.beforeDefinitionRead}
 })

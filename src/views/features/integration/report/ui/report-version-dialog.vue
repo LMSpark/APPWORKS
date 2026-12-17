@@ -4,8 +4,10 @@
 边界：版本列表按 RptID 过滤（修正参考实现未过滤且新增遗漏 RptID 的缺陷）；启动在同一次DataSet保存中提交版本状态与报表头。
 -->
 <template>
-  <RendererDialog :model-value="true" :data-view-key="versionKey" title="报表设计" :width="900" :append-to-body="true" :close-disabled="busy"
+  <RendererDialog :model-value="true" :data-view-key="versionKey" title="报表历史版本" :width="900" :append-to-body="true" :close-disabled="busy"
     @update:model-value="close">
+    <DisplayAlert alert-type="info" :closable="false" title="此处维护目录版本和模型。启动版本只切换目录引用，不生成报表或导出文件。" />
+    <RendererButton v-if="!ready && !busy && !loading" label="重读版本" @click="reload" />
     <DisplayAlert v-if="loading" alert-type="info" :closable="false" title="正在读取版本…" />
     <DisplayAlert v-if="message" alert-type="error" :closable="false" :title="message" />
     <DisplayAlert v-if="lookupIssue" alert-type="warning" :closable="false" :title="`创建人姓名读取失败：${lookupIssue}`" />
@@ -57,19 +59,89 @@ function assertSettled(): void {
   const reason = reportPendingReason([view(versionKey), view(props.infoKey)])
   if (reason) throw new Error(reason)
 }
+/** 仅保存已确认操作的读取条件，重试不持有提交回调。 */
+type VersionReadback = Readonly<{
+  info: DataView
+  versions: DataView
+  keys: ReadonlySet<string>
+  deleted?: string
+  activeId: string | number | undefined
+  model: string
+  success: string
+}>
+let pending: VersionReadback | undefined
+/** 目录可展示尚未启用的版本，但每行必须来自本次报表的完整范围。 */
+function checkCatalog(versions: DataView): Set<string> {
+  versions.captureReadResult()()
+  if (view(versionKey) !== versions || versions.dataSet !== view(props.infoKey).dataSet ||
+    versions.queryContext['reportId'] !== String(props.infoId)) throw Error('原报表或版本视图已变化')
+  if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
+    || versions.countReported !== true || versions.total !== versions.rows.length || !versions.isCompleteResult()) {
+    throw Error('报表版本未完整读取')
+  }
+  const keys = new Set<string>()
+  for (const item of versions.rows) {
+    const key = reference(captureVersion(versions, item))
+    if (!key || keys.has(key)) throw Error('报表版本键缺失或重复')
+    keys.add(key)
+  }
+  return keys
+}
+/** 本次回执和当前目录各自核对。允许并发新增，不以其他版本替代原目标。 */
+function verifyConfirmed(target: VersionReadback, readback?: string): void {
+  pending = target
+  ready.value = false
+  try {
+    if (readback) throw Error(readback)
+    if (view(props.infoKey) !== target.info || view(versionKey) !== target.versions) throw Error('原报表视图已变化')
+    const {active, keys} = captureVersionSet(target.versions)
+    if (target.deleted && keys.has(target.deleted)) throw Error('原版本仍可见')
+    if ([...target.keys].some(key => key !== target.deleted && !keys.has(key))) throw Error('缺少原兄弟版本')
+    if ((active && idOf(target.versions, active)) !== target.activeId || reference(active?.['DataFormID']) !== target.model) {
+      throw Error('回读与本次目标不一致，请核对当前版本及模型')
+    }
+    pending = undefined
+    ready.value = true
+    message.value = target.success
+  } catch (cause) {
+    message.value = confirmationIssue(target, cause)
+  }
+}
+function confirmationIssue(target: VersionReadback, cause: unknown): string {
+  return `${target.deleted ? '删除' : '启动'}版本已确认，${failure(cause)}，勿重复提交`
+}
 async function loadVersions(): Promise<void> {
-  const versions = view(versionKey)
+  ready.value = false
+  assertSettled()
+  const info = view(props.infoKey), versions = view(versionKey)
+  if (pending) {
+    if (info !== pending.info || versions !== pending.versions) throw Error('原报表视图已变化')
+    await info.refresh()
+    if (info.loadingError) throw info.loadingError
+  }
+  const heads = info.rows.filter(item => info.getPkKey(item) === props.infoId)
+  const head = heads[0]
+  if (!head || heads.length !== 1) throw Error('该报表缺少唯一正式记录')
+  const assertHead = info.captureReadRow(head, info.effectivePkFields)
   versions.queryContext = {reportId: String(props.infoId)}
   await versions.refresh()
+  assertHead()
+  if (view(props.infoKey) !== info) throw Error('原报表视图已变化')
   if (versions.loadingError) throw versions.loadingError
+  if (pending) return verifyConfirmed(pending)
+  checkCatalog(versions)
+  ready.value = true
 }
-onMounted(() => void guarded(async () => {
+const reload = () => guarded(async () => {
+  loading.value = true
   try {
     await loadVersions()
-    ready.value = true
+  } catch (cause) {
+    if (!pending) throw cause
+    message.value = confirmationIssue(pending, cause)
   } finally { loading.value = false }
-}))
-
+})
+onMounted(() => void reload())
 const toolbarConfig = computed<SparkNode>(() => {
   const toolbar = props.toolbarRule
   if (!toolbar) throw new Error('报表版本缺少新增操作规则')
@@ -115,16 +187,10 @@ function captureVersionSet(versions: DataView) {
       || info.commitMode !== 'staged') throw Error('原报表或版本视图已变化')
   }
   assertCurrent()
-  if (versions.queryConfig.allPages !== true || versions.queryConfig.maxRows !== undefined
-    || versions.nextPageAvailable === true || versions.countReported !== true || versions.total !== versions.rows.length) {
-    throw Error('报表版本未完整读取')
-  }
-  const keys = new Set<string>()
+  const keys = checkCatalog(versions)
   let active: DataRow | undefined
   for (const item of versions.rows) {
-    const key = reference(captureVersion(versions, item, ['State']))
-    if (!key.trim() || keys.has(key)) throw Error('报表版本键缺失或重复')
-    keys.add(key)
+    captureVersion(versions, item, ['State'])
     if (activeVersion(item['State'])) {
       if (active) throw Error('报表头与启用版本不一致')
       active = item
@@ -133,7 +199,7 @@ function captureVersionSet(versions: DataView) {
   if (active) captureVersion(versions, active, ['DataFormID'])
   if ((active ? String(idOf(versions, active)) : '') !== reference(head['version_id'])
     || reference(active?.['DataFormID']) !== reference(head['version_dataid'])) throw Error('报表头与启用版本不一致')
-  return {head, info, active, assertCurrent}
+  return {head, info, active, keys, assertCurrent}
 }
 const add = () => guarded(async () => {
   assertSettled()
@@ -157,6 +223,7 @@ function edit(row: DataRow): void {
   if (busy.value || editor.value) return
   try {
     assertSettled()
+    checkCatalog(view(versionKey))
     editor.value = {id: captureVersion(view(versionKey), row), created: false, epoch: ++epoch}
   } catch (cause) { message.value = failure(cause) }
 }
@@ -167,7 +234,9 @@ async function closeEditor(): Promise<void> {
 const remove = (row: DataRow) => guarded(async () => {
   assertSettled()
   const versions = view(versionKey), id = captureVersion(versions, row, ['State'])
-  const {assertCurrent} = captureVersionSet(versions)
+  const {assertCurrent, info, keys, active} = captureVersionSet(versions)
+  const target = {info, versions, keys, deleted:reference(id), activeId:active && idOf(versions,active),
+    model:reference(active?.['DataFormID']), success:'删除成功'}
   if (isOn(row['State'])) throw new Error('启用中的版本不能删除，请先启动其他版本')
   let dispatched = false
   let readback: string | undefined
@@ -178,18 +247,18 @@ const remove = (row: DataRow) => guarded(async () => {
     dispatched = true
     readback = await commitReportChangesAndRead(
       {label: '删除版本', kind: 'delete', targets: [{view: versions, ids: [id]}]},
-      {views: [versions], scope: '版本'},
+      {views: [versions, info], scope: '版本'},
     )
   } catch (cause) {
     if (!dispatched && versions.dirtyTracking.hasPendingChanges(id)) versions.discardPendingChanges([id])
     throw cause
   }
-  message.value = readback ? '删除成功。' + readback : '删除成功'
+  verifyConfirmed(target, readback)
 })
 const activate = (row: DataRow) => guarded(async () => {
   assertSettled()
   const versions = view(versionKey)
-  const {head, info, active} = captureVersionSet(versions)
+  const {head, info, active, keys} = captureVersionSet(versions)
   const id = captureVersion(versions, row, ['State', 'DataFormID'])
   const model = reference(row['DataFormID'])
   const label = versions.fieldAccess(row, 'Version').read === 'visible' ? textOf(row, 'Version') : ''
@@ -215,20 +284,7 @@ const activate = (row: DataRow) => guarded(async () => {
     }
     throw cause
   }
-  if (!readback) {
-    try {
-      const current = captureVersionSet(versions).active
-      if (!current || idOf(versions, current) !== id || reference(current['DataFormID']) !== model) {
-        message.value = '启动版本已确认，回读与本次目标不一致，请核对当前版本及模型，勿重复提交'
-        return
-      }
-    } catch (cause) {
-      message.value = `启动版本已确认，版本回读失败，请核对原记录，勿重复提交。${failure(cause)}`
-      return
-    }
-  }
-  const confirmed = label ? `已启动版本 ${label}` : '已启动版本'
-  message.value = readback ? confirmed + '。' + readback : confirmed
+  verifyConfirmed({info, versions, keys, activeId:id, model, success:label ? `已启动版本 ${label}` : '已启动版本'}, readback)
 })
 function invoke(command: string, row?: DataRow): void | Promise<void> {
   if (busy.value || editor.value || !ready.value) return

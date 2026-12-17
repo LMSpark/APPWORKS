@@ -77,7 +77,9 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     if (outputs.refreshPending) throw Error('输出定义等待刷新，请重新读取')
     for (const item of originals.values()) item.assertRead()
   }
-  const fields = outputFieldsOf(await invokeApi({calls, interfaces}))
+  const receipt = await invokeApi({calls, interfaces})
+  receipt.assertCurrent()
+  const fields = outputFieldsOf(receipt.result)
   check()
   const types = new Map(fields.map(field => [field.enname, field.DataType]))
   const changed = [...originals].flatMap(([name, item]) => {
@@ -109,14 +111,23 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     if (bound.length) throw Error(`输出字段 ${bound.join('、')} 已设置公共参数，请先解除绑定再重新设置输出`)
   }
   check()
-  for (const item of changed) outputs.updateEditingValue(item.id, 'DataType', item.type)
-  for (const [, item] of removed) {
+  receipt.assertCurrent()
+  const checkStaging = () => {
     assertTarget()
+    try {receipt.assertCurrent()}
+    catch (cause) {throw Error('原调用结果已失效，请核对已暂存的输出修改', {cause})}
+  }
+  for (const item of changed) {
+    checkStaging()
+    outputs.updateEditingValue(item.id, 'DataType', item.type)
+  }
+  for (const [, item] of removed) {
+    checkStaging()
     await outputs.removeRow(item.id)
   }
   for (const field of added) {
-    assertTarget()
+    checkStaging()
     await outputs.addRow({...addedFields, ...field})
   }
-  assertTarget()
+  checkStaging()
 }

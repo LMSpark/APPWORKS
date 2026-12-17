@@ -23,9 +23,13 @@
 
 ## 验收标准
 
-第 977 批（03-07-04-01）。登记接口命令同时核[原执行域与应用](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L66)、[参数原查询和编辑值](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L94)、[接口身份、字段可读性与过滤条件](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L110)。[实际派发前及返回后](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L148)各检查一次。发送前变化拒绝派发，已发后变化保留原命令待核，不将迟到结果挂到新输入，核验不重发。
+第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L159)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L114)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
 
-[定向反例](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L215)覆盖同一执行标识切应用、接口改名、修改参数定义、测试值和过滤，以及发送后编辑。仍须验证页面对已显示旧输出的处理。外部终态待服务方提供原请求关联及完成查询，按[外部结果](03-07-09-02-external-outcomes.md#03-07-09-02-04)独立验收。
+[展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L369)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L411)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。
+
+第 977 批（03-07-04-01）。登记接口命令同时核[原执行域与应用](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L66)、[参数原查询和编辑值](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L94)、[接口身份、字段可读性与过滤条件](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L110)。[实际派发前及返回后](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L149)各检查一次。发送前变化拒绝派发，已发后变化保留原命令待核，不将迟到结果挂到新输入，核验不重发。
+
+[定向反例](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L215)覆盖同一执行标识切应用、接口改名、修改参数定义、测试值和过滤，以及发送后编辑。外部终态待服务方提供原请求关联及完成查询，按[外部结果](03-07-09-02-external-outcomes.md#03-07-09-02-04)独立验收。
 
 同名账号跨企业切换，换参数重试，核采样、真实调用、安装和渠道状态各自生效。
 

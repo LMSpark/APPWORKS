@@ -137,6 +137,7 @@ export class RegisteredInterfaceCallResource{
     if(typeof id!=='string'||!id||intents.has(id)||command.hasUnconfirmedSave)throw Error('INTERFACE_CALL_CAPTURE: 原调用未处理或命令身份重复')
     if(typeof interfaceId!=='string'||!interfaceId)throw Error('INTERFACE_CALL_CAPTURE: 缺少接口身份')
     const filter=text(row['resultFilter']).trim()||'$'
+    receipts.delete(command)
     intents.set(id,{interfaceId,...request(interfaceId,filter),attempt:new DataSetCommandAttempt()})
    },
    submit:async row=>{
@@ -154,6 +155,19 @@ export class RegisteredInterfaceCallResource{
      intent.assertRead()
      intent.result=typeof value==='string'?value:JSON.stringify(value===undefined?null:value,null,2)
      intent.attempt.confirm()
+     const commandId=row['commandId']
+     const confirmed={result:intent.result,assertCurrent:()=>{
+      const current=command.currentRow
+      try{
+       guard()
+       intent.assertRead()
+       if(receipts.get(command)===confirmed&&!command.hasUnconfirmedSave&&current
+        &&current['commandId']===commandId&&current['interfaceId']===intent.interfaceId
+        &&current['result']===intent.result&&command.fieldAccess(current,'result').read==='visible')return
+      }catch(cause){throw Error('原调用结果已失效，请核对当前输入',{cause})}
+      throw Error('原调用结果已失效，请核对当前输入')
+     }}
+     receipts.set(command,confirmed)
      return receipt(row,intent)
     }catch(cause){
      if(!intent.attempt.isDispatched())throw cause
@@ -170,4 +184,15 @@ export class RegisteredInterfaceCallResource{
    isUnconfirmed:failure=>failure instanceof RegisteredInterfaceCallUnknown,
   }
  }
+}
+
+/** 仅保留原命令视图最近确认的调用证明，供展示及输出定义在异步读取后再次核验。 */
+export type InterfaceReceipt=Readonly<{result:string;assertCurrent():void}>
+const receipts=new WeakMap<DataView,InterfaceReceipt>()
+
+/** 原执行域、输入查询、编辑值和当前命令必须同时对应，旧回执仍留在原命令行。 */
+export function currentInterfaceReceipt(command:DataView):InterfaceReceipt|undefined{
+ const receipt=receipts.get(command)
+ try{receipt?.assertCurrent();return receipt}
+ catch{return undefined}
 }

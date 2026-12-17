@@ -11,6 +11,7 @@
 <script setup lang="ts">
 import {computed, ref, watch, onBeforeUnmount} from 'vue'
 import {useRoute} from 'vue-router'
+import {currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 import type {DataSet, DataRow, DataView, DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/resources/data-space/design/data-space-design-contract'
@@ -131,7 +132,7 @@ const listHost=computed(()=>{
       invocation:()=>{
         const calls=view('InterfaceCallRequest'),unknown=calls?.hasUnconfirmedSave===true
         return {unknown,busy:busy.value,locked:locked.value,pending:pendingCreate.value,
-          hasResult:selectedId.value!==undefined&&calls?.currentRow?.['interfaceId']===selectedId.value&&!unknown}
+          hasResult:!!calls&&!!currentInterfaceReceipt(calls)}
       },
       save:()=>({disabled:locked.value||!interfacePending.value}),
       edit:()=>({tab:requestTab.value,type:requestType(),locked:locked.value}),

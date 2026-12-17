@@ -366,6 +366,66 @@ describe('external API pages assembled through the standard scenario entry', () 
     }finally{calls.events.off('currentRowChanged',removeStagedCommand)}
   })
 
+  it.each(['测试值','过滤','重查'] as const)('原调用结果在%s变化后退出展示，保留原回执', async change=>{
+    const f=await interfaceFixture()
+    f.select('I1')
+    await f.tab('调用输出')
+    const inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!
+    await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+    await button(f.wrapper,'调用')!.trigger('click')
+    await vi.waitFor(()=>expect(calls.currentRow?.['result']).toContain('abc'))
+    await flushPromises()
+    expect(f.wrapper.text()).not.toContain('点击调用查看接口返回结果')
+    if(change==='过滤')f.ds.getView('Base_DataServiceInterface')!.updateEditingValue('I1','resultPath','$.data')
+    if(change==='测试值')inputs.updateEditingValue('A1','testvalue','changed')
+    if(change==='重查')await inputs.refresh()
+    await vi.waitFor(()=>expect(f.wrapper.text()).toContain('点击调用查看接口返回结果'))
+    expect(calls.currentRow?.['result']).toContain('abc')
+    expect(f.http.invocations).toHaveLength(1)
+    f.http.invocationResult={fresh:true}
+    await button(f.wrapper,'调用')!.trigger('click')
+    await vi.waitFor(()=>expect(calls.currentRow?.['result']).toContain('fresh'))
+    await vi.waitFor(()=>expect(f.wrapper.text()).not.toContain('点击调用查看接口返回结果'))
+    expect(f.http.invocations).toHaveLength(2)
+  })
+  it('原调用结果在暂存首项后失效时停止追加并提示核对草稿',async()=>{
+    const f=await interfaceFixture()
+    f.select('I1')
+    await f.tab('输出内容')
+    const outputs=f.ds.getView('Base_TblField')!
+    await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+    const change=()=>{
+      if(outputs.rows.length!==2)return
+      outputs.events.off('rowsChanged',change)
+      f.ds.getView('_Base_ParamList')!.updateEditingValue('A1','testvalue','changed')
+    }
+    outputs.events.on('rowsChanged',change)
+    try{
+      await button(f.wrapper,'重新设置输出')!.trigger('click')
+      await vi.waitFor(()=>expect(f.wrapper.text()).toContain('请核对已暂存的输出修改'))
+      expect(outputs.rows).toHaveLength(2)
+      expect(f.http.invocations).toHaveLength(1)
+      expect(f.http.saves).toEqual([])
+    }finally{outputs.events.off('rowsChanged',change)}
+  })
+  it('原调用结果在公共参数查询期间失效时不修改输出草稿',async()=>{
+    const f=await interfaceFixture()
+    records('Base_Interface_PublicParam').splice(0)
+    f.http.invocationResult={token:1,added:true}
+    f.select('I1')
+    await f.tab('输出内容')
+    const outputs=f.ds.getView('Base_TblField')!
+    await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+    f.http.beforeDefinitionRead=async table=>{
+      if(table==='Base_Interface_PublicParam')f.ds.getView('_Base_ParamList')!.updateEditingValue('A1','testvalue','changed')
+    }
+    await button(f.wrapper,'重新设置输出')!.trigger('click')
+    await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原调用结果已失效'))
+    expect(outputs.getEditingPatch('F1')).toBeUndefined()
+    expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(f.http.invocations).toHaveLength(1)
+    expect(f.http.saves).toEqual([])
+  })
   it('invokes the selected interface once through the call command and shows the result',async()=>{
     const f=await interfaceFixture();f.select('I1');await flushPromises()
     await f.tab('调用输出')

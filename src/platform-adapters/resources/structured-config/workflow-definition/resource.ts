@@ -1,7 +1,7 @@
 /**
  * @module app:lowcode/resources/structured-config/workflow-definition/resource
  */
-import type {DataSet,DataView,DataRow} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 
@@ -25,6 +25,68 @@ export class LowcodeWorkflowDefinition {
     if(confirmed['version']===undefined||confirmed['version']===null||String(confirmed['version']).trim()==='')throw Error('原工作流版本缺失')
     if(fields.some(field=>Object.hasOwn(confirmed,field)!==Object.hasOwn(current,field)||!Object.is(confirmed[field],current[field])))
       throw Error('目录版本或配置与已确认的工作流定义不一致')
+  }
+
+  /** 仅在变更状态或版本时复核编辑依据。临时查询不覆盖草稿，也不替代服务端条件写入。 */
+  static async prepareLifecycle(editor:DataView,id:string,status:DataView|undefined|null):Promise<()=>void>{
+    const row=editor.rows[0],fields=editor.queryConfig.fields
+    if(!row||!fields||!['rowid','version','status'].every(key=>fields.includes(key)))throw Error('缺少定义或状态版本字段')
+    const draft=editor.getEditingRow(id)??row
+    const snapshot=fields.map(key=>draft[key])
+    const checkDraft=()=>{
+      const current=editor.getEditingRow(id)??row
+      if(editor.rows[0]!==row||editor.queryContext['definitionId']!==id||fields.some((key,i)=>!Object.is(snapshot[i],current[key])))
+        throw Error('编辑目标或草稿已变化')
+    }
+    if(['status','version'].every(key=>Object.is(row[key],draft[key])))return checkDraft
+    // 取消编辑会按查询基线重建行。保留本次查询凭据，再逐字段对照独立读取的原行。
+    const checkResult=editor.captureReadResult()
+    const checkRow=()=>{
+      checkResult()
+      if(fields.some(key=>editor.fieldAccess(row,key).read!=='visible'))throw Error('原定义字段不可读')
+    }
+    checkRow()
+    if(!status||status.dataSet!==editor.dataSet||![row,draft].every(item=>/^[1-9][0-9]*$/.test(String(item['version']??''))))throw Error('缺少状态目录或定义版本')
+    const code=draft['status'],option=this.statusOption(status,code)
+    const keys=['rowid','val','txt'],checkOption=status.captureReadRow(option,keys)
+    const check=()=>{
+      checkDraft();checkRow();checkOption()
+      if(this.statusOption(status,code)!==option)throw Error('当前状态选项已变化')
+    }
+    await withQueryView(status,'workflowStatusCheck',async fresh=>{
+      await fresh.refresh();check()
+      const current=this.statusOption(fresh,code)
+      if(keys.some(key=>!Object.is(option[key],current[key])))throw Error('状态选项已变化，请重新打开定义')
+    })
+    await withQueryView(editor,'workflowDefinitionCheck',async fresh=>{
+      fresh.queryConfig={...fresh.queryConfig,allPages:true}
+      await fresh.refresh();check()
+      const current=fresh.rows[0]
+      if(fresh.loadingError||fresh.requestState!==RequestState.Loaded||!fresh.isCompleteResult(1)||
+        !current||fresh.getPkKey(current)!==id||fresh.queryContext['definitionId']!==id)throw Error('未读到唯一的原工作流定义')
+      fresh.captureReadRow(current,fields)()
+      if(fields.some(key=>Object.hasOwn(row,key)!==Object.hasOwn(current,key)||!Object.is(row[key],current[key])))
+        throw Error('原定义版本、状态或配置已变化，请重新打开定义')
+      if(fresh.editActionState(current)!=='enabled'||fields.some(key=>!Object.is(row[key],draft[key])&&fresh.fieldAccess(current,key).write!=='allowed'))
+        throw Error('当前查询不允许修改定义或目标字段')
+    })
+    return check
+  }
+
+  /** 按选择器的字符串值匹配，保留原生值与正式键，拒绝同码歧义。 */
+  private static statusOption(view:DataView,code:unknown):DataRow{
+    if(view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult()||
+      (typeof code!=='string'&&typeof code!=='number')||!String(code).trim())throw Error('状态目录不完整或未选择有效状态')
+    const matches=view.rows.filter(item=>{
+      view.captureReadRow(item,['val'])()
+      const value=item['val']
+      return (typeof value==='number'||typeof value==='string')&&String(value)===String(code)
+    })
+    const option=matches[0]
+    if(!option||matches.length!==1)throw Error('状态选项不存在或不唯一')
+    view.captureReadRow(option,['rowid','txt'])()
+    if(!String(option['rowid']??'').trim()||typeof option['txt']!=='string'||!option['txt'].trim())throw Error('状态选项缺少身份或名称')
+    return option
   }
 
   static async loadCatalog(scenarioId: string): Promise<DataSet> {

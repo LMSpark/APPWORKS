@@ -574,7 +574,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',dbName:'physical_db',tblName:'Orders',tblid:'T1',filter:''})])
     }else{await click('取消定义修改');expect(targetName()).toBe('OldTable');expect(state.http.saves).toEqual([])}
   })
-  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','status-selection'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
+  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','status-selection','status-version','status-original','status-trigger','status-label','status-duplicate','status-replaced','status-hidden','version-only'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
     state.http.records['Base_WorkflowDefinition']![0]!['version']='1'
     state.http.records['Base_WorkflowDefinition']![0]!['status']=2
     state.http.records['workflowStatus']=[{rowid:'STATUS1',val:1,txt:'已启用',ordIdx:1},{rowid:'STATUS2',val:2,txt:'停用',ordIdx:2}]
@@ -594,16 +594,44 @@ describe('formal topic catalog pages', () => {
     await click('取消定义修改')
     expect(field().get('input').element.value).toBe('入库流程');expect(state.http.saves).toEqual([])
     await field().get('input').setValue(outcome==='invalid-name'?'   ':'正式修改');await flushPromises()
-    if(outcome==='status-selection'){
+    if(outcome.startsWith('status-')){
       const status=wrapper.getComponent(RendererForm).getComponent(FieldSelect)
       await status.get('.el-select__wrapper').trigger('click');await flushPromises()
       const option=status.findAllComponents({name:'ElOption'}).find(item=>item.props('label')==='已启用')!
       expect(option).toBeDefined();await option.trigger('click');await flushPromises()
     }
+    if(outcome==='version-only'){
+      const version=wrapper.getComponent(RendererForm).findAllComponents(FieldText).find(item=>item.props('field')==='version')!
+      await version.get('input').setValue('2');await flushPromises()
+    }
+    if(outcome==='version-only'||outcome.startsWith('status-')&&outcome!=='status-selection'){
+      const definition=state.http.records['Base_WorkflowDefinition']![0]!, options=state.http.records['workflowStatus']!
+      if(outcome==='status-version'||outcome==='version-only')definition['version']='3'
+      if(outcome==='status-original')definition['status']=1
+      if(outcome==='status-trigger')definition['timeExp']='0 0 8 * * ?'
+      if(outcome==='status-label')options[0]!['txt']='停用'
+      if(outcome==='status-duplicate')options.push({rowid:'OTHER',val:'1',txt:'其他状态'})
+      if(outcome==='status-replaced')options[0]!['rowid']='OTHER'
+      if(outcome==='status-hidden')state.http.hiddenFields['workflowStatus']=['txt']
+      await click('保存定义')
+      expect(state.http.saves).toHaveLength(0)
+      expect(field().get('input').element.value).toBe('正式修改')
+      expect(wrapper.text()).toContain('定义保存前核对失败')
+      if(['status-version','status-original','status-trigger','version-only'].includes(outcome))
+        expect(wrapper.text()).toContain('原定义版本、状态或配置已变化')
+      if(outcome==='status-version'||outcome==='version-only'){
+        definition['version']='1'
+        await click('保存定义')
+        expect(state.http.saves).toHaveLength(1)
+        expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',name:'正式修改',...(outcome==='version-only'?{version:'2'}:{status:'1'})})])
+      }
+      return
+    }
     if(outcome==='lost-receipt')state.http.failAfterWrite=true
     if(outcome==='scope-changed')state.appId='OTHER_APP'
     if(outcome==='catalog-refresh-failed')state.http.beforeSave=async()=>{vi.spyOn(state.runtime,'executeQuery').mockRejectedValueOnce(Error('目录读取失败'))}
     await click('保存定义')
+    if(outcome==='status-selection')expect(wrapper.text()).not.toContain('定义保存前核对失败')
     if(outcome==='scope-changed'){expect(state.http.saves).toEqual([]);return}
     if(outcome==='invalid-name'){
       expect(state.http.saves).toEqual([]);await click('取消定义修改');expect(field().get('input').element.value).toBe('入库流程');return

@@ -10,6 +10,7 @@
       :stripe="true" :highlight-current-row="true" :on-row-click="choose" :show-data-view-meta="false" />
     <WorkflowTriggerTableDialog v-if="triggerOpen && editTarget" :workflow-id="editTarget" :data-view-key="editKey" :validate-target="validateTriggerTarget" @applied="revision++" @close="triggerOpen = false" />
     <SparkComponent.RendererDialog v-if="editTarget" :model-value="true" title="映射信息设置" :data-view-key="editKey" width="920px" :append-to-body="true" :destroy-on-close="true" :close-disabled="definitionPending" @update:model-value="closeDefinition">
+      <p>保存定义仅核对目录中的配置。实际调度、在途实例和历史保留须另行核实。</p>
       <p v-if="editBusy" role="status">正在处理工作流定义…</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <SparkComponent.RendererForm v-if="editReady" :data-view-key="editKey" :grid-columns="1" :auto-columns="false" :show-data-view-meta="false">
@@ -44,7 +45,6 @@
     </SparkComponent.RendererDialog>
   </section>
 </template>
-
 <script setup lang="ts">
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
@@ -193,6 +193,13 @@ async function saveDefinition():Promise<void>{
   if(!rereading){
    if(!target.hasUnconfirmedSave&&!target.hasEditingChanges(id)&&!target.dirtyTracking.hasPendingChanges(id))
     throw Error('本次未提交定义变更')
+   if(!target.hasUnconfirmedSave){
+    try{
+     const check=await LowcodeWorkflowDefinition.prepareLifecycle(target,id,ds.getView('workflowStatus'))
+     if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
+     check()
+    }catch(cause){throw Error(`定义保存前核对失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
+   }
    if(await settleWorkflowSave(target,id)==='not-submitted')throw Error('本次未提交定义变更')
    if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
    pendingCatalogRead.value={view:target,id,confirmed:target.rows[0]}

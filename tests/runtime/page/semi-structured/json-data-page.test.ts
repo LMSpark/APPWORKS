@@ -574,6 +574,9 @@ it.each(['create','import'] as const)('keeps the original JSON locator pending a
  await f.click('重新读取目录')
  expect(f.wrapper.text()).toContain('目录回读失败')
  expect(state.reads).not.toContain('data.json')
+ state.http.records['Base_JsonData']=[...rows.filter(row=>row!==original),{...original,path:`/OtherApp/${String(original['rowid'])}.json`}]
+ await f.click('重新读取目录')
+ expect(f.wrapper.text()).toContain('目录回读失败')
  state.http.records['Base_JsonData']=rows
  await f.click('重新读取目录')
  expect(f.wrapper.text()).not.toContain('目录回读失败')
@@ -581,14 +584,14 @@ it.each(['create','import'] as const)('keeps the original JSON locator pending a
  expect(state.http.saves).toHaveLength(1)
 })
 
-it('never binds a replacement file when the first JSON catalog reread redirects the same key',async()=>{
+it.each(['other-file','same-name'] as const)('never binds a replacement file when the first JSON catalog reread redirects the same key (%s)',async mode=>{
  const f=await open()
  await f.click('新增')
  await setNewName(f.wrapper,'改指')
  state.http.beforeDefinitionRead=async table=>{
   if(table!=='Base_JsonData'||!state.http.saves.length)return
   const added=state.http.records[table]?.find(row=>row['rowid']===state.http.saves[0]?.added[0]?.['rowid'])
-  if(added)added['path']='/NewApp/data.json'
+  if(added)added['path']=mode==='same-name'?`/OtherApp/${String(added['rowid'])}.json`:'/NewApp/data.json'
  }
  await f.click('创建JSON')
  expect(state.reads).not.toContain('data.json')

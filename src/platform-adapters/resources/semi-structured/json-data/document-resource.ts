@@ -97,7 +97,7 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
 
 /** 新增只写自身 ID 文件。后置目录必须仍指向该文件，不能拿同键替代文件接续编辑。 */
 export function assertCreatedJsonDocument(catalog:DataView,id:string):void{
- if(catalog.dirtyTracking.isPendingCreate(id)||locate(catalog,id).fileName!==`${id}.json`){
+ if(catalog.dirtyTracking.isPendingCreate(id)||locate(catalog,id).catalogPath!==''){
   throw new Error('JSON_DOCUMENT_TARGET: 新增目录未指向原文件，请核实登记')
  }
 }

@@ -4,7 +4,7 @@
  * 边界：只读正式图，仅写原DataView的input_mapping/output_mapping；不查询、保存、推导源身份或执行连接。
  * AI用途：以标准组件绑定原JSON、只读候选视图及父链字段目录，不复制业务草稿。
  */
-import {DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {DataViewFilterCodec,type DataViewFilterTree,DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import {parseJsonDocument,type JsonPath} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowQueryAncestors} from './query-inputs'
@@ -81,11 +81,64 @@ function selected(context:ReturnType<typeof scope>,path:JsonPath):Record<string,
 export function workflowMergeInputPresentation(input:Target&Readonly<{path:JsonPath}>):{
  root:boolean;columns:DataColumn[];functionContext:DataViewFilterFunctionContext
 }{
- const context=scope(input),{parent,items}=context,item=selected(context,input.path)
- const chain:Array<Record<string,unknown>>=[];let current:Record<string,unknown>|undefined=item
- while(current){chain.push(current);const id=parent(current);current=id===undefined?undefined:items.get(id)}
+ const context=scope(input),{parent}=context,item=selected(context,input.path)
+ const chain=mergeChain(context,item)
  return {root:parent(item)===undefined,columns:fields(item).map(field=>({...field,name:`${String(item['rowid'])}.${field.name}`})),
   functionContext:{tables:chain.map(entry=>({name:String(entry['rowid']),label:typeof entry['Name']==='string'&&entry['Name']?entry['Name']:String(entry['rowid']),fields:fields(entry).map(field=>({name:field.name,label:field.label??field.name}))}))}}
+}
+
+function mergeChain(context:ReturnType<typeof scope>,item:Record<string,unknown>){
+ const chain:Array<Record<string,unknown>>=[]
+ let current:Record<string,unknown>|undefined=item
+ while(current){
+  chain.push(current)
+  const id=context.parent(current)
+  current=id===undefined?undefined:context.items.get(id)
+ }
+ return chain
+}
+
+/** 与连接编辑器共用当前来源及父链，返回试跑时逐行需要的原字段名，不执行连接。 */
+function mergeJoinFields(context:ReturnType<typeof scope>,removed?:ReadonlySet<string>){
+ const required=new Map<string,Set<string>>()
+ for(const [sourceId,item] of context.items){
+  if(removed?.has(sourceId))continue
+  const type=item['JoinType'],raw=item['JoinFilter']
+  const absent=raw===undefined||raw===null||raw===''
+  if(context.parent(item)===undefined){
+   if(!absent)throw Error('合并连接根输入不能设置连接条件')
+   continue
+  }
+  if(type!==undefined&&type!==null&&type!==''&&!(typeof type==='string'&&['LEFT','RIGHT','INNER','FULL'].includes(type)))throw Error('合并连接类型无法核定')
+  if(absent)continue
+  const chain=new Map(mergeChain(context,item).map(entry=>[String(entry['rowid']),new Set(fields(entry).map(field=>field.name))]))
+  const requireField=(path:unknown,left=false)=>{
+   if(typeof path!=='string')throw Error('合并连接字段缺少来源')
+   const parts=left&&!path.includes('.')?[sourceId,path]:path.split('.')
+   const [id,name]=parts
+   if(id&&removed?.has(id))throw Error('被移除的合并输入仍被引用，请先修改并确认保留条件')
+   if(parts.length!==2||!id||!name||left&&id!==sourceId||!chain.get(id)?.has(name))throw Error('合并连接字段不属于当前来源或允许的父链')
+   const names=required.get(id)??new Set<string>()
+   names.add(name);required.set(id,names)
+  }
+  const visit=(tree:DataViewFilterTree):void=>{
+   if('logic'in tree){tree.filters.forEach(visit);return}
+   requireField(tree.field,true)
+   const value=tree.value
+   if(!isRecord(value)||!Object.hasOwn(value,'Type')||value['Type']==='GetConstValue'||value['Type']==='SystemData')return
+   if(value['Type']==='GetTableField'){requireField(value['Field']);return}
+   if(value['Type']==='GetInputParam'){
+    const name=value['ParamName']
+    if(typeof name!=='string'||!name.trim()||name!==name.trim())throw Error('合并连接输入参数无效')
+    if(name.includes('.'))requireField(name)
+    return
+   }
+   throw Error('合并连接值函数尚未核定')
+  }
+  try{visit(DataViewFilterCodec.decode(raw).toJSON())}
+  catch(cause){throw Error(`合并连接条件无效：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
+ }
+ return required
 }
 
 function signature(context:ReturnType<typeof scope>):string{
@@ -127,6 +180,7 @@ function assertOutputOrigin(context:ReturnType<typeof scope>,row:Record<string,u
 function outputPlan(input:Target){
  const context=scope(input)
  const state=()=>{const current=scope(input);return JSON.stringify([signature(current),current.effective['output_mapping'],definitionState(input.dataSet)])}
+ mergeJoinFields(context)
  const baseline=state()
  const assertCurrent=()=>{if(state()!==baseline)throw Error('合并输出生成目标、草稿或查询已变化；保留当前修改')}
  return {context,...projectMergeOutput(context),assertCurrent}
@@ -194,13 +248,14 @@ export function workflowMergeTestFields(target:Target):ReadonlyMap<string,Readon
 export function assertWorkflowMergeExecution(target:Target,input:unknown):void{
  const context=scope(target,true)
  if(!context.items.size)throw Error('合并输入尚未配置，不能执行未完成节点')
+ const joinFields=mergeJoinFields(context)
  const {before,output,selectedFields}=projectMergeOutput(context)
  if(before.length&&JSON.stringify(before)!==JSON.stringify(output))throw Error('合并输出与当前输入不一致，请重新生成输出模型')
  if(input===undefined)return
  for(const sourceId of context.items.keys()){
   const rows=isRecord(input)&&Object.hasOwn(input,sourceId)?input[sourceId]:undefined
   if(!Array.isArray(rows))throw Error('合并测试缺少正式来源行数组')
-  const required=selectedFields.filter(item=>item.sourceId===sourceId).map(item=>String(item.field['Name']))
+  const required=[...joinFields.get(sourceId)??[],...selectedFields.filter(item=>item.sourceId===sourceId).map(item=>String(item.field['Name']))]
   if(rows.some(row=>!isRecord(row)||required.some(name=>!Object.hasOwn(row,name))))throw Error('合并测试行缺少选中的来源字段')
  }
 }
@@ -216,7 +271,7 @@ export async function generateWorkflowMergeOutput(input:Target):Promise<void>{
 export async function validateWorkflowMergeOutput(input:Target):Promise<void>{
  const current=scope(input)
  const empty=(value:unknown):boolean=>{const parsed:unknown=value===undefined||value===null||value===''?[]:typeof value==='string'?parseJsonDocument(value):value;return Array.isArray(parsed)&&parsed.length===0}
- if(empty(read(current.nodes,current.node,'output_mapping'))&&empty(current.effective['output_mapping']))return
+ if(empty(read(current.nodes,current.node,'output_mapping'))&&empty(current.effective['output_mapping'])){mergeJoinFields(current);return}
  const {formal,before,output,assertCurrent}=outputPlan(input)
  if(JSON.stringify(before)!==JSON.stringify(output))throw Error('合并输出与当前输入不一致，请重新生成输出模型')
  await assertWorkflowNodeOutputChanges({...input,before:formal,after:before,assertCurrent});assertCurrent()
@@ -285,13 +340,6 @@ export class WorkflowMergeSourceOptions{
 export function removeWorkflowMergeInput(input:Target&Readonly<{path:JsonPath}>):string[]{
  const current=scope(input),item=selected(current,input.path),removed=new Set([String(item['rowid'])])
  let changed=true;while(changed){changed=false;for(const row of current.items.values())if(typeof row['pid']==='string'&&removed.has(row['pid'])&&!removed.has(String(row['rowid']))){removed.add(String(row['rowid']));changed=true}}
- function visit(value:unknown):void{
-  if(Array.isArray(value)){value.forEach(visit);return}
-  if(!isRecord(value)||value['Type']==='GetConstValue')return
-  if(value['Type']==='GetExpData')throw Error('保留的合并条件含不透明表达式，不能核定删除引用')
-  if(value['Type']==='GetTableField'&&typeof value['Field']==='string'&&removed.has(value['Field'].split('.')[0]??''))throw Error('被移除的合并输入仍被引用，请先修改并确认保留条件')
-  for(const child of Object.values(value))visit(child)
- }
- for(const row of current.items.values())if(!removed.has(String(row['rowid']))&&current.parent(row)!==undefined)visit(row['JoinFilter'])
+ mergeJoinFields(current,removed)
  write(current,current.mapping.filter(row=>isRecord(row)&&!removed.has(String(row['rowid']))));return[...removed]
 }

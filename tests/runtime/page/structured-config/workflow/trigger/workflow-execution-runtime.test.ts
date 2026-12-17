@@ -293,3 +293,35 @@ it('keeps merge rows service-produced for a complete workflow test',async()=>{
  expect((await f.save(id)).success).toBe(true)
  expect(f.http.executions[0]?.data).toEqual({workflowId:'W1',startParams:[]})
 })
+
+it.each(['foreign','missing','valid'] as const)('checks merge join fields used only by the connection (%s)',async mode=>{
+ const f=await mergeExecutionFixture(),node=f.http.records['Base_WorkflowNodeDefinition']![1]!
+ const mapping=JSON.parse(String(node['input_mapping']))
+ mapping[0].Fields.push({rowid:'UNMAPPED',Name:'unmapped',FieldType:'int',IsOutput:0})
+ mapping[1].JoinType='INNER'
+ mapping[1].JoinFilter={Type:'cond',Field:'B.code',Operator:'equal',ValueFun:{Type:'GetTableField',Field:mode==='foreign'?'OTHER.code':'A.unmapped'}}
+ node['input_mapping']=JSON.stringify(mapping)
+ await f.ds.getView('Base_WorkflowNodeDefinition')!.refresh()
+ if(mode==='foreign'){
+  for(const kind of ['node','workflow'] as const){
+   const {id,presentation}=await f.stage(kind)
+   expect(presentation.blockedReason).toContain('合并连接')
+   await expect(f.save(id)).rejects.toThrow('合并连接')
+   f.view.discardPendingChanges([id])
+  }
+  expect(f.http.executions).toEqual([])
+  return
+ }
+ const {id,presentation}=await f.stage()
+ expect(presentation.blockedReason).toBeUndefined()
+ const input={A:[{code:1,unmapped:0},mode==='missing'?{code:2}:{code:2,unmapped:null}],B:[{code:0}]}
+ f.view.updateEditingValue(id,'input',JSON.stringify(input))
+ if(mode==='missing'){
+  await expect(f.save(id)).rejects.toThrow(/合并/)
+  expect(f.http.executions).toEqual([])
+  expect(f.view.hasUnconfirmedSave).toBe(false)
+ }else{
+  expect((await f.save(id)).success).toBe(true)
+  expect(f.http.executions[0]?.data).toMatchObject({inputParams:input})
+ }
+})

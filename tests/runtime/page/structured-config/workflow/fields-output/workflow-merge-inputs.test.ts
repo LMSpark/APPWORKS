@@ -184,8 +184,9 @@ describe('merge configuration input identity and join metadata',()=>{
   expect(JSON.parse(String(nodes.getEditingRow('MERGE')?.['input_mapping']))).toEqual([original[2]])
   expect(nodes.rows).toHaveLength(4);expect(nodes.dirtyTracking.pendingDeleteIds.size).toBe(0)
  })
- it('refuses source removal when a preserved join condition still references it',async()=>{
-  const original=[mapping()[0],{...mapping()[1],pid:null},{rowid:'C',pid:'B',Name:'保留子项',Fields:[field],JoinFilter:{Type:'cond',Field:'C.code',Operator:'equal',ValueFun:{Type:'GetTableField',Field:'A.code'}}}],ds=await formalFixture(original),nodes=ds.getView('Base_WorkflowNodeDefinition')!
+ it.each(['object','text','param','left'] as const)('refuses source removal when a preserved join condition still references it (%s)',async kind=>{
+  const condition={Type:'cond',Field:kind==='left'?'A.code':'C.code',Operator:'equal',ValueFun:kind==='param'?{Type:'GetInputParam',ParamName:'A.code'}:{Type:'GetTableField',Field:kind==='left'?'B.code':'A.code'}}
+  const original=[mapping()[0],{...mapping()[1],pid:null},{rowid:'C',pid:'B',Name:'保留子项',Fields:[field],JoinFilter:kind==='text'?JSON.stringify(condition):condition}],ds=await formalFixture(original),nodes=ds.getView('Base_WorkflowNodeDefinition')!
   expect(()=>removeWorkflowMergeInput({dataSet:ds,workflowId:'W',nodeId:'MERGE',path:[0]})).toThrow('仍被引用')
   expect(nodes.hasEditingChanges()).toBe(false)
  })
@@ -219,4 +220,26 @@ describe('merge configuration input identity and join metadata',()=>{
   vi.spyOn(nodes,'fieldAccess').mockImplementation((row,name)=>name==='input_mapping'?{...original(row,name),read:'invisible'}:original(row,name))
   expect(()=>presentation(ds)).toThrow('字段不可读');expect(nodes.hasEditingChanges()).toBe(false)
  })
+})
+
+it.each(['sibling','wrong-left','unknown-field','opaque','invalid-operator','invalid-type','root-filter','legacy'] as const)('checks merge join ownership before saving even without an output catalog (%s)',async fault=>{
+ const ds=await formalFixture(),nodes=ds.getView('Base_WorkflowNodeDefinition')!
+ const target={dataSet:ds,workflowId:'W',nodeId:'MERGE'}
+ const condition={Type:'cond',Field:'B.code',Operator:'equal',ValueFun:{Type:'GetTableField',Field:'A.code'}}
+ const bad={...condition,Field:fault==='wrong-left'?'A.code':'B.code',Operator:fault==='invalid-operator'?'unknown':'equal',
+  ValueFun:{Type:fault==='opaque'?'GetExpData':'GetTableField',Field:fault==='unknown-field'?'A.removed':'C.code'}}
+ const root={...mapping()[0],JoinFilter:fault==='root-filter'?condition:null}
+ const child={...mapping()[1],JoinType:fault==='invalid-type'?'AUTO':'LEFT',JoinFilter:{Type:'or',Filters:[condition,
+  {Type:'and',Filters:[['invalid-type','root-filter'].includes(fault)?condition:bad]}]}}
+ const draft=JSON.stringify([root,{...child,JoinFilter:fault==='legacy'?JSON.stringify(child.JoinFilter):child.JoinFilter},{rowid:'C',pid:'A',Fields:[field]}])
+ nodes.updateEditingValue('MERGE','input_mapping',draft)
+ const validate=()=>validateWorkflowMergeNodeChanges({...target,nodeIds:['MERGE']})
+ await expect(validate()).rejects.toThrow(/合并连接/)
+ expect(nodes.getEditingRow('MERGE')?.['input_mapping']).toBe(draft)
+ expect(backends.get(ds)?.saves).toEqual([])
+ const corrected=JSON.stringify([mapping()[0],{...mapping()[1],JoinFilter:condition},{rowid:'C',pid:'B',Fields:[field],
+  JoinType:'INNER',JoinFilter:{Type:'and',Filters:[{...condition,Field:'code'},{...condition,Field:'C.code',ValueFun:{Type:'GetConstValue',Value:0}}]}}])
+ nodes.updateEditingValue('MERGE','input_mapping',corrected)
+ await expect(validate()).resolves.toBeUndefined()
+ expect(nodes.getEditingRow('MERGE')?.['input_mapping']).toBe(corrected)
 })

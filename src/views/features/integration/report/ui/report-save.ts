@@ -124,7 +124,7 @@ export async function commitReportChangesAndRead(request: ReportSaveRequest, rea
 }
 
 /** 回读调用方声明的视图，保留已获回执，并说明本次读取失败或延期。 */
-async function reportSaveReadback(views: readonly DataView[], scope: string): Promise<string | undefined> {
+export async function reportSaveReadback(views: readonly DataView[], scope: string): Promise<string | undefined> {
   const results = await Promise.allSettled(views.map(view => view.requestRefresh()))
   const errors = results.flatMap(result => {
     if (result.status === 'rejected') {

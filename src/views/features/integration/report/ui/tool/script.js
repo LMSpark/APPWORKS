@@ -40,7 +40,7 @@ function RenderReportModel({tableRule, footerRule, commands, rowCommand}) {
   if (!binding) return null
   return [h(reports.components.model, {
     key: binding.key, ref: binding.bind, infoKey: binding.infoKey, infoId: binding.infoId,
-    reportKey: binding.reportKey, onClose: binding.onClose,
+    reportKey: binding.reportKey, onClose: binding.onClose, onReadbackIssue: binding.onReadbackIssue,
     tableRule: {...tableRule, props: {...tableRule.props, onRowClick: row => binding.invoke(rowCommand, row)}},
     footerRule: bindReportButtons(footerRule, commands, binding.invoke),
   })]

@@ -847,6 +847,71 @@ describe('模型绑定原目标', () => {
     return {f, picker}
   }
 
+  it.each(['应用切换','应用不可读','兄弟行缺失'])('P18 绑定确认前%s不写入', async mode=>{
+    const {f}=await selectModel()
+    const access=f.info.fieldAccess.bind(f.info)
+    const spy=vi.spyOn(f.info,'fieldAccess').mockImplementation((row,field)=>mode==='应用不可读' && field==='modid'
+      ? {...access(row,field),read:'invisible'} : access(row,field))
+    if(mode==='应用切换')infoRow(f)['modid']='OTHER'
+    if(mode==='兄弟行缺失')f.report.rows.splice(1)
+    try{
+      await f.click('确定')
+      expect(f.http.saves).toHaveLength(0)
+      expect(f.instance.isDirty).toBe(false)
+    }finally{spy.mockRestore()}
+  })
+
+  it.each(['应用切换','兄弟版本移走','读失败','并发新增'])('P18 绑定回读%s按原目标恢复',async mode=>{
+    const {f}=await selectModel()
+    f.http.beforeDefinitionRead=async table=>{
+      if(f.http.saves.length!==2)return
+      const rows=f.http.records['Base_Report']!
+      if(mode==='应用切换')f.http.records['Base_ReportInfo']![0]!['modid']='OTHER'
+      if(mode==='兄弟版本移走')f.http.records['Base_Report']![1]!['RptID']='OTHER'
+      if(mode==='读失败' && table==='Base_Report')throw Error('原版本暂不可读')
+      if(mode==='并发新增' && rows.length===2)rows.push({...rows[1]!,rowid:'V3'})
+    }
+    try{
+      await f.click('确定')
+      await flushPromises()
+      expect(f.http.saves).toHaveLength(2)
+      if(mode==='并发新增'){
+        expect(f.report.rows).toHaveLength(3)
+        expect(f.wrapper.text()).not.toContain('回读失败')
+        expect(document.body.textContent).not.toContain('重读原绑定')
+        return
+      }
+      expect(document.body.textContent).toContain('绑定模型已确认')
+      expect(document.body.textContent).toContain('重读原绑定')
+      expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(1)
+      await f.click('重读原绑定')
+      expect(document.body.textContent).toContain('重读原绑定')
+      delete f.http.beforeDefinitionRead
+      f.http.records['Base_ReportInfo']![0]!['modid']='APP'
+      f.http.records['Base_Report']![1]!['RptID']='R1'
+      if(mode==='应用切换'){
+        f.info.updateEditingValue('R1','RptDesc','保留草稿')
+        await f.click('重读原绑定')
+        expect(f.info.getEditingPatch('R1')).toMatchObject({RptDesc:'保留草稿'})
+        expect(document.body.textContent).toContain('待处理修改')
+        f.info.discardPendingChanges(['R1'])
+      }
+      if(mode==='读失败'){
+        const deferred=vi.spyOn(f.report,'requestRefresh').mockResolvedValueOnce({success:true,refreshStatus:'deferred'})
+        try{
+          await f.click('重读原绑定')
+          expect(document.body.textContent).toContain('模型绑定回读已延期')
+        }finally{deferred.mockRestore()}
+      }
+      await f.click('重读原绑定')
+      await vi.waitFor(()=>expect(document.body.textContent).not.toContain('重读原绑定'))
+      expect(f.wrapper.text()).not.toContain('绑定模型已确认')
+      expect(infoRow(f)['version_dataid']).toBe('D2')
+      expect(f.report.rows.find(row=>row['rowid']==='V1')?.['DataFormID']).toBe('D2')
+      expect(f.http.saves).toHaveLength(2)
+    }finally{delete f.http.beforeDefinitionRead}
+  })
+
   it.each(['重复启用','版本键重复','候选键重复','版本范围不全','头草稿','版本草稿'])('选择后%s不派发也不丢草稿', async mode => {
     const {f, picker} = await selectModel()
     const other = f.report.rows.find(row => row['rowid'] === 'V2')!

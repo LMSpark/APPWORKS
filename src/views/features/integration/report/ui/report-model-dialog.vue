@@ -8,22 +8,23 @@
     @update:model-value="close">
     <DisplayAlert v-if="message" alert-type="error" :closable="false" :title="message" />
     <DisplayAlert v-if="selectedName" alert-type="success" :closable="false" :title="`已选择：${selectedName}`" />
+    <RendererButton v-if="pending" label="重读原绑定" :disabled="busy" @click="retryReadback" />
     <SparkComponentRenderer v-if="ready" :config="tableRule" />
-    <template #footer>
+    <template v-if="!pending" #footer>
       <SparkComponentRenderer :config="footerConfig" />
     </template>
   </RendererDialog>
 </template>
 
 <script setup lang="ts">
-import {computed, onMounted, ref} from 'vue'
+import {computed, onMounted, ref, shallowRef} from 'vue'
 import {getSparkNodeChildren, nodeId, type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 import {activeVersion, reference, textOf} from './report-format'
-import {commitReportChangesAndRead, reportPendingReason, stageReportUpdate} from './report-save'
-const {PAGE_RUNTIME, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
+import {commitReportChangesAndRead, reportPendingReason, reportSaveReadback, stageReportUpdate} from './report-save'
+const {PAGE_RUNTIME, RendererButton, RendererDialog, SparkComponentRenderer, DisplayAlert, useSparkComponent} = Components
 const props = defineProps<{infoKey: string; reportKey: string; tableRule: SparkNode; footerRule: SparkNode | undefined; infoId: string | number}>()
-const emit = defineEmits<{close: [result?: {modelReadbackError: string | undefined}]}>()
+const emit = defineEmits<{readbackIssue: [detail: string]; close: [result?: {modelReadbackError: string | undefined}]}>()
 const {sparkConsume} = useSparkComponent({type: 'report-model-dialog'})
 const busy = ref(false), ready = ref(false), message = ref(''), selectedId = ref(''), selectedName = ref('')
 
@@ -31,6 +32,16 @@ const binding = props.tableRule.props?.['dataViewKey']
 const pickerKey = typeof binding === 'string' ? binding : ''
 if (!pickerKey) throw new Error('模型候选列表缺少正式视图绑定')
 
+/** 已确认提交只保留原次读取范围，不持有候选行、名称或可重复提交的动作。 */
+type BindingTarget = Readonly<{
+  info: DataView
+  report: DataView
+  application: string
+  key: string | number
+  model: string
+  keys: ReadonlySet<string>
+}>
+const pending = shallowRef<BindingTarget>()
 let originalVersion: ReturnType<typeof captureBinding> | undefined
 let assertSelection: (() => void) | undefined
 
@@ -52,13 +63,16 @@ function captureBinding() {
   const info = view(props.infoKey), report = view(props.reportKey)
   const head = info.rows.find(row => info.getPkKey(row) === props.infoId)
   if (!head) throw Error('该报表缺少当前正式记录')
-  const assertHead = info.captureReadRow(head, [...info.effectivePkFields, 'version_id', 'version_dataid'])
+  const assertHead = info.captureReadRow(head, [...info.effectivePkFields, 'modid', 'version_id', 'version_dataid'])
+  const application = reference(head['modid'])
+  if (!application) throw Error('报表缺少正式应用归属')
   const id = reference(head['version_id'])
   const version = id && report.rows.find(row => String(report.getPkKey(row)) === id)
   if (!version) throw Error('该报表的启用版本不存在，请先在历史版本中启动一个版本')
   const assertVersion = report.captureReadRow(version, [...report.effectivePkFields, 'RptID', 'State', 'DataFormID'])
   const key = report.getPkKey(version)
   if (key === undefined) throw Error('启用版本缺少原生身份')
+  const keys = new Set<string>()
   const assertCurrent = () => {
     assertHead()
     assertVersion()
@@ -67,18 +81,27 @@ function captureBinding() {
       || info.rows.filter(row => info.getPkKey(row) === props.infoId).length !== 1) throw Error('原报表已变化')
     if (report.queryConfig.allPages !== true || report.queryConfig.maxRows !== undefined || report.countReported !== true
       || report.nextPageAvailable === true || report.total !== report.rows.length) throw Error('报表版本未完整读取')
+    const currentKeys = new Set<string>()
     const active = report.rows.filter(row => {
       report.captureReadRow(row, [...report.effectivePkFields, 'RptID'])()
       if (reference(row['RptID']) !== String(props.infoId)) return false
+      const rowKey = reference(report.getPkKey(row))
+      if (!rowKey || currentKeys.has(rowKey)) throw Error('报表版本键缺失或重复')
+      currentKeys.add(rowKey)
       report.captureReadRow(row, ['State'])()
       return activeVersion(row['State'])
     })
+    if (keys.size === 0) {
+      for (const rowKey of currentKeys) keys.add(rowKey)
+    } else if (keys.size !== currentKeys.size || [...keys].some(item => !currentKeys.has(item))) {
+      throw Error('原报表版本范围已变化')
+    }
     if (active.length !== 1 || active[0] !== version || report.rows.filter(row => String(report.getPkKey(row)) === id).length !== 1) {
       throw Error('该版本不是当前报表的唯一启用版本')
     }
   }
   assertCurrent()
-  return {head, version, key, assertCurrent}
+  return {head, version, key, application, keys, assertCurrent}
 }
 onMounted(async () => {
   busy.value = true
@@ -117,8 +140,39 @@ function choose(row: DataRow): void {
     selectedName.value = nameReadable ? textOf(row, 'Name') : ''
   } catch (cause) { message.value = failure(cause) }
 }
+function showReadbackIssue(detail: string): void {
+  message.value = `绑定模型已确认，${detail}`
+  emit('readbackIssue', detail)
+}
+function verifyReadback(target: BindingTarget, issue?: string): void {
+  if (issue) return showReadbackIssue(issue)
+  try {
+    if (view(props.infoKey) !== target.info || view(props.reportKey) !== target.report) throw Error('原报表视图已替换')
+    const current = captureBinding()
+    if (current.key !== target.key || current.application !== target.application
+      || [...target.keys].some(key => !current.keys.has(key))
+      || reference(current.head['version_dataid']) !== target.model || reference(current.version['DataFormID']) !== target.model) {
+      return showReadbackIssue('回读与原目标不一致，请核对应用、版本及模型，勿重复提交')
+    }
+    pending.value = undefined
+    emit('close', {modelReadbackError: undefined})
+  } catch (cause) {showReadbackIssue(`模型绑定回读失败，请核对原记录，勿重复提交。${failure(cause)}`)}
+}
+async function retryReadback(): Promise<void> {
+  const target = pending.value
+  if (!target || busy.value) return
+  busy.value = true
+  try {
+    if (view(props.infoKey) !== target.info || view(props.reportKey) !== target.report) throw Error('原报表视图已替换')
+    const views = [target.info, target.report]
+    const reason = reportPendingReason(views)
+    if (reason) throw Error(reason)
+    verifyReadback(target, await reportSaveReadback(views, '模型绑定'))
+  } catch (cause) {showReadbackIssue(failure(cause))}
+  finally {busy.value = false}
+}
 async function submit(): Promise<void> {
-  if (busy.value || !selectedId.value || !originalVersion || !assertSelection) return
+  if (busy.value || pending.value || !selectedId.value || !originalVersion || !assertSelection) return
   busy.value = true; message.value = ''
   const info = view(props.infoKey), report = view(props.reportKey)
   let versionId: string | number | undefined
@@ -141,19 +195,17 @@ async function submit(): Promise<void> {
       return
     }
     dispatched = true
-    let modelReadbackError = await commitReportChangesAndRead({label: '绑定模型', kind: 'update', targets: [
+    const target = {info, report, key, application:originalVersion.application, keys:originalVersion.keys, model:selectedId.value}
+    const modelReadbackError = await commitReportChangesAndRead({label: '绑定模型', kind: 'update', targets: [
       {view: info, ids: headChanged ? [props.infoId] : []}, {view: report, ids: versionChanged ? [versionId] : []},
     ]}, {views: [info, report], scope: '模型绑定'})
-    if (!modelReadbackError) {
-      try {
-        const current = captureBinding()
-        if (current.key !== key || reference(current.head['version_dataid']) !== selectedId.value
-          || reference(current.version['DataFormID']) !== selectedId.value) {
-          modelReadbackError = '回读与原目标不一致，请核对启用版本及模型，勿重复提交'
-        }
-      } catch (cause) {modelReadbackError = `模型绑定回读失败，请核对原记录，勿重复提交。${failure(cause)}`}
-    }
-    emit('close', {modelReadbackError})
+    pending.value = target
+    ready.value = false
+    originalVersion = undefined
+    assertSelection = undefined
+    selectedName.value = ''
+    selectedId.value = ''
+    verifyReadback(target, modelReadbackError)
   } catch (cause) {
     message.value = failure(cause)
     if (!dispatched && versionId !== undefined) {
@@ -171,6 +223,6 @@ function invoke(command: string, row?: DataRow): void | Promise<void> {
 }
 defineExpose({invoke})
 function close(): void {
-  if (!busy.value) emit('close')
+  if (!busy.value) emit('close', pending.value ? {modelReadbackError:'原绑定仍待核对，勿重复提交'} : undefined)
 }
 </script>

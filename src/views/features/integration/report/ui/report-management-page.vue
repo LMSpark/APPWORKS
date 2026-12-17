@@ -152,6 +152,9 @@ function captureDialog(page: PageRuntime, kind: Dialog['kind']) {
       if (!isCurrent() || controls?.owner !== opened) return undefined
       return controls.target.invoke(action, isDataRow(row) ? row : undefined)
     },
+    onReadbackIssue: (detail: string) => {
+      if (isCurrent() && kind === 'model') message.value = `绑定模型已确认，${detail}`
+    },
     onClose: (reason?: DialogCloseResult) => {
       if (isCurrent()) return closeDialog(reason)
       return undefined
@@ -224,7 +227,7 @@ async function closeDialog(reason?: DialogCloseResult): Promise<void> {
   dialog.value = undefined
   controls = undefined
   if (typeof reason === 'object') {
-    if (reason.modelReadbackError) message.value = `绑定模型已确认；${reason.modelReadbackError}`
+    message.value = reason.modelReadbackError ? `绑定模型已确认，${reason.modelReadbackError}` : ''
     return
   }
   await guarded(async () => {

@@ -1,6 +1,6 @@
 import {shallowMount, mount, flushPromises} from '@vue/test-utils'
 import {defineComponent, h} from 'vue'
-import {Spark, SPARK_REGISTRY_KEY, type ComponentRegistry} from '@spark-appworks/spark-component'
+import {Spark, registerAllRenderers, SPARK_REGISTRY_KEY, type ComponentRegistry} from '@spark-appworks/spark-component'
 import DevPreviewTab from '@/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue'
 import {usePageDesign} from '@/views/features/application/application-function-management/ui/page-design/use-page-design'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -21,9 +21,9 @@ vi.mock('@/platform-adapters/project/project-gateways', async () => ({
 vi.mock('@/platform-adapters/page-delivery/file-transport', async importOriginal => ({ ...await importOriginal<typeof import('@/platform-adapters/page-delivery/file-transport')>(),
   createPageToolFilesIo: (await import('./use-dev-state-page-data-history.fixtures')).createLowcodePageFilesMock().createPageToolFilesIo,
 }))
-
 import {createDevStateWithConfigPages, ensureDevStateActivePageLoaded, isolateAppProjectWorkspaceForTest} from './dev-state-test-fixture'
 import {scenario, configurePagedataAssembly, configurePublicationSources, httpGet, httpPut, readModels, previewLoad, previewCalls, savedVersions, scenarioVersions, scenarioCreateCalls, loseScenarioReceipt, designVersions, designWorking, readPlan, assemblePlan, planModelBindings, beforePublicationSnapshot, beforePublicationVersionRead, fixtureText, sceneNode, selectPreviewNode} from './use-dev-state-page-data-history.fixtures'
+registerAllRenderers()
 describe('tool and shared scenario editing owners',()=>{
  beforeEach(()=>{isolateAppProjectWorkspaceForTest();localStorage.clear();sessionStorage.clear();httpGet.mockReset();httpPut.mockReset();httpGet.mockResolvedValue({content:''});readModels.mockReset();previewLoad.mockReset();vi.spyOn(LowcodeDictionary,'loadEditor').mockImplementation(async()=>({dataSet:DataSet.fromJson({scenarioId:LowcodeDictionary.editorScenarioId,tables:{_Base_DictType:{modelBinding:{modelId:`${LowcodeDictionary.editorScenarioId}dictionary`,modelName:'_Base_DictType'},columns:[{name:'rowid',type:'string',isPrimaryKey:true},{name:'Name',type:'string'}],views:{default:{}}}}})}))})
  afterEach(()=>{vi.useRealTimers();previewCalls.clear();savedVersions.clear();scenarioVersions.clear();scenarioCreateCalls.length=0;loseScenarioReceipt.clear();designVersions.clear();designWorking.clear()})
@@ -951,7 +951,7 @@ describe('tool and shared scenario editing owners',()=>{
   it.each(sourceKinds.flatMap(kind => ['body','actions'].map(zone => ({kind, zone}))))
    ('rejects a missing inherited $zone row field before writing with $kind', async ({kind,zone}) => {
     configurePublicationSources(kind)
-    const children = [{id:'name',type:'r-input',props:{dataField:'missing'}}]
+    const children = [{id:'name',type:'r-text',props:{dataField:'missing'}}]
     const props = {dataViewKey:'extra@Orders@default'}
     const binding = zone === 'body' ? {props,children} : {props:{...props,actions:{children}}}
     await rejectBinding(JSON.stringify([{id:'table',type:'r-table',...binding}]), '找不到视图输出字段 missing')

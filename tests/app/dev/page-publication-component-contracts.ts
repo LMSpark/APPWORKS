@@ -248,6 +248,7 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
   it.each(['1', '2'])('checks a fieldless filter against required version %s before publication', async version => {
     configurePublicationSources('Dataset Plan')
     const registry = Spark.createRegistry()
+    registry.register('r-table', {})
     registry.register('r-filter', {}, {componentVersion: '1'})
     const filter = {requiredComponentVersion: version, autoQuery: false}
     const rule = JSON.stringify([{type: 'r-table', props: {filter}}])
@@ -265,4 +266,37 @@ export function registerPublicationComponentCases(openPublication: OpenPublicati
       }
     } finally {wrapper.unmount()}
   })
+  registerStandardPublicationCases(openPublication)
+}
+
+function registerStandardPublicationCases(openPublication: OpenPublication) {
+  it.each(['pagedata','Dataset Plan'].flatMap(kind=>
+    ['missing','removed','available','absent-host','unknown'].map(mode=>({kind,mode}))))(
+    'checks unpinned standard components against the publishing host ($kind, $mode)',async ({kind,mode})=>{
+      configurePublicationSources(kind)
+      const registry=Spark.createRegistry()
+      registry.register('r-table',{})
+      if(mode!=='missing')registry.register('r-filter',{})
+      const rule=JSON.stringify(mode==='unknown'?[{type:'r-input'}]:[{type:'r-table',props:{filter:{autoQuery:false}}}])
+      const {page,state,save,wrapper}=await openPublication(rule,'',mode==='absent-host'?null:registry)
+      if(mode==='removed')beforePublicationVersionRead.mockImplementation(async name=>{
+        if(name==='rule.json')registry.unregister('r-filter')
+      })
+      try {
+        page.actions.value.saveDelivery()
+        const status=()=>state.statusMessages.value.map(message=>message.text).join(' ')
+        await vi.waitFor(()=>expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+        if(mode==='available'){
+          expect(status()).toContain('发布指针已一次切换并读回')
+          expect(save).toHaveBeenCalledOnce()
+          return
+        }
+        const missing=mode==='unknown'?'r-input':mode==='absent-host'?'r-table':'r-filter'
+        expect(status()).toContain(`未登记的标准组件 ${missing}`)
+        expect(savedVersions.has('orders-page-node')).toBe(false)
+        expect(save).not.toHaveBeenCalled()
+        if(mode==='removed')expect(designVersions.size).toBeGreaterThan(0)
+        else expect([designVersions.size,scenarioVersions.size,designWorking.size]).toEqual([0,0,0])
+      } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+    })
 }

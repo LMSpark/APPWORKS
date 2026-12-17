@@ -556,7 +556,7 @@ export function usePageDesign(state: DevState) {
       const captureModelBindings = useDatasetPublication && callDefinition.scenarioIds.length > 0
         && !originalModelBindings && Object.keys(intent.snapshots).length === 0
       const planWorkingSources = new Map<string, Readonly<{fileView: DataView; content: string | null}>>()
-      const assertComponentVersions = captureComponentVersionCheck(tool.rule.children, componentRegistry)
+      const assertComponentVersions = captureComponentVersionCheck(tool.rule.children, componentRegistry, 'standard')
       const assertNewPublicationReady = () => {
         review.assertCurrent()
         assertComponentVersions()

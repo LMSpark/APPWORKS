@@ -60,3 +60,36 @@ describe('Excel model native reference preflight',()=>{
   }finally{f.runtime.dispose()}
  })
 })
+
+describe('execution order and current source mapping',()=>{
+ it.each([{name:'renamed'},{index:''},{isReadOnly:1}])('rejects reordering after the original mapping changes to %o and allows retry after repair',async patch=>{
+  const f=await fixture()
+  try{
+   const mapping=f.http.records['Base_ImportData_Field']![0]!
+   f.http.records['Base_Import_Transform_Rule']![1]!['source_field']='source'
+   await f.rules.refresh()
+   f.rules.updateEditingValue('C','sort_order',30)
+   Object.assign(mapping,patch)
+   const save=()=>f.ds.saveChanges({views:[{tableName:f.rules.tableName,viewId:f.rules.viewId,ids:['C']}]})
+   await expect(save()).rejects.toThrow(/source/)
+   expect(f.http.saves).toEqual([])
+   expect(f.rules.getEditingRow('C')?.['sort_order']).toBe(30)
+   Object.assign(mapping,{name:'source',index:'A',isReadOnly:0})
+   expect((await save()).success).toBe(true)
+   expect(f.http.saves).toHaveLength(1)
+   expect(f.http.saves[0]!.changed).toEqual([{id:'C',sort_order:30}])
+  }finally{f.runtime.dispose()}
+ })
+ it('allows moving a consumer after its producer despite an unrelated broken rule',async()=>{
+  const f=await fixture()
+  try{
+   const rules=f.http.records['Base_Import_Transform_Rule']!
+   rules[1]!['sort_order']=5
+   rules.push(rule('legacy','TRIM','missing','old',40))
+   await f.rules.refresh()
+   f.rules.updateEditingValue('C','sort_order',20)
+   expect((await f.ds.saveChanges({views:[{tableName:f.rules.tableName,viewId:f.rules.viewId,ids:['C']}]})).success).toBe(true)
+   expect(f.http.saves).toHaveLength(1)
+  }finally{f.runtime.dispose()}
+ })
+})

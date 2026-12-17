@@ -59,7 +59,7 @@ export function createExcelTransformReferences(owner:ExcelTransformReferenceOwne
      if(change.kind==='delete')after.splice(index,1)
      else {
       const updated={...row,...change.values};after[index]=updated
-      if(change.changedFields.some(field=>['rule_type','source_field','target_field','condition_json','config_json'].includes(field))||change.changedFields.includes('enabled')&&(updated['enabled']===null||updated['enabled']===1))changed.add(updated)
+      if(change.changedFields.some(field=>['rule_type','source_field','target_field','condition_json','config_json','sort_order'].includes(field))||change.changedFields.includes('enabled')&&(updated['enabled']===null||updated['enabled']===1))changed.add(updated)
      }
     }
    }

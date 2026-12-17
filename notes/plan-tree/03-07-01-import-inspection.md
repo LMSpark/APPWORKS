@@ -25,6 +25,10 @@
 
 ## 验收标准
 
+第 929 批（03-07-01-01）。[调整执行顺序](../../src/platform-adapters/resources/semi-structured/excel-import/transform/references.ts#L62)时，按新顺序核对本条启用规则的输入和受影响下游。[字段改名、撤列或转只读](../../tests/runtime/page/semi-structured/excel-import/transform/references.test.ts#L64)均不派发，保留调序草稿。映射恢复后仅提交原键和顺序。允许把消费者移回生产者之后，无关历史断链不妨碍修复。
+
+03-07-01-02 仍受正式合同阻塞。[按工作表导入](../../backend-api-contracts/endpoints.ts#L1184)和[按编码导入](../../backend-api-contracts/endpoints.ts#L1209)已登记文件和参数，两者响应内容类型均为 unknown。需导入服务方明确批准版本、原批次与来源行、逐目标许可、未处理与拒绝原因、实际输出键、结果未知时原批次查询合同。恢复后用混合结果批次验证，接收人按输出键独立重开，未知不重发。
+
 第 928 批（03-07-01-01，版式引用和位置）。版式声明 configId 时，[主表](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L65)和[直接明细](../../src/platform-adapters/resources/semi-structured/excel-import/layout/references.ts#L85)分别核对原配置键，未声明仍按唯一物理来源及父子关系核验。[固定格](../../src/platform-adapters/resources/semi-structured/excel-import/layout/definition.ts#L84)不能占用可能的明细行或随明细移动的表尾。核验[同来源换键和扩展保留](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L79)、[第二行导致冲突时保留草稿](../../tests/runtime/page/semi-structured/excel-import/layout/references.test.ts#L112)、[相邻位置和动态同列](../../tests/runtime/page/semi-structured/excel-import/layout/definition.test.ts#L39)。实际工作簿一行、两行的输出仍待正式验证。
 
 第 927 批（03-07-01-01，模板原件核验）。[场景声明](../../config/pages/semi-structured/excel-import-catalog/pagedata.json#L22)经[应用装配](../../src/platform-adapters/data-space/runtime.ts#L226)绑定[只读核验](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts#L182)，按原上传命令键、回执定位和所选文件逐字节核对。[同路径同长度换件](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L175)覆盖写回前后、重试与保留。[核验失败](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L200)保留已写路径，重读不重写，操作结束后旧快照失效。[缺少核验视图](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L225)不上传。正式发布与执行间的换版仍需服务端不可变版本及条件提交。

@@ -574,7 +574,7 @@ describe('formal topic catalog pages', () => {
       expect(state.http.saves[0]?.changed).toEqual([expect.objectContaining({rowid:'W1',dbName:'physical_db',tblName:'Orders',tblid:'T1',filter:''})])
     }else{await click('取消定义修改');expect(targetName()).toBe('OldTable');expect(state.http.saves).toEqual([])}
   })
-  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','status-selection','status-version','status-original','status-trigger','status-label','status-duplicate','status-replaced','status-hidden','version-only'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
+  it.each(['confirmed','lost-receipt','invalid-name','scope-changed','catalog-refresh-failed','catalog-cancel','catalog-mutated','catalog-exit','sequential','status-selection','status-version','status-original','status-trigger','status-label','status-duplicate','status-replaced','status-hidden','version-only'])('edits and cancels an existing definition with %s without touching other definitions',async outcome=>{
     state.http.records['Base_WorkflowDefinition']![0]!['version']='1'
     state.http.records['Base_WorkflowDefinition']![0]!['status']=2
     state.http.records['workflowStatus']=[{rowid:'STATUS1',val:1,txt:'已启用',ordIdx:1},{rowid:'STATUS2',val:2,txt:'停用',ordIdx:2}]
@@ -629,12 +629,57 @@ describe('formal topic catalog pages', () => {
     }
     if(outcome==='lost-receipt')state.http.failAfterWrite=true
     if(outcome==='scope-changed')state.appId='OTHER_APP'
-    if(outcome==='catalog-refresh-failed')state.http.beforeSave=async()=>{vi.spyOn(state.runtime,'executeQuery').mockRejectedValueOnce(Error('目录读取失败'))}
+    if(outcome.startsWith('catalog-'))state.http.beforeSave=async()=>{delete state.http.beforeSave;vi.spyOn(state.runtime,'executeQuery').mockRejectedValueOnce(Error('目录读取失败'))}
+    const capture=vi.spyOn(LowcodeWorkflowDefinition,'prepareLifecycle')
     await click('保存定义')
+    const originalView=capture.mock.calls[0]?.[0]
+    capture.mockRestore()
     if(outcome==='status-selection')expect(wrapper.text()).not.toContain('定义保存前核对失败')
     if(outcome==='scope-changed'){expect(state.http.saves).toEqual([]);return}
     if(outcome==='invalid-name'){
       expect(state.http.saves).toEqual([]);await click('取消定义修改');expect(field().get('input').element.value).toBe('入库流程');return
+    }
+    if(outcome==='catalog-exit'){
+      expect(wrapper.getComponent(RendererDialog).props('closeDisabled')).toBe(true)
+      await router.push('/other');expect(router.currentRoute.value.path).toBe(path)
+      await click('结束核对并关闭')
+      expect(wrapper.text()).toContain('定义已保存，目录尚未核实')
+      expect(state.http.saves).toHaveLength(1)
+      await router.push('/other');expect(router.currentRoute.value.path).toBe('/other')
+      return
+    }
+    if(outcome==='catalog-mutated'){
+      const row=originalView?.rows[0]
+      if(!row)throw Error('缺少原定义')
+      const remote=state.http.records['Base_WorkflowDefinition']![0]!
+      row['version']='3';remote['version']='3'
+      await click('重读定义目录')
+      expect(wrapper.text()).toContain('定义保存已确认，目录刷新失败')
+      row['version']='1';remote['version']='1'
+      await click('重读定义目录')
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+    }
+    if(outcome==='catalog-cancel'){
+      await field().get('input').setValue('后续暂存');await flushPromises()
+      const finish=wrapper.findAllComponents(RendererButton).find(button=>button.props('label')==='结束核对并关闭')!
+      expect(finish.props('disabled')).toBe(true)
+      finish.vm.$emit('click');await flushPromises()
+      expect(field().get('input').element.value).toBe('后续暂存')
+      await click('取消定义修改')
+      expect(field().get('input').element.value).toBe('正式修改')
+      await click('重读定义目录')
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+    }
+    if(outcome==='sequential'||outcome==='catalog-cancel'){
+      expect(state.http.saves).toHaveLength(1)
+      const version=wrapper.getComponent(RendererForm).findAllComponents(FieldText).find(item=>item.props('field')==='version')!
+      await version.get('input').setValue('2');await flushPromises()
+      await click('保存定义')
+      expect(state.http.saves,wrapper.text()).toHaveLength(2)
+      expect(state.http.saves[1]?.changed).toEqual([expect.objectContaining({rowid:'W1',version:'2'})])
+      expect(wrapper.text()).not.toContain('定义保存已确认，目录刷新失败')
+      expect(wrapper.getComponent(RendererDialog).props('closeDisabled')).toBe(false)
+      return
     }
     if(outcome==='catalog-refresh-failed'){
       expect(wrapper.text()).toContain('定义保存已确认，目录刷新失败')

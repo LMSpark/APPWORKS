@@ -32,7 +32,7 @@
       <template #footer>
         <SparkComponent.RendererButton :label="definitionUnconfirmed ? '核验定义保存结果' : pendingCatalogRead?.view===editor() && pendingCatalogRead?.id===editTarget ? '重读定义目录' : '保存定义'" :disabled="editBusy || !editReady" @click="saveDefinition" />
         <SparkComponent.RendererButton label="取消定义修改" :disabled="definitionLocked" @click="cancelDefinition" />
-        <SparkComponent.RendererButton label="关闭定义" :disabled="definitionPending" @click="closeDefinition(false)" />
+        <SparkComponent.RendererButton :label="pendingCatalogRead ? '结束核对并关闭' : '关闭定义'" :disabled="definitionEditing" @click="finishDefinition" />
       </template>
     </SparkComponent.RendererDialog>
     <SparkComponent.RendererDialog v-if="designTarget" :model-value="true" title="数据工作流设计" :data-view-key="catalogKey"
@@ -79,7 +79,9 @@ const cronRequest = shallowRef<AbortController>()
 const editor=()=>session.runtime?.resolveView(editKey.value)
 const definitionUnconfirmed=computed(()=>{revision.value;return editor()?.hasUnconfirmedSave===true})
 const definitionLocked=computed(()=>editBusy.value||definitionUnconfirmed.value)
-const definitionPending=computed(()=>{revision.value;const target=editor();return conditionEditing.value||editBusy.value||!!target&&(target.hasUnconfirmedSave||target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges())})
+const definitionEditing=computed(()=>{revision.value;const target=editor();return conditionEditing.value||editBusy.value||!!target&&(target.hasUnconfirmedSave||target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges())})
+const pendingCatalogRead=shallowRef<Readonly<{view:DataView;id:string;verify:((catalog:DataView)=>void)|undefined}>>()
+const definitionPending=computed(()=>definitionEditing.value||!!pendingCatalogRead.value)
 const canAssistCron = computed(() => {
   revision.value
   const target = editor()
@@ -178,8 +180,15 @@ async function assistCron(): Promise<void> {
   }
 }
 function closeDefinition(open:boolean):void{if(!open&&!definitionPending.value){cancelCronRequest();pendingCatalogRead.value=undefined;triggerOpen.value=false;editTarget.value='';editReady.value=false}}
-function cancelDefinition():void{if(definitionLocked.value)return;cancelCronRequest();try{editor()?.discardPendingChanges([editTarget.value]);error.value='';revision.value++}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}
-const pendingCatalogRead=shallowRef<Readonly<{view:DataView;id:string;confirmed:DataRow|undefined}>>()
+function cancelDefinition():void{if(definitionLocked.value)return;cancelCronRequest();try{editor()?.discardPendingChanges([editTarget.value]);error.value=pendingCatalogRead.value?'定义已保存，目录尚未核实。请重读定义目录。':'';revision.value++}catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}}
+function finishDefinition():void{
+ if(definitionEditing.value)return
+ if(pendingCatalogRead.value){
+  pendingCatalogRead.value=undefined
+  error.value='定义已保存，目录尚未核实。请刷新目录并按原定义与版本核对。'
+ }
+ closeDefinition(false)
+}
 async function saveDefinition():Promise<void>{
  if(conditionEditing.value){error.value='请先应用或取消触发条件编辑';return}
  const target=editor(),ds=session.runtime?.getDataSet(scenarioId.value),catalog=view.value,id=editTarget.value,own=generation
@@ -190,6 +199,7 @@ async function saveDefinition():Promise<void>{
  let saved=false
  try{
   const rereading=pendingCatalogRead.value?.view===target&&pendingCatalogRead.value.id===id
+  if(pendingCatalogRead.value&&!rereading)throw Error('待核对的定义与当前目标不一致')
   if(!rereading){
    if(!target.hasUnconfirmedSave&&!target.hasEditingChanges(id)&&!target.dirtyTracking.hasPendingChanges(id))
     throw Error('本次未提交定义变更')
@@ -202,15 +212,17 @@ async function saveDefinition():Promise<void>{
    }
    if(await settleWorkflowSave(target,id)==='not-submitted')throw Error('本次未提交定义变更')
    if(!active||own!==generation||target!==editor()||id!==editTarget.value)return
-   pendingCatalogRead.value={view:target,id,confirmed:target.rows[0]}
+   saved=true
+   pendingCatalogRead.value={view:target,id,verify:undefined}
+   pendingCatalogRead.value={view:target,id,verify:LowcodeWorkflowDefinition.captureCatalogReadback(target,id)}
   }
   saved=true
-  const confirmed=pendingCatalogRead.value?.confirmed
-  if(!catalog||!confirmed)throw Error('缺少工作流目录或原定义')
+  const verify=pendingCatalogRead.value?.verify
+  if(!catalog||!verify)throw Error('缺少工作流目录或原定义')
   const readback=await catalog.requestRefresh({defer:false})
   if(!active||own!==generation||target!==editor()||id!==editTarget.value||catalog!==view.value)return
   if(!readback.success||readback.refreshStatus!=='read')throw Error(readback.message??'目录未完成本次读取')
-  LowcodeWorkflowDefinition.assertCatalogReadback(catalog,target,confirmed)
+  verify(catalog)
   if(pendingCatalogRead.value?.view===target&&pendingCatalogRead.value.id===id)pendingCatalogRead.value=undefined
  }
  catch(cause){if(active&&own===generation)error.value=(saved?'定义保存已确认，目录刷新失败：':'')+(cause instanceof Error?cause.message:String(cause))}

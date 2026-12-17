@@ -11,7 +11,7 @@ export class LowcodeWorkflowDefinition {
   static readonly catalogMetaName = 'Base_WorkflowDefinition'
 
   /** 按已确认的原定义核本次目录投影。后续编辑覆盖不参与回读，也不证明调度已采用该版本。 */
-  static assertCatalogReadback(catalog:DataView, editor:DataView, confirmed:DataRow): void {
+  private static assertCatalogReadback(catalog:DataView, editor:DataView, confirmed:DataRow): void {
     const id=editor.getPkKey(confirmed)
     if(typeof id!=='string'||!id.trim()||editor.queryContext['definitionId']!==id||catalog.dataTable!==editor.dataTable||catalog===editor)
       throw Error('工作流目录与原定义不属于同一目标')
@@ -19,7 +19,8 @@ export class LowcodeWorkflowDefinition {
     if(!current||matches.length!==1)throw Error('目录未返回唯一的原工作流定义')
     const fields=editor.queryConfig.fields
     if(!fields?.includes('rowid')||!fields.includes('version'))throw Error('缺少工作流定义键或版本字段')
-    if(editor.rows[0]!==confirmed||fields.some(field=>editor.fieldAccess(confirmed,field).read!=='visible'))
+    const original=editor.rows[0]
+    if(!original||editor.rows.length!==1||editor.getPkKey(original)!==id||fields.some(field=>editor.fieldAccess(original,field).read!=='visible'||Object.hasOwn(confirmed,field)!==Object.hasOwn(original,field)||!Object.is(confirmed[field],original[field])))
       throw Error('原定义已变化或字段不可读')
     catalog.captureReadRow(current,fields)()
     if(confirmed['version']===undefined||confirmed['version']===null||String(confirmed['version']).trim()==='')throw Error('原工作流版本缺失')
@@ -87,6 +88,25 @@ export class LowcodeWorkflowDefinition {
     view.captureReadRow(option,['rowid','txt'])()
     if(!String(option['rowid']??'').trim()||typeof option['txt']!=='string'||!option['txt'].trim())throw Error('状态选项缺少身份或名称')
     return option
+  }
+
+  /** 保存已确认时固定可见投影。只在当前编辑视图核对原次结果，不持有行凭据或后续草稿。 */
+  static captureCatalogReadback(editor:DataView,id:string):((catalog:DataView)=>void)|undefined{
+    const row=editor.rows[0],fields=editor.queryConfig.fields?.slice()
+    if(!row||editor.rows.length!==1||editor.getPkKey(row)!==id||editor.queryContext['definitionId']!==id||
+      !fields?.includes('rowid')||!fields.includes('version')||fields.some(key=>editor.fieldAccess(row,key).read!=='visible'))return undefined
+    const confirmed:DataRow={}
+    for(const key of fields){
+      if(!Object.hasOwn(row,key))continue
+      const value=row[key]
+      if(value!==null&&typeof value==='object')return undefined
+      confirmed[key]=value
+    }
+    return catalog=>{
+      const current=editor.queryConfig.fields
+      if(current?.length!==fields.length||fields.some(key=>!current.includes(key)))throw Error('原工作流定义字段已变化')
+      this.assertCatalogReadback(catalog,editor,confirmed)
+    }
   }
 
   static async loadCatalog(scenarioId: string): Promise<DataSet> {

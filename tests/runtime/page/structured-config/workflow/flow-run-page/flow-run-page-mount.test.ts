@@ -66,7 +66,7 @@ vi.mock('@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-rende
   return {default: defineComponent({name: 'FlowRunRouteRenderer', props: ['fallbackProps', 'registry', 'tabKey', 'route'], setup(props) {
     let release = () => { /* 尚未挂载 */ }
     onMounted(() => {
-      const mountForm = (receiver = {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}) => {
+      const mountForm = (receiver = exposedForm()) => {
         const registration = props['registry'].begin(props['tabKey'])
         release = registration.release
         registration.mount(receiver)
@@ -229,7 +229,7 @@ beforeEach(async () => {
   originalOptionsView = undefined
   originalDirectoryView = undefined
   emptyInstanceForms = false
-  formParams = 'rowid=BUS-9'
+  formParams = 'rowid=BUS-9'; requiredForm = ''
   historyFixtureDataSet = undefined
   config.global.stubs = {...baselineStubs}
   delete config.global.stubs['SparkPageRenderer']
@@ -398,11 +398,12 @@ describe('flow run page mount', () => {
   it.each(['handoff', 'mobile-handoff', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
-    'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
+    'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
     'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
     const outcome = mobile ? variant.slice('mobile-'.length) : variant
+    requiredForm = outcome.startsWith('pre-save-') ? outcome : ''
     if (outcome === 'identity-conflict') formParams = 'rowid=BUS-9&busRowid=BUS-OTHER'
     const ds = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: outcome === 'append-input' ? {AppendCandidates: workbenchScenario.tables.AppendCandidates} : {}})
     const view = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalOptions', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-options'}, columns: [{name: 'id', primary: true}, {name: 'payload', type: 'object'}]})
@@ -840,6 +841,21 @@ describe('flow run page mount', () => {
         expect(approval().text()).not.toContain('原办理步骤查询已变化')
         return
       }
+      if (requiredForm) {
+        await submit().trigger('click'); await flushPromises()
+        if (requiredForm === 'pre-save-ok') {
+          expect(dispatch).toHaveBeenCalledOnce()
+          expect(callbacks.succeeded).toHaveBeenCalledOnce()
+        } else {
+          expect(dispatch).not.toHaveBeenCalled()
+          expect(callbacks.succeeded).not.toHaveBeenCalled()
+          expect(approval().text()).toContain('表单保存')
+          expect(command.hasUnconfirmedSave).toBe(false)
+          expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+          expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        }
+        return
+      }
       callbacks.end.mockResolvedValueOnce(false)
       await submit().trigger('click'); await flushPromises()
       expect(dispatch).not.toHaveBeenCalled()
@@ -1130,3 +1146,13 @@ it.each(['success', 'failure'])('ignores a closed chart request returning late w
   expect(new DOMWrapper(document.body).text()).not.toContain('旧图失败')
   expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
 })
+
+let requiredForm = ''
+function exposedForm() {
+  const events = {flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}
+  if (!requiredForm) return {...events, flowSubmitEnd: callbacks.end}
+  if (requiredForm === 'pre-save-missing') return {...events, flowSaveRequired:true}
+  let checks = 0
+  return {...events, flowSaveRequired:true, flowSubmitEnd:async () =>
+    requiredForm === 'pre-save-unknown' ? undefined : () => requiredForm === 'pre-save-ok' || ++checks === 1}
+}

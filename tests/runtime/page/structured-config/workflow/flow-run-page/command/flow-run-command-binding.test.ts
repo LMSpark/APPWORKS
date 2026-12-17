@@ -1,4 +1,5 @@
 import {createFlowRunCandidatesBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/candidates-binding'
+import {submitFlowBusinessPage} from '@/views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit'
 import {handlingFixture} from './handling-waiting.fixture'
 import {readFileSync} from 'node:fs'
 import {expect, it, vi} from 'vitest'
@@ -11,7 +12,6 @@ import {createApprovalOptionsBindings} from '@/platform-adapters/resources/syste
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {ApiBackend} from '../../../../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixture'
-
 class Http extends ApiBackend {
   result: unknown = true
   options: Record<string, unknown> = {curNode:{rowid:'N2', AllowToCreator:true}, AllowToForceBack:true,
@@ -667,4 +667,23 @@ it.each(['read-error','incomplete','user-switch','changed-context','hidden'])('P
     expect(command.hasUnconfirmedSave).toBe(false)
     expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
   }finally{actor.userId='U1';probe.mockRestore();ds.destroy()}
+})
+it.each(['before','after'])('P17 rechecks the captured pre-save proof only before transport when it expires %s dispatch',async mode=>{
+  const {ds,http,command}=await fixture()
+  try{
+    let valid=true
+    const save=vi.fn(async()=>()=>valid)
+    if(mode==='before')http.interceptors.request.use({onRequest:async config=>{valid=false;return config}})
+    else http.afterDispatch=()=>{valid=false}
+    const result=submitFlowBusinessPage({
+      page:{flowSaveRequired:true,flowSubmitEnd:save},payload:{},assertCurrent:()=>{},isUnconfirmed:()=>command.hasUnconfirmedSave,
+      submit:assertReady=>submitApprovalCommand(ds,submission,assertReady),
+    })
+    if(mode==='before')await expect(result).rejects.toThrow(/表单保存/)
+    else await expect(result).resolves.toBe(true)
+    expect(save).toHaveBeenCalledOnce()
+    expect(http.calls).toHaveLength(mode==='before'?0:1)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  }finally{ds.destroy()}
 })

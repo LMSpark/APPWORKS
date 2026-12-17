@@ -369,9 +369,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const submitted = await submitFlowBusinessPage({page: activePage, payload: captured.payload,
         assertCurrent,
         isUnconfirmed: () => command.hasUnconfirmedSave,
-        submit: async () => {
+        submit: async assertReady => {
           assertCurrent()
-          await submitApprovalCommand(ds, captured.input, assertCurrent)
+          await submitApprovalCommand(ds, captured.input, assertReady)
           submission.confirmed = true
         },
       })

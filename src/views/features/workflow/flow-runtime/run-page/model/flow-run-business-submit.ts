@@ -4,16 +4,25 @@
  */
 import type {FlowRunBusinessPageExpose} from './flow-run-business-tab'
 
-export async function submitFlowBusinessPage({page, payload, submit, assertCurrent, isUnconfirmed}: Readonly<{page: FlowRunBusinessPageExpose | null; payload: unknown; submit: () => Promise<void>; assertCurrent: () => void; isUnconfirmed: () => boolean}>): Promise<boolean> {
+export async function submitFlowBusinessPage({page, payload, submit, assertCurrent, isUnconfirmed}: Readonly<{page: FlowRunBusinessPageExpose | null; payload: unknown; submit: (assertReady: () => void) => Promise<void>; assertCurrent: () => void; isUnconfirmed: () => boolean}>): Promise<boolean> {
   assertCurrent()
+  if (page?.flowSaveRequired && !page.flowSubmitEnd) throw Error('缺少必需的表单保存回调，审批未发送')
   const gate = await page?.flowSubmit?.()
   assertCurrent()
-  if (gate === false || (typeof gate === 'string' && gate.toLowerCase() === 'cancel')) return false
+  if (!canProceed(gate)) return false
   const end = await page?.flowSubmitEnd?.(structuredClone(payload))
   assertCurrent()
-  if (end === false || (typeof end === 'string' && end.toLowerCase() === 'cancel')) return false
+  if (typeof end !== 'function' && !canProceed(end)) return false
+  const assertReady = () => {
+    assertCurrent()
+    if (typeof end === 'function') {
+      if (end() !== true) throw Error('表单保存未确认或原对象已变化，审批未发送')
+      assertCurrent()
+    } else if (page?.flowSaveRequired) throw Error('缺少本次表单保存的核验依据，审批未发送')
+  }
+  assertReady()
   try {
-    await submit()
+    await submit(assertReady)
   } catch (cause) {
     if (isUnconfirmed()) throw cause
     assertCurrent()
@@ -35,4 +44,11 @@ export async function submitFlowBusinessPage({page, payload, submit, assertCurre
   }
   assertCurrent()
   return true
+}
+
+/** 可选钩子可以没有返回值。取消直接保留办理参数，其他未约定结果不能授权派发。 */
+function canProceed(value: unknown): boolean {
+  if (value === false || (typeof value === 'string' && value.trim().toLowerCase() === 'cancel')) return false
+  if (value === undefined || value === true) return true
+  throw Error('表单保存或校验结果无法确认，审批未发送')
 }

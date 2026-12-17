@@ -74,3 +74,19 @@ it('rechecks the original form after the failure callback settles', async () => 
     assertCurrent:() => {if (!current) throw Error('表单已切换')}, isUnconfirmed:() => false})
   await expect(result).rejects.toThrow('表单已切换')
 })
+
+it.each(['gate','end'])('P17 rejects ambiguous %s results and honors padded cancellations',async phase=>{
+  const submit=vi.fn(async()=>undefined)
+  const run=(result:string)=>submitFlowBusinessPage({page:phase==='gate'?{flowSubmit:()=>result}:{flowSubmitEnd:()=>result},
+    payload:{},submit,assertCurrent:()=>{},isUnconfirmed:()=>false})
+  expect(await run('  Cancel  ')).toBe(false)
+  await expect(run('unknown')).rejects.toThrow('表单')
+  expect(submit).not.toHaveBeenCalled()
+})
+it.each([true,undefined,'unknown',false,'cancel'])('P17 requires proof instead of a bare pre-save result %s',async result=>{
+  const submit=vi.fn(async()=>undefined)
+  const request=submitFlowBusinessPage({page:{flowSaveRequired:true,flowSubmitEnd:()=>result},payload:{},submit,assertCurrent:()=>{},isUnconfirmed:()=>false})
+  if(result===false||result==='cancel')await expect(request).resolves.toBe(false)
+  else await expect(request).rejects.toThrow('表单保存')
+  expect(submit).not.toHaveBeenCalled()
+})

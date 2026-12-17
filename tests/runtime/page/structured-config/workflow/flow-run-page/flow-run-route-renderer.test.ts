@@ -251,3 +251,14 @@ describe('P17 business form ownership', () => {
     expect(second.get('shared')).toBeNull()
   })
 })
+it('P17 retains the original pre-save requirement on the mounted receiver',()=>{
+  const registry=createFlowBusinessPageRegistry()
+  const receiver={flowSaveRequired:true,flowSubmitEnd:()=>()=>true}
+  registry.begin('F1').mount(receiver)
+  expect(registry.get('F1')?.flowSaveRequired).toBe(true)
+  receiver.flowSaveRequired=false
+  expect(()=>registry.get('F1')).toThrow('表单保存要求')
+  Reflect.set(receiver,'flowSaveRequired','false')
+  registry.begin('F1').mount(receiver)
+  expect(()=>registry.get('F1')).toThrow('表单保存要求')
+})

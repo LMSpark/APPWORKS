@@ -90,23 +90,28 @@ export function createFlowBusinessTabBuilder(getRegisteredRoutePaths: () => Read
 
 export type FlowRunBusinessPageExpose = Readonly<{
   flowSubmit?: () => boolean | void | string | Promise<boolean | void | string>
-  flowSubmitEnd?: (payload: unknown) => boolean | void | string | Promise<boolean | void | string>
+  /** 由挂载的表单声明。为真时，前置保存必须返回原次保存的同步核验函数。 */
+  flowSaveRequired?: boolean
+  flowSubmitEnd?: (payload: unknown) => FormPreparation | Promise<FormPreparation>
   flowSubmitFailed?: (payload: unknown) => void | Promise<void>
   flowSubmitSucceeded?: (payload: unknown) => void | Promise<void>
 }>
 
 /** 每次挂载独立登记。即使复用同一个 exposed 对象，旧办理也不能接收新一轮的回调。 */
 function registerBusinessPage(instance: FlowRunBusinessPageExpose) {
-  const {flowSubmit, flowSubmitEnd, flowSubmitFailed, flowSubmitSucceeded} = instance
+  const {flowSubmit, flowSubmitEnd, flowSubmitFailed, flowSubmitSucceeded, flowSaveRequired} = instance
   const invalid = [flowSubmit, flowSubmitEnd, flowSubmitFailed, flowSubmitSucceeded]
     .some(callback => callback !== undefined && typeof callback !== 'function')
   const page: FlowRunBusinessPageExpose = Object.freeze({
+    ...(flowSaveRequired !== undefined && {flowSaveRequired}),
     ...(typeof flowSubmit === 'function' && {flowSubmit: flowSubmit.bind(instance)}),
     ...(typeof flowSubmitEnd === 'function' && {flowSubmitEnd: flowSubmitEnd.bind(instance)}),
     ...(typeof flowSubmitFailed === 'function' && {flowSubmitFailed: flowSubmitFailed.bind(instance)}),
     ...(typeof flowSubmitSucceeded === 'function' && {flowSubmitSucceeded: flowSubmitSucceeded.bind(instance)}),
   })
   return () => {
+    if (flowSaveRequired !== instance.flowSaveRequired || (flowSaveRequired !== undefined && typeof flowSaveRequired !== 'boolean'))
+      throw Error('表单保存要求无效或已变化，请重新加载后办理')
     if (invalid || flowSubmit !== instance.flowSubmit || flowSubmitEnd !== instance.flowSubmitEnd ||
       flowSubmitFailed !== instance.flowSubmitFailed || flowSubmitSucceeded !== instance.flowSubmitSucceeded) {
       throw Error('业务表单回调无效或已变化，请重新加载后办理')
@@ -137,3 +142,6 @@ export function createFlowBusinessPageRegistry() {
     clear: () => instances.clear(),
   }
 }
+
+/** 只有表单能沿自己的 DataView 核原对象、已确认的变更及必要回读。核验只读且可重复，不能再次保存。 */
+type FormPreparation = boolean | void | string | (() => boolean)

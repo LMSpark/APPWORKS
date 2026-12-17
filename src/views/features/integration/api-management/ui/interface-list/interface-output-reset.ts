@@ -4,6 +4,7 @@
  * 边界：沿现有接口命令和原输出 DataView 暂存，保存与跨空间引用仍由原模型负责。
  * AI用途：处理重新设置输出时，先核当前接口的完整结果，再检查公共参数引用和本次可写范围。
  */
+import {currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import type {DataView} from '@spark-appworks/spark-data'
 import {apiAnd, apiEqual, readApiDefinitionRows} from '@/platform-adapters/resources/integration/api-management/queries'
 import {stageInterfaceOutputs} from '@/platform-adapters/resources/integration/api-management/model-rules'
@@ -13,6 +14,8 @@ import {invokeApi, outputFieldsOf, type InterfaceCallViews} from './interface-li
 type InterfaceOutputResetInput = InterfaceCallViews & Readonly<{
   /** 当前已读完整的原输出定义视图，与命令及接口视图属于同一运行空间。 */
   outputs: DataView
+  /** 复用仅接受仍有效的原命令回执。只有明确要求新样本时才执行接口。 */
+  sample: 'current' | 'new'
   /** 原宿主切换或释放时拒绝迟到的样本和引用。 */
   assertCurrent(): void
 }>
@@ -78,7 +81,8 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     if (outputs.refreshPending) throw Error('输出定义等待刷新，请重新读取')
     for (const item of originals.values()) item.assertRead()
   }
-  const receipt = await invokeApi({calls, interfaces})
+  const receipt = input.sample === 'new' ? await invokeApi({calls, interfaces}) : currentInterfaceReceipt(calls)
+  if (!receipt) throw Error('上次调用结果已失效，请核对输入，未再次调用接口')
   receipt.assertCurrent()
   const fields = outputFieldsOf(receipt.result)
   check()
@@ -87,13 +91,12 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     const type = types.get(name)
     return type !== undefined && item.row['DataType'] !== type ? [{...item, type}] : []
   })
-  const removed = [...originals].filter(([name]) => !types.has(name))
+  const missing = [...originals.keys()].filter(name => !types.has(name))
   const added = fields.filter(field => !originals.has(field.enname))
   if (added.length && (outputs.addActionState() !== 'enabled'
     || [...Object.keys(addedFields), 'enname', 'DataType'].some(field => outputs.newRowFieldAccess(field).write !== 'allowed'))) {
     throw Error('当前查询不允许新增输出字段')
   }
-  if (removed.some(([, item]) => outputs.deleteActionState(item.row) !== 'enabled')) throw Error('当前查询不允许删除部分输出字段')
   if (changed.some(item => outputs.fieldAccess(item.row, 'DataType').write !== 'allowed')) throw Error('当前查询不允许修改部分输出类型')
 
   const affected = [...originals].filter(([name, item]) => types.get(name) !== item.row['DataType']).map(([name]) => name)
@@ -109,10 +112,12 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
       throw Error('公共参数缺少正式输出字段')
     }
     const bound = affected.filter(name => references.some(row => row['outputfield'] === name))
-    if (bound.length) throw Error(`输出字段 ${bound.join('、')} 已设置公共参数，请先解除绑定再重新设置输出`)
+    if (bound.length) throw Error(`输出字段 ${bound.join('、')} 已设置公共参数，已保留原定义`)
   }
   check()
   receipt.assertCurrent()
+  // 单次业务结果没有完整字段清单，缺项不能作为删除依据，也不暂存其余差异。
+  if (missing.length) throw Error(`样本未覆盖原输出字段 ${missing.join('、')}，已保留全部原定义，未暂存修改`)
   const checkStaging = () => {
     assertTarget()
     try {receipt.assertCurrent()}
@@ -122,10 +127,6 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     for (const item of changed) {
       checkStaging()
       outputs.updateEditingValue(item.id, 'DataType', item.type)
-    }
-    for (const [, item] of removed) {
-      checkStaging()
-      await outputs.removeRow(item.id)
     }
     for (const field of added) {
       checkStaging()

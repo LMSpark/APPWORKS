@@ -60,7 +60,10 @@ async function abandonInterface() { await $page.invokeHostCommand('interfaces.ab
 
 function bindOutputReset() {
   const state=interfaces?.output()
-  return {disabled:!state || state.locked || state.pendingCreate || state.unknown}
+  return {disabled:!state || state.locked || state.pendingCreate || state.unknown || state.pending}
+}
+function bindOutputReuse() {
+  return {disabled:bindOutputReset().disabled || !interfaces?.invocation().hasResult}
 }
 function bindOutputCancel() {
   const state=interfaces?.output()
@@ -76,6 +79,7 @@ function bindOutputBinding() {
   return {disabled:!state || state.locked || state.pending}
 }
 function bindOutputUnknown() { return {visible:interfaces?.output().unknown === true} }
+async function reuseOutput() { await $page.invokeHostCommand('interfaces.reuseOutput') }
 async function resetOutput() { await $page.invokeHostCommand('interfaces.resetOutput') }
 async function saveOutput() { await $page.invokeHostCommand('interfaces.saveOutput') }
 async function bindOutput(row) { await $page.invokeHostCommand('interfaces.bindOutput',row?.rowid) }

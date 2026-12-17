@@ -3,7 +3,7 @@
  * 职责：按输出名称在原正式视图暂存变更，保留同名身份及可核验的取消范围。
  * 边界：不查询业务行、不保存文件或数据库；草稿只在原DataView，命令只持身份及只读签名。
  */
-import {DataViewFilter,RequestState,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
+import {DataViewFilter,RequestState,withQueryView,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {definitionTargetDraftSignature} from '../../../../data-space/model-source/data-space-definition-save'
 import type {LogicViewOutputField} from './publication-plan'
@@ -41,6 +41,7 @@ export class LogicViewOutputEdit{
  #cancelled=false
  #staged=false
  #requiresReferences=false
+ #originalOutputs=''
  constructor(private readonly input:Input){
   const view=input.dataSet.getView('Base_TblField','logicViewOutputFields')
   if(!view)throw Error('输出发布视图未装配')
@@ -88,15 +89,15 @@ export class LogicViewOutputEdit{
   }
   Object.assign(expected,updated);this.remember(id,expected)
  }
- private id(row:DataRow):string{
-  const id=this.#view.getPkKey(row)
+ private id(row:DataRow,view=this.#view):string{
+  const id=view.getPkKey(row)
   if(typeof id!=='string'||!id)throw Error('输出行缺少原DataView身份')
   return id
  }
- private baseline():DataRow[]{
-  this.scope();const view=this.#view
+ private baseline(view:DataView):DataRow[]{
+  this.scope()
   if(view.dirtyTracking.pendingDeleteIds.size)throw Error('原输出存在待删除草稿，请先处理')
-  const rows=view.rows.filter(row=>!view.dirtyTracking.isPendingCreate(this.id(row))).map(row=>({...row,...view.dirtyTracking.getOriginal(this.id(row))}))
+  const rows=view.rows.filter(row=>!view.dirtyTracking.isPendingCreate(this.id(row,view))).map(row=>({...row,...view.dirtyTracking.getOriginal(this.id(row,view))}))
   if(rows.length!==view.total)throw Error('原输出正式范围未完整读取')
   const ids=new Set<string>(),names=new Set<string>()
   for(const row of rows){
@@ -107,8 +108,8 @@ export class LogicViewOutputEdit{
   }
   return rows
  }
- private calculate(){
-  const rows=this.baseline(),existing=new Map(rows.map(row=>[String(row['enname']).toLowerCase(),row])),names=new Set<string>()
+ private calculate(view=this.#view){
+  const rows=this.baseline(view),existing=new Map(rows.map(row=>[String(row['enname']).toLowerCase(),row])),names=new Set<string>()
   const changed:Change[]=[],added:LogicViewOutputField[]=[]
   if(!this.input.fields.length)throw Error('输出发布不能为空')
   for(const field of this.input.fields){
@@ -120,30 +121,31 @@ export class LogicViewOutputEdit{
    if(Object.keys(values).length)changed.push({row,values})
   }
   const deleted=rows.filter(row=>!names.has(String(row['enname']).toLowerCase()))
-  return{changed,added,deleted,signature:JSON.stringify(rows.map(row=>['rowid','tblid',...members].map(key=>row[key])))}
+  // 回包顺序不影响身份。字段缺失与显式空值分别参与原值比较。
+  const signature=rows.map(row=>JSON.stringify(['rowid','tblid',...members].map(key=>
+   Object.hasOwn(row,key)?[typeof row[key],row[key]]:[]))).sort().join('\n')
+  return{changed,added,deleted,signature}
  }
- private preflight(plan:ReturnType<LogicViewOutputEdit['calculate']>):void{
-  for(const change of plan.changed)this.checkChange(change)
-  for(const row of plan.deleted)this.checkDelete(row)
-  for(const field of plan.added)this.checkAdd(field)
+ private preflight(plan:ReturnType<LogicViewOutputEdit['calculate']>,view=this.#view):void{
+  for(const change of plan.changed)this.checkChange(change,view)
+  for(const row of plan.deleted)this.checkDelete(row,view)
+  for(const field of plan.added)this.checkAdd(field,view)
  }
- private checkChange({row,values}:Change):void{
-  const view=this.#view
-  this.assertClean(row);if(view.editActionState(row)!=='enabled')throw Error('当前查询不允许修改输出')
+ private checkChange({row,values}:Change,view=this.#view):void{
+  this.assertClean(row,view);if(view.editActionState(row)!=='enabled')throw Error('当前查询不允许修改输出')
   for(const key of Object.keys(values))if(view.fieldAccess(row,key).write!=='allowed')throw Error(`当前查询不允许输出字段: ${key}`)
  }
- private checkDelete(row:DataRow):void{
-  this.assertClean(row);if(this.#view.deleteActionState(row)!=='enabled')throw Error('当前查询不允许删除输出')
+ private checkDelete(row:DataRow,view=this.#view):void{
+  this.assertClean(row,view);if(view.deleteActionState(row)!=='enabled')throw Error('当前查询不允许删除输出')
  }
- private checkAdd(field:LogicViewOutputField):void{
-  const view=this.#view
+ private checkAdd(field:LogicViewOutputField,view=this.#view):void{
   if(view.addActionState()!=='enabled')throw Error('当前查询不允许新增输出')
   for(const key of ['tblid',...members])if(view.newRowFieldAccess(key).write!=='allowed')throw Error(`当前查询不允许新增输出字段: ${key}`)
-  if(view.rows.some(row=>view.dirtyTracking.isPendingCreate(this.id(row))&&field.enname.toLowerCase()===String(row['enname']).toLowerCase()))throw Error('新增输出与已有草稿冲突')
+  if(view.rows.some(row=>view.dirtyTracking.isPendingCreate(this.id(row,view))&&field.enname.toLowerCase()===String(row['enname']).toLowerCase()))throw Error('新增输出与已有草稿冲突')
  }
- private assertClean(row:DataRow):void{
-  const id=this.id(row)
-  if(this.#view.hasEditingChanges(id)||this.#view.dirtyTracking.hasPendingChanges(id))throw Error('本次输出目标已有草稿，请先处理')
+ private assertClean(row:DataRow,view:DataView):void{
+  const id=this.id(row,view)
+  if(view.hasEditingChanges(id)||view.dirtyTracking.hasPendingChanges(id))throw Error('本次输出目标已有草稿，请先处理')
  }
  private async checkConsumers():Promise<void>{
   const view=this.input.dataSet.getView('Base_DataModel','logicViewConsumers')
@@ -179,6 +181,7 @@ export class LogicViewOutputEdit{
    if(this.#requiresReferences){
     await this.checkConsumers();const current=this.calculate();if(current.signature!==plan.signature)throw Error('预检期间正式输出已变化');plan=current;this.preflight(plan)
    }
+   this.#originalOutputs=plan.signature
    for(const {row,values} of plan.changed){this.guardOwned();const id=String(this.#view.getPkKey(row))
     this.checkChange({row,values})
     const expected=Object.fromEntries(['rowid','tblid',...members].map(key=>[key,row[key]]))
@@ -194,13 +197,29 @@ export class LogicViewOutputEdit{
    this.#staged=true
   }finally{this.#busy=false}
  }
- /** 暂存后再次读取正式消费者；不能用暂存前的空查询结果授权实际提交。 */
+ /** 独立核对完整登记及当次操作许可，保留原视图的删除快照和编辑覆盖。 */
+ private async verifyOutputs():Promise<void>{
+  await withQueryView(this.#view,'logicPublicationOutputs',async view=>{
+   const check=()=>{
+    this.guardOwned()
+    if(view.destroyed||view.queryContext['viewId']!==this.input.viewId||!view.queryConfig.allPages
+     ||JSON.stringify(view.filterExpression)!==JSON.stringify(this.#view.filterExpression))throw Error('输出查询目标或范围已变化')
+   }
+   check();await view.refresh();check()
+   if(view.loadingError)throw view.loadingError
+   if(view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('正式输出读取不完整')
+   const latest=this.calculate(view)
+   if(latest.signature!==this.#originalOutputs)throw Error('正式输出已变化，请重新核对后发布')
+   this.preflight(latest,view)
+  })
+ }
+ /** 暂存后再次读取正式消费者、来源及输出，不能用暂存前的空查询结果授权实际提交。 */
  async verify():Promise<void>{
   this.guardOwned();if(this.#busy||!this.#staged)throw Error('原输出暂存尚未完成')
   this.#busy=true
   try{
    if(this.#requiresReferences)await this.checkConsumers()
-   this.guardOwned();await this.input.verifySource?.();this.guardOwned()
+   this.guardOwned();await this.input.verifySource?.();this.guardOwned();await this.verifyOutputs();this.guardOwned()
   }finally{this.#busy=false}
  }
  /** 仅应用原暂存覆盖；原生合法转换更新归属签名，晚到编辑仍留在原视图并阻止继续。 */

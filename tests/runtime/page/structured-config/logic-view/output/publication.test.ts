@@ -526,3 +526,41 @@ describe('logic view publication input contracts',()=>{
   expect(http.saves.map(save=>save.table)).toEqual(['Base_TblField'])
  })
 })
+
+it.each(['renamed','replaced','added','missing','permission','readonly','add-denied','no-delta'])('preserves newer formal outputs after the file is confirmed (%s)',async mode=>{
+ const rows=http.records['Base_TblField']!
+ if(mode==='add-denied')rows.splice(1,1)
+ if(mode==='no-delta'){
+  rows.splice(2)
+  Object.assign(rows[1]!,{cnname:'新编号',description:'新编号'})
+ }
+ const {command}=await workspace()
+ http.onFile=()=>{
+  if(mode==='renamed')rows[2]!['enname']='stillNeeded'
+  if(mode==='replaced')rows[1]!['rowid']='NEW'
+  if(mode==='added')rows.push({...rows[2]!,rowid:'NEW',enname:'late'})
+  if(mode==='missing')rows.splice(2)
+  if(mode==='permission')http.denyDelete.add('Base_TblField')
+  if(mode==='readonly')http.readonlyFields['Base_TblField']=['cnname']
+  if(mode==='add-denied')http.denyAdd.add('Base_TblField')
+  if(mode==='no-delta')rows[1]!['cnname']='newer'
+ }
+ await expect(command.save()).rejects.toThrow('输出')
+ expect(http.saves).toHaveLength(0)
+ expect(command.fileConfirmed).toBe(true)
+ expect(command.published).toBe(false)
+ expect(command.pending).toBe(true)
+ expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ command.cancelBeforeDispatch()
+ expect(http.logicDesigns['V1']).toEqual(design('新编号'))
+})
+
+it('rejects stale cached output deletion before writing the design',async()=>{
+ const {command,page}=await workspace()
+ await LowcodeLogicView.ensureOutputFields(page)
+ http.records['Base_TblField']![2]!['description']='later'
+ await expect(command.save()).rejects.toThrow('输出')
+ expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+ expect(http.saves).toHaveLength(0)
+ command.cancelBeforeDispatch()
+})

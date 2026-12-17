@@ -63,7 +63,7 @@ it('keeps an incomplete recovery pending and settles the original request withou
   const uploadView=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!,initView=dataSet.getView(PDF_INSPECTION_INIT_TABLE)!
   await uploadView.refresh();await initView.refresh()
   uploadId=await stagePdfInspectionFile(dataSet,new File(['%PDF-fixture'],'original.pdf'),()=>{})
-  const input={configId:'RULE',uploadIds:[uploadId],assertRule:()=>{},resolveRecoveryUrl:(id:string)=>`/pdf?pdfInspectionRequestId=${id}`}
+  const input={configId:'RULE',uploadIds:[uploadId],assertRule:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:(id:string)=>`/pdf?pdfInspectionRequestId=${id}`}
   await expect(stagePdfInspectionTask(dataSet,input)).rejects.toThrow('尚无确认回执')
   await dataSet.saveChanges({views:[{tableName:PDF_INSPECTION_UPLOAD_TABLE,viewId:'default',ids:[uploadId]}]})
   requestId=await stagePdfInspectionTask(dataSet,input)
@@ -94,7 +94,7 @@ it('refuses distinct upload keys sharing one ACK path before recording or sendin
  })
  const bytes=vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64,maxZipBytes:32},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
+  limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64,maxZipBytes:32},assertReady:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
  const before=Object.values(window.localStorage)
  try{
   await dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!.refresh()
@@ -237,7 +237,7 @@ it('stages an original File through the configured PDF command and saves that ro
 it('rejects an invalid PDF execution batch before staging upload rows',async()=>{
  const dataSet=assemble(PDF_INSPECTION_UPLOAD_TABLE,new HistoryHttp())
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxZipBytes:5,maxFiles:1,maxFileBytes:5,maxTotalFileBytes:5},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
+  limits:{maxZipBytes:5,maxFiles:1,maxFileBytes:5,maxTotalFileBytes:5},assertReady:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
  try{
   const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
   await view.refresh()
@@ -251,7 +251,7 @@ it.each(['selection','zip','partial','empty'] as const)('protects the original P
  const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
  const files=[new File(['1234'],'one.pdf'),new File(['12'],'two.ZIP')]
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxFiles:2,maxFileBytes:5,maxTotalFileBytes:6,maxZipBytes:2},assertReady:()=>{},resolveRecoveryUrl:id=>id})
+  limits:{maxFiles:2,maxFileBytes:5,maxTotalFileBytes:6,maxZipBytes:2},assertReady:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:id=>id})
  try{
   await view.refresh()
   if(mode==='selection'){
@@ -284,7 +284,7 @@ it.each(['selection','zip','partial','empty'] as const)('protects the original P
 it('blocks dispatch of the remaining batch when cancellation fails partway',async()=>{
  const dataSet=assemble(PDF_INSPECTION_UPLOAD_TABLE,new HistoryHttp())
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
-  limits:{maxZipBytes:5,maxFiles:2,maxFileBytes:5,maxTotalFileBytes:10},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
+  limits:{maxZipBytes:5,maxFiles:2,maxFileBytes:5,maxTotalFileBytes:10},assertReady:()=>{},verifyRule:async()=>{},resolveRecoveryUrl:id=>`/pdf?${id}`})
  try{
   const view=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!
   await view.refresh()
@@ -316,7 +316,7 @@ it.each(['multiple','upload-recovery','withdrawn-init','replaced-file','rule-cha
  let ready=true
  const dataSet=assemble(undefined,http)
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxZipBytes:5,maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64},
-  assertReady:()=>{if(!ready)throw Error('rule changed')},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
+  assertReady:()=>{if(!ready)throw Error('rule changed')},verifyRule:async()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
  const uploadView=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!,init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)!
  try{
   await uploadView.refresh();await init.refresh()

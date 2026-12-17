@@ -159,7 +159,7 @@ describe('formal PDF rule editor', () => {
       expect(state.http.saves).toHaveLength(0)
     } finally {fetchScenario.mockRestore()}
   })
-  it.each(['accepted','retry','cold','rejected'] as const)('selects without writes and dispatches only once (%s)', async mode => {
+  it.each(['accepted','retry','cold','rejected','changed-before-upload','changed-before-init','disabled-before-init'] as const)('selects without writes and dispatches only once (%s)', async mode => {
     const lostReply = mode === 'retry' || mode === 'cold'
     const backend = new class extends ApiBackend {
       initCalls: RequestConfig[] = []
@@ -206,9 +206,36 @@ describe('formal PDF rule editor', () => {
       expect(backend.reads).toHaveLength(readsBeforeRefresh)
       await f.router.push('/other')
       expect(f.router.currentRoute.value.path).toBe('/catalog')
+      const rule=backend.records['Base_FileInspectConfig']![0]!
+      if(mode==='changed-before-upload')rule['rule_config']=ruleText('changed')
+      if(mode==='changed-before-init'||mode==='disabled-before-init'){
+        verify.mockResolvedValueOnce(undefined).mockImplementationOnce(async()=>{
+          if(mode==='changed-before-init')rule['rule_config']=ruleText('changed')
+          else rule['enabled']=0
+        })
+      }
       await f.click('开始核验')
+      if(mode==='changed-before-upload'||mode==='changed-before-init'||mode==='disabled-before-init'){
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原规则已变化'))
+        expect(upload).toHaveBeenCalledTimes(mode==='changed-before-upload'?0:1)
+        expect(backend.initCalls).toEqual([])
+        expect(backend.recoverCalls).toEqual([])
+        expect(f.wrapper.text()).not.toContain('复制原请求恢复链接')
+        expect(f.wrapper.findAll('button').find(button=>button.text()==='核验准备')?.element.disabled).toBe(false)
+        expect(f.wrapper.text()).not.toContain('任务已接纳')
+        rule['enabled']=1
+        await f.click('核验准备')
+        await f.click('选择 PDF 或 ZIP')
+        await f.click('开始核验')
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('任务已接纳'))
+        expect(backend.initCalls).toHaveLength(1)
+        expect(backend.recoverCalls).toHaveLength(0)
+        return
+      }
       if (lostReply) {
         await vi.waitFor(() => expect(f.wrapper.text()).toContain('继续核验原操作'))
+        expect(backend.initCalls).toHaveLength(1)
+        rule['enabled']=0
         await f.click('复制原请求恢复链接')
         expect(f.copied.map(link=>new URL(link).pathname+new URL(link).search)).toEqual([`/catalog?__sparkNavigationId=${PDF}&pdfInspectionRequestId=${Reflect.get(Object(backend.initCalls[0]?.data),'requestId')}`])
         if (mode === 'cold') {

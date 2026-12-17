@@ -14,6 +14,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {settleSemiStructuredSave} from '../save-receipt'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
+import {PdfExecutionRuleChanged} from './execution-rule'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 
 class DuplicateUploadPath extends Error {}
@@ -22,6 +23,8 @@ export type PdfInspectionExecutionInput=Readonly<{
   dataSet:DataSet
   configId:string
   assertReady:()=>void
+  /** 只在新上传和首次初始化前复读规则。已派发的未知请求按原次恢复。 */
+  verifyRule:()=>Promise<void>
   limits:Readonly<{maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number;maxZipBytes:number}>
   resolveRecoveryUrl:(requestId:string)=>string
   onChange?:()=>void
@@ -34,7 +37,15 @@ export class PdfInspectionExecutionSession{
   get uploadIds():readonly string[]{return [...this.stagedIds]}
   requestId?:string
   dispatched=false
-  private conflictingPaths=false
+  private requiresPreparation=false
+  private ruleChanged=false
+  private readonly verifyRule=async()=>{
+    try{await this.input.verifyRule()}
+    catch(error){
+      if(error instanceof PdfExecutionRuleChanged)this.ruleChanged=true
+      throw error
+    }
+  }
   receiptRecorded=false
   receiptStatus?:string
   submitLabel='开始核验'
@@ -43,7 +54,7 @@ export class PdfInspectionExecutionSession{
   constructor(private readonly input:PdfInspectionExecutionInput){}
   get limits():PdfInspectionExecutionInput['limits']{return this.input.limits}
   assertReady():void{this.input.assertReady()}
-  get pending():boolean{return this.busy||(!this.conflictingPaths&&this.stagedIds.length>0)}
+  get pending():boolean{return this.busy||(!this.requiresPreparation&&this.stagedIds.length>0)}
   async stageAll(files:readonly File[]):Promise<void>{
     this.assertReady()
     if(this.busy||this.cancellationPending||this.stagedIds.length>0)throw new Error('PDF_INSPECTION_EXECUTION: 原批次仍待处理')
@@ -86,7 +97,7 @@ export class PdfInspectionExecutionSession{
   }
   /** 核验上传后等待用户继续。仅初始化已确认并结算恢复定位时返回原请求编号。 */
   async submit():Promise<string|undefined>{
-    if(this.busy||this.cancellationPending||!this.stagedIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
+    if(this.requiresPreparation&&this.ruleChanged||this.busy||this.cancellationPending||!this.stagedIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
     this.busy=true;this.dispatched=true;this.input.onChange?.()
     try{
       const {dataSet}=this.input,upload=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
@@ -103,19 +114,38 @@ export class PdfInspectionExecutionSession{
       const visibleKeys=new Set(upload.rows.map(row=>upload.getPkKey(row)))
       if(this.stagedIds.some(id=>!visibleKeys.has(id)))throw new Error('原文件缺少暂存记录或上传回执')
       const pending=this.stagedIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
+      if(pending.length){
+        this.assertReady()
+        try{await this.verifyRule()}
+        catch(error){
+          if(this.ruleChanged){
+            for(const id of pending)cancelPdfInspectionFile(dataSet,id)
+            this.requiresPreparation=true
+          }
+          throw error
+        }
+        this.assertReady()
+      }
       for(const id of pending){
         const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'})
         if(receipt.followUpError)throw receipt.followUpError
       }
       this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.stagedIds,
-        assertRule:this.input.assertReady,resolveRecoveryUrl:this.input.resolveRecoveryUrl})
+        assertRule:this.input.assertReady,verifyRule:this.verifyRule,resolveRecoveryUrl:this.input.resolveRecoveryUrl})
       this.input.onChange?.()
       if(!this.receiptRecorded){
         const id=this.requestId
         const receipt=await settleSemiStructuredSave(init,{id,operation:'create'}).catch((cause:unknown)=>{
+          // 只有派发前规则复核已判定不符时才释放本次未发命令，不撤销上传回执。
+          if(this.ruleChanged&&!init.hasUnconfirmedSave&&init.dirtyTracking.isPendingCreate(id))init.discardPendingChanges([id])
           if(!init.hasUnconfirmedSave&&!init.dirtyTracking.isPendingCreate(id)&&!init.rows.some(row=>init.getPkKey(row)===id)){
             const binding=bindings.get(dataSet)
-            if(binding?.activeId===id){binding.resource.releaseCancelled(init,id);delete binding.activeId;delete this.requestId}
+            if(binding?.activeId===id){
+              binding.resource.releaseCancelled(init,id)
+              delete binding.activeId
+              delete this.requestId
+              if(this.ruleChanged)this.requiresPreparation=true
+            }
           }
           throw cause
         })
@@ -127,7 +157,7 @@ export class PdfInspectionExecutionSession{
     }catch(error){
       const upload=this.input.dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
       if(!this.requestId&&upload&&!upload.hasUnconfirmedSave&&this.stagedIds.every(id=>upload.dirtyTracking.isPendingCreate(id)))this.dispatched=false
-      if(error instanceof DuplicateUploadPath)this.conflictingPaths=true
+      if(error instanceof DuplicateUploadPath)this.requiresPreparation=true
       this.submitLabel=this.receiptRecorded?'重试清理恢复定位':this.dispatched?'继续核验原操作':'开始核验'
       throw error
     }finally{this.busy=false;this.input.onChange?.()}
@@ -136,7 +166,7 @@ export class PdfInspectionExecutionSession{
 export const PDF_INSPECTION_RECOVERY_TABLE = 'PdfInspectionRecovery'
 
 /** 正式请求只能使用同一实例的原配置和已核对的上传编号。 */
-type InitInput = Readonly<{configId: string; uploadIds: readonly string[]; assertRule: () => void;
+type InitInput = Readonly<{configId: string; uploadIds: readonly string[]; assertRule: () => void; verifyRule: () => Promise<void>;
   resolveRecoveryUrl: (requestId: string) => string}>
 /** 初始化适配与当前命令视图，只暂存一次原输入许可。 */
 type Binding = {view: DataView; resource: PdfInspectionInitResource; openJournal: (resolveUrl: InitInput['resolveRecoveryUrl']) => PdfInspectionRecoveryJournal; pending?: InitInput; activeId?: string; staging: boolean}
@@ -215,6 +245,7 @@ function bindInit(view: DataView, input: Options) {
           pending.assertRule()
           await upload.verifyBytes()
         }
+        await pending.verifyRule()
       }
       return {input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
     },

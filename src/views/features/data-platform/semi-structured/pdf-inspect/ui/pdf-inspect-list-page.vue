@@ -167,7 +167,7 @@ async function prepareInspection(): Promise<void> {
   preparationOpen.value = true; preparing.value = true; preparationReady.value = false; preparationError.value = ''; executionMessage.value = ''
   execution.value = undefined
   try {
-    const assertRule = await readPdfExecutionRule(dataSet, ruleId, assertCurrent)
+    const {assertRule,verifyRule} = await readPdfExecutionRule(dataSet, ruleId, assertCurrent)
     await limits.refresh()
     assertRule()
     const row = limits.rows[0]
@@ -185,7 +185,7 @@ async function prepareInspection(): Promise<void> {
       if (upload.loadingError || init.loadingError) throw Error('核验命令尚未就绪')
       execution.value=new PdfInspectionExecutionSession({
         dataSet,limits:{maxFiles,maxFileBytes,maxTotalFileBytes,maxZipBytes},configId:ruleId,
-        assertReady:()=>{assertRule();assertLimits()},resolveRecoveryUrl:resolveInspectionRecoveryUrl,
+        assertReady:()=>{assertRule();assertLimits()},verifyRule,resolveRecoveryUrl:resolveInspectionRecoveryUrl,
         onChange:()=>{executionRevision.value++}})
     }
     preparationReady.value = true

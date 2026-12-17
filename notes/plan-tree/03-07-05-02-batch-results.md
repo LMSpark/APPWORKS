@@ -36,6 +36,10 @@
 | [03-07-05-02-03](#03-07-05-02-03) PDF 校验 | 有规则保存、上传视图和 PDF 任务初始化。[pdf-inspect-editor-page.vue 103](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page.vue#L103)、[pdf-inspect-list-page.vue 85](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L85)、[task-api.ts 53](../../src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts#L53) | 补齐功能 | 原文件与任务结果可能被后续当前行替代 | 固定请求键与任务键，乱序返回后仍按原文件核问题位置和报告 |
 | [03-07-05-02-04](#03-07-05-02-04) 汇总与恢复 | PDF 有任务恢复判断，Excel 目录有模板操作。[pdf-inspect-list-page.vue 260](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L260)、[excel-import-list-page.vue 221](../../src/views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page.vue#L221) | 补齐功能 | 两专题的失败、未知和未处理分项缺统一交接证据 | 各取一个部分成功批次，核逐项恢复和下游消费，已成功项不得重复导入 |
 
+第 992 批（03-07-05-02-01、03-07-05-02-03）。[PDF 准备页](../../src/views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page.vue#L170)从原规则视图捕获规则键、启用状态和配置原文。[独立复查](../../src/platform-adapters/resources/semi-structured/pdf-inspect/execution-rule.ts#L42)按同一规则键临时查询，要求唯一可读、仍启用且原文相同。[待上传项开始前](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L117)和[初始化前逐件核完文件字节后](../../src/platform-adapters/resources/semi-structured/pdf-inspect/init-command.ts#L243)分别复查。明确不符即停止，只释放未派发的原命令和相应恢复定位。保留已确认上传，不把上传计作任务接纳。已发初始化结果未知时只按原请求恢复。
+
+[页面夹具](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L209)验证上传前同键换配置、文件核验期间换配置或停用。原任务均未初始化，主动重新准备后只创建一次新任务。[已发后停用](../../tests/runtime/page/semi-structured/pdf-inspect/pdf-inspect-formal-editor.test.ts#L235)仍可原页或冷重开查证。此项沿现有宿主和 SPARK Data 实施，未建立独立物理包。原文相同只能证明两次读取一致。任务服务方须提供执行时实际采用的规则版本、原件版本和逐项报告关联，按原请求、任务、文件与问题位置回读。Excel 行级落库另验。
+
 ## 验收标准
 
 混合一项成功、一项失败、一项未知和一项未处理。逐行查目标。PDF 校验另查原件版本、规则和报告，不产生导入记录。

@@ -1,3 +1,4 @@
+import {handlingFixture} from './handling-waiting.fixture'
 import {readFileSync} from 'node:fs'
 import {expect, it, vi} from 'vitest'
 import {DataSpaceRuntimeApi, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
@@ -44,12 +45,12 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: config.selectModelScope('WFOBJ_FLOW', []),
     space: {dataSpaceId: scene, name: '工作台'}, models, relations: []}).dataSet
   for (const name of ['ApprovalCommand', 'WFOBJ_FLOW_RELATIONLINE_STEP']) {
-    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
+    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey','ReceiveNodeModelId'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
   }
   const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: http.token, headers: {'X-AppId':http.appId}}), assertCurrent: () => {}})
   const command = ds.getView('ApprovalCommand'), steps = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP'), objects = ds.getView('WFOBJ_FLOW')
   if (!command || !steps || !objects) throw Error('fixture views missing')
-  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => stepRows})
+  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => stepRows.map(row => ({...row, ReceiveNodeModelId:'N2'}))})
   objects.queryContext = {...objects.queryContext, rowid: 'WF1'}
   await Promise.all([steps.refresh(), objects.refresh()])
   const factory = bindings.commandBindings?.['workflow:approval']
@@ -59,7 +60,9 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   const optionFactory = createApprovalOptionsBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}}).projectionBindings?.['ApprovalOptions']
   if (!optionFactory) throw Error('option factory missing')
   bindDataSetReadonlyCommandQuery(optionsView, optionFactory(optionsView))
-  return {ds, http, config, target, objects, steps, command, optionsView}
+  const pending = handlingFixture(ds, 'WF1', 'FM1')
+  await pending.waiting.refresh()
+  return {ds, http, config, target, objects, steps, command, optionsView, ...pending}
 }
 
 it('refuses ambiguous step ownership before dispatch', async () => {
@@ -346,4 +349,33 @@ it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('requires a new 
     await expect(submitApprovalCommand(ds, submission)).rejects.toThrow('唯一正式步骤')
     expect(http.calls).toHaveLength(2)
   } finally {ds.destroy()}
+})
+
+const actor = vi.hoisted(() => ({userId:'U1'}))
+vi.mock('@/platform-adapters/lowcode-http', async original => ({...await original<typeof import('@/platform-adapters/lowcode-http')>(), readLowcodePrincipal: () => actor}))
+it.each(['missing', 'other-user', 'wrong-step', 'wrong-node', 'wrong-model', 'conflict', 'duplicate', 'masked', 'refresh', 'switch-user'])('blocks ordinary handling with %s waiting evidence', async mode => {
+  const {ds, http, waiting, rows, command} = await fixture()
+  try {
+    const row = rows[0]!
+    if (mode === 'missing') rows.splice(0)
+    if (mode === 'other-user') row.UserID = 'OTHER'
+    if (mode === 'wrong-step') row.StepID = 'S2'
+    if (mode === 'wrong-node') row.NodeID = 'N9'
+    if (mode === 'wrong-model') row.FlowID = 'OTHER'
+    if (mode === 'conflict') row.WFOBJID = 'OTHER'
+    if (mode === 'duplicate') rows.push({...row, rowid:'WAIT2'})
+    await waiting.refresh()
+    if (mode === 'masked') {
+      const access = waiting.fieldAccess.bind(waiting)
+      vi.spyOn(waiting, 'fieldAccess').mockImplementation((item, field) => field === 'UserID' ? {...access(item, field), read:'masked'} : access(item, field))
+    }
+    if (mode === 'switch-user') http.interceptors.request.use({onRequest: async config => {actor.userId = 'OTHER'; return config}})
+    if (mode === 'refresh') http.interceptors.request.use({onRequest: async config => {await waiting.refresh(); return config}})
+    for (const action of ['submit', 'back', 'forceBack', 'toCreator']) {
+      await expect(submitApprovalCommand(ds, {...submission, action, nodeId:'N1'})).rejects.toThrow()
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+  } finally {actor.userId = 'U1'; ds.destroy()}
 })

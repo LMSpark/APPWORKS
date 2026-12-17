@@ -48,7 +48,7 @@
 
 2026-12-16 第 705 批（04-02-02，本地验证）。[标准表单异步校验](../../packages/spark-component/src/components/containers/data-views/RendererForm/zero-code.ts#L64)期间跟踪视图、原生表单和镜像原行身份。任一切换后再恢复，原校验结果失效，新校验独立执行。结束时移除监听。[包内三种往返](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L223)在改前均误报成功，改后均拒绝旧结果。[同键同值工单挂载](../../tests/ui/renderer/renderer-form-detail.test.ts#L1121)覆盖两个命名视图往返、延迟回调及重验，改前后均通过。校验结果不授予保存权限。
 
-2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L29)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L890)核重复实例不读业务行，纠正后重新加载。
+2026-12-15 第 465 批（本地）。[流程引用](../../src/platform-adapters/resources/system/workflow/manage/flow-runtime-client.ts#L29)统一核实例、模型和可选步骤，拒绝重复值、同时出现的别名及非字符串，保留单个旧名称与原有空步骤兼容。[路由反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-runtime-route.test.ts#L43)覆盖解析及两个入口构造。[办理页挂载](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L908)核重复实例不读业务行，纠正后重新加载。
 
 2026-12-15 第 464 批（本地）。[声明式动作跳转](../../packages/spark-component/src/page/services/providePageRuntimeServices.ts#L57)核原目标完整路径、重定向和原生页身份后才允许续办。[原行传参](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1100)核当前行 1、触发行 42，含分隔符字段作为单值接收，固定参数冲突与重定向到 1 均停止成功提示。路由接收不证明后页业务重查。
 
@@ -56,7 +56,7 @@
 
 2026-12-15 第 462 批（本地）。[页面身份解析](../../packages/spark-app/src/router/system-page-identity/system-page-identity-resolver.ts#L202)刷新和读取旧路由时重新匹配全部同路径候选。新增入口导致并列或改选时要求重新选择，显式指定原入口且参数有效或新增入口不匹配时仍可用。[四项复验](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L1046)覆盖当前节点和旧快照。
 
-2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L50)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L341)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
+2026-12-15 第 461 批（本地）。[企业流程办理入口](../../src/views/features/workflow/flow-runtime/run-page/ui/flow-run-page.vue#L50)在创建工具时固定路由快照，路径参数和查询参数独立复制。待核期间保留原实例，地址变化不得把新记录的参数交给原配置渲染器。[切换受阻反例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L342)固定原办理记录、原核验入口及禁止新操作。此项覆盖原生宿主嵌入配置工具，跨页工单仍须另验。
 
 2026-12-15 第 460 批（本地生产构建）。[产物复验](../../tools/vite-plugin-vue-page-build.ts#L74)以构建内存清单为准，写入后核页面登记、清单原文及 index.html、脚本和样式实际字节。缺失、内容变化或混入额外脚本样式即阻断构建。[落盘反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L31)含 Worker、旧脚本和清单替换。部署后仍需按同一构建版本和实际页面访问分别核验。
 

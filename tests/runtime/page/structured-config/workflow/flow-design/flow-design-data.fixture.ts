@@ -10,6 +10,7 @@ import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {FLOW_DESIGN_SCENARIO_ID,prepareFlowDesignViews} from '@/platform-adapters/resources/system/workflow/manage'
 const storageState=vi.hoisted(()=>({text:'',exists:true,writes:0,removes:0,loseReceipt:false,loseDeleteReceipt:false,posts:[] as string[]}))
 vi.mock('@/platform-adapters/lowcode-http',()=>({
+ readLowcodePrincipal:()=>({userId:'U1'}),
  lowcodeApi:{readRequestScope:()=>({token:'scope',headers:{'X-AppId':'APP'}}),design:{
   readTextFile:vi.fn(async()=>{if(!storageState.exists)throw new LowcodeApiError(404,'Missing isolated design file');return storageState.text}),
   removeFile:vi.fn(async()=>{storageState.removes++;storageState.exists=false;if(storageState.loseDeleteReceipt){storageState.loseDeleteReceipt=false;throw Error('lost delete receipt')}}),

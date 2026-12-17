@@ -13,6 +13,7 @@ import {withTestPageService} from '../../../../../support/helpers/page-service-h
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {SystemPageIdentityPool} from '../../../../../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool'
 import workbenchScenario from '../../../../../../config/pages/workflow/flow-workbench/pagedata.json'
+import {handlingFixture} from './command/handling-waiting.fixture'
 import {fixture as designFixture} from '../flow-design/flow-design-data.fixture'
 import FlowAppendUser from '@/views/features/workflow/flow-append-user/ui/flow-append-user.vue'
 const {reloadRuntime} = vi.hoisted(() => ({reloadRuntime: vi.fn(async () => undefined)}))
@@ -394,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -408,6 +409,8 @@ describe('flow run page mount', () => {
     ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCandidates', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-candidates'}, columns: [{name: 'id', primary: true}, {name: 'name'}, {name: 'value'}, {name: 'nodeId'}]})
     const model = 'WFOBJ_FLOW_RELATIONLINE_STEP'
     const steps = ensureDataSetResourceView({dataSet: ds, tableName: model, resource: {resourceType: 'service-query', resourceId: 'steps'}, columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'].map(name => ({name}))]})
+    const {waiting, rows: waitingRows} = handlingFixture(ds, 'WF-1', 'FM-1')
+    if (outcome === 'waiting-missing') waitingRows.splice(0)
     const step = {rowid: 'S1', WFOBJID: 'WF-1', description: '原步骤标题', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'S0'}
     if (['append-hidden-title', 'append-masked-title', 'append-hidden-parent'].includes(outcome)) {
       const readAccess = (field: string) => {
@@ -563,6 +566,13 @@ describe('flow run page mount', () => {
         expect(dispatch).not.toHaveBeenCalled()
         return
       }
+      if (outcome === 'waiting-missing') {
+        await button.trigger('click'); await flushPromises()
+        expect(query).not.toHaveBeenCalled()
+        expect(wrapper.text()).toContain('待办')
+        expect(dispatch).not.toHaveBeenCalled()
+        return
+      }
       if (outcome === 'form-proof-open') {
         formRevision++
         await button.trigger('click')
@@ -701,6 +711,14 @@ describe('flow run page mount', () => {
           expect(approval().text()).toContain('业务表单实例已变化')
           expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
         } else expect(wrapper.text()).toContain(outcome === 'form-instance-unknown' ? '审批结果未知' : '审批提交已确认')
+        return
+      }
+      if (outcome === 'waiting-refresh') {
+        await waiting.refresh()
+        await submit().trigger('click'); await flushPromises()
+        expect(dispatch).not.toHaveBeenCalled()
+        expect(callbacks.end).not.toHaveBeenCalled()
+        expect(approval().text()).toContain('待办')
         return
       }
       if (outcome === 'step-refresh') {

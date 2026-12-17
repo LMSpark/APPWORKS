@@ -2,6 +2,7 @@
  * @module app:views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page
  * 职责：办理页装配、办理侧栏与提交流程编排。
  */
+import {queryHandlingWaiting} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/handling-waiting'
 import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRouter} from 'vue-router'
@@ -253,7 +254,8 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       if (activeTab.value?.routeError) throw Error(activeTab.value.routeError)
       const formid = activeTab.value?.tabKey ?? ''
       const originalQuery = routeQuery()
-      const assertTarget = () => {
+      // 读取本人待办前先验证入口，读回后同时复核两次查询。
+      const assertSource = () => {
         assertGeneration(own)
         const currentQuery = routeQuery()
         if (currentQuery.wfid !== originalQuery.wfid || currentQuery.flowid !== originalQuery.flowid || currentQuery.stepid !== originalQuery.stepid) throw Error('流程办理目标已变化，请取消原参数后重新加载')
@@ -264,6 +266,9 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
         } catch (cause) {throw Error('原办理步骤查询已变化，请关闭后重新办理', {cause})}
         prep.assertFormCurrent(formid)
       }
+      assertSource()
+      const assertWaiting = await queryHandlingWaiting(ds, step, prep.flowModelId)
+      const assertTarget = () => {assertSource(); assertWaiting()}
       assertTarget()
       await queryHandleOptions(own)
       assertTarget()

@@ -276,6 +276,24 @@
             ]
           }
         },
+        "handlingWaiting": {
+          "autoLoad": false,
+          "autoCurrentFirst": false,
+          "autoSelectFirst": false,
+          "queryContext": {"wfid": "", "stepId": "", "currentUserId": ""},
+          "filterExpression": {
+            "logic": "and",
+            "filters": [
+              {"field": "wfid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "wfid"}},
+              {"field": "StepID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "stepId"}},
+              {"field": "UserID", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "currentUserId"}}
+            ]
+          },
+          "queryConfig": {
+            "allPages": true,
+            "fields": ["rowid", "wfid", "WFOBJID", "FlowID", "StepID", "NodeID", "UserID"]
+          }
+        },
         "workbenchPending": {
           "autoLoad": false,
           "autoCurrentFirst": false,

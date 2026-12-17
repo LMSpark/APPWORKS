@@ -6,6 +6,7 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
+import {captureHandlingWaiting} from './handling-waiting'
 import {FlowRunCommandResource} from './flow-run-command-resource'
 import {createFlowRunPageClient, readFlowFormParams, type FlowRunPageClientOptions} from '../flow-run-page-client'
 import {FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID} from '../../flow-runtime-client'
@@ -46,17 +47,20 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         const instances = ds?.getView('WFOBJ_FLOW')
         const targets = steps?.rows.filter(item => item['rowid'] === row['stepId']) ?? []
         const step = targets[0]
-        if (!steps || targets.length !== 1 || !step || step['WFOBJID'] !== row['flowObjectId']) throw Error('审批命令缺少唯一正式步骤')
+        if (!ds || !steps || targets.length !== 1 || !step || step['WFOBJID'] !== row['flowObjectId']) throw Error('审批命令缺少唯一正式步骤')
         const assertStep = steps.captureReadRow(step, explicit || row['action'] === 'append' ? ['rowid', 'WFOBJID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] : ['rowid', 'WFOBJID'])
         if (explicit && !canRevokeFlowAppendRecord({STATUS: step['STATUS'], StepState: step['StepState']})) throw Error('原追加步骤当前不可撤回')
         const assertObject = captureFlowWorkbenchInstance(instances, {objectId: row['flowObjectId'], ...(row['action'] === 'submit'
           ? {modelId: String(row['flowId'] ?? ''), businessRowId: String(row['busRowid'] ?? '')} : {})})
+        const assertWaiting = row['action'] === 'append' || row['action'] === 'revoke' ? undefined
+          : captureHandlingWaiting(ds, step, instances?.rows[0]?.['WFMID'])
         const appendConfig = row['action'] === 'append' ? captureAppendConfiguration(ds, row) : undefined
         if (appendConfig && appendConfig.nodeId !== step['ReceiveNodeModelId']) throw Error('追加配置不是原接收节点')
         return () => {
           guard(); assertStep(); assertObject()
           appendConfig?.assertCurrent()
-          if (resolveSteps() !== steps || ds?.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
+          assertWaiting?.()
+          if (resolveSteps() !== steps || ds.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
         }
       },
       dispatch: async (row, onTransportAttempt) => {

@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 912 批（03-06-07-02-03，来源绑定启用）。按[原候选查询行](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L507)与独立查询比对定义键、编码、启用状态和定义版本。[草稿复核](../../src/platform-adapters/resources/structured-config/dimension-source/binding-editor.ts#L408)覆盖子集合、台账检查及保存前。[同名同码另一键与原键升级](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L426)须保留草稿，刷新候选后重验，映射版本独立保留。[检查中替换查询](../../tests/runtime/application/dimension/dimension-source-binding-editor.test.ts#L444)拒绝派发。此处只比较当前编辑会话的可读定义，历史适用版、公共与私有归属、正式指针及并发写入条件待服务方提供。
+
 第 911 批（03-06-07-02-02，字典消费排序）。[八个蓝图候选视图](../../config/pages/data-platform/data-dictionary/pagedata.json#L18)按[维护顺序](../../src/platform-adapters/resources/structured-config/dictionary/workspace.ts#L75)查询，显式投影 ordIdx，同序按 rowid 升序，保留 typeid 过滤、val 和 txt。[独立消费实例](../../tests/app/dev/blueprint/navigation-dictionary-options.test.ts#L29)用数据层查询与本地服务夹具复核乱序、同序同名不同码及文本零。服务方仍须确认排序字段可读、有效期和停用规则，以维护后独立重开核新选与历史解释。
 
 第 910 批（03-06-07-02-01，物理登记）。[逐项登记](../../src/platform-adapters/resources/database/dataset-extensions.ts#L175)仅派发一次。原命令证明分别关联[表](../../src/platform-adapters/resources/database/dataset-extensions.ts#L426)和[视图](../../src/platform-adapters/resources/database/dataset-extensions.ts#L478)的精确回执，已获回执但目录回读失败可按原对象重读。[超时或异常响应](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L149)保留待核，[同名竞争登记](../../tests/runtime/page/database/catalog/table-view-ops.test.ts#L162)不能补签。[页面](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L809)分别验证丢回执后连续核验不关闭、不重发，以及已有回执后继续回读。原次终态、服务生成的对象键与实际物理效果仍待服务方确认。

@@ -397,14 +397,17 @@ export class DimensionSourceBindingEditor {
       pairs.add(pair)
     }
     const collections = this.#collections()
-    const assertDraft = this.#captureDraft(bindingId)
+    const checkDraft = this.#captureDraft(bindingId)
     const protectedChanged = persisted !== undefined && this.#protectedChanged(persisted, header)
     validateCollectionTree(collections)
-    if (collections.length) await this.#assertCollectionModels(collections)
-    assertDraft()
+    checkDraft()
     const effectiveWindowChanged = persisted !== undefined && (text(header['effective_from']) !== persisted.effectiveFrom
       || text(header['effective_to']) !== persisted.effectiveTo)
-    if (enabled && (!persisted?.enabled || protectedChanged || effectiveWindowChanged)) await this.#assertDefinitionsEnabled(mappings)
+    const checkSelection = enabled && (!persisted?.enabled || protectedChanged || effectiveWindowChanged)
+      ? await this.#assertDefinitionsEnabled(mappings) : undefined
+    const assertDraft = () => { checkDraft(); checkSelection?.() }
+    assertDraft()
+    if (collections.length) await this.#assertCollectionModels(collections)
     assertDraft()
     const referenced = protectedChanged && await this.#input.hasLedgerRecords(String(bindingId), assertDraft)
     if (referenced) {
@@ -495,12 +498,25 @@ export class DimensionSourceBindingEditor {
   }
 
   /** 独立核对本次引用的正式定义行，保留候选视图的编辑回填。 */
-  async #assertDefinitionsEnabled(mappings: ReadonlyArray<Readonly<DataRow>>): Promise<void> {
+  async #assertDefinitionsEnabled(mappings: ReadonlyArray<Readonly<DataRow>>): Promise<() => void> {
     const keys = new Set(mappings.flatMap(mapping => {
       const id = text(mapping['target_definition_id'])
       return id ? [id] : []
     }))
     if (keys.size === 0) throw new Error('目标维度 target_definition_id 不在当前可选范围内或不唯一')
+    const selected = new Map<string, Readonly<DataRow>>()
+    const guards: Array<() => void> = []
+    for (const row of this.definition.rows) {
+      const id = text(this.definition.getPkKey(row))
+      if (!keys.has(id)) continue
+      if (selected.has(id)) throw Error('目标维度候选身份不唯一')
+      selected.set(id, row)
+      guards.push(this.definition.captureReadRow(row, DEFINITION_PROOF_FIELDS))
+    }
+    const assertSelection = () => {
+      try { guards.forEach(check => check()) }
+      catch (cause) { throw Error('目标维度候选已变化，请重新核验', {cause}) }
+    }
     const definitions = await this.#definitionValidation.queryOptionRows({fields: DEFINITION_PROOF_FIELDS,
       filter: DataViewFilter.condition({field: 'id', operator: 'in', value: [...keys]}).toJSON()})
     this.#input.target.assertCurrent()
@@ -517,10 +533,18 @@ export class DimensionSourceBindingEditor {
       const code = text(definition['definition_code'])
       if (formalBit(definition['status']) !== 1) throw new Error(`${label}未启用：${code}`)
       if (!code || code !== text(mapping['target_definition_code'])) throw new Error(`${label}身份与编码不一致`)
+      const candidate = selected.get(text(mapping['target_definition_id']))
+      if (!candidate || candidate['id'] !== definition['id'] || candidate['definition_code'] !== definition['definition_code']
+        || formalBit(candidate['status']) !== 1) throw Error(`${label}候选已变化，请重新打开来源设计`)
       const definitionVersion = definition['version_no']
       if (typeof definitionVersion === 'boolean') throw new Error(`${label}定义版本必须是正整数`)
-      positiveInteger(definitionVersion, `${label}定义版本`)
+      const version = positiveInteger(definitionVersion, `${label}定义版本`)
+      if (!Number.isSafeInteger(version) || typeof candidate['version_no'] === 'boolean'
+        || positiveInteger(candidate['version_no'], `${label}定义版本`) !== version) {
+        throw Error(`${label}定义版本已变化，请重新打开来源设计`)
+      }
     }
+    return assertSelection
   }
 
   #mappingSignature(): string {

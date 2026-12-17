@@ -422,3 +422,35 @@ describe('维度来源绑定编辑 owner：来源子集合', () => {
     expect(f.editor.collectionIds()).toEqual([parent])
   })
 })
+
+describe('来源绑定启用时保留原定义选择', () => {
+  it('rejects a newer version of the same definition until the editor reloads the candidates', async () => {
+    const f = await open({bindings: [binding({status: 0})], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {status: '1'})
+    const rows = f.http.records['Bil_Dimension_Definition']!
+    const target = rows.find(row => row['id'] === 'D1')!
+    rows.push({...target, id: 'D-OTHER'})
+    target['version_no'] = 8
+    await expect(f.editor.save()).rejects.toThrow(/目标维度.*版本/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.hasDraft()).toBe(true)
+    await f.editor.definition.refresh()
+    await expect(f.editor.save()).resolves.toBe(true)
+    expect(f.http.saves).toHaveLength(1)
+    expect(f.editor.mapping.rows[0]).toMatchObject({target_definition_id: 'D1', version_no: 2})
+  })
+
+  it('rejects a replaced candidate query while checking ledger dependencies', async () => {
+    const f = await open({bindings: [binding()], mappings: [savedMapping]})
+    await f.editor.selectSource('data-model', 'MODEL')
+    edit(f, {binding_version: '3'})
+    f.hasLedgerRecords.mockImplementationOnce(async () => {
+      await f.editor.definition.refresh()
+      return false
+    })
+    await expect(f.editor.save()).rejects.toThrow(/目标维度/)
+    expect(f.http.saves).toHaveLength(0)
+    expect(f.editor.hasDraft()).toBe(true)
+  })
+})

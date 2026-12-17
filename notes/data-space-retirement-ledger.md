@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十二批（04-01-01 页面设计与形式选择，1 批）。** [页面来源](plan-tree/04-01-design.md#04-01-01) main 改前与三端一致 772543a1c2512248439ecddfa66242564cd79a07。原登记按原文去重，作用域索引按小写查找，两个作用域能为同一路由生成两份来源。宿主登记和构建共用静态路径约束及同键冲突检查，未改现有路径、个人授权或配置页合同。10 项反例改前均失败，修后定向 5 文件 249 项通过。首次 ESLint 拒绝字符串拼接，改为带登记位置的模板提示。
+
+定版 pnpm exec vitest run 覆盖 vue-page-registry、vite-plugin-vue-page-build、dynamic-router-platform-pages、lowcode-runtime-navigation、blueprint-node-verify、component-consumers、page-runtime-publication-generation，7 文件 312 项全过。改前后 pnpm run typecheck、定版显式 ESLint、pnpm run verify:pages-config、pnpm run build 均退出 0，保留混合导入提示。独立复算 62 条路径、作用域、源码与输出对应关系及 427 份文件摘要，buildSha256 为 8e0eccb8bc5b74496086683ce44a0471425914aab1562f4bb63962dc8b646ed6。未改包或验收分母。未验部署、实服和企业浏览器，待部署方给出实际构建版本后双企分别核页面来源及装载。接续 [04-01-02 预览与发布](plan-tree/04-01-design.md#04-01-02)。
+
 **2026-12-18 第一千零二十一批（03 应用反向审核合并，1 批）。** [应用验收](plan-tree/03-application.md#验收标准) main 从 61e048041180c18b0ade349fea7e8c13a5d8b6b3 到三端一致的 7fdb2e788adf78362a1329e5d0fa739b150d03d5。第 774～1020 批改前哈希与 247 个提交逐一相符，21 份新增、535 份修改，无删除或改名，含 186 份收集范围内的测试文件变动。配置差异按原变更核导航宿主、字典顺序、Excel 模板与 PDF 规则、流程监控正式字典和审批命令。移除监控计算文本和审批命令 formUrl 为有意变更，未恢复旁路。177 个叶节点中 158 个按首编号定位，余 19 个与合并批次或缺口逐项对账。修正标书租户状态供给归属。计划树首次检查拒绝正文并列验收编号，改为业务描述后通过，未改门禁。
 
 同一产品候选 pnpm run verify、pnpm run test:run --maxWorkers=6（895 文件 18,895 项）、pnpm run test:packages:run --maxWorkers=1（七包 178 文件 3,145 项）、pnpm run build、pnpm run verify:dist 均退出 0。test:all 两部分分开执行，根配置含包测试，计数不相加。两次工程门禁均含类型、lint、跨层和 ClassModel 校验。发布后复查 dist 清单、1,884 份分片的 URL、来源、版本和生成源字节，生成目录零跟踪。保留混合导入、模型工厂和页面序列化用途提示。仅改计划、台账及度量。未改分母、未操作实服或真实浏览器。工单双企、标书、正式导入、流程、报表及外部服务的责任和恢复口径见原节点。接续 [04-01-01 页面设计与形式选择](plan-tree/04-01-design.md#04-01-01)。

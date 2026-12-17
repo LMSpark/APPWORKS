@@ -73,6 +73,22 @@ describe('Vue page registry', () => {
     })).toThrow('duplicated page path "/same"')
   })
 
+  it('rejects case aliases across scopes before the runtime route index can overwrite a source', () => {
+    const pages = [
+      {path: '/Dispatch', title: '办理', scope: 'app', source: 'src/views/app/Dispatch.vue'},
+      {path: '/dispatch', title: '管理', scope: 'platform', source: 'src/views/platform/Dispatch.vue', hidden: true},
+    ]
+    for (const pair of [pages, [...pages].reverse()]) {
+      expect(() => parseVuePagesConfig({...vuePages, pages: pair})).toThrow('duplicated page path')
+    }
+  })
+
+  it.each(['/Dispatch/', '//Dispatch', '/a//b', '/Dispatch?mode=1', '/Dispatch#step', '/a/:id', '/a/../b', '/./b'])(
+    'rejects a non-static or ambiguous registration %s', path => {
+      const page = {path, title: '办理', scope: 'app', source: 'src/views/app/Dispatch.vue'}
+      expect(() => parseVuePagesConfig({...vuePages, pages: [page]})).toThrow('static route')
+    })
+
   it('rejects identityHost on a visible page and on a host of another scope', () => {
     const source = 'src/views/app/Settings.vue'
     expect(() => parseVuePagesConfig({protocol: 'spark-appworks.vue-pages', schemaVersion: 1, pages: [

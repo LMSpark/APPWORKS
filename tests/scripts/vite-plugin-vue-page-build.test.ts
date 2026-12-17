@@ -27,6 +27,13 @@ it('rejects missing and ambiguous source chunks even when the same basename exis
   expect(() => describeVuePageBuild(registry, [page, {...page, fileName: 'js/second.js'}])).toThrow('重复打包')
 })
 
+it('refuses a build proof for two sources sharing one runtime route', () => {
+  const other = 'src/views/platform/Other.vue'
+  const pages = [...registry.pages, {path: '/FIRST', title: 'Other', scope: 'platform', source: other}]
+  const files = [page, {...shared, modules: [other]}]
+  expect(() => describeVuePageBuild({...registry, pages}, files)).toThrow('duplicated page path')
+})
+
 const media = ['fonts/page.woff', 'images/page.svg', 'assets/module.wasm']
 
 it.each(['index.html', 'js/page.js', 'js/task.worker.js', 'style.css', ...media,

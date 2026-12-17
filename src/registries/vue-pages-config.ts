@@ -5,6 +5,10 @@
  * AI用途：核对多入口、隐藏页面、宿主及导航身份约束。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
+import registrySchema from '../../config/schemas/vue-pages.schema.json'
+
+/** 导航、组件映射和构建清单共享静态路径，调用参数不参与登记。 */
+const staticRoute = new RegExp(registrySchema.properties.pages.items.properties.path.pattern)
 
 const VUE_PAGES_PROTOCOL = 'spark-appworks.vue-pages'
 const VUE_PAGES_SCHEMA_VERSION = 1
@@ -80,6 +84,9 @@ function parseVuePage(value: unknown, path: string): VuePageConfigEntry {
   if (!routePath.startsWith('/')) {
     throw new Error(`${path}.path must start with "/".`)
   }
+  if (!staticRoute.test(routePath)) {
+    throw new Error(`${path}.path must be a static route without parameters, empty or relative segments: ${routePath}`)
+  }
   const source = requiredString(page, 'source', path)
   if (!source.startsWith('src/views/') || !source.endsWith('.vue')) {
     throw new Error(`${path}.source must point to a Vue file under src/views/.`)
@@ -120,10 +127,12 @@ function parseVuePage(value: unknown, path: string): VuePageConfigEntry {
 function assertUniquePaths(pages: readonly VuePageConfigEntry[]): void {
   const seen = new Set<string>()
   for (const page of pages) {
-    if (seen.has(page.path)) {
+    // 与运行时作用域索引同键，仅比较时折叠大小写，保留正式路径。
+    const key = page.path.toLowerCase()
+    if (seen.has(key)) {
       throw new Error(`config/navigation/vue-pages.json: duplicated page path "${page.path}".`)
     }
-    seen.add(page.path)
+    seen.add(key)
   }
 }
 

@@ -23,7 +23,8 @@
         "properties": {
           "path": {
             "type": "string",
-            "pattern": "^/"
+            "description": "静态页面路径，忽略大小写后须唯一。参数和片段只在调用时提供。",
+            "pattern": "^(?:/|(?:/(?!\\.{1,2}(?:/|$))[^/?#:\\s\\\\]+)+)$"
           },
           "title": {
             "type": "string",

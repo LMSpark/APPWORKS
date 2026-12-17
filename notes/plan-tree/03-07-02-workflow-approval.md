@@ -26,7 +26,9 @@
 
 ## 验收标准
 
-第 943 批（03-07-02-03，审批设计保存）。[图记录归属](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L31)覆盖原行、编辑值与删除快照。[暂存后](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L149)重核视图与图内容，跨流程或内容变化均保留草稿，数据库和文件零写入。[正常删除](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L6)仅清理原流程，[标题变化](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L16)再明确保存后两处一致。继续核分项回执与原键回读。
+第 944 批（03-07-02-03，审批设计文件回读）。[原批次文件确认](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L202)后保留[视图、文件键和原文本](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L22)，[工作区刷新](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L275)须与之相符才能更新目录。[缺文件、损坏、仅空白变化](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L337)连续重读仍保留原次，恢复后只刷新，不重写。证据限文本接口，原始编码及实际办理版本待核。
+
+第 943 批（03-07-02-03，审批设计保存）。[图记录归属](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L55)覆盖原行、编辑值与删除快照。[暂存后](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L173)重核视图与图内容，跨流程或内容变化均保留草稿，数据库和文件零写入。[正常删除](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L6)仅清理原流程，[标题变化](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L16)再明确保存后两处一致。继续核分项回执与原键回读。
 
 第 942 批（03-07-02-03，审批模型目录）。[复制模型及表单标识](../../src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts#L283)只接受本次查询的正式原行和可读字段。[目录](../../config/pages/workflow/flow-model-list/pagedata.json#L22)未请求 workFormId 时报告未读取，[显式空值、隐藏、替换](../../tests/runtime/page/structured-config/workflow/flow-design/flow-model-directory.test.ts#L77)分开核验。[删除确认](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L245)再次检查原查询，[同键刷新](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L62)零提交。继续核设计分项保存、文件回读与实际办理版本。
 

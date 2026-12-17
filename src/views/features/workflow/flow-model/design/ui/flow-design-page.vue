@@ -41,6 +41,7 @@ const ready = ref(false), loading = ref(false), saving = ref(false), acting=ref(
 let off:(()=>void)|undefined
 const prepared = shallowRef<FlowDesignPreparedViews>(),loadedTarget=ref('')
 const pendingRead = ref<'workspace' | 'directory'>()
+let verifyReadback: (() => void) | undefined
 const readbackPending = computed(() => pendingRead.value !== undefined)
 const acceptedNodeAuthKey = ref('')
 const nodeAuthViewKey = computed(() => {
@@ -271,6 +272,7 @@ async function refreshPrepared(clearSelection = false): Promise<boolean> {
       if (own !== generation || flowModelId.value !== targetId || sparkConsume(PAGE_RUNTIME) !== runtime) throw Error('原流程设计读取已失效')
     }})
     if (own !== generation) return false
+    verifyReadback?.()
     loadedTarget.value=targetId
     prepared.value = next
     off?.();const dataSet=runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
@@ -278,6 +280,7 @@ async function refreshPrepared(clearSelection = false): Promise<boolean> {
     off=dataSet?.onAnyViewChange({rowsChanged:changed,editingChanged:changed,requestStateChanged:changed,mutatingChanged:changed})
     ready.value = true
     if (clearSelection) applyGraphSelection(null)
+    verifyReadback = undefined
     return true
   } catch (cause) {
     if (own === generation) error.value = cause instanceof Error ? cause.message : String(cause)
@@ -334,6 +337,7 @@ async function saveDesign(): Promise<void> {
     const result = readbackPending.value ? {complete: true} : await saveFlowDesignInfo({
       runtime,
       flowModelId: targetId,
+      retainReadback: verify => { verifyReadback = verify },
       assertCurrent: () => {
         props.assertOpen?.()
         if (own !== generation || flowModelId.value !== targetId || sparkConsume(PAGE_RUNTIME) !== runtime) throw Error('原流程设计保存已失效')

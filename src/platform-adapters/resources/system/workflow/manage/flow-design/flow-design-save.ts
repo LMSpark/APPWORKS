@@ -11,7 +11,31 @@ import {buildFlowDesignGraphLayout,serializeFlowDesignGraphJson,type FlowDesignL
 import {FLOW_DESIGN_DOCUMENT_TABLE} from './flow-design-document-resource'
 import {captureFlowDesignNodeAuthSelection} from './flow-design-node-auth'
 
-export type SaveFlowDesignCommand=Readonly<{runtime:PageRuntime;flowModelId:string;assertCurrent?:()=>void}>
+export type SaveFlowDesignCommand=Readonly<{
+ runtime:PageRuntime
+ flowModelId:string
+ assertCurrent?:()=>void
+ retainReadback?:(verify:()=>void)=>void
+}>
+
+/** 保留原次文件键和已确认文本，重读失败不得用新内容覆盖比对依据。 */
+function captureDocumentReadback(document: DataView, command: SaveFlowDesignCommand): () => void {
+ const dataSet = document.dataSet
+ const saved = document.rows[0]
+ const key = saved && document.getPkKey(saved)
+ const content = saved?.['content']
+ return () => {
+  const row = document.rows[0]
+  if (!dataSet || command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID) !== dataSet ||
+   dataSet.getView(document.tableName,document.viewId) !== document ||
+   document.queryContext['flowModelId'] !== command.flowModelId || document.rows.length !== 1 ||
+   !row || typeof key !== 'string' || document.getPkKey(row) !== key ||
+   typeof content !== 'string' || row['content'] !== content) {
+   throw Error('流程设计文件回读不一致，请核对原文件后重试')
+  }
+  document.captureReadRow(row,[document.primaryKey,'content'])()
+ }
+}
 /** 只定位当前工作区，不装载未展示数据或收集其他空间的草稿。 */
 export function flowDesignWorkspaceViews(command:SaveFlowDesignCommand):DataView[]{
  const id=assertFlowDesignTarget(command),dataSet=command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
@@ -171,7 +195,13 @@ export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promis
    !settled.views.every(view => view.state === 'applied' && view.confirmedCount === view.ids.length)) {
    throw Error('流程设计缺少完整保存回执')
   }
-  return {complete: !views.some(dirty)}
+  const complete = !views.some(dirty)
+  const document = views[0]
+  if (complete && document && settled.views.some(item => item.owner === 'file' &&
+   item.tableName === document.tableName && item.viewId === document.viewId)) {
+   command.retainReadback?.(captureDocumentReadback(document,command))
+  }
+  return {complete}
  } catch (cause) {
   const settled = dataSet.saveJournal
   if (!batchId || settled.batchId !== batchId) throw cause

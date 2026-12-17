@@ -557,9 +557,9 @@ it('reuses the same command view when another panel mounts on the same DataSet',
  expect(runtime.getDataSet(WORKFLOW_DESIGN)).toBe(ds)
  expect(view?.destroyed).toBe(false)
 })
-it.each(['pending','receipt','unknown','changed-declaration','inflight','partial','count-gap','conditional'] as const)('preserves the original %s execution across panel remounts',async kind=>{
+it.each(['pending','receipt','unknown','changed-declaration','inflight','partial','count-gap','conditional','orphan'] as const)('preserves the original %s execution across panel remounts',async kind=>{
  const pages:PageRuntime[]=[],f=await workflowExecutionFixture(pages)
- if(kind==='conditional')f.http.records['Base_DataModel_Relation']=[{rowid:'R',dataSetId:'W1',parentModId:'START',childModId:'N1',filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'enabled',operator:'eq',value:false}))}]
+ if(kind==='conditional'||kind==='orphan')f.http.records['Base_DataModel_Relation']=[{rowid:'R',dataSetId:'W1',parentModId:'START',childModId:'N1',filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'enabled',operator:'eq',value:false}))}]
  if(kind==='pending'||kind==='changed-declaration')f.http.records['Base_DataSet']![0]!['inputParams']=JSON.stringify([{rowid:'P',Name:'quantity',FieldType:'int',Value:0}])
  await f.ds.getView('Base_DataSet')!.refresh()
  const {id,presentation}=await f.stage('workflow');expect(presentation.blockedReason).toBeUndefined()
@@ -569,12 +569,12 @@ it.each(['pending','receipt','unknown','changed-declaration','inflight','partial
   f.http.hold=new Promise<void>(resolve=>{release=resolve});saving=f.save(id).catch(cause=>cause)
   await vi.waitFor(()=>expect(f.http.executions).toHaveLength(1))
  }
- if(kind==='partial')f.http.returnedNodes=['START','N1']
+ if(kind==='partial'||kind==='orphan')f.http.returnedNodes=['START',kind==='partial'?'N1':'END']
  if(kind==='count-gap'||kind==='partial')f.http.reportedCount=2
- if(kind==='receipt'||kind==='partial'||kind==='count-gap'||kind==='conditional'){
+ if(kind==='receipt'||kind==='partial'||kind==='count-gap'||kind==='conditional'||kind==='orphan'){
   expect((await f.save(id)).success).toBe(true)
   expect(f.http.executions).toHaveLength(1)
-  expect(f.view.rows[0]?.['completeness']).toBe(kind==='partial'?'partial':kind==='receipt'?'complete':'unverified')
+  expect(f.view.rows[0]?.['completeness']).toBe(kind==='partial'||kind==='orphan'?'partial':kind==='receipt'?'complete':'unverified')
  }
  if(kind==='unknown'){f.http.loseReceipt=true;await expect(f.save(id)).rejects.toThrow('未知')}
  if(kind==='changed-declaration'){
@@ -607,9 +607,9 @@ it.each(['pending','receipt','unknown','changed-declaration','inflight','partial
     expect(f.view.mutating).toBe(true)
     expect(wrapper.findAllComponents(RendererButton).filter(button=>['执行测试','取消测试输入','关闭测试'].includes(button.props('label')??'')).every(button=>button.props('disabled'))).toBe(true)
    }
-   if(kind==='partial')expect(document.body.textContent).toContain('缺少必经节点的回执')
+   if(kind==='partial'||kind==='orphan')expect(document.body.textContent).toContain('回执不完整')
    if(kind==='count-gap'||kind==='conditional')expect(document.body.textContent).toContain('结果完整性尚未核实')
-   if(kind==='receipt'||kind==='partial'||kind==='count-gap'||kind==='conditional'){
+   if(kind==='receipt'||kind==='partial'||kind==='count-gap'||kind==='conditional'||kind==='orphan'){
     const result=wrapper.findAllComponents(FieldJson).find(field=>field.props('field')==='result')!
     expect(result.props('readonly')).toBe(true)
     expect(result.getComponent({name:'JsonTreeEditor'}).props('modelValue')).toContain('SUCCESS')

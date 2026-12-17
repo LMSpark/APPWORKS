@@ -10,7 +10,7 @@ import {fingerprint} from '@/platform-adapters/api/request-input-shared'
 import {WorkflowExecutionApi} from '@/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api'
 
 /** 本次执行从正式定义捕获的可达节点与必经结果；条件分支未核定时不能宣称整流完整。 */
-export type WorkflowExecutionGraph=Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean}>
+export type WorkflowExecutionGraph=Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean;route?:WorkflowReceiptRoute}>
 /** 原命令行的身份及解析后输入；执行目标由本次首轮合同返回。 */
 type WorkflowExecutionCommandInput=Readonly<{commandId:string;mode:'node'|'workflow';nodeId:string;input:unknown}>
 /** 异步准备后仍须在派发前及回执接纳前复核的原执行合同。 */
@@ -114,7 +114,7 @@ export class WorkflowExecutionResource{
     if(output?.length!==count)outputsReconciled=false
     ids.add(id)
    }
-   const missingRequired=mode==='workflow'&&graph?.requiredNodeIds.some(id=>!ids.has(id))
+   const missingRequired=mode==='workflow'&&graph&&(graph.requiredNodeIds.some(id=>!ids.has(id))||missingReceiptPath(graph.route,ids))
    // 当前回执只列节点，不能证明条件连线的实际选择。单节点测试不裁决整流分支。
    const coverageVerified=mode==='node'||graph?.conditional===false&&graph.nodeIds.every(id=>ids.has(id))
    const completeness=missingRequired?'partial':coverageVerified&&outputsReconciled?'complete':'unverified'
@@ -131,4 +131,22 @@ export class WorkflowExecutionResource{
    throw new WorkflowExecutionUnknown(`工作流执行结果未知，禁止重跑：${cause instanceof Error?cause.message:String(cause)}`,{cause})
   }
  }
+}
+
+/** 仅本次正式图中的起点与连线，不携带条件值，也不发送到执行服务。 */
+type WorkflowReceiptRoute=Readonly<{start:string;links:ReadonlyArray<Readonly<{source:string;target:string}>>}>
+
+/** 返回的每一步至少有一条连续回执路径。存在路径仍不能证明实际命中哪条分支。 */
+function missingReceiptPath(route:WorkflowReceiptRoute|undefined,ids:ReadonlySet<string>):boolean{
+ if(!route)return false
+ if(!ids.has(route.start))return true
+ const next=new Map<string,string[]>()
+ for(const {source,target} of route.links){
+  if(!ids.has(source)||!ids.has(target))continue
+  const targets=next.get(source)??[]
+  targets.push(target);next.set(source,targets)
+ }
+ const reached=new Set([route.start])
+ for(const source of reached)for(const target of next.get(source)??[])reached.add(target)
+ return reached.size!==ids.size
 }

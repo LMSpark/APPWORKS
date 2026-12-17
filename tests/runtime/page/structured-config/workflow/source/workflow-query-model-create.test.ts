@@ -476,10 +476,10 @@ describe('workflow query model creation in the original DataSet',()=>{
   http.records['Base_WorkflowNodeDefinition']=[{rowid:'START',workflow_id:'W1',position_type:0},{rowid:'A',workflow_id:'W1',position_type:1},{rowid:'END',workflow_id:'W1',position_type:2}]
   http.records['Base_WorkflowConnectors']=[{rowid:'SA',workflow_id:'W1',sourceID:'START',targetID:'A'},{rowid:'AE',workflow_id:'W1',sourceID:'A',targetID:'END'}]
   http.records['Base_DataModel_Relation']=[];await nodes.refresh();await edges.refresh()
-  const context=new WorkflowExecutionContext(ds,'W1',()=>{})
-  await context.load();expect(context.capture()).toEqual({workflowId:'W1',nodeIds:['START','A','END'],requiredNodeIds:['START','A','END'],conditional:false})
+  const context=new WorkflowExecutionContext(ds,'W1',()=>{}),route={start:'START',links:[{source:'START',target:'A'},{source:'A',target:'END'}]}
+  await context.load();expect(context.capture()).toEqual({workflowId:'W1',route,nodeIds:['START','A','END'],requiredNodeIds:['START','A','END'],conditional:false})
   http.records['Base_DataModel_Relation']=[{rowid:'R',dataSetId:'W1',parentModId:'START',childModId:'A',filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'flag',operator:'eq',value:false}))}]
-  await context.load();expect(context.capture()).toEqual({workflowId:'W1',nodeIds:['START','A','END'],requiredNodeIds:['START'],conditional:true})
+  await context.load();expect(context.capture()).toEqual({workflowId:'W1',route,nodeIds:['START','A','END'],requiredNodeIds:['START'],conditional:true})
   http.records['Base_DataModel_Relation']!.push({...http.records['Base_DataModel_Relation']![0],rowid:'DUPLICATE'})
   await expect(context.load()).rejects.toThrow('多条条件')
   context.dispose();expect(ds.getView('Base_DataModel_Relation','asParent')).toBeDefined()

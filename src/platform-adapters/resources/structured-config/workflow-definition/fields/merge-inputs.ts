@@ -4,7 +4,7 @@
  * 边界：只读正式图，仅写原DataView的input_mapping/output_mapping；不查询、保存、推导源身份或执行连接。
  * AI用途：以标准组件绑定原JSON、只读候选视图及父链字段目录，不复制业务草稿。
  */
-import {DataViewFilterCodec,type DataViewFilterTree,DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
+import {DataViewFilterCodec,DataViewOptionCatalog,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import {parseJsonDocument,type JsonPath} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowQueryAncestors} from './query-inputs'
@@ -121,21 +121,24 @@ function mergeJoinFields(context:ReturnType<typeof scope>,removed?:ReadonlySet<s
    const names=required.get(id)??new Set<string>()
    names.add(name);required.set(id,names)
   }
-  const visit=(tree:DataViewFilterTree):void=>{
-   if('logic'in tree){tree.filters.forEach(visit);return}
-   requireField(tree.field,true)
-   const value=tree.value
-   if(!isRecord(value)||!Object.hasOwn(value,'Type')||value['Type']==='GetConstValue'||value['Type']==='SystemData')return
-   if(value['Type']==='GetTableField'){requireField(value['Field']);return}
-   if(value['Type']==='GetInputParam'){
-    const name=value['ParamName']
-    if(typeof name!=='string'||!name.trim()||name!==name.trim())throw Error('合并连接输入参数无效')
-    if(name.includes('.'))requireField(name)
-    return
+  try{
+   const root=DataViewFilterCodec.decode(raw).toJSON()
+   const visit=(tree:typeof root):void=>{
+    if('logic'in tree){tree.filters.forEach(visit);return}
+    requireField(tree.field,true)
+    const value=tree.value
+    if(!isRecord(value)||!Object.hasOwn(value,'Type')||value['Type']==='GetConstValue'||value['Type']==='SystemData')return
+    if(value['Type']==='GetTableField'){requireField(value['Field']);return}
+    if(value['Type']==='GetInputParam'){
+     const name=value['ParamName']
+     if(typeof name!=='string'||!name.trim()||name!==name.trim())throw Error('合并连接输入参数无效')
+     if(name.includes('.'))requireField(name)
+     return
+    }
+    throw Error('合并连接值函数尚未核定')
    }
-   throw Error('合并连接值函数尚未核定')
+   visit(root)
   }
-  try{visit(DataViewFilterCodec.decode(raw).toJSON())}
   catch(cause){throw Error(`合并连接条件无效：${cause instanceof Error?cause.message:String(cause)}`,{cause})}
  }
  return required

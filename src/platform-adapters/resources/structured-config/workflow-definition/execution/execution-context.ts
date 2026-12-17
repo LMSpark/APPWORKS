@@ -291,7 +291,7 @@ export class WorkflowExecutionContext{
     if(!required.has(id)&&incoming.length&&incoming.every(link=>required.has(link.source)&&conditions.get(JSON.stringify([link.source,link.target]))!==true)){required.add(id);changed=true}
    }
   }
-  return {workflowId:this.workflowId,nodeIds:graph.nodeIds,requiredNodeIds:graph.nodeIds.filter(id=>required.has(id)),conditional:[...conditions.values()].some(Boolean)}
+  return {workflowId:this.workflowId,nodeIds:graph.nodeIds,route:{start:graph.start,links:graph.links},requiredNodeIds:graph.nodeIds.filter(id=>required.has(id)),conditional:[...conditions.values()].some(Boolean)}
  }
  dispose():void{if(!this.ds.destroyed)this.#conditions.dataTable?.destroyView(this.#conditions.viewId)}
 }

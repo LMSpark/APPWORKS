@@ -325,3 +325,21 @@ it.each(['foreign','missing','valid'] as const)('checks merge join fields used o
   expect(f.http.executions[0]?.data).toMatchObject({inputParams:input})
  }
 })
+
+it.each(['gap','alternate','reversed','skipped'] as const)('checks conditional successor receipt paths (%s)',async kind=>{
+ const f=await workflowExecutionFixture(pages)
+ f.http.records['Base_DataModel_Relation']=[{rowid:'R',dataSetId:'W1',parentModId:'START',childModId:'N1',
+  filter:DataViewFilterCodec.serializeStored(DataViewFilter.condition({field:'enabled',operator:'eq',value:false}))}]
+ if(kind==='alternate'){
+  f.http.records['Base_WorkflowConnectors']!.push({rowid:'SE',workflow_id:'W1',sourceID:'START',targetID:'END',params:'[]'})
+  await f.ds.getView('Base_WorkflowConnectors')!.refresh()
+ }
+ f.http.returnedNodes=kind==='skipped'?['START']:kind==='reversed'?['END','N1','START']:['START','END']
+ const {id,presentation}=await f.stage('workflow')
+ expect(presentation.blockedReason).toBeUndefined()
+ expect((await f.save(id)).success).toBe(true)
+ const expected=kind==='gap'?'partial':'unverified'
+ expect(f.view.rows[0]).toMatchObject({commandId:id,completeness:expected,outcome:expected})
+ expect(JSON.parse(String(f.view.rows[0]?.['result']))).toEqual(f.http.returnedNodes.map(nodeId=>expect.objectContaining({nodeId})))
+ expect(f.http.executions).toHaveLength(1)
+})

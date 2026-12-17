@@ -40,7 +40,7 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: config.selectModelScope('WFOBJ_FLOW', []),
     space: {dataSpaceId: scene, name: '工作台'}, models, relations: []}).dataSet
   for (const name of ['ApprovalCommand', 'WFOBJ_FLOW_RELATIONLINE_STEP']) {
-    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid'].map(name => ({name})), {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
+    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
   }
   const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}})
   const command = ds.getView('ApprovalCommand'), steps = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP'), objects = ds.getView('WFOBJ_FLOW')
@@ -184,5 +184,69 @@ it('submits the captured instance and step through the original command view', a
     http.result = false
     await expect(submitApprovalCommand(ds, {action: 'revoke', flowObjectId: 'WF1', stepId: 'S1'})).rejects.toThrow()
     expect(command.hasUnconfirmedSave).toBe(true)
+  } finally {ds.destroy()}
+})
+
+const submission = {action:'submit', flowObjectId:'WF1', stepId:'S1', flowId:'FM1', busRowid:'BUS1', formKey:'F1'}
+
+it('omits absent form parameters and does not send a synthetic form URL', async () => {
+  const {ds, http} = await fixture()
+  try {
+    await submitApprovalCommand(ds, submission)
+    expect(http.calls).toHaveLength(1)
+    expect(http.calls[0]?.data).toMatchObject({formKey:'F1', busRowid:'BUS1'})
+    expect(http.calls[0]?.data).not.toHaveProperty('formParams')
+    expect(http.calls[0]?.data).not.toHaveProperty('formUrl')
+  } finally {ds.destroy()}
+})
+
+it.each([{}, {filter:[false, 0, null, '', {name:' A '}]}])('preserves explicit JSON form parameters %j in the original request', async formParams => {
+  const {ds, http} = await fixture()
+  try {
+    await submitApprovalCommand(ds, {...submission, formParams})
+    expect(http.calls).toHaveLength(1)
+    expect(http.calls[0]?.data).toHaveProperty('formParams', formParams)
+  } finally {ds.destroy()}
+})
+
+it.each(['', 'rowid=BUS1', '{"x":1}', null, [1], {a:undefined}, {nested:[NaN]}, {nested:new Date(0)}])('rejects invalid form parameters %j before dispatch', async formParams => {
+  const {ds, http, command} = await fixture()
+  try {
+    await expect(submitApprovalCommand(ds, {...submission, formParams})).rejects.toThrow(/表单参数/)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+  } finally {ds.destroy()}
+})
+
+it('refuses changed nested form parameters between capture and dispatch', async () => {
+  const {ds, command, http} = await fixture()
+  try {
+    await command.refresh()
+    await command.addRow({...submission, rowid:'C1', nextNode:[], isReturn:false, formParams:{flag:[false]}})
+    command.updateEditingValue('C1', 'formParams', {flag:[true]})
+    await expect(ds.saveRecord(command, 'C1')).rejects.toThrow(/捕获目标/)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+  } finally {ds.destroy()}
+})
+
+it('rejects form parameters changed during the initial command refresh', async () => {
+  const {ds, http, command} = await fixture()
+  try {
+    const formParams = {filter:[false]}
+    const pending = submitApprovalCommand(ds, {...submission, formParams})
+    formParams.filter[0] = true
+    await expect(pending).rejects.toThrow(/表单参数/)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+  } finally {ds.destroy()}
+})
+
+it('does not submit a form address or apply submission parameters to a return', async () => {
+  const {ds, http} = await fixture()
+  try {
+    await expect(submitApprovalCommand(ds, {...submission, formUrl:'/form'})).rejects.toThrow(/表单地址/)
+    await expect(submitApprovalCommand(ds, {...submission, action:'back', formParams:{}})).rejects.toThrow(/表单参数/)
+    expect(http.calls).toHaveLength(0)
   } finally {ds.destroy()}
 })

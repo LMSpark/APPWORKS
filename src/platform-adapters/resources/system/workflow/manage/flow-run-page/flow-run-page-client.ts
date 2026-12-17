@@ -4,6 +4,7 @@
  */
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {isJsonObject, type JsonObject} from '@spark-appworks/spark-json-document'
 import {requestFlowResult, requestFlowOperationResult, type FlowRequestScope} from './flow-http'
 
 export type FlowRunPageClientOptions = Readonly<{
@@ -30,8 +31,8 @@ export type FlowRunSubmitParams = Readonly<{
   nextNode?: readonly FlowRunSubmitNode[]
   flowId: string
   formKey?: string
-  formUrl?: string
-  formParams?: string
+  /** 正式命令的 JSON 对象。与实例表单寻址用的 FormParams 查询串独立。 */
+  formParams?: JsonObject
   busRowid?: string
   curStepId?: string
   flowObjId?: string
@@ -49,6 +50,31 @@ export type FlowRunBackParams = Readonly<{
 
 function normalizeText(value: unknown): string {
   return String(value ?? '').trim()
+}
+
+function isWireValue(value: unknown, parents: Set<object>): boolean {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return true
+  if (typeof value !== 'object') return Number.isFinite(value)
+  if (parents.has(value)) return false
+  const array = Array.isArray(value)
+  const prototype: unknown = Object.getPrototypeOf(value)
+  if (!array && prototype !== null && (!isRecord(prototype) || Object.getPrototypeOf(prototype) !== null)) return false
+  const keys = Object.keys(value)
+  if (array && keys.length !== value.length) return false
+  if (Reflect.ownKeys(value).length !== keys.length + (array ? 1 : 0)) return false
+  parents.add(value)
+  const valid = keys.every((key, index) => {
+    const field = Object.getOwnPropertyDescriptor(value, key)
+    return (!array || key === String(index)) && !!field && 'value' in field && isWireValue(field.value, parents)
+  })
+  parents.delete(value)
+  return valid
+}
+
+/** 拒绝会在 JSON 传输时被静默丢弃、改写或无法序列化的参数。 */
+export function readFlowFormParams(value: unknown): JsonObject {
+  if (!isJsonObject(value) || !isWireValue(value, new Set())) throw Error('审批表单参数须为有效 JSON 对象')
+  return value
 }
 
 export class FlowRunPageClient {
@@ -99,8 +125,7 @@ export class FlowRunPageClient {
         nextNode: params.nextNode ?? [],
         flowId: normalizeText(params.flowId),
         formKey: normalizeText(params.formKey),
-        formUrl: normalizeText(params.formUrl),
-        formParams: normalizeText(params.formParams),
+        ...(params.formParams === undefined ? {} : {formParams: readFlowFormParams(params.formParams)}),
         busRowid: normalizeText(params.busRowid),
         curStepId: normalizeText(params.curStepId),
         flowObjId: normalizeText(params.flowObjId),

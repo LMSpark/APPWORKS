@@ -5,6 +5,7 @@
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {readFlowAppendReceivers} from '../../flow-append-user/command-input'
+import {readFlowFormParams} from '../flow-run-page-client'
 
 type Options = Readonly<{
   view: DataView
@@ -20,7 +21,11 @@ const preflights = new WeakMap<DataView, Readonly<{
   assertAvailable: (row: Readonly<DataRow>) => void
   registerInputProof: (key: string, assertInput: () => void) => () => void
 }>>()
-const inputFields = ['action', 'flowObjectId', 'stepId', 'flowId', 'formKey', 'formUrl', 'formParams', 'busRowid', 'nodeId', 'idea', 'notifyType', 'type', 'targetStepViewKey', 'candidateViewKey']
+const inputFields = ['action', 'flowObjectId', 'stepId', 'flowId', 'formKey', 'busRowid', 'nodeId', 'idea', 'notifyType', 'type', 'targetStepViewKey', 'candidateViewKey']
+export function formSignature(value: unknown): string | undefined {
+  if (value === undefined || value === '') return value
+  return JSON.stringify(readFlowFormParams(value))
+}
 function receiverSignature(value: unknown): string {
   return JSON.stringify(readFlowAppendReceivers(value))
 }
@@ -66,6 +71,7 @@ export class FlowRunCommandResource {
     const assertCapture = (row: Readonly<DataRow>) => {
       const captured = captures.get(row[view.primaryKey])
       if (!captured || [...inputFields, 'isReturn'].some(field => captured.row[field] !== row[field]) || nodeSignature(captured.row['nextNode']) !== nodeSignature(row['nextNode'])
+        || formSignature(captured.row['formParams']) !== formSignature(row['formParams'])
         || row['action'] === 'append' && receiverSignature(captured.row['receiveUsers']) !== receiverSignature(row['receiveUsers'])) {
         throw Error('审批命令与原捕获目标不符')
       }
@@ -78,12 +84,18 @@ export class FlowRunCommandResource {
         || view.dataTable.resourceId !== FlowRunCommandResource.resourceId) throw Error('审批命令实例已失效')
       preflights.set(view, {assertAvailable, registerInputProof})
     }
-    const assertAvailable = (row: Readonly<DataRow>) => {
+    const assertAvailable = (row: Readonly<DataRow>, prepared = false) => {
       assertCurrent()
       if (view.hasUnconfirmedSave || [...dispatched].some(key => !confirmed.has(key))) throw Error('请先核验原审批命令')
       if (!['submit', 'back', 'forceBack', 'toCreator', 'revoke', 'append'].includes(String(row['action']))
         || !String(row['flowObjectId'] ?? '').trim() || !String(row['stepId'] ?? '').trim()) throw Error('审批命令缺少正式动作或目标')
       if (inputFields.some(field => row[field] !== undefined && typeof row[field] !== 'string')) throw Error('审批命令文本输入类型不符')
+      if (row['formUrl'] !== undefined) throw Error('审批命令不接收表单地址')
+      // 通用命令视图给未赋值的输入列填空串。调用方显式传入的文本不属于该缺省值。
+      if (row['formParams'] !== undefined && !(prepared && row['formParams'] === '')) {
+        if (row['action'] !== 'submit' || !view.getColumn('formParams')) throw Error('当前审批命令不接收表单参数')
+        readFlowFormParams(row['formParams'])
+      }
       if (row['isReturn'] !== undefined && typeof row['isReturn'] !== 'boolean') throw Error('审批返回标志须为布尔值')
       nodeSignature(row['nextNode'])
       if (row['action'] === 'append') receiverSignature(row['receiveUsers'])
@@ -115,11 +127,11 @@ export class FlowRunCommandResource {
     return {
       resource: {resourceType: 'command', resourceId: FlowRunCommandResource.resourceId},
       guard: assertCurrent,
-      inputFields: [...inputFields, 'isReturn', 'nextNode', 'receiveUsers'],
+      inputFields: [...inputFields, 'formParams', 'isReturn', 'nextNode', 'receiveUsers'],
       createKey: () => crypto.randomUUID(),
       allowAbandonUnconfirmed: false,
       onPrepareInput: row => {
-        const available = assertAvailable(row)
+        const available = assertAvailable(row, true)
         const key = row[view.primaryKey]
         if (typeof key !== 'string' || key.length === 0 || captures.has(key)) throw Error('审批命令身份重复')
         const callerInput = inputProofs.get(key)

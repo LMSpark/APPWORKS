@@ -7,7 +7,7 @@ import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {FlowRunCommandResource} from './flow-run-command-resource'
-import {createFlowRunPageClient, type FlowRunPageClientOptions} from '../flow-run-page-client'
+import {createFlowRunPageClient, readFlowFormParams, type FlowRunPageClientOptions} from '../flow-run-page-client'
 import {FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID} from '../../flow-runtime-client'
 import {canRevokeFlowAppendRecord} from '../../flow-append-user/flow-append-user-records'
 import {captureAppendConfiguration, captureAppendSelection, readFlowAppendReceivers} from '../../flow-append-user/command-input'
@@ -66,7 +66,8 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
               return {NodeId: node['NodeId'], ExecUserList: Array.isArray(users) ? users.filter((user: unknown): user is string => typeof user === 'string') : []}
             }) : []
             await client.submitOrStart({flowId: String(row['flowId'] ?? ''), flowObjId, curStepId, nextNode,
-              formKey: String(row['formKey'] ?? ''), formUrl: String(row['formUrl'] ?? ''), formParams: String(row['formParams'] ?? ''),
+              formKey: String(row['formKey'] ?? ''),
+              ...(row['formParams'] === undefined || row['formParams'] === '' ? {} : {formParams: readFlowFormParams(row['formParams'])}),
               busRowid: String(row['busRowid'] ?? ''), idea: params.idea, isReturn: row['isReturn'] === true, notifyType: String(row['notifyType'] ?? ''), type: String(row['type'] ?? '')})
             break
           }

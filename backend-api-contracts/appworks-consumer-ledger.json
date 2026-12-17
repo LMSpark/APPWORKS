@@ -7,7 +7,7 @@
     "Dynamic path segments are normalized to {dynamic}; unmatched does not prove a missing backend route.",
     "Presence in this ledger proves a static consumer reference, not successful runtime behavior."
   ],
-  "consumerCount": 238,
+  "consumerCount": 241,
   "directUnmatchedCount": 114,
   "consumers": [
     {
@@ -875,159 +875,177 @@
       "scope": "app-composition"
     },
     {
+      "expression": "/api/File/list",
+      "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
+      "sourceLine": 353,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/File/RemoveFile",
+      "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.test.ts",
+      "sourceLine": 355,
+      "scope": "app-composition"
+    },
+    {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 136,
+      "sourceLine": 137,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/content/text",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 150,
+      "sourceLine": 151,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 166,
+      "sourceLine": 167,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/lastModifiedTime",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 198,
+      "sourceLine": 199,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/list",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 215,
+      "sourceLine": 216,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/RemoveFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-api.ts",
-      "sourceLine": 256,
+      "sourceLine": 252,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 23,
+      "sourceLine": 25,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 43,
+      "sourceLine": 45,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 58,
+      "sourceLine": 60,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 96,
+      "sourceLine": 98,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 109,
+      "sourceLine": 111,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 163,
+      "sourceLine": 165,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 163,
+      "sourceLine": 165,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 195,
+      "sourceLine": 196,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 206,
+      "sourceLine": 207,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 206,
+      "sourceLine": 207,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/DownFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 206,
+      "sourceLine": 207,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 245,
+      "sourceLine": 246,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 247,
+      "sourceLine": 248,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 255,
+      "sourceLine": 256,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 255,
+      "sourceLine": 256,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 265,
+      "sourceLine": 266,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 279,
+      "sourceLine": 280,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/stat",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 279,
+      "sourceLine": 280,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 285,
+      "sourceLine": 286,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
-      "sourceLine": 289,
+      "sourceLine": 290,
+      "scope": "app-composition"
+    },
+    {
+      "expression": "/api/File/v2/UploadFile",
+      "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.test.ts",
+      "sourceLine": 394,
       "scope": "app-composition"
     },
     {
@@ -1039,13 +1057,13 @@
     {
       "expression": "/api/File/v2/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
-      "sourceLine": 163,
+      "sourceLine": 173,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/UploadFile",
       "sourceFile": "src/platform-adapters/api/design/lowcode-design-file-upload.ts",
-      "sourceLine": 167,
+      "sourceLine": 177,
       "scope": "app-composition"
     },
     {
@@ -1255,13 +1273,13 @@
     {
       "expression": "/api/File/inspect/limits",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
-      "sourceLine": 61,
+      "sourceLine": 69,
       "scope": "app-composition"
     },
     {
       "expression": "/api/File/inspect/{dynamic}",
       "sourceFile": "src/platform-adapters/api/platform/resources/semi-structured/pdf-inspect/task-api.ts",
-      "sourceLine": 83,
+      "sourceLine": 91,
       "scope": "app-composition"
     },
     {
@@ -1297,7 +1315,7 @@
     {
       "expression": "/api/ViewData/SaveView",
       "sourceFile": "src/platform-adapters/api/platform/resources/structured-config/logic-view/design-client.ts",
-      "sourceLine": 71,
+      "sourceLine": 75,
       "scope": "app-composition"
     },
     {
@@ -1339,25 +1357,25 @@
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
-      "sourceLine": 210,
+      "sourceLine": 235,
       "scope": "app-composition"
     },
     {
       "expression": "/api/DataOperation/GetData",
       "sourceFile": "src/platform-adapters/resources/database/catalog/table/preview-view-ops.ts",
-      "sourceLine": 236,
+      "sourceLine": 262,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Db/registerServer",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
-      "sourceLine": 314,
+      "sourceLine": 332,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Db/testConnection",
       "sourceFile": "src/platform-adapters/resources/database/dataset-extensions.ts",
-      "sourceLine": 825,
+      "sourceLine": 844,
       "scope": "app-composition"
     },
     {
@@ -1387,49 +1405,49 @@
     {
       "expression": "/api/Flow/GetOptionButtonHandleUserOptionData",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 79,
+      "sourceLine": 105,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/FlowSubmitOrStart",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 96,
+      "sourceLine": 122,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/FlowBack",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 120,
+      "sourceLine": 145,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/FlowForceBack",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 137,
+      "sourceLine": 162,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/FlowToCreator",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 153,
+      "sourceLine": 178,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/CanAutoSubmitAfter",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 170,
+      "sourceLine": 195,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/FlowRevoke",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 185,
+      "sourceLine": 210,
       "scope": "app-composition"
     },
     {
       "expression": "/api/Flow/GetStepHistory",
       "sourceFile": "src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-client.ts",
-      "sourceLine": 199,
+      "sourceLine": 224,
       "scope": "app-composition"
     },
     {

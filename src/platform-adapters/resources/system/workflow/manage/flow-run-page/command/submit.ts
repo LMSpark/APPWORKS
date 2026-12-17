@@ -3,7 +3,7 @@
  * 职责：审批动作只通过原场景命令视图提交，保留未知输入以供核验。
  */
 import type {DataSet, DataRow} from '@spark-appworks/spark-data'
-import {FlowRunCommandResource} from './flow-run-command-resource'
+import {FlowRunCommandResource, formSignature} from './flow-run-command-resource'
 
 /** 只核验原未知捕获；不刷新、不新增命令，也不提交同场景其它视图。 */
 export async function verifyApprovalCommand(dataSet: DataSet): Promise<void> {
@@ -36,10 +36,15 @@ export async function assertApprovalCommandAvailable(dataSet: DataSet, input: Re
 export async function submitApprovalCommand(dataSet: DataSet, input: Readonly<DataRow>, assertInput?: () => void): Promise<void> {
   const view = dataSet.getView('ApprovalCommand', 'default')
   if (!view) throw Error('原审批命令视图已失效')
+  const originalForm = formSignature(input['formParams'])
+  const assertOriginalInput = () => {
+    assertInput?.()
+    if (formSignature(input['formParams']) !== originalForm) throw Error('审批表单参数已变化，请重新确认')
+  }
   await assertApprovalCommandAvailable(dataSet, input)
   if (dataSet.getView('ApprovalCommand', 'default') !== view) throw Error('原审批命令视图已变化')
   const key = crypto.randomUUID()
-  const release = assertInput ? FlowRunCommandResource.registerInputProof(view, key, assertInput) : () => {}
+  const release = FlowRunCommandResource.registerInputProof(view, key, assertOriginalInput)
   try {
     const command = await view.addRow({...input, [view.primaryKey]: key, ...(view.getColumn('isReturn') ? {isReturn: input['isReturn'] ?? false} : {}),
       ...(view.getColumn('receiveUsers') ? {receiveUsers: input['receiveUsers'] ?? []} : {}), nextNode: input['nextNode'] ?? []})

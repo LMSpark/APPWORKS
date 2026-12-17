@@ -122,6 +122,9 @@ export class RegisteredInterfaceCallResource{
      if(!intent.attempt.isDispatched())throw cause
      // 服务在发送前和结果处理阶段共用错误信封，派发后无法从错误码确定外部执行状态。
      intent.attempt.unknown()
+     // 迟到的异常也可能含原企业业务内容。失去原次读取证明后只交付待核状态。
+     try{guard();intent.assertRead()}
+     catch{throw new RegisteredInterfaceCallUnknown('接口调用结果未知，不重新发送，请在原执行域核对原请求')}
      throw new RegisteredInterfaceCallUnknown(`接口调用结果未知，不重新发送：${cause instanceof Error?cause.message:String(cause)}`,{cause})
     }
    },

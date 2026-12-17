@@ -412,3 +412,20 @@ it.each(['qy_provider','qy_api'])('P19 表单寻址字段 %s 不接受同名业�
  expect(f.http.calls).toEqual([])
  expect(f.command.hasUnconfirmedSave).toBe(false)
 })
+it.each(['参数','过滤','接口','切域'] as const)('P19 迟到异常在%s变化后不携带原次业务明细',async change=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ const key=f.command.getPkKey(f.command.rows[0]!)
+ f.http.callRead=async()=>{
+  if(change==='参数')f.parameters.updateEditingValue('A','testvalue','other')
+  if(change==='过滤')f.interfaces.updateEditingValue('I1','resultPath','$.changed')
+  if(change==='接口')f.select('I2')
+  if(change==='切域')f.headers['X-AppId']='app-B'
+  throw Error('old-response-only')
+ }
+ await expect(f.save()).rejects.toThrow('接口调用结果未知，不重新发送，请在原执行域核对原请求')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.command.dataSet?.saveJournal.views).toMatchObject([{state:'unknown',ids:[key]}])
+ expect(f.command.rows[0]?.['result']).toBeFalsy()
+ expect(f.http.calls).toHaveLength(1)
+})

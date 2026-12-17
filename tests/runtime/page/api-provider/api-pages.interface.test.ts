@@ -1076,3 +1076,58 @@ it('P19 结果交付由新实例按原接口读取新增输出键和类型，不
   expect(next.ds.getView('InterfaceCallRequest')!.rows).toEqual([])
   expect(next.http.invocations).toHaveLength(1)
 })
+it.each(['成功','业务拒绝','传输异常'])('P19 同应用切换企业后迟到%s只留原命令待核，不干扰新企业复用',async outcome=>{
+  const selectTenant=(tenant:string)=>api.current.service.readRequestScope.mockReturnValue({
+    token:tenant,headers:{'X-AppId':'APP','tenant-id':tenant,'visit-tenant-id':tenant,'x-FirstFolder':tenant},
+  })
+  selectTenant('A')
+  const first=await interfaceFixture()
+  first.select('I1')
+  await first.tab('调用输出')
+  const old=first.ds.getView('InterfaceCallRequest')!
+  await vi.waitFor(()=>expect(first.ds.getView('_Base_ParamList')!.rows).toHaveLength(1))
+  first.http.invocationResult={token:'A-only',fromA:42}
+  let release=()=>{}
+  const wait=new Promise<void>(resolve=>{release=resolve})
+  let pending=false
+  const disconnect=first.http.interceptors.response.use({onResponse:async response=>{
+    if(!isRecord(response.data)||!isRecord(response.data['Result'])||response.data['Result']['token']!=='A-only')return response
+    pending=true
+    await wait
+    if(outcome==='业务拒绝')Object.assign(response.data,{Code:500,Message:'A-only 拒绝信息'})
+    if(outcome==='传输异常')throw Error('A-only 传输信息')
+    return response
+  }})
+  try{
+    await button(first.wrapper,'调用')!.trigger('click')
+    await vi.waitFor(()=>expect(pending).toBe(true))
+    selectTenant('B')
+    vi.mocked(PageRuntime.prototype.load).mockRestore()
+    const second=await interfaceFixture()
+    second.select('I1')
+    await second.tab('调用输出')
+    const current=second.ds.getView('InterfaceCallRequest')!
+    await vi.waitFor(()=>expect(second.ds.getView('_Base_ParamList')!.rows).toHaveLength(1))
+    second.http.invocationResult={token:'B-only',fromB:1}
+    await button(second.wrapper,'调用')!.trigger('click')
+    await vi.waitFor(()=>expect(current.currentRow?.['result']).toContain('B-only'))
+    const receipt=current.currentRow
+    release()
+    await vi.waitFor(()=>expect(old.hasUnconfirmedSave).toBe(true))
+    await flushPromises()
+    expect(first.ds.saveJournal.views).toMatchObject([{tableName:'InterfaceCallRequest',state:'unknown'}])
+    expect(old.rows[0]?.['result']).toBeFalsy()
+    expect(first.wrapper.text()).toContain('请在原执行域核对原请求')
+    expect(first.wrapper.text()).not.toContain('A-only')
+    expect(second.wrapper.text()).not.toContain('A-only')
+    expect(old.rows[0]?.['commandId']).not.toBe(receipt?.['commandId'])
+    expect(current.currentRow).toBe(receipt)
+    expect(current.hasUnconfirmedSave).toBe(false)
+    await second.tab('输出内容')
+    await button(second.wrapper,'采用上次结果')!.trigger('click')
+    await vi.waitFor(()=>expect(second.ds.getView('Base_TblField')!.rows.map(row=>row['enname'])).toEqual(['token','fromB']))
+    expect(second.http.invocations.map(request=>request.headers?.['tenant-id'])).toEqual(['A','B'])
+    expect(second.http.invocations.every(request=>request.headers?.['X-AppId']==='APP')).toBe(true)
+    expect(second.http.saves).toEqual([])
+  }finally{release();disconnect()}
+})

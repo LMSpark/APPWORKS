@@ -86,7 +86,7 @@ it('sends form fields and the result filter as FormData for a FormData interface
  await f.command.addRow({interfaceId:'I2'});await f.save()
  const data=f.http.calls[0]?.data
  expect(f.http.calls[0]?.url).toBe('/api/dataInterface/callApi/FormData')
- expect(data instanceof FormData?[...data.entries()]:data).toEqual([['name','a.txt'],['qy_is_filter','$']])
+ expect(data instanceof FormData?[...data.entries()]:data).toEqual([['qy_provider','P1'],['qy_api','upload'],['name','a.txt'],['qy_is_filter','$']])
 })
 it('refuses unsaved interface identity and invalid json test values before staging',async()=>{
  const f=await fixture(http=>{http.params[1]={...http.params[1]!,testvalue:'{bad'}})
@@ -240,12 +240,12 @@ it('派发后编辑测试值不把原次结果附到新输入，也不重发',as
  expect(f.command.rows[0]?.['result']).toBeFalsy()
 })
 
-it('保留字段在 Body 内属于独立业务参数',async()=>{
- const f=await fixture(http=>{http.params[0]={...http.params[0]!,parname:'qy_is_filter'}})
+it.each(['qy_api','qy_provider','qy_is_filter'])('保留字段 %s 在 Body 内属于独立业务参数',async field=>{
+ const f=await fixture(http=>{http.params[0]={...http.params[0]!,parname:field}})
  await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
  await f.save()
  expect(f.http.calls).toHaveLength(1)
- expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{qy_is_filter:'wuhan'},qy_is_filter:'$.data'})
+ expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{[field]:'wuhan'},qy_is_filter:'$.data'})
 })
 
 it.each(['','Body/Json','Body/FormData',' Body ','Multipart'])('调用合同拒绝未知请求类型 %s',async RequestType=>{
@@ -278,7 +278,7 @@ it.each(['Body','FormData'])('调用合同保留 %s 文字空格并按正文承�
  expect(f.http.calls).toHaveLength(1)
  const data=f.http.calls[0]?.data
  if(RequestType==='Body')expect(data).toEqual({qy_client_param:{city,opts:[0,false,null,' x ']},qy_is_filter:'$.data'})
- else expect(data instanceof FormData?[...data.entries()]:data).toEqual([['city',city],['opts',raw],['qy_is_filter','$.data']])
+ else expect(data instanceof FormData?[...data.entries()]:data).toEqual([['qy_provider','P1'],['qy_api','weather'],['city',city],['opts',raw],['qy_is_filter','$.data']])
 })
 it('调用合同捕获后仅文字空格变化也不得派发',async()=>{
  const f=await fixture()
@@ -382,4 +382,33 @@ it.each(['参数','接口'])('P19 参数复查后已派发但%s键变化时不�
  expect(f.command.rows[0]?.['result']).toBeFalsy()
  expect(f.command.hasUnconfirmedSave).toBe(true)
  expect(f.http.calls).toHaveLength(1)
+})
+
+it.each(['lost','rejected'] as const)('P19 表单派发 %s 后仍按原次待核且不重复调用',async failure=>{
+ const f=await fixture(http=>{http.failure=failure})
+ f.select('I2')
+ await vi.waitFor(()=>expect(f.parameters.rows.map(row=>row['parid'])).toEqual(['C']))
+ await f.command.addRow({interfaceId:'I2'})
+ await expect(f.save()).rejects.toThrow('结果未知')
+ await expect(f.save()).rejects.toThrow('结果未知')
+ expect(f.command.hasUnconfirmedSave).toBe(true)
+ expect(f.http.calls).toHaveLength(1)
+ const request=f.http.calls[0]!
+ expect(request.params?.['qy_provider']).toBeUndefined()
+ expect(request.params?.['qy_api']).toBeUndefined()
+ const form=request.data
+ if(!(form instanceof FormData))throw Error('未按表单派发')
+ expect(form.getAll('qy_provider')).toEqual(['P1'])
+ expect(form.getAll('qy_api')).toEqual(['upload'])
+ expect(form.getAll('qy_is_filter')).toEqual(['$'])
+})
+
+it.each(['qy_provider','qy_api'])('P19 表单寻址字段 %s 不接受同名业务输入',async field=>{
+ const f=await fixture(http=>{http.params[2]!['parname']=` ${field} `})
+ f.select('I2')
+ await vi.waitFor(()=>expect(f.parameters.rows.map(row=>row['parid'])).toEqual(['C']))
+ await expect(f.command.addRow({interfaceId:'I2'})).rejects.toThrow('寻址字段冲突')
+ expect(f.command.rows).toEqual([])
+ expect(f.http.calls).toEqual([])
+ expect(f.command.hasUnconfirmedSave).toBe(false)
 })

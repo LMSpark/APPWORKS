@@ -34,9 +34,12 @@ export class RegisteredInterfaceCallApi {
     this.#client = new LowcodeClient(http)
   }
 
-  /** FormData 的业务参数和结果过滤共用字段空间，Body 的业务参数独立嵌套。 */
+  /** FormData 的寻址、业务参数和结果过滤共用字段空间，Body 的业务参数独立嵌套。 */
   static assertParameterName(name: string, form: boolean): void {
     if (!name) throw Error('INTERFACE_CALL_SOURCE: 输入参数名称为空')
+    if (form && (name === 'qy_provider' || name === 'qy_api')) {
+      throw Error(`INTERFACE_CALL_SOURCE: 表单参数“${name}”与寻址字段冲突`)
+    }
     if (form && name === resultFilterField) {
       throw Error(`INTERFACE_CALL_SOURCE: 表单参数“${name}”与结果过滤字段冲突`)
     }
@@ -47,14 +50,19 @@ export class RegisteredInterfaceCallApi {
     let data: unknown = {qy_client_param: values, [resultFilterField]: resultFilter}
     if (form) {
       const fields = new FormData()
-      for (const [key, value] of Object.entries(values)) fields.append(key, String(value))
+      fields.append('qy_provider', provider)
+      fields.append('qy_api', name)
+      for (const [key, value] of Object.entries(values)) {
+        RegisteredInterfaceCallApi.assertParameterName(key, true)
+        fields.append(key, String(value))
+      }
       fields.append(resultFilterField, resultFilter)
       data = fields
     }
     return this.#client.requestResult({
       path: form ? '/api/dataInterface/callApi/FormData' : '/api/dataInterface/callApi/Body',
       method: 'POST',
-      params: {qy_provider: provider, qy_api: name},
+      ...(form ? {} : {params: {qy_provider: provider, qy_api: name}}),
       data,
       headers: options.headers,
       retry: 0,

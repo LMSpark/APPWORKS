@@ -743,9 +743,11 @@ describe('external API pages assembled through the standard scenario entry', () 
   })
 })
 
-it.each([['调用输出','调用'],['输出内容','重新设置输出']])('FormData 保留字段冲突阻止%s的%s',async(tab,action)=>{
+it.each(['qy_is_filter','qy_provider','qy_api'].flatMap(field=>[
+  ['调用输出','调用',field],['输出内容','重新设置输出',field],
+]))('FormData 保留字段冲突阻止%s的%s %s',async(tab,action,field)=>{
   records('Base_DataServiceInterface').find(row=>row['rowid']==='I1')!['RequestType']='FormData'
-  records('_Base_ParamList').find(row=>row['pid']==='I1')!['parname']=' qy_is_filter '
+  records('_Base_ParamList').find(row=>row['pid']==='I1')!['parname']=` ${field} `
   const f=await interfaceFixture()
   f.select('I1')
   const calls=f.ds.getView('InterfaceCallRequest')!,outputs=f.ds.getView('Base_TblField')!
@@ -762,7 +764,7 @@ it.each([['调用输出','调用'],['输出内容','重新设置输出']])('Form
   expect(outputs.rows.map(row=>row['enname'])).toEqual(original)
   expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
   expect(f.http.saves).toHaveLength(0)
-  expect(document.body.textContent).toContain('与结果过滤字段冲突')
+  expect(document.body.textContent).toContain(field==='qy_is_filter'?'与结果过滤字段冲突':'与寻址字段冲突')
 })
 
 it.each([['Name','新令牌'],['LinkUrl','/token2']])('接口寻址保存前核公共参数并保留 %s 草稿',async(field,value)=>{

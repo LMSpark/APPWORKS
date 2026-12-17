@@ -344,3 +344,53 @@ it.each(['近似引用', '地址不可读', '身份不可读', '正常'])('关�
   if (mode === '地址不可读') expect(bodyText()).toContain('3306')
   expect(http.saves).toEqual([])
 })
+
+it.each(['removed-visible', 'created-replaced', 'missing-count'] as const)(
+  'requires the association directory to agree with the original receipt and retries reads only (%s)', async mode => {
+    const table = 'Base_AppAndSource_Relation'
+    const reference = {rowid: 'REF-X', sysid: 'APP-1', type: 'database', conid: 'DATABASE-2', conName: '原引用库', isRef: 1}
+    if (mode === 'removed-visible') http.records[table]?.push(reference)
+    const {observed, wrapper} = await open(true, mode === 'missing-count' ? 'manager' : 'relations')
+    if (mode === 'missing-count') rowButtonFor(wrapper, 'needle description', '关联数据库').click()
+    await vi.waitFor(() => expect(bodyText()).toContain('server 1'))
+    const target = [...observed].find(runtime => runtime.getDataSet(DATABASE_RELATIONS_SCENARIO))
+      ?.getDataSet(DATABASE_RELATIONS_SCENARIO)?.getView(table)
+    if (!target) throw Error('缺少原关联视图')
+    const refresh = target.requestRefresh.bind(target)
+    vi.spyOn(target, 'requestRefresh').mockImplementationOnce(options => {
+      http.amendReadResult = (name, result) => {
+        if (name !== table || !Array.isArray(result['Items'])) return
+        if (mode === 'missing-count') delete result['Count']
+        else if (mode === 'removed-visible') Object.assign(result['Items'][0], reference)
+        else Object.assign(result['Items'].find(row => row['conid'] === 'DATABASE-2'), {rowid: 'OTHER'})
+      }
+      return refresh(options)
+    })
+    if (mode === 'removed-visible') {
+      target.setCurrentRowById('REF-X')
+      await settle()
+      confirmBox.mockResolvedValueOnce('confirm')
+      await click('删除')
+    } else {
+      await click('添加')
+      await pickDatabase('database 2', '选择')
+    }
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).toContain('已确认，关联列表回读失败')
+    expect(bodyText()).not.toContain('选择数据库')
+    delete http.amendReadResult
+    if (mode === 'missing-count') {
+      await click('关闭')
+      rowButtonFor(wrapper, 'fixture record 3', '关联数据库').click()
+      await vi.waitFor(() => expect(bodyText()).toContain('server 3'))
+      expect(bodyText()).not.toContain('重读原关联')
+      await click('关闭')
+      rowButtonFor(wrapper, 'needle description', '关联数据库').click()
+      await vi.waitFor(() => expect(bodyText()).toContain('重读原关联'))
+    }
+    await click('重读原关联')
+    expect(bodyText()).toContain(mode === 'removed-visible' ? '删除成功' : '关联成功')
+    expect(bodyText()).not.toContain('重读原关联')
+    expect(http.saves).toHaveLength(1)
+  },
+)

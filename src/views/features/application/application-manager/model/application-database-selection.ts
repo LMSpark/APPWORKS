@@ -43,3 +43,45 @@ export async function withApplicationDatabaseSelection<T>(view: DataView, check:
   assignments.set(view, check)
   try {return await save()} finally {assignments.delete(view)}
 }
+
+/** 单个运行视图内已确认但尚未完成两次读取的原关系。弹窗重开仍须按原应用核对。 */
+export type DatabaseRelationReadback = Readonly<{
+  sysid: string
+  id: string | number
+  databaseId?: string | number
+  operation: '关联' | '删除' | '原关联提交'
+}>
+
+const pending = new WeakMap<DataView, Map<string, DatabaseRelationReadback>>()
+
+export function relationReadbacks(view: DataView): Map<string, DatabaseRelationReadback> {
+  const existing = pending.get(view)
+  if (existing) return existing
+  const entries = new Map<string, DatabaseRelationReadback>()
+  pending.set(view, entries)
+  return entries
+}
+
+/** 精确回读与目录查询必须共同证明同一关系的当前状态。 */
+export function checkRelationDirectory(view: DataView, target: DatabaseRelationReadback): void {
+  view.captureReadResult()()
+  if (!view.isCompleteResult()) throw Error('原应用关联目录未读全')
+  let matches = 0
+  for (const row of view.rows) {
+    view.captureReadRow(row, [view.primaryKey, 'sysid', 'type'])()
+    if (row['sysid'] !== target.sysid || row['type'] !== 'database') throw Error('关联目录超出原应用范围')
+    if (view.getPkKey(row) !== target.id) continue
+    if (target.databaseId === undefined) throw Error('关联目录仍包含已删除的原关系')
+    view.captureReadRow(row, ['conid', 'isRef'])()
+    if (row[view.primaryKey] !== target.id || row['conid'] !== target.databaseId || !isDatabaseReference(row['isRef'])) {
+      throw Error('关联目录与原数据库引用不一致')
+    }
+    matches++
+  }
+  if (target.databaseId !== undefined && matches !== 1) throw Error('关联目录未返回唯一原关系')
+}
+
+/** 只有明确的引用标记允许解除关联，禁止将其他值转换成 1。 */
+export function isDatabaseReference(value: unknown): boolean {
+  return value === 1 || value === '1'
+}

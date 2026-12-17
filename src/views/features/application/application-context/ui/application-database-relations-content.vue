@@ -8,7 +8,8 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
   <div class="database-relations-content">
     <p v-if="message && !choosing" role="alert">{{ message }}</p>
     <RendererButton v-if="receiptBatch" label="核验原提交" :disabled="busy" @click="verifyOriginal" />
-    <RendererTable v-if="currentTarget" :data-view-key="relationKey" :children="relationFields" :toolbar="toolbar" :stripe="true"
+    <RendererButton v-if="pendingRead" label="重读原关联" :disabled="busy" @click="retryRead" />
+    <RendererTable v-if="currentTarget && !pendingRead" :data-view-key="relationKey" :children="relationFields" :toolbar="toolbar" :stripe="true"
       :highlight-current-row="true" :show-data-view-meta="false" />
     <DataViewEntityPickerDialog v-if="choosing" :key="choosing.context.sysid" :data-view-key="candidateKey" title="选择数据库"
       :fields="candidateFields" :filter-fields="candidateFilterFields" :required-fields="candidateRequiredFields"
@@ -20,7 +21,7 @@ AI用途：关联数据库页与应用管理弹窗复用本组件；迁移时核
 import {computed, onBeforeUnmount, onMounted, ref, shallowRef, watch} from 'vue'
 import {buildDataViewKey, RequestState, type DataRow, type DataSetSaveChangesViewResult, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {DataViewEntityPickerDialog, PAGE_RUNTIME, RendererButton, RendererTable, useSparkComponent, type DataViewEntityPickerProof, type RToolbarProps, consumeRequiredPageService} from '@spark-appworks/spark-component'
-import {databaseReferenceId, databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from '../../application-manager/model/application-database-selection'
+import {isDatabaseReference, checkRelationDirectory, relationReadbacks, type DatabaseRelationReadback, databaseReferenceId, databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from '../../application-manager/model/application-database-selection'
 
 const props = defineProps<{sysid: string}>()
 const scenarioId = '93DF05182084B1F0E8DA7283E83BBE0C'
@@ -87,10 +88,14 @@ function isCurrentTarget(relations: DataView, sysid = props.sysid): boolean {
 }
 
 const currentTarget = computed(() => {revision.value; return isCurrentTarget(view(relationKey))})
+const pendingRead = computed(() => {
+  revision.value
+  return currentTarget.value ? relationReadbacks(view(relationKey)).get(props.sysid) : undefined
+})
 const writeBlocked = computed(() => {
   revision.value
   const relations = view(relationKey)
-  return busy.value || relations.mutating || relations.hasUnconfirmedSave || !currentTarget.value
+  return busy.value || !!pendingRead.value || relations.mutating || relations.hasUnconfirmedSave || !currentTarget.value
 })
 const receiptBatch = computed(() => {
   revision.value
@@ -124,6 +129,11 @@ async function loadRelations(): Promise<void> {
     return
   }
   relations.queryContext = {sysid}
+  if (relationReadbacks(relations).has(sysid)) {
+    revision.value++
+    message.value = '原关联提交已确认，请重读原关联'
+    return
+  }
   try {
     await relations.refresh()
     if (isCurrentTarget(relations, sysid) && relations.loadingError) throw relations.loadingError
@@ -230,23 +240,49 @@ async function readRelation(relations: DataView, target: RelationSubmission) {
     assertRow()
     return {readback, row, assertRow}
   }
-  return undefined
+  return {readback, row: undefined, assertRow: readback.captureReadResult()}
 }
 
 async function reportReadback(relations: DataView, request: RelationReadback): Promise<void> {
   const {submission, operation, receipt} = request
   const {sysid, databaseId} = submission
-  if (!isCurrentTarget(relations, sysid)) return
   try {
-    const relationId = acceptedRelationId(submission, receipt)
-    await readRelation(relations, {sysid, id: relationId, ...(databaseId === undefined ? {} : {databaseId})})
-    if (!isCurrentTarget(relations, sysid)) return
-    const result = await relations.requestRefresh({defer: false})
-    if (result.refreshStatus !== 'read') throw new Error(result.message ?? '目录未完成读取')
-    if (isCurrentTarget(relations, sysid)) message.value = operation === '原关联提交' ? '原关联提交已确认' : `${operation}成功`
+    const id = acceptedRelationId(submission, receipt)
+    const target = {sysid, id, operation, ...(databaseId === undefined ? {} : {databaseId})}
+    relationReadbacks(relations).set(sysid, target)
+    await reconcile(relations, target)
   } catch (cause) {
     if (isCurrentTarget(relations, sysid)) message.value = `${operation}已确认，关联列表回读失败：${failure(cause)}`
   }
+}
+
+async function reconcile(relations: DataView, target: DatabaseRelationReadback): Promise<void> {
+  const {sysid, operation} = target
+  const pending = relationReadbacks(relations)
+  const currentRequest = () => isCurrentTarget(relations, sysid) && pending.get(sysid) === target
+  if (!currentRequest()) return
+  try {
+    const exact = await readRelation(relations, target)
+    if (!currentRequest()) return
+    const check = exact.assertRow
+    const result = await relations.requestRefresh({defer: false})
+    if (!currentRequest()) return
+    if (result.refreshStatus !== 'read') throw new Error(result.message ?? '目录未完成读取')
+    check()
+    checkRelationDirectory(relations, target)
+    pending.delete(sysid)
+    message.value = operation === '原关联提交' ? '原关联提交已确认' : `${operation}成功`
+  } catch (cause) {
+    if (currentRequest()) message.value = `${operation}已确认，关联列表回读失败：${failure(cause)}`
+  }
+}
+
+async function retryRead(): Promise<void> {
+  const target = pendingRead.value
+  if (!target || busy.value) return
+  busy.value = true
+  try { await reconcile(view(relationKey), target) }
+  finally { busy.value = false; revision.value++ }
 }
 
 async function verifyOriginal(): Promise<void> {
@@ -349,7 +385,7 @@ async function remove(): Promise<void> {
     assertSelection()
     const checked = await readRelation(relations, {sysid, id, databaseId})
     assertSelection()
-    if (!checked || checked.readback.deleteActionState(checked.row) !== 'enabled') throw Error('当前无删除该关联的权限')
+    if (!checked.row || checked.readback.deleteActionState(checked.row) !== 'enabled') throw Error('当前无删除该关联的权限')
     checked.assertRow()
     if (relations.hasEditingChanges(id) || relations.dirtyTracking.hasPendingChanges(id)) throw Error('原关联尚有待处理的修改')
     if (await relations.removeRow(id) !== true) throw Error('原关联未能暂存删除')
@@ -379,10 +415,6 @@ async function remove(): Promise<void> {
   }
 }
 
-/** 只有明确的引用标记允许解除关联，禁止将其他值转换成 1。 */
-function isDatabaseReference(value: unknown): boolean {
-  return value === 1 || value === '1'
-}
 </script>
 
 <style scoped>

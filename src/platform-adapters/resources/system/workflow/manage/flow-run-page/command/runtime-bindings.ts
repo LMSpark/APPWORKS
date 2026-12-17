@@ -83,6 +83,11 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
           default: throw Error('审批提交结构尚未绑定；本命令不派发')
         }
       },
+      captureStepQuery: () => {
+        const steps = ds?.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
+        if (!steps) throw Error('审批命令缺少宿主步骤查询')
+        return steps.captureReadResult()
+      },
     }).binding()
   }}}
 }

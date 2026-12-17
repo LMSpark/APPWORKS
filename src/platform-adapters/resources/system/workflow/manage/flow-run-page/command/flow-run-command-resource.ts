@@ -12,6 +12,8 @@ type Options = Readonly<{
   guard: () => void
   dispatch: (row: Readonly<DataRow>, onTransportAttempt: (started: boolean) => void) => Promise<void>
   captureTarget: (row: Readonly<DataRow>) => () => void
+  /** 多来源目标单独跟踪步骤查询。只重查实例或候选不能释放已确认动作。 */
+  captureStepQuery?: () => () => void
   /** 临时候选/输入证明不决定已确认目标是否成为新查询，避免关闭编辑器解除防重。 */
   captureInput?: (row: Readonly<DataRow>) => (() => void) | undefined
 }>
@@ -64,7 +66,7 @@ export class FlowRunCommandResource {
 
   public binding(): BindCommandSubmitOptions {
     const {view, guard, dispatch} = this.input
-    const captures = new Map<unknown, Readonly<{row: Readonly<DataRow>; assertTarget: () => void; assertInput?: () => void}>>()
+    const captures = new Map<unknown, Readonly<{row: Readonly<DataRow>; assertTarget: () => void; assertStepQuery: () => void; assertInput?: () => void}>>()
     const inputProofs = new Map<string, () => void>()
     const dispatched = new Set<unknown>()
     const confirmed = new Map<unknown, DataRow>()
@@ -76,6 +78,7 @@ export class FlowRunCommandResource {
         throw Error('审批命令与原捕获目标不符')
       }
       captured.assertTarget()
+      captured.assertStepQuery()
       captured.assertInput?.()
     }
     const assertCurrent = () => {
@@ -87,18 +90,18 @@ export class FlowRunCommandResource {
     const assertDistinct = (row: Readonly<DataRow>) => {
       const receivers = row['action'] === 'append' ? new Set(flowAppendReceiverIds(row)) : undefined
       for (const [key, receipt] of confirmed) {
-        if (receipt['action'] !== row['action'] || receipt['flowObjectId'] !== row['flowObjectId'] || receipt['stepId'] !== row['stepId']) continue
+        if (receipt['flowObjectId'] !== row['flowObjectId'] || receipt['stepId'] !== row['stepId']) continue
         const original = captures.get(key)
         if (!original) throw Error('已确认审批命令缺少原目标证明')
         // 刷新候选或名单不能证明旧加签已解除，也不能证明同一步骤可再次撤回。
-        if (receivers) {
+        if (receivers && receipt['action'] === 'append') {
           if (flowAppendReceiverIds(original.row).some(id => receivers.has(id))) throw Error('部分或全部人员的加签已确认，请核对原步骤并重新选择')
           continue
         }
-        if (row['action'] === 'revoke' && (Boolean(original.row['targetStepViewKey']) || Boolean(row['targetStepViewKey']))) {
+        if (receipt['action'] === 'revoke' && row['action'] === 'revoke' && (Boolean(original.row['targetStepViewKey']) || Boolean(row['targetStepViewKey']))) {
           throw Error('原参与人步骤撤回已确认，请核对结果，勿重复撤回')
         }
-        try {original.assertTarget()} catch {continue}
+        try {original.assertStepQuery()} catch {continue}
         throw Error('本次正式查询的审批动作已确认，请重新查询目标状态后办理')
       }
     }
@@ -152,7 +155,8 @@ export class FlowRunCommandResource {
           if (!dispatched.has(key)) callerInput?.()
         } : undefined
         assertInput?.()
-        captures.set(key, {row: Object.freeze(structuredClone(row)), assertTarget: available.assertTarget, ...(assertInput ? {assertInput} : {})})
+        const assertStepQuery = this.input.captureStepQuery?.() ?? available.assertTarget
+        captures.set(key, {row: Object.freeze(structuredClone(row)), assertTarget: available.assertTarget, assertStepQuery, ...(assertInput ? {assertInput} : {})})
       },
       submit: async row => {
         assertCurrent()

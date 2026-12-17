@@ -134,6 +134,7 @@ it('submits the captured instance and step through the original command view', a
     expect(http.calls[0]?.url).toBe('/api/Flow/FlowSubmitOrStart')
     expect(http.calls[0]?.data).toMatchObject({flowObjId: 'WF1', curStepId: 'S1', busRowid: 'BUS1', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
     for (const [action, endpoint] of [['back', 'FlowBack'], ['forceBack', 'FlowForceBack'], ['toCreator', 'FlowToCreator'], ['revoke', 'FlowRevoke']]) {
+      await steps.refresh()
       await submitApprovalCommand(ds, {action, flowObjectId: 'WF1', stepId: 'S1', nodeId: 'N1', idea: '退回'})
       expect(http.calls.at(-1)?.url).toBe(`/api/Flow/${endpoint}`)
     }
@@ -319,5 +320,30 @@ it('rejects missing forceBack target before transport without locking the origin
     expect(http.calls).toHaveLength(0)
     await submitApprovalCommand(ds, {...input, nodeId:'N1'})
     expect(http.calls).toHaveLength(1)
+  } finally {ds.destroy()}
+})
+
+it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('requires a new step query after confirmed %s before switching action', async action => {
+  const target = {rowid:'S1', WFOBJID:'WF1'}
+  const rows = [target]
+  const {ds, http, command, objects, steps} = await fixture(rows)
+  const next = {...submission, action: action === 'submit' ? 'back' : 'submit', nodeId:'N1'}
+  try {
+    await submitApprovalCommand(ds, {...submission, action, nodeId:'N1'})
+    await command.refresh()
+    await expect(submitApprovalCommand(ds, next)).rejects.toThrow('已确认')
+    await objects.refresh()
+    await expect(submitApprovalCommand(ds, next)).rejects.toThrow('已确认')
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(http.calls).toHaveLength(1)
+    await steps.refresh()
+    await submitApprovalCommand(ds, next)
+    expect(http.calls).toHaveLength(2)
+    expect(http.calls[1]?.url).toBe(action === 'submit' ? '/api/Flow/FlowBack' : '/api/Flow/FlowSubmitOrStart')
+    rows.splice(0)
+    await steps.refresh()
+    await expect(submitApprovalCommand(ds, submission)).rejects.toThrow('唯一正式步骤')
+    expect(http.calls).toHaveLength(2)
   } finally {ds.destroy()}
 })

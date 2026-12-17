@@ -89,3 +89,23 @@ it.each(['append', 'revoke'])('rechecks prepared %s against confirmations receiv
     expect(dispatch).toHaveBeenCalledTimes(2)
   } finally {ds.destroy()}
 })
+
+it.each(['back', 'append', 'revoke'])('rejects a prepared %s after another action confirms on its step', async action => {
+  const ds = DataSet.fromJson({scenarioId:'approval', tables:{}})
+  const view = ensureDataSetResourceView({dataSet:ds, tableName:'ApprovalCommand', resource:{resourceType:'command', resourceId:'workflow:approval'}, columns:[{name:'rowid', primary:true}]})
+  const dispatch = vi.fn(async () => {})
+  const binding = new FlowRunCommandResource({view, dispatch, guard:() => {}, captureTarget:() => () => {}}).binding()
+  const original = {rowid:'first', action:'submit', flowObjectId:'WF', stepId:'S1'}
+  const other = {...original, rowid:'second', action, ...(action === 'append' ? {receiveUsers:['U1:甲']} : {})}
+  try {
+    binding.onPrepareInput?.(original)
+    binding.onPrepareInput?.(other)
+    await binding.submit(original)
+    await expect(binding.submit(other)).rejects.toThrow('已确认')
+    expect(dispatch).toHaveBeenCalledOnce()
+    const independent = {...other, rowid:'third', flowObjectId:'OTHER'}
+    binding.onPrepareInput?.(independent)
+    await binding.submit(independent)
+    expect(dispatch).toHaveBeenCalledTimes(2)
+  } finally {ds.destroy()}
+})

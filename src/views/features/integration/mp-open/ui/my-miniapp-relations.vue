@@ -18,7 +18,8 @@ AI用途：查看或独立重开一个账号的关联结果，账套和渠道命
 
 <script setup lang="ts">
 import {RendererButton, RendererTable} from '@spark-appworks/spark-component'
-import {buildDataViewKey, type DataView, type DataViewFilterTree} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {bindMiniappQueryScope} from '@/platform-adapters/resources/integration/mp-open/miniapp-query-scope'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
@@ -44,11 +45,10 @@ const {ready,loading,error,loadCurrentRoute}=useFeaturePageRuntime({
     const deploy=dataSet?.getView(deployments,'deployments')
     const binding=dataSet?.getView(bindings,'bindings')
     if(!deploy || !binding) throw Error('当前账号关联视图未装配')
-    const scope:DataViewFilterTree={field:'channel_account_id',operator:'eq',value:props.accountKey}
-    applicationView.applyViewConfig({scopeFilter:scope})
-    deploy.applyViewConfig({scopeFilter:scope})
-    binding.applyViewConfig({scopeFilter:{logic:'and',filters:[scope,
-      {field:'usage_code',operator:'eq',value:'RUNTIME'},{field:'status',operator:'eq',value:'ACTIVE'}]}})
+    const scope={channel_account_id:props.accountKey}
+    bindMiniappQueryScope(applicationView,'账号关联',scope)
+    bindMiniappQueryScope(deploy,'账号关联',scope)
+    bindMiniappQueryScope(binding,'账号关联',{...scope,usage_code:'RUNTIME',status:'ACTIVE'})
   },
 })
 </script>

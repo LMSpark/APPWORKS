@@ -59,13 +59,20 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
   })
   const readSlow = vi.fn(() => pending)
   const readFast = vi.fn(async () => ({rows: rows.map(row => ({...row})), total: rows.length}))
+  const pages=new Map<string,DataRow[]>()
   const views = members.map(([tableName, viewId], index) => {
     const view = dataSet.getView(tableName, viewId)
     if (!view) throw new Error('Missing fixture named view')
     bindDataSetReadonlyCommandQuery(view, {
       resource: {resourceType: 'service-query', resourceId: tableName},
       guard: () => {},
-      ...(index === 0 && fastCount === 'reported' ? {loadPage: readFast} :
+      ...(feature==='relations'?{loadPage:async()=>{
+        const page=pages.get(viewId)
+        if(page)return {rows:page,total:page.length}
+        if(index===0)return readFast()
+        const items=index===1?await readSlow():[]
+        return {rows:items,total:items.length}
+      }}:index === 0 && fastCount === 'reported' ? {loadPage: readFast} :
         {loadRows: index === 0 ? async () => (await readFast()).rows : index === 1 ? readSlow : async () => []}),
     })
     return view
@@ -118,7 +125,7 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
       throw error
     }
   }
-  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny, accountDirectory, tables}
+  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny, accountDirectory, tables, pages, views}
 }
 
 describe('independent mp-open initial reads', () => {
@@ -349,4 +356,43 @@ it('keeps the operator section live when the separate account view is absent', a
     expect(wrapper.get('[aria-label="运营号"]').text()).toContain('没有符合条件的运营号')
     expect(read).toHaveBeenCalledOnce()
   } finally {wrapper.unmount()}
+})
+
+it.each([
+  ['applications',{channel_account_id:'OTHER'}],
+  ['deployments',{channel_account_id:'OTHER'}],
+  ['bindings',{channel_account_id:'OTHER'}],
+  ['bindings',{usage_code:'DESIGN'}],
+  ['bindings',{status:'INACTIVE'}],
+  ['applications',{channel_account_id:null}],
+  ['applications',{id:'ONE'}],
+  ['bindings',{id:' '}],
+  ['deployments',{channel_account_id:' ACCOUNT '}],
+] as const)('账号关联 %s 拒收整页异常记录 %o 并可独立重查',async (name,patch)=>{
+  const f=await openFeature('relations')
+  try{
+    f.settle([{id:'DEP',channel_account_id:'ACCOUNT'}])
+    await vi.waitFor(()=>expect(f.views.every(view=>view.requestState===RequestState.Loaded)).toBe(true))
+    const target=f.views.find(view=>view.viewId===name)!
+    const others=f.views.filter(view=>view!==target).map(view=>view.captureReadResult())
+    const valid={id:'ONE',channel_account_id:'ACCOUNT',usage_code:'RUNTIME',status:'ACTIVE'}
+    f.pages.set(name,[valid,{...valid,id:'TWO',...patch}])
+    expect((await target.requestRefresh()).refreshStatus).toBe('failed')
+    expect(target.loadingError?.message).toContain('账号关联查询范围')
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('账号关联查询范围')
+    expect(()=>target.captureReadResult()).toThrow()
+    expect(target.rows.some(row=>row['id']==='TWO')).toBe(false)
+    for(const verify of others)verify()
+    f.pages.set(name,[valid])
+    expect((await target.requestRefresh()).refreshStatus).toBe('read')
+    expect(target.rows).toMatchObject([{id:'ONE',channel_account_id:'ACCOUNT'}])
+    await flushPromises()
+    expect(f.wrapper.text()).not.toContain('账号关联查询范围')
+    for(const verify of others)verify()
+  }finally{
+    f.wrapper.unmount()
+    f.settle([])
+    await flushPromises()
+  }
 })

@@ -3,7 +3,7 @@
  * 职责：核对本人本次待办与原流程步骤，历史步骤可见性不授予办理资格。
  * 边界：仅收窄普通办理，不替代服务端的当前状态、动作许可和并发裁决。
  */
-import type {DataRow, DataSet} from '@spark-appworks/spark-data'
+import {withQueryView, type DataRow, type DataSet} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {FLOW_WORKBENCH_WAITING_META} from '../../flow-workbench/flow-workbench-filters'
 
@@ -29,7 +29,7 @@ export function captureHandlingWaiting(ds: DataSet, step: DataRow, modelId: unkn
   const row = view?.rows[0], userId = currentUser()
   const history = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP')
   if (!history || !view || view.loadingError || view.queryConfig.allPages !== true || view.queryConfig.maxRows !== undefined
-    || !row || view.rows.length !== 1 || view.total !== 1 || view.nextPageAvailable === true) throw Error('当前步骤缺少本人唯一待办，请重新查询')
+    || !row || !view.isCompleteResult(1)) throw Error('当前步骤缺少本人唯一待办，请重新查询')
   const assertStep = history.captureReadRow(step, ['rowid', 'WFOBJID', 'ReceiveNodeModelId'])
   const fields = ['rowid','wfid','FlowID','StepID','NodeID','UserID']
   if (Object.hasOwn(row, 'WFOBJID')) fields.push('WFOBJID')
@@ -54,4 +54,33 @@ export function captureHandlingWaiting(ds: DataSet, step: DataRow, modelId: unkn
   }
   assertCurrent()
   return assertCurrent
+}
+
+/** 办理参数与业务表单可能耗时。派发前独立重查同一人的原任务，不能用另一个待办替换。 */
+export async function recheckHandlingWaiting(ds: DataSet | undefined): Promise<void> {
+  const view = ds?.getView(FLOW_WORKBENCH_WAITING_META, 'handlingWaiting')
+  const original = view?.rows[0], userId = currentUser()
+  if (!view || !original || !view.isCompleteResult(1)) throw Error('缺少本人原待办')
+  const fields = ['rowid','wfid','FlowID','StepID','NodeID','UserID','WFOBJID']
+  const keys = fields.filter(key => key !== 'WFOBJID' || Object.hasOwn(original, key))
+  const assertOriginal = view.captureReadRow(original, keys)
+  if (original['UserID'] !== userId) throw Error('原待办办理人已变化')
+  const assertQuery = view.captureReadResult()
+  await withQueryView(view,'approvalWaitingCheck',async fresh => {
+    await fresh.refresh()
+    assertQuery(); assertOriginal()
+    if (fresh.loadingError) throw fresh.loadingError
+    const row = fresh.rows[0]
+    if (currentUser() !== userId || ds?.getView(FLOW_WORKBENCH_WAITING_META,'handlingWaiting') !== view ||
+      !row || !fresh.isCompleteResult(1) ||
+      fresh.queryConfig.allPages !== true || fresh.queryConfig.maxRows !== undefined ||
+      ['wfid','stepId','currentUserId'].some(key => fresh.queryContext[key] !== view.queryContext[key])) {
+      throw Error('未查到本人唯一的原待办')
+    }
+    fresh.captureReadResult()()
+    fresh.captureReadRow(row, keys)()
+    if (fields.some(key => Object.hasOwn(row,key) !== Object.hasOwn(original,key) || row[key] !== original[key])) {
+      throw Error('原待办身份已变化')
+    }
+  })
 }

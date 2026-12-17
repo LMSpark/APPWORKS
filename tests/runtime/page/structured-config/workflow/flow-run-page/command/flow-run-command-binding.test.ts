@@ -619,3 +619,52 @@ it.each(['ApprovalOptions','ApprovalContinuation'])('P16 rejects replaced %s bef
     expect(http.calls).toMatchObject([{url:'/api/Flow/CanAutoSubmitAfter',data:{curStepId:'S1'}}])
   } finally {ds.destroy()}
 })
+it.each(['gone','other-person','other-task','other-step','other-node','other-model','other-instance','conflict','ambiguous'])('P17 checks the live waiting task before dispatch after %s',async mode=>{
+  const {ds,http,waiting,rows,command}=await fixture()
+  try {
+    const initial=rows[0]!, loaded=waiting.rows[0]
+    rows[0]={...initial}
+    if(mode==='gone')rows.splice(0)
+    if(mode==='other-person')rows[0]!.UserID='U2'
+    if(mode==='other-task')rows[0]!.rowid='WAIT2'
+    if(mode==='other-step')rows[0]!.StepID='S2'
+    if(mode==='other-node')rows[0]!.NodeID='N3'
+    if(mode==='other-model')rows[0]!.FlowID='FM2'
+    if(mode==='other-instance')rows[0]!.wfid='WF2'
+    if(mode==='conflict')rows[0]!.WFOBJID='WF2'
+    if(mode==='ambiguous')rows.push({...initial,rowid:'WAIT2'})
+    for(const action of ['submit','back','forceBack','toCreator']){
+      await expect(submitApprovalCommand(ds,{...submission,action,nodeId:'N1'})).rejects.toThrow(/待办/)
+      expect(waiting.rows[0]).toBe(loaded)
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+    rows.splice(0,rows.length,initial)
+    await submitApprovalCommand(ds,submission)
+    expect(http.calls).toHaveLength(1)
+  }finally{ds.destroy()}
+})
+it.each(['read-error','incomplete','user-switch','changed-context','hidden'])('P17 keeps a %s waiting check unsent and releases the temporary view',async mode=>{
+  const {ds,http,waiting,command,waitingPage}=await fixture()
+  const create=waiting.createQueryView.bind(waiting)
+  const probe=vi.spyOn(waiting,'createQueryView').mockImplementationOnce(id=>{
+    const fresh=create(id)
+    if(mode==='read-error')vi.spyOn(fresh,'refresh').mockRejectedValueOnce(Error('待办读取失败'))
+    if(mode==='incomplete')waitingPage.additionalRows=1
+    if(mode==='user-switch')actor.userId='U2'
+    if(mode==='changed-context')fresh.queryContext={...fresh.queryContext,stepId:'S2'}
+    if(mode==='hidden'){
+      const access=fresh.fieldAccess.bind(fresh)
+      vi.spyOn(fresh,'fieldAccess').mockImplementation((row,key)=>key==='UserID'?{...access(row,key),read:'masked'}:access(row,key))
+    }
+    return fresh
+  })
+  try{
+    await expect(submitApprovalCommand(ds,submission)).rejects.toThrow(/未发送审批/)
+    expect(probe.mock.results[0]?.value.destroyed).toBe(true)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  }finally{actor.userId='U1';probe.mockRestore();ds.destroy()}
+})

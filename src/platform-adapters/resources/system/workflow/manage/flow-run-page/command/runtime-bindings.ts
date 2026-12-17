@@ -9,7 +9,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {captureHandlingPeople} from '../input/handling-people'
 import {captureHandlingOptions} from './handling-options'
-import {captureHandlingWaiting} from './handling-waiting'
+import {captureHandlingWaiting, recheckHandlingWaiting} from './handling-waiting'
 import {FlowRunCommandResource} from './flow-run-command-resource'
 import {createFlowRunPageClient, readFlowFormParams, type FlowRunPageClientOptions} from '../flow-run-page-client'
 import {FLOW_WORKBENCH_SCENARIO_ID, FLOW_MONITOR_SCENARIO_ID} from '../../flow-runtime-client'
@@ -71,6 +71,16 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
       dispatch: async (row, onTransportAttempt) => {
         const flowObjId = String(row['flowObjectId']), curStepId = String(row['stepId'])
         const params = {flowObjId, curStepId, nodeId: String(row['nodeId'] ?? ''), idea: String(row['idea'] ?? '')}
+        if (['submit','back','forceBack','toCreator'].includes(String(row['action']))) {
+          try {
+            guard()
+            await recheckHandlingWaiting(ds)
+            guard()
+          } catch (cause) {
+            onTransportAttempt(false)
+            throw Error('本人待办复核未通过，本次未发送审批，请重查原任务及办理结果', {cause})
+          }
+        }
         switch (row['action']) {
           case 'append': await appendClient.addReceiveUsers({rowid: curStepId, WFOBJID: flowObjId}, readFlowAppendReceivers(row['receiveUsers']), onTransportAttempt); break
           case 'submit': {

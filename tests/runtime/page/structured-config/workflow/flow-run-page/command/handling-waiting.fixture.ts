@@ -11,7 +11,8 @@ export function handlingFixture(ds: DataSet, wfid: string, flowId: string) {
   if (!filter.ok) throw Error('本人待办过滤声明无效')
   waiting.configure({...views.handlingWaiting, filterExpression: filter.value.toJSON()})
   const rows = [{rowid:'WAIT', wfid, WFOBJID:wfid, FlowID:flowId, StepID:'S1', NodeID:'N2', UserID:'U1'}]
-  bindDataSetReadonlyCommandQuery(waiting, {resource, guard:() => {}, loadRows:async () => rows})
+  const waitingPage = {additionalRows:0}
+  bindDataSetReadonlyCommandQuery(waiting, {resource, guard:() => {}, loadPage:async () => ({rows,total:rows.length+waitingPage.additionalRows})})
   waiting.queryContext = {wfid, stepId:'S1', currentUserId:'U1'}
-  return {waiting, rows}
+  return {waiting, rows, waitingPage}
 }

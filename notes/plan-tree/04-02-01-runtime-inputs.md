@@ -27,7 +27,9 @@
 
 ## 验收标准
 
-2026-12-18 第 1031 批（04-02-01-01，本地原生入口）。[装配时](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L236)记录声明键是否存在及原值，延后场景在装配通知时固定本次视图。[交给界面前和首次派发前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L266)逐项核对。[同一实例反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L451)覆盖主查询期间改 false、删 0、替换显式 null、混入页面专用参数。四种情况均不向同步监听器交付错误视图，只保留一次主查询。追加独立条件可读，交付瞬间改键则停止可选查询。[延后装配](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L247)将固定 0 改成 10，设备区报错且零读取，主区仍可用。节点正式持久化和企业启用另验。
+2026-12-18 第 1032 批（04-02-01-02，本地原生页）。[必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L247)按原场景、正式模型和视图键重新解析，逐个对照装配时的对象。复合入口在交付前核对，独立区块在各自首读返回时核对。[小程序账号关联](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L580)替换已读安装申请或在读渠道部署后，撤下旧列表并提供重试，不刷新同名替代视图。[草稿及待核回执](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L515)由原实例保留，另一查询尚未结束也能拦住重装。解除保留条件后，重试取得新的视图。可选账号区仍独立处理。验证范围止于首读，未证明线上授权或跨企业业务回读。
+
+2026-12-18 第 1031 批（04-02-01-01，本地原生入口）。[装配时](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L236)记录声明键是否存在及原值，延后场景在装配通知时固定本次视图。[交给界面前和首次派发前](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L270)逐项核对。[同一实例反例](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L451)覆盖主查询期间改 false、删 0、替换显式 null、混入页面专用参数。四种情况均不向同步监听器交付错误视图，只保留一次主查询。追加独立条件可读，交付瞬间改键则停止可选查询。[延后装配](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L247)将固定 0 改成 10，设备区报错且零读取，主区仍可用。节点正式持久化和企业启用另验。
 
 2026-12-16 第 704 批（04-02-01-04，本地验证）。[设备详情与编辑](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L183)共用延后装配的设备空间。分别让详情、编辑排在前面，缺编辑视图时只给编辑区返回错误，主区保持就绪，详情按原参数读一次 D1。退出后主视图、设备视图和设备空间均释放，区块引用清空。若编辑是入口必需项，缺失则在首读前释放。若[延后空间的必需输入](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L575)指向缺失视图，则释放该空间并保留主空间。未验证正式设备共享关系。
 

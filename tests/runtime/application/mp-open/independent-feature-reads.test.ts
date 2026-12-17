@@ -577,3 +577,28 @@ it.each(['blank','missing','hidden'] as const)('账号渠道 %s 时不查部署�
     expect(applications?.props('actions')?.children?.length??0).toBe(0)
   }finally{f.wrapper.unmount();f.settle([])}
 })
+it.each(['applications','deployments'])('withdraws the original account relations if the required %s view is replaced during initial reads', async viewId => {
+  const f = await openFeature('relations')
+  try {
+    await vi.waitFor(() => expect(f.readSlow).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(f.fast.requestState).toBe(RequestState.Loaded))
+    expect(f.wrapper.find('[aria-label="安装申请"]').exists()).toBe(true)
+    const original = viewId === 'applications' ? f.fast : f.slow
+    const table = original.dataTable!
+    table.destroyView(viewId)
+    const replacement = table.addView(viewId)
+    const refresh = vi.spyOn(replacement,'refresh')
+    f.settle([{id:'OLD'}])
+    await flushPromises()
+    expect(f.wrapper.text()).toContain('必需视图已变化')
+    expect(f.wrapper.find('[aria-label="安装申请"]').exists()).toBe(false)
+    expect(f.wrapper.text()).toContain('重试')
+    expect(refresh).not.toHaveBeenCalled()
+    expect(replacement.destroyed).toBe(true)
+    expect(f.readFast).toHaveBeenCalledOnce()
+    expect(f.readSlow).toHaveBeenCalledOnce()
+  } finally {
+    f.wrapper.unmount()
+    f.settle([])
+  }
+})

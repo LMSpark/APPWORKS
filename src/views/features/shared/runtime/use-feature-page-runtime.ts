@@ -243,12 +243,16 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           originalViews.set(key, item)
         }
       }) : undefined
-      if (prepareView) {
-        prepareView(view)
+      // 视图自身的读取状态不能证明同名键仍解析到本次装配的对象。
+      const assertRequiredViews = () => {
         if (runtime.resolveView(buildDataViewKey(modelName, viewId, scenarioId)) !== view
           || requiredOptions().some((item,index) => item !== required[index])) {
-          throw new Error(`${title}准备期间必需视图已变化`)
+          throw new Error(`${title}必需视图已变化，请重新加载`)
         }
+      }
+      if (prepareView) {
+        prepareView(view)
+        assertRequiredViews()
         assertViewInputs(original)
       }
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
@@ -288,7 +292,11 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         void Promise.all(optional.map(readOptional)).finally(stopCapture)
       }
       if (independentInitialReads) {
-        const reads = Promise.all(views.map(item => item.refresh()))
+        const reads = Promise.all(views.map(async item => {
+          await item.refresh()
+          // 其他区块可能仍在等待，已返回的区块不能继续展示失效绑定。
+          if (live()) assertRequiredViews()
+        }))
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true
         loading.value = false
@@ -301,6 +309,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         await Promise.all(originalReads.map(item => item.read()))
         if (!isCurrent(current, own) || target.value !== binding) return
         for (const reading of originalReads) reading.assertCurrent()
+        assertRequiredViews()
       } finally {
         for (const reading of originalReads) reading.disconnect()
       }
@@ -309,8 +318,14 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       startOptionalReads()
     } catch (cause) {
       if (current && isCurrent(current, own)) {
+        // 独立首读期间页面已可编辑，失效只撤下界面，待核事项仍由原实例持有。
+        const retain = ready.value && mustRetain()
         ready.value = false
-        session.dispose()
+        optionalResults.value = new Map()
+        if (retain) {
+          reloadBlocked.value = true
+          sparkRemove(PAGE_RUNTIME)
+        } else session.dispose()
       }
       if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)
     } finally {

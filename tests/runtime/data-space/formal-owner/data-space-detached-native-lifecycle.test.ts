@@ -511,3 +511,60 @@ it.each(['stable','replace','late','plain-replace','plain-late','active','limit'
     }
   } finally {wrapper.unmount();ds.destroy()}
 })
+
+it.each(['draft','receipt'])('keeps the original %s when a required view changes after early display', async mode => {
+  const {ds,view} = connectedView(new DataSpaceFixtureHttpClient())
+  let release = () => {}
+  const pending = new Promise<void>(resolve => {release = resolve})
+  let finishPeer = () => {}
+  const peerRead = new Promise<void>(resolve => {finishPeer = resolve})
+  const peer = ds.getTable('Payroll')!.addView('peer')
+  vi.spyOn(peer,'refresh').mockImplementationOnce(() => peerRead)
+  const refresh = view.refresh.bind(view)
+  vi.spyOn(view,'refresh').mockImplementationOnce(async () => {await refresh();await pending})
+  const next = connectedView(new DataSpaceFixtureHttpClient())
+  next.ds.getTable('Payroll')!.addView('peer').bindQueryExecutor(next.executor)
+  nativeLoader.mockReset().mockResolvedValueOnce(ds).mockResolvedValueOnce(next.ds)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  let receipt = false
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1', modelName:'Payroll',viewId:'list',
+      componentType:'native-retain', title:'Payroll',independentInitialReads:true,preserveRuntime:()=>receipt,
+      ...(mode === 'draft' ? {optionViews:['FORM-1@Payroll@peer']} : {})})
+    return () => h('main')
+  }})
+  const path = '/apps/APP-A/native-retain'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(feature.ready.value).toBe(true)
+    const runtime = feature.session.runtime!
+    const source = {isDirty:mode === 'draft',subscribe:()=>()=>{}}
+    runtime.setExternalDirtySource('pending',source)
+    receipt = mode === 'receipt'
+    const table = ds.getTable('Payroll')!
+    table.destroyView('list')
+    table.addView('list')
+    release()
+    await flushPromises()
+    expect(feature.ready.value).toBe(false)
+    expect(feature.error.value).toContain('必需视图已变化')
+    expect(feature.reloadBlocked.value).toBe(true)
+    await feature.loadCurrentRoute()
+    expect(feature.session.runtime).toBe(runtime)
+    expect(ds.destroyed).toBe(false)
+    expect(nativeLoader).toHaveBeenCalledOnce()
+    finishPeer()
+    source.isDirty = false
+    receipt = false
+    await feature.loadCurrentRoute()
+    expect(ds.destroyed).toBe(true)
+    expect(feature.session.runtime?.resolveView(feature.viewKey.value)).toBe(next.view)
+    expect(feature.ready.value).toBe(true)
+    expect(nativeLoader).toHaveBeenCalledTimes(2)
+  } finally {release();finishPeer();wrapper.unmount();next.ds.destroy()}
+})

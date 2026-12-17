@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十二批（04-02-01-02 场景和视图解析，1 批）。** [必需视图首读](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 de9aaf1ca02e976f3c2366753251a3bbb17f8480。原生宿主提前展示时未在首读后确认视图仍属原次，改前两项真实页面挂载和两项保留条件用例失败。首修后增加伙伴请求悬而未决的反例，确认等待所有请求会延误失效处理。改为独立首读逐次返回时核对，清除过期界面绑定，保留有草稿或待核事项的实例。未修改查询合同与写入渠道。
+
+改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:arch 和 verify:page-thin 通过，后者有既有 JSON 序列化待审提示。pnpm exec vitest run 覆盖 data-space-detached-native-lifecycle、independent-feature-reads、page-model-view-binding、组织主目录和 page-scenario-inputs，定版 6 文件 293 项通过，命令均退出 0。未改分母，未操作实服。接续[双企业对象引用](plan-tree/04-02-01-runtime-inputs.md#04-02-01-03)本地范围，第 411 批正式联验前置不变。
+
 **2026-12-18 第一千零三十一批（04-02-01-01 入口与实参核验，1 批）。** [原生可选视图首读](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 54c93e7017e58547e0b074aa592a98c10851fd9e。原宿主在主查询后只核视图身份，四个已装配场景反例及一个延后场景反例失败。首修后同步监听仍可短暂收到四种失效视图。改为交付前与派发前复查，延后装配监听在可选读取结束或实例销毁时释放。未改页面声明、配置工具或数据写入。
 
 改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:arch 和 verify:page-thin 通过，后者保留已有 JSON 序列化待审提示。pnpm exec vitest run 覆盖 data-space-detached-native-lifecycle、independent-feature-reads、page-scenario-inputs、native-page-runtime-session 和 page-runtime-publication-generation，定版 5 文件 216 项通过，命令均退出 0。未改分母，未操作实服。接续[场景和视图解析](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)。

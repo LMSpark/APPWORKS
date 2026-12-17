@@ -7,6 +7,20 @@ function mockView(rows: DataView['rows']): DataView {
 }
 
 describe('flow design graph projection', () => {
+  it('uses only current graph identities and exact edge endpoints for layout', () => {
+    const pointsList = [{x:1,y:2},{x:3,y:4}]
+    const nodeView = mockView([{rowid:'N1'},{rowid:'N2'}])
+    const edgeView = mockView([{rowid:'E1',UpNodeID:'N1',NextNodeID:'N2'}])
+    const documentText = JSON.stringify({
+      nodes:[{id:'OTHER',x:1,y:1}],
+      edges:[{id:'E1',sourceNodeId:'N2',targetNodeId:'N1',pointsList},{id:'OTHER',pointsList}],
+    })
+    const layout = buildFlowDesignGraphLayout({nodeView,edgeView,documentText,
+      layoutOverride:{nodePositions:{OTHER:{x:7,y:9}},edgePaths:{OTHER:pointsList}}})
+    expect(Object.keys(layout.nodePositions)).toEqual(['N1','N2'])
+    expect(layout.edgePaths).toEqual({})
+  })
+
   it('parses design json nodes and edges', () => {
     const parsed = parseFlowDesignGraphJson(JSON.stringify({
       nodes: [{id: 'N1', x: 100, y: 200}],

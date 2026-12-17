@@ -3,6 +3,64 @@ import {fixture,storage} from './flow-design-data.fixture'
 import {saveFlowDesignInfo,addFlowDesignNode,addFlowDesignEdge,removeFlowDesignGraphSelection,stageFlowDesignGraph,cancelFlowDesignChanges,prepareFlowDesignViews,WorkflowFlowModelManager} from '@/platform-adapters/resources/system/workflow/manage'
 
 describe('flow design saves through its original data workspace',()=>{
+ it.each(['WFM_FLOW_NODE','WFM_NODE_REALATION'])('never uploads a graph when the receipt replaces an explicit %s key',async table=>{
+  const {runtime,http}=await fixture()
+  const command={runtime,flowModelId:'FM-1'}
+  const created=await addFlowDesignNode({...command,layoutOverride:{}})
+  await addFlowDesignEdge({...command,parentId:'N1',childId:created.nodeId,layoutOverride:created.layoutOverride})
+  const push=http.saves.push.bind(http.saves)
+  vi.spyOn(http.saves,'push').mockImplementation((...items)=>{
+   for(const item of items)if(item.table===table)item.added[0]!['rowid']='REPLACED'
+   return push(...items)
+  })
+  await expect(saveFlowDesignInfo(command)).rejects.toThrow()
+  expect(http.saves.find(item=>item.table===table)?.added[0]?.['rowid']).toBe('REPLACED')
+  expect(storage.writes).toBe(0)
+ })
+
+ it('allows an independent form edit without rewriting an empty design file',async()=>{
+  storage.text=''
+  const {runtime,forms,http}=await fixture()
+  forms.updateEditingValue('WF1','FormName','Only form')
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1'})).resolves.toEqual({complete:true})
+  expect(http.saves).toMatchObject([{table:'WFM_WORKFORM'}])
+  expect(storage.writes).toBe(0)
+ })
+
+ it.each([
+  '', '   ', '{}', '{"nodes":{},"edges":[]}', '{"nodes":[null],"edges":[]}',
+  '{"nodes":[{"id":" N1 ","x":42,"y":33}],"edges":[]}',
+  '{"nodes":[{"id":"N1","x":1,"y":1},{"id":"N1","x":2,"y":2}],"edges":[]}',
+  '{"nodes":[{"x":22,"y":11}],"edges":[]}',
+  '{"nodes":[],"edges":[{"id":"E1"},{"id":"E1"}]}',
+  '{"nodes":[],"edges":[{"id":"E1","sourceNodeId":"N2","targetNodeId":"N1"}]}',
+ ])('does not replace ambiguous stored graph data %s',async text=>{
+  storage.text=text
+  const {runtime,http,nodes}=await fixture(false,false)
+  http.records['WFM_FLOW_NODE']!.push({rowid:'N2',FLOWID:'FM-1',TITLE:'End',TYPEID:11})
+  http.records['WFM_NODE_REALATION']!.push({rowid:'E1',FLOWID:'FM-1',UpNodeID:'N1',NextNodeID:'N2'})
+  const prepared=await prepareFlowDesignViews(runtime,'FM-1')
+  expect(prepared.graphLayout.nodePositions['N1']).toEqual({x:120,y:80})
+  nodes.updateEditingValue('N1','TITLE','Keep draft')
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1'})).rejects.toThrow('原文件')
+  expect(http.saves).toEqual([])
+  expect(storage.text).toBe(text)
+  expect(storage.writes).toBe(0)
+  expect(nodes.getEditingRow('N1')?.['TITLE']).toBe('Keep draft')
+ })
+
+ it('preserves legacy paths and custom fields for the exact original edge',async()=>{
+  const edge={id:'E1',custom:'keep',pointsList:[{x:1,y:2},{x:3,y:4}]}
+  storage.text=JSON.stringify(JSON.stringify({nodes:[],edges:[edge]}))
+  const {runtime,http,nodes}=await fixture(false,false)
+  http.records['WFM_FLOW_NODE']!.push({rowid:'N2',FLOWID:'FM-1',TITLE:'End',TYPEID:11})
+  http.records['WFM_NODE_REALATION']!.push({rowid:'E1',FLOWID:'FM-1',UpNodeID:'N1',NextNodeID:'N2'})
+  await prepareFlowDesignViews(runtime,'FM-1')
+  nodes.updateEditingValue('N1','TITLE','Changed')
+  await saveFlowDesignInfo({runtime,flowModelId:'FM-1'})
+  expect(JSON.parse(storage.text).edges).toEqual([expect.objectContaining({...edge,sourceNodeId:'N1',targetNodeId:'N2'})])
+ })
+
  it.each(['update','delete','hidden','owner'])('verifies original form fields and deletion without replay (%s)',async issue=>{
   const {runtime,forms,http}=await fixture()
   const original={...http.records['WFM_WORKFORM']![0]!}

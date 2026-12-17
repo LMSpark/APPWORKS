@@ -107,6 +107,7 @@ export function flowDesignGraphLayout(command:SaveFlowDesignCommand){
 /** 单次图交互把布局写回原文件DataView，新增身份由文件owner准备。 */
 export async function stageFlowDesignGraph(command:SaveFlowDesignCommand&Readonly<{layoutOverride?:FlowDesignLayoutOverride}>):Promise<void>{
  const current=context(command)
+ if (current.document.rows.length && !current.text.trim()) throw Error('流程设计原文件内容为空，不能覆盖')
  if(current.views.some(view=>view.hasUnconfirmedSave||view.mutating))throw Error('FLOW_DESIGN_WORKSPACE: 请先核验原提交')
  const text=serializeFlowDesignGraphJson({nodeView:current.nodeView,edgeView:current.edgeView,documentText:current.text,...(command.layoutOverride?{layoutOverride:command.layoutOverride}:{})})
  if(text===current.text)return

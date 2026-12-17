@@ -108,7 +108,7 @@
 
 2026-12-15 第 440 批（03-02-03-02-05，本地验证）。[工单规则生成](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L281-L304)在首次等待前记下原入口已加载的场景实例和修订号。[交付及采纳](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L429-L434)只核实际引用，原读取失败不能改用后来的配置，人工稿按当前配置独立复核。[生成期间反例](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L22-L71)同名模型换绑、改后撤销或读取失败均不进入可采纳列表，原稿恢复后全部保存零上传。稳定绑定和未引用场景变化可采纳。仅验工作台本地文件流程，未验正式发布与企业启用。
 
-2026-12-14 第 387 批（本地验证）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L548)复核发布 pagedata 的原场景、快照编号、文件名、修订及正文摘要，再核执行域后读取模型。缺正文或 Dataset 显式空正文不回退工作稿。[跨企业切换](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L536)验证摘要等待期间旧调用止于模型读取前。
+2026-12-14 第 387 批（本地验证）。[场景装配](../../src/platform-adapters/data-space/runtime.ts#L547)复核发布 pagedata 的原场景、快照编号、文件名、修订及正文摘要，再核执行域后读取模型。缺正文或 Dataset 显式空正文不回退工作稿。[跨企业切换](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L536)验证摘要等待期间旧调用止于模型读取前。
 
 2026-12-14 第 386 批（本地验证）。[三版清单](../../tests/app/services/project/page-tool-publication.test.ts#L95)在计算摘要前捕获原页面、调用、文件和场景，解析拒绝非字符串摘要。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L286)固定已核文件、清单与版本指针。[独立重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1171)重新取当次授权与原版本文件，撤权或缺失不交付。
 

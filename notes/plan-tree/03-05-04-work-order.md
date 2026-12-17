@@ -54,7 +54,7 @@ A、B 按各自配置和数据宿主启用同一正式定义。由[04-03 页面�
 
 第 649 批（03-05-04-03，本地集成）。[登记与查询视图](../../tests/runtime/page-delivery/publication/work-order-registration.ts#L53)用 B 的 WORK 应用和同一份 TICKETS 计划分别装配 registration 与 lookup。首次查询不允许新增时，直接执行 append-row 取消，零草稿、零写入。获准时仅提交一条新增，回执给出正式键 K，登记视图按 K 自动回读。销毁后新实例按 K 等值查询，取得独立正文和只读字段状态。四次请求含一次写入。模型与 HTTP 响应均为夹具，未加载正式配置页，未证明真实登记、发布启用或与分派共用服务记录。
 
-2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L399)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
+2026-12-15 第 528 批（03-05-04-03，本地集成）。[目标查询前隔离](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1334)在 A 装配未查询的工单视图。切 B 或切回 A 后旧视图均零业务请求，新实例按当前企业、WORK、TICKETS 和 K 查询一次。B 同名模型换数据库或换正式模型 ID 时，A 的预期绑定不能通过装配。模型元数据使用夹具。[模型摘要](../../src/platform-adapters/data-space/runtime.ts#L398)只核模型及执行配置，同摘要可以在新企业重新装配。服务方仍须给出两企业正式引用、归属与授权核验合同。需用同摘要不同归属复验 B 持 A 引用零目标查询、B 自有引用查 K、撤销后已开与新开均拒绝。
 
 2026-12-15 第 527 批（03-05-04-03，本地集成）。[宿主装配](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1235)沿用 WORK、TICKETS、Tickets 和 K。只读 A 直触 patch 不产生草稿，绕过动作直接暂存也无法保存。[B 持 A 的渲染行](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1297)不触发编辑或额外请求，改用 B 原行后仅提交一次 assignee。模拟服务从实际请求取分派值，[接单人重开](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1320)按 K 读到该值且不可改派，A 重开未变。此处只验证查询后的行引用，未证明查询前拒绝跨企业资源引用，未验证正式 Vue 入口、服务持久化或接单确认。
 

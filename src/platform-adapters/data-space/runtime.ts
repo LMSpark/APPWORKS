@@ -26,10 +26,11 @@ import { isRecord } from '@spark-appworks/spark-utils'
 import {parseJsonValue} from '@spark-appworks/spark-json-document'
 import { ProjectWorkspace, ScenarioDefinitionRecords, ScenarioDefinitionResource, ScenarioViewConfig, DataSpaceReferenceLayoutResource, ProjectToolResource, type PageRuntimeSource, type ProjectBlueprintTreeData } from '@spark-appworks/spark-project-model'
 import {lowcodeDataSpaceLayout} from './layout'
-import {DataSet,parseRuntimeDataSetPlanFile,type DataViewFilterTree,type FormalModelDescriptor,type RuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
+import {DataSet,parseRuntimeDataSetPlanFile,type FormalModelDescriptor,type RuntimeDataSetPlanFile} from '@spark-appworks/spark-data'
 import {readRuntimeDataSetPlan,runtimePlanResourceTableNames} from './runtime-data-set-plan-file'
 import {createWorkflowScenarioBindings} from '../resources/structured-config/workflow-definition/execution/runtime-bindings'
 import {LOWCODE_FILE_RESOURCE_REGISTRY} from '../resources/repository/file-resource-registry'
+import {bindTemplateScope} from '../resources/integration/mp-open/miniapp-template-scope'
 import {bindWechatChannelsAccounts} from '@/platform-adapters/resources/integration/mp-open/channels-accounts-resource'
 import {LowcodeDataSpaceMetadata} from './metadata'
 import {LowcodeModelRelationAdapter} from './lowcode-model-relation-adapter'
@@ -315,20 +316,18 @@ function configureChannelOperators(dataSet: DataSet): void {
 /** 在正式绑定前配置目录和安装候选，确保不同用途继承同表 owner 及字段权限。 */
 function configureMiniappTemplateViews(dataSet: DataSet, usage: 'catalog'|'installable' = 'catalog'): void {
  const table = dataSet.getTable('base_channel_miniapp_template')
- const fields = ['id', 'provider', 'display_name', 'catalog_visible', 'active']
+ const fields = ['id', 'provider', 'display_name', 'catalog_visible', 'active', 'external_template_id']
  if (!table || fields.some(field => !table.columns.some(column => column.name === field))) {
   throw new Error('NATIVE_DATASET_PLAN_MODEL: 小程序模板目录缺少正式字段')
  }
  for (const [channel, provider] of [['Wechat','WECHAT_OPEN'],['Douyin','DOUYIN_OPEN']] as const) {
-  const providerFilter: DataViewFilterTree = {field: 'provider',operator: 'eq',value: provider}
-  const scopes: ReadonlyArray<readonly [string, DataViewFilterTree]> = [
-   ...(usage==='catalog' ? [[`catalog${channel}`, providerFilter] as const] : []),
-   [`installable${channel}`, {logic: 'and', filters: [providerFilter,
-    {field: 'catalog_visible',operator: 'eq',value: true}, {field: 'active',operator: 'eq',value: true}]}],
-  ]
-  for (const [viewId, scopeFilter] of scopes) {
+  const purposes=usage==='catalog'?['catalog','installable']:['installable']
+  for (const purpose of purposes) {
+   const viewId=`${purpose}${channel}`
    if (table.getView(viewId)) throw new Error('NATIVE_DATASET_PLAN_MODEL: 小程序模板视图身份冲突')
-   table.getOrCreateView(viewId).applyViewConfig({scopeFilter,
+   const view=table.getOrCreateView(viewId)
+   bindTemplateScope(view,provider,purpose==='installable')
+   view.applyViewConfig({
     queryConfig: {fields, pagination: 'paged', allPages: false, autoQuery: false},
     sortExpression: [{field:'id',direction:'asc'}], page: 1, pageSize: 10, allowDelete: false})
   }

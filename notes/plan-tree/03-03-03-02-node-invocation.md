@@ -78,7 +78,7 @@
 
 2026-12-13 第一百批核[节点主场景](../../packages/spark-app/src/router/page-runtime-pool.ts#L234)。节点固定主场景后，调用可省略或传同值。不同值须在宿主准备、工具读取和数据空间装配之前拒绝。未固定时继续接受显式主场景。[动态注册](../../packages/spark-app/src/tests/router/dynamic-untargeted-config-page.test.ts#L59)和[页面运行池](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L637)分别核冲突及兼容。普通参数的来源、默认值和按视图分发仍需单独验收。
 
-2026-12-13 第六十八批（1 批）原生工作 Plan 读取和装配期间保持原应用导航根，交给页面前复核原蓝图及个人授权。换根停止后续读取，撤权释放已装配实例，不回退其他来源。[换根](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1339)后未取模型元数据，[交付前撤权](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1349)确认对应场景已销毁且工作文件仅读一次。
+2026-12-13 第六十八批（1 批）原生工作 Plan 读取和装配期间保持原应用导航根，交给页面前复核原蓝图及个人授权。换根停止后续读取，撤权释放已装配实例，不回退其他来源。[换根](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1394)后未取模型元数据，[交付前撤权](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1404)确认对应场景已销毁且工作文件仅读一次。
 
 2026-12-13 第六十七批（1 批）核配置页交付。菜单根应用、可用节点唯一性、正式主场景、工具、路径和三文件版本须同时相符。同路径错场景、跨应用菜单和重键均不得通过。[配置页交付用例](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L411)另核场景缺失、三文件版本缺项和正常交付。
 

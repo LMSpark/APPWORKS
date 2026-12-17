@@ -33,6 +33,8 @@ const {viewKey, loading, ready, error, loadCurrentRoute} = useFeaturePageRuntime
 })
 
 const columns: SparkNode[] = [
+  {type:'r-text',props:{field:'id',label:'内部模板键',readonly:true}},
+  {type:'r-text',props:{field:'external_template_id',label:'外部模板号',readonly:true}},
   {type:'r-text', props:{field:'display_name',label:'模板名称',readonly:true}},
   {type:'r-text', props:{field:'provider',label:'渠道',readonly:true}},
   {type:'r-checkbox', props:{field:'catalog_visible',label:'上架',readonly:true}},

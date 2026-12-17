@@ -1211,7 +1211,7 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
   const templateModel = {...planModel, id:'6b62d736-17ba-44fe-a93d-52a80fc124ea', metaName:'base_channel_miniapp_template'}
   const accountModel = {...planModel, id:'3104bca0-9393-4124-9eec-ca122be7a359', metaName:'base_enterprise_channel_account'}
   const catalogCommand = {projectId,scenarioId:catalogScenario,workingSource:{nodeId:catalogScenario,routePath:catalogPath,assertCurrent(){}}}
-  const catalogFields = ['id','provider','display_name','catalog_visible','active']
+  const catalogFields = ['id','provider','display_name','catalog_visible','active','external_template_id']
 
   function mockCatalogPlan(models = [templateModel, accountModel]) {
     const modelFields = [templateModel, accountModel].flatMap(model =>
@@ -1226,6 +1226,60 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
       fields:modelFields.filter(field=>field.dataModelId===model.id).map(field=>({...field,modelId:model.id,
         canonicalName:field.name,type:field.fieldType,primaryKey:field.isPKey,output:true,computed:false,raw:{}}))})))
   }
+
+  it.each([
+    ['installableWechat','WECHAT_OPEN',true,true,true],
+    ['installableDouyin','DOUYIN_OPEN',true,true,true],
+    ['installableWechat','DOUYIN_OPEN',true,true,false],
+    ['installableDouyin','WECHAT_OPEN',true,true,false],
+    ['installableWechat','WECHAT_OPEN',false,true,false],
+    ['installableDouyin','DOUYIN_OPEN',true,false,false],
+    ['catalogWechat','WECHAT_OPEN',false,false,true],
+    ['catalogDouyin','WECHAT_OPEN',true,true,false],
+  ] as const)('模板范围 %s 返回 %s 上架 %s 启用 %s',async (viewId,provider,visible,active,accepted)=>{
+    mockCatalogPlan()
+    const ds=await loadLowcodeRuntimeScenario(catalogCommand)
+    try{
+      const view=ds.getView(templateModel.metaName,viewId)!
+      const items=[1,2].map(id=>({id,provider:id===1?viewId.endsWith('Wechat')?'WECHAT_OPEN':'DOUYIN_OPEN':provider,
+        display_name:'同名',catalog_visible:id===1||visible,active:id===1||active,external_template_id:`EXT-${id}`,
+        lingma_sys_key:`row-${id}`,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))
+      mocks.request.mockResolvedValueOnce({status:200,statusText:'OK',headers:{},data:{Code:200,Result:{
+        primaryKeyField:'id',allowAdd:false,lingma_sys_key:'table',data:{Items:items,Count:2},
+      }}})
+      const read=await view.requestRefresh()
+      expect(read.refreshStatus,view.loadingError?.message).toBe(accepted?'read':'failed')
+      if(accepted){
+        expect(view.rows.map(row=>[view.getPkKey(row),row['external_template_id']])).toEqual([['1','EXT-1'],['2','EXT-2']])
+      }else{
+        expect(view.loadingError?.message).toContain('模板查询范围')
+        expect(view.rows).toEqual([])
+        expect(()=>view.captureReadResult()).toThrow()
+      }
+      expect(mocks.request).toHaveBeenCalledOnce()
+    }finally{ds.destroy()}
+  })
+
+  it.each(['provider','active','catalog_visible','external_template_id'])('模板范围隐藏字段 %s 按实际读取权限处理',async hidden=>{
+    mockCatalogPlan()
+    const ds=await loadLowcodeRuntimeScenario(catalogCommand)
+    try{
+      const view=ds.getView(templateModel.metaName,'installableWechat')!
+      const row={id:11,provider:'WECHAT_OPEN',display_name:'同名',catalog_visible:true,active:true,external_template_id:'EXT-11',
+        lingma_sys_key:'row',lingma_sys_params:{r:[],e:[],h:[hidden],m:[],d:false}}
+      mocks.request.mockResolvedValueOnce({status:200,statusText:'OK',headers:{},data:{Code:200,Result:{
+        primaryKeyField:'id',allowAdd:false,lingma_sys_key:'table',data:{Items:[row],Count:1},
+      }}})
+      const read=await view.requestRefresh()
+      if(hidden==='external_template_id'){
+        expect(read.refreshStatus).toBe('read')
+        expect(view.readSnapshot().rows[0]).not.toHaveProperty(hidden)
+      }else{
+        expect(read.refreshStatus).toBe('failed')
+        expect(view.rows).toEqual([])
+      }
+    }finally{ds.destroy()}
+  })
 
   it('admits the catalog by exact identity and binds distinct server-filtered views', async () => {
     mockCatalogPlan([accountModel,templateModel])
@@ -1272,6 +1326,7 @@ describe('D99 application entry explicitly reads its working Dataset Plan', () =
       expect(template?.getView('catalogWechat')).toBeUndefined()
       expect(wechat).toBeDefined()
       expect(wechat).not.toBe(douyin)
+      expect([wechat?.queryConfig.fields,douyin?.queryConfig.fields]).toEqual([catalogFields,catalogFields])
       expect([wechat,douyin].map(view=>view?.scopeFilter)).toEqual(['WECHAT_OPEN','DOUYIN_OPEN'].map(provider=>({
         logic:'and',filters:[{field:'provider',operator:'eq',value:provider},
           {field:'catalog_visible',operator:'eq',value:true},{field:'active',operator:'eq',value:true}],

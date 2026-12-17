@@ -28,10 +28,13 @@ const selected=ref('installableWechat')
 const isApplication=computed(()=>selected.value==='businessApplications')
 const modelName=computed(()=>isApplication.value?'Base_AppSystemList':'base_channel_miniapp_template')
 const templateColumns:SparkNode[]=[
+  {type:'r-text',props:{field:'id',label:'内部模板键',readonly:true}},
+  {type:'r-text',props:{field:'external_template_id',label:'外部模板号',readonly:true}},
   {type:'r-text',props:{field:'display_name',label:'模板名称',readonly:true}},
   {type:'r-text',props:{field:'provider',label:'渠道',readonly:true}},
 ]
 const applicationColumns:SparkNode[]=[
+  {type:'r-text',props:{field:'rowid',label:'应用键',readonly:true}},
   {type:'r-text',props:{field:'AppName',label:'应用名称',readonly:true}},
 ]
 const columns=computed(()=>isApplication.value?applicationColumns:templateColumns)

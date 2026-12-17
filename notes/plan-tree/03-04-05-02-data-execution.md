@@ -48,7 +48,7 @@
 
 2026-12-17 第 827 批（03-04-05-02-02，本地）。[同表双视图](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L389)在禁用来源目录后，甲的空间拒绝乙的详情视图。乙详情分派尚未返回时列表不能提交同键草稿，丢失回执时列表也不能接管原批次。按原批回读确认后，乙只发生一次分派，列表草稿保留，办理人独立重开读到变更，甲同键未变。夹具未验证实服隔离。
 
-2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L529)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L579)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
+2026-12-17 第 826 批（03-04-05-02-01，本地）。[发布场景加载](../../src/platform-adapters/data-space/runtime.ts#L528)和[独立装配](../../src/platform-adapters/data-space/runtime.ts#L578)在读取正式定义前验证绑定证明版本。只有未声明版本沿用旧摘要，显式版本限数字 2。[旧摘要对照](../../tests/runtime/data-space/runtime-binding-version.test.ts#L9)使用同一空模型计划的有效旧摘要，显式 1、3、字符串 2、null 均拒绝，不读取文件、空间或模型。不能据此证明企业数据宿主与服务端绑定有效性。
 
 第 631 批（03-04-05-02-05，本地）。[已释放视图](../../packages/spark-data/src/strategies/query-save/query-save-delegate.ts#L89)不再接纳界面结果，[原派发](../../packages/spark-data/src/strategies/query-save/query-save-dispatch-delegate.ts#L338)仍按捕获的身份、行键及分项核回执，跳过已销毁视图的草稿清理。[工单分派三例](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L600)在 B 发出后销毁页面并打开 A 同键。完整回执在原批次确认一项，旧调用报结果失效。丢回执或错键维持未知，均只派发一次。A 无旧日志且数据未变，B 接单人独立回读。夹具保留原数据集引用以观察日志，未证明刷新浏览器后的持久恢复，原次终态仍待服务合同。
 

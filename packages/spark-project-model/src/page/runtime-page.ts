@@ -12,6 +12,12 @@ import { PageContentRuntime, notifyContentObservers } from './content/runtime-co
 
 const logger=Logger('PageRuntime')
 
+/** 登记已失效，单个外部监听的清理异常不能中断其他草稿和数据集的释放。 */
+function detachDirtySource(unsubscribe:()=>void):void {
+  try { unsubscribe() }
+  catch { logger.warn('页面外部草稿监听解除失败，原通知已失效') }
+}
+
 /** 按本次声明空间 ID 分组的业务查询输入；空间参数名称保留原样。 */
 type PageScenarioInputs = Readonly<Record<string, DataViewQueryContext>>
 /** 本次页面装载来源的模式。设计使用工作稿，预览标明临时修订，发布运行须核对发布引用。 */
@@ -103,7 +109,7 @@ export class PageRuntime {
   readonly #scenarioLoadedListeners = new Set<(dataSet:DataSet)=>void>()
   readonly #content = new Map<string,PageContentRuntime>()
   readonly #contentListeners = new Set<() => void>()
-  readonly #externalDirtySources = new Map<string, { source: ExternalDirtySource; unsubscribe: () => void }>()
+  readonly #externalDirtySources = new Map<string, { source: ExternalDirtySource; unsubscribe: () => void; token: symbol }>()
   #generation = 0
   #destroyed = false
   #loaded = false
@@ -236,11 +242,22 @@ export class PageRuntime {
     const previous=this.#externalDirtySources.get(key)
     if(previous?.source===source)return
     if(previous?.source.isDirty)throw new Error('PAGE_RUNTIME_DIRTY: 不能替换有未保存修改的配置 owner')
-    previous?.unsubscribe();this.#externalDirtySources.delete(key)
-    if(source){const unsubscribe=source.subscribe(()=>{notifyContentObservers(this.#contentListeners)});this.#externalDirtySources.set(key,{source,unsubscribe})}
+    if(source){
+      // 订阅成功才替换原守卫。同键重挂同一来源也不能接收上一次的通知。
+      const token=Symbol()
+      const unsubscribe=source.subscribe(()=>{
+        if(this.#externalDirtySources.get(key)?.token===token)notifyContentObservers(this.#contentListeners)
+      })
+      this.#externalDirtySources.set(key,{source,unsubscribe,token})
+    }else this.#externalDirtySources.delete(key)
+    if(previous)detachDirtySource(previous.unsubscribe)
     notifyContentObservers(this.#contentListeners)
   }
-  #clearExternalDirtySources():void { for(const entry of this.#externalDirtySources.values())entry.unsubscribe();this.#externalDirtySources.clear() }
+  #clearExternalDirtySources():void {
+    const entries=[...this.#externalDirtySources.values()]
+    this.#externalDirtySources.clear()
+    for(const entry of entries)detachDirtySource(entry.unsubscribe)
+  }
   getContent(key:string):PageContentRuntime { this.#assertAlive();if(!key)throw new Error('页面内容身份不能为空');let content=this.#content.get(key);if(!content){content=new PageContentRuntime();content.subscribe(()=>{notifyContentObservers(this.#contentListeners)});this.#content.set(key,content)}return content }
   onContentChange(listener:()=>void):()=>void { this.#assertAlive();this.#contentListeners.add(listener);return ()=>this.#contentListeners.delete(listener) }
   /** 装载工具与非延后声明场景；迟到或身份错误的数据集销毁并显式失败。 */

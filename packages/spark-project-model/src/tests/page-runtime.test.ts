@@ -195,6 +195,58 @@ describe('PageRuntime lifecycle',()=>{
       source:{mode:'preview',sourceRevision:'working',publicationRef:null,scenarioIds:['scene']}}))
       .toThrow('临时')
   })
+  it.each(['reload','dispose'])('finishes %s when an external draft listener fails to detach', async mode => {
+    const runtime = new PageRuntime({tool:tool(),scenarioIds:['design'],loadScenario:async id=>data(id)})
+    await runtime.load()
+    const old = runtime.getDataSet('design')!
+    const content = runtime.getContent('original')
+    const detach = vi.fn()
+    const changes = vi.fn()
+    runtime.onContentChange(changes)
+    const callbacks: Array<() => void> = []
+    const source = {isDirty:false,subscribe(listener:()=>void) {
+      callbacks.push(listener)
+      return () => { listener(); throw Error('external cleanup failed') }
+    }}
+    runtime.setExternalDirtySource('design',source)
+    runtime.setExternalDirtySource('another',{isDirty:false,subscribe:()=>detach})
+    changes.mockClear()
+    if (mode === 'reload') await runtime.reload()
+    else runtime.dispose()
+    expect(old.destroyed).toBe(true)
+    expect(()=>content.setDraft('late')).toThrow('PAGE_CONTENT_DISPOSED')
+    expect(detach).toHaveBeenCalledOnce()
+    callbacks[0]!()
+    expect(changes).not.toHaveBeenCalled()
+    if (mode === 'reload') {
+      expect(runtime.getDataSet('design')).not.toBe(old)
+      runtime.setExternalDirtySource('design',source)
+      changes.mockClear()
+      callbacks[0]!()
+      expect(changes).not.toHaveBeenCalled()
+      callbacks[1]!()
+      expect(changes).toHaveBeenCalledOnce()
+    }
+    runtime.dispose()
+    expect(detach).toHaveBeenCalledOnce()
+  })
+
+  it('preserves the original draft guard if the replacement cannot subscribe', async () => {
+    const runtime = new PageRuntime({tool:tool(),scenarioIds:[],loadScenario:vi.fn()})
+    await runtime.load()
+    const detach = vi.fn()
+    const original = {isDirty:false, subscribe:()=>detach}
+    runtime.setExternalDirtySource('design',original)
+    try {
+      expect(()=>runtime.setExternalDirtySource('design',{isDirty:false,subscribe(){throw Error('attach failed')}}))
+        .toThrow('attach failed')
+      original.isDirty = true
+      expect(()=>runtime.assertCanLeave()).toThrow('PAGE_RUNTIME_DIRTY')
+      expect(detach).not.toHaveBeenCalled()
+    } finally {runtime.dispose()}
+    expect(detach).toHaveBeenCalledOnce()
+  })
+
   it('tracks a shared scenario file until reload or dispose without owning it', async()=>{
     const runtime=new PageRuntime({tool:tool(),scenarioIds:['design'],loadScenario:async id=>data(id)})
     await runtime.load()

@@ -31,7 +31,7 @@
 | 交付项 | 已有功能与源码 | 优先动作 | 缺口或未证条件 | 建设与接收 |
 | --- | --- | --- | --- | --- |
 | [03-04-03-02-01](#03-04-03-02-01) 范围与引用 | 应用模型消费工具包的蓝图种类校验。[project-blueprint-tree.ts 32](../../packages/spark-project-model/src/blueprint/project-blueprint-tree.ts#L32)、[spark-utils/index.ts 109](../../packages/spark-utils/src/index.ts#L109) | 补齐功能 | 数据包已核本地装配及原表来源，正式跨企业引用仍缺服务证据 | 按[原视图来源验证](#验收标准)复验重装前后同键隔离，再取双企业服务端原次拒绝和回读证据 |
-| [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 331](../../packages/spark-project-model/src/page/runtime-page.ts#L331) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
+| [03-04-03-02-02](#03-04-03-02-02) 缺值与类型 | 基础类型守卫可用，运行输入检查属性是否存在。[spark-utils/index.ts 15](../../packages/spark-utils/src/index.ts#L15)、[runtime-page.ts 348](../../packages/spark-project-model/src/page/runtime-page.ts#L348) | 验证复用 | 已核命名视图及请求载荷，实服回读待验 | 以[节点实参对照](#验收标准)核服务接收与回读，区分缺失、空、零和 false |
 | [03-04-03-02-03](#03-04-03-02-03) 分项结果 | 数据包记录分项结果，动作端核保存回执。[dataset-save-journal-delegate.ts 269](../../packages/spark-data/src/strategies/dataset/dataset-save-journal-delegate.ts#L269)、[action-data.ts 915](../../packages/spark-component/src/page/actions/action-data.ts#L915) | 验证复用 | 数据包保留分项，页面已核[成功回执一致性](#验收标准)，实服待验 | 让数据包和页面分别处理失败、部分完成、未知和回读失败，核同一原次 |
 
 ## 验收标准
@@ -44,7 +44,7 @@
 
 2026-12-16 第 619 批（03-04-03-02-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L912)在执行成功后续动作前[核对分项](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L8)，接受未编辑视图无分项，拒绝目标外视图、重复视图、失败明细、非法计数和汇总不符。[本地保存后修改返回结果](../../tests/runtime/page/save-dataset-recovery.test.ts#L667)覆盖八个反例与正常对照。反例均只写一次，回读保留变更，页面提示核验原提交并停止续接。单凭零汇总无法识别同时被抹掉的全部明细，后续见[第 620 批日志核对](03-04-03-foundation.md#验收标准)。未证明实服执行或回读。
 
-2026-12-16 第 618 批（03-04-03-02-02，本地）。[立即及延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L600)均区分节点传值与视图原配置。节点未传、无声明默认值时，调用快照不新增该键，目标视图有预置值则保留，另一个视图同名条件不变。声明默认零、显式 false、null 和空数组保留原类型。[原生页面请求](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L337)核实际载荷保留预置字符串、零、false、null，缺失键和页面专用参数不下传。与[原配置页回读](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)一致。未验证实服回读。
+2026-12-16 第 618 批（03-04-03-02-02，本地）。[立即及延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L652)均区分节点传值与视图原配置。节点未传、无声明默认值时，调用快照不新增该键，目标视图有预置值则保留，另一个视图同名条件不变。声明默认零、显式 false、null 和空数组保留原类型。[原生页面请求](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L337)核实际载荷保留预置字符串、零、false、null，缺失键和页面专用参数不下传。与[原配置页回读](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)一致。未验证实服回读。
 
 2026-12-16 第 617 批（03-04-03-02-01，本地）。[查询执行方绑定](../../packages/spark-data/src/data-view/data-view.ts#L289)时固定[原数据集、表、资源类型和资源 ID](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L94)，配合原有冻结模型绑定及执行域检查。绑定失败或销毁时释放。与原来源不符时拒绝沿用读取证明、操作状态和派生查询。[同场景同名模型](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)逐项更换实例和资源。[同应用双企业](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L236)把 B 表资源改为 A 来源后不能沿用同键工单结果，未增加请求。测试中复原原值以完成正常分派对照，正式换源须重新装配。未验证实服资源合同。
 

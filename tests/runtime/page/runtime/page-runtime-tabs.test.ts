@@ -633,7 +633,13 @@ describe('page call tabs and retained renderer instances', () => {
       await flushPromises()
       expect(wrapper.get('button').text()).toBe('count:1')
     }
+    const release = vi.fn(() => { throw Error('draft cleanup failed') })
+    first.setExternalDirtySource('retiring-draft', {isDirty:false, subscribe:()=>release})
     await controls.closeTab(first.instanceId)
+    expect(release).toHaveBeenCalledOnce()
+    expect(firstView.destroyed).toBe(true)
+    expect(secondView.destroyed).toBe(false)
+    expect(write).toHaveBeenCalledOnce()
     await flushPromises()
     expect(first.destroyed).toBe(true)
     expect(controls.tabs.value.some(tab => tab.id === first.instanceId)).toBe(false)

@@ -55,7 +55,7 @@ export class PdfInspectionInitResource{
    verify:async row=>{
     const captured=intent(row)
     // 恢复返回的是处理进度，不能用展开后的总数补写初始化接纳数。
-    try{const recovered=await this.input.api.recover(captured.prepared.input.requestId);guard();if(recovered.requestId!==captured.prepared.input.requestId)throw Error('原请求回执不匹配');return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})}catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
+    try{const recovered=await this.input.api.recover(captured.prepared.input.requestId);guard();if(recovered.requestId!==captured.prepared.input.requestId||(recovered.configId!==undefined&&recovered.configId!==captured.prepared.input.configId))throw Error('原请求回执不匹配');return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})}catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
    },
    isUnconfirmed:error=>error instanceof Unconfirmed,
   }

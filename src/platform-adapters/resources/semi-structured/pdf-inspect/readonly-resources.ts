@@ -16,7 +16,7 @@ function identity(params:Readonly<QueryParams>,field:string):string{
  if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_INSPECTION_QUERY: 缺少精确任务身份')
  return value
 }
-function jobRow(job:PdfInspectionJob){return{inspectJobId:job.inspectJobId,requestId:job.requestId,status:job.status,total:job.progress.total,finished:job.progress.finished,files:job.files}}
+function jobRow(job:PdfInspectionJob){return{inspectJobId:job.inspectJobId,requestId:job.requestId,configId:job.configId??null,status:job.status,total:job.progress.total,finished:job.progress.finished,files:job.files}}
 /** 只返回给原DataSet装配责任方，页面不直接调用HTTP。 */
 export function pdfInspectionReadonlyBinding(input:Readonly<{api:PdfInspectionApi;kind:PdfInspectionReadonlyKind;assertCurrent:()=>void}>):BindReadonlyCommandQueryOptions{
  const common={resource:{resourceType:'logical-view',resourceId:`pdf-inspect:${input.kind}`},guard:input.assertCurrent,

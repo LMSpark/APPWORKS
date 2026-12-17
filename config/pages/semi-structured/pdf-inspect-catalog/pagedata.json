@@ -80,6 +80,7 @@
         {"name": "inspectJobId", "type": "string", "isPrimaryKey": true},
         {"name": "requestId", "type": "string"},
         {"name": "status", "type": "string"},
+        {"name": "configId", "type": "string"},
         {"name": "total", "type": "number"},
         {"name": "finished", "type": "number"},
         {"name": "files", "type": "json"}
@@ -92,6 +93,7 @@
         {"name": "inspectJobId", "type": "string", "isPrimaryKey": true},
         {"name": "requestId", "type": "string"},
         {"name": "status", "type": "string"},
+        {"name": "configId", "type": "string"},
         {"name": "total", "type": "number"},
         {"name": "finished", "type": "number"},
         {"name": "files", "type": "json"}

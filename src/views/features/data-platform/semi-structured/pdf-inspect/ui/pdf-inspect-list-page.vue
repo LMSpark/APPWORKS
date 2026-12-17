@@ -199,6 +199,15 @@ watch(selected, () => {
   if (pendingExecution()) return
   execution.value = undefined; preparationReady.value = false; preparationOpen.value = false
 })
+let assertDisplayed: (() => void) | undefined
+function checkDisplayed(): void {
+  if (!resultReady.value || !assertDisplayed) return
+  try {assertDisplayed()} catch {
+    resultReady.value = false
+    resultError.value = '原核验结果已失效，请重新读取'
+    assertDisplayed = undefined
+  }
+}
 function openHistoryResult(row: DataRow): void {
   if (!resultLoading.value) void readHistoryResult(row)
 }
@@ -209,19 +218,28 @@ async function readHistoryResult(row: DataRow): Promise<void> {
   recovering.value = false
   resultOpen.value = true; resultLoading.value = true; resultReady.value = false; resultError.value = ''
   try {
-    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId'])
+    const assertHistory = history.captureReadResult()
+    const assertOriginal = history.captureReadRow(row, ['inspectJobId', 'requestId', 'configId'])
     const {inspectJobId, requestId} = row
     if (typeof inspectJobId !== 'string' || typeof requestId !== 'string') throw Error('历史记录缺少原任务或请求编号')
     result.queryContext = {inspectJobId}
-    await result.refresh()
+    const read = await result.requestRefresh({defer:false})
     if (!active || own !== resultGeneration) return
     assertOriginal()
-    if (result.loadingError) throw result.loadingError
+    if (read.refreshStatus !== 'read') throw Error('原任务结果未读取或已失效')
+    const assertResult = result.captureReadResult()
     const original = result.rows[0]
-    if (!original || result.rows.length !== 1 || original['requestId'] !== requestId || original['inspectJobId'] !== inspectJobId) {
+    if (!original || result.rows.length !== 1 || original['requestId'] !== requestId || original['inspectJobId'] !== inspectJobId ||
+      (original['configId'] !== null && original['configId'] !== row['configId'])) {
       throw Error('服务返回的原任务与历史记录不一致')
     }
+    const assertRow = result.captureReadRow(original, ['inspectJobId','requestId','configId','status','total','finished','files'])
     result.setCurrentRowById(inspectJobId)
+    assertDisplayed = () => {
+      assertHistory(); assertOriginal(); assertResult(); assertRow()
+      if (result.currentRow !== original) throw Error('原任务结果已失效')
+    }
+    assertDisplayed()
     resultReady.value = true
   } catch (cause) {
     if (active && own === resultGeneration) resultError.value = cause instanceof Error ? cause.message : String(cause)
@@ -242,6 +260,8 @@ async function recoverOriginal(): Promise<void> {
     const recovered=await recoverPdfInspectionTask({dataSet,requestId,resolveUrl:resolveInspectionRecoveryUrl,
       assertCurrent:()=>{if(!active||own!==resultGeneration||recoveryRequest.value!==requestId)throw new Error('PDF 恢复目标已变化')}})
     if (!active || own !== resultGeneration) return
+    recovered.assertCurrent()
+    assertDisplayed = recovered.assertCurrent
     resultReady.value = true
     if (recovered.journal.state === 'failed') {
       resultError.value = '已读取原任务，恢复定位尚未清理，可重新核验原请求。'
@@ -378,7 +398,8 @@ watch([scenarioId, projectId], async ([id, project]) => {
     historyAvailable.value = current.resolveView(historyKey.value) !== undefined
     executionAvailable.value = dataSet.getView(LowcodePdfInspect.catalogMetaName, 'executionRule') !== undefined &&
       current.resolveView(limitsKey.value) !== undefined
-    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged: () => revision.value++})
+    unsubscribe = dataSet.onAnyViewChange({selectedRowsChanged: () => revision.value++,
+      requestStateChanged: checkDisplayed, rowsChanged: checkDisplayed, currentRowChanged: checkDisplayed, configChanged: checkDisplayed})
     if (active && own === generation && session.isCurrent(current)) {sparkProvide(PAGE_RUNTIME, current); catalogRuntime.value=current; catalogHost.value=makeCatalogHost(current); ready.value = true}
     if (executionAvailable.value) pendingRequests.value = pendingPdfInspectionRequests(dataSet, resolveInspectionRecoveryUrl)
   } catch (cause) {if (active && own === generation) error.value = cause instanceof Error ? cause.message : String(cause)}

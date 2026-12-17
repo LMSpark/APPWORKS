@@ -309,7 +309,8 @@ describe('formal PDF rule editor', () => {
     expect(f.wrapper.text()).toContain('恢复链接缺少唯一有效的原请求编号')
     expect(state.http.saves).toHaveLength(0)
   })
-  it.each(['REQ', 'OTHER'])('checks history request identity before rendering the original task (%s)', async requestId => {
+  it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection'])('checks history request identity before rendering the original task (%s)', async mode => {
+    const requestId = mode === 'OTHER' ? 'OTHER' : 'REQ'
     const files = [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
     const backend = new class extends ApiBackend {
       historyCalls = 0
@@ -322,7 +323,7 @@ describe('formal PDF rule editor', () => {
         } else if (request.url.endsWith('/api/File/inspect/result')) {
           this.resultCalls++
           expect(request.data).toEqual({inspectJobId: 'JOB'})
-          result = {protocolVersion: '2.0', inspectJobId: 'JOB', requestId, status: 'COMPLETED', progress: {total: 1, finished: 1}, files}
+          result = {protocolVersion: '2.0', inspectJobId: 'JOB', requestId, configId: mode === 'wrong-rule' ? 'P2' : 'P1', status: 'COMPLETED', progress: {total: 1, finished: 1}, files}
         } else {
           return super.executeRequest(request)
         }
@@ -344,10 +345,26 @@ describe('formal PDF rule editor', () => {
     const table = f.wrapper.findAllComponents(RendererTable).find(item => item.props('dataViewKey')?.includes('@PdfInspectionHistory@'))
     expect(row?.['inspectJobId']).toBe('JOB')
     expect(table?.props('onRowClick')).toBeTypeOf('function')
+    const result = dataSet.getView('PdfInspectionResult')!
+    if (mode === 'after-selection') {
+      const select = result.setCurrentRowById.bind(result)
+      vi.spyOn(result, 'setCurrentRowById').mockImplementationOnce(id => {
+        const selected = select(id)
+        void result.refresh()
+        return selected
+      })
+    }
     await table!.props('onRowClick')!(row!, undefined, undefined, {cancel: false})
     await flushPromises()
-    expect(backend.resultCalls).toBe(1)
-    if (requestId === 'REQ') {
+    expect(backend.resultCalls).toBe(mode === 'after-selection' ? 2 : 1)
+    if (mode === 'after-selection') {
+      expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+    } else if (mode === 'replace-history' || mode === 'replace-result') {
+      expect(f.wrapper.text()).toContain('文件与规则核验明细')
+      await (mode === 'replace-history' ? dataSet.getView('PdfInspectionHistory')! : result).refresh()
+      await flushPromises()
+      expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+    } else if (mode === 'REQ') {
       expect(f.wrapper.text()).toContain('文件与规则核验明细')
     } else {
       expect(f.wrapper.text()).toContain('服务返回的原任务与历史记录不一致')

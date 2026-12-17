@@ -19,7 +19,7 @@ export type PdfInspectionLimits=Readonly<{protocolVersion:'2.0';maxFiles:number;
 /** 服务已分页的历史；不能再在当前页上执行一次本地分页。 */
 export type PdfInspectionHistory=Readonly<{page:number;pageSize:number;total:number;items:ReadonlyArray<Readonly<Record<string,unknown>>>}>
 /** 完整文件/规则证据保留服务原JSON字段，不把状态等同结论。 */
-export type PdfInspectionJob=Readonly<{inspectJobId:string;requestId:string;status:string;protocolVersion:'2.0';progress:Readonly<{total:number;finished:number}>;files:ReadonlyArray<Readonly<Record<string,unknown>>>}>
+export type PdfInspectionJob=Readonly<{inspectJobId:string;requestId:string;configId?:string;status:string;protocolVersion:'2.0';progress:Readonly<{total:number;finished:number}>;files:ReadonlyArray<Readonly<Record<string,unknown>>>}>
 function id(value:unknown):string{if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_INSPECTION_ID: 缺少有效任务身份');return value}
 function count(value:unknown):number{if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0)throw Error('PDF_INSPECTION_RECEIPT: 数量无效');return value}
 function text(value:unknown):string{if(typeof value!=='string'||!value.trim())throw Error('PDF_INSPECTION_RECEIPT: 文本缺失');return value}
@@ -37,7 +37,7 @@ function job(value:unknown,expected:Readonly<{requestId?:string;inspectJobId?:st
  const total=count(progress['total']),finished=count(progress['finished']),status=taskStatus(result['status'])
  if(finished>total||files.length!==finished||status==='COMPLETED'&&(!total||finished!==total))throw Error('PDF_INSPECTION_RECEIPT: 文件明细与任务进度不一致')
  if(new Set(files.map(file=>text(file['fileId']))).size!==files.length)throw Error('PDF_INSPECTION_RECEIPT: 文件明细身份重复')
- return{protocolVersion:'2.0',requestId,inspectJobId,status,progress:{total,finished},files:structuredClone(files)}
+ return{protocolVersion:'2.0',requestId,inspectJobId,...(Object.hasOwn(result,'configId')?{configId:id(result['configId'])}:{}),status,progress:{total,finished},files:structuredClone(files)}
 }
 
 /** 一个适配实例绑定原执行域；刷新认证或切应用后须由宿主重新装配。 */

@@ -50,7 +50,7 @@ it('keeps an incomplete recovery pending and settles the original request withou
    expect(config.url).toBe('/api/File/inspect/recover')
    expect(config.data).toEqual({requestId})
    const files=this.calls.length===2?[]:[{fileId:uploadId}]
-   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',requestId,status:'COMPLETED',progress:{total:1,finished:1},files}},status:200,statusText:'OK',headers:{}}
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',requestId,configId:this.calls.length===3?'OTHER':'RULE',status:'COMPLETED',progress:{total:1,finished:1},files}},status:200,statusText:'OK',headers:{}}
   }
  }()
  let requestId='',uploadId=''
@@ -74,11 +74,12 @@ it('keeps an incomplete recovery pending and settles the original request withou
   expect(initView.hasUnconfirmedSave).toBe(true)
   await expect(stagePdfInspectionTask(dataSet,input)).rejects.toThrow('原命令未就绪')
   await expect(save()).rejects.toThrow('原请求仍未核定')
+  await expect(save()).rejects.toThrow('原请求仍未核定')
   expect(initView.hasUnconfirmedSave).toBe(true)
   expect(Object.values(window.localStorage)).toContain(JSON.stringify({version:1,requestId,recoveryUrl:`/pdf?pdfInspectionRequestId=${requestId}`}))
   await save()
   expect(initView.rows).toMatchObject([{requestId,inspectJobId:'JOB',fileCount:null}])
-  expect(http.calls.map(call=>call.url.split('/').at(-1))).toEqual(['init','recover','recover'])
+  expect(http.calls.map(call=>call.url.split('/').at(-1))).toEqual(['init','recover','recover','recover'])
   expect(upload).toHaveBeenCalledTimes(1)
   expect(verify).toHaveBeenCalledTimes(2)
   settlePdfInspectionTask(dataSet,requestId)
@@ -145,6 +146,38 @@ it('owns cold recovery proof before separately settling an original request jour
   expect(http.calls.map(call=>call.url)).toEqual([
    '/api/File/inspect/recover','/api/File/inspect/recover','/api/File/inspect/recover',
   ])
+ }finally{window.localStorage.clear();dataSet.destroy()}
+})
+
+it.each(['while-loading','after-selection'])('rejects same-key recovery replacement %s without settling its pointer',async mode=>{
+ const requestId='REQ-ORIGINAL',resolveUrl=(id:string)=>`/pdf?pdfInspectionRequestId=${id}`
+ window.localStorage.clear()
+ const journal=new PdfInspectionRecoveryJournal({storage:window.localStorage,
+  owner:{enterpriseId:'PDF-TEST',enterpriseShortName:'PDF-TEST',actorId:'USER',applicationId:'APP',scenarioId:PDF_INSPECTION_SCENARIO_ID},resolveUrl})
+ journal.begin(requestId)
+ let release:(()=>void)|undefined
+ const http=new class extends HttpClientBase{
+  calls=0
+  protected override async executeRequest():Promise<HttpResponse<unknown>>{
+   this.calls++
+   if(this.calls===1&&mode==='while-loading')await new Promise<void>(resolve=>{release=resolve})
+   return{data:{Code:200,Result:{protocolVersion:'2.0',inspectJobId:'JOB',requestId,status:'COMPLETED',progress:{total:1,finished:1},files:[{fileId:'FILE'}]}},status:200,statusText:'OK',headers:{}}
+  }
+ }()
+ const dataSet=assemble(undefined,http),view=dataSet.getView('PdfInspectionRecovery')!
+ try{
+  if(mode==='after-selection'){
+   const select=view.setCurrentRowById.bind(view)
+   vi.spyOn(view,'setCurrentRowById').mockImplementationOnce(id=>{const result=select(id);void view.refresh();return result})
+  }
+  const original=recoverPdfInspectionTask({dataSet,requestId,resolveUrl,assertCurrent:()=>{}})
+  if(mode==='while-loading'){
+   await vi.waitFor(()=>expect(release).toBeDefined())
+   await view.refresh()
+   release?.()
+  }
+  await expect(original).rejects.toMatchObject({reason:'unavailable'})
+  expect(journal.pending()).toHaveLength(1)
  }finally{window.localStorage.clear();dataSet.destroy()}
 })
 

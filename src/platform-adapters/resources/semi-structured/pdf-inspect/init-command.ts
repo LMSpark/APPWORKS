@@ -143,6 +143,7 @@ type Binding = {view: DataView; resource: PdfInspectionInitResource; openJournal
 export type PdfInspectionRecoveryResult = Readonly<{
   requestId: string
   inspectJobId: string
+  assertCurrent: () => void
   journal: Readonly<{state: 'settled' | 'not-pending'}> | Readonly<{state: 'failed'; error: unknown}>
 }>
 export class PdfInspectionRecoveryProofError extends Error {
@@ -286,16 +287,22 @@ async function provePdfInspectionRecovery(input:RecoverPdfInspectionInput):Promi
       throw new PdfInspectionRecoveryProofError('unavailable')
     }
     view.queryContext = {requestId}
-    await view.refresh()
+    if ((await view.requestRefresh({defer:false})).refreshStatus !== 'read') throw new PdfInspectionRecoveryProofError('unavailable')
     input.assertCurrent()
     const row = view.rows[0], inspectJobId = row?.['inspectJobId']
     if (view.loadingError || view.rows.length !== 1 || row?.['requestId'] !== requestId || typeof inspectJobId !== 'string' ||
       !/^[-A-Za-z0-9_]{1,128}$/u.test(inspectJobId) || view.queryContext['requestId'] !== requestId) {
       throw new PdfInspectionRecoveryProofError('unavailable')
     }
-    const assertCurrent = view.captureReadRow(row, ['requestId', 'inspectJobId'])
-    assertCurrent()
+    const assertResult = view.captureReadResult()
+    const assertRow = view.captureReadRow(row, ['requestId', 'inspectJobId', 'configId', 'status', 'total', 'finished', 'files'])
+    const assertCurrent = () => {
+      assertResult()
+      assertRow()
+      if (view.currentRow !== row) throw new PdfInspectionRecoveryProofError('unavailable')
+    }
     view.setCurrentRowById(inspectJobId)
+    assertCurrent()
     return {binding, requestId, inspectJobId, assertCurrent}
   } catch (cause) {
     if (cause instanceof PdfInspectionRecoveryProofError) throw cause
@@ -310,6 +317,8 @@ function settleRecoveredPdfInspection(proof:RecoveryProof,resolveUrl:InitInput['
     proof.assertCurrent()
     const journal = proof.binding.openJournal(resolveUrl)
     const pointer = journal.pending().find(item => item.requestId === proof.requestId)
+    assertCurrent()
+    proof.assertCurrent()
     if (!pointer) return {state: 'not-pending'}
     journal.settle(pointer)
     return {state: 'settled'}
@@ -324,10 +333,12 @@ export async function recoverPdfInspectionTask(
 ): Promise<PdfInspectionRecoveryResult> {
   input.assertCurrent()
   const proof=await provePdfInspectionRecovery(input)
+  const journal=settleRecoveredPdfInspection(proof,input.resolveUrl,input.assertCurrent)
+  proof.assertCurrent()
   input.assertCurrent()
   return {
     requestId: proof.requestId,
     inspectJobId: proof.inspectJobId,
-    journal:settleRecoveredPdfInspection(proof,input.resolveUrl,input.assertCurrent),
+    journal, assertCurrent:proof.assertCurrent,
   }
 }

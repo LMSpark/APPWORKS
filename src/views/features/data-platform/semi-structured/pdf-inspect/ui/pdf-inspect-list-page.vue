@@ -11,7 +11,7 @@
 </template>
 
 <script setup lang="ts">
-import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
+import {computed, onBeforeUnmount, ref, shallowRef, toRaw, watch} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter} from 'vue-router'
 import {buildDataViewKey, RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {NativePageRuntimeSession, SYSTEM_PAGE_NAVIGATION_ID_QUERY, useSystemPageDirtySource} from '@spark-appworks/spark-app'
@@ -325,7 +325,7 @@ function makeCatalogHost(runtime:PageRuntime){
         error:resultError.value,key:recovering.value?recoveryKey.value:resultKey.value}),
     }
     if(command==='pdf.catalog.openResult'){
-      const row=runtime.resolveView(historyKey.value)?.rows.find(item=>item['inspectJobId']===input)
+      const row=runtime.resolveView(historyKey.value)?.rows.find(item=>toRaw(item)===toRaw(input))
       if(row)openHistoryResult(row)
     }
     if(command==='pdf.catalog.submitCreation')await creationDialog.value?.submit()

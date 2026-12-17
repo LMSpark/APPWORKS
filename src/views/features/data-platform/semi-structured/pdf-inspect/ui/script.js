@@ -36,7 +36,7 @@ function bindResultForm() {
   return {visible:result?.ready === true,dataViewKey:result?.key}
 }
 
-async function openHistoryResult(row) { await $page.invokeHostCommand('pdf.catalog.openResult',row?.inspectJobId) }
+async function openHistoryResult(row) { await $page.invokeHostCommand('pdf.catalog.openResult',row) }
 async function recoverOriginal() { await $page.invokeHostCommand('pdf.catalog.recover') }
 
 function bindPreparation() {

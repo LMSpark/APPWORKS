@@ -309,7 +309,13 @@ describe('formal PDF rule editor', () => {
     expect(f.wrapper.text()).toContain('恢复链接缺少唯一有效的原请求编号')
     expect(state.http.saves).toHaveLength(0)
   })
-  it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection'])('checks history request identity before rendering the original task (%s)', async mode => {
+  it.each(['REQ', 'OTHER', 'wrong-rule', 'replace-result', 'replace-history', 'after-selection', 'stale-click', 'copy-click', 'table-click'])('checks history request identity before rendering the original task (%s)', async mode => {
+    if (mode === 'table-click') {
+      const stubs = {...config.global.stubs}
+      delete stubs['el-table']
+      delete stubs['el-table-column']
+      config.global.stubs = stubs
+    }
     const requestId = mode === 'OTHER' ? 'OTHER' : 'REQ'
     const files = [{fileId: 'FILE', rules: [{ruleId: 'RULE', matched: false}]}]
     const backend = new class extends ApiBackend {
@@ -354,8 +360,20 @@ describe('formal PDF rule editor', () => {
         return selected
       })
     }
-    await table!.props('onRowClick')!(row!, undefined, undefined, {cancel: false})
+    if (mode === 'stale-click') await dataSet.getView('PdfInspectionHistory')!.refresh()
+    if (mode === 'table-click') {
+      await vi.waitFor(() => expect(table!.find('.el-table__body .el-table__row').exists()).toBe(true))
+      const target = table!.get('.el-table__body .el-table__row')
+      await target.trigger('click')
+    } else {
+      await table!.props('onRowClick')!(mode === 'copy-click' ? {...row} : row!, undefined, undefined, {cancel: false})
+    }
     await flushPromises()
+    if (mode === 'stale-click' || mode === 'copy-click') {
+      expect(backend.resultCalls).toBe(0)
+      expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+      return
+    }
     expect(backend.resultCalls).toBe(mode === 'after-selection' ? 2 : 1)
     if (mode === 'after-selection') {
       expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
@@ -364,7 +382,12 @@ describe('formal PDF rule editor', () => {
       await (mode === 'replace-history' ? dataSet.getView('PdfInspectionHistory')! : result).refresh()
       await flushPromises()
       expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
-    } else if (mode === 'REQ') {
+    } else if (mode === 'REQ' || mode === 'table-click') {
+      const field = f.wrapper.getComponent(FieldJson)
+      expect(field.props('field')).toBe('files')
+      const editor = field.getComponent(SparkJsonEditor)
+      expect(editor.props('readOnly')).toBe(true)
+      expect(JSON.parse(String(editor.props('modelValue')))).toEqual(files)
       expect(f.wrapper.text()).toContain('文件与规则核验明细')
     } else {
       expect(f.wrapper.text()).toContain('服务返回的原任务与历史记录不一致')

@@ -30,18 +30,8 @@ function normalizeText(value: unknown): string {
   return String(value ?? '').trim()
 }
 
-function isCreatorKey(value: unknown): value is string | number {
+function isReferenceKey(value: unknown): value is string | number {
   return typeof value === 'string' && value.trim().length > 0 || typeof value === 'number' && Number.isFinite(value)
-}
-
-function firstTextByKeys(source: DataRow, keys: readonly string[]): string {
-  for (const key of keys) {
-    const raw = source[key]
-    if (raw === undefined || raw === null || typeof raw === 'boolean') continue
-    const value = normalizeText(raw)
-    if (value) return value
-  }
-  return ''
 }
 
 function requireView(view: DataView | undefined, title: string): DataView {
@@ -291,11 +281,22 @@ export class WorkflowFlowModelManager {
   }
 
   readModelKey(row: DataRow): string {
-    return firstTextByKeys(row, ['rowid', 'ROWID'])
+    this.#assertCurrent()
+    this.#view.captureReadRow(row, ['rowid'])()
+    return String(this.#requireKey(row))
   }
 
   readWorkFormId(row: DataRow): string {
-    return firstTextByKeys(row, ['workFormId', 'WorkFormId', 'WORKFORMID'])
+    this.readModelKey(row)
+    const fields = ['workFormId', 'WorkFormId', 'WORKFORMID'].filter(field => this.#view.getColumn(field))
+    const field = fields[0]
+    if (!field || !Object.hasOwn(row, field)) throw new Error('流程模型目录未读取 workFormId')
+    if (fields.length !== 1) throw new Error('流程模型表单字段不唯一')
+    this.#view.captureReadRow(row, [field])()
+    const value = row[field]
+    if (value === null || value === undefined || value === '') return ''
+    if (!isReferenceKey(value)) throw new Error('流程模型表单标识无效')
+    return String(value)
   }
 
   /** 姓名投影跟随同一次正式列表读取，失败只报告姓名状态。 */
@@ -333,7 +334,7 @@ export class WorkflowFlowModelManager {
         const ids = new Set(list.rows.flatMap(row => {
           if (list.fieldAccess(row, 'createuser').read !== 'visible') return []
           const id = row['createuser']
-          return isCreatorKey(id) ? [id] : []
+          return isReferenceKey(id) ? [id] : []
         }))
         if (ids.size === 0) return
         users.filterExpression = DataViewFilter.condition({field:'rowid', operator:'in', value:[...ids]}).toJSON()
@@ -347,7 +348,7 @@ export class WorkflowFlowModelManager {
           for (const row of result.rows) {
             const reference = row['rowid'], key = result.rowKey(row)
             if (key === undefined || row[users.primaryKey] !== key || result.readFieldAccess(row, users.primaryKey) !== 'visible'
-              || result.readFieldAccess(row, 'rowid') !== 'visible' || !isCreatorKey(reference)
+              || result.readFieldAccess(row, 'rowid') !== 'visible' || !isReferenceKey(reference)
               || !ids.has(reference) || seen.has(reference)) {
               throw new Error('创建人查询返回了无法确认的人员键')
             }

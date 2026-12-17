@@ -109,8 +109,8 @@ const actions = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '编辑', disabled: directoryLocked.value, onClick: (row: DataRow) => beginEdit(row)}},
   {type: 'r-button', props: {label: '删除', buttonType: 'danger', disabled: directoryLocked.value, onClick: (row: DataRow) => removeRow(row)}},
   {type: 'r-button', props: {label: '设计', disabled: directoryLocked.value, onClick: (row: DataRow) => openDesign(row)}},
-  {type: 'r-button', props: {label: '复制模型KEY', disabled: busy.value, onClick: (row: DataRow) => copyKey(row)}},
-  {type: 'r-button', props: {label: '复制workFormId', disabled: busy.value, onClick: (row: DataRow) => copyWorkForm(row)}},
+  {type: 'r-button', props: {label: '复制模型KEY', disabled: busy.value, onClick: (row: DataRow) => copyReference(row, 'rowid')}},
+  {type: 'r-button', props: {label: '复制workFormId', disabled: busy.value, onClick: (row: DataRow) => copyReference(row, 'workFormId')}},
 ]}))
 
 function listView() {
@@ -234,9 +234,17 @@ function saveEdit(): Promise<void> {
 async function removeRow(row: DataRow): Promise<void> {
   const owner = manager.value
   if (!owner || directoryLocked.value) return
+  const original = toRaw(row)
+  let assertOriginal: () => void
+  try {
+    assertOriginal = listView().captureReadRow(original, ['rowid'])
+  } catch (cause) { listError.value = String(cause); return }
   const ok = await pageService.showConfirm('确认删除该流程模型？', '删除流程模型')
   if (!ok || manager.value !== owner || directoryLocked.value) return
-  await finishDirectoryOperation(current => current.removeRow(row))
+  await finishDirectoryOperation(current => {
+    assertOriginal()
+    return current.removeRow(original)
+  })
 }
 function openDesign(row: DataRow): void {
   if (directoryLocked.value) return
@@ -275,17 +283,18 @@ function closeDesign(open: boolean): void {
   if (open || designDirty.value || designReadback.value) return
   design.value = undefined
 }
-async function copyKey(row: DataRow): Promise<void> {
-  const text = manager.value?.readModelKey(row) ?? ''
-  if (!text) return
-  await pageService.copyText(text)
-  pageService.showMessage('已复制流程模型 KEY', 'success')
-}
-async function copyWorkForm(row: DataRow): Promise<void> {
-  const text = manager.value?.readWorkFormId(row)
-  if (!text) { pageService.showMessage('该记录无 workFormId', 'info'); return }
-  await pageService.copyText(text)
-  pageService.showMessage('已复制 workFormId', 'success')
+async function copyReference(row: DataRow, field: 'rowid' | 'workFormId'): Promise<void> {
+  const owner = manager.value
+  if (!owner || busy.value) return
+  try {
+    const original = toRaw(row)
+    const text = field === 'rowid' ? owner.readModelKey(original) : owner.readWorkFormId(original)
+    if (!text) { pageService.showMessage('该记录无 workFormId', 'info'); return }
+    await pageService.copyText(text)
+    if (manager.value === owner) pageService.showMessage(field === 'rowid' ? '已复制流程模型 KEY' : '已复制 workFormId', 'success')
+  } catch (cause) {
+    if (manager.value === owner) pageService.showMessage(String(cause), 'error')
+  }
 }
 </script>
 

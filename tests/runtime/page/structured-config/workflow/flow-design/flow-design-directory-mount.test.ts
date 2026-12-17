@@ -44,7 +44,7 @@ function catalogFixture() {
   return {ds, http}
 }
 
-it.each(['删除', '编辑'] as const)('offers original receipt verification after a lost response (%s)', async action => {
+it.each(['删除', '编辑', 'same-key directory'] as const)('checks directory identity at confirmation and verifies lost receipts (%s)', async action => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const view = catalog.ds.getView('WFM_FLOW_MODLE')!
   const load = vi.mocked(loadLowcodeRuntimeScenario)
@@ -59,13 +59,25 @@ it.each(['删除', '编辑'] as const)('offers original receipt verification aft
   const body = new DOMWrapper(document.body)
   const button = (label: string) => body.findAll('button').find(item => item.text().trim() === label)
   try {
+    if (action === 'same-key directory') {
+      await vi.waitFor(() => expect(button('删除')).toBeDefined())
+      await button('删除')!.trigger('click')
+      const confirm = () => body.findAll('.el-message-box__btns .el-button--primary').at(-1)
+      await vi.waitFor(() => expect(confirm()).toBeDefined())
+      await view.refresh()
+      await confirm()!.trigger('click')
+      await flushPromises()
+      expect(catalog.http.saves).toEqual([])
+      await vi.waitFor(() => expect(body.text()).toContain('原查询'))
+      return
+    }
     await vi.waitFor(() => expect(button(action)).toBeDefined())
     catalog.http.failAfterWrite = true
     await button(action)!.trigger('click')
     if (action === '删除') {
-      const confirm = () => body.find('.el-message-box__btns .el-button--primary')
-      await vi.waitFor(() => expect(confirm().exists()).toBe(true))
-      await confirm().trigger('click')
+      const confirm = () => body.findAll('.el-message-box__btns .el-button--primary').at(-1)
+      await vi.waitFor(() => expect(confirm()).toBeDefined())
+      await confirm()!.trigger('click')
     } else {
       await vi.waitFor(() => expect(button('保存')).toBeDefined())
       view.updateEditingValue('FM-1', 'TITLE', '本次编辑内容')

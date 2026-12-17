@@ -26,11 +26,11 @@ class AssignedFlowKeyBackend extends ApiBackend {
   }
 }
 
-async function directory(existing?: ApiBackend) {
+async function directory(existing?: ApiBackend, withForm = false) {
   const scenarioId = '87F0EF6AD1B64D67FFE597E7E3285994'
   const text = readFileSync('config/pages/workflow/flow-model-list/pagedata.json', 'utf8').replace('__SCENARIO__', scenarioId)
   // Independent formal fields captured from the directory contract; STATE is a real input but not an output.
-  const models = buildFormalModels({WFM_FLOW_MODLE: ['rowid', 'TITLE', 'MEMO', 'CRTUSER', 'CRTDATE', 'STATE', 'BusinessTable', 'sysid', 'createuser'],
+  const models = buildFormalModels({WFM_FLOW_MODLE: ['rowid', 'TITLE', 'MEMO', 'CRTUSER', 'CRTDATE', 'STATE', 'BusinessTable', 'sysid', 'createuser', ...(withForm ? ['workFormId'] : [])],
     Base_UserInfo: ['ID', 'rowid', 'UserName']}, name => `${scenarioId}${name === 'WFM_FLOW_MODLE' ? 'p000' : 'p001'}`).map(model => ({...model,
       fields: model.fields.map(field => ({...field, output: field.name !== 'STATE'})),
     }))
@@ -44,12 +44,50 @@ async function directory(existing?: ApiBackend) {
     space: {dataSpaceId: scenarioId, name: '流程目录'}, models, relations: []}).dataSet
   dataSets.push(ds)
   const view = ds.getView('WFM_FLOW_MODLE')!, users = ds.getView('Base_UserInfo')!
+  if (withForm) {
+    http.records['WFM_FLOW_MODLE']![0]!['workFormId'] = 'FORM-1'
+    view.queryConfig = {...view.queryConfig, fields: ['rowid', 'workFormId']}
+  }
   const manager = new WorkflowFlowModelManager(view, {userView: users})
   await manager.refresh()
   return {manager, view, users, http}
 }
 
 describe('workflow directory native creation and original records', () => {
+  it.each(['copy', 'edit', 'delete'])('requires the original directory row for %s', async action => {
+    const {manager, view, http} = await directory()
+    const original = view.rows[0]!
+    expect(manager.readModelKey(original)).toBe('OLD')
+    await manager.refresh()
+    expect(manager.readModelKey(view.rows[0]!)).toBe('OLD')
+    if (action === 'copy') expect(() => manager.readModelKey(original)).toThrow()
+    if (action === 'edit') expect(() => manager.beginEdit(original)).toThrow()
+    if (action === 'delete') await expect(manager.removeRow(original)).rejects.toThrow()
+    expect(http.saves).toEqual([])
+  })
+
+  it('distinguishes an unqueried form from an empty form and rejects injected aliases', async () => {
+    const {manager, view} = await directory()
+    const row = view.rows[0]!
+    expect(() => manager.readWorkFormId(row)).toThrow('未读取')
+    row['WORKFORMID'] = 'foreign'
+    expect(() => manager.readWorkFormId(row)).toThrow()
+  })
+
+  it('reads only the original visible form field when the directory declares it', async () => {
+    const {manager, view, http} = await directory(undefined, true)
+    const row = view.rows[0]!
+    expect(manager.readWorkFormId(row)).toBe('FORM-1')
+    row['workFormId'] = 'FORM-2'
+    expect(() => manager.readWorkFormId(row)).toThrow()
+    http.records['WFM_FLOW_MODLE']![0]!['workFormId'] = ''
+    await manager.refresh()
+    expect(manager.readWorkFormId(view.rows[0]!)).toBe('')
+    http.hiddenFields['WFM_FLOW_MODLE'] = ['workFormId']
+    await manager.refresh()
+    expect(() => manager.readWorkFormId(view.rows[0]!)).toThrow()
+  })
+
   it('reads a newly created flow by the formal key assigned in the original receipt', async () => {
     const backend = new AssignedFlowKeyBackend()
     const {manager, view, http} = await directory(backend)

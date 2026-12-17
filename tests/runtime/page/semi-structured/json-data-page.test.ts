@@ -679,3 +679,57 @@ it('verifies only the pending catalog request for a previously uploaded JSON imp
  expect(state.http.saves).toHaveLength(1)
  expect(state.dirty[0]?.isDirty).toBe(false)
 })
+
+it('preserves a damaged registered import on independent reopen until explicit repair and save',async()=>{
+ const author=await open()
+ const raw='[false,0,null,{"items":[]}]'
+ pickJson('原始单据.json',raw)
+ await author.click('导入JSON')
+ const key=state.http.saves[0]?.added[0]?.['rowid']
+ if(typeof key!=='string'||!key)throw new Error('missing original registration')
+ const file=`${key}.json`
+ expect(state.uploads).toEqual([file])
+ expect(state.files.get(file)).toBe(raw)
+ await author.router.push('/other')
+ state.files.set(file,'{"unfinished":')
+ const reader=await open()
+ const catalog=reader.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!.getView('Base_JsonData')!
+ const index=catalog.rows.findIndex(row=>catalog.getPkKey(row)===key)
+ expect(index).toBeGreaterThanOrEqual(0)
+ await reader.choose(index)
+ expect(state.reads.at(-1)).toBe(file)
+ const tree=reader.wrapper.getComponent(JsonTreeEditor)
+ expect(tree.props('modelValue')).toBe('{"unfinished":')
+ expect(tree.text()).toContain('应用修复')
+ const {ElInput}=await import('element-plus')
+ const repair=tree.findAllComponents(ElInput).find(input=>input.props('type')==='textarea')!
+ repair.vm.$emit('update:modelValue',raw)
+ await flushPromises()
+ await reader.click('应用修复')
+ expect(documentValue(reader.wrapper)).toStrictEqual(JSON.parse(raw))
+ expect(state.files.get(file)).toBe('{"unfinished":')
+ expect(state.uploads).toEqual([file])
+ await reader.click('保存内容')
+ expect(JSON.parse(state.files.get(file)!)).toStrictEqual(JSON.parse(raw))
+ await reader.click('关闭')
+ await reader.choose(index)
+ expect(documentValue(reader.wrapper)).toStrictEqual(JSON.parse(raw))
+ expect(state.uploads).toEqual([file,file])
+ expect(state.http.saves).toHaveLength(1)
+})
+
+it('distinguishes a damaged upload from a changed document before retrying the original registration',async()=>{
+ const f=await open()
+ state.http.rejectNextSave=true
+ pickJson('原件.json','[null,0,false]')
+ await f.click('导入JSON')
+ const file=state.uploads[0]!
+ state.files.set(file,'{"unfinished":')
+ await f.click('继续保存目录')
+ expect(f.wrapper.text()).toContain('JSON 文件正文格式无效')
+ expect(state.http.saves).toEqual([])
+ state.files.set(file,'[null,0,false]')
+ await f.click('继续保存目录')
+ expect(state.http.saves).toHaveLength(1)
+ expect(state.uploads).toEqual([file])
+})

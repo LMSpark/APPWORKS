@@ -64,8 +64,14 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
     try{
      const text=await options.api.readTextFile({appType:'jsondatapath',customPath:'',fileName:String(target.fields['fileName'])})
      context(target)
-     if(pendingCreate(target)&&!creationAttempts.has(target.key))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 待新增目录的文件名已被占用')
+     const creating=pendingCreate(target)
+     if(creating&&!creationAttempts.has(target.key))throw new Error('JSON_DOCUMENT_CREATE_CONFLICT: 待新增目录的文件名已被占用')
      if(!text.trim())throw new Error('JSON 文件正文为空，请核实原文件')
+     // 新件核验不能接受损坏正文。已登记文件保留原文，供标准字段按权限显式修复。
+     if(creating){
+      try{parseJsonDocument(text)}
+      catch(cause){throw new Error('JSON 文件正文格式无效，请核实原文件是否为完整的对象或数组',{cause})}
+     }
      return {text,revision:null}
     }catch(error){
      context(target)

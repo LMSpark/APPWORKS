@@ -48,7 +48,7 @@ function readRowTitle(row: DataView['rows'][number] | undefined, fallback: strin
 export async function prepareFlowDesignViews(
   runtime: PageRuntime,
   flowModelId: string,
-  options: Readonly<{assertCurrent?: () => void}> = {},
+  options: Readonly<{assertCurrent?: () => void; captureGraphQuery?: (view: DataView) => void}> = {},
 ): Promise<FlowDesignPreparedViews> {
   const targetId = assertFlowDesignTarget({
     flowModelId,
@@ -70,7 +70,12 @@ export async function prepareFlowDesignViews(
   const targetView=requireView(dataSet.getView('WFM_FLOW_MODLE','fileTarget'),'WFM_FLOW_MODLE@fileTarget')
   targetView.queryContext={rowid:targetId};views.push(targetView)
   options.assertCurrent?.()
-  await Promise.all(views.map(item => item.refresh()))
+  await Promise.all(views.map(async item => {
+    await item.refresh()
+    options.assertCurrent?.()
+    if (item.loadingError) throw item.loadingError
+    if (item !== targetView && item.tableName !== 'WFM_WORKFORM') options.captureGraphQuery?.(item)
+  }))
   options.assertCurrent?.()
   const failed = views.find(item => item.loadingError)
   if (failed?.loadingError) throw failed.loadingError
@@ -85,6 +90,7 @@ export async function prepareFlowDesignViews(
   await document.refresh()
   options.assertCurrent?.()
   if(document.loadingError)throw document.loadingError
+  options.captureGraphQuery?.(document)
   const designJson=String(document.rows[0]?.['content']??'')
   options.assertCurrent?.()
   return {

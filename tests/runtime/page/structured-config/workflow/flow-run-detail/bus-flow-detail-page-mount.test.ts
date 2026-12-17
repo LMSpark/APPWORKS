@@ -48,7 +48,7 @@ it.each([
   {name: 'workflow run with conflicting identity', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: 'conflict'},
   {name: 'business detail with forms', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'valid'},
   {name: 'business detail with mismatched form', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'foreign'},
-  ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open', 'step-ok', 'step-refresh', 'step-waiting', 'step-release', 'step-snapshot', 'step-missing', 'step-stale', 'step-foreign', 'step-switch', 'step-hidden', 'step-duplicate'].map(formMode => ({
+  ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open', 'step-ok', 'step-refresh', 'step-waiting', 'step-release', 'step-nodes', 'step-edges', 'step-snapshot', 'step-missing', 'step-stale', 'step-foreign', 'step-switch', 'step-hidden', 'step-duplicate'].map(formMode => ({
     name: `runtime detail ${formMode}`, component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID,
     suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode,
   })),
@@ -160,14 +160,15 @@ it.each([
         return
       }
       if (!button) throw Error('缺少原步骤办理入口')
-      if (formMode === 'step-refresh' || formMode === 'step-waiting' || formMode === 'step-release') {
+      if (formMode === 'step-refresh' || formMode === 'step-waiting' || formMode === 'step-release' || formMode === 'step-nodes' || formMode === 'step-edges') {
         const graph = wrapper.getComponent({name: 'RendererGraph'})
-        graph.vm.$emit('select', {kind: 'node', id: 'N1', open: true, control: {cancel: false}})
+        graph.vm.$emit('select', {kind: formMode === 'step-edges' ? 'edge' : 'node', id: formMode === 'step-edges' ? 'E1' : 'N1', open: true, control: {cancel: false}})
         await flushPromises()
-        const dialog = () => wrapper.findAllComponents(RendererDialog).some(item => item.props('modelValue') && item.props('title')?.endsWith(' - 步骤信息'))
+        const dialog = () => wrapper.findAllComponents(RendererDialog).some(item => item.props('modelValue') && (formMode === 'step-edges' ? item.props('title')?.includes(' → ') : item.props('title')?.endsWith(' - 步骤信息')))
         expect(dialog()).toBe(true)
         if (formMode === 'step-refresh') await steps.refresh()
         else if (formMode === 'step-release') workbench.getTable('WFOBJ_FLOW_Waiting')!.destroyView('default')
+        else if (formMode === 'step-nodes' || formMode === 'step-edges') await design.getView(formMode === 'step-nodes' ? 'WFM_FLOW_NODE' : 'WFM_NODE_REALATION')!.refresh()
         else await workbench.getView('WFOBJ_FLOW_Waiting')!.refresh()
         await flushPromises()
         expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)

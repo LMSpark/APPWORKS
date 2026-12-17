@@ -153,3 +153,27 @@ it.each(['before', 'after', 'released'] as const)('guards a prepared graph when 
   await steps.refresh()
   expect(invalidate).toHaveBeenCalledTimes(mode === 'released' ? 0 : 1)
 })
+
+it.each(['WFM_FLOW_NODE', 'WFM_NODE_REALATION', 'WFM_FLOW_MODLE', 'FlowDesignDocument'])('expires the graph when the original %s is queried again', async table => {
+  const {runtime} = await createRuntime()
+  const graph = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  const view = runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)!.getView(table, table === 'FlowDesignDocument' ? 'document-FM-1' : 'default')!
+  const expired = vi.fn()
+  const stop = graph.observeHistory(expired)
+  await view.refresh()
+  expect(expired).toHaveBeenCalledTimes(1)
+  stop()
+})
+
+it('rejects a node refresh while the design document is loading', async () => {
+  const {runtime} = await createRuntime()
+  await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  const design = runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)!
+  const document = design.getView('FlowDesignDocument', 'document-FM-1')!
+  const refresh = document.refresh.bind(document)
+  vi.spyOn(document, 'refresh').mockImplementationOnce(async () => {
+    await design.getView('WFM_FLOW_NODE')!.refresh()
+    return refresh()
+  })
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow()
+})

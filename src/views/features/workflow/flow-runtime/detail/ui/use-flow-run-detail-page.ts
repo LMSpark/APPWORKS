@@ -168,7 +168,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
       graphReady.value = false
       nodeDialogOpen.value = false
       edgeDialogOpen.value = false
-      graphError.value = '步骤或待办查询已变化，请重新读取流程图'
+      graphError.value = '流程设计、步骤或待办查询已变化，请重新读取流程图'
     }))
   })
   onBeforeUnmount(withdraw)

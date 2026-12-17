@@ -101,12 +101,17 @@ export async function prepareFlowRunDetailPage(
     command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
   }
   const assertWaiting = captureHistory(waitingView, '待办')
+  const queries = new Map<DataView, () => void>([[stepView, assertSteps], [waitingView, assertWaiting]])
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
+    captureGraphQuery(view) {
+      const file = view.tableName === 'FlowDesignDocument'
+      if (view.queryContext[file ? 'flowModelId' : 'FLOWID'] !== flowid) throw Error('流程图查询模型已变化')
+      queries.set(view, file ? view.captureReadResult() : captureHistory(view, '设计图'))
+    },
     ...(command.assertCurrent ? {assertCurrent: command.assertCurrent} : {}),
   })
   command.assertCurrent?.()
-  assertSteps()
-  assertWaiting()
+  for (const check of queries.values()) check()
   if (stepView.queryContext['WFOBJID'] !== wfid || waitingView.queryContext['wfid'] !== wfid) {
     throw new Error('流程运行详情查询范围已变化')
   }
@@ -149,9 +154,8 @@ export async function prepareFlowRunDetailPage(
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges,
     observeHistory(invalidate) {
-      const stopSteps = observeQuery(stepView, assertSteps, invalidate)
-      const stopWaiting = observeQuery(waitingView, assertWaiting, invalidate)
-      return () => {stopSteps(); stopWaiting()}
+      const stops = Array.from(queries, ([view, check]) => observeQuery(view, check, invalidate))
+      return () => stops.forEach(stop => stop())
     },
   }
 }

@@ -1096,3 +1096,37 @@ it.each(['desktop', 'mobile'])('withdraws the open %s chart on same-key history 
   await flushPromises()
   await open()
 })
+
+it.each(['success', 'failure'])('ignores a closed chart request returning late with %s', async mode => {
+  const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
+  historyFixtureDataSet = workbench
+  const wrapper = mount(withTestPageService(Host), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+  wrappers.push(wrapper)
+  await flushPromises()
+  const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const refresh = steps.refresh.bind(steps)
+  vi.spyOn(steps, 'refresh').mockImplementationOnce(async () => {
+    const result = await refresh()
+    await pending
+    if (mode === 'failure') throw Error('旧图失败')
+    return result
+  })
+  const open = async () => {
+    await wrapper.findAll('button').find(button => button.text() === '流程图')!.trigger('click')
+    await flushPromises()
+  }
+  const nodes = vi.spyOn(designDataSet.getView('WFM_FLOW_NODE')!, 'refresh')
+  await open()
+  expect(nodes).not.toHaveBeenCalled()
+  wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '流程图')!.vm.$emit('update:modelValue', false)
+  await flushPromises()
+  await open()
+  expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+  release()
+  await flushPromises()
+  expect(nodes).toHaveBeenCalledTimes(1)
+  expect(new DOMWrapper(document.body).text()).not.toContain('旧图失败')
+  expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+})

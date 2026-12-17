@@ -455,13 +455,28 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     cleanup(graph.observeHistory(() => {
       if (!chartOpen.value || chartPrepared.value !== graph) return
       chartPrepared.value = null
-      chartError.value = '步骤或待办查询已变化，请重新读取流程图'
+      chartError.value = '流程设计、步骤或待办查询已变化，请重新读取流程图'
     }))
   })
 
-  async function openFlowChart(): Promise<void> {
-    if (navigationBlocked()) return
+  // 弹窗自己持有加载状态。关闭后立即允许重开，旧请求不得继续查询或更新新弹窗。
+  let chartRevision = 0
+  watch(chartOpen, open => {
+    if (open) return
+    chartRevision++
+    chartLoading.value = false
+    chartPrepared.value = null
+    chartError.value = ''
+  }, {flush: 'sync'})
+
+  function openFlowChart(): void {
+    if (chartOpen.value || navigationBlocked()) return
+    void loadFlowChart(++chartRevision)
+  }
+
+  async function loadFlowChart(revision: number): Promise<void> {
     const own = generation
+    const active = () => revision === chartRevision && chartOpen.value && own === generation
     chartOpen.value = true
     chartLoading.value = true
     chartError.value = ''
@@ -470,18 +485,21 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const runtime = getRuntime()
       if (!runtime) throw new Error('缺少页面运行实例')
       const query = routeQuery()
+      const assertChart = () => {
+        if (!active() || runtime !== getRuntime()) throw Error('原流程图已关闭或切换')
+      }
       const result = await prepareFlowRunDetailPage({
         runtime,
         wfid: query.wfid,
         flowid: query.flowid,
-        assertCurrent: () => assertGeneration(own),
+        assertCurrent: assertChart,
       })
-      assertGeneration(own)
+      assertChart()
       chartPrepared.value = result
     } catch (error) {
-      if (own === generation) chartError.value = error instanceof Error ? error.message : '加载流程图失败'
+      if (active()) chartError.value = error instanceof Error ? error.message : '加载流程图失败'
     } finally {
-      if (own === generation) chartLoading.value = false
+      if (active()) chartLoading.value = false
     }
   }
 

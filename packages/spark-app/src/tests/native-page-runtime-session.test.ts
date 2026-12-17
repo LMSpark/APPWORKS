@@ -241,3 +241,27 @@ it('retains the original native owner until its draft is explicitly discarded',a
   expect(open('B')).not.toBe(first)
   expect(first.destroyed).toBe(true)
 })
+
+it('releases staged scenarios on target switch before the old lookup resolves',async()=>{
+  const session=new NativePageRuntimeSession()
+  sessions.push(session)
+  const early=data('META'),late=data('LOOKUP')
+  let release=()=>{}
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const first=session.acquire({...identity('A'),deferredScenarioIds:[],loadScenario:async id=>{
+    if(id==='META')return early
+    await gate
+    return late
+  }})
+  const result=Promise.allSettled([first.load()])
+  await Promise.resolve()
+  const next=session.acquire({...identity('B'),loadScenario:async id=>data(id)})
+  try{
+    await next.load()
+    expect(early.destroyed).toBe(true)
+    expect(first.destroyed).toBe(true)
+    expect(session.isCurrent(next)).toBe(true)
+  }finally{release();await result}
+  expect(late.destroyed).toBe(true)
+  expect(next.getDataSet('META')?.destroyed).toBe(false)
+})

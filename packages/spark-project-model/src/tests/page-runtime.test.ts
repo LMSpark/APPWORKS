@@ -755,3 +755,72 @@ it('locates invalid JSON leaves before loading either a page or view', () => {
     .toThrow('scenarioInputs["A"]["a.b"][0]["limit"]')
   expect(loadScenario).not.toHaveBeenCalled()
 })
+
+it.each(['dispose','reload','missing'])('releases staged scenarios before outstanding assembly finishes (%s)',async mode=>{
+  const early=data('a'), late=data('b')
+  let release=()=>{}
+  const pending=new Promise<void>(resolve=>{release=resolve})
+  let started=()=>{}
+  const acquired=new Promise<void>(resolve=>{started=resolve})
+  let retry=false
+  const runtime=new PageRuntime({tool:tool(),scenarioIds:['a','b','c'],
+    bindScenarioGuard:ds=>{if(ds===early)started()},
+    loadScenario:async id=>{
+      if(retry)return data(id)
+      if(id==='a')return early
+      if(id==='c' && mode==='missing')throw Error('missing required scene')
+      await pending
+      return id==='b'?late:data(id)
+    }})
+  const result=Promise.allSettled([runtime.load()])
+  try{
+    await acquired
+    expect(runtime.getDataSet('a')).toBeUndefined()
+    retry=true
+    if(mode==='dispose')runtime.dispose()
+    if(mode==='reload')await runtime.reload()
+    await vi.waitFor(()=>expect(early.destroyed).toBe(true),{timeout:500})
+    if(mode==='missing'){
+      expect((await result)[0]).toMatchObject({status:'rejected',reason:{message:'missing required scene'}})
+      await runtime.load()
+    }
+    release()
+    expect((await result)[0]?.status).toBe('rejected')
+    await vi.waitFor(()=>expect(late.destroyed).toBe(true))
+    if(mode!=='dispose'){
+      expect(runtime.getDataSet('a')?.destroyed).toBe(false)
+      expect(runtime.getDataSet('b')?.destroyed).toBe(false)
+    }
+  }finally{release();await result;runtime.dispose()}
+})
+
+it('releases staged scenarios during publication verification',async()=>{
+  const staged=data('a')
+  let verify=()=>{},release=()=>{}
+  const checking=new Promise<void>(resolve=>{verify=resolve})
+  const gate=new Promise<void>(resolve=>{release=resolve})
+  const runtime=new PageRuntime({tool:tool(),scenarioIds:['a'],loadScenario:async()=>staged,
+    verifyLoad:async()=>{verify();await gate}})
+  const result=Promise.allSettled([runtime.load()])
+  await checking
+  runtime.dispose()
+  try{expect(staged.destroyed).toBe(true)}
+  finally{release();expect((await result)[0]?.status).toBe('rejected')}
+})
+
+it.each(['dispose','reload'])('rejects a deferred result after an observer initiates %s',async mode=>{
+  const runtime=new PageRuntime({tool:tool(),scenarioIds:['a','b'],deferredScenarioIds:['b'],loadScenario:async id=>data(id)})
+  const later=vi.fn()
+  let reloading:Promise<void>|undefined
+  runtime.onDeferredScenarioLoaded(()=>{
+    if(mode==='reload')reloading=runtime.reload()
+    else runtime.dispose()
+  })
+  runtime.onDeferredScenarioLoaded(later)
+  try{
+    await expect(runtime.ensureScenarioLoaded('b')).rejects.toThrow(/PAGE_RUNTIME/)
+    expect(later).not.toHaveBeenCalled()
+    await reloading
+    if(mode==='reload')expect(runtime.getDataSet('a')?.destroyed).toBe(false)
+  }finally{await reloading;runtime.dispose()}
+})

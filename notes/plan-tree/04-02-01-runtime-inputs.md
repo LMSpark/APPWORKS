@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1034 批（04-02-01-04，本地跨包验证）。[首次装配](../../packages/spark-project-model/src/page/runtime-page.ts#L300)按原场景 ID 收取数据集，全部必需场景、发布复核和输入检查通过后统一交付。[缺失、重载与退出](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L759)立即回收已取得的未交付数据集，迟到结果只清理自身。发布复核仍在等待时关闭页面也释放已取得的资源。[原生切换目标](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L245)无需等旧查询返回，新目标继续持有自己的主空间。[延后装配通知](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L811)期间若前一监听器退出或重载，停止旧通知并拒绝交付已销毁的空间。缺编辑视图时可用详情仍按第 704 批独立读取。释放页面不撤销已发业务操作。
+
 2026-12-18 第 1033 批（04-02-01-03，本地工单引用）。[动态路径](../../packages/spark-component/src/page/actions/action-executor.ts#L202)按事件首参、宿主显式行、当前行区分来源。确认前后核同一来源、对象和原查询字段。[空行](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L118)不能借当前选择取键。[同键 K](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L774)在 B 查询后切换企业或登录人、显式空行、撤回事件行、删除或清空宿主行时均零跳转、零目标查询。B 原行有效或起初无传行且当前行有效时，分别打开一次新页面并以 B 的范围重查，全程零保存。仅证明发起端和夹具重查，不凭 URL 的 K 认定企业归属。目标端正式资源引用与授权沿用第 411 批前置。
 
 2026-12-18 第 1032 批（04-02-01-02，本地原生页）。[必需视图](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L247)按原场景、正式模型和视图键重新解析，逐个对照装配时的对象。复合入口在交付前核对，独立区块在各自首读返回时核对。[小程序账号关联](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L580)替换已读安装申请或在读渠道部署后，撤下旧列表并提供重试，不刷新同名替代视图。[草稿及待核回执](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L515)由原实例保留，另一查询尚未结束也能拦住重装。解除保留条件后，重试取得新的视图。可选账号区仍独立处理。验证范围止于首读，未证明线上授权或跨企业业务回读。

@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十四批（04-02-01-04 缺失与释放，1 批）。** [页面装配资源](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 fff7750306755224aeea0303b2c5ff485c46ea2d。改前等待全部装配结束才清理，延后通知也可返回失效实例，共七例失败。spark-project-model 按本次装配登记未交付资源，任一必需装配失败即可退回并重试，保留原调用独占校验。首次类型检查发现数据集场景标识可缺失，改用原声明键与返回对象成对核验。未改后端请求、保存与回执处理。
+
+改前与定版 pnpm run typecheck、显式 ESLint、spark-project-model 和 spark-app 的 typecheck、test:run 通过（分别 8 文件 417 项、16 文件 119 项）。pnpm run verify:cross-layer 配对 page-runtime 119/119 和 native-page-runtime-session 14/14。pnpm exec vitest run 覆盖原生装配、账号独立读取、发布代次、标签、场景输入、工单来源、编制宿主及渲染查询完成，8 文件 303 项，定版均退出 0。未改分母，未操作实服。接续[运行输入与视图接收](plan-tree/04-02-01-runtime-inputs.md#验收标准)四项合并复验，正式企业绑定待外部依据。
+
 **2026-12-18 第一千零三十三批（04-02-01-03 双企业对象引用，1 批）。** [原查询与跳转](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 a5f652391689eb371eda3149c7da8031fe0d4086。改前包内两例和工单五例失败，显式空行或确认期间失去事件行、宿主行会借当前选择跳转。spark-component 固定动态路径的取行来源并复核。切企、换人原有守卫继续生效。原本无行参数的工具栏仍可用当前行，静态路径不读视图。
 
 改前后 pnpm run typecheck、显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 345 项）通过。pnpm run verify:cross-layer 核 action-confirmation 40/40 和 data-space-source-identity 35/35，pnpm exec vitest run 核 zero-code-events、host-command-result、page-dialog-navigation 共 3 文件 267 项，定版均退出 0。未改分母，未操作实服。待应用和服务方提供正式入口、企业绑定与原资源引用后恢复目标端联验。接续[缺失与释放](plan-tree/04-02-01-runtime-inputs.md#04-02-01-04)。

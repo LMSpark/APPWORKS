@@ -202,7 +202,7 @@ export class PageRuntime {
     this.#clearExternalDirtySources()
     this.#generation++;this.#loaded=false;this.#loading=undefined
     if(this.#resolveSource)this.#source=undefined
-    this.#scenarioLoading.clear()
+    this.#scenarioLoading.clear();this.#discardStaged()
     for(const content of this.#content.values())content.dispose()
     this.#content.clear()
     for(const ds of this.#dataSets.values())ds.destroy()
@@ -267,16 +267,27 @@ export class PageRuntime {
     const loading=this.#load(generation).finally(()=>{if(this.#loading===loading)this.#loading=undefined})
     this.#loading=loading;return loading
   }
-  async #claimScenario(id:string,generation:number):Promise<DataSet> {
+  // 只持有本次首次装配已取得、尚未交付的数据集。失败重试不接收上次迟到的结果。
+  #staged: Set<DataSet> | undefined
+  #discardStaged():void {
+    const staged=this.#staged
+    this.#staged=undefined
+    if(!staged)return
+    for(const ds of staged)ds.destroy()
+    staged.clear()
+  }
+  async #claimScenario(id:string,generation:number,staged?:Set<DataSet>):Promise<DataSet> {
     const ds=await this.#loadScenario(id)
     if(PageRuntime.#claimed.has(ds))throw new Error('页面场景共享了同一个运行数据集，调用身份冲突')
     PageRuntime.#claimed.add(ds)
     try {
       this.#assertGeneration(generation)
+      if(staged && this.#staged!==staged)throw new Error('PAGE_RUNTIME_STALE: 页面装配已终止')
       if(ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')
+      staged?.add(ds)
       this.#bindScenarioGuard?.(ds,generation)
       return ds
-    } catch(error) {ds.destroy();throw error}
+    } catch(error) {staged?.delete(ds);ds.destroy();throw error}
   }
   async #load(generation:number):Promise<void> {
     if(this.#resolveSource){
@@ -287,20 +298,25 @@ export class PageRuntime {
     if(this.#loadTool){const tool=await this.#loadTool();this.#assertGeneration(generation);if(tool!==this.tool)throw new Error('页面工具装载身份改变')}
     this.#tool?.toDefinition()
     const ids=this.call.scenarioIds.filter(id=>!this.call.deferredScenarioIds?.includes(id))
-    const results=await Promise.allSettled(ids.map(id=>this.#claimScenario(id,generation)))
-    const dataSets=results.flatMap(result=>result.status==='fulfilled' ? [result.value] : [])
+    const staged=new Set<DataSet>()
+    this.#staged=staged
     try {
+      const dataSets=await Promise.all(ids.map(async id=>
+        [id,await this.#claimScenario(id,generation,staged)] as const))
       this.#assertGeneration(generation)
-      const failure=results.find(result=>result.status==='rejected');if(failure?.status==='rejected')throw failure.reason
       if(this.#verifyLoad){await this.#verifyLoad();this.#assertGeneration(generation)}
-      for(let i=0;i<dataSets.length;i++){
-        const ds=dataSets[i];const id=ids[i]
-        if(!ds || !id || ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')
+      for(const [id,ds] of dataSets){
+        if(!id || ds.scenarioId!==id || ds.destroyed)throw new Error('场景装配返回错误的数据空间身份')
         this.#applyScenarioInputs(id,ds);this.#bindPeers(ds)
-        this.#dataSets.set(id,ds)
+        this.#assertGeneration(generation)
       }
+      for(const [id,ds] of dataSets)this.#dataSets.set(id,ds)
+      this.#staged=undefined
       this.#loaded=true;this.#configPending=false
-    } catch(error) {for(const ds of dataSets)ds.destroy();if(this.#generation===generation)this.#dataSets.clear();throw error}
+    } catch(error) {
+      if(this.#staged===staged)this.#discardStaged()
+      throw error
+    }
   }
   /**
    * 显式装配已声明的按需空间，并沿同一PageRuntime解析绑定及管理销毁。
@@ -325,11 +341,14 @@ export class PageRuntime {
     const ds=await this.#claimScenario(id,generation)
     try {
       this.#assertGeneration(generation)
-      this.#applyScenarioInputs(id,ds);this.#bindPeers(ds);this.#dataSets.set(id,ds)
+      this.#applyScenarioInputs(id,ds);this.#bindPeers(ds)
+      this.#assertGeneration(generation)
+      this.#dataSets.set(id,ds)
     } catch(error) {ds.destroy();throw error}
     for(const listener of this.#scenarioLoadedListeners){
       try{listener(ds)}
       catch{logger.warn('按需场景已装配，但页面场景订阅回调失败')}
+      this.#assertGeneration(generation)
     }
     return ds
   }
@@ -399,7 +418,7 @@ export class PageRuntime {
     return definition
   }
   /** 销毁本次调用全部 DataSet，并使尚未完成的装配代次失效。 */
-  dispose():void { if(this.#destroyed)return;this.#destroyed=true;this.#loaded=false;this.#generation++;this.#scenarioLoading.clear();this.#scenarioLoadedListeners.clear();this.#clearExternalDirtySources();for(const content of this.#content.values())content.dispose();this.#content.clear();this.#contentListeners.clear();for(const ds of this.#dataSets.values())ds.destroy();this.#dataSets.clear() }
+  dispose():void { if(this.#destroyed)return;this.#destroyed=true;this.#loaded=false;this.#generation++;this.#scenarioLoading.clear();this.#scenarioLoadedListeners.clear();this.#discardStaged();this.#clearExternalDirtySources();for(const content of this.#content.values())content.dispose();this.#content.clear();this.#contentListeners.clear();for(const ds of this.#dataSets.values())ds.destroy();this.#dataSets.clear() }
   #assertAlive():void { if(this.#destroyed)throw new Error('PAGE_RUNTIME_DESTROYED: 页面调用已销毁') }
   #assertGeneration(generation:number):void { this.#assertAlive();if(generation!==this.#generation)throw new Error('PAGE_RUNTIME_STALE: 页面调用代次已失效') }
 }

@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 984 批（03-07-04-02）。视频号专用账号限定在[原应用、身份和场景视图](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L61)。[实际传输前与返回后](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L70)同时核对原宿主及 DataView 当次查询。旧请求未发时零读取，已发时不接纳过期回包。已读结果仍须原执行域有效。清空原查询后可由有效实例另行重查，不自动重试。
+
+[派发和回包](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L29)覆盖应用、登录身份、宿主失效、视图清空和空间释放。[等待期间重查](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L77)只发送新请求，[切域后的原结果](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L101)不再支持原行读取及快照。排序、完整空集及实际挂载许可仍须分别核定。
+
 第 983 批（03-07-04-02）。在我的小程序账号关联中，[查看部署](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L74)核触发申请原行、账号和部署引用。缺编号不查。[独立实例](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L30)在原应用和授权入口按账号及部署键查询，只有[完整唯一结果](../../src/views/features/integration/mp-open/ui/application-deployment.vue#L41)才展示。原申请查询变化释放详情，重试不改列表页码及结果。部署不代表运行绑定或目标应用已可用。
 
 [挂载反例](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L400)核触发行不同于当前行、同账号其他部署占据列表、本页外的目标、空结果、未读全、多条及异账号。[切换与重试](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L458)核旧回包隔离和原次重开，[缺失引用](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L489)核零派发和原查询失效。实服原申请及部署仍须独立签收。

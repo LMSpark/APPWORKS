@@ -49,6 +49,8 @@ function projectAccounts(payload: unknown): Map<string, DataRow> {
 export function bindWechatChannelsAccounts(input: ChannelAccountWorkspace): void {
   const {dataSet,http,readScope,assertCurrent} = input
   const scenarioId = dataSet.scenarioId
+  const {token,headers:initialHeaders}=readScope()
+  const applicationId=initialHeaders['X-AppId']
   if (!scenarioId || dataSet.getTable(CHANNELS_ACCOUNTS_TABLE)) throw Error('视频号专用账号视图身份无效')
   const table = dataSet.addTable(CHANNELS_ACCOUNTS_TABLE,fields.map(name=>({name,
     type:name==='enabled'?'boolean':'string',isPrimaryKey:name==='authorizerAppId'})))
@@ -56,18 +58,31 @@ export function bindWechatChannelsAccounts(input: ChannelAccountWorkspace): void
   table.resourceId=resource.resourceId
   const view = table.getOrCreateView('default')
   view.applyViewConfig({autoLoad:false,queryConfig:{allPages:true,autoQuery:false},allowDelete:false})
-  view.bindQueryExecutor({localAggregates:false,async executeQuery() {
+  const currentScope=()=>{
     assertCurrent()
-    const headers = {...readScope().headers,'X-FormKey':scenarioId}
-    const payload = await requestAjaxResult(http,{url:path,method:'GET',headers,retry:0,cache:false,meta:{rawEnvelope:true}},
-      {errorType:LowcodeApiError})
-    assertCurrent()
+    const current=readScope()
+    if(!token.trim()||!applicationId?.trim()||current.token!==token||current.headers['X-AppId']!==applicationId
+      ||dataSet.destroyed||dataSet.scenarioId!==scenarioId||view.destroyed||dataSet.getView(CHANNELS_ACCOUNTS_TABLE,'default')!==view){
+      throw Error('视频号专用账号查询执行域已变化')
+    }
+    return current
+  }
+  view.bindQueryExecutor({localAggregates:false,derivedQueries:'bound-view-only',async executeQuery(target,_,isInvocationCurrent) {
+    const originalRead=()=>{
+      const current=currentScope()
+      if(target!==view||!isInvocationCurrent?.())throw Error('视频号专用账号原查询已失效')
+      return current
+    }
+    const headers = {...originalRead().headers,'X-FormKey':scenarioId}
+    const payload = await requestAjaxResult(http,{url:path,method:'GET',headers,retry:0,cache:false,meta:{rawEnvelope:true},
+      onTransportAttempt:started=>{if(started)originalRead()}},{errorType:LowcodeApiError})
+    originalRead()
     const selected = projectAccounts(payload)
     const rows = [...selected.values()]
     const canRead = (key:unknown, field:string):boolean => typeof key==='string'
       && Object.hasOwn(selected.get(key) ?? {},field)
     return {rows,total:rows.length,resultPrimaryKey:'authorizerAppId',rowKey:row=>row['authorizerAppId'],assertIdentity:identity=>{
-      assertCurrent()
+      currentScope()
       if (identity.scenarioId!==scenarioId || identity.metaName!==CHANNELS_ACCOUNTS_TABLE
         || identity.resource?.resourceType!==resource.resourceType || identity.resource.resourceId!==resource.resourceId) {
         throw Error('视频号专用账号读取身份已变化')

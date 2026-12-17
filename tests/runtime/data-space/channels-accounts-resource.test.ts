@@ -19,11 +19,98 @@ describe('dedicated channels account DataView',()=>{
     const http=new ChannelTransport()
     const dataSet=DataSet.fromJson({scenarioId:'CHANNEL-FIXTURE',tables:{}})
     let valid=true
-    bindWechatChannelsAccounts({dataSet,http,readScope:()=>({token:'fixture',headers:{'X-AppId':'APP'}}),assertCurrent(){
+    const scope={token:'fixture',headers:{'X-AppId':'APP'}}
+    bindWechatChannelsAccounts({dataSet,http,readScope:()=>scope,assertCurrent(){
       if (!valid) throw Error('原视频号实例已失效')
     }})
-    return {http,dataSet,view:dataSet.getView('WechatChannelsAccounts')!,invalidate(){valid=false}}
+    return {http,dataSet,scope,view:dataSet.getView('WechatChannelsAccounts')!,invalidate(){valid=false}}
   }
+
+  it.each(['应用','登录身份','实例','清空视图','释放空间'] as const)('视频号派发前变更%s时不发送旧请求',async change=>{
+    const f=fixture()
+    f.http.body={Code:200,Result:[{authorizerAppId:'old',accountType:'CHANNELS'}]}
+    const remove=f.http.interceptors.request.use({beforeDispatch:()=>{
+      if(change==='应用')f.scope.headers['X-AppId']='OTHER'
+      if(change==='登录身份')f.scope.token='changed'
+      if(change==='实例')f.invalidate()
+      if(change==='清空视图')f.view.resetState()
+      if(change==='释放空间')f.dataSet.destroy()
+    }})
+    try{
+      const result=await f.view.requestRefresh()
+      expect(f.http.requests).toHaveLength(0)
+      expect(result.refreshStatus).not.toBe('read')
+      if(!f.view.destroyed)expect(f.view.rows).toEqual([])
+    }finally{remove();if(!f.dataSet.destroyed)f.dataSet.destroy()}
+  })
+
+  it.each(['应用','登录身份'] as const)('视频号派发后变更%s时拒收回包且旧实例不能重查',async change=>{
+    const f=fixture()
+    let finish=()=>{}
+    f.http.pending=new Promise(resolve=>{finish=()=>resolve({Code:200,Result:[{authorizerAppId:'old',accountType:'CHANNELS'}]})})
+    try{
+      const read=f.view.requestRefresh()
+      await vi.waitFor(()=>expect(f.http.requests).toHaveLength(1))
+      if(change==='应用')f.scope.headers['X-AppId']='OTHER'
+      else f.scope.token='changed'
+      finish()
+      expect((await read).refreshStatus).toBe('failed')
+      expect(f.view.rows).toEqual([])
+      expect((await f.view.requestRefresh()).refreshStatus).toBe('failed')
+      expect(f.http.requests).toHaveLength(1)
+    }finally{finish();f.dataSet.destroy()}
+  })
+
+  it('视频号查询被清空后可由原实例手动重查一次',async()=>{
+    const f=fixture()
+    const remove=f.http.interceptors.request.use({beforeDispatch:()=>{f.view.resetState()}})
+    try{
+      await f.view.requestRefresh()
+      remove()
+      f.http.body={Code:200,Result:[{authorizerAppId:'new',accountType:'CHANNELS'}]}
+      expect((await f.view.requestRefresh()).refreshStatus).toBe('read')
+      expect(f.view.rows).toMatchObject([{authorizerAppId:'new'}])
+      expect(f.http.requests).toHaveLength(1)
+    }finally{f.dataSet.destroy()}
+  })
+
+  it('视频号等待发送时同视图重查仅发新请求',async()=>{
+    const f=fixture()
+    let release=()=>{}
+    const gate=new Promise<void>(resolve=>{release=resolve})
+    let entered=false
+    const remove=f.http.interceptors.request.use({onRequest:async config=>{
+      if(!entered){entered=true;await gate}
+      return config
+    }})
+    try{
+      f.http.body={Code:200,Result:[{authorizerAppId:'current',accountType:'CHANNELS'}]}
+      const old=f.view.requestRefresh()
+      await vi.waitFor(()=>expect(entered).toBe(true))
+      f.view.resetState()
+      expect((await f.view.requestRefresh()).refreshStatus).toBe('read')
+      const proof=f.view.captureReadResult()
+      release()
+      expect((await old).refreshStatus).not.toBe('read')
+      expect(f.http.requests).toHaveLength(1)
+      proof()
+      expect(f.view.rows).toMatchObject([{authorizerAppId:'current'}])
+    }finally{release();remove();f.dataSet.destroy()}
+  })
+
+  it.each(['应用','登录身份'] as const)('视频号已读结果在切换%s后失效',async change=>{
+    const f=fixture()
+    try{
+      f.http.body={Code:200,Result:[{authorizerAppId:'channel-1',accountType:'CHANNELS'}]}
+      expect((await f.view.requestRefresh()).refreshStatus).toBe('read')
+      const proof=f.view.captureReadRow(f.view.rows[0]!,['authorizerAppId'])
+      if(change==='应用')f.scope.headers['X-AppId']='OTHER'
+      else f.scope.token='changed'
+      expect(proof).toThrow()
+      expect(()=>f.view.readSnapshot()).toThrow()
+      expect(f.http.requests).toHaveLength(1)
+    }finally{f.dataSet.destroy()}
+  })
 
   it('uses the dedicated route and only retains its allowed projection',async()=>{
     const {http,dataSet,view}=fixture()

@@ -7,7 +7,7 @@
 import {captureInterfaceSample, currentInterfaceReceipt} from '@/platform-adapters/resources/integration/api-management/registered-interface-call-resource'
 import type {DataView} from '@spark-appworks/spark-data'
 import {apiAnd, apiEqual, readApiDefinitionRows} from '@/platform-adapters/resources/integration/api-management/queries'
-import {stageInterfaceOutputs} from '@/platform-adapters/resources/integration/api-management/model-rules'
+import {assertInterfaceOutputNames, stageInterfaceOutputs} from '@/platform-adapters/resources/integration/api-management/model-rules'
 import {invokeApi, outputFieldsOf, type InterfaceCallViews} from './interface-list-workspace'
 
 /** 当前接口命令、输出视图及原页面实例校验。 */
@@ -75,6 +75,7 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
     }
     originals.set(name, {row, id, assertRead: outputs.captureReadRow(row, outputFields)})
   }
+  assertInterfaceOutputNames(originals.keys())
   const check = () => {
     assertTarget()
     assertClean()
@@ -92,6 +93,7 @@ export async function resetInterfaceOutputs(input: InterfaceOutputResetInput): P
   if (!receipt) throw Error('上次调用结果已失效，请核对输入，未再次调用接口')
   receipt.assertCurrent()
   const fields = outputFieldsOf(receipt.result)
+  assertInterfaceOutputNames(fields.map(field => field.enname))
   check()
   const types = new Map(fields.map(field => [field.enname, field.DataType]))
   const changed = [...originals].flatMap(([name, item]) => {

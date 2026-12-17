@@ -105,8 +105,8 @@ function outputReferences(dataSet:DataSet,host:ApiModelRuleHost):DataTableQueryS
    const iface=await readEndpointDefinition({dataSet,id,providerId,check:guard})
    const before=await readApiDefinitionRows({dataSet,modelName:OUTPUT,fields:['rowid',...outputFields],filter:apiEqual('tblid',id),check:guard})
    if(before.some(row=>row['tblid']!==id))throw Error('API_OUTPUT_OWNER: 输出查询超出所属接口')
-   const after=applyChanges(before,group,outputFields),names=new Set<string>()
-   for(const row of after){const name=text(row['enname'],'enname').toLowerCase();if(names.has(name))throw Error('API_OUTPUT_DUPLICATE: 输出名称不区分大小写重复');names.add(name)}
+   const after=applyChanges(before,group,outputFields)
+   assertInterfaceOutputNames(after.map(row=>row['enname']))
    if(group.some(change=>change.kind!=='create')){
     const affected=group.filter(change=>change.kind!=='create').map(change=>text(change.originalValues?.['enname'],'原输出名'))
     const refs=await readApiDefinitionRows({dataSet,modelName:PUBLIC,fields:['rowid','providerId','interfaceId','outputfield'],filter:apiAnd(apiEqual('providerId',providerId),apiEqual('interfaceId',id)),check:guard})
@@ -219,4 +219,14 @@ export function registerApiModelRules(dataSet:DataSet,host:ApiModelRuleHost={}):
   {fields:['providerId'],validate:()=>undefined,references:{fields:['providerId'],triggerFields:[],operations:['delete'],validate:()=>Promise.reject(Error('API_PARAMETER_DELETE: 公共参数不允许从此模型删除'))}},
   {fields:parameterFields,validate:({values})=>{for(const key of parameterFields)text(values[key],key);return undefined},references:parameterReferences(dataSet,host)},
  ]})
+}
+
+/** 原定义、单次样本和保存后的预计字段集分别核验，大小写折叠只用于查重，不改写正式字段。 */
+export function assertInterfaceOutputNames(values:Iterable<unknown>):void{
+ const names=new Set<string>()
+ for(const value of values){
+  const name=text(value,'输出名称').toLowerCase()
+  if(names.has(name))throw Error('API_OUTPUT_DUPLICATE: 输出名称不区分大小写重复')
+  names.add(name)
+ }
 }

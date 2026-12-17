@@ -1000,3 +1000,79 @@ it.each(['取消','接口','参数','过滤','确认'])('P19 输出取样确认�
   expect(f.http.invocations).toHaveLength(mode==='确认'?1:0)
   expect(f.http.saves).toEqual([])
 })
+it.each(['',' bad','bad ','TOKEN','FRESH'])('P19 结果交付拒绝无效样本字段 %j，保留回执和其他草稿',async name=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  await f.tab('输出内容')
+  const outputs=f.ds.getView('Base_TblField')!,inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!
+  await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  inputs.updateEditingValue('A1','pardesc','keep')
+  const sample={token:'ok',fresh:1,[name]:false}
+  f.http.invocationResult=sample
+  await button(f.wrapper,'重新设置输出')!.trigger('click')
+  await flushPromises()
+  expect(outputs.rows.map(row=>row['rowid'])).toEqual(['F1'])
+  expect(outputs.hasEditingChanges()||outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.wrapper.text()).toContain('输出名称')
+  expect(inputs.getEditingRow('A1')?.['pardesc']).toBe('keep')
+  expect(JSON.parse(String(calls.currentRow?.['result']))).toEqual(sample)
+  await button(f.wrapper,'采用上次结果')!.trigger('click')
+  await flushPromises()
+  expect(outputs.rows).toHaveLength(1)
+  expect(f.http.invocations).toHaveLength(1)
+  expect(f.http.saves).toEqual([])
+})
+
+it.each([' token','TOKEN'])('P19 结果交付在原定义存在 %j 时不另发取样',async name=>{
+  const rows=records('Base_TblField')
+  rows.push({...rows[0]!,rowid:'F3',enname:name})
+  const f=await interfaceFixture()
+  f.select('I1')
+  await f.tab('输出内容')
+  const outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(outputs.rows).toHaveLength(2))
+  confirmBox.mockClear()
+  await button(f.wrapper,'重新设置输出')!.trigger('click')
+  await flushPromises()
+  expect(confirmBox).not.toHaveBeenCalled()
+  expect(f.http.invocations).toEqual([])
+  expect(f.wrapper.text()).toContain('输出名称')
+  expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+})
+
+it('P19 结果交付由新实例按原接口读取新增输出键和类型，不借用原调用结果',async()=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  await f.tab('输出内容')
+  const outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  f.http.invocationResult={token:'ok',amount:0,ratio:0.5}
+  await button(f.wrapper,'重新设置输出')!.trigger('click')
+  await vi.waitFor(()=>expect(outputs.rows).toHaveLength(3))
+  await f.wrapper.find('.interface-output').findAll('button').find(item=>item.text()==='保存')!.trigger('click')
+  await vi.waitFor(()=>expect(f.http.saves).toHaveLength(1))
+  await flushPromises()
+  const added=f.http.saves[0]!.added
+  expect(added.map(row=>row['DataType'])).toEqual(['int','double'])
+  vi.mocked(PageRuntime.prototype.load).mockRestore()
+  const next=await interfaceFixture()
+  expect(next.ds).not.toBe(f.ds)
+  next.select('I1')
+  await next.tab('输出内容')
+  const read=next.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(read.rows).toHaveLength(3))
+  for(const row of added){
+    expect(row['rowid']).toBeTruthy()
+    const saved=read.rows.find(item=>read.getPkKey(item)===row['rowid'])
+    expect(saved).toMatchObject({tblid:'I1',enname:row['enname'],DataType:row['DataType']})
+  }
+  const {default:BindingDialog}=await import('@/views/features/integration/api-management/ui/public-parameter-binding/api-public-parameter-binding-dialog.vue')
+  const row=read.rows.find(item=>item['enname']==='ratio')!
+  const actions=()=>next.wrapper.findAllComponents(RendererButton).filter(item=>item.props('label')==='设置公共参数')
+  await vi.waitFor(()=>expect(actions()).toHaveLength(3))
+  await actions()[read.rows.indexOf(row)]!.trigger('click')
+  await vi.waitFor(()=>expect(next.wrapper.getComponent(BindingDialog).props()).toMatchObject({interfaceId:'I1',outputId:read.getPkKey(row)}))
+  expect(read.currentRow).toBe(row)
+  expect(next.ds.getView('InterfaceCallRequest')!.rows).toEqual([])
+  expect(next.http.invocations).toHaveLength(1)
+})

@@ -79,7 +79,7 @@ export type BindFileDirectoryQueryAdapterOptions=Readonly<{
 type Executor=Parameters<DataView['bindQueryExecutor']>[0]
 type SaveCommand=Parameters<NonNullable<Executor['save']>>[0]
 type SaveReceipt=Awaited<ReturnType<NonNullable<Executor['save']>>>[number]
-type PendingWrite=Readonly<{target:FileResourceTarget;operation:'write';baseline:FileResourceSnapshot|null;text:string;state:'unknown'|'confirmed';message:string|null;projectionNotified:boolean}>
+type PendingWrite=Readonly<{target:FileResourceTarget;operation:'write';baseline:FileResourceSnapshot|null;text:string;message:string|null;projectionNotified:boolean}&({state:'unknown'}|{state:'confirmed';revision:string|null})>
 type PendingDelete=Readonly<{target:FileResourceTarget;operation:'delete';baseline:FileResourceSnapshot;origin:SaveCommand['changes'][number];state:'unknown'|'confirmed';message:string|null}>
 type PendingResourceChange=PendingWrite|PendingDelete
 type HistoryAttempt=Readonly<{target:FileResourceTarget;attempt:FileResourceHistoryAttempt;text:string;state:'pending'|'unknown'|'confirmed'|'not-applied';message:string|null;deliveryPending:boolean}>
@@ -291,7 +291,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
   const assertWritable=(options:BindFileResourceAdapterOptions,target:FileResourceTarget)=>{if(!canWrite(options,target))throw new Error('FILE_RESOURCE_READ_ONLY: 文件目标只读')}
   const errorMessage=(error:unknown)=>error instanceof Error?error.message:String(error)
   /** Stored as confirmed before notifying, so a stale or failed projection keeps the proven result for later delivery. */
-  const confirmWriteProjection=(view:DataView,attempt:PendingWrite,bound:FileResourceBinding):PendingWrite=>{
+  const confirmWriteProjection=(view:DataView,attempt:ConfirmedWrite,bound:FileResourceBinding):PendingWrite=>{
     const state=stateFor(view),confirmed={...attempt,state:'confirmed' as const,message:null,projectionNotified:false}
     state.pending.set(attempt.target.key,confirmed)
     if(!attempt.projectionNotified){
@@ -460,12 +460,12 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       hooks.assertCurrent();assertCurrent(view,originalTarget,bound)
       const remote=await bound.options.transport.read(attempt.target);hooks.assertCurrent();assertCurrent(view,originalTarget,bound)
       if(state.pending.get(target.key)!==attempt)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交已接纳或替换')
-      if(attempt.state==='confirmed'&&(attempt.operation==='delete'?remote!==null:remote?.text!==attempt.text)){
+      if(attempt.state==='confirmed'&&(attempt.operation==='delete'?remote!==null:!matchesWrite(attempt,remote))){
         return {state:'unknown',text:attempt.operation==='write'?attempt.text:null,message:'原提交已确认，但来源随后变化'}
       }
       const expected=attempt.operation==='write'?attempt.text:null
       if(isFileResourceReadbackConfirmed(expected,remote)){
-        if(attempt.operation==='write')confirmWriteProjection(view,attempt,bound)
+        if(attempt.operation==='write')confirmWriteProjection(view,confirmedWrite(attempt,remote),bound)
         else verifiedDeletes.set(view,{attempt:confirmFileDeletion(state,attempt),binding:bound})
         return {state:'confirmed',text:expected,message:null}
       }
@@ -487,8 +487,8 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
       assertWritable(bound.options,target)
       const before=await bound.options.transport.read(attempt.target);hooks.assertCurrent();assertCurrent(view,attempt.target,bound)
       if(state.pending.get(target.key)!==attempt)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交已接纳或替换')
-      if(isFileResourceReadbackConfirmed(attempt.text,before)){
-        confirmWriteProjection(view,attempt,bound)
+      if(matchesWrite(attempt,before)){
+        confirmWriteProjection(view,confirmedWrite(attempt,before),bound)
         return {state:'confirmed',text:attempt.text,message:null}
       }
       if(!sameBaseline(before,baseline)){
@@ -500,8 +500,8 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         hooks.assertCurrent();assertCurrent(view,captured.target,bound)
         const remote=await bound.options.transport.read(captured.target);hooks.assertCurrent();assertCurrent(view,captured.target,bound)
         if(state.pending.get(target.key)!==captured)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交已接纳或替换')
-        if(!isFileResourceReadbackConfirmed(captured.text,remote))throw new Error('FILE_RESOURCE_READBACK: 补偿写入回读不一致')
-        confirmWriteProjection(view,captured,bound)
+        if(!matchesWrite(captured,remote))throw new Error('FILE_RESOURCE_READBACK: 补偿写入回读不一致')
+        confirmWriteProjection(view,confirmedWrite(captured,remote),bound)
         return {state:'confirmed',text:captured.text,message:null}
       }catch(error){
         if(state.pending.get(target.key)===captured){
@@ -538,7 +538,7 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
             return readback
           }catch(error){state.pending.set(target.key,{target,operation:'write',baseline,text,state:'unknown',message:errorMessage(error),projectionNotified:false});throw error}
         })()
-        const attempt:PendingWrite={target,operation:'write',baseline,text,state:'confirmed',message:null,projectionNotified:false}
+        const attempt:ConfirmedWrite={target,operation:'write',baseline,text,state:'confirmed',revision:confirmed.revision,message:null,projectionNotified:false}
         state.pending.set(target.key,attempt)
         assertBinding(bound)
         confirmWriteProjection(view,attempt,bound)
@@ -574,8 +574,8 @@ function createFileResourceEngine(initialOptions:BindFileResourceAdapterOptions,
         const remote=await transport.read(prior.target);assertCurrent(view,target,bound)
         command.assertDispatchCurrent?.()
         if(state.pending.get(target.key)!==prior)throw new Error('FILE_RESOURCE_VERIFY_STALE: 原文件提交核验状态已变化')
-        if(remote!==null&&isFileResourceReadbackConfirmed(prior.text,remote)){
-          confirmWriteProjection(view,prior,bound)
+        if(remote&&matchesWrite(prior,remote)){
+          confirmWriteProjection(view,confirmedWrite(prior,remote),bound)
           return remote
         }
         if(prior.state==='confirmed')throw new Error('FILE_RESOURCE_UNKNOWN_CONFLICT: 原文件已确认，但来源随后变化')
@@ -784,3 +784,12 @@ export function bindFileResourceAdapter(view:DataView,options:BindFileResourceAd
 }
 
 export {bindFileDirectoryQueryAdapter} from './file-resource/directory'
+
+type ConfirmedWrite=PendingWrite & {readonly state:'confirmed'}
+function matchesWrite(attempt:PendingWrite,remote:FileResourceSnapshot|null):boolean{
+  return remote?.text===attempt.text&&(attempt.state==='unknown'||remote.revision===attempt.revision)
+}
+function confirmedWrite(attempt:PendingWrite,remote:FileResourceSnapshot|null):ConfirmedWrite{
+  if(!remote||!matchesWrite(attempt,remote))throw new Error('FILE_RESOURCE_READBACK: 文件内容或版本不一致')
+  return {...attempt,state:'confirmed',revision:remote.revision}
+}

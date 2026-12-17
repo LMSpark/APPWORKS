@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+第 904 批（03-06-06，文件版本恢复）。[保存回读](../../packages/spark-data/src/query/file-resource-adapter.ts#L541)、未知后首次核验及显式补偿均保留首次确认的版本。页面接收中断后，[再次核验](../../packages/spark-data/src/query/file-resource-adapter.ts#L463)与[恢复保存](../../packages/spark-data/src/query/file-resource-adapter.ts#L577)同时比对内容和版本。[同文换版、版本缺失或空串](../../packages/spark-data/src/tests/query/file-resource-adapter.test.ts#L667)保持冲突，原版恢复后只补交结果。来源始终不给版本时仍仅有内容证据，关联登记及独立下载另验。
+
 逐项核业务值、层级、实际分配、完整统计和正式文件。接收人须能从业务对象打开正确版本，不能以当前页推算总量。
 
 首个接收方复验见[报表与导出包](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p18)。按实际采用范围逐项留证，未选用的能力不计通过。

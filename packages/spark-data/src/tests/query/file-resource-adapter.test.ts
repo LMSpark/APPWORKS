@@ -664,6 +664,55 @@ describe('DataView file resource adapter',()=>{
     }finally{f.dataSet.destroy()}
   })
 
+  it.each(['v3',null,''])('keeps the confirmed version when identical content returns with revision %s',async revision=>{
+    const f=fixture(false,false)
+    const notify=vi.fn().mockImplementationOnce(()=>{throw new Error('projection interrupted')})
+    bindFileResourceAdapter(f.view,{resourceId:'page-files',contentField:'text',
+      target:()=>({key:JSON.stringify(['PAGE','rule.json']),fields:{pageId:'PAGE',fileName:'rule.json'}}),
+      transport:{...f.transport,onWriteConfirmed:notify}})
+    try{
+      await f.view.refresh()
+      const id=f.view.getPkKey(f.view.rows[0]!)!
+      await f.view.editRowById(id,{text:'accepted'})
+      const input={views:[{tableName:'Files',viewId:'default',ids:[id]}]}
+      await expect(f.dataSet.saveChanges(input)).rejects.toThrow('projection interrupted')
+      f.current.revision=revision
+      await expect(f.view.verifySourceWriteAttempt()).resolves.toMatchObject({state:'unknown',message:'原提交已确认，但来源随后变化'})
+      await expect(f.dataSet.saveChanges(input)).rejects.toThrow('FILE_RESOURCE_UNKNOWN_CONFLICT')
+      expect(f.view.hasUnconfirmedSave).toBe(true)
+      expect(notify).toHaveBeenCalledOnce()
+      f.current.revision='v2'
+      expect((await f.dataSet.saveChanges(input)).success).toBe(true)
+      expect(f.write).toHaveBeenCalledOnce()
+      expect(notify).toHaveBeenCalledTimes(2)
+      expect(f.view.hasUnconfirmedSave).toBe(false)
+    }finally{f.dataSet.destroy()}
+  })
+
+  it.each(['verify','retry'] as const)('pins the first readback after %s until journal acceptance',async mode=>{
+    const f=fixture(false,true,'page-files',true)
+    try{
+      await f.view.refresh()
+      const id=f.view.getPkKey(f.view.rows[0]!)!
+      await f.view.editRowById(id,{text:'submitted'})
+      const input={views:[{tableName:'Files',viewId:'default',ids:[id]}]}
+      f.write.mockRejectedValueOnce(new Error('timeout'))
+      await expect(f.dataSet.saveChanges(input)).rejects.toThrow('timeout')
+      if(mode==='verify'){
+        f.current.text='submitted'
+        f.current.revision=null
+        await expect(f.view.verifySourceWriteAttempt()).resolves.toMatchObject({state:'confirmed'})
+      }else await expect(f.view.retrySourceWriteAttempt()).resolves.toMatchObject({state:'confirmed'})
+      const original=f.current.revision
+      f.current.revision=''
+      await expect(f.dataSet.saveChanges(input)).rejects.toThrow('FILE_RESOURCE_UNKNOWN_CONFLICT')
+      f.current.revision=original
+      expect((await f.dataSet.saveChanges(input)).success).toBe(true)
+      expect(f.write).toHaveBeenCalledOnce()
+      expect(f.retryEquivalentWrite).toHaveBeenCalledTimes(mode==='retry'?1:0)
+    }finally{f.dataSet.destroy()}
+  })
+
   it('does not deliver an old receipt when the same target rebinds during write projection',async()=>{
     const f=fixture()
     const target=(view:typeof f.view)=>({key:JSON.stringify([view.queryContext['pageId'],view.queryContext['fileName']]),

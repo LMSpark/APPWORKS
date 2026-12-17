@@ -268,3 +268,21 @@ describe('prepareFlowRunPage', () => {
     await expect(prepareFlowRunPage({runtime, wfid: '', flowid: 'FM-1'})).rejects.toThrow(/wfid/)
   })
 })
+
+it.each(['monitor', 'workbench', 'step'])('retains original %s proof for revoke independent of form selection', async source => {
+  const {runtime, monitor, workbench} = fixture()
+  let valid = true
+  const view = source === 'monitor' ? monitor.WFOBJ_FLOW : source === 'workbench' ? workbench.WFOBJ_FLOW : workbench.WFOBJ_FLOW_RELATIONLINE_STEP
+  view.captureReadRow.mockReturnValue(() => {if (!valid) throw Error('原查询失效')})
+  const page = await prepareFlowRunPage({runtime, wfid:'WF-1', flowid:'FM-1', stepId:'S1'})
+  workbench.WFOBJ_FLOW_FORM = createView([])
+  page.assertStepCurrent()
+  valid = false
+  expect(() => page.assertStepCurrent()).toThrow()
+})
+
+it('does not infer a revoke step from a single history record', async () => {
+  const {runtime} = fixture()
+  const page = await prepareFlowRunPage({runtime, wfid:'WF-1', flowid:'FM-1'})
+  expect(() => page.assertStepCurrent()).toThrow('未定位到原办理步骤')
+})

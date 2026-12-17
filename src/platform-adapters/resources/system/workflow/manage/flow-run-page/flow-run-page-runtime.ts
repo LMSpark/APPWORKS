@@ -34,6 +34,8 @@ export type FlowRunPreparedPage = Readonly<{
   assertFormCurrent: (key: string) => void
   userDirectoryViewKey: string
   stepHistoryViewKey: string
+  /** 撤回依赖原实例和指定步骤的查询，不要求业务表单参与。 */
+  assertStepCurrent: () => void
 }>
 
 function requireView(view: DataView | undefined, modelName: string): DataView {
@@ -185,13 +187,13 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   const objectFormView = requireView(workbench.getView(OBJ_FORM_MODEL, 'default'), OBJ_FORM_MODEL)
   const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
   const commandInstanceView = requireView(workbench.getView(FLOW_OBJ_MODEL, 'default'), FLOW_OBJ_MODEL)
-  const assertViews = () => {
+  const assertViews = (includeForms = true) => {
     command.assertCurrent?.()
     assertInstance()
     const current = command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
     if (command.runtime.getDataSet(FLOW_MONITOR_SCENARIO_ID)?.getView(FLOW_OBJ_MODEL, 'default') !== flowView ||
       current?.getView(FLOW_OBJ_MODEL, 'default') !== commandInstanceView ||
-      current.getView(OBJ_FORM_MODEL, 'default') !== objectFormView ||
+      (includeForms && current.getView(OBJ_FORM_MODEL, 'default') !== objectFormView) ||
       current.getView(STEP_MODEL, 'default') !== stepView) throw Error('流程办理原查询已变化')
   }
   assertViews()
@@ -255,6 +257,12 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     busRowId: businessKey ?? '',
     stepId,
     formTabs,
+    assertStepCurrent: () => {
+      if (!assertStep) throw Error('未定位到原办理步骤')
+      assertViews(false)
+      assertWorkbench()
+      assertStep()
+    },
     assertFormCurrent: key => {
       try {
         assertViews()

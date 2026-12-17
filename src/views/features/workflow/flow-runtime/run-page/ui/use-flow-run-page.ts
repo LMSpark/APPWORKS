@@ -6,7 +6,7 @@ import {flowRouteSignal} from '../../flow-monitor-inputs'
 import {computed, onBeforeUnmount, ref, shallowRef, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import {useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {buildDataViewKey, DataView, RequestState, type DataRow} from '@spark-appworks/spark-data'
+import {buildDataViewKey, DataView, RequestState} from '@spark-appworks/spark-data'
 import {useDataViewState} from '@spark-appworks/spark-component'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -147,14 +147,14 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     if (value !== generation) throw new Error('流程办理目标已失效')
   }
 
-  async function executeApproval(own: number, action: string, params: Readonly<DataRow>): Promise<void> {
-    assertGeneration(own)
-    const runtime = getRuntime()
-    const ds = runtime?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
-    if (!ds) throw new Error('审批命令空间未装配')
-    const {flowObjId, curStepId, ...fields} = params
-    await submitApprovalCommand(ds, {...fields, action, flowObjectId: flowObjId, stepId: curStepId})
-    assertGeneration(own)
+  // 撤回须沿用装配时的指定步骤，即使当前路由或新查询仍返回同名记录。
+  function assertRevokeTarget(prep: FlowRunPreparedPage): void {
+    const query = routeQuery()
+    if (navigationBlocked() || prep !== prepared.value || query.wfid !== prep.flowObjectId ||
+      query.flowid !== prep.flowModelId || query.stepid !== prep.stepId) {
+      throw Error('撤回入口或当前步骤已切换')
+    }
+    prep.assertStepCurrent()
   }
 
   async function queryHandleOptions(own: number): Promise<Record<string, unknown>> {
@@ -368,6 +368,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
   }
 
   async function revokeCurrentStep(): Promise<void> {
+    if (handleLoading.value) return
     if (navigationBlocked()) return
     const own = generation
     handleLoading.value = true
@@ -377,8 +378,24 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const step = readCurrentStep()
       const prep = prepared.value
       if (!prep || !step) throw new Error('未定位到当前办理步骤')
-      await executeApproval(own, 'revoke', {flowObjId: prep.flowObjectId, curStepId: String(step['rowid'] ?? '')})
-      if (own !== generation) return
+      const runtime = getRuntime()
+      const ds = runtime?.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
+      const command = ds?.getView('ApprovalCommand', 'default')
+      if (!runtime || !ds || !command) throw Error('审批命令视图未装配')
+      const assertCurrent = () => {
+        try {
+          assertGeneration(own)
+          assertRevokeTarget(prep)
+          if (getRuntime() !== runtime || runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID) !== ds ||
+            ds.getView('ApprovalCommand', 'default') !== command || command.destroyed || readCurrentStep() !== step) {
+            throw Error('撤回实例或原步骤行已替换')
+          }
+        } catch (cause) {throw Error('原撤回目标已变化，请重新加载后核对', {cause})}
+      }
+      assertCurrent()
+      await submitApprovalCommand(ds, {action: 'revoke', flowObjectId: prep.flowObjectId, stepId: prep.stepId}, assertCurrent)
+      try {assertCurrent()}
+      catch (cause) {throw Error('撤回已确认，原目标已变化，请核对原步骤，不重复撤回', {cause})}
       handleOpen.value = false
       handleLoading.value = false
       await loadPage()

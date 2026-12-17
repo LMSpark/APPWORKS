@@ -394,7 +394,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -468,6 +468,48 @@ describe('flow run page mount', () => {
     const wrapper = mount(withTestPageService(mobile ? mobileInstance().view : Host), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
     try {
       await flushPromises()
+      if (outcome.startsWith('revoke-')) {
+        const revoke = wrapper.findAll('button').find(item => item.text() === '撤回')
+        if (!revoke) throw Error('撤回入口缺失')
+        const refresh = command.refresh.bind(command)
+        const sent = vi.fn()
+        if (outcome === 'revoke-refresh') vi.spyOn(command, 'refresh').mockImplementationOnce(async () => {
+          await refresh()
+          await steps.refresh()
+        })
+        dispatch.mockImplementationOnce(async (row, attempt) => {
+          attempt(false)
+          if (outcome === 'revoke-navigation') routeState.reloadBlocked = true
+          if (outcome === 'revoke-route') routeState.query.stepid = 'S2'
+          if (outcome === 'revoke-command') {
+            const get = vi.mocked(ds.getView).getMockImplementation()
+            if (!get) throw Error('fixture lookup missing')
+            vi.spyOn(ds, 'getView').mockImplementation((name, id) => name === 'ApprovalCommand' ? continuation : get(name, id))
+          }
+          attempt(true)
+          sent(row)
+          if (outcome === 'revoke-late') routeState.reloadBlocked = true
+          if (outcome === 'revoke-unknown') throw Error('lost receipt')
+        })
+        await revoke.trigger('click'); await flushPromises()
+        if (['revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command'].includes(outcome)) {
+          expect(sent).not.toHaveBeenCalled()
+          expect(command.hasUnconfirmedSave).toBe(false)
+          expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+          expect(wrapper.text()).toContain('原撤回目标已变化')
+        } else {
+          expect(sent).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({action:'revoke', flowObjectId:'WF-1', stepId:'S1'}))
+          expect(command.hasUnconfirmedSave).toBe(outcome === 'revoke-unknown')
+          if (outcome === 'revoke-late') expect(wrapper.text()).toContain('撤回已确认')
+          if (outcome === 'revoke-unknown') {
+            expect(wrapper.text()).toContain('审批结果未知')
+            await revoke.trigger('click'); await flushPromises()
+            expect(dispatch).toHaveBeenCalledOnce()
+          }
+        }
+        expect(callbacks.end).not.toHaveBeenCalled()
+        return
+      }
       if (outcome.startsWith('append-')) {
         await wrapper.findAll('button').find(item => item.text() === '加签')!.trigger('click')
         await flushPromises()

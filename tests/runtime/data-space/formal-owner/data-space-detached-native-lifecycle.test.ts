@@ -1,5 +1,5 @@
 import {flushPromises, mount} from '@vue/test-utils'
-import {defineComponent, h} from 'vue'
+import {defineComponent, h, watch} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {DataSet, bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
 import {PageTool} from '@spark-appworks/spark-project-model'
@@ -180,7 +180,7 @@ it.each(['valid','override','overlap','replace','remove','append','inject','nest
   } finally {wrapper.unmount(); ds.destroy()}
 })
 
-it.each(['missing','late','required','available','edit-first','detail-first','retained','pending'])('isolates optional peer assembly from required native reads (%s)', async mode => {
+it.each(['missing','late','required','available','edit-first','detail-first','retained','pending','changed-input'])('isolates optional peer assembly from required native reads (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view} = connectedView(http)
   const key = 'DEVICE@Device@detail'
@@ -208,7 +208,7 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
     if (next && ds.destroyed) throw Error('新节点无设备来源')
     if (mode === 'missing') throw Error('设备来源不可用')
     if (mode === 'available') shared.kind = 'later'
-    if (mode === 'late' || mode === 'pending') await delay
+    if (mode === 'late' || mode === 'pending' || mode === 'changed-input') await delay
     return peer
   })
   let feature!:ReturnType<typeof useFeaturePageRuntime>
@@ -217,7 +217,8 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
       componentType:'native-peer',title:'Payroll',optionalViews,queryContext:()=>shared,
       preserveRuntime:()=>retain,
       tool:()=>{const tool = new PageTool({pageId:'orders'}); tool.markLoaded(); return tool},
-      nodeInputs:()=>({declarations:{mode:{type:'string',fixed:router.currentRoute.value.meta['nodeId']}},args:{}}),
+      nodeInputs:()=>({declarations:{mode:{type:'string',fixed:router.currentRoute.value.meta['nodeId']},
+        ...(mode === 'changed-input' ? {limit:{type:'number' as const,fixed:0,viewKey:key}} : {})},args:{}}),
       ...(mode === 'required' ? {optionViews:['FORM-1@Payroll@absent']} : {})})
     return () => h('main')
   }})
@@ -243,6 +244,15 @@ it.each(['missing','late','required','available','edit-first','detail-first','re
     expect(nativeLoader).toHaveBeenCalledTimes(2)
     expect(view.destroyed).toBe(false)
     expect(http.queryRequests).toHaveLength(1)
+    if (mode === 'changed-input') {
+      feature.session.runtime!.onDeferredScenarioLoaded(() => { device.queryContext = {limit:10} })
+      release()
+      await flushPromises()
+      expect(read).not.toHaveBeenCalled()
+      expect(feature.optionalResults.value.get(key)).toBeInstanceOf(Error)
+      expect(feature.ready.value).toBe(true)
+      return
+    }
     if (next) {
       const first = feature.session.runtime!
       expect(first.call.pageInputs).toEqual({mode:'formal-node'})
@@ -438,22 +448,25 @@ it.each([undefined,null,false,0,''])('stops before scenario loading when the dec
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
 
-it.each(['stable','replace','late','plain-replace','plain-late'])('keeps optional native node inputs on the original view (%s)', async mode => {
+it.each(['stable','replace','late','plain-replace','plain-late','active','limit','note','extra','page','sync'])('keeps optional native node inputs on the original view (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view,executor} = connectedView(http)
   const table = ds.getTable('Payroll')!
   const original = table.addView('options')
   original.bindQueryExecutor(executor)
   const viewKey = 'FORM-1@Payroll@options'
+  const exposed = vi.fn()
   const replace = () => {
     table.destroyView('options')
     table.addView('options').bindQueryExecutor(executor)
   }
-  if (mode.endsWith('late')) {
+  if (mode.endsWith('late') || ['active','limit','note','extra','page'].includes(mode)) {
     const refresh = view.requestRefresh.bind(view)
     vi.spyOn(view,'requestRefresh').mockImplementationOnce(async (...args) => {
       const result = await refresh(...args)
-      replace()
+      if (mode.endsWith('late')) replace()
+      else if (mode === 'limit') original.queryContext = {active:false,note:null}
+      else original.queryContext = {...original.queryContext,[mode]:true}
       return result
     })
   }
@@ -464,10 +477,15 @@ it.each(['stable','replace','late','plain-replace','plain-late'])('keeps optiona
       componentType:'optional-input',title:'Payroll',optionalViews:[viewKey],
       ...(mode.startsWith('plain-') ? {} : {nodeInputs:()=>({declarations:{
         active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',fixed:0,viewKey},
-        note:{type:'string',nullable:true,viewKey},
+        note:{type:'string',nullable:true,viewKey},page:{type:'boolean',fixed:false},
       },args:{note:null}})}),
       prepareView(){if(mode.endsWith('replace')) replace()},
     })
+    watch(feature.optionalResults, results => {
+      if (results.get(viewKey) !== original) return
+      exposed()
+      if (mode === 'sync') original.queryContext = {...original.queryContext,limit:9}
+    }, {flush:'sync'})
     return () => h('main')
   }})
   const path = '/apps/APP-A/optional-input'
@@ -480,12 +498,14 @@ it.each(['stable','replace','late','plain-replace','plain-late'])('keeps optiona
     await flushPromises()
     expect(feature.ready.value,feature.error.value).toBe(true)
     const option = feature.optionalResults.value.get(viewKey)
-    if (mode === 'stable') {
+    if (mode === 'stable' || mode === 'extra') {
       expect(option).toBe(original)
+      expect(exposed).toHaveBeenCalledOnce()
       expect(original.queryContext).toMatchObject({active:false,limit:0,note:null})
       expect(http.queryRequests).toHaveLength(2)
     } else {
-      expect(original.destroyed).toBe(true)
+      expect(exposed).toHaveBeenCalledTimes(mode === 'sync' ? 1 : 0)
+      expect(original.destroyed).toBe(mode.endsWith('late') || mode.endsWith('replace'))
       expect(option).toBeInstanceOf(Error)
       expect(http.queryRequests).toHaveLength(1)
     }

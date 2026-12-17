@@ -233,20 +233,23 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       const originalViews = new Map(optional.filter(({scope}) => !deferred.includes(scope))
         .map(({key}) => [key, optionalView(key)]))
       const views = [...new Set([view, ...required])]
+      const original = prepareView || optional.length ? captureViewInputs(current, reserved) : []
+      // 在页面可见前登记，按需场景装配后立即固定原视图和声明值。
+      const stopCapture = deferred.length ? runtime.onDeferredScenarioLoaded(ds => {
+        for (const {key, scope} of optional) {
+          if (scope !== ds.scenarioId) continue
+          const item = optionalView(key)
+          if (!(item instanceof Error)) original.push(...captureInputs(item, reserved))
+          originalViews.set(key, item)
+        }
+      }) : undefined
       if (prepareView) {
-        // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
-        const original = captureViewInputs(current, reserved)
         prepareView(view)
         if (runtime.resolveView(buildDataViewKey(modelName, viewId, scenarioId)) !== view
           || requiredOptions().some((item,index) => item !== required[index])) {
           throw new Error(`${title}准备期间必需视图已变化`)
         }
-        for (const {target: inputView, name, present, value} of original) {
-          const prepared = inputView.queryContext
-          if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
-            throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
-          }
-        }
+        assertViewInputs(original)
       }
       if (context) for (const item of views) item.queryContext = {...item.queryContext, ...context}
       const live = () => isCurrent(runtime, own) && target.value === binding && ready.value
@@ -254,12 +257,20 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         try {
           if (deferred.includes(scope)) await runtime.ensureScenarioLoaded(scope)
           if (!live()) return
-          const item = originalViews.get(key) ?? optionalView(key)
+          const item = originalViews.get(key)
+          if (!item) throw new Error(`${title}可选视图未完成装配：${key}`)
           if (item instanceof Error) throw item
           if (optionalView(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
           if (!views.includes(item) && context) item.queryContext = {...item.queryContext, ...context}
+          const inputs = original.filter(input => input.target === item)
+          assertViewInputs(inputs)
           optionalResults.value = new Map(optionalResults.value).set(key, item)
-          if (!views.includes(item) && live()) await item.refresh()
+          if (!views.includes(item) && live()) {
+            // 交付给同步监听器后，派发前再次核对原实例和声明值。
+            if (optionalView(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
+            assertViewInputs(inputs)
+            await item.refresh()
+          }
         } catch (cause) {
           if (!live()) return
           const result = optionalResults.value.get(key)
@@ -273,12 +284,15 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           }
         }
       }
+      const startOptionalReads = () => {
+        void Promise.all(optional.map(readOptional)).finally(stopCapture)
+      }
       if (independentInitialReads) {
         const reads = Promise.all(views.map(item => item.refresh()))
         sparkProvide(PAGE_RUNTIME, current)
         ready.value = true
         loading.value = false
-        for (const item of optional) void readOptional(item)
+        startOptionalReads()
         await reads
         return
       }
@@ -292,7 +306,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       }
       sparkProvide(PAGE_RUNTIME, current)
       ready.value = true
-      for (const item of optional) void readOptional(item)
+      startOptionalReads()
     } catch (cause) {
       if (current && isCurrent(current, own)) {
         ready.value = false
@@ -336,11 +350,24 @@ function captureViewInputs(runtime: PageRuntime, reserved: readonly string[]) {
   return runtime.call.scenarioIds.flatMap(id => {
     const dataSet = runtime.getDataSet(id)
     if (!dataSet) return []
-    return Object.values(dataSet.tables).flatMap(table => table.viewList.flatMap(target =>
-      reserved.map(name => ({
-        target, name, present: Object.hasOwn(target.queryContext, name), value: deepClone(target.queryContext[name]),
-      }))))
+    return Object.values(dataSet.tables).flatMap(table => table.viewList.flatMap(target => captureInputs(target, reserved)))
   })
+}
+
+function captureInputs(target: DataView, reserved: readonly string[]) {
+  return reserved.map(name => ({
+    target, name, present: Object.hasOwn(target.queryContext, name), value: deepClone(target.queryContext[name]),
+  }))
+}
+
+/** 允许追加独立筛选，声明值与缺失状态必须和装配时一致。 */
+function assertViewInputs(original: ReturnType<typeof captureInputs>) {
+  for (const {target, name, present, value} of original) {
+    const prepared = target.queryContext
+    if (present !== Object.hasOwn(prepared, name) || !sameQueryReplacementValue(prepared[name], value)) {
+      throw new Error(`nodeInputs 不允许页面准备视图时覆盖参数：${name}`)
+    }
+  }
 }
 
 /** 只有未选用节点输入的页面可省略合同。声明内部的空值、类型与固定值仍由 PageRuntime 校验。 */

@@ -45,7 +45,7 @@
 | 环节 | 验收观察 | 交给下一环节的限制 |
 | --- | --- | --- |
 | 来源 | [配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L745)复用同一已发布页面时区分节点输入，临时版本在批读前拒绝。[切到 Vue 页](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L568)销毁原数据集，独立发出两次查询，两侧零保存。 | 后者使用标书编制宿主和测试数据，仅证明切换与重新查询。 |
-| 调用 | [静态原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L215)拒绝多余输入后仍零场景加载。[可选输入](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L441)不跟随同名替代视图。 | 可选区块不替换原绑定，缺项不扩大授权。 |
+| 调用 | [静态原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L215)拒绝多余输入后仍零场景加载。[可选输入](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L451)不跟随同名替代视图。 | 可选区块不替换原绑定，缺项不扩大授权。 |
 | 事件 | [行事件](../../tests/ui/component/zero-code-events.test.ts#L538)按实际触发行核可读字段。[同键工单](../../tests/ui/component/host-command-result.test.ts#L90)仅原查询行交出键 42，异源行、变键及修改后的整行均零调用。 | 夹具键只能验证动作取值，不能单独作为跨企业引用。 |
 | 确认与返回 | [确认框](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)拒绝未知决定。[命令返回](../../tests/ui/component/host-command-result.test.ts#L156)原列表仍有效时刷新一次，替换、迟到、失败均不刷新替代视图。 | 测试注入宿主命令。跨页输出还须核正式接收方、来源调用、允许字段、重复通知与回读状态。 |
 | 退出 | [关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L636)隔离监听异常。[已发后退出](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L358)保留原次未知状态。 | 退出只终止旧界面消费，不补发、不宣布回滚。 |
@@ -56,7 +56,7 @@
 
 2026-12-18 第 1027 批（04-01-03-02-03，本地跨层验证）。[脚本组件访问](../../packages/spark-component/src/page/context/buildPageContext.ts#L60)按本次登记提供标准组件方法。脚本提前取走方法后，调用时仍核原页面、当前激活状态和原登记。按 ID、按类型取同一登记共享方法，两个组件即使共用一个 API 对象也各自失效。[包内复测](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L111)核停用、恢复、同键重登与中止。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)核重载和释放后旧方法零执行，新实例正常。只拦截后续调用，已发动作仍归原次。
 
-2026-12-18 第 1026 批（04-01-03-02-02，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L228)在页面准备前固定已装配的可选视图，延后场景首次装配后再定位。即使没有节点输入，[同名替换](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L441)也不接续原调用，首读结束时复查视图。[视频号页面](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L345)在账号查询中移除账号表，迟到结果不显示，账号区提示视图变化，运营号区保留原查询结果，两区各查一次。
+2026-12-18 第 1026 批（04-01-03-02-02，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L228)在页面准备前固定已装配的可选视图，延后场景首次装配后再定位。即使没有节点输入，[同名替换](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L451)也不接续原调用，首读结束时复查视图。[视频号页面](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L345)在账号查询中移除账号表，迟到结果不显示，账号区提示视图变化，运营号区保留原查询结果，两区各查一次。
 
 2026-12-18 第 1025 批（04-01-03-02-01，本地验证）。[第一版共享场景校验](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L216)覆盖新建快照、生成发布清单与按版本重开。正文中的场景身份须与原引用相符，表集合须为对象。[文件及清单摘要均匹配的反例](../../tests/app/services/project/page-tool-publication.test.ts#L56)核错场景、表集合错误、空对象和损坏文本。错场景零归档。历史在途快照沿原次查证，发布时仍核正文。第二、三版 Dataset 和 Vue 来源保持独立。
 

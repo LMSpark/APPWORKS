@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十一批（04-02-01-01 入口与实参核验，1 批）。** [原生可选视图首读](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 54c93e7017e58547e0b074aa592a98c10851fd9e。原宿主在主查询后只核视图身份，四个已装配场景反例及一个延后场景反例失败。首修后同步监听仍可短暂收到四种失效视图。改为交付前与派发前复查，延后装配监听在可选读取结束或实例销毁时释放。未改页面声明、配置工具或数据写入。
+
+改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:arch 和 verify:page-thin 通过，后者保留已有 JSON 序列化待审提示。pnpm exec vitest run 覆盖 data-space-detached-native-lifecycle、independent-feature-reads、page-scenario-inputs、native-page-runtime-session 和 page-runtime-publication-generation，定版 5 文件 216 项通过，命令均退出 0。未改分母，未操作实服。接续[场景和视图解析](plan-tree/04-02-01-runtime-inputs.md#04-02-01-02)。
+
 **2026-12-18 第一千零三十批（04-01-03-02 合并复验，1 批）。** main 三端核同 267b783bf842d901621ced18622d07ef854861f4。[五项交接](plan-tree/04-01-03-02-page-runtime.md#验收标准)由[页面交付包](plan-tree/04-01-03-page-delivery.md#验收标准)接收。只更新验收记录，未改产品、测试、分母或实服。标书宿主独立查询、工单命令夹具和接口回执为分段证据。第 411 批仍待应用方提供两页版本、企业启用与服务方原次查验依据，未签收跨页和跨企业正式结果。
 
 三个包分别执行 pnpm --filter @spark-appworks/包名 run test:run --maxWorkers=2 --silent=true，spark-project-model 8 文件 411 项、spark-app 16 文件 118 项、spark-component 33 文件 343 项。根 pnpm exec vitest run 定向 18 文件 643 项，覆盖创作宿主、应用目录、预览、发布、原生装配、可选区域、渲染、脚本、确认、宿主结果、标签、接口回执。pnpm run verify:page-design 19 文件 860 项，verify:arch、verify:pages-config、verify:page-thin 同过。均退出 0，各组可能重叠。保留 page-thin 的 JSON 行序列化待审提示。按序接续[入口与实参核验](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)。

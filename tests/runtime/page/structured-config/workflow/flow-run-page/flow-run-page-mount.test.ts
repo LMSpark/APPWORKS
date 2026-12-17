@@ -1074,3 +1074,25 @@ describe('flow run page mount', () => {
     expect(wrapper.text()).toContain('指定办理步骤不在本次实例正式查询结果中')
   })
 })
+
+it.each(['desktop', 'mobile'])('withdraws the open %s chart on same-key history refresh and reopens it', async mode => {
+  const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
+  historyFixtureDataSet = workbench
+  const wrapper = mount(withTestPageService(mode === 'mobile' ? mobileInstance().view : Host), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
+  wrappers.push(wrapper)
+  await flushPromises()
+  const open = async () => {
+    await wrapper.findAll('button').find(button => button.text() === '流程图')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+  }
+  await open()
+  const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
+  await steps.refresh()
+  await flushPromises()
+  expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)
+  expect(new DOMWrapper(document.body).get('[role="dialog"][aria-label="流程图"]').text()).toContain('请重新读取流程图')
+  wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '流程图')!.vm.$emit('update:modelValue', false)
+  await flushPromises()
+  await open()
+})

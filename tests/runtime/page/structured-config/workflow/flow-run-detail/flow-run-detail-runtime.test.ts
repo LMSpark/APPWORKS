@@ -139,3 +139,17 @@ it.each(['hidden', 'missing'] as const)('does not hand off a step with %s model 
   await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady})).rejects.toThrow('步骤')
   expect(onStepReady).not.toHaveBeenCalled()
 })
+
+it.each(['before', 'after', 'released'] as const)('guards a prepared graph when pending scope changes %s subscription', async mode => {
+  const {runtime, pending, steps} = await createRuntime()
+  const graph = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  const invalidate = vi.fn()
+  if (mode === 'before') await pending.refresh()
+  const stop = graph.observeHistory(invalidate)
+  if (mode === 'released') stop()
+  if (mode !== 'before') pending.queryContext = {wfid: 'WF-OTHER'}
+  expect(invalidate).toHaveBeenCalledTimes(mode === 'released' ? 0 : 1)
+  stop()
+  await steps.refresh()
+  expect(invalidate).toHaveBeenCalledTimes(mode === 'released' ? 0 : 1)
+})

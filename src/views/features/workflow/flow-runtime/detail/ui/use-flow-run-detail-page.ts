@@ -82,7 +82,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   const nodeActiveTab = ref<'received' | 'sent' | 'all'>('received')
   const edgeActiveTab = ref<'edge' | 'all'>('edge')
   const selectedNodeId = ref(''), edgeSourceId = ref(''), edgeTargetId = ref('')
-  const stepCheck = shallowRef<() => void>()
+  const stepCheck = shallowRef<StepBinding>()
   let generation = 0
   const withdraw = () => {generation++; stepCheck.value = undefined; prepared.value = undefined; graphReady.value = false; graphLoading.value = false; graphError.value = ''; nodeDialogOpen.value = false; edgeDialogOpen.value = false}
 
@@ -102,8 +102,8 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
         runtime,
         wfid: query.wfid,
         flowid: query.flowid,
-        ...(query.stepid ? {stepId: query.stepid, onStepReady(check: () => void) {
-          if (own === generation && getRuntime() === runtime) stepCheck.value = check
+        ...(query.stepid ? {stepId: query.stepid, onStepReady(check: () => void, observe: StepBinding['observe']) {
+          if (own === generation && getRuntime() === runtime) stepCheck.value = {check, observe}
         }} : {}),
         assertCurrent: () => {const current = routeQuery(); if (own !== generation || current.wfid !== query.wfid || current.flowid !== query.flowid || current.stepid !== query.stepid || getRuntime() !== runtime) throw Error('原流程详情读取已失效')},
       })
@@ -153,6 +153,24 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     if (getRuntime()) void loadGraph()
     else withdraw()
   }, {immediate: true})
+  // 图失效后仍单独跟踪办理入口，直到原步骤重查、切换或释放。
+  watch(stepCheck, (step, _, cleanup) => {
+    if (!step) return
+    cleanup(step.observe(() => {
+      if (stepCheck.value === step) stepCheck.value = undefined
+    }))
+  })
+  watch(prepared, (graph, _, cleanup) => {
+    if (!graph) return
+    cleanup(graph.observeHistory(() => {
+      if (prepared.value !== graph) return
+      prepared.value = undefined
+      graphReady.value = false
+      nodeDialogOpen.value = false
+      edgeDialogOpen.value = false
+      graphError.value = '步骤或待办查询已变化，请重新读取流程图'
+    }))
+  })
   onBeforeUnmount(withdraw)
 
   return {
@@ -162,7 +180,7 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
       if (!routeQuery().stepid) return
       try {
         if (!stepCheck.value) throw Error('原步骤未就绪')
-        stepCheck.value()
+        stepCheck.value.check()
       } catch {
         withdraw()
         graphError.value = '原步骤已失效，请重新读取'
@@ -185,3 +203,5 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
     onGraphSelect,
   }
 }
+
+type StepBinding = Readonly<{check: () => void; observe: (invalidate: () => void) => () => void}>

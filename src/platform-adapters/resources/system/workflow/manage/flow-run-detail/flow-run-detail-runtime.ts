@@ -28,6 +28,7 @@ export type FlowRunDetailPreparedPage = Readonly<{
   graphLayout: FlowDesignGraphLayout
   nodeBadgeField: typeof FLOW_RUN_GRAPH_NODE_BADGE_FIELD
   nodeBadges: FlowRunGraphNodeBadges
+  observeHistory: (invalidate: () => void) => () => void
 }>
 
 function requireView(view: DataView | undefined, modelName: string): DataView {
@@ -50,7 +51,7 @@ export type PrepareFlowRunDetailPageCommand = Readonly<{
   flowid: string
   assertCurrent?: () => void
   stepId?: string
-  onStepReady?: (assertStep: () => void) => void
+  onStepReady?: (assertStep: () => void, observe: (invalidate: () => void) => () => void) => void
 }>
 
 /** 刷新监控场景步骤/待办，并装配伙伴设计场景只读图。 */
@@ -97,7 +98,7 @@ export async function prepareFlowRunDetailPage(
         || matches.length !== 1 || matches[0] !== original) throw Error('原步骤不唯一或查询范围已变化，请重新读取')
     }
     assertStep()
-    command.onStepReady?.(assertStep)
+    command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
   }
   const assertWaiting = captureHistory(waitingView, '待办')
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
@@ -147,6 +148,11 @@ export async function prepareFlowRunDetailPage(
     graphLayout: design.graphLayout,
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges,
+    observeHistory(invalidate) {
+      const stopSteps = observeQuery(stepView, assertSteps, invalidate)
+      const stopWaiting = observeQuery(waitingView, assertWaiting, invalidate)
+      return () => {stopSteps(); stopWaiting()}
+    },
   }
 }
 
@@ -202,4 +208,30 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
     const state = visible('StepState')
     if (!scope.showVoided && state !== '0' && state !== '1' && state !== 0 && state !== 1) throw Error('步骤状态超出查询范围')
   }
+}
+
+/** 补核图返回到界面订阅之间的空隙。只观察原查询，不刷新视图或转移办理权限。 */
+function observeQuery(view: DataView, check: () => void, invalidate: () => void): () => void {
+  let active = true
+  const changed = () => {
+    if (!active) return
+    try {check()} catch {expired()}
+  }
+  const expired = () => {
+    if (!active) return
+    stop()
+    invalidate()
+  }
+  const stop = () => {
+    active = false
+    view.events.off('configChanged', changed)
+    view.events.off('requestStateChanged', changed)
+    view.events.off('disposing', expired)
+  }
+  if (view.destroyed) {invalidate(); return () => {}}
+  view.events.on('configChanged', changed)
+  view.events.on('requestStateChanged', changed)
+  view.events.on('disposing', expired)
+  changed()
+  return stop
 }

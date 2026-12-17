@@ -450,6 +450,15 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
     }
   }
 
+  watch(() => chartOpen.value ? chartPrepared.value : null, (graph, _, cleanup) => {
+    if (!graph) return
+    cleanup(graph.observeHistory(() => {
+      if (!chartOpen.value || chartPrepared.value !== graph) return
+      chartPrepared.value = null
+      chartError.value = '步骤或待办查询已变化，请重新读取流程图'
+    }))
+  })
+
   async function openFlowChart(): Promise<void> {
     if (navigationBlocked()) return
     const own = generation

@@ -70,7 +70,9 @@
             "type": "r-select",
             "props": {
               "field": "status",
-              "label": "状态",
+              "label": "流程状态",
+              "unmatchedText": "状态待核实",
+              "valueSeparator": "",
               "readonly": true,
               "minWidth": 120,
               "optionDataViewKey": "E328FBBF518141973C575D612CD75151@Dict_state@default"
@@ -79,8 +81,8 @@
           {
             "type": "r-text",
             "props": {
-              "field": "handleInfo",
-              "label": "办理信息",
+              "field": "UserNameList",
+              "label": "办理人员",
               "readonly": true,
               "minWidth": 200
             }

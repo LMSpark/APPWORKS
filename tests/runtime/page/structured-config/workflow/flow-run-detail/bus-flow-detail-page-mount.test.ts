@@ -66,7 +66,7 @@ it.each([
   }
   const design = designSource?.ds ?? DataSet.fromJson({scenarioId: FLOW_DESIGN_SCENARIO_ID, tables: {}})
   const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
-  const instance = {rowid: 'WF-1', WFMID: 'FM-1', TITLE: '流程实例摘要', status: '待办理', BusTblObjID: 'BUS-1'}
+  const instance = {rowid: 'WF-1', WFMID: 'FM-1', TITLE: '流程实例摘要', status: '1', UserNameList: '正式经办人乙', BusTblObjID: 'BUS-1'}
   const reads = new Map<string, unknown>()
   function bind(dataSet: DataSet, tableName: string, value?: Record<string, string> | Record<string, string>[]) {
     const resource = {resourceType: 'logical-view', resourceId: tableName}
@@ -75,10 +75,10 @@ it.each([
     if (tableName === 'View_FlowObjList') {
       const model = monitorScenario.tables.View_FlowObjList
       for (const name of model.views.default.queryConfig.fields) names.add(name)
-      for (const column of model.columns) names.add(column.name)
     }
     const columns = [...names].map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet, tableName, resource, columns})
+    if (tableName === 'Dict_state') {view.valueField = 'val'; view.labelField = 'txt'}
     bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => {
       if (!reads.has(tableName)) reads.set(tableName, {...view.queryContext})
       if (tableName === 'AppendStepStates' && denyDictionary) throw Error('当前人不可读')
@@ -97,7 +97,7 @@ it.each([
   }
   bind(monitor, 'WFOBJ_FLOW', instance)
   if (!runtimeDetail) bind(design, 'WFM_WORKFORM')
-  bind(monitor, 'Dict_state')
+  bind(monitor, 'Dict_state', {rowid:'STATE', val:'1', txt:'待核实资料'})
   bind(workbench, 'WFOBJ_FLOW_Waiting', [{rowid: 'W1', wfid: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'},
     {rowid: 'W2', wfid: 'WF-OTHER', StepID: 'S2', NodeID: 'N1'}])
   const form = {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/fixture/business-form', FormParams: 'rowid=BUS-1', FormName: '原业务表单'}
@@ -254,6 +254,8 @@ it.each([
       expect(instanceId).toBeTruthy()
       expect(wrapper.get('style').element.textContent).toContain(`[data-page="${instanceId}"].spark-page-container .flow-run-detail-page__graph`)
       expect(wrapper.text()).toContain('运行轨迹')
+      expect(wrapper.text()).toContain('待核实资料')
+      expect(wrapper.text()).toContain('正式经办人乙')
       const graph = wrapper.getComponent({name: 'RendererGraph'})
       expect(graph.props('disabled')).toBe(true)
       expect(graph.props('edgeSourceField')).toBe('UpNodeID')

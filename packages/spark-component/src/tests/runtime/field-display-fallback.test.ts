@@ -51,3 +51,10 @@ describe('resolveReadableDisplayFallback', () => {
     expect(fieldAccess.mock.calls.map(([, field]) => field)).toEqual(['AppDesc', 'rowid'])
   })
 })
+
+it.each([0, false, '1'])('leaves ambiguous native option %s unresolved in either order', value => {
+  const options = [{value, label: '甲'}, {value, label: '乙'}]
+  expect(resolveOptionLabel(options, value, 'native')).toBeUndefined()
+  expect(resolveOptionLabel(options.reverse(), value, 'native')).toBeUndefined()
+  expect(resolveOptionLabel(options, value, 'text')).toBe('乙')
+})

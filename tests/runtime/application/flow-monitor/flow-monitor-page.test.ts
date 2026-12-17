@@ -47,6 +47,7 @@ it.each([
   {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'padded-instance'},
   {label: '运行详情', buildRoute: buildFlowRunDetailRoute, hidden: false, lookup:'padded-model'},
   {label: '办理', buildRoute: buildFlowRunPageRoute, hidden: false, lookup:'padded-model'},
+  ...['status-visible', 'status-hidden', 'status-no-people', 'status-unknown', 'status-duplicate'].map(lookup => ({label:'运行详情', buildRoute:buildFlowRunDetailRoute, hidden:false, lookup})),
 ])('checks original process identities for $label (hidden definition: $hidden, creator: $lookup)', async ({label, buildRoute, hidden, lookup}) => {
   const scene = 'E328FBBF518141973C575D612CD75151'
   const path = '/apps/APP/monitor'
@@ -84,6 +85,15 @@ it.each([
       {rowid:'17',UserName:'数字同名文本键人员'},
       ...(exactCreator ? [exactCreator] : []),
     ].map((row, index) => ({ID: `PERSON-${index}`, ...row})),
+  }
+  if (lookup.startsWith('status-')) {
+    http.records['Dict_state'] = [{rowid:'S1', val:'1', txt:'等待补充资料'}, {rowid:'S2', val:'0', txt:'已正常归档'}]
+    if (lookup === 'status-duplicate') http.records['Dict_state'].push({rowid:'S3', val:'1', txt:'互相冲突的终态'})
+    const records = http.records['View_FlowObjList']!
+    Object.assign(records[0]!, {status:'1', UserNameList:''})
+    Object.assign(records[1]!, {status:lookup === 'status-unknown' ? 'OTHER' : '0', UserNameList:'原办理人甲'})
+    if (lookup === 'status-hidden') http.hiddenFields['View_FlowObjList'] = ['status']
+    if (lookup === 'status-no-people') http.hiddenFields['View_FlowObjList'] = ['UserNameList']
   }
   if (lookup === 'duplicate-reference') http.records['Base_UserInfo']?.push({ID: 'DUPLICATE-PERSON', rowid: creatorId, UserName: '重复引用人员'})
   if(lookup==='hidden-creator')http.hiddenFields['View_FlowObjList']=['CrtUserID']
@@ -149,6 +159,20 @@ it.each([
     }
     await vi.waitFor(() => expect(buttons(), wrapper.text()).toHaveLength(2))
 
+    if (lookup.startsWith('status-')) {
+      const rows = wrapper.findAll('.el-table__row')
+      const first = rows.find(item => item.text().includes('第一条'))!.text()
+      const second = rows.find(item => item.text().includes('第二条'))!.text()
+      expect(first).not.toContain('流程结束')
+      expect(first).not.toContain('当前办理人员：无')
+      expect(first.includes('等待补充资料')).toBe(lookup !== 'status-hidden' && lookup !== 'status-duplicate')
+      if (lookup === 'status-duplicate') expect(first).toContain('状态待核实')
+      expect(second.includes('原办理人甲')).toBe(lookup !== 'status-no-people')
+      expect(second.includes('已正常归档')).toBe(lookup !== 'status-hidden' && lookup !== 'status-unknown')
+      if (lookup === 'status-unknown') expect(second).toContain('状态待核实')
+      expect(http.saves).toHaveLength(0)
+      return
+    }
     if (exactCreator) {
       await vi.waitFor(() => expect(ds.getView('Base_UserInfo')?.rows).toHaveLength(1))
       expect(ds.getView('Base_UserInfo')?.rows.map(row => row['rowid'])).toEqual([exactCreator.rowid])

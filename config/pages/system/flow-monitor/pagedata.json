@@ -8,14 +8,7 @@
         "modelId": "a6fa2c61-9b3f-4528-8117-9203ccafaa58",
         "modelName": "View_FlowObjList"
       },
-      "columns": [
-        {
-          "name": "handleInfo",
-          "type": "string",
-          "label": "办理信息",
-          "computeExpression": "UserNameList || (status + '' === '1' ? '流程结束。' : '当前办理人员：无')"
-        }
-      ],
+      "columns": [],
       "views": {
         "default": {
           "autoLoad": false,

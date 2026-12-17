@@ -81,7 +81,15 @@ export function normalizeMultiValue(value: unknown, separator = ','): Array<stri
 
 /** 未拆分的原值引用按类型和值查找。序列化选项沿用文本匹配。 */
 export function resolveOptionLabel(options: readonly FieldOption[], value: unknown, match: 'native' | 'text'): string | undefined {
-  return options.find(option => match === 'native' ? option.value === value : String(option.value) === String(value))?.label
+  if (match === 'text') return options.find(option => String(option.value) === String(value))?.label
+  // 原生引用有多个同键候选时，不能用目录顺序选择标签。由字段声明的未匹配策略展示。
+  let found: FieldOption | undefined
+  for (const option of options) {
+    if (option.value !== value) continue
+    if (found) return undefined
+    found = option
+  }
+  return found?.label
 }
 
 export function flattenOptions(source: FieldOption[]): FieldOption[] {

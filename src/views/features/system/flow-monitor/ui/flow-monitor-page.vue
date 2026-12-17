@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/system/flow-monitor/ui/flow-monitor-page
 职责：恢复流程监控列表：按应用名称、流程标题、流程状态查询，分页显示办理信息、创建人及创建时间。
-边界：列表与选项绑定同一PageRuntime的正式DataView；办理信息由DataTable计算列派生，创建人经用户选项视图显示姓名。流程运行详情随工作流运行页迁移。
+边界：列表与选项绑定同一PageRuntime的正式DataView；状态按正式字典显示，办理人员取原查询可读名单，创建人经用户选项视图显示姓名。流程运行详情随工作流运行页迁移。
 AI用途：迁移系统运维流程监控时，核对状态字典、创建人映射与查询条件。
 -->
 <template>

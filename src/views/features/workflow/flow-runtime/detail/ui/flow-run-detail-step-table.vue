@@ -10,7 +10,8 @@
 
 <script setup lang="ts">
 import {computed, onBeforeUnmount, ref, shallowRef, useId, watch} from 'vue'
-import {buildDataViewKey, parseDataViewKey, type DataView, type DataViewFilterTree, type SparkNode} from '@spark-appworks/spark-data'
+import {assertFlowStepDrilldown} from '@/platform-adapters/resources/system/workflow/manage'
+import {buildDataViewKey, parseDataViewKey, RequestState, type DataView, type DataViewFilterTree, type SparkNode} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME, RendererSection, SparkComponentRenderer, useSparkComponent} from '@spark-appworks/spark-component'
 
 const props = defineProps<{rule: SparkNode; viewKey: string; receivedNodeId?: string; sentNodeId?: string; showVoided?: boolean; statusError?: string}>()
@@ -50,6 +51,20 @@ watch(() => [sparkConsume(PAGE_RUNTIME), props.viewKey, props.receivedNodeId, pr
     stopObserving = () => {source.events.off('configChanged', sourceChanged); source.events.off('requestStateChanged', sourceChanged); source.events.off('disposing', sourceDisposing)}
     const view = source.createQueryView(viewId)
     detailView.value = view
+    const checkDetail = (state: RequestState) => {
+      if (own !== generation || state !== RequestState.Loaded) return
+      try {
+        assertSource()
+        assertFlowStepDrilldown(source, view, {received, sent, showVoided})
+      } catch (cause) {
+        generation++
+        release()
+        error.value = '步骤钻取失败：' + (cause instanceof Error ? cause.message : String(cause))
+      }
+    }
+    view.events.on('requestStateChanged', checkDetail)
+    const stopSource = stopObserving
+    stopObserving = () => {stopSource(); view.events.off('requestStateChanged', checkDetail)}
     detailViewKey.value = buildDataViewKey(descriptor.tableName, view.viewId, descriptor.scope)
     const filters: DataViewFilterTree[] = []
     if (view.filterExpression) filters.push(view.filterExpression)

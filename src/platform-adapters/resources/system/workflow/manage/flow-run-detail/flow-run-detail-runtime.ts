@@ -162,3 +162,44 @@ function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
   }
   return fields
 }
+
+type StepDrilldown = Readonly<{received: string | undefined; sent: string | undefined; showVoided: boolean | undefined}>
+
+/** 每次派生查询（含排序）均与原完整步骤核对，任一行不符即拒绝整批，不在浏览器补筛。 */
+export function assertFlowStepDrilldown(source: DataView, detail: DataView, scope: StepDrilldown): void {
+  const instance = source.queryContext['WFOBJID']
+  if (!identity(instance) || detail.queryContext['WFOBJID'] !== instance || detail.dataTable !== source.dataTable
+    || detail === source || source.primaryKey !== 'rowid' || detail.primaryKey !== 'rowid') throw Error('步骤查询来源不符')
+  captureHistory(source, '步骤')()
+  captureHistory(detail, '步骤明细')()
+  const originals = new Map<string, DataRow>()
+  for (const row of source.rows) {
+    const id = row['rowid']
+    if (!identity(id) || originals.has(id) || source.fieldAccess(row, 'rowid').read !== 'visible'
+      || source.fieldAccess(row, 'WFOBJID').read !== 'visible' || row['WFOBJID'] !== instance) throw Error('原步骤身份不唯一或归属不可读')
+    originals.set(id, row)
+  }
+  const seen = new Set<string>()
+  for (const row of detail.rows) {
+    const visible = (field: string) => detail.fieldAccess(row, field).read === 'visible' ? row[field] : undefined
+    const id = visible('rowid')
+    if (!identity(id) || seen.has(id) || visible('WFOBJID') !== instance) throw Error('明细步骤身份或实例不符')
+    seen.add(id)
+    const original = originals.get(id)
+    if (!original) throw Error('步骤不在原查询中，请刷新流程详情')
+    const model = Object.hasOwn(original, 'FlowID') ? 'FlowID' : 'WFMID'
+    const modelId = original[model]
+    if (source.fieldAccess(original, model).read !== 'visible' || !identity(modelId)) throw Error('原步骤模型不可读')
+    stepModels(source, original, modelId)
+    stepModels(detail, row, modelId)
+    for (const [field, expected] of [['ReceiveNodeModelId', scope.received], ['SendNodeModelId', scope.sent]] as const) {
+      if (expected !== undefined && (!identity(expected) || source.fieldAccess(original, field).read !== 'visible'
+        || original[field] !== expected || visible(field) !== expected)) throw Error('步骤连线端点不符')
+    }
+    const kind = visible('STEPTYPE')
+    if (source.fieldAccess(original, 'STEPTYPE').read !== 'visible' || !(identity(kind) || Number.isSafeInteger(kind))
+      || String(kind) === '12' || String(kind) !== String(original['STEPTYPE'])) throw Error('步骤类型已变化或超出查询范围')
+    const state = visible('StepState')
+    if (!scope.showVoided && state !== '0' && state !== '1' && state !== 0 && state !== 1) throw Error('步骤状态超出查询范围')
+  }
+}

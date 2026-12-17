@@ -46,7 +46,7 @@ export {
   type SyncFlowDesignNodeAuthCommand,
 } from './flow-design'
 export {serializeFlowDesignGraphJson} from './flow-design-graph-projection'
-export {prepareFlowRunDetailPage, type FlowRunDetailPreparedPage} from './flow-run-detail/flow-run-detail-runtime'
+export {prepareFlowRunDetailPage, assertFlowStepDrilldown, type FlowRunDetailPreparedPage} from './flow-run-detail/flow-run-detail-runtime'
 export {
   FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
   applyFlowRunGraphNodeBadges,

@@ -13,7 +13,7 @@ import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
 
-const fields = ['rowid','WFOBJID','STEPTYPE','StepState','description','STARTTIME','SendNodeModelId','ReceiveNodeModelId']
+const fields = ['rowid','WFOBJID','FlowID','STEPTYPE','StepState','description','STARTTIME','SendNodeModelId','ReceiveNodeModelId']
 const instances: Array<{wrapper: VueWrapper; runtime: PageRuntime}> = []
 const defaultStubs = config.global.stubs
 beforeEach(() => {
@@ -42,6 +42,7 @@ async function fixture(hidden = false) {
     {rowid: 'D', WFOBJID: 'WF-2', STEPTYPE: '0', StepState: '0', description: '其他实例不得混入', ReceiveNodeModelId: 'N1'},
     {rowid: 'E', WFOBJID: 'WF-1', STEPTYPE: '12', StepState: '0', description: '原查询排除的类型', ReceiveNodeModelId: 'N1'},
   ]
+  for (const row of http.records['Steps']) row['FlowID'] = 'FM-1'
   if (hidden) http.hiddenFields['Steps'] = ['description']
   const source = ds.getView('Steps')!, api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'fixture', headers: {}})})
   api.bindModelView(source, buildFormalModels({Steps: fields})[0]!)
@@ -156,4 +157,35 @@ it('keeps the current drilldown after an older node query completes late', async
   expect(runtime.resolveView(key)).toBe(current)
   expect(current?.rows.map(row => row['rowid'])).toEqual(['C'])
   expect(source.rows.map(row => row['rowid'])).toEqual(['A', 'B', 'C'])
+})
+
+it.each(['instance', 'model', 'unknown', 'received', 'sent', 'voided', 'hidden', 'sort', 'kind', 'masked-kind'] as const)('withdraws a mismatched drilldown result (%s)', async fault => {
+  const {http, source, wrapper, options, ds} = await fixture()
+  const row: Record<string, unknown> = {...http.records['Steps']![0]!, description: '错误结果不得展示'}
+  if (fault === 'instance' || fault === 'sort') row['WFOBJID'] = 'WF-2'
+  if (fault === 'model') row['FlowID'] = 'FM-2'
+  if (fault === 'unknown') row['rowid'] = 'NEW'
+  if (fault === 'kind') row['STEPTYPE'] = 12
+  if (fault === 'masked-kind') http.hiddenFields['Steps'] = ['STEPTYPE']
+  if (fault === 'received') row['ReceiveNodeModelId'] = 'N2'
+  if (fault === 'sent') row['SendNodeModelId'] = 'N9'
+  if (fault === 'voided') row['StepState'] = '2'
+  if (fault === 'hidden') http.hiddenFields['Steps'] = ['WFOBJID']
+  http.records['Steps'] = [row]
+  http.beforeDefinitionRead = async () => {
+    // 模拟服务忽略过滤表达式。原查询和页面仍提交完整筛选条件。
+    const body = http.reads.at(-1)?.data
+    if (body && typeof body === 'object' && 'Table' in body && Array.isArray(body.Table)) Reflect.deleteProperty(body.Table[0], 'Filter')
+  }
+  if (fault === 'sort') {
+    const header = wrapper.getComponent(RendererTable).findAll('th').find(item => item.text() === '开始时间')
+    await header!.trigger('click')
+  } else options.sentNodeId = 'N0'
+  await flushPromises()
+  expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+  expect(wrapper.text()).toContain('步骤钻取')
+  expect(wrapper.text()).not.toContain('错误结果不得展示')
+  expect(source.rows.map(item => item['rowid'])).toEqual(['A', 'B', 'C'])
+  expect(ds.getTable('Steps')!.viewList).toEqual([source])
+  expect(http.saves).toHaveLength(0)
 })

@@ -103,7 +103,7 @@ it.each([
   const form = {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/fixture/business-form', FormParams: 'rowid=BUS-1', FormName: '原业务表单'}
   bind(workbench, 'WFOBJ_FLOW_FORM', formMode === 'valid' ? [form, {...form, rowid: 'OF2', FORMID: 'F2', FormPath: '/fixture/unregistered-form', FormName: '未登记表单'}]
     : formMode === 'conflict' ? {...form, FormParams:'flowobjid=WF-OTHER&rowid=BUS-1'} : formMode === 'foreign' ? {...form, WFOBJID: 'WF-OTHER', FormParams: 'rowid=BUS-OTHER'} : undefined)
-  const step = {rowid: 'S1', WFOBJID: 'WF-1', WFMID: 'FM-1', StepState: '0', description: '待处理的正式步骤',
+  const step = {rowid: 'S1', WFOBJID: 'WF-1', WFMID: 'FM-1', STEPTYPE: '0', StepState: '0', description: '待处理的正式步骤',
     STARTTIME: '2026-11-26 08:00:00', ReceiveNodeModelId: 'N1', SendNodeModelId: 'N2'}
   bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, {...step, rowid: 'S2', description: '仅另一实例待办'}])
   if (formMode === 'partial') vi.spyOn(workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'countReported', 'get').mockReturnValue(false)

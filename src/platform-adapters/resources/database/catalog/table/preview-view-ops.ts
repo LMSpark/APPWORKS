@@ -6,6 +6,7 @@ import * as SparkData from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import {
+  DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_TABLE_MODEL, DATABASE_CATALOG_VIEW_MODEL,
   DATABASE_CATALOG_FIELD_MODEL,
   DATABASE_CATALOG_FIELD_TABLE_VIEW,
 } from '../table-view'
@@ -66,40 +67,69 @@ function isPrimaryKey(value: unknown): boolean {
   return value === 1 || value === '1' || value === true
 }
 
-function previewFieldsFromCatalog(dataSet: SparkData.DataSet, tblid: string): PreviewFieldWire[] {
-  if (!tblid) return []
-  const fieldView = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW)
-  if (!fieldView) return []
-  return fieldView.rows
-    .filter(row => scalar(row['tblid']) === tblid && scalar(row['enname']) !== '')
-    .map((row, index) => {
-      const name = scalar(row['enname'])
-      return {
-        Name: name,
-        Description: scalar(row['cnname']),
-        FieldType: scalar(row['DataTypeName']) || 'varchar',
-        IsOutput: true,
-        AsName: scalar(row['AsName']) || name,
-        IsPKey: isPrimaryKey(row['IsPKey']),
-        Order: index + 1,
-      }
-    })
+type PreviewSource = Readonly<{fields: PreviewFieldWire[]; assertCurrent: () => void}>
+
+/** 只复用本次完整可读的字段目录。别名是服务输出列，原名称保留给物理查询。 */
+function captureTableFields(dataSet: SparkData.DataSet, tblid: string): PreviewSource {
+  const view = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW)
+  if (!view?.isCompleteResult()) throw new Error('物理表字段目录未读全')
+  const checkResult = view.captureReadResult()
+  const checks: Array<() => void> = []
+  const names = new Set<string>(), outputs = new Set<string>()
+  const fields = view.rows.map((row, index) => {
+    checks.push(view.captureReadRow(row, ['tblid', 'enname', 'cnname', 'DataTypeName', 'AsName', 'IsPKey']))
+    const name = scalar(row['enname']), output = scalar(row['AsName']) || name
+    if (scalar(row['tblid']) !== tblid || !name || names.has(name) || outputs.has(output)
+      || output === '_pk' || output.startsWith('lingma_')) throw new Error('物理表字段归属或输出名称不明确')
+    names.add(name)
+    outputs.add(output)
+    return {Name: name, Description: scalar(row['cnname']), FieldType: scalar(row['DataTypeName']) || 'varchar',
+      IsOutput: true as const, AsName: output, IsPKey: isPrimaryKey(row['IsPKey']), Order: index + 1}
+  })
+  return {fields, assertCurrent: () => {checkResult(); for (const check of checks) check()}}
+}
+
+function capturePreviewSource(binding: PreviewBinding): PreviewSource {
+  const {dataSet, inputRow, kind} = binding
+  const databases = dataSet.getView(DATABASE_CATALOG_DB_MODEL)
+  const objects = dataSet.getView(kind === 'table' ? DATABASE_CATALOG_TABLE_MODEL : DATABASE_CATALOG_VIEW_MODEL)
+  // 独立只读命令可不装配目录，不能借用其他视图的字段。
+  if (!binding.catalogBound && !databases && !objects && !dataSet.getTable(DATABASE_CATALOG_FIELD_MODEL)) return {fields: [], assertCurrent: binding.guard}
+  const db = scalar(inputRow['dbId']), name = scalar(inputRow[kind === 'table' ? 'tableName' : 'viewName'])
+  const nameField = kind === 'table' ? 'tblname' : 'vewname'
+  const database = databases?.rows.find(row => databases.getPkKey(row) === db)
+  if (!databases || !database || !objects?.isCompleteResult()) throw new Error('数据库或对象目录未完整读取')
+  const checkDb = databases.captureReadRow(database, ['serverId', 'SchemaName'])
+  const matches = objects.rows.filter(row => {
+    if (objects.fieldAccess(row, 'dbid').read !== 'visible' || objects.fieldAccess(row, nameField).read !== 'visible') {
+      throw new Error('对象目录归属或名称不可读')
+    }
+    return row['dbid'] === db && row[nameField] === name
+  })
+  const row = matches[0], id = row && objects.getPkKey(row)
+  if (!row || matches.length !== 1 || typeof id !== 'string' || !id || kind === 'table' && id !== inputRow['tblid']) throw new Error('原目录键与数据库或对象名称不匹配')
+  const schema = kind === 'table' ? 'schemaName' : 'SchemaName'
+  const checkRow = objects.captureReadRow(row, ['dbid', nameField, schema])
+  if (scalar(row[schema]) !== scalar(database['SchemaName'])) throw new Error('物理对象与数据库的 schema 不匹配')
+  const projection = kind === 'table' ? captureTableFields(dataSet, id) : undefined
+  const assertCurrent = () => {
+    checkDb()
+    checkRow()
+    const dbKeys = databases.getSelectedValues(), keys = objects.getSelectedValues()
+    if (dbKeys.length !== 1 || dbKeys[0] !== db || keys.length !== 1 || keys[0] !== id) throw new Error('预览来源选择已变化')
+    projection?.assertCurrent()
+  }
+  assertCurrent()
+  return {fields: projection?.fields ?? [], assertCurrent}
 }
 
 export type DatabaseCatalogPreviewColumn = Readonly<{name: string; label: string}>
 
-/** 数据页列跟字段目录：字段名是 enname，标题是 cnname。 */
+/** 目录加载期间不展示上次字段，正式预览由同一字段检查报告失败原因。 */
 export function databaseCatalogPreviewColumns(dataSet: SparkData.DataSet, tblid: string): DatabaseCatalogPreviewColumn[] {
-  const id = tblid.trim()
-  if (!id) return []
-  const fieldView = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW)
-  if (!fieldView) return []
-  return fieldView.rows.flatMap(row => {
-    if (scalar(row['tblid']) !== id) return []
-    const name = scalar(row['enname'])
-    if (!name) return []
-    return [{name, label: scalar(row['cnname']) || name}]
-  })
+  try {
+    return captureTableFields(dataSet, tblid.trim()).fields.map(field => ({name: field.AsName, label: field.Description || field.AsName}))
+  } catch {return []}
 }
 
 export function applyDatabaseCatalogPreviewColumns(view: SparkData.DataView, columns: readonly DatabaseCatalogPreviewColumn[]): void {
@@ -111,15 +141,6 @@ export function applyDatabaseCatalogPreviewColumns(view: SparkData.DataView, col
   const table = view.dataTable
   if (!table || columns.length === 0) return
   table.addColumns(columns.map(column => ({name: column.name, type: 'string' as const, label: column.label})))
-}
-
-function resolvePrimaryKey(dataSet: SparkData.DataSet, tblid: string): string | undefined {
-  const fieldView = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW)
-  if (!fieldView?.isCompleteResult()) return undefined
-  if (fieldView.rows.some(row => scalar(row['tblid']) !== tblid
-    || ['tblid', 'enname', 'IsPKey'].some(field => fieldView.fieldAccess(row, field).read !== 'visible'))) return undefined
-  const keys = fieldView.rows.filter(row => isPrimaryKey(row['IsPKey'])).map(row => scalar(row['enname']))
-  return keys.length === 1 && keys[0] ? keys[0] : undefined
 }
 
 type ReadonlyQueryResultInput = Readonly<{view: SparkData.DataView; page: PreviewPage; guard: SparkData.DataSetCommandScopeGuard}>
@@ -158,6 +179,7 @@ function readonlyQueryResult(input: ReadonlyQueryResultInput) {
 
 type FetchPhysicalPreviewPageInput = Readonly<{
   http: HttpClientBase
+  source: PreviewSource
   dataSet: SparkData.DataSet
   input: DatabaseCatalogPreviewParams
   pageIndex: number
@@ -171,8 +193,8 @@ async function fetchPhysicalPreviewPage(fetch: FetchPhysicalPreviewPageInput): P
   if (!dbId || !tableName) throw new Error('缺少数据库或表名，无法预览数据')
   const scenarioId = dataSet.scenarioId?.trim()
   if (!scenarioId) throw new Error('缺少数据空间身份，无法预览物理表')
-  const fields = previewFieldsFromCatalog(dataSet, input.tblid.trim())
-  const primaryKey = resolvePrimaryKey(dataSet, input.tblid.trim())
+  const fields = fetch.source.fields, keys = fields.filter(field => field.IsPKey)
+  const primaryKey = keys.length === 1 ? keys[0]?.Name : undefined
   const payload = {
     Table: [{
       Name: tableName,
@@ -186,8 +208,10 @@ async function fetchPhysicalPreviewPage(fetch: FetchPhysicalPreviewPageInput): P
     }],
     PageParam: {index: pageIndex, size: pageSize},
   }
-  const page = await postPhysicalPreview(http, payload)
-  return {...page, columns: fields.map(field => ({name: field.AsName, label: field.Description || field.AsName, type: 'string'}))}
+  const page = await postPhysicalPreview(http, payload, fetch.source)
+  const outputs = new Set(fields.map(field => field.AsName))
+  const items = !outputs.size ? page.items : page.items.map(row => Object.fromEntries(Object.entries(row).filter(([name]) => outputs.has(name))))
+  return {...page, items, columns: fields.map(field => ({name: field.AsName, label: field.Description || field.AsName, type: 'string'}))}
 }
 
 type PhysicalPreviewDescriptor = Readonly<{
@@ -207,12 +231,13 @@ type PhysicalPreviewRequest = Readonly<{
 }>
 
 /** 消费正式公开查询结果；拒绝保持原错误，不从文案推导另一种查询授权。 */
-async function postPhysicalPreview(http: HttpClientBase, payload: PhysicalPreviewRequest): Promise<PreviewPage> {
-  return parseGetDataPage(await http.post<unknown>('/api/DataOperation/GetData', payload))
+async function postPhysicalPreview(http: HttpClientBase, payload: PhysicalPreviewRequest, source: PreviewSource): Promise<PreviewPage> {
+  return parseGetDataPage(await http.post<unknown>('/api/DataOperation/GetData', payload, {onTransportAttempt: started => {if (started) source.assertCurrent()}}))
 }
 
 type FetchViewPreviewPageInput = Readonly<{
   http: HttpClientBase
+  source: PreviewSource
   dataSet: SparkData.DataSet
   input: DatabaseCatalogViewPreviewParams
   pageIndex: number
@@ -237,7 +262,7 @@ async function fetchViewPreviewPage(fetch: FetchViewPreviewPageInput): Promise<P
   const response = await http.post<unknown>('/api/DataOperation/GetData', {
     Table: [descriptor],
     PageParam: {index: pageIndex, size: pageSize},
-  })
+  }, {onTransportAttempt: started => {if (started) fetch.source.assertCurrent()}})
   return parseGetDataPage(response)
 }
 
@@ -247,6 +272,7 @@ type PreviewBinding = {
   inputName: string; resultName: string; resourceId: string
   inputTable: NonNullable<ReturnType<SparkData.DataSet['getTable']>>; inputView: SparkData.DataView; inputRow: SparkData.DataRow
   resultTable: NonNullable<ReturnType<SparkData.DataSet['getTable']>>; view: SparkData.DataView
+  catalogBound: boolean
   operation: number
   assertOwner: (view: SparkData.DataView) => void
 }
@@ -325,6 +351,7 @@ async function queryPreview(options: Readonly<{
 }>) {
   const {binding, target, http, params} = options
   assertPreviewBinding(binding, target)
+  const captured = capturePreviewSource(binding)
   const operation = binding.operation, row = binding.inputRow, id = row['commandId']
   const fields = previewSpec(binding.kind).fields
   const values = fields.map(field => scalar(row[field]))
@@ -332,14 +359,16 @@ async function queryPreview(options: Readonly<{
   const pageIndex = pageValue(params.page ?? configuredPage, '页码'), pageSize = pageValue(params.pageSize ?? configuredSize, '页大小')
   const assertCurrent = (): void => {
     assertPreviewBinding(binding, target)
+    captured.assertCurrent()
     if (binding.operation !== operation || row['commandId'] !== id
       || target.page !== configuredPage || target.pageSize !== configuredSize || fields.some((field, index) => scalar(row[field]) !== values[index])) {
       throw new PreviewSupersededError('PREVIEW_REQUEST_SUPERSEDED: 预览查询输入或页码已变化')
     }
   }
+  const source = {fields: captured.fields, assertCurrent}
   const page = binding.kind === 'table'
-    ? await fetchPhysicalPreviewPage({http, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), tableName: scalar(row['tableName']), tblid: scalar(row['tblid'])}, pageIndex, pageSize})
-    : await fetchViewPreviewPage({http, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), viewName: scalar(row['viewName'])}, pageIndex, pageSize})
+    ? await fetchPhysicalPreviewPage({http, source, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), tableName: scalar(row['tableName']), tblid: scalar(row['tblid'])}, pageIndex, pageSize})
+    : await fetchViewPreviewPage({http, source, dataSet: binding.dataSet, input: {dbId: scalar(row['dbId']), viewName: scalar(row['viewName'])}, pageIndex, pageSize})
   assertCurrent()
   const offset = (pageIndex - 1) * pageSize
   const expected = Math.min(pageSize, Math.max(0, page.total - offset))
@@ -386,6 +415,7 @@ function attachPreview(options: Readonly<{dataSet: SparkData.DataSet; http: Http
   if (!inputRow) throw new Error('预览输入行缺失')
   inputView.commitMode = 'staged'
   const binding: PreviewBinding = {dataSet, kind, scenarioId: dataSet.scenarioId, guard, ...spec, inputTable, inputView, inputRow,
+    catalogBound: !!dataSet.getTable(DATABASE_CATALOG_DB_MODEL) || !!dataSet.getTable(DATABASE_CATALOG_FIELD_MODEL),
     resultTable, view, operation: 0, assertOwner: target => target.assertCanBindQueryExecutor(executor, {resource})}
   view.bindQueryExecutor(executor, {resource})
   const registry = previewBindings.get(dataSet) ?? new Map<PreviewKind, PreviewBinding>()

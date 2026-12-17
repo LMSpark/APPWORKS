@@ -6,12 +6,13 @@ import {useTableAndViewProjection} from '@/views/features/data-platform/database
 import {useTableAndViewRefresh} from '@/views/features/data-platform/database-management/table-and-view/ui/use-table-and-view-refresh'
 import {DataSet, RequestState} from '@spark-appworks/spark-data'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import {DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW, DATABASE_CATALOG_TABLE_MODEL, LowcodeDatabaseTableView} from '@/platform-adapters/resources/database/catalog/table-view'
+import {DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_VIEW_MODEL, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_FIELD_TABLE_VIEW, DATABASE_CATALOG_TABLE_MODEL, LowcodeDatabaseTableView} from '@/platform-adapters/resources/database/catalog/table-view'
 import {
   DATABASE_TABLE_PREVIEW_RESULT_TABLE,
   DATABASE_VIEW_PREVIEW_RESULT_TABLE,
   databaseCatalogHasTablePreview,
   databaseCatalogHasViewPreview,
+  databaseCatalogPreviewColumns,
   databaseCatalogPreviewRefresh,
   databaseCatalogViewPreviewRefresh,
   requireDatabaseCatalogPreviewView,
@@ -38,6 +39,15 @@ beforeEach(() => {
 })
 
 afterEach(() => {sets.splice(0).forEach(ds => ds.destroy()); vi.clearAllMocks()})
+
+async function selectSource(ds:DataSet,kind:'table'|'view'='table'){
+  const databases=ds.getView(DATABASE_CATALOG_DB_MODEL)!
+  databases.setSelectedRows([databases.rows[0]!])
+  const source=ds.getView(kind==='table'?DATABASE_CATALOG_TABLE_MODEL:DATABASE_CATALOG_VIEW_MODEL)!
+  await source.refresh()
+  source.setSelectedRows([source.rows.find(row=>source.getPkKey(row)===(kind==='table'?'T1':'V1'))!])
+  if(kind==='table')await ds.getView(DATABASE_CATALOG_FIELD_MODEL,DATABASE_CATALOG_FIELD_TABLE_VIEW)!.refresh()
+}
 
 describe('database/catalog/table/preview-view-ops', () => {
   it('loads physical table preview through GetData readonly command view', async () => {
@@ -84,10 +94,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('does not save catalog IsVisible while previewing a physical table', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
-    const databases = ds.getView(DATABASE_CATALOG_DB_MODEL, 'default')!
-    databases.setSelectedRows([databases.rows[0]!])
-    const tables = ds.getView(DATABASE_CATALOG_TABLE_MODEL, 'default')!
-    await tables.refresh()
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     const before = http.requests.length
 
@@ -137,12 +144,14 @@ describe('database/catalog/table/preview-view-ops', () => {
   })
 
   it('sends an empty Fields array when the catalog has no fields for the table', async () => {
+    http.rows[DATABASE_CATALOG_FIELD_MODEL] = []
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
 
     await databaseCatalogPreviewRefresh(ds, preview, {
-      dbId: 'DB1', tableName: 'Orders', tblid: 'MISSING', pageIndex: 1, pageSize: 10,
+      dbId: 'DB1', tableName: 'Orders', tblid: 'T1', pageIndex: 1, pageSize: 10,
     })
 
     const request = http.requests.filter(item => item.url === '/api/DataOperation/GetData'
@@ -155,6 +164,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('loads database view preview through GetData readonly command view', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds,'view')
     expect(databaseCatalogHasViewPreview(ds)).toBe(true)
     const preview = requireDatabaseCatalogViewPreviewView(ds)
     await databaseCatalogViewPreviewRefresh(ds, preview, {
@@ -176,6 +186,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('does not publish physical preview columns when the application scope changes during the request', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     const originalColumns = preview.columns.map(column => column.name)
     http.onPhysicalPreviewResponse = () => service.readRequestScope.mockReturnValue({
@@ -193,6 +204,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('uses DataView page inputs for the physical request and preserves the service total', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
 
     await databaseCatalogPreviewRefresh(ds, preview, {
@@ -212,6 +224,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('keeps an empty physical result as a successful loaded empty view', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     http.physicalPreviewRowsOverride = []
 
@@ -228,6 +241,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('rejects a non-success GetData AjaxResult instead of accepting it as an empty preview', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     http.physicalPreviewResponseOverride = {Code: 500, Message: '物理资源查询被拒绝', Result: {data: {Items: [], Count: 0}}}
 
@@ -242,6 +256,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('rejects a string success code because AjaxResult Code must be numeric', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     http.physicalPreviewResponseOverride = {Code: '200', Message: 'OK', Result: {data: {Items: [], Count: 0}}}
 
@@ -256,6 +271,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('uses the standard failure message when a numeric error code has a blank message', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     http.physicalPreviewResponseOverride = {Code: 503, Message: '  ', Result: {data: {Items: [], Count: 0}}}
 
@@ -269,6 +285,7 @@ describe('database/catalog/table/preview-view-ops', () => {
   it('rejects a bare payload without the formal GetData AjaxResult', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
+    await selectSource(ds)
     const preview = requireDatabaseCatalogPreviewView(ds)
     http.physicalPreviewResponseOverride = {data: {Items: [{rowid: 'LEGACY', Name: 'Legacy'}], Count: 1}}
 
@@ -287,6 +304,7 @@ it('keeps the newer displayed table page when an earlier request returns last', 
   const tables = ds.getView(DATABASE_CATALOG_TABLE_MODEL)!
   await tables.refresh()
   tables.setSelectedRows([tables.rows.find(row => tables.getPkKey(row) === 'T1')!])
+  await ds.getView(DATABASE_CATALOG_FIELD_MODEL,DATABASE_CATALOG_FIELD_TABLE_VIEW)!.refresh()
   const state = useTableAndViewState({scenarioId: computed(() => DATABASE_TABLE_VIEW_SCENARIO_ID)})
   const display = requireDatabaseCatalogPreviewView(ds)
   state.dataSet.value = ds
@@ -312,4 +330,67 @@ it('keeps the newer displayed table page when an earlier request returns last', 
     expect(display.rows).toMatchObject([{Id: 'new'}])
     expect(post).toHaveBeenCalledTimes(2)
   } finally {post.mockRestore()}
+})
+
+it.each(['db','name','id','missing','hidden','partial','duplicate','alias'])('refuses unproven table projection before GetData (%s)',async mode=>{
+  if(mode==='hidden')http.hiddenFieldsByModel[DATABASE_CATALOG_FIELD_MODEL]=['enname']
+  if(mode==='duplicate')http.rows[DATABASE_CATALOG_TABLE_MODEL]!.push({rowid:'T4',dbid:'DB1',tblname:'Orders',schemaName:'other'})
+  if(mode==='alias')http.rows[DATABASE_CATALOG_FIELD_MODEL]![1]!['AsName']='Id'
+  const ds=await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  await selectSource(ds)
+  const fields=ds.getView(DATABASE_CATALOG_FIELD_MODEL,DATABASE_CATALOG_FIELD_TABLE_VIEW)!
+  if(mode==='partial'){fields.configure({pageSize:1});await fields.refresh()}
+  if(mode==='hidden'||mode==='partial'||mode==='alias')expect(databaseCatalogPreviewColumns(ds,'T1')).toEqual([])
+  const before=http.requests.length
+  await expect(databaseCatalogPreviewRefresh(ds,requireDatabaseCatalogPreviewView(ds),{
+    dbId:mode==='db'?'DB2':'DB1',tableName:mode==='name'?'Other':'Orders',tblid:mode==='id'?'T3':mode==='missing'?'MISSING':'T1',
+  })).rejects.toThrow()
+  expect(http.requests.slice(before)).toEqual([])
+})
+
+it('shows only requested output aliases and never projects unrequested response columns',async()=>{
+  http.rows[DATABASE_CATALOG_FIELD_MODEL]![1]!['AsName']='Label'
+  const ds=await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  await selectSource(ds)
+  http.physicalPreviewRowsOverride=[{Id:'1',Label:'allowed',Name:'original',Extra:'unexpected',rowid:'not-requested'}]
+  const view=requireDatabaseCatalogPreviewView(ds)
+  await databaseCatalogPreviewRefresh(ds,view,{dbId:'DB1',tableName:'Orders',tblid:'T1'})
+  expect(databaseCatalogPreviewColumns(ds,'T1').map(column=>column.name)).toEqual(['Id','Label'])
+  expect(view.readSnapshot().rows).toEqual([{Id:'1',Label:'allowed'}])
+  expect(view.primaryKey).toBe('')
+})
+
+it('rejects the previous field query even if its replacement has the same names',async()=>{
+  const ds=await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  await selectSource(ds)
+  const view=requireDatabaseCatalogPreviewView(ds)
+  let release:(body:unknown)=>void=()=>{}
+  const post=vi.spyOn(http,'post').mockReturnValueOnce(new Promise(resolve=>{release=resolve}))
+  try{
+    const pending=databaseCatalogPreviewRefresh(ds,view,{dbId:'DB1',tableName:'Orders',tblid:'T1'})
+    await vi.waitFor(()=>expect(post).toHaveBeenCalledOnce())
+    await ds.getView(DATABASE_CATALOG_FIELD_MODEL,DATABASE_CATALOG_FIELD_TABLE_VIEW)!.refresh()
+    release({Code:200,Result:{primaryKeyField:'Id',data:{Items:[{Id:'1',Name:'late'}],Count:1}}})
+    await expect(pending).rejects.toThrow()
+    expect(view.rows).toEqual([])
+  }finally{post.mockRestore()}
+})
+
+it.each(['schema','duplicate','selection','hidden'])('guards the selected database view before transport (%s)',async mode=>{
+  if(mode==='schema')http.rows[DATABASE_CATALOG_VIEW_MODEL]![0]!['SchemaName']='other'
+  if(mode==='duplicate')http.rows[DATABASE_CATALOG_VIEW_MODEL]!.push({rowid:'V2',dbid:'DB1',vewname:'OrderView',SchemaName:'other'})
+  if(mode==='hidden')http.hiddenFieldsByModel[DATABASE_CATALOG_VIEW_MODEL]=['vewname']
+  const ds=await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
+  sets.push(ds)
+  await selectSource(ds,'view')
+  if(mode==='selection')http.interceptors.request.use({onRequest:config=>{
+    ds.getView(DATABASE_CATALOG_VIEW_MODEL)!.setSelectedRows([])
+    return config
+  }})
+  const before=http.requests.length
+  await expect(databaseCatalogViewPreviewRefresh(ds,requireDatabaseCatalogViewPreviewView(ds),{dbId:'DB1',viewName:'OrderView'})).rejects.toThrow()
+  expect(http.requests.slice(before)).toEqual([])
 })

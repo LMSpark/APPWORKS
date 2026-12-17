@@ -13,7 +13,12 @@ import {empty} from '@/platform-adapters/resources/wire-value-shared'
 const model='Base_Import_solution',scene='36B01771C627B9BF5CD493DC75B996A1'
 /** 模板交互阶段；文件确认与方案发布分开，retained明确表示已保留而未发布。 */
 type ExcelTemplatePhase='selected'|'upload'|'publication'|'complete'|'retained'
-type Intent={id:string;file:File|undefined;name:string;phase:ExcelTemplatePhase;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
+const bindingFields=['coding','dataSetId','transform_enabled'] as const
+type SchemeBinding=Readonly<{coding:unknown;dataSetId:unknown;transform_enabled:unknown}>
+function schemeBinding(row:DataRow):SchemeBinding{
+ return {coding:row['coding'],dataSetId:row['dataSetId'],transform_enabled:row['transform_enabled']}
+}
+type Intent={id:string;binding:SchemeBinding;file:File|undefined;name:string;phase:ExcelTemplatePhase;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
 type State={ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
 const states=new WeakMap<DataSet,State>()
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.mutating&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()}
@@ -22,7 +27,16 @@ function original(state:State,intent:Intent):void{state.guard();if(state.intent!
 function targetRow(state:State,intent:Intent):DataRow{
  original(state,intent)
  const view=state.target,row=view.rows[0]
- if(view.loadingError||view.queryContext['importConfigId']!==intent.id||view.rows.length!==1||view.total!==1||!row||view.getPkKey(row)!==intent.id||view.fieldAccess(row,'templatePath').read!=='visible')throw Error('模板原方案尚未独立回读')
+ if(view.loadingError||view.queryContext['importConfigId']!==intent.id||!view.isCompleteResult(1)||!row||view.getPkKey(row)!==intent.id||[...bindingFields,'templatePath'].some(field=>view.fieldAccess(row,field).read!=='visible'))throw Error('模板原方案尚未独立回读')
+ // 目录未投影转换开关，新增草稿还未领码。这两项从上传前的独立查询起固定。
+ const selected=intent.phase==='selected'
+ for(const field of bindingFields){
+  if(selected&&(field==='transform_enabled'||intent.wasAdded&&field==='coding'))continue
+  const expected=intent.binding[field]
+  if(!Object.is(row[field],expected)&&!(selected&&intent.wasAdded&&field==='dataSetId'&&empty(row[field])&&empty(expected))){
+   throw Error('模板原方案绑定已变化，请核实编码、目标数据空间和转换设置')
+  }
+ }
  return row
 }
 async function readTarget(state:State,intent:Intent):Promise<DataRow>{
@@ -68,7 +82,10 @@ export function bindExcelTemplate(command:DataView,input:Readonly<{http:HttpClie
 export function selectExcelTemplate(ds:DataSet,id:string,file:File):void{
  const state=stateFor(ds),current=state.intent,row=state.list.rows.find(item=>state.list.getPkKey(item)===id)
  if(state.busy||current&&current.phase!=='selected'&&current.phase!=='complete'&&current.phase!=='retained'||!row||state.list.fieldAccess(row,'templatePath').read!=='visible'||!(/\.xlsx?$/i.test(file.name)))throw Error('请先处理原模板或选择xls/xlsx文件')
- state.intent={id,file,name:file.name,phase:'selected',commandId:undefined,oldPath:row['templatePath'],wasAdded:state.list.dirtyTracking.isPendingCreate(id),retainedPath:undefined,ready:undefined,pathConfirmed:false}
+ const wasAdded=state.list.dirtyTracking.isPendingCreate(id)
+ if(state.list.fieldAccess(row,'dataSetId').read!=='visible'||!wasAdded&&state.list.fieldAccess(row,'coding').read!=='visible')throw Error('模板原方案绑定不可读')
+ const binding=schemeBinding(state.list.getEditingRow(id)??row)
+ state.intent={id,file,binding,name:file.name,phase:'selected',commandId:undefined,oldPath:row['templatePath'],wasAdded,retainedPath:undefined,ready:undefined,pathConfirmed:false}
 }
 /** 仅取消未派发选择；已派发文件与未知结果不能按本地输入丢弃。 */
 export function cancelExcelTemplate(ds:DataSet):void{
@@ -112,7 +129,8 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
    if(!Object.is(row['templatePath'],intent.oldPath)&&!(intent.wasAdded&&empty(row['templatePath'])&&empty(intent.oldPath)))throw Error('选择后的原方案模板路径已变化')
    // 新增草稿的缺省值须在独立核对通过后固定为正式存储值；发布阶段仍严格比较该基线。
    intent.oldPath=row['templatePath']
-   intent.ready=state.target.captureReadRow(row,['templatePath'])
+   intent.binding=schemeBinding(row)
+   intent.ready=state.target.captureReadRow(row,[...bindingFields,'templatePath'])
    await state.command.refresh();original(state,intent)
    state.permit=true
    let command

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+第 926 批（03-07-01-01，模板与方案绑定）。[选择模板](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts#L87)记录目标空间和既有方案编码。新增方案的正式编码、目录未查询的转换开关从[上传前独立查询](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts#L132)固定。按[完整且可读的原方案](../../src/platform-adapters/resources/semi-structured/excel-import/catalog/template.ts#L27)复核上传、路径写回和独立重读。[目标或转换改变](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L102)时不沿用旧确认，已写路径保留原结果，恢复后不重写。另核[草稿选定目标后保存](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L147)及[读取字节期间换规则](../../tests/runtime/page/structured-config/catalog/excel-template.test.ts#L160)。仍须核同路径模板字节替换、映射及源字段版本，正式批次另验。
+
 更换模板或文件后尝试复用旧规则，核不可执行项。用一笔部分成功和一笔未知验证逐项接续。
 
 ## 异常与恢复

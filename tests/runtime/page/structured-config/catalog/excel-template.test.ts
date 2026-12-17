@@ -98,3 +98,75 @@ describe('Excel template through the original scheme DataView',()=>{
  it('can cancel a native command after a local File read failure before dispatch',async()=>{const f=await fixture(),file=new File([bytes],'bad-local.xlsx');Object.defineProperty(file,'arrayBuffer',{value:async()=>{throw Error('local File unavailable')}});selectExcelTemplate(f.ds,'S1',file);await expect(saveExcelTemplate(f.ds)).rejects.toThrow();expect(readExcelTemplate(f.ds)?.unconfirmed).toBe(false);cancelExcelTemplate(f.ds);expect(readExcelTemplate(f.ds)).toBeUndefined();expect(f.http.files).toEqual([]);f.choose()})
  it('publishes a template chosen during Added when its independently read original path is SQL null',async()=>{const f=await fixture();f.http.normalizeAddedPath=true;const id=await startExcelSchemeCreation(f.ds);f.list.updateEditingValue(id,'solutionName','新增模板方案');selectExcelTemplate(f.ds,id,new File([bytes],'new.xlsx'));await saveExcelSchemeCreation(f.ds);expect(f.target.rows[0]?.['templatePath']).toBeNull();await saveExcelTemplate(f.ds);expect(f.http.files.filter(r=>r.url==='/api/File/UploadFile')).toHaveLength(1);expect(f.http.saves.at(-1)).toMatchObject({added:[],changed:[{rowid:id,templatePath:'/tenant/xlsxtemp/renamed.xlsx'}]});expect(Object.keys(f.http.saves.at(-1)!.changed[0]!).sort()).toEqual(['rowid','templatePath']);await f.target.refresh();expect(f.target.rows[0]?.['templatePath']).toBe('/tenant/xlsxtemp/renamed.xlsx');expect(readExcelTemplate(f.ds)?.phase).toBe('complete')})
 })
+
+describe('Excel template scheme binding',()=>{
+ it.each(['dataSetId','coding'])('refuses a changed %s after selection before file dispatch',async field=>{
+  const f=await fixture()
+  f.choose()
+  f.http.records['Base_Import_solution']![0]![field]='replacement'
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('模板原方案绑定已变化')
+  expect(f.http.files).toEqual([])
+  expect(f.http.saves).toEqual([])
+  expect(readExcelTemplate(f.ds)?.phase).toBe('selected')
+ })
+ it.each(['dataSetId','coding','transform_enabled'])('holds the original upload when %s changes before path publication',async field=>{
+  const f=await fixture(),row=f.http.records['Base_Import_solution']![0]!
+  row['transform_enabled']=0
+  const original=row[field]
+  f.choose()
+  f.http.rejectNextSave=true
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow()
+  row[field]=field==='transform_enabled'?1:'replacement'
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('模板原方案绑定已变化')
+  expect(readExcelTemplate(f.ds)?.phase).toBe('publication')
+  expect(f.http.saves).toHaveLength(0)
+  row[field]=original
+  await saveExcelTemplate(f.ds)
+  expect(readExcelTemplate(f.ds)?.phase).toBe('complete')
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.files.filter(item=>item.url==='/api/File/UploadFile')).toHaveLength(1)
+ })
+ it('keeps a confirmed path pending on a changed transformation until the original scheme returns',async()=>{
+  const f=await fixture()
+  f.choose()
+  f.http.beforeDefinitionRead=async table=>{
+   if(table==='Base_Import_solution'&&f.http.saves.length)f.http.records[table]![0]!['transform_enabled']=1
+  }
+  await expect(saveExcelTemplate(f.ds)).rejects.toThrow('模板路径已确认，但原方案回读失败')
+  expect(readExcelTemplate(f.ds)?.phase).toBe('publication')
+  await expect(retainExcelTemplate(f.ds)).rejects.toThrow('模板原方案绑定已变化')
+  delete f.http.beforeDefinitionRead
+  delete f.http.records['Base_Import_solution']![0]!['transform_enabled']
+  await saveExcelTemplate(f.ds)
+  expect(readExcelTemplate(f.ds)?.phase).toBe('complete')
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.files.filter(item=>item.url==='/api/File/UploadFile')).toHaveLength(1)
+ })
+})
+
+it('binds the template to the edited target once that draft is independently saved',async()=>{
+ const f=await fixture()
+ f.http.records['Base_DataSet']=[{rowid:'chosen-space',Name:'目标空间'}]
+ await f.ds.getView('Base_DataSet')!.refresh()
+ f.list.updateEditingValue('S1','dataSetId','chosen-space')
+ f.choose()
+ expect((await f.ds.saveRecord(f.list,'S1')).savedCount).toBe(1)
+ await saveExcelTemplate(f.ds)
+ expect(readExcelTemplate(f.ds)?.phase).toBe('complete')
+ expect(f.target.rows[0]?.['dataSetId']).toBe('chosen-space')
+ expect(f.http.files.filter(item=>item.url==='/api/File/UploadFile')).toHaveLength(1)
+})
+
+it('blocks file dispatch if the original transformation changes during byte capture',async()=>{
+ const f=await fixture(),file=new File([bytes],'original.xlsx')
+ Object.defineProperty(file,'arrayBuffer',{value:async()=>{
+  f.target.rows[0]!['transform_enabled']=1
+  return bytes.slice().buffer
+ }})
+ selectExcelTemplate(f.ds,'S1',file)
+ await expect(saveExcelTemplate(f.ds)).rejects.toThrow()
+ expect(f.http.files).toEqual([])
+ expect(f.http.saves).toEqual([])
+ expect(readExcelTemplate(f.ds)?.unconfirmed).toBe(false)
+ cancelExcelTemplate(f.ds)
+})

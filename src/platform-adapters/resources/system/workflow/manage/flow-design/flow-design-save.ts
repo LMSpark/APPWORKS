@@ -10,12 +10,13 @@ import {captureFlowDesignModel} from '../flow-design-file-context'
 import {buildFlowDesignGraphLayout,serializeFlowDesignGraphJson,type FlowDesignLayoutOverride} from '../flow-design-graph-projection'
 import {FLOW_DESIGN_DOCUMENT_TABLE} from './flow-design-document-resource'
 import {captureFlowDesignNodeAuthSelection} from './flow-design-node-auth'
+import {captureDesignRecords,acceptDesignReceipts,takeDesignReadback} from './flow-design-record-readback'
 
 export type SaveFlowDesignCommand=Readonly<{
  runtime:PageRuntime
  flowModelId:string
  assertCurrent?:()=>void
- retainReadback?:(verify:()=>void)=>void
+ retainReadback?:(verify:(assertCurrent:()=>void)=>Promise<void>)=>void
 }>
 
 /** 保留原次文件键和已确认文本，重读失败不得用新内容覆盖比对依据。 */
@@ -151,6 +152,7 @@ export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promis
    const receiptViews = originalViews.filter(({target}) => target.state === 'unknown').map(({view}) => view)
    if (!batchId || !receiptViews.length) throw Error('流程设计缺少原保存批次')
    const verified = await dataSet.verifySaveJournalAndRead({batchId, receiptViews, readbackViews: []})
+   acceptDesignReceipts(dataSet,batchId,verified.confirmedViewResults ?? [])
    command.assertCurrent?.()
    if (verified.settlement === 'unknown') throw verified.verificationError ?? Error('流程设计原提交仍待核验')
    if (verified.settlement === 'pending') {
@@ -183,7 +185,16 @@ export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promis
    const prepared = dataSet.prepareSaveJournalPhases(phases)
    batchId = prepared.batchId
    if (!batchId) throw Error('流程设计缺少原保存批次')
-   const result = await dataSet.saveChangesInPhases(phases)
+   captureDesignRecords(dataSet,batchId)
+   // 文件阶段可能抛错。数据库回执在其阶段结算时即交接，不能等全部阶段返回。
+   const id = batchId
+   const release = dataSet.setSaveCompletionHandler(
+    result => acceptDesignReceipts(dataSet,id,result.data?.viewResults ?? []),
+    result => { acceptDesignReceipts(dataSet,id,result.viewResults); return undefined },
+   )
+   let result
+   try { result = await dataSet.saveChangesInPhases(phases) }
+   finally { release() }
    command.assertCurrent?.()
    if (!result.success) {
     const last = result.results.at(-1)
@@ -197,9 +208,16 @@ export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promis
   }
   const complete = !views.some(dirty)
   const document = views[0]
-  if (complete && document && settled.views.some(item => item.owner === 'file' &&
-   item.tableName === document.tableName && item.viewId === document.viewId)) {
-   command.retainReadback?.(captureDocumentReadback(document,command))
+  if (complete && batchId) {
+   const verifyRecords = takeDesignReadback(dataSet,batchId)
+   const verifyFile = document && settled.views.some(item => item.owner === 'file' &&
+    item.tableName === document.tableName && item.viewId === document.viewId)
+    ? captureDocumentReadback(document,command) : undefined
+   command.retainReadback?.(async assertCurrent => {
+    await verifyRecords(assertCurrent)
+    assertCurrent()
+    verifyFile?.()
+   })
   }
   return {complete}
  } catch (cause) {

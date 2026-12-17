@@ -1,8 +1,50 @@
-import {describe,expect,it} from 'vitest'
+import {describe,expect,it,vi} from 'vitest'
 import {fixture,storage} from './flow-design-data.fixture'
 import {saveFlowDesignInfo,addFlowDesignNode,addFlowDesignEdge,removeFlowDesignGraphSelection,stageFlowDesignGraph,cancelFlowDesignChanges,prepareFlowDesignViews,WorkflowFlowModelManager} from '@/platform-adapters/resources/system/workflow/manage'
 
 describe('flow design saves through its original data workspace',()=>{
+ it.each(['update','delete','hidden','owner'])('verifies original form fields and deletion without replay (%s)',async issue=>{
+  const {runtime,forms,http}=await fixture()
+  const original={...http.records['WFM_WORKFORM']![0]!}
+  if(issue==='delete')await forms.removeRow('WF1')
+  else forms.updateEditingValue('WF1','FormName','Confirmed')
+  const retainReadback=vi.fn()
+  await saveFlowDesignInfo({runtime,flowModelId:'FM-1',retainReadback})
+  const verify=retainReadback.mock.calls[0]![0]
+  const saved=structuredClone(http.records['WFM_WORKFORM']!)
+  if(issue==='delete')http.records['WFM_WORKFORM']!.push(original)
+  if(issue==='update')http.records['WFM_WORKFORM']![0]!['FormName']='Replaced'
+  if(issue==='hidden')http.hiddenFields['WFM_WORKFORM']=['FormName']
+  if(issue==='owner')http.records['WFM_WORKFORM']![0]!['FlowID']='FM-2'
+  await expect(verify(()=>undefined)).rejects.toThrow()
+  http.records['WFM_WORKFORM']=saved
+  delete http.hiddenFields['WFM_WORKFORM']
+  await expect(verify(()=>undefined)).resolves.toBeUndefined()
+  expect(http.reads.at(-1)?.data).toMatchObject({Table:[{Filter:{Field:'rowid',Operator:'in',ValueFun:{Value:['WF1']}}}]})
+  expect(http.saves).toHaveLength(1)
+  expect(storage.writes).toBe(0)
+ })
+
+ it('uses the assigned form identity even when a different record takes the submitted key',async()=>{
+  const {runtime,ds,forms,http}=await fixture()
+  await forms.addRowWithIdentity({field:'rowid',value:'TEMP'},{FlowID:'FM-1',FORMID:'FORM2',FormName:'New'})
+  const register=ds.setSaveCompletionHandler.bind(ds)
+  vi.spyOn(ds,'setSaveCompletionHandler').mockImplementationOnce((handler,recovered)=>{
+   return register(async (result,options)=>{
+    const receipt=result.data!.viewResults[0]!
+    receipt.createdIdentities=[{submittedId:'TEMP',savedId:'OFFICIAL'}]
+    http.records['WFM_WORKFORM']!.push({...http.records['WFM_WORKFORM']![1]!,rowid:'OFFICIAL'})
+    await handler!(result,options)
+    receipt.createdIdentities=[]
+   },recovered)
+  })
+  const retainReadback=vi.fn()
+  await saveFlowDesignInfo({runtime,flowModelId:'FM-1',retainReadback})
+  await retainReadback.mock.calls[0]![0](()=>undefined)
+  expect(http.reads.at(-1)?.data).toMatchObject({Table:[{Filter:{Field:'rowid',ValueFun:{Value:['OFFICIAL']}}}]})
+  expect(http.saves).toHaveLength(1)
+ })
+
  it('saves a deletion from the original flow without retaining a dangling file node',async()=>{
   const {runtime,http}=await fixture(true)
   const command={runtime,flowModelId:'FM-1'}

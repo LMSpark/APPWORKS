@@ -334,7 +334,7 @@ it('runs the approval design tool in the original directory and keeps each save 
 })
 
 
-it.each(['query', 'changed', 'missing', 'corrupt'])('keeps the saved workroom open when the design reread fails (%s)', async issue => {
+it.each(['query', 'changed', 'missing', 'corrupt', 'node value', 'node key'])('keeps the saved workroom open when the design reread fails (%s)', async issue => {
   const catalog = catalogFixture(), design = buildFlowDesignScenario()
   const load = vi.mocked(loadLowcodeRuntimeScenario)
   load.mockImplementation(async args => args.scenarioId === catalogId ? catalog.ds : design.ds)
@@ -355,16 +355,20 @@ it.each(['query', 'changed', 'missing', 'corrupt'])('keeps the saved workroom op
     await vi.waitFor(() => expect(button('保存设计')!.attributes('disabled')).toBeUndefined())
     const directoryReads = catalog.http.reads.length
     let savedText = ''
+    const mismatch = issue.startsWith('node') ? '设计记录回读不一致' : '设计文件回读不一致'
     design.http.beforeDefinitionRead = async table => {
-      if (table !== 'WFM_FLOW_NODE' || !storage.writes) return
+      if (table !== 'WFM_FLOW_NODE' || !storage.writes || savedText) return
       savedText = storage.text
       if (issue === 'query') throw Error('设计节点回读失败')
       if (issue === 'changed') storage.text += ' '
       if (issue === 'missing') storage.exists = false
       if (issue === 'corrupt') storage.text = '{'
+      const created = design.http.records['WFM_FLOW_NODE']![1]!
+      if (issue === 'node value') created['TITLE'] = 'Later'
+      if (issue === 'node key') created['rowid'] = 'OTHER'
     }
     await button('保存设计')!.trigger('click')
-    await vi.waitFor(() => expect(body.text()).toContain(issue === 'query' ? '设计节点回读失败' : '设计文件回读不一致'))
+    await vi.waitFor(() => expect(body.text()).toContain(issue === 'query' ? '设计节点回读失败' : mismatch))
     expect(storage.writes).toBe(1)
     expect(design.http.saves).toContainEqual(expect.objectContaining({table: 'WFM_FLOW_NODE'}))
     expect(catalog.http.reads).toHaveLength(directoryReads)
@@ -380,13 +384,17 @@ it.each(['query', 'changed', 'missing', 'corrupt'])('keeps the saved workroom op
       await button('重试设计回读')!.trigger('click')
       await vi.waitFor(() => {
         expect(design.http.reads.length).toBeGreaterThan(previousReads)
-        expect(body.text()).toContain('设计文件回读不一致')
+        expect(body.text()).toContain(mismatch)
         expect(button('重试设计回读')!.attributes('disabled')).toBeUndefined()
       })
       expect(catalog.http.reads).toHaveLength(directoryReads)
       expect(dialog.props('closeDisabled')).toBe(true)
     }
     storage.text = savedText
+    if (issue.startsWith('node')) {
+      const node = JSON.parse(savedText).nodes[1]
+      Object.assign(design.http.records['WFM_FLOW_NODE']![1]!, {rowid:node.id,TITLE:node.properties.title})
+    }
     storage.exists = true
     catalog.http.beforeDefinitionRead = async () => {throw Error('目录暂不可用')}
     await button('重试设计回读')!.trigger('click')

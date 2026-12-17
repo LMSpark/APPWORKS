@@ -12,6 +12,7 @@ import {readStructuredConfigScope} from '../catalog'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {LogicViewSourceViews} from './source-views'
 import {LogicViewOutputEdit} from './output/publication-edit'
+import {checkInterfaceInputs,logicViewParameterReferences,readParameterBindings} from './output/publication-inputs'
 import {compileLogicViewOutputFields} from './output/publication-plan'
 
 export class LowcodeLogicView {
@@ -73,15 +74,27 @@ export class LowcodeLogicView {
   const signature=(current:typeof source)=>JSON.stringify([current.source.id,current.model.Type,current.model.DbId,
    current.model.DbName,current.model.MetaName,current.memberKeys?.map(key=>JSON.stringify(key)).sort(),
    current.fields.map(field=>JSON.stringify([field.type,field.Name,field.FieldType,field.IsPKey])).sort()])
+  const viewId=page.call.scenarioInputs?.[this.parameterScenarioId]?.['viewId']
+  if(typeof viewId!=='string'||!viewId)throw Error('输出发布缺少正式目标')
   const original=signature(source)
+  checkInterfaceInputs(node,source)
+  const names=logicViewParameterReferences(design)
+  const readBindings=async()=>{
+   if(!names.size)return
+   const template=dataSet.getView(this.parameterModelName,this.parameterViewId)
+   if(!template)throw Error('视图参数未装配')
+   const bindings=await readParameterBindings(template,viewId,names)
+   input.assertCurrent()
+   return bindings
+  }
+  const bindings=await readBindings()
   const verifySource=async()=>{
    input.assertCurrent()
    const latest=await reader.prepareStored(target)
    input.assertCurrent()
    if(signature(latest)!==original)throw Error('逻辑视图正式来源已变化，请重新核对字段与参数')
+   if(await readBindings()!==bindings)throw Error('视图参数已被替换，请重新核对引用')
   }
-  const viewId=page.call.scenarioInputs?.[this.parameterScenarioId]?.['viewId']
-  if(typeof viewId!=='string'||!viewId)throw Error('输出发布缺少正式目标')
   return new LogicViewOutputEdit({dataSet,viewId,fields:compileLogicViewOutputFields({design,source}),verifySource,assertCurrent:input.assertCurrent})
  }
  private static async ensureMetadataView(page:PageRuntime,spec:Readonly<{modelName:string;viewId:string;primaryKey:string;targetField:string}>):Promise<DataSet>{

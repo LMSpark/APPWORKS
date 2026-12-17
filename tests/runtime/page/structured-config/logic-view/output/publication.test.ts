@@ -465,3 +465,64 @@ describe('logic view two-source publication through original DataSets',()=>{
   expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
  })
 })
+
+describe('logic view publication input contracts',()=>{
+ function interfaceNode(){
+  http.records['Base_DataServiceInterface']=[{rowid:'IF',Name:'Orders',Desc:'接口',ProviderID:'PROVIDER'}]
+  http.records['Base_TblField']![0]!['tblid']='IF'
+  http.records['_Base_ParamList']!.push({parid:'SRC',pid:'IF',parname:'query',pardesc:'来源'})
+  return {...design('new')[0]!,Type:'接口',DbId:'PROVIDER',DbName:''}
+ }
+ it.each([{inputParams:[]},{inputParams:[{Name:'old'}]},{inputParams:[{Name:'query'},{Name:'query'}]},{inputParams:[{Name:'query',IsOutput:1}]}])(
+  'rejects a stale interface input plan before either write %j',async({inputParams})=>{
+   const {command}=await workspace([{...interfaceNode(),inputParams}])
+   await expect(command.save()).rejects.toThrow('接口入参')
+   expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+   expect(http.saves).toHaveLength(0)
+  })
+ it.each(['query','P1','draft','missing'])('does not resolve view reference %s from node input, row key or draft',async ParamName=>{
+  const inputParams=[{Name:'query',ValueFun:{Type:'GetInputParam',ParamName}}]
+  const {page,command}=await workspace([{...interfaceNode(),inputParams}])
+  const metadata=await LowcodeLogicView.ensureParameters(page)
+  const params=metadata.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+  params.updateEditingValue('P1','parname','draft')
+  await expect(command.save()).rejects.toThrow('视图参数')
+  expect(params.getEditingRow('P1')?.['parname']).toBe('draft')
+  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  expect(http.saves).toHaveLength(0)
+ })
+ it.each(['replace','rename','duplicate','delete'])('rechecks referenced parameters after file save: %s',async change=>{
+  const Filter={Type:'and',Filters:[{Field:'id',ValueFun:{Type:'GetInputParam',ParamName:'arg'}}]}
+  const {command}=await workspace([{...design('new')[0],Filter}])
+  http.onFile=()=>{
+   const rows=http.records['_Base_ParamList']!,row=rows[0]!
+   if(change==='replace')row['parid']='P2'
+   if(change==='rename')row['parname']='other'
+   if(change==='duplicate')rows.push({...row,parid:'P2'})
+   if(change==='delete')rows.splice(0)
+  }
+  await expect(command.save()).rejects.toThrow('视图参数')
+  expect(command.fileConfirmed).toBe(true)
+  expect(command.published).toBe(false)
+  expect(http.saves).toHaveLength(0)
+ })
+ it.each([{Type:'GetObjectArray',arrParamName:'gone'}, {Type:'GetInputParam',ParamName:' arg '}, {Type:'GetInputParam'}])(
+  'checks serialized input references %j',async reference=>{
+   const inputParams=[{Name:'query',ValueFun:JSON.stringify(reference)}]
+   const {command}=await workspace([{...interfaceNode(),inputParams}])
+   await expect(command.save()).rejects.toThrow('视图参数')
+   expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+   expect(http.saves).toHaveLength(0)
+  })
+ it('retains formal input mapping and ignores test value changes and constant contents',async()=>{
+  const inputParams=[{Name:'query',ValueFun:JSON.stringify({Type:'GetInputParam',ParamName:'arg'})}]
+  const Filter={Field:'id',ValueFun:{Type:'GetConstValue',Value:{Type:'GetInputParam',ParamName:'literal'}}}
+  const input={...interfaceNode(),inputParams,Filter}
+  const {command}=await workspace([input])
+  http.onFile=()=>{http.records['_Base_ParamList']![0]!['testvalue']='later'}
+  await command.save()
+  expect(command.published).toBe(true)
+  expect(http.logicDesigns['V1']).toEqual([input])
+  expect(http.saves.map(save=>save.table)).toEqual(['Base_TblField'])
+ })
+})

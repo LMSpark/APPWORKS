@@ -15,6 +15,6 @@ export function workflowDesignModels(ownerOutput=true){
 }
 
 /** Direct assembly fixtures use the same declared command factory as the production loader. */
-export function workflowDesignCommandBindings(text:string,http:HttpClientBase){
- return createWorkflowScenarioBindings({config:new ScenarioViewConfig(WORKFLOW_DESIGN,text),http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}}),assertCurrent:()=>undefined})
+export function workflowDesignCommandBindings(text:string,http:HttpClientBase,readScope=()=>({token:'scope',headers:{'X-AppId':'APP','tenant-id':'A'}})){
+ return createWorkflowScenarioBindings({config:new ScenarioViewConfig(WORKFLOW_DESIGN,text),http,readScope,assertCurrent:()=>undefined})
 }

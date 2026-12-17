@@ -16,11 +16,11 @@ class Http extends HttpClientBase{
 }
 const sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
-async function fixture(graph?:()=>Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean}>,prepare=async(_input:Readonly<{mode:'node'|'workflow';nodeId:string}>)=>{}){
+async function fixture(graph?:()=>Readonly<{workflowId:string;nodeIds:readonly string[];requiredNodeIds:readonly string[];conditional:boolean}>,prepare=async(_input:Readonly<{mode:'node'|'workflow';nodeId:string}>)=>{},headers:Record<string,string>={'X-AppId':'APP','tenant-id':'A'}){
  const ds=DataSet.fromJson({scenarioId:'S',tables:{WorkflowExecution:{resourceType:'command',resourceId:'workflow:execution-test',columns:['commandId','mode','nodeId','input','outcome','completeness','result'].map(name=>({name,type:'string',isPrimaryKey:name==='commandId'})),views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}}}});sets.push(ds)
  const http=new Http();let scope='current'
  const guard=()=>{if(scope!=='current')throw Error('stale')}
- const resource=new WorkflowExecutionResource({http,prepare:async input=>{await prepare(input);return{workflowId:'W',...(graph?{graph:graph()}:{}),assertCurrent:guard}},onPrepareInput:()=>undefined,readScope:()=>({token:scope,headers:{'X-AppId':'APP'}}),guard})
+ const resource=new WorkflowExecutionResource({http,prepare:async input=>{await prepare(input);return{workflowId:'W',...(graph?{graph:graph()}:{}),assertCurrent:guard}},onPrepareInput:()=>undefined,readScope:()=>({token:scope,headers}),guard})
  const view=ds.getView('WorkflowExecution')!;bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh()
  const save=()=>ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
  return {ds,http,resource,view,save,invalidate:()=>{scope='other'}}
@@ -187,4 +187,33 @@ describe('native data workflow execution resource',()=>{
   await expect(save()).rejects.toThrow('执行结果身份');expect(view.hasUnconfirmedSave).toBe(true)
   await expect(save()).rejects.toThrow('服务未提供');expect(http.requests).toHaveLength(1)
  })
+})
+
+it.each([
+ {'X-AppId':'APP'},{'tenant-id':'A'},{'X-AppId':'APP','tenant-id':' '},
+ {'X-AppId':'APP','tenant-id':'A','visit-tenant-id':'B'},
+ {'X-AppId':'APP','tenant-id':'A','x-FirstFolder':'B'},
+ {'X-AppId':'APP','tenant-id':'A','x-appid':'OTHER'},
+])('does not dispatch a workflow test with missing or conflicting host headers %o',async headers=>{
+ const f=await fixture(undefined,undefined,{...headers})
+ await f.view.addRow({mode:'workflow',nodeId:'',input:'[]'})
+ await expect(f.save()).rejects.toThrow('运行企业与应用身份')
+ expect(f.http.requests).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+})
+
+it('separates matching workflow and node keys by the running enterprise in the same application',async()=>{
+ const run=async(tenant:string)=>{
+  const headers={'X-AppId':'APP','tenant-id':tenant,'visit-tenant-id':tenant,'x-FirstFolder':tenant}
+  const f=await fixture(undefined,undefined,headers)
+  f.http.response={Code:200,Result:{workflowId:'W',nodeId:'N',status:'SUCCESS',count:1,output:[{owner:tenant}]}}
+  await f.view.addRow({mode:'node',nodeId:'N',input:'{}'})
+  expect((await f.save()).success).toBe(true)
+  expect(f.http.requests).toHaveLength(1)
+  expect(f.http.requests[0]?.headers).toMatchObject(headers)
+  return f.view
+ }
+ const [a,b]=await Promise.all([run('A'),run('B')])
+ expect(JSON.parse(String(a.rows[0]?.['result']))).toMatchObject({output:[{owner:'A'}]})
+ expect(JSON.parse(String(b.rows[0]?.['result']))).toMatchObject({output:[{owner:'B'}]})
 })

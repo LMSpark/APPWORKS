@@ -53,8 +53,8 @@ export function createWorkflowScenarioBindings(input:Input):Pick<LowcodeDataSpac
   const ds=view.dataSet
   if(ds?.scenarioId !== scene||view.tableName!==tableName||view.viewId!=='default'||states.has(view))throw Error('WORKFLOW_EXECUTION_BINDING: 命令实例身份不符或重复绑定')
   const scope=()=>{input.assertCurrent();if(ds.destroyed||view.destroyed||ds.getView(tableName,'default')!==view)throw Error('工作流执行实例已失效')}
-  const state:State={view,dataSet:ds,scope,preparing:false,inputPermit:false,capture:undefined};states.set(view,state)
-  return new WorkflowExecutionResource({http:input.http,readScope:input.readScope,guard:scope,
+  // 打开、重挂和异步准备与命令派发共用原执行域守卫。
+  const binding=new WorkflowExecutionResource({http:input.http,readScope:input.readScope,guard:scope,
    onPrepareInput:row=>{
     const capture=state.capture,id=row['commandId']
     if(!state.inputPermit||!capture||capture.commandId!==undefined||typeof id!=='string'||!id||row['mode']!==capture.mode||row['nodeId']!==capture.nodeId
@@ -77,6 +77,9 @@ export function createWorkflowScenarioBindings(input:Input):Pick<LowcodeDataSpac
     }finally{context.dispose()}
    },
   }).binding(view)
+  const state:State={view,dataSet:ds,scope:binding.guard,preparing:false,inputPermit:false,capture:undefined}
+  states.set(view,state)
+  return binding
  }}}
 }
 /** 显式开始一次新输入：只读准备首轮合同后，向原命令视图新增一行；打开本身不执行服务命令。 */

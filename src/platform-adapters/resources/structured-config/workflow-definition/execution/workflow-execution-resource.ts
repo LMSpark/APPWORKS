@@ -6,6 +6,7 @@
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import {LowcodeApiError} from '@/platform-adapters/api'
+import {fingerprint} from '@/platform-adapters/api/request-input-shared'
 import {WorkflowExecutionApi} from '@/platform-adapters/api/platform/resources/structured-config/workflow/workflow-execution-api'
 
 /** 本次执行从正式定义捕获的可达节点与必经结果；条件分支未核定时不能宣称整流完整。 */
@@ -30,16 +31,19 @@ function rows(value:unknown):value is Array<Record<string,unknown>> {return Arra
 export class WorkflowExecutionResource{
  static readonly resourceId='workflow:execution-test'
  readonly #scope:string
+ readonly #headers:Readonly<Record<string,string>>
  readonly #api:WorkflowExecutionApi
  constructor(private readonly input:WorkflowExecutionResourceInput){
-  this.#scope=input.readScope().token
-  if(!this.#scope.trim())throw Error('工作流执行scope缺失')
+  const scope=input.readScope()
+  this.#scope=fingerprint(scope)
+  this.#headers={...scope.headers}
+  if(!scope.token.trim())throw Error('工作流执行scope缺失')
   if(typeof input.prepare!=='function'||typeof input.onPrepareInput!=='function')throw Error('工作流执行缺少首轮合同捕获或正式定义校验')
   this.#api=new WorkflowExecutionApi(input.http)
   this.guard()
  }
  private guard():void{
-  if(this.input.readScope().token!==this.#scope)throw Error('工作流执行实例或scope已失效')
+  if(fingerprint(this.input.readScope())!==this.#scope)throw Error('工作流执行实例或scope已失效')
   this.input.guard()
  }
  /** 为场景已装配的原命令视图提供绑定，不创建表或视图；未知执行不提供放弃后重发能力。 */
@@ -63,6 +67,13 @@ export class WorkflowExecutionResource{
  }
  private async submit(row:DataRow,guard:()=>void):Promise<DataRow>{
   guard()
+  const entries=Object.entries(this.#headers)
+  const headers=new Map(entries.map(([name,value])=>[name.toLowerCase(),value]))
+  const tenant=headers.get('tenant-id')
+  if(headers.size!==entries.length||!tenant?.trim()||!headers.get('x-appid')?.trim()||
+    ['visit-tenant-id','x-firstfolder'].some(key=>headers.has(key)&&headers.get(key)!==tenant)){
+   throw Error('工作流测试缺少一致的运行企业与应用身份')
+  }
   const commandId=row['commandId']
   if(typeof commandId!=='string'||!commandId.trim())throw Error('工作流执行命令身份缺失')
   const mode=row['mode'],nodeId=row['nodeId'],text=row['input']
@@ -84,7 +95,7 @@ export class WorkflowExecutionResource{
   const attempt=new DataSetCommandAttempt()
   try{
    const result=await this.#api.runTest({
-    mode,workflowId,nodeId:mode==='node'?String(nodeId):'',input:parsed,headers:this.input.readScope().headers,
+    mode,workflowId,nodeId:mode==='node'?String(nodeId):'',input:parsed,headers:this.#headers,
     beforeDispatch:()=>{
      guard();prepared.assertCurrent()
      attempt.dispatch()

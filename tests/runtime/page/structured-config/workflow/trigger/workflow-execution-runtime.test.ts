@@ -181,3 +181,55 @@ it.each(['other-source','extra-column','workflow-column','no-declaration'] as co
  expect(f.http.executions).toHaveLength(1)
  expect(f.http.executions[0]?.data).toEqual(mode==='node'?{workflowId:'W1',nodeId:'N1',inputParams:valid}:{workflowId:'W1',startParams:valid})
 })
+
+it.each(['tenant-id','visit-tenant-id','x-FirstFolder','X-AppId'] as const)('rejects a changed %s with the same token before preparing or dispatching a command',async field=>{
+ const f=await workflowExecutionFixture(pages),{id}=await f.stage()
+ const original=f.headers[field]
+ f.headers[field]='OTHER'
+ expect(()=>readWorkflowExecutionPresentation(f.view,id)).toThrow('scope已失效')
+ await expect(f.save(id)).rejects.toThrow()
+ expect(f.http.executions).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ f.headers[field]=original
+ const remove=f.http.interceptors.request.use({beforeDispatch:request=>{
+  if(request.url.endsWith('runSingleNodeTest'))f.headers[field]='OTHER'
+ }})
+ try{
+  await expect(f.save(id)).rejects.toThrow()
+  expect(f.http.executions).toHaveLength(0)
+  expect(f.view.hasUnconfirmedSave).toBe(false)
+ }finally{remove();f.headers[field]=original}
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.http.executions).toHaveLength(1)
+ expect(f.http.executions[0]?.headers).toMatchObject(f.headers)
+})
+
+it.each(['node','workflow'] as const)('keeps a late %s receipt on the original command when the running enterprise changes',async mode=>{
+ const f=await workflowExecutionFixture(pages),{id}=await f.stage(mode)
+ let release:()=>void=()=>undefined
+ f.http.hold=new Promise<void>(resolve=>{release=resolve})
+ const saving=f.save(id).catch(cause=>cause)
+ try{
+  await vi.waitFor(()=>expect(f.http.executions).toHaveLength(1))
+  Object.assign(f.headers,{'tenant-id':'B','visit-tenant-id':'B','x-FirstFolder':'B'})
+ }finally{release()}
+ expect(await saving).toBeInstanceOf(Error)
+ expect(f.http.executions[0]?.headers).toMatchObject({'X-AppId':'APP','tenant-id':'A'})
+ expect(f.view.hasUnconfirmedSaveFor([id])).toBe(true)
+ expect(f.view.rows[0]?.['outcome']).not.toBe('success')
+ Object.assign(f.headers,{'tenant-id':'A','visit-tenant-id':'A','x-FirstFolder':'A'})
+ await expect(f.save(id)).rejects.toThrow('服务未提供')
+ expect(f.http.executions).toHaveLength(1)
+})
+
+it('stops when the enterprise changes during asynchronous node preparation',async()=>{
+ const f=await workflowExecutionFixture(pages),{id}=await f.stage()
+ const original=WorkflowExecutionContext.prototype.validateNode
+ vi.spyOn(WorkflowExecutionContext.prototype,'validateNode').mockImplementationOnce(async function(this:WorkflowExecutionContext,...args){
+  await original.apply(this,args)
+  Object.assign(f.headers,{'tenant-id':'B','visit-tenant-id':'B','x-FirstFolder':'B'})
+ })
+ await expect(f.save(id)).rejects.toThrow('scope已失效')
+ expect(f.http.executions).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+})

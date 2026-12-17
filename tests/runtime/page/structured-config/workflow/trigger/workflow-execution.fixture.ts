@@ -23,6 +23,8 @@ export class ExecutionHttp extends ApiBackend{
 }
 export async function workflowExecutionFixture(pages:PageRuntime[],operation:'add'|'edit'|'delete'='add',filtered=false){
  const http=new ExecutionHttp()
+ const headers={'X-AppId':'APP','tenant-id':'A','visit-tenant-id':'A','x-FirstFolder':'A'}
+ const readScope=()=>({token:'scope',headers})
  const constant=(Value:unknown)=>JSON.stringify({Type:'GetConstValue',Value})
  http.records={
   Base_WorkflowDefinition:[{rowid:'W1',name:'Captured workflow'}],Base_DataSet:[{rowid:'W1',Type:'workflow',inputParams:'[]'}],
@@ -37,13 +39,13 @@ export async function workflowExecutionFixture(pages:PageRuntime[],operation:'ad
   View_TblList:[{rowid:'TABLE',dbid:'DB',DbName:'TestDB',tblname:'Disposable',tbldesc:''},{rowid:'OTHER_TABLE',dbid:'DB',DbName:'TestDB',tblname:'OtherTarget',tbldesc:''}],
   Base_TblField:['TABLE','OTHER_TABLE'].flatMap(tblid=>[{rowid:`${tblid}_PK`,tblid,enname:'rowid',DataType:'varchar',cnname:'ID',IsPKey:1},{rowid:`${tblid}_NAME`,tblid,enname:'name',DataType:'varchar',cnname:'Name',IsPKey:0}]),
  }
- const config=new ScenarioViewConfig(WORKFLOW_DESIGN,workflowDesignText),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
- const ds=new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space:{dataSpaceId:WORKFLOW_DESIGN,name:'Workflow'},models:workflowDesignModels(),relations:[],...workflowDesignCommandBindings(workflowDesignText,http),
+ const config=new ScenarioViewConfig(WORKFLOW_DESIGN,workflowDesignText),runtime=new DataSpaceRuntimeApi({http,readScope})
+ const ds=new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space:{dataSpaceId:WORKFLOW_DESIGN,name:'Workflow'},models:workflowDesignModels(),relations:[],...workflowDesignCommandBindings(workflowDesignText,http,readScope),
   fileExecutors:{WorkflowLayout:createWorkflowLayoutExecutor({api:{removeFile:async()=>{throw Error('unexpected delete')},readTextFile:async()=>{throw new LowcodeApiError(404,'missing')}},fileUpload:{uploadWorkingText:async()=>{throw Error('unexpected upload')}},assertCurrent:()=>undefined})}}).dataSet
  const page=new PageRuntime({pageId:'execution-proof',scenarioIds:[WORKFLOW_DESIGN],scenarioInputs:{[WORKFLOW_DESIGN]:{workflowId:'W1'}},loadScenario:async()=>ds});pages.push(page);await page.load()
  await Promise.all(['Base_WorkflowDefinition','Base_WorkflowNodeDefinition','Base_WorkflowConnectors','Base_DataSet'].map(name=>ds.getView(name)!.refresh()))
  const view=ds.getView('WorkflowExecution')!
  const stage=async(mode:'node'|'workflow'='node')=>{const presentation=await prepareWorkflowExecutionInput(view,{workflowId:'W1',mode,...mode==='node'?{nodeId:'N1'}:{}});return{presentation,id:String(view.getPkKey(view.currentRow!))}}
  const save=(id:string)=>ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId,ids:[id]}]})
- return{http,ds,page,view,stage,save}
+ return{http,ds,page,view,stage,save,headers}
 }

@@ -12,9 +12,9 @@ AI用途：恢复原小程序管理直链的账号查询及关联读取，授权
     <template v-if="ready">
       <RendererButton label="查看候选" @click="candidateOpen = true" />
       <RendererTable :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions" :auto-columns="false" />
-      <RendererDialog v-if="selected !== null" :key="selected" :model-value="true" :append-to-body="true"
-        title="小程序账号关联" width="min(1100px, 94vw)" @update:model-value="closeRelations">
-        <MyMiniappRelations :account-key="selected" />
+      <RendererDialog v-if="selected !== null" :key="selected.epoch" :model-value="true" :append-to-body="true"
+        title="小程序账号关联" width="min(1100px, 94vw)" @update:model-value="selected.close">
+        <MyMiniappRelations :account-key="selected.key" />
       </RendererDialog>
       <RendererDialog v-if="candidateOpen" :model-value="true" :append-to-body="true"
         title="小程序候选" width="min(1000px, 94vw)" @update:model-value="candidateOpen = $event">
@@ -25,8 +25,8 @@ AI用途：恢复原小程序管理直链的账号查询及关联读取，授权
 </template>
 
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
-import {type DataRow, type SparkNode} from '@spark-appworks/spark-data'
+import {computed, ref, shallowRef, watch} from 'vue'
+import {type DataRow, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {RendererButton, RendererDialog, RendererSection, RendererTable, type RFilterProps, type RToolbarProps} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import MyMiniappRelations from './my-miniapp-relations.vue'
@@ -37,7 +37,16 @@ const {viewKey,session,ready,loading,error,loadCurrentRoute} = useFeaturePageRun
   scenarioId,navigationId:scenarioId,modelName:'base_enterprise_channel_account',viewId:'accounts',
   workingPlanRoute:'/features/integration/mp-open/ui/my-miniapp-page',componentType:'my-miniapp-catalog',title:'我的小程序',
 })
-const selected = ref<string|number|null>(null)
+/** 每次开窗绑定目录原查询行，重查同键也须重新打开。 */
+type AccountSelection = Readonly<{
+  key: string|number
+  epoch: number
+  view: DataView
+  assertRead(): void
+  close(open:boolean): void
+}>
+let epoch=0
+const selected = shallowRef<AccountSelection|null>(null)
 const selectionError = ref('')
 const candidateOpen = ref(false)
 const columns: SparkNode[] = [
@@ -68,13 +77,30 @@ function openRelations(row: DataRow): void {
       throw Error('当前账号缺少可读的正式记录键')
     }
     if (typeof key!=='number' && typeof key!=='string') throw Error('当前账号记录键不可用')
-    view.captureReadRow(row,['id','account_type'])()
+    const assertRead=view.captureReadRow(row,['id','account_type'])
+    assertRead()
     if (row['account_type']!=='MINIAPP') throw Error('请选择小程序账号查看安装和部署记录')
-    selected.value=key
+    const own=++epoch
+    selected.value={key,epoch:own,view,assertRead,close(open){
+      if(!open && selected.value?.epoch===own)selected.value=null
+    }}
   } catch (cause) {
     selectionError.value=cause instanceof Error ? cause.message : '无法打开当前账号关联'
   }
 }
-function closeRelations(open:boolean):void {if(!open) selected.value=null}
+watch(selected,(source,_,onCleanup)=>{
+  if(!source)return
+  const verify=()=>{
+    if(selected.value!==source)return
+    try{source.assertRead()}
+    catch{
+      selected.value=null
+      selectionError.value='账号目录已变化，请重新选择小程序账号'
+    }
+  }
+  const events=['requestStateChanged','rowsChanged','configChanged','cleared'] as const
+  for(const event of events)source.view.events.on(event,verify)
+  onCleanup(()=>{for(const event of events)source.view.events.off(event,verify)})
+},{flush:'sync'})
 watch(ready,value=>{if(!value){selected.value=null;candidateOpen.value=false;selectionError.value=''}})
 </script>

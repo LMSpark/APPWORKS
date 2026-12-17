@@ -87,7 +87,7 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
     accountDirectory = accounts
     bindDataSetReadonlyCommandQuery(accounts,{
       resource:{resourceType:'service-query',resourceId:tableName}, guard:()=>{},
-      loadPage:async()=>({rows:[{id:'ACCOUNT',account_type:'MINIAPP'}],total:1}),
+      loadPage:async()=>({rows:[{id:accounts.page===2?'ACCOUNT-B':'ACCOUNT',account_type:'MINIAPP'}],total:accounts.pageSize+1}),
     })
     loadScenario.mockResolvedValueOnce(directory)
   }
@@ -118,10 +118,80 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
       throw error
     }
   }
-  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny}
+  return {wrapper, router, loadScenario, fast, slow, readFast, readSlow, settle, deny, accountDirectory, tables}
 }
 
 describe('independent mp-open initial reads', () => {
+  it('翻页打开第二账号后，原部署回包不改变新账号的三项范围和结果',async()=>{
+    const f=await openFeature('relations',true)
+    const second=DataSet.fromJson({scenarioId:cases.relations.scenarioId,tables:f.tables})
+    try{
+      await vi.waitFor(()=>expect(f.readSlow).toHaveBeenCalledOnce())
+      const directory=f.accountDirectory!
+      directory.page=2
+      await directory.refresh()
+      await flushPromises()
+      expect(directory.rows[0]?.['id']).toBe('ACCOUNT-B')
+      const views=cases.relations.members.map(([tableName,viewId])=>{
+        const view=second.getView(tableName,viewId)!
+        bindDataSetReadonlyCommandQuery(view,{
+          resource:{resourceType:'service-query',resourceId:tableName},guard:()=>{},
+          loadRows:async()=>[{id:viewId,channel_account_id:'ACCOUNT-B',usage_code:'RUNTIME',status:'ACTIVE'}],
+        })
+        return view
+      })
+      f.loadScenario.mockResolvedValueOnce(second)
+      const node=f.wrapper.getComponent(RendererTable).props('actions')?.children?.[0]
+      const action=typeof node==='object'?node.props?.['onClick']:undefined
+      if(typeof action!=='function')throw Error('Missing account action')
+      action(directory.rows[0])
+      await vi.waitFor(()=>expect(views.every(view=>view.requestState===RequestState.Loaded)).toBe(true))
+      f.settle([{id:'LATE',channel_account_id:'ACCOUNT'}])
+      await flushPromises()
+      const account={field:'channel_account_id',operator:'eq',value:'ACCOUNT-B'}
+      expect(views.map(view=>view.scopeFilter)).toEqual([account,account,{logic:'and',filters:[account,
+        {field:'usage_code',operator:'eq',value:'RUNTIME'},{field:'status',operator:'eq',value:'ACTIVE'}]}])
+      for(const view of views)expect(view.rows).toMatchObject([{id:view.viewId,channel_account_id:'ACCOUNT-B'}])
+      expect(f.loadScenario).toHaveBeenCalledTimes(3)
+    }finally{
+      f.wrapper.unmount()
+      if(!second.destroyed)second.destroy()
+      f.settle([])
+      await flushPromises()
+    }
+  })
+  it.each(['同键重查','翻页','清空'] as const)('账号目录%s后释放原关联并拒绝迟到部署',async change=>{
+    const f=await openFeature('relations',true)
+    try{
+      await vi.waitFor(()=>expect(f.readSlow).toHaveBeenCalledOnce())
+      const directory=f.accountDirectory!
+      const original=directory.rows[0]
+      expect(f.wrapper.findComponent(Relations).exists()).toBe(true)
+      if(change==='清空')directory.resetState()
+      else{
+        if(change==='翻页')directory.page=2
+        await directory.refresh()
+      }
+      await flushPromises()
+      expect(f.wrapper.findComponent(Relations).exists()).toBe(false)
+      expect(f.fast.destroyed).toBe(true)
+      expect(f.slow.destroyed).toBe(true)
+      f.settle([{id:'LATE',channel_account_id:'ACCOUNT'}])
+      await flushPromises()
+      expect(f.wrapper.text()).not.toContain('LATE')
+      const actionNode=f.wrapper.getComponent(RendererTable).props('actions')?.children?.[0]
+      const action=typeof actionNode==='object'?actionNode.props?.['onClick']:undefined
+      if(typeof action!=='function')throw Error('Missing account action')
+      action(original)
+      await flushPromises()
+      expect(f.loadScenario).toHaveBeenCalledTimes(2)
+      expect(f.wrapper.findComponent(Relations).exists()).toBe(false)
+    }finally{
+      f.wrapper.unmount()
+      f.settle([])
+      await flushPromises()
+    }
+  })
   it.each(['reported','unknown'] as const)('shows the operator empty state only for a complete current result, total %s', async count => {
     const f = await openFeature('channels', false, count)
     const empty = () => f.wrapper.get('[aria-label="运营号"]').text().includes('没有符合条件的运营号')

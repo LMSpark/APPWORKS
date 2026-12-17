@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 979 批（03-07-04-02）。[我的小程序](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L80)用账号目录原行的正式键及账号类型打开关联窗口。[查询变化时](../../src/views/features/integration/mp-open/ui/my-miniapp-page.vue#L91)复核原行，失效即关闭原实例并提示重新选择。每次开窗单独标识，原关闭回调不影响新窗口。[安装申请、渠道部署和生效绑定](../../src/views/features/integration/mp-open/ui/my-miniapp-relations.vue#L47)各自使用[正式命名视图](../../src/platform-adapters/data-space/runtime.ts#L284)并限定本次账号，绑定另限 RUNTIME 和 ACTIVE。
+
+[翻页换账号](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L125)核三项查询范围及结果，原部署迟到不覆盖新账号。[同键重查、翻页和清空](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L163)均释放原实例，旧行不能重开。页面挂载夹具未覆盖真实跨企业授权、实际安装版本或渠道生效。
+
 第 978 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L159)将最近确认的回执限定在原命令视图，复核原执行域、输入、命令键及可读结果。[页面展示](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L135)在输入、过滤或原查询变化时隐藏旧输出，原命令行保留。[重设输出](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L114)在公共参数查询后及逐项暂存时复核同一次回执。失效即停止，已暂存的差异留给用户核对。
 
 [展示及再次调用](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L369)、[暂存中途变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)和[等待公共参数时变化](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L411)均由页面挂载夹具验证。没有自动保存或重发，未验实服执行。

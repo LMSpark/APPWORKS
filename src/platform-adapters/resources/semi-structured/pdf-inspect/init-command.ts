@@ -95,10 +95,23 @@ export class PdfInspectionExecutionSession{
     this.cancellationPending=false
     this.input.onChange?.()
   }
+  /** 只展示原清单中的序号与回执进度，续办仍以原视图及保存日志为准。 */
+  uploadMessage=''
+  private async settleUpload(upload:DataView,id:string):Promise<void>{
+    const index=this.stagedIds.indexOf(id)
+    const item=`第 ${index+1} 项上传`
+    const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'}).catch((cause:unknown)=>{
+      const result=upload.hasUnconfirmedSave?'结果未知':'失败'
+      this.uploadMessage=`${item}${result}，已确认 ${index} 项，后续未处理 ${this.stagedIds.length-index-1} 项`
+      throw cause
+    })
+    if(receipt.verified||receipt.followUpError)this.uploadMessage=`${item}回执已确认`
+    if(receipt.followUpError)throw receipt.followUpError
+  }
   /** 核验上传后等待用户继续。仅初始化已确认并结算恢复定位时返回原请求编号。 */
   async submit():Promise<string|undefined>{
     if(this.requiresPreparation&&this.ruleChanged||this.busy||this.cancellationPending||!this.stagedIds.length)throw new Error('PDF_INSPECTION_EXECUTION: 原文件命令未就绪')
-    this.busy=true;this.dispatched=true;this.input.onChange?.()
+    this.uploadMessage='';this.busy=true;this.dispatched=true;this.input.onChange?.()
     try{
       const {dataSet}=this.input,upload=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
       const init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)
@@ -107,28 +120,25 @@ export class PdfInspectionExecutionSession{
         const original=dataSet.saveJournal.views.find(item=>item.state==='unknown'&&item.tableName===upload.tableName&&item.viewId===upload.viewId)
         const id=original?.ids[0]
         if(typeof id!=='string'||!this.stagedIds.includes(id))throw new Error('原上传批次不属于本次文件选择')
-        await settleSemiStructuredSave(upload,{id,operation:'create'})
+        await this.settleUpload(upload,id)
         this.submitLabel=this.stagedIds.some(fileId=>upload.dirtyTracking.isPendingCreate(fileId))?'继续上传文件':'继续初始化任务'
         return undefined
       }
       const visibleKeys=new Set(upload.rows.map(row=>upload.getPkKey(row)))
       if(this.stagedIds.some(id=>!visibleKeys.has(id)))throw new Error('原文件缺少暂存记录或上传回执')
       const pending=this.stagedIds.filter(id=>upload.dirtyTracking.isPendingCreate(id))
-      if(pending.length){
+      for(const [index,id] of pending.entries()){
         this.assertReady()
         try{await this.verifyRule()}
         catch(error){
           if(this.ruleChanged){
-            for(const id of pending)cancelPdfInspectionFile(dataSet,id)
+            for(const remaining of pending.slice(index))cancelPdfInspectionFile(dataSet,remaining)
             this.requiresPreparation=true
           }
           throw error
         }
         this.assertReady()
-      }
-      for(const id of pending){
-        const receipt=await settleSemiStructuredSave(upload,{id,operation:'create'})
-        if(receipt.followUpError)throw receipt.followUpError
+        await this.settleUpload(upload,id)
       }
       this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.stagedIds,
         assertRule:this.input.assertReady,verifyRule:this.verifyRule,resolveRecoveryUrl:this.input.resolveRecoveryUrl})

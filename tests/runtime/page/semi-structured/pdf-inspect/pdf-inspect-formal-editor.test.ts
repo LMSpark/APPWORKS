@@ -74,7 +74,7 @@ function pdfEditorRoute() {
   }})
   return {component, pool}
 }
-async function open(ruleId = 'P1',catalog:boolean|string=false,recoveryRequestId?:string|string[],file?:File) {
+async function open(ruleId = 'P1',catalog:boolean|string=false,recoveryRequestId?:string|string[],file?:File|File[]) {
   const path=typeof catalog==='string'?catalog:'/catalog'
   const editor = pdfEditorRoute()
   const router = createRouter({history: createMemoryHistory(), routes: [{path: '/editor', component: editor.component, meta: {blueprintScenarioId: PDF}}, {path: '/other', component: {template: '<div>other</div>'}}]})
@@ -88,7 +88,7 @@ async function open(ruleId = 'P1',catalog:boolean|string=false,recoveryRequestId
   const copied: string[] = []
   const wrapper = mount(defineComponent({setup: () => {
     const service = provideTestPageService(router)
-    if (file) service.browseFiles = async () => [{name:file.name,size:file.size,type:file.type,lastModified:file.lastModified,file}]
+    if (file) service.browseFiles = async () => (Array.isArray(file)?file:[file]).map(item=>({name:item.name,size:item.size,type:item.type,lastModified:item.lastModified,file:item}))
     service.copyText = async text => {copied.push(text)}
     return () => h(RouterView)
   }}), {global: {plugins: [router, ElementPlus, Spark.createPlugin()]}}); wrappers.push(wrapper)
@@ -159,7 +159,8 @@ describe('formal PDF rule editor', () => {
       expect(state.http.saves).toHaveLength(0)
     } finally {fetchScenario.mockRestore()}
   })
-  it.each(['accepted','retry','cold','rejected','changed-before-upload','changed-before-init','disabled-before-init'] as const)('selects without writes and dispatches only once (%s)', async mode => {
+  it.each(['accepted','retry','cold','rejected','between-files','middle-unknown','middle-no-ack','middle-failed','changed-before-upload','changed-before-init','disabled-before-init'] as const)('selects without writes and dispatches only once (%s)', async mode => {
+    const multiple=mode==='between-files'||mode==='middle-unknown'||mode==='middle-no-ack'||mode==='middle-failed'
     const lostReply = mode === 'retry' || mode === 'cold'
     const backend = new class extends ApiBackend {
       initCalls: RequestConfig[] = []
@@ -172,7 +173,7 @@ describe('formal PDF rule editor', () => {
         } else if (request.url === '/api/File/inspect/init') {
           this.initCalls.push(request)
           if (lostReply) throw Error('reply lost')
-          result = {protocolVersion:'2.0',inspectJobId:'JOB',status:mode==='rejected'?'REJECTED':'ACCEPTED',fileCount:1}
+          result = {protocolVersion:'2.0',inspectJobId:'JOB',status:mode==='rejected'?'REJECTED':'ACCEPTED',fileCount:multiple?3:1}
         } else if (request.url === '/api/File/inspect/recover') {
           this.recoverCalls.push(request)
           result = {protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(request.data),'requestId'),
@@ -191,7 +192,13 @@ describe('formal PDF rule editor', () => {
     const verify = vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
     const load = vi.spyOn(LowcodePdfInspect,'loadCatalog')
     try {
-      const f = await open('P1',true,undefined,new File(['%PDF-fixture'],'original.pdf'))
+      const files=['one.pdf','two.pdf','three.pdf'].map(name=>new File([name],name))
+      if(multiple)upload.mockImplementation(async({file})=>{
+        if(mode==='middle-no-ack'&&upload.mock.calls.length===2)throw Object.assign(Error('上传回执丢失'),{fileResourceMutationMayHaveApplied:true})
+        if(mode==='middle-failed'&&upload.mock.calls.length===2)throw Error('上传前检查失败')
+        return {templatePath:`/tenant/filedata/${file.name}`,locator:{appType:'filedata',customPath:'',fileName:file.name}}
+      })
+      const f = await open('P1',true,undefined,multiple?files:new File(['%PDF-fixture'],'original.pdf'))
       const catalog = (await load.mock.results[0]!.value).getView('Base_FileInspectConfig')!
       catalog.setSelectedRows([catalog.rows[0]!]); await flushPromises()
       await f.click('核验准备')
@@ -207,6 +214,8 @@ describe('formal PDF rule editor', () => {
       await f.router.push('/other')
       expect(f.router.currentRoute.value.path).toBe('/catalog')
       const rule=backend.records['Base_FileInspectConfig']![0]!
+      if(mode==='between-files')verify.mockImplementationOnce(async()=>{rule['enabled']=0})
+      if(mode==='middle-unknown')verify.mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error('原件暂不可读'))
       if(mode==='changed-before-upload')rule['rule_config']=ruleText('changed')
       if(mode==='changed-before-init'||mode==='disabled-before-init'){
         verify.mockResolvedValueOnce(undefined).mockImplementationOnce(async()=>{
@@ -215,6 +224,43 @@ describe('formal PDF rule editor', () => {
         })
       }
       await f.click('开始核验')
+      if(multiple){
+        const sent=()=>upload.mock.calls.map(([input])=>input.file.name)
+        if(mode==='between-files'){
+          await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原规则已变化'))
+          expect(sent()).toEqual(['one.pdf'])
+          expect((await load.mock.results[0]!.value).getView('PdfInspectionUpload')?.rows).toMatchObject([{originalName:'one.pdf',filePath:'/tenant/filedata/one.pdf'}])
+          expect(backend.initCalls).toEqual([])
+          expect(f.wrapper.findAll('button').find(button=>button.text()==='核验准备')?.element.disabled).toBe(false)
+          return
+        }
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain(mode!=='middle-failed'?'第 2 项上传结果未知':'第 2 项上传失败'))
+        expect(f.wrapper.text()).toContain('已确认 1 项，后续未处理 1 项')
+        expect(sent()).toEqual(['one.pdf','two.pdf'])
+        expect(backend.initCalls).toEqual([])
+        await f.click('继续核验原操作')
+        if(mode==='middle-no-ack'){
+          await f.click('继续核验原操作')
+          expect(f.wrapper.text()).toContain('第 2 项上传结果未知')
+          expect(sent()).toEqual(['one.pdf','two.pdf'])
+          expect(verify).toHaveBeenCalledTimes(1)
+          expect(backend.initCalls).toEqual([])
+          expect(f.wrapper.text()).not.toContain('取消所选文件')
+          return
+        }
+        if(mode==='middle-unknown'){
+          expect(sent()).toEqual(['one.pdf','two.pdf'])
+          expect(verify.mock.calls[2]?.[0].receipt).toBe(verify.mock.calls[1]?.[0].receipt)
+          expect(backend.initCalls).toEqual([])
+          expect(f.wrapper.text()).toContain('第 2 项上传回执已确认')
+          await f.click('继续上传文件')
+        }
+        await vi.waitFor(()=>expect(f.wrapper.text()).toContain('任务已接纳'))
+        expect(sent()).toEqual(mode==='middle-unknown'?['one.pdf','two.pdf','three.pdf']:['one.pdf','two.pdf','two.pdf','three.pdf'])
+        expect(backend.initCalls).toHaveLength(1)
+        expect(backend.initCalls[0]?.data).toMatchObject({files:files.map(file=>({filePath:`/tenant/filedata/${file.name}`}))})
+        return
+      }
       if(mode==='changed-before-upload'||mode==='changed-before-init'||mode==='disabled-before-init'){
         await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原规则已变化'))
         expect(upload).toHaveBeenCalledTimes(mode==='changed-before-upload'?0:1)

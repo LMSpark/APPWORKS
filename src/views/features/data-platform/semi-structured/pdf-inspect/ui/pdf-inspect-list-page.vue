@@ -119,7 +119,7 @@ async function selectInspectionFiles(): Promise<void> {
 function cancelInspectionFiles(): void {
   const run = execution.value
   if (!run || run.dispatched || executionBusy.value) return
-  try {run.cancel(); preparationError.value = ''}
+  try {run.cancel(); preparationError.value = ''; executionMessage.value = ''}
   catch (cause) {preparationError.value = cause instanceof Error ? cause.message : String(cause)}
 }
 function resolveInspectionRecoveryUrl(requestId: string): string {
@@ -138,10 +138,11 @@ async function submitInspection(): Promise<void> {
   if (!run || executionBusy.value || !run.uploadIds.length) return
   executionBusy.value = true; preparationError.value = ''
   try {
+    executionMessage.value = ''
     const requestId=await run.submit()
     if (execution.value !== run) return
     if (requestId === undefined) {
-      executionMessage.value = '原文件上传回执已确认，请继续本次核验。'
+      executionMessage.value = run.uploadMessage + '，请继续本次核验。'
       return
     }
     const result = run.receiptStatus === 'ACCEPTED' ? '任务已接纳' : `任务状态 ${run.receiptStatus}`
@@ -150,6 +151,7 @@ async function submitInspection(): Promise<void> {
     execution.value = undefined
   } catch (cause) {
     if (execution.value === run) {
+      executionMessage.value = run.uploadMessage
       preparationError.value = cause instanceof Error ? cause.message : String(cause)
     }
   } finally {if (execution.value === run) executionBusy.value = false}

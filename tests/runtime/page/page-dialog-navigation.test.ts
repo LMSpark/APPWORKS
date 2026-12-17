@@ -81,7 +81,7 @@ describe('page initialization dialogs', () => {
 })
 
 describe('static page dialog navigation', () => {
-  it.each(['confirm','cancel','close','reload','replace','unmount','background','return','return-cancel','sequence','script-background','script-return-cancel','script-reload','script-unmount'])('routes a dialog result only to its original page across %s', async mode => {
+  it.each(['invalid','confirm','cancel','close','reload','replace','unmount','background','return','return-cancel','sequence','script-background','script-return-cancel','script-reload','script-unmount'])('routes a dialog result only to its original page across %s', async mode => {
     const router = createRouter({history:createMemoryHistory(), routes:['/pages/test','/accepted','/cancelled'].map(path=>({
       path, component:defineComponent({render:()=>h('div')}),
     }))})
@@ -142,7 +142,7 @@ describe('static page dialog navigation', () => {
         }
       }
       const push = vi.spyOn(router,'push')
-      finish(mode === 'close' ? 'close' : !['cancel','return-cancel'].includes(lifecycle))
+      finish(mode === 'invalid' ? 'pending' : mode === 'close' ? 'close' : !['cancel','return-cancel'].includes(lifecycle))
       await flushPromises()
       expect(alert).not.toHaveBeenCalled()
       if (['confirm','cancel','close'].includes(mode)) {

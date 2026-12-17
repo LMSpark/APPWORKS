@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十八批（04-01-03-02-04 重核与交付，1 批）。** [页面动作确认](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-04) main 改前与三端一致 7c969ca51198a60c3afa4a16cf7d3581e8ec970e。原注入服务除明确取消外均视为同意。8 种无效结果和 1 个页面导航反例改前失败，8 种明确结果通过。spark-component 统一检查注入和默认确认结果，未知值报 PAGE_CONFIRM_RESULT_INVALID，防止误派确认或取消命令。宿主如曾以无返回值表示同意，须显式返回 true 或 confirm。
+
+改前后 pnpm run typecheck、显式 ESLint、spark-component 的 typecheck 与 test:run（33 文件 343 项）通过。pnpm run verify:cross-layer 配对 action-confirmation 38/38 与 page-dialog-navigation 22/22。pnpm exec vitest run 覆盖引用 confirmService 的页面、host-command-result、zero-code-events 和 api-provider，13 文件 643 项通过，定版命令均退出 0。未改验收分母或实服。待应用方和服务方提供正式工单调用和回执，按双企原行核确认前后许可、派发次数及原键回读。接续 [04-01-03-02-05 取消与退出](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-05)。
+
 **2026-12-18 第一千零二十七批（04-01-03-02-03 布局与事件，1 批）。** [脚本事件](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-03) main 改前与三端一致 89d162bffe3dc3c2a3d09cfe8f086b7d545770d1。原脚本仅查询时核调用，已取走的方法可在组件重登或页面重载后执行，改前两例复现。spark-component 按登记包装脚本可见的组件自有成员与方法，保留接收者及同次方法身份。首次 ESLint 指出反射返回类型问题，显式按未知值处理，补核只读对象、访问器和标签停用。未改登记表、宿主调用接口与已发操作。
 
 改前后 pnpm run typecheck、显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 327 项）通过。pnpm run verify:cross-layer 配对 page-context-inputs 6/6 和 page-components-access 11/11。pnpm exec vitest run 覆盖 spark-page-renderer-binding、spark-page-renderer-event-lifecycle、renderer-table-auto-columns，3 文件 45 项通过，定版命令均退出 0。未改分母，未验企业实际浏览器与实服。待应用方给出正式工单页面和适用版本，双实例分别核触发对象和原次交付。接续 [04-01-03-02-04 重核与交付](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-04)。

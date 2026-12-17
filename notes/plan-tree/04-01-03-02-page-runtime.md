@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1028 批（04-01-03-02-04，本地跨层验证）。[确认服务](../../packages/spark-component/src/page/services/buildPageService.ts#L39)只接收布尔决定或明确的 confirm、cancel、close 字符串及相应 action 对象。取消与关闭沿用取消分支。空值、数字、未知对象及非约定状态均报错，阻断确认、取消和成功续接。[动作反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L11)核错误提示与两个分支，[页面按钮](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)核未知结果零跳转。原目标与权限仍由各执行器复核。
+
 2026-12-18 第 1027 批（04-01-03-02-03，本地跨层验证）。[脚本组件访问](../../packages/spark-component/src/page/context/buildPageContext.ts#L60)按本次登记提供标准组件方法。脚本提前取走方法后，调用时仍核原页面、当前激活状态和原登记。按 ID、按类型取同一登记共享方法，两个组件即使共用一个 API 对象也各自失效。[包内复测](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L111)核停用、恢复、同键重登与中止。[脚本重载](../../tests/runtime/page/page-components-access.test.ts#L248)核重载和释放后旧方法零执行，新实例正常。只拦截后续调用，已发动作仍归原次。
 
 2026-12-18 第 1026 批（04-01-03-02-02，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L228)在页面准备前固定已装配的可选视图，延后场景首次装配后再定位。即使没有节点输入，[同名替换](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L441)也不接续原调用，首读结束时复查视图。[视频号页面](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L345)在账号查询中移除账号表，迟到结果不显示，账号区提示视图变化，运营号区保留原查询结果，两区各查一次。

@@ -7,6 +7,30 @@ import {executeActionDescriptor} from '../../page/actions/action-executor'
 import {buildPageService} from '../../page/services/buildPageService'
 import {buildActionRouter} from '../../page/services/providePageRuntimeServices'
 
+it.each([undefined,null,0,1,'false','pending',{action:'unknown'},{}])(
+  'does not choose either branch for an unrecognized confirmation %j', async choice => {
+    const service = buildPageService(createRouter({history:createMemoryHistory(),routes:[]}), {
+      confirmService:{confirm:async()=>choice,alert:async()=>undefined},
+    })
+    const show = vi.spyOn(service,'showMessage').mockImplementation(()=>{})
+    const message = (text:string) => ({action:'show-message' as const,message:text})
+    await executeActionDescriptor({action:'confirm',message:'继续',onConfirm:message('办理'),
+      onCancel:message('撤销'),then:message('完成')},{
+      getDataSet:()=>null,resolveView:()=>null,getRouter:()=>null,getPageService:()=>service,
+    })
+    expect(show).toHaveBeenCalledOnce()
+    expect(show).toHaveBeenCalledWith(expect.stringContaining('PAGE_CONFIRM_RESULT_INVALID'),'error')
+  })
+
+it.each([true,'confirm',{action:'confirm'},false,'cancel','close',{action:'cancel'},{action:'close'}])(
+  'recognizes an explicit confirmation choice %j', async choice => {
+    const service = buildPageService(createRouter({history:createMemoryHistory(),routes:[]}), {
+      confirmService:{confirm:async()=>choice,alert:async()=>undefined},
+    })
+    const action = typeof choice === 'object' ? choice.action : choice
+    await expect(service.showConfirm('继续')).resolves.toBe(action === true || action === 'confirm')
+  })
+
 it.each(['confirm','cancel','nested','follow-up','unchanged','unselected'])(
   'keeps the chosen branch attached to its original confirmation (%s)',async mode=>{
     const service=buildPageService(createRouter({history:createMemoryHistory(),routes:[]}))

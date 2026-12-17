@@ -35,6 +35,15 @@ function isElCancelAction(e: unknown): boolean {
   return isRecord(e) && (e['action'] === 'cancel' || e['action'] === 'close')
 }
 
+/** 确认和取消均可触发业务动作，未知结果不能替用户选择任一分支。 */
+function confirmationChoice(choice: unknown): boolean {
+  if (typeof choice === 'boolean') return choice
+  const action = isRecord(choice) ? choice['action'] : choice
+  if (action === 'confirm') return true
+  if (action === 'cancel' || action === 'close') return false
+  throw Error('PAGE_CONFIRM_RESULT_INVALID: 未取得明确的确认或取消结果，操作已停止')
+}
+
 /** 可选的外部 UI 服务注入（测试或宿主覆盖用） */
 export type PageServiceOverrides = {
     /** message Service 回调。 */
@@ -253,17 +262,17 @@ export function buildPageService(
       try {
         if (overrides?.confirmService) {
           const choice = await overrides.confirmService.confirm(message, title)
-          return choice !== false && !isElCancelAction(choice)
+          return confirmationChoice(choice)
         }
         const confirmText: string = options?.confirmText ?? '确定'
         const cancelText: string  = options?.cancelText  ?? '取消'
         const confirmType          = options?.type ?? 'warning'
-        await ElMessageBox.confirm(message, title ?? '确认', {
+        const choice = await ElMessageBox.confirm(message, title ?? '确认', {
           confirmButtonText: confirmText,
           cancelButtonText:  cancelText,
           type: confirmType,
         })
-        return true
+        return confirmationChoice(choice)
       } catch (e) {
         if (isElCancelAction(e)) return false
         pageLogger.warn('showConfirm 异常', { error: e })

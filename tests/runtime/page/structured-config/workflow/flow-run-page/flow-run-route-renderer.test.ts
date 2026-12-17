@@ -2,7 +2,7 @@ import {describe, expect, it, vi} from 'vitest'
 import {flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, onBeforeUnmount, watch} from 'vue'
 import {createMemoryHistory, createRouter, useRoute} from 'vue-router'
-import {createFlowBusinessTabBuilder} from '@/views/features/workflow/flow-runtime/run-page/model/flow-run-business-tab'
+import {createFlowBusinessPageRegistry, createFlowBusinessTabBuilder} from '@/views/features/workflow/flow-runtime/run-page/model/flow-run-business-tab'
 import FlowRunRouteRenderer from '@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-renderer.vue'
 
 vi.mock('@spark-appworks/spark-component', () => ({DisplayAlert: defineComponent({props: ['title'], template: '<div>{{ title }}</div>'})}))
@@ -114,6 +114,40 @@ describe('embedded workflow business route', () => {
       await flushPromises()
       expect(wrapper.text()).toContain('宿主')
     } finally {wrapper.unmount()}
+  })
+
+  it('binds a real exposed callback to its original receiver for exactly one mount', async () => {
+    const receiver = {key:'original', flowSubmit() {return this.key}}
+    const Child = defineComponent({setup(_props, {expose}) {expose(receiver); return () => h('p', 'business')}})
+    const router = createRouter({history:createMemoryHistory(), routes:[{path:'/business', component:Child}]})
+    await router.push('/business')
+    const registry = createFlowBusinessPageRegistry()
+    const wrapper = mount(FlowRunRouteRenderer, {props: {route:router.resolve('/business'), cacheKey:'first', tabKey:'form', registry}, global:{plugins:[router]}})
+    try {
+      await flushPromises()
+      const first = registry.get('form')
+      expect(first?.flowSubmit?.()).toBe('original')
+      expect(registry.get('form')).toBe(first)
+      await wrapper.setProps({cacheKey:'second'})
+      await flushPromises()
+      expect(registry.get('form')).not.toBe(first)
+      expect(registry.get('form')?.flowSubmit?.()).toBe('original')
+      receiver.flowSubmit = () => 'replacement'
+      expect(() => registry.get('form')).toThrow('业务表单回调')
+    } finally {wrapper.unmount()}
+    expect(registry.get('form')).toBeNull()
+  })
+
+  it('rejects a malformed callback without making absent optional callbacks mandatory', () => {
+    const registry = createFlowBusinessPageRegistry()
+    registry.set('F1', {})
+    expect(registry.get('F1')).toEqual({})
+    const invalid = {}
+    Reflect.set(invalid, 'flowSubmitEnd', 'not callable')
+    registry.set('F1', invalid)
+    expect(() => registry.get('F1')).toThrow('业务表单回调')
+    registry.clear()
+    expect(registry.get('F1')).toBeNull()
   })
 
   it('registers exposed business callbacks and removes them when unmounted', async () => {

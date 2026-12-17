@@ -21,6 +21,7 @@ const {openTool, runtimeOptions} = vi.hoisted(() => ({
   runtimeOptions: vi.fn<(options: {tool: (pageId: string) => PageTool; scenarioId: string; navigationId?: string; preserveRuntime: () => boolean}) => void>(),
 }))
 let replaceForm: (unmount?: boolean) => void
+let changeReceiver: (change: string, replacement: () => void) => void
 const callbacks = vi.hoisted(() => ({end: vi.fn(async (_payload: unknown) => true), succeeded: vi.fn(async (_payload: unknown) => {}), failed: vi.fn((_payload: unknown) => {})}))
 
 vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => {
@@ -63,7 +64,17 @@ vi.mock('@/views/features/workflow/flow-runtime/run-page/ui/flow-run-route-rende
   const {defineComponent, h, onMounted, onBeforeUnmount} = await import('vue')
   return {default: defineComponent({name: 'FlowRunRouteRenderer', props: ['fallbackProps', 'registry', 'tabKey', 'route'], setup(props) {
     onMounted(() => {
-      const mountForm = () => props['registry'].set(props['tabKey'], {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed})
+      const mountForm = () => {
+        const receiver = {flowSubmitEnd: callbacks.end, flowSubmitSucceeded: callbacks.succeeded, flowSubmitFailed: callbacks.failed}
+        props['registry'].set(props['tabKey'], receiver)
+        if (props['tabKey'] === 'F1') changeReceiver = (change, replacement) => {
+          if (change === 'receiver-remount') {
+            props['registry'].set('F1', null)
+            props['registry'].set('F1', receiver)
+          } else if (change === 'receiver-delete') Reflect.deleteProperty(receiver, 'flowSubmitEnd')
+          else Reflect.set(receiver, 'flowSubmitSucceeded', replacement)
+        }
+      }
       if (props['tabKey'] === 'F1') replaceForm = unmount => unmount ? props['registry'].set('F1', null) : mountForm()
       mountForm()
     })
@@ -386,6 +397,7 @@ describe('flow run page mount', () => {
   it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
+    'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
     'form-instance-missing', 'mobile-form-instance-gate', 'form-instance-gate', 'form-instance-sent', 'form-instance-unknown',
     'step-refresh-options', 'step-refresh', 'mobile-step-refresh', 'mobile-back', 'mobile-force-back', 'mobile-to-creator'])('uses original parameter views through the %s outcome', async variant => {
     const mobile = variant.startsWith('mobile-')
@@ -593,6 +605,29 @@ describe('flow run page mount', () => {
         expect(command.hasUnconfirmedSave).toBe(false)
         expect(approval().text()).toContain(sent ? '审批提交已确认' : '原业务表单')
         if (!sent) expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        return
+      }
+      if (outcome.startsWith('receiver-')) {
+        const replacement = vi.fn()
+        const sent = outcome === 'receiver-confirmed' || outcome === 'receiver-unknown'
+        if (outcome === 'receiver-delete') changeReceiver(outcome, replacement)
+        else if (sent) dispatch.mockImplementationOnce(async () => {
+          changeReceiver(outcome, replacement)
+          if (outcome === 'receiver-unknown') throw Error('lost receipt')
+        })
+        else callbacks.end.mockImplementationOnce(async () => {changeReceiver(outcome, replacement); return true})
+        await submit().trigger('click')
+        await flushPromises()
+        expect(dispatch).toHaveBeenCalledTimes(sent ? 1 : 0)
+        expect(replacement).not.toHaveBeenCalled()
+        expect(callbacks.failed).not.toHaveBeenCalled()
+        expect(callbacks.succeeded).not.toHaveBeenCalled()
+        expect(command.hasUnconfirmedSave).toBe(outcome === 'receiver-unknown')
+        if (sent) expect(wrapper.text()).toContain(outcome === 'receiver-unknown' ? '审批结果未知' : '审批提交已确认')
+        else {
+          expect(approval().text()).toContain('业务表单')
+          expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        }
         return
       }
       if (outcome.startsWith('form-instance-')) {

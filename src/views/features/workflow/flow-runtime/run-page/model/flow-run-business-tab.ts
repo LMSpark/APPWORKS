@@ -95,11 +95,34 @@ export type FlowRunBusinessPageExpose = Readonly<{
   flowSubmitSucceeded?: (payload: unknown) => void | Promise<void>
 }>
 
-export function createFlowBusinessPageRegistry<T extends FlowRunBusinessPageExpose = FlowRunBusinessPageExpose>() {
-  const instances = new Map<string, T | null>()
+/** 每次挂载独立登记。即使复用同一个 exposed 对象，旧办理也不能接收新一轮的回调。 */
+function registerBusinessPage(instance: FlowRunBusinessPageExpose) {
+  const {flowSubmit, flowSubmitEnd, flowSubmitFailed, flowSubmitSucceeded} = instance
+  const invalid = [flowSubmit, flowSubmitEnd, flowSubmitFailed, flowSubmitSucceeded]
+    .some(callback => callback !== undefined && typeof callback !== 'function')
+  const page: FlowRunBusinessPageExpose = Object.freeze({
+    ...(typeof flowSubmit === 'function' && {flowSubmit: flowSubmit.bind(instance)}),
+    ...(typeof flowSubmitEnd === 'function' && {flowSubmitEnd: flowSubmitEnd.bind(instance)}),
+    ...(typeof flowSubmitFailed === 'function' && {flowSubmitFailed: flowSubmitFailed.bind(instance)}),
+    ...(typeof flowSubmitSucceeded === 'function' && {flowSubmitSucceeded: flowSubmitSucceeded.bind(instance)}),
+  })
+  return () => {
+    if (invalid || flowSubmit !== instance.flowSubmit || flowSubmitEnd !== instance.flowSubmitEnd ||
+      flowSubmitFailed !== instance.flowSubmitFailed || flowSubmitSucceeded !== instance.flowSubmitSucceeded) {
+      throw Error('业务表单回调无效或已变化，请重新加载后办理')
+    }
+    return page
+  }
+}
+
+export function createFlowBusinessPageRegistry() {
+  const instances = new Map<string, () => FlowRunBusinessPageExpose>()
   return {
-    get: (key: string) => instances.get(key) ?? null,
-    set: (key: string, instance: T | null) => (instance ? instances.set(key, instance) : instances.delete(key)),
+    get: (key: string) => instances.get(key)?.() ?? null,
+    set: (key: string, instance: FlowRunBusinessPageExpose | null) => {
+      if (instance) instances.set(key, registerBusinessPage(instance))
+      else instances.delete(key)
+    },
     clear: () => instances.clear(),
   }
 }

@@ -1,3 +1,4 @@
+import {createFlowRunCandidatesBinding} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/candidates-binding'
 import {handlingFixture} from './handling-waiting.fixture'
 import {readFileSync} from 'node:fs'
 import {expect, it, vi} from 'vitest'
@@ -144,9 +145,12 @@ it('submits the captured instance and step through the original command view', a
     await expect(submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'FM1', busRowid: 'BUS-OTHER', nextNode: []})).rejects.toThrow(/业务行/)
     await expect(submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'wrong', nextNode: []})).rejects.toThrow(/模型/)
     expect(http.calls).toHaveLength(0)
+    http.options['execUser'] = [{nodeId:'N1', maxNum:1, userList:[{UserId:'U1'}]}]
+    await readOptions()
     await submitApprovalCommand(ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', flowId: 'FM1', busRowid: 'BUS1', formKey:'F1', idea: '同意', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
     expect(http.calls[0]?.url).toBe('/api/Flow/FlowSubmitOrStart')
     expect(http.calls[0]?.data).toMatchObject({flowObjId: 'WF1', curStepId: 'S1', busRowid: 'BUS1', isReturn: true, nextNode: [{NodeId: 'N1', ExecUserList: ['U1']}]})
+    http.options['execUser'] = [{nodeId:'N1', userList:[]}]
     for (const [action, endpoint] of [['back', 'FlowBack'], ['forceBack', 'FlowForceBack'], ['toCreator', 'FlowToCreator'], ['revoke', 'FlowRevoke']]) {
       await steps.refresh()
       await readOptions()
@@ -450,6 +454,56 @@ it.each(['missing','empty','other','duplicate','ambiguous','conflict','two-lists
     const pending = submitApprovalCommand(ds, {...submission, nextNode, isReturn:mode === 'return' || mode === 'denied'})
     if (mode === 'switched') nextNode.splice(0, 1, {NodeId:'N2-next', ExecUserList:[]})
     if (mode === 'parallel') {
+      await pending
+      expect(http.calls).toHaveLength(1)
+      expect(http.calls[0]?.data).toMatchObject({nextNode})
+    } else {
+      await expect(pending).rejects.toThrow()
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+  } finally {ds.destroy()}
+})
+
+it.each(['default','same-name','forged','duplicate','mixed-key','over','under','zero','other-node','missing-view','extended','wrong-view','refresh','refresh-candidates','refresh-options'])('checks original people for %s', async mode => {
+  const {ds, http, command, readOptions, optionsView} = await fixture()
+  try {
+    const expanded = ['missing-view','extended','wrong-view','refresh','refresh-candidates','refresh-options'].includes(mode)
+    const users = [{UserId:'U1', UserName:'同名'}, {UserId:'U3', UserName:'王五'}]
+    const definition = {nodeId:'N1', minNum:mode === 'zero' ? 0 : 1, maxNum:mode === 'zero' ? 0 : mode === 'over' ? 1 : 2, userList:users, allowChange:expanded}
+    http.options['execUser'] = mode === 'other-node' ? [{...definition, nodeId:'N3'}] : [definition]
+    await readOptions()
+    if (expanded && mode !== 'missing-view') {
+      const resource = {resourceType:'logical-view', resourceId:'workflow:approval-candidates'}
+      const base = ensureDataSetResourceView({dataSet:ds, tableName:'ApprovalCandidates', resource, columns:[{name:'id', primary:true}, {name:'name'}, {name:'value'}, {name:'nodeId'}]})
+      const view = base.dataTable?.addView('node-0')
+      if (!view) throw Error('missing node view')
+      const dir = {resourceType:'logical-view', resourceId:'directory'}
+      const directory = ensureDataSetResourceView({dataSet:ds, tableName:'Base_UserInfo', resource:dir, columns:[{name:'rowid', primary:true}, {name:'UserName'}]})
+      directory.queryConfig = {allPages:true}
+      bindDataSetReadonlyCommandQuery(directory, {resource:dir, guard:() => {}, loadRows:async () => [{rowid:'U2', UserName:'同名'}]})
+      await directory.refresh()
+      bindDataSetReadonlyCommandQuery(view, createFlowRunCandidatesBinding({view, source:optionsView, guard:() => {}, userDirectory:() => directory}))
+      view.queryContext = {nodeId:'N1'}
+      view.queryConfig = {pagination:'none'}
+      await view.refresh()
+      expect(view.loadingError).toBeNull()
+      expect(view.rows.map(row => row['value'])).toContain('U2:同名')
+      if (mode === 'wrong-view') view.queryContext = {nodeId:'N3'}
+      if (mode === 'refresh-options') await readOptions()
+      http.interceptors.request.use({onRequest: async config => {
+        if (config.method === 'POST' && mode === 'refresh') await directory.refresh()
+        if (config.method === 'POST' && mode === 'refresh-candidates') await view.refresh()
+        return config
+      }})
+    }
+    const selected = expanded || mode === 'same-name' ? ['U2:同名'] : mode === 'forged' ? ['U1:王五']
+      : mode === 'duplicate' ? ['U1:同名','U1:同名'] : mode === 'mixed-key' ? ['U1','U1:同名']
+      : mode === 'under' ? [] : mode === 'over' ? ['U1:同名','U3:王五'] : ['U1:同名']
+    const nextNode = [{NodeId:'N1', ExecUserList:selected}]
+    const pending = submitApprovalCommand(ds, {...submission, nextNode})
+    if (mode === 'default' || mode === 'extended') {
       await pending
       expect(http.calls).toHaveLength(1)
       expect(http.calls[0]?.data).toMatchObject({nextNode})

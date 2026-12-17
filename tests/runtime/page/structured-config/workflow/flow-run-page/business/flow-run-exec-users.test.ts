@@ -12,3 +12,8 @@ it('retains an explicitly empty candidate scope and declared selection constrain
 it('rejects ambiguous node configuration rather than widening candidates', () => {
   expect(() => parseFlowRunExecUsers({execUser: [{nodeId: 'N1', userList: []}, {nodeId: 'N1', userList: []}]})).toThrow()
 })
+
+it.each([{NodeId:'N2'}, {nodeId:['N1']}, {allowChange:true, AllowChange:false}, {allowChange:null, AllowChange:true},
+  {userList:[{UserId:'U:1'}]}, {userList:[{UserId:' U1'}]}, {userList:[{UserId:'U1', UserName:['假名']}]}])('rejects ambiguous personnel configuration %j', overrides => {
+  expect(() => parseFlowRunExecUsers({execUser:[{nodeId:'N1', maxNum:1, userList:[], ...overrides}]})).toThrow()
+})

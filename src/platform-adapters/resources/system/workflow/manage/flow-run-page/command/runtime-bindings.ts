@@ -6,6 +6,7 @@ import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
+import {captureHandlingPeople} from '../input/handling-people'
 import {captureHandlingOptions} from './handling-options'
 import {captureHandlingWaiting} from './handling-waiting'
 import {FlowRunCommandResource} from './flow-run-command-resource'
@@ -35,7 +36,8 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
     const client = createFlowRunPageClient({http: input.http, readScope: input.readScope, scenarioId: FLOW_MONITOR_SCENARIO_ID, assertCurrent: guard})
     const appendClient = createFlowAppendUserClient({http: input.http, readScope: input.readScope, scenarioId: FLOW_MONITOR_SCENARIO_ID, assertCurrent: guard})
     return new FlowRunCommandResource({view, guard,
-      captureInput: row => row['action'] === 'append' ? captureAppendSelection(ds, row) : undefined,
+      captureInput: row => row['action'] === 'submit' ? captureHandlingPeople(ds, row['nextNode'], 'command')
+        : row['action'] === 'append' ? captureAppendSelection(ds, row) : undefined,
       captureTarget: row => {
         if (row['action'] === 'forceBack' && !String(row['nodeId'] ?? '').trim()) throw Error('强制退回缺少目标节点')
         guard()

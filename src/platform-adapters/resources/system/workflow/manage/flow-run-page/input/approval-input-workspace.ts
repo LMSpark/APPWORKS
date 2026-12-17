@@ -7,6 +7,7 @@ import {bindDataSetReadonlyCommandQuery, buildDataViewKey, ensureDataSetResource
 import {isRecord} from '@spark-appworks/spark-utils'
 import {assertFlowRunBranches, assertFlowRunReturn, readFlowRunNextTargets, readFlowRunForceTargets} from '../flow-run-handle-options'
 import {parseFlowRunExecUsers} from '../flow-run-exec-users'
+import {captureHandlingPeople} from './handling-people'
 import {createFlowRunCandidatesBinding} from '../query/candidates-binding'
 
 type Target = Readonly<{flowObjectId: string; modelId: string; stepId: string; busRowId: string; formid: string}>
@@ -128,11 +129,11 @@ export class FlowRunApprovalInputWorkspace {
     const current = isRecord(data['curNode']) ? data['curNode'] : {}
     let nodes: ReadonlyArray<Readonly<{NodeId: string; ExecUserList: string[]}>> = []
     const returnState = {value: false}
-    const candidateProofs: Array<() => void> = []
+    let assertPeople: (() => void) | undefined
     let selected: Array<Readonly<{nodeId: string; title: string; direction: string; selectedUsers: string[]}>> = []
     let nodeId = ''
     if (action === 'submit') {
-      const definitions = readFlowRunNextTargets(data), configs = parseFlowRunExecUsers(data)
+      const definitions = readFlowRunNextTargets(data)
       if (this.nodes.rows.length !== definitions.length) throw Error('办理节点参数与原选项不符')
       selected = this.nodes.rows.flatMap(row => {
         const id = this.nodes.getPkKey(row), value = id === undefined ? undefined : this.nodes.getEditingRow(id) ?? row
@@ -140,22 +141,8 @@ export class FlowRunApprovalInputWorkspace {
         if (!node || !value) throw Error('办理节点身份不符')
         if (value['selected'] !== true) return []
         if (node.direction !== 'forward' && node.direction !== 'backward') throw Error('办理节点方向尚未确认')
-        const users = value['ExecUserList'], config = configs.find(item => item.nodeId === id), max = config?.maxNum ?? 0, min = config?.minNum ?? 0
-        if (!Array.isArray(users) || users.some((user: unknown) => typeof user !== 'string') || new Set(users).size !== users.length) throw Error('办理人员选择无效或重复')
-        if (users.length > max) throw Error(`${node.title}办理人数超过${max}`)
-        if (users.length < min) throw Error(`${node.title}办理人数少于${min}`)
-        const allowed = config?.users.map(user => `${user.id}:${user.name || user.id}`) ?? []
-        if (config?.allowChange === true && max > 0) {
-          const candidates = this.options.dataSet.getView('ApprovalCandidates', `node-${definitions.indexOf(node)}`)
-          if (!candidates || candidates.queryContext['nodeId'] !== id) throw Error('办理人员缺少原节点候选视图')
-          candidateProofs.push(candidates.captureReadResult())
-          for (const user of users) {
-            const matches = candidates.rows.filter(candidate => candidate['value'] === user)
-            const match = matches[0]
-            if (matches.length !== 1 || !match) throw Error('办理人员不在原候选范围')
-            candidateProofs.push(candidates.captureReadRow(match, ['id', 'name', 'value', 'nodeId']))
-          }
-        } else if (users.some((user: unknown) => !allowed.includes(String(user)))) throw Error('办理人员不在原候选范围')
+        const users = value['ExecUserList']
+        if (!Array.isArray(users) || users.some((user: unknown) => typeof user !== 'string')) throw Error('办理人员选择无效')
         if (value['checkedReturn'] === true) {
           if (node.direction !== 'backward' || node.isTurnBack !== true) throw Error('该节点不允许返回原办理人')
           returnState.value = true
@@ -164,6 +151,7 @@ export class FlowRunApprovalInputWorkspace {
       })
       nodes = selected.map(node => ({NodeId: node.nodeId, ExecUserList: node.selectedUsers}))
       assertFlowRunBranches(data, nodes, returnState.value)
+      assertPeople = captureHandlingPeople(this.options.dataSet, nodes, 'page')
     } else if (action === 'forceBack') {
       nodeId = String(parameters['forceNodeId'] ?? '')
     }
@@ -176,7 +164,7 @@ export class FlowRunApprovalInputWorkspace {
     const signature = JSON.stringify(input)
     const sourceGuard = this.sourceGuard
     return {input, payload, assertCurrent: () => {
-      candidateProofs.forEach(proof => proof())
+      assertPeople?.()
       continuation?.assertCurrent()
       if (this.sourceGuard !== sourceGuard || this.target !== target || JSON.stringify(input) !== signature || JSON.stringify(this.captureParameters(action).input) !== signature) throw Error('办理参数已变化')
     }}

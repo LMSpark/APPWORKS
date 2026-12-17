@@ -1,6 +1,6 @@
 import {afterEach, describe, expect, it} from 'vitest'
 import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
-import {defineComponent, h, type VNode} from 'vue'
+import {defineComponent, h, ref, type VNode} from 'vue'
 import ElementPlus, {ElInput, ElInputNumber, ElSelect, ElSwitch} from 'element-plus'
 import {SparkData, type DataView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -27,6 +27,55 @@ async function fixture(cfg: unknown, children: () => VNode[]) {
 const editedConfig = (view: DataView) => JSON.parse(String(view.getEditingRow('a')?.['cfg']))
 
 describe('standard field valuePath members', () => {
+  it.each(['switch', 'return', 'whole', 'format cycle', 'equivalent'])('checks the original member after async change: %s', async mode => {
+    const path = ref(['title']), format = ref<'text' | 'native'>('text')
+    let finish!: () => void, started = false
+    const pending = new Promise<void>(resolve => {finish = resolve})
+    const updates: string[] = []
+    const {wrapper, view} = await fixture('{"title":"old","note":"keep"}', () => [
+      h(FieldText, {field: 'cfg', valuePath: path.value, valueFormat: format.value,
+        onChange: async () => {started = true; await pending},
+        'onUpdate:modelValue': (value: string) => updates.push(value)}),
+    ])
+    wrapper.getComponent(ElInput).vm.$emit('update:modelValue', 'new')
+    await flushPromises()
+    expect(started).toBe(true)
+    if (mode === 'format cycle') format.value = 'native'
+    else path.value = mode === 'equivalent' ? ['title'] : mode === 'whole' ? [] : ['note']
+    await flushPromises()
+    if (mode === 'return') path.value = ['title']
+    if (mode === 'format cycle') format.value = 'text'
+    await flushPromises()
+    finish()
+    await flushPromises()
+    if (mode === 'equivalent') {
+      expect(updates).toEqual(['new'])
+      expect(editedConfig(view)).toEqual({title: 'new', note: 'keep'})
+    } else {
+      expect(updates).toEqual([])
+      expect(view.hasEditingChanges()).toBe(false)
+    }
+  })
+
+  it('releases a creatable select popup after an in-place member switch and accepts the new target', async () => {
+    const path = ref(['left'])
+    const options = [{label: 'A', value: 'a'}, {label: 'B', value: 'b'}]
+    const {wrapper, view} = await fixture('{"left":"a","right":"a"}', () => [
+      h(FieldSelect, {field: 'cfg', valuePath: path.value, options, allowCreate: true, filterable: true}),
+    ])
+    const old = wrapper.getComponent(ElSelect)
+    old.vm.$emit('visible-change', true)
+    await flushPromises()
+    path.value[0] = 'right'
+    await flushPromises()
+    old.vm.$emit('update:modelValue', 'b')
+    await flushPromises()
+    expect(view.hasEditingChanges()).toBe(false)
+    wrapper.getComponent(ElSelect).vm.$emit('update:modelValue', 'b')
+    await flushPromises()
+    expect(editedConfig(view)).toEqual({left: 'a', right: 'b'})
+  })
+
   it('reads and writes text, number, switch and select members through the source field', async () => {
     const {wrapper, view} = await fixture('{"keep":true,"title":"t","limit":3,"on":false,"mode":"a"}', () => [
       h(FieldText, {field: 'cfg', valuePath: ['title']}),

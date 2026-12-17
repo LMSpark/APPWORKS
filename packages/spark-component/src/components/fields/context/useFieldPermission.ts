@@ -4,7 +4,7 @@
  * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
  * AI用途：需要定位 components/fields/context/useFieldPermission 的声明、导出和使用边界时，从本模块开始。
  */
-import { computed, getCurrentInstance } from 'vue'
+import { computed, getCurrentInstance, shallowRef, watch } from 'vue'
 import { useFormDisabled } from 'element-plus'
 import { DataFieldMember, DataView, FieldVisibility } from '@spark-appworks/spark-data'
 import type { DataFieldMemberFormat, DataFieldMemberPath } from '@spark-appworks/spark-data'
@@ -279,8 +279,22 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     else writeField(fieldName.value, sourceValue)
   }
 
+  // 同一行、同一源字段可先后绑定不同 JSON 成员。切回原路径也不能接收旧操作。
+  const memberRevision = shallowRef(0)
+  if (options.member) {
+    watch(() => {
+      const member = jsonMember.value
+      return member && JSON.stringify([member.format, member.path])
+    }, () => { memberRevision.value++ }, {flush: 'sync'})
+  }
+  function captureBindingGuard(): () => boolean {
+    const revision = memberRevision.value
+    const bound = binding.captureWriteGuard()
+    return () => bound() && revision === memberRevision.value
+  }
+
   function captureWriteGuard(): () => boolean {
-    const valid = binding.captureWriteGuard()
+    const valid = captureBindingGuard()
     return () => valid() && isCurrentFieldEditable.value
   }
 
@@ -322,7 +336,7 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     validationRules,
     captureWriteGuard,
     saveEditingRow,
-    captureBindingGuard: binding.captureWriteGuard,
+    captureBindingGuard,
     writeField,
   }
 }

@@ -38,6 +38,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L283)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
+
+[文本输入](../../tests/ui/field/field-value-path-member.test.ts#L30)等待期间切换成员、切回、改绑整个字段或切换格式后恢复，均无编辑和更新事件。等价路径新数组仍写原标题且保留备注。[允许新建的选择框](../../tests/ui/field/field-value-path-member.test.ts#L60)原位修改路径后，旧弹层选择无效，新弹层只改目标成员。
+
 2026-12-16 第 716 批（05-01-03-02-04，本地验证）。[表格事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L552)按本次视图的主键字段捕获原选择和触发目标，等待后逐项核对。对象相同但键变化时不切行、不改选择。取消或改键后由仍有效的事件恢复高亮或勾选，无键视图继续核原对象。[三个事件反例](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L145)核对行点击、当前行和多选，另用实际点击及复选框验证原生状态恢复。组件不发保存，已派发业务操作的结果仍归原调用。
 
 2026-12-16 第 715 批（05-01-03-02-03，本地验证）。[字段变更](../../packages/spark-component/src/components/fields/data-components/composables/value/useControlledFieldChange.ts#L53)在读取旧值及分派业务回调前核对当前绑定、可写状态和操作意图，异步返回后再次核对。[原查询字段](../../tests/ui/field/value/field-basic-value-controls.test.ts#L454)在表单锁定时不回调、不发更新、不写草稿，解锁后仅原许可可写的字段响应一次，再锁定不追加事件。[包内反例](../../packages/spark-component/src/tests/runtime/controlled-field-change.test.ts#L4)覆盖绑定或意图在回调前及等待期间失效。缺失与显式空授权的正式合同仍待服务方确认。

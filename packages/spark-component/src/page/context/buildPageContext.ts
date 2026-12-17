@@ -166,7 +166,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
 
     $page: {
       get inputs() { assertCurrent(); return inputs },
-      async copyText(text) { assertCurrent(); await pageService.copyText(text); assertCurrent() },
+      copyText(text) { return interact(() => pageService.copyText(text)) },
       showMessage(...args) { assertCurrent(); pageService.showMessage(...args) },
       showConfirm(...args) { return interact(() => pageService.showConfirm(...args)) },
       showPrompt(...args) { return interact(() => pageService.showPrompt(...args)) },
@@ -192,7 +192,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
         })
       },
       browseFiles(...args) { return interact(() => pageService.browseFiles(...args)) },
-      async uploadFiles(...args) { assertCurrent(); const value = await pageService.uploadFiles(...args); assertCurrent(); return value },
+      uploadFiles(...args) { return interact(() => pageService.uploadFiles(...args)) },
       showLoading(...args) { assertCurrent(); pageService.showLoading(...args) },
       navigate(...args) { assertCurrent(); pageService.navigate(...args) },
       getDataSet(scenarioId: string) { assertCurrent(); return pageRuntime.getDataSet(scenarioId) },

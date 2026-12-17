@@ -145,3 +145,36 @@ it('expires retained API methods by registration and script lifetime', async () 
     expect(refresh.mock.calls).toEqual([['one'],['two'],['three']])
   } finally {runtime.dispose()}
 })
+
+it.each(['copy','upload'])('keeps %s completion and errors in the originating activation', async kind => {
+  const runtime = new PageRuntime({pageId:'ticket',scenarioIds:[],loadScenario:vi.fn()})
+  const router = createRouter({history:createMemoryHistory(),routes:[]})
+  let activation = 1
+  const failure = Error('original failure')
+  const dispatch = vi.fn(async () => {})
+  const context = buildPageContext({pageRuntime:runtime,signal:new AbortController().signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},
+    captureInteraction() {
+      const original = activation
+      return () => {if (!original || original !== activation) throw Error('inactive')}
+    },
+    pageService:{...buildPageService(router),copyText:dispatch,uploadFiles:async()=>{await dispatch();return []}},
+  })
+  const invoke = async () => kind === 'copy' ? context.$page.copyText('K') : context.$page.uploadFiles({action:'/upload',files:[]})
+  try {
+    const pending = invoke()
+    activation = 0
+    await expect(pending).rejects.toThrow('inactive')
+    await expect(invoke()).rejects.toThrow('inactive')
+    expect(dispatch).toHaveBeenCalledOnce()
+    activation = 2
+    dispatch.mockRejectedValueOnce(failure)
+    const late = invoke()
+    activation = 3
+    await expect(late).rejects.toThrow('inactive')
+    dispatch.mockRejectedValueOnce(failure)
+    await expect(invoke()).rejects.toBe(failure)
+    await invoke()
+    expect(dispatch).toHaveBeenCalledTimes(4)
+  } finally {runtime.dispose()}
+})

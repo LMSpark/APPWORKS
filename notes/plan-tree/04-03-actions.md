@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1039 批（04-03-02，本地验证）。页面脚本的[复制](../../packages/spark-component/src/page/context/buildPageContext.ts#L169)与[上传](../../packages/spark-component/src/page/context/buildPageContext.ts#L195)沿用弹窗的激活期检查。停用时禁止新派发，切走再返回不把原请求的成功或异常交给新交互，宿主已发请求不撤销、不重投。[脚本上下文](../../packages/spark-component/src/tests/runtime/page-context-inputs.test.ts#L149)核停用、迟到成功和失败，以及当前调用正常返回或保留原异常。[工单页挂载](../../tests/runtime/page/page-dialog-navigation.test.ts#L215)在同一缓存实例切走并返回后，原请求完成不跳转，新点击独立完成后才打开工单 K。
+
 2026-12-18 第 1038 批（04-03-01，本地验证）。[更新动作](../../packages/spark-component/src/page/actions/action-data.ts#L998)只核对本次待写字段的可见性、可见原值和本地草稿，区分缺失与显式赋值。独立确认、输入完成和批量逐项派发前重核，其他字段的编辑不阻断本次操作。[输入框](../../packages/spark-component/src/page/actions/action-data.ts#L510)按触发行的可见编辑值预填，不向用户展示被遮蔽的原值。[包内反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L138)核同键行原地变化及无关编辑。[工单操作](../../tests/ui/component/zero-code-events.test.ts#L1498)核当前行与触发行不同、确认时改草稿、首行已发后次行改值。保留已发项，停止后续提交。
 
 2026-12-16 第 709 批（04-03-03，本地验证）。[取消修改按钮](../../packages/spark-component/src/page/actions/node-to-descriptor.ts#L263)拒绝无效范围、空视图键和非文本确认消息。省略范围仍表示全部，current 只处理当前行。[内置确认](../../packages/spark-component/src/page/actions/action-executor.ts#L326)与独立确认共用原草稿核对。[配置反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L90)和[两行编辑](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L952)核拒绝确认、缺确认服务、换行、原编辑变化、新增改项、退出和续办分支替换时保留草稿。确认当前行后另一行保持原样，确认全部才撤销两行。只处理本地待取消修改，不撤回已发请求。

@@ -211,3 +211,43 @@ it('clears the original selector when the page is cached and keeps a reopened ch
     expect(copyText).toHaveBeenCalledExactlyOnceWith('returned')
   } finally {wrapper.unmount();closeAppSelector();runtime.dispose()}
 })
+
+it.each(['copy','upload'])('prevents a late %s from navigating after a cached page reopens', async kind => {
+  const router = createRouter({history:createMemoryHistory(),routes:['/','/ticket/K'].map(path=>({
+    path,component:defineComponent({render:()=>h('div')}),
+  }))})
+  await router.push('/')
+  const visible = ref(true)
+  const tool = new PageTool({pageId:'ticket'})
+  tool.hydrateFileText('rule.json',JSON.stringify([{type:'button',props:{class:'send',onClick:'send'},children:['继续']}]))
+  const call = kind === 'copy' ? "copyText('K')" : "uploadFiles({action:'/upload',files:[]})"
+  tool.hydrateFileText('script.js',`async function send(){await $page.${call}; $page.navigate('/ticket/K')}`)
+  tool.markLoaded()
+  const runtime = markRaw(new PageRuntime({tool,scenarioIds:[],loadScenario:vi.fn()}))
+  let finish!: () => void
+  const dispatch = vi.fn(()=>new Promise<void>(resolve=>{finish=resolve}))
+  const host = defineComponent({setup(){
+    useSparkComponent({type:'ticket-host'}).sparkProvide(PAGE_RUNTIME_SERVICES,{pageService:{
+      copyText:dispatch,uploadFiles:async()=>{await dispatch();return []},
+    }})
+    return ()=>h(KeepAlive,null,{default:()=>visible.value?h(SparkPageRenderer,{pageRuntime:runtime,routeSnapshot}):null})
+  }})
+  const wrapper = mount(host,{global:{stubs:{SparkComponentRenderer:false,'spark-component-renderer':false},plugins:[Spark.createPlugin(),router]}})
+  try {
+    await flushPromises()
+    await wrapper.get('.send').trigger('click')
+    expect(dispatch).toHaveBeenCalledOnce()
+    visible.value=false
+    await flushPromises()
+    visible.value=true
+    await flushPromises()
+    finish()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    await wrapper.get('.send').trigger('click')
+    expect(dispatch).toHaveBeenCalledTimes(2)
+    finish()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/ticket/K')
+  } finally {wrapper.unmount();runtime.dispose()}
+})

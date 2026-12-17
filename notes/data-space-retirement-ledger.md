@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十九批（04-03-02 页面入口与交接，1 批）。** [脚本交接](plan-tree/04-03-actions.md#验收标准) main 改前 a8f3402730e479b1da248eb368f410aa1a0ba03f。复制和上传仅检查页面代次，缓存页重新激活时旧脚本仍能跳转。改前包内两项、挂载两项失败。spark-component 用原交互检查约束派发和结果交付。保留已发操作归属及预览禁传。
+
+修正测试脚本字符串拼接后复验。改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 354 项）、verify:cross-layer 的 page-context-inputs 8/8 和 page-dialog-navigation 24/24、脚本生命周期、预览上传、组件访问与高级字段 4 文件 55/55 均退出 0。使用模拟宿主，未操作实际剪贴板或上传文件，未改分母。正式资源归属和回执待服务方提供样本后联验。接续[退出、取消与恢复](plan-tree/04-03-actions.md#04-03-03)。
+
 **2026-12-18 第一千零三十八批（04-03-01 事件与动作配置，1 批）。** [原次字段复核](plan-tree/04-03-actions.md#验收标准) main 改前 c7d5601c0471529b1aae59e2fdb57e352ac95d68。改前包内 3 项、工单动作 5 项失败。原行和主键不变时，旧确认仍能覆盖更新后的字段，输入框亦未读取已有草稿。spark-component 在原行上捕获待写字段，按原键取本地草稿。字段变更停止派发，未改变其他行、字段的草稿和原有授权判断。
 
 改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 352 项）、verify:cross-layer 的 action-confirmation 45/45 和 zero-code-events 201/201、权限与来源及按钮回调 71/71、dataview-crud-bridge 243/243 均退出 0。未调整分母，未操作实服。服务并发写入约束和正式回执仍须服务方提供可验合同及样本。接续[页面入口与交接](plan-tree/04-03-actions.md#04-03-02)。

@@ -7,7 +7,7 @@ import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spa
 
 type Row=Record<string,string>
 class InterfaceHttp extends HttpClientBase{
- interfaces:Row[]=[{rowid:'I1',ProviderID:'P1',Name:'weather',RequestType:'Body/Json',resultPath:'$.data'},{rowid:'I2',ProviderID:'P1',Name:'upload',RequestType:'FormData',resultPath:''}]
+ interfaces:Row[]=[{rowid:'I1',ProviderID:'P1',Name:'weather',RequestType:'Body',resultPath:'$.data'},{rowid:'I2',ProviderID:'P1',Name:'upload',RequestType:'FormData',resultPath:''}]
  params:Row[]=[{parid:'A',pid:'I1',parname:'city',parzdtype:'string',testvalue:'wuhan'},{parid:'B',pid:'I1',parname:'opts',parzdtype:'object',testvalue:'{"unit":"c"}'},
   {parid:'C',pid:'I2',parname:'name',parzdtype:'string',testvalue:'a.txt'}]
  calls:RequestConfig[]=[];failure:'none'|'rejected'|'lost'='none'
@@ -246,4 +246,45 @@ it('保留字段在 Body 内属于独立业务参数',async()=>{
  await f.save()
  expect(f.http.calls).toHaveLength(1)
  expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{qy_is_filter:'wuhan'},qy_is_filter:'$.data'})
+})
+
+it.each(['','Body/Json','Body/FormData',' Body ','Multipart'])('调用合同拒绝未知请求类型 %s',async RequestType=>{
+ const f=await fixture(http=>{http.interfaces[0]={...http.interfaces[0]!,RequestType}})
+ await expect(f.command.addRow({interfaceId:'I1'})).rejects.toThrow('请求类型')
+ expect(f.command.rows).toEqual([])
+ expect(f.http.calls).toEqual([])
+})
+it.each([
+ ['Body','object','[]'],['Body','object','null'],['Body','object','false'],['Body','array','{}'],
+ ['Body','array','0'],['FormData','array','{}'],['FormData','object','[]'],['FormData','array','null'],
+])('调用合同校验 %s 的 %s 结构 %s',async(RequestType,parzdtype,testvalue)=>{
+ const f=await fixture(http=>{
+  http.interfaces[0]={...http.interfaces[0]!,RequestType}
+  http.params[1]={...http.params[1]!,parzdtype,testvalue}
+ })
+ await expect(f.command.addRow({interfaceId:'I1'})).rejects.toThrow('JSON')
+ expect(f.command.rows).toEqual([])
+ expect(f.http.calls).toEqual([])
+})
+it.each(['Body','FormData'])('调用合同保留 %s 文字空格并按正文承载数组',async RequestType=>{
+ const raw=' [0, false, null, " x "] ',city='  武汉  '
+ const f=await fixture(http=>{
+  http.interfaces[0]={...http.interfaces[0]!,RequestType}
+  http.params[1]={...http.params[1]!,parzdtype:'array',testvalue:raw}
+ })
+ f.parameters.updateEditingValue('A','testvalue',city)
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ await f.save()
+ expect(f.http.calls).toHaveLength(1)
+ const data=f.http.calls[0]?.data
+ if(RequestType==='Body')expect(data).toEqual({qy_client_param:{city,opts:[0,false,null,' x ']},qy_is_filter:'$.data'})
+ else expect(data instanceof FormData?[...data.entries()]:data).toEqual([['city',city],['opts',raw],['qy_is_filter','$.data']])
+})
+it('调用合同捕获后仅文字空格变化也不得派发',async()=>{
+ const f=await fixture()
+ await f.command.addRow({interfaceId:'I1'})
+ f.parameters.updateEditingValue('A','testvalue',' wuhan ')
+ await expect(f.save()).rejects.toThrow('输入参数已变化')
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ expect(f.http.calls).toEqual([])
 })

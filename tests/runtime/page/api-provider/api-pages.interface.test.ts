@@ -778,3 +778,29 @@ it.each([['Name','新令牌'],['LinkUrl','/token2']])('接口寻址保存前核�
   expect(f.http.invocations).toEqual([])
   expect(f.interfaces.hasUnconfirmedSave).toBe(false)
 })
+
+it.each([
+ {tab:'调用输出',action:'调用',RequestType:'Unknown',parzdtype:'string',testvalue:'ok',message:'请求类型'},
+ {tab:'调用输出',action:'调用',RequestType:'Body',parzdtype:'object',testvalue:'[]',message:'JSON 对象'},
+ {tab:'输出内容',action:'重新设置输出',RequestType:'Body',parzdtype:'array',testvalue:'{}',message:'JSON 数组'},
+ {tab:'输出内容',action:'重新设置输出',RequestType:'FormData',parzdtype:'object',testvalue:'null',message:'JSON 对象'},
+])('调用合同阻止 $action 派发 $RequestType $parzdtype 错形值',async({tab,action,RequestType,parzdtype,testvalue,message})=>{
+  records('Base_DataServiceInterface').find(row=>row['rowid']==='I1')!['RequestType']=RequestType
+  Object.assign(records('_Base_ParamList').find(row=>row['pid']==='I1')!,{parzdtype,testvalue})
+  const f=await interfaceFixture()
+  f.select('I1')
+  const inputs=f.ds.getView('_Base_ParamList')!,calls=f.ds.getView('InterfaceCallRequest')!,outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(inputs.rows).toHaveLength(1))
+  await f.tab(tab)
+  if(tab==='输出内容')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  const names=outputs.rows.map(row=>row['enname'])
+  await button(f.wrapper,action)!.trigger('click')
+  await flushPromises()
+  expect(f.http.invocations).toEqual([])
+  expect(calls.rows).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(outputs.rows.map(row=>row['enname'])).toEqual(names)
+  expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.http.saves).toEqual([])
+  expect(f.wrapper.text()).toContain(message)
+})

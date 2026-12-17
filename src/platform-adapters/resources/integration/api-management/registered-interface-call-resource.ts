@@ -75,7 +75,7 @@ export class RegisteredInterfaceCallResource{
    const patch=interfaces.getEditingPatch(interfaceId)
    if(patch&&identity.some(field=>Object.hasOwn(patch,field)))throw Error('INTERFACE_CALL_SOURCE: 接口名称或参数类型尚未保存，请先保存接口')
    if(identity.some(field=>interfaces.fieldAccess(row,field).read!=='visible'))throw Error('INTERFACE_CALL_PERMISSION: 接口身份字段不可读')
-   const provider=text(row['ProviderID']).trim(),name=text(row['Name']).trim(),form=text(row['RequestType'])==='FormData'
+   const provider=text(row['ProviderID']).trim(),name=text(row['Name']).trim(),form=usesFormData(row['RequestType'])
    if(!provider||!name)throw Error('INTERFACE_CALL_SOURCE: 接口缺少提供商或名称')
    const interfaceFields=[...identity,'resultPath']
    if(interfaces.fieldAccess(row,'resultPath').read!=='visible')throw Error('INTERFACE_CALL_PERMISSION: 结果过滤不可读')
@@ -92,7 +92,7 @@ export class RegisteredInterfaceCallResource{
     const parameterPatch=parameters.getEditingPatch(key)
     if(parameterPatch&&parameterIdentity.some(field=>Object.hasOwn(parameterPatch,field)))throw Error('INTERFACE_CALL_PARAMETERS: 请先保存参数定义')
     const assertParameter=parameters.captureReadRow(source,parameterFields)
-    const readValue=()=>text((parameters.getEditingRow(key)??source)['testvalue']).trim()
+    const readValue=()=>text((parameters.getEditingRow(key)??source)['testvalue'])
     parameterReads.push(()=>{
      assertParameter()
      const current=parameters.getEditingPatch(key)
@@ -104,8 +104,8 @@ export class RegisteredInterfaceCallResource{
     const paramName=text(source['parname']).trim(),value=readValue(),type=text(source['parzdtype'])
     RegisteredInterfaceCallApi.assertParameterName(paramName,form)
     if(Object.hasOwn(values,paramName))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”重复`)
-    try{values[paramName]=!form&&(type==='object'||type==='array')?JSON.parse(value):value}
-    catch{throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”的测试值不是有效JSON`)}
+    const parsed=parseParameterValue(paramName,type,value)
+    values[paramName]=form?value:parsed
    }
    const assertRead=()=>{
     if(interfaces.currentRow!==row)throw Error('INTERFACE_CALL_SOURCE: 当前接口已切换')
@@ -195,4 +195,24 @@ export function currentInterfaceReceipt(command:DataView):InterfaceReceipt|undef
  const receipt=receipts.get(command)
  try{receipt?.assertCurrent();return receipt}
  catch{return undefined}
+}
+
+/** 与接口参数类型选项的正式值一致，显示文字不能决定实际请求路径。 */
+function usesFormData(requestType:unknown):boolean{
+ if(requestType==='Body')return false
+ if(requestType==='FormData')return true
+ throw Error('INTERFACE_CALL_SOURCE: 请求类型缺失或不受支持，请核对接口定义')
+}
+
+/** 两种正文均校验声明的结构，表单传原文本，JSON 正文使用解析值。 */
+function parseParameterValue(name:string,type:string,value:string):unknown{
+ if(type!=='object'&&type!=='array')return value
+ let parsed:unknown
+ try{parsed=JSON.parse(value)}
+ catch{throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”的测试值不是有效JSON`)}
+ if(type==='array'&&!Array.isArray(parsed))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”须为 JSON 数组`)
+ if(type==='object'&&(parsed===null||typeof parsed!=='object'||Array.isArray(parsed))){
+  throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${name}”须为 JSON 对象`)
+ }
+ return parsed
 }

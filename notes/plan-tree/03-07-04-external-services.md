@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 989 批（03-07-04-01）。[命令准备](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L78)按[实际请求类型](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L201)分派 Body 或 FormData。[类型选项](../../tests/runtime/page/api-provider/api-provider.fixture.ts#L158)中 Body/Json 与 Body/FormData 为显示文字，已修正旧资源夹具。空值、显示文字和未知类型不进入命令行。声明为 object 或 array 的测试值均须[验证 JSON 结构](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L208)，对象不接受 null 或数组。Body 使用解析值，FormData 使用原文。普通测试文字保留首尾空格，[派发前复核](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L95)沿用相同取值规则。
+
+[资源对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L251)验证无效类型、错形、[正文实参](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L269)与仅空格变化。[页面调用和重设输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L787)拒绝时无调用、无待确认命令、无输出修改。仅验证本地传输夹具，服务实际类型字典、执行许可和请求关联仍待核实。
+
 第 988 批（03-07-04-01）。[接口场景和配置场景](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L203)共用[寻址预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L137)。改名、改路径或删除先在原提供方按旧名取得唯一正式记录，比对原键、名称和路径，按原键查公共参数。新增或改名还要核新名是否已占用。沿[原页面元数据空间](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L124)按提供方、接口类型、适用的旧名和新名查正式模型。存在引用或来源不明时停止，不自动修改下游。
 
 [命名视图](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L201)覆盖两个场景、原键替换、路径变化、读取后出现重名、旧名或新名已有模型、缺宿主及等待期间切域。[其他提供方同名](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L232)允许修改并按原键独立重开。[页面保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L768)被公共参数拦截时保留草稿，零写入、零调用。[仅改结果过滤](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L258)不查上述引用。均为本地夹具。尚缺正式别名与并发迁移裁决合同，待服务方明确适用范围，按原接口键核旧名与别名、迁移回执、独立重开及消费应用实际来源。

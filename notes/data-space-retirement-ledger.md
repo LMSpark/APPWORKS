@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十七批（04-01-03-02-03 布局与事件，1 批）。** [脚本事件](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-03) main 改前与三端一致 89d162bffe3dc3c2a3d09cfe8f086b7d545770d1。原脚本仅查询时核调用，已取走的方法可在组件重登或页面重载后执行，改前两例复现。spark-component 按登记包装脚本可见的组件自有成员与方法，保留接收者及同次方法身份。首次 ESLint 指出反射返回类型问题，显式按未知值处理，补核只读对象、访问器和标签停用。未改登记表、宿主调用接口与已发操作。
+
+改前后 pnpm run typecheck、显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 327 项）通过。pnpm run verify:cross-layer 配对 page-context-inputs 6/6 和 page-components-access 11/11。pnpm exec vitest run 覆盖 spark-page-renderer-binding、spark-page-renderer-event-lifecycle、renderer-table-auto-columns，3 文件 45 项通过，定版命令均退出 0。未改分母，未验企业实际浏览器与实服。待应用方给出正式工单页面和适用版本，双实例分别核触发对象和原次交付。接续 [04-01-03-02-04 重核与交付](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-04)。
+
 **2026-12-18 第一千零二十六批（04-01-03-02-02 接收调用，1 批）。** [原生视图绑定](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-02) main 改前与三端一致 f5189475ab13c939f55c1f0d7f8d73b07e531bec。原可选视图只在有节点输入时固定，页面准备或主查询结束前的同名替换可被接纳，首读途中释放后仍保留旧视图。共享宿主固定原视图并在首读结束时复核，缺失与失效只影响可选区块。未改必需视图首读、延后场景加载顺序及包接口。
 
 新增 3 项改前均失败，首轮 2 文件 90 项通过。定版 pnpm exec vitest run 覆盖直接引用 use-feature-page-runtime 的 8 份测试、mp-open、enterprise-app-auth 和 native-page-runtime-session，16 文件 662 项通过。改前后 pnpm run typecheck、显式 ESLint 和 pnpm run verify:file-size 均退出 0。未改分母。未验实服，待工单应用方和服务方提供两企业正式节点与可选设备引用后分别核原视图首读及缺项隔离。接续 [04-01-03-02-03 布局与事件](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-03)。

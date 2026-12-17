@@ -3,6 +3,7 @@ import {ref} from 'vue'
 import {createMemoryHistory, createRouter} from 'vue-router'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {buildPageContext} from '../../page/context/buildPageContext'
+import {createPageComponentRegistry} from '../../page/context/page-component-registry'
 import {buildPageService} from '../../page/services/buildPageService'
 
 it('exposes only declared page inputs and expires the script context on abort', async () => {
@@ -104,5 +105,43 @@ it('does not deliver a late choice from a host that ignores caller cancellation'
     const late=context.$page.selectEntities({options,signal:second.signal})
     second.abort()
     await expect(late).resolves.toBeNull()
+  } finally {runtime.dispose()}
+})
+
+it('expires retained API methods by registration and script lifetime', async () => {
+  const runtime = new PageRuntime({pageId:'orders',scenarioIds:[],loadScenario:vi.fn()})
+  const controller = new AbortController()
+  let active = true
+  const registry = createPageComponentRegistry()
+  const context = buildPageContext({pageRuntime:runtime,signal:controller.signal,pageContainer:ref(null),
+    pageRoute:{path:'/',fullPath:'/',name:null,params:{},query:{},hash:''},
+    pageService:buildPageService(createRouter({history:createMemoryHistory(),routes:[]})),getComponentRegistry:()=>registry,
+    captureInteraction:()=>()=>{if (!active) throw Error('inactive tab')}})
+  const refresh = vi.fn((key:string) => key)
+  const api = Object.freeze({refresh, get reload() { return refresh }, label:'orders', read() { return this.label }})
+  const entry = {id:'orders',type:'r-table',api}
+  registry.registerApi(entry)
+  registry.registerApi({...entry,id:'other'})
+  try {
+    const table = context.$components.getApi<typeof api>('orders')!
+    const [first,second] = context.$components.getApisByType<typeof api>('r-table')
+    expect(first).toBe(table)
+    expect(table.read()).toBe('orders')
+    const saved = first!.reload
+    expect(saved).toBe(table.refresh)
+    active = false
+    expect(() => saved('inactive')).toThrow('inactive tab')
+    active = true
+    expect(table.refresh('one')).toBe('one')
+    registry.unregisterApi('orders')
+    registry.registerApi(entry)
+    expect(() => saved('stale')).toThrow('PAGE_RUNTIME_STALE')
+    expect(() => table.refresh('stale')).toThrow('PAGE_RUNTIME_STALE')
+    expect(second!.refresh('two')).toBe('two')
+    const current = context.$components.getApi<typeof api>('orders')!.refresh
+    expect(current('three')).toBe('three')
+    controller.abort()
+    expect(() => current('aborted')).toThrow('PAGE_RUNTIME_STALE')
+    expect(refresh.mock.calls).toEqual([['one'],['two'],['three']])
   } finally {runtime.dispose()}
 })

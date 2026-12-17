@@ -250,6 +250,8 @@ it('isolates retained script lookups from reused component ids and page containe
   const registry = createPageComponentRegistry()
   const pageContainer = ref(document.createElement('div'))
   const script = () => compileFunctions(`
+    var saved = $components.getApi('orders').refresh
+    var runSaved = function() { return saved() }
     var refresh = function() { return $components.getApi('orders').refresh() }
     var label = function() { return $query('button').textContent }
   `, buildPageContext({pageRuntime:runtime, signal:new AbortController().signal,
@@ -265,20 +267,24 @@ it('isolates retained script lookups from reused component ids and page containe
   }
   try {
     await runtime.load()
-    install('first')
+    const first = install('first')
     const old = script()
     expect(old['refresh']!()).toBe('first')
+    expect(old['runSaved']!()).toBe('first')
     expect(old['label']!()).toBe('first')
     await runtime.reload()
     const refresh = install('second')
     const current = script()
     expect(() => old['refresh']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(() => old['runSaved']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(first).toHaveBeenCalledTimes(2)
     expect(() => old['label']!()).toThrow('PAGE_RUNTIME_STALE')
     expect(refresh).not.toHaveBeenCalled()
     expect(current['refresh']!()).toBe('second')
     expect(current['label']!()).toBe('second')
     runtime.dispose()
     expect(() => current['refresh']!()).toThrow('PAGE_RUNTIME_STALE')
+    expect(() => current['runSaved']!()).toThrow('PAGE_RUNTIME_STALE')
     expect(() => current['label']!()).toThrow('PAGE_RUNTIME_STALE')
     expect(refresh).toHaveBeenCalledOnce()
   } finally {runtime.dispose()}

@@ -12,7 +12,7 @@
  */
 
 import { h, type Ref } from 'vue'
-import type { PageServiceCapability, PageComponentRegistry } from '../../core/capability-keys.js'
+import type { PageServiceCapability, PageComponentRegistry, PageComponentApiEntry } from '../../core/capability-keys.js'
 import type { ContextSnapshot } from '@spark-appworks/spark-utils'
 import type { PageRoute } from '../../runtime'
 import type { PageRuntime } from '@spark-appworks/spark-project-model'
@@ -56,20 +56,61 @@ pageService: PageServiceCapability
   /** 构建时捕获当前调用的模块上下文快照。 */
   getModuleContext?: () => ContextSnapshot | null}
 
-function createComponentAccess(getRegistry?: () => PageComponentRegistry | null): PageContext['$components'] {
+/** 脚本可以保存或解构组件方法。按本次登记包装，保留原接收者，不修改组件提供的只读对象。 */
+function scriptApi(api: unknown, check: () => void): unknown {
+  const methods = new WeakMap<object, (...args: unknown[]) => unknown>()
+  const guard = (value: unknown): unknown => {
+    if (typeof value !== 'function') return value
+    const previous = methods.get(value)
+    if (previous) return previous
+    const invoke = (...args: unknown[]): unknown => {
+      check()
+      const result: unknown = Reflect.apply(value, api, args)
+      return result
+    }
+    methods.set(value, invoke)
+    return invoke
+  }
+  if (api === null || typeof api !== 'object') return guard(api)
+  const exposed = {}
+  for (const key of Reflect.ownKeys(api)) {
+    Object.defineProperty(exposed, key, {
+      enumerable: Reflect.getOwnPropertyDescriptor(api, key)?.enumerable === true,
+      get() { check(); return guard(Reflect.get(api, key)) },
+    })
+  }
+  return exposed
+}
+
+function createComponentAccess(getRegistry: () => PageComponentRegistry | null): PageContext['$components'] {
+  const handles = new WeakMap<PageComponentApiEntry, unknown>()
+  function expose(registry: PageComponentRegistry, entry: PageComponentApiEntry) {
+    if (!handles.has(entry)) {
+      const check = () => {
+        if (getRegistry() !== registry || !registry.listApis(entry.type).includes(entry)) {
+          throw Error('PAGE_RUNTIME_STALE: 组件登记已失效')
+        }
+      }
+      handles.set(entry, scriptApi(entry.api, check))
+    }
+    return handles.get(entry)
+  }
+  function getApi<T = unknown>(id: string): T | null
+  function getApi(id: string): unknown {
+    const registry = getRegistry()
+    const entry = registry?.listApis().find(item => item.id === id)
+    return registry && entry ? expose(registry, entry) ?? null : null
+  }
+  function getApisByType<T = unknown>(type: string): T[]
+  function getApisByType(type: string): unknown[] {
+    const registry = getRegistry()
+    return registry ? registry.listApis(type).map(entry => expose(registry, entry)) : []
+  }
   return {
-    get(id: string) {
-      return getRegistry?.()?.getInstance(id) ?? null
-    },
-    list(type?: string) {
-      return getRegistry?.()?.listInstances(type) ?? []
-    },
-    getApi<T = unknown>(id: string): T | null {
-      return getRegistry?.()?.getApi<T>(id) ?? null
-    },
-    getApisByType<T = unknown>(type: string): T[] {
-      return getRegistry?.()?.getApisByType<T>(type) ?? []
-    },
+    get: id => getRegistry()?.getInstance(id) ?? null,
+    list: type => getRegistry()?.listInstances(type) ?? [],
+    getApi,
+    getApisByType,
   }
 }
 
@@ -103,6 +144,7 @@ export function buildPageContext(deps: PageContextDeps): PageContext {
   // 重载可复用登记表和容器，脚本保存的查询函数每次使用时都要核原调用。
   const componentAccess = createComponentAccess(() => {
     assertCurrent()
+    deps.captureInteraction?.()()
     return deps.getComponentRegistry?.() ?? null
   })
   const currentContainer = () => {

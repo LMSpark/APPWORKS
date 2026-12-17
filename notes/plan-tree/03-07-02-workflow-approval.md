@@ -26,6 +26,8 @@
 
 ## 验收标准
 
+第 935 批（03-07-02-01，开始参数与输出）。[保存参数](../../src/platform-adapters/resources/structured-config/workflow-definition/trigger/start-parameters.ts#L65)前按原参数和原输出核对[删除、改名、换键及改类型](../../src/platform-adapters/resources/structured-config/workflow-definition/output/node-output-references.ts#L33)。发生结构变化时重查[正式定义和唯一开始节点](../../src/platform-adapters/resources/structured-config/workflow-definition/output/node-output-references.ts#L64)，核写权限及后继引用。[仍有引用、无法判定或原值已变](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L88)时两项均不写，预查中[继续编辑](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L108)保留新草稿。输出已一致时[只改默认值](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L119)，分别回读参数、节点输出与后继字段。
+
 2026-12-13 第一百六十三批核[流程追加列表](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/append-list-mount.test.ts#L201)。撤销发出后延迟未知回执，等待原命令及核验结束再释放实例。核验沿用原批次，不能重发保存。14 项挂载测试通过，实服审批与跨应用复用另验。
 
 同一任务由桌面和移动并发办理，另一会话撤权或变更表单。核只有获准目标被受理，后继人独立回查。

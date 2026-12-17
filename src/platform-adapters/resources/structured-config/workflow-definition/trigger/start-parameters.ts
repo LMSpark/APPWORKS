@@ -7,6 +7,8 @@ import type {DataSet,DataRow,DataView} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {id} from '../workflow-definition-shared'
+import {workflowQueryDraftSignature} from '../fields/query-field-context'
+import {assertWorkflowNodeOutputChanges} from '../output/node-output-references'
 
 type ObjectRow=Record<string,unknown>
 function text(value:unknown):string{return typeof value==='string'?value:''}
@@ -44,7 +46,7 @@ export async function saveWorkflowStartParameters(dataSet:DataSet,workflowId:str
  if(params.rows.length!==1||!definition||params.getPkKey(definition)!==workflowId||start.rows.length!==1||!node)throw Error('开始参数定义或开始节点不唯一')
  readable(params,definition,['rowid','Type','inputParams']);readable(start,node,['rowid','workflow_id','position_type','output_mapping'])
  if(definition['Type']!=='workflow'||node['workflow_id']!==workflowId||String(node['position_type'])!=='0')throw Error('开始参数归属不匹配')
- const nodeId=start.getPkKey(node);if(nodeId===undefined)throw Error('开始节点身份缺失')
+ const nodeId=start.getPkKey(node);if(typeof nodeId!=='string'||!nodeId)throw Error('开始节点身份缺失')
  const targets={views:[{tableName:'Base_DataSet',viewId:'default',ids:[workflowId]},{tableName:'Base_WorkflowNodeDefinition',viewId:'start',ids:[nodeId]}]}
  if(params.hasUnconfirmedSave||start.hasUnconfirmedSave)return dataSet.saveChanges(targets)
  if(params.fieldAccess(definition,'inputParams').write!=='allowed'||start.fieldAccess(node,'output_mapping').write!=='allowed')throw Error('当前查询不允许保存开始参数及输出')
@@ -58,6 +60,15 @@ export async function saveWorkflowStartParameters(dataSet:DataSet,workflowId:str
  const normalized=input.map(param=>parameterId(param['rowid'])?param:{...param,rowid:id()})
  const previous=rows(start.getEditingRow(nodeId)?.['output_mapping']),byId=new Map(previous.map(row=>[row['rowid'],row]))
  const output=normalized.map(param=>({...byId.get(param['rowid']),rowid:param['rowid'],pid:null,Name:param['Name'],Description:param['Description']??'',FieldType:param['FieldType']??'string',isParent:false}))
+ const assertParams=params.captureReadResult(),assertStart=start.captureReadResult()
+ const signature=workflowQueryDraftSignature([params,start])
+ const assertCurrent=()=>{
+  assertParams();assertStart()
+  if(workflowQueryDraftSignature([params,start])!==signature)throw Error('开始参数或输出草稿已变化，请重新确认')
+ }
+ await assertWorkflowNodeOutputChanges({dataSet,workflowId,nodeId,before:rows(node['output_mapping']),after:output,
+  startInputs:rows(definition['inputParams']),assertCurrent})
+ assertCurrent()
  if(normalized.some((param,index)=>param!==input[index]))params.updateEditingValue(workflowId,'inputParams',JSON.stringify(normalized))
  if(JSON.stringify(output)!==JSON.stringify(previous))start.updateEditingValue(nodeId,'output_mapping',JSON.stringify(output))
  return dataSet.saveChanges(targets)

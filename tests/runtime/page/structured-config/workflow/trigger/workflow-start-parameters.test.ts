@@ -85,6 +85,57 @@ describe('workflow start parameter contract',()=>{
   await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow()
   expect(f.http.saves).toEqual([]);expect(f.start.hasEditingChanges()).toBe(false)
  })
+ it.each(['rename','remove','type','identity','opaque','stale','changed-output'])('guards start output dependencies before either write (%s)',async mode=>{
+  const f=await fixture()
+  const next=mode==='rename'?{...original,Name:'customer'}:mode==='type'?{...original,FieldType:'int'}:mode==='identity'?{...original,rowid:'P2'}:undefined
+  const draft=JSON.stringify(next?[next]:[])
+  f.params.updateEditingValue('W1','inputParams',draft)
+  if(mode==='stale')f.http.records['Base_DataSet']![0]!['inputParams']=JSON.stringify([{...original,Value:'later'}])
+  else if(mode==='changed-output')f.http.records['Base_WorkflowNodeDefinition']![0]!['output_mapping']='[]'
+  else f.http.records['Base_DataModel_Field']=[{rowid:'F',dataSetId:'W1',ValueFun:JSON.stringify(mode==='opaque'?{Type:'GetExpData'}:{Type:'GetInputParam',ParamName:'N1.code'})}]
+  await expect(saveWorkflowStartParameters(f.ds,'W1')).rejects.toThrow(/引用|已变化/)
+  expect(f.http.saves).toEqual([])
+  expect(f.params.getEditingRow('W1')?.['inputParams']).toBe(draft)
+  expect(f.start.hasEditingChanges()).toBe(false)
+ })
+ it('keeps a referenced start output when only the parameter default changes',async()=>{
+  const f=await fixture()
+  f.http.records['Base_DataModel_Field']=[{rowid:'F',dataSetId:'W1',ValueFun:JSON.stringify({Type:'GetInputParam',ParamName:'N1.code'})}]
+  f.params.updateEditingValue('W1','inputParams',JSON.stringify([{...original,Value:false}]))
+  expect((await saveWorkflowStartParameters(f.ds,'W1')).success).toBe(true)
+  expect(JSON.parse(String(f.http.records['Base_DataSet']![0]!['inputParams']))[0].Value).toBe(false)
+ })
+ it('preserves the new draft if the user changes it during reference reads',async()=>{
+  const f=await fixture()
+  f.params.updateEditingValue('W1','inputParams','[]')
+  const saving=saveWorkflowStartParameters(f.ds,'W1')
+  const next=JSON.stringify([{...original,Value:0}])
+  f.params.updateEditingValue('W1','inputParams',next)
+  await expect(saving).rejects.toThrow('草稿已变化')
+  expect(f.http.saves).toEqual([])
+  expect(f.params.getEditingRow('W1')?.['inputParams']).toBe(next)
+  expect(f.start.hasEditingChanges()).toBe(false)
+ })
+ it('writes only the changed default and independently rereads the same output and field reference',async()=>{
+  const f=await fixture()
+  const mapping=JSON.stringify([{rowid:'P1',pid:null,Name:'code',Description:'保留说明',FieldType:'string',isParent:false}])
+  f.http.records['Base_WorkflowNodeDefinition']![0]!['output_mapping']=mapping
+  const reference=JSON.stringify({Type:'GetInputParam',ParamName:'N1.code'})
+  f.http.records['Base_DataModel_Field']=[{rowid:'F',dataSetId:'W1',ValueFun:reference}]
+  await f.start.refresh()
+  f.params.updateEditingValue('W1','inputParams',JSON.stringify([{...original,Value:0}]))
+  expect((await saveWorkflowStartParameters(f.ds,'W1')).success).toBe(true)
+  expect(f.http.saves.map(save=>save.table)).toEqual(['Base_DataSet'])
+  const fields=f.ds.getView('Base_DataModel_Field')!.createQueryView('startReferenceReadback')
+  fields.filterExpression={field:'dataSetId',operator:'eq',value:'W1'}
+  fields.queryConfig={...fields.queryConfig,fields:['rowid','dataSetId','ValueFun'],allPages:true}
+  await Promise.all([f.start.refresh(),f.params.refresh(),fields.refresh()])
+  expect(JSON.parse(String(f.params.rows[0]?.['inputParams']))[0].Value).toBe(0)
+  expect(f.start.rows[0]?.['output_mapping']).toBe(mapping)
+  const field=fields.rows.find(row=>row['rowid']==='F')!
+  fields.captureReadRow(field,['rowid','dataSetId','ValueFun'])()
+  expect(field['ValueFun']).toBe(reference)
+ })
  it('removes deleted parameters from downstream output while preserving the remaining identities',async()=>{
   const f=await fixture();f.params.updateEditingValue('W1','inputParams','[]')
   expect((await saveWorkflowStartParameters(f.ds,'W1')).success).toBe(true)

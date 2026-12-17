@@ -20,6 +20,8 @@ type NodeOutputChange=Readonly<{
  nodeId:string
  /** 原正式输出目录。 */
  before:ReadonlyArray<Readonly<Record<string,unknown>>>
+ /** 开始节点变更还须核同一工作流的正式输入参数。 */
+ startInputs?:ReadonlyArray<Readonly<Record<string,unknown>>>
  /** 拟生成的输出配置，不是第二份可编辑状态。 */
  after:ReadonlyArray<Readonly<Record<string,unknown>>>
  /** 首轮查询、草稿及目标合同守卫。 */
@@ -28,7 +30,9 @@ type NodeOutputChange=Readonly<{
 
 /** 正式输出删除、改名或类型变化检查；无破坏性变化时不读取额外依赖。 */
 export async function assertWorkflowNodeOutputChanges(input:NodeOutputChange):Promise<void>{
- const changed=input.before.filter(row=>!input.after.some(next=>next['rowid']===row['rowid']&&next['Name']===row['Name']&&next['FieldType']===row['FieldType']))
+ const original=input.startInputs?[...input.before,...input.startInputs]:input.before
+ const changed=original.filter(row=>!input.after.some(next=>next['rowid']===row['rowid']&&next['Name']===row['Name']&&
+  next['FieldType']===(input.startInputs?(row['FieldType']??'string'):row['FieldType'])))
  if(!changed.length)return
  const params=new Set(changed.map(row=>`${input.nodeId}.${String(row['Name'])}`)),references=new Set<string>()
  const reader=new WorkflowDefinitionReferenceReader(input)
@@ -57,6 +61,13 @@ export async function assertWorkflowNodeOutputChanges(input:NodeOutputChange):Pr
   for(const result of results)if(result.status==='rejected')throw result.reason
   const nodes=reader.views.find(view=>view.tableName==='Base_WorkflowNodeDefinition'),target=nodes?.rows.find(row=>row['rowid']===input.nodeId)
   if(!nodes||!target||JSON.stringify(document(read(nodes,target,'output_mapping'))??[])!==JSON.stringify(input.before))throw Error('正式节点输出已变化，请重新读取后处理结构修改')
+  if(input.startInputs){
+   const definitions=reader.views.find(view=>view.tableName==='Base_DataSet'),definition=definitions?.rows[0]
+   if(!definitions||!definition||JSON.stringify(document(read(definitions,definition,'inputParams'))??[])!==JSON.stringify(input.startInputs))throw Error('正式开始参数已变化，请重新读取')
+   const starts=nodes.rows.filter(row=>String(read(nodes,row,'position_type'))==='0')
+   if(starts.length!==1||starts[0]!==target)throw Error('正式开始节点已变化，请重新读取')
+   if(definitions.editActionState(definition)!=='enabled'||definitions.fieldAccess(definition,'inputParams').write!=='allowed')throw Error('正式开始参数权限已变化')
+  }
   if(nodes.editActionState(target)!=='enabled'||nodes.fieldAccess(target,'output_mapping').write!=='allowed')throw Error('当前正式查询不再允许修改节点输出：权限已变化')
   const edges=reader.views.find(view=>view.tableName==='Base_WorkflowConnectors'),descendants=new Set([input.nodeId]),nodeIds=new Set(nodes.rows.map(row=>String(nodes.getPkKey(row))))
   if(!edges)throw Error('节点输出引用缺少正式连线')

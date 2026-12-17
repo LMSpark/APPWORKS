@@ -4,7 +4,7 @@
  * 边界：只覆盖当前模块职责，不把相邻包、运行时副作用或业务配置混入同一语义入口。
  * AI用途：需要定位 components/fields/actions/useFileFieldActions 的声明、导出和使用边界时，从本模块开始。
  */
-import { computed } from 'vue'
+import { computed, onScopeDispose } from 'vue'
 import type { ComputedRef } from 'vue'
 import type {
   PageBrowseFilesOptions,
@@ -41,7 +41,11 @@ export function useFileFieldActions(options: UseFileFieldActionsOptions) {
     return await pageService.uploadFiles(uploadOptions)
   }
 
+  // 同一宿主可复用消息服务。释放字段后停止界面反馈，不取消上传或改变原回执。
+  let disposed = false
+  onScopeDispose(() => { disposed = true })
   function showError(error: unknown): void {
+    if (disposed) return
     if (error instanceof PageUploadError) {
       const confirmedNames = error.confirmedFiles.map(file => file.name).join('、')
       const confirmed = confirmedNames.length > 0 ? `已确认：${confirmedNames}；` : ''

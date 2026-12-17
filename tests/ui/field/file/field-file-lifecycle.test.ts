@@ -134,6 +134,21 @@ describe('standard file field DataView lifecycle', () => {
     expect(f.a.getEditingRow('one')?.['path']).toBe(browse ? 'new.docx' : '/uploads/new.docx')
   })
 
+  it.each(components)('$name isolates late failures across two instances of the same page', async ({component}) => {
+    const first = await fixture(component), second = await fixture(component)
+    await start(first.wrapper)
+    await start(second.wrapper)
+    first.wrapper.unmount()
+    first.pending.reject(new Error('expired'))
+    second.pending.reject(new Error('current'))
+    await flushPromises()
+    expect(first.showMessage).not.toHaveBeenCalled()
+    expect(second.showMessage).toHaveBeenCalledTimes(1)
+    expect(second.showMessage).toHaveBeenCalledWith('current', 'error')
+    expect(first.a.hasEditingChanges()).toBe(false)
+    expect(second.a.hasEditingChanges()).toBe(false)
+  })
+
   it.each(components)('$name reports a service failure without editing the bound field', async ({component}) => {
     const f = await fixture(component)
     await start(f.wrapper)

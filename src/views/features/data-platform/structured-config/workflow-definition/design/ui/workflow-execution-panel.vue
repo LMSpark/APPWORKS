@@ -28,6 +28,8 @@ AI用途：宿主和节点设置调用open进入同一测试工作区，多个�
      </RendererForm>
     </section>
     <section><h2>输出结果</h2>
+     <p v-if="!draft && requestValue('completeness')==='unverified'" role="status">结果完整性尚未核实。请核对本次执行分支、服务计数与可见输出记录。</p>
+     <p v-else-if="!draft && requestValue('completeness')==='partial'" role="status">缺少必经节点的回执，当前只显示已返回的结果。</p>
      <RendererForm :key="`result:${rowSession}`" v-bind="rowBinding" :data-view-key="key" :grid-columns="1" :auto-columns="false" :show-data-view-meta="false">
       <FieldText field="outcome" label="已返回节点状态" :readonly="true" />
       <FieldText field="completeness" label="结果完整性" :readonly="true" />

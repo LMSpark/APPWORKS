@@ -76,8 +76,9 @@ describe('workflow formal design page',()=>{
   await f.click('删除计算字段');await f.click('保存查询配置')
   expect(state.http.records['Base_DataModel_Field']).toEqual([]);expect(state.dirty[0]?.isDirty).toBe(false)
  })
- it.each(['confirmed','withdrawn','delayed','lost'] as const)('executes the original workflow test command (%s)',async receipt=>{
+ it.each(['confirmed','withdrawn','delayed','lost','count-gap'] as const)('executes the original workflow test command (%s)',async receipt=>{
   const backend=new ExecutionHttp();backend.records=state.http.records;state.http=backend
+  if(receipt==='count-gap')backend.reportedCount=3
   state.http.records['Base_WorkflowNodeDefinition']!.push({rowid:'START',workflow_id:'W1',position_type:0,node_type:'API_CALL',name:'开始',output_mapping:JSON.stringify([{rowid:'P_VALUE',pid:null,Name:'value',FieldType:'int',isParent:false},{rowid:'P_ENABLED',pid:null,Name:'enabled',FieldType:'boolean',isParent:false}])})
   state.http.records['Base_WorkflowConnectors']=[{rowid:'SN',workflow_id:'W1',sourceID:'START',targetID:'N1',params:'[]'}]
   state.runtime=new DataSpaceRuntimeApi({http:backend,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
@@ -139,6 +140,12 @@ describe('workflow formal design page',()=>{
    expect(view.getPkKey(view.rows[0]!)).toBe(id)
   }else await f.click('执行测试')
   expect(backend.executions).toHaveLength(1);expect(backend.executions[0]?.data).toEqual({workflowId:'W1',nodeId:'N1',inputParams:{START:[{value:0,enabled:false}]}})
+  if(receipt==='count-gap'){
+   expect(document.body.textContent).toContain('结果完整性尚未核实')
+   await f.click('关闭测试');await f.click('测试当前节点')
+   expect(document.body.textContent).toContain('结果完整性尚未核实')
+   expect(backend.executions).toHaveLength(1)
+  }
   const result=f.wrapper.findAllComponents(FieldJson).find(field=>field.props('field')==='result')!
   expect(result.props('readonly')).toBe(true);expect(result.props('mode')).toBe('tree');expect(result.getComponent({name:'JsonTreeEditor'}).props('modelValue')).toContain('SUCCESS');expect(state.dirty[0]?.isDirty).toBe(false)
   if(receipt==='delayed'){
@@ -550,7 +557,7 @@ it('reuses the same command view when another panel mounts on the same DataSet',
  expect(runtime.getDataSet(WORKFLOW_DESIGN)).toBe(ds)
  expect(view?.destroyed).toBe(false)
 })
-it.each(['pending','receipt','unknown','changed-declaration','inflight'] as const)('preserves the original %s execution across panel remounts',async kind=>{
+it.each(['pending','receipt','unknown','changed-declaration','inflight','partial','count-gap'] as const)('preserves the original %s execution across panel remounts',async kind=>{
  const pages:PageRuntime[]=[],f=await workflowExecutionFixture(pages)
  if(kind==='pending'||kind==='changed-declaration')f.http.records['Base_DataSet']![0]!['inputParams']=JSON.stringify([{rowid:'P',Name:'quantity',FieldType:'int',Value:0}])
  await f.ds.getView('Base_DataSet')!.refresh()
@@ -561,7 +568,13 @@ it.each(['pending','receipt','unknown','changed-declaration','inflight'] as cons
   f.http.hold=new Promise<void>(resolve=>{release=resolve});saving=f.save(id).catch(cause=>cause)
   await vi.waitFor(()=>expect(f.http.executions).toHaveLength(1))
  }
- if(kind==='receipt')expect((await f.save(id)).success).toBe(true)
+ if(kind==='partial')f.http.returnedNodes=['START','N1']
+ if(kind==='count-gap'||kind==='partial')f.http.reportedCount=2
+ if(kind==='receipt'||kind==='partial'||kind==='count-gap'){
+  expect((await f.save(id)).success).toBe(true)
+  expect(f.http.executions).toHaveLength(1)
+  expect(f.view.rows[0]?.['completeness']).toBe(kind==='partial'?'partial':kind==='count-gap'?'unverified':'complete')
+ }
  if(kind==='unknown'){f.http.loseReceipt=true;await expect(f.save(id)).rejects.toThrow('未知')}
  if(kind==='changed-declaration'){
   f.http.records['Base_DataSet']![0]!['inputParams']=JSON.stringify([{rowid:'REPLACED',Name:'quantity',FieldType:'int',Value:0}])
@@ -593,7 +606,9 @@ it.each(['pending','receipt','unknown','changed-declaration','inflight'] as cons
     expect(f.view.mutating).toBe(true)
     expect(wrapper.findAllComponents(RendererButton).filter(button=>['执行测试','取消测试输入','关闭测试'].includes(button.props('label')??'')).every(button=>button.props('disabled'))).toBe(true)
    }
-   if(kind==='receipt'){
+   if(kind==='partial')expect(document.body.textContent).toContain('缺少必经节点的回执')
+   if(kind==='count-gap')expect(document.body.textContent).toContain('结果完整性尚未核实')
+   if(kind==='receipt'||kind==='partial'||kind==='count-gap'){
     const result=wrapper.findAllComponents(FieldJson).find(field=>field.props('field')==='result')!
     expect(result.props('readonly')).toBe(true)
     expect(result.getComponent({name:'JsonTreeEditor'}).props('modelValue')).toContain('SUCCESS')

@@ -93,15 +93,19 @@ export class WorkflowExecutionResource{
    const items=mode==='node'?[result]:result
    if(!rows(items)||!items.length)throw Error('执行结果不是预期的节点结果')
    const ids=new Set<string>()
+   let outputsReconciled=true
    for(const item of items){
     const id=item['nodeId'],status=item['status'],count=item['count'],output=item['output']
     if(item['workflowId']!==workflowId||typeof id!=='string'||!id||ids.has(id)||mode==='node'&&id!==nodeId||graph&&!graph.nodeIds.includes(id)
      ||(status!=='SUCCESS'&&status!=='FAILED')||typeof count!=='number'||!Number.isSafeInteger(count)||count<0
      ||output!==null&&!rows(output))throw Error('执行结果身份、状态或数据合同不符；请求结果不能确认')
+    // count 的业务口径由服务定义。不可对账时保留原结果，不推断缺失行或执行失败。
+    if(output?.length!==count)outputsReconciled=false
     ids.add(id)
    }
-   const completeness=mode==='node'?'complete':!graph?'unverified':graph.requiredNodeIds.some(id=>!ids.has(id))?'partial'
-    :graph.conditional&&graph.nodeIds.some(id=>!ids.has(id))?'unverified':'complete'
+   const missingRequired=mode==='workflow'&&graph?.requiredNodeIds.some(id=>!ids.has(id))
+   const allReported=mode==='node'||graph?.nodeIds.every(id=>ids.has(id))===true
+   const completeness=missingRequired?'partial':allReported&&outputsReconciled?'complete':'unverified'
    const outcome=items.some(item=>item['status']==='FAILED')?'failed':completeness==='complete'?'success':completeness
    const presented=JSON.stringify(result,(key,value:unknown)=>key==='lingma_sys_key'||key==='lingma_sys_params'?undefined:value)
    return {...row,outcome,completeness,result:presented}

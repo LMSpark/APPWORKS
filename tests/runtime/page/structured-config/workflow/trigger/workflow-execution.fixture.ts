@@ -11,12 +11,14 @@ import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText,workflowDesignCo
 export class ExecutionHttp extends ApiBackend{
  readonly executions:RequestConfig[]=[]
  loseReceipt=false
+ reportedCount=1
+ returnedNodes=['START','N1','END']
  hold:Promise<void>|undefined
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   if(!['/api/Workflow/runSingleNodeTest','/api/Workflow/runWorkflowTest'].includes(request.url))return super.executeRequest(request)
   this.executions.push(request);await this.hold;if(this.loseReceipt)throw Error('execution receipt lost')
-  const result=(nodeId:string)=>({workflowId:'W1',nodeId,status:'SUCCESS',count:nodeId==='N1'?1:0,output:nodeId==='N1'?[{value:0,enabled:false}]:[]})
-  return{data:{Code:200,Result:request.url.endsWith('runSingleNodeTest')?result('N1'):['START','N1','END'].map(result)},status:200,statusText:'OK',headers:{}}
+  const result=(nodeId:string)=>({workflowId:'W1',nodeId,status:'SUCCESS',count:nodeId==='N1'?this.reportedCount:0,output:nodeId==='N1'?[{value:0,enabled:false}]:[]})
+  return{data:{Code:200,Result:request.url.endsWith('runSingleNodeTest')?result('N1'):this.returnedNodes.map(result)},status:200,statusText:'OK',headers:{}}
  }
 }
 export async function workflowExecutionFixture(pages:PageRuntime[],operation:'add'|'edit'|'delete'='add',filtered=false){

@@ -107,6 +107,24 @@ describe('native data workflow execution resource',()=>{
   expect(http.requests).toHaveLength(1)
  })
 
+ it.each([
+  {mode:'node',count:2,output:[{value:0}],status:'SUCCESS',expected:'unverified'},
+  {mode:'node',count:0,output:[{enabled:false}],status:'SUCCESS',expected:'unverified'},
+  {mode:'node',count:0,output:null,status:'SUCCESS',expected:'unverified'},
+  {mode:'workflow',count:3,output:[],status:'SUCCESS',expected:'unverified'},
+  {mode:'workflow',count:1,output:null,status:'FAILED',expected:'failed'},
+ ])('preserves a returned count without certifying unmatched output: %j',async({mode,count,output,status,expected})=>{
+  const {http,view,save}=await fixture(()=>({workflowId:'W',nodeIds:['START','N'],requiredNodeIds:['START','N'],conditional:false}))
+  const node={workflowId:'W',nodeId:'N',status,count,output}
+  const result=mode==='node'?node:[{workflowId:'W',nodeId:'START',status:'SUCCESS',count:0,output:[]},node]
+  http.response={Code:200,Result:result}
+  await view.addRow({mode,nodeId:mode==='node'?'N':'',input:mode==='node'?'{}':'[]'})
+  expect((await save()).success).toBe(true)
+  expect(view.rows[0]).toMatchObject({outcome:expected,completeness:'unverified'})
+  expect(JSON.parse(String(view.rows[0]?.['result']))).toEqual(result)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(http.requests).toHaveLength(1)
+ })
  it('keeps a receipt with a fractional output count unknown',async()=>{
   const {http,view,save}=await fixture()
   http.response={Code:200,Result:{workflowId:'W',nodeId:'N',status:'SUCCESS',count:0.5,output:[]}}

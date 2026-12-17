@@ -764,3 +764,17 @@ it.each([['调用输出','调用'],['输出内容','重新设置输出']])('Form
   expect(f.http.saves).toHaveLength(0)
   expect(document.body.textContent).toContain('与结果过滤字段冲突')
 })
+
+it.each([['Name','新令牌'],['LinkUrl','/token2']])('接口寻址保存前核公共参数并保留 %s 草稿',async(field,value)=>{
+  const f=await interfaceFixture()
+  f.select('I1')
+  await flushPromises()
+  f.interfaces.updateEditingValue('I1',field,value)
+  await flushPromises()
+  await button(f.wrapper,'保存')!.trigger('click')
+  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原接口仍有公共参数引用'))
+  expect(f.interfaces.getEditingRow('I1')?.[field]).toBe(value)
+  expect(f.http.saves).toEqual([])
+  expect(f.http.invocations).toEqual([])
+  expect(f.interfaces.hasUnconfirmedSave).toBe(false)
+})

@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 988 批（03-07-04-01）。[接口场景和配置场景](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L203)共用[寻址预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L137)。改名、改路径或删除先在原提供方按旧名取得唯一正式记录，比对原键、名称和路径，按原键查公共参数。新增或改名还要核新名是否已占用。沿[原页面元数据空间](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L124)按提供方、接口类型、适用的旧名和新名查正式模型。存在引用或来源不明时停止，不自动修改下游。
+
+[命名视图](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L201)覆盖两个场景、原键替换、路径变化、读取后出现重名、旧名或新名已有模型、缺宿主及等待期间切域。[其他提供方同名](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L232)允许修改并按原键独立重开。[页面保存](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L768)被公共参数拦截时保留草稿，零写入、零调用。[仅改结果过滤](../../tests/runtime/page/api-provider/api-model-rules.test.ts#L258)不查上述引用。均为本地夹具。尚缺正式别名与并发迁移裁决合同，待服务方明确适用范围，按原接口键核旧名与别名、迁移回执、独立重开及消费应用实际来源。
+
 第 987 批（03-07-04-01）。[输出重设](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L121)按原空间、接口和输出视图记录暂存是否完整。中断时保留草稿供核对，[页面](../../src/views/features/integration/api-management/ui/api-interface-list-page.vue#L177)和[模型引用预检](../../src/platform-adapters/resources/integration/api-management/model-rules.ts#L95)均阻止提交部分输出定义。[撤销输出修改](../../src/views/features/integration/api-management/ui/interface-list/interface-output-reset.ts#L139)只处理本视图，若有未结算日志，要求单一原输出视图且明确未生效，交 SPARK Data 核原草稿。未知结果先核验，不撤销、不重发。
 
 [页面挂载](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L391)对照直接撤销和先经保存预检再撤销。两者均保留输入草稿，用户重新采样后一次保存两项新增。[未知结果](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L701)禁用撤销，仍按原批次回读。仅夹具验证。

@@ -188,3 +188,79 @@ it('checks normalized output name uniqueness against newly returned formal sibli
  v.updateEditingValue('F1','enname',' renamed ')
  await expect(save()).rejects.toThrow('API_OUTPUT_DUPLICATE');expect(api.current.state.http.saves).toHaveLength(0)
 })
+
+async function endpoint(scenario=API,host=true){
+ const ds=await open(scenario,host)
+ const view=ds.getView('Base_DataServiceInterface')!.createQueryView('edit-endpoint')
+ view.commitMode='staged'
+ view.queryConfig={fields:['rowid','ProviderID','Name','LinkUrl'],allPages:true}
+ view.filterExpression={field:'ProviderID',operator:'eq',value:'P1'}
+ await view.refresh()
+ return view
+}
+it.each([API,CONFIG])('接口寻址按原键保护公共参数的名称与路径 %s',async scenario=>{
+ const v=await endpoint(scenario)
+ v.updateEditingValue('I1',scenario===API?'Name':'LinkUrl','changed')
+ await expect(directSave(v)).rejects.toThrow('API_INTERFACE_PUBLIC')
+ expect(api.current.state.http.saves).toEqual([])
+})
+it.each(['查询','新查询'])('接口寻址拒绝脱离旧模型或接管新名称下的模型 %s',async name=>{
+ const v=await endpoint(),http=api.current.state.http
+ http.records['Base_DataModel']=[{rowid:'M',Type:'接口',DbId:'P1',MetaName:name}]
+ v.updateEditingValue('I2','Name','新查询')
+ await expect(directSave(v)).rejects.toThrow('API_INTERFACE_MODEL')
+ expect(http.saves).toEqual([])
+})
+it.each(['path','delete'])('接口寻址保留已有正式模型的原路径和原接口 %s',async action=>{
+ const v=await endpoint(),http=api.current.state.http
+ http.records['Base_DataModel']=[{rowid:'M',Type:'接口',DbId:'P1',MetaName:'查询'}]
+ if(action==='delete')await v.removeRow('I2')
+ else v.updateEditingValue('I2','LinkUrl','/new')
+ await expect(directSave(v)).rejects.toThrow('API_INTERFACE_MODEL')
+ expect(http.saves).toEqual([])
+})
+it.each(['key','path','duplicate','provider','host'])('接口寻址拒绝不一致的来源、重名及缺宿主 %s',async kind=>{
+ const v=await endpoint(API,kind!=='host'),http=api.current.state.http
+ const source=http.records['Base_DataServiceInterface']!.find(row=>row['rowid']==='I2')!
+ if(kind==='key')source['rowid']='I9'
+ if(kind==='path')source['LinkUrl']='/elsewhere'
+ if(kind==='duplicate')http.records['Base_DataServiceInterface']!.push({...source,rowid:'I4',Name:'新查询'})
+ v.updateEditingValue('I2',kind==='provider'?'ProviderID':'Name',kind==='provider'?'P2':'新查询')
+ await expect(directSave(v)).rejects.toThrow(kind==='provider'?'ProviderID 创建后不能修改':'API_INTERFACE_')
+ expect(http.saves).toEqual([])
+})
+it('接口寻址忽略其他提供方同名模型，按原键重开并核对名称与路径',async()=>{
+ const v=await endpoint(),http=api.current.state.http
+ http.records['Base_DataModel']=[{rowid:'M',Type:'接口',DbId:'P2',MetaName:'查询'}]
+ v.updateEditingValue('I2','Name','新查询')
+ v.updateEditingValue('I2','LinkUrl','/new')
+ expect((await directSave(v)).success).toBe(true)
+ expect(http.saves).toHaveLength(1)
+ expect(http.saves[0]?.changed).toEqual([{rowid:'I2',Name:'新查询',LinkUrl:'/new'}])
+ const reopened=await endpoint()
+ expect(reopened.rows.find(row=>row['rowid']==='I2')).toMatchObject({ProviderID:'P1',Name:'新查询',LinkUrl:'/new'})
+})
+
+it('接口寻址等待模型查询时提供方变化，拒绝原次提交',async()=>{
+ const v=await endpoint(),http=api.current.state.http
+ const root=v.dataSet!.getView('Base_DataServiceInterface')!
+ let entered=false
+ http.beforeDefinitionRead=async table=>{
+  if(table!=='Base_DataModel')return
+  entered=true
+  root.queryContext={...root.queryContext,providerId:'P2'}
+ }
+ v.updateEditingValue('I2','Name','新查询')
+ await expect(directSave(v)).rejects.toThrow('API_REFERENCE_STALE')
+ expect(entered).toBe(true)
+ expect(http.saves).toEqual([])
+})
+it('接口寻址只在相关字段变化时查询引用',async()=>{
+ const ds=await open(),v=ds.getView('Base_DataServiceInterface')!,http=api.current.state.http
+ await v.refresh()
+ const start=http.reads.length
+ v.updateEditingValue('I1','resultPath','$.result')
+ expect((await directSave(v)).success).toBe(true)
+ expect(http.reads.slice(start).some(read=>['Base_DataModel','Base_Interface_PublicParam'].includes(read.table))).toBe(false)
+ expect(http.saves[0]?.changed).toEqual([{rowid:'I1',resultPath:'$.result'}])
+})

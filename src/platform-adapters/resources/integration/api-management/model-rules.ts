@@ -113,12 +113,65 @@ function outputReferences(dataSet:DataSet,host:ApiModelRuleHost):DataTableQueryS
     if(refs.some(row=>row['providerId']!==providerId||row['interfaceId']!==id))throw Error('API_REFERENCE_SCOPE: 公共参数查询超出当前接口')
     if(refs.some(row=>affected.includes(String(row['outputfield']))))throw Error('API_OUTPUT_REFERENCED: 输出仍被正式公共参数引用')
     if(!page)throw Error('API_OUTPUT_HOST_REQUIRED: 缺少原页面宿主')
-    const metadata=await page.ensureScenarioLoaded(METADATA);guard()
-    const metadataGuard=()=>{guard();if(page.getDataSet(METADATA)!==metadata||metadata.destroyed)throw Error('API_REFERENCE_STALE: 原元数据空间已变化')}
-    const models=await readApiDefinitionRows({dataSet:metadata,modelName:'Base_DataModel',fields:['rowid','Type','DbId','MetaName'],filter:apiAnd(apiEqual('Type','接口'),apiEqual('DbId',providerId),apiEqual('MetaName',text(iface['Name'],'接口名称'))),check:metadataGuard})
+    const models=await readInterfaceModels({page,providerId,name:text(iface['Name'],'接口名称'),guard})
     if(models.length)throw Error('API_OUTPUT_REFERENCED: 接口已有正式模型消费者，不能破坏输出定义')
    }
   }
+ }}
+}
+/** 接口按提供方和正式名称被模型引用，只使用原页面延迟装配的元数据空间。 */
+type InterfaceModelLookup=Readonly<{page:PageRuntime;providerId:string;name:string;guard():void}>
+async function readInterfaceModels({page,providerId,name,guard}:InterfaceModelLookup){
+ guard()
+ const metadata=await page.ensureScenarioLoaded(METADATA)
+ const check=()=>{
+  guard()
+  if(page.getDataSet(METADATA)!==metadata||metadata.destroyed)throw Error('API_REFERENCE_STALE: 原元数据空间已变化')
+ }
+ return readApiDefinitionRows({dataSet:metadata,modelName:'Base_DataModel',fields:['rowid','Type','DbId','MetaName'],
+  filter:apiAnd(apiEqual('Type','接口'),apiEqual('DbId',providerId),apiEqual('MetaName',name)),check})
+}
+
+const endpointFields=['ProviderID','Name','LinkUrl']
+/** 保存前核对原查询的键和寻址字段，禁止借改名绕过原公共参数和模型引用。 */
+function endpointReferences(dataSet:DataSet,host:ApiModelRuleHost):DataTableQuerySaveReferences{
+ return {fields:endpointFields,triggerFields:endpointFields,validate:async({changes})=>{
+  const check=scope(dataSet,host),providerId=provider(dataSet),page=host.getPage?.()
+  const scenarioId=text(dataSet.scenarioId,'scenarioId')
+  if(page?.getDataSet(scenarioId)!==dataSet)throw Error('API_INTERFACE_HOST: 请从原接口页面核验引用')
+  const guard=()=>{
+   check()
+   if(host.getPage?.()!==page||page.getDataSet(scenarioId)!==dataSet)throw Error('API_REFERENCE_STALE: 原接口页面已变化')
+  }
+  const byName=(name:string)=>readApiDefinitionRows({dataSet,modelName:INTERFACE,fields:['rowid',...endpointFields],
+   filter:apiAnd(apiEqual('ProviderID',providerId),apiEqual('Name',name)),check:guard})
+  const targets=new Set<string>()
+  for(const change of changes){
+   const original=change.originalValues
+   if(change.values['ProviderID']!==providerId||original&&original['ProviderID']!==providerId)throw Error('API_INTERFACE_PROVIDER: 接口不属于当前提供方')
+   const name=text(change.values['Name'],'接口名称')
+   const oldName=original&&text(original['Name'],'原接口名称')
+   if(change.kind!=='create'){
+    if(!original||!oldName)throw Error('API_INTERFACE_SOURCE: 缺少原接口定义')
+    const rows=await byName(oldName),row=rows[0]
+    if(rows.length!==1||!row||!change.matchesKey(row['rowid'])||endpointFields.some(field=>row[field]!==original[field])){
+     throw Error('API_INTERFACE_SOURCE: 原接口身份、名称或路径已变化，请重新读取')
+    }
+    const id=text(row['rowid'],'原接口键')
+    const refs=await readApiDefinitionRows({dataSet,modelName:PUBLIC,fields:['rowid','providerId','interfaceId'],
+     filter:apiAnd(apiEqual('providerId',providerId),apiEqual('interfaceId',id)),check:guard})
+    if(refs.length)throw Error('API_INTERFACE_PUBLIC: 原接口仍有公共参数引用，请先处理绑定')
+   }
+   if(change.kind!=='delete'){
+    if(targets.has(name)||name!==oldName&&(await byName(name)).length)throw Error('API_INTERFACE_DUPLICATE: 同一提供方的接口名称重复')
+    targets.add(name)
+   }
+   for(const candidate of new Set(oldName?[oldName,name]:[name])){
+    const models=await readInterfaceModels({page,providerId,name:candidate,guard})
+    if(models.length)throw Error('API_INTERFACE_MODEL: 接口名称已被正式模型引用，不能变更寻址或删除')
+   }
+  }
+  guard()
  }}
 }
 function parameterReferences(dataSet:DataSet,host:ApiModelRuleHost):DataTableQuerySaveReferences{
@@ -147,6 +200,9 @@ export function registerApiModelRules(dataSet:DataSet,host:ApiModelRuleHost={}):
   if(matches.length>1||table&&(table.modelBinding?.modelName!==name||table.modelBinding.modelId!==id))throw Error(`API_MODEL_IDENTITY: ${name}正式模型不匹配或不唯一`)
   return table
  }
+ bind(INTERFACE,dataSet.scenarioId===API?`${API}p001`:`${CONFIG}p005`)?.setQuerySaveRule({groups:[
+  {fields:endpointFields,validate:({values})=>{text(values['Name'],'接口名称');return undefined},references:endpointReferences(dataSet,host)},
+ ]})
  const table=bind(OUTPUT,dataSet.scenarioId===API?`${API}p009`:`${CONFIG}p006`)
  const groups:DataTableQuerySaveRuleGroup[]=[]
  if(dataSet.scenarioId===CONFIG){

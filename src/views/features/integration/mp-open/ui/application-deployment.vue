@@ -1,6 +1,6 @@
 <!--
 @module app:views/features/integration/mp-open/ui/application-deployment
-职责：按申请的部署引用和账号键在独立授权实例中精确回读。
+职责：按申请的部署引用、账号键和原账号渠道在独立授权实例中精确回读。
 边界：不借当前部署列表的分页或权限，不由部署状态推断运行绑定。
 -->
 <template>
@@ -17,7 +17,7 @@ import {bindMiniappQueryScope} from '@/platform-adapters/resources/integration/m
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import {readonlyTextFields} from '@/views/features/shared/record/readonly-text-fields'
 
-const props=defineProps<{accountKey:string|number;deploymentKey:string|number}>()
+const props=defineProps<{accountKey:string|number;provider:string;deploymentKey:string|number}>()
 const fields=readonlyTextFields({id:'部署编号',channel_account_id:'账号编号',status:'部署状态',user_version:'版本号',provider:'渠道'})
 const scenarioId='547CB8AD9613D81428C2280A8FC22819'
 const proofError=ref('')
@@ -27,7 +27,7 @@ const {viewKey,session,ready,loading,error,loadCurrentRoute}=useFeaturePageRunti
   prepareView(view){
     view.page=1
     view.pageSize=2
-    bindMiniappQueryScope(view,'原申请部署',{channel_account_id:props.accountKey,id:props.deploymentKey})
+    bindMiniappQueryScope(view,'原申请部署',{channel_account_id:props.accountKey,provider:props.provider,id:props.deploymentKey})
   },
 })
 watch(ready,(value,_,onCleanup)=>{
@@ -39,7 +39,7 @@ watch(ready,(value,_,onCleanup)=>{
     const row=source.rows[0]
     try{
       if(!row||!source.isCompleteResult(1))throw Error('未能按原申请确认唯一部署')
-      source.captureReadRow(row,['id','channel_account_id'])()
+      source.captureReadRow(row,['id','channel_account_id','provider'])()
       if(source.currentRow!==row)source.setCurrentRow(row)
       proofError.value=''
     }catch(cause){proofError.value=cause instanceof Error?cause.message:'原申请部署待核对'}

@@ -1,7 +1,7 @@
 <!--
 @module app:views/features/integration/mp-open/ui/my-miniapp-page
 职责：按当前登录人授权查询小程序及视频号账号目录，按正式小程序账号键打开关联读取工作区。
-边界：目录只提交查询条件；关联查询由独立 PageRuntime 及命名视图承接，账号类型和正式原行读取权限决定可用入口。
+边界：目录只提交查询条件；关联查询由独立 PageRuntime 及命名视图承接，账号类型和正式原行读取权限决定关联入口，部署还需原账号可读的渠道。
 AI用途：恢复原小程序管理直链的账号查询及关联读取，授权和渠道动作由正式服务另行承接。
 -->
 <template>
@@ -14,7 +14,7 @@ AI用途：恢复原小程序管理直链的账号查询及关联读取，授权
       <RendererTable :data-view-key="viewKey" :children="columns" :filter="filter" :actions="actions" :auto-columns="false" />
       <RendererDialog v-if="selected !== null" :key="selected.epoch" :model-value="true" :append-to-body="true"
         title="小程序账号关联" width="min(1100px, 94vw)" @update:model-value="selected.close">
-        <MyMiniappRelations :account-key="selected.key" />
+        <MyMiniappRelations :account-key="selected.key.id" :provider="selected.key.provider" />
       </RendererDialog>
       <RendererDialog v-if="candidateOpen" :model-value="true" :append-to-body="true"
         title="小程序候选" width="min(1000px, 94vw)" @update:model-value="candidateOpen = $event">
@@ -38,7 +38,7 @@ const {viewKey,session,ready,loading,error,loadCurrentRoute} = useFeaturePageRun
   scenarioId,navigationId:scenarioId,modelName:'base_enterprise_channel_account',viewId:'accounts',
   workingPlanRoute:'/features/integration/mp-open/ui/my-miniapp-page',componentType:'my-miniapp-catalog',title:'我的小程序',
 })
-const {selected,selectionError,select}=useDirectorySelection<string|number>('账号目录已变化，请重新选择小程序账号')
+const {selected,selectionError,select}=useDirectorySelection<{id:string|number;provider:string|null}>('账号目录已变化，请重新选择小程序账号')
 const candidateOpen = ref(false)
 const columns: SparkNode[] = [
   {type:'r-text',props:{field:'nick_name',label:'账号名称',readonly:true}},
@@ -68,10 +68,13 @@ function openRelations(row: DataRow): void {
       throw Error('当前账号缺少可读的正式记录键')
     }
     if (typeof key!=='number' && typeof key!=='string') throw Error('当前账号记录键不可用')
-    const assertRead=view.captureReadRow(row,['id','account_type'])
+    const readable=view.fieldAccess(row,'provider').read==='visible'
+    const assertRead=view.captureReadRow(row,readable?['id','account_type','provider']:['id','account_type'])
     assertRead()
     if (row['account_type']!=='MINIAPP') throw Error('请选择小程序账号查看安装和部署记录')
-    select(key,view,assertRead)
+    const value=readable?row['provider']:null
+    const provider=typeof value==='string'&&value.trim()&&value===value.trim()?value:null
+    select({id:key,provider},view,assertRead)
   } catch (cause) {
     selectionError.value=cause instanceof Error ? cause.message : '无法打开当前账号关联'
   }

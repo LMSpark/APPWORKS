@@ -38,14 +38,14 @@ type Feature = keyof typeof cases
 
 registerAllRenderers()
 
-async function openFeature(feature: Feature, withCatalog = false, counts: 'reported' | 'unknown' | 'bothReported' = 'reported') {
+async function openFeature(feature: Feature, withCatalog:boolean|'blank'|'missing'|'hidden' = false, counts: 'reported' | 'unknown' | 'bothReported' = 'reported') {
   const {scenarioId, page, members, rows} = cases[feature]
   const tables = Object.fromEntries(members.map(([tableName, viewId]) => [tableName, {
     tableName, resourceType: 'service-query',
     resourceId: tableName,
     columns: [
       {name: 'id', type: 'string', isPrimaryKey: true}, {name:'nickName',type:'string'}, {name:'authorizerAppId',type:'string'},
-      {name: 'channel_account_id', type: 'string'}, {name:'deployment_id',type:'string'},
+      {name: 'channel_account_id', type: 'string'}, {name:'deployment_id',type:'string'}, {name:'provider',type:'string'},
       {name: 'usage_code', type: 'string'}, {name: 'status', type: 'string'},
     ],
     views: {default: {}, [viewId]: {}},
@@ -86,7 +86,7 @@ async function openFeature(feature: Feature, withCatalog = false, counts: 'repor
     const tableName = 'base_enterprise_channel_account'
     const directory = DataSet.fromJson({scenarioId,tables:{[tableName]:{
       resourceType:'service-query',resourceId:tableName,
-      columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'account_type',type:'string'}],
+      columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'account_type',type:'string'},{name:'provider',type:'string'}],
       views:{default:{},accounts:{}},
     }}})
     const accounts = directory.getView(tableName,'accounts')
@@ -94,13 +94,20 @@ async function openFeature(feature: Feature, withCatalog = false, counts: 'repor
     accountDirectory = accounts
     bindDataSetReadonlyCommandQuery(accounts,{
       resource:{resourceType:'service-query',resourceId:tableName}, guard:()=>{},
-      loadPage:async()=>({rows:[{id:accounts.page===2?'ACCOUNT-B':'ACCOUNT',account_type:'MINIAPP'}],total:accounts.pageSize+1}),
+      loadPage:async()=>({rows:[{id:accounts.page===2?'ACCOUNT-B':'ACCOUNT',account_type:'MINIAPP',provider:withCatalog==='blank'?' ':withCatalog==='missing'?undefined:accounts.page===2?'DOUYIN_OPEN':'WECHAT_OPEN'}],total:accounts.pageSize+1}),
     })
+    if(withCatalog==='hidden'){
+      const access=accounts.fieldAccess.bind(accounts)
+      vi.spyOn(accounts,'fieldAccess').mockImplementation((row,field)=>{
+        const current=access(row,field)
+        return field==='provider'?{...current,read:'invisible',component:'hidden'}:current
+      })
+    }
     loadScenario.mockResolvedValueOnce(directory)
   }
   loadScenario.mockResolvedValueOnce(dataSet)
   const component = defineComponent({
-    render: () => withCatalog ? h(MyMiniapp) : feature === 'channels' ? h(Channels) : h(Relations, {accountKey: 'ACCOUNT'}),
+    render: () => withCatalog ? h(MyMiniapp) : feature === 'channels' ? h(Channels) : h(Relations, {accountKey: 'ACCOUNT',provider:'WECHAT_OPEN'}),
   })
   const path = `/apps/APP/features/integration/mp-open/ui/${page}`
   const router = createRouter({history: createMemoryHistory(), routes: [{path, name:'registered-mp-open-feature', component, meta: {
@@ -143,7 +150,7 @@ describe('independent mp-open initial reads', () => {
         const view=second.getView(tableName,viewId)!
         bindDataSetReadonlyCommandQuery(view,{
           resource:{resourceType:'service-query',resourceId:tableName},guard:()=>{},
-          loadRows:async()=>[{id:viewId,channel_account_id:'ACCOUNT-B',usage_code:'RUNTIME',status:'ACTIVE'}],
+          loadRows:async()=>[{id:viewId,channel_account_id:'ACCOUNT-B',provider:'DOUYIN_OPEN',usage_code:'RUNTIME',status:'ACTIVE'}],
         })
         return view
       })
@@ -156,7 +163,7 @@ describe('independent mp-open initial reads', () => {
       f.settle([{id:'LATE',channel_account_id:'ACCOUNT'}])
       await flushPromises()
       const account={field:'channel_account_id',operator:'eq',value:'ACCOUNT-B'}
-      expect(views.map(view=>view.scopeFilter)).toEqual([account,account,{logic:'and',filters:[account,
+      expect(views.map(view=>view.scopeFilter)).toEqual([account,{logic:'and',filters:[account,{field:'provider',operator:'eq',value:'DOUYIN_OPEN'}]},{logic:'and',filters:[account,
         {field:'usage_code',operator:'eq',value:'RUNTIME'},{field:'status',operator:'eq',value:'ACTIVE'}]}])
       for(const view of views)expect(view.rows).toMatchObject([{id:view.viewId,channel_account_id:'ACCOUNT-B'}])
       expect(f.loadScenario).toHaveBeenCalledTimes(3)
@@ -237,7 +244,7 @@ describe('independent mp-open initial reads', () => {
         await vi.waitFor(() => expect(section(slowSection).get('[role="alert"]').text()).toContain('专用账号无权读取'))
       } else {
         expect(f.fast.rows).toMatchObject([{id: 'AP-1', channel_account_id: 'ACCOUNT'}])
-        f.settle([{id: 'DEP-1', channel_account_id: 'ACCOUNT'}])
+        f.settle([{id: 'DEP-1', channel_account_id: 'ACCOUNT', provider:'WECHAT_OPEN'}])
         await vi.waitFor(() => expect(f.slow.requestState).toBe(RequestState.Loaded))
         expect(f.slow.rows).toMatchObject([{id: 'DEP-1'}])
       }
@@ -270,7 +277,7 @@ describe('independent mp-open initial reads', () => {
       await flushPromises()
       expect(f.slow.destroyed).toBe(false)
       expect(f.loadScenario).toHaveBeenCalledTimes(withCatalog ? 2 : 1)
-      f.settle([{id:'PENDING-ROW',channel_account_id:'ACCOUNT'}])
+      f.settle([{id:'PENDING-ROW',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN'}])
       await vi.waitFor(()=>expect(f.slow.rows).toMatchObject([{id:'PENDING-ROW'}]))
       expect(f.wrapper.get(`[aria-label="${cases[feature].fastSection}"]`).isVisible()).toBe(true)
     }finally{
@@ -368,14 +375,15 @@ it.each([
   ['applications',{id:'ONE'}],
   ['bindings',{id:' '}],
   ['deployments',{channel_account_id:' ACCOUNT '}],
+  ['deployments',{provider:'DOUYIN_OPEN'}],['deployments',{provider:null}],
 ] as const)('账号关联 %s 拒收整页异常记录 %o 并可独立重查',async (name,patch)=>{
   const f=await openFeature('relations')
   try{
-    f.settle([{id:'DEP',channel_account_id:'ACCOUNT'}])
+    f.settle([{id:'DEP',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN'}])
     await vi.waitFor(()=>expect(f.views.every(view=>view.requestState===RequestState.Loaded)).toBe(true))
     const target=f.views.find(view=>view.viewId===name)!
     const others=f.views.filter(view=>view!==target).map(view=>view.captureReadResult())
-    const valid={id:'ONE',channel_account_id:'ACCOUNT',usage_code:'RUNTIME',status:'ACTIVE'}
+    const valid={id:'ONE',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN',usage_code:'RUNTIME',status:'ACTIVE'}
     f.pages.set(name,[valid,{...valid,id:'TWO',...patch}])
     expect((await target.requestRefresh()).refreshStatus).toBe('failed')
     expect(target.loadingError?.message).toContain('账号关联查询范围')
@@ -398,7 +406,7 @@ it.each([
 })
 
 describe('原申请部署',()=>{
-  const exact={id:'D2',channel_account_id:'ACCOUNT',status:'READY'}
+  const exact={id:'D2',channel_account_id:'ACCOUNT',provider:'WECHAT_OPEN',status:'READY'}
   async function setup(){
     const f=await openFeature('relations')
     f.settle([{...exact,id:'D1'}])
@@ -435,7 +443,7 @@ describe('原申请部署',()=>{
       const view=f.query(async()=>({rows:[exact],total:1}))
       await vi.waitFor(()=>expect(f.wrapper.findComponent(RendererForm).exists()).toBe(true))
       expect(view.scopeFilter).toEqual({logic:'and',filters:[
-        {field:'channel_account_id',operator:'eq',value:'ACCOUNT'},{field:'id',operator:'eq',value:'D2'},
+        {field:'channel_account_id',operator:'eq',value:'ACCOUNT'},{field:'provider',operator:'eq',value:'WECHAT_OPEN'},{field:'id',operator:'eq',value:'D2'},
       ]})
       expect(view.currentRow).toMatchObject(exact)
       expect(f.slow.rows).toMatchObject([{id:'D1'}])
@@ -445,6 +453,7 @@ describe('原申请部署',()=>{
   it.each([
     {rows:[],total:0},{rows:[exact],total:2},{rows:[{...exact,id:'D1'}],total:1},
     {rows:[{...exact,channel_account_id:'OTHER'}],total:1},
+    {rows:[{...exact,provider:'DOUYIN_OPEN'}],total:1},{rows:[{...exact,provider:undefined}],total:1},
     {rows:[exact,{...exact,id:'D3'}],total:2},
   ])('拒绝未唯一匹配的部署 %o',async page=>{
     const f=await setup()
@@ -537,5 +546,18 @@ it('专用账号仅展示本次结果，不提供无效排序',async({onTestFini
     expect(section.findAll('th').length).toBeGreaterThan(1)
     expect(section.find('th.is-sortable').exists()).toBe(false)
     expect(f.readSlow).toHaveBeenCalledOnce()
+  }finally{f.wrapper.unmount();f.settle([])}
+})
+
+it.each(['blank','missing','hidden'] as const)('账号渠道 %s 时不查部署，申请和运行绑定仍独立可读',async mode=>{
+  const f=await openFeature('relations',mode)
+  try{
+    await vi.waitFor(()=>expect(f.wrapper.text()).toContain('原账号渠道缺失或不可读'))
+    expect(f.readSlow).not.toHaveBeenCalled()
+    expect(f.fast.rows).toMatchObject([{id:'AP-1'}])
+    expect(f.views[2]?.requestState).toBe(RequestState.Loaded)
+    expect(f.wrapper.findAllComponents(RendererTable).some(table=>table.props('dataViewKey')?.endsWith('@deployments'))).toBe(false)
+    const applications=f.wrapper.findAllComponents(RendererTable).find(table=>table.props('dataViewKey')?.endsWith('@applications'))
+    expect(applications?.props('actions')?.children?.length??0).toBe(0)
   }finally{f.wrapper.unmount();f.settle([])}
 })

@@ -40,6 +40,7 @@ export class LogicViewPublication{
  #fileEdited=false
  #outputEdited=false
  #fileConfirmed=false
+ #pendingFileBatch:string|null=null
  #output:LogicViewOutputEdit|undefined
  #metadata:DataSet|undefined
  #outputView:DataView|undefined
@@ -64,9 +65,9 @@ export class LogicViewPublication{
  get pending():boolean{return !this.finished&&(this.#busy||!!this.#output||!!this.#fileCapture||this.#phase==='output-pending')}
  /** 原意图已经确认或明确取消。 */
  get finished():boolean{return this.#phase==='done'||this.#phase==='cancelled'}
- /** 仅正式回执证明原文件和输出均确认；采用当前结果或退休不算成功。 */
+ /** 本地发布步骤完成，设计内容已回读、输出已核对。不能代替服务原请求终态或下游验收。 */
  get published():boolean{return this.#phase==='done'}
- /** 至少文件阶段已确认，不表示输出也已提交。 */
+ /** 文件阶段已回读一致，不表示输出也已提交。 */
  get fileConfirmed():boolean{return this.#fileConfirmed}
  /** 只能通过核验入口处理的原捕获，不用capture消失猜成功。 */
  get needsVerification():boolean{return [this.#fileCapture,this.#outputCapture].some(batch=>!!batch&&(!batch.verified||batch.receiptInvalid===true))}
@@ -151,7 +152,8 @@ export class LogicViewPublication{
     if(input.file){this.#fileConfirmed=true;this.#phase='output-pending';this.checkDesign(true)}
     else{this.finish();if(this.#fileEdited||this.#outputEdited)throw Error('原发布已确认，新修改已保留')}
     return Promise.resolve()
-   },failed:stage=>{if(stage==='dispatched'){const capture=input.file?this.#fileCapture:this.#outputCapture;if(capture)this.captureRecoveryProof(capture)}},
+   },failed:stage=>{if(stage==='dispatched'){const capture=input.file?this.#fileCapture:this.#outputCapture;if(capture)this.captureRecoveryProof(capture)
+    if(input.file&&this.#file.hasUnconfirmedSave)this.#pendingFileBatch=this.#dataSet.saveJournal.batchId}},
   }
  }
  /** 预检、原生应用、文件确认、输出确认；任何失败保留实际阶段，不伪造跨来源回滚。 */
@@ -205,6 +207,21 @@ export class LogicViewPublication{
    if(output)this.finish()
    else{this.#fileConfirmed=true;this.#phase='output-pending';this.checkDesign(true);this.checkOutputs()}
   }catch(cause){this.captureRecoveryProof(capture);throw cause}finally{this.#busy=false}
+ }
+ /** 用户明确退出原文件核验。仅释放本次本地记录，不认定服务端已保存或未生效。 */
+ abandonFileVerification():void{
+  this.scope()
+  const journal=this.#dataSet.saveJournal,target=journal.views[0]
+  if(this.#busy||this.finished||this.#outputCapture||!this.#fileCapture||this.#fileCapture.verified
+   ||!this.#file.hasUnconfirmedSave||this.#file.mutating||this.#file.requestState===RequestState.Loading
+   ||!journal.batchId||journal.batchId!==this.#pendingFileBatch||journal.views.length!==1
+   ||target?.owner!=='file'||target.state!=='unknown'||target.tableName!==this.#file.tableName
+   ||target.viewId!==this.#file.viewId||target.ids.length!==1||target.ids[0]!==this.input.viewId)throw Error('缺少原设计待核批次，不能退出核验')
+  this.checkDesign();this.checkOutputs();this.#output?.assertUnchanged()
+  if(!this.#file.abandonUnconfirmedSave())throw Error('原设计仍需核验')
+  this.#dataSet.abandonPreparedSaveJournal(journal.batchId)
+  this.#output?.cancel()
+  this.#phase='cancelled';this.removeListeners()
  }
  /** 仅撤销尚未派发的本次输出暂存；已确认文件和文件新输入均保留。 */
  cancelBeforeDispatch():void{

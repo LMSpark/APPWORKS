@@ -298,7 +298,8 @@ describe('logic view two-source publication through original DataSets',()=>{
   await expect(command.save()).rejects.toThrow()
   expect(command.pending).toBe(true);expect(command.needsVerification).toBe(true);expect(file.hasUnconfirmedSave).toBe(true)
   expect(http.saves).toHaveLength(0)
-  await command.verify()
+  await expect(command.verify()).rejects.toThrow('原请求终态')
+  expect(file.hasUnconfirmedSave).toBe(true);expect(command.needsVerification).toBe(true)
   expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1);expect(http.saves).toHaveLength(0)
  })
  it('uses the original baseline for a draft already applied locally before publication',async()=>{
@@ -563,4 +564,37 @@ it('rejects stale cached output deletion before writing the design',async()=>{
  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
  expect(http.saves).toHaveLength(0)
  command.cancelBeforeDispatch()
+})
+
+it.each(['same','baseline','empty','different','syntax'])('does not infer a lost SaveView receipt from current contents (%s)',async mode=>{
+ const {command,file}=await workspace()
+ http.onFile=()=>{
+  if(mode==='syntax')throw new SyntaxError('invalid response')
+  throw Error('response lost')
+ }
+ await expect(command.save()).rejects.toThrow()
+ expect(file.hasUnconfirmedSave).toBe(true)
+ if(mode==='empty')http.logicDesigns['V1']=[]
+ if(mode==='baseline'||mode==='different')http.logicDesigns['V1']=design(mode==='baseline'?'old':'other')
+ for(let attempt=0;attempt<2;attempt++){
+  await expect(command.verify()).rejects.toThrow('原请求终态')
+  expect(command.needsVerification).toBe(true)
+  expect(command.fileConfirmed).toBe(false)
+  expect(command.canSave).toBe(false)
+  expect(file.hasUnconfirmedSave).toBe(true)
+ }
+ expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ expect(http.saves).toHaveLength(0)
+})
+
+it('retains the original verification when a later design edit prevents exit',async()=>{
+ const {command,file}=await workspace()
+ http.onFile=()=>{throw Error('lost')}
+ await expect(command.save()).rejects.toThrow()
+ file.updateEditingValue('V1','designJson',JSON.stringify(design('later')))
+ expect(()=>command.abandonFileVerification()).toThrow('原设计已变化')
+ expect(file.getEditingRow('V1')?.['designJson']).toBe(JSON.stringify(design('later')))
+ expect(file.hasUnconfirmedSave).toBe(true)
+ expect(command.pending).toBe(true)
+ expect(http.saves).toHaveLength(0)
 })

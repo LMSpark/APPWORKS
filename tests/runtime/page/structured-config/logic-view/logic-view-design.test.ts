@@ -146,7 +146,7 @@ describe('logic-view design page', () => {
     expect(JSON.parse(complete.get('textarea').element.value)).toEqual(persisted)
     expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
   })
-  it('retains an unknown file save and verifies only that original capture before a separate explicit output save',async()=>{
+  it('keeps a delayed matching read pending until explicit exit and a separate publication',async()=>{
     const {wrapper,router}=await publishingPage(),request=http.request.bind(http)
     http.records['Base_DataViewList']!.push({rowid:'V2',sysid:'APP',name:'Other View'})
     vi.spyOn(http,'request').mockImplementation(async config=>{
@@ -163,9 +163,19 @@ describe('logic-view design page', () => {
     await wrapper.findAll('button').find(button=>button.text()==='核验发布结果')!.trigger('click');await flushPromises()
     expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
     expect(http.saves).toHaveLength(0)
-    await wrapper.findAll('button').find(button=>button.text()==='继续保存输出')!.trigger('click');await flushPromises()
+    expect(wrapper.text()).toContain('原请求终态')
+    expect(wrapper.text()).not.toContain('继续保存输出')
+    const click=async(label:string)=>{await wrapper.findAll('button').find(button=>button.text()===label)!.trigger('click');await flushPromises()}
+    await click('退出本次核验');await click('保留原核验')
+    expect(wrapper.text()).toContain('核验发布结果')
+    await click('退出本次核验');await click('确认退出并重读')
+    expect(wrapper.text()).not.toContain('核验发布结果')
+    expect(wrapper.text()).not.toContain('已回读当前设计，输出登记已核对')
+    expect(http.saves).toHaveLength(0)
+    await click('保存设计')
+    expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
     expect(http.saves.map(save=>save.table)).toEqual(['Base_TblField'])
-    expect(wrapper.text()).toContain('设计和输出已确认保存')
+    expect(wrapper.text()).toContain('已回读当前设计，输出登记已核对')
   })
   it('retains a partial publication on the original target and explicitly cancels only its unsubmitted outputs',async()=>{
     const {wrapper,router,design}=await publishingPage(),request=http.request.bind(http)
@@ -176,7 +186,7 @@ describe('logic-view design page', () => {
       return result
     })
     await wrapper.findAll('button').find(button=>button.text()==='保存设计')!.trigger('click');await flushPromises()
-    expect(wrapper.text()).toContain('设计已确认保存，输出尚未完成')
+    expect(wrapper.text()).toContain('已回读当前设计，输出尚未完成')
     expect(http.saves).toHaveLength(0)
     await router.push({path:'/design',query:{viewId:'V2'}});await flushPromises()
     expect(router.currentRoute.value.query['viewId']).toBe('V1')
@@ -185,7 +195,7 @@ describe('logic-view design page', () => {
     expect(http.records['Base_TblField']!.find(row=>row['rowid']==='F1')?.['cnname']).toBe('old')
     expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
     expect(wrapper.text()).toContain('本次发布已结束')
-    expect(wrapper.text()).not.toContain('设计和输出已确认保存')
+    expect(wrapper.text()).not.toContain('已回读当前设计，输出登记已核对')
     await router.push({path:'/design',query:{viewId:'V2'}});await flushPromises()
     expect(router.currentRoute.value.query['viewId']).toBe('V2')
   })
@@ -212,7 +222,7 @@ describe('logic-view design page', () => {
     await wrapper.findAll('button').find(button=>button.text()==='采用当前正式结果并结束发布')!.trigger('click');await flushPromises()
     expect(http.saves).toHaveLength(1)
     expect(wrapper.text()).toContain('本次发布已结束')
-    expect(wrapper.text()).not.toContain('设计和输出已确认保存')
+    expect(wrapper.text()).not.toContain('已回读当前设计，输出登记已核对')
   })
   it('publishes the confirmed design and stable output fields through the original runtime and independently reopens both',async()=>{
     const design=publicationFixture()

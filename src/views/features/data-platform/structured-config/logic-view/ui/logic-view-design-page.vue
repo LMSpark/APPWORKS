@@ -24,10 +24,19 @@
       <details><summary>完整设计</summary><RendererForm :data-view-key="designKey" :auto-columns="false" :show-data-view-meta="false" :grid-columns="1">
         <FieldJson field="designJson" label="完整设计" mode="tree" :height="360" :readonly="busy || publicationState.pending || nodeEditing" :on-editing-change="value=>completeEditing=value" />
       </RendererForm></details>
-      <p v-if="publicationState.pending && publicationState.fileConfirmed" role="status">设计已确认保存，输出尚未完成。</p>
-      <p v-else-if="publicationState.published" role="status">设计和输出已确认保存。</p>
+      <p v-if="publicationState.pending && publicationState.fileConfirmed" role="status">已回读当前设计，输出尚未完成。</p>
+      <p v-else-if="publicationState.published" role="status">已回读当前设计，输出登记已核对。</p>
       <p v-else-if="publicationState.finished" role="status">本次发布已结束；已确认的设计不会回滚。</p>
       <RendererButton :data-view-key="designKey" :label="publicationState.needsVerification ? '核验发布结果' : publicationState.pending && publicationState.fileConfirmed ? '继续保存输出' : '保存设计'" button-type="primary" :disabled="busy || nodeEditing || completeEditing || !publicationState.canSave && !publicationState.needsVerification" @click="save" />
+      <template v-if="publicationState.needsVerification && designView.hasUnconfirmedSave">
+        <p role="status">原设计保存结果未知。读取当前内容不能确认原请求，输出尚未提交。</p>
+        <RendererButton v-if="!confirmExit" :data-view-key="designKey" label="退出本次核验" :disabled="busy" @click="confirmExit=true" />
+        <template v-else>
+          <p>退出将丢弃本次设计和输出草稿，重新读取当前设计，不会撤销服务端操作。</p>
+          <RendererButton :data-view-key="designKey" label="确认退出并重读" :disabled="busy" @click="exitVerification" />
+          <RendererButton :data-view-key="designKey" label="保留原核验" :disabled="busy" @click="confirmExit=false" />
+        </template>
+      </template>
       <RendererButton v-if="publicationState.canAcceptCurrent" :data-view-key="designKey" label="采用当前正式结果并结束发布" :disabled="busy" @click="acceptCurrent" />
       <RendererButton v-if="publicationState.canRetireNotAppliedOutputs" :data-view-key="designKey" label="放弃未生效的输出修改" :disabled="busy" @click="retireOutputs" />
       <RendererButton v-if="publicationState.pending && publicationState.canCancelBeforeDispatch" :data-view-key="designKey" label="取消未提交输出" :disabled="busy" @click="cancelOutputs" />
@@ -64,7 +73,7 @@ const designKey = computed(() => buildDataViewKey(LOGIC_VIEW_DESIGN_VIEW, 'defau
 const catalogKey = computed(() => buildDataViewKey(LowcodeLogicView.catalogMetaName, 'editorTarget', scenarioId.value))
 const parameterKey = buildDataViewKey(LowcodeLogicView.parameterModelName, LowcodeLogicView.parameterViewId, LowcodeLogicView.parameterScenarioId)
 const activeTab = ref('basic'), revision = ref(0), deleteId = ref<string | number>(), parameterBusy = ref(false)
-const nodeEditing=ref(false),completeEditing=ref(false)
+const confirmExit=ref(false),nodeEditing=ref(false),completeEditing=ref(false)
 const publication=shallowRef<LogicViewPublication>()
 const publicationState=computed(()=>{
  const command=publication.value
@@ -104,7 +113,7 @@ watch([ready,runtime,activeTab],async()=>{
  finally{if(runtime.value===page)parameterBusy.value=false}
 },{immediate:true})
 const parameterView = computed(() => ready.value && parametersReady.value ? runtime.value?.resolveView(parameterKey) : undefined)
-watch(runtime, () => {deleteId.value = undefined;publication.value?.dispose();publication.value=undefined})
+watch(runtime, () => {confirmExit.value=false;deleteId.value = undefined;publication.value?.dispose();publication.value=undefined})
 onBeforeUnmount(()=>publication.value?.dispose())
 watch(parameterView, (view, _, cleanup) => {
   if (!view) return
@@ -136,7 +145,15 @@ async function runPublication(action:()=>Promise<void>|void):Promise<void>{
  catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}
  finally{busy.value=false;triggerRef(publication)}
 }
+async function exitVerification():Promise<void>{
+ const command=publication.value
+ if(!command||!confirmExit.value)return
+ confirmExit.value=false
+ await runPublication(()=>command.abandonFileVerification())
+ if(command===publication.value&&command.finished)await reload()
+}
 async function save(): Promise<void> {
+ confirmExit.value=false
  await runPublication(async()=>{
   if(!publication.value?.pending){
    const page=runtime.value,id=viewId.value,view=designView.value,scenario=scenarioId.value

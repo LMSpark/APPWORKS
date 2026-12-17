@@ -18,6 +18,8 @@ export type StagedDesignExecutorOptions = Readonly<{
   /** 视图 queryContext 中的目标字段，同时是设计行的同名字段。 */
   scopeField: string
   resourceId: string
+  /** 原请求缺少终态时，回读只说明现态，不能按当前值结算。 */
+  requireOriginalReceipt?: true
   columns: readonly StagedDesignColumn[]
   /** JSON文本字段按解析后的结构核验，其他字段逐值比较。 */
   jsonFields?: readonly string[]
@@ -38,7 +40,7 @@ export function parseJsonObject(raw: string): Record<string, unknown> {
 export function parseJsonValue(raw: string, empty: unknown): unknown {
   const trimmed = raw.trim()
   if (!trimmed) return empty
-  return JSON.parse(trimmed)
+  try {return JSON.parse(trimmed)} catch {throw new DesignResourceRejection('设计内容不是有效的 JSON')}
 }
 
 type StagedDesignExecutor = Parameters<DataView['bindQueryExecutor']>[0]
@@ -82,6 +84,23 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
     } catch {return false}
   }
 
+  // 需要原回执的文件只能读取现态。读取一致、回到基线、出现第三种内容均不结算。
+  const verifyPendingSave: NonNullable<StagedDesignExecutor['verifyPendingSave']> = async command => {
+    guard()
+    const change = command.changes[0]
+    const captured = change && pending.get(change.context)
+    const view = change && owners.get(change.context)
+    if (!change || command.changes.length !== 1 || !captured || !view) throw new Error('设计缺少唯一原提交')
+    change.context.assertIdentity(change.identity)
+    assertScope(view, captured.scope)
+    const current = await options.loadRow(captured.scope, 'readback')
+    assertScope(view, captured.scope)
+    if (pending.get(change.context) !== captured || current['rowid'] !== captured.scope || current[options.scopeField] !== captured.scope) {
+      throw new Error('设计核验目标已变化')
+    }
+    const same = options.columns.every(column => matches(column.name, captured.row[column.name], current[column.name]))
+    throw new Error(`DESIGN_SAVE_UNCONFIRMED: 当前设计与提交内容${same ? '一致' : '不同'}，缺少原请求终态，未重新提交`)
+  }
   return {
     localAggregates: false,
     executeQuery: async target => {
@@ -94,7 +113,11 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
       if (pk !== scope || row[options.scopeField] !== scope) throw new Error('DESIGN_SCOPE_STALE: 设计回读目标不一致')
       return queryResult(target, [{...row, rowid: pk}], scope)
     },
+    verifyPendingSave,
     save: async command => {
+      if (options.requireOriginalReceipt && command.changes.some(change => pending.has(change.context))) {
+        return verifyPendingSave(command)
+      }
       guard()
       const receipts = []
       for (const change of command.changes) {
@@ -118,7 +141,7 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
           pending.set(change.context, captured)
           try {await options.persistRow(captured.row)}
           catch (error) {
-            if (error instanceof DesignResourceRejection || error instanceof SyntaxError) pending.delete(change.context)
+            if (error instanceof DesignResourceRejection) pending.delete(change.context)
             throw error
           }
         }

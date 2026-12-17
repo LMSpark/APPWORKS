@@ -31,6 +31,7 @@ export function createLogicViewDesignExecutor(input: LogicViewDesignExecutorInpu
   const client = new LogicViewDesignClient(http, {scenarioId, readScope})
   return createStagedDesignExecutor({
     scopeField: 'viewId',
+    requireOriginalReceipt: true,
     resourceId: LOGIC_VIEW_DESIGN_RESOURCE_ID,
     jsonFields: ['designJson'],
     editing: {fields: ['designJson'], allowed: (viewId, view) => {guard(); return editorTargetAllows(viewId, view)}},

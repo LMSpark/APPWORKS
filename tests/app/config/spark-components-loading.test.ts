@@ -35,7 +35,7 @@ describe('SPARK component loading strategy', () => {
       expect(await load()).toContain('total: 0')
       expect(await load('.d.ts')).toContain('type ComponentName = never\n')
       await writeFile(join(directory, 'AppCard.vue'), source)
-      expect(await load()).toContain("registry.register('app-card', appCard)")
+      expect(await load()).toContain("registry.register('app-card', component_app_card)")
       expect(await load('.d.ts')).toContain("type ComponentName = 'app-card'\n")
       await rm(join(directory, 'AppCard.vue'))
       expect(await load()).toContain('total: 0')
@@ -97,7 +97,7 @@ describe('SPARK component loading strategy', () => {
       ['src/views/nested/NestedPage.vue', '<template><main>nested</main></template>'],
       ['src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.vue', '<template><main>parameters</main></template>'],
       ['src/views/PageRenderer.vue', '<template><main>core</main></template>'],
-      ['src/views-other/Neighbor.vue', '<template><main>neighbor</main></template>'],
+      ['src/views-other/Neighbor.vue', '<template><main>component_neighbor</main></template>'],
       ['src/components/DefaultWidget.vue', '<template><main>default</main></template>'],
       ['src/components/ChartDemo.vue', '<template><main>async by name</main></template>'],
       ['src/components/LargeWidget.vue', `<template>${'x'.repeat(60 * 1024)}</template>`],
@@ -132,20 +132,20 @@ describe('SPARK component loading strategy', () => {
       const moduleCode = await server.pluginContainer.load(resolved.id)
       if (typeof moduleCode !== 'string') throw new Error('SPARK component virtual module did not load')
 
-      expect(moduleCode).toContain("const smallPage = () => import('./src/views/SmallPage.vue')")
-      expect(moduleCode).toContain("const nestedPage = () => import('./src/views/nested/NestedPage.vue')")
-      expect(moduleCode).toContain("const dataSpaceParametersEditor = () => import('./src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.vue')")
-      expect(moduleCode).toContain("import pageRenderer from './src/views/PageRenderer.vue'")
-      expect(moduleCode).toContain("import neighbor from './src/views-other/Neighbor.vue'")
-      expect(moduleCode).toContain("import defaultWidget from './src/components/DefaultWidget.vue'")
-      expect(moduleCode).toContain("const chartDemo = () => import('./src/components/ChartDemo.vue')")
-      expect(moduleCode).toContain("const largeWidget = () => import('./src/components/LargeWidget.vue')")
+      expect(moduleCode).toContain("const component_small_page = () => import('./src/views/SmallPage.vue')")
+      expect(moduleCode).toContain("const component_nested_page = () => import('./src/views/nested/NestedPage.vue')")
+      expect(moduleCode).toContain("const component_data_space_parameters_editor = () => import('./src/views/features/data-platform/data-set-management/design/parameters/DataSpaceParametersEditor.vue')")
+      expect(moduleCode).toContain("import component_page_renderer from './src/views/PageRenderer.vue'")
+      expect(moduleCode).toContain("import component_neighbor from './src/views-other/Neighbor.vue'")
+      expect(moduleCode).toContain("import component_default_widget from './src/components/DefaultWidget.vue'")
+      expect(moduleCode).toContain("const component_chart_demo = () => import('./src/components/ChartDemo.vue')")
+      expect(moduleCode).toContain("const component_large_widget = () => import('./src/components/LargeWidget.vue')")
       expect(moduleCode).not.toContain('Excluded.test.vue')
       expect(moduleCode).toContain("registry.has('small-page')")
-      expect(moduleCode).toContain("registry.register('small-page', defineAsyncComponent(smallPage))")
+      expect(moduleCode).toContain("registry.register('small-page', defineAsyncComponent(component_small_page))")
       expect(moduleCode).not.toContain('data-space-design-graph')
-      expect(moduleCode).toContain("registry.register('data-space-parameters-editor', defineAsyncComponent(dataSpaceParametersEditor))")
-      expect(moduleCode).toContain("registry.register('page-renderer', pageRenderer)")
+      expect(moduleCode).toContain("registry.register('data-space-parameters-editor', defineAsyncComponent(component_data_space_parameters_editor))")
+      expect(moduleCode).toContain("registry.register('page-renderer', component_page_renderer)")
     } finally {
       await server.close()
     }
@@ -169,9 +169,47 @@ describe('SPARK component loading strategy', () => {
       if (resolved === null) throw new Error('SPARK component virtual module was not resolved')
       const moduleCode = await defaultServer.pluginContainer.load(resolved.id)
       if (typeof moduleCode !== 'string') throw new Error('SPARK component virtual module did not load')
-      expect(moduleCode).toContain("import smallPage from './src/views/SmallPage.vue'")
+      expect(moduleCode).toContain("import component_small_page from './src/views/SmallPage.vue'")
     } finally {
       await defaultServer.close()
+    }
+  })
+
+  it('loads distinct public names even when local bindings collide with helpers or reserved words', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'spark-components-loading-'))
+    temporaryRoots.push(root)
+    const directory = join(root, 'src')
+    await mkdir(directory)
+    const names = ['Order2', 'Order-2', 'Registry', 'Class', '3D', 'DefineAsyncComponent', 'RegisterComponents', "O'Brien"]
+    for (const name of names) await writeFile(join(directory, `${name}.vue`), `export default ${JSON.stringify(name)}`)
+    await writeFile(join(root, 'registry.js'), `
+      const entries = new Map()
+      const registry = {has: key => entries.has(key), register: (key, value) => entries.set(key, value), getAll: () => entries}
+      export const Spark = {getRegistry: () => registry}
+    `)
+    await writeFile(join(root, 'vue.js'), 'export const defineAsyncComponent = load => load')
+    const server = await createServer({
+      configFile: false, root, logLevel: 'silent', server: {middlewareMode: true, watch: null},
+      resolve: {alias: {'@spark-appworks/spark-component': join(root, 'registry.js'), vue: join(root, 'vue.js')}},
+      plugins: [sparkComponentsPlugin({patterns: ['src/**/*.vue'], asyncComponents: ['Order-2']})],
+    })
+    try {
+      const module = await server.ssrLoadModule('virtual:spark-components')
+      const stats = module['registerComponents']()
+      expect(stats).toMatchObject({total: 8, sync: 7, async: 1})
+      expect(stats.components.get("o'brien")).toBe("O'Brien")
+      const types = await server.pluginContainer.resolveId('virtual:spark-components.d.ts')
+      if (!types) throw new Error('Component types not resolved')
+      expect(await server.pluginContainer.load(types.id)).toContain("'o\\'brien'")
+      expect(stats.components.get('order2')).toBe('Order2')
+      expect((await stats.components.get('order-2')()).default).toBe('Order-2')
+      expect(stats.components.get('registry')).toBe('Registry')
+      expect(stats.components.get('class')).toBe('Class')
+      expect(stats.components.get('3d')).toBe('3D')
+      expect(stats.components.get('define-async-component')).toBe('DefineAsyncComponent')
+      expect(stats.components.get('register-components')).toBe('RegisterComponents')
+    } finally {
+      await server.close()
     }
   })
 })

@@ -191,46 +191,24 @@ function matchAnyPattern(str: string, patterns: string[]): boolean {
   return patterns.some(pattern => matchPattern(str, pattern))
 }
 
-/**
- * 生成导入语句
- */
-function generateImportStatement(
-  componentName: string,
-  path: string,
-  strategy: LoadStrategy
-): string {
-  const varName = componentName
-    .split('-')
-    .map((part, i) => i === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1))
-    .join('')
-
-  if (strategy === 'sync') {
-    return `import ${varName} from '${path}'`
-  } else {
-    return `const ${varName} = () => import('${path}')`
-  }
+/** 路径和公共名称作为字符串写入模块，不能改变生成的 JS 或类型声明语法。 */
+function moduleLiteral(value: string): string {
+  return `'${JSON.stringify(value).slice(1, -1).replace(/'/gu, "\\'")}'`
 }
 
-
-
-/* REMOVED: Props 提取（extractInterfaceBody, parseInterfaceProperties, applyDefaultsFromWithDefaults, parseComponentProps）
- * Props 结构化提取由 vite-plugin-spark-catalog 负责，并由 ClassModelAgentAdapter 按需合并。
- */
-
-/**
- * 生成注册语句
- */
-function generateRegisterStatement(componentName: string, strategy: LoadStrategy): string {
-  const varName = componentName
-    .split('-')
-    .map((part, i) => i === 0 ? part : part.charAt(0).toUpperCase() + part.slice(1))
-    .join('')
-
-  const componentRef = strategy === 'async'
-    ? `defineAsyncComponent(${varName})`
-    : varName
-
-  return `  if (!registry.has('${componentName}')) registry.register('${componentName}', ${componentRef})`
+/** 局部标识符与公共名称分离。保留分隔符位置，避免 Order2 与 Order-2 合并。 */
+function componentStatements(name: string, path: string, strategy: LoadStrategy) {
+  const suffix = name.replace(/[^a-z0-9]/gu, char =>
+    char === '-' ? '_' : `$${char.codePointAt(0)?.toString(16)}$`)
+  const binding = `component_${suffix}`
+  const source = moduleLiteral(path)
+  const key = moduleLiteral(name)
+  const importStatement = strategy === 'sync'
+    ? `import ${binding} from ${source}`
+    : `const ${binding} = () => import(${source})`
+  const componentRef = strategy === 'async' ? `defineAsyncComponent(${binding})` : binding
+  const registerStatement = `  if (!registry.has(${key})) registry.register(${key}, ${componentRef})`
+  return {importStatement, registerStatement}
 }
 
 /* -----------------------------------------------------------------------------
@@ -320,8 +298,7 @@ class ComponentAnalyzer {
         const importPath = `./${normalizePath(file)}`
 
         // 生成导入和注册语句
-        const importStatement = generateImportStatement(componentName, importPath, strategy)
-        const registerStatement = generateRegisterStatement(componentName, strategy)
+        const {importStatement, registerStatement} = componentStatements(componentName, importPath, strategy)
 
         components.push({
           name: componentName,
@@ -470,7 +447,7 @@ export default registerComponents
    */
   generateTypes(): string {
     const componentNames = this.scan()
-      .map(c => `'${c.name}'`)
+      .map(c => moduleLiteral(c.name))
       .join(' | ')
 
     return `import type { App } from 'vue'

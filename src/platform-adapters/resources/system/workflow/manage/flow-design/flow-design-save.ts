@@ -27,6 +27,24 @@ export function flowDesignWorkspaceViews(command:SaveFlowDesignCommand):DataView
 function dirty(view:DataView):boolean{return view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()}
 /** 同一DataView脏状态供关闭与导航守卫消费。 */
 export function hasFlowDesignChanges(command:SaveFlowDesignCommand):boolean{return flowDesignWorkspaceViews(command).some(dirty)}
+/** 原查询行、编辑覆盖与待删除快照都必须属于本次打开的流程。 */
+function assertGraphOwnership(view: DataView, flowModelId: string): void {
+ for (const row of view.rows) {
+  const key = view.getPkKey(row)
+  const edited = key === undefined ? undefined : view.getEditingRow(key)
+  if (key === undefined || view.fieldAccess(row,'FLOWID').read !== 'visible' ||
+   row['FLOWID'] !== flowModelId || (edited && edited['FLOWID'] !== flowModelId)) {
+   throw Error('FLOW_DESIGN_WORKSPACE: 图记录不属于目标流程')
+  }
+ }
+ for (const key of view.dirtyTracking.pendingDeleteIds) {
+  const snapshot = view.dirtyTracking.getPendingDeleteSnapshot(key)
+  if (!snapshot || view.getPkKey(snapshot) !== key || snapshot['FLOWID'] !== flowModelId ||
+   view.fieldAccess(snapshot,'FLOWID').read !== 'visible') {
+   throw Error('FLOW_DESIGN_WORKSPACE: 待删除图记录不属于目标流程')
+  }
+ }
+}
 function context(command:SaveFlowDesignCommand){
  const views=flowDesignWorkspaceViews(command),[document,modelView,nodeView,edgeView]=views
  if(!document||!modelView||!nodeView||!edgeView)throw Error('FLOW_DESIGN_WORKSPACE: 缺少设计视图')
@@ -37,9 +55,7 @@ function context(command:SaveFlowDesignCommand){
  for(const view of [nodeView,edgeView]){
   view.captureReadResult()()
   if(view.queryContext['FLOWID']!==command.flowModelId||view.countReported===false||view.rows.length+view.dirtyTracking.pendingDeleteIds.size-view.dirtyTracking.pendingCreateIds.size!==view.total)throw Error('FLOW_DESIGN_WORKSPACE: 图定义未完整读取或归属已变化')
-  for(const row of view.rows){
-   if(view.fieldAccess(row,'FLOWID').read!=='visible'||row['FLOWID']!==command.flowModelId)throw Error('FLOW_DESIGN_WORKSPACE: 图记录不属于目标流程')
-  }
+  assertGraphOwnership(view,command.flowModelId)
  }
  for(const view of views.filter(candidate=>['WFM_WORKFORM','FunctionNodeAuth'].includes(candidate.tableName)&&dirty(candidate))){
   view.captureReadResult()()
@@ -121,11 +137,20 @@ export async function saveFlowDesignInfo(command: SaveFlowDesignCommand): Promis
   } else {
    // 在准备新批次前，检查冻结的目标仍属于本次正式查询。
    batchId = null
+   const [document,,nodes,edges] = views
+   if (!document || !nodes || !edges) throw Error('FLOW_DESIGN_WORKSPACE: 缺少设计视图')
+   if (dirty(nodes) || dirty(edges) || dirty(document)) await stageFlowDesignGraph(command)
+   command.assertCurrent?.()
    const current = context(command)
+   if (current.views.length !== views.length || current.views.some((view,index) => view !== views[index])) {
+    throw Error('FLOW_DESIGN_WORKSPACE: 原设计工作区已变化')
+   }
+   if (dirty(nodes) || dirty(edges) || dirty(document)) {
+    const projected = serializeFlowDesignGraphJson({nodeView:nodes,edgeView:edges,documentText:current.text})
+    if (projected !== current.text) throw Error('FLOW_DESIGN_WORKSPACE: 暂存后图定义已变化，请核对后重新保存')
+   }
    const authorization = views.find(view => view.tableName === 'FunctionNodeAuth' && dirty(view))
    if (authorization) captureFlowDesignNodeAuthSelection(authorization)
-   if (dirty(current.nodeView) || dirty(current.edgeView) || dirty(current.document)) await stageFlowDesignGraph(command)
-   command.assertCurrent?.()
    const selected = views.filter(dirty)
    if (selected.length === 0) return {complete: true}
    const phases = [selected.filter(view => view !== current.document), selected.filter(view => view === current.document)]

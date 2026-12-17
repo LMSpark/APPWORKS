@@ -3,6 +3,69 @@ import {fixture,storage} from './flow-design-data.fixture'
 import {saveFlowDesignInfo,addFlowDesignNode,addFlowDesignEdge,removeFlowDesignGraphSelection,stageFlowDesignGraph,cancelFlowDesignChanges,prepareFlowDesignViews,WorkflowFlowModelManager} from '@/platform-adapters/resources/system/workflow/manage'
 
 describe('flow design saves through its original data workspace',()=>{
+ it('saves a deletion from the original flow without retaining a dangling file node',async()=>{
+  const {runtime,http}=await fixture(true)
+  const command={runtime,flowModelId:'FM-1'}
+  await removeFlowDesignGraphSelection({...command,selection:{kind:'node',id:'N1'},layoutOverride:{}})
+  await expect(saveFlowDesignInfo(command)).resolves.toEqual({complete:true})
+  expect(http.records['WFM_FLOW_NODE']).toMatchObject([{rowid:'OTHER',FLOWID:'FM-2'}])
+  expect(JSON.parse(storage.text)).toMatchObject({nodes:[],edges:[]})
+  expect(storage.writes).toBe(1)
+ })
+
+ it('rejects a changed graph projection after staging without writing the previous title',async()=>{
+  const {runtime,ds,http,nodes}=await fixture()
+  nodes.updateEditingValue('N1','TITLE','Design')
+  const document=ds.getView('FlowDesignDocument','document-FM-1')!
+  const assertCurrent=()=>{
+   if(document.hasEditingChanges()&&nodes.getEditingRow('N1')?.['TITLE']==='Design')nodes.updateEditingValue('N1','TITLE','Later')
+  }
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1',assertCurrent})).rejects.toThrow('图定义已变化')
+  expect(http.saves).toEqual([])
+  expect(storage.writes).toBe(0)
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1'})).resolves.toEqual({complete:true})
+  expect(JSON.parse(storage.text).nodes[0].properties.title).toBe('Later')
+  expect(http.records['WFM_FLOW_NODE']![0]!['TITLE']).toBe('Later')
+ })
+
+ it.each(['model','node','edge','source','target','deleted node'])('rejects %s drafts outside the opened flow before either phase',async change=>{
+  const {runtime,ds,http,nodes,forms}=await fixture(true,false)
+  http.records['WFM_FLOW_NODE']!.push({rowid:'N2',FLOWID:'FM-1',TITLE:'End',TYPEID:11})
+  http.records['WFM_NODE_REALATION']!.push({rowid:'E1',FLOWID:'FM-1',UpNodeID:'N1',NextNodeID:'N2'})
+  await prepareFlowDesignViews(runtime,'FM-1')
+  const command={runtime,flowModelId:'FM-1'},edges=ds.getView('WFM_NODE_REALATION')!
+  forms.updateEditingValue('WF1','FormName','Keep draft')
+  if(change==='model')ds.getView('WFM_FLOW_MODLE')!.updateEditingValue('FM-1','sysid','OTHER')
+  if(change==='node')nodes.updateEditingValue('N1','FLOWID','FM-2')
+  if(change==='edge')edges.updateEditingValue('E1','FLOWID','FM-2')
+  if(change==='source')edges.updateEditingValue('E1','UpNodeID','OTHER')
+  if(change==='target')edges.updateEditingValue('E1','NextNodeID','OTHER')
+  if(change==='deleted node')await nodes.removeRow('N2')
+  await expect(saveFlowDesignInfo(command)).rejects.toThrow(/FLOW_DESIGN_(TARGET|WORKSPACE)|流程连线端点不属于当前流程/)
+  expect(http.saves).toEqual([])
+  expect(storage.writes).toBe(0)
+  expect(forms.getEditingRow('WF1')?.['FormName']).toBe('Keep draft')
+  cancelFlowDesignChanges(command)
+  expect(nodes.rows).toHaveLength(2)
+  expect(edges.rows[0]).toMatchObject({FLOWID:'FM-1',UpNodeID:'N1',NextNodeID:'N2'})
+ })
+
+ it('rechecks the graph after staging and before any database or file write',async()=>{
+  const {runtime,ds,http,nodes}=await fixture(true)
+  nodes.updateEditingValue('N1','TITLE','Design')
+  const document=ds.getView('FlowDesignDocument','document-FM-1')!
+  const assertCurrent=()=>{
+   if(document.hasEditingChanges()&&nodes.getEditingRow('N1')?.['FLOWID']==='FM-1')nodes.updateEditingValue('N1','FLOWID','FM-2')
+  }
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1',assertCurrent})).rejects.toThrow('图记录不属于目标流程')
+  expect(http.saves).toEqual([])
+  expect(storage.writes).toBe(0)
+  nodes.updateEditingValue('N1','FLOWID','FM-1')
+  await expect(saveFlowDesignInfo({runtime,flowModelId:'FM-1'})).resolves.toEqual({complete:true})
+  expect(http.saves).toHaveLength(1)
+  expect(storage.writes).toBe(1)
+ })
+
  it('persists a newly connected node and form through the same DataSet and rereads their graph',async()=>{
   const {runtime,ds,http,nodes,forms}=await fixture()
   const command={runtime,flowModelId:'FM-1'}

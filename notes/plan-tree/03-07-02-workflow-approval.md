@@ -26,6 +26,8 @@
 
 ## 验收标准
 
+第 943 批（03-07-02-03，审批设计保存）。[图记录归属](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L31)覆盖原行、编辑值与删除快照。[暂存后](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-save.ts#L149)重核视图与图内容，跨流程或内容变化均保留草稿，数据库和文件零写入。[正常删除](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L6)仅清理原流程，[标题变化](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-save.test.ts#L16)再明确保存后两处一致。继续核分项回执与原键回读。
+
 第 942 批（03-07-02-03，审批模型目录）。[复制模型及表单标识](../../src/platform-adapters/resources/system/workflow/manage/flow-model-manager.ts#L283)只接受本次查询的正式原行和可读字段。[目录](../../config/pages/workflow/flow-model-list/pagedata.json#L22)未请求 workFormId 时报告未读取，[显式空值、隐藏、替换](../../tests/runtime/page/structured-config/workflow/flow-design/flow-model-directory.test.ts#L77)分开核验。[删除确认](../../src/views/features/workflow/flow-model/ui/flow-model-list-page.vue#L245)再次检查原查询，[同键刷新](../../tests/runtime/page/structured-config/workflow/flow-design/flow-design-directory-mount.test.ts#L62)零提交。继续核设计分项保存、文件回读与实际办理版本。
 
 第 941 批（03-07-02-02，条件分支）。[条件流程的节点结果](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts#L108)即使齐全，也不能推导实际选择的连线。保留原回执，标明分支待核实，[缺必经节点或明确失败](../../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-resource.test.ts#L84)各按原状态处理。[打开后增删条件或将 false 改为 0](../../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-runtime.test.ts#L129)均零派发，恢复原条件才可显式执行，丢回执后不得重发。[重挂面板](../../tests/runtime/page/structured-config/workflow/workflow-design.graph-and-execution.test.ts#L560)保留原命令和结果。正式运行及整流退役待服务合同与原次取证。

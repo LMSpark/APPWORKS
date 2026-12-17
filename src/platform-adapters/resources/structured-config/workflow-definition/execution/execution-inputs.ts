@@ -92,3 +92,23 @@ export function workflowExecutionInputs(input:Input):WorkflowTestInputPresentati
  }
  return{groups,seed:Object.fromEntries(groups.map((group):[string,unknown]=>[group.id,[{}]])),signature:JSON.stringify(groups)}
 }
+
+/** 只核本次声明允许的来源与行字段。保留缺项、显式空值和原始业务类型，必需值由具体节点核验。 */
+export function assertWorkflowExecutionInputs(mode:Input['mode'],groups:readonly WorkflowTestInputGroup[],input:unknown):void{
+ const checkRows=(rows:unknown,group:WorkflowTestInputGroup|undefined)=>{
+  if(!Array.isArray(rows)||!rows.every(isRecord))throw Error('测试输入必须是业务行数组')
+  if(!group&&rows.length)throw Error('工作流未声明启动参数，不能传入启动行')
+  const allowed=new Set(group?.fields.map(field=>field.name))
+  for(const row of rows){
+   if(Object.keys(row).some(key=>!allowed.has(key)))throw Error('测试输入包含未声明的字段，请按正式参数或祖先输出填写')
+  }
+ }
+ if(mode==='workflow'){checkRows(input,groups[0]);return}
+ if(!isRecord(input))throw Error('单节点测试缺少输入映射')
+ const sources=new Map(groups.map(group=>[group.id,group]))
+ for(const [id,rows] of Object.entries(input)){
+  const group=sources.get(id)
+  if(!group)throw Error('测试输入包含未声明的来源节点')
+  checkRows(rows,group)
+ }
+}

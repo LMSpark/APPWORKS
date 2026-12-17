@@ -152,3 +152,32 @@ it.each(['changed','added','removed','lost'] as const)('guards the original cond
  expect(f.view.rows[0]).toMatchObject({commandId:id,outcome:change==='added'?'success':'unverified'})
  expect(f.http.executions).toHaveLength(1)
 })
+
+it.each(['other-source','extra-column','workflow-column','no-declaration'] as const)('checks staged execution keys against the original declaration (%s)',async change=>{
+ const f=await workflowExecutionFixture(pages)
+ const mode=change==='workflow-column'||change==='no-declaration'?'workflow':'node'
+ const columns=['amount','enabled','description','optional'].map((Name,i)=>({rowid:`P${i}`,Name,FieldType:'string',isParent:false,pid:null}))
+ f.http.records['Base_WorkflowDefinition']![0]!['activeType']='time'
+ await f.ds.getView('Base_WorkflowDefinition')!.refresh()
+ if(change!=='no-declaration'){
+  f.http.records['Base_DataSet']![0]!['inputParams']=JSON.stringify(columns)
+  f.http.records['Base_WorkflowNodeDefinition']![0]!['output_mapping']=JSON.stringify(columns)
+  await f.ds.getView('Base_DataSet')!.refresh()
+  await f.ds.getView('Base_WorkflowNodeDefinition')!.refresh()
+ }
+ const {id,presentation}=await f.stage(mode)
+ expect(presentation.blockedReason).toBeUndefined()
+ const rows=[{amount:0,enabled:false,description:'',optional:null},{amount:1}]
+ const extra=[rows[0],{amount:1,foreign:false}]
+ const invalid=change==='other-source'?{START:rows,OTHER:[]}:mode==='node'?{START:extra}:extra
+ f.view.updateEditingValue(id,'input',JSON.stringify(invalid))
+ await expect(f.save(id)).rejects.toThrow(/未声明/)
+ expect(f.http.executions).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ expect(f.view.dirtyTracking.isPendingCreate(id)).toBe(true)
+ const valid=mode==='node'?{START:rows}:change==='no-declaration'?[]:rows
+ f.view.updateEditingValue(id,'input',JSON.stringify(valid))
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.http.executions).toHaveLength(1)
+ expect(f.http.executions[0]?.data).toEqual(mode==='node'?{workflowId:'W1',nodeId:'N1',inputParams:valid}:{workflowId:'W1',startParams:valid})
+})

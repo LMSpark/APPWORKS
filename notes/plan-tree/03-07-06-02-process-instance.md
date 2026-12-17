@@ -36,6 +36,10 @@
 | [03-07-06-02-03](#03-07-06-02-03) 步骤与人员交接 | 流程设计和人员办理有不同入口。[flow-design-page.vue 334](../../src/views/features/workflow/flow-model/design/ui/flow-design-page.vue#L334)、[use-flow-run-page.ts 273](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L273) | 核定合同 | 技术工作流实例与人员审批实例不能按同名对应 | 按正式合同关联人工步骤、业务对象与输出，下一人按原键接收 |
 | [03-07-06-02-04](#03-07-06-02-04) 结束和退役 | 能维护触发操作并查看流程监控。[workflow-definition-page.vue 76](../../src/views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page.vue#L76)、[flow-monitor-page.vue 91](../../src/views/features/system/flow-monitor/ui/flow-monitor-page.vue#L91) | 核定合同 | 流程整体删除仍需权威引用、在途执行及历史保留条件 | 有未结步骤时拒绝破坏性变更，退役后由后继方核历史 |
 
+第 995 批（03-07-06-02-01、03-07-06-02-02）。沿现有设计器与原命令视图实施。[打开和重挂](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/runtime-bindings.ts#L121)复用[原声明核对](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/runtime-bindings.ts#L36)，[保存准备](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/runtime-bindings.ts#L70)刷新正式定义后按同一声明核实际提交的输入。[单节点](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-inputs.ts#L97)只接受声明过的祖先节点及各自发布的字段，全流程只接受开始参数。逐行检查字段名，保留缺项、零、否、空串和显式空值。具体操作所需的值仍由相应节点核验。无声明时沿用空启动数组。
+
+[命令视图反例](../../tests/runtime/page/structured-config/workflow/trigger/workflow-execution-runtime.test.ts#L156)覆盖额外来源、单节点及全流程第二行夹带字段、未声明启动行。四种情况均未发执行请求，原行仍可编辑，改正后按原编号保存，各派发一次。试跑回执与[分支待证](03-07-02-workflow-approval.md#03-07-02-02)分别接收。尚未创建独立物理包。正式触发、原执行键查询、版本、实际命中、人工步骤和后继实例关联仍需服务方提供合同及原次样本。
+
 ## 验收标准
 
 同一流程做单节点测试、全流程试跑和实际触发。核合并节点的输入输出、分支选择及人工步骤接收。

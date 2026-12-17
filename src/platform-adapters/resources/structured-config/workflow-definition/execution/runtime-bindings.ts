@@ -10,7 +10,7 @@ import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 import {WorkflowExecutionContract} from './execution-contract'
 import {WorkflowExecutionContext} from './execution-context'
-import {workflowExecutionInputs,type WorkflowTestInputGroup} from './execution-inputs'
+import {assertWorkflowExecutionInputs,workflowExecutionInputs,type WorkflowTestInputGroup} from './execution-inputs'
 
 const scene='0DD8D28D462F51C5790AA6FBFAE39366',tableName='WorkflowExecution'
 type Mode='node'|'workflow'
@@ -33,7 +33,7 @@ function definitionGuard(state:State,workflowId:string):void{
   for(const view of ds.getTable(name)?.viewList??[])if(view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges())throw Error('请先保存或取消正式定义修改，再测试已保存版本')
  }
 }
-function assertCapture(state:State,capture:Capture):void{
+function assertCapture(state:State,capture:Capture):readonly WorkflowTestInputGroup[]{
  state.scope()
  if(state.capture!==capture)throw Error('测试命令身份与首轮输入不符，请取消本次输入并重新打开')
  if(commandScope(state.view)!==capture.commandScope)throw Error('测试参数查询上下文已变化，请取消本次输入并重新打开')
@@ -41,6 +41,7 @@ function assertCapture(state:State,capture:Capture):void{
  const current=workflowExecutionInputs({dataSet:state.dataSet,workflowId:capture.workflowId,mode:capture.mode,...capture.mode==='node'?{nodeId:capture.nodeId}:{}})
  if(current.signature!==capture.declaration)throw Error('测试参数声明已变化，请取消本次输入并重新打开')
  capture.contract.assertCurrent()
+ return current.groups
 }
 /** 首次装配只核场景和原命令资源，不要求此时已注入workflowId或加载定义。 */
 export function createWorkflowScenarioBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'>{
@@ -65,7 +66,8 @@ export function createWorkflowScenarioBindings(input:Input):Pick<LowcodeDataSpac
     if(capture?.commandId !== command.commandId||capture.mode!==command.mode||capture.nodeId!==command.nodeId)throw Error('测试命令身份与首轮输入不符，请取消本次输入并重新打开')
     assertCapture(state,capture)
     if(capture.blockedReason)throw Error(capture.blockedReason)
-    await capture.contract.refresh();assertCapture(state,capture)
+    await capture.contract.refresh()
+    assertWorkflowExecutionInputs(command.mode,assertCapture(state,capture),command.input)
     const pass=capture.contract.begin('verify'),context=new WorkflowExecutionContext(ds,capture.workflowId,()=>assertCapture(state,capture),pass)
     try{
      await(command.mode==='workflow'?context.load(command.input):context.validateNode(command.nodeId,command.input));assertCapture(state,capture)
@@ -119,7 +121,5 @@ export async function prepareWorkflowExecutionInput(view:DataView,input:OpenInpu
 export function readWorkflowExecutionPresentation(view:DataView,commandId:string):WorkflowExecutionPresentation{
  const state=stateFor(view),capture=state.capture
  if(capture?.commandId !== commandId)throw Error('测试输入缺少原首轮合同，只能查看原文或取消')
- assertCapture(state,capture)
- const presentation=workflowExecutionInputs({dataSet:state.dataSet,workflowId:capture.workflowId,mode:capture.mode,...capture.mode==='node'?{nodeId:capture.nodeId}:{}})
- return{groups:presentation.groups,blockedReason:capture.blockedReason}
+ return{groups:assertCapture(state,capture),blockedReason:capture.blockedReason}
 }

@@ -7,7 +7,7 @@ import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/sp
 import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
 class Unconfirmed extends Error{}
-type Prepared=Readonly<{input:PdfInspectionInitInput;assertReady:()=>void}>
+type Prepared=Readonly<{input:PdfInspectionInitInput;assertReady:()=>void;verifyFiles:()=>Promise<void>}>
 type Intent={prepared:Prepared;pointer:PdfInspectionRecoveryPointer;mayHaveDispatched:boolean;receipt?:DataRow}
 type Binding={guard:()=>void;intents:Map<string,Intent>}
 /** prepare只同步核原配置/上传ACK；恢复定位由原命令适配捕获，不改活实例路由。 */
@@ -37,7 +37,7 @@ export class PdfInspectionInitResource{
     guard();const prepared=this.input.prepare(view,row),key=row['requestId']
     if(typeof key!=='string'||key!==prepared.input.requestId||intents.has(key)||row['configId']!==prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 缺少唯一原请求')
     prepared.assertReady()
-    const captured={input:structuredClone(prepared.input),assertReady:prepared.assertReady}
+    const captured={input:structuredClone(prepared.input),assertReady:prepared.assertReady,verifyFiles:prepared.verifyFiles}
     // begin写后读失败仍返回同一捕获，原生pending行必须接纳；submit只读核验屏障。
     const pointer=this.input.recovery.begin(key)
     intents.set(key,{prepared:captured,pointer,mayHaveDispatched:false})
@@ -45,6 +45,9 @@ export class PdfInspectionInitResource{
    submit:async row=>{
     const captured=intent(row)
     if(captured.mayHaveDispatched)throw new Unconfirmed('原请求已可能派发，禁止再次init')
+    this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()
+    // 多文件上传期间原路径可能被替换。派发前重读失败仍属未提交，未知恢复只查原请求。
+    await captured.prepared.verifyFiles()
     this.input.recovery.assertCurrent(captured.pointer);captured.prepared.assertReady();guard()
     captured.mayHaveDispatched=true
     try{const accepted=await this.input.api.init(structuredClone(captured.prepared.input));guard();return receipt(captured,accepted)}catch{throw new Unconfirmed('PDF核验接纳未确认，请仅核验原requestId')}

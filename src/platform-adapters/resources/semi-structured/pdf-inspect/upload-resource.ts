@@ -51,14 +51,19 @@ export class PdfInspectionUploadResource{
   }
  }
  /** 只把同一视图已确认回执的真实ACK交给init；不接受手工路径。 */
- fileInput(view:DataView,uploadId:string):Readonly<{input:PdfInspectionFileInput;assertCurrent:()=>void}>{
+ fileInput(view:DataView,uploadId:string):Readonly<{input:PdfInspectionFileInput;assertCurrent:()=>void;verifyBytes:()=>Promise<void>}>{
   const intent=this.intents.get(view)?.get(uploadId),row=view.rows.find(item=>view.getPkKey(item)===uploadId)
   if(!intent?.confirmed||!intent.ack||!row)throw Error('PDF_UPLOAD_ACK: 尚无确认回执')
   const ack=intent.ack
   const assertCurrent=()=>{this.input.assertCurrent();if(view.destroyed||view.dataSet?.destroyed||view.rows.find(item=>view.getPkKey(item)===uploadId)!==row
     ||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()
     ||view.fieldAccess(row,'filePath').read!=='visible'||row['filePath']!==ack.templatePath)throw Error('PDF_UPLOAD_ACK: 原回执路径或确认状态变化')}
-  assertCurrent();return{input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertCurrent}
+  const verifyBytes=async()=>{
+   assertCurrent()
+   await this.input.upload.verifyBinaryVersion({receipt:ack,file:intent.prepared.file})
+   assertCurrent()
+  }
+  assertCurrent();return{input:{fileId:uploadId,appType:'filedata',filePath:ack.templatePath},assertCurrent,verifyBytes}
  }
  /** 仅释放原视图已取消且从未派发的File，不删除物理文件。 */
  releaseCancelled(view:DataView,uploadId:string):void{

@@ -19,7 +19,7 @@ async function fixture(options:Readonly<{writeThenFailRead?:boolean}>={}){
  const recovery=new PdfInspectionRecoveryJournal({storage,owner:{enterpriseId:'TENANT',enterpriseShortName:'tenant',actorId:'ACTOR',applicationId:'APP',scenarioId:'PDF'},resolveUrl:requestId=>`/pdf?pdfInspectionRequestId=${requestId}`})
  const resource=new PdfInspectionInitResource({api,recovery,assertCurrent:()=>{},prepare:(_view,row)=>{
   if(typeof row['requestId']!=='string')throw Error('missing requestId')
-  return{input:{requestId:row['requestId'],configId:'RULE',files},assertReady:()=>{if(!state.ready)throw Error('rule no longer ready')}}
+  return{input:{requestId:row['requestId'],configId:'RULE',files},verifyFiles:async()=>{},assertReady:()=>{if(!state.ready)throw Error('rule no longer ready')}}
  }})
  bindDataSetCommandSubmit(view,resource.binding(view));await view.refresh();await view.addRow({requestId:'REQ',configId:'RULE',files})
  return{ds,view,state,api,resource,recovery,storageState,stored,save:()=>ds.saveChanges({views:[{tableName:'InspectionInit',viewId:'default',ids:['REQ']}]})}

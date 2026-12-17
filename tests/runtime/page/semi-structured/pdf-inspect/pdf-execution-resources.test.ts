@@ -80,6 +80,7 @@ it('keeps an incomplete recovery pending and settles the original request withou
   expect(initView.rows).toMatchObject([{requestId,inspectJobId:'JOB'}])
   expect(http.calls.map(call=>call.url.split('/').at(-1))).toEqual(['init','recover','recover'])
   expect(upload).toHaveBeenCalledTimes(1)
+  expect(verify).toHaveBeenCalledTimes(2)
   settlePdfInspectionTask(dataSet,requestId)
   expect(Object.values(window.localStorage).some(value=>value.includes(requestId))).toBe(false)
  }finally{upload.mockRestore();verify.mockRestore();dataSet.destroy()}
@@ -205,7 +206,7 @@ it('blocks dispatch of the remaining batch when cancellation fails partway',asyn
  }finally{dataSet.destroy()}
 })
 
-it.each(['multiple','upload-recovery','withdrawn-init'] as const)('settles PDF upload and initialization separately for %s',async mode=>{
+it.each(['multiple','upload-recovery','withdrawn-init','replaced-file','rule-changed'] as const)('settles PDF upload and initialization separately for %s',async mode=>{
  const http=new class extends HttpClientBase{
   readonly calls:RequestConfig[]=[]
   protected override async executeRequest(config:RequestConfig):Promise<HttpResponse<unknown>>{
@@ -220,14 +221,27 @@ it.each(['multiple','upload-recovery','withdrawn-init'] as const)('settles PDF u
  }))
  const bytes=vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
  if(mode==='upload-recovery')bytes.mockRejectedValueOnce(Error('Uploaded bytes temporarily unavailable'))
+ let ready=true
  const dataSet=assemble(undefined,http)
  const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64},
-  assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
+  assertReady:()=>{if(!ready)throw Error('rule changed')},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
  const uploadView=dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!,init=dataSet.getView(PDF_INSPECTION_INIT_TABLE)!
  try{
   await uploadView.refresh();await init.refresh()
   await session.stageAll(mode==='withdrawn-init'?[new File(['1'],'one.pdf')]:[new File(['1'],'one.pdf'),new File(['2'],'two.pdf')])
   const saveChanges=dataSet.saveChanges.bind(dataSet),save=vi.spyOn(dataSet,'saveChanges')
+  if(mode==='replaced-file'||mode==='rule-changed'){
+   bytes.mockResolvedValueOnce(undefined).mockResolvedValueOnce(undefined)
+   if(mode==='replaced-file')bytes.mockRejectedValueOnce(Error('original bytes changed'))
+   else bytes.mockResolvedValueOnce(undefined).mockImplementationOnce(async()=>{ready=false})
+   await expect(session.submit()).rejects.toThrow(mode==='replaced-file'?'original bytes changed':'rule changed')
+   expect(http.calls).toEqual([])
+   expect(init.hasUnconfirmedSave).toBe(false)
+   expect(init.dirtyTracking.isPendingCreate(session.requestId!)).toBe(true)
+   expect(bytes.mock.calls[2]?.[0].file).toBe(upload.mock.calls[0]?.[0].file)
+   expect(bytes.mock.calls[2]?.[0].receipt).toBe(bytes.mock.calls[0]?.[0].receipt)
+   ready=true
+  }
   if(mode==='withdrawn-init'){
    save.mockImplementation(options=>{
     if(options?.views?.[0]?.tableName===PDF_INSPECTION_INIT_TABLE)init.discardPendingChanges([...init.dirtyTracking.pendingCreateIds])

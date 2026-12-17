@@ -188,7 +188,13 @@ function bindInit(view: DataView, input: Options) {
       const assertReady = () => {pending.assertRule(); for (const upload of uploads) upload.assertCurrent()}
       assertReady()
       journal = openJournal(pending.resolveRecoveryUrl)
-      return {input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady}
+      const verifyFiles = async () => {
+        for (const upload of uploads) {
+          pending.assertRule()
+          await upload.verifyBytes()
+        }
+      }
+      return {input: {requestId, configId: pending.configId, files: uploads.map(upload => upload.input)}, assertReady, verifyFiles}
     },
   })
   const binding: Binding = {resource, view, openJournal, staging: false}

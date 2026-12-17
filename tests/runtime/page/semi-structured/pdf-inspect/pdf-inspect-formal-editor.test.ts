@@ -227,7 +227,11 @@ describe('formal PDF rule editor', () => {
       }
       if (mode !== 'cold') await vi.waitFor(() => expect(f.wrapper.text()).toContain('任务已接纳'))
       expect(upload).toHaveBeenCalledTimes(1)
-      expect(verify).toHaveBeenCalledTimes(1)
+      expect(verify).toHaveBeenCalledTimes(2)
+      for (const [proof] of verify.mock.calls) {
+        expect(proof.file).toBe(upload.mock.calls[0]?.[0].file)
+        expect(proof.receipt).toBe(verify.mock.calls[0]?.[0].receipt)
+      }
       expect(backend.initCalls).toHaveLength(1)
       expect(backend.recoverCalls).toHaveLength(lostReply ? 1 : 0)
       expect(backend.initCalls[0]?.data).toMatchObject({configId:'P1',files:[{filePath:'/tenant/filedata/original.pdf'}]})

@@ -122,10 +122,21 @@ it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id'
       await expect(submitApprovalCommand(ds, captured.input, captured.assertCurrent)).rejects.toThrow(/已确认/)
       await workspace.open(() => {})
       expect(() => captured.assertCurrent()).toThrow()
+      if (mode === 'expanded') {
+        workspace.parameters.updateEditingValue('current', 'receiveUsers', ['U3:甲', 'U2:乙'])
+        const overlap = workspace.capture()
+        await expect(submitApprovalCommand(ds, overlap.input, overlap.assertCurrent)).rejects.toThrow('加签已确认')
+        expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(1)
+        expect(workspace.parameters.getEditingRow('current')?.['receiveUsers']).toEqual(['U3:甲', 'U2:乙'])
+        workspace.parameters.updateEditingValue('current', 'receiveUsers', ['U3:甲'])
+        const other = workspace.capture()
+        await submitApprovalCommand(ds, other.input, other.assertCurrent)
+        expect(http.calls.filter(call => call.method === 'POST').map(call => call.data)).toEqual([['U2:乙'], ['U3:甲']])
+      }
       workspace.close()
     }
     const posts = http.calls.filter(call => call.method === 'POST')
-    expect(posts).toHaveLength(1); expect(posts[0]?.url).toBe('/api/Flow/FlowAddReceiveUser')
+    expect(posts).toHaveLength(mode === 'expanded' ? 2 : 1); expect(posts[0]?.url).toBe('/api/Flow/FlowAddReceiveUser')
     expect(posts[0]?.params).toEqual({stepId: 'P', wfId: 'WF'})
     expect(posts[0]?.data).toEqual(mode === 'expanded' ? ['U2:乙'] : ['U1:甲'])
   } finally {ds.destroy(); directorySet.destroy()}

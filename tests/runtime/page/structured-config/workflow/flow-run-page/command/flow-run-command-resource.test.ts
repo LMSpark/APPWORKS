@@ -68,3 +68,24 @@ it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('does not issue 
     expect(dispatch).toHaveBeenCalledTimes(3)
   } finally {ds.destroy()}
 })
+
+it.each(['append', 'revoke'])('rechecks prepared %s against confirmations received after preparation', async action => {
+  const ds = DataSet.fromJson({scenarioId:'approval', tables:{}})
+  const view = ensureDataSetResourceView({dataSet:ds, tableName:'ApprovalCommand', resource:{resourceType:'command', resourceId:'workflow:approval'}, columns:[{name:'rowid', primary:true}]})
+  const dispatch = vi.fn(async () => {})
+  const binding = new FlowRunCommandResource({view, dispatch, guard:() => {}, captureTarget:() => () => {}}).binding()
+  const original = {rowid:'first', action, flowObjectId:'WF', stepId:'S1',
+    ...(action === 'append' ? {receiveUsers:['U1:甲']} : {targetStepViewKey:'approval@WFOBJ_FLOW_RELATIONLINE_STEP@appendParticipants'})}
+  const repeat = {...original, rowid:'second', ...(action === 'append' ? {receiveUsers:['U1:更名']} : {targetStepViewKey:''})}
+  try {
+    binding.onPrepareInput?.(original)
+    binding.onPrepareInput?.(repeat)
+    await binding.submit(original)
+    await expect(binding.submit(repeat)).rejects.toThrow('已确认')
+    expect(dispatch).toHaveBeenCalledOnce()
+    const another = {...repeat, rowid:'other', stepId:'S2'}
+    binding.onPrepareInput?.(another)
+    await binding.submit(another)
+    expect(dispatch).toHaveBeenCalledTimes(2)
+  } finally {ds.destroy()}
+})

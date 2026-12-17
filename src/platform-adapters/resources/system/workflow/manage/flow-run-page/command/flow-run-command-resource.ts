@@ -84,6 +84,24 @@ export class FlowRunCommandResource {
         || view.dataTable.resourceId !== FlowRunCommandResource.resourceId) throw Error('审批命令实例已失效')
       preflights.set(view, {assertAvailable, registerInputProof})
     }
+    const assertDistinct = (row: Readonly<DataRow>) => {
+      const receivers = row['action'] === 'append' ? new Set(receiverIds(row)) : undefined
+      for (const [key, receipt] of confirmed) {
+        if (receipt['action'] !== row['action'] || receipt['flowObjectId'] !== row['flowObjectId'] || receipt['stepId'] !== row['stepId']) continue
+        const original = captures.get(key)
+        if (!original) throw Error('已确认审批命令缺少原目标证明')
+        // 刷新候选或名单不能证明旧加签已解除，也不能证明同一步骤可再次撤回。
+        if (receivers) {
+          if (receiverIds(original.row).some(id => receivers.has(id))) throw Error('部分或全部人员的加签已确认，请核对原步骤并重新选择')
+          continue
+        }
+        if (row['action'] === 'revoke' && (Boolean(original.row['targetStepViewKey']) || Boolean(row['targetStepViewKey']))) {
+          throw Error('原参与人步骤撤回已确认，请核对结果，勿重复撤回')
+        }
+        try {original.assertTarget()} catch {continue}
+        throw Error('本次正式查询的审批动作已确认，请重新查询目标状态后办理')
+      }
+    }
     const assertAvailable = (row: Readonly<DataRow>, prepared = false) => {
       assertCurrent()
       if (view.hasUnconfirmedSave || [...dispatched].some(key => !confirmed.has(key))) throw Error('请先核验原审批命令')
@@ -98,17 +116,10 @@ export class FlowRunCommandResource {
       }
       if (row['isReturn'] !== undefined && typeof row['isReturn'] !== 'boolean') throw Error('审批返回标志须为布尔值')
       nodeSignature(row['nextNode'])
-      if (row['action'] === 'append') receiverSignature(row['receiveUsers'])
+      if (row['action'] === 'append') readFlowAppendReceivers(row['receiveUsers'])
       const assertTarget = this.input.captureTarget(row)
       assertTarget()
-      for (const [confirmedKey, receipt] of confirmed) {
-        if (receipt['action'] !== row['action'] || receipt['flowObjectId'] !== row['flowObjectId'] || receipt['stepId'] !== row['stepId']) continue
-        const original = captures.get(confirmedKey)
-        if (!original) throw Error('已确认审批命令缺少原目标证明')
-        let originalCurrent = true
-        try {original.assertTarget()} catch {originalCurrent = false}
-        if (originalCurrent) throw Error('本次正式查询的审批动作已确认，请重新查询目标状态后办理')
-      }
+      assertDistinct(row)
       const assertInput = this.input.captureInput?.(row)
       assertInput?.()
       return {assertTarget, assertInput}
@@ -153,6 +164,7 @@ export class FlowRunCommandResource {
           throw Error('原审批命令在途或结果未知；本命令未发送')
         }
         if (dispatched.has(key)) throw new FlowRunCommandUnknown('原审批命令已派发；禁止重复发送')
+        assertDistinct(row)
         dispatched.add(key)
         // 先占用原命令。只有传输层明确报告尚未发送，才能在失败时释放。
         let started: boolean | undefined
@@ -188,4 +200,8 @@ export class FlowRunCommandResource {
       isUnconfirmed: error => error instanceof FlowRunCommandUnknown,
     }
   }
+}
+
+function receiverIds(row: Readonly<DataRow>): string[] {
+  return readFlowAppendReceivers(row['receiveUsers']).map(value => value.slice(0, value.indexOf(':')))
 }

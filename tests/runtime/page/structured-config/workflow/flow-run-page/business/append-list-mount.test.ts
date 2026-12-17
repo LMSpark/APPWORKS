@@ -40,7 +40,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   }
 }
 
-it.each(['missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
+it.each(['add-repeat', 'revoke-repeat', 'missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
   const pageText = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), pageTables = JSON.parse(pageText).tables
@@ -241,6 +241,13 @@ it.each(['missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'rev
           expect(wrapper.text()).toContain('没有已确认的保存回执')
         } else {expect(command.hasUnconfirmedSave).toBe(false); expect(input.rows).toEqual([]); expect(readList).toHaveBeenCalledTimes(2)}
       }
+      if (outcome === 'add-repeat') {
+        await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
+        await click('确认'); await confirmation; await flushPromises()
+        expect(http.calls.filter(call => call.method === 'POST')).toHaveLength(1)
+        expect(wrapper.text()).toContain('加签已确认')
+        expect(command.hasUnconfirmedSave).toBe(false)
+      }
       const posts = http.calls.filter(call => call.method === 'POST')
       expect(posts).toHaveLength(['add-cancel', 'add-late', 'add-target', 'add-withdrawn'].includes(outcome) ? 0 : 1)
       if (posts.length) expect(posts[0]?.data).toEqual(['U3:王五'])
@@ -272,6 +279,12 @@ it.each(['missing-participant', 'stale-list', 'stale-parent', 'add-switch', 'rev
         expect(command.hasUnconfirmedSave).toBe(false)
         expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
         return
+      }
+      if (outcome === 'revoke-repeat') {
+        await wrapper.findAll('button').find(button => button.text() === '撤回')!.trigger('click'); await revoke; await flushPromises()
+        expect(http.calls).toHaveLength(1)
+        expect(wrapper.text()).toContain('撤回已确认')
+        expect(command.hasUnconfirmedSave).toBe(false)
       }
       expect(save).toHaveBeenCalled()
       expect(http.calls).toHaveLength(1)

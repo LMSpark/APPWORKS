@@ -8,7 +8,7 @@ const {FLOW_DESIGN_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID, prepareFlowRunDetail
 
 const MONITOR_SCENARIO_ID = 'E328FBBF518141973C575D612CD75151'
 
-async function createRuntime() {
+async function createRuntime(multiple = false) {
   const {ds: design} = buildFlowDesignScenario()
   const monitor = DataSet.fromJson({scenarioId: MONITOR_SCENARIO_ID, tables: {}})
   const workbench = DataSet.fromJson({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, tables: {}})
@@ -16,11 +16,11 @@ async function createRuntime() {
     const resource = {resourceType: 'logical-view', resourceId: tableName}
     const columns = Object.keys(row).map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet: workbench, tableName, resource, columns})
-    bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => [row]})
+    bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => multiple && tableName === 'WFOBJ_FLOW_Waiting' ? [row, {...row, rowid: 'W2', UserID: 'U2'}] : [row]})
     return view
   }
-  const step = {rowid: 'S1', WFOBJID: 'WF-1', STATUS: '1', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2'}
-  const waiting = {rowid: 'W1', wfid: 'WF-1', NodeID: 'N1'}
+  const step = {rowid: 'S1', WFOBJID: 'WF-1', FlowID: 'FM-1', WFMID: 'FM-1', STATUS: '1', SendNodeModelId: 'N2', ReceiveNodeModelId: 'N1'}
+  const waiting = {rowid: 'W1', UserID: 'U1', wfid: 'WF-1', WFOBJID: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'}
   const steps = bind('WFOBJ_FLOW_RELATIONLINE_STEP', step)
   const pending = bind('WFOBJ_FLOW_Waiting', waiting)
   const sets = new Map([[FLOW_DESIGN_SCENARIO_ID, design], [MONITOR_SCENARIO_ID, monitor], [FLOW_WORKBENCH_SCENARIO_ID, workbench]])
@@ -69,7 +69,7 @@ describe('prepareFlowRunDetailPage', () => {
   it('does not project an unreadable completed node or infer completion from hidden waiting ownership', async () => {
     const {runtime, steps, pending} = await createRuntime()
     const read = steps.fieldAccess.bind(steps)
-    vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => field === 'ReceiveNodeModelId'
+    vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => field === 'SendNodeModelId'
       ? {...read(row, field), read: 'masked'} : read(row, field))
     const result = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
     expect(result.nodeBadges).toEqual({N1: 'waiting'})
@@ -85,4 +85,57 @@ describe('prepareFlowRunDetailPage', () => {
       await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow(/设计伙伴/)
     } finally {runtime.dispose()}
   })
+})
+
+it.each(['StepID', 'NodeID', 'FlowID', 'WFOBJID', 'hidden-step', 'hidden-node', 'padded'] as const)('rejects inconsistent waiting evidence before projecting badges (%s)', async fault => {
+  const {runtime, waiting, steps, pending} = await createRuntime()
+  if (fault === 'hidden-step' || fault === 'hidden-node') {
+    const view = fault === 'hidden-step' ? pending : steps
+    const access = view.fieldAccess.bind(view)
+    vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) => field === (fault === 'hidden-step' ? 'StepID' : 'ReceiveNodeModelId')
+      ? {...access(row, field), read: 'masked'} : access(row, field))
+  } else if (fault === 'padded') waiting.NodeID = ' N1 '
+  else waiting[fault] = fault === 'NodeID' ? 'N2' : 'OTHER'
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})).rejects.toThrow('待办')
+})
+
+it.each(['WFMID', 'FlowID'] as const)('withholds the original step callback on a conflicting %s', async field => {
+  const {runtime, step} = await createRuntime()
+  step[field] = 'FM-OTHER'
+  const onStepReady = vi.fn()
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady})).rejects.toThrow('步骤')
+  expect(onStepReady).not.toHaveBeenCalled()
+})
+
+it('revokes a captured detail step when its model changes in place', async () => {
+  const {runtime, steps} = await createRuntime()
+  let check: (() => void) | undefined
+  await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady: guard => {check = guard}})
+  expect(check).toBeDefined()
+  check?.()
+  steps.rows[0]!['FlowID'] = 'FM-OTHER'
+  expect(() => check?.()).toThrow()
+})
+
+it('keeps distinct recipients of the same step in the original waiting view', async () => {
+  const {runtime, pending, step} = await createRuntime(true)
+  Reflect.deleteProperty(step, 'WFMID')
+  const result = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1'})
+  expect(result.nodeBadges).toEqual({N1: 'waiting', N2: 'completed'})
+  expect(pending.rows.map(row => row['UserID'])).toEqual(['U1', 'U2'])
+})
+
+it.each(['hidden', 'missing'] as const)('does not hand off a step with %s model evidence', async kind => {
+  const {runtime, steps, step} = await createRuntime()
+  if (kind === 'missing') {
+    Reflect.deleteProperty(step, 'FlowID')
+    Reflect.deleteProperty(step, 'WFMID')
+  } else {
+    const access = steps.fieldAccess.bind(steps)
+    vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => field === 'WFMID'
+      ? {...access(row, field), read: 'masked'} : access(row, field))
+  }
+  const onStepReady = vi.fn()
+  await expect(prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1', stepId: 'S1', onStepReady})).rejects.toThrow('步骤')
+  expect(onStepReady).not.toHaveBeenCalled()
 })

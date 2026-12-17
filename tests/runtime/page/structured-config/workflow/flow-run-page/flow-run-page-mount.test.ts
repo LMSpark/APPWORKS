@@ -169,8 +169,8 @@ function createRuntime(): PageRuntime {
   if (!actualWorkbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')) {
     const resource = {resourceType: 'service-query', resourceId: 'steps'}
     const steps = ensureDataSetResourceView({dataSet: actualWorkbench, tableName: 'WFOBJ_FLOW_RELATIONLINE_STEP', resource,
-      columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState'].map(name => ({name}))]})
-    bindDataSetReadonlyCommandQuery(steps, {resource, guard: () => {}, loadRows: async () => [{rowid: 'S1', WFOBJID: 'WF-1'}]})
+      columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'FlowID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState'].map(name => ({name}))]})
+    bindDataSetReadonlyCommandQuery(steps, {resource, guard: () => {}, loadRows: async () => [{rowid: 'S1', WFOBJID: 'WF-1', FlowID: 'FM-1'}]})
   }
   vi.spyOn(actualWorkbench, 'getView').mockImplementation((name, id) => DataSet.prototype.getView.call(actualWorkbench, name, id) ?? workbench[name as keyof typeof workbench] as DataView | undefined)
   Object.defineProperty(monitor.WFOBJ_FLOW, 'rows', {get: () => {instanceReads += 1; return instanceRows}})

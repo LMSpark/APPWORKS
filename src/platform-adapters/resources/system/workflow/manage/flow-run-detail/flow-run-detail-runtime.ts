@@ -2,7 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-detail-runtime
  * 职责：运行详情页聚合刷新步骤/待办与设计只读图，不发起办理写入。
  */
-import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import type {FlowDesignGraphLayout} from '../flow-design-graph-projection'
@@ -85,12 +85,12 @@ export async function prepareFlowRunDetailPage(
     if (original?.['WFOBJID'] !== wfid) throw Error('原步骤不属于当前实例，请重新读取')
     let assertRow: () => void
     try {
-      assertRow = stepView.captureReadRow(original, ['rowid', 'WFOBJID'])
+      assertRow = stepView.captureReadRow(original, ['rowid', 'WFOBJID', ...stepModels(stepView, original, flowid)])
     } catch {
       throw Error('原步骤不可读或已变化，请重新读取')
     }
     const assertStep = () => {
-      assertRow()
+      assertRow(); stepModels(stepView, original, flowid)
       assertSteps()
       const matches = stepView.rows.filter(row => row['rowid'] === stepId)
       if (workbench.getView(STEP_MODEL, 'default') !== stepView || stepView.queryContext['WFOBJID'] !== wfid
@@ -110,20 +110,29 @@ export async function prepareFlowRunDetailPage(
     throw new Error('流程运行详情查询范围已变化')
   }
   // 钻取沿用完整步骤视图，任一行归属不明都不能交给下游。
+  const receivers = new Map<string, unknown>()
   const badgeSteps = stepView.rows.map(row => {
-    if (stepView.fieldAccess(row, 'WFOBJID').read !== 'visible' || row['WFOBJID'] !== wfid) {
-      throw new Error('流程步骤与当前实例不符或不可读')
-    }
     const visible = (field: string) => stepView.fieldAccess(row, field).read === 'visible' ? row[field] : undefined
-    return {STATUS: visible('STATUS'), SendNodeModelId: visible('SendNodeModelId'), ReceiveNodeModelId: visible('ReceiveNodeModelId')}
+    const id = visible('rowid')
+    if (!identity(id) || receivers.has(id) || visible('WFOBJID') !== wfid) {
+      throw new Error('流程步骤键不唯一、不可读或与当前实例不符')
+    }
+    stepModels(stepView, row, flowid)
+    const receive = visible('ReceiveNodeModelId')
+    receivers.set(id, receive)
+    return {STATUS: visible('STATUS'), SendNodeModelId: visible('SendNodeModelId'), ReceiveNodeModelId: receive}
   })
-  // 与步骤表的待办标记一样，节点状态只取当前实例，不能按同名节点跨实例合并。
-  const hasIdentity = (value: unknown) => typeof value === 'string' ? value.trim().length > 0
-    : typeof value === 'number' && Number.isFinite(value)
+  // 多人可各有同一步骤的待办。仅投影当前实例，不能用发送节点或同名节点补足接收身份。
   const badgeWaiting = waitingView.rows.filter(row => {
-    if (waitingView.fieldAccess(row, 'wfid').read !== 'visible' || !hasIdentity(row['wfid'])) throw new Error('流程待办归属不可读')
-    if (row['wfid'] !== wfid) return false
-    if (waitingView.fieldAccess(row, 'NodeID').read !== 'visible' || !hasIdentity(row['NodeID'])) throw new Error('流程待办节点不可读')
+    const visible = (field: string) => waitingView.fieldAccess(row, field).read === 'visible' ? row[field] : undefined
+    const instance = visible('wfid')
+    if (!identity(instance)) throw new Error('流程待办归属不可读')
+    if (instance !== wfid) return false
+    const step = visible('StepID'), node = visible('NodeID')
+    if ((Object.hasOwn(row, 'WFOBJID') && visible('WFOBJID') !== wfid) || visible('FlowID') !== flowid
+      || !identity(step) || !identity(node) || receivers.get(step) !== node) {
+      throw new Error('待办与原实例、模型、步骤或接收节点不符或不可读')
+    }
     return true
   })
   const badges = buildFlowRunGraphNodeBadges(badgeSteps, badgeWaiting)
@@ -139,4 +148,17 @@ export async function prepareFlowRunDetailPage(
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges,
   }
+}
+
+function identity(value: unknown): value is string {
+  return typeof value === 'string' && !!value && value.trim() === value
+}
+
+/** 步骤与已办查询沿用同一模型身份约束。返回原行捕获所需的全部模型字段。 */
+function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
+  const fields = ['FlowID', 'WFMID'].filter(field => Object.hasOwn(row, field))
+  if (!fields.length || fields.some(field => view.fieldAccess(row, field).read !== 'visible' || row[field] !== modelId)) {
+    throw Error('流程步骤模型不符或不可读')
+  }
+  return fields
 }

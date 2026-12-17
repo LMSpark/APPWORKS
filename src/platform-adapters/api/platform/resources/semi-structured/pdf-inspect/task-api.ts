@@ -12,7 +12,7 @@ import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 export type PdfInspectionFileInput=Readonly<{fileId:string;appType:string;filePath:string}>
 /** 同一请求编号的输入固定，不在异常后换号重发。 */
 export type PdfInspectionInitInput=Readonly<{requestId:string;configId:string;files:readonly PdfInspectionFileInput[]}>
-/** init不回显requestId，调用者须保留原命令捕获。 */
+/** init无须回显请求与规则键，显式回显时须与原命令相符。 */
 export type PdfInspectionInitReceipt=Readonly<{inspectJobId:string;status:string;fileCount:number;protocolVersion:'2.0'}>
 /** 读取服务当前限制，不固化默认大小。 */
 export type PdfInspectionLimits=Readonly<{protocolVersion:'2.0';maxFiles:number;maxFileBytes:number;maxTotalFileBytes:number;maxTotalSourceBytes:number;maxZipBytes:number;maxZipEntries:number;maxPages:number;maxTextCharsPerPage:number;maxRenderedPixels:number}>
@@ -23,14 +23,19 @@ export type PdfInspectionJob=Readonly<{inspectJobId:string;requestId:string;stat
 function id(value:unknown):string{if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_INSPECTION_ID: 缺少有效任务身份');return value}
 function count(value:unknown):number{if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0)throw Error('PDF_INSPECTION_RECEIPT: 数量无效');return value}
 function text(value:unknown):string{if(typeof value!=='string'||!value.trim())throw Error('PDF_INSPECTION_RECEIPT: 文本缺失');return value}
+function taskStatus(value:unknown):string{
+ const status=text(value)
+ if(status.trim()!==status)throw Error('PDF_INSPECTION_RECEIPT: 任务状态含多余空白')
+ return status
+}
 function version(value:unknown):Record<string,unknown>{if(!isRecord(value)||value['protocolVersion']!=='2.0')throw Error('PDF_INSPECTION_PROTOCOL: 回执版本不匹配');return value}
 function job(value:unknown,expected:Readonly<{requestId?:string;inspectJobId?:string}>):PdfInspectionJob{
  const result=version(value),requestId=id(result['requestId']),inspectJobId=id(result['inspectJobId'])
  if(expected.requestId!==undefined&&expected.requestId!==requestId||expected.inspectJobId!==undefined&&expected.inspectJobId!==inspectJobId)throw Error('PDF_INSPECTION_ID: 原任务回执不匹配')
  const progress=result['progress'],files=result['files']
  if(!isRecord(progress)||!Array.isArray(files)||!files.every(isRecord))throw Error('PDF_INSPECTION_RECEIPT: 结果结构无效')
- const total=count(progress['total']),finished=count(progress['finished']),status=text(result['status'])
- if(finished>total||files.length!==finished||status==='COMPLETED'&&finished!==total)throw Error('PDF_INSPECTION_RECEIPT: 文件明细与任务进度不一致')
+ const total=count(progress['total']),finished=count(progress['finished']),status=taskStatus(result['status'])
+ if(finished>total||files.length!==finished||status==='COMPLETED'&&(!total||finished!==total))throw Error('PDF_INSPECTION_RECEIPT: 文件明细与任务进度不一致')
  if(new Set(files.map(file=>text(file['fileId']))).size!==files.length)throw Error('PDF_INSPECTION_RECEIPT: 文件明细身份重复')
  return{protocolVersion:'2.0',requestId,inspectJobId,status,progress:{total,finished},files:structuredClone(files)}
 }
@@ -49,8 +54,11 @@ export class PdfInspectionApi{
   id(input.requestId);id(input.configId)
   if(!input.files.length||new Set(input.files.map(f=>id(f.fileId))).size!==input.files.length)throw Error('PDF_INSPECTION_INPUT: 文件为空或身份重复')
   for(const file of input.files){text(file.appType);text(file.filePath)}
-  const result=version(await this.request('init',structuredClone(input)))
-  return{protocolVersion:'2.0',inspectJobId:id(result['inspectJobId']),status:text(result['status']),fileCount:count(result['fileCount'])}
+  const original=structuredClone(input)
+  const result=version(await this.request('init',original))
+  if((Object.hasOwn(result,'requestId')&&result['requestId']!==original.requestId)||
+    (Object.hasOwn(result,'configId')&&result['configId']!==original.configId))throw Error('PDF_INSPECTION_ID: 初始化回执与原请求或规则不符')
+  return{protocolVersion:'2.0',inspectJobId:id(result['inspectJobId']),status:taskStatus(result['status']),fileCount:count(result['fileCount'])}
  }
  /** 恢复只查原请求；任何错误仍交原命令核验，绝不调用init。 */
  async recover(requestId:string):Promise<PdfInspectionJob>{return job(await this.request('recover',{requestId:id(requestId)}),{requestId})}

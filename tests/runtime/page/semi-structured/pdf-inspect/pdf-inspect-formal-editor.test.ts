@@ -159,8 +159,8 @@ describe('formal PDF rule editor', () => {
       expect(state.http.saves).toHaveLength(0)
     } finally {fetchScenario.mockRestore()}
   })
-  it.each(['accepted','retry','cold'] as const)('selects without writes and dispatches only once (%s)', async mode => {
-    const lostReply = mode !== 'accepted'
+  it.each(['accepted','retry','cold','rejected'] as const)('selects without writes and dispatches only once (%s)', async mode => {
+    const lostReply = mode === 'retry' || mode === 'cold'
     const backend = new class extends ApiBackend {
       initCalls: RequestConfig[] = []
       recoverCalls: RequestConfig[] = []
@@ -172,7 +172,7 @@ describe('formal PDF rule editor', () => {
         } else if (request.url === '/api/File/inspect/init') {
           this.initCalls.push(request)
           if (lostReply) throw Error('reply lost')
-          result = {protocolVersion:'2.0',inspectJobId:'JOB',status:'ACCEPTED',fileCount:1}
+          result = {protocolVersion:'2.0',inspectJobId:'JOB',status:mode==='rejected'?'REJECTED':'ACCEPTED',fileCount:1}
         } else if (request.url === '/api/File/inspect/recover') {
           this.recoverCalls.push(request)
           result = {protocolVersion:'2.0',inspectJobId:'JOB',requestId:Reflect.get(Object(request.data),'requestId'),
@@ -225,7 +225,10 @@ describe('formal PDF rule editor', () => {
           expect(third.wrapper.text()).not.toContain(`核验原请求 ${String(requestId)}`)
         } else await f.click('继续核验原操作')
       }
-      if (mode !== 'cold') await vi.waitFor(() => expect(f.wrapper.text()).toContain('任务已接纳'))
+      if (mode === 'rejected') {
+        await vi.waitFor(() => expect(f.wrapper.text()).toContain('REJECTED'))
+        expect(f.wrapper.text()).not.toContain('任务已接纳')
+      } else if (mode !== 'cold') await vi.waitFor(() => expect(f.wrapper.text()).toContain('任务已接纳'))
       expect(upload).toHaveBeenCalledTimes(1)
       expect(verify).toHaveBeenCalledTimes(2)
       for (const [proof] of verify.mock.calls) {
@@ -279,7 +282,8 @@ describe('formal PDF rule editor', () => {
         expect(request.url).toBe('/api/File/inspect/recover')
         expect(request.data).toEqual({requestId: 'REQ'})
         const data = this.calls.length === 1 ? {Code: 404, Message: 'missing'} : {Code: 200, Result: {
-          protocolVersion: '2.0', inspectJobId: 'JOB', requestId: 'REQ', status: 'COMPLETED', progress: {total: 0, finished: 0}, files: [],
+          protocolVersion: '2.0', inspectJobId: 'JOB', requestId: 'REQ', status: 'COMPLETED', progress: this.calls.length === 2 ? {total: 0, finished: 0} : {total: 1, finished: 1},
+          files: this.calls.length === 2 ? [] : [{fileId: 'F'}],
         }}
         return {data, status: 200, statusText: 'OK', headers: {}}
       }
@@ -293,8 +297,11 @@ describe('formal PDF rule editor', () => {
     expect(backend.calls).toEqual(['/api/File/inspect/recover'])
     expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
     await f.click('重新核验原请求')
+    expect(f.wrapper.text()).not.toContain('文件与规则核验明细')
+    expect(f.wrapper.text()).toContain('原请求结果尚未核定')
+    await f.click('重新核验原请求')
     expect(f.wrapper.text()).toContain('文件与规则核验明细')
-    expect(backend.calls).toEqual(['/api/File/inspect/recover', '/api/File/inspect/recover'])
+    expect(backend.calls).toEqual(Array(3).fill('/api/File/inspect/recover'))
     expect(backend.saves).toHaveLength(0)
   })
   it('rejects ambiguous original request links without querying the recovery resource', async () => {

@@ -69,3 +69,17 @@ it.each(['RUNNING','FAILED','CANCELLED'])('preserves consistent partial file evi
  http.result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:'REQ',status,progress:{total:2,finished:1},files}
  await expect(api.result('JOB')).resolves.toMatchObject({status,files,progress:{total:2,finished:1}})
 })
+
+it.each([{requestId:'OTHER'},{configId:'OTHER'},{status:'ACCEPTED '},{status:' ACCEPTED'}])('rejects contradictory init evidence %o',async patch=>{
+ const {api,http}=fixture()
+ http.result={protocolVersion:'2.0',inspectJobId:'JOB',status:'ACCEPTED',fileCount:1,...patch}
+ await expect(api.init(input)).rejects.toThrow('PDF_INSPECTION')
+ expect(http.requests).toHaveLength(1)
+})
+
+it.each(['COMPLETED','COMPLETED '])('rejects empty completion evidence %s',async status=>{
+ const {api,http}=fixture()
+ http.result={protocolVersion:'2.0',inspectJobId:'JOB',requestId:'REQ',status,progress:{total:0,finished:0},files:[]}
+ await expect(api.recover('REQ')).rejects.toThrow('PDF_INSPECTION_RECEIPT')
+ await expect(api.result('JOB')).rejects.toThrow('PDF_INSPECTION_RECEIPT')
+})

@@ -144,7 +144,8 @@ async function submitInspection(): Promise<void> {
       executionMessage.value = '原文件上传回执已确认，请继续本次核验。'
       return
     }
-    executionMessage.value = `任务已接纳，原请求编号 ${requestId}`
+    const result = run.receiptStatus === 'ACCEPTED' ? '任务已接纳' : `任务状态 ${run.receiptStatus}`
+    executionMessage.value = `${result}，原请求编号 ${requestId}`
     executionBusy.value = false
     execution.value = undefined
   } catch (cause) {
@@ -297,7 +298,7 @@ function makeCatalogHost(runtime:PageRuntime){
         historyAvailable:historyAvailable.value,historyLoading:historyLoading.value,resultLoading:resultLoading.value,requests:pendingRequests.value}),
       preparation:()=>{void executionRevision.value;return {open:preparationOpen.value,loading:preparing.value,ready:preparationReady.value,
         error:preparationError.value,message:executionMessage.value,limitsKey:limitsKey.value,uploadKey:uploadKey.value,
-        running:!!execution.value,busy:executionBusy.value,hasFiles:!!execution.value?.uploadIds.length,
+        running:!!execution.value && (execution.value.pending || !execution.value.dispatched),busy:executionBusy.value,hasFiles:execution.value?.pending===true && !!execution.value.uploadIds.length,
        dispatched:execution.value?.dispatched===true,hasRequest:!!execution.value?.requestId,submitLabel:execution.value?.submitLabel}},
       history:()=>({open:ready.value&&historyOpen.value,error:historyError.value,key:historyKey.value}),
       result:()=>({open:resultOpen.value,recovering:recovering.value,loading:resultLoading.value,ready:resultReady.value,

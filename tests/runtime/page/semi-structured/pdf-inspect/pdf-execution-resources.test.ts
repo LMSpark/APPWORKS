@@ -77,13 +77,37 @@ it('keeps an incomplete recovery pending and settles the original request withou
   expect(initView.hasUnconfirmedSave).toBe(true)
   expect(Object.values(window.localStorage)).toContain(JSON.stringify({version:1,requestId,recoveryUrl:`/pdf?pdfInspectionRequestId=${requestId}`}))
   await save()
-  expect(initView.rows).toMatchObject([{requestId,inspectJobId:'JOB'}])
+  expect(initView.rows).toMatchObject([{requestId,inspectJobId:'JOB',fileCount:null}])
   expect(http.calls.map(call=>call.url.split('/').at(-1))).toEqual(['init','recover','recover'])
   expect(upload).toHaveBeenCalledTimes(1)
   expect(verify).toHaveBeenCalledTimes(2)
   settlePdfInspectionTask(dataSet,requestId)
   expect(Object.values(window.localStorage).some(value=>value.includes(requestId))).toBe(false)
  }finally{upload.mockRestore();verify.mockRestore();dataSet.destroy()}
+})
+
+it('refuses distinct upload keys sharing one ACK path before recording or sending a task',async()=>{
+ const http=new HistoryHttp(),dataSet=assemble(undefined,http)
+ const upload=vi.spyOn(LowcodeDesignFileUpload.prototype,'uploadBinaryVersion').mockResolvedValue({
+  templatePath:'/tenant/filedata/same.pdf',locator:{appType:'filedata',customPath:'',fileName:'same.pdf'},
+ })
+ const bytes=vi.spyOn(LowcodeDesignFileUpload.prototype,'verifyBinaryVersion').mockResolvedValue(undefined)
+ const session=new PdfInspectionExecutionSession({dataSet,configId:'RULE',
+  limits:{maxFiles:2,maxFileBytes:32,maxTotalFileBytes:64,maxZipBytes:32},assertReady:()=>{},resolveRecoveryUrl:id=>`/pdf?pdfInspectionRequestId=${id}`})
+ const before=Object.values(window.localStorage)
+ try{
+  await dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)!.refresh()
+  await dataSet.getView(PDF_INSPECTION_INIT_TABLE)!.refresh()
+  await session.stageAll([new File(['same'],'a.pdf'),new File(['same'],'b.pdf')])
+  await expect(session.submit()).rejects.toThrow('原件路径重复')
+  await expect(session.submit()).rejects.toThrow('原件路径重复')
+  expect(session.pending).toBe(false)
+  expect(new Set(session.uploadIds).size).toBe(2)
+  expect(upload).toHaveBeenCalledTimes(2)
+  expect(http.calls).toEqual([])
+  expect(session.requestId).toBeUndefined()
+  expect(Object.values(window.localStorage)).toEqual(before)
+ }finally{upload.mockRestore();bytes.mockRestore();dataSet.destroy()}
 })
 
 it('owns cold recovery proof before separately settling an original request journal',async()=>{
@@ -283,7 +307,7 @@ it.each(['multiple','upload-recovery','withdrawn-init','replaced-file','rule-cha
     return saveChanges(options)
    })
    await expect(session.submit()).rejects.toThrow('没有已确认的保存回执')
-   expect(session.accepted).toBe(false)
+   expect(session.receiptRecorded).toBe(false)
    expect(http.calls).toEqual([])
    expect(session.requestId).toBeUndefined()
    save.mockRestore()
@@ -301,6 +325,7 @@ it.each(['multiple','upload-recovery','withdrawn-init','replaced-file','rule-cha
   }
   expect(await session.submit()).toEqual(session.requestId)
   expect(upload).toHaveBeenCalledTimes(mode==='withdrawn-init'?1:2)
+  expect(init.rows[0]?.['fileCount']).toBe(session.uploadIds.length)
   expect(http.calls).toHaveLength(1)
   expect(http.calls[0]?.data).toMatchObject({requestId:session.requestId,files:session.uploadIds.map(fileId=>({fileId}))})
  }finally{upload.mockRestore();bytes.mockRestore();dataSet.destroy()}

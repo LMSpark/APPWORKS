@@ -28,7 +28,7 @@ export class PdfInspectionInitResource{
   const guard=()=>{this.input.assertCurrent();if(!dataSet||dataSet.destroyed||view.destroyed||view.dataSet!==dataSet||dataSet.getView(view.tableName,view.viewId)!==view)throw Error('PDF_INSPECTION_OWNER: 原命令实例已变化')}
   this.bindings.set(view,{guard,intents})
   const intent=(row:Readonly<DataRow>)=>{guard();const key=row['requestId'];const found=typeof key==='string'?intents.get(key):undefined;if(!found||row['configId']!==found.prepared.input.configId||JSON.stringify(row['files'])!==JSON.stringify(found.prepared.input.files))throw Error('PDF_INSPECTION_CAPTURE: 原请求输入不匹配');return found}
-  const receipt=(captured:Intent,values:Readonly<{inspectJobId:string;status:string;fileCount:number}>)=>{
+  const receipt=(captured:Intent,values:Readonly<{inspectJobId:string;status:string;fileCount:number|null}>)=>{
    const {input}=captured.prepared,row={requestId:input.requestId,configId:input.configId,files:structuredClone(input.files),inspectJobId:values.inspectJobId,status:values.status,fileCount:values.fileCount}
    captured.receipt=structuredClone(row);return row
   }
@@ -54,18 +54,22 @@ export class PdfInspectionInitResource{
    },
    verify:async row=>{
     const captured=intent(row)
-    try{const recovered=await this.input.api.recover(captured.prepared.input.requestId);guard();if(recovered.requestId!==captured.prepared.input.requestId)throw Error('原请求回执不匹配');return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:recovered.progress.total})}catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
+    // 恢复返回的是处理进度，不能用展开后的总数补写初始化接纳数。
+    try{const recovered=await this.input.api.recover(captured.prepared.input.requestId);guard();if(recovered.requestId!==captured.prepared.input.requestId)throw Error('原请求回执不匹配');return receipt(captured,{inspectJobId:recovered.inspectJobId,status:recovered.status,fileCount:null})}catch{throw new Unconfirmed('PDF原请求仍未核定，禁止重新提交')}
    },
    isUnconfirmed:error=>error instanceof Unconfirmed,
   }
  }
  /** 只在DataSet已接纳原回执后结算定位；HTTP成功本身不触发清理。 */
- settleConfirmed(view:DataView,requestId:string):void{
+ settleConfirmed(view:DataView,requestId:string):string{
   const binding=this.bindings.get(view);binding?.guard()
   const captured=binding?.intents.get(requestId),receipt=captured?.receipt,row=view.rows.find(item=>view.getPkKey(item)===requestId)
   if(!captured||!receipt||!row||view.mutating||view.hasUnconfirmedSave||view.dirtyTracking.isPendingCreate(requestId)
    ||view.getEditingPatch(requestId)!==undefined||Object.entries(receipt).some(([field,value])=>view.fieldAccess(row,field).read!=='visible'||JSON.stringify(row[field])!==JSON.stringify(value)))throw Error('PDF_INSPECTION_RECEIPT: 原DataSet尚未接纳可核定回执')
+  const status=receipt['status']
+  if(typeof status!=='string'||!status.trim())throw Error('PDF_INSPECTION_RECEIPT: 缺少原任务状态')
   this.input.recovery.settle(captured.pointer)
+  return status
  }
  /** 先取消原pending行；从未可能派发才可清理定位，不能按UI busy推断。 */
  releaseCancelled(view:DataView,requestId:string):void{

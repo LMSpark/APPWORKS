@@ -16,6 +16,7 @@ import {settleSemiStructuredSave} from '../save-receipt'
 import {cancelPdfInspectionFile,capturePdfInspectionUpload,PDF_INSPECTION_UPLOAD_TABLE,stagePdfInspectionFile} from './upload-command'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 
+class DuplicateUploadPath extends Error {}
 export const PDF_INSPECTION_INIT_TABLE = 'PdfInspectionInit'
 export type PdfInspectionExecutionInput=Readonly<{
   dataSet:DataSet
@@ -33,14 +34,16 @@ export class PdfInspectionExecutionSession{
   get uploadIds():readonly string[]{return [...this.stagedIds]}
   requestId?:string
   dispatched=false
-  accepted=false
+  private conflictingPaths=false
+  receiptRecorded=false
+  receiptStatus?:string
   submitLabel='开始核验'
   busy=false
   cancellationPending=false
   constructor(private readonly input:PdfInspectionExecutionInput){}
   get limits():PdfInspectionExecutionInput['limits']{return this.input.limits}
   assertReady():void{this.input.assertReady()}
-  get pending():boolean{return this.busy||this.stagedIds.length>0}
+  get pending():boolean{return this.busy||(!this.conflictingPaths&&this.stagedIds.length>0)}
   async stageAll(files:readonly File[]):Promise<void>{
     this.assertReady()
     if(this.busy||this.cancellationPending||this.stagedIds.length>0)throw new Error('PDF_INSPECTION_EXECUTION: 原批次仍待处理')
@@ -107,7 +110,7 @@ export class PdfInspectionExecutionSession{
       this.requestId??=await stagePdfInspectionTask(dataSet,{configId:this.input.configId,uploadIds:this.stagedIds,
         assertRule:this.input.assertReady,resolveRecoveryUrl:this.input.resolveRecoveryUrl})
       this.input.onChange?.()
-      if(!this.accepted){
+      if(!this.receiptRecorded){
         const id=this.requestId
         const receipt=await settleSemiStructuredSave(init,{id,operation:'create'}).catch((cause:unknown)=>{
           if(!init.hasUnconfirmedSave&&!init.dirtyTracking.isPendingCreate(id)&&!init.rows.some(row=>init.getPkKey(row)===id)){
@@ -116,15 +119,16 @@ export class PdfInspectionExecutionSession{
           }
           throw cause
         })
-        this.accepted=true;this.input.onChange?.()
+        this.receiptRecorded=true;this.input.onChange?.()
         if(receipt.followUpError)throw receipt.followUpError
       }
-      settlePdfInspectionTask(dataSet,this.requestId)
+      this.receiptStatus=settlePdfInspectionTask(dataSet,this.requestId)
       return this.requestId
     }catch(error){
       const upload=this.input.dataSet.getView(PDF_INSPECTION_UPLOAD_TABLE)
       if(!this.requestId&&upload&&!upload.hasUnconfirmedSave&&this.stagedIds.every(id=>upload.dirtyTracking.isPendingCreate(id)))this.dispatched=false
-      this.submitLabel=this.accepted?'重试清理恢复定位':this.dispatched?'继续核验原操作':'开始核验'
+      if(error instanceof DuplicateUploadPath)this.conflictingPaths=true
+      this.submitLabel=this.receiptRecorded?'重试清理恢复定位':this.dispatched?'继续核验原操作':'开始核验'
       throw error
     }finally{this.busy=false;this.input.onChange?.()}
   }
@@ -230,6 +234,9 @@ export async function stagePdfInspectionTask(dataSet: DataSet, input: InitInput)
   input.assertRule()
   const uploadIds = [...input.uploadIds]
   const files = uploadIds.map(id => capturePdfInspectionUpload(dataSet, id).input)
+  if (new Set(files.map(file => file.filePath)).size !== files.length) {
+    throw new DuplicateUploadPath('已上传的原件路径重复，未初始化任务，请核对文件存储后重新准备')
+  }
   binding.staging = true
   binding.pending = {...input, uploadIds}
   try {
@@ -241,11 +248,12 @@ export async function stagePdfInspectionTask(dataSet: DataSet, input: InitInput)
 }
 
 /** 只在原 DataSet 接纳可读回执后清理恢复定位。 */
-export function settlePdfInspectionTask(dataSet: DataSet, requestId: string): void {
+export function settlePdfInspectionTask(dataSet: DataSet, requestId: string): string {
   const binding = bindings.get(dataSet)
   if (binding?.activeId !== requestId) throw Error('PDF_INSPECTION_INIT_BINDING: 原命令未绑定')
-  binding.resource.settleConfirmed(binding.view, requestId)
+  const status = binding.resource.settleConfirmed(binding.view, requestId)
   delete binding.activeId
+  return status
 }
 
 /** 枚举本次实例拥有者的原请求定位。任务结果仍从恢复视图查询。 */

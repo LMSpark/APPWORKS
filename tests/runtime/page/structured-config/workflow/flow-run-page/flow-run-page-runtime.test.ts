@@ -51,6 +51,47 @@ function fixture() {
 }
 
 describe('prepareFlowRunPage', () => {
+  it.each([false,true])('opens the instance form without querying a later design (mobile %s)', async preferMobileForm => {
+    const {runtime,design,workbench} = fixture()
+    const forms = workbench.WFOBJ_FLOW_FORM
+    forms.rows = [{rowid:'OF1',WFOBJID:'WF-1',FORMID:'F1',FormPath:'/original',FormParams:null}]
+    forms.total = 1
+    design.WFM_WORKFORM.loadingError = Error('later design unavailable')
+    const result = await prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',preferMobileForm})
+    expect(result.formTabs[0]).toMatchObject({sourcePath:'/original',formKey:'F1'})
+    expect(design.WFM_WORKFORM.refresh).not.toHaveBeenCalled()
+    expect(design.WFM_WORKFORM.queryContext).toEqual({})
+  })
+
+  it.each(['row key','duplicate row','padded form','hidden row'])('rejects an invalid instance form %s before design lookup', async issue => {
+    const {runtime,design,workbench} = fixture()
+    const view = workbench.WFOBJ_FLOW_FORM
+    const row = {rowid:'OF1',WFOBJID:'WF-1',FORMID:'F1',FormPath:'/original',FormParams:null}
+    if (issue === 'row key') row.rowid = ' '
+    if (issue === 'padded form') row.FORMID = ' F1'
+    view.rows = issue === 'duplicate row' ? [row,{...row,FORMID:'F2'}] : [row]
+    view.total = view.rows.length
+    if (issue === 'hidden row') view.captureReadRow.mockImplementation((_row,fields:string[])=>{
+      if (fields.includes('rowid')) throw Error('原行键不可读')
+      return () => {}
+    })
+    await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1'})).rejects.toThrow(/表单|行键/)
+    expect(design.WFM_WORKFORM.refresh).not.toHaveBeenCalled()
+  })
+
+  it.each(['empty forms','step','replaced view'])('rechecks original %s after loading the design fallback', async issue => {
+    const {runtime,design,workbench} = fixture()
+    let current = true
+    const proof = () => {if (!current) throw Error('原查询已变化')}
+    if (issue === 'empty forms') workbench.WFOBJ_FLOW_FORM.captureReadResult.mockReturnValue(proof)
+    if (issue === 'step') workbench.WFOBJ_FLOW_RELATIONLINE_STEP.captureReadRow.mockReturnValue(proof)
+    design.WFM_WORKFORM.refresh.mockImplementation(async () => {
+      current=false
+      if (issue === 'replaced view') workbench.WFOBJ_FLOW_FORM=createView([])
+    })
+    await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId:'S1'})).rejects.toThrow('原查询已变化')
+  })
+
   it('uses the exact formal object before loading forms and steps', async () => {
     const {runtime, monitor, design, workbench} = fixture()
     const result = await prepareFlowRunPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})

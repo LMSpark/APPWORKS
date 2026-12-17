@@ -3,7 +3,6 @@
  * 职责：办理页装配：刷新实例、表单候选与步骤上下文。
  */
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
-import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
@@ -76,6 +75,13 @@ function assertCompleteForms(view: DataView): void {
   if (view.total !== view.rows.length || view.countReported === false || view.nextPageAvailable === true) {
     throw Error('流程表单查询结果不完整')
   }
+  const keys = new Set<string>()
+  for (const row of view.rows) {
+    view.captureReadRow(row, ['rowid'])()
+    const key = row['rowid']
+    if (typeof key !== 'string' || key.length === 0 || key !== key.trim() || keys.has(key)) throw Error('流程表单行键无效或重复')
+    keys.add(key)
+  }
 }
 
 function formLabel(view: DataView, row: DataView['rows'][number], fallback: string): string {
@@ -96,7 +102,7 @@ function readInstanceForms(view: DataView, objectId: string): FlowRunFormRecord[
     const key = formText(row['FORMID'])
     const sourcePath = formText(row['FormPath'])
     const params = row['FormParams']
-    if (!key || !sourcePath || (params !== null && typeof params !== 'string')) throw Error('正式业务表单身份、路径或参数无效')
+    if (!key || key !== row['FORMID'] || !sourcePath || (params !== null && typeof params !== 'string')) throw Error('正式业务表单身份、路径或参数无效')
     return {tabKey: key, formKey: key, sourcePath, queryString: formText(params), label: formLabel(view, row, `业务页 ${index + 1}`)}
   })
   assertUniqueFormKeys(tabs)
@@ -118,7 +124,7 @@ function readDesignForms(view: DataView, instance: {objectId: string; modelId: s
     if (!sourcePath) continue
     view.captureReadRow(row, ['FORMID'])()
     const key = formText(row['FORMID'])
-    if (!key) throw Error('正式设计表单身份无效')
+    if (!key || key !== row['FORMID']) throw Error('正式设计表单身份无效')
     const queryString = `flowobjid=${encodeURIComponent(instance.objectId)}&formkey=${encodeURIComponent(key)}`
     tabs.push({tabKey: key, formKey: key, sourcePath, queryString, label: formLabel(view, row, `表单 ${index + 1}`)})
   }
@@ -143,8 +149,6 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   command.assertCurrent?.()
   const monitor = command.runtime.getDataSet(FLOW_MONITOR_SCENARIO_ID)
   if (!monitor) throw new Error('流程办理场景尚未装配')
-  const design = command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
-  if (!design) throw new Error('流程办理缺少设计场景伙伴')
   const workbench = command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)
   if (!workbench) throw new Error('流程办理缺少运行工作台场景伙伴')
   const flowView = requireView(monitor.getView(FLOW_OBJ_MODEL, 'default'), FLOW_OBJ_MODEL)
@@ -165,8 +169,6 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     throw new Error('流程办理正式业务行键无效')
   }
   const title = titleVisible && typeof instance['TITLE'] === 'string' ? instance['TITLE'].trim() : ''
-  const formView = requireView(design.getView(FORM_MODEL, 'default'), FORM_MODEL)
-  formView.queryContext = {...formView.queryContext, FlowID: flowid, WFMID: flowid, FLOWID: flowid}
   const objectFormView = requireView(workbench.getView(OBJ_FORM_MODEL, 'default'), OBJ_FORM_MODEL)
   objectFormView.queryContext = {...objectFormView.queryContext, WFOBJID: wfid, wfid}
   const stepView = requireView(workbench.getView(STEP_MODEL, 'default'), STEP_MODEL)
@@ -175,18 +177,41 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   commandInstanceView.queryContext = {...commandInstanceView.queryContext, rowid: wfid, wfid}
   commandInstanceView.page = 1
   command.assertCurrent?.()
-  await Promise.all([formView.refresh(), objectFormView.refresh(), stepView.refresh(), commandInstanceView.refresh()])
+  await Promise.all([objectFormView.refresh(), stepView.refresh(), commandInstanceView.refresh()])
   command.assertCurrent?.()
   assertInstance()
-  const failed = [formView, objectFormView, commandInstanceView].find(item => item.loadingError)
+  const failed = [objectFormView, commandInstanceView].find(item => item.loadingError)
   if (failed?.loadingError) throw failed.loadingError
   if (stepView.loadingError) throw stepView.loadingError
   const stepId = command.stepId?.trim() ?? ''
-  if (stepId && stepView.rows.filter(isRecord).filter(row => String(row['rowid'] ?? '') === stepId && String(row['WFOBJID'] ?? '') === wfid).length !== 1) {
+  const steps = stepId ? stepView.rows.filter(row => row['rowid'] === stepId) : []
+  const step = steps[0]
+  if (stepId && (steps.length !== 1 || step?.['WFOBJID'] !== wfid)) {
     throw new Error('指定办理步骤不在本次实例正式查询结果中')
   }
-  const instanceForms = readInstanceForms(objectFormView, wfid)
-  const formTabs = instanceForms.length ? instanceForms : readDesignForms(formView, {objectId: wfid, modelId: flowid}, command.preferMobileForm === true)
+  const assertStep = step && stepView.captureReadRow(step, ['rowid','WFOBJID'])
+  assertStep?.()
+  let formTabs = readInstanceForms(objectFormView, wfid)
+  if (!formTabs.length) {
+    // 仅原实例正式空结果允许使用设计表单。等待伙伴查询期间不得沿用已替换的空结果。
+    const assertEmpty = objectFormView.captureReadResult()
+    const design = command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)
+    if (!design) throw new Error('流程办理缺少设计场景伙伴')
+    const formView = requireView(design.getView(FORM_MODEL, 'default'), FORM_MODEL)
+    formView.queryContext = {...formView.queryContext, FlowID: flowid, WFMID: flowid, FLOWID: flowid}
+    await formView.refresh()
+    command.assertCurrent?.()
+    assertInstance()
+    assertStep?.()
+    assertEmpty()
+    if (objectFormView.rows.length || objectFormView.total !== 0 ||
+      command.runtime.getDataSet(FLOW_WORKBENCH_SCENARIO_ID)?.getView(OBJ_FORM_MODEL,'default') !== objectFormView ||
+      command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)?.getView(FORM_MODEL,'default') !== formView) {
+      throw Error('流程表单原查询已变化')
+    }
+    if (formView.loadingError) throw formView.loadingError
+    formTabs = readDesignForms(formView, {objectId: wfid, modelId: flowid}, command.preferMobileForm === true)
+  }
   return {
     instanceTitle: title || wfid,
     flowObjectId: wfid,

@@ -71,7 +71,7 @@ DataSet 按场景组织数据。DataTable 持有资源、模型、接口及读�
 
 2026-12-14 第 319 批（03-04-02，本地验证）。SmartBid 页 05 的[历史原行核对](../../src/views/features/application/smart-bid/authority/resource-version-reader.ts#L71)限定本次历史查询选中的对象，回读核对版本 ID 和类型版本。[来源反例](../../tests/app/features/application/smart-bid/domain/content/references/resource-use/resource-version-reader.test.ts#L53)验证副本、另一视图同键行和宿主资料变化均不发起原版查询，场景切换后的迟到结果拒收。仅覆盖该应用资料消费，工单双企分派仍需独立证据。
 
-2026-12-14 第 318 批（03-04-02，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)对各确认分支分别捕获具名行字段，派发及结果方法前复核原查询和可见值。未选分支无效不阻断已选命令。[十项对照](../../tests/ui/component/zero-code-events.test.ts#L891)覆盖隐藏、脱敏、缺字段、显式空值、确认与提示期间变更、迟到及合法触发行。整行引用仍由宿主核原对象，未验真实分派。
+2026-12-14 第 318 批（03-04-02，本地验证）。[宿主命令](../../packages/spark-component/src/page/actions/action-executor.ts#L745)对各确认分支分别捕获具名行字段，派发及结果方法前复核原查询和可见值。未选分支无效不阻断已选命令。[十项对照](../../tests/ui/component/zero-code-events.test.ts#L842)覆盖隐藏、脱敏、缺字段、显式空值、确认与提示期间变更、迟到及合法触发行。整行引用仍由宿主核原对象，未验真实分派。
 
 2026-12-14 第 317 批（03-04-02，本地验证）。[行消息](../../packages/spark-component/src/page/actions/action-message-row.ts#L14)只接收本视图原行及可追溯的标准镜像，完整主键仅用于排除歧义。[同键跨视图反例](../../tests/runtime/data-view/dataview-crud-bridge.test.ts#L1082)核外来原行、镜像和无来源副本均不展示、不续接，本视图镜像按原行权限展示。正式跨企业引用和分派仍待验。
 

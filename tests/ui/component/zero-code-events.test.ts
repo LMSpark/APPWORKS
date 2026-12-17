@@ -21,8 +21,8 @@ import { isRecord } from '@spark-appworks/spark-utils'
 import { RendererTable } from '@spark-appworks/spark-component'
 import { normalizeRuleEvents, normalizeOnProps } from '../../../packages/spark-component/src/page/binding/bind-normalize'
 import { executeActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-executor'
-import type { ActionExecutionContext, ActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-types'
-import { createPageService, navigationFixture } from './zero-code-events.fixture'
+import type { ActionDescriptor } from '../../../packages/spark-component/src/page/actions/action-types'
+import { createPageService, navigationFixture, createActionContext, createInlineDataSet } from './zero-code-events.fixture'
 import type { PageMessageType } from '@spark-appworks/spark-component'
 import { mountWithPageDataSet } from '../../support/helpers/mount-with-page-dataset'
 
@@ -41,55 +41,6 @@ function readRecordRows(value: unknown): Array<Record<string, unknown>> {
   return value.map((item, index) => {
     if (isRecord(item)) return item
     throw new Error(`Expected table row object at index ${index}`)
-  })
-}
-
-function createActionContext(overrides?: Partial<ActionExecutionContext>): ActionExecutionContext {
-  const ds = SparkData.createDataSet({
-    dataSetName: 'ZeroCodeDS',
-    tables: {
-      Users: {
-        tableName: 'Users',
-        columns: [
-          { name: 'id', type: 'number' },
-          { name: 'name', type: 'string' },
-        ],
-        views: {
-          default: {
-            rows: [{ id: 1, name: 'Alice' }],
-          },
-        },
-      },
-    },
-  })
-  return {
-    getDataSet: () => ds,
-    resolveView: binding => createTestPageRuntime(ds).resolveView(binding) ?? null,
-    getPageService: () => createPageService(),
-    getRouter: () => null,
-    ...overrides,
-  }
-
-
-}
-
-function createInlineDataSet(tableName: string, rows: DataRow[]) {
-  return SparkData.createDataSet({
-    dataSetName: `ZC-${tableName}`,
-    tables: {
-      [tableName]: {
-        tableName,
-        columns: [
-          { name: 'id', type: 'number', isPrimaryKey: true },
-          { name: 'name', type: 'string' },
-        ],
-        views: {
-          default: {
-            rows,
-          },
-        },
-      },
-    },
   })
 }
 

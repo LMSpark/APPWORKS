@@ -25,7 +25,8 @@ import { toRaw } from 'vue'
 import { captureSaveJournal, matchesSuccessfulSave } from './action-save-receipt'
 import { permissionSafeMessageRow } from './action-message-row'
 import { RequestState } from '@spark-appworks/spark-data'
-import { deepClone, isRecord } from '@spark-appworks/spark-utils'
+import { deepClone } from '@spark-appworks/spark-utils'
+import {capturePatchFields, sameFormValue} from './action-field-snapshot'
 import type { DataSetContract, DataView, DataRow, CrudResult, DataSetSaveChangesOptions } from '@spark-appworks/spark-data'
 import type {
   ActionExecutionContext,
@@ -723,17 +724,6 @@ export async function executeSetField(desc: SetFieldAction, dataSource: DataView
 
 // ── submit-current-form 执行器 ───────────────────────────────────────────
 
-function sameFormValue(original: unknown, current: unknown): boolean {
-  if (Object.is(original,current)) return true
-  if (original instanceof Date) return current instanceof Date && original.getTime() === current.getTime()
-  if (Array.isArray(original)) return Array.isArray(current) && original.length === current.length
-    && original.every((value,index) => sameFormValue(value,current[index]))
-  if (!isRecord(original) || !isRecord(current) || Object.getPrototypeOf(original) !== Object.prototype
-    || Object.getPrototypeOf(current) !== Object.prototype) return false
-  return Object.keys(original).length === Object.keys(current).length
-    && Object.entries(original).every(([key,value]) => Object.hasOwn(current,key) && sameFormValue(value,current[key]))
-}
-
 /** 确认、验证与提交共用第一次捕获的改项，原表单、视图、行或改项变化即失效。 */
 export function captureFormSubmission(desc: SubmitCurrentFormAction, view: DataView, scope: ActionExecutionScope | undefined) {
   const original = resolveFormChanges(desc,view,scope)
@@ -992,24 +982,4 @@ export function captureSaveAction(desc: SaveDataSetAction, ctx: ActionExecutionC
   const matches = original.captureSaveTarget(saveOptions(desc))
   return (owner: DataSetContract, options: DataSetSaveChangesOptions) => owner === original && desc.scenarioId === scenarioId
     && desc.requestIdStrategy === requestIdStrategy && matches(options)
-}
-
-/** 仅核对本次写入字段。不可读的原值不进入快照，其他字段的本地编辑不阻断当前动作。 */
-function capturePatchFields(view: DataView, row: DataRow, fields: string[]) {
-  if (!fields.length) return () => true
-  const key = view.getPkKey(row)
-  if (key === undefined) return () => false
-  const snapshot = () => {
-    const draft = view.getEditingPatch(key)
-    return fields.map(field => {
-      const read = view.fieldAccess(row, field).read
-      return {
-        read,
-        ...(read === 'visible' && Object.hasOwn(row, field) ? {value: toRaw(row[field])} : {}),
-        ...(draft && Object.hasOwn(draft, field) ? {draft: toRaw(draft[field])} : {}),
-      }
-    })
-  }
-  const original = deepClone(snapshot())
-  return () => sameFormValue(original, snapshot())
 }

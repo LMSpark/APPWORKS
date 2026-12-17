@@ -43,6 +43,12 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零四十一批（04 页面阶段合并复验，1 批）。** [页面验收](plan-tree/04-page.md#验收标准) main 从 772543a1c2512248439ecddfa66242564cd79a07 到 045220d3305be8e46c479a87fb5c188c162bbbd6。19 批改前哈希与 Git 逐项相符，56 个修改文件含 16 个实现与配置、19 个测试、21 个计划与记录，无删除或改名。Vue 静态路径限制、可选输入隔离、树数据及取消动作收紧为有意变化。18 个叶节点中 17 个有本轮记录，另两次合并分别核页面运行与输入接收。正式工单交接沿用第 411 批缺口，无新外部输入，未重开。
+
+首次文件大小检查报告动作实现 1015 行和事件测试 1531 行超限。按职责拆出字段快照，动作上下文与数据集移至既有事件夹具。逐段比对函数与测试正文，更新十份计划引用，未改阈值、分母或测试收集范围。改前 typecheck 通过，拆分后 verify:cross-layer 核 action-confirmation 48/48 和 zero-code-events 201/201，组件包 typecheck 通过。首轮根测试跨越拆分，仅定版计入验收。
+
+定版 pnpm run verify、generate:class-model-surface、test:run --maxWorkers=6（895 文件 19,007 项）、test:packages:run --maxWorkers=1（七包 178 文件 3,196 项）、build、verify:dist 均退出 0。test:all 分两部分执行，结果不相加。发布门禁含刷新后的 verify:class-model。产物入口引用清单 URL，1,885 份分片按相对地址核来源、版本及与生成源逐字节一致，生成目录零跟踪。保留混合导入、模型工厂、语义缺口及页面序列化提示。未写实服或进行真实浏览器验收。接续[组件能力管理](plan-tree/05-01-catalog.md#05-01-01)。
+
 **2026-12-18 第一千零四十批（04-03-03 退出、取消与恢复，1 批）。** [取消与原次核验](plan-tree/04-03-actions.md#验收标准) main 改前 bdbf3cc2814b03cec38fea92e647fce0bf120dcb。改前包内 2 项和页面 4 项失败。无确认的通用取消可能清除后续编辑，带确认的路径未准确提示核验原提交。spark-component 统一按钮判定及确认前与实际撤销前的检查，未更改专用恢复接口。补验保存等待和恢复后主动取消。计划核验发现两处撤销链接落在注释，已改指实际调用。
 
 改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 357 项）、verify:cross-layer 的 action-confirmation 48/48 和 save-dataset-recovery 78/78、dataview-crud-bridge、zero-code-events 和 scenario-definition-resource 共 525/525 均退出 0。模拟文件来源，未改分母或写实服。跨会话原次定位、正式回执和双企业回读待服务方提供样本。接续[页面阶段合并复验](plan-tree/04-page.md)。

@@ -1,5 +1,6 @@
+import { createTestPageRuntime } from '../../support/helpers/create-test-page-runtime'
 import { vi } from 'vitest'
-import { DataSpaceQueryContext, DataSpaceQueryTable, SparkData } from '@spark-appworks/spark-data'
+import { DataSpaceQueryContext, DataSpaceQueryTable, SparkData, type DataRow } from '@spark-appworks/spark-data'
 import type { PageDialogOptions, PageDialogResult, PageServiceCapability } from '@spark-appworks/spark-component'
 import type { ActionExecutionContext } from '../../../packages/spark-component/src/page/actions/action-types'
 
@@ -40,4 +41,53 @@ export async function navigationFixture(value: unknown, visibility = 'visible') 
   const ctx: ActionExecutionContext = {getDataSet:()=>ds, getDataSource:()=>view,
     resolveView:key=>key === 'NAV@Users@default' ? view : null,getPageService:()=>service,getRouter:()=>router}
   return {ds,view,router,ctx,service}
+}
+
+export function createActionContext(overrides?: Partial<ActionExecutionContext>): ActionExecutionContext {
+  const ds = SparkData.createDataSet({
+    dataSetName: 'ZeroCodeDS',
+    tables: {
+      Users: {
+        tableName: 'Users',
+        columns: [
+          { name: 'id', type: 'number' },
+          { name: 'name', type: 'string' },
+        ],
+        views: {
+          default: {
+            rows: [{ id: 1, name: 'Alice' }],
+          },
+        },
+      },
+    },
+  })
+  return {
+    getDataSet: () => ds,
+    resolveView: binding => createTestPageRuntime(ds).resolveView(binding) ?? null,
+    getPageService: () => createPageService(),
+    getRouter: () => null,
+    ...overrides,
+  }
+
+
+}
+
+export function createInlineDataSet(tableName: string, rows: DataRow[]) {
+  return SparkData.createDataSet({
+    dataSetName: `ZC-${tableName}`,
+    tables: {
+      [tableName]: {
+        tableName,
+        columns: [
+          { name: 'id', type: 'number', isPrimaryKey: true },
+          { name: 'name', type: 'string' },
+        ],
+        views: {
+          default: {
+            rows,
+          },
+        },
+      },
+    },
+  })
 }

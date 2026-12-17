@@ -171,19 +171,37 @@ type RegistrationReceiptOptions = Readonly<{
   missingValue: string
 }>
 
+/** 一项只派发一次。进入传输后未取得可解析回执时，不能把超时或解析异常当成未执行。 */
+async function postRegistration(input: DatabaseCommandAttachInput, url: string, item: DataRow): Promise<unknown> {
+  let dispatched: boolean | undefined
+  try {
+    return await input.http.post<unknown>(url, [item], {
+      retry: 0,
+      onTransportAttempt: started => {
+        if (started) input.assertScope()
+        dispatched = started
+      },
+    })
+  } catch (error) {
+    if (dispatched === false) throw error
+    throw new DatabaseCommandCompletionUnknown(`注册尚无正式完成回执，结果仍未知：${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 function requireRegistrationReceipt(options: RegistrationReceiptOptions): 'created' | 'already' {
   const {response, objectName, fallback, alreadyValue, missingValue} = options
   if (!isRecord(response) || !('Code' in response)) {
     throw new DatabaseCommandCompletionUnknown(`${fallback}：服务未返回可核验的逐项回执`)
   }
-  const code = Number(response['Code'])
+  const code = response['Code']
   if (code !== 0 && code !== 200) {
     throw new DatabaseCommandCompletionUnknown(scalar(response['Message']) || scalar(response['Msg']) || `${fallback}（${scalar(response['Code'])}），结果仍未知`)
   }
   const result = response['Result']
-  if (isRecord(result) && result[objectName] === '注册成功') return 'created'
-  if (isRecord(result) && result[objectName] === alreadyValue) return 'already'
-  const diagnostic = isRecord(result) ? scalar(result[objectName]) : ''
+  if (!isRecord(result) || !Object.hasOwn(result, objectName)) throw new DatabaseCommandCompletionUnknown(`${fallback}：缺少精确对象成功回执，结果仍未知`)
+  if (result[objectName] === '注册成功') return 'created'
+  if (result[objectName] === alreadyValue) return 'already'
+  const diagnostic = scalar(result[objectName])
   if (diagnostic === missingValue) throw new Error(`${fallback}：${missingValue}`)
   throw new DatabaseCommandCompletionUnknown(diagnostic
     ? `${fallback}：${diagnostic}；未取得精确成功回执，结果仍未知`
@@ -350,7 +368,7 @@ export type AttachTableRegisterCommandViewInput = DatabaseCommandAttachInput & R
 }>
 
 export function attachTableRegisterCommandView(input: AttachTableRegisterCommandViewInput): void {
-  const {dataSet, http, assertScope, register, catalogModel} = input
+  const {dataSet, assertScope, register, catalogModel} = input
   const options = {register, catalogModel}
   const view = ensureDatabaseWriteCommandView({dataSet, tableName: options.register, resourceId: 'database-table-register', columns: [
     {name: 'rowid', type: 'string', isPrimaryKey: true, label: 'rowid'},
@@ -363,25 +381,23 @@ export function attachTableRegisterCommandView(input: AttachTableRegisterCommand
     {name: 'registrationStatus', type: 'string', label: '状态'},
   ]})
   if (revalidateDatabaseCommandBinding(view)) return
-  const defaultFieldsAcknowledged = new Map<string, Readonly<{dbid: string; tableName: string}>>()
+  const acknowledged = new WeakSet<SparkData.DataSetCommandRequestProof>()
   const assertBinding = SparkData.bindDataSetCommandSubmit(view, {
     resource: {resourceType: 'command', resourceId: 'database-table-register'},
     guard: assertScope,
     inputFields: ['dbid', 'tableName', 'tableComment', 'addDefaultFields', 'batchKey', 'registrationDisposition', 'registrationStatus'],
     createKey: () => crypto.randomUUID().replaceAll('-', '').toUpperCase(),
     isUnconfirmed: isDatabaseCommandUnconfirmed,
-    submit: async row => {
-      const commandId = scalar(row['rowid'])
-      defaultFieldsAcknowledged.delete(commandId)
+    submit: async (row, proof) => {
       const dbid = scalar(row['dbid'])
       const tableName = scalar(row['tableName'])
       if (!dbid || !tableName) throw new Error('注册表缺少数据库或表名')
       const addDefault = scalar(row['addDefaultFields']) === '1'
-      const response = await http.post<unknown>(`/api/Table/registerTable/${encodeURIComponent(dbid)}`, [{
+      const response = await postRegistration(input, `/api/Table/registerTable/${encodeURIComponent(dbid)}`, {
         table_name: tableName,
         table_comment: scalar(row['tableComment']),
         hasDefaultFields: addDefault ? 1 : 0,
-      }])
+      })
       const receipt = requireRegistrationReceipt({response, objectName: tableName, fallback: '注册表失败', alreadyValue: '表已注册', missingValue: '表不存在'})
       if (addDefault && receipt === 'already') {
         try {
@@ -392,7 +408,7 @@ export function attachTableRegisterCommandView(input: AttachTableRegisterCommand
         }
         throw new RegistrationDefaultFieldsNotAppliedError('服务明确返回表已注册，本次默认字段补齐未执行')
       }
-      if (addDefault && receipt === 'created') defaultFieldsAcknowledged.set(commandId, {dbid, tableName})
+      if (proof) acknowledged.add(proof)
       await verifyRegisteredObject({dataSet, modelName: options.catalogModel, nameField: 'tblname', dbid, objectName: tableName, assertScope})
       return {
         rowid: scalar(row['rowid']),
@@ -404,12 +420,12 @@ export function attachTableRegisterCommandView(input: AttachTableRegisterCommand
         registrationStatus: '已确认',
       }
     },
-    verify: async row => {
+    verify: async (row, proof) => {
       const dbid = scalar(row['dbid'])
       const tableName = scalar(row['tableName'])
-      const acknowledged = defaultFieldsAcknowledged.get(scalar(row['rowid']))
-      if (scalar(row['addDefaultFields']) === '1' && (acknowledged?.dbid !== dbid || acknowledged.tableName !== tableName)) {
-        throw new DatabaseCommandCompletionUnknown('默认字段补齐尚无正式完成回执，登记状态仍未知')
+      if (!proof || !acknowledged.has(proof)) {
+        const operation = scalar(row['addDefaultFields']) === '1' ? '默认字段补齐' : '原表登记'
+        throw new DatabaseCommandCompletionUnknown(`${operation}尚无正式完成回执，登记状态仍未知`)
       }
       await verifyRegisteredObject({dataSet, modelName: options.catalogModel, nameField: 'tblname', dbid, objectName: tableName, assertScope})
       return {...row, registrationStatus: '已确认'}
@@ -425,7 +441,7 @@ export type AttachViewRegisterCommandViewInput = DatabaseCommandAttachInput & Re
 }>
 
 export function attachViewRegisterCommandView(input: AttachViewRegisterCommandViewInput): void {
-  const {dataSet, http, assertScope, register, catalogModel} = input
+  const {dataSet, assertScope, register, catalogModel} = input
   const options = {register, catalogModel}
   const view = ensureDatabaseWriteCommandView({dataSet, tableName: options.register, resourceId: 'database-view-register', columns: [
     {name: 'rowid', type: 'string', isPrimaryKey: true, label: 'rowid'},
@@ -437,26 +453,29 @@ export function attachViewRegisterCommandView(input: AttachViewRegisterCommandVi
     {name: 'registrationStatus', type: 'string', label: '状态'},
   ]})
   if (revalidateDatabaseCommandBinding(view)) return
+  const acknowledged = new WeakSet<SparkData.DataSetCommandRequestProof>()
   const assertBinding = SparkData.bindDataSetCommandSubmit(view, {
     resource: {resourceType: 'command', resourceId: 'database-view-register'},
     guard: assertScope,
     inputFields: ['dbid', 'viewName', 'viewComment', 'batchKey', 'registrationDisposition', 'registrationStatus'],
     createKey: () => crypto.randomUUID().replaceAll('-', '').toUpperCase(),
     isUnconfirmed: isDatabaseCommandUnconfirmed,
-    submit: async row => {
+    submit: async (row, proof) => {
       const dbid = scalar(row['dbid'])
       const viewName = scalar(row['viewName'])
       if (!dbid || !viewName) throw new Error('注册视图缺少数据库或视图名')
-      const response = await http.post<unknown>(`/api/View/registerView/${encodeURIComponent(dbid)}`, [{
+      const response = await postRegistration(input, `/api/View/registerView/${encodeURIComponent(dbid)}`, {
         table_name: viewName,
-      }])
+      })
       requireRegistrationReceipt({response, objectName: viewName, fallback: '注册视图失败', alreadyValue: '视图已注册', missingValue: '视图不存在'})
+      if (proof) acknowledged.add(proof)
       await verifyRegisteredObject({dataSet, modelName: options.catalogModel, nameField: 'vewname', dbid, objectName: viewName, assertScope})
       return {rowid: scalar(row['rowid']), dbid, viewName, viewComment: scalar(row['viewComment']), batchKey: scalar(row['batchKey']), registrationStatus: '已确认'}
     },
-    verify: async row => {
+    verify: async (row, proof) => {
       const dbid = scalar(row['dbid'])
       const viewName = scalar(row['viewName'])
+      if (!proof || !acknowledged.has(proof)) throw new DatabaseCommandCompletionUnknown('原视图登记尚无正式完成回执，登记状态仍未知')
       await verifyRegisteredObject({dataSet, modelName: options.catalogModel, nameField: 'vewname', dbid, objectName: viewName, assertScope})
       return {...row, registrationStatus: '已确认'}
     },

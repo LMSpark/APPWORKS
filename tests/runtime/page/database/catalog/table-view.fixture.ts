@@ -107,7 +107,6 @@ export class DatabaseTableViewHttp extends HttpClientBase {
   failRegisterViewNames = new Set<string>()
   applyThenFailRegisterViewNames = new Set<string>()
   applyThenFailRegisterTableNames = new Set<string>()
-  failCatalogReadAfterRegisterNames = new Set<string>()
   failNextCatalogRead = false
   failNextDirectoryRead = false
   directoryReadSkipped = false
@@ -214,7 +213,6 @@ export class DatabaseTableViewHttp extends HttpClientBase {
         })
       }
       if (names.some(name => this.applyThenFailRegisterTableNames.has(name))) {
-        if (names.some(name => this.failCatalogReadAfterRegisterNames.has(name))) this.failNextCatalogRead = true
         const error = new Error('注册请求连接中断')
         error.name = 'RequestError'
         Object.assign(error, {status: 503})
@@ -387,7 +385,7 @@ export class DatabaseTableViewHttp extends HttpClientBase {
       Object.assign(error, {status: 503})
       throw error
     }
-    if (this.failNextVerifyRead && tableName === DATABASE_CATALOG_TABLE_MODEL) {
+    if (this.failNextVerifyRead && (tableName === DATABASE_CATALOG_TABLE_MODEL || tableName === DATABASE_CATALOG_VIEW_MODEL)) {
       this.failNextVerifyRead = false
       const error = new Error('精确登记核验连接中断')
       error.name = 'RequestError'

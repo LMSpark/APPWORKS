@@ -146,7 +146,20 @@ describe.each(['table', 'view'] as const)('physical %s registration receipt', ki
     expect(exists('RejectAgain')).toBe(false)
   })
 
-  it('verifies the original registration batch without entering ordinary save', async () => {
+  it.each(['timeout','null','string'])('does not turn a %s outcome into a retry or a directory confirmation',async mode=>{
+    const {command,register,verify}=await openRegistration()
+    const post=vi.spyOn(http,'post')
+    try{
+      if(mode==='timeout')post.mockRejectedValueOnce(Object.assign(new Error('timeout'),{name:'RequestError',status:408}))
+      else post.mockResolvedValueOnce({Code:mode==='null'?null:'200',Result:{Orders:'注册成功',OrderView:'注册成功'}})
+      await expect(register([kind==='table'?'Orders':'OrderView'])).rejects.toThrow()
+      expect(command.hasUnconfirmedSave).toBe(true)
+      await expect(verify()).rejects.toThrow('正式完成回执')
+      expect(post).toHaveBeenCalledOnce()
+    }finally{post.mockRestore()}
+  })
+
+  it.each([false,true])('keeps a lost receipt pending without ordinary save or replay (competitor=%s)', async competitor => {
     const {ds, command, register, verify, posts, exists} = await openRegistration()
     const lostAck = kind === 'table' ? http.applyThenFailRegisterTableNames : http.applyThenFailRegisterViewNames
     lostAck.add('LostRegistrationReceipt')
@@ -155,10 +168,15 @@ describe.each(['table', 'view'] as const)('physical %s registration receipt', ki
     expect(exists('LostRegistrationReceipt')).toBe(true)
     const {batchId} = ds.saveJournal
     const save = vi.spyOn(ds, 'saveChanges')
-    await verify()
+    const directory=http.rows[kind==='table'?DATABASE_CATALOG_TABLE_MODEL:DATABASE_CATALOG_VIEW_MODEL]!
+    if (competitor) directory[directory.length - 1]!['rowid'] = 'COMPETING-REGISTRATION'
+    expect(posts()[0]?.retry).toBe(0)
+    await expect(verify()).rejects.toThrow('正式完成回执')
+    await expect(verify()).rejects.toThrow('正式完成回执')
     expect(save).not.toHaveBeenCalled()
     expect(ds.saveJournal.batchId).toBe(batchId)
-    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.hasUnconfirmedSave).toBe(true)
+    await expect(register(['LostRegistrationReceipt'])).rejects.toThrow('先核验')
     expect(posts()).toHaveLength(1)
   })
 })
@@ -340,7 +358,7 @@ describe('database/catalog/table/view-ops', () => {
     expect(input.dirtyTracking.hasPendingChanges()).toBe(false)
   })
 
-  it('does not clear unknown when the registered object is outside the current directory page', async () => {
+  it('recovers an acknowledged object outside the current directory page by exact readback', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
     const dbView = requireDatabaseCatalogDbViewForTable(ds)
@@ -349,7 +367,7 @@ describe('database/catalog/table/view-ops', () => {
     for (let index = 0; index < 20; index += 1) {
       http.rows[DATABASE_CATALOG_TABLE_MODEL]!.push({rowid: `T-PAGE-${index}`, dbid: dbId, tblname: `Page${String(index).padStart(2, '0')}`, schemaName: 'dbo'})
     }
-    http.applyThenFailRegisterTableNames.add('LateRegistered')
+    http.failNextVerifyRead = true
     await expect(databaseCatalogRegisterTables(ds, dbId, [{tableName: 'LateRegistered', tableComment: '', addDefaultFields: false}])).rejects.toThrow()
 
     const commandView = requireDatabaseTableRegisterView(ds)
@@ -367,8 +385,8 @@ describe('database/catalog/table/view-ops', () => {
     const dbView = requireDatabaseCatalogDbViewForTable(ds)
     dbView.setSelectedRows([dbView.rows[0]!])
     const dbId = databaseCatalogDbSelectedId(dbView)
-    http.applyThenFailRegisterTableNames.add('VerifyRetry')
-    http.failCatalogReadAfterRegisterNames.add('VerifyRetry')
+    http.failNextVerifyRead = true
+    http.failNextCatalogRead = true
     await expect(databaseCatalogRegisterTables(ds, dbId, [{tableName: 'VerifyRetry', tableComment: '', addDefaultFields: false}])).rejects.toThrow()
 
     const commandView = requireDatabaseTableRegisterView(ds)
@@ -421,7 +439,7 @@ describe('database/catalog/table/view-ops', () => {
     const dbIdA = databaseCatalogDbSelectedId(dbView)
     http.rows['_base_dbInfo']!.push({rowid: 'DB2', Id: 'DB2', serverId: 'S1', Name: '另一库', ServerName: '主库', SchemaName: 'dbo'})
     http.rows[DATABASE_CATALOG_TABLE_MODEL]!.push({rowid: 'T-B2', dbid: 'DB2', tblname: 'BOnly', schemaName: 'dbo'})
-    http.applyThenFailRegisterTableNames.add('CapturedInA')
+    http.failNextVerifyRead = true
     await expect(databaseCatalogRegisterTables(ds, dbIdA, [{tableName: 'CapturedInA', tableComment: '', addDefaultFields: false}])).rejects.toThrow()
     const commandView = requireDatabaseTableRegisterView(ds)
     expect(commandView.hasUnconfirmedSave).toBe(true)
@@ -520,7 +538,7 @@ describe('database/catalog/table/view-ops', () => {
   it('does not accept a precise row when its server count is omitted or identity fields are unreadable', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
-    http.applyThenFailRegisterTableNames.add('NoCountReadback')
+    http.failNextVerifyRead = true
     http.omitCountByModel.add(DATABASE_CATALOG_TABLE_MODEL)
     await expect(databaseCatalogRegisterTables(ds, 'DB1', [{tableName: 'NoCountReadback', tableComment: '', addDefaultFields: false}])).rejects.toThrow()
     expect(requireDatabaseTableRegisterView(ds).hasUnconfirmedSave).toBe(true)
@@ -530,7 +548,7 @@ describe('database/catalog/table/view-ops', () => {
     const ds2 = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds2)
     http.hiddenFieldsByModel[DATABASE_CATALOG_TABLE_MODEL] = ['dbid']
-    http.applyThenFailRegisterTableNames.add('UnreadableIdentity')
+    http.failNextVerifyRead = true
     await expect(databaseCatalogRegisterTables(ds2, 'DB1', [{tableName: 'UnreadableIdentity', tableComment: '', addDefaultFields: false}])).rejects.toThrow()
     expect(requireDatabaseTableRegisterView(ds2).hasUnconfirmedSave).toBe(true)
     await expect(databaseCatalogVerifyTableRegistration(ds2)).rejects.toThrow()
@@ -634,7 +652,7 @@ describe('database/catalog/table/view-ops', () => {
   it('explicitly verifies an unknown view on its exact named view without reposting', async () => {
     const ds = await LowcodeDatabaseTableView.loadCatalog(DATABASE_TABLE_VIEW_SCENARIO_ID)
     sets.push(ds)
-    http.applyThenFailRegisterViewNames.add('UnknownView')
+    http.failNextVerifyRead = true
     const dbId = 'DB1'
     await expect(databaseCatalogRegisterViews(ds, dbId, [{viewName: 'UnknownView', viewComment: ''}])).rejects.toThrow()
     const commandView = ds.getView(DATABASE_VIEW_REGISTER_TABLE, 'default')!

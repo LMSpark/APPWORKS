@@ -3,7 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, type VueWrapper} from '@vue/test-utils'
 import {FieldCheckbox, RendererFilter, RendererForm, registerAllRenderers, RendererTable} from '@spark-appworks/spark-component'
 import {buildDataViewKey, DataView, type DataRow} from '@spark-appworks/spark-data'
-import {DATABASE_CATALOG_COMMAND_INPUT_TABLE, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW} from '@/platform-adapters/resources/database/catalog/table-view'
+import {DATABASE_TABLE_REGISTER_TABLE, DATABASE_CATALOG_COMMAND_INPUT_TABLE, DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_WORKFLOW_MODEL, DATABASE_CATALOG_WORKFLOW_TABLE_VIEW} from '@/platform-adapters/resources/database/catalog/table-view'
 import {DATABASE_CATALOG_APP_SYSTEM_MODEL, DATABASE_CATALOG_DB_MODEL, DATABASE_CATALOG_VIEW_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
 import {DATABASE_TABLE_VIEW_SCENARIO_ID, DatabaseTableViewHttp, bootstrapDatabaseTableViewRuntime, databaseTableViewModels} from './table-view.fixture'
 import {DATABASE_CATALOG_TABLE_MODEL} from '@/platform-adapters/resources/database/catalog/table-view'
@@ -806,10 +806,9 @@ describe('table-and-view-page', () => {
     expect(wrapper.text()).toContain('StagingOrders')
   })
 
-  it('keeps an unknown batch open and exposes explicit verification without allowing close or replay', async () => {
+  it.each([true,false])('keeps an unknown batch open and verifies without replay (lost receipt=%s)', async lost => {
     http.unregisteredByDb = {DB1: ['UnknownAfterSubmit']}
-    http.applyThenFailRegisterTableNames.add('UnknownAfterSubmit')
-    http.failCatalogReadAfterRegisterNames.add('UnknownAfterSubmit')
+    if(lost)http.applyThenFailRegisterTableNames.add('UnknownAfterSubmit')
     const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
     const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
     await selectDatabase(wrapper)
@@ -826,6 +825,7 @@ describe('table-and-view-page', () => {
     await defaultFieldsField.find('.el-checkbox').trigger('click')
     await flushPromises()
     expect(defaultFieldsField.find('.el-checkbox').classes()).not.toContain('is-checked')
+    if(!lost){http.failNextCatalogRead=true;http.failNextVerifyRead=true}
     await dialog.find('.el-table__body-wrapper tbody tr').trigger('click')
     await flushPromises()
     await dialog.findAll('button').find(button => button.text() === '确认')!.trigger('click')
@@ -847,6 +847,14 @@ describe('table-and-view-page', () => {
     await dialog.findAll('button').find(button => button.text() === '核验保存结果')!.trigger('click')
     await flushPromises()
     await flushPromises()
+    if(lost){
+      expect(wrapper.text()).not.toContain('已核验当前注册结果')
+      expect(dialog.findAll('button').some(button=>button.text()==='取消')).toBe(false)
+      expect(http.requests.filter(request=>request.url==='/api/Table/registerTable/DB1')).toHaveLength(1)
+      const command=(await load.mock.results[0]?.value)?.getView(DATABASE_TABLE_REGISTER_TABLE,'default')
+      expect(command?.hasUnconfirmedSave).toBe(true)
+      return
+    }
     expect(wrapper.text()).toContain('已核验当前注册结果')
     expect(http.requests.filter(request => request.url === '/api/Table/registerTable/DB1')).toHaveLength(1)
     expect((http.requests.find(request => request.url === '/api/Table/registerTable/DB1')?.data as Array<{hasDefaultFields: number}>)[0]?.hasDefaultFields).toBe(0)

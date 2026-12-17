@@ -351,6 +351,29 @@ describe('dictionary catalog formal view assembly', () => {
     expect(JSON.stringify(http.requests.at(-1)?.data)).toContain('U-ROW')
     expect(JSON.stringify(http.requests.at(-1)?.data)).not.toContain('OTHER-ROW')
   })
+  it('withdraws catalog options on deselection and waits for an explicit scoped read', async () => {
+    const ds = await LowcodeDictionary.loadCatalog('CATALOG'); sets.push(ds)
+    const parent = ds.getView('Base_StructureType', 'default')!, types = ds.getView('_Base_DictType', 'default')!
+    parent.setSelectedRows(parent.rows)
+    ds.addCascade({parentTable: 'Base_StructureType', parentViewId: 'default', childTable: '_Base_DictType', childViewId: 'default',
+      autoLoad: false, filterBindings: [{targetField: 'StructureTypeID', emptyValueMode: 'omit'}]})
+    await types.refresh()
+    expect(types.loadingError).toBeNull()
+    expect(types.rows).toHaveLength(1)
+    http.requests.length = 0
+    parent.setSelectedRows([])
+    expect(buildOptionSourceFromView(types, {labelField: 'TypeName', childrenField: 'children'})).toEqual([])
+    await types.refresh()
+    expect(types.loadingError).toBeNull()
+    expect(http.requests).toHaveLength(0)
+    expect(types.rows).toEqual([])
+    parent.setSelectedRows(parent.rows)
+    expect(http.requests).toHaveLength(0)
+    await types.refresh()
+    expect(types.loadingError).toBeNull()
+    expect(http.requests).toHaveLength(1)
+    expect(types.rows).toHaveLength(1)
+  })
   it('does not bypass query dependencies on a lookup source', async () => {
     const ds = await LowcodeDictionary.loadCatalog('CATALOG'); sets.push(ds)
     ds.addCascade({parentTable: 'Base_StructureType', parentViewId: 'default', childTable: 'Base_UserInfo', childViewId: 'default',

@@ -69,8 +69,6 @@ export class CascadeDelegate {
         const manual = this.host.queryConfig.autoQuery === false
         const automatic = !manual && cascades.some((cascade, index) => cascade.autoLoad !== false
           && !DataViewCascadeValueBinding.equal(previous?.[index], next[index]))
-        const changedInput = cascades.some((cascade, index) => (cascade.inputBindings?.length ?? 0) > 0
-          && !DataViewCascadeValueBinding.equal(previous?.[index], next[index]))
         previous = next
         // 空展示正在等待父查询时，原编排会在 await 后读取最新输入；不要提前完成原调用。
         // 已有旧行则仍走下方重置，避免新父查询失败后残留上一父对象的数据。
@@ -82,7 +80,7 @@ export class CascadeDelegate {
         this.host.page = 1
         // 父输入已变，旧结果与选择不能在新查询失败后仍冒充当前父对象的数据。
         // resetState 保留原生未保存/未确认提交守卫；拒绝时由 fail 留下可见错误。
-        if (manual || automatic || changedInput) this.host.resetState()
+        this.host.resetState()
         if (automatic) void this.host.refresh().catch((error: unknown) => {
           if (generation === this.generation && !this.host.destroyed) fail(error)
         })

@@ -70,6 +70,11 @@ export class DataSetLinkIndexDelegate {
     const filters: DataViewFilterTree[] = []
     for (const [index, binding] of rel.filterBindings.entries()) {
       const value = values[index]
+      // 空选择限定为零行，不能按可选标量省略或改查空字段。
+      if (binding.sourceField === undefined && Array.isArray(value) && value.length === 0) {
+        filters.push(DataViewFilter.condition({field: binding.targetField, operator: 'in', value: []}).toJSON())
+        continue
+      }
       const empty = value === '' || value === null || (Array.isArray(value)
         && value.filter(item => item !== undefined && item !== null && item !== '').length === 0)
       if (binding.emptyValueMode === 'emptyResult' && empty) return null

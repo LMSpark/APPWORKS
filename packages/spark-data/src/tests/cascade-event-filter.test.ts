@@ -31,6 +31,42 @@ const fieldCascade = {parentTable: 'Parent', parentViewId: 'default', childTable
 const selectionCascade = {...fieldCascade, filterBindings: [{targetField: 'id'}]}
 
 describe('query cascade native values', () => {
+  it('retires a filter-only result without dispatch when autoLoad is disabled', async () => {
+    const ds = await values()
+    const child = ds.getView('Child', 'default')!, source = ds.getView('Parent', 'default')!
+    const list = vi.spyOn(child.crud, 'list').mockResolvedValueOnce({success: true, data: {rows: [{id: 10, region: 'A'}], total: 1}})
+    try {
+      ds.addCascade({...fieldCascade, autoLoad: false})
+      await child.requestData()
+      expect(child.rows).toHaveLength(1)
+      child.setCurrentRow(child.rows[0]!)
+      child.setSelectedRows(child.rows)
+      source.updateEditingValue(1, 'region', 'B')
+      expect(child.requestState).toBe(RequestState.Idle)
+      expect([child.rows, child.total, child.currentRow, child.selectedRows]).toEqual([[], 0, null, []])
+      expect(list).toHaveBeenCalledOnce()
+      list.mockResolvedValueOnce({success: true, data: {rows: [{id: 20, region: 'B'}], total: 1}})
+      await child.requestData()
+      expect(list.mock.calls[1]?.[0]?.filter).toEqual({field: 'region', operator: 'eq', value: 'B'})
+      expect(child.rows[0]?.['region']).toBe('B')
+    } finally {list.mockRestore(); ds.destroy()}
+  })
+
+  it.each([{omitEmpty: true}, {emptyValueMode: 'omit'}, {emptyValueMode: 'asNull'}] as const)(
+    'keeps empty selection restrictive despite scalar policy %j', async policy => {
+      const ds = await values()
+      const child = ds.getView('Child', 'default')!
+      const list = vi.spyOn(child.crud, 'list').mockResolvedValue({success: true, data: []})
+      try {
+        ds.getView('Parent', 'default')!.setSelectedRows([])
+        ds.addCascade({...selectionCascade, filterBindings: [{targetField: 'id', ...policy}]})
+        await child.requestData()
+        expect(list).not.toHaveBeenCalled()
+        expect(child.requestState).toBe(RequestState.Loaded)
+        expect(child.rows).toEqual([])
+      } finally {list.mockRestore(); ds.destroy()}
+    })
+
   it('treats discarding an untouched lazy child as a no-op after its parent cleared the old query baseline', async () => {
     const ds = await values()
     try {

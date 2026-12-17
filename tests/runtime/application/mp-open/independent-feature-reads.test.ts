@@ -342,6 +342,22 @@ describe('independent mp-open initial reads', () => {
   })
 })
 
+it('keeps operators usable when the account view disappears during the first read', async () => {
+  const f = await openFeature('channels')
+  try {
+    await vi.waitFor(() => expect(f.readSlow).toHaveBeenCalledOnce())
+    await vi.waitFor(() => expect(f.fast.requestState).toBe(RequestState.Loaded))
+    f.slow.getDataSet()!.removeTable('WechatChannelsAccounts')
+    expect(f.slow.destroyed).toBe(true)
+    f.settle([{id:'late-account'}])
+    await flushPromises()
+    expect(f.wrapper.get('[aria-label="视频号账号"] [role="alert"]').text()).toContain('可选视图已变化')
+    expect(f.wrapper.get('[aria-label="运营号"]').text()).toContain('没有符合条件的运营号')
+    expect(f.readFast).toHaveBeenCalledOnce()
+    expect(f.readSlow).toHaveBeenCalledOnce()
+  } finally { f.wrapper.unmount(); f.settle([]) }
+})
+
 it('keeps the operator section live when the separate account view is absent', async () => {
   const {scenarioId,page,members} = cases.channels
   const [tableName,viewId] = members[0]

@@ -438,7 +438,7 @@ it.each([undefined,null,false,0,''])('stops before scenario loading when the dec
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
 
-it.each(['stable','replace','late'])('keeps optional native node inputs on the original view (%s)', async mode => {
+it.each(['stable','replace','late','plain-replace','plain-late'])('keeps optional native node inputs on the original view (%s)', async mode => {
   const http = new DataSpaceFixtureHttpClient()
   const {ds,view,executor} = connectedView(http)
   const table = ds.getTable('Payroll')!
@@ -449,7 +449,7 @@ it.each(['stable','replace','late'])('keeps optional native node inputs on the o
     table.destroyView('options')
     table.addView('options').bindQueryExecutor(executor)
   }
-  if (mode === 'late') {
+  if (mode.endsWith('late')) {
     const refresh = view.requestRefresh.bind(view)
     vi.spyOn(view,'requestRefresh').mockImplementationOnce(async (...args) => {
       const result = await refresh(...args)
@@ -462,11 +462,11 @@ it.each(['stable','replace','late'])('keeps optional native node inputs on the o
   const page = defineComponent({setup(){
     feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
       componentType:'optional-input',title:'Payroll',optionalViews:[viewKey],
-      nodeInputs:()=>({declarations:{
+      ...(mode.startsWith('plain-') ? {} : {nodeInputs:()=>({declarations:{
         active:{type:'boolean',fixed:false,viewKey},limit:{type:'number',fixed:0,viewKey},
         note:{type:'string',nullable:true,viewKey},
-      },args:{note:null}}),
-      prepareView(){if(mode==='replace') replace()},
+      },args:{note:null}})}),
+      prepareView(){if(mode.endsWith('replace')) replace()},
     })
     return () => h('main')
   }})

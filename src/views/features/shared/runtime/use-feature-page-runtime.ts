@@ -225,9 +225,13 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         return option
       })]
       const required = requiredOptions()
-      // 已装配的节点参数只属于原视图。延后场景在首次加载时才装配输入。
-      const inputViews = new Map(optional.filter(({key,scope}) => !deferred.includes(scope)
-        && Object.hasOwn(runtime.call.viewInputs ?? {}, key)).map(({key}) => [key, runtime.resolveView(key)]))
+      // 装配后即固定可选区块的视图。缺失或重名只影响该区块，延后场景在首次装配后定位。
+      const optionalView = (key: string) => {
+        try { return runtime.resolveView(key) ?? new Error(`${title}缺少可选视图 ${key}`) }
+        catch (cause) { return cause instanceof Error ? cause : new Error(String(cause)) }
+      }
+      const originalViews = new Map(optional.filter(({scope}) => !deferred.includes(scope))
+        .map(({key}) => [key, optionalView(key)]))
       const views = [...new Set([view, ...required])]
       if (prepareView) {
         // 准备投影与过滤时可补充业务条件，不能删除、改写节点值或把页面专用输入带入查询。
@@ -250,9 +254,9 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         try {
           if (deferred.includes(scope)) await runtime.ensureScenarioLoaded(scope)
           if (!live()) return
-          const item = runtime.resolveView(key)
-          if (!item) throw new Error(`${title}缺少可选视图 ${key}`)
-          if (inputViews.has(key) && inputViews.get(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
+          const item = originalViews.get(key) ?? optionalView(key)
+          if (item instanceof Error) throw item
+          if (optionalView(key) !== item) throw new Error(`${title}可选视图已变化：${key}`)
           if (!views.includes(item) && context) item.queryContext = {...item.queryContext, ...context}
           optionalResults.value = new Map(optionalResults.value).set(key, item)
           if (!views.includes(item) && live()) await item.refresh()
@@ -261,6 +265,12 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
           const result = optionalResults.value.get(key)
           if (result && !(result instanceof Error) && result.requestState === RequestState.Failed) return
           optionalResults.value = new Map(optionalResults.value).set(key, cause instanceof Error ? cause : new Error(String(cause)))
+        } finally {
+          // 原视图在首读期间释放时，不把其加载态或重试入口留给同名后继。
+          const result = optionalResults.value.get(key)
+          if (live() && result && !(result instanceof Error) && optionalView(key) !== result) {
+            optionalResults.value = new Map(optionalResults.value).set(key, new Error(`${title}可选视图已变化：${key}`))
+          }
         }
       }
       if (independentInitialReads) {

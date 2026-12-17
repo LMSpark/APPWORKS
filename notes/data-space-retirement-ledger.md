@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十六批（04-01-03-02-02 接收调用，1 批）。** [原生视图绑定](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-02) main 改前与三端一致 f5189475ab13c939f55c1f0d7f8d73b07e531bec。原可选视图只在有节点输入时固定，页面准备或主查询结束前的同名替换可被接纳，首读途中释放后仍保留旧视图。共享宿主固定原视图并在首读结束时复核，缺失与失效只影响可选区块。未改必需视图首读、延后场景加载顺序及包接口。
+
+新增 3 项改前均失败，首轮 2 文件 90 项通过。定版 pnpm exec vitest run 覆盖直接引用 use-feature-page-runtime 的 8 份测试、mp-open、enterprise-app-auth 和 native-page-runtime-session，16 文件 662 项通过。改前后 pnpm run typecheck、显式 ESLint 和 pnpm run verify:file-size 均退出 0。未改分母。未验实服，待工单应用方和服务方提供两企业正式节点与可选设备引用后分别核原视图首读及缺项隔离。接续 [04-01-03-02-03 布局与事件](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-03)。
+
 **2026-12-18 第一千零二十五批（04-01-03-02-01 解析正式来源，1 批）。** [页面装载](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-01) main 改前与三端一致 b6ac001f130bfc613001976f5bf14d80484b072f。第一版清单在运行池才核共享场景正文归属，生成及解析能接受摘要正确但内容错位的文件。宿主发布适配提前核场景和表集合，新归档前拒绝错场景，保留原快照待核路径。原测试的空对象占位改为含正式场景键与空表集合的正文，保留原文不变及回执恢复断言。
 
 新增 5 项改前均失败，修后发布恢复 19 项通过。pnpm exec vitest run 覆盖 page-tool-publication、page-runtime-publication-generation、runtime/page-delivery/publication 目录、navigation-refresh-lifecycle、lowcode-runtime-scenario-loader、smart-bid-page-call、use-dev-state-page-data-history.publication，9 文件 717 项通过。改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:file-size 退出 0。未改包、发布格式及验收分母。未写实服，待发布方提供真实清单与企业采用版本后独立重开核原引用、正文和实际视图。接续 [04-01-03-02-02 接收调用](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-02)。

@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1026 批（04-01-03-02-02，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L228)在页面准备前固定已装配的可选视图，延后场景首次装配后再定位。即使没有节点输入，[同名替换](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L441)也不接续原调用，首读结束时复查视图。[视频号页面](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L345)在账号查询中移除账号表，迟到结果不显示，账号区提示视图变化，运营号区保留原查询结果，两区各查一次。
+
 2026-12-18 第 1025 批（04-01-03-02-01，本地验证）。[第一版共享场景校验](../../src/platform-adapters/page-delivery/page-tool-publication.ts#L216)覆盖新建快照、生成发布清单与按版本重开。正文中的场景身份须与原引用相符，表集合须为对象。[文件及清单摘要均匹配的反例](../../tests/app/services/project/page-tool-publication.test.ts#L56)核错场景、表集合错误、空对象和损坏文本。错场景零归档。历史在途快照沿原次查证，发布时仍核正文。第二、三版 Dataset 和 Vue 来源保持独立。
 
 2026-12-16 第 700 批（04-01-03-02-05，本地验证）。[原生会话换目标](../../packages/spark-app/src/router/native-page-runtime-session.ts#L92)先核原调用能否退出，阻断时保留原实例和绑定。同身份仍可重用，[明确放弃草稿](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L166)后才更换目标。[原视图正在提交](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L1377)时不得替换。[页面内容退出检查](../../packages/spark-project-model/src/page/runtime-page.ts#L217)分别提示等待提交、核验原提交或处理未保存编辑。[内容回执](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L652)与[关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L588)验证结果未知时保留原提交文本，不能按本地草稿取消，采用原次回读后解除限制，写入只调用一次。强制切域仍释放原实例。模拟回读不代表正式业务验收。

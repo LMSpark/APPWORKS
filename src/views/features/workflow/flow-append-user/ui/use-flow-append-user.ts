@@ -38,6 +38,7 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   })
   const workspace = shallowRef<FlowAppendInputWorkspace>()
   let generation = 0
+  let assertListSource: (() => void) | undefined
   let active = true
   const addDialog = reactive({visible: false, loading: false, submitting: false})
   const parameterView = computed(() => workspace.value?.parameters ?? null)
@@ -61,36 +62,78 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   function assertListCurrent(): DataView {
     const view = listView.value, context = normalizeFlowAppendUserContext(options.context())
     if (!view || pageLoading.value || view.loadingError || (['WFOBJID', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] as const).some(field => view.queryContext[field] !== context[field])) throw Error('请先重新查询当前追加参与人列表')
-    view.captureReadResult()()
+    try {
+      if (!assertListSource) throw Error('追加列表缺少原步骤')
+      assertListSource()
+    } catch (cause) {throw Error('原步骤或列表已变化，请重新查询追加参与人', {cause})}
     return view
   }
 
   async function loadPageData(): Promise<void> {
+    if (!active || revoking.value || addDialog.submitting) return
+    await readParticipants()
+  }
+
+  async function readParticipants(confirmed = ''): Promise<void> {
     if (commandLocked.value || workspace.value?.active || addDialog.loading) {pageError.value = '请先处理或核验原追加/撤回操作'; return}
     const own = ++generation
     pageLoading.value = true
     pageError.value = ''
     listView.value = undefined
+    assertListSource = undefined
     try {
       const context = normalizeFlowAppendUserContext(options.context())
       const view = stepView()
       if (!view) throw Error('追加参与人原步骤视图未装配')
+      const assertStep = captureFlowAppendStep(view, context)
+      const sourceKey = options.stepViewKey()
+      const assertTarget = () => {
+        const current = normalizeFlowAppendUserContext(options.context())
+        if (!active || own !== generation || options.stepViewKey() !== sourceKey || stepView() !== view ||
+          (['rowid', 'WFOBJID', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] as const).some(field => current[field] !== context[field])) {
+          throw Error('追加参与人原目标已变化')
+        }
+        assertStep()
+      }
       const stateViews = ['AppendStepStates', 'AppendHandleStates'].map(name => {
         const state = view.dataSet?.getView(name)
         if (!state) throw Error(`追加参与人缺少正式字典视图:${name}`)
         return state
       })
-      const [result] = await Promise.all([queryFlowAppendParticipants(view, context, () => {
-        if (own !== generation || stepView() !== view) throw Error('追加参与人原步骤目标已变化')
-      }), ...stateViews.map(async state => {await state.refresh(); if (state.loadingError) throw state.loadingError; state.captureReadResult()()})])
-      if (!active || own !== generation || stepView() !== view) throw Error('原追加列表已失效')
-      if (own === generation) listView.value = result
+      const participants = queryFlowAppendParticipants(view, context, assertTarget)
+        .then(result => ({result, assertResult: result.captureReadResult()}))
+      const [{result, assertResult}] = await Promise.all([participants,
+        ...stateViews.map(async state => {await state.refresh(); if (state.loadingError) throw state.loadingError; state.captureReadResult()()})])
+      const assertSource = () => {
+        assertTarget(); assertResult()
+        if (view.dataTable?.getView('appendParticipants') !== result) throw Error('原追加列表已替换')
+      }
+      assertSource()
+      assertListSource = assertSource
+      listView.value = result
     } catch (error) {
       if (own !== generation) return
-      pageError.value = error instanceof Error ? error.message : '加载追加办理页失败'
+      const reason = error instanceof Error ? error.message : '加载追加办理页失败'
+      pageError.value = confirmed ? `${confirmed}，列表刷新失败，请重新查询，勿重复提交。${reason}` : reason
     } finally {
       if (own === generation) pageLoading.value = false
     }
+  }
+
+  async function refreshConfirmed(confirmed: string, owner?: FlowAppendInputWorkspace): Promise<void> {
+    if (!active) return
+    if (owner) {
+      try {owner.close(); addDialog.visible = false}
+      catch (cause) {throw Error(`${confirmed}，原参数清理失败，请核对结果，勿重复提交`, {cause})}
+    }
+    try {assertListCurrent()}
+    catch {
+      listView.value = undefined
+      assertListSource = undefined
+      pageError.value = `${confirmed}，原目标已变化，请重新查询，勿重复提交`
+      return
+    }
+    await readParticipants(confirmed)
   }
 
   function resetAddDialog(): void {
@@ -104,13 +147,13 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
   }
 
   async function openAddDialog(): Promise<void> {
-    if (commandLocked.value || addDialog.loading || workspace.value?.active) return
+    if (revoking.value || commandLocked.value || addDialog.loading || workspace.value?.active) return
     pageError.value = ''
     try {
       assertListCurrent()
       const source = stepView(), ds = source?.dataSet, own = generation
       if (!ds) throw Error('追加参数缺少原数据空间')
-      workspace.value ??= new FlowAppendInputWorkspace({dataSet: ds, stepView, listView: () => listView.value,
+      if (workspace.value?.parameters.dataSet !== ds) workspace.value = new FlowAppendInputWorkspace({dataSet: ds, stepView, listView: () => listView.value,
         context: options.context, assertCurrent: () => {if (!active || stepView()?.dataSet !== ds) throw Error('原追加数据空间已释放')},
         userDirectory: () => {
           const key = options.userDirectoryViewKey?.(), runtime = sparkConsume(PAGE_RUNTIME)
@@ -135,14 +178,13 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
       if (!owner || !ds) throw Error('原追加参数未装配')
       const captured = owner.capture()
       await submitApprovalCommand(ds, captured.input, captured.assertCurrent)
-      owner.close(); addDialog.visible = false
-      await loadPageData()
+      await refreshConfirmed('加签已确认', owner)
     } catch (error) {pageError.value = error instanceof Error ? error.message : '添加办理人失败'}
     finally {addDialog.submitting = false}
   }
 
   async function revokeRecord(value: unknown): Promise<void> {
-    if (workspace.value?.active || addDialog.loading || commandLocked.value) return
+    if (revoking.value || workspace.value?.active || addDialog.loading || commandLocked.value) return
     const view = listView.value, original = view?.rows.find(row => row === toRaw(value))
     if (!view || !original) return
     revoking.value = true
@@ -160,7 +202,7 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
         assertListCurrent(); assertParent(); assertList(); assertRow()
       }
       await submitApprovalCommand(dataSet, {action: 'revoke', flowObjectId: original['WFOBJID'], stepId: original['rowid'], targetStepViewKey: listViewKey.value}, assertInput)
-      await loadPageData()
+      await refreshConfirmed('撤回已确认')
     } catch (error) {
       pageError.value = error instanceof Error ? error.message : '撤回失败'
     } finally {
@@ -172,8 +214,12 @@ export function useFlowAppendUser(options: UseFlowAppendUserOptions) {
     const dataSet = commandView.value?.dataSet
     if (!dataSet || commandState.mutating.value) return
     pageError.value = ''
-    try {await verifyApprovalCommand(dataSet); if (workspace.value?.active) {workspace.value.close(); addDialog.visible = false}; await loadPageData()}
-    catch (error) {pageError.value = error instanceof Error ? error.message : '原撤回结果仍待核验'}
+    try {
+      const owner = workspace.value?.active ? workspace.value : undefined
+      await verifyApprovalCommand(dataSet)
+      await refreshConfirmed('原审批命令已确认', owner)
+    }
+    catch (error) {pageError.value = error instanceof Error ? error.message : '原审批命令结果仍待核验'}
   }
 
   watch(() => {const value = normalizeFlowAppendUserContext(options.context()); return [options.stepViewKey(), value.rowid, value.WFOBJID, value.SendNodeModelId, value.ReceiveNodeModelId, value.LastStepID]}, () => {

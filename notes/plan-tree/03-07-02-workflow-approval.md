@@ -26,6 +26,8 @@
 
 ## 验收标准
 
+第 958 批（03-07-02-04，加签和撤回追加记录）。[列表装配](../../src/views/features/workflow/flow-append-user/ui/use-flow-append-user.ts#L88)在读取参与人和字典期间复核原步骤、宿主完整键、关系和列表查询。即使同一组关系字段匹配，[父步骤或列表重新查询](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/append-list-mount.test.ts#L146)也不能沿用旧按钮提交。[写入确认后](../../src/views/features/workflow/flow-append-user/ui/use-flow-append-user.ts#L123)原目标已切换时不刷新新目标，原列表刷新失败时保留写入确认及读取失败原因。[加签与撤回挂载验证](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/append-list-mount.test.ts#L154)证明人工重试只查询，写请求仍为一次。后续人员实际接收与撤回终态另验。接续已有办理人身份缺失与候选排除。
+
 第 957 批（03-07-02-04，当前步骤撤回）。[办理装配](../../src/platform-adapters/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime.ts#L260)保留监控实例、工作台实例及指定步骤的原查询证明。[撤回入口](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L150)核对当前流程、模型和步骤，[提交](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L396)在准备与传输前核原页面、数据空间、命令视图和步骤行。[桌面与移动用例](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L471)包括同键重查、导航受阻、步骤改指、命令视图替换时零发送。已确认后目标变化不刷新新目标，未知结果禁止重发。[来源复核](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-runtime.test.ts#L272)不依赖表单选择，不从唯一历史行推断撤回对象。接续加签及撤回追加记录的上下文切换与后续读取。
 
 第 956 批（03-07-02-04，审批失败与表单回调）。办理前固定[原命令视图](../../src/views/features/workflow/flow-runtime/run-page/ui/use-flow-run-page.ts#L315)，表单回调期间[替换视图](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L728)时不刷新新视图、不派发，不向原表单误报失败。结果未知只保留原命令待核。明确失败时等待[原表单失败回调](../../src/views/features/workflow/flow-runtime/run-page/model/flow-run-business-submit.ts#L18)，[桌面和移动入口](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L744)在回调结束前保持防重，结束后复核原实例，保留意见供人工重新确认。[回调同步抛错或异步拒绝](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/flow-run-business-submit.test.ts#L56)时同时保留原提交错误和回调错误。接续复核当前步骤撤回在等待期间的目标与原查询。
@@ -72,7 +74,7 @@
 
 第 935 批（03-07-02-01，开始参数与输出）。[保存参数](../../src/platform-adapters/resources/structured-config/workflow-definition/trigger/start-parameters.ts#L66)前按原参数和原输出核对[删除、改名、换键及改类型](../../src/platform-adapters/resources/structured-config/workflow-definition/output/node-output-references.ts#L33)。发生结构变化时重查[正式定义和唯一开始节点](../../src/platform-adapters/resources/structured-config/workflow-definition/output/node-output-references.ts#L64)，核写权限及后继引用。[仍有引用、无法判定或原值已变](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L119)时两项均不写，预查中[继续编辑](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L139)保留新草稿。输出已一致时[只改默认值](../../tests/runtime/page/structured-config/workflow/trigger/workflow-start-parameters.test.ts#L150)，分别回读参数、节点输出与后继字段。
 
-2026-12-13 第一百六十三批核[流程追加列表](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/append-list-mount.test.ts#L201)。撤销发出后延迟未知回执，等待原命令及核验结束再释放实例。核验沿用原批次，不能重发保存。14 项挂载测试通过，实服审批与跨应用复用另验。
+2026-12-13 第一百六十三批核[流程追加列表](../../tests/runtime/page/structured-config/workflow/flow-run-page/business/append-list-mount.test.ts#L241)。撤销发出后延迟未知回执，等待原命令及核验结束再释放实例。核验沿用原批次，不能重发保存。14 项挂载测试通过，实服审批与跨应用复用另验。
 
 同一任务由桌面和移动并发办理，另一会话撤权或变更表单。核只有获准目标被受理，后继人独立回查。
 

@@ -6,7 +6,7 @@ import {defineComponent, h, markRaw, ref, shallowRef, type PropType} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, getSparkNodeChildren, type SparkNode} from '@spark-appworks/spark-data'
 import {PageRuntime, PageTool, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
-import {PAGE_RUNTIME, PAGE_SERVICE, RendererTable, Spark, SparkPageRenderer, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, PAGE_SERVICE, RendererSection, RendererTable, Spark, SparkPageRenderer, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {createTestPageService} from '../../../../../../support/helpers/page-service-host'
 import {HttpClientBase, type HttpResponse, type RequestConfig} from '@spark-appworks/spark-utils'
 import {createApprovalOptionsBindings} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/query/runtime-bindings'
@@ -19,6 +19,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   readonly calls: RequestConfig[] = []
   unknown = false
   beforeUnknownReceipt?: Promise<void>
+  afterSend?: () => Promise<void>
   badDictionary = false
   dictionaryCalls: RequestConfig[] = []
   protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
@@ -30,6 +31,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
     }
     this.calls.push(config)
     if (config.method === 'GET') return {data: {Code: 200, Result: [{nodeId: 'N2', maxNum: 2, minNum: 1, allowChange: '0', userList: [{UserId: 'U1', UserName: '张三'}, {UserId: 'U3', UserName: '王五'}]}]}, status: 200, statusText: 'OK', headers: {}}
+    await this.afterSend?.()
     if (this.unknown) {
       await this.beforeUnknownReceipt
       throw Error('lost receipt')
@@ -38,7 +40,7 @@ class FlowAppendRevokeHttp extends HttpClientBase {
   }
 }
 
-it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
+it.each(['stale-list', 'stale-parent', 'add-switch', 'revoke-switch', 'add-reload', 'revoke-reload', 'list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'expired-save', 'add-cancel', 'add-success', 'add-unknown', 'add-withdrawn', 'add-late', 'add-target', 'dictionary-error', 'dictionary-stale'])('keeps the original list and command through %s', async outcome => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6'
 
   const pageText = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), pageTables = JSON.parse(pageText).tables
@@ -141,6 +143,44 @@ it.each(['list', 'revoke', 'unknown', 'revoke-withdrawn', 'expired-refresh', 'ex
     const buttons = wrapper.findAll('button').filter(button => button.text() === '撤回')
     expect(buttons).toHaveLength(2)
     expect(buttons[0]!.attributes('disabled')).toBeUndefined(); expect(buttons[1]!.attributes('disabled')).toBeDefined()
+    if (outcome.startsWith('stale-')) {
+      await (outcome === 'stale-list' ? list : source).refresh()
+      await buttons[0]!.trigger('click'); await revoke; await flushPromises()
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(wrapper.text()).toContain('重新查询')
+      return
+    }
+    if (outcome.endsWith('-switch') || outcome.endsWith('-reload')) {
+      const adding = outcome.startsWith('add-'), switched = outcome.endsWith('-switch')
+      http.afterSend = async () => {
+        if (switched) context.value = {...context.value, rowid:'A', TITLE:'新节点'}
+        else http.badDictionary = true
+        await flushPromises()
+      }
+      if (adding) {
+        await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
+        const confirm = Array.from(document.body.querySelectorAll('button')).find(button => button.textContent?.trim() === '确认')
+        if (!confirm) throw Error('缺少确认入口')
+        confirm.click(); await flushPromises(); await confirmation
+      } else {
+        await buttons[0]!.trigger('click'); await revoke
+      }
+      await flushPromises()
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(http.calls.filter(item => item.method === 'POST')).toHaveLength(1)
+      expect(wrapper.text()).toContain(adding ? '加签已确认' : '撤回已确认')
+      expect(wrapper.text()).toContain(switched ? '原目标已变化' : 'dictionary failed')
+      expect(readList).toHaveBeenCalledTimes(switched ? 1 : 2)
+      expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+      if (adding) expect(ds.getView('AppendInput')?.rows).toEqual([])
+      http.badDictionary = false
+      wrapper.findComponent(RendererSection).vm.$emit('retry'); await flushPromises()
+      expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+      expect(readList).toHaveBeenCalledTimes(switched ? 2 : 3)
+      expect(http.calls.filter(item => item.method === 'POST')).toHaveLength(1)
+      return
+    }
     if (outcome.startsWith('add-')) {
       await wrapper.findAll('button').find(button => button.text() === '添加办理人')!.trigger('click'); await flushPromises()
       const input = ds.getView('AppendInput')!

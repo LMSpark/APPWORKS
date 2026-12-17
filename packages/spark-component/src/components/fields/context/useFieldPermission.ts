@@ -130,10 +130,14 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     binding.revision.value
     const row = currentRow.value
     if (!jsonMember.value || row === null || !fieldName.value || !(fieldName.value in row)) return undefined
+    const state = currentFieldState.value
+    if (state && state.visibility !== FieldVisibility.Visible && !state.editable) return undefined
     try {readJsonMember(row[fieldName.value]); return undefined}
     catch (error) {return error instanceof Error ? error.message : String(error)}
   })
-  const bindingError = computed(() => binding.fieldMember.value ? memberError.value?.message ?? jsonMemberError.value : undefined)
+  // 隐藏或脱敏字段即使可写，源格式检查也只用于阻止错误合并，不显示源数据诊断。
+  const bindingError = computed(() => binding.fieldMember.value ? memberError.value?.message
+    ?? (currentFieldState.value?.visibility === FieldVisibility.Visible ? jsonMemberError.value : undefined) : undefined)
 
   const sourceFieldValue = computed<TValue>(() => {
     binding.revision.value
@@ -243,8 +247,9 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
       view: dataSource.value,
       row: binding.resolveEditingRow(row) ?? row,
       fields: [fieldName.value, ...(props.displayFallbackFields ?? [])],
+      member: jsonMember.value,
     })
-    return formatValue(resolved)
+    return resolved === null ? 'DATA_FIELD_MEMBER: 无法读取指定成员' : formatValue(resolved)
   }
 
   function writeField(field: string, value: unknown): void {

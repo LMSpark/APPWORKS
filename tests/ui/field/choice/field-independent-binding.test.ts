@@ -201,3 +201,16 @@ describe('standard fields bind their own DataView', () => {
     } finally {release(); wrapper.unmount(); f.runtime.dispose()}
   })
 })
+
+it.each(['invisible', 'masked'] as const)('does not diagnose unreadable JSON in a %s readonly field', async read => {
+  const f = await fixture(read === 'masked' ? {m: ['name'], e: []} : {h: ['name'], e: []})
+  const {wrapper} = render(f, {dataViewKey: 'B@Input@default', dataField: 'name', valuePath: ['title'],
+    displayFallbackFields: ['country']})
+  try {
+    await flushPromises()
+    expect(f.b.fieldAccess(f.b.currentRow, 'name')).toMatchObject({read, write: 'denied'})
+    expect(wrapper.text()).not.toContain('DATA_FIELD_MEMBER')
+    expect(wrapper.find('[data-computed-error]').exists()).toBe(false)
+    expect(f.b.hasEditingChanges()).toBe(false)
+  } finally {wrapper.unmount(); f.runtime.dispose()}
+})

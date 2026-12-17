@@ -1,15 +1,15 @@
-import {afterEach, describe, expect, it} from 'vitest'
-import {flushPromises, mount, type VueWrapper} from '@vue/test-utils'
+import {afterEach, describe, expect, it, onTestFinished} from 'vitest'
+import {config, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref, type VNode} from 'vue'
 import ElementPlus, {ElInput, ElInputNumber, ElSelect, ElSwitch} from 'element-plus'
 import {SparkData, type DataView} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {FieldNumber, FieldSelect, FieldSwitch, FieldText, Spark, PAGE_RUNTIME, RendererForm, useSparkComponent} from '@spark-appworks/spark-component'
+import {FieldNumber, FieldSelect, FieldSwitch, FieldText, Spark, PAGE_RUNTIME, RendererForm, RendererDetail, RendererTable, useSparkComponent} from '@spark-appworks/spark-component'
 
 const wrappers: VueWrapper[] = [], runtimes: PageRuntime[] = []
 afterEach(() => {wrappers.splice(0).forEach(w => w.unmount()); runtimes.splice(0).forEach(r => r.dispose())})
 
-async function fixture(cfg: unknown, children: () => VNode[]) {
+async function fixture(cfg: unknown, children: () => VNode[], includeReaders = false) {
   const ds = SparkData.fromJson({scenarioId: 'S', dataSetName: 'S', tables: {Ent: {resourceType: 'static-data',
     columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'cfg', type: 'string'}],
     views: {default: {commitMode: 'staged', rows: [{id: 'a', cfg}]}}}}})
@@ -19,7 +19,9 @@ async function fixture(cfg: unknown, children: () => VNode[]) {
   view.setCurrentRowById('a')
   const wrapper = mount(defineComponent({setup() {
     const {sparkProvide} = useSparkComponent({type: 'member-test'}); sparkProvide(PAGE_RUNTIME, runtime)
-    return () => h(RendererForm, {dataViewKey: 'S@Ent@default', autoColumns: false, showDataViewMeta: false}, children)
+    const props = {dataViewKey: 'S@Ent@default', autoColumns: false, showDataViewMeta: false}
+    return () => includeReaders ? h('section', [h(RendererForm, props, children), h(RendererDetail, props, children),
+      h(RendererTable, {...props, showPagination: false}, children)]) : h(RendererForm, props, children)
   }}), {global: {plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper); await flushPromises()
   return {wrapper, view}
@@ -141,4 +143,33 @@ describe('standard field valuePath members', () => {
     expect(bad.wrapper.text()).toContain('DATA_FIELD_MEMBER')
     expect(bad.view.hasEditingChanges()).toBe(false)
   })
+})
+
+it('projects the bound member before fallback in detail and table while the form edits the same row', async () => {
+  const original = config.global.stubs, stubs = {...original}
+  delete stubs['el-table']
+  delete stubs['el-table-column']
+  config.global.stubs = stubs
+  onTestFinished(() => {config.global.stubs = original})
+  const seen: unknown[] = []
+  const {wrapper, view} = await fixture('{"title":"Public","note":"Sibling"}', () => [
+    h(FieldText, {field: 'cfg', valuePath: ['title'], displayFallbackFields: ['cfg', 'id'],
+      displayFormatter: value => {seen.push(value); return `display(${value})`}}),
+  ], true)
+  const input = wrapper.getComponent(ElInput)
+  expect(input.props('modelValue')).toBe('Public')
+  const verify = async (text: string) => {
+    await flushPromises()
+    expect(wrapper.getComponent(RendererDetail).text()).toContain(`display(${text})`)
+    expect(wrapper.getComponent(RendererTable).text()).toContain(`display(${text})`)
+    expect(seen.every(value => !String(value).includes('Sibling'))).toBe(true)
+  }
+  await verify('Public')
+  input.vm.$emit('update:modelValue', 'Edited')
+  await verify('Edited')
+  input.vm.$emit('update:modelValue', '')
+  await verify('a')
+  expect(editedConfig(view)).toEqual({title: '', note: 'Sibling'})
+  view.discardEditingRows(['a'])
+  await verify('Public')
 })

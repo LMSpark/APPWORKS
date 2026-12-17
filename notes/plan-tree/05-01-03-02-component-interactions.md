@@ -38,6 +38,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1047 批（05-01-03-02-03，本地验证）。[备用展示字段](../../packages/spark-component/src/components/fields/context/field-display-fallback.ts#L10)逐项核可读性。源字段配置了成员路径时，重复列入候选也只展示该成员。空串、空值或缺失的叶可继续找获准候选，0 与 false 保留。可见来源格式错误单独提示。[隐藏或脱敏的只读来源](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L128)不解析成员做展示诊断。
+
+[表单、详情与表格](../../tests/ui/field/field-value-path-member.test.ts#L148)共用一行。编辑标题、清空回退、撤销时，格式化函数始终收不到同一 JSON 的备注，备注仍保存在原数据中。[包内用例](../../packages/spark-component/src/tests/runtime/field-display-fallback.test.ts#L62)覆盖原生与文本格式、禁止读取的候选和损坏来源。[查询夹具](../../tests/ui/field/choice/field-independent-binding.test.ts#L205)复核不可见与脱敏均不显示原值格式错误。
+
 2026-12-18 第 1046 批（05-01-03-02-02，本地验证）。[直接选项绑定](../../packages/spark-component/src/components/fields/options/useFieldOptions.ts#L150)在候选视图、成员或选项字段映射变化时废止原选择。切回原来源也要重新选择。声明变化同步记录，视图实例在父级更新后核对。级联仍按数据空间声明和就绪状态复核。
 
 [两次调用同页](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L382)同时选择同键 second。第一处等待时切到同伴空间候选再切回，旧结果不写草稿、不移动当前行或选择集。第二处照常完成，第一处重新选择也可生效。[取值字段切换](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L411)从主键改为标题再恢复，旧选择同样不得写入。
@@ -46,9 +50,9 @@
 
 [Vite 加载测试](../../tests/app/config/spark-components-loading.test.ts#L178)用登记和异步加载夹具逐项核实八个来源，含数字开头、保留字、辅助函数同名、引号及 Order2 与 Order-2 的同步和异步组合。按本批主仓配置复扫 303 个公共名称，同步 119、异步 184。逐个对照导入路径、实际登记语句与类型顺序。扫描统计不代表发布或正式应用采用。
 
-2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L283)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
+2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L288)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
 
-[文本输入](../../tests/ui/field/field-value-path-member.test.ts#L30)等待期间切换成员、切回、改绑整个字段或切换格式后恢复，均无编辑和更新事件。等价路径新数组仍写原标题且保留备注。[允许新建的选择框](../../tests/ui/field/field-value-path-member.test.ts#L60)原位修改路径后，旧弹层选择无效，新弹层只改目标成员。
+[文本输入](../../tests/ui/field/field-value-path-member.test.ts#L32)等待期间切换成员、切回、改绑整个字段或切换格式后恢复，均无编辑和更新事件。等价路径新数组仍写原标题且保留备注。[允许新建的选择框](../../tests/ui/field/field-value-path-member.test.ts#L62)原位修改路径后，旧弹层选择无效，新弹层只改目标成员。
 
 2026-12-16 第 716 批（05-01-03-02-04，本地验证）。[表格事件](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L552)按本次视图的主键字段捕获原选择和触发目标，等待后逐项核对。对象相同但键变化时不切行、不改选择。取消或改键后由仍有效的事件恢复高亮或勾选，无键视图继续核原对象。[三个事件反例](../../tests/ui/renderer/data-table/search/current-page-search.test.ts#L145)核对行点击、当前行和多选，另用实际点击及复选框验证原生状态恢复。组件不发保存，已派发业务操作的结果仍归原调用。
 

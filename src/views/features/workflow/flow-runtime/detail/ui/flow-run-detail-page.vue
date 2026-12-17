@@ -55,6 +55,7 @@ const routeQuery = computed(() => readFlowRuntimeRouteQuery(route.query))
 function openRunPage(): void {
   try {
     if (!currentRuntime()) return
+    assertRunStep()
     const scope = parseApplicationPathScope(route.path)
     if (!scope) throw new Error('流程办理缺少应用路径作用域')
     void router.push(buildFlowRunPageRoute(route.query, scope))
@@ -82,10 +83,10 @@ const {session, ready, loading, error, loadCurrentRoute, viewKey} = useFeaturePa
   nodeInputs: () => flowMonitorInputs(routeQuery.value, 'model'),
 })
 const {runtime, summaryError, currentRuntime} = useFlowDetailSummary(
-  () => ready.value ? session.runtime : undefined, () => routeQuery.value, () => viewKey.value,
+  () => ready.value ? session.runtime : undefined, () => readFlowRuntimeRouteQuery(route.query), () => viewKey.value,
 )
 const {
-  prepared, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,
+  canOpenRun, assertRunStep, prepared, graphLoading, graphError, graphReady, nodeBadgeRules, nodeDialogOpen, edgeDialogOpen,
   nodeShowVoided, edgeShowVoided, nodeDialogTitle, edgeDialogTitle, nodeActiveTab, edgeActiveTab,
   selectedNodeId, edgeSourceId, edgeTargetId, onGraphSelect,
 } = useFlowRunDetailPage(() => routeQuery.value, currentRuntime)
@@ -107,7 +108,7 @@ const host = computed(() => {
       controls: {dialog: RendererDialog, checkbox: FieldCheckbox, tabs: RendererTabs, tabPane: RendererTabPane, stepTable: FlowRunDetailStepTable},
       status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value}),
       identity: () => `实例 ${routeQuery.value.wfid} · 模型 ${routeQuery.value.flowid}`,
-      canOpenRun: () => runtime.value === current,
+      canOpenRun: () => runtime.value === current && canOpenRun(),
       graph: () => {
         const graph = graphReady.value ? prepared.value : undefined
         if (!graph) return undefined

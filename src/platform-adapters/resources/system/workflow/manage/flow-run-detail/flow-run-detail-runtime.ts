@@ -49,6 +49,8 @@ export type PrepareFlowRunDetailPageCommand = Readonly<{
   wfid: string
   flowid: string
   assertCurrent?: () => void
+  stepId?: string
+  onStepReady?: (assertStep: () => void) => void
 }>
 
 /** 刷新监控场景步骤/待办，并装配伙伴设计场景只读图。 */
@@ -76,6 +78,27 @@ export async function prepareFlowRunDetailPage(
   await Promise.all([stepView.refresh(), waitingView.refresh(), stepStates?.refresh()])
   command.assertCurrent?.()
   const assertSteps = captureHistory(stepView, '步骤')
+  // 办理入口只依赖本次步骤查询，不等待设计图。重查或行归属变化后不可沿用。
+  const stepId = command.stepId
+  if (stepId) {
+    const original = stepView.rows.find(row => row['rowid'] === stepId)
+    if (original?.['WFOBJID'] !== wfid) throw Error('原步骤不属于当前实例，请重新读取')
+    let assertRow: () => void
+    try {
+      assertRow = stepView.captureReadRow(original, ['rowid', 'WFOBJID'])
+    } catch {
+      throw Error('原步骤不可读或已变化，请重新读取')
+    }
+    const assertStep = () => {
+      assertRow()
+      assertSteps()
+      const matches = stepView.rows.filter(row => row['rowid'] === stepId)
+      if (workbench.getView(STEP_MODEL, 'default') !== stepView || stepView.queryContext['WFOBJID'] !== wfid
+        || matches.length !== 1 || matches[0] !== original) throw Error('原步骤不唯一或查询范围已变化，请重新读取')
+    }
+    assertStep()
+    command.onStepReady?.(assertStep)
+  }
   const assertWaiting = captureHistory(waitingView, '待办')
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
     ...(command.assertCurrent ? {assertCurrent: command.assertCurrent} : {}),

@@ -48,7 +48,7 @@ it.each([
   {name: 'workflow run with conflicting identity', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: 'conflict'},
   {name: 'business detail with forms', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'valid'},
   {name: 'business detail with mismatched form', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'foreign'},
-  ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open'].map(formMode => ({
+  ...['other-instance', 'other-model', 'duplicate', 'stale', 'hidden-model', 'changed-before-open', 'step-ok', 'step-snapshot', 'step-missing', 'step-stale', 'step-foreign', 'step-switch', 'step-hidden', 'step-duplicate'].map(formMode => ({
     name: `runtime detail ${formMode}`, component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID,
     suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode,
   })),
@@ -118,13 +118,22 @@ it.each([
     const embedded = useRoute()
     return () => h('div', {class: 'fixture-embedded-form'}, `表单当前业务行 ${embedded.query['rowid']}`)
   }})})
-  const query = {wfid: 'WF-1', flowid: 'FM-1'}
+  const byStep = formMode?.startsWith('step-')
+  const query = {wfid: 'WF-1', flowid: 'FM-1', ...(byStep ? {stepid: formMode === 'step-missing' ? 'S3' : 'S1'} : {})}
+  const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
+  if (formMode === 'step-hidden') {
+    const access = steps.fieldAccess.bind(steps)
+    vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => {
+      const result = access(row, field)
+      return field === 'rowid' ? {...result, read: 'invisible'} : result
+    })
+  }
   await router.push({path, query})
   const pool = new SystemPageIdentityPool()
   const page = pool.get(router.currentRoute.value, {
     scope: 'application', nodeId, pageId: nodeId, path, title: name, component, explicitQuery: query,
   })
-  const selectedPage = shallowRef(page.view)
+  const selectedPage = shallowRef(formMode === 'step-switch' ? FlowRunDetailPage : page.view)
   const pageOutlet = defineComponent({setup: () => () => h(selectedPage.value)})
   registerAllRenderers()
   const wrapper = mount(withTestPageService(pageOutlet, router), {global: {plugins: [router, ElementPlus, Spark.createPlugin()],
@@ -142,6 +151,29 @@ it.each([
       return
     }
     if (runtimeDetail) expect(reads.get('Dict_state')).toEqual({})
+    if (byStep) {
+      const navigate = vi.spyOn(router, 'push').mockResolvedValue(undefined)
+      const button = wrapper.findAll('button').find(item => item.text() === '前往办理')
+      if (formMode === 'step-hidden' || formMode === 'step-missing') {
+        expect(button).toBeUndefined()
+        expect(wrapper.text()).toContain('原步骤')
+        return
+      }
+      if (!button) throw Error('缺少原步骤办理入口')
+      if (formMode === 'step-stale') await steps.refresh()
+      if (formMode === 'step-foreign') steps.rows[0]!['WFOBJID'] = 'WF-OTHER'
+      if (formMode === 'step-duplicate') steps.rows[1]!['rowid'] = 'S1'
+      if (formMode === 'step-switch' || formMode === 'step-snapshot') router.currentRoute.value.query['stepid'] = 'S2'
+      await button.trigger('click')
+      await flushPromises()
+      if (formMode === 'step-ok' || formMode === 'step-snapshot') {
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({query: expect.objectContaining(query)}))
+      } else {
+        expect(navigate).not.toHaveBeenCalled()
+        expect(wrapper.text()).not.toContain('前往办理')
+      }
+      return
+    }
     if (runtimeDetail && formMode && formMode !== 'partial') {
       if (formMode === 'changed-before-open') {
         const button = wrapper.findAll('button').find(item => item.text() === '前往办理')

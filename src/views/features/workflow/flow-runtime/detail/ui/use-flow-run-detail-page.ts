@@ -13,7 +13,7 @@ import {
   type FlowRunDetailPreparedPage,
 } from '@/platform-adapters/resources/system/workflow/manage'
 
-export type FlowRunDetailRouteQuery = Readonly<{wfid: string; flowid: string}>
+export type FlowRunDetailRouteQuery = Readonly<{wfid: string; flowid: string; stepid?: string}>
 
 const NODE_BADGE_RULES = [
   {field: FLOW_RUN_GRAPH_NODE_BADGE_FIELD, value: 'waiting', label: '待办', tone: 'warning' as const},
@@ -30,14 +30,14 @@ export function useFlowDetailSummary(source: () => PageRuntime | undefined, read
     summaryError.value = ''
     if (!current) return
     try {
-      const query = readQuery()
+      const query = {...readQuery()}
       const view = current.resolveView(viewKey())
       if (!view) throw Error('缺少流程监控视图')
       const assertRow = captureFlowWorkbenchInstance(view, {objectId: query.wfid, modelId: query.flowid})
       const assertSummary = () => {
         const next = readQuery()
         if (source() !== current || current.resolveView(viewKey()) !== view
-          || next.wfid !== query.wfid || next.flowid !== query.flowid) throw Error('流程目标已变化')
+          || next.wfid !== query.wfid || next.flowid !== query.flowid || next.stepid !== query.stepid) throw Error('流程目标已变化')
         assertRow()
       }
       assertSummary()
@@ -82,11 +82,13 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
   const nodeActiveTab = ref<'received' | 'sent' | 'all'>('received')
   const edgeActiveTab = ref<'edge' | 'all'>('edge')
   const selectedNodeId = ref(''), edgeSourceId = ref(''), edgeTargetId = ref('')
+  const stepCheck = shallowRef<() => void>()
   let generation = 0
-  const withdraw = () => {generation++; prepared.value = undefined; graphReady.value = false; graphLoading.value = false; graphError.value = ''; nodeDialogOpen.value = false; edgeDialogOpen.value = false}
+  const withdraw = () => {generation++; stepCheck.value = undefined; prepared.value = undefined; graphReady.value = false; graphLoading.value = false; graphError.value = ''; nodeDialogOpen.value = false; edgeDialogOpen.value = false}
 
   async function loadGraph(): Promise<void> {
     const own = ++generation
+    stepCheck.value = undefined
     nodeDialogOpen.value = false; edgeDialogOpen.value = false
     graphReady.value = false
     graphLoading.value = true
@@ -100,7 +102,10 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
         runtime,
         wfid: query.wfid,
         flowid: query.flowid,
-        assertCurrent: () => {const current = routeQuery(); if (own !== generation || current.wfid !== query.wfid || current.flowid !== query.flowid || getRuntime() !== runtime) throw Error('原流程详情读取已失效')},
+        ...(query.stepid ? {stepId: query.stepid, onStepReady(check: () => void) {
+          if (own === generation && getRuntime() === runtime) stepCheck.value = check
+        }} : {}),
+        assertCurrent: () => {const current = routeQuery(); if (own !== generation || current.wfid !== query.wfid || current.flowid !== query.flowid || current.stepid !== query.stepid || getRuntime() !== runtime) throw Error('原流程详情读取已失效')},
       })
       if (own !== generation) return
       prepared.value = next
@@ -152,6 +157,18 @@ export function useFlowRunDetailPage(routeQuery: () => FlowRunDetailRouteQuery, 
 
   return {
     prepared,
+    canOpenRun: () => !routeQuery().stepid || !!stepCheck.value,
+    assertRunStep() {
+      if (!routeQuery().stepid) return
+      try {
+        if (!stepCheck.value) throw Error('原步骤未就绪')
+        stepCheck.value()
+      } catch {
+        withdraw()
+        graphError.value = '原步骤已失效，请重新读取'
+        throw Error(graphError.value)
+      }
+    },
     graphLoading,
     graphError,
     graphReady,

@@ -129,7 +129,7 @@ describe('dedicated channels account DataView',()=>{
     } finally {dataSet.destroy()}
   })
 
-  it('preserves a business denial and accepts a later genuine empty account list',async()=>{
+  it('preserves a business denial and distinguishes an empty array from confirmed absence',async()=>{
     const {http,dataSet,view}=fixture()
     try {
       http.body={Code:403,Message:'无专用账号列表权限',Result:[]}
@@ -140,9 +140,24 @@ describe('dedicated channels account DataView',()=>{
       http.body={Code:200,Result:[]}
       expect((await view.requestRefresh()).refreshStatus).toBe('read')
       expect(view.total).toBe(0)
+      expect(view.countReported).toBe(false)
+      expect(view.isCompleteResult()).toBe(false)
       view.captureReadResult()()
       expect(http.requests).toHaveLength(2)
     } finally {dataSet.destroy()}
+  })
+
+  it.each(['排序','过滤'] as const)('专用账号不静默忽略%s条件',async change=>{
+    const {view,http,dataSet}=fixture()
+    try{
+      http.body={Code:200,Result:[]}
+      if(change==='排序')view.sortExpression=[{field:'nickName',direction:'desc'}]
+      else view.filterExpression={field:'enabled',operator:'eq',value:true}
+      expect((await view.requestRefresh()).refreshStatus).toBe('failed')
+      expect(http.requests).toHaveLength(0)
+      expect(view.loadingError?.message).toContain('不支持')
+      expect(()=>view.captureReadResult()).toThrow()
+    }finally{dataSet.destroy()}
   })
 
   it('rejects the same identity twice and a different account type',async()=>{

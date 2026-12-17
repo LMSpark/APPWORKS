@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 985 批（03-07-04-02）。[视频号专用账号](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L87)明确标识服务未报告总数，本次行数只用于展示。[账号区](../../src/views/features/integration/mp-open/ui/channels-page.vue#L21)分别呈现失败、读取中、零行但覆盖未知、完整空集及已返回记录。仅完整结果允许声明无账号。运营号仍用自己的正式查询。[专用列](../../src/views/features/integration/mp-open/ui/channels-page.vue#L59)不启用排序，[查询执行器](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L71)遇不支持的排序或过滤时拒绝派发。
+
+[空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L509)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L522)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。
+
 第 984 批（03-07-04-02）。视频号专用账号限定在[原应用、身份和场景视图](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L61)。[实际传输前与返回后](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L70)同时核对原宿主及 DataView 当次查询。旧请求未发时零读取，已发时不接纳过期回包。已读结果仍须原执行域有效。清空原查询后可由有效实例另行重查，不自动重试。
 
 [派发和回包](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L29)覆盖应用、登录身份、宿主失效、视图清空和空间释放。[等待期间重查](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L77)只发送新请求，[切域后的原结果](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L101)不再支持原行读取及快照。排序、完整空集及实际挂载许可仍须分别核定。

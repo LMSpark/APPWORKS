@@ -18,7 +18,14 @@ AI用途：恢复视频号渠道只读入口，保持列表许可和后续挂载
           <RendererButton label="重试读取视频号账号" @click="reloadAccounts" />
         </template>
         <p v-else-if="accountState.requestState.value !== RequestState.Loaded" role="status">正在读取视频号账号…</p>
-        <RendererTable v-else :data-view-key="accountsKey" :children="accountColumns" :auto-columns="false" :show-pagination="false" :show-data-view-meta="false" />
+        <p v-else-if="accountState.queryUnavailable.value" role="alert">当前视频号账号查询已失效</p>
+        <p v-else-if="!accountState.rows.value.length" role="status">
+          {{ accountState.completeResult.value ? '没有符合条件的视频号账号' : '本次未返回视频号账号，未确认完整范围' }}
+        </p>
+        <template v-else>
+          <p v-if="!accountState.completeResult.value" role="status">仅显示本次返回的视频号账号，未确认完整范围</p>
+          <RendererTable :data-view-key="accountsKey" :children="accountColumns" :auto-columns="false" :show-pagination="false" :show-data-view-meta="false" />
+        </template>
       </section>
       <section aria-label="运营号">
         <h2>运营号</h2>
@@ -50,11 +57,11 @@ const operatorState = useDataViewState(operatorView)
 const operatorEmpty = computed(() => operatorState.completeResult.value && operatorState.total.value === 0)
 async function reloadAccounts(): Promise<void> {await accountView.value?.requestRefresh()}
 const accountColumns: SparkNode[] = [
-  {type:'r-text',props:{field:'nickName',label:'视频号',readonly:true}},
-  {type:'r-text',props:{field:'authorizerAppId',label:'AppId',readonly:true}},
-  {type:'r-text',props:{field:'authorizationStatus',label:'授权状态',readonly:true}},
-  {type:'r-text',props:{field:'userName',label:'微信号',readonly:true}},
-  {type:'r-checkbox',props:{field:'enabled',label:'启用',readonly:true}},
+  {type:'r-text',props:{field:'nickName',label:'视频号',readonly:true,sortable:false}},
+  {type:'r-text',props:{field:'authorizerAppId',label:'AppId',readonly:true,sortable:false}},
+  {type:'r-text',props:{field:'authorizationStatus',label:'授权状态',readonly:true,sortable:false}},
+  {type:'r-text',props:{field:'userName',label:'微信号',readonly:true,sortable:false}},
+  {type:'r-checkbox',props:{field:'enabled',label:'启用',readonly:true,sortable:false}},
 ]
 const operatorColumns: SparkNode[] = [
   {type:'r-text',props:{field:'operator_uid',label:'运营号 UID',readonly:true}},

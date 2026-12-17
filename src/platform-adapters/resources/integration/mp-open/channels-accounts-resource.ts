@@ -67,7 +67,10 @@ export function bindWechatChannelsAccounts(input: ChannelAccountWorkspace): void
     }
     return current
   }
-  view.bindQueryExecutor({localAggregates:false,derivedQueries:'bound-view-only',async executeQuery(target,_,isInvocationCurrent) {
+  view.bindQueryExecutor({localAggregates:false,derivedQueries:'bound-view-only',async executeQuery(target,params,isInvocationCurrent) {
+    if(params.sort||params.filter||params.search||params.distinct||params.tree||params.limit!==undefined){
+      throw Error('视频号专用账号服务不支持排序、过滤或限定查询范围')
+    }
     const originalRead=()=>{
       const current=currentScope()
       if(target!==view||!isInvocationCurrent?.())throw Error('视频号专用账号原查询已失效')
@@ -81,7 +84,7 @@ export function bindWechatChannelsAccounts(input: ChannelAccountWorkspace): void
     const rows = [...selected.values()]
     const canRead = (key:unknown, field:string):boolean => typeof key==='string'
       && Object.hasOwn(selected.get(key) ?? {},field)
-    return {rows,total:rows.length,resultPrimaryKey:'authorizerAppId',rowKey:row=>row['authorizerAppId'],assertIdentity:identity=>{
+    return {rows,total:rows.length,countReported:false,resultPrimaryKey:'authorizerAppId',rowKey:row=>row['authorizerAppId'],assertIdentity:identity=>{
       currentScope()
       if (identity.scenarioId!==scenarioId || identity.metaName!==CHANNELS_ACCOUNTS_TABLE
         || identity.resource?.resourceType!==resource.resourceType || identity.resource.resourceId!==resource.resourceId) {

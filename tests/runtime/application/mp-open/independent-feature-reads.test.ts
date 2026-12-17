@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { config, flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
@@ -38,13 +38,13 @@ type Feature = keyof typeof cases
 
 registerAllRenderers()
 
-async function openFeature(feature: Feature, withCatalog = false, fastCount: 'reported' | 'unknown' = 'reported') {
+async function openFeature(feature: Feature, withCatalog = false, counts: 'reported' | 'unknown' | 'bothReported' = 'reported') {
   const {scenarioId, page, members, rows} = cases[feature]
   const tables = Object.fromEntries(members.map(([tableName, viewId]) => [tableName, {
     tableName, resourceType: 'service-query',
     resourceId: tableName,
     columns: [
-      {name: 'id', type: 'string', isPrimaryKey: true},
+      {name: 'id', type: 'string', isPrimaryKey: true}, {name:'nickName',type:'string'}, {name:'authorizerAppId',type:'string'},
       {name: 'channel_account_id', type: 'string'}, {name:'deployment_id',type:'string'},
       {name: 'usage_code', type: 'string'}, {name: 'status', type: 'string'},
     ],
@@ -66,13 +66,13 @@ async function openFeature(feature: Feature, withCatalog = false, fastCount: 're
     bindDataSetReadonlyCommandQuery(view, {
       resource: {resourceType: 'service-query', resourceId: tableName},
       guard: () => {},
-      ...(feature==='relations'?{loadPage:async()=>{
+      ...(feature==='relations'||(feature==='channels'&&index===1&&counts==='bothReported')?{loadPage:async()=>{
         const page=pages.get(viewId)
         if(page)return {rows:page,total:page.length}
         if(index===0)return readFast()
         const items=index===1?await readSlow():[]
         return {rows:items,total:items.length}
-      }}:index === 0 && fastCount === 'reported' ? {loadPage: readFast} :
+      }}:index === 0 && counts !== 'unknown' ? {loadPage: readFast} :
         {loadRows: index === 0 ? async () => (await readFast()).rows : index === 1 ? readSlow : async () => []}),
     })
     return view
@@ -504,4 +504,38 @@ describe('原申请部署',()=>{
       expect(f.wrapper.find('[aria-label="原申请部署"]').exists()).toBe(false)
     }finally{release();f.wrapper.unmount()}
   })
+})
+
+it.each([false,true])('专用账号零行按覆盖证明展示，完整性 %s',async complete=>{
+  const f=await openFeature('channels',false,complete?'bothReported':'reported')
+  try{
+    f.settle([])
+    await vi.waitFor(()=>expect(f.slow.requestState).toBe(RequestState.Loaded))
+    await flushPromises()
+    const section=f.wrapper.get('[aria-label="视频号账号"]')
+    expect(f.slow.isCompleteResult()).toBe(complete)
+    expect(section.text()).toContain(complete?'没有符合条件的视频号账号':'本次未返回视频号账号，未确认完整范围')
+    expect(section.find('.renderer-table-layout').exists()).toBe(false)
+    expect(f.readSlow).toHaveBeenCalledOnce()
+  }finally{f.wrapper.unmount();f.settle([])}
+})
+it('专用账号仅展示本次结果，不提供无效排序',async({onTestFinished})=>{
+  const original=config.global.stubs
+  const stubs={...original}
+  for(const key of ['el-table','el-table-column','SparkComponentRenderer','spark-component-renderer'])delete stubs[key]
+  config.global.stubs=stubs
+  onTestFinished(()=>{config.global.stubs=original})
+  const f=await openFeature('channels')
+  try{
+    f.settle([{id:'ONE',nickName:'账号样本',authorizerAppId:'WX-ONE'}])
+    await vi.waitFor(()=>expect(f.slow.requestState).toBe(RequestState.Loaded))
+    await flushPromises()
+    const section=f.wrapper.get('[aria-label="视频号账号"]')
+    expect(section.text()).toContain('仅显示本次返回的视频号账号，未确认完整范围')
+    expect(section.find('.el-table').exists()).toBe(true)
+    expect(section.text()).toContain('账号样本')
+    expect(section.findAll('th').length).toBeGreaterThan(1)
+    expect(section.find('th.is-sortable').exists()).toBe(false)
+    expect(f.readSlow).toHaveBeenCalledOnce()
+  }finally{f.wrapper.unmount();f.settle([])}
 })

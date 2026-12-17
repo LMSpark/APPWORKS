@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+第 986 批（03-07-04-01）。[登记命令](../../src/platform-adapters/resources/integration/api-management/registered-interface-call-resource.ts#L105)暂存前按去除首尾空白的参数名核对[传输字段](../../src/platform-adapters/api/platform/resources/integration/registered-interface-call-api.ts#L38)。FormData 的 qy_is_filter 只传一次，业务参数占用该名时提示冲突。[调用及重新设置输出](../../tests/runtime/page/api-provider/api-pages.interface.test.ts#L727)均零派发，不留命令或待确认结果，不修改输出。[Body 对照](../../tests/runtime/page/integration/api-management/registered-interface-call.test.ts#L243)证明同名业务值仍可在 qy_client_param 内独立传递。
+
+03-07-04-02 挂载及渠道概览受阻。[挂载命令及指南](../../backend-api-contracts/lowcode-endpoint-ledger.json#L5004)仅有源码路径证据。[页面登记](../../config/navigation/vue-pages.json#L64)与[场景装配](../../src/platform-adapters/data-space/runtime.ts#L242)未提供独立渠道概览合同。渠道服务方需提供当前人对原账号及目标小程序的动作许可、请求与回执键、挂载关系精确读取及各渠道状态来源、阶段含义和覆盖范围。恢复时分验无权零派发、获准一次提交、结果未知只核原次、独立重开同一关系及概览与实际状态一致。不得从指南或账号列表推断挂载成功。
+
 第 985 批（03-07-04-02）。[视频号专用账号](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L87)明确标识服务未报告总数，本次行数只用于展示。[账号区](../../src/views/features/integration/mp-open/ui/channels-page.vue#L21)分别呈现失败、读取中、零行但覆盖未知、完整空集及已返回记录。仅完整结果允许声明无账号。运营号仍用自己的正式查询。[专用列](../../src/views/features/integration/mp-open/ui/channels-page.vue#L59)不启用排序，[查询执行器](../../src/platform-adapters/resources/integration/mp-open/channels-accounts-resource.ts#L71)遇不支持的排序或过滤时拒绝派发。
 
 [空集对照](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L509)以单独夹具提供总数验证完整空集，当前专用服务的数组不提供该证明。[标准表格挂载](../../tests/runtime/application/mp-open/independent-feature-reads.test.ts#L522)验证样本及无排序表头，[资源用例](../../tests/runtime/data-space/channels-accounts-resource.test.ts#L132)核拒绝、空数组、排序及过滤零派发。未证实在服排序或全量范围。

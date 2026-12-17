@@ -723,3 +723,25 @@ describe('external API pages assembled through the standard scenario entry', () 
     expect(runtime.getDataSet(META)).toBeDefined()
   })
 })
+
+it.each([['调用输出','调用'],['输出内容','重新设置输出']])('FormData 保留字段冲突阻止%s的%s',async(tab,action)=>{
+  records('Base_DataServiceInterface').find(row=>row['rowid']==='I1')!['RequestType']='FormData'
+  records('_Base_ParamList').find(row=>row['pid']==='I1')!['parname']=' qy_is_filter '
+  const f=await interfaceFixture()
+  f.select('I1')
+  const calls=f.ds.getView('InterfaceCallRequest')!,outputs=f.ds.getView('Base_TblField')!
+  await vi.waitFor(()=>expect(f.ds.getView('_Base_ParamList')!.rows).toHaveLength(1))
+  await f.tab(tab)
+  if(tab==='输出内容')await vi.waitFor(()=>expect(outputs.rows).toHaveLength(1))
+  const original=outputs.rows.map(row=>row['enname'])
+  f.http.invocationResult={unexpected:true}
+  await button(f.wrapper,action)!.trigger('click')
+  await flushPromises()
+  expect(f.http.invocations).toHaveLength(0)
+  expect(calls.rows).toEqual([])
+  expect(calls.hasUnconfirmedSave).toBe(false)
+  expect(outputs.rows.map(row=>row['enname'])).toEqual(original)
+  expect(outputs.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.http.saves).toHaveLength(0)
+  expect(document.body.textContent).toContain('与结果过滤字段冲突')
+})

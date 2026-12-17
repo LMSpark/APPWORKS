@@ -239,3 +239,11 @@ it('派发后编辑测试值不把原次结果附到新输入，也不重发',as
  expect(f.command.hasUnconfirmedSave).toBe(true)
  expect(f.command.rows[0]?.['result']).toBeFalsy()
 })
+
+it('保留字段在 Body 内属于独立业务参数',async()=>{
+ const f=await fixture(http=>{http.params[0]={...http.params[0]!,parname:'qy_is_filter'}})
+ await f.command.addRow({interfaceId:'I1',resultFilter:'$.data'})
+ await f.save()
+ expect(f.http.calls).toHaveLength(1)
+ expect(f.http.calls[0]?.data).toMatchObject({qy_client_param:{qy_is_filter:'wuhan'},qy_is_filter:'$.data'})
+})

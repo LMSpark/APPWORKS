@@ -23,6 +23,8 @@ type CallOptions = Readonly<{
   beforeDispatch(): void
 }>
 
+const resultFilterField = 'qy_is_filter'
+
 /** 对原传输只派发一次，由调用方在派发前核验捕获身份。 */
 export class RegisteredInterfaceCallApi {
   readonly #client: LowcodeClient
@@ -32,13 +34,21 @@ export class RegisteredInterfaceCallApi {
     this.#client = new LowcodeClient(http)
   }
 
+  /** FormData 的业务参数和结果过滤共用字段空间，Body 的业务参数独立嵌套。 */
+  static assertParameterName(name: string, form: boolean): void {
+    if (!name) throw Error('INTERFACE_CALL_SOURCE: 输入参数名称为空')
+    if (form && name === resultFilterField) {
+      throw Error(`INTERFACE_CALL_SOURCE: 表单参数“${name}”与结果过滤字段冲突`)
+    }
+  }
+
   call(options: CallOptions): Promise<unknown> {
     const {provider, name, form, values, resultFilter} = options.request
-    let data: unknown = {qy_client_param: values, qy_is_filter: resultFilter}
+    let data: unknown = {qy_client_param: values, [resultFilterField]: resultFilter}
     if (form) {
       const fields = new FormData()
       for (const [key, value] of Object.entries(values)) fields.append(key, String(value))
-      fields.append('qy_is_filter', resultFilter)
+      fields.append(resultFilterField, resultFilter)
       data = fields
     }
     return this.#client.requestResult({

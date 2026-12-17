@@ -102,7 +102,7 @@ export class RegisteredInterfaceCallResource{
      }
     })
     const paramName=text(source['parname']).trim(),value=readValue(),type=text(source['parzdtype'])
-    if(!paramName)throw Error('INTERFACE_CALL_SOURCE: 输入参数名称为空')
+    RegisteredInterfaceCallApi.assertParameterName(paramName,form)
     if(Object.hasOwn(values,paramName))throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”重复`)
     try{values[paramName]=!form&&(type==='object'||type==='array')?JSON.parse(value):value}
     catch{throw Error(`INTERFACE_CALL_SOURCE: 输入参数“${paramName}”的测试值不是有效JSON`)}

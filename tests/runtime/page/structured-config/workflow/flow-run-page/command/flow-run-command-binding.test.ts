@@ -515,3 +515,27 @@ it.each(['default','same-name','forged','duplicate','mixed-key','over','under','
     }
   } finally {ds.destroy()}
 })
+
+it.each(['options', 'submit', 'revoke', 'sent'])('rechecks step uniqueness during %s even if the original row stays intact', async mode => {
+  const {ds, http, steps, command, optionsView, readOptions} = await fixture([{rowid:'S1', WFOBJID:'WF1'}, {rowid:'S2', WFOBJID:'WF2'}])
+  const collide = () => {steps.rows[1]!['rowid'] = 'S1'}
+  try {
+    if (mode === 'options') {
+      http.beforeOptions = async () => collide()
+      optionsView.queryContext = {modelId:'FM1', stepId:'S1', busRowId:'BUS1', formid:'F1'}
+      await optionsView.refresh()
+      expect(optionsView.loadingError?.message).toMatch(/唯一/)
+      expect(optionsView.rows).toHaveLength(0)
+      return
+    }
+    await readOptions()
+    if (mode === 'sent') http.afterDispatch = collide
+    else http.interceptors.request.use({onRequest: async config => {collide(); return config}})
+    const input = mode === 'revoke' ? {action:'revoke', flowObjectId:'WF1', stepId:'S1'} : submission
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow(mode === 'sent' ? /未知/ : /唯一/)
+    expect(command.hasUnconfirmedSave).toBe(mode === 'sent')
+    if (mode === 'sent') await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/未知/)
+    else expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    expect(http.calls).toHaveLength(mode === 'sent' ? 1 : 0)
+  } finally {ds.destroy()}
+})

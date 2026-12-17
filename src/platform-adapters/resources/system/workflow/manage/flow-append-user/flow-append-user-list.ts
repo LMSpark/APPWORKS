@@ -3,6 +3,7 @@
  * 职责：从宿主原步骤查询定位追加参与人的正式命名视图。
  * 边界：由同一查询owner执行关系过滤；不替换历史视图、不复制列表或授予写权限。
  */
+import {captureUniqueFlowStep} from '../flow-step-identity'
 import {buildDataViewKey, resolveDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import {canRevokeFlowAppendRecord, normalizeFlowAppendUserContext, type FlowAppendUserContext} from './flow-append-user-records'
 
@@ -15,7 +16,7 @@ export function captureFlowAppendStep(source: DataView, input: Partial<FlowAppen
   const matches = source.rows.filter(row => row['rowid'] === context.rowid), row = matches[0]
   const fields = ['rowid', 'WFOBJID', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] as const
   if (matches.length !== 1 || !row) throw Error('追加参与人缺少唯一原步骤')
-  const assertSource = source.captureReadRow(row, fields)
+  const assertSource = captureUniqueFlowStep(source, row, fields)
   if (fields.some(field => row[field] !== context[field])) throw Error('追加参与人上下文与原步骤不符')
   return () => {
     assertSource()
@@ -47,7 +48,9 @@ export function describeParticipantReadback(view: DataView, target: readonly str
     return target.every(id => visible.has(id)) ? '当前名单已显示全部所选人员' : '当前名单尚未显示全部所选人员，请核对原步骤，勿重复提交'
   }
   if (rows.some(row => view.fieldAccess(row, 'rowid').read !== 'visible')) return '无法核对原步骤，请核对办理结果，勿重复提交'
-  const original = rows.find(row => row['rowid'] === target)
+  const matches = rows.filter(row => row['rowid'] === target)
+  if (matches.length > 1) return '原步骤键不唯一，无法核对办理结果，勿重复提交'
+  const original = matches[0]
   if (!original) return '当前名单未显示原步骤，请核对办理结果'
   if (['STATUS', 'StepState'].some(field => view.fieldAccess(original, field).read !== 'visible')) return '原步骤状态不可读，请核对办理结果，勿重复提交'
   return canRevokeFlowAppendRecord({STATUS: original['STATUS'], StepState: original['StepState']})

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/handling-readback
  * 职责：确认后按原办理人的待办和已办范围核对可见记录，不据此推断命令归属或实际接收。
  */
+import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {readLowcodePrincipal} from '@/platform-adapters/lowcode-http'
 import {captureHandlingWaiting} from '../command/handling-waiting'
@@ -39,7 +40,7 @@ export function captureHandlingReadback(ds: DataSet, page: FlowRunPreparedPage, 
     const history = ds.getView(FLOW_WORKBENCH_PROCESSED_META)
     const step = history?.rows.find(row => row['rowid'] === stepId)
     if (!processed || !history || !step) throw Error('缺少原步骤或已办回读视图')
-    const assertStep = history.captureReadRow(step, ['rowid','WFOBJID','ReceiveNodeModelId'])
+    const assertStep = captureUniqueFlowStep(history, step, ['rowid','WFOBJID','ReceiveNodeModelId'])
     const guard = () => {
       assertStep()
       if (current() !== ds || readLowcodePrincipal()?.userId !== currentUserId || step['WFOBJID'] !== wfid || step['ReceiveNodeModelId'] !== nodeId

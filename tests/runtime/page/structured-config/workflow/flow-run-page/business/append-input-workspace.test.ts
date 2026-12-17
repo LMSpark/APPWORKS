@@ -19,7 +19,7 @@ class AppendHttp extends HttpClientBase {
   }
 }
 
-it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id', 'compound-id', 'same-name', 'registered', 'wrong-node', 'wrong-list', 'restricted', 'expanded', 'unknown', 'false', 'zero', 'stale-participants'])('keeps original selection and command proof for %s', async mode => {
+it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id', 'compound-id', 'same-name', 'registered', 'wrong-node', 'wrong-list', 'restricted', 'expanded', 'unknown', 'false', 'zero', 'ambiguous-parent', 'stale-participants'])('keeps original selection and command proof for %s', async mode => {
   const scene = 'A5BADCEE11D2438CB9E75C2453A220A6', text = readFileSync('config/pages/workflow/flow-workbench/pagedata.json', 'utf8'), json = JSON.parse(text)
   const ds = DataSet.fromJson({scenarioId: scene, tables: {AppendOptions: json.tables.AppendOptions, AppendCandidates: json.tables.AppendCandidates, ApprovalCommand: json.tables.ApprovalCommand}}), directorySet = DataSet.fromJson({scenarioId: 'D', tables: {}})
   const target = {rowid: 'P', WFOBJID: 'WF', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L', TITLE: '原节点'}
@@ -30,7 +30,7 @@ it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id'
   const invalid: Record<string, unknown> = {'missing-id':undefined, 'null-id':null, 'empty-id':'', 'blank-id':'  ', 'padded-id':' EXIST ', 'compound-id':'EXIST:已有'}
   const participant = Object.hasOwn(invalid, mode) ? invalid[mode] : 'EXIST'
   for (const view of [source, assigned]) {
-    bindDataSetReadonlyCommandQuery(view, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => [{...target, ReceiveUserId: participant, ReceiveUserName: mode === 'same-name' ? '甲' : '已有', StepState: '0', STATUS: '0'}]})
+    bindDataSetReadonlyCommandQuery(view, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => [{...target, ReceiveUserId: participant, ReceiveUserName: mode === 'same-name' ? '甲' : '已有', StepState: '0', STATUS: '0'}, ...(mode === 'ambiguous-parent' && view === source ? [{...target, rowid:'OTHER'}] : [])]})
     await view.refresh()
   }
   const objects = ensureDataSetResourceView({dataSet: ds, tableName: 'WFOBJ_FLOW', resource: {resourceType: 'service-query', resourceId: 'objects'}, columns: [{name: 'rowid', primary: true}, {name: 'WFMID'}]})
@@ -101,6 +101,13 @@ it.each(['limited', 'missing-id', 'null-id', 'empty-id', 'blank-id', 'padded-id'
       workspace.parameters.updateEditingValue('current', 'receiveUsers', ['U2:乙'])
     }
     const captured = workspace.capture()
+    if (mode === 'ambiguous-parent') {
+      source.rows[1]!['rowid'] = 'P'
+      expect(() => captured.assertCurrent()).toThrow(/唯一/)
+      await expect(submitApprovalCommand(ds, captured.input)).rejects.toThrow(/唯一/)
+      expect(http.calls.filter(call => call.method === 'POST')).toEqual([])
+      return
+    }
     if (mode === 'stale-participants') {
       await assigned.refresh()
       expect(() => captured.assertCurrent()).toThrow()

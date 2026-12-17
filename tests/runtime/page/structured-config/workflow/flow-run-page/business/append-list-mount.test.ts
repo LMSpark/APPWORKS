@@ -155,6 +155,8 @@ it.each(['readback-access', 'add-found', 'revoke-absent', 'add-repeat', 'revoke-
       spy.mockImplementation((row, field) => field === 'STATUS' ? {...access(row, field), read: 'masked'} : access(row, field))
       expect(describeParticipantReadback(list, 'T')).toContain('状态不可读')
       spy.mockRestore()
+      list.rows[1]!['rowid'] = 'T'
+      expect(describeParticipantReadback(list, 'T')).toContain('不唯一')
       expect(http.calls).toHaveLength(0)
       return
     }

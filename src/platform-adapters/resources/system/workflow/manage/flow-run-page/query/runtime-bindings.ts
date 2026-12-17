@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/query/runtime-bindings
  * 职责：为原审批工作台装配只读选项投影并捕获正式步骤/实例。
  */
+import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {LowcodeDataSpaceAssemblerInput} from '@/platform-adapters/data-space/assembler'
 import {createFlowRunOptionsBinding} from './options-binding'
@@ -32,7 +33,7 @@ export function createApprovalOptionsBindings(input: Input): Pick<LowcodeDataSpa
       const matches = steps?.rows.filter(row => row['rowid'] === params.stepId) ?? []
       const step = matches[0]
       if (!steps || matches.length !== 1 || !step) throw Error('审批选项缺少唯一正式步骤')
-      const assertStep = steps.captureReadRow(step, ['rowid', 'WFOBJID'])
+      const assertStep = captureUniqueFlowStep(steps, step, ['rowid', 'WFOBJID'])
       const assertObject = captureFlowWorkbenchInstance(objects, {objectId: step['WFOBJID'], modelId: params.modelId ?? '', businessRowId: params.busRowId ?? ''})
       return () => {
         guard()

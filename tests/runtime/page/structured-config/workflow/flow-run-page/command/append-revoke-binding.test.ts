@@ -24,7 +24,7 @@ it.each([false, true])('uses only the explicit original append view and preserve
   const list = source.dataTable!.addView('appendParticipants')
   const objects = ensureDataSetResourceView({dataSet: ds, tableName: 'WFOBJ_FLOW', resource: {resourceType: 'service-query', resourceId: 'objects'}, columns: [{name: 'rowid', primary: true}, {name: 'WFMID'}]})
   let childStatus = '0'
-  for (const [view, rows] of [[source, [{rowid: 'PARENT', WFOBJID: 'WF'}]], [list, [{rowid: 'CHILD', WFOBJID: 'WF', STATUS: '0', StepState: '1', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L'}]], [objects, [{rowid: 'WF', WFMID: 'M'}]]] as const) {
+  for (const [view, rows] of [[source, [{rowid: 'PARENT', WFOBJID: 'WF'}]], [list, [{rowid: 'CHILD', WFOBJID: 'WF', STATUS: '0', StepState: '1', SendNodeModelId: 'N1', ReceiveNodeModelId: 'N2', LastStepID: 'L'}, {rowid:'OTHER', WFOBJID:'WF'}]], [objects, [{rowid: 'WF', WFMID: 'M'}]]] as const) {
     bindDataSetReadonlyCommandQuery(view, {resource: {resourceType: 'service-query', resourceId: view === objects ? 'objects' : 'steps'}, guard: () => {}, loadRows: async () => view === list ? rows.map(item => ({...item, STATUS: childStatus})) : rows})
     await view.refresh()
   }
@@ -38,7 +38,18 @@ it.each([false, true])('uses only the explicit original append view and preserve
     childStatus = '1'; await list.refresh()
     await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/不可撤回/)
     expect(http.calls).toHaveLength(0)
-    childStatus = '0'; await list.refresh(); http.unknown = unknown
+    childStatus = '0'; await list.refresh()
+    let collide = true
+    http.interceptors.request.use({onRequest: async config => {
+      if (collide) list.rows[1]!['rowid'] = 'CHILD'
+      return config
+    }})
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/唯一/)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(http.calls).toHaveLength(0)
+    collide = false
+    await list.refresh()
+    http.unknown = unknown
     if (unknown) {
       await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/未知/)
       const ids = [...command.dirtyTracking.pendingCreateIds]

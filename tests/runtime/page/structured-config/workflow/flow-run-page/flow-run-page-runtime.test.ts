@@ -286,3 +286,16 @@ it('does not infer a revoke step from a single history record', async () => {
   const page = await prepareFlowRunPage({runtime, wfid:'WF-1', flowid:'FM-1'})
   expect(() => page.assertStepCurrent()).toThrow('未定位到原办理步骤')
 })
+
+it.each(['other', 'same'])('withdraws the prepared step when the %s row repeats its key', async mode => {
+  const {runtime, workbench} = fixture()
+  const steps = workbench.WFOBJ_FLOW_RELATIONLINE_STEP
+  const other = {rowid:'S2', WFOBJID:'WF-1'}
+  steps.rows.push(other)
+  steps.total = steps.rows.length
+  const page = await prepareFlowRunPage({runtime, wfid:'WF-1', flowid:'FM-1', stepId:'S1'})
+  page.assertStepCurrent()
+  if (mode === 'same') steps.rows[1] = steps.rows[0]!
+  else other.rowid = 'S1'
+  expect(() => page.assertStepCurrent()).toThrow(/唯一/)
+})

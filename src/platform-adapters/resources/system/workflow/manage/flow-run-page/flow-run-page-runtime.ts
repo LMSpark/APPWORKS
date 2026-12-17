@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/flow-run-page-runtime
  * 职责：办理页装配：刷新实例、表单候选与步骤上下文。
  */
+import {captureUniqueFlowStep} from '../flow-step-identity'
 import {buildDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
@@ -219,7 +220,7 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   if (stepId && (steps.length !== 1 || step?.['WFOBJID'] !== wfid)) {
     throw new Error('指定办理步骤不在本次实例正式查询结果中')
   }
-  const assertStep = step && stepView.captureReadRow(step, ['rowid','WFOBJID'])
+  const assertStep = step && captureUniqueFlowStep(stepView, step, ['rowid','WFOBJID'])
   assertStep?.()
   const proofs = new Map<string, () => void>()
   const assertForms = objectFormView.captureReadResult()

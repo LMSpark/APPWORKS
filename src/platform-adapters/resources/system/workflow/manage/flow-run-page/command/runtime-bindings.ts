@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/system/workflow/manage/flow-run-page/command/runtime-bindings
  * 职责：将审批命令绑定原运行工作台DataSet及已读取的实例/步骤。
  */
+import {captureUniqueFlowStep} from '../../flow-step-identity'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {parseDataViewKey, resolveDataViewKey} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -51,7 +52,7 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
         const targets = steps?.rows.filter(item => item['rowid'] === row['stepId']) ?? []
         const step = targets[0]
         if (!ds || !steps || targets.length !== 1 || !step || step['WFOBJID'] !== row['flowObjectId']) throw Error('审批命令缺少唯一正式步骤')
-        const assertStep = steps.captureReadRow(step, explicit || row['action'] === 'append' ? ['rowid', 'WFOBJID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] : ['rowid', 'WFOBJID'])
+        const assertStep = captureUniqueFlowStep(steps, step, explicit || row['action'] === 'append' ? ['rowid', 'WFOBJID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'LastStepID'] : ['rowid', 'WFOBJID'])
         if (explicit && !canRevokeFlowAppendRecord({STATUS: step['STATUS'], StepState: step['StepState']})) throw Error('原追加步骤当前不可撤回')
         const assertObject = captureFlowWorkbenchInstance(instances, {objectId: row['flowObjectId'], ...(row['action'] === 'submit'
           ? {modelId: String(row['flowId'] ?? ''), businessRowId: String(row['busRowid'] ?? '')} : {})})

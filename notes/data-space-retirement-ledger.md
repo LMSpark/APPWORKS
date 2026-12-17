@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十六批（04-02-02 页面与组件组织，1 批）。** [字段绑定](plan-tree/04-02-bindings.md#验收标准) main 改前 ced9fe265a818fd24ab96be70515af4671f40ddb。改前仅查模型写入通过，包内和挂载各一例复现镜像残留旧键，另有显式 undefined 键缺失。spark-component 仅对字段容器的展示同步启用精确字段集。保留模型回写和原行身份规则。
+
+初次根类型检查发现新增测试代理类型过宽，显式指定模型类型后复验。改前及定版根 typecheck、定版显式 ESLint、spark-component 的 typecheck 和 test:run（33 文件 346 项）、verify:cross-layer 的 view-runtime-state 14/14 和 renderer-form-detail 38/38、另三份镜像与字段过滤用例 38/38 均退出 0。未更改分母，未操作实服。双企业正式资源与权限待服务方提供可核验样本后联验。接续[数据查询与展示](plan-tree/04-02-bindings.md#04-02-03)。
+
 **2026-12-18 第一千零三十五批（04-02-01 合并复验，1 批）。** [四项交接](plan-tree/04-02-01-runtime-inputs.md#验收标准) main 改前三端一致 7e91a435251e809f83abceb7ccf6068d23af4217。原第 704 批缺少编辑区有独立输入的组合。两种顺序均复现整空间退回。原生宿主、spark-app、spark-project-model 贯通 optionalViewKeys，按原视图保留输入归属。修正类型收窄、测试表默认视图、字段权限原行取值和模板字符串问题。生成并核对 ClassModel 清单和两份分片中的字符串数组，生成物未提交。
 
 改前后 pnpm run typecheck、显式 ESLint、verify:arch、包内 typecheck 和 test:run（项目模型 8 文件 423 项、应用壳 16 文件 120 项）通过。pnpm run verify:cross-layer 配对 page-runtime 125/125、data-space-detached-native-lifecycle 57/57。pnpm run generate:class-model-surface、verify:class-model（5 文件 62 项）通过。pnpm exec vitest run 合并回归覆盖两类页面、实参、命名视图、独立区块、组织目录、工单来源、命令和退出，15 文件 720 项，定版均退出 0。未改分母或操作实服，第 411 批前置不变。接续[页面与组件组织](plan-tree/04-02-bindings.md#04-02-02)。

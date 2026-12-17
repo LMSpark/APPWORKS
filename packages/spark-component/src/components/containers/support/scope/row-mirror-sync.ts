@@ -32,7 +32,7 @@ export function resolveDataViewRow(view: DataView | null | undefined, row: DataR
 export function syncReactiveRow(
   target: DataRow,
   source: DataRow | null | undefined,
-  options?: {sourceRow?: DataRow | null},
+  options?: {sourceRow?: DataRow | null; exactFields?: boolean},
 ): void {
   // 仅为标准容器的现有渲染镜像保留对象引用，不复制权限、值或草稿；Symbol不进入业务序列化。
   const shouldPreserveIdentity = options !== undefined && Object.hasOwn(options, 'sourceRow')
@@ -50,12 +50,14 @@ export function syncReactiveRow(
 
   for (const key of Object.keys(target)) {
     if (!incomingKeys.has(key)) {
-      target[key] = undefined
+      // 字段容器的展示镜像按当前模型枚举，回写业务模型时不据此删除字段。
+      if (options?.exactFields) Reflect.deleteProperty(target, key)
+      else target[key] = undefined
     }
   }
 
   for (const key of incomingKeys) {
-    if (target[key] !== incoming[key]) {
+    if (target[key] !== incoming[key] || (options?.exactFields && !Object.hasOwn(target, key))) {
       target[key] = incoming[key]
     }
   }

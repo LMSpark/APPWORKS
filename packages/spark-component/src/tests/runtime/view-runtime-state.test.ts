@@ -268,3 +268,10 @@ it('distinguishes an empty page from a complete empty query when the count is un
     expect(resolveEmptyState(state)).toBe('failed')
   } finally {scope.stop();view.dataSet?.destroy()}
 })
+
+it('mirrors only the current field set and preserves explicitly undefined members', () => {
+  const mirror = reactive({id: 'K', oldField: 'draft'})
+  const next = {id: 'K', newField: undefined, active: false, count: 0}
+  syncReactiveRow(mirror, next, {sourceRow: next, exactFields: true})
+  expect(mirror).toStrictEqual(next)
+})

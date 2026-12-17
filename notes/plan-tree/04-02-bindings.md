@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1036 批（04-02-02，本地验证）。[字段容器](../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue#L98)切换同键模型时，[展示镜像](../../packages/spark-component/src/components/containers/support/scope/row-mirror-sync.ts#L54)只保留当前模型的可枚举字段。[包内反例](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L272)区分未声明字段与显式 undefined，保留 false 和 0。[挂载往返](../../tests/ui/renderer/renderer-form-detail.test.ts#L1157)由子组件枚举字段，第二个模型看不到前一个的 internalNote，切回后原草稿仍在，换入时未回写新模型。仅展示镜像移除旧键，业务模型不据此删字段。
+
 2026-12-18 第 1035 批接收[运行输入与视图接收](04-02-01-runtime-inputs.md#验收标准)的本地结果。组件按当前调用取得已核视图。可选区块缺失时展示其错误，不借用同名替代视图，不把该区块的参数传给详情。正式版本、租户绑定和原资源引用仍由工单联验核查。
 
 2026-12-16 第 706 批（04-02-03，本地验证）。[空结果判断](../../packages/spark-component/src/components/containers/data-views/view-runtime-state.ts#L121)由标准列表、表格、虚拟卡片共享。拒读或读取失败保留错误，停止正常空态。返回零行但总数大于零、明确未报告总数或还有下一页时，仅提示当前页没有记录。[计数与失效](../../packages/spark-component/src/tests/runtime/view-runtime-state.test.ts#L251)核查询依据变化。[三种组件挂载](../../tests/ui/renderer/data-view-errors.test.ts#L128)从拒读恢复到总数 3 的空页，再读取总数 0，核表格原生提示、列表和卡片自定义文案。未验证实服权限。

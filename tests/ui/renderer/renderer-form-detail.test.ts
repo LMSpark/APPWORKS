@@ -2,7 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest'
 import { config, flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { defineComponent, h, nextTick, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { RendererToolbar, RendererForm, RendererDetail, RendererFilter, FieldHtmlEditor, FieldText, FieldTextarea, FieldNumber, FieldSwitch, FieldDate, FieldContextRenderer, Spark, PAGE_RUNTIME, DATA_SOURCE, useSparkComponent } from '@spark-appworks/spark-component'
+import { RendererToolbar, RendererForm, RendererDetail, RendererFilter, FieldHtmlEditor, FieldText, FieldTextarea, FieldNumber, FieldSwitch, FieldDate, FieldContextRenderer, Spark, PAGE_RUNTIME, DATA_SOURCE, DATA_ROW, useSparkConsume, useSparkComponent } from '@spark-appworks/spark-component'
 import RendererFieldScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererFieldScope.vue'
 import RendererHostScope from '../../../packages/spark-component/src/components/containers/support/scope/RendererHostScope.vue'
 import { SparkData, getSparkNodeChildren, nodeInputProps, isSparkNode } from '@spark-appworks/spark-data'
@@ -1152,4 +1152,27 @@ it('rejects a delayed native validation after switching away and back between id
     validate.mockRestore()
     await expect(form.validate()).resolves.toBe(true)
   } finally {release();wrapper.vm.$.appContext.app.unmount();ds.destroy()}
+})
+
+it('switches same-key field scopes without writing previous fields into the new model', async () => {
+  const first = {id: 'K', internalNote: 'draft'}
+  const second = {id: 'K', active: false, count: 0}
+  const writes = vi.fn(Reflect.set)
+  const probe = defineComponent({setup() {
+    const row = useSparkConsume().sparkConsume(DATA_ROW)
+    return () => h('output', Object.keys(row ?? {}).sort().join(','))
+  }})
+  const wrapper = mount(RendererFieldScope, {props: {model: first, inline: true, children: [{type: 'r-text'}]},
+    global: {plugins: [ElementPlus, Spark.createPlugin()], stubs: {SparkComponentRenderer: probe}}})
+  try {
+    await wrapper.setProps({model: new Proxy<typeof second>(second, {set: writes})})
+    await flushPromises()
+    expect(writes).not.toHaveBeenCalled()
+    expect(wrapper.get('output').text()).toBe('active,count,id')
+    expect(second).toStrictEqual({id: 'K', active: false, count: 0})
+    await wrapper.setProps({model: first})
+    await flushPromises()
+    expect(wrapper.get('output').text()).toBe('id,internalNote')
+    expect(first).toStrictEqual({id: 'K', internalNote: 'draft'})
+  } finally {wrapper.unmount()}
 })

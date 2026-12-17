@@ -95,7 +95,7 @@ watch(
     syncingFromSource = true
     try {
       const sourceRow = resolveDataViewRow(inheritedView, incoming)
-      syncReactiveRow(rowMirror, incoming, sourceRow ? {sourceRow} : {})
+      syncReactiveRow(rowMirror, incoming, sourceRow ? {sourceRow, exactFields: true} : {exactFields: true})
     } finally {
       syncingFromSource = false
     }

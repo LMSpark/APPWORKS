@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+第 917 批（03-06-08-02-02，模拟与正式分配）。[模拟请求](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/example-contract.test.ts#L16)只发示例接口，[空白结果](../../src/platform-adapters/api/platform/resources/structured-config/data-code/example-client.ts#L29)不得清空草稿。[接收结果](../../src/platform-adapters/resources/structured-config/data-code/example-workspace.ts#L31)与[写入示例](../../src/platform-adapters/resources/structured-config/data-code/example-workspace.ts#L44)均复核主定义、分段及类型字典原查询。[同值重查](../../tests/runtime/page/structured-config/data-code/initialization/example.test.ts#L33)后旧结果失效，显式重试可更新示例，不保存设计。[正式分配](../../src/platform-adapters/api/platform/resources/structured-config/data-code/tests/assignment-resource.test.ts#L35)另核同目标并发、丢响应和切域后不重领。服务端模拟零占号及原次查证仍待编号服务方按正式账本核对。
+
 第 916 批（03-06-08-02-01，适用对象引用）。[确认来源](../../src/views/features/data-platform/structured-config/data-code/ui/code-reference-table-dialog.vue#L121)时重新核对打开时的引用，浏览其他来源期间改选主键字段则保留后来编辑，不派发保存。[成组更新](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L157)让监听器从首次通知即可读取[业务表三字段](../../tests/runtime/page/structured-config/data-code/data-code-editor.test.ts#L313)或[分类五字段](../../tests/runtime/page/structured-config/data-code/data-code-class-rule.test.ts#L180)，[中断回滚](../../tests/runtime/page/structured-config/data-code/source-picker/reference-selection.test.ts#L23)保留无关草稿。仍须由编号服务方提供分租户的规则版本及启停范围，核同对象不同企业的适用规则和历史编号。
 
 两次并发领号，其中一次丢回执，再让一笔业务保存失败，按原请求分别查分配状态及登记结果。

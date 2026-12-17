@@ -34,5 +34,8 @@ describe('confirmed code example function contract',()=>{
     await expect(client.read({busTableId:'',nodes})).rejects.toThrow()
     await expect(client.read({busTableId:'T',nodes:[]})).rejects.toThrow()
     expect(http.requests).toHaveLength(2)
+    http.body={Code:200,Result:'   '}
+    await expect(client.read({busTableId:'T',nodes})).rejects.toThrow('非空字符串')
+    expect(http.requests).toHaveLength(3)
   })
 })

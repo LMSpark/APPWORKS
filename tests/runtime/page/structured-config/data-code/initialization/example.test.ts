@@ -30,6 +30,24 @@ describe('code example through the current native views',()=>{
     expect(nodes.getEditingRow('N1')?.['ParameterName']).toBe('KEEP')
     expect(service.http.saves).toEqual([])
   })
+  it.each(['Base_CodeDesign','Base_CodeNodeDesign','Dict_CodeNodeType'])('requires a fresh preview after an identical %s reload',async table=>{
+    const {ds,service}=await fixture(),main=ds.getView('Base_CodeDesign')!
+    let finish:(value:string)=>void=()=>undefined
+    const read=vi.fn(async()=> 'FRESH').mockImplementationOnce(()=>new Promise<string>(resolve=>{finish=resolve}))
+    const workspace=new CodeExampleWorkspace({dataSet:ds,client:{read}})
+    const pending=workspace.refresh()
+    await vi.waitFor(()=>expect(read).toHaveBeenCalledTimes(1))
+    await ds.getView(table)!.refresh()
+    await vi.waitFor(()=>expect(ds.getView('Base_CodeNodeDesign')!.isCompleteResult(3)).toBe(true))
+    finish('LATE')
+    await expect(pending).rejects.toThrow()
+    expect(main.hasEditingChanges()).toBe(false)
+    expect(main.rows[0]?.['CodeExample']).toBe('A')
+    expect(read).toHaveBeenCalledTimes(1)
+    await workspace.refresh()
+    expect(main.getEditingRow('C1')?.['CodeExample']).toBe('FRESH')
+    expect(service.http.saves).toEqual([])
+  })
   it.each(['nodes','example','scope','destroy'])('rejects a late result after %s changes without overwriting the draft',async change=>{
     const {ds}=await fixture(),main=ds.getView('Base_CodeDesign')!,nodes=ds.getView('Base_CodeNodeDesign')!
     let finish:(value:string)=>void=()=>undefined

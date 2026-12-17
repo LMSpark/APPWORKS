@@ -26,7 +26,7 @@ export class CodeExampleClient {
       data:{codeNodesList:input.nodes},headers:{...originalHeaders,'X-FormKey':scenario}})
     const current=this.options.readScope()
     if(current.token!==token||JSON.stringify(current.headers)!==JSON.stringify(originalHeaders))throw new Error('SPARK_EXECUTION_SCOPE_STALE: 编码示例执行域已改变')
-    if(typeof value!=='string')throw new Error('编码示例结果必须是字符串')
+    if(typeof value!=='string'||!value.trim())throw new Error('编码示例结果必须是非空字符串')
     return value.trim()
   }
 }

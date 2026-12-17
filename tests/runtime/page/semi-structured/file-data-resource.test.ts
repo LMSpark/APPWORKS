@@ -1,7 +1,7 @@
 import {File as NodeFile} from 'node:buffer'
 import {DataSet} from '@spark-appworks/spark-data'
 import {createDynamicRouter} from '@spark-appworks/spark-app'
-import type {LowcodeBinaryFileUploadReceipt} from '@/platform-adapters/api'
+import {LowcodeApiError,type LowcodeBinaryFileUploadReceipt} from '@/platform-adapters/api'
 import {FILE_DATA_COLUMNS, FILE_DATA_RESOURCE_ID, FILE_DATA_TABLE, FILE_DATA_VIEWS, FileDataResource} from '@/platform-adapters/resources/semi-structured/file-data/file-data-resource'
 
 import {config,flushPromises,mount} from '@vue/test-utils'
@@ -332,4 +332,43 @@ it('verifies an acknowledged upload by the original batch without uploading agai
     expect(f.fileUpload.verifyBinaryVersion).toHaveBeenCalledTimes(2)
     expect(f.view.rows.map(row=>row['fileName'])).toEqual(['a.txt','b.txt'])
   }finally{f.close()}
+})
+
+it.each(['upload','delete'])('keeps a rejected %s out of verification even when the directory later changes',async operation=>{
+  const {api,fileUpload,view,dataSet}=fixture()
+  try{
+    await view.refresh()
+    const refusal=new LowcodeApiError(403,'denied')
+    if(operation==='delete'){
+      await view.removeRow('a.txt')
+      api.removeFile.mockRejectedValueOnce(refusal)
+    }else{
+      await view.addRow({content:new File(['sample'],'b.txt')})
+      fileUpload.uploadBinaryVersion.mockImplementationOnce(async command=>{command.assertReady?.();throw refusal})
+    }
+    await expect(view.saveChanges()).rejects.toThrow('denied')
+    expect(view.hasUnconfirmedSave).toBe(false)
+    view.discardPendingChanges()
+    api.listFiles.mockResolvedValueOnce([{name:'b.txt',lastModified:1769848151210}])
+    await view.refresh()
+    expect(view.rows).toMatchObject([{fileName:'b.txt'}])
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(api.removeFile).toHaveBeenCalledTimes(operation==='delete'?1:0)
+    expect(fileUpload.uploadBinaryVersion).toHaveBeenCalledTimes(operation==='upload'?1:0)
+    expect(fileUpload.verifyBinaryVersion).not.toHaveBeenCalled()
+  }finally{dataSet.destroy()}
+})
+
+it('does not retry deletion when only its follow-up listing was refused',async()=>{
+  const {api,view,dataSet}=fixture()
+  try{
+    await view.refresh()
+    await view.removeRow('a.txt')
+    api.removeFile.mockRejectedValueOnce(Object.assign(new LowcodeApiError(403,'listing denied'),{fileResourceMutationMayHaveApplied:true}))
+    await expect(view.saveChanges()).rejects.toThrow('listing denied')
+    expect(view.hasUnconfirmedSave).toBe(true)
+    api.listFiles.mockResolvedValueOnce([])
+    expect((await view.saveChanges()).success).toBe(true)
+    expect(api.removeFile).toHaveBeenCalledOnce()
+  }finally{dataSet.destroy()}
 })

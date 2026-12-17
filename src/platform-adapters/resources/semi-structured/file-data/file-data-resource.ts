@@ -5,6 +5,7 @@
  * AI用途：文件管理页通过同一 DataView 查询、新增(content携带原File)与删除时，定位本资源及其保存语义。
  */
 import {DataViewLocalQuery, type DataColumn, type DataRow, type DataView, type QueryParams} from '@spark-appworks/spark-data'
+import {isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import type {LowcodeBinaryFileUploadReceipt, LowcodeDesignApi, LowcodeDesignFileUpload} from '@/platform-adapters/api'
 
 export const FILE_DATA_TABLE = 'FileDataCatalog'
@@ -88,13 +89,27 @@ export class FileDataResource {
         if (!change.context.rows.some(row => row['fileName'] === fileName)) throw fileDataError('删除目标不属于原目录查询')
         pending = {kind:'delete',fileName}
         this.#pending.set(change.context,pending)
-        await this.#input.api.removeFile({...AREA,fileName})
+        try{await this.#input.api.removeFile({...AREA,fileName})}
+        catch(error){
+          if(!isDocumentMutationUnknown(error))this.#pending.delete(change.context)
+          throw error
+        }
       } else {
         const file = added[0]?.['content']
         if (!(file instanceof File)) throw fileDataError('新增文件缺少本次选择的原File')
         const upload: PendingFileMutation = {kind:'upload',file}
-        upload.receipt = await this.#input.fileUpload.uploadBinaryVersion({...AREA,file,scenarioId:change.identity.scenarioId,fieldName:'files',
-          assertReady:()=>{this.assertView(view);this.#pending.set(change.context,upload)}})
+        try{
+          upload.receipt = await this.#input.fileUpload.uploadBinaryVersion({...AREA,file,scenarioId:change.identity.scenarioId,fieldName:'files',
+            assertReady:()=>{
+              command.assertDispatchCurrent?.()
+              command.assertNewWriteCurrent?.()
+              this.assertView(view)
+              this.#pending.set(change.context,upload)
+            }})
+        }catch(error){
+          if(!isDocumentMutationUnknown(error))this.#pending.delete(change.context)
+          throw error
+        }
         this.#pending.set(change.context,upload)
         pending = upload
       }

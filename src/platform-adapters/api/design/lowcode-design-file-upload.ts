@@ -8,7 +8,7 @@ import { isRecord, isRequestError, type HttpClientBase, type RequestConfig } fro
 
 import { LowcodeApiError } from '../core/lowcode-api-error.js'
 import { fingerprint, requiredText } from '../request-input-shared.js'
-import { FileMutationNotDispatchedError, markFileMutationMayHaveApplied } from './file-mutation-state.js'
+import { FileMutationNotDispatchedError, isDocumentMutationUnknown, markFileMutationMayHaveApplied } from './file-mutation-state.js'
 import { LowcodeDesignApi,type LowcodeFileLocator } from './lowcode-design-api.js'
 import { assertExactTextUpload, exactFileContentPath, exactFileName, matchesFileUploadPath } from './lowcode-file-identity.js'
 import type { DataSpaceRequestScope } from '@spark-appworks/spark-data'
@@ -109,12 +109,17 @@ export class LowcodeDesignFileUpload {
     const bytes=new Uint8Array(await command.file.arrayBuffer()).slice()
     this.assertBinaryScope(captured)
     if(bytes.length!==command.file.size)throw new LowcodeApiError(0,'原File字节长度与选择时大小不符')
-    command.assertReady?.()
-    this.assertBinaryScope(captured)
+    const assertReady=()=>{this.assertBinaryScope(captured);command.assertReady?.();this.assertBinaryScope(captured)}
     const data=new FormData()
     data.append('customPath',command.customPath);data.append('appType',command.appType);data.append('isReplace','false');data.append('isCrossEnt','false');data.append('newName',command.file.name);data.append('files',command.file,command.file.name)
+    let result:unknown
     try{
-      const result=await this.requestUpload({url:'/api/File/UploadFile',method:'POST',data,headers:{...scope.headers,'X-FormKey':scenarioId}})
+      result=await this.requestUpload({url:'/api/File/UploadFile',method:'POST',data,headers:{...scope.headers,'X-FormKey':scenarioId}},assertReady)
+    }catch(error){
+      if(!isDocumentMutationUnknown(error))throw error
+      throw binaryUnconfirmed(error)
+    }
+    try{
       this.assertBinaryScope(captured)
       if(!Array.isArray(result)||result.length!==1||!isRecord(result[0])||result[0]['state']!=='success'||typeof result[0]['filePath']!=='string')throw new LowcodeApiError(0,'二进制文件ACK不是成功的单文件定位')
       // wwwroot原型目录的ACK前缀按既有企业目录口径 /<tenant>/<customPath>/ 收紧；实服格式未核定前不放宽，失配即按结果未知处理。

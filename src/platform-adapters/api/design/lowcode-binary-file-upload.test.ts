@@ -77,3 +77,31 @@ describe('original binary file ACK and independent verification',()=>{
   await expect(f.sdk.uploadBinaryVersion({file:f.file,scenarioId:scene,appType:'wwwroot',customPath:'ApplicationFunMan/Prototype',fieldName:'files'})).rejects.toMatchObject({fileResourceMutationMayHaveApplied:true})
  })
 })
+
+it.each(['scope','permission'])('checks the original %s after request interceptors before binary upload',async mode=>{
+ const f=fixture()
+ let current=true
+ f.http.interceptors.request.use({onRequest:async config=>{
+  if(mode==='scope')f.scope.headers['X-AppId']='OTHER'
+  else current=false
+  return config
+ }})
+ const assertReady=()=>{if(!current)throw Error('permission changed')}
+ await expect(f.sdk.uploadBinaryVersion({file:f.file,scenarioId:scene,appType:'xlsxtemp',customPath:'xlsxtemp',fieldName:'files',assertReady}))
+  .rejects.toMatchObject({name:'FileMutationNotDispatchedError'})
+ expect(f.http.requests).toHaveLength(0)
+})
+
+it('keeps a formal binary upload refusal distinct from a missing receipt',async()=>{
+ const f=fixture()
+ f.http.body={Code:403,Message:'upload denied'}
+ await expect(f.upload()).rejects.toMatchObject({code:403,message:'upload denied'})
+ expect(f.http.requests).toHaveLength(1)
+})
+
+it.each([408,503])('preserves pending binary uploads after %i',async Code=>{
+ const f=fixture()
+ f.http.body={Code,Message:'unavailable'}
+ await expect(f.upload()).rejects.toMatchObject({fileResourceMutationMayHaveApplied:true})
+ expect(f.http.requests).toHaveLength(1)
+})

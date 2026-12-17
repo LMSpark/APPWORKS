@@ -64,6 +64,8 @@
 
 ## 验收标准
 
+第 906 批（03-06-06，二进制上传与目录裁决）。[上传派发](../../src/platform-adapters/api/design/lowcode-design-file-upload.ts#L112)在异步请求拦截后核原执行域与[原次写入条件](../../src/platform-adapters/resources/semi-structured/file-data/file-data-resource.ts#L105)。[切应用或权限变化](../../src/platform-adapters/api/design/lowcode-binary-file-upload.test.ts#L81)时零发送。上传或删除[明确拒绝](../../tests/runtime/page/semi-structured/file-data-resource.test.ts#L337)后只重读目录现态，不得据后来出现或消失的同名文件认领成功。超时、服务异常、回执不完整或删除后回列被拒时保留原次。上传已有定位只核原字节，需求附件登记仍待正式合同。
+
 第 905 批（03-06-06，文档上传异常）。[JSON 正文](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L76)、[流程图](../../src/platform-adapters/resources/system/workflow/manage/flow-design/flow-design-document-resource.ts#L57)与[工作流布局](../../src/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource.ts#L46)共用[异常判定](../../src/platform-adapters/api/design/file-mutation-state.ts#L34)。本地校验未通过、已证实未派发可修正后再提交。上传后解析失败或带可能生效标记的回读拒绝保留原次，只核验原件。[新建明确被拒后](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L104)，即使同名同文也不得接纳后来出现的文件或代办目录登记。原服务无版本时仍须单验原对象归属。
 
 第 904 批（03-06-06，文件版本恢复）。[保存回读](../../packages/spark-data/src/query/file-resource-adapter.ts#L541)、未知后首次核验及显式补偿均保留首次确认的版本。页面接收中断后，[再次核验](../../packages/spark-data/src/query/file-resource-adapter.ts#L463)与[恢复保存](../../packages/spark-data/src/query/file-resource-adapter.ts#L577)同时比对内容和版本。[同文换版、版本缺失或空串](../../packages/spark-data/src/tests/query/file-resource-adapter.test.ts#L667)保持冲突，原版恢复后只补交结果。来源始终不给版本时仍仅有内容证据，关联登记及独立下载另验。

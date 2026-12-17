@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十批（04-01-03-02 合并复验，1 批）。** main 三端核同 267b783bf842d901621ced18622d07ef854861f4。[五项交接](plan-tree/04-01-03-02-page-runtime.md#验收标准)由[页面交付包](plan-tree/04-01-03-page-delivery.md#验收标准)接收。只更新验收记录，未改产品、测试、分母或实服。标书宿主独立查询、工单命令夹具和接口回执为分段证据。第 411 批仍待应用方提供两页版本、企业启用与服务方原次查验依据，未签收跨页和跨企业正式结果。
+
+三个包分别执行 pnpm --filter @spark-appworks/包名 run test:run --maxWorkers=2 --silent=true，spark-project-model 8 文件 411 项、spark-app 16 文件 118 项、spark-component 33 文件 343 项。根 pnpm exec vitest run 定向 18 文件 643 项，覆盖创作宿主、应用目录、预览、发布、原生装配、可选区域、渲染、脚本、确认、宿主结果、标签、接口回执。pnpm run verify:page-design 19 文件 860 项，verify:arch、verify:pages-config、verify:page-thin 同过。均退出 0，各组可能重叠。保留 page-thin 的 JSON 行序列化待审提示。按序接续[入口与实参核验](plan-tree/04-02-01-runtime-inputs.md#04-02-01-01)。
+
 **2026-12-18 第一千零二十九批（04-01-03-02-05 取消与退出，1 批）。** [页面退出](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-05) main 改前三端一致 4083e7b1055ea483af1efbcbf3fd8ab16202aec6。改前重载、销毁、替换失败和十二标签关闭四例失败。spark-project-model 按单次登记隔离旧通知，订阅成功才换来源，逐项隔离解除异常并告警。未变更业务写入或回执处理。首次计划树检查发现销毁方法行号偏移，按改前后源码逐行比对修正受影响引用。
 
 改前后 pnpm run typecheck、显式 ESLint、spark-project-model 的 typecheck 和 test:run（8 文件 411 项）通过。pnpm run verify:cross-layer 配对 page-runtime 113/113 和 page-runtime-tabs 17/17。pnpm exec vitest run 核原生会话、创作宿主、预览标签与发布代次 4 文件 131 项，接口页回执与重读 2 文件 29 项，定版均退出 0。未改分母，未操作实服。[两类页面](plan-tree/04-01-03-02-page-runtime.md#验收标准)五项本地结果合并核对后按序推进。工单正式联验沿用[第 411 批](plan-tree/04-01-03-page-delivery.md#04-01-03-03)前置，无新输入不重开。

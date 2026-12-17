@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1030 批（04-01-03，本地接收）。[五项交接记录](04-01-03-02-page-runtime.md#验收标准)覆盖版本、实例、行事件、返回和释放。尚未证明配置查询页与正式 Vue 分派页之间的往返。由[页面入口与交接](04-03-actions.md#04-03-02)核调用关联与输出消费，由[工单联验](03-05-04-work-order.md#业务样本的实施边界)核企业使用范围和实际办理。恢复第 411 批时，同一个原调用接收允许的引用和状态，重复结果不重复办理，原列表已关闭或切企时禁止刷新新列表。将提交结果、独立回读和接单人接收分别记录。
+
 2026-12-18 第 1024 批（04-01-03-01，本地跨层验证）。[原生页面会话](../../packages/spark-app/src/router/native-page-runtime-session.ts#L94)在宿主提供实例失败后撤销本次绑定并清除复用键。同页重试重新提供实例。切目标时宿主撤销失败，仍销毁旧实例和数据集，停止提供新实例。未保存编辑仍在切换前拦截。[包内失败与重试](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L56)核双重错误和释放，[应用目录](../../tests/app/views/app/app-list-dataview.test.ts#L323)核切域、失败与重开。正式部署及企业采用仍需独立证明。
 
 2026-12-16 第 695 批（04-01-03-01，本地跨层验证）。[会话复用](../../packages/spark-app/src/router/native-page-runtime-session.ts#L85)仅给无需动态解析来源的原生页保留复用键。即使页面、目标、场景和输入完全相同，[配置工具切原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L120)仍须释放原实例，原生页不可取得旧工具，后续同身份原生调用可复用。[标书编制宿主](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L568)核原数据集销毁，另用新数据集查询项目和个人草稿，重复打开不重复装配，两侧零保存。服务端发布、企业采用及真实办理仍按各自来源验收。

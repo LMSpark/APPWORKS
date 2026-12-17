@@ -40,6 +40,16 @@
 
 ## 验收标准
 
+2026-12-18 第 1030 批（04-01-03-02，五项本地合并复验）。同一源码版本下分段验证下列交接，正式工单贯通仍由[上级实际使用](04-01-03-page-delivery.md#04-01-03-03)核验。
+
+| 环节 | 验收观察 | 交给下一环节的限制 |
+| --- | --- | --- |
+| 来源 | [配置页](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L745)复用同一已发布页面时区分节点输入，临时版本在批读前拒绝。[切到 Vue 页](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L568)销毁原数据集，独立发出两次查询，两侧零保存。 | 后者使用标书编制宿主和测试数据，仅证明切换与重新查询。 |
+| 调用 | [静态原生页](../../packages/spark-app/src/tests/native-page-runtime-session.test.ts#L215)拒绝多余输入后仍零场景加载。[可选输入](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L441)不跟随同名替代视图。 | 可选区块不替换原绑定，缺项不扩大授权。 |
+| 事件 | [行事件](../../tests/ui/component/zero-code-events.test.ts#L538)按实际触发行核可读字段。[同键工单](../../tests/ui/component/host-command-result.test.ts#L90)仅原查询行交出键 42，异源行、变键及修改后的整行均零调用。 | 夹具键只能验证动作取值，不能单独作为跨企业引用。 |
+| 确认与返回 | [确认框](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)拒绝未知决定。[命令返回](../../tests/ui/component/host-command-result.test.ts#L156)原列表仍有效时刷新一次，替换、迟到、失败均不刷新替代视图。 | 测试注入宿主命令。跨页输出还须核正式接收方、来源调用、允许字段、重复通知与回读状态。 |
+| 退出 | [关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L636)隔离监听异常。[已发后退出](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L358)保留原次未知状态。 | 退出只终止旧界面消费，不补发、不宣布回滚。 |
+
 2026-12-18 第 1029 批（04-01-03-02-05，本地跨层验证）。[外部草稿](../../packages/spark-project-model/src/page/runtime-page.ts#L240)替换失败仍由原来源拦截未保存退出。重载和销毁先注销登记，再逐个解除监听。即使解除时抛错，[同键重挂](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L198)也不接收旧通知，[关闭标签](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L636)仍释放本次数据集。外部来源自身可能仍保留失效回调。[已发后释放视图](../../tests/runtime/page/api-provider/api-pages.providers-and-receipts.test.ts#L358)保留原次未知结果，[重新读取](../../tests/runtime/page/api-provider/api-scenarios.test.ts#L131)不重发。工单正式回执和接续人回读仍待实服验证。
 
 2026-12-18 第 1028 批（04-01-03-02-04，本地跨层验证）。[确认服务](../../packages/spark-component/src/page/services/buildPageService.ts#L39)只接收布尔决定或明确的 confirm、cancel、close 字符串及相应 action 对象。取消与关闭沿用取消分支。空值、数字、未知对象及非约定状态均报错，阻断确认、取消和成功续接。[动作反例](../../packages/spark-component/src/tests/runtime/action-confirmation.test.ts#L11)核错误提示与两个分支，[页面按钮](../../tests/runtime/page/page-dialog-navigation.test.ts#L84)核未知结果零跳转。原目标与权限仍由各执行器复核。

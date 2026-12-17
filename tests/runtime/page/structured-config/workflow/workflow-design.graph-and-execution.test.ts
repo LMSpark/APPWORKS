@@ -158,6 +158,11 @@ describe('workflow formal design page',()=>{
   expect(f.text()).toContain('请先保存新连线')
   await f.click('取消连线修改');expect(state.dirty[0]?.isDirty).toBe(false)
   graph.props('onConnect')?.({source:'START',target:'A'});await flushPromises()
+  state.http.records['Base_WorkflowConnectors']=[{rowid:'OTHER',workflow_id:'W1',sourceID:'START',targetID:'A'}]
+  await f.click('保存连线')
+  expect(f.text()).toContain('相同端点连线重复')
+  expect(state.http.saves).toEqual([]);expect(state.dirty[0]?.isDirty).toBe(true)
+  state.http.records['Base_WorkflowConnectors']=[]
   await f.click('保存连线')
   expect(state.http.saves.map(save=>save.table)).toEqual(['Base_WorkflowConnectors'])
   expect(state.http.records['Base_WorkflowConnectors']).toEqual([expect.objectContaining({workflow_id:'W1',sourceID:'START',targetID:'A',params:'[]'})])

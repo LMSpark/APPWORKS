@@ -5,6 +5,9 @@
  */
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {WorkflowDefinitionReferenceReader} from './definition-reference-reader'
+import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
+import {workflowFieldChanges} from './fields/query-field-context'
 import {isRecord} from '@spark-appworks/spark-utils'
 function read(view:DataView,row:DataRow,field:string):unknown{
  if(view.fieldAccess(row,field).read!=='visible')throw Error(`连线定义字段不可读: ${field}`)
@@ -22,7 +25,20 @@ function scope(ds:DataSet,workflowId:string){
 function validate(parameters:Readonly<{ds:DataSet;workflowId:string;edge:Readonly<{source:string|number;target:string|number}>;existingId?:string|undefined}>){
  const {ds,workflowId,edge,existingId}=parameters
 
- const {nodes,edges}=scope(ds,workflowId),byId=new Map<string|number,DataRow>()
+ const views=scope(ds,workflowId)
+ validateGraph({...views,workflowId,edge,existingId})
+ return views
+}
+
+type ConnectorGraph=Readonly<{
+ nodes:DataView
+ edges:DataView
+ workflowId:string
+ edge:Readonly<{source:string|number;target:string|number}>
+ existingId?:string|undefined
+}>
+function validateGraph({nodes,edges,workflowId,edge,existingId}:ConnectorGraph):void{
+ const byId=new Map<string|number,DataRow>()
  for(const row of nodes.rows){
   const id=nodes.getPkKey(row)
   if(id===undefined||read(nodes,row,'rowid')!==id||byId.has(id)||read(nodes,row,'workflow_id')!==workflowId)throw Error('节点身份或归属不唯一')
@@ -50,7 +66,41 @@ function validate(parameters:Readonly<{ds:DataSet;workflowId:string;edge:Readonl
   seen.add(id);return [...links.get(id)??[]].some(reaches)
  }
  if(reaches(edge.target))throw Error('连线将形成环')
- return {nodes,edges}
+}
+
+/** 保存前重查正式图。只比较本次要写的字段，其他连线变化按实际端点与可达性判定。 */
+type ConnectorCheck=ConnectorGraph & Readonly<{ds:DataSet;edgeId:string;row:DataRow}>
+async function checkConnector(input:ConnectorCheck){
+ const {ds,nodes,edges,edge,edgeId,row,workflowId}=input
+ const creating=edges.dirtyTracking.isPendingCreate(edgeId)
+ const fields=creating?[]:Object.keys(workflowFieldChanges(edges,row,edgeId))
+ const assertNodes=nodes.captureReadResult(),assertEdges=edges.captureReadResult()
+ const signature=definitionTargetDraftSignature(edges,[edgeId])
+ const assertCurrent=()=>{
+  assertNodes();assertEdges()
+  const current=scope(ds,workflowId)
+  if(current.nodes!==nodes||current.edges!==edges||signature!==definitionTargetDraftSignature(edges,[edgeId]))throw Error('连线草稿已变化，请重新确认')
+  if(!edges.rows.includes(row))throw Error('原连线已变化')
+ }
+ const reader=new WorkflowDefinitionReferenceReader({dataSet:ds,workflowId,assertCurrent})
+ try{
+  const latestNodes=await reader.query(nodes.tableName,['rowid','workflow_id','position_type'])
+  const latestEdges=await reader.query(edges.tableName,[...new Set(['rowid','workflow_id','sourceID','targetID',...fields])])
+  const latest=latestEdges.rows.find(item=>latestEdges.getPkKey(item)===edgeId)
+  if(creating){
+   if(latest)throw Error('新增连线身份已被占用')
+   if(latestEdges.addActionState()!=='enabled')throw Error('当前查询不允许新增连线')
+  }else{
+   if(!latest||read(latestEdges,latest,'sourceID')!==edge.source||read(latestEdges,latest,'targetID')!==edge.target)throw Error('正式连线端点已变化')
+   if(latestEdges.editActionState(latest)!=='enabled')throw Error('当前查询不允许修改连线')
+   for(const field of fields){
+    if(latestEdges.fieldAccess(latest,field).write!=='allowed')throw Error('连线字段写权限已变化')
+    if(read(latestEdges,latest,field)!==read(edges,row,field))throw Error('正式连线字段已变化')
+   }
+  }
+  validateGraph({nodes:latestNodes,edges:latestEdges,workflowId,edge,existingId:edgeId})
+  return assertCurrent
+ }finally{reader.dispose()}
 }
 /** 只编排当前正式连接器视图；新增先形成可取消草稿，保存由显式命令触发。 */
 export class WorkflowConnectors{
@@ -65,7 +115,7 @@ export class WorkflowConnectors{
   scope(ds,workflowId);edges.setCurrentRow(row);return id
  }
  static async save(ds:DataSet,workflowId:string,edgeId:string):ReturnType<DataSet['saveChanges']>{
-  const {edges}=scope(ds,workflowId)
+  const {edges,nodes}=scope(ds,workflowId)
   if(edges.hasUnconfirmedSave){await settleWorkflowSave(edges,edgeId);return {success:true}}
   const row=edges.rows.find(candidate=>edges.getPkKey(candidate)===edgeId)
   if(!row)throw Error('当前连线不存在')
@@ -74,6 +124,9 @@ export class WorkflowConnectors{
   if(typeof source!=='string'&&typeof source!=='number'||typeof target!=='string'&&typeof target!=='number')throw Error('连线端点无效')
   if(edges.dirtyTracking.isPendingCreate(edgeId))validate({ds,workflowId,edge:{source,target},existingId:edgeId})
   if(!edges.hasEditingChanges(edgeId)&&!edges.dirtyTracking.hasPendingChanges(edgeId))throw Error('本次未提交连线变更')
+  const assertCurrent=await checkConnector({ds,nodes,edges,workflowId,edgeId,row,edge:{source,target}})
+  assertCurrent()
+  if(edges.dirtyTracking.isPendingCreate(edgeId))validateGraph({nodes,edges,workflowId,edge:{source,target},existingId:edgeId})
   const result=await settleWorkflowSave(edges,edgeId)
   if(typeof result==='string')throw Error('连线没有本次保存回执')
   return {success:true,data:result}

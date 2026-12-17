@@ -5,6 +5,7 @@ import {DataViewFilter,DataViewFilterCodec} from '@spark-appworks/spark-data'
 import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createWorkflowLayoutExecutor} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
+import {WorkflowConnectors} from '@/platform-adapters/resources/structured-config/workflow-definition/connectors'
 import {WorkflowConnectorCondition} from '@/platform-adapters/resources/structured-config/workflow-definition/connector-condition'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText,workflowDesignCommandBindings} from '../workflow-native-design.fixture'
@@ -174,5 +175,46 @@ describe('workflow connector condition',()=>{
   view.updateEditingValue(id,'filter',filter);view.updateEditingValue(id,field,'foreign-target')
   await expect(WorkflowConnectorCondition.save(f.ds,'W1','E1')).rejects.toThrow()
   expect(f.http.saves).toEqual([])
+ })
+})
+
+describe('workflow connector save',()=>{
+ it.each(['removed','cycle','duplicate','denied','changed-position','draft','collision'])('rechecks the connector graph before creating an edge (%s)',async mode=>{
+  const {ds,http}=await fixture(),nodes=ds.getView('Base_WorkflowNodeDefinition')!,edges=ds.getView('Base_WorkflowConnectors')!
+  http.records[nodes.tableName]=['A','B','C'].map(rowid=>({rowid,workflow_id:'W1',position_type:1,node_type:'query'}))
+  http.records[edges.tableName]=[]
+  await Promise.all([nodes.refresh(),edges.refresh()])
+  const id=await WorkflowConnectors.add(ds,'W1',{source:'A',target:'B'})
+  const remote=(rowid:string,sourceID:string,targetID:string)=>({rowid,workflow_id:'W1',sourceID,targetID})
+  if(mode==='removed')http.records[nodes.tableName]!.splice(1,1)
+  if(mode==='cycle')http.records[edges.tableName]=[remote('BC','B','C'),remote('CA','C','A')]
+  if(mode==='duplicate')http.records[edges.tableName]=[remote('AB','A','B')]
+  if(mode==='collision')http.records[edges.tableName]=[remote(id,'B','C')]
+  if(mode==='denied')http.denyAdd.add(edges.tableName)
+  if(mode==='changed-position')http.records[nodes.tableName]![1]!['position_type']=0
+  if(mode==='draft')http.beforeDefinitionRead=async table=>{if(table===nodes.tableName)edges.updateEditingValue(id,'name','后续编辑')}
+  await expect(WorkflowConnectors.save(ds,'W1',id)).rejects.toThrow()
+  expect(http.saves).toEqual([])
+  expect(edges.dirtyTracking.isPendingCreate(id)).toBe(true)
+  if(mode==='draft')expect(edges.getEditingRow(id)?.['name']).toBe('后续编辑')
+ })
+ it.each(['retarget','denied','changed','normal'])('checks original persisted connector before editing (%s)',async mode=>{
+  const {ds,http}=await fixture(),nodes=ds.getView('Base_WorkflowNodeDefinition')!,edges=ds.getView('Base_WorkflowConnectors')!
+  http.records[nodes.tableName]=['A','B','C'].map(rowid=>({rowid,workflow_id:'W1',position_type:1,node_type:'query'}))
+  http.records[edges.tableName]=[{rowid:'AB',workflow_id:'W1',sourceID:'A',targetID:'B',name:'原名'}]
+  await Promise.all([nodes.refresh(),edges.refresh()])
+  edges.updateEditingValue('AB','name','修改')
+  if(mode==='retarget')http.records[edges.tableName]![0]!['targetID']='C'
+  if(mode==='denied')http.readonlyFields[edges.tableName]=['name']
+  if(mode==='changed')http.records[edges.tableName]![0]!['name']='他人修改'
+  const saving=WorkflowConnectors.save(ds,'W1','AB')
+  if(mode==='normal'){
+   expect((await saving).success).toBe(true);await edges.refresh()
+   expect(edges.rows[0]).toMatchObject({rowid:'AB',name:'修改',sourceID:'A',targetID:'B'})
+   expect(http.saves).toHaveLength(1)
+  }else{
+   await expect(saving).rejects.toThrow()
+   expect(http.saves).toEqual([]);expect(edges.getEditingRow('AB')?.['name']).toBe('修改')
+  }
  })
 })

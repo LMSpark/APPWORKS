@@ -134,3 +134,24 @@ it.each([null,undefined])('does not capture the current row for an explicitly em
     expect(router.push).not.toHaveBeenCalled()
   }finally{ds.destroy()}
 })
+
+it.each(['original','draft','other','read','stable'])('binds confirmation to the target field value and draft (%s)', async mode => {
+  const {captureMutationTarget} = await import('../../page/actions/action-data')
+  const ds = SparkData.createDataSet({dataSetName:'Tickets',tables:{Ticket:{tableName:'Ticket',
+    columns:[{name:'id',type:'number',isPrimaryKey:true},{name:'name',type:'string'},{name:'other',type:'string'}],
+    views:{default:{rows:[{id:0,name:'original',other:'x'}]}}}}})
+  try {
+    const view = ds.getView('Ticket','default')!, row = view.rows[0]!
+    view.setCurrentRow(row)
+    let visible = true
+    const access = view.fieldAccess.bind(view)
+    vi.spyOn(view,'fieldAccess').mockImplementation((record,field) => ({...access(record,field),
+      read:visible ? 'visible' as const : 'masked' as const}))
+    const current = captureMutationTarget({action:'patch',target:'current',patch:{name:'new'}},view,undefined)
+    if (mode === 'original') row['name'] = 'changed'
+    if (mode === 'draft') view.updateEditingValue(0,'name','changed')
+    if (mode === 'other') view.updateEditingValue(0,'other','changed')
+    if (mode === 'read') visible = false
+    expect(current(view)).toBe(mode === 'stable' || mode === 'other')
+  } finally {ds.destroy()}
+})

@@ -422,6 +422,7 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAct
   const assignment = desc.action === 'patch' && prompt === undefined ? snapshotPatch(desc) : undefined
   const original = resolveActionTargetRows(view, target, scope).rows.map(row => ({
     row, id: resolveRowId(row, primary), key: view.getPkKey(row), values: fields.map(field => row[field]),
+    unchanged: capturePatchFields(view, row, prompt === undefined ? Object.keys(assignment ?? {}) : [prompt]),
   }))
   return (current: DataView | null, index?: number, removed = 0): boolean => {
     if (view !== current || view.destroyed || view.primaryKey !== primary || desc.target !== target
@@ -442,7 +443,7 @@ export function captureMutationTarget(desc: PatchAction | DeleteAction | MoveAct
       const item = original[i]
       return item?.key !== undefined && item.id !== null && rows[i - removed] === item.row
         && view.getPkKey(item.row) === item.key && item.row[primary] === item.id
-        && fields.every((field, j) => item.row[field] === item.values[j])
+        && fields.every((field, j) => item.row[field] === item.values[j]) && item.unchanged()
     }
     if (index !== undefined) return matches(index)
     if (target === 'scope') {
@@ -491,7 +492,6 @@ export async function executePatch(
     check()
   }
 
-
   // prompt 模式：弹窗输入字段值
   if (desc.prompt) {
     if (desc.target === 'selected') {
@@ -507,7 +507,7 @@ export async function executePatch(
       notifier.notifyError(`当前行缺少主键字段: ${idField}`)
       return false
     }
-    const currentVal = view.fieldAccess(row, desc.prompt.field).read === 'visible' ? row[desc.prompt.field] : undefined
+    const currentVal = view.fieldAccess(row, desc.prompt.field).read === 'visible' ? view.getEditingRow(id)?.[desc.prompt.field] : undefined
     const defaultVal = typeof currentVal === 'string'
       ? currentVal
       : (typeof currentVal === 'number' ? String(currentVal) : '')
@@ -992,4 +992,24 @@ export function captureSaveAction(desc: SaveDataSetAction, ctx: ActionExecutionC
   const matches = original.captureSaveTarget(saveOptions(desc))
   return (owner: DataSetContract, options: DataSetSaveChangesOptions) => owner === original && desc.scenarioId === scenarioId
     && desc.requestIdStrategy === requestIdStrategy && matches(options)
+}
+
+/** 仅核对本次写入字段。不可读的原值不进入快照，其他字段的本地编辑不阻断当前动作。 */
+function capturePatchFields(view: DataView, row: DataRow, fields: string[]) {
+  if (!fields.length) return () => true
+  const key = view.getPkKey(row)
+  if (key === undefined) return () => false
+  const snapshot = () => {
+    const draft = view.getEditingPatch(key)
+    return fields.map(field => {
+      const read = view.fieldAccess(row, field).read
+      return {
+        read,
+        ...(read === 'visible' && Object.hasOwn(row, field) ? {value: toRaw(row[field])} : {}),
+        ...(draft && Object.hasOwn(draft, field) ? {draft: toRaw(draft[field])} : {}),
+      }
+    })
+  }
+  const original = deepClone(snapshot())
+  return () => sameFormValue(original, snapshot())
 }

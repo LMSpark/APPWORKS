@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零三十八批（04-03-01 事件与动作配置，1 批）。** [原次字段复核](plan-tree/04-03-actions.md#验收标准) main 改前 c7d5601c0471529b1aae59e2fdb57e352ac95d68。改前包内 3 项、工单动作 5 项失败。原行和主键不变时，旧确认仍能覆盖更新后的字段，输入框亦未读取已有草稿。spark-component 在原行上捕获待写字段，按原键取本地草稿。字段变更停止派发，未改变其他行、字段的草稿和原有授权判断。
+
+改前后根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 352 项）、verify:cross-layer 的 action-confirmation 45/45 和 zero-code-events 201/201、权限与来源及按钮回调 71/71、dataview-crud-bridge 243/243 均退出 0。未调整分母，未操作实服。服务并发写入约束和正式回执仍须服务方提供可验合同及样本。接续[页面入口与交接](plan-tree/04-03-actions.md#04-03-02)。
+
 **2026-12-18 第一千零三十七批（04-02-03 数据查询与展示，1 批）。** [标准树读取状态](plan-tree/04-02-bindings.md#验收标准) main 改前 028b6631e1bee4b9e094f4d4bffcaf56c53b7b55。包内一例复现失败后仍展示旧节点，挂载两例复现空页误报和额外数据覆盖。spark-component 树投影与空提示统一消费本次查询状态，原生选项不能传入替代数据。保留原行与正常查询后的树交互。
 
 首轮根类型检查及关联测试在组件未取出 emptyState 时启动，类型检查失败，关联 27 项失败。补齐后复验。改前及定版根 typecheck、定版 ESLint、spark-component 的 typecheck 和 test:run（33 文件 347 项）、verify:cross-layer 的 view-runtime-state 15/15 和 data-view-errors 15/15、tree-identity、renderer-toolbar 与 standard-component-consumers 合计 64/64 均退出 0。未更改分母或操作实服。正式拒读与重查仍待服务方提供双企业样本。接续[事件与动作配置](plan-tree/04-03-actions.md#04-03-01)。

@@ -1494,3 +1494,38 @@ it.each(['stable','replace','key','denied','outer','append'])('rechecks loaded c
     if (change !== 'stable') expect(service.showMessage).not.toHaveBeenCalledWith('done',expect.anything())
   } finally {data.destroy()}
 })
+
+it.each(['original','draft','outer','batch','stable'])('checks the ticket field again before dispatch (%s)',async mode=>{
+  const ds = createInlineDataSet('Ticket',[{id:0,name:'A'},{id:1,name:'B'}])
+  try {
+    const view = ds.getView('Ticket','default')!, row = view.rows[0]!
+    view.setCurrentRow(view.rows[1]!)
+    view.setSelectedRows([...view.rows])
+    const access = view.fieldAccess.bind(view)
+    vi.spyOn(view,'fieldAccess').mockImplementation((record,field)=>({...access(record,field),
+      read:'visible' as const,write:'allowed' as const}))
+    vi.spyOn(view,'editActionState').mockReturnValue('enabled')
+    if(mode==='stable')view.updateEditingValue(0,'name','draft A')
+    const edit = vi.spyOn(view,'editRowById').mockImplementation(async()=>{
+      if(mode==='batch')view.updateEditingValue(1,'name','draft B')
+      return true
+    })
+    const service = createPageService({
+      showPrompt:vi.fn(async()=>{
+        if(mode==='original')row['name']='changed'
+        if(mode==='draft')view.updateEditingValue(0,'name','changed')
+        return 'new'
+      }),
+      showConfirm:async()=>{view.updateEditingValue(0,'name','changed');return true},
+    })
+    const ctx = createActionContext({getPageService:()=>service,getDataSource:()=>view})
+    const patch = {action:'patch' as const,target:'scope' as const,prompt:{field:'name'}}
+    await executeActionDescriptor(mode==='batch'?{action:'patch',target:'selected',patch:{name:'new'}}
+      :mode==='outer'?{action:'confirm',message:'确认',onConfirm:patch}:patch,ctx,{scope:{row}})
+    if(mode==='outer')expect(service.showPrompt).not.toHaveBeenCalled()
+    if(mode==='stable')expect(service.showPrompt).toHaveBeenCalledWith(expect.anything(),expect.anything(),{defaultValue:'draft A'})
+    expect(edit).toHaveBeenCalledTimes(mode==='stable'||mode==='batch'?1:0)
+    if(edit.mock.calls.length)expect(edit).toHaveBeenCalledWith(0,{name:'new'},expect.any(Function))
+    if(mode==='batch')expect(view.getEditingRow(1)?.['name']).toBe('draft B')
+  } finally {ds.destroy()}
+})

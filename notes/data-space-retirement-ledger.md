@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十三批（04-01-02 预览与发布，1 批）。** [预览交付](plan-tree/04-01-design.md#04-01-02) main 改前与三端一致 64da21e91f211f4f324f925d0c966388138ec61a。原装配只在首次读取时核正文和回执。主场景等待期间脚本原文变化、视图替换或出现待核回执，改前 3 项均继续读附加场景。复用工作台原文件状态核对，停止过期装配与已打开预览的旧查询。未新增保存、查询或发布通道。修后首轮 353/354，视图替换夹具递归，改为捕获原实现。一次 Vitest 参数顺序错误未收集，改用显式布尔值。
+
+改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:page-design（19 文件 860 项）通过。末次补充已开实例重开用例后 pnpm exec vitest run 覆盖 dev-preview-tab-loop、use-dev-state-page-data-history 的 scene-history-and-preview 与 publication、page-runtime-publication-generation，4 文件 407 项通过。旧 PDF 限制查询零请求，重开核新稿、原实例释放及一次查询。未改包和分母，未验真实服务和企业采用。待发布方提供正式版本与适用企业后独立重开核内容和业务动作。接续 [04-01-03-01 页面装载合同](plan-tree/04-01-03-page-delivery.md#04-01-03-01)。
+
 **2026-12-18 第一千零二十二批（04-01-01 页面设计与形式选择，1 批）。** [页面来源](plan-tree/04-01-design.md#04-01-01) main 改前与三端一致 772543a1c2512248439ecddfa66242564cd79a07。原登记按原文去重，作用域索引按小写查找，两个作用域能为同一路由生成两份来源。宿主登记和构建共用静态路径约束及同键冲突检查，未改现有路径、个人授权或配置页合同。10 项反例改前均失败，修后定向 5 文件 249 项通过。首次 ESLint 拒绝字符串拼接，改为带登记位置的模板提示。
 
 定版 pnpm exec vitest run 覆盖 vue-page-registry、vite-plugin-vue-page-build、dynamic-router-platform-pages、lowcode-runtime-navigation、blueprint-node-verify、component-consumers、page-runtime-publication-generation，7 文件 312 项全过。改前后 pnpm run typecheck、定版显式 ESLint、pnpm run verify:pages-config、pnpm run build 均退出 0，保留混合导入提示。独立复算 62 条路径、作用域、源码与输出对应关系及 427 份文件摘要，buildSha256 为 8e0eccb8bc5b74496086683ce44a0471425914aab1562f4bb63962dc8b646ed6。未改包或验收分母。未验部署、实服和企业浏览器，待部署方给出实际构建版本后双企分别核页面来源及装载。接续 [04-01-02 预览与发布](plan-tree/04-01-design.md#04-01-02)。

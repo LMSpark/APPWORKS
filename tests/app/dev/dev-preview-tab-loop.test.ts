@@ -79,6 +79,11 @@ async function createPreviewState(call?: FormalPreviewCall,staticTarget='cfg:cas
     if(pageId!==row['pageId'])throw new Error('wrong file identity')
     return dataSet.getView('Files',fileName)!
   })
+  vi.spyOn(state,'pageToolFileDataViewState').mockImplementation((pageId,fileName)=>{
+    const view=dataSet.getView('Files',fileName)!,row=view.currentRow,id=row&&view.getPkKey(row)
+    if(!row||id===null||id===undefined||row['pageId']!==pageId||row['fileName']!==fileName)throw Error('wrong preview file')
+    return {view,row,id,dirty:view.hasEditingChanges(id),unconfirmed:view.hasUnconfirmedSave}
+  })
   return {state,projectRevision:state.projectRevision,getActivePage,rows}
 }
 
@@ -578,19 +583,21 @@ describe('DevPreviewTab live refresh', () => {
     },
   )
 
-  it('blocks the old projection after external preview configuration changes and allows explicit reopen',async()=>{
+  it.each(['notification', 'changed script'] as const)('blocks the old projection and allows explicit reopen after %s',async change=>{
     const fixture=await mountFormalPreview()
     try {
       const runtime=fixture.runtime()
       const limits=runtime.resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
       if(!limits)throw new Error('Missing actual projection')
-      fixture.state.notifyExternalDataViewChanged()
+      if (change === 'notification') fixture.state.notifyExternalDataViewChanged()
+      else fixture.state.pageToolFileDataViewState('cascade-demo', 'script.js').row['text'] = '// revised'
       const old=await limits.requestRefresh({defer:false})
       expect(old.refreshStatus).toBe('failed')
-      expect(old.message).toContain('PAGE_PREVIEW_STALE')
+      expect(old.message).toContain(change === 'notification' ? 'PAGE_PREVIEW_STALE' : 'PAGE_PREVIEW_FILE_STALE')
       expect(fixture.net).not.toHaveBeenCalled()
       await fixture.reopen()
       expect(runtime.destroyed).toBe(true)
+      if (change === 'changed script') expect(fixture.runtime().source.sourceRevision).toContain('// revised')
       const fresh=fixture.runtime().resolveView(`${previewCall.additional}@PdfInspectionLimits@default`)
       if(!fresh)throw new Error('Missing successor projection')
       expect((await fresh.requestRefresh({defer:false})).refreshStatus).toBe('read')
@@ -688,6 +695,35 @@ describe('DevPreviewTab live refresh', () => {
         expect(wrapper.html()).toContain('PAGE_PREVIEW_FILE_ACCESS')
       }
     } finally {wrapper.unmount()}
+  })
+
+  it.each(['正文变化', '原视图被替换', '回执待核验'] as const)('读取主场景期间脚本%s，不用旧稿打开预览', async change => {
+    const {state, rows} = await createPreviewState(previewCall)
+    const file = await state.loadPageToolFileDataView({pageId: 'cascade-demo', fileName: 'script.js'})
+    const source = makePreviewDefinitions(previewCall.main)
+    const original = vi.mocked(state.pageToolFileDataViewState).getMockImplementation()!
+    const read = vi.spyOn(state.editor, 'loadScenarioDefinitions').mockImplementation(async () => {
+      if (change === '正文变化') rows.get('script.js')!['text'] = '// revised'
+      if (change === '回执待核验') vi.spyOn(file, 'hasUnconfirmedSave', 'get').mockReturnValue(true)
+      if (change === '原视图被替换') {
+        vi.mocked(state.pageToolFileDataViewState).mockImplementation((pageId, name) => {
+          const current = original(pageId, name)
+          return name === 'script.js' ? {...current, view: original(pageId, 'style.css').view} : current
+        })
+      }
+      return source.definitions
+    })
+    const wrapper = mount(DevPreviewTab, {
+      props: {state, refreshToken: 0},
+      global: {stubs: {DisplayAlert: true, ElButton: ButtonStub, ElEmpty: true, ElIcon: true, ElSwitch: SwitchStub,
+        Loading: true, DisplayIcon: true, SparkPageRenderer: RendererStub}},
+    })
+    try {
+      await flushPromises()
+      expect(read).toHaveBeenCalledExactlyOnceWith({scenarioId: previewCall.main})
+      expect(wrapper.findComponent(RendererStub).exists()).toBe(false)
+      expect(wrapper.html()).toContain(change === '回执待核验' ? 'PAGE_PREVIEW_FILE_UNKNOWN' : 'PAGE_PREVIEW_FILE_STALE')
+    } finally {wrapper.unmount(); source.dispose()}
   })
 
   it('读取主场景定义期间脚本失去读取许可，停止附加场景和页面装配', async () => {

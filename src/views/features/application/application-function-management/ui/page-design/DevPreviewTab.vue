@@ -317,19 +317,29 @@ async function refresh():Promise<void> {
     for(let index=0;index<props.state.pageFileNames.length;index++){
       const fileName=props.state.pageFileNames[index]!
       const view = fileViews[index]!, row = view.currentRow
-      const assertReadable = () => {
+      const readText = () => {
         if (view.destroyed || view.loadingError || !row || view.currentRow !== row
           || ['pageId', 'fileName', 'text'].some(field => view.fieldAccess(row, field).read !== 'visible')) {
           throw Error(`PAGE_PREVIEW_FILE_ACCESS: ${fileName} 的原文件已失效或不可读`)
         }
+        const file = props.state.pageToolFileDataViewState(pageId, fileName)
+        if (file.view !== view || file.row !== row) throw Error(`PAGE_PREVIEW_FILE_STALE: ${fileName} 的原文件视图已更换`)
+        if (file.unconfirmed) throw Error(`PAGE_PREVIEW_FILE_UNKNOWN: ${fileName} 的保存回执仍待核验`)
+        const edited = view.getEditingRow(file.id) ?? row
+        if (edited['pageId'] !== pageId || edited['fileName'] !== fileName || typeof edited['text'] !== 'string') {
+          throw Error(`PAGE_PREVIEW_FILE: ${fileName} 的 DataView 行身份或文本无效`)
+        }
+        return {id: file.id, text: edited['text']}
       }
-      assertReadable()
-      fileChecks.push(assertReadable)
-      const id = row && view.getPkKey(row)
-      const edited = id === null || id === undefined ? row : view.getEditingRow(id) ?? row
-      if(!edited||edited['pageId']!==pageId||edited['fileName']!==fileName||typeof edited['text']!=='string')throw new Error(`PAGE_PREVIEW_FILE: ${fileName} 的 DataView 行身份或文本无效`)
-      if(view.hasUnconfirmedSave)throw new Error(`PAGE_PREVIEW_FILE_UNKNOWN: ${fileName} 的保存回执仍待核验`)
-      tool.hydrateFileText(fileName,edited['text'])
+      // 场景异步装配和后续查询都要复核原文件，不能把较新的草稿拼入旧预览。
+      const original = readText()
+      fileChecks.push(() => {
+        const latest = readText()
+        if (latest.id !== original.id || latest.text !== original.text) {
+          throw Error(`PAGE_PREVIEW_FILE_STALE: ${fileName} 已变化，请刷新预览`)
+        }
+      })
+      tool.hydrateFileText(fileName, original.text)
     }
     tool.markLoaded()
     const call = resolvePageToolCall(tool, navigationTarget, {mainScenarioId})

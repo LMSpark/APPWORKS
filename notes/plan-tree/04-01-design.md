@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1023 批（04-01-02，本地验证）。[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L319)在场景装配和后续查询前复核工具三文件原视图、行键、可读工作稿及待核回执。[装配中变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L700)时停止附加场景，保留原编辑。[已打开后脚本变化](../../tests/app/dev/dev-preview-tab-loop.test.ts#L586)即使尚未收到通知，旧查询也不派发。重开后新版本包含修改，按新实例读取一次。临时版本仅用于预览。
+
 2026-12-18 第 1022 批（04-01-01，本地验证）。[登记解析](../../src/registries/vue-pages-config.ts#L87)从 [Schema](../../config/schemas/vue-pages.schema.json#L24) 读取静态路径规则。作用域索引忽略大小写，同键的不同来源或隐藏页在登记时拒绝。保留原路径大小写和同源多入口，查询参数与片段随调用传入。[登记反例](../../tests/app/config/vue-page-registry.test.ts#L76)和[构建反例](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L28)共同核入口唯一性。配置页另验发布证明。部署方需提供目标版本，企业调用方独立重开核实际装载。
 
 2026-12-16 第 694 批（04-01-02，预览隔离）。场景仍在装配时外部配置变化，[预览宿主](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L403)立即释放尚未挂载的旧实例，已显示的试填和待核结果仍按原实例处理。[延迟场景响应](../../tests/app/dev/dev-preview-tab-loop.test.ts#L454)在旧请求未返回时核销毁标记，自动装载后再返回旧结果，新实例保持可用，业务请求为零。预览释放不表示远程请求被撤销，也不能证明正式发布生效。

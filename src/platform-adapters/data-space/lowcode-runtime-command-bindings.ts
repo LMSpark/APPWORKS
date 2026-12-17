@@ -52,6 +52,7 @@ type CommandBindings = NonNullable<LowcodeDataSpaceAssemblerInput['commandBindin
 /** 每次为当前配置建立独立注册表，重复的正式资源声明拒绝装配。 */
 export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput) {
  const cache = createCacheScenarioBindings(input)
+ const excel = input.allowExcelCommands ? createExcelCatalogBindings(input) : undefined
  const groups = [
   cache.commandBindings,
   createAgentWorkflowCreationBindings(input).commandBindings,
@@ -59,7 +60,7 @@ export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput)
   createAgentWorkflowDeletionBindings(input).commandBindings,
   createApprovalCommandBindings(input).commandBindings,
   createWorkflowScenarioBindings(input).commandBindings,
-  input.allowExcelCommands ? createExcelCatalogBindings(input).commandBindings : undefined,
+  excel?.commandBindings,
   createEnterpriseRegistrationBindings(input).commandBindings,
   createApiInterfaceBindings(input).commandBindings,
   createPdfInspectionUploadBindings(input),
@@ -72,5 +73,5 @@ export function createRuntimeCommandBindings(input: RuntimeCommandBindingsInput)
    bindings.set(resourceId, factory)
   }
  }
- return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters}
+ return {commandBindings: Object.fromEntries(bindings), modelAdapters: cache.modelAdapters, projectionBindings: excel?.projectionBindings}
 }

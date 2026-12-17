@@ -223,7 +223,7 @@ export async function assembleLowcodeRuntimeScenario(input: AssembleLowcodeRunti
   commandBindings: commands.commandBindings,
   ...(input.getPage?{getPage:input.getPage}:{}),
   ...definitions,
-  projectionBindings: {...definitions.projectionBindings, ...approvalOptions.projectionBindings,
+  projectionBindings: {...definitions.projectionBindings, ...approvalOptions.projectionBindings, ...commands.projectionBindings,
    ...createPdfInspectionProjectionBindings({config,http:lowcodeHttp,readScope,assertCurrent})}})
  try {
   assertCurrent()

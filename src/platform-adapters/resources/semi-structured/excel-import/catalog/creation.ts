@@ -10,7 +10,7 @@ import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
 import type {LowcodeDataSpaceAssemblerInput} from '../../../../data-space/assembler'
 
 import {settleSemiStructuredSave} from '../../save-receipt'
-import {bindExcelTemplate} from './template'
+import {bindExcelTemplate,bindTemplateVerification} from './template'
 
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
 const fields=['solutionName','description','dataSetId','templatePath'] as const
@@ -65,12 +65,12 @@ async function saveView(state:State,view:DataView,id:string){
  return receipt
 }
 /** 首次场景装配绑定本地声明命令，不从历史空coding授予领码资格。 */
-export function createExcelCatalogBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'>{
+export function createExcelCatalogBindings(input:Input):Pick<LowcodeDataSpaceAssemblerInput,'commandBindings'|'projectionBindings'>{
  if(input.config.scenarioId!==scene)return{}
  input.assertCurrent()
  const tables=input.config.toJSON()['tables'],table=isRecord(tables)?tables[commandTable]:undefined,definition=isRecord(tables)?tables[model]:undefined,binding=isRecord(definition)?definition['modelBinding']:undefined
  if(!isRecord(table)||table['resourceType']!=='command'||table['resourceId']!==BusinessCodeAssignmentResource.resourceId||!isRecord(binding)||binding['modelId']!==`${scene}p000`||binding['modelName']!==model)throw Error('EXCEL_CREATION_BINDING: 正式方案或领码声明不符')
- return{commandBindings:{[ExcelTemplateUploadResource.resourceId]:command=>bindExcelTemplate(command,{...input,creationReady:()=>{const ds=command.dataSet;if(!ds)return false;const phase=readExcelSchemeCreation(ds)?.phase;return phase===undefined||phase==='complete'||phase==='retained'}}),[BusinessCodeAssignmentResource.resourceId]:command=>{
+ return{projectionBindings:{TemplateVerification:bindTemplateVerification},commandBindings:{[ExcelTemplateUploadResource.resourceId]:command=>bindExcelTemplate(command,{...input,creationReady:()=>{const ds=command.dataSet;if(!ds)return false;const phase=readExcelSchemeCreation(ds)?.phase;return phase===undefined||phase==='complete'||phase==='retained'}}),[BusinessCodeAssignmentResource.resourceId]:command=>{
   const ds=command.dataSet,catalog=ds?.getView(model),target=ds?.getView(model,'editorTarget')
   if(ds?.scenarioId !== scene||!catalog||!target||command.viewId!=='default'||states.has(ds)||catalog.dataTable?.modelBinding?.modelId!==`${scene}p000`||catalog.dataTable.modelBinding.modelName!==model)throw Error('EXCEL_CREATION_BINDING: 首次实例或原视图不符')
   const context=JSON.stringify(catalog.queryContext),execution=scopeSignature(input),declaration=()=>JSON.stringify([target.queryConfig,target.filterExpression,target.sortExpression]),targetDefinition=declaration()

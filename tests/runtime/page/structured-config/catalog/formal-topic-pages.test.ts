@@ -245,7 +245,7 @@ describe('formal topic catalog pages', () => {
     }
     expect(wrapper.text()).toContain('chosen.xlsx')
     if(mode==='cancel'){await click('取消选择');expect(wrapper.text()).not.toContain('chosen.xlsx');expect(state.http.saves).toEqual([]);await click('取消修改');expect((state.http as TopicBackend).templateRequests).toEqual([])}
-    else{await click('确认上传模板');await vi.waitFor(()=>expect(wrapper.text()).toContain('已保存'));expect(state.http.saves).toHaveLength(1);expect(state.http.saves[0]).toMatchObject({changed:[{rowid:'E1',templatePath:'/tenant/xlsxtemp/actual.xlsx'}]});await click('关闭');expect((state.http as TopicBackend).templateRequests).toHaveLength(2)}
+    else{await click('确认上传模板');await vi.waitFor(()=>expect(wrapper.text()).toContain('已保存'));expect(state.http.saves).toHaveLength(1);expect(state.http.saves[0]).toMatchObject({changed:[{rowid:'E1',templatePath:'/tenant/xlsxtemp/actual.xlsx'}]});await click('关闭');expect((state.http as TopicBackend).templateRequests.map(request=>request.url)).toEqual(['/api/File/UploadFile','/api/File/DownFile','/api/File/DownFile','/api/File/DownFile'])}
     expect(wrapper.findComponent(RendererForm).exists()).toBe(false);await click('编辑');expect(wrapper.getComponent(RendererForm).props('contextRowId')).toBe('E1');expect(wrapper.text()).not.toContain('chosen.xlsx')
   })
   it.each(['cancel','save','unknown-code','conflict-end','read-failure-end','written-end','directory-failure'] as const)('creates an Excel scheme through the standard pinned form with %s',async outcome=>{

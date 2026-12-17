@@ -1,10 +1,10 @@
 /**
  * @module app:lowcode/resources/semi-structured/excel-import/catalog/template
  * 职责：原File选择、声明模板命令及原方案templatePath写回编排。
- * 边界：业务值只在DataView；RAM只持File、身份、阶段和原查询证明，不建立查询/保存owner。
+ * 边界：业务值只在DataView；RAM只持File、身份、阶段和原查询证明，字节复核只从声明的只读视图调用原命令核验。
  * AI用途：沿选取、原命令确认和原方案路径发布编排页面交互，未知只恢复首轮提交。
  */
-import type {DataSet,DataView,DataRow,BindCommandSubmitOptions} from '@spark-appworks/spark-data'
+import type {DataSet,DataView,DataRow,BindCommandSubmitOptions,BindReadonlyCommandQueryOptions} from '@spark-appworks/spark-data'
 import { ExcelTemplateUploadResource, LowcodeDesignFileUpload } from '@/platform-adapters/api'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
 import {settleSemiStructuredSave} from '../../save-receipt'
@@ -19,7 +19,7 @@ function schemeBinding(row:DataRow):SchemeBinding{
  return {coding:row['coding'],dataSetId:row['dataSetId'],transform_enabled:row['transform_enabled']}
 }
 type Intent={id:string;binding:SchemeBinding;file:File|undefined;name:string;phase:ExcelTemplatePhase;commandId:string|undefined;oldPath:unknown;wasAdded:boolean;retainedPath:string|undefined;ready:(()=>void)|undefined;pathConfirmed:boolean}
-type State={ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
+type State={checking?:(()=>void);verify:BindCommandSubmitOptions['verify'];ds:DataSet;list:DataView;target:DataView;command:DataView;resource:ExcelTemplateUploadResource;guard:()=>void;creationReady:()=>boolean;intent:Intent|undefined;busy:boolean;permit:boolean}
 const states=new WeakMap<DataSet,State>()
 function clean(view:DataView):boolean{return !view.hasUnconfirmedSave&&!view.mutating&&!view.hasEditingChanges()&&!view.dirtyTracking.hasPendingChanges()}
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('模板命令尚未绑定');state.guard();return state}
@@ -71,12 +71,13 @@ export function bindExcelTemplate(command:DataView,input:Readonly<{http:HttpClie
  const resource=new ExcelTemplateUploadResource({upload:new LowcodeDesignFileUpload(input),readScope:input.readScope,prepare:(_view,row)=>{
   const intent=state.intent
   if(!state.permit||!intent?.file||intent.phase!=='selected'||row['schemeId']!==intent.id||!intent.ready)throw Error('模板缺少原正式方案及File许可')
-  return{scenarioId:scene,schemeId:intent.id,file:intent.file,assertReady:()=>{original(state,intent);intent.ready?.();const current=targetRow(state,intent);if(!clean(list)||!clean(target)||target.fieldAccess(current,'templatePath').write!=='allowed'||!input.creationReady())throw Error('原方案仍有未处理修改或权限已变化')},assertPublished:value=>{const current=targetRow(state,intent);if(!clean(list)||!clean(target)||current['templatePath']!==value)throw Error('模板路径尚未独立保存确认')},assertUnpublished:value=>{const current=targetRow(state,intent);if(!clean(list)||!clean(target)||current['templatePath']===value)throw Error('原方案未采用模板的事实尚未核定')}}
+  return{scenarioId:scene,schemeId:intent.id,file:intent.file,assertReady:()=>{original(state,intent);intent.ready?.();verificationView(state);const current=targetRow(state,intent);if(!clean(list)||!clean(target)||target.fieldAccess(current,'templatePath').write!=='allowed'||!input.creationReady())throw Error('原方案仍有未处理修改或权限已变化')},assertPublished:value=>{const current=targetRow(state,intent);if(!clean(list)||!clean(target)||current['templatePath']!==value)throw Error('模板路径尚未独立保存确认')},assertUnpublished:value=>{const current=targetRow(state,intent);if(!clean(list)||!clean(target)||current['templatePath']===value)throw Error('原方案未采用模板的事实尚未核定')}}
  }})
- const state:State={ds,list,target,command,resource,guard,creationReady:input.creationReady,intent:undefined,busy:false,permit:false};states.set(ds,state)
+ const binding=resource.binding(command)
+ const state:State={verify:binding.verify,ds,list,target,command,resource,guard,creationReady:input.creationReady,intent:undefined,busy:false,permit:false};states.set(ds,state)
  const table=target.dataTable;if(!table)throw Error('模板原模型缺失');const previous=table.querySaveRule
  table.setQuerySaveRule({groups:[...(previous?.groups??[]),{fields:['templatePath'],validate:()=>{const intent=state.intent;if(intent?.phase==='publication'&&(target.hasEditingChanges()||target.dirtyTracking.hasPendingChanges()))onlyPath(state,intent,path(state,intent))}}]})
- return resource.binding(command)
+ return binding
 }
 /** 选择/替换只持原File，不写templatePath、不创建上传命令、不联网。 */
 export function selectExcelTemplate(ds:DataSet,id:string,file:File):void{
@@ -110,6 +111,7 @@ export async function retainExcelTemplate(ds:DataSet):Promise<void>{
   if(!intent.pathConfirmed&&(state.target.hasEditingChanges()||state.target.dirtyTracking.hasPendingChanges())){onlyPath(state,intent,value);state.target.discardPendingChanges([intent.id])}
   const row=await readTarget(state,intent)
   if(intent.pathConfirmed&&row['templatePath']!==value)throw Error('模板路径曾已确认，当前方案路径已变化')
+  await verifyTemplateBytes(state,intent,value)
   if(row['templatePath']===value){state.resource.releasePublished(state.command,intent.commandId??'');intent.phase='complete'}
   else{state.resource.releaseUnpublished(state.command,intent.commandId??'');intent.retainedPath=value;intent.phase='retained'}
   intent.file=undefined;intent.ready=undefined
@@ -124,6 +126,7 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
   original(state,intent)
   if(!state.creationReady()||!clean(state.list))throw Error('请先确认原方案的新增或普通修改')
   if(intent.phase==='selected'){
+   verificationView(state)
    const row=await readTarget(state,intent)
    if(state.target.fieldAccess(row,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
    if(!Object.is(row['templatePath'],intent.oldPath)&&!(intent.wasAdded&&empty(row['templatePath'])&&empty(intent.oldPath)))throw Error('选择后的原方案模板路径已变化')
@@ -160,6 +163,8 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
     if(row['templatePath']!==value){
      if(!Object.is(row['templatePath'],intent.oldPath))throw Error('原方案模板路径已被其他修改替换')
      if(state.target.fieldAccess(row,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
+     await verifyTemplateBytes(state,intent,value)
+     if(state.target.fieldAccess(row,'templatePath').write!=='allowed')throw Error('原方案模板路径当前不可写')
      state.target.updateEditingValue(intent.id,'templatePath',value);onlyPath(state,intent,value)
      const receipt=await save(state,state.target,intent.id)
      intent.pathConfirmed=true
@@ -167,7 +172,64 @@ export async function saveExcelTemplate(ds:DataSet):Promise<void>{
      await readConfirmedPath(state,intent,value)
     }
    }
+   await verifyTemplateBytes(state,intent,value)
    state.resource.releasePublished(state.command,commandId);intent.file=undefined;intent.ready=undefined;intent.phase='complete'
   }
  }finally{state.busy=false}
+}
+
+/** 只接受当前方案发布期间原命令的私有回执，核验结果不携带文件或字节。 */
+export function bindTemplateVerification(view:DataView):BindReadonlyCommandQueryOptions{
+ const ds=view.dataSet
+ if(ds?.scenarioId!==scene||view.viewId!=='default'||view.tableName!=='TemplateVerification'||view.primaryKey!=='commandId')throw Error('模板核验视图身份不符')
+ const guard=()=>{
+  if(view.destroyed||ds.destroyed||ds.getView('TemplateVerification')!==view)throw Error('模板核验视图已失效')
+  stateFor(ds)
+ }
+ return {resource:{resourceType:'logical-view',resourceId:'excel:template-verification'},derivedQueries:'bound-view-only',guard,
+  captureQueryInputs:()=>{
+   const state=stateFor(ds),check=state.checking
+   return ()=>{
+    if(!check||state.checking!==check)throw Error('模板字节核验已失效')
+    check()
+   }
+  },
+  loadRows:async current=>{
+   const state=stateFor(ds),intent=state.intent,id=intent?.commandId
+   if(current!==view||!state.busy||intent?.phase!=='publication'||!id||view.queryContext['commandId']!==id)throw Error('模板核验缺少原发布命令')
+   const value=path(state,intent),row=state.command.rows.find(item=>state.command.getPkKey(item)===id)
+   if(!row)throw Error('模板原回执缺失')
+   const checked=await state.verify(row)
+   original(state,intent)
+   if(view.queryContext['commandId']!==id||checked?.['commandId']!==id||checked['schemeId']!==intent.id||checked['templatePath']!==value||path(state,intent)!==value)throw Error('模板核验与原回执不符')
+   return [{commandId:id,templatePath:value}]
+  }}
+}
+
+function verificationView(state:State):DataView{
+ const view=state.ds.getView('TemplateVerification')
+ if(!view||view.destroyed||view.dataTable?.resourceType!=='logical-view'||view.dataTable.resourceId!=='excel:template-verification'||view.primaryKey!=='commandId'||!view.columns.some(column=>column.name==='templatePath'))throw Error('模板核验入口缺失')
+ return view
+}
+
+async function verifyTemplateBytes(state:State,intent:Intent,value:string):Promise<void>{
+ const view=verificationView(state),id=intent.commandId
+ if(!id)throw Error('模板核验缺少原命令')
+ const assertTarget=state.target.captureReadRow(targetRow(state,intent),[...bindingFields,'templatePath'])
+ state.checking=()=>{
+  original(state,intent)
+  assertTarget()
+  if(view.queryContext['commandId']!==id||path(state,intent)!==value)throw Error('模板核验目标已变化')
+ }
+ try{
+  view.queryContext={commandId:id}
+  const result=await view.requestRefresh({defer:false})
+  state.checking()
+  if(result.refreshStatus!=='read')throw result.error??Error(result.message??'模板字节未核实')
+  const rows=view.readSnapshot().rows
+  if(!clean(state.list)||!clean(state.target)||rows.length!==1||rows[0]?.['commandId']!==id||rows[0]['templatePath']!==value)throw Error('模板核验结果与原方案不符')
+ }catch(cause){
+  if(!intent.pathConfirmed)throw cause
+  throw new Error(`模板路径已确认，但文件复核失败：${cause instanceof Error?cause.message:String(cause)}`,{cause})
+ }finally{delete state.checking}
 }

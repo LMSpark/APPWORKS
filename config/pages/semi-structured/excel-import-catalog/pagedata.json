@@ -19,6 +19,14 @@
         "filterExpression": {"field": "rowid", "operator": "eq", "value": {"Type": "GetInputParam", "ParamName": "importConfigId"}}
       }}
     },
+    "TemplateVerification": {
+      "resourceType": "logical-view", "resourceId": "excel:template-verification",
+      "columns": [
+        {"name": "commandId", "type": "string", "isPrimaryKey": true},
+        {"name": "templatePath", "type": "string"}
+      ],
+      "views": {"default": {"autoLoad": false, "queryContext": {"commandId": ""}, "queryConfig": {"pagination": "none"}}}
+    },
     "TemplateUpload": {
       "resourceType": "command", "resourceId": "excel:template-upload",
       "columns": [

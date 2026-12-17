@@ -16,7 +16,7 @@ import {
   type FormalModelDescriptor,
 } from '../model/formal-model'
 import {DataSpaceQueryNested} from './query-nested'
-import {parseDataSpaceValueFunction} from './value-function'
+import {hasModelAggregate} from './query-aggregation'
 
 /** 当前视图的正式子计划解析输入；正式定义继续归原运行owner所有。 */
 type QueryGraphInput = Readonly<{
@@ -63,9 +63,7 @@ export class DataSpaceQueryGraph {
     const select = (table: DataTable, formal: FormalModelDescriptor, names: readonly string[]) => names.map(name => {
       const field = resolveFormalOutputFields(formal).find(item => item.canonicalName === name)
       if (!field) throw new Error(`SPARK_JOIN_FIELD: 未知正式输出 ${formal.metaName}.${name}`)
-      const value = field.raw['ValueFun'] ?? field.raw['valueFun']
-      const fun: unknown = typeof value === 'string' ? parseDataSpaceValueFunction(value, 'ValueFun') : value
-      if (fun !== null && typeof fun === 'object' && 'Type' in fun && fun.Type === 'GetGroupData') {
+      if (hasModelAggregate(field)) {
         throw new Error('SPARK_JOIN_AGGREGATE: 显式子Join的全图聚合尚未承接')
       }
       if (!nested && outputs.has(field.canonicalName.toLowerCase())) throw new Error(`SPARK_JOIN_OUTPUT: 输出名重复 ${field.canonicalName}`)

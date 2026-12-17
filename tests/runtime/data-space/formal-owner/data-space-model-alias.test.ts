@@ -129,14 +129,15 @@ describe('formal model alias query ownership', () => {
     } finally {ds.destroy()}
   })
   it.each([
-    ['Table', true], ['Join', true], ['Table', false], ['Join', false],
-  ] as const)('queries %s aggregates (grouped=%s) without adding a source key and keeps results readonly', async (outputType, grouped) => {
+    ['Table', true, 'GetGroupData'], ['Join', true, 'GetGroupData'], ['Table', false, 'GetGroupData'], ['Join', false, 'GetGroupData'],
+    ['Table', false, 'Sum'], ['Join', false, 'Count'], ['Table', false, 'Avg'], ['Table', false, 'Min'], ['Table', false, 'Max'],
+  ] as const)('queries %s aggregates (grouped=%s, %s) without adding a source key and keeps results readonly', async (outputType, grouped, Type) => {
     const formal = DataSpaceDesignApi.projectModel({rowid: 'MODEL', Name: 'Orders', Type: '数据库表',
       MetaName: 'PhysicalOrders', PrimaryKeyFields: 'rowid'}, [
       {rowid: 'KEY', dataModelId: 'MODEL', Name: 'rowid', AsName: 'orderId', FieldType: 'string', IsOutput: 1},
       {rowid: 'DEPT', dataModelId: 'MODEL', Name: 'dept', AsName: 'department', FieldType: 'string', IsOutput: 1, Group: grouped ? 1 : 0},
       {rowid: 'TOTAL', dataModelId: 'MODEL', Name: 'amount', AsName: 'total', FieldType: 'number', IsOutput: 1, Group: 0,
-        ValueFun: JSON.stringify({Type: 'GetGroupData', Field: 'amount', ValType: 'SUM'})},
+        ValueFun: JSON.stringify({Type, Field: 'amount', ...(Type === 'GetGroupData' ? {ValType: 'SUM'} : {})})},
     ], 'rowid')
     class AggregateHttp extends HttpClientBase {
       readonly requests: RequestConfig[] = []

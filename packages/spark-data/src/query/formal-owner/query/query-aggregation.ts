@@ -8,12 +8,21 @@ import { isRecord } from '@spark-appworks/spark-utils'
 import type { DataViewFilterFunctionContext, DataViewFilterValueFunction } from '../../filter/data-view-filter-contract'
 import { getDataViewFilterFunctionDefinitions } from '../../filter/data-view-filter-catalog'
 import type {FormalModelField} from '../model/formal-model'
-import {parseDataSpaceValueFunction} from './value-function'
+import {parseDataSpaceValueFunction, parseOptionalDataSpaceValueFunction} from './value-function'
 
 /** 查询聚合所需的正式字段身份及后端字段类型。 */
 type DataSpaceAggregateField = Pick<FormalModelField, 'canonicalName' | 'name' | 'type'>
 
 const functions = {Sum: 'SUM', Count: 'COUNT', Avg: 'AVERAGE', Min: 'MIN', Max: 'MAX'} as const
+
+/** 正式字段继承的统计函数只决定结果边界，保留模型原声明，不生成请求覆盖。 */
+export function hasModelAggregate(field: Pick<FormalModelField, 'raw'>): boolean {
+  const raw = field.raw['ValueFun'] ?? field.raw['valueFun']
+  const value = typeof raw === 'string' ? parseOptionalDataSpaceValueFunction(raw) : raw
+  if (!isRecord(value)) return false
+  const type = value['Type']
+  return type === 'GetGroupData' || typeof type === 'string' && Object.hasOwn(functions, type)
+}
 
 /** GetData安全聚合合同；名称与Java FunctionEnum及五种值函数子类一致。 */
 export class DataSpaceQueryAggregation {

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { DataViewFilter } from '../../query/filter/data-view-filter'
+import {hasModelAggregate} from '../../query/formal-owner/query/query-aggregation'
 import {getDataViewFilterFunctionDefinitions} from '../../query/filter/data-view-filter-catalog'
 import { DataViewFilterLocal } from '../../query/filter/data-view-filter-local'
 import type { DataViewFilterFunctionContext, DataViewFilterJsonObject } from '../../query/filter/data-view-filter-contract'
@@ -25,6 +26,17 @@ describe('filter editor context constraints', () => {
 })
 
 describe('backend aggregate value-function editing', () => {
+  it.each(['Sum', 'Count', 'Avg', 'Min', 'Max', 'GetGroupData'])('recognizes inherited %s in both model encodings', Type => {
+    const value = Type === 'GetGroupData' ? {Type, ValType: 'SUM'} : {Type}
+    expect(hasModelAggregate({raw: {ValueFun: JSON.stringify(value)}})).toBe(true)
+    expect(hasModelAggregate({raw: {valueFun: value}})).toBe(true)
+  })
+  it('distinguishes ordinary and unset model functions from malformed declarations', () => {
+    for (const ValueFun of ['', 'null', '""', {Type: 'GetConstValue', Value: 0}, {Type: 'toString'}]) {
+      expect(hasModelAggregate({raw: {ValueFun}})).toBe(false)
+    }
+    expect(() => hasModelAggregate({raw: {ValueFun: '{'}})).toThrow('ValueFun')
+  })
   it.each(['SUM', 'COUNT', 'AVERAGE', 'MIN', 'MAX'])('edits %s without inventing a referenced table', ValType => {
     const value = {Type: 'GetGroupData', ValType}
     const filter = DataViewFilter.condition({field: 'amount', operator: 'eq', value})

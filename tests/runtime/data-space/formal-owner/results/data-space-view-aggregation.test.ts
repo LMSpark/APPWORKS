@@ -32,6 +32,7 @@ function setup(valueFunction: string, options: FixtureOptions = {}) {
     aggregateValue: number | null = 912
     protected override async executeRequest(config: RequestConfig): Promise<HttpResponse<unknown>> {
       this.requests.push(config)
+      const aggregateValue = this.aggregateValue
       await this.gate
       const body = config.data
       if (!isRecord(body) || !Array.isArray(body['Table']) || !isRecord(body['Table'][0])) throw new Error('Expected GetData request')
@@ -40,7 +41,7 @@ function setup(valueFunction: string, options: FixtureOptions = {}) {
       if (aggregated && this.denyStatistics) return {status: 200, statusText: 'OK', headers: {},
         data: {Code: 403, Message: '统计读取被拒绝', Result: null}}
       return {status: 200, statusText: 'OK', headers: {}, data: {Code: 200, Result: {primaryKeyField: 'rowid', allowAdd: true,
-        data: {Items: this.empty ? [] : [aggregated ? {...(grouped ? {department: 'North'} : {}), revenue: this.aggregateValue, lingma_sys_params: {e: ['revenue'], d: true}}
+        data: {Items: this.empty ? [] : [aggregated ? {...(grouped ? {department: 'North'} : {}), revenue: aggregateValue, lingma_sys_params: {e: ['revenue'], d: true}}
           : {rowid: 'ROW', department: 'North', revenue: 3, lingma_sys_params: {e: ['revenue']}}], Count: this.empty ? 0 : aggregated ? grouped ? 3 : 1 : 300}}}}
     }
   }
@@ -224,6 +225,32 @@ describe('DataView server query aggregation', () => {
     expect(statistics.fieldAccess(statistics.rows[0]!, 'department').write).toBe('denied')
   })
 
+  it('keeps the permanent scope on both aggregate requests and ignores the late prior filter', async () => {
+    const {statistics, http} = setup('{"Type":"Sum"}', {grouped: true})
+    statistics.configure({scopeFilter: {field: 'department', operator: 'eq', value: 'North'}})
+    let release!: () => void
+    http.gate = new Promise<void>(resolve => {release = resolve})
+    const pending = statistics.loadFromServer({filter: {field: 'revenue', operator: 'gte', value: 0}})
+    try {
+      await vi.waitFor(() => expect(http.requests).toHaveLength(1))
+      http.gate = undefined
+      http.aggregateValue = 17
+      await statistics.setFilter({field: 'revenue', operator: 'gte', value: 10})
+      expect(statistics.rows[0]?.['revenue']).toBe(17)
+    } finally {release()}
+    expect((await pending).success).toBe(false)
+    expect(http.requests).toHaveLength(2)
+    for (const [index, threshold] of [0, 10].entries()) {
+      expect(http.requests[index]?.data).toMatchObject({Table: [{
+        Fields: [{Name: 'dept', Group: 1}, {Name: 'amount', ValueFun: {Type: 'GetGroupData', ValType: 'SUM'}}],
+        Filter: {Type: 'and', Filters: [
+          {Field: 'dept', ValueFun: {Value: 'North'}}, {Field: 'amount', ValueFun: {Value: threshold}},
+        ]},
+      }]})
+    }
+    expect(statistics.rows[0]?.['revenue']).toBe(17)
+  })
+
   it('isolates refused statistics from detail rows and recovers the server zero', async () => {
     const {statistics, list, http} = setup('{"Type":"Sum"}')
     await list.loadFromServer()
@@ -289,6 +316,13 @@ describe('DataView server query aggregation', () => {
     expect(statistics.rows).toEqual([])
     expect(statistics.total).toBe(0)
     expect(list.rows[0]?.['revenue']).toBe(3)
+  })
+
+  it.each(['Sum', 'GetGroupData'])('rejects inherited %s in a tree before dispatch', async Type => {
+    const {statistics, http} = setup('', {modelValueFunctions: {amount: JSON.stringify(
+      Type === 'Sum' ? {Type} : {Type, ValType: 'SUM'})}})
+    await expect(statistics.loadFromServer({outputType: 'SelfRefData'})).rejects.toThrow('SPARK_QUERY_AGGREGATE')
+    expect(http.requests).toHaveLength(0)
   })
 
   it('rejects server tree mode and a stale aggregation response', async () => {

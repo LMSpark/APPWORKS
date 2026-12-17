@@ -125,6 +125,12 @@ describe('public DataView explicit Join query', () => {
     expect(http.calls).toHaveLength(0)
   })
 
+  it.each(['Sum', 'Count', 'Avg', 'Min', 'Max'])('rejects inherited child %s before dispatch', async Type => {
+    const {view, http} = setup({}, {ValueFun: JSON.stringify({Type})})
+    await expect(view.loadFromServer()).rejects.toThrow('SPARK_JOIN_AGGREGATE')
+    expect(http.calls).toHaveLength(0)
+  })
+
   it('rejects a root cycle and a child aggregate before dispatch', async () => {
     const first = setup()
     first.view.queryConfig = {outputType: 'Join', children: [{modelName: 'Orders', fields: ['orderId']}]}

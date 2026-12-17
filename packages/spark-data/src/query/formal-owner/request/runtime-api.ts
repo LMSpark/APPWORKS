@@ -5,7 +5,7 @@
  * AI用途：把 DataView 查询与同场景模型保存接入实际运行 owner。
  */
 /** 数据空间运行态 API；按场景与模型 Name 拥有原查询、权限基线和统一保存。 */
-import { isRecord, type HttpClientBase } from '@spark-appworks/spark-utils'
+import type { HttpClientBase } from '@spark-appworks/spark-utils'
 import type { DataSet } from '../../../dataset/dataset'
 import type { DataTable } from '../../../data-table'
 import type { DataView } from '../../../data-view/data-view'
@@ -27,7 +27,7 @@ import { createFormalFieldProjection, resolveFormalFields, resolveFormalOutputFi
   type FormalModelDescriptor } from '../model/formal-model'
 import type {DataSpaceModelBindingOptions} from '../model/model-binding'
 import {DataSpaceModelCommandNotDispatchedError} from '../model/model-command-error'
-import { DataSpaceQueryAggregation } from '../query/query-aggregation'
+import { DataSpaceQueryAggregation, hasModelAggregate } from '../query/query-aggregation'
 import { assertQueryInvocationCurrent, DataSpaceQueryCache } from '../query/query-cache'
 import { DataSpaceQueryContext } from '../query/query-context'
 import {DataSpaceQueryGraph} from '../query/query-graph'
@@ -36,7 +36,7 @@ import { DataSpaceQueryTable } from '../query/query-table'
 import { DataSpaceRequest, DataSpaceSaveUnconfirmedError } from './request'
 import { DataSpaceRequestConfig } from './request-config'
 import { DataSpaceSourceInput } from './source-input'
-import { parseOptionalDataSpaceValueFunction } from '../query/value-function'
+
 
 /** 运行 owner 的 HTTP 通道和请求身份读取器；scope 变更使旧基线失效。 */
 type DataSpaceRuntimeApiOptions = Readonly<{
@@ -481,15 +481,10 @@ export class DataSpaceRuntimeApi {
     }
     const requestedAggregate = fields?.some(field => 'valueFun' in field) === true
     const sqlResource = ['database-table', 'database-view'].includes(resolveFormalTableResource(model).resourceType)
-    DataSpaceRuntimeApi.validateResourceQuery(model, {aggregate: requestedAggregate || requestedGroups.length > 0,
+    const aggregateResult = requestedAggregate || requestedGroups.length > 0 || sqlResource && (groups.size > 0
+      || outputFields.some(field => fields?.some(selected => selected.name === field.name) && hasModelAggregate(field)))
+    DataSpaceRuntimeApi.validateResourceQuery(model, {aggregate: aggregateResult,
       tree: options.tree !== undefined || treeFields.size > 0, outputType: options.outputType})
-    const aggregateResult = sqlResource && options.tree === undefined && ['Table', 'Join'].includes(options.outputType ?? 'Table')
-      && (requestedAggregate || groups.size > 0 || outputFields.some(field => {
-        if (!fields?.some(selected => selected.name === field.name)) return false
-        const raw = field.raw['ValueFun'] ?? field.raw['valueFun']
-        const value = typeof raw === 'string' ? parseOptionalDataSpaceValueFunction(raw) : raw
-        return isRecord(value) && value['Type'] === 'GetGroupData'
-      }))
     if (requestedAggregate || requestedGroups.length) {
       for (const field of fields ?? []) {
         const original = outputFields.find(item => item.name === field.name)

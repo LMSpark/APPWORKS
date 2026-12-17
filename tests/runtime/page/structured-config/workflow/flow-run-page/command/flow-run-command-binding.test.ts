@@ -3,7 +3,7 @@ import {submitFlowBusinessPage} from '@/views/features/workflow/flow-runtime/run
 import {handlingFixture} from './handling-waiting.fixture'
 import {readFileSync} from 'node:fs'
 import {expect, it, vi} from 'vitest'
-import {DataSet, DataSpaceRuntimeApi, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
+import {DataSet, DataSpaceRuntimeApi, DataViewLocalQuery, type QueryParams, bindDataSetCommandSubmit, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView} from '@spark-appworks/spark-data'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import type {HttpResponse, RequestConfig} from '@spark-appworks/spark-utils'
 import {createApprovalCommandBindings} from '@/platform-adapters/resources/system/workflow/manage/flow-run-page/command/runtime-bindings'
@@ -48,12 +48,12 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}], primeOptions 
   const ds = new LowcodeDataSpaceAssembler(api, http).assemble({config: config.selectModelScope('WFOBJ_FLOW', []),
     space: {dataSpaceId: scene, name: '工作台'}, models, relations: []}).dataSet
   for (const name of ['ApprovalCommand', 'WFOBJ_FLOW_RELATIONLINE_STEP']) {
-    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey','ReceiveNodeModelId'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
+    ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey','ReceiveNodeModelId','StepState','STATUS','STEPTYPE','FlowID','ReceiveUserId','LastStepID'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
   }
   const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: http.token, headers: {'X-AppId':http.appId}}), assertCurrent: () => {}})
   const command = ds.getView('ApprovalCommand'), steps = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP'), objects = ds.getView('WFOBJ_FLOW')
   if (!command || !steps || !objects) throw Error('fixture views missing')
-  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => stepRows.map(row => ({...row, ReceiveNodeModelId:'N2'}))})
+  bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadPage: async (_,params) => stepPage(stepRows,params)})
   objects.queryContext = {...objects.queryContext, rowid: 'WF1'}
   await Promise.all([steps.refresh(), objects.refresh()])
   const factory = bindings.commandBindings?.['workflow:approval']
@@ -685,5 +685,57 @@ it.each(['before','after'])('P17 rechecks the captured pre-save proof only befor
     expect(http.calls).toHaveLength(mode==='before'?0:1)
     expect(command.hasUnconfirmedSave).toBe(false)
     expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+  }finally{ds.destroy()}
+})
+function stepPage(input:readonly {rowid:string;WFOBJID:string}[],params:Readonly<QueryParams>){
+  const defaults={ReceiveNodeModelId:'N2',StepState:0,STATUS:'0',STEPTYPE:'0',FlowID:'FM1',WFMID:'FM1',ReceiveUserId:'U1',LastStepID:'PREV'}
+  const rows=input.map(row=>({...defaults,...row}))
+  return DataViewLocalQuery.select({rows,params,primaryKeys:['rowid'],fields:new Set(['rowid','WFOBJID',...Object.keys(defaults)])})
+}
+
+it.each(['StepState','STATUS','STEPTYPE','ReceiveUserId','ReceiveNodeModelId','LastStepID','WFMID','FlowID','gone','duplicate'])('rechecks decision state after competing change to %s while the waiting row remains',async change=>{
+  const rows=[{rowid:'S1',WFOBJID:'WF1'}]
+  const {ds,steps,http,command,waiting}=await fixture(rows)
+  try {
+    const original=steps.rows[0],task=waiting.rows[0]
+    if(change==='gone')rows.splice(0)
+    else if(change==='duplicate')rows.push({...rows[0]!})
+    else Reflect.set(rows[0]!,change,change==='StepState'?1:'changed')
+    for(const action of ['submit','back','forceBack','toCreator']){
+      await expect(submitApprovalCommand(ds,{...submission,action,nodeId:'N1'})).rejects.toThrow(/步骤/)
+      expect(steps.rows[0]).toBe(original)
+      expect(waiting.rows[0]).toBe(task)
+      expect(http.calls).toHaveLength(0)
+      expect(command.hasUnconfirmedSave).toBe(false)
+      expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    }
+    rows.splice(0,rows.length,{rowid:'S1',WFOBJID:'WF1'})
+    await submitApprovalCommand(ds,submission)
+    expect(http.calls).toHaveLength(1)
+  } finally {ds.destroy()}
+})
+
+it.each(['before','after'])('retains decision state proof when the original step changes %s dispatch',async timing=>{
+  const {ds,steps,http,command}=await fixture()
+  try{
+    const change=()=>{steps.rows[0]!['StepState']=1}
+    if(timing==='before')http.interceptors.request.use({onRequest:async config=>{change();return config}})
+    else http.afterDispatch=change
+    await expect(submitApprovalCommand(ds,submission)).rejects.toThrow()
+    expect(http.calls).toHaveLength(timing==='before'?0:1)
+    expect(command.hasUnconfirmedSave).toBe(timing==='after')
+    if(timing==='after'){
+      await expect(submitApprovalCommand(ds,submission)).rejects.toThrow(/未知/)
+      expect(http.calls).toHaveLength(1)
+    }
+  }finally{ds.destroy()}
+})
+it.each([{StepState:null},{StepState:''},{StepState:['0']},{FlowID:'other'},{WFMID:'other'}])('rejects invalid original decision state %j',async invalid=>{
+  const row={rowid:'S1',WFOBJID:'WF1',...invalid}
+  const {ds,http,command}=await fixture([row])
+  try{
+    await expect(submitApprovalCommand(ds,submission)).rejects.toThrow(/步骤/)
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
   }finally{ds.destroy()}
 })

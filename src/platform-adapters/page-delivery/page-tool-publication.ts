@@ -212,6 +212,16 @@ function freezeManifest(manifest: PageToolPublicationManifest): PageToolPublicat
   return Object.freeze(manifest)
 }
 
+/** 摘要只证明字节一致。第一版共享场景在归档、清单生成和重开时均须与原调用一致。 */
+function assertPagedataDefinition(scenarioId: string, text: string): void {
+  let definition: unknown
+  try { definition = JSON.parse(text) }
+  catch (cause) { throw Error(`发布 manifest pagedata 场景定义无效：${scenarioId}`, {cause}) }
+  if (!isRecord(definition) || definition['scenarioId'] !== scenarioId || !isRecord(definition['tables'])) {
+    throw Error(`发布 manifest pagedata 场景定义无效：${scenarioId}`)
+  }
+}
+
 /** Builds the immutable fourth-file payload from owner-confirmed file and scenario snapshots. */
 export async function createPageToolPublicationManifest(input: Readonly<{
   pageId: string
@@ -231,6 +241,7 @@ export async function createPageToolPublicationManifest(input: Readonly<{
       || !Number.isSafeInteger(source.version) || source.version < 0 || !identity(source.sourceRevision)) {
       throw Error('发布 manifest 场景快照无效')
     }
+    assertPagedataDefinition(source.scenarioId, source.text)
     scenarios.add(source.scenarioId)
     scenarioIds.push(source.scenarioId)
     pagedata.push(Object.freeze({
@@ -322,6 +333,7 @@ export async function parsePageToolPublicationManifest(text: string): Promise<Pa
         throw Error('发布 manifest pagedata 快照无效')
       }
       if (await sha256(item['text']) !== item['sha256']) throw Error('发布 manifest pagedata sha256 不一致')
+      assertPagedataDefinition(item['scenarioId'], item['text'])
       pagedata.push({
         scenarioId: item['scenarioId'], version: item['version'], fileName: String(item['fileName']),
         sha256: item['sha256'], sourceRevision: item['sourceRevision'], text: item['text'],
@@ -617,6 +629,7 @@ export class PageToolPublication {
       }
       if (acknowledge) fileView.acknowledgeSourceHistoryAttempt()
     } else {
+      assertPagedataDefinition(scenarioId, text)
       const shaValue = await sha256(text)
       assertTarget()
       let capturedVersion: number | undefined

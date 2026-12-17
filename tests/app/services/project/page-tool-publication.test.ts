@@ -7,6 +7,7 @@ import {
   withPageToolPublication,
 } from '@/platform-adapters/page-delivery/page-tool-publication'
 
+const ordersText = JSON.stringify({scenarioId:'orders', tables:{}})
 const owner = ['enterprise', 'tenant', 'actor', 'app', 'node']
 const call = 'a'.repeat(64), digest = 'b'.repeat(64)
 
@@ -49,6 +50,42 @@ describe('browser publication recovery', () => {
     const tampered=structuredClone(JSON.parse(text)) as {pagedata:Array<{text:string}>}
     tampered.pagedata[0]!.text='tampered'
     await expect(parsePageToolPublicationManifest(JSON.stringify(tampered))).rejects.toThrow('sha256')
+  })
+
+  it.each(['{"scenarioId":"other","tables":{}}', '{"scenarioId":"orders","tables":[]}', '{}', '{'])(
+    'rejects mismatched pagedata even with matching file and publication hashes (%s)', async text => {
+      const files = [
+        {fileName:'rule.json' as const, version:1, text:'[]'},
+        {fileName:'script.js' as const, version:2, text:''},
+        {fileName:'style.css' as const, version:3, text:''},
+      ]
+      const source = {scenarioId:'orders', version:7, sourceRevision:'3', text}
+      const payload = {
+        pageId:'orders-page', scenarioIds:['orders'],
+        files:await Promise.all(files.map(async file => ({
+          fileName:file.fileName, version:file.version, sha256:await sha256(file.text),
+        }))),
+        pagedata:[{scenarioId:'orders',version:7,fileName:'7__pagedata.json',sha256:await sha256(text),sourceRevision:'3',text}],
+      }
+      const manifest = {format:'spark-page-tool-publication',schemaVersion:1,...payload,sourceRevision:await sha256(JSON.stringify(payload))}
+      await expect.soft(parsePageToolPublicationManifest(JSON.stringify(manifest))).rejects.toThrow('pagedata 场景定义无效')
+      await expect(createPageToolPublicationManifest({pageId:payload.pageId, files, pagedata:[source]}))
+        .rejects.toThrow('pagedata 场景定义无效')
+    })
+
+  it('does not archive another scenario under the target identity', async () => {
+    const data = DataSet.fromJson({scenarioId:'orders', tables:{Files:{columns:[{name:'text',type:'string'}],views:{default:{}}}}})
+    const fileView = data.getView('Files')!
+    const create = vi.spyOn(fileView, 'createSourceVersion').mockRejectedValue(Error('unexpected archive'))
+    try {
+      await withPageToolPublication(owner, async journal => {
+        const intent = journal.open(call, digest, '')
+        await expect(journal.scenarioSnapshot({intent,fileView,scenarioId:'orders',text:'{"scenarioId":"other","tables":{}}',
+          sourceRevision:'3',assertTarget:()=>undefined,onAttempt:()=>undefined})).rejects.toThrow('pagedata 场景定义无效')
+        expect(create).not.toHaveBeenCalled()
+        expect(intent.scenarioSnapshots).toEqual({})
+      })
+    } finally { data.destroy() }
   })
 
   it('parses an independent Dataset Plan proof without pagedata compatibility', async () => {
@@ -101,7 +138,7 @@ describe('browser publication recovery', () => {
         {fileName:'style.css' as const, version:3, text:''},
       ],
       call: {version:1 as const, projectId:'app', nodeId:'orders-node', mainScenarioId:'orders', navigationSha256:call},
-      pagedata: [{scenarioId:'orders', version:7, sourceRevision:'3', text:'{}'}],
+      pagedata: [{scenarioId:'orders', version:7, sourceRevision:'3', text:ordersText}],
       dataset: [{scenarioId:'orders', sourceRevision:'fnv1a:12345678', text:plan, modelBindingVersion:2 as const, modelBindingSha256:digest}],
       ...(version === 3 ? {snapshotPlan:true as const} : {}),
     }
@@ -116,7 +153,7 @@ describe('browser publication recovery', () => {
     for (const proof of [built, reopened]) {
       expect(proof).toMatchObject({schemaVersion:version, pageId:'orders-page', call:{nodeId:'orders-node'}})
       expect(proof.files[1]?.sha256).toBe(await sha256('original'))
-      if (proof.schemaVersion === 1) expect(proof.pagedata[0]?.text).toBe('{}')
+      if (proof.schemaVersion === 1) expect(proof.pagedata[0]?.text).toBe(ordersText)
       else expect(proof.dataset[0]?.modelBindingSha256).toBe(digest)
       const scenes = proof.pagedata ?? proof.dataset
       for (const part of [proof.scenarioIds, proof.files, ...proof.files, scenes, ...scenes]) expect(Object.isFrozen(part)).toBe(true)
@@ -235,12 +272,12 @@ it.each(['hash', 'preview', 'current'])('场景快照恢复按原发布目标确
   let current = true
   const preview = vi.spyOn(fileView, 'previewSourceVersion').mockImplementation(async () => {
     if (phase === 'preview') current = false
-    return '{}'
+    return ordersText
   })
   const acknowledge = vi.spyOn(fileView, 'acknowledgeSourceHistoryAttempt').mockImplementation(() => undefined)
   await withPageToolPublication(owner, async journal => {
     const intent = journal.open(call, digest, '')
-    const result = journal.scenarioSnapshot({intent, fileView, scenarioId:'orders', text:'{}', sourceRevision:'v1',
+    const result = journal.scenarioSnapshot({intent, fileView, scenarioId:'orders', text:ordersText, sourceRevision:'v1',
       assertTarget: () => { if (!current) throw Error('发布目标已改变') }, onAttempt:vi.fn()})
     if (phase === 'hash') current = false
     if (phase === 'current') {

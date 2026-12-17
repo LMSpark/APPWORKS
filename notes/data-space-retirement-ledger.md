@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零二十五批（04-01-03-02-01 解析正式来源，1 批）。** [页面装载](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-01) main 改前与三端一致 b6ac001f130bfc613001976f5bf14d80484b072f。第一版清单在运行池才核共享场景正文归属，生成及解析能接受摘要正确但内容错位的文件。宿主发布适配提前核场景和表集合，新归档前拒绝错场景，保留原快照待核路径。原测试的空对象占位改为含正式场景键与空表集合的正文，保留原文不变及回执恢复断言。
+
+新增 5 项改前均失败，修后发布恢复 19 项通过。pnpm exec vitest run 覆盖 page-tool-publication、page-runtime-publication-generation、runtime/page-delivery/publication 目录、navigation-refresh-lifecycle、lowcode-runtime-scenario-loader、smart-bid-page-call、use-dev-state-page-data-history.publication，9 文件 717 项通过。改前后 pnpm run typecheck、显式 ESLint、pnpm run verify:file-size 退出 0。未改包、发布格式及验收分母。未写实服，待发布方提供真实清单与企业采用版本后独立重开核原引用、正文和实际视图。接续 [04-01-03-02-02 接收调用](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-02)。
+
 **2026-12-18 第一千零二十四批（04-01-03-01 页面装载合同，1 批）。** [页面交付包](plan-tree/04-01-03-page-delivery.md#04-01-03-01) main 改前与三端一致 e1f7e70de8f47d4ff28d2a7dd6beeaec126a472c。宿主提供失败后会话留有可复用实例，切目标撤销失败后旧数据集仍存活，两例改前均失败。spark-app 清除失败绑定与复用键，释放旧实例和未交付候选。提供与撤销同时失败保留两项错误。不改变原页面来源、编辑离开检查或已发请求归属。
 
 改前后 pnpm run typecheck、显式 ESLint、spark-app 的 typecheck 与 test:run（16 文件 118 项）通过。pnpm run verify:cross-layer 配对 native-page-runtime-session 13/13 和 app-list-dataview 23/23，包内注入宿主故障，应用目录验原查询失败、重试及换企业。pnpm exec vitest run 覆盖 content-authoring-host、dev-preview-tab-loop、cache-management-page、app-list-dataview-binding 共 4 文件 81 项通过，以上定版命令均退出 0。未改分母，未验实服，待发布方和企业提供版本及独立采用记录后按正式入口核验。接续 [04-01-03-02-01 解析正式来源](plan-tree/04-01-03-02-page-runtime.md#04-01-03-02-01)。

@@ -312,9 +312,12 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       const captured = workspace.capture(action)
       const ds = workspace.inputs.dataSet
       if (!ds) throw Error('原办理参数空间已失效')
+      const command = ds.getView('ApprovalCommand', 'default')
+      if (!command) throw Error('原审批命令视图未装配')
       await assertApprovalCommandAvailable(ds, captured.input)
       const assertCurrent = () => {
         assertGeneration(own)
+        if (command.destroyed || ds.getView('ApprovalCommand', 'default') !== command) throw Error('原审批命令视图已变化')
         captured.assertCurrent()
         if (activeTab.value?.tabKey !== formKey || (formKey && businessRegistry.get(formKey) !== activePage)) {
           throw Error('业务表单实例已变化，请核对表单后再办理')
@@ -322,7 +325,7 @@ export function useFlowRunPage({routeQuery, getRuntime, navigationBlocked, prefe
       }
       const submitted = await submitFlowBusinessPage({page: activePage, payload: captured.payload,
         assertCurrent,
-        isUnconfirmed: () => ds.getView('ApprovalCommand')?.hasUnconfirmedSave === true,
+        isUnconfirmed: () => command.hasUnconfirmedSave,
         submit: async () => {
           assertCurrent()
           await submitApprovalCommand(ds, captured.input, assertCurrent)

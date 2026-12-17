@@ -91,7 +91,7 @@ export function createFlowBusinessTabBuilder(getRegisteredRoutePaths: () => Read
 export type FlowRunBusinessPageExpose = Readonly<{
   flowSubmit?: () => boolean | void | string | Promise<boolean | void | string>
   flowSubmitEnd?: (payload: unknown) => boolean | void | string | Promise<boolean | void | string>
-  flowSubmitFailed?: (payload: unknown) => void
+  flowSubmitFailed?: (payload: unknown) => void | Promise<void>
   flowSubmitSucceeded?: (payload: unknown) => void | Promise<void>
 }>
 

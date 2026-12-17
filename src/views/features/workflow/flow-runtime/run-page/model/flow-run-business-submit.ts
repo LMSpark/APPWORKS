@@ -17,7 +17,14 @@ export async function submitFlowBusinessPage({page, payload, submit, assertCurre
   } catch (cause) {
     if (isUnconfirmed()) throw cause
     assertCurrent()
-    page?.flowSubmitFailed?.(structuredClone(payload))
+    try {
+      await page?.flowSubmitFailed?.(structuredClone(payload))
+    } catch (callbackError) {
+      assertCurrent()
+      const message = cause instanceof Error ? cause.message : '审批提交失败'
+      throw new AggregateError([cause, callbackError], `${message}，业务页面失败回调异常，请核对表单状态`, {cause})
+    }
+    assertCurrent()
     throw cause
   }
   assertCurrent()

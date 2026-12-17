@@ -22,7 +22,7 @@ const {openTool, runtimeOptions} = vi.hoisted(() => ({
 }))
 let replaceForm: (unmount?: boolean) => void
 let changeReceiver: (change: string, replacement: () => void) => void
-const callbacks = vi.hoisted(() => ({end: vi.fn(async (_payload: unknown) => true), succeeded: vi.fn(async (_payload: unknown) => {}), failed: vi.fn((_payload: unknown) => {})}))
+const callbacks = vi.hoisted(() => ({end: vi.fn(async (_payload: unknown) => true), succeeded: vi.fn(async (_payload: unknown) => {}), failed: vi.fn(async (_payload: unknown) => {})}))
 
 vi.mock('@/views/features/shared/runtime/use-feature-page-runtime', async () => {
   const {ref, toRef} = await import('vue')
@@ -394,7 +394,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -452,7 +452,7 @@ describe('flow run page mount', () => {
     })
     bindDataSetReadonlyCommandQuery(view, createFlowRunOptionsBinding({view, client: {getHandleOptionData: query}, guard: () => {}, captureTarget: () => () => {}}))
     const command = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCommand', resource: {resourceType: 'command', resourceId: 'workflow:approval'}, columns: [{name: 'rowid', primary: true}, ...['action', 'flowObjectId', 'stepId', 'flowId', 'busRowid', 'formKey', 'idea', 'nodeId', 'type', 'notifyType'].map(name => ({name})), {name: 'isReturn', type: 'boolean'}, {name: 'nextNode', type: 'array'}]})
-    const dispatch = vi.fn(async (_row: Readonly<Record<string, unknown>>) => {if (outcome === 'unknown') throw Error('lost receipt')})
+    const dispatch = vi.fn(async (_row: Readonly<Record<string, unknown>>, _attempt: (started: boolean) => void) => {if (outcome === 'unknown') throw Error('lost receipt')})
     if (outcome === 'callback-error') callbacks.succeeded.mockRejectedValueOnce(Error('callback refresh failed'))
     bindDataSetCommandSubmit(command, new FlowRunCommandResource({view: command, guard: () => {}, captureTarget: () => () => {}, dispatch}).binding())
     const continuation = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalContinuation', resource: {resourceType: 'logical-view', resourceId: 'workflow:approval-continuation'}, columns: [{name: 'id', primary: true}, {name: 'enableNext', type: 'boolean'}]})
@@ -683,6 +683,44 @@ describe('flow run page mount', () => {
       expect(dispatch).not.toHaveBeenCalled()
       expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
       expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+      if (outcome === 'command-replaced') {
+        const get = vi.mocked(ds.getView).getMockImplementation()
+        if (!get) throw Error('fixture lookup missing')
+        const replacement = ensureDataSetResourceView({dataSet:ds, tableName:'ReplacementCommand', resource:{resourceType:'command', resourceId:'workflow:approval'}, columns:[{name:'rowid', primary:true}]})
+        const refresh = vi.spyOn(replacement, 'refresh')
+        callbacks.end.mockImplementationOnce(async () => {
+          vi.spyOn(ds, 'getView').mockImplementation((name, id) => name === 'ApprovalCommand' ? replacement : get(name, id))
+          return true
+        })
+        await submit().trigger('click'); await flushPromises()
+        expect(dispatch).not.toHaveBeenCalled()
+        expect(callbacks.failed).not.toHaveBeenCalled()
+        expect(refresh).not.toHaveBeenCalled()
+        expect(approval().text()).toContain('原审批命令视图已变化')
+        return
+      }
+      if (outcome === 'failure-wait') {
+        let release = () => {}
+        const pending = new Promise<void>(resolve => {release = resolve})
+        dispatch.mockImplementationOnce(async (_row, attempt) => {attempt(false); throw Error('审批提交被拦截')})
+        callbacks.failed.mockImplementationOnce(() => pending)
+        await submit().trigger('click'); await flushPromises()
+        expect(callbacks.failed).toHaveBeenCalledOnce()
+        try {
+          expect(command.hasUnconfirmedSave).toBe(false)
+          await submit().trigger('click'); await flushPromises()
+          expect(dispatch).toHaveBeenCalledOnce()
+          expect(callbacks.succeeded).not.toHaveBeenCalled()
+        } finally {release()}
+        await flushPromises()
+        expect(approval().text()).toContain('审批提交被拦截')
+        expect(ds.getView('ApprovalInput')?.getEditingRow('current')?.['idea']).toBe('同意')
+        await submit().trigger('click'); await flushPromises()
+        expect(dispatch).toHaveBeenCalledTimes(2)
+        expect(callbacks.succeeded).toHaveBeenCalledOnce()
+        expect(callbacks.failed).toHaveBeenCalledOnce()
+        return
+      }
       if (outcome === 'business-error') {
         callbacks.end.mockRejectedValueOnce(Error('business validation failed'))
         await wrapper.findAll('button').find(item => item.text() === '提交')!.trigger('click'); await flushPromises()

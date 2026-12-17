@@ -52,3 +52,25 @@ it.each(['confirmed','failed'])('isolates callback edits from the original %s op
   expect(notify).toHaveBeenCalledExactlyOnceWith(original)
   expect(payload).toEqual(original)
 })
+
+it.each(['sync', 'async'])('preserves the original error when the %s failure callback fails', async mode => {
+  const original = Error('审批提交被拦截')
+  const secondary = Error('恢复表单失败')
+  const failed = vi.fn(() => {
+    if (mode === 'sync') throw secondary
+    return Promise.reject(secondary)
+  })
+  const submit = vi.fn(async () => {throw original})
+  const result = submitFlowBusinessPage({page:{flowSubmitFailed:failed}, payload:{}, submit, assertCurrent:() => {}, isUnconfirmed:() => false})
+  await expect(result).rejects.toMatchObject({cause:original, errors:[original, secondary], message:expect.stringMatching(/审批提交被拦截.*业务页面失败回调异常/)})
+  expect(submit).toHaveBeenCalledOnce()
+  expect(failed).toHaveBeenCalledOnce()
+})
+
+it('rechecks the original form after the failure callback settles', async () => {
+  let current = true
+  const page = {flowSubmitFailed:async () => {await Promise.resolve(); current = false}}
+  const result = submitFlowBusinessPage({page, payload:{}, submit:async () => {throw Error('未派发')},
+    assertCurrent:() => {if (!current) throw Error('表单已切换')}, isUnconfirmed:() => false})
+  await expect(result).rejects.toThrow('表单已切换')
+})

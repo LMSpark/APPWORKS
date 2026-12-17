@@ -46,9 +46,6 @@ export class ExcelAssociationFields {
     if (selected.some(option => !option.descriptionReadable)) throw new Error('关联字段标题被脱敏，不能用占位符保存描述')
     const description = `${input.kind}Desc`, fields = [input.kind, description]
     if (fields.some(field => nodes.fieldAccess(row, field).write !== 'allowed')) throw new Error('当前节点不允许成组修改关联字段及描述')
-    const checkpoint = nodes.createEditingCheckpoint(id, fields)
-    try {nodes.updateEditingValue(id, input.kind, input.value); if(nodes.currentRow!==row)throw new Error('关联编辑期间节点已切换'); nodes.updateEditingValue(id, description, selected[0]?.label ?? '')}
-    catch (cause) {checkpoint.restore(); throw cause}
-    finally {checkpoint.release()}
+    nodes.updateEditingValues(id, {[input.kind]: input.value, [description]: selected[0]?.label ?? ''})
   }
 }

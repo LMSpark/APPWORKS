@@ -291,6 +291,33 @@ async function setupNewRowQuery(options: {
 }
 
 describe('DataView editing checkpoints', () => {
+  it('publishes the entire field group before the first event and preserves a later edit', async () => {
+    const {view} = await setupNewRowQuery()
+    const observed: unknown[] = []
+    view.events.on('editingFieldChanged', event => {
+      observed.push({...event.patch})
+      if (event.field === 'title') view.updateEditingValue('1', 'restricted', 'later')
+    })
+    view.updateEditingValues('1', {title: 'pair', restricted: 'description'})
+    expect(observed).toEqual([{title: 'pair', restricted: 'description'}, {title: 'pair', restricted: 'later'}])
+    expect(view.getEditingPatch('1')).toEqual({title: 'pair', restricted: 'later'})
+    expect(view.rows[0]).toMatchObject({title: 'original', restricted: 'original'})
+  })
+
+  it('rejects a group with an invalid member before changing any field and supports reverting to baseline', async () => {
+    const {view} = await setupNewRowQuery()
+    view.updateEditingValue('1', 'restricted', 'draft')
+    const changed = vi.fn()
+    view.events.on('editingFieldChanged', changed)
+    expect(() => view.updateEditingValues('1', {title: 'pair', id: 2})).toThrow()
+    expect(() => view.updateEditingValues('1', {title: 'pair', absent: false})).toThrow()
+    expect(() => view.updateEditingValues('1', {title: 'pair', expression: 'invalid'})).toThrow()
+    expect(changed).not.toHaveBeenCalled()
+    expect(view.getEditingPatch('1')).toEqual({restricted: 'draft'})
+    view.updateEditingValues('1', {title: 'original', restricted: 'original'})
+    expect(view.hasEditingChanges()).toBe(false)
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
   it('does not turn configured new-row fields into permission when the query owner lacks its input hook', async () => {
     const {view} = await setupNewRowQuery()
     view.newRowFields = ['title']

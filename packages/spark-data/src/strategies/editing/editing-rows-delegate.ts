@@ -64,6 +64,39 @@ export class EditingRowsDelegate {
     this.host.emitEditingChanged()
   }
 
+  /** 先计算整组覆盖，成功后一次替换。若通知内又编辑、换行或切查询，停止发送旧组的剩余字段事件。 */
+  updateEditingValues(id: string | number, entries: ReadonlyArray<[string, unknown]>): void {
+    this.host.assertResultWritable()
+    this.assertEditingApplyIdle([id])
+    const row = this.host.getRowById(id)
+    if (!row || this.host.pendingDeleteHas(id)) throw Error('DATA_VIEW_EDIT_GROUP: 原行已失效')
+    const before = this.editingPatches.get(id), original = this.editingOriginalRows.get(id) ?? row
+    const previous = {...row, ...before}
+    const changes = entries.filter(([field, value]) => !Object.is(previous[field], value))
+    if (!changes.length) return
+    const patch = Object.fromEntries(Object.entries(before ?? {}).filter(([name]) => !changes.some(([field]) => field === name)))
+    for (const [field, value] of changes) {
+      if (!Object.is(original[field], value)) patch[field] = value
+    }
+    const editingRow = {...row, ...patch}
+    const query = this.host.currentQueryResult(), context = queryContextIdentity(this.host.getQueryContext())
+    this.host.applyComputedColumns([editingRow])
+    const next = Object.keys(patch).length ? patch : undefined
+    if (next) {
+      if (!this.editingOriginalRows.has(id)) this.editingOriginalRows.set(id, {...row})
+      this.editingPatches.set(id, next)
+    } else {
+      this.editingPatches.delete(id)
+      this.editingOriginalRows.delete(id)
+    }
+    for (const [field, nextValue] of changes) {
+      if (this.host.isDestroyed() || this.host.getRowById(id) !== row || this.editingPatches.get(id) !== next
+        || this.host.currentQueryResult() !== query || queryContextIdentity(this.host.getQueryContext()) !== context) break
+      this.emitEditingChanged({tableName: this.host.getTableName(), viewId: this.host.getViewId(), rowId: id, field,
+        previousValue: previous[field], nextValue, editingRow: {...editingRow}, patch: {...patch}})
+    }
+  }
+
   clearEditingState(): boolean {
     if (this.editingPatches.size === 0 && this.editingOriginalRows.size === 0) return false
     this.editingPatches.clear()

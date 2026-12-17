@@ -79,3 +79,52 @@ it.each(['name','title'])('never turns a masked mapping %s into a persisted asso
   expect(()=>f.options.select({nodeId:'CHILD',kind:'parentField',value})).toThrow()
   expect(f.nodes.hasEditingChanges()).toBe(false);expect(f.http.saves).toEqual([])
 })
+
+it.each(['parentField','foreignKeyField'] as const)('withdraws %s options when the source selection is cleared',async kind=>{
+  const f=await fixture(),parent=kind==='parentField'
+  const owner=parent?f.ds.getView('Base_ImportData_Config','parentNode')!:f.nodes
+  const source=f.ds.getView('Base_ImportData_Field',parent?'parentFields':'foreignKeyFields')!
+  const reads=f.http.reads.length
+  owner.setSelectedRows([])
+  expect(()=>f.options.select({nodeId:'CHILD',kind,value:'code'})).toThrow()
+  await vi.waitFor(()=>expect(source.rows).toEqual([]))
+  expect(f.http.reads.slice(reads).filter(read=>read.table==='Base_ImportData_Field')).toEqual([])
+  expect(f.nodes.hasEditingChanges()).toBe(false)
+})
+
+it.each(['parent','own','scheme','source'] as const)('publishes the complete pair before an observer changes %s',async mode=>{
+  const f=await fixture(),parent=f.ds.getView('Base_ImportData_Config','parentNode')!
+  const kind=mode==='own'?'foreignKeyField':'parentField'
+  f.nodes.updateEditingValue('CHILD','sheetName','保留草稿')
+  let changed=false
+  let firstDescription:unknown
+  const off=f.ds.onAnyViewChange({editingChanged:()=>{
+    if(changed||f.nodes.getEditingRow('CHILD')?.[kind]!=='code')return
+    changed=true
+    firstDescription=f.nodes.getEditingRow('CHILD')?.[`${kind}Desc`]
+    if(mode==='scheme')f.nodes.queryContext={importConfigId:'E2'}
+    if(mode==='source')f.ds.getView('Base_ImportData_Field','parentFields')!.queryContext={changed:true}
+    if(mode==='parent')parent.setSelectedRows([])
+    if(mode==='own')f.nodes.setSelectedRows([])
+  }})
+  try{
+    f.options.select({nodeId:'CHILD',kind,value:'code'})
+  }finally{off()}
+  expect(changed).toBe(true)
+  const row=f.nodes.getEditingRow('CHILD')
+  expect(row?.['sheetName']).toBe('保留草稿')
+  expect(firstDescription).toBe(mode==='own'?'子编码':'父编码')
+  expect(row?.[kind]).toBe('code')
+  expect(row?.[`${kind}Desc`]).toBe(firstDescription)
+  expect(f.http.saves).toEqual([])
+})
+
+it.each(['scheme','source'] as const)('refuses both members if %s already changed before selection',async mode=>{
+  const f=await fixture()
+  f.nodes.updateEditingValue('CHILD','sheetName','保留草稿')
+  if(mode==='scheme')f.nodes.queryContext={importConfigId:'E2'}
+  else f.ds.getView('Base_ImportData_Field','parentFields')!.queryContext={changed:true}
+  expect(()=>f.options.select({nodeId:'CHILD',kind:'parentField',value:'code'})).toThrow()
+  expect(f.nodes.getEditingPatch('CHILD')).toEqual({sheetName:'保留草稿'})
+  expect(f.http.saves).toEqual([])
+})

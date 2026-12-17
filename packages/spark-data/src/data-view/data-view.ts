@@ -2055,27 +2055,21 @@ protected logger = Logger('DataView')
    *
    * @param id 可选行主键值；省略时检查是否存在任意编辑态变更。
    */
-  hasEditingChanges(id?: string | number): boolean {
-    return this.editingRowsDelegate.hasEditingChanges(id)
-  }
+  hasEditingChanges(id?: string | number): boolean { return this.editingRowsDelegate.hasEditingChanges(id) }
 
   /**
    * 获取指定行当前编辑态 patch。
    *
    * @param id 目标行主键值。
    */
-  getEditingPatch(id: string | number): Partial<DataRow> | undefined {
-    return this.editingRowsDelegate.getEditingPatch(id)
-  }
+  getEditingPatch(id: string | number): Partial<DataRow> | undefined { return this.editingRowsDelegate.getEditingPatch(id) }
 
   /**
    * 获取指定行的编辑态 overlay；未编辑时返回当前 DataView 行。
    *
    * @param id 目标行主键值。
    */
-  getEditingRow(id: string | number): DataRow | null {
-    return this.editingRowsDelegate.getEditingRow(id)
-  }
+  getEditingRow(id: string | number): DataRow | null { return this.editingRowsDelegate.getEditingRow(id) }
 
   /**
    * 捕获一行指定字段的编辑检查点，供局部弹窗确认/取消；值仍由本DataView持有。
@@ -2100,6 +2094,20 @@ protected logger = Logger('DataView')
   }
 
   /**
+   * 同一行的关联字段整组写入编辑态，再按字段通知。首个通知即可读取完整草稿。
+   * @param id 本视图原行键。
+   * @param values 已声明、可写且非主键的字段值。空组或任一字段无效时整组拒绝。
+   * @remarks 只更新本地编辑覆盖。监听器后续修改保留，不跨查询恢复，不提供服务端事务。
+   */
+  updateEditingValues(id: string | number, values: Readonly<DataRow>): void {
+    const entries = Object.entries(values)
+    const row = this.getRowById(id)
+    if (!row || !entries.length || entries.some(([field]) => !this.getColumn(field) || this.effectivePkFields.includes(field)
+      || this.fieldAccess(row, field).write !== 'allowed')) throw Error('DATA_VIEW_EDIT_GROUP: 编辑行或成组字段不可写')
+    this.editingRowsDelegate.updateEditingValues(id, entries)
+  }
+
+  /**
    * 读取行内 JSON 源字段的一个成员；源字段为空时成员视为缺失。
    *
    * @param row 当前视图行或编辑态行。
@@ -2108,9 +2116,7 @@ protected logger = Logger('DataView')
    * @throws 源字段不是 JSON 容器或路径父级不存在时失败，不吞掉畸形原值。
    * @remarks 只读取已返回的源字段值，不判断读取权限；隐藏或脱敏由调用方按源字段的 fieldAccess 处理。
    */
-  readFieldMember(row: Readonly<DataRow>, member: DataFieldMemberRef): unknown {
-    return this.editingRowsDelegate.readFieldMember(row, member)
-  }
+  readFieldMember(row: Readonly<DataRow>, member: DataFieldMemberRef): unknown { return this.editingRowsDelegate.readFieldMember(row, member) }
 
   /**
    * 将一个 JSON 成员的修改合并回源字段的编辑态，保留源字段其它成员。
@@ -2120,9 +2126,7 @@ protected logger = Logger('DataView')
    * @returns 合并后的编辑态行。
    * @remarks 合并结果经 updateEditingValue 写入，编辑追踪、取消、字段权限与保存差异均沿源字段；不检查写权限，调用方须先核对源字段 fieldAccess。
    */
-  updateEditingMember(id: string | number, edit: DataFieldMemberEdit): DataRow {
-    return this.editingRowsDelegate.updateEditingMember(id, edit)
-  }
+  updateEditingMember(id: string | number, edit: DataFieldMemberEdit): DataRow { return this.editingRowsDelegate.updateEditingMember(id, edit) }
 
   /**
    * 丢弃指定行或全部编辑态变更。
@@ -2130,18 +2134,14 @@ protected logger = Logger('DataView')
    * @param ids 可选行主键值列表；省略时丢弃全部编辑态变更。
    * @throws 正在应用的目标不能取消；混合范围在任何修改前整体拒绝。
    */
-  discardEditingRows(ids?: Array<string | number>): number {
-    return this.editingRowsDelegate.discardEditingRows(ids)
-  }
+  discardEditingRows(ids?: Array<string | number>): number { return this.editingRowsDelegate.discardEditingRows(ids) }
 
   /**
    * 捕获本次放弃修改的草稿范围，不创建提交或变更本地状态。
    * @param id 指定原行键时只校验该行，省略时包含整张视图和待恢复的新增后编辑。
    * @returns 确认返回后调用，目标已更换、增减或有未核回执时返回 false。
    */
-  captureDiscardTarget(id?: string | number): () => boolean {
-    return this.discardPendingDelegate.captureTarget(id)
-  }
+  captureDiscardTarget(id?: string | number): () => boolean { return this.discardPendingDelegate.captureTarget(id) }
 
   /**
    * 丢弃 query-backed 视图的待提交本地状态；无变更的懒加载视图无需查询基线。

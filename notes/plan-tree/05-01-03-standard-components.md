@@ -38,9 +38,13 @@
 
 ## 验收标准
 
+2026-12-18 第 1049 批（05-01-03-03，本地验证）。[表单容器](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L91)管理本次行镜像、原生表单引用及重建时机。透传的 model、key 和引用控制项不能改写这些绑定。原生标签宽度和监听器仍可使用。
+
+配置页与 Vue 页分别传入[同键非空副本](../../tests/runtime/page/standard-component-consumers.test.ts#L244)，清空 K 标题时表单仍校验真实空草稿并拒绝，切至 R 按新行只读状态校验，副本未改，宿主命令零次。[固定键与默认键](../../tests/runtime/page/standard-component-consumers.test.ts#L224)两种情况下，K 校验等待时切至 R 均隔离迟到错误，保留 K 草稿。查询与宿主回调使用本地夹具。
+
 2026-12-18 第 1044 批（05-01-03-01，本地验证）。标准字段若声明 JSON 成员，原交互目标还包括成员路径与存储格式。异步返回前改绑应废止原操作，同一路径等价重绘仍可编辑。见[成员绑定与选择框复核](05-01-03-02-component-interactions.md#验收标准)。两类页面的[工单消费者](../../tests/runtime/page/standard-component-consumers.test.ts)另验字段许可、切行和反馈。
 
-2026-12-16 第 717 批（05-01-03-03，本地验证）。[表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L122)按镜像的原行身份清除上次校验提示，只有原生校验仍在等待时重建表单，隔离迟到反馈。两类页面分别验证[无效草稿切行](../../tests/runtime/page/standard-component-consumers.test.ts#L169)、[同键重查转只读](../../tests/runtime/page/standard-component-consumers.test.ts#L196)及[等待期间切行](../../tests/runtime/page/standard-component-consumers.test.ts#L224)。K 的必填错误不显示到 R，切回仍保留空草稿并可重新校验。同一行输入控件保持原实例。使用查询夹具和 DOM 模拟，未验证正式采用及实服。
+2026-12-16 第 717 批（05-01-03-03，本地验证）。[表单](../../packages/spark-component/src/components/containers/data-views/RendererForm/RendererForm.vue#L127)按镜像的原行身份清除上次校验提示，只有原生校验仍在等待时重建表单，隔离迟到反馈。两类页面分别验证[无效草稿切行](../../tests/runtime/page/standard-component-consumers.test.ts#L169)、[同键重查转只读](../../tests/runtime/page/standard-component-consumers.test.ts#L196)及[等待期间切行](../../tests/runtime/page/standard-component-consumers.test.ts#L224)。K 的必填错误不显示到 R，切回仍保留空草稿并可重新校验。同一行输入控件保持原实例。使用查询夹具和 DOM 模拟，未验证正式采用及实服。
 
 2026-12-16 第 712 批（05-01-03-01，本地验证）。同一实例替换事件配置后，标签页、步骤条、对话框和抽屉在事件触发时读取当前回调。[配置渲染](../../tests/ui/renderer/layout/renderer-tabs-collapse.test.ts#L122)保留标签实例，值 0 只通知新接收方，移除回调后不再通知。[Vue 挂载](../../tests/ui/renderer/layout/renderer-dialog-drawer-steps.test.ts#L141)逐个核对两个浮层的打开、打开完成、关闭、关闭完成，[步骤切换](../../tests/ui/renderer/layout/renderer-dialog-drawer-steps.test.ts#L423)核对步骤名、原节点及索引 0。正式应用版本采用另验。
 

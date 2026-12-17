@@ -22,7 +22,7 @@ const formProps = {dataViewKey, autoColumns: false, showDataViewMeta: false}
 const listProps = {dataViewKey, showDataViewMeta: false}
 
 /** 两次调用只复用定义与键名。每次装配自己的查询结果、草稿和宿主回调。 */
-async function openPage(kind: 'config' | 'vue') {
+async function openPage(kind: 'config' | 'vue', nativeProps: Record<string, unknown> = {}) {
   const ds = SparkData.createDataSet({dataSetName: 'Orders', scenarioId: 'orders', tables: {
     Ticket: {tableName: 'Ticket', modelBinding: {modelId: 'M', modelName: 'Ticket'},
       columns: [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'title', type: 'string'}],
@@ -43,7 +43,7 @@ async function openPage(kind: 'config' | 'vue') {
   const tool = new PageTool({pageId: kind})
   if (kind === 'config') {
     tool.hydrateFileText('rule.json', JSON.stringify([
-      {type: 'r-form', props: formProps, children: [{type: 'r-text', props: field}]},
+      {type: 'r-form', props: {...formProps, formProps: nativeProps}, children: [{type: 'r-text', props: field}]},
       {type: 'r-detail', props: formProps, children: [{type: 'r-text', props: field}]},
       {type: 'r-list', props: listProps, children: [action]},
     ]))
@@ -65,7 +65,7 @@ async function openPage(kind: 'config' | 'vue') {
     sparkProvide(PAGE_RUNTIME, runtime)
     sparkProvide(PAGE_HOST_COMMAND, invoke)
     return () => h('div', [
-      h(RendererForm, formProps, {default: () => h(FieldText, field)}),
+      h(RendererForm, {...formProps, formProps: nativeProps}, {default: () => h(FieldText, field)}),
       h(RendererDetail, formProps, {default: () => h(FieldText, field)}),
       h(RendererList, {...listProps, children: [action]}),
     ])
@@ -221,9 +221,11 @@ it.each(['config', 'vue'] as const)('replaces validation and write state on a sa
     expect(wrapper.getComponent(RendererDetail).text()).toContain('已复核')
   } finally {close()}
 })
-it.each(['config', 'vue'] as const)('keeps a pending title error on its original row on %s', async kind => {
+it.each([
+  ['config', false], ['vue', false], ['config', true], ['vue', true],
+] as const)('keeps a pending title error on its original row on %s (forwarded key %s)', async (kind, fixedKey) => {
   installRenderers()
-  const {view, wrapper, close} = await openPage(kind)
+  const {view, wrapper, close} = await openPage(kind, fixedKey ? {key: 'fixed'} : {})
   try {
     await wrapper.get('form input').setValue('')
     await flushPromises()
@@ -237,5 +239,26 @@ it.each(['config', 'vue'] as const)('keeps a pending title error on its original
     expect(wrapper.find('form .is-error').exists()).toBe(false)
     expect(wrapper.get<HTMLInputElement>('form input').element.value).toBe('只读')
     expect(view.getEditingPatch('K')).toEqual({title: ''})
+  } finally {close()}
+})
+it.each(['config', 'vue'] as const)('keeps native validation on the actual editing row despite forwarded form props on %s', async kind => {
+  installRenderers()
+  const model = {id: 'K', title: 'unrelated'}
+  const {view, wrapper, close, invoke} = await openPage(kind, {model, labelWidth: '136px'})
+  try {
+    const form = () => wrapper.getComponent(ElForm)
+    expect(form().props('labelWidth')).toBe('136px')
+    await wrapper.get('form input').setValue('')
+    await flushPromises()
+    expect(view.getEditingPatch('K')).toEqual({title: ''})
+    expect(form().props('model')?.['title']).toBe('')
+    await expect(form().vm.validate()).rejects.toHaveProperty('title')
+    view.setCurrentRowById('R')
+    await flushPromises()
+    expect(form().props('model')?.['title']).toBe('只读')
+    expect(wrapper.get<HTMLInputElement>('form input').element.disabled).toBe(true)
+    await expect(form().vm.validate()).resolves.toBe(true)
+    expect(model).toEqual({id: 'K', title: 'unrelated'})
+    expect(invoke).not.toHaveBeenCalled()
   } finally {close()}
 })

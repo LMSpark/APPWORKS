@@ -88,7 +88,12 @@ const props = withDefaults(defineProps<RFormProps>(), {
   gridAutoRows: 'minmax(32px, auto)',
 })
 
-const formPropsValue = computed<Record<string, unknown>>(() => ({ ...(props.formProps ?? {}) }))
+// 表单校验只读本次行镜像。原生实例的重建和引用由容器管理，透传配置不能替换它们。
+const formPropsValue = computed(() => {
+  const forwarded = {...props.formProps}
+  for (const key of ['model', 'key', 'ref', 'ref_for', 'ref_key']) delete forwarded[key]
+  return forwarded
+})
 
 /** 单行文本输入中回车（非输入法组合、非下拉选择输入）时发出，不提交数据；提交由监听方经 DataView 执行。 */
 const emit = defineEmits<{ submit: [] }>()

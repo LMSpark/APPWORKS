@@ -24,14 +24,14 @@ const preflights = new WeakMap<DataView, Readonly<{
   registerInputProof: (key: string, assertInput: () => void) => () => void
 }>>()
 const inputFields = ['action', 'flowObjectId', 'stepId', 'flowId', 'formKey', 'busRowid', 'nodeId', 'idea', 'notifyType', 'type', 'targetStepViewKey', 'candidateViewKey']
-export function formSignature(value: unknown): string | undefined {
+function formSignature(value: unknown): string | undefined {
   if (value === undefined || value === '') return value
   return JSON.stringify(readFlowFormParams(value))
 }
 function receiverSignature(value: unknown): string {
   return JSON.stringify(readFlowAppendReceivers(value))
 }
-export function nodeSignature(value: unknown): string {
+function nodeSignature(value: unknown): string {
   if (value === undefined) return '[]'
   if (!Array.isArray(value)) throw Error('审批下一节点须为数组')
   const nodes = value.map((node: unknown) => {
@@ -203,5 +203,19 @@ export class FlowRunCommandResource {
       }),
       isUnconfirmed: error => error instanceof FlowRunCommandUnknown,
     }
+  }
+}
+
+/** 在首次异步预检前固定命令输入。派发后只按资源内原命令核验，不要求页面仍在。 */
+export function captureApprovalInput(input: Readonly<DataRow>): () => void {
+  const values = inputFields.map(field => input[field])
+  const nodes = nodeSignature(input['nextNode']), returning = input['isReturn']
+  const form = formSignature(input['formParams'])
+  const receivers = input['action'] === 'append' ? receiverSignature(input['receiveUsers']) : undefined
+  return () => {
+    if (inputFields.some((field, index) => input[field] !== values[index])
+      || (receivers !== undefined && receiverSignature(input['receiveUsers']) !== receivers)) throw Error('原审批输入已变化，请重新确认')
+    if (nodeSignature(input['nextNode']) !== nodes || input['isReturn'] !== returning) throw Error('审批分支已变化，请重新确认')
+    if (formSignature(input['formParams']) !== form) throw Error('审批表单参数已变化，请重新确认')
   }
 }

@@ -72,3 +72,35 @@ it.each(['refresh', 'save'])('does not dispatch or strand a command when origina
     expect(dispatch).toHaveBeenCalledTimes(1)
   } finally {ds.destroy()}
 })
+
+it.each(['action', 'flowObjectId', 'stepId', 'flowId', 'formKey', 'busRowid', 'nodeId', 'idea', 'notifyType',
+  'targetStepViewKey', 'candidateViewKey', 'receiveUsers', 'type', 'save-step', 'save-receivers'])('rejects changed %s during the original approval preflight', async field => {
+  const ds = DataSet.fromJson({scenarioId: 'approval', tables: {}})
+  const view = ensureDataSetResourceView({dataSet: ds, tableName: 'ApprovalCommand',
+    resource: {resourceType: 'command', resourceId: 'workflow:approval'},
+    columns: [{name: 'rowid', primary: true}, {name: 'action'}, {name: 'flowObjectId'}, {name: 'stepId'},
+      {name: 'nextNode', type: 'array'}, {name: 'receiveUsers', type: 'array'}]})
+  const dispatch = vi.fn(async () => {})
+  bindDataSetCommandSubmit(view, new FlowRunCommandResource({view, dispatch, guard: () => {}, captureTarget: () => () => {}}).binding())
+  const users = ['U1:甲']
+  const input: Record<string, unknown> = {action: 'append', flowObjectId: 'WF', stepId: 'S', receiveUsers: users}
+  const saving = field.startsWith('save-')
+  if (saving) vi.spyOn(ds, 'saveChanges').mockImplementationOnce(async options => {
+    if (field === 'save-step') input['stepId'] = 'S2'
+    else input['receiveUsers'] = ['U2:乙']
+    return DataSet.prototype.saveChanges.call(ds, options)
+  })
+  else vi.spyOn(view, 'refresh').mockImplementationOnce(async () => {
+    await view.loadFromServer()
+    if (field === 'receiveUsers') users[0] = 'U2:乙'
+    else input[field] = field === 'action' ? 'revoke' : 'other'
+  })
+  try {
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow(/原审批输入已变化/)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(view.hasUnconfirmedSave).toBe(false)
+    expect(view.dirtyTracking.hasPendingChanges()).toBe(false)
+    await submitApprovalCommand(ds, {action: 'append', flowObjectId: 'WF', stepId: 'S', receiveUsers: ['U1:甲']})
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  } finally {ds.destroy()}
+})

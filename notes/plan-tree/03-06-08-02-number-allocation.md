@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+第 916 批（03-06-08-02-01，适用对象引用）。[确认来源](../../src/views/features/data-platform/structured-config/data-code/ui/code-reference-table-dialog.vue#L121)时重新核对打开时的引用，浏览其他来源期间改选主键字段则保留后来编辑，不派发保存。[成组更新](../../src/platform-adapters/resources/structured-config/data-code/reference-ops.ts#L157)让监听器从首次通知即可读取[业务表三字段](../../tests/runtime/page/structured-config/data-code/data-code-editor.test.ts#L313)或[分类五字段](../../tests/runtime/page/structured-config/data-code/data-code-class-rule.test.ts#L180)，[中断回滚](../../tests/runtime/page/structured-config/data-code/source-picker/reference-selection.test.ts#L23)保留无关草稿。仍须由编号服务方提供分租户的规则版本及启停范围，核同对象不同企业的适用规则和历史编号。
+
 两次并发领号，其中一次丢回执，再让一笔业务保存失败，按原请求分别查分配状态及登记结果。
 
 先验本地边界。预览零分配，已发后丢响应时保留原意图且重复操作零新增分配。再由编号服务方提供本次分配的查证依据，分开核未分配、已领未用、已关联。拿到编号后登记失败，不自动重领或作废。

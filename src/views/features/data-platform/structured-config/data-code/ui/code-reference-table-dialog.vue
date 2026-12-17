@@ -118,7 +118,7 @@ function confirm(): void {
   if (!ready.value || busy.value || !sources) return
   try {
     const view = current(), saved = reference.value
-    if (mode.value === 'stored' && (!saved || !sameReference(readCodeStoredReference(view, target.targetKind), saved))) throw new Error('编码引用目标或草稿已改变')
+    if (!sameReference(readCodeStoredReference(view, target.targetKind), saved)) throw new Error('编码引用目标或草稿已改变')
     const selection = mode.value === 'stored' ? projectCodeStoredSelection(sources, target.targetKind, saved?.tableName) : projectCodeReferenceSelection(sources)
     if (mode.value === 'stored') {
       if (!saved || selection.TableRowid !== saved.tableId) throw new Error('编码引用目标或草稿已改变')

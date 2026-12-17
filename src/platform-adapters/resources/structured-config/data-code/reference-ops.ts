@@ -154,6 +154,6 @@ function applyCodeMapping(view: DataView, target: {id: string | number; modelNam
     if (typeof mapping[field] !== 'string' || !mapping[field].trim()) throw new Error('引用映射不完整')
   }
   const checkpoint = view.createEditingCheckpoint(target.id, fields)
-  try {for (const field of fields) view.updateEditingValue(target.id, field, mapping[field]); checkpoint.release()}
+  try {view.updateEditingValues(target.id, mapping); checkpoint.release()}
   catch (cause) {checkpoint.restore(); checkpoint.release(); throw cause}
 }

@@ -177,7 +177,11 @@ describe('classification selection through original views', () => {
     await vi.waitFor(() => expect(sourceView('_Base_TblList').rows).toHaveLength(2)); choose('_Base_TblList', 'T1')
     await vi.waitFor(() => expect(sourceView('Base_TblField', 'textFields').rows).toHaveLength(1))
     choose('Base_TblField', 'F1', 'textFields'); choose('Base_TblField', 'F1', 'valueFields'); await flushPromises()
+    let firstMapping: unknown
+    f.catalog.events.on('editingFieldChanged', event => {firstMapping ??= {...event.patch}})
     await f.click('确定引用表')
+    expect(firstMapping).toMatchObject({TableRowid: 'T1', TableName: 'table_one', TextFieldName: 'class_id', ValueFieldName: 'class_id',
+      description: expect.stringContaining('table_one')})
     await vi.waitFor(() => expect(f.ds.getView('Base_TblField', 'referenceFields')!.queryContext['referenceTableRowid']).toBe('T1'))
     expect(f.catalog.getEditingRow('K1')).toMatchObject({TableRowid: 'T1', TableName: 'table_one', TextFieldName: 'class_id', ValueFieldName: 'class_id'})
     expect(f.service.http.saves).toEqual([])

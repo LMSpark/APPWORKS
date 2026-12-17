@@ -310,13 +310,13 @@ describe('code editor formal main and node views', () => {
     expect(nodes.currentRow).toMatchObject({NodeType: 2, ParameterName: 'A', CodeNodeDesignJson: '{"ConstString":"A"}'})
     expect(state.current.http.saves).toEqual([])
   })
-  it('selects a business table through the same deferred source space, changes only its three mappings and cancels through the original main view', async () => {
+  it.each(['apply', 'changed-key'] as const)('checks the original business reference before applying all three fields (%s)', async mode => {
     Object.assign(state.current.http.records, sourceRecords())
     const source = await createSourceDataSet(state.current.http), loadSource = vi.spyOn(LowcodeDataCode, 'loadReferenceSources').mockResolvedValue(source)
     const loadMain = vi.spyOn(LowcodeDataCode, 'loadEditor'), {wrapper} = await open()
     await vi.waitFor(() => expect(wrapper.findAllComponents(FieldText).some(field => field.props('field') === 'Name')).toBe(true))
     expect(loadSource).not.toHaveBeenCalled()
-    const dataSet = await loadMain.mock.results[0]!.value, main = dataSet.getView('Base_CodeDesign')!
+    const dataSet: DataSet = await loadMain.mock.results[0]!.value, main = dataSet.getView('Base_CodeDesign')!
     main.updateEditingValue('C1', 'Name', '此前名称草稿')
     const click = async (label: string) => {const button = wrapper.findAllComponents(RendererButton).find(item => item.props('label') === label); expect(button, label).toBeDefined(); await button!.get('button').trigger('click'); await flushPromises()}
     await click('设置业务表及其字段')
@@ -335,7 +335,19 @@ describe('code editor formal main and node views', () => {
     await vi.waitFor(() => expect(view('Base_AppAndSource_Relation').rows).toHaveLength(1)); choose('Base_AppAndSource_Relation', 'R1')
     await vi.waitFor(() => expect(view('_Base_TblList').rows).toHaveLength(2)); choose('_Base_TblList', 'T3')
     await vi.waitFor(() => expect(view('Base_TblField', 'textFields').rows).toHaveLength(1))
-    choose('Base_TblField', 'F3', 'textFields'); choose('Base_TblField', 'F3', 'valueFields'); await flushPromises(); await click('确定业务表')
+    choose('Base_TblField', 'F3', 'textFields'); choose('Base_TblField', 'F3', 'valueFields'); await flushPromises()
+    if (mode === 'changed-key') main.updateEditingValue('C1', 'KeyFields', 'later_key')
+    const changes: unknown[] = []
+    main.events.on('editingFieldChanged', event => changes.push({...event.patch}))
+    await click('确定业务表')
+    if (mode === 'changed-key') {
+      expect(changes).toEqual([])
+      expect(main.getEditingRow('C1')).toMatchObject({BusTableRowid: 'T1', BusTableName: '订单', KeyFields: 'later_key'})
+      expect(document.body.textContent).toContain('编码引用目标或草稿已改变')
+      expect(state.current.http.saves).toEqual([])
+      return
+    }
+    expect(changes[0]).toMatchObject({BusTableRowid: 'T3', BusTableName: 'table_three', KeyFields: 'code'})
     expect(main.getEditingRow('C1')).toMatchObject({Name: '此前名称草稿', BusTableRowid: 'T3', BusTableName: 'table_three', KeyFields: 'code'})
     expect(main.currentRow?.['Name']).toBe('订单编码')
     expect(dataSet.getView('Base_CodeNodeDesign')!.hasEditingChanges()).toBe(false)

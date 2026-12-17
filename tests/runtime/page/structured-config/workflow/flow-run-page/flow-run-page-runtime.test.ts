@@ -15,6 +15,7 @@ type MockView = {
   rows: Array<Record<string, unknown>>
   total: number
   countReported: boolean
+  isCompleteResult: () => boolean
   captureReadRow: ReturnType<typeof vi.fn>
   captureReadResult: ReturnType<typeof vi.fn>
   fieldAccess: ReturnType<typeof vi.fn>
@@ -22,6 +23,7 @@ type MockView = {
 
 function createView(rows: MockView['rows']): MockView {
   return {destroyed: false, queryContext: {}, loadingError: null, refresh: vi.fn(async () => undefined), rows,
+    isCompleteResult(){return this.countReported && this.total===this.rows.length},
     total: rows.length, countReported: true, captureReadRow: vi.fn(() => () => {}), captureReadResult: vi.fn(() => () => {}),
     fieldAccess: vi.fn(() => ({read: 'visible'}))}
 }
@@ -298,4 +300,33 @@ it.each(['other', 'same'])('withdraws the prepared step when the %s row repeats 
   if (mode === 'same') steps.rows[1] = steps.rows[0]!
   else other.rowid = 'S1'
   expect(() => page.assertStepCurrent()).toThrow(/唯一/)
+})
+
+it.each(['instance','FlowID','WFMID','duplicate','blank','partial','unreported'])('rejects unrelated history on independent reopen: %s',async issue=>{
+  for(const stepId of ['', 'S1']){
+    const {runtime,workbench,design}=fixture()
+    const history=workbench.WFOBJ_FLOW_RELATIONLINE_STEP
+    const other={rowid:'S2',WFOBJID:'WF-1',FlowID:'FM-1',WFMID:'FM-1'}
+    if(issue==='instance')other.WFOBJID='WF-2'
+    if(issue==='WFMID'||issue==='FlowID')other[issue]='FM-2'
+    if(issue==='blank')other.rowid=' '
+    history.rows.push(other)
+    if(issue==='duplicate')history.rows.push({...other})
+    history.total=history.rows.length+(issue==='partial'?1:0)
+    history.countReported=issue!=='unreported'
+    await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1',stepId})).rejects.toThrow(/步骤/)
+    expect(design.WFM_WORKFORM.refresh).not.toHaveBeenCalled()
+  }
+})
+
+it.each(['added','removed','replacement'])('rechecks independent history while waiting for a design form %s',async change=>{
+  const {runtime,workbench,design}=fixture()
+  const history=workbench.WFOBJ_FLOW_RELATIONLINE_STEP
+  if(change==='removed')history.rows[0]!['FlowID']='FM-1'
+  design.WFM_WORKFORM.refresh.mockImplementationOnce(async()=>{
+    if(change==='added')history.rows[0]!['FlowID']='FM-2'
+    if(change==='removed')Reflect.deleteProperty(history.rows[0]!,'FlowID')
+    if(change==='replacement')history.rows[0]={...history.rows[0]}
+  })
+  await expect(prepareFlowRunPage({runtime,wfid:'WF-1',flowid:'FM-1'})).rejects.toThrow(/步骤/)
 })

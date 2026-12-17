@@ -22,8 +22,8 @@ function checkResult(view: DataView, context: Record<string,string>): void {
   if (view.loadingError) throw view.loadingError
   view.captureReadResult()()
   if (Object.entries(context).some(([field, value]) => view.queryContext[field] !== value)
-    || view.queryConfig.allPages !== true || view.queryConfig.maxRows !== undefined || view.nextPageAvailable === true
-    || view.total !== view.rows.length) throw Error('办理回读范围已变化或结果不完整')
+    || view.queryConfig.allPages !== true || view.queryConfig.maxRows !== undefined
+    || !view.isCompleteResult()) throw Error('办理回读范围已变化或结果不完整')
 }
 
 /** 只保留原次正式键。重试复用同一目标，不能从当前待办或工作台页码另选。 */

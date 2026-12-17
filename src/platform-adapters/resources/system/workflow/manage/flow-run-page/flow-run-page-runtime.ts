@@ -214,6 +214,7 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
   assertWorkbench()
   if (objectFormView.loadingError) throw objectFormView.loadingError
   if (stepView.loadingError) throw stepView.loadingError
+  const assertHistory = captureStepHistory(stepView, wfid, flowid)
   const stepId = command.stepId?.trim() ?? ''
   const steps = stepId ? stepView.rows.filter(row => row['rowid'] === stepId) : []
   const step = steps[0]
@@ -237,6 +238,7 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
     assertViews()
     assertWorkbench()
     assertStep?.()
+    assertHistory()
     assertForms()
     if (objectFormView.rows.length || objectFormView.total !== 0 ||
       command.runtime.getDataSet(FLOW_DESIGN_SCENARIO_ID)?.getView(FORM_MODEL,'default') !== formView) {
@@ -263,6 +265,7 @@ export async function prepareFlowRunPage(command: PrepareFlowRunPageCommand): Pr
       assertViews(false)
       assertWorkbench()
       assertStep()
+      assertHistory()
     },
     assertFormCurrent: key => {
       try {
@@ -299,4 +302,34 @@ export function buildAppendUserContext(
     title = formText(step['description'])
   }
   return {...target, TITLE: title || '当前步骤'}
+}
+
+/** 申请人可不指定步骤。两种入口都只能展示本次实例内可核对的历史，不能从步骤推断实际接收。 */
+function captureStepHistory(view: DataView, objectId: string, modelId: string): () => void {
+  const assertResult = view.captureReadResult()
+  const proofs = new Map(view.rows.map(row => {
+    const models = ['WFMID','FlowID'].filter(field => Object.hasOwn(row,field))
+    const assertRow = view.captureReadRow(row, ['rowid','WFOBJID',...models])
+    return [row, {models, assertRow}] as const
+  }))
+  const check = () => {
+    assertResult()
+    if (!view.isCompleteResult() || view.queryContext['WFOBJID'] !== objectId) throw Error('流程步骤查询范围变化或结果不完整')
+    const seen = new Set<string>()
+    for (const row of view.rows) {
+      const proof = proofs.get(row)
+      if (!proof) throw Error('流程历史步骤已替换')
+      const {models, assertRow} = proof
+      if (['WFMID','FlowID'].some(field => Object.hasOwn(row,field) !== models.includes(field))) throw Error('流程步骤模型来源已变化')
+      assertRow()
+      const id = row['rowid']
+      if (typeof id !== 'string' || !id.trim() || id.trim() !== id || seen.has(id) ||
+        row['WFOBJID'] !== objectId || models.some(field => row[field] !== modelId)) {
+        throw Error('流程历史步骤身份重复或与原实例、模型不符')
+      }
+      seen.add(id)
+    }
+  }
+  check()
+  return check
 }

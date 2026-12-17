@@ -170,7 +170,7 @@ function createRuntime(): PageRuntime {
     const resource = {resourceType: 'service-query', resourceId: 'steps'}
     const steps = ensureDataSetResourceView({dataSet: actualWorkbench, tableName: 'WFOBJ_FLOW_RELATIONLINE_STEP', resource,
       columns: [{name: 'rowid', primary: true}, ...['WFOBJID', 'FlowID', 'description', 'ReceiveUserName', 'STARTTIME', 'StepState'].map(name => ({name}))]})
-    bindDataSetReadonlyCommandQuery(steps, {resource, guard: () => {}, loadRows: async () => [{rowid: 'S1', WFOBJID: 'WF-1', FlowID: 'FM-1'}]})
+    bindDataSetReadonlyCommandQuery(steps, {resource, guard: () => {}, loadPage: async () => ({rows:[{rowid: 'S1', WFOBJID: 'WF-1', FlowID: 'FM-1'}],total:1})})
   }
   vi.spyOn(actualWorkbench, 'getView').mockImplementation((name, id) => DataSet.prototype.getView.call(actualWorkbench, name, id) ?? workbench[name as keyof typeof workbench] as DataView | undefined)
   Object.defineProperty(monitor.WFOBJ_FLOW, 'rows', {get: () => {instanceReads += 1; return instanceRows}})
@@ -318,7 +318,7 @@ describe('flow run page mount', () => {
       history.bindQueryExecutor({executeQuery: async () => ({
         rows: [{rowid: 'STEP-1', WFOBJID: 'WF-1', STEPTYPE: 0, description: '原步骤摘要',
           ReceiveUserName: '测试办理人', STARTTIME: '2026-11-19', StepState: '1'}],
-        total: 1,
+        total: 1, countReported: true,
         assertIdentity: identity => expect(identity).toMatchObject({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, metaName: model}),
         rowKey: row => row['rowid'],
         fieldAccess: (_key, field) => ({read: readAccess(field), write: 'denied', required: false,
@@ -395,7 +395,7 @@ describe('flow run page mount', () => {
     await flushPromises()
     expect(dialog?.props('modelValue')).toBe(false)
   })
-  it.each(['handoff', 'mobile-handoff', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
+  it.each(['handoff', 'mobile-handoff', 'handoff-empty', 'handoff-other', 'handoff-self', 'handoff-state', 'handoff-kind', 'handoff-uncounted', 'handoff-empty-uncounted', 'handoff-partial', 'handoff-parent', 'handoff-node', 'handoff-model', 'handoff-duplicate', 'handoff-pending', 'handoff-changed', 'handoff-error', 'readback', 'mobile-readback', 'readback-switch', 'readback-business', 'readback-failure', 'revoke-readback', 'mobile-revoke-readback', 'wrong-current', 'mobile-wrong-current', 'deny-returns', 'mobile-deny-returns', 'waiting-missing', 'mobile-waiting-missing', 'waiting-refresh', 'mobile-waiting-refresh', 'revoke-ok', 'mobile-revoke-ok', 'revoke-refresh', 'mobile-revoke-refresh', 'revoke-navigation', 'revoke-route', 'revoke-command', 'revoke-late', 'revoke-unknown', 'failure-wait', 'mobile-failure-wait', 'command-replaced', 'success', 'unknown', 'callback-error', 'form-switch', 'business-error', 'directory', 'append-input', 'append-hidden-title',
     'append-masked-title', 'append-hidden-parent', 'mobile-success', 'mobile-unknown', 'mobile-directory',
     'identity-conflict', 'mobile-identity-conflict', 'form-proof-open', 'form-proof-gate', 'mobile-form-proof-gate', 'form-proof-sent',
     'pre-save-missing','mobile-pre-save-missing','pre-save-unknown','mobile-pre-save-unknown','pre-save-ok','mobile-pre-save-ok','pre-save-expired','mobile-pre-save-expired','receiver-delete', 'mobile-receiver-delete', 'receiver-remount', 'receiver-change', 'receiver-confirmed', 'receiver-unknown',
@@ -438,6 +438,10 @@ describe('flow run page mount', () => {
     })
     bindDataSetReadonlyCommandQuery(processed, {resource:{resourceType:'service-query', resourceId:'steps'}, guard:() => {}, loadPage:async () => {
       const rows = await readProcessed()
+      if (mismatch && outcome.endsWith('-uncounted')) {
+        vi.spyOn(processed,'isCompleteResult').mockReturnValueOnce(false)
+        if (outcome === 'handoff-empty-uncounted') return {rows:[],total:0}
+      }
       return {rows, total:rows.length + (outcome === 'handoff-partial' && mismatch ? 1 : 0)}
     }})
     let failReadback = false
@@ -448,7 +452,7 @@ describe('flow run page mount', () => {
         if (field === 'description') return outcome === 'append-masked-title' ? 'masked' as const : 'invisible' as const
         return 'visible' as const
       }
-      steps.bindQueryExecutor({executeQuery: async () => ({rows: [step], total: 1,
+      steps.bindQueryExecutor({executeQuery: async () => ({rows: [step], total: 1, countReported: true,
         assertIdentity: identity => expect(identity).toMatchObject({scenarioId: FLOW_WORKBENCH_SCENARIO_ID, metaName: model}),
         rowKey: row => row['rowid'],
         fieldAccess: (_key, field) => ({read: readAccess(field), write: 'denied', required: false,
@@ -457,9 +461,9 @@ describe('flow run page mount', () => {
         addActionState: () => 'hidden', editActionState: () => 'hidden', deleteActionState: () => 'hidden',
         createChildActionState: () => 'hidden', viewActionState: () => 'enabled',
       })}, {resource: {resourceType: 'service-query', resourceId: 'steps'}})
-    } else bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadRows: async () => {
+    } else bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: 'steps'}, guard: () => {}, loadPage: async () => {
       if (failReadback && outcome === 'readback-failure') throw Error('步骤查询失败')
-      return failReadback && outcome !== 'readback-business' ? [{...step, rowid:'S2'}] : [step]
+      return {rows:failReadback && outcome !== 'readback-business' ? [{...step, rowid:'S2'}] : [step],total:1}
     }})
     if (outcome === 'append-input') {
       const list = steps.dataTable?.addView('appendParticipants')

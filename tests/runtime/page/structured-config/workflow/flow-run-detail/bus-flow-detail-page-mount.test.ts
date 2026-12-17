@@ -43,6 +43,10 @@ beforeEach(() => {
 afterEach(() => {config.global.stubs = defaultStubs; vi.unstubAllGlobals()})
 
 it.each([
+  ...['history-instance','history-model','history-uncounted'].flatMap(formMode=>[
+    {name:`applicant ${formMode}`,component:BusFlowDetailPage,nodeId:'business-detail',suffix:'bus-detail/ui/bus-flow-detail-page',denyDictionary:false,formMode},
+    {name:`recipient ${formMode}`,component:FlowRunPage,nodeId:FLOW_MONITOR_SCENARIO_ID,suffix:'run-page/ui/flow-run-page',denyDictionary:false,formMode},
+  ]),
   {name: 'business detail', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'empty'},
   {name: 'business detail with conflicting identity', component: BusFlowDetailPage, nodeId: 'business-detail', suffix: 'bus-detail/ui/bus-flow-detail-page', denyDictionary: false, formMode: 'conflict'},
   {name: 'workflow run with conflicting identity', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: 'conflict'},
@@ -79,6 +83,13 @@ it.each([
     const columns = [...names].map(name => ({name, primary: name === 'rowid'}))
     const view = ensureDataSetResourceView({dataSet, tableName, resource, columns})
     if (tableName === 'Dict_state') {view.valueField = 'val'; view.labelField = 'txt'}
+    if (!runtimeDetail && tableName === 'WFOBJ_FLOW_RELATIONLINE_STEP' && formMode !== 'history-uncounted') {
+      bindDataSetReadonlyCommandQuery(view,{resource,guard:()=>{},loadPage:async()=>{
+        reads.set(tableName,{...view.queryContext})
+        return {rows,total:rows.length}
+      }})
+      return
+    }
     bindDataSetReadonlyCommandQuery(view, {resource, guard: () => {}, loadRows: async () => {
       if (!reads.has(tableName)) reads.set(tableName, {...view.queryContext})
       if (tableName === 'AppendStepStates' && denyDictionary) throw Error('当前人不可读')
@@ -105,7 +116,10 @@ it.each([
     : formMode === 'conflict' ? {...form, FormParams:'flowobjid=WF-OTHER&rowid=BUS-1'} : formMode === 'foreign' ? {...form, WFOBJID: 'WF-OTHER', FormParams: 'rowid=BUS-OTHER'} : undefined)
   const step = {rowid: 'S1', WFOBJID: 'WF-1', WFMID: 'FM-1', STEPTYPE: '0', StepState: '0', description: '待处理的正式步骤',
     STARTTIME: '2026-11-26 08:00:00', ReceiveNodeModelId: 'N1', SendNodeModelId: 'N2'}
-  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, {...step, rowid: 'S2', description: '仅另一实例待办'}])
+  const otherStep = {...step, rowid:'S2', description:'仅另一实例待办'}
+  if(formMode==='history-instance')otherStep.WFOBJID='WF-OTHER'
+  if(formMode==='history-model')otherStep.WFMID='FM-OTHER'
+  bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, otherStep])
   if (formMode === 'partial') vi.spyOn(workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!, 'countReported', 'get').mockReturnValue(false)
   bind(workbench, 'AppendStepStates', {rowid: '0', value: '0', label: '未签收'})
   bind(workbench, 'WFOBJ_FLOW', instance)
@@ -128,6 +142,7 @@ it.each([
       return field === 'rowid' ? {...result, read: 'invisible'} : result
     })
   }
+  if (name.startsWith('recipient ')) Object.assign(query,{stepid:'S1'})
   await router.push({path, query})
   const pool = new SystemPageIdentityPool()
   const page = pool.get(router.currentRoute.value, {
@@ -145,6 +160,13 @@ it.each([
     const viewKey = `${FLOW_MONITOR_SCENARIO_ID}@View_FlowObjList@default`
     const expected = runtimeDetail ? {rowid:'WF-1', WFMID:'FM-1'} : {rowid:'WF-1', WFOBJID:'WF-1'}
     expect(reads.get('View_FlowObjList')).toMatchObject(expected)
+    if (formMode?.startsWith('history-')) {
+      expect(reads.get('WFOBJ_FLOW_RELATIONLINE_STEP')).toMatchObject({WFOBJID:'WF-1'})
+      expect(wrapper.text()).toContain(formMode==='history-uncounted'?'结果不完整':'与原实例、模型不符')
+      expect(wrapper.text()).not.toContain('仅另一实例待办')
+      expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+      return
+    }
     if (formMode === 'conflict') {
       expect(wrapper.text()).toContain('宿主')
       expect(wrapper.find('.fixture-embedded-form').exists()).toBe(false)

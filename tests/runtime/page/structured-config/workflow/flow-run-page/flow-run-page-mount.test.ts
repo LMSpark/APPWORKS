@@ -587,7 +587,7 @@ describe('flow run page mount', () => {
         const target = returnActions[outcome]
         await approval().findAll('button').find(item => item.text() === target.label)!.trigger('click')
         await vi.waitFor(() => expect(dispatch).toHaveBeenCalledOnce())
-        expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({action: target.action, flowObjectId: 'WF-1', stepId: 'S1', idea: '同意', nodeId: target.nodeId}))
+        expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({action: target.action, flowObjectId: 'WF-1', stepId: 'S1', idea: '同意', nodeId: target.nodeId}), expect.any(Function))
         expect(callbacks.end).toHaveBeenCalledWith(expect.objectContaining({action: target.payload, opinionText: '同意'}))
         return
       }
@@ -696,7 +696,7 @@ describe('flow run page mount', () => {
       await submit().trigger('click')
       await vi.waitFor(() => expect(dispatch).toHaveBeenCalledTimes(1))
       expect(dispatch).toHaveBeenCalledTimes(1)
-      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({idea: '同意', notifyType: '0', nextNode: [{NodeId: 'NEXT-1', ExecUserList: outcome === 'directory' ? ['U2:李四'] : []}]}))
+      expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({idea: '同意', notifyType: '0', nextNode: [{NodeId: 'NEXT-1', ExecUserList: outcome === 'directory' ? ['U2:李四'] : []}]}), expect.any(Function))
       if (outcome === 'unknown') {
         expect(command.hasUnconfirmedSave).toBe(true)
         expect(runtimeOptions.mock.lastCall?.[0].preserveRuntime()).toBe(true)

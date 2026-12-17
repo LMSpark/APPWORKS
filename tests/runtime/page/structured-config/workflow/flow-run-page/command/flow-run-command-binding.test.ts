@@ -12,7 +12,7 @@ import {buildFormalModels} from '../../../catalog/structured-config-catalog.fixt
 
 class Http extends ApiBackend {
   result: unknown = true
-  httpFailure = false
+  httpFailure = false; token = 't'; appId = 'APP'
   afterDispatch?: () => void
   calls: RequestConfig[] = []
   beforeOptions?: () => Promise<void>
@@ -46,7 +46,7 @@ async function fixture(stepRows = [{rowid: 'S1', WFOBJID: 'WF1'}]) {
   for (const name of ['ApprovalCommand', 'WFOBJ_FLOW_RELATIONLINE_STEP']) {
     ensureDataSetResourceView({dataSet: ds, tableName: name, resource: {resourceType: name === 'ApprovalCommand' ? 'command' : 'service-query', resourceId: name === 'ApprovalCommand' ? 'workflow:approval' : name}, columns: [{name: 'rowid', primary: true}, ...['action','flowObjectId','stepId','flowId','idea','WFOBJID','WFMID','busRowid','formKey'].map(name => ({name})), {name: 'formParams', type: 'object'}, {name: 'nextNode', type: 'array'}, {name: 'isReturn', type: 'boolean'}]})
   }
-  const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: 't', headers: {}}), assertCurrent: () => {}})
+  const bindings = createApprovalCommandBindings({config, http, readScope: () => ({token: http.token, headers: {'X-AppId':http.appId}}), assertCurrent: () => {}})
   const command = ds.getView('ApprovalCommand'), steps = ds.getView('WFOBJ_FLOW_RELATIONLINE_STEP'), objects = ds.getView('WFOBJ_FLOW')
   if (!command || !steps || !objects) throw Error('fixture views missing')
   bindDataSetReadonlyCommandQuery(steps, {resource: {resourceType: 'service-query', resourceId: steps.tableName}, guard: () => {}, loadRows: async () => stepRows})
@@ -277,3 +277,47 @@ it.each([undefined, null, '', 'true', 1, 0, {}, {success:false}, {stepId:'other'
       expect(http.calls).toHaveLength(1)
     } finally {ds.destroy()}
   })
+
+it.each(['submit', 'back', 'forceBack', 'toCreator', 'revoke'])('releases intercepted %s only for a fresh manual command', async action => {
+  const {ds, http, command} = await fixture()
+  try {
+    const input = {...submission, action, nodeId:'N1'}
+    const remove = http.interceptors.request.use({beforeDispatch: () => {throw Error('审批发送已拦截')}})
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow('审批发送已拦截')
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(command.dirtyTracking.hasPendingChanges()).toBe(false)
+    remove()
+    await submitApprovalCommand(ds, input)
+    expect(http.calls).toHaveLength(1)
+  } finally {ds.destroy()}
+})
+
+it.each(['input', 'step', 'token', 'application'])('rechecks %s at the transport boundary', async change => {
+  const {ds, http, command, steps} = await fixture()
+  let current = true
+  try {
+    http.interceptors.request.use({onRequest: async config => {
+      if (change === 'input') current = false
+      if (change === 'step') await steps.refresh()
+      if (change === 'token') http.token = 'changed'
+      if (change === 'application') http.appId = 'other'
+      return config
+    }})
+    await expect(submitApprovalCommand(ds, submission, () => {if (!current) throw Error('输入变化')})).rejects.toThrow()
+    expect(http.calls).toHaveLength(0)
+    expect(command.hasUnconfirmedSave).toBe(false)
+  } finally {ds.destroy()}
+})
+
+it('rejects missing forceBack target before transport without locking the original step', async () => {
+  const {ds, http, command} = await fixture()
+  try {
+    const input = {...submission, action:'forceBack'}
+    await expect(submitApprovalCommand(ds, input)).rejects.toThrow('强制退回缺少目标节点')
+    expect(command.hasUnconfirmedSave).toBe(false)
+    expect(http.calls).toHaveLength(0)
+    await submitApprovalCommand(ds, {...input, nodeId:'N1'})
+    expect(http.calls).toHaveLength(1)
+  } finally {ds.destroy()}
+})

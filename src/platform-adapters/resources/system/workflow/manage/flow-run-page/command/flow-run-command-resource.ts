@@ -10,7 +10,7 @@ import {readFlowFormParams} from '../flow-run-page-client'
 type Options = Readonly<{
   view: DataView
   guard: () => void
-  dispatch: (row: Readonly<DataRow>) => Promise<void>
+  dispatch: (row: Readonly<DataRow>, onTransportAttempt: (started: boolean) => void) => Promise<void>
   captureTarget: (row: Readonly<DataRow>) => () => void
   /** 临时候选/输入证明不决定已确认目标是否成为新查询，避免关闭编辑器解除防重。 */
   captureInput?: (row: Readonly<DataRow>) => (() => void) | undefined
@@ -154,14 +154,29 @@ export class FlowRunCommandResource {
         }
         if (dispatched.has(key)) throw new FlowRunCommandUnknown('原审批命令已派发；禁止重复发送')
         dispatched.add(key)
+        // 先占用原命令。只有传输层明确报告尚未发送，才能在失败时释放。
+        let started: boolean | undefined
+        const onTransportAttempt = (sending: boolean) => {
+          if (started) throw Error('原审批命令禁止再次发送')
+          if (sending) {
+            assertCurrent()
+            assertCapture(row)
+            if (typeof key === 'string') inputProofs.get(key)?.()
+          }
+          started = sending
+        }
         try {
-          await dispatch(Object.freeze({...row}))
+          await dispatch(Object.freeze({...row}), onTransportAttempt)
           assertCurrent()
           assertCapture(row)
           const accepted = {...row}
           confirmed.set(key, accepted)
           return {...accepted}
         } catch (cause) {
+          if (started === false) {
+            dispatched.delete(key)
+            throw cause
+          }
           throw new FlowRunCommandUnknown('审批结果未知；保留原命令，禁止重复发送', {cause})
         }
       },

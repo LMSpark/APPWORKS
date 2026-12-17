@@ -115,7 +115,7 @@ export class FlowRunPageClient {
     return isRecord(value) ? value : {}
   }
 
-  async submitOrStart(params: FlowRunSubmitParams): Promise<void> {
+  async submitOrStart(params: FlowRunSubmitParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
       method: 'POST',
@@ -134,11 +134,11 @@ export class FlowRunPageClient {
         notifyType: normalizeText(params.notifyType),
       },
       headers: this.#headers(scope),
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 
-  async backByHistory(params: FlowRunBackParams): Promise<void> {
+  async backByHistory(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
       method: 'POST',
@@ -149,11 +149,11 @@ export class FlowRunPageClient {
         Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 
-  async forceBack(params: FlowRunBackParams): Promise<void> {
+  async forceBack(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     const nodeId = normalizeText(params.nodeId)
     if (!nodeId) throw new Error('强制退回缺少目标节点')
@@ -167,11 +167,11 @@ export class FlowRunPageClient {
         Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 
-  async rejectToCreator(params: FlowRunBackParams): Promise<void> {
+  async rejectToCreator(params: FlowRunBackParams, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const scope = this.#guard()
     await requestFlowOperationResult(this.#options.http, {
       method: 'POST',
@@ -182,7 +182,7 @@ export class FlowRunPageClient {
         Idea: params.idea ?? '',
       },
       headers: this.#headers(scope),
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 
@@ -200,7 +200,7 @@ export class FlowRunPageClient {
     return value
   }
 
-  async revokeCurrentStep(flowObjectId: string, curStepId: string): Promise<void> {
+  async revokeCurrentStep(flowObjectId: string, curStepId: string, onTransportAttempt?: (started: boolean) => void): Promise<void> {
     const wfid = normalizeText(flowObjectId)
     const stepId = normalizeText(curStepId)
     if (!wfid || !stepId) throw new Error('撤回缺少流程实例或步骤 ID')
@@ -210,7 +210,7 @@ export class FlowRunPageClient {
       path: '/api/Flow/FlowRevoke',
       params: {wfid, curStepID: stepId},
       headers: this.#headers(scope),
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 

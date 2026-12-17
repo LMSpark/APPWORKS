@@ -23,8 +23,8 @@ export async function requestFlowResult(http: HttpClientBase, command: FlowReque
 }
 
 /** 仅接纳已有的布尔肯定结果。其他载荷保留原次待核，后继业务结果另行回读。 */
-export async function requestFlowOperationResult(http: HttpClientBase, command: FlowRequestCommand): Promise<void> {
+export async function requestFlowOperationResult(http: HttpClientBase, command: FlowRequestCommand, onTransportAttempt?: (started: boolean) => void): Promise<void> {
   // 写请求不自动重发，也不把 HTTP 错误体内的成功标记当作原命令回执。
-  const result = await new LowcodeClient(http).requestResult({...command, retry: 0, preserveHttpError: true})
+  const result = await new LowcodeClient(http).requestResult({...command, onTransportAttempt, retry: 0, preserveHttpError: true})
   if (result !== true) throw new Error('审批服务未确认操作成功')
 }

@@ -146,7 +146,7 @@ it('captures the final parameter value only at confirmation and submits it throu
     await f.wrapper.get('.primary-action-button').trigger('click'); await flushPromises()
     await submitApprovalCommand(f.ds, {action: 'submit', flowObjectId: 'WF1', stepId: 'S1', nextNode: f.input.getEditingRow(f.id)?.['nextNode']})
     expect(f.dispatch).toHaveBeenCalledTimes(1)
-    expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({nextNode: [{NodeId: 'N1', ExecUserList: ['U1:张三']}]}))
+    expect(f.dispatch).toHaveBeenCalledWith(expect.objectContaining({nextNode: [{NodeId: 'N1', ExecUserList: ['U1:张三']}]}), expect.any(Function))
   } finally {f.wrapper.unmount(); f.runtime.dispose()}
 })
 

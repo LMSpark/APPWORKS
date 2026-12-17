@@ -60,3 +60,13 @@ describe('flow append user client', () => {
     await expect(client.addReceiveUsers(context, ['U1:甲'])).rejects.toThrow(/未确认/)
   })
 })
+
+it('reports intercepted append before transport', async () => {
+  const http = new FlowHttpStub()
+  const attempts: boolean[] = []
+  const client = createFlowAppendUserClient({http, scenarioId:'E328', readScope:() => ({token:'t', headers:{'X-AppId':'APP'}})})
+  http.interceptors.request.use({beforeDispatch: () => {throw Error('intercepted')}})
+  await expect(client.addReceiveUsers({rowid:'S', WFOBJID:'WF'}, ['U1:甲'], started => attempts.push(started))).rejects.toThrow()
+  expect(http.calls).toHaveLength(0)
+  expect(attempts).toEqual([false])
+})

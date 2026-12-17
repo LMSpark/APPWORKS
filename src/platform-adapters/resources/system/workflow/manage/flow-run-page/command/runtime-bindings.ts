@@ -22,8 +22,12 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
   if (!isRecord(table) || table['resourceType'] !== 'command' || table['resourceId'] !== FlowRunCommandResource.resourceId) throw Error('审批场景缺少正式命令声明')
   return {commandBindings: {[FlowRunCommandResource.resourceId]: view => {
     const ds = view.dataSet
+    const {token, headers} = input.readScope()
+    const appId = headers['X-AppId']
     const guard = () => {
       input.assertCurrent()
+      const scope = input.readScope()
+      if (scope.token !== token || scope.headers['X-AppId'] !== appId) throw Error('审批命令执行域已变化')
       if (!ds || ds.destroyed || ds.scenarioId !== FLOW_WORKBENCH_SCENARIO_ID || ds.getView('ApprovalCommand') !== view) throw Error('审批命令所属空间失效')
     }
     const client = createFlowRunPageClient({http: input.http, readScope: input.readScope, scenarioId: FLOW_MONITOR_SCENARIO_ID, assertCurrent: guard})
@@ -31,6 +35,7 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
     return new FlowRunCommandResource({view, guard,
       captureInput: row => row['action'] === 'append' ? captureAppendSelection(ds, row) : undefined,
       captureTarget: row => {
+        if (row['action'] === 'forceBack' && !String(row['nodeId'] ?? '').trim()) throw Error('强制退回缺少目标节点')
         guard()
         const key = row['targetStepViewKey'], explicit = key !== undefined && key !== ''
         const descriptor = typeof key === 'string' ? parseDataViewKey(key) : null
@@ -54,11 +59,11 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
           if (resolveSteps() !== steps || ds?.getView('WFOBJ_FLOW') !== instances) throw Error('审批命令原步骤或实例视图已变化')
         }
       },
-      dispatch: async row => {
+      dispatch: async (row, onTransportAttempt) => {
         const flowObjId = String(row['flowObjectId']), curStepId = String(row['stepId'])
         const params = {flowObjId, curStepId, nodeId: String(row['nodeId'] ?? ''), idea: String(row['idea'] ?? '')}
         switch (row['action']) {
-          case 'append': await appendClient.addReceiveUsers({rowid: curStepId, WFOBJID: flowObjId}, readFlowAppendReceivers(row['receiveUsers'])); break
+          case 'append': await appendClient.addReceiveUsers({rowid: curStepId, WFOBJID: flowObjId}, readFlowAppendReceivers(row['receiveUsers']), onTransportAttempt); break
           case 'submit': {
             const nextNode = Array.isArray(row['nextNode']) ? row['nextNode'].map((node: unknown) => {
               if (!isRecord(node) || typeof node['NodeId'] !== 'string') throw Error('审批节点输入无效')
@@ -68,13 +73,13 @@ export function createApprovalCommandBindings(input: Input): Pick<LowcodeDataSpa
             await client.submitOrStart({flowId: String(row['flowId'] ?? ''), flowObjId, curStepId, nextNode,
               formKey: String(row['formKey'] ?? ''),
               ...(row['formParams'] === undefined || row['formParams'] === '' ? {} : {formParams: readFlowFormParams(row['formParams'])}),
-              busRowid: String(row['busRowid'] ?? ''), idea: params.idea, isReturn: row['isReturn'] === true, notifyType: String(row['notifyType'] ?? ''), type: String(row['type'] ?? '')})
+              busRowid: String(row['busRowid'] ?? ''), idea: params.idea, isReturn: row['isReturn'] === true, notifyType: String(row['notifyType'] ?? ''), type: String(row['type'] ?? '')}, onTransportAttempt)
             break
           }
-          case 'back': await client.backByHistory(params); break
-          case 'forceBack': await client.forceBack(params); break
-          case 'toCreator': await client.rejectToCreator(params); break
-          case 'revoke': await client.revokeCurrentStep(flowObjId, curStepId); break
+          case 'back': await client.backByHistory(params, onTransportAttempt); break
+          case 'forceBack': await client.forceBack(params, onTransportAttempt); break
+          case 'toCreator': await client.rejectToCreator(params, onTransportAttempt); break
+          case 'revoke': await client.revokeCurrentStep(flowObjId, curStepId, onTransportAttempt); break
           default: throw Error('审批提交结构尚未绑定；本命令不派发')
         }
       },

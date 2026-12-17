@@ -68,6 +68,7 @@ export class FlowAppendUserClient {
   async addReceiveUsers(
     context: Partial<FlowAppendUserContext> | null | undefined,
     receiveUserList: readonly string[],
+    onTransportAttempt?: (started: boolean) => void,
   ): Promise<void> {
     const normalized = normalizeFlowAppendUserContext(context)
     if (!normalized.rowid || !normalized.WFOBJID) throw new Error('追加办理缺少步骤或流程实例身份')
@@ -79,7 +80,7 @@ export class FlowAppendUserClient {
       params: {stepId: normalized.rowid, wfId: normalized.WFOBJID},
       data: [...receiveUserList],
       headers,
-    })
+    }, onTransportAttempt)
     this.#options.assertCurrent?.()
   }
 

@@ -1,6 +1,6 @@
 /**
  * @module app:lowcode/resources/structured-config/logic-view/verification
- * 职责：目录和输出登记退出待核时只处理原视图的原批次，保留其他视图的编辑。
+ * 职责：目录、参数和输出登记退出待核时只处理原视图的原批次，保留其他视图的编辑。
  * 边界：退出不确认原次，也不撤销远端操作。当前值由原视图另行读取。
  */
 import {queryContextIdentity,RequestState,type DataView} from '@spark-appworks/spark-data'

@@ -585,22 +585,37 @@ describe('logic-view design page', () => {
     await wrapper.findAll('button').find(button => button.text() === '核验参数保存结果')!.trigger('click')
     await flushPromises()
     expect(http.saves).toHaveLength(1)
-    expect(params.hasUnconfirmedSave).toBe(false)
+    expect(params.hasUnconfirmedSave).toBe(true)
     expect(params.getEditingRow('P1')?.['testvalue']).toBe('later draft')
     expect(verifyOriginal).toHaveBeenCalledTimes(1)
     expect(verifyOriginal.mock.calls[0]![0].batchId).toBe(original)
     expect(verifyOriginal.mock.calls[0]![0].receiptViews[0]).toBe(params)
+    for(const label of ['退出参数核验','确认退出参数核验并重读']){
+      await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()
+    }
+    expect(params.hasUnconfirmedSave).toBe(true)
+    expect(params.getEditingRow('P1')?.['testvalue']).toBe('later draft')
   })
-  it('confirms an accepted parameter save by exact readback without sending a second write', async () => {
-    const prepare=vi.spyOn(LowcodeLogicView,'prepareEditor'),{wrapper} = await openDesigner(); http.failAfterWrite = true
+  it('keeps a matching parameter read pending until explicit exit without replay', async () => {
+    const prepare=vi.spyOn(LowcodeLogicView,'prepareEditor'),{wrapper,router} = await openDesigner(); http.failAfterWrite = true
     await editTestValue(wrapper, 'Accepted')
     expect(http.saves).toHaveLength(1)
     await wrapper.findAll('button').find(button => button.text() === '核验参数保存结果')!.trigger('click'); await flushPromises()
     expect(http.saves).toHaveLength(1)
     expect(http.records['_Base_ParamList']?.find(row => row['parid'] === 'P1')?.['testvalue']).toBe('Accepted')
     const page=prepare.mock.calls[0]![0],params=page.getDataSet(LowcodeLogicView.parameterScenarioId)!.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+    expect(params.hasUnconfirmedSave).toBe(true)
+    expect(wrapper.text()).toContain('原请求终态')
+    const click=async(label:string)=>{await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()}
+    await router.push({path:'/design',query:{viewId:'V2'}});await flushPromises()
+    expect(router.currentRoute.value.query['viewId']).toBe('V1')
+    await click('退出参数核验');await click('保留参数核验')
+    expect(params.hasUnconfirmedSave).toBe(true)
+    await click('退出参数核验');await click('确认退出参数核验并重读')
     expect(params.hasUnconfirmedSave).toBe(false)
     expect(params.hasEditingChanges()).toBe(false)
+    expect(params.getEditingRow('P1')?.['testvalue']).toBe('Accepted')
+    expect(http.saves).toHaveLength(1)
   })
   it('checks the stored design again when a parameter deletion is confirmed', async () => {
     const {wrapper} = await openDesigner()
@@ -629,7 +644,7 @@ describe('logic-view design page', () => {
     expect(wrapper.findAll('button').find(button => button.text() === '删除参数')!.attributes('disabled')).toBeDefined()
     expect(http.saves).toHaveLength(0)
   })
-  it('confirms an interrupted parameter deletion without deleting twice', async () => {
+  it('keeps a missing parameter pending until explicit exit without deleting twice', async () => {
     const {wrapper} = await openDesigner(); http.failAfterWrite = true
     await wrapper.find('.el-table__body-wrapper tbody tr').trigger('click'); await flushPromises()
     await wrapper.findAll('button').find(button => button.text() === '删除参数')!.trigger('click'); await flushPromises()
@@ -637,7 +652,12 @@ describe('logic-view design page', () => {
     expect(http.saves).toHaveLength(1)
     await wrapper.findAll('button').find(button => button.text() === '核验删除结果')!.trigger('click'); await flushPromises()
     expect(http.saves).toHaveLength(1)
+    expect(wrapper.findAll('button').some(button => button.text() === '核验删除结果')).toBe(true)
+    for(const label of ['退出参数核验','确认退出参数核验并重读']){
+      await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()
+    }
     expect(wrapper.findAll('button').some(button => button.text() === '核验删除结果')).toBe(false)
+    expect(http.saves).toHaveLength(1)
     expect(http.records['_Base_ParamList']?.some(row => row['parid'] === 'P1')).toBe(false)
   })
   it('does not carry a pending delete confirmation into a newly loaded target', async () => {
@@ -708,4 +728,24 @@ it('exits an unknown output registration without resending or discarding paramet
  const outputs=metadata.getView('Base_TblField',LowcodeLogicView.outputFieldViewId)!
  expect(outputs.hasUnconfirmedSave).toBe(false)
  expect(outputs.rows.map(row=>row['cnname'])).toEqual(['新编号'])
+})
+
+it('retains an unknown parameter creation and prevents it from authorizing design publication',async()=>{
+ const {page,wrapper}=await publishingPage()
+ const ds=await LowcodeLogicView.ensureParameters(page),view=ds.getView('_Base_ParamList',LowcodeLogicView.parameterViewId)!
+ const row=await view.addRow({parname:'newInput',pardesc:'说明',testvalue:'1'})
+ const id=view.getPkKey(row)!
+ http.failAfterWrite=true
+ await expect(ds.saveRecord(view,id)).rejects.toThrow()
+ await flushPromises()
+ const click=async(label:string)=>{await wrapper.findAll('button').find(b=>b.text()===label)!.trigger('click');await flushPromises()}
+ await click('核验参数保存结果')
+ expect(view.hasUnconfirmedSave).toBe(true)
+ await click('保存设计')
+ expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+ await click('退出参数核验');await click('确认退出参数核验并重读')
+ expect(view.hasUnconfirmedSave).toBe(false)
+ expect(view.rows.filter(item=>item['parname']==='newInput')).toHaveLength(1)
+ expect(http.saves).toHaveLength(1)
+ expect(wrapper.find('textarea').element.value).toContain('新编号')
 })

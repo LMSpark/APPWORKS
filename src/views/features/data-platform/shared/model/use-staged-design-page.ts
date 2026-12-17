@@ -181,7 +181,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
       const {batchId} = dataSet.saveJournal
       if (!batchId) throw new Error('缺少原保存批次')
       const result = await dataSet.verifySaveJournalAndRead({batchId, receiptViews: [view], readbackViews: []})
-      if (result.settlement !== 'confirmed') throw result.journal.originalError ?? new Error('原保存未完整确认')
+      if (result.settlement !== 'confirmed') throw result.verificationError ?? result.journal.originalError ?? new Error('原保存未完整确认')
     } catch (cause) {if (isCurrent(own)) error.value = cause instanceof Error ? cause.message : String(cause)}
     finally {busy.value = false}
   }

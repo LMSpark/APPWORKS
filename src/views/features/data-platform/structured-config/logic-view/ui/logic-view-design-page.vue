@@ -15,6 +15,10 @@
           <template v-else>
           <RendererTable :data-view-key="parameterKey" :children="parameterFields" :toolbar="parameterToolbar" :show-pagination="false" :show-data-view-meta="false" />
           <RendererButton :data-view-key="parameterKey" label="核验参数保存结果" :disabled="busy || parameterState.mutating || !parameterState.unknown" @click="verifyParameters" />
+          <template v-if="parameterState.unknown && deleteId===undefined">
+            <p role="status">参数保存结果未知。当前值不能确认原请求。</p>
+            <RendererButton :data-view-key="parameterKey" label="退出参数核验" :disabled="busy || parameterState.mutating" @click="confirmParameterExit=true" />
+          </template>
           <RendererButton :data-view-key="parameterKey" label="取消参数修改" :disabled="busy || parameterState.mutating || parameterState.unknown" @click="cancelParameters" />
           </template>
         </RendererTabPane>
@@ -42,13 +46,20 @@
       <RendererButton v-if="publicationState.canAcceptCurrent" :data-view-key="designKey" label="采用当前正式结果并结束发布" :disabled="busy" @click="acceptCurrent" />
       <RendererButton v-if="publicationState.canRetireNotAppliedOutputs" :data-view-key="designKey" label="放弃未生效的输出修改" :disabled="busy" @click="retireOutputs" />
       <RendererButton v-if="publicationState.pending && publicationState.canCancelBeforeDispatch" :data-view-key="designKey" label="取消未提交输出" :disabled="busy" @click="cancelOutputs" />
-      <RendererButton :data-view-key="designKey" label="放弃修改并重读" :disabled="busy || designView?.hasUnconfirmedSave === true || publicationState.pending && !publicationState.canCancelBeforeDispatch" @click="reload" />
+      <RendererButton :data-view-key="designKey" label="放弃修改并重读" :disabled="busy || parameterState.unknown || designView?.hasUnconfirmedSave === true || publicationState.pending && !publicationState.canCancelBeforeDispatch" @click="reload" />
           </template>
-          <template v-else><p role="alert">{{ designError }}</p><RendererButton :data-view-key="designKey" label="重试读取设计" :disabled="busy" @click="retryDesign" /></template>
+          <template v-else><p role="alert">{{ designError }}</p><RendererButton :data-view-key="designKey" label="重试读取设计" :disabled="busy || parameterState.unknown" @click="retryDesign" /></template>
         </RendererTabPane>
       </RendererTabs>
-      <RendererDialog v-if="deleteId !== undefined" :data-view-key="parameterKey" :model-value="true" title="删除参数" :close-disabled="parameterBusy || parameterState.unknown" @update:model-value="open => {if (!open) cancelDelete()}">
-        <p>确定删除选中的视图参数？</p>
+      <RendererDialog v-if="confirmParameterExit" :data-view-key="parameterKey" :model-value="true" title="退出参数核验" :close-disabled="busy || parameterBusy" @update:model-value="open=>{if(!open)confirmParameterExit=false}">
+        <p>退出将丢弃本次参数草稿并重读。原请求结果仍未知，服务端操作不会撤销。</p>
+        <RendererButton :data-view-key="parameterKey" label="确认退出参数核验并重读" :disabled="busy || parameterState.mutating" @click="exitParameters" />
+        <RendererButton :data-view-key="parameterKey" label="保留参数核验" :disabled="busy || parameterState.mutating" @click="confirmParameterExit=false" />
+      </RendererDialog>
+      <RendererDialog v-else-if="deleteId !== undefined" :data-view-key="parameterKey" :model-value="true" title="删除参数" :close-disabled="parameterBusy || parameterState.unknown" @update:model-value="open => {if (!open) cancelDelete()}">
+        <p v-if="parameterState.unknown">参数删除结果未知。查不到记录不能确认原请求。</p>
+        <p v-else>确定删除选中的视图参数？</p>
+        <RendererButton v-if="parameterState.unknown" :data-view-key="parameterKey" label="退出参数核验" :disabled="busy || parameterState.mutating" @click="confirmParameterExit=true" />
         <RendererButton :data-view-key="parameterKey" :label="parameterState.unknown ? '核验删除结果' : '确认删除'" :disabled="parameterBusy" @click="confirmDelete" />
         <RendererButton :data-view-key="parameterKey" label="取消" :disabled="parameterBusy || parameterState.unknown" @click="cancelDelete" />
       </RendererDialog>
@@ -65,6 +76,7 @@ import {FieldJson, RendererButton, RendererDialog, RendererForm, RendererTable, 
 import LogicViewNodeEditor from './logic-view-node-editor.vue'
 import {LOGIC_VIEW_DESIGN_VIEW} from '@/platform-adapters/resources/structured-config/logic-view/design-ops'
 import {LowcodeLogicView} from '@/platform-adapters/resources/structured-config/logic-view/resource'
+import {captureLogicViewExit} from '@/platform-adapters/resources/structured-config/logic-view/verification'
 import {LogicViewPublication} from '@/platform-adapters/resources/structured-config/logic-view/output/publication'
 import {useStagedDesignPage} from '@/views/features/data-platform/shared/model/use-staged-design-page'
 
@@ -75,6 +87,7 @@ const designKey = computed(() => buildDataViewKey(LOGIC_VIEW_DESIGN_VIEW, 'defau
 const catalogKey = computed(() => buildDataViewKey(LowcodeLogicView.catalogMetaName, 'editorTarget', scenarioId.value))
 const parameterKey = buildDataViewKey(LowcodeLogicView.parameterModelName, LowcodeLogicView.parameterViewId, LowcodeLogicView.parameterScenarioId)
 const activeTab = ref('basic'), revision = ref(0), deleteId = ref<string | number>(), parameterBusy = ref(false)
+const confirmParameterExit=ref(false),exitOriginalParameter=shallowRef<()=>void>()
 const confirmExit=ref(false),nodeEditing=ref(false),completeEditing=ref(false)
 const publication=shallowRef<LogicViewPublication>()
 const publicationState=computed(()=>{
@@ -85,7 +98,7 @@ const publicationState=computed(()=>{
   canCancelBeforeDispatch:command?.canCancelBeforeDispatch===true,canSave:!command?.pending||command.canSave}
 })
 useSystemPageDirtySource({get isDirty(){return nodeEditing.value||completeEditing.value||publication.value?.pending===true}})
-const retainInput=()=>!(nodeEditing.value||completeEditing.value||publication.value?.pending)
+const retainInput=()=>!(nodeEditing.value||completeEditing.value||publication.value?.pending||parameterState.value.unknown||parameterBusy.value||parameterView.value?.mutating)
 onBeforeRouteUpdate(retainInput)
 onBeforeRouteLeave(retainInput)
 const {runtime, designView, designError, loading, ready, busy, error, saveChanges, verifyOriginalSave, refreshDesign} = useStagedDesignPage({
@@ -130,14 +143,23 @@ const parameterState = computed(() => {
   return {pending: !!view && (view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges()),
     unknown: view?.hasUnconfirmedSave === true, mutating: view?.mutating === true || parameterBusy.value}
 })
+watch([parameterView,()=>parameterState.value.unknown],([view,unknown])=>{
+ confirmParameterExit.value=false
+ exitOriginalParameter.value=undefined
+ if(!view||!unknown)return
+ const target=view.dataSet?.saveJournal.views[0]
+ if(target&&target.tableName===view.tableName&&target.viewId===view.viewId){
+  exitOriginalParameter.value=captureLogicViewExit(view,target.ids)
+ }
+})
 const basicFields: SparkNode[] = [{type: 'r-text', props: {field: 'name', label: '名称', readonly: true}},
   {type: 'r-text', props: {field: 'description', label: '摘要', readonly: true}}]
-const parameterFields: SparkNode[] = ['parname', 'pardesc', 'testvalue'].map((field, index) => ({type: 'r-text',
-  props: {field, label: ['参数名', '中文名', '测试值'][index], editOnDblclick: true, saveOnCellExit: true}}))
+const parameterFields = computed<SparkNode[]>(()=>['parname', 'pardesc', 'testvalue'].map((field, index) => ({type: 'r-text',
+  props: {field, label: ['参数名', '中文名', '测试值'][index], editOnDblclick: true, saveOnCellExit: true, readonly: parameterState.value.unknown || publicationState.value.canExitOutputs}})))
 const parameterToolbar = computed<RToolbarProps>(() => ({children: [
   {type: 'r-button', props: {label: '新增参数', action: 'append-row', setCurrentRowOnSuccess: true,
-    appendPayload: {parname: '', pardesc: '', testvalue: ''}, disabled: busy.value || parameterState.value.pending || parameterState.value.unknown || parameterState.value.mutating}},
-  {type: 'r-button', props: {label: '删除参数', permAction: 'delete', disabled: busy.value || parameterState.value.unknown || parameterState.value.mutating,
+    appendPayload: {parname: '', pardesc: '', testvalue: ''}, disabled: busy.value || publicationState.value.canExitOutputs || parameterState.value.pending || parameterState.value.unknown || parameterState.value.mutating}},
+  {type: 'r-button', props: {label: '删除参数', permAction: 'delete', disabled: busy.value || publicationState.value.canExitOutputs || parameterState.value.unknown || parameterState.value.mutating,
     onClick: () => {const view = parameterView.value, row = view?.currentRow; if (view && row) deleteId.value = view.getPkKey(row)}}},
 ]}))
 async function runPublication(action:()=>Promise<void>|void):Promise<void>{
@@ -174,6 +196,7 @@ async function acceptCurrent():Promise<void>{await runPublication(()=>publicatio
 async function retireOutputs():Promise<void>{await runPublication(()=>publication.value?.retireNotAppliedOutputs())}
 async function cancelOutputs():Promise<void>{await runPublication(()=>publication.value?.cancelBeforeDispatch())}
 async function reload(): Promise<void> {
+ if(parameterState.value.unknown)return
  if(busy.value||nodeEditing.value||completeEditing.value)return
  try{
   if(publication.value&&!publication.value.finished)publication.value.cancelBeforeDispatch()
@@ -181,7 +204,21 @@ async function reload(): Promise<void> {
   await refreshDesign({discardChanges:true})
  }catch(cause){error.value=cause instanceof Error?cause.message:String(cause);triggerRef(publication)}
 }
-async function retryDesign(): Promise<void> {await refreshDesign()}
+async function retryDesign(): Promise<void> {if(!parameterState.value.unknown)await refreshDesign()}
+async function exitParameters():Promise<void>{
+ const view=parameterView.value,exit=exitOriginalParameter.value
+ if(!view||!confirmParameterExit.value||busy.value||parameterState.value.mutating)return
+ confirmParameterExit.value=false;parameterBusy.value=true;error.value=''
+ try{
+  if(!exit||view.queryContext['viewId']!==viewId.value)throw Error('缺少原参数核验目标')
+  exit()
+  deleteId.value=undefined
+  await view.refresh()
+  if(view.loadingError)throw view.loadingError
+  if(!view.isCompleteResult())throw Error('参数核验已退出，当前参数未完整读取')
+ }catch(cause){if(parameterView.value===view)error.value=cause instanceof Error?cause.message:String(cause)}
+ finally{parameterBusy.value=false;revision.value++}
+}
 async function verifyParameters(): Promise<void> {await verifyOriginalSave(parameterKey)}
 function cancelParameters(): void {
   const view = parameterView.value

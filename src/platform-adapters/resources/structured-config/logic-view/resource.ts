@@ -52,6 +52,8 @@ export class LowcodeLogicView {
      if(id===this.parameterScenarioId){
       const outputs=dataSet.getView('Base_TblField',this.outputFieldViewId)?.dataTable
       outputs?.setCrudConfig({...outputs.crudConfig,requireOriginalReceipt:true})
+      const parameters=dataSet.getView(this.parameterModelName,this.parameterViewId)?.dataTable
+      parameters?.setCrudConfig({...parameters.crudConfig,requireOriginalReceipt:true})
      }
      return dataSet
     }catch(cause){dataSet.destroy();throw cause}
@@ -92,10 +94,12 @@ export class LowcodeLogicView {
   checkInterfaceInputs(node,source)
   const names=logicViewParameterReferences(design)
   const readBindings=async()=>{
+   const parameters=dataSet.getView(this.parameterModelName,this.parameterViewId)
+   if(parameters?.hasUnconfirmedSave||parameters?.mutating)throw Error('参数保存尚未确认，不能继续发布')
    if(!names.size)return
-   const template=dataSet.getView(this.parameterModelName,this.parameterViewId)
-   if(!template)throw Error('视图参数未装配')
-   const bindings=await readParameterBindings(template,viewId,names)
+   if(!parameters)throw Error('视图参数未装配')
+   const bindings=await readParameterBindings(parameters,viewId,names)
+   if(parameters.hasUnconfirmedSave||parameters.mutating)throw Error('参数保存尚未确认，不能继续发布')
    input.assertCurrent()
    return bindings
   }

@@ -4,7 +4,7 @@
  * 边界：设计定义写入不能代替业务数据查询，保存结果仍需按原视图复核。
  * AI用途：追踪视图标识与提交内容的配对。
  */
-import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
+import {AjaxResultError, isRecord, requestAjaxResult, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {DesignResourceRejection, requestDesignResult} from '../../shared/http-record-guards.js'
 import type {DataSpaceRequestScope} from '@spark-appworks/spark-data'
 
@@ -43,23 +43,27 @@ export class LogicViewDesignClient {
     }
   }
 
-  public async read(viewId: string): Promise<LogicViewDesignPayload> {
+  public async read(viewId: string, purpose: 'open' | 'readback' = 'open'): Promise<LogicViewDesignPayload> {
     const id = viewId.trim()
     if (!id) throw new Error('逻辑视图 viewId 不能为空')
     const scope = this.captureScope()
     let result: unknown
     try {
-      result = await requestDesignResult(this.http, {url: '/api/ViewData/GetView', method: 'POST', params: {viewId: id}, headers: scope.headers})
+      result = await requestAjaxResult(this.http, {url: '/api/ViewData/GetView', method: 'POST', params: {viewId: id}, headers: scope.headers},
+        {preserveHttpError: true})
       this.assertCurrent(scope)
     } catch (error) {
       this.assertCurrent(scope)
-      // 目录记录存在但从未保存过设计 JSON 时，后端把文件服务的“文件不存在”业务失败层层包装后返回；
-      // 这是合法的“尚未设计”状态（对照 JsonDataServiceImpl 对同一场景的处理），不是真实故障。
-      if (error instanceof DesignResourceRejection && error.message.includes('文件不存在')) return {viewId: id, data: []}
+      // 仅打开时兼容原有未设计响应。保存后的缺文件不能证明原提交未生效。
+      if (purpose === 'open' && error instanceof AjaxResultError && error.code === 500
+        && error.message === '[500] [404] 文件不存在') return {viewId: id, data: []}
       throw error
     }
     if (result === null || typeof result !== 'object') throw new Error('逻辑视图设计读取结果无效')
-    const data = 'data' in result ? (result).data : result
+    if (isRecord(result) && Object.entries(result).some(([key, value]) => key.toLowerCase() === 'viewid' && value !== id)) {
+      throw new DesignResourceRejection('逻辑视图返回的 viewId 与请求目标不一致')
+    }
+    const data = 'data' in result ? result.data : result
     return {viewId: id, data: parseLogicViewDesign(data)}
   }
 

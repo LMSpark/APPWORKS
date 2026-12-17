@@ -3,7 +3,7 @@
  * 职责：按设计文件、正式输出两个独立提交边界编排一次逻辑视图发布。
  * 边界：仅持原运行实例、原捕获及只读证明；草稿、查询、提交与未知核验仍归SPARK data。
  */
-import {RequestState,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
+import {RequestState,withQueryView,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch,type DataSpaceDefinitionSavePart} from '../../../../data-space/model-source/data-space-definition-save'
 import {readStructuredConfigScope} from '../../catalog'
@@ -12,7 +12,7 @@ import {LowcodeLogicView} from '../resource'
 import type {LogicViewOutputEdit} from './publication-edit'
 
 type Input=Readonly<{page:PageRuntime;viewId:string;assertCurrent:()=>void}>
-type Phase='new'|'prepared'|'file-confirmed'|'done'|'cancelled'
+type Phase='new'|'prepared'|'output-pending'|'done'|'cancelled'
 type RecoveryValues=ReadonlyArray<Readonly<{present:boolean;value:unknown}>>
 type RecoveryProof=Readonly<{target:DataSpaceDefinitionCapture;query:string;draft:string;rows:ReadonlyArray<Readonly<{id:string;row:DataRow|undefined;values:RecoveryValues}>>}>
 function canonical(value:unknown):unknown{
@@ -30,6 +30,7 @@ export class LogicViewPublication{
  readonly #dataSet:DataSet
  readonly #file:DataView
  readonly #query:string
+ readonly #baseline:string
  readonly #proof:string
  readonly #assertScope:()=>void
  #phase:Phase='new'
@@ -53,11 +54,13 @@ export class LogicViewPublication{
    ||input.page.call.scenarioInputs?.[LowcodeLogicView.navigationScenarioId]?.['viewId']!==input.viewId
    ||input.page.call.scenarioInputs[LowcodeLogicView.parameterScenarioId]?.['viewId']!==input.viewId)throw Error('逻辑视图发布缺少原正式工作区')
   this.#dataSet=dataSet;this.#file=file;this.#query=this.fileQuery()
+  const original=file.dirtyTracking.getOriginal(input.viewId)??file.rows.find(row=>file.getPkKey(row)===input.viewId)
+  this.#baseline=designProof(original?.['designJson'])
   this.#proof=designProof(file.getEditingRow(input.viewId)?.['designJson'])
   this.scope();file.events.on('editingFieldChanged',this.#onFileInput)
  }
  /** 原发布尚有待处理阶段；即便文件已干净也参与关闭保护。 */
- get pending():boolean{return !this.finished&&(this.#busy||!!this.#output||!!this.#fileCapture||this.#phase==='file-confirmed')}
+ get pending():boolean{return !this.finished&&(this.#busy||!!this.#output||!!this.#fileCapture||this.#phase==='output-pending')}
  /** 原意图已经确认或明确取消。 */
  get finished():boolean{return this.#phase==='done'||this.#phase==='cancelled'}
  /** 仅正式回执证明原文件和输出均确认；采用当前结果或退休不算成功。 */
@@ -89,6 +92,26 @@ export class LogicViewPublication{
   this.scope();const id=this.input.viewId,row=this.#file.getEditingRow(id)
   if(!row||this.#file.getPkKey(row)!==id||row['viewId']!==id||this.#fileEdited||designProof(row['designJson'])!==this.#proof
    ||clean&&(this.#file.hasEditingChanges(id)||this.#file.dirtyTracking.hasPendingChanges(id)))throw Error('原设计已变化；新修改已保留，不能继续原输出发布')
+ }
+ /** 独立回读不替换编辑器。写文件前比原查询基线，登记输出前比本次设计。 */
+ private async verifyPublication(file:boolean):Promise<void>{
+  const output=this.#output,id=this.input.viewId
+  if(!output)throw Error('原输出发布意图缺失')
+  this.checkDesign(!file);this.checkOutputs()
+  await output.verify()
+  this.checkDesign(!file);this.checkOutputs()
+  await withQueryView(this.#file,'logicPublicationDesign',async view=>{
+   if(view.queryContext['viewId']!==id)throw Error('正式设计查询目标已变化')
+   await view.refresh()
+   this.checkDesign(!file);this.checkOutputs()
+   if(view.loadingError)throw view.loadingError
+   const row=view.rows[0]
+   if(view.requestState!==RequestState.Loaded||view.rows.length!==1||!row||view.getPkKey(row)!==id
+    ||row['viewId']!==id||view.fieldAccess(row,'designJson').read!=='visible'
+    ||designProof(row['designJson'])!==(file?this.#baseline:this.#proof))throw Error('正式设计已变化，请重新打开核对后再发布')
+  })
+  this.checkDesign(!file);this.checkOutputs();output.assertUnchanged()
+  if(!file)this.#fileConfirmed=true
  }
  private checkOutputs():void{
   if(this.#outputEdited)throw Error('原输出发布期间出现新修改，不能继续旧意图')
@@ -128,15 +151,11 @@ export class LogicViewPublication{
     if(!result.success)throw Error(result.message??'设计原生编辑应用失败')
     this.checkDesign();if(this.#file.hasEditingChanges(this.input.viewId))throw Error('设计仍有未应用输入')
    },
-   check:async()=>{
-    this.checkDesign(!input.file);this.checkOutputs()
-    await this.#output?.verify()
-    this.checkDesign(!input.file);this.checkOutputs()
-   },
+   check:()=>this.verifyPublication(input.file),
    targets:()=>[{tableName:input.tableName,viewId:input.viewId,ids:[...input.ids]}],
    dispatched:capture=>{if(input.file)this.#fileCapture=capture;else this.#outputCapture=capture},
    confirm:()=>{
-    if(input.file){this.#fileConfirmed=true;this.#phase='file-confirmed';this.checkDesign(true)}
+    if(input.file){this.#fileConfirmed=true;this.#phase='output-pending';this.checkDesign(true)}
     else{this.finish();if(this.#fileEdited||this.#outputEdited)throw Error('原发布已确认，新修改已保留')}
     return Promise.resolve()
    },failed:stage=>{if(stage==='dispatched'){const capture=input.file?this.#fileCapture:this.#outputCapture;if(capture)this.captureRecoveryProof(capture)}},
@@ -169,13 +188,13 @@ export class LogicViewPublication{
     this.checkDesign();this.checkOutputs()
     if(this.#file.hasEditingChanges(this.input.viewId)||this.#file.dirtyTracking.hasPendingChanges(this.input.viewId)){
      await DataSpaceDefinitionSave.run([this.part({dataSet:this.#dataSet,tableName:LOGIC_VIEW_DESIGN_VIEW,viewId:this.#file.viewId,ids:[this.input.viewId],file:true})])
-    }else{this.#fileConfirmed=true;this.#phase='file-confirmed'}
+    }else{this.#phase='output-pending'}
    }
-   if(this.#phase==='file-confirmed'){
+   if(this.#phase==='output-pending'){
     this.checkDesign(true);this.checkOutputs()
     const metadata=this.#metadata,output=this.#output
     if(!metadata||!output)throw Error('原输出发布意图缺失')
-    if(!output.ids.length){await output.verify();this.checkDesign(true);this.checkOutputs();this.finish();return}
+    if(!output.ids.length){await this.verifyPublication(false);this.finish();return}
     await DataSpaceDefinitionSave.run([this.part({dataSet:metadata,tableName:'Base_TblField',viewId:LowcodeLogicView.outputFieldViewId,ids:output.ids,file:false})])
    }
   }finally{this.#busy=false}
@@ -191,7 +210,7 @@ export class LogicViewPublication{
    if(result==='accepted-current')throw Error('采用当前结果不能证明原输出发布成功')
    if(result==='not-applied')return
    if(output)this.finish()
-   else{this.#fileConfirmed=true;this.#phase='file-confirmed';this.checkDesign(true);this.checkOutputs()}
+   else{this.#fileConfirmed=true;this.#phase='output-pending';this.checkDesign(true);this.checkOutputs()}
   }catch(cause){this.captureRecoveryProof(capture);throw cause}finally{this.#busy=false}
  }
  /** 仅撤销尚未派发的本次输出暂存；已确认文件和文件新输入均保留。 */

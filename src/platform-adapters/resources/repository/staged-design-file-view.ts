@@ -23,7 +23,7 @@ export type StagedDesignExecutorOptions = Readonly<{
   jsonFields?: readonly string[]
   /** 文件定义字段的编辑授权由当次正式目录查询提供；省略仍为只读查询结果。不能用于数据库权限推导。 */
   editing?: Readonly<{fields: readonly string[]; allowed: (scopeId: string, view: DataView) => boolean}>
-  loadRow: (scopeId: string) => Promise<Record<string, unknown>>
+  loadRow: (scopeId: string, purpose: 'open' | 'readback') => Promise<Record<string, unknown>>
   persistRow: (row: Readonly<DataRow>) => Promise<void>
 }>
 
@@ -88,7 +88,7 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
       guard()
       const scope = viewScope(target, options.scopeField)
       if (!scope) return queryResult(target, [], scope)
-      const row = await options.loadRow(scope)
+      const row = await options.loadRow(scope, 'open')
       assertScope(target, scope)
       const pk = String(row['rowid'] ?? scope)
       if (pk !== scope || row[options.scopeField] !== scope) throw new Error('DESIGN_SCOPE_STALE: 设计回读目标不一致')
@@ -123,7 +123,7 @@ export function createStagedDesignExecutor(options: StagedDesignExecutorOptions,
           }
         }
         assertScope(view, captured.scope)
-        const read = await options.loadRow(captured.scope)
+        const read = await options.loadRow(captured.scope, 'readback')
         assertScope(view, captured.scope)
         if (!options.columns.every(column => matches(column.name, captured.row[column.name], read[column.name]))) {
           if (recovering && options.columns.every(column => matches(column.name, captured.baseline[column.name], read[column.name]))) {

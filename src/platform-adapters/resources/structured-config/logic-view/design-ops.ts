@@ -35,8 +35,8 @@ export function createLogicViewDesignExecutor(input: LogicViewDesignExecutorInpu
     jsonFields: ['designJson'],
     editing: {fields: ['designJson'], allowed: (viewId, view) => {guard(); return editorTargetAllows(viewId, view)}},
     columns: [{name: 'rowid', primary: true}, {name: 'viewId'}, {name: 'designJson'}],
-    loadRow: async viewId => {
-      const payload = await client.read(viewId)
+    loadRow: async (viewId, purpose) => {
+      const payload = await client.read(viewId, purpose)
       return {rowid: viewId, viewId, designJson: JSON.stringify(payload.data, null, 2)}
     },
     persistRow: async row => {

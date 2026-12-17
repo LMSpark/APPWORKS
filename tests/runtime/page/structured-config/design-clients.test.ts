@@ -63,6 +63,21 @@ describe('LogicViewDesignClient', () => {
     expect(payload.data).toEqual([{Name: 'Orders', Fields: []}])
     expect(calls).toEqual([{url: '/api/ViewData/GetView', data: undefined, params: {viewId: 'V1'}}])
   })
+  it.each([{viewId:'V2'}, {viewId:null}, {viewId:'V1',ViewId:'V2'}, {viewId:' V1 '}])(
+    'rejects a contradictory declared GetView identity %j', async identity => {
+      vi.spyOn(http,'request').mockResolvedValue({Code:200,Result:{...identity,data:[]}})
+      await expect(client().read('V1')).rejects.toThrow('viewId')
+    })
+  it('keeps the matching envelope and unrelated node identities separate',async()=>{
+    const data=[{Name:'Orders',viewId:'nested'}]
+    vi.spyOn(http,'request').mockResolvedValue({Code:200,Result:{viewId:'V1',data}})
+    await expect(client().read('V1')).resolves.toEqual({viewId:'V1',data})
+  })
+  it.each([[403,'[500] [404] 文件不存在'],[500,'拒绝访问，文件不存在'],[500,'[500] [404] 文件不存在，禁止访问']] as const)(
+    'keeps a rejected read distinct from an empty design (%s, %s)',async(Code,Message)=>{
+      vi.spyOn(http,'request').mockResolvedValue({Code,Message,Result:null})
+      await expect(client().read('V1')).rejects.toThrow(Message)
+    })
   it('rejects an empty viewId before requesting', async () => {
     const request = vi.spyOn(http, 'request')
     await expect(client().read('  ')).rejects.toThrow('逻辑视图 viewId 不能为空')

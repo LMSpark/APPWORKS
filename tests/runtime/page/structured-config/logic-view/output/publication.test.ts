@@ -301,6 +301,74 @@ describe('logic view two-source publication through original DataSets',()=>{
   await command.verify()
   expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1);expect(http.saves).toHaveLength(0)
  })
+ it('uses the original baseline for a draft already applied locally before publication',async()=>{
+  const {page,file,command}=await workspace()
+  command.dispose()
+  expect((await file.applyEditingRows(['V1'])).success).toBe(true)
+  const retry=new LogicViewPublication({page,viewId:'V1',assertCurrent:()=>{}})
+  commands.push(retry)
+  await retry.save()
+  expect(retry.published).toBe(true)
+  expect(http.logicDesigns['V1']).toEqual(design('新编号'))
+  expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ })
+ it('reads an unchanged design independently without writing it again',async()=>{
+  const {command,file}=await workspace(design('old'))
+  file.discardPendingChanges()
+  const reads=()=>http.posts.filter(post=>post.url.includes('GetView')).length
+  const before=reads()
+  await command.save()
+  expect(command.published).toBe(true)
+  expect(reads()).toBeGreaterThan(before)
+  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  expect(http.saves.map(save=>save.table)).toEqual(['Base_TblField'])
+ })
+ it.each(['dirty','clean','no-delta'])('refuses a replaced stored design before publication (%s)',async mode=>{
+  if(mode==='no-delta')http.records['Base_TblField']=http.records['Base_TblField']!.filter(row=>row['rowid']!=='OLD')
+  const {command,file}=await workspace(mode==='dirty'?design('new'):design('old'))
+  if(mode!=='dirty')file.discardPendingChanges()
+  http.logicDesigns['V1']=design('concurrent')
+  await expect(command.save()).rejects.toThrow('正式设计')
+  expect(http.logicDesigns['V1']).toEqual(design('concurrent'))
+  expect(http.saves).toHaveLength(0)
+  expect(http.posts.some(post=>post.url.includes('SaveView'))).toBe(false)
+  expect(command.published).toBe(false)
+  expect(command.fileConfirmed).toBe(false)
+  command.cancelBeforeDispatch()
+ })
+ it('rechecks the stored design after file confirmation and before output registration',async()=>{
+  const {command}=await workspace()
+  const request=http.request.bind(http)
+  let saved=false
+  http.onFile=()=>{saved=true}
+  vi.spyOn(http,'request').mockImplementation(async config=>{
+   const result=await request(config)
+   if(saved&&String(config.url).endsWith('GetView'))http.logicDesigns['V1']=design('concurrent')
+   return result
+  })
+  await expect(command.save()).rejects.toThrow('正式设计')
+  expect(command.fileConfirmed).toBe(true)
+  expect(command.published).toBe(false)
+  expect(http.saves).toHaveLength(0)
+  expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+ })
+ it('keeps an empty baseline pending when the saved design cannot be read back',async()=>{
+  http.logicDesigns['V1']=[]
+  const {command,file}=await workspace()
+  let saved=false
+  http.onFile=()=>{saved=true}
+  const request=http.request.bind(http)
+  vi.spyOn(http,'request').mockImplementation(async config=>{
+   if(saved&&String(config.url).endsWith('GetView'))return {Code:500,Message:'[500] [404] 文件不存在',Result:null}
+   return request(config)
+  })
+  await expect(command.save()).rejects.toThrow()
+  await expect(command.verify()).rejects.toThrow()
+  expect(file.hasUnconfirmedSave).toBe(true)
+  expect(command.needsVerification).toBe(true)
+  expect(http.posts.filter(post=>post.url.includes('SaveView'))).toHaveLength(1)
+  expect(http.saves).toHaveLength(0)
+ })
  it('rechecks the source after applying the local file draft and before SaveView',async()=>{
   const {file,command}=await workspace()
   const apply=file.applyEditingRows.bind(file)

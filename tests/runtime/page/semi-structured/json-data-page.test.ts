@@ -614,3 +614,65 @@ it.each(['','  \n\t'])('distinguishes blank stored JSON from an empty object and
  expect(state.uploads).toEqual([])
  expect(state.http.saves).toEqual([])
 })
+
+it.each(['replaced','missing','redirected','import'] as const)('rechecks the original uploaded JSON before retrying registration (%s)',async mode=>{
+ const f=await open()
+ state.http.rejectNextSave=true
+ if(mode==='import'){
+  pickJson('订单.json','[false,0,null]')
+  await f.click('导入JSON')
+ }else{
+  await f.click('新增')
+  await setNewName(f.wrapper,'原目录')
+  await f.click('创建JSON')
+ }
+ expect(f.wrapper.text()).toContain('Rejected before write')
+ expect(state.uploads).toHaveLength(1)
+ const file=state.uploads[0]!,id=file.slice(0,-5),text=state.files.get(file)!
+ const catalog=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!.getView('Base_JsonData')!
+ if(mode==='missing')state.files.delete(file)
+ else if(mode==='redirected')catalog.updateEditingValue(id,'path','/NewApp/data.json')
+ else state.files.set(file,'{"other":true}')
+ await f.click('继续保存目录')
+ expect(state.http.saves).toEqual([])
+ expect(state.uploads).toEqual([file])
+ expect(state.dirty[0]?.isDirty).toBe(true)
+ expect(f.wrapper.text()).toContain('暂不能登记')
+ if(mode==='redirected')catalog.updateEditingValue(id,'path','')
+ state.files.set(file,text)
+ await f.click('继续保存目录')
+ expect(state.http.saves).toHaveLength(1)
+ expect(state.http.saves[0]?.added[0]?.['rowid']).toBe(id)
+ expect(state.uploads).toEqual([file])
+ expect(state.dirty[0]?.isDirty).toBe(false)
+})
+
+it('refuses a replaced JSON between upload confirmation and the first catalog insert',async()=>{
+ const f=await open()
+ await f.click('新增')
+ await setNewName(f.wrapper,'原登记')
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const release=ds.setSaveCompletionHandler(()=>{
+  state.files.set(state.uploads[0]!,'{"replaced":true}')
+ })
+ await f.click('创建JSON')
+ release()
+ expect(f.wrapper.text()).toContain('原文件正文已变化')
+ expect(state.http.saves).toEqual([])
+ expect(state.uploads).toHaveLength(1)
+ expect(state.dirty[0]?.isDirty).toBe(true)
+})
+
+it('verifies only the pending catalog request for a previously uploaded JSON import',async()=>{
+ const f=await open()
+ pickJson('原登记.json','[false,0,null]')
+ state.http.failAfterWrite=true
+ await f.click('导入JSON')
+ expect(f.wrapper.text()).toContain('核验目录保存结果')
+ const reads=state.reads.length
+ await f.click('核验目录保存结果')
+ expect(state.reads).toHaveLength(reads)
+ expect(state.uploads).toHaveLength(1)
+ expect(state.http.saves).toHaveLength(1)
+ expect(state.dirty[0]?.isDirty).toBe(false)
+})

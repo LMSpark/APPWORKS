@@ -1,4 +1,4 @@
-import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
+import {buildDataViewKey,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {assertCreatedJsonDocument} from '@/platform-adapters/resources/semi-structured/json-data/document-resource'
@@ -16,7 +16,7 @@ export type JsonDataScriptHostOptions=Readonly<{
 export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,editable=false}:JsonDataScriptHostOptions){
  let document:DataView|undefined
  let creating:string|undefined
- let fileConfirmed=false
+ let fileConfirmed:{row:DataRow|undefined}|undefined
  let inputPending=false
  let pickingFile=false
  let imported=false
@@ -64,7 +64,7 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
     if(catalog.getPkKey(row)!==key||!catalog.dirtyTracking.isPendingCreate(key))throw new Error('JSON目录新增草稿缺失')
     creating=key
     imported=command==='jsonData.importDocument'
-    fileConfirmed=false
+    fileConfirmed=undefined
     try{
      const view=LowcodeJsonData.openDocument(dataSet,key,{create:true})
      document=view
@@ -144,17 +144,21 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
      if(!fileConfirmed){
       const result=await settleSemiStructuredSave(view)
       assertActive()
-      fileConfirmed=creating===id
+      fileConfirmed=creating===id?{row:view.rows[0]}:undefined
       if(result.followUpError)throw new Error(`正文已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
       if(result.verified&&fileConfirmed)return
      }
      if(creating===id&&catalog){
+      if(!catalog.hasUnconfirmedSave){
+       await verifyRegistrationSource(view,catalog,fileConfirmed?.row)
+       assertActive()
+      }
       const result=await settleSemiStructuredSave(catalog,{id,operation:'create'})
       assertActive()
       view.dataTable?.destroyView(view.viewId)
       document=undefined
       creating=undefined
-      fileConfirmed=false
+      fileConfirmed=undefined
       pendingReadbacks.add(id)
       if(result.followUpError)return {closed:true,directoryReadPending:true,readError:`正文和目录已保存，但后续处理失败。${result.followUpError.message}`}
       try{
@@ -189,5 +193,25 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
    if(document!==next)throw new Error('JSON_DOCUMENT_STALE')
    return binding(next,id)
   },
+ }
+}
+
+/** 目录登记前只读核对本次已确认的正文，不接纳后来的同名文件。 */
+async function verifyRegistrationSource(view:DataView,catalog:DataView,row:DataRow|undefined):Promise<void>{
+ try{
+  const check=()=>{
+   const id=row&&view.getPkKey(row)
+   if(!row||typeof id!=='string'||view.queryContext['jsonId']!==id||view.rows.length!==1||view.rows[0]!==row
+    ||view.fieldAccess(row,'content').read!=='visible'||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()
+    ||!catalog.dirtyTracking.isPendingCreate(id)||catalog.getEditingRow(id)?.['path']!==''){
+    throw new Error('原文件或目录草稿已改变')
+   }
+   return row['content']
+  }
+  const expected=check()
+  const current=await view.previewSource()
+  if(check()!==expected||current.content!==expected)throw new Error('原文件正文已变化')
+ }catch(cause){
+  throw new Error(`正文已保存，暂不能登记：${cause instanceof Error?cause.message:String(cause)}`,{cause})
  }
 }

@@ -23,7 +23,7 @@ async function fixture(){
  const options={api:{readTextFile:read},fileUpload:{uploadWorkingText:upload,uploadTextVersion:createUpload},assertCurrent:()=>{if(!current)throw new Error('STALE')}}
  const ds=new LowcodeDataSpaceAssembler(runtime,http).assemble({config,space:{dataSpaceId:'JSON',name:'JSON'},models,relations:[],fileExecutors:{JsonDocumentFile:createJsonDocumentExecutor(options)}}).dataSet;sets.push(ds)
  const catalog=ds.getView('Base_JsonData')!;await catalog.refresh()
- return {ds,catalog,read,upload,createUpload,files,lose:()=>{lose=true},stale:()=>{current=false},open:(id='J1',create=false)=>openJsonDocumentView({dataSet:ds,catalog,jsonId:id,...options,...(create?{create:true}:{})})}
+ return {http,ds,catalog,read,upload,createUpload,files,lose:()=>{lose=true},stale:()=>{current=false},open:(id='J1',create=false)=>openJsonDocumentView({dataSet:ds,catalog,jsonId:id,...options,...(create?{create:true}:{})})}
 }
 describe('raw JSON document file through SPARK data',()=>{
  it('reads the proven jsondatapath locator and preserves nested arrays, null and false on scoped file save',async()=>{
@@ -116,4 +116,74 @@ it('rejects a foreign file after a refused creation at the same name',async()=>{
  expect(view.loadingError?.message).toContain('JSON_DOCUMENT_CREATE_CONFLICT')
  expect(f.createUpload).toHaveBeenCalledOnce()
  expect(f.catalog.dirtyTracking.isPendingCreate(id)).toBe(true)
+})
+
+it.each(['reading','saving','same-source'] as const)('keeps the original JSON catalog path for a same-name file while %s',async mode=>{
+ const f=await fixture(),view=f.open()
+ const reload=async()=>{
+  if(mode!=='same-source')f.http.records['Base_JsonData']![0]!['path']='/OtherApp/data.json'
+  await f.catalog.refresh()
+  expect(f.catalog.rows[0]?.['path']).toBe(mode==='same-source'?'/NewApp/data.json':'/OtherApp/data.json')
+ }
+ if(mode==='reading')f.read.mockImplementationOnce(async()=>{await reload();return '{"old":true}'})
+ await view.refresh()
+ if(mode==='reading'){
+  expect(view.loadingError?.message).toMatch(/JSON_DOCUMENT_TARGET|FILE_RESOURCE_IDENTITY/)
+  expect(view.rows).toEqual([])
+ }else{
+  expect(view.loadingError).toBeNull()
+  expect(view.rows[0]).not.toHaveProperty('catalogPath')
+  view.updateEditingValue('J1','content','{"edited":true}')
+  await reload()
+  const save=()=>f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+  if(mode==='same-source'){
+   expect((await save()).success).toBe(true)
+   expect(f.upload).toHaveBeenCalledOnce()
+   return
+  }
+  await expect(save()).rejects.toThrow(/JSON_DOCUMENT_TARGET|FILE_RESOURCE_IDENTITY/)
+  expect(view.hasUnconfirmedSave).toBe(false)
+  expect(view.hasEditingChanges('J1')).toBe(true)
+  expect(view.getEditingRow('J1')?.['content']).toBe('{"edited":true}')
+ }
+ expect(f.read).toHaveBeenCalledOnce()
+ expect(f.upload).not.toHaveBeenCalled()
+ expect(f.createUpload).not.toHaveBeenCalled()
+})
+
+it('verifies a lost JSON response only after the original same-name source returns',async()=>{
+ const f=await fixture(),view=f.open()
+ await view.refresh()
+ view.updateEditingValue('J1','content','{"edited":true}')
+ const save=()=>f.ds.saveChanges({views:[{tableName:view.tableName,viewId:view.viewId}]})
+ f.lose()
+ await expect(save()).rejects.toThrow('lost response')
+ const reads=f.read.mock.calls.length,row=f.http.records['Base_JsonData']![0]!
+ row['path']='/OtherApp/data.json'
+ await f.catalog.refresh()
+ await expect(save()).rejects.toThrow(/JSON_DOCUMENT_TARGET|FILE_RESOURCE_IDENTITY/)
+ expect(view.hasUnconfirmedSave).toBe(true)
+ expect(f.read).toHaveBeenCalledTimes(reads)
+ row['path']='/NewApp/data.json'
+ await f.catalog.refresh()
+ expect((await save()).success).toBe(true)
+ expect(f.upload).toHaveBeenCalledOnce()
+ expect(view.hasUnconfirmedSave).toBe(false)
+})
+
+it('pins the JSON source at open before the first deferred query and permits an independent reopen',async()=>{
+ const f=await fixture(),view=f.open()
+ f.http.records['Base_JsonData']![0]!['path']='/OtherApp/data.json'
+ await f.catalog.refresh()
+ await view.refresh()
+ expect(view.loadingError?.message).toContain('JSON_DOCUMENT_TARGET')
+ expect(f.read).not.toHaveBeenCalled()
+ expect(()=>f.open()).toThrow('JSON_DOCUMENT_TARGET')
+ view.dataTable!.destroyView(view.viewId)
+ f.files.set('data.json','{"version":2}')
+ const next=f.open()
+ await next.refresh()
+ expect(next.rows).toMatchObject([{jsonId:'J1',fileName:'data.json',content:'{"version":2}'}])
+ expect(f.read).toHaveBeenCalledOnce()
+ expect(f.upload).not.toHaveBeenCalled()
 })

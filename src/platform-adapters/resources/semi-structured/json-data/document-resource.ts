@@ -14,7 +14,7 @@ export const JSON_DOCUMENT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:
 export const JSON_DOCUMENT_QUERY_PARAMETERS=Object.freeze({default:Object.freeze([{name:'jsonId',type:'string',label:'JSON目录ID',required:true},{name:'create',type:'boolean',label:'创建自身ID文件'}])})
 type DocumentTransport=Readonly<{api:Pick<LowcodeDesignApi,'readTextFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'|'uploadTextVersion'>;assertCurrent():void}>
 type OpenOptions=Readonly<{dataSet:DataSet;catalog:DataView;jsonId:string;create?:boolean}>
-function locate(catalog:DataView,jsonId:string):string{
+function locate(catalog:DataView,jsonId:string){
  if(jsonId.length===0||jsonId.trim()!==jsonId||catalog.dataSet?.destroyed||catalog.tableName!=='Base_JsonData')throw new Error('JSON_DOCUMENT_TARGET: 目录实例身份不匹配')
  const rows=catalog.rows.filter(row=>catalog.getPkKey(row)===jsonId),row=rows[0]
  if(!row||rows.length!==1||catalog.fieldAccess(row,'rowid').read!=='visible'||catalog.fieldAccess(row,'path').read!=='visible')throw new Error('JSON_DOCUMENT_TARGET: 当前正式目录未返回唯一可读目标')
@@ -23,7 +23,7 @@ function locate(catalog:DataView,jsonId:string):string{
  if(path!==null&&path!==undefined&&typeof path!=='string')throw new Error('JSON_DOCUMENT_TARGET: 文件路径不是文本')
  const name=typeof path==='string'&&path.trim()?path.slice(path.lastIndexOf('/')+1):`${jsonId}.json`
  if(name.length===0||name.trim()!==name||name==='.'||name==='..'||/[\\/\u0000-\u001f\u007f]/.test(name))throw new Error('JSON_DOCUMENT_TARGET: 文件名无效')
- return name
+ return {fileName:name,catalogPath:path}
 }
 function assertCreate(catalog:DataView,id:string,fileName:string):void{
  if(!catalog.dirtyTracking.isPendingCreate(id)||catalog.addActionState()!=='enabled'||fileName!==`${id}.json`)throw new Error('JSON_DOCUMENT_CREATE: 仅本次正式目录待新增行可创建自身ID文件')
@@ -31,30 +31,30 @@ function assertCreate(catalog:DataView,id:string,fileName:string):void{
 /** 从正式声明的默认视图派生独立目标，不动态添加表或重新绑定executor。 */
 export function openJsonDocumentView({dataSet,catalog,jsonId,create=false}:OpenOptions):DataView{
  if(catalog.dataSet!==dataSet)throw new Error('JSON_DOCUMENT_TARGET: 目录实例身份不匹配')
- const fileName=locate(catalog,jsonId)
+ const {fileName,catalogPath}=locate(catalog,jsonId)
  if(create)assertCreate(catalog,jsonId,fileName)
  const table=dataSet.getTable(JSON_DOCUMENT_TABLE),source=table?.getView('default')
  if(!source||table?.resourceType!=='file'||table.resourceId!==JSON_DOCUMENT_RESOURCE_ID)throw new Error('JSON_DOCUMENT_DECLARATION: 正式场景未声明JSON文件资源')
  const existing=table.getView(`document-${jsonId}`)
- if(existing){if(existing.queryContext['jsonId']!==jsonId||existing.queryContext['create']!==create)throw new Error('JSON_DOCUMENT_TARGET: 文档视图目标不可改绑');return existing}
+ if(existing){if(existing.queryContext['create']!==create)throw new Error('JSON_DOCUMENT_TARGET: 文档视图目标不可改绑');assertOpenedDocument(existing,jsonId,catalogPath);return existing}
  const view=source.createQueryView(`document-${jsonId}`)
- view.queryContext={jsonId,create}
+ openedDocuments.set(view,{jsonId,create,catalogPath});view.queryContext={jsonId,create}
  return view
 }
 /** 首次装配注入传输，每个目标仅保存目录身份与创建阶段证据，不保存正文副本。 */
 export function createJsonDocumentExecutor(options:DocumentTransport):Parameters<DataView['bindQueryExecutor']>[0]{
  let dataSet:DataSet|undefined
  const catalogs=new Map<string,DataView>(),creationAllowed=new Set<string>(),creationAttempts=new Set<string>()
- const context=(target:FileResourceTarget)=>{options.assertCurrent();const catalog=catalogs.get(target.key);if(!catalog||catalog.dataSet!==dataSet||locate(catalog,target.key)!==target.fields['fileName'])throw new Error('JSON_DOCUMENT_TARGET: 正式目录的文件定位已变化，请重开');return catalog}
+ const context=(target:FileResourceTarget)=>{options.assertCurrent();const catalog=catalogs.get(target.key);if(!catalog||catalog.dataSet!==dataSet||locate(catalog,target.key).catalogPath!==target.fields['catalogPath'])throw new Error('JSON_DOCUMENT_TARGET: 正式目录的文件定位已变化，请重开');return catalog}
  const pendingCreate=(target:FileResourceTarget)=>{const catalog=context(target);return creationAllowed.has(target.key)&&catalog.dirtyTracking.isPendingCreate(target.key)&&catalog.addActionState()==='enabled'}
  return createFileResourceAdapterExecutor({resourceId:JSON_DOCUMENT_RESOURCE_ID,contentField:'content',
   target:view=>{
    options.assertCurrent();const id=view.queryContext['jsonId'],catalog=view.dataSet?.getView('Base_JsonData')
    if(typeof id!=='string'||!catalog||dataSet&&dataSet!==view.dataSet)throw new Error('JSON_DOCUMENT_TARGET: 目录实例身份不匹配')
-   dataSet=view.dataSet;const fileName=locate(catalog,id)
+   dataSet=view.dataSet;const {fileName,catalogPath}=locate(catalog,id);assertOpenedDocument(view,id,catalogPath)
    if(!catalogs.has(id)&&view.queryContext['create']===true){assertCreate(catalog,id,fileName);creationAllowed.add(id)}
    catalogs.set(id,catalog)
-   return {key:id,fields:{jsonId:id,fileName}}
+   return {key:id,fields:{jsonId:id,fileName,catalogPath}}
   },
   assertCurrent:target=>{if(target)context(target);else options.assertCurrent()},canCreate:pendingCreate,canDelete:()=>false,
   canWrite:target=>{const catalog=context(target),row=catalog.rows.find(candidate=>catalog.getPkKey(candidate)===target.key);return pendingCreate(target)||!!row&&catalog.editActionState(row)==='enabled'},
@@ -97,7 +97,16 @@ export function createJsonDocumentExecutor(options:DocumentTransport):Parameters
 
 /** 新增只写自身 ID 文件。后置目录必须仍指向该文件，不能拿同键替代文件接续编辑。 */
 export function assertCreatedJsonDocument(catalog:DataView,id:string):void{
- if(catalog.dirtyTracking.isPendingCreate(id)||locate(catalog,id)!==`${id}.json`){
+ if(catalog.dirtyTracking.isPendingCreate(id)||locate(catalog,id).fileName!==`${id}.json`){
   throw new Error('JSON_DOCUMENT_TARGET: 新增目录未指向原文件，请核实登记')
+ }
+}
+
+/** 首次查询可能延后，命名视图必须沿用打开时的目录键、原路径与创建意图。 */
+const openedDocuments=new WeakMap<DataView,Readonly<{jsonId:string;create:boolean;catalogPath:string|null|undefined}>>()
+function assertOpenedDocument(view:DataView,id:string,path:string|null|undefined):void{
+ const opened=openedDocuments.get(view)
+ if(opened?.jsonId!==id||opened.catalogPath!==path||view.queryContext['jsonId']!==id||view.queryContext['create']!==opened.create){
+  throw new Error('JSON_DOCUMENT_TARGET: 文档视图目标不可改绑')
  }
 }

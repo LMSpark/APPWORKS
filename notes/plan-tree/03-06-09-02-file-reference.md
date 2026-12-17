@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+第 921 批（03-06-09-02-01，JSON 文件来源）。[打开](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L41)固定目录键、原路径和创建意图，[首次查询](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L54)及[传输前后](../../src/platform-adapters/resources/semi-structured/json-data/document-resource.ts#L48)复核原来源。完整路径参与文件目标身份，不投影到正文行，不改变服务定位。核[同名换源与同源重查](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L121)、[原响应丢失后恢复](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L154)和[延迟查询及独立重开](../../tests/runtime/page/semi-structured/json-document-file.test.ts#L174)。旧草稿不能发往同名新来源，未知只核原目标。路径相同仍须按正文基线校验，正式文件版本与企业归属待文件服务方取证。
+
 2026-12-13 第三十七批（文件与引用，1 批）核验文件视图重装配和目录查询的固定输入。同值换序应复用，嵌套缺项与显式空输入应区分，冲突时不得调用文件传输或目录列举。同键目标字段也按原生值锁定，文件保留历史范围。两轮新增反例各 2 项先失败，修复后定向 46 例及页面工具消费者 245 例通过。实服待验。
 
 上传成功但登记失败后仅恢复未完成部分。原文件只读打开两次，确认零上传、零新增引用。

@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1169 批（03-02-04-02-07，本地）。[场景装配](../../src/platform-adapters/data-space/assembler.ts#L391)按正式模型 ID 检查本次适配器登记，继承值、访问器或显式空值在绑定前拒绝。未登记专用适配器的普通模型仍使用正式来源。[同一工单设计](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L655)按 A 命令、B 普通查询、A 命令独立装配，核各自资源和模式。夹具不证明真实租户映射与业务权限。
+
 2026-12-19 第 1168 批（03-02-04-02-06，本地验证）。工作包 20。[蓝图策划](../../src/services/project-planning/project-planning-ai-runner.ts#L155)和[页面设计](../../src/services/page-design/page-design-agent-workflow-binding.ts#L72)共用[节点调用检查](../../src/services/project-planning/blueprint-invocation.ts#L10)。正式树整体回读时，逐一核对已有节点及本轮批准新增的身份。仅批准修改说明不能替换发布指针、桌面或移动目标、打开方式、菜单发布、场景和模型。[派发前](../../tests/app/services/project-planning-ai-runner.test.ts#L419)变化拦截旧输入。[已确认保存](../../tests/app/services/project-planning-ai-runner.test.ts#L480)后错配保留原请求、候选和已保存状态，拒绝覆盖当前树及交给页面使用。发布指针不代表附件版本。正式身份授权和附件写入仍待服务合同。
 
 2026-12-19 第 1167 批（03-02-04-02-05，本地验证）。工作包 20。[审查交接](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L422)按原次草稿归属区分独立替换和审查时复制。[拒绝按钮](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L46)分别提示保留人工稿或恢复原稿。人工重建稿即使与候选同文也保持拒绝，[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L122)明确说明相同正文及保留来源。[工单登记](../../tests/app/dev/page-publication-ai-review.ts#L271)覆盖首次和连续拒绝、单次保存、清单读回与[独立重开](../../tests/app/dev/page-publication-ai-review.ts#L369)。[挂载测试](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L1427)核按钮文案和点击时的稿件。未验跨会话正式采用及企业启用。

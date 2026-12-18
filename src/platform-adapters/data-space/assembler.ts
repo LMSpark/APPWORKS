@@ -264,7 +264,7 @@ export class LowcodeDataSpaceAssembler {
       new Set(table.columns.filter(column => Boolean(column.computeExpression) && column.name !== '_pk').map(column => column.name)))
      LowcodeDataSpaceViewFields.validateSelection({...view.toJson()},
       new Set(LowcodeDataSpaceViewFields.selectionColumns(view, outputNames).map(column => column.name)))
-    }, ...(input.modelAdapters?.[model.id] === undefined ? {} : {adapter: input.modelAdapters[model.id]})})
+    }, ...modelAdapterOptions(input.modelAdapters, model.id)})
    }
    this.bindOwnersAndValidate(dataSet, input)
    return {dataSet, diagnostics: relations.diagnostics}
@@ -385,4 +385,15 @@ function configureRuntimeViews(dataSet: DataSet, configure: (dataSet: DataSet) =
   dataSet.getTable(name) !== table || table.resourceId !== resourceId || table.resourceType !== resourceType)) {
   throw new Error('RUNTIME_DATA_SET_PLAN_SOURCE: 配置视图时改变了正式计划的表或资源身份')
  }
+}
+
+/** 普通模型可不登记适配器。已有同键时只接受本次登记的固定值，不能借用继承值或回落到普通查询。 */
+function modelAdapterOptions(bindings: LowcodeDataSpaceAssemblerInput['modelAdapters'], id: string): Pick<FormalModelBindingInput, 'adapter'> {
+ if (!bindings || !(id in bindings)) return {}
+ const entry = Object.getOwnPropertyDescriptor(bindings, id)
+ if (entry && Object.hasOwn(entry, 'value')) {
+  const adapter = bindings[id]
+  if (adapter) return {adapter}
+ }
+ throw new Error(`SCENARIO_MODEL_ADAPTER: ${id} 正式模型适配器登记无效`)
 }

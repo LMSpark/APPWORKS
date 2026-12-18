@@ -651,3 +651,38 @@ describe('declared readonly projections',()=>{
  })
 
 })
+
+describe('formal order model adapter registration', () => {
+ const command = {kind:'command'} as const
+ const load = (sourceName:string, modelAdapters:Record<string, typeof command>) => {
+  const http = new NoRequest()
+  const runtime = new DataSpaceRuntimeApi({http,readScope:()=>({token:sourceName,headers:{}})})
+  const bind = vi.spyOn(runtime,'bindModelTable')
+  const assemble = () => new LowcodeDataSpaceAssembler(runtime,http).assemble({
+   config,space,models:[{...formal,sourceName,sourceType:'平台接口'}],relations:[],modelAdapters,
+  })
+  return {bind,assemble}
+ }
+ it('isolates command mode by the current registration when reopening the same order design',()=>{
+  for (const source of ['orders_A','orders_B','orders_A']) {
+   const registered = source === 'orders_A'
+   const {bind,assemble} = load(source,registered ? {MODEL:command} : {OTHER:command})
+   const {dataSet} = assemble()
+   try {
+    expect(bind).toHaveBeenCalledOnce()
+    expect(bind.mock.calls[0]?.[2]?.adapter).toBe(registered ? command : undefined)
+    expect(dataSet.getTable('Orders')?.resourceId).toBe(source)
+   } finally {dataSet.destroy()}
+  }
+ })
+ it.each(['inherited','accessor','undefined'])('rejects %s order registration before owner binding',kind=>{
+  const adapters:Record<string,typeof command> = {}
+  const get = vi.fn(()=>command)
+  if(kind==='inherited') Object.setPrototypeOf(adapters,{MODEL:command})
+  else Object.defineProperty(adapters,'MODEL',kind==='accessor'?{get}:{value:undefined})
+  const {bind,assemble} = load('orders_B',adapters)
+  expect(assemble).toThrow('SCENARIO_MODEL_ADAPTER')
+  expect(get).not.toHaveBeenCalled()
+  expect(bind).not.toHaveBeenCalled()
+ })
+})

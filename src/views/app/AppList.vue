@@ -49,7 +49,7 @@ import { NativePageRuntimeSession } from '@spark-appworks/spark-app'
 import {PAGE_RUNTIME, RendererList, RendererPageHeader, RendererSection, useSparkComponent, consumeRequiredPageService} from '@spark-appworks/spark-component'
 import type { DataRow, DataView, SparkNode } from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
-import {loadLowcodeApplicationCatalog, projectLowcodeApplication, readCatalogApplicationStatus, readLowcodeApplicationCatalogView, STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
+import {loadLowcodeApplicationCatalog, projectLowcodeApplication, readCatalogApplicationStatus, readCatalogSystemFlag, readLowcodeApplicationCatalogView, STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
 const router = useRouter()
 const { sparkProvide, sparkRemove, sparkConsume } = useSparkComponent({ type: 'app-list' })
@@ -98,8 +98,8 @@ const scenarioRowChildren = computed<SparkNode[]>(() => {
       id: 'app-actions',
       props: {wrap: true, gridColSpan: 24},
       children: [
-      button('app-home-tag', '应用工场', { disabled: true, buttonType: 'warning', onBeforeRender: condition('IsSys', row => Number(row['IsSys'] ?? 0) === 1) }),
-      button('app-standard-tag', '应用', { disabled: true, buttonType: 'info', onBeforeRender: condition('IsSys', row => Number(row['IsSys'] ?? 0) !== 1) }),
+      button('app-home-tag', '应用工场', { disabled: true, buttonType: 'warning', onBeforeRender: condition('IsSys', (row, view) => readCatalogSystemFlag(view, row) === true) }),
+      button('app-standard-tag', '应用', { disabled: true, buttonType: 'info', onBeforeRender: condition('IsSys', (row, view) => readCatalogSystemFlag(view, row) === false) }),
       button('app-stopped', '已停用，刷新目录', {buttonType: 'warning', onClick: loadProjects,
         onBeforeRender: condition('rowid', (row, view) => readCatalogApplicationStatus(view, row) === STOPPED_APPLICATION_STATUS)}),
       button('app-switch', '进入应用', {buttonType: 'primary', onClick: handleSwitch,

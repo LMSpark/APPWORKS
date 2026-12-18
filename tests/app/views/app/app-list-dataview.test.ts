@@ -7,10 +7,10 @@ import {PAGE_SERVICE, useSparkComponent, type PageServiceCapability} from '@spar
 import AppList from '@/views/app/AppList.vue'
 
 const state = vi.hoisted(() => ({
-  rows: [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}] as Array<{rowid: string; AppName: string; AppDesc: string; IsSys?: number; AppType?: string | number}>,
+  rows: [{rowid: 'APP-1', AppName: 'alpha', AppDesc: 'Alpha', IsSys: 0}] as Array<{rowid: string; AppName: string; AppDesc: string; IsSys?: unknown; AppType?: string | number}>,
   dataViewLoad: vi.fn(async () => ({success: true, refreshStatus: 'read' as const})),
   applicationCatalogLoad: vi.fn(async () => ({scenarioId: '7AB874097A1E8711A42FD845939A6E05'})),
-  hideStatus: false,
+  hideStatus: false, hideFlag: false,
   disposed: 0,
   allPages: true,
   distinct: true as boolean | undefined,
@@ -88,7 +88,7 @@ const RendererListStub = defineComponent({
   setup(props) {
     return () => {
       const row = state.rows[0]
-      const dataSource = {fieldAccess: (_row: unknown, field: string) => ({read: field === 'AppType' && state.hideStatus ? 'hidden' : 'visible'})}
+      const dataSource = {fieldAccess: (_row: unknown, field: string) => ({read: (field === 'AppType' && state.hideStatus) || (field === 'IsSys' && state.hideFlag) ? 'hidden' : 'visible'})}
       const children = props.children as Array<{id: string; type: string; props?: Record<string, unknown>; children?: Array<{id: string; props?: Record<string, unknown>}>}>
       const toolbar = children.find(child => child.type === 'r-toolbar')
       const switchAction = toolbar?.children?.find(child => child.id === 'app-switch')
@@ -128,7 +128,7 @@ const RendererPageHeaderStub = defineComponent({
 const mounted: Array<{unmount: () => void}> = []
 afterEach(() => {
   mounted.splice(0).forEach(item => item.unmount())
-  Object.assign(state, {hideStatus:false, allPages:true, distinct:true, catalogTotal:undefined, projectId:'APP', loadedScenarioIds:[],
+  Object.assign(state, {hideStatus:false, hideFlag:false, allPages:true, distinct:true, catalogTotal:undefined, projectId:'APP', loadedScenarioIds:[],
     rows:[{rowid:'APP-1', AppName:'alpha', AppDesc:'Alpha', IsSys:0}], catalogCurrent:true, rowCurrent:true})
   state.openApplication.mockReset()
   vi.clearAllMocks()
@@ -431,4 +431,26 @@ it.each(['success', 'failure'])('keeps the reactivated directory usable after a 
   if (!check) throw Error('缺少当前目录选择核验')
   expect(check).not.toThrow()
   expect(pageService.showMessage).not.toHaveBeenCalled()
+})
+
+it.each([0, '0', 1, '1', null, '', '01', ' 1 ', true, 2])('uses only the formal catalog flag for application tags (%j)', async flag => {
+  state.projectId = ''
+  state.rows[0]!.IsSys = flag
+  const {wrapper} = await mountAt('/app-list')
+  const visible = wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')
+  if (!visible) throw Error('未取得应用卡片的可见项')
+  expect(visible.includes('app-home-tag')).toBe(flag === 1 || flag === '1')
+  expect(visible.includes('app-standard-tag')).toBe(flag === 0 || flag === '0')
+  expect(visible).toContain('app-switch')
+  expect(state.openApplication).not.toHaveBeenCalled()
+})
+
+it('omits both application tags when the catalog flag is hidden', async () => {
+  state.hideFlag = true
+  state.rows[0]!.IsSys = 1
+  const {wrapper} = await mountAt('/app-list')
+  const visible = wrapper.get('[data-testid="scenario-list"]').attributes('data-visible-children')
+  expect(visible).not.toContain('app-home-tag')
+  expect(visible).not.toContain('app-standard-tag')
+  expect(visible).toContain('app-switch')
 })

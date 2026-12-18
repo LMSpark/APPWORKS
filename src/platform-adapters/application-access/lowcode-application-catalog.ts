@@ -87,8 +87,8 @@ function readableText(view: DataView, row: DataRow, field: string): string | und
   const value = row[field]
   return typeof value === 'string' ? value.trim() : undefined
 }
-
-function readableDefault(view: DataView, row: DataRow): boolean | undefined {
+/** 卡片标签与目录投影只识别可读的 0/1，不能据此推断企业默认应用或当前人的权限。 */
+export function readCatalogSystemFlag(view: DataView, row: DataRow): boolean | undefined {
   if (!Object.hasOwn(row, 'IsSys') || view.fieldAccess(row, 'IsSys').read !== 'visible') return undefined
   const value = row['IsSys']
   if (value === 1 || value === '1') return true
@@ -127,7 +127,7 @@ export function projectLowcodeApplication(view: DataView, row: DataRow): Lowcode
   const enterpriseShortName = readableText(view, row, 'EntShortName')
   const appType = readCatalogApplicationStatus(view, row)
   const name = applicationName && applicationName.length > 0 ? applicationName : code && code.length > 0 ? code : id
-  const isDefault = readableDefault(view, row)
+  const isDefault = readCatalogSystemFlag(view, row)
   return {id, name, ...(code === undefined ? {} : {code}), ...(description === undefined ? {} : {description}),
     ...(enterpriseId === undefined ? {} : {enterpriseId}), ...(enterpriseShortName === undefined ? {} : {enterpriseShortName}),
     ...(appType ? {appType} : {}), ...(isDefault === undefined ? {} : {isDefault})}

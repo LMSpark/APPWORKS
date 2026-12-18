@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/data-platform/semi-structured/json-data/ui/json-data-page
+职责：按项目和导航场景装配 JSON 目录工具及运行实例。
+边界：目录域只读，离开前检查未处理输入和文件选择。
+AI用途：复用场景加载和实例释放流程，将正文操作交给当前脚本宿主。
+-->
 <template>
  <DisplayAlert v-if="error" alert-type="error" :title="error" :closable="false" />
  <SparkPageRenderer v-else-if="runtime && host" :page-runtime="runtime" :host="host"

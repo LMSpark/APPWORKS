@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-transform-operation-dialog
 职责：展示原规则删除确认或明确处理待提交修改的入口。
 边界：提交、原异常核验及取消由公共记录操作能力承接，不复制规则草稿。
+AI用途：按原规则的操作状态选择确认删除、处理修改或核验结果。
 -->
 <template>
   <slot />

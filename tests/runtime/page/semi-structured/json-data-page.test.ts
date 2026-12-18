@@ -733,3 +733,27 @@ it('distinguishes a damaged upload from a changed document before retrying the o
  expect(state.http.saves).toHaveLength(1)
  expect(state.uploads).toEqual([file])
 })
+
+it('keeps the confirmed JSON text when both the live row and file change before registration retry',async()=>{
+ const f=await open()
+ await f.click('新增')
+ await setNewName(f.wrapper,'原目录')
+ state.http.rejectNextSave=true
+ await f.click('创建JSON')
+ expect(f.wrapper.text()).toContain('Rejected before write')
+ const file=state.uploads[0]!,id=file.slice(0,-5),original=state.files.get(file)!
+ const ds=f.wrapper.getComponent(SparkPageRenderer).props('pageRuntime')!.getDataSet(SCENE)!
+ const row=ds.getTable('JsonDocumentFile')!.getView(`document-${id}`)!.rows[0]!
+ expect(row['content']).toBe(original)
+ row['content']='{"other":true}'
+ state.files.set(file,'{"other":true}')
+ await f.click('继续保存目录')
+ expect(state.http.saves).toEqual([])
+ expect(f.wrapper.text()).toContain('暂不能登记')
+ row['content']=original
+ state.files.set(file,original)
+ await f.click('继续保存目录')
+ expect(state.http.saves).toHaveLength(1)
+ expect(state.http.saves[0]?.added[0]?.['rowid']).toBe(id)
+ expect(state.uploads).toEqual([file])
+})

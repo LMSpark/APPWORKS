@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-list-page
+职责：编排 PDF 规则目录、文件选择、校验提交与历史结果读取。
+边界：校验结果按原请求恢复，规则编辑与校验执行分别处理。
+AI用途：根据原请求标识恢复校验结果，避免重复提交文件。
 -->
 <template>
   <SparkPageRenderer v-if="ready && catalogRuntime && catalogHost" :page-runtime="catalogRuntime"

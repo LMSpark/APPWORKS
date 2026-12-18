@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-transform-rule-dialog
 职责：在原规则DataView固定单记录上编排编辑、取消及精确保存。
 边界：不复制规则草稿、不创建查询或保存owner；未知结果沿原DataSet捕获核验。
+AI用途：按打开时的规则身份绑定表单，避免列表换行改变提交目标。
 -->
 <template>
   <slot />

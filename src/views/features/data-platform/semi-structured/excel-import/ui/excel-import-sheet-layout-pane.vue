@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-sheet-layout-pane
-职责：用标准绑定组件维护单组主表、明细和相对表尾；不持有布局草稿或保存owner。
+职责：用标准绑定组件维护单组主表、明细和相对表尾。
+边界：布局草稿和提交由宿主视图负责。
+AI用途：设计工作表区域时按原组分别绑定主表、明细及表尾位置。
 -->
 <template>
   <section class="excel-layout-pane">

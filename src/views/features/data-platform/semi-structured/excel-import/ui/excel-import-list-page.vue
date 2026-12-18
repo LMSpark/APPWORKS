@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-list-page
+职责：列出 Excel 导入方案，编排新增、修改、模板上传和设计入口。
+边界：模板文件与方案目录分别确认，待核操作保留原对象。
+AI用途：区分模板上传和目录续办，使用选中方案的正式键进入设计。
 -->
 <template>
   <SparkPageRenderer v-if="catalogToolRuntime && catalogHost" :page-runtime="catalogToolRuntime" :route-snapshot="routeSnapshot" :host="catalogHost" />

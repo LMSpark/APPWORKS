@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-transform-rules-pane
 职责：编排增强规则的原视图列表及单记录新增、编辑和删除确认。
 边界：标准组件绑定同一DataView，原DataSet精确提交；方案开关由同一宿主slot维护其独立数据来源。
+AI用途：区分方案开关与单条转换规则，按原视图接入规则操作。
 -->
 <template>
   <section class="excel-transform-rules">

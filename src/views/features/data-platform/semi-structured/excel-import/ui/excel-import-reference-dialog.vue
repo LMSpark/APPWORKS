@@ -14,6 +14,7 @@ import {LowcodeDictionary} from '@/platform-adapters/resources/structured-config
 import {ExcelDictionaryReferenceFields,type ExcelFieldReference} from '@/platform-adapters/resources/semi-structured/excel-import/field-reference'
 const props=defineProps<{dataViewKey:string;reference:ExcelFieldReference;busy:boolean}>(),emit=defineEmits<{close:[]}>()
 const {sparkConsume}=useSparkComponent({type:'excel-import-reference-dialog'}),runtime=sparkConsume(PAGE_RUNTIME)
+/** Excel 字段映射的引用来源类别，区分数据表、物理视图与字典候选。 */
 type Kind='Table'|'View'|'Dict'
 const kind=ref<Kind>('Table'),error=ref(''),loading=ref(false),physicalReady=ref(false),dictionaryReady=ref(false),revision=ref(0),dictionaryFields=shallowRef<ExcelDictionaryReferenceFields>()
 const mode=ref<'restoring'|'stored'|'browse'|'unresolved'>('restoring')

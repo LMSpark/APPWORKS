@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/data-platform/semi-structured/json-data/ui/json-data-script-host
+ * 职责：在 JSON 目录和文件视图间编排新增、导入、保存及回读。
+ * 边界：文件与目录分别确认，未知结果只核验原提交。
+ * AI用途：登记前核对原行、提交正文和文件回读，目录重试不得重传已确认文件。
+ */
 import {buildDataViewKey,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
@@ -16,7 +22,9 @@ export type JsonDataScriptHostOptions=Readonly<{
 export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,editable=false}:JsonDataScriptHostOptions){
  let document:DataView|undefined
  let creating:string|undefined
- let fileConfirmed:{row:DataRow|undefined}|undefined
+ // 在文件派发前固定原文，未知结果核验和目录重试均不能从可变行重新取样。
+ let submittedText:unknown
+ let fileConfirmed:RegistrationSource|undefined
  let inputPending=false
  let pickingFile=false
  let imported=false
@@ -142,15 +150,18 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
       if(invalid)throw new Error(invalid.message)
      }
      if(!fileConfirmed){
+      if(creating===id&&!view.hasUnconfirmedSave)submittedText=view.getEditingRow(id)?.['content']
       const result=await settleSemiStructuredSave(view)
       assertActive()
-      fileConfirmed=creating===id?{row:view.rows[0]}:undefined
+      fileConfirmed=creating===id?{row:view.rows[0],submittedText}:undefined
+      submittedText=undefined
       if(result.followUpError)throw new Error(`正文已确认，后续处理失败：${result.followUpError.message}`,{cause:result.followUpError})
       if(result.verified&&fileConfirmed)return
      }
      if(creating===id&&catalog){
       if(!catalog.hasUnconfirmedSave){
-       await verifyRegistrationSource(view,catalog,fileConfirmed?.row)
+       if(!fileConfirmed)throw new Error('缺少文件确认结果')
+       await verifyRegistrationSource(view,catalog,fileConfirmed)
        assertActive()
       }
       const result=await settleSemiStructuredSave(catalog,{id,operation:'create'})
@@ -196,8 +207,17 @@ export function createJsonDataScriptHost({runtime,scenarioId,assertCurrent,edita
  }
 }
 
+
+/** 目录登记使用原文件行及首次派发的正文快照。 */
+type RegistrationSource=Readonly<{
+ /** 文件确认时的原行，缺失时禁止继续登记。 */
+ row:DataRow|undefined
+ /** 派发时捕获的正文，登记前须核实为文本且与原行和文件一致。 */
+ submittedText:unknown
+}>
+
 /** 目录登记前只读核对本次已确认的正文，不接纳后来的同名文件。 */
-async function verifyRegistrationSource(view:DataView,catalog:DataView,row:DataRow|undefined):Promise<void>{
+async function verifyRegistrationSource(view:DataView,catalog:DataView,{row,submittedText}:RegistrationSource):Promise<void>{
  try{
   const check=()=>{
    const id=row&&view.getPkKey(row)
@@ -208,9 +228,9 @@ async function verifyRegistrationSource(view:DataView,catalog:DataView,row:DataR
    }
    return row['content']
   }
-  const expected=check()
+  if(typeof submittedText!=='string'||check()!==submittedText)throw new Error('原文件正文已变化')
   const current=await view.previewSource()
-  if(check()!==expected||current.content!==expected)throw new Error('原文件正文已变化')
+  if(check()!==submittedText||current.content!==submittedText)throw new Error('原文件正文已变化')
  }catch(cause){
   throw new Error(`正文已保存，暂不能登记：${cause instanceof Error?cause.message:String(cause)}`,{cause})
  }

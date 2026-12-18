@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/semi-structured/pdf-inspect/ui/pdf-inspect-editor-page
+职责：按项目、场景和规则标识装配 PDF 校验规则设计工具。
+边界：规则配置校验后经原视图保存，切换目标时释放旧实例。
+AI用途：编辑指定规则时先核对目标并验证规则配置，再处理保存回执。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" />

@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/semi-structured/excel-import/ui/excel-import-editor-page
+职责：按方案装配 Excel 导入树、布局、字段映射和增强规则。
+边界：分表处理编辑及未确认结果，结构变更由原命令协调。
+AI用途：按目标方案定位映射和布局，先处理原表未提交输入再切换节点。
 -->
 <template>
   <section class="structured-editor-page">

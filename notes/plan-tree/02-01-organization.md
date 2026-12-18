@@ -43,6 +43,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1140 批（02-01-01，本地验证）。FR-03-02，工作包 01、03。[应用目录](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L351)仅原回执未知时提示保存未确认。[应用编辑](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L203)分开提示应用已保存与租户门户结果，[关闭](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L162)不撤销应用。[挂载验证](../../tests/runtime/application/application-manager/application-default-feedback.test.ts#L29)关窗后在目录核验原次或仅回读，应用和门户各只提交一次。实服原次终态及冷登录仍待验。
+
 2026-12-19 第 1139 批（02-01-01，本地验证）。FR-03-02、DX-01、DX-04，工作包 01、03。[本企业改设或清除默认应用](../../src/services/tenant/enterprise-landing.ts#L164)从原视图编辑补丁捕获完整 ent_config 的[比较条件](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L61)，按原企业重读并[核应用键和配置内容](../../src/services/tenant/enterprise-landing.ts#L225)。[反例](../../tests/app/services/project/enterprise-landing.test.ts#L636)覆盖审核值变化、嵌套策略丢失、空对象变 null、失败后只读重试及仅键序或排版变化。回读不一致不自动覆盖新值。并发归因及原子更新仍待服务合同。
 
 2026-12-16 第 765 批（02-01-01）。[企业配置保存核对](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L61)区分 null、空文本和空 JSON 对象。非空 JSON 继续按结构比较。[乙企业编辑注册审核](../../tests/runtime/application/enterprise-regist-manager/enterprise-config-fields.test.ts#L41)时，四种原值变化均停止提交，保留并发值，甲企业不变。原 null、空文本未改或仅空对象排版变化时仅提交一次，显式 false 回读一致。本地模拟覆盖保存前已读取的冲突，读后并发仍需服务端条件提交及原请求证据。

@@ -12,7 +12,7 @@ AI用途：应用保存与企业默认应用分别核验，未知结果只沿原
     <RendererForm v-if="!portalSubmitted" :data-view-key="mainKey" :context-row-id="record.appId" :children="children" :auto-columns="false"
       :show-data-view-meta="false" :grid-gap="16" :form-props="{labelPosition: 'top'}" />
     <template #footer>
-      <RendererButton label="取消" :disabled="busy || pendingSave || Boolean(choosing)" @click="cancel" />
+      <RendererButton :label="portalSubmitted ? '关闭' : '取消'" :disabled="busy || pendingSave || Boolean(choosing)" @click="cancel" />
       <RendererButton v-if="!portalSubmitted || portalRecovery" :label="saveLabel" button-type="primary" :disabled="busy || Boolean(choosing)" @click="submit" />
     </template>
   </RendererDialog>
@@ -159,7 +159,7 @@ async function chooseReference(kind: 'database' | 'owner', apply: () => Promise<
 function cancel(): void {
   if (busy.value) return
   try {
-    props.record.cancel()
+    if (!portalSubmitted.value) props.record.cancel()
     emit('close')
   } catch (cause) { message.value = failure(cause) }
 }
@@ -200,7 +200,7 @@ async function submit(): Promise<void> {
         await portal.save(portalChecked.value ? props.record.appId : null, portalExpectedId)
       } catch (cause) {
         portalRecovery.value = portal === props.portal ? portal.recoveryAction : null
-        message.value = `应用已保存，租户门户未确认：${failure(cause)}`
+        message.value = portalRecovery.value === 'receipt' ? `应用已保存，租户门户未确认：${failure(cause)}` : `应用已保存，租户门户：${failure(cause)}`
         emit('saved')
         return
       }

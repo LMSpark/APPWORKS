@@ -557,7 +557,7 @@ describe('application manager restored with standard components and formal DataV
     defaultApp.save.mockRejectedValueOnce(Error('默认项目已变化，请按当前配置重新办理'))
     await click('保存')
     expect(defaultApp.save).toHaveBeenCalledExactlyOnceWith(null, 'APP-1')
-    expect(bodyText()).toContain('应用已保存，租户门户未确认')
+    expect(bodyText()).toContain('应用已保存，租户门户：默认项目已变化，请按当前配置重新办理')
     expect(bodyText()).toContain('APP-REPLACED')
   })
 

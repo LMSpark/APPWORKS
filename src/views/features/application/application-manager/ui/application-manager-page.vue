@@ -348,7 +348,7 @@ async function saveDefaultApplication(row: DataRow | null, clearingRow?: DataRow
     if (defaultApplication.value !== config) return
     pageService.showMessage(row ? '已设为企业默认应用' : '已取消企业默认应用', 'success')
   } catch (cause) {
-    if (defaultApplication.value === config) message.value = `默认应用保存未确认：${failure(cause)}`
+    if (defaultApplication.value === config) message.value = config.recoveryAction === 'receipt' ? `默认应用保存未确认：${failure(cause)}` : failure(cause)
   } finally {
     if (defaultApplication.value === config) {
       reflectDefaultApplication(config)

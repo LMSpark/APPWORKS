@@ -407,11 +407,11 @@ describe('application function page navigation and delivery', () => {
     expect(page.verifyResult.value).toBeUndefined()
   })
 
-  it.each(['valid', 'other-project', 'other-space', 'missing-space', 'duplicate', 'incomplete-version'] as const)(
+  it.each(['valid', 'other-project', 'other-space', 'missing-space', 'duplicate', 'incomplete-version', 'legacy', 'shared-version'] as const)(
     'checks the exact config page delivery in the current application (%s)', async variant => {
       fixtureState.patchRows = rows => {
         Object.assign(rows[1]!, {conType: 'Navitem', IsShowAtNav: '1', NavigationUrl: 'cfg:orders', conid: 'SPACE',
-          VersionId: variant === 'incomplete-version' ? 'r=1;s=1' : 'r=1;s=1;t=1'})
+          VersionId: variant === 'incomplete-version' ? 'r=1;s=1' : variant === 'legacy' ? 'r=1;s=1;t=1' : variant === 'shared-version' ? '1' : 'r=1;s=1;t=1;m=2'})
       }
       const {page} = await setup({nodeId: 'NODE-2', blueprintTab: 'navAttr'})
       const item: RuntimeNavigationItem = {id: 'NODE-2', title: '订单', itemKind: 'page', path: '/__page/NODE-2?scenarioId=SPACE',
@@ -447,4 +447,33 @@ describe('application function page navigation and delivery', () => {
     expect(page.error.value).toBe('导出需求说明书失败：socket reset')
     submit.mockRestore()
   })
+
+  it.each(['static','additional','borrowed','changed-input','changed-extra'] as const)(
+    'checks a saved tool without a main scenario (%s)', async variant => {
+      const additional = variant !== 'static' && variant !== 'borrowed'
+      const query = (id:string, enabled:boolean) => new URLSearchParams({
+        additionalScenarioIds:id,scenarioInputs:JSON.stringify({[id]:{enabled,limit:0}}),
+      }).toString()
+      const target = additional ? `cfg:orders?${query('EXTRA',false)}` : 'cfg:orders'
+      fixtureState.patchRows = rows => {
+        Object.assign(rows[1]!, {conType:'Navitem',IsShowAtNav:'1',NavigationUrl:target,
+          conid:additional ? '' : null,VersionId:'r=1;s=2;t=3;m=4'})
+      }
+      const {page} = await setup({nodeId:'NODE-2',blueprintTab:'navAttr'})
+      const params = query(variant === 'changed-extra' ? 'OTHER' : 'EXTRA',variant === 'changed-input')
+      const item:RuntimeNavigationItem = {id:'NODE-2',title:'工单',itemKind:'page',tool:{projectId:TARGET,pageId:'orders'},
+        path:additional ? `/__page/NODE-2?${params}` : '/__page/NODE-2',
+        ...(variant === 'borrowed' ? {blueprintScenarioId:'OTHER'} : {})}
+      vi.mocked(getNavTree).mockReturnValueOnce({projectId:TARGET,title:'应用',childPlacement:'header',items:[item]})
+      await page.verifyCurrentNode()
+      expect(page.verifyError.value).toBe('')
+      const valid = variant === 'static' || variant === 'additional'
+      if (!valid) {
+        const message = page.verifyResult.value?.issues[0]?.message
+        expect(message).toContain('发布清单指针')
+        expect(message).not.toContain('scenarioInputs')
+      }
+      expect(page.verifyResult.value?.issues.map(issue => issue.code)).toEqual(valid ? [] : ['TARGET_NOT_IN_DELIVERY'])
+    },
+  )
 })

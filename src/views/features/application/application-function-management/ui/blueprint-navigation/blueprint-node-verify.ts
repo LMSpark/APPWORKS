@@ -120,7 +120,7 @@ export function verifyBlueprintNodeTree(input: BlueprintNodeVerifyInput): Bluepr
           if (!tool) throw new Error('配置工具身份无效')
           const path = buildConfigPageNavigationPath(nodeId, text(conid), target)
           if (!input.deliveredTool?.({nodeId, pageId: tool, path, saved: node})) {
-            push(nodeId, 'TARGET_NOT_IN_DELIVERY', `授权菜单缺少匹配的工具及三文件发布指针：${target}`)
+            push(nodeId, 'TARGET_NOT_IN_DELIVERY', `请核对授权菜单中的工具调用、三文件和发布清单指针：${nodeId}（${tool}）`)
           }
         } catch {
           push(nodeId, 'TARGET_INVALID', `配置工具的导航调用无效：${nodeId}`)

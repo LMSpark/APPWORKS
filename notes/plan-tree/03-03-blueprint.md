@@ -46,6 +46,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1173 批（03-03-01，本地）。[已保存节点核验](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L361)按同一应用、节点、工具、调用路径与主场景比对可用菜单。无主场景的静态或仅附加场景调用可通过，不能借用其他主场景。发布指针须含三文件及清单版本，[旧单值或三文件指针](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L410)不通过。[零与假值](../../tests/app/features/application/application-function-management/application-function-page-entry.dimension-and-delivery.test.ts#L452)随附加场景按原路径核对，错参时不回显调用参数。此处只核入口及指针，运行时仍须核清单、快照和当次权限。
+
 2026-12-16 第 804 批（03-03-02，本地）。[应用导航候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L435)先按蓝图合同解析配置工具标识。原先[单个无效目录](../../tests/runtime/auth-nav/navigation/lowcode-runtime-navigation.test.ts#L1230)触发整份菜单异常，现仅排除该入口。[工单双节点](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1388)覆盖跨目录地址、伪主场景参数和空查询串，合法节点保留首页与路由，错误节点不注册路由，直接请求返回身份冲突且不读发布文件。正式授权响应格式及全局唯一性检查不变，未验实服。
 
 2026-12-16 第 803 批（03-03-01，本地）。[调用参数解析](../../packages/spark-project-model/src/page/runtime-page.ts#L455)先核 JSON 语法，再逐对象检查原文中解码后的键，拒绝后值覆盖前值。[模型反例](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L740)含重复场景、转义字段、数组内对象；不同对象同名、值中带引号或花括号保持有效。[同页双节点](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L1389)中错误声明不进菜单，直达也不取清单和文件，另一节点保持首页、零和假值。仅对原始 JSON 文本生效，已物化对象无法追溯被覆盖的键。未验实服。

@@ -362,11 +362,12 @@ export function useApplicationFunctionPage() {
           const item = menu.get(id)
           if (item?.itemKind !== 'page' || item.path !== path || item.tool?.projectId !== context.projectId
             || item.tool.pageId !== pageId) return false
-          if (!item.blueprintScenarioId || item.blueprintScenarioId !== saved.row['conid']) return false
-          const publishedVersion=saved.row['VersionId']
-          if(saved.hidden.includes('VersionId') || typeof publishedVersion !== 'string' || !publishedVersion.trim()) return false
+          const main = saved.row['conid']
+          if (item.blueprintScenarioId !== (main === '' || main === null ? undefined : main)) return false
+          const publishedVersion = saved.row['VersionId']
+          if (saved.hidden.includes('VersionId') || typeof publishedVersion !== 'string') return false
           const versions = parsePageToolPublicationVersions(publishedVersion.trim())
-          return versions.rule !== null && versions.script !== null && versions.style !== null
+          return versions.rule !== null && versions.script !== null && versions.style !== null && versions.manifest !== null
         }})
     } catch (cause) {
       if (current === verifyGeneration) verifyError.value = `核验失败：${cause instanceof Error ? cause.message : String(cause)}`

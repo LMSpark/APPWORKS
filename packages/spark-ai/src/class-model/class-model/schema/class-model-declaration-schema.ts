@@ -55,6 +55,17 @@ export class ClassModelDeclarationSchema {
     }, ...(programHost === undefined ? {} : {host: programHost})})
   }
 
+  /** 先合成数据对象交集，再按分支封闭字段。标量、函数等仍保留原语法投影。 */
+  public projectObjectIntersection(node: ts.IntersectionTypeNode): JsonSchema | undefined {
+    const type = this.checker.getTypeAtLocation(node)
+    const branches = type.isUnion() ? type.types : [type]
+    const dataObject = (part: ts.Type) => (part.flags & ts.TypeFlags.Object) !== 0 &&
+      part.getCallSignatures().length === 0 && part.getConstructSignatures().length === 0 &&
+      !this.checker.isArrayType(part) && !this.isTuple(part)
+    if (!branches.every(branch => branch.isIntersection() ? branch.types.every(dataObject) : dataObject(branch))) return undefined
+    return this.schema(type, node, true)
+  }
+
   /** 投影已绑定到当前编译程序的类型别名，失败时报告声明位置。 */
   public project(node: ts.TypeAliasDeclaration): JsonSchema {
     try {

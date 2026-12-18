@@ -47,7 +47,7 @@ export function projectAccessorMember(command: AccessorMemberCommand): Attribute
   const {context, sourceFile, className} = site
   return {
     name: memberName,
-    schema: typeNodeToJsonSchema(getter?.type ?? setter?.parameters[0]?.type, sourceFile),
+    schema: typeNodeToJsonSchema(getter?.type ?? setter?.parameters[0]?.type, sourceFile, context.declarationSchema),
     readable: getter !== undefined,
     writable: setter !== undefined,
     jsdoc: readJsDoc(member, sourceFile) || (setter ? readJsDoc(setter, sourceFile) : ''),
@@ -65,7 +65,7 @@ export function projectPropertyMember(command: PropertyMemberCommand): Attribute
   const line = sourceFile.getLineAndCharacterOfPosition(member.getStart(sourceFile)).line + 1
   return {
     name: memberName,
-    schema: typeNodeToJsonSchema(member.type, sourceFile),
+    schema: typeNodeToJsonSchema(member.type, sourceFile, context.declarationSchema),
     readable: true,
     writable: member.questionToken === undefined && !hasReadonlyModifier(member),
     jsdoc: readJsDoc(member, sourceFile),
@@ -85,7 +85,7 @@ export function projectPropertySignature(command: PropertySignatureCommand): Att
   const line = sourceFile.getLineAndCharacterOfPosition(member.getStart(sourceFile)).line + 1
   return {
     name: memberName,
-    schema: typeNodeToJsonSchema(member.type, sourceFile),
+    schema: typeNodeToJsonSchema(member.type, sourceFile, context.declarationSchema),
     readable: true,
     writable: member.questionToken === undefined && !hasReadonlyModifier(member),
     jsdoc: readJsDoc(member, sourceFile),
@@ -109,8 +109,8 @@ export function projectFunctionPropertySignature(command: FunctionPropertySignat
     parameterStyle: parameterStyleFromDeclaration(typeNode),
     parameters: methodParametersFromDeclaration(context.repoRoot, typeNode, sourceFile),
     type: dtsTypeMetaFromTypeNode(context.repoRoot, typeNode.type, sourceFile),
-    paramsSchema: paramsSchemaFromParameters(typeNode.parameters, sourceFile),
-    returnSchema: typeNodeToJsonSchema(typeNode.type, sourceFile),
+    paramsSchema: paramsSchemaFromParameters(typeNode.parameters, sourceFile, context.declarationSchema),
+    returnSchema: typeNodeToJsonSchema(typeNode.type, sourceFile, context.declarationSchema),
     jsdoc: readJsDoc(member, sourceFile),
     provenance: createProvenance({
       file: sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot)),
@@ -133,8 +133,8 @@ export function projectMethodMember(command: MethodMemberCommand): MethodMeta {
     parameterStyle: parameterStyleFromDeclaration(member),
     parameters: methodParametersFromDeclaration(context.repoRoot, member, sourceFile),
     type: returnTypeMeta,
-    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile),
-    returnSchema: typeNodeToJsonSchema(member.type, sourceFile),
+    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile, context.declarationSchema),
+    returnSchema: typeNodeToJsonSchema(member.type, sourceFile, context.declarationSchema),
     jsdoc: readJsDoc(member, sourceFile),
     provenance: createProvenance({
       file: sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot)),
@@ -157,8 +157,8 @@ export function projectMethodSignature(command: MethodSignatureCommand): MethodM
     parameterStyle: parameterStyleFromDeclaration(member),
     parameters: methodParametersFromDeclaration(context.repoRoot, member, sourceFile),
     type: returnTypeMeta,
-    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile),
-    returnSchema: typeNodeToJsonSchema(member.type, sourceFile),
+    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile, context.declarationSchema),
+    returnSchema: typeNodeToJsonSchema(member.type, sourceFile, context.declarationSchema),
     jsdoc: readJsDoc(member, sourceFile),
     provenance: createProvenance({
       file: sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot)),
@@ -178,7 +178,7 @@ export function projectConstructor(command: ConstructorProjectionCommand): Const
     signatureText: constructorSignatureTextFromDeclaration(member, sourceFile),
     parameterStyle: parameterStyleFromDeclaration(member),
     parameters: methodParametersFromDeclaration(context.repoRoot, member, sourceFile),
-    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile),
+    paramsSchema: paramsSchemaFromParameters(member.parameters, sourceFile, context.declarationSchema),
     jsdoc: readJsDoc(member, sourceFile),
     provenance: createProvenance({
       file: sourceFileFromEmitPath(normalizeRepoPath(sourceFile.fileName, context.repoRoot)),

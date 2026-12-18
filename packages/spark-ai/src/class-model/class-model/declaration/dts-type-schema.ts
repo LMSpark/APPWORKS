@@ -1,10 +1,11 @@
 /**
  * @module @spark-appworks/spark-ai:class-model/class-model/declaration/dts-type-schema
  * 职责：把 `.d.ts` TypeNode 语法结构投影为轻量 JSON Schema。
- * 边界：只读取声明文本和 AST，不创建语义求值器、不做符号解析、不执行类型求值。
+ * 边界：普通节点按语法读取，对象交集由本轮声明投影器解析，不另建编译程序。
  * AI用途：排查 .d.ts 字符串类型如何进入 paramsSchema / returnSchema / attribute.schema 时，用本模块定位语法映射规则。
  */
 import ts from 'typescript'
+import type {ClassModelDeclarationSchema} from '../schema/class-model-declaration-schema'
 
 import type { JsonSchema, JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import { extractConstOrSingleEnumValue } from '../schema/json-schema-emit'
@@ -14,37 +15,40 @@ import { readMemberName } from './dts-ast-utils'
 export function typeNodeToJsonSchema(
   node: ts.Node | undefined,
   sourceFile?: ts.SourceFile,
+  projection?: ClassModelDeclarationSchema,
 ): JsonSchema {
   if (node === undefined || !ts.isTypeNode(node)) return true
-  if (ts.isParenthesizedTypeNode(node)) return typeNodeToJsonSchema(node.type, sourceFile)
-  if (ts.isRestTypeNode(node)) return typeNodeToJsonSchema(node.type, sourceFile)
+  if (ts.isParenthesizedTypeNode(node)) return typeNodeToJsonSchema(node.type, sourceFile, projection)
+  if (ts.isRestTypeNode(node)) return typeNodeToJsonSchema(node.type, sourceFile, projection)
   if (ts.isArrayTypeNode(node)) {
     return {
       type: 'array',
-      items: typeNodeToJsonSchema(node.elementType, sourceFile),
+      items: typeNodeToJsonSchema(node.elementType, sourceFile, projection),
     }
   }
   if (ts.isTupleTypeNode(node)) {
     return {
       type: 'array',
-      prefixItems: node.elements.map(element => typeNodeToJsonSchema(element, sourceFile)),
+      prefixItems: node.elements.map(element => typeNodeToJsonSchema(element, sourceFile, projection)),
     }
   }
   if (ts.isUnionTypeNode(node)) {
     return combineUnionSchemas(
       node.types
         .filter(item => !isUndefinedLikeTypeNode(item))
-        .map(item => typeNodeToJsonSchema(item, sourceFile)),
+        .map(item => typeNodeToJsonSchema(item, sourceFile, projection)),
     )
   }
   if (ts.isIntersectionTypeNode(node)) {
-    const schemas = node.types.map(item => typeNodeToJsonSchema(item, sourceFile))
+    const combined = projection?.projectObjectIntersection(node)
+    if (combined !== undefined) return combined
+    const schemas = node.types.map(item => typeNodeToJsonSchema(item, sourceFile, projection))
     if (schemas.length === 0) return true
     if (schemas.length === 1) return schemas[0] ?? true
     return { allOf: schemas }
   }
-  if (ts.isTypeReferenceNode(node)) return typeReferenceNodeToJsonSchema(node, sourceFile)
-  if (ts.isTypeLiteralNode(node)) return typeLiteralNodeToJsonSchema(node, sourceFile)
+  if (ts.isTypeReferenceNode(node)) return typeReferenceNodeToJsonSchema(node, sourceFile, projection)
+  if (ts.isTypeLiteralNode(node)) return typeLiteralNodeToJsonSchema(node, sourceFile, projection)
   if (ts.isFunctionTypeNode(node) || ts.isConstructorTypeNode(node)) {
     return { type: 'object', title: node.getText(sourceFile) }
   }
@@ -52,7 +56,7 @@ export function typeNodeToJsonSchema(
   if (ts.isIndexedAccessTypeNode(node)) return true
   if (ts.isConditionalTypeNode(node)) return true
   if (ts.isMappedTypeNode(node)) return { type: 'object', title: node.getText(sourceFile) }
-  if (ts.isTypeOperatorNode(node)) return typeNodeToJsonSchema(node.type, sourceFile)
+  if (ts.isTypeOperatorNode(node)) return typeNodeToJsonSchema(node.type, sourceFile, projection)
   if (ts.isImportTypeNode(node)) return { type: 'object', title: node.getText(sourceFile) }
 
   const intrinsic = intrinsicSchemaFromKeywordTypeNode(node)
@@ -64,6 +68,7 @@ export function typeNodeToJsonSchema(
 export function paramsSchemaFromParameters(
   parameters: readonly ts.ParameterDeclaration[],
   sourceFile: ts.SourceFile,
+  projection?: ClassModelDeclarationSchema,
 ): JsonSchemaObject {
   const properties: Record<string, JsonSchema> = {}
   const required = new Set<string>()
@@ -72,7 +77,7 @@ export function paramsSchemaFromParameters(
     if (ts.isIdentifier(parameter.name) && parameter.name.text === 'this') continue
     const mandatory = !parameter.questionToken && !parameter.initializer && !parameter.dotDotDotToken
     if (ts.isObjectBindingPattern(parameter.name) && parameter.type !== undefined) {
-      const schema = typeNodeToJsonSchema(parameter.type, sourceFile)
+      const schema = typeNodeToJsonSchema(parameter.type, sourceFile, projection)
       if (isJsonSchemaObject(schema) && schema.properties !== undefined) {
         for (const [name, propertySchema] of Object.entries(schema.properties)) {
           properties[name] = propertySchema
@@ -82,7 +87,7 @@ export function paramsSchemaFromParameters(
       }
     }
     const name = parameter.name.getText(sourceFile)
-    properties[name] = typeNodeToJsonSchema(parameter.type, sourceFile)
+    properties[name] = typeNodeToJsonSchema(parameter.type, sourceFile, projection)
     if (mandatory) required.add(name)
   }
   return {
@@ -96,6 +101,7 @@ export function paramsSchemaFromParameters(
 function typeLiteralNodeToJsonSchema(
   node: ts.TypeLiteralNode,
   sourceFile: ts.SourceFile | undefined,
+  projection?: ClassModelDeclarationSchema,
 ): JsonSchemaObject {
   const properties: Record<string, JsonSchema> = {}
   const required: string[] = []
@@ -103,7 +109,7 @@ function typeLiteralNodeToJsonSchema(
     if (!ts.isPropertySignature(member)) continue
     const name = readMemberName(member.name)
     if (name === undefined) continue
-    properties[name] = typeNodeToJsonSchema(member.type, sourceFile)
+    properties[name] = typeNodeToJsonSchema(member.type, sourceFile, projection)
     if (member.questionToken === undefined) required.push(name)
   }
   return {
@@ -117,6 +123,7 @@ function typeLiteralNodeToJsonSchema(
 function typeReferenceNodeToJsonSchema(
   node: ts.TypeReferenceNode,
   sourceFile: ts.SourceFile | undefined,
+  projection?: ClassModelDeclarationSchema,
 ): JsonSchema {
   const typeName = node.typeName.getText(sourceFile)
   if (isLocalTypeParameterName(node, typeName)) return true
@@ -124,17 +131,17 @@ function typeReferenceNodeToJsonSchema(
   if ((typeName === 'Array' || typeName === 'ReadonlyArray') && firstTypeArgument !== undefined) {
     return {
       type: 'array',
-      items: typeNodeToJsonSchema(firstTypeArgument, sourceFile),
+      items: typeNodeToJsonSchema(firstTypeArgument, sourceFile, projection),
     }
   }
   if (
     (typeName === 'Readonly' || typeName === 'Required')
     && firstTypeArgument !== undefined
   ) {
-    return typeNodeToJsonSchema(firstTypeArgument, sourceFile)
+    return typeNodeToJsonSchema(firstTypeArgument, sourceFile, projection)
   }
   if (typeName === 'Partial' && firstTypeArgument !== undefined) {
-    const schema = typeNodeToJsonSchema(firstTypeArgument, sourceFile)
+    const schema = typeNodeToJsonSchema(firstTypeArgument, sourceFile, projection)
     return isJsonSchemaObject(schema) ? withoutRequired(schema) : schema
   }
   return {

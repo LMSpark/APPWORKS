@@ -97,6 +97,26 @@ describe('schema model links follow the declaration visible at the type use', ()
     })
   })
 
+  it('keeps shared fields and exclusive branches in an inline work order command', () => {
+    const shard = project(new Map([[entry, [
+      'export declare class Orders {',
+      '  handle(input: {id: string} & ({kind: "assign"; worker: string} | {kind: "close"; reason: string})): void;',
+      '}',
+    ].join('\n')]]))
+    const orders = readDtsFileProjectionDocument(shard).models['Orders']
+    if (orders?.declarationKind !== 'class') throw Error('缺少工单类')
+    const schema = orders.classDecl.members.methods.find(method => method.name === 'handle')?.paramsSchema
+    if (!schema) throw Error('缺少工单参数')
+    const check = (input: Record<string, string>) => JsonSchemaValidator.validateJsonValue({input}, schema).ok
+    const assign = {id: 'K', kind: 'assign', worker: 'W'}
+    expect(check(assign)).toBe(true)
+    expect(check({id: 'K', kind: 'close', reason: '完成'})).toBe(true)
+    expect(check({...assign, reason: '串入关闭字段'})).toBe(false)
+    expect(check({kind: 'assign', worker: 'W'})).toBe(false)
+    expect(check({id: 'K', kind: 'close'})).toBe(false)
+    expect(check({...assign, other: '未声明'})).toBe(false)
+  })
+
   it('validates each recursive work order against its own branch after shard hydration', () => {
     const shard = project(new Map([[entry, [
       'export type Worker = { code: string };',

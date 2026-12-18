@@ -454,18 +454,22 @@ export class ApplicationManagerRecord {
     return ''
   }
 
-  /** 新增时按参考结构根形态写导航根（rowid 即应用 ID）；实服未输出的字段不写，登记在台账。 */
-  private async stageNavigationRoot(): Promise<void> {
-    if (this.rootAdded) return
+  /** 从已核验主记录计算初始值。重试沿用原草稿，派发时仍按登记值核对。 */
+  private async stageNavigationRoot(): Promise<Readonly<DataRow>> {
     const original = this.verifiedCreateMain, root = this.root
     if (!original) throw Error('应用主记录未按原键确认，无法建立导航根')
     const title = original.AppDesc.trim()
-    const values = {FunName: title, caption: title, NavCsrName: title, name: original.AppName.trim(), memo: original.Memo.trim() || title}
-    if (root.addActionState() !== 'enabled') throw new Error('当前无新增导航根的权限')
-    await root.addRowWithIdentity({field: 'rowid', value: this.appId}, {...values, modid: this.appId, funCode: this.appId, FromId: this.appId,
-      conid: '', conType: 'Model', NavigationUrl: '', MobileUrl: '',
-      ...typedNumbers(root, {IsShowAtNav: 1, NavigationOrderValue: 0, NavigationShowType: 0, NavigationType: 0})})
-    this.rootAdded = true
+    const values = {
+      FunName: title, caption: title, NavCsrName: title, name: original.AppName.trim(), memo: original.Memo.trim() || title,
+      modid: this.appId, funCode: this.appId, FromId: this.appId, conid: '', conType: 'Model', NavigationUrl: '', MobileUrl: '',
+      ...typedNumbers(root, {IsShowAtNav: 1, NavigationOrderValue: 0, NavigationShowType: 0, NavigationType: 0}),
+    }
+    if (!this.rootAdded) {
+      if (root.addActionState() !== 'enabled') throw Error('当前无新增导航根的权限')
+      await root.addRowWithIdentity({field: 'rowid', value: this.appId}, {...values})
+      this.rootAdded = true
+    }
+    return values
   }
 
   /** 只读本次实际提交的应用字段。地址和状态同批维护时共享一次原键查询。 */
@@ -550,6 +554,14 @@ export class ApplicationManagerRecord {
       if (change) {
         this.acceptOwnerReceipt({...change, batchId}, receipts)
         if (completed && !this.confirmedOwner) this.confirmedOwner = {added: change.added, id: undefined, person: change.relation.person, personKey: change.personKey}
+      }
+      if (creatingCompanions && !completed && phases.length === 1 && phases[0]) {
+        // 仅释放三项均在派发前被拒的原批次，保留各视图草稿供更正。
+        const journal = this.dataSet.saveJournal
+        if (journal.batchId === batchId && !journal.phases[0]?.dispatched && journal.views.length === 3
+          && journal.views.every(item => item.state === 'not-applied' && item.originalError instanceof SparkData.DataSetSavePreflightError)) {
+          this.dataSet.cancelPreparedSaveJournal(phases[0], batchId)
+        }
       }
     }
   }
@@ -787,13 +799,13 @@ export class ApplicationManagerRecord {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
       const ownerIntent = await this.captureOwnerSaveIntent()
-      await this.stageNavigationRoot()
+      const navigation = await this.stageNavigationRoot()
       const assertDatabase = this.databaseCreate?.accepted ? undefined : await this.verifyDatabaseSelection()
       ownerIntent.assertCurrent()
       const relation = this.relation, root = this.root, relationId = this.relationId
       if (relationId === undefined) throw Error('缺少原默认数据库关联')
       if (!this.databaseCreate?.accepted) this.databaseCreate = new ApplicationCreateCompanion(relation, relationId, 'database')
-      if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, 'navigation')
+      if (!this.rootCreate?.accepted) this.rootCreate = new ApplicationCreateCompanion(root, this.appId, {navigation})
       this.creationCompanionTargets = [{tableName: relation.tableName, viewId: relation.viewId, ids: [relationId]},
         ...ownerTarget, {tableName: root.tableName, viewId: root.viewId, ids: [this.appId]}]
       const dispatch = () => this.dispatchSave([{views: this.creationCompanionTargets}], ownerIntent, true)

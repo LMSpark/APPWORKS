@@ -4,30 +4,39 @@
  * 边界：只接纳本批原视图的唯一新增分项，独立回读不触碰表单视图。
  * AI用途：按原提交键追踪正式键和原字段，缺失回执时不能重建依附记录。
  */
-import type {DataSetSaveChangesViewResult, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
+import type {DataRow, DataSetSaveChangesViewResult, DataSetSaveJournal, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 
 /** 区分可回写正式键的默认数据库关系与必须保留原键的导航根。 */
 type CompanionKind = 'database' | 'navigation'
 /** 保留原提交键的字符串或数值类型，供分项回执精确匹配。 */
 type OriginalKey = string | number
-const proofFields = {
-  database: ['sysid', 'type', 'isRef', 'conid', 'conName', 'cnName'],
-  navigation: ['SysId', 'prowid', 'modid', 'funCode', 'FromId', 'FunName', 'name', 'caption', 'NavCsrName', 'memo'],
-} satisfies Record<CompanionKind, readonly string[]>
+const databaseFields = ['sysid', 'type', 'isRef', 'conid', 'conName', 'cnName']
+type CompanionSource = 'database' | Readonly<{navigation: Readonly<DataRow>}>
 
 /** 跟踪单项开通记录的回执和字段回读，核实后才提供正式键。 */
 export class ApplicationCreateCompanion {
+  private readonly kind: CompanionKind
   private applied = false
   private savedId: OriginalKey | undefined
   private read = false
   private readonly expected: ReadonlyArray<Readonly<{field: string; value: unknown}>>
 
   /** 从原视图的待新增行捕获核对字段，缺少原草稿时停止。 */
-  constructor(private readonly view: DataView, private readonly submittedId: OriginalKey, private readonly kind: CompanionKind) {
+  constructor(private readonly view: DataView, private readonly submittedId: OriginalKey, source: CompanionSource) {
+    this.kind = source === 'database' ? 'database' : 'navigation'
     const row = view.getEditingRow(submittedId)
     if (!row || !view.dirtyTracking.isPendingCreate(submittedId)) throw Error(`${this.label}缺少原新增行`)
-    this.expected = proofFields[kind].map(field => ({field, value: row[field]}))
+    if (source === 'database') {
+      this.expected = databaseFields.map(field => ({field, value: row[field]}))
+      return
+    }
+    // 根的应用键和父键由正式视图作用域填充，其余字段与初始化共用同一份登记值。
+    const values = {...source.navigation, SysId: submittedId, prowid: '000000'}
+    this.expected = Object.entries(values).map(([field, value]) => ({field, value}))
+    if (view.getPkKey(row) !== submittedId || this.expected.some(({field, value}) => !Object.is(row[field], value))) {
+      throw Error('导航根草稿与原应用登记不一致')
+    }
   }
 
   get accepted(): boolean {return this.applied}

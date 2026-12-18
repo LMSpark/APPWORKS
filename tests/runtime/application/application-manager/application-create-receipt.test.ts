@@ -324,3 +324,72 @@ it.each([['IsSys', 0], ['isdel', 1], ['isWeChat', 2], ['IsProjectRelation', '1']
     expect(main.dirtyTracking.isPendingCreate(id)).toBe(true)
   },
 )
+
+it.each([
+  ['conid', 'OTHER'], ['conType', 'other'], ['NavigationUrl', '/other'], ['MobileUrl', '/other'],
+  ['IsShowAtNav', 0], ['NavigationOrderValue', 2], ['NavigationShowType', 1], ['NavigationType', 1],
+] as const)('应用开通导航根 %s 与原提交不同，只核原键不重发', async (field, value) => {
+  const {view} = await open()
+  await fillCreate(view)
+  const table = 'Base_NavigationInfo'
+  http.amendReadResult = (name, data) => {
+    if (name === table && Array.isArray(data['Items'])) for (const row of data['Items']) row[field] = value
+  }
+  try {await click('保存')} finally {delete http.amendReadResult}
+  expect(http.saves).toHaveLength(4)
+  expect(bodyText()).toContain('导航根回读未确认')
+  expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+  await click('核验开通关联')
+  expect(http.saves).toHaveLength(4)
+  expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+})
+
+it.each(['NavigationUrl', 'modid', 'FunName'])('应用开通导航根暂存的 %s 已偏离原登记时不写关联', async field => {
+  const {view} = await open()
+  await fillCreate(view)
+  const root = view('Base_NavigationInfo'), add = root.addRowWithIdentity.bind(root)
+  vi.spyOn(root, 'addRowWithIdentity').mockImplementationOnce(async (identity, values) => {
+    const row = await add(identity, values)
+    root.updateEditingValue(identity.value, field, 'OTHER')
+    return row
+  })
+  await click('保存')
+  expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
+  expect(bodyText()).toContain('导航根草稿与原应用登记不一致')
+  await click('保存')
+  expect(http.saves).toHaveLength(1)
+  expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+  const id = http.saves[0]?.added[0]?.['rowid']
+  if (typeof id !== 'string') throw Error('缺少原应用键')
+  root.updateEditingValue(id, field, field === 'NavigationUrl' ? '' : field === 'modid' ? id : 'd')
+  await click('保存')
+  expect(http.saves).toHaveLength(4)
+  expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+})
+
+it('应用开通导航根在关联校验中改指时不得写入新入口', async () => {
+  const {view, dataSet} = await open()
+  await fillCreate(view)
+  const root = view('Base_NavigationInfo'), relation = view('Base_MainBody_RoleUser')
+  const apply = relation.applyEditingRows.bind(relation)
+  let changed = false
+  vi.spyOn(relation, 'applyEditingRows').mockImplementationOnce(async ids => {
+    const result = await apply(ids)
+    const id = http.saves[0]?.added[0]?.['rowid']
+    if (typeof id !== 'string') throw Error('缺少原应用键')
+    root.updateEditingValue(id, 'NavigationUrl', '/other')
+    changed = true
+    return result
+  })
+  await click('保存')
+  expect(changed).toBe(true)
+  expect(dataSet().saveJournal.batchId).toBeNull()
+  expect(http.saves.map(item => item.table)).toEqual(['Base_AppSystemList'])
+  expect(pageUi.showMessage).not.toHaveBeenCalledWith('新增成功', 'success')
+  const id = http.saves[0]?.added[0]?.['rowid']
+  if (typeof id !== 'string') throw Error('缺少原应用键')
+  root.updateEditingValue(id, 'NavigationUrl', '')
+  await click('保存')
+  expect(http.saves).toHaveLength(4)
+  expect(pageUi.showMessage).toHaveBeenCalledWith('新增成功', 'success')
+})

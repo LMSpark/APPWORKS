@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1175 批（03-03-03-01，本地）。[工作台目标](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L217)按当前蓝图 DataView 可读字段和应用模型正式分类核页面种类。预览、打开运行页和 AI 编辑不能沿用非页面地址。[发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L393)在异步交接时复核，原回执恢复独立。[工单反例](../../tests/app/dev/page-publication-ai-review.ts#L678)保留原工具地址和页面选择，改为分组、服务、嵌入、未知或撤下种类读取许可时不产生新快照。清单快照读取期间改成服务，保留已写快照，不切指针。未验证实服并发条件或已开页面主动撤下。
+
 2026-12-17 第 810 批（03-03-03-03，本地）。[工单查询与分派](../../tests/ui/component/host-command-result.test.ts#L224)共享同一工具，使用独立页面实例、同名结果视图及相同行键。分派实例单独装配设备详情并先完成，查询实例后返回。逐次核对固定模式只传宿主命令，未进入视图查询。原调用有效时结果各自写回，关闭或重载后原结果不触发后续动作，重载行和分派结果不受影响。测试直接提供节点模式和模拟宿主回执，未证明正式蓝图装载、企业数据隔离或实服分派。
 
 2026-12-16 第 805 批（03-03-03-01，本地）。[本地路由候选](../../src/platform-adapters/application-access/lowcode-navigation.ts#L451)同时核对当前人授权目标、主场景和[正式交付种类](../../src/platform-adapters/application-access/lowcode-navigation.ts#L635)。[工单分派路由](../../tests/runtime/auth-nav/navigation/blueprint-maintenance-routes.test.ts#L77)保留原目标、场景及授权，节点从页面改为分组、服务、嵌入或未知时刷新撤下旧地址，独立工单入口保留并接任首页。恢复为页面后重新注册。仅核应用菜单和路由表，未验证已开实例卸载、实服授权或地址对应的业务内容。

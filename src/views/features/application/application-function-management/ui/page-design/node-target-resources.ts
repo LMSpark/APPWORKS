@@ -1,6 +1,6 @@
 /**
  * @module app:views/features/application/application-function-management/ui/page-design/node-target-resources
- * 职责：在当前蓝图运行 DataSet 中装配新工具命令输入视图。
+ * 职责：按当前蓝图节点确认页面目标，在原 DataSet 中装配新工具命令输入视图。
  * 边界：导航候选直接绑定原蓝图 DataView，命令输入不属于正式蓝图保存目标。
  * AI用途：核对节点和运行实例，切换时释放本次创建的输入资源。
  */
@@ -10,7 +10,7 @@ import {
   type DataSet,
   type DataView,
 } from '@spark-appworks/spark-data'
-import type {PageRuntime} from '@spark-appworks/spark-project-model'
+import {decodeProjectBlueprintRows, projectNodeDeliveryKind, type PageRuntime} from '@spark-appworks/spark-project-model'
 import type {BlueprintWorkspaceDataView} from '@/platform-adapters/project/blueprint-workspace/blueprint-workspace-dataview'
 import {computed, onScopeDispose, ref, shallowRef, watch} from 'vue'
 import type {DevState} from '../blueprint-state/useDevState'
@@ -211,4 +211,17 @@ export function useNodeTargetResources(state: DevState) {
     notifyInputChanged,
     createTool,
   }
+}
+
+/** 复用正式蓝图解码与交付分类。保留旧地址的非页面节点不能启动页面操作。 */
+export function pageDeliveryTarget(owner: NodeTargetTreeOwner): string {
+  if (!owner.nodeId || !owner.canRead('conType') || !owner.canRead('NavigationUrl')) return ''
+  const target = owner.value('NavigationUrl')
+  if (typeof target !== 'string' || !target) return ''
+  const [record] = decodeProjectBlueprintRows([{
+    rowid:owner.nodeId, SysId:owner.projectId, conType:owner.value('conType'), NavigationUrl:target,
+  }])
+  if (!record || record.kind === 'unknown') return ''
+  const kind = projectNodeDeliveryKind(record)
+  return kind === 'page' || kind === 'system-page' ? target : ''
 }

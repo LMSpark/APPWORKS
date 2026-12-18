@@ -456,7 +456,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       }
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
-
+  checkPublicationKinds(() => openReviewed('[]',''))
   it.each(['fileKey','pageId','fileName','versionId','text','after-save'])('guards the working manifest before replacement and snapshot %s', async field => {
     configurePublicationSources('Dataset Plan')
     const key = 'homepage/orders-page/publication-manifest.json'
@@ -673,4 +673,44 @@ async function clickPublishedOrder(runtime: import('@spark-appworks/spark-projec
     expect(errors).toEqual([])
     expect(invoke).toHaveBeenCalledExactlyOnceWith('ticket.lookup',{mode:action,main:'scene',extra:'extra'},expect.anything())
   } finally {wrapper.unmount()}
+}
+
+function checkPublicationKinds(open:() => ReturnType<OpenPublication>) {
+  it.each(['Model','service','embedded','unknown','unreadable','after-snapshot'])(
+    'stops page delivery when the original node no longer supplies a page (%s)', async mode => {
+      configurePublicationSources('Dataset Plan')
+      const {page,state,save,wrapper} = await open()
+      const owner = state.blueprintWorkspaceDataView.value!
+      const read = owner.value.bind(owner)
+      const canRead = owner.canRead.bind(owner)
+      const late = mode === 'after-snapshot'
+      let changed = false
+      try {
+        const actions = page.actions.value
+        expect(page.canSaveDelivery.value).toBe(true)
+        expect(page.canRunPageDesignAi.value).toBe(true)
+        vi.spyOn(owner,'canRead').mockImplementation(field => !(field === 'conType' && mode === 'unreadable') && canRead(field))
+        vi.spyOn(owner,'value').mockImplementation(field => field === 'conType' && changed ? (late ? 'service' : mode) : read(field))
+        if (late) beforePublicationVersionRead.mockImplementation(async name => {
+          if (name === 'publication-manifest.json') changed = true
+        })
+        else {
+          changed = true
+          state.notifyExternalDataViewChanged()
+          actions.preview()
+          expect.soft(page.previewRequest.value).toBeUndefined()
+          expect.soft(page.canPreviewCurrentPage.value).toBe(false)
+          expect.soft(page.canSaveDelivery.value).toBe(false)
+          expect.soft(page.canRunPageDesignAi.value).toBe(false)
+        }
+        actions.saveDelivery()
+        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+        expect(changed).toBe(true)
+        expect(save).not.toHaveBeenCalled()
+        expect(savedVersions.has('orders-page-node')).toBe(false)
+        expect(designVersions.size > 0).toBe(late)
+        expect(state.statusMessages.value.map(item => item.text).join(' ')).toContain('节点种类')
+      } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+    },
+  )
 }

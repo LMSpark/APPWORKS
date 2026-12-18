@@ -34,9 +34,9 @@ import type { DevState } from '../blueprint-state/useDevState'
 import { formatFileSnapshotName } from '@/platform-adapters/resources/repository/file-snapshot-name'
 import { sha256 as digestOf } from '@/platform-adapters/sha256-shared'
 import { useWorkingFileNotices } from './use-working-file-notices'
+import { pageDeliveryTarget } from './node-target-resources'
 const PAGE_DESIGN_PROMPT_ROW = 'page-design-prompt'
 const DELIVERY_FILES = ProjectModel.PAGE_TOOL_FILE_NAMES
-
 /** 预览请求：只在同一项目、节点、工具与运行实例下被预览页签接受。 */
 export type DevPreviewRequest = Readonly<{
   projectId: string
@@ -164,10 +164,10 @@ export function usePageDesign(state: DevState) {
 
   const currentNavigationTarget = computed(() => {
     void state.externalDataViewRevision.value
-    const target=actionScope.value?.owner.value('NavigationUrl')
-    return typeof target==='string' ? target : ''
+    const owner = actionScope.value?.owner
+    return owner ? pageDeliveryTarget(owner) : ''
   })
-  const canPreviewCurrentPage = computed(() => Boolean(currentNavigationTarget.value) || Boolean(state.activePageId.value))
+  const canPreviewCurrentPage = computed(() => Boolean(currentNavigationTarget.value))
   const previewActionLabel = computed(() => currentNavigationTarget.value.startsWith('vue:') ? '打开运行页面' : '预览页面')
   const activePageDescription = computed(() => {
     const scope = pageDesignPromptScope.value
@@ -177,7 +177,7 @@ export function usePageDesign(state: DevState) {
   })
   const canRunPageDesignAi = computed(() => {
     void pageDesignPromptRevision.value
-    return Boolean(state.activePageId.value && state.selectedNode.value?.nodeId && pageDesignPromptViewKey.value
+    return Boolean(currentNavigationTarget.value.startsWith('cfg:') && state.activePageId.value && state.selectedNode.value?.nodeId && pageDesignPromptViewKey.value
       && (currentPageDesignPrompt().trim() || activePageDescription.value))
   })
 
@@ -250,11 +250,11 @@ export function usePageDesign(state: DevState) {
   }
 
   async function runPageDesignAiFor(captured:NonNullable<typeof actionScope.value>):Promise<void> {
-    if (!isCurrentScope(captured)||!canRunPageDesignAi.value) return
+    if (!isCurrentScope(captured)||!canRunPageDesignAi.value||!pageDeliveryTarget(captured.owner).startsWith('cfg:')) return
     const description = currentPageDesignPrompt().trim() || activePageDescription.value
     if(!description||!isCurrentScope(captured))return
     const revision = pageDesignPromptRevision.value
-    const isRequestCurrent = () => isCurrentScope(captured) && revision === pageDesignPromptRevision.value
+    const isRequestCurrent = () => isCurrentScope(captured) && pageDeliveryTarget(captured.owner).startsWith('cfg:') && revision === pageDesignPromptRevision.value
       && !!pageDesignPromptViewKey.value && description === (currentPageDesignPrompt().trim() || activePageDescription.value)
     await state.runPageDesignAi({ description }, isRequestCurrent)
   }
@@ -312,7 +312,7 @@ export function usePageDesign(state: DevState) {
   const canSaveDelivery = computed(() => {
     void state.externalDataViewRevision.value
     const owner=actionScope.value?.owner
-    return !state.pageDesignAiRunning.value && !!owner && !!actionScope.value.pageId && !state.hasUnresolvedPageAiFiles(actionScope.value.pageId) && owner.canRead('NavigationUrl') && owner.canRead('VersionId') && owner.canWrite('VersionId')
+    return !state.pageDesignAiRunning.value && !!owner && !!actionScope.value.pageId && !state.hasUnresolvedPageAiFiles(actionScope.value.pageId) && currentNavigationTarget.value.startsWith('cfg:') && owner.canRead('VersionId') && owner.canWrite('VersionId')
   })
 
   /** 四文件交付：工具、pagedata与发布说明均经原 DataView owner 生成不可覆盖快照，再切换 VersionId。 */
@@ -343,7 +343,7 @@ export function usePageDesign(state: DevState) {
       state.addStatus('请先完成页面 AI 编辑和文件审查', 'warning')
       return
     }
-    if (!verifyOnly && !canSaveDelivery.value) {state.addStatus('发布交付要求当前 DataView 可读 NavigationUrl、VersionId 且允许写 VersionId', 'warning'); return}
+    if (!verifyOnly && !canSaveDelivery.value) {state.addStatus('发布交付要求节点种类支持配置页，当前 DataView 可读 NavigationUrl、VersionId 且允许写 VersionId', 'warning'); return}
     if (!verifyOnly && (current.dirty || current.hasUnconfirmedSave)) {state.addStatus('请先保存或取消当前节点字段修改，再提交发布文件', 'warning'); return}
     const scopeToken = lowcodeApi.readRequestScope().token
     const originalNavigationUrl = String(current.value('NavigationUrl') ?? '')
@@ -389,8 +389,8 @@ export function usePageDesign(state: DevState) {
       if (!current.canRead('NavigationUrl') || !current.canRead('conid') || !current.canRead('VersionId') || (!verifyOnly && !current.canWrite('VersionId'))) {
         throw new Error('交付期间正式 DataView 字段权限已改变，后续交付已停止')
       }
-      const row = current.row
-      const rowKey = row ? current.view.getPkKey(row) : undefined
+      const row = current.row, rowKey = row ? current.view.getPkKey(row) : undefined
+      if (!verifyOnly && !pageDeliveryTarget(current).startsWith('cfg:')) throw new Error('节点种类或目标不再支持配置页交付')
       if (!row || rowKey === undefined) throw new Error('交付 DataView 当前行已丢失，后续交付已停止')
       const identityMismatches=[
         row['rowid']!==nodeId?'nodeId':undefined,
@@ -956,8 +956,8 @@ export function usePageDesign(state: DevState) {
     const target=currentNavigationTarget.value
     function openCurrentPage(open: (scope: NonNullable<typeof captured>) => void): void {
       if (!captured || !isCurrentScope(captured)) return
-      if (captured.owner.nodeId !== captured.nodeId || !target || captured.owner.value('NavigationUrl') !== target || currentNavigationTarget.value !== target) {
-        state.addStatus('节点导航地址已变化或不可读，请重新选择页面', 'warning')
+      if (captured.owner.nodeId !== captured.nodeId || !target || pageDeliveryTarget(captured.owner) !== target || currentNavigationTarget.value !== target) {
+        state.addStatus('节点种类或导航地址已变化或不可读，请重新选择页面', 'warning')
         return
       }
       open(captured)

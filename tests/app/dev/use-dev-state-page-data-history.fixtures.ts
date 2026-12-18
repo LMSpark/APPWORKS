@@ -80,7 +80,7 @@ export const createRuntimeMock = async (importOriginal: ImportOriginal) => ({
     }}})
     const view = dataSet.getView('Base_NavigationInfo')!
     const rows = ['orders-page-node', 'orders-page-v2-node', 'demo-node'].map(rowid => ({rowid, SysId: projectId,
-      prowid: '000000', FunOrderValue: '0', name: rowid, FunName: rowid, conType: 'Model',conid:rowid==='orders-page-node'?'scene':''}))
+      prowid: '000000', FunOrderValue: '0', name: rowid, FunName: rowid, conType: 'Navitem',conid:rowid==='orders-page-node'?'scene':''}))
     let failReadback = false
     const result = (matching: typeof rows) => ({
       rows: matching.map(row => {

@@ -166,3 +166,17 @@ it('installs builtins into each Vue host without replacing its chosen component 
   expect(Spark.getRegistry().get('r-table')).toBe(original)
   expect(() => registerAllRenderers(createApp({}))).toThrow('SPARK_REGISTRY')
 })
+
+it.for([null, undefined, false, 0, []])('rejects invalid implementation %j before changing the selected version', invalid => {
+  const registry = Spark.createRegistry()
+  const type = 'r-table'
+  const check = captureComponentVersionCheck([{type, props: {requiredComponentVersion: '2'}}], registry, 'standard')
+  expect(() => registry.register(type, invalid, {componentVersion: '2'})).toThrow(type)
+  expect(registry.has(type)).toBe(false)
+  expect(check).toThrow('未登记')
+  const original = {render: () => null}
+  registry.register(type, original, {componentVersion: '1'})
+  expect(() => registry.register({type, component: invalid, meta: {componentVersion: '2'}})).toThrow(type)
+  expect(registry.get(type)?.component).toBe(original)
+  expect(check).toThrow('版本不匹配')
+})

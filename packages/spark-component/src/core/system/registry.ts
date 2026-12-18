@@ -64,6 +64,10 @@ function assertResolvedComponent(type: string, component: unknown): void {
       + 'Function registration has been removed; register a component object or wrap async loaders with defineAsyncComponent().'
     )
   }
+
+  if (component === null || Array.isArray(component) || typeof component !== 'object') {
+    throw new Error(`[Spark] register("${type}") requires a component object.`)
+  }
 }
 
 function normalizeRegistration(args: ComponentRegistrationArgs): ComponentRegistrationInput {

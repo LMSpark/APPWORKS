@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十四批（01-03-02-02～04，工作包 20，1 批）。** main 改前 8e9a4cffa62758ac5a81b23206baadc5a60a69e1。[配置页组件登记](plan-tree/01-03-02-capability-adoption.md#验收标准)原可用无效实现占位或覆盖版本。初测 26/31，参数化测试改用 it.for 保留数组原值。修复后 verify:cross-layer 登记 31、表格应用 10，组件包 34 文件 374 项，扫描、AI 运行器与工作台 3 文件 158 项通过。改前后根类型、组件包类型、定向 ESLint、verify:arch 和 verify:file-size 退出 0。限本地登记与消费，未变公开声明、实服和分母，未证正式分发或企业采用。
+
 **2026-12-18 第一千一百一十三批（01-03-02-02～03，1 批）。** main 改前 dc8be1d367fb62b175ffd4464b6300060f2bc3c7。[工作台组件登记](plan-tree/01-03-02-capability-adoption.md#验收标准)原先误拒宿主版本并误收全局版本，5 项反例先失败后通过，扩展后 8 项通过。Vue 上下文缺登记时不借全局，无上下文保留默认兼容。关联测试初跑 664/665，生成期间读取 manifest.json 报 ENOENT，生成完毕后同组 8 文件 665 项全过，未改断言。
 
 改前后根类型、定向 ESLint、verify:file-size、verify:ai-codegen、verify:arch、verify:lowcode-contracts、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项、build 退出 0。核 PageCandidateRegistry 与发布清单 5eb286ac809254dcb448e73d6205c88338fb4bd2739315ed804d8a2b08c465e2，1886 分片和 2565 索引相符。保留混合导入提示。限本地用例，未写实服、改分母或提交生成物。

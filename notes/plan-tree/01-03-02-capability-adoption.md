@@ -41,7 +41,7 @@
 
 2026-12-15 第 542 批（01-03-02-03、04，本地）。[两个独立登记](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L107)按双方初版、仅工单改版、标包随后采用三种组合逐轮释放重开。两个页面分别装配 Ticket.queue 和 Task.tasks，经配置渲染同一 r-table。两边使用相同键值，工单隐藏内部字段，标包展示。点击第二行后按 ticketId 或 packageRef 过滤各自的 detail 视图，列表和详情请求均核 X-AppId，另一页不跟随切行。标包要求旧版而登记新版时，已有列表首读，表格不挂载，详情零请求。使用同一构建模拟版本登记及服务响应，未证明正式版本分发、不同构建的选择行为差异或两应用实服采用。
 
-2026-12-15 第 543 批（01-03-02-02、03，本地）。[设计器发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L571)与[配置渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L541)均按所在宿主注入的登记检查组件版本。[四项对照](../../tests/app/dev/page-publication-component-contracts.ts#L84)核全局登记冲突时只认宿主。宿主未注入或版本不匹配时锁版节点零写入，快照确认后撤销登记则保留已确认快照、停止切换指针。设计宿主与目标运行宿主仍须分别核实际装载版本。
+2026-12-15 第 543 批（01-03-02-02、03，本地）。[设计器发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L576)与[配置渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L541)均按所在宿主注入的登记检查组件版本。[四项对照](../../tests/app/dev/page-publication-component-contracts.ts#L84)核全局登记冲突时只认宿主。宿主未注入或版本不匹配时锁版节点零写入，快照确认后撤销登记则保留已确认快照、停止切换指针。设计宿主与目标运行宿主仍须分别核实际装载版本。
 
 2026-12-15 第 544 批（01-03-02-03，本地）。[表格左侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L81)及[右侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L126)行操作向行上下文传递原节点，由渲染器先核版本、再解析业务属性。[行键与版本相同](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L89)时，行键占位符不能替代显式版本要求。两行均提示不匹配，合法按钮按各自行键显示，点击第二行仅派发一次。
 

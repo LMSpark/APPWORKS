@@ -4,7 +4,7 @@ import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-mo
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
-import {configurePublicationSources, designVersions, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
+import {configurePublicationSources, designVersions, designWorking, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
 
 type OpenPublication = (rule: string) => Promise<{
   page: ReturnType<typeof usePageDesign>
@@ -443,6 +443,53 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
         expect(state.statusMessages.value.some(item => item.text.includes('发布版本未变'))).toBe(true)
       }
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
+  it.each(['fileKey','pageId','fileName','versionId','text','after-save'])('guards the working manifest before replacement and snapshot %s', async field => {
+    configurePublicationSources('Dataset Plan')
+    const key = 'homepage/orders-page/publication-manifest.json'
+    designWorking.set(key,'previous')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const view = state.getPagePublicationManifestDataView('orders-page')
+      const access = view.fieldAccess.bind(view)
+      vi.spyOn(view,'fieldAccess').mockImplementation((row,name) => {
+        const hidden = field === 'after-save' ? name === 'versionId' && designWorking.get(key) !== 'previous' : name === field
+        return hidden ? {...access(row,name),read:'masked'} : access(row,name)
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(designWorking.get(key) === 'previous',state.statusMessages.value.at(-1)?.text).toBe(field !== 'after-save')
+      expect([...designVersions.keys()].some(path => path.includes('/versions/publication-manifest.json/'))).toBe(false)
+      expect(save).not.toHaveBeenCalled()
+      expect(state.statusMessages.value.at(-1)?.text).toContain('publication-manifest.json 工作文件身份或正文不可读')
+    } finally {wrapper.unmount()}
+  })
+
+  it.each(['version','concurrent','stable'])('guards the working manifest against a changed source %s', async mode => {
+    configurePublicationSources('Dataset Plan')
+    const key = 'homepage/orders-page/publication-manifest.json'
+    designWorking.set(key,'previous')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const view = state.getPagePublicationManifestDataView('orders-page')
+      const refresh = view.refresh.bind(view)
+      vi.spyOn(view,'refresh').mockImplementation(async (...args) => {
+        if (mode === 'concurrent' && designWorking.get(key) !== 'previous') designWorking.set(key,'newer')
+        const result = await refresh(...args)
+        if (mode === 'version' && view.currentRow) view.currentRow['versionId'] = 'unexpected'
+        return result
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect([...designVersions.keys()].some(path => path.includes('/versions/publication-manifest.json/'))).toBe(mode === 'stable')
+      expect(save).toHaveBeenCalledTimes(mode === 'stable' ? 1 : 0)
+      if (mode === 'version') expect(designWorking.get(key)).toBe('previous')
+      if (mode === 'concurrent') {
+        expect(designWorking.get(key)).toBe('newer')
+        expect(state.statusMessages.value.at(-1)?.text).toContain('发布清单工作正文已改变')
+      }
+    } finally {wrapper.unmount()}
   })
 }
 

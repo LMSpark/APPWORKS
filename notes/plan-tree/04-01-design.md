@@ -64,7 +64,7 @@
 
 2026-12-14 第 401 批（04-01-02，本地验证）。[第一版共享场景快照](../../packages/spark-app/src/router/page-runtime-pool.ts#L643)在任何场景装配前核整组版本、文件名、来源、摘要、正文场景身份与表集合。表内规则由宿主装配器核验。[六项对照](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L611)覆盖有效交付、附加场景错配、无效表集合、校验后来源替换、版本或来源错误。保留已核原文。
 
-2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L593)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
+2026-12-14 第 400 批（04-01-02，本地验证）。[新发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L598)同时检查场景文件与定义视图，主场景和附加场景逐一核对。[八种组合](../../tests/app/dev/page-publication-component-contracts.ts#L20)覆盖 pagedata 和 Dataset Plan，已有文件草稿时零归档，切换指针前新改稿则停止提交，保留草稿和已生成快照。不改变原提交核验入口。
 
 2026-12-14 第 399 批（04-01-02，本地验证）。[预览版本与装配](../../src/views/features/application/application-function-management/ui/page-design/DevPreviewTab.vue#L336)共用原节点、地址、主场景和全部调用场景定义快照，工具三文件沿用本次工作稿。[分别修改主场景及附加场景](../../tests/app/dev/dev-preview-tab-loop.test.ts#L484)后重开，分页大小和临时版本一起变化，旧实例释放，未发业务请求。临时版本不充当正式发布证明。
 

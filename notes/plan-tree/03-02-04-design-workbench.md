@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-第八百零二批（03-02-04-03，本地）。工单工作台释放后，[新建路由与页面实例](../../tests/app/dev/page-publication-ai-review.ts#L483)按保存的蓝图节点、模拟个人入口与原版本文件加载。核主场景和附加场景的[快照摘要](../../tests/app/dev/page-publication-ai-review.ts#L507)，逐次比对[实例脚本](../../tests/app/dev/page-publication-ai-review.ts#L525)与接受、修改或拒绝后应保留的正文，释放后核销毁。同版本脚本被替换时[另开实例](../../tests/app/dev/page-publication-ai-review.ts#L473)须拒绝装载且不暴露两个场景。场景装配返回空表夹具，未执行组件脚本、实服查询和企业启用，未证明跨会话决定持久化。
+第八百零二批（03-02-04-03，本地）。工单工作台释放后，[新建路由与页面实例](../../tests/app/dev/page-publication-ai-review.ts#L530)按保存的蓝图节点、模拟个人入口与原版本文件加载。核主场景和附加场景的[快照摘要](../../tests/app/dev/page-publication-ai-review.ts#L554)，逐次比对[实例脚本](../../tests/app/dev/page-publication-ai-review.ts#L572)与接受、修改或拒绝后应保留的正文，释放后核销毁。同版本脚本被替换时[另开实例](../../tests/app/dev/page-publication-ai-review.ts#L520)须拒绝装载且不暴露两个场景。场景装配返回空表夹具，未执行组件脚本、实服查询和企业启用，未证明跨会话决定持久化。
 
 第七百九十二批（03-02-04-01）。[生成时](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L295)用同一次解析结果记录应用、页面工具、主场景与附加场景，随节点路径、材料及需求进入[人工审查](../../src/views/features/application/application-function-management/ui/page-design/page-design-pane.vue#L38)和决定摘要。声明范围不授予数据权限。[只声明附加场景](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L501)时主场景明确未声明，[工单脚本](../../tests/app/dev/page-publication-ai-review.ts#L340)同时声明两类场景时分别核名。当前证据限本地工作台，正式交付另验。
 

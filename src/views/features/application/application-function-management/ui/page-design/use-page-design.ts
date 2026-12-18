@@ -486,21 +486,26 @@ export function usePageDesign(state: DevState) {
       }
       const decisions = await review.read()
       assertTarget()
-      await Promise.all(DELIVERY_FILES.map(async fileName=>{
-        const view=await state.loadPageToolFileDataView({pageId,fileName})
+      // 保存回读可能替换工作行。每次交接均以当次查询、正式文件键和字段可见性为准。
+      const captureWorkingFile = (view: DataView, fileName: ProjectModel.PageToolFileName | 'publication-manifest.json') => {
         const original = view.currentRow
         if (!original) throw new Error(`${fileName} 文件 DataView 缺少工作行`)
-        // 原查询可持有刚经保存回读的工作行。交接时核当前字段许可和正式工作文件键。
         const target = createPageFileResourceTarget({appId:projectId,pageId,fileName})
         const assertFile = () => {
           if (['fileKey','pageId','fileName','versionId','text'].some(field => view.fieldAccess(original,field).read !== 'visible')) {
             throw new Error(`PAGE_TOOL_FILE_FIELD_HIDDEN: ${fileName} 工作文件身份或正文不可读，不能发布`)
           }
-          if (view.currentRow !== original || original['fileKey'] !== target.key || original['versionId'] !== '') {
+          if (view.currentRow !== original || original['fileKey'] !== target.key || original['versionId'] !== ''
+            || original['pageId'] !== pageId || original['fileName'] !== fileName || typeof original['text'] !== 'string') {
             throw new Error(`${fileName} 工作文件或版本已改变，不能发布`)
           }
+          return original
         }
-        fileViews.set(fileName,{view,assertQuery:view.captureReadResult(),assertFile})
+        return assertFile
+      }
+      await Promise.all(DELIVERY_FILES.map(async fileName=>{
+        const view=await state.loadPageToolFileDataView({pageId,fileName})
+        fileViews.set(fileName,{view,assertQuery:view.captureReadResult(),assertFile:captureWorkingFile(view,fileName)})
       }))
       assertTarget()
       const texts = new Map(DELIVERY_FILES.map(name=>[name,readFileText(name)]))
@@ -799,10 +804,14 @@ export function usePageDesign(state: DevState) {
       const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
       assertTarget()
       const manifestView = state.getPagePublicationManifestDataView(pageId)
+      let assertManifestSource: (() => void) | undefined
       if (!intent.snapshots['publication-manifest.json']) {
-        await manifestView.refresh()
-        assertTarget()
-        if (manifestView.loadingError) throw manifestView.loadingError
+        const refreshManifest = async () => {
+          await manifestView.refresh()
+          assertTarget()
+          if (manifestView.loadingError) throw manifestView.loadingError
+        }
+        await refreshManifest()
         if (manifestView.hasUnconfirmedSave) {
           const verified = await manifestView.verifySourceWriteAttempt()
           assertTarget()
@@ -810,9 +819,14 @@ export function usePageDesign(state: DevState) {
           manifestView.acknowledgeSourceWriteAttempt()
         }
         const manifestRow = manifestView.currentRow
+        if (!manifestRow && manifestView.rows.length) throw new Error('发布清单工作行未定位，不能创建')
+        const assertQuery = manifestView.captureReadResult()
+        const assertPrevious = manifestRow ? captureWorkingFile(manifestView, 'publication-manifest.json') : undefined
+        assertPrevious?.()
         let manifestId: string | number | undefined
         if (!manifestRow) {
           await validateNewPublication()
+          assertQuery()
           const created = await manifestView.addRow({text: manifestText})
           manifestId = manifestView.getPkKey(created)
         } else {
@@ -821,22 +835,42 @@ export function usePageDesign(state: DevState) {
           const edited = manifestView.getEditingRow(manifestId) ?? manifestRow
           if (edited['text'] !== manifestText) {
             await validateNewPublication()
+            assertQuery()
+            assertPrevious?.()
             await manifestView.editRowById(manifestId, {text: manifestText})
           }
         }
         if (manifestId === undefined) throw new Error('发布 manifest 文件 DataView 缺少身份')
         if (manifestView.dirtyTracking.hasPendingChanges() || manifestView.hasEditingChanges()) {
+          const assertEdited = manifestRow ? captureWorkingFile(manifestView, 'publication-manifest.json') : undefined
           await validateNewPublication()
+          assertQuery()
+          const row = assertEdited?.()
+          if (row && (manifestView.getEditingRow(manifestId) ?? row)['text'] !== manifestText) {
+            throw new Error('发布清单编辑正文已改变，不能保存')
+          }
           const receipt = await current.dataSet.saveRecord(manifestView, manifestId)
           assertTarget()
           if (receipt.followUpError) throw receipt.followUpError
+          // 新增成功后原空查询可能仍无当前行，按原文件重新查证保存结果。
+          await refreshManifest()
         }
+        const assertSavedQuery = manifestView.captureReadResult()
+        const assertSaved = captureWorkingFile(manifestView, 'publication-manifest.json')
+        assertManifestSource = () => {
+          assertSavedQuery()
+          if (assertSaved()['text'] !== manifestText) throw new Error('发布清单工作正文已改变，不能创建快照')
+        }
+        assertManifestSource()
         await validateNewPublication()
       }
       const manifestVersion = await journal.snapshot({
         intent, fileView: manifestView, fileName: 'publication-manifest.json', text: manifestText, assertTarget: () => {
           assertTarget()
-          if (!intent.snapshots['publication-manifest.json']) assertNewPublicationReady()
+          if (!intent.snapshots['publication-manifest.json']) {
+            assertNewPublicationReady()
+            assertManifestSource?.()
+          }
         },
         onAttempt: name => attemptedSnapshots.push(name),
       })

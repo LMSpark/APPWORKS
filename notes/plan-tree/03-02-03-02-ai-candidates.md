@@ -164,7 +164,7 @@
 
 2026-12-14 第 289 批（03-02-03-02-08，本地验证）。[导航回执](../../src/platform-adapters/application-access/lowcode-navigation.ts#L113)固定原项目、节点、工具、主场景、场景列表及输入，读取和装配复核沿用原调用。[共享页面反例](../../tests/runtime/page-delivery/publication/lowcode-page-publication.test.ts#L866)覆盖两个同版本且均获授权的节点，文件读取中换参及取得回执后改节点均使原调用失效。生产运行池逐次构造请求，未验实服。
 
-2026-12-14 第 288 批（03-02-03-02-08，本地验证）。[工作文件查询](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L358)按原 DataView 实例和查询代次复核，[快照](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L743)复用原视图，[提交指针前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L868)再次核对。[清单回读期间同文重查](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L352)停止切换，新一轮复用确认快照并仅提交一次。未验实服及企业启用。
+2026-12-14 第 288 批（03-02-03-02-08，本地验证）。[工作文件查询](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L358)按原 DataView 实例和查询代次复核，[快照](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L743)复用原视图，[提交指针前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L870)再次核对。[清单回读期间同文重查](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L352)停止切换，新一轮复用确认快照并仅提交一次。未验实服及企业启用。
 
 2026-12-14 第 287 批（03-02-03-02-07，本地验证）。[逐文件调用](../../src/services/page-design/page-design-inline-delivery.ts#L141)按本次对象引用接收分项。[同名同文旧调用](../../tests/app/services/page-design-inline-delivery.test.ts#L271)不得确认新请求。[工作台](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L431)保留已确认批次的后续错误，[再次交付](../../tests/app/services/page-design-inline-delivery.test.ts#L296)不重复上传。原调用关联只在本地生效，跨会话服务回执仍需正式证据。
 
@@ -238,7 +238,7 @@
 
 2026-12-13 第一百三十七批核[共享场景编辑](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L527)。已加载来源保留原查询，仍独立回读工作来源。两种发布方式均在[装配及指针提交前](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L582)检查声明场景的待保存和待核状态。[八项组合](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L689)覆盖主场景、附加场景初始编辑及主场景装配和提交期间编辑，保留草稿且不切换版本。[原次核验](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1221)保留后改的脚本与场景编辑，不重复创建快照。
 
-2026-12-13 第一百三十六批核[清单快照回读后的工作来源](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L855)。切换版本前经原 DataView 重读工具三文件，并按交付模式重核共享 pagedata 内容与版本或 Dataset Plan 和工作定义。任一冲突保留已写快照，不提交新指针。[三项用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L327)覆盖共享场景变化和两种模式下的外部脚本更新。最后回读与服务提交之间仍需服务端并发合同保障。
+2026-12-13 第一百三十六批核[清单快照回读后的工作来源](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L857)。切换版本前经原 DataView 重读工具三文件，并按交付模式重核共享 pagedata 内容与版本或 Dataset Plan 和工作定义。任一冲突保留已写快照，不提交新指针。[三项用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L327)覆盖共享场景变化和两种模式下的外部脚本更新。最后回读与服务提交之间仍需服务端并发合同保障。
 
 2026-12-13 第一百三十五批核[正式发布的文件读取](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L369)。人工稿和 AI 采纳稿共用发布路径，每次读取文件正文均须当前行可见，视图已销毁或查询失败同样停止。场景与文件快照已写也不能替代切换指针前的权限核验。[发布用例](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L352)覆盖初始不可读及清单快照回读时失去脚本读取权，均不得提交版本指针。
 

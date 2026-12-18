@@ -402,6 +402,48 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(savedVersions.has('orders-page-node')).toBe(false)
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
+
+  it.each(['stable','replaced','unavailable','review'])('rereads the selected node before reporting an unchanged pointer %s', async mode => {
+    configurePublicationSources('Dataset Plan')
+    const original = 'r=1;s=1;t=1;m=1'
+    const other = 'r=2;s=2;t=2;m=2'
+    const nodeId = 'orders-page-node'
+    savedVersions.set(nodeId,original)
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const owner = state.blueprintWorkspaceDataView.value!
+      expect(owner.value('VersionId')).toBe(original)
+      const reread = owner.rereadSelectedNode.bind(owner)
+      const refresh = vi.spyOn(owner,'rereadSelectedNode')
+      if (mode === 'review') refresh.mockImplementationOnce(async () => {
+        await reread()
+        vi.spyOn(state,'hasUnresolvedPageAiFiles').mockReturnValue(true)
+      })
+      if (mode === 'unavailable') refresh.mockRejectedValueOnce(new Error('pointer unavailable'))
+      beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'publication-manifest.json' && mode === 'replaced') savedVersions.set(nodeId,other)
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      const messages = state.statusMessages.value.map(item => item.text).join(' ')
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.get(nodeId)).toBe(mode === 'replaced' ? other : original)
+      expect(messages.includes('发布版本未变')).toBe(mode === 'stable')
+      expect(refresh).toHaveBeenCalledTimes(1)
+      if (mode === 'replaced') expect(messages).toContain('发布身份已改变(VersionId)')
+      if (mode === 'review') expect(messages).toContain('请先完成页面 AI 编辑和文件审查')
+      if (mode === 'unavailable') {
+        expect(messages).toContain('pointer unavailable')
+        const snapshots = [...designVersions]
+        page.actions.value.saveDelivery()
+        await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+        expect(refresh).toHaveBeenCalledTimes(2)
+        expect(save).not.toHaveBeenCalled()
+        expect([...designVersions]).toEqual(snapshots)
+        expect(state.statusMessages.value.some(item => item.text.includes('发布版本未变'))).toBe(true)
+      }
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
 }
 
 /** 设计器释放后只从节点指针和原版本文件重新进入，不使用工作台的清单对象。 */

@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1107 批（01-03-01-04，本地验证）。[同版本发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L850)在快照版本与本地基线相同时重读原节点，读前读后复核目标、字段许可、文件和场景工作稿。指针已变、查询失败或新出现待审稿时不报版本未变，不写发布指针。[并发变更与重试](../../tests/app/dev/page-publication-ai-review.ts#L406)已本地复核，实服与企业采用另验。
+
 2026-12-18 第 1106 批（01-03-01-04，本地验证）。[页面交付](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L495)逐文件绑定原视图、查询、工作行和正式文件键。[发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L573)工作版本、页面、文件名、已保存正文和当次字段许可。初始不可读时不写快照，快照回读后失效时不更新发布指针。[字段遮蔽](../../tests/app/dev/page-publication-ai-review.ts#L360)及[键和版本变化](../../tests/app/dev/page-publication-ai-review.ts#L388)已本地复核，正式发布和企业采用另验。
 
 2026-12-18 第 1105 批（01-03-01-04，本地验证）。[页面工具](../../packages/spark-project-model/src/page/page-tool.ts#L153)区分同源重读与解绑重挂。[加载工作稿](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L219)时逐文件记录原视图、查询和行，[审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L416)时复核。原文件重载或解绑后，旧候选不能读写新稿、阻塞新文件或在切换时撤回新稿。暂时不可读的原稿仍待审查。[同源重读与解绑重挂](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L290)已本地复核，正式发布与企业采用另验。

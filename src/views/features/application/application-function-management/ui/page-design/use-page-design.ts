@@ -847,9 +847,11 @@ export function usePageDesign(state: DevState) {
       }
       versions = Object.freeze({...versions, manifest: manifestVersion})
       const nextVersionId = ProjectModel.encodePageToolPublicationVersions(versions)
-      if(originalVersionId===nextVersionId){
-        assertNewPublicationReady()
-        assertTarget()
+      if (originalVersionId === nextVersionId) {
+        assertCapturedFiles()
+        // 快照版本与本地基线相同，仍须确认其他工作区未切换原节点的发布指针。
+        await current.rereadSelectedNode()
+        assertCapturedFiles()
         await finishPublication('unchanged')
         return
       }

@@ -142,6 +142,9 @@ type PlannedApplicationStop = Readonly<{checkDefaultReference: () => Promise<voi
 type OwnerWrite = Readonly<OwnerChange & {batchId: string}>
 type ConfirmedOwnerWrite = Readonly<{added: boolean; id: string | number | undefined; person: unknown; personKey: string | number}>
 type CreateMainWrite = Readonly<{batchId: string; expected: ApplicationCreateMain}>
+
+/** 原提交的运行地址和状态。未修改的字段不参与回读。 */
+type RuntimeEdit = Readonly<{status: string | undefined; address: string | undefined}>
 type DatabaseSelection = Readonly<{proof: DataViewEntityPickerProof; values: Readonly<Partial<DataRow>>}>
 
 /**
@@ -166,8 +169,8 @@ export class ApplicationManagerRecord {
   private creationCompanionTargets: DataSetSaveChangesViewSelector[] = []
   private databaseCreate: ApplicationCreateCompanion | undefined
   private rootCreate: ApplicationCreateCompanion | undefined
-  private pendingAddress: {batchId: string; value: string} | undefined
-  private confirmedAddress: {value: string; readyForReadback: boolean} | undefined
+  private pendingRuntimeEdit: RuntimeEdit & {batchId: string} | undefined
+  private confirmedRuntimeEdit: RuntimeEdit & {readyForReadback: boolean} | undefined
   private originalOwner: ApplicationOwnerRelation | undefined
   private pendingOwner: OwnerWrite | undefined
   private confirmedOwner: ConfirmedOwnerWrite | undefined
@@ -206,7 +209,10 @@ export class ApplicationManagerRecord {
   get hasUnconfirmedSave(): boolean { return this.saveViews.some(view => view.hasUnconfirmedSave) }
 
   /** 已接纳原写回执，独立读取仍待核。再次核验只读当前正式应用键。 */
-  get needsAddressReadback(): boolean { return this.confirmedAddress?.readyForReadback === true }
+  get runtimeEditReadback(): string | undefined {
+    if (!this.confirmedRuntimeEdit?.readyForReadback) return undefined
+    return this.confirmedRuntimeEdit.status !== undefined ? '应用状态' : '运行地址'
+  }
   /** 负责人回执已接纳，原关系和人员仍可单独只读复核。 */
   get needsOwnerReadback(): boolean { return this.confirmedOwner !== undefined }
   /** 只读核验新建主记录时保留三项待办及后来编辑。 */
@@ -455,29 +461,31 @@ export class ApplicationManagerRecord {
     this.rootAdded = true
   }
 
-  private async verifyConfirmedAddress(): Promise<ApplicationManagerSaveOutcome> {
-    const confirmation = this.confirmedAddress
-    if (confirmation) confirmation.readyForReadback = true
-    const expected = confirmation?.value
+  /** 只读本次实际提交的运行字段。地址和状态同批维护时共享一次原键查询。 */
+  private async verifyRuntimeEdit(confirmation: RuntimeEdit & {readyForReadback: boolean}): Promise<ApplicationManagerSaveOutcome> {
+    confirmation.readyForReadback = true
+    const {status, address} = confirmation
+    const label = status !== undefined ? '应用状态' : '站点运行地址'
     try {
-      const main = this.main
-      if (expected === undefined || !main.dataTable) throw new Error('缺少原运行地址提交证明')
-      return await SparkData.withQueryView(main, 'applicationAddress', async verification => {
-        verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields: ['rowid', 'WebUrl']}
+      return await SparkData.withQueryView(this.main, 'applicationRuntimeEdit', async verification => {
+        const fields = ['rowid']
+        if (status !== undefined) fields.push('AppType')
+        if (address !== undefined) fields.push('WebUrl')
+        verification.queryConfig = {...verification.queryConfig, cacheType: 'none', fields}
         await loadFor(verification, this.appId)
         const row = verification.rows[0]
-        if (verification.total !== 1 || verification.rows.length !== 1 || !row
-          || String(verification.getPkKey(row)) !== this.appId) {
-          throw new Error('原应用地址未返回唯一可读结果')
+        if (!verification.isCompleteResult(1) || row?.['rowid'] !== this.appId || verification.getPkKey(row) !== this.appId) {
+          throw Error('原应用未返回唯一可读结果')
         }
-        verification.captureReadRow(row, ['rowid', 'WebUrl'])
-        if (row['WebUrl'] !== expected) throw new Error('当前地址与原提交不一致')
-        this.confirmedAddress = undefined
+        verification.captureReadRow(row, fields)()
+        if (status !== undefined && row['AppType'] !== status) throw Error('当前状态与原提交不一致')
+        if (address !== undefined && row['WebUrl'] !== address) throw Error('当前地址与原提交不一致')
+        this.confirmedRuntimeEdit = undefined
         const remaining = this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-        return {success: !remaining, mainSaved: true, message: remaining ? '运行地址已确认，仍有未提交修改' : '保存成功'}
+        return {success: !remaining, mainSaved: true, message: remaining ? `${label}已确认，仍有未提交修改` : '保存成功'}
       })
     } catch (cause) {
-      return {success: false, mainSaved: true, message: `应用已保存，站点运行地址回读未确认：${failure(cause)}`}
+      return {success: false, mainSaved: true, message: `应用已保存，${label}回读未确认：${failure(cause)}`}
     }
   }
 
@@ -586,7 +594,7 @@ export class ApplicationManagerRecord {
     if (this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) {
       return {success: false, mainSaved: true, message: '原提交已确认，仍有未提交的修改，可继续保存'}
     }
-    if (this.confirmedAddress) return this.verifyConfirmedAddress()
+    if (this.confirmedRuntimeEdit) return this.verifyRuntimeEdit(this.confirmedRuntimeEdit)
     return {success: true, mainSaved: true, message}
   }
 
@@ -674,11 +682,11 @@ export class ApplicationManagerRecord {
     const pending = this.saveViews.filter(view => view.hasUnconfirmedSave)
     if (pending.length) {
       try {
-        const address = this.pendingAddress
+        const edit = this.pendingRuntimeEdit
         const ownerWrite = this.pendingOwner
         const createMain = this.pendingCreateMain
         const original = this.dataSet.saveJournal
-        const batchId = createMain?.batchId ?? address?.batchId ?? ownerWrite?.batchId ?? original.batchId
+        const batchId = createMain?.batchId ?? edit?.batchId ?? ownerWrite?.batchId ?? original.batchId
         if (!batchId || original.batchId !== batchId) throw Error('原保存批次或办理对象已变化')
         const result = await this.dataSet.verifySaveJournalAndRead({batchId, receiptViews: pending, readbackViews: []})
         assertApplicationRecovery(original, result.journal, this.dataSet.saveJournal)
@@ -693,27 +701,27 @@ export class ApplicationManagerRecord {
           await this.confirmCreatedMain()
           return {success: false, mainSaved: true, message: '原应用主记录已确认，仍有依附记录待提交，可继续保存'}
         }
-        if (address) {
-          this.pendingAddress = undefined
-          if (!confirmed) return {success: false, mainSaved: false, message: '原运行地址提交未获确认'}
+        if (edit) {
+          this.pendingRuntimeEdit = undefined
+          if (!confirmed) return {success: false, mainSaved: false, message: '原应用修改未获确认'}
           if (companionReceiptKey({journal: result.journal, receipts: result.confirmedViewResults ?? [], view: main,
-            submittedId: this.appId, added: false}) !== this.appId) return this.rejectAddressReceipt()
-          this.confirmedAddress = {value: address.value, readyForReadback: false}
+            submittedId: this.appId, added: false}) !== this.appId) return this.rejectRuntimeReceipt(edit)
+          this.confirmedRuntimeEdit = {status: edit.status, address: edit.address, readyForReadback: false}
         }
         if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
         const incomplete = result.settlement === 'partial'
         const remaining = incomplete || this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-        if (this.confirmedOwner || this.needsCompanionReadback || (!remaining && this.confirmedAddress)) return this.verifyConfirmedSave('原提交已确认')
+        if (this.confirmedOwner || this.needsCompanionReadback || (!remaining && this.confirmedRuntimeEdit)) return this.verifyConfirmedSave('原提交已确认')
         if (this.created && !this.creationCompanionsAccepted) {
           return {success: false, mainSaved: this.mainConfirmed, message: '原提交已核验，仍有依附记录待确认'}
         }
-        return {success: !remaining, mainSaved: this.created ? this.mainConfirmed : this.confirmedAddress !== undefined || !remaining,
+        return {success: !remaining, mainSaved: this.created ? this.mainConfirmed : this.confirmedRuntimeEdit !== undefined || !remaining,
           message: remaining ? '原提交已确认，仍有未提交的修改，可继续保存' : '原提交已确认'}
       } catch (cause) {
         return {success: false, mainSaved: this.mainConfirmed, message: `原提交核验：${failure(cause)}`}
       }
     }
-    if (this.invalidAddressReceipt) return this.rejectAddressReceipt()
+    if (this.invalidRuntimeReceipt) return this.rejectRuntimeReceipt()
     if (this.needsCreationReadback) {
       try {
         await this.confirmCreatedMain()
@@ -722,7 +730,7 @@ export class ApplicationManagerRecord {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
     }
-    if (this.needsOwnerReadback || this.needsCompanionReadback || this.needsAddressReadback) {
+    if (this.needsOwnerReadback || this.needsCompanionReadback || this.runtimeEditReadback) {
       return this.verifyConfirmedSave(this.created ? '新增成功' : '保存成功')
     }
     let problem = ''
@@ -741,24 +749,29 @@ export class ApplicationManagerRecord {
           stop.assertCurrent()
         } else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         ownerIntent.assertCurrent()
-        const expectedAddress = main.getEditingPatch(this.appId)?.['WebUrl']
+        const patch = main.getEditingPatch(this.appId)
+        const status = patch?.['AppType'], address = patch?.['WebUrl']
+        if ((status !== undefined && typeof status !== 'string') || (address !== undefined && typeof address !== 'string')) {
+          throw Error('应用状态和运行地址必须是文本')
+        }
+        const edit = status !== undefined || address !== undefined ? {status, address} : undefined
         const save = this.dispatchSave([{views: [mainTarget, ...ownerTarget]}], ownerIntent)
         const batchId = this.dataSet.saveJournal.batchId
         const result = await save.finally(() => {
-          if (main.hasUnconfirmedSave && batchId && typeof expectedAddress === 'string') {
-            this.pendingAddress = {batchId, value: expectedAddress}
+          if (main.hasUnconfirmedSave && batchId && edit) {
+            this.pendingRuntimeEdit = {batchId, ...edit}
           }
         })
-        if (typeof expectedAddress === 'string') {
+        if (edit) {
           const journal = this.dataSet.saveJournal
           const receipts = result.results.flatMap(item => item.data?.viewResults ?? [])
           if (batchId && journal.batchId === batchId && companionReceiptKey({journal, receipts, view: main, submittedId: this.appId, added: false}) === this.appId) {
-            this.confirmedAddress = {value: expectedAddress, readyForReadback: false}
-          } else if (result.success) return this.rejectAddressReceipt()
+            this.confirmedRuntimeEdit = {...edit, readyForReadback: false}
+          } else if (result.success) return this.rejectRuntimeReceipt(edit)
         }
         if (result.success) return this.verifyConfirmedSave('保存成功')
         const failureDetail = result.results.at(-1)?.error?.message ?? result.results.at(-1)?.message ?? '请刷新核验'
-        const mainSaved = this.confirmedAddress !== undefined
+        const mainSaved = this.confirmedRuntimeEdit !== undefined
         const message = mainSaved ? '应用已保存，负责人修改未确认' : '保存未确认'
         return {success: false, mainSaved, message: `${message}：${failureDetail}`}
       }
@@ -798,11 +811,11 @@ export class ApplicationManagerRecord {
     }
   }
 
-  // 已结算但回执矛盾时，空保存不能替代本次地址更新证明或继续修改租户门户。
-  private invalidAddressReceipt = false
-  private rejectAddressReceipt(): ApplicationManagerSaveOutcome {
-    this.invalidAddressReceipt = true
-    return {success: false, mainSaved: false, message: '运行地址没有原应用保存回执，请关闭后重新核对'}
+  // 已结算但回执矛盾时，空保存不能替代本次运行字段更新证明或继续修改租户门户。
+  private invalidRuntimeReceipt = ''
+  private rejectRuntimeReceipt(edit?: RuntimeEdit): ApplicationManagerSaveOutcome {
+    if (edit) this.invalidRuntimeReceipt = edit.status !== undefined ? '应用状态' : '运行地址'
+    return {success: false, mainSaved: false, message: `${this.invalidRuntimeReceipt}没有原应用保存回执，请关闭后重新核对`}
   }
 
   /** 放弃本窗未提交的修改；已确认的主表不回滚，未确认保存原样保留由原保存入口核验。 */

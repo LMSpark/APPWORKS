@@ -55,7 +55,7 @@ const databaseFilterFields: SparkNode[] = databaseColumns.map(({field, label}) =
 const busy = ref(false), message = ref(''), revision = ref(0)
 const choosing = ref<'database' | 'owner' | null>(null), selecting = ref(false), selectionIssue = ref('')
 const pendingSave = computed(() => { void revision.value; return props.record.hasUnconfirmedSave })
-const addressReadback = computed(() => { void revision.value; return props.record.needsAddressReadback })
+const runtimeEditReadback = computed(() => { void revision.value; return props.record.runtimeEditReadback })
 const ownerReadback = computed(() => { void revision.value; return props.record.needsOwnerReadback })
 const creationReadback = computed(() => { void revision.value; return props.record.needsCreationReadback })
 const companionReadback = computed(() => { void revision.value; return props.record.needsCompanionReadback })
@@ -68,7 +68,7 @@ const saveLabel = computed(() => {
   if (creationReadback.value) return '核验应用主记录'
   if (ownerReadback.value) return '核验负责人'
   if (companionReadback.value) return '核验开通关联'
-  return addressReadback.value ? '核验运行地址' : '保存'
+  return runtimeEditReadback.value ? `核验${runtimeEditReadback.value}` : '保存'
 })
 const portal = props.portal
 const portalExpectedId = (() => {

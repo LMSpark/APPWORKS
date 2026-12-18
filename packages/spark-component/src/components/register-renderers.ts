@@ -25,6 +25,7 @@
  */
 import { version as componentVersion } from '../../package.json'
 import { Spark } from '../core/system/spark.js'
+import type { App } from 'vue'
 import { SparkAiDataEntry } from '../ai/index.js'
 
 // ── 数据容器 ──
@@ -242,14 +243,13 @@ const EXTENDED_COMPONENTS: ReadonlyArray<readonly [string, unknown]> = [
 // 公共 API
 // ═══════════════════════════════════════════════════════════════════════════════
 
-export function registerAllRenderers(): void {
-  // 先注册核心组件：保证页面首屏和基础配置解析路径稳定。
-  for (const [type, component] of CORE_COMPONENTS) {
-    Spark.register(type, component, { componentVersion })
-  }
-
-  // 再注册扩展组件：补齐高级字段、展示和交互容器。
-  for (const [type, component] of EXTENDED_COMPONENTS) {
-    Spark.register(type, component, { componentVersion })
+/** 按宿主登记核心和扩展组件，保留该宿主已选实现。无参调用兼容全局重装。 */
+export function registerAllRenderers(app?: App): void {
+  const registry = Spark.getRegistry(app)
+  for (const group of [CORE_COMPONENTS, EXTENDED_COMPONENTS]) {
+    for (const [type, component] of group) {
+      if (app && registry.has(type)) continue
+      registry.register(type, component, { componentVersion })
+    }
   }
 }

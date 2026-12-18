@@ -147,3 +147,22 @@ it.each(['toolbar','actions','filter'])('checks the actual table projection for 
   expect(captureComponentVersionCheck([{type:'r-table',props:{toolbar:{children:[]}}},
     {type:'div',props:{filter:{requiredComponentVersion:'business'}}}],registry,'standard')).not.toThrow()
 })
+
+it('installs builtins into each Vue host without replacing its chosen component or the default registry', () => {
+  const original = Spark.getRegistry().get('r-table')
+  const x = Spark.createRegistry()
+  const y = Spark.createRegistry()
+  const selected = {}
+  x.register('r-table',selected,{componentVersion:'work'})
+  const first = createApp({}).use(Spark.createPlugin({registry:x}))
+  const second = createApp({}).use(Spark.createPlugin({registry:y}))
+  registerAllRenderers(first)
+  registerAllRenderers(second)
+  expect(Spark.getRegistry(first)).toBe(x)
+  expect(Spark.getRegistry(second)).toBe(y)
+  expect(x.get('r-table')?.component).toBe(selected)
+  expect(y.get('r-table')?.meta?.['componentVersion']).toBe(version)
+  expect(x.get('r-timeline')?.meta?.['componentVersion']).toBe(version)
+  expect(Spark.getRegistry().get('r-table')).toBe(original)
+  expect(() => registerAllRenderers(createApp({}))).toThrow('SPARK_REGISTRY')
+})

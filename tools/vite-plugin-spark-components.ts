@@ -417,7 +417,7 @@ ${asyncComponents.map(c => c.importStatement).join('\n')}
  * @returns {{ total: number, sync: number, async: number, components: Map }} 组件统计信息
  */
 export function registerComponents(app) {
-  const registry = Spark.getRegistry()
+  const registry = Spark.getRegistry(app)
 
   // 注册同步组件
 ${syncComponents.map(c => c.registerStatement).join('\n')}

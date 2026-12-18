@@ -4,7 +4,7 @@ import {defineComponent, h, type Component} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
-import {FieldText, PAGE_RUNTIME, RendererButton, RendererToolbar, RendererTable, Spark, SparkComponentRenderer, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
+import {registerAllRenderers, PAGE_RUNTIME, RendererButton, RendererToolbar, RendererTable, Spark, SparkComponentRenderer, useSparkComponent, type RTableProps} from '@spark-appworks/spark-component'
 import type {RequestConfig} from '@spark-appworks/spark-utils'
 import {ApiBackend} from '../../../runtime/page/api-provider/api-provider.fixture'
 
@@ -57,7 +57,7 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
   const registry = Spark.createRegistry()
   const entry = typeof installed === 'string' ? {component: RendererTable, version: installed} : installed
   registry.register('r-table', entry.component, {componentVersion: entry.version})
-  registry.register('r-text', FieldText)
+  // 字段由宿主内置登记提供，表格和工具栏使用本次显式选择。
   registry.register('r-toolbar', RendererToolbar, {componentVersion: '1'})
   registry.register('r-button', RendererButton, {componentVersion: 'N'})
   const host = defineComponent({setup() {
@@ -67,7 +67,7 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
       showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick, actions: consumer.actions, toolbar: consumer.toolbar,
     }}})
   }})
-  const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry})]}})
+  const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry}), registerAllRenderers]}})
   const unmount = () => wrapper.unmount(); cleanup.push(unmount)
   await flushPromises()
   function close() {
@@ -238,4 +238,30 @@ it('adopts searchable tables per host while the other application stays open', a
   expect(x.wrapper.get('tbody tr').text()).toContain('工单N')
   expect(x.requests.map(request => request.headers?.['X-AppId'])).toEqual(['WORK', 'WORK'])
   for (const page of [oldBid, y]) expect(page.requests.map(request => request.headers?.['X-AppId'])).toEqual(['BID', 'BID'])
+})
+
+it('boots separate SPARK hosts with their own selected implementation and compatible defaults',async()=>{
+  const {start}=await import('@spark-appworks/spark-app')
+  const globalTable=Spark.getRegistry().get('r-table')
+  for(const name of ['WORK','BID']){
+    const element=document.createElement('div')
+    element.id=`consumer-${name}`
+    document.body.appendChild(element)
+    cleanup.push(()=>element.remove())
+    const registry=Spark.createRegistry()
+    registry.register('r-table',defineComponent({render:()=>h('span',name)}),{componentVersion:name})
+    await start({
+      rootComponent:defineComponent({setup:()=>()=>h(SparkComponentRenderer,{config:{type:'r-table',props:{requiredComponentVersion:name}}})}),
+      config:{apiBaseUrl:'/api',enableMock:true},
+      spark:{registry},mountTarget:`#${element.id}`,
+      afterMount({app,router}){
+        cleanup.push(()=>{app.unmount();router.options.history.destroy()})
+        expect(Spark.getRegistry(app)).toBe(registry)
+        expect(registry.has('r-text')).toBe(true)
+      },
+    })
+    expect(element.textContent).toBe(name)
+  }
+  expect(document.querySelector('#consumer-WORK')?.textContent).toBe('WORK')
+  expect(Spark.getRegistry().get('r-table')).toBe(globalTable)
 })

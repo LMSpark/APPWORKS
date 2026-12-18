@@ -185,7 +185,7 @@ describe('SPARK component loading strategy', () => {
     await writeFile(join(root, 'registry.js'), `
       const entries = new Map()
       const registry = {has: key => entries.has(key), register: (key, value) => entries.set(key, value), getAll: () => entries}
-      export const Spark = {getRegistry: () => registry}
+      export const Spark = {getRegistry: app => app ? app.registry : registry}
     `)
     await writeFile(join(root, 'vue.js'), 'export const defineAsyncComponent = load => load')
     const server = await createServer({
@@ -208,6 +208,13 @@ describe('SPARK component loading strategy', () => {
       expect(stats.components.get('3d')).toBe('3D')
       expect(stats.components.get('define-async-component')).toBe('DefineAsyncComponent')
       expect(stats.components.get('register-components')).toBe('RegisterComponents')
+      const entries = new Map([['order2','selected']])
+      const registry = {has:(key:string)=>entries.has(key), register:(key:string,value:string)=>entries.set(key,value), getAll:()=>entries}
+      const local = module['registerComponents']({registry})
+      expect(local.components).toBe(entries)
+      expect(local.components.get('order2')).toBe('selected')
+      expect((await local.components.get('order-2')()).default).toBe('Order-2')
+      expect(stats.components.get('order2')).toBe('Order2')
     } finally {
       await server.close()
     }

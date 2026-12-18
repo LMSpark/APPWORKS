@@ -14,7 +14,7 @@ import { createApp, type Component, type Plugin } from 'vue'
 import { createRouter, createWebHistory, createWebHashHistory } from 'vue-router'
 import type { PageFileReader } from '@spark-appworks/spark-project-model'
 import type { PageRuntimePoolOptions } from '../router/page-runtime-pool'
-import { Spark, SparkPageRenderer, registerAllRenderers } from '@spark-appworks/spark-component'
+import { Spark, SparkPageRenderer, registerAllRenderers, type ComponentRegistry } from '@spark-appworks/spark-component'
 import { createDynamicRouter, type DynamicRouterOptions } from '../router/dynamic'
 import type { BootstrapOptions } from '../types'
 import { bootstrap } from './bootstrap'
@@ -72,7 +72,9 @@ export type SparkOptions = {
    * SparkApp 会自动导入 virtual:spark-components 并执行注册函数。
    * 设置为 false 可禁用自动注册（用于自定义注册流程）。
    */
-  autoRegister?: boolean}
+  autoRegister?: boolean
+  /** 当前 Vue 宿主的组件登记表。可预选实现，未指定时沿用默认登记。 */
+  registry?: ComponentRegistry}
 
 /**
  * PageNode 运行配置
@@ -263,18 +265,18 @@ export async function start(options: StartOptions): Promise<void> {
     })
 
     // 4. 安装 SPARK 组件系统
-    // 使用全局单例管理器，确保整个应用共享同一个组件实例集合
+    // 内置、扫描和页面渲染使用同一个宿主登记表。
     if (spark?.enabled !== false) {
       logStartDebug('安装 SPARK 组件系统...')
-      // 使用默认全局单例（不传参数）
-      app.use(Spark.createPlugin())
+      // 隔离宿主由调用方传入登记表，不从应用标题或路由推断。
+      app.use(Spark.createPlugin(spark?.registry ? {registry: spark.registry} : undefined))
 
       // 自动导入并执行编译时组件注册
       const shouldAutoRegister = spark?.autoRegister !== false
 
       if (shouldAutoRegister) {
         logStartDebug('注册内置 renderer 组件...')
-        registerAllRenderers()
+        registerAllRenderers(app)
         startLogger.info('内置 renderer 注册完成: r-* 核心组件已就绪')
 
         try {

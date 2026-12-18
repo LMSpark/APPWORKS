@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十二批（01-03-02-02～04，1 批）。** main 改前 da2b06b4e0b7215603d3c08b459afa8a9be258f2。[公共能力平台化](plan-tree/01-03-02-capability-adoption.md#验收标准)初验组件 25/26、扫描 5/6，内置及扫描写全局，与渲染注入脱节。改按宿主取登记后 verify:cross-layer 组件 26、扫描 6、表格与应用启动 10 项均通过。真实启动函数使用模拟认证和测试组件；虚拟模块由独立 Vite 夹具验证。主入口默认仍使用全局登记，独立 Vue 宿主不能替代同一宿主两个业务应用的正式采用。AI 候选校验仍默认取全局，待沿原工作台接续。
+
+改前后根类型、两包类型及全包（spark-app 120、spark-component 369）、定向 ESLint（修正测试字符串，构建工具按现有配置忽略）、关联消费者 4 文件 323 项、verify:arch、verify:deps、verify:file-size、verify:lowcode-contracts、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项、build 退出 0。计划树首检发现登记函数的链接文字仍为旧行号，已同步五处。核 SparkOptions.registry 与发布清单 e40323e841952c62b768b08bc9510203e5e4b79db1a14807082c76ca7e473d7f，1886 分片和 2564 索引相符。保留混合导入提示。未写实服、改分母或提交生成物。
+
 **2026-12-18 第一千一百一十一批（01-03-01-02～04，合并复验 1 批）。** main 从 11b75256c5a469d3e637268a96ebd9df911fdb71 到 a30bc38cedb832710fd9e9553592f91138941b51。第 1099～1110 批父提交与[开发目录](plan-tree/01-03-01-development-access.md#验收标准)及本台账对应。43 份修改含包 6、宿主 7、根测试 7、记录 23，无删除或改名。知识线程按任务释放与故障恢复、原需求和文件候选校验、发布清单和指针回读、解绑后投影失效均属预期变化。本批验证范围内未发现意外丢失。
 
 pnpm run verify、verify:lowcode-contracts（611 端点、241 消费者）、test:run --maxWorkers=6 --silent=true（899 文件 19282 项）、test:packages:run --maxWorkers=3 --silent=true（7 包 179 文件 3227 项）、verify:dist 均退出 0。构建插件无独立 test:run。保留页面 JSON 用途审查和混合导入提示。

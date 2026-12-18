@@ -18,6 +18,8 @@
 import { createSparkCapabilityContext } from '@spark-appworks/spark-utils'
 import { createComponentRegistry, getGlobalRegistry } from './registry.js'
 import { createSparkPlugin } from './plugin.js'
+import { SPARK_REGISTRY_KEY } from './keys.js'
+import { inject, type App } from 'vue'
 import type { CapabilityContext } from '@spark-appworks/spark-utils'
 import type { ComponentRegistry } from '../types.js'
 
@@ -71,9 +73,12 @@ export const Spark = {
     return createSparkPlugin(options)
   },
 
-  /** 获取全局组件注册表 */
-  getRegistry(): ComponentRegistry {
-    return getGlobalRegistry()
+  /** 传入宿主时读取该 Vue 实例安装的登记表；省略宿主沿用默认全局登记。 */
+  getRegistry(app?: App): ComponentRegistry {
+    if (!app) return getGlobalRegistry()
+    const registry = app.runWithContext(() => inject(SPARK_REGISTRY_KEY, undefined))
+    if (!registry) throw new Error('SPARK_REGISTRY: 宿主尚未安装 SPARK 组件插件')
+    return registry
   },
 
   /** 创建隔离注册表（用于测试或多实例） */

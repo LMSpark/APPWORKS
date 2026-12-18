@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1112 批（01-03-02-02～04，本地验证）。[应用壳](../../packages/spark-app/src/app/start.ts#L272)允许传入 Vue 宿主登记表。[内置组件](../../packages/spark-component/src/components/register-renderers.ts#L247)、[扫描组件](../../tools/vite-plugin-spark-components.ts#L420)及[主入口扩展](../../src/main.ts#L413)使用该宿主安装的登记表。内置和扫描保留宿主预选实现，显式宿主未安装插件时拒绝借用全局登记，无参注册仍可用。[两宿主启动](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L243)分别渲染预选实现，表格升级复用宿主内置字段。[扫描验证](../../tests/app/config/spark-components-loading.test.ts#L213)覆盖同步和异步组件。仍需核同一宿主内按正式应用身份选版、AI 候选与发布登记一致、实际企业授权及正式分发。
+
 2026-12-16 第 760 批（01-03-02-04）。[脚本节点扫描](../../scripts/lib/component-source-references.ts#L258)按声明的容器类型核对隐式筛选区和工具栏，覆盖行操作及 JSON 行工具栏。展开、整组属性和动态键列待核，仅报告位置与区域名。[TS 与 Vue 脚本反例](../../tests/scripts/component-consumers.test.ts#L303)同时排除普通对象及无关属性。退役复扫 1069 份源码，r-filter 涉及 15 份配置，40 份源码动态待核、23 个登记入口待核。r-toolbar 对应 34、62、26。两次均退出 2，禁止据此认定可删除。动态总数包含其他未解析选择，实际挂载、线上版本和历史引用仍须逐应用确认。
 
 2026-12-16 第 759 批（01-03-02-03）。[两应用分别重开](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L201)时，初版直接登记标准表格，新版测试组件在相同表格上启用状态字段当前页搜索。仅重开工单后，搜索工单 N 不增加请求，点击结果仅查工单详情。原标包页仍无搜索框，保留两行与当前 K，点击 N 仍可办理详情查询。标包随后独立重开，搜索并点击 K，工单仍选中 N。逐页核列表、详情请求次数及应用头。使用本地独立登记和模拟查询，未证明正式构建分发、企业选版授权和实服采用。

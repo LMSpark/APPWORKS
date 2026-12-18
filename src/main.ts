@@ -410,7 +410,7 @@ async function startApp() {
 
         // 🎨 注册主项目本地组件。内置 renderer 与扫描组件由 SparkApp.start() 负责。
         const ModuleContextBadge = (await import('./components/ModuleContextBadge.vue')).default
-        Spark.register('r-module-context-badge', ModuleContextBadge)
+        Spark.getRegistry(context.app).register('r-module-context-badge', ModuleContextBadge)
 
         startupLogger.info('✅ SPARK 组件注册完成（内置 renderer + virtual:spark-components + 本地扩展）')
 

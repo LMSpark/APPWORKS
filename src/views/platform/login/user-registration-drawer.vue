@@ -2,6 +2,7 @@
 @module app:views/platform/login/user-registration-drawer
 职责：右侧抽屉内以标准组件编辑注册账号命令行；保存、取消与结果未知时的待核状态复用公共单记录生命周期。
 边界：不创建数据实例、不直接调用认证接口；结果未知时可收起但不能重提；明确失败后通知宿主改开新命令行，回执由宿主读取。
+AI用途：追踪个人账号注册命令及待核时收起抽屉后的重提限制。
 -->
 <template>
   <RendererDrawer :model-value="!minimized" :data-view-key="dataViewKey" title="注册账号" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">

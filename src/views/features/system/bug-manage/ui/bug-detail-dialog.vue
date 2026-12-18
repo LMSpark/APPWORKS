@@ -2,6 +2,7 @@
 @module app:views/features/system/bug-manage/ui/bug-detail-dialog
 职责：固定一条BUG记录，编辑简述、系统、反馈类型、处理人、状态、表单路径及详情。
 边界：读写与保存使用原DataView及公共记录编辑能力；处理人姓名由所选用户行同步，不另建草稿。
+AI用途：追踪缺陷处理人选择、姓名同步与原记录保存。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="BUG详情" :width="960" :append-to-body="true" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">

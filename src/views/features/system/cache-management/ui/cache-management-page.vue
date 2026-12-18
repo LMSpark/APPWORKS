@@ -2,6 +2,7 @@
 @module app:views/features/system/cache-management/ui/cache-management-page
 职责：恢复缓存类型、缓存信息、当前页搜索、来源分页及单键删除确认。
 边界：绑定同一PageRuntime的正式DataView；来源分页和命令提交由数据层适配，不引入原CacheManager或页面草稿。
+AI用途：定位缓存行选择、导航有效期及删除确认后的列表重读。
 -->
 <template>
  <RendererSection class="cache-manager" :bordered="false" :grid-columns="1" :grid-gap="12"
@@ -10,7 +11,7 @@
   <RendererButton v-if="needsListRefresh && !busy" label="重新读取缓存列表" @click="refreshAfterDelete" />
   <RendererButton v-if="needsSwitch" label="切换到当前导航" :disabled="busy || pending || !!session" @click="loadCurrentRoute" />
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
-  <CacheDeleteConfirmation v-if="ready && session" :key="session.epoch" :data-view-key="commandKey" :record-id="session.id" @close="finish" />
+  <CacheDeleteConfirmation v-if="ready && session" :key="session.epoch" :data-view-key="commandKey" :record-id="session.id" :navigation-current="session.navigationCurrent" @close="finish" />
  </RendererSection>
 </template>
 <script setup lang="ts">
@@ -34,7 +35,7 @@ const runtimeSession=new NativePageRuntimeSession({
   provide:()=>undefined,
   remove:()=>sparkRemove(PAGE_RUNTIME),
 })
-const ready=ref(false),loading=ref(false),busy=ref(false),error=ref(''),revision=ref(0),session=ref<{id:string|number;epoch:number}>()
+const ready=ref(false),loading=ref(false),busy=ref(false),error=ref(''),revision=ref(0),session=ref<{id:string|number;epoch:number;navigationCurrent:()=>boolean}>()
 const target=computed(()=>({projectId:parseApplicationPathScope(route.path)?.projectId,scene:route.meta['blueprintScenarioId'],nodeId:route.meta['nodeId'],state:route.meta['systemPageIdentityState']}))
 const needsListRefresh=ref(false)
 const openedIdentity=ref(''),needsSwitch=computed(()=>ready.value&&openedIdentity.value!==JSON.stringify(target.value))
@@ -57,11 +58,14 @@ const host=computed(()=>{
   return undefined
  }}
 })
+/** 即使返回同一节点，旧确认也不能跨导航继续派发。 */
+const navigationRevision=ref(0)
+watch(()=>JSON.stringify(target.value),()=>{navigationRevision.value++},{flush:'sync'})
 async function beginDelete(row:DataRow):Promise<void>{
  if(needsListRefresh.value||needsSwitch.value||busy.value||pending.value||session.value)return
  busy.value=true;error.value=''
  try{
-  const original=ds,list=original?.getView('CacheEntries'),command=original?.getView('CacheDeleteRequest')
+  const navigation=navigationRevision.value,original=ds,list=original?.getView('CacheEntries'),command=original?.getView('CacheDeleteRequest')
   if(!original||!list||!command||!list.rows.includes(row)||list.fieldAccess(row,'cacheKey').read!=='visible')throw Error('缺少原正式缓存行')
   if(list.deleteActionState(row)!=='enabled')throw Error('当前缓存无法确认删除权限')
   list.setCurrentRow(row)
@@ -69,7 +73,7 @@ async function beginDelete(row:DataRow):Promise<void>{
   if(!active||original!==ds)return
   const id=command.getPkKey(added)
   if(id===undefined)throw Error('删除命令缺少原生身份')
-  session.value={id,epoch:++epoch}
+  session.value={id,epoch:++epoch,navigationCurrent:()=>active&&original===ds&&!needsSwitch.value&&navigation===navigationRevision.value}
  }catch(cause){error.value=cause instanceof Error?cause.message:String(cause)}
  finally{busy.value=false;revision.value++}
 }

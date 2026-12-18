@@ -40,7 +40,7 @@
 
 ## 验收标准
 
-2026-12-16 第 745 批（01-01-05-02-05）。[缓存删除后的列表恢复](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L81)分开处理命令与列表。已确认删除但读取失败时，显示两项结果，阻止旧行再次删除，只允许[重读列表](../../tests/ui/cache/cache-management-page.test.ts#L100)。回执未知时仍在原弹窗核验，不以键缺席或列表可用认定结果。等待服务方提供按原命令核验的合同和样本，再验证跨实例恢复与下游消费。
+2026-12-16 第 745 批（01-01-05-02-05）。[缓存删除后的列表恢复](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L85)分开处理命令与列表。已确认删除但读取失败时，显示两项结果，阻止旧行再次删除，只允许[重读列表](../../tests/ui/cache/cache-management-page.test.ts#L100)。回执未知时仍在原弹窗核验，不以键缺席或列表可用认定结果。等待服务方提供按原命令核验的合同和样本，再验证跨实例恢复与下游消费。
 
 2026-12-16 第 744 批（01-01-05-02-04）。[管理目标切换](../../tests/runtime/application/enterprise-regist-manager/enterprise-regist-manager-page.test.ts#L326)分别延迟甲企业配置和应用候选，乙弹窗打开后释放甲响应。配置及候选仅显示乙，保存一次只含乙原键和登录策略，重新加载内部默认应用仍为甲。夹具固定甲会话，仅证本地目标隔离。正式验收还须独立核对创建宿主、指定运行租户、有效委派、当前人入口，切换两个管理目标后分别查其数据宿主，核运行租户与操作者未变。
 

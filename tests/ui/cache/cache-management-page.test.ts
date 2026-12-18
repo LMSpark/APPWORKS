@@ -103,7 +103,7 @@ it('删除已确认但列表读取失败时阻止旧行再次删除，只重读�
  await activateDelete(actions,row);await flushPromises()
  const read=vi.spyOn(f.list,'refresh').mockRejectedValueOnce(Error('列表暂不可用'))
  await f.wrapper.findAll('button').find(button=>button.text()==='确定删除')!.trigger('click');await flushPromises()
- expect(f.wrapper.text()).toContain('删除已确认，缓存列表刷新失败')
+ await vi.waitFor(()=>expect(f.wrapper.text()).toContain('删除已确认，缓存列表刷新失败'))
  expect(f.wrapper.text()).toContain('列表暂不可用')
  await activateDelete(actions,row);await flushPromises()
  expect(f.wrapper.text()).not.toContain('确定删除以下缓存键吗？')
@@ -148,6 +148,20 @@ it('rejects a direct stale or unauthorized row callback before staging',async()=
  await activateDelete(table.props('actions'),f.list.rows[0]);await flushPromises()
  expect(f.wrapper.text()).toContain('当前缓存无法确认删除权限')
  expect(f.commands.rows).toEqual([]);expect(f.submit).not.toHaveBeenCalled()
+})
+it.each(['切换应用','切换节点后返回'])('%s 后原确认只能取消，不能再发起删除',async change=>{
+ const f=await fixture()
+ await activateDelete(f.wrapper.findAllComponents(RendererTable)[1]!.props('actions'),f.list.rows[0]);await flushPromises()
+ const confirm=f.wrapper.findAll('button').find(button=>button.text()==='确定删除')!
+ if(change==='切换应用')route.path='/apps/OTHER/features/system/cache-management/ui/cache-management-page'
+ else{route.meta.nodeId='OTHER';await flushPromises();route.meta.nodeId='CACHE_NODE'}
+ await flushPromises()
+ await confirm.trigger('click');await flushPromises()
+ expect(confirm.attributes('disabled')).toBeDefined()
+ expect(f.submit).not.toHaveBeenCalled()
+ expect(f.wrapper.text()).toContain('原导航已变化')
+ await f.wrapper.findAll('button').find(button=>button.text()==='取消删除')!.trigger('click');await flushPromises()
+ expect(f.commands.rows).toEqual([])
 })
 it('preserves an open command across route changes and explicitly continues to the new target after cancel',async()=>{
  const f=await fixture(),destroy=vi.spyOn(f.ds,'destroy')

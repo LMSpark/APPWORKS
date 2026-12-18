@@ -2,6 +2,7 @@
 @module app:views/platform/login/verification-code-button
 职责：在注册抽屉内经发送验证码命令视图提交一次发送请求；成功后 60 秒倒计时禁用，明确失败可立即重发。
 边界：每次发送新增一行命令并只保存该行；失败的待提交行随即放弃，不复制或保留注册输入。
+AI用途：核对验证码单次发送范围、倒计时起点与失败恢复。
 -->
 <template>
   <RendererButton :data-view-key="dataViewKey" :label="label" :disabled="disabled || sending || remaining > 0" @click="send" />

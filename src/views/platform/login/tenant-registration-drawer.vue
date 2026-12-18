@@ -2,6 +2,7 @@
 @module app:views/platform/login/tenant-registration-drawer
 职责：右侧抽屉内以标准组件编辑注册租户命令行；保存、取消与结果未知时的管理员待核状态复用公共单记录生命周期。
 边界：不创建数据实例、不直接调用认证接口；结果未知时可收起但不能重提；明确失败后通知宿主改开新命令行，回执由宿主读取。
+AI用途：区分企业注册的管理员待核状态与可重新发起的明确失败。
 -->
 <template>
   <RendererDrawer :model-value="!minimized" :data-view-key="dataViewKey" title="注册租户" :close-disabled="busy || ownUnconfirmed" @update:model-value="cancel">

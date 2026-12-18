@@ -2,6 +2,7 @@
 @module app:views/platform/login/login-form
 职责：标准组件编辑登录命令行；回车或“登录”经公共单记录生命周期保存该行。
 边界：不创建数据实例、不直接调用认证接口；明确失败后原编辑身份失效，通知宿主改开新命令行，保存成功后由宿主读取回执。
+AI用途：核对登录命令的编辑身份、明确失败后的重建与宿主回执处理。
 -->
 <template>
   <RendererForm :data-view-key="dataViewKey" data-member="currentRow" :context-row-id="recordId" :grid-columns="1" :auto-columns="false"

@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+第 1095 批（01-04-01-01，本地验证）。[选择缓存行](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L62)时记住导航变更次数，切应用或换节点再返回后，[确认框](../../src/views/features/system/cache-management/ui/cache-delete-confirmation.vue#L29)禁止新派发，仍可取消未发命令。[两项反例](../../tests/ui/cache/cache-management-page.test.ts#L152)均零提交。[已发结果未知](../../tests/ui/cache/cache-management-page.test.ts#L117)保留原命令核验，实服仍缺按该命令查终态的合同及样本。
+
 2026-12-16 第 763 批（01-04-01-03）。[恢复会话](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L369)分别保留登记确认、后续处理失败和两个列表的回读异常。[恢复与撤销](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L779)经保存完成回调抛错、来源拒读、登记列表返回失败后，仍能同时查看三项原因。再次核验不重发、不重读，切换应用隐藏原诊断。此处核本地登记结果，业务恢复及冷重开仍须原使用者独立核实。
 
 2026-12-16 第 762 批（01-04-01-02）。[流程监控入口](../../src/views/features/system/flow-monitor/ui/flow-monitor-page.vue#L52)在原查询行上核可见的实例和模型键，拒绝首尾空白及非有限数字，不把裁剪后的键传给详情或办理页。[四个挂载反例](../../tests/runtime/application/flow-monitor/flow-monitor-page.test.ts#L46)先核第二行原值再点击，均停留在监控页，零跳转、零保存。旧链接的单值别名及空白兼容仍按原路由合同处理。独立日志查询仍待平台服务方提供正式入口、本人可查范围、分页和追踪合同，按原实例复验缺页及跨应用隔离。

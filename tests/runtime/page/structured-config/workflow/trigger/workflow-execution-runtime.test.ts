@@ -6,6 +6,29 @@ import {readWorkflowExecutionPresentation} from '@/platform-adapters/resources/s
 import {WorkflowExecutionContext} from '@/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context'
 const pages:PageRuntime[]=[]
 afterEach(()=>{pages.splice(0).forEach(page=>page.dispose());vi.restoreAllMocks()})
+it.each(['node','workflow'] as const)('requires a reported definition count before opening %s input',async mode=>{
+ const f=await workflowExecutionFixture(pages)
+ f.http.omitCountFor=mode==='node'?'Base_WorkflowNodeDefinition':'Base_DataSet'
+ const source=f.ds.getView(f.http.omitCountFor)!
+ await source.refresh()
+ expect(source.loadingError?.message).toContain('缺少后端总数')
+ expect(source.isCompleteResult()).toBe(false)
+ await expect(f.stage(mode)).rejects.toThrow(mode==='node'?'正式定义尚未读取':'缺少后端总数')
+ expect(f.view.rows).toEqual([])
+ expect(f.http.executions).toHaveLength(0)
+})
+it.each(['Base_WorkflowConnectors','Base_DataModel_Field'])('refuses a same-value preflight without a reported count for %s',async table=>{
+ const f=await workflowExecutionFixture(pages),{id,presentation}=await f.stage()
+ expect(presentation.blockedReason).toBeUndefined()
+ f.http.omitCountFor=table
+ await expect(f.save(id)).rejects.toThrow(/完整读取/)
+ expect(f.http.executions).toHaveLength(0)
+ expect(f.view.hasUnconfirmedSave).toBe(false)
+ expect(f.view.getEditingRow(id)?.['commandId']).toBe(id)
+ f.http.omitCountFor=''
+ expect((await f.save(id)).success).toBe(true)
+ expect(f.http.executions).toHaveLength(1)
+})
 it('binds before workflow input injection and executes a staged native command exactly once',async()=>{
  const f=await workflowExecutionFixture(pages),{id,presentation}=await f.stage()
  expect(presentation.blockedReason).toBeUndefined();expect(f.http.executions).toHaveLength(0)

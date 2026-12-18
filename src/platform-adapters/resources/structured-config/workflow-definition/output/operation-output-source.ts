@@ -2,11 +2,13 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/output/operation-output-source
  * 职责：显式操作输出命令按正式SQL身份重读物理列，复用唯一纯投影。
  * 边界：只查询来源元数据，不查询业务行，不缓存、保存或重置调用方首轮合同。
+ * AI用途：按实际操作目标读取正式列，核验字段身份后再生成输出。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import {LowcodeDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/model-source-reader'
 import {buildWorkflowOperationOutput,workflowOperationOutputTarget} from './operation-output'
 
+/** 操作模型与字段投影输入，附原数据集和有效性检查，物理列由本次查询补齐。 */
 type Input=Omit<Parameters<typeof buildWorkflowOperationOutput>[0],'physical'>&Readonly<{dataSet:DataSet;assertCurrent():void}>
 /** 返回正式模型字段ID的目录；来源查询期间及返回后继续使用同一首轮守卫。 */
 export async function resolveWorkflowOperationOutput(input:Input):Promise<Array<Record<string,unknown>>>{

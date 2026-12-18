@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/trigger/trigger-selection
  * 职责：确认当前数据库及表选择，原子写回定义编辑视图并清除旧条件。
  * 边界：只消费原DataView身份、权限和检查点；不查询、不持草稿、不保存或触发流程。
+ * AI用途：确认选择前核对数据库与表的归属，写入失败时恢复本次编辑检查点。
  */
 import {buildDataViewKey,resolveDataViewKey,RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import configuration from '../../../../../../config/pages/structured-config/workflow-catalog/pagedata.json'

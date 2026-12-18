@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/fields/query-inputs
  * 职责：按当前工作流正式连线定位祖先，提供已核定开始参数、查询叶字段及模型过滤字段。
  * 边界：只读原DataView及其权限；不猜测items路径，不执行值函数，不修改定义。
+ * AI用途：为值函数选择来源时沿正式连线查找可用祖先及其实际输出字段。
  */
 import {RequestState,DataViewOptionCatalog,DataViewFilter,DataViewFilterCodec,type DataSet,type DataView,type DataRow,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
@@ -197,6 +198,7 @@ export class WorkflowQueryInputs{
  readonly view:DataView
  readonly dataViewKey:string
  readonly #catalog:DataViewOptionCatalog
+ /** 绑定原数据集、工作流与节点，用于从正式祖先和模型目录解析可用输入。 */
  constructor(private readonly dataSet:DataSet,private readonly workflowId:string,private readonly nodeId:string){
   this.#catalog=new DataViewOptionCatalog(dataSet)
   this.view=this.#catalog.view

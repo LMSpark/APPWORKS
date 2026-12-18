@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/source/query-model-create
  * 职责：在当前工作流元数据实例内复用原模型新增命令，明确查询模型的归属和requestType。
  * 边界：不复制来源、字段、权限或保存逻辑；不创建节点、不执行流程。
+ * AI用途：为查询、复制或数据操作选择建模入口，核对模型归属及请求类型。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/source-catalog'

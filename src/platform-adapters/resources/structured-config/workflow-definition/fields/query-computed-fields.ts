@@ -2,12 +2,14 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/fields/query-computed-fields
  * 职责：工作流计算字段只暂存到原DataView。
  * 边界：保存、取消与输出同步交同一查询字段命令，不执行函数或另建草稿。
+ * AI用途：新增计算字段前核对名称、别名和用途，删除正式字段前检查引用。
  */
 import type {DataSet,DataRow} from '@spark-appworks/spark-data'
 import {workflowQueryFieldScope,workflowQueryDraftSignature,readWorkflowFieldValue as read} from './query-field-context'
 import {validateWorkflowQueryInputChanges} from './query-inputs'
 import {buildComputedFieldDefinition,createComputedFieldDraft} from '@/platform-adapters/data-space/model-source/field/computed-field-definition'
 import {assertWorkflowFieldStructureChanges} from './query-field-references'
+/** 计算字段草稿的名称、说明、值函数及可选输出标记。 */
 type Values=Readonly<{Name:string;description:string;ValueFun:string;IsOutput?:0|1}>
 /** 校验实际新增内容，不能把来源字段伪装为新计算字段或覆盖既有输出。 */
 export function validateWorkflowComputedField(parameters:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;row:DataRow;ownId?:string|undefined}>):void{
@@ -35,6 +37,7 @@ export function validateWorkflowComputedField(parameters:Readonly<{dataSet:DataS
  }
  validateWorkflowQueryInputChanges({dataSet,workflowId,nodeId,input:{values:[row['ValueFun']]}})
 }
+/** 按原查询节点增删计算字段的静态入口，变更留在字段视图，无需创建实例。 */
 export class WorkflowComputedFields{
  /** 明确删除计算字段；未保存新增直接撤销，正式记录先检查本工作流引用，再由原视图跟踪删除。 */
  static async remove(parameters:Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;fieldId:string}>):Promise<void>{

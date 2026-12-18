@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/source/query-source-node-commit
  * 职责：来源正式确认后，沿原节点DataView收口改绑与输出身份，保留原批次核验。
  * 边界：不保存模型或字段、不重做fork；新输出只取独立正式字段，未知结果不自动重放。
+ * AI用途：以已确认来源和字段映射收尾，只有明确未生效才允许重新提交原节点。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
@@ -15,6 +16,7 @@ export type WorkflowConfirmedSource=Readonly<{
  /** 同阶段确认的所属字段投影；比较按字段身份与内容，不依赖服务端返回顺序。 */
  fields:ReadonlyArray<Readonly<DataRow>>
 }>
+/** 原节点与字段基线、模型迁移身份、已确认来源及字段映射，用于独立核对改绑结果。 */
 type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;fromModelId:string;modelId:string;expectedSource:WorkflowConfirmedSource;operation?:'add'|'edit'|'delete'|'copy';nodeBefore:Readonly<DataRow>;fieldsBefore:ReadonlyArray<Readonly<DataRow>>;fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;removedIds:readonly string[];assertCurrent():void}>
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`来源节点收口定义不可读: ${view.tableName}.${key}`);return row[key]}
 function proof(row:Readonly<DataRow>,keys:readonly string[]):string{return JSON.stringify(keys.map(key=>[key,row[key]===undefined?['absent']:['value',row[key]]]))}

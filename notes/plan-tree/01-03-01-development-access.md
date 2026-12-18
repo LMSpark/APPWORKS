@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1063 批（技术工作流）。[执行合同](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-contract.ts#L31)按首轮记录核对定义和来源，[执行图](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/execution-context.ts#L47)区分可达和必经节点，[执行资源](../../src/platform-adapters/resources/structured-config/workflow-definition/execution/workflow-execution-resource.ts#L33)核对派发前后范围、节点结果和缺项。正式定义不完整时的[回归用例](03-07-02-workflow-approval.md#验收标准)覆盖打开及提交。27 份分片已核对，本范围三类阻断从 60 降至 0。
+
 2026-12-18 第 1062 批（逻辑视图）。按[节点确认](03-06-05-query-analysis.md#验收标准)的实际消费核验原查询证明。[来源恢复](../../src/platform-adapters/resources/structured-config/logic-view/source-views.ts#L15)按类型、资源身份及名称核对唯一对象。[输出暂存](../../src/platform-adapters/resources/structured-config/logic-view/output/publication-edit.ts#L35)限定在原视图，[发布](../../src/platform-adapters/resources/structured-config/logic-view/output/publication.ts#L33)分别核验设计文件和输出登记。12 份分片已核对，确认函数签名已进入命令模型，本范围三类阻断从 24 降至 0。
 
 2026-12-18 第 1061 批（结构化配置目录、编码、字典与维度来源）。[编码示例](../../src/platform-adapters/resources/structured-config/data-code/example-workspace.ts#L25)核对原设计与编辑值后更新草稿。[初始化](../../src/platform-adapters/resources/structured-config/data-code/initialization-workspace.ts#L16)按已保存规则办理，结果未知时只核验原批次。[字典查询](../../src/platform-adapters/resources/structured-config/dictionary/application-resource.ts#L12)区分应用与登录范围。[维度来源](../../src/platform-adapters/resources/structured-config/dimension-source/binding-readback.ts#L12)逐项回读绑定、映射与集合，[协议草稿](../../src/platform-adapters/resources/structured-config/dimension-source/commit-policy-editor.ts#L24)区分本次保存版本与后续版本。20 份分片已核对，本范围三类阻断从 42 降至 0。

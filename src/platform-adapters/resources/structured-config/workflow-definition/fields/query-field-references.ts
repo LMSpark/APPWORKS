@@ -10,6 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import {workflowQueryFieldScope,workflowQueryDraftSignature,readWorkflowFieldValue as read} from './query-field-context'
 import {workflowMergeFormalInputs} from './merge-inputs'
 import {WorkflowDefinitionReferenceReader} from '../definition-reference-reader'
+/** 结构变更前的字段行和可选变更后行，删除时按原身份检查引用。 */
 type Change=Readonly<{before:DataRow;after?:DataRow}>
 function output(row:DataRow):string{const alias=row['AsName'];return typeof alias==='string'&&alias.length>0?alias:String(row['Name'])}
 function document(value:unknown):unknown{return value===null||value===undefined||value===''?null:typeof value==='string'?parseJsonDocument(value):value}

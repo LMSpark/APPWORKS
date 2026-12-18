@@ -2,9 +2,11 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/execution/execution-contract
  * 职责：保持一次工作流命令打开时的正式定义与执行来源合同。
  * 边界：只保留不可编辑的校验签名，所有正式读取仍由原DataView完成；不执行命令或重建输入。
+ * AI用途：派发前逐项比对打开时的定义和来源，同值刷新可以继续，变更须重新打开。
  */
 import {RequestState,withQueryView,type DataSet,type DataView} from '@spark-appworks/spark-data'
 
+/** 定义核验的原数据集、工作流标识和范围检查，可指定视图集合及目标节点。 */
 type Input=Readonly<{dataSet:DataSet;workflowId:string;guard:()=>void;views?:readonly DataView[];nodeId?:string}>
 type Snapshot=Readonly<{view:DataView;fields:readonly string[];signature:string;scope:string}>
 /** 一次打开或提交准备的读取核对；失败的pass不封存、替换或扩大首轮来源。 */
@@ -29,6 +31,7 @@ function signature(view:DataView,fields:readonly string[],nodeId?:string):string
 export class WorkflowExecutionContract{
  readonly #snapshots:readonly Snapshot[]
  #sources:ReadonlyMap<string,string>|undefined
+ /** 核对正式定义已完整读取且无待处理编辑，记录原视图、查询范围和字段签名。 */
  constructor(private readonly input:Input){
   input.guard()
   const views=input.views??['Base_WorkflowDefinition','Base_WorkflowNodeDefinition','Base_WorkflowConnectors'].map(name=>{

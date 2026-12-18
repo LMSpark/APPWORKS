@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/connectors
  * 职责：正式工作流连线的端点/环校验与原DataView新增、精确保存。
  * 边界：连线不是布局；不复制节点或草稿，未知提交仅沿原DataSet核验，不重复新增。
+ * AI用途：添加连线时检查端点与环路，结果未知时保留原批次。
  */
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'

@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/workflow-definition/source/query-node-create
- * 职责：为已存在的普通空节点首次绑定来源或操作目标，保留模型与节点分别确认的身份。
+ * 职责：为原视图中的新增节点或正式空节点首次绑定来源或操作目标，分别核对模型和节点。
  * 边界：复用原模型owner和DataSet保存核验，不创建第二节点，不执行流程或自动删除已确认模型。
+ * AI用途：绑定首个模型时保留原节点身份，模型确认后单独核验节点写入。
  */
 import {RequestState,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {openWorkflowQueryModelCreate,openWorkflowCopyModelCreate,openWorkflowOperationModelCreate,type WorkflowDataOperation} from './query-model-create'
@@ -13,10 +14,12 @@ import {workflowOperationOutputTarget} from '../output/operation-output'
 import {assertOriginalWorkflowNodeEmpty,validateWorkflowNodeTypeChanges,type WorkflowNodeOriginal} from '../node-definition'
 import {workflowFieldChanges} from '../fields/query-field-context'
 
+/** 复用原模型创建输入并指定节点视图已生成的目标键。 */
 type Input=Parameters<typeof openWorkflowQueryModelCreate>[0]&Readonly<{
  /** 原节点DataView已经生成的身份，待新增与正式空节点使用同一合同。 */
  nodeId:string
 }>
+/** 原查询模型新增命令打开后返回的操作对象，供节点绑定分阶段确认。 */
 type Model=Awaited<ReturnType<typeof openWorkflowQueryModelCreate>>
 /** 原节点绑定的类型与首轮正式合同。 */
 type BindingMode=Readonly<{

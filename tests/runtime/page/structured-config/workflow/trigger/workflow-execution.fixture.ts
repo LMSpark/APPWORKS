@@ -2,7 +2,7 @@ import {PageRuntime,ScenarioViewConfig} from '@spark-appworks/spark-project-mode
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { LowcodeApiError } from '@/platform-adapters/api'
 import {DataViewFilter,DataViewFilterCodec} from '@spark-appworks/spark-data'
-import type {HttpResponse,RequestConfig} from '@spark-appworks/spark-utils'
+import {isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
 import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createWorkflowLayoutExecutor} from '@/platform-adapters/resources/structured-config/workflow-definition/layout/layout-resource'
@@ -10,12 +10,21 @@ import {prepareWorkflowExecutionInput} from '@/platform-adapters/resources/struc
 import {WORKFLOW_DESIGN,workflowDesignModels,workflowDesignText,workflowDesignCommandBindings} from '../workflow-native-design.fixture'
 export class ExecutionHttp extends ApiBackend{
  readonly executions:RequestConfig[]=[]
+ omitCountFor=''
  loseReceipt=false
  reportedCount=1
  returnedNodes=['START','N1','END']
  hold:Promise<void>|undefined
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
-  if(!['/api/Workflow/runSingleNodeTest','/api/Workflow/runWorkflowTest'].includes(request.url))return super.executeRequest(request)
+  if(!['/api/Workflow/runSingleNodeTest','/api/Workflow/runWorkflowTest'].includes(request.url)){
+   const response=await super.executeRequest(request)
+   if(this.omitCountFor&&request.url==='/api/DataOperation/GetData'&&isRecord(request.data)&&Array.isArray(request.data['Table'])&&isRecord(request.data['Table'][0])&&request.data['Table'][0]['Name']===this.omitCountFor){
+    const result=isRecord(response.data)?response.data['Result']:undefined
+    if(!isRecord(result)||!isRecord(result['data']))throw Error('missing formal test response')
+    Reflect.deleteProperty(result['data'],'Count')
+   }
+   return response
+  }
   this.executions.push(request);await this.hold;if(this.loseReceipt)throw Error('execution receipt lost')
   const result=(nodeId:string)=>({workflowId:'W1',nodeId,status:'SUCCESS',count:nodeId==='N1'?this.reportedCount:0,output:nodeId==='N1'?[{value:0,enabled:false}]:[]})
   return{data:{Code:200,Result:request.url.endsWith('runSingleNodeTest')?result('N1'):this.returnedNodes.map(result)},status:200,statusText:'OK',headers:{}}

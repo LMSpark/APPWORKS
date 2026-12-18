@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/workflow-definition/execution/workflow-execution-resource
- * 职责：数据工作流的单节点/整流测试作为真实服务命令接入原DataSet保存链。
+ * 职责：通过原数据集的命令保存链提交单节点或完整工作流测试。
  * 边界：执行可能产生业务副作用；不重试、不伪造幂等或核验协议，不把失败节点当成功。
+ * AI用途：按模式校验输入和返回节点，区分失败、缺项与未能对账，丢失回执时禁止重跑。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {isRecord,type HttpClientBase} from '@spark-appworks/spark-utils'
@@ -15,6 +16,7 @@ export type WorkflowExecutionGraph=Readonly<{workflowId:string;nodeIds:readonly 
 type WorkflowExecutionCommandInput=Readonly<{commandId:string;mode:'node'|'workflow';nodeId:string;input:unknown}>
 /** 异步准备后仍须在派发前及回执接纳前复核的原执行合同。 */
 type PreparedWorkflowExecution=Readonly<{workflowId:string;graph?:WorkflowExecutionGraph;assertCurrent():void}>
+/** 由宿主提供命令输入捕获、派发前定义核验、请求范围读取与原实例检查。 */
 type WorkflowExecutionResourceInput=Readonly<{
  http:HttpClientBase
  /** 同步固定已准备的首轮合同；不接收替代命令行。 */
@@ -33,6 +35,7 @@ export class WorkflowExecutionResource{
  readonly #scope:string
  readonly #headers:Readonly<Record<string,string>>
  readonly #api:WorkflowExecutionApi
+ /** 固定首轮执行域与请求头，检查输入捕获和定义核验能力，在原范围内建立执行客户端。 */
  constructor(private readonly input:WorkflowExecutionResourceInput){
   const scope=input.readScope()
   this.#scope=fingerprint(scope)

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/trigger/start-parameters
  * 职责：保留开始参数元数据，校验参数身份并派生开始输出；提交原DataSet中的两份正式记录。
  * 边界：结构变化时核正式引用，只保留原批次归属，不持有草稿、不重放未知提交。
+ * AI用途：修改开始参数时同时核对开始输出与下游引用，保留原参数元数据。
  */
 import {saveWorkflowBatch,verifyWorkflowBatch} from '../save-receipt'
 import type {DataSet,DataRow,DataView} from '@spark-appworks/spark-data'
@@ -11,6 +12,7 @@ import {id} from '../workflow-definition-shared'
 import {workflowQueryDraftSignature} from '../fields/query-field-context'
 import {assertWorkflowNodeOutputChanges} from '../output/node-output-references'
 
+/** 开始参数与输出投影共用的对象记录，保留未修改的元数据成员。 */
 type ObjectRow=Record<string,unknown>
 function text(value:unknown):string{return typeof value==='string'?value:''}
 function parameterId(value:unknown):string{

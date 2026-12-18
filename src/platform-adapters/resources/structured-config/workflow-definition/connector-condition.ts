@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/connector-condition
  * 职责：按流程及连接器的节点端点维护条件，提供源节点输出字段目录。
  * 边界：不把模型关系改成节点条件，不持有草稿、不执行过滤或工作流；读写和未知回执归原DataView。
+ * AI用途：配置连接器条件时先核对两端节点，再从源节点正式输出选择字段。
  */
 import {settleWorkflowSave} from '@/platform-adapters/resources/structured-config/workflow-definition/save-receipt'
 import * as SparkData from '@spark-appworks/spark-data'

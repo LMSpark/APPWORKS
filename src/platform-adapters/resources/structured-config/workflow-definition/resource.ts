@@ -1,10 +1,14 @@
 /**
  * @module app:lowcode/resources/structured-config/workflow-definition/resource
+ * 职责：按正式场景加载工作流目录和设计，核对生命周期变更前的原定义及保存后的目录投影。
+ * 边界：目录与编辑视图独立核对原键、版本和字段，调度采用情况另行验证。
+ * AI用途：变更状态或版本前复读正式定义，保存后按原键核对目录与编辑结果。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 
+/** 工作流定义静态入口，加载目录和设计并核对原定义版本，无需构造实例。 */
 export class LowcodeWorkflowDefinition {
   static readonly navigationScenarioId = '5E9676B1E38860B023921F48FB4370DE'
   static readonly designScenarioId = '0DD8D28D462F51C5790AA6FBFAE39366'

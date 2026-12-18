@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/fields/query-fields
  * 职责：查询字段显示与输出配置和引用同一模型的节点输出目录沿原DataSet同步提交。
  * 边界：不持有草稿、不查询全空间、不执行流程；尚未核定的下游输出引用明确阻断结构变更。
+ * AI用途：显式提交字段时同时核对共享该模型的节点输出，保留原批次的取消与核验范围。
  */
 import {saveWorkflowBatch,verifyWorkflowBatch} from '../save-receipt'
 import type {DataSet} from '@spark-appworks/spark-data'

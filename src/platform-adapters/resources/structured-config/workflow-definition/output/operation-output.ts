@@ -2,14 +2,19 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/output/operation-output
  * 职责：按正式SQL目标字段与物理来源核定操作节点的平面输出目录。
  * 边界：纯定义投影，不执行节点、不分配字段身份、不保存或改动输入字段用途。
+ * AI用途：核对新增、编辑或删除操作的输出字段，换源时逐项验证字段映射与移除范围。
  */
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 
+/** 投影时只读的操作模型、字段或物理列记录。 */
 type Row=Readonly<Record<string,unknown>>
+/** 输出目录按新增、编辑或删除操作分别核对实际目标列。 */
 type Operation='add'|'edit'|'delete'
+/** 换源前的模型与字段，以及已确认的新旧字段键对应关系和移除清单。 */
 type Transition=Readonly<{fromModelId:string;fields:readonly Row[];fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>;removedIds:readonly string[]}>
+/** 操作输出投影所需的工作流、模型、操作类型、字段和物理列，可带原输出与迁移依据。 */
 type Input=Readonly<{workflowId:string;modelId:string;operation:Operation;model:Row;fields:readonly Row[];physical:readonly Row[];original?:unknown;transition?:Transition}>
 function text(value:unknown):string{if(typeof value!=='string'||value.length===0||value!==value.trim())throw Error('操作输出字段名称、类型或身份无效');return value}
 function flag(value:unknown):number{if(value!==0&&value!==1&&value!=='0'&&value!=='1')throw Error('操作输出字段标记无效');return Number(value)}

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/execution/runtime-bindings
  * 职责：在正式工作流场景首次装配时绑定原执行命令，并保留首轮定义及来源合同。
  * 边界：命令输入和回执只有原DataView一份；此处只持校验证据，不创建表或面板owner。
+ * AI用途：测试面板重挂时沿原命令恢复输入展示，提交前核对命令身份和声明。
  */
 import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import {WorkflowExecutionResource} from './workflow-execution-resource'
@@ -13,10 +14,13 @@ import {WorkflowExecutionContext} from './execution-context'
 import {assertWorkflowExecutionInputs,workflowExecutionInputs,type WorkflowTestInputGroup} from './execution-inputs'
 
 const scene='0DD8D28D462F51C5790AA6FBFAE39366',tableName='WorkflowExecution'
+/** 单节点和完整工作流两种测试模式，分别使用祖先行映射与启动行数组。 */
 type Mode='node'|'workflow'
 type Capture={workflowId:string;mode:Mode;nodeId:string;commandId:string|undefined;contract:WorkflowExecutionContract;declaration:string;commandScope:string;blockedReason:string|undefined}
 type State={view:DataView;dataSet:DataSet;scope:()=>void;preparing:boolean;inputPermit:boolean;capture:Capture|undefined}
+/** 宿主装配命令所需的正式场景、请求客户端、执行域读取和当前实例检查。 */
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof WorkflowExecutionResource>[0]['readScope'];assertCurrent:()=>void}>
+/** 一次明确打开测试的目标工作流与模式，单节点模式还须指定节点键。 */
 type OpenInput=Readonly<{workflowId:string;mode:Mode;nodeId?:string}>
 /** 原命令的结构化输入呈现，不携带可编辑输入副本。 */
 export type WorkflowExecutionPresentation=Readonly<{groups:readonly WorkflowTestInputGroup[];blockedReason:string|undefined}>

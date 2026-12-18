@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/source/query-source-edit
  * 职责：组合原模型fork、来源替换与节点收口owner，逐阶段确认当前查询节点来源。
  * 边界：正式草稿与捕获仍归各原DataView；不伪造来源、权限、事务或失败回滚。
+ * AI用途：替换来源时分开核对共享模型隔离、来源更新和节点改绑各阶段。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader} from '@/platform-adapters/data-space/model-source/source-catalog'
@@ -19,6 +20,7 @@ import {assertWorkflowOperationOutputIdentity,workflowOperationOutputFields} fro
 import {assertWorkflowNodeOutputChanges} from '../output/node-output-references'
 import type {WorkflowDataOperation} from './query-model-create'
 
+/** 定位原工作流节点及来源读取器，按查询或操作用途核验换源范围。 */
 type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;operation?:boolean;sources:PageDataSpaceModelSourceReader;assertCurrent():void}>
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`来源定义不可读: ${view.tableName}.${key}`);return row[key]}
 function text(view:DataView,row:DataRow,key:string):string{const value=read(view,row,key);if(typeof value!=='string'||!value)throw Error(`来源定义身份缺失: ${view.tableName}.${key}`);return value}

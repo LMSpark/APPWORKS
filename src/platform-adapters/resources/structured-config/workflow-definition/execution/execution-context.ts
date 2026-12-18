@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/execution/execution-context
  * 职责：执行命令按需读取正式连线条件，捕获可达节点和可证明必经的结果。
  * 边界：原DataView持有定义，不执行条件、不假设条件分支都命中，不参与普通保存。
+ * AI用途：核对测试回执时区分可达节点、必经节点和需要服务证明的条件路径。
  */
 import {DataViewFilterCodec,RequestState,type DataSet,type DataView,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 import {DataSpaceDesignApi} from '@/platform-adapters/api'
@@ -45,6 +46,7 @@ function checkActualWorkflowInput(input:unknown,expression:unknown,key=false):vo
 /** 执行专用条件查询由原关系视图派生；不替换页面正在维护的连线条件或模型关系。 */
 export class WorkflowExecutionContext{
  readonly #conditions:DataView
+ /** 固定本次工作流及执行域检查，从原关系视图派生条件查询，按需接入来源核验。 */
  constructor(private readonly ds:DataSet,private readonly workflowId:string,private readonly scopeGuard:()=>void,private readonly sourcePass?:WorkflowExecutionPass){
   this.guard()
   const source=ds.getView('Base_DataModel_Relation','asParent')

@@ -2,15 +2,18 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/output/query-output
  * 职责：从当前查询模型字段派生节点输出目录，新建与编辑共用同一结构与身份规则。
  * 边界：只做领域投影，不查询、保存或推导权限；调用方先沿原DataView核对可读字段及完整范围。
+ * AI用途：根据正式查询字段生成输出，模型变化时核对原字段及其新身份。
  */
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {text} from '@/platform-adapters/resources/wire-value-shared'
 import {id} from '../workflow-definition-shared'
 
+/** 查询输出投影使用的字段记录，读取前由调用方核对原视图权限。 */
 type Row=Record<string,unknown>
 /** 调用方完成正式引用检查与独立回读后提供的身份迁移；候选身份不能进入持久输出。 */
 type Transition=Readonly<{fromModelId:string;fields:ReadonlyArray<Readonly<Row>>;removedIds:readonly string[];fieldIds:ReadonlyArray<Readonly<{from:string;to:string}>>}>
+/** 查询节点所属工作流和模型、正式字段集合，以及可选的原输出和字段迁移关系。 */
 type Input=Readonly<{workflowId:string;modelId:string;fields:ReadonlyArray<Readonly<Row>>;original?:unknown;transition?:Transition}>
 function mapping(value:unknown):Row[]{
  const parsed=value===undefined||value===null||value===''?[]:typeof value==='string'?parseJsonDocument(value):value

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/node-removal
  * 职责：预览普通查询节点删除，检查共享模型和删除后祖先，沿原数据链分别确认数据库与布局。
  * 边界：不自动重连、不执行流程；未知结果保留原捕获，布局失败不重放数据库删除。
+ * AI用途：删除前预览依赖与保留范围，数据库已确认后只接续布局清理。
  */
 import {DataViewFilterCodec,RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
@@ -12,9 +13,11 @@ import {workflowQueryAncestors} from './fields/query-inputs'
 import {WorkflowLayoutDocument} from './layout/layout-document'
 import {WORKFLOW_LAYOUT_TABLE} from './layout/layout-resource'
 
+/** 删除预览绑定的原数据集、工作流、查询节点和宿主有效性检查。 */
 type Input=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;assertCurrent():void}>
 type Selection=Readonly<{view:DataView;ids:readonly string[]}>
 type Summary=Readonly<{nodeId:string;modelId:string;deleteModel:boolean;modelContractConfirmed:boolean;edgeCount:number;conditionCount:number;modelRelationCount:number;fieldCount:number;layoutChanges:boolean}>
+/** 区分预览、暂存、数据库与布局处理、完成、取消及明确未生效的阶段。 */
 type Status='ready'|'staged'|'database'|'layout'|'complete'|'cancelled'|'not-applied'
 const tableNames=['Base_WorkflowNodeDefinition','Base_WorkflowConnectors','Base_DataModel','Base_DataModel_Field','Base_DataModel_Relation','Base_DataSet'] as const
 function read(view:DataView,row:DataRow,key:string):unknown{if(view.fieldAccess(row,key).read!=='visible')throw Error(`删除依赖不可读: ${view.tableName}.${key}`);return row[key]}
@@ -50,6 +53,7 @@ export class WorkflowNodeRemoval{
  #busy=false
  #foreignEdit=false
  readonly #listeners:Array<()=>void>=[]
+ /** 捕获原定义、布局和依赖视图范围，建立只针对本工作流的独立查询。 */
  private constructor(private readonly input:Input){
   const sources=tableNames.map(name=>{const view=input.dataSet.getView(name,name==='Base_DataModel'?'modelCatalog':name==='Base_DataModel_Field'?'modelInputFields':name==='Base_DataModel_Relation'?'asParent':'default');if(!view)throw Error(`删除缺少正式视图: ${name}`);return view})
   const definition=input.dataSet.getView('Base_WorkflowDefinition'),layout=input.dataSet.getView(WORKFLOW_LAYOUT_TABLE)

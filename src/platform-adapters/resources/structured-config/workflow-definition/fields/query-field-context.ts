@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/fields/query-field-context
  * 职责：查询字段命令共用原视图及目标身份。
  * 边界：不复制行、权限或编辑状态；仅字段视图计入原生待新增/删除数量。
+ * AI用途：维护查询或操作字段时先确定原节点、模型和命名视图，再比较本次编辑。
  */
 import {RequestState,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'

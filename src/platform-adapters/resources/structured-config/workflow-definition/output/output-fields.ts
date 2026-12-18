@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/output/output-fields
  * 职责：按已验证的开始参数、查询叶及SQL操作平面目录解析实际输出字段。
  * 边界：纯结构投影，不读写视图、不求值、不把合成items/Count映射为实际行字段。
+ * AI用途：引用上游输出时按节点类型解析实际字段，避免把容器或计数当作业务列。
  */
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'

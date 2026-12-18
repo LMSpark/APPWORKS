@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/output/operation-output-edit
  * 职责：显式生成操作输出到原节点编辑域，保存前重核首轮目标及真实来源。
  * 边界：不保存、不持有可编辑副本；不可变签名只防止刷新或换源后覆盖旧生成意图。
+ * AI用途：操作输出在显式生成后仍需核对目标和来源，保存时拒绝旧生成结果覆盖新编辑。
  */
 import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
 import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
@@ -10,6 +11,7 @@ import {workflowOperationOutputFields} from './operation-output'
 import {assertWorkflowNodeOutputChanges} from './node-output-references'
 import {workflowFieldChanges} from '../fields/query-field-context'
 
+/** 生成操作输出的原工作流、节点和数据集，可附加宿主范围检查。 */
 type Target=Readonly<{dataSet:DataSet;workflowId:string;nodeId:string;assertCurrent?:()=>void}>
 type Capture=Readonly<{formal:string;output:string;target:string}>
 const captures=new WeakMap<DataView,Map<string,Capture>>()

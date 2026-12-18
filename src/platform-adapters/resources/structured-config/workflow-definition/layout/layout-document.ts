@@ -5,7 +5,9 @@
  * AI用途：从DataView当前content派生图坐标，移动后把新文本写回同一content字段。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
+/** 布局文件中节点位置或连线折点的横纵坐标。 */
 type Point=Readonly<{x:number;y:number}>
+/** 一次移动的原节点键和新坐标，以及需同步更新的连线键与折点序列。 */
 type Move=Readonly<{id:string|number;x:number;y:number;edges:ReadonlyArray<Readonly<{id:string|number;pointsList:readonly Point[]}>>}>
 /** 工作流独立布局文本的纯投影；每次从传入文本解析，不持有第二份草稿。 */
 export class WorkflowLayoutDocument{

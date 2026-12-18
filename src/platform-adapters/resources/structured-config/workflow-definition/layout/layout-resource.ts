@@ -17,6 +17,7 @@ export const WORKFLOW_LAYOUT_COLUMNS:readonly DataColumn[]=Object.freeze([
 ])
 export const WORKFLOW_LAYOUT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:false,autoCurrentFirst:true,commitMode:'staged',queryContext:Object.freeze({workflowId:''})})})
 export const WORKFLOW_LAYOUT_QUERY_PARAMETERS=Object.freeze({default:Object.freeze([{name:'workflowId',type:'string',label:'工作流ID',required:true}])})
+/** 宿主注入布局文本读取、移除、工作稿上传和当前范围检查能力。 */
 type LayoutResourceOptions=Readonly<{api:Pick<LowcodeDesignApi,'readTextFile'|'removeFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'>;assertCurrent():void}>
 /** 严格区分真实文件缺失与读取失败；文件内容仍原文保留，JSON语义在编辑/保存时确认。 */
 export function createWorkflowLayoutExecutor(options:LayoutResourceOptions):Parameters<DataView['bindQueryExecutor']>[0]{

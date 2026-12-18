@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/workflow-definition/trigger/trigger-condition
  * 职责：按定义原编辑视图的触发表身份读取字段元数据，供标准条件编辑器消费。
  * 边界：不编辑条件、不保存、不执行过滤；不把目录记录变成第二份字段真源。
+ * AI用途：按当前定义和表标识读取条件字段，切换表后拒绝旧字段目录。
  */
 import {buildDataViewKey,resolveDataViewKey,RequestState,type DataSet,type DataView,type DataRow,type DataColumn,type DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import configuration from '../../../../../../config/pages/structured-config/workflow-catalog/pagedata.json'
@@ -11,6 +12,7 @@ function read(view:DataView,row:DataRow,field:string):unknown{
  if(view.fieldAccess(row,field).read!=='visible')throw Error(`触发表字段不可读：${field}`)
  return row[field]
 }
+/** 触发条件字段的静态入口，按当前定义的触发表提供列和函数上下文，无需构造实例。 */
 export class WorkflowTriggerCondition{
  /** 当前定义的有效触发表ID；空值保持为空，不回退其他流程或同名表。 */
  static tableId(ds:DataSet,id:string):string{

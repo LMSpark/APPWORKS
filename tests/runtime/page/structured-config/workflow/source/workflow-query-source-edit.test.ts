@@ -595,4 +595,51 @@ describe('workflow query source edit composition',()=>{
   }
   expect(changed).toBe(true)
  })
+
+ it.each(['missing','different','unavailable','original'])('reports component results by original key after %s readback and retries without writing',async mode=>{
+  const f=await componentFixture(),refresh=DataView.prototype.refresh
+  const table=mode==='different'?'Base_DataModel_Field':'Base_DataModel_Relation'
+  let key='',interrupted=false
+  vi.spyOn(DataView.prototype,'refresh').mockImplementation(async function(this:DataView,...args){
+   if(interrupted||this.tableName!==table||!this.viewId.startsWith('componentVerify_'))return refresh.apply(this,args)
+   interrupted=true
+   const original=f.http.records[table]!
+   const target=original.find(row=>table==='Base_DataModel_Field'?row['rowid']===f.owner.getState().isolation?.fork?.fieldIds[0]?.to:row['rowid']!=='SELF')!
+   key=String(target['rowid'])
+   try{
+    if(mode==='unavailable')throw Error('回读暂不可用')
+    if(mode==='missing')f.http.records[table]=original.filter(row=>row!==target)
+    if(mode==='different')f.http.records[table]=original.map(row=>row===target?{...row,Name:'Other'}:row)
+    if(mode==='original')f.http.records[table]=original.filter(row=>row===target)
+    return await refresh.apply(this,args)
+   }finally{f.http.records[table]=original}
+  })
+  await expect(f.owner.isolate('Copy')).rejects.toThrow()
+  expect(interrupted).toBe(true)
+  const state=f.owner.getState().isolation!,writes=f.http.saves.length
+  expect(state.status).toBe('readback')
+  expect(state.verification).toContainEqual({table,id:key,result:mode==='missing'?'未读取到此记录':mode==='different'?'字段值与预览不同':mode==='original'?'原定义保留范围不一致':'回读失败，待补读'})
+  expect(state.verification).toContainEqual({table:'Base_DataModel',id:state.modelId,result:'已一致'})
+  expect(f.owner.getState().source).toBeUndefined()
+  if(mode==='different')expect(state.verification).toContainEqual({table:'Base_DataModel_Relation',id:expect.any(String),result:'已保存，待回读'})
+  const keys=state.verification.map(item=>[item.table,item.id])
+  state.verification.length=0
+  await f.owner.verifyIsolation()
+  const verified=f.owner.getState().isolation!
+  expect(verified.verification.map(item=>[item.table,item.id])).toEqual(keys)
+  expect(verified.verification.every(item=>item.result==='已一致')).toBe(true)
+  expect(verified.fork?.confirmed).toBe(true)
+  expect(f.http.saves).toHaveLength(writes)
+ })
+ it.each(['lost','rejected','unsubmitted'])('reports component results before readback: %s',async mode=>{
+  const f=await componentFixture(mode==='rejected')
+  if(mode==='lost')f.http.failAfterWrite=true
+  if(mode==='unsubmitted')f.http.denyAdd.add('Base_DataModel_Relation')
+  await expect(f.owner.isolate('Copy')).rejects.toThrow()
+  const state=f.owner.getState().isolation!
+  expect(state.verification.length).toBeGreaterThan(0)
+  const expected=mode==='lost'?'结果未知，待核验原批次':mode==='rejected'?'已确认未生效':'未派发'
+  expect(state.verification.every(item=>item.result===expected)).toBe(true)
+  expect(f.http.saves.length).toBe(mode==='lost'?3:0)
+ })
 })

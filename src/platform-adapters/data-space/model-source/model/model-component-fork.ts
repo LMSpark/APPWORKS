@@ -112,18 +112,56 @@ export class LowcodeDataSpaceModelComponentFork{
    return rootId
   }finally{this.#busy=false}
  }
- private async readback():Promise<void>{
-  this.guard();if(this.#capture?.resolution!=='confirmed')throw Error('隔离原批次尚未取得正式确认')
-  if(this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)))throw Error('隔离已保存，但目标有后续修改；保留修改后再核验')
-  for(const view of this.#views){
-   await withQueryView(view, 'componentVerify', async independent => {
-    await independent.refresh();this.guard();const rows=readable(independent),items=this.#items.filter(item=>item.view===view),targetIds=new Set(items.map(item=>item.id))
-    if(queryContextIdentity(sorted(rows.filter(row=>!targetIds.has(String(row['rowid'])))))!==queryContextIdentity(sorted(this.#before.get(view)??[]))||rows.length!==(this.#before.get(view)?.length??0)+items.length)throw Error('隔离独立回读原图保留范围不一致')
-    for(const item of items){const row=rows.find(candidate=>candidate['rowid']===item.id);if(!row||!matchesDefinitionValues(row,item.values))throw Error('隔离独立回读新增值不一致')}
-    if(this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)))throw Error('隔离回读期间出现后续修改；修改已保留')
-   })
+ // 仅保留本轮各目标的回读结论。回执是否确认仍由原定义批次决定。
+ readonly #readback = new Map<Item, string>()
+ private itemResult(item: Item): string {
+  if (!this.#capture) return '未派发'
+  if (this.#capture.resolution === 'not-applied') return '已确认未生效'
+  if (this.#capture.resolution !== 'confirmed') return '结果未知，待核验原批次'
+  if (item.view.hasEditingChanges(item.id) || item.view.dirtyTracking.hasPendingChanges(item.id)) return '已保存，存在后续修改'
+  return this.#readback.get(item) ?? '已保存，待回读'
+ }
+ private async readback(): Promise<void> {
+  this.guard()
+  if (this.#capture?.resolution !== 'confirmed') throw Error('隔离原批次尚未取得正式确认')
+  this.#readback.clear()
+  const changed = () => this.#items.some(item => item.view.hasEditingChanges(item.id) || item.view.dirtyTracking.hasPendingChanges(item.id))
+  if (changed()) throw Error('隔离已保存，但目标有后续修改；保留修改后再核验')
+  for (const view of this.#views) {
+   const items = this.#items.filter(item => item.view === view)
+   const targetIds = new Set(items.map(item => item.id))
+   try {
+    await withQueryView(view, 'componentVerify', async independent => {
+     await independent.refresh()
+     this.guard()
+     const rows = readable(independent)
+     const originals: Row[] = []
+     const returned = new Map<string, Row | null>()
+     for (const row of rows) {
+      const key = row['rowid']
+      if (typeof key !== 'string' || !targetIds.has(key)) originals.push(row)
+      else returned.set(key, returned.has(key) ? null : row)
+     }
+     const preserved = queryContextIdentity(sorted(originals)) === queryContextIdentity(sorted(this.#before.get(view) ?? []))
+     for (const item of items) {
+      const row = returned.get(item.id)
+      const result = row === undefined ? '未读取到此记录'
+       : row === null ? '身份不唯一'
+       : !matchesDefinitionValues(row, item.values) ? '字段值与预览不同'
+       : !preserved ? '原定义保留范围不一致' : '已一致'
+      this.#readback.set(item, result)
+     }
+     if (!preserved) throw Error('隔离独立回读原图保留范围不一致')
+     if (items.some(item => this.#readback.get(item) !== '已一致')) throw Error('隔离独立回读新增值不一致')
+    })
+   } catch (error) {
+    for (const item of items) if (!this.#readback.has(item)) this.#readback.set(item, '回读失败，待补读')
+    throw error
+   }
+   this.guard()
+   if (changed()) throw Error('隔离回读期间出现后续修改；修改已保留')
   }
-  this.#confirmed=true
+  this.#confirmed = true
  }
  /** 只核同一原捕获，未生效不自动重新创建，部分结果不当作全部确认。 */
  async verify():Promise<{confirmed:boolean;modelId:string|null}>{
@@ -141,7 +179,7 @@ export class LowcodeDataSpaceModelComponentFork{
  private discardRows():void{if(this.#unresolved)throw Error('隔离新增身份尚不唯一，保留原视图待处理');for(const view of this.#views){const ids=this.#items.filter(item=>item.view===view).map(item=>item.id);if(view.hasUnconfirmedSave)throw Error('原隔离提交仍未确认');view.discardPendingChanges(ids)}this.#items.length=0;this.#discarded=true}
  private status():ModelCreateStatus{if(this.#busy)return 'saving';if(this.#confirmed)return 'idle';if(this.#capture?.resolution==='not-applied')return 'different';if(this.#capture?.resolution==='confirmed')return 'readback';if(this.#capture)return 'unknown';if(this.#discarded)return 'ready';return this.#sourceModelId?'unsubmitted':'idle'}
  /** 与原单模型fork一致暴露目标字段映射，同时保留整个分量清单。 */
- getState(){const status=this.status(),rootFields=this.#items.filter(item=>item.view.tableName===this.input.fields.tableName&&item.values['dataModelId']===this.#rootId),verification:Array<{table:string;id:string;result:string}>=[];return{status,pending:status!=='idle'&&status!=='ready',modelId:this.#rootId,canAbandonNotApplied:this.#capture?.resolution==='not-applied',canDiscardLocalChanges:this.#capture?.resolution==='confirmed'&&this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)),verification,fork:this.#rootId?{sourceModelId:this.#sourceModelId,modelId:this.#rootId,fieldIds:rootFields.map(item=>({from:item.from,to:item.id})),confirmed:this.#confirmed,models:structuredClone(this.#bindings),relationIds:this.#items.filter(item=>item.view.tableName===this.input.relations.tableName).map(item=>({from:item.from,to:item.id}))}:null}}
+ getState(){const status=this.status(),rootFields=this.#items.filter(item=>item.view.tableName===this.input.fields.tableName&&item.values['dataModelId']===this.#rootId),verification=this.#items.map(item=>({table:item.view.tableName,id:item.id,result:this.itemResult(item)}));return{status,pending:status!=='idle'&&status!=='ready',modelId:this.#rootId,canAbandonNotApplied:this.#capture?.resolution==='not-applied',canDiscardLocalChanges:this.#capture?.resolution==='confirmed'&&this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)),verification,fork:this.#rootId?{sourceModelId:this.#sourceModelId,modelId:this.#rootId,fieldIds:rootFields.map(item=>({from:item.from,to:item.id})),confirmed:this.#confirmed,models:structuredClone(this.#bindings),relationIds:this.#items.filter(item=>item.view.tableName===this.input.relations.tableName).map(item=>({from:item.from,to:item.id}))}:null}}
  /** 未派发可取消；已创建的正式分量由后续命令精确清理，不伪造回滚。 */
  discard():void{this.guard();if(this.#capture||this.#busy)throw Error('隔离分量已开始提交，须继续核验');this.discardRows();this.release()}
  /** 完整确认或本地取消后释放专用查询；原捕获和草稿尚在时拒绝释放。 */

@@ -24,7 +24,9 @@
 
 ## 验收标准
 
-2026-12-18 第 1118 批（01-04-01-01，本地验证）。[BUG 详情](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L40)重开待提交行时使用原视图的 pending 模式，允许核对后保存或放弃本行修改。[处理人指派](../../src/views/features/system/bug-manage/model/bug-handler-assignment.ts#L48)用编辑前快照区分历史人员与新指派。DataTable 仅为新写复核原查询、问题键、暂存行、人员 ID 和姓名，人员重查或页面释放后未发新写被拦。[暂存重试](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L132)核改名拒绝和恢复后一次提交，[回执中断](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L182)只核原 BUG，不要求重选或重复写入。待接续原次回执与独立按键回读、同键旧值及缺行反馈。
+2026-12-18 第 1119 批（01-04-01-01、03，本地验证）。工作包 18，FR-18-01、AT-16。[原键回读](../../src/views/features/system/bug-manage/model/bug-save-readback.ts#L10)按保存时的问题键、处理人键与姓名、状态及实际修改字段发起独立查询，复核原执行范围及新查询可读性。[详情反馈](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L71)仅在回执和回读均通过时返回 saved。[缺行、旧值、不可读和读取失败](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L206)保留确认信息，只可重读或关闭。切域后迟到结果不采纳，未决后现态一致仅显示核对结果。正式接续须取得服务端原次证明、原键回读和其他问题未变的实服样本。
+
+2026-12-18 第 1118 批（01-04-01-01，本地验证）。[BUG 详情](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L55)重开待提交行时使用原视图的 pending 模式，允许核对后保存或放弃本行修改。[处理人指派](../../src/views/features/system/bug-manage/model/bug-handler-assignment.ts#L51)用编辑前快照区分历史人员与新指派。DataTable 仅为新写复核原查询、问题键、暂存行、人员 ID 和姓名，人员重查或页面释放后未发新写被拦。[暂存重试](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L132)核改名拒绝和恢复后一次提交，[回执中断](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L182)只核原 BUG，不要求重选或重复写入。回读与反馈见第 1119 批。
 
 第 1095 批（01-04-01-01，本地验证）。[选择缓存行](../../src/views/features/system/cache-management/ui/cache-management-page.vue#L62)时记住导航变更次数，切应用或换节点再返回后，[确认框](../../src/views/features/system/cache-management/ui/cache-delete-confirmation.vue#L29)禁止新派发，仍可取消未发命令。[两项反例](../../tests/ui/cache/cache-management-page.test.ts#L152)均零提交。[已发结果未知](../../tests/ui/cache/cache-management-page.test.ts#L117)保留原命令核验，实服仍缺按该命令查终态的合同及样本。
 

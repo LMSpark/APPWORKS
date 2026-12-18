@@ -19,7 +19,7 @@ const dispose: Array<() => void> = []
 afterEach(() => {dispose.splice(0).reverse().forEach(fn => fn()); vi.restoreAllMocks()})
 async function open(hidden = false) {
   const http = new ApiBackend()
-  http.records = {Bugs: [{rowid: 'B', Title: 'bug', CompleteUserID: 'U1', CompleteUserName: 'original'}],
+  http.records = {Bugs: [{rowid: 'B', Title: 'bug', State: 'open', CompleteUserID: 'U1', CompleteUserName: 'original'}],
     Users: [{rowid: 'U2', ID: 'U2', UserName: 'restricted'}]}
   if (hidden) http.hiddenFields['Users'] = ['UserName']
   const fields = {Bugs: ['rowid', 'Title', 'CompleteUserID', 'CompleteUserName', 'SystemID', 'FkType', 'State', 'FormPath', 'Content'], Users: ['rowid', 'ID', 'UserName']}
@@ -191,6 +191,8 @@ it('verifies the original uncertain write without reassigning or needing the can
   await flushPromises()
   expect(f.http.saves).toHaveLength(1)
   expect(f.http.reads.slice(reads).map(entry => entry.table)).toEqual(['Bugs'])
+  expect(f.wrapper.text()).toContain('未取得原保存回执')
+  expect(f.wrapper.getComponent(BugDetailDialog).emitted('close')).toBeUndefined()
 })
 
 it('does not send a pending assignment after the original dialog was released', async () => {
@@ -199,4 +201,85 @@ it('does not send a pending assignment after the original dialog was released', 
   try { await submit(f) } finally { remove() }
   expect(f.http.saves).toHaveLength(0)
   expect(f.bugs.hasUnconfirmedSave).toBe(false)
+})
+
+it.each([
+  ['missing', '未读到原 BUG'],
+  ['title', '回读与本次提交不一致'],
+  ['name', '回读与本次提交不一致'],
+  ['handler', '回读与本次提交不一致'],
+  ['state', '回读与本次提交不一致'],
+  ['hidden', '字段不可读'],
+  ['offline', '读取失败'],
+])('checks the original BUG after confirmation and only rereads on %s', async (mode, reason) => {
+  const f = await open()
+  const dialog = f.wrapper.getComponent(BugDetailDialog)
+  f.bugs.updateEditingValue('B', 'Title', 'changed')
+  const other = {rowid: 'OTHER', Title: 'changed', State: 'open', CompleteUserID: 'U2', CompleteUserName: 'restricted'}
+  const expected = {...other, rowid: 'B'}
+  const reads = f.http.reads.length
+  f.http.beforeDefinitionRead = async table => {
+    if (table !== 'Bugs') return
+    const row = {...expected}
+    if (mode === 'title') row.Title = 'bug'
+    if (mode === 'name') row.CompleteUserName = 'original'
+    if (mode === 'handler') row.CompleteUserID = 'U1'
+    if (mode === 'state') row.State = 'closed'
+    if (mode === 'hidden') f.http.hiddenFields['Bugs'] = ['Title']
+    if (mode === 'offline') throw Error('offline')
+    f.http.records['Bugs'] = mode === 'missing' ? [other] : [other, row]
+  }
+  await submit(f)
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.reads.slice(reads).map(item => item.table), f.wrapper.text()).toEqual(['Bugs'])
+  expect(dialog.emitted('close')).toBeUndefined()
+  expect(f.wrapper.text()).toContain('保存已确认')
+  expect(f.wrapper.text()).toContain(reason)
+  expect(f.bugs.rows).toHaveLength(1)
+  expect(f.bugs.rows[0]?.['Title']).toBe('changed')
+  delete f.http.beforeDefinitionRead
+  f.http.records['Bugs'] = [other, expected]
+  f.http.hiddenFields['Bugs'] = []
+  const retry = f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '重新回读')!
+  retry.vm.$emit('click')
+  retry.vm.$emit('click')
+  await flushPromises()
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.http.reads.slice(reads).map(item => item.table)).toEqual(['Bugs', 'Bugs'])
+  expect(dialog.emitted('close')).toEqual([['saved']])
+  expect(f.http.records['Bugs'][0]).toEqual(other)
+})
+
+it('finishes only after independently reading the submitted BUG and leaves another BUG alone', async () => {
+  const f = await open()
+  const other = {rowid: 'C', Title: 'other', State: 'open', CompleteUserID: 'U1', CompleteUserName: 'original'}
+  f.http.records['Bugs']!.unshift({...other})
+  const reads = f.http.reads.length
+  await submit(f)
+  expect(f.http.reads.slice(reads).map(entry => entry.table)).toEqual(['Bugs'])
+  expect(f.wrapper.getComponent(BugDetailDialog).emitted('close'), f.wrapper.text()).toEqual([['saved']])
+  expect(f.http.records['Bugs']?.[0]).toEqual(other)
+})
+
+it('rejects a late readback after the original query scope changes and refuses retry in the new scope', async () => {
+  const f = await open()
+  f.http.beforeDefinitionRead = async () => { f.bugs.queryContext = {different: 'scope'} }
+  await submit(f)
+  expect(f.wrapper.text()).toContain('查询范围已变化')
+  const reads = f.http.reads.length
+  f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '重新回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.http.reads).toHaveLength(reads)
+  expect(f.http.saves).toHaveLength(1)
+  expect(f.wrapper.getComponent(BugDetailDialog).emitted('close')).toBeUndefined()
+})
+
+it('closes without a readback or submission for an unchanged BUG', async () => {
+  const f = await open()
+  const reads = f.http.reads.length
+  f.bugs.updateEditingValue('B', 'CompleteUserID', 'U1')
+  await submit(f)
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.http.reads).toHaveLength(reads)
+  expect(f.wrapper.getComponent(BugDetailDialog).emitted('close')).toEqual([['cancelled']])
 })

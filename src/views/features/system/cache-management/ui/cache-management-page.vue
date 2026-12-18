@@ -8,7 +8,7 @@ AI用途：定位缓存行选择、导航有效期及删除确认后的列表重
  <RendererSection class="cache-manager" :bordered="false" :grid-columns="1" :grid-gap="12"
   :status="loading ? '正在读取缓存类型…' : needsSwitch ? '当前仍显示原导航的缓存工作区，请先处理原删除命令。' : ''"
   :error="error" :retryable="!loading && !ready" @retry="loadCurrentRoute">
-  <RendererButton v-if="needsListRefresh && !busy" label="重新读取缓存列表" @click="refreshAfterDelete" />
+  <RendererButton v-if="needsListRefresh && !busy && !needsSwitch" label="重新读取缓存列表" @click="refreshAfterDelete" />
   <RendererButton v-if="needsSwitch" label="切换到当前导航" :disabled="busy || pending || !!session" @click="loadCurrentRoute" />
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
   <CacheDeleteConfirmation v-if="ready && session" :key="session.epoch" :data-view-key="commandKey" :record-id="session.id" :navigation-current="session.navigationCurrent" @close="finish" />
@@ -19,7 +19,7 @@ import {computed,onBeforeUnmount,ref,watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
-import {buildDataViewKey,isDataRow,type DataSet,type DataRow} from '@spark-appworks/spark-data'
+import {buildDataViewKey,isDataRow,type DataSet,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import {PAGE_RUNTIME,RendererSection,SparkPageRenderer,RendererButton,useSparkComponent,type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {loadLowcodeRuntimeScenario} from '@/platform-adapters/data-space/runtime'
 import {parseApplicationPathScope} from '@/platform-adapters/application-access/application-scope'
@@ -84,14 +84,15 @@ async function finish(result:DataViewRecordEditingFinish):Promise<void>{
 /** 原命令已确认，列表读取恢复前不接受旧行的再次删除。 */
 async function refreshAfterDelete():Promise<void>{
  if(!active||!ready.value||busy.value)return
- const own=generation,view=ds?.getView('CacheEntries')
+ const own=generation,view=ds?.getView('CacheEntries'),navigation=navigationRevision.value
  busy.value=true
  error.value=''
  try{
   if(!view)throw Error('缺少缓存列表视图')
-  await view.refresh()
+  if(needsSwitch.value)throw Error('原导航已变化，请切换到当前导航')
+  await readCacheView(view)
   if(!active||own!==generation)return
-  if(view.loadingError)throw view.loadingError
+  if(navigation!==navigationRevision.value||view!==ds?.getView('CacheEntries'))throw Error('缓存列表或导航已变化')
   needsListRefresh.value=false
  }catch(cause){
   if(!active||own!==generation)return
@@ -100,6 +101,12 @@ async function refreshAfterDelete():Promise<void>{
  }finally{
   if(active&&own===generation)busy.value=false
  }
+}
+/** 延期、失效及未完成的读取均不交付工作区或解除删除限制。 */
+async function readCacheView(view:DataView):Promise<void>{
+ const result=await view.requestRefresh({defer:false})
+ if(!result.success||result.refreshStatus!=='read')throw Error(result.message||'缓存视图未完成读取')
+ view.captureReadResult()()
 }
 async function loadCurrentRoute():Promise<void>{
  const {projectId,scene,nodeId,state}=target.value,identity=JSON.stringify(target.value)
@@ -120,11 +127,9 @@ async function loadCurrentRoute():Promise<void>{
   if(!active||own!==generation||!runtimeSession.isCurrent(current))return
   const loaded=current.getDataSet(scenarioId),categories=loaded?.getView('CacheCategories'),command=loaded?.getView('CacheDeleteRequest')
   if(!loaded||!categories||!command)throw Error('缓存管理缺少正式场景视图')
-  await command.refresh()
-  if(command.loadingError)throw command.loadingError
+  await readCacheView(command)
   if(!active||own!==generation||!runtimeSession.isCurrent(current))return
-  await categories.refresh()
-  if(categories.loadingError)throw categories.loadingError
+  await readCacheView(categories)
   if(!active||own!==generation||!runtimeSession.isCurrent(current))return
   ds=loaded
   const changed=()=>{revision.value++}

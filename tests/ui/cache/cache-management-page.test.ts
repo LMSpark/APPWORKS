@@ -38,8 +38,9 @@ async function dataFixture(keyless=false,commandReadFailure=false){
  bindDataSetCommandSubmit(commands,{resource:{resourceType:'command',resourceId:'system:cache-delete'},inputFields:['key'],guard:()=>{if(commandReadFailure)throw Error('缓存命令查询失败')},createKey:()=> 'ONE',submit,verify,isUnconfirmed:failure=>failure instanceof Error&&failure.message==='UNKNOWN'})
  return{ds,list,commands,submit,verify}
 }
-async function fixture(realTable=false,keyless=false,commandReadFailure=false){
- const data=await dataFixture(keyless,commandReadFailure)
+async function fixture(realTable=false,keyless=false,fault?:'command'|'CacheCategories'|'CacheDeleteRequest'){
+ const data=await dataFixture(keyless,fault==='command')
+ if(fault&&fault!=='command')vi.spyOn(data.ds.getView(fault)!,'requestRefresh').mockResolvedValueOnce({success:false,refreshStatus:'invalidated',message:'缓存读取失效'})
  mocks.load.mockResolvedValue(data.ds)
  const TableStub=defineComponent({name:'RendererTable',props:['dataViewKey','actions','children','currentPageSearch'],setup:()=>()=>h('div',{'data-standard-table':''})})
  const ButtonStub=defineComponent({name:'RendererButton',props:['label','disabled'],emits:['click'],setup:(props,{emit})=>()=>h('button',{disabled:props['disabled'],onClick:()=>emit('click')},String(props['label']))})
@@ -70,7 +71,7 @@ it('hosts the cache manager runtime through the shared native session',()=>{
  expect(source).toContain('loadLowcodeRuntimeScenario({projectId,scenarioId:id})')
 })
 it('keeps the cache workspace unavailable after a command query failure',async()=>{
- const f=await fixture(false,false,true)
+ const f=await fixture(false,false,'command')
  expect(f.wrapper.text()).toContain('缓存命令查询失败')
  expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(0)
  expect(f.submit).not.toHaveBeenCalled()
@@ -101,7 +102,7 @@ it('删除已确认但列表读取失败时阻止旧行再次删除，只重读�
  const f=await fixture(),actions=f.wrapper.findAllComponents(RendererTable)[1]!.props('actions')
  const row=f.list.rows[0]
  await activateDelete(actions,row);await flushPromises()
- const read=vi.spyOn(f.list,'refresh').mockRejectedValueOnce(Error('列表暂不可用'))
+ const read=vi.spyOn(f.list,'requestRefresh').mockRejectedValueOnce(Error('列表暂不可用'))
  await f.wrapper.findAll('button').find(button=>button.text()==='确定删除')!.trigger('click');await flushPromises()
  await vi.waitFor(()=>expect(f.wrapper.text()).toContain('删除已确认，缓存列表刷新失败'))
  expect(f.wrapper.text()).toContain('列表暂不可用')
@@ -181,4 +182,39 @@ it('routes the original cache URL to its business page and keeps no separate cac
  expect(pages.find(page=>page['path']==='/features/system/cache-management/ui/cache-management-page')?.['source']).toBe('src/views/features/system/cache-management/ui/cache-management-page.vue')
  expect(pages.find(page=>page['path']==='/cache-manager')).toBeUndefined()
  expect(existsSync(resolve(process.cwd(),'src/views/app/CacheManager.vue'))).toBe(false)
+})
+
+it.each(['invalidated','deferred','navigation'] as const)('keeps confirmed deletion locked until an actual list read after %s',async mode=>{
+ const f=await fixture(),actions=f.wrapper.findAllComponents(RendererTable)[1]!.props('actions')
+ const row=f.list.rows[0]
+ await activateDelete(actions,row);await flushPromises()
+ const request=f.list.requestRefresh.bind(f.list)
+ const read=vi.spyOn(f.list,'requestRefresh')
+ if(mode==='navigation'){
+  // 原方法在安装监听前保存，避免重入监听。
+  read.mockImplementationOnce(async options=>{
+   const result=await request(options)
+   route.meta.nodeId='OTHER'
+   await flushPromises()
+   route.meta.nodeId='CACHE_NODE'
+   return result
+  })
+ }else read.mockResolvedValueOnce({success:mode==='deferred',refreshStatus:mode,message:'未完成列表读取'})
+ await f.wrapper.findAll('button').find(button=>button.text()==='确定删除')!.trigger('click');await flushPromises()
+ await vi.waitFor(()=>expect(f.wrapper.text()).toContain('删除已确认，缓存列表刷新失败'))
+ expect(read).toHaveBeenCalledWith({defer:false})
+ await activateDelete(actions,f.list.rows[0]);await flushPromises()
+ expect(f.wrapper.text()).not.toContain('确定删除以下缓存键吗？')
+ await f.wrapper.findAll('button').find(button=>button.text()==='重新读取缓存列表')!.trigger('click');await flushPromises()
+ expect(read).toHaveBeenCalledTimes(2)
+ expect(f.wrapper.text()).not.toContain('重新读取缓存列表')
+ expect(f.submit).toHaveBeenCalledTimes(1)
+ expect(f.verify).not.toHaveBeenCalled()
+})
+
+it.each(['CacheCategories','CacheDeleteRequest'] as const)('does not open a cache workspace with an invalidated %s read',async fault=>{
+ const f=await fixture(false,false,fault)
+ expect(f.wrapper.text()).toContain('缓存读取失效')
+ expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(0)
+ expect(f.submit).not.toHaveBeenCalled()
 })

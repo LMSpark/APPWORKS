@@ -716,4 +716,34 @@ describe('data-space metadata DataSet', () => {
     await expect(loadCompleteMetadata('SPACE')).rejects.toThrow()
     expect(destroy).toHaveBeenCalled()
   })
+
+  it.each(['cached','shared','empty','input','stable'])('requires the original directory results at batch delivery (%s)', async mode => {
+    if (mode === 'empty') installRows(rowsFor().set('Base_DataModel_Field', []))
+    const dataSet = await loadLowcodeDataSpaceMetadata('SPACE')
+    const metadata = new LowcodeDataSpaceMetadata(dataSet, 'SPACE', () => {})
+    const fields = dataSet.getView('Base_DataModel_Field')!
+    const relations = dataSet.getView('Base_DataModel_Relation')!
+    let release = () => {}
+    const gate = new Promise<void>(resolve => {release = resolve})
+    const load = relations.loadFromServer.bind(relations)
+    vi.spyOn(relations, 'loadFromServer').mockImplementationOnce(async options => {
+      await gate
+      return load(options)
+    })
+    try {
+      if (mode === 'cached') await metadata.load(['Base_DataModel_Field'])
+      const read = vi.spyOn(fields, 'loadFromServer')
+      const batch = metadata.load(['Base_DataModel_Field','Base_DataModel_Relation'])
+      await metadata.load(['Base_DataModel_Field'])
+      expect(read).toHaveBeenCalledTimes(mode === 'cached' ? 0 : 1)
+      if (mode === 'empty') expect(fields.rows).toHaveLength(0)
+      if (mode === 'input') fields.queryContext = {...fields.queryContext, extra:undefined}
+      else if (mode !== 'stable') expect((await fields.loadFromServer({allPages:true})).success).toBe(true)
+      release()
+      if (mode === 'stable') await expect(batch).resolves.toBeUndefined()
+      else await expect(batch).rejects.toThrow(/DATA_VIEW_READ_RESULT|DATA_SPACE_METADATA_SCOPE/)
+      await metadata.load(['Base_DataModel_Field','Base_DataModel_Relation'])
+      expect(saveRequests()).toEqual([])
+    } finally {release(); dataSet.destroy()}
+  })
 })

@@ -11,7 +11,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 export class LowcodeDataSpaceMetadata {
   /** 正式定义表；来源候选及模型工作区仍使用各自的命名视图。 */
   static readonly tables = ['Base_DataSet', 'Base_DataModel', 'Base_DataModel_Field', 'Base_DataModel_Relation'] as const
-  readonly #pending = new Map<string, Promise<void>>()
+  readonly #pending = new Map<string, Promise<() => void>>()
 
   /** 绑定本次元数据实例的默认目录校验；错误目标不能替换原查询守卫，不复制结果或保存状态。 */
   constructor(private readonly dataSet: DataSet, private readonly targetId: string,
@@ -34,6 +34,8 @@ export class LowcodeDataSpaceMetadata {
       return pending
     }))
     for (const result of results) if (result.status === 'rejected') throw result.reason
+    // 先等整批结束并保留原查询错误，再复核先返回的目录，避免把两个代次交给同一设计会话。
+    for (const result of results) if (result.status === 'fulfilled') result.value()
   }
 
   private assertScope(view: DataView | undefined): asserts view is DataView {
@@ -72,16 +74,22 @@ export class LowcodeDataSpaceMetadata {
     }
   }
 
-  private async read(name: (typeof LowcodeDataSpaceMetadata.tables)[number]): Promise<void> {
+  private async read(name: (typeof LowcodeDataSpaceMetadata.tables)[number]): Promise<() => void> {
     this.assertCurrent()
     const view = this.dataSet.getView(name, 'default')
     this.assertScope(view)
-    if (view.isCompleteResult()) {this.validate(view); return}
-    const context = queryContextIdentity(view.queryContext)
-    const result = await view.loadFromServer({allPages: true})
-    this.assertCurrent()
-    if (queryContextIdentity(view.queryContext) !== context) throw new Error('DATA_SPACE_METADATA_SCOPE: 元数据查询参数已变化')
-    if (!result.success) throw new Error(`DATA_SPACE_METADATA_QUERY: ${name} 未完整读取`)
+    if (!view.isCompleteResult()) {
+      const context = queryContextIdentity(view.queryContext)
+      const result = await view.loadFromServer({allPages: true})
+      this.assertCurrent()
+      if (queryContextIdentity(view.queryContext) !== context) throw new Error('DATA_SPACE_METADATA_SCOPE: 元数据查询参数已变化')
+      if (!result.success) throw new Error(`DATA_SPACE_METADATA_QUERY: ${name} 未完整读取`)
+    }
     this.validate(view)
+    const assertResult = view.captureReadResult()
+    return () => {
+      this.assertScope(view)
+      assertResult()
+    }
   }
 }

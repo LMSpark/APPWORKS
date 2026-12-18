@@ -38,9 +38,11 @@
 
 ## 验收标准
 
+2026-12-19 第 1185 批（03-04-03-01，本地）。[目录读取](../../src/platform-adapters/data-space/metadata.ts#L89)复用 DataView 原查询证明，覆盖缓存、共享在途及空结果。[整批交付](../../src/platform-adapters/data-space/metadata.ts#L36)保留实际读取错误，全部成功后复核每份目录的原视图和查询，拒绝等待期间被替换的结果。[字段和关系目录](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L720)核同键重查、空结果重查、缺失变显式 undefined、正常合并与失效后重新读取。未证明服务端多表一致性。
+
 2026-12-17 第 819 批（03-04-03-03，本地）。[工作流节点绑定](../../src/platform-adapters/resources/structured-config/workflow-definition/source/query-node-create.ts#L158)在读取字段和生成输出后分别复核模型目录与字段的原查询，字段目录须完整，节点独立回读须完整且唯一。[四组中断恢复](../../tests/runtime/page/structured-config/workflow/source/workflow-query-model-create.test.ts#L1004)覆盖模型创建补读、节点字段目录、模型目录同条件重查和节点独立回读。已确认的模型不重建，已写节点只补读，按原节点键重查绑定仍为原模型。使用工作流宿主及模拟服务，未验浏览器交互和实服。
 
-2026-12-17 第 815 批（03-04-03-01，本地）。[设计元数据目录](../../src/platform-adapters/data-space/metadata.ts#L79)按数据包的原生查询标识比较读取前后输入，复用缓存与接受整目录均要求原视图确认结果完整。分页浏览仍可用。[字段目录对照](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L686)覆盖属性重排、补入显式 undefined、首次和缓存结果不完整。缓存失去完整证明后重读一次，仍不完整则拒绝。完整性反例模拟视图判定，不代表实服行为。
+2026-12-17 第 815 批（03-04-03-01，本地）。[设计元数据目录](../../src/platform-adapters/data-space/metadata.ts#L82)按数据包的原生查询标识比较读取前后输入，复用缓存与接受整目录均要求原视图确认结果完整。分页浏览仍可用。[字段目录对照](../../tests/runtime/data-space/metadata/metadata.load.test.ts#L686)覆盖属性重排、补入显式 undefined、首次和缓存结果不完整。缓存失去完整证明后重读一次，仍不完整则拒绝。完整性反例模拟视图判定，不代表实服行为。
 
 2026-12-16 第 620 批（03-04-03-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L847)在调用前读取 DataSet 日志，返回后按批次与原表、视图[比对新增确认数](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L13)。[同键双视图](../../tests/runtime/page/save-dataset-recovery.test.ts#L701)验证明细和汇总一起归零、改报其他视图、同时虚增分项和汇总、多报旁支视图均不触发成功动作，原写入仅一次。空保存、派发前撤销、选择范围外的编辑及正常成功分开验证。另核[部分完成](../../tests/runtime/page/save-dataset-recovery.test.ts#L187)及[两企业同键工单](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L196)。
 

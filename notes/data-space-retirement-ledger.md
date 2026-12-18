@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-19 第一千一百八十六批（03-04-03-02-01，1 批）。** main 改前 eae5bd1c3a17021ad765f32ab5199ffa6ebf4a95，上批三端一致。[范围与引用](plan-tree/03-04-03-02-identity-results.md#03-04-03-02-01)补工作流隔离时的原查询证明。首轮七例改前失败，复核补字段扩展前重查一例，修复后 pnpm exec vitest run tests/runtime/page/structured-config/workflow/source tests/runtime/page/design/native/model/data-space-model-create.test.ts tests/runtime/data-space/metadata/design-session.test.ts --maxWorkers=2 --silent=true 通过 7 文件 394 项，模型 66 项通过。沿用上批类型基线，类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页、AI 生成、模型生成、语义及指南 schema 检查退出 0。未改分母或写实服，双企业正式来源拒绝及回读待验。接续 03-04-03-02-02。
+
 **2026-12-19 第一千一百八十五批（03-04-03-01，1 批）。** main 改前 31bb7058cae63ccf9619c6d82f2921a2207ee62a，上批三端一致。[基础类型与结果约定](plan-tree/03-04-03-foundation.md#03-04-03-01)在并行读取目录交付前验证原查询，改前四例失败、一例正常。改后 pnpm exec vitest run tests/runtime/data-space/metadata tests/runtime/data-space/view-design tests/runtime/page/design/native/model/references --maxWorkers=2 --silent=true 通过 22 文件 849 项，模型 66 项通过。沿用上批类型基线，类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页、AI 生成、模型生成、语义及指南 schema 检查退出 0。未改分母或写实服，服务端多目录一致性待验。接续 03-04-03-02-01。
 
 **2026-12-19 第一千一百八十四批（03-04-02，1 批）。** main 改前 c328d69a81fbc9235b3905bfaaa53ba4f5c43d83，上批三端一致。[应用数据宿主与来源绑定](plan-tree/03-04-resources.md#03-04-02)核场景及计划装配的原宿主。五例改前失败，补装配期间切域和文件查询共七例。命令、装配、场景加载、同键工单与发布 5 文件 301 项及模型 66 项通过。沿用上批类型基线，类型、定向 ESLint、大小、架构、低代码、页面配置、放置、薄页、AI 生成、模型生成、语义及指南 schema 检查退出 0。未改分母或写实服，企业正式资源绑定与服务端按源拒绝待验。接续 03-04-03-01。

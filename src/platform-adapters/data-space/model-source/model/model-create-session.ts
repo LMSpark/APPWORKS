@@ -266,11 +266,12 @@ export async function modelCreateCreateArray(host: ModelCreateHost, input: Array
 }
 
 /** 从同实例正式定义隔离模型，不伪造来源reader；自引用迁移与原改名共用纯投影。 */
-export async function modelCreateFork(host:ModelCreateHost,input:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>{
+export async function modelCreateFork(host:ModelCreateHost,request:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>{
   assertAvailable(host);assertClean(host)
   if(host.flow.preview||host.flow.status==='previewing')throw Error('请先取消当前来源预览')
   const generation=++host.flow.generation;host.flow.status='previewing';host.flow.fork=null
   try{
+  const input = {...request}
   const fields=input.fields,context=queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig]),modelContext=queryContextIdentity([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])
   const guard=()=>{
     assertOwner(host)
@@ -278,7 +279,12 @@ export async function modelCreateFork(host:ModelCreateHost,input:Readonly<{model
       ||queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig])!==context||queryContextIdentity([host.models.queryContext,host.models.filterExpression,host.models.queryConfig])!==modelContext
       ||fields.queryContext['dataSpaceId']!==host.targetId||queryContextIdentity(fields.queryContext['modelIds'])!==queryContextIdentity([input.modelId])||queryContextIdentity(fields.filterExpression)!==queryContextIdentity(host.fieldSource.filterExpression))throw Error('原模型fork字段视图、归属或查询已变化')
   }
-  guard();await host.models.refresh();guard();await fields.refresh();guard();assertClean(host)
+  guard();await host.models.refresh();guard()
+  if (!host.models.isCompleteResult()) throw Error('正式fork定义未完整读取')
+  const assertModels = host.models.captureReadResult()
+  await fields.refresh();guard();assertModels();assertClean(host)
+  if (!fields.isCompleteResult()) throw Error('正式fork定义未完整读取')
+  const assertFields = fields.captureReadResult()
   const readable=(view:DataView)=>{
     const owned=new Set(host.flow.staged.filter(item=>item.view===view&&view.dirtyTracking.isPendingCreate(item.id)).map(item=>item.id)),rows=view.rows.filter(row=>!owned.has(String(view.getPkKey(row))))
     if(view.requestState!==RequestState.Loaded||view.loadingError||rows.length!==view.total)throw Error('正式fork定义未完整读取')
@@ -291,7 +297,7 @@ export async function modelCreateFork(host:ModelCreateHost,input:Readonly<{model
   if(!model)throw Error('原正式模型不存在')
   const prepared=LowcodeDataSpaceModelForkDefinition.prepare({dataSpaceId:host.targetId,modelId:input.modelId,name:input.name,models:catalogue,model,fields:sourceFields})
   const proof=JSON.stringify([catalogue,sourceFields])
-  const assertPrepared=()=>{guard();const current=readable(host.models).filter(row=>row['rowid']!==host.flow.fork?.modelId);if(JSON.stringify([current,readable(fields)])!==proof)throw Error('原模型fork依赖已变化，未派发旧定义')}
+  const assertPrepared=()=>{guard();assertModels();assertFields();const current=readable(host.models).filter(row=>row['rowid']!==host.flow.fork?.modelId);if(JSON.stringify([current,readable(fields)])!==proof)throw Error('原模型fork依赖已变化，未派发旧定义')}
   host.flow.fork={sourceModelId:input.modelId,modelId:null,fieldIds:[],confirmed:false}
   return await modelCreateSaveDefinition({host,name:input.name,prepare:()=>Promise.resolve(prepared),options:{sourceFieldIds:prepared.sourceFieldIds,assertPrepared}})
   }catch(cause){if(host.flow.generation===generation&&flowStatus(host)==='previewing'){host.flow.status='idle';host.flow.fork=null}throw cause}

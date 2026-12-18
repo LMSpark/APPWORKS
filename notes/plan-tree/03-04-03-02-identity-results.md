@@ -36,7 +36,9 @@
 
 ## 验收标准
 
-2026-12-17 第 818 批（03-04-03-02-03，本地）。[新增模型联合回读](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L414)逐视图检查完整结果，汇总前复核各次读取证明。[已确认写入后的三组补读](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L732)模拟模型或字段结果不完整、读字段期间模型同条件重查，均保持原模型键和待回读状态。首份不完整时不读字段，恢复后按原键确认，整程仅写一次。未验证实服分项回执或并发更新。
+2026-12-19 第 1186 批（03-04-03-02-01，本地）。工作流隔离查询来源时，[单模型复制](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L284)固定调用传入的模型键和目标名，逐份核对原模型、字段查询和完整性。[关联模型复制](../../src/platform-adapters/data-space/model-source/model/model-component-fork.ts#L48)保留原视图和专用视图的读取证明，在扩展字段查询到新键之前再次检查，正常扩展后重新取证。提交后的核验仍用原批次及独立回读。[单模型](../../tests/runtime/page/structured-config/workflow/source/workflow-query-model-fork.test.ts#L78)和[关系分量](../../tests/runtime/page/structured-config/workflow/source/workflow-query-source-edit.test.ts#L555)分别覆盖同键重读、读取不完整和中途换名等情况。未验证实服绑定或跨企业复制。
+
+2026-12-17 第 818 批（03-04-03-02-03，本地）。[新增模型联合回读](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L420)逐视图检查完整结果，汇总前复核各次读取证明。[已确认写入后的三组补读](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L732)模拟模型或字段结果不完整、读字段期间模型同条件重查，均保持原模型键和待回读状态。首份不完整时不读字段，恢复后按原键确认，整程仅写一次。未验证实服分项回执或并发更新。
 
 2026-12-17 第 817 批（03-04-03-02-02，本地）。[新增模型保存](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L254)将来源副本传给读取方，按原生值复核返回结果，核对通过后使用原预览创建。[来源路由六组对照](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L706)在原先缺失的位置新增显式 undefined、null、零或 false 均拒绝写入，读取方改写输入不改变原预览。仅重排已有零和 false 的属性时提交一次。测试使用模拟来源，未验证服务往返。
 

@@ -74,4 +74,30 @@ describe('formal query model fork through original creation owner',()=>{
   await f.models.refresh()
   expect(f.models.rows.some(row=>row['rowid']===captured?.modelId)).toBe(true)
  })
+
+ it.each(['models','fields','partial','name'])('checks the original fork scope through staging (%s)',async mode=>{
+  const f=await fixture(),add=DataView.prototype.addRow
+  const input={modelId:'M1',name:'Copy',fields:f.fields}
+  const refresh=f.fields.refresh.bind(f.fields)
+  vi.spyOn(f.fields,'refresh').mockImplementationOnce(async()=>{
+   const result=await refresh()
+   if(mode==='models')await f.models.refresh()
+   if(mode==='name')input.name='Other'
+   return result
+  })
+  if(mode==='partial')vi.spyOn(f.fields,'isCompleteResult').mockReturnValue(false)
+  vi.spyOn(DataView.prototype,'addRow').mockImplementation(async function(this:DataView,...args){
+   const row=await add.apply(this,args)
+   if(mode==='fields'&&this===f.models)await f.fields.refresh()
+   return row
+  })
+  if(mode==='name'){
+   const id=await f.owner.fork(input)
+   expect(f.http.records['Base_DataModel']!.find(row=>row['rowid']===id)?.['Name']).toBe('Copy')
+  }else{
+   await expect(f.owner.fork(input)).rejects.toThrow(/DATA_VIEW_READ_RESULT|未完整读取/)
+   expect(f.http.saves).toHaveLength(0)
+   expect(f.models.dirtyTracking.pendingCreateIds.size).toBe(0)
+  }
+ })
 })

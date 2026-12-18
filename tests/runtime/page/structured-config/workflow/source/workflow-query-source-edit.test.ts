@@ -551,4 +551,26 @@ describe('workflow query source edit composition',()=>{
   await expect(f.owner.verifyIsolation()).rejects.toThrow('尚未完整确认');expect(f.owner.getState().isolation?.canAbandonNotApplied).toBe(true)
   await f.owner.abandonIsolationNotApplied();f.owner.cancel();expect(f.http.saves).toHaveLength(0)
  })
+
+ it.each(['original','relation','partial','before-expansion'])('checks the original fork scope for connected models (%s)',async mode=>{
+  const f=await componentFixture(),add=DataView.prototype.addRow
+  const source=f.ds.getTable('Base_DataModel_Field')!.viewList.find(view=>view.viewId.startsWith('workflowSource_')&&!view.viewId.endsWith('_template')&&JSON.stringify(view.queryContext['modelIds'])==='["MODEL"]')!
+  let injected=false
+  vi.spyOn(DataView.prototype,'addRow').mockImplementation(async function(this:DataView,...args){
+   const row=await add.apply(this,args)
+   if(!injected&&this.viewId.startsWith('modelComponentFork_models_')){
+    injected=true
+    const relations=f.ds.getTable('Base_DataModel_Relation')!.viewList.find(view=>view.viewId.startsWith('modelComponentFork_relations_'))!
+    if(mode==='partial')vi.spyOn(relations,'isCompleteResult').mockReturnValue(false)
+    else if(mode==='before-expansion')await f.ds.getTable('Base_DataModel_Field')!.viewList.find(view=>view.viewId.startsWith('modelComponentFork_fields_'))!.refresh()
+    else await (mode==='original'?source:relations).refresh()
+   }
+   return row
+  })
+  await expect(f.owner.isolate('Copy')).rejects.toThrow(/DATA_VIEW_READ_RESULT|未完整读取/)
+  expect(injected).toBe(true)
+  expect(f.http.saves).toHaveLength(0)
+  await expect(f.owner.verifyIsolation()).rejects.toThrow('未派发')
+  f.owner.cancel()
+ })
 })

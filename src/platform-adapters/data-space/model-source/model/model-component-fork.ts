@@ -14,7 +14,7 @@ type Input=Readonly<{dataSet:DataSet;targetId:string;models:DataView;fields:Data
 type Row=Readonly<Record<string,unknown>>
 type Item={view:DataView;id:string;from:string;values:Row}
 function id(view:DataView,row:DataRow):string{const key=view.getPkKey(row);if(typeof key!=='string'||!key||row['rowid']!==key)throw Error('隔离新增记录身份无效');return key}
-function loaded(view:DataView):void{if(view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||view.rows.length!==view.total)throw Error('隔离分量定义未完整读取')}
+function loaded(view:DataView):void{if(view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('隔离分量定义未完整读取')}
 function readable(view:DataView):readonly Row[]{loaded(view);for(const row of view.rows)for(const field of view.queryConfig.fields??[])if(view.fieldAccess(row,field).read!=='visible')throw Error(`隔离定义不可读：${view.tableName}.${field}`);return view.readSnapshot().rows}
 function sorted(rows:readonly Row[]):readonly Row[]{return [...rows].sort((a,b)=>String(a['rowid']).localeCompare(String(b['rowid'])))}
 
@@ -44,7 +44,19 @@ export class LowcodeDataSpaceModelComponentFork{
   view.queryConfig={...view.queryConfig,fields:view.columns.map(column=>column.name).filter(name=>name!=='_pk'&&!name.startsWith('lingma_sys_')),allPages:true}
   this.#views.push(view);this.#contexts.set(view,JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig]));if(view.commitMode!=='staged')throw Error('隔离分量必须使用原视图暂存合同');return view
  }
+ // 专用字段视图扩展到新键时才更新证明。提交后的独立回读不借用这些提交前的查询。
+ readonly #results = new Map<DataView, () => void>()
+ private async refreshDefinition(view: DataView): Promise<void> {
+  await view.refresh()
+  this.guard()
+  loaded(view)
+  this.#results.set(view, view.captureReadResult())
+ }
  private assertOriginals():void{
+  for (const [view, assertResult] of this.#results) {
+   assertResult()
+   if (!this.#items.some(item => item.view === view)) loaded(view)
+  }
   this.guard()
   for(const [view,source] of this.#sources)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()||JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig])!==source.context||source.rows!==undefined&&JSON.stringify(sorted(view.readSnapshot().rows))!==source.rows)throw Error('隔离原来源或原字段视图、查询或草稿已变化；保留修改')
   for(const view of this.#views){const targets=new Set(this.#items.filter(item=>item.view===view).map(item=>item.id)),rows=view.readSnapshot().rows.filter(row=>!targets.has(String(row['rowid'])))
@@ -69,21 +81,26 @@ export class LowcodeDataSpaceModelComponentFork{
   this.guard();if(!item)throw Error('隔离新增未获得唯一原生身份');return item
  }
  /** 全部分量模型、字段和关系在一个原DataSet批次提交；没有跨来源事务假设。 */
- async fork(input:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>{
+ async fork(request:Readonly<{modelId:string;name:string;fields:DataView}>):Promise<string>{
+  const input = {...request}
   if(this.#busy||this.#sourceModelId)throw Error('隔离分量创建已经开始');this.#busy=true;this.#sourceModelId=input.modelId
   try{
    this.input.assertCurrent();if(input.fields.dataSet!==this.input.dataSet)throw Error('隔离原字段不属于当前实例');readable(input.fields)
    for(const view of new Set([this.input.models,this.input.relations,this.input.fields,input.fields]))this.#sources.set(view,{context:JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig]),rows:view.requestState===RequestState.Loaded?JSON.stringify(sorted(view.readSnapshot().rows)):undefined})
+   for (const view of this.#sources.keys()) {
+    if (view.requestState === RequestState.Loaded) this.#results.set(view, view.captureReadResult())
+   }
    const models=this.clone(this.input.models,'models'),fields=this.clone(this.input.fields,'fields'),relations=this.clone(this.input.relations,'relations')
-   await Promise.all([models.refresh(),relations.refresh()]);this.guard()
+   await Promise.all([this.refreshDefinition(models),this.refreshDefinition(relations)]);this.guard()
    const originalModels=readable(models),originalRelations=readable(relations),scope=LowcodeDataSpaceModelForkGraph.scope({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,relations:originalRelations,nodeIds:this.input.nodeIds})
-   fields.queryContext={dataSpaceId:this.input.targetId,modelIds:scope.modelIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:scope.modelIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await fields.refresh();this.guard();const originalFields=readable(fields)
+   fields.queryContext={dataSpaceId:this.input.targetId,modelIds:scope.modelIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:scope.modelIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.guard();const originalFields=readable(fields)
    for(const view of this.#views)this.#before.set(view,readable(view))
    const plans=LowcodeDataSpaceModelForkGraph.registrations({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,relations:originalRelations,nodeIds:this.input.nodeIds,name:input.name}).models
    for(const plan of plans){const item=await this.add(models,plan.from,{dataSetId:this.input.targetId,Name:plan.name});this.#bindings.push({from:plan.from,name:plan.name,to:item.id});if(plan.from===input.modelId)this.#rootId=item.id}
    const prepared=LowcodeDataSpaceModelForkGraph.prepare({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,fields:originalFields,relations:originalRelations,nodeIds:this.input.nodeIds,bindings:this.#bindings})
    for(const copy of prepared.models){const item=this.#items.find(candidate=>candidate.view===models&&candidate.from===copy.from);if(!item)throw Error('隔离模型新增身份缺失');item.values=copy.value;for(const [key,value] of Object.entries(copy.value))if(key!=='rowid')models.updateEditingValue(item.id,key,structuredClone(value))}
-   const allIds=[...scope.modelIds,...this.#bindings.map(binding=>binding.to)];fields.queryContext={dataSpaceId:this.input.targetId,modelIds:allIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:allIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await fields.refresh();this.assertOriginals();readable(fields)
+   this.assertOriginals()
+   const allIds=[...scope.modelIds,...this.#bindings.map(binding=>binding.to)];fields.queryContext={dataSpaceId:this.input.targetId,modelIds:allIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:allIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.assertOriginals();readable(fields)
    for(const copy of prepared.fields)await this.add(fields,copy.from,copy.value)
    for(const copy of prepared.relations)await this.add(relations,copy.from,copy.value)
    this.checkTargets();const rootId=this.#rootId;if(!rootId)throw Error('隔离目标模型新增身份缺失')

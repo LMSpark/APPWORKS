@@ -186,3 +186,29 @@ it('matches a call against the exact supplied route version regardless of JSON o
  expect(()=>readOperationRouteCandidate(sample,{stationRefs,routeRefs:[]})).toThrow('OPERATION_ROUTE_CALL_OUTSIDE_CATALOG')
  expect(readOperationRouteCandidate(sample,{stationRefs,routeRefs:[{version:'002',key:'R'}]})).toEqual(sample)
 })
+
+it.each(['guide','configuration','dispatch','input','attempt','result','project','output'])(
+ 'invalidates replaced route evidence during verification and later use (%s)',async field=>{
+  const scope={runId:'RUN',attemptRef:'TRY',requestKey:'Q',projectId:'P',targetDigest:'a'.repeat(64),configurationLockHash:'b'.repeat(64)}
+  const actualInputDigest=await hashCanonicalSnapshotText(canonicalSnapshotValue(craft.inputExample))
+  const sent={...scope,dispatchRef:'SENT',state:'DISPATCH_RECORDED' as const,actualInputDigest,
+   input:structuredClone(craft.inputExample),assertCurrent(){}}
+  const dispatch=await verifyOriginalOperationRouteDispatch(scope,sent,{expectedInputDigest:actualInputDigest,assertCurrent(){}})
+  const guide={guideRef:'GUIDE',configurationLockHash:scope.configurationLockHash,assertGuideCurrent(){},assertCurrent(){},
+   catalog:{stationRefs:craft.inputExample.stationCatalog.map(station=>station.ref),routeRefs:[]},match:()=>true}
+  const response={...scope,state:'COMPLETE' as const,receiptRef:'RESULT',output:structuredClone(craft.outputExample),assertCurrent(){}}
+  const verify=()=>verifyDispatchedOperationRouteReturn(dispatch,response,guide)
+  const original=await verify()
+  expect(original.state).toBe('VERIFIED_CANDIDATE')
+  const pending=verify()
+  if(field==='guide')guide.guideRef='OTHER'
+  if(field==='configuration')guide.configurationLockHash='e'.repeat(64)
+  if(field==='dispatch')sent.dispatchRef='REPLACED'
+  if(field==='input')sent.input.stationCatalog.pop()
+  if(field==='attempt')sent.attemptRef='OTHER'
+  if(field==='result')response.receiptRef='OTHER'
+  if(field==='project')response.projectId='OTHER'
+  if(field==='output')response.output.nodes.pop()
+  await expect.soft(pending).rejects.toThrow(/OPERATION_ROUTE_/u)
+  expect(original.assertCurrent).toThrow(/OPERATION_ROUTE_/u)
+ })

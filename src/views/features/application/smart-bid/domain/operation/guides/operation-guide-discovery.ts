@@ -13,6 +13,7 @@ import {readOperationActionGuide} from './operation-action-guide'
 /** 技术动作由 ClassModel 定义，材料引用只取已核目录条目。 */
 type Entry=Readonly<{guideRef:string;versionRef:string;guideDigest:string;kind:string;actionName:string;pathRefs:readonly string[];
  materialRefs:readonly string[];state:'REACHABLE';assertCurrent:()=>void}>
+/** 目录提供的指南版本、动作与材料引用，可达性由当前根模型查询确认。 */
 type EntryInput=Readonly<Omit<Entry,'state'>>
 
 /** 直接从当前根 ClassModel 发现可达动作，并以 actionGuide 文本生成固定版本。 */

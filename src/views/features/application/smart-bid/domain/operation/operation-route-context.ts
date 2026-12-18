@@ -14,6 +14,7 @@ import type {readOperationActionGuide} from './guides/operation-action-guide'
 type Scope=Parameters<typeof verifyOperationRouteReturn>[0]
 /** 当前工位的命名输入及其匹配条件。 */
 type Slot=Readonly<{slotId:string;required:boolean}>
+/** 本试次命名输入所采用的条款谱系和正式版本。 */
 type RequirementRead=Readonly<{lineageId:string;version:string}>
 /** 参与工艺上下文计算的来源证据。 */
 type Source=Readonly<{slotId:string;assertCurrent:()=>void}>&(

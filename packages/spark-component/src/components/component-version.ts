@@ -66,9 +66,16 @@ export function captureComponentVersionCheck(nodes: readonly SparkNode[], regist
     const missing = [...required].filter(type => !registry?.has(type))
     if (missing.length) throw Error(`页面引用未登记的标准组件 ${missing.join('、')}`)
     for (const node of pinned) {
-      if (!componentVersionMatches(node, registry?.get(node.type)?.meta?.['componentVersion'])) {
+      if (!componentVersionMatches(node, resolveComponentDefinition(node, registry)?.meta?.['componentVersion'])) {
         throw Error(`组件版本不匹配，无法发布 ${node.type}`)
       }
     }
   }
+}
+
+/** 只读原配置的显式版本。列组由表格直接投影，不能用未挂载的并存组件证明版本。 */
+export function resolveComponentDefinition(node: SparkNode, registry: ComponentRegistry | null | undefined) {
+  const version = node.props && Object.hasOwn(node.props, 'requiredComponentVersion')
+    ? node.props['requiredComponentVersion'] : undefined
+  return registry?.get(node.type, node.type !== 'r-column-group' && typeof version === 'string' ? version : undefined)
 }

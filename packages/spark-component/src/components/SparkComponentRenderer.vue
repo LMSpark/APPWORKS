@@ -90,7 +90,7 @@ import {
 } from 'vue'
 import { DataView, isDataRow, type DataRow, type SparkNode, type SparkNodeChildren, normalizeSparkNode, isSparkNode, nodeId } from '@spark-appworks/spark-data'
 import UnregisteredNodeFallback from './support/UnregisteredNodeFallback.vue'
-import { componentVersionMatches } from './component-version.js'
+import { componentVersionMatches, resolveComponentDefinition } from './component-version.js'
 import { resolveHostTypeFromContext } from '../core/useSparkComponent.js'
 
 import type { CapabilityContext } from '@spark-appworks/spark-utils'
@@ -553,7 +553,7 @@ const resolvedNodeType = computed(() => {
 
 const registryDefinition = computed(() => {
   const type = resolvedNodeType.value
-  return type !== null ? (registry?.get(type) ?? null) : null
+  return type !== null ? (resolveComponentDefinition(normalizedNode.value, registry) ?? null) : null
 })
 
 const versionMismatch = computed(() =>

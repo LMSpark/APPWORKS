@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十五批（01-03-02-02～04，工作包 20，1 批）。** main 改前 0ec677a8cbc5e09fb6edfe9eeb698493e99fba7c，上一批三端回读一致。[同宿主多版本](plan-tree/01-03-02-capability-adoption.md#验收标准)原测 41/43，新版覆盖旧版。改按页面原声明选取宿主显式登记版本，定版 verify:cross-layer 组件 33、应用 11，组件全包 34 文件 376 项，工作台、发布、AI、扫描、列组 5 文件 473 项均通过。前后根类型、组件包类型、定向 ESLint（修正空版本判断）、verify:arch、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项和 build 退出 0。
+
+临时检查先误用原始字节散列与布尔 type，按构建器紧凑 JSON 哈希和布尔枚举复核通过。发布清单 823bf98253ccc0ea8d319d737d17b343d40bcbedaf01b445142a2f19db1eeafd，1886 分片逐字节一致，2565 索引定位成功，核 ComponentRegistry 和 pinnedOnly。保留 8777 项语义提示及混合导入提示。当前为本地真实组件配测试数据，未写实服、改分母或提交生成物。接续对照正式分发与采用来源，核本阶段合并回归。
+
 **2026-12-18 第一千一百一十四批（01-03-02-02～04，工作包 20，1 批）。** main 改前 8e9a4cffa62758ac5a81b23206baadc5a60a69e1。[配置页组件登记](plan-tree/01-03-02-capability-adoption.md#验收标准)原可用无效实现占位或覆盖版本。初测 26/31，参数化测试改用 it.for 保留数组原值。修复后 verify:cross-layer 登记 31、表格应用 10，组件包 34 文件 374 项，扫描、AI 运行器与工作台 3 文件 158 项通过。改前后根类型、组件包类型、定向 ESLint、verify:arch 和 verify:file-size 退出 0。限本地登记与消费，未变公开声明、实服和分母，未证正式分发或企业采用。
 
 **2026-12-18 第一千一百一十三批（01-03-02-02～03，1 批）。** main 改前 dc8be1d367fb62b175ffd4464b6300060f2bc3c7。[工作台组件登记](plan-tree/01-03-02-capability-adoption.md#验收标准)原先误拒宿主版本并误收全局版本，5 项反例先失败后通过，扩展后 8 项通过。Vue 上下文缺登记时不借全局，无上下文保留默认兼容。关联测试初跑 664/665，生成期间读取 manifest.json 报 ENOENT，生成完毕后同组 8 文件 665 项全过，未改断言。

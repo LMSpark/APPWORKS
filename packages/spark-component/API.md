@@ -233,13 +233,17 @@ type ComponentDefinition = {
 
 ### `ComponentRegistry`
 
+宿主先登记默认实现，再用 `registry.register('r-table', nextTable, {componentVersion: '2'}, {pinnedOnly: true})` 提供并存版本。只有原节点声明 `props.requiredComponentVersion: '2'` 才选中该实现。未锁版的调用继续使用默认实现，缺版时拒绝发布和渲染。表格直接投影的列组仍核默认登记。选版不授予数据权限。
+
+`getAll()` 列出默认实现。普通覆盖不保存历史。并存版本与同类型的其他版本不得重号。核过消费者后用 `unregister('r-table', '2')` 单独撤下并存版本，省略版本会移除该类型全部实现。重开时重新解析，已挂载的组件不会被自动替换。
+
 ```typescript
 type ComponentRegistry = {
-  register(type, component, meta?, options?: { silent?: boolean }): void
-  get(type): ComponentDefinition | undefined
+  register(type, component, meta?, options?: { silent?: boolean; pinnedOnly?: boolean }): void
+  get(type, version?: string): ComponentDefinition | undefined
   has(type): boolean
-  unregister(type): boolean
-  getAll(): Map<string, ComponentDefinition>
+  unregister(type, version?: string): boolean
+  getAll(): ReadonlyMap<string, ComponentDefinition>
 }
 ```
 

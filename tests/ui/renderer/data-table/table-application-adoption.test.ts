@@ -1,6 +1,6 @@
 import {afterEach, expect, it, vi} from 'vitest'
 import {config, flushPromises, mount} from '@vue/test-utils'
-import {defineComponent, h, type Component} from 'vue'
+import {defineComponent, h, shallowRef, type Component} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet, DataSpaceRuntimeApi} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -19,8 +19,10 @@ afterEach(() => {
 const work = {session: 'A', hideInternal: true, app: 'WORK', model: 'Ticket', list: 'queue', label: '工单', key: 'ticketId'}
 const bid = {session: 'A', hideInternal: false, app: 'BID', model: 'Task', list: 'tasks', label: '标包', key: 'packageRef'}
 
-/** 单传版本沿用标准表格，也可给当前宿主单独指定待装载实现。 */
-async function openPage(consumer: typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}, installed: string | {version: string; component: Component}, requiredComponentVersion: string) {
+type TableConsumer = typeof work & {actions?: RTableProps['actions']; toolbar?: RTableProps['toolbar']}
+
+/** 数据和调用归各自应用，组件登记可由同一 Vue 宿主提供。 */
+async function preparePage(consumer: TableConsumer, requiredComponentVersion: string) {
   const {app, model, list, label, key} = consumer
   const ds = DataSet.fromJson({scenarioId: 'SPACE', dataSetName: app, tables: {
     [model]: {tableName: model, modelBinding: {modelId: model, modelName: model},
@@ -54,12 +56,6 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
     detail.filterExpression = {field: key, operator: 'eq', value}
     await detail.refresh()
   }
-  const registry = Spark.createRegistry()
-  const entry = typeof installed === 'string' ? {component: RendererTable, version: installed} : installed
-  registry.register('r-table', entry.component, {componentVersion: entry.version})
-  // 字段由宿主内置登记提供，表格和工具栏使用本次显式选择。
-  registry.register('r-toolbar', RendererToolbar, {componentVersion: '1'})
-  registry.register('r-button', RendererButton, {componentVersion: 'N'})
   const host = defineComponent({setup() {
     useSparkComponent({type: 'consumer'}).sparkProvide(PAGE_RUNTIME, runtime)
     return () => h(SparkComponentRenderer, {config: {type: 'r-table', props: {
@@ -67,6 +63,17 @@ async function openPage(consumer: typeof work & {actions?: RTableProps['actions'
       showDataViewMeta: false, showPagination: false, highlightCurrentRow: true, onRowClick, actions: consumer.actions, toolbar: consumer.toolbar,
     }}})
   }})
+  return {host, view, detail, http, requests, dispose}
+}
+
+async function openPage(consumer: TableConsumer, installed: string | {version: string; component: Component}, requiredComponentVersion: string) {
+  const {host, view, detail, http, requests, dispose} = await preparePage(consumer, requiredComponentVersion)
+  const registry = Spark.createRegistry()
+  const entry = typeof installed === 'string' ? {component: RendererTable, version: installed} : installed
+  registry.register('r-table', entry.component, {componentVersion: entry.version})
+  // 字段由宿主内置登记提供，表格和工具栏使用本次显式选择。
+  registry.register('r-toolbar', RendererToolbar, {componentVersion: '1'})
+  registry.register('r-button', RendererButton, {componentVersion: 'N'})
   const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin({registry}), registerAllRenderers]}})
   const unmount = () => wrapper.unmount(); cleanup.push(unmount)
   await flushPromises()
@@ -264,4 +271,61 @@ it('boots separate SPARK hosts with their own selected implementation and compat
   }
   expect(document.querySelector('#consumer-WORK')?.textContent).toBe('WORK')
   expect(Spark.getRegistry().get('r-table')).toBe(globalTable)
+})
+
+it('runs two independently pinned applications in one Vue host and retires only the selected version', async () => {
+  enableTable()
+  const registry = Spark.createRegistry()
+  registry.register('r-table', RendererTable, {componentVersion: '1'})
+  const searchable = defineComponent({
+    inheritAttrs: false,
+    setup(_, {attrs}) {
+      return () => h(RendererTable, {...attrs, currentPageSearch: {fields: ['status']}})
+    },
+  })
+  registry.register({type: 'r-table', component: searchable, meta: {componentVersion: '2'}, options: {pinnedOnly: true}})
+  const first = await preparePage(work, '1')
+  const current = shallowRef(first.host)
+  const y = await preparePage(bid, '1')
+  const root = defineComponent({
+
+    setup: () => () => h('main', [
+      h('section', [h(current.value)]),
+      h('aside', [h(y.host)]),
+    ]),
+  })
+  const wrapper = mount(root, {global: {plugins: [ElementPlus, Spark.createPlugin({registry}), registerAllRenderers]}})
+  cleanup.push(() => wrapper.unmount())
+  await flushPromises()
+  const input = 'input[aria-label="搜索当前页"]'
+  expect(wrapper.get('section').text()).toContain('工单N')
+  expect(wrapper.get('section').find(input).exists()).toBe(false)
+  const bidTable = wrapper.get('aside table').element
+  const x = await preparePage(work, '2')
+  current.value = x.host
+  await flushPromises()
+  first.dispose()
+  expect(first.requests).toHaveLength(1)
+  expect(wrapper.get('aside').text()).toContain('标包N')
+  expect(wrapper.get('aside').find(input).exists()).toBe(false)
+  await wrapper.get('section').get(input).setValue('工单N')
+  await flushPromises()
+  expect(wrapper.get('section').findAll('tbody tr')).toHaveLength(1)
+  await wrapper.get('section').get('tbody tr').trigger('click')
+  await flushPromises()
+  expect(x.detail.rows.map(row => row['status'])).toEqual(['工单N'])
+  expect(y.detail.rows).toHaveLength(0)
+  registry.unregister('r-table', '2')
+  const reopened = await preparePage(work, '2')
+  current.value = reopened.host
+  await flushPromises()
+  expect(wrapper.get('aside table').element).toBe(bidTable)
+  expect(reopened.requests).toHaveLength(1)
+  expect(wrapper.get('section').text()).toContain('组件版本不匹配')
+  expect(wrapper.get('section').find('table').exists()).toBe(false)
+  await wrapper.get('aside').findAll('tbody tr')[1]!.trigger('click')
+  await flushPromises()
+  expect(y.detail.rows.map(row => row['status'])).toEqual(['标包N'])
+  expect(x.requests.map(request => request.headers?.['X-AppId'])).toEqual(['WORK', 'WORK'])
+  expect(y.requests.map(request => request.headers?.['X-AppId'])).toEqual(['BID', 'BID'])
 })

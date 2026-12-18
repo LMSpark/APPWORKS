@@ -634,7 +634,7 @@ it.each(['pageId', 'fileName', 'fileKey', 'versionId', 'wrongVersion', 'wrongKey
   } finally {scope.stop()}
 })
 
-it.each(['local','foreign','absent','withdrawn','modified','replaced'])('checks the original host registry for AI page rules %s',async mode=>{
+it.each(['local','foreign','absent','withdrawn','modified','replaced','pinned','retired'])('checks the original host registry for AI page rules %s',async mode=>{
   const {Spark}=await import('@spark-appworks/spark-component')
   const app=createApp({})
   const registry=Spark.createRegistry()
@@ -642,7 +642,9 @@ it.each(['local','foreign','absent','withdrawn','modified','replaced'])('checks 
   const builtin=Spark.getRegistry().get(type)!
   const globalVersion=builtin.meta?.['componentVersion']
   expect(typeof globalVersion).toBe('string')
-  registry.register(type,builtin.component,{componentVersion:'host-selected'})
+  const pinned=mode==='pinned'||mode==='retired'
+  if(pinned)registry.register(type,builtin.component,{componentVersion:globalVersion})
+  registry.register(type,builtin.component,{componentVersion:'host-selected'},{pinnedOnly:pinned})
   if(mode!=='absent')app.use(Spark.createPlugin({registry}))
   const entry=node('demo-node','Demo','cfg:demo','APP-A','工单页面')
   entry.source={implGate:'open',upstreamContractsSatisfied:true}
@@ -676,11 +678,12 @@ it.each(['local','foreign','absent','withdrawn','modified','replaced'])('checks 
     }else{
       const review=state.pageAiReview.value[0]!
       if(mode==='withdrawn'||mode==='replaced')registry.unregister(type)
+      if(mode==='retired')registry.unregister(type,'host-selected')
       if(mode==='replaced')registry.register(type,builtin.component,{componentVersion:globalVersion})
       if(mode==='modified')page.setFileText('rule.json',rule(globalVersion))
       if(mode==='modified')review.decide('modified',rule(globalVersion))
       else review.decide('accept')
-      if(mode==='local'){
+      if(mode==='local'||mode==='pinned'){
         expect(page.getFileText('rule.json')).toBe(text)
         expect(state.pageAiReview.value).toHaveLength(0)
       }else{

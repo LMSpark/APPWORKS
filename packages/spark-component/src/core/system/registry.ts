@@ -84,6 +84,8 @@ function normalizeRegistration(args: ComponentRegistrationArgs): ComponentRegist
  */
 export function createComponentRegistry(): ComponentRegistry {
   const components = new Map<string, ComponentDefinition>()
+  // 仅保留宿主显式提供的并存版本。普通替换和 HMR 不自动积累旧实现。
+  const pinned = new Map<string, Map<string, ComponentDefinition>>()
 
   return {
     /**
@@ -94,13 +96,32 @@ export function createComponentRegistry(): ComponentRegistry {
       const { type, component, meta, options } = normalizeRegistration(args)
       if (!type) throw new Error('Component type is required')
       assertResolvedComponent(type, component)
+      const version = meta?.['componentVersion']
+      const versions = pinned.get(type)
+      if (typeof version === 'string' && versions?.has(version)) {
+        throw new Error(`[Spark] ${type} 已登记并存版本 ${version}`)
+      }
+      if (options?.pinnedOnly) {
+        const current = components.get(type)
+        if (!current || typeof version !== 'string' || version.length === 0 || version.trim() !== version
+          || current.meta?.['componentVersion'] === version) {
+          throw new Error(`[Spark] ${type} 并存登记需要默认实现和独立有效版本`)
+        }
+        const entries = versions ?? new Map<string, ComponentDefinition>()
+        entries.set(version, createDefinition(type, component, {...meta}))
+        pinned.set(type, entries)
+        return
+      }
       if (components.has(type) && !options?.silent) logger.warn(`Overwriting component: ${type}`)
-      components.set(type, createDefinition(type, component, meta))
+      components.set(type, createDefinition(type, component, meta === undefined ? undefined : {...meta}))
       if (!options?.silent && shouldLogRegistryDetails()) logger.debug(`Registered: ${type}`)
     },
 
     /** 按 type 获取组件定义，不存在返回 undefined。 */
-    get(type: string): ComponentDefinition | undefined {
+    get(type: string, version?: string): ComponentDefinition | undefined {
+      if (version !== undefined && components.get(type)?.meta?.['componentVersion'] !== version) {
+        return pinned.get(type)?.get(version)
+      }
       return components.get(type)
     },
 
@@ -110,13 +131,20 @@ export function createComponentRegistry(): ComponentRegistry {
     },
 
     /** 移除组件，返回是否存在（存在才移除）。 */
-    unregister(type: string): boolean {
+    unregister(type: string, version?: string): boolean {
+      if (version !== undefined) {
+        const versions = pinned.get(type)
+        if (!versions?.delete(version)) return false
+        if (versions.size === 0) pinned.delete(type)
+        return true
+      }
+      pinned.delete(type)
       const existed = components.delete(type)
       if (existed && shouldLogRegistryDetails()) logger.debug(`Unregistered: ${type}`)
       return existed
     },
 
-    /** 返回所有已注册组件的只读 Map（直接暴露内部引用，零拷贝）。
+    /** 返回默认组件的只读 Map（直接暴露内部引用，零拷贝）。
      *  调用方不得修改（TypeScript ReadonlyMap 保证编译期安全）。 */
     getAll(): ReadonlyMap<string, ComponentDefinition> {
       return components

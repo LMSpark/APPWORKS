@@ -299,4 +299,34 @@ function registerStandardPublicationCases(openPublication: OpenPublication) {
         else expect([designVersions.size,scenarioVersions.size,designWorking.size]).toEqual([0,0,0])
       } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
     })
+
+  it.each(['installed', 'retired'])('checks the pinned version before switching the publication pointer when %s', async mode => {
+    configurePublicationSources('Dataset Plan')
+    const registry = Spark.createRegistry()
+    const type = 'r-table'
+    registry.register(type, {}, {componentVersion: '1'})
+    registry.register(type, {}, {componentVersion: '2'}, {pinnedOnly: true})
+    const rule = JSON.stringify([{type, props: {requiredComponentVersion: '2'}}])
+    const {page, state, save, wrapper} = await openPublication(rule, '', registry)
+    try {
+      if (mode === 'retired') beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'rule.json') registry.unregister(type, '2')
+      })
+      page.actions.value.saveDelivery()
+      const status = () => state.statusMessages.value.map(message => message.text).join(' ')
+      await vi.waitFor(() => expect(status()).toMatch(/交付保存失败|发布指针已一次切换并读回/))
+      expect(designVersions.size).toBeGreaterThan(0)
+      expect(registry.get(type)?.meta?.['componentVersion']).toBe('1')
+      if (mode === 'retired') {
+        expect(status()).toContain('组件版本不匹配')
+        expect(save).not.toHaveBeenCalled()
+      } else {
+        expect(status()).toContain('发布指针已一次切换并读回')
+        expect(save).toHaveBeenCalledOnce()
+      }
+    } finally {
+      beforePublicationVersionRead.mockReset()
+      wrapper.unmount()
+    }
+  })
 }

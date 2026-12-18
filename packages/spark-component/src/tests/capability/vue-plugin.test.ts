@@ -180,3 +180,42 @@ it.for([null, undefined, false, 0, []])('rejects invalid implementation %j befor
   expect(registry.get(type)?.component).toBe(original)
   expect(check).toThrow('版本不匹配')
 })
+
+it('keeps pinned implementations separate from defaults and rechecks removal at delivery', () => {
+  const registry = Spark.createRegistry()
+  const type = 'r-table'
+  const base = {name: 'Base'}
+  const next = {name: 'Next'}
+  const install = (componentVersion: string) =>
+    registry.register(type, next, {componentVersion}, {pinnedOnly: true})
+  registry.register(type, base, {componentVersion: '1'})
+  const check = captureComponentVersionCheck(['1', '2'].map(requiredComponentVersion =>
+    ({type, props: {requiredComponentVersion}})), registry, 'standard')
+  expect(check).toThrow(type)
+  install('2')
+  expect(registry.get(type)?.component).toBe(base)
+  expect(registry.get(type, '2')?.component).toBe(next)
+  expect(registry.get(type, '3')).toBeUndefined()
+  expect(check).not.toThrow()
+  for (const invalid of ['1', '2', '', ' 2']) expect(() => install(invalid)).toThrow(type)
+  expect(() => registry.register(type, base, {componentVersion: '2'})).toThrow(type)
+  expect(registry.unregister(type, '3')).toBe(false)
+  expect(check).not.toThrow()
+  expect(registry.unregister(type, '2')).toBe(true)
+  expect(check).toThrow(type)
+  expect(registry.get(type)?.component).toBe(base)
+  install('2')
+  expect(check).not.toThrow()
+  registry.unregister(type)
+  expect(registry.get(type, '2')).toBeUndefined()
+})
+
+it('does not substitute an alternate component for a column group projected directly by the table', () => {
+  const registry = Spark.createRegistry()
+  const type = 'r-column-group'
+  expect(() => registry.register(type, {}, {componentVersion: '2'}, {pinnedOnly: true})).toThrow(type)
+  registry.register(type, {}, {componentVersion: '1'})
+  registry.register(type, {}, {componentVersion: '2'}, {pinnedOnly: true})
+  const check = captureComponentVersionCheck([{type, props: {requiredComponentVersion: '2'}}], registry, 'standard')
+  expect(check).toThrow('版本不匹配')
+})

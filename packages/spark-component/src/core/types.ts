@@ -80,13 +80,13 @@ optionValueField?: string
 export type ComponentRegistry = {
   /** 注册一个或多个组件定义到注册表。 */
   register(...args: ComponentRegistrationArgs): void
-  /** 按 type 获取组件定义。 */
-  get(type: string): ComponentDefinition | undefined
+  /** 省略版本读取默认实现，指定版本只返回精确匹配的登记。 */
+  get(type: string, version?: string): ComponentDefinition | undefined
   /** 检查注册表是否包含指定 type。 */
   has(type: string): boolean
-  /** 从注册表移除指定 type，返回是否成功。 */
-  unregister(type: string): boolean
-  /** 获取全部已注册组件定义的只读映射。 */
+  /** 指定版本只撤下并存实现，省略版本则移除该类型的全部登记。 */
+  unregister(type: string, version?: string): boolean
+  /** 取得默认组件映射，并存版本按类型和版本精确读取。 */
   getAll(): ReadonlyMap<string, ComponentDefinition>
 }
 
@@ -98,8 +98,8 @@ export type ComponentRegistrationInput = Readonly<{
   component: unknown
   /** 扩展元数据（如 childrenMode）。 */
   meta?: Record<string, unknown> | undefined
-  /** 注册选项（如 silent 静默模式）。 */
-  options?: { silent?: boolean } | undefined
+  /** silent 控制覆盖日志。pinnedOnly 为已有默认组件追加仅显式锁版可选的独立实现。 */
+  options?: { silent?: boolean; pinnedOnly?: boolean } | undefined
 }>
 
 /** Component Registration Args 的语义模型。 */
@@ -109,7 +109,7 @@ export type ComponentRegistrationArgs =
     type: string,
     component: unknown,
     meta?: Record<string, unknown>,
-    options?: { silent?: boolean },
+    options?: ComponentRegistrationInput['options'],
   ]
 
 

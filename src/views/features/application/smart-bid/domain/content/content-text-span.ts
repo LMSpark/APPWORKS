@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-text-span
  * 职责：从固定版对象核V2原文片段坐标和原始UTF-8摘要，不重新搜索同文。
  * 边界：不改文字/绑定，不核权限或最终句意；仅供正式预演继续组合差异。
+ * AI用途：按原项目、修订和路径校验片段边界与摘要，避免同文错配。
  */
 import {canonicalContentNode} from '../content-node-hash'
 import {validateContentPlaceholders} from '../content-placeholders'

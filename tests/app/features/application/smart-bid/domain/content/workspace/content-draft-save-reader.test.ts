@@ -25,7 +25,14 @@ it('reads only the original authorized save result and keeps a missing result un
  const host={runtime:{resolveView:(key:string)=>key===receiptDataViewKey?view:undefined},scenarioId:'S',projectId:'P',
   draftId:'D',actorUserId:'U',receiptDataViewKey,assertCurrent:()=>{}}
  try{
+  const pending=readRegisteredOriginalContentDraftSave(host,input)
+  input.requestKey='NEXT'
+  await expect.soft(pending).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+  input.requestKey='Q'
   const saved=await readRegisteredOriginalContentDraftSave(host,input)
+  input.expectedDraftVersion='V3'
+  expect.soft(saved.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+  input.expectedDraftVersion='V1'
   expect(saved).toMatchObject({state:'SAVED',draftVersion:'V2',receiptRef:'RC'})
   expect(view.queryContext).toMatchObject({projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',requestDigest:input.requestDigest})
   host.actorUserId='OTHER'

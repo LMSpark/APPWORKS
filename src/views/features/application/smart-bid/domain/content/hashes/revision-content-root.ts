@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/revision-content-root
  * 职责：组合固定修订清单与同版基线成员的根摘要。
  * 边界：依赖快照和基线的原读取证明；不查最新事实，不确认本次用途。
+ * AI用途：根据原修订和同版基线计算内容根，禁止混入当前最新版本。
  */
 import {canonicalRevisionSnapshot,canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {readBaselineFactMembers} from '../references/baseline/baseline-fact-members'

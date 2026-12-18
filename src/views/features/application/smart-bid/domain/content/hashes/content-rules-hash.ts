@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/content-rules-hash
  * 职责：将已核适用的章节角色、可交付性和分册限制固定为审核依赖。
  * 边界：模板和分册限制的实际选取由原来源负责，版式另在呈现层处理。
+ * AI用途：核对影响审核的章节角色和分册规则，区分内容约束与显示版式。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

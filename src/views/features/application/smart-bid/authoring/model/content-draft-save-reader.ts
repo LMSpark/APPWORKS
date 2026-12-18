@@ -21,9 +21,11 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
 }>,input:Omit<Request,'projectId'|'draftId'|'authorId'>){
  const {runtime,scenarioId,projectId,draftId,actorUserId,receiptDataViewKey:key}=host
  const error='CONTENT_DRAFT_SAVE_RECEIPT_SCOPE'
+ const {requestKey,requestDigest,contentDigest,expectedDraftVersion}=input
  const assertHost=()=>{
   host.assertCurrent()
-  if(host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||host.draftId!==draftId||
+  if(input.requestKey!==requestKey||input.requestDigest!==requestDigest||input.contentDigest!==contentDigest||
+   input.expectedDraftVersion!==expectedDraftVersion||host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||host.draftId!==draftId||
    host.actorUserId!==actorUserId||host.receiptDataViewKey!==key)throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
  }
  assertHost()
@@ -33,10 +35,10 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
   view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
   matchesOriginalRegistrationScope(view,keys.map(field=>[field,field]))
- return readOriginalContentDraftSave({...input,projectId,draftId,authorId:actorUserId},{
+ return readOriginalContentDraftSave({requestKey,requestDigest,contentDigest,expectedDraftVersion,projectId,draftId,authorId:actorUserId},{
   assertCurrent:assertHost,
   async lookup(request){
-   const {authorId,requestKey,requestDigest}=request,context={projectId,draftId,authorId,requestKey,requestDigest}
+   const context={projectId,draftId,authorId:request.authorId,requestKey,requestDigest}
    const view=runtime.resolveView(key)
    if(!view||!valid(view)||view.hasEditingChanges())throw Error('CONTENT_DRAFT_SAVE_RECEIPT_VIEW_REQUIRED')
    assertRegistrationViewRefreshable(view,'CONTENT_DRAFT_SAVE_RECEIPT_STALE')
@@ -47,7 +49,7 @@ export function readRegisteredOriginalContentDraftSave(host:ContentRevisionReadH
      keys.some(field=>view.queryContext[field]!==context[field]))throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
    }
    const refreshed=await view.requestRefresh({defer:false})
-   if(refreshed.refreshStatus!=='read')throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
+   if(!refreshed.success||refreshed.refreshStatus!=='read')throw Error('CONTENT_DRAFT_SAVE_RECEIPT_STALE')
    assertScope()
    if(!view.isCompleteResult()||view.rows.length>1)
     throw Error('CONTENT_DRAFT_SAVE_RECEIPT_INCOMPLETE')

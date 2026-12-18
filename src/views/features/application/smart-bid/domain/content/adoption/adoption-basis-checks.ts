@@ -2,11 +2,13 @@
  * @module app:views/features/application/smart-bid/domain/content/adoption/adoption-basis-checks
  * 职责：比较动作38预演固定的依据和原责任域的观察结果。
  * 边界：仅诊断待重核的依据；正式提交同次检查、授权时限和原子写入由权威执行端完成。
+ * AI用途：按原责任域和范围定位缺失、新增以及版本或凭据变化的依据。
  */
 import {canonicalSnapshotValue} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'
 
 type BasisEntry=Readonly<{owner:string;scopeRef:unknown;scopeVersion:string;records:readonly string[]}>
+/** 按责任方和检查范围记录缺项、新增、版本或依据变化。 */
 type BasisIssue=Readonly<{
  owner:string;scopeRef:unknown;expectedVersion:string|null;actualVersion:string|null
  code:'SCOPE_CHECK_MISSING'|'SCOPE_CHECK_ADDED'|'SCOPE_VERSION_CHANGED'|'SCOPE_EVIDENCE_CHANGED'

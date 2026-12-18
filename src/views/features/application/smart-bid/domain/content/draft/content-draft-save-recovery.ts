@@ -1,14 +1,19 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/draft/content-draft-save-recovery
  * 职责：按原请求、作者和内容摘要核验权威草稿保存回执。
+ * 边界：原保存回执只证明该次结果，当前草稿的版本与内容另行查询比较。
+ * AI用途：原保存结果与当前草稿分开读取，区分版本差异与同版内容差异。
  */
 import type {prepareContentDraftSaveRequest} from './content-draft-save-request'
 import {snapshotReferenceIdentity as identity} from '../references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 
+/** 保存准备后固定的原请求载荷、预期草稿版本和内容摘要。 */
 type Prepared=Awaited<ReturnType<typeof prepareContentDraftSaveRequest>>
+/** 原作者按项目、草稿、请求键、版本及两项摘要回查保存结果。 */
 type Request=Pick<Prepared,'projectId'|'draftId'|'requestKey'|'requestDigest'|'expectedDraftVersion'|'contentDigest'>&
  Readonly<{authorId:string}>
+/** 区分已保存版本与回执、未保存终结凭据和结果未知。 */
 type Receipt=Request&Readonly<{assertCurrent:()=>void}>&(
  Readonly<{state:'SAVED';draftVersion:string;receiptRef:string}>|
  Readonly<{state:'NOT_SAVED';terminalRef:string}>|
@@ -40,11 +45,22 @@ export async function readOriginalContentDraftSave(input:Request,source:Readonly
   ![requestDigest,contentDigest].every(value=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value)))throw Error(error)
  const request=Object.freeze({projectId,draftId,authorId,requestKey,requestDigest,expectedDraftVersion,contentDigest})
  const receipt=await source.lookup(request)
- const assertCurrent=()=>{source.assertCurrent();receipt?.assertCurrent()}
+ const fields=['projectId','draftId','authorId','requestKey','requestDigest','expectedDraftVersion','contentDigest'] as const
+ const state=receipt?.state
+ const savedVersion=receipt?.state==='SAVED'?receipt.draftVersion:undefined
+ const savedRef=receipt?.state==='SAVED'?receipt.receiptRef:undefined
+ const terminalRef=receipt?.state==='NOT_SAVED'?receipt.terminalRef:undefined
+ const assertCurrent=()=>{
+  source.assertCurrent();receipt?.assertCurrent()
+  if(fields.some(field=>input[field]!==request[field])||receipt?.state!==state)throw Error(error)
+  if(!receipt)return
+  if(fields.some(field=>receipt[field]!==request[field]))throw Error(error)
+  if(receipt.state==='SAVED'&&(receipt.draftVersion!==savedVersion||receipt.receiptRef!==savedRef))throw Error(error)
+  if(receipt.state==='NOT_SAVED'&&receipt.terminalRef!==terminalRef)throw Error(error)
+ }
  assertCurrent()
  if(!receipt)return Object.freeze({state:'UNKNOWN' as const,assertCurrent})
- const fields=['projectId','draftId','authorId','requestKey','requestDigest','expectedDraftVersion','contentDigest'] as const
- if(!['SAVED','NOT_SAVED','UNKNOWN'].includes(receipt.state)||fields.some(field=>receipt[field]!==request[field]))throw Error(error)
+ if(!['SAVED','NOT_SAVED','UNKNOWN'].includes(receipt.state))throw Error(error)
  if(receipt.state==='UNKNOWN')return Object.freeze({state:receipt.state,assertCurrent})
  if(receipt.state==='NOT_SAVED'){
   if(!identity(receipt.terminalRef))throw Error(error)

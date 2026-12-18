@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/content-effective-hash
  * 职责：组合树、显示引用和全部适用业务依赖的有效内容摘要。
  * 边界：输入须来自同一审核范围的已核固定记录；相同摘要仍须重新核使用许可。
+ * AI用途：比较审核对象前合并内容树与引用依赖，识别显示或业务依据变化。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

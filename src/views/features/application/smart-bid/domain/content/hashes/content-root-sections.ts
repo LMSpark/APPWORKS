@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/content-root-sections
  * 职责：从固定快照生成要求挂接和响应集的根摘要输入。
  * 边界：核引用形状与归属；原权限、响应载荷业务条件及快照来源另核。
+ * AI用途：从同一快照提取要求挂接和响应分组，保留版本归属。
  */
 import {canonicalRevisionSnapshot,canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from '../references/snapshot-reference-values'

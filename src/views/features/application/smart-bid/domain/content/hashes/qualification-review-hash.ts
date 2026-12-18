@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/qualification-review-hash
  * 职责：固定审核范围选中的完整资格核验记录。
  * 边界：标段、落点与本次使用由正式范围核定；摘要不判定资格通过。
+ * AI用途：把选定的资格记录纳入审核摘要，资格决定另取正式结论。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from '../references/snapshot-reference-values'

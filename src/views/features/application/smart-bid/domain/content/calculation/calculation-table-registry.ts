@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/calculation/calculation-table-registry
  * 职责：固定内置计算表生成器的键、版本和实现。
  * 边界：输入由正式来源提供；不执行远端脚本或自动替换不匹配的版本。
+ * AI用途：按正式键和版本查找内置生成器，缺少匹配时停止展开。
  */
 import {ATTACHMENT_INDEX_GENERATOR,generateAttachmentIndex} from './attachment-index-generator'
 import {expandCalculationTable} from './calculation-table-expansion'

@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/content-root-hash
  * 职责：组合正式方案 §2.2 的已核节点及业务分组摘要。
  * 边界：不从缺失分组推定空摘要，不证明分组原记录或改写历史根摘要。
+ * AI用途：对照原节点及必需业务分组构造根摘要，缺项时停止核验。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

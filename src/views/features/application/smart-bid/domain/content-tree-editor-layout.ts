@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-tree-editor-layout
  * 职责：以标准表单和JSON字段配置表达人工内容树及选中正文。
  * 边界：只读取原视图决定呈现；不查询、不持有草稿、不保存，选择由宿主管理。
+ * AI用途：使用当前选择和字段状态生成表单，避免复制整份正文作为页面状态。
  */
 import {parseDataViewKey, resolveDataViewKey, type DataView} from '@spark-appworks/spark-data'
 import type {RFormProps} from '@spark-appworks/spark-component'

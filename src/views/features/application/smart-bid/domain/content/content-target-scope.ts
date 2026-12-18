@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-target-scope
  * 职责：解析V2内容目标，在固定基准树及独立作答清单上核归属与范围不重叠。
  * 边界：不查询、不授予权限；新增/移动差异、当前头及正式采用仍另行实核。
+ * AI用途：按固定基准解析内容选择，报告归属错误和范围交叠。
  */
 import {validateContentTreeStructure} from '../content-tree-structure'
 import type {ContentStructureNode} from '../content-tree-structure'

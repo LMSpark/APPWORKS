@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/hashes/effective-fact-dependencies
  * 职责：固定审核范围内实际使用的事实版本、依据引用及显示摘要。
  * 边界：输入须由原事实读取链提供；不认为原采纳等同现在可用。
+ * AI用途：追踪审核使用的各版事实、依据和显示摘要，换版后重新核查。
  */
 import {readBaselineFactMembers} from '../references/baseline/baseline-fact-members'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

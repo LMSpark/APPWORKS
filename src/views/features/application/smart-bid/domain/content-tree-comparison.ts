@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-tree-comparison
  * 职责：对完整B/O/T内容树执行结构、身份、节点生命周期及同级顺序比较。
  * 边界：输出确定JSON诊断，不合并/保存，不核独立响应、外部引用、模板或采用授权。
+ * AI用途：比较基准、当前头和候选时，定位新增、删除、移动与顺序冲突。
  */
 import {canonicalContentNode} from './content-node-hash'
 import {validateContentTreeStructure} from './content-tree-structure'

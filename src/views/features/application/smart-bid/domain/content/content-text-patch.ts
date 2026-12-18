@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-text-patch
  * 职责：组合固定候选和预演头的文字片段，检查不重叠后同时生成文字预览。
  * 边界：不改正式节点/响应或绑定；预览坐标不是已采用修订的来源坐标。
+ * AI用途：按原片段坐标组合增删替换，拒绝重叠修改。
  */
 import {contentTextRangeConflict,readContentTextOwner,verifyContentTextSpan} from './content-text-span'
 import type {ContentTextOwner,ContentTextSpan,VerifiedContentTextSpan} from './content-text-span'

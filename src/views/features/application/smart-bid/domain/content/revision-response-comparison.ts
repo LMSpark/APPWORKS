@@ -2,12 +2,14 @@
  * @module app:views/features/application/smart-bid/domain/content/revision-response-comparison
  * 职责：按三版清单的作答分工比较固定响应内容。
  * 边界：只计算差异；调用方仍须证明清单摘要、完整分工、当前依据和采用权限。
+ * AI用途：按作答分工对比三版响应身份与载荷，保留待复核的原依据。
  */
 import type {ContentVersionDelta} from '../content-node-comparison'
 import {canonicalRevisionSnapshot} from './revision-snapshot-hash'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './references/snapshot-reference-values'
 
 type ResponseVersion=Readonly<{id:string;payload:string}>
+/** 按分工保留基准、当前及候选响应身份和差异，使用前须重核依据。 */
 export type RevisionResponseComparison=Readonly<{
  assignmentId:string;basisResponseId:string|null;currentResponseId:string|null;candidateResponseId:string|null
  delta:ContentVersionDelta;requiresCurrentBasisChecks:true

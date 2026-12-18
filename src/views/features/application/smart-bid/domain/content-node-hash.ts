@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-node-hash
  * 职责：按投标规格§1.1及工序合同生成节点规范载荷及SHA-256，不改变传入节点。
  * 边界：不计算子树/有效摘要，不保存、授权或采用修订；data数字必须由业务以字符串表达。
+ * AI用途：计算单节点摘要前按规范封装数据，区分单节点、子树与有效内容。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 

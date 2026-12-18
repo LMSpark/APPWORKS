@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-tree-structure
  * 职责：核对投标规格§1的逻辑内容树结构；不保存草稿、不采用修订。
  * 边界：只校验身份、结构和顺序；正文引用、哈希及权限由各自合同继续核验。
+ * AI用途：编辑后先核树的身份、父子关系和同级顺序，再核内容依赖。
  */
 
 /** 固定修订中一个节点的结构投影；项目根不另造节点。 */

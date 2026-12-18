@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/calculation/calculation-inputs-hash
  * 职责：固定计算表生成器和已核业务输入，形成单表及审核范围摘要。
  * 边界：原表、填写说明、响应核定和版本归属由输入来源核验；不展开、回填或固化生成结果。
+ * AI用途：固定生成器版本和表格输入，识别审核范围内需重新计算的表。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

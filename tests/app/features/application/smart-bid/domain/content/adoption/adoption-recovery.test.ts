@@ -21,3 +21,11 @@ it('requires a terminal no-effect record to prove the original execution was fen
  expect(inspectAdoptionRecovery(request,observation,evidence).effect).toBe('NOT_COMMITTED')
  expect(()=>inspectAdoptionRecovery(request,{...observation,requestKey:'other'},evidence)).toThrow('ADOPTION_RECOVERY_REQUEST_MISMATCH')
 })
+
+it('keeps matching but unsupported observation and evidence states unknown',()=>{
+ const observation={...committed}
+ const evidence={...request,kind:'COMMITTED' as const,resultEvidenceRef:'E',adoptionRef:'A',mergeRevisionId:'R'}
+ Reflect.set(observation,'effect','OTHER')
+ Reflect.set(evidence,'kind','OTHER')
+ expect(inspectAdoptionRecovery(request,observation,evidence)).toEqual({effect:'UNKNOWN',missing:['RESULT_EVIDENCE']})
+})

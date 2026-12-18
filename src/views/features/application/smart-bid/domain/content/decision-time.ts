@@ -1,4 +1,9 @@
-/** @module app:views/features/application/smart-bid/domain/content/decision-time */
+/**
+ * @module app:views/features/application/smart-bid/domain/content/decision-time
+ * 职责：按来源日历与时区解析业务决定时刻。
+ * 边界：只解析有明确时区的业务时刻，是否生效由原决定合同判断。
+ * AI用途：先验证来源日历和时区，再按绝对时刻比较决定先后及期限。
+ */
 /** 先按来源时区的日历日期核实年月日，再比较绝对时刻，避免无效日期自动延至次月。 */
 export function readDecisionTime(value:string):number|undefined {
  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/u.test(value))return undefined

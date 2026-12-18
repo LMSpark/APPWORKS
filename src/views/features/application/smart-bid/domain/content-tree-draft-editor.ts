@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-tree-draft-editor
  * 职责：编排人工内容树的草稿编辑，变更只写绑定WorkingDraft视图的draft字段。
  * 边界：不持有页面草稿、不保存或采用修订；取消和持久化继续由原DataView/DataSet承担。
+ * AI用途：在指定草稿行组织章节和段落编辑，保存时交回原视图。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -9,7 +10,9 @@ import {decodeContentDraftPayload,encodeContentDraftPayload,validateContentDraft
 import {readContentNodeLinks,type ContentTableData} from './content/content-node-links'
 
 type Node = {nodeId: string; parentId: string; index: number; type: string; class: string[]; value: string; data: Record<string, unknown>}
+/** 新增章节时分别指定章节和标题节点的身份及标题文字。 */
 type ChapterInput = Readonly<{chapterId: string; headingId: string; title: string}>
+/** 新增段落时给出节点身份、正文和可选占位数据。 */
 type ParagraphInput = Readonly<{paragraphId: string; value: string; data?: Readonly<Record<string, unknown>>}>
 /** 普通表只有语义表头和原生单元格，不携带列宽、边框或文件格式。 */
 export type ContentTableInput=ContentTableData&Readonly<{nodeId:string}>
@@ -32,6 +35,7 @@ function paragraph(parentId: string, input: ParagraphInput): Node {
 
 /** 对指定项目和草稿行执行语义动作；每次操作重新读取原视图编辑覆盖和当前字段权限。 */
 export class ContentTreeDraftEditor {
+  /** 绑定当前草稿视图、正式行键与项目，后续编辑只作用于该行。 */
   constructor(private readonly view: DataView, private readonly draftId: string | number, private readonly projectId: string) {}
 
   private edit(change: (nodes: Node[]) => void): void {

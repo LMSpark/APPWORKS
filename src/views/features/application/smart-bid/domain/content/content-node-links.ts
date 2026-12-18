@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-node-links
  * 职责：按节点及表格格子的正式引用合同读取page/xref节点链接。
  * 边界：不解引用、不查询或保存；不覆盖独立响应、挂接、模板和来源引用。
+ * AI用途：提取正文和单元格中的节点引用，保留每个落点供后续投影。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {canonicalContentNode} from '../content-node-hash'
@@ -24,6 +25,7 @@ export type ContentTableData=Readonly<{
 }>
 /** 位置按原文 UTF-16 左闭右开区间，表格位置由 path 中的行列标识。 */
 export type ContentNodeLinkOccurrence=ContentNodeLink&Readonly<{occurrence:number;start:number;end:number;show?:'title'|'number'}>
+/** 以节点、路径、名称和出现次序区分同一事实的多个使用位置。 */
 export type ContentFactOccurrence=Readonly<{nodeId:string;factId:string;occurrence:number;name:string;path:readonly string[]}>
 type NodeReferences={links:ContentNodeLink[];factIds:Set<string>;resourceVersionIds:Set<string>;
  linkOccurrences:ContentNodeLinkOccurrence[];factOccurrences:ContentFactOccurrence[];supplementalDisplayPositions:number[];occurrenceCount:number}

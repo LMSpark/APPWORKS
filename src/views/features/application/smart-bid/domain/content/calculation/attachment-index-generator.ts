@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/calculation/attachment-index-generator
  * 职责：把固定递交范围内的附件资源版本及原正文落点投影为目录。
  * 边界：按来源交付顺序展开；附件准用、实件内容和目标页码由原责任方核验。
+ * AI用途：生成附件目录时沿原递交顺序保留每个资源版本与正文位置。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'
 

@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-reference
  * 职责：按投标业务规格§1.2检查引用值形状，不解析事实或受控原对象。
  * 边界：通过不表示版本、权限或业务值有效；敏感ownerRef只核存在，具体身份交原对象合同。
+ * AI用途：按引用种类校验字段形状，将原对象的身份与可用性留给所属业务核实。
  */
 
 import {isRecord} from '@spark-appworks/spark-utils'

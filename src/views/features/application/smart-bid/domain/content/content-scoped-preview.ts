@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-scoped-preview
  * 职责：组合完整三版比较与V2目标解析，核候选相对基准的实际差异是否越界。
  * 边界：纯JSON诊断，不合并/保存；响应仅核宿主提供的身份投影，载荷和当前授权仍另核。
+ * AI用途：核对候选差异是否超出已选节点、文本及响应范围。
  */
 import {canonicalContentNode} from '../content-node-hash'
 import {compareContentTreeSnapshots} from '../content-tree-comparison'

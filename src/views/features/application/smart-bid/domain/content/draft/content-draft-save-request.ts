@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/draft/content-draft-save-request
  * 职责：固定一次个人草稿保存的原版本、基准修订和拟写内容摘要。
+ * 边界：只封装保存输入，不写入、不推进版本或采用修订。
+ * AI用途：按原草稿版本和基准修订封装保存输入，分别核对请求摘要与正文摘要。
  */
 import {validateContentDraftPayload} from '../../content-draft-save-rule'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'

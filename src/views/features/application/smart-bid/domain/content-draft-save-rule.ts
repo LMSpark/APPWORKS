@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content-draft-save-rule
  * 职责：向宿主提供WorkingDraft内容结构与规范载荷的原生领域保存规则。
  * 边界：宿主在本次模型实例注册；不查询、不保存、不做服务端版本/请求键/采用授权检查。
+ * AI用途：编制页校验草稿节点和响应变更时，在原模型注册规则并核对规范内容。
  */
 import type {DataTableQuerySaveRule} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'

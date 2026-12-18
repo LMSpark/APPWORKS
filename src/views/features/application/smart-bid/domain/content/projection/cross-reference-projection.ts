@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/projection/cross-reference-projection
  * 职责：将固定呈现目标的标题或编号关联到每处 xref。
  * 边界：编号和标题解析由本次呈现提供；不改原节点或提前填页码。
+ * AI用途：按本次呈现目标解析每处交叉引用的编号或标题。
  */
 import {readContentNodeLinkOccurrences} from '../content-node-links'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'

@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/content-text-snapshot-preview
  * 职责：把已定位文字差异临时物化到当前快照，复核完整内容树与未改绑定。
  * 边界：仅纯预演；响应只核文字投影，不创建新响应版或写入DataView。
+ * AI用途：将文字变化投影到临时快照，检查内容树及未修改绑定是否仍有效。
  */
 import {canonicalContentNode} from '../content-node-hash'
 import {isRecord} from '@spark-appworks/spark-utils'

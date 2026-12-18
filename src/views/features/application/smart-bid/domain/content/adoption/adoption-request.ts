@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/adoption/adoption-request
  * 职责：捕获采用准备的原请求身份和确定 JSON 内容。
  * 边界：本地准备，原请求持久记录、范围复核及正式提交仍待权威服务。
+ * AI用途：按整节点、独立响应或文字片段固定选择，检查重复和重叠后生成请求。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../revision-snapshot-hash'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

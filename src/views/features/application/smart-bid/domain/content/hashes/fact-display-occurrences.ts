@@ -1,10 +1,13 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/hashes/fact-display-occurrences
  * 职责：将同版事实显示摘要关联到原正文及表格中的每一次使用。
+ * 边界：保留每次出现的位置，事实读取和使用许可沿原业务来源核验。
+ * AI用途：逐处关联正文和表格使用的事实版本与显示摘要，保留重复出现的位置。
  */
 import {readContentFactOccurrences} from '../content-node-links'
 import type {IndependentResponseFactOccurrence} from '../references/revision-response-text'
 
+/** 逐项提供已核事实与对应的显示摘要。 */
 type DisplayFacts=ReadonlyArray<Readonly<{factId:string;displayHash:string}>>
 function displayLookup(facts:DisplayFacts){
  const byId=new Map(facts.map(fact=>[fact.factId,fact.displayHash]))
@@ -16,7 +19,9 @@ function displayLookup(facts:DisplayFacts){
  }
 }
 
+/** 按节点、出现次序和占位名称定位一处事实显示。 */
 type Position=Readonly<{nodeId:string;occurrence:number;name:string}>
+/** 固定事实身份和版本号，供显示摘要对照原版。 */
 type FixedFact=Readonly<{factId:string;version:number}>
 
 /** 用原基线版本逐处核对模板指定的共用事实，显示摘要仍只用于显示比较。 */

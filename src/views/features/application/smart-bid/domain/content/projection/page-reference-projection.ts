@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/projection/page-reference-projection
  * 职责：将一次出件的分页结果绑定到原正文和展开表格中的每处页码引用。
  * 边界：只返回呈现替换位置和值，不改变原节点、引用或中间表示。
+ * AI用途：依本次出件的分页结果填写每个页码引用，重新排版后重新计算。
  */
 import {readContentNodeLinkOccurrences} from '../content-node-links'
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '../references/snapshot-reference-values'

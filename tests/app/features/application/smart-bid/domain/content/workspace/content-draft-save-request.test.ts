@@ -54,3 +54,25 @@ it('seals the original content and distinguishes saves against different draft v
  await expect(recover(async request=>({...request,state:'SAVED',draftVersion:'V3',receiptRef:'LATER',
   requestKey:'OTHER',assertCurrent}))).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
 })
+
+it.each(['SAVED','NOT_SAVED','UNKNOWN','ABSENT'] as const)('keeps %s bound to the original save request and receipt',async state=>{
+ const input={projectId:'P',draftId:'D',authorId:'U',requestKey:'Q',expectedDraftVersion:'V1',
+  requestDigest:'a'.repeat(64),contentDigest:'b'.repeat(64)}
+ const receipt={...input,state:state==='ABSENT'?'UNKNOWN' as const:state,draftVersion:'V2',
+  receiptRef:'R',terminalRef:'END',assertCurrent(){}}
+ const read=()=>readOriginalContentDraftSave(input,{assertCurrent(){},lookup:async()=>state==='ABSENT'?undefined:receipt})
+ const pending=read()
+ input.authorId='OTHER'
+ await expect.soft(pending).rejects.toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+ input.authorId='U'
+ const proof=await read()
+ expect(proof.state).toBe(state==='ABSENT'?'UNKNOWN':state)
+ input.contentDigest='c'.repeat(64)
+ expect.soft(proof.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+ input.contentDigest=receipt.contentDigest
+ if(state==='ABSENT')return
+ if(state==='SAVED')receipt.draftVersion='V3'
+ if(state==='NOT_SAVED')receipt.terminalRef='OTHER'
+ if(state==='UNKNOWN')receipt.requestKey='NEXT'
+ expect(proof.assertCurrent).toThrow('CONTENT_DRAFT_SAVE_RECEIPT_SCOPE')
+})

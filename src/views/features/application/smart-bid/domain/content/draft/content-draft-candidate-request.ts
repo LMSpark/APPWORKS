@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/domain/content/draft/content-draft-candidate-request
+/**
+ * @module app:views/features/application/smart-bid/domain/content/draft/content-draft-candidate-request
  * 职责：将已保存草稿和已核编制范围形成确定的候选生成请求。
+ * 边界：只准备候选请求，独立响应合并和实际登记另取正式证据。
+ * AI用途：由已保存版本生成候选时核对草稿、编制基准、事实及响应引用。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {validateContentDraftPayload} from '../../content-draft-save-rule'
@@ -11,10 +14,12 @@ import {snapshotReferenceIdentity as identity,snapshotReferenceRecord} from '../
 import {readContentNodeFactIds} from '../content-node-links'
 import {readBaselineFactMembers,type BaselineFactMember} from '../references/baseline/baseline-fact-members'
 
+/** 固定当前作者已保存的草稿版本、基准修订和规范内容。 */
 type Draft=Readonly<{
  projectId:string;draftId:string;actorUserId:string;draftVersion:string;baseRevisionId:string|null
  draftJson:string;contentDigest:string;assertCurrent:()=>void
 }>
+/** 限定候选生成的基准树、阶段、基线事实及适用的首批锁定依据。 */
 type Basis=Readonly<Omit<Parameters<typeof resolveContentTargetScope>[0],'scope'>&{
  revisionId:string|null;baselineId:string;stageRef:unknown;inputSnapshotHash?:string;batchId?:string;lockHash?:string
  nodePayloads:readonly unknown[];factVersions:readonly BaselineFactMember[];assertCurrent:()=>void

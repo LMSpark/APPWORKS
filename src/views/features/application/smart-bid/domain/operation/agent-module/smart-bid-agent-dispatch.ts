@@ -18,6 +18,7 @@ const registrationId='SmartBidOperationModule'
 // 同一 PageRuntime 内的派发资格。回执与未决请求仍由原 DataView 管理。
 const runtimeRequests=new WeakMap<PageRuntime,Set<string>>()
 
+/** 同一请求的参数摘要、派发状态与可用动作回执。 */
 export type SmartBidAgentDispatchResult=Readonly<{
  operationId:string
  requestKey:string
@@ -34,6 +35,7 @@ export type SmartBidAgentDispatchResult=Readonly<{
  }>
 }>
 
+/** 当前实例的模型运行时、根模块、命令派发与有效性检查入口。 */
 export type SmartBidAgentDispatcher=Readonly<{
  classModel:ClassModelRuntime
  rootKind:string

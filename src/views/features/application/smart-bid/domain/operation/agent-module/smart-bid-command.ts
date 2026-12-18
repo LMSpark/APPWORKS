@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/operation/agent-module/smart-bid-command
  * 职责：统一 SmartBid 动作命令的 scope、JSON inputs 与稳定身份封装。
  * 边界：不解析 owner、不执行 claim/dispatch、不决定 receipt；只构造同一命令合同。
+ * AI用途：核对提交范围及回执回显的命令字段。
  */
 import {coerceStrictJsonValue} from '@spark-appworks/spark-json-document'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -9,6 +10,7 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {canonicalSnapshotValue} from '../../content/revision-snapshot-hash'
 import type {SmartBidOperationCommand} from './smart-bid-operation-module'
 
+/** 宿主固定的业务对象、可选注册与运行实例及校验选项。 */
 type SmartBidCommandScope=Readonly<{
  businessInstanceId:string
  registrationId?:string

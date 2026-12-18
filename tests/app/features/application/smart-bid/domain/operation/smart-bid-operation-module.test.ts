@@ -27,3 +27,18 @@ it('executes an exact generated model action through the root module',async()=>{
  await expect(module.dispatchAction({kind:'ContentAdoption',actionName:'toString',input}))
   .rejects.toThrow('SMART_BID_MODEL_ACTION_UNAVAILABLE')
 })
+
+it.each(['root','model'])('keeps the original request and nested inputs during %s execution',async entry=>{
+ const module=new SmartBidOperationModule(async command=>{
+  await Promise.resolve()
+  return {inputs:command.inputs}
+ })
+ const input={operationId:'39',registrationId:'SmartBidOperationModule',businessInstanceId:'P',
+  runtimeInstanceId:'RT',requestKey:'Q',prompt:'采用候选',inputs:{revision:{id:'R'}}}
+ const pending=entry==='root'?module.dispatchOperation(input)
+  :module.dispatchAction({kind:'ContentAdoption',actionName:'采用变更',input})
+ input.requestKey='next'
+ input.operationId='38'
+ input.inputs.revision.id='replacement'
+ await expect(pending).resolves.toEqual({operationId:'39',requestKey:'Q',outcome:{inputs:{revision:{id:'R'}}}})
+})

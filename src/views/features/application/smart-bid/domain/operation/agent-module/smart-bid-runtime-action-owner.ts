@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/operation/agent-module/smart-bid-runtime-action-owner
  * 职责：把已生成的 SmartBid 动作提交到当前 PageRuntime 中显式声明的单一命令视图。
  * 边界：只接受完整动作输入；不推断模型视图、不把普通 CRUD 当业务命令、不创建后端协议。
+ * AI用途：确认唯一命令视图可提交并追踪原视图的办理结果。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {RequestState,submitDataSetCommand} from '@spark-appworks/spark-data'
@@ -9,6 +10,7 @@ import {coerceStrictJsonValue} from '@spark-appworks/spark-json-document'
 import {commandFields,conflictingReceiptField} from './smart-bid-command'
 import type {SmartBidActionExecutor} from './smart-bid-action-module'
 
+/** 当前运行实例用于定位场景命令视图的执行上下文。 */
 type RuntimeOwner=Readonly<{runtime:Pick<PageRuntime,'getDataSet'|'destroyed'|'isLoaded'>;scenarioId:string;assertCurrent:()=>void}>
 
 function resolveActionView(source:RuntimeOwner){

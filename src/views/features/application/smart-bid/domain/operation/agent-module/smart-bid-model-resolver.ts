@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/operation/agent-module/smart-bid-model-resolver
  * 职责：把生成 ClassModel 的 kind 解析为同名源码 class，并绑定当前 PageRuntime owner。
  * 边界：不声明 action、schema、guide 或 registration；这些只来自源码声明与编译产物。
+ * AI用途：用生成指南的准确模型名选择当前实例的执行方法。
  */
 import * as authority from './models/authority-action-modules'
 import * as authoring from './models/authoring-action-modules'
@@ -16,6 +17,7 @@ import * as tenderAnalysis from './models/tender-analysis-action-modules'
 import * as tenderSource from './models/tender-source-action-modules'
 import type {SmartBidActionExecutor} from './smart-bid-action-module'
 
+/** 按准确模型名构造的动作实例，成员还需按原型核对。 */
 type SmartBidExecutable=object
 type SmartBidModuleConstructor=new(execute:SmartBidActionExecutor)=>SmartBidExecutable
 const modules:ReadonlyArray<Readonly<Record<string,unknown>>>=[

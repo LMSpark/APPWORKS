@@ -52,7 +52,7 @@
 
 [订阅前后与解除](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-runtime.test.ts#L143)核对原次查询，[打开节点后连续重查](../../tests/runtime/page/structured-config/workflow/flow-run-detail/bus-flow-detail-page-mount.test.ts#L185)验证图与入口各自失效，[关闭重开](../../tests/runtime/page/structured-config/workflow/flow-run-page/flow-run-page-mount.test.ts#L1098)验证新查询恢复流程图。未发起办理写入，未据界面状态判定实际运行终态。
 
-第 1001 批（03-07-06-02-03，节点和连线钻取）。[步骤明细表](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-step-table.vue#L56)在派生视图每次加载后复核原查询，包含表头排序。沿用正式视图查询和字段权限。[结果核对](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L184)要求同表、同实例、完整结果和唯一原步骤键，逐行核模型、步骤类型、所选接收端与发送端。默认只收状态 0 或 1，显示作废仍须符合原查询范围。任一行错源或关键字段不可核，撤下整张派生表并提示，保留原查询。
+第 1001 批（03-07-06-02-03，节点和连线钻取）。[步骤明细表](../../src/views/features/workflow/flow-runtime/detail/ui/flow-run-detail-step-table.vue#L66)在派生视图每次加载后复核原查询，包含表头排序。沿用正式视图查询和字段权限。[结果核对](../../src/platform-adapters/resources/system/workflow/manage/flow-run-detail/flow-run-detail-runtime.ts#L184)要求同表、同实例、完整结果和唯一原步骤键，逐行核模型、步骤类型、所选接收端与发送端。默认只收状态 0 或 1，显示作废仍须符合原查询范围。任一行错源或关键字段不可核，撤下整张派生表并提示，保留原查询。
 
 [漏筛反例](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-step-table.test.ts#L162)覆盖同键换实例、模型、未知步骤、错端点、作废、不可读、类型及排序重查。[普通字段隐藏](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-step-table.test.ts#L83)继续使用标准表格权限，[迟到结果](../../tests/runtime/page/structured-config/workflow/flow-run-detail/flow-run-detail-step-table.test.ts#L137)不撤下新表。详情显示不证明原执行实际命中或授予办理权限。
 

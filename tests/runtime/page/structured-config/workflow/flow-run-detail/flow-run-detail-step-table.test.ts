@@ -243,3 +243,41 @@ it('keeps a permitted detail without exposing newly hidden participant reference
   expect(wrapper.text()).not.toContain('同名')
   expect(wrapper.text()).not.toContain('U2')
 })
+
+it.each(['source', 'detail', 'both', 'removed', 'sorted'])('withdraws the open table when original drilldown evidence changes (%s)', async fault => {
+  const {runtime, wrapper, source, http, ds} = await fixture()
+  const table = wrapper.getComponent(RendererTable)
+  const detail = runtime.resolveView(table.props('dataViewKey') as string)!
+  if (fault === 'sorted') {
+    await table.findAll('th').find(item => item.text() === '开始时间')!.trigger('click')
+    await flushPromises()
+    expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+  }
+  const reads = http.reads.length
+  if (fault === 'source' || fault === 'both') source.rows[0]!['STEPTYPE'] = '3'
+  if (fault === 'both') detail.rows[0]!['STEPTYPE'] = '3'
+  if (fault === 'detail' || fault === 'sorted') detail.rows[0]!['ReceiveUserId'] = 'U9'
+  if (fault === 'removed') detail.rows.splice(0, 1)
+  const changed = fault === 'source' ? source : detail
+  changed.events.emit('rowsChanged')
+  await flushPromises()
+  expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+  expect(wrapper.text()).toContain('步骤钻取失败')
+  expect(ds.getTable('Steps')!.viewList).toEqual([source])
+  expect(http.reads).toHaveLength(reads)
+  expect(http.saves).toHaveLength(0)
+})
+
+it('retains an unchanged open table across row notifications and releases both observers on unmount', async () => {
+  const {runtime, wrapper, source, http} = await fixture()
+  const detail = runtime.resolveView(wrapper.getComponent(RendererTable).props('dataViewKey') as string)!
+  const reads = http.reads.length
+  source.events.emit('rowsChanged')
+  detail.events.emit('rowsChanged')
+  await flushPromises()
+  expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+  wrapper.unmount()
+  expect(detail.destroyed).toBe(true)
+  source.events.emit('rowsChanged')
+  expect(http.reads).toHaveLength(reads)
+})

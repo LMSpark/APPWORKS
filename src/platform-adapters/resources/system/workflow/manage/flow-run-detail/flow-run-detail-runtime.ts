@@ -105,7 +105,7 @@ export async function prepareFlowRunDetailPage(
     command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
   }
   const assertWaiting = captureHistory(waitingView, '待办')
-  const queries = new Map<DataView, () => void>([[stepView, captureBadgeRows(stepView, assertSteps, wfid)], [waitingView, captureBadgeRows(waitingView, assertWaiting, wfid)]])
+  const queries = new Map<DataView, () => void>([[stepView, captureHistoryRows(stepView, assertSteps)], [waitingView, captureHistoryRows(waitingView, assertWaiting, wfid)]])
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
     captureGraphQuery(view) {
       const file = view.tableName === 'FlowDesignDocument'
@@ -181,12 +181,13 @@ function stepModels(view: DataView, row: DataRow, modelId: string): string[] {
 type StepDrilldown = Readonly<{received: string | undefined; sent: string | undefined; showVoided: boolean | undefined}>
 
 /** 每次派生查询（含排序）均与原完整步骤核对，任一行不符即拒绝整批，不在浏览器补筛。 */
-export function assertFlowStepDrilldown(source: DataView, detail: DataView, scope: StepDrilldown): void {
+export function assertFlowStepDrilldown(source: DataView, detail: DataView, scope: StepDrilldown): () => void {
   const instance = source.queryContext['WFOBJID']
   if (!identity(instance) || detail.queryContext['WFOBJID'] !== instance || detail.dataTable !== source.dataTable
     || detail === source || source.primaryKey !== 'rowid' || detail.primaryKey !== 'rowid') throw Error('步骤查询来源不符')
-  captureHistory(source, '步骤')()
-  captureHistory(detail, '步骤明细')()
+  const checkSource = captureHistory(source, '步骤')
+  const checkDetail = captureHistory(detail, '步骤明细')
+  checkSource(); checkDetail()
   const originals = new Map<string, DataRow>()
   const required = new Set<string>()
   const endpoints = [['ReceiveNodeModelId', scope.received], ['SendNodeModelId', scope.sent]] as const
@@ -235,6 +236,10 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
     if (!scope.showVoided && state !== '0' && state !== '1') throw Error('步骤状态超出查询范围')
   }
   if (required.size) throw Error('步骤明细缺少原查询范围内的记录，请刷新流程详情')
+  // 两边同时被改成相同值也不能替代两次各自的正式结果。
+  const sourceRows = captureHistoryRows(source, checkSource)
+  const detailRows = captureHistoryRows(detail, checkDetail)
+  return () => {sourceRows(); detailRows()}
 }
 
 /** 正式状态允许整数与对应文本，不能用不可读或非标量结果推定状态。 */
@@ -273,25 +278,25 @@ function observeQuery(view: DataView, check: () => void, invalidate: () => void)
   return stop
 }
 
-/** 图异步装配及展示期间，核对本次可读字段和原行。其他实例的待办只核归属。 */
-function captureBadgeRows(view: DataView, check: () => void, wfid: string): () => void {
-  const steps = view.tableName === STEP_MODEL
+/** 运行图和步骤明细共用原行核验。仅待办提供实例参数，其他实例的待办只核归属。 */
+function captureHistoryRows(view: DataView, check: () => void, waitingInstance?: string): () => void {
+  const steps = waitingInstance === undefined
   const fields = steps
-    ? ['rowid', 'WFOBJID', 'FlowID', 'WFMID', 'STATUS', 'StepState', 'SendNodeModelId', 'ReceiveNodeModelId', 'SendUserId', 'ReceiveUserId']
+    ? ['rowid', 'WFOBJID', 'FlowID', 'WFMID', 'STATUS', 'StepState', 'STEPTYPE', 'SendNodeModelId', 'ReceiveNodeModelId', 'SendUserId', 'ReceiveUserId']
     : ['rowid', 'wfid', 'WFOBJID', 'FlowID', 'StepID', 'NodeID', 'UserID']
   const checks = view.rows.map(row => {
     const visible = (field: string) => Object.hasOwn(row, field) && view.fieldAccess(row, field).read === 'visible'
-    const scope = steps || (visible('wfid') && row['wfid'] === wfid) ? fields : ['wfid']
+    const scope = steps || (visible('wfid') && row['wfid'] === waitingInstance) ? fields : ['wfid']
     const readable = scope.filter(visible)
     const verify = readable.length ? view.captureReadRow(row, readable) : undefined
     return () => {
       verify?.()
-      if (scope.some(field => visible(field) !== readable.includes(field))) throw Error('流程图字段可见范围已变化')
+      if (scope.some(field => visible(field) !== readable.includes(field))) throw Error('流程记录字段可见范围已变化')
     }
   })
   return () => {
     check()
-    if (checks.length !== view.rows.length) throw Error('流程图记录范围已变化')
+    if (checks.length !== view.rows.length) throw Error('流程记录范围已变化')
     for (const verify of checks) verify()
   }
 }

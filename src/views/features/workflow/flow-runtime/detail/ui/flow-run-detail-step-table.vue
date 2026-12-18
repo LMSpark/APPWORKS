@@ -53,20 +53,35 @@ watch(() => [sparkConsume(PAGE_RUNTIME), props.viewKey, props.receivedNodeId, pr
     stopObserving = () => {source.events.off('configChanged', sourceChanged); source.events.off('requestStateChanged', sourceChanged); source.events.off('disposing', sourceDisposing)}
     const view = source.createQueryView(viewId)
     detailView.value = view
+    let checkRows: (() => void) | undefined
+    const fail = (cause: unknown) => {
+      generation++
+      release()
+      error.value = '步骤钻取失败：' + (cause instanceof Error ? cause.message : String(cause))
+    }
+    const rowsChanged = () => {
+      if (own !== generation) return
+      try {checkRows?.()} catch (cause) {fail(cause)}
+    }
     const checkDetail = (state: RequestState) => {
+      // 排序重新发起查询后，下一次成功加载要重新取得明细行证据。
+      checkRows = undefined
       if (own !== generation || state !== RequestState.Loaded) return
       try {
         assertSource()
-        assertFlowStepDrilldown(source, view, {received, sent, showVoided})
-      } catch (cause) {
-        generation++
-        release()
-        error.value = '步骤钻取失败：' + (cause instanceof Error ? cause.message : String(cause))
-      }
+        checkRows = assertFlowStepDrilldown(source, view, {received, sent, showVoided})
+      } catch (cause) {fail(cause)}
     }
     view.events.on('requestStateChanged', checkDetail)
+    source.events.on('rowsChanged', rowsChanged)
+    view.events.on('rowsChanged', rowsChanged)
     const stopSource = stopObserving
-    stopObserving = () => {stopSource(); view.events.off('requestStateChanged', checkDetail)}
+    stopObserving = () => {
+      stopSource()
+      view.events.off('requestStateChanged', checkDetail)
+      source.events.off('rowsChanged', rowsChanged)
+      view.events.off('rowsChanged', rowsChanged)
+    }
     detailViewKey.value = buildDataViewKey(descriptor.tableName, view.viewId, descriptor.scope)
     const filters: DataViewFilterTree[] = []
     if (view.filterExpression) filters.push(view.filterExpression)

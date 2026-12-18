@@ -12,6 +12,7 @@ describe('PageRuntime exclusive scenario ownership', () => {
     const page = tool()
     page.hydrateFileText('script.js', 'draft')
     expect(() => page.captureFileDelivery('script.js')).toThrow('PAGE_TOOL_FILE_VIEW_REQUIRED')
+    expect(page.captureFileEditSource('script.js')()).toBe(false)
   })
 
   it.each(['initial', 'deferred', 'late'])('preserves the owner when another call returns its dataset during %s loading', async mode => {

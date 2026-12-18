@@ -167,8 +167,8 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   const page = assertActivePageToolLoaded(command.editor, pageId)
   const before = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.getFileText(name)] as const))
   const written = new Map<PageToolFileName, string>()
-  // 同文不能证明仍是本轮写入。每次受限写入后固定原查询与编辑草稿。
-  const draftsByFile = new Map<PageToolFileName, () => boolean>()
+  // 首次写入沿用需求发起时的正式查询和草稿。后续写入沿用本轮上次编辑。
+  const draftsByFile = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.captureFileEditSource(name)] as const))
   const session = { aborted: false, editing: true }
   const assertTarget = (): void => {
     if (session.aborted) throw new Error('页面 AI 编辑已取消，禁止继续修改')
@@ -237,7 +237,11 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
     },
     beginFileWrite: name => {
       const previous = page.getFileText(name)
-      if (previous !== (written.get(name) ?? before.get(name)) || draftsByFile.get(name)?.() === false) {
+      let current: boolean | undefined
+      try { current = draftsByFile.get(name)?.() } catch (cause) {
+        throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 原文件查询已失效，请重新核对需求`, {cause})
+      }
+      if (!current || previous !== (written.get(name) ?? before.get(name))) {
         throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 草稿已变化，请重新核对需求`)
       }
       return () => {
@@ -245,7 +249,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
         const text = page.getFileText(name)
         if (session.editing && text !== previous) {
           written.set(name, text)
-          draftsByFile.set(name, page.captureFileDelivery(name))
+          draftsByFile.set(name, page.captureFileEditSource(name))
         }
       }
     },

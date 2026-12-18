@@ -146,6 +146,16 @@ export class PageTool{
       throw new Error('PAGE_TOOL_FILE_FIELD_DENIED: 正式文件文本字段或编辑动作当前不可用')
   }
 
+  /** 在异步编辑前固定原查询、绑定和草稿。只读投影与待核提交不能在等待期间转为本次编辑来源。 */
+  captureFileEditSource(name:PageToolFileName):()=>boolean{
+    const binding=this.#bindings.get(name)
+    if(!binding||binding.view.hasUnconfirmedSave)return ()=>false
+    const dirty=this.isFileDirty(name)
+    const matches=this.captureFileDelivery(name)
+    return ()=>this.#bindings.get(name)===binding && !binding.view.hasUnconfirmedSave
+      && matches() && this.isFileDirty(name)===dirty
+  }
+
   /** 新提交固定原查询和待交付草稿，派发前复核写权。草稿撤回或替换返回 false，待核回执只核原次。 */
   captureFileDelivery(name:PageToolFileName):()=>boolean{
     const binding=this.#requireBinding(name)

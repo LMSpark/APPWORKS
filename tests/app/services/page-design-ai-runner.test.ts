@@ -847,3 +847,39 @@ it.each(['save','overwrite','interrupt'])('protects a same text replacement afte
     expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
   } finally { dataSet.destroy(); editor.dispose() }
 })
+
+it.each(['stable','retyped','refresh','rebind','lateBinding'])('pins the source before the first AI write (%s)', async mode => {
+  const editor = createEditor()
+  const {dataSet,view,id,savePageFile} = await bindScriptFile(editor)
+  const page = editor.project.openPageDesign('orders')
+  const save = vi.fn(savePageFile)
+  try {
+    if (mode === 'lateBinding') page.unbindCleanFileDataViews()
+    if (mode === 'retyped' || mode === 'stable') page.setFileText('script.js','manual')
+    const original = page.getFileText('script.js')
+    const run = runPageDesignAiSession({
+      editor, requestId:'source-test', pageId:'orders', description:'更新工单',
+      saveDirtyFilesAfterRun:true, savePageFile:save,
+      adapter:createAdapter(async () => {
+        if (mode === 'retyped') {
+          view.discardEditingRows([id])
+          page.setFileText('script.js',original)
+        }
+        if (mode === 'refresh') await view.refresh()
+        if (mode === 'rebind' || mode === 'lateBinding') page.bindFileDataView('script.js',view)
+        scriptEditor(editor).project.writePageFile({fileName:'script.js',text:'candidate'})
+        return 'completed'
+      }),
+    })
+    if (mode === 'stable') {
+      expect((await run).savedDirtyFileNames).toEqual(['script.js'])
+      expect(save).toHaveBeenCalledOnce()
+      expect(storage.files.get('demo/orders/script.js')).toBe('candidate')
+    } else {
+      await expect(run).rejects.toThrow('PAGE_DESIGN_FILE_CHANGED')
+      expect(save).not.toHaveBeenCalled()
+      expect(page.getFileText('script.js')).toBe(original)
+      expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+    }
+  } finally { dataSet.destroy(); editor.dispose() }
+})

@@ -38,7 +38,7 @@
 
 ## 验收标准
 
-2026-12-17 第 824 批（03-04-04-03，本地）。[输入快照](../../packages/spark-project-model/src/page/runtime-page.ts#L170)按节点声明、节点实参、场景或指定视图区分 JSON 诊断来源，递归保留字段名与数组下标。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L744)检查带点键、嵌套数组和无效固定值。[同页双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L798)中第二个入口传入无穷时定位 limit 实参，不增加发布回执、场景装配或缓存实例。纠正后两入口分别读取同键行，撤下第二入口不影响第一入口。未验实服发布与企业启用。
+2026-12-17 第 824 批（03-04-04-03，本地）。[输入快照](../../packages/spark-project-model/src/page/runtime-page.ts#L170)按节点声明、节点实参、场景或指定视图区分 JSON 诊断来源，递归保留字段名与数组下标。[包内对照](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L745)检查带点键、嵌套数组和无效固定值。[同页双入口](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L798)中第二个入口传入无穷时定位 limit 实参，不增加发布回执、场景装配或缓存实例。纠正后两入口分别读取同键行，撤下第二入口不影响第一入口。未验实服发布与企业启用。
 
 2026-12-17 第 820 批（03-04-04-01，本地）。[原生入口](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L230)在准备前固定已装配且接收节点参数的可选视图，向可选视图发起查询前复核实例。延后场景仍在首次加载时装配。[同名替换及稳定对照](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L457)覆盖准备阶段及主查询返回时替换。旧视图已销毁时仅主查询发出，页面可用，可选项单独报错。稳定时两次查询，原视图保留 false、零和 null。使用挂载组件与模拟服务，未验证实服。
 
@@ -46,7 +46,7 @@
 
 [页面池](../../packages/spark-app/src/router/page-runtime-pool.ts#L548)按宿主声明构造运行实例。上例的声明、发布回执和列表响应由夹具提供，另由[双入口请求测试](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L338)核对指定视图消费固定值。未验证生产节点声明来源、实服发布及个人授权。
 
-2026-12-16 第 621 批（03-04-04-01，本地）。[节点输入合同](../../packages/spark-project-model/src/page/node-inputs.ts#L64)由项目模型接收宿主已选的声明。错误路径区分声明和调用参数，字段名按 JSON 字符串引用，值不写入诊断。[包内检查](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L599)覆盖未声明、必填缺失、类型冲突、固定值覆盖、无效默认值和省略实参时的无效视图。[同入口纠正后重开](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L424)证明前两次拒绝均未留实例、未装配场景、未发查询。纠正后页面收到 false 和 null，指定视图请求保留数字零。仅覆盖现行节点输入结构，未证明历史 Schema 兼容或实服回读。
+2026-12-16 第 621 批（03-04-04-01，本地）。[节点输入合同](../../packages/spark-project-model/src/page/node-inputs.ts#L64)由项目模型接收宿主已选的声明。错误路径区分声明和调用参数，字段名按 JSON 字符串引用，值不写入诊断。[包内检查](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L600)覆盖未声明、必填缺失、类型冲突、固定值覆盖、无效默认值和省略实参时的无效视图。[同入口纠正后重开](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L424)证明前两次拒绝均未留实例、未装配场景、未发查询。纠正后页面收到 false 和 null，指定视图请求保留数字零。仅覆盖现行节点输入结构，未证明历史 Schema 兼容或实服回读。
 
 
 供给核对见[页面组织与建设](03-05-release.md#03-05-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [需求与 AI 设计](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-08)），接收复验见[运行输入与视图接收](04-02-bindings.md#04-02-01)（[应用建设](../../docs/architecture/appworks-project-planning/requirements-traceability.md#i-03) · [页面与数据](../../docs/architecture/appworks-project-planning/project-governance-regression.md#a-09)）。按[供给与首验依据](../../docs/architecture/appworks-project-planning/platform-capability-projects.md#handoff-p02)分别留证。

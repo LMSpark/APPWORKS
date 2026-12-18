@@ -6,8 +6,8 @@ AI用途：需要理解 field html editor 的实际渲染结构、slot/toolbar/�
 -->
 <template>
   <FieldContextRenderer v-bind="fieldCtx">
-    <template #table-cell="{ row }">
-      <span class="html-editor-text">{{ getPlainTableValue(row) }}</span>
+    <template #table-cell="{ value }">
+      <span class="html-editor-text">{{ value }}</span>
     </template>
     <template #form>
       <div class="html-editor" :class="{ 'is-disabled': !isCurrentFieldEditable }">
@@ -106,7 +106,6 @@ const {
   fieldValue,
   isCurrentFieldEditable,
   syncValue,
-  getRowRawValue,
 } = permission
 
 const editorRef = ref<HTMLElement | null>(null)
@@ -126,7 +125,6 @@ const {
   handleImageSelect,
   applyCommand,
   toggleSourceMode,
-  getPlainTableValue,
 } = useHtmlEditorState({
   editorRef,
   captureBindingGuard: permission.captureBindingGuard,
@@ -134,7 +132,6 @@ const {
   isCurrentFieldEditable,
   syncValue,
   emitUpdate: value => emitFieldValueUpdate(emit, value),
-  getRowRawValue,
   readImageUploader: () => props.imageUploader,
   onImageUploadState: state => props.onImageUploadState?.(state),
 })

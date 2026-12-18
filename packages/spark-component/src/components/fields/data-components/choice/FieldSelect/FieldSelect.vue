@@ -140,14 +140,14 @@ const {handleControlledChange: changeSelection} = useControlledFieldChange<strin
   },
 })
 function cellTagType(row: DataRow): TagType | undefined {
-  const types = props.valueTagTypes, raw = row[permission.fieldName.value]
-  if (!types || permission.isTableCellMasked(row) || raw === undefined || raw === null || raw === '') return undefined
+  const types = props.valueTagTypes, raw = types && permission.getRowRawValue(row)
+  if (!types || raw === undefined || raw === null || raw === '') return undefined
   return types[String(raw)] ?? 'info'
 }
 function cellTitle(row: DataRow): string | undefined {
   const field = props.cellTitleField, view = permission.dataSource.value
   if (!field || !view || view.fieldAccess(row, field).read !== 'visible') return undefined
-  const value = row[field]
+  const value = field === permission.fieldName.value ? permission.getRowRawValue(row) : row[field]
   return typeof value === 'string' || typeof value === 'number' ? String(value) : undefined
 }
 // 标题从当前选项源派生，不依赖关闭后已释放或候选变化前的ElOption缓存。

@@ -8,7 +8,7 @@ AI用途：需要理解 field color 的实际渲染结构、slot/toolbar/状态�
   <FieldContextRenderer v-bind="fieldCtx">
     <template #table-cell="{ row, value }">
       <span class="color-cell">
-        <span class="color-chip" :style="{ backgroundColor: getRowRawStringValue(row) || '#ffffff' }"></span>
+        <span v-if="getRowRawStringValue(row)" class="color-chip" :style="{ backgroundColor: value }"></span>
         <span>{{ value }}</span>
       </span>
     </template>
@@ -21,7 +21,7 @@ AI用途：需要理解 field color 的实际渲染结构、slot/toolbar/状态�
     </template>
     <template #tree>
       <span class="color-cell">
-        <span class="color-chip" :style="{ backgroundColor: currentRawStringValue || '#ffffff' }"></span>
+        <span v-if="currentRawStringValue" class="color-chip" :style="{ backgroundColor: currentRawStringValue }"></span>
         <span>{{ currentDisplayValue }}</span>
       </span>
     </template>
@@ -29,7 +29,7 @@ AI用途：需要理解 field color 的实际渲染结构、slot/toolbar/状态�
       <div class="field-display">
         <span class="field-label">{{ fieldCtx.displayLabel }}：</span>
         <span class="color-cell">
-          <span class="color-chip" :style="{ backgroundColor: currentRawStringValue || '#ffffff' }"></span>
+          <span v-if="currentRawStringValue" class="color-chip" :style="{ backgroundColor: currentRawStringValue }"></span>
           <span class="field-value">{{ currentDisplayValue }}</span>
         </span>
       </div>

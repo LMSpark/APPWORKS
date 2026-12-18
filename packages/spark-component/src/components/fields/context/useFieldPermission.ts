@@ -221,12 +221,18 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     return perm.resolveFieldState(fieldName.value, row)?.visibility === FieldVisibility.Masked
   }
 
-  function getRowRawValue(row: DataRow): unknown {
+  function readRowMember(row: DataRow): unknown {
     if (!fieldName.value) return fallbackValue
     const resolved = perm.subtreeFieldPolicy === 'unrestricted' ? row : binding.resolveEditingRow(row)
     if (!jsonMember.value) return resolved?.[fieldName.value]
     try {return readJsonMember(resolved?.[fieldName.value])}
     catch {return undefined}
+  }
+
+  // 图标、色块、选项标签等附加呈现与正文共用本行许可，不能从样式或提示绕过脱敏。
+  function getRowRawValue(row: DataRow): unknown {
+    return perm.resolveFieldState(fieldName.value, row)?.visibility === FieldVisibility.Visible
+      ? readRowMember(row) : undefined
   }
 
   function getRowRawStringValue(row: DataRow): string {
@@ -239,7 +245,7 @@ export function useFieldPermission<TValue>(options: UseFieldPermissionOptions<TV
     const state = perm.resolveFieldState(fieldName.value, row)
     if (state?.visibility === FieldVisibility.Hidden) return ''
     if (state?.visibility === FieldVisibility.Masked) return state.displayValue ?? '••••'
-    return formatValue(getRowRawValue(row))
+    return formatValue(readRowMember(row))
   }
 
   function getFallbackDisplayValue(row: DataRow): string {

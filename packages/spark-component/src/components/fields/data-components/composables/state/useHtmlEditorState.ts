@@ -5,7 +5,6 @@
  * AI用途：需要理解 use html editor state 的响应式状态来源、值转换或事件副作用时，使用本模块定位实际运行规则。
  */
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
-import type { DataRow } from '@spark-appworks/spark-data'
 import type { Ref } from 'vue'
 import type { ValueRef } from '../../../../shared-types.js'
 import { sanitizeRichTextHtml } from '../value/richTextHtmlPolicy.js'
@@ -24,8 +23,6 @@ isCurrentFieldEditable: ValueRef<boolean>
 syncValue: (value: string) => void
     /** emit Update 回调。 */
 emitUpdate: (value: string) => void
-    /** get Row Raw Value 回调。 */
-getRowRawValue: (row: DataRow) => unknown
     /** 读取当前宿主图片上传器（随 props 变化）；上传器返回已持久化的图片地址，缺省时不提供图片插入。 */
 readImageUploader?: () => ((file: File) => Promise<string>) | undefined
     /** 图片上传进行数与最近错误的变化通知。 */
@@ -192,10 +189,6 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     if (file) void insertImage(file)
   }
 
-  function getPlainTableValue(row: DataRow): string {
-    return stripHtml(options.getRowRawValue(row))
-  }
-
   // 只读时仅保留当前许可下可展示的值，不继续显示编辑期间未闭合的源码。
   watch(() => options.isCurrentFieldEditable.value, editable => {
     if (editable) return
@@ -228,6 +221,5 @@ export function useHtmlEditorState(options: UseHtmlEditorStateOptions) {
     insertImage,
     applyCommand,
     toggleSourceMode,
-    getPlainTableValue,
   }
 }

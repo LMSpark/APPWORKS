@@ -45,6 +45,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1050 批（05-02-01，本地验证）。[富文本单元格](../../packages/spark-component/src/components/fields/data-components/text/FieldHtmlEditor/FieldHtmlEditor.vue#L9)直接显示按本行许可处理的文本。[图标与色块取值](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L233)只接收可见成员，空值不绘制默认白色色块。[选择框](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L142)的标签类型与同字段提示按绑定成员取值，其他提示字段独立核可读性。
+
+[同键重查](../../tests/ui/renderer/data-table/renderer-table-select.test.ts#L134)按可见、脱敏、隐藏、恢复可见四次查询 K。可见时核富文本正文、图标类名、颜色样式、标签类型与提示，提示不含 JSON 其他成员。脱敏时四列只留掩码，隐藏时不展示，HTML 均不含原内容，重查恢复后无编辑。
+
 2026-12-16 第 722 批（05-02-04，本地验证）。[自定义按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L231)只接受当前回调绑定的点击。更换页面处理函数再换回也要丢弃原监听器。[行按钮反例](../../tests/ui/renderer/layout/button-row-callback.test.ts#L190)分别核直接换绑和换回，旧事件零派发，新点击只传原行一次。连击、同页独立按钮、停用恢复、原命令迟到和纯文案更新一起回归。业务结果仍由页面和原执行方接收。
 
 2026-12-16 第 721 批（05-02-03，本地验证）。[单选定位](../../packages/spark-component/src/components/fields/data-components/choice/FieldSelect/FieldSelect.vue#L117)在页面动作分派前要求候选可用且正式键唯一命中目标视图，异步返回后仍须命中原行才同步选择和当前行。空串保留清空语义。[页面反例](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L368)覆盖候选缺失、禁用及来源有候选但目标空间无该行，均不触发页面处理。仅验证本地运行实例。

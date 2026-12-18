@@ -3,7 +3,7 @@ import {config, flushPromises, mount} from '@vue/test-utils'
 import {defineComponent, h, shallowRef} from 'vue'
 import ElementPlus, {ElSelect, ElTable, ElTableColumn} from 'element-plus'
 import {DataSet} from '@spark-appworks/spark-data'
-import {FieldSelect, RendererTable, Spark, PAGE_RUNTIME, DATA_ROW, useSparkComponent} from '@spark-appworks/spark-component'
+import {FieldColor, FieldHtmlEditor, FieldIcon, FieldSelect, RendererTable, Spark, PAGE_RUNTIME, DATA_ROW, useSparkComponent} from '@spark-appworks/spark-component'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -129,4 +129,59 @@ describe('standard select table cells', () => {
     expect(rows[0]!.find('.field-table-value').attributes('title')).toBe('one')
     expect(rows[4]!.find('.field-table-value').attributes('title')).toBeUndefined()
   })
+})
+
+it('projects text, icons, colors and select hints from the authorized fields on every read', async () => {
+  const stubs = {...config.global.stubs}
+  for (const name of ['el-table', 'el-table-column', 'SparkComponentRenderer', 'spark-component-renderer']) delete stubs[name]
+  config.global.stubs = stubs
+  vi.stubGlobal('ResizeObserver', class {observe() {} unobserve() {} disconnect() {}})
+  const fields = ['note', 'icon', 'color', 'metadata']
+  const ds = DataSet.fromJson({scenarioId: 'S', dataSetName: 'S', tables: {
+    Items: {modelBinding: {modelId: 'M', modelName: 'Items'}, columns: [
+      {name: 'id', type: 'string', isPrimaryKey: true}, ...fields.map(name => ({name, type: 'string'})),
+    ], views: {default: {autoLoad: false}}},
+  }})
+  const source = new DataSpaceQueryTable({scenarioId: 'S', metaName: 'Items'})
+  const view = ds.getView('Items')!
+  let mode = 'visible'
+  view.bindQueryExecutor({executeQuery: async () => new DataSpaceQueryContext({identity: source.identity, scope: 'q', readScope: () => 'q',
+    snapshot: source.applyResult({Result: {primaryKeyField: 'id', data: {Items: [
+      {id: 'K', note: '<b>Title text</b>', icon: 'star-icon', color: '#123456', metadata: '{"status":"ok","other":"sibling"}',
+        lingma_sys_params: {r: [], e: [], h: mode === 'hidden' ? fields : [], m: mode === 'masked' ? fields : [], d: false}},
+    ], Count: 1}}})})})
+  const runtime = new PageRuntime({pageId: 'cell-display', scenarioIds: ['S'], loadScenario: async () => ds})
+  await runtime.load()
+  cleanups.push(() => runtime.dispose())
+  const host = defineComponent({setup() {
+    const {sparkProvide} = useSparkComponent({type: 'cell-display'})
+    sparkProvide(PAGE_RUNTIME, runtime)
+    return () => h(RendererTable, {dataViewKey: 'S@Items@default', autoColumns: false, showPagination: false, showDataViewMeta: false},
+      {default: () => [
+        h(FieldHtmlEditor, {field: 'note'}), h(FieldIcon, {field: 'icon'}), h(FieldColor, {field: 'color'}),
+        h(FieldSelect, {field: 'metadata', valuePath: ['status'], cellTitleField: 'metadata',
+          options: [{value: 'ok', label: 'Ready'}], valueTagTypes: {ok: 'success'}}),
+      ]})
+  }})
+  const wrapper = mount(host, {global: {plugins: [ElementPlus, Spark.createPlugin()],
+    stubs: {'el-table': ElTable, 'el-table-column': ElTableColumn}}})
+  cleanups.push(() => wrapper.unmount())
+  for (mode of ['visible', 'masked', 'hidden', 'visible']) {
+    await view.refresh()
+    await flushPromises()
+    const row = wrapper.get('tbody tr')
+    expect.soft(row.html()).not.toContain('sibling')
+    if (mode === 'visible') {
+      expect.soft(row.get('.html-editor-text').text()).toBe('Title text')
+      expect.soft(row.find('.star-icon').exists()).toBe(true)
+      expect.soft(row.get('.color-chip').attributes('style')).toContain('rgb(18, 52, 86)')
+      expect.soft(row.get('.el-tag-global-stub').attributes('title')).toBe('ok')
+      expect.soft(row.get('.el-tag-global-stub').attributes('type')).toBe('success')
+    } else {
+      expect.soft(row.html()).not.toMatch(/Title text|star-icon|123456|18, 52, 86|Ready/u)
+      expect.soft(row.find('.color-chip').exists()).toBe(false)
+      expect.soft(row.text()).toBe(mode === 'masked' ? '••••'.repeat(4) : '')
+    }
+  }
+  expect(view.hasEditingChanges()).toBe(false)
 })

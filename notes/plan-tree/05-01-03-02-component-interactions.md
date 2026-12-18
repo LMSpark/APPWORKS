@@ -54,7 +54,7 @@
 
 [Vite 加载测试](../../tests/app/config/spark-components-loading.test.ts#L178)用登记和异步加载夹具逐项核实八个来源，含数字开头、保留字、辅助函数同名、引号及 Order2 与 Order-2 的同步和异步组合。按本批主仓配置复扫 303 个公共名称，同步 119、异步 184。逐个对照导入路径、实际登记语句与类型顺序。扫描统计不代表发布或正式应用采用。
 
-2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L288)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
+2026-12-18 第 1044 批（05-01-03-02-02 至 05-01-03-02-04，本地验证）。[字段绑定守卫](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L294)按路径各段与格式识别成员。原视图、行和源字段相同也要重核。成员变化使原绑定失效，仍按原查询核写入许可。
 
 [文本输入](../../tests/ui/field/field-value-path-member.test.ts#L32)等待期间切换成员、切回、改绑整个字段或切换格式后恢复，均无编辑和更新事件。等价路径新数组仍写原标题且保留备注。[允许新建的选择框](../../tests/ui/field/field-value-path-member.test.ts#L62)原位修改路径后，旧弹层选择无效，新弹层只改目标成员。
 
@@ -70,7 +70,7 @@
 
 2026-12-15 第 432 批（05-01-03-02-04，本地验证）。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L229-L243)当批按挂载时的 PageRuntime 校验，迟到实例的处理已由[第 438 批](05-component.md#验收标准)修正，点击和内置动作续接均受约束。[双实例](../../tests/ui/renderer/layout/button-row-callback.test.ts#L92)释放一页后另一页当前行 B，点击 A 仍收到原 A。[命令](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114)原先页面销毁后仍显示成功，本地行监听也仍可触发；修后旧点击零派发，已发命令仍仅一次，返回后仅存活页面反馈。模拟宿主回执，未验证实服写入。
 
-2026-12-15 第 431 批（05-01-03-02-03，本地验证）。[富文本输入](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L57)向宿主发送更新前核字段可写和原绑定，回调后只允许原绑定继续，由字段层重核写入。只读时恢复可展示内容，停止保留未完成源码。[必填只读与锁定](../../tests/ui/renderer/renderer-field-advanced.test.ts#L229)先复现只读仍派发和残留草稿，修后均通过。[同值两行](../../tests/ui/renderer/renderer-form-detail.test.ts#L508)宿主回调切行未复现误写，保留回归。权限使用查询夹具，缺授权与显式空授权的正式服务行为仍待确认。
+2026-12-15 第 431 批（05-01-03-02-03，本地验证）。[富文本输入](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L54)向宿主发送更新前核字段可写和原绑定，回调后只允许原绑定继续，由字段层重核写入。只读时恢复可展示内容，停止保留未完成源码。[必填只读与锁定](../../tests/ui/renderer/renderer-field-advanced.test.ts#L229)先复现只读仍派发和残留草稿，修后均通过。[同值两行](../../tests/ui/renderer/renderer-form-detail.test.ts#L508)宿主回调切行未复现误写，保留回归。权限使用查询夹具，缺授权与显式空授权的正式服务行为仍待确认。
 
 2026-12-15 第 430 批（05-01-03-02-02，本地验证）。[容器视图](../../packages/spark-component/src/components/containers/data-views/view-data-source.ts#L113)显式键以本次 PageRuntime 为准，同时提供的视图必须同一对象。无键时保留宿主直传或继承。[表单与详情](../../packages/spark-component/src/components/containers/runtime/container-form-detail.ts#L207)成员没有单行结果时保持为空。[双实例反例](../../tests/ui/renderer/renderer-form-detail.test.ts#L214)在两个页面复用 SCENE@Inputs@default 和行 K，原先跨实例覆盖未报错、集合错误显示当前行。修后错键与同键异源分别拒绝，B 编辑不影响 A，按键和直传的 selectedRows 均不借用当前行。本地静态数据，未验实服授权。
 

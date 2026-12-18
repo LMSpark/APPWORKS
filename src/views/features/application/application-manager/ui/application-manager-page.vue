@@ -403,10 +403,20 @@ async function openProjectManagement(row: DataRow): Promise<void> {
   } catch (cause) { pageService.showMessage(`进入项目管理失败：${failure(cause)}`, 'error') }
 }
 
+// 在目录装载开始时固定登录范围，防止旧目录的动作在新企业会话下打开地址。
+let linkScopeIsCurrent: (() => boolean) | undefined
+watch(loading, active => {
+  if (active) linkScopeIsCurrent = lowcodeApi.platform.captureAuthenticationScope()
+}, {immediate: true, flush: 'sync'})
+
 function openApplicationLink(row: DataRow): void {
   let url: string
   try {
-    url = Model.resolveApplicationWebUrl(row, pageView())
+    if (!linkScopeIsCurrent?.()) throw Error('原应用目录的登录范围已变化，请重新打开')
+    const source = pageView(), id = readApplicationId(row, source)
+    source.captureReadRow(row, ['rowid', 'WebUrl'])()
+    if (!id || row['rowid'] !== id || source.getPkKey(row) !== id) throw Error('应用目录缺少原应用键')
+    url = Model.resolveApplicationWebUrl(row, source)
   } catch (cause) {
     pageService.showMessage(`应用链接不可用：${failure(cause)}`, 'error')
     return

@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1157 批（03-01-02，本地验证）。工作包 02。[目录运行地址](../../src/views/features/application/application-manager/ui/application-manager-page.vue#L406)核目录装载时的登录范围、原查询行、正式应用键和可读地址。[旧行](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L56)同键重读、地址被改、应用键不可见或切企均拒绝。[A、B 再回 A](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L87)按触发行打开 X，旧目录不能复用，重开消费同一更新地址。仅证明目录取值和浏览器调用。实际部署映射仍待 G-20 核验。程序设当前行与立即点击交错出现卡顿，交[选择与定位](05-02-interaction.md#05-02-03)复核。
+
 2026-12-19 第 1156 批（03-01-01，本地验证）。工作包 02，FR-02-01。[默认库选择](../../src/views/features/application/application-manager/model/application-manager-model.ts#L411)固定原应用键、数据库类型、非引用标记和所选数据库资料，沿用原作用域及候选证明检查。[页面反例](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L399)分别在登记前及主记录确认后改变三个字段，前者零写入，后者只写主记录。更正后仅原应用取得一次默认库关系。此关系不授予使用企业业务数据权限。
 
 2026-12-19 第 1155 批（03-01-01，本地验证）。工作包 02，FR-02-01。[导航根初始值](../../src/views/features/application/application-manager/model/application-manager-model.ts#L459)由已确认主记录和列类型生成。[派发前与回读](../../src/views/features/application/application-manager/model/application-create-companion.ts#L35)共用登记值，核原应用键、父键、入口、显示和排序。[回读异常](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L331)只重读，[草稿偏离](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L347)不写关联。[校验中改指](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L370)时，仅在[三项预检均拒绝且未派发](../../src/views/features/application/application-manager/model/application-manager-model.ts#L559)时释放原预检日志，保留草稿待更正。实服导航投影另验。

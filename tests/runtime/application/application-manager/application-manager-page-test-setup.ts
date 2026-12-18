@@ -50,7 +50,10 @@ vi.mock('@/platform-adapters/lowcode-http', () => ({
   get lowcodeHttp() {return api.state.http},
   hasLowcodeSession: () => true,
   lowcodeApi: {
-    platform: {captureAuthenticationScope: () => () => true, cancelPendingApplicationSelection() {}},
+    platform: {captureAuthenticationScope: () => {
+      const revision = session.revision
+      return () => session.revision === revision
+    }, cancelPendingApplicationSelection() {}},
     readRequestScope: (...args: unknown[]) => api.service.readRequestScope(...args),
     session: {get: () => session, get revision() {return session.revision}},
     dataSpace: {get design() {return api.service}, get runtime() {return api.state.runtime}},

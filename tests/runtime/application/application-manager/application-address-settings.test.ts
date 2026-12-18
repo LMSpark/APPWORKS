@@ -1,5 +1,6 @@
 import {expect, it, vi} from 'vitest'
-import {bodyText, click, http, open, rowButtonFor} from './application-manager-page-test-setup'
+import {RendererButton} from '@spark-appworks/spark-component'
+import {bodyText, click, http, open, pageUi, rowButtonFor, session} from './application-manager-page-test-setup'
 import {settle} from './application-manager-page-harness'
 
 it.each([false, 0, '   '])('运行地址 %j 不得当作显式清空或有效路径保存', async value => {
@@ -50,4 +51,83 @@ it.each(['重复回执', '混入删除', '混入新增'])('运行地址%s时不�
   await click('保存')
   expect(bodyText()).toContain('运行地址没有原应用保存回执')
   expect(http.saves).toHaveLength(1)
+})
+
+it.each(['同键重读', '应用键隐藏', '地址被替换', '切换企业'])('目录运行地址拒绝旧触发行，%s', async mode => {
+  const {wrapper, view} = await open()
+  const table = 'Base_AppSystemList', list = view(table)
+  if (mode === '应用键隐藏') {
+    http.hiddenFieldsById = {[table]: {'APP-1': ['rowid']}}
+    await list.refresh()
+    await settle()
+  }
+  const original = list.rows.find(row => row['AppDesc'] === 'needle description')
+  if (!original) throw Error('缺少原应用行')
+  const action = wrapper.findAllComponents(RendererButton).find(item => item.props('label') === '应用链接')
+  const invoke = action?.props('onClick')
+  if (typeof invoke !== 'function') throw Error('缺少应用链接动作')
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
+  const tenant = session.enterprise.id
+  try {
+    if (mode === '同键重读') await list.refresh()
+    if (mode === '地址被替换') original['WebUrl'] = '/later'
+    if (mode === '切换企业') {
+      session.enterprise.id = session.identity.enterpriseId = 'ENT-2'
+      session.revision++
+    }
+    await invoke(original)
+    expect(openWindow).not.toHaveBeenCalled()
+    expect(pageUi.showMessage).toHaveBeenCalledWith(expect.stringContaining('应用链接不可用'), 'error')
+  } finally {
+    session.enterprise.id = session.identity.enterpriseId = tenant
+    http.hiddenFieldsById = {}
+  }
+})
+
+it('目录运行地址按触发行消费，两企业重开同一应用，切回也不复活旧目录', async () => {
+  const tenant = session.enterprise.id
+  const first = await open()
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
+  const table = 'Base_AppSystemList'
+  const shared = http.records[table]?.find(row => row['rowid'] === 'APP-1')
+  if (!shared) throw Error('缺少原应用')
+  await first.wrapper.findAll('.el-table__body tr')[1]?.trigger('click')
+  await settle()
+  expect(first.view(table).currentRow?.['rowid']).toBe('APP-2')
+  rowButtonFor(first.wrapper, 'needle description', '打开应用').click()
+  await settle()
+  expect(openWindow).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/apps/APP-1`, '_blank', 'noopener,noreferrer')
+  try {
+    session.enterprise.id = session.identity.enterpriseId = 'ENT-2'
+    session.revision++
+    shared['WebUrl'] = '/published'
+    rowButtonFor(first.wrapper, 'needle description', '应用链接').click()
+    await settle()
+    expect(openWindow).toHaveBeenCalledTimes(1)
+    const reload = async (attempt: string) => {
+      const previous = first.view(table)
+      await first.router.replace({query: {attempt}})
+      await settle()
+      await vi.waitFor(() => expect(first.view(table) !== previous).toBe(true))
+      await settle()
+    }
+    await reload('2')
+    rowButtonFor(first.wrapper, 'needle description', '应用链接').click()
+    await settle()
+    expect(openWindow).toHaveBeenCalledTimes(2)
+    expect(openWindow).toHaveBeenLastCalledWith(`${window.location.origin}/published`, '_blank', 'noopener,noreferrer')
+    session.enterprise.id = session.identity.enterpriseId = tenant
+    session.revision++
+    rowButtonFor(first.wrapper, 'needle description', '打开应用').click()
+    await settle()
+    expect(openWindow).toHaveBeenCalledTimes(2)
+    await reload('3')
+    rowButtonFor(first.wrapper, 'needle description', '打开应用').click()
+    await settle()
+    expect(openWindow).toHaveBeenCalledTimes(3)
+    expect(openWindow).toHaveBeenLastCalledWith(`${window.location.origin}/published`, '_blank', 'noopener,noreferrer')
+  } finally {
+    session.enterprise.id = session.identity.enterpriseId = tenant
+    session.revision++
+  }
 })

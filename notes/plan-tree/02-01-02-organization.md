@@ -23,6 +23,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1141 批（02-01-02-01，本地验证）。工作包 17，FR-17-01。[下拉和树选择](../../src/views/features/organization/user-management/ui/department-appointment-scope.vue#L70)保留选中时的机构编号与档案键，[任职查询前](../../src/views/features/organization/user-management/ui/department-appointment-scope.vue#L124)重新核对唯一候选。同编号换档时清除选择，不沿旧选择查人。[首次查询和已查后换档](../../tests/runtime/organization/user-management/user-management-page.test.ts#L563)均无新增任职请求，重选另一机构后只新增一次，零写入。企业隔离、任职有效期和承办资格仍待实服验证。
+
 第 1094 批（02-01-02-01，本地验证）。[原机构候选](../../src/views/features/organization/user-management/ui/read-department-scope.ts#L21)按登记范围核完整性和唯一可读档案键。[逐层读取](../../src/views/features/organization/user-management/ui/read-department-scope.ts#L57)要求下级编号与候选档案吻合。[跨分支同号、同号换档、编号带空格、候选不全或另加筛选](../../tests/runtime/organization/user-management/user-management-page.test.ts#L516)均停止派发任职查询。[下级查询额外收窄](../../tests/runtime/organization/user-management/user-management-page.test.ts#L542)时不展示局部名单，恢复后重查可见分支和末级人员。实际任职有效期、跨企业隔离与工单承办资格仍待实服证明。
 
 第 1086 批（关系分页，本地验证）。[关系页](../../tests/runtime/organization/master-directory/master-data-relationship-page.test.ts#L17)有正式总数时逐页核条数，显式下一页状态不得与之冲突。未报告总数的投影必须确认下一页状态，超页幅或短页仍称有后续时拒收，已确认越界空页可恢复。

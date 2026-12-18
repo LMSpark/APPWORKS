@@ -7,16 +7,16 @@ AI用途：切换机构或下级范围时释放旧查询，任职结果须逐行
 <template>
   <RendererDialog title="按机构查任职" :model-value="true" :append-to-body="true" @update:model-value="emit('close')">
     <RendererSection :bordered="false" :grid-columns="1" :grid-gap="12"
-      :status="loading ? '正在读取机构范围…' : ''" :error="error || requestError" :retryable="!loading && !!error" @retry="readScope">
+      :status="loading ? '正在读取机构范围…' : ''" :error="error || requestError" :retryable="!!selection && !loading && !!error" @retry="readScope">
       <RendererForm :auto-columns="false" :show-data-view-meta="false" :grid-columns="2">
-        <FieldSelect :model-value="departmentCode" label="机构" placeholder="请选择机构"
+        <FieldSelect :model-value="selection?.code ?? ''" label="机构" placeholder="请选择机构"
           :option-data-view-key="optionKey" option-label-field="DepName" option-value-field="DepID"
-          :option-label-fields="['DepName', 'DepID']" filterable clearable @update:model-value="chooseDepartment" />
+          :option-label-fields="['DepName', 'DepID']" filterable clearable @update:model-value="chooseDepartment($event)" />
         <FieldSwitch :model-value="includeChildren" label="含下级机构" @update:model-value="includeChildren = $event === true" />
       </RendererForm>
       <RendererButton :label="treeOpen ? '关闭机构树' : '从机构树选择'" @click="treeOpen = !treeOpen" />
       <EnterpriseDepartmentTree v-if="treeOpen" :scenario-id="scenarioId" @select="chooseTreeDepartment" />
-      <RendererButton label="查看人员" :disabled="!departmentCode" :loading="loading" @click="void readScope()" />
+      <RendererButton label="查看人员" :disabled="!selection" :loading="loading" @click="void readScope()" />
       <RendererTable v-if="ready" :data-view-key="appointmentKey" :children="columns" :filter="filter"
         :auto-columns="false" :show-data-view-meta="false" :stripe="true"
         :pagination="{pageSizes: [10, 20, 50, 100], showJumper: false}" />
@@ -45,7 +45,7 @@ const appointmentKey = buildDataViewKey('View_UserDJAndDepCSR', 'byDepartmentSco
 const options = runtime?.resolveView(optionKey), children = runtime?.resolveView(childKey), appointments = runtime?.resolveView(appointmentKey)
 const originalContext = appointments?.queryContext
 const previousValidation = appointments?.validateQueryResult
-const departmentCode = ref(''), includeChildren = ref(false)
+const selection = ref<Readonly<{code: string; key: string}>>(), includeChildren = ref(false)
 const treeOpen = ref(false)
 const ready = ref(false), loading = ref(false), error = ref(''), requestError = ref('')
 let generation = 0, active = true
@@ -67,20 +67,24 @@ function cancelScope(): void {
   }
 }
 
-function chooseDepartment(value: unknown): void {
-  departmentCode.value = typeof value === 'string' ? value : ''
+function chooseDepartment(value: unknown, expectedKey?: string): void {
+  if (!options || typeof value !== 'string' || !value) {
+    selection.value = undefined
+    return
+  }
+  try {
+    const {code, key} = captureSelectedDepartment(options, value)
+    if (expectedKey !== undefined && key !== expectedKey) throw Error('选择的机构无法在原机构候选中确认')
+    selection.value = {code, key}
+    treeOpen.value = false
+  } catch (cause) {
+    selection.value = undefined
+    error.value = cause instanceof Error ? cause.message : String(cause)
+  }
 }
 
 function chooseTreeDepartment(department: Readonly<{recordId: string; code: string}>): void {
-  try {
-    if (!options || captureSelectedDepartment(options, department.code).key !== department.recordId) {
-      throw Error('选择的机构无法在原机构候选中确认')
-    }
-    departmentCode.value = department.code
-    treeOpen.value = false
-  } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
-  }
+  chooseDepartment(department.code, department.recordId)
 }
 
 function checkSelection(): void {
@@ -108,7 +112,7 @@ function appointmentStateChanged(state: RequestState): void {
 }
 
 async function readScope(): Promise<void> {
-  if (!departmentCode.value || loading.value) return
+  if (!selection.value || loading.value) return
   cancelScope()
   if (!runtime || !options || !children || !appointments || options.dataTable !== children.dataTable) {
     error.value = '缺少原场景的机构与任职查询'
@@ -117,7 +121,12 @@ async function readScope(): Promise<void> {
   const own = generation
   loading.value = true
   try {
-    const selected = captureSelectedDepartment(options, departmentCode.value)
+    const selected = captureSelectedDepartment(options, selection.value.code)
+    if (selection.value.key !== selected.key) {
+      selection.value = undefined
+      error.value = '机构档案已变化，请重新选择机构'
+      return
+    }
     assertSelection = selected.assertCurrent
     const assertCurrent = () => {
       if (!active || runtime.destroyed || generation !== own) throw Error('本次机构范围已失效')
@@ -139,7 +148,7 @@ async function readScope(): Promise<void> {
   } finally {if (active && own === generation) loading.value = false}
 }
 
-watch([departmentCode, includeChildren], cancelScope, {flush: 'sync'})
+watch([selection, includeChildren], cancelScope, {flush: 'sync'})
 options?.events.on('requestStateChanged', checkSelection)
 options?.events.on('configChanged', checkSelection)
 if (appointments) {

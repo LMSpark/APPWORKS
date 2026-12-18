@@ -560,6 +560,39 @@ describe('reference user page through the organization data space', () => {
     expect(http.saves).toHaveLength(0)
   })
 
+  it.each([false, true])('does not reuse a selection for a replacement department with the same code (already queried: %s)', async queried => {
+    const root = http.records['Base_DepartInfo']!.find(row => row['DepID'] === 'D1')!
+    root['Prowid'] = '000000'
+    const {wrapper, observed} = await openEnterpriseDirectory()
+    const {departments} = currentViews(observed)
+    const dialog = await openDepartmentScope(wrapper)
+    if (!queried) await chooseScopeDepartment(dialog, '机构甲')
+    else {
+      await getButton(dialog, '从机构树选择').trigger('click')
+      await vi.waitFor(() => expect(dialog.get('[data-tree-department-label]').text()).toBe('机构甲'))
+      await dialog.get('[data-tree-department-label]').trigger('click')
+      await flushPromises()
+      await getButton(dialog, '查看人员').trigger('click')
+      await vi.waitFor(() => expect(dialog.find('table').exists()).toBe(true))
+    }
+    const reads = () => http.reads.filter(read => read.table === 'View_UserDJAndDepCSR').length
+    const before = reads()
+    root['rowid'] = 'replacement'
+    await departments.refresh()
+    await flushPromises()
+    await getButton(dialog, '查看人员').trigger('click')
+    await flushPromises()
+    expect(reads()).toBe(before)
+    expect(dialog.text()).toContain('机构档案已变化，请重新选择机构')
+    expect(dialog.text()).not.toContain('重试')
+    expect(dialog.find('table').exists()).toBe(false)
+    await chooseScopeDepartment(dialog, '机构乙')
+    await getButton(dialog, '查看人员').trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('人员2'))
+    expect(reads()).toBe(before + 1)
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('ignores late institution results after the application identity changes', async () => {
     let release = () => {}
     const pending = new Promise<void>(resolve => {release = resolve})

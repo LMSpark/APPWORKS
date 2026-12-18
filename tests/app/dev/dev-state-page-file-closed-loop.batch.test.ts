@@ -57,7 +57,7 @@ it.each(['rebind', 'undo', 'unused', 'stable', 'freshNode', 'foreignPlan', 'unav
       if (['unused', 'stable', 'freshNode', 'foreignPlan'].includes(mode)) {
         expect(state.pageAiReview.value[0]!.planningText).toContain('demo-node')
         await expectPlanningEvidence(state.pageAiReview.value[0]!.planningText, mode)
-        state.pageAiReview.value[0]!.decide('accept')
+        await checkRuleDecision(state, file, {mode, replacement:source('changed-after-review')})
         expect(page.getFileText('rule.json')).toBe(text)
       } else {
         const reason = mode === 'unavailable' ? '场景读取失败' : '场景配置已变化'
@@ -684,6 +684,12 @@ it.each(['local','foreign','absent','withdrawn','modified','replaced','pinned','
       if(mode==='modified')review.decide('modified',rule(globalVersion))
       else review.decide('accept')
       if(mode==='local'||mode==='pinned'){
+        const reviewBasis = state.capturePageAiDecisions('demo-node','demo')
+        expect(await reviewBasis.read()).toHaveLength(1)
+        if (pinned) registry.unregister(type,'host-selected')
+        else registry.unregister(type)
+        expect(() => reviewBasis.assertCurrent()).toThrow('页面人工决定已变化')
+        expect(await state.capturePageAiDecisions('demo-node','demo').read()).toEqual([])
         expect(page.getFileText('rule.json')).toBe(text)
         expect(state.pageAiReview.value).toHaveLength(0)
       }else{
@@ -702,3 +708,19 @@ it.each(['local','foreign','absent','withdrawn','modified','replaced','pinned','
     expect(Spark.getRegistry().get(type)).toBe(builtin)
   }finally{scope.stop()}
 })
+
+async function checkRuleDecision(state: ReturnType<typeof useDevState>, file: ScenarioViewFile, input: {mode:string; replacement:string}) {
+  state.pageAiReview.value[0]!.decide('accept')
+  const capture = () => state.capturePageAiDecisions('demo-node','demo')
+  const pending = capture()
+  const decisions = await pending.read()
+  expect(decisions).toHaveLength(1)
+  file.setText(input.replacement)
+  if (input.mode === 'unused') {
+    expect(await pending.read()).toEqual(decisions)
+    return
+  }
+  if (input.mode === 'stable') expect(file.undo()).toBe(true)
+  expect(() => pending.assertCurrent()).toThrow('页面人工决定已变化')
+  expect(await capture().read()).toEqual([])
+}

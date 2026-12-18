@@ -446,20 +446,20 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 return
               }
               const checkRule = (decision !== 'reject' || keepDraft) && name === 'rule.json'
+              const basis = ruleDecisionBasis(workspace, origin.assertCurrent)
               if (checkRule) {
                 const node = workspace.project.findNodeById(nodeId)?.toNodeData()
-                // 生成结束时人工可能已还原工作稿，采纳前独立校验本次决定的文本。
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
                 projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
-                resolvePageCandidateCall(projection, node?.navigation?.target ?? '', {
+                basis.checkComponents = resolvePageCandidateCall(projection, node?.navigation?.target ?? '', {
                   componentRegistry,
                   mainScenarioId: node?.dataSpace?.scenarioId,
                   readScenarioConfig: id => {
-                    const config = decision === 'accept' ? readScenarioConfig(id) : workspace.getScenarioViews(id)?.value
-                    if (!config) throw new Error(`待核场景：${id}，请加载场景后重新审查`)
-                    return config
+                    const sceneFile = decision === 'accept' ? captureScene(id) : workspace.getScenarioViews(id)
+                    if (!sceneFile) throw new Error(`待核场景：${id}，请加载场景后重新审查`)
+                    return basis.capture(id, sceneFile)
                   },
-                })
+                }).assertComponents
               }
               const entries = decisionEntries(workspace, nodeId)
               if (!entries) throw new Error('原审查节点已移除')
@@ -476,7 +476,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 }
                 return undefined
               })
-              entries.set(key, bindDecisionSource(digest, origin.assertCurrent))
+              entries.set(key, bindDecisionSource(digest, basis.assertCurrent))
               reviews.value = reviews.value.filter(entry => entry !== item)
               if (!reviews.value.length) clearReviews()
               const label = {accept:'采纳候选', modified:'保留人工修改', reject:keepDraft ? '拒绝候选，保留人工稿' : '拒绝候选，保留原稿'}[decision]
@@ -848,4 +848,26 @@ function canReadPageInput(view: DataView, target: ReturnType<typeof createPageFi
   return !!row && ['fileKey', 'pageId', 'fileName', 'versionId', 'text'].every(field => view.fieldAccess(row, field).read === 'visible')
     && row['fileKey'] === target.key && row['versionId'] === ''
     && row['pageId'] === target.fields['pageId'] && row['fileName'] === target.fields['fileName'] && typeof row['text'] === 'string'
+}
+
+/** 只固定决定正文实际消费的场景。发布读取决定时，不能把原校验结果沿用到另一版视图或已撤下的组件。 */
+function ruleDecisionBasis(workspace: ProjectBlueprintDomain.ProjectWorkspace, assertOrigin: () => void) {
+  const used = new Map<string, {file: ProjectBlueprintDomain.ScenarioViewFile; revision: number}>()
+  let checkComponents: (() => void) | undefined
+  return {
+    set checkComponents(check: () => void) { checkComponents = check },
+    capture(id: string, file: ProjectBlueprintDomain.ScenarioViewFile) {
+      used.set(id, {file, revision: file.revision})
+      return file.value
+    },
+    assertCurrent() {
+      assertOrigin()
+      checkComponents?.()
+      for (const [id, {file, revision}] of used) {
+        if (workspace.getScenarioViews(id) !== file || file.revision !== revision) {
+          throw new Error('规则引用的场景已变化，请重新核对页面决定')
+        }
+      }
+    },
+  }
 }

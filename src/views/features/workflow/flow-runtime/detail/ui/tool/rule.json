@@ -93,7 +93,7 @@
         "id": "runTrace",
         "type": "r-section",
         "props": {
-          "title": "运行轨迹",
+          "title": "实例步骤与当前设计图",
           "bordered": true,
           "gridColumns": 1,
           "gridGap": 8
@@ -101,10 +101,13 @@
         "children": [
           {
             "id": "runLegend",
-            "type": "r-text-display",
+            "type": "r-alert",
             "props": {
+              "alertType": "info",
+              "showIcon": true,
+              "closable": false,
               "class": "flow-run-detail-page__legend",
-              "text": "已完成（绿徽标）· 待办（橙徽标）· 只读预览"
+              "onBeforeRender": "bindDesignNotice"
             }
           },
           {
@@ -211,7 +214,7 @@
                     "type": "r-tab-pane",
                     "props": {
                       "name": "edge",
-                      "label": "连线步骤",
+                      "label": "按发送和接收节点筛选",
                       "lazy": true
                     }
                   },

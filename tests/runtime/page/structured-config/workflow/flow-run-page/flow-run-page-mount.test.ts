@@ -1105,6 +1105,7 @@ it.each(['desktop', 'mobile'])('withdraws the open %s chart on same-key history 
     await wrapper.findAll('button').find(button => button.text() === '流程图')!.trigger('click')
     await flushPromises()
     expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(true)
+    expect(new DOMWrapper(document.body).get('[role="dialog"][aria-label="流程图"]').text()).toContain('历史执行路径尚未核实')
   }
   await open()
   const steps = workbench.getView('WFOBJ_FLOW_RELATIONLINE_STEP')!
@@ -1112,6 +1113,7 @@ it.each(['desktop', 'mobile'])('withdraws the open %s chart on same-key history 
   await flushPromises()
   expect(wrapper.findComponent({name: 'RendererGraph'}).exists()).toBe(false)
   expect(new DOMWrapper(document.body).get('[role="dialog"][aria-label="流程图"]').text()).toContain('请重新读取流程图')
+  expect(new DOMWrapper(document.body).get('[role="dialog"][aria-label="流程图"]').text()).not.toContain('历史执行路径尚未核实')
   wrapper.findAllComponents(RendererDialog).find(item => item.props('title') === '流程图')!.vm.$emit('update:modelValue', false)
   await flushPromises()
   await open()

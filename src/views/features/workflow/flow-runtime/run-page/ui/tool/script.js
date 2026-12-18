@@ -114,6 +114,11 @@ function bindChartStatus() {
   return {status: chart?.loading ? '正在加载流程图…' : '', error: chart?.error ?? ''}
 }
 
+function bindChartDesignNotice() {
+  const text = workflow?.chart()?.graph?.designNotice
+  return text ? {visible: true, title: text} : {visible: false}
+}
+
 function bindChartGraph() {
   const chart = workflow?.chart(), graph = chart?.graph
   if (!graph) return {visible: false}

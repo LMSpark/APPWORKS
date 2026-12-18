@@ -17,6 +17,11 @@ function bindGraph() {
   const graph = detail?.graph()
   return graph ? {...graph, visible: true} : {visible: false}
 }
+function bindDesignNotice() {
+  const text = detail?.status().designNotice
+  return text ? {visible: true, title: text + ' 点击连线可按发送和接收节点筛选步骤。'} : {visible: false}
+}
+
 function bindGraphUnavailable() {
   const state = detail?.status()
   return {visible: !!state && !state.loading && !state.ready}

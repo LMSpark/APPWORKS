@@ -10,12 +10,11 @@ import {FLOW_DESIGN_SCENARIO_ID} from '../flow-design-client'
 import type {FlowDesignGraphLayout} from '../flow-design-graph-projection'
 import {prepareFlowDesignViews} from '../flow-design-runtime'
 import {
-  applyFlowRunGraphNodeBadges,
+  projectFlowRunDesign,
   buildFlowRunGraphNodeBadges,
   FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
   type FlowRunGraphNodeBadges,
 } from './flow-run-detail-graph-projection'
-
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
 
 const MONITOR_SCENARIO_ID = FLOW_MONITOR_SCENARIO_ID
@@ -31,6 +30,7 @@ export type FlowRunDetailPreparedPage = Readonly<{
   graphLayout: FlowDesignGraphLayout
   nodeBadgeField: typeof FLOW_RUN_GRAPH_NODE_BADGE_FIELD
   nodeBadges: FlowRunGraphNodeBadges
+  designNotice: string
   assertHistory: () => void
   observeHistory: (invalidate: () => void) => () => void
 }>
@@ -151,7 +151,7 @@ export async function prepareFlowRunDetailPage(
   const nodeView = requireView(designSet?.getView('WFM_FLOW_NODE', 'default'), 'WFM_FLOW_NODE')
   const edgeView = requireView(designSet?.getView('WFM_NODE_REALATION', 'default'), 'WFM_NODE_REALATION')
   if (!queries.has(nodeView) || !queries.has(edgeView)) throw Error('流程图来源已变化')
-  applyFlowRunGraphNodeBadges(nodeView, badges)
+  const designNotice = projectFlowRunDesign(nodeView, flowid, {steps: badgeSteps, badges})
   return {
     nodeViewKey: design.nodeViewKey,
     edgeViewKey: design.edgeViewKey,
@@ -159,7 +159,7 @@ export async function prepareFlowRunDetailPage(
     waitingViewKey: buildDataViewKey(WAITING_MODEL, 'default', FLOW_WORKBENCH_SCENARIO_ID),
     graphLayout: design.graphLayout,
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
-    nodeBadges: badges,
+    nodeBadges: badges, designNotice,
     assertHistory() {
       command.assertCurrent?.()
       for (const check of queries.values()) check()

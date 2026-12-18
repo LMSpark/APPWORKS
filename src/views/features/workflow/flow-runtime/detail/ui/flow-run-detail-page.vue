@@ -107,7 +107,7 @@ const host = computed(() => {
     if (command === 'workflow.retryDetail') return loadCurrentRoute()
     if (command === 'workflow.connectDetail') return {
       controls: {dialog: RendererDialog, checkbox: FieldCheckbox, tabs: RendererTabs, tabPane: RendererTabPane, stepTable: FlowRunDetailStepTable},
-      status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value}),
+      status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value, designNotice: prepared.value?.designNotice}),
       identity: () => `实例 ${routeQuery.value.wfid} · 模型 ${routeQuery.value.flowid}`,
       canOpenRun: () => runtime.value === current && canOpenRun(),
       graph: () => {

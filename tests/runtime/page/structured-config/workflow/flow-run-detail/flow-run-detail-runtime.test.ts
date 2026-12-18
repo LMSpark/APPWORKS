@@ -287,3 +287,23 @@ it('rejects an original relation with an unresolved endpoint', async () => {
   expect(state.edgeDialogOpen.value).toBe(false)
   expect(state.edgeTargetId.value).toBe('')
 })
+
+it.each(['missing', 'matched', 'masked', 'unreadable-key', 'invalid', 'uncompleted'])('checks current design coverage without inferring an execution path (%s)', async mode => {
+  const {runtime, steps, step, http} = await createRuntime()
+  if (mode === 'matched' || mode === 'unreadable-key') http.records['WFM_FLOW_NODE']!.push({rowid: 'N2', FLOWID: 'FM-1', TITLE: 'Other', TYPEID: 12})
+  if (mode === 'unreadable-key') http.hiddenFields['WFM_FLOW_NODE'] = ['rowid']
+  if (mode === 'uncompleted') step.STATUS = '0'
+  if (mode === 'invalid') step.SendNodeModelId = ' N1 '
+  if (mode === 'masked') {
+    const read = steps.fieldAccess.bind(steps)
+    vi.spyOn(steps, 'fieldAccess').mockImplementation((row, field) => field === 'SendNodeModelId'
+      ? {...read(row, field), read: 'masked'} : read(row, field))
+  }
+  const graph = await prepareFlowRunDetailPage({runtime, wfid: 'WF-1', flowid: 'FM-1'})
+  expect(graph.designNotice).toContain('历史执行路径尚未核实')
+  expect(graph.designNotice.includes('部分步骤节点')).toBe(!['matched', 'masked'].includes(mode))
+  expect(graph.designNotice).not.toContain('N2')
+  const nodes = runtime.resolveView(graph.nodeViewKey)!
+  expect(nodes.rows[0]?.[graph.nodeBadgeField]).toBe(mode === 'unreadable-key' ? undefined : 'waiting')
+  if (mode === 'matched') expect(nodes.rows[1]?.[graph.nodeBadgeField]).toBe('completed')
+})

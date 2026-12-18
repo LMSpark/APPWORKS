@@ -53,14 +53,34 @@ export function buildFlowRunGraphNodeBadges(
 }
 
 /** 将徽标字段写入节点行（仅内存展示，不提交）。 */
-export function applyFlowRunGraphNodeBadges(nodeView: DataView, badges: FlowRunGraphNodeBadges): void {
+export function applyFlowRunGraphNodeBadges(nodeView: DataView, badges: FlowRunGraphNodeBadges, eligible?: ReadonlySet<string>): void {
   for (const row of nodeView.rows) {
     if (!isRecord(row)) continue
-    const id = rowId(row)
-    const badge = id && Object.hasOwn(badges, id) ? badges[id] : undefined
+    const id = !eligible || nodeView.fieldAccess(row, 'rowid').read === 'visible' ? rowId(row) : ''
+    const badge = id && (!eligible || eligible.has(id)) && Object.hasOwn(badges, id) ? badges[id] : undefined
     if (badge) row[NODE_BADGE_FIELD] = badge
     else Reflect.deleteProperty(row, NODE_BADGE_FIELD)
   }
 }
 
 export const FLOW_RUN_GRAPH_NODE_BADGE_FIELD = NODE_BADGE_FIELD
+
+/** 仅向本模型唯一可读的节点投影徽标。只比较可读步骤端点，不据设计图补造历史路径。 */
+export function projectFlowRunDesign(nodeView: DataView, modelId: string, input: FlowRunDesignInput): string {
+  const eligible = new Set<string>(), seen = new Set<string>()
+  for (const row of nodeView.rows) {
+    if (nodeView.fieldAccess(row, 'rowid').read !== 'visible') continue
+    const id = rowId(row)
+    if (!id) continue
+    if (seen.has(id)) eligible.delete(id)
+    else if (nodeView.fieldAccess(row, 'FLOWID').read === 'visible' && row['FLOWID'] === modelId) eligible.add(id)
+    seen.add(id)
+  }
+  applyFlowRunGraphNodeBadges(nodeView, input.badges, eligible)
+  const unmatched = (value: unknown) => value !== undefined && value !== null && value !== '' && !eligible.has(normalizeText(value))
+  const partial = input.steps.some(step => unmatched(step['SendNodeModelId']) || unmatched(step['ReceiveNodeModelId']))
+  const notice = '当前设计图叠加本次可见的步骤和待办。历史执行路径尚未核实。'
+  return partial ? `${notice}部分步骤节点无法与当前设计唯一对应，请核对步骤记录。` : notice
+}
+
+type FlowRunDesignInput = Readonly<{steps: readonly FlowRunDetailStepRow[]; badges: FlowRunGraphNodeBadges}>

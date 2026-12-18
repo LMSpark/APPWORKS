@@ -632,6 +632,11 @@
                 },
                 "children": [
                   {
+                    "id": "chartDesignNotice",
+                    "type": "r-alert",
+                    "props": {"alertType": "info", "showIcon": true, "closable": false, "onBeforeRender": "bindChartDesignNotice"}
+                  },
+                  {
                     "id": "flowChart",
                     "type": "r-graph",
                     "props": {

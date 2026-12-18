@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DataView, resolveDataViewKey, type DataSet} from '@spark-appworks/spark-data'
+import {LowcodeDataSpaceModelRenameTools} from '../../../../../../../src/platform-adapters/data-space/model-source/rename/model-rename-tools'
 import {createModelRenameHandle, createModelRenameHost} from '../../../../../../../src/platform-adapters/data-space/model-source/rename/model-rename-session'
 import {createTestProjectToolFileExecutor, dataSpacePageFixture} from '../../data-space-page.fixture'
 
@@ -26,14 +27,14 @@ async function readToolFile(dataSet:DataSet,pageId:string,fileName:'rule.json'|'
     return row['text']
   }finally{view.dataTable?.destroyView(view.viewId)}
 }
-function toolFixture() {
+function toolFixture(onRead?: (key: string) => void) {
   const files = new Map<string, string>(), saves: string[] = [], pages = ['ONE', 'TWO'], targets = new Map<string, string>(), versions = new Map<string, string>()
   let lose = '', denyRead = '', beforeSave: (() => void) | undefined
   for (const id of pages) {
     files.set(`${id}/rule.json`, JSON.stringify({type: 'r-table', props: {dataViewKey: 'A@Orders@shared'}}))
     files.set(`${id}/script.js`, ''); files.set(`${id}/style.css`, '')
   }
-  const f = fixture({projectToolFileExecutor:createTestProjectToolFileExecutor(files,saves,{beforeRead:key=>{if(denyRead===key)throw new Error('file unavailable')},beforeWrite:()=>beforeSave?.(),afterWrite:key=>{if(lose===key.split('/')[0]){lose='';throw new Error('tool receipt lost')}
+  const f = fixture({projectToolFileExecutor:createTestProjectToolFileExecutor(files,saves,{beforeRead:key=>{onRead?.(key);if(denyRead===key)throw new Error('file unavailable')},beforeWrite:()=>beforeSave?.(),afterWrite:key=>{if(lose===key.split('/')[0]){lose='';throw new Error('tool receipt lost')}
       if(f?.workspaces[0]?.project.findPageTool(key.split('/')[0]??'')?.isDirty())throw new Error('本地编辑期间文件写入结果未知')},
     canWrite:target=>!f?.workspaces[0]?.project.findPageTool(String(target.fields['pageId']))?.isDirty(),
     snapshotFields:target=>{const page=f?.workspaces[0]?.project.findPageTool(String(target.fields['pageId'])),fileName=String(target.fields['fileName']);
@@ -1040,4 +1041,25 @@ it.each(['ProjectToolCatalog','ProjectToolFile'])('rejects incomplete %s before 
     expect(writes(t.f)).toHaveLength(0)
     expect(t.saves).toEqual([])
   } finally {reads.mockRestore(); session.dispose()}
+})
+
+it.each(['preview','before-save','readback'])('rejects a catalog change during the last file read in %s', async phase => {
+  let armed = false, reads = 0
+  const t = toolFixture(key => {
+    if (!armed || key !== 'TWO/script.js' || ++reads !== (phase === 'readback' ? 2 : 1)) return
+    armed = false
+    if (phase === 'before-save') t.pages.push('THREE')
+    else t.versions.set('ONE','rule=3;script=2;style=1')
+  })
+  for (const id of t.pages) t.files.set(`${id}/rule.json`, JSON.stringify({type:'r-table',props:{dataViewKey:'B@Orders@shared'}}))
+  const session = await t.f.open('A')
+  const prepare = () => LowcodeDataSpaceModelRenameTools.prepare({
+    dataSet: session.metadataDataSet, targetId: 'A', before: 'Orders', after: 'SalesOrders', assertLive: () => {},
+  })
+  const plan = phase === 'preview' ? undefined : await prepare()
+  armed = true
+  await expect(!plan ? prepare() : phase === 'before-save' ? plan.assertCurrent() : plan.complete(false)).rejects.toThrow(/清单或发布指针已变化/)
+  expect(armed).toBe(false)
+  expect(writes(t.f)).toHaveLength(0)
+  expect(t.saves).toEqual([])
 })

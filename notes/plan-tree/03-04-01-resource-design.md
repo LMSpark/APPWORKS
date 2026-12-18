@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1183 批（03-04-01-03，本地）。[模型改名](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L280)在预览、提交前检查和最终回读各自读完工具文件后，重新查询蓝图清单并对照原发布指针。出现新页面或版本变化时，提交前要求重新预览，提交后保留未确认状态。[三项反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1046)在读取末页脚本时改变清单，验证三处均拒绝过期结果。仅覆盖本地模拟读取，未证明服务端并发写入条件。
+
 2026-12-19 第 1182 批（03-04-01-02，本地）。[模型预览](../../src/platform-adapters/data-space/view-design/preview/query-preview.ts#L402)在字段目录读取前固定原选择。[装配与查询](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L290)核空间、表、模型键与名称或文件来源、命名视图实例。草稿覆盖不得换源。[八种异常](../../tests/runtime/data-space/view-design/view-design.test.ts#L615)覆盖错空间、同名异键、错文件、同名视图替换及草稿来源改变。[订单预览](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L230)在选择对象改成客户后仍读取订单字段与原行。未取真实业务数据或服务权限证据。
 
 2026-12-19 第 1181 批（03-04-01-01，本地）。[目标确认](../../src/platform-adapters/data-space/view-design/view-design-helpers.ts#L42)保留 Base_DataSet 唯一可读行与原查询证明。[设计入口](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L108)在采用远端缓存内容前、构造和返回会话前复核。[四种时序](../../tests/runtime/data-space/metadata/design-session.test.ts#L1425)覆盖缓存回读、完整装配期间切换目标或同键重读。旧调用释放元数据和已装配实例，工作稿不被覆盖，零写入。同键重读先证明成功返回原键。未验实服切域和并发修改。
@@ -32,13 +34,13 @@
 
 2026-12-17 第 879 批（03-04-01-02，合并回归）。第 812 批增加的整批证明复核暴露 Excel 换源按提交次序先读字段、再读父配置时，级联使刚取得的字段证明失效。[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L453)在丢弃本批草稿前按查询级联排出父子次序，成环即拒绝。仅重排本批读取，保留提交次序、完整性和逐视图原次证明。[换源恢复](../../tests/runtime/page/semi-structured/excel-import/excel-import-target.test.ts#L189)验证显式采用时父配置先于字段读取，无新增写入，不据此确认原命令成功。编辑器、换源和设计客户端三文件 81 例通过。
 
-2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L113)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1025)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
+2026-12-17 第 813 批（03-04-01-03，本地）。[工具依赖读取](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L114)在已读行数等于总数但仍有后续页时拒绝确认完整。[清单和文件两组反例](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L1026)用另一空间同名模型排除已有引用干扰，模拟后续页标志，确认解绑及改名预览都被阻止，无数据库或工具文件写入。未验证实服清单覆盖及企业版本采用。
 
 2026-12-17 第 812 批（03-04-01-02，本地）。原回执无效且明确采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L216)核文件投影总数及后续页标志，其他来源核正式完整结果。整批接受前逐个复核原查询证明。[同表双视图](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)补测首份仍有后续页时不读第二份、读取第二份期间首份同条件重查时不确认整批，两者均保留核验状态，不重发保存。测试用文件视图和模拟分页标志，未验实服分页、删除及多行文件投影。
 
 2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L499)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。
 
-2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L214)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L970)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L268)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L431)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
+2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L215)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L971)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L269)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L431)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
 
 2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L205)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
 
@@ -50,9 +52,9 @@
 
 2026-12-14 第 323 批（03-04-01-03，本地验证）。[原生场景发布预检](../../packages/spark-data/src/runtime-data-set-plan/builder.ts#L715)核对普通视图集合、所属模型和运行名称。[发布入口](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L567)验证仅删除 detail 也拒发旧计划，不写快照或切指针。[独立重开](../../packages/spark-data/src/tests/runtime-data-set-plan.test.ts#L576)对照新旧计划，旧实例保留 detail，新实例只装配 default。未验证企业正式采用。
 
-2026-12-14 第 322 批（03-04-01-03，本地验证）。[解除前](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L70)与[定义保存前](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L130)通过 [ProjectToolCatalog 与 ProjectToolFile](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L81)检查工作规则、脚本和目录指向的发布版本，复查目录及指针。缺目录、读取失败或发现静态引用均拒绝。[六种页面条件](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L288)覆盖待保存期间新增引用及其他场景同名不拦截，[缺目录](../../tests/runtime/data-space/view-design/view-metadata.test.ts#L329)单验。脚本按名称文本保守匹配，可能误报同名常量或漏掉动态拼接，未证明服务端原子性与新版本实际采用。
+2026-12-14 第 322 批（03-04-01-03，本地验证）。[解除前](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L70)与[定义保存前](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L130)通过 [ProjectToolCatalog 与 ProjectToolFile](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L82)检查工作规则、脚本和目录指向的发布版本，复查目录及指针。缺目录、读取失败或发现静态引用均拒绝。[六种页面条件](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L289)覆盖待保存期间新增引用及其他场景同名不拦截，[缺目录](../../tests/runtime/data-space/view-design/view-metadata.test.ts#L329)单验。脚本按名称文本保守匹配，可能误报同名常量或漏掉动态拼接，未证明服务端原子性与新版本实际采用。
 
-2026-12-14 第 321 批（03-04-01-03，本地验证）。[模型改名检查](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L237)遍历页面事件数组、确认及取消分支、后续动作和宿主命令结果视图。[工作与发布对照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L318)核工作文件迁移保留命令输入和其他场景，发布快照仍引用旧模型则阻止数据库和文件写入。解绑清单接入见第 322 批。
+2026-12-14 第 321 批（03-04-01-03，本地验证）。[模型改名检查](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L238)遍历页面事件数组、确认及取消分支、后续动作和宿主命令结果视图。[工作与发布对照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L319)核工作文件迁移保留命令输入和其他场景，发布快照仍引用旧模型则阻止数据库和文件写入。解绑清单接入见第 322 批。
 
 2026-12-14 第 320 批（03-04-01-03，本地验证）。[解除模型或文件绑定](../../src/platform-adapters/data-space/view-design/session/design-session-binding.ts#L63)在候选装配后复核原查询、文件身份与提交状态、视图、关系和级联草稿。[六种变化](../../tests/runtime/data-space/metadata/design-session.test.ts#L748)均拒绝旧候选并释放装配实例，保留后续编辑。这里只验证场景内依赖，全应用页面、脚本及发布版本影响清单仍待核。
 

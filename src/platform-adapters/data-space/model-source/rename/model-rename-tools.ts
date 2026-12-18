@@ -74,6 +74,7 @@ export class LowcodeDataSpaceModelRenameTools {
       plan.changes.push(...parsed.changes)
       plan.#files.set(pageId, {rule, script, next: parsed.text})
     }
+    await plan.assertCatalog()
     return plan
   }
 
@@ -275,20 +276,28 @@ export class LowcodeDataSpaceModelRenameTools {
     return {text: changes.length ? `${JSON.stringify(root, null, 2)}\n` : text, changes}
   }
 
+  // 逐个异步读取工具期间也可能新增页面或发布版本，交付检查结果前再核对一次。
+  private async assertCatalog(afterCommit = false): Promise<void> {
+    if (JSON.stringify(await this.inventory()) !== JSON.stringify(this.#catalog)) {
+      throw new Error(afterCommit ? '蓝图工具清单或发布指针已变化，改名文件尚未全部确认' : '蓝图工具清单或发布指针已变化，请重新预览改名')
+    }
+  }
+
   /** 数据库派发前核对完整清单及读取基线，不覆盖本地工具草稿。 */
   async assertCurrent(): Promise<void> {
-    if (JSON.stringify(await this.inventory()) !== JSON.stringify(this.#catalog)) throw new Error('蓝图工具清单或发布指针已变化，请重新预览改名')
+    await this.assertCatalog()
     await this.checkPublished()
     for (const [id, file] of this.#files) {
       const rule = await this.readFile(id, 'rule.json')
       const script = await this.readFile(id, 'script.js')
       if (rule !== file.rule || script !== file.script) throw new Error(`工具 ${id} 已变化，请重新预览改名`)
     }
+    await this.assertCatalog()
   }
 
   /** 数据库确认后逐工具核验及保存；丢回执按目标原文确认，已完成文件不重写。 */
   async complete(reconcile: boolean): Promise<void> {
-    if (JSON.stringify(await this.inventory()) !== JSON.stringify(this.#catalog)) throw new Error('蓝图工具清单或发布指针已变化，改名文件尚未全部确认')
+    await this.assertCatalog(true)
     for (const [id, file] of this.#files) {
       const script = await this.readFile(id, 'script.js'); this.assertScript(id, script)
       let expected = file.rule, next = file.next
@@ -311,12 +320,13 @@ export class LowcodeDataSpaceModelRenameTools {
         if (this.fieldNames.size ? remote!==file.next : this.patch(id, remote).changes.length>0) throw new Error(`工具 ${id} 出现未预览的旧名引用`)
       }
     }
-    if (JSON.stringify(await this.inventory()) !== JSON.stringify(this.#catalog)) throw new Error('蓝图工具清单或发布指针已变化，改名文件尚未全部确认')
+    await this.assertCatalog(true)
     await this.checkPublished()
     for (const id of this.pageIds) {
       const rule = await this.readFile(id, 'rule.json')
       const script = await this.readFile(id, 'script.js'); this.assertScript(id, script)
       if (this.fieldNames.size ? rule!==this.#files.get(id)?.next : this.patch(id, rule).changes.length>0) throw new Error(`工具 ${id} 回读仍有旧名引用，未自动补写`)
     }
+    await this.assertCatalog(true)
   }
 }

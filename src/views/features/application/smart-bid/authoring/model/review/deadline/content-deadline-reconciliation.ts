@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-reconciliation
  * 职责：动作54在同一截止判断中逐义务合并同批文件和平台栏。
  * 边界：只读原证据，不据内容一致推断送达、开启或准入，不持久化。
+ * AI用途：将同一截止批次的实件与栏位比较结果交给复核人。
  */
 import {reconcileDeadlineFieldValues} from './content-deadline-field-reconciliation'
 import {reconcileDeadlinePackageMembers} from './content-deadline-package-reconciliation'
@@ -10,7 +11,9 @@ import {projectSubmissionOpeningDisposition} from '@/views/features/application/
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {prepareTenderFollowupNotice} from '@/views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice'
 
+/** 提供同批已提交栏位与批准值的比较输入。 */
 type FieldSource=Parameters<typeof reconcileDeadlineFieldValues>[0]
+/** 提供同批实包、原办理及成员位置的核对输入。 */
 type PackageSource=Parameters<typeof reconcileDeadlinePackageMembers>[0]
 
 /** 来件中的包引用只在已核截止组合唯一指出原实包时配对。 */

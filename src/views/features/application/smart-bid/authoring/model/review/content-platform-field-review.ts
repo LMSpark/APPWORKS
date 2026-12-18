@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-platform-field-review
  * 职责：固定动作45平台拟填栏位、已采用答复及获准值。
  * 边界：读取方对证采用和批准原记录；拟填版本不表示已保存或提交。
+ * AI用途：比对批准值、保存值与提交值时，逐栏核对回执列出的观察记录。
  */
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -9,7 +10,9 @@ import {buildDataViewKey,type DataView,type ViewMetadata} from '@spark-appworks/
 import {hasCompleteSingleContentResult,hasContentScopeCondition,type ContentRevisionReadHost} from '../content-revision-reader'
 import {readPlatformSubmissionReceipt} from './submission/content-submission-receipt-reader'
 
+/** 用项目、修订、分工与栏位四项共同定位拟填目标。 */
 type FieldSelection=Readonly<{projectId:string;revisionId:string;assignmentId:string;fieldId:string}>
+/** 把当前栏位与采用答复及拟填内容关联，供核算版本。 */
 type ProposedField=FieldSelection&Readonly<{
  responseId:string;fieldRuleRef:string;approvalRef:string;value:unknown;unit:string|null;assertCurrent:()=>void
 }>
@@ -35,13 +38,17 @@ export async function readPlatformFieldReviewVersion(selection:FieldSelection,re
   assertCurrent:()=>original.assertCurrent()})
 }
 
+/** 审定时读取的栏位版本，作为实填值比较基准。 */
 type ApprovedField=Awaited<ReturnType<typeof readPlatformFieldReviewVersion>>
+/** 保留办理批次、观察阶段、原值和单位，区分保存与提交。 */
 type FieldObservation=FieldSelection&Readonly<{
  stage:'DRAFT'|'SAVED'|'SUBMITTED';attemptRef:string;observationRef:string;value:unknown;unit:string|null;assertCurrent:()=>void
 }>
+/** 原办理接收回执明确列出的观察引用及有效性检查。 */
 type SubmissionEvidence=Readonly<{
  projectId:string;revisionId:string;attemptRef:string;receiptRef:string;observationRefs:readonly string[];assertCurrent:()=>void
 }>
+/** 按保存或提交阶段选择原办理，提交时须对证回执。 */
 type ExpectedObservation=Readonly<{stage:'SAVED'|'SUBMITTED';attemptRef:string;submission?:SubmissionEvidence}>
 
 /** 回读值须属于同一办理和栏位，保存值不能证明提交态。 */

@@ -2,13 +2,17 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-field-reconciliation
  * 职责：给动作54已核截止批次关联同批平台栏回读及批准值比较。
  * 边界：栏位比对不改变送达、实件装入、开启或准入结论。
+ * AI用途：按义务找到同批提交值并与原批准值比较。
  */
 import type {reconcileSubmissionDeadline} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {readSubmittedPlatformFields} from '../content-platform-field-review'
 
+/** 已完成渠道截止核对的结果，限定栏位比较批次。 */
 type Deadline=ReturnType<typeof reconcileSubmissionDeadline>
+/** 同次接收回执覆盖的已提交栏位读取结果。 */
 type Batch=Awaited<ReturnType<typeof readSubmittedPlatformFields>>
+/** 按义务、分工和栏位标识对齐本批实填值。 */
 type Field=Readonly<{obligationId:string;assignmentId:string;fieldId:string}>
 const key=(attemptRef:string,assignmentId:string,fieldId:string)=>JSON.stringify([attemptRef,assignmentId,fieldId])
 

@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-review-findings-reader
  * 职责：批读固定目标及检查器版本的原 CheckFinding 记录。
  * 边界：零问题只证明查询结果为零；已完成检查及用途许可仍由独立原记录证明。
+ * AI用途：按目标摘要和检查器摘要配对问题，单独确认检查是否完成。
  */
 import {buildDataViewKey,type DataViewFilterTree,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -9,8 +10,11 @@ import {matchesRegistrationBindings} from '../../../authority/original-registrat
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 import type {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
 
+/** 用目标和检查器两项摘要限定本次问题读取。 */
 type FindingSelection=Readonly<{targetHash:string;checkerHash:string}>
+/** 交给审定检查投影的单项问题记录。 */
 type ReviewFinding=Parameters<typeof projectReviewChecks>[1][number]
+/** 把已完成检查绑定到对应目标与检查器版本。 */
 type CompletedCoverage=Parameters<typeof projectReviewChecks>[0][number]&FindingSelection
 const fields=['id','projectId','targetHash','checkerHash','anchor','code','severity','status','message']
 const isDigest=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value)

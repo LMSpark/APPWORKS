@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-delivery-freeze-reader
  * 职责：通过指定 DataView 查询原冻结，不读取当前选件指针。
+ * 边界：查空或原键冲突时不能用新选件重建原冻结。
+ * AI用途：按原冻结请求查询，区分确认冻结和结果未定。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {readOriginalDeliveryFreeze} from '@/views/features/application/smart-bid/domain/content/review/delivery-freeze-recovery'
@@ -8,6 +10,7 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {isRecord} from '@spark-appworks/spark-utils'
 import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../content-revision-reader'
 
+/** 限定独立回读所用的原冻结请求身份。 */
 type Request=Parameters<typeof readOriginalDeliveryFreeze>[0]
 type Frozen=Extract<Awaited<ReturnType<typeof readOriginalDeliveryFreeze>>,{status:'FROZEN'}>
 const scopeFields=['projectId','requestKey','requestDigest']

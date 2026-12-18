@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-submission-package-reader
  * 职责：由 SPARK data 的原装封记录定位第50项应重开的固定原包。
+ * 边界：只重开原登记指向的资源版本，不能用同名包替换。
+ * AI用途：沿装封办理和资源版本重开实包，再做成员比较。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -10,8 +12,11 @@ import type {readFrozenDeliveryZipPackageMembers} from './content-package-review
 import type {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 
+/** 重开冻结交付包时使用的已定位原包来源。 */
 type Source=Parameters<typeof readFrozenDeliveryZipPackageMembers>[0]
+/** 按包键和原装封请求共同定位登记。 */
 type Selection=Readonly<{packageId:string;packingRequestRef:string}>
+/** 限定项目、原装封登记与待重开的资源版本。 */
 type ResourceScope=Selection&Readonly<{projectId:string;resourceVersionId:string}>
 const scopeFields=[['id','packageId'],['projectId','projectId'],['packingRequestRef','packingRequestRef']] as const
 const fields=['id','projectId','packingRequestRef','format','packageHash','resourceVersionId',
@@ -60,6 +65,7 @@ export async function readPackingRegistrationIdentity(host:ContentRevisionReadHo
  }})
 }
 
+/** 保留候选包元数据及授权读取入口，原字节另行取得。 */
 type PackingEvidence=Readonly<{
  candidate:Omit<Awaited<ReturnType<typeof packFrozenDeliveryZip>>,'bytes'>
  openAuthorized:Parameters<typeof readRegisteredSubmissionZipSource>[2]

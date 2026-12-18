@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/production/production-scenario-views
  * 职责：为正式共享场景提供 ProducedFile 原登记及实件核验视图。
+ * 边界：声明查询范围与投影，数据权限由原查询提供。
+ * AI用途：区分登记回查、实件核验及文件用途所需的读取字段。
  */
 import type {ViewMetadata} from '@spark-appworks/spark-data'
 import {fileObservationView} from '../content-file-answer-reader'

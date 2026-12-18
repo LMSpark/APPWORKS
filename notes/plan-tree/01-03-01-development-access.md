@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1070 批（SmartBid 审定与交付）。[原次证明](03-05-05-02-01-13-bid-authoring.md#验收标准)串联审定目标、冻结选件、实包成员、放行要求、待发登记与渠道接收。23 个模块和 59 个模型已按清单核对生成分片，分别说明批准范围、包内位置和实填观察的取证条件。
+
 2026-12-18 第 1069 批（SmartBid 编制）。[原企业和作者](03-05-05-02-01-13-bid-authoring.md#验收标准)限定正文工作区。[三版预演](../../src/views/features/application/smart-bid/authoring/model/content-candidate-reader.ts#L125)区分候选文本来源和当前头目标，[正式制件输入](../../src/views/features/application/smart-bid/authoring/model/adoption/adopted-production-reader.ts#L19)核实原采用、合并修订与提交凭据。14 份分片已核对，不以预演替代正式采用。
 
 2026-12-18 第 1068 批（CRM、导航宿主与企业办理）。[客户设置](../../src/views/features/application/crm/ui/customer-setting-list.vue#L2)区分权限与移交入口。[导航宿主](03-06-05-query-analysis.md#验收标准)核对唯一资源。[应用直授](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L25)、[模块撤销](../../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts#L14)与[默认应用资格](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L11)分开核对原企业和目标。核对 16 份分片，四个目录三类阻断从 16 降至 0。

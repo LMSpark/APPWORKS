@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/content-review-workspace
  * 职责：按动作45固定清单读取实件、拟填栏、原批准及检查结果。
+ * 边界：只装配本轮证据，不产生批准或替代制作登记。
+ * AI用途：按固定清单组织审定读取，标明缺少的文件或栏位证据。
  */
 import {readContentApprovals} from './content-approval-reader'
 import {readApprovalCoverageEvidence} from './content-approval-coverage'
@@ -9,8 +11,11 @@ import {readContentReviewCoverageFromFindings} from './content-review-coverage-r
 import {bindReviewVersions} from './content-review-versions'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 
+/** 本轮待绑定版本的审定目标和修订范围。 */
 type ReviewSelection=Parameters<typeof bindReviewVersions>[0]
+/** 本轮批读制作登记时需要的单件定位信息。 */
 type FileTarget=Parameters<typeof readRegisteredProducedFileReviewVersions>[1][number]
+/** 供本轮审定绑定的单个栏位版本依据。 */
 type FieldProof=Extract<Parameters<typeof bindReviewVersions>[1][number],{kind:'FIELD'}>['source']
 
 /** 审定范围由固定清单交入，证据始终随原查询和来源失效。 */

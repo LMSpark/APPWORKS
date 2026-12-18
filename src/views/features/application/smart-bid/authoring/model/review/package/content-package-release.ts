@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-package-release
  * 职责：第50项按当次要求核放行证据，供第51项绑定最终待发包。
+ * 边界：放行只针对同一包和选件摘要，不代表渠道接收。
+ * AI用途：核对本次选件、批准、签署要求与证据的逐项对应。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
@@ -9,11 +11,15 @@ import {hasContentScopeCondition,type ContentRevisionReadHost} from '../../conte
 type Scope=Readonly<{projectId:string;packageId:string;packageHash:string;selectionHash:string}>
 /** Current member comparison from an independently observed final package. */
 type PackageProof=Scope&Readonly<{membershipMatches:boolean;assertCurrent:()=>void}>
+/** 按目标区分选件使用、审定批准及签署三类要求。 */
 type Requirement=Readonly<{kind:'SELECTION_USE'|'APPROVAL'|'SIGNATURE';targetId:string}>
+/** 同一实包与选件下针对特定要求的证据引用及决定。 */
 type Evidence=Scope&Requirement&Readonly<{evidenceRef:string;accepted:boolean;assertCurrent:()=>void}>
 const key=({kind,targetId}:Requirement)=>JSON.stringify([kind,targetId])
 
+/** 指定签署对象、签署人及签署位置，防止错用签名。 */
 type SignatureTarget=Readonly<{targetId:string;signerRef:string;positionRef:string}>
+/** 把签署结果与当前包范围和指定签署目标一并核验。 */
 type SignatureCheck=Scope&SignatureTarget&Readonly<{
  signatureRef:string;verificationRef:string;valid:boolean;assertCurrent:()=>void
 }>

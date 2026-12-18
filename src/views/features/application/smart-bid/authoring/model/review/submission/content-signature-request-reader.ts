@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/submission/content-signature-request-reader
  * 职责：经原签署命名视图读取动作46的原请求结果。
+ * 边界：查空保留未知，不能重复发起签署。
+ * AI用途：按原请求键和摘要核查签署状态与已签对象。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {recoverSignatureRequest} from '@/views/features/application/smart-bid/domain/content/review/submission/signature-request'
@@ -8,6 +10,7 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import type {ContentRevisionReadHost} from '../../content-revision-reader'
 
+/** 原签署恢复输入，包含办理身份及待签对象约束。 */
 type Request=Parameters<typeof recoverSignatureRequest>[0]
 const keys=['projectId','requestKey','requestDigest'] as const
 const fields=[...keys,'objectKind','objectRef','objectVersion','objectHash','positionRef','signerRef','state'] as const

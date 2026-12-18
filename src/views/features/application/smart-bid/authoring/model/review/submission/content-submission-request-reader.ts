@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/submission/content-submission-request-reader
  * 职责：独立回读第51项原待发请求，为第52项提供同一请求证明。
+ * 边界：原请求登记与渠道送达分别取证。
+ * AI用途：按原请求键、摘要和载荷复核登记，查空时保留未知。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
@@ -10,11 +12,12 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import type {ContentRevisionReadHost} from '../../content-revision-reader'
 import type {prepareSubmissionRequest} from './content-submission-preflight'
 
+/** 已准备的待发请求，提供原办理键、请求键与摘要。 */
 type Prepared=Awaited<ReturnType<typeof prepareSubmissionRequest>>
 const scopeFields=[['projectId','projectId'],['id','attemptRef'],['requestKey','requestKey']] as const
 const fields=['id','projectId','requestKey','requestDigest','requestPayload']
 function valid(view:DataView){
- return view.dataTable?.modelBinding?.modelName==='SubmissionAttempt'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
+ return view.dataTable?.modelBinding?.modelName==='SubmissionAttempt'&&view.viewId==='originalRequest'&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
   matchesOriginalRegistrationScope(view,scopeFields)
 }
@@ -25,7 +28,7 @@ export async function readRegisteredSubmissionRequest(host:ContentRevisionReadHo
  const {runtime,scenarioId,projectId}=host
  const {attemptRef,requestKey,requestDigest}=original
  host.assertCurrent()
- if(![scenarioId,attemptRef,requestKey].every(identity)||projectId!==original.projectId||!/^[a-f0-9]{64}$/u.test(requestDigest))
+ if(![scenarioId,projectId,attemptRef,requestKey].every(identity)||projectId!==original.projectId||!/^[a-f0-9]{64}$/u.test(requestDigest))
   throw Error('SUBMISSION_REQUEST_READ_SCOPE')
  const key=buildDataViewKey('SubmissionAttempt','originalRequest',scenarioId),view=runtime.resolveView(key)
  if(!view||!valid(view)||view.hasEditingChanges())throw Error('SUBMISSION_REQUEST_READ_VIEW')
@@ -34,11 +37,13 @@ export async function readRegisteredSubmissionRequest(host:ContentRevisionReadHo
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent()
-  if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
+  if(host.runtime!==runtime||host.scenarioId!==scenarioId||host.projectId!==projectId||original.projectId!==projectId||
+   original.attemptRef!==attemptRef||original.requestKey!==requestKey||original.requestDigest!==requestDigest||
+   runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
    Object.entries(context).some(([field,value])=>view.queryContext[field]!==value))throw Error('SUBMISSION_REQUEST_READ_STALE')
  }
  const refreshed=await view.requestRefresh({defer:false})
- if(refreshed.refreshStatus!=='read')throw Error('SUBMISSION_REQUEST_READ_STALE')
+ if(!refreshed.success||refreshed.refreshStatus!=='read')throw Error('SUBMISSION_REQUEST_READ_STALE')
  assertScope()
  if(!view.isCompleteResult()||view.rows.length>1)
   throw Error('SUBMISSION_REQUEST_READ_INCOMPLETE')

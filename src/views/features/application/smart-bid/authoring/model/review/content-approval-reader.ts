@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-approval-reader
  * 职责：按项目和原批准 ID 读取动作45的固定 Approval 记录。
  * 边界：不选最近批准、不判断当前用途、不推断项目批准所覆盖的平台栏。
+ * AI用途：按原批准键恢复审定依据，再交覆盖检查核实适用范围。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'

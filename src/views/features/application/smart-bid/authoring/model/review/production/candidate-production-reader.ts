@@ -1,12 +1,15 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/production/candidate-production-reader
  * 职责：动作40从固定候选及原册节点准备供审稿制作请求。
+ * 边界：供审稿不构成正式交付件或采用决定。
+ * AI用途：从指定候选和册节点生成可追溯的供审稿制作输入。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {CONTENT_ROOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/hashes/content-root-hash'
 import {prepareProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-request'
 import {readCandidateContent} from '../../content-candidate-reader'
 
+/** 制作请求所需参数组，供固定候选和原册节点复用。 */
 type Production=Parameters<typeof prepareProductionRequest>
 
 /** 供审请求复用候选的正式节点与根摘要证明，不沿当前活动修订猜选。 */

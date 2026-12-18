@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-review-coverage-reader
  * 职责：用固定审定范围、原批准及本次检查证明读取动作45覆盖结果。
  * 边界：只组合原证据；检查写入、审定决策及交付放行由原业务动作负责。
+ * AI用途：汇总批准与检查时保留各自的原记录和失效检查。
  */
 import {compareReviewCoverage} from '@/views/features/application/smart-bid/domain/content/review/review-coverage'
 import {projectReviewChecks} from '@/views/features/application/smart-bid/domain/content/review/review-check-evidence'
@@ -10,14 +11,19 @@ import type {readApprovalCoverageEvidence} from './content-approval-coverage'
 import {readFindingsForCompletedCoverage} from './content-review-findings-reader'
 import type {ContentRevisionReadHost} from '../content-revision-reader'
 
+/** 覆盖比较所需的固定目标及其原证明集合。 */
 type CoverageInput=Parameters<typeof compareReviewCoverage>[0]
+/** 确定本轮项目、修订和目标清单，并保留失效检查。 */
 type CoverageSelection=Readonly<{projectId:string;revisionId:string;targets:CoverageInput['targets'];assertCurrent:()=>void}>
+/** 同一修订的已完成检查和问题记录，二者须分别确认。 */
 type CoverageChecks=Readonly<{
  projectId:string;revisionId:string
  completed:Parameters<typeof projectReviewChecks>[0];findings:Parameters<typeof projectReviewChecks>[1]
  assertCurrent:()=>void
 }>
+/** 原批准与判定共同确认的覆盖范围。 */
 type ApprovalProof=Awaited<ReturnType<typeof readApprovalCoverageEvidence>>
+/** 为已完成检查提供可核对的问题查询输入。 */
 type CompletedCoverageSource=Parameters<typeof readFindingsForCompletedCoverage>[1]
 
 /** 当前检查必须来自所选修订；旧批准沿原判定证据比较有效摘要。 */

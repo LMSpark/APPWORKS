@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/production/production-registration-reader
  * 职责：动作41从制作文件视图核对原登记，同输出异摘要交制作人核查。
+ * 边界：只核对登记结果，不因查空重新制作。
+ * AI用途：按原制作请求核对输出身份和摘要，识别冲突登记。
  */
 import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'

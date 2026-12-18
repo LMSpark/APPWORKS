@@ -2,13 +2,17 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-review-versions
  * 职责：为本轮固定审定清单绑定逐件实件及逐栏拟填版本的原读取证明。
  * 边界：旧实件沿用决定由审定清单负责；字段必须来自当前修订的已采用答复。
+ * AI用途：把每个审定目标匹配到本次可读的版本证明。
  */
 import type {readContentReviewCoverage} from './content-review-coverage-reader'
 import type {readProducedFileReviewVersion} from './content-produced-file-review'
 import type {readPlatformFieldReviewVersion} from './content-platform-field-review'
 
+/** 版本绑定后交给覆盖读取的固定审定清单。 */
 type CoverageSelection=Parameters<typeof readContentReviewCoverage>[0]
+/** 待由实件或栏位原证据补齐版本摘要的目标。 */
 type ReviewTarget=Omit<CoverageSelection['targets'][number],'versionHash'>
+/** 区分文件重开证明和栏位拟填证明，按目标类型绑定。 */
 type ReviewVersion=Readonly<{kind:'FILE';source:Awaited<ReturnType<typeof readProducedFileReviewVersion>>}>|
  Readonly<{kind:'FIELD';source:Awaited<ReturnType<typeof readPlatformFieldReviewVersion>>}>
 const key=(kind:string,targetId:string)=>JSON.stringify([kind,targetId])

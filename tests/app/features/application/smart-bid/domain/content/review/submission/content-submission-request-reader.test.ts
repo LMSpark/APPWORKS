@@ -44,7 +44,11 @@ it('reads a fixed original request and rejects payload drift despite an unchange
   scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
  const original={...payload,requestDigest}
  try{
-  expect((await readRegisteredSubmissionRequest(host,original)).state).toBe('UNKNOWN')
+  const missing=await readRegisteredSubmissionRequest(host,original)
+  expect(missing.state).toBe('UNKNOWN')
+  host.projectId='OTHER'
+  expect(()=>missing.assertCurrent()).toThrow('SUBMISSION_REQUEST_READ_STALE')
+  host.projectId='P'
   const page=createContentSubmissionScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host)
   const signal=new AbortController().signal
   const readPage=()=>page.invoke('content.submission.readOriginal',original,signal)
@@ -56,6 +60,9 @@ it('reads a fixed original request and rejects payload drift despite an unchange
   rows=[row]
   const result=await readRegisteredSubmissionRequest(host,original)
   expect(result).toMatchObject({state:'REGISTERED',attemptRef:'A',requestDigest})
+  original.requestDigest='a'.repeat(64)
+  expect(()=>result.assertCurrent()).toThrow('SUBMISSION_REQUEST_READ_STALE')
+  original.requestDigest=requestDigest
   eventView.filterExpression={field:'id',operator:'eq',value:'OTHER'}
   await expect(readPage()).rejects.toThrow('SUBMISSION_EVENTS_VIEW_REQUIRED')
   expect(executeEvents).not.toHaveBeenCalled()

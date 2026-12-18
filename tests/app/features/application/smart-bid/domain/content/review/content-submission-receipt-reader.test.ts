@@ -4,7 +4,7 @@ import {readPlatformSubmissionReceipt} from '@/views/features/application/smart-
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 
-it('uses only the original channel reception event and its explicitly covered observations',async()=>{
+function setupReceipt(){
  const row={id:'REC',projectId:'P',revisionId:'R',attemptRef:'SEND',eventKind:'RECEIVED',observationRefs:['OBS']}
  const filters=([['projectId','projectId'],['id','receiptRef'],['attemptRef','attemptRef']] as const)
   .map(([field,ParamName])=>({field,operator:'eq' as const,value:{Type:'GetInputParam',ParamName}}))
@@ -19,6 +19,44 @@ it('uses only the original channel reception event and its explicitly covered ob
  })})
  const host={runtime:{resolveView:()=>view},scenarioId:'S',projectId:'P',assertCurrent:()=>{}}
  const selection={receiptRef:'REC',attemptRef:'SEND',revisionId:'R'}
+ return {ds,host,selection,view,row}
+}
+
+it.each(['projectId','scenarioId','runtime','revisionId','attemptRef','receiptRef'] as const)('invalidates reception on change of %s',async field=>{
+ const {ds,host,selection}=setupReceipt()
+ try{
+  const receipt=await readPlatformSubmissionReceipt(host,selection)
+  if(field==='runtime')host.runtime={...host.runtime}
+  else if(field==='projectId'||field==='scenarioId')host[field]='OTHER'
+  else selection[field]='OTHER'
+  expect(()=>receipt.assertCurrent()).toThrow('CONTENT_PLATFORM_RECEIPT_STALE')
+ }finally{ds.destroy()}
+})
+
+it('protects the in-flight reception and refuses extra filters',async()=>{
+ const {ds,host,selection,view}=setupReceipt()
+ try{
+  const pending=readPlatformSubmissionReceipt(host,selection)
+  const competing=readPlatformSubmissionReceipt(host,{...selection,receiptRef:'OTHER'})
+  await Promise.all([expect(competing).rejects.toThrow('CONTENT_PLATFORM_RECEIPT_STALE'),
+   expect(pending).resolves.toMatchObject({receiptRef:'REC'})])
+  expect(view.queryContext['receiptRef']).toBe('REC')
+  view.filterExpression={field:'id',operator:'eq',value:'OTHER'}
+  await expect(readPlatformSubmissionReceipt(host,selection)).rejects.toThrow('CONTENT_PLATFORM_RECEIPT_VIEW')
+ }finally{ds.destroy()}
+})
+
+it('rejects a changed revision before returning the receipt',async()=>{
+ const {ds,host,selection}=setupReceipt()
+ try{
+  const pending=readPlatformSubmissionReceipt(host,selection)
+  selection.revisionId='R2'
+  await expect(pending).rejects.toThrow('CONTENT_PLATFORM_RECEIPT_STALE')
+ }finally{ds.destroy()}
+})
+
+it('uses only the original channel reception event and its explicitly covered observations',async()=>{
+ const {ds,host,selection,view,row}=setupReceipt()
  try{
   const receipt=await readPlatformSubmissionReceipt(host,selection)
   expect(receipt.observationRefs).toEqual(['OBS'])

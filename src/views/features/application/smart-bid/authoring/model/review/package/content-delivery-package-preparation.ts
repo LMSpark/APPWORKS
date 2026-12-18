@@ -1,16 +1,24 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-delivery-package-preparation
  * 职责：第49项在获得本次用途和封装范围证明后，从原冻结读回制待核包。
+ * 边界：本轮用途须逐件核实，历史冻结不授予当前制包权。
+ * AI用途：按原冻结清单逐件复核用途、版本和位置后准备电子包。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {packFrozenDeliveryZip} from '@/views/features/application/smart-bid/domain/content/review/delivery-zip-packing'
 import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 
+/** 提供原冻结登记视图及执行域有效性检查。 */
 type Host=Parameters<typeof readRegisteredDeliveryFreeze>[0]
+/** 制包前用于重新核查冻结结果的原请求。 */
 type Request=Parameters<typeof readRegisteredDeliveryFreeze>[1]
+/** 指定封装位置、原件读取方式与单件字节上限。 */
 type Packing=Parameters<typeof packFrozenDeliveryZip>[0]
+/** 本轮用途核验限定的选件版本、摘要和封装位置。 */
 type UseScope=Readonly<{request:Request;selectionId:string;selectionVersion:string;selectionHash:string;positions:readonly string[]}>
+/** 逐位置核对实际文件版本及其允许用途。 */
 type MemberUse=Readonly<{position:string;fileVersionId:string;usage:string|null}>
+/** 保留本次许可、位置覆盖及逐件用途，制包期间重核。 */
 type UseProof=Readonly<{allowed:boolean;selectionHash:string;positions:readonly string[];
  members:readonly MemberUse[];assertCurrent:()=>void}>
 

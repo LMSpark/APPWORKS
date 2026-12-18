@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-produced-file-review
  * 职责：为动作45重新打开动作41登记的电子实件并复算文件摘要。
  * 边界：文件和登记读取方核原授权；不登记、签署、保存或代纸件验收。
+ * AI用途：重开制作文件并核对版本及内容摘要，排除已被替换的附件。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {captureOutputBytes} from '@/views/features/application/smart-bid/domain/content/review/production/verified-output-bytes'
@@ -10,12 +11,16 @@ import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,match
 import {hasCompleteSingleContentResult,type ContentRevisionReadHost} from '../content-revision-reader'
 import type {recoverProductionRequest} from '@/views/features/application/smart-bid/domain/content/review/production/production-recovery'
 
+/** 项目内按制作请求和实件键定位原登记。 */
 type FileSelection=Readonly<{projectId:string;producedFileId:string;productionRequestRef:string}>
+/** 原登记给出的制作文件身份和资源版本，用于授权重开。 */
 type RegisteredFile=FileSelection&Readonly<{
  revisionId:string;documentId:string;fileHash:string
  assertCurrent:()=>void;reopen:()=>Promise<ArrayBuffer>
 }>
+/** 在已限定项目内指定制作文件和原请求。 */
 type FileTarget=Omit<FileSelection,'projectId'>
+/** 按登记资源版本取得获准读取的原件，供复算摘要。 */
 type OpenAuthorized=(input:FileSelection&Readonly<{resourceVersionId:string}>)=>Promise<Readonly<{
  projectId:string;resourceVersionId:string;bytes:ArrayBuffer;assertCurrent:()=>void
 }>>

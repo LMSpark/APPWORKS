@@ -2,11 +2,14 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/content-approval-coverage
  * 职责：按原判定记录将批准映射到实际审定的文件和平台栏。
  * 边界：判定读取方核批准时的授权、原范围及结果；本函数不推断整标批准涵盖哪些事项。
+ * AI用途：核实判定轨迹与批准生效摘要后，按实件和栏位逐项对账。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {readContentApproval} from './content-approval-reader'
 
+/** 按原批准键回读的审定记录，供核对判定来源。 */
 type OriginalApproval=Awaited<ReturnType<typeof readContentApproval>>
+/** 固定修订、授权、判定轨迹及批准目标，使用前须重核有效性。 */
 type OriginalDecision=Readonly<{
  projectId:string;revisionId:string;approvalRef:string;authorityRef:string;decisionTraceRef:string;approvalEffectiveHash:string;approvedTargets:unknown
  assertCurrent:()=>void

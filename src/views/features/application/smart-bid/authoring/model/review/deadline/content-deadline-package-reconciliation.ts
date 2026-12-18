@@ -2,16 +2,21 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-package-reconciliation
  * 职责：给截止义务关联经渠道记录唯一定位的原实包及同位置成员。
  * 边界：包关联来自原办理证据；只投影已核成员，不改变送达或准入状态。
+ * AI用途：核对每项义务对应的办理、包摘要和装入位置。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {reconcileSubmissionDeadline} from '@/views/features/application/smart-bid/domain/content/review/submission-reconciliation'
 import type {readSubmissionPackageMembers} from '../package/content-package-review'
 
+/** 限定原实包成员核对所用的截止办理范围。 */
 type Deadline=ReturnType<typeof reconcileSubmissionDeadline>
+/** 原包解包后经核对的成员及其来源证明。 */
 type ReviewedPackage=Awaited<ReturnType<typeof readSubmissionPackageMembers>>
+/** 将义务和装入位置绑定到原办理、包身份及摘要。 */
 type PackageLink=Readonly<{
  obligationId:string;attemptRef:string;packageId:string;packageHash:string;position:string;assertCurrent:()=>void
 }>
+/** 按义务与包内位置共同识别应交成员。 */
 type RequiredMember=Readonly<{obligationId:string;position:string}>
 const memberKey=({obligationId,position}:RequiredMember)=>JSON.stringify([obligationId,position])
 const linkKey=({obligationId,position}:RequiredMember,attemptRef:string)=>JSON.stringify([obligationId,position,attemptRef])

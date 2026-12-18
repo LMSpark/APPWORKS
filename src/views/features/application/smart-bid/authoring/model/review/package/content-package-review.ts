@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/authoring/model/review/package/content-package-review
  * 职责：重开登记电子包，用同一次原始字节及全量解包逐件核对。
  * 边界：原包授权读取、格式适配和全量枚举由调用方负责，不判签审覆盖。
+ * AI用途：从原包完整枚举成员，核对漏件、多件和错位。
  */
 import {hashContentBytes} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {compareSubmissionPackageMembers} from '@/views/features/application/smart-bid/domain/content/review/submission-package-members'
@@ -11,7 +12,9 @@ import {readRegisteredDeliveryFreeze} from './content-delivery-freeze-reader'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredSubmissionZipSource} from './content-submission-package-reader'
 
+/** 交给成员比较的预期清单与实包成员输入。 */
 type Members=Parameters<typeof compareSubmissionPackageMembers>[0]
+/** 为原包核验提供授权字节及成员枚举依据。 */
 type PackageSource=Readonly<{
  projectId:string;packageId:string;packageHash:string;expected:Members['expected'];packed:Members['packed']
  reopen:()=>Promise<ArrayBuffer>;assertCurrent:()=>void

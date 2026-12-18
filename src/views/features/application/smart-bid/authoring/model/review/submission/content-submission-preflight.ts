@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/authoring/model/review/submission/content-submission-preflight
  * 职责：第51项固定待发送包与平台栏，交发送前的原办理检查。
+ * 边界：只准备待发请求，不触发发送或确认撤回。
+ * AI用途：发送前对照放行包、批准栏值、保存回读和原办理状态。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
@@ -10,9 +12,13 @@ import type {recoverSubmissionAttempt} from '@/views/features/application/smart-
 import {comparePlatformFieldObservation} from '../content-platform-field-review'
 import type {assessSubmissionPackageRelease} from '../package/content-package-release'
 
+/** 发送前比对平台栏位所用的已审定版本。 */
 type ApprovedField=Parameters<typeof comparePlatformFieldObservation>[0]
+/** 发送前核对的原栏位观察，须满足要求的保存阶段。 */
 type SavedObservation=Parameters<typeof comparePlatformFieldObservation>[2]
+/** 针对指定包摘要及选件的放行评估结果。 */
 type Release=ReturnType<typeof assessSubmissionPackageRelease>
+/** 指定分工、栏位、版本摘要及是否必须回读保存值。 */
 type FieldRequirement=Readonly<{assignmentId:string;fieldId:string;versionHash:string;savedReadbackRequired:boolean}>
 /** 同一次原办理回查所得的撤换目标证据。 */
 type AttemptProof=ReturnType<typeof recoverSubmissionAttempt>

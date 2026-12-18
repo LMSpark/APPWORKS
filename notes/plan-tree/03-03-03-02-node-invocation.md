@@ -38,6 +38,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1177 批（03-03-03-02-02，本地）。[宿主工具来源](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L402)每次装配只取一次。未选用工具的原生页仍用节点身份。已选用的工具提供函数返回空值、假值或同名仿造对象时，在创建实例和读取业务场景前报错。[六种无效来源与恢复](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L578)复核零查询，重试后以独立工具 ID 打开并首读一次。未证实服发布版本和数据授权。
+
 2026-12-19 第 1176 批（03-03-03-02-01，本地）。已有任务绑定工具时，[文件创建前预检](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-blueprint-load-save.ts#L241)与[绑定提交](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-workspace-runtime.ts#L617)沿用当前节点菜单可见、子项显示和分组设置。[隐藏任务](../../tests/app/dev/dev-state-mounted-page-tool.test.ts#L1019)分别以开关可写与只读验证，三文件各写一次，蓝图一次提交后目标已更新，仍隐藏、不展开子项且保留分组。未验实服及个人导航投影。
 
 2026-12-18 第 1067 批（03-03-03-02-03，本地验证）。蓝图选择与[应用创建](03-01-identity.md#验收标准)共用[当前企业主键检查](../../src/platform-adapters/tenant/enterprise-identity.ts#L10)，不能按人员所属企业补造缺失的企业身份。

@@ -6,7 +6,7 @@
  */
 import {computed, onBeforeUnmount, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref} from 'vue'
 import {useRoute} from 'vue-router'
-import type {PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
+import {type PageRuntime, PageTool} from '@spark-appworks/spark-project-model'
 import {NativePageRuntimeSession, useSystemPageDirtySource, type NativePageRuntimeIdentity} from '@spark-appworks/spark-app'
 import {deepClone, isRecord} from '@spark-appworks/spark-utils'
 import {buildDataViewKey, parseDataViewKey, RequestState, sameQueryReplacementValue, type DataView} from '@spark-appworks/spark-data'
@@ -194,7 +194,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         throw new Error('共有查询参数不能覆盖节点声明')
       }
       const reserved = Object.keys(nodeInputs?.declarations ?? {})
-      const tool = typeof options.tool === 'function' ? options.tool(nodeId) : options.tool
+      const tool = readPageTool(options, nodeId)
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
         scenarioIds: [scenarioId, ...peers, ...deferred],
@@ -396,4 +396,13 @@ function readNodeInputs(options: FeaturePageRuntimeOptions) {
     throw new Error('nodeInputs 必须提供本次声明和实参对象')
   }
   return input
+}
+
+/** 未配置工具的原生页以节点寻址。已选用工具时，来源失效不能改开同名原生页。 */
+function readPageTool(options: FeaturePageRuntimeOptions, nodeId: string) {
+  const source = options.tool
+  if (source === undefined) return undefined
+  const tool = typeof source === 'function' ? source.call(options, nodeId) : source
+  if (!(tool instanceof PageTool)) throw new Error('当前入口未取得声明的页面工具')
+  return tool
 }

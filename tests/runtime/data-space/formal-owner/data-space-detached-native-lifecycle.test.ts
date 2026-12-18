@@ -574,3 +574,43 @@ it.each(['draft','receipt'])('keeps the original %s when a required view changes
     expect(nativeLoader).toHaveBeenCalledTimes(2)
   } finally {release();finishPeer();wrapper.unmount();next.ds.destroy()}
 })
+
+it.each([undefined,null,false,0,'',{pageId:'formal-node',toDefinition:()=>({})}])('rejects an invalid declared page tool %j before data access and retries with the actual tool',async value=>{
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds} = connectedView(http)
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  const valid = new PageTool({pageId:'payroll-tool'})
+  valid.markLoaded()
+  const provider = vi.fn().mockReturnValueOnce(value).mockReturnValue(valid)
+  const source = vi.fn(()=>provider)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'native-tool',title:'Payroll',get tool(){return source()}})
+    return ()=>h('main')
+  }})
+  const path = '/apps/APP-A/native-tool'
+  const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(nativeLoader).not.toHaveBeenCalled()
+    expect(http.queryRequests).toHaveLength(0)
+    expect(feature.session.runtime).toBeUndefined()
+    expect(feature.ready.value).toBe(false)
+    expect(feature.error.value).toContain('页面工具')
+    expect(source).toHaveBeenCalledOnce()
+    expect(provider).toHaveBeenCalledWith('formal-node')
+    await feature.loadCurrentRoute()
+    expect(feature.ready.value,feature.error.value).toBe(true)
+    expect(feature.session.runtime?.tool).toBe(valid)
+    expect(feature.session.runtime?.call.pageId).toBe('payroll-tool')
+    expect(source).toHaveBeenCalledTimes(2)
+    expect(provider).toHaveBeenCalledTimes(2)
+    expect(nativeLoader).toHaveBeenCalledOnce()
+    expect(http.queryRequests).toHaveLength(1)
+  } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
+})

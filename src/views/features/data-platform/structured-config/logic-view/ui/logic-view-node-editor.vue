@@ -61,7 +61,7 @@ import {buildDataViewKey,type DataSet,type DataView, type SparkNode} from '@spar
 import {getValueAtJsonPath,isJsonObject, parseJsonDocument, type JsonPath, type JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {FieldJson, RendererButton,RendererDialog,RendererTable,RendererForm, RendererTabs, RendererTabPane,type RFilterProps} from '@spark-appworks/spark-component'
 import {LogicViewSourceViews,type LogicViewSourceType} from '@/platform-adapters/resources/structured-config/logic-view/source-views'
-import {LogicViewNodeCommands} from '@/platform-adapters/resources/structured-config/logic-view/node-commands'
+import {LogicViewNodeCommands,type LogicViewNodeProof} from '@/platform-adapters/resources/structured-config/logic-view/node-commands'
 import {logicFieldRowAdapter} from '@/platform-adapters/resources/structured-config/logic-view/field-row-adapter'
 import {logicNodeFunctionContext} from '@/platform-adapters/resources/structured-config/logic-view/function-context'
 import {LowcodeDataSpaceSourceCatalog} from '@/platform-adapters/data-space/model-source/source-catalog'
@@ -70,8 +70,8 @@ const emit=defineEmits<{'editing-change':[value:boolean]}>()
 const path=ref<JsonPath|null>(null),tab=ref('basic'),revision=ref(0),pending=ref(new Set<string>())
 let active=true,sourceGeneration=0
 const commandError=ref(''),sourceOpen=ref(false),sourceBusy=ref(false),sourceError=ref(''),sourceType=ref<LogicViewSourceType>('table'),sourceView=shallowRef<DataView>()
-const deleteTarget=ref<{expected:string;path:JsonPath}>()
-let sourceExpected='',sourceParent:JsonPath|null=null
+const deleteTarget=ref<{expected:LogicViewNodeProof;path:JsonPath}>()
+let sourceExpected:LogicViewNodeProof|undefined,sourceParent:JsonPath|null=null
 const sourceChoices:ReadonlyArray<{type:LogicViewSourceType;label:string}>=[{type:'table',label:'表'},{type:'dict',label:'字典'},{type:'interface',label:'接口'},{type:'json',label:'JSON'}]
 type OutputOperation='all-off'|'system-off'|'reverse'
 const outputActions:ReadonlyArray<{operation:OutputOperation;label:string}>=[{operation:'all-off',label:'全部不输出'},{operation:'system-off',label:'系统字段不输出'},{operation:'reverse',label:'反转输出'}]
@@ -105,7 +105,7 @@ const fieldColumns=computed<SparkNode[]>(()=>[...Object.entries(textLabels).map(
   ...Object.entries(flagLabels).map(([field,label])=>({type:'r-checkbox',props:{field,label,trueValue:1,falseValue:0}}))])
 function select(value:JsonPath|null):void {if(value===null||!pending.value.size)path.value=value}
 function editing(key:string,value:boolean):void {if(value)pending.value.add(key);else pending.value.delete(key);emit('editing-change',pending.value.size>0)}
-function closeSource():void {sourceGeneration++;sourceOpen.value=false;sourceView.value=undefined;sourceBusy.value=false;editing('source',false)}
+function closeSource():void {sourceGeneration++;sourceExpected=undefined;sourceParent=null;sourceOpen.value=false;sourceView.value=undefined;sourceBusy.value=false;editing('source',false)}
 async function openSource(type:LogicViewSourceType):Promise<void>{
   if(!canEdit.value||pending.value.size)return
   let own=sourceGeneration
@@ -124,7 +124,7 @@ async function openSource(type:LogicViewSourceType):Promise<void>{
   }catch(cause){if(!active||own!==sourceGeneration)return;if(sourceOpen.value){sourceError.value=cause instanceof Error?cause.message:String(cause);sourceBusy.value=false}else commandError.value=String(cause)}
 }
 async function confirmSource():Promise<void>{
-  const view=sourceView.value,workspace=sources.value;if(!view||!workspace||sourceBusy.value||!canEdit.value)return
+  const view=sourceView.value,workspace=sources.value,expected=sourceExpected;if(!expected||!view||!workspace||sourceBusy.value||!canEdit.value)return
   const own=sourceGeneration
   try {sourceBusy.value=true;sourceError.value=''
     const source=LowcodeDataSpaceSourceCatalog.selected(sourceType.value,view)
@@ -133,7 +133,7 @@ async function confirmSource():Promise<void>{
     if(!active||own!==sourceGeneration||!sourceOpen.value)return
     assertResult()
     if(!canEdit.value||view.selectedRows.length!==1||view.selectedRows[0]!==selectedRow)throw new Error('来源选择或编辑状态已变化，请重新确认')
-    const selected=commands.value.append({expected:sourceExpected,parentPath:sourceParent,prepared})
+    const selected=commands.value.append({expected,parentPath:sourceParent,prepared})
     closeSource();path.value=selected;tab.value='basic'
   }catch(cause){if(active&&own===sourceGeneration){sourceError.value=cause instanceof Error?cause.message:String(cause);sourceBusy.value=false}}
 }

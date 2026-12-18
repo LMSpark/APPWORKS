@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/resource
  * 职责：从正式场景配置装配目录、设计及按需元数据；目标仅为本次viewId。
  * 边界：查询在PageRuntime注入输入后执行，保存与未知结果由原DataView承担。
+ * AI用途：装配设计页时把同一目标传给目录与元数据场景，分别使用参数和输出视图。
  */
 import {lowcodeApi} from '../../../lowcode-http'
 import {RequestState,type DataSet} from '@spark-appworks/spark-data'
@@ -17,6 +18,7 @@ import {LogicViewOutputEdit} from './output/publication-edit'
 import {checkInterfaceInputs,logicViewParameterReferences,readParameterBindings} from './output/publication-inputs'
 import {compileLogicViewOutputFields} from './output/publication-plan'
 
+/** 逻辑视图的静态装配入口，按场景加载设计与元数据并准备输出登记，无需构造实例。 */
 export class LowcodeLogicView {
  static readonly navigationScenarioId='EB720370EF06A5A656838F87E0716D6B'
  static readonly catalogMetaName='Base_DataViewList'

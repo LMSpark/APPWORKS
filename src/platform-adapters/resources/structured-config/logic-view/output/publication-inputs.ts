@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/output/publication-inputs
  * 职责：分别核对接口节点的来源定义和逻辑视图按名引用的正式参数。
  * 边界：独立读取原视图参数，不消费未提交的名称、测试值或来源接口的同名参数。
+ * AI用途：发布前核对已保存的参数绑定，分开处理来源接口入参与视图自身参数。
  */
 import {DataViewFilter, RequestState, withQueryView, type DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'

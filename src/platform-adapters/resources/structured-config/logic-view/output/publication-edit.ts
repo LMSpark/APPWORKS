@@ -2,11 +2,13 @@
  * @module app:lowcode/resources/structured-config/logic-view/output/publication-edit
  * 职责：按输出名称在原正式视图暂存变更，保留同名身份及可核验的取消范围。
  * 边界：不查询业务行、不保存文件或数据库；草稿只在原DataView，命令只持身份及只读签名。
+ * AI用途：按原输出字段身份暂存设计差异，取消前检查是否存在后续编辑。
  */
 import {DataViewFilter,RequestState,withQueryView,type DataSet,type DataView,type DataRow,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {definitionTargetDraftSignature} from '../../../../data-space/model-source/data-space-definition-save'
 import type {LogicViewOutputField} from './publication-plan'
+/** 宿主元数据实例、目标视图键、已核对的输出计划及当前范围和来源复核能力。 */
 type Input=Readonly<{
  /** 本次宿主的原元数据实例。 */
  dataSet:DataSet
@@ -42,6 +44,7 @@ export class LogicViewOutputEdit{
  #staged=false
  #requiresReferences=false
  #originalOutputs=''
+ /** 限定正式输出视图及按视图键过滤的范围，记录查询与计划供后续比对。 */
  constructor(private readonly input:Input){
   const view=input.dataSet.getView('Base_TblField','logicViewOutputFields')
   if(!view)throw Error('输出发布视图未装配')

@@ -1,18 +1,23 @@
 /**
  * @module app:lowcode/resources/structured-config/logic-view/node-commands
- * 职责：将已确认来源加入原设计节点树，或删除捕获的节点子树。
+ * 职责：向原设计添加已确认来源、删除节点子树或批量修改本节点的输出标记。
  * 边界：只修改原DataView字段；来源准备、确认对话框、取消及保存仍归既有责任方。
+ * AI用途：确认增删或切换输出标记前复核原设计查询、目标行和编辑文本。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {getValueAtJsonPath,isJsonObject,parseJsonDocument,type JsonPath,type JsonValue} from '@spark-appworks/spark-json-document'
 import type {PageDataSpaceModelSourcePrepared} from '../../../data-space/model-source/source-catalog'
 type Node=Record<string,JsonValue>
+/** 仅在本次查询、目标行和编辑文本均未变化时允许确认节点操作。 */
+export type LogicViewNodeProof=(view:DataView,id:string|number,text:string)=>void
 const systemFieldNames=new Set(['createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','description','lingma_sys_is_delete','lingma_sys_ent'])
 function nodes(value:JsonValue):Node[]{if(!Array.isArray(value)||value.some(row=>!isJsonObject(row)||Array.isArray(row)))throw new Error('逻辑视图节点必须为对象数组');return value.filter(isJsonObject)}
 function assertNodePath(path:JsonPath):void {
   if(!path.length||path.length%2!==1||path.some((part,index)=>index%2===0?typeof part!=='number'||!Number.isSafeInteger(part)||part<0:part!=='ChildTables'))throw new Error('节点路径无效')
 }
+/** 在同一设计视图中按确认时捕获的查询和文本执行节点编辑，修改留在原草稿。 */
 export class LogicViewNodeCommands {
+  /** 绑定原设计视图及宿主当前性检查，操作时另核文件读写权限。 */
   public constructor(private readonly owner:Readonly<{view:DataView;assertCurrent:()=>void}>){ }
   private current(){
     this.owner.assertCurrent()
@@ -23,11 +28,22 @@ export class LogicViewNodeCommands {
     const text=String((view.getEditingRow(id)??row)['designJson'])
     return {view,id,text}
   }
-  /** 捕获确认命令的原字段版本；仅用于异步/路径身份核验，不作为草稿或保存来源。 */
-  public capture():string{return this.current().text}
-  private document(expected:string){const current=this.current();if(current.text!==expected)throw new Error('设计已变化，请重新选择节点');return {...current,roots:nodes(parseJsonDocument(current.text))}}
+  /** 保留原设计查询的有效性检查，防止同键同内容的新实例接收旧确认。 */
+  public capture():LogicViewNodeProof {
+    const original=this.current(),assertResult=original.view.captureReadResult()
+    return (view,id,text)=>{
+      this.owner.assertCurrent()
+      assertResult()
+      if(view!==original.view||id!==original.id||text!==original.text)throw new Error('设计已变化，请重新选择节点')
+    }
+  }
+  private document(expected:LogicViewNodeProof){
+    const current=this.current()
+    expected(current.view,current.id,current.text)
+    return {...current,roots:nodes(parseJsonDocument(current.text))}
+  }
   /** 批量切换选中节点的输出标记；不递归影响子节点，不保存或删除字段定义。 */
-  public setFieldOutput(input:Readonly<{expected:string;path:JsonPath;operation:'all-off'|'system-off'|'reverse'}>):void {
+  public setFieldOutput(input:Readonly<{expected:LogicViewNodeProof;path:JsonPath;operation:'all-off'|'system-off'|'reverse'}>):void {
     assertNodePath(input.path)
     const current=this.document(input.expected),node=getValueAtJsonPath(current.roots,input.path)
     if(!isJsonObject(node)||Array.isArray(node)||!Array.isArray(node['Fields']))throw new Error('节点字段数组不存在')
@@ -39,7 +55,7 @@ export class LogicViewNodeCommands {
     current.view.updateEditingValue(current.id,'designJson',JSON.stringify(current.roots))
   }
   /** 确认来源后加入当前节点的子集合；未选节点时加入根集合。 */
-  public append(input:Readonly<{expected:string;parentPath:JsonPath|null;prepared:PageDataSpaceModelSourcePrepared}>):JsonPath {
+  public append(input:Readonly<{expected:LogicViewNodeProof;parentPath:JsonPath|null;prepared:PageDataSpaceModelSourcePrepared}>):JsonPath {
     const current=this.document(input.expected),{source,model,fields}=input.prepared
     if(input.parentPath)assertNodePath(input.parentPath)
     if(!source.name.trim()||!model.Type||!model.DbId)throw new Error('来源缺少正式名称、类型或资源身份')
@@ -67,7 +83,7 @@ export class LogicViewNodeCommands {
     return result
   }
   /** 删除捕获节点及其子树，不删除来源目录记录；原DataView取消可完整恢复。 */
-  public remove(input:Readonly<{expected:string;path:JsonPath}>):JsonPath|null {
+  public remove(input:Readonly<{expected:LogicViewNodeProof;path:JsonPath}>):JsonPath|null {
     assertNodePath(input.path)
     const current=this.document(input.expected),index=input.path.at(-1)
     if(typeof index!=='number'||!Number.isSafeInteger(index)||index<0)throw new Error('节点路径无效')

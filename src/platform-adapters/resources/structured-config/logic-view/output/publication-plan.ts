@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/output/publication-plan
  * 职责：依据当前正式来源核对普通单根输出，生成发布字段值。
  * 边界：不读取或保存数据，不持有草稿；不将未核实的层次/计算结果伪装为平面字段。
+ * AI用途：按正式来源编译单根输出，遇到无法确认的计算或层次结构时停止登记。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {empty, text} from '@/platform-adapters/resources/wire-value-shared'

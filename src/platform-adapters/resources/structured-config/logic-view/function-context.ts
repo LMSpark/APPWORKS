@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/function-context
  * 职责：从原逻辑设计的选中节点及祖先投影值函数字段目录。
  * 边界：只读定义，不查询数据、不以节点别名猜资源名、不替换系统参数目录或执行函数。
+ * AI用途：为当前节点提供字段与入参名称，避免将节点别名解析成正式来源。
  */
 import type {DataViewFilterFunctionContext} from '@spark-appworks/spark-data'
 import {getValueAtJsonPath,isJsonObject,type JsonDocument,type JsonPath,type JsonValue} from '@spark-appworks/spark-json-document'

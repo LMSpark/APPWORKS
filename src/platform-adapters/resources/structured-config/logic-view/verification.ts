@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/verification
  * 职责：目录、参数和输出登记退出待核时只处理原视图的原批次，保留其他视图的编辑。
  * 边界：退出不确认原次，也不撤销远端操作。当前值由原视图另行读取。
+ * AI用途：用户决定退出待核时核对原批次、查询、行键和草稿，另行读取当前值。
  */
 import {queryContextIdentity,RequestState,type DataView} from '@spark-appworks/spark-data'
 

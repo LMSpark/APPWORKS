@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/output/parameter-rules
  * 职责：在原参数模型首写前核对正式名称和本视图设计中的引用。
  * 边界：仅检查本视图，不推断其他调用方或服务端并发条件。
+ * AI用途：修改或删除参数前核对本视图引用，保留其他调用方独立验证的边界。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {logicViewParameterReferences, readParameterNames, readStoredDesign} from './publication-inputs'

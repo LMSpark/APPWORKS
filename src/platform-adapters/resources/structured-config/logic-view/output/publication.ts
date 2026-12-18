@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/output/publication
  * 职责：按设计文件、正式输出两个独立提交边界编排一次逻辑视图发布。
  * 边界：仅持原运行实例、原捕获及只读证明；草稿、查询、提交与未知核验仍归SPARK data。
+ * AI用途：先核设计文件再核输出登记，回执未知时只验证原次并等待明确续办。
  */
 import {RequestState,type DataRow,type DataSet,type DataView,type DataViewEditingFieldChangeEvent} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -13,6 +14,7 @@ import {LowcodeLogicView} from '../resource'
 import {readStoredDesign} from './publication-inputs'
 import type {LogicViewOutputEdit} from './publication-edit'
 
+/** 原页面运行实例、目标逻辑视图标识和宿主有效性检查。 */
 type Input=Readonly<{page:PageRuntime;viewId:string;assertCurrent:()=>void}>
 type Phase='new'|'prepared'|'output-pending'|'done'|'cancelled'
 type RecoveryValues=ReadonlyArray<Readonly<{present:boolean;value:unknown}>>
@@ -51,6 +53,7 @@ export class LogicViewPublication{
  readonly #recoveryProofs=new Map<DataSpaceDefinitionCaptureBatch,readonly RecoveryProof[]>()
  readonly #onFileInput=(event:DataViewEditingFieldChangeEvent):void=>{if(event.rowId===this.input.viewId&&event.field==='designJson')this.#fileEdited=true}
  readonly #onOutputInput=(event:DataViewEditingFieldChangeEvent):void=>{if(this.#output?.ids.includes(String(event.rowId)))this.#outputEdited=true}
+ /** 核对两场景输入的目标，捕获正式文件基线与本次设计内容，监听后续编辑。 */
  constructor(private readonly input:Input){
   this.#assertScope=readStructuredConfigScope('逻辑视图发布').assertCurrent
   const dataSet=input.page.getDataSet(LowcodeLogicView.navigationScenarioId),file=dataSet?.getView(LOGIC_VIEW_DESIGN_VIEW)

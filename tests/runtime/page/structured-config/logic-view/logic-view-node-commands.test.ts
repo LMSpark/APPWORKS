@@ -95,6 +95,27 @@ describe('original logic design node commands',()=>{
     expect(()=>f.commands.remove({expected,path:[0]})).toThrow(/变化/)
     expect(f.read()[0].Name).toBe('Other')
   })
+  it('rejects a previous confirmation after a fresh read of the same key and identical design',async()=>{
+    const f=await fixture(),expected=f.commands.capture()
+    await f.view.refresh()
+    expect(f.read()).toEqual(f.original)
+    expect(()=>f.commands.remove({expected,path:[0]})).toThrow()
+    expect(f.view.hasEditingChanges()).toBe(false)
+    expect(f.persist).not.toHaveBeenCalled()
+    f.commands.remove({expected:f.commands.capture(),path:[0]})
+    expect(f.read()).toEqual([f.original[1]])
+  })
+  it('rejects a source prepared for a different instance with an identical design and key',async()=>{
+    const first=await fixture(),second=await fixture(),expected=first.commands.capture()
+    expect(()=>second.commands.append({expected,parentPath:null,prepared})).toThrow()
+    for(const f of [first,second]){
+      expect(f.read()).toEqual(f.original)
+      expect(f.view.hasEditingChanges()).toBe(false)
+      expect(f.persist).not.toHaveBeenCalled()
+    }
+    second.commands.append({expected:second.commands.capture(),parentPath:null,prepared})
+    expect(second.read()).toHaveLength(3)
+  })
   it('requires current file permission and active workspace before touching the original field',async()=>{
     const f=await fixture(),expected=f.commands.capture();f.permission.allowed=false
     expect(()=>f.commands.append({expected,parentPath:null,prepared})).toThrow(/编辑/)

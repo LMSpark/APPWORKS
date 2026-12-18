@@ -2,16 +2,20 @@
  * @module app:lowcode/resources/structured-config/logic-view/source-views
  * 职责：消费本次PageRuntime已装配的正式来源命名视图。
  * 边界：不读模型定义、不增表或复制配置；行查询和来源准备沿原DataView。
+ * AI用途：按来源类型和正式标识恢复已存节点，复核当前应用及唯一来源后再提取字段。
  */
 import {DataViewFilter,RequestState,withQueryView,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'
 import {lowcodeApi} from '../../../lowcode-http'
 import {LowcodeDataSpaceSourceCatalog,type PageDataSpaceModelSource} from '../../../data-space/model-source/source-catalog'
 import {LowcodeDataSpaceModelSourceReader} from '../../../data-space/model-source/model-source-reader'
+/** 逻辑视图可引用的表、字典、接口或 JSON 来源。 */
 export type LogicViewSourceType='table'|'dict'|'interface'|'json'
+/** 在本次页面的来源空间中读取候选与详情，并按原资源身份恢复已存来源。 */
 export class LogicViewSourceViews {
  readonly #scope=lowcodeApi.readRequestScope()
  readonly #reader=new LowcodeDataSpaceModelSourceReader()
+ /** 固定来源数据集并复核场景、登录会话与应用，切域后拒绝继续读取。 */
  constructor(private readonly dataSet:DataSet){this.assertCurrent()}
  assertCurrent():void{
   const current=lowcodeApi.readRequestScope()

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/structured-config/logic-view/design-ops
  * 职责：逻辑视图设计 JSON 的文件资源执行器；表与视图由逻辑视图目录场景 pagedata 正式声明。
  * 边界：读写只经 GetView/SaveView；编辑授权取本次目录 editorTarget 的正式编辑状态。
+ * AI用途：编辑设计文件时按原目录行核权，保存后核验原请求回执与正式内容。
  */
 import { LogicViewDesignClient } from '@/platform-adapters/api'
 import type {DataView} from '@spark-appworks/spark-data'
@@ -11,6 +12,7 @@ import {createStagedDesignExecutor, parseJsonValue} from '../../repository/stage
 export const LOGIC_VIEW_DESIGN_VIEW = 'LogicViewDesignEdit'
 export const LOGIC_VIEW_DESIGN_RESOURCE_ID = 'logic-view-design'
 
+/** 原设计目录场景、传输客户端、宿主有效性检查和当前请求范围读取器。 */
 type LogicViewDesignExecutorInput = Readonly<{
   /** 设计目录所在的正式场景，作为 GetView/SaveView 的 X-FormKey。 */
   scenarioId: string

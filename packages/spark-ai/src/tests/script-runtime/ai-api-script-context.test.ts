@@ -428,3 +428,35 @@ it('blocks non-finite action arguments before dispatch and preserves explicit nu
   expect((await invoke(null)).ok).toBe(true)
   expect(apply).toHaveBeenCalledExactlyOnceWith([0,null])
 })
+
+it.each([true,false])('projects only supplied JSON fields when the name matches a built-in (required=%s)', async required => {
+  const apply = vi.fn()
+  const key = 'constructor'
+  const action = {name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+    paramsSchema:paramsSchema({limit:{type:'number'},[key]:true},required ? ['limit',key] : ['limit'])}
+  const invoke = (args:JsonParams) => executeAiApiAction({target:{apply},action,args,ctx:{segments:[]}})
+  const omitted = await invoke({limit:0})
+  if (required) {
+    expect(omitted.ok).toBe(false)
+    expect(omitted.checks?.[0]?.message).toContain('$.constructor')
+    expect(apply).not.toHaveBeenCalled()
+  } else {
+    expect(omitted.ok).toBe(true)
+    expect(apply).toHaveBeenCalledExactlyOnceWith(0,undefined)
+  }
+  for (const value of [false,null,0]) {
+    expect((await invoke({limit:0,[key]:value})).ok).toBe(true)
+    expect(apply).toHaveBeenLastCalledWith(0,value)
+  }
+})
+
+it('requires the callback to belong to the supplied action arguments', async () => {
+  const apply = vi.fn()
+  const action = {name:'apply',methodName:'apply',description:'Apply',takesContext:false,
+    paramsSchema:paramsSchema({run:true})}
+  const callback = vi.fn()
+  const args = Object.setPrototypeOf({}, {run:callback})
+  const result = await executeAiApiAction({target:{apply},action,args,ctx:{segments:[]}})
+  expect(result.ok).toBe(false)
+  expect(apply).not.toHaveBeenCalled()
+})

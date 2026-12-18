@@ -68,3 +68,18 @@ it.each(['number','integer','nullable'] as const)('rejects non-finite values in 
     expect(validate({rows:[0,-1,kind === 'nullable' ? null : 1]},schema).ok).toBe(true)
   }
 })
+
+it.each(['constructor','toString','valueOf'])('checks only JSON members for %s at nested paths', key => {
+  const field = {type:'object',properties:{[key]:true},required:[key]} as const
+  const schema = {type:'object',properties:{rows:{type:'array',items:field}}} as const
+  const input = {rows:[{[key]:false},{},{[key]:null},{[key]:0}]}
+  const original = structuredClone(input)
+  for (const check of [JsonSchemaValidator.validateJsonValue,JsonSchemaValidator.validateDeserializedParams]) {
+    expect(check(input,schema).issues.map(issue=>issue.path)).toEqual([`$.rows[1].${key}`])
+    const optional = {type:'object',properties:{[key]:{type:'number'}}} as const
+    expect(check({},optional).ok).toBe(true)
+    expect(check({[key]:0},optional).ok).toBe(true)
+    expect(check({[key]:false},optional).issues.map(issue=>issue.path)).toEqual([`$.${key}`])
+  }
+  expect(input).toStrictEqual(original)
+})

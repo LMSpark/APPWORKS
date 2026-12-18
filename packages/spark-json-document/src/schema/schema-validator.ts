@@ -47,6 +47,7 @@ const createValidator = () => new Ajv2020({
   strict: false,          // 允许非标准关键字
   strictNumbers: true,    // 数字和整数声明均拒绝 NaN 与正负无穷
   validateSchema: true,   // 编译时校验 schema 自身合法性
+  ownProperties: true,    // 缺失字段不由同名继承成员补齐
 })
 
 // ═══════════════════════════════════════════════════════════════

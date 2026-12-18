@@ -691,13 +691,10 @@ function isPromiseLike(value: unknown): value is PromiseLike<unknown> {
 }
 
 function callApiMethod(command: CallApiMethodCommand): unknown {
-  const mutatorRun = readMutatorRunArgument(command.action, command.args)
-  if (mutatorRun !== undefined) {
-    return Reflect.apply(command.method, command.target, [mutatorRun])
-  }
   if (actionRequiresRun(command.action)) {
-    const runValue = command.args['run']
-    if (runValue !== undefined && typeof runValue !== 'function') {
+    const runValue = Object.hasOwn(command.args, 'run') ? command.args['run'] : undefined
+    if (typeof runValue === 'function') return Reflect.apply(command.method, command.target, [runValue])
+    if (runValue !== undefined) {
       return AiAgentToolResult.failCode(
         'SCHEMA_VALIDATION_FAILED',
         `${command.action.name}.run must be a function, received ${typeof runValue}.`,
@@ -724,21 +721,12 @@ function actionRequiresRun(action: AiApiActionMetadata): boolean {
     || action.paramsSchema.properties?.['run'] !== undefined
 }
 
-function readMutatorRunArgument(
-  action: AiApiActionMetadata,
-  args: JsonParams,
-): ScriptCallback | undefined {
-  if (!actionRequiresRun(action)) return undefined
-  const runValue = args['run']
-  return typeof runValue === 'function'
-    ? runValue
-    : undefined
-}
 
 function projectPositionalArgs(action: AiApiActionMetadata, args: JsonParams): readonly unknown[] {
   const properties = action.paramsSchema.properties
   if (properties === undefined) return []
-  return Object.keys(properties).map(name => args[name])
+  // 与 JSON 校验一致，省略的参数保留空位，不传入同名的继承成员。
+  return Object.keys(properties).map(name => Object.hasOwn(args, name) ? args[name] : undefined)
 }
 
 function normalizeScriptActionArgList(

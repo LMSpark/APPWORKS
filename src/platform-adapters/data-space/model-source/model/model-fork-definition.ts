@@ -4,6 +4,7 @@
  * 边界：调用方负责原查询完整性和可读权限；不创建记录，不复制身份、归属、凭据或系统维护值。
  * AI用途：复制单个模型时重建目标定义，按原注册名核查结构化引用。
  */
+import type {DataView} from '@spark-appworks/spark-data'
 import { DataSpaceDesignApi } from '@/platform-adapters/api'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceFilterMigration} from '../migration/filter-migration'
@@ -15,8 +16,8 @@ type Input=Readonly<{dataSpaceId:string;modelId:string;name:string;models:readon
 const maintained=new Set(['rowid','datasetid','datamodelid','createuser','createtime','updateuser','updatetime','wfid','flowstate','reportid','_pk'])
 /** 正式定义复制边界，不包含原身份、查询凭据及自动维护成员。 */
 export function isModelForkBusinessMember(key:string):boolean{const normalized=key.toLowerCase();return !maintained.has(normalized)&&!normalized.startsWith('lingma_sys_')}
-/** 复制行的业务成员（排除身份、查询凭据及自动维护成员），返回深拷贝。 */
-export function copy(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key])=>isModelForkBusinessMember(key))))}
+/** 仅复制可提交的业务成员。查询列的 undefined 占位无 JSON 值，不写入新记录。保留 null、零和 false。 */
+export function copy(row:Row):Record<string,unknown>{return structuredClone(Object.fromEntries(Object.entries(row).filter(([key,value])=>value!==undefined&&isModelForkBusinessMember(key))))}
 /** 返回不可编辑的创建值与原字段顺序，真正新身份仍由原DataView.addRow生成。 */
 export class LowcodeDataSpaceModelForkDefinition{
  static prepare(input:Input):{model:Readonly<Record<string,unknown>>;fields:ReadonlyArray<Readonly<Record<string,unknown>>>;sourceFieldIds:readonly string[]}{
@@ -45,4 +46,13 @@ export class LowcodeDataSpaceModelForkDefinition{
   })
   return{model:result,fields:copied,sourceFieldIds:[...fieldIds]}
  }
+}
+
+/** 只取权限快照中的可见内容。快照会给未返回的列补 undefined，复制时按原行还原字段是否存在。 */
+export function readModelForkRows(view: DataView): readonly Row[] {
+  return view.readSnapshot().rows.map((row, index) => {
+    const original = view.rows[index]
+    if (!original) throw Error('模型复制缺少原查询行')
+    return Object.fromEntries(Object.entries(row).filter(([key]) => Object.hasOwn(original, key)))
+  })
 }

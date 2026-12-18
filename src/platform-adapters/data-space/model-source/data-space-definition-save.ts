@@ -4,7 +4,7 @@
  * 边界：不持有业务数据、权限或请求实现；各定义owner负责领域校验，原数据层负责提交回执。
  * AI用途：模型工作区统一保存，所有阶段预检通过后才应用并派发一个批次。
  */
-import {queryContextIdentity, RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, sameQueryReplacementValue, RequestState,DataSetSavePreflightError,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceViewState} from '../view-design/view-design'
 import type {DataSpaceDesignApi} from '@/platform-adapters/api'
 import type {DataColumn} from '@spark-appworks/spark-data'
@@ -84,7 +84,7 @@ export type DataSpaceDefinitionSavePart = {
 
 /** Original selector draft signature, including native diffs whose editing overlay was already applied. */
 export function definitionTargetDraftSignature(view: DataView, ids: readonly string[]): string {
-  return JSON.stringify(ids.map(id => {
+  return queryContextIdentity(ids.map(id => {
     const row = view.dirtyTracking.getPendingDeleteSnapshot(id) ?? view.getEditingRow(id)
       ?? view.rows.find(item => String(view.getPkKey(item)) === id)
     return [id, view.getEditingPatch(id), row ? view.dirtyTracking.getDiff(id, row) : undefined,
@@ -463,4 +463,9 @@ function definitionReadOrder(dataSet: DataSet, targets: Iterable<DataView>): Dat
     pending.delete(next)
   }
   return ordered
+}
+
+/** 核对原定义声明的字段及其原生值。缺失与显式 undefined 分开，允许回读附带服务生成的其他字段。 */
+export function matchesDefinitionValues(row: Readonly<Record<string, unknown>>, values: Readonly<Record<string, unknown>>): boolean {
+  return Object.entries(values).every(([key, value]) => Object.hasOwn(row, key) && sameQueryReplacementValue(row[key], value))
 }

@@ -573,4 +573,26 @@ describe('workflow query source edit composition',()=>{
   await expect(f.owner.verifyIsolation()).rejects.toThrow('未派发')
   f.owner.cancel()
  })
+
+ it.each(['reordered','missing'])('keeps native query values during connected model staging (%s)',async mode=>{
+  const f=await componentFixture(),add=DataView.prototype.addRow
+  let changed=false
+  vi.spyOn(DataView.prototype,'addRow').mockImplementation(async function(this:DataView,...args){
+   const row=await add.apply(this,args)
+   if(!changed&&this.viewId.startsWith('modelComponentFork_models_')){
+    const view=f.ds.getTable('Base_DataModel_Field')!.viewList.find(item=>item.viewId.startsWith('modelComponentFork_fields_'))!
+    view.queryContext=mode==='reordered'?Object.fromEntries(Object.entries(view.queryContext).reverse()):{...view.queryContext,extra:undefined}
+    changed=true
+   }
+   return row
+  })
+  if(mode==='reordered'){
+   await f.owner.isolate('Copy')
+   expect(f.http.saves.length).toBeGreaterThan(0)
+  }else{
+   await expect(f.owner.isolate('Copy')).rejects.toThrow(/查询已变化|DATA_VIEW_READ_RESULT/)
+   expect(f.http.saves).toHaveLength(0)
+  }
+  expect(changed).toBe(true)
+ })
 })

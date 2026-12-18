@@ -4,11 +4,11 @@
  * 边界：只提交本次创建范围，来源定义与业务数据分离。
  * AI用途：选定来源后先核验输出和入参，再给候选分配注册名，未知回执按原提交恢复。
  */
-import {queryContextIdentity, sameQueryReplacementValue, RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
+import {queryContextIdentity, sameQueryReplacementValue, RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import type {PageDataSpaceModelSourceReader as SourceReader} from '../source-catalog'
 import {LowcodeDataSpaceArrayDraft, type ArrayDefinition} from '../array/array-draft'
-import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember} from './model-fork-definition'
-import {DataSpaceDefinitionSave, definitionTargetDraftSignature, verifyAndDiscardDataSpaceDefinitionCapture,
+import {LowcodeDataSpaceModelForkDefinition,isModelForkBusinessMember,readModelForkRows} from './model-fork-definition'
+import {DataSpaceDefinitionSave, matchesDefinitionValues, definitionTargetDraftSignature, verifyAndDiscardDataSpaceDefinitionCapture,
   verifyDataSpaceDefinitionCapture, type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
 
 /** 模型创建可用的正式来源读取器，未提供时不能依赖来源查询。 */
@@ -213,17 +213,13 @@ export function modelCreateDiscard(host: ModelCreateHost): void {
   assertAvailable(host); host.flow.generation++; host.flow.preview = null; host.flow.status = 'idle'
 }
 
-function rowMatches(row: DataRow, values: Readonly<Record<string, unknown>>): boolean {
-  return Object.entries(values).every(([key, value]) => Object.is(row[key], value))
-}
-
 async function stageRow(host: ModelCreateHost, view: DataView, values: Readonly<Record<string, unknown>>): Promise<string> {
   const before = new Set(view.dirtyTracking.pendingCreateIds)
   try {await view.addRow({...values})} finally {
     const added = view.dirtyTracking.pendingCreateRows.filter(row => !before.has(view.getPkKey(row) ?? ''))
     const row = added[0]; const id = row && view.getPkKey(row)
-    if (added.length === 1 && row && typeof id === 'string' && row['rowid'] === id && rowMatches(row, values)) {
-      host.flow.staged.push({view, id, values, snapshot: JSON.stringify(row)})
+    if (added.length === 1 && row && typeof id === 'string' && row['rowid'] === id && matchesDefinitionValues(row, values)) {
+      host.flow.staged.push({view, id, values, snapshot: queryContextIdentity(row)})
     } else if (added.length) host.flow.unresolved = true
   }
   assertOwner(host)
@@ -238,7 +234,7 @@ function discardOwned(host: ModelCreateHost): void {
   for (const item of host.flow.staged) {
     if (item.view.dirtyTracking.isPendingCreate(item.id)) {
       const row = item.view.rows.find(current => item.view.getPkKey(current) === item.id)
-      if (!row || JSON.stringify(row) !== item.snapshot) throw new Error('新增草稿被其他编辑改变，不能自动放弃')
+      if (!row || queryContextIdentity(row) !== item.snapshot) throw new Error('新增草稿被其他编辑改变，不能自动放弃')
     } else if (item.view.dirtyTracking.hasPendingChanges(item.id)) throw new Error('新增记录出现其他修改，不能覆盖')
   }
   for (const view of modelCreateViews(host)) view.discardPendingChanges(host.flow.staged.filter(item => item.view === view).map(item => item.id))
@@ -291,13 +287,13 @@ export async function modelCreateFork(host:ModelCreateHost,request:Readonly<{mod
     const members=view.columns.map(column=>column.name).filter(key=>isModelForkBusinessMember(key)||['rowid','dataSetId','dataModelId'].includes(key))
     if(view.queryConfig.fields&&members.some(key=>!view.queryConfig.fields?.includes(key)))throw Error('正式fork投影缺少声明业务成员，不能用默认值复制')
     for(const row of rows)for(const key of members)if(view.fieldAccess(row,key).read!=='visible')throw Error(`正式fork定义不可读: ${view.tableName}.${key}`)
-    return view.readSnapshot().rows.filter(row=>!owned.has(String(row[view.primaryKey])))
+    return readModelForkRows(view).filter(row=>!owned.has(String(row[view.primaryKey])))
   }
   const catalogue=readable(host.models),sourceFields=readable(fields),model=catalogue.find(row=>row['rowid']===input.modelId)
   if(!model)throw Error('原正式模型不存在')
   const prepared=LowcodeDataSpaceModelForkDefinition.prepare({dataSpaceId:host.targetId,modelId:input.modelId,name:input.name,models:catalogue,model,fields:sourceFields})
-  const proof=JSON.stringify([catalogue,sourceFields])
-  const assertPrepared=()=>{guard();assertModels();assertFields();const current=readable(host.models).filter(row=>row['rowid']!==host.flow.fork?.modelId);if(JSON.stringify([current,readable(fields)])!==proof)throw Error('原模型fork依赖已变化，未派发旧定义')}
+  const proof=queryContextIdentity([catalogue,sourceFields])
+  const assertPrepared=()=>{guard();assertModels();assertFields();const current=readable(host.models).filter(row=>row['rowid']!==host.flow.fork?.modelId);if(queryContextIdentity([current,readable(fields)])!==proof)throw Error('原模型fork依赖已变化，未派发旧定义')}
   host.flow.fork={sourceModelId:input.modelId,modelId:null,fieldIds:[],confirmed:false}
   return await modelCreateSaveDefinition({host,name:input.name,prepare:()=>Promise.resolve(prepared),options:{sourceFieldIds:prepared.sourceFieldIds,assertPrepared}})
   }catch(cause){if(host.flow.generation===generation&&flowStatus(host)==='previewing'){host.flow.status='idle';host.flow.fork=null}throw cause}
@@ -329,7 +325,7 @@ async function modelCreateSaveDefinition(parameters:Readonly<{host:ModelCreateHo
     validateName(host, name, modelId)
     if (host.models.addActionState() !== 'enabled' || prepared.fields.length && fields.addActionState() !== 'enabled'
       || host.flow.staged.some(item => !item.view.dirtyTracking.isPendingCreate(item.id)
-        || JSON.stringify(item.view.rows.find(row => item.view.getPkKey(row) === item.id)) !== item.snapshot)) throw new Error('提交前新增权限或草稿已变化')
+        || queryContextIdentity(item.view.rows.find(row => item.view.getPkKey(row) === item.id)) !== item.snapshot)) throw new Error('提交前新增权限或草稿已变化')
     const targets = () => modelCreateViews(host).map(view => ({tableName: view.tableName, viewId: view.viewId,
       ids: host.flow.staged.filter(item => item.view === view).map(item => item.id)})).filter(view => view.ids.length)
     const part = {
@@ -385,8 +381,8 @@ function assertStaged(host: ModelCreateHost): void {
       throw new Error('模型新增原视图或查询范围已变化，不能派发')
     }
     const row = item.view.rows.find(current => item.view.getPkKey(current) === item.id)
-    if (!row || !item.view.dirtyTracking.isPendingCreate(item.id) || JSON.stringify(row) !== item.snapshot
-      || !rowMatches(row, item.values) || item.view.addActionState() !== 'enabled') throw new Error('模型或字段新增草稿/权限已变化')
+    if (!row || !item.view.dirtyTracking.isPendingCreate(item.id) || queryContextIdentity(row) !== item.snapshot
+      || !matchesDefinitionValues(row, item.values) || item.view.addActionState() !== 'enabled') throw new Error('模型或字段新增草稿/权限已变化')
   }
   if (new Set(expected).size !== expected.length) throw new Error('模型新增身份重复，不能派发')
 }
@@ -434,7 +430,7 @@ async function modelCreateReadback(host: ModelCreateHost): Promise<boolean> {
     const row = rows[0]
     const result = !row ? '未读取到此记录' : rows.length !== 1 || row['rowid'] !== item.id ? '身份不唯一'
       : Object.keys(item.values).some(key => item.view.fieldAccess(row, key).read !== 'visible') ? '字段不可读，无法确认'
-        : rowMatches(row, item.values) ? '已一致' : '字段值与预览不同'
+        : matchesDefinitionValues(row, item.values) ? '已一致' : '字段值与预览不同'
     return {table: item.view.tableName, id: item.id, result}
   })
   const confirmed=host.flow.verification.every(item => item.result === '已一致')

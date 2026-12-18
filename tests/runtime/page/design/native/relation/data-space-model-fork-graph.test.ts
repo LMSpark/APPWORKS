@@ -60,4 +60,20 @@ describe('complete model relationship component fork definition',()=>{
   const result=LowcodeDataSpaceModelForkGraph.prepare({dataSpaceId:'S',modelId:'M',models,fields:own,relations:[relationRow],nodeIds:[],bindings:bindings.slice(0,2)})
   expect(JSON.parse(String(result.relations[0]?.value['filter']))).toMatchObject({Field:'ChildAlias.id',ValueFun:{Type:'GetTableField',Field:'Copy_P.id'}})
  })
+
+ it('omits undefined projection placeholders while preserving null, zero and false in copied definitions',()=>{
+  const values={description:null,cacheType:0,IsBusiness:false,extra:undefined}
+  const result=LowcodeDataSpaceModelForkGraph.prepare({dataSpaceId:'S',modelId:'M',nodeIds:[],bindings,
+   models:models.map(row=>({...row,...values,Filter:undefined,JoinFilter:null})),
+   fields:fields.map(row=>({...row,...values})),
+   relations:relations.map(row=>({...row,...values,filter:undefined})),
+  })
+  for(const entry of [...result.models,...result.fields,...result.relations]){
+   expect(entry.value).toMatchObject({description:null,cacheType:0,IsBusiness:false})
+   expect(entry.value).not.toHaveProperty('extra')
+  }
+  expect(result.models[0]?.value).toHaveProperty('JoinFilter',null)
+  expect(result.models[0]?.value).not.toHaveProperty('Filter')
+  expect(result.relations[0]?.value).not.toHaveProperty('filter')
+ })
 })

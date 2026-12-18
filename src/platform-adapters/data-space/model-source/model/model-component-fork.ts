@@ -4,8 +4,9 @@
  * 边界：不保存节点、不自建提交器；只读基线用于原图保留证明，正式草稿仍归原数据视图。
  * AI用途：复制相连模型前核对完整身份映射，恢复时使用原批已分配的模型和字段键。
  */
-import {RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
-import {DataSpaceDefinitionSave,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
+import {queryContextIdentity,RequestState,withQueryView,type DataSet,type DataView,type DataRow} from '@spark-appworks/spark-data'
+import {DataSpaceDefinitionSave,matchesDefinitionValues,definitionTargetDraftSignature,verifyDataSpaceDefinitionCapture,verifyAndDiscardDataSpaceDefinitionCapture,type DataSpaceDefinitionCaptureBatch} from '../data-space-definition-save'
+import {readModelForkRows} from './model-fork-definition'
 import {LowcodeDataSpaceModelForkGraph} from './model-fork-graph'
 import type {ModelCreateStatus} from './model-create-session'
 
@@ -15,7 +16,7 @@ type Row=Readonly<Record<string,unknown>>
 type Item={view:DataView;id:string;from:string;values:Row}
 function id(view:DataView,row:DataRow):string{const key=view.getPkKey(row);if(typeof key!=='string'||!key||row['rowid']!==key)throw Error('隔离新增记录身份无效');return key}
 function loaded(view:DataView):void{if(view.destroyed||view.loadingError||view.requestState!==RequestState.Loaded||!view.isCompleteResult())throw Error('隔离分量定义未完整读取')}
-function readable(view:DataView):readonly Row[]{loaded(view);for(const row of view.rows)for(const field of view.queryConfig.fields??[])if(view.fieldAccess(row,field).read!=='visible')throw Error(`隔离定义不可读：${view.tableName}.${field}`);return view.readSnapshot().rows}
+function readable(view:DataView):readonly Row[]{loaded(view);for(const row of view.rows)for(const field of view.queryConfig.fields??[])if(view.fieldAccess(row,field).read!=='visible')throw Error(`隔离定义不可读：${view.tableName}.${field}`);return readModelForkRows(view)}
 function sorted(rows:readonly Row[]):readonly Row[]{return [...rows].sort((a,b)=>String(a['rowid']).localeCompare(String(b['rowid'])))}
 
 /** 同一次分量创建的生命周期；核验不会另建一组副本。 */
@@ -37,12 +38,12 @@ export class LowcodeDataSpaceModelComponentFork{
  #bindings:Array<{from:string;to:string;name:string}>=[]
  /** 绑定原空间的模型、字段、关系视图及待复制节点。 */
  constructor(private readonly input:Input){}
- private guard():void{this.input.assertCurrent();if(this.#closed||this.input.dataSet.destroyed)throw Error('隔离分量实例已失效');for(const view of this.#views)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig])!==this.#contexts.get(view))throw Error('隔离分量原查询已变化')}
+ private guard():void{this.input.assertCurrent();if(this.#closed||this.input.dataSet.destroyed)throw Error('隔离分量实例已失效');for(const view of this.#views)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||queryContextIdentity([view.queryContext,view.filterExpression,view.queryConfig])!==this.#contexts.get(view))throw Error('隔离分量原查询已变化')}
  private clone(source:DataView,suffix:string):DataView{
   const view=source.createQueryView(`modelComponentFork_${suffix}_${crypto.randomUUID().replaceAll('-','')}`)
   view.queryContext={dataSpaceId:this.input.targetId};view.filterExpression={field:'dataSetId',operator:'eq',value:this.input.targetId}
   view.queryConfig={...view.queryConfig,fields:view.columns.map(column=>column.name).filter(name=>name!=='_pk'&&!name.startsWith('lingma_sys_')),allPages:true}
-  this.#views.push(view);this.#contexts.set(view,JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig]));if(view.commitMode!=='staged')throw Error('隔离分量必须使用原视图暂存合同');return view
+  this.#views.push(view);this.#contexts.set(view,queryContextIdentity([view.queryContext,view.filterExpression,view.queryConfig]));if(view.commitMode!=='staged')throw Error('隔离分量必须使用原视图暂存合同');return view
  }
  // 专用字段视图扩展到新键时才更新证明。提交后的独立回读不借用这些提交前的查询。
  readonly #results = new Map<DataView, () => void>()
@@ -58,16 +59,16 @@ export class LowcodeDataSpaceModelComponentFork{
    if (!this.#items.some(item => item.view === view)) loaded(view)
   }
   this.guard()
-  for(const [view,source] of this.#sources)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()||JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig])!==source.context||source.rows!==undefined&&JSON.stringify(sorted(view.readSnapshot().rows))!==source.rows)throw Error('隔离原来源或原字段视图、查询或草稿已变化；保留修改')
-  for(const view of this.#views){const targets=new Set(this.#items.filter(item=>item.view===view).map(item=>item.id)),rows=view.readSnapshot().rows.filter(row=>!targets.has(String(row['rowid'])))
-   if(JSON.stringify(sorted(rows))!==JSON.stringify(sorted(this.#before.get(view)??[])))throw Error('隔离期间原定义发生变化；不派发旧副本')
+  for(const [view,source] of this.#sources)if(view.destroyed||this.input.dataSet.getView(view.tableName,view.viewId)!==view||view.mutating||view.hasUnconfirmedSave||view.hasEditingChanges()||view.dirtyTracking.hasPendingChanges()||queryContextIdentity([view.queryContext,view.filterExpression,view.queryConfig])!==source.context||source.rows!==undefined&&queryContextIdentity(sorted(readModelForkRows(view)))!==source.rows)throw Error('隔离原来源或原字段视图、查询或草稿已变化；保留修改')
+  for(const view of this.#views){const targets=new Set(this.#items.filter(item=>item.view===view).map(item=>item.id)),rows=readModelForkRows(view).filter(row=>!targets.has(String(row['rowid'])))
+   if(queryContextIdentity(sorted(rows))!==queryContextIdentity(sorted(this.#before.get(view)??[])))throw Error('隔离期间原定义发生变化；不派发旧副本')
    if([...view.dirtyTracking.pendingDeleteIds].some(key=>!targets.has(String(key)))||rows.some(row=>{const key=row['rowid'];if(typeof key!=='string'||!key)throw Error('隔离原记录身份无效');return view.hasEditingChanges(key)||view.dirtyTracking.hasPendingChanges(key)}))throw Error('隔离期间原定义出现新草稿；修改保留')
   }
  }
  private checkTargets():void{
   this.assertOriginals()
   for(const item of this.#items){const row=item.view.getEditingRow(item.id)??item.view.rows.find(candidate=>id(item.view,candidate)===item.id)
-   if(!row||!item.view.dirtyTracking.isPendingCreate(item.id)||item.view.addActionState()!=='enabled'||Object.entries(item.values).some(([key,value])=>JSON.stringify(row[key])!==JSON.stringify(value)))throw Error('隔离新增草稿或权限已变化；保留修改')
+   if(!row||!item.view.dirtyTracking.isPendingCreate(item.id)||item.view.addActionState()!=='enabled'||!matchesDefinitionValues(row,item.values))throw Error('隔离新增草稿或权限已变化；保留修改')
   }
  }
  private async add(view:DataView,from:string,values:Row):Promise<Item>{
@@ -75,7 +76,7 @@ export class LowcodeDataSpaceModelComponentFork{
   const before=new Set(view.dirtyTracking.pendingCreateIds);let item:Item|undefined
   try{await view.addRow(structuredClone(values))}finally{
    const added=view.dirtyTracking.pendingCreateRows.filter(row=>!before.has(view.getPkKey(row)??'')),row=added[0]
-   if(added.length===1&&row){const key=id(view,row);if(Object.entries(values).some(([field,value])=>JSON.stringify(row[field])!==JSON.stringify(value)))this.#unresolved=true;else{item={view,id:key,from,values:structuredClone(values)};this.#items.push(item);if(view===this.#views[0]&&from===this.#sourceModelId)this.#rootId=key}}
+   if(added.length===1&&row){const key=id(view,row);if(!matchesDefinitionValues(row,values))this.#unresolved=true;else{item={view,id:key,from,values:structuredClone(values)};this.#items.push(item);if(view===this.#views[0]&&from===this.#sourceModelId)this.#rootId=key}}
    else if(added.length)this.#unresolved=true
   }
   this.guard();if(!item)throw Error('隔离新增未获得唯一原生身份');return item
@@ -86,21 +87,21 @@ export class LowcodeDataSpaceModelComponentFork{
   if(this.#busy||this.#sourceModelId)throw Error('隔离分量创建已经开始');this.#busy=true;this.#sourceModelId=input.modelId
   try{
    this.input.assertCurrent();if(input.fields.dataSet!==this.input.dataSet)throw Error('隔离原字段不属于当前实例');readable(input.fields)
-   for(const view of new Set([this.input.models,this.input.relations,this.input.fields,input.fields]))this.#sources.set(view,{context:JSON.stringify([view.queryContext,view.filterExpression,view.queryConfig]),rows:view.requestState===RequestState.Loaded?JSON.stringify(sorted(view.readSnapshot().rows)):undefined})
+   for(const view of new Set([this.input.models,this.input.relations,this.input.fields,input.fields]))this.#sources.set(view,{context:queryContextIdentity([view.queryContext,view.filterExpression,view.queryConfig]),rows:view.requestState===RequestState.Loaded?queryContextIdentity(sorted(readModelForkRows(view))):undefined})
    for (const view of this.#sources.keys()) {
     if (view.requestState === RequestState.Loaded) this.#results.set(view, view.captureReadResult())
    }
    const models=this.clone(this.input.models,'models'),fields=this.clone(this.input.fields,'fields'),relations=this.clone(this.input.relations,'relations')
    await Promise.all([this.refreshDefinition(models),this.refreshDefinition(relations)]);this.guard()
    const originalModels=readable(models),originalRelations=readable(relations),scope=LowcodeDataSpaceModelForkGraph.scope({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,relations:originalRelations,nodeIds:this.input.nodeIds})
-   fields.queryContext={dataSpaceId:this.input.targetId,modelIds:scope.modelIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:scope.modelIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.guard();const originalFields=readable(fields)
+   fields.queryContext={dataSpaceId:this.input.targetId,modelIds:scope.modelIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:scope.modelIds}]};this.#contexts.set(fields,queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.guard();const originalFields=readable(fields)
    for(const view of this.#views)this.#before.set(view,readable(view))
    const plans=LowcodeDataSpaceModelForkGraph.registrations({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,relations:originalRelations,nodeIds:this.input.nodeIds,name:input.name}).models
    for(const plan of plans){const item=await this.add(models,plan.from,{dataSetId:this.input.targetId,Name:plan.name});this.#bindings.push({from:plan.from,name:plan.name,to:item.id});if(plan.from===input.modelId)this.#rootId=item.id}
    const prepared=LowcodeDataSpaceModelForkGraph.prepare({dataSpaceId:this.input.targetId,modelId:input.modelId,models:originalModels,fields:originalFields,relations:originalRelations,nodeIds:this.input.nodeIds,bindings:this.#bindings})
    for(const copy of prepared.models){const item=this.#items.find(candidate=>candidate.view===models&&candidate.from===copy.from);if(!item)throw Error('隔离模型新增身份缺失');item.values=copy.value;for(const [key,value] of Object.entries(copy.value))if(key!=='rowid')models.updateEditingValue(item.id,key,structuredClone(value))}
    this.assertOriginals()
-   const allIds=[...scope.modelIds,...this.#bindings.map(binding=>binding.to)];fields.queryContext={dataSpaceId:this.input.targetId,modelIds:allIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:allIds}]};this.#contexts.set(fields,JSON.stringify([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.assertOriginals();readable(fields)
+   const allIds=[...scope.modelIds,...this.#bindings.map(binding=>binding.to)];fields.queryContext={dataSpaceId:this.input.targetId,modelIds:allIds};fields.filterExpression={logic:'and',filters:[{field:'dataSetId',operator:'eq',value:this.input.targetId},{field:'dataModelId',operator:'in',value:allIds}]};this.#contexts.set(fields,queryContextIdentity([fields.queryContext,fields.filterExpression,fields.queryConfig]));await this.refreshDefinition(fields);this.assertOriginals();readable(fields)
    for(const copy of prepared.fields)await this.add(fields,copy.from,copy.value)
    for(const copy of prepared.relations)await this.add(relations,copy.from,copy.value)
    this.checkTargets();const rootId=this.#rootId;if(!rootId)throw Error('隔离目标模型新增身份缺失')
@@ -117,8 +118,8 @@ export class LowcodeDataSpaceModelComponentFork{
   for(const view of this.#views){
    await withQueryView(view, 'componentVerify', async independent => {
     await independent.refresh();this.guard();const rows=readable(independent),items=this.#items.filter(item=>item.view===view),targetIds=new Set(items.map(item=>item.id))
-    if(JSON.stringify(sorted(rows.filter(row=>!targetIds.has(String(row['rowid'])))))!==JSON.stringify(sorted(this.#before.get(view)??[]))||rows.length!==(this.#before.get(view)?.length??0)+items.length)throw Error('隔离独立回读原图保留范围不一致')
-    for(const item of items){const row=rows.find(candidate=>candidate['rowid']===item.id);if(!row||Object.entries(item.values).some(([key,value])=>JSON.stringify(row[key])!==JSON.stringify(value)))throw Error('隔离独立回读新增值不一致')}
+    if(queryContextIdentity(sorted(rows.filter(row=>!targetIds.has(String(row['rowid'])))))!==queryContextIdentity(sorted(this.#before.get(view)??[]))||rows.length!==(this.#before.get(view)?.length??0)+items.length)throw Error('隔离独立回读原图保留范围不一致')
+    for(const item of items){const row=rows.find(candidate=>candidate['rowid']===item.id);if(!row||!matchesDefinitionValues(row,item.values))throw Error('隔离独立回读新增值不一致')}
     if(this.#items.some(item=>item.view.hasEditingChanges(item.id)||item.view.dirtyTracking.hasPendingChanges(item.id)))throw Error('隔离回读期间出现后续修改；修改已保留')
    })
   }

@@ -1,5 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {DataView} from '@spark-appworks/spark-data'
+import {definitionTargetDraftSignature} from '@/platform-adapters/data-space/model-source/data-space-definition-save'
 import {createModelCreateHost, modelCreatePreview, modelCreateSave, modelCreateVerify} from '@/platform-adapters/data-space/model-source/model/model-create-session'
 import {dataSpacePageFixture} from '../data-space-page.fixture'
 
@@ -747,4 +748,48 @@ it.each(['partial-model','partial-fields','replaced-model'])('keeps confirmed cr
   expect(writes()).toHaveLength(1)
   await expect(owner.verify()).resolves.toEqual({confirmed:true, modelId})
   expect(writes()).toHaveLength(1)
+})
+
+it.each(['missing','null','zero','false','reorder'])('keeps native draft values during creation (%s)',async mode=>{
+  const {owner,session,writes}=await setup()
+  const models=session.metadataDataSet.getView('Base_DataModel')!
+  const refresh=DataView.prototype.refresh
+  let changed=false
+  vi.spyOn(DataView.prototype,'refresh').mockImplementation(async function(this:DataView,...args){
+    const result=await refresh.apply(this,args)
+    if(!changed&&this.viewId.startsWith('createModel:')){
+      const row=models.dirtyTracking.pendingCreateRows[0]!
+      if(mode==='reorder'){
+        const name=row['Name']
+        delete row['Name']
+        row['Name']=name
+      }else{
+        expect(Object.hasOwn(row,'Filter')).toBe(false)
+        row['Filter']=mode==='missing'?undefined:mode==='null'?null:mode==='zero'?0:false
+      }
+      changed=true
+    }
+    return result
+  })
+  if(mode==='reorder'){
+    await owner.save()
+    expect(writes()).toHaveLength(1)
+  }else{
+    await expect(owner.save()).rejects.toThrow('草稿已变化')
+    expect(writes()).toHaveLength(0)
+    expect(owner.getState().status).toBe('unsubmitted')
+    expect(Object.hasOwn(models.dirtyTracking.pendingCreateRows[0]!, 'Filter')).toBe(true)
+  }
+  expect(changed).toBe(true)
+})
+
+it('distinguishes a missing draft property from explicit undefined in native verification',async()=>{
+  const {session,writes}=await setup()
+  const models=session.metadataDataSet.getView('Base_DataModel')!
+  models.updateEditingValue('M1','description','edited')
+  const before=definitionTargetDraftSignature(models,['M1'])
+  models.updateEditingValue('M1','Name',undefined)
+  expect(Object.hasOwn(models.getEditingPatch('M1')!,'Name')).toBe(true)
+  expect(definitionTargetDraftSignature(models,['M1'])).not.toBe(before)
+  expect(writes()).toHaveLength(0)
 })

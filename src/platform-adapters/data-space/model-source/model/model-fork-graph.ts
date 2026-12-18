@@ -66,7 +66,7 @@ export class LowcodeDataSpaceModelForkGraph{
   for(const modelId of scope.modelIds){const model=input.models.find(row=>row['rowid']===modelId),binding=byId.get(modelId),ownFields=input.fields.filter(row=>row['dataModelId']===modelId)
    if(!model||!binding)throw Error('隔离原模型或映射已缺失')
    const prepared=LowcodeDataSpaceModelForkDefinition.prepare({dataSpaceId:input.dataSpaceId,modelId,name:binding.name,models:input.models,model,fields:ownFields}),value:Record<string,unknown>={...prepared.model,rowid:binding.to,dataSetId:input.dataSpaceId,Name:binding.name}
-   for(const property of ['Filter','JoinFilter'])value[property]=rewrite(model[property],modelId,{preserved:property==='JoinFilter'?[model['MetaName']]:[]})
+   for(const property of ['Filter','JoinFilter'])if(Object.hasOwn(value,property))value[property]=rewrite(model[property],modelId,{preserved:property==='JoinFilter'?[model['MetaName']]:[]})
    for(const projection of projections)projection.assertOpaque(model['RequestComplete'],'隔离模型RequestComplete')
    for(const property of ['addApi','updateApi','deleteApi']){const referenced=input.models.find(row=>row['Name']===model[property]);if(referenced){const renamed=byId.get(String(referenced['rowid']));if(renamed)value[property]=renamed.name}}
    if(typeof model['PId']==='string'&&model['PId']){const parent=input.models.find(row=>row['Name']===model['PId']),mapped=parent?byId.get(identity(parent,'rowid')):undefined;if(!mapped)throw Error('隔离父模型映射缺失');value['PId']=mapped.name}
@@ -80,7 +80,7 @@ export class LowcodeDataSpaceModelForkGraph{
    const parentBinding=byId.get(parent),childBinding=byId.get(child);if(!parentBinding||!childBinding)throw Error('隔离关系映射缺失')
    value['dataSetId']=input.dataSpaceId;value['parentModId']=parentBinding.to;value['childModId']=childBinding.to
    // parentTable/childTable为关系自身的限定名；注册名迁移不得改变物理及关系限定名。
-   value['filter']=rewrite(row['filter'],child,{preserved:[row['parentTable'],row['childTable']],functionOwner:parent});relations.push({from:identity(row,'rowid'),value})
+   if(Object.hasOwn(value,'filter'))value['filter']=rewrite(row['filter'],child,{preserved:[row['parentTable'],row['childTable']],functionOwner:parent});relations.push({from:identity(row,'rowid'),value})
   }
   return{models,fields,relations}
  }

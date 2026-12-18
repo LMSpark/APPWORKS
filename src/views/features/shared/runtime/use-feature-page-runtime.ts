@@ -188,13 +188,13 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         throw new Error('工作 Plan 与当前原生入口不一致')
       }
       // 主视图与延后装配的可选视图共用本次校验的字符串参数，宿主可在下一次调用复用原对象。
-      const context = options.queryContext ? {...options.queryContext()} : undefined
+      const context = readSharedQueryContext(options)
+      const tool = readPageTool(options, nodeId)
       const nodeInputs = readNodeInputs(options)
       if (nodeInputs && context && Object.keys(context).some(name => Object.hasOwn(nodeInputs.declarations, name))) {
         throw new Error('共有查询参数不能覆盖节点声明')
       }
       const reserved = Object.keys(nodeInputs?.declarations ?? {})
-      const tool = readPageTool(options, nodeId)
       current = session.acquire({
         ...(tool ? {tool} : {pageId:nodeId}),
         scenarioIds: [scenarioId, ...peers, ...deferred],
@@ -405,4 +405,22 @@ function readPageTool(options: FeaturePageRuntimeOptions, nodeId: string) {
   const tool = typeof source === 'function' ? source.call(options, nodeId) : source
   if (!(tool instanceof PageTool)) throw new Error('当前入口未取得声明的页面工具')
   return tool
+}
+
+/** 宿主必须显式返回具名字符串参数。缺失或无效的查询范围不能按空条件继续读取。 */
+function readSharedQueryContext(options: FeaturePageRuntimeOptions): Readonly<Record<string, string>> | undefined {
+  const provider = options.queryContext
+  if (provider === undefined) return undefined
+  if (typeof provider !== 'function') throw new Error('共有查询参数必须由本次入口提供')
+  const input = provider.call(options)
+  if (!isRecord(input) || (Object.getPrototypeOf(input) !== Object.prototype && Object.getPrototypeOf(input) !== null)) {
+    throw new Error('共有查询参数必须是普通对象')
+  }
+  return Object.fromEntries(Reflect.ownKeys(input).map(key => {
+    const field = Object.getOwnPropertyDescriptor(input, key)
+    if (typeof key !== 'string' || !key.trim() || !field?.enumerable || typeof field.value !== 'string') {
+      throw new Error('共有查询参数必须是具名的字符串值')
+    }
+    return [key, field.value]
+  }))
 }

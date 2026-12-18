@@ -614,3 +614,56 @@ it.each([undefined,null,false,0,'',{pageId:'formal-node',toDefinition:()=>({})}]
     expect(http.queryRequests).toHaveLength(1)
   } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
 })
+
+it.each(['missing','null','array','date','number','nested','empty-key','getter','hidden','tool-overlap','empty','valid'])(
+  'checks shared native context before the first query (%s)',async mode=>{
+    const http = new DataSpaceFixtureHttpClient()
+    const {ds,view} = connectedView(http)
+    nativeLoader.mockReset().mockResolvedValue(ds)
+    const read = vi.fn(()=>'unread')
+    const values = new Map<string,unknown>([
+      ['missing',undefined],['null',null],['array',[]],['date',new Date()],['number',{scope:0}],
+      ['nested',{scope:{id:'A'}}],['empty-key',{' ':'A'}],['getter',{get scope(){return read()}}],
+      ['hidden',Object.defineProperty({},'scope',{value:'A'})],['empty',{}],['valid',{scope:''}],
+      ['tool-overlap',{scope:'wrong'}],
+    ])
+    const context = vi.fn().mockReturnValue(values.get(mode))
+    const source = vi.fn(()=>context)
+    const declarations = {expanded:{type:'boolean',fixed:false},limit:{type:'number',fixed:0}} as const
+    let feature!:ReturnType<typeof useFeaturePageRuntime>
+    const page = defineComponent({setup(){
+      feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+        componentType:'native-context',title:'Payroll',get queryContext(){return source()},
+        nodeInputs:()=>({declarations,args:{}}),
+        tool:()=>{
+          if (mode==='tool-overlap') Object.assign(declarations,{scope:{type:'string',fixed:'original',viewKey:'FORM-1@Payroll@list'}})
+          const tool = new PageTool({pageId:'payroll-tool'})
+          tool.markLoaded()
+          return tool
+        }})
+      return ()=>h('main')
+    }})
+    const path = '/apps/APP-A/native-context'
+    const router = createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+      nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+    }}]})
+    await router.push(path)
+    const wrapper = mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+    try {
+      await flushPromises()
+      if (mode==='valid'||mode==='empty') {
+        expect(feature.ready.value,feature.error.value).toBe(true)
+        expect(feature.session.runtime?.call.pageInputs).toEqual({expanded:false,limit:0})
+        if (mode==='valid') expect(view.queryContext['scope']).toBe('')
+        expect(http.queryRequests).toHaveLength(1)
+      } else {
+        expect(nativeLoader).not.toHaveBeenCalled()
+        expect(http.queryRequests).toHaveLength(0)
+        expect(feature.ready.value).toBe(false)
+        expect(feature.error.value).toContain('共有查询参数')
+      }
+      expect(read).not.toHaveBeenCalled()
+      expect(source).toHaveBeenCalledOnce()
+      expect(context).toHaveBeenCalledOnce()
+    } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
+  })

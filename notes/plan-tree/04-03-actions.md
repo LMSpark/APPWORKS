@@ -126,7 +126,7 @@
 
 2026-12-13 第 215 批（04-03-03，本地验证）。[原生功能页](../../src/views/features/shared/runtime/use-feature-page-runtime.ts#L114)重载与退出共用运行实例及页面独立保留条件。[实例池](../../packages/spark-app/src/router/system-page-identity/system-page-identity-pool.ts#L164)优先核原调用阻断原因，页面额外待办仍阻止关闭。单标签只查本实例，切域查全部，强制撤销仍释放。[原生保存联测](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L47)核独立回读标志、提交中与后续编辑、撤销重开不重发。[标签联测](../../tests/runtime/page/runtime/system-page-dirty.test.ts#L91)核不同参数下关闭干净实例不影响原待办。
 
-2026-12-13 第 214 批（04-03-03，本地验证）。[页面运行实例](../../packages/spark-project-model/src/page/runtime-page.ts#L223)统一判定退出阻断原因。[标签](../../packages/spark-app/src/navigation/useTabPages.ts#L81)、[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L802)和[渲染重载](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L226)按原调用区分草稿、提交中、结果未知和新增行权限待回读。[回执丢失联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L398)由本地数据源保留原变更，核验通过后另验权限回读，原查询上下文匹配、仅一次模拟写入，恢复后允许关闭。
+2026-12-13 第 214 批（04-03-03，本地验证）。[页面运行实例](../../packages/spark-project-model/src/page/runtime-page.ts#L223)统一判定退出阻断原因。[标签](../../packages/spark-app/src/navigation/useTabPages.ts#L81)、[实例池](../../packages/spark-app/src/router/page-runtime-pool.ts#L788)和[渲染重载](../../packages/spark-component/src/page/renderer/SparkPageRenderer.vue#L226)按原调用区分草稿、提交中、结果未知和新增行权限待回读。[回执丢失联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L398)由本地数据源保留原变更，核验通过后另验权限回读，原查询上下文匹配、仅一次模拟写入，恢复后允许关闭。
 
 2026-12-13 第 213 批（04-03-03，本地验证）。[批量关闭](../../packages/spark-app/src/navigation/useTabPages.ts#L145)导航后先复核整组再释放首个实例。[十二标签联测](../../tests/runtime/page/runtime/page-runtime-tabs.test.ts#L603)在导航等待期间给第二页新增编辑或置为提交中，关闭受阻后仍保留全部十二个实例、第二页状态和第一页交互状态。导航已完成时保留落点，用户仍可切回。提交中使用本地状态模拟。
 

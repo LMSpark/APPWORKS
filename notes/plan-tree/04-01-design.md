@@ -54,9 +54,9 @@
 
 2026-12-16 第 693 批（04-01-01，本地生产构建）。[Vue 交付清单](../../tools/vite-plugin-vue-page-build.ts#L69)按 [Vite 输出](../../vite.config.ts#L167)把 fonts、images、assets 纳入同一版本，复用[落盘检查](04-02-bindings.md#验收标准)。[替换、缺失及多余文件](../../tests/scripts/vite-plugin-vue-page-build.test.ts#L30)覆盖字体、图片和二进制依赖。独立核对 62 条入口的输出文件、424 份资源摘要、CSS 引用的 WOFF 与 TTF 和清单摘要 e600dcfc19520171ded8c475e7e3c6f432aef39ac23781b83b380d6af2d1b134。部署方仍须核目标版本，企业独立打开验证实际装载。配置页继续按工具三文件与共享场景的整组发布证明验收。
 
-2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L747)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
+2026-12-14 第 405 批（04-01-02，本地验证）。[冲突恢复](../../packages/spark-app/src/router/page-runtime-pool.ts#L733)将核验通过的发布清单和适用回执仅交给本次装载，重核身份和文件证明，后续独立读取。[原页挂载](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)验证两种入口均装载复核的第二版，下次通知和刷新独立采用第三版。
 
-2026-12-14 第 404 批（04-01-02，本地验证）。[原页刷新](../../packages/spark-app/src/router/page-runtime-pool.ts#L741)先检查草稿，路由更新后核原调用和绑定，再复核冲突。仅有发布引用时，同一编号恢复原内容也保留冲突提示。[组件挂载验证](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)覆盖路由更新时指针回退保留原数据集、新版本到位后重新渲染一次。
+2026-12-14 第 404 批（04-01-02，本地验证）。[原页刷新](../../packages/spark-app/src/router/page-runtime-pool.ts#L727)先检查草稿，路由更新后核原调用和绑定，再复核冲突。仅有发布引用时，同一编号恢复原内容也保留冲突提示。[组件挂载验证](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L687)覆盖路由更新时指针回退保留原数据集、新版本到位后重新渲染一次。
 
 2026-12-14 第 403 批（04-01-02，本地验证）。[发布通知](../../packages/spark-app/src/router/page-runtime-pool.ts#L489)对清单与导航回执两种入口复核版本。旧调用迟到不改变重载后的状态，同一认证内同页同版本来源矛盾持续报冲突，保留当前数据集。[版本复核](../../tests/runtime/page/runtime/page-runtime-publication-generation.test.ts#L327)覆盖无关页、并发重载、冲突和新版本生效。
 

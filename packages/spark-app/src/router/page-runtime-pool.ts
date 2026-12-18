@@ -350,11 +350,12 @@ export class PageRuntimePool {
   }
 
   private createEntry(
-    route: RouteLocationNormalizedLoaded,
+    sourceRoute: RouteLocationNormalizedLoaded,
     binding: ReturnType<PageRuntimePool['resolveBinding']>,
     checkPendingRoute?: () => boolean,
   ): RuntimeRouteEntry {
     const {key, projectId, pageId, call, published, programmatic} = binding
+    const route = captureCallRoute(sourceRoute)
     const prepared = this.options.preparePageCall?.(route)
     prepared?.assertCurrent()
     const inputText = route.query['scenarioInputs']
@@ -370,7 +371,6 @@ export class PageRuntimePool {
     let publishedBindingInvalidated = false
     let unavailableGeneration: number | undefined
     let conflictGeneration: number | undefined
-    const routeFullPath = route.fullPath
     const findNode = (nodes: readonly RuntimeNavigationItem[]): RuntimeNavigationItem | undefined => {
       // 禁用只决定能否进入，不消除同一节点身份的歧义。不同节点仍可复用同一工具。
       let found: RuntimeNavigationItem | undefined
@@ -390,13 +390,13 @@ export class PageRuntimePool {
       return count === 1 ? found : undefined
     }
     const assertBindingCurrent = (): void => {
-      const currentRoute = this.options.readCurrentRoute?.()
-      if (checkPendingRoute?.() !== true && currentRoute !== undefined
-        && (currentRoute.fullPath !== routeFullPath || currentRoute.meta['nodeId'] !== route.meta['nodeId']
-          || currentRoute.params['projectId'] !== route.params['projectId'])) {
+      const currentRoute = this.options.readCurrentRoute?.() ?? sourceRoute
+      assertRegisteredNodeCurrent()
+      if (checkPendingRoute?.() !== true
+        && (currentRoute.fullPath !== route.fullPath || currentRoute.meta['type'] !== 'config-page'
+          || this.resolveBinding(currentRoute).key !== key)) {
         throw new Error('PAGE_RUNTIME_STALE: 路由或调用身份已改变，必须重新打开页面')
       }
-      assertRegisteredNodeCurrent()
     }
     const isBindingAvailable = (): boolean => {
       if (programmatic) return true
@@ -720,20 +720,6 @@ export class PageRuntimePool {
         })
       },
     }))
-    const querySnapshot: LocationQuery = {}
-    for (const [name, value] of Object.entries(route.query)) {
-      const copied = Array.isArray(value) ? [...value] : value
-      if (Array.isArray(copied)) Object.freeze(copied)
-      querySnapshot[name] = copied
-    }
-    const paramsSnapshot: RouteParams = {}
-    for (const [name, value] of Object.entries(route.params)) {
-      const copied = Array.isArray(value) ? [...value] : value
-      if (Array.isArray(copied)) Object.freeze(copied)
-      paramsSnapshot[name] = copied
-    }
-    const snapshot = Object.freeze({ ...route, params: Object.freeze(paramsSnapshot),
-      query: Object.freeze(querySnapshot), meta: Object.freeze({ ...route.meta }) })
     const view = markRaw(defineComponent({ name: `PageCall_${runtime.instanceId.replaceAll('-', '_')}`,
       setup: (_props, { expose }) => {
         const renderer = ref<ComponentPublicInstance>()
@@ -768,11 +754,11 @@ export class PageRuntimePool {
           invoke: (name: string, input: unknown, signal: AbortSignal) => capability.invoke(name, input, signal),
         }
         return () => h(this.options.pageComponent, {
-          ref: renderer, pageRuntime: runtime, routeSnapshot: snapshot,
+          ref: renderer, pageRuntime: runtime, routeSnapshot: route,
           ...(host ? {host} : {}),
         })
       } }))
-    return { runtime, view, route: snapshot, nodeId: String(route.meta['nodeId']), key,
+    return { runtime, view, route, nodeId: String(route.meta['nodeId']), key,
       ...(published ? {checkPublication, isBindingAvailable, onApplicationNavigation(tree: RuntimeNavigation) {
         if (tree.projectId === projectId && !matchesRegisteredNode(tree)) publishedBindingInvalidated = true
       }} : {}),
@@ -834,4 +820,25 @@ export class PageRuntimePool {
       return await this.pageInstances.get(binding.key)?.checkPublication?.()
     } catch {return undefined}
   }
+}
+
+/** 同工具多节点可以复用路由对象。宿主、发布回读、后台查询和渲染须使用原调用的身份。 */
+function captureCallRoute(route: RouteLocationNormalizedLoaded): RouteLocationNormalizedLoaded {
+  const meta = {...route.meta}
+  const tool: unknown = meta['tool']
+  if (tool !== null && typeof tool === 'object') meta['tool'] = Object.freeze({...tool})
+  const querySnapshot: LocationQuery = {}
+  for (const [name, value] of Object.entries(route.query)) {
+    const copied = Array.isArray(value) ? [...value] : value
+    if (Array.isArray(copied)) Object.freeze(copied)
+    querySnapshot[name] = copied
+  }
+  const paramsSnapshot: RouteParams = {}
+  for (const [name, value] of Object.entries(route.params)) {
+    const copied = Array.isArray(value) ? [...value] : value
+    if (Array.isArray(copied)) Object.freeze(copied)
+    paramsSnapshot[name] = copied
+  }
+  return Object.freeze({ ...route, params: Object.freeze(paramsSnapshot),
+    query: Object.freeze(querySnapshot), meta: Object.freeze(meta) })
 }

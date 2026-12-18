@@ -860,3 +860,65 @@ it.each(['preview:temporary','working:APP:TOOL:1'])('stops %s before reading pub
     expect(runtime.isLoaded).toBe(false)
   }finally{pool.invalidatePageRuntimes()}
 })
+
+it.each(['node','scene','tool','during','retired','background'])(
+  'keeps a published order invocation on its original node when route metadata is reused (%s)',async mode=>{
+    const page=defineComponent({render:()=>h('div')})
+    const tool={projectId:'APP',pageId:'TOOL'}
+    const items=['query','dispatch'].map(id=>({id,title:id,path:'/orders',tool,blueprintScenarioId:'SCENE'}))
+    const router=createRouter({history:createMemoryHistory(),routes:[{path:'/orders',component:page,
+      meta:{type:'config-page',nodeId:'query',tool:{...tool},blueprintScenarioId:'SCENE'}}]})
+    await router.push('/orders')
+    const route=router.currentRoute.value
+    const publication=await proof('shared',()=>{})
+    const receipts:string[]=[]
+    const loadScenario=vi.fn(async()=>SparkData.createDataSet({dataSetName:'Scene',scenarioId:'SCENE',tables:{
+      Orders:{tableName:'Orders',columns:[{name:'id',type:'string',isPrimaryKey:true},{name:'status',type:'string'}],
+        api:{list:{url:'/orders',method:'GET'}},views:{default:{}}}}}))
+    const pool=new PageRuntimePool({
+      pageComponent:page,readPageFile:undefined,refreshRoutes:async()=>undefined,loadScenario,
+      readCurrentRoute:()=>route,readNavTree:()=>({title:'App',childPlacement:'header',items}),
+      preparePageCall:target=>({scenarioInputs:{},assertCurrent(){},nodeInputs:{args:{},
+        declarations:{mode:{type:'string',fixed:target.meta['nodeId']}}}}),
+      resolvePageNavigationReceipt:async command=>{
+        receipts.push(command.nodeId)
+        if(mode==='during'&&receipts.length===1)route.meta['nodeId']='dispatch'
+        return {state:'READY',publication,files,assertCurrent(){}}
+      },
+    })
+    try{
+      const original=pool.getPageRuntime(route)!
+      expect(original.call.pageInputs).toEqual({mode:'query'})
+      if(mode==='retired'||mode==='background'){
+        await original.load()
+        const view=original.resolveView('SCENE@Orders@default')!
+        const query=vi.spyOn(view.crud,'list').mockResolvedValue({success:true,data:{rows:[{id:'K',status:'query'}],total:1}})
+        route.meta['nodeId']='dispatch'
+        pool.acceptApplicationNavigation({projectId:'APP',title:'App',childPlacement:'header',
+          items:mode==='retired'?items.slice(1):items})
+        if(mode==='retired'){
+          await expect(view.loadFromServer()).rejects.toThrow('蓝图工具绑定已改变')
+          expect(query).not.toHaveBeenCalled()
+        }else{
+          await view.loadFromServer()
+          expect(view.rows[0]?.['status']).toBe('query')
+          expect(view.queryContext).not.toHaveProperty('mode')
+        }
+      }else{
+        if(mode==='node')route.meta['nodeId']='dispatch'
+        if(mode==='scene')route.meta['blueprintScenarioId']='OTHER'
+        if(mode==='tool')Object.assign(route.meta['tool']??{},{pageId:'OTHER'})
+        await expect(original.load()).rejects.toThrow('PAGE_RUNTIME_STALE')
+        expect(loadScenario).not.toHaveBeenCalled()
+      }
+      expect(receipts).toEqual(['retired','background','during'].includes(mode)?['query']:[])
+      Object.assign(route.meta,{nodeId:'dispatch',blueprintScenarioId:'SCENE',tool:{...tool}})
+      const next=pool.getPageRuntime(route)!
+      await next.load()
+      expect(next.instanceId).not.toBe(original.instanceId)
+      expect(next.call.pageInputs).toEqual({mode:'dispatch'})
+      expect(receipts.at(-1)).toBe('dispatch')
+      pool.closePageRuntime(original.instanceId)
+      expect(next.isLoaded).toBe(true)
+    }finally{pool.invalidatePageRuntimes()}
+  })

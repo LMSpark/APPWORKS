@@ -139,9 +139,13 @@ public async ensureSourcePath(sourcePath: string): Promise<DtsFileProjectionDocu
     if (entry === undefined) {
       throw new Error(`DTS class-model bundle has no sourcePath "${sourcePath}".`)
     }
-    const projection = await this.loadFile(resolveDtsBundleRelativeUrl(this.manifestUrl, entry.file))
+    const raw = await this.fetchJson(resolveDtsBundleRelativeUrl(this.manifestUrl, entry.file))
+    this.assertCurrent(generation)
+    const projection = readDtsFileProjectionDocument(raw)
     this.assertCurrent(generation)
     if (projection.sourcePath !== sourcePath) throw new Error(`DTS shard sourcePath mismatch for ${sourcePath}`)
+    await this.verifyShard(raw, entry.sha256, sourcePath)
+    this.assertCurrent(generation)
     this.loadedFilePaths.add(sourcePath)
     for (const [className, model] of Object.entries(projection.models)) {
       // 已登记模型只取清单指定的分片。保留未登记的私有声明供运行时解析局部引用。
@@ -236,8 +240,13 @@ public buildLoadedSurface(configPath = ''): DtsClassModelSurfaceDocument {
     }
   }
 
-  private async loadFile(url: string): Promise<DtsFileProjectionDocument> {
-    return readDtsFileProjectionDocument(await this.fetchJson(url))
+  /** 同路径的分片也可能来自旧发布。整份内容匹配后才能向模型和局部引用缓存交付。 */
+  private async verifyShard(raw: unknown, expected: string, sourcePath: string): Promise<void> {
+    if (!('subtle' in globalThis.crypto)) throw new Error('ClassModel 分片核验需要支持 Web Crypto 的安全上下文')
+    const bytes = new TextEncoder().encode(JSON.stringify(raw))
+    const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes)
+    const actual = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('')
+    if (actual !== expected) throw new Error(`DTS shard sha256 mismatch for ${sourcePath}`)
   }
 }
 

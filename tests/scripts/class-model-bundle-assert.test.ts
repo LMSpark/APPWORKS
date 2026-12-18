@@ -1,4 +1,5 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { describe, expect, it } from 'vitest'
@@ -78,11 +79,16 @@ describe('class-model-bundle-assert', () => {
       }))
       writeFileSync(join(root, 'manifest.json'), JSON.stringify({
         files: {
-          'packages/foo.ts': { file: 'files/foo.json' },
+          'packages/foo.ts': {
+            file: 'files/foo.json',
+            sha256: createHash('sha256').update(readFileSync(join(root, 'files/foo.json'))).digest('hex'),
+          },
         },
       }))
 
       expect(() => assertClassModelBundleComplete(root)).not.toThrow()
+      writeFileSync(join(root, 'files/foo.json'), '{"models":{}}')
+      expect(() => assertClassModelBundleComplete(root)).toThrow(/sha256/i)
     } finally {
       rmSync(root, { recursive: true, force: true })
     }

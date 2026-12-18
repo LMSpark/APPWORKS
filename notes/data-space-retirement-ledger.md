@@ -43,6 +43,12 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零九十八批（01-03-01-02，1 批）。** main 改前 090272434839100e7b48bc772b6ee65508a1fecd。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)清单 v2 要求每份分片提供摘要。改前加载反例 2 项失败、构建反例 1 项失败。初修后调整 Worker 断言，区分初始化读清单与按需加载。10 项定向用例及构建反例通过。定向 ESLint 和首次 verify:class-model 的模板字符串、后续安全上下文条件检查修正通过。两份 mjs 由 node --check 及实际生成、构建检查覆盖。
+
+改前后根类型、定向 lint、verify:ai-codegen、verify:file-size、generate:class-model-surface、增量重建及无变化复用、指南 Schema、独立语义门禁、verify:class-model（64 项）、verify:cross-layer（加载器 24、静态交付 10）、spark-ai 包 36 文件 342 项、关联消费者 9 文件 119 项、build、verify:dist、pnpm run test:run --maxWorkers=6 --silent=true（899 文件 19216 项）退出 0。范围重叠不叠加。保留混合导入及页面序列化审查提示。复查 3 节点 12 处引用，生成目录零跟踪。
+
+发布清单 SHA-256 b2284b29251aac6d8bd380e99b425c67d1ae28cb8e5832405fe85df24bd74813，1886 份发布分片的字节、来源、协议和摘要与生成源一致，2564 项类索引指向相符。内置浏览器通过临时本地 HTTP 和生产 Worker 按清单相对 URL 对照同名 FlowRunBusinessTab，旧分片明确报 sha256 mismatch，同版返回说明、9 个属性及指南。临时服务已退出。独立发布端须保留 JSON 属性顺序并使用支持 Web Crypto 的安全上下文。未写实服或变更台账分母，正式采用与跨企业验收仍待取证。
+
 **2026-12-18 第一千零九十七批（01-03-01-02，合并复验 1 批）。** main 从 f7830856cc095f5903905e1959260c0848820df3 到 84e627d990a8626b4b69bd0ea1531f6f42937c99。41 批改前提交、父提交和[开发目录](plan-tree/01-03-01-development-access.md#验收标准)记录对应。706 文件含包 5、宿主 570、测试 63、记录 68。新增菜单资源解析和 3 份测试，无删除改名。说明补齐及原查询、作用域、版本和回执复核属有意收紧。
 
 首轮 pnpm run verify 在 verify:lowcode-contracts 退出 1。pnpm run generate:lowcode-contracts 更新 5 文件的 17 处消费者行号，逐行核对原语句相同。611 端点、241 处引用和 114 处静态未直接匹配不变。专项、完整 verify、build、verify:dist 均退出 0，保留混合导入及页面序列化审查提示。pnpm run test:run --maxWorkers=6 --silent=true 899 文件 19214 项，pnpm run test:packages:run --maxWorkers=1 --silent=true 七包 179 文件 3215 项，均退出 0，范围重叠不相加。

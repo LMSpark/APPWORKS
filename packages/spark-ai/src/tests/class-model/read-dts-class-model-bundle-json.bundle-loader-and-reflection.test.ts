@@ -370,7 +370,7 @@ describe('readDtsClassModelBundleJson', () => {
     }
   })
 
-  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry', 'version-directory', 'browser-cache'])('isolates refreshed component consumers across %s', async mode => {
+  it.each(['manifest', 'shard', 'late', 'wrong-source', 'retry', 'manifest-retry', 'version-directory', 'browser-cache', 'mixed-content', 'missing-digest'])('isolates refreshed component consumers across %s', async mode => {
     const tempRoot = resolve(tmpdir(), `spark-component-refresh-${String(process.pid)}-${mode}`)
     const path = resolve(tempRoot, 'class-model-emit/packages/spark-component/src/components/fields/data-components/FieldText.props.d.ts')
     const build = (version: string) => {
@@ -388,6 +388,35 @@ describe('readDtsClassModelBundleJson', () => {
     try {
       const old = build('previous')
       const current = build('current')
+      if (mode === 'mixed-content' || mode === 'missing-digest') {
+        const kind = 'RTextProps'
+        const entry = current.manifest.classIndex[kind]
+        if (!entry) throw Error('missing field')
+        const source = current.manifest.files[entry.sourcePath]
+        const missing = {...current.manifest, files: {[entry.sourcePath]: {...source, sha256: undefined}}}
+        let restored = false
+        const manifestUrl = 'https://example.test/catalog/manifest.json'
+        const fetchJson = async (url: string) => {
+          if (url === manifestUrl) return mode === 'missing-digest' && !restored ? missing : current.manifest
+          return restored ? current.shard : old.shard
+        }
+        const loader = new DtsClassModelBundleLoader({manifestUrl, fetchJson})
+        await expect(loader.ensureClassName(kind)).rejects.toThrow(/sha256/i)
+        expect(loader.buildLoadedSurface().models).toEqual({})
+        const worker = createClassModelKnowledgeWorkerApi({fetchJson})
+        const initialized = worker.init({dtsClassModelManifestUrl: manifestUrl, rootClassName: kind})
+        if (mode === 'missing-digest') await expect(initialized).rejects.toThrow(/sha256/i)
+        else {
+          await initialized
+          await expect(worker.query({kind, includeMembers: true})).rejects.toThrow(/sha256/i)
+          await expect(worker.modelGuide({kind})).rejects.toThrow(/sha256/i)
+        }
+        restored = true
+        expect((await loader.ensureClassName(kind)).jsdoc).toContain('current')
+        if (mode === 'missing-digest') await worker.init({dtsClassModelManifestUrl: manifestUrl, rootClassName: kind})
+        expect(await worker.modelGuide({kind})).toContain('current')
+        return
+      }
       if (mode === 'version-directory') {
         const manifestUrl = 'https://example.test/catalog/current/manifest.json?check=1'
         const entry = current.manifest.classIndex['RTextProps']

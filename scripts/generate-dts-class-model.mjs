@@ -17,6 +17,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { createRequire } from 'node:module'
+import { assertClassModelBundleComplete } from './lib/class-model-bundle-assert.mjs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, relative, resolve } from 'node:path'
@@ -86,7 +87,17 @@ const {emitSourcePaths: emitSourcePathsFromConfig, inputFingerprint} = readClass
   configPath: classModelEmitConfigPath,
   emitBackend,
 })
-const forceFullRebuild = cliOptions.forceFullRebuild || existingDtsManifest?.inputFingerprint !== inputFingerprint
+// 局部合并必须保证保留的分片仍匹配原清单。旧清单和中断写入只能全量恢复。
+let forceFullRebuild = cliOptions.forceFullRebuild || existingDtsManifest?.inputFingerprint !== inputFingerprint
+if (existingManifest && (targetedBuildRequested || !forceFullRebuild)) {
+  try {
+    assertClassModelBundleComplete(outputDir)
+  } catch (error) {
+    if (targetedBuildRequested) throw error
+    console.warn('ClassModel incremental base invalid, rebuilding all shards:', error.message)
+    forceFullRebuild = true
+  }
+}
 const emitSourcePathsForPrePlan = resolveEmitSourcePathsForIncrementalPlan({
   configEmitSourcePaths: emitSourcePathsFromConfig,
   existingManifest,

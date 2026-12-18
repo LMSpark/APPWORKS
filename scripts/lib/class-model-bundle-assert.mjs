@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { buildDebugBreak } from './build-debug.mjs'
@@ -76,6 +77,13 @@ export function assertClassModelBundleComplete(bundleRoot, options = {}) {
     ].join('\n'))
   }
 
+  for (const [sourcePath, entry] of Object.entries(manifest.files ?? {})) {
+    const shard = JSON.parse(readFileSync(join(root, entry.file), 'utf8'))
+    const sha256 = createHash('sha256').update(JSON.stringify(shard)).digest('hex')
+    if (sha256 !== entry.sha256) {
+      throw new Error('ClassModel shard sha256 mismatch for ' + sourcePath + '. Run pnpm run generate:class-model-surface.')
+    }
+  }
   buildDebugBreak('class-model-assert:shards-ok', {
     fileCount: Object.keys(manifest.files ?? {}).length,
   })

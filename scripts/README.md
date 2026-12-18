@@ -64,7 +64,9 @@ ClassModel 全量门禁 (verify:class-model:full)
 - `packages/*/dist` 仅服务 npm 发布与消费者；`publish:packages` 会先跑 `build-packages`。
 - 编译期 `.d.ts` 仅在内存存在（虚拟前缀 `class-model-emit/`）；落盘 manifest 键与 shard 使用源码 repo 相对路径（`packages/.../foo.ts` → `files/packages/.../foo.ts.json`）；产物目录为 `generated/dts-class-model/**/*.json`。
 - `generated/dts-class-model/` 存放由源码生成的 JSON 元数据，Git 忽略。浏览器通过清单 URL 读取。未配置 `VITE_CLASS_MODEL_MANIFEST_URL` 时，Vite 插件在开发和生产构建时准备同源静态数据。
-- `ensure:class-model-bundle` 在 manifest 缺失时 generate，并 `assertClassModelBundleComplete`。
+- 清单版本 2 按文件登记 `sha256`。对分片 JSON 解析后按原属性顺序执行 `JSON.stringify`，取 UTF-8 的 SHA-256 小写十六进制。服务可调整空白，须保留属性顺序、分片相对路径与同版内容。浏览器需要支持 Web Crypto 的安全上下文，如 HTTPS 或 localhost。
+- 升级时先运行 `pnpm run generate:class-model-surface`，将清单、分片与匹配的 Worker 同版交付。独立部署宜使用版本目录，原页面保留原目录。旧版清单、摘要缺失或内容冲突时停止加载，恢复同版后刷新目录。
+- `ensure:class-model-bundle` 在 manifest 缺失时 generate，并 `assertClassModelBundleComplete` 核对分片内容。增量基线失配时全量重建，指定文件生成遇到失配则须先全量恢复。
 - ClassModel 运行时知识在 Web Worker 内按需加载；编译 refresh 见 `scripts/lib/class-model-knowledge-refresh.mjs`。
 - 本仓构建不依赖或启动低代码 Java 源码；`LOWCODE_JDK17_ROOT` 仅供合同生成脚本读取 Controller 来源，调用方必须按只读方式使用。
 

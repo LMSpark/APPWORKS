@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1098 批（01-03-01-02，同路径混版本地修复）。[清单 v2](../../packages/spark-ai/src/class-model/class-model/bundle/build-dts-class-model-bundle.ts#L248)按紧凑 JSON 登记分片 SHA-256。[加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L147)在写入模型缓存前核对内容与原次。缺摘要、错版及[恢复后重读](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L404)均有验证。内置浏览器复测第 1097 批旧分片，生产 Worker 拒绝混版，正确版本返回 9 个属性及指南。按照[发布说明](../../scripts/README.md)同版部署，旧清单需重新生成。摘要只校验与所读清单的一致性，不能证明该清单获准发布或已被企业采用。
+
 2026-12-18 第 1097 批（01-03-01-02，合并工程检查通过，版本一致性未通过）。[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)核第 1056 至 1096 批及 1,886 份分片。内置浏览器以生产 Worker 加载 FlowRunBusinessTab，同版返回 9 个属性和说明。保留新清单，换回同路径旧分片仍可取得指南，说明为空。接续在生成、读取和缓存前核对清单指定的分片内容，覆盖同路径混版、恢复后重读和增量生成。
 
 2026-12-18 第 1096 批（01-03-01-02，本地专项通过）。[流程设计、办理、监控及待办](03-07-02-workflow-approval.md#验收标准)补齐 24 份模块说明和 7 个类型，逐份核清单指向的 25 份分片。第 1055 批发现的模块、模型与构造器 1,316 项阻断已降至 0，独立语义门禁通过。仍有属性 7,021、方法 1,756 项说明缺口。生成证据不证明人工与 AI 在正式发布环境选用了同一版本。
@@ -115,7 +117,7 @@
 
 2026-12-16 第 755 批（01-03-01-03）。[节点选择数据空间](../../src/views/features/application/application-function-management/ui/blueprint-data-space/NodeDataSpaceBinding.vue#L131)只接受当前目录中唯一命中的原行及未转换的正式文本键。[目录换绑、同键替换、重复键、边界空白与数字键](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L186)均保留原绑定，不发选择事件。[单独保存](../../src/views/features/application/application-function-management/ui/use-application-function-data-space.ts#L134)前核对当前节点和 conid 编辑值。[旧事件指定甲、当前草稿选乙](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L356)时不保存并保留乙，正常选择仍按正式回读开放内容设计。此处只验证设计绑定，运行数据来源和当前人的访问许可另验。
 
-2026-12-16 第 754 批（01-03-01-02）。[Worker](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-handler.ts#L35)和直接查询共用[清单及分片读取](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L375)，保留按需加载和本次内存复用，重新请求时先验证浏览器缓存。[同址更新](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L391)模拟旧缓存，刷新后指南和直接查询都读到新声明。用本地构建在 Edge 设置一天缓存，初始化并读取 PageTool 指南，再刷新重读。清单共三次请求含两次条件请求，PageTool 分片两次含一次条件请求，指南一致。该检查不证明部署端跨文件原子发布，正式交付仍需核同一发布版本。
+2026-12-16 第 754 批（01-03-01-02）。[Worker](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-handler.ts#L35)和直接查询共用[清单及分片读取](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L384)，保留按需加载和本次内存复用，重新请求时先验证浏览器缓存。[同址更新](../../packages/spark-ai/src/tests/class-model/read-dts-class-model-bundle-json.bundle-loader-and-reflection.test.ts#L420)模拟旧缓存，刷新后指南和直接查询都读到新声明。用本地构建在 Edge 设置一天缓存，初始化并读取 PageTool 指南，再刷新重读。清单共三次请求含两次条件请求，PageTool 分片两次含一次条件请求，指南一致。该检查不证明部署端跨文件原子发布，正式交付仍需核同一发布版本。
 
 2026-12-16 第 753 批（01-03-01-01）。[蓝图工作台](../../src/views/features/application/application-function-management/ui/use-application-function-page.ts#L689)按正式应用键和原行确认设计对象，在切换工作区、装配蓝图及定位节点后核对本次目录读取。[同键重查](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L259)使原入口失效，不再按旧结果装配蓝图。[AI 生成](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L211)仅在本次目录允许读取时采用应用名称。此处核对设计对象和字段消费，创建范围、隔离预览、正式发布资格与生产数据许可仍须分别按本人实际入口取证。
 

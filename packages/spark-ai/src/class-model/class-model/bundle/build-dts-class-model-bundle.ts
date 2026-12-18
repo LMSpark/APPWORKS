@@ -4,6 +4,7 @@
  * 边界：只负责编译期索引生成和语义缺口报告，不在运行时解析业务数据，也不替代源文件 JSDoc。
  * AI用途：需要重建知识索引、定位 JSDoc 断链或验证模块/成员语义闭环时，用本模块作为编译入口。
  */
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 
@@ -179,10 +180,6 @@ export function buildDtsClassModelBundle(
     })
     projectedCount += 1
 
-    files[sourcePath] = {
-      file: normalizedBundleFile,
-      module: projection.module,
-    }
     modelCount += Object.keys(projection.models).length
     semanticGaps.push(...collectSemanticGaps(projection))
 
@@ -245,6 +242,11 @@ export function buildDtsClassModelBundle(
       schemaClassNamesBySourcePath,
       typeReferenceIndex,
     })
+    files[projectedFile.sourcePath] = {
+      file: projectedFile.bundleFile,
+      module: projectedFile.projection.module,
+      sha256: createHash('sha256').update(JSON.stringify(compactProjection)).digest('hex'),
+    }
     mkdirSync(dirname(projectedFile.outputPath), { recursive: true })
     writeFileSync(projectedFile.outputPath, `${JSON.stringify(compactProjection, null, 2)}\n`, 'utf8')
   }

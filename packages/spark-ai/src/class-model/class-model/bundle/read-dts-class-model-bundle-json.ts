@@ -214,9 +214,12 @@ function readRequiredSchemaDefs(
 
 function parseBundleFileEntry(value: unknown, path: string): DtsClassModelBundleFileEntry {
   const record = requireJsonRecord(value, path)
+  const sha256 = readRequiredString(record, 'sha256', `${path}.sha256`)
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error(`Invalid shard sha256 at ${path}`)
   const file = readRequiredString(record, 'file', `${path}.file`)
   return {
     file,
+    sha256,
     module: readRequiredModuleMeta(record, 'module', `${path}.module`),
   }
 }

@@ -15,7 +15,7 @@ import type {
 
 export const DTS_FILE_PROJECTION_VERSION = 3 as const
 export const DTS_CLASS_MODEL_BUNDLE_PROTOCOL = 'spark-appworks.dts-class-model.bundle' as const
-export const DTS_CLASS_MODEL_BUNDLE_VERSION = 1 as const
+export const DTS_CLASS_MODEL_BUNDLE_VERSION = 2 as const
 
 /** Dts File Projection Document 的语义模型。 */
 export type DtsFileProjectionDocument = Readonly<{
@@ -87,7 +87,9 @@ export type DtsFileModuleSemanticMeta = Readonly<{
 
 /** Dts Class Model Bundle File Entry 的语义模型。 */
 export type DtsClassModelBundleFileEntry = Readonly<{
-  /** shard JSON 文件名（相对 generated/dts-class-model/files/）；不含目录前缀。 */
+  /** 分片按 JSON.parse 后的属性顺序以 JSON.stringify 紧凑编码，取 UTF-8 的小写 SHA-256。 */
+  sha256: string
+  /** 相对清单 URL 的分片路径，含 files/ 前缀。 */
   file: string
   /** 该 shard 的模块级语义元数据快照，与 manifest 构建时内存投影一致。 */
   module: DtsFileModuleSemanticMeta

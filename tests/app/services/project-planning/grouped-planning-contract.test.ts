@@ -596,5 +596,18 @@ it.each(['项目需求', '项目附件', '节点需求', '节点附件', '场景
   try {
     expect(bindings.systemPromptInterpolator(task)).toContain('登记工单')
     expect(() => bindings.systemPromptInterpolator({...task, input: changed})).toThrow('本轮策划材料')
+    editor.project.replaceBlueprintTree({
+      projectId: input.projectId, nodeId: 'root', parentNodeId: '', kind: 'module', capability: {name: '工单'}, source: {},
+      children: [{projectId: input.projectId, parentNodeId: 'root', nodeId: node.nodeId, kind: 'page',
+        capability: {name: node.title, description: node.requirement}, dataSpace: {scenarioId: node.scenarioId, models: []},
+        source: {planningAttachmentRef: node.planningAttachmentRef}}],
+    })
+    const scopedPlanning = createScopedPlanningFacade(editor.project, input)
+    const scoped = createAppAgentWorkflowRuntimeBindings({projectPlanning: {scopedPlanning, getProjectPlanningEditor: () => editor}})
+    expect(scoped.systemPromptInterpolator(task)).toContain('登记工单')
+    const mismatch = mode === '遗漏节点' ? '策划任务身份' : '本轮策划材料'
+    expect(() => scoped.systemPromptInterpolator({...task, input: changed})).toThrow(mismatch)
+    const replaced = createAppAgentWorkflowRuntimeBindings({projectPlanning: {...binding, scopedPlanning, planningInput: changed}})
+    expect(() => replaced.systemPromptInterpolator({...task, input: changed})).toThrow(mismatch)
   } finally {editor.dispose()}
 })

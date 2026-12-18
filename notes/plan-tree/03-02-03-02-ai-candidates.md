@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1162 批（03-02-03-02-11，本地验证）。工作包 02。[策划提示词](../../src/services/ai/agent-workflow-bindings.ts#L428)分别与审批输入、局部工具冻结材料对照。两者均提供时必须同时匹配。[同键替换](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L579)逐项改变项目与节点需求、附件、场景、标题、类型及删去节点，均拒绝生成。保留原材料及空选正例。仅验本地任务，不证明正式发布与企业采用。
+
 2026-12-19 第 1161 批（03-02-03-02-03，本地验证）。工作包 02。[项目模型](../../packages/spark-project-model/src/project/project-blueprint.ts#L654)按节点输出可选逻辑场景引用。[工作流](../../src/services/project-planning/project-planning-agent-workflow-binding.ts#L190)从同一材料取值，限定选区后校验。[双节点](../../packages/spark-project-model/src/tests/project-model.test.ts#L40)同名不同场景，根未绑定不补值。[工具读取](../../tests/app/services/project-planning-ai-runner.test.ts#L139)单节点、列表与提示词保留同一引用，空选不扩大，不含物理模型与原始行。未证明正式资源或数据权限。
 
 第七百九十批（03-02-03-02-12）。[任务注册前](../../src/services/ai/agent-workflow-bindings.ts#L465)核业务标识、输入与实例定位字段、消息字段、模型根类及执行类。页面设计由请求号定位工作区，项目策划由应用范围定位蓝图。[双任务反例](../../tests/app/services/workflow-designs.test.ts#L554)交换任一声明或成对替换，均在注册前拒绝并释放定义读取方。定义来源摘要仍按读取原文产生，应用候选须另行审批。仅核仓内定义与模拟文件读取，正式发布和部署采用待实证。

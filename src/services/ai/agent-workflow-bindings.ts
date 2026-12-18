@@ -207,6 +207,7 @@ function createProjectPlanningPromptInput(input: JsonParams, scope?: ProjectPlan
   if (scope) {
     const selected = scope.readBlueprintPlanningInputs()
     if (selected.length !== ids.size || selected.some(node => !ids.has(node.nodeId))) throw Error('策划任务身份与所选节点范围不一致')
+    assertPlanningMaterials(input, {...scope.readProjectPlanningInput(), projectId, blueprintNodes: selected})
   }
   const planningAttachmentRef = readOptionalStringInput(input, 'planningAttachmentRef')
   return {
@@ -419,20 +420,27 @@ function checkPlanningTool(command: AgentWorkflowRuntimeGateCommand, binding?: P
 /** 正式运行器传入与人工审批共用的冻结材料，定义预览可单独校验输入。 */
 type PlanningTaskBinding = ProjectPlanningAgentWorkflowBindingOptions & Readonly<{planningInput?: ProjectPlanningAgentInput}>
 
+/** 局部工具和审批分别固定材料，任务与任一方不一致都不能生成提示词。 */
+type PlanningMaterials = Pick<ProjectPlanningAgentInput, 'projectId' | 'requirement' | 'planningAttachmentRef'> & {
+  blueprintNodes: ReadonlyArray<ProjectPlanningAgentInput['blueprintNodes'][number]>
+}
+
+function assertPlanningMaterials(input: JsonParams, original: PlanningMaterials): void {
+  const nodes = input['blueprintNodes']
+  const fields = ['nodeId', 'kind', 'title', 'requirement', 'scenarioId', 'planningAttachmentRef'] as const
+  if (input['projectId'] !== original.projectId || input['requirement'] !== original.requirement
+    || input['planningAttachmentRef'] !== original.planningAttachmentRef
+    || !Array.isArray(nodes) || nodes.length !== original.blueprintNodes.length
+    || original.blueprintNodes.some((node, index) => {
+      const item = nodes[index]
+      return !isJsonRecord(item) || fields.some(field => item[field] !== node[field])
+    })) throw Error('提示词输入与本轮策划材料不一致，请重新核对需求和节点')
+}
+
 function planningTaskPrompt(input: JsonParams, binding?: PlanningTaskBinding): string {
   const parsed = createProjectPlanningPromptInput(input, binding?.scopedPlanning)
   const original = binding?.planningInput
-  if (original) {
-    const nodes = input['blueprintNodes']
-    const fields = ['nodeId', 'kind', 'title', 'requirement', 'scenarioId', 'planningAttachmentRef'] as const
-    if (parsed.projectId !== original.projectId || input['requirement'] !== original.requirement
-      || input['planningAttachmentRef'] !== original.planningAttachmentRef
-      || !Array.isArray(nodes) || nodes.length !== original.blueprintNodes.length
-      || original.blueprintNodes.some((node, index) => {
-        const item = nodes[index]
-        return !isJsonRecord(item) || fields.some(field => item[field] !== node[field])
-      })) throw Error('提示词输入与本轮策划材料不一致，请重新核对需求和节点')
-  }
+  if (original) assertPlanningMaterials(input, original)
   return createProjectPlanningSystemPrompt(original ?? parsed, binding?.scopedPlanning !== undefined)
 }
 

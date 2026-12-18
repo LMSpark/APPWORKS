@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/data-platform/shared/model/use-staged-design-page
- * 编辑器页共用：公共 PageRuntime 会话 + 设计 file DataView（refresh/saveChanges），页面不直连 HTTP。
+ * 职责：按正式场景和设计目标装配页面会话，协调文件视图及伴随视图的刷新、保存与核验。
+ * 边界：保存和核验限定在原实例及原目标，待处理草稿或发布意图阻止切换。
+ * AI用途：用原始目标键构造运行输入，拒绝首尾空白，刷新设计时保留同目标参数及其提交状态。
  */
 import {computed, onBeforeUnmount, ref, shallowRef, watch, type ComputedRef} from 'vue'
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
@@ -8,6 +10,7 @@ import type {PageRuntime, PageRuntimeOptions} from '@spark-appworks/spark-projec
 import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {NativePageRuntimeSession, useSystemPageDirtySource} from '@spark-appworks/spark-app'
 
+/** 设计页宿主的场景、目标键、文件视图和装配回调，支持领域查询和未决意图检查。 */
 export type StagedDesignPageConfig = Readonly<{
   pageId: string
   scenarioId: ComputedRef<string>
@@ -36,6 +39,11 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
   const loadedScenario = ref(''), boundScope = ref('')
   const isCurrent = (own: number): boolean => active && own === generation
 
+  // 路由变化后仍可能保留原实例及其参数草稿，刷新不能将同一实例改绑到另一个目标。
+  function matchesTarget(): boolean {
+    return loadedScenario.value === config.scenarioId.value && !!boundScope.value && boundScope.value === config.scopeId.value
+  }
+
   function currentDataSet(): DataSet | undefined {
     const scenario = loadedScenario.value
     return scenario ? runtime.value?.getDataSet(scenario) : undefined
@@ -43,7 +51,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
 
   const ownedView = (): DataView | undefined => currentDataSet()?.getView(config.designViewTable, 'default')
   const designView = computed(() => {
-    if (!ready.value || loading.value || loadedScenario.value !== config.scenarioId.value || boundScope.value !== config.scopeId.value?.trim()) return undefined
+    if (!ready.value || loading.value || !matchesTarget()) return undefined
     const view = ownedView()
     return view?.loadingError ? undefined : view
   })
@@ -59,9 +67,9 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
   useSystemPageDirtySource({get isDirty() {return loading.value || busy.value || hasPending()}})
 
   async function refreshDesign(options: Readonly<{discardChanges?: boolean}> = {}): Promise<void> {
-    const scope = config.scopeId.value?.trim()
+    const scope = config.scopeId.value
     const ds = currentDataSet()
-    if (!active || !ds || !scope || loadedScenario.value !== config.scenarioId.value || busy.value) {
+    if (!active || !ds || !scope || !matchesTarget() || loading.value || busy.value) {
       error.value = !scope ? config.missingScopeMessage : '设计目标已变化或操作尚未完成'
       return
     }
@@ -100,8 +108,9 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
     ready.value = false; loading.value = true; error.value = ''
     try {
       if (!scenario) throw new Error('缺少导航绑定的数据空间ID')
-      const scope = requestedScope?.trim()
-      if (!scope) throw new Error(config.missingScopeMessage)
+      const scope = requestedScope
+      if (!scope?.trim()) throw new Error(config.missingScopeMessage)
+      if (scope !== scope.trim()) throw new Error('设计目标标识不能包含首尾空白')
       if (busy.value) throw new Error('设计保存尚未完成，请返回原目标核验')
       if (loadedScenario.value !== scenario || !runtime.value || boundScope.value !== scope && !hasPending()) {
         if (hasPending()) throw new Error('原设计仍有未保存修改或待核验提交，请返回原目标处理')
@@ -143,7 +152,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
     } catch (cause) {
       if (isCurrent(own)) {
         error.value = cause instanceof Error ? cause.message : String(cause)
-        ready.value = loadedScenario.value === scenario && boundScope.value === requestedScope?.trim() && !!ownedView()?.loadingError
+        ready.value = matchesTarget() && !!ownedView()?.loadingError
       }
     } finally {
       if (isCurrent(own)) loading.value = false
@@ -158,8 +167,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
   async function saveChanges(options: Readonly<{viewKey?: string; ids?: ReadonlyArray<string | number>}> = {}): Promise<void> {
     const view = options.viewKey ? runtime.value?.resolveView(options.viewKey) : designView.value
     const ds = view?.dataSet
-    if (!active || !ds || !ready.value || loading.value || loadedScenario.value !== config.scenarioId.value
-      || boundScope.value !== config.scopeId.value?.trim() || busy.value) return
+    if (!active || !ds || !ready.value || loading.value || !matchesTarget() || busy.value) return
     const own = generation
     busy.value = true; error.value = ''
     try {
@@ -174,7 +182,7 @@ export function useStagedDesignPage(config: StagedDesignPageConfig) {
     const view = runtime.value?.resolveView(viewKey)
     const dataSet = view?.dataSet
     if (!active || !view?.hasUnconfirmedSave || !dataSet || !ready.value || loading.value
-      || loadedScenario.value !== config.scenarioId.value || boundScope.value !== config.scopeId.value?.trim() || busy.value) return
+      || !matchesTarget() || busy.value) return
     const own = generation
     busy.value = true; error.value = ''
     try {

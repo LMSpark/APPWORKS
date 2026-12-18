@@ -206,3 +206,39 @@ describe('staged design current target', () => {
     expect(page.designView.value?.rows[0]?.['targetId']).toBe('C')
   })
 })
+
+it.each([' A', 'A '])('rejects a padded design key without saving the original parameters (%j)', async target => {
+  const {scope, page, reads, http} = await setup({companion: true})
+  const view = page.runtime.value!.getDataSet('PARAMETERS')!.getView('Params')!
+  view.updateEditingValue('P1', 'testvalue', 'Pending')
+  scope.value = target
+  await flushPromises()
+  await page.saveChanges({viewKey: 'PARAMETERS@Params@default'})
+  expect(http.saves).toHaveLength(0)
+  expect(page.ready.value).toBe(false)
+  expect(page.designView.value).toBeUndefined()
+  expect(reads).toHaveBeenCalledTimes(1)
+  scope.value = 'A'
+  await flushPromises()
+  expect(view.getEditingPatch('P1')).toEqual({testvalue: 'Pending'})
+  await page.saveChanges({viewKey: 'PARAMETERS@Params@default'})
+  expect(http.saves).toHaveLength(1)
+})
+
+it('cannot switch the design alone by refreshing while original parameters are dirty', async () => {
+  const {scope, page, dataSet, reads, http} = await setup({companion: true})
+  const params = page.runtime.value!.getDataSet('PARAMETERS')!.getView('Params')!
+  params.updateEditingValue('P1', 'testvalue', 'Pending')
+  scope.value = 'B'
+  await flushPromises()
+  await page.refreshDesign()
+  expect(reads.mock.calls.map(call => call[0])).toEqual(['A'])
+  expect(dataSet.getView('Design')?.queryContext['targetId']).toBe('A')
+  expect(page.ready.value).toBe(false)
+  await page.saveChanges({viewKey: 'PARAMETERS@Params@default'})
+  expect(http.saves).toHaveLength(0)
+  scope.value = 'A'
+  await flushPromises()
+  expect(page.designView.value?.rows[0]?.['targetId']).toBe('A')
+  expect(params.getEditingPatch('P1')).toEqual({testvalue: 'Pending'})
+})

@@ -41,10 +41,10 @@ vi.mock('@/platform-adapters/page-delivery/file-transport', () => ({
 }))
 const originalStubs = {...config.global.stubs}
 const mounted: Array<ReturnType<typeof mount>> = []
-async function openDesigner() {
+async function openDesigner(viewId = 'V1') {
   const router = createRouter({history: createMemoryHistory(), routes: [{path: '/design', component: LogicViewDesign,
     meta: {blueprintScenarioId: LowcodeLogicView.navigationScenarioId}}]})
-  await router.push({path: '/design', query: {viewId: 'V1'}}); await router.isReady()
+  await router.push({path: '/design', query: {viewId}}); await router.isReady()
   const registry = Spark.createRegistry()
   for (const [type, component] of Object.entries({'r-text': FieldText, 'r-json': FieldJson, 'r-value-function':FieldValueFunction, 'r-number': FieldNumber, 'r-checkbox': FieldCheckbox, 'r-button': RendererButton, 'r-toolbar': RendererToolbar, 'r-form': RendererForm, 'r-filter':RendererFilter})) registry.register({type, component})
   const wrapper = mount(RouterView, {attachTo: document.body, global: {plugins: [router, ElementPlus, Spark.createPlugin({registry})]}})
@@ -748,4 +748,17 @@ it('retains an unknown parameter creation and prevents it from authorizing desig
  expect(view.rows.filter(item=>item['parname']==='newInput')).toHaveLength(1)
  expect(http.saves).toHaveLength(1)
  expect(wrapper.find('textarea').element.value).toContain('新编号')
+})
+
+it('rejects a padded route viewId before opening the formal editor', async () => {
+  const prepare = vi.spyOn(LowcodeLogicView, 'prepareEditor')
+  const {wrapper, router} = await openDesigner(' V1 ')
+  expect(prepare).not.toHaveBeenCalled()
+  expect(wrapper.find('[role="alert"]').exists()).toBe(true)
+  expect(wrapper.find('[role="tab"]').exists()).toBe(false)
+  await router.push({path: '/design', query: {viewId: 'V1'}})
+  await flushPromises()
+  expect(prepare).toHaveBeenCalledTimes(1)
+  expect(wrapper.find('[role="tab"]').exists()).toBe(true)
+  expect(http.saves).toHaveLength(0)
 })

@@ -222,3 +222,18 @@ describe('DataValidator - 新增验证属性', () => {
     expect(validator.validate({ nickname: undefined }).valid).toBe(true)
   })
 })
+
+it.each(['number', 'int', 'integer', 'decimal', 'float', 'double'] as const)('rejects non-finite %s edits before serialization', type => {
+  const validator = createValidator(createSchema([{name:'value', type, required:true}]))
+  for (const value of [NaN, Infinity, -Infinity]) {
+    expect(validator.validateColumns({value}).errors).toMatchObject([{field:'value', code:'INVALID_TYPE'}])
+  }
+  expect(validator.isValid({value:0})).toBe(true)
+  expect(validator.isValid({value:1.25})).toBe(!['int', 'integer'].includes(type))
+})
+
+it.each(['date', 'datetime'] as const)('rejects invalid %s objects and accepts the epoch', type => {
+  const validator = createValidator(createSchema([{name:'due', type}]))
+  expect(validator.validateColumns({due:new Date(NaN)}).errors).toMatchObject([{field:'due', code:'INVALID_DATE_FORMAT'}])
+  expect(validator.isValid({due:new Date(0)})).toBe(true)
+})

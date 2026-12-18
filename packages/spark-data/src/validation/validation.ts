@@ -148,7 +148,7 @@ constructor(private schema: DataSchema) {}
       }
 
       // 4. 数值范围校验
-      if (typeof value === 'number' && !isNaN(value)) {
+      if (typeof value === 'number' && Number.isFinite(value)) {
         if (col.min !== undefined && value < col.min) {
           errors.push({ field: col.name, message: `${label} 不能小于${col.min}`, code: 'MIN_VALUE', value })
         }
@@ -185,6 +185,9 @@ constructor(private schema: DataSchema) {}
     // toLowerCase() 提前到 switch 前，避免 case 匹配时重复计算
     const colType = col.type.toLowerCase()
 
+    if ((colType === 'int' || colType === 'integer') && Number.isFinite(value) && !Number.isInteger(value)) {
+      return { field: col.name, message: `${label} 必须是整数`, code: 'INVALID_TYPE', value }
+    }
     switch (colType) {
       case 'number':
       case 'int':
@@ -192,7 +195,7 @@ constructor(private schema: DataSchema) {}
       case 'decimal':
       case 'float':
       case 'double':
-        if (typeof value !== 'number' || Number.isNaN(value)) {
+        if (!Number.isFinite(value)) {
           return {
             field: col.name,
             message: `${label} 必须是有效的数字`,
@@ -229,7 +232,7 @@ constructor(private schema: DataSchema) {}
 
       case 'date':
       case 'datetime':
-        if (!(value instanceof Date) && actualType !== 'string') {
+        if (!(value instanceof Date) && typeof value !== 'string') {
           return {
             field: col.name,
             message: `${label} 必须是日期或日期字符串`,
@@ -237,8 +240,8 @@ constructor(private schema: DataSchema) {}
             value
           }
         }
-        // 字符串日期格式校验
-        if (typeof value === 'string' && Number.isNaN(Date.parse(value))) {
+        // 无效日期对象序列化后会变成 null，必须在保存前定位到原字段。
+        if (Number.isNaN(value instanceof Date ? value.getTime() : Date.parse(value))) {
           return {
             field: col.name,
             message: `${label} 包含无效的日期格式`,

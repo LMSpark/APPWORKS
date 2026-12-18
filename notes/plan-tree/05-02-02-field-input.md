@@ -23,6 +23,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1052 批（05-02-02-02，本地验证）。[列校验](../../packages/spark-data/src/validation/validation.ts#L188)在保存前拒绝非有限数字、整数列的小数和无效日期对象。[列类型用例](../../packages/spark-data/src/tests/crud/validation/column-validation.test.ts#L226)验证六种数值类型及日期、日期时间，保留零、允许的小数和有效纪元日期。
+
+[记录编辑](../../tests/runtime/component/data-view-record-editing.test.ts#L319)同时修改 A、B 两行。A 输入正负无穷或 NaN 时，错误定位到 Records@default.caption，保留原输入，保存请求为零。更正为零后只提交 A 一次，清除错误，B 仍在编辑。使用本地服务夹具。
+
 2026-12-18 第 1051 批（05-02-02-01，本地验证）。[字段写入](../../packages/spark-component/src/components/fields/context/useFieldPermission.ts#L310)在只读或表单禁用切换后拒绝旧操作，解锁后重新发起才可编辑。[选择框](../../tests/ui/field/choice/field-select-lifecycle.test.ts#L458)分别核对值和记录模式的旧回调与新选择。[四类文件字段](../../tests/ui/field/file/field-file-lifecycle.test.ts#L97)解锁后不写入旧结果。
 
 [富文本图片](../../packages/spark-component/src/components/fields/data-components/composables/state/useHtmlEditorState.ts#L134)按原绑定接收上传结果，插入时另核本次编辑许可。[编辑器用例](../../tests/ui/renderer/renderer-field-advanced.test.ts#L813)验证锁定再解锁后原请求仍显示等待，完成后提示未插入，正文不变。旧图片失败后解锁，新图片失败仍可手动重试，仅发送新文件。

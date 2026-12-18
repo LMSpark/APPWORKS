@@ -23,8 +23,9 @@ function recordsBackend(){
  const http=new Backend();http.records={Records:[{rowid:'A',caption:'base',extra:'original'},{rowid:'B',caption:'other',extra:'other'}]}
  return http
 }
-async function fixture(http = recordsBackend()){
+async function fixture(http = recordsBackend(), captionType = 'string'){
  const models=buildFormalModels({Records:['rowid','caption','extra']})
+ models[0]!.fields[1]!.type = captionType
  const config=new ScenarioViewConfig('EDIT',JSON.stringify({scenarioId:'EDIT',tables:{Records:{modelBinding:{modelId:'Records-model',modelName:'Records'},views:{default:{commitMode:'staged',queryConfig:{fields:['rowid','caption','extra'],allPages:true}}}}}}))
  const api=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})})
  const ds=new LowcodeDataSpaceAssembler(api,http).assemble({config,space:{dataSpaceId:'EDIT',name:'Edit'},models,relations:[]}).dataSet
@@ -313,4 +314,24 @@ it.each([
  expect(e.finished).toEqual(transition === 'unchanged' ? ['saved'] : [])
  if (mode === 'edit') expect(f.http.records['Records']?.find(row => row['rowid'] === 'A')?.['caption']).toBe('written once')
  else expect(f.http.records['Records']?.find(row => row['rowid'] === 'A')).toBeUndefined()
+})
+
+it.each([Infinity, -Infinity, NaN])('keeps invalid input %s at its field until corrected to zero', async invalid => {
+ const http = recordsBackend()
+ http.records = {Records: [{rowid:'A', caption:4, extra:'original'}, {rowid:'B', caption:2, extra:'other'}]}
+ const f = await fixture(http, 'number'), e = editor(f)
+ f.view.updateEditingValue('A', 'caption', invalid)
+ f.view.updateEditingValue('B', 'caption', 5)
+ await e.state.save()
+ expect(http.saves).toHaveLength(0)
+ expect(e.finished).toEqual([])
+ expect(e.state.error.value).toContain('Records@default.caption')
+ expect(f.view.getEditingRow('A')?.['caption']).toBe(invalid)
+ f.view.updateEditingValue('A', 'caption', 0)
+ await e.state.save()
+ expect(e.state.error.value).toBe('')
+ expect(e.finished).toEqual(['saved'])
+ expect(http.saves).toHaveLength(1)
+ expect(http.saves[0]?.changed).toMatchObject([{rowid:'A', caption:0}])
+ expect(f.view.hasEditingChanges('B')).toBe(true)
 })

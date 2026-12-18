@@ -1,10 +1,13 @@
 /**
  * @module app:views/features/application/smart-bid/configuration/configuration-channel-reader
  * 职责：读取正式配置指针和不可变版本。
+ * 边界：当前指针按配置作用域读取，版本按类型、配置键和内容摘要独立核验。
+ * AI用途：区分查无指针、明确停用和当前生效，按摘要核对不可变版本。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
+/** 配置指针所属的平台、企业或业务项目范围，与具体范围键共同定位。 */
 export type ConfigurationScope='PLATFORM'|'ENTERPRISE'|'PROJECT'
 const keys=['kind','key','scope','scopeId']
 const fields=['version','state','hash']

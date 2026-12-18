@@ -1,11 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/configuration/configuration-release-reader
  * 职责：页19通过原启停请求回查历史结果，保留同次指针版。
+ * 边界：原请求回执只证明当次办理，不代表配置当前仍启用。
+ * AI用途：按原请求键及摘要回查，区分已生效、明确未生效和结果未知。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readOriginalConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-recovery'
 import {originalRegistrationView,readOriginalRegistrationView} from '../authority/original-registration-view'
 
+/** 按配置范围、原请求及版本摘要核验历史启停结果的输入。 */
 type Request=Parameters<typeof readOriginalConfigurationRelease>[0]
 const keys=['kind','key','scopeId','requestKey']
 const versionFields=['requestDigest','action','versionId','versionDigest','expectedPointerVersion','status']

@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/configuration/configuration-release-script-host
  * 职责：页19按已绑定作用域回查配置启停的原请求。
+ * 边界：仅使用当前绑定的配置范围，启停由正式命令执行，影响核验另取使用记录。
+ * AI用途：按按钮核对决定、候选版本及预期指针，证据更换后停止派发。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
@@ -13,26 +15,35 @@ import {assessConfigurationDisableImpact} from '@/views/features/application/sma
 import {prepareConfigurationRelease} from '@/views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision'
 import type {JsonValue} from '@spark-appworks/spark-json-document'
 
+/** 回查原配置办理所需的运行宿主与请求身份。 */
 type Read=Parameters<typeof readRegisteredConfigurationRelease>
+/** 停用影响核对使用的原决定及已锁定使用清单。 */
 type Impact=Parameters<typeof assessConfigurationDisableImpact>
+/** 按原配置版本和停用回执读取使用范围，响应当前调用的取消信号。 */
 type ImpactReader=(original:Readonly<Pick<Impact[0],'kind'|'key'|'scopeId'|'versionId'|'digest'|'releaseRef'>>,signal:AbortSignal)=>
  Promise<Readonly<{stop:Impact[0];uses:Impact[1]}>>
 
+/** 准备配置启停所需的范围、预期指针和编审决定。 */
 type Prepare=Parameters<typeof prepareConfigurationRelease>
 
 /** 外部读取结果必须与当前按钮对应，不能把另一种决定交给本次提交。 */
 function matchesReleaseAction(decision:Prepare[2],expected:Prepare[2]['action']){
  return decision.action===expected
 }
+/** 当前作用域指针版本与已选配置版本，新建指针时可为空。 */
 type Pointer=Prepare[0]&Readonly<{pointerVersion:string|null;version:Readonly<{versionId:string;digest:string}>|null;assertCurrent:()=>void}>
+/** 按指定候选版本读取启用决定和同次指针依据。 */
 type CandidateReader=(selection:Prepare[0]&Readonly<{versionId:string}>,signal:AbortSignal)=>Promise<Readonly<{
  decision:Extract<Prepare[2],{action:'ENABLE'}>
  pointer:Pointer
 }>>
+/** 按原生效版本及决定引用读取停用依据。 */
 type DisableReader=(selection:Prepare[0]&Readonly<{versionId:string;decisionRef:string}>,signal:AbortSignal)=>Promise<Readonly<{
  decision:Extract<Prepare[2],{action:'DISABLE'}>
 }>>
+/** 提交前固定的启停记录、请求摘要及有效性检查。 */
 type PreparedRelease=Awaited<ReturnType<typeof prepareConfigurationRelease>>
+/** 当前宿主提供的启用和停用提交入口，分别核实是否可用。 */
 type ReleaseOwner=Readonly<{
  submitEnable?:(prepared:PreparedRelease,signal:AbortSignal)=>Promise<JsonValue>
  submitDisable?:(prepared:PreparedRelease,signal:AbortSignal)=>Promise<JsonValue>
@@ -76,8 +87,12 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
    return Promise.all([
     readDisableDecision({...selection,versionId,decisionRef},signal),
     readRegisteredConfigurationChannel({...host,runtime,assertCurrent,configurationScope:host.configurationScope},{kind,key}),
-   ]).then(async ([{decision},pointer])=>{
-    const assertEvidence=()=>{assertCurrent();pointer.assertCurrent();decision.assertCurrent()}
+   ]).then(async ([selected,pointer])=>{
+    const {decision}=selected
+    const assertEvidence=()=>{
+     assertCurrent();pointer.assertCurrent();decision.assertCurrent()
+     if(selected.decision!==decision)throw Error('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+    }
     assertEvidence()
     if(!matchesReleaseAction(decision,'DISABLE')||pointer.state!=='ACTIVE'||decision.decisionRef!==decisionRef||decision.original.versionId!==versionId||
      pointer.versionDigest!==decision.original.digest)
@@ -106,8 +121,12 @@ export function createConfigurationReleaseScriptHost<Runtime extends Pick<PageRu
    return Promise.all([
     readCandidate({...selection,versionId},signal),
     readRegisteredConfigurationChannel({...host,runtime,assertCurrent,configurationScope:host.configurationScope},{kind,key}),
-   ]).then(async ([{decision,pointer},channel])=>{
-    const assertEvidence=()=>{assertCurrent();pointer.assertCurrent();decision.assertCurrent();channel.assertCurrent()}
+   ]).then(async ([selected,channel])=>{
+    const {decision,pointer}=selected
+    const assertEvidence=()=>{
+     assertCurrent();pointer.assertCurrent();decision.assertCurrent();channel.assertCurrent()
+     if(selected.decision!==decision||selected.pointer!==pointer)throw Error('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+    }
     assertEvidence()
     const expectedPointerVersion=channel.state==='MISSING'?null:channel.pointerVersion
     if(!matchesReleaseAction(decision,'ENABLE')||pointer.kind!==kind||pointer.key!==key||pointer.scopeId!==scopeId||decision.candidate.versionId!==versionId||

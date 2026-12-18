@@ -275,6 +275,27 @@ it('binds enablement evidence and stops parent inheritance for explicit disablem
   },signal)).rejects.toThrow('CONFIGURATION_RELEASE_CANDIDATE_SCOPE')
   channelRow.hash=version.digest
   const refresh=versionView.requestRefresh.bind(versionView)
+  const disableSource={decision:disableDecision}
+  readDisableDecision.mockResolvedValueOnce(disableSource)
+  const changedSource=vi.spyOn(versionView,'requestRefresh')
+  changedSource.mockImplementationOnce(options=>{
+   disableSource.decision={...disableDecision,decisionRef:'OTHER'}
+   return refresh(options)
+  })
+  await expect.soft(page.invoke('configuration.release.submitDisable',disableInput,signal))
+   .rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  channelRow.hash=oldVersion.digest
+  const enableSource={decision:enable,pointer}
+  readCandidate.mockResolvedValueOnce(enableSource)
+  changedSource.mockImplementationOnce(options=>{
+   enableSource.pointer={...pointer,pointerVersion:'P2'}
+   return refresh(options)
+  })
+  await expect.soft(page.invoke('configuration.release.submitEnable',{
+   kind:scope.kind,key:scope.key,versionId:version.versionId,requestKey:request.requestKey,
+  },signal)).rejects.toThrow('CONFIGURATION_RELEASE_EVIDENCE_STALE')
+  changedSource.mockRestore()
+  channelRow.hash=version.digest
   const replacement={...disableDecision}
   readDisableDecision.mockResolvedValueOnce({decision:replacement})
   const versionRead=vi.spyOn(versionView,'requestRefresh')
@@ -463,5 +484,40 @@ it.each(['UNKNOWN','NOT_APPLIED','APPLIED'] as const)('withdraws %s when the ori
  const proof=await read()
  expect(proof.status).toBe(status)
  input.version.versionId='V2'
+ expect(proof.assertCurrent).toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+})
+
+it.each(['status','releaseRef','resultPointerVersion','version','requestKey','state'])('invalidates a changed release receipt %s',async field=>{
+ const input={kind:'TEMPLATE',key:'BID',scopeId:'P',requestKey:'Q',requestDigest:'a'.repeat(64),
+  version:{versionId:'V',digest:'b'.repeat(64)},action:'ENABLE' as const,expectedPointerVersion:null}
+ const receipt={...input,version:{...input.version},status:'APPLIED' as const,state:'ENABLED' as const,
+  releaseRef:'R',resultPointerVersion:'P1',assertCurrent(){}}
+ const read=()=>readOriginalConfigurationRelease(input,{assertCurrent(){},lookup:async()=>receipt})
+ const proof=await read()
+ expect(proof.status).toBe('APPLIED')
+ if(field==='version')receipt.version.versionId='OTHER'
+ else Reflect.set(receipt,field,'OTHER')
+ expect.soft(proof.assertCurrent).toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+ if(field==='status')await expect(read()).rejects.toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+})
+
+it('rejects invalid actions and disable without an original pointer before lookup',async()=>{
+ const input={kind:'TEMPLATE',key:'BID',scopeId:'P',requestKey:'Q',requestDigest:'a'.repeat(64),
+  version:{versionId:'V',digest:'b'.repeat(64)},action:'DISABLE' as const,expectedPointerVersion:null}
+ const lookup=vi.fn(async()=>undefined)
+ const read=()=>readOriginalConfigurationRelease(input,{assertCurrent(){},lookup})
+ await expect.soft(read()).rejects.toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+ Reflect.set(input,'action','OTHER')
+ await expect.soft(read()).rejects.toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
+ expect(lookup).not.toHaveBeenCalled()
+})
+
+it('withdraws a negative release result when its terminal proof changes',async()=>{
+ const input={kind:'TEMPLATE',key:'BID',scopeId:'P',requestKey:'Q',requestDigest:'a'.repeat(64),
+  version:{versionId:'V',digest:'b'.repeat(64)},action:'DISABLE' as const,expectedPointerVersion:'P1'}
+ const receipt={...input,status:'NOT_APPLIED' as const,terminalRef:'T',assertCurrent(){}}
+ const proof=await readOriginalConfigurationRelease(input,{assertCurrent(){},lookup:async()=>receipt})
+ expect(proof).toMatchObject({status:'NOT_APPLIED',terminalRef:'T'})
+ receipt.terminalRef='OTHER'
  expect(proof.assertCurrent).toThrow('CONFIGURATION_RELEASE_RECOVERY_SCOPE')
 })

@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/configuration/configuration-release-decision
  * 职责：第60、61项固定配置启停决定和预期指针。
+ * 边界：准备请求只固定决定和提交依据，指针并发更新由正式服务核验。
+ * AI用途：按作用域优先序选择配置，启用核编审证明，停用核原版与生效时刻。
  */
 import {readDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 按配置种类、业务键及适用范围定位一个配置指针。 */
 type Scope=Readonly<{kind:string;key:string;scopeId:string}>
+/** 不可变配置版本的编号及其内容摘要。 */
 type Version=Readonly<{versionId:string;digest:string}>
+/** 启用决定提供候选编审证明，停用决定提供原版、范围和生效时刻。 */
 type Decision=Scope&Readonly<{decisionRef:string;authorityRef:string;assertCurrent:()=>void}>&(
  Readonly<{action:'ENABLE';candidate:Version;typeCheckRef:string;closureCheckRef:string;reviewRef:string}>|
  Readonly<{action:'DISABLE';original:Version;effectiveAt:string;stopScope:'NEW_SELECTION'|'UNEXECUTED'}>

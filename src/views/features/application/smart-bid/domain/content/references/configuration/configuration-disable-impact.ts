@@ -1,11 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/configuration/configuration-disable-impact
  * 职责：第61项按原锁和原执行状态交接停用影响。
+ * 边界：只判断已提供的使用记录，清单不全时不能宣称已覆盖全部影响。
+ * AI用途：按执行状态、停用范围和最新许可区分保留历史、暂停和待核事项。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 限定停用影响核验的配置类型、配置键、作用域及原版本摘要。 */
 type Scope=Readonly<{kind:string;key:string;scopeId:string;versionId:string;digest:string}>
+/** 原停用办理引用和影响范围，区分后续选用与尚未执行的操作。 */
 type Stop=Scope&Readonly<{releaseRef:string;stopScope:'NEW_SELECTION'|'UNEXECUTED';assertCurrent:()=>void}>
+/** 已锁定配置的原操作、责任人、执行状态及当前许可凭据。 */
 type Use=Scope&Readonly<{
  operationRef:string;lockRef:string;ownerId:string;state:'UNEXECUTED'|'EXECUTED'|'UNKNOWN'
  permission:'ALLOWED'|'DENIED'|'UNKNOWN';permissionRef:string|null;assertCurrent:()=>void

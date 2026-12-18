@@ -67,6 +67,7 @@ export class DtsClassModelBundleLoader {
   private readonly loadedFilePaths = new Set<string>()
   private readonly fetchJson: (url: string) => Promise<unknown>
   private readonly manifestUrl: string
+  /** 保存清单 URL 和可选的 JSON 读取函数。初始化或首次查询时才加载清单，分片地址相对该清单解析。 */
   public constructor(options: DtsClassModelBundleLoaderOptions) {
     this.manifestUrl = options.manifestUrl
     this.fetchJson = options.fetchJson ?? defaultFetchJson

@@ -42,7 +42,7 @@
 
 2026-12-17 第 816 批（03-04-03-02-01，本地）。[模型新增会话](../../src/platform-adapters/data-space/model-source/model/model-create-session.ts#L104)在模型目录、独立字段视图、原模型复制和提交前暂存核对中统一按数据包查询标识比较输入。[重新加载对照](../../tests/runtime/page/design/native/model/data-space-model-create.test.ts#L673)在原查询上新增显式 undefined 参数并重查，原模型预览和在途字段准备均不能沿用新范围提交。仅重排字段查询属性时一次写入并核对生成键。参数用于模拟范围差异，未证明实服绑定版本或跨企业引用。
 
-2026-12-16 第 619 批（03-04-03-02-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L902)在执行成功后续动作前[核对分项](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L8)，接受未编辑视图无分项，拒绝目标外视图、重复视图、失败明细、非法计数和汇总不符。[本地保存后修改返回结果](../../tests/runtime/page/save-dataset-recovery.test.ts#L667)覆盖八个反例与正常对照。反例均只写一次，回读保留变更，页面提示核验原提交并停止续接。单凭零汇总无法识别同时被抹掉的全部明细，后续见[第 620 批日志核对](03-04-03-foundation.md#验收标准)。未证明实服执行或回读。
+2026-12-16 第 619 批（03-04-03-02-03，本地）。[保存动作](../../packages/spark-component/src/page/actions/action-data.ts#L902)在执行成功后续动作前[核对分项](../../packages\spark-component\src\page\actions\action-save-receipt.ts#L13)，接受未编辑视图无分项，拒绝目标外视图、重复视图、失败明细、非法计数和汇总不符。[本地保存后修改返回结果](../../tests/runtime/page/save-dataset-recovery.test.ts#L667)覆盖八个反例与正常对照。反例均只写一次，回读保留变更，页面提示核验原提交并停止续接。单凭零汇总无法识别同时被抹掉的全部明细，后续见[第 620 批日志核对](03-04-03-foundation.md#验收标准)。未证明实服执行或回读。
 
 2026-12-16 第 618 批（03-04-03-02-02，本地）。[立即及延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L652)均区分节点传值与视图原配置。节点未传、无声明默认值时，调用快照不新增该键，目标视图有预置值则保留，另一个视图同名条件不变。声明默认零、显式 false、null 和空数组保留原类型。[原生页面请求](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L412)核实际载荷保留预置字符串、零、false、null，缺失键和页面专用参数不下传。与[原配置页回读](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)一致。未验证实服回读。
 

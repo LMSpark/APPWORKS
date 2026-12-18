@@ -1,4 +1,9 @@
-/** @module action-save-receipt */
+/**
+ * @module @spark-appworks/spark-component:page/actions/action-save-receipt
+ * 职责：按表名和视图标识核对保存分项、失败明细及总数，供页面判断能否继续成功动作。
+ * 边界：只读原数据集日志和本次回执，不派发保存，不把已确认的旧分项重复计入本次结果。
+ * AI用途：排查恢复提交时区分原待核视图、已接纳分项与未提交的旁支草稿。
+ */
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DataSet, type DataSetContract, type DataSetSaveChangesResult, type DataView } from '@spark-appworks/spark-data'
 

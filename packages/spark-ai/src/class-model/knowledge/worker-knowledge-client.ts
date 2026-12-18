@@ -57,6 +57,7 @@ export class WorkerClassModelKnowledgeProvider implements ClassModelKnowledgePro
   private initialized = false
   private ready: Promise<{error: unknown} | undefined>
 
+  /** 连接调用方提供的 Worker，复制清单 URL 与根类名并立即初始化。查询等待初始化结果，失败后由显式刷新重试。 */
   public constructor(worker: Worker, init: ClassModelKnowledgeWorkerInitInput) {
     this.api = wrap<ClassModelKnowledgeWorkerApi>(worker)
     this.input = {...init}

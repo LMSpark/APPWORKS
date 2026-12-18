@@ -67,6 +67,7 @@ function dependency(input: unknown, path: string): RuntimeDataSetPlanDependency 
   })
 }
 
+/** 计划模型的可选表级接口和 CRUD 策略。工作定义与独立计划共用正式表校验，未配置项保持缺省。 */
 type PlanExecution = Pick<RuntimeDataSetPlanFile['models'][number], 'api' | 'crudConfig'>
 
 /** 端点由正式表合同校验并复制。嵌套固定参数不能与运行实例共享可变引用。 */

@@ -599,7 +599,7 @@ export class ApplicationManagerRecord {
   }
 
   private async confirmCreatedMain(): Promise<void> {
-    if (this.verifiedCreateMain) return
+    this.verifiedCreateMain = undefined // 上次回读不能证明本次补办时的归属和状态。
     const expected = this.confirmedCreateMain
     if (!expected) throw Error('缺少已确认的应用主记录回执')
     this.assertCreator?.()

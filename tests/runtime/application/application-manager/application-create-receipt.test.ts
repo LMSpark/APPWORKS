@@ -210,3 +210,38 @@ it('主记录原文一致才按显示规则建立导航根，不改登记正文'
   expect(added('Base_NavigationInfo')).toMatchObject({rowid: id, name: '新系统', FunName: '简称', memo: '备注'})
   expect(http.saves).toHaveLength(4)
 })
+
+it.each([['EntId', 'OTHER'], ['CreateUser', 'OTHER'], ['AppType', '6']])(
+  '补办开通关联前按原应用键复查 %s，恢复后不重复登记', async (field, replacement) => {
+    const {view} = await open()
+    await fillCreate(view)
+    let calls = 0
+    http.beforeSave = async () => {if (++calls === 1) http.rejectNextSave = true}
+    await click('保存')
+    expect(bodyText()).toContain('应用系统已创建，默认数据库、负责人或导航根未写入')
+    const main = 'Base_AppSystemList'
+    const id = http.saves[0]?.added[0]?.['rowid']
+    const original = http.records[main]?.find(row => row['rowid'] === id)
+    if (!id || !original) throw Error('缺少已登记应用主记录')
+    const prior = original[field]
+    original[field] = replacement
+    await click('保存')
+    expect(http.saves.map(item => item.table)).toEqual([main])
+    expect(bodyText()).toContain('应用主记录回读未确认')
+    original[field] = prior
+    await click('核验应用主记录')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).toContain('仍有依附记录待提交')
+    original[field] = replacement
+    await click('保存')
+    expect(http.saves).toHaveLength(1)
+    expect(bodyText()).toContain('应用主记录回读未确认')
+    original[field] = prior
+    await click('核验应用主记录')
+    await click('保存')
+    expect(http.saves.map(item => item.table).sort()).toEqual([
+      'Base_AppAndSource_Relation', main, 'Base_MainBody_RoleUser', 'Base_NavigationInfo',
+    ])
+    expect(http.saves.find(item => item.table === 'Base_NavigationInfo')?.added[0]?.['rowid']).toBe(id)
+  },
+)

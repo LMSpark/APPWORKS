@@ -42,6 +42,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1149 批（03-01-01，本地验证）。工作包 02，FR-02-01。[补办开通关联](../../src/views/features/application/application-manager/model/application-manager-model.ts#L601)前重新按原应用键回读，核对原登记内容和归属。[页面反例](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L215)覆盖首次关联失败后以及单独核验后创建企业、创建人或状态改变。两次均停止写入，恢复后主记录仍只有一次新增，默认数据库、负责人和导航根各办一次。实服需验证原键和关联结果。
+
 2026-12-18 第 1067 批（03-01-01，本地验证）。应用创建在[主记录回执后](../../src/views/features/application/application-manager/model/application-create-main.ts#L59)按原键核对名称、简称、备注与状态码的原文本。回读不符时停止依附登记，只允许重读原记录，核实后再继续办理。导航标题沿用原显示规则。[创建前及提交前](../../src/views/features/application/application-manager/model/application-manager-model.ts#L85)按当前企业主键与人员归属核验。[挂载用例](../../tests/runtime/application/application-manager/application-create-receipt.test.ts#L156)含五种回读差异、两次企业身份冲突和正文一致的正常创建。可选备注缺省或 null 沿用空串语义。
 
 第七百七十五批（03-01-02）。[地址保存](../../src/views/features/application/application-manager/model/application-manager-model.ts#L748)和[原次核验](../../src/views/features/application/application-manager/model/application-manager-model.ts#L694)核原应用、批次、视图与唯一更新分项。已结算回执[重复或混入新增、删除](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L31)时，提示关闭后重新核对，同窗再保存不重发、不继续租户门户。仅覆盖登记地址，应用配置版本和适用企业差异的正式合成仍待合同。

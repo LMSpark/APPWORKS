@@ -1,10 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict
  * 职责：按同一资源的时段核对限额占用及排他冲突，为主管的调配决定提供依据。
+ * 边界：只计算时段冲突，调配须另行决定。
+ * AI用途：核算重叠占用量并标出排他时段。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 资源占用区间、数量和排他要求。 */
 type Occupancy=Readonly<{start:number;end:number;units:number;exclusive:boolean}>
+/** 关联原调配及可选修订的占用记录。 */
 type RegisteredOccupancy=Occupancy&Readonly<{allocationRef:string;revisionRef?:string}>
 
 function validOccupancy(item:Occupancy){

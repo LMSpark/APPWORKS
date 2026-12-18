@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/response/response-review
  * 职责：动作37核对原拟答、本次复核位置及其证明和验证引用。
+ * 边界：不以整稿通过代替逐位置核验。
+ * AI用途：核对内容摘要及需额外验证的位置。
  */
 import type {prepareResponseDraft} from './response-draft'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 
+/** 经任务和引用检查的原拟答结果。 */
 type Draft=ReturnType<typeof prepareResponseDraft>
+/** 绑定内容摘要和人工智能验证要求的复核位置。 */
 type Position=Readonly<{positionRef:string;contentHash:string;requiresAiVerification:boolean}>
+/** 对应本版位置的复核结论及验证凭据。 */
 type Check=Pick<Position,'positionRef'|'contentHash'>&Readonly<{
  accepted:boolean;reviewRef:string;aiVerificationRef:string|null;assertCurrent:()=>void
 }>

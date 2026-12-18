@@ -1,14 +1,19 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/response/bid-volume-plan
  * 职责：动作32按原应交义务策划分册、独立落点及披露范围。
+ * 边界：清单决定必交内容，披露受原义务约束。
+ * AI用途：按交付类型检查漏项与越界披露。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import {validateContentTreeStructure,type ContentStructureNode} from '../../../content-tree-structure'
 
+/** 分册策划对应的项目及固定基线。 */
 type Scope=Readonly<{projectId:string;baselineId:string}>
+/** 关联应交义务、实际交付位置与披露引用的目标。 */
 type Destination=Readonly<{obligationRef:string;targetRef:string;disclosureRefs:readonly string[]}>&(
  Readonly<{kind:'DOCUMENT';documentId:string}>|Readonly<{kind:'INDEPENDENT'}>
 )
+/** 约束交付类型、必交性和披露范围的义务。 */
 type Obligation=Readonly<{obligationRef:string;kind:Destination['kind'];required:boolean;allowedDisclosureRefs:readonly string[]}>
 
 /** 策划可先固定新册ID；实际树结构仍须在首次采用时核归属。 */

@@ -1,12 +1,17 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-original-file
  * 职责：核对企业资料原版登记的文件身份、容量和字节摘要。
+ * 边界：只核获准读取的原件，文件名不能证明版本。
+ * AI用途：按登记长度和摘要校验原文件字节。
  */
 import {hashContentBytes} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 资源、资料版本与文件版本的联合身份。 */
 type OriginalFileIdentity=Readonly<{resourceId:string;resourceVersionId:string;fileVersionId:string}>
+/** 登记的原件长度、摘要及有效性检查。 */
 type OriginalFileRegistration=OriginalFileIdentity&Readonly<{byteLength:number;fileHash:string;assertCurrent:()=>void}>
+/** 当次获准读取的原版字节与复核入口。 */
 type AuthorizedOriginalFile=OriginalFileIdentity&Readonly<{bytes:ArrayBuffer;assertCurrent:()=>void}>
 
 /** 从登记的版本打开原件；由读取方提供当次文件授权证明。 */

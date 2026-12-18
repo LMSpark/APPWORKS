@@ -11,6 +11,7 @@ import {createBidSecurityScriptHost} from './bid-security-script-host'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentBaselineFactUse} from '../../../authoring/model/content-baseline-reader'
+import {capturePageSelection} from '../../../authority/original-registration-view'
 import {readRegisteredResponseAssignment} from '../../model/response-assignment-reader'
 
 import {reviewPersonAppointment} from '@/views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review'
@@ -117,14 +118,20 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
    const {assignmentBasis}=sources
    if(!assignmentBasis||!isRecord(input)||Object.keys(input).length!==1||!identity(input['assignmentId']))
     throw Error('BID_RESPONSE_ASSIGNMENT_REQUEST')
+   const selected=capturePageSelection(input)
+   const {projectId,baselineId}=assignmentBasis
+   const scenarioId=scope.scenarioId,assignmentId=input['assignmentId']
    const current=capturePageRuntimeCall(runtime,signal)
    const assertCurrent=()=>{
     assertOwner()
     assignmentBasis.assertCurrent()
+    if(!selected()||sources.assignmentBasis!==assignmentBasis||scope.scenarioId!==scenarioId||
+     assignmentBasis.projectId!==projectId||assignmentBasis.baselineId!==baselineId)throw Error('BID_RESPONSE_ASSIGNMENT_STALE')
     if(!current())
      throw Error('BID_RESPONSE_ASSIGNMENT_STALE')
    }
-   return readRegisteredResponseAssignment({...assignmentBasis,runtime,scenarioId:scope.scenarioId,assertCurrent},input['assignmentId'])
+   assertCurrent()
+   return readRegisteredResponseAssignment({projectId,baselineId,runtime,scenarioId,assertCurrent},assignmentId)
   }
   if(name==='bid.response.readFixedFact'){
    const {fixedFacts}=sources

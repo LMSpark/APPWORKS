@@ -1,16 +1,22 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision
  * 职责：第56项绑定来源企业的决定、原件版本和接收方的逐项用途。
+ * 边界：准备决定与确认登记分开处理。
+ * AI用途：为许可变更和撤销选择原决定及前版。
  */
 import {parseDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 收发企业、项目、申请、资源版本和决定链。 */
 type Scope=Readonly<{
  sourceEnterpriseId:string;recipientEnterpriseId:string;projectId:string;applicationRef:string;resourceVersionId:string;decisionChainId:string
 }>
+/** 许可、拒绝、变更或撤销的办理意图。 */
 type Intent='ALLOW'|'DENY'|'CHANGE'|'REVOKE'
+/** 指定接收人和用途可用的字段及截止时间。 */
 type Use=Readonly<{purposeId:string;recipientId:string;fieldIds:readonly string[];expiresAt:string}>
+/** 来源企业的决定人、权限依据、生效与知悉时间及用途。 */
 type Decision=Scope&Readonly<{
  decisionRef:string;decisionEnterpriseId:string;decisionMakerId:string;authorityRef:string;intent:Intent
  effectiveAt:string;knownAt:string;uses:readonly Use[];assertCurrent:()=>void
@@ -19,6 +25,7 @@ export const parseResourceUseTime=(value:string)=>parseDecisionTime(value,'RESOU
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
 const useKey=({purposeId,recipientId}:Pick<Use,'purposeId'|'recipientId'>)=>JSON.stringify([purposeId,recipientId])
 
+/** 含原请求键和预期前版的决定登记输入。 */
 type DecisionRequest=Scope&Readonly<{
  decisionRef:string;requestKey:string;expectedVersion:string|null;intent:Intent
 }>
@@ -69,8 +76,11 @@ export async function prepareResourceUseDecision(request:DecisionRequest,source:
  return Object.freeze({record,requestDigest,assertCurrent})
 }
 
+/** 登记前已计算摘要的资料使用决定。 */
 type Prepared=Awaited<ReturnType<typeof prepareResourceUseDecision>>
+/** 按原范围、请求键和摘要对应登记结果。 */
 type RegistrationKey=Scope&Readonly<{requestKey:string;requestDigest:string}>
+/** 附原次有效性检查的分状态登记结果。 */
 type RegistrationOutcome=RegistrationKey&Readonly<{assertCurrent:()=>void}>&(
  Readonly<{status:'REGISTERED';versionId:string;record:Prepared['record']}>|
  Readonly<{status:'REJECTED';receiptRef:string}>|

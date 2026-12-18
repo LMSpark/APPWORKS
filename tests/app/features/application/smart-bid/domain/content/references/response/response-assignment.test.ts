@@ -23,6 +23,22 @@ it('keeps a separate evidence assignment for the same response location',()=>{
  expect(()=>prepareResponseAssignment(input,withEvidence)).toThrow('BID_RESPONSE_ASSIGNMENT_INCOMPLETE')
 })
 
+it('rechecks the original duties, assignees and material access before reuse',()=>{
+ const assignments=input.assignments.map(item=>({...item}))
+ const destinations=[...targets]
+ let allowed=true
+ const proof=prepareResponseAssignment({...input,assignments},{...source,destinations,canAccess:()=>allowed})
+ allowed=false
+ expect.soft(proof.assertCurrent).toThrow('BID_RESPONSE_ASSIGNMENT_STALE')
+ allowed=true
+ if(!assignments[1])throw Error('TEST_ASSIGNMENT_REQUIRED')
+ assignments[1].assigneeRef='OTHER'
+ expect.soft(proof.assertCurrent).toThrow('BID_RESPONSE_ASSIGNMENT_STALE')
+ assignments[1].assigneeRef='OWNER'
+ destinations.pop()
+ expect.soft(proof.assertCurrent).toThrow('BID_RESPONSE_ASSIGNMENT_STALE')
+})
+
 it('supports a platform-only requirement without assigning an unrelated document',()=>{
  const independent={...source,destinations:[targets[2]]}
  expect(prepareResponseAssignment({...input,assignments:input.assignments.slice(2)},independent).assignments)

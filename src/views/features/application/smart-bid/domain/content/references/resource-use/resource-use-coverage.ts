@@ -1,13 +1,17 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-use-coverage
  * 职责：第17项按当时用途和字段核原资料决定链。
+ * 边界：按使用和知悉时点检查，禁止跨企业沿用。
+ * AI用途：验证接收人、用途、字段及失效时间。
  */
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import {buildResourceUseRecord,parseResourceUseTime as time,type prepareResourceUseDecision} from './resource-use-decision'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 供时点检查使用的资料决定记录。 */
 type Decision=Awaited<ReturnType<typeof prepareResourceUseDecision>>['record']
 const scopeFields=['sourceEnterpriseId','recipientEnterpriseId','projectId','applicationRef','resourceVersionId','decisionChainId'] as const
+/** 限定资料决定链及收发企业的匹配字段。 */
 type Scope=Pick<Decision,(typeof scopeFields)[number]>
 
 /** 字段须逐一有据，撤销只影响原决定具体列出的用途和字段。 */
@@ -64,6 +68,7 @@ export function checkRegisteredResourceUse(input:Scope&Readonly<{
  return Object.freeze({allowed:fields.every(field=>field.state==='ALLOWED'),fields,assertCurrent})
 }
 
+/** 使用资料时须同时满足的调配条件。 */
 type AllocationRequirement=Readonly<{
  unrestricted?:false
  start:string;end:string;units:number;assertCurrent:()=>void

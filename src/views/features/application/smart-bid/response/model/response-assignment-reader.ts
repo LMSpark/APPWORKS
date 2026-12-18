@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/model/response-assignment-reader
  * 职责：按固定编制范围回读原答复分工及各落点职责。
+ * 边界：仅接受原查询可读字段，供证职责不能直接拟答。
+ * AI用途：按原分工键选取同一落点的具体职责。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -44,9 +46,13 @@ export async function readRegisteredResponseAssignment(
  return Object.freeze({state:'READ' as const,projectId,baselineId,assignmentId,lineageId,version,assignments:rows,assertCurrent})
 }
 
+/** 由原分工和页面填写内容组成的拟答输入。 */
 type DraftInput=Parameters<typeof prepareResponseDraft>[0]
+/** 办理任务、允许节点与必需证据的核验来源。 */
 type DraftSource=Parameters<typeof prepareResponseDraft>[1]
+/** 已从原视图成功回读的正式分工。 */
 type RegisteredAssignment=Extract<Awaited<ReturnType<typeof readRegisteredResponseAssignment>>,{state:'READ'}>
+/** 原分工中一个落点的一项承办职责。 */
 type Duty=RegisteredAssignment['assignments'][number]
 
 /** 先核原分工的要求版及落点职责，再向原任务责任方取得现行办理证明。 */

@@ -1,10 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-release
  * 职责：按原调配记录核准释放所需的义务终止证据。
+ * 边界：仅确认释放依据，不直接解除占用。
+ * AI用途：逐笔比对调配与义务终止凭据。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 企业及项目内待释放的调配身份。 */
 type Allocation=Readonly<{enterpriseId:string;projectId:string;allocationRef:string}>
+/** 关联原调配、终止时间与证据的义务记录。 */
 type ObligationEnd=Allocation&Readonly<{obligationRef:string;evidenceRef:string;endedAt:number;assertCurrent:()=>void}>
 
 /** obligationRefs 来自原调配的完整义务清单。释放决定仍由正式调配命令办理。 */

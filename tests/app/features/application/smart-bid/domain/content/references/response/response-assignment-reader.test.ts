@@ -1,11 +1,11 @@
 import {expect,it} from 'vitest'
 import {responseScenarioViews} from '@/views/features/application/smart-bid/response/model/response-scenario-views'
 import {DataSet} from '@spark-appworks/spark-data'
-import {prepareRegisteredResponseDraft,readRegisteredResponseAssignment} from '@/views/features/application/smart-bid/response/model/response-assignment-reader'
+import {readRegisteredResponseAssignment} from '@/views/features/application/smart-bid/response/model/response-assignment-reader'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
 import {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import {createBidResponseScriptHost} from '@/views/features/application/smart-bid/response/ui/entry/response-script-host'
-import script from '@/views/features/application/smart-bid/response/page10/script.js?raw'
+
 
 it('reopens only the original assignment and preserves separate duties at the same destination',async()=>{
  const row={id:'A',projectId:'P',baselineId:'B',lineageId:'L',version:'V1',assignments:[
@@ -39,9 +39,21 @@ it('reopens only the original assignment and preserves separate duties at the sa
    rateOnly:false,asOf:10,assertCurrent:host.assertCurrent},{
    assignmentBasis:host,readPriceEvidence:async()=>{throw Error('NO_PRICE')},readSecurityReceipts:async()=>[],
   })
-  const signal=new AbortController().signal,showAlert=vi.fn()
+  const signal=new AbortController().signal
   expect(()=>page.invoke('bid.response.readAssignment',{assignmentId:'A',baselineId:'OTHER'},signal))
    .toThrow('BID_RESPONSE_ASSIGNMENT_REQUEST')
+  const input={assignmentId:'A'}
+  const read=()=>page.invoke('bid.response.readAssignment',input,signal)
+  const pending=read()
+  input.assignmentId='OTHER'
+  await expect.soft(pending).rejects.toThrow('BID_RESPONSE_ASSIGNMENT_STALE')
+  input.assignmentId='A'
+  const proof=await read()
+  if(!proof||typeof proof!=='object'||!('assertCurrent' in proof)||typeof proof.assertCurrent!=='function')
+   throw Error('TEST_ASSIGNMENT_PROOF_REQUIRED')
+  const {assertCurrent}=proof
+  host.baselineId='NEXT'
+  expect.soft(()=>assertCurrent()).toThrow('BID_RESPONSE_ASSIGNMENT_STALE')
   expect(signal.aborted).toBe(false)
  }finally{ds.destroy()}
 })

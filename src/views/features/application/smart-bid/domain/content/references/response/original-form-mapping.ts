@@ -1,12 +1,17 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/response/original-form-mapping
  * 职责：动作33核原表版本、填写方与业务字段到行栏的映射。
+ * 边界：不按显示名称或行号猜测字段。
+ * AI用途：检查填写方、单位和目标单元格语义。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 
+/** 原表行栏、填写方、单位及展示语义。 */
 type Cell=Readonly<{cellRef:string;rowRef:string;columnRef:string;meaningRef:string;fillerRef:string;unit:string|null;displayRef:string}>
+/** 业务字段与原单元格共享的含义及对应关系。 */
 type Mapping=Readonly<{fieldRef:string;cellRef:string;meaningRef:string}>
+/** 可再次确认版本的项目原表及单元格清单。 */
 type Original=Readonly<{projectId:string;formRef:string;formVersion:string;cells:readonly Cell[];assertCurrent:()=>void}>
 
 /** 按已核原表版和业务栏意匹配，映射只传显示规则和单位。 */

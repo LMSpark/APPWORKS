@@ -1,14 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/response/response-draft
  * 职责：动作36核当前承办任务及引用后生成待核答复。
+ * 边界：拟答需另行复核，正文保留原节点引用。
+ * AI用途：将当前签收任务与正文及证据关联。
  */
 import {assertRevisionResponseText} from '../revision-response-text'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import {checkResponseTaskAuthor} from './response-task'
 
+/** 拟答所属分工、要求版本与指定目标。 */
 type Scope=Readonly<{projectId:string;baselineId:string;assignmentId:string;lineageId:string;version:string;targetRef:string}>
+/** 复核拟答来源是否仍在有效范围内。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 章节锚点或含结构化数据的独立陈述。 */
 type Body=Readonly<{chapterId:string;anchorNodeId:string}>|Readonly<{statement:string;data:Readonly<Record<string,unknown>>}>
+/** 附可用性判定及复核入口的事实、资料或资格引用。 */
 type Evidence=Readonly<{ref:string;kind:'FACT'|'MATERIAL'|'QUALIFICATION';usable:boolean;assertCurrent:()=>void}>
 const fields=['projectId','baselineId','assignmentId','lineageId','version','targetRef'] as const
 

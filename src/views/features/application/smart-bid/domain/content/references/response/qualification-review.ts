@@ -1,12 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/response/qualification-review
  * 职责：动作35对已选合法路径逐项核资格依据。
+ * 边界：仅核当前主体选定的资格路径。
+ * AI用途：定位缺少可用证据的资格条件。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 资格审查的主体、要求版、分工和判定时点。 */
 type Scope=Readonly<{projectId:string;baselineId:string;requirementVersion:string;assignmentRef:string;subjectRef:string;asOf:number}>
+/** 检查原资格依据是否仍有效的入口。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 按资料、事实或人员分类的资格条件。 */
 type Condition=Readonly<{conditionRef:string;kind:'MATERIAL'|'FACT'|'PERSON'}>
+/** 对应原条件和主体的证据引用及可用状态。 */
 type Evidence=Scope&Condition&Proof&Readonly<{evidenceRef:string;use:'USABLE'|'RESTRICTED'|'PENDING'}>
 const scopeFields=['projectId','baselineId','requirementVersion','assignmentRef','subjectRef','asOf'] as const
 

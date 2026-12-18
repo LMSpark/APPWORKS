@@ -26,6 +26,7 @@ export function captureBugReadback(view: DataView, target: DataRow, sameScope: (
       probe.queryContext = {...context}
       probe.queryConfig = {...probe.queryConfig, cacheType: 'none', fields}
       probe.filterExpression = {field: 'rowid', operator: 'eq', value: id}
+      delete probe.sortExpression
       probe.page = 1
       probe.pageSize = 1
       const result = await probe.requestRefresh({defer: false}).catch(() => undefined)

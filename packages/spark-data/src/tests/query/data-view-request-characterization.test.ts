@@ -234,6 +234,26 @@ describe('requested refresh gating', () => {
 })
 
 describe('read-back scope capture', () => {
+  it('separates keyed readback from list state without reviving an earlier context', async () => {
+    const {view} = await start()
+    await view.refresh()
+    const source = view.captureIndependentQuerySource()
+    const list = view.captureRefreshTarget()
+    view.page = 2
+    view.pageSize = 30
+    view.sortExpression = BY_NAME_DESC
+    view.filterExpression = NAME_IS_TWO
+    expect(list()).toBe(false)
+    expect(source()).toBe(true)
+    view.queryContext = {target: 'other'}
+    view.queryContext = {}
+    expect(source()).toBe(false)
+    const next = view.captureIndependentQuerySource()
+    expect(next()).toBe(true)
+    view.destroy()
+    expect(next()).toBe(false)
+  })
+
   it('invalidates on any configuration notification, even when the value is restored, but not on a plain restored field', async () => {
     const f = await start()
     await f.view.refresh()

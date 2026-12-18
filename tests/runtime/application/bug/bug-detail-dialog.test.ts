@@ -464,3 +464,55 @@ it('keeps two confirmed BUGs separate and resolves only the selected submission'
   expect(f.wrapper.text()).toContain('回读与本次提交不一致')
   expect(f.http.saves).toHaveLength(2)
 })
+
+it('guides a direct successful save back to a fresh list query', async () => {
+  const f = await openDirectory()
+  await f.click()
+  await flushPromises()
+  f.bugs.updateEditingValue('B2', 'Title', '正常修改')
+  f.wrapper.findAllComponents(RendererButton).find(item => item.props('label') === '保存')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('请先点击列表“查询”')
+  expect(f.wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('opens the same BUG after matching the confirmed readback', async () => {
+  const f = await closeConfirmedBug()
+  f.button('继续回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('原 BUG 回读一致')
+  await f.click()
+  await flushPromises()
+  expect(f.wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(f.wrapper.text()).toContain('请重新查询')
+  await f.wrapper.findAll('button').find(button => button.text() === '查询')!.trigger('click')
+  await flushPromises()
+  await f.click()
+  await flushPromises()
+  expect(f.wrapper.findComponent(BugDetailDialog).exists(), f.wrapper.text()).toBe(true)
+  expect(f.wrapper.getComponent(BugDetailDialog).props('recordId')).toBe('B2')
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('keeps original BUG readback independent of directory pagination', async () => {
+  const f = await closeConfirmedBug()
+  f.bugs.pageSize = 30
+  f.bugs.page = 2
+  f.button('继续回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('原 BUG 回读一致')
+  expect(f.bugs.page).toBe(2)
+  expect(f.http.saves).toHaveLength(1)
+})
+
+it('reads the original BUG after a new directory filter without replacing the filtered rows', async () => {
+  const f = await closeConfirmedBug()
+  await f.bugs.executeFilter({field: 'Title', operator: 'eq', value: '原BUG'}, true)
+  expect(f.bugs.rows.map(row => row['rowid'])).toEqual(['B1'])
+  f.button('继续回读')!.vm.$emit('click')
+  await flushPromises()
+  expect(f.wrapper.text()).toContain('原 BUG 回读一致')
+  expect(f.bugs.rows.map(row => row['rowid'])).toEqual(['B1'])
+  expect(f.http.saves).toHaveLength(1)
+})

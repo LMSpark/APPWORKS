@@ -35,6 +35,33 @@ export class QueryScopeDelegate {
     }
   }
 
+  /** 刷新核对完整查询，独立回读仅复用查询来源，二者均不能跨越对应的配置代次。 */
+  captureTarget(version: () => number, mode: 'refresh' | 'independent' = 'refresh'): () => boolean {
+    const original = version()
+    try {
+      const current = mode === 'refresh' ? this.captureQueryScope() : this.captureSource()
+      return () => original === version() && current()
+    } catch {return () => false}
+  }
+
+  private captureSource(): () => boolean {
+    const view = this.host.getView()
+    const executor = this.host.getQueryExecutor()
+    const table = view.dataTable
+    const config = view.queryConfig
+    const identity = () => JSON.stringify([this.host.queryIdentity(), queryContextIdentity(view.queryContext),
+      view.scopeFilter, view.treeConfig, view.primaryKey, view.fieldProjection])
+    if (!executor || !table || config.parentResult) return () => false
+    const source = identity()
+    return () => {
+      try {
+        return !view.destroyed && !this.host.isDisposing() && table.getView(view.viewId) === view
+          && view.dataTable === table && executor === this.host.getQueryExecutor() && config === view.queryConfig
+          && identity() === source
+      } catch {return false}
+    }
+  }
+
   /** 只允许原代次失效自身。筛选等配置变更可以仅通知消费者，未必开启一笔查询。 */
   ownsLoadRequest(requestId: number, isScopeCurrent: () => boolean): boolean {
     if (this.host.getView().isDestroyed() || requestId !== this.host.getLoadRequestId()) return false

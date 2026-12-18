@@ -123,6 +123,7 @@ export const captureDataViewSaveIntent = Symbol('captureDataViewSaveIntent')
 export class DataView implements DataSource {
   private _onRequestComplete = ''
   private readbackScopeRevision = 0
+  private sourceRevision = 0
 
   /** 查询完成后的页面函数名；空字符串禁用。宿主消费requestCompleted，数据层不执行页面脚本。 */
   get onRequestComplete(): string {return this._onRequestComplete}
@@ -186,6 +187,7 @@ viewId: string
     if (value === this._queryContext) return
     const changed = !sameQueryReplacementValue(value, this._queryContext)
     this._queryContext = value
+    if (changed) this.sourceRevision++
     if (!changed) return
     if (this.currentLoadRequestId > 0 || this.requestState === RequestState.Preparing) {
       this.currentLoadRequestId++
@@ -1360,7 +1362,7 @@ treeManager?: TreeManager | undefined
       getView: () => this,
       isDestroyedFlag: () => this._isDestroyed,
       getQueryExecutor: () => this.#queryExecutor,
-      setAppliedScopeFilter: (scope) => { this.appliedScopeFilter = scope },
+      setAppliedScopeFilter: (scope) => { this.appliedScopeFilter = scope; this.sourceRevision++ },
       parseFilter: (input) => this._parseFilter(input),
       shouldApplySynchronousLocalFilter: () => this._shouldApplySynchronousLocalFilter(),
       shouldApplyStaticLocalFilter: () => this._shouldApplyStaticLocalFilter(),
@@ -1916,21 +1918,18 @@ protected logger = Logger('DataView')
 
   /** @internal 固定查询输入与配置代次，切换后恢复原值也需重新发起读取。 */
   [captureDataViewReadbackScope](): () => boolean {
-    const revision = this.readbackScopeRevision
-    try {
-      const isScopeCurrent = this.requestDelegate.scope.captureQueryScope()
-      return () => revision === this.readbackScopeRevision && isScopeCurrent()
-    }
-    catch {return () => false}
+    return this.requestDelegate.scope.captureTarget(() => this.readbackScopeRevision)
   }
 
   /** 固定刷新前的查询输入及配置代次，供确认和异步返回时复核，不授予数据权限。 */
-  captureRefreshTarget(): () => boolean {
-    return this[captureDataViewReadbackScope]()}
+  captureRefreshTarget(): () => boolean {return this[captureDataViewReadbackScope]()}
 
-  private refreshIdentity(): string {
-    return this.requestDelegate.scope.refreshIdentity()
+  /** 仅供独立按键回读。固定来源、常驻范围和输入，不沿用列表筛选、排序、分页或结果权限。 */
+  captureIndependentQuerySource(): () => boolean {
+    return this.requestDelegate.scope.captureTarget(() => this.sourceRevision, 'independent')
   }
+
+  private refreshIdentity(): string {return this.requestDelegate.scope.refreshIdentity()}
 
   /** 核对本视图的编辑覆盖、待提交变更和未确认提交，供替换结果前调用。 */
   assertResultReplacementAllowed(): void {

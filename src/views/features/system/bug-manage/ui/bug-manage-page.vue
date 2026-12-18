@@ -14,7 +14,7 @@ AI用途：迁移系统运维BUG管理时，核对导航身份、选项视图及
     </div>
     <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />
     <BugDetailDialog v-if="ready && editing" :key="editing.epoch" :data-view-key="viewKey" :record-id="editing.id"
-      :system-key="systemKey" :type-key="typeKey" :state-key="stateKey" :user-key="userKey" @defer-read="remember" @close="editing = undefined" />
+      :system-key="systemKey" :type-key="typeKey" :state-key="stateKey" :user-key="userKey" @defer-read="remember" @close="finishDetail" />
   </RendererSection>
 </template>
 
@@ -23,7 +23,7 @@ import {computed, ref, shallowReactive, shallowRef, watch} from 'vue'
 import {useRoute} from 'vue-router'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey} from '@spark-appworks/spark-data'
-import {RendererButton, RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
+import {RendererButton, RendererSection, SparkPageRenderer, type DataViewRecordEditingFinish} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import BugDetailDialog from './bug-detail-dialog.vue'
 import type {BugReadback} from '../model/bug-save-readback'
@@ -62,6 +62,12 @@ watch(runtime, () => {
   feedback.value = ''
 }, {flush: 'sync'})
 
+const reopenHint = '如需再次打开，请先点击列表“查询”，再选择该条详情。'
+function finishDetail(result: DataViewRecordEditingFinish): void {
+  editing.value = undefined
+  if (result === 'saved') feedback.value = '原 BUG 回读一致。' + reopenHint
+}
+
 function remember(task: BugReadback): void {
   if (editing.value?.id === task.id && runtime.value?.resolveView(viewKey.value) === task.view) pendingReads.set(task.id, {...task, sequence: ++sequence})
 }
@@ -77,7 +83,7 @@ async function resume(task: PendingRead): Promise<void> {
     await task.read(() => {if (!current()) throw Error('原 BUG 执行域已变化')})
     if (!current()) return
     pendingReads.delete(task.id)
-    feedback.value = `第 ${task.sequence} 条原 BUG 回读一致`
+    feedback.value = `第 ${task.sequence} 条原 BUG 回读一致。${reopenHint}`
   } catch (cause) {
     if (current()) feedback.value = `待核对记录 ${task.sequence} · ${cause instanceof Error ? cause.message : String(cause)}`
   } finally {

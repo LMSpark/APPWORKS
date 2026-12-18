@@ -58,7 +58,7 @@ export async function saveBugAssignment(input: BugSave): Promise<void> {
   const original = requireBugTarget(view, id)
   if (!table || assignments.has(view)) throw Error('无法确认原 BUG 的保存范围')
   const checkQuery = view.captureReadResult()
-  const sameScope = view.captureRefreshTarget()
+  const sameScope = view.captureIndependentQuerySource()
   const baseline = view.dirtyTracking.getOriginal(id) ?? original
   const selected = row['CompleteUserID']
   const changed = selected !== baseline['CompleteUserID']

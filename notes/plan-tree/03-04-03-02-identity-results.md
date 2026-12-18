@@ -46,7 +46,7 @@
 
 2026-12-16 第 618 批（03-04-03-02-02，本地）。[立即及延后装配](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L657)均区分节点传值与视图原配置。节点未传、无声明默认值时，调用快照不新增该键，目标视图有预置值则保留，另一个视图同名条件不变。声明默认零、显式 false、null 和空数组保留原类型。[原生页面请求](../../tests/runtime/data-space/formal-owner/data-space-detached-native-lifecycle.test.ts#L412)核实际载荷保留预置字符串、零、false、null，缺失键和页面专用参数不下传。与[原配置页回读](../../tests/runtime/page/runtime/page-scenario-inputs.test.ts#L309)一致。未验证实服回读。
 
-2026-12-16 第 617 批（03-04-03-02-01，本地）。[查询执行方绑定](../../packages/spark-data/src/data-view/data-view.ts#L289)时固定[原数据集、表、资源类型和资源 ID](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L94)，配合原有冻结模型绑定及执行域检查。绑定失败或销毁时释放。与原来源不符时拒绝沿用读取证明、操作状态和派生查询。[同场景同名模型](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)逐项更换实例和资源。[同应用双企业](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L236)把 B 表资源改为 A 来源后不能沿用同键工单结果，未增加请求。测试中复原原值以完成正常分派对照，正式换源须重新装配。未验证实服资源合同。
+2026-12-16 第 617 批（03-04-03-02-01，本地）。[查询执行方绑定](../../packages/spark-data/src/data-view/data-view.ts#L291)时固定[原数据集、表、资源类型和资源 ID](../../packages/spark-data/src/strategies/query/read-result-delegate.ts#L94)，配合原有冻结模型绑定及执行域检查。绑定失败或销毁时释放。与原来源不符时拒绝沿用读取证明、操作状态和派生查询。[同场景同名模型](../../packages/spark-data/src/tests/identity/scenario-model-identity.test.ts#L250)逐项更换实例和资源。[同应用双企业](../../tests/runtime/data-space/lowcode-runtime-scenario-loader.test.ts#L236)把 B 表资源改为 A 来源后不能沿用同键工单结果，未增加请求。测试中复原原值以完成正常分派对照，正式换源须重新装配。未验证实服资源合同。
 
 两家企业使用同名对象、同键 K 和不同提交，核结果接收方能准确区分来源、对象及原次。
 

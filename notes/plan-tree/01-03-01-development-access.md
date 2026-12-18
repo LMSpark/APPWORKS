@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1111 批（01-03-01-02～04，阶段合并复验）。第 1099～1110 批覆盖工作流知识来源及线程释放、页面需求和原稿、人工审查、发布清单与指针、退出后待核提交。主仓 a30bc38ce 的根测试 899 文件 19282 项，7 包测试 179 文件 3227 项通过。生成后重新构建，发布目录逐份核 1886 个分片、2564 项类索引。[实施台账](../data-space-retirement-ledger.md#工作包矩阵g2-本地范围已确认)记录命令与范围。当前仅本地工程验证，实际发布、企业独立采用和服务回读仍按原条件验收。
+
 2026-12-18 第 1110 批（01-03-01-04，本地验证）。[工作文件解绑](../../packages/spark-project-model/src/page/page-tool.ts#L91)只处理无修改、无待核保存的活视图。无法证明原查询、宿主、工作行或五字段可读时清除正文投影，继续释放工作区。[模型包](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L868)及[工作台退出](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L629)覆盖错误版本和读取许可变化。[结果未知](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L316)保留原绑定，按原批核验。未做实服验收。
 
 2026-12-18 第 1109 批（01-03-01-04，本地验证）。[页面 AI 输入](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L222)按原应用、页面、文件名及工作版本核正式键。[生成](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L364)、[审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L413)与[撤回](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L325)复核原查询、绑定、工作行及五字段读取许可。[输入错误](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L588)不启动模型，[运行中撤权](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L142)不改稿，撤回受阻待原次恢复。仅本地验证。

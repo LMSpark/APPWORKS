@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1182 批（03-04-01-02，本地）。[模型预览](../../src/platform-adapters/data-space/view-design/preview/query-preview.ts#L402)在字段目录读取前固定原选择。[装配与查询](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L290)核空间、表、模型键与名称或文件来源、命名视图实例。草稿覆盖不得换源。[八种异常](../../tests/runtime/data-space/view-design/view-design.test.ts#L615)覆盖错空间、同名异键、错文件、同名视图替换及草稿来源改变。[订单预览](../../tests/runtime/page/design/native/query-preview/data-space-model-preview-scope.test.ts#L230)在选择对象改成客户后仍读取订单字段与原行。未取真实业务数据或服务权限证据。
+
 2026-12-19 第 1181 批（03-04-01-01，本地）。[目标确认](../../src/platform-adapters/data-space/view-design/view-design-helpers.ts#L42)保留 Base_DataSet 唯一可读行与原查询证明。[设计入口](../../src/platform-adapters/data-space/view-design/view-design-facade.ts#L108)在采用远端缓存内容前、构造和返回会话前复核。[四种时序](../../tests/runtime/data-space/metadata/design-session.test.ts#L1425)覆盖缓存回读、完整装配期间切换目标或同键重读。旧调用释放元数据和已装配实例，工作稿不被覆盖，零写入。同键重读先证明成功返回原键。未验实服切域和并发修改。
 
 第 1087 批（数据空间预览，本地验证）。[同号历史](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L17)换空间后清除原预览和恢复入口，读取失败不报空历史。[创建快照后旧列表迟到](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L50)不能替换新空间记录。视图、关系和级联面板共用[远端预览](../../tests/runtime/page/design/native/design-page/data-space-preview-isolation.test.ts#L79)，换会话、换选择、修订变化或重读失败后不得沿用旧原文。实服版本及正式采用待验。

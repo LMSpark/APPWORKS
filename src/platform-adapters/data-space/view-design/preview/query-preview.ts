@@ -399,7 +399,8 @@ export function subscribeDesignPreviewGuard(gate: DesignSessionCommandGate, asse
     return () => {stop(); gate.previewInvalidationListeners.delete(listener)}
 }
 
-export async function openDesignModelPreview(gate: DesignSessionCommandGate, input: Pick<SessionSelection, 'modelId' | 'modelName'>) {
+export async function openDesignModelPreview(gate: DesignSessionCommandGate, selection: Pick<SessionSelection, 'modelId' | 'modelName'>) {
+    const input = {...selection}
     await gate.ensureDefaultFieldCatalogForPreview()
     const fields = gate.captureModelFieldPreview(input.modelId)
     const guard = gate.definitionReadGuard({allowMissingDefinition: true, previewModelId: input.modelId,

@@ -181,9 +181,10 @@ export class LowcodeDataSpaceViewDesign {
    * 装配可供标准组件绑定的独立预览实例；调用方关闭时必须dispose。
    * @param subscribe 调用方定义/会话失效订阅；与文件订阅共同释放已绑定的SparkData.DataView，预览关闭时解除。
    */
-  async openPreview(input: NativeViewSelection & {scenarioId: string}, options: Readonly<{assertCurrent?: () => void;
+  async openPreview(selection: NativeViewSelection & {scenarioId: string}, options: Readonly<{assertCurrent?: () => void;
     configOverride?: ScenarioViewConfig; subscribe?: (listener: () => void) => () => void;
     blueprintTreeProjection?: SessionLoadOptions['blueprintTreeProjection']}> = {}): Promise<LowcodeDataSpaceQueryPreview> {
+    const input = {...selection}
     const {assertCurrent, configOverride} = options
     const file = this.currentFile(input.scenarioId)
     const text = file.getText()
@@ -192,13 +193,16 @@ export class LowcodeDataSpaceViewDesign {
     const viewId = viewName(input.viewId, '视图')
     const tables = record(file.value.toJSON()['tables'], 'tables')
     const table = record(tables[tableName], 'table')
-    const binding = table['modelBinding']
-    if ('fileResourceId' in input ? binding !== undefined || table['resourceType'] !== 'file' || table['resourceId'] !== input.fileResourceId
-      : !isRecord(binding) || binding['modelId'] !== input.modelId || binding['modelName'] !== input.modelName) {
-      throw new Error('SCENARIO_VIEW_MODEL_BINDING: 预览选择与正式模型绑定不一致')
-    }
     const config = configOverride ?? file.value
-    const configuredTable = record(record(config.toJSON()['tables'], 'tables')[tableName], 'table')
+    if (config.scenarioId !== input.scenarioId) throw new Error('SCENARIO_VIEW_PREVIEW_IDENTITY: 预览配置不属于目标空间')
+    const configuredTable = configOverride ? record(record(config.toJSON()['tables'], 'tables')[tableName], 'table') : table
+    for (const source of [table, configuredTable]) {
+      const binding = source['modelBinding']
+      if ('fileResourceId' in input ? binding !== undefined || source['resourceType'] !== 'file' || source['resourceId'] !== input.fileResourceId
+        : !isRecord(binding) || binding['modelId'] !== input.modelId || binding['modelName'] !== input.modelName) {
+        throw new Error('SCENARIO_VIEW_MODEL_BINDING: 预览选择与正式模型绑定不一致')
+      }
+    }
     if (!Object.hasOwn(record(configuredTable['views'], 'views'), viewId)) throw new Error('SCENARIO_VIEW_PREVIEW_VIEW: 视图不存在')
     assertCurrent?.()
     const executor = ScenarioDefinitionResource.forQueries({workspace: this.options.workspace, metadataScenarioId: input.scenarioId,
@@ -222,8 +226,10 @@ export class LowcodeDataSpaceViewDesign {
     const assembled = await this.options.assemble({scenarioId: input.scenarioId, config, fileExecutors, projectionBindings, modelScope: tableName})
     let preview: LowcodeDataSpaceQueryPreview | undefined
     try {
+      const assertTarget = capturePreviewTarget(assembled.dataSet, {...input, tableName, viewId})
       const validate = (): void => {
         this.options.assertScope(); assertCurrent?.()
+        assertTarget()
         if (this.currentFile(input.scenarioId) !== file || file.revision !== revision || file.getText() !== text) throw new Error('SCENARIO_VIEW_DRAFT_STALE: 预览配置已改变')
       }
       validate()
@@ -240,8 +246,9 @@ export class LowcodeDataSpaceViewDesign {
   }
 
   /** 独立装配正式模型的临时默认视图；不注册场景文件，不叠加已有命名视图规则。 */
-  async openModelPreview(input: PageDataSpaceViewModelInput, assertCurrent?: () => void,
+  async openModelPreview(selection: PageDataSpaceViewModelInput, assertCurrent?: () => void,
     subscribe?: (listener: () => void) => () => void): Promise<LowcodeDataSpaceQueryPreview> {
+    const input = {...selection}
     const scenarioId = viewName(input.scenarioId, '空间')
     const original = this.options.workspace.getScenarioViews(scenarioId)
     const text = original?.getText(), revision = original?.revision
@@ -259,17 +266,15 @@ export class LowcodeDataSpaceViewDesign {
     let preview: LowcodeDataSpaceQueryPreview | undefined
     try {
       validate()
+      const assertTarget = capturePreviewTarget(assembled.dataSet, {...input, scenarioId, tableName: 'PreviewModel', viewId: 'default'})
       const table = assembled.dataSet.getTable('PreviewModel')
-      if (table?.modelBinding?.modelId !== input.modelId || table.modelBinding.modelName !== input.modelName) {
-        throw new Error('SCENARIO_VIEW_MODEL_IDENTITY: 模型预览装配身份不一致')
-      }
       preview = new LowcodeDataSpaceQueryPreview(assembled.dataSet, input.modelName, 'default',
-        {assertCurrent: validate, subscribe: listener => {
+        {assertCurrent: () => {validate(); assertTarget()}, subscribe: listener => {
           const fileStop = original?.subscribe(listener), metadataStop = subscribe?.(listener)
           return () => {fileStop?.(); metadataStop?.()}
         }})
       await preview.runtime.load()
-      if (preview.view !== table.getView('default')) throw new Error('SCENARIO_VIEW_PREVIEW_VIEW: 模型默认视图绑定不唯一')
+      if (preview.view !== table?.getView('default')) throw new Error('SCENARIO_VIEW_PREVIEW_VIEW: 模型默认视图绑定不唯一')
       return preview
     } catch (cause) {preview?.dispose(); assembled.dataSet.destroy(); throw cause}
   }
@@ -279,4 +284,22 @@ export class LowcodeDataSpaceViewDesign {
     try {await preview.query({context: {}}); return preview.snapshot()}
     finally {preview.dispose()}
   }
+}
+
+/** 名称相同不能证明装配来源相同。预览从交付到查询结束都要持有原表与原视图。 */
+function capturePreviewTarget(dataSet: SparkData.DataSet, input: NativeViewSelection & {scenarioId: string}) {
+  const table = dataSet.getTable(input.tableName)
+  const view = table?.getView(input.viewId)
+  const check = () => {
+    if (dataSet.destroyed || dataSet.scenarioId !== input.scenarioId || !table || dataSet.getTable(input.tableName) !== table
+      || !view || view.destroyed || table.getView(input.viewId) !== view) {
+      throw new Error('SCENARIO_VIEW_PREVIEW_IDENTITY: 预览空间、表或视图身份不一致')
+    }
+    if ('fileResourceId' in input ? table.modelBinding !== undefined || table.resourceType !== 'file' || table.resourceId !== input.fileResourceId
+      : table.modelBinding?.modelId !== input.modelId || table.modelBinding.modelName !== input.modelName) {
+      throw new Error('SCENARIO_VIEW_MODEL_IDENTITY: 预览装配来源与所选模型或文件资源不一致')
+    }
+  }
+  check()
+  return check
 }

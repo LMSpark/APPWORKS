@@ -226,4 +226,18 @@ describe('model preview from the real overview loading state', () => {
       expect(f.fileWrites).toEqual([])
     } finally {preview.dispose()}
   })
+
+  it('keeps the original model when the caller reuses its selection during field discovery',async()=>{
+    const f=fixture(),session=await f.open('A')
+    const input={modelId:'M1',modelName:'Orders'}
+    const pending=session.openModelPreview(input)
+    Object.assign(input,{modelId:'M2',modelName:'Customers'})
+    const preview=await pending
+    try{
+      expect(preview.dataViewKey).toBe('A@Orders@default')
+      await preview.query({context:{}})
+      expect(preview.view.rows).toMatchObject([{rowid:'O1',note:'saved'}])
+      expect(f.fileWrites).toEqual([])
+    }finally{preview.dispose()}
+  })
 })

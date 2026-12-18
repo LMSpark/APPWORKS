@@ -611,3 +611,46 @@ it('rejects a derived definition whose named parent has no nested result before 
     expect(view.getEditingRow(key)?.['queryConfig']).toEqual(config)
   } finally {session.dispose()}
 })
+
+it.each(['other-space','same-name','model-space','model-changed','file-source','replace-view','override-model','override-space'])(
+  'holds the selected design source through preview assembly and query (%s)',async mode=>{
+    const file=mode==='file-source'
+    const model=mode.startsWith('model-')
+    const tableName=model?'PreviewModel':'Orders'
+    const request={...selection}
+    const f=fixture(file?JSON.stringify({scenarioId:'SPACE',tables:{Orders:{
+      resourceType:'file',resourceId:'source-A',columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},summary:{}}}}}):namedText)
+    await f.workspace.loadScenarioViews({scenarioId:'SPACE'})
+    const dataSet=DataSet.fromJson({scenarioId:['other-space','model-space'].includes(mode)?'OTHER':'SPACE',tables:{
+      [tableName]:{tableName,...(file?{resourceType:'file',resourceId:'source-B'}:{
+        modelBinding:{modelId:['same-name','model-changed'].includes(mode)?'OTHER':'MODEL',modelName:'OrdersModel'}}),
+        columns:[{name:'id',type:'string',isPrimaryKey:true}],views:{default:{},summary:{}}}}})
+    const table=dataSet.getTable(tableName)!
+    f.assemble.mockImplementationOnce(async()=>{
+      if(mode==='model-changed')request.modelId='OTHER'
+      return {dataSet,diagnostics:[]}
+    })
+    try{
+      if(mode.startsWith('override-')){
+        const scenarioId=mode==='override-space'?'OTHER':'SPACE'
+        const configOverride=new ScenarioViewConfig(scenarioId,namedText.replace('SPACE',scenarioId)
+          .replace('MODEL',mode==='override-model'?'OTHER':'MODEL'))
+        await expect(f.service.openPreview(request,{configOverride}).then(p=>p.dataViewKey)).rejects.toThrow(/IDENTITY|BINDING/)
+        expect(f.assemble).not.toHaveBeenCalled()
+      }else if(mode==='replace-view'){
+        const preview=await f.service.openPreview(request)
+        table.destroyView('summary')
+        const replacement=table.addView('summary')
+        const read=vi.spyOn(replacement,'refresh')
+        await expect(preview.query({context:{}})).rejects.toThrow(/IDENTITY|STALE/)
+        expect(read).not.toHaveBeenCalled()
+        expect(preview.disposed).toBe(true)
+      }else{
+        const pending=model?f.service.openModelPreview(request):f.service.openPreview(file?
+          {scenarioId:'SPACE',tableName,viewId:'summary',fileResourceId:'source-A'}:request)
+        await expect(pending.then(p=>p.dataViewKey)).rejects.toThrow(/IDENTITY|BINDING/)
+        expect(dataSet.destroyed).toBe(true)
+      }
+      expect(f.writeText).not.toHaveBeenCalled()
+    }finally{if(!dataSet.destroyed)dataSet.destroy()}
+  })

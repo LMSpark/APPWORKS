@@ -48,6 +48,7 @@ const view = vi.hoisted(() => ({
     : field === 'ent_config' ? state.entConfigRead : 'visible', write: state.write}),
   readFieldMember: (_row: EnterpriseRow, member: {path: readonly string[]}) => state.config[member.path[0]!],
   hasEditingChanges: () => false,
+  getEditingPatch: () => state.pending ? {ent_config: JSON.stringify({...state.config, [state.pending.key]: state.pending.value})} : undefined,
   get hasUnconfirmedSave() { return state.unconfirmed },
   updateEditingMember: vi.fn((_id: string, edit: {path: readonly string[]; value: unknown}) => {
     state.pending = {key: edit.path[0]!, value: edit.value}
@@ -63,6 +64,7 @@ const dataSet = vi.hoisted(() => ({
     if (pending) {
       if (pending.value === undefined) delete state.config[pending.key]
       else state.config[pending.key] = pending.value
+      state.rows[0]!['ent_config'] = JSON.stringify(state.config)
     }
   }),
   destroy: vi.fn(() => { state.destroyed++ }),
@@ -596,7 +598,7 @@ it('does not submit a default application when a newer navigation is still on th
   expect(state.messages).toEqual([])
 })
 
-it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
+it.each(['set-sibling','clear-sibling','retry-sibling','clear-null','reformatted','rebind-login','clear-login','rebind-during-login','changed-landing-target','changed-reference-target','stale-dispatch-query','stale-dispatch-set','stale-dispatch-clear','missing-config-before-write','missing-config-after-clear','explicit-empty-config',
   'zero-write','deferred-reload','extra-enterprise','missing-enterprise','wrong-enterprise','hidden-config','different-value','confirmed',
   'clear-retired', 'clear-conflict', 'unknown-batch','unknown-owner','unknown-incomplete','unknown-wrong-rejection','unknown-target',
   'unknown-next-login','unknown-next-hidden','unknown-same-value', 'unknown-same-clear', 'unknown-different-config', 'unknown-changed-login', 'confirmed-readback-retry'] as const)(
@@ -631,6 +633,34 @@ it.each(['rebind-login','clear-login','rebind-during-login','changed-landing-tar
   const {ds, formal} = bindCatalog()
   const config=await EnterpriseDefaultApplication.load(()=>undefined)
   try{
+    if (mode.endsWith('-sibling') || mode === 'reformatted' || mode === 'clear-null') {
+      const clear = mode.startsWith('clear-')
+      const policy = {limits:[0,2], enabled:false}
+      const others = mode === 'clear-null' ? {} : {registerAudit:false,policy}
+      backend.records[model] = [{rowid:id,ent_config:JSON.stringify({...others,...(clear ? {defaultApplicationId:'APP-A'} : {})})}]
+      const stop = ds.setSaveCompletionHandler(() => {
+        const value = mode === 'clear-null' ? null : mode === 'reformatted'
+          ? '{"defaultApplicationId":"APP-A", "policy":{"enabled":false,"limits":[0,2]}, "registerAudit":false}'
+          : JSON.stringify({registerAudit:true,...(clear ? {} : {defaultApplicationId:'APP-A'})})
+        backend.records[model] = [{rowid:id,ent_config:value}]
+        if (mode === 'retry-sibling') backend.beforeDefinitionRead = async () => {throw Error('temporary')}
+      })
+      try {
+        const save = config.save(clear ? null : 'APP-A',clear ? 'APP-A' : '')
+        if (mode === 'reformatted') await expect(save).resolves.toBeUndefined()
+        else if (mode === 'retry-sibling') {
+          await expect(save).rejects.toThrow('回读失败')
+          expect(config.recoveryAction).toBe('readback')
+          delete backend.beforeDefinitionRead
+          await expect(config.verifyOriginalSave()).rejects.toThrow('回读结果与提交不一致')
+        } else await expect(save).rejects.toThrow('回读结果与提交不一致')
+        expect(config.recoveryAction).toBeNull()
+        expect(backend.saves).toHaveLength(1)
+        expect(JSON.parse(String(backend.saves[0]?.changed[0]?.['ent_config']))).toEqual({...others,...(clear ? {} : {defaultApplicationId:'APP-A'})})
+        expect(config.applicationId).toBe(clear ? '' : 'APP-A')
+      } finally {stop()}
+      return
+    }
     if (mode === 'changed-landing-target' || mode === 'changed-reference-target') {
       const before = backend.reads.length
       formal.queryContext = {enterpriseId: 'ENT-2'}

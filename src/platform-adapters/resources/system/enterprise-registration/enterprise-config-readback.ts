@@ -57,7 +57,8 @@ function changedConfigFields(view: DataView, enterpriseId: string): ConfigField[
   return fields
 }
 
-function configValueMatch(field: ConfigField, value: unknown): ConfigValueMatch {
+/** 捕获本次完整持久字段的比较条件，供企业维护和默认应用两个入口共用。 */
+export function configValueMatch(field: ConfigField, value: unknown): ConfigValueMatch {
   if (field !== 'ent_config') return actual => Object.is(actual, value)
   DataFieldMember.root(value)
   // 编辑成员时可从空值起步，保存核对必须保留服务返回的空值形态。

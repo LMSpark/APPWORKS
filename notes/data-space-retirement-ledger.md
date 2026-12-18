@@ -43,6 +43,8 @@
 
 ### G2 本地工作令队列
 
+**2026-12-19 第一千一百三十九批（02-01-01，工作包 01、03，1 批）。** main 改前 ef97647f4483f8cf525c54e8ee190b806953b4c3，上一批三端一致。[企业默认配置完整回读](plan-tree/02-01-organization.md#验收标准)改前四种字段差异误收。复用企业配置字段比较，保留本次编辑补丁的比较条件，原次确认后重读同企业。定向 93 项、默认应用与入驻管理、应用管理及导航联合 14 文件 598 项通过。改前后类型、ESLint、文件大小、架构、低代码合同、页面配置和放置退出 0。未写实服、未改分母。服务方仍需条件更新或成员原子更新及原次终态，企业方提供非空默认应用和普通成员冷登录样本，核两入口交错编辑和双企业独立消费。下一项核应用目录对已提交但回读差异的反馈。
+
 **2026-12-19 第一千一百三十八批（01-04-01，工作包 18，合并回归 1 批）。** main 从 a720e4206ad55530dab8af38956bb3544ada66dd 到 36bf6fa59d689094ba4e2c869d069697d83efc68 ，上批三端一致。[运维阶段](plan-tree/01-04-01-operations.md#验收标准)20 批 61 文件，无删除改名。四组业务与数据包变更、用例、引用和基线符合预期。本批只改验证记录，产品、测试和工程配置未变。
 
 pnpm run verify（含 typecheck、lint、verify:rules）、pnpm run build、pnpm run verify:dist 均退出 0。核 611 端点、241 消费者、ClassModel 64 项。pnpm run test:all 按脚本顺序分两段执行，pnpm run test:run --maxWorkers=5 --silent=true（900 文件 19453 项）和 pnpm run test:packages:run --maxWorkers=3 --silent=true（7 包 180 文件 3241 项）均退出 0，同候选不重复跑根测试。vite-plugin-spark-catalog 无独立 test:run。构建后清单 SHA-256 18453cde5ac452cad6a48814235a5e1ded0c72cf80bb148c3e7c41dffcd76250，1889 分片与生成目录逐字节一致，2567 条索引路径相符，生成目录零跟踪。保留 DataViewFilter、ScenarioViewConfig 工厂警告、104 条薄页审查提示及构建分块大小提示。

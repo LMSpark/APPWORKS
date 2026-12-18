@@ -38,7 +38,7 @@
 
 2026-12-15 第 483 批（01-02-03-03，本地）。[受管目标](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L165)在设置查询条件前、读取后及首次保存前核对配置和自有应用候选的场景与视图实例。[四项反例](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts)覆盖误用内部配置、误用资格视图、读取期间和打开后换绑。
 
-2026-12-14 第 264 批（01-02-03-03，本地分域验证）。[内部默认应用](../../src/services/tenant/enterprise-landing.ts#L52)只使用 tenantEnterprise，错绑平台 currentEnterprise 时不改写上下文、不发请求。登录落点确认及停用前[重查](../../src/services/tenant/enterprise-landing.ts#L107)核对原企业键。[错绑](../../tests/app/services/project/enterprise-landing.test.ts#L156)及[查询目标变化](../../tests/app/services/project/enterprise-landing.test.ts#L634)三项反例验证停止读取，恢复原企业后可重新查证。该结果不证明平台委派和个人入口。
+2026-12-14 第 264 批（01-02-03-03，本地分域验证）。[内部默认应用](../../src/services/tenant/enterprise-landing.ts#L52)只使用 tenantEnterprise，错绑平台 currentEnterprise 时不改写上下文、不发请求。登录落点确认及停用前[重查](../../src/services/tenant/enterprise-landing.ts#L107)核对原企业键。[错绑](../../tests/app/services/project/enterprise-landing.test.ts#L158)及[查询目标变化](../../tests/app/services/project/enterprise-landing.test.ts#L664)三项反例验证停止读取，恢复原企业后可重新查证。该结果不证明平台委派和个人入口。
 
 两类入口与回读互不串用，适用委派有逐应用部署回读。保留本次输入、实际版本、作用范围和接收人核验记录。首次委派按完整平台应用清单逐项回读领码科技的稳定租户身份，重跑不得覆盖已转移或解除的关系。
 

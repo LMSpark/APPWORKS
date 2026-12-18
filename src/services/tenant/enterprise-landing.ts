@@ -13,7 +13,7 @@ import {requireCurrentEnterpriseId} from '@/platform-adapters/tenant/enterprise-
 import { getFormalModelView } from '@/platform-adapters/data-space/catalog-dataview'
 import { loadLowcodeEnterpriseCatalog } from '@/platform-adapters/tenant/enterprise-catalog'
 import {saveEnterpriseConfiguration} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-dispatch'
-import {assertDefaultApplicationTarget, ENTERPRISE_DEFAULT_APPLICATION, readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
+import {assertDefaultApplicationTarget, configValueMatch, ENTERPRISE_DEFAULT_APPLICATION, readEnterpriseConfigRow} from '@/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback'
 import { findLowcodeApplicationById, getDefaultApplicationStatusIssue } from '@/platform-adapters/application-access/lowcode-application-catalog'
 import {APPLICATION_CATALOG_PROJECT_ID, buildApplicationPath} from '@/platform-adapters/application-access/application-scope'
 import {isCommittedApplicationPage, isCommittedCatalogPage} from '../../platform-adapters/project/project-shell'
@@ -21,8 +21,8 @@ import {captureEnterpriseLandingNavigation, replaceEnterpriseDefaultApplication}
 
 /** 保留企业默认应用期望值，区分原批回执核验与已提交后的只读回查。 */
 type DefaultApplicationRecovery =
-  | Readonly<{kind: 'receipt'; batchId: string; desired: string}>
-  | Readonly<{kind: 'readback'; desired: string}>
+  | Readonly<{kind: 'receipt'; batchId: string; desired: DefaultApplicationExpectation}>
+  | Readonly<{kind: 'readback'; desired: DefaultApplicationExpectation}>
 
 /** 本企业默认应用配置；持有目录作用域 DataSet，使用后须 destroy。 */
 export class EnterpriseDefaultApplication {
@@ -158,9 +158,13 @@ export class EnterpriseDefaultApplication {
       assertConfig()
       if (this.applicationId !== expected) throw Error('默认项目已变化，请按当前配置重新办理')
       this.assertWritableConfig()
-      const desired = applicationId ?? ''
-      if (currentApplicationId === desired) return
+      const id = applicationId ?? ''
+      if (currentApplicationId === id) return
       this.view.updateEditingMember(this.recordId, {...ENTERPRISE_DEFAULT_APPLICATION, value: applicationId ?? undefined})
+      const {field} = ENTERPRISE_DEFAULT_APPLICATION
+      const submitted = this.view.getEditingPatch(this.recordId)?.[field]
+      if (typeof submitted !== 'string') throw Error('未取得默认应用的企业配置修改')
+      const desired = {id, matches: configValueMatch(field, submitted)}
       try {
         await saveEnterpriseConfiguration(this.view, this.assertCurrent,
           () => this.dataSet.saveRecord(this.view, this.recordId, {discardNotApplied: true}))
@@ -218,19 +222,25 @@ export class EnterpriseDefaultApplication {
     } finally {this.saving = false}
   }
 
-  private async readBackOriginalApplication(desired: string): Promise<void> {
-    let savedApplicationId: string
-    try {savedApplicationId = await this.refreshApplicationId()} catch (cause) {
+  private async readBackOriginalApplication(desired: DefaultApplicationExpectation): Promise<void> {
+    let matches: boolean
+    try {
+      const applicationId = await this.refreshApplicationId()
+      matches = applicationId === desired.id && desired.matches(this.row[ENTERPRISE_DEFAULT_APPLICATION.field])
+    } catch (cause) {
       throw new Error('默认应用已提交，但回读失败，请刷新核对', {cause})
     }
     this.recovery = null
-    if (savedApplicationId !== desired) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
+    if (!matches) throw Error('默认应用已提交，但回读结果与提交不一致，请按当前配置核对')
   }
 
   destroy(): void {
     this.dataSet.destroy()
   }
 }
+
+/** 默认应用成员随整个企业配置字段提交，原次回读也须核对随写的其它配置。 */
+type DefaultApplicationExpectation = Readonly<{id: string; matches: ReturnType<typeof configValueMatch>}>
 
 type EnterpriseLanding = Readonly<{applicationId: string; config: EnterpriseDefaultApplication} | {level: 'info' | 'warning'; message: string}>
 

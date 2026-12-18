@@ -38,7 +38,7 @@
 | WBS 交付项 | 需求依据 | 源码判断 | 源码定位 | 已见行为 | 待交付与验收 | 原差距 |
 | --- | --- | --- | --- | --- | --- | --- |
 | [03-01-01](#03-01-01) 应用创建与维护 | [FR-02-01](../../docs/architecture/appworks-functional-requirements.md#fr-02-01) 应用维护 <a id="fr-02-01"></a> | 部分 | [application-manager-form-dialog.vue 190](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L190-L200)、[application-create-main.ts 48](../../src/views/features/application/application-manager/model/application-create-main.ts#L48-L55)、[application-owner-relation.ts 28](../../src/views/features/application/application-manager/model/application-owner-relation.ts#L28) | 主记录验证创建计数、提交键和保存键，负责人和门户属后继操作 | 应用创建方核正式新增许可、主键映射、主记录成功而伴随失败、重开只补未办项 | [G-05](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记)、[G-06](../../docs/architecture/appworks-functional-requirements.md#附录-a-现状与已知差距登记) |
-| [03-01-02](#03-01-02) 应用配置 | 策划补充 | 部分 | [project-settings.ts 62](../../src/services/project/project-settings.ts#L62-L67)、[enterprise-config-readback.ts 111](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L111) | 能定位本地界面偏好和企业配置，尚不能证明应用共用配置与企业差异项的正式合成 | 按业务决定补作用范围、优先级及生效版本，验证未设、显式空、零和 false，禁止本地偏好冒充正式应用配置 | — |
+| [03-01-02](#03-01-02) 应用配置 | 策划补充 | 部分 | [project-settings.ts 62](../../src/services/project/project-settings.ts#L62-L67)、[enterprise-config-readback.ts 112](../../src/platform-adapters/resources/system/enterprise-registration/enterprise-config-readback.ts#L112) | 能定位本地界面偏好和企业配置，尚不能证明应用共用配置与企业差异项的正式合成 | 按业务决定补作用范围、优先级及生效版本，验证未设、显式空、零和 false，禁止本地偏好冒充正式应用配置 | — |
 
 ## 验收标准
 

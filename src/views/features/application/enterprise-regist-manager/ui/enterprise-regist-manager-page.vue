@@ -2,6 +2,7 @@
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page
 职责：按入驻正式场景筛选企业，提供应用授权、审核与企业配置入口。
 边界：读写均经同一PageRuntime的DataView与命令视图；审核按钮只依据本行CheckState写权限，不按身份放行。
+AI用途：追踪原企业行、弹窗运行实例和个人操作许可，办理后重新读取列表。
 -->
 <template>
   <RendererSection class="enterprise-regist" title="企业审核" :bordered="false" :grid-columns="1" :grid-gap="16"

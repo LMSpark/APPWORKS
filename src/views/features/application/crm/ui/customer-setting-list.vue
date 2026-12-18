@@ -2,6 +2,7 @@
 @module app:views/features/application/crm/ui/customer-setting-list
 职责：在客户权限或移交原入口展示正式设置及按原键打开的详情。
 边界：两入口使用独立的个人导航、场景与设置类型。
+AI用途：按入口类型核对原设置键、详情与关联读取，不沿用另一入口的查询。
 -->
 <template>
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :grid-gap="16"

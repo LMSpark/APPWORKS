@@ -30,7 +30,7 @@
 
 2026-12-16 第 761 批（01-04-01-01）。[恢复与撤销](../../src/views/features/system/data-recovery/ui/data-recovery-session.ts#L54)要求范围和业务键非空、文本无首尾空白、数值有限，拒绝裁剪后匹配。恢复按钮也先核当前应用、数据库及表。[原行变化](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L731)及[模拟查询直接返回异常键](../../tests/runtime/application/data-recovery/data-recovery-page.test.ts#L757)时禁用对应操作，不确认、不派发。数字零仍能撤销一次。登记确认与原用户重开业务对象分开验，本批未验证实服结果。
 
-2026-12-15 第 559 批（01-04-01-03，本地）。[授权列表刷新期间](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-list-refresh.ts#L10)暂停该视图旧行办理，失败后保留提示，原列表重新取得有效查询结果后按当前行权限恢复。[取消和审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)模拟首次刷新失败、再次读取成功，各只写一次。实服跨会话结果待验。
+2026-12-15 第 559 批（01-04-01-03，本地）。[授权列表刷新期间](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-list-refresh.ts#L12)暂停该视图旧行办理，失败后保留提示，原列表重新取得有效查询结果后按当前行权限恢复。[取消和审核反例](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)模拟首次刷新失败、再次读取成功，各只写一次。实服跨会话结果待验。
 
 2026-12-15 第 558 批（01-04-01-03，本地）。[列表刷新](../../src/views/features/application/enterprise-app-auth-application/model/enterprise-app-auth-application-model.ts#L231)按原申请或审核结论独立报告读取失败，关闭窗口不推断提交结果，刷新不重发操作。[模拟取消与拒绝](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-receipt.test.ts#L81)确认各写一次，现行失败提示仅保留保存确认，关系状态另查。列表刷新不证明双方原键回读，仍需实服取证。
 

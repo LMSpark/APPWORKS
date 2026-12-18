@@ -10,6 +10,7 @@ import {withQueryView} from '@spark-appworks/spark-data'
 /** 原模块关系撤销所指的企业与蓝图节点。 */
 export type EnterpriseModuleRevocationTarget = Readonly<{enterpriseId: string; navId: string}>
 
+/** 固定原企业、模块节点和关系键，撤销前核对父节点，撤销后核查是否仍有生效授权。 */
 type ModuleReadTarget = EnterpriseModuleRevocationTarget & Readonly<{relationId: string | number}> &
   ({phase: 'before'; parentId: string} | {phase: 'after'})
 

@@ -3,6 +3,7 @@
 职责：按企业维护应用授权与已授权应用的模块授权：应用列表为主表，授权状态/时间/说明按 app_id 从授权记录视图查值显示。
 边界：授权、撤销经 enterprise_app_auth 视图新增/修改并只提交本次记录；生效模块可经原 enterprise_module_auth 视图取消。
   模块树随所选应用经数据空间查询级联加载，状态和操作权限取自本次正式关系查询。
+AI用途：区分应用使用关系与模块授权，撤销后按企业、原关系及同一目标核查生效结果。
 -->
 <template>
   <RendererDialog :model-value="true" :title="title" :width="1080" :append-to-body="true" :close-disabled="busy || unconfirmed"

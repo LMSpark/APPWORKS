@@ -109,7 +109,7 @@
 
 第 685 批（03-05-05-03-02，平台未决事项返回原办理）。按[平台分工](../../docs/smart-bid/delivery/pages-scenarios.md#bid-page-03)，移交只带原操作线索。经办人独立重开[页 13](../../src/views/features/application/smart-bid/authoring/page13/rule.json#L4)，须具备项目、试次、请求键和摘要才显示原请求查询。原请求未查到仍为未知，事件失败可重查。[本次入口](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L143)禁止操作 51 沿用回查链接中的原键或原试次提交。[渲染验证](../../tests/app/features/application/smart-bid/domain/operation/agent-module/smart-bid-page-call.test.ts#L162)覆盖缺项目、错项目、原请求为空、事件失败重查、换键或换试次。跨实例防重仍须服务按正式记录核验。
 
-- 页 01 的[入驻管理](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L61)可审核、配置及授权。待平台运营提供服务生效历史、停复用、退出未决签收和交接后独立回查。
+- 页 01 的[入驻管理](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-regist-manager-page.vue#L62)可审核、配置及授权。待平台运营提供服务生效历史、停复用、退出未决签收和交接后独立回查。
 - 页 02 由发布方提供来源版本、分发许可、目标企业范围及撤下凭据，须由接收方在撤下前后复验。应用使用授权不能证明公共资源分发。
 - 页 03 由运维方提供正式故障记录、原操作索引、当前人查询范围和接手记录。按原业务回查页 13、14 或 18，断线后独立重开，核无新增派发并由接手人签收。缺原标识时只登记故障，保留业务未知。
 

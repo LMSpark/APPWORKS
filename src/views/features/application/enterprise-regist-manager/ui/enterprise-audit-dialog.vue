@@ -2,6 +2,7 @@
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-audit-dialog
 职责：只读展示入驻申请的账号与企业信息；待审核企业可审核通过（企业初始化命令）或不通过（审核状态改为未通过）。
 边界：通过经原命令视图提交，分别展示受理、原企业审核状态及开通待核。不通过沿原列表视图保存，独立回读同一企业。
+AI用途：区分初始化命令受理、原企业审核结果和实际开通，核验未知结果时不重发。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="listKey" :title="title" :width="960" :append-to-body="true"

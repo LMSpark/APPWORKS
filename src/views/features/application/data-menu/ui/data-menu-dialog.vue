@@ -2,6 +2,7 @@
 @module app:views/features/application/data-menu/ui/data-menu-dialog
 职责：新增或编辑一条导航宿主：名称、用途、数据空间、资源、显示字段及值字段。
 边界：值写入原Base_DataMenu视图并由公共记录编辑保存；资源与字段候选按所选空间/资源刷新正式视图，切换上游清空下游。
+AI用途：按原空间及唯一注册名确定模型键，同名冲突时保留映射并停止字段查询及首次保存。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="created ? '新增导航宿主' : '编辑导航宿主'" :width="620"
@@ -30,7 +31,8 @@
 </template>
 
 <script setup lang="ts">
-import {ref, watch} from 'vue'
+import {onScopeDispose, ref, watch} from 'vue'
+import {captureMenuResource, saveMenuMapping} from '../model/data-menu-resource'
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import * as Components from '@spark-appworks/spark-component'
 const {PAGE_RUNTIME, RendererDialog, RendererForm, RendererButton, FieldText, FieldTextarea, FieldSelect, useSparkComponent,
@@ -61,28 +63,60 @@ async function reload(key: string, context: Record<string, string>): Promise<voi
   const target = option(key)
   target.queryContext = context
   await target.refresh()
-  if (target.loadingError) hint.value = target.loadingError.message
+  if (target.loadingError) throw target.loadingError
 }
 
-/** 按资源注册名定位所选空间下的模型，同步宿主类型与库名并装载其字段候选。 */
+let checkResource: (() => void) | undefined
+let revision = 0
+onScopeDispose(() => {revision++; checkResource = undefined})
+
+/** 同名资源不能靠列表次序决定。旧查询释放后不得改写新选择。 */
 async function applyResource(): Promise<void> {
+  const request = ++revision
+  checkResource = undefined
+  hint.value = ''
   const name = text(row.value, 'DataName')
-  const resource = name ? option(props.modelKey).rows.find(item => text(item, 'Name') === name) : undefined
-  if (!resource) { option(props.fieldKey).clearAll(); return }
-  write('DataType', text(resource, 'Type') || 'Table')
-  write('DbName', text(resource, 'DbName'))
-  await reload(props.fieldKey, {modelId: text(resource, 'rowid')})
+  option(props.fieldKey).clearAll()
+  if (!name) return
+  try {
+    const models = option(props.modelKey)
+    const space = text(row.value, 'dataSetId')
+    const resource = captureMenuResource(models, space, name)
+    const check = () => {
+      const host = view.getEditingRow(props.recordId)
+      if (request !== revision || option(props.modelKey) !== models || host?.['DataName'] !== name
+        || host['dataSetId'] !== space) throw Error('原导航宿主资源已变化')
+      resource.assertCurrent()
+    }
+    check()
+    write('DataType', text(resource.row, 'Type') || 'Table')
+    write('DbName', text(resource.row, 'DbName'))
+    await reload(props.fieldKey, {modelId: resource.id})
+    check()
+    checkResource = check
+  } catch (cause) {
+    if (request === revision) hint.value = cause instanceof Error ? cause.message : String(cause)
+  }
 }
 // 原页面切换空间清空资源及字段、切换资源清空字段；打开编辑时只装载候选，不清原值。
 watch(() => text(row.value, 'dataSetId'), async (dataSetId, previous) => {
+  if (!row.value) return
   if (previous !== undefined) { write('DataName', ''); write('TextField', ''); write('ValueField', '') }
   write('DataId', dataSetId)
-  if (dataSetId) await reload(props.modelKey, {dataSetId})
+  const request = ++revision
+  checkResource = undefined
+  if (dataSetId) {
+    try {await reload(props.modelKey, {dataSetId})} catch (cause) {
+      if (request === revision) hint.value = cause instanceof Error ? cause.message : String(cause)
+      return
+    }
+    if (request !== revision) return
+  }
   else option(props.modelKey).clearAll()
   await applyResource()
 }, {immediate: true})
 watch(() => text(row.value, 'DataName'), async (name, previous) => {
-  if (previous === undefined) return
+  if (!row.value || previous === undefined) return
   write('TextField', ''); write('ValueField', '')
   await applyResource()
 })
@@ -93,6 +127,13 @@ async function submit(): Promise<void> {
     if (!text(row.value, 'Name')) { hint.value = '请输入宿主名称'; return }
     if (!text(row.value, 'Desc')) { hint.value = '请输入用途描述'; return }
     if (!text(row.value, 'ShowType')) write('ShowType', 'ChildItem')
+    if (row.value?.['DataName']) {
+      try {
+        if (!checkResource) throw Error('无法确认原空间的唯一资源，请重新选择')
+        await saveMenuMapping(view, checkResource, save)
+      } catch (cause) {hint.value = cause instanceof Error ? cause.message : String(cause)}
+      return
+    }
   }
   await save()
 }

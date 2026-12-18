@@ -2,6 +2,7 @@
 @module app:views/features/application/crm/ui/attendance-appointments
 职责：按原签到中的可读人员引用查看当前获准任职。
 边界：同一人可有多条记录，历史签到姓名仍由原签到提供。
+AI用途：沿原签到人员键读取任职，保留多岗结果，不把首行当成签到时的任职。
 -->
 <template>
   <RendererSection v-if="canRead" title="当前可见任职" :bordered="false" :grid-columns="1"

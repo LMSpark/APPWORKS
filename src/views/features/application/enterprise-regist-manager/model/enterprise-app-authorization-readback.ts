@@ -21,6 +21,7 @@ export type EnterpriseAppAuthorizationTarget = Readonly<{
 /** 撤销前额外验证当次字段写权限，回执确认后的读取只核对原目标。 */
 type OriginalAuthorizationRelation = EnterpriseAppAuthorizationTarget & Readonly<{relationId: string | number; beforeRevoke?: boolean}>
 
+/** 指定直授前的企业和应用，新增时须无关系，恢复时须核对唯一的原关系键。 */
 type GrantCheck = Readonly<{enterpriseId: string; appId: string; beforeGrant: true; relationId?: string | number}>
 
 /** 直授前查目标的所有关系，新增须为空，恢复须唯一。其他核验查原键及同目标生效关系。 */

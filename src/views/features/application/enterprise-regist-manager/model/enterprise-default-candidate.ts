@@ -2,10 +2,12 @@
  * @module app:views/features/application/enterprise-regist-manager/model/enterprise-default-candidate
  * 职责：确认办理范围内的一个自有项目仍可作为默认应用候选。
  * 边界：资格沿正式入驻模型的原查询范围核验。状态仅作服务筛选，不读取字段值或推导个人权限。
+ * AI用途：首派前同时复核原候选与独立资格查询，按企业和应用原键核对，不能按名称替换。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access/lowcode-application-catalog'
 
+/** 绑定本次默认应用选择的企业和应用原键，用于候选列表及提交前资格复查。 */
 type Candidate = Readonly<{enterpriseId: string; applicationId: string}>
 
 /** 两个候选视图都按企业过滤，返回结果必须能逐行证明企业归属。 */

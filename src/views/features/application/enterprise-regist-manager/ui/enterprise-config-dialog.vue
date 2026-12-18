@@ -2,6 +2,7 @@
 @module app:views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog
 职责：维护企业登录策略与 ent_config 中的注册审核、密码规则、默认密码、验证码位数、默认应用及 Login Token。
 边界：标准字段的 valuePath 编辑原企业配置成员，保留已读取的未编辑成员。公共记录编辑提交，保存前后独立核验本次修改字段。
+AI用途：按原企业回读实际提交的配置字段，默认应用变化时单独核验候选资格。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="title" :width="680" :append-to-body="true"

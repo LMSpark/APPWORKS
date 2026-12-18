@@ -2,6 +2,7 @@
 @module app:views/features/application/crm/ui/customer-setting-references
 职责：按当前 CRM 设置的原引用查看获准客户、人员任职和任职机构。
 边界：只消费同一 CRM 运行实例的命名视图，按原查询证明接纳结果，不推断主岗或设置所属机构。
+AI用途：按客户和人员原键排查缺失引用，任职机构沿所选任职单独读取。
 -->
 <template>
   <RendererSection v-if="states.customer" title="关联客户" :bordered="false" :grid-columns="1"

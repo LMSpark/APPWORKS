@@ -2,6 +2,7 @@
 @module app:views/features/application/crm/ui/attendance-page
 职责：在 CRM 原外勤签到入口消费正式签到的列表与按键详情。
 边界：历史快照直接展示，当前任职通过同场景获准读取独立呈现。
+AI用途：核对签到列表与详情的原行键，把签到快照与当前任职分开展示。
 -->
 <template>
   <RendererSection title="外勤签到" :bordered="false" :grid-columns="1" :grid-gap="16"

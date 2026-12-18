@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/calculation-table-generator
  * 职责：按固定模板类解析计算表的显式生成器键。
  * 边界：调用方负责提供节点所属逻辑册的原模板类；生成器版本与可用性由注册表核验。
+ * AI用途：按节点模板类查找计算表生成器键，另核注册版本。
  */
 import {readContentNodeLinks} from '../content-node-links'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './snapshot-reference-values'

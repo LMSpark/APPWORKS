@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/baseline-requirement-members
  * 职责：核固定基线要求选版与章节挂接的待处置差异。
  * 边界：不查询、不改旧挂接，不推断撤回或授予采用/交付许可。
+ * AI用途：对照固定基线与章节挂接，标明缺失要求或版本差异。
  */
 import type {ContentStructureNode} from '../../content-tree-structure'
 import {assertRevisionRequirementPins,type RevisionRequirementPin} from './revision-requirement-pins'

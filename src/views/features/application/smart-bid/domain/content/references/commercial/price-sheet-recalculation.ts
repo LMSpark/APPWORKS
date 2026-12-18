@@ -1,10 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/price-sheet-recalculation
  * 职责：动作28按已核计价规则复算数量乘单价及分项差异。
+ * 边界：只复核已给出的计价明细和舍入规则，不生成批准结论。
+ * AI用途：按原始数量与单价复算分项金额，列出与批准明细的差异。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 计价规则指定的四舍五入或截断方式。 */
 type Rounding='HALF_UP'|'TRUNCATE'
+/** 原计价行的数量、单价、申报金额、单位与来源定位。 */
 type PriceLine=Readonly<{lineRef:string;quantity:string;unitPrice:string;reportedAmount:string;unit:string;sourceRef:string}>
 
 function decimal(value:string){

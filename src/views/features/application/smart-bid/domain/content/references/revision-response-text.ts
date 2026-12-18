@@ -8,7 +8,9 @@ import {inspectContentPlaceholders,validateContentPlaceholders} from '../../cont
 import {validateContentReference} from '../../content-reference'
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './snapshot-reference-values'
 
+/** 按分工和原响应身份定位独立答复。 */
 export type IndependentResponseFactTarget=Readonly<{assignmentId:string;responseId:string}>
+/** 在指定答复中按事实键和出现次序定位一次使用。 */
 export type IndependentResponseFactOccurrence=IndependentResponseFactTarget&Readonly<{factId:string;occurrence:number}>
 
 /** 从已核原快照的独立答复，读取实际事实占位及原分工身份。 */

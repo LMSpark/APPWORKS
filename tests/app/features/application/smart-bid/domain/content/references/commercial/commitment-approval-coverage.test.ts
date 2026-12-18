@@ -76,7 +76,14 @@ it('rejects a late page 10 review after the original commitment binding changes'
  const host=createBidResponseScriptHost({generation:1,isLoaded:true,destroyed:false,resolveView:()=>{throw Error('NO_VIEW')}},
   {...scope,scenarioId:'S',asOf:1,rateOnly:false},sources)
  const invoke=()=>host.invoke('bid.response.reviewCommitment',input,new AbortController().signal)
- await expect(invoke()).resolves.toMatchObject({ready:true,facts:[{key:'fee',value:'0'}]})
+ const proof=await invoke()
+ expect(proof).toMatchObject({ready:true,facts:[{key:'fee',value:'0'}]})
+ selected.coverage.approvals=[]
+ expect.soft(proof.assertCurrent).toThrow()
+ selected.coverage.approvals=[approvedPrice]
+ selected.coverage.fields=[]
+ expect.soft(proof.assertCurrent).toThrow()
+ selected.coverage.fields=[price]
  const pending=invoke()
  sources.commitmentBasis={...sources.commitmentBasis}
  await expect(pending).rejects.toThrow('BID_RESPONSE_COMMITMENT_STALE')

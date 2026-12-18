@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/domain/content/references/template-content-rules
  * 职责：按节点实际选中的固定模板类解析角色和可交付性。
  * 边界：无显式可交付值时消费原规则提供的默认值；不继承版式字段所用的 basedOn。
+ * AI用途：沿选用的模板类解析章节职责和是否可交付。
  */
 import {snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './snapshot-reference-values'
 

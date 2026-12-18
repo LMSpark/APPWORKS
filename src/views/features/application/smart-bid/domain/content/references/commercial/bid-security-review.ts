@@ -1,18 +1,26 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/bid-security-review
  * 职责：动作26按本标担保条款及截至所问时点的凭据核办理进度。
+ * 边界：只核原条款和已知凭据，申请不能替代实际到账或关联。
+ * AI用途：按责任方、要求版本和所问时点核对免除条件或担保进度。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 复核担保条款和办理凭据的原次有效性检查。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 以标段范围、要求版本和责任方限定担保核验对象。 */
 type Scope=Readonly<{scopeRef:string;requirementVersion:string;liablePartyRef:string}>
+/** 分别记录开立、收到、关联或移交所需的办理节点。 */
 type Milestone='ISSUED'|'RECEIVED'|'LINKED'|'HANDED_OVER'
+/** 以最小货币单位的整数字符串和币种共同表示金额。 */
 type Money=Readonly<{minorUnits:string;currency:string}>
+/** 原担保条款给出的免除、条件免除或实际办理要求。 */
 type Requirement=Scope&Proof&Readonly<{clauseRef:string}>&(
  Readonly<{kind:'EXEMPT'}>|
  Readonly<{kind:'CONDITIONAL_EXEMPT';conditionRefs:readonly string[]}>|
  Readonly<{kind:'REQUIRED';methodRef:string;milestones:readonly Milestone[];deadline:number;amount?:Money}>
 )
+/** 按实际生效及获知时刻核验的免除证明或办理凭据。 */
 type Receipt=Scope&Proof&Readonly<{receiptRef:string;effectiveAt:number;knownAt:number}>&(
  Readonly<{kind:'EXEMPTION_PROOF';conditionRef:string}>|
  Readonly<{kind:Milestone|'REQUESTED';methodRef:string;amount?:Money}>

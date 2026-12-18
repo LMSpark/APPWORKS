@@ -1,12 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage
  * 职责：动作30逐字段核同范围、同用途的批准依据。
+ * 边界：已核字段可准备待追加事实，正式版本由登记方分配。
+ * AI用途：逐字段检查原批准值、单位和用途，保留待核字段。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import type {reviewApprovedPrice} from './approved-price-review'
 import type {reviewPersonAppointment} from './person-appointment-review'
 
+/** 待核承诺的字段键、类别、原值与计量单位。 */
 type Field=Readonly<{key:string;kind:'PRICE'|'PERSON'|'OTHER';value:string;unit:string|null}>
+/** 限定字段、范围和用途的批准依据及其准用状态。 */
 type Approval=Field&Readonly<{
  scopeRef:string;purposeRef:string;decisionRefs:readonly string[]
  usable:boolean;sourceVersion?:string;assertCurrent:()=>void

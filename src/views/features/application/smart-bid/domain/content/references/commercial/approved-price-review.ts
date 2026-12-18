@@ -1,14 +1,22 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/approved-price-review
  * 职责：动作29分别返回原商务批准、本次用途结论及其版本依据。
+ * 边界：金额批准与当前用途分别核对，明细不符不得直接用于承诺。
+ * AI用途：按原批准版本对照明细、阻断问题和用途决定，分开报告结论。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 报价复核前后用于确认原证据仍有效的检查。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 按商务范围、批准引用及版本共同定位报价。 */
 type Target=Readonly<{scopeRef:string;approvalRef:string;version:string}>
+/** 原批准人确认的价格、单位、明细引用及费率口径。 */
 type Price=Target&Proof&Readonly<{approverRef:string;value:string;unit:string;detailRef:string|null;rateOnly:boolean}>
+/** 原报价版本所附明细与批准值的一致性证据。 */
 type Detail=Target&Proof&Readonly<{detailRef:string;matchesApproval:boolean}>
+/** 针对该批准版本和本次用途的准用或限制决定。 */
 type Use=Target&Proof&Readonly<{purposeRef:string;decisionRef:string;state:'USABLE'|'RESTRICTED'}>
+/** 限定问题所指目标、证据及是否阻断本次使用。 */
 type Finding=Target&Proof&Readonly<{findingRef:string;evidenceRef:string;targetRef:string;blocksUse:boolean}>
 const targetFields=['scopeRef','approvalRef','version'] as const
 

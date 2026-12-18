@@ -1,14 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/fixed-fact-use
  * 职责：动作31保留原事实版本，独立核该版在目标用途和时点的准用证据。
+ * 边界：原事实版本与当前用途许可分别取证，不自动改用新版。
+ * AI用途：按固定版本和用途时点检查当前证据，区分历史依据与本次许可。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import {isRecord} from '@spark-appworks/spark-utils'
 
+/** 按项目、基线、原事实版本及用途时点限定本次核验。 */
 type Target=Readonly<{projectId:string;baselineId:string;factId:string;version:number;scopeRef:unknown;purposeRef:string;useAt:number}>
+/** 确认事实原件或用途决定仍然有效的检查。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 基线选定的原事实版本及其决定引用。 */
 type FixedFact=Pick<Target,'projectId'|'baselineId'|'factId'|'version'|'scopeRef'>&Proof&Readonly<{decisionRefs:readonly unknown[]}>
+/** 同一目标在本次用途和时点的准用核验结果。 */
 type UseCheck=Target&Proof&Readonly<{
  useCheckRef:string;state:'USABLE'|'RESTRICTED'|'PENDING';decisionRefs:readonly unknown[]
 }>

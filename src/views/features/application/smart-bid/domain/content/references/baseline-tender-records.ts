@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/domain/content/references/baseline-tender-records
+/**
+ * @module app:views/features/application/smart-bid/domain/content/references/baseline-tender-records
  * 职责：校验基线固定的核定记录引用。
+ * 边界：仅校验核定记录的定位和摘要，不授予使用权。
+ * AI用途：按来源批次、种类和序号定位核定记录，再比对版本及摘要。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity,visitSnapshotReferences} from './snapshot-reference-values'
 
@@ -13,6 +16,7 @@ export function readTenderRecordReference(item:unknown){
    ||typeof recordHash!=='string'||!/^[0-9a-f]{64}$/u.test(recordHash))throw Error(error)
  return Object.freeze({runId,type,ordinal,recordVersion,recordHash})
 }
+/** 基线固定的来源批次、记录类型、序号、版本及内容摘要。 */
 type TenderRecord=ReturnType<typeof readTenderRecordReference>
 const referenceKey=({runId,type,ordinal}:TenderRecord)=>JSON.stringify([runId,type,ordinal])
 

@@ -8,6 +8,7 @@ import type {ContentStructureNode} from '../../content-tree-structure'
 import {assertRevisionRequirementPins} from './revision-requirement-pins'
 import {snapshotReferenceFields,snapshotReferenceIdentity,snapshotReferenceRecord,visitSnapshotReferences} from './snapshot-reference-values'
 
+/** 核对章内响应落点所需的节点身份、父节点与类型。 */
 type AnchorNode=Pick<ContentStructureNode,'nodeId'|'parentId'|'type'>
 function within(anchor:string,chapter:string,nodes:ReadonlyMap<string,AnchorNode>):boolean {
  const seen=new Set<string>()

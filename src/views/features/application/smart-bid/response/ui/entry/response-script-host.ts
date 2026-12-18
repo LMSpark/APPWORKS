@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/response/ui/entry/response-script-host
  * 职责：在同一页10运行实例提供报价、担保及固定事实读取。
+ * 边界：消费发布宿主的正式来源，不能由页面自定项目或授权。
+ * AI用途：在同次响应中复核报价、担保、拟任与承诺来源，换依据后重新读取。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
@@ -15,11 +17,16 @@ import {reviewPersonAppointment} from '@/views/features/application/smart-bid/do
 
 import {checkCommitmentApprovalCoverage,prepareApprovedCommitmentFacts} from '@/views/features/application/smart-bid/domain/content/references/commercial/commitment-approval-coverage'
 
+/** 当前项目和用途下待逐项核对的承诺字段及批准记录。 */
 type Commitment=Parameters<typeof checkCommitmentApprovalCoverage>[0]
+/** 提供事实来源清单、主张身份与有效性检查的宿主依据。 */
 type CommitmentSource=Parameters<typeof prepareApprovedCommitmentFacts>[1]
+/** 按拟任请求和原证据复核人员安排所需的参数组。 */
 type Appointment=Parameters<typeof reviewPersonAppointment>
 
+/** 页10共同使用的报价范围、担保场景和业务时点。 */
 type Scope=Parameters<typeof createApprovedPriceScriptHost>[1]&Parameters<typeof createBidSecurityScriptHost>[1]
+/** 由当前宿主提供的商务证据、分工及固定事实读取能力。 */
 type Sources=Readonly<{
  assertCurrent?:()=>void
  readPriceEvidence:Parameters<typeof createApprovedPriceScriptHost>[2]
@@ -69,12 +76,16 @@ export function createBidResponseScriptHost<Runtime extends Pick<PageRuntime,'re
     if(selected.commitmentRef!==commitmentRef||coverage.projectId!==basis.projectId||source.projectId!==basis.projectId||
      coverage.scopeRef!==scope.scopeRef||source.scopeRef!==scope.scopeRef||coverage.purposeRef!==scope.purposeRef)
      throw Error('BID_RESPONSE_COMMITMENT_REQUEST')
-    const reviewed=checkCommitmentApprovalCoverage({...coverage,assertCurrent:()=>{
-     coverage.assertCurrent();source.assertCurrent();assertCurrent()
-     if(selected.commitmentRef!==commitmentRef||selected.coverage!==coverage||selected.source!==source||
-      coverage.projectId!==projectId||coverage.scopeRef!==scopeRef||coverage.purposeRef!==purposeRef||
-      source.projectId!==projectId||source.scopeRef!==scopeRef)throw Error('BID_RESPONSE_COMMITMENT_STALE')
-    }})
+    const reviewed=checkCommitmentApprovalCoverage({...coverage,
+     get fields(){return coverage.fields},
+     get approvals(){return coverage.approvals},
+     assertCurrent:()=>{
+      coverage.assertCurrent();source.assertCurrent();assertCurrent()
+      if(selected.commitmentRef!==commitmentRef||selected.coverage!==coverage||selected.source!==source||
+       coverage.projectId!==projectId||coverage.scopeRef!==scopeRef||coverage.purposeRef!==purposeRef||
+       source.projectId!==projectId||source.scopeRef!==scopeRef)throw Error('BID_RESPONSE_COMMITMENT_STALE')
+     },
+    })
     if(!reviewed.ready)return reviewed
     const prepared=prepareApprovedCommitmentFacts(reviewed,source)
     return Object.freeze({...reviewed,facts:prepared.facts,assertCurrent:prepared.assertCurrent})

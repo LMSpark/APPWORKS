@@ -1,13 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/commercial/person-appointment-review
  * 职责：动作25按已核人员材料、企业用人决定和调配证明确认同一拟任关系。
+ * 边界：人员材料、企业决定与调配证明分别核验，不代替原企业任命。
+ * AI用途：按岗位、项目和期间核验拟任人员及企业调配依据。
  */
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 共同定位拟任人员及其用人单位。 */
 type PersonScope=Readonly<{personId:string;employerId:string}>
+/** 将人员限定于申报企业、项目、岗位和本次使用范围。 */
 type AppointmentScope=PersonScope&Readonly<{enterpriseId:string;projectId:string;positionRef:string;scopeRef:string;purposeRef:string}>
+/** 本次拟任关系须覆盖的起止时点。 */
 type Period=Readonly<{start:number;end:number}>
+/** 使用拟任材料和用人决定前复核原依据的检查。 */
 type Proof=Readonly<{assertCurrent:()=>void}>
+/** 核对拟任资格所需的人员、企业决定及调配证明。 */
 type AppointmentEvidence=Readonly<{
  material:PersonScope&Proof&Readonly<{versionRef:string}>
  appointment:AppointmentScope&Period&Proof&Readonly<{decisionRef:string}>

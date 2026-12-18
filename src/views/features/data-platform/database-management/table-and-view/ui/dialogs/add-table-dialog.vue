@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/add-table-dialog
 职责：新增数据表对话框；字段沿原新增命令合同，未登记表名经 DataSet 命令视图提示。
+边界：未登记表名仅作候选，新增操作由原目录宿主确认。
+AI用途：核对新增表的所属数据库、物理表名提示及确认入口。
 -->
 <template>
   <RendererDialog :model-value="true" title="新增数据表" :width="560" :close-disabled="busy" @update:model-value="emit('cancel')">

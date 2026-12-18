@@ -1,7 +1,8 @@
 <!--
 @module app:views/DataBaseManage/DataBaseManage/index
 职责：数据库目录主列表；服务器与数据库均绑定本页正式 DataView，数据库单行新增通过原 DataSet 保存。
-AI用途：数据库列表筛选、分页、明确服务器选择及跳转到正式表视图页面。
+边界：仅以已选择的服务器和当前目录记录定位目标，跨页跳转不携带写权限。
+AI用途：从目录定位服务器筛选、数据库分页和进入表视图的原库引用。
 -->
 <template>
   <RendererSection class="database-directory-page" title="数据库列表" :bordered="false" :grid-columns="1" :grid-gap="16"

@@ -1271,6 +1271,15 @@ describe('table-and-view-page', () => {
   })
 
 
+  it('does not resolve a padded application reference to a different official key', async () => {
+    http.rows[DATABASE_CATALOG_VIEW_MODEL]![0]!['modid'] = ' APP1 '
+    http.rows[DATABASE_CATALOG_APP_SYSTEM_MODEL] = [{rowid: 'APP1', AppDesc: '主应用', AppName: 'MainApp'}]
+    const wrapper = await open(DATABASE_TABLE_VIEW_SCENARIO_ID)
+    const dialog = await openViewDesignOnView(wrapper, 'OrderView')
+    await flushPromises()
+    expect(dialog.get<HTMLInputElement>('input.view-design-app-row__input').element.value).toBe(' APP1 ')
+  })
+
   it('keeps the second-page application draft on cancel and verifies a lost receipt without another write', async () => {
     const load = vi.spyOn(LowcodeDatabaseTableView, 'loadCatalog')
     const apps = Array.from({length: 21}, (_, index) => ({

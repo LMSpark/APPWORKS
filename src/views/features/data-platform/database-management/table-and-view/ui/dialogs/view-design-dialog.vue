@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/view-design-dialog
 职责：视图设计三页签（设计 / 输出模型 / 数据）；绑定同一 catalog DataSet。
+边界：应用选择和数据预览由宿主执行，设计页仅展示当前记录和输出字段。
+AI用途：追踪视图所属应用、输出列与实际数据预览。
 -->
 <template>
   <RendererDialog :model-value="true" :title="title" :width="920" :close-disabled="busy" @update:model-value="emit('close')">

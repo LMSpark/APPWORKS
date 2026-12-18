@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/register-dialog
 职责：注册未登记物理表/视图（写命令 registerTable/registerView）；列表绑定只读命令 DataView。
+边界：候选、命令输入和进度分别绑定，结果未知时交宿主核验原请求。
+AI用途：区分表和视图名单，核对选择、提交进度和未知结果恢复。
 -->
 <template>
   <RendererDialog :model-value="true" title="注册" :width="920" :close-disabled="busy || hasPending" @update:model-value="emit('cancel')">
@@ -41,6 +43,7 @@
 import {computed, ref, watch} from 'vue'
 import {FieldCheckbox, RendererButton, RendererDialog, RendererForm, RendererTable} from '@spark-appworks/spark-component'
 
+/** 区分物理表与视图，决定未登记名单和登记命令。 */
 export type RegisterObjectType = 'table' | 'view'
 
 const props = defineProps<{

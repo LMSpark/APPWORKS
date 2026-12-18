@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/copy-table-dialog
 职责：复制表对话框；输入完全绑定目录命令 DataView，不在组件维护第二份草稿。
+边界：只编辑复制命令输入，目标表是否建立以宿主回执及回读为准。
+AI用途：追踪原表与目标表的复制参数及提交入口。
 -->
 <template>
   <RendererDialog :model-value="true" title="复制表" :width="520" :close-disabled="busy" @update:model-value="emit('cancel')">

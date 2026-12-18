@@ -717,6 +717,34 @@ describe('table-and-view-page', () => {
     expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
   })
 
+  it.each(['reset', 'rename', 'partial'])('keeps the relation draft when endpoint evidence changes during field lookup (%s)', async mode => {
+    const {designDialog, dataSet, relationView} = await openRelationWorkspace()
+    await designDialog.findAll('button').find(button => button.text() === '新增')!.trigger('click')
+    await flushPromises()
+    const editor = new DOMWrapper(document.body).findAll('.el-dialog').at(-1)!
+    await fillNewRelationDialog(editor, 'Endpoint evidence')
+    const save = editor.findAll('button').find(button => button.text() === '保存')!
+    await vi.waitFor(() => expect(save.element.hasAttribute('disabled')).toBe(false))
+    const rowId = String(relationView.getSelectedValues()[0])
+    const endpoints = dataSet.getView(DATABASE_CATALOG_TABLE_MODEL, 'relationEndpoints')!
+    const fields = dataSet.getView(DATABASE_CATALOG_FIELD_MODEL, 'relationEndpointFields')!
+    const read = fields.setFilter.bind(fields)
+    const intercepted = vi.spyOn(fields, 'setFilter').mockImplementationOnce(async filter => {
+      const result = await read(filter)
+      if (mode === 'reset') endpoints.resetState()
+      if (mode === 'rename') endpoints.rows[0]!['tblname'] = 'Changed'
+      if (mode === 'partial') vi.spyOn(fields, 'isCompleteResult').mockReturnValue(false)
+      return result
+    })
+    await save.trigger('click')
+    await flushPromises()
+    await flushPromises()
+    expect(intercepted).toHaveBeenCalledOnce()
+    expect(http.requests.filter(request => request.url === '/api/DataOperation/BatchTableOperateRequestByCRUD')).toHaveLength(0)
+    expect(relationView.dirtyTracking.isPendingCreate(rowId)).toBe(true)
+    expect(editor.text()).toContain('关系端点')
+  })
+
   it('rejects a structural save when the formal endpoint directory is already Loading', async () => {
     const {wrapper, designDialog, dataSet, relationView} = await openRelationWorkspace()
     await designDialog.findAll('button').find(button => button.text() === '新增')!.trigger('click')

@@ -52,7 +52,7 @@ export function useTableAndViewRelation(options: TableAndViewRelationOptions) {
   const {refreshTableRelations} = options.refresh
   // await 之后重新读取表设计开关，不沿用 await 之前的收窄结果。
   const designOpen = (): boolean => tableDesignOpen.value
-  const {sameTableContext, relationSessionMatches, assertRelationValidationSnapshot, validateRelationBeforeSave} = options.validation
+  const {sameTableContext, relationSessionMatches, validateRelationBeforeSave} = options.validation
   const {
     relationExpressionEditing, relationExpressionGeneration, relationExpressionColumns, relationExpressionContext,
     relationExpressionError, relationExpressionWarning,
@@ -163,16 +163,16 @@ export function useTableAndViewRelation(options: TableAndViewRelationOptions) {
       if (!ds || !view || !session || !context) throw new Error('关系编辑会话已失效')
       if (!relationSessionMatches({session, dataSet: ds, view, context})) throw new Error('关系保存目标或查询身份已变化')
       const selection = generations.selection
-      let validationSnapshot: string | undefined
+      let assertValidation: (() => void) | undefined
       if (view.hasUnconfirmedSave) databaseCatalogRelationAssertIdentity(view, session, context)
       else {
         databaseCatalogRelationAssertSession(view, session, context)
-        validationSnapshot = await validateRelationBeforeSave({dataSet: ds, view, session, context, selection})
+        assertValidation = await validateRelationBeforeSave({dataSet: ds, view, session, context, selection})
       }
       if (!relationSessionMatches({session, dataSet: ds, view, context}) || generations.selection !== selection) {
         throw new Error('关系预检完成时编辑目标已变化')
       }
-      if (validationSnapshot !== undefined) assertRelationValidationSnapshot({view, session, context, selection, expected: validationSnapshot})
+      assertValidation?.()
       const result = await ds.saveChanges({views: [{tableName: DATABASE_CATALOG_RELATION_MODEL,
         viewId: DATABASE_CATALOG_RELATION_TABLE_VIEW, ids: [session.rowid]}]})
       if (!result.success) throw new Error(result.message ?? '保存表关系失败')

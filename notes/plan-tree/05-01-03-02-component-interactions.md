@@ -94,7 +94,7 @@
 
 2026-12-14 第 240 批（05-01-03-02，本地验证）。[默认数据库选择](../../src/views/features/application/application-manager/ui/application-manager-form-dialog.vue#L118)捕获打开时的应用记录，[办理目标](../../src/views/features/application/application-manager/model/application-manager-model.ts#L364)区分新增草稿和主记录已确认后的依附补办。原应用或关联变化后停止候选请求，异步暂存返回时复核，失败只撤本次匹配的待新增关联。[六项用例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L110)覆盖撤销后搜索、翻页、确认，同键替换，暂存期间撤销及原草稿正常重选。
 
-2026-12-14 第 239 批（05-01-03-02，本地验证）。[视图设计](../../src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts#L93)将原查询、设计行、选择代次及 modid 读写与草稿检查用于候选派发，暂存时复核原键。[原路由测试](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1331)确认修改草稿已有关闭保护。单独模拟字段转为只读时，刷新、选择原先各多发一次请求，现均零请求且未暂存。
+2026-12-14 第 239 批（05-01-03-02，本地验证）。[视图设计](../../src/views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker.ts#L95)将原查询、设计行、选择代次及 modid 读写与草稿检查用于候选派发，暂存时复核原键。[原路由测试](../../tests/runtime/page/database/catalog/table-and-view-page.catalog-and-dialogs.test.ts#L1340)确认修改草稿已有关闭保护。单独模拟字段转为只读时，刷新、选择原先各多发一次请求，现均零请求且未暂存。
 
 2026-12-14 第 238 批（05-01-03-02，本地验证）。[应用关联数据库](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L184)将打开时的应用、关联视图、原查询和各行检查传给弹窗。原关联列表刷新后即使应用未切换，也不能沿用旧排除清单。[三项反例](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L291)通过原路由的搜索、翻页、选择按钮触发，夹具只收到首次候选请求，零保存。
 

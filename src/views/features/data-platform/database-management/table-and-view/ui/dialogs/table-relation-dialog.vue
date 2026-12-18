@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/table-relation-dialog
 职责：表关系窄编辑工作区；所有字段均绑定原 Base_TblRln DataView。
+边界：对端选择、角色及表达式交原关系会话处理，保存前仍须核对正式端点。
+AI用途：核对主从角色、对端字段来源和表达式校验状态。
 -->
 <template>
   <RendererDialog :model-value="true" :title="session.mode === 'edit' ? '编辑表关系' : '新增表关系'" :width="680"

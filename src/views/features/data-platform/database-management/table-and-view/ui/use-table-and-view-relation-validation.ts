@@ -28,6 +28,7 @@ export type TableAndViewRelationValidationOptions = Readonly<{
   projection: TableAndViewProjection
 }>
 
+/** 核对关系编辑会话与原数据空间、视图及当前表的身份。 */
 type RelationSessionMatchOptions = Readonly<{
   session: DatabaseCatalogRelationSession
   dataSet: DataSet
@@ -35,6 +36,7 @@ type RelationSessionMatchOptions = Readonly<{
   context: DatabaseCatalogTableContext
 }>
 
+/** 生成待保存快照所需的原行视图、会话、当前表和选择代次。 */
 type RelationSnapshotOptions = Readonly<{
   view: DataView
   session: DatabaseCatalogRelationSession
@@ -42,8 +44,10 @@ type RelationSnapshotOptions = Readonly<{
   selection: number
 }>
 
+/** 异步预检后用于比对原关系草稿的快照与读取范围。 */
 type RelationSnapshotAssertOptions = RelationSnapshotOptions & Readonly<{expected: string}>
 
+/** 正式端点和字段预检所用的数据空间、关系行和选择范围。 */
 type RelationValidateOptions = Readonly<{
   dataSet: DataSet
   view: DataView
@@ -52,6 +56,7 @@ type RelationValidateOptions = Readonly<{
   selection: number
 }>
 
+/** 核对关系表达式所需的主从表名、物理字段及已映射类型的从表字段。 */
 type RelationExpressionReferenceOptions = Readonly<{
   expression: string
   childTable: string
@@ -137,13 +142,14 @@ export function useTableAndViewRelationValidation(options: TableAndViewRelationV
     }
     return row
   }
-  async function validateRelationBeforeSave(validateOptions: RelationValidateOptions): Promise<string> {
+  async function validateRelationBeforeSave(validateOptions: RelationValidateOptions): Promise<() => void> {
     const {dataSet: ds, view, session, context, selection} = validateOptions
     const row = databaseCatalogRelationAssertSession(view, session, context)
     const patch = view.getEditingPatch(session.rowid) ?? {}
     const requiresValidation = session.mode === 'add' || relationValidationFields.some(field => Object.hasOwn(patch, field))
     const snapshot = relationValidationSnapshot({view, session, context, selection})
-    if (!requiresValidation) return snapshot
+    const assertDraft = () => assertRelationValidationSnapshot({view, session, context, selection, expected: snapshot})
+    if (!requiresValidation) return assertDraft
 
     const parentId = relationText(row['pktbid']), childId = relationText(row['fktbid'])
     const parentDbId = relationText(row['pkdbid']), childDbId = relationText(row['fkdbid'])
@@ -166,7 +172,7 @@ export function useTableAndViewRelationValidation(options: TableAndViewRelationV
       const id = endpoints.getPkKey(endpoint)
       return id === parentId || id === childId
     })
-    if (endpoints.total !== 2 || endpointRows.length !== 2
+    if (!endpoints.isCompleteResult(2) || endpointRows.length !== 2
       || endpointRows.some(endpoint => ['rowid', 'dbid', 'tblname'].some(field => endpoints.fieldAccess(endpoint, field).read !== 'visible'))) {
       throw new Error('关系端点目录缺失、重复或不可读')
     }
@@ -183,18 +189,19 @@ export function useTableAndViewRelationValidation(options: TableAndViewRelationV
       throw new Error('当前表与关系端点目录不一致')
     }
 
+    const endpointChecks = endpointRows.map(endpoint => endpoints.captureReadRow(endpoint, ['rowid', 'dbid', 'tblname']))
     const fields = ds.getView(DATABASE_CATALOG_FIELD_MODEL, DATABASE_CATALOG_RELATION_FIELD_VIEW)
     if (!fields) throw new Error('缺少关系端点物理字段查询')
     if (fields.requestState === RequestState.Loading) throw new Error('关系端点字段正在读取，暂不能保存')
     const fieldFilter = DataViewFilter.condition({field: 'tblid', operator: 'in', value: [parentId, childId]})
     await fields.setFilter(fieldFilter.toJSON())
-    if (fields.loadingError || fields.requestState !== RequestState.Loaded || fields.rows.length !== fields.total) {
+    if (fields.loadingError || fields.requestState !== RequestState.Loaded || !fields.isCompleteResult()) {
       throw new Error('关系端点字段目录未完整读取')
     }
     if (!relationSessionMatches({session, dataSet: ds, view, context}) || generations.selection !== selection) {
       throw new Error('关系端点字段返回时编辑目标已变化')
     }
-    const currentRow = assertRelationValidationSnapshot({view, session, context, selection, expected: snapshot})
+    const currentRow = assertDraft()
     if (fields.rows.some(field => ['tblid', 'enname', 'DataType'].some(name => fields.fieldAccess(field, name).read !== 'visible'))) {
       throw new Error('关系端点字段目录不可读')
     }
@@ -213,7 +220,16 @@ export function useTableAndViewRelationValidation(options: TableAndViewRelationV
         childNames: childFieldNames, mappedChildNames: childMappedFieldNames, parentNames: parentFieldNames})
       if (expressionError) throw new Error(expressionError)
     }
-    return snapshot
+    const fieldChecks = fields.rows.map(field => fields.captureReadRow(field, ['tblid', 'enname', 'DataType']))
+    return () => {
+      assertDraft()
+      try {
+        for (const check of endpointChecks) check()
+        for (const check of fieldChecks) check()
+      } catch (cause) {
+        throw new Error('关系端点或物理字段查询已变化，请重新核对后保存', {cause})
+      }
+    }
   }
   return {
     sameTableContext, relationText, relationExpressionColumnType, expressionReferenceError, relationSessionMatches,

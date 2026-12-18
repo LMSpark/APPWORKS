@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/database-management/ui/service-management-page
 职责：装配正式服务器目录场景及原调用的 PageTool，向工具提供原 DataView 身份和命令。
 边界：列元数据、注册、连接测试、编辑与删除由原资源和 DataView 承接。
+AI用途：沿服务器目录定位登记、连接测试及原行编辑的入口。
 -->
 <template>
   <SparkPageRenderer v-if="runtime && host" :page-runtime="runtime" :route-snapshot="routeSnapshot" :host="host" :auto-load="false" />

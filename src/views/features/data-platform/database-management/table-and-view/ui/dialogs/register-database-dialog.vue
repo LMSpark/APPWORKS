@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/register-database-dialog
 职责：登记物理库对话框（_base_dbInfo 模型保存）；未登记库名经只读命令视图提示。
+边界：绑定当前服务器的数据库登记行，候选库名不代表登记结果。
+AI用途：核对当前服务器、物理库候选和本次登记字段。
 -->
 <template>
   <RendererDialog :model-value="true" :title="editing.mode === 'add' ? '新增数据库' : '编辑数据库'" :width="560" :close-disabled="busy" @update:model-value="emit('cancel')">

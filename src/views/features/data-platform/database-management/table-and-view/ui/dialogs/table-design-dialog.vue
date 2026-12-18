@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/table-design-dialog
 职责：表设计对话框；表头/字段/关系及数据流均绑定同一 catalog DataSet 和标准组件。
+边界：沿当前表的原视图编辑，数据预览与结构保存分别触发。
+AI用途：定位表头、字段和关系的编辑范围，以及数据流和预览入口。
 -->
 <template>
   <RendererDialog :model-value="true" :title="title" :width="1600" :close-disabled="busy" @update:model-value="emit('close')">

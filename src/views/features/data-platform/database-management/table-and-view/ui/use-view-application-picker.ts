@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/data-platform/database-management/table-and-view/ui/use-view-application-picker
- * 视图设计用独立分页视图选应用，用按键查询呈现名称。确认只暂存打开选择器时的设计行。
+ * 职责：视图设计用独立分页视图选择应用，按原键查询应用名称。
+ * 边界：只向打开选择器时的设计行暂存应用键，名称读取不改变应用目录的选择。
+ * AI用途：按原应用键查名称，确认候选和编辑目标在选择期间均未失效。
  */
 import {computed, ref, shallowRef, watch} from 'vue'
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
@@ -30,7 +32,7 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
     revision.value
     const row = designRow.value
     if (!row || viewView.value?.fieldAccess(row, 'modid').read !== 'visible') return ''
-    return typeof row['modid'] === 'string' ? row['modid'].trim() : ''
+    return typeof row['modid'] === 'string' ? row['modid'] : ''
   })
   const labelLoaded = ref(false)
   let labelGeneration = 0
@@ -39,7 +41,7 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
     onCleanup(() => { labelGeneration++ })
     labelLoaded.value = false
     const pk = view?.effectivePkFields[0]
-    if (!opened || !id || view?.effectivePkFields.length !== 1 || !pk) return
+    if (!opened || id === '' || id.trim() !== id || view?.effectivePkFields.length !== 1 || !pk) return
     try {
       const result = await view.loadFromServer({page: 1, pageSize: 2, filter: {field: pk, operator: 'eq', value: id}})
       if (request === labelGeneration) labelLoaded.value = result.success
@@ -105,7 +107,7 @@ export function useViewApplicationPicker(state: TableAndViewState, action: Table
       proof.assertCurrent()
       const id = captured.readId()
       const appId = candidate.value?.getPkKey(row)
-      if (typeof appId !== 'string' || !appId) throw new Error('所选应用缺少正式主键')
+      if (typeof appId !== 'string' || appId === '' || appId.trim() !== appId) throw new Error('所选应用缺少正式主键')
       if (designRow.value?.['modid'] !== appId && await view.editRowById(id, {modid: appId}) !== true) throw new Error('应用字段未暂存')
       if (target.value === captured) closePicker()
     })

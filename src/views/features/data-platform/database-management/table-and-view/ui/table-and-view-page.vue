@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/database-management/table-and-view/ui/table-and-view-page
 职责：库/表/视图/字段目录；登记与字段维护经 DataSet.saveChanges；标准字段子组件消费正式列元数据并绑定所属 DataView。
+边界：目录、设计和命令使用各自的命名视图，切换目标前核对待处理编辑。
+AI用途：检查数据库定位、表视图联动、登记和关系预检的调用顺序。
 -->
 <template>
   <section class="table-and-view-page">

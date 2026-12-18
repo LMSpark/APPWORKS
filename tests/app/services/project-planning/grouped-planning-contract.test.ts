@@ -163,6 +163,12 @@ describe('projectPlanning formal node input', () => {
     const facade = shard.$defs?.['ProjectPlanningBlueprintFacade']
 
     expect(facade?.properties).toHaveProperty('replaceBlueprintChildren')
+    const model: unknown = JSON.parse(readFileSync('generated/dts-class-model/files/packages/spark-project-model/src/project/project-blueprint.ts.json', 'utf8'))
+    expect(model).toMatchObject({$defs: {ProjectBlueprint: {$defs: {
+      'method.replaceBlueprintChildren.params': {required: ['input']},
+      'method.readBlueprintNodePlanningInput.params': {required: ['nodeId']},
+    }}}})
+    expect(model).not.toHaveProperty(['$defs', 'ProjectBlueprint', '$defs', 'method.completeProjectPlanning.params', 'required'])
   })
 
   it.each(['planned', 'unrelated'])('checks the added leaf against its source key %s', async sourceKey => {

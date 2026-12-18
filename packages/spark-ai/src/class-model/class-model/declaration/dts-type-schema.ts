@@ -66,21 +66,29 @@ export function paramsSchemaFromParameters(
   sourceFile: ts.SourceFile,
 ): JsonSchemaObject {
   const properties: Record<string, JsonSchema> = {}
+  const required = new Set<string>()
   for (const parameter of parameters) {
+    // this 描述调用者，普通剩余参数允许零项。具名解构沿用原字段名和字段级约束。
+    if (ts.isIdentifier(parameter.name) && parameter.name.text === 'this') continue
+    const mandatory = !parameter.questionToken && !parameter.initializer && !parameter.dotDotDotToken
     if (ts.isObjectBindingPattern(parameter.name) && parameter.type !== undefined) {
       const schema = typeNodeToJsonSchema(parameter.type, sourceFile)
       if (isJsonSchemaObject(schema) && schema.properties !== undefined) {
         for (const [name, propertySchema] of Object.entries(schema.properties)) {
           properties[name] = propertySchema
+          if (mandatory && schema.required?.includes(name)) required.add(name)
         }
         continue
       }
     }
-    properties[parameter.name.getText(sourceFile)] = typeNodeToJsonSchema(parameter.type, sourceFile)
+    const name = parameter.name.getText(sourceFile)
+    properties[name] = typeNodeToJsonSchema(parameter.type, sourceFile)
+    if (mandatory) required.add(name)
   }
   return {
     type: 'object',
     properties,
+    ...(required.size ? {required: [...required]} : {}),
     additionalProperties: false,
   }
 }

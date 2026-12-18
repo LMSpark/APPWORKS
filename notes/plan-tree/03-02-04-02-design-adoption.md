@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1163 批（03-02-04-02-01，本地验证）。工作包 20、02。[声明投影](../../packages/spark-ai/src/class-model/class-model/declaration/dts-type-schema.ts#L64)保留普通必填参数和内联解构对象的必填字段。this 不作为调用参数，选填、初始化与普通剩余参数可省略。[参数校验](../../packages/spark-ai/src/tests/class-model/parameter-schema.test.ts)区分漏项和零、假。[工作台](../../tests/app/services/project-planning/grouped-planning-contract.test.ts#L158)读正式生成分片，替换子树和读节点分别要求 input、nodeId，完成策划可省略输入。本地生成与验证，不证明线上已采用。
+
 2026-12-16 第 801 批（03-02-04-02-09，本地）。[交付提示](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L442)在发布指针核对后列出版本、主场景、调用场景和节点调用摘要，缺调用证明时明确提示。[新发布](../../tests/app/dev/page-publication-ai-review.ts#L345)对照按版本重读的清单，[恢复原回执](../../tests/app/dev/use-dev-state-page-data-history.publication.test.ts#L1449)只确认原指针，不把新工作稿的调用范围带入原发布。两种结果均保留企业启用与运行消费待核验。未单验同版本分支和实服启用。
 
 第八百批（03-02-04-02-08）。[节点调用审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L816)显示菜单候选或隐藏任务、打开方式、场景与输入概况，按原目标地址计算 SHA-256 并进入需求及来源摘要。未声明与显式空对象分开，[隐藏工单弹窗](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L517)核零、假、空字符串与 null，非空文本不展示正文。按原版本读取[发布清单](../../tests/app/dev/page-publication-ai-review.ts#L344)，核审查摘要与清单调用证明一致。摘要只覆盖目标地址，节点、主场景和发布权限另核。未验实服授权、原生 Vue 入口与跨页动作返回。

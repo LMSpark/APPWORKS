@@ -41,6 +41,7 @@ function resolveHandler(readUsers: () => DataView | undefined, selected: unknown
   }}
 }
 
+/** 固定原问题视图、行键与处理人选择，在原次保存派发前复核查询并捕获回读依据。 */
 type BugSave = Readonly<{
   view: DataView
   id: string | number

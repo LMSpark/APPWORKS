@@ -12,6 +12,7 @@ type CompanionKind = 'database' | 'navigation'
 /** 保留原提交键的字符串或数值类型，供分项回执精确匹配。 */
 type OriginalKey = string | number
 const databaseFields = ['sysid', 'type', 'isRef', 'conid', 'conName', 'cnName']
+/** 默认数据库从原新增行取核对值，导航根按原应用登记值及原提交键复核。 */
 type CompanionSource = 'database' | Readonly<{navigation: Readonly<DataRow>}>
 
 /** 跟踪单项开通记录的回执和字段回读，核实后才提供正式键。 */

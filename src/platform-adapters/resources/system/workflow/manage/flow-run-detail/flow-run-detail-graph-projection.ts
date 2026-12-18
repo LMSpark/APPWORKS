@@ -83,4 +83,5 @@ export function projectFlowRunDesign(nodeView: DataView, modelId: string, input:
   return partial ? `${notice}部分步骤节点无法与当前设计唯一对应，请核对步骤记录。` : notice
 }
 
+/** 仅将本次可见步骤及待办标记叠加到当前设计图，不能据此还原历史执行路径。 */
 type FlowRunDesignInput = Readonly<{steps: readonly FlowRunDetailStepRow[]; badges: FlowRunGraphNodeBadges}>

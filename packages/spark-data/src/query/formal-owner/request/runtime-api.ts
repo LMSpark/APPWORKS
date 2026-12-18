@@ -380,11 +380,11 @@ export class DataSpaceRuntimeApi {
     return read(params)
   }
 
-  /** 正式接口命令的一次执行能力；供命令提交适配消费，不经读缓存/合并，不登记CRUD核验基线。 */
-  public async executeModelCommand(view: DataView, sourceInputs: Readonly<Record<string, unknown>>): Promise<DataSpaceQueryContext> {
+  /** 正式命令不经读缓存或请求合并。assertDispatch 只在传输前核原意图，不参与回执接纳。 */
+  public async executeModelCommand(view: DataView, sourceInputs: Readonly<Record<string, unknown>>, assertDispatch?: () => void): Promise<DataSpaceQueryContext> {
     const {input,guard}=this.prepareModelCommand(view,sourceInputs)
     const result=await this.queryCache.executeOnce({identity:input.identity,options:input.options,config:input.config,
-      ...(input.projection===undefined?{}:{projection:input.projection})})
+      ...(input.projection===undefined?{}:{projection:input.projection})},()=>{guard();assertDispatch?.()})
     guard();input.accept?.(result);return result
   }
 

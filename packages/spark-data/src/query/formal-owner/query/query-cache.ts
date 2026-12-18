@@ -4,6 +4,7 @@
  * 边界：默认不缓存完成结果；身份变化销毁旧资源，缓存不落Web Storage。
  * AI用途：页面和浏览器会话复用同一正式查询上下文，保存和刷新清除缓存。
  */
+import { DataSpaceModelCommandNotDispatchedError } from '../model/model-command-error'
 import { DataViewQueryCache } from '../../data-view-query-cache'
 import type { DataSpaceQueryIdentity, DataSpaceQueryOptions, DataSpaceQueryProjection } from '../../formal-table-contract'
 import type { DataSpaceQueryContext } from './query-context'
@@ -127,13 +128,26 @@ export class DataSpaceQueryCache {
   }
 
   /** 服务命令沿原封包/作用域执行一次，明确绕过读取结果与在途请求复用。 */
-  public async executeOnce(input: Omit<DataSpaceQueryCacheQueryInput,'cache'>): Promise<DataSpaceQueryContext> {
+  public async executeOnce(input: Omit<DataSpaceQueryCacheQueryInput,'cache'>, assertDispatch: () => void): Promise<DataSpaceQueryContext> {
     this.currentScope();input.projection?.assertCurrent()
     const identity=new DataSpaceQueryTable(input.identity).identity
     let resource=this.#resources.get(identity.scenarioId)
     if(!resource){resource=new DataSpaceQueryResource(this.#options);this.#resources.set(identity.scenarioId,resource)}
     const config=input.config??DataSpaceRequestConfig.resolveQuery()
-    const context=await resource.query(identity,input.options??{},input.projection?{config,projection:input.projection}:config)
+    // 只有传输层明确报告准备开始、且还未派发，才能把失败归为未发送。
+    let attempted: boolean | undefined
+    const onCommandAttempt = (started: boolean) => {
+      attempted ??= false
+      if (!started) return
+      assertDispatch()
+      attempted = true
+    }
+    const context=await resource.query(identity,input.options??{},{
+      config,onCommandAttempt,...(input.projection ? {projection:input.projection} : {}),
+    }).catch((cause:unknown)=>{
+      if(attempted===false)throw new DataSpaceModelCommandNotDispatchedError(cause)
+      throw cause
+    })
     context.assertIdentity(identity);input.projection?.assertCurrent();return context
   }
 

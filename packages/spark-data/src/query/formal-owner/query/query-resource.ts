@@ -32,6 +32,8 @@ type DataSpaceQueryExecution = Readonly<{
   projection?: DataSpaceQueryProjection
   /** 本次读取的派发和接纳检查，不改变已接纳原查询上下文的 scope。 */
   assertQueryCurrent?: () => void
+  /** 仅一次性模型命令使用，准备阶段和进入实际传输前分别通知。 */
+  onCommandAttempt?: (started: boolean) => void
 }>
 
 /** 拥有模型查询的分页收集与结果上下文生命周期；全部页通过后才发布上下文。 */
@@ -61,7 +63,7 @@ export class DataSpaceQueryResource {
   /** 按正式场景模型查询；执行参数可携带模型图投影，所有分页和最终上下文沿用其守卫。 */
   public async query(identity: DataSpaceQueryIdentity, options: DataSpaceQueryOptions = {},
     execution: DataSpaceRequestConfig | DataSpaceQueryExecution = DataSpaceRequestConfig.resolveQuery()): Promise<DataSpaceQueryContext> {
-    const {config, projection, assertQueryCurrent} = execution instanceof DataSpaceRequestConfig ? {config: execution} : execution
+    const {config, projection, assertQueryCurrent, onCommandAttempt} = execution instanceof DataSpaceRequestConfig ? {config: execution} : execution
     const scope = this.contextScope()
     const assertCurrent = () => {
       assertQueryCurrent?.()
@@ -88,6 +90,10 @@ export class DataSpaceQueryResource {
     const queryPage = async (index: number) => {
       assertCurrent()
       const result = await this.#request.query({ table, config,
+        ...(onCommandAttempt ? {onCommandAttempt(started: boolean) {
+          if (started) assertCurrent()
+          onCommandAttempt(started)
+        }} : {}),
         ...(assertQueryCurrent === undefined ? {} : {assertQueryCurrent}), options: {
         ...captured, ...(pageSize === undefined ? {} : { page: { index, size: pageSize } }),
       } }).finally(assertCurrent)

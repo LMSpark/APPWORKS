@@ -102,3 +102,23 @@ it.each([{Code:['200'],Type:'success'},{Code:200,Type:['success']}])('keeps a no
  await expect(f.save()).rejects.toThrow('未知')
  expect(f.http.deletes).toBe(1)
 })
+
+it.each(['selection','permission','query','interceptor'] as const)('stops a late %s rejection before transport and keeps the original command cancellable',async mode=>{
+ const f=await fixture()
+ await f.command.addRow({key:'A'})
+ let checked=false
+ const remove=f.http.interceptors.request.use({beforeDispatch(){
+  checked=true
+  if(mode==='selection')f.list.setCurrentRow(f.list.rows[1]!)
+  if(mode==='permission')f.list.allowDelete=false
+  if(mode==='query')f.list.queryContext={prefix:'other'}
+  if(mode==='interceptor')throw Error('request preparation rejected')
+ }})
+ try{await expect(f.save()).rejects.toThrow(/CACHE_DELETE|DATA_VIEW_READ_ROW|preparation rejected/)}finally{remove()}
+ expect(checked).toBe(true)
+ expect(f.http.deletes).toBe(0)
+ expect(f.http.keys).toEqual(['A','B'])
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ f.command.discardPendingChanges()
+ expect(f.command.rows).toEqual([])
+})

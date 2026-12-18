@@ -52,13 +52,17 @@ export class CacheDeleteCommandResource{
     if(intent.attempt.isConfirmed())return receipt(row)
     if(!intent.attempt.isPrepared())throw new CacheDeleteUnknown('缓存删除结果未知；保留原命令，不重新发送')
     if([...intents.values()].some(other=>other!==intent&&other.attempt.isActive()))throw new Error('原缓存删除命令仍在执行或结果未知；本命令未发送，可取消此待处理输入')
-    intent.assertRead()
-    if(list.currentRow!==intent.row||!list.rows.includes(intent.row)||list.fieldAccess(intent.row,'cacheKey').read!=='visible'
-     ||intent.row['cacheKey']!==intent.key||list.hasEditingChanges()||list.dirtyTracking.hasPendingChanges())throw Error('CACHE_DELETE_SOURCE: 原缓存行、分类或读取身份已变化')
-    assertDelete(intent.row)
+    const assertDispatch=()=>{
+     guard()
+     intent.assertRead()
+     if(list.currentRow!==intent.row||!list.rows.includes(intent.row)||list.fieldAccess(intent.row,'cacheKey').read!=='visible'
+      ||intent.row['cacheKey']!==intent.key||list.hasEditingChanges()||list.dirtyTracking.hasPendingChanges())throw Error('CACHE_DELETE_SOURCE: 原缓存行、分类或读取身份已变化')
+     assertDelete(intent.row)
+    }
+    assertDispatch()
     intent.attempt.dispatch()
     try{
-     const result=await runtime.executeModelCommand(definition,{key:intent.key});guard()
+     const result=await runtime.executeModelCommand(definition,{key:intent.key},assertDispatch);guard()
      const item=result.rows[0]
      if(result.rows.length!==1||!item||result.readFieldAccess(item,'Code')!=='visible'||result.readFieldAccess(item,'Type')!=='visible'
       ||(item['Code']!==200&&item['Code']!=='200')

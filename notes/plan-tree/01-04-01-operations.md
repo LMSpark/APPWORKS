@@ -24,6 +24,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1121 批（01-04-01-01、03，本地验证）。工作包 18，FR-18-01。[缓存单键删除](../../src/platform-adapters/resources/system/cache-management/cache-delete-command-resource.ts#L55)将原查询、原行、缓存键与当前删除许可的检查交给[正式模型命令](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L384)。[传输观测](../../packages/spark-data/src/query/formal-owner/query/query-cache.ts#L131)在拦截器后、进入传输前复核，准备阶段明确拒绝可取消，已发丢回执或无派发观测时不能按未发重试。[包内对照](../../packages/spark-data/src/tests/dataset/command/model-command-dispatch.test.ts#L22)与[缓存消费者](../../tests/runtime/data-space/cache/cache-delete-command.test.ts#L106)覆盖切域、改选、撤权、改分类及准备失败。服务方仍须提供按原命令核终态的合同与样本。
+
 2026-12-18 第 1120 批（01-04-01-01，本地验证）。工作包 18，FR-18-01。[正式分页](../../src/platform-adapters/resources/system/cache-management/cache-page-read-adapter.ts#L33)只把探测结果用于下一页提示。[重复键](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L50)不并入当前页，翻页时按当时结果显示新行或[空页](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L79)，不推算总数。[分类切回](../../tests/runtime/data-space/cache/cache-page-read-adapter.test.ts#L65)分别在本页和探测请求中复验，旧结果均未进入视图。正式样本仍须分别核本页、后一页和命令原次结果。
 
 2026-12-18 第 1119 批（01-04-01-01、03，本地验证）。工作包 18，FR-18-01、AT-16。[原键回读](../../src/views/features/system/bug-manage/model/bug-save-readback.ts#L10)按保存时的问题键、处理人键与姓名、状态及实际修改字段发起独立查询，复核原执行范围及新查询可读性。[详情反馈](../../src/views/features/system/bug-manage/ui/bug-detail-dialog.vue#L71)仅在回执和回读均通过时返回 saved。[缺行、旧值、不可读和读取失败](../../tests/runtime/application/bug/bug-detail-dialog.test.ts#L206)保留确认信息，只可重读或关闭。切域后迟到结果不采纳，未决后现态一致仅显示核对结果。正式接续须取得服务端原次证明、原键回读和其他问题未变的实服样本。

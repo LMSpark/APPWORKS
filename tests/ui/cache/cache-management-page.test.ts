@@ -3,7 +3,8 @@ import {existsSync,readFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {mount,flushPromises,config} from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import {defineComponent,h,reactive} from 'vue'
+import {defineComponent,h,reactive,toRaw} from 'vue'
+import {pagedCacheFixture} from '../../runtime/data-space/cache/cache-scenario.fixture'
 import {DataSet,bindDataSetCommandSubmit,type DataRow} from '@spark-appworks/spark-data'
 import {Spark,RendererSection,RendererTable,RendererButton,RendererToolbar,FieldText,type RToolbarProps} from '@spark-appworks/spark-component'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -41,7 +42,10 @@ async function dataFixture(keyless=false,commandReadFailure=false){
 async function fixture(realTable=false,keyless=false,fault?:'command'|'CacheCategories'|'CacheDeleteRequest'){
  const data=await dataFixture(keyless,fault==='command')
  if(fault&&fault!=='command')vi.spyOn(data.ds.getView(fault)!,'requestRefresh').mockResolvedValueOnce({success:false,refreshStatus:'invalidated',message:'缓存读取失效'})
- mocks.load.mockResolvedValue(data.ds)
+ return {wrapper:await mountCache(data.ds,realTable),...data}
+}
+async function mountCache(ds:DataSet,realTable:boolean){
+ mocks.load.mockResolvedValue(ds)
  const TableStub=defineComponent({name:'RendererTable',props:['dataViewKey','actions','children','currentPageSearch'],setup:()=>()=>h('div',{'data-standard-table':''})})
  const ButtonStub=defineComponent({name:'RendererButton',props:['label','disabled'],emits:['click'],setup:(props,{emit})=>()=>h('button',{disabled:props['disabled'],onClick:()=>emit('click')},String(props['label']))})
  const DialogStub=defineComponent({name:'RendererDialog',setup:(_,{slots})=>()=>h('div',[slots['default']?.(),slots['footer']?.()])})
@@ -51,13 +55,13 @@ async function fixture(realTable=false,keyless=false,fault?:'command'|'CacheCate
  const stubs={...config.global.stubs}
  for(const name of ['SparkComponentRenderer','spark-component-renderer'])delete stubs[name]
  if(realTable){
-  for(const name of ['el-table','el-table-column','el-button'])delete stubs[name]
+  for(const name of ['el-table','el-table-column','el-button','el-input'])delete stubs[name]
   vi.stubGlobal('ResizeObserver',class{observe(){}unobserve(){}disconnect(){}})
  }
  config.global.stubs=stubs
  const wrapper=mount(Page,{global:{plugins:[ElementPlus,Spark.createPlugin({registry})],stubs:{RendererTable:realTable?false:TableStub,RendererButton:realTable?false:ButtonStub,RendererDialog:DialogStub,RendererForm:true,FieldText:!realTable}}})
  cleanups.push(()=>wrapper.unmount());await flushPromises()
- return{wrapper,...data}
+ return wrapper
 }
 async function activateDelete(actions:RToolbarProps|undefined,row:DataRow|undefined):Promise<void>{
  const node=actions?.children?.[0]
@@ -217,4 +221,32 @@ it.each(['CacheCategories','CacheDeleteRequest'] as const)('does not open a cach
  expect(f.wrapper.text()).toContain('缓存读取失效')
  expect(f.wrapper.findAllComponents(RendererTable)).toHaveLength(0)
  expect(f.submit).not.toHaveBeenCalled()
+})
+
+it('searches only the visible cache page and releases the term on native page and category changes',async()=>{
+ const {ds,http}=pagedCacheFixture()
+ const list=ds.getView('CacheEntries')!,categories=ds.getView('CacheCategories')!
+ list.pageSize=2
+ const wrapper=await mountCache(ds,true)
+ await vi.waitFor(()=>expect(list.rows.map(row=>row['cacheKey']),wrapper.text()).toEqual(['A','B']))
+ const search=wrapper.get<HTMLInputElement>('input[aria-label="搜索当前页缓存键"]')
+ const shown=()=>wrapper.findAllComponents({name:'ElTable'})[1]!.props('data')
+ const reads=http.requests.length
+ await search.setValue('C');await flushPromises()
+ expect(shown()).toHaveLength(0)
+ expect(list.nextPageAvailable).toBe(true)
+ await search.setValue(' b ');await flushPromises()
+ expect(shown()).toHaveLength(1)
+ expect(toRaw(shown()[0])).toBe(toRaw(list.rows[1]))
+ expect(http.requests).toHaveLength(reads)
+ await list.setPage(2);await flushPromises()
+ expect(search.element.value).toBe('')
+ expect(shown()).toMatchObject([{cacheKey:'C'}])
+ await search.setValue('C')
+ categories.setCurrentRow(categories.rows[1]!)
+ await vi.waitFor(()=>expect(shown()).toMatchObject([{cacheKey:'Other-key'}]))
+ expect(search.element.value).toBe('')
+ expect(list.page).toBe(1)
+ expect(list.nextPageAvailable).toBe(false)
+ expect(http.deletes).toBe(0)
 })

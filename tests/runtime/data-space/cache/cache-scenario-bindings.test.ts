@@ -3,10 +3,10 @@ import {readFileSync} from 'node:fs'
 import {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import type {DataSet} from '@spark-appworks/spark-data'
-import {HttpClientBase,isRecord,type HttpResponse,type RequestConfig} from '@spark-appworks/spark-utils'
+import {HttpClientBase,type RequestConfig} from '@spark-appworks/spark-utils'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import {createCacheScenarioBindings} from '@/platform-adapters/resources/system/cache-management/runtime-bindings'
-import {cacheScenarioModels} from './cache-scenario.fixture'
+import {cacheScenarioModels,pagedCacheFixture} from './cache-scenario.fixture'
 
 const scene='348D1C50B204C779AABBE2489C5E2FDF',sets:DataSet[]=[]
 afterEach(()=>sets.splice(0).forEach(ds=>ds.destroy()))
@@ -42,32 +42,7 @@ it('rejects a mismatched declared model before assembly or service reads',()=>{
 })
 
 it('uses the configured category cascade and native pages, but rejects keyless deletion',async()=>{
- class CacheHttp extends HttpClientBase{
-  requests:RequestConfig[]=[];deletes=0;keys=['A','B','C']
-  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
-   this.requests.push(request)
-   const body=request.data
-   if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad query')
-   const table=body['Table'][0]
-   let rows:Record<string,unknown>[]
-   if(table['Name']==='缓存过滤条件')rows=[{txt:'用户信息',val:'USER_INFO',rowid:'C1',ordIdx:1}]
-   else{
-    const inputs=table['inputParams']
-    if(!Array.isArray(inputs))throw Error('missing original inputs')
-    const values=Object.fromEntries(inputs.filter(isRecord).map(item=>[String(item['Name']),item['Value']]))
-    if(table['Name']==='获取缓存信息'){
-     expect(values['prefix']).toBe('USER_INFO');expect(body).not.toHaveProperty('PageParam')
-     const page=Number(values['page']),size=Number(values['size'])
-     rows=this.keys.slice((page-1)*size,page*size).map(cacheKey=>({cacheKey,cacheValue:'hidden',lingma_sys_params:{r:[],e:[],h:['cacheValue'],d:true}}))
-    }else if(table['Name']==='根据键删除缓存中的值'){
-     this.deletes++;this.keys=this.keys.filter(key=>key!==values['key']);rows=[{Code:'200',Type:'success'}]
-    }else throw Error('unexpected model')
-   }
-   return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:null,data:{Items:rows}}}}
-  }
- }
- const http=new CacheHttp(),runtime=new DataSpaceRuntimeApi({http,readScope:()=>({token:'scope',headers:{'X-AppId':'APP'}})}),definition=config()
- const {dataSet:ds}=new LowcodeDataSpaceAssembler(runtime,http).assemble({config:definition,space:{dataSpaceId:scene,name:'缓存管理'},models:cacheScenarioModels(),relations:[],...createCacheScenarioBindings({config:definition,runtime,assertCurrent:()=>undefined})})
+ const {ds,http}=pagedCacheFixture()
  sets.push(ds)
  const list=ds.getView('CacheEntries')!,categories=ds.getView('CacheCategories')!,command=ds.getView('CacheDeleteRequest')!
  list.pageSize=2

@@ -11,13 +11,14 @@ class CacheHttp extends HttpClientBase{
  before?: (index:number)=>void
  keys=['A','B','C']
  failSecond=false
+ overflowPage=0
  protected override async executeRequest(request:RequestConfig):Promise<HttpResponse<unknown>>{
   this.requests.push(request);this.before?.(this.requests.length);if(this.failSecond&&this.requests.length===2)throw Error('lookahead failed')
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad query')
   const table=body['Table'][0],inputs=table['inputParams'];if(!Array.isArray(inputs))throw Error('missing inputs')
   const values=Object.fromEntries(inputs.filter(isRecord).map(item=>[String(item['Name']),item['Value']])),page=Number(values['page']),size=Number(values['size'])
   const records=this.keys.map(key=>({cacheKey:key,cacheValue:'opaque',lingma_sys_params:{r:[],e:[],h:['cacheValue']}}))
-  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:null,data:{Items:records.slice((page-1)*size,page*size)}}}}
+  return{status:200,statusText:'OK',headers:{},data:{Code:200,Result:{primaryKeyField:null,data:{Items:page===this.overflowPage?records:records.slice((page-1)*size,page*size)}}}}
  }
 }
 function fixture(){
@@ -86,4 +87,17 @@ it('does not reuse a positive lookahead when the last row disappears before navi
  expect(view.nextPageAvailable).toBe(false)
  expect(view.countReported).toBe(false)
  expect(http.requests).toHaveLength(4)
+})
+
+it.each([1,2])('rejects an oversized cache response for source page %i before exposing any row or hint',async page=>{
+ const {view,http}=fixture()
+ http.overflowPage=page
+ await expect(view.loadFromServer()).rejects.toThrow('CACHE_PAGE_SIZE')
+ expect(http.requests).toHaveLength(page)
+ expect(view.rows).toEqual([])
+ expect(view.nextPageAvailable).toBeUndefined()
+ http.overflowPage=0
+ await view.refresh()
+ expect(view.rows.map(row=>row['cacheKey'])).toEqual(['A','B'])
+ expect(view.nextPageAvailable).toBe(true)
 })

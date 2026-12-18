@@ -28,7 +28,10 @@ export class CachePageReadAdapter implements DataSpaceModelReadAdapter{
   }
   const {page:_page,pageSize:_size,context:_context,...captured}=params
   const load=async(index:number)=>{
-   guard();const result=await read({...captured,pagination:'none',sourceInputMode:'direct',context:{prefix,page:String(index),size:String(size)}});guard();return result
+   guard();const result=await read({...captured,pagination:'none',sourceInputMode:'direct',context:{prefix,page:String(index),size:String(size)}})
+   guard()
+   if(result.rows.length>size)throw Error('CACHE_PAGE_SIZE: 缓存来源返回的记录数超过请求页大小')
+   return result
   }
   const result=await load(page),probe=await load(page+1)
   guard()

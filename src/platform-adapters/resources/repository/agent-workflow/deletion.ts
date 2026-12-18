@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/agent-workflow/deletion
- * 职责：整工作流资产删除命令——先列目录、再删 definition.json、再删 design.json，逐步回列确认。
- * 边界：无目录删除 API；未知删除结果保留原命令核验，不自动重放。
+ * 职责：按工作流目录核对待删文件，依次处理 definition.json 和 design.json 并回列确认。
+ * 边界：只处理明确的文件目标，结果未知时沿原命令核验，不自动重放删除。
+ * AI用途：恢复删除时同时检查目录结果与两份文件的读取结果，不能把任意读取错误视为文件已消失。
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeFileEntry } from '@/platform-adapters/api'
@@ -13,6 +14,7 @@ import {agentWorkflowDirectory, agentWorkflowId} from './agent-workflow-file-res
 export const AGENT_WORKFLOW_DELETION_TABLE = 'AgentWorkflowDeletion'
 export const AGENT_WORKFLOW_DELETION_RESOURCE = 'agent-workflow-deletion'
 
+/** 删除命令的原场景、应用、列举与读删能力及当前实例检查，供派发与原目标核验共用。 */
 type Input = Readonly<{
   config: ScenarioViewConfig
   applicationId: string

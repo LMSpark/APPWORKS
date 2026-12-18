@@ -24,13 +24,16 @@ import {AGENT_WORKFLOW_CAPABILITY_TABLE, AGENT_WORKFLOW_DESIGN_TABLE, AGENT_WORK
 
 /** 当前请求作用域（令牌与应用头）。 */
 type RequestScope = ReturnType<typeof lowcodeApi.readRequestScope>
+/** 一次文件查询的视图、原行和键。消费前调用 assertRow 复核原行身份及内容读取条件。 */
 export type AgentWorkflowDocumentProof=Readonly<{
   readonly view:DataView
   readonly row:Readonly<DataRow>
   readonly id:string|number
   readonly assertRow:()=>void
 }>
+/** 工作流设计或定义文件返回明确的 404 时携带原目标的错误，区别于不可读或查询失效。 */
 export class AgentWorkflowDocumentNotFoundError extends LowcodeApiError {
+  /** 保留工作流标识和具体文件名，供调用方判断缺失的是设计还是定义。 */
   constructor(public readonly workflowId:string,public readonly fileName:'design.json'|'definition.json'){
     super(404,`AGENT_WORKFLOW_FILE_NOT_FOUND: ${workflowId}/${fileName}`)
   }

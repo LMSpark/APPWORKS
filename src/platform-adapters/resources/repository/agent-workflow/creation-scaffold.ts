@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/agent-workflow/creation-scaffold
- * 职责：生成有明确创建命令关联的未发布工作流首稿。
- * 边界：仅生成设计态JSON，不登记运行别名、不发布、不写文件。
+ * 职责：按工作流标识、标题与创建命令标识生成未发布的设计首稿。
+ * 边界：只生成设计 JSON，不写文件、登记运行别名或发布定义。
+ * AI用途：核验创建结果时检查首稿中的创建命令标识，不以同名工作流代替原命令。
  */
 /** 首稿的明确身份与标题；commandId用于派发后原目标核验。 */
 type Input = Readonly<{workflowId: string; title: string; commandId: string}>

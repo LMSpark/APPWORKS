@@ -1,3 +1,9 @@
+/**
+ * @module app:platform-adapters/resources/repository/project-tool-version-resource
+ * 职责：在当前应用下为页面工具的规则、脚本和样式提供只读版本目录。
+ * 边界：按页面标识、文件名和版本号组成行键，不在此资源写入文件或变更发布指针。
+ * AI用途：查询历史时核对原视图、应用范围和文件身份，切换目标后拒绝旧结果。
+ */
 import {DataViewLocalQuery, type DataColumn, type DataRow, type DataView, type QueryParams} from '@spark-appworks/spark-data'
 import type {LowcodeDesignApi} from '@/platform-adapters/api'
 
@@ -23,6 +29,7 @@ export const PROJECT_TOOL_VERSION_QUERY_PARAMETERS = Object.freeze({default: Obj
   Object.freeze({name: 'fileName', type: 'string', label: '工具文件名', required: true}),
 ])})
 
+/** 版本目录交给原视图的只读查询结果，包含分页总数、行键、身份与字段读取检查。 */
 type Result = Awaited<ReturnType<Parameters<DataView['bindQueryExecutor']>[0]['executeQuery']>>
 type VersionIdentity = Readonly<{pageId: string; fileName: 'rule.json' | 'script.js' | 'style.css'}>
 
@@ -30,6 +37,7 @@ type VersionIdentity = Readonly<{pageId: string; fileName: 'rule.json' | 'script
 export class ProjectToolVersionResource {
   readonly #applicationId: string
 
+  /** 校验并固定应用标识，保留版本查询服务与当前范围检查，具体页面和文件在查询时确定。 */
   constructor(private readonly options: Readonly<{applicationId: string; api: Pick<LowcodeDesignApi, 'listFileVersions'>; assertCurrent(): void}>) {
     const applicationId = options.applicationId.trim()
     if (!applicationId || applicationId !== options.applicationId || /[\\/%\u0000-\u001f\u007f]/.test(applicationId)) {

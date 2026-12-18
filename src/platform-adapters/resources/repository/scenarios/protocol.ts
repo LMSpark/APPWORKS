@@ -1,8 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/scenarios/protocol
- * 仓内场景开发宿主与浏览器资源适配器之间唯一的传输合同。
- * 本模块只包含路径、DTO 和运行时结构校验，不依赖 Node 或宿主实现。
- * AI用途：浏览器客户端、Vite插件和Node存储共享同一端点及请求/响应形状。
+ * 职责：定义仓内场景开发宿主与浏览器之间的端点、响应结构和校验函数。
+ * 边界：仅描述传输协议，不依赖 Node 或存储实现，历史清单与指定版本内容分开处理。
+ * AI用途：联调浏览器客户端、Vite 插件与仓内存储时核对成功结果、失败信息和版本字段。
  */
 import { isRecord } from '@spark-appworks/spark-utils'
 export const REPOSITORY_SCENARIO_ENDPOINT = '/__spark/repository-scenarios'

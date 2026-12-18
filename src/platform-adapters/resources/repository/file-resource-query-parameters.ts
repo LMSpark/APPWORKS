@@ -1,3 +1,9 @@
+/**
+ * @module app:platform-adapters/resources/repository/file-resource-query-parameters
+ * 职责：按文件资源标识和命名视图解析查询参数声明。
+ * 边界：布局、页面工具和场景定义使用各自合同，已登记资源缺少视图或参数目录时直接报错。
+ * AI用途：配置文件视图前检查对应的参数名，不沿用其他资源的查询上下文。
+ */
 import {ScenarioDefinitionResource, DataSpaceReferenceLayoutResource, ProjectToolResource} from '@spark-appworks/spark-project-model'
 import {LOWCODE_FILE_RESOURCE_REGISTRY} from './file-resource-registry'
 

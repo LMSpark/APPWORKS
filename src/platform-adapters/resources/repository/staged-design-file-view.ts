@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/staged-design-file-view
- * 专用设计/内容：正式场景声明的单 file 资源 DataView 的查询/保存执行器；目标来自视图 queryContext，HTTP 仅在 load/persist 回调内。
+ * 职责：为单文件设计视图读取查询上下文指定的目标，保存一条已读记录的修改并回读。
+ * 边界：查询默认只读，允许编辑的字段须通过当前范围检查，结果未知时保留原提交与基线。
+ * AI用途：核验设计保存时检查原目标及各列内容，要求原回执时不能仅凭当前值确认成功。
  */
 import {
   dataSetCommandQueryResultFromLocalRows,
@@ -11,6 +13,7 @@ import {
 import { isRecord } from '@spark-appworks/spark-utils'
 import { DesignResourceRejection } from '@/platform-adapters/api'
 
+/** 单文件行的列名及可选主键标记，回读时逐列核对提交内容。 */
 export type StagedDesignColumn = Readonly<{name: string; primary?: boolean}>
 
 /** 设计文件执行器选项；表与视图由正式场景声明，执行器只负责读写本次 queryContext 目标。 */
@@ -43,6 +46,7 @@ export function parseJsonValue(raw: string, empty: unknown): unknown {
   try {return JSON.parse(trimmed)} catch {throw new DesignResourceRejection('设计内容不是有效的 JSON')}
 }
 
+/** 绑定到原设计视图的查询执行器合同，承接目标读取、修改保存及待核验操作。 */
 type StagedDesignExecutor = Parameters<DataView['bindQueryExecutor']>[0]
 
 /** 读取视图当前声明的设计目标；空串表示尚未选择目标。 */

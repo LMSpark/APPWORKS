@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/agent-workflow/creation
- * 职责：为正式场景声明的创建首稿命令提供一次提交及原目标未知核验。
- * 边界：不覆盖已有design或definition；派发后只读核验，不删除旁名、不保证服务原子创建。
+ * 职责：为工作流创建命令提交一次首稿，并核验原应用和工作流下的创建结果。
+ * 边界：已有设计或定义时不覆盖，结果未知时只核验原目标，客户端预检不能保证服务原子创建。
+ * AI用途：区分首稿创建与定义发布，核对原命令和设计内容后再确认创建。
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'

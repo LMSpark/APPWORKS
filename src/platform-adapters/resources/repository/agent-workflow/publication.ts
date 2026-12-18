@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/repository/agent-workflow/publication
- * 职责：为缺失的 Agent 工作流 definition.json 提供非覆盖首发命令和原 attempt 核验。
- * 边界：已有 Definition 的更新仍由原文件 DataView 负责；本命令只消费已保存设计的精确快照。
+ * 职责：使用已保存设计的精确快照，为尚无 definition.json 的工作流提交首次发布。
+ * 边界：已有定义由文件视图更新，首发命令只核验原尝试关联的应用、工作流和内容。
+ * AI用途：确认首发时区分已保存设计、待发布定义与实际回读的文件，不把设计保存当作发布。
  */
 import type {BindCommandSubmitOptions, DataRow, DataView} from '@spark-appworks/spark-data'
 import { LowcodeApiError, type LowcodeDesignApi, type LowcodeDesignFileUpload } from '@/platform-adapters/api'
@@ -14,6 +15,7 @@ import {assertDefinitionIdentity, equalBytes} from './agent-workflow-shared'
 export const AGENT_WORKFLOW_PUBLICATION_TABLE = 'AgentWorkflowPublication'
 export const AGENT_WORKFLOW_PUBLICATION_RESOURCE = 'agent-workflow-publication'
 
+/** 首次发布的场景与应用范围，宿主提供文件读取、版本上传和实例有效性检查。 */
 type Input = Readonly<{
   config: ScenarioViewConfig
   applicationId: string

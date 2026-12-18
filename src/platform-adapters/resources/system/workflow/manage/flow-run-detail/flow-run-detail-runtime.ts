@@ -188,11 +188,17 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
   captureHistory(source, '步骤')()
   captureHistory(detail, '步骤明细')()
   const originals = new Map<string, DataRow>()
+  const required = new Set<string>()
+  const endpoints = [['ReceiveNodeModelId', scope.received], ['SendNodeModelId', scope.sent]] as const
   for (const row of source.rows) {
     const id = row['rowid']
     if (!identity(id) || originals.has(id) || source.fieldAccess(row, 'rowid').read !== 'visible'
       || source.fieldAccess(row, 'WFOBJID').read !== 'visible' || row['WFOBJID'] !== instance) throw Error('原步骤身份不唯一或归属不可读')
     originals.set(id, row)
+    // 只用可读的原步骤证明缺行，不把原行补进派生结果，也不猜隐藏端点。
+    if (endpoints.some(([field, expected]) => expected !== undefined &&
+      (source.fieldAccess(row, field).read !== 'visible' || row[field] !== expected))) continue
+    if (scope.showVoided || ['0', '1'].includes(stepState(source, row))) required.add(id)
   }
   const seen = new Set<string>()
   for (const row of detail.rows) {
@@ -207,16 +213,36 @@ export function assertFlowStepDrilldown(source: DataView, detail: DataView, scop
     if (source.fieldAccess(original, model).read !== 'visible' || !identity(modelId)) throw Error('原步骤模型不可读')
     stepModels(source, original, modelId)
     stepModels(detail, row, modelId)
-    for (const [field, expected] of [['ReceiveNodeModelId', scope.received], ['SendNodeModelId', scope.sent]] as const) {
+    for (const [field, expected] of endpoints) {
+      if (expected === undefined && source.fieldAccess(original, field).read === 'visible'
+        && detail.fieldAccess(row, field).read === 'visible' && original[field] !== row[field]) {
+        throw Error('步骤连线端点已变化，请刷新流程详情')
+      }
       if (expected !== undefined && (!identity(expected) || source.fieldAccess(original, field).read !== 'visible'
         || original[field] !== expected || visible(field) !== expected)) throw Error('步骤连线端点不符')
     }
     const kind = visible('STEPTYPE')
     if (source.fieldAccess(original, 'STEPTYPE').read !== 'visible' || !(identity(kind) || Number.isSafeInteger(kind))
       || String(kind) === '12' || String(kind) !== String(original['STEPTYPE'])) throw Error('步骤类型已变化或超出查询范围')
-    const state = visible('StepState')
-    if (!scope.showVoided && state !== '0' && state !== '1' && state !== 0 && state !== 1) throw Error('步骤状态超出查询范围')
+    // 步骤摘要与图徽标必须来自一致的办理记录，不能按姓名推断参与人。
+    for (const field of ['SendUserId', 'ReceiveUserId', 'STATUS']) {
+      if (source.fieldAccess(original, field).read === 'visible' && detail.fieldAccess(row, field).read === 'visible'
+        && original[field] !== row[field]) throw Error('步骤参与人或办理状态已变化，请刷新流程详情')
+    }
+    const state = stepState(detail, row)
+    if (state !== stepState(source, original)) throw Error('步骤状态已变化，请刷新流程详情')
+    required.delete(id)
+    if (!scope.showVoided && state !== '0' && state !== '1') throw Error('步骤状态超出查询范围')
   }
+  if (required.size) throw Error('步骤明细缺少原查询范围内的记录，请刷新流程详情')
+}
+
+/** 正式状态允许整数与对应文本，不能用不可读或非标量结果推定状态。 */
+function stepState(view: DataView, row: DataRow): string {
+  if (view.fieldAccess(row, 'StepState').read !== 'visible') throw Error('步骤状态不可读')
+  const value = row['StepState']
+  if (!identity(value) && !Number.isSafeInteger(value)) throw Error('步骤状态无效')
+  return String(value)
 }
 
 /** 补核图返回到界面订阅之间的空隙。只观察原查询，不刷新视图或转移办理权限。 */

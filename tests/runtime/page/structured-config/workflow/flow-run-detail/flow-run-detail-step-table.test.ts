@@ -13,7 +13,7 @@ import {ApiBackend} from '../../../api-provider/api-provider.fixture'
 import {buildFormalModels} from '../../catalog/structured-config-catalog.fixture'
 import {withTestPageService} from '../../../../../support/helpers/page-service-host'
 
-const fields = ['rowid','WFOBJID','FlowID','STEPTYPE','StepState','description','STARTTIME','SendNodeModelId','ReceiveNodeModelId']
+const fields = ['rowid','WFOBJID','FlowID','STEPTYPE','StepState','description','STARTTIME','SendNodeModelId','ReceiveNodeModelId','SendUserId','ReceiveUserId','SendUserName','ReceiveUserName','STATUS']
 const instances: Array<{wrapper: VueWrapper; runtime: PageRuntime}> = []
 const defaultStubs = config.global.stubs
 beforeEach(() => {
@@ -42,7 +42,7 @@ async function fixture(hidden = false) {
     {rowid: 'D', WFOBJID: 'WF-2', STEPTYPE: '0', StepState: '0', description: '其他实例不得混入', ReceiveNodeModelId: 'N1'},
     {rowid: 'E', WFOBJID: 'WF-1', STEPTYPE: '12', StepState: '0', description: '原查询排除的类型', ReceiveNodeModelId: 'N1'},
   ]
-  for (const row of http.records['Steps']) row['FlowID'] = 'FM-1'
+  for (const row of http.records['Steps']) Object.assign(row, {FlowID: 'FM-1', SendUserId: 'U1', ReceiveUserId: 'U2', SendUserName: '同名', ReceiveUserName: '同名', STATUS: '1'})
   if (hidden) http.hiddenFields['Steps'] = ['description']
   const source = ds.getView('Steps')!, api = new DataSpaceRuntimeApi({http, readScope: () => ({token: 'fixture', headers: {}})})
   api.bindModelView(source, buildFormalModels({Steps: fields})[0]!)
@@ -188,4 +188,58 @@ it.each(['instance', 'model', 'unknown', 'received', 'sent', 'voided', 'hidden',
   expect(source.rows.map(item => item['rowid'])).toEqual(['A', 'B', 'C'])
   expect(ds.getTable('Steps')!.viewList).toEqual([source])
   expect(http.saves).toHaveLength(0)
+})
+
+it.each(['empty', 'missing-voided', 'missing-other', 'state', 'hidden-state', 'sent', 'received', 'sort'] as const)(
+  'withdraws a drilldown when the reported count agrees but original step evidence differs (%s)', async fault => {
+    const {source, http, wrapper, options, ds} = await fixture()
+    const rows = http.records['Steps']!
+    if (fault === 'empty' || fault === 'sort') http.records['Steps'] = []
+    if (fault === 'missing-voided') http.records['Steps'] = rows.filter(row => row['rowid'] !== 'B')
+    if (fault === 'missing-other') http.records['Steps'] = rows.filter(row => row['rowid'] !== 'C')
+    if (fault === 'state') rows[0]!['StepState'] = '1'
+    if (fault === 'hidden-state') http.hiddenFields['Steps'] = ['StepState']
+    if (fault === 'sent') rows[0]!['SendNodeModelId'] = 'N9'
+    if (fault === 'received') rows[2]!['ReceiveNodeModelId'] = 'N9'
+    if (fault === 'sort') {
+      const header = wrapper.getComponent(RendererTable).findAll('th').find(item => item.text() === '开始时间')
+      await header!.trigger('click')
+    } else if (fault === 'missing-other' || fault === 'received') delete options.receivedNodeId
+    else options.showVoided = true
+    await flushPromises()
+    expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+    expect(wrapper.text()).toContain('步骤钻取失败')
+    expect(ds.getTable('Steps')!.viewList).toEqual([source])
+    expect(source.rows.map(row => row['rowid'])).toEqual(['A','B','C'])
+    expect(http.saves).toHaveLength(0)
+  },
+)
+
+it('allows an empty drilldown when no original step belongs to the selected node', async () => {
+  const {runtime, wrapper, options} = await fixture()
+  options.receivedNodeId = 'N9'
+  await flushPromises()
+  const table = wrapper.getComponent(RendererTable)
+  expect(runtime.resolveView(table.props('dataViewKey') as string)?.rows).toEqual([])
+  expect(wrapper.text()).not.toContain('步骤钻取失败')
+})
+
+it.each(['SendUserId', 'ReceiveUserId', 'STATUS'])('does not combine a changed %s with the original graph evidence', async field => {
+  const {http, wrapper, options} = await fixture()
+  http.records['Steps']![0]![field] = field === 'STATUS' ? '0' : 'U3'
+  options.showVoided = true
+  await flushPromises()
+  expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
+  expect(wrapper.text()).toContain('步骤钻取失败')
+  expect(http.saves).toHaveLength(0)
+})
+
+it('keeps a permitted detail without exposing newly hidden participant references', async () => {
+  const {http, wrapper, options} = await fixture()
+  http.hiddenFields['Steps'] = ['SendUserId', 'ReceiveUserId', 'SendUserName', 'ReceiveUserName']
+  options.showVoided = true
+  await flushPromises()
+  expect(wrapper.findComponent(RendererTable).exists()).toBe(true)
+  expect(wrapper.text()).not.toContain('同名')
+  expect(wrapper.text()).not.toContain('U2')
 })

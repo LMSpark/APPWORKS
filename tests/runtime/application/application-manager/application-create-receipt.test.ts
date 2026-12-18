@@ -245,3 +245,31 @@ it.each([['EntId', 'OTHER'], ['CreateUser', 'OTHER'], ['AppType', '6']])(
     expect(http.saves.find(item => item.table === 'Base_NavigationInfo')?.added[0]?.['rowid']).toBe(id)
   },
 )
+
+it.each(['Base_AppSystemList', 'Base_AppAndSource_Relation', 'Base_NavigationInfo'])(
+  '新应用登记前检查 %s 的完整性和占用，冲突解除后可重新打开', async table => {
+    const {view} = await open()
+    const main = view('Base_AppSystemList', 'form')
+    for (const mode of ['occupied', 'incomplete']) {
+      http.amendReadResult = (name, response) => {
+        if (name !== table) return
+        if (mode === 'incomplete') delete response['Count']
+        else {
+          const id = main.queryContext?.['appId']
+          const record = table === 'Base_AppAndSource_Relation'
+            ? {rowid: 'occupied', sysid: id, type: 'database', isRef: 0}
+            : {rowid: id, SysId: id, prowid: '000000'}
+          Object.assign(response, {Items: [record], Count: 1})
+        }
+      }
+      try {await click('新增')} finally {delete http.amendReadResult}
+      expect(bodyText()).toContain(mode === 'occupied' ? '新应用键已存在' : '数据资源分页缺少后端总数')
+      expect(main.dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(view('Base_MainBody_RoleUser').dirtyTracking.hasPendingChanges()).toBe(false)
+      expect(http.saves).toHaveLength(0)
+    }
+    await click('新增')
+    expect(bodyText()).toContain('新增应用系统')
+    expect(main.dirtyTracking.hasPendingChanges()).toBe(true)
+  },
+)

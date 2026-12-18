@@ -238,6 +238,11 @@ export class ApplicationManagerRecord {
     await Promise.all([loadFor(main, appId), loadFor(relation, appId), loadFor(owner, appId), loadFor(root, appId)])
     assertCreator()
     if (readApplicationOwnerRelation(owner, appId)) throw Error('新应用键已存在负责人关系')
+    for (const [view, label] of [[main, '主记录'], [relation, '默认数据库关系'], [root, '导航根']] as const) {
+      view.captureReadResult()()
+      if (!view.isCompleteResult()) throw Error(`新应用键查询未读全，请重新核对${label}`)
+      if (view.rows.length) throw Error(`新应用键已存在${label}，请重新核对`)
+    }
     if (main.addActionState() !== 'enabled') throw new Error('当前无新增应用系统的权限')
     await main.addRowWithIdentity({field: 'rowid', value: appId}, {AppType: appType, CreateUser: userId, EntId: entId,
       ...typedNumbers(main, {isdel: 0, IsSys: 1, IsProjectRelation: 0, isSass: 0, isWeChat: 0})})

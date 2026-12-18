@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/database/directory
- * 职责：按数据库维护页面的正式 DataSet 身份装配服务器与数据库目录 DataView。
- * AI用途：为数据库目录列表提供真实主键、权限、分页、查询与暂存保存链。
+ * 职责：为数据库维护页面装配服务器与数据库目录视图及其命令资源。
+ * 边界：使用宿主提供的正式场景和本次执行范围，服务器与数据库保留各自模型身份。
+ * AI用途：核对目录分页、未登记库名和连接测试时区分各自的输入与结果视图。
  */
 import type {DataSet, DataView, SparkNode} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'

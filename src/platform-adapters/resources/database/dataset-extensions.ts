@@ -1,16 +1,20 @@
 /**
  * @module app:lowcode/resources/database/dataset-extensions
- * 职责：Db 专题命令视图端点映射；装配调用 spark-data DataSet 命令 helper。
- * 边界：仅供本目录的 directory、server/resource、catalog/table-view 调用；页面与 view-ops 只消费 DataView.refresh/saveChanges。
+ * 职责：在数据库专题数据集上绑定目录查询、登记、同步和连接测试命令视图。
+ * 边界：由目录和服务器装配器注入传输与范围检查，页面通过原视图发起操作。
+ * AI用途：按命令区分输入表、只读结果、写入回执以及原目标的恢复核验。
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
 import {scalar} from './database-shared'
 
+/** 命令表列声明沿用 SPARK Data 列合同，描述输入和结果的字段。 */
 type DataColumn = SparkData.DataColumn
 type DataRow = SparkData.DataRow
+/** 宿主提供的命令执行范围检查，原调用失效时中止后续操作。 */
 type DataSetCommandScopeGuard = SparkData.DataSetCommandScopeGuard
 
+/** 命令装配共用的原数据集、传输客户端与执行范围检查。 */
 type DatabaseCommandAttachInput = Readonly<{
   dataSet: SparkData.DataSet
   http: HttpClientBase
@@ -79,6 +83,7 @@ function assertCatalogInput(dataSet: SparkData.DataSet, identity: CatalogInputId
   captureCatalogInput(dataSet, identity.name)
 }
 
+/** 目录命令输入表及按需装配的未登记库名、表名和视图名结果表。 */
 export type AttachCatalogCommandViewsInput = DatabaseCommandAttachInput & Readonly<{
   tables: Readonly<{commandInput: string; unregisteredDbNames?: string; unregisteredTableNames?: string; unregisteredViewNames?: string}>
 }>
@@ -222,6 +227,7 @@ class DatabaseCommandCompletionUnknown extends Error {
 
 /** A precise already-registered receipt proves this true option was refused before field completion. */
 export class RegistrationDefaultFieldsNotAppliedError extends Error {
+  /** 保留已登记对象未补默认字段的明确拒绝原因，供调用方区别于结果未知。 */
   constructor(message: string) {super(message); this.name = 'RegistrationDefaultFieldsNotAppliedError'}
 }
 
@@ -435,6 +441,7 @@ export function attachTableRegisterCommandView(input: AttachTableRegisterCommand
   databaseWriteCommandBindings.set(view, assertBinding)
 }
 
+/** 视图登记命令表及核对登记结果使用的目录模型。 */
 export type AttachViewRegisterCommandViewInput = DatabaseCommandAttachInput & Readonly<{
   register: string
   catalogModel: string
@@ -484,6 +491,7 @@ export function attachViewRegisterCommandView(input: AttachViewRegisterCommandVi
   databaseWriteCommandBindings.set(view, assertBinding)
 }
 
+/** 指定元数据同步命令表，执行范围由原数据集宿主检查。 */
 export type AttachTableSyncMetaDataViewInput = DatabaseCommandAttachInput & Readonly<{
   sync: string
 }>
@@ -543,10 +551,12 @@ export function attachTableSyncMetaDataView(input: AttachTableSyncMetaDataViewIn
   databaseWriteCommandBindings.set(view, assertBinding)
 }
 
+/** 服务器注册时使用的连接参数输入表和测试结果表。 */
 export type AttachServerConnectionTestViewsInput = DatabaseCommandAttachInput & Readonly<{
   tables: Readonly<{commandInput: string; testResult: string}>
 }>
 
+/** 数据库目录中按原库与服务器核对连接目标的输入表和测试结果表。 */
 export type AttachDatabaseDirectoryConnectionTestViewsInput = DatabaseCommandAttachInput & Readonly<{
   tables: Readonly<{commandInput: string; testResult: string}>
 }>

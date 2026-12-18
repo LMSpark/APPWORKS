@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/view-ops
- * 职责：_Base_TblList 注册表编排（非 query/save owner）。
+ * 职责：管理当前数据库下的表新增会话和未登记对象名单查询。
+ * 边界：新增使用原表目录视图，查询名单前后复核原数据库的选择和读取身份。
+ * AI用途：按表或视图选用对应名单，区分新增待确认与确认后回读失败。
  */
 import {RequestState, type DataRow, type DataSet, type DataView, type SparkNode} from '@spark-appworks/spark-data'
 import {
@@ -42,8 +44,10 @@ export function databaseCatalogTableCreateFormFields(view: DataView): SparkNode[
   }}))
 }
 
+/** 表目录新增草稿的行键和行对象，模式固定为新增。 */
 export type DatabaseCatalogTableEditState = Readonly<{id: string; mode: 'add'; row: DataRow}>
 
+/** 表新增界面使用的目标键及待核验、回读失败状态。 */
 export type DatabaseCatalogTableEditingUi = Readonly<{
   id: string
   mode: 'add'
@@ -182,6 +186,7 @@ export function assertRegistrationSource(view: DataView): void {
   check()
 }
 
+/** 未登记名单的查询目标，仅允许表名或视图名对应的资源表。 */
 type RegistrationTable = typeof DATABASE_UNREGISTERED_TABLE_NAMES_TABLE | typeof DATABASE_UNREGISTERED_VIEW_NAMES_TABLE
 
 export async function queryRegistrationNames(dataSet: DataSet, dbId: string, table: RegistrationTable): Promise<readonly string[]> {

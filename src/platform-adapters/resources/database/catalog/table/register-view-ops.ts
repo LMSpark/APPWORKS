@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/register-view-ops
- * 职责：`POST /Table/registerTable/{dbid}`、`POST /View/registerView/{dbid}` 写命令编排。
+ * 职责：按数据库和批次编排物理表或视图的登记、结果核验与待办清理。
+ * 边界：表和视图使用各自命令，待核验任务保留原批次及对象身份。
+ * AI用途：核对登记名单时区分表的默认字段选项与视图说明，避免重复提交。
  */
 import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -12,12 +14,14 @@ import {
   RegistrationDefaultFieldsNotAppliedError,
 } from '../table-view'
 
+/** 单个待登记物理表的名称、说明及是否补充默认字段的明确选择。 */
 export type DatabaseCatalogRegisterTableItem = Readonly<{
   tableName: string
   tableComment: string
   addDefaultFields: boolean
 }>
 
+/** 单个待登记视图的名称和说明，使用视图登记命令。 */
 export type DatabaseCatalogRegisterViewItem = Readonly<{
   viewName: string
   viewComment: string

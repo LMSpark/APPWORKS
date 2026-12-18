@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table-view
- * 职责：按正式数据空间 ID（Base_DataSet.rowid = DataSet.scenarioId = x-FormKey）装配库/表/视图目录 DataSet。
+ * 职责：在宿主指定的正式空间装配数据库、表、视图目录和相关模型与命令。
+ * 边界：目录使用正式空间键和各自模型身份，命令资源与业务模型分别绑定。
+ * AI用途：排查字段、关系、工作流或预览入口时先核对所属数据集和命名视图。
  */
 import {DataViewFilter, RequestState, bindDataSetReadonlyCommandQuery, ensureDataSetResourceView, type DataSet} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, DataSpaceDesignApi, DataSpaceModelNotFoundError } from '@/platform-adapters/api'

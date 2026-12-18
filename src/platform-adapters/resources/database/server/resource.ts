@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/server/resource
- * 职责：按正式数据空间 ID（Base_DataSet.rowid = DataSet.scenarioId = x-FormKey）装配 Base_serverInfo 目录 DataSet。
+ * 职责：根据正式空间装配服务器目录、服务器注册和连接测试视图。
+ * 边界：目录模型与命令资源独立，装配和后续请求均受原执行范围限制。
+ * AI用途：定位服务器管理入口时核对场景、正式模型和命令绑定是否齐备。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY } from '@/platform-adapters/api'

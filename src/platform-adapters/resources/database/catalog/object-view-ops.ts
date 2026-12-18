@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/object-view-ops
- * 职责：_Base_TblList / _Base_ViewList 目录行删除（模型 remove + saveChanges）。
+ * 职责：按记录键检查目录行删除状态，暂存删除并单独保存该行。
+ * 边界：只处理原视图的目标记录，未确认时保留待核状态，删除确认后另验刷新。
+ * AI用途：报告删除结果时区分提交失败、后续处理失败与目录回读失败。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {row} from '../database-shared'

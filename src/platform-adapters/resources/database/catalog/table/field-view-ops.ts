@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/field-view-ops
- * 职责：Base_TblField 字段目录 staged 保存编排（非 query/save owner）。
+ * 职责：编排字段新增、暂存及表或视图设计的合并保存。
+ * 边界：保存限于调用方明确给出的视图，已有待核验分项时先核验原批次。
+ * AI用途：处理部分确认时分别核对字段、对象头和附加视图的结果。
  */
 import {RequestState, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -9,6 +11,7 @@ import {
   type DATABASE_CATALOG_FIELD_VIEW_VIEW,
 } from '../table-view'
 
+/** 区分表字段与视图字段的命名视图标识，两者共享字段模型。 */
 export type DatabaseCatalogFieldViewId = typeof DATABASE_CATALOG_FIELD_TABLE_VIEW | typeof DATABASE_CATALOG_FIELD_VIEW_VIEW
 
 export function requireDatabaseCatalogFieldView(dataSet: DataSet, viewId: DatabaseCatalogFieldViewId): DataView {
@@ -49,6 +52,7 @@ export async function databaseCatalogFieldSavePending(dataSet: DataSet, view: Da
   await databaseCatalogDesignSavePending({dataSet, fieldView: view})
 }
 
+/** 本次设计保存的字段视图和可选对象、附加视图，按所属数据集的原批次核验。 */
 export type DatabaseCatalogDesignSavePendingInput = Readonly<{
   dataSet: DataSet
   fieldView: DataView

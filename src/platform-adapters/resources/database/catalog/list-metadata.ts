@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/list-metadata
- * 职责：库/表/视图目录的显式列与常用筛选（对齐参考页，不展示全部 autoColumns）。
+ * 职责：为库、表和视图目录分别声明列表列及筛选控件。
+ * 边界：只给出页面选用的字段，不扩展正式查询投影或字段许可。
+ * AI用途：按目标目录选择标准子组件，避免把全部自动列加入列表。
  */
 import type {SparkNode} from '@spark-appworks/spark-data'
 

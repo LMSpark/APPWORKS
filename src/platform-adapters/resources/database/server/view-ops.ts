@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/database/server/view-ops
- * 职责：服务器目录页的 DataView 编排（非 query/save owner；后端 owner 仅在装配时 bind 到 DataView）。
- * 注册走 DatabaseServerRegister 写命令视图（/Db/registerServer）；编辑、删除走 Base_serverInfo 目录视图。
+ * 职责：通过服务器目录及命令视图组织注册、编辑、删除和连接测试。
+ * 边界：注册通过专用命令办理，编辑与删除使用原服务器目录行。连接测试仅接受注册中的参数。
+ * AI用途：根据编辑模式和回执状态选择提交、原次核验或回读恢复。
  */
 import {RequestState, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -19,6 +20,7 @@ const registerRequired = [['Type', '请选择类型'], ['ServerName', '请输入
 /** target：注册时为命令视图，编辑时为目录视图。 */
 export type DatabaseServerEditState = Readonly<{id: string; mode: 'add' | 'edit'; target: DataView}>
 
+/** 向服务器页面提供当前办理键、注册或编辑模式及确认和回读状态。 */
 export type DatabaseServerEditingUi = Readonly<{
   id: string
   mode: 'add' | 'edit'

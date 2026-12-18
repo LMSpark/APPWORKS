@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/field-metadata
- * 职责：字段目录专题列与标准子组件（选项均经同一 DataSet 的正式模型 DataView）。
+ * 职责：按数据集实际具备的字典和规则为字段表格生成标准控件与列元数据。
+ * 边界：类型、加密和脱敏候选来自同一数据集的命名视图，不从选项推导写许可。
+ * AI用途：配置字段列时核对候选模型是否存在并使用对应视图键。
  */
 import {buildDataViewKey, type DataSet, type SparkNode} from '@spark-appworks/spark-data'
 import {

@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/preview-view-ops
- * 职责：物理表数据预览（builtin tableData 语义 → GetData 物理表描述 + 只读命令 SparkData.DataView）。
+ * 职责：将物理表与视图的数据预览装配为独立的只读分页查询。
+ * 边界：按原库、对象和字段来源接收结果，不以预览行代替目录编辑记录。
+ * AI用途：区分表预览所需的登记表键与视图名称，按来源声明处理列和主键。
  */
 import * as SparkData from '@spark-appworks/spark-data'
 import {isRecord, type HttpClientBase} from '@spark-appworks/spark-utils'
@@ -17,6 +19,7 @@ export const DATABASE_TABLE_PREVIEW_RESULT_TABLE = 'DatabaseTablePreviewRows'
 export const DATABASE_VIEW_PREVIEW_INPUT_TABLE = 'DatabaseViewPreviewInput'
 export const DATABASE_VIEW_PREVIEW_RESULT_TABLE = 'DatabaseViewPreviewRows'
 
+/** 物理表预览所需的数据库键、物理表名、登记表键与可选分页。 */
 export type DatabaseCatalogPreviewParams = Readonly<{
   dbId: string
   tableName: string
@@ -25,6 +28,7 @@ export type DatabaseCatalogPreviewParams = Readonly<{
   pageSize?: number
 }>
 
+/** 视图预览的数据库键、视图名及分页参数，不借用表预览的登记表键。 */
 export type DatabaseCatalogViewPreviewParams = Readonly<{
   dbId: string
   viewName: string
@@ -123,6 +127,7 @@ function capturePreviewSource(binding: PreviewBinding): PreviewSource {
   return {fields: projection?.fields ?? [], assertCurrent}
 }
 
+/** 预览字段的取值名称和展示标签，不能据此推定来源主键或写许可。 */
 export type DatabaseCatalogPreviewColumn = Readonly<{name: string; label: string}>
 
 /** 目录加载期间不展示上次字段，正式预览由同一字段检查报告失败原因。 */

@@ -1,10 +1,13 @@
 /**
  * @module app:lowcode/resources/database/catalog/relation/form-ops
- * 职责：Base_TblRln 单行编辑会话及多字段关系端点操作；字段值始终由原 DataView 持有。
+ * 职责：维护单条表关系的编辑会话，组织主从端点选择、切换和取消。
+ * 边界：字段值保留在原关系视图，切换端点前核对会话、查询及表身份。
+ * AI用途：按当前表承担的主从角色选择对端，取消时使用本次编辑检查点。
  */
 import {RequestState, type CrudResult, type DataRow, type DataView} from '@spark-appworks/spark-data'
 import {text} from '@/platform-adapters/wire-text-shared'
 
+/** 关系操作发起表的库键、表键及表名，用于确定主从端点的本表一侧。 */
 export type DatabaseCatalogTableContext = Readonly<{
   tableId: string
   tableName: string
@@ -15,6 +18,7 @@ export const DATABASE_CATALOG_RELATION_EDIT_FIELDS = [
   'pkdbid', 'pktbid', 'pktable', 'fkdbid', 'fktbid', 'fktable', 'rlname', 'RelshipExp', 'IsCascadeDeletion',
 ] as const
 
+/** 绑定关系键、当前表角色和原查询的编辑会话，取消或释放时处理本次检查点。 */
 export type DatabaseCatalogRelationSession = Readonly<{
   rowid: string
   mode: 'add' | 'edit'

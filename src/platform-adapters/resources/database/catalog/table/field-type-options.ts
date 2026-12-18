@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/field-type-options
- * 职责：字段类型字典到建表服务类型名的只读投影；不改原字典、字段数据或写权限。
+ * 职责：将字段类型字典的 JSON 别名转换为建表服务接受的类型值。
+ * 边界：仅投影返回行，保留标签和分页信息，映射后代码重复时拒绝该结果。
+ * AI用途：核对建表参数时区分字典标签、原代码和服务接收的类型名。
  * 依据：实服拒绝JSON类型；FieldBizTypeEnum.JSON的服务标签是json类型。其余类型原样保留。
  */
 import type {BindReadonlyCommandQueryOptions,DataRow} from '@spark-appworks/spark-data'

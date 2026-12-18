@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/workflow/metadata
- * 职责：Base_WorkflowDefinition 列表标准子组件（同 FormKey 模型查询）。
+ * 职责：为当前表的工作流定义列表装配标准字段及状态字典。
+ * 边界：仅描述工作流目录展示，不执行流程或修改流程定义。
+ * AI用途：按当前数据集的状态视图解析标签，保留工作流定义的原字段。
  */
 import {buildDataViewKey, type DataSet, type SparkNode} from '@spark-appworks/spark-data'
 import {DATABASE_CATALOG_WORKFLOW_STATUS_DICT_MODEL} from '../table-view'

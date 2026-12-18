@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/relation/view-ops
- * 职责：Base_TblRln 按当前表 ID 查询（OR pktbid/fktbid）及目录删除。
+ * 职责：按当前表作为主表或从表的两种情况查询关系，并处理选中关系的删除。
+ * 边界：查询以两个表键的或条件限定，删除按原关系键核对可用状态。
+ * AI用途：区分目录当前表与选中的关系记录，避免以表键删除关系。
  */
 import {DataViewFilter, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {

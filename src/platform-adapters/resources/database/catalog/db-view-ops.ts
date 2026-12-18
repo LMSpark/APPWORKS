@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/db-view-ops
- * 职责：_base_dbInfo 单行新增编排（非 query/save owner）。
+ * 职责：编排数据库目录行的新增、编辑、删除及未登记库名查询。
+ * 边界：编辑使用原目录视图，已确认但回读失败时保留正式键，不重复提交。
+ * AI用途：区分当前服务器、数据库草稿、原保存回执和目录回读状态。
  */
 import {DataViewFilter, RequestState, withQueryView, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -12,11 +14,13 @@ import {singleSelectedStringId} from '../database-shared'
 
 const createFields = ['serverId', 'Name', 'Type', 'ServerName', 'SchemaName', 'Remark'] as const
 const existingEditFields = ['Name', 'SchemaName', 'Remark'] as const
+/** 数据库目录单行编辑的原键、模式和行对象，保存确认后另记正式键以恢复回读。 */
 export type DatabaseCatalogDbEditState = Readonly<{id: string | number; mode: 'add' | 'edit'; row: DataRow}> & {
   /** 保存已确认、回读尚未完成时保留正式回执身份；后续只查询，不再次提交。 */
   savedId?: string | number
 }
 
+/** 向页面区分保存结果待核验与保存已确认但回读失败的数据库编辑状态。 */
 export type DatabaseCatalogDbEditingUi = Readonly<{
   id: string | number
   mode: 'add' | 'edit'

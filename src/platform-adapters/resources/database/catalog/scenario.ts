@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/scenario
- * 职责：校验数据库目录宿主明确提供的正式 Base_DataSet.rowid，不推断或替换页面身份。
- * AI用途：维护目录装配时，确保一次查询只属于本次正式导航绑定的数据空间。
+ * 职责：校验宿主提供的数据库目录数据空间标识和正式模型集合。
+ * 边界：只核对本次绑定的场景，不从其他导航或同名模型推断替代空间。
+ * AI用途：定位目录装配失败时核对原场景键、必需模型和当前执行范围。
  */
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
 import { DATA_SPACE_DESIGN_FORM_KEY, type DataSpaceApi } from '@/platform-adapters/api'
@@ -66,6 +67,7 @@ export function formatDatabaseCatalogResolveFailure(cause: unknown): Error {
   return new Error(`${DATABASE_CATALOG_RESOLVE_HINT} ${detail}`)
 }
 
+/** 宿主指定的场景键、必需模型和有效性检查，限制目录模型核验的范围。 */
 type ResolveDatabaseCatalogScenarioInput = Readonly<{
   /** 宿主本次目录或应用作用域中的正式数据入口。 */
   dataSpace: DataSpaceApi

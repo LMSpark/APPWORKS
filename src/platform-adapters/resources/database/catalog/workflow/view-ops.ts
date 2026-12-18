@@ -1,6 +1,8 @@
 /**
  * @module app:platform-adapters/resources/database/catalog/workflow/view-ops
- * 职责：Base_WorkflowDefinition 按表级查询级联查询；用户条件只由标准 DataView filter 追加。
+ * 职责：核对工作流目录到当前表的查询级联并刷新定义列表。
+ * 边界：必须存在指向当前表键的等值级联，用户过滤不能替代该约束。
+ * AI用途：工作流列表刷新失败时检查父视图、目标字段和实际解析的表键。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {text} from '@/platform-adapters/wire-text-shared'

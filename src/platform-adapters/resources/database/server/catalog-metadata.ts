@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/server/catalog-metadata
- * 职责：服务器目录专题列元数据（loadCatalog 装配后 patch DataTable.columns，供 autoColumns 消费）。
+ * 职责：为服务器目录、注册表单和编辑表单定义列、筛选项及类型选项。
+ * 边界：列元数据只控制展示和输入，注册命令与目录编辑保留独立目标。
+ * AI用途：选用表单字段时区分注册、编辑和筛选场景的可用选项。
  */
 import type {DataColumn, DataSet, SparkNode} from '@spark-appworks/spark-data'
 import {DATABASE_SERVER_MODEL} from './resource'

@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/object-design-metadata
- * 职责：表/视图设计对话框头信息标准子组件（绑定 _Base_TblList / _Base_ViewList 当前选中行）。
+ * 职责：为表和视图设计窗口配置对象头部字段与标准控件。
+ * 边界：头部绑定各自目录的当前对象，字段明细仍由所属字段视图管理。
+ * AI用途：装配设计窗口时区分表头信息与视图属性，沿用正式列定义。
  */
 import type {DataSet, SparkNode} from '@spark-appworks/spark-data'
 import {DATABASE_CATALOG_TABLE_MODEL, DATABASE_CATALOG_VIEW_MODEL} from './table-view'

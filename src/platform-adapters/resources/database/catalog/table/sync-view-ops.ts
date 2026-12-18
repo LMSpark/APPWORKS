@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/database/catalog/table/sync-view-ops
- * 职责：`POST /Table/SyncMetaData/{dbid}/{tableid}` 写命令与未登记视图只读查询编排。
+ * 职责：查询未登记视图名称，按库键与表键同步元数据并刷新字段视图。
+ * 边界：命令确认与字段回读分别判断，回读只接收原目标表的字段。
+ * AI用途：同步已确认但回读失败时引导重新选择原表刷新，避免重复同步。
  */
 import type {DataSet, DataView} from '@spark-appworks/spark-data'
 import {

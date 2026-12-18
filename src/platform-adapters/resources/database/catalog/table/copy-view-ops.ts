@@ -1,6 +1,8 @@
 /**
  * @module app:platform-adapters/resources/database/catalog/table/copy-view-ops
- * 职责：捕获完整表/字段来源，经原 DataView owner 暂存精确副本；unknown 只核原批次，最终读回核对显式主键。
+ * 职责：捕获源表和完整字段集，分阶段暂存副本并按显式键回读。
+ * 边界：源定义改变时停止沿用旧快照，结果未知时只核验原批次。
+ * AI用途：恢复表复制时分别核对源表、目标键、字段明细及已确认阶段。
  */
 import {DataViewFilter, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {
@@ -30,6 +32,7 @@ const copyInputFields = {
   tableDesc: 'copyTableDesc',
 } as const
 
+/** 发起复制时指定的源表键和数据库键，供原表及字段快照核对。 */
 type CopyBeginInput = Readonly<{
   sourceTableId: string
   dbId: string

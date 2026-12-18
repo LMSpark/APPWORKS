@@ -5,6 +5,7 @@
  * AI用途：分开核对人员主键 ID 与关系保存的 rowid，引用改指时要求重选。
  */
 import {buildDataViewKey, type DataRow, type DataView} from '@spark-appworks/spark-data'
+import {isRecord} from '@spark-appworks/spark-utils'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {isKey} from '@/views/features/shared/runtime/use-creator-reference-lookup'
 
@@ -50,10 +51,12 @@ export class ApplicationOwnerCandidates {
   async read(id: unknown, expected?: Candidate): Promise<Candidate> {
     if (!isKey(id)) throw Error('负责人缺少正式人员引用')
     const view = this.lookup
+    assertOwnerLookupScope(view)
     view.queryContext = {...view.queryContext, ownerCandidateId: id}
     const result = await view.requestRefresh({defer: false})
+    assertOwnerLookupScope(view)
     const row = view.rows[0]
-    if (result.refreshStatus !== 'read' || view.queryContext['ownerCandidateId'] !== id
+    if (!result.success || result.refreshStatus !== 'read' || view.queryContext['ownerCandidateId'] !== id
       || row?.['rowid'] !== id || !view.isCompleteResult(1)) {
       throw Error('未能按原键读取唯一可用的负责人')
     }
@@ -83,4 +86,13 @@ export async function withApplicationOwnerAssignment<T>(view: DataView, check: (
   table.bindFormalSaveGuard(captureAssignment)
   assignments.set(view, check)
   try { return await save() } finally { assignments.delete(view) }
+}
+
+/** 唯一性须按原人员引用核对，候选姓名等附加条件可能隐藏同引用的其他档案。 */
+function assertOwnerLookupScope(view: DataView): void {
+  const scope = view.scopeFilter
+  if (view.filterExpression || !scope || !('field' in scope) || scope.field !== 'rowid' || scope.operator !== 'eq'
+    || !isRecord(scope.value) || scope.value['Type'] !== 'GetInputParam' || scope.value['ParamName'] !== 'ownerCandidateId') {
+    throw Error('负责人核验范围已变化，请重新打开应用管理')
+  }
 }

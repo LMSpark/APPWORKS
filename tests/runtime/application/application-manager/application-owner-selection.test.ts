@@ -1,4 +1,5 @@
 import {expect, it} from 'vitest'
+import {PERSON_SCENARIO} from '@/views/features/application/application-manager/model/application-owner-candidates'
 import {bodyText, click, fillCreate, http, open, pickReference, rowButtonFor} from './application-manager-page-test-setup'
 import {settle} from './application-manager-page-harness'
 
@@ -116,3 +117,39 @@ it.each(['RoleIdField', 'CategoryID'].flatMap(field => ['edit', 'create'].map(mo
     expect(http.saves.filter(save => save.table === 'Base_MainBody_RoleUser')).toHaveLength(1)
   },
 )
+
+it.each(['choose', 'save', 'readback'])('rejects a narrowed lookup hiding a duplicate owner reference at %s', async phase => {
+  const {wrapper, view, observed} = await open()
+  rowButtonFor(wrapper, 'needle description', '编辑').click()
+  await settle()
+  await click('选择负责人')
+  const lookup = [...observed].find(runtime => runtime.getDataSet(PERSON_SCENARIO))?.getDataSet(PERSON_SCENARIO)
+    ?.getView('Base_UserInfo', 'applicationOwnerByKey')
+  if (!lookup) throw Error('缺少负责人核验视图')
+  const reads = () => http.reads.filter(read => read.table === 'Base_UserInfo').length
+  let before = reads()
+  const narrow = () => {
+    before = reads()
+    http.records['Base_UserInfo']?.push({ID: 'OTHER-ID', rowid: 'USER-2', UserName: '另一档案'})
+    lookup.filterExpression = {field: 'UserName', operator: 'eq', value: '李四'}
+  }
+  if (phase === 'choose') narrow()
+  await pickReference('李四')
+  if (phase === 'save') narrow()
+  if (phase === 'readback') http.beforeSave = async () => {narrow()}
+  if (phase !== 'choose') await click('保存')
+  expect(http.saves).toHaveLength(phase === 'readback' ? 1 : 0)
+  expect(bodyText()).toContain('负责人核验范围已变化')
+  expect(reads()).toBe(before)
+  if (phase === 'choose') expect(view('Base_MainBody_RoleUser').getEditingRow('OWNER-1')?.['UserIdField']).toBe('USER-1')
+  if (phase === 'readback') {
+    expect(bodyText()).toContain('负责人写入已确认')
+    lookup.filterExpression = undefined
+    await click('核验负责人')
+    expect(bodyText()).toContain('未能按原键读取唯一可用的负责人')
+    http.records['Base_UserInfo']?.pop()
+    await click('核验负责人')
+    expect(bodyText()).not.toContain('编辑应用系统')
+    expect(http.saves).toHaveLength(1)
+  }
+})

@@ -113,7 +113,7 @@
 
 2026-12-18 第 1068 批（CRM、导航宿主与企业办理）。[客户设置](../../src/views/features/application/crm/ui/customer-setting-list.vue#L2)区分权限与移交入口。[导航宿主](03-06-05-query-analysis.md#验收标准)核对唯一资源。[应用直授](../../src/views/features/application/enterprise-regist-manager/model/enterprise-app-authorization-readback.ts#L25)、[模块撤销](../../src/views/features/application/enterprise-regist-manager/model/enterprise-module-authorization-readback.ts#L14)与[默认应用资格](../../src/views/features/application/enterprise-regist-manager/model/enterprise-default-candidate.ts#L11)分开核对原企业和目标。核对 16 份分片，四个目录三类阻断从 16 降至 0。
 
-2026-12-18 第 1067 批（应用管理）。[创建回读](03-01-identity.md#验收标准)核对原企业、本人及登记正文。[负责人选择](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L36)区分人员表主键与关系引用。[删除核验](../../src/views/features/application/application-manager/model/application-delete-settlement.ts#L39)沿原批次核对已派发项和未应用草稿。核对 10 份分片，应用管理三类阻断从 26 降至 0。
+2026-12-18 第 1067 批（应用管理）。[创建回读](03-01-identity.md#验收标准)核对原企业、本人及登记正文。[负责人选择](../../src/views/features/application/application-manager/model/application-owner-candidates.ts#L37)区分人员表主键与关系引用。[删除核验](../../src/views/features/application/application-manager/model/application-delete-settlement.ts#L39)沿原批次核对已派发项和未应用草稿。核对 10 份分片，应用管理三类阻断从 26 降至 0。
 
 2026-12-18 第 1066 批（应用功能管理）。[节点调用](03-03-03-02-node-invocation.md#验收标准)核对原企业、本人和应用。[工具输入](../../src/views/features/application/application-function-management/ui/page-design/node-target-resources.ts#L56)与正式节点分开。[发布对照](../../src/views/features/application/application-function-management/ui/blueprint-state/page-ai-publication-comparison.ts#L42)按文件区分原稿、候选、决定与发布正文，摘要一致不能证明正式采用。核对 21 份分片，应用功能管理三类阻断从 42 降至 0。
 

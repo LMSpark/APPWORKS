@@ -20,7 +20,7 @@ it.each([
   const pending = new Promise<FlowRunDetailPreparedPage>((resolve, reject) => {
     finish = mode === 'reject' ? () => reject(Error('old graph failure')) : () => resolve({
       nodeViewKey: '', edgeViewKey: '', stepViewKey: '', waitingViewKey: '',
-      graphLayout: {nodePositions: {}, edgePaths: {}}, nodeBadges: {}, designNotice: '', nodeBadgeField: 'runGraphBadge', assertHistory: () => {}, observeHistory: () => () => {},
+      graphLayout: {nodePositions: {}, edgePaths: {}}, nodeBadges: {}, designNotice: '', showsWaitingStep: () => false, nodeBadgeField: 'runGraphBadge', assertHistory: () => {}, observeHistory: () => () => {},
     })
   })
   vi.mocked(prepareFlowRunDetailPage).mockReturnValueOnce(pending)

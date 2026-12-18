@@ -12,6 +12,7 @@ AI用途：追踪运行图到步骤明细的只读入口。
 
 <script setup lang="ts">
 import {computed} from 'vue'
+import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {useRoute, useRouter} from 'vue-router'
 import {PageTool} from '@spark-appworks/spark-project-model'
 import rule from './tool/rule.json?raw'
@@ -110,6 +111,8 @@ const host = computed(() => {
       status: () => ({loading: loading.value || graphLoading.value, error: error.value || graphError.value, ready: graphReady.value, designNotice: prepared.value?.designNotice}),
       identity: () => `实例 ${routeQuery.value.wfid} · 模型 ${routeQuery.value.flowid}`,
       canOpenRun: () => runtime.value === current && canOpenRun(),
+      showsWaitingStep: (view: DataView, row: DataRow) =>
+        runtime.value === current && prepared.value?.showsWaitingStep(view, row) === true,
       graph: () => {
         const graph = graphReady.value ? prepared.value : undefined
         if (!graph) return undefined

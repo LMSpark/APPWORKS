@@ -57,6 +57,10 @@ it.each([
     suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode,
   })),
   {name: 'runtime detail with missing steps', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: 'partial'},
+  ...['StepID', 'NodeID', 'FlowID', 'WFOBJID', 'rowid', 'UserID', 'masked', 'multi'].map(fault => ({
+    name: `runtime detail waiting evidence ${fault}`, component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID,
+    suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: `waiting-${fault}`,
+  })),
   {name: 'runtime detail', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: false, formMode: undefined},
   {name: 'runtime detail with state dictionary denied', component: FlowRunDetailPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'detail/ui/flow-run-detail-page', denyDictionary: true, formMode: undefined},
   {name: 'workflow run', component: FlowRunPage, nodeId: FLOW_MONITOR_SCENARIO_ID, suffix: 'run-page/ui/flow-run-page', denyDictionary: false, formMode: undefined},
@@ -109,14 +113,15 @@ it.each([
   bind(monitor, 'WFOBJ_FLOW', instance)
   if (!runtimeDetail) bind(design, 'WFM_WORKFORM')
   bind(monitor, 'Dict_state', {rowid:'STATE', val:'1', txt:'待核实资料'})
-  bind(workbench, 'WFOBJ_FLOW_Waiting', [{rowid: 'W1', wfid: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'},
+  bind(workbench, 'WFOBJ_FLOW_Waiting', [{rowid: 'W1', UserID: 'U1', wfid: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'},
+    ...(formMode === 'waiting-multi' ? [{rowid: 'W3', UserID: 'U2', wfid: 'WF-1', FlowID: 'FM-1', StepID: 'S1', NodeID: 'N1'}] : []),
     {rowid: 'W2', wfid: 'WF-OTHER', StepID: 'S2', NodeID: 'N1'}])
   const form = {rowid: 'OF1', WFOBJID: 'WF-1', FORMID: 'F1', FormPath: '/fixture/business-form', FormParams: 'rowid=BUS-1', FormName: '原业务表单'}
   bind(workbench, 'WFOBJ_FLOW_FORM', formMode === 'valid' ? [form, {...form, rowid: 'OF2', FORMID: 'F2', FormPath: '/fixture/unregistered-form', FormName: '未登记表单'}]
     : formMode === 'conflict' ? {...form, FormParams:'flowobjid=WF-OTHER&rowid=BUS-1'} : formMode === 'foreign' ? {...form, WFOBJID: 'WF-OTHER', FormParams: 'rowid=BUS-OTHER'} : undefined)
   const step = {rowid: 'S1', WFOBJID: 'WF-1', WFMID: 'FM-1', STEPTYPE: '0', StepState: '0', description: '待处理的正式步骤',
     STARTTIME: '2026-11-26 08:00:00', ReceiveNodeModelId: 'N1', SendNodeModelId: 'N2'}
-  const otherStep = {...step, rowid:'S2', description:'仅另一实例待办'}
+  const otherStep = {...step, rowid:'S2', description:'另一实例同键步骤'}
   if(formMode==='history-instance')otherStep.WFOBJID='WF-OTHER'
   if(formMode==='history-model')otherStep.WFMID='FM-OTHER'
   bind(workbench, 'WFOBJ_FLOW_RELATIONLINE_STEP', [step, otherStep])
@@ -163,7 +168,7 @@ it.each([
     if (formMode?.startsWith('history-')) {
       expect(reads.get('WFOBJ_FLOW_RELATIONLINE_STEP')).toMatchObject({WFOBJID:'WF-1'})
       expect(wrapper.text()).toContain(formMode==='history-uncounted'?'结果不完整':'与原实例、模型不符')
-      expect(wrapper.text()).not.toContain('仅另一实例待办')
+      expect(wrapper.text()).not.toContain('另一实例同键步骤')
       expect(wrapper.findComponent(RendererTable).exists()).toBe(false)
       return
     }
@@ -220,7 +225,7 @@ it.each([
       }
       return
     }
-    if (runtimeDetail && formMode && formMode !== 'partial') {
+    if (runtimeDetail && formMode && formMode !== 'partial' && !formMode.startsWith('waiting-')) {
       if (formMode === 'changed-before-open') {
         const button = wrapper.findAll('button').find(item => item.text() === '前往办理')
         if (!button) throw Error('缺少办理入口')
@@ -293,6 +298,15 @@ it.each([
       })
       expect(graph.get('[aria-label="关系图例"]').text()).toContain('○▶ 一对多')
       graph.vm.$emit('select', {kind: 'node', id: 'N1', open: true, control: {cancel: false}})
+      if (formMode?.startsWith('waiting-') && formMode !== 'waiting-multi') {
+        const waiting = workbench.getView('WFOBJ_FLOW_Waiting')!
+        const field = formMode.slice('waiting-'.length)
+        if (field === 'masked') {
+          const access = waiting.fieldAccess.bind(waiting)
+          vi.spyOn(waiting, 'fieldAccess').mockImplementation((row, key) => key === 'NodeID'
+            ? {...access(row, key), read: 'masked'} : access(row, key))
+        } else waiting.rows[0]![field] = field === 'StepID' ? 'S2' : 'OTHER'
+      }
       await flushPromises()
       const drilldown = wrapper.findAllComponents(RendererDialog).find(dialog => dialog.props('title')?.endsWith(' - 步骤信息'))
       expect(drilldown?.props('modelValue')).toBe(true)
@@ -302,9 +316,13 @@ it.each([
       const receivedSteps = drilldown?.getComponent(FlowRunDetailStepTable)
       const stepTable = receivedSteps?.getComponent(RendererTable)
       const rows = stepTable?.findAll('.el-table__row') ?? []
-      expect(rows.map(row => row.text())).toEqual(expect.arrayContaining([expect.stringContaining('待处理的正式步骤'), expect.stringContaining('仅另一实例待办')]))
+      expect(rows.map(row => row.text())).toEqual(expect.arrayContaining([expect.stringContaining('待处理的正式步骤'), expect.stringContaining('另一实例同键步骤')]))
+      if (formMode?.startsWith('waiting-') && formMode !== 'waiting-multi') {
+        expect(rows.some(row => row.text().includes('待办'))).toBe(false)
+        return
+      }
       expect(rows.find(row => row.text().includes('待处理的正式步骤'))?.text()).toContain('待办')
-      expect(rows.find(row => row.text().includes('仅另一实例待办'))?.find('.el-tag').exists()).toBe(false)
+      expect(rows.find(row => row.text().includes('另一实例同键步骤'))?.text()).not.toContain('待办')
       if (denyDictionary) {
         expect(receivedSteps?.text()).toContain('流程步骤状态字典读取失败')
         expect(stepTable?.text()).not.toContain('未签收')

@@ -28,20 +28,7 @@ function bindGraphUnavailable() {
 }
 
 function bindWaitingStep({row, dataSource}) {
-  const waiting = $page.resolveView('A5BADCEE11D2438CB9E75C2453A220A6@WFOBJ_FLOW_Waiting@default')
-  if (!row || !dataSource || !waiting || dataSource.dataSet !== waiting.dataSet) return {visible: false}
-  try {
-    dataSource.captureReadRow(row, ['rowid', 'WFOBJID'])()
-    waiting.captureReadResult()()
-  } catch {
-    return {visible: false}
-  }
-  const id = dataSource.getPkKey(row)
-  const instance = row.WFOBJID
-  return {visible: id !== undefined && typeof instance === 'string' && instance.length > 0
-    && waiting.queryContext.wfid === instance && waiting.rows.some(item =>
-      waiting.fieldAccess(item, 'wfid').read === 'visible' && item.wfid === instance
-      && waiting.fieldAccess(item, 'StepID').read === 'visible' && item.StepID === id)}
+  return {visible: !!row && !!dataSource && detail?.showsWaitingStep(dataSource, row) === true}
 }
 
 function stepStateError() {

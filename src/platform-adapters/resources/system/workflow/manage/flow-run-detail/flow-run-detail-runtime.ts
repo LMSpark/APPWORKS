@@ -16,7 +16,6 @@ import {
   type FlowRunGraphNodeBadges,
 } from './flow-run-detail-graph-projection'
 import {FLOW_MONITOR_SCENARIO_ID, FLOW_WORKBENCH_SCENARIO_ID} from '../flow-runtime-client'
-
 const MONITOR_SCENARIO_ID = FLOW_MONITOR_SCENARIO_ID
 const STEP_MODEL = 'WFOBJ_FLOW_RELATIONLINE_STEP'
 const WAITING_MODEL = 'WFOBJ_FLOW_Waiting'
@@ -31,6 +30,7 @@ export type FlowRunDetailPreparedPage = Readonly<{
   nodeBadgeField: typeof FLOW_RUN_GRAPH_NODE_BADGE_FIELD
   nodeBadges: FlowRunGraphNodeBadges
   designNotice: string
+  showsWaitingStep: (detail: DataView, row: DataRow) => boolean
   assertHistory: () => void
   observeHistory: (invalidate: () => void) => () => void
 }>
@@ -106,7 +106,11 @@ export async function prepareFlowRunDetailPage(
     command.onStepReady?.(assertStep, invalidate => observeQuery(stepView, assertStep, invalidate))
   }
   const assertWaiting = captureHistory(waitingView, '待办')
-  const queries = new Map<DataView, () => void>([[stepView, captureHistoryRows(stepView, assertSteps)], [waitingView, captureHistoryRows(waitingView, assertWaiting, wfid)]])
+  const proofs = new WeakMap<DataRow, () => void>()
+  const queries = new Map<DataView, () => void>([
+    [stepView, captureHistoryRows(stepView, assertSteps, {proofs})],
+    [waitingView, captureHistoryRows(waitingView, assertWaiting, {proofs, waitingInstance: wfid})],
+  ])
   const design = await prepareFlowDesignViews(command.runtime, flowid, {
     captureGraphQuery(view) {
       const file = view.tableName === 'FlowDesignDocument'
@@ -160,6 +164,7 @@ export async function prepareFlowRunDetailPage(
     graphLayout: design.graphLayout,
     nodeBadgeField: FLOW_RUN_GRAPH_NODE_BADGE_FIELD,
     nodeBadges: badges, designNotice,
+    showsWaitingStep: captureWaitingMarkers(stepView, badgeWaiting, proofs),
     assertHistory() {
       command.assertCurrent?.()
       for (const check of queries.values()) check()
@@ -288,12 +293,13 @@ function observeQuery(view: DataView, check: () => void, invalidate: () => void)
 }
 
 /** 运行图和步骤明细共用原行核验。仅待办提供实例参数，其他实例的待办只核归属。 */
-function captureHistoryRows(view: DataView, check: () => void, waitingInstance?: string): () => void {
+function captureHistoryRows(view: DataView, check: () => void, options: HistoryOptions = {}): () => void {
+  const {waitingInstance} = options
   const steps = waitingInstance === undefined
   const fields = steps
     ? ['rowid', 'WFOBJID', 'FlowID', 'WFMID', 'STATUS', 'StepState', 'STEPTYPE', 'SendNodeModelId', 'ReceiveNodeModelId', 'SendUserId', 'ReceiveUserId']
     : ['rowid', 'wfid', 'WFOBJID', 'FlowID', 'StepID', 'NodeID', 'UserID']
-  return captureVisibleRows(view, check, {fields, waitingInstance})
+  return captureVisibleRows(view, check, {fields, ...options})
 }
 
 function captureDesignHistory(view: DataView): () => void {
@@ -303,7 +309,8 @@ function captureDesignHistory(view: DataView): () => void {
   return check
 }
 
-type HistoryFields = Readonly<{fields: readonly string[]; waitingInstance?: string | undefined}>
+type HistoryOptions = Readonly<{waitingInstance?: string; proofs?: WeakMap<DataRow, () => void>}>
+type HistoryFields = HistoryOptions & Readonly<{fields: readonly string[]}>
 
 /** 只追踪当前可读的正式字段，运行图写入的内存徽标不属于原查询。 */
 function captureVisibleRows(view: DataView, check: () => void, options: HistoryFields): () => void {
@@ -311,16 +318,50 @@ function captureVisibleRows(view: DataView, check: () => void, options: HistoryF
   const checks = view.rows.map(row => {
     const visible = (field: string) => Object.hasOwn(row, field) && view.fieldAccess(row, field).read === 'visible'
     const scope = waitingInstance === undefined || (visible('wfid') && row['wfid'] === waitingInstance) ? fields : ['wfid']
-    const readable = scope.filter(visible)
+    const present = scope.filter(field => Object.hasOwn(row, field))
+    const readable = present.filter(visible)
     const verify = readable.length ? view.captureReadRow(row, readable) : undefined
-    return () => {
+    const verifyRow = () => {
       verify?.()
-      if (scope.some(field => visible(field) !== readable.includes(field))) throw Error('流程记录字段可见范围已变化')
+      if (scope.some(field => Object.hasOwn(row, field) !== present.includes(field)
+        || visible(field) !== readable.includes(field))) throw Error('流程记录字段或可见范围已变化')
     }
+    options.proofs?.set(row, verifyRow)
+    return verifyRow
   })
   return () => {
     check()
     if (checks.length !== view.rows.length) throw Error('流程记录范围已变化')
     for (const verify of checks) verify()
+  }
+}
+
+/** 同一步骤可有多人待办。只使用原图已核对的待办行，不按新值重分配标记，也不授予办理权。 */
+function captureWaitingMarkers(steps: DataView, matches: readonly DataRow[], proofs: WeakMap<DataRow, () => void>): FlowRunDetailPreparedPage['showsWaitingStep'] {
+  const originals = new Map(steps.rows.map(row => [row['rowid'], row]))
+  const markers = new Map<string, Array<() => void>>()
+  for (const item of matches) {
+    const key = item['StepID'], original = originals.get(key)
+    const verifyStep = original && proofs.get(original), verifyWaiting = proofs.get(item)
+    if (!identity(key) || !verifyStep || !verifyWaiting) throw Error('缺少原步骤或待办查询依据')
+    const checks = markers.get(key) ?? [verifyStep]
+    checks.push(verifyWaiting)
+    markers.set(key, checks)
+  }
+  return (detail, row) => {
+    if (detail === steps || detail.dataTable !== steps.dataTable || detail.dataSet !== steps.dataSet) return false
+    try {
+      detail.captureReadRow(row, ['rowid', 'WFOBJID', 'ReceiveNodeModelId'])()
+      const key = row['rowid'], original = originals.get(key)
+      if (!identity(key)) return false
+      const checks = markers.get(key)
+      if (!original || !checks) return false
+      for (const check of checks) check()
+      const model = original['FlowID'] ?? original['WFMID']
+      if (!identity(model) || row['WFOBJID'] !== original['WFOBJID'] || detail.queryContext['WFOBJID'] !== row['WFOBJID']
+        || row['ReceiveNodeModelId'] !== original['ReceiveNodeModelId']) return false
+      detail.captureReadRow(row, stepModels(detail, row, model))()
+      return true
+    } catch {return false}
   }
 }

@@ -329,7 +329,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
               const view = files.get(candidate.name)
               if (view && !view.destroyed) {
                 const pending = recoveries.get(workspace) ?? new Map<DataView, Recovery>()
-                pending.set(view, { pageId, name: candidate.name, retry: () => restoreCandidate(candidate) })
+                // 权限恢复时只重试当时未撤回的那份草稿，不按相同正文认领人工重写。
+                let matches: (() => boolean) | undefined
+                try { matches = page.captureFileDelivery(candidate.name) } catch { /* 原绑定已失效，保留待核状态。 */ }
+                pending.set(view, { pageId, name: candidate.name, retry: () => {
+                  if (!matches || view.hasUnconfirmedSave) throw error
+                  return matches() && restoreCandidate(candidate)
+                } })
                 recoveries.set(workspace, pending)
               }
               options.addStatus(`未恢复 ${candidate.name}，请核对原稿：${String(error)}`, 'warning')
@@ -371,7 +377,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         },
       })
       // 先逐文件撤回，再检查选择和审查入口，避免某个文件失败时遗漏其他候选。
-      const restored = restoreInterrupted(result.fileCandidates.filter(candidate => !result.savedDirtyFileNames.includes(candidate.name)))
+      const restored = restoreInterrupted(result.fileCandidates.filter(({name}) =>
+        result.candidateFileNames.includes(name) && !result.savedDirtyFileNames.includes(name)))
       assertWorkspace()
       if (!restored) throw new Error('PAGE_AI_REVIEW_PENDING: 页面候选未全部撤回')
       if (isRequestCurrent && !isRequestCurrent()) {
@@ -468,7 +475,8 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           releaseReview = () => {
             unsubscribeReview()
             // 只撤回尚未决定且正文仍等于候选的原文件，保留已采纳项及人工修改。
-            restoreInterrupted(reviews.value)
+            // 进入审查前已被人工重建的同文稿不属于本轮，切换页面也不自动撤回。
+            restoreInterrupted(reviews.value.filter(item => result.candidateFileNames.includes(item.name)))
           }
           reviews.value = items
         }

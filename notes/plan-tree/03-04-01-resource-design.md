@@ -76,9 +76,9 @@
 
 2026-12-13 第 194 批（03-04-01-02，[输出核对](../../src/services/page-design/page-tool-call.ts#L44)、[同视图字段](../../tests/app/services/page-design-ai-runner.test.ts#L365)及[选项与动作](../../packages/spark-data/src/tests/node-tree/row-bindings.test.ts#L4)本地已核）。交付和采纳时逐项核已载入配置的显式行绑定。视图声明字段投影时只用输出别名和本地计算列，嵌套路径先核首段，聚合结果另查。无投影的正式模型需装配后核实际列，字段存在不授予读写权。
 
-2026-12-13 第 186 批（03-04-01-02，[原候选交付](../../src/services/page-design/page-design-ai-runner.ts#L288)及[人工还原反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1004)本地已核）。生成期间人工还原或改写规则，仍用独立页面工具解析 AI 原稿并捕获绑定场景。原候选核验失败只阻止其采纳，人工稿按当前配置复核，拒绝可继续。场景同文重载后旧候选不得采纳，场景未变可采纳。
+2026-12-13 第 186 批（03-04-01-02，[原候选交付](../../src/services/page-design/page-design-ai-runner.ts#L297)及[人工还原反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1004)本地已核）。生成期间人工还原或改写规则，仍用独立页面工具解析 AI 原稿并捕获绑定场景。原候选核验失败只阻止其采纳，人工稿按当前配置复核，拒绝可继续。场景同文重载后旧候选不得采纳，场景未变可采纳。
 
-2026-12-13 第 185 批（03-04-01-02，[场景修订核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L342)及[替换与撤销反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1029)本地已核）。规则交付时记录实际引用的已加载场景实例与修订。采纳时发现文件重载或编辑后撤销，保留原稿及待审项，允许拒绝后重新生成。未变场景可采纳，人工稿独立核当前配置。
+2026-12-13 第 185 批（03-04-01-02，[场景修订核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L348)及[替换与撤销反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1029)本地已核）。规则交付时记录实际引用的已加载场景实例与修订。采纳时发现文件重载或编辑后撤销，保留原稿及待审项，允许拒绝后重新生成。未变场景可采纳，人工稿独立核当前配置。
 
 2026-12-13 第 184 批（03-04-01-02，[配置核对](../../src/services/page-design/page-tool-call.ts#L24)、[交付反例](../../tests/app/services/page-design-ai-runner.test.ts#L445)和[人工修正](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1089)本地已核）。AI 规则交付与人工采纳时，若工作区已有对应场景配置，按正式模型名或本地表名核对唯一模型及命名视图。无绑定不取配置，未加载场景仍由预览与发布正式装配验证。
 

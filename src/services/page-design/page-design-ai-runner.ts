@@ -167,6 +167,8 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   const page = assertActivePageToolLoaded(command.editor, pageId)
   const before = new Map(PAGE_TOOL_FILE_NAMES.map(name => [name, page.getFileText(name)] as const))
   const written = new Map<PageToolFileName, string>()
+  // 同文不能证明仍是本轮写入。每次受限写入后固定原查询与编辑草稿。
+  const draftsByFile = new Map<PageToolFileName, () => boolean>()
   const session = { aborted: false, editing: true }
   const assertTarget = (): void => {
     if (session.aborted) throw new Error('页面 AI 编辑已取消，禁止继续修改')
@@ -235,13 +237,16 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
     },
     beginFileWrite: name => {
       const previous = page.getFileText(name)
-      if (previous !== (written.get(name) ?? before.get(name))) {
+      if (previous !== (written.get(name) ?? before.get(name)) || draftsByFile.get(name)?.() === false) {
         throw new Error(`PAGE_DESIGN_FILE_CHANGED: ${name} 草稿已变化，请重新核对需求`)
       }
       return () => {
         assertTarget()
         const text = page.getFileText(name)
-        if (session.editing && text !== previous) written.set(name, text)
+        if (session.editing && text !== previous) {
+          written.set(name, text)
+          draftsByFile.set(name, page.captureFileDelivery(name))
+        }
       }
     },
     ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }),
@@ -257,6 +262,10 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
       const proposed = written.get(name)
       return proposed === undefined || original === proposed ? [] : [Object.freeze({ name, before: original, proposed })]
     }))
+  const interrupted = () => command.events?.onInterruptedFiles?.(captureCandidates().filter(({name}) => {
+    // 原视图不可核对时，交给宿主登记待恢复。已证实替换的草稿不能自动撤回。
+    try { return draftsByFile.get(name)?.() !== false } catch { return true }
+  }))
   let sawToolCall = false
   const adapter = command.adapter ?? createAiRunAdapter()
   try {
@@ -311,7 +320,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
     }
   } catch (error) {
     session.editing = false
-    command.events?.onInterruptedFiles?.(captureCandidates())
+    interrupted()
     throw error
   } finally {
     session.editing = false
@@ -321,11 +330,11 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
   ruleValidation = `${PAGE_TOOL_REFERENCE_CHECK_VERSION} · ${ruleValidation}`
   const assertRuleReady = () => {
     if (!missingScenes.size) return assertComponents?.()
-    command.events?.onInterruptedFiles?.(captureCandidates())
+    interrupted()
     throw new Error(`PAGE_DESIGN_RULE_INCOMPLETE: ${ruleValidation}`)
   }
-  const changedFileNames = PAGE_TOOL_FILE_NAMES.filter(name => page.getFileText(name) !== before.get(name))
-  const submittedCandidates = changedFileNames.filter(name => written.get(name) === page.getFileText(name))
+  const ownsDraft = (name: PageToolFileName) =>
+    written.get(name) === page.getFileText(name) && draftsByFile.get(name)?.() === true
   const delivery = createPageDesignInlineDeliveryPort({
     ...(command.allowedOperations === undefined ? {} : { allowedOperations: command.allowedOperations }),
     autoSave: command.saveDirtyFilesAfterRun === true,
@@ -335,6 +344,8 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
     ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}),
   })
   try {
+    const changedFileNames = PAGE_TOOL_FILE_NAMES.filter(name => page.getFileText(name) !== before.get(name))
+    const submittedCandidates = changedFileNames.filter(ownsDraft)
     const deliveryResult = { ...await delivery.save({ ...drafts, assertRuleReady, editor: command.editor, pageId, requestId, changedFileNames: submittedCandidates, assertCurrent: assertTarget, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }), ...(command.savePageFile===undefined?{}:{savePageFile:command.savePageFile}) }), requestId, pageId, nodeId: summary.nodeId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }
     await delivery.trace({ editor: command.editor, pageId, requestId, ...(command.scenarioId === undefined ? {} : { scenarioId: command.scenarioId }) }, deliveryResult)
     if (deliveryResult.status === 'failed') {
@@ -368,13 +379,14 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
       files: command.editor.project.readActivePageProjection(),
       dirtyFileNames: readDirtyFileNames(command.editor),
       changedFileNames,
-      candidateFileNames: submittedCandidates,
+      // 交付和追踪可能异步等待，交还工作台时再核未提交的原稿。
+      candidateFileNames: submittedCandidates.filter(name => savedDirtyFileNames.includes(name) || ownsDraft(name)),
       fileCandidates: captureCandidates(),
       savedDirtyFileNames,
     }
   } catch (error) {
     // 手动保存模式下，交付或追踪期间失效的草稿仍由原宿主回收。
-    if (!command.saveDirtyFilesAfterRun) command.events?.onInterruptedFiles?.(captureCandidates())
+    if (!command.saveDirtyFilesAfterRun) interrupted()
     throw error
   }
 }

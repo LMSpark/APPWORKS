@@ -116,7 +116,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -141,6 +141,11 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       if (!context) throw new Error('缺少运行上下文')
       guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
       wroteCandidate = true
+      if (mode === 'retyped' || mode === 'retypedFailure') {
+        tool.setFileText('script.js','baseline')
+        tool.setFileText('script.js','proposal')
+        if (mode === 'retypedFailure') throw Error('模型中断')
+      }
       if (mode === 'duringPrompt' || mode === 'duringHuman' || mode === 'latePrompt') {
         if (mode === 'duringHuman') tool.setFileText('script.js','human')
         if (mode === 'latePrompt') queueMicrotask(() => { current = false })
@@ -175,6 +180,17 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       await state.saveAll()
       expect(pageFiles.upload).toHaveBeenCalledOnce()
       expect(pageFiles.files.get('demo/script.js')).toBe(expected)
+      return
+    }
+    if (mode === 'retyped' || mode === 'retypedFailure') {
+      expect(tool.getFileText('script.js')).toBe('proposal')
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      expect(state.pageAiReview.value).toHaveLength(mode === 'retyped' ? 1 : 0)
+      if (mode === 'retyped') {
+        state.project.selectNode(null)
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(tool.getFileText('script.js')).toBe('proposal')
+      }
       return
     }
     const promptChanged = mode === 'changedPrompt' || mode === 'modifiedPrompt'
@@ -287,7 +303,7 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       expect(pageFiles.files.get('demo/script.js')).toBe('original draft')
       return
     }
-    if (mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman') {
+    if (mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman' || mode === 'failedRetyped') {
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)
       tool.setFileText('script.js',review.proposed)
@@ -300,6 +316,14 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       expect(tool.getFileText('script.js')).toBe(review.proposed)
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(state.hasUnresolvedPageAiFiles('demo')).toBe(true)
+      if (mode === 'failedRetyped') {
+        tool.setFileText('script.js','baseline')
+        tool.setFileText('script.js',review.proposed)
+        await state.savePageToolFile(target)
+        expect(pageFiles.files.get('demo/script.js')).toBe(review.proposed)
+        expect(pageFiles.upload).toHaveBeenCalledOnce()
+        return
+      }
       if (mode === 'failedSingle') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
       else if (mode === 'failedAll') await state.saveAll()
       expect(pageFiles.upload).not.toHaveBeenCalled()

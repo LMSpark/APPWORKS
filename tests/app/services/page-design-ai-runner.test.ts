@@ -815,3 +815,35 @@ it.each(['complete','cancel','activation'])('releases page knowledge on %s', asy
   else await expect(result).rejects.toThrow(mode === 'activation' ? 'registration failed' : '已取消')
   expect(activate.mock.calls.at(-1)?.[0].knowledgeSignal?.aborted).toBe(true)
 })
+
+it.each(['save','overwrite','interrupt'])('protects a same text replacement after AI writes (%s)', async mode => {
+  const editor = createEditor()
+  const {dataSet, view, id, savePageFile} = await bindScriptFile(editor)
+  const save = vi.fn(savePageFile), interrupted = vi.fn()
+  try {
+    const run = runPageDesignAiSession({
+      editor, requestId:'source-test', pageId:'orders', description:'更新订单',
+      saveDirtyFilesAfterRun:true, savePageFile:save, events:{onInterruptedFiles:interrupted},
+      adapter:createAdapter(async () => {
+        const script = scriptEditor(editor)
+        script.project.writePageFile({fileName:'script.js',text:'proposal'})
+        view.discardEditingRows([id])
+        editor.project.writePageFile({fileName:'script.js',text:'proposal'})
+        if (mode === 'overwrite') script.project.writePageFile({fileName:'script.js',text:'later'})
+        if (mode === 'interrupt') throw Error('模型中断')
+        return 'completed'
+      }),
+    })
+    if (mode === 'save') {
+      const result = await run
+      expect(result.fileCandidates).toEqual([{name:'script.js',before:'baseline',proposed:'proposal'}])
+      expect(result.candidateFileNames).toEqual([])
+    } else {
+      await expect(run).rejects.toThrow(mode === 'interrupt' ? '模型中断' : 'PAGE_DESIGN_FILE_CHANGED')
+      expect(interrupted).toHaveBeenCalledWith([])
+    }
+    expect(save).not.toHaveBeenCalled()
+    expect(view.getEditingRow(id)?.['text']).toBe('proposal')
+    expect(storage.files.get('demo/orders/script.js')).toBe('baseline')
+  } finally { dataSet.destroy(); editor.dispose() }
+})

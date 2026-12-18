@@ -37,6 +37,20 @@ describe('ProjectBlueprint', () => {
     expect(changed).not.toHaveBeenCalled()
   })
 
+  it('按节点交付各自的逻辑场景，策划材料不带物理模型与原记录', () => {
+    const {project} = createWorkspace()
+    const ids = ['orders', 'dispatch']
+    project.replaceBlueprintTree(createRoot(ids.map(nodeId => ({
+      nodeId, projectId: 'crm', parentNodeId: 'homepage_root', kind: 'page', capability: {name: '工单'},
+      dataSpace: {scenarioId: `${nodeId}-space`, models: [{metaName: 'private-table'}]},
+      source: {memo: 'private-row'},
+    }))))
+    const inputs = project.readBlueprintPlanningInputs()
+    expect(inputs.map(node => node.scenarioId)).toEqual([undefined, 'orders-space', 'dispatch-space'])
+    expect(project.readBlueprintNodePlanningInput('orders')).toEqual(inputs[1])
+    expect(JSON.stringify(inputs)).not.toMatch(/private-table|private-row/)
+  })
+
   it('does not expose a ProjectWorkspace-owned page file loading path',()=>{
     expect(ProjectWorkspace.prototype).not.toHaveProperty('selectPage')
     expect(ProjectWorkspace.prototype).not.toHaveProperty('loadPageTool')

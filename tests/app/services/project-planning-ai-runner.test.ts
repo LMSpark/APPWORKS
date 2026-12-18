@@ -148,6 +148,15 @@ describe('runProjectPlanningAiSession', () => {
     expect(input.blueprintNodes.map(node => node.scenarioId)).toEqual(ids.map(() => 'order-space'))
     expect(prompt.includes('dataSpace.scenarioId: order-space')).toBe(ids.length > 0)
     expect(JSON.stringify(input)).not.toMatch(/private-table|private-row/)
+    const scope = mocks.activateProjectPlanningAgentWorkflow.mock.calls.at(-1)?.[0].scopedPlanning
+    if (!scope) throw Error('缺少局部策划工具')
+    expect(scope.readBlueprintPlanningInputs()).toEqual(input.blueprintNodes)
+    expect(scope.flatRows).toEqual(input.blueprintNodes)
+    if (ids.length) {
+      const selected = scope.readBlueprintNodePlanningInput('orders')
+      expect(selected.scenarioId).toBe('order-space')
+      expect(Object.isFrozen(selected)).toBe(true)
+    }
   })
 
   it.each([{ids: []}, {ids: ['orders']}])('keeps explicit planning input and script scope aligned for $ids', async ({ids}) => {

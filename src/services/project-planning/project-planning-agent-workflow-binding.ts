@@ -193,6 +193,7 @@ export function resolveProjectPlanningRunInput(
       title: node.title,
       kind: node.kind,
       requirement: node.requirement,
+      ...(node.scenarioId === undefined ? {} : {scenarioId: node.scenarioId}),
       ...(node.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: node.planningAttachmentRef }),
     }
   })
@@ -293,8 +294,8 @@ export function buildProjectPlanningAgentInput(
     requirement: scoped.requirement,
     ...(scoped.planningAttachmentRef === undefined ? {} : { planningAttachmentRef: scoped.planningAttachmentRef }),
     blueprintNodes: scoped.blueprintNodes.map(node => {
-      const scenarioId = readPlanningScenarioId(project.findNodeById(node.nodeId)?.toNodeData().dataSpace?.scenarioId)
-      return scenarioId === undefined ? node : {...node, scenarioId}
+      readPlanningScenarioId(node.scenarioId)
+      return node
     }),
   }
 }

@@ -122,6 +122,8 @@ export type BlueprintPlanningInput = Readonly<{
   title: string
   /** 蓝图草稿种类；unknown 不得进入正式策划完成结果。 */
   kind: ProjectBlueprintNodeKind | 'unknown'
+  /** 节点引用的逻辑场景，不能据此获取数据权限或推断物理来源。 */
+  scenarioId?: string
   /** 节点短需求，即项目蓝图节点 description。 */
   requirement: string
   /** 策划详细说明附件引用；省略时仅使用 requirement。 */

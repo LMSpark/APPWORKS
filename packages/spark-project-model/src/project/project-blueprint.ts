@@ -657,6 +657,7 @@ function toBlueprintPlanningInput(node: ProjectBlueprintTreeNodeData): Blueprint
   return {
     nodeId: node.nodeId,
     title: node.navigation?.title ?? node.capability.name,
+    ...(node.dataSpace?.scenarioId === undefined ? {} : {scenarioId: node.dataSpace.scenarioId}),
     kind: node.kind,
     requirement,
     ...(planningAttachmentRef === undefined ? {} : { planningAttachmentRef }),

@@ -20,7 +20,7 @@ children?   仅树投影
 
 正式 kind 来自 `spark-utils` 的 module/page/embedded/service/content；unknown 保留读入诊断，不能通过正式策划完成。节点身份是 nodeId，工具身份是 pageId，业务场景身份是 scenarioId。多个节点可以指向同一工具，并保留各自的场景与策划上下文。
 
-`capability.description` 是节点短需求；`readProjectPlanningInput()`、`readBlueprintPlanningInputs()` 和 `readPlanningProjection()` 提供策划输入与有效需求投影。`source` 保留实际后端记录，不是第二套推断字段。
+`capability.description` 是节点短需求；`readProjectPlanningInput()`、`readBlueprintPlanningInputs()` 和 `readPlanningProjection()` 提供策划输入与有效需求投影。单节点和列表策划输入按各自节点保留可选的逻辑场景引用，局部工具与工作流按同一选区读取，不传递模型清单、原始记录或数据权限。`source` 保留实际后端记录，不是第二套推断字段。
 
 ## 工具与调用
 

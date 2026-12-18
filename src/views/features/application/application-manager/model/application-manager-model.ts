@@ -5,7 +5,7 @@
  * AI用途：核对原创建人和企业。负责人 RoleIdField 与 CategoryID 来自视图常驻范围，仅作数据值，不授予权限。
  */
 import * as SparkData from '@spark-appworks/spark-data'
-import type {DataRow, DataSet, DataSetSaveJournal, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
+import type {DataRow, DataSet, DataSetSaveChangesOptions, DataSetSaveChangesViewResult,
   DataSetSaveChangesViewSelector, DataView} from '@spark-appworks/spark-data'
 import type {DataViewEntityPickerProof} from '@spark-appworks/spark-component'
 import {isRecord, toErrorMessage as failure} from '@spark-appworks/spark-utils'
@@ -15,6 +15,7 @@ import {STOPPED_APPLICATION_STATUS} from '@/platform-adapters/application-access
 import {ApplicationDeletion, isOriginalStagedDelete, type StagedApplicationDelete} from './application-delete-settlement'
 import {assertOwnerApplication, readApplicationOwnerRelation, refreshApplicationOwnerRelation, type ApplicationOwnerRelation} from './application-owner-relation'
 import {applicationCreateMain, confirmsApplicationCreate, readCreatedApplicationMain, type ApplicationCreateMain} from './application-create-main'
+import {assertApplicationRecovery, pendingApplicationOwnerBatch} from './application-save-recovery'
 import {ApplicationCreateCompanion, companionReceiptKey} from './application-create-companion'
 import {databaseRelationValues, matchesDatabaseDraft, withApplicationDatabaseSelection} from './application-database-selection'
 import {withApplicationOwnerAssignment, type ApplicationOwnerCandidates} from './application-owner-candidates'
@@ -424,9 +425,15 @@ export class ApplicationManagerRecord {
     return assertCurrent
   }
 
-  private validate(): string {
+  /** 原批次只剩负责人时，主记录的新草稿不参加本次校验和提交。 */
+  private ownerRetryBatch(): string | undefined {
+    if (this.created && !this.creationCompanionsAccepted) return undefined
+    return pendingApplicationOwnerBatch(this.dataSet.saveJournal, this.owner, this.ownerId)
+  }
+
+  private validate(ownerOnly: boolean): string {
     const main = this.main, row = main.getEditingRow(this.appId)
-    const resumeCompanions = this.created && this.mainConfirmed && !this.creationCompanionsAccepted
+    const resumeCompanions = ownerOnly || (this.created && this.mainConfirmed && !this.creationCompanionsAccepted)
     if (!resumeCompanions && !readText(row, 'AppName')) return '请输入应用系统名称'
     if (!resumeCompanions && !readText(row, 'AppDesc')) return '请输入应用系统简称'
     if (this.ownerId === undefined || !readText(this.owner.getEditingRow(this.ownerId), 'UserIdField')) return '请选择负责人'
@@ -591,10 +598,10 @@ export class ApplicationManagerRecord {
         await this.rootCreate?.verify(this.appId)
       } catch (cause) {return {success: false, mainSaved: true, message: failure(cause)}}
     }
+    if (this.confirmedRuntimeEdit) return this.verifyRuntimeEdit(this.confirmedRuntimeEdit)
     if (this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())) {
       return {success: false, mainSaved: true, message: '原提交已确认，仍有未提交的修改，可继续保存'}
     }
-    if (this.confirmedRuntimeEdit) return this.verifyRuntimeEdit(this.confirmedRuntimeEdit)
     return {success: true, mainSaved: true, message}
   }
 
@@ -711,7 +718,7 @@ export class ApplicationManagerRecord {
         if (ownerWrite && !this.confirmedOwner) return {success: false, mainSaved: confirmed, message: '原负责人提交未获确认'}
         const incomplete = result.settlement === 'partial'
         const remaining = incomplete || this.saveViews.some(view => view.hasEditingChanges() || view.dirtyTracking.hasPendingChanges())
-        if (this.confirmedOwner || this.needsCompanionReadback || (!remaining && this.confirmedRuntimeEdit)) return this.verifyConfirmedSave('原提交已确认')
+        if (this.confirmedOwner || this.needsCompanionReadback || (!incomplete && this.confirmedRuntimeEdit)) return this.verifyConfirmedSave('原提交已确认')
         if (this.created && !this.creationCompanionsAccepted) {
           return {success: false, mainSaved: this.mainConfirmed, message: '原提交已核验，仍有依附记录待确认'}
         }
@@ -730,26 +737,34 @@ export class ApplicationManagerRecord {
         return {success: false, mainSaved: true, message: `应用主记录回读未确认：${failure(cause)}`}
       }
     }
-    if (this.needsOwnerReadback || this.needsCompanionReadback || this.runtimeEditReadback) {
+    // 负责人未办完时可单独补办。若主表又有新修改，先核对上次已写入的状态和地址。
+    if (this.needsOwnerReadback || this.needsCompanionReadback || this.runtimeEditReadback
+      || (this.confirmedRuntimeEdit && this.main.hasEditingChanges(this.appId))) {
       return this.verifyConfirmedSave(this.created ? '新增成功' : '保存成功')
     }
     let problem = ''
-    try { problem = this.validate() } catch (cause) { problem = failure(cause) }
+    const ownerBatch = this.ownerRetryBatch()
+    try { problem = this.validate(ownerBatch !== undefined) } catch (cause) { problem = failure(cause) }
     if (problem) return {success: false, mainSaved: this.mainConfirmed, message: problem}
     const main = this.main, owner = this.owner
     const ownerTarget = this.ownerId === undefined ? [] : [{tableName: owner.tableName, viewId: owner.viewId, ids: [this.ownerId]}]
     const mainTarget = {tableName: main.tableName, viewId: main.viewId, ids: [this.appId]}
     try {
       if (!this.created || this.creationCompanionsAccepted) {
-        const stop = this.capturePlannedStop()
+        const stop = ownerBatch ? undefined : this.capturePlannedStop()
         const ownerIntent = await this.captureOwnerSaveIntent()
         if (stop) {
           stop.assertCurrent()
           await stop.checkDefaultReference()
           stop.assertCurrent()
-        } else if (this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
+        } else if (!ownerBatch && this.needsDefaultExitCheck()) throw Error('待提交的停用状态已变化，请重新保存')
         ownerIntent.assertCurrent()
-        const patch = main.getEditingPatch(this.appId)
+        // 等待负责人或默认应用核对期间也可能产生新的主表草稿。
+        if (this.confirmedRuntimeEdit && main.hasEditingChanges(this.appId)) return this.verifyRuntimeEdit(this.confirmedRuntimeEdit)
+        if (ownerBatch && (ownerBatch !== this.ownerRetryBatch() || !ownerIntent.change)) {
+          throw Error('原负责人批次或草稿已变化，请重新核对')
+        }
+        const patch = ownerBatch ? undefined : main.getEditingPatch(this.appId)
         const status = patch?.['AppType'], address = patch?.['WebUrl']
         if ((status !== undefined && typeof status !== 'string') || (address !== undefined && typeof address !== 'string')) {
           throw Error('应用状态和运行地址必须是文本')
@@ -964,21 +979,6 @@ function prepareApplicationDeleteRows(view: DataView, appId: string) {
     return {id, row, assertOriginal}
   })
   return {view, rows}
-}
-
-/** 只允许原批各分项的结算状态推进，表、视图、来源和原行键必须保持一致。 */
-function assertApplicationRecovery(original: DataSetSaveJournal, result: DataSetSaveJournal, current: DataSetSaveJournal): void {
-  const matches = (journal: DataSetSaveJournal) => journal.batchId === original.batchId
-    && journal.views.length === original.views.length && original.views.every((item, index) => {
-      const next = journal.views[index]
-      return next?.tableName === item.tableName && next.viewId === item.viewId && next.owner === item.owner
-        && next.resourceType === item.resourceType && next.ids.length === item.ids.length
-        && item.ids.every((id, position) => next.ids[position] === id)
-    })
-  if (!matches(result) || !matches(current) || result.views.some((item, index) =>
-    item.state !== current.views[index]?.state || item.confirmedCount !== current.views[index].confirmedCount)) {
-    throw Error('原保存批次或办理对象已变化')
-  }
 }
 
 /** 应用维护只允许改业务字段，创建企业和创建人不随使用或负责人变更。 */

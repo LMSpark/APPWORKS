@@ -48,7 +48,7 @@
 
 2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L138)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。
 
-2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L559)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L105)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
+2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L572)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L105)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
 
 [两类场景来源](../../tests/app/dev/page-publication-component-contracts.ts#L275)各核五种情况。缺少宿主、直接使用未登记的 r-input 或缺少由表格筛选区生成的 r-filter 时，快照与指针均零写入。快照读回期间移除筛选组件则保留已确认快照、停止切换指针。登记齐全时指针写一次并读回。正式停用仍须核所有实际消费者。
 
@@ -78,7 +78,7 @@
 
 2026-12-14 第 230 批（05-01-01、05-01-02，本地验证）。[表格分组](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L241)投影前按当前宿主登记检查要求。版本不匹配时提示并阻止创建该列和行子树，其他列继续。[两个挂载实例](../../tests/ui/renderer/data-table/renderer-table-auto-columns.test.ts#L101)使用同一份规则和独立注册表，分别证明匹配时显示及不匹配时拒绝。跨企业切换、双应用正式消费另验。
 
-2026-12-14 第 229 批（05-01-01、04-01，本地验证）。[组件版本检查](../../packages/spark-component/src/components/component-version.ts#L21)捕获原规则静态组件要求，[设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L557)在新增快照和切换指针前重新核对登记。[发布反例](../../tests/app/dev/page-publication-component-contracts.ts#L115)覆盖两种场景来源、嵌套组件及发布中途替换。初始不匹配零写入，中途不匹配保留已确认快照并阻止切换。原回执核验独立，未验实服。
+2026-12-14 第 229 批（05-01-01、04-01，本地验证）。[组件版本检查](../../packages/spark-component/src/components/component-version.ts#L21)捕获原规则静态组件要求，[设计器](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L570)在新增快照和切换指针前重新核对登记。[发布反例](../../tests/app/dev/page-publication-component-contracts.ts#L115)覆盖两种场景来源、嵌套组件及发布中途替换。初始不匹配零写入，中途不匹配保留已确认快照并阻止切换。原回执核验独立，未验实服。
 
 2026-12-13 第 228 批（05-01-01，本地验证）。[内置登记](../../packages/spark-component/src/components/register-renderers.ts#L245)使用构建时组件包版本，扩展可用 meta.componentVersion。配置页通过 [requiredComponentVersion](../../packages/spark-component/src/components/shared-types.ts#L48) 明确要求精确版本。[通用渲染器](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L559)在钩子和子树前核验，未指定时保留原行为。[重开反例](../../tests/ui/component/spark-component-renderer.test.ts#L44)核替换、停用和已开实例。交叉类型仅从唯一同名声明取说明。此合同只覆盖经通用渲染器的配置节点，不能推断受控子节点、Vue 直用或线上已启用版本。
 

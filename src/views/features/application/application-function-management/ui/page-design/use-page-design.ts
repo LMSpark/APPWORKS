@@ -6,6 +6,7 @@
  * AI用途：调整页面设计动作或交付发布 saga 时定位本模块。
  */
 import { comparePageAiPublication } from '../blueprint-state/page-ai-publication-comparison'
+import { createPageFileResourceTarget } from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import { computed, inject, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getNavTree, resolveNavNodeRuntimeTarget, useNav, type RuntimeNavigationItem } from '@spark-appworks/spark-app'
 import { assertRuntimeDataSetPlanViewDefaults, buildDataViewKey, ensureDataSetStaticInputTable, parseRuntimeDataSetPlanFile,
@@ -349,7 +350,7 @@ export function usePageDesign(state: DevState) {
     const mainScenarioId = String(current.value('conid') ?? '').trim()
     const originalVersionId = String(current.value('VersionId') ?? '')
     let expectedVersionId = originalVersionId
-    const fileViews=new Map<ProjectModel.PageToolFileName, {view:DataView; assertQuery:()=>void}>()
+    const fileViews=new Map<ProjectModel.PageToolFileName, {view:DataView; assertQuery:()=>void; assertFile:()=>void}>()
     const written: string[] = []
     const confirmed: string[] = []
     const attemptedSnapshots: string[] = []
@@ -363,14 +364,14 @@ export function usePageDesign(state: DevState) {
         if(state.pageToolFileDataViewState(pageId,fileName).view!==view)throw new Error('文件视图已更换')
       } catch(cause) {throw new Error(`${fileName} 原查询已变化，请重新核对发布文件`,{cause})}
       const row=view.currentRow
-      const id=row?view.getPkKey(row):undefined
-      if(!row||id===undefined)throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
-      if(view.destroyed || view.loadingError || view.fieldAccess(row,'text').read!=='visible'){
-        throw new Error(`PAGE_TOOL_FILE_FIELD_HIDDEN: ${fileName} 文件正文不可读，不能发布`)
-      }
+      if(!row || view.destroyed || view.loadingError)throw new Error(`${fileName} 工作文件不可读，不能发布`)
+      if (view.dirtyTracking.hasPendingChanges() || view.hasEditingChanges()) throw new Error(`${fileName} 存在未保存的文件 DataView 修改，不能发布`)
+      file.assertFile()
+      const id=view.getPkKey(row)
+      if(id===undefined)throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
       const edited=view.getEditingRow(id)??row
       if(row['pageId']!==pageId||row['fileName']!==fileName||typeof edited['text']!=='string')throw new Error(`${fileName} 文件 DataView 身份或文本无效`)
-      if(view.dirtyTracking.hasPendingChanges(id)||view.hasEditingChanges(id))throw new Error(`${fileName} 存在未保存的文件 DataView 修改，不能发布`)
+
       if(view.hasUnconfirmedSave)throw new Error(`${fileName} 的文件 DataView 提交回执仍待核验，不能发布`)
       return edited['text']
     }
@@ -487,7 +488,19 @@ export function usePageDesign(state: DevState) {
       assertTarget()
       await Promise.all(DELIVERY_FILES.map(async fileName=>{
         const view=await state.loadPageToolFileDataView({pageId,fileName})
-        fileViews.set(fileName,{view,assertQuery:view.captureReadResult()})
+        const original = view.currentRow
+        if (!original) throw new Error(`${fileName} 文件 DataView 缺少工作行`)
+        // 原查询可持有刚经保存回读的工作行。交接时核当前字段许可和正式工作文件键。
+        const target = createPageFileResourceTarget({appId:projectId,pageId,fileName})
+        const assertFile = () => {
+          if (['fileKey','pageId','fileName','versionId','text'].some(field => view.fieldAccess(original,field).read !== 'visible')) {
+            throw new Error(`PAGE_TOOL_FILE_FIELD_HIDDEN: ${fileName} 工作文件身份或正文不可读，不能发布`)
+          }
+          if (view.currentRow !== original || original['fileKey'] !== target.key || original['versionId'] !== '') {
+            throw new Error(`${fileName} 工作文件或版本已改变，不能发布`)
+          }
+        }
+        fileViews.set(fileName,{view,assertQuery:view.captureReadResult(),assertFile})
       }))
       assertTarget()
       const texts = new Map(DELIVERY_FILES.map(name=>[name,readFileText(name)]))
@@ -560,6 +573,9 @@ export function usePageDesign(state: DevState) {
       const assertNewPublicationReady = () => {
         review.assertCurrent()
         assertComponentVersions()
+        for (const [fileName, text] of texts) {
+          if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改，未更新发布引用`)
+        }
         if (state.pageDesignAiRunning.value || state.hasUnresolvedPageAiFiles(pageId)) {
           throw new Error('请先完成页面 AI 编辑和文件审查')
         }
@@ -581,9 +597,6 @@ export function usePageDesign(state: DevState) {
       const assertCapturedFiles = () => {
         assertTarget()
         assertPublicationDraftsSettled()
-        for (const [fileName, text] of texts) {
-          if (readFileText(fileName) !== text) throw new Error(`${fileName} 交付期间 DataView 已修改，未更新发布引用`)
-        }
       }
       const assertPlanViewDefaults = (assembledRuntime?: ProjectModel.PageRuntime) => {
         if (!useDatasetPublication) return

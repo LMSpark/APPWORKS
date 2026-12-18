@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1106 批（01-03-01-04，本地验证）。[页面交付](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L495)逐文件绑定原视图、查询、工作行和正式文件键。[发布前复核](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L573)工作版本、页面、文件名、已保存正文和当次字段许可。初始不可读时不写快照，快照回读后失效时不更新发布指针。[字段遮蔽](../../tests/app/dev/page-publication-ai-review.ts#L360)及[键和版本变化](../../tests/app/dev/page-publication-ai-review.ts#L388)已本地复核，正式发布和企业采用另验。
+
 2026-12-18 第 1105 批（01-03-01-04，本地验证）。[页面工具](../../packages/spark-project-model/src/page/page-tool.ts#L153)区分同源重读与解绑重挂。[加载工作稿](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L219)时逐文件记录原视图、查询和行，[审查](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L416)时复核。原文件重载或解绑后，旧候选不能读写新稿、阻塞新文件或在切换时撤回新稿。暂时不可读的原稿仍待审查。[同源重读与解绑重挂](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L290)已本地复核，正式发布与企业采用另验。
 
 2026-12-18 第 1104 批（01-03-01-03，本地验证）。[页面工具](../../packages/spark-project-model/src/page/page-tool.ts#L161)在[需求发起时](../../src/services/page-design/page-design-ai-runner.ts#L171)逐文件固定查询、绑定及草稿。[首次写入](../../src/services/page-design/page-design-ai-runner.ts#L238)核原来源，后续写入核本轮最后一次实际修改。[工单用例](../../tests/app/services/page-design-ai-runner.test.ts#L851)覆盖人工同文重写、同文重查、重新绑定和运行后才取得正式文件，均拒绝旧任务写入。未替换的原稿可继续办理。正式发布与企业采用仍待独立取证。

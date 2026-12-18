@@ -356,6 +356,52 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     } finally { wrapper.unmount();factory.mockRestore();activation.mockRestore() }
     await checkIndependentPublication(expected,1)
   })
+
+  it.each(['fileKey','pageId','fileName','versionId'])('checks working file identity proof for %s before snapshots and pointer writes', async field => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const view = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
+      const access = view.fieldAccess.bind(view)
+      let masked = true
+      vi.spyOn(view,'fieldAccess').mockImplementation((row,key) => masked && key === field
+        ? {...access(row,key),read:'masked'} : access(row,key))
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(designVersions.size).toBe(0)
+      expect(save).not.toHaveBeenCalled()
+      expect(state.statusMessages.value.at(-1)?.text).toContain('不可读')
+      masked = false
+      beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'publication-manifest.json') masked = true
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(masked).toBe(true)
+      expect(designVersions.size).toBeGreaterThan(0)
+      expect(state.statusMessages.value.at(-1)?.text).toContain('不可读')
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
+
+  it.each(['fileKey','versionId'])('rejects a changed working file identity after snapshot readback (%s)', async field => {
+    configurePublicationSources('Dataset Plan')
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const view = await state.loadPageToolFileDataView({pageId:'orders-page',fileName:'script.js'})
+      const row = view.currentRow!
+      beforePublicationVersionRead.mockImplementation(async name => {
+        if (name === 'publication-manifest.json') row[field] = 'another-version'
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(row[field]).toBe('another-version')
+      expect(state.statusMessages.value.at(-1)?.text).toContain(field === 'fileKey' ? '工作文件身份或正文不可读' : '工作文件或版本已改变')
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.has('orders-page-node')).toBe(false)
+    } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
+  })
 }
 
 /** 设计器释放后只从节点指针和原版本文件重新进入，不使用工作台的清单对象。 */
@@ -440,4 +486,5 @@ async function checkRuntimeConsumption(
     dynamic.disposePageRuntimes()
     expect(runtime.destroyed).toBe(true)
   } finally {dynamic.disposePageRuntimes()}
+
 }

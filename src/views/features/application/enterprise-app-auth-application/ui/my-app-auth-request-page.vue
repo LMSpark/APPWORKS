@@ -318,9 +318,11 @@ watch(detailReady, (shown, _, onCleanup) => {
   }
   events.on('requestStateChanged', expire)
   events.on('currentRowChanged', expire)
+  events.on('configChanged', expire)
   onCleanup(() => {
     events.off('requestStateChanged', expire)
     events.off('currentRowChanged', expire)
+    events.off('configChanged', expire)
   })
 }, {flush: 'sync'})
 </script>

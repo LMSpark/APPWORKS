@@ -44,6 +44,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1144 批（02-02-02，本地验证）。工作包 03，FR-03-04、G-04。[申请详情](../../src/views/features/application/enterprise-app-auth-application/ui/my-app-auth-request-page.vue#L321)与[双方提交结果](../../src/views/features/application/enterprise-app-auth-application/ui/app-auth-submission-result.vue#L130)在查询条件改变、尚未刷新时立即撤下旧状态、进入按钮与决定核对结论，保留保存回执。[申请方](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-entry.test.ts#L328)旧按钮零读取且不导航，重读原键显示已撤销。[审核方](../../tests/runtime/application/enterprise-app-auth/enterprise-app-auth-handoff.test.ts#L181)按原键恢复核对，全程只提交一次。跨企业同键映射、并发条件及实际撤销强制仍待实服。
+
 2026-12-19 第 1143 批（02-02-01，本地验证）。工作包 01、02，FR-01-02。[目录卡片](../../src/views/app/AppList.vue#L101)与[应用投影](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L130)共用[可读系统标志](../../src/platform-adapters/application-access/lowcode-application-catalog.ts#L91)。只按数字或文本 0、1 标注应用或应用工场。[卡片验证](../../tests/app/views/app/app-list-dataview.test.ts#L436)覆盖四种合法值、六种异常值及隐藏字段。IsSys 不决定默认项目、应用归属或本人入口。正式启用、导航及业务查询仍须分企业取证。
 
 第七百七十批（02-02-03）。[关联库详情](../../src/views/features/application/application-context/ui/application-database-relations-content.vue#L51)按原键及类型唯一匹配数据库，身份与目标字段均可读才显示该字段。[四项回归](../../tests/runtime/application/application-manager/application-database-picker.test.ts#L334)覆盖近似引用、身份或地址不可读及正常呈现。地址不可读仍可显示获准端口。通用共享仍待资源方提供版本、授权范围及撤销合同，须用消费应用核已开实例下次访问和新开访问。

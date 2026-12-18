@@ -324,3 +324,38 @@ it.each(['独立', '内嵌'])('%s申请回读拒绝记录只展示原键本次�
   expect(card()).not.toContain('需补齐材料')
   expect(http.saves).toHaveLength(1)
 })
+
+it.each(['详情', '回执'])('%s 查询条件改变后立即撤下旧入口，重读原键接受撤销', async surface => {
+  const row = http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!
+  row['auth_status'] = 'ACTIVE'
+  const detail = surface === '详情'
+  const {runtime} = await open(detail ? MyPage : ApplyPage, MY)
+  if (detail) await click('查看当前结果')
+  else {
+    await click('申请')
+    http.confirmRequest = () => ({...row})
+    await click('提交申请')
+  }
+  const view = runtime().resolveView(`${MY}@enterprise_app_auth@${detail ? 'byId' : 'bySubmittedId'}`)!
+  const button = buttons('进入应用')[0]!
+  expect(button).toBeDefined()
+  const before = reads().length
+  view.filterExpression = {field: 'id', operator: 'eq', value: 'A2'}
+  await nextTick()
+  expect(buttons('进入应用')).toHaveLength(0)
+  expect(document.body.textContent).toContain('原申请读取已失效')
+  button.click()
+  await flushPromises()
+  expect(reads()).toHaveLength(before)
+  expect(openBusinessHome).not.toHaveBeenCalled()
+  view.filterExpression = undefined
+  http.records['enterprise_app_auth']!.find(item => item['id'] === 'A1')!['auth_status'] = 'REVOKED'
+  if (detail) {
+    await click('关闭')
+    await click('查看当前结果')
+  } else await click('重新核对关系')
+  const result = document.querySelector(detail ? '[role="dialog"]' : '.app-auth-submission-result')
+  expect(result?.textContent).toContain('已撤销')
+  expect(buttons('进入应用')).toHaveLength(0)
+  expect(http.saves).toHaveLength(detail ? 0 : 1)
+})

@@ -127,6 +127,7 @@ function expireResult(): void {
 }
 view?.events.on('requestStateChanged', expireResult)
 view?.events.on('currentRowChanged', expireResult)
+view?.events.on('configChanged', expireResult)
 
 watch(() => props.submission, () => {
   originalSource = undefined
@@ -136,6 +137,7 @@ onBeforeUnmount(() => {
   generation++
   view?.events.off('requestStateChanged', expireResult)
   view?.events.off('currentRowChanged', expireResult)
+  view?.events.off('configChanged', expireResult)
   if (view && !view.destroyed) view.resetState()
 })
 </script>

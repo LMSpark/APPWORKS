@@ -177,3 +177,24 @@ it.each(['REVOKED', 'PENDING'])('申请方详情同键刷新为 %s 后撤下原�
   expect(text()).not.toContain('进入应用')
   expect(http.saves).toHaveLength(0)
 })
+
+it('审核查询条件改变后撤下原拒绝意见结论，保留回执并按原键重读', async () => {
+  const {wrapper, runtime} = await open(ReviewPage, REVIEW)
+  await click('审核')
+  await typeInput('可选，拒绝时将写入审批意见', '待补材料')
+  await click('不通过')
+  const result = () => wrapper.get('.app-auth-submission-result').text()
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  const view = runtime().resolveView(`${REVIEW}@enterprise_app_auth@byDecisionId`)!
+  const before = decisionReads().length
+  view.filterExpression = {field: 'id', operator: 'eq', value: 'R2'}
+  await wrapper.vm.$nextTick()
+  expect(result()).not.toContain('当前拒绝意见与本次提交一致')
+  expect(result()).toContain('已收到「不通过」的保存回执')
+  expect(decisionReads()).toHaveLength(before)
+  view.filterExpression = undefined
+  await click('重新核对关系')
+  expect(result()).toContain('当前拒绝意见与本次提交一致')
+  expect(decisionReads().at(-1)).toContain('"Name":"decisionRecordId","Value":"R1"')
+  expect(http.saves).toHaveLength(1)
+})

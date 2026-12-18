@@ -1,8 +1,14 @@
-/** 维度来源配置按提交前的正式查询范围、行键和字段核对回读。 */
+/**
+ * @module app:platform-adapters/resources/structured-config/dimension-source/source-readback
+ * 职责：按提交前的查询范围、正式行键和已捕获字段核对维度来源配置。
+ * 边界：只比较本次有权确认的字段，独立引用查询保留原浏览视图。
+ * AI用途：检查回读时复核查询输入与结果有效性，再按字段类型比较原值。
+ */
 import type {DataRow, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'
 import {changed, formalBit, refreshView, type FieldKind, type Id} from './view-support'
 
+/** 原正式行键与本次回读需要逐项核对的字段值。 */
 export type ExpectedSourceRow = Readonly<{id: Id; fields: ReadonlyArray<readonly [string, unknown]>}>
 
 function integer(value: unknown): number {
@@ -55,6 +61,7 @@ export async function readCompleteSourceView(view: DataView, assertRead: () => v
   return () => {assertRead(); assertResult()}
 }
 
+/** 独立引用查询所需的模板视图、查询上下文、当前范围检查及失败提示。 */
 type ReferenceRead = Readonly<{
   template: DataView; queryContext: DataView['queryContext']; assertCurrent: () => void; failure: string
 }>
@@ -80,6 +87,7 @@ export async function readDimensionReference<T>({template, queryContext, assertC
   })
 }
 
+/** 将正式回读行与原期望按字段类型比对，允许指定字段使用专用比较方法。 */
 type SourceRowInspection = Readonly<{
   view: DataView; row: DataRow; expected: ExpectedSourceRow; kinds: Readonly<Partial<Record<string, FieldKind>>>
   compare?: Readonly<Partial<Record<string, (expected: unknown, actual: unknown) => boolean>>>

@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/data-code/design-ops
- * 编码定义的领域编译与提交范围；查询、草稿、权限及提交仍由正式DataSet/DataView负责。
+ * 职责：编译编码主定义与分段描述，限定分类、顺序号和设计各自的提交范围。
+ * 边界：查询、草稿、权限及提交由原 DataSet 与 DataView 管理。
+ * AI用途：选择分类或顺序号时核对目标节点，保存未结清时先处理原批次。
  */
 import type {CrudResult, DataRow, DataSet, DataSetSaveChangesResult, DataView} from '@spark-appworks/spark-data'
 

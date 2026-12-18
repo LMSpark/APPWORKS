@@ -1,12 +1,14 @@
 /**
  * @module app:lowcode/resources/structured-config/data-code/example-workspace
- * 职责：示例函数接入只读语义DataView，显式刷新后写回原主视图编辑覆盖。
- * 边界：不持第二草稿、不提交设计；失败、并发编辑、失效目标不覆盖原示例。
+ * 职责：通过只读视图请求编码示例，显式刷新后更新原主视图的编辑值。
+ * 边界：不另存草稿或提交设计，读取失败、并发编辑或目标失效时保留原示例。
+ * AI用途：在原设计实例刷新示例，将结果交给用户确认后再保存设计。
  */
 import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {CodeExampleClient} from '@/platform-adapters/api'
 import {getCodeExamplePlan} from './example-plan'
 
+/** 同一设计数据集与只读示例服务，供装配示例查询视图。 */
 type Options=Readonly<{dataSet:DataSet;client:Pick<CodeExampleClient,'read'>}>
 const name='CodeExamplePreview',resource={resourceType:'code-example',resourceId:'TestGetCodeString'}
 /** 相同输入可能来自新一轮查询，预览只对发起时的主定义、分段及类型字典有效。 */
@@ -19,8 +21,10 @@ function capturePreview(dataSet:DataSet){
   })
   return {plan,assertCurrent:()=>{for(const check of checks)check()}}
 }
+/** 按当前设计生成示例，复核原输入和目标后只更新主视图草稿。 */
 export class CodeExampleWorkspace {
   readonly view:DataView
+  /** 在原数据集登记唯一示例表和手动刷新的单行视图。 */
   constructor(private readonly options:Options){
     const {dataSet,client}=options
     if(dataSet.getTable(name))throw new Error('编码示例资源已存在')

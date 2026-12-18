@@ -1,5 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/data-code/resource
+ * 职责：按执行应用装配编码目录、设计与引用来源场景。
+ * 边界：示例与初始化分别按设计数据集复用，拒绝已释放或场景不符的实例。
+ * AI用途：选择设计页工作区时区分草稿示例预览与已保存规则的初值维护。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import { CodeInitializationClient, CodeExampleClient } from '@/platform-adapters/api'
@@ -11,6 +14,7 @@ import {CodeExampleWorkspace} from './example-workspace'
 const initializationWorkspaces=new WeakMap<DataSet,CodeInitializationWorkspace>()
 const exampleWorkspaces=new WeakMap<DataSet,CodeExampleWorkspace>()
 
+/** 编码设计的静态入口，按场景装配数据集并按实例复用示例与初始化工作区，无需构造对象。 */
 export class LowcodeDataCode {
   static readonly navigationScenarioId = 'A133D679691178F192D7E9DA06829506'
   static readonly catalogMetaName = 'Base_CodeDesign'

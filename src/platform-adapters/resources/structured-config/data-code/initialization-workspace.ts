@@ -10,12 +10,15 @@ import {ensureDataSetStaticInputTable,type CrudResult,type DataSet,type DataSetS
 import {getCodeInitializationPlan,type CodeInitializationPlan} from './initialization-plan'
 import {resolveCodeInitializationDate,type InitializationDate} from './initialization-date'
 
+/** 初始化弹窗使用的数据集、运行服务、组合读取能力与可选时钟。 */
 type Options=Readonly<{dataSet:DataSet;runtime:DataSpaceRuntimeApi;client:Pick<CodeInitializationClient,'read'>;now?:()=>Date}>
+/** 协调初始化日期与组合编辑，保存未确认时只核验原批次，明确未生效后保留草稿。 */
 export class CodeInitializationWorkspace {
   readonly inputs:DataView
   readonly view:DataView
   date:InitializationDate={visible:false,format:'',valueFormat:'',dateType:'date',value:''}
   private plan:CodeInitializationPlan|undefined
+  /** 在同一数据集装配本地输入视图和初始化视图，结合当前计划与日期读取目标。 */
   constructor(private readonly options:Options){
     const {dataSet}=options
     ensureDataSetStaticInputTable(dataSet,'CodeInitializationInput',[{name:'inputId',primary:true},{name:'range'},{name:'date'}])

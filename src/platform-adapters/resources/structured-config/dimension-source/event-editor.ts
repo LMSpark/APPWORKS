@@ -56,6 +56,7 @@ export class DimensionSourceEventEditor {
   #verifyReadback: (() => Promise<DataRow>) | undefined
   #persisted: Readonly<Record<string, string | number>> | undefined
 
+  /** 绑定原数据集中的事件模板、编码查询、规则和来源引用视图。 */
   constructor(input: DimensionSourceEventEditorInput) {
     this.#input = input
     const {dataSet} = input

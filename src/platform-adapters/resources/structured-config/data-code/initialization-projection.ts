@@ -8,8 +8,11 @@ import type {DataRow,DataView} from '@spark-appworks/spark-data'
 import type {DataSpaceQueryContext} from '@spark-appworks/spark-data'
 import type {CodeInitializationInput} from '@/platform-adapters/api/platform/resources/structured-config/data-code/initialization-client'
 
+/** 按本次组合查询条件和原规则的格式、增量、循环列确定的初始化目标。 */
 export type CodeInitializationTarget=CodeInitializationInput&Readonly<{format:string;increment:number;loopColumns:readonly string[]}>
+/** 组合视图的一行及其正式记录标识和前缀，标识为空时须核对新增权限。 */
 export type InitializationCandidate=Readonly<{row:DataRow;recordId:string;prefix:string}>
+/** 与新行字段访问结果同形的能力描述，已有记录沿原查询取得权限。 */
 type Access=ReturnType<DataView['newRowFieldAccess']>
 export const initializationDenied:Access={read:'invisible',write:'denied',component:'hidden',required:false,writeMode:'readonly'}
 /** @param input 本次函数结果、正式查询、目标和原新增字段访问合同。 @returns 未持编辑态的不可变查询投影。 */

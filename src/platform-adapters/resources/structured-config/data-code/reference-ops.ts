@@ -6,8 +6,11 @@
  */
 import {buildDataViewKey, RequestState, resolveDataViewKey, type DataRow, type DataSet, type DataView} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'
+/** 表选择器交回的正式表键、表名、显示字段、值字段及说明。 */
 export type CodeTableSelection = Readonly<{TableRowid: string; TableName: string; TextFieldName: string; ValueFieldName: string; description: string}>
+/** 从原分类或业务表配置读取的表身份和字段引用。 */
 export type CodeStoredReference = Readonly<{tableId: string; tableName: string; textField: string; valueField: string}>
+/** 在原来源数据集中恢复分类或业务表选择所需的已存引用和有效性检查。 */
 type CodeStoredReferenceRestore = Readonly<{dataSet: DataSet; reference: CodeStoredReference; kind: 'class' | 'business'; check: () => void}>
 type SelectedSource = Readonly<{view: DataView; row: DataRow; projected: DataRow}>
 function sourceView(dataSet: DataSet, model: string, viewId = 'default'): DataView {

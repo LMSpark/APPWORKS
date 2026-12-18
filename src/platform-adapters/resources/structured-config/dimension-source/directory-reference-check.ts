@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/dimension-source/directory-reference-check
- * 职责：按维度目录原代码和正式行键确认删除前的正式引用。
+ * 职责：按维度目录原编码和正式行键复核删除权限及现有引用。
+ * 边界：仅查询原记录和相关引用，范围不完整或编码变化时拒绝放行。
+ * AI用途：删除前核对原行仍唯一可删，并确认各引用查询完整返回空结果。
  */
 import type {DataRow, DataSet, DataView} from '@spark-appworks/spark-data'
 import {withQueryView} from '@spark-appworks/spark-data'

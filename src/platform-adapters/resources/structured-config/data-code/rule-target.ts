@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/data-code/rule-target
- * 职责：核当前编码主/分段归属，并读取原主DataView的有效业务表身份。
- * 边界：不查询、不复制草稿、不更改权限；规则入口及持续目标校验共用。
+ * 职责：核对编码主定义和分段归属，读取原主视图当前生效的业务表标识。
+ * 边界：仅检查原视图，不发起查询、复制草稿或更改权限。
+ * AI用途：打开规则和后续操作时重核应用、设计与分段，避免引用旧业务表。
  */
 import {RequestState,type DataSet} from '@spark-appworks/spark-data'
 import {getSystemScenarioResource} from '@/registries/system-scenario-registry'

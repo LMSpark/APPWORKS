@@ -8,7 +8,9 @@ import {RequestState,type DataSet,type DataView} from '@spark-appworks/spark-dat
 import {isRecord} from '@spark-appworks/spark-utils'
 import {codeNodeTypeLabel} from './design-ops'
 
+/** 已保存分段的正式标识、次序、标签、解析规则和原始规则文本。 */
 export type InitializationNode=Readonly<{id:string;number:number;label:string;rule:Readonly<Record<string,unknown>>;raw:string}>
+/** 锁定应用、设计、顺序号节点、格式、增量与循环列的初始化基线，签名用于复核目标。 */
 export type CodeInitializationPlan=Readonly<{codeId:string;applicationId:string;nodeId:string;format:string;increment:number;loopColumns:readonly string[];nodes:readonly InitializationNode[];signature:string}>
 /** @param view 原正式节点视图。 @returns 获准读取并按段号排序的保存规则。 */
 export function readInitializationNodes(view:DataView):InitializationNode[]{

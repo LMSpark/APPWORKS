@@ -20,6 +20,7 @@ const POLICY_KINDS: Readonly<Partial<Record<string, FieldKind>>> = {status: 'int
   binding_version: 'integer', policy_version: 'integer', field_count: 'integer'}
 const FACT_KINDS: Readonly<Partial<Record<string, FieldKind>>> = {required_flag: 'bit'}
 const FACT_COMPARISONS = {source_path: samePath}
+/** 保存并核验的协议标识，若已有更新版本则同时返回本次与最新版本号。 */
 type SavedPolicy = string | Readonly<{policyId: string; savedVersion: number; newerVersion: number}>
 type PendingPolicy = Readonly<{targets: readonly DimensionSourceSaveTarget[]; verify: () => Promise<SavedPolicy>}>
 
@@ -168,6 +169,7 @@ export class DimensionSourceCommitPolicyEditor {
   #readbackPending = false
   #draftId: string | undefined
 
+  /** 按原绑定装配协议版本、事实字段及各自草稿视图，供同批保存与核验。 */
   constructor(input: DimensionSourceCommitPolicyEditorInput) {
     this.#input = input
     const {dataSet} = input

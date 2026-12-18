@@ -1,8 +1,14 @@
-/** 来源绑定确认回执之后，从该次绑定、映射、集合视图核对原键及已提交的值。 */
+/**
+ * @module app:platform-adapters/resources/structured-config/dimension-source/binding-readback
+ * 职责：在提交前捕获来源绑定、映射与集合的原键和字段，确认回执后逐项回读。
+ * 边界：要求原查询完整、子项归属一致，有活动台账结果时需核对实际生效版本。
+ * AI用途：检查绑定保存时同时核对主行、映射、集合及其父项视图。
+ */
 import type {DataView} from '@spark-appworks/spark-data'
 import {assertSourceRow, captureSourceReadScope, captureSourceRow, readCompleteSourceView, type ExpectedSourceRow} from './source-readback'
 import {liveIds, type FieldKind, type Id} from './view-support'
 
+/** 原绑定键、绑定及子项视图和可选台账检查，供提交前捕获与确认后核验。 */
 type ReadbackInput = Readonly<{
   checkLedger: ((id: string, assertCurrent: () => void) => Promise<boolean>) | undefined
   binding: DataView; bindingId: Id; mapping: DataView; collection: DataView; collectionParents: DataView

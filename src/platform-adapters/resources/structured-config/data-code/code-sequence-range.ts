@@ -12,6 +12,7 @@ export class CodeSequenceRange {
   private readonly maximum: bigint
   private readonly padded: boolean
   private readonly step: bigint
+  /** 按区间首尾格式和非零安全整数增量确定进制、大小写与补位方式，多位字母不支持负增量。 */
   constructor(format:string,increment:number) {
     const parts=format.split('-'),first=parts[0],last=parts[1]
     if(parts.length!==2||!first||!last||!Number.isSafeInteger(increment)||increment===0)throw new Error('顺序号格式或增量无效')

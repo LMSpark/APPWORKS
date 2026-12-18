@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/data-code/example-plan
- * 职责：按正式主/分段DataView当前编辑覆盖编译示例输入，不修改节点或保存记录。
- * 边界：名称、来源、节点归属、规则与结果字段沿原查询权限核定。
+ * 职责：按主定义与分段视图的当前编辑值编译示例输入。
+ * 边界：沿原查询核对名称、来源、节点归属、规则与结果字段权限，不改节点或保存记录。
+ * AI用途：捕获输入签名和原示例，供异步返回时判断是否仍可写回。
  */
 import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {CodeExampleInput,CodeExampleNode} from '@/platform-adapters/api'
@@ -14,6 +15,7 @@ const read=(view:DataView,row:DataRow,field:string):unknown=>{
   const id=view.getPkKey(row);return(id===undefined?row:view.getEditingRow(id)??row)[field]
 }
 const integer=(value:unknown):number=>typeof value==='number'||typeof value==='string'&&value.trim()!==''?Number(value):Number.NaN
+/** 一次示例请求的设计标识、有效输入、业务签名与原示例值，供返回后比对。 */
 export type CodeExamplePlan=Readonly<{id:string;input:CodeExampleInput;signature:string;previous:unknown}>
 /** @param dataSet 当前原生编码设计实例。 @returns 完整有效输入及用于异步核验的业务签名。 */
 export function getCodeExamplePlan(dataSet:DataSet):CodeExamplePlan{

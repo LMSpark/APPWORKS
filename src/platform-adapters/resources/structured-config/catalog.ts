@@ -1,4 +1,9 @@
-/** @module app:lowcode/resources/structured-config/catalog */
+/**
+ * @module app:lowcode/resources/structured-config/catalog
+ * 职责：捕获结构化配置请求的登录会话和应用，返回本次范围检查函数。
+ * 边界：缺少应用即拒绝，检查范围不产生数据权限。
+ * AI用途：异步返回后复核原范围，阻止旧登录或旧应用的结果写回当前页面。
+ */
 import {lowcodeApi} from '../../lowcode-http'
 
 export function readStructuredConfigScope(errorLabel: string): Readonly<{assertCurrent: () => void}> {

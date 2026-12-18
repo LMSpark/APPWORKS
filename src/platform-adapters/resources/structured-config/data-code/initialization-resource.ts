@@ -16,6 +16,7 @@ type Snapshot={target:CodeInitializationTarget;context:SparkData.DataSpaceQueryC
 type PhysicalChange=Parameters<SparkData.DataSpaceRuntimeApi['save']>[0]['changes'][number]
 type Expected=Readonly<{key:string;value:string;recordId:string;storedCode:string|null;nodeOwner:unknown}>
 type Attempt={signature:string;physical:PhysicalChange;expected:readonly Expected[];written:boolean}
+/** 绑定原数据集与运行服务，由只读客户端获取组合，并在操作时重读初始化目标。 */
 type Options=Readonly<{dataSet:SparkData.DataSet;runtime:SparkData.DataSpaceRuntimeApi;client:Pick<CodeInitializationClient,'read'>;readTarget:()=>CodeInitializationTarget}>
 const name='CodeInitialization',resource={resourceType:'code-initialization',resourceId:'CodeInitDataList'}
 /** @param options 本次原生运行空间及已确认的服务/模型责任方。 @returns 唯一初始化语义视图，不自动查询或保存。 */

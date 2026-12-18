@@ -1,7 +1,8 @@
 /**
  * @module app:lowcode/resources/structured-config/dictionary/application-resource
- * 职责：把当前应用级字典接入只读DataView，标准选项组件消费同一结果与scope证明。
- * 边界：只有读取，不授予业务编辑权限；不缓存标签或接受伪造的场景模型绑定。
+ * 职责：将应用或已登录范围内的字典接入原只读视图，供标准选项组件读取。
+ * 边界：不授予编辑权限，不缓存标签，拒绝身份不符或另绑正式模型的视图。
+ * AI用途：按字典用途选择查询范围，消费本次结果前复核原视图和执行域。
  */
 import type {BindReadonlyCommandQueryOptions, DataView} from '@spark-appworks/spark-data'
 import {captureApplicationDictionaryQuery, captureAuthenticatedDictionaryQuery, type ApplicationDictionaryResourceOptions} from '../../../api/platform/resources/structured-config/dictionary/application-query'
@@ -9,6 +10,7 @@ export type {ApplicationDictionaryResourceOptions} from '../../../api/platform/r
 
 /** 应用字典只读资源；名称属于来源身份，每个查询捕获本次应用执行域。 */
 class DictionaryResource {
+  /** 固定字典查询配置及范围，实际读取时再捕获本次执行域。 */
   constructor(private readonly options: ApplicationDictionaryResourceOptions, private readonly scope: 'application' | 'authenticated') {}
   /** 绑定配置声明的原视图；派生查询不另开字典或复制可编辑候选。 */
   binding(view: DataView): BindReadonlyCommandQueryOptions {
@@ -43,10 +45,12 @@ class DictionaryResource {
 
 /** 应用字典始终要求当前应用身份。 */
 export class ApplicationDictionaryResource extends DictionaryResource {
+  /** 选择要求当前应用身份的字典查询，沿用宿主提供的名称与范围检查。 */
   constructor(options: ApplicationDictionaryResourceOptions) {super(options, 'application')}
 }
 
 /** 企业目录的只读字典，使用宿主本次登录/应用范围；不授予候选记录编辑权限。 */
 export class AuthenticatedDictionaryResource extends DictionaryResource {
+  /** 选择企业目录使用的已登录查询范围，按本次宿主会话读取。 */
   constructor(options: ApplicationDictionaryResourceOptions) {super(options, 'authenticated')}
 }

@@ -7,7 +7,9 @@
 import {DataViewFilter,type DataSet,type DataSpaceRuntimeApi,type DataView} from '@spark-appworks/spark-data'
 import {getCodeInitializationPlan,readInitializationNodes,type CodeInitializationPlan,type InitializationNode} from './initialization-plan'
 
+/** 初始化日期控件的可见性、显示和取值格式、日期粒度及初始值。 */
 export type InitializationDate=Readonly<{visible:boolean;format:string;valueFormat:string;dateType:'year'|'month'|'date';value:string}>
+/** 按已保存规则读取日期条件所需的数据集、运行服务、初始化计划与可选当前时间。 */
 type Options=Readonly<{dataSet:DataSet;runtime:DataSpaceRuntimeApi;plan:CodeInitializationPlan;now?:Date}>
 function dateInput(raw:string,now:Date):InitializationDate {
   const format=raw.replace(/yyyy/g,'YYYY').replace(/yy/g,'YY').replace(/dd/g,'DD')

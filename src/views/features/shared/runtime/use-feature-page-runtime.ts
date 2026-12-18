@@ -234,7 +234,8 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       const originalViews = new Map(optional.filter(({scope}) => !deferred.includes(scope))
         .map(({key}) => [key, optionalView(key)]))
       const views = [...new Set([view, ...required])]
-      const original = prepareView || optional.length ? captureViewInputs(current, reserved) : []
+      const original = captureViewInputs(current, reserved)
+      const requiredInputs = views.map(item => ({item, inputs: original.filter(input => input.target === item)}))
       // 在页面可见前登记，按需场景装配后立即固定原视图和声明值。
       const stopCapture = deferred.length ? runtime.onDeferredScenarioLoaded(ds => {
         for (const {key, scope} of optional) {
@@ -246,6 +247,7 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
       }) : undefined
       // 视图自身的读取状态不能证明同名键仍解析到本次装配的对象。
       const assertRequiredViews = () => {
+        for (const {inputs} of requiredInputs) assertViewInputs(inputs)
         if (runtime.resolveView(buildDataViewKey(modelName, viewId, scenarioId)) !== view
           || requiredOptions().some((item,index) => item !== required[index])) {
           throw new Error(`${title}必需视图已变化，请重新加载`)
@@ -284,8 +286,13 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         } finally {
           // 原视图在首读期间释放时，不把其加载态或重试入口留给同名后继。
           const result = optionalResults.value.get(key)
-          if (live() && result && !(result instanceof Error) && optionalView(key) !== result) {
-            optionalResults.value = new Map(optionalResults.value).set(key, new Error(`${title}可选视图已变化：${key}`))
+          if (live() && result && !(result instanceof Error)) {
+            try {
+              if (optionalView(key) !== result) throw new Error(`${title}可选视图已变化：${key}`)
+              assertViewInputs(original.filter(input => input.target === result))
+            } catch (cause) {
+              optionalResults.value = new Map(optionalResults.value).set(key, cause instanceof Error ? cause : new Error(String(cause)))
+            }
           }
         }
       }
@@ -293,7 +300,8 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         void Promise.all(optional.map(readOptional)).finally(stopCapture)
       }
       if (independentInitialReads) {
-        const reads = Promise.all(views.map(async item => {
+        const reads = Promise.all(requiredInputs.map(async ({item, inputs}) => {
+          assertViewInputs(inputs)
           await item.refresh()
           // 其他区块可能仍在等待，已返回的区块不能继续展示失效绑定。
           if (live()) assertRequiredViews()
@@ -305,9 +313,12 @@ export function useFeaturePageRuntime(options: FeaturePageRuntimeOptions) {
         await reads
         return
       }
-      const originalReads = views.map(item => observeRequiredInitialRead(item, title))
+      const originalReads = requiredInputs.map(({item, inputs}) => ({inputs, ...observeRequiredInitialRead(item, title)}))
       try {
-        await Promise.all(originalReads.map(item => item.read()))
+        await Promise.all(originalReads.map(async ({inputs, read}) => {
+          assertViewInputs(inputs)
+          await read()
+        }))
         if (!isCurrent(current, own) || target.value !== binding) return
         for (const reading of originalReads) reading.assertCurrent()
         assertRequiredViews()

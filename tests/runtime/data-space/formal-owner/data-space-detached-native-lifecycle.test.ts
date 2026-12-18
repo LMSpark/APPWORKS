@@ -667,3 +667,63 @@ it.each(['missing','null','array','date','number','nested','empty-key','getter',
       expect(context).toHaveBeenCalledOnce()
     } finally {wrapper.unmount();if (!ds.destroyed) ds.destroy()}
   })
+
+it.each(['before','independent-before','independent-after','optional','optional-missing','optional-filter','stable'])('checks the native declaration through initial reads (%s)',async mode=>{
+  const http = new DataSpaceFixtureHttpClient()
+  const {ds,view,executor} = connectedView(http)
+  const other = ds.getView('Payroll','default')!
+  other.bindQueryExecutor(executor)
+  const key = 'FORM-1@Payroll@default'
+  const optional = mode.startsWith('optional')
+  const independent = mode.startsWith('independent')
+  const replace = () => {
+    other.queryContext = {...other.queryContext,...(mode==='optional-missing' ? {absent:undefined}
+      : mode==='optional-filter' ? {filter:'open'} : {limit:9})}
+  }
+  if (mode==='before') {
+    const read = view.requestRefresh.bind(view)
+    vi.spyOn(view,'requestRefresh').mockImplementationOnce(options=>{replace();return read(options)})
+  } else if (mode==='independent-before') {
+    const read = view.refresh.bind(view)
+    vi.spyOn(view,'refresh').mockImplementationOnce((...args)=>{replace();return read(...args)})
+  } else if (optional || mode==='independent-after') {
+    const read = other.refresh.bind(other)
+    vi.spyOn(other,'refresh').mockImplementationOnce(async (...args)=>{
+      const result = await read(...args)
+      replace()
+      return result
+    })
+  }
+  nativeLoader.mockReset().mockResolvedValue(ds)
+  let feature!:ReturnType<typeof useFeaturePageRuntime>
+  const page = defineComponent({setup(){
+    feature = useFeaturePageRuntime({scenarioId:'FORM-1',modelName:'Payroll',viewId:'list',
+      componentType:'input-delivery',title:'Payroll',independentInitialReads:independent,
+      ...(optional ? {optionalViews:[key]} : {optionViews:[key]}),
+      nodeInputs:()=>({declarations:{active:{type:'boolean',fixed:false,viewKey:key},
+        limit:{type:'number',defaultValue:0,viewKey:key},absent:{type:'string',viewKey:key},
+        note:{type:'string',nullable:true,viewKey:key}},args:{note:null}})})
+    return () => h('main')
+  }})
+  const path='/apps/APP-A/input-delivery'
+  const router=createRouter({history:createMemoryHistory(),routes:[{path,component:page,meta:{
+    nodeId:'formal-node',blueprintScenarioId:'FORM-1',systemPageIdentityState:'resolved',
+  }}]})
+  await router.push(path)
+  const wrapper=mount(page,{global:{plugins:[router,Spark.createPlugin()]}})
+  try {
+    await flushPromises()
+    expect(JSON.stringify(http.queryRequests.map(request=>request.data))).not.toContain('"Name":"limit","Value":9')
+    if (optional || mode==='stable') {
+      expect(feature.ready.value,feature.error.value).toBe(true)
+      if (mode==='optional-filter') expect(feature.optionalResults.value.get(key)).toBe(other)
+      else if (optional) expect(feature.optionalResults.value.get(key)).toBeInstanceOf(Error)
+      expect(http.queryRequests).toHaveLength(2)
+    } else {
+      expect(feature.ready.value).toBe(false)
+      expect(feature.error.value).toContain('nodeInputs')
+      expect(ds.destroyed).toBe(true)
+      if (mode.endsWith('before')) expect(http.queryRequests.length).toBeLessThanOrEqual(1)
+    }
+  } finally {wrapper.unmount();if(!ds.destroyed)ds.destroy()}
+})

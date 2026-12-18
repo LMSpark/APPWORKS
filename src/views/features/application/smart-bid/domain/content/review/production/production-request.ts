@@ -1,12 +1,17 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/production/production-request
  * 职责：动作40固定制件用途、修订和可追溯输入，形成待登记的制作请求。
+ * 边界：候选修订仅供审阅，正式制件须使用已采用修订。
+ * AI用途：核对模板、原表、事实、附件及输出选项后计算请求摘要。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 
+/** 制作所依据的项目、文档、修订及基线。 */
 type Scope=Readonly<{projectId:string;documentId:string;revisionId:string;baselineId:string}>
+/** 带内容根摘要与采用状态的修订证明。 */
 type Version=Scope&Readonly<{state:'CANDIDATE'|'ADOPTED';rootHash:string;assertCurrent:()=>void}>
+/** 本轮制作的模板、规则、表单、事实和附件依据。 */
 type Evidence=Scope&Readonly<{
  templateVersionRef:string;ruleVersionRef:string;factRefs:readonly string[]
  formRequired:boolean;formVersionRef:string|null;requiredAttachmentRefs:readonly string[];attachmentRefs:readonly string[]

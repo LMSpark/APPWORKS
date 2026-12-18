@@ -40,13 +40,24 @@ it('matches numbered paper copies and page order against independent observation
     data:{Count:found?1:0,Items:found?[{...row,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}]:[]}}}),
   })})
   const submitAction=vi.fn(async()=>({receiptRef:'PAPER-REGISTERED'}))
+  const selected={selectionRef:'PAPER-REF',prepared,paper,observed}
   const host=createContentReviewScriptHost({resolveView:()=>view,generation:1,isLoaded:true,destroyed:false},
    {scenarioId:'S',projectId:'P',assertCurrent:()=>{}},{readSelection:unused,readField:unused,readDecision:unused,
-    readCompleted:unused,openFile:unused,readPaperRegistrationSelection:async()=>({selectionRef:'PAPER-REF',prepared,paper,observed}),
+    readCompleted:unused,openFile:unused,readPaperRegistrationSelection:async()=>selected,
     submitAction})
   const controller=new AbortController()
   const command='content.review.preparePaperRegistration'
+  const changing={selectionRef:'PAPER-REF'}
+  const pending=host.invoke('content.review.registerPaper',changing,controller.signal)
+  changing.selectionRef='OTHER'
+  await expect.soft(pending).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  expect.soft(submitAction).not.toHaveBeenCalled()
   await expect(host.invoke(command,{selectionRef:'OTHER'},controller.signal)).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  const changed=host.invoke('content.review.registerPaper',{selectionRef:'PAPER-REF'},controller.signal)
+  queueMicrotask(()=>{selected.observed={...observed,witnessRef:'OTHER'}})
+  await expect.soft(changed).rejects.toThrow('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+  expect.soft(submitAction).not.toHaveBeenCalled()
+  selected.observed=observed
   const result=await host.invoke(command,{selectionRef:'PAPER-REF'},controller.signal)
   expect(result).toMatchObject({registrationRef:null,record:{paperRef:'PAPER',witnessRef:'W',copies:paper.copies}})
   await expect(host.invoke('content.review.registerPaper',{selectionRef:'PAPER-REF'},controller.signal))
@@ -84,6 +95,9 @@ it('keeps the actual disclosed member tied to its original subject and package f
  const member={...publication,memberRef:'MEMBER',resourceVersionId:'V1',fileHash,bytes}
  await expect(prepareDisclosedOutputRegistration(publication,'MEMBER',async()=>member))
   .resolves.toMatchObject({record:{subjectId:'SUBJECT',packageRef:'PACKAGE',memberRef:'MEMBER',fileHash,usage:'READ_ONLY'}})
+ const proof=await prepareDisclosedOutputRegistration(publication,'MEMBER',async()=>member)
+ new Uint8Array(bytes).fill(0)
+ expect.soft(proof.assertCurrent).toThrow('BID_DISCLOSED_OUTPUT_HASH')
  await expect(prepareDisclosedOutputRegistration(publication,'outer-attachment.pdf',async()=>member))
   .rejects.toThrow('BID_DISCLOSED_OUTPUT_MEMBER')
  await expect(prepareDisclosedOutputRegistration(publication,'MEMBER',async()=>({...member,subjectId:'OTHER'})))

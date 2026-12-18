@@ -1,13 +1,18 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/production/production-output-registration
  * 职责：动作41核验工具导出实件，固定原制作及输出的待登记数据。
+ * 边界：只核原请求与授权重开的同版文件，登记结果另行回读。
+ * AI用途：对照输出回执、资源版本和实件摘要准备登记。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {captureOutputBytes} from './verified-output-bytes'
 import type {prepareProductionRequest} from './production-request'
 
+/** 经原修订与附件核验的制作输入及有效性检查。 */
 type Prepared=Awaited<ReturnType<typeof prepareProductionRequest>>
+/** 工具输出必须匹配的文档修订、请求键及输入摘要。 */
 type Origin=Pick<Prepared['request'],'projectId'|'documentId'|'revisionId'|'requestKey'|'inputDigest'>
+/** 原制作记录关联的输出、资源版本与文件摘要。 */
 type ExportReceipt=Origin&Readonly<{
  productionRequestRef:string;outputRef:string;resourceVersionId:string;fileHash:string
  assertCurrent:()=>void

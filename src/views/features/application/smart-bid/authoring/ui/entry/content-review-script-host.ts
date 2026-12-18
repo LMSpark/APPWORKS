@@ -6,6 +6,7 @@
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
+import {capturePageSelection} from '../../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readContentReviewWorkspace} from '../../model/review/content-review-workspace'
@@ -76,20 +77,29 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
    if(!isRecord(input)||!identity(input['selectionRef']))
     throw Error('CONTENT_REVIEW_PAGE_COMMAND_REQUIRED')
    const {selectionRef}=input,current=capturePageRuntimeCall(runtime,signal)
+   const initialProject=scope.projectId,initialScenario=scope.scenarioId
    const assertCurrent=()=>{
     assertOwner()
     if(!current())
      throw Error('CONTENT_REVIEW_PAGE_STALE')
+    if(input['selectionRef']!==selectionRef||scope.projectId!==initialProject||scope.scenarioId!==initialScenario)
+     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
    }
    assertCurrent()
    if((name==='content.review.preparePaperRegistration'||name==='content.review.registerPaper')&&sources.readPaperRegistrationSelection){
     const {submitAction}=sources
-    const selection=await sources.readPaperRegistrationSelection(selectionRef,signal)
+    const read=sources.readPaperRegistrationSelection
+    const selection=await read(selectionRef,signal)
+    const matches=capturePageSelection(selection)
+    const assertSelection=()=>{
+     assertCurrent()
+     if(!matches()||sources.readPaperRegistrationSelection!==read)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    }
     assertCurrent()
     if(selection.selectionRef!==selectionRef||selection.prepared.request.projectId!==scope.projectId)
      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
     const prepared=preparePaperOutputRegistration(selection.prepared,selection.paper,selection.observed)
-    const original=await readPaperRegistration({...scope,runtime,assertCurrent},prepared.record,prepared)
+    const original=await readPaperRegistration({...scope,runtime,assertCurrent:assertSelection},prepared.record,prepared)
     original.assertCurrent()
     if(name==='content.review.preparePaperRegistration')
      return Object.freeze({...prepared,registrationRef:original.state==='REGISTERED'?original.registrationRef:null,
@@ -98,13 +108,17 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     if(!submitAction||sources.submitAction!==submitAction)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
     const receipt=await submitAction({operationId:'41',requestKey:selection.prepared.request.requestKey,
      prompt:'登记制作完成的纸件',inputs:{record:prepared.record}},signal)
-    assertCurrent();prepared.assertCurrent()
-    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:()=>{assertCurrent();prepared.assertCurrent()}})
+    return Object.freeze({state:'SUBMITTED' as const,prepared,receipt,assertCurrent:()=>{assertSelection();prepared.assertCurrent()}})
    }
    if((name==='content.review.prepareSignedRegistration'||name==='content.review.registerSigned')&&sources.readSignedRegistrationSelection){
     const {submitAction}=sources
-    const selection=await sources.readSignedRegistrationSelection(selectionRef,signal)
-    const assertSelection=()=>{assertCurrent();selection.assertCurrent()}
+    const read=sources.readSignedRegistrationSelection
+    const selection=await read(selectionRef,signal)
+    const matches=capturePageSelection(selection)
+    const assertSelection=()=>{
+     assertCurrent();selection.assertCurrent()
+     if(!matches()||sources.readSignedRegistrationSelection!==read)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    }
     assertSelection()
     if(selection.selectionRef!==selectionRef||selection.request.projectId!==scope.projectId)
      throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
@@ -171,16 +185,21 @@ export function createContentReviewScriptHost<Runtime extends Pick<PageRuntime,'
     return Object.freeze({state:'SUBMITTED' as const,request:prepared.request,receipt,assertCurrent:prepared.assertCurrent})
    }
    if(name==='content.review.recoverProduction'&&sources.readProductionSelection){
-    const selection=await sources.readProductionSelection(selectionRef,signal)
-    const assertSelection=()=>{assertCurrent();selection.source.assertCurrent()}
+    const {readProductionSelection,openFile}=sources
+    const selection=await readProductionSelection(selectionRef,signal)
+    const {request,source}=selection,{lookup}=source
+    const assertSelection=()=>{
+     assertCurrent();source.assertCurrent()
+     if(selection.selectionRef!==selectionRef||selection.request!==request||selection.source!==source||
+      source.lookup!==lookup||sources.readProductionSelection!==readProductionSelection||sources.openFile!==openFile||
+      request.projectId!==scope.projectId)throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
+    }
     assertSelection()
-    if(selection.selectionRef!==selectionRef||selection.request.projectId!==scope.projectId)
-     throw Error('CONTENT_REVIEW_PAGE_SELECTION_SCOPE')
-    const result=await recoverProductionRequest(selection.request,{
-     lookup:request=>selection.source.lookup(request),assertCurrent:assertSelection,
+    const result=await recoverProductionRequest(request,{
+     lookup:original=>source.lookup(original),assertCurrent:assertSelection,
     })
     if(result.state!=='COMPLETED'&&result.state!=='PARTIAL')return result
-    const verified=await readCompletedProductionFiles({...scope,runtime,assertCurrent:assertSelection},result,sources.openFile)
+    const verified=await readCompletedProductionFiles({...scope,runtime,assertCurrent:assertSelection},result,openFile)
     return Object.freeze({state:result.state,verifiedFiles:verified.files,assertCurrent:verified.assertCurrent,
      ...(result.state==='PARTIAL'?{missingScopeRefs:result.missingScopeRefs}:{})})
    }

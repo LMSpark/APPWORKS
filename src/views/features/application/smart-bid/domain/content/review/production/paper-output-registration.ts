@@ -1,14 +1,20 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/production/paper-output-registration
  * 职责：动作41核原印制请求及独立清点所得的纸件页份。
+ * 边界：区分原印制记录与独立清点，登记不授予装封资格。
+ * AI用途：逐份核对份号、页序和见证凭据。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {canonicalSnapshotValue} from '../../revision-snapshot-hash'
 import type {prepareProductionRequest} from './production-request'
 
+/** 经制件依据核定的原纸件制作请求。 */
 type Prepared=Awaited<ReturnType<typeof prepareProductionRequest>>
+/** 纸件清点对应的项目、文档、修订和请求摘要。 */
 type Scope=Pick<Prepared['request'],'projectId'|'documentId'|'revisionId'|'requestKey'|'inputDigest'>
+/** 一个编号副本及其按顺序登记的页面。 */
 type Copy=Readonly<{copyRef:string;pageRefs:readonly string[]}>
+/** 原印制请求下的纸件身份和逐份清单。 */
 type Paper=Scope&Readonly<{productionRequestRef:string;paperRef:string;copies:readonly Copy[];assertCurrent:()=>void}>
 const keys=['projectId','documentId','revisionId','requestKey','inputDigest'] as const
 const paperIdentity=(source:Paper)=>[...keys.map(key=>source[key]),source.productionRequestRef,source.paperRef,

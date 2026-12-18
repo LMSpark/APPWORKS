@@ -1,16 +1,21 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/production/signed-output-registration
  * 职责：动作41按原签署回执关联签前件与实际签后文件。
+ * 边界：签前件与签后件按原签署操作关联，验签结论独立取得。
+ * AI用途：按签署位置、签署人和签前摘要匹配签后实件。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {captureOutputBytes} from './verified-output-bytes'
 import type {recoverSignatureRequest} from '../submission/signature-request'
 
+/** 签前件与签后件共用的项目、文档和修订范围。 */
 type FileScope=Readonly<{projectId:string;documentId:string;revisionId:string}>
+/** 签署操作关联的原件摘要与签后资源版本及摘要。 */
 type SignedReceipt=FileScope&Readonly<{
  signatureOperationRef:string;signatureRecordId:string;originalFileId:string;originalHash:string
  signedObjectRef:string;resourceVersionId:string;fileHash:string;assertCurrent:()=>void
 }>
+/** 按原签署请求回读且已确认签署的办理结果。 */
 type Recovered=Extract<Awaited<ReturnType<typeof recoverSignatureRequest>>,{state:'SIGNED'}>
 
 /** 只准备签后登记，签署和验签分别消费各自的原办理凭据。 */

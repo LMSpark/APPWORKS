@@ -1,11 +1,14 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/review/production/native-price-registration
  * 职责：动作41按商务原导入及批准明细准备原生计价件登记。
+ * 边界：原始导入、同版复算和原批准须同时可核。
+ * AI用途：按原生计价文件版本查验复算明细和批准依据。
  */
 import {snapshotReferenceIdentity as identity} from '../../references/snapshot-reference-values'
 import {captureOutputBytes} from './verified-output-bytes'
 import {matchApprovedPriceDetail} from '../../references/commercial/price-sheet-recalculation'
 
+/** 原生计价件的导入记录、计价范围、版本和资源摘要。 */
 type NativeImport=Readonly<{
  projectId:string;scopeRef:string;pricingVersion:string;importRef:string;resourceVersionId:string
  fileHash:string;assertCurrent:()=>void

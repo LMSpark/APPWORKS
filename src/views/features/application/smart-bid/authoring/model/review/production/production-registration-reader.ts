@@ -8,6 +8,7 @@ import {buildDataViewKey,type DataView} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import type {prepareExportRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/production-output-registration'
 import type {prepareSignedOutputRegistration} from '@/views/features/application/smart-bid/domain/content/review/production/signed-output-registration'
+import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope} from '../../../../authority/original-registration-view'
 import type {ContentRevisionReadHost} from '../../content-revision-reader'
@@ -39,6 +40,7 @@ async function readRegistration(host:ContentRevisionReadHost,
  const {runtime,scenarioId,projectId}=host
  host.assertCurrent();prepared.assertCurrent()
  if(!identity(scenarioId)||context['projectId']!==projectId)throw Error('BID_EXPORT_REGISTRATION_SCOPE')
+ const original=canonicalSnapshotValue(prepared.record)
  const keys=Object.keys(context),fields=[...keys,...Object.keys(match),'id','fileHash','resourceVersionId',...(signing?['signing']:[])]
  const valid=(view:DataView)=>view.dataTable?.modelBinding?.modelName==='ProducedFile'&&
   view.viewId===viewName&&view.commitMode==='staged'&&view.queryConfig.autoQuery===false&&
@@ -50,7 +52,8 @@ async function readRegistration(host:ContentRevisionReadHost,
  view.queryContext={...view.queryContext,...context}
  const assertScope=()=>{
   host.assertCurrent();prepared.assertCurrent()
-  if(runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
+  if(host.projectId!==projectId||host.scenarioId!==scenarioId||host.runtime!==runtime||
+   canonicalSnapshotValue(prepared.record)!==original||runtime.resolveView(key)!==view||!valid(view)||view.loadingError||view.hasEditingChanges()||
    keys.some(field=>view.queryContext[field]!==context[field]))throw Error('BID_EXPORT_REGISTRATION_STALE')
  }
  const refreshed=await view.requestRefresh({defer:false})

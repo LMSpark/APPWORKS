@@ -33,6 +33,9 @@ it('recovers a signed output only for the same signing request',async()=>{
   const original=await read()
   expect(original).toMatchObject({state:'REGISTERED',producedFileId:'ORIGINAL',resourceVersionId:'V2'})
   expect(view.queryContext).toMatchObject({projectId:'P',signatureOperationRef:'OP',signedObjectRef:'AFTER'})
+  signing.positionRef='MOVED'
+  expect.soft(original.assertCurrent).toThrow('BID_EXPORT_REGISTRATION_STALE')
+  signing.positionRef='FIELD'
   persistedSigning={...signing,positionRef:'OTHER'}
   await expect(read()).rejects.toThrow('BID_SIGNED_REGISTRATION_REQUEST_MISMATCH')
   expect(()=>original.assertCurrent()).toThrow()

@@ -203,7 +203,12 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
   async function hydrateActivePageToolFromDataViews(pageId: string, assertCurrent: () => void) {
     const workspace = options.currentEditor.value, scope = options.currentScopeKey(), page = workspace.project.getActivePage()
     if (page?.pageId !== pageId || options.activePageId.value !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑页面已切换')
-    const files = new Map<ProjectBlueprintDomain.PageToolFileName, DataView>()
+    const files = new Map<ProjectBlueprintDomain.PageToolFileName, Readonly<{
+      view: DataView
+      row: DataView['currentRow']
+      matches: () => boolean
+      assertRead: () => void
+    }>>()
     const checks: Array<() => void> = []
     for (const fileName of options.pageFileNames) {
       assertCurrent()
@@ -211,10 +216,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       assertCurrent()
       if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope || options.activePageId.value !== pageId || workspace.project.getActivePage() !== page)
         throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑期间页面或项目已切换')
-      files.set(fileName, view)
+      const matches = page.captureFileReviewSource(fileName, view)
+      const assertRead = view.captureReadResult()
+      files.set(fileName, {view, row:view.currentRow, matches, assertRead})
       const original = view.currentRow
       const check = () => {
-        if (view.currentRow !== original || !canReadPageInput(view, pageId, fileName))
+        assertRead()
+        if (!matches() || view.currentRow !== original || !canReadPageInput(view, pageId, fileName))
           throw new Error(`PAGE_TOOL_FILE_VIEW_ROW: ${fileName} 的 DataView 身份或文本无效`)
       }
       check()
@@ -307,13 +315,16 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
       options.addStatus(`AI 开始编辑页面 ${pageId}`, 'info')
       const files = await hydrateActivePageToolFromDataViews(pageId, assertAiTarget)
       assertAiTarget()
-      const originalRows = new Map(Array.from(files, ([name, view]) => [name, view.currentRow] as const))
+
       const restoreCandidate = (candidate: PageDesignAiRunResult['fileCandidates'][number]) => {
         // 旧需求不得继续写入，但仍要按原工作区和原行撤回未采纳的候选。
         assertFileOwner()
         const { name, before, proposed } = candidate
-        const view = files.get(name)
-        if (!view || view.destroyed || view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== originalRows.get(name)) {
+        const file = files.get(name)
+        if (!file?.matches()) return false
+        file.assertRead()
+        const {view} = file
+        if (view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== file.row) {
           throw new Error(`PAGE_AI_REVIEW_STALE: ${name} 原文件已失效或提交待核`)
         }
         if (page.getFileText(name) !== proposed) return false
@@ -326,7 +337,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           try { restoreCandidate(candidate) } catch (error) {
             complete = false
             if (!disposed && options.currentEditor.value === workspace && options.currentScopeKey() === scope) {
-              const view = files.get(candidate.name)
+              const view = files.get(candidate.name)?.view
               if (view && !view.destroyed) {
                 const pending = recoveries.get(workspace) ?? new Map<DataView, Recovery>()
                 // 权限恢复时只重试当时未撤回的那份草稿，不按相同正文认领人工重写。
@@ -390,13 +401,19 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         const sourceText = describeWorkflowSource(result.definitionSource)
         for (const candidate of result.fileCandidates) {
           const { name, before, proposed } = candidate
-          const view = files.get(name)
-          const row = view?.currentRow
-          if (!view || !row || result.savedDirtyFileNames.includes(name)) continue
+          const file = files.get(name)
+          if (!file?.matches()) {
+            options.addStatus(`${name} 原文件查询或绑定已更换，请重新生成候选`, 'warning')
+            continue
+          }
+          const {view} = file
+          const row = file.row
+          if (!row || result.savedDirtyFileNames.includes(name)) continue
           const available = () => {
             try {
               assertWorkspace()
-              return view.currentRow === row &&
+              file.assertRead()
+              return file.matches() && view.currentRow === row &&
                 canReadPageInput(view, pageId, name)
             } catch { return false }
           }
@@ -470,7 +487,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           reviewMatches = target => {
             if (options.currentEditor.value !== workspace || options.currentScopeKey() !== scope) return false
             if (target && target.pageId !== pageId) return false
-            return reviews.value.some(item => (!target || item.name === target.fileName) && !files.get(item.name)?.destroyed)
+            return reviews.value.some(item => (!target || item.name === target.fileName) && files.get(item.name)?.matches())
           }
           releaseReview = () => {
             unsubscribeReview()

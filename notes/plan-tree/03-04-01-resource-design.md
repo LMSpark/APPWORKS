@@ -34,7 +34,7 @@
 
 2026-12-17 第 811 批（03-04-01-01，本地）。[接收设计会话](../../src/views/features/data-platform/data-set-management/design/ui/data-set-design-page.vue#L499)时逐字核目录目标，关系图加载前后和布局返回后复核当前项目、目标及页面代次。[目录选 B 却收到 A、关系图或布局期间项目失效](../../tests/runtime/page/design/native/design-page/data-space-design-page.entry-parameters-invalidation.test.ts#L1089)均停止后续装配且无写入。失效会话无待办时释放，模拟仍有字段编辑时保留原会话，未验证真实切域和草稿恢复。
 
-2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L214)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L970)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L268)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L427)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
+2026-12-16 第 614 批（03-04-01-03，本地）。[过滤表达式及值函数](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L214)的字段目录、输入参数和公共参数按组件类型检查，覆盖对话框底部区域。[工作稿和发布快照](../../tests/runtime/page/design/native/model/references/data-space-model-rename.test.ts#L970)仍引用原模型时拒绝解绑。改名只迁移目标空间工作稿，独立重开核新键，保留另一空间同名绑定。[运行时遍历复核](../../src/platform-adapters/data-space/model-source/rename/model-rename-tools.ts#L268)仍发现未迁移引用时阻止写入，例如弹出层内容需先人工迁移。[页面运行时](../../packages/spark-project-model/src/tests/page-runtime.test.ts#L431)验证显式主场景下的短键补全和缺视图拒绝。未验证服务端并发变更和企业实际采用。
 
 2026-12-16 第 613 批（03-04-01-02，本地）。定义批次回执无效且明确选择采用当前结果时，[联合回读](../../src/platform-adapters/data-space/model-source/data-space-definition-save.ts#L205)在首读前和每次返回后核整批视图实例及原查询上下文。[同表 default 与 detail](../../tests/runtime/page/structured-config/design-clients.test.ts#L309)分别验证稳定时采用、未读视图切域时不发下一请求、已读视图切域时不确认整批，均无业务写入。未取实服回执。
 
@@ -78,7 +78,7 @@
 
 2026-12-13 第 186 批（03-04-01-02，[原候选交付](../../src/services/page-design/page-design-ai-runner.ts#L301)及[人工还原反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1004)本地已核）。生成期间人工还原或改写规则，仍用独立页面工具解析 AI 原稿并捕获绑定场景。原候选核验失败只阻止其采纳，人工稿按当前配置复核，拒绝可继续。场景同文重载后旧候选不得采纳，场景未变可采纳。
 
-2026-12-13 第 185 批（03-04-01-02，[场景修订核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L348)及[替换与撤销反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1029)本地已核）。规则交付时记录实际引用的已加载场景实例与修订。采纳时发现文件重载或编辑后撤销，保留原稿及待审项，允许拒绝后重新生成。未变场景可采纳，人工稿独立核当前配置。
+2026-12-13 第 185 批（03-04-01-02，[场景修订核对](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L359)及[替换与撤销反例](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1029)本地已核）。规则交付时记录实际引用的已加载场景实例与修订。采纳时发现文件重载或编辑后撤销，保留原稿及待审项，允许拒绝后重新生成。未变场景可采纳，人工稿独立核当前配置。
 
 2026-12-13 第 184 批（03-04-01-02，[配置核对](../../src/services/page-design/page-tool-call.ts#L24)、[交付反例](../../tests/app/services/page-design-ai-runner.test.ts#L445)和[人工修正](../../tests/app/dev/dev-state-page-file-closed-loop.test.ts#L1089)本地已核）。AI 规则交付与人工采纳时，若工作区已有对应场景配置，按正式模型名或本地表名核对唯一模型及命名视图。无绑定不取配置，未加载场景仍由预览与发布正式装配验证。
 

@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百零五批（01-03-01-04，1 批）。** main 改前 bfd064674bed1999f0d85fd3acadb24b20d5e291，三远端已回读。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)初验 3 项失败、同源重读 1 项通过。生成期间重查会将旧候选交给新行，审查期间重载仍拦截保存，解绑后仍可读旧稿。补原文件来源核对后 4 项通过。再补解绑重挂同一视图、拒绝与切换不回写，工作台两组 120 项通过。暂时隐藏与正式替换分别判定。
+
+可选链提示修正后定向 ESLint 通过。改前后根类型、verify:file-size、verify:ai-codegen、spark-project-model 类型与全包（8 文件 423 项）、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 125 项、工作台 57 项）、相邻消费者（8 文件 314 项）、build 均退出 0。核方法分片与构建清单 1ef8752a2488b58d8da8c8ec516f3ee1fc76f8619c5e7ba004126495ec28999a，1886 分片和 2564 索引。核 15 节点 107 处引用，保留混合导入提示。仅本地模拟和工程验证，未写实服、改分母或提交生成物。
+
 **2026-12-18 第一千一百零四批（01-03-01-03，1 批）。** main 改前 9f77de988b54a2cb67474b5052e6f9a3a892f66d，三远端已回读。[开发目录](plan-tree/01-03-01-development-access.md#验收标准)前批从脚本写入后核文件，本批补首次写入前的交接。定向初验 5 项失败、1 项通过，补 PageTool 来源检查后 6 项通过。只读投影和待核提交不能在异步等待中转为本轮可写来源。原稿未变时保留原有保存路径。
 
 改前后根类型、定向 ESLint、verify:file-size、verify:ai-codegen、spark-project-model 类型与全包（8 文件 423 项）、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model（64 项）、verify:cross-layer（包 125 项、消费者 80 项）、工作台及相邻测试（8 文件 286 项）、build 均退出 0。核生成页工具方法与说明，构建清单 05f20f63e784dd2d6e3801e4ade5037170ddb00301f37dca282431dae3f00756，1886 份分片和 2564 项索引。更新 10 节点，核 64 处引用。保留混合导入提示。仅本地模拟和工程验证，未写实服、改分母或提交生成物。

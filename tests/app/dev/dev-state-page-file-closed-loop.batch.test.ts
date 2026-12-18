@@ -116,7 +116,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -141,6 +141,10 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       if (!context) throw new Error('缺少运行上下文')
       guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
       wroteCandidate = true
+      if (mode === 'reloadDuring') {
+        await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js',discardPending:true,forceReload:true})
+        tool.setFileText('script.js','original draft')
+      }
       if (mode === 'retyped' || mode === 'retypedFailure') {
         tool.setFileText('script.js','baseline')
         tool.setFileText('script.js','proposal')
@@ -191,6 +195,14 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
         expect(state.pageAiReview.value).toHaveLength(0)
         expect(tool.getFileText('script.js')).toBe('proposal')
       }
+      return
+    }
+    if (mode === 'reloadDuring') {
+      expect(wroteCandidate).toBe(true)
+      expect(state.pageAiReview.value).toHaveLength(0)
+      expect(state.hasUnresolvedPageAiFiles('demo')).toBe(false)
+      expect(tool.getFileText('script.js')).toBe('original draft')
+      expect(pageFiles.upload).not.toHaveBeenCalled()
       return
     }
     const promptChanged = mode === 'changedPrompt' || mode === 'modifiedPrompt'
@@ -275,6 +287,40 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
     expect(review.sourceText).toContain('pages')
     expect(tool.getFileText('script.js')).toBe('original draft')
     await expect(state.savePageToolFile({pageId:'demo',fileName:'script.js'})).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+    if (mode === 'reloadReview' || mode === 'detachReview' || mode === 'reattachReview' || mode === 'sameReview') {
+      const target = {pageId:'demo',fileName:'script.js' as const}
+      const view = await state.loadPageToolFileDataView(target)
+      if (mode === 'sameReview') {
+        expect(review.readDraft()).toBe('original draft')
+        review.decide('accept')
+        expect(tool.getFileText('script.js')).toBe('proposal')
+      } else {
+        if (mode === 'reloadReview') await state.loadPageToolFileDataView({...target,discardPending:true,forceReload:true})
+        else {
+          view.discardPendingChanges()
+          tool.unbindCleanFileDataViews()
+          if (mode === 'reattachReview') {
+            expect(await state.loadPageToolFileDataView(target)).toBe(view)
+            tool.setFileText('script.js',review.proposed)
+          }
+        }
+        state.notifyExternalDataViewChanged()
+        expect(review.readDraft()).toBeUndefined()
+        expect(state.pageAiReview.value).toHaveLength(0)
+        expect(state.hasUnresolvedPageAiFiles('demo')).toBe(false)
+        if (mode === 'reattachReview') {
+          review.decide('reject',review.proposed)
+          state.project.selectNode(null)
+          expect(tool.getFileText('script.js')).toBe(review.proposed)
+          expect(pageFiles.upload).not.toHaveBeenCalled()
+          return
+        }
+        review.decide('accept','baseline')
+        expect(tool.getFileText('script.js')).toBe('baseline')
+      }
+      expect(pageFiles.upload).not.toHaveBeenCalled()
+      return
+    }
     if (mode.startsWith('hidden')) {
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)

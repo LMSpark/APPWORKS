@@ -16,7 +16,7 @@ export type PageToolOptions=Readonly<{pageId:string}>
 export type PageToolDefinition=Readonly<{pageId:string;rule:SparkNode[];script:string|undefined;css:string|undefined}>
 /** 绑定一个文件视图时注入的宿主有效性检查与编辑通知，写入前仍核对原行和字段许可。 */
 export type PageToolFileBindingOptions=Readonly<{assertCurrent?:()=>void;onChanged?:()=>void}>
-type FileBinding=Readonly<{view:DataView;signature:string;assertCurrent:()=>void;onChanged:()=>void}>
+type FileBinding=Readonly<{view:DataView;signature:string;source:symbol;assertCurrent:()=>void;onChanged:()=>void}>
 /** 脚本或样式的只读访问面，文本和未保存状态取自同一工具文件。 */
 type PageTextProjection=Readonly<{readonly text:string;readonly isDirty:boolean;getText():string}>
 /** 规则文件的只读节点投影，提供根、子节点、树和对应文件的编辑状态。 */
@@ -68,9 +68,12 @@ export class PageTool{
   /** 将明确 page/file 的已查询 DataView 绑定为唯一编辑入口。 */
   bindFileDataView(name:PageToolFileName,view:DataView,options:PageToolFileBindingOptions={}):void{
     const signature=this.bindingSignature(view,name)
-    const binding:FileBinding={view,signature,assertCurrent:options.assertCurrent??(()=>undefined),onChanged:options.onChanged??(()=>undefined)}
-    const located=this.locate(binding,name)
     const current=this.#bindings.get(name)
+    // 同源重读可以更新宿主回调，真正解绑后再装配必须产生新来源。
+    const source=current?.view===view && current.signature===signature ? current.source : Symbol()
+    const binding:FileBinding={view,signature,source,assertCurrent:options.assertCurrent??(()=>undefined),onChanged:options.onChanged??(()=>undefined)}
+    const located=this.locate(binding,name)
+
     if(current!==undefined&&current.view!==view&&!current.view.destroyed){
       if(current.view.hasUnconfirmedSave||current.view.hasEditingChanges()||current.view.dirtyTracking.hasPendingChanges())
         throw new Error('PAGE_TOOL_FILE_BINDING_PENDING: 旧文件视图仍有未确认修改')
@@ -144,6 +147,14 @@ export class PageTool{
     const access=view.fieldAccess(row,'text')
     if(access.read!=='visible'||access.write!=='allowed'||view.editActionState(row)!=='enabled')
       throw new Error('PAGE_TOOL_FILE_FIELD_DENIED: 正式文件文本字段或编辑动作当前不可用')
+  }
+
+  /** 固定审查所用文件视图和原行，允许同一来源上的人工修改和宿主回调更新。读写许可由调用时另验。 */
+  captureFileReviewSource(name:PageToolFileName,view:DataView):()=>boolean{
+    const binding=this.#bindings.get(name)
+    if(binding?.view!==view)return ()=>false
+    const {row}=this.locate(binding,name)
+    return ()=>this.#bindings.get(name)?.source===binding.source && !view.destroyed && view.rows.includes(row)
   }
 
   /** 在异步编辑前固定原查询、绑定和草稿。只读投影与待核提交不能在等待期间转为本次编辑来源。 */

@@ -108,6 +108,18 @@ it('retains references to removed types without leaking values or masking a brok
     expect(upgrade.review?.affectedPages).toEqual(['src/alpha/rule.json'])
     expect(upgrade.review?.unpinnedPages).toEqual(upgrade.pages.map(page => page.file))
     expect(JSON.stringify(upgrade)).not.toContain('private-value')
+    const single = await inspectComponentConsumers(root, type, {retire: true, version: '1'})
+    expect(single.pages.map(item => item.matches.map(hit => hit.impact))).toEqual([
+      ['retirement', 'unpinned', 'invalid-requirement'],
+      ['other-version', 'unpinned'],
+    ])
+    expect(single.review?.affectedPages).toEqual(['src/alpha/rule.json'])
+    expect(single.review?.unpinnedPages).toEqual(single.pages.map(item => item.file))
+    expect(single.review?.retiringPages).toEqual(['src/alpha/rule.json'])
+    expect(single.review?.otherVersionPages).toEqual(['src/beta/rule.json'])
+    expect(single.vueRegistration).toEqual(report.vueRegistration)
+    expect(JSON.stringify(single)).not.toContain('private-value')
+    await expect(inspectComponentConsumers(root, type, {retire: true, version: ' '})).rejects.toThrow('版本')
     const removal = await inspectComponentConsumers(root, type, {retire: true})
     expect(removal.pages.flatMap(page => page.matches.map(item => item.impact))).toEqual(Array(5).fill('retirement'))
     await expect(inspectComponentConsumers(root, type, {version: ' 2'})).rejects.toThrow('版本')
@@ -325,4 +337,25 @@ it.each(['Page.ts', 'Page.vue'])('flags projected dependencies in scripted nodes
     {line: 5, kind: 'dynamic', members: ['toolbar']},
     {line: 8, kind: 'dynamic', members: ['bind']},
   ])
+})
+
+it('matches retirement of a single host version against reopened toolbar and filter consumers', () => {
+  for (const [type, slot] of [['r-toolbar', 'toolbar'], ['r-filter', 'filter']] as const) {
+    const registry = Spark.createRegistry()
+    registry.register(type, {}, {componentVersion: '1'})
+    registry.register(type, {}, {componentVersion: '2'}, {pinnedOnly: true})
+    const nodes = ['1', '2'].map(requiredComponentVersion => ({
+      type: 'r-table', props: {[slot]: {requiredComponentVersion, children: [{type: 'r-text'}]}},
+    }))
+    const checks = nodes.map(node => captureComponentVersionCheck([node], registry))
+    for (const check of checks) expect(check).not.toThrow()
+    const hits = componentRuleReferences(nodes, type, {retire: true, version: '2'})
+    expect(hits).toMatchObject([
+      {pointer: `/0/props/${slot}`, impact: 'other-version'},
+      {pointer: `/1/props/${slot}`, impact: 'retirement'},
+    ])
+    expect(registry.unregister(type, '2')).toBe(true)
+    expect(checks[0]).not.toThrow()
+    expect(checks[1]).toThrow(type)
+  }
 })

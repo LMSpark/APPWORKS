@@ -18,15 +18,16 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-type Change = { version: string; retire?: never } | { retire: true; version?: never }
-type Impact = 'retirement' | 'unpinned' | 'invalid-requirement' | 'version-match' | 'version-conflict'
+type Change = { version: string; retire?: never } | { retire: true; version?: string }
+type Impact = 'retirement' | 'other-version' | 'unpinned' | 'invalid-requirement' | 'version-match' | 'version-conflict'
 
 /** 对照发布时的精确版本约束。只返回判断，不导出页面属性值或推断实际宿主版本。 */
 function assess(props: Record<string, unknown>, change: Change): Impact {
-  if (change.retire) return 'retirement'
+  if (change.retire && change.version === undefined) return 'retirement'
   if (!Object.hasOwn(props, 'requiredComponentVersion')) return 'unpinned'
   const required = props['requiredComponentVersion']
   if (typeof required !== 'string' || required.length === 0 || required.trim() !== required) return 'invalid-requirement'
+  if (change.retire) return required === change.version ? 'retirement' : 'other-version'
   return required === change.version ? 'version-match' : 'version-conflict'
 }
 
@@ -75,7 +76,7 @@ export function componentRuleReferences(rule: unknown, type: string, change?: Ch
 
 /** 目录中已移除的类型仍需查引用，扫描出错不能返回零影响。 */
 export async function inspectComponentConsumers(root: string, type: string, change?: Change) {
-  if (change && !change.retire && (change.version.length === 0 || change.version.trim() !== change.version)) {
+  if (change?.version !== undefined && (change.version.length === 0 || change.version.trim() !== change.version)) {
     throw Error('需要准确的候选组件版本')
   }
   if (!type.trim() || type !== type.trim()) throw Error('需要准确的组件注册类型')
@@ -181,6 +182,10 @@ export async function inspectComponentConsumers(root: string, type: string, chan
         affectedPages: pages.filter(page => page.matches.some(item => item.impact === 'retirement'
           || item.impact === 'invalid-requirement' || item.impact === 'version-conflict')).map(page => page.file),
         unpinnedPages: pages.filter(page => page.matches.some(item => item.impact === 'unpinned')).map(page => page.file),
+        ...(change.retire && change.version !== undefined ? {
+          retiringPages: pages.filter(page => page.matches.some(item => item.impact === 'retirement')).map(page => page.file),
+          otherVersionPages: pages.filter(page => page.matches.some(item => item.impact === 'other-version')).map(page => page.file),
+        } : {}),
         sourceFiles: sourceReferences.length,
         indirectFiles: indirectReferences.length,
         dynamicFiles: unresolved.length,
@@ -205,8 +210,9 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const [type, flag, version, extra] = process.argv.slice(2)
   let change: Change | undefined
   if (flag === '--retire' && version === undefined) change = { retire: true }
+  else if (flag === '--retire-version' && version !== undefined && extra === undefined) change = { retire: true, version }
   else if (flag === '--version' && version !== undefined && extra === undefined) change = { version }
-  else if (flag !== undefined || !type) throw Error('用法：pnpm run inspect:component-consumers <组件类型> [--retire | --version <候选版本>]')
+  else if (flag !== undefined || !type) throw Error('用法：pnpm run inspect:component-consumers <组件类型> [--retire | --retire-version <停用版本> | --version <候选版本>]')
   const report = await inspectComponentConsumers(process.cwd(), type ?? '', change)
   console.info(JSON.stringify(report, null, 2))
   if (!report.catalogued) process.exitCode = 1

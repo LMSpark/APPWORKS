@@ -27,6 +27,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1116 批（01-03-02-04，本地验证）。[消费者检查](../../scripts/component-consumers.ts#L213)新增 --retire-version，按原配置逐处区分命中、其他版本、未锁和声明无效。[文件清单](../../scripts/component-consumers.ts#L186)与[双应用对照](../../tests/scripts/component-consumers.test.ts#L111)保留原引用位置及 Vue 待核入口。[工具栏与筛选区](../../tests/scripts/component-consumers.test.ts#L342)对照宿主单版撤下，原版仍可用。仓内 46 份 rule.json 中 r-table 涉及 28 份 56 处，均未锁版。发布方应按默认与并存登记、实际发布引用、在途调用逐项复核，未锁版不能签为零影响。
+
 2026-12-18 第 1115 批（01-03-02-02～04，本地验证）。[宿主](../../packages/spark-component/src/core/system/registry.ts#L104)显式登记默认和并存版本，普通覆盖不留旧版。原节点按 requiredComponentVersion 供[候选与发布](../../packages/spark-component/src/components/component-version.ts#L77)和[渲染](../../packages/spark-component/src/components/SparkComponentRenderer.vue#L556)精确选版。直接投影的列组只核默认实现。[登记](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L184)核冲突、撤下及恢复。[工单和标包](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L276)在同一 Vue 宿主先用旧版，工单独立重开新版搜索并按键查详情，撤下新版后工单新实例拒绝降级，标包原表未重挂且仍读本应用详情。[AI 决定](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L637)和[发布](../../tests/app/dev/page-publication-component-contracts.ts#L303)核并存版本撤下时不采纳、不切指针。版本由测试宿主显式装入，仍需发布方提供两应用正式引用、企业采用记录及部署对应实现，再核实际装载、权限、源数据和撤版影响。
 
 2026-12-18 第 1114 批（01-03-02-02～04，本地验证）。[组件登记](../../packages/spark-component/src/core/system/registry.ts#L68)写入前拒绝空值、非对象和数组，保留原字符串与函数约束。[登记与版本复核](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L170)覆盖首次登记与替换，失败不占用名称、不覆盖旧实现，候选无法以无效实现采用新版。对象的具体渲染行为仍须逐消费者验证。
@@ -35,7 +37,7 @@
 
 2026-12-18 第 1112 批（01-03-02-02～04，本地验证）。[应用壳](../../packages/spark-app/src/app/start.ts#L272)允许传入 Vue 宿主登记表。[内置组件](../../packages/spark-component/src/components/register-renderers.ts#L247)、[扫描组件](../../tools/vite-plugin-spark-components.ts#L420)及[主入口扩展](../../src/main.ts#L413)使用该宿主安装的登记表。内置和扫描保留宿主预选实现，显式宿主未安装插件时拒绝借用全局登记，无参注册仍可用。[两宿主启动](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L250)分别渲染预选实现，表格升级复用宿主内置字段。[扫描验证](../../tests/app/config/spark-components-loading.test.ts#L213)覆盖同步和异步组件。仍需核同一宿主内按正式应用身份选版、AI 候选与发布登记一致、实际企业授权及正式分发。
 
-2026-12-16 第 760 批（01-03-02-04）。[脚本节点扫描](../../scripts/lib/component-source-references.ts#L258)按声明的容器类型核对隐式筛选区和工具栏，覆盖行操作及 JSON 行工具栏。展开、整组属性和动态键列待核，仅报告位置与区域名。[TS 与 Vue 脚本反例](../../tests/scripts/component-consumers.test.ts#L303)同时排除普通对象及无关属性。退役复扫 1069 份源码，r-filter 涉及 15 份配置，40 份源码动态待核、23 个登记入口待核。r-toolbar 对应 34、62、26。两次均退出 2，禁止据此认定可删除。动态总数包含其他未解析选择，实际挂载、线上版本和历史引用仍须逐应用确认。
+2026-12-16 第 760 批（01-03-02-04）。[脚本节点扫描](../../scripts/lib/component-source-references.ts#L258)按声明的容器类型核对隐式筛选区和工具栏，覆盖行操作及 JSON 行工具栏。展开、整组属性和动态键列待核，仅报告位置与区域名。[TS 与 Vue 脚本反例](../../tests/scripts/component-consumers.test.ts#L315)同时排除普通对象及无关属性。退役复扫 1069 份源码，r-filter 涉及 15 份配置，40 份源码动态待核、23 个登记入口待核。r-toolbar 对应 34、62、26。两次均退出 2，禁止据此认定可删除。动态总数包含其他未解析选择，实际挂载、线上版本和历史引用仍须逐应用确认。
 
 2026-12-16 第 759 批（01-03-02-03）。[两应用分别重开](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L208)时，初版直接登记标准表格，新版测试组件在相同表格上启用状态字段当前页搜索。仅重开工单后，搜索工单 N 不增加请求，点击结果仅查工单详情。原标包页仍无搜索框，保留两行与当前 K，点击 N 仍可办理详情查询。标包随后独立重开，搜索并点击 K，工单仍选中 N。逐页核列表、详情请求次数及应用头。使用本地独立登记和模拟查询，未证明正式构建分发、企业选版授权和实服采用。
 
@@ -53,13 +55,13 @@
 
 2026-12-15 第 544 批（01-03-02-03，本地）。[表格左侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L81)及[右侧](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L126)行操作向行上下文传递原节点，由渲染器先核版本、再解析业务属性。[行键与版本相同](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L96)时，行键占位符不能替代显式版本要求。两行均提示不匹配，合法按钮按各自行键显示，点击第二行仅派发一次。
 
-2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L35)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L162)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L41)能否定位没有显式 type 的区域。
+2026-12-15 第 545 批（01-03-02-02、04，本地）。[发布预检](../../packages/spark-component/src/components/component-version.ts#L35)按容器实际使用的 r-toolbar 核平铺区域自身版本。[登记对照](../../packages/spark-component/src/tests/capability/vue-plugin.test.ts#L91)覆盖十种工具栏宿主及表格、列表、树的项操作，含仅尾区有节点、空区、无关业务属性及登记撤销。[发布](../../tests/app/dev/page-publication-component-contracts.ts#L137)不匹配时零写入，[表格运行](../../tests/ui/renderer/data-table/table-application-adoption.test.ts#L162)分别核可见和阻断。停用前还须核[消费者清单](../../scripts/component-consumers.ts#L42)能否定位没有显式 type 的区域。
 
-2026-12-15 第 546 批（01-03-02-04，本地）。[消费者清单](../../scripts/component-consumers.ts#L42)与发布共用[工具栏识别规则](../../packages/spark-component/src/runtime/toolbar-projection.ts#L20)。[双应用样本](../../tests/scripts/component-consumers.test.ts#L207)核平铺版本冲突、匹配、未锁版本、尾区、重复声明及停用。仓内 r-toolbar 从 17 份配置 36 处增至 34 份配置 62 处，新增表格项操作 23 处、表格工具栏 2 处、列表工具栏 1 处。按文件和 JSON Pointer 独立对账均唯一。停用涉及全部 62 处，对 0.4.5 均未锁版。以上只含源码配置，需另核实际发布与采用。
+2026-12-15 第 546 批（01-03-02-04，本地）。[消费者清单](../../scripts/component-consumers.ts#L43)与发布共用[工具栏识别规则](../../packages/spark-component/src/runtime/toolbar-projection.ts#L20)。[双应用样本](../../tests/scripts/component-consumers.test.ts#L219)核平铺版本冲突、匹配、未锁版本、尾区、重复声明及停用。仓内 r-toolbar 从 17 份配置 36 处增至 34 份配置 62 处，新增表格项操作 23 处、表格工具栏 2 处、列表工具栏 1 处。按文件和 JSON Pointer 独立对账均唯一。停用涉及全部 62 处，对 0.4.5 均未锁版。以上只含源码配置，需另核实际发布与采用。
 
-2026-12-15 第 547 批（01-03-02-04，本地）。[Vue 区域绑定](../../scripts/lib/component-source-references.ts#L162)按导入来源及宿主合同定位，[样本](../../tests/scripts/component-consumers.test.ts#L235)核别名、命名空间、解构、同名外部组件、整组绑定及渲染函数。逐处对照 55 个显式工具栏和操作区绑定，53 个标为动态待核，另两个为设计对话框转发，内部表格已列待核。r-toolbar 停用检查的直接源码候选仍为 4 份，全部动态待核从 19 份源码、10 个登记入口增到 62 份源码、26 个入口。需按实际版本、区域内容和运行模式查是否挂载，与配置页 62 处引用分开统计。
+2026-12-15 第 547 批（01-03-02-04，本地）。[Vue 区域绑定](../../scripts/lib/component-source-references.ts#L162)按导入来源及宿主合同定位，[样本](../../tests/scripts/component-consumers.test.ts#L247)核别名、命名空间、解构、同名外部组件、整组绑定及渲染函数。逐处对照 55 个显式工具栏和操作区绑定，53 个标为动态待核，另两个为设计对话框转发，内部表格已列待核。r-toolbar 停用检查的直接源码候选仍为 4 份，全部动态待核从 19 份源码、10 个登记入口增到 62 份源码、26 个入口。需按实际版本、区域内容和运行模式查是否挂载，与配置页 62 处引用分开统计。
 
-2026-12-15 第 548 批（01-03-02-02、03、04，本地）。[JSON 数组行工具栏](../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonArrayRows.vue#L17)按宿主登记渲染。[发布预检](../../tests/app/dev/page-publication-component-contracts.ts#L137)对不兼容工具栏零写入，[消费者清单](../../tests/scripts/component-consumers.test.ts#L272)区分 rows、form 和 tree，[运行](../../tests/ui/field/text/field-json-rows.test.ts#L399)检查兼容、未锁版和不兼容三种情况。阻断附加按钮时仍可新增并取消数组行，原字段不产生更改。
+2026-12-15 第 548 批（01-03-02-02、03、04，本地）。[JSON 数组行工具栏](../../packages/spark-component/src/components/fields/data-components/text/FieldJson/JsonArrayRows.vue#L17)按宿主登记渲染。[发布预检](../../tests/app/dev/page-publication-component-contracts.ts#L137)对不兼容工具栏零写入，[消费者清单](../../tests/scripts/component-consumers.test.ts#L284)区分 rows、form 和 tree，[运行](../../tests/ui/field/text/field-json-rows.test.ts#L399)检查兼容、未锁版和不兼容三种情况。阻断附加按钮时仍可新增并取消数组行，原字段不产生更改。
 
 ## 异常与恢复
 

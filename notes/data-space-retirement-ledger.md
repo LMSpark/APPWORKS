@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十六批（01-03-02-04，工作包 20，1 批）。** main 改前 eaaa2419bb74be9dd863d4543a92b5bf4bcfa3af，上一批三端一致。[指定版本退役](plan-tree/01-03-02-capability-adoption.md#验收标准)初测 10/12，误将全部引用计入待撤版本。改后 verify:cross-layer 登记 33、清单 12 项通过。改前后根类型、定向测试 ESLint（修正两处模板字符串，scripts 按原配置忽略）、verify:arch、verify:file-size 和最终清单及应用表格 2 文件 23 项退出 0。
+
+pnpm run inspect:component-consumers r-table 分别用 --retire-version 0.4.5 和 --retire，均按待核规则退出 2。初次比对误读 pnpm 尾行，取报告正文重核，两次 28 份 56 个文件摘要及指针组合完全相同且唯一。单版显式命中 0，未锁 28 份，整类停用涉及 28 份。另有直接源码 63、间接 18、动态 19 份，不能代替正式分发、授权或实际使用证据。未撤实服版本、未改分母。接续同宿主选版阶段合并回归。
+
 **2026-12-18 第一千一百一十五批（01-03-02-02～04，工作包 20，1 批）。** main 改前 0ec677a8cbc5e09fb6edfe9eeb698493e99fba7c，上一批三端回读一致。[同宿主多版本](plan-tree/01-03-02-capability-adoption.md#验收标准)原测 41/43，新版覆盖旧版。改按页面原声明选取宿主显式登记版本，定版 verify:cross-layer 组件 33、应用 11，组件全包 34 文件 376 项，工作台、发布、AI、扫描、列组 5 文件 473 项均通过。前后根类型、组件包类型、定向 ESLint（修正空版本判断）、verify:arch、verify:file-size、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项和 build 退出 0。
 
 临时检查先误用原始字节散列与布尔 type，按构建器紧凑 JSON 哈希和布尔枚举复核通过。发布清单 823bf98253ccc0ea8d319d737d17b343d40bcbedaf01b445142a2f19db1eeafd，1886 分片逐字节一致，2565 索引定位成功，核 ComponentRegistry 和 pinnedOnly。保留 8777 项语义提示及混合导入提示。当前为本地真实组件配测试数据，未写实服、改分母或提交生成物。接续对照正式分发与采用来源，核本阶段合并回归。

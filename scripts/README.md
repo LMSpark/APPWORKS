@@ -37,7 +37,11 @@ ClassModel 编译 + 运行时 (generate:class-model-surface)
   pnpm run inspect:component-consumers r-table
   pnpm run inspect:component-consumers r-table --retire
   pnpm run inspect:component-consumers r-table --version 0.4.5
-  --retire 逐处列出停用候选。--version 按节点 props.requiredComponentVersion 精确比较给定的登记版本。
+  pnpm run inspect:component-consumers r-table --retire-version 0.4.5
+  --retire 逐处列出整个类型的停用候选。--version 按节点 props.requiredComponentVersion 精确比较给定的候选版本。
+  --retire-version 只核对指定版本。review.retiringPages 列出显式命中版本的配置，otherVersionPages 列出锁定其他版本的配置。
+  同一文件可在两组出现，逐处按 pointer 核对 retirement 或 other-version。其他版本仍须重开核实际采用。
+  未锁版、无效声明、Vue 及动态来源仍需复核。先核宿主默认版和并存版、发布记录与在途引用，不能据此直接撤版。
   review.affectedPages 列出停用涉及、要求无效或版本冲突的配置文件，unpinnedPages 列出未锁版本的配置文件。
   同页多处引用可同时进入两组。version-match 仅表示该处版本一致，仍需复核属性、事件、动作及真实发布范围。
   指定变更时，上述两组、源码候选或动态选择任一非空返回 2，交页面责任方处理。目录缺项或执行失败返回 1。

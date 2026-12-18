@@ -9,7 +9,7 @@ import {submissionObligationScenarioView} from '@/views/features/application/sma
 import {bidProjectScopeScenarioViews} from '@/views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader'
 import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
 import {SNAPSHOT_HASH_CONTRACT} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-index'
-import script from '@/views/features/application/smart-bid/followup/page09/script.js?raw'
+
 import {reconcileDeadlineDelivery} from '@/views/features/application/smart-bid/authoring/model/review/deadline/content-deadline-reconciliation'
 import {pairOriginalChannelReceipt} from '@/views/features/application/smart-bid/domain/content/review/submission/channel-receipt-pairing'
 import {DataSpaceQueryTable} from '@spark-appworks/spark-data'
@@ -121,6 +121,11 @@ it('reads the original addendum locations for the current project, lot and round
   }finally{release()}
   const obligations=await page.invoke('tender.followup.readBaselineObligations',{baselineId:'OLD'},signal)
   expect(obligations).toMatchObject({baselineId:'OLD',obligations:[{obligationRef:'O',sourceRef:'FORM-V1',kind:'INDEPENDENT'}]})
+  obligationsView.filterExpression={field:'id',operator:'eq',value:'1'}
+  expect(obligations.assertCurrent).toThrow('BID_SUBMISSION_OBLIGATION_SCOPE')
+  await expect(page.invoke('tender.followup.readBaselineObligations',{baselineId:'OLD'},signal))
+   .rejects.toThrow('BID_SUBMISSION_OBLIGATION_SCOPE')
+  obligationsView.filterExpression=undefined
   await expect(page.invoke('tender.followup.readBaselineObligations',{baselineId:'OTHER'},signal))
    .rejects.toThrow('BID_SUBMISSION_OBLIGATION_SCOPE')
   const attempts=[{...rows.GenerationRun}]
@@ -199,6 +204,12 @@ it('retains a formal notice and deadline while the historical package and scope 
   kind:'REPRICE_INVITATION' as const,change:'INITIAL' as const,previousNoticeRef:null,originalObjectRef:null,permittedScopeRef:null,
   issuedAt:'2026-11-18T10:00:00+08:00',knownAt:'2026-11-18T11:00:00+08:00',replyDueAt:'2026-11-18T12:00:00+08:00',
   assertCurrent:()=>{}}
+ await expect.soft(prepareTenderFollowupNotice(scope,{...line,replyDueAt:'2027-02-30T11:00:00Z'}))
+  .rejects.toThrow('TENDER_FOLLOWUP_TIME')
+ const changed={...line}
+ const preparing=prepareTenderFollowupNotice(scope,changed)
+ changed.documentVersionId='DOC-V2'
+ await expect.soft(preparing).rejects.toThrow('TENDER_FOLLOWUP_SCOPE')
  const original=await prepareTenderFollowupNotice(scope,line)
  expect(original).toMatchObject({objectState:'PENDING_PAIR',scopeState:'PENDING_SCOPE',record:{replyDueAt:line.replyDueAt}})
  expect((await prepareTenderFollowupNotice(scope,line)).digest).toBe(original.digest)
@@ -224,7 +235,18 @@ it('retains a formal notice and deadline while the historical package and scope 
  const request={noticeId:'NEW',action:'EXPLAIN' as const,targetRefs:['CLAUSE']}
  const proof={noticeId:'NEW',eventDigest:corrected.eventDigest,permittedScopeRef:'SCOPE-2',ruleRef:'RULE',
   allowed:[{action:'EXPLAIN' as const,targetRefs:['CLAUSE']}],assertCurrent:line.assertCurrent}
- expect(checkTenderFollowupResponseScope(actual,request,proof).state).toBe('ALLOWED')
+ const permitted=checkTenderFollowupResponseScope(actual,request,proof)
+ expect(permitted.state).toBe('ALLOWED')
+ proof.allowed.splice(0)
+ expect.soft(permitted.assertCurrent).toThrow('TENDER_FOLLOWUP_RESPONSE_SCOPE')
+ proof.allowed.push({action:'EXPLAIN',targetRefs:['CLAUSE']})
+ request.targetRefs[0]='PRICE'
+ expect.soft(permitted.assertCurrent).toThrow('TENDER_FOLLOWUP_RESPONSE_SCOPE')
+ request.targetRefs[0]='CLAUSE'
+ const modified={...timeline,knownAt:later.knownAt,notices:[same,corrected]}
+ const projected=projectTenderFollowupNotices(scope,modified)
+ modified.notices.pop()
+ expect.soft(projected.assertCurrent).toThrow('TENDER_FOLLOWUP_SCOPE')
  expect(checkTenderFollowupResponseScope(actual,{...request,action:'REPRICE'},proof).state).toBe('OUTSIDE_SCOPE')
  expect(checkTenderFollowupResponseScope(actual,{...request,noticeId:'NOTICE'},proof).state).toBe('NOTICE_REQUIRED')
  expect(()=>checkTenderFollowupResponseScope(actual,request,{...proof,eventDigest:same.eventDigest}))
@@ -252,12 +274,17 @@ it('retains a formal notice and deadline while the historical package and scope 
     data:{Count:2,Items:[row,future].map(item=>({...item,lingma_sys_params:{r:[],e:[],h:[],m:[],d:false}}))}}}),
   })})
   const host={scenarioId:'S',projectId:'P',runtime:{resolveView:(key:string)=>key==='S@TenderFollowup@officialNotices'?view:undefined},assertCurrent}
-  const refresh=vi.spyOn(view,'refresh')
+  const refresh=vi.spyOn(view,'requestRefresh')
   await expect.soft(readRegisteredTenderFollowupNotices(host,scope,'2026-02-30T11:00:00Z')).rejects.toThrow('TENDER_FOLLOWUP_READ_TIME')
   expect.soft(refresh).not.toHaveBeenCalled()
   const earlier=await readRegisteredTenderFollowupNotices(host,scope,line.knownAt)
   expect(earlier.items).toMatchObject([{event:{noticeId:'NOTICE',replyDueAt:line.replyDueAt},origins:[{sourceRef:line.sourceRef}]}])
   expect(view.queryContext).toMatchObject(scope)
+  const excluded=view.rows.find(entry=>entry['id']==='2')
+  if(!excluded)throw Error('TEST_FUTURE_NOTICE_REQUIRED')
+  excluded['knownAt']=line.knownAt
+  expect.soft(earlier.assertCurrent).toThrow()
+  excluded['knownAt']=later.knownAt
   const receiptScope={projectId:'P',lotId:'L',subjectId:'ORG',channelId:'PORTAL'}
   const receiptIdentity={...receiptScope,operationRef:'OP',objectRef:'PKG'}
   const receipt=pairOriginalChannelReceipt(receiptScope,[{...receiptIdentity,eventRef:'REC',sourceRef:'PORTAL',kind:'RECEIVED',
@@ -272,7 +299,20 @@ it('retains a formal notice and deadline while the historical package and scope 
   const readDeadline=vi.fn(async()=>delivery)
   const page=createTenderFollowupScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host,{selection:scope,readDeadline})
   const signal=new AbortController().signal
-  const query={followupKnownAt:line.knownAt}
-  expect(query.followupKnownAt).toBe(line.knownAt)
+  const params={knownAt:line.knownAt}
+  const read=()=>page.invoke('tender.followup.readNotices',params,signal)
+  const pending=read()
+  params.knownAt=later.knownAt
+  await expect.soft(pending).rejects.toThrow('TENDER_FOLLOWUP_PAGE_STALE')
+  expect.soft(readDeadline).not.toHaveBeenCalled()
+  params.knownAt=line.knownAt
+  const result=await read()
+  expect(result).toMatchObject({items:[{event:{noticeId:'NOTICE'}}]})
+  expect(readDeadline).toHaveBeenCalledWith({...scope,knownAt:line.knownAt},signal)
+  view.filterExpression={field:'id',operator:'eq',value:'1'}
+  expect.soft(result.assertCurrent).toThrow()
+  await expect.soft(read()).rejects.toThrow('TENDER_FOLLOWUP_VIEW_REQUIRED')
+  view.filterExpression=undefined
+
 }finally{ds.destroy()}
 })

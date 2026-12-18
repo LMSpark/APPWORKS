@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/followup/tender-change-call-reader
+/**
+ * @module app:views/features/application/smart-bid/followup/tender-change-call-reader
  * 职责：动作23按原试次回查明确登记的条款读取记录。
+ * 边界：实际引用和变动处置分别核对，缺少处置不抹去已证引用。
+ * AI用途：用条款谱系及版本定位实际读过该条款的结果。
  */
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}
  from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -10,6 +13,7 @@ const keys=['projectId','runId','attemptRef','requestKey'] as const
 const fields=['actualRequirementReads']
 const dispositionField='changeDispositions'
 const error='TENDER_CHANGE_CALL_EVIDENCE'
+/** 绑定项目、运行、试次与请求键的调用范围。 */
 type Scope=Readonly<{projectId:string;runId:string;attemptRef:string;requestKey:string}>
 
 function captureReference(value:unknown){

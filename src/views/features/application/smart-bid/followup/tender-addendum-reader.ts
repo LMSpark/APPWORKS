@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/followup/tender-addendum-reader
+/**
+ * @module app:views/features/application/smart-bid/followup/tender-addendum-reader
  * 职责：动作14回读本标段本轮次的正式变动及新旧原件位置，供动作23继续取证。
+ * 边界：只认同一项目、标段和轮次的原登记。
+ * AI用途：对照修改前后的文件版本、原文位置和要求版本。
  */
 import {readDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceFields,snapshotReferenceIdentity as identity,visitSnapshotReferences}

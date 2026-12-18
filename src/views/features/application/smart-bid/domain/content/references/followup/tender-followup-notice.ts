@@ -1,11 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/domain/content/references/followup/tender-followup-notice
  * 职责：第57项固定正式后续通知及其已证边界，供下游分派和期限跟踪。
+ * 边界：只归并同一事件各来源的获知记录，原件配对和应答核定另行取证。
+ * AI用途：区分补充、更正和撤销，追溯原通知链及各自期限。
  */
+import {parseDecisionTime} from '../../decision-time'
 import {canonicalSnapshotValue,hashCanonicalSnapshotText} from '../../revision-snapshot-hash'
 import {snapshotReferenceIdentity as identity} from '../snapshot-reference-values'
 
+/** 原项目、标段、轮次、投标主体和办理阶段。 */
 type Scope=Readonly<{projectId:string;lotId:string;roundId:string;subjectId:string;stageId:string}>
+/** 含原件版本、发出与获知时点、前件和许可引用的正式来件。 */
 type Notice=Scope&Readonly<{
  noticeId:string;documentVersionId:string;sourceRef:string;issuerRef:string;channelId:string
  kind:'INQUIRY'|'CLARIFICATION'|'REVIEW'|'REPRICE_INVITATION'|'OTHER'
@@ -13,11 +18,9 @@ type Notice=Scope&Readonly<{
  originalObjectRef:string|null;issuedAt:string;knownAt:string;replyDueAt:string|null
  permittedScopeRef:string|null;assertCurrent:()=>void
 }>
-const times=(value:string)=>{
- const parsed=Date.parse(value)
- if(!Number.isFinite(parsed)||!/(?:Z|[+-]\d{2}:\d{2})$/u.test(value))throw Error('TENDER_FOLLOWUP_TIME')
- return parsed
-}
+const times=(value:string)=>parseDecisionTime(value,'TENDER_FOLLOWUP_TIME')
+const noticeFields=['noticeId','documentVersionId','sourceRef','issuerRef','channelId','kind','change','previousNoticeRef',
+ 'originalObjectRef','issuedAt','knownAt','replyDueAt','permittedScopeRef'] as const
 
 /** 旧包待配也保留正式来件与期限；报价权限由后续原范围核定。 */
 export async function prepareTenderFollowupNotice(scope:Scope,notice:Notice){
@@ -37,18 +40,22 @@ export async function prepareTenderFollowupNotice(scope:Scope,notice:Notice){
  if(times(knownAt)<issued||replyDueAt!==null&&times(replyDueAt)<issued)throw Error('TENDER_FOLLOWUP_TIME')
  const record=Object.freeze({projectId,lotId,roundId,subjectId,stageId,noticeId,documentVersionId,sourceRef,issuerRef,channelId,
   kind,change,previousNoticeRef,originalObjectRef,issuedAt,knownAt,replyDueAt,permittedScopeRef})
+ const assertCurrent=()=>{
+  notice.assertCurrent()
+  if(fields.some(key=>scope[key]!==record[key]||notice[key]!==record[key])||
+   noticeFields.some(key=>notice[key]!==record[key]))throw Error('TENDER_FOLLOWUP_SCOPE')
+ }
  const digest=await hashCanonicalSnapshotText(canonicalSnapshotValue(['spark-bid.followup-notice/1',record]))
- notice.assertCurrent()
+ assertCurrent()
  return Object.freeze({record,digest,objectState:'PENDING_PAIR' as const,
-  scopeState:permittedScopeRef===null?'PENDING_SCOPE':'REQUIRES_INTERPRETATION',assertCurrent:()=>notice.assertCurrent()})
+  scopeState:permittedScopeRef===null?'PENDING_SCOPE':'REQUIRES_INTERPRETATION',assertCurrent})
 }
 
 /** 按同一原通知归并取得记录，维持原文件版本、事实范围和各入口线索。 */
 export async function mergeTenderFollowupNoticeReads(scope:Scope,reads:readonly Notice[]){
  const source=[...reads]
  if(!source.length)throw Error('TENDER_FOLLOWUP_SCOPE')
- const checked:Array<Awaited<ReturnType<typeof prepareTenderFollowupNotice>>>=[]
- for(const notice of source)checked.push(await prepareTenderFollowupNotice(scope,notice))
+ const checked=await Promise.all(source.map(notice=>prepareTenderFollowupNotice(scope,notice)))
  const first=checked[0]
  if(!first)throw Error('TENDER_FOLLOWUP_SCOPE')
  const eventRecord=(record:typeof first.record)=>{
@@ -65,7 +72,10 @@ export async function mergeTenderFollowupNoticeReads(scope:Scope,reads:readonly 
   if(prior===undefined||times(record.knownAt)<times(prior))origins.set(record.sourceRef,record.knownAt)
  }
  const eventDigest=await hashCanonicalSnapshotText(encoded)
- const assertCurrent=()=>{for(const read of checked)read.assertCurrent()}
+ const assertCurrent=()=>{
+  for(const read of checked)read.assertCurrent()
+  if(reads.length!==source.length||source.some((notice,index)=>reads[index]!==notice))throw Error('TENDER_FOLLOWUP_SCOPE')
+ }
  assertCurrent()
  return Object.freeze({event:Object.freeze(event),eventDigest,
   origins:Object.freeze([...origins].map(([sourceRef,knownAt])=>Object.freeze({sourceRef,knownAt}))),assertCurrent})
@@ -76,9 +86,15 @@ export function projectTenderFollowupNotices(scope:Scope,source:Readonly<{
  knownAt:string;notices:ReadonlyArray<Awaited<ReturnType<typeof mergeTenderFollowupNoticeReads>>>;assertCurrent:()=>void
 }>){
  const {knownAt}=source,cutoff=times(knownAt),notices=[...source.notices]
- const assertCurrent=()=>{source.assertCurrent();for(const notice of notices)notice.assertCurrent()}
- assertCurrent()
+ const original={...scope}
+ const assertCurrent=()=>{
+  source.assertCurrent()
+  for(const notice of notices)notice.assertCurrent()
+  if(source.knownAt!==knownAt||source.notices.length!==notices.length||notices.some((item,i)=>source.notices[i]!==item)||
+   fields.some(key=>scope[key]!==original[key]))throw Error('TENDER_FOLLOWUP_SCOPE')
+ }
  const fields=['projectId','lotId','roundId','subjectId','stageId'] as const
+ assertCurrent()
  const all=new Set<string>(),visible=new Map<string,(typeof notices)[number]>()
  if(fields.some(key=>!identity(scope[key])))throw Error('TENDER_FOLLOWUP_SCOPE')
  for(const notice of notices){

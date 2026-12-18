@@ -1,9 +1,12 @@
 /**
  * @module app:views/features/application/smart-bid/followup/tender-followup-script-host
  * 职责：页09以当前招标范围读取原通知时间线。
+ * 边界：页内选择限定在宿主的项目、标段、轮次、主体和阶段。
+ * AI用途：在原页面调用中核对通知、修改文件与递交批次。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
+import {capturePageSelection} from '../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {parseDecisionTime} from '@/views/features/application/smart-bid/domain/content/decision-time'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
@@ -15,6 +18,7 @@ import {readTenderChangeAttempts} from './tender-change-attempt-reader'
 import {readBaselineSubmissionObligations} from './submission-obligation-reader'
 import {matchFollowupNoticeToDeadlinePackage,type reconcileDeadlineDelivery} from '../authoring/model/review/deadline/content-deadline-reconciliation'
 
+/** 正式通知读取器的宿主、选择范围和获知时点参数。 */
 type Read=Parameters<typeof readRegisteredTenderFollowupNotices>
 type Addendum=Extract<Awaited<ReturnType<typeof readTenderAddendum>>,{state:'REGISTERED'}>
 type CallEvidence=Extract<Awaited<ReturnType<typeof readTenderChangeCallReferences>>,{state:'REGISTERED'}>
@@ -29,6 +33,7 @@ function traceCallImpacts(addendum:Addendum,calls:CallEvidence){
   return Object.freeze({source,references:Object.freeze(references),results:Object.freeze(results)})
  }))
 }
+/** 按原范围和获知时点读取截止递交证据的可取消调用。 */
 type ReadDeadline=(scope:Read[1]&Readonly<{projectId:string;knownAt:string}>,signal:AbortSignal)=>
  Promise<ReturnType<typeof reconcileDeadlineDelivery>|null>
 
@@ -50,10 +55,10 @@ export function createTenderFollowupScriptHost<Runtime extends Pick<PageRuntime,
  }
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input))throw Error('TENDER_FOLLOWUP_PAGE_REQUEST')
-  const currentCall=capturePageRuntimeCall(runtime,signal)
+  const currentCall=capturePageRuntimeCall(runtime,signal),selected=capturePageSelection(input)
   const assertCurrent=()=>{
    assertOwner()
-   if(!currentCall())
+   if(!currentCall()||!selected())
     throw Error('TENDER_FOLLOWUP_PAGE_STALE')
   }
   if(name==='tender.followup.readAddendum'){

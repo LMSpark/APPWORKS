@@ -99,7 +99,7 @@
 
 [两企业同键测试](../../tests/app/features/application/smart-bid/domain/content-authoring-host.test.ts#L528)另验加载中换企业不发业务查询、无企业不开草稿。[发布通知](../../tests/runtime/page-delivery/publication/project-publication-notices.test.ts#L193)复验不同应用的同键工具及版本指针。真实企业仍需各自证明正式草稿、候选、三版比对、采用回执和两册实件按原版本反查，隔离测试不代替正式采用。
 
-第 687 批（03-05-05-03-04，项目执行底座）。[页 08 和 09](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L187)在准备调用时固定企业，换企业须重新进入。[通知及义务](../../src/views/features/application/smart-bid/followup/tender-followup-script-host.ts#L44)在查询和消费时核原项目、场景、标段、轮次、主体、阶段和截止证据来源。[页 10](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L292)重核原范围、用途、时点、计价方式及批准、任职、承诺、响应分工和固定事实来源。绑定改指其他项目或基线后，旧调用不能继承新证据。[三页反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L376)沿相同应用和登录人切换企业，另核同实例换轮次、换用途、替换来源和原对象改版。
+第 687 批（03-05-05-03-04，项目执行底座）。[页 08 和 09](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L187)在准备调用时固定企业，换企业须重新进入。[通知及义务](../../src/views/features/application/smart-bid/followup/tender-followup-script-host.ts#L49)在查询和消费时核原项目、场景、标段、轮次、主体、阶段和截止证据来源。[页 10](../../src/views/features/application/smart-bid/authoring/ui/entry/content-review-target.ts#L292)重核原范围、用途、时点、计价方式及批准、任职、承诺、响应分工和固定事实来源。绑定改指其他项目或基线后，旧调用不能继承新证据。[三页反例](../../tests/app/features/application/smart-bid/domain/content/workspace/content-authoring-target.test.ts#L376)沿相同应用和登录人切换企业，另核同实例换轮次、换用途、替换来源和原对象改版。
 
 [已发布应用分派](../../src/views/features/application/smart-bid/authoring/ui/entry/publication/smart-bid-page-call.ts#L43)仍缺这三页正式绑定。待发布方提供正式节点、工具、版本和场景，由商务与编制人凭独立会话按原项目、标段、轮次及基线重开。核补遗影响、递交义务、原请求和批准版，变更后再查固定事实实际取用。宿主失效验证不证明批准已办理。
 

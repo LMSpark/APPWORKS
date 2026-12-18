@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/followup/tender-change-chapter-reader
+/**
+ * @module app:views/features/application/smart-bid/followup/tender-change-chapter-reader
  * 职责：以原已采用正文的固定快照核对两版基线要求差异涉及的章节挂接。
+ * 边界：仅从原采用版及对应快照定位章节。
+ * AI用途：按原挂接点追查基线变化影响的已采用章节。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {hashRevisionSnapshot} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
@@ -12,6 +15,7 @@ import {compareBidFrozenBaselines,readBidFrozenBaseline} from '../collaboration/
 
 const revisionFields=['baselineId','snapshotHash','stageRef','templateRefs','status']
 const revisionView='originalImpactRevision',snapshotView='originalImpactSnapshot'
+/** 提供基线对照及原快照读取能力的宿主。 */
 type Host=Parameters<typeof compareBidFrozenBaselines>[0]
 
 /** 接入页09共享场景的独立精确回查视图。 */

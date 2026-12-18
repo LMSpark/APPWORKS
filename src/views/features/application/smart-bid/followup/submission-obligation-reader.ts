@@ -1,10 +1,13 @@
-/** @module app:views/features/application/smart-bid/followup/submission-obligation-reader
+/**
+ * @module app:views/features/application/smart-bid/followup/submission-obligation-reader
  * 职责：从已选依据基线读取原递交事项，供页09及分册策划使用。
+ * 边界：固定项目与基线，拒绝额外筛选及不完整结果。
+ * AI用途：按原递交事项确定必交性及允许披露的引用。
  */
 import {buildDataViewKey,type ViewMetadata} from '@spark-appworks/spark-data'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {hasContentScopeCondition,type ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
-import {assertRegistrationViewRefreshable,originalRegistrationView} from '../authority/original-registration-view'
+import type {ContentRevisionReadHost} from '../authoring/model/content-revision-reader'
+import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView} from '../authority/original-registration-view'
 
 const model='SubmissionObligation',viewName='originalBaselineObligations'
 const keys=['projectId','baselineId'] as const
@@ -26,7 +29,7 @@ export async function readBaselineSubmissionObligations(host:ContentRevisionRead
  const valid=()=>view?.dataTable?.modelBinding?.modelName===model&&view.commitMode==='staged'&&
   view.queryConfig.autoQuery===false&&view.queryConfig.allPages===true&&
   (view.queryConfig.cacheType===undefined||view.queryConfig.cacheType==='none')&&
-  keys.every(field=>hasContentScopeCondition(view,field,{Type:'GetInputParam',ParamName:field}))
+  matchesOriginalRegistrationScope(view,keys.map(field=>[field,field]))
  if(!view||!valid()||view.hasEditingChanges())throw Error(error)
  assertRegistrationViewRefreshable(view,error)
  view.queryContext={...view.queryContext,...scope}

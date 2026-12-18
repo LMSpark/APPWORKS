@@ -1,5 +1,8 @@
-/** @module app:views/features/application/smart-bid/followup/tender-change-attempt-reader
+/**
+ * @module app:views/features/application/smart-bid/followup/tender-change-attempt-reader
  * 职责：核验调用方显式传入的 Agent 试次参数，供动作23逐次追查。
+ * 边界：调用上下文由上游提供，缺证据的试次保留未知状态。
+ * AI用途：按运行、试次和请求键关联本次变动影响。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'

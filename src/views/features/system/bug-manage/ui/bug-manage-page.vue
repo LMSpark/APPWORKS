@@ -21,6 +21,7 @@ import {buildDataViewKey} from '@spark-appworks/spark-data'
 import {RendererSection, SparkPageRenderer} from '@spark-appworks/spark-component'
 import {useFeaturePageRuntime} from '@/views/features/shared/runtime/use-feature-page-runtime'
 import BugDetailDialog from './bug-detail-dialog.vue'
+import {requireBugTarget} from '../model/bug-handler-assignment'
 import rule from './tool/rule.json?raw'
 import script from './tool/script.js?raw'
 import style from './tool/style.css?raw'
@@ -60,10 +61,21 @@ const host = computed(() => {
     if (command === 'bugs.connect') return {detailDisabled: () => editing.value !== undefined}
     if (command !== 'bugs.detail' || editing.value) return
     const view = current.resolveView(viewKey.value)
-    const row = view?.rows.find(candidate => view.getPkKey(candidate) === input)
-    const id = row && view?.getPkKey(row)
-    if (id === undefined) {error.value = 'BUG记录缺少原生身份'; return}
-    editing.value = {id, epoch: ++epoch}
+    const row = view?.rows.find(candidate => candidate === input)
+    try {
+      if (!view || !row) throw Error('原查询行已变化')
+      view.captureReadResult()()
+      const id = view.getPkKey(row)
+      if (id === undefined || requireBugTarget(view, id) !== row) throw Error('原问题已变化')
+      // 暂存会替换查询行。快照按原生键索引，只保存参与变更比较的字段。
+      if (view.dirtyTracking.isDirty(id)) {
+        if (!view.dirtyTracking.getOriginal(id)) throw Error('暂存问题键已变化')
+      } else view.captureReadRow(row, ['rowid'])()
+      error.value = ''
+      editing.value = {id, epoch: ++epoch}
+    } catch {
+      error.value = 'BUG 记录已变化或身份不可读，请重新查询'
+    }
     return undefined
   }}
 })

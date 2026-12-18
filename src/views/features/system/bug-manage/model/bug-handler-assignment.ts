@@ -22,16 +22,20 @@ function captureAssignment(view: DataView): () => void {
 
 /** 人员引用只在原视图中解析。姓名与身份须始终来自同一可读候选。 */
 function resolveHandler(readUsers: () => DataView | undefined, selected: unknown) {
+  if (!(typeof selected === 'string' && selected.length > 0 && selected.trim() === selected) && !Number.isSafeInteger(selected)) {
+    throw Error('处理人身份无效，请重新选择')
+  }
   const users = readUsers()
-  const matches = users?.rows.filter(user => user['ID'] === selected)
-  const user = matches?.[0]
-  if (!users || !user || matches.length !== 1) throw Error('处理人选项已变化，请重新查询并选择')
+  if (!users?.isCompleteResult()) throw Error('处理人查询不完整，请重新读取')
+  const matches = users.rows.filter(user => user['ID'] === selected)
+  const user = matches[0]
+  if (!user || matches.length !== 1) throw Error('处理人选项已变化，请重新查询并选择')
   const assertReadable = users.captureReadRow(user, ['ID', 'UserName'])
   const name = user['UserName']
   if (typeof name !== 'string' || !name.trim()) throw Error('处理人姓名缺失或无效')
   return {name, check() {
     assertReadable()
-    if (readUsers() !== users || users.rows.some(item => item !== user && item['ID'] === selected)) {
+    if (readUsers() !== users || !users.isCompleteResult() || users.rows.some(item => item !== user && item['ID'] === selected)) {
       throw Error('原处理人选项已变化')
     }
   }}
@@ -51,8 +55,8 @@ type BugSave = Readonly<{
 export async function saveBugAssignment(input: BugSave): Promise<void> {
   const {view, id, row} = input
   const table = view.dataTable
-  const original = view.rows.find(item => view.getPkKey(item) === id)
-  if (!table || !original || assignments.has(view)) throw Error('无法确认原 BUG 的保存范围')
+  const original = requireBugTarget(view, id)
+  if (!table || assignments.has(view)) throw Error('无法确认原 BUG 的保存范围')
   const checkQuery = view.captureReadResult()
   const sameScope = view.captureRefreshTarget()
   const baseline = view.dirtyTracking.getOriginal(id) ?? original
@@ -71,9 +75,8 @@ export async function saveBugAssignment(input: BugSave): Promise<void> {
   const check = () => {
     checkQuery()
     handler?.check()
-    const rows = view.rows.filter(item => view.getPkKey(item) === id)
-    const target = rows[0]
-    if (!input.isCurrent() || rows.length !== 1 || !target || (staged && staged !== target)
+    const target = requireBugTarget(view, id)
+    if (!input.isCurrent() || (staged && staged !== target)
       || target['CompleteUserID'] !== selected || target['CompleteUserName'] !== name) {
       throw Error('原 BUG 或处理人已变化，请重新核对')
     }
@@ -86,4 +89,13 @@ export async function saveBugAssignment(input: BugSave): Promise<void> {
   table.bindFormalSaveGuard(captureAssignment)
   assignments.set(view, check)
   try { await input.save() } finally { assignments.delete(view) }
+}
+
+/** 详情入口和实际派发共用同一判断，原生定位键与可读的正式问题键必须唯一对应。 */
+export function requireBugTarget(view: DataView, id: string | number): DataRow {
+  const rows = view.rows.filter(item => view.getPkKey(item) === id || item['rowid'] === id)
+  const target = rows[0]
+  if (rows.length !== 1 || !target || view.fieldAccess(target, 'rowid').read !== 'visible'
+    || target['rowid'] !== id || view.getPkKey(target) !== id) throw Error('原 BUG 身份不唯一或不可读，请重新查询')
+  return target
 }

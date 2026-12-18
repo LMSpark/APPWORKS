@@ -7,7 +7,7 @@ import ElementPlus from 'element-plus'
 import VXETable from 'vxe-table'
 import {PageRuntime, ScenarioViewConfig} from '@spark-appworks/spark-project-model'
 import { DataSpaceRuntimeApi } from '@spark-appworks/spark-data'
-import {PAGE_RUNTIME, RendererButton, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
+import {PAGE_RUNTIME, RendererButton, Spark, SparkPageRenderer, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
 import {LowcodeDataSpaceAssembler} from '@/platform-adapters/data-space/assembler'
 import BugDetailDialog from '@/views/features/system/bug-manage/ui/bug-detail-dialog.vue'
 import BugManagePage from '@/views/features/system/bug-manage/ui/bug-manage-page.vue'
@@ -48,7 +48,7 @@ async function submit(f: Awaited<ReturnType<typeof open>>) {
   f.wrapper.findAllComponents(RendererButton).find(button => button.props('label') === '保存')!.vm.$emit('click')
   await flushPromises()
 }
-it('opens the original BUG record through the configured directory action', async () => {
+async function openDirectory() {
   const scenarioId = '5B54AEBD5BD1BBC72710D4022589A404'
   const text = readFileSync('config/pages/system/bug-manage/pagedata.json', 'utf8')
   const scenario = new ScenarioViewConfig(scenarioId, text)
@@ -76,7 +76,12 @@ it('opens the original BUG record through the configured directory action', asyn
   const wrapper = mount(RouterView, {attachTo: document.body, global: {plugins: [router, ElementPlus, VXETable, Spark.createPlugin()]}})
   dispose.push(() => wrapper.unmount())
   await vi.waitFor(() => expect(wrapper.findAllComponents(RendererButton).filter(button => button.props('label') === '详情'), wrapper.text()).toHaveLength(2))
-  await wrapper.findAllComponents(RendererButton).filter(button => button.props('label') === '详情')[1]!.trigger('click')
+  const click = () => wrapper.findAllComponents(RendererButton).filter(button => button.props('label') === '详情')[1]!.trigger('click')
+  return {wrapper, http, click, bugs: ds.getView('Base_Bug_Info')!}
+}
+it('opens the original BUG record through the configured directory action', async () => {
+  const {wrapper, http, click} = await openDirectory()
+  await click()
   await vi.waitFor(() => expect(wrapper.getComponent(BugDetailDialog).props('recordId')).toBe('B2'))
   expect(http.saves).toHaveLength(0)
 })
@@ -282,4 +287,91 @@ it('closes without a readback or submission for an unchanged BUG', async () => {
   expect(f.http.saves).toHaveLength(0)
   expect(f.http.reads).toHaveLength(reads)
   expect(f.wrapper.getComponent(BugDetailDialog).emitted('close')).toEqual([['cancelled']])
+})
+
+it.each(['hidden', 'duplicate', 'changed', 'stale'])('rejects a directory action without its original BUG identity (%s)', async fault => {
+  const {wrapper, click, bugs, http} = await openDirectory()
+  if (fault === 'hidden') {
+    const access = bugs.fieldAccess.bind(bugs)
+    vi.spyOn(bugs, 'fieldAccess').mockImplementation((row, field) => field === 'rowid'
+      ? {...access(row, field), read: 'invisible'} : access(row, field))
+  }
+  if (fault === 'duplicate') bugs.rows[0]!['rowid'] = 'B2'
+  if (fault === 'changed') bugs.rows[1]!['rowid'] = 'B3'
+  if (fault === 'stale') bugs.queryContext = {other: 'scope'}
+  await click()
+  await flushPromises()
+  expect(wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(wrapper.text()).toContain('请重新查询')
+  expect(http.saves).toHaveLength(0)
+})
+
+it.each(['partial', 'dispatch', 'padded', 'blank', 'duplicate'])('does not dispatch a BUG assignment without an exact complete candidate (%s)', async fault => {
+  const f = await open()
+  if (fault === 'padded' || fault === 'blank') {
+    const id = fault === 'blank' ? ' ' : ' U2 '
+    f.http.records['Users']![0]!['ID'] = id
+    await f.users.refresh()
+    f.bugs.updateEditingValue('B', 'CompleteUserID', id)
+  }
+  if (fault === 'duplicate') {
+    f.http.records['Users']!.push({rowid: 'U3', ID: 'U2', UserName: 'restricted'})
+    await f.users.refresh()
+  }
+  if (fault === 'partial') vi.spyOn(f.users, 'isCompleteResult').mockReturnValue(false)
+  const remove = f.http.interceptors.request.use({beforeDispatch: () => {
+    if (fault === 'dispatch') vi.spyOn(f.users, 'isCompleteResult').mockReturnValue(false)
+  }})
+  try {await submit(f)} finally {remove()}
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.bugs.hasUnconfirmedSave).toBe(false)
+  expect(f.http.records['Bugs']![0]!['CompleteUserID']).toBe('U1')
+})
+
+it('reopens a staged BUG through the same directory without losing its pending change', async () => {
+  const {wrapper, bugs, click, http} = await openDirectory()
+  bugs.updateEditingValue('B2', 'Title', '暂存修改')
+  await bugs.applyEditingRows(['B2'])
+  await flushPromises()
+  expect(bugs.dirtyTracking.isDirty('B2')).toBe(true)
+  expect(bugs.dirtyTracking.getOriginal('B2')?.['Title']).toBe('另一个BUG')
+  bugs.captureReadResult()()
+  expect(bugs.fieldAccess(bugs.rows[1]!, 'rowid').read).toBe('visible')
+  await vi.waitFor(() => expect(wrapper.text()).toContain('暂存修改'))
+  await click()
+  await flushPromises()
+  expect(wrapper.getComponent(BugDetailDialog).props('recordId')).toBe('B2')
+  expect(bugs.rows[1]?.['Title']).toBe('暂存修改')
+  expect(http.saves).toHaveLength(0)
+})
+
+it('does not let a stale action open a new result with the same BUG key', async () => {
+  const {wrapper, bugs, click, http} = await openDirectory()
+  const old = bugs.rows[1]!
+  await bugs.refresh()
+  expect(bugs.rows[1]).not.toBe(old)
+  const host = wrapper.getComponent(SparkPageRenderer).props('host')!
+  await host.invoke('bugs.detail', old, new AbortController().signal)
+  await flushPromises()
+  expect(wrapper.findComponent(BugDetailDialog).exists()).toBe(false)
+  expect(wrapper.text()).toContain('请重新查询')
+  await click()
+  await flushPromises()
+  expect(wrapper.getComponent(BugDetailDialog).props('recordId')).toBe('B2')
+  expect(http.saves).toHaveLength(0)
+})
+
+it.each(['duplicate', 'hidden'])('rejects an invalid BUG target at the dispatch boundary (%s)', async fault => {
+  const f = await open()
+  const remove = f.http.interceptors.request.use({beforeDispatch: () => {
+    if (fault === 'duplicate') f.bugs.rows.push({...f.bugs.rows[0]!, _pk: 'OTHER'})
+    else {
+      const access = f.bugs.fieldAccess.bind(f.bugs)
+      vi.spyOn(f.bugs, 'fieldAccess').mockImplementation((row, field) => field === 'rowid'
+        ? {...access(row, field), read: 'masked'} : access(row, field))
+    }
+  }})
+  try {await submit(f)} finally {remove()}
+  expect(f.http.saves).toHaveLength(0)
+  expect(f.bugs.hasUnconfirmedSave).toBe(false)
 })

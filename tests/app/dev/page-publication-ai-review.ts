@@ -14,7 +14,7 @@ type OpenPublication = (rule: string) => Promise<{
 }>
 
 /** 在原发布套件中复用同一次页面挂载，核待审期间的快照留存和指针切换。 */
-export function registerPublicationAiReviewCases(openPublication: OpenPublication, openReviewed: () => ReturnType<OpenPublication>) {
+export function registerPublicationAiReviewCases(openPublication: OpenPublication, openReviewed: (rule:string,script:string) => ReturnType<OpenPublication>) {
   it.each(['readback','unknown'])('keeps pointer recovery bound to the original review after %s failure', async phase => {
     configurePublicationSources('Dataset Plan')
     const {page,state,wrapper} = await openPublication('[]')
@@ -282,14 +282,14 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     const factory = vi.spyOn(app,'createAiRunAdapter').mockReturnValueOnce(adapter)
     const source = {directoryKey:'pages',workflowId:'page',designId:'orders',designSchema:1,sha256:await sha256('orders definition')}
     const activation = vi.spyOn(bindings,'activatePageDesignAgentWorkflow').mockImplementation(async ({host}) => ({host,source}))
-    const {state,page,wrapper} = await openReviewed()
-    const script = 'function registerOrder() {}'
+    const {state,page,wrapper} = await openReviewed(orderRule,orderScript('original'))
+    const script = orderScript('candidate')
     const retrying = mode !== decision && mode !== 'rejectDraft' && mode !== 'independentSame'
-    const draft = rebuilt ? script : decision === 'modified' || rejectedDraft ? 'function manuallyReviewed() {}' : ''
-    const expected = replacement ? 'function independent() {}' : decision === 'accept' ? script : draft
+    const draft = rebuilt ? script : decision === 'modified' || rejectedDraft ? orderScript('manual') : orderScript('original')
+    const expected = replacement ? orderScript('independent') : decision === 'accept' ? script : draft
     const key = 'designfile:homepage/orders-page/script.js'
     const read = httpGet.getMockImplementation()!
-    let stored = ''
+    let stored = orderScript('original')
     httpGet.mockImplementation(async (url:string) => url === key ? {content:stored} : read(url))
     httpPut.mockImplementation(async (url:string, body:{content:string}) => {
       expect(url).toBe(key)
@@ -309,7 +309,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
     try {
       await state.runPageDesignAi({requestId:'orders-review',description:'登记工单'})
       const [review] = state.pageAiReview.value
-      expect(review,status()).toMatchObject({name:'script.js',before:'',proposed:script})
+      expect(review,status()).toMatchObject({name:'script.js',before:orderScript('original'),proposed:script})
       if (draft && !rebuilt) state.project.openPageDesign('orders-page').setFileText('script.js',draft)
       if (rebuilt) expect(review!.readDraft()).toBe(script)
       review!.decide(decision,draft)
@@ -320,7 +320,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(httpPut).not.toHaveBeenCalled()
       if (retrying) {
-        if (replacement) state.project.openPageDesign('orders-page').setFileText('script.js','function independent() {}')
+        if (replacement) state.project.openPageDesign('orders-page').setFileText('script.js',orderScript('independent'))
         const revised = {...source,sha256:await sha256('revised definition')}
         activation.mockImplementation(async ({host}) => ({host,source:revised}))
         for (const requestId of ['retry-one','retry-two']) {
@@ -336,7 +336,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
           expect(state.pageAiReview.value).toHaveLength(0)
         }
       }
-      if (expected) await state.savePageToolFile({pageId:'orders-page',fileName:'script.js'})
+      if (mode !== 'reject') await state.savePageToolFile({pageId:'orders-page',fileName:'script.js'})
       expect(stored).toBe(expected)
       page.actions.value.saveDelivery()
       await vi.waitFor(() => expect(page.delivering.value).toBe(false))
@@ -364,9 +364,9 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
         if (rebuilt) expect(comparison).toContain('人工稿与已拒绝候选正文相同')
         expect(comparison).not.toContain('采纳候选')
       }
-      expect(httpPut).toHaveBeenCalledTimes(expected ? 1 : 0)
+      expect(httpPut).toHaveBeenCalledTimes(mode === 'reject' ? 0 : 1)
     } finally { wrapper.unmount();factory.mockRestore();activation.mockRestore() }
-    await checkIndependentPublication(expected,1)
+    await checkIndependentPublication(expected,1,expectedOrderAction(mode))
   })
 
   it.each(['fileKey','pageId','fileName','versionId'])('checks working file identity proof for %s before snapshots and pointer writes', async field => {
@@ -506,7 +506,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
 }
 
 /** 设计器释放后只从节点指针和原版本文件重新进入，不使用工作台的清单对象。 */
-async function checkIndependentPublication(script: string, version: number) {
+async function checkIndependentPublication(script: string, version: number, action?: string) {
   const {resolveLowcodePageNavigationReceipt} = await import('@/platform-adapters/application-access/lowcode-navigation')
   const command = {projectId:'homepage',nodeId:'orders-page-node',pageId:'orders-page',mainScenarioId:'scene',scenarioIds:['scene','extra']}
   const root = 'homepage/homepage/orders-page/versions/'
@@ -522,7 +522,7 @@ async function checkIndependentPublication(script: string, version: number) {
   expect(receipt.publication?.publicationRef).toBe(savedVersions.get(command.nodeId))
   expect(receipt.files?.find(file => file.fileName === 'script.js')).toMatchObject({version,text:script})
   expect(receipt.files).toHaveLength(3)
-  await checkRuntimeConsumption(open,script)
+  await checkRuntimeConsumption(open,script,action)
   const key = `${root}script.js/${version}`
   designVersions.set(key,'function replacement() {}')
   try {
@@ -541,12 +541,12 @@ async function checkIndependentPublication(script: string, version: number) {
 /** 从保存后的节点重新装配路由，运行实例只消费发布快照。 */
 async function checkRuntimeConsumption(
   open: typeof import('@/platform-adapters/application-access/lowcode-navigation').resolveLowcodePageNavigationReceipt,
-  script: string | undefined,
+  script: string | undefined, action?: string,
 ) {
   const {createDynamicRouter} = await import('@spark-appworks/spark-app')
   const {createMemoryHistory,createRouter} = await import('vue-router')
   const {defineComponent} = await import('vue')
-  const {DataSet} = await import('@spark-appworks/spark-data')
+  const {DataSet,compileRuntimeDataSetPlan,parseRuntimeDataSetPlanFile} = await import('@spark-appworks/spark-data')
   const {assembleLowcodeRuntimeNavigation} = await import('@/platform-adapters/application-access/lowcode-navigation')
   const {readLowcodeSavedBlueprintNode} = await import('@/platform-adapters/data-space/runtime')
   const {readNavigationAuthorizationDataView} = await import('@/platform-adapters/resources/shared/navigation-authorization-resource')
@@ -564,7 +564,7 @@ async function checkRuntimeConsumption(
       expect(dataset?.scenarioId).toBe(scenarioId)
       if (!dataset?.text) throw Error('未取得发布场景快照')
       expect(await sha256(dataset.text)).toBe(dataset.sha256)
-      return DataSet.fromJson({scenarioId,tables:{}})
+      return DataSet.fromJson(compileRuntimeDataSetPlan(parseRuntimeDataSetPlanFile(dataset.text,scenarioId)).metadata)
     }})
   try {
     await dynamic.registerRoutes()
@@ -584,10 +584,10 @@ async function checkRuntimeConsumption(
     expect(runtime.tool.getFileText('script.js')).toBe(script)
     expect(runtime.getDataSet('scene')?.scenarioId).toBe('scene')
     expect(runtime.getDataSet('extra')?.scenarioId).toBe('extra')
+    if (action) await clickPublishedOrder(runtime,router,action)
     dynamic.disposePageRuntimes()
     expect(runtime.destroyed).toBe(true)
   } finally {dynamic.disposePageRuntimes()}
-
 }
 
 /** 指针未变时，工作稿和正式模型仍可能在读取节点期间被更换。 */
@@ -623,4 +623,54 @@ function registerSameVersionSources(openPublication: OpenPublication) {
       expect(messages).not.toContain('发布对照')
     } finally {wrapper.unmount()}
   })
+}
+
+const orderRule = JSON.stringify([{type:'r-button',id:'lookup',props:{label:'查询工单',onClick:'lookup'}}])
+
+function orderScript(action:string) {
+  return `async function lookup() {
+    const main = $page.resolveView('scene@Orders@default')
+    const extra = $page.resolveView('extra@Orders@default')
+    if (!main || !extra || main === extra) throw Error('工单视图未独立装配')
+    await $page.invokeHostCommand('ticket.lookup', {
+      mode:'${action}', main:main.dataTable.dataSet.scenarioId, extra:extra.dataTable.dataSet.scenarioId
+    })
+  }`
+}
+
+/** 从操作场景独立推导预期调用，人工重写同文稿保留相同行为，来源由审查对照另核。 */
+function expectedOrderAction(mode:string) {
+  if (mode === 'reject') return 'original'
+  if (['manualReplacement','replaceRejectedDraft'].includes(mode)) return 'independent'
+  if (['modified','keepModified','rejectDraft','keepRejectedDraft'].includes(mode)) return 'manual'
+  return 'candidate'
+}
+
+async function clickPublishedOrder(runtime: import('@spark-appworks/spark-project-model').PageRuntime,
+  router: import('vue-router').Router, action:string) {
+  const {mount,flushPromises} = await import('@vue/test-utils')
+  const {Spark,SparkPageRenderer,RendererButton} = await import('@spark-appworks/spark-component')
+  const {default:ElementPlus} = await import('element-plus')
+  const registry = Spark.createRegistry()
+  registry.register('r-button',RendererButton)
+  const invoke = vi.fn(async () => ({}))
+  const errors:unknown[] = []
+  const route = router.currentRoute.value
+  const wrapper = mount(SparkPageRenderer,{props:{
+    pageRuntime:runtime, autoLoad:false, routeSnapshot:{...route,name:route.name ?? null},
+    host:{runtime,assertCurrent(){if (runtime.destroyed) throw Error('工单实例已释放')},invoke},
+    onRuntimeError:error=>{errors.push(error)},
+  },global:{plugins:[router,ElementPlus,Spark.createPlugin({registry})],
+    stubs:{SparkComponentRenderer:false,'spark-component-renderer':false}}})
+  try {
+    await flushPromises()
+    expect(errors).toEqual([])
+    const button = wrapper.get('button')
+    expect(button.text()).toBe('查询工单')
+    expect(invoke).not.toHaveBeenCalled()
+    await button.trigger('click')
+    await flushPromises()
+    expect(errors).toEqual([])
+    expect(invoke).toHaveBeenCalledExactlyOnceWith('ticket.lookup',{mode:action,main:'scene',extra:'extra'},expect.anything())
+  } finally {wrapper.unmount()}
 }

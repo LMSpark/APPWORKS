@@ -56,7 +56,7 @@ describe('tool and shared scenario editing owners',()=>{
      {global: {provide: registry ? {[SPARK_REGISTRY_KEY]: registry} : {}}})
    return {page, state, save, wrapper}
   }
-  registerPublicationAiReviewCases(openPublication, () => openPublication({rule:'[]',planning:'工单登记'}))
+  registerPublicationAiReviewCases(openPublication, (rule,script) => openPublication({rule,planning:'工单登记'},script))
 
   it.each(['missing', 'stale'] as const)('blocks the pointer when the %s working manifest has no real save receipt', async kind => {
    configurePagedataAssembly()

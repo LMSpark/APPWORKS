@@ -1,6 +1,6 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {mount,flushPromises,config} from '@vue/test-utils'
-import {defineComponent,h,KeepAlive,ref,shallowReactive} from 'vue'
+import {defineComponent,h,KeepAlive,ref,shallowReactive,shallowRef} from 'vue'
 import ElementPlus from 'element-plus'
 import {DataSet,type DataRow} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
@@ -24,17 +24,17 @@ async function fixture(options:{keyless?:boolean;explicit?:boolean;local?:boolea
  view.setCurrentRow(nativeRow);other.setCurrentRow(other.rows[0]!)
  if(options.empty){view.rows.splice(0);view.setCurrentRow(null)}
  const mirror=shallowReactive<DataRow>({});syncReactiveRow(mirror,options.empty?null:nativeRow,options.local?{}:{sourceRow:options.empty?null:nativeRow})
- const itemRow=options.local?mirror:options.empty?undefined:nativeRow
+ const itemRow=shallowRef(options.local?mirror:options.empty?undefined:nativeRow)
  const runtime=new PageRuntime({pageId:'callback',scenarioIds:['SCENE'],loadScenario:async()=>ds});await runtime.load()
  const active=ref(true),click=vi.fn(),handler=ref(click),warn=vi.fn(),Host=defineComponent({setup(){
   const {sparkProvide}=useSparkComponent({type:'callback-host'})
   sparkProvide(PAGE_RUNTIME,runtime);if(!options.local)sparkProvide(DATA_SOURCE,view);sparkProvide(DATA_ROW,mirror)
   sparkProvide(PAGE_RUNTIME_SERVICES,{logger:{debug:vi.fn(),info:vi.fn(),warn,error:vi.fn()}})
   const button=()=>h(RendererButton,{label:'Run',onClick:handler.value,...(options.state?{[options.state]:true}:{}),...(options.explicit?{dataViewKey:'SCENE@Rows@other'}:{})})
-  return()=>h(KeepAlive,null,()=>active.value?(options.empty?button():h(RendererHostScope,{row:itemRow,rowItem:true},button)):null)
+  return()=>h(KeepAlive,null,()=>active.value?(options.empty?button():h(RendererHostScope,{row:itemRow.value,rowItem:true},button)):null)
  }})
  const wrapper=mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}});cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount());await flushPromises()
- return{runtime,active,wrapper,view,other,mirror,click,handler,warn,nativeRow}
+ return{runtime,active,wrapper,view,other,mirror,click,handler,warn,nativeRow,itemRow}
 }
 it.each([false,true])('passes the native row rather than its render mirror, keyless=%s',async keyless=>{
  const f=await fixture({keyless});await f.wrapper.get('button').trigger('click')
@@ -199,4 +199,65 @@ it.each([false,true])('retires retained custom listeners when the row handler ch
  expect(replacement).not.toHaveBeenCalled()
  await f.wrapper.get('button').trigger('click')
  expect(f.handler.value).toHaveBeenCalledExactlyOnceWith(f.nativeRow,expect.any(MouseEvent))
+})
+
+it.each(['switch','roundtrip','same-key'])('retires a listener when its row host is reused (%s)', async mode => {
+ const f = await fixture()
+ const old: unknown = f.wrapper.getComponent({name:'ElButton'}).vm.$.vnode.props?.['onClick']
+ if (typeof old !== 'function') throw Error('missing listener')
+ if (mode === 'same-key') f.view.replaceRows([{...f.nativeRow}])
+ f.itemRow.value = f.view.rows[mode === 'same-key' ? 0 : 1]!
+ await flushPromises()
+ if (mode === 'roundtrip') { f.itemRow.value = f.nativeRow; await flushPromises() }
+ await old(new MouseEvent('click'))
+ expect(f.click).not.toHaveBeenCalled()
+ await f.wrapper.get('button').trigger('click')
+ expect(f.click).toHaveBeenCalledExactlyOnceWith(f.itemRow.value, expect.any(MouseEvent))
+})
+
+it.each(['switch','roundtrip','cursor','removed'])('keeps command feedback with its issuing row (%s)', async mode => {
+ useRealButton()
+ const ds = DataSet.fromJson({scenarioId:'SCENE', tables:{Rows:{resourceType:'static-data',
+  columns:[{name:'id',type:'string',isPrimaryKey:true}], views:{default:{rows:[{id:'A'},{id:'B'}]}}}}})
+ const runtime = new PageRuntime({pageId:'row-command',scenarioIds:['SCENE'],loadScenario:async()=>ds})
+ await runtime.load()
+ const view = ds.getView('Rows')!, item = shallowRef(view.rows[0]!)
+ view.setCurrentRow(item.value)
+ let finish!: () => void
+ const pending = new Promise<void>(resolve => {finish = resolve})
+ const invoke = vi.fn(() => pending), showMessage = vi.fn()
+ const Host = defineComponent({setup(){
+  const {sparkProvide} = useSparkComponent({type:'row-command-host'})
+  sparkProvide(PAGE_RUNTIME,runtime)
+  sparkProvide(DATA_SOURCE,view)
+  sparkProvide(PAGE_SERVICE,{...createTestPageService(),showMessage})
+  sparkProvide(PAGE_HOST_COMMAND,invoke)
+  return () => h(RendererHostScope,{row:item.value,rowItem:true}, () =>
+   h(RendererButton,{action:'host-command',command:'ticket.run',successMessage:'完成'}))
+ }})
+ const wrapper = mount(Host,{global:{plugins:[ElementPlus,Spark.createPlugin()]}})
+ cleanups.push(()=>runtime.dispose(),()=>wrapper.unmount())
+ await wrapper.get('button').trigger('click')
+ await flushPromises()
+ expect(invoke).toHaveBeenCalledTimes(1)
+ if (mode === 'cursor') view.setCurrentRow(view.rows[1]!)
+ else if (mode === 'removed') view.replaceRows([{id:'A'}, {id:'B'}])
+ else item.value = view.rows[1]!
+ await flushPromises()
+ if (mode === 'roundtrip') {item.value = view.rows[0]!; await flushPromises()}
+ finish()
+ await flushPromises()
+ expect(showMessage).toHaveBeenCalledTimes(mode === 'cursor' ? 1 : 0)
+ if (mode === 'removed') {
+  await wrapper.get('button').trigger('click')
+  await flushPromises()
+  expect(invoke).toHaveBeenCalledTimes(1)
+  item.value = view.rows[0]!
+  await flushPromises()
+ }
+ expect(invoke).toHaveBeenCalledTimes(1)
+ await wrapper.get('button').trigger('click')
+ await flushPromises()
+ expect(invoke).toHaveBeenCalledTimes(2)
+ expect(showMessage).toHaveBeenCalledTimes(mode === 'cursor' ? 2 : 1)
 })

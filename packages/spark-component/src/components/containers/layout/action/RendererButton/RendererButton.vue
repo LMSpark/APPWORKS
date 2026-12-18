@@ -132,8 +132,9 @@ const { activation, hasBuiltinAction, actionDescriptor, hostActionDisabled, exec
   resolveContext: () => {
     // 工具栏可能先于页面实例挂载。每次派发独立捕获实例，后续结果只归原调用。
     const pageRuntime = sparkConsume(PAGE_RUNTIME)
+    const item = itemBinding.value
     return {
-      isCurrent: () => !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime,
+      isCurrent: () => !pageRuntime?.destroyed && sparkConsume(PAGE_RUNTIME) === pageRuntime && item === itemBinding.value && (!item || !!rowItemContext?.row()),
       getDataSet: (scenarioId: string) => pageRuntime?.getDataSet(scenarioId) ?? null,
       resolveView: (binding: string) => pageRuntime?.resolveView(binding) ?? null,
       getDataSource: resolveActionView,
@@ -228,7 +229,10 @@ const resolvedOnClick = computed<((...args: unknown[]) => unknown) | null>(() =>
 // ── 七、点击执行流 ─────────────────────────────────────────────────────
 // 能力表不是响应式数据。每次渲染绑定当时的页面，首次迟到的实例可在点击时接入。
 // 自定义动作换回同一函数也属于新绑定。文案、忙碌态和内置动作不参与回调身份。
-const callbackBinding = computed(() => hasBuiltinAction.value ? null : {handler: resolvedOnClick.value})
+// 仅跟踪所属行宿主。工具栏游标变化不换绑行按钮，渲染时也不遍历整张表。
+const itemBinding = computed(() => rowItemContext && toRaw(rowItemContext.view()) === toRaw(resolveActionView())
+  ? {source: toRaw(rowItemContext.source())} : null)
+const callbackBinding = computed(() => ({item: itemBinding.value, handler: hasBuiltinAction.value ? null : resolvedOnClick.value}))
 function createClickListener() {
   const binding = callbackBinding.value
   const original = activation.value
@@ -252,6 +256,7 @@ async function handleClick(event: MouseEvent): Promise<void> {
 
 async function dispatchClick(event: MouseEvent): Promise<void> {
   if (hasBuiltinAction.value) {
+    if (itemBinding.value && !rowItemContext?.row()) return
     if (props.action !== 'host-command' && !resolveActionView()) return
     await executeAction()
     return

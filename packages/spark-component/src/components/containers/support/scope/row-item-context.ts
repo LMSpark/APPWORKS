@@ -10,5 +10,7 @@ import type {DataRow,DataView} from '@spark-appworks/spark-data'
 /** 行项动作只消费自己的视图；其它视图中的按钮仍为普通命令。 */
 export const ROW_ITEM_CONTEXT:InjectionKey<Readonly<{
  view:()=>DataView|null
+ /** 渲染期跟踪原对象的更换，派发时仍须由 row 核对当前视图。 */
+ source:()=>DataRow|null
  row:()=>DataRow|null
 }>>=Symbol('spark-row-item-context')

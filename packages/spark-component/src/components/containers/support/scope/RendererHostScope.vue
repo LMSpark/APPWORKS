@@ -50,7 +50,7 @@ const inheritedView = sparkConsume(DATA_SOURCE)
 const inheritedRowContext = inject(FIELD_ROW_CONTEXT, undefined)
 if (props.rowItem) {
   const view = () => sparkConsume(DATA_SOURCE)
-  provide(ROW_ITEM_CONTEXT, {view, row: () => {
+  provide(ROW_ITEM_CONTEXT, {view, source: () => resolveReactiveRow(props.row), row: () => {
     const source = view()
     return source ? resolveDataViewRow(source, props.row) : resolveReactiveRow(props.row)
   }})

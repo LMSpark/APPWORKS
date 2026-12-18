@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {config, DOMWrapper, flushPromises, mount, type VueWrapper} from '@vue/test-utils'
 import {defineComponent, h, ref} from 'vue'
-import ElementPlus, {ElOption, ElSelect} from 'element-plus'
+import ElementPlus, {ElOption, ElSelect, ElTabs} from 'element-plus'
 import {SparkData,DataViewOptionCatalog,bindDataSetReadonlyCommandQuery} from '@spark-appworks/spark-data'
 import {PageRuntime} from '@spark-appworks/spark-project-model'
 import {PAGE_RUNTIME, RendererForm, Spark, registerAllRenderers, useSparkComponent} from '@spark-appworks/spark-component'
@@ -35,7 +35,7 @@ async function fixture(value: string | number = 'first', selection = false, inhe
   const view = dataSet.getView('Inputs')!, choices = dataSet.getView('Choices')!, readonly = ref(false), disabled = ref(false)
   const selectionKey = ref('S@Choices@default'), optionKey = ref('S@Choices@default')
   const formKey=ref(inherited?'S@Choices@default':'S@Inputs@default')
-  const allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false), optionValueField = ref<string>()
+  const tabs = ref(false), allowCreate=ref(false),filterable=ref(true),staticOptions=ref<unknown[]>(),optionValueTrim=ref(false), optionValueField = ref<string>()
   const onChange = ref<((...args: unknown[]) => unknown) | undefined>()
   view.setCurrentRowById('a')
   const stubs = {...originalStubs}
@@ -48,11 +48,11 @@ async function fixture(value: string | number = 'first', selection = false, inhe
       ...(selection ? {...(inherited?{}:{dataViewKey: selectionKey.value}), dataMember: 'value'} : {field: 'choice'}),
       ...(staticOptions.value?{options:staticOptions.value}:{optionDataViewKey:optionKey.value}), optionDisabledField:'disabled', filterable: filterable.value, allowCreate:allowCreate.value, readonly: readonly.value,
       ...(optionValueTrim.value ? {optionValueTrim: true, optionValueField: 'id'} : {optionValueField: optionValueField.value}),
-      onChange: onChange.value,
+      ...(tabs.value ? {presentation: 'tabs'} : {}), onChange: onChange.value,
     }}]})
   }}), {global: {stubs: {transition: false}, plugins: [ElementPlus, Spark.createPlugin()]}})
   wrappers.push(wrapper); await flushPromises()
-  return {wrapper, view, choices, peer, readonly, disabled, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim,optionValueField}
+  return {wrapper, view, choices, peer, readonly, disabled, selectionKey, optionKey, onChange,formKey,dataSet,allowCreate,filterable,staticOptions,optionValueTrim,optionValueField,tabs}
 }
 
 describe('FieldSelect native option lifecycle', () => {
@@ -481,4 +481,68 @@ it.each([
   expect(change).toHaveBeenCalledTimes(2)
   expect(page.view.getEditingPatch('a')).toEqual(selection ? undefined : {choice: 'second'})
   expect(page.choices.getSelectedValues()).toEqual(selection ? ['second'] : [])
+})
+
+it.each([false, true])('rejects a retired tab listener after an option view round trip, record mode %s', async selection => {
+  const f = await fixture('first', selection)
+  const change = vi.fn()
+  f.tabs.value = true
+  f.onChange.value = change
+  await flushPromises()
+  const old = f.wrapper.getComponent(ElTabs).vm.$.vnode.props?.['onUpdate:modelValue']
+  if (typeof old !== 'function') throw Error('Missing tab callback')
+  f.optionKey.value = 'S@Choices@alternate'
+  await flushPromises()
+  f.optionKey.value = 'S@Choices@default'
+  await flushPromises()
+  await old('second')
+  await flushPromises()
+  expect(change).not.toHaveBeenCalled()
+  expect(f.view.hasEditingChanges()).toBe(false)
+  expect(f.choices.getSelectedValues()).toEqual([])
+  f.wrapper.getComponent(ElTabs).vm.$emit('update:modelValue', 'second')
+  await flushPromises()
+  expect(change).toHaveBeenCalledTimes(1)
+  if (selection) {
+    expect(f.choices.getSelectedValues()).toEqual(['second'])
+    expect(f.choices.currentRow?.['id']).toBe('second')
+  } else expect(f.view.getEditingRow('a')?.['choice']).toBe('second')
+})
+
+it.each(['missing', 'disabled'])('rejects a %s field option before page dispatch and still allows clear', async mode => {
+  const f = await fixture()
+  const change = vi.fn()
+  f.onChange.value = change
+  f.staticOptions.value = [{label:'第一项',value:'first'}, {label:'禁用项',value:'blocked',disabled:true}]
+  await flushPromises()
+  const control = f.wrapper.getComponent(ElSelect)
+  control.vm.$emit('update:modelValue', mode === 'missing' ? 'gone' : 'blocked')
+  await flushPromises()
+  expect(change).not.toHaveBeenCalled()
+  expect(f.view.hasEditingChanges()).toBe(false)
+  control.vm.$emit('update:modelValue', '')
+  await flushPromises()
+  expect(change).toHaveBeenCalledTimes(1)
+  expect(f.view.getEditingRow('a')?.['choice']).toBe('')
+})
+
+it.each([false, true])('retires pending tab selection when the presentation changes back, record mode %s', async selection => {
+  const f = await fixture('first', selection)
+  f.tabs.value = true
+  let release!: () => void
+  const pending = new Promise<void>(resolve => {release = resolve})
+  const change = vi.fn(() => pending)
+  f.onChange.value = change
+  await flushPromises()
+  f.wrapper.getComponent(ElTabs).vm.$emit('update:modelValue', 'second')
+  await flushPromises()
+  expect(change).toHaveBeenCalledTimes(1)
+  f.tabs.value = false
+  await flushPromises()
+  f.tabs.value = true
+  await flushPromises()
+  release()
+  await flushPromises()
+  expect(f.view.hasEditingChanges()).toBe(false)
+  expect(f.choices.getSelectedValues()).toEqual([])
 })

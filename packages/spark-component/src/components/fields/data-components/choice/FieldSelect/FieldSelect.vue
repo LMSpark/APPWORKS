@@ -17,7 +17,7 @@ AI用途：需要理解 field select 的实际渲染结构、slot/toolbar/状态
       </FieldTableCellScope>
     </template>
     <template #form>
-      <el-tabs v-if="presentation === 'tabs'" class="field-select-tabs" :model-value="fieldValue" @update:model-value="handleTabChange">
+      <el-tabs v-if="presentation === 'tabs'" class="field-select-tabs" :model-value="fieldValue" @update:model-value="controlIntent.change">
         <el-tab-pane v-for="option in options" :key="String(option.value)" :name="option.value" :label="option.label"
           :disabled="!isCurrentFieldEditable || option.disabled === true" />
       </el-tabs>
@@ -104,13 +104,17 @@ const creationEnabled = computed(() => props.allowCreate === true && props.filte
   && ['string', 'text', 'varchar', 'nvarchar', 'char', 'nchar'].includes(String(permission.boundColumn.value?.type).toLowerCase())
   && permission.optionsReady.value)
 // 原生浮层随绑定和选项代次释放；旧浮层事件同时受捕获的原绑定/选项守卫约束。
+// 从页签切换到下拉框再切回时，原生控件已经释放，原回调不能接管新控件。
+const presentationIntent = computed(() => ({mode: props.presentation}))
 const controlIntent = computed(() => {
   void permission.dataSource.value; void permission.currentRow.value; void permission.fieldName.value; void props.optionDataViewKey; void options.value
-  void props.allowCreate; void props.filterable; void props.presentation
+  void props.filterable
+  const presentation = presentationIntent.value
   const binding = permission.captureInteractionGuard(), option = permission.captureOptionsGuard()
-  const key=Symbol(), enforce=props.allowCreate===true&&!selectionMember.value
+  const key = Symbol(), enforce = props.allowCreate === true && !selectionMember.value
+  const current = () => presentation === presentationIntent.value && (!enforce || key === controlIntent.value.key)
   return {key, change: async (value: string | number) => {
-    if (binding() && option()) await handleChange(value,enforce?()=>key===controlIntent.value.key&&binding()&&option():()=>true)
+    if (binding() && option() && current()) await handleChange(value, current)
   }}
 })
 /** 空串表示清空。其余值必须同时命中可用选项和目标视图内唯一的正式行。 */
@@ -153,10 +157,13 @@ function cellTitle(row: DataRow): string | undefined {
 // 标题从当前选项源派生，不依赖关闭后已释放或候选变化前的ElOption缓存。
 const selectedLabel = computed(() => options.value.find(option => option.value === fieldValue.value)?.label ?? props.unmatchedText ?? String(fieldValue.value))
 
-async function handleChange(value: string | number, isCurrentControl: () => boolean = () => true): Promise<void> {
+async function handleChange(value: string | number, isCurrentControl: () => boolean): Promise<void> {
   if (!isCurrentFieldEditable.value) return
   let isCurrentIntent = () => true
-  if (props.allowCreate && !selectionMember.value && value !== '') {
+  if (props.presentation === 'tabs' || (!props.allowCreate && !selectionMember.value && value !== '')) {
+    isCurrentIntent = () => options.value.some(option => option.value === value && !option.disabled)
+    if (!isCurrentIntent()) return
+  } else if (props.allowCreate && !selectionMember.value && value !== '') {
     const candidate = options.value.find(option => option.value === value)
     const custom = candidate === undefined
     isCurrentIntent = () => {
@@ -168,13 +175,9 @@ async function handleChange(value: string | number, isCurrentControl: () => bool
   }
   if (selectionMember.value) {
     const target = selectionTarget(value)
-    if (target !== undefined) await changeSelection(value, () => selectionTarget(value) === target)
+    if (target !== undefined) await changeSelection(value, () => isCurrentControl() && selectionTarget(value) === target)
   }
   else await handleControlledChange(value, () => isCurrentControl() && isCurrentIntent())
-}
-async function handleTabChange(value: string | number): Promise<void> {
-  if (!isCurrentFieldEditable.value || !options.value.some(option => option.value === value && !option.disabled)) return
-  await handleChange(value)
 }
 </script>
 

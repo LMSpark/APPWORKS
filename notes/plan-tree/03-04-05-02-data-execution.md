@@ -40,6 +40,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1197 批（03-04-05-02-02，本地）。[正式数组绑定](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L248)先核数组内容是否提供，再登记模型。[数组查询工厂](../../packages/spark-data/src/query/formal-owner/request/runtime-api.ts#L873)按绑定时的原行和字段投影创建各命名视图的只读查询。已有显式投影继续生效。[包内对照](../../packages/spark-data/src/tests/data-view/query/data-view-array-query.test.ts#L95)绑定后修改行数、值和字段输出标记，后加视图仍只读原行和原字段，默认视图不接收其结果。[订单详情](../../tests/runtime/data-space/formal-owner/data-space-model-alias.test.ts#L741)验证缺少内容后可纠正、同键原值、别名、禁止新增及切域失效。未据此认定企业正式资源权限。
+
 2026-12-19 第 1196 批（03-04-05-02-01，本地装配）。[正式模型解析](../../src/platform-adapters/data-space/assembler.ts#L46)为两条装配路径保留各自引用的模型快照。普通场景在[只读投影工厂运行前](../../src/platform-adapters/data-space/assembler.ts#L244)选定每个正式模型的适配器。[混合场景](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L709)让投影工厂修改数组内容、字段别名或增删命令登记。列表和详情均读原值 A，独立重装读 B。命令和普通查询按原登记绑定，下次才使用新登记。此处 A、B 是本地样本值，未证明正式租户资源解析。
 
 2026-12-17 第 830 批（03-04-05-02-05，本地）。[分项核验](../../packages/spark-data/src/tests/crud/validation/query-save-receipt-identity.test.ts#L193)分别保留已生效与未生效结果。[分派发出后释放](../../tests/runtime/data-space/formal-owner/data-space-source-identity.test.ts#L604)时，原数据集不能借新企业视图核验。原键确认后可释放已结算日志。回执丢失或错键时，即使办理人重开读到变更，原批仍为未知，不能清除或在已销毁数据集再次核验。甲同键及日志未变，三种情况各只写一次。实服仍需原请求的正式结算证据。

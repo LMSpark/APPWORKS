@@ -1,5 +1,7 @@
 import {describe,expect,it} from 'vitest'
 import {DataSet} from '../../../dataset/dataset'
+import {HttpClientBase} from '@spark-appworks/spark-utils'
+import {DataSpaceRuntimeApi} from '../../../query/formal-owner/request/runtime-api'
 import {DataViewArrayQuery} from '../../../query/data-view-array-query'
 import {DataViewFilter} from '../../../query/filter/data-view-filter'
 
@@ -88,4 +90,32 @@ describe('DataViewArrayQuery readonly result',()=>{
     expect(()=>result.rowKey(row)).toThrow('数组查询身份已失效')
     expect(()=>result.fieldAccess('a','label')).toThrow('数组查询身份已失效')
   })
+})
+
+it.each(['rows','fields'])('retains the original array %s in a later named view',async mode=>{
+  const {dataSet,view,source}=fixture()
+  class NoQuery extends HttpClientBase {protected override async executeRequest():Promise<never>{throw new Error('unexpected request')}}
+  const owner=new DataSpaceRuntimeApi({http:new NoQuery(),readScope:()=>({token:'scope',headers:{}})})
+  const table=view.dataTable!
+  const fields=['id','label','rank','active'].map((name,order)=>({
+    id:name,modelId:'ITEMS',name,canonicalName:name,type:order===2?'number':order===3?'boolean':'string',
+    primaryKey:order===0,description:'',output:order<2,computed:false,order,orderType:'',raw:{},
+  }))
+  try {
+    owner.bindModelTable(table,{id:'ITEMS',name:'Items',metaName:'Items',sourceType:'数组',sourceId:'ARRAY',
+      sourceName:'Items',primaryKey:'id',businessMain:true,fields,raw:{}},{arrayRows:source})
+    source[0]!.label='changed'
+    source.pop()
+    fields[2]!.output=true
+    const later=table.getOrCreateView('later')
+    if(mode==='fields'){
+      expect(later.queryColumns.map(column=>column.name)).toEqual(['id','label'])
+      expect(later.fieldProjection).toStrictEqual(view.fieldProjection)
+    }
+    await later.loadFromServer()
+    expect(later.rows).toHaveLength(4)
+    expect(later.rows[0]).toMatchObject({id:'a',label:'A'})
+    expect(later.rows[0]).not.toHaveProperty('rank')
+    expect(view.rows).toEqual([])
+  } finally {dataSet.destroy()}
 })

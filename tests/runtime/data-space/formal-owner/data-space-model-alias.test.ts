@@ -737,3 +737,30 @@ describe('formal model alias query ownership', () => {
       .toThrow('SPARK_MODEL_RECEIPT_FIELD')
   })
 })
+
+it('keeps the original array alias and scope on a new order detail view',async()=>{
+  class NoQuery extends HttpClientBase {protected override async executeRequest():Promise<never>{throw new Error('unexpected request')}}
+  let token='original'
+  const owner=new DataSpaceRuntimeApi({http:new NoQuery(),readScope:()=>({token,headers:{}})})
+  const ds=DataSet.fromJson({scenarioId:'SCENE',tables:{Orders:{resourceType:'static-data',
+    modelBinding:{modelId:'MODEL',modelName:'Orders'},columns:[{name:'orderId',type:'string',isPrimaryKey:true},
+      {name:'caption',type:'string'},{name:'privateValue',type:'string'}],views:{default:{}}}}})
+  try {
+    const table=ds.getTable('Orders')!
+    expect(()=>owner.bindModelTable(table,{...model,sourceType:'数组',sourceName:'incomplete'})).toThrow('缺少已读取的items')
+    const rows=[{orderId:'K',caption:'A'}]
+    owner.bindModelTable(table,{...model,sourceType:'数组'},{arrayRows:rows})
+    const list=table.getView('default')!
+    await list.loadFromServer()
+    rows[0]!.caption='B'
+    const detail=table.getOrCreateView('detail')
+    await detail.loadFromServer()
+    for(const current of [list,detail]){
+      expect(current.rows[0]).toMatchObject({orderId:'K',caption:'A'})
+      expect(current.queryColumns.map(column=>column.name)).toEqual(['orderId','caption'])
+      expect(current.addActionState()).toBe('hidden')
+    }
+    token='changed'
+    for(const current of [list,detail])expect(()=>current.queryColumns).toThrow(/SCOPE/)
+  } finally {ds.destroy()}
+})

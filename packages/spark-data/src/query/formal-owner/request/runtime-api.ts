@@ -245,19 +245,19 @@ export class DataSpaceRuntimeApi {
     }
     if(previous&&(previous.adapter?.kind!==adapter?.kind||adapter?.kind==='paged-read'&&previous.adapter!==adapter))throw new Error('SPARK_MODEL_BINDING_OPTIONS: 同一正式模型不能改变执行模式')
     const scope = this.currentScope()
-    this.#models.set(table, {model, scope,...(adapter===undefined?{}:{adapter})})
     if (model.sourceType === '数组') {
       if (arrayRows === undefined) throw new Error('正式数组缺少已读取的items')
     } else if (arrayRows !== undefined) {
       throw new Error('只有数组模型可以绑定本地items')
     }
+    this.#models.set(table, {model, scope,...(adapter===undefined?{}:{adapter})})
     return {scope, arrayRows}
   }
 
   private configureModelView(table: DataTable, view: DataView, model: FormalModelDescriptor): void {
     if (view.fieldProjection.length === 0) {
-      view.configure({fieldProjection: createFormalFieldProjection(model)
-        .filter(field => table.columns.some(column => column.name === field.resourceField))})
+      // 已有命名视图的显式投影不能被默认列覆盖。
+      view.configure({fieldProjection: tableProjection(table, model)})
     }
   }
 
@@ -267,13 +267,13 @@ export class DataSpaceRuntimeApi {
    */
   public bindModelTable(table: DataTable, model: FormalModelDescriptor, options: DataSpaceModelBindingOptions = {}): void {
     const prepared = this.prepareModelTableBinding(table, model, options)
-    for (const view of table.viewList) this.configureModelView(table, view, model)
     if (model.sourceType === '数组') {
       const rows = prepared.arrayRows
       if (rows === undefined) throw new Error('正式数组缺少已读取的items')
-      table.bindQueryExecutor(view => new DataViewArrayQuery(view, rows, () => this.assertScope(prepared.scope)))
+      table.bindQueryExecutor(this.arrayQueryFactory(table, model, {rows, scope:prepared.scope}))
       return
     }
+    for (const view of table.viewList) this.configureModelView(table, view, model)
     table.bindQueryExecutor(this)
   }
 
@@ -869,6 +869,17 @@ export class DataSpaceRuntimeApi {
     return next
   }
 
+  /** 表绑定时固定数组及输出字段，避免后来建立的视图重新读取宿主已修改的定义。 */
+  private arrayQueryFactory(table: DataTable, model: FormalModelDescriptor,
+    source: ArrayQuerySource) {
+    const rows = structuredClone(source.rows)
+    const projection = tableProjection(table, model)
+    return (view: DataView) => {
+      if (!view.fieldProjection.length) view.configure({fieldProjection: structuredClone(projection)})
+      return new DataViewArrayQuery(view, rows, () => this.assertScope(source.scope))
+    }
+  }
+
   private assertContextOwner(scope: string, change: DataSpaceRuntimeSaveCommand['changes'][number]): void {
     if (this.#contexts.get(change.context) !== this.resourceKey(scope, change.identity)) {
       throw new Error('SPARK_SAVE_CONTEXT_OWNER: 保存基线不属于当前运行 owner 或已被成功提交')
@@ -890,4 +901,12 @@ export class DataSpaceRuntimeApi {
     if (this.currentScope() !== scope) throw new Error('SPARK_EXECUTION_SCOPE_STALE: 运行 owner 所属请求范围已失效')
   }
 
+}
+
+/** 数组视图工厂只接收本次模型绑定的行与执行域。 */
+type ArrayQuerySource = Readonly<{rows: NonNullable<DataSpaceModelBindingOptions['arrayRows']>; scope: string}>
+
+/** 模型默认投影只包含表中存在的字段。 */
+function tableProjection(table: DataTable, model: FormalModelDescriptor) {
+  return createFormalFieldProjection(model).filter(field => table.columns.some(column => column.name === field.resourceField))
 }

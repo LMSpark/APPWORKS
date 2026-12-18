@@ -394,3 +394,25 @@ it.each(['脱敏分类', '脱敏全局替换'])('%s 不能靠局部或不可读�
   await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#ba'))
   expect(f.http.saves).toHaveLength(1)
 })
+
+it.each(['脱敏分类', '脱敏全局替换', '另一实例'])('%s 同码换源时不能计算或提交，恢复原绑定后只保存一次', async model => {
+  const foreign = model === '另一实例' ? await open() : undefined
+  const f = await open({global: '1'})
+  const runtime = state.runtime!
+  const resolve = runtime.resolveView.bind(runtime)
+  const other = foreign?.dataSet.getView('脱敏分类') ?? f.dataSet.getView(model === '脱敏分类' ? '脱敏全局替换' : '脱敏分类')!
+  f.action('编辑')(f.rules.rows[0]!)
+  await flushPromises()
+  f.rules.updateEditingValue('R1', 'template', '#')
+  const binding = vi.spyOn(runtime, 'resolveView').mockImplementation(key =>
+    key === `${scenario}@${foreign ? '脱敏分类' : model}@default` ? other : resolve(key))
+  try {
+    await f.click('确定')
+    expect(f.http.saves).toHaveLength(0)
+    expect(document.body.textContent).toContain('脱敏字典与原规则场景不一致')
+    expect(f.rules.getEditingRow('R1')).toMatchObject({template: '#', desensitized_sample: '*ba'})
+  } finally {binding.mockRestore()}
+  await f.click('确定')
+  await vi.waitFor(() => expect(f.http.records['Base_Desensitization_Rule']?.[0]?.['desensitized_sample']).toBe('#b#'))
+  expect(f.http.saves).toHaveLength(1)
+})

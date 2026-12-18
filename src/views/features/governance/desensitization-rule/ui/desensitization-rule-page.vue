@@ -120,12 +120,17 @@ const host = computed(() => {
   }}
 })
 
-function selectedOption(key: string, value: unknown): boolean {
+function selectedOption(target: DataView, key: string, value: unknown): boolean {
   if ((typeof value !== 'string' || value === '') && (typeof value !== 'number' || !Number.isFinite(value))) return false
-  const options = view(key)
+  const options = view(key), source = session.runtime?.getDataSet(scenarioId)
+  const model = options.dataTable?.modelBinding?.modelName
+  if (!source || target.dataSet !== source || options.dataSet !== source || !model
+    || buildDataViewKey(model, options.viewId, scenarioId) !== key) {
+    throw new Error('脱敏字典与原规则场景不一致，请重新加载')
+  }
   options.captureReadResult()()
   // 两个字典均登记为无筛选的全页查询，局部结果无法证明所选编码唯一。
-  if (options.filterExpression || options.scopeFilter || !options.isCompleteResult()) {
+  if (options.queryConfig.allPages !== true || options.filterExpression || options.scopeFilter || !options.isCompleteResult()) {
     throw new Error('脱敏字典未按登记范围完整读取，请重新加载')
   }
   const matches = options.rows.filter(row => {
@@ -146,8 +151,8 @@ function validateRule(current: Extract<Dialog, {kind: 'edit'}>, row: Readonly<Da
     if (inputs.some(field => target.fieldAccess(row, field).read !== 'visible')) {
       return '当前查询无法核对脱敏样例，请重新获取可读的规则'
     }
-    if (!selectedOption(categoryKey, row['type'])) return '请选择有效的分类'
-    if (!current.created && !selectedOption(globalKey, row['is_gabale'])) return '请选择有效的全局匹配方式'
+    if (!selectedOption(target, categoryKey, row['type'])) return '请选择有效的分类'
+    if (!current.created && !selectedOption(target, globalKey, row['is_gabale'])) return '请选择有效的全局匹配方式'
     if (!current.created && row['is_gabale'] !== '0' && row['is_gabale'] !== '1'
       && row['is_gabale'] !== 0 && row['is_gabale'] !== 1) return '不支持的全局匹配值'
     const sample = buildRuleSample({regex: row['regex'], template: row['template'], original: row['original_sample'],

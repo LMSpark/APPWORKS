@@ -475,13 +475,11 @@ watch([dataState.resolvedView, tableQuerySorting], async ([view, sorting]) => {
   if (view === dataState.resolvedView.value && !sorting) await restoreNativeTableSort()
 }, {immediate: true})
 
-watch(
-  currentRow,
-  async (row) => {
-    await nextTick()
-    nativeTableRef.value?.setCurrentRow?.(row ?? null)
-  },
-)
+// 视图定位只更新高亮，不能把原生回声当作又一次用户选行。
+watch(currentRow, () => {
+  const generation = viewGeneration.value
+  return restoreCurrentHighlight(() => generation === viewGeneration.value)
+})
 
 // 将 DataView.selectedRows 反写到 el-table 原生 checkbox，防止外部设置选中态（如 autoSelectFirst）时勾选框不亮
 let _isSyncingSelection = false
@@ -593,14 +591,13 @@ async function handleCurrentChange(currentRow: DataRow | null, oldCurrentRow?: D
 }
 
 async function restoreCurrentHighlight(current: () => boolean) {
-  // Element Plus commits its native highlight before emitting current-change.
-  // On cancellation, restore from the DataView that is bound after the async
-  // business handler completes; a binding switch must not restore an old view.
+  // 取消操作和外部定位均以渲染后仍有效的视图指针为准。
   await nextTick()
-  if (!current() || !dataState.resolvedView.value) return
+  const view = dataState.resolvedView.value
+  if (!current() || !view || view.destroyed) return
   _isRestoringCurrentRow = true
   try {
-    nativeTableRef.value?.setCurrentRow?.(dataState.resolvedView.value.currentRow ?? null)
+    nativeTableRef.value?.setCurrentRow?.(view.currentRow ?? null)
   } finally {
     _isRestoringCurrentRow = false
   }

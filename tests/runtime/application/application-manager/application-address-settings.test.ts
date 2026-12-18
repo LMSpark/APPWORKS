@@ -84,6 +84,26 @@ it.each(['同键重读', '应用键隐藏', '地址被替换', '切换企业'])(
   }
 })
 
+it('同步选行后立即打开另一行，目录不重复写回旧定位', async () => {
+  const {wrapper, view} = await open()
+  const openWindow = vi.spyOn(window, 'open').mockReturnValue(null)
+  const list = view('Base_AppSystemList')
+  const selection = list.selection
+  const apply = selection.setCurrentRow.bind(selection)
+  let calls = 0
+  // 限制反复回写，避免失败时微任务循环阻塞整个测试进程。
+  vi.spyOn(selection, 'setCurrentRow').mockImplementation((row, origin) => {
+    if (++calls <= 12) apply(row, origin)
+  })
+  list.setCurrentRowById('APP-2')
+  expect(list.currentRow?.['rowid']).toBe('APP-2')
+  rowButtonFor(wrapper, 'needle description', '打开应用').click()
+  await settle()
+  expect(calls).toBeLessThanOrEqual(3)
+  expect(list.currentRow?.['rowid']).toBe('APP-1')
+  expect(openWindow).toHaveBeenCalledExactlyOnceWith(`${window.location.origin}/apps/APP-1`, '_blank', 'noopener,noreferrer')
+})
+
 it('目录运行地址按触发行消费，两企业重开同一应用，切回也不复活旧目录', async () => {
   const tenant = session.enterprise.id
   const first = await open()

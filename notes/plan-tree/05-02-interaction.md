@@ -45,6 +45,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1158 批（05-02-03，本地验证）。工作包 02。[表格](../../packages/spark-component/src/components/containers/data-views/RendererTable/RendererTable.vue#L478)在渲染后核原绑定代次和视图存活状态，用此刻当前行同步高亮，屏蔽同步产生的原生回调。[定位、清空与点击](../../packages/spark-component/src/tests/runtime/table-current-row.test.ts)仅点击分派一次。[应用目录](../../tests/runtime/application/application-manager/application-address-settings.test.ts#L87)程序定位 APP-2 后立即打开 APP-1，最终当前行和唯一打开地址均为 APP-1。未验实服。
+
 2026-12-18 第 1054 批（05-02-04，本地验证）。[行宿主](../../packages/spark-component/src/components/containers/support/scope/RendererHostScope.vue#L53)提供原行身份，[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L233)在换行后拒绝旧监听器。派发时核对原行仍在所属视图。[命令反馈](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L135)只在原页面和原行绑定有效时显示。
 
 [保留旧监听器](../../tests/ui/renderer/layout/button-row-callback.test.ts#L204)分别验证换行、换回及同键替换，旧点击零派发，新点击只传当前行项一次。[在途命令](../../tests/ui/renderer/layout/button-row-callback.test.ts#L218)仅改变游标时正常反馈，换行或移除原记录后不提示旧成功，不重发。重新绑定后可主动办理。

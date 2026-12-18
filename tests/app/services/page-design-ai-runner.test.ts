@@ -753,7 +753,7 @@ it('reports all independent rule conflicts without reading undeclared scenarios 
   } finally {dataSet.destroy();editor.dispose()}
 })
 
-it('rechecks projected registration after the final host guard before rule dispatch', async () => {
+it.each(['default','local'])('rechecks projected registration after the final host guard before rule dispatch %s', async mode => {
   storage.files.clear()
   const editor = createEditor()
   const root = editor.project.blueprintTree
@@ -764,7 +764,10 @@ it('rechecks projected registration after the final host guard before rule dispa
   editor.project.setActivePage('orders')
   editor.project.markPageLoadedChanged('orders',true)
   const {dataSet,savePageFile} = await bindScriptFile(editor,'rule.json')
-  const registry = Spark.getRegistry()
+  const registry = mode === 'local' ? Spark.createRegistry() : Spark.getRegistry()
+  if (mode === 'local') {
+    for (const name of ['r-table','r-filter']) registry.register(name,Spark.getRegistry().get(name)!.component)
+  }
   const original = registry.get('r-filter')!
   const save = vi.fn(savePageFile)
   const readScenarioConfig = vi.fn(() => new ScenarioViewConfig('EXTRA',JSON.stringify({
@@ -773,6 +776,7 @@ it('rechecks projected registration after the final host guard before rule dispa
   const text = JSON.stringify([{type:'r-table',id:'list',props:{filter:{},dataViewKey:'EXTRA@Orders@default'}}])
   try {
     const run = runPageDesignAiSession({
+      componentRegistry: mode === 'local' ? registry : undefined,
       editor,readScenarioConfig,requestId:'source-test',pageId:'orders',description:'工单过滤',
       assertCurrent:() => {
         if (readScenarioConfig.mock.calls.length && registry.has('r-filter')) registry.unregister('r-filter')

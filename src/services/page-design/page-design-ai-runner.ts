@@ -19,7 +19,7 @@ import type {
   AiRunTraceSink,
 } from '@spark-appworks/spark-app'
 import type { AiAgentToolCallRecord } from '@spark-appworks/spark-ai/agent'
-import { PAGE_TOOL_REFERENCE_CHECK_VERSION, PageBindingConflictError, resolvePageCandidateCall, type ScenarioConfigReader } from './page-tool-call'
+import { PAGE_TOOL_REFERENCE_CHECK_VERSION, PageBindingConflictError, resolvePageCandidateCall, type PageCandidateRegistry, type ScenarioConfigReader } from './page-tool-call'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
 import { createAiAgentHost } from '@spark-appworks/spark-ai/agent'
 import {
@@ -75,7 +75,7 @@ onToolCall?: (record: AiAgentToolCallRecord) => void
 }
 
 /** Page Design Ai Run Command 的命令参数。 */
-export type PageDesignAiRunCommand = PageDesignAiRunOptions & {
+export type PageDesignAiRunCommand = PageDesignAiRunOptions & PageCandidateRegistry & {
   /** 宿主用于交付前核对已装载的工作配置。 */
   readScenarioConfig?: ScenarioConfigReader
     /** page Id 标识。 */
@@ -304,6 +304,7 @@ async function runBoundPageDesignSession(input: PageDesignAiRunCommand, knowledg
         const candidate = inEditor ? page : new PageTool({pageId})
         if (!inEditor) candidate.hydrateFileText('rule.json', rule)
         const resolved = resolvePageCandidateCall(candidate, node?.navigation?.target ?? '', {
+          componentRegistry: command.componentRegistry,
           mainScenarioId: node?.dataSpace?.scenarioId,
           readScenarioConfig: id => {
             const config = command.readScenarioConfig?.(id)

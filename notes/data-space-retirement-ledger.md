@@ -43,6 +43,10 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千一百一十三批（01-03-02-02～03，1 批）。** main 改前 dc8be1d367fb62b175ffd4464b6300060f2bc3c7。[工作台组件登记](plan-tree/01-03-02-capability-adoption.md#验收标准)原先误拒宿主版本并误收全局版本，5 项反例先失败后通过，扩展后 8 项通过。Vue 上下文缺登记时不借全局，无上下文保留默认兼容。关联测试初跑 664/665，生成期间读取 manifest.json 报 ENOENT，生成完毕后同组 8 文件 665 项全过，未改断言。
+
+改前后根类型、定向 ESLint、verify:file-size、verify:ai-codegen、verify:arch、verify:lowcode-contracts、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项、build 退出 0。核 PageCandidateRegistry 与发布清单 5eb286ac809254dcb448e73d6205c88338fb4bd2739315ed804d8a2b08c465e2，1886 分片和 2565 索引相符。保留混合导入提示。限本地用例，未写实服、改分母或提交生成物。
+
 **2026-12-18 第一千一百一十二批（01-03-02-02～04，1 批）。** main 改前 da2b06b4e0b7215603d3c08b459afa8a9be258f2。[公共能力平台化](plan-tree/01-03-02-capability-adoption.md#验收标准)初验组件 25/26、扫描 5/6，内置及扫描写全局，与渲染注入脱节。改按宿主取登记后 verify:cross-layer 组件 26、扫描 6、表格与应用启动 10 项均通过。真实启动函数使用模拟认证和测试组件；虚拟模块由独立 Vite 夹具验证。主入口默认仍使用全局登记，独立 Vue 宿主不能替代同一宿主两个业务应用的正式采用。AI 候选校验仍默认取全局，待沿原工作台接续。
 
 改前后根类型、两包类型及全包（spark-app 120、spark-component 369）、定向 ESLint（修正测试字符串，构建工具按现有配置忽略）、关联消费者 4 文件 323 项、verify:arch、verify:deps、verify:file-size、verify:lowcode-contracts、generate:class-model-surface、指南 Schema、语义门禁、verify:class-model 64 项、build 退出 0。计划树首检发现登记函数的链接文字仍为旧行号，已同步五处。核 SparkOptions.registry 与发布清单 e40323e841952c62b768b08bc9510203e5e4b79db1a14807082c76ca7e473d7f，1886 分片和 2564 索引相符。保留混合导入提示。未写实服、改分母或提交生成物。

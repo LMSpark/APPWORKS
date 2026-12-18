@@ -7,7 +7,7 @@
 import { parseDataViewKey, visitSparkNodeDataViewBindings } from '@spark-appworks/spark-data'
 import { parseConfigToolPageId, type PageTool, type ScenarioViewConfig } from '@spark-appworks/spark-project-model'
 import { readConfigPageScenarioCall } from '@/platform-adapters/application-access/application-scope'
-import { captureComponentVersionCheck } from '@spark-appworks/spark-component'
+import { captureComponentVersionCheck, type ComponentRegistry } from '@spark-appworks/spark-component'
 import { isRecord } from '@spark-appworks/spark-utils'
 
 /** 只读本次设计工作区已有的场景文件，不触发业务查询。 */
@@ -100,9 +100,15 @@ export function resolvePageToolCall(tool: PageTool, target: string, options: Pag
   return call
 }
 
-/** AI 工作台使用应用启动时登记的标准渲染器。预览与正式发布仍由各自宿主决定登记来源。 */
-export function resolvePageCandidateCall(tool: PageTool, target: string, options: PageCallOptions) {
-  const check = captureComponentVersionCheck(tool.rule.children, undefined, 'standard')
+/** 工作台显式传入原宿主登记表。null 表示宿主缺登记，未指定仅供无 Vue 宿主的调用。 */
+export type PageCandidateRegistry = Readonly<{
+  /** 本次设计宿主提供的组件登记，只留在前端检查，不发给模型。 */
+  componentRegistry?: ComponentRegistry | null | undefined
+}>
+
+/** 生成、交付前复核和人工决定按同一宿主当时的实际登记校验。 */
+export function resolvePageCandidateCall(tool: PageTool, target: string, options: PageCallOptions & PageCandidateRegistry) {
+  const check = captureComponentVersionCheck(tool.rule.children, options.componentRegistry, 'standard')
   check()
   return {...resolvePageToolCall(tool, target, options), assertComponents: check}
 }

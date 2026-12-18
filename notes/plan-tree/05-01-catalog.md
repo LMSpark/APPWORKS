@@ -48,7 +48,7 @@
 
 2026-12-18 第 1043 批（05-01-02，本地验证）。[文件字段反馈](../../packages/spark-component/src/components/fields/actions/useFileFieldActions.ts#L45)随字段作用域释放。[共用消息服务](../../packages/spark-component/src/tests/runtime/file-field-actions.test.ts#L7)时只展示有效实例的失败。[同页双开](../../tests/ui/field/file/field-file-lifecycle.test.ts#L138)逐一验证上传、图片、路径和文件浏览。先卸载一侧，再让两侧请求失败，已卸载侧无提示，另一侧只报自身错误一次，两侧均无编辑。仍在用的字段清空后继续显示原上传的已确认和未确认文件。
 
-2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L577)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L105)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
+2026-12-18 第 1042 批（05-01-01，本地验证）。[人工发布](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L577)与[AI 候选](../../src/services/page-design/page-tool-call.ts#L111)共用标准组件检查。人工发布按当前宿主实际登记复核，AI 工作台按应用登记检查。未指定版本的标准组件也必须存在，显式版本仍须精确匹配。原提交回执核验独立于新发布检查。
 
 [两类场景来源](../../tests/app/dev/page-publication-component-contracts.ts#L275)各核五种情况。缺少宿主、直接使用未登记的 r-input 或缺少由表格筛选区生成的 r-filter 时，快照与指针均零写入。快照读回期间移除筛选组件则保留已确认快照、停止切换指针。登记齐全时指针写一次并读回。正式停用仍须核所有实际消费者。
 

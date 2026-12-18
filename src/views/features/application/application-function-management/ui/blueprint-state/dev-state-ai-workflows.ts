@@ -4,7 +4,8 @@
  * 边界：只在原工作区和文件视图有效时处理草稿。采纳不发布，取消不撤销已经提交的业务结果。
  * AI用途：排查页面候选、并发人工改写和中断恢复时，先核对原节点、租约与文件行。
  */
-import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
+import { SPARK_REGISTRY_KEY } from '@spark-appworks/spark-component'
+import { computed, shallowRef, getCurrentScope, hasInjectionContext, inject, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
 import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {digestPageAiDecision} from './page-ai-publication-comparison'
@@ -84,6 +85,7 @@ type PageFileReview = Readonly<{
 }>
 
 export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
+  const componentRegistry = hasInjectionContext() ? (inject(SPARK_REGISTRY_KEY, undefined) ?? null) : undefined
   let disposed = false
   let readPlanSource: ((nodeId: string) => string | undefined) | undefined
   watch([options.currentEditor, options.currentScopeKey, () => options.ownerSession.generation], () => {
@@ -363,6 +365,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
           assertAiTarget()
           for (const file of files.values()) file.assertRead()
         },
+        componentRegistry,
         readScenarioConfig,
         savePageFile: async call => {
           const {pageId:targetPageId, name, text} = call
@@ -446,6 +449,7 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
                 const projection = new ProjectBlueprintDomain.PageTool({pageId})
                 projection.hydrateFileText(name, decision === 'accept' ? proposed : current)
                 resolvePageCandidateCall(projection, node?.navigation?.target ?? '', {
+                  componentRegistry,
                   mainScenarioId: node?.dataSpace?.scenarioId,
                   readScenarioConfig: id => {
                     const config = decision === 'accept' ? readScenarioConfig(id) : workspace.getScenarioViews(id)?.value

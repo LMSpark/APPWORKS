@@ -1,6 +1,6 @@
 import {sha256} from '@/platform-adapters/sha256-shared'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { effectScope } from 'vue'
+import { createApp, effectScope } from 'vue'
 import { ScenarioViewFile } from '@spark-appworks/spark-project-model'
 import { getAppProjectBlueprintWorkspace } from '@/platform-adapters/project/project-shell'
 import { useDevState } from '@/views/features/application/application-function-management/ui/blueprint-state/useDevState'
@@ -632,4 +632,70 @@ it.each(['pageId', 'fileName', 'fileKey', 'versionId', 'wrongVersion', 'wrongKey
     expect(() => page.getFileText('script.js')).toThrow('PAGE_TOOL_FILE_FIELD_HIDDEN')
     expect(pageFiles.upload).not.toHaveBeenCalled()
   } finally {scope.stop()}
+})
+
+it.each(['local','foreign','absent','withdrawn','modified','replaced'])('checks the original host registry for AI page rules %s',async mode=>{
+  const {Spark}=await import('@spark-appworks/spark-component')
+  const app=createApp({})
+  const registry=Spark.createRegistry()
+  const type='r-text'
+  const builtin=Spark.getRegistry().get(type)!
+  const globalVersion=builtin.meta?.['componentVersion']
+  expect(typeof globalVersion).toBe('string')
+  registry.register(type,builtin.component,{componentVersion:'host-selected'})
+  if(mode!=='absent')app.use(Spark.createPlugin({registry}))
+  const entry=node('demo-node','Demo','cfg:demo','APP-A','工单页面')
+  entry.source={implGate:'open',upstreamContractsSatisfied:true}
+  const root=blueprintRoot([entry],'APP-A')
+  mockBlueprintScenarioFixture(createBlueprintRuntimeDataSet('APP-A',root).dataSet)
+  const scope=effectScope(),state=app.runWithContext(()=>scope.run(()=>useDevState())!)
+  try{
+    await state.openEditingProject({projectId:'APP-A'},{force:true})
+    await state.selectNode(state.treeData.value[0]!)
+    state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
+    pageFiles.files.set('demo/rule.json','[]')
+    pageFiles.files.set('demo/script.js','')
+    pageFiles.files.set('demo/style.css','')
+    await ensureDevStateActivePageLoaded(state)
+    const page=state.project.getActivePage()!
+    const rule=(version:unknown)=>JSON.stringify([{type,id:'label',props:{label:'工单',requiredComponentVersion:version}}])
+    const denied=mode==='foreign'||mode==='absent'
+    const text=rule(denied?globalVersion:'host-selected')
+    pageDesignAiRun.run.mockImplementationOnce(async()=>{
+      const context=readPageDesignRunContext('host-choice')
+      if(!context)throw Error('缺少本次工作流上下文')
+      guardPageDesignEditor(state.editor,context.allowedOperations,context).project.writePageFile({fileName:'rule.json',text})
+      return 'completed'
+    })
+    await state.runPageDesignAi({requestId:'host-choice',description:'工单标签'})
+    const messages=()=>state.statusMessages.value.map(item=>item.text).join(' ')
+    expect(page.getFileText('rule.json')).toBe('[]')
+    expect(state.pageAiReview.value.length,messages()).toBe(denied?0:1)
+    if(denied){
+      expect(messages()).toContain(mode==='absent'?'未登记的标准组件':'组件版本不匹配')
+    }else{
+      const review=state.pageAiReview.value[0]!
+      if(mode==='withdrawn'||mode==='replaced')registry.unregister(type)
+      if(mode==='replaced')registry.register(type,builtin.component,{componentVersion:globalVersion})
+      if(mode==='modified')page.setFileText('rule.json',rule(globalVersion))
+      if(mode==='modified')review.decide('modified',rule(globalVersion))
+      else review.decide('accept')
+      if(mode==='local'){
+        expect(page.getFileText('rule.json')).toBe(text)
+        expect(state.pageAiReview.value).toHaveLength(0)
+      }else{
+        expect(state.pageAiReview.value[0]).toBe(review)
+        expect(messages()).toContain(mode==='withdrawn'?'未登记的标准组件':'组件版本不匹配')
+        expect(page.getFileText('rule.json')).toBe(mode==='modified'?rule(globalVersion):'[]')
+        if(mode==='withdrawn'){
+          registry.register(type,builtin.component,{componentVersion:'host-selected'})
+          review.decide('accept')
+          expect(page.getFileText('rule.json')).toBe(text)
+          expect(state.pageAiReview.value).toHaveLength(0)
+        }
+      }
+    }
+    expect(pageFiles.upload).not.toHaveBeenCalled()
+    expect(Spark.getRegistry().get(type)).toBe(builtin)
+  }finally{scope.stop()}
 })

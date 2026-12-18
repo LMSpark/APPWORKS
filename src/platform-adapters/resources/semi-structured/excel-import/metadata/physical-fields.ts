@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/metadata/physical-fields
  * 职责：排序与版式共用原命名DataView的物理字段目录与读取代次。
  * 边界：显式节点身份，各目录独立绑定；不缓存字段数组、不保存、不建立查询owner。
+ * AI用途：为排序或版式选择字段时核对节点与本次读取代次。
  */
 import {buildDataViewKey,RequestState,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

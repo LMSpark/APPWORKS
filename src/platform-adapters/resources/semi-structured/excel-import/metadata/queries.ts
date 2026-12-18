@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/metadata/queries
  * 职责：通过原DataSet的独立查询视图读取转换校验所需正式元数据。
  * 边界：不保存、不更改浏览视图，不读取来源业务行；每次完整回读后释放临时视图。
+ * AI用途：校验字段引用时使用独立视图，保留原选择器位置。
  */
 import {RequestState,withQueryView,type DataSet,type DataRow,type DataViewFilterTree} from '@spark-appworks/spark-data'
 /** 本次精确元数据查询及原实例守卫。 */

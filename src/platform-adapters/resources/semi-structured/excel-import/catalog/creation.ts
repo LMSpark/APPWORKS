@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/catalog/creation
  * 职责：编排本次方案Added确认、一次领码和原行coding回写。
  * 边界：字段与回执仅保存在原DataView；此处只持身份、阶段及校验证据，不创建查询或保存owner。
+ * AI用途：区分新增确认、领码和编码回写，恢复时先核对原操作所处阶段。
  */
 import {RequestState,type DataRow,type DataSet,type DataView} from '@spark-appworks/spark-data'
 import { BusinessCodeAssignmentResource, ExcelTemplateUploadResource } from '@/platform-adapters/api'
@@ -14,10 +15,13 @@ import {bindExcelTemplate,bindTemplateVerification} from './template'
 
 const scene='36B01771C627B9BF5CD493DC75B996A1',model='Base_Import_solution',commandTable='BusinessCodeAssignment',rule='A3A38857F7584319844A826EF9AAA881'
 const fields=['solutionName','description','dataSetId','templatePath'] as const
+/** 一次方案创建从录入、创建确认、领码到回写的阶段，终态区分完成和保留。 */
 type Phase='input'|'created'|'allocation'|'writeback'|'complete'|'retained'
+/** 保留方案时记录领码未派发、已分配或编码已回写。 */
 type RetainedOutcome='not-dispatched'|'assigned'|'written'
 type Intent={id:string;phase:Phase;retained?:RetainedOutcome;commandId:string|undefined;signature:string|undefined;allocationGuard:(()=>void)|undefined;codingConfirmed:boolean}
 type State={ds:DataSet;catalog:DataView;target:DataView;command:DataView;scope:()=>void;intent:Intent|undefined;busy:boolean;permit:boolean}
+/** 目录装配所用场景配置、请求客户端、执行域读取和当前实例检查。 */
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase;readScope:ConstructorParameters<typeof BusinessCodeAssignmentResource>[0]['readScope'];assertCurrent:()=>void}>
 const states=new WeakMap<DataSet,State>()
 function stateFor(ds:DataSet):State{const state=states.get(ds);if(!state)throw Error('Excel新增命令尚未正式绑定');state.scope();return state}

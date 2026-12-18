@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/layout/definition
  * 职责：已实服验证的单组导出版式结构与坐标校验。
  * 边界：不查询、不规范化历史定义、不保存；未知成员保持原文归属。
+ * AI用途：生成单组导出版式时校验坐标并保留未知成员。
  */
 import {isJsonObject,parseJsonDocument,type JsonObject} from '@spark-appworks/spark-json-document'
 import {same} from './layout-shared'

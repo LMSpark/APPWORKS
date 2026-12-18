@@ -61,6 +61,7 @@ function bindPdfInspectionUpload(view: DataView, input: ConstructorParameters<ty
   return options
 }
 
+/** 上传前的就绪检查，批量上传时可附加整批有效性检查。 */
 type UploadPermission = (() => void) | Readonly<{assertReady: () => void; assertBatch: () => void}>
 
 /** 只暂存单个原文件。多文件选择在派发时另核原批次完整性。 */

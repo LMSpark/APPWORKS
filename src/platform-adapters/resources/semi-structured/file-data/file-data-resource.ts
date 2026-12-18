@@ -31,10 +31,14 @@ export const FILE_DATA_QUERY_PARAMETERS = Object.freeze({
 const AREA = Object.freeze({appType: 'filedata' as const, customPath: '' as const})
 const OUTPUT: ReadonlySet<string> = new Set(['fileName', 'path', 'lastModified'])
 
+/** 文件视图绑定的查询执行器，保存签名沿用同一视图合同。 */
 type Executor = Parameters<DataView['bindQueryExecutor']>[0]
+/** 文件查询完成后交还原视图的执行结果。 */
 type QueryResult = Awaited<ReturnType<Executor['executeQuery']>>
 type FileResult = Readonly<{rows: readonly DataRow[]; total: number; assertSource?: () => void}>
+/** 由原视图捕获并交给文件执行器的本次保存请求。 */
 type SaveCommand = Parameters<NonNullable<Executor['save']>>[0]
+/** 文件保存结果中的单项回执，供原视图逐项确认。 */
 type SaveReceipt = Awaited<ReturnType<NonNullable<Executor['save']>>>[number]
 /** 文件区执行器依赖：目录/删除接口、二进制上传核验链及会话校验。 */
 type FileDataResourceInput = Readonly<{
@@ -61,6 +65,7 @@ export class FileDataResource {
   readonly #views = new WeakMap<object, DataView>()
   readonly #pending = new WeakMap<object, PendingFileMutation>()
 
+  /** 注入文件列举、删除、字节读取、版本上传与核验能力以及当前范围检查。 */
   constructor(input: FileDataResourceInput) {this.#input = input}
 
   async executeQuery(view: DataView, params: QueryParams): Promise<QueryResult> {

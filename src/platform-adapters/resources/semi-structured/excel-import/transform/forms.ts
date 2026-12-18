@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/forms
  * 职责：声明13类转换配置的标准JSON表单，不持有规则数据或候选副本。
  * 边界：只描述呈现；原字段保留未知成员和原生值，默认与校验分别归definition及模型保存规则。
+ * AI用途：按规则类型提供标准表单结构，保留原 JSON 值类型。
  */
 import type {JsonSchemaObject} from '@spark-appworks/spark-json-document'
 import {EXCEL_TRANSFORM_RULE_TYPES} from './definition'

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/validation
  * 职责：在正式规则模型保存时验证13类规则的纯结构，不查询依赖或执行行转换。
  * 边界：不修改JSON、不猜字段、不编译Java正则或日期格式；跨记录引用归独立的精确保存校验。
+ * AI用途：区分规则自身结构错误与需要正式查询的跨记录依赖。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataTableQuerySaveRuleInput} from '@spark-appworks/spark-data'

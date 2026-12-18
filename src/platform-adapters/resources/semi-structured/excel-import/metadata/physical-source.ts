@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/metadata/physical-source
  * 职责：按Excel节点的正式应用和物理路径定位唯一元数据对象。
  * 边界：只查询原DataSet的独立视图，不改变选择器、业务数据或保存入口。
+ * AI用途：核对应用、物理表路径及唯一对象身份后再读取字段。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import {readExcelTransformRows} from './queries'

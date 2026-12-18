@@ -1,5 +1,8 @@
 /**
  * @module app:lowcode/resources/semi-structured/excel-import/resource
+ * 职责：装配 Excel 方案目录、设计和表来源场景，登记节点与转换规则保存校验。
+ * 边界：设计目标由本次页面输入约束，物理来源按需加载。
+ * AI用途：为设计页选择正式场景，并让不同视图共用模型保存约束。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
@@ -12,6 +15,7 @@ import {validateSingleExportLayout} from './layout/definition'
 import {createExcelLayoutReferences,createExcelLayoutDeleteReferences} from './layout/references'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 
+/** Excel 设计的静态入口，按应用装配目录、设计模型及引用来源，无需创建实例。 */
 export class LowcodeExcelImport {
   static readonly navigationScenarioId = '36B01771C627B9BF5CD493DC75B996A1'
   static readonly catalogMetaName = 'Base_Import_solution'

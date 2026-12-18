@@ -1,6 +1,8 @@
 /**
  * @module app:lowcode/resources/semi-structured/excel-import/layout/routes
  * 职责：按实际导出服务的路由比较和版式启用语义核引用；不改写原定义。
+ * 边界：物理路径仅在比较时去首尾空格、忽略大小写，删除前须能解析祖先版式。
+ * AI用途：按版本及启用状态判断是否需要核验表路由。
  */
 import {isJsonObject,parseJsonDocument} from '@spark-appworks/spark-json-document'
 /** 服务比较物理路径时去除首尾空格并忽略大小写；不是持久化转换。 */

@@ -1,5 +1,8 @@
 /**
  * @module app:lowcode/resources/semi-structured/pdf-inspect/resource
+ * 职责：按导航场景和预期应用加载 PDF 核验配置目录。
+ * 边界：目录仅提供正式场景，文件上传与任务初始化由各自命令办理。
+ * AI用途：进入配置列表前核对场景与应用，避免切域后沿用旧目录。
  */
 import type {DataSet} from '@spark-appworks/spark-data'
 import {lowcodeApi} from '../../../lowcode-http'
@@ -7,6 +10,7 @@ import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 
+/** PDF 核验的静态目录入口，按场景和应用装配配置数据集，无需创建实例。 */
 export class LowcodePdfInspect {
   static readonly navigationScenarioId = PDF_INSPECTION_SCENARIO_ID
   static readonly catalogMetaName = 'Base_FileInspectConfig'

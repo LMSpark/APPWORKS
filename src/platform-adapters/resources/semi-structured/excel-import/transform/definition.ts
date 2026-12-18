@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/definition
  * 职责：描述正式Excel转换规则及新建时的类型专属配置，不查询或保存数据。
  * 边界：默认仅用于显式新建/切型，普通编辑保留原字段及未知扩展；不转换旧值。
+ * AI用途：新建转换规则时按类型生成初值，编辑时保留已有扩展。
  */
 /** 正式服务支持的13类规则。 */
 export const EXCEL_TRANSFORM_RULE_TYPES = ['TRIM','REPLACE','CONVERT','EXPLODE','LOOKUP','COMPUTE','DEFAULT','OVERRIDE','VALIDATE','FILTER','DEDUPLICATE','UNPIVOT','PIVOT'] as const

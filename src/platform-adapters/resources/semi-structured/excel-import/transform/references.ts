@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/references
  * 职责：在原DataTable公共保存预检中重读精确正式规则，验证本批导致的引用变化。
  * 边界：不保存、不持有草稿，不把未提交解除当正式状态；未知提交由公共数据链恢复。
+ * AI用途：按原方案重读已保存规则，核对本次变更引入的引用问题。
  */
 import type {DataSet,DataRow,DataTableQuerySaveReferences,DataTableQueryReferenceChange} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

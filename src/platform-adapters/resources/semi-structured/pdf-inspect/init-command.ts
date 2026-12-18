@@ -19,6 +19,7 @@ import {PDF_INSPECTION_SCENARIO_ID} from './runtime-bindings'
 
 class DuplicateUploadPath extends Error {}
 export const PDF_INSPECTION_INIT_TABLE = 'PdfInspectionInit'
+/** 一次核验的原数据集、规则身份、文件限制、派发前检查与恢复地址解析。 */
 export type PdfInspectionExecutionInput=Readonly<{
   dataSet:DataSet
   configId:string
@@ -51,6 +52,7 @@ export class PdfInspectionExecutionSession{
   submitLabel='开始核验'
   busy=false
   cancellationPending=false
+  /** 固定本次核验输入，供文件上传和任务初始化共用。 */
   constructor(private readonly input:PdfInspectionExecutionInput){}
   get limits():PdfInspectionExecutionInput['limits']{return this.input.limits}
   assertReady():void{this.input.assertReady()}
@@ -180,6 +182,7 @@ type InitInput = Readonly<{configId: string; uploadIds: readonly string[]; asser
   resolveRecoveryUrl: (requestId: string) => string}>
 /** 初始化适配与当前命令视图，只暂存一次原输入许可。 */
 type Binding = {view: DataView; resource: PdfInspectionInitResource; openJournal: (resolveUrl: InitInput['resolveRecoveryUrl']) => PdfInspectionRecoveryJournal; pending?: InitInput; activeId?: string; staging: boolean}
+/** 按原请求确认的任务身份和文件证据，单列恢复记录的清理结果。 */
 export type PdfInspectionRecoveryResult = Readonly<{
   fileEvidence:string
   requestId: string
@@ -187,7 +190,9 @@ export type PdfInspectionRecoveryResult = Readonly<{
   assertCurrent: () => void
   journal: Readonly<{state: 'settled' | 'not-pending'}> | Readonly<{state: 'failed'; error: unknown}>
 }>
+/** 无法确认原核验请求时的错误，调用方据此保留待核验状态。 */
 export class PdfInspectionRecoveryProofError extends Error {
+  /** 区分请求标识无效与当前无法取得恢复证据。 */
   constructor(readonly reason: 'invalid-request' | 'unavailable') {
     super(`PDF_RECOVERY_PROOF: ${reason}`)
   }
@@ -312,6 +317,7 @@ function asRequestId(value: unknown): string {
   return value
 }
 
+/** 按原请求查询所需的数据集、请求标识、地址解析与当前范围检查。 */
 type RecoverPdfInspectionInput=Readonly<{
   dataSet:DataSet
   requestId:unknown

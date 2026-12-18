@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/pdf-inspect/rule-config
  * 职责：PDF核验规则保存前的版本、身份及分支结构检查。
  * 边界：不执行正则、数据库条件或核验引擎；正式执行仍由服务验证完整规则。
+ * AI用途：保存核验配置前定位规则版本、身份或分支不一致。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'

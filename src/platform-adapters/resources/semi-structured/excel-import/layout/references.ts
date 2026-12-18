@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/layout/references
  * 职责：原节点保存链核对单组版式的正式节点、物理字段与删除引用。
  * 边界：精确当前方案及相关父子范围；只读预检，不应用草稿、不提交、不另建owner。
+ * AI用途：删除节点前检查仍存活的祖先版式是否引用目标。
  */
 import type {DataSet,DataRow,DataTableQuerySaveReferences,DataTableQueryReferenceChange} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

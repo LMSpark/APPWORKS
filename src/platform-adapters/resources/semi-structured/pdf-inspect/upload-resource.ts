@@ -2,10 +2,12 @@
  * @module app:lowcode/resources/semi-structured/pdf-inspect/upload-resource
  * 职责：PDF/ZIP原File通过DataSet命令上传并核验原ACK字节。
  * 边界：File与ACK只留本次存储适配；未知只核原ACK，不重传、不从展示路径重建ACK。
+ * AI用途：上传结果未知时保留原文件和回执，按原字节核验。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
 import type {LowcodeDesignFileUpload,LowcodeBinaryFileUploadReceipt} from '../../../api/design/lowcode-design-file-upload'
 import type {PdfInspectionFileInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
+/** 本次上传的场景、用户选定的原文件及派发前检查。 */
 type Prepared=Readonly<{scenarioId:string;file:File;assertReady:()=>void;assertBatch?:()=>void}>
 type Intent={prepared:Prepared;ack?:LowcodeBinaryFileUploadReceipt;attempted:boolean;confirmed:boolean}
 class UploadUnknown extends Error{}
@@ -15,9 +17,11 @@ export type PdfInspectionUploadResourceInput=Readonly<{
  assertCurrent:()=>void
  prepare:(view:DataView,row:Readonly<DataRow>)=>Prepared
 }>
+/** 跟踪 PDF 或压缩包的原次上传，依据原回执核对字节，结果未知时禁止重传。 */
 export class PdfInspectionUploadResource{
  static readonly resourceId='pdf-inspect:upload'
  private readonly intents=new WeakMap<DataView,Map<string,Intent>>()
+ /** 注入版本上传和字节验证能力，由原命令视图准备文件并检查当前范围。 */
  constructor(private readonly input:PdfInspectionUploadResourceInput){}
  binding(view:DataView):BindCommandSubmitOptions{
   if(this.intents.has(view))throw Error('PDF_UPLOAD_OWNER: 视图已绑定')

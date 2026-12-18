@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/pdf-inspect/recovery-journal
  * 职责：在原核验命令存储适配内部保留最小请求恢复定位。
  * 边界：不存业务输入、文件路径或凭据，不派发/重放任务，不充当任务历史。
+ * AI用途：在原用户和应用范围内定位待核验请求，完成后核对清理状态。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 
@@ -9,6 +10,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 export type PdfInspectionRecoveryOwner=Readonly<{enterpriseId:string;enterpriseShortName:string;actorId:string;applicationId:string;scenarioId:string}>
 /** 只保存原请求和同站恢复链接；它不是任务接纳回执。 */
 export type PdfInspectionRecoveryPointer=Readonly<{version:1;requestId:string;recoveryUrl:string}>
+/** 恢复记录所需的键枚举、读取、写入与移除能力。 */
 export type PdfInspectionRecoveryStorage=Pick<Storage,'length'|'key'|'getItem'|'setItem'|'removeItem'>
 function identity(value:string):void{if(typeof value!=='string'||!/^[-A-Za-z0-9_]{1,128}$/u.test(value))throw Error('PDF_RECOVERY_ID')}
 function url(value:string,requestId:string):void{
@@ -21,6 +23,7 @@ function url(value:string,requestId:string):void{
 /** 原命令拥有者调用；业务结果须先由原DataView证明，再结算定位。 */
 export class PdfInspectionRecoveryJournal{
  private readonly prefix:string
+ /** 按企业、登录人、应用和场景限定存储范围，由宿主解析恢复地址。 */
  constructor(private readonly input:Readonly<{storage:PdfInspectionRecoveryStorage;owner:PdfInspectionRecoveryOwner;resolveUrl:(requestId:string)=>string}>){
   const {enterpriseId,enterpriseShortName,actorId,applicationId,scenarioId}=input.owner
   const owner=[enterpriseId,enterpriseShortName,actorId,applicationId,scenarioId]

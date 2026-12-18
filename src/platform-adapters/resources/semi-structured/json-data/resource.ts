@@ -2,12 +2,14 @@
  * @module app:lowcode/resources/semi-structured/json-data/resource
  * 职责：装配正式JSON目录并从其真实记录打开文档资源视图。
  * 边界：页面只消费同一DataSet，文件传输及定位留在数据层。
+ * AI用途：按场景和应用核对目录，再用目标 JSON 标识打开文档。
  */
 import type {DataSet,DataView} from '@spark-appworks/spark-data'
 import {APPLICATION_CATALOG_PROJECT_ID} from '@/platform-adapters/application-access/application-scope'
 import {lowcodeApi} from '../../../lowcode-http'
 import {loadLowcodeRuntimeScenario} from '../../../data-space/runtime'
 import {openJsonDocumentView} from './document-resource'
+/** JSON 资源静态入口，从原目录视图定位文档，无需创建实例。 */
 export class LowcodeJsonData{
  static readonly navigationScenarioId='FFDEF2AED3E19A38C0FCDDC748CF939B'
  static readonly catalogMetaName='Base_JsonData'

@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/json-data/document-resource
  * 职责：把正式JSON目录定位的原文件接入已声明的文件资源DataView。
  * 边界：正文、草稿、冲突及未知回执由公共文件适配器持有，不创建第二份表或提交入口。
+ * AI用途：用目录记录的正式身份打开文档，沿原视图核对保存结果。
  */
 import {FileMutationNotDispatchedError,isDocumentMutationUnknown} from '@/platform-adapters/api/design/file-mutation-state'
 import {createFileResourceAdapterExecutor,type DataColumn,type DataSet,type DataView,type FileResourceTarget} from '@spark-appworks/spark-data'
@@ -12,7 +13,9 @@ export const JSON_DOCUMENT_RESOURCE_ID='json-data:document-file'
 export const JSON_DOCUMENT_COLUMNS:readonly DataColumn[]=Object.freeze([{name:'jsonId',type:'string',isPrimaryKey:true},{name:'fileName',type:'string'},{name:'content',type:'string'}])
 export const JSON_DOCUMENT_VIEWS=Object.freeze({default:Object.freeze({autoLoad:false,autoCurrentFirst:true,commitMode:'staged',queryContext:Object.freeze({jsonId:'',create:false})})})
 export const JSON_DOCUMENT_QUERY_PARAMETERS=Object.freeze({default:Object.freeze([{name:'jsonId',type:'string',label:'JSON目录ID',required:true},{name:'create',type:'boolean',label:'创建自身ID文件'}])})
+/** JSON 正文的读取、工作稿与版本上传能力，执行前核对当前范围。 */
 type DocumentTransport=Readonly<{api:Pick<LowcodeDesignApi,'readTextFile'>;fileUpload:Pick<LowcodeDesignFileUpload,'uploadWorkingText'|'uploadTextVersion'>;assertCurrent():void}>
+/** 同一数据集中的正式目录视图、目标 JSON 标识及可选新建意图。 */
 type OpenOptions=Readonly<{dataSet:DataSet;catalog:DataView;jsonId:string;create?:boolean}>
 function locate(catalog:DataView,jsonId:string){
  if(jsonId.length===0||jsonId.trim()!==jsonId||catalog.dataSet?.destroyed||catalog.tableName!=='Base_JsonData')throw new Error('JSON_DOCUMENT_TARGET: 目录实例身份不匹配')

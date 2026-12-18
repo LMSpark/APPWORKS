@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/sort-fields
  * 职责：沿原运行实例读取Excel排序物理字段，并在原节点模型保存链验证排序。
  * 边界：不缓存业务行、不持有排序草稿、不提交或规范化既有定义。
+ * AI用途：配置排序时核对物理列，保存时复核原节点引用。
  */
 import type {DataSet,DataView,DataTableQuerySaveReferences,DataTableQuerySaveRuleInput} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

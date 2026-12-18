@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/pipeline
  * 职责：核对正式转换规则变更前后的字段依赖及行结构，不执行转换或保存数据。
  * 边界：导入/导出各用实际初始字段；同顺序的输出不能成为彼此输入，未知扩展不是引用。
+ * AI用途：判断排序变化是否使下游字段失去来源，分别检查导入和导出。
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import {parseJsonDocument} from '@spark-appworks/spark-json-document'

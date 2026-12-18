@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/expression
  * 职责：沿正式服务的受控表达式结构访问真实字段引用，不执行表达式。
  * 边界：原生标量及const整体是字面量；只访问明确的field与op.args，不扫描字符串或未知扩展。
+ * AI用途：检查嵌套表达式的字段依赖，避免把常量内容当作字段名。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 /** 原生值或受控节点的访问输入；condition根的对象要求由调用者明确给出。 */

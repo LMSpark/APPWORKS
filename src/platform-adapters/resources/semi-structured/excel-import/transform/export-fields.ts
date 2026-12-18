@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/semi-structured/excel-import/transform/export-fields
  * 职责：按导出实际库表路径核对候选输入列；不把Excel映射当成物理字段。
  * 边界：仅查询原PageRuntime按需装配的34B元数据，独立查询不改变选择弹窗。
+ * AI用途：比较变更前后的导出查询列，核对新增列的正式来源。
  */
 import type {DataSet,DataRow} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

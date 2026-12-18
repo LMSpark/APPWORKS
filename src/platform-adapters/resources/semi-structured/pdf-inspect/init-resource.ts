@@ -2,12 +2,14 @@
  * @module app:lowcode/resources/semi-structured/pdf-inspect/init-resource
  * 职责：将固定PDF核验请求接入原DataSet命令提交及未知结果核验。
  * 边界：不上传、不查询配置、不保留第二草稿；恢复不重新要求原规则仍启用。
+ * AI用途：区分首次初始化与按原请求恢复，避免重复派发任务。
  */
 import type {BindCommandSubmitOptions,DataRow,DataView} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import type {PdfInspectionApi,PdfInspectionInitInput} from '../../../api/platform/resources/semi-structured/pdf-inspect/task-api'
 import type {PdfInspectionRecoveryJournal,PdfInspectionRecoveryPointer} from './recovery-journal'
 class Unconfirmed extends Error{}
+/** 初始化前固定的请求、压缩包标志和就绪及文件核验函数。 */
 type Prepared=Readonly<{input:PdfInspectionInitInput;hasArchive:boolean;assertReady:()=>void;verifyFiles:()=>Promise<void>}>
 type Intent={prepared:Prepared;pointer:PdfInspectionRecoveryPointer;mayHaveDispatched:boolean;receipt?:DataRow}
 type Binding={guard:()=>void;intents:Map<string,Intent>}
@@ -22,6 +24,7 @@ export type PdfInspectionInitResourceInput=Readonly<{
 export class PdfInspectionInitResource{
  static readonly resourceId='pdf-inspect:init'
  private readonly bindings=new WeakMap<DataView,Binding>()
+ /** 绑定初始化和恢复服务、恢复记录、命令准备及当前范围检查。 */
  constructor(private readonly input:PdfInspectionInitResourceInput){}
  binding(view:DataView):BindCommandSubmitOptions{
   if(this.bindings.has(view))throw Error('PDF_INSPECTION_OWNER: 原命令视图已绑定')

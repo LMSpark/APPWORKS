@@ -881,20 +881,20 @@ export function usePageDesign(state: DevState) {
       }
       versions = Object.freeze({...versions, manifest: manifestVersion})
       const nextVersionId = ProjectModel.encodePageToolPublicationVersions(versions)
-      if (originalVersionId === nextVersionId) {
-        assertCapturedFiles()
-        // 快照版本与本地基线相同，仍须确认其他工作区未切换原节点的发布指针。
-        await current.rereadSelectedNode()
-        assertCapturedFiles()
-        await finishPublication('unchanged')
-        return
-      }
+      const unchanged = originalVersionId === nextVersionId
+      assertCapturedFiles()
+      if (unchanged) await current.rereadSelectedNode()
+
+      // 指针同版也要验证本次移交的依赖，不能把旧快照当作当前工作来源的证明。
       await validateNewPublication()
       await verifyDatasetModelBindings()
-      // 快照回读期间其他工作区仍可保存。切换指针前重读工具三文件及本次场景的正式来源。
       await verifyWorkingSources()
       assertCapturedFiles()
       assertPlanViewDefaults()
+      if (unchanged) {
+        await finishPublication('unchanged')
+        return
+      }
       expectedVersionId = nextVersionId
       current.update('VersionId', expectedVersionId)
       state.notifyExternalDataViewChanged()

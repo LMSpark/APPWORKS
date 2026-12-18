@@ -4,7 +4,7 @@ import {parsePageToolPublicationVersions} from '@spark-appworks/spark-project-mo
 import {parsePageToolPublicationManifest} from '@/platform-adapters/page-delivery/page-tool-publication'
 import {sha256} from '@/platform-adapters/sha256-shared'
 import type {createDevStateWithConfigPages} from './dev-state-test-fixture'
-import {configurePublicationSources, designVersions, designWorking, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
+import {configurePublicationSources, planModelBindings, designVersions, designWorking, beforePublicationVersionRead, httpGet, httpPut, savedVersions, previewCalls} from './use-dev-state-page-data-history.fixtures'
 
 type OpenPublication = (rule: string) => Promise<{
   page: ReturnType<typeof usePageDesign>
@@ -414,7 +414,7 @@ export function registerPublicationAiReviewCases(openPublication: OpenPublicatio
       expect(savedVersions.has('orders-page-node')).toBe(false)
     } finally {beforePublicationVersionRead.mockReset();wrapper.unmount()}
   })
-
+  registerSameVersionSources(openPublication)
   it.each(['stable','replaced','unavailable','review'])('rereads the selected node before reporting an unchanged pointer %s', async mode => {
     configurePublicationSources('Dataset Plan')
     const original = 'r=1;s=1;t=1;m=1'
@@ -588,4 +588,39 @@ async function checkRuntimeConsumption(
     expect(runtime.destroyed).toBe(true)
   } finally {dynamic.disposePageRuntimes()}
 
+}
+
+/** 指针未变时，工作稿和正式模型仍可能在读取节点期间被更换。 */
+function registerSameVersionSources(openPublication: OpenPublication) {
+  it.each([
+    ['binding', 'PAGE_PUBLICATION_MODEL_BINDING_CHANGED'],
+    ['plan', 'Dataset Plan 来源已变化'],
+    ['script', 'script.js 的工作来源已变化'],
+  ])('rechecks unchanged publication sources after node readback %s', async (mode, reason) => {
+    const {sources} = configurePublicationSources('Dataset Plan')
+    const original = 'r=1;s=1;t=1;m=1'
+    savedVersions.set('orders-page-node', original)
+    const {page,state,save,wrapper} = await openPublication('[]')
+    try {
+      const owner = state.blueprintWorkspaceDataView.value!
+      const reread = owner.rereadSelectedNode.bind(owner)
+      const read = httpGet.getMockImplementation()!
+      const refresh = vi.spyOn(owner,'rereadSelectedNode').mockImplementationOnce(async () => {
+        await reread()
+        if (mode === 'binding') planModelBindings.set('extra','b'.repeat(64))
+        if (mode === 'plan') sources.set('extra', `${sources.get('extra')} `)
+        if (mode === 'script') httpGet.mockImplementation(async (url:string) =>
+          url.endsWith('/script.js') ? {content:'function edited() {}'} : read(url))
+      })
+      page.actions.value.saveDelivery()
+      await vi.waitFor(() => expect(page.delivering.value).toBe(false))
+      expect(refresh).toHaveBeenCalledOnce()
+      expect(save).not.toHaveBeenCalled()
+      expect(savedVersions.get('orders-page-node')).toBe(original)
+      const messages = state.statusMessages.value.map(item => item.text).join(' ')
+      expect(messages).toContain(reason)
+      expect(messages).not.toContain('发布版本未变')
+      expect(messages).not.toContain('发布对照')
+    } finally {wrapper.unmount()}
+  })
 }

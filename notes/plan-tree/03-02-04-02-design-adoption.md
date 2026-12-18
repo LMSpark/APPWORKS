@@ -56,6 +56,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1171 批（03-02-04-02-09，本地）。[同版移交](../../src/views/features/application/application-function-management/ui/page-design/use-page-design.ts#L884)回读节点后与新版本共用运行校验、正式模型绑定复核、工作来源比对和视图默认值检查。稳定时不写指针。[工单反例](../../tests/app/dev/page-publication-ai-review.ts#L594)在同版回读时分别换附加场景模型、Dataset Plan 或脚本来源，均不报同版成功、不展示发布对照。原回执恢复仍独立。运行入口的同版及异版双企业夹具另验，未证明真实企业启用。
+
 2026-12-19 第 1170 批（03-02-04-02-08，本地）。[决定依据](../../src/views/features/application/application-function-management/ui/blueprint-state/dev-state-ai-workflows.ts#L854)随实际校验的规则固定场景文件与修订，保留宿主组件检查。发布准备中的原决定遇到依赖变化即失效，新读取不再附旧校验。[工单规则](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L712)覆盖换模型、撤销回原文、声明但未用的场景。[组件](../../tests/app/dev/dev-state-page-file-closed-loop.batch.test.ts#L687)分别撤下默认登记和锁定版本。未修改工作稿与已发快照核验路径，真实发布及企业采用待验。
 
 2026-12-19 第 1169 批（03-02-04-02-07，本地）。[场景装配](../../src/platform-adapters/data-space/assembler.ts#L391)按正式模型 ID 检查本次适配器登记，继承值、访问器或显式空值在绑定前拒绝。未登记专用适配器的普通模型仍使用正式来源。[同一工单设计](../../tests/runtime/data-space/lowcode-scenario-assembly.test.ts#L655)按 A 命令、B 普通查询、A 命令独立装配，核各自资源和模式。夹具不证明真实租户映射与业务权限。

@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/organization/master-directory/ui/appointment-record-detail
 职责：任职详情的等待、错误及正式记录维护界面。原范围由机构、人员或岗位入口绑定。
+边界：任职关系与修改资格取原入口和正式详情视图。
+AI用途：按原人员、机构和岗位核对任职后再维护字段。
 -->
 <template>
   <template v-if="details.opening.value">

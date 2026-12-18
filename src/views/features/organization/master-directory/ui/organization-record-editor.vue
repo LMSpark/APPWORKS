@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/organization/master-directory/ui/organization-record-editor
 职责：沿原正式组织记录提交指定字段，并核对原回执、回读与失败恢复。
+边界：只提交原视图和原键的登记字段，未确认保存须核对原请求。
+AI用途：按回执区分未确认和已确认待回读，恢复时避免重复写入。
 -->
 <template>
   <Components.RendererDialog :model-value="true" :data-view-key="dataViewKey" :title="spec.title" :width="520"

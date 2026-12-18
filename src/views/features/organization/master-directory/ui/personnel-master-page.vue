@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/organization/master-directory/ui/personnel-master-page
 职责：在原人力资源人员入口按一档一行读取人员主档。
+边界：主档和任职分别定位，人员身份不授予任职维护资格。
+AI用途：以原人员档案进入详情，按原编号核对关联任职。
 -->
 <template>
   <HrMasterDirectory entry-path="/usermangement" title="人员主档" model-name="Base_UserInfo"

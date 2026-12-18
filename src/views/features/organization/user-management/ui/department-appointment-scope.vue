@@ -2,6 +2,7 @@
 @module app:views/features/organization/user-management/ui/department-appointment-scope
 职责：从当前企业组织场景读取本级及可见下级任职。
 边界：分页和姓名筛选沿本次机构范围内的正式任职视图。
+AI用途：切换机构或下级范围时释放旧查询，任职结果须逐行核对机构编号。
 -->
 <template>
   <RendererDialog title="按机构查任职" :model-value="true" :append-to-body="true" @update:model-value="emit('close')">

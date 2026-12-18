@@ -2,6 +2,7 @@
 @module app:views/features/organization/master-directory/ui/department-related-register
 职责：按当前机构档案或其原岗位查询下级、适用岗位及任职登记。
 边界：各命名视图持有独立的原机构编号核验、权限、分页与释放。直接下级只描述当次可见的登记关系。
+AI用途：按原机构和所选岗位限定任职列表，重开关联登记时重新核对入口。
 -->
 <template>
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :error="error || positionDetail?.selectionError.value || appointmentDetail?.selectionError.value || ''"
@@ -63,6 +64,7 @@ const appointmentDepartment = {field: 'DepName', label: '名称', param: 'depart
 const matchesDepartment = (row: DataRow, reference: DepartmentReference) =>
   row['DepID'] === reference.code && row['DepName'] === reference.qualifierValue
 
+/** 机构详情下的登记范围，区分直接下级、适用岗位、机构任职与原岗位任职。 */
 type RegisterKind = 'directReports' | 'positions' | 'appointments' | 'positionAppointments'
 const registers: Record<RegisterKind, DepartmentRegister> = {
   directReports: {

@@ -2,6 +2,7 @@
 @module app:views/features/organization/job-management/ui/hr-job-master-page
 职责：在原人力资源岗位场景按机构级别读取岗位并维护获准的岗位说明。
 边界：复用原场景的两本字典。所属机构展示岗位记录的登记值。
+AI用途：按机构级别读取岗位，编辑说明时保留原岗位及字典引用。
 -->
 <template>
   <RendererSection title="岗位管理" :bordered="false" :grid-columns="1" :grid-gap="12"

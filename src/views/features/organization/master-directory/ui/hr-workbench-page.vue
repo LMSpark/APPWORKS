@@ -2,6 +2,7 @@
 @module app:views/features/organization/master-directory/ui/hr-workbench-page
 职责：由原人力资源首页进入本次个人导航中已交付的主档目录。
 边界：只投影动态导航结果。工作台不加载人员、机构及统计数据。
+AI用途：仅为已有正式导航的主档生成入口，打开后由目标目录加载数据。
 -->
 <template>
   <RendererSection title="人力资源工作台" :bordered="false" :grid-columns="1" :grid-gap="16"

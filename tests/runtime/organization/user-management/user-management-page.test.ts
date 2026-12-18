@@ -512,6 +512,54 @@ describe('reference user page through the organization data space', () => {
     } finally {release()}
   })
 
+  it.each(['other-branch', 'replaced', 'padded', 'partial', 'filtered'] as const)(
+    'rejects an unproven department identity before reading appointments (%s)', async fault => {
+      seedHierarchy()
+      const rows = http.records['Base_DepartInfo']!
+      const child = rows.find(row => row['rowid'] === 'dep-child-a')!
+      if (fault === 'other-branch') rows.push({...child, rowid: 'another-child', Prowid: 'D2'})
+      if (fault === 'padded') child['DepID'] = ' D1-A'
+      const {wrapper, observed} = await openEnterpriseDirectory()
+      const {departments} = currentViews(observed)
+      const dialog = await openDepartmentScope(wrapper)
+      await chooseScopeDepartment(dialog, '机构甲')
+      await dialog.get('[role="switch"]').trigger('click')
+      if (fault === 'replaced') child['rowid'] = 'replacement'
+      if (fault === 'partial') vi.spyOn(departments, 'isCompleteResult').mockReturnValue(false)
+      if (fault === 'filtered') {
+        departments.filterExpression = {field: 'DepID', operator: 'eq', value: 'D1'}
+        await departments.refresh()
+      }
+      await getButton(dialog, '查看人员').trigger('click')
+      await flushPromises()
+      expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(1)
+      expect(dialog.text()).toContain('无法确认机构查询范围')
+      expect(dialog.find('table').exists()).toBe(false)
+      expect(http.saves).toHaveLength(0)
+    },
+  )
+
+  it('rejects a narrowed child lookup and retries with all visible branches', async () => {
+    seedHierarchy()
+    const {wrapper, observed} = await openEnterpriseDirectory()
+    const {departments} = currentViews(observed)
+    const children = departments.dataTable!.getView('childrenForAppointments')!
+    const dialog = await openDepartmentScope(wrapper)
+    await chooseScopeDepartment(dialog, '机构甲')
+    await dialog.get('[role="switch"]').trigger('click')
+    children.filterExpression = {field: 'DepID', operator: 'eq', value: 'D1-A'}
+    await getButton(dialog, '查看人员').trigger('click')
+    await flushPromises()
+    expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(1)
+    expect(dialog.text()).toContain('无法确认机构查询范围')
+    children.filterExpression = undefined
+    await getButton(dialog, '查看人员').trigger('click')
+    await vi.waitFor(() => expect(dialog.text()).toContain('分支乙'))
+    expect(dialog.text()).toContain('末级人员')
+    expect(http.reads.filter(read => read.table === 'View_UserDJAndDepCSR')).toHaveLength(2)
+    expect(http.saves).toHaveLength(0)
+  })
+
   it('ignores late institution results after the application identity changes', async () => {
     let release = () => {}
     const pending = new Promise<void>(resolve => {release = resolve})

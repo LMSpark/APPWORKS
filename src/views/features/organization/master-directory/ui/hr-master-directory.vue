@@ -2,6 +2,7 @@
 @module app:views/features/organization/master-directory/ui/hr-master-directory
 职责：沿人力资源原个人入口呈现获准读取的主档列表。
 边界：仅消费原场景的正式列表和按原行键读取的详情。机构上级编号来自原行。
+AI用途：按主档行键打开详情，沿原查询核对可维护记录和关联入口。
 -->
 <template>
   <RendererSection :title="title" :bordered="false" :grid-columns="1" :grid-gap="12"
@@ -43,6 +44,7 @@ import EnterpriseDepartmentTree from '../../organization-structure/ui/enterprise
 import OrganizationRecordEditor from './organization-record-editor.vue'
 import type {OrganizationRecordEditField, OrganizationRecordEditorSpec} from './organization-record-editor.props'
 
+/** 主档目录和详情使用的正式字段名与显示标题。 */
 type DirectoryField = Readonly<{name: string; label: string}>
 const props = defineProps<{
   entryPath: string

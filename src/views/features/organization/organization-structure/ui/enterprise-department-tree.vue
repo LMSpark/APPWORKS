@@ -2,6 +2,7 @@
 @module app:views/features/organization/organization-structure/ui/enterprise-department-tree
 职责：从正式机构视图按已展开的父级读取层级，并交付原机构身份。
 边界：使用宿主的执行项目、登记场景和本次读取许可，展开只读。
+AI用途：按展开节点读取当前可见下级，选择后交付机构编号与档案键。
 -->
 <template>
   <RendererSection :bordered="false" :grid-columns="1" :grid-gap="12" :status="status"

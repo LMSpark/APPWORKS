@@ -2,6 +2,7 @@
 @module app:views/features/organization/organization-directory
 职责：装配组织名单与其机构选项，分别显示两条正式查询的结果及恢复入口。
 边界：只消费同次页面实例内的两个视图，名单和选项各自沿原 DataView 查询。
+AI用途：分别处理名单和机构候选的读取失败，保留仍然有效的视图。
 -->
 <template>
   <RendererSection :title="ready ? '' : title" :bordered="false" :grid-columns="1" :grid-gap="12"

@@ -2,6 +2,7 @@
 @module app:views/features/organization/job-management/ui/position-detail-dialog
 职责：展示一次正式岗位详情的原视图，复用职责、任职要求及状态呈现。
 边界：调用方持有自己的岗位范围与详情读取，组件只消费当前视图。
+AI用途：复用已装配的岗位详情视图，按原查询显示岗位状态与任职要求。
 -->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="岗位详情"

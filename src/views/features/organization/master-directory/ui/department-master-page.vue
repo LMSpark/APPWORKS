@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/organization/master-directory/ui/department-master-page
 职责：在原人力资源部门入口读取机构主档。
+边界：机构详情和关联登记各自沿原查询读取。
+AI用途：从部门主档进入原机构详情，区分档案键和业务编号。
 -->
 <template>
   <HrMasterDirectory entry-path="/depmangement" title="机构主档" model-name="Base_DepartInfo"

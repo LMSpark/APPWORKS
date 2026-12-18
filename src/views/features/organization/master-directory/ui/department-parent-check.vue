@@ -2,6 +2,7 @@
 @module app:views/features/organization/master-directory/ui/department-parent-check
 职责：用本次机构详情的登记编号查询同一场景中可见的机构。
 边界：Prowid 引用 DepID。结果仅描述本次查询的可见范围，不能认定企业唯一父边。
+AI用途：用上级编号查可见父机构，缺失或重号时保留未确认状态。
 -->
 <template>
   <RendererSection title="上级编号查询" :bordered="false" :grid-columns="1"

@@ -2,6 +2,7 @@
 @module app:views/features/organization/user-management/ui/unassigned-people-directory
 职责：通过原企业组织场景查询未分配任职的人员。
 边界：人员编号为显示字段。视图无正式物理主键。
+AI用途：用正式未分配视图读取名单，不按人员编号构造编辑或删除目标。
 -->
 <template>
   <RendererSection :bordered="false" :grid-columns="1" :grid-gap="12"

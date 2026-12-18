@@ -52,7 +52,7 @@
 
 2026-12-15 第 485 批（02-03-01、02-03-02，本地交接）。[交叉办理](../../tests/runtime/application/enterprise-regist-manager/enterprise-management-scope.test.ts#L90)在同一夹具上经[内部目录](../../src/services/tenant/enterprise-landing.ts#L141)清除甲的默认应用，保留密码长度和乙的待保存配置，再经[管理弹窗](../../src/views/features/application/enterprise-regist-manager/ui/enterprise-config-dialog.vue#L145)设置乙的默认应用。两次仅改各自原键的 ent_config。重新装配甲目录、重开乙配置后分别读到空和 APP-SECOND。仅覆盖数据消费，正式入口四种组合、绑定和委派仍待实服。
 
-2026-12-14 第 355 批（02-03-01，本地验证）。[任职回读](../../src/views/features/organization/master-directory/ui/organization-record-editor.vue#L114)核对原任职关系和提交字段后，以该记录为当前行展示只读详情。核验未通过时隐藏表单，只允许补读或关闭。[部门和人员入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L655)四种同键替换恢复后均可见原职责，累计一次写入。
+2026-12-14 第 355 批（02-03-01，本地验证）。[任职回读](../../src/views/features/organization/master-directory/ui/organization-record-editor.vue#L116)核对原任职关系和提交字段后，以该记录为当前行展示只读详情。核验未通过时隐藏表单，只允许补读或关闭。[部门和人员入口](../../tests/runtime/organization/master-directory/hr-master-directory-entry.test.ts#L655)四种同键替换恢复后均可见原职责，累计一次写入。
 
 2026-12-14 第 354 批（02-03-01、02-03-02，入口交接部分验证）。[宿主](../../src/main.ts#L344-L356)以登录会话启用平台菜单，[工作台动作](../../src/App.vue#L372-L376)定位本地登记首页。[路由](../../packages/spark-app/src/router/dynamic.ts#L492-L505)会丢弃已失效的加载结果，作用域改变时释放旧实例。[加载期间停用](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L192)和[旧租户迟到](../../tests/runtime/auth-nav/navigation/dynamic-router-platform-pages.test.ts#L313)验证路由隔离，未证明个人许可。
 

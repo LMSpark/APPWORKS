@@ -1,3 +1,9 @@
+/**
+ * @module app:views/features/organization/master-directory/ui/hr-record-maintenance
+ * 职责：声明部门排序、人员档案及任职维护的字段规则和回读条件。
+ * 边界：不加载目录或派发保存，任职的人员、机构与岗位须保持原引用。
+ * AI用途：根据原模型选择编辑规范，部门排序按整数文本校验并保留精度。
+ */
 /** 人力资源原档案入口的模型、字段及保存回读文案。 */
 import type {OrganizationRecordEditorSpec} from './organization-record-editor.props'
 

@@ -1,12 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/collaboration/tasks/bid-finding-registration-reader
  * 职责：第43项只以同项目已完成原检查办理固定登记输入。
+ * 边界：登记准备须读取已完成检查，未知结果只按原请求回查。
+ * AI用途：区分问题登记和无问题覆盖，核对原检查目标及登记结果。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {prepareReviewFindingRegistration} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-registration'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
+/** 登记检查问题或无问题覆盖所需的原请求和检查事实。 */
 type Registration=Parameters<typeof prepareReviewFindingRegistration>
+/** 交给问题读取方的原项目、检查引用和受检目标及有效性检查。 */
 type RecordInput=Pick<Registration[1],'projectId'|'target'|'checkRef'|'assertCurrent'>
 const keys=['projectId','checkRef']
 const fields=['state','targetKind','targetId','targetVersionRef','effectiveHash','ruleRef','authorityRef','reviewerId','checkedAt']

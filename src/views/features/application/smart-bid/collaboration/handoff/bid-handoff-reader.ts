@@ -2,6 +2,7 @@
  * @module app:views/features/application/smart-bid/collaboration/handoff/bid-handoff-reader
  * 职责：第59项读原移交清单，并沿原任务来源核当前版签收。
  * 边界：原任务签收由正式任务来源提供；移交视图只持有清单及可追溯的事项身份。
+ * AI用途：沿标段、轮次和阶段打开原清单，按事项版本验证签收。
  */
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 import {isRecord} from '@spark-appworks/spark-utils'
@@ -9,8 +10,11 @@ import {snapshotReferenceIdentity as identity} from '@/views/features/applicatio
 import {assessBidHandoff} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import type {ContentRevisionReadHost} from '../../authoring/model/content-revision-reader'
 
+/** 项目、标段、轮次和阶段共同限定移交核对范围。 */
 type Scope=Parameters<typeof assessBidHandoff>[0]
+/** 原清单事项及正式任务签收记录，使用前复核来源有效性。 */
 type Source=Parameters<typeof assessBidHandoff>[1]
+/** 单项移交的原负责人、接收人、版本及待跟进问题。 */
 type Item=Source['items'][number]
 const keys=['projectId','lotId','roundId','stageId','handoffId'] as const
 const error='BID_HANDOFF_REGISTERED_READ'

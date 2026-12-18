@@ -1,16 +1,21 @@
 /**
  * @module app:views/features/application/smart-bid/collaboration/handoff/bid-handoff-script-host
  * 职责：页08按当前项目与轮次回查原移交清单及原任务签收。
+ * 边界：只核当前发布范围内的移交和基线，原任务负责签收事实。
+ * AI用途：对比本版和前版时分别读取签收，当前版失效后停止追查前版。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {capturePageSelection} from '../../authority/original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {compareBidHandoffVersions} from '@/views/features/application/smart-bid/domain/content/review/submission/bid-handoff-evidence'
 import {compareBidFrozenBaselines,readBidFrozenBaseline,readBidProjectScope} from './bid-project-scope-reader'
 import {readRegisteredBidHandoff} from './bid-handoff-reader'
 
+/** 原清单回查需要的运行宿主、移交选择和签收来源。 */
 type Read=Parameters<typeof readRegisteredBidHandoff>
+/** 分别按当前版或前版读取原任务签收，遵循本次调用的取消信号。 */
 type ReadReceipts=(scope:Parameters<Read[2]>[0],items:Parameters<Read[2]>[1],signal:AbortSignal,role:'current'|'previous')=>ReturnType<Read[2]>
 
 /** 页面仅提交待查询的移交编号，轮次和签收读取来自当前调用。 */
@@ -33,11 +38,11 @@ export function createBidHandoffScriptHost<Runtime extends Pick<PageRuntime,'res
   const error='BID_HANDOFF_PAGE_REQUEST'
   if(!isRecord(input))throw Error(error)
   const currentCall=capturePageRuntimeCall(runtime,signal)
-  const originalFields=Object.entries(input)
+  const sameSelection=capturePageSelection(input)
   const assertCurrent=()=>{
    assertOwner()
-   if(!currentCall()||Object.keys(input).length!==originalFields.length||
-    originalFields.some(([key,value])=>input[key]!==value))throw Error('BID_HANDOFF_PAGE_STALE')
+   if(!currentCall()||!sameSelection())
+    throw Error('BID_HANDOFF_PAGE_STALE')
   }
   if(name==='bid.project.readFrozenBaseline'&&Object.keys(input).length===1&&identity(input['baselineId']))
    return readBidFrozenBaseline({...host,runtime,assertCurrent},input['baselineId'])

@@ -1,12 +1,16 @@
 /**
  * @module app:views/features/application/smart-bid/collaboration/tasks/bid-finding-recheck-reader
  * 职责：第44项先按项目与预期版本读取原问题，再核其整改和复核证据。
+ * 边界：按原问题版本定位复验，准备证据与回查已登记结果分别执行。
+ * AI用途：用问题版本、整改对象和复核证据准备复验，再凭请求键及摘要核对结论。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {prepareReviewFindingRecheck} from '@/views/features/application/smart-bid/domain/content/review/finding/review-finding-recheck'
 import {originalRegistrationView,readOriginalRegistrationView} from '../../authority/original-registration-view'
 
+/** 按预期问题版本准备复验所需的请求与证据参数。 */
 type Recheck=Parameters<typeof prepareReviewFindingRecheck>
+/** 原问题之外的整改依据与复核决定，须匹配同一问题和目标。 */
 type EvidenceSource=Omit<Recheck[1],'finding'>
 const keys=['projectId','findingId','versionRef']
 const fields=['targetKind','targetId','targetVersionRef','effectiveHash','remediatorId']

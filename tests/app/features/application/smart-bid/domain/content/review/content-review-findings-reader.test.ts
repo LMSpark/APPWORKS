@@ -99,9 +99,9 @@ it('registers one issue identity across matching observations and requires posit
  const checkRow={id:'CHECK',projectId:'P',checkRef:'CHECK',state:'COMPLETED',targetKind:target.kind,targetId:target.targetId,
   targetVersionRef:target.versionRef,effectiveHash:target.effectiveHash,ruleRef:source.ruleRef,authorityRef:source.authorityRef,
   reviewerId:source.reviewerId,checkedAt:source.checkedAt}
- const saved=false
- const resultRow={id:'RESULT',projectId:'P',checkRef:'CHECK',requestKey:'Q',requestDigest:covered.requestDigest,
-  findingId:null}
+ let saved=false
+ const resultRow={id:'RESULT',projectId:'P',checkRef:'CHECK',requestKey:'Q',requestDigest:prepared.requestDigest,
+  findingId:finding.findingId}
  const ds=DataSet.fromJson({scenarioId:'S',tables:{CheckFinding:{
   modelBinding:{modelName:'CheckFinding',modelId:'CHECK-M'},columns:Object.keys({...checkRow,...resultRow}).map(name=>({name,isPrimaryKey:name==='id'})),
   views:{default:{},...bidFindingsScenarioViews('id')},
@@ -131,12 +131,33 @@ it('registers one issue identity across matching observations and requires posit
  const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent},{
   readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},readRegistration,submitAction,
  })
- const submitted=await page.invoke('bid.tasks.registerFinding',{checkRef:'CHECK',requestKey:'Q'},new AbortController().signal)
+ const originalInput={checkRef:'CHECK',requestKey:'Q'}
+ submitAction.mockImplementationOnce(async()=>{
+  originalInput.requestKey='NEXT'
+  return {receiptRef:'REGISTERED'}
+ })
+ const submitted=await page.invoke('bid.tasks.registerFinding',originalInput,new AbortController().signal)
+ expect(submitted.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
  expect(submitted).toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'REGISTERED'}})
  expect(submitAction).toHaveBeenCalledWith(expect.objectContaining({operationId:'43',requestKey:'Q'}))
  readRegistration.mockClear()
- const query:{findingCheckRef:string;findingRegistrationKey:string;findingRegistrationDigest?:string}={findingCheckRef:'CHECK',findingRegistrationKey:'Q'}
- expect(query.findingRegistrationKey).toBe('Q')
+ const registrationInput={checkRef:'CHECK',requestKey:'Q2'}
+ const pending=page.invoke('bid.tasks.registerFinding',registrationInput,new AbortController().signal)
+ registrationInput.checkRef='OTHER'
+ await expect.soft(pending).rejects.toThrow('BID_FINDINGS_PAGE_STALE')
+ expect.soft(readRegistration).not.toHaveBeenCalled()
+ expect.soft(submitAction).toHaveBeenCalledOnce()
+ const query={checkRef:'CHECK',requestKey:'Q',requestDigest:prepared.requestDigest}
+ const recover=()=>page.invoke('bid.tasks.readFindingRegistration',query,new AbortController().signal)
+ await expect(recover()).resolves.toMatchObject({state:'UNKNOWN'})
+ saved=true
+ const registered=await recover()
+ expect(registered).toMatchObject({state:'REGISTERED',registrationRef:'RESULT',findingId:'F'})
+ query.requestDigest=covered.requestDigest
+ expect(registered.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
+ await expect(recover()).rejects.toThrow('REVIEW_FINDING_REGISTRATION_RESULT_SCOPE')
+ expect(readRegistration).not.toHaveBeenCalled()
+ expect(submitAction).toHaveBeenCalledOnce()
  }finally{ds.destroy()}
 })
 
@@ -192,9 +213,9 @@ it('prepares recheck only for the expected finding version and matching target e
   generation:1,isLoaded:true,destroyed:false}
  const readRecheck=vi.fn(async()=>({decision,evidence}))
  const submitAction=vi.fn(async()=>({receiptRef:'RECHECKED'}))
- const page=createBidFindingsScriptHost(runtime,{projectId:'P',scenarioId:'S',assertCurrent},{
-  readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},readRecheck,submitAction,
- })
+ const owner={projectId:'P',scenarioId:'S',assertCurrent}
+ const sources={readCoverage:async()=>{throw Error('UNEXPECTED_COVERAGE')},readRecheck,submitAction}
+ const page=createBidFindingsScriptHost(runtime,owner,sources)
  const submitted=await page.invoke('bid.tasks.registerRecheck',{findingId:'F',expectedFindingVersion:'F1',requestKey:'Q'},
   new AbortController().signal)
  expect(submitted).toMatchObject({state:'SUBMITTED',receipt:{receiptRef:'RECHECKED'}})
@@ -202,7 +223,14 @@ it('prepares recheck only for the expected finding version and matching target e
  readRecheck.mockClear()
  const query={findingId:'F',expectedFindingVersion:'F1',requestKey:'Q',requestDigest:prepared.requestDigest}
  const lookup=()=>page.invoke('bid.tasks.readRecheckResult',query,new AbortController().signal)
- await expect(lookup()).resolves.toMatchObject({state:'UNKNOWN'})
+ const missing=await lookup()
+ expect(missing).toMatchObject({state:'UNKNOWN'})
+ query.expectedFindingVersion='F2'
+ expect.soft(missing.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
+ query.expectedFindingVersion='F1'
+ owner.projectId='OTHER'
+ expect.soft(page.assertCurrent).toThrow('BID_FINDINGS_PAGE_STALE')
+ owner.projectId='P'
  registered=true
  await expect(lookup()).resolves.toMatchObject({state:'REGISTERED',outcome:'CORRECTED',evidenceRef:'RESOURCE-V2'})
  resultRow.requestDigest='c'.repeat(64)
@@ -229,6 +257,16 @@ it('prepares recheck only for the expected finding version and matching target e
    new AbortController().signal)).rejects.toThrow('REVIEW_FINDING_RECHECK_STALE')
  }
  expect(submitAction).toHaveBeenCalledOnce()
+ const replacement=vi.fn(async()=>({receiptRef:'OTHER'}))
+ readRecheck.mockImplementationOnce(async()=>{
+  sources.submitAction=replacement
+  return {decision,evidence}
+ })
+ const retry={findingId:'F',expectedFindingVersion:'F1',requestKey:'ORIGINAL'}
+ await expect.soft(page.invoke('bid.tasks.registerRecheck',retry,new AbortController().signal)).rejects.toThrow('BID_FINDINGS_PAGE_STALE')
+ expect.soft(replacement).not.toHaveBeenCalled()
+ sources.submitAction=submitAction
+ expect.soft(submitAction).toHaveBeenCalledOnce()
  const second=prepareReviewFindingRecheck(request,source)
  evidence.evidenceRef='OTHER'
  await expect.soft(second).rejects.toThrow('REVIEW_FINDING_RECHECK_STALE')

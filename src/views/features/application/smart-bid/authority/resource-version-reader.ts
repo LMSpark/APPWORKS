@@ -9,7 +9,7 @@ import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey,type DataRow,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {captureAuthorityPageInput,assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
+import {capturePageSelection,assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
 const fields=['id','typeVersion','validFrom','validTo','sourceTerms','rights']
 const model='ResourceVersion',viewName='originalVersion'
@@ -113,7 +113,7 @@ export function createBidResourceVersionHost<Runtime extends Pick<PageRuntime,'r
  }
  return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input)||!identity(resourceId)||!identity(host.scenarioId))throw Error(error)
-  const current=capturePageRuntimeCall(runtime,signal),sameInput=captureAuthorityPageInput(input)
+  const current=capturePageRuntimeCall(runtime,signal),sameInput=capturePageSelection(input)
   const assertCurrent=()=>{
    assertOwner()
    if(!current()||!sameInput())throw Error('BID_RESOURCE_VERSION_STALE')

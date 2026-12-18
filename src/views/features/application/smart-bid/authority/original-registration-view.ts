@@ -18,8 +18,8 @@ type RegistrationViewTarget=Readonly<{
 }>
 const error='ORIGINAL_REGISTRATION_VIEW_REQUIRED'
 
-/** 页04至07仅传原定位标量。增删或更换参数后，原次证据不能交给新选择。 */
-export function captureAuthorityPageInput(input:Readonly<Record<string,unknown>>){
+/** 委托、资源与协作页以标量参数定位原选择。增删或更换参数后，原次证据不能交给新选择。 */
+export function capturePageSelection(input:Readonly<Record<string,unknown>>){
  const entries=Object.entries(input)
  return ()=>entries.length===Object.keys(input).length&&
   entries.every(([key,value])=>Object.hasOwn(input,key)&&input[key]===value)

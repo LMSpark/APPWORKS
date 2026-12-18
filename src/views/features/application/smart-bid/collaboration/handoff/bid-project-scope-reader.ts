@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/application/smart-bid/collaboration/handoff/bid-project-scope-reader
  * 职责：动作20回读原编制项目现行的阶段引用、正文头及激活基线。
+ * 边界：正文头所用基线与当前激活基线各自回读，缺失时保留未核状态。
+ * AI用途：按原项目核验阶段、正文头与冻结引用，比较两版事实、要求及招标记录。
  */
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {canonicalSnapshotValue} from '@/views/features/application/smart-bid/domain/content/revision-snapshot-hash'
@@ -20,6 +22,7 @@ const targets={
  ContentRevision:{viewName:'originalProjectHead',fields:['status','snapshotHash','stageRef','baselineId']},
  Baseline:{viewName:'originalProjectBaseline',fields:['stageRef']},
 } as const
+/** 在指定项目的运行场景内读取项目指针和基线原记录。 */
 type Host=Parameters<typeof readOriginalRegistrationView>[0]&Readonly<{projectId:string}>
 
 /** 据正式模型主键装配项目与两个独立原指针目标的视图。 */

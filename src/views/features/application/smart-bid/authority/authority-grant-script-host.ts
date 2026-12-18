@@ -7,7 +7,7 @@
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
-import {captureAuthorityPageInput} from './original-registration-view'
+import {capturePageSelection} from './original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredAuthorityGrantRegistration} from './authority-grant-registration-reader'
 
@@ -25,7 +25,7 @@ export function createAuthorityGrantScriptHost<Runtime extends Pick<PageRuntime,
   const {grantId,requestKey,requestDigest}=input
   if(!identity(grantId)||!identity(requestKey)||!identity(requestDigest)||Object.hasOwn(input,'enterpriseId'))
    throw Error('AUTHORITY_GRANT_PAGE_REQUEST')
-  const current=capturePageRuntimeCall(runtime,signal),sameInput=captureAuthorityPageInput(input)
+  const current=capturePageRuntimeCall(runtime,signal),sameInput=capturePageSelection(input)
   const assertCurrent=()=>{
    assertOwner()
    if(!current()||!sameInput())

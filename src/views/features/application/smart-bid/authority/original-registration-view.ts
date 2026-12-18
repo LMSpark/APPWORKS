@@ -8,6 +8,7 @@ import {buildDataViewKey,RequestState,type DataView,type DataViewFilterTree,type
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 
+/** 在指定运行实例与场景解析原登记视图，并提供原调用的有效性检查。 */
 type RegistrationViewHost=Readonly<{
  scenarioId:string;runtime:{resolveView:(key:string)=>DataView|undefined};assertCurrent:()=>void
 }>
@@ -16,6 +17,13 @@ type RegistrationViewTarget=Readonly<{
  model:string;viewName?:string;scopeError?:string
 }>
 const error='ORIGINAL_REGISTRATION_VIEW_REQUIRED'
+
+/** 页04至07仅传原定位标量。增删或更换参数后，原次证据不能交给新选择。 */
+export function captureAuthorityPageInput(input:Readonly<Record<string,unknown>>){
+ const entries=Object.entries(input)
+ return ()=>entries.length===Object.keys(input).length&&
+  entries.every(([key,value])=>Object.hasOwn(input,key)&&input[key]===value)
+}
 
 /** 配置手动精确查询，字段权限仍取正式查询回执。 */
 export function originalRegistrationView(primaryKey:string,keys:readonly string[],fields:readonly string[]):ViewMetadata{

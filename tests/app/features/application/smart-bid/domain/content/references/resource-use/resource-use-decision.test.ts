@@ -128,6 +128,9 @@ it('requires an original decision from the source enterprise for exact recipient
   if(result.status!=='REGISTERED')throw Error('TEST_REGISTERED_DECISION_REQUIRED')
   const applied=checkRegisteredResourceUse(validUse,{versions:[result],assertCurrent:result.assertCurrent})
   expect(applied).toMatchObject({allowed:false,fields:[{state:'DENIED'},{state:'DENIED'}]})
+  query.resourceVersionId='OTHER'
+  expect.soft(applied.assertCurrent).toThrow('RESOURCE_USE_PAGE_STALE')
+  query.resourceVersionId=resourceVersionId
   host.enterpriseId=sourceEnterpriseId
   expect.soft(applied.assertCurrent).toThrow('RESOURCE_USE_PAGE_STALE')
   await expect.soft(Promise.resolve().then(read)).rejects.toThrow('RESOURCE_USE_PAGE_STALE')

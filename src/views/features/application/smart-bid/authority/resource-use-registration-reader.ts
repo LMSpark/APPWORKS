@@ -2,12 +2,14 @@
  * @module app:views/features/application/smart-bid/authority/resource-use-registration-reader
  * 职责：页06按原资料版本、申请和决定链回查使用决定。
  * 边界：当前企业必须属于原申请，字段可读性由正式查询证据决定。
+ * AI用途：按原申请双方、资料版本和决定链核对用途登记，保留查空时的未知状态。
  */
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readOriginalResourceUseRegistration} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-use-decision'
 import {originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
+/** 以原申请双方、项目、资料版本、决定链及请求键和摘要共同定位使用决定。 */
 type Request=Parameters<typeof readOriginalResourceUseRegistration>[0]
 type Outcome=Awaited<ReturnType<typeof readOriginalResourceUseRegistration>>
 type Decision=Extract<Outcome,{status:'REGISTERED'}>['record']

@@ -1,10 +1,13 @@
 /**
  * @module app:views/features/application/smart-bid/authority/resource-use-script-host
  * 职责：页06在当前项目及企业上下文回查原资料使用决定。
+ * 边界：页面不能指定当前企业或项目，回查结果不能直接授予资料使用权。
+ * AI用途：验证原使用决定在当前企业和项目中的适用范围，换版本后重新查询。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {captureAuthorityPageInput} from './original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {readRegisteredResourceUseRegistration} from './resource-use-registration-reader'
 
@@ -24,10 +27,10 @@ export function createResourceUseScriptHost<Runtime extends Pick<PageRuntime,'re
   if(!identity(sourceEnterpriseId)||!identity(recipientEnterpriseId)||!identity(applicationRef)||!identity(resourceVersionId)||
    !identity(decisionChainId)||!identity(requestKey)||!identity(requestDigest)||Object.hasOwn(input,'projectId')||Object.hasOwn(input,'enterpriseId'))
    throw Error('RESOURCE_USE_PAGE_REQUEST')
-  const current=capturePageRuntimeCall(runtime,signal)
+  const current=capturePageRuntimeCall(runtime,signal),sameInput=captureAuthorityPageInput(input)
   const assertCurrent=()=>{
    assertOwner()
-   if(!current())throw Error('RESOURCE_USE_PAGE_STALE')
+   if(!current()||!sameInput())throw Error('RESOURCE_USE_PAGE_STALE')
   }
   assertCurrent()
   return readRegisteredResourceUseRegistration({...scope,runtime,assertCurrent},{

@@ -69,3 +69,14 @@ it('invalidates a capacity check when the request changes in flight or occupancy
  expect.soft(()=>clear.assertCurrent()).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
  expect((await check()).state).toBe('PENDING')
 })
+
+it.each(['enterpriseId','projectId'] as const)('requires a new allocation host after changing %s',async field=>{
+ const owner={enterpriseId:'ORG',projectId:'P',assertCurrent:()=>{}}
+ const readSnapshot=vi.fn(async()=>{throw Error('UNEXPECTED_READ')})
+ const host=createResourceAllocationScriptHost({generation:1,isLoaded:true,destroyed:false},owner,{readSnapshot})
+ owner[field]='OTHER'
+ expect.soft(host.assertCurrent).toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ await expect.soft(host.invoke('bid.resources.checkAllocation',{resourceVersionId:'V',requestRef:'R'},new AbortController().signal))
+  .rejects.toThrow('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ expect.soft(readSnapshot).not.toHaveBeenCalled()
+})

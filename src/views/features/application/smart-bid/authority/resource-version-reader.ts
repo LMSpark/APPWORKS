@@ -1,13 +1,15 @@
 /**
  * @module app:views/features/application/smart-bid/authority/resource-version-reader
  * 职责：页05读取固定编号的企业资料原版及出处。
+ * 边界：历史目录与原版内容独立查询，按原行和版本核对出处及可读范围。
+ * AI用途：由历史原行定位资料版本，核实版本身份，区分附件不可读和附件为空。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {buildDataViewKey,type DataRow,type DataView,type ViewMetadata} from '@spark-appworks/spark-data'
 import {isRecord} from '@spark-appworks/spark-utils'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
-import {assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
+import {captureAuthorityPageInput,assertRegistrationViewRefreshable,matchesOriginalRegistrationScope,originalRegistrationView,readOriginalRegistrationView} from './original-registration-view'
 
 const fields=['id','typeVersion','validFrom','validTo','sourceTerms','rights']
 const model='ResourceVersion',viewName='originalVersion'
@@ -105,12 +107,16 @@ async function readVersion(host:Parameters<typeof readOriginalRegistrationView>[
 export function createBidResourceVersionHost<Runtime extends Pick<PageRuntime,'resolveView'|'generation'|'isLoaded'|'destroyed'>>(
  runtime:Runtime,host:Omit<Parameters<typeof readOriginalRegistrationView>[0],'runtime'>&Readonly<{resourceId:string}>){
  const {resourceId,scenarioId}=host
- return {runtime,assertCurrent:host.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
+ const assertOwner=()=>{
+  host.assertCurrent()
+  if(host.resourceId!==resourceId||host.scenarioId!==scenarioId)throw Error('BID_RESOURCE_VERSION_STALE')
+ }
+ return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   if(!isRecord(input)||!identity(resourceId)||!identity(host.scenarioId))throw Error(error)
-  const current=capturePageRuntimeCall(runtime,signal)
+  const current=capturePageRuntimeCall(runtime,signal),sameInput=captureAuthorityPageInput(input)
   const assertCurrent=()=>{
-   host.assertCurrent()
-   if(host.resourceId!==resourceId||host.scenarioId!==scenarioId||!current())throw Error('BID_RESOURCE_VERSION_STALE')
+   assertOwner()
+   if(!current()||!sameInput())throw Error('BID_RESOURCE_VERSION_STALE')
   }
   assertCurrent()
   if(name==='bid.resources.readHistory'&&Object.keys(input).length===0)return readHistory({...host,runtime,assertCurrent},resourceId)

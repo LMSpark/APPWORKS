@@ -1,23 +1,31 @@
 /**
  * @module app:views/features/application/smart-bid/authority/resource-allocation-script-host
  * 职责：页07在正式占用快照上核指定项目的时段和份额。
+ * 边界：占用和释放均只做核验，资料不全时保留待核状态。
+ * AI用途：按原申请、时段和份额核对占用冲突，释放时另查每项义务的终结凭据。
  */
 import type {PageRuntime} from '@spark-appworks/spark-project-model'
 import {capturePageRuntimeCall} from '@spark-appworks/spark-project-model'
 import {isRecord} from '@spark-appworks/spark-utils'
+import {captureAuthorityPageInput} from './original-registration-view'
 import {snapshotReferenceIdentity as identity} from '@/views/features/application/smart-bid/domain/content/references/snapshot-reference-values'
 import {checkResourceAllocationConflict} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-conflict'
 
 import {checkResourceAllocationRelease} from '@/views/features/application/smart-bid/domain/content/references/resource-use/resource-allocation-release'
 
+/** 核算本次申请与既有占用在重叠时段内的份额及独占约束。 */
 type Allocation=Parameters<typeof checkResourceAllocationConflict>[0]
+/** 在企业和项目内按资源版本与申请引用定位占用检查。 */
 type Selection=Readonly<{enterpriseId:string;projectId:string;resourceVersionId:string;requestRef:string}>
+/** 记录本次占用清单的完整性和容量依据，调整时另核原占用及修订。 */
 type Snapshot=Selection&Omit<Allocation,'replacement'>&Readonly<{
  complete:boolean
  /** 由本次调整申请给出的原占用和修订，须与当前占用快照分别对账。 */
  previous?:Selection&NonNullable<Allocation['replacement']>&Readonly<{assertCurrent:()=>void}>
 }>
+/** 以原占用、释放时点、义务和终结证据判断能否释放。 */
 type Release=Parameters<typeof checkResourceAllocationRelease>[0]
+/** 按指定占用读取释放依据和完整性，响应本次页面的取消信号。 */
 type ReleaseReader=(allocation:Release['allocation'],signal:AbortSignal)=>Promise<Release&Readonly<{complete:boolean}>>
 
 /** 查询所需的当前企业从宿主绑定取得，申请引用只用于定位原记录。 */
@@ -28,22 +36,24 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
   readSnapshot:(selection:Selection,signal:AbortSignal)=>Promise<Snapshot>;readRelease?:ReleaseReader
  }>,
 ){
- return {runtime,assertCurrent:scope.assertCurrent,async invoke(name:string,input:unknown,signal:AbortSignal){
+ const {enterpriseId,projectId}=scope
+ const assertOwner=()=>{
+  scope.assertCurrent()
+  if(enterpriseId!==scope.enterpriseId||projectId!==scope.projectId)throw Error('BID_RESOURCE_ALLOCATION_PAGE_STALE')
+ }
+ return {runtime,assertCurrent:assertOwner,async invoke(name:string,input:unknown,signal:AbortSignal){
   const error='BID_RESOURCE_ALLOCATION_PAGE_SCOPE'
   if(!isRecord(input)||!identity(scope.enterpriseId)||!identity(scope.projectId))throw Error(error)
-  const current=capturePageRuntimeCall(runtime,signal)
-  const {enterpriseId,projectId}=scope
-  const keys=Object.keys(input),values=keys.map(key=>input[key])
+  const current=capturePageRuntimeCall(runtime,signal),sameInput=captureAuthorityPageInput(input)
   const assertCurrent=()=>{
-   scope.assertCurrent()
-   if(!current()||enterpriseId!==scope.enterpriseId||projectId!==scope.projectId||
-    keys.length!==Object.keys(input).length||keys.some((key,index)=>input[key]!==values[index]))
+   assertOwner()
+   if(!current()||!sameInput())
     throw Error('BID_RESOURCE_ALLOCATION_PAGE_STALE')
   }
   assertCurrent()
   if(name==='bid.resources.checkRelease'&&readRelease){
    if(Object.keys(input).length!==1||!identity(input['allocationRef']))throw Error(error)
-   const allocation=Object.freeze({enterpriseId:scope.enterpriseId,projectId:scope.projectId,allocationRef:input['allocationRef']})
+   const allocation=Object.freeze({enterpriseId,projectId,allocationRef:input['allocationRef']})
    const original=await readRelease(allocation,signal)
    const evidence=[...original.evidence]
    const checkBasis=captureAllocationBasis(()=>[
@@ -65,7 +75,7 @@ export function createResourceAllocationScriptHost<Runtime extends Pick<PageRunt
   }
   if(name!=='bid.resources.checkAllocation'||Object.keys(input).length!==2||
    !identity(input['resourceVersionId'])||!identity(input['requestRef']))throw Error(error)
-  const selection={enterpriseId:scope.enterpriseId,projectId:scope.projectId,
+  const selection={enterpriseId,projectId,
    resourceVersionId:input['resourceVersionId'],requestRef:input['requestRef']}
   const snapshot=await readSnapshot(Object.freeze(selection),signal)
   const previous=snapshot.previous

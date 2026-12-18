@@ -75,7 +75,10 @@ it('shows only the requested original metadata and suppresses unauthorized prove
    .rejects.toThrow('BID_RESOURCE_VERSION_SCOPE')
   originalId=row.id
   hidden=['files']
-  const concealed=await page.invoke('bid.resources.readVersion',{version:'V1'},signal)
+  const selection={version:'V1'}
+  const concealed=await page.invoke('bid.resources.readVersion',selection,signal)
+  selection.version='V2'
+  expect.soft(concealed.assertCurrent).toThrow('BID_RESOURCE_VERSION_STALE')
   expect(concealed).toMatchObject({state:'READ',versionId:'VER-ID'})
   expect(concealed).not.toHaveProperty('files')
   hidden=['sourceTerms']

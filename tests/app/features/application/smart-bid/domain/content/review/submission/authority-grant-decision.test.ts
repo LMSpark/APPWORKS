@@ -201,6 +201,24 @@ it('binds a revocation to its authority, affected scope and original version',as
    .rejects.toThrow('AUTHORITY_GRANT_REGISTRATION_READ')
   const page=createAuthorityGrantScriptHost({...host.runtime,generation:1,isLoaded:true,destroyed:false},host)
   expect(page.runtime.resolveView).toBe(host.runtime.resolveView)
+  const query={grantId:original.grantId,requestKey:original.requestKey,requestDigest:original.requestDigest}
+  const invokeGrant=()=>page.invoke('authority.grant.readRegistration',query,new AbortController().signal)
+  const pendingGrant=invokeGrant()
+  query.grantId='OTHER'
+  await expect.soft(pendingGrant).rejects.toThrow('AUTHORITY_GRANT_PAGE_STALE')
+  query.grantId=original.grantId
+  const verified=await invokeGrant()
+  expect(verified.status).toBe('REGISTERED')
+  query.requestKey='OTHER'
+  expect.soft(verified.assertCurrent).toThrow('AUTHORITY_GRANT_PAGE_STALE')
+  query.requestKey=original.requestKey
+  host.scenarioId='OTHER'
+  expect.soft(page.assertCurrent).toThrow('AUTHORITY_GRANT_PAGE_STALE')
+  host.scenarioId='S'
+  host.enterpriseId='OTHER'
+  expect.soft(verified.assertCurrent).toThrow('AUTHORITY_GRANT_PAGE_STALE')
+  await expect.soft(Promise.resolve().then(invokeGrant)).rejects.toThrow('AUTHORITY_GRANT_PAGE_STALE')
+  expect.soft(view.queryContext['enterpriseId']).toBe('ORG')
  }finally{ds.destroy()}
 })
 it('checks source calendar dates before applying offsets to grant registration, revocation and signing',async()=>{

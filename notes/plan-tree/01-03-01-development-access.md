@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1055 批（05 合并复验发现，专项未通过）。重新生成后，指南 JSON Schema 检查通过，模块、模型与构造器说明仍有 1,316 项阻断。按[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)核对源码和消费者。组件包先核按钮路由条件及保存回执，数据包核执行计划，AI 包核清单加载和工作线程构造条件。随后核平台适配、服务与页面。各批比较重新生成的实际分片、成员及调用方，按本节点既定命令复测。生成文件不手改、不提交。
+
 2026-12-16 第 756 批（01-03-01-04）。[表单回填审查](../../src/views/features/application/application-function-management/ui/use-application-function-ai.ts#L529)按生成时的视图、字段键、顺序标识、标签、原值和原建议核对完整候选集，允许单改拟采用值。[同键改标签、额外行和对照值变化](../../tests/app/features/application/application-function-management/application-function-page-entry.ai-and-prototype.test.ts#L1409)均停止回填。仅改拟采用值的同键替换与人工更新在此视图中无法区分。回填只进入编辑态，正式保存、版本回读与独立采用另验。
 
 2026-12-16 第 755 批（01-03-01-03）。[节点选择数据空间](../../src/views/features/application/application-function-management/ui/blueprint-data-space/NodeDataSpaceBinding.vue#L131)只接受当前目录中唯一命中的原行及未转换的正式文本键。[目录换绑、同键替换、重复键、边界空白与数字键](../../tests/app/dev/blueprint/blueprint-scene-picker.test.ts#L186)均保留原绑定，不发选择事件。[单独保存](../../src/views/features/application/application-function-management/ui/use-application-function-data-space.ts#L134)前核对当前节点和 conid 编辑值。[旧事件指定甲、当前草稿选乙](../../tests/app/features/application/application-function-management/application-function-page-entry.entry-and-data-space.test.ts#L356)时不保存并保留乙，正常选择仍按正式回读开放内容设计。此处只验证设计绑定，运行数据来源和当前人的访问许可另验。

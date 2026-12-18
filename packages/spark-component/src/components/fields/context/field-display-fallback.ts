@@ -6,12 +6,11 @@
  */
 import { DataFieldMember, type DataFieldMemberRef, type DataRow, type DataView } from '@spark-appworks/spark-data'
 
-/** 依次读取可见的非空候选。成员解析失败返回 null，不能用备用值掩盖绑定错误。 */
+/** 依次读取可见的非空候选。首字段及同名候选只读指定成员，解析失败返回 null，不能用备用值掩盖绑定错误。 */
 export function resolveReadableDisplayFallback(input: {
   view: Pick<DataView, 'fieldAccess'> | null | undefined
   row: DataRow
   fields: readonly string[]
-  /** 首字段绑定的成员路径和格式，同名候选也只能读取该成员。 */
   member?: Omit<DataFieldMemberRef, 'field'> | undefined
 }): string | null {
   const { view, row, fields } = input

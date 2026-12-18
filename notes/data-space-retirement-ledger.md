@@ -43,6 +43,14 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零五十五批（05 标准组件合并复验，1 批）。** [阶段验收](plan-tree/05-component.md#验收标准) main 从 5f60914f2ddce1f1c6dddd0ad9b06c5c7189f7d1 到 5d956ce5c4dd2248eacef6023b41f636948c3fb7。13 批改前提交与 Git 逐一相符，13 个叶节点各有一份本轮验收记录。42 文件含实现及构建工具 16、测试与夹具 16、计划和记录 10，无删除或改名。收紧发布登记、字段可见性、无效输入及过期操作为有意变化。
+
+首轮 verify 在 verify:ai-codegen 发现字段展示回退函数参数内 JSDoc。改前类型通过，说明移到函数，去注释后执行逻辑一致。重验 2891 文件通过，verify:cross-layer 回退 14/14、表格 8/8。首轮根测试 19086 通过、1 失败，生成模型与页面设计测试读分片重叠，scenario-view-file.ts.json 读取报 ENOENT。生成结束后该文件所在测试 69/69，定版固定生成目录执行 pnpm run test:run --maxWorkers=6 --silent=true，896 文件 19087 项通过。test:packages:run --maxWorkers=1 --silent=true 七包 179 文件 3215 项通过，分开计数。
+
+generate:class-model-surface、verify、build、verify:dist 和指南 JSON Schema 检查定版均退出 0。入口脚本引用 /dts-class-model/manifest.json，清单 SHA-256 decd84d5f3c5526134e04995665cb96b83bcb940c1107409317a83e1b1f84408。按相对 URL 核对 1885 分片来源、版本和生成源字节，生成目录零跟踪。保留混合导入和页面序列化提示。未写实服，未验真实浏览器、正式版本采用或双企业隔离，未改台账分母。
+
+**专项待修。** node scripts/verify-class-model-semantic-gaps.mjs 退出 1。10101 条中模块 517、模型 700、构造器 99，共 1316 项阻断，涉及 567 个文件。spark-component 4、spark-data 1、spark-ai 2、平台适配 376、服务 6、页面 927。阶段改动的实现文件中 16 条均为属性或方法说明。接续[公共开发能力](plan-tree/01-03-01-development-access.md#验收标准)按包核实原声明与消费者，维持零阻断标准。
+
 **2026-12-18 第一千零五十四批（05-02-04 动作与反馈，1 批）。** [原行点击与命令反馈](plan-tree/05-02-interaction.md#验收标准) main 改前 7629386b39fa3d00fb5e4792630f95da2cf3c859。改前换行、换回或同键替换后旧点击 3 例误派发，已发命令换行及换回 2 例误提示。改后行宿主与按钮核对原对象及绑定，保留原命令执行和独立游标操作。
 
 改前后根类型、组件包类型、定向 ESLint 及文件大小检查通过。组件包 34 文件 368 例，布局、页面动作及表单消费者 14 文件 427 例，跨层分别 48 和 30 例通过，退出码均为 0。 仅本地实例及命令夹具，未操作实服或调整台账分母。接续[标准组件阶段合并复验](plan-tree/05-component.md#验收标准)。

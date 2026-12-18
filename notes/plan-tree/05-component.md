@@ -27,6 +27,10 @@
 
 ## 验收标准
 
+2026-12-18 第 1055 批（05 本地合并复验，正式验收待证）。第 1042～1054 批逐项覆盖 13 个叶节点。[组件能力与实例隔离](05-01-catalog.md#验收标准)核对发布登记、实例释放、成员绑定、选项、表单及异步回写。[展示、输入、选择与反馈](05-02-interaction.md#验收标准)核对本行可见内容、纠错后提交、选择定位和原行反馈。定版根测试 19,087 例通过。首轮失败及恢复见[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)。
+
+[公共开发能力](01-03-01-development-access.md#验收标准)的专项语义检查仍有组件包 4 项阻断。正式发布版本与受影响页面确认、两个不同应用实际采用同一能力、同一工单应用双企业隔离，分别待正式证据。
+
 2026-12-16 第 722 批（05 阶段本地合并，正式验收待证）。第 710～722 批合验[组件能力与实例隔离](05-01-catalog.md#验收标准)、[展示、输入、选择与反馈](05-02-interaction.md#验收标准)。根 17235 项、工作区包 3085 项、工程与发布产物门禁通过，详见[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)。尚缺正式发布版本和受影响页面确认、两个应用各自采用同一公共能力及同一工单应用双企业隔离的实服证据，三项分别核验。
 
 2026-12-15 第 438 批（05 本地合并回归通过，正式验收待证）。第 421～437 批按策划 §7.2 合验。首轮 6 文件 73 项失败，工作流 28、应用管理 25、数据库选择 11、设置 1、设计页两组预览 2 和 6，均为意外回归。[按钮](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L230-L247)允许首次点击接入迟到的页面实例，[动作执行](../../packages/spark-component/src/components/containers/layout/action/RendererButton/RendererButton.vue#L131-L148)只向原调用反馈。[预览关闭按钮](../../src/views/features/data-platform/data-set-management/design/views/preview/DataSpaceQueryPreview.vue#L78)随设计与预览实例切换重新挂载。[回归](../../tests/ui/renderer/layout/button-row-callback.test.ts#L114-L166)覆盖延迟提供、实例替换、旧监听和迟到反馈。定版根 16288 项、包 2953 项及构建通过。正式版本及发布消费者清单、责任方确认、两个应用独立采用、同一工单应用双企业隔离仍需正式证据。

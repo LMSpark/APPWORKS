@@ -6,6 +6,7 @@
  */
 import { computed, shallowRef, getCurrentScope, nextTick, onScopeDispose, ref, watch } from 'vue'
 import type { ComputedRef, Ref, ShallowRef } from 'vue'
+import {createPageFileResourceTarget} from '@/platform-adapters/page-delivery/page-tool-file-dataview'
 import {digestPageAiDecision} from './page-ai-publication-comparison'
 import { BLUEPRINT_REVIEW } from './dev-state-ai-tool-display'
 import { readAiDeliveryFailure } from '@/services/ai/ai-delivery-port'
@@ -205,11 +206,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
     if (page?.pageId !== pageId || options.activePageId.value !== pageId) throw new Error('PAGE_TOOL_FILE_VIEW_SCOPE: AI 编辑页面已切换')
     const files = new Map<ProjectBlueprintDomain.PageToolFileName, Readonly<{
       view: DataView
-      row: DataView['currentRow']
       matches: () => boolean
       assertRead: () => void
     }>>()
-    const checks: Array<() => void> = []
+    const appId = workspace.project.projectId
     for (const fileName of options.pageFileNames) {
       assertCurrent()
       const view = await options.loadPageToolFileDataView({ pageId, fileName })
@@ -218,18 +218,18 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         throw new Error('PAGE_TOOL_FILE_VIEW_STALE: AI 编辑期间页面或项目已切换')
       const matches = page.captureFileReviewSource(fileName, view)
       const assertRead = view.captureReadResult()
-      files.set(fileName, {view, row:view.currentRow, matches, assertRead})
+      const target = createPageFileResourceTarget({appId, pageId, fileName})
       const original = view.currentRow
       const check = () => {
         assertRead()
-        if (!matches() || view.currentRow !== original || !canReadPageInput(view, pageId, fileName))
+        if (!matches() || view.currentRow !== original || !canReadPageInput(view, target))
           throw new Error(`PAGE_TOOL_FILE_VIEW_ROW: ${fileName} 的 DataView 身份或文本无效`)
       }
       check()
-      checks.push(check)
+      files.set(fileName, {view, matches, assertRead:check})
     }
     // 读取后续文件时，先前的文件行及其许可可能已经变化。
-    for (const check of checks) check()
+    for (const file of files.values()) file.assertRead()
     page.markLoaded()
     return files
   }
@@ -323,10 +323,6 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         const file = files.get(name)
         if (!file?.matches()) return false
         file.assertRead()
-        const {view} = file
-        if (view.hasUnconfirmedSave || !view.currentRow || view.currentRow !== file.row) {
-          throw new Error(`PAGE_AI_REVIEW_STALE: ${name} 原文件已失效或提交待核`)
-        }
         if (page.getFileText(name) !== proposed) return false
         page.setFileText(name, before)
         return true
@@ -363,7 +359,10 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
         description,
         pageId,
         editor: workspace,
-        assertCurrent: assertAiTarget,
+        assertCurrent: () => {
+          assertAiTarget()
+          for (const file of files.values()) file.assertRead()
+        },
         readScenarioConfig,
         savePageFile: async call => {
           const {pageId:targetPageId, name, text} = call
@@ -406,15 +405,13 @@ export function createDevStateAiWorkflows(options: DevStateAiWorkflowOptions) {
             options.addStatus(`${name} 原文件查询或绑定已更换，请重新生成候选`, 'warning')
             continue
           }
-          const {view} = file
-          const row = file.row
-          if (!row || result.savedDirtyFileNames.includes(name)) continue
+
+          if (result.savedDirtyFileNames.includes(name)) continue
           const available = () => {
             try {
               assertWorkspace()
               file.assertRead()
-              return file.matches() && view.currentRow === row &&
-                canReadPageInput(view, pageId, name)
+              return true
             } catch { return false }
           }
           const item: PageFileReview = { ...candidate, description, sourceText, planningText, nodeId, requestId: result.requestId, available,
@@ -837,9 +834,10 @@ function describeInput(value: unknown): string {
 }
 
 /** 生成和审查共用原文件的身份与正文读取条件，不从仍在内存中的字段值推断许可。 */
-function canReadPageInput(view: DataView, pageId: string, name: ProjectBlueprintDomain.PageToolFileName): boolean {
+function canReadPageInput(view: DataView, target: ReturnType<typeof createPageFileResourceTarget>): boolean {
   if (view.destroyed || view.loadingError || view.hasUnconfirmedSave) return false
   const row = view.currentRow
-  return !!row && ['pageId', 'fileName', 'text'].every(field => view.fieldAccess(row, field).read === 'visible')
-    && row['pageId'] === pageId && row['fileName'] === name
+  return !!row && ['fileKey', 'pageId', 'fileName', 'versionId', 'text'].every(field => view.fieldAccess(row, field).read === 'visible')
+    && row['fileKey'] === target.key && row['versionId'] === ''
+    && row['pageId'] === target.fields['pageId'] && row['fileName'] === target.fields['fileName'] && typeof row['text'] === 'string'
 }

@@ -116,7 +116,7 @@ it.each(['changed', 'added', 'unchanged'])('全部保存只提交启动时确认
   } finally { scope.stop() }
 })
 
-it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview'])('按原请求审查页面文件草稿 %s', async mode => {
+it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','hiddenKey','hiddenVersion','failedKey','revokeDuring','failedHuman','failedRetyped','failedSingle','failedAll','multiSwitch','switchCopy','switchHuman','treeCopy','treeHuman','copyAccept', 'copyReject', 'accept', 'reject', 'modified', 'stale', 'deniedDuringRun', 'deniedDuringReview', 'failed', 'aborted', 'humanAfterFailure', 'multi', 'changedPrompt', 'modifiedPrompt', 'modifiedNode', 'rebound', 'newVersion', 'newAttachment', 'duringPrompt', 'duringHuman', 'latePrompt', 'deliveryPrompt', 'retyped', 'retypedFailure','reloadDuring','reloadReview','detachReview','reattachReview','sameReview'])('按原请求审查页面文件草稿 %s', async mode => {
   const pageNode=node('demo-node','Demo','cfg:demo','APP-A','AI planning')
   pageNode.source={implGate:'open',upstreamContractsSatisfied:true}
   const root=blueprintRoot([pageNode,node('other-node','Other','cfg:other','APP-A','Other planning')],'APP-A')
@@ -139,6 +139,12 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
     pageDesignAiRun.run.mockImplementationOnce(async () => {
       const context = readPageDesignRunContext('review')
       if (!context) throw new Error('缺少运行上下文')
+      if (mode === 'revokeDuring') {
+        const view = await state.loadPageToolFileDataView({pageId:'demo',fileName:'script.js'})
+        const read = view.fieldAccess.bind(view)
+        vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
+          field === 'versionId' ? {...read(row,field),read:'masked'} : read(row,field))
+      }
       guardPageDesignEditor(state.editor, context.allowedOperations, context).project.writePageFile({fileName:'script.js',text:'proposal'})
       wroteCandidate = true
       if (mode === 'reloadDuring') {
@@ -197,8 +203,9 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       }
       return
     }
-    if (mode === 'reloadDuring') {
-      expect(wroteCandidate).toBe(true)
+    if (mode === 'reloadDuring' || mode === 'revokeDuring') {
+      expect(wroteCandidate).toBe(mode === 'reloadDuring')
+      if (mode === 'revokeDuring') expect(state.statusMessages.value.map(item => item.text).join(' ')).toContain('PAGE_TOOL_FILE_VIEW_ROW')
       expect(state.pageAiReview.value).toHaveLength(0)
       expect(state.hasUnresolvedPageAiFiles('demo')).toBe(false)
       expect(tool.getFileText('script.js')).toBe('original draft')
@@ -325,7 +332,9 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)
       tool.setFileText('script.js',review.proposed)
-      const read = view.fieldAccess.bind(view), hiddenField = mode === 'hiddenPage' ? 'pageId' : mode === 'hiddenName' ? 'fileName' : 'text'
+      const read = view.fieldAccess.bind(view)
+      const fields: Record<string,string> = {hiddenKey:'fileKey',hiddenVersion:'versionId',hiddenPage:'pageId',hiddenName:'fileName'}
+      const hiddenField = fields[mode] ?? 'text'
       const hide = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
         field === hiddenField ? {...read(row,field),read:mode === 'hiddenAll' ? 'masked' : 'invisible'} : read(row,field))
       state.notifyExternalDataViewChanged()
@@ -349,13 +358,16 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
       expect(pageFiles.files.get('demo/script.js')).toBe('original draft')
       return
     }
-    if (mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman' || mode === 'failedRetyped') {
+    if (mode === 'failedKey' || mode === 'failedSingle' || mode === 'failedAll' || mode === 'failedHuman' || mode === 'failedRetyped') {
       const target = {pageId:'demo',fileName:'script.js' as const}
       const view = await state.loadPageToolFileDataView(target)
       tool.setFileText('script.js',review.proposed)
       const read = view.fieldAccess.bind(view)
-      const deny = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) =>
-        field === 'text' ? {...read(row,field),write:'denied'} : read(row,field))
+      const deny = vi.spyOn(view,'fieldAccess').mockImplementation((row,field) => {
+        const access = read(row,field)
+        if (mode === 'failedKey') return field === 'fileKey' ? {...access,read:'masked'} : access
+        return field === 'text' ? {...access,write:'denied'} : access
+      })
       state.project.replaceBlueprintTree(root,{selectedNodeId:'demo-node'})
       await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
       deny.mockRestore()
@@ -370,7 +382,7 @@ it.each(['hiddenSingle','hiddenAll','hiddenRun','hiddenPage','hiddenName','faile
         expect(pageFiles.upload).toHaveBeenCalledOnce()
         return
       }
-      if (mode === 'failedSingle') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
+      if (mode === 'failedSingle' || mode === 'failedKey') await expect(state.savePageToolFile(target)).rejects.toThrow('PAGE_AI_REVIEW_PENDING')
       else if (mode === 'failedAll') await state.saveAll()
       expect(pageFiles.upload).not.toHaveBeenCalled()
       if (mode !== 'failedHuman') expect(tool.getFileText('script.js')).toBe('original draft')
@@ -573,7 +585,7 @@ it('保留待识别节点但只向隐藏工单任务交付同一工具',async()=
   } finally {scope.stop()}
 })
 
-it.each(['pageId', 'fileName', 'duringStyle'])('AI 生成前原文件 %s 被脱敏时不启动模型', async hidden => {
+it.each(['pageId', 'fileName', 'fileKey', 'versionId', 'wrongVersion', 'wrongKey', 'duringStyle'])('AI 生成前原文件 %s 不可读或身份错误时不启动模型', async hidden => {
   const entry = node('demo-node', 'Demo', 'cfg:demo', 'APP-A', '工单页面')
   entry.source = {implGate: 'open', upstreamContractsSatisfied: true}
   const root = blueprintRoot([entry], 'APP-A')
@@ -597,13 +609,22 @@ it.each(['pageId', 'fileName', 'duringStyle'])('AI 生成前原文件 %s 被脱�
       })
     }
     const view = await state.loadPageToolFileDataView({pageId: 'demo', fileName: 'script.js'})
+    const original = {...view.currentRow!}
+    if (hidden === 'wrongVersion') view.currentRow!['versionId'] = 'published'
+    if (hidden === 'wrongKey') view.currentRow!['fileKey'] = 'foreign'
     const read = view.fieldAccess.bind(view)
     vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) =>
       field === hidden || (revoked && field === 'pageId') ? {...read(row, field), read: 'masked'} : read(row, field))
-    await state.runPageDesignAi({requestId: 'masked-input', description: '生成工单页面'})
+    try {
+      await state.runPageDesignAi({requestId: 'masked-input', description: '生成工单页面'})
+    } finally {
+      if (hidden === 'wrongKey' || hidden === 'wrongVersion') Object.assign(view.currentRow!,original)
+    }
     expect(pageDesignAiRun.run).not.toHaveBeenCalled()
     expect(state.pageAiReview.value).toHaveLength(0)
     expect(pageFiles.upload).not.toHaveBeenCalled()
-    expect(state.statusMessages.value.some(item => item.text.includes('PAGE_TOOL_FILE_VIEW_ROW'))).toBe(true)
+    const error = hidden === 'wrongKey' ? 'PAGE_TOOL_FILE_FIELD_HIDDEN'
+      : hidden === 'wrongVersion' ? 'PAGE_TOOL_FILE_VIEW_IDENTITY' : 'PAGE_TOOL_FILE_VIEW_ROW'
+    expect(state.statusMessages.value.map(item => item.text).join(' ')).toContain(error)
   } finally {scope.stop()}
 })

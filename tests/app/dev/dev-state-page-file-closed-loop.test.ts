@@ -312,6 +312,10 @@ describe('DevState 页面文件闭环', () => {
       const batchId=dataSet.saveJournal.batchId
       expect(batchId).toBeTruthy()
       expect(dataSet.saveJournal.views[0]?.state).toBe('unknown')
+      const page=state.project.getActivePage()!
+      const stillBound=page.captureFileReviewSource('script.js',view)
+      page.unbindCleanFileDataViews()
+      expect(stillBound()).toBe(true)
       const ordinary=vi.spyOn(dataSet,'saveChanges')
       const verify=vi.spyOn(dataSet,'resolveUnconfirmedSaves')
       await useDevFileEditor(state,ref('script.js')).save()
@@ -1358,6 +1362,7 @@ describe('DevState 页面文件闭环', () => {
       expect(view.hasEditingChanges(id)).toBe(true)
       view.queryContext={...view.queryContext,pageId:'other-page'}
 
+      page.unbindCleanFileDataViews()
       expect(()=>page.isDirty()).toThrow(/IDENTITY|身份|target/i)
       expect(view.hasEditingChanges(id)).toBe(true)
     }finally{scope.stop()}

@@ -92,22 +92,24 @@ export class PageTool{
     for(const [name,binding]of this.#bindings){
       if(binding.view.destroyed)throw new Error('PAGE_TOOL_FILE_VIEW_DESTROYED: 已销毁视图不能证明文件编辑状态清洁')
       if(!binding.view.hasUnconfirmedSave&&!binding.view.hasEditingChanges()&&!binding.view.dirtyTracking.hasPendingChanges()){
-        const row=this.locate(binding,name)
-        const baseline=binding.view.dirtyTracking.getOriginal(row.id)??row.row
-        try{binding.assertCurrent()}catch{
+        // 已确认无待办时，即便原查询失效也要解除绑定。无法证明来源时清除旧正文。
+        let text:string|undefined
+        try{
+          binding.assertCurrent()
+          binding.view.captureReadResult()
+          const {row,id}=this.locate(binding,name)
+          if(['fileKey','pageId','fileName','versionId','text'].every(field=>binding.view.fieldAccess(row,field).read==='visible')){
+            const baseline=binding.view.dirtyTracking.getOriginal(id)??row
+            if(typeof baseline['text']==='string')text=baseline['text']
+          }
+        }catch{ /* 宿主、原查询或工作行已失效，禁止保留投影。 */ }
+        if(text===undefined){
           this.#projections.delete(name)
           this.#unreadableProjections.add(name)
-          this.#bindings.delete(name)
-          continue
+        }else{
+          this.#projections.set(name,text)
+          this.#unreadableProjections.delete(name)
         }
-        if(binding.view.fieldAccess(row.row,'text').read!=='visible'||typeof baseline['text']!=='string'){
-          this.#projections.delete(name)
-          this.#unreadableProjections.add(name)
-          this.#bindings.delete(name)
-          continue
-        }
-        this.#projections.set(name,baseline['text'])
-        this.#unreadableProjections.delete(name)
         this.#bindings.delete(name)
       }
     }

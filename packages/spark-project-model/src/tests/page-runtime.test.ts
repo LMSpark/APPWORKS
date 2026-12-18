@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DataSet } from '@spark-appworks/spark-data'
+import { bindFileResourceAdapter, DataSet } from '@spark-appworks/spark-data'
 import { PageRuntime } from '../page/runtime-page'
 import { capturePageRuntimeCall } from '../page/runtime-call'
 import { PageTool } from '../page/page-tool'
@@ -864,3 +864,33 @@ it.each([['Orders@edit'],['B@Orders@edit'],['#A@Orders@edit'],['A@Orders@edit','
   'rejects invalid optional input scopes %s',(...keys)=>{
     expect(()=>new PageRuntime({pageId:'orders',scenarioIds:['A'],optionalViewKeys:keys,loadScenario:async id=>data(id)})).toThrow('optionalViewKeys')
   })
+
+it.each(['clean','stale','version','detached','dirty'])('releases only clean page file bindings with verified projections %s',async mode=>{
+  const page=tool()
+  const fields={pageId:'shared',fileName:'script.js',versionId:''}
+  const resourceId='project:tool-file'
+  const ds=DataSet.fromJson({scenarioId:'META',tables:{ProjectToolFile:{resourceType:'file',resourceId,
+    columns:[{name:'fileKey',type:'string',isPrimaryKey:true},{name:'pageId',type:'string'},{name:'fileName',type:'string'},
+      {name:'versionId',type:'string'},{name:'text',type:'string'}],
+    views:{default:{commitMode:'staged',queryContext:{appId:'APP',...fields}}}}}})
+  const view=ds.getView('ProjectToolFile')!
+  const write=vi.fn(async()=>{})
+  bindFileResourceAdapter(view,{resourceId,contentField:'text',target:()=>({key:'file',fields}),
+    transport:{read:async()=>({text:'baseline',revision:'1'}),write,remove:async()=>{},isUnknown:()=>false}})
+  try{
+    await view.refresh()
+    let active=true
+    page.bindFileDataView('script.js',view,{assertCurrent(){if(!active)throw Error('detached')}})
+    const bound=page.captureFileReviewSource('script.js',view)
+    if(mode==='version')view.currentRow!['versionId']='published'
+    if(mode==='detached')active=false
+    if(mode==='stale')view.queryContext={...view.queryContext,revision:2}
+    if(mode==='dirty')page.setFileText('script.js','draft')
+    page.unbindCleanFileDataViews()
+    expect(bound()).toBe(mode==='dirty')
+    if(mode==='dirty')expect(page.getFileText('script.js')).toBe('draft')
+    else if(mode==='clean')expect(page.getFileText('script.js')).toBe('baseline')
+    else expect(()=>page.getFileText('script.js')).toThrow('PAGE_TOOL_FILE_FIELD_HIDDEN')
+    expect(write).not.toHaveBeenCalled()
+  }finally{ds.destroy()}
+})

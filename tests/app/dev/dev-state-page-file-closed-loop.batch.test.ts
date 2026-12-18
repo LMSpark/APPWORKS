@@ -609,22 +609,27 @@ it.each(['pageId', 'fileName', 'fileKey', 'versionId', 'wrongVersion', 'wrongKey
       })
     }
     const view = await state.loadPageToolFileDataView({pageId: 'demo', fileName: 'script.js'})
-    const original = {...view.currentRow!}
+    const page = state.project.getActivePage()!
     if (hidden === 'wrongVersion') view.currentRow!['versionId'] = 'published'
     if (hidden === 'wrongKey') view.currentRow!['fileKey'] = 'foreign'
     const read = view.fieldAccess.bind(view)
     vi.spyOn(view, 'fieldAccess').mockImplementation((row, field) =>
       field === hidden || (revoked && field === 'pageId') ? {...read(row, field), read: 'masked'} : read(row, field))
-    try {
-      await state.runPageDesignAi({requestId: 'masked-input', description: '生成工单页面'})
-    } finally {
-      if (hidden === 'wrongKey' || hidden === 'wrongVersion') Object.assign(view.currentRow!,original)
-    }
+    await state.runPageDesignAi({requestId: 'masked-input', description: '生成工单页面'})
     expect(pageDesignAiRun.run).not.toHaveBeenCalled()
     expect(state.pageAiReview.value).toHaveLength(0)
     expect(pageFiles.upload).not.toHaveBeenCalled()
     const error = hidden === 'wrongKey' ? 'PAGE_TOOL_FILE_FIELD_HIDDEN'
       : hidden === 'wrongVersion' ? 'PAGE_TOOL_FILE_VIEW_IDENTITY' : 'PAGE_TOOL_FILE_VIEW_ROW'
     expect(state.statusMessages.value.map(item => item.text).join(' ')).toContain(error)
+    if (hidden !== 'wrongVersion') {
+      page.unbindCleanFileDataViews()
+      expect(() => page.getFileText('script.js')).toThrow('PAGE_TOOL_FILE_FIELD_HIDDEN')
+    }
+    scope.stop()
+    expect(view.destroyed).toBe(true)
+    expect(state.blueprintWorkspaceDataView.value).toBeUndefined()
+    expect(() => page.getFileText('script.js')).toThrow('PAGE_TOOL_FILE_FIELD_HIDDEN')
+    expect(pageFiles.upload).not.toHaveBeenCalled()
   } finally {scope.stop()}
 })

@@ -1015,4 +1015,24 @@ describe('DevState 页面文件闭环', () => {
       expect(owner.nodeData().navigation?.target??'').toBe(outcome==='rejected'?'':'cfg:handoff-tool')
     }finally{release();source.stop();target.stop()}
   })
+
+  it.each([true,false])('隐藏任务创建工具保留原导航开关，导航开关只读=%s',async readonlyFlags=>{
+    const task=node('CHILD-A','Child','','APP-A')
+    const root={...blueprintRoot([{...task,navigation:{...task.navigation!,publishInMenu:false,showChildren:false,beginGroup:true}}],'APP-A'),nodeId:'ROOT-A'}
+    const flags=['IsShowAtNav','IsShowChildItem','BeginGroup']
+    const fixture=createBlueprintRuntimeDataSet('APP-A',root,{readonlyFields:readonlyFlags?flags:[]})
+    mockBlueprintScenarioFixture(fixture.dataSet)
+    const scope=effectScope(),state=scope.run(()=>useDevState())!
+    try{
+      await state.openEditingProject({projectId:'APP-A'},{force:true})
+      await state.selectNode(state.treeData.value.find(item=>item.nodeId==='CHILD-A')!)
+      const created=await state.createPageForSelectedNode({pageId:'hidden-tool',title:'Hidden',icon:'Document'})
+      expect(created,state.statusMessages.value.map(item=>item.text).join(' ')).toBe(true)
+      expect(fixture.snapshotRows().find(row=>row['rowid']==='CHILD-A')).toMatchObject({
+        NavigationUrl:'cfg:hidden-tool',IsShowAtNav:0,IsShowChildItem:0,BeginGroup:1,
+      })
+      expect(fixture.save).toHaveBeenCalledTimes(1)
+      expect(pageFiles.upload).toHaveBeenCalledTimes(3)
+    }finally{scope.stop()}
+  })
 })

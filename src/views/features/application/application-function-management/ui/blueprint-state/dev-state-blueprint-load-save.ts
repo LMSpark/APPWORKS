@@ -238,8 +238,8 @@ export function createDevStateBlueprintLoadSave(options: DevStateBlueprintLoadSa
       if (owner.dirty || owner.hasPendingBlueprintCommand) throw new Error('蓝图 DataView 有待保存或待核验修改，请先完成保存或取消')
       const before = owner.nodeData()
       const title = params.title.trim() ? params.title.trim() : before.capability.name ?? ''
-      const navigation = { ...(before.navigation ?? { order: 0 }), title, target: `cfg:${pageId}`, icon: params.icon,
-        publishInMenu: true, showChildren: true, beginGroup: false }
+      const navigation = { ...(before.navigation ?? { order: 0 }), title, target: `cfg:${pageId}`, icon: params.icon
+      }
       const next: BlueprintNodeFormData = { ...before, kind: 'page', navigation }
       owner.preflightNodeData(next)
       if (owner.dataSet.scenarioId !== LOWCODE_APPLICATION_CATALOG_FORM_KEY) throw new Error('工具创建所需正式 Blueprint DataSet 身份无效')

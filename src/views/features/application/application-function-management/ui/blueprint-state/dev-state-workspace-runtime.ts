@@ -614,8 +614,8 @@ async function resumePendingPageBindingCreate():Promise<void>{
     }else{
       if(owner.dirty)throw new Error('蓝图 DataView 有待保存修改，请先完成保存或取消')
       const before=owner.nodeData()
-      const navigation={...(before.navigation??{order:0}),title:pending.title,target:`cfg:${pending.pageId}`,icon:pending.icon,
-        publishInMenu:true,showChildren:true,beginGroup:false}
+      const navigation={...(before.navigation??{order:0}),title:pending.title,target:`cfg:${pending.pageId}`,icon:pending.icon
+      }
       const next:BlueprintNodeFormData={...before,kind:'page',navigation}
       owner.preflightNodeData(next);owner.updateNodeData(next)
       ctx.blueprintDraftRevision.value++;ctx.externalDataViewRevision.value++

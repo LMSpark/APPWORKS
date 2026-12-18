@@ -43,6 +43,12 @@
 
 ### G2 本地工作令队列
 
+**2026-12-18 第一千零九十七批（01-03-01-02，合并复验 1 批）。** main 从 f7830856cc095f5903905e1959260c0848820df3 到 84e627d990a8626b4b69bd0ea1531f6f42937c99。41 批改前提交、父提交和[开发目录](plan-tree/01-03-01-development-access.md#验收标准)记录对应。706 文件含包 5、宿主 570、测试 63、记录 68。新增菜单资源解析和 3 份测试，无删除改名。说明补齐及原查询、作用域、版本和回执复核属有意收紧。
+
+首轮 pnpm run verify 在 verify:lowcode-contracts 退出 1。pnpm run generate:lowcode-contracts 更新 5 文件的 17 处消费者行号，逐行核对原语句相同。611 端点、241 处引用和 114 处静态未直接匹配不变。专项、完整 verify、build、verify:dist 均退出 0，保留混合导入及页面序列化审查提示。pnpm run test:run --maxWorkers=6 --silent=true 899 文件 19214 项，pnpm run test:packages:run --maxWorkers=1 --silent=true 七包 179 文件 3215 项，均退出 0，范围重叠不相加。
+
+清单 SHA-256 933342241dbbf34abd4f3cafd300ac66ea083cf20d3a774e6eb24f67dae11414。按相对 URL 核发布的 1886 份分片来源、协议和字节及 2564 项类索引。内置浏览器以两个独立 Worker 读取同一新清单和各自目录下的 FlowRunBusinessTab 分片。分别提供本版和上一构建的同路径 JSON，均取得 9 个属性和指南，旧版丢失本批说明仍被接受。此反例未通过，转本节点修正。仅本地验证，临时只读服务已退出，生成目录零跟踪。未写实服、未核正式环境采用和双企业隔离，未改分母。
+
 **2026-12-18 第一千零九十六批（01-03-01-02，1 批）。** main 改前 c55a17f6aa1c336d632f45823bfa8a7beb8742b1。[公共开发能力](plan-tree/01-03-01-development-access.md#验收标准)核[流程](plan-tree/03-07-02-workflow-approval.md#验收标准)模块 24 项及类型 7 项，25 个源码文件仅修改注释，按原行复核 9 个节点 80 处引用。生成清单含 1,886 份分片，逐一比对本批来源和说明。模块、模型和构造器门禁从 31 降至 0；另存属性 7021、方法 1756 项待完善。
 
 改前后根类型、定向 ESLint、verify:ai-codegen、verify:file-size、generate:class-model-surface、指南 JSON Schema、verify:class-model（62 项）、独立语义门禁、流程消费者（80 文件 1575 项）均退出 0。生成目录零跟踪，未写实服或改台账分母。接续合并复验。

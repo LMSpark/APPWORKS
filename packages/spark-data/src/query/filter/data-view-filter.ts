@@ -244,7 +244,7 @@ export class DataViewFilter {
         throw new TypeError(`SPARK DataView GetInputParam 参数缺失或不是有效 JSON: ${String(name)}`)
       }
       try {
-        const snapshot = snapshotValue(context[name], {path: name, ancestors: new Set(), issues: []})
+        const snapshot = snapshotQueryParameter(context[name], name)
         return {...tree, value: {Type: 'GetConstValue', Value: snapshot}}
       } catch {
         throw new TypeError(`SPARK DataView GetInputParam 参数缺失或不是有效 JSON: ${name}`)
@@ -320,4 +320,9 @@ export class DataViewFilter {
     if (!result.ok) throw new Error(result.issues.map(item => `${item.path}: ${item.message}`).join('\n'))
     return result.value
   }
+}
+
+/** 级联与 GetInputParam 共用同一 JSON 值边界，防止非有限数在请求序列化时变成 null。 */
+export function snapshotQueryParameter(value: unknown, path: string): DataViewFilterJsonValue {
+  return snapshotValue(value, {path, ancestors: new Set(), issues: []})
 }

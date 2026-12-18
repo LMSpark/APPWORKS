@@ -83,4 +83,27 @@ describe('DataView input filter binding', () => {
     expect(http.requests).toHaveLength(0)
     dataSet.destroy()
   })
+
+  it('preserves the original order input until the parent supplies valid JSON values', async () => {
+    const {dataSet, view, http} = fixture(
+      {field: 'id', operator: 'eq', value: {Type: 'GetInputParam', ParamName: 'formid'}}, {formid: 'initial'})
+    const table = dataSet.addTable('Search', [{name: 'id', type: 'string', isPrimaryKey: true}, {name: 'args', type: 'string'}])
+    table.resourceType = 'static-data'
+    const parent = table.getOrCreateView('default')
+    parent.commitMode = 'staged'
+    parent.replaceRows([{id: 'q', args: '{"formid":1e400}'}])
+    parent.setCurrentRowById('q')
+    view.queryConfig = {...view.queryConfig, autoQuery: false}
+    dataSet.addCascade({parentTable: 'Search', parentViewId: 'default', childTable: 'Orders', childViewId: 'default',
+      filterBindings: [], inputBindings: [{sourceField: 'args', target: 'queryContext', format: 'json'}]})
+    await view.refresh()
+    expect(view.queryContext).toEqual({formid: 'initial'})
+    expect(http.requests).toHaveLength(0)
+    parent.updateEditingValue('q', 'args', '{"formid":0}')
+    await view.refresh()
+    expect(view.loadingError?.message).toBeUndefined()
+    expect(view.queryContext).toEqual({formid: 0})
+    expect(wire(http)).toMatchObject({Filter: {ValueFun: {Value: 0}}, inputParams: [{Name: 'formid', Value: 0}]})
+    dataSet.destroy()
+  })
 })

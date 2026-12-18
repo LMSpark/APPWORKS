@@ -8,6 +8,7 @@ import {isRecord} from '@spark-appworks/spark-utils'
 import type {DataSet} from '../../dataset/dataset'
 import type {DataView} from '../../data-view/data-view'
 import type {DataViewCascadeFilterBinding, DataViewCascadeInputBinding, DataViewQueryCascade, DataViewQueryContext} from '../../types'
+import {snapshotQueryParameter} from '../../query/filter/data-view-filter'
 import {DataViewQuery} from '../../query/data-view-query'
 import {DataViewCascadeValueBinding} from './cascade-value-binding'
 
@@ -157,7 +158,11 @@ export class DataViewQueryCascadeInputs {
         if (typeof value !== 'string') throw new Error('QUERY_CASCADE_INPUT: JSON输入必须是文本')
         try {value = JSON.parse(value)} catch {throw new Error('QUERY_CASCADE_INPUT: 调用参数必须是合法JSON对象')}
       }
-      result.push({target: binding.target, value: structuredClone(value)})
+      const parameter = binding.target === 'queryContext' || this.contextKey(binding.target) !== undefined
+      const snapshot = parameter && value !== undefined
+        ? snapshotQueryParameter(value, `QUERY_CASCADE_INPUT: ${binding.target}`)
+        : structuredClone(value)
+      result.push({target: binding.target, value: snapshot})
     }
     return result
   }

@@ -324,4 +324,31 @@ describe('query cascade configuration inputs', () => {
     await Promise.resolve(); await Promise.resolve()
     expect(list).toHaveBeenCalledTimes(last)
   })
+
+  it('keeps the last valid context when nested JSON overflows and resumes with native values', async () => {
+    const {ds, source, child, list} = fixture()
+    ds.addCascade(cascade)
+    await child.refresh()
+    const before = structuredClone(child.queryContext), count = list.mock.calls.length
+    source.updateEditingValue('input', 'context', '{"rows":[{"limit":1e400}]}')
+    await vi.waitFor(() => expect(child.requestState).toBe(RequestState.Failed))
+    expect(child.loadingError?.message).toContain('QUERY_CASCADE_INPUT')
+    expect(child.queryContext).toEqual(before)
+    expect(list).toHaveBeenCalledTimes(count)
+    source.updateEditingValue('input', 'context', '{"limit":0,"active":false,"note":null}')
+    await vi.waitFor(() => expect(child.requestState).toBe(RequestState.Loaded))
+    expect(child.queryContext).toEqual({fixed: 1, limit: 0, active: false, note: null})
+    expect(list).toHaveBeenCalledTimes(count + 1)
+  })
+
+  it('rejects an overflowing native parameter before dispatch', async () => {
+    const {ds, range, child, list} = fixture()
+    ds.addCascade({...cascade, parentTable: 'Range', inputBindings: [{sourceField: 'limit', target: 'queryContext.limit'}]})
+    await child.refresh()
+    const count = list.mock.calls.length
+    range.updateEditingValue('range', 'limit', Infinity)
+    await vi.waitFor(() => expect(child.requestState).toBe(RequestState.Failed))
+    expect(child.queryContext).toEqual({fixed: 1, limit: 50})
+    expect(list).toHaveBeenCalledTimes(count)
+  })
 })

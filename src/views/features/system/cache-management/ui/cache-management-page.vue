@@ -68,7 +68,10 @@ async function beginDelete(row:DataRow):Promise<void>{
   const navigation=navigationRevision.value,original=ds,list=original?.getView('CacheEntries'),command=original?.getView('CacheDeleteRequest')
   if(!original||!list||!command||!list.rows.includes(row)||list.fieldAccess(row,'cacheKey').read!=='visible')throw Error('缺少原正式缓存行')
   if(list.deleteActionState(row)!=='enabled')throw Error('当前缓存无法确认删除权限')
+  const assertClicked=list.captureReadRow(row,['cacheKey'])
   list.setCurrentRow(row)
+  if(list.currentRow!==row||navigation!==navigationRevision.value||original!==ds||!active)throw Error('缓存选择已变化，请重新选择')
+  assertClicked()
   const added=await command.addRow({key:row['cacheKey']})
   if(!active||original!==ds)return
   const id=command.getPkKey(added)

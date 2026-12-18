@@ -32,6 +32,10 @@ export class CacheDeleteCommandResource{
   }
   const assertDelete=(row:DataRow)=>{
    if(list.deleteActionState(row)!=='enabled')throw Error('CACHE_DELETE_PERMISSION: 当前缓存无法确认删除权限')
+   // 命令只传缓存键。同页可读键冲突时，行标识无法约束服务端删除范围。
+   if(list.rows.some(other=>other!==row&&list.fieldAccess(other,'cacheKey').read==='visible'&&other['cacheKey']===row['cacheKey'])){
+    throw Error('CACHE_DELETE_AMBIGUOUS: 当前页存在相同缓存键，无法确认单条删除目标')
+   }
   }
   const receipt=(row:Readonly<DataRow>)=>({[command.primaryKey]:row[command.primaryKey],key:row['key'],outcome:'confirmed'})
   guard()

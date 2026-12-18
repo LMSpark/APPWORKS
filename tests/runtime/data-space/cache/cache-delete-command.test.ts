@@ -122,3 +122,25 @@ it.each(['selection','permission','query','interceptor'] as const)('stops a late
  f.command.discardPendingChanges()
  expect(f.command.rows).toEqual([])
 })
+
+it('rejects the same readable cache key on two distinct rows before staging',async()=>{
+ const f=await fixture()
+ f.http.keys=['A','A']
+ await f.list.refresh()
+ f.list.setCurrentRow(f.list.rows[0]!)
+ expect(f.list.rows).toHaveLength(2)
+ await expect(f.command.addRow({key:'A'})).rejects.toThrow('CACHE_DELETE_AMBIGUOUS')
+ expect(f.command.rows).toEqual([])
+ expect(f.http.deletes).toBe(0)
+})
+
+it('rechecks visible key collisions at transport without marking an unsent delete unknown',async()=>{
+ const f=await fixture()
+ await f.command.addRow({key:'A'})
+ const remove=f.http.interceptors.request.use({beforeDispatch(){f.list.rows[1]!['cacheKey']='A'}})
+ try{await expect(f.save()).rejects.toThrow('CACHE_DELETE_AMBIGUOUS')}finally{remove()}
+ expect(f.http.deletes).toBe(0)
+ expect(f.command.hasUnconfirmedSave).toBe(false)
+ f.command.discardPendingChanges()
+ expect(f.command.rows).toEqual([])
+})

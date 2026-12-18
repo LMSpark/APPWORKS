@@ -29,7 +29,7 @@ async function dataFixture(keyless=false,commandReadFailure=false){
   CacheDeleteRequest:{resourceType:'command',resourceId:'system:cache-delete',columns:[{name:'commandId',type:'string',isPrimaryKey:true},{name:'key',type:'string'},{name:'outcome',type:'string'}],views:{default:{autoLoad:false,commitMode:'staged',queryConfig:{pagination:'none'}}}},
  }})
  const list=ds.getView('CacheEntries')!,commands=ds.getView('CacheDeleteRequest')!,submit=vi.fn(async()=>({commandId:'ONE',key:'A',outcome:'confirmed'}))
- list.bindQueryExecutor({executeQuery:async()=>({rows:[{...(keyless?{}:{sourceId:'ROW-A'}),cacheKey:'A',cacheValue:'value'}],total:1,resultPrimaryKey:keyless?'':'sourceId',assertIdentity:()=>undefined,rowKey:row=>row['sourceId'],
+ list.bindQueryExecutor({executeQuery:async()=>({rows:[{...(keyless?{}:{sourceId:'ROW-A'}),cacheKey:'A',cacheValue:'value'},{...(keyless?{}:{sourceId:'ROW-B'}),cacheKey:'B',cacheValue:'value2'}],total:2,resultPrimaryKey:keyless?'':'sourceId',assertIdentity:()=>undefined,rowKey:row=>row['sourceId'],
   fieldAccess:()=>({read:'visible' as const,write:'denied' as const,component:'readonly' as const,required:false,writeMode:'readonly' as const}),readFieldAccess:()=> 'visible' as const,
   addActionState:()=> 'hidden',editActionState:()=> 'hidden',deleteActionState:()=> keyless?'hidden':'enabled',createChildActionState:()=> 'hidden',viewActionState:()=> 'enabled'})})
  await list.refresh()
@@ -249,4 +249,24 @@ it('searches only the visible cache page and releases the term on native page an
  expect(list.page).toBe(1)
  expect(list.nextPageAvailable).toBe(false)
  expect(http.deletes).toBe(0)
+})
+
+it.each([false,true])('keeps the clicked filtered cache row across selection callbacks (redirect %s)',async redirect=>{
+ const f=await fixture(true)
+ const first=f.list.rows[0]!,clicked=f.list.rows[1]!
+ f.list.setCurrentRow(first)
+ if(redirect)f.list.events.on('currentRowChanged',row=>{if(row===clicked)f.list.setCurrentRow(first)})
+ await f.wrapper.get('input[aria-label="搜索当前页缓存键"]').setValue('B')
+ await flushPromises()
+ const buttons=f.wrapper.findAll('button').filter(item=>item.text()==='删除')
+ expect(buttons).toHaveLength(1)
+ await buttons[0]!.trigger('click');await flushPromises()
+ if(redirect){
+  expect(f.commands.rows).toHaveLength(0)
+  expect(f.wrapper.text()).toContain('缓存选择已变化')
+ }else{
+  expect(f.list.currentRow).toBe(clicked)
+  expect(f.commands.rows).toMatchObject([{key:'B'}])
+ }
+ expect(f.submit).not.toHaveBeenCalled()
 })

@@ -10,8 +10,8 @@ export class CacheDeleteHttp extends HttpClientBase{
   const body=request.data;if(!isRecord(body)||!Array.isArray(body['Table'])||!isRecord(body['Table'][0]))throw Error('bad request')
   const table=body['Table'][0]
   let rows:Record<string,unknown>[]
-  if(table['Name']==='CacheInfo')rows=this.keys.map(cacheKey=>({
-   ...(this.keyless?{}:{sourceId:`ROW-${cacheKey}`}),cacheKey,lingma_sys_params:{r:[],e:[],d:this.allowDelete},
+  if(table['Name']==='CacheInfo')rows=this.keys.map((cacheKey,index)=>({
+   ...(this.keyless?{}:{sourceId:`ROW-${index}`}),cacheKey,lingma_sys_params:{r:[],e:[],d:this.allowDelete},
   }))
   else if(table['Name']==='DeleteCache'){
    const inputs=table['inputParams'];if(!Array.isArray(inputs))throw Error('missing inputs')

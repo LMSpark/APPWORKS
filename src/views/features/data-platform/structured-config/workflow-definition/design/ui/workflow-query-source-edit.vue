@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-source-edit
 职责：承接参考“选择模型”入口，标准来源组件绑定同一原owner，保留分阶段恢复。
 边界：不生成正式草稿、查询或保存器；隔离名称只是本实例的组件输入。
+AI用途：变更查询来源时区分隔离、核验与恢复，沿原操作继续。
 -->
 <template>
  <section>

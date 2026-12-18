@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-configuration
-职责：原查询模型的字段、来源入参与Filter绑定；草稿及保存归原DataView和宿主。
+职责：维护查询模型字段、来源入参和过滤条件。
+边界：草稿及保存归原视图和宿主。
+AI用途：按来源字段绑定入参及过滤表达式，遵守当前只读状态。
 -->
 <template>
  <RendererTabPane name="model" :label="operation ? '数据处理' : '模型参数'" :index="0" :data-view-key="modelKey">

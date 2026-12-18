@@ -1,4 +1,9 @@
-<!-- @module app:views/features/data-platform/structured-config/data-code/ui/sequence-selector-dialog -->
+<!--
+@module app:views/features/data-platform/structured-config/data-code/ui/sequence-selector-dialog
+职责：维护并选择顺序号串，处理新增、删除、保存和放弃修改。
+边界：保存结果未知时先核验原操作，未解决的编辑阻止选择。
+AI用途：先处理顺序号串自身变更，再将已选记录交给原编码段。
+-->
 <template>
   <RendererDialog :model-value="true" :data-view-key="sequenceKey" title="顺序号串编辑" :width="760" :close-disabled="busy || unconfirmed || dirty" @update:model-value="close">
     <template #header-actions>

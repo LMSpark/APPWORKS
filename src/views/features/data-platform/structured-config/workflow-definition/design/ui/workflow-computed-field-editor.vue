@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-computed-field-editor
 职责：标准表单直接绑定原字段视图的本次新增/编辑行。
 边界：确认只应用原编辑覆盖，保存与取消批次归查询宿主，不复制字段草稿。
+AI用途：用原字段视图编辑计算字段，确认后回到查询宿主统一提交。
 -->
 <template>
  <section>

@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/workflow-definition/ui/workflow-definition-page
+职责：管理工作流定义目录、触发表、定时配置及设计入口。
+边界：定义及设计分别收口，触发表操作核对原定义目标。
+AI用途：编辑触发方式时沿原定义校验触发表及定时输入。
 -->
 <template>
   <section class="structured-catalog-page">

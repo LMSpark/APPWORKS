@@ -1,3 +1,9 @@
+<!--
+@module app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-rule-editor
+职责：在同一宿主编辑维度规则、条件和结果，按原批次处理保存及回读。
+边界：禁止通过普通编辑迁移账套，核验时保留原记录和字段。
+AI用途：按规则键绑定子视图，分组核对保存结果与未确认操作。
+-->
 <template>
   <RendererDialog :model-value="true" :data-view-key="ruleKey" :title="created ? '新增维度规则' : '编辑维度规则'"
     :width="1060" :append-to-body="true" :close-disabled="!canClose" @update:model-value="open => {if (!open) cancel()}">
@@ -46,6 +52,7 @@ import FeatureRecordFields from '@/views/features/shared/record/feature-record-f
 import {missingFeatureField, type FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'
 import {RESULT_SPECS, conditionSpecs, enabled, ruleSpecs, text, validateResult} from './dimension-field-spec'
 
+/** 规则编辑器中规则、条件及结果记录的原生行键。 */
 type Id = string | number
 type ExpectedRow = Readonly<{id: Id; action: 'added' | 'changed' | 'deleted'; values: Readonly<Record<string, unknown>>
   identity: Readonly<Record<string, unknown>>}>

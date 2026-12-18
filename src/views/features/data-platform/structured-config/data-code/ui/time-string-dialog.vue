@@ -1,4 +1,9 @@
-<!-- @module app:views/features/data-platform/structured-config/data-code/ui/time-string-dialog -->
+<!--
+@module app:views/features/data-platform/structured-config/data-code/ui/time-string-dialog
+职责：用 JSON 字段编辑日期编码段的规则。
+边界：日期配置写回原段编辑状态，取消恢复原字段。
+AI用途：将日期规则绑定到当前编码段，通过共用命令核对目标。
+-->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="日期" :width="560" :close-disabled="state.closing.value"
     @update:model-value="state.cancel">

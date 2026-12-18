@@ -2,6 +2,7 @@
  * @module app:views/features/data-platform/structured-config/dimension-definition/ui/dimension-field-spec
  * 职责：声明维度中心各记录的编辑字段、候选值及单记录校验，供统一记录对话框消费。
  * 边界：只描述字段与纯校验；跨记录约束（唯一性、引用、启用前置）由页面基于正式DataView结果判断。
+ * AI用途：生成维度记录表单时复用字段规范，跨记录引用交由正式视图核对。
  */
 import type {DataRow} from '@spark-appworks/spark-data'
 import type {FeatureFieldOption, FeatureFieldSpec} from '@/views/features/shared/record/feature-field-spec'

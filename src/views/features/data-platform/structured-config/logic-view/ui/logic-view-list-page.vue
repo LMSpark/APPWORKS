@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/logic-view/ui/logic-view-list-page
+职责：提供逻辑视图目录、新建、编辑和设计入口。
+边界：目录记录与设计节点分别定位，编辑状态由原视图管理。
+AI用途：核对目录键与导航节点后进入设计，返回时刷新目录。
 -->
 <template>
   <div>

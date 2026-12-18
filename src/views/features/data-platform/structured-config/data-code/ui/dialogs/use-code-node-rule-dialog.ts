@@ -1,6 +1,8 @@
 /**
  * @module app:views/features/data-platform/structured-config/data-code/ui/dialogs/use-code-node-rule-dialog
- * 日期/父编码弹窗的领域编排；正式值及编辑覆盖由原DataView持有，取消复用原生字段检查点。
+ * 职责：编排日期和父编码段规则的原行编辑与取消。
+ * 边界：正式值和编辑覆盖由原视图持有，取消复用原生字段检查点。
+ * AI用途：写入前核对视图、节点和业务表，目标改变时重新打开。
  */
 import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue'
 import {buildDataViewKey, parseDataViewKey, RequestState, type DataRow, type DataView} from '@spark-appworks/spark-data'
@@ -9,6 +11,7 @@ import {PAGE_RUNTIME, useSparkComponent} from '@spark-appworks/spark-component'
 import {codeNodeTypeLabel} from '@/platform-adapters/resources/structured-config/data-code/design-ops'
 import {readCodeRuleBusinessTable} from '@/platform-adapters/resources/structured-config/data-code/rule-target'
 
+/** 编码规则弹窗打开时的命名视图、编码段原键及所属业务表键。 */
 type RuleTarget = Readonly<{dataViewKey: string; nodeId: string | number; busTableRowid: string}>
 /** @param props 本次原节点绑定及业务表身份。 @param kind 规则类型。 @param close 释放弹窗，不提交后端。 */
 export function useCodeNodeRuleDialog(props: RuleTarget, kind: 'time' | 'parent', close: () => void) {

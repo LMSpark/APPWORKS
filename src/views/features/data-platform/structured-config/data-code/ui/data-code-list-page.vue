@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/data-code/ui/data-code-list-page
+职责：列出应用编码，衔接新增、编辑和设计返回后的目录读取。
+边界：目录选择和设计中的未提交修改分别管理。
+AI用途：通过原编码键打开设计，返回时刷新对应目录。
 -->
 <template>
   <RendererSection class="data-code-catalog" title="数据编码" :bordered="false" :grid-columns="1" :grid-gap="16"

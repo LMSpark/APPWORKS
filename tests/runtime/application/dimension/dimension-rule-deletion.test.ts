@@ -263,3 +263,89 @@ it('子项回读未读全时不能确认删除，恢复只重读原键', async (
   expect(f.state.phase).toBe('done')
   expect(f.http.saves).toHaveLength(3)
 })
+
+it.each(['condition', 'result'] as const)('额外筛选不能代表规则全部子项 %s', async source => {
+  const f = await createDimensionRuntime()
+  runtimes.push(f.runtime)
+  await seedDimensionRule(f)
+  const view = f[source]
+  view.filterExpression = {logic: 'and', filters: [view.filterExpression!, {field: 'rowid', operator: 'eq', value: 'OTHER'}]}
+  await view.refresh()
+  expect(view.isCompleteResult(0)).toBe(true)
+  await expect(stageRuleDeletion({rule: f.rule, children: [f.condition, f.result], id: 'R1'})).rejects.toThrow(/子项/)
+  for (const target of [f.rule, f.condition, f.result]) expect(target.dirtyTracking.hasPendingChanges()).toBe(false)
+  expect(f.http.saves).toHaveLength(0)
+})
+
+it('原空子项改为有记录后旧删除不能继续派发', async () => {
+  const f = await createDimensionRuntime()
+  runtimes.push(f.runtime)
+  await seedDimensionRule(f)
+  const table = 'Bil_Dimension_Rule_Condition'
+  const original = f.http.records[table]!
+  f.http.records[table] = []
+  await f.condition.refresh()
+  const state = await stageRuleDeletion({rule: f.rule, children: [f.condition, f.result], id: 'R1'})
+  f.http.records[table] = original
+  await f.condition.refresh()
+  expect(f.condition.isCompleteResult(1)).toBe(true)
+  await submitRuleDeletion(state)
+  expect(f.http.saves).toHaveLength(0)
+  expect(state.phase).toBe('settle')
+  await settleRuleDeletion(state)
+  expect(f.condition.rows).toMatchObject([{rowid: 'COND1'}])
+  expect(f.rule.rows).toMatchObject([{rowid: 'R1'}])
+})
+
+it('删除后额外筛选不能证明子项已清空，恢复只读', async () => {
+  const f = await prepare()
+  const original = f.condition.filterExpression
+  f.http.beforeSave = async () => {
+    if (f.http.saves.length === 2) f.condition.filterExpression = {field: 'rowid', operator: 'eq', value: 'OTHER'}
+  }
+  await submitRuleDeletion(f.state)
+  expect(f.http.saves).toHaveLength(3)
+  expect(f.state.phase).toBe('reload')
+  f.condition.filterExpression = original
+  await retryRuleDeletionReadback(f.state)
+  expect(f.state.phase).toBe('done')
+  expect(f.http.saves).toHaveLength(3)
+})
+
+it('子项核验后出现新条件，续办不得删除规则或重发已确认子项', async () => {
+  const f = await prepare()
+  const table = 'Bil_Dimension_Rule_Condition'
+  const added = {...f.http.records[table]![0], rowid: 'COND2'}
+  f.http.failAfterWrite = true
+  await submitRuleDeletion(f.state)
+  await verifyRuleDeletion(f.state)
+  expect(f.state.phase).toBe('continue')
+  f.http.records[table] = [added]
+  await submitRuleDeletion(f.state)
+  expect(f.http.saves).toHaveLength(2)
+  expect(f.state.message).toContain('规则子项未能回读为空')
+  expect(f.state.phase).toBe('settle')
+  await settleRuleDeletion(f.state)
+  expect(f.condition.rows).toMatchObject([{rowid: 'COND2'}])
+  expect(f.rule.rows).toMatchObject([{rowid: 'R1'}])
+})
+
+it('续办时原空条件也要重新核实，不能删除后来已有条件的规则', async () => {
+  const f = await createDimensionRuntime()
+  runtimes.push(f.runtime)
+  await seedDimensionRule(f)
+  const table = 'Bil_Dimension_Rule_Condition'
+  const original = f.http.records[table]!
+  f.http.records[table] = []
+  await f.condition.refresh()
+  const state = await stageRuleDeletion({rule: f.rule, children: [f.condition, f.result], id: 'R1'})
+  f.http.failAfterWrite = true
+  await submitRuleDeletion(state)
+  await verifyRuleDeletion(state)
+  expect(state.phase).toBe('continue')
+  f.http.records[table] = original
+  await submitRuleDeletion(state)
+  expect(f.http.saves.map(item => item.table)).toEqual(['Bil_Dimension_Rule_Result'])
+  expect(state.phase).toBe('settle')
+  expect(f.http.records['Bil_Dimension_Rule']).toHaveLength(1)
+})

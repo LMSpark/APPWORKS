@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/workflow-definition/ui/workflow-trigger-table-dialog
 职责：绑定原目录DataSet的数据库、表视图，确认触发表选择，取消不写目标。
+边界：仅交回本次确认的表，不另建业务保存入口。
+AI用途：按当前数据库查询表，确认前核对原选择和宿主。
 -->
 <template>
   <SparkComponent.RendererDialog :model-value="true" title="触发表选择" :data-view-key="dataViewKey" width="920px" :append-to-body="true" :destroy-on-close="true" :close-disabled="busy" @update:model-value="close">

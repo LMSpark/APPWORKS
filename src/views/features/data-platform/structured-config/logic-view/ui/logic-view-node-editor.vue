@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/structured-config/logic-view/ui/logic-view-node-editor
 职责：按原设计字段的精确节点路径编排节点树、基础、字段及关联配置。
 边界：标准FieldJson写回原DataView，不查询来源、不复制节点草稿、不单独保存。
+AI用途：编辑字段或关联时使用原节点路径，保留同层其他节点。
 -->
 <template>
   <p v-if="commandError" role="alert">{{ commandError }}</p>

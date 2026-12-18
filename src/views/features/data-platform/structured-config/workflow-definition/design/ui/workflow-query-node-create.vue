@@ -2,6 +2,7 @@
 @module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-query-node-create
 职责：标准组件绑定原来源候选和预览，触发同实例查询模型及节点创建命令。
 边界：不保存候选数组、不发HTTP、不生成第二份正式草稿。
+AI用途：预览来源后按原实例分阶段创建模型与节点，恢复时只处理未完成步骤。
 -->
 <template>
  <section>

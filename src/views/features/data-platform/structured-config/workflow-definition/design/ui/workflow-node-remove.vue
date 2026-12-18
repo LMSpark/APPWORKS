@@ -1,4 +1,9 @@
-<!-- @module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-node-remove -->
+<!--
+@module app:views/features/data-platform/structured-config/workflow-definition/design/ui/workflow-node-remove
+职责：编排工作流节点移除、暂存确认和结果回读。
+边界：原节点及所属数据集决定处理范围，核验期间保留原操作。
+AI用途：按删除进度选择确认、回读或放弃本地修改。
+-->
 <template>
  <section>
   <RendererButton v-if="eligible" :data-view-key="dataViewKey" :label="merge ? '删除合并节点' : copy ? '删除迁移节点' : operation ? '删除操作节点' : '删除查询节点'" :disabled="disabled || busy || !!owner" @click="open" />

@@ -1,5 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/logic-view/ui/logic-view-design-page
+职责：组织逻辑视图设计、参数维护、发布和输出退役。
+边界：设计保存、发布核验与输出处理分别跟踪。
+AI用途：沿当前设计目标判断待核操作，先处理原结果再继续发布。
 -->
 <template>
   <section class="structured-editor-page">

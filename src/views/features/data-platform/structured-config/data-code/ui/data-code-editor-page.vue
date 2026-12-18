@@ -1,4 +1,9 @@
-<!-- @module app:views/features/data-platform/structured-config/data-code/ui/data-code-editor-page -->
+<!--
+@module app:views/features/data-platform/structured-config/data-code/ui/data-code-editor-page
+职责：编辑数据编码方案的业务表、编码段规则和示例。
+边界：原节点及业务表决定规则目标，示例刷新不确认保存。
+AI用途：按编码段类别选择规则弹窗，核对业务表后用原视图保存。
+-->
 <template>
   <section class="structured-editor-page">
     <h1>编码方案设计</h1>

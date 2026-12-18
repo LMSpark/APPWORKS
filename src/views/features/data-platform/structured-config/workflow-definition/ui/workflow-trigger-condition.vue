@@ -1,6 +1,8 @@
 <!--
 @module app:views/features/data-platform/structured-config/workflow-definition/ui/workflow-trigger-condition
 职责：从当前定义的触发表按需读取字段目录，标准条件组件写回原定义视图。
+边界：字段目录限定在当前触发表，条件存于原定义。
+AI用途：切换触发表时重新加载字段，按当前可用字段组织条件。
 -->
 <template>
  <div>

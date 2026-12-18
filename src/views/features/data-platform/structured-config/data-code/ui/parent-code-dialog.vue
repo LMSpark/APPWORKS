@@ -1,4 +1,9 @@
-<!-- @module app:views/features/data-platform/structured-config/data-code/ui/parent-code-dialog -->
+<!--
+@module app:views/features/data-platform/structured-config/data-code/ui/parent-code-dialog
+职责：在原编码段维护参数名称和父编码规则。
+边界：共用编码段命令处理确认与取消，不另存规则。
+AI用途：用字段组件编辑父编码参数和规则 JSON，按原行核验目标。
+-->
 <template>
   <RendererDialog :model-value="true" :data-view-key="dataViewKey" title="父级编码段" :width="560" :close-disabled="state.closing.value"
     @update:model-value="state.cancel">

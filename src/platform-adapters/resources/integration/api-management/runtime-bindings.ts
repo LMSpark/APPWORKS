@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/integration/api-management/runtime-bindings
  * 职责：为接口配置正式场景的首次装配绑定“调用已登记接口”命令，接口与输入参数视图取自同一DataSet。
  * 边界：只核本次配置与正式模型身份，不创建表、查询、草稿或页面owner。
+ * AI用途：装配调用命令时核对场景、模型与资源身份，从命令所属数据集取得接口和输入参数视图。
  */
 import { RegisteredInterfaceCallResource } from './registered-interface-call-resource'
 import type {ScenarioViewConfig} from '@spark-appworks/spark-project-model'
@@ -10,6 +11,7 @@ import type {LowcodeDataSpaceAssemblerInput} from '../../../data-space/assembler
 
 const scenarioId='EC84BD89BDBDF46B1FE5132DD53836E5',commandTable='InterfaceCallRequest'
 const models={interfaces:{modelId:`${scenarioId}p001`,modelName:'Base_DataServiceInterface'},parameters:{modelId:`${scenarioId}p006`,modelName:'_Base_ParamList'}} as const
+/** 接口配置场景的宿主输入。配置给出绑定身份，传输客户端、请求范围读取和当前实例检查由宿主注入。 */
 type Input=Readonly<{config:ScenarioViewConfig;http:HttpClientBase
  readScope:ConstructorParameters<typeof RegisteredInterfaceCallResource>[0]['readScope'];assertCurrent:()=>void}>
 /** 非接口配置场景返回空绑定；命令factory执行时才从原DataSet解析接口与输入参数视图。 */

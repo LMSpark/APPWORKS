@@ -2,6 +2,7 @@
  * @module app:platform-adapters/tenant/enterprise-identity
  * 职责：为本企业配置和应用使用申请核对当前企业原键。
  * 边界：企业身份只限定办理范围，个人数据能力由正式查询提供。
+ * AI用途：读取当前企业键时核对原值与人员所属企业的一致性，不从名称或默认应用补造租户身份。
  */
 import type {LowcodeSession} from '../api'
 

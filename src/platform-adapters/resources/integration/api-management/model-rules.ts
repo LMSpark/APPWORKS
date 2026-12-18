@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/integration/api-management/model-rules
  * 职责：在正式场景装配时注册API输出与公共参数领域约束，所有命名视图和保存入口共用。
  * 边界：不保存、不持有草稿、不装配第二数据空间；跨空间引用只沿原PageRuntime按需加载。
+ * AI用途：修改接口地址、输出字段或公共参数时，按原模型核对受影响的引用、名称冲突和未完成的输出重置。
  */
 import type {DataSet,DataView,DataRow,DataTableQueryReferenceChange,DataTableQuerySaveReferences,DataTableQuerySaveRuleGroup} from '@spark-appworks/spark-data'
 import type {PageRuntime} from '@spark-appworks/spark-project-model'

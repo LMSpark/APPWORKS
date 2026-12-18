@@ -2,6 +2,7 @@
  * @module app:lowcode/resources/application/project-blueprint-document
  * 职责：承接蓝图 legacy 文档导出提交，供应用管理/蓝图工作台消费。
  * 边界：只返回 submitted 回执，不表示文件已生成；提交不重试。
+ * AI用途：生成蓝图文档时按应用和文档类型核对提交回执，不把旧菜单范围视为完整蓝图覆盖。
  */
 import { LowcodeApiError } from '@/platform-adapters/api'
 import type {
@@ -18,6 +19,7 @@ export function submitBlueprintDocument(
   return requestBlueprintDocument(lowcodeHttp, { projectId, kind, options })
 }
 
+/** 一次导出任务的目标应用、文档种类与可选输出设置。只有设计文档分支使用层级、文本和 HTML 选项。 */
 type BlueprintDocumentCommand = Readonly<{
   projectId: string
   kind: ProjectBlueprintDocumentKind

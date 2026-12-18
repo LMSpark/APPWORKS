@@ -31,7 +31,7 @@
 
 2026-12-14 第 256 批（01-01-02-01，单企业浏览器烟测）。在主仓 `b13250b2b89b9b02c3c136f8ca83386c21fe66f5` 用 Edge 新浏览器上下文打开 [登录页](../../src/views/platform/LoginView.vue)，本地 Vite 通过同源代理访问已配置的服务。目录中指定企业唯一匹配，手动登录进入应用路由，主区域可见。刷新后完整路由和非空显示名一致，仍可见应用列表。从用户菜单[退出](../../src/App.vue#L381)后到[公共首页](../../config/navigation/vue-pages.json#L7)，刷新仍为首页且无原用户菜单。显示名只用于界面对照。未验证服务端会话撤销、原注册决定、第二企业隔离或线上部署版本。
 
-2026-12-13 第 167 批（01-01-02-01，[企业原键](../../src/platform-adapters/tenant/enterprise-identity.ts#L9)与[配置入口](../../tests/app/services/project/enterprise-landing.test.ts#L433)本地已核）。企业配置与[跨企业申请](01-02-02-application-entitlement.md#验收标准)共用当前企业原键检查。人员企业键缺省时仍需正式企业主键；有值时逐字相符。异常键不读取配置和申请，原办理对象变化后停止后续派发。
+2026-12-13 第 167 批（01-01-02-01，[企业原键](../../src/platform-adapters/tenant/enterprise-identity.ts#L10)与[配置入口](../../tests/app/services/project/enterprise-landing.test.ts#L433)本地已核）。企业配置与[跨企业申请](01-02-02-application-entitlement.md#验收标准)共用当前企业原键检查。人员企业键缺省时仍需正式企业主键；有值时逐字相符。异常键不读取配置和申请，原办理对象变化后停止后续派发。
 
 2026-12-13 第八十三批（1 批）公开企业目录按正式记录键与英文简称双向核对。相同记录可合并，冲突不得按返回顺序选首家，缺标识不借简称造键。异常时保留手工输入，目录不授予登录权限。[目录反例](../../src/platform-adapters/api/platform/lowcode-enterprise.test.ts)核乱序冲突、同显示名及空目录，[登录与注册](../../tests/app/views/platform/login-view.test.ts#L369)核未匹配的旧偏好不预填。
 

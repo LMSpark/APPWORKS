@@ -2,9 +2,11 @@
  * @module app:platform-adapters/resources/integration/mp-open/miniapp-query-scope
  * 职责：小程序模板和账号关联的固定条件同时约束查询和每页结果。
  * 边界：仅核验本次可读的正式键及范围字段，不删行、不合并分页、不推导业务许可。
+ * AI用途：限制账号或模板查询时保留固定字段的原生类型，逐页核对可读主键、重复键和全部范围字段。
  */
 import type {DataView} from '@spark-appworks/spark-data'
 
+/** 固定范围的字段与原生等值条件。查询与结果复核使用同一组值，零和 false 也是有效限定。 */
 type FixedFields=Readonly<Record<string,string|number|boolean>>
 
 /** 按视图独立绑定，某一视图拒收时不撤销其他视图的有效结果。 */

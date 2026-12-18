@@ -25,6 +25,8 @@
 
 ## 验收标准
 
+2026-12-18 第 1057 批（平台适配）。[子节点采纳](../../src/platform-adapters/project/blueprint-workspace/blueprint-workspace-child-nodes.ts#L26)固定目标并复核原会话。[蓝图导出](../../src/platform-adapters/resources/application/project-blueprint-document.ts#L23)只确认提交。[设计模型](../../src/platform-adapters/resources/data-space/design/read-formal-models.ts#L10)按设计范围读取，应用目录和企业身份各有来源。[接口命令](../../src/platform-adapters/resources/integration/api-management/runtime-bindings.ts#L15)使用同一数据集的接口和参数视图。[模板安装候选](../../src/platform-adapters/resources/integration/mp-open/miniapp-template-scope.ts#L12)比普通目录多核上架与启用条件。13 份分片补齐 17 项，平台适配仍有 359 项阻断。
+
 2026-12-18 第 1056 批（包项目专项）。[按钮路由](../../packages/spark-component/src/components/containers/layout/action/RendererButton/button-route-visibility.ts#L15)仅筛选展示入口，[保存回执](../../packages/spark-component/src/page/actions/action-save-receipt.ts#L13)按原视图和本次新增确认数判断是否续办。[执行配置](../../packages/spark-data/src/runtime-data-set-plan/parser.ts#L71)保留表级接口与 CRUD 策略的缺省状态。[清单加载器](../../packages/spark-ai/src/class-model/class-model/bundle/dts-class-model-bundle-loader.ts#L71)按清单 URL 定位分片，[Worker 客户端](../../packages/spark-ai/src/class-model/knowledge/worker-knowledge-client.ts#L61)构造时即发起初始化，首次失败后显式刷新才重试。重新生成后包项目三类阻断合计从 7 降到 0，全仓仍有 1,309 项，见[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)。
 
 2026-12-18 第 1055 批（05 合并复验发现，专项未通过）。重新生成后，指南 JSON Schema 检查通过，模块、模型与构造器说明仍有 1,316 项阻断。按[实施台账](../data-space-retirement-ledger.md#g2-本地工作令队列)核对源码和消费者。组件包先核按钮路由条件及保存回执，数据包核执行计划，AI 包核清单加载和工作线程构造条件。随后核平台适配、服务与页面。各批比较重新生成的实际分片、成员及调用方，按本节点既定命令复测。生成文件不手改、不提交。

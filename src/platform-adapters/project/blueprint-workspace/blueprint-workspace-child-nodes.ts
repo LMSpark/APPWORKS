@@ -22,6 +22,7 @@ export type BlueprintChildReview = Readonly<{
   afterCreate: () => void
 }>
 
+/** 人工采纳的单节点新增命令。固定目标节点 ID，暂存前与创建草稿后分别复核原会话，不接管已有待核验命令。 */
 export type ReviewedChildCreate = BlueprintChildReview & Readonly<{nodeId: string}>
 
 /** 单子节点协作者的宿主：刷新、懒加载登记与公开命令仍经主类调用，保证覆盖与间谍有效。 */

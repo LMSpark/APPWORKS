@@ -2,6 +2,7 @@
  * @module @/platform-adapters/resources:integration/api-management/registered-interface-call-resource
  * 职责：把“调用已登记接口”适配为原命令DataView的单次服务命令，回执保存本次输出文本供页面显示。
  * 边界：接口按已保存的提供商、名称和参数类型定位；测试值与结果过滤取当前编辑值。每条命令只发送一次，失败或结果未知都不重发。
+ * AI用途：核对接口调用时区分已保存的接口定义、本次输入和回执文本，结果未知时保留原命令。
  */
 import {DataSetCommandAttempt,type BindCommandSubmitOptions,type DataRow,type DataView} from '@spark-appworks/spark-data'
 import type {HttpClientBase} from '@spark-appworks/spark-utils'
@@ -50,6 +51,7 @@ export class RegisteredInterfaceCallResource{
  readonly #api:RegisteredInterfaceCallApi
  readonly #scope:string
  readonly #applicationId:string|undefined
+ /** 记录原执行范围标识及应用请求头，拒绝空白范围。此处仅创建服务适配器，绑定命令后另核同一数据集的接口与参数视图。 */
  constructor(private readonly input:RegisteredInterfaceCallOptions){
   const scope=input.readScope()
   this.#scope=scope.token

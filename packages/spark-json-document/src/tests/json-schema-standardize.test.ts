@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { auditDraft2020Schema } from '../schema/schema-draft2020-audit'
+import { JsonSchemaValidator } from '../schema/schema-validator'
 import { standardizeJsonSchema } from '../schema/schema-standardize'
 
 describe('standardizeJsonSchema', () => {
@@ -153,7 +154,24 @@ describe('standardizeJsonSchema', () => {
         { type: 'string', enum: ['ready'] },
       ],
     })).toEqual({
-      const: 'ready',
+      not: true,
     })
+  })
+
+  it.each([
+    {allOf:[{const:false},{const:true}]},
+    {allOf:[{enum:[0,false,null]},{enum:[false,null,'0']}]},
+    {oneOf:[{enum:[0,false,null]},{enum:[false,null,'0']}]},
+    {oneOf:[{const:true},{const:false},{const:true}]},
+    {anyOf:[{enum:[0,false,null]},{enum:[false,null,'0']}]},
+    {anyOf:[{type:'null'},{type:'string',enum:['open','closed']}]},
+  ] as const)('keeps the accepted values of %j', schema => {
+    const result = standardizeJsonSchema(schema)
+    expect(auditDraft2020Schema(result)).toEqual([])
+    expect(standardizeJsonSchema(result)).toEqual(result)
+    for (const value of [0,'0',false,true,null,'open','other']) {
+      const check = JsonSchemaValidator.validateJsonValue
+      expect(check(value,result).ok, JSON.stringify(value)).toBe(check(value,schema).ok)
+    }
   })
 })

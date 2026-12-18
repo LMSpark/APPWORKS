@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { auditDraft2020Schema } from '@spark-appworks/spark-json-document'
+import { auditDraft2020Schema, JsonSchemaValidator } from '@spark-appworks/spark-json-document'
 
 import type { JsonSchemaObject } from '@spark-appworks/spark-json-document'
 import type { AttributeMeta, DtsTypeDeclarationModel, ConstructorMeta, MethodMeta } from '../../class-model/class-model/types'
@@ -371,5 +371,21 @@ describe('shardToJsonSchemas', () => {
     for (const [name, schema] of Object.entries(result)) {
       expect(auditDraft2020Schema(schema), `audit failed for ${name}`).toEqual([])
     }
+  })
+
+  it('keeps intersection and exclusive choices on generated attributes', () => {
+    const branches = [{enum:[0,false,null]},{enum:[0,true]}]
+    const schema = classModelToJsonSchema(makeClassModel({
+      name:'Choice',
+      attributes:[
+        makeAttribute({name:'both',schema:{allOf:branches}}),
+        makeAttribute({name:'exactlyOne',schema:{oneOf:branches}}),
+      ],
+    }))
+    const check = JsonSchemaValidator.validateJsonValue
+    expect(check({both:0,exactlyOne:false},schema).ok).toBe(true)
+    expect(check({both:0,exactlyOne:null},schema).ok).toBe(true)
+    expect(check({both:true,exactlyOne:false},schema).ok).toBe(false)
+    expect(check({both:0,exactlyOne:0},schema).ok).toBe(false)
   })
 })

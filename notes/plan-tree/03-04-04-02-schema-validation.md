@@ -36,6 +36,8 @@
 
 ## 验收标准
 
+2026-12-19 第 1191 批（03-04-04-02-01，本地）。[字面量分支](../../packages/spark-json-document/src/schema/schema-standardize.ts#L293)按每个值命中的分支数区分 anyOf、oneOf 与 allOf。没有可接受值时明确拒绝，重复的独占值不再放行。[可空分支](../../packages/spark-json-document/src/schema/schema-standardize.ts#L226)保留枚举等限制。[原声明与输出对照](../../packages/spark-json-document/src/tests/json-schema-standardize.test.ts#L162)覆盖数字零、字符串零、布尔、空值及重复规范化。[ClassModel 属性](../../packages/spark-ai/src/tests/class-model/class-model-to-json-schema.test.ts#L376)验证同一模型上交集与独占选择分别生效。未覆盖任意关键字组合或生产版本。
+
 2026-12-17 第 823 批（03-04-04-02-03，本地）。[建树与编辑](../../packages/spark-json-document/src/tree/tree-utils.ts#L42)在转换原值前拒绝非有限数字，避免重开变成 null。[树导出](../../packages/spark-json-document/src/tree/tree-utils.ts#L179)与[平铺还原](../../packages/spark-json-document/src/tree/tree-flatten.ts#L61)核对标量类型及数值有效性，错误保留行 ID。[八组反例](../../packages/spark-json-document/src/tests/json-document-roundtrip.test.ts#L67)覆盖 NaN、正负无穷与数字行中混入 null、false、字符串零，失败后原树保留零。历史版本全集与正式文件仍待核验。
 
 2026-12-17 第 822 批（03-04-04-02-02，本地）。[数字校验](../../packages/spark-json-document/src/schema/schema-validator.ts#L48)保留扩展关键字支持，数字、整数及可空数字声明拒绝 NaN 和正负无穷。[双入口](../../packages/spark-json-document/src/tests/json-schema-validator.test.ts#L59)按数组下标逐项定位且不改原值。[AI 原生动作](../../packages/spark-ai/src/tests/script-runtime/ai-api-script-context.test.ts#L417)遇到非有限值不派发，纠正为含零和显式 null 的数组后按原值调用一次。未覆盖无类型约束的任意值或实服。

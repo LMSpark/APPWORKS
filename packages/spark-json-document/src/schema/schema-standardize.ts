@@ -162,7 +162,7 @@ export function standardizeJsonSchema(value: unknown): StandardJsonSchema {
   for (const keyword of ['anyOf', 'oneOf', 'allOf'] as const) {
     const branches = value[keyword]
     if (Array.isArray(branches) && branches.length > 1) {
-      const simplified = simplifyCombinatorBranches(branches)
+      const simplified = simplifyCombinatorBranches(keyword, branches)
       if (simplified.length === 1) {
         return standardizeJsonSchema(simplified[0])
       }
@@ -223,17 +223,15 @@ function tryStandardizeNullableUnion(value: StandardJsonSchemaObject): StandardJ
   const otherBranch = branches[nullBranchIndex === 0 ? 1 : 0]
   if (!isPlainObject(otherBranch) || otherBranch.type === undefined) return undefined
 
-  const { anyOf: _ignored, oneOf: _ignoredOneOf, allOf: _ignoredAllOf, ...rest } = otherBranch
-  void _ignored
-  void _ignoredOneOf
-  void _ignoredAllOf
+  // 仅扩展类型不能使 null 绕过枚举、组合或否定约束。
+  if (otherBranch.enum || otherBranch.anyOf || otherBranch.oneOf || otherBranch.allOf || otherBranch.not !== undefined) return undefined
   const otherType = otherBranch.type
   const mergedType = typeof otherType === 'string'
     ? sortUnionTypes([otherType, 'null'])
     : sortUnionTypes([...otherType, 'null'])
 
   return sortSchemaKeys({
-    ...rest,
+    ...otherBranch,
     type: mergedType,
   })
 }
@@ -292,34 +290,28 @@ function isNullOnlySchema(branch: StandardJsonSchema): boolean {
     && Object.keys(branch).every(key => key === 'type' || key === 'title' || key === 'description')
 }
 
-function simplifyCombinatorBranches(branches: readonly unknown[]): readonly StandardJsonSchema[] {
+/** 每个候选值按命中的分支数判定。只在并集内允许提前合并互补的布尔分支。 */
+function simplifyCombinatorBranches(
+  keyword: 'anyOf' | 'oneOf' | 'allOf',
+  branches: readonly unknown[],
+): readonly StandardJsonSchema[] {
   const normalized = branches.map(branch => standardizeJsonSchema(branch))
-  const withoutBooleanConsts = collapseBooleanConstBranches(normalized)
-  if (withoutBooleanConsts.length === 1) return withoutBooleanConsts
-  const literalUnion = collapseLiteralCombinatorBranches(withoutBooleanConsts)
-  if (literalUnion !== undefined) return [literalUnion]
-  return withoutBooleanConsts
-}
-
-function collapseLiteralCombinatorBranches(
-  branches: readonly StandardJsonSchema[],
-): StandardJsonSchemaObject | undefined {
-  const values: JsonLiteralValue[] = []
-  for (const branch of branches) {
-    const branchValues = readLiteralBranchValues(branch)
-    if (branchValues === undefined) return undefined
-    values.push(...branchValues)
+  const counts = new Map<JsonLiteralValue, number>()
+  for (const branch of normalized) {
+    const values = readLiteralBranchValues(branch)
+    if (values === undefined) return keyword === 'anyOf' ? collapseBooleanConstBranches(normalized) : normalized
+    for (const value of new Set(values)) counts.set(value, (counts.get(value) ?? 0) + 1)
   }
-
-  const uniqueValues = uniqueJsonValues(values)
-  if (uniqueValues.length === 0) return undefined
+  const uniqueValues = [...counts.keys()].filter(value =>
+    keyword === 'anyOf' || counts.get(value) === (keyword === 'oneOf' ? 1 : branches.length))
+  if (uniqueValues.length === 0) return [{ not: true }]
   if (uniqueValues.length === 2 && uniqueValues.includes(false) && uniqueValues.includes(true)) {
-    return { type: 'boolean' }
+    return [{ type: 'boolean' }]
   }
   const onlyValue = uniqueValues[0]
   return uniqueValues.length === 1 && onlyValue !== undefined
-    ? { const: onlyValue }
-    : { enum: uniqueValues }
+    ? [{ const: onlyValue }]
+    : [{ enum: uniqueValues }]
 }
 
 function readLiteralBranchValues(branch: StandardJsonSchema): readonly JsonLiteralValue[] | undefined {
@@ -340,17 +332,6 @@ function isLiteralOnlyBranch(branch: StandardJsonSchemaObject): boolean {
   return Object.keys(branch).every(key => allowedKeys.has(key))
 }
 
-function uniqueJsonValues(values: readonly JsonLiteralValue[]): readonly JsonLiteralValue[] {
-  const seen = new Set<string>()
-  const result: JsonLiteralValue[] = []
-  for (const value of values) {
-    const key = JSON.stringify(value)
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(value)
-  }
-  return result
-}
 
 function collapseBooleanConstBranches(branches: readonly StandardJsonSchema[]): readonly StandardJsonSchema[] {
   const hasFalse = branches.some(branch => isPlainObject(branch) && branch.const === false)
